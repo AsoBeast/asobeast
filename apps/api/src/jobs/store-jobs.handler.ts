@@ -173,45 +173,31 @@ export class StoreJobsHandler {
 }
 
 function resolveSubtitlePayloadOf(job: Job): ResolveSubtitlePayload {
-  const data: unknown = job.data;
-  if (
-    typeof data !== 'object' ||
-    data === null ||
-    !('appId' in data) ||
-    !('snapshotId' in data) ||
-    !isId(data.appId) ||
-    !isId(data.snapshotId)
-  ) {
-    throw new UnrecoverableError(
-      `Job ${job.name} #${job.id ?? 'unknown'} carries no appId or snapshotId`,
-    );
-  }
-  return {
-    ...requireJobScope(job),
-    appId: data.appId,
-    snapshotId: data.snapshotId,
-  };
+  return { ...requireJobScope(job), ...idsOf(job, ['appId', 'snapshotId']) };
 }
 
 function captureLocalizationsPayloadOf(job: Job): CaptureLocalizationsPayload {
+  return { ...requireJobScope(job), ...idsOf(job, ['appId', 'country']) };
+}
+
+function idsOf<Key extends string>(
+  job: Job,
+  keys: readonly Key[],
+): Record<Key, string> {
   const data: unknown = job.data;
-  if (
-    typeof data !== 'object' ||
-    data === null ||
-    !('appId' in data) ||
-    !('country' in data) ||
-    !isId(data.appId) ||
-    !isId(data.country)
-  ) {
+  const record =
+    typeof data === 'object' && data !== null
+      ? (data as Record<string, unknown>)
+      : {};
+  if (!keys.every((key) => isId(record[key]))) {
     throw new UnrecoverableError(
-      `Job ${job.name} #${job.id ?? 'unknown'} carries no appId or country`,
+      `Job ${job.name} #${job.id ?? 'unknown'} carries no ${keys.join(' or ')}`,
     );
   }
-  return {
-    ...requireJobScope(job),
-    appId: data.appId,
-    country: data.country,
-  };
+  return Object.fromEntries(keys.map((key) => [key, record[key]])) as Record<
+    Key,
+    string
+  >;
 }
 
 function isId(value: unknown): value is string {
