@@ -36,6 +36,12 @@ export const procreateLookup = (
   overrides: AppStoreLookupResult = {},
 ): AppStoreLookupResult => ({ ...PROCREATE_LOOKUP_RESULT, ...overrides });
 
+export const unpricedLookup = (): AppStoreLookupResult => {
+  const lookup = procreateLookup();
+  delete lookup.price;
+  return lookup;
+};
+
 export const lookupBody = (result: AppStoreLookupResult): string =>
   JSON.stringify({ resultCount: 1, results: [result] });
 
