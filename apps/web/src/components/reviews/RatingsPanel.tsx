@@ -19,12 +19,7 @@ import {
   MetricStripSkeleton,
   StatTile,
 } from "@/components/ui/stat-tile";
-import {
-  formatDayMonth,
-  formatNumber,
-  formatRating,
-  pluralize,
-} from "@/lib/format";
+import { formatDayMonth, formatNumber, formatRating } from "@/lib/format";
 import { appDetailOptions, ratingsHistoryOptions } from "@/lib/queries";
 import { presetToRange, RATINGS_RANGES, type RatingsRange } from "@/lib/ranges";
 import {
@@ -35,6 +30,7 @@ import {
 import { NewRatingsChart } from "./NewRatingsChart";
 import { CompetitorBenchmark } from "./CompetitorBenchmark";
 import { NewRatingsSentence } from "./NewRatingsSentence";
+import { ratingsNote } from "./ratings-note";
 import {
   latestRatingCount,
   ratingsAdded,
@@ -92,11 +88,7 @@ function RatingsStrip({
             />
           )
         }
-        note={
-          count === null
-            ? "No ratings read yet"
-            : `Average of ${pluralize(count, "rating")}`
-        }
+        note={ratingsNote(average, count)}
         selected={view === "average"}
         onSelect={() => onSelect("average")}
       />

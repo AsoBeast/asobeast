@@ -74,6 +74,15 @@ describe("newRatingsAverage", () => {
     expect(answer?.span).toBe(30);
   });
 
+  it("averages the first ratings of an app nobody had rated", () => {
+    expect(
+      newRatingsAverage([
+        point("2026-11-01", 0, null),
+        point("2026-11-08", 6, 4.5),
+      ]),
+    ).toEqual({ average: 4.5, added: 6, span: 7 });
+  });
+
   it("answers nothing with fewer than five new ratings", () => {
     expect(newRatingsAverage(grown(START, 4, 1, 4.7))).toBeNull();
     expect(newRatingsAverage(grown(START, 5, 1, 4.7))?.added).toBe(5);
