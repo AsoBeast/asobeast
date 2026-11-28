@@ -1,5 +1,5 @@
 import { Store } from '@prisma/client';
-import { DefaultJobOptions } from 'bullmq';
+import { DefaultJobOptions, JobsOptions } from 'bullmq';
 
 export const JOB_OPTIONS = {
   attempts: 3,
@@ -7,6 +7,13 @@ export const JOB_OPTIONS = {
   removeOnComplete: 1000,
   removeOnFail: 5000,
 } satisfies DefaultJobOptions;
+
+export const PAGE_RETRY_OPTIONS = {
+  ...JOB_OPTIONS,
+  attempts: 6,
+  delay: 15_000,
+  backoff: { type: 'exponential', delay: 15_000, jitter: 0.5 },
+} satisfies JobsOptions;
 
 export const REVIEW_SYNC_JOB_OPTIONS = {
   attempts: 5,

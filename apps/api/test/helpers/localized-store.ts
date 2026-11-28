@@ -7,6 +7,7 @@ export const PL_APP_URL =
 export const US_APP_URL = 'https://apps.apple.com/us/app/fixture/id6657987209';
 export const DE_APP_URL = 'https://apps.apple.com/de/app/fixture/id6657987209';
 export const JP_APP_URL = 'https://apps.apple.com/jp/app/fixture/id6657987209';
+export const UA_APP_URL = 'https://apps.apple.com/ua/app/fixture/id6657987209';
 export const CZ_APP_URL = 'https://apps.apple.com/cz/app/fixture/id6657987209';
 
 const shot = (n: number) =>
@@ -19,6 +20,7 @@ export interface Listing {
   description: string;
   screenshots: string[];
   languages?: string[];
+  genres?: string[];
 }
 
 export const ENGLISH: Listing = {
@@ -91,6 +93,21 @@ export const BRITISH_ONLY: Listing = {
   languages: ['EN'],
 };
 
+export const UKRAINIAN: Listing = {
+  title: 'Укрзалізниця: квитки',
+  subtitle: 'Квитки на потяги онлайн',
+  description: 'Купуйте квитки на потяги онлайн',
+  screenshots: [19, 20].map(shot),
+  languages: ['UK', 'EN'],
+  genres: ['Подорожі'],
+};
+
+export const RUSSIAN_REPEATING_UKRAINIAN: Listing = {
+  ...UKRAINIAN,
+  subtitle: 'Путешествия',
+  genres: ['Путешествия'],
+};
+
 export const CZECH_ONLY: Listing = {
   title: 'Jízdní řády IDOS',
   description: `Oblíbený bezplatný nástroj pro vyhledávání spojení v novém! Nový design a uživatelské prostředí, vyšší stabilita a rychlost, aktuální data všech dostupných jízdních řádů pro vlaky, autobusy a MHD. 
@@ -131,13 +148,13 @@ export class LocalizedRegistry {
   readonly listings = new Map<string, Listing>();
   readonly calls: Array<{ country: string; localization?: string }> = [];
   readonly unlisted = new Set<string>();
-  failing: string | null = null;
+  readonly failing = new Set<string>();
 
   reset(): void {
     this.listings.clear();
     this.calls.length = 0;
     this.unlisted.clear();
-    this.failing = null;
+    this.failing.clear();
   }
 
   get(store: Store): StoreProvider {
@@ -148,7 +165,7 @@ export class LocalizedRegistry {
         if (this.unlisted.has(country)) {
           return Promise.reject(new StoreAppNotFoundError(store, storeAppId));
         }
-        if (localization !== undefined && localization === this.failing) {
+        if (localization !== undefined && this.failing.has(localization)) {
           return Promise.reject(new Error(`lookup failed for ${localization}`));
         }
         const listing =
@@ -167,6 +184,7 @@ export class LocalizedRegistry {
           raw: {
             screenshots: listing.screenshots,
             languages: listing.languages ?? [],
+            genres: listing.genres ?? [],
           },
           searchable: true,
         } satisfies NormalizedApp);

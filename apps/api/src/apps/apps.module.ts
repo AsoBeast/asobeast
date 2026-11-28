@@ -22,6 +22,9 @@ import { ListingReadService } from './listing-read.service';
 import { LocalizationDetectionController } from './localization-detection.controller';
 import { LocalizationDetection } from './localization-detection.service';
 import { LocalizedListingCapture } from './localized-listing-capture.service';
+import { LocalizedCaptureSettlement } from './localized-capture-settlement';
+import { LocalizationBackfill } from './localization-backfill.service';
+import { LocalizationBackfillQueue } from './localization-backfill.queue';
 import { MarketLocalizationRecorder } from './market-localization-recorder';
 import { DefaultLocalizationRecorder } from './default-localization-recorder';
 import { MarketSeedController } from './market-seed.controller';
@@ -68,6 +71,9 @@ import { SubtitleBackfill } from './subtitle-backfill.service';
     ListingReadService,
     LocalizationDetection,
     LocalizedListingCapture,
+    LocalizedCaptureSettlement,
+    LocalizationBackfill,
+    LocalizationBackfillQueue,
     MarketLocalizationRecorder,
     DefaultLocalizationRecorder,
     MarketSeedService,
@@ -78,6 +84,7 @@ import { SubtitleBackfill } from './subtitle-backfill.service';
   exports: [
     AppsService,
     AppCaptureService,
+    LocalizationBackfill,
     LocalizationDetection,
     SubtitleBackfill,
   ],

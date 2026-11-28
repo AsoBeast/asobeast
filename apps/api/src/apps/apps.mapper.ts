@@ -25,6 +25,7 @@ import { NormalizedApp } from '../store-providers/types';
 import { listingMarket } from './listing';
 import { listingFactsOf, listingTextsOf } from './listing-facts';
 import { capturedLocalizations } from './market-localizations';
+import { rawWithUnreadSubtitle } from './unread-subtitle';
 
 const STORE_ORDER: Record<App['store'], number> = {
   APP_STORE: 0,
@@ -251,7 +252,7 @@ export function toSnapshotData(
     version: normalized.version,
     releasedAt: normalized.releasedAt,
     storeUpdatedAt: normalized.storeUpdatedAt,
-    raw: normalized.raw,
+    raw: rawWithUnreadSubtitle(normalized),
     ...(starCounts ? { ratingHistogram: starCounts } : {}),
   };
 }

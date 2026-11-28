@@ -1,5 +1,6 @@
 import { execSync } from 'child_process';
 import { join } from 'path';
+import { getQueueToken } from '@nestjs/bullmq';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
@@ -18,10 +19,17 @@ import {
   SnapshotDiffResult,
   TrackedKeywordItem,
 } from '@asobeast/shared';
+import { Job, Queue } from 'bullmq';
 import { App } from 'supertest/types';
 import { AlertsDispatcher } from '../src/alerts/alerts.dispatcher';
 import { AppModule } from '../src/app.module';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
+import { LocalizationBackfill } from '../src/apps/localization-backfill.service';
+import {
+  CaptureLocalizationsPayload,
+  JOBS,
+  QUEUES,
+} from '../src/jobs/jobs.types';
 import { StoreProviderRegistry } from '../src/store-providers/store-provider.registry';
 import {
   BRITISH_ONLY,
@@ -39,9 +47,13 @@ import {
   POLISH,
   POLISH_MYTHS,
   POLISH_ONLY,
+  RUSSIAN_REPEATING_UKRAINIAN,
+  UA_APP_URL,
+  UKRAINIAN,
   US_APP_URL,
 } from './helpers/localized-store';
 import { ownerAgent, useCookies } from './helpers/session';
+import { asWorkspace } from './helpers/tenancy';
 import { testDb } from './helpers/test-db';
 import { obliterateQueues, pauseQueues } from './obliterate-queues';
 
@@ -113,6 +125,13 @@ describe('Native localizations of a listing (e2e)', () => {
       (await api.get(`/apps/${appId}/localizations`).expect(200))
         .body as AppLocalizationsResult
     ).localizations;
+
+  const localizationsOf = (appId: string) =>
+    prisma.appLocalization.findMany({
+      where: { appId },
+      orderBy: { localization: 'asc' },
+      select: { localization: true, origin: true },
+    });
 
   const titleOf = (audit: MetadataAuditResult) =>
     audit.fields.find((field) => field.field === 'title')?.value;
@@ -309,7 +328,7 @@ describe('Native localizations of a listing (e2e)', () => {
 
   it('never fails a refresh because a localization fails', async () => {
     const appId = await importFrom(PL_APP_URL);
-    registry.failing = 'pl';
+    registry.failing.add('pl');
 
     const response = await api.post(`/apps/${appId}/refresh`).expect(200);
 
@@ -505,14 +524,27 @@ describe('Native localizations of a listing (e2e)', () => {
     });
   });
 
-  describe('the localizations a capture proves', () => {
-    const localizationsOf = (appId: string) =>
-      prisma.appLocalization.findMany({
-        where: { appId },
-        orderBy: { localization: 'asc' },
-        select: { localization: true, origin: true },
-      });
+  it('stores no russian page in ukraine that repeats the ukrainian one', async () => {
+    registry.listings.set('ua:default', {
+      ...ENGLISH,
+      languages: ['UK', 'EN'],
+    });
+    registry.listings.set('ua:ru', RUSSIAN_REPEATING_UKRAINIAN);
+    registry.listings.set('ua:uk', UKRAINIAN);
 
+    const appId = await importFrom(UA_APP_URL);
+
+    const localizations = (await snapshotsOf(appId)).map(
+      (snapshot) => snapshot.localization,
+    );
+    expect(localizations).toContain('uk');
+    expect(localizations).not.toContain('ru');
+    expect(
+      (await localizationItems(appId)).map((item) => item.localization),
+    ).not.toContain('ru');
+  });
+
+  describe('the localizations a capture proves', () => {
     it('records the polish localization as detected for an app imported from a polish url', async () => {
       registry.listings.set('pl:pl', POLISH);
 
@@ -633,7 +665,7 @@ describe('Native localizations of a listing (e2e)', () => {
 
       it('does not ship the default of a market while one of its localizations could not be read', async () => {
         registry.listings.set('ch:default', GERMAN);
-        registry.failing = 'fr';
+        registry.failing.add('fr');
         const appId = await importFrom(US_APP_URL);
         await api
           .post(`/apps/${appId}/localizations`)
@@ -1005,11 +1037,154 @@ describe('Native localizations of a listing (e2e)', () => {
       polishOnly();
       const appId = await importFrom(PL_APP_URL);
       await api.post(`/apps/${appId}/refresh`).expect(200);
-      registry.failing = 'pl';
+      registry.failing.add('pl');
 
       await api.post(`/apps/${appId}/refresh`).expect(200);
 
       await expect(defaultOf(appId)).resolves.toBe('pl');
+    });
+
+    describe('a native localization the import could not read', () => {
+      const queuedCaptures = async (appId: string) =>
+        (
+          await app
+            .get<Queue>(getQueueToken(QUEUES.APP_STORE), { strict: false })
+            .getJobs(['wait', 'delayed'])
+        ).filter(
+          (job) =>
+            job.name === JOBS.CAPTURE_LOCALIZATIONS &&
+            (job.data as { appId?: string }).appId === appId,
+        );
+
+      const runBackfill = (job: Job) =>
+        asWorkspace(app, () =>
+          app
+            .get(LocalizationBackfill)
+            .resolve(job.data as CaptureLocalizationsPayload),
+        );
+
+      const trackedPhrases = async (appId: string) =>
+        (
+          await prisma.trackedKeyword.findMany({
+            where: { appId },
+            select: { keyword: { select: { text: true } } },
+          })
+        ).map(({ keyword }) => keyword.text);
+
+      it('names a polish only app polish once the job reads the page the import missed', async () => {
+        polishOnly();
+        registry.failing.add('pl');
+
+        const appId = await importFrom(PL_APP_URL);
+
+        await expect(defaultOf(appId)).resolves.toBeNull();
+        const queued = await queuedCaptures(appId);
+        expect(queued).toHaveLength(1);
+
+        registry.failing.clear();
+        await runBackfill(queued[0]);
+
+        await expect(defaultOf(appId)).resolves.toBe('pl');
+        await expect(localizationItems(appId)).resolves.toContainEqual(
+          expect.objectContaining({ localization: 'pl', origin: 'home' }),
+        );
+        expect(await trackedPhrases(appId)).toEqual(
+          expect.arrayContaining([expect.stringMatching(/dzienniczek|ocen/)]),
+        );
+      });
+
+      it('stores the polish page the import missed beside the english default', async () => {
+        registry.listings.set('pl:pl', POLISH);
+        registry.failing.add('pl');
+        const appId = await importFrom(PL_APP_URL);
+        const [queued] = await queuedCaptures(appId);
+
+        registry.failing.clear();
+        await runBackfill(queued);
+
+        await expect(snapshotsOf(appId)).resolves.toContainEqual({
+          country: null,
+          localization: 'pl',
+          title: POLISH.title,
+        });
+        await expect(localizationsOf(appId)).resolves.toContainEqual({
+          localization: 'pl',
+          origin: 'detected',
+        });
+      });
+
+      it('reads nothing and stores nothing twice when the job runs again', async () => {
+        registry.listings.set('pl:pl', POLISH);
+        registry.failing.add('pl');
+        const appId = await importFrom(PL_APP_URL);
+        const [queued] = await queuedCaptures(appId);
+        registry.failing.clear();
+        await runBackfill(queued);
+        const reads = registry.calls.length;
+
+        await runBackfill(queued);
+
+        expect(registry.calls).toHaveLength(reads);
+        const polish = (await snapshotsOf(appId)).filter(
+          (snapshot) => snapshot.localization === 'pl',
+        );
+        expect(polish).toHaveLength(1);
+      });
+
+      it('keeps a russian page in ukraine until the ukrainian one it repeats is read', async () => {
+        registry.listings.set('ua:default', {
+          ...ENGLISH,
+          languages: ['UK', 'EN'],
+        });
+        registry.listings.set('ua:ru', RUSSIAN_REPEATING_UKRAINIAN);
+        registry.listings.set('ua:uk', UKRAINIAN);
+        registry.failing.add('uk');
+        const appId = await importFrom(UA_APP_URL);
+        const localizations = async () =>
+          (await snapshotsOf(appId)).map((snapshot) => snapshot.localization);
+
+        await expect(localizations()).resolves.toEqual([null]);
+        const [queued] = await queuedCaptures(appId);
+
+        registry.failing.clear();
+        await runBackfill(queued);
+
+        await expect(localizations()).resolves.toEqual([null, 'uk']);
+      });
+
+      it('rethrows the store error while the page still fails and writes nothing', async () => {
+        polishOnly();
+        registry.failing.add('pl');
+        const appId = await importFrom(PL_APP_URL);
+        const [queued] = await queuedCaptures(appId);
+
+        await expect(runBackfill(queued)).rejects.toThrow(
+          'lookup failed for pl',
+        );
+
+        await expect(defaultOf(appId)).resolves.toBeNull();
+        expect(
+          (await snapshotsOf(appId)).map((snapshot) => snapshot.localization),
+        ).toEqual([null]);
+      });
+
+      it('queues the job when a refresh cannot read a localization', async () => {
+        polishOnly();
+        const appId = await importFrom(PL_APP_URL);
+        registry.failing.add('pl');
+
+        await api.post(`/apps/${appId}/refresh`).expect(200);
+
+        await expect(queuedCaptures(appId)).resolves.toHaveLength(1);
+      });
+
+      it('queues nothing when every localization answers', async () => {
+        polishOnly();
+
+        const appId = await importFrom(PL_APP_URL);
+
+        await expect(queuedCaptures(appId)).resolves.toHaveLength(0);
+      });
     });
   });
 
@@ -1131,7 +1306,7 @@ describe('Native localizations of a listing (e2e)', () => {
     it('leaves the english default alone when the english lookup fails', async () => {
       englishOnly('de');
       const appId = await importFrom(DE_APP_URL);
-      registry.failing = 'en-GB';
+      registry.failing.add('en-GB');
 
       await api.post(`/apps/${appId}/refresh`).expect(200);
 
@@ -1167,13 +1342,13 @@ describe('Native localizations of a listing (e2e)', () => {
 
     it('keeps a german field saved before the fix as a removable item', async () => {
       englishOnly('de');
-      registry.failing = 'en-GB';
+      registry.failing.add('en-GB');
       const appId = await importFrom(DE_APP_URL);
       await api
         .put(`/apps/${appId}/keyword-fields/de`)
         .send({ text: 'tagebuch,noten', trackIn: [] })
         .expect(200);
-      registry.failing = null;
+      registry.failing.clear();
 
       await api.post(`/apps/${appId}/refresh`).expect(200);
 

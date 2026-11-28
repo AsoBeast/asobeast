@@ -115,6 +115,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "fixed",
+        title: "Native listings missed at import arrive on their own",
+        text: "When the store did not answer one of an app's native language pages during an import, the app used to start without it, and an app written only in that language was called English until the next day. Those pages are now read again in the background within minutes, and the app is called by its language once they arrive. A subtitle that arrives late is no longer listed as a change, and a Russian page in Ukraine that only repeats the Ukrainian one is no longer added as a Russian listing. A Russian listing added that way before stays until you remove it.",
+      },
+      {
+        kind: "fixed",
         title: "Apps without ratings show no rating",
         text: "An App Store app nobody has rated yet used to show a rating of 0.0, graded poor, and failed the rating check of the audit. It now shows no rating, like a Google Play app without ratings. An Apple Arcade game no longer shows as Free after its next refresh.",
       },

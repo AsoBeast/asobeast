@@ -50,6 +50,9 @@ const read = (listings: (typeof ENGLISH)[], complete = true) => ({
   changes: [],
   listings,
   probes: [],
+  failed: complete
+    ? []
+    : [{ localization: 'de', error: new Error('HTTP 429') }],
   complete,
 });
 
