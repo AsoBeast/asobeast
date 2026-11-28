@@ -42,10 +42,16 @@ export type ListedApp = Pick<
   | 'isCompetitor'
 >;
 
+export interface FailedRead {
+  localization: AppStoreLocalization;
+  error: unknown;
+}
+
 export interface LocalizedCapture {
   changes: SnapshotChange[];
   listings: ComparableListing[];
   probes: LocalizationProbe[];
+  failed: FailedRead[];
   complete: boolean;
 }
 
@@ -81,13 +87,13 @@ export class LocalizedListingCapture {
     market: string,
     fallback: ComparableListing,
   ): Promise<LocalizedCapture> {
-    const captured: LocalizedCapture = {
+    const captured: Omit<LocalizedCapture, 'complete'> = {
       changes: [],
       listings: [],
       probes: [],
-      complete: true,
+      failed: [],
     };
-    if (app.store !== Store.APP_STORE) return captured;
+    if (app.store !== Store.APP_STORE) return { ...captured, complete: true };
     const shipped =
       app.isCompetitor || readLocalizations(market).length < 2
         ? []
@@ -100,13 +106,13 @@ export class LocalizedListingCapture {
         captured.listings.push(read.listing);
         captured.probes.push({ localization, echoed: read.echoed });
       } catch (error: unknown) {
-        captured.complete = false;
+        captured.failed.push({ localization, error });
         this.logger.warn(
           `could not capture the ${localization} listing of ${app.id} in ${market}, so it waits for the next refresh: ${reason(error)}`,
         );
       }
     }
-    return captured;
+    return { ...captured, complete: captured.failed.length === 0 };
   }
 
   private async captureOne(

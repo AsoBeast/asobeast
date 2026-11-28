@@ -58,6 +58,7 @@ const REORDERED = {
 const captured = (changes: unknown[]) => ({
   changes,
   listings: [],
+  failed: [],
   complete: true,
 });
 
@@ -907,7 +908,12 @@ describe('ListingCaptureService localization detection', () => {
 describe('ListingCaptureService market default localization', () => {
   it('records the default localization of a market after the localized captures', async () => {
     const order: string[] = [];
-    const read = { changes: [], listings: [SNAPSHOT], complete: true };
+    const read = {
+      changes: [],
+      listings: [SNAPSHOT],
+      failed: [],
+      complete: true,
+    };
     const { service, capture, recordDefault } = build({
       recordDefault: jest.fn(() => {
         order.push('default');
@@ -946,6 +952,7 @@ describe('ListingCaptureService home default localization', () => {
       changes: [],
       listings: [],
       probes: [{ localization: 'pl', echoed: true }],
+      failed: [],
       complete: true,
     };
     const { service, capture, recordDefault, recordHomeDefault } = build({

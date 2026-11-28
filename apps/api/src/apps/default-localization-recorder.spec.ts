@@ -33,6 +33,9 @@ const captured = (complete = true): LocalizedCapture => ({
   changes: [],
   listings: [],
   probes: [{ localization: 'pl', echoed: true }],
+  failed: complete
+    ? []
+    : [{ localization: 'pl', error: new Error('HTTP 429') }],
   complete,
 });
 
@@ -47,6 +50,7 @@ const englishProbe = (): LocalizedCapture => ({
   changes: [],
   listings: [],
   probes: [{ localization: 'en-GB', echoed: true }],
+  failed: [],
   complete: true,
 });
 
@@ -182,6 +186,7 @@ describe('DefaultLocalizationRecorder', () => {
       changes: [],
       listings: [],
       probes: [],
+      failed: [],
       complete: true,
     });
 
@@ -198,7 +203,7 @@ describe('DefaultLocalizationRecorder', () => {
       { ...APP, country: 'de', defaultLocalization: 'pl' },
       'de',
       GERMAN,
-      { changes: [], listings: [], probes: [], complete: true },
+      { changes: [], listings: [], probes: [], failed: [], complete: true },
     );
 
     expect(update).toHaveBeenCalledWith({
