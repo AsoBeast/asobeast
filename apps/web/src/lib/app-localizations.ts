@@ -32,19 +32,19 @@ import { hasNoCapacity } from "@/lib/quota-usage";
 
 export const LOCALIZATIONS_SECTION_ID = "app-localizations";
 
-export const FIRST_IMPORT_POLL_MS = 15_000;
+export const LOCALIZATIONS_POLL_MS = 15_000;
 
-export const FIRST_IMPORT_POLL_LIMIT = 40;
+export const LOCALIZATIONS_POLL_LIMIT = 40;
 
-export function firstImportPollInterval(
+export function localizationsPollInterval(
   result: Pick<AppLocalizationsResult, "storeImport" | "storeSync"> | undefined,
   updates: number,
 ): number | false {
-  if (!result || updates >= FIRST_IMPORT_POLL_LIMIT) return false;
+  if (!result || updates >= LOCALIZATIONS_POLL_LIMIT) return false;
   return result.storeImport === "following" &&
     result.storeSync?.at === null &&
     result.storeSync.error === null
-    ? FIRST_IMPORT_POLL_MS
+    ? LOCALIZATIONS_POLL_MS
     : false;
 }
 

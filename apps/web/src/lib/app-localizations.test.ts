@@ -20,9 +20,9 @@ import {
   addedSentence,
   droppedSentence,
   editLocalizationHref,
-  FIRST_IMPORT_POLL_LIMIT,
-  FIRST_IMPORT_POLL_MS,
-  firstImportPollInterval,
+  LOCALIZATIONS_POLL_LIMIT,
+  LOCALIZATIONS_POLL_MS,
+  localizationsPollInterval,
   hasMarketReads,
   keywordFieldDraft,
   localizationMatrix,
@@ -766,7 +766,7 @@ describe("what a market reads", () => {
   });
 });
 
-describe("firstImportPollInterval", () => {
+describe("localizationsPollInterval", () => {
   const result = (
     storeImport: StoreImportState,
     at: string | null,
@@ -777,29 +777,29 @@ describe("firstImportPollInterval", () => {
   });
 
   it("W-IMP-01 polls a following app until its first read lands, within the budget", () => {
-    expect(firstImportPollInterval(result("following", null), 0)).toBe(
-      FIRST_IMPORT_POLL_MS,
+    expect(localizationsPollInterval(result("following", null), 0)).toBe(
+      LOCALIZATIONS_POLL_MS,
     );
     expect(
-      firstImportPollInterval(
+      localizationsPollInterval(
         result("following", null),
-        FIRST_IMPORT_POLL_LIMIT - 1,
+        LOCALIZATIONS_POLL_LIMIT - 1,
       ),
-    ).toBe(FIRST_IMPORT_POLL_MS);
+    ).toBe(LOCALIZATIONS_POLL_MS);
     expect(
-      firstImportPollInterval(
+      localizationsPollInterval(
         result("following", null),
-        FIRST_IMPORT_POLL_LIMIT,
+        LOCALIZATIONS_POLL_LIMIT,
       ),
     ).toBe(false);
   });
 
   it("W-IMP-02 stops once the first read is stored or an error explains its absence", () => {
     expect(
-      firstImportPollInterval(result("following", "2026-10-31T12:00:00Z"), 0),
+      localizationsPollInterval(result("following", "2026-10-31T12:00:00Z"), 0),
     ).toBe(false);
     expect(
-      firstImportPollInterval(
+      localizationsPollInterval(
         result(
           "following",
           null,
@@ -808,9 +808,9 @@ describe("firstImportPollInterval", () => {
         0,
       ),
     ).toBe(false);
-    expect(firstImportPollInterval(result("available", null), 0)).toBe(false);
-    expect(firstImportPollInterval(result("paused", null), 0)).toBe(false);
-    expect(firstImportPollInterval(undefined, 0)).toBe(false);
+    expect(localizationsPollInterval(result("available", null), 0)).toBe(false);
+    expect(localizationsPollInterval(result("paused", null), 0)).toBe(false);
+    expect(localizationsPollInterval(undefined, 0)).toBe(false);
   });
 });
 

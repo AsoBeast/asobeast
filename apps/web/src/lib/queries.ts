@@ -142,7 +142,7 @@ import {
   inspectionPollInterval,
 } from "./keyword-inspection-polling";
 import { keywordDiscoveriesPollInterval } from "./keyword-discoveries";
-import { firstImportPollInterval } from "./app-localizations";
+import { localizationsPollInterval } from "./app-localizations";
 import {
   hasPendingScreenshots,
   SCREENSHOT_POLL_MS,
@@ -887,7 +887,7 @@ export const appLocalizationsOptions = (id: string) =>
     queryKey: appKeys.localizations(id),
     queryFn: () => getAppLocalizations(id),
     refetchInterval: (query) =>
-      firstImportPollInterval(query.state.data, query.state.dataUpdateCount),
+      localizationsPollInterval(query.state.data, query.state.dataUpdateCount),
   });
 
 export const marketKeywordFieldsOptions = (id: string, country: string) =>
