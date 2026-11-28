@@ -24,6 +24,7 @@ import { NormalizedApp } from '../store-providers/types';
 import { snapshotIcon, toSnapshotData } from './apps.mapper';
 import { toChangeSnapshot } from './change-snapshot';
 import { withKnownSubtitle } from './known-subtitle';
+import { settledBaseline } from './unread-subtitle';
 import { listingIn, NEWEST_FIRST, storedMarket } from './listing';
 import { lockListing } from './listing-lock';
 import { ListingAlerts } from './listing-alerts.service';
@@ -160,8 +161,9 @@ export class ListingCaptureService {
           before: previous ? snapshotIcon(app.store, previous) : null,
           after: snapshotIcon(app.store, snapshot),
         };
-    const before = previous
-      ? toChangeSnapshot(previous, icons.before, app.store)
+    const baseline = settledBaseline(previous, snapshot);
+    const before = baseline
+      ? toChangeSnapshot(baseline, icons.before, app.store)
       : null;
     const after = toChangeSnapshot(snapshot, icons.after, app.store);
 
@@ -197,7 +199,7 @@ export class ListingCaptureService {
     return {
       snapshotId: snapshot.id,
       changes: [
-        ...withRecordedChanges(diffSnapshots(previous, snapshot), [
+        ...withRecordedChanges(diffSnapshots(baseline, snapshot), [
           ...recorded,
           ...extractRecorded,
         ]),

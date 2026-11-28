@@ -15,6 +15,7 @@ import {
   SnapshotDiffResult,
 } from '@asobeast/shared';
 import { App } from 'supertest/types';
+import { AlertsDispatcher } from '../src/alerts/alerts.dispatcher';
 import { AppModule } from '../src/app.module';
 import { testDb } from './helpers/test-db';
 import { ownerAgent, useCookies } from './helpers/session';
@@ -690,6 +691,62 @@ describe('AppsController (e2e)', () => {
       where: { appId, field: 'subtitle' },
     });
     expect(event).toMatchObject({ before: 'Fixture subtitle', after: null });
+  });
+
+  it('records no subtitle change when a refresh reads the subtitle the import could not', async () => {
+    registry.subtitleUnavailable = true;
+    const created = await api
+      .post('/apps')
+      .send({ url: APP_STORE_URL })
+      .expect(201);
+    const appId = (created.body as AppDetail).id;
+    registry.subtitleUnavailable = false;
+    const dispatch = jest.spyOn(app.get(AlertsDispatcher), 'dispatch');
+
+    try {
+      const refreshed = await api.post(`/apps/${appId}/refresh`).expect(200);
+
+      expect((refreshed.body as SnapshotDiffResult).changes).not.toContainEqual(
+        expect.objectContaining({ field: 'subtitle' }),
+      );
+      expect(
+        await prisma.changeEvent.count({ where: { appId, field: 'subtitle' } }),
+      ).toBe(0);
+      expect(JSON.stringify(dispatch.mock.calls)).not.toContain('subtitle');
+      const latest = await prisma.appSnapshot.findFirst({
+        where: { appId },
+        orderBy: { capturedAt: 'desc' },
+      });
+      expect(latest?.subtitle).toBe('Fixture subtitle');
+    } finally {
+      dispatch.mockRestore();
+    }
+  });
+
+  it('records a subtitle added to a listing whose import read an empty one', async () => {
+    const provider = registry.get(Store.APP_STORE);
+    jest.spyOn(registry, 'get').mockReturnValueOnce({
+      ...provider,
+      getApp: (storeAppId: string) =>
+        Promise.resolve({
+          ...APP_STORE_FIXTURE,
+          storeAppId,
+          subtitle: undefined,
+          subtitleUnavailable: false,
+        }),
+    });
+    const created = await api
+      .post('/apps')
+      .send({ url: APP_STORE_URL })
+      .expect(201);
+    const appId = (created.body as AppDetail).id;
+
+    await api.post(`/apps/${appId}/refresh`).expect(200);
+
+    const event = await prisma.changeEvent.findFirst({
+      where: { appId, field: 'subtitle' },
+    });
+    expect(event).toMatchObject({ before: null, after: 'Fixture subtitle' });
   });
 
   it('leaves a metadata change for refresh to report rather than swallowing it', async () => {

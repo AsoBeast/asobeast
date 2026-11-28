@@ -21,6 +21,7 @@ import { NormalizedApp } from '../store-providers/types';
 import { snapshotIcon, toSnapshotData } from './apps.mapper';
 import { toChangeSnapshot } from './change-snapshot';
 import { withKnownSubtitle } from './known-subtitle';
+import { settledBaseline } from './unread-subtitle';
 import { listingIn, NEWEST_FIRST, storedMarket } from './listing';
 import { lockListing } from './listing-lock';
 import { LocalizationBackfillQueue } from './localization-backfill.queue';
@@ -265,19 +266,20 @@ export class LocalizedListingCapture {
       listing,
       previous,
     );
+    const baseline = settledBaseline(previous, snapshot);
     const recorded = await this.changes.recordMarketRefresh(
       app.id,
       { home: app.country, market, localization },
-      previous
+      baseline
         ? toChangeSnapshot(
-            previous,
-            snapshotIcon(app.store, previous),
+            baseline,
+            snapshotIcon(app.store, baseline),
             app.store,
           )
         : null,
       toChangeSnapshot(snapshot, snapshotIcon(app.store, snapshot), app.store),
     );
-    return withRecordedChanges(diffSnapshots(previous, snapshot), recorded).map(
+    return withRecordedChanges(diffSnapshots(baseline, snapshot), recorded).map(
       (change) => ({ ...change, localization }),
     );
   }
