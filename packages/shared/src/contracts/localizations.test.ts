@@ -25,6 +25,12 @@ describe('the app localization vocabulary', () => {
 });
 
 describe('the app localization contract', () => {
+  it('answers an optional pending flag on the localization list', () => {
+    expectTypeOf<AppLocalizationsResult['pending']>().toEqualTypeOf<
+      boolean | undefined
+    >();
+  });
+
   it('types a localization item with the closed vocabularies', () => {
     expectTypeOf<
       AppLocalizationItem['localization']

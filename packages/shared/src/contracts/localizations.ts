@@ -44,6 +44,7 @@ export interface AppLocalizationsResult {
   storeManaged: boolean;
   storeSync: AppLocalizationStoreSync | null;
   storeImport: StoreImportState;
+  pending?: boolean;
 }
 
 export interface AddAppLocalizationRequest {

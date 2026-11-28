@@ -32,6 +32,7 @@ import {
   serializeKeywordField,
 } from './keyword-field-writer';
 import { ensureLocalizedFieldApp, KeywordApp } from './keywords.support';
+import { LocalizationCapturePending } from './localization-capture-pending';
 import { homeLocalizationOf } from './localization-markets';
 
 const itemOf = (
@@ -63,11 +64,12 @@ export class AppLocalizationsService {
     private readonly prisma: PrismaService,
     private readonly writer: KeywordFieldWriter,
     private readonly workspace: WorkspaceContext,
+    private readonly capturePending: LocalizationCapturePending,
     @Inject(SECRET_BOX) private readonly box: SecretBox | null,
   ) {}
 
   async list(appId: string): Promise<AppLocalizationsResult> {
-    return this.resultOf(await ensureLocalizedFieldApp(this.prisma, appId));
+    return this.withPending(await ensureLocalizedFieldApp(this.prisma, appId));
   }
 
   async startImport(appId: string): Promise<AppLocalizationsResult> {
@@ -92,7 +94,7 @@ export class AppLocalizationsService {
       },
       update: {},
     });
-    return this.resultOf(app);
+    return this.withPending(app);
   }
 
   async stopImport(appId: string): Promise<void> {
@@ -153,6 +155,14 @@ export class AppLocalizationsService {
       }
       throw error;
     }
+  }
+
+  private async withPending(app: KeywordApp): Promise<AppLocalizationsResult> {
+    const [result, pending] = await Promise.all([
+      this.resultOf(app),
+      this.capturePending.inHomeMarket(app),
+    ]);
+    return { ...result, pending };
   }
 
   private async resultOf(app: KeywordApp): Promise<AppLocalizationsResult> {
