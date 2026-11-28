@@ -10,6 +10,7 @@ import { StoreAppNotFoundError } from '../store-providers/errors';
 import type { StoreProviderRegistry } from '../store-providers/store-provider.registry';
 import type { ListingAlerts } from './listing-alerts.service';
 import { ListingCaptureService } from './listing-capture.service';
+import { LocalizedCaptureSettlement } from './localized-capture-settlement';
 import type { LocalizationDetection } from './localization-detection.service';
 import type { LocalizedListingCapture } from './localized-listing-capture.service';
 import type { MarketLocalizationRecorder } from './market-localization-recorder';
@@ -176,19 +177,23 @@ const build = (overrides: {
   const storeReports = { enqueue: jest.fn().mockResolvedValue({}) };
   const recordRatingDrop = jest.fn().mockResolvedValue(undefined);
   const recordLoss = jest.fn().mockResolvedValue(undefined);
+  const settlement = new LocalizedCaptureSettlement(
+    prisma,
+    keywords,
+    { record: recordDefault } as unknown as MarketLocalizationRecorder,
+    { record: recordHomeDefault } as unknown as DefaultLocalizationRecorder,
+    storeReports as unknown as StoreReportQueue,
+  );
   const service = new ListingCaptureService(
     prisma,
     registry,
     egress,
-    keywords,
     changes,
     screenshots,
     { request } as unknown as ScreenshotQueue,
     { capture } as unknown as LocalizedListingCapture,
     { request: detect } as unknown as LocalizationDetection,
-    { record: recordDefault } as unknown as MarketLocalizationRecorder,
-    { record: recordHomeDefault } as unknown as DefaultLocalizationRecorder,
-    storeReports as unknown as StoreReportQueue,
+    settlement,
     { recordRatingDrop, recordLoss } as unknown as ListingAlerts,
   );
   return {

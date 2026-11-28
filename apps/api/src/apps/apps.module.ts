@@ -22,6 +22,7 @@ import { ListingReadService } from './listing-read.service';
 import { LocalizationDetectionController } from './localization-detection.controller';
 import { LocalizationDetection } from './localization-detection.service';
 import { LocalizedListingCapture } from './localized-listing-capture.service';
+import { LocalizedCaptureSettlement } from './localized-capture-settlement';
 import { MarketLocalizationRecorder } from './market-localization-recorder';
 import { DefaultLocalizationRecorder } from './default-localization-recorder';
 import { MarketSeedController } from './market-seed.controller';
@@ -68,6 +69,7 @@ import { SubtitleBackfill } from './subtitle-backfill.service';
     ListingReadService,
     LocalizationDetection,
     LocalizedListingCapture,
+    LocalizedCaptureSettlement,
     MarketLocalizationRecorder,
     DefaultLocalizationRecorder,
     MarketSeedService,
