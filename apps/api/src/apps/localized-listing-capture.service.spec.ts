@@ -7,6 +7,8 @@ import type { ScreenshotRecorder } from '../screenshots/screenshot-recorder';
 import type { ProxyEgress } from '../store-providers/egress/proxy-egress.service';
 import { StoreRequestError } from '../store-providers/errors';
 import type { StoreProviderRegistry } from '../store-providers/store-provider.registry';
+import { withinStoreDeadline } from '../store-providers/store-deadline';
+import type { LocalizationBackfillQueue } from './localization-backfill.queue';
 import { LocalizedListingCapture } from './localized-listing-capture.service';
 
 const shot = (n: number) =>
@@ -69,6 +71,7 @@ const normalized = (listing: typeof ENGLISH) => ({
 const build = (options: {
   getApp: jest.Mock;
   previous?: AppSnapshot | null;
+  storedMeanwhile?: AppSnapshot | null;
   created?: AppSnapshot;
   shipped?: string[];
 }) => {
@@ -76,7 +79,15 @@ const build = (options: {
     .fn()
     .mockResolvedValue(options.created ?? row(POLISH, 'pl'));
   const createMany = jest.fn().mockResolvedValue({ count: 1 });
-  const tx = { appSnapshot: { create }, appLocalization: { createMany } };
+  const $executeRaw = jest.fn().mockResolvedValue(1);
+  const tx = {
+    $executeRaw,
+    appSnapshot: {
+      create,
+      findFirst: jest.fn().mockResolvedValue(options.storedMeanwhile ?? null),
+    },
+    appLocalization: { createMany },
+  };
   const findFirst = jest.fn().mockResolvedValue(options.previous ?? null);
   const withTransaction = jest.fn((work: (client: typeof tx) => unknown) =>
     work(tx),
@@ -100,6 +111,7 @@ const build = (options: {
   const recordMarketRefresh = jest.fn().mockResolvedValue([]);
   const record = jest.fn().mockResolvedValue(2);
   const request = jest.fn().mockResolvedValue(undefined);
+  const backfill = jest.fn().mockResolvedValue(undefined);
   const capture = new LocalizedListingCapture(
     prisma,
     registry,
@@ -107,8 +119,11 @@ const build = (options: {
     { recordMarketRefresh } as unknown as ChangesService,
     { record } as unknown as ScreenshotRecorder,
     { request } as unknown as ScreenshotQueue,
+    { request: backfill } as unknown as LocalizationBackfillQueue,
   );
   return {
+    $executeRaw,
+    backfill,
     capture,
     create,
     createMany,
@@ -591,6 +606,136 @@ describe('LocalizedListingCapture', () => {
             (args as { data: { localization: string }[] }).data[0].localization,
         ),
       ).toEqual(['nl']);
+    });
+  });
+
+  describe('a read that fails under a store deadline', () => {
+    const failingPolish = () =>
+      jest
+        .fn()
+        .mockRejectedValue(
+          new StoreRequestError(Store.APP_STORE, 'getApp', 'HTTP 429'),
+        );
+
+    it('names the localization it could not read with its error', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const { capture } = build({ getApp: failingPolish() });
+
+      try {
+        await expect(
+          capture.capture(APP, 'pl', fallback),
+        ).resolves.toMatchObject({
+          failed: [
+            {
+              localization: 'pl',
+              error: expect.objectContaining({
+                message: expect.stringContaining('HTTP 429') as unknown,
+              }) as unknown,
+            },
+          ],
+          complete: false,
+        });
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('queues the background read of the app and market once', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const { capture, backfill } = build({ getApp: failingPolish() });
+
+      try {
+        await withinStoreDeadline(() => capture.capture(APP, 'pl', fallback));
+
+        expect(backfill).toHaveBeenCalledTimes(1);
+        expect(backfill).toHaveBeenCalledWith(APP.id, 'pl');
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining('so it is read again in the background'),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('queues nothing outside a store deadline', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const { capture, backfill } = build({ getApp: failingPolish() });
+
+      try {
+        await capture.capture(APP, 'pl', fallback);
+
+        expect(backfill).not.toHaveBeenCalled();
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining('so it waits for the next refresh'),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('queues nothing when every read answers', async () => {
+      const { capture, backfill } = build({
+        getApp: jest.fn().mockResolvedValue(normalized(POLISH)),
+      });
+
+      await withinStoreDeadline(() => capture.capture(APP, 'pl', fallback));
+
+      expect(backfill).not.toHaveBeenCalled();
+    });
+
+    it('reads only the localizations it is given', async () => {
+      const getApp = jest.fn().mockResolvedValue(normalized(ENGLISH));
+      const { capture } = build({ getApp });
+
+      await capture.capture({ ...APP, country: 'us' }, 'be', fallback, ['fr']);
+
+      expect(getApp.mock.calls).toEqual([['6657987209', 'be', 'fr']]);
+    });
+  });
+
+  describe('the first snapshot of a localization', () => {
+    it('takes the listing lock before it writes', async () => {
+      const { capture, $executeRaw, create } = build({
+        getApp: jest.fn().mockResolvedValue(normalized(POLISH)),
+      });
+
+      await capture.capture(APP, 'pl', fallback);
+
+      expect($executeRaw).toHaveBeenCalledTimes(1);
+      expect(
+        ($executeRaw.mock.calls[0] as [TemplateStringsArray])[0].join('?'),
+      ).toContain('pg_advisory_xact_lock');
+      expect($executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        create.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('records no second detected row when another capture stored it meanwhile', async () => {
+      const { capture, create, createMany } = build({
+        getApp: jest.fn().mockResolvedValue(normalized(POLISH)),
+        storedMeanwhile: row(POLISH, 'pl', 'snap_pl_other'),
+      });
+
+      await capture.capture(APP, 'pl', fallback);
+
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(createMany).not.toHaveBeenCalled();
+    });
+
+    it('records the detected row when nothing was stored before', async () => {
+      const { capture, createMany } = build({
+        getApp: jest.fn().mockResolvedValue(normalized(POLISH)),
+      });
+
+      await capture.capture(APP, 'pl', fallback);
+
+      expect(createMany).toHaveBeenCalledTimes(1);
     });
   });
 });

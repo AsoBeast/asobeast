@@ -1,6 +1,7 @@
 import { Store } from '@prisma/client';
 import { Job, UnrecoverableError } from 'bullmq';
 import { AppsService } from '../apps/apps.service';
+import { LocalizationBackfill } from '../apps/localization-backfill.service';
 import { LocalizationDetection } from '../apps/localization-detection.service';
 import { SubtitleBackfill } from '../apps/subtitle-backfill.service';
 import { CollectionEligibility } from '../auth/collection-eligibility.service';
@@ -22,6 +23,7 @@ import { StoreJobsHandler } from './store-jobs.handler';
 describe('StoreJobsHandler', () => {
   const refreshListing = jest.fn();
   const resolveSubtitle = jest.fn();
+  const captureLocalizations = jest.fn();
   const runSpiderProbe = jest.fn();
   const probeLocalization = jest.fn();
   const runDiscoveryCheck = jest.fn<Promise<void>, [unknown, boolean]>();
@@ -79,6 +81,7 @@ describe('StoreJobsHandler', () => {
         fail: failInspection,
         refuse: refuseInspection,
       } as unknown as KeywordInspectionRunner,
+      { resolve: captureLocalizations } as unknown as LocalizationBackfill,
     );
   });
 
@@ -205,6 +208,43 @@ describe('StoreJobsHandler', () => {
     } as Job);
 
     expect(resolveSubtitle).toHaveBeenCalledWith(data);
+  });
+
+  it('dispatches a localization backfill with its payload in its market', async () => {
+    const data = { appId: 'a1', country: 'be', workspaceId: 'ws_a' };
+    countryOf.mockResolvedValue('be');
+
+    await handler.handle({
+      name: JOBS.CAPTURE_LOCALIZATIONS,
+      id: '7',
+      data,
+      queueName: QUEUES.APP_STORE,
+    } as Job);
+
+    expect(captureLocalizations).toHaveBeenCalledWith(data);
+    expect(through).toHaveBeenCalledWith(
+      Store.APP_STORE,
+      'be',
+      expect.any(Function),
+    );
+  });
+
+  it.each([
+    ['no app id', { country: 'be' }],
+    ['no country', { appId: 'a1' }],
+    ['an empty country', { appId: 'a1', country: '' }],
+  ])('refuses a localization backfill with %s', async (_case, ids) => {
+    captureLocalizations.mockClear();
+
+    await expect(
+      handler.handle({
+        name: JOBS.CAPTURE_LOCALIZATIONS,
+        id: '8',
+        data: { ...ids, workspaceId: 'ws_a' },
+        queueName: QUEUES.APP_STORE,
+      } as Job),
+    ).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(captureLocalizations).not.toHaveBeenCalled();
   });
 
   describe('a keyword score', () => {

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
 import { AppsService } from '../apps/apps.service';
+import { LocalizationBackfill } from '../apps/localization-backfill.service';
 import { LocalizationDetection } from '../apps/localization-detection.service';
 import { SubtitleBackfill } from '../apps/subtitle-backfill.service';
 import { CollectionEligibility } from '../auth/collection-eligibility.service';
@@ -15,6 +16,7 @@ import { ScoringService } from '../scoring/scoring.service';
 import { ProxyEgress } from '../store-providers/egress/proxy-egress.service';
 import { jobStore, JobTargetCountry } from './job-target-country';
 import {
+  CaptureLocalizationsPayload,
   CheckCategoryPayload,
   CheckKeywordPayload,
   DetectLocalizationPayload,
@@ -55,6 +57,7 @@ export class StoreJobsHandler {
     private readonly localizations: LocalizationDetection,
     private readonly discoveryCheck: DiscoveryCheck,
     private readonly inspections: KeywordInspectionRunner,
+    private readonly localizationBackfill: LocalizationBackfill,
   ) {}
 
   async handle(job: Job): Promise<void> {
@@ -117,6 +120,11 @@ export class StoreJobsHandler {
       }
       case JOBS.RESOLVE_SUBTITLE:
         await this.subtitles.resolve(resolveSubtitlePayloadOf(job));
+        return;
+      case JOBS.CAPTURE_LOCALIZATIONS:
+        await this.localizationBackfill.resolve(
+          captureLocalizationsPayloadOf(job),
+        );
         return;
       case JOBS.CHECK_KEYWORD:
         await this.rankings.checkKeyword(
@@ -182,6 +190,27 @@ function resolveSubtitlePayloadOf(job: Job): ResolveSubtitlePayload {
     ...requireJobScope(job),
     appId: data.appId,
     snapshotId: data.snapshotId,
+  };
+}
+
+function captureLocalizationsPayloadOf(job: Job): CaptureLocalizationsPayload {
+  const data: unknown = job.data;
+  if (
+    typeof data !== 'object' ||
+    data === null ||
+    !('appId' in data) ||
+    !('country' in data) ||
+    !isId(data.appId) ||
+    !isId(data.country)
+  ) {
+    throw new UnrecoverableError(
+      `Job ${job.name} #${job.id ?? 'unknown'} carries no appId or country`,
+    );
+  }
+  return {
+    ...requireJobScope(job),
+    appId: data.appId,
+    country: data.country,
   };
 }
 

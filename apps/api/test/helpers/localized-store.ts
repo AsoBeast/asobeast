@@ -94,13 +94,13 @@ export class LocalizedRegistry {
   readonly listings = new Map<string, Listing>();
   readonly calls: Array<{ country: string; localization?: string }> = [];
   readonly unlisted = new Set<string>();
-  failing: string | null = null;
+  readonly failing = new Set<string>();
 
   reset(): void {
     this.listings.clear();
     this.calls.length = 0;
     this.unlisted.clear();
-    this.failing = null;
+    this.failing.clear();
   }
 
   get(store: Store): StoreProvider {
@@ -111,7 +111,7 @@ export class LocalizedRegistry {
         if (this.unlisted.has(country)) {
           return Promise.reject(new StoreAppNotFoundError(store, storeAppId));
         }
-        if (localization !== undefined && localization === this.failing) {
+        if (localization !== undefined && this.failing.has(localization)) {
           return Promise.reject(new Error(`lookup failed for ${localization}`));
         }
         const listing =

@@ -13,11 +13,14 @@ import { ScreenshotQueue } from '../screenshots/screenshot-queue';
 import { ScreenshotRecorder } from '../screenshots/screenshot-recorder';
 import { ProxyEgress } from '../store-providers/egress/proxy-egress.service';
 import { StoreProviderRegistry } from '../store-providers/store-provider.registry';
+import { storeDeadlineEndsAt } from '../store-providers/store-deadline';
 import { NormalizedApp } from '../store-providers/types';
 import { snapshotIcon, toSnapshotData } from './apps.mapper';
 import { toChangeSnapshot } from './change-snapshot';
 import { withKnownSubtitle } from './known-subtitle';
 import { listingIn, NEWEST_FIRST, storedMarket } from './listing';
+import { lockListing } from './listing-lock';
+import { LocalizationBackfillQueue } from './localization-backfill.queue';
 import {
   ComparableListing,
   echoesDefaultPage,
@@ -69,6 +72,8 @@ interface LocalizedListing {
 const reason = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+const onRequestPath = (): boolean => storeDeadlineEndsAt() !== null;
+
 @Injectable()
 export class LocalizedListingCapture {
   private readonly logger = new Logger(LocalizedListingCapture.name);
@@ -80,12 +85,28 @@ export class LocalizedListingCapture {
     private readonly changes: ChangesService,
     private readonly screenshots: ScreenshotRecorder,
     private readonly screenshotQueue: ScreenshotQueue,
+    private readonly backfill: LocalizationBackfillQueue,
   ) {}
+
+  async plannedReads(
+    app: ListedApp,
+    market: string,
+    fallback: ComparableListing,
+  ): Promise<AppStoreLocalization[]> {
+    if (app.store !== Store.APP_STORE) return [];
+    const shipped =
+      app.isCompetitor || readLocalizations(market).length < 2
+        ? []
+        : await shippedLocalizations(this.prisma, app);
+    const probed = [...shipped, ...homeDefaultProbes(app, market, fallback)];
+    return capturedLocalizations(market, probed);
+  }
 
   async capture(
     app: ListedApp,
     market: string,
     fallback: ComparableListing,
+    localizations?: readonly AppStoreLocalization[],
   ): Promise<LocalizedCapture> {
     const captured: Omit<LocalizedCapture, 'complete'> = {
       changes: [],
@@ -93,13 +114,9 @@ export class LocalizedListingCapture {
       probes: [],
       failed: [],
     };
-    if (app.store !== Store.APP_STORE) return { ...captured, complete: true };
-    const shipped =
-      app.isCompetitor || readLocalizations(market).length < 2
-        ? []
-        : await shippedLocalizations(this.prisma, app);
-    const probed = [...shipped, ...homeDefaultProbes(app, market, fallback)];
-    for (const localization of capturedLocalizations(market, probed)) {
+    const planned =
+      localizations ?? (await this.plannedReads(app, market, fallback));
+    for (const localization of planned) {
       try {
         const read = await this.captureOne(app, market, localization, fallback);
         captured.changes.push(...read.changes);
@@ -108,9 +125,16 @@ export class LocalizedListingCapture {
       } catch (error: unknown) {
         captured.failed.push({ localization, error });
         this.logger.warn(
-          `could not capture the ${localization} listing of ${app.id} in ${market}, so it waits for the next refresh: ${reason(error)}`,
+          `could not capture the ${localization} listing of ${app.id} in ${market}, so ${
+            onRequestPath()
+              ? 'it is read again in the background'
+              : 'it waits for the next refresh'
+          }: ${reason(error)}`,
         );
       }
+    }
+    if (captured.failed.length > 0 && onRequestPath()) {
+      await this.backfill.request(app.id, market);
     }
     return { ...captured, complete: captured.failed.length === 0 };
   }
@@ -171,10 +195,20 @@ export class LocalizedListingCapture {
   ): Promise<AppSnapshot> {
     let pending = 0;
     const snapshot = await this.prisma.withTransaction(async (tx) => {
+      await lockListing(tx, app.id, market);
+      const stored =
+        previous ??
+        (await tx.appSnapshot.findFirst({
+          where: {
+            appId: app.id,
+            ...listingIn(app.country, market, localization),
+          },
+          orderBy: NEWEST_FIRST,
+        }));
       const created = await tx.appSnapshot.create({
         data: toSnapshotData(
           app.id,
-          withKnownSubtitle(normalized, previous?.subtitle ?? null),
+          withKnownSubtitle(normalized, stored?.subtitle ?? null),
           storedMarket(app.country, market),
           localization,
         ),
@@ -185,7 +219,7 @@ export class LocalizedListingCapture {
         created,
       );
       if (
-        !previous &&
+        !stored &&
         !app.isCompetitor &&
         localization !== keywordFieldLocalizations(app.country)[0]
       ) {

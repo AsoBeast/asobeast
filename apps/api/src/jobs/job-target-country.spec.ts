@@ -56,6 +56,15 @@ describe('JobTargetCountry', () => {
     expect(findFirst).not.toHaveBeenCalled();
   });
 
+  it('takes the market a localization backfill carries without reading the app', async () => {
+    await expect(
+      target.of(
+        job(JOBS.CAPTURE_LOCALIZATIONS, { appId: 'a1', country: 'be' }),
+      ),
+    ).resolves.toBe('be');
+    expect(findFirst).not.toHaveBeenCalled();
+  });
+
   it('takes the home storefront of the app a subtitle backfill targets', async () => {
     await expect(
       target.of(job(JOBS.RESOLVE_SUBTITLE, { appId: 'a1', snapshotId: 's1' })),
