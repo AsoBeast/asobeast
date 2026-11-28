@@ -930,6 +930,38 @@ describe('LocalizedListingCapture', () => {
     });
   });
 
+  describe('a localization that cannot be stored', () => {
+    it('keeps the capture and names it among the failed reads', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const getApp = jest
+        .fn()
+        .mockImplementation(byLocalization({ nl: DUTCH, fr: POLISH }));
+      const { capture, create, recordMarketRefresh, backfill } = build({
+        getApp,
+      });
+      const error = new Error('database unavailable');
+      recordMarketRefresh.mockRejectedValueOnce(error);
+
+      try {
+        const captured = await withinStoreDeadline(() =>
+          capture.capture({ ...APP, country: 'us' }, 'be', fallback),
+        );
+
+        expect(create).toHaveBeenCalledTimes(2);
+        expect(captured.failed).toEqual([{ localization: 'nl', error }]);
+        expect(captured.complete).toBe(false);
+        expect(backfill).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining('could not store the nl listing'),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
+  });
+
   describe('the first snapshot of a localization', () => {
     it('takes the listing lock before it writes', async () => {
       const { capture, $executeRaw, create } = build({
