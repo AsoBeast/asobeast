@@ -114,6 +114,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "An app written only in Czech, Norwegian or Danish and added from its own country used to be called English (U.K.), with an English keyword field. After its next refresh it is called by the language it is written in. A listing that is half English and half Arabic in the United Arab Emirates now stays English.",
       },
       {
+        kind: "fixed",
+        title: "Apps without ratings show no rating",
+        text: "An App Store app nobody has rated yet used to show a rating of 0.0, graded poor, and failed the rating check of the audit. It now shows no rating, like a Google Play app without ratings. An Apple Arcade game no longer shows as Free after its next refresh.",
+      },
+      {
         kind: "new",
         title: "Why the proxy provider refuses",
         text: "The capacity page in the admin area now says when the proxy provider is turning requests away and why, from the answer it gave: a plan or quota that ran out, credentials it does not accept, or the status it refused with.",
