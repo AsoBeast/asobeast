@@ -158,11 +158,8 @@ export class AppLocalizationsService {
   }
 
   private async withPending(app: KeywordApp): Promise<AppLocalizationsResult> {
-    const [result, pending] = await Promise.all([
-      this.resultOf(app),
-      this.capturePending.inHomeMarket(app),
-    ]);
-    return { ...result, pending };
+    const pending = await this.capturePending.inHomeMarket(app);
+    return { ...(await this.resultOf(app)), pending };
   }
 
   private async resultOf(app: KeywordApp): Promise<AppLocalizationsResult> {

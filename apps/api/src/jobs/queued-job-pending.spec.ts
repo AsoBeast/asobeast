@@ -25,7 +25,7 @@ function queueAnswering(lookup: Lookup): Queue {
 describe('queuedJobPending', () => {
   afterEach(() => jest.useRealTimers());
 
-  it.each(['waiting', 'delayed', 'prioritized', 'active'])(
+  it.each<Lookup>(['waiting', 'delayed', 'prioritized', 'active'])(
     'answers true for a %s job',
     async (state) => {
       await expect(
@@ -34,7 +34,7 @@ describe('queuedJobPending', () => {
     },
   );
 
-  it.each(['completed', 'failed', 'unknown'])(
+  it.each<Lookup>(['completed', 'failed', 'unknown'])(
     'answers false for a %s job',
     async (state) => {
       await expect(
