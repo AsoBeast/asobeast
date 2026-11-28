@@ -97,6 +97,8 @@ const ARABIC_DESCRIPTION =
 const HINDI_DESCRIPTION =
   'यह ऐप छात्रों और माता-पिता को एक ही जगह पर सभी अंक, उपस्थिति और समय सारणी देखने में मदद करता है। आपको नए अंकों और शिक्षकों के संदेशों की सूचना मिलती है। यह ऐप स्कूल के रजिस्टर के साथ काम करता है और हर उस स्कूल के लिए उपलब्ध है जो इस प्रणाली का उपयोग करता है। आपका सारा डेटा सुरक्षित है और लॉग इन करना आसान और तेज़ है।';
 
+const ENGLISH_AND_ARABIC_DESCRIPTION = `${ENGLISH_DESCRIPTION}\n${ARABIC_DESCRIPTION} ${ARABIC_DESCRIPTION}`;
+
 const POLISH_WITH_KANA_DESCRIPTION = `${POLISH_DESCRIPTION} 日記アプリで成績と時間割を確認できます。先生からの新しいお知らせもすぐに届きます。`;
 
 const POLISH_AND_GERMAN_DESCRIPTION = `${POLISH_DESCRIPTION} ${LONG_GERMAN_DESCRIPTION} ${GERMAN_DESCRIPTION}`;
@@ -923,6 +925,51 @@ describe('a native listing whose neighbour language shares its words', () => {
       ).toBe(expected);
     },
   );
+});
+
+describe('a listing written in a script beside the storefront language', () => {
+  it.each([
+    {
+      label: 'half english half arabic in the united arab emirates',
+      description: ENGLISH_AND_ARABIC_DESCRIPTION,
+      declared: ['AR', 'EN'],
+      expected: null,
+    },
+    {
+      label: 'arabic only app in the united arab emirates',
+      description: `${ARABIC_DESCRIPTION} ${ARABIC_DESCRIPTION}`,
+      declared: ['AR'],
+      expected: 'ar',
+    },
+    {
+      label: 'arabic text that quotes a brand and a few english words',
+      description: `${ARABIC_DESCRIPTION} ${ARABIC_DESCRIPTION} RTA Dubai app and the`,
+      declared: ['AR', 'EN'],
+      expected: 'ar',
+    },
+  ] as const)(
+    '$label answers $expected',
+    ({ description, declared, expected }) => {
+      expect(
+        proof({
+          home: 'ae',
+          description,
+          probes: echoed('ar'),
+          declared: [...declared],
+        }),
+      ).toBe(expected);
+    },
+  );
+
+  it('never calls a mostly chinese text with an english sentence english in hong kong', () => {
+    expect(
+      suspectedHomeDefault({
+        home: 'hk',
+        description: CHINESE_AND_ENGLISH_DESCRIPTION,
+        declared: ['ZH', 'EN'],
+      }),
+    ).toBeNull();
+  });
 });
 
 describe('the console proof', () => {

@@ -18,6 +18,7 @@ import { descriptionFingerprint } from './description-fingerprint';
 export const DEFAULT_MIN_HITS = 6;
 export const DEFAULT_OVER_PRIMARY = 2;
 export const RIVAL_MAX_SCRIPT_SHARE = 0.05;
+export const SCRIPT_LISTING_MIN_SHARE = 0.7;
 export const UNLISTED_MIN_TOKENS = 50;
 export const UNLISTED_MAX_ENGLISH_SHARE = 0.05;
 export const SHARED_SCRIPT_LANGUAGES: ReadonlySet<string> = new Set([
@@ -91,6 +92,9 @@ function bestWordLanguage(
 const beatsRivalScript = (evidence: LanguageEvidence, rival: string): boolean =>
   (evidence.scriptShares[rival] ?? 0) <= RIVAL_MAX_SCRIPT_SHARE;
 
+const dominates = (evidence: LanguageEvidence, script: string): boolean =>
+  (evidence.scriptShares[script] ?? 0) >= SCRIPT_LISTING_MIN_SHARE;
+
 const allowedBy =
   (declared: ReadonlySet<string>) =>
   (tag: AppStoreLocalization): boolean =>
@@ -104,7 +108,10 @@ const listingLanguage = (
   if (rival === null) return null;
   const evidence = languageEvidence(description);
   if (evidence.tokens === 0 || !beatsRivalScript(evidence, rival)) return null;
-  return evidence.script ?? bestWordLanguage(evidence, rival, contenders);
+  if (evidence.script !== null) {
+    return dominates(evidence, evidence.script) ? evidence.script : null;
+  }
+  return bestWordLanguage(evidence, rival, contenders);
 };
 
 export function suspectedHomeDefault(
