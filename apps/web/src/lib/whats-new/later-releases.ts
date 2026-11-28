@@ -109,6 +109,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "An app written only in a language its store country does not offer, such as a Polish app added from Germany, used to have its listing called by that country's language. After its next refresh it is called by the language it is written in. If you import your keyword fields from App Store Connect, AsoBeast now also names the exact language your listing uses there, such as English (U.S.) in Germany, so your imported field is the one the editor shows first.",
       },
       {
+        kind: "fixed",
+        title: "Native listings missed at import arrive on their own",
+        text: "When the store did not answer one of an app's native language pages during an import, the app used to start without it, and an app written only in that language was called English until the next day. Those pages are now read again in the background within minutes, and the app is called by its language once they arrive. A subtitle that arrives late is no longer listed as a change, and a Russian page in Ukraine that only repeats the Ukrainian one is no longer kept as a Russian listing.",
+      },
+      {
         kind: "new",
         title: "Why the proxy provider refuses",
         text: "The capacity page in the admin area now says when the proxy provider is turning requests away and why, from the answer it gave: a plan or quota that ran out, credentials it does not accept, or the status it refused with.",
