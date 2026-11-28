@@ -897,9 +897,9 @@ describe('a native listing whose neighbour language shares its words', () => {
       expected: 'da',
     },
     {
-      label: 'polish text in czechia',
+      label: 'polish text in czechia that also hits czech words',
       home: 'cz',
-      description: POLISH_DESCRIPTION,
+      description: `${POLISH_DESCRIPTION} ${POLISH_DESCRIPTION} ${POLISH_DESCRIPTION}`,
       probe: 'cs',
       declared: ['CS'],
       expected: null,
