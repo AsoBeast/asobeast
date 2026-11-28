@@ -32,8 +32,10 @@ type SummedRead = Read & { sum: number };
 
 const hasSum = (read: Read): read is SummedRead => read.sum !== null;
 
-const summedRatings = (average: number | null, count: number): number | null =>
-  count === 0 ? 0 : average === null ? null : average * count;
+function summedRatings(average: number | null, count: number): number | null {
+  if (count === 0) return 0;
+  return average === null ? null : average * count;
+}
 
 function impliedReads(points: readonly RatingsPoint[]): Read[] {
   return points.flatMap(({ date, ratingAvg, ratingCount }) =>
