@@ -120,6 +120,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "new",
+        title: "Languages still on their way",
+        text: "When the store is too slow to answer some of an app's languages, the App Store localizations section of the metadata page now says more may be on their way and adds any the app ships on its own once they arrive.",
+      },
+      {
+        kind: "new",
         title: "Why the proxy provider refuses",
         text: "The capacity page in the admin area now says when the proxy provider is turning requests away and why, from the answer it gave: a plan or quota that ran out, credentials it does not accept, or the status it refused with.",
       },

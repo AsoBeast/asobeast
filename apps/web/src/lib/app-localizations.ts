@@ -32,20 +32,33 @@ import { hasNoCapacity } from "@/lib/quota-usage";
 
 export const LOCALIZATIONS_SECTION_ID = "app-localizations";
 
-export const FIRST_IMPORT_POLL_MS = 15_000;
+export const LOCALIZATIONS_POLL_MS = 15_000;
 
-export const FIRST_IMPORT_POLL_LIMIT = 40;
+export const LOCALIZATIONS_POLL_LIMIT = 40;
 
-export function firstImportPollInterval(
-  result: Pick<AppLocalizationsResult, "storeImport" | "storeSync"> | undefined,
+export const PENDING_READ_SLOW_POLL_MS = 60_000;
+
+type PolledLocalizations = Pick<
+  AppLocalizationsResult,
+  "storeImport" | "storeSync" | "pending"
+>;
+
+const awaitsFirstImport = (result: PolledLocalizations): boolean =>
+  result.storeImport === "following" &&
+  result.storeSync?.at === null &&
+  result.storeSync.error === null;
+
+export function localizationsPollInterval(
+  result: PolledLocalizations | undefined,
   updates: number,
 ): number | false {
-  if (!result || updates >= FIRST_IMPORT_POLL_LIMIT) return false;
-  return result.storeImport === "following" &&
-    result.storeSync?.at === null &&
-    result.storeSync.error === null
-    ? FIRST_IMPORT_POLL_MS
-    : false;
+  if (!result) return false;
+  if (updates < LOCALIZATIONS_POLL_LIMIT) {
+    return awaitsFirstImport(result) || result.pending === true
+      ? LOCALIZATIONS_POLL_MS
+      : false;
+  }
+  return result.pending === true ? PENDING_READ_SLOW_POLL_MS : false;
 }
 
 export const READ_ROLE_LABELS: Record<LocalizationReadRole, string> = {

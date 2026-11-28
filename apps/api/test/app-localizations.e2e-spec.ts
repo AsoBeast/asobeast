@@ -1,5 +1,6 @@
 import { execSync } from 'child_process';
 import { join } from 'path';
+import { getQueueToken } from '@nestjs/bullmq';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient, Store } from '@prisma/client';
@@ -10,9 +11,15 @@ import {
   KeywordFieldResult,
   TrackedKeywordItem,
 } from '@asobeast/shared';
+import { Queue } from 'bullmq';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
+import {
+  captureLocalizationsJobId,
+  JOBS,
+  QUEUES,
+} from '../src/jobs/jobs.types';
 import { AppLocalizationsService } from '../src/keywords/app-localizations.service';
 import { KeywordFieldService } from '../src/keywords/keyword-field.service';
 import { StoreProviderRegistry } from '../src/store-providers/store-provider.registry';
@@ -170,6 +177,7 @@ describe('App localizations (e2e)', () => {
         storeManaged: false,
         storeSync: null,
         storeImport: 'unavailable',
+        pending: false,
         localizations: [
           {
             localization: 'en-US',
@@ -382,6 +390,67 @@ describe('App localizations (e2e)', () => {
       expect((response.body as ApiErrorEnvelope).message).toBe(
         COMPETITOR_REFUSAL,
       );
+    });
+  });
+
+  describe('the background read of the native localizations', () => {
+    const appStoreQueue = () =>
+      app.get<Queue>(getQueueToken(QUEUES.APP_STORE), { strict: false });
+
+    const queueCapture = (appId: string, country: string, delay = 0) =>
+      appStoreQueue().add(
+        JOBS.CAPTURE_LOCALIZATIONS,
+        { workspaceId: DEFAULT_WORKSPACE_ID, appId, country },
+        { jobId: captureLocalizationsJobId(appId, country), delay },
+      );
+
+    afterEach(() => appStoreQueue().drain(true));
+
+    it('answers pending while the home market read waits', async () => {
+      const id = await seedApp('pl');
+      await queueCapture(id, 'pl');
+
+      await expect(localizationsOf(id)).resolves.toMatchObject({
+        pending: true,
+      });
+    });
+
+    it('answers pending while the home market read waits out a retry', async () => {
+      const id = await seedApp('pl');
+      await queueCapture(id, 'pl', 60_000);
+
+      await expect(localizationsOf(id)).resolves.toMatchObject({
+        pending: true,
+      });
+    });
+
+    it('answers not pending once the read left the queue', async () => {
+      const id = await seedApp('pl');
+      const job = await queueCapture(id, 'pl');
+      await job.remove();
+
+      await expect(localizationsOf(id)).resolves.toMatchObject({
+        pending: false,
+      });
+    });
+
+    it('answers not pending for a read queued in another market', async () => {
+      const id = await seedApp('pl');
+      await queueCapture(id, 'de');
+
+      await expect(localizationsOf(id)).resolves.toMatchObject({
+        pending: false,
+      });
+    });
+
+    it('answers not pending for the read of another app', async () => {
+      const id = await seedApp('pl');
+      const other = await seedApp('de');
+      await queueCapture(other, 'pl');
+
+      await expect(localizationsOf(id)).resolves.toMatchObject({
+        pending: false,
+      });
     });
   });
 

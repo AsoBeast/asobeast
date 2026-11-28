@@ -1725,6 +1725,7 @@ const shippedLocalizations = new Map<
 >();
 const storeManagedFields = new Map<string, string | null>();
 const storeImportStates = new Map<string, StoreImportState>();
+const pendingLocalizationReads = new Set<string>();
 const seededMarkets = new Map<string, string[]>();
 const fieldRequests = new Map<string, string[]>();
 const loggedRequests = new Map<string, number>();
@@ -1819,6 +1820,11 @@ function seedLocalizations(id: string, seed: LocalizationSeed): void {
     seed.storeImport ?? (followsStore ? "following" : "available"),
   );
   seededMarkets.set(id, seed.markets ?? []);
+  if (seed.pending === true) {
+    pendingLocalizationReads.add(id);
+  } else {
+    pendingLocalizationReads.delete(id);
+  }
   fieldRequests.delete(id);
 }
 
@@ -1968,6 +1974,7 @@ function localizationsOf(id: string, home: string): AppLocalizationsResult {
         ? null
         : { at: syncedAt, version: "2.4.1", error: null },
     storeImport,
+    pending: pendingLocalizationReads.has(id),
     localizations: items.sort(
       (left, right) =>
         Number(right.origin === "home") - Number(left.origin === "home") ||
