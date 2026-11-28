@@ -291,6 +291,7 @@ export class AppStoreProvider implements StoreProvider {
     raw: AppStoreAppResult,
     read: PageRead,
   ): NormalizedApp {
+    const ratingCount = raw.reviews ?? raw.currentVersionReviews;
     return {
       store: this.store,
       storeAppId: String(raw.trackId ?? raw.id),
@@ -302,8 +303,8 @@ export class AppStoreProvider implements StoreProvider {
       pageExtractUnavailable: read.extractUnavailable,
       description: raw.description,
       iconUrl: raw.icon,
-      ratingAvg: raw.score,
-      ratingCount: raw.reviews ?? raw.currentVersionReviews,
+      ratingAvg: ratedAverage(raw.score, ratingCount),
+      ratingCount,
       price: raw.price,
       version: raw.version,
       releasedAt: toDate(raw.released),
@@ -314,13 +315,14 @@ export class AppStoreProvider implements StoreProvider {
   }
 
   private toSearchItem(item: AppStoreSearchResult): SearchItem {
+    const ratingCount = item.reviews ?? item.currentVersionReviews;
     return {
       storeAppId: String(item.trackId ?? item.id),
       title: item.title,
       developer: item.developer,
       ...(item.icon ? { iconUrl: item.icon } : {}),
-      ratingAvg: item.score,
-      ratingCount: item.reviews ?? item.currentVersionReviews,
+      ratingAvg: ratedAverage(item.score, ratingCount),
+      ratingCount,
       ...(item.primaryGenreId === undefined
         ? {}
         : { genreId: String(item.primaryGenreId) }),
@@ -405,6 +407,13 @@ function similarItemOf(item: PageSimilarItem): SearchItem {
       : {}),
     ...(item.rating !== null ? { ratingAvg: item.rating } : {}),
   };
+}
+
+function ratedAverage(
+  score: number | undefined,
+  count: number | undefined,
+): number | undefined {
+  return count === 0 ? undefined : score;
 }
 
 function toDate(value?: string): Date | undefined {

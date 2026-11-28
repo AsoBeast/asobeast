@@ -1,6 +1,12 @@
 import * as appStore from '@perttu/app-store-scraper';
 import { egressFetch } from './egress/egress';
 import { appStoreLib } from './app-store.lib';
+import { AppStoreProvider } from './app-store.provider';
+import {
+  AppStoreLookupResult,
+  lookupBody,
+  procreateLookup,
+} from './app-store-scraped.fixture';
 
 jest.mock('./egress/egress', () => ({ egressFetch: jest.fn() }));
 jest.mock('@perttu/app-store-scraper', () => ({
@@ -235,5 +241,53 @@ describe('appStoreLib attempt timeout', () => {
     await expect(
       appStoreLib.app({ id: 922103212, country: 'us', ratings: true }),
     ).rejects.toThrow('This operation was aborted');
+  });
+});
+
+describe('appStoreLib.app through the scraper', () => {
+  const scraper = jest.requireActual<typeof appStore>(
+    '@perttu/app-store-scraper',
+  );
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    jest.mocked(appStore.app).mockReset().mockImplementation(scraper.app);
+  });
+
+  const lookupAnswers = (result: AppStoreLookupResult): void => {
+    fetchMock.mockImplementation((input) =>
+      Promise.resolve(
+        new URL(input instanceof Request ? input.url : input).pathname ===
+          '/lookup'
+          ? new Response(lookupBody(result), { status: 200 })
+          : new Response('', { status: 404 }),
+      ),
+    );
+  };
+
+  const providerReads = () =>
+    new AppStoreProvider({
+      ...appStoreLib,
+      page: () => Promise.resolve('<h1>Procreate</h1>'),
+    }).getApp('425073498', 'us');
+
+  it('gives the provider no average for an app nobody has rated', async () => {
+    lookupAnswers(
+      procreateLookup({ averageUserRating: 0, userRatingCount: 0 }),
+    );
+
+    const app = await providerReads();
+
+    expect(app.ratingAvg).toBeUndefined();
+    expect(app.ratingCount).toBe(0);
+  });
+
+  it('gives the provider the average of a rated app', async () => {
+    lookupAnswers(procreateLookup());
+
+    const app = await providerReads();
+
+    expect(app.ratingAvg).toBe(4.7);
+    expect(app.ratingCount).toBe(12000);
   });
 });
