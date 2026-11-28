@@ -46,6 +46,7 @@ const snapshot = (
   }) as unknown as AppSnapshot;
 
 const FALLBACK = snapshot(null, 'English');
+const READ_FALLBACK = { ...FALLBACK, subtitleUnavailable: false };
 const DUTCH = snapshot(
   'nl',
   'Nederlands',
@@ -104,8 +105,8 @@ describe('LocalizationBackfill', () => {
 
     await backfill.resolve(PAYLOAD);
 
-    expect(plannedReads).toHaveBeenCalledWith(APP, 'be', FALLBACK);
-    expect(capture).toHaveBeenCalledWith(APP, 'be', FALLBACK, {
+    expect(plannedReads).toHaveBeenCalledWith(APP, 'be', READ_FALLBACK);
+    expect(capture).toHaveBeenCalledWith(APP, 'be', READ_FALLBACK, {
       reads: ['nl', 'fr'],
       stored: [],
     });
@@ -124,7 +125,7 @@ describe('LocalizationBackfill', () => {
         }) as unknown,
       }),
     );
-    expect(capture).toHaveBeenCalledWith(APP, 'be', FALLBACK, {
+    expect(capture).toHaveBeenCalledWith(APP, 'be', READ_FALLBACK, {
       reads: ['fr'],
       stored: [{ localization: 'nl', listing: DUTCH }],
     });
@@ -146,7 +147,7 @@ describe('LocalizationBackfill', () => {
     expect(settle).toHaveBeenCalledWith({
       app: APP,
       market: 'be',
-      listing: FALLBACK,
+      listing: READ_FALLBACK,
       localized: expect.objectContaining({
         listings: [DUTCH, french],
         probes: [
@@ -171,6 +172,23 @@ describe('LocalizationBackfill', () => {
           probes: [{ localization: 'nl', echoed: true }],
         }) as unknown,
       }),
+    );
+  });
+
+  it('compares with a default listing whose subtitle the store did not answer as unread', async () => {
+    const unread = {
+      ...FALLBACK,
+      raw: { screenshots: [], subtitleUnread: true },
+    } as AppSnapshot;
+    const { backfill, capture } = build({ fallback: unread });
+
+    await backfill.resolve(PAYLOAD);
+
+    expect(capture).toHaveBeenCalledWith(
+      APP,
+      'be',
+      { ...unread, subtitleUnavailable: true },
+      expect.anything(),
     );
   });
 

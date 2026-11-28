@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AppSnapshot, Store } from '@prisma/client';
+import { Store } from '@prisma/client';
 import { AppStoreLocalization } from '@asobeast/shared';
 import { CaptureLocalizationsPayload } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
@@ -11,6 +11,7 @@ import {
   LocalizedListingCapture,
   StoredPage,
 } from './localized-listing-capture.service';
+import { subtitleWasUnread } from './unread-subtitle';
 
 const LISTED_APP = {
   id: true,
@@ -20,7 +21,7 @@ const LISTED_APP = {
   country: true,
   defaultLocalization: true,
   isCompetitor: true,
-} as const;
+} as const satisfies Record<keyof ListedApp, true>;
 
 @Injectable()
 export class LocalizationBackfill {
@@ -39,14 +40,23 @@ export class LocalizationBackfill {
       select: LISTED_APP,
     });
     if (!app || app.store !== Store.APP_STORE) return;
-    const fallback = await this.prisma.appSnapshot.findFirst({
+    const defaultListing = await this.prisma.appSnapshot.findFirst({
       where: { appId, ...listingIn(app.country, country) },
       orderBy: NEWEST_FIRST,
     });
-    if (!fallback) return;
+    if (!defaultListing) return;
+    const fallback = {
+      ...defaultListing,
+      subtitleUnavailable: subtitleWasUnread(defaultListing.raw),
+    };
 
     const planned = await this.capture.plannedReads(app, country, fallback);
-    const stored = await this.storedSince(app, country, fallback, planned);
+    const stored = await this.storedSince(
+      app,
+      country,
+      fallback.capturedAt,
+      planned,
+    );
     const localized = await this.capture.capture(app, country, fallback, {
       reads: planned.filter(
         (tag) => !stored.some((page) => page.localization === tag),
@@ -80,7 +90,7 @@ export class LocalizationBackfill {
   private async storedSince(
     app: ListedApp,
     market: string,
-    fallback: AppSnapshot,
+    since: Date,
     planned: readonly AppStoreLocalization[],
   ): Promise<StoredPage[]> {
     const rows = await this.prisma.appSnapshot.findMany({
@@ -88,7 +98,7 @@ export class LocalizationBackfill {
         appId: app.id,
         ...listingIn(app.country, market),
         localization: { in: [...planned] },
-        capturedAt: { gte: fallback.capturedAt },
+        capturedAt: { gte: since },
       },
       orderBy: NEWEST_FIRST,
       distinct: ['localization'],
