@@ -31,6 +31,35 @@ const PLAY: NormalizedApp = {
 };
 
 describe('toSnapshotData', () => {
+  it('marks the subtitle unread when the product page did not answer', () => {
+    expect(
+      toSnapshotData('app_1', { ...NORMALIZED, subtitleUnavailable: true }).raw,
+    ).toEqual({ icon: 'https://cdn.test/icon.png', subtitleUnread: true });
+  });
+
+  it.each([
+    ['the page answered', { subtitleUnavailable: false }],
+    ['the page answered with no flag', {}],
+    [
+      'a known subtitle was kept',
+      { subtitleUnavailable: true, subtitle: 'Daily routines' },
+    ],
+  ])('marks nothing when %s', (_case, listing) => {
+    expect(toSnapshotData('app_1', { ...NORMALIZED, ...listing }).raw).toEqual(
+      NORMALIZED.raw,
+    );
+  });
+
+  it('leaves a raw payload that is not an object as it is', () => {
+    expect(
+      toSnapshotData('app_1', {
+        ...NORMALIZED,
+        raw: 'unparsed',
+        subtitleUnavailable: true,
+      }).raw,
+    ).toBe('unparsed');
+  });
+
   it('stores no market for the home listing', () => {
     expect(toSnapshotData('app_1', NORMALIZED)).toMatchObject({
       country: null,

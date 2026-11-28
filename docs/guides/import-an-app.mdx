@@ -49,7 +49,7 @@ The home storefront decides where the first snapshot, category ranks and reviews
 
 Five things, in order.
 
-1. **The listing is fetched and snapshotted.** AsoBeast stores the parsed fields and the raw payload, so a later parser fix can reprocess history rather than recollect it. The App Store subtitle is read from the public product page, and when Apple does not answer that page in time, the snapshot is stored without it and a backfill fills it in within a few minutes.
+1. **The listing is fetched and snapshotted.** AsoBeast stores the parsed fields and the raw payload, so a later parser fix can reprocess history rather than recollect it. The App Store subtitle is read from the public product page, and when Apple does not answer that page in time, the snapshot is stored without it and a backfill fills it in within a few minutes. When it arrives later, it is not recorded as a change of the listing.
 2. **Keywords are extracted from the indexed fields and auto tracked.** Each one carries the source it came from, and each one is queued for its first popularity and difficulty score. Spaceless languages are split into words first. See [How are auto tracked keywords chosen?](/concepts/stores#how-are-auto-tracked-keywords-chosen)
 3. **A review backfill is queued.** The first three pages of reviews are collected so ratings history starts with something in it.
 4. **The first pass is scheduled.** Every auto tracked keyword is queued for a rank check. The action queue for your workspace is generated when those first rank checks finish, so the first recommendations read real positions instead of an empty database.
@@ -67,6 +67,7 @@ Each piece of first pass work carries an identifier, so importing the same app t
 | --- | --- | --- |
 | Rank check | `first-run~<appId>~<keywordId>~<date>` | Another first pass for the same app the same UTC day |
 | Subtitle backfill | `subtitle~<appId>` | Another import of the same app while its backfill is still waiting or running |
+| Native localization read | `localizations~<appId>~<country>` | Another import or **Refresh** of the same app and storefront while its read is still waiting or running |
 | Action run | `actions~<workspaceId>` | **Generate now** while an earlier run is still waiting or running |
 
 Each import waits for its own first rank checks before it generates actions, so importing a second app never leaves that app out of its first recommendations. **Generate now** joins a run that is still waiting or running, and starts a new run once the last one has finished.

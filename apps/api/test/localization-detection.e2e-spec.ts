@@ -201,7 +201,7 @@ describe('Localization detection probe (e2e)', () => {
 
   it('fails the job when the lookup fails', async () => {
     const appId = await importApp();
-    registry.failing = 'es-MX';
+    registry.failing.add('es-MX');
 
     await expect(runProbe(appId, 'es-MX', 'us')).rejects.toThrow(
       'lookup failed for es-MX',

@@ -1,9 +1,9 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import { App, AppSnapshot } from '@prisma/client';
-import { JobsOptions, Queue } from 'bullmq';
+import { Queue } from 'bullmq';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
-import { JOB_OPTIONS } from '../jobs/job-options';
+import { PAGE_RETRY_OPTIONS } from '../jobs/job-options';
 import {
   JOBS,
   QUEUES,
@@ -15,13 +15,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StoreRequestError } from '../store-providers/errors';
 import { StoreProviderRegistry } from '../store-providers/store-provider.registry';
 import { HOME_LISTING } from './listing';
-
-const RESOLVE_SUBTITLE_OPTIONS = {
-  ...JOB_OPTIONS,
-  attempts: 6,
-  delay: 15_000,
-  backoff: { type: 'exponential', delay: 15_000, jitter: 0.5 },
-} satisfies JobsOptions;
 
 @Injectable()
 export class SubtitleBackfill {
@@ -43,7 +36,7 @@ export class SubtitleBackfill {
     };
     try {
       await this.appStoreQueue.add(JOBS.RESOLVE_SUBTITLE, payload, {
-        ...RESOLVE_SUBTITLE_OPTIONS,
+        ...PAGE_RETRY_OPTIONS,
         jobId: resolveSubtitleJobId(app.id),
       });
     } catch (error: unknown) {

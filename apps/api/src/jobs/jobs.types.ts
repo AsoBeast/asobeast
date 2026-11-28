@@ -57,6 +57,7 @@ export const JOBS = {
   AUDIT_SNAPSHOT: 'audit-snapshot',
   REFRESH_APP: 'refresh-app',
   RESOLVE_SUBTITLE: 'resolve-subtitle',
+  CAPTURE_LOCALIZATIONS: 'capture-localizations',
   CHECK_KEYWORD: 'check-keyword',
   CHECK_CATEGORY: 'check-category',
   SCORE_KEYWORD: 'score-keyword',
@@ -122,6 +123,11 @@ export function auditCreativeDeduplicationId(
 export interface ResolveSubtitlePayload extends WorkspaceJobPayload {
   appId: string;
   snapshotId: string;
+}
+
+export interface CaptureLocalizationsPayload extends WorkspaceJobPayload {
+  appId: string;
+  country: string;
 }
 
 export interface DeliverAlertPayload extends WorkspaceJobPayload {
@@ -268,6 +274,13 @@ export function reviewsBackfillJobId(appId: string): string {
 
 export function resolveSubtitleJobId(appId: string): string {
   return `subtitle~${appId}`;
+}
+
+export function captureLocalizationsJobId(
+  appId: string,
+  country: string,
+): string {
+  return `localizations~${appId}~${country}`;
 }
 
 export function categoryJobId(

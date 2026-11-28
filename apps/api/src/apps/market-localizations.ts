@@ -1,6 +1,8 @@
 import { Store } from '@prisma/client';
 import {
   AppStoreLocalization,
+  declaredLanguage,
+  localizationLanguage,
   nativeLocalizations,
   readLocalizations,
 } from '@asobeast/shared';
@@ -45,4 +47,17 @@ export function homeDefaultProbes(
     declared: extractRawFacts(app.store, listing.raw).languages,
   });
   return suspect === null ? [] : [suspect];
+}
+
+export function readOrder(
+  planned: readonly AppStoreLocalization[],
+  suspect: AppStoreLocalization | null,
+  declared: readonly string[],
+): AppStoreLocalization[] {
+  const languages = new Set(declared.map(declaredLanguage));
+  const rank = (tag: AppStoreLocalization): number => {
+    if (tag === suspect) return 0;
+    return languages.has(declaredLanguage(localizationLanguage(tag))) ? 1 : 2;
+  };
+  return [...planned].sort((a, b) => rank(a) - rank(b));
 }

@@ -1,7 +1,9 @@
 import { Store } from '@prisma/client';
+import { AppStoreLocalization } from '@asobeast/shared';
 import {
   capturedLocalizations,
   homeDefaultProbes,
+  readOrder,
 } from './market-localizations';
 
 describe('capturedLocalizations', () => {
@@ -55,5 +57,54 @@ describe('homeDefaultProbes', () => {
     ['a german listing', APP, 'de', german],
   ])('probes nothing for %s', (_case, app, market, listing) => {
     expect(homeDefaultProbes(app, market, listing)).toEqual([]);
+  });
+});
+
+describe('readOrder', () => {
+  const BELGIUM: AppStoreLocalization[] = ['nl', 'fr'];
+  const INDIA: AppStoreLocalization[] = ['bn', 'gu', 'hi', 'kn', 'ta'];
+
+  it.each([
+    [
+      'keeps the table order without a suspect or declared language',
+      INDIA,
+      null,
+      [],
+      INDIA,
+    ],
+    ['reads the suspect first', BELGIUM, 'fr', [], ['fr', 'nl']],
+    [
+      'reads declared languages next',
+      INDIA,
+      null,
+      ['TA', 'HI', 'EN'],
+      ['hi', 'ta', 'bn', 'gu', 'kn'],
+    ],
+    [
+      'reads the suspect before a declared language',
+      INDIA,
+      'kn',
+      ['HI'],
+      ['kn', 'hi', 'bn', 'gu', 'ta'],
+    ],
+    [
+      'matches a declared language whatever its case',
+      BELGIUM,
+      null,
+      ['fr'],
+      ['fr', 'nl'],
+    ],
+  ] satisfies [
+    string,
+    AppStoreLocalization[],
+    AppStoreLocalization | null,
+    string[],
+    AppStoreLocalization[],
+  ][])('%s', (_case, planned, suspect, declared, expected) => {
+    expect(readOrder(planned, suspect, declared)).toEqual(expected);
+  });
+
+  it('changes which localizations it reads in no case', () => {
+    expect(readOrder(INDIA, 'ta', ['GU']).sort()).toEqual([...INDIA].sort());
   });
 });
