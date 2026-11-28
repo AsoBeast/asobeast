@@ -115,6 +115,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "new",
+        title: "Languages still on their way",
+        text: "While AsoBeast is still reading some of an app's languages after the store was too slow to answer them, the App Store localizations section of the metadata page says more languages are on their way, and adds them by itself once they arrive.",
+      },
+      {
+        kind: "new",
         title: "Why the proxy provider refuses",
         text: "The capacity page in the admin area now says when the proxy provider is turning requests away and why, from the answer it gave: a plan or quota that ran out, credentials it does not accept, or the status it refused with.",
       },

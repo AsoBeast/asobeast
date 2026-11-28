@@ -59,6 +59,9 @@ import { UnlistedLocalizations } from "./UnlistedLocalizations";
 
 const HEADING_ID = "app-localizations-heading";
 
+const PENDING_LOCALIZATIONS_NOTE =
+  "More languages are on their way. The App Store did not answer for every language in time, so the rest are read in the background and show here within about ten minutes.";
+
 function useScrollIntoViewOnHash(ready: boolean) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -106,6 +109,14 @@ function LocalizationsBody({
   return (
     <>
       <CardContent className={cn(PANEL_BLEED, "flex flex-col")}>
+        {result.pending === true ? (
+          <p
+            role="status"
+            className="border-b border-border px-4 py-3 text-dense text-muted-foreground"
+          >
+            {PENDING_LOCALIZATIONS_NOTE}
+          </p>
+        ) : null}
         {result.storeImport === "paused" ? (
           <p className="border-b border-border px-4 py-3 text-dense text-muted-foreground">
             Importing from App Store Connect is paused because the connection

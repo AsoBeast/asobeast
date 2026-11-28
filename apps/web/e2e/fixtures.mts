@@ -3928,6 +3928,7 @@ export interface LocalizationSeed {
   storeManaged?: boolean;
   storeSyncAt?: string | null;
   storeImport?: "unavailable" | "available" | "following" | "paused";
+  pending?: boolean;
 }
 
 function localesDataset(id: string, name: string): AppDataset {
@@ -4197,11 +4198,18 @@ export const APP_DRAFT_LOCALES_ID = "app-draft-locales";
 export const APP_PL_NATIVE_ID = "app-pl-native";
 export const APP_DE_ENGLISH_ID = "app-de-english";
 export const APP_DE_US_ENGLISH_ID = "app-de-us-english";
+export const APP_PENDING_LOCALES_ID = "app-pending-locales";
 
 DATASETS[APP_DRAFT_LOCALES_ID] = localesDataset(
   APP_DRAFT_LOCALES_ID,
   "Draft Lab",
 );
+
+const pendingLocales = localesDataset(APP_PENDING_LOCALES_ID, "Pending Lab");
+DATASETS[APP_PENDING_LOCALES_ID] = {
+  ...pendingLocales,
+  detail: { ...pendingLocales.detail, country: "pl" },
+};
 
 const plNative = localesDataset(APP_PL_NATIVE_ID, "Dzienniczek");
 DATASETS[APP_PL_NATIVE_ID] = {
@@ -6584,6 +6592,7 @@ METADATA_AUDITS[APP_IMPORT_FOCUS_ID] = METADATA_AUDIT;
 METADATA_AUDITS[APP_FIELD_PROPOSAL_ID] = METADATA_AUDIT;
 METADATA_AUDITS[APP_DRAFT_LOCALES_ID] = METADATA_AUDIT;
 METADATA_AUDITS[APP_PL_NATIVE_ID] = METADATA_AUDIT;
+METADATA_AUDITS[APP_PENDING_LOCALES_ID] = METADATA_AUDIT;
 METADATA_AUDITS[APP_DE_ENGLISH_ID] = METADATA_AUDIT;
 METADATA_AUDITS[APP_DE_US_ENGLISH_ID] = METADATA_AUDIT;
 METADATA_AUDITS[APP_TARGETS_ID] = METADATA_AUDIT;

@@ -36,14 +36,22 @@ export const LOCALIZATIONS_POLL_MS = 15_000;
 
 export const LOCALIZATIONS_POLL_LIMIT = 40;
 
+type PolledLocalizations = Pick<
+  AppLocalizationsResult,
+  "storeImport" | "storeSync" | "pending"
+>;
+
+const awaitsFirstImport = (result: PolledLocalizations): boolean =>
+  result.storeImport === "following" &&
+  result.storeSync?.at === null &&
+  result.storeSync.error === null;
+
 export function localizationsPollInterval(
-  result: Pick<AppLocalizationsResult, "storeImport" | "storeSync"> | undefined,
+  result: PolledLocalizations | undefined,
   updates: number,
 ): number | false {
   if (!result || updates >= LOCALIZATIONS_POLL_LIMIT) return false;
-  return result.storeImport === "following" &&
-    result.storeSync?.at === null &&
-    result.storeSync.error === null
+  return awaitsFirstImport(result) || result.pending === true
     ? LOCALIZATIONS_POLL_MS
     : false;
 }

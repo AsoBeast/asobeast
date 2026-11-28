@@ -812,6 +812,30 @@ describe("localizationsPollInterval", () => {
     expect(localizationsPollInterval(result("paused", null), 0)).toBe(false);
     expect(localizationsPollInterval(undefined, 0)).toBe(false);
   });
+
+  it("polls while the native localizations are still being read, within the budget", () => {
+    const reading = { ...result("unavailable", null), pending: true };
+
+    expect(localizationsPollInterval(reading, 0)).toBe(LOCALIZATIONS_POLL_MS);
+    expect(
+      localizationsPollInterval(reading, LOCALIZATIONS_POLL_LIMIT - 1),
+    ).toBe(LOCALIZATIONS_POLL_MS);
+    expect(localizationsPollInterval(reading, LOCALIZATIONS_POLL_LIMIT)).toBe(
+      false,
+    );
+  });
+
+  it("stops once the native localizations are read or the flag is absent", () => {
+    expect(
+      localizationsPollInterval(
+        { ...result("unavailable", null), pending: false },
+        0,
+      ),
+    ).toBe(false);
+    expect(localizationsPollInterval(result("unavailable", null), 0)).toBe(
+      false,
+    );
+  });
 });
 
 describe("unlistedHome", () => {
