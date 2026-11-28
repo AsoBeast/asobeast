@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import type {
   AppLocalizationsResult,
@@ -42,6 +42,7 @@ import {
 import { useFocusGroupClaim } from "@/lib/focus-handoff";
 import {
   appLocalizationsOptions,
+  invalidateAppListing,
   marketSuggestionsOptions,
 } from "@/lib/queries";
 import { STORE_CONNECTIONS_PATH } from "@/lib/store-connection-copy";
@@ -60,7 +61,7 @@ import { UnlistedLocalizations } from "./UnlistedLocalizations";
 const HEADING_ID = "app-localizations-heading";
 
 const PENDING_LOCALIZATIONS_NOTE =
-  "More languages are on their way. The App Store did not answer for every language in time, so the rest are read in the background and show here within about ten minutes.";
+  "More languages may be on their way. The App Store did not answer every language in time, so the rest are read in the background, and any the app ships appear here once they are.";
 
 function useScrollIntoViewOnHash(ready: boolean) {
   const ref = useRef<HTMLElement>(null);
@@ -70,6 +71,15 @@ function useScrollIntoViewOnHash(ready: boolean) {
     }
   }, [ready]);
   return ref;
+}
+
+function useRefreshWhenReadLands(id: string, pending: boolean) {
+  const client = useQueryClient();
+  const wasPending = useRef(pending);
+  useEffect(() => {
+    if (wasPending.current && !pending) invalidateAppListing(client, id);
+    wasPending.current = pending;
+  }, [client, id, pending]);
 }
 
 function KeywordFieldsHeader({ result }: { result: AppLocalizationsResult }) {
@@ -193,6 +203,7 @@ export function AppLocalizationsSection({
     retry: false,
   });
   const sectionRef = useScrollIntoViewOnHash(data !== undefined);
+  useRefreshWhenReadLands(id, data?.pending === true);
   const controls = useFocusGroupClaim(
     STORE_IMPORT_FOCUS_KEY,
     isOwner &&

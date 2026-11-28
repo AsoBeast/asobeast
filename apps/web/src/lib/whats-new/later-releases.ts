@@ -116,7 +116,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "Languages still on their way",
-        text: "While AsoBeast is still reading some of an app's languages after the store was too slow to answer them, the App Store localizations section of the metadata page says more languages are on their way, and adds them by itself once they arrive.",
+        text: "When the store is too slow to answer some of an app's languages, the App Store localizations section of the metadata page now says more may be on their way and adds any the app ships on its own once they arrive.",
       },
       {
         kind: "new",

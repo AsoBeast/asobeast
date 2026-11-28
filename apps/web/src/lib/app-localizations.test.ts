@@ -22,6 +22,7 @@ import {
   editLocalizationHref,
   LOCALIZATIONS_POLL_LIMIT,
   LOCALIZATIONS_POLL_MS,
+  PENDING_READ_SLOW_POLL_MS,
   localizationsPollInterval,
   hasMarketReads,
   keywordFieldDraft,
@@ -821,8 +822,20 @@ describe("localizationsPollInterval", () => {
       localizationsPollInterval(reading, LOCALIZATIONS_POLL_LIMIT - 1),
     ).toBe(LOCALIZATIONS_POLL_MS);
     expect(localizationsPollInterval(reading, LOCALIZATIONS_POLL_LIMIT)).toBe(
-      false,
+      PENDING_READ_SLOW_POLL_MS,
     );
+  });
+
+  it("keeps polling slowly while a read starts after the fast budget is spent", () => {
+    const reading = { ...result("unavailable", null), pending: true };
+    const settled = { ...result("unavailable", null), pending: false };
+
+    expect(
+      localizationsPollInterval(reading, LOCALIZATIONS_POLL_LIMIT * 3),
+    ).toBe(PENDING_READ_SLOW_POLL_MS);
+    expect(
+      localizationsPollInterval(settled, LOCALIZATIONS_POLL_LIMIT * 3),
+    ).toBe(false);
   });
 
   it("stops once the native localizations are read or the flag is absent", () => {

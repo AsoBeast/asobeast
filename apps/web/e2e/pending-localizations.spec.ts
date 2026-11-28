@@ -6,7 +6,7 @@ import { expect, test } from "./session.mts";
 
 const METADATA = `/apps/${APP_PENDING_LOCALES_ID}/metadata`;
 const NOTE =
-  "More languages are on their way. The App Store did not answer for every language in time, so the rest are read in the background and show here within about ten minutes.";
+  "More languages may be on their way. The App Store did not answer every language in time, so the rest are read in the background, and any the app ships appear here once they are.";
 
 const localizationReads = (page: Page): Request[] => {
   const reads: Request[] = [];
@@ -14,6 +14,19 @@ const localizationReads = (page: Page): Request[] => {
     if (
       request.method() === "GET" &&
       request.url().endsWith(`/apps/${APP_PENDING_LOCALES_ID}/localizations`)
+    ) {
+      reads.push(request);
+    }
+  });
+  return reads;
+};
+
+const detailReads = (page: Page): Request[] => {
+  const reads: Request[] = [];
+  page.on("request", (request) => {
+    if (
+      request.method() === "GET" &&
+      request.url().endsWith(`/apps/${APP_PENDING_LOCALES_ID}`)
     ) {
       reads.push(request);
     }
@@ -40,6 +53,7 @@ test("says more languages are on their way until the background read lands", asy
   await seedLocalizations(request, APP_PENDING_LOCALES_ID, { pending: true });
   await page.clock.install();
   const reads = localizationReads(page);
+  const details = detailReads(page);
   await page.goto(METADATA);
 
   await expect(noteIn(page)).toBeVisible();
@@ -50,10 +64,12 @@ test("says more languages are on their way until the background read lands", asy
   await seedLocalizations(request, APP_PENDING_LOCALES_ID, {
     shipped: [{ localization: "pl", origin: "detected" }],
   });
+  const detailsBefore = details.length;
   await page.clock.runFor(16_000);
 
   await expect(noteIn(page)).toBeHidden({ timeout: 15_000 });
   await expect(localizationItem(page, "Polish").trigger).toBeVisible();
+  await expect.poll(() => details.length).toBeGreaterThan(detailsBefore);
   const settled = reads.length;
   await page.clock.runFor(60_000);
   expect(reads.length).toBe(settled);

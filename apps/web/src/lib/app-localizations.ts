@@ -36,6 +36,8 @@ export const LOCALIZATIONS_POLL_MS = 15_000;
 
 export const LOCALIZATIONS_POLL_LIMIT = 40;
 
+export const PENDING_READ_SLOW_POLL_MS = 60_000;
+
 type PolledLocalizations = Pick<
   AppLocalizationsResult,
   "storeImport" | "storeSync" | "pending"
@@ -50,10 +52,13 @@ export function localizationsPollInterval(
   result: PolledLocalizations | undefined,
   updates: number,
 ): number | false {
-  if (!result || updates >= LOCALIZATIONS_POLL_LIMIT) return false;
-  return awaitsFirstImport(result) || result.pending === true
-    ? LOCALIZATIONS_POLL_MS
-    : false;
+  if (!result) return false;
+  if (updates < LOCALIZATIONS_POLL_LIMIT) {
+    return awaitsFirstImport(result) || result.pending === true
+      ? LOCALIZATIONS_POLL_MS
+      : false;
+  }
+  return result.pending === true ? PENDING_READ_SLOW_POLL_MS : false;
 }
 
 export const READ_ROLE_LABELS: Record<LocalizationReadRole, string> = {
