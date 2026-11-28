@@ -109,6 +109,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "An app written only in a language its store country does not offer, such as a Polish app added from Germany, used to have its listing called by that country's language. After its next refresh it is called by the language it is written in. If you import your keyword fields from App Store Connect, AsoBeast now also names the exact language your listing uses there, such as English (U.S.) in Germany, so your imported field is the one the editor shows first.",
       },
       {
+        kind: "fixed",
+        title: "Czech, Norwegian and Danish apps keep their language",
+        text: "An app written only in Czech, Norwegian or Danish and added from its own country used to be called English (U.K.), with an English keyword field. After its next refresh it is called by the language it is written in. A listing that is half English and half Arabic in the United Arab Emirates now stays English.",
+      },
+      {
         kind: "new",
         title: "Why the proxy provider refuses",
         text: "The capacity page in the admin area now says when the proxy provider is turning requests away and why, from the answer it gave: a plan or quota that ran out, credentials it does not accept, or the status it refused with.",
