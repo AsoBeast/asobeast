@@ -146,12 +146,14 @@ export class LocalizedListingCapture {
       failed.length > 0,
     );
     this.withhold(app, market, pages.withheld, failed);
-    const changes: SnapshotChange[] = [];
-    for (const read of reads) {
-      if (read.previous || pages.store.has(read.localization)) {
-        changes.push(...(await this.commit(app, market, read)));
-      }
-    }
+    const changes = await this.commitAll(
+      app,
+      market,
+      reads.filter(
+        (read) => read.previous !== null || pages.store.has(read.localization),
+      ),
+      failed,
+    );
     if (failed.length > 0 && onRequestPath()) {
       await this.backfill.request(app.id, market);
     }
@@ -194,6 +196,26 @@ export class LocalizedListingCapture {
       }
     }
     return { reads, failed };
+  }
+
+  private async commitAll(
+    app: ListedApp,
+    market: string,
+    reads: readonly LocalizationRead[],
+    failed: FailedRead[],
+  ): Promise<SnapshotChange[]> {
+    const changes: SnapshotChange[] = [];
+    for (const read of reads) {
+      try {
+        changes.push(...(await this.commit(app, market, read)));
+      } catch (error: unknown) {
+        failed.push({ localization: read.localization, error });
+        this.logger.warn(
+          `could not store the ${read.localization} listing of ${app.id} in ${market}: ${reason(error)}`,
+        );
+      }
+    }
+    return changes;
   }
 
   private withhold(

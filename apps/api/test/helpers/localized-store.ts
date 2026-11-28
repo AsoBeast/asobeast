@@ -8,6 +8,7 @@ export const US_APP_URL = 'https://apps.apple.com/us/app/fixture/id6657987209';
 export const DE_APP_URL = 'https://apps.apple.com/de/app/fixture/id6657987209';
 export const JP_APP_URL = 'https://apps.apple.com/jp/app/fixture/id6657987209';
 export const UA_APP_URL = 'https://apps.apple.com/ua/app/fixture/id6657987209';
+export const CZ_APP_URL = 'https://apps.apple.com/cz/app/fixture/id6657987209';
 
 const shot = (n: number) =>
   `https://is1-ssl.mzstatic.com/image/thumb/a/b/${n}/shot.jpg/392x696bb.jpg`;
@@ -96,7 +97,7 @@ export const UKRAINIAN: Listing = {
   title: 'Укрзалізниця: квитки',
   subtitle: 'Квитки на потяги онлайн',
   description: 'Купуйте квитки на потяги онлайн',
-  screenshots: [17, 18].map(shot),
+  screenshots: [19, 20].map(shot),
   languages: ['UK', 'EN'],
   genres: ['Подорожі'],
 };
@@ -105,6 +106,42 @@ export const RUSSIAN_REPEATING_UKRAINIAN: Listing = {
   ...UKRAINIAN,
   subtitle: 'Путешествия',
   genres: ['Путешествия'],
+};
+
+export const CZECH_ONLY: Listing = {
+  title: 'Jízdní řády IDOS',
+  description: `Oblíbený bezplatný nástroj pro vyhledávání spojení v novém! Nový design a uživatelské prostředí, vyšší stabilita a rychlost, aktuální data všech dostupných jízdních řádů pro vlaky, autobusy a MHD. 
+
+Dotazy a problémy prosím pište na idos@chaps.cz. Děkujeme.
+
+Hlavní funkce:
+	• Vyhledání vlakových, autobusových a MHD spojů včetně zadání zastávky z mapy
+	• Online vyhledávání = vždy aktuální a oficiální informace včetně zpoždění a výluk
+	• Offline možnost si prohlížet historii vyhledaných spojení
+	• Inteligentní našeptávač zastávek a adres s návrhem oblíbených spojů
+	• Automatická detekce MHD jízdního řádu a nejbližší zastávky dle GPS
+	• Výběr dopravních prostředků v Rozšířeném nastavení a nastavení zobrazených možností v Nastavení
+	• SMS jízdenky
+	• Široké možnosti sdílení spojení
+	• Zobrazení odjezdů/příjezdů z vybrané zastávky s možností filtrovat na konkrétní spoj
+	• Uložení 6 spojení do oblíbených, 6 posledních hledání v historii s offline přístupem k výsledkům hledání
+	• Vyhledávání bezbariérových spojení, spojení pro cyklisty nebo pro cestující s dětmi
+	• Podrobné informace o spoji včetně nástupiště, koleje, čísle zastávky, zpoždění, aktuální pozice spoje na mapě, výlukách, orientační ceně jízdného a řazení vlakových vozů s popisem
+	• Zobrazení trasy a polohy spoje na mapě
+	• Kontextové propojení do prodejních systémů třetích stran pro rezervaci/zakoupení jízdného
+	• Zobrazení legendy k použitým piktogramům
+	• Nápověda - průvodce aplikací
+	• Možnost odstranění reklam na vždy za poplatek (naleznete v nastavení pod ikonou Více)
+	
+Možnosti vyhledávání
+	• Postupné zadávání názvu a zužování výběru z našeptávače
+	• Zadání začátku názvu
+	• Zadání začátků slov - např. "P H" = Praha Hradčanská
+	• Zadání textu obsaženého v názvu - např.  "UAN" = Ostrava UAN, Brno UAN, Praha UAN
+	• Možnost zadat jako cíl adresu nebo název objektu - např. "Praha, Divadlo v Dlouhé" nebo "Praha, Ve Smečkách" = najde nejbližší zastávku k tomuto bodu a spojení z výchozí polohy hledání
+	• Možnost zadat "!" Před název zastávky nebo cíle a omezí se našeptávač na první nalezenou položku např. "!Ben" = Benešov`,
+  screenshots: [17, 18].map(shot),
+  languages: ['CS', 'EN', 'SK'],
 };
 
 export class LocalizedRegistry {

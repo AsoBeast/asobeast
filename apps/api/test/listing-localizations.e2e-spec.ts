@@ -33,6 +33,8 @@ import {
 import { StoreProviderRegistry } from '../src/store-providers/store-provider.registry';
 import {
   BRITISH_ONLY,
+  CZ_APP_URL,
+  CZECH_ONLY,
   DE_APP_URL,
   ENGLISH,
   ENGLISH_ONLY,
@@ -713,6 +715,22 @@ describe('Native localizations of a listing (e2e)', () => {
 
       expect(imported.defaultLocalization).toBe('pl');
       await expect(defaultOf(imported.id)).resolves.toBe('pl');
+    });
+
+    it('records czech as the default of a czech only app', async () => {
+      for (const key of ['cz:default', 'cz:cs', 'cz:en-GB']) {
+        registry.listings.set(key, CZECH_ONLY);
+      }
+
+      const imported = (
+        await api.post('/apps').send({ url: CZ_APP_URL }).expect(201)
+      ).body as AppDetail;
+
+      expect(imported.defaultLocalization).toBe('cs');
+      await expect(defaultOf(imported.id)).resolves.toBe('cs');
+      const items = await localizationItems(imported.id);
+      expect(items[0]).toMatchObject({ localization: 'cs', origin: 'home' });
+      expect(items.map((item) => item.localization)).not.toContain('en-GB');
     });
 
     it('keeps an english only app on the storefront default', async () => {
