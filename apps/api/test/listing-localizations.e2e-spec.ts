@@ -45,6 +45,9 @@ import {
   POLISH,
   POLISH_MYTHS,
   POLISH_ONLY,
+  RUSSIAN_REPEATING_UKRAINIAN,
+  UA_APP_URL,
+  UKRAINIAN,
   US_APP_URL,
 } from './helpers/localized-store';
 import { ownerAgent, useCookies } from './helpers/session';
@@ -517,6 +520,26 @@ describe('Native localizations of a listing (e2e)', () => {
         recent.events.some((event) => event.after === 'Gdzie jestem?'),
       ).toBe(false);
     });
+  });
+
+  it('stores no russian page in ukraine that repeats the ukrainian one', async () => {
+    registry.listings.set('ua:default', {
+      ...ENGLISH,
+      languages: ['UK', 'EN'],
+    });
+    registry.listings.set('ua:ru', RUSSIAN_REPEATING_UKRAINIAN);
+    registry.listings.set('ua:uk', UKRAINIAN);
+
+    const appId = await importFrom(UA_APP_URL);
+
+    const localizations = (await snapshotsOf(appId)).map(
+      (snapshot) => snapshot.localization,
+    );
+    expect(localizations).toContain('uk');
+    expect(localizations).not.toContain('ru');
+    expect(
+      (await localizationItems(appId)).map((item) => item.localization),
+    ).not.toContain('ru');
   });
 
   describe('the localizations a capture proves', () => {
@@ -1088,6 +1111,27 @@ describe('Native localizations of a listing (e2e)', () => {
           (snapshot) => snapshot.localization === 'pl',
         );
         expect(polish).toHaveLength(1);
+      });
+
+      it('keeps a russian page in ukraine until the ukrainian one it repeats is read', async () => {
+        registry.listings.set('ua:default', {
+          ...ENGLISH,
+          languages: ['UK', 'EN'],
+        });
+        registry.listings.set('ua:ru', RUSSIAN_REPEATING_UKRAINIAN);
+        registry.listings.set('ua:uk', UKRAINIAN);
+        registry.failing.add('uk');
+        const appId = await importFrom(UA_APP_URL);
+        const localizations = async () =>
+          (await snapshotsOf(appId)).map((snapshot) => snapshot.localization);
+
+        await expect(localizations()).resolves.toEqual([null]);
+        const [queued] = await queuedCaptures(appId);
+
+        registry.failing.clear();
+        await runBackfill(queued);
+
+        await expect(localizations()).resolves.toEqual([null, 'uk']);
       });
 
       it('rethrows the store error while the page still fails and writes nothing', async () => {

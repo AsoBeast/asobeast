@@ -105,7 +105,10 @@ describe('LocalizationBackfill', () => {
     await backfill.resolve(PAYLOAD);
 
     expect(plannedReads).toHaveBeenCalledWith(APP, 'be', FALLBACK);
-    expect(capture).toHaveBeenCalledWith(APP, 'be', FALLBACK, ['nl', 'fr']);
+    expect(capture).toHaveBeenCalledWith(APP, 'be', FALLBACK, {
+      reads: ['nl', 'fr'],
+      stored: [],
+    });
   });
 
   it('skips a localization stored since the default listing', async () => {
@@ -121,7 +124,10 @@ describe('LocalizationBackfill', () => {
         }) as unknown,
       }),
     );
-    expect(capture).toHaveBeenCalledWith(APP, 'be', FALLBACK, ['fr']);
+    expect(capture).toHaveBeenCalledWith(APP, 'be', FALLBACK, {
+      reads: ['fr'],
+      stored: [{ localization: 'nl', listing: DUTCH }],
+    });
   });
 
   it('settles with the stored rows as probes and listings beside the reads', async () => {

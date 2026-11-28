@@ -7,6 +7,7 @@ export const PL_APP_URL =
 export const US_APP_URL = 'https://apps.apple.com/us/app/fixture/id6657987209';
 export const DE_APP_URL = 'https://apps.apple.com/de/app/fixture/id6657987209';
 export const JP_APP_URL = 'https://apps.apple.com/jp/app/fixture/id6657987209';
+export const UA_APP_URL = 'https://apps.apple.com/ua/app/fixture/id6657987209';
 
 const shot = (n: number) =>
   `https://is1-ssl.mzstatic.com/image/thumb/a/b/${n}/shot.jpg/392x696bb.jpg`;
@@ -18,6 +19,7 @@ export interface Listing {
   description: string;
   screenshots: string[];
   languages?: string[];
+  genres?: string[];
 }
 
 export const ENGLISH: Listing = {
@@ -90,6 +92,21 @@ export const BRITISH_ONLY: Listing = {
   languages: ['EN'],
 };
 
+export const UKRAINIAN: Listing = {
+  title: 'Укрзалізниця: квитки',
+  subtitle: 'Квитки на потяги онлайн',
+  description: 'Купуйте квитки на потяги онлайн',
+  screenshots: [17, 18].map(shot),
+  languages: ['UK', 'EN'],
+  genres: ['Подорожі'],
+};
+
+export const RUSSIAN_REPEATING_UKRAINIAN: Listing = {
+  ...UKRAINIAN,
+  subtitle: 'Путешествия',
+  genres: ['Путешествия'],
+};
+
 export class LocalizedRegistry {
   readonly listings = new Map<string, Listing>();
   readonly calls: Array<{ country: string; localization?: string }> = [];
@@ -130,6 +147,7 @@ export class LocalizedRegistry {
           raw: {
             screenshots: listing.screenshots,
             languages: listing.languages ?? [],
+            genres: listing.genres ?? [],
           },
           searchable: true,
         } satisfies NormalizedApp);

@@ -9,6 +9,7 @@ import { echoesDefaultPage } from './localization-served';
 import {
   ListedApp,
   LocalizedListingCapture,
+  StoredPage,
 } from './localized-listing-capture.service';
 
 const LISTED_APP = {
@@ -20,11 +21,6 @@ const LISTED_APP = {
   defaultLocalization: true,
   isCompetitor: true,
 } as const;
-
-interface StoredRead {
-  localization: AppStoreLocalization;
-  snapshot: AppSnapshot;
-}
 
 @Injectable()
 export class LocalizationBackfill {
@@ -51,12 +47,12 @@ export class LocalizationBackfill {
 
     const planned = await this.capture.plannedReads(app, country, fallback);
     const stored = await this.storedSince(app, country, fallback, planned);
-    const localized = await this.capture.capture(
-      app,
-      country,
-      fallback,
-      planned.filter((tag) => !stored.some((row) => row.localization === tag)),
-    );
+    const localized = await this.capture.capture(app, country, fallback, {
+      reads: planned.filter(
+        (tag) => !stored.some((page) => page.localization === tag),
+      ),
+      stored,
+    });
     if (localized.failed.length > 0) throw localized.failed[0].error;
 
     await this.settlement.settle({
@@ -65,11 +61,14 @@ export class LocalizationBackfill {
       listing: fallback,
       localized: {
         ...localized,
-        listings: [...stored.map((row) => row.snapshot), ...localized.listings],
+        listings: [
+          ...stored.map((page) => page.listing),
+          ...localized.listings,
+        ],
         probes: [
-          ...stored.map(({ localization, snapshot }) => ({
+          ...stored.map(({ localization, listing }) => ({
             localization,
-            echoed: echoesDefaultPage(app.store, fallback, snapshot),
+            echoed: echoesDefaultPage(app.store, fallback, listing),
           })),
           ...localized.probes,
         ],
@@ -83,7 +82,7 @@ export class LocalizationBackfill {
     market: string,
     fallback: AppSnapshot,
     planned: readonly AppStoreLocalization[],
-  ): Promise<StoredRead[]> {
+  ): Promise<StoredPage[]> {
     const rows = await this.prisma.appSnapshot.findMany({
       where: {
         appId: app.id,
@@ -94,9 +93,9 @@ export class LocalizationBackfill {
       orderBy: NEWEST_FIRST,
       distinct: ['localization'],
     });
-    return rows.flatMap((snapshot) => {
-      const localization = planned.find((tag) => tag === snapshot.localization);
-      return localization ? [{ localization, snapshot }] : [];
+    return rows.flatMap((listing) => {
+      const localization = planned.find((tag) => tag === listing.localization);
+      return localization ? [{ localization, listing }] : [];
     });
   }
 }

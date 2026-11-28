@@ -24,11 +24,8 @@ import { withKnownSubtitle } from './known-subtitle';
 import { listingIn, NEWEST_FIRST, storedMarket } from './listing';
 import { lockListing } from './listing-lock';
 import { LocalizationBackfillQueue } from './localization-backfill.queue';
-import {
-  ComparableListing,
-  echoesDefaultPage,
-  servesLocalization,
-} from './localization-served';
+import { firstPagesToStore } from './first-pages';
+import { ComparableListing, echoesDefaultPage } from './localization-served';
 import {
   capturedLocalizations,
   homeDefaultProbes,
@@ -62,9 +59,20 @@ export interface LocalizedCapture {
   complete: boolean;
 }
 
-interface LocalizationRead {
-  changes: SnapshotChange[];
+export interface StoredPage {
+  localization: AppStoreLocalization;
   listing: ComparableListing;
+}
+
+export interface CapturePlan {
+  reads: readonly AppStoreLocalization[];
+  stored: readonly StoredPage[];
+}
+
+interface LocalizationRead {
+  localization: AppStoreLocalization;
+  listing: NormalizedApp;
+  previous: AppSnapshot | null;
   echoed: boolean;
 }
 
@@ -119,28 +127,62 @@ export class LocalizedListingCapture {
     app: ListedApp,
     market: string,
     fallback: ComparableListing,
-    localizations?: readonly AppStoreLocalization[],
+    plan?: CapturePlan,
   ): Promise<LocalizedCapture> {
-    const captured: Omit<LocalizedCapture, 'complete'> = {
-      changes: [],
-      listings: [],
-      probes: [],
-      failed: [],
+    const { reads, failed } = await this.readAll(
+      app,
+      market,
+      fallback,
+      plan?.reads ?? (await this.plannedReads(app, market, fallback)),
+    );
+    const pages = firstPagesToStore(
+      [
+        ...(plan?.stored ?? []).map((page) => ({ ...page, stored: true })),
+        ...reads.map((read) => ({ ...read, stored: read.previous !== null })),
+      ],
+      fallback,
+      extractRawFacts(app.store, fallback.raw).languages,
+      failed.length > 0,
+    );
+    this.withhold(app, market, pages.withheld, failed);
+    const changes: SnapshotChange[] = [];
+    for (const read of reads) {
+      if (read.previous || pages.store.has(read.localization)) {
+        changes.push(...(await this.commit(app, market, read)));
+      }
+    }
+    if (failed.length > 0 && onRequestPath()) {
+      await this.backfill.request(app.id, market);
+    }
+    return {
+      changes,
+      listings: reads.map((read) => read.listing),
+      probes: reads.map(({ localization, echoed }) => ({
+        localization,
+        echoed,
+      })),
+      failed,
+      complete: failed.length === 0,
     };
-    const planned =
-      localizations ?? (await this.plannedReads(app, market, fallback));
+  }
+
+  private async readAll(
+    app: ListedApp,
+    market: string,
+    fallback: ComparableListing,
+    planned: readonly AppStoreLocalization[],
+  ): Promise<{ reads: LocalizationRead[]; failed: FailedRead[] }> {
+    const reads: LocalizationRead[] = [];
+    const failed: FailedRead[] = [];
     for (const [index, localization] of planned.entries()) {
       if (!fitsBeforeDeadline(Date.now())) {
-        this.leaveForLater(app, market, planned.slice(index), captured.failed);
+        this.leaveForLater(app, market, planned.slice(index), failed);
         break;
       }
       try {
-        const read = await this.captureOne(app, market, localization, fallback);
-        captured.changes.push(...read.changes);
-        captured.listings.push(read.listing);
-        captured.probes.push({ localization, echoed: read.echoed });
+        reads.push(await this.read(app, market, localization, fallback));
       } catch (error: unknown) {
-        captured.failed.push({ localization, error });
+        failed.push({ localization, error });
         this.logger.warn(
           `could not capture the ${localization} listing of ${app.id} in ${market}, so ${
             onRequestPath()
@@ -150,10 +192,25 @@ export class LocalizedListingCapture {
         );
       }
     }
-    if (captured.failed.length > 0 && onRequestPath()) {
-      await this.backfill.request(app.id, market);
-    }
-    return { ...captured, complete: captured.failed.length === 0 };
+    return { reads, failed };
+  }
+
+  private withhold(
+    app: ListedApp,
+    market: string,
+    withheld: readonly AppStoreLocalization[],
+    failed: FailedRead[],
+  ): void {
+    if (withheld.length === 0) return;
+    const error = new StoreRequestError(
+      app.store,
+      'page',
+      'withheld until every page of its capture is read',
+    );
+    failed.push(...withheld.map((localization) => ({ localization, error })));
+    this.logger.warn(
+      `kept the ${withheld.join(', ')} listings of ${app.id} in ${market} until every page of the capture is read`,
+    );
   }
 
   private leaveForLater(
@@ -173,30 +230,39 @@ export class LocalizedListingCapture {
     );
   }
 
-  private async captureOne(
+  private async read(
     app: ListedApp,
     market: string,
     localization: AppStoreLocalization,
     fallback: ComparableListing,
   ): Promise<LocalizationRead> {
-    const normalized = await this.egress.through(app.store, market, () =>
+    const listing = await this.egress.through(app.store, market, () =>
       this.registry.get(app.store).getApp(app.storeAppId, market, localization),
     );
     const previous = await this.prisma.appSnapshot.findFirst({
       where: { appId: app.id, ...listingIn(app.country, market, localization) },
       orderBy: NEWEST_FIRST,
     });
-    if (!previous && normalized.subtitleUnavailable) {
+    if (!previous && listing.subtitleUnavailable) {
       throw new Error('its product page did not answer');
     }
-    const echoed = echoesDefaultPage(app.store, fallback, normalized);
-    if (!previous && !servesLocalization(app.store, fallback, normalized)) {
-      return { changes: [], listing: normalized, echoed };
-    }
+    return {
+      localization,
+      listing,
+      previous,
+      echoed: echoesDefaultPage(app.store, fallback, listing),
+    };
+  }
+
+  private async commit(
+    app: ListedApp,
+    market: string,
+    { localization, listing, previous }: LocalizationRead,
+  ): Promise<SnapshotChange[]> {
     const snapshot = await this.store(
       app,
       { market, localization },
-      normalized,
+      listing,
       previous,
     );
     const recorded = await this.changes.recordMarketRefresh(
@@ -211,14 +277,9 @@ export class LocalizedListingCapture {
         : null,
       toChangeSnapshot(snapshot, snapshotIcon(app.store, snapshot), app.store),
     );
-    return {
-      changes: withRecordedChanges(
-        diffSnapshots(previous, snapshot),
-        recorded,
-      ).map((change) => ({ ...change, localization })),
-      listing: normalized,
-      echoed,
-    };
+    return withRecordedChanges(diffSnapshots(previous, snapshot), recorded).map(
+      (change) => ({ ...change, localization }),
+    );
   }
 
   private async store(
