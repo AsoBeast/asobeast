@@ -18,6 +18,7 @@ import { descriptionFingerprint } from './description-fingerprint';
 export const DEFAULT_MIN_HITS = 6;
 export const DEFAULT_OVER_PRIMARY = 2;
 export const RIVAL_MAX_SCRIPT_SHARE = 0.05;
+export const SCRIPT_LISTING_MIN_SHARE = 0.7;
 export const UNLISTED_MIN_TOKENS = 50;
 export const UNLISTED_MAX_ENGLISH_SHARE = 0.05;
 export const SHARED_SCRIPT_LANGUAGES: ReadonlySet<string> = new Set([
@@ -58,15 +59,31 @@ export function homeDefaultCandidates(home: string): AppStoreLocalization[] {
     .filter((tag) => languageOf(tag) !== own);
 }
 
+type Contenders = ReadonlySet<string> | null;
+
+const contendersOf = (
+  home: string,
+  declared: ReadonlySet<string>,
+): Contenders =>
+  declared.size === 0
+    ? null
+    : new Set([...readLocalizations(home).map(languageOf), ...declared]);
+
 function bestWordLanguage(
   evidence: LanguageEvidence,
   rival: string,
+  contenders: Contenders,
 ): string | null {
-  const [first, second] = Object.entries(evidence.hits).sort(
-    (a, b) => b[1] - a[1],
+  const ranked = Object.entries(evidence.hits).sort((a, b) => b[1] - a[1]);
+  const [first, second] = ranked.filter(
+    ([language]) => contenders === null || contenders.has(language),
   );
   if (!first || first[1] < DEFAULT_MIN_HITS) return null;
   if (second && first[1] < DEFAULT_OVER_PRIMARY * second[1]) return null;
+  const [top] = ranked;
+  if (top[0] !== first[0] && top[1] >= DEFAULT_OVER_PRIMARY * first[1]) {
+    return null;
+  }
   return first[1] >= DEFAULT_OVER_PRIMARY * (evidence.hits[rival] ?? 0)
     ? first[0]
     : null;
@@ -75,29 +92,36 @@ function bestWordLanguage(
 const beatsRivalScript = (evidence: LanguageEvidence, rival: string): boolean =>
   (evidence.scriptShares[rival] ?? 0) <= RIVAL_MAX_SCRIPT_SHARE;
 
+const dominates = (evidence: LanguageEvidence, script: string): boolean =>
+  (evidence.scriptShares[script] ?? 0) >= SCRIPT_LISTING_MIN_SHARE;
+
 const allowedBy =
   (declared: ReadonlySet<string>) =>
   (tag: AppStoreLocalization): boolean =>
     declared.size === 0 || declared.has(languageOf(tag));
 
-const listingLanguage = ({
-  home,
-  description,
-}: Pick<HomeListingText, 'home' | 'description'>): string | null => {
+const listingLanguage = (
+  { home, description }: Pick<HomeListingText, 'home' | 'description'>,
+  contenders: Contenders,
+): string | null => {
   const rival = primaryLanguage(home);
   if (rival === null) return null;
   const evidence = languageEvidence(description);
   if (evidence.tokens === 0 || !beatsRivalScript(evidence, rival)) return null;
-  return evidence.script ?? bestWordLanguage(evidence, rival);
+  if (evidence.script !== null) {
+    return dominates(evidence, evidence.script) ? evidence.script : null;
+  }
+  return bestWordLanguage(evidence, rival, contenders);
 };
 
 export function suspectedHomeDefault(
   text: HomeListingText,
 ): AppStoreLocalization | null {
-  const language = listingLanguage(text);
+  const declared = new Set(text.declared.map(declaredLanguage));
+  const language = listingLanguage(text, contendersOf(text.home, declared));
   if (language === null) return null;
   const winners = homeDefaultCandidates(text.home)
-    .filter(allowedBy(new Set(text.declared.map(declaredLanguage))))
+    .filter(allowedBy(declared))
     .filter((tag) => languageOf(tag) === language);
   return winners.length === 1 ? winners[0] : null;
 }
@@ -123,7 +147,7 @@ const declaresOnly = (
 export function unreadHomeDefault(
   text: HomeListingText,
 ): AppStoreLocalization | null {
-  const language = listingLanguage(text);
+  const language = listingLanguage(text, null);
   if (language === null || SHARED_SCRIPT_LANGUAGES.has(language)) return null;
   if (readLocalizations(text.home).some((tag) => languageOf(tag) === language))
     return null;

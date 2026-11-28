@@ -97,9 +97,66 @@ const ARABIC_DESCRIPTION =
 const HINDI_DESCRIPTION =
   'यह ऐप छात्रों और माता-पिता को एक ही जगह पर सभी अंक, उपस्थिति और समय सारणी देखने में मदद करता है। आपको नए अंकों और शिक्षकों के संदेशों की सूचना मिलती है। यह ऐप स्कूल के रजिस्टर के साथ काम करता है और हर उस स्कूल के लिए उपलब्ध है जो इस प्रणाली का उपयोग करता है। आपका सारा डेटा सुरक्षित है और लॉग इन करना आसान और तेज़ है।';
 
+const ENGLISH_AND_ARABIC_DESCRIPTION = `${ENGLISH_DESCRIPTION}\n${ARABIC_DESCRIPTION} ${ARABIC_DESCRIPTION}`;
+
 const POLISH_WITH_KANA_DESCRIPTION = `${POLISH_DESCRIPTION} 日記アプリで成績と時間割を確認できます。先生からの新しいお知らせもすぐに届きます。`;
 
 const POLISH_AND_GERMAN_DESCRIPTION = `${POLISH_DESCRIPTION} ${LONG_GERMAN_DESCRIPTION} ${GERMAN_DESCRIPTION}`;
+
+const CZECH_TIMETABLE_DESCRIPTION = `Oblíbený bezplatný nástroj pro vyhledávání spojení v novém! Nový design a uživatelské prostředí, vyšší stabilita a rychlost, aktuální data všech dostupných jízdních řádů pro vlaky, autobusy a MHD. 
+
+Dotazy a problémy prosím pište na idos@chaps.cz. Děkujeme.
+
+Hlavní funkce:
+	• Vyhledání vlakových, autobusových a MHD spojů včetně zadání zastávky z mapy
+	• Online vyhledávání = vždy aktuální a oficiální informace včetně zpoždění a výluk
+	• Offline možnost si prohlížet historii vyhledaných spojení
+	• Inteligentní našeptávač zastávek a adres s návrhem oblíbených spojů
+	• Automatická detekce MHD jízdního řádu a nejbližší zastávky dle GPS
+	• Výběr dopravních prostředků v Rozšířeném nastavení a nastavení zobrazených možností v Nastavení
+	• SMS jízdenky
+	• Široké možnosti sdílení spojení
+	• Zobrazení odjezdů/příjezdů z vybrané zastávky s možností filtrovat na konkrétní spoj
+	• Uložení 6 spojení do oblíbených, 6 posledních hledání v historii s offline přístupem k výsledkům hledání
+	• Vyhledávání bezbariérových spojení, spojení pro cyklisty nebo pro cestující s dětmi
+	• Podrobné informace o spoji včetně nástupiště, koleje, čísle zastávky, zpoždění, aktuální pozice spoje na mapě, výlukách, orientační ceně jízdného a řazení vlakových vozů s popisem
+	• Zobrazení trasy a polohy spoje na mapě
+	• Kontextové propojení do prodejních systémů třetích stran pro rezervaci/zakoupení jízdného
+	• Zobrazení legendy k použitým piktogramům
+	• Nápověda - průvodce aplikací
+	• Možnost odstranění reklam na vždy za poplatek (naleznete v nastavení pod ikonou Více)
+	
+Možnosti vyhledávání
+	• Postupné zadávání názvu a zužování výběru z našeptávače
+	• Zadání začátku názvu
+	• Zadání začátků slov - např. "P H" = Praha Hradčanská
+	• Zadání textu obsaženého v názvu - např.  "UAN" = Ostrava UAN, Brno UAN, Praha UAN
+	• Možnost zadat jako cíl adresu nebo název objektu - např. "Praha, Divadlo v Dlouhé" nebo "Praha, Ve Smečkách" = najde nejbližší zastávku k tomuto bodu a spojení z výchozí polohy hledání
+	• Možnost zadat "!" Před název zastávky nebo cíle a omezí se našeptávač na první nalezenou položku např. "!Ben" = Benešov`;
+
+const NORWEGIAN_MARKETPLACE_DESCRIPTION = `Det er ingenting som er bedre enn å gi gamle bruktskatter nytt liv. Med FINN-appen kan du enkelt selge unna klær eller andre ting du ikke lenger bruker.
+
+- Har du ryddet i skuffer og skap, eller ønsker du å tjene ekstra penger? Selg trygt og enkelt med Fiks ferdig!
+- Vokser barna i en rasende fart? Med Norges største utvalg av bruktklær til barn er interessen stor for alt til barn og baby.
+- Med vår nye AI-funksjon for annonser har det aldri vært enklere å selge! Last opp bilder av produktet, så hjelper den smarte teknologien deg med tittel, tekst og kategori.
+
+Eller er du på leting etter en ny bil, feriedestinasjon, sjef eller adresse? FINN.no følger vi deg gjennom alle livets faser.`;
+
+const DANISH_MARKETPLACE_DESCRIPTION = `Køb og sælg på DBA – hele Danmarks markedsplads! 
+
+Gå på opdagelse blandt millioner af varer, og find det, du mangler eller drømmer om. Ryd op i gemmerne, og sælg det, du ikke længere bruger. DBA gør det nemt for både købere og sælgere at handle genbrug.
+
+FIKS FÆRDIG – tryg betaling og nem fragt
+Handl direkte på DBA med tryg betaling og fragt samlet i én løsning. Det er lige så nemt som at købe nyt – bare smartere!
+
+DANSK KUNDESERVICE – alle ugens dage, året rundt
+Du får nok ikke brug for det, men for en sikkerheds skyld er vores danske kundeservice klar til at hjælpe dig.
+
+HELE DBA LIGE VED HÅNDEN
+Med appen har du hele DBA lige ved hånden og kan købe og sælge genbrug, hvor og når det passer dig. Det er da smart!
+
+
+Download DBA i dag, og oplev alle fordelene ved genbrug!`;
 
 const echoed = (...tags: AppStoreLocalization[]): LocalizationProbe[] =>
   tags.map((localization) => ({ localization, echoed: true }));
@@ -591,6 +648,16 @@ describe('suspectedHomeDefault', () => {
       }),
     ).toBeNull();
   });
+
+  it('names czech for a czech listing in czechia that polish words resemble', () => {
+    expect(
+      suspectedHomeDefault({
+        home: 'cz',
+        description: CZECH_TIMETABLE_DESCRIPTION,
+        declared: ['CS', 'EN', 'SK'],
+      }),
+    ).toBe('cs');
+  });
 });
 
 describe('a language the home storefront does not read', () => {
@@ -792,6 +859,116 @@ describe('a language the home storefront does not read', () => {
 
   it('pins the languages whose script another app store language shares', () => {
     expect([...SHARED_SCRIPT_LANGUAGES]).toEqual(['ar', 'hi']);
+  });
+});
+
+describe('a native listing whose neighbour language shares its words', () => {
+  it.each([
+    {
+      label: 'czech only app in czechia',
+      home: 'cz',
+      description: CZECH_TIMETABLE_DESCRIPTION,
+      probe: 'cs',
+      declared: ['CS', 'EN', 'SK'],
+      expected: 'cs',
+    },
+    {
+      label: 'norwegian only app in norway',
+      home: 'no',
+      description: NORWEGIAN_MARKETPLACE_DESCRIPTION,
+      probe: 'no',
+      declared: ['NB'],
+      expected: 'no',
+    },
+    {
+      label: 'danish only app in denmark',
+      home: 'dk',
+      description: DANISH_MARKETPLACE_DESCRIPTION,
+      probe: 'da',
+      declared: ['DA'],
+      expected: 'da',
+    },
+    {
+      label: 'norwegian near danish text in denmark',
+      home: 'dk',
+      description: NORWEGIAN_NEAR_DANISH_DESCRIPTION,
+      probe: 'da',
+      declared: ['DA'],
+      expected: 'da',
+    },
+    {
+      label: 'polish text in czechia that also hits czech words',
+      home: 'cz',
+      description: `${POLISH_DESCRIPTION} ${POLISH_DESCRIPTION} ${POLISH_DESCRIPTION}`,
+      probe: 'cs',
+      declared: ['CS'],
+      expected: null,
+    },
+    {
+      label: 'norwegian near danish text in norway without declared languages',
+      home: 'no',
+      description: NORWEGIAN_NEAR_DANISH_DESCRIPTION,
+      probe: 'no',
+      declared: [],
+      expected: null,
+    },
+  ] as const)(
+    '$label answers $expected',
+    ({ home, description, probe, declared, expected }) => {
+      expect(
+        proof({
+          home,
+          description,
+          probes: echoed(probe),
+          declared: [...declared],
+        }),
+      ).toBe(expected);
+    },
+  );
+});
+
+describe('a listing written in a script beside the storefront language', () => {
+  it.each([
+    {
+      label: 'half english half arabic in the united arab emirates',
+      description: ENGLISH_AND_ARABIC_DESCRIPTION,
+      declared: ['AR', 'EN'],
+      expected: null,
+    },
+    {
+      label: 'arabic only app in the united arab emirates',
+      description: `${ARABIC_DESCRIPTION} ${ARABIC_DESCRIPTION}`,
+      declared: ['AR'],
+      expected: 'ar',
+    },
+    {
+      label: 'arabic text that quotes a brand and a few english words',
+      description: `${ARABIC_DESCRIPTION} ${ARABIC_DESCRIPTION} RTA Dubai app and the`,
+      declared: ['AR', 'EN'],
+      expected: 'ar',
+    },
+  ] as const)(
+    '$label answers $expected',
+    ({ description, declared, expected }) => {
+      expect(
+        proof({
+          home: 'ae',
+          description,
+          probes: echoed('ar'),
+          declared: [...declared],
+        }),
+      ).toBe(expected);
+    },
+  );
+
+  it('never calls a mostly chinese text with an english sentence english in hong kong', () => {
+    expect(
+      suspectedHomeDefault({
+        home: 'hk',
+        description: CHINESE_AND_ENGLISH_DESCRIPTION,
+        declared: ['ZH', 'EN'],
+      }),
+    ).toBeNull();
   });
 });
 
