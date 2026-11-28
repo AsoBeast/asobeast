@@ -5,6 +5,7 @@ export function ratingsNote(
   count: number | null,
 ): string {
   if (count === null) return "No ratings read yet";
-  if (average === null) return "No ratings yet";
+  if (count === 0) return "No ratings yet";
+  if (average === null) return "No average read yet";
   return `Average of ${pluralize(count, "rating")}`;
 }
