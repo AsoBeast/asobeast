@@ -609,6 +609,91 @@ describe('LocalizedListingCapture', () => {
     });
   });
 
+  describe('the store deadline budget', () => {
+    const INDIA = [
+      'bn',
+      'gu',
+      'hi',
+      'kn',
+      'ml',
+      'mr',
+      'or',
+      'pa',
+      'ta',
+      'te',
+      'ur',
+    ];
+    let clock: number;
+    let now: jest.SpyInstance<number, []>;
+
+    beforeEach(() => {
+      clock = Date.parse('2026-11-28T16:11:00.000Z');
+      now = jest.spyOn(Date, 'now').mockImplementation(() => clock);
+    });
+
+    afterEach(() => {
+      now.mockRestore();
+    });
+
+    const slowRead = () =>
+      jest.fn(() => {
+        clock += 4_000;
+        return Promise.resolve(normalized(ENGLISH));
+      });
+
+    const asked = (getApp: jest.Mock) =>
+      (getApp.mock.calls as [string, string, string][]).map(
+        ([, , localization]) => localization,
+      );
+
+    it('stops asking the store once another read would not fit before the deadline', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const getApp = slowRead();
+      const { capture, backfill } = build({ getApp });
+
+      try {
+        const captured = await withinStoreDeadline(() =>
+          capture.capture({ ...APP, country: 'us' }, 'in', fallback),
+        );
+
+        expect(asked(getApp)).toEqual(['bn', 'gu']);
+        expect(captured.failed.map(({ localization }) => localization)).toEqual(
+          INDIA.slice(2),
+        );
+        expect(String(captured.failed[0].error)).toContain(
+          'before the store deadline',
+        );
+        expect(backfill).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledTimes(1);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('asks for every localization without a deadline', async () => {
+      const getApp = slowRead();
+      const { capture } = build({ getApp });
+
+      await capture.capture({ ...APP, country: 'us' }, 'in', fallback);
+
+      expect(asked(getApp)).toEqual(INDIA);
+    });
+
+    it('reads the languages the app declares first', async () => {
+      const getApp = jest.fn().mockResolvedValue(normalized(ENGLISH));
+      const { capture } = build({ getApp });
+
+      await capture.capture({ ...APP, country: 'us' }, 'in', {
+        ...fallback,
+        raw: { ...ENGLISH.raw, languages: ['HI', 'EN'] },
+      });
+
+      expect(asked(getApp)[0]).toBe('hi');
+    });
+  });
+
   describe('a read that fails under a store deadline', () => {
     const failingPolish = () =>
       jest

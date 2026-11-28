@@ -13,6 +13,9 @@ import { ScreenshotQueue } from '../screenshots/screenshot-queue';
 import { ScreenshotRecorder } from '../screenshots/screenshot-recorder';
 import { ProxyEgress } from '../store-providers/egress/proxy-egress.service';
 import { StoreProviderRegistry } from '../store-providers/store-provider.registry';
+import { STORE_CALL_MS } from '../store-providers/egress/proxy-pool.service';
+import { StoreRequestError } from '../store-providers/errors';
+import { extractRawFacts } from '../store-providers/raw-facts';
 import { storeDeadlineEndsAt } from '../store-providers/store-deadline';
 import { NormalizedApp } from '../store-providers/types';
 import { snapshotIcon, toSnapshotData } from './apps.mapper';
@@ -29,6 +32,7 @@ import {
 import {
   capturedLocalizations,
   homeDefaultProbes,
+  readOrder,
 } from './market-localizations';
 import { LocalizationProbe } from './home-default';
 import { shippedLocalizations } from './shipped-localizations';
@@ -74,6 +78,11 @@ const reason = (error: unknown): string =>
 
 const onRequestPath = (): boolean => storeDeadlineEndsAt() !== null;
 
+const fitsBeforeDeadline = (now: number): boolean => {
+  const endsAt = storeDeadlineEndsAt();
+  return endsAt === null || endsAt - now > STORE_CALL_MS;
+};
+
 @Injectable()
 export class LocalizedListingCapture {
   private readonly logger = new Logger(LocalizedListingCapture.name);
@@ -98,8 +107,12 @@ export class LocalizedListingCapture {
       app.isCompetitor || readLocalizations(market).length < 2
         ? []
         : await shippedLocalizations(this.prisma, app);
-    const probed = [...shipped, ...homeDefaultProbes(app, market, fallback)];
-    return capturedLocalizations(market, probed);
+    const [suspect = null] = homeDefaultProbes(app, market, fallback);
+    return readOrder(
+      capturedLocalizations(market, suspect ? [...shipped, suspect] : shipped),
+      suspect,
+      extractRawFacts(app.store, fallback.raw).languages,
+    );
   }
 
   async capture(
@@ -116,7 +129,11 @@ export class LocalizedListingCapture {
     };
     const planned =
       localizations ?? (await this.plannedReads(app, market, fallback));
-    for (const localization of planned) {
+    for (const [index, localization] of planned.entries()) {
+      if (!fitsBeforeDeadline(Date.now())) {
+        this.leaveForLater(app, market, planned.slice(index), captured.failed);
+        break;
+      }
       try {
         const read = await this.captureOne(app, market, localization, fallback);
         captured.changes.push(...read.changes);
@@ -137,6 +154,23 @@ export class LocalizedListingCapture {
       await this.backfill.request(app.id, market);
     }
     return { ...captured, complete: captured.failed.length === 0 };
+  }
+
+  private leaveForLater(
+    app: ListedApp,
+    market: string,
+    unread: readonly AppStoreLocalization[],
+    failed: FailedRead[],
+  ): void {
+    const error = new StoreRequestError(
+      app.store,
+      'page',
+      'not read before the store deadline',
+    );
+    failed.push(...unread.map((localization) => ({ localization, error })));
+    this.logger.warn(
+      `left the ${unread.join(', ')} listings of ${app.id} in ${market} unread before the store deadline, so they are read again in the background`,
+    );
   }
 
   private async captureOne(
