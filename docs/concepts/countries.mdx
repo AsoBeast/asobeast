@@ -75,11 +75,15 @@ Sixty-five App Store storefronts show their listing in English by default althou
 
 A localization the app does not have is answered by the store with the default text, so AsoBeast stores nothing for it. That includes a page that repeats the default title, description, screenshots and release notes and only shows its translated category where the default has a subtitle. AsoBeast still reads such a page every run to learn whether the app gained a localization, so it stays in the `localizations` count of `GET /jobs/budget`. Once stored, a localization is captured on every refresh, so removing it shows up as a change. An upgrade deletes the localizations that earlier versions stored from pages that only echoed the default.
 
+A native page that repeats another native page read at the same time is not stored either, such as a Russian page in Ukraine that shows the Ukrainian text: the localization in a language the app declares to Apple is kept.
+
 A market capture also reads every localization your app ships that the storefront reads besides its default, so French and Italian in Switzerland, Catalan in Spain or Spanish (Mexico) in the United States are captured once the app ships them. It stores one only when the store serves its own text, exactly as for a native localization, and the budget counts each read under `localizations`. Competitors are captured with the native localizations only, because the localizations on the list are your app's. See [Which localizations does an app ship?](#which-localizations-does-an-app-ship)
 
 In a storefront whose default is not English, the home capture of your app also asks for the one language its default page reads as, such as English (U.K.) in Germany. Once that language is the home localization it is read like any localization your app ships, at home and in every market that reads it, one more listing read per capture in each, counted under `localizations`.
 
 The native localizations are captured with the listing they belong to: when you import an app, when you refresh a listing and in the daily run. Each one costs one more listing read, and `GET /jobs/budget` reports them as `localizations`, a part of `apps`. India reads eleven localizations, so a market there costs the most.
+
+An import or a **Refresh** waits for the store at most twenty seconds. When the store does not answer a native localization in that time, or the time left is too short for another one, AsoBeast finishes with what it read and reads the rest in the background, retrying for a few minutes. The home language is decided once those reads land, so a native only app may show the storefront's default for a minute after its import. An app from India always starts with a few of its native localizations and gets the others the same way.
 
 Coverage judges a keyword within each localization, because the words of one localization combine into phrases only with each other: a keyword in the Polish title is covered even when the English title does not contain it, and the metadata page names the localization that covers it. Auto tracked keywords take phrases from every localization of the home storefront in turn, native first, up to the same limit. The keyword field you saved for a localization is judged with that localization too. Changes to a native localization are recorded in that localization only and send no alert.
 
@@ -202,6 +206,8 @@ AsoBeast also records a native localization when it first captures one, which is
 #### When your home listing is written in the native language
 
 In a storefront that defaults to English but also reads a native language, such as Poland, an app that ships only the native language shows the same native page whatever language is asked for. After each capture of the home listing AsoBeast checks three things: the native page the store answered is the same as the default page, the description reads as that language, and the languages the app declares to Apple do not leave it out. When all three hold, the native localization becomes the home localization. The keyword field editor names it, the metadata audit reads the listing under it, and coverage joins its keyword field with the home title and subtitle.
+
+The check runs once every native localization of the capture was read, so it waits for localizations read in the background.
 
 For a language AsoBeast has no word list for, such as Hungarian or Slovak, it also needs a description of at least fifty words, almost no English words, and Apple to declare only that language. Anything less keeps your home storefront's default as the home localization.
 
