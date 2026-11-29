@@ -39,6 +39,7 @@ describe('seedCandidates', () => {
     ]).map((candidate) => candidate.text);
     expect(seeded).not.toContain('여행을 번에');
     expect(seeded).not.toContain('예매와 여행을 번에');
+    expect(seeded).not.toContain('번에');
   });
 
   it('takes phrases of the native localization and the default in turn', () => {

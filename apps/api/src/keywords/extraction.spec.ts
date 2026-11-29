@@ -89,6 +89,7 @@ describe('extractCandidates', () => {
       );
       expect(found).not.toContain('여행을 번에');
       expect(found).not.toContain('예매와 여행을 번에');
+      expect(found).not.toContain('번에');
     });
 
     it('never joins the words around a function word of a latin listing', () => {
