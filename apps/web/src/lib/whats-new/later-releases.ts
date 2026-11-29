@@ -119,6 +119,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "When the store did not answer one of an app's native language pages during an import, the app used to start without it, and an app written only in that language was called English until the next day. Those pages are now read again in the background within minutes, and the app is called by its language once they arrive. A subtitle that arrives late is no longer listed as a change, and a Russian page in Ukraine that only repeats the Ukrainian one is no longer added as a Russian listing. A Russian listing added that way before stays until you remove it.",
       },
       {
+        kind: "fixed",
+        title: "Keywords picked from a listing read as written",
+        text: "Keywords picked from your listing never join the words on either side of a skipped word, so a Korean subtitle no longer gives phrases it does not hold. Common words in Romanian, Polish, Italian, Finnish, Korean, Arabic, Greek, Hebrew and Malay are skipped, web addresses are no longer split into words, and a Turkish suffix after an apostrophe is dropped. Keywords tracked before stay until you remove them.",
+      },
+      {
         kind: "new",
         title: "Languages still on their way",
         text: "When the store is too slow to answer some of an app's languages, the App Store localizations section of the metadata page now says more may be on their way and adds any the app ships on its own once they arrive.",
