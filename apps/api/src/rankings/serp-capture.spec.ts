@@ -7,8 +7,11 @@ import { EMPTY_ANSWER_RETRIES } from '../store-providers/result-plausibility';
 import { StoreProviderRegistry } from '../store-providers/store-provider.registry';
 import { SearchItem } from '../store-providers/types';
 import {
+  missingFrom,
   positionsByStoreAppId,
   reachedDepth,
+  RECHECK_MAX_POSITION,
+  recheckCandidates,
   SerpCapture,
   serpEntryRows,
 } from './serp-capture';
@@ -380,5 +383,139 @@ describe('SerpCapture', () => {
       });
       expect(createMany).toHaveBeenCalledWith({ data: [] });
     });
+  });
+});
+
+const listOf = (...storeAppIds: string[]): SearchItem[] =>
+  storeAppIds.map((storeAppId) => ({ storeAppId, title: storeAppId }));
+
+describe('missingFrom', () => {
+  it('names the expected apps a list leaves out, in their order', () => {
+    expect(missingFrom(listOf('a', 'b'), ['x', 'b', 'y'])).toEqual(['x', 'y']);
+  });
+
+  it('names nothing when every expected app is listed', () => {
+    expect(missingFrom(listOf('a', 'x'), ['x'])).toEqual([]);
+  });
+
+  it('names nothing when nothing is expected', () => {
+    expect(missingFrom(listOf('a'), [])).toEqual([]);
+  });
+});
+
+describe('recheckCandidates', () => {
+  it('expects the apps found within the recheck bound on their previous check', () => {
+    expect(
+      recheckCandidates([
+        { storeAppId: 'top', previousPosition: 1 },
+        { storeAppId: 'edge', previousPosition: RECHECK_MAX_POSITION },
+        { storeAppId: 'deep', previousPosition: RECHECK_MAX_POSITION + 1 },
+        { storeAppId: 'tail', previousPosition: 160 },
+        { storeAppId: 'missing', previousPosition: null },
+      ]),
+    ).toEqual(new Set(['top', 'edge']));
+  });
+
+  it('bounds the recheck at half the rank depth', () => {
+    expect(RECHECK_MAX_POSITION).toBe(RANK_DEPTH / 2);
+  });
+});
+
+describe('SerpCapture.search for a found app missing from one answer', () => {
+  it('keeps the second answer when it lists the missing app', async () => {
+    const { capture, search } = setup();
+    search
+      .mockResolvedValueOnce(listOf('a', 'b', 'c'))
+      .mockResolvedValueOnce(listOf('a', 'x', 'b'));
+
+    const answer = await capture.search(keyword(), false, new Set(['x']));
+
+    expect(answer?.results).toEqual(listOf('a', 'x', 'b'));
+    expect(answer?.resultCount).toBe(3);
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the first answer when the second leaves the app out too', async () => {
+    const { capture, search } = setup();
+    search
+      .mockResolvedValueOnce(listOf('a', 'b', 'c'))
+      .mockResolvedValueOnce(listOf('a', 'b', 'd'));
+
+    const answer = await capture.search(keyword(), false, new Set(['x']));
+
+    expect(answer?.results).toEqual(listOf('a', 'b', 'c'));
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the first answer when the second comes back empty', async () => {
+    const { capture, search } = setup();
+    search
+      .mockResolvedValueOnce(listOf('a', 'b', 'c'))
+      .mockResolvedValueOnce([]);
+
+    const answer = await capture.search(keyword(), false, new Set(['x']));
+
+    expect(answer?.results).toEqual(listOf('a', 'b', 'c'));
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the first answer when the second search fails', async () => {
+    const { capture, search } = setup();
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    search
+      .mockResolvedValueOnce(listOf('a', 'b', 'c'))
+      .mockRejectedValueOnce(new Error('fetch failed'));
+
+    const answer = await capture.search(keyword(), false, new Set(['x']));
+
+    expect(answer?.results).toEqual(listOf('a', 'b', 'c'));
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('asks only once more when several expected apps are missing', async () => {
+    const { capture, search } = setup();
+    search
+      .mockResolvedValueOnce(listOf('a', 'b', 'c'))
+      .mockResolvedValueOnce(listOf('x', 'b', 'c'))
+      .mockResolvedValueOnce(listOf('x', 'y', 'c'));
+
+    const answer = await capture.search(keyword(), false, new Set(['x', 'y']));
+
+    expect(answer?.results).toEqual(listOf('x', 'b', 'c'));
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks nothing more on Google Play', async () => {
+    const { capture, search } = setup();
+    search.mockResolvedValueOnce(listOf('a', 'b', 'c'));
+
+    const answer = await capture.search(
+      keyword(Store.GOOGLE_PLAY),
+      false,
+      new Set(['x']),
+    );
+
+    expect(answer?.results).toEqual(listOf('a', 'b', 'c'));
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks nothing more when the expected app is listed', async () => {
+    const { capture, search } = setup();
+    search.mockResolvedValueOnce(listOf('a', 'x', 'b'));
+
+    await capture.search(keyword(), false, new Set(['x']));
+
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks nothing more when no app is expected', async () => {
+    const { capture, search } = setup();
+    search.mockResolvedValueOnce(listOf('a', 'b', 'c'));
+
+    await capture.search(keyword(), false);
+
+    expect(search).toHaveBeenCalledTimes(1);
   });
 });

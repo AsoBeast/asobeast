@@ -1099,6 +1099,37 @@ describe('RankingsService result counts (e2e)', () => {
     expect(own).toEqual(shared.series[0].points[0]);
   });
 
+  it('searches again before it stores an app found the day before as not found', async () => {
+    const { you, keywordId } = await seed();
+    await prisma.keywordRanking.create({
+      data: {
+        appId: you,
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        keywordId,
+        date: utcMidnight(1),
+        position: 1,
+      },
+    });
+    const listed = (withYou: boolean) =>
+      Array.from({ length: 30 }, (_, index) => ({
+        storeAppId: withYou && index === 0 ? 'self-store' : `other-${index}`,
+        title: `App ${index}`,
+      }));
+    answers = [listed(false), listed(true)];
+
+    await asWorkspace(app, () => rankings.checkKeyword(keywordId));
+
+    expect(calls).toBe(2);
+    const response = await api.get(`/apps/${you}/rankings`).expect(200);
+    const { series } = response.body as RankingSeries;
+    expect(series[0].points.at(-1)).toEqual({
+      date: today(),
+      position: 1,
+      depth: 30,
+      resultCount: 30,
+    });
+  });
+
   it('returns no count for a row that predates the field', async () => {
     const { you, keywordId } = await seed();
     await rankedOn(you, DEFAULT_WORKSPACE_ID, keywordId, null);
