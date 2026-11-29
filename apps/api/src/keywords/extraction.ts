@@ -1,4 +1,5 @@
 import {
+  APOSTROPHE,
   countChars,
   functionWordTest,
   listingSegments,
@@ -37,7 +38,6 @@ const MIN_TOKEN_LENGTH = 2;
 export const MAX_NGRAM = 3;
 const MAX_CANDIDATES = 60;
 const SPACELESS_PHRASE_MAX_WIDTH = 20;
-const APOSTROPHE = String.raw`['\u2019\u02BC\u00B4\uFF07]`;
 const SUFFIX_AFTER_APOSTROPHE = new RegExp(
   String.raw`(?<=\p{L})${APOSTROPHE}\p{Ll}+|(?<=\p{Lu}{2})${APOSTROPHE}\p{Lu}+`,
   'u',

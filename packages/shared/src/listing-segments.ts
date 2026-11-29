@@ -1,6 +1,6 @@
 import { SPACELESS_SCRIPTS } from './text-scripts';
 
-const APOSTROPHE = String.raw`['\u2019\u02BC\u00B4\uFF07]`;
+export const APOSTROPHE = String.raw`['\u2019\u02BC\u00B4\uFF07]`;
 const LATIN_OR_DIGIT = String.raw`[\p{Script=Latin}\p{N}]`;
 const WORD_END = String.raw`(?![\p{L}\p{N}])`;
 const NUMBER_JOINER = String.raw`[.,:/\u00A0\u2007\u2009\u202F'\u2019\uFF0C\uFF0E\uFF0F\u066B\u066C]`;
