@@ -258,6 +258,7 @@ model App {
   reviews                Review[]
   reviewReplies          ReviewReply[]
   replyGuidelines        String?
+  reviewLanguages        String[]                @default([])
   autoTrackRanked        Boolean                 @default(false)
   suggestProbes          SuggestProbe[]
   auditInsight           AuditInsight?

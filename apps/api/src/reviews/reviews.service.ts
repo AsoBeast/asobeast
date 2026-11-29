@@ -41,6 +41,12 @@ import {
   reviewNewPayload,
 } from './review-alert-payloads';
 import { ReviewInserts } from './review-inserts';
+import {
+  reviewLanguagesOf,
+  sameReviewLanguages,
+  unsyncedReviewLanguages,
+} from './review-languages';
+import type { ReviewSpikeApp } from './review-spike-alerts.service';
 import { textLanguage } from '../common/text-language';
 import { toReviewTranslation, TranslationColumns } from './review-translation';
 import { StoredReview, storedReviewChanges } from './stored-review-changes';
@@ -51,12 +57,16 @@ export interface ReviewListFilters extends ReviewScope {
   sort: ReviewSort;
 }
 
+export const NEW_LANGUAGE_REVIEW_PAGES = 10;
+
 interface ReviewSource {
   id: string;
   store: Store;
   storeAppId: string;
   country: string;
 }
+
+type SyncedApp = ReviewSource & ReviewSpikeApp;
 
 @Injectable()
 export class ReviewsService {
@@ -83,6 +93,7 @@ export class ReviewsService {
         storeAppId: true,
         country: true,
         iconUrl: true,
+        reviewLanguages: true,
       },
     });
     if (!app) {
@@ -90,19 +101,64 @@ export class ReviewsService {
     }
 
     const provider = this.registry.get(app.store);
+    const languages = reviewLanguagesOf(app.store, app.country);
     const expected = await this.expectsReviews(app.id);
+    if (!payload.backfill) {
+      await this.readNewLanguages(provider, app, languages);
+    }
     const retries =
       expected || payload.backfill ? EMPTY_ANSWER_RETRIES[app.store] : 0;
     const fetched = await this.fetchPages(
       provider,
       app,
-      payload.pages,
+      { pages: payload.pages, languages },
       retries,
     );
     if (fetched.size === 0 && expected) {
       return this.settleEmptyFeed(app, retries, finalAttempt);
     }
 
+    const inserted = await this.storeFetched(app, fetched, payload.backfill);
+
+    if (!payload.backfill) {
+      const alertApp = { id: app.id, name: app.name };
+      await this.dispatchNegativeAlerts(alertApp, inserted);
+      await this.dispatchNewReviewAlerts(alertApp, inserted);
+    }
+
+    if (!sameReviewLanguages(languages, app.reviewLanguages)) {
+      await this.prisma.app.update({
+        where: { id: app.id },
+        data: { reviewLanguages: languages },
+      });
+    }
+
+    return inserted;
+  }
+
+  private async readNewLanguages(
+    provider: StoreProvider,
+    app: SyncedApp & { reviewLanguages: string[] },
+    languages: readonly string[],
+  ): Promise<void> {
+    const fresh = unsyncedReviewLanguages(languages, app.reviewLanguages);
+    if (fresh.length === 0) {
+      return;
+    }
+    const fetched = await this.fetchPages(
+      provider,
+      app,
+      { pages: NEW_LANGUAGE_REVIEW_PAGES, languages: fresh },
+      EMPTY_ANSWER_RETRIES[app.store],
+    );
+    await this.storeFetched(app, fetched, true);
+  }
+
+  private async storeFetched(
+    app: SyncedApp,
+    fetched: Map<string, ReviewResult>,
+    backfill: boolean,
+  ): Promise<ReviewResult[]> {
     const existing = await this.prisma.review.findMany({
       where: { appId: app.id, reviewId: { in: [...fetched.keys()] } },
       select: {
@@ -125,19 +181,12 @@ export class ReviewsService {
       app,
       absent,
       checkedAt,
-      judgesSpikes: !payload.backfill,
+      judgesSpikes: !backfill,
     });
 
     if (checkedAt !== null && known.size > 0) {
       await this.recordUpdates(app.id, fetched, known, checkedAt);
     }
-
-    if (!payload.backfill) {
-      const alertApp = { id: app.id, name: app.name };
-      await this.dispatchNegativeAlerts(alertApp, inserted);
-      await this.dispatchNewReviewAlerts(alertApp, inserted);
-    }
-
     return inserted;
   }
 
@@ -179,11 +228,11 @@ export class ReviewsService {
   private async fetchPages(
     provider: StoreProvider,
     app: ReviewSource,
-    pages: number,
+    { pages, languages }: { pages: number; languages: readonly string[] },
     retries: number,
   ): Promise<Map<string, ReviewResult>> {
     const reviews = await askAgainWhileEmpty(
-      () => provider.reviews(app.storeAppId, app.country, pages),
+      () => provider.reviews(app.storeAppId, app.country, pages, languages),
       retries,
     );
     const fetched = new Map<string, ReviewResult>();
