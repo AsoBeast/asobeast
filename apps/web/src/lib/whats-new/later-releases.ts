@@ -150,8 +150,8 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "fixed",
-        title: "Google Play reviews in every language of a country",
-        text: "In a country with several languages, such as Belgium, Canada or Switzerland, Google Play reviews used to be read in English only, so most reviews were missing. They are now read in each language of the country. The earlier reviews of a newly read language are added without review alerts.",
+        title: "Google Play reviews in more languages",
+        text: "In a country with several languages, such as Belgium, Canada or Switzerland, Google Play reviews used to be read in one language only, so most reviews were missing. They are now read in each language of the country, up to four; a country with more, such as India, is still read in one. The earlier reviews of a newly read language are added without review alerts.",
       },
       {
         kind: "new",
