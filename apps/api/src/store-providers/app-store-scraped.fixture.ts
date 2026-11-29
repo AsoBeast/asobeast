@@ -30,12 +30,23 @@ const PROCREATE_LOOKUP_RESULT = {
   supportedDevices: ['iPhone13-iPhone13', 'iPadAir-iPadAir'],
 };
 
-const LOOKUP_BODY = JSON.stringify({
-  resultCount: 1,
-  results: [PROCREATE_LOOKUP_RESULT],
-});
+export type AppStoreLookupResult = Partial<typeof PROCREATE_LOOKUP_RESULT>;
+
+export const procreateLookup = (
+  overrides: AppStoreLookupResult = {},
+): AppStoreLookupResult => ({ ...PROCREATE_LOOKUP_RESULT, ...overrides });
+
+export const unpricedLookup = (): AppStoreLookupResult => {
+  const lookup = procreateLookup();
+  delete lookup.price;
+  return lookup;
+};
+
+export const lookupBody = (result: AppStoreLookupResult): string =>
+  JSON.stringify({ resultCount: 1, results: [result] });
 
 export async function scrapedAppStoreRaw(): Promise<Record<string, unknown>> {
+  const body = lookupBody(PROCREATE_LOOKUP_RESULT);
   const requested: string[] = [];
   const app = await appStore.app({
     id: PROCREATE_LOOKUP_RESULT.trackId,
@@ -43,7 +54,7 @@ export async function scrapedAppStoreRaw(): Promise<Record<string, unknown>> {
     requestOptions: {
       fetch: (input) => {
         requested.push(input instanceof Request ? input.url : input.toString());
-        return Promise.resolve(new Response(LOOKUP_BODY, { status: 200 }));
+        return Promise.resolve(new Response(body, { status: 200 }));
       },
     },
   });

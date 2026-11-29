@@ -34,6 +34,7 @@ interface FieldSpec {
   field: ChangeField;
   key: Exclude<keyof DiffableChangeSnapshot, 'screenshots'>;
   strategy: Strategy;
+  knownOnly?: true;
 }
 
 const FIELD_SPECS: FieldSpec[] = [
@@ -42,7 +43,7 @@ const FIELD_SPECS: FieldSpec[] = [
   { field: 'summary', key: 'summary', strategy: 'length' },
   { field: 'description', key: 'description', strategy: 'length' },
   { field: 'version', key: 'version', strategy: 'text' },
-  { field: 'price', key: 'price', strategy: 'number' },
+  { field: 'price', key: 'price', strategy: 'number', knownOnly: true },
   { field: 'screenshots', key: 'screenshotsCount', strategy: 'number' },
   { field: 'icon', key: 'iconUrl', strategy: 'text' },
   { field: 'whatsNew', key: 'releaseNotes', strategy: 'truncate' },
@@ -54,6 +55,14 @@ export function truncateChangeText(text: string): string {
     ? `${characters.slice(0, TRUNCATE_LIMIT).join('')}…`
     : text;
 }
+
+const unchanged = (
+  spec: FieldSpec,
+  before: string | number | null,
+  after: string | number | null,
+): boolean =>
+  before === after ||
+  (spec.knownOnly === true && (before === null || after === null));
 
 export function detectChanges(
   prev: DiffableChangeSnapshot | null,
@@ -67,7 +76,7 @@ export function detectChanges(
   for (const spec of FIELD_SPECS) {
     const before = prev[spec.key];
     const after = next[spec.key];
-    if (before === after) {
+    if (unchanged(spec, before, after)) {
       continue;
     }
     changes.push({

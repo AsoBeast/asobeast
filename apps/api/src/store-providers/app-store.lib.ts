@@ -23,6 +23,7 @@ export interface AppStoreAppResult {
   reviews?: number;
   currentVersionReviews?: number;
   price?: number;
+  free?: boolean;
   version?: string;
   released?: string;
   updated?: string;
@@ -165,6 +166,49 @@ const pastEdgeCache: typeof fetch = (input, init) => {
   return egressFetch(url, init);
 };
 
+const LOOKUP_PATH = '/lookup';
+
+const isLookup = (input: Parameters<typeof fetch>[0]): boolean => {
+  const url = new URL(input instanceof Request ? input.url : input);
+  return url.hostname === EDGE_CACHED_HOST && url.pathname === LOOKUP_PATH;
+};
+
+async function listsPrice(response: Response): Promise<boolean> {
+  try {
+    const { results } = (await response.clone().json()) as {
+      results?: unknown[];
+    };
+    const [result] = results ?? [];
+    return typeof result !== 'object' || result === null || 'price' in result;
+  } catch {
+    return true;
+  }
+}
+
+interface PriceWatch {
+  fetch: typeof fetch;
+  listed: () => boolean;
+}
+
+function watchListedPrice(fetchImpl: typeof fetch): PriceWatch {
+  let listed = true;
+  return {
+    fetch: async (input, init) => {
+      const response = await fetchImpl(input, init);
+      if (isLookup(input)) listed = await listsPrice(response);
+      return response;
+    },
+    listed: () => listed,
+  };
+}
+
+function withoutPrice(result: AppStoreAppResult): AppStoreAppResult {
+  const unpriced = { ...result };
+  delete unpriced.price;
+  delete unpriced.free;
+  return unpriced;
+}
+
 const pageUrl = (id: number, country: string, language?: string): string => {
   const url = new URL(`https://apps.apple.com/${country}/app/id${id}`);
   if (language !== undefined) url.searchParams.set('l', language);
@@ -190,7 +234,11 @@ async function scrape<O extends Abortable, T>(
 }
 
 export const appStoreLib: AppStoreLib = {
-  app: (options) => scrape(options, appStore.app),
+  app: async (options) => {
+    const price = watchListedPrice(pastEdgeCache);
+    const result = await scrape(options, appStore.app, price.fetch);
+    return price.listed() ? result : withoutPrice(result);
+  },
   page: ({ id, country, language, signal }) =>
     fetchText(pageUrl(id, country, language), PAGE_USER_AGENT, signal),
   search: ({ fromEdgeCache, ...options }) =>

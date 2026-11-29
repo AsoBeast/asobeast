@@ -509,6 +509,47 @@ describe('AppStoreProvider', () => {
     expect(result.ratingCount).toBe(42);
   });
 
+  const listing = { id: 1, title: 'App', description: 'desc' };
+
+  it('reads no average for an app nobody has rated', async () => {
+    const app = jest
+      .fn()
+      .mockResolvedValue({ ...listing, score: 0, reviews: 0 });
+    const provider = new AppStoreProvider(makeLib({ app }));
+
+    const result = await provider.getApp('1', 'us');
+
+    expect(result.ratingAvg).toBeUndefined();
+    expect(result.ratingCount).toBe(0);
+  });
+
+  it('keeps the average of a rated app', async () => {
+    const app = jest
+      .fn()
+      .mockResolvedValue({ ...listing, score: 4.5, reviews: 12 });
+    const provider = new AppStoreProvider(makeLib({ app }));
+
+    const result = await provider.getApp('1', 'us');
+
+    expect(result.ratingAvg).toBe(4.5);
+    expect(result.ratingCount).toBe(12);
+  });
+
+  it('reads no average for an unrated search result', async () => {
+    const search = jest.fn().mockResolvedValue([
+      { ...listing, score: 0, reviews: 0 },
+      { ...listing, id: 2, score: 4.5, reviews: 12 },
+    ]);
+    const provider = new AppStoreProvider(makeLib({ search }));
+
+    const [unrated, rated] = await provider.search('puzzle', 'us', 2);
+
+    expect(unrated.ratingAvg).toBeUndefined();
+    expect(unrated.ratingCount).toBe(0);
+    expect(rated.ratingAvg).toBe(4.5);
+    expect(rated.ratingCount).toBe(12);
+  });
+
   it('asks past the edge cache unless the caller lets the search answer from it', async () => {
     const search = jest.fn().mockResolvedValue([]);
     const provider = new AppStoreProvider(makeLib({ search }));
