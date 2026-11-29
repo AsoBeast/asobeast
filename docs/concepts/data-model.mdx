@@ -81,7 +81,7 @@ A workspace owns apps. Each app captures snapshots of its listing and tracks key
 
 ## Rules that are easy to get wrong
 
-- **An app is one row.** Countries live on keyword tracking, not on a second app row. See [Countries and markets](/concepts/countries).
+- **An app is one row per store id and home storefront.** The same app imported from `us` and from `de` is two apps. The markets of one app live on keyword tracking, not on extra app rows. See [Countries and markets](/concepts/countries).
 - **`Keyword` is unique on `text`, `store` and `country`.** The same phrase tracked in two markets is two keyword rows checked by two searches.
 - **A competitor is an app row too.** It carries `isCompetitor` and points at the primary app it was added to.
 - **Popularity and difficulty persist in `KeywordMetric`. Opportunity does not persist.** It is computed in the read layer from the stored popularity and difficulty. See [Popularity, difficulty and opportunity](/concepts/scoring).
