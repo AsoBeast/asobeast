@@ -1,9 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQueryStates } from "nuqs";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { LayoutGrid, Rows3 } from "lucide-react";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { Folder, FolderCog, LayoutGrid, Rows3 } from "lucide-react";
 import { STORES } from "@asobeast/shared";
 import { SearchInput } from "@/components/data-table/SearchInput";
 import {
@@ -16,7 +16,7 @@ import {
 import { Tabs, TabsList, TabsOption } from "@/components/ui/tabs";
 import { VisibilityHelp } from "@/components/visibility/VisibilityHelp";
 import { formatNumber, storeLabel } from "@/lib/format";
-import { portfolioOptions } from "@/lib/queries";
+import { appFoldersOptions, portfolioOptions } from "@/lib/queries";
 import {
   appListParsers,
   appSortParser,
@@ -24,6 +24,7 @@ import {
   appViewParser,
   type AppSort,
 } from "@/lib/search-params";
+import { ManageFoldersDialog } from "./ManageFoldersDialog";
 
 const SEARCH_MIN_APPS = 6;
 
@@ -41,11 +42,16 @@ const SORT_LABELS: Record<AppSort, string> = {
 
 export function AppsToolbar({ columns }: { columns: ReactNode }) {
   const { data } = useSuspenseQuery(portfolioOptions);
-  const [{ q, sort, view, store }, setList] = useQueryStates(appListParsers);
+  const { data: folders = [] } = useQuery(appFoldersOptions);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [{ q, sort, view, store, folder }, setList] =
+    useQueryStates(appListParsers);
   const counts = STORES.map((each) => ({
     store: each,
     apps: data.apps.filter((app) => app.store === each).length,
   })).filter(({ apps }) => apps > 0);
+
+  const selectedFolder = folders.find((f) => f.id === folder);
 
   return (
     <>
@@ -74,6 +80,50 @@ export function AppsToolbar({ columns }: { columns: ReactNode }) {
           </TabsList>
         </Tabs>
       ) : null}
+      <Select
+        value={folder ?? "all"}
+        onValueChange={(next) => {
+          if (next === "manage") {
+            setManageOpen(true);
+          } else {
+            void setList({ folder: next === "all" ? null : next });
+          }
+        }}
+      >
+        <SelectTrigger size="sm" aria-label="Folder" className="h-8">
+          <Folder
+            className="h-3.5 w-3.5 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <SelectValue>
+            <span>
+              {folder === "none"
+                ? "Uncategorized"
+                : selectedFolder
+                  ? selectedFolder.name
+                  : "All folders"}
+            </span>
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">
+            <span>All folders</span>
+          </SelectItem>
+          <SelectItem value="none">
+            <span>Uncategorized</span>
+          </SelectItem>
+          {folders.map((f) => (
+            <SelectItem key={f.id} value={f.id}>
+              <span>{f.name}</span>
+            </SelectItem>
+          ))}
+          <SelectItem value="manage">
+            <FolderCog className="h-3.5 w-3.5 text-muted-foreground" />
+            <span>Manage folders…</span>
+          </SelectItem>
+        </SelectContent>
+      </Select>
+      <ManageFoldersDialog open={manageOpen} onOpenChange={setManageOpen} />
       <VisibilityHelp />
       {data.apps.length > SEARCH_MIN_APPS || q !== "" ? (
         <SearchInput

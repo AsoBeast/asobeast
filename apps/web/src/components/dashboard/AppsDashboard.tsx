@@ -64,7 +64,7 @@ export function AppsDashboard() {
   const { data } = useSuspenseQuery(portfolioOptions);
   const { data: insights } = useSuspenseQuery(portfolioInsightsOptions);
   const { days, history } = useRangeHistory();
-  const [{ q, sort, dir, view, store }, setList] =
+  const [{ q, sort, dir, view, store, folder }, setList] =
     useQueryStates(appListParsers);
   const query = useDeferredValue(q);
 
@@ -75,7 +75,10 @@ export function AppsDashboard() {
     (history.apps ?? []).map((range) => [range.appId, range]),
   );
   const listed = data.apps.filter(
-    (app) => store === null || app.store === store,
+    (app) =>
+      (store === null || app.store === store) &&
+      (folder === null ||
+        (folder === "none" ? !app.folderId : app.folderId === folder)),
   );
   const tableRows = listed
     .filter((app) => matchesQuery(app, query))
@@ -126,9 +129,13 @@ export function AppsDashboard() {
           title={
             q === "" && store !== null
               ? `No ${storeLabel(store)} apps`
-              : `No apps match "${q}"`
+              : q === "" && folder !== null
+                ? folder === "none"
+                  ? "No uncategorized apps"
+                  : "No apps in this folder"
+                : `No apps match "${q}"`
           }
-          onClear={() => void setList({ q: null, store: null })}
+          onClear={() => void setList({ q: null, store: null, folder: null })}
         />
       ) : (
         <AppsBody

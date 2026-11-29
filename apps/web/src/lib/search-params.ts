@@ -255,12 +255,15 @@ export const appViewParser =
 
 export const appStoreParser = parseAsStringLiteral(STORES);
 
+export const appFolderParser = parseAsString;
+
 export const appListParsers = {
   q: searchParser,
   sort: appSortParser,
   dir: sortDirectionParser,
   view: appViewParser,
   store: appStoreParser,
+  folder: appFolderParser,
 };
 
 export const ADMIN_WORKSPACE_SORTS = [

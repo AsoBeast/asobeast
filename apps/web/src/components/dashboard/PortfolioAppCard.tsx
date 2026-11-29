@@ -90,7 +90,7 @@ export function PortfolioAppCard({
       />
 
       <div className="absolute top-2 right-2 z-20">
-        <DeleteAppMenu id={app.id} name={name} />
+        <DeleteAppMenu id={app.id} name={name} folderId={app.folderId} />
       </div>
 
       <div className="flex flex-1 flex-col gap-3">
@@ -157,7 +157,7 @@ export function PortfolioGroupMember({
       />
 
       <div className="absolute top-2 right-0 z-20">
-        <DeleteAppMenu id={app.id} name={name} />
+        <DeleteAppMenu id={app.id} name={name} folderId={app.folderId} />
       </div>
 
       <div className="flex items-center gap-3 pr-6">

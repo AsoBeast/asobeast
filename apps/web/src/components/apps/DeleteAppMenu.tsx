@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { MoreVertical, Trash2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Folder, MoreVertical, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -19,10 +19,22 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { deleteApp } from "@/lib/api";
-import { appKeys, portfolioKey, removeAppQueries } from "@/lib/queries";
+import { assignAppFolder, deleteApp } from "@/lib/api";
+import {
+  appFoldersOptions,
+  appKeys,
+  invalidateAppFolderAssignment,
+  portfolioKey,
+  removeAppQueries,
+} from "@/lib/queries";
 import { siblingControl, useCloseFocusHandoff } from "@/lib/focus-handoff";
 import { useSingleFlight } from "@/lib/single-flight";
 
@@ -39,11 +51,32 @@ function deleteSuccessor(trigger: HTMLElement | null): HTMLElement | null {
   );
 }
 
-export function DeleteAppMenu({ id, name }: { id: string; name: string }) {
+export function DeleteAppMenu({
+  id,
+  name,
+  folderId,
+}: {
+  id: string;
+  name: string;
+  folderId?: string | null;
+}) {
   const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const { handOff, onCloseAutoFocus } = useCloseFocusHandoff();
+  const { data: folders = [] } = useQuery(appFoldersOptions);
+
+  const assignMutation = useMutation({
+    mutationFn: (targetFolderId: string | null) =>
+      assignAppFolder(id, targetFolderId),
+    onSuccess: () => {
+      invalidateAppFolderAssignment(queryClient, id);
+      toast.success("Folder updated");
+    },
+    onError: () => {
+      toast.error("Could not update folder");
+    },
+  });
 
   const mutation = useMutation({
     mutationFn: () => deleteApp(id),
@@ -78,12 +111,40 @@ export function DeleteAppMenu({ id, name }: { id: string; name: string }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {folders.length > 0 ? (
+            <>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <Folder />
+                  <span>Folder</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup
+                    value={folderId ?? "none"}
+                    onValueChange={(val) => {
+                      assignMutation.mutate(val === "none" ? null : val);
+                    }}
+                  >
+                    <DropdownMenuRadioItem value="none">
+                      <span>No folder</span>
+                    </DropdownMenuRadioItem>
+                    {folders.map((f) => (
+                      <DropdownMenuRadioItem key={f.id} value={f.id}>
+                        <span>{f.name}</span>
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuSeparator />
+            </>
+          ) : null}
           <DropdownMenuItem
             variant="destructive"
             onSelect={() => setConfirmOpen(true)}
           >
             <Trash2 />
-            Delete app
+            <span>Delete app</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
