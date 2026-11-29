@@ -32,7 +32,6 @@ interface DensityToken {
 }
 
 const CHUNK = /\S+/gu;
-const SENTENCE_BREAK = /[!?;\n\r]/u;
 const WORD_CHARACTER = /[\p{L}\p{N}]/u;
 const NUMBER = /^\p{N}+$/u;
 const ENGLISH = 'en';
@@ -101,7 +100,6 @@ const densitySegments = (
   language: string | null,
 ): DensityToken[][] =>
   listingSegments(withoutLinks(text))
-    .flatMap((segment) => segment.split(SENTENCE_BREAK))
     .map((segment) => tokensOf(segment, language))
     .filter((tokens) => tokens.length > 0);
 

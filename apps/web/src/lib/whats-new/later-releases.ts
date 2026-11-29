@@ -140,6 +140,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "fixed",
+        title: "Keywords stop at a sentence end",
+        text: "Keywords picked from your listing no longer run across an exclamation mark, a question mark, a semicolon, a bullet, a middle dot or a dash between spaces, so daire sat! Türkiye in a Turkish listing gives sat and türkiye, never sat türkiye. A hyphen inside a word such as Wi-Fi still keeps the word together. Keywords tracked before stay until you remove them.",
+      },
+      {
+        kind: "fixed",
         title: "Keywords picked from a listing read as written",
         text: "Keywords picked from your listing never join the words on either side of a skipped word, so a Korean subtitle no longer gives phrases it does not hold. Common words in Romanian, Polish, Italian, Finnish, Korean, Arabic, Greek, Hebrew and Malay are skipped, web addresses are no longer split into words, and a Turkish suffix after an apostrophe is dropped. Keywords tracked before stay until you remove them.",
       },

@@ -943,8 +943,6 @@ describe('extractCandidates', () => {
 
     it('drops an arabic noise word and the same word after the conjunction', () => {
       expect(texts({ title: 'كريم - توصيل طعام وأكثر' })).toEqual([
-        'كريم توصيل طعام',
-        'كريم توصيل',
         'توصيل طعام',
         'كريم',
         'توصيل',
@@ -962,8 +960,6 @@ describe('extractCandidates', () => {
 
     it('drops a decorated arabic stopword but keeps the written form of a word', () => {
       expect(texts({ title: 'كريم - توصيل طعام وأكـثر' })).toEqual([
-        'كريم توصيل طعام',
-        'كريم توصيل',
         'توصيل طعام',
         'كريم',
         'توصيل',
@@ -1086,6 +1082,55 @@ describe('extractCandidates', () => {
     });
   });
 
+  describe('sentence punctuation', () => {
+    const texts = (
+      input: Parameters<typeof extractCandidates>[0],
+      languages: readonly string[] = [],
+    ): string[] =>
+      extractCandidates(input, languages).map((candidate) => candidate.text);
+
+    it.each([
+      [
+        { title: 'NH스마트뱅킹', summary: '자산관리까지! NH스마트뱅킹으로' },
+        ['ko'],
+        '자산관리까지',
+        'nh스마트뱅킹으로',
+      ],
+      [
+        { title: 'Müteahhit', summary: 'Ev al, daire sat! Türkiye geneli' },
+        ['tr'],
+        'sat',
+        'türkiye',
+      ],
+      [{ title: 'Yle - journalismia' }, ['fi'], 'yle', 'journalismia'],
+      [
+        { title: 'Bank Hapoalim', subtitle: 'החשבון - בנק הפועלים' },
+        ['he'],
+        'החשבון',
+        'בנק',
+      ],
+      [{ title: 'Lost? Find it fast' }, ['en'], 'lost', 'find'],
+      [{ title: 'Budget; track spending' }, ['en'], 'budget', 'track'],
+      [{ title: 'Bank · Pay' }, ['en'], 'bank', 'pay'],
+      [{ title: 'كريم', subtitle: 'توصيل، طعام' }, ['ar'], 'توصيل', 'طعام'],
+      [{ title: 'Notes \u2014 Tasks' }, ['en'], 'notes', 'tasks'],
+    ])(
+      'never joins %j across its punctuation',
+      (input, languages, before, after) => {
+        const found = texts(input, languages);
+        expect(found).toEqual(expect.arrayContaining([before, after]));
+        expect(
+          found.filter((text) => text.includes(before) && text.includes(after)),
+        ).toEqual([]);
+      },
+    );
+
+    it('keeps a word written with a hyphen in its phrase', () => {
+      expect(texts({ title: 'Wi-Fi Analyzer' })).toContain('wi fi analyzer');
+      expect(texts({ title: 'E-mail Cleaner' })).toContain('mail cleaner');
+    });
+  });
+
   describe('word fragments', () => {
     const texts = (input: Parameters<typeof extractCandidates>[0]): string[] =>
       extractCandidates(input).map((candidate) => candidate.text);
@@ -1134,8 +1179,6 @@ describe('extractCandidates', () => {
           subtitle: '10,000+ magazines in one app',
         }),
       ).toEqual([
-        { text: 'zinio magazine newsstand', source: 'TITLE', weight: 3 },
-        { text: 'zinio magazine', source: 'TITLE', weight: 3 },
         { text: 'magazine newsstand', source: 'TITLE', weight: 3 },
         { text: 'zinio', source: 'TITLE', weight: 3 },
         { text: 'magazine', source: 'TITLE', weight: 3 },
