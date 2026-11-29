@@ -520,6 +520,34 @@ describe('RankingsService.checkKeyword', () => {
       expect(search).toHaveBeenCalledTimes(1);
     });
 
+    it('reads the day before of the day it records when the search crosses midnight', async () => {
+      const lateEvening = new Date('2026-07-18T23:59:59.500Z');
+      const nextMorning = new Date('2026-07-19T00:00:01.000Z');
+      jest.setSystemTime(lateEvening);
+      const { service, search, upsert, trackedFindMany } = setup();
+      search.mockImplementationOnce(() => {
+        jest.setSystemTime(nextMorning);
+        return Promise.resolve(buildSearchResults());
+      });
+
+      await service.checkKeyword('kw1');
+      jest.setSystemTime(FROZEN_NOW);
+
+      const [[{ select }]] = trackedFindMany.mock.calls as [
+        [{ select: { app: { select: { rankings: { where: unknown } } } } }],
+      ];
+      expect(select.app.select.rankings.where).toEqual({
+        keywordId: 'kw1',
+        date: PREVIOUS_DAY,
+      });
+      const recorded = upsert.mock.calls.map(
+        ([args]) => (args.create as unknown as { date: Date }).date,
+      );
+      expect(new Set(recorded.map((day) => day.toISOString()))).toEqual(
+        new Set([utcDayStart(FROZEN_NOW).toISOString()]),
+      );
+    });
+
     it('reads the check of the keyword the day before for every tracked app', async () => {
       const { service, trackedFindMany } = setup();
 

@@ -67,10 +67,11 @@ export class RankingsService {
       return;
     }
 
+    const date = utcToday();
     const tracked =
       await this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
         'one search serves every workspace tracking the phrase in that market',
-        () => this.trackedApps(keywordId, keyword.store),
+        () => this.trackedApps(keywordId, keyword.store, date),
       );
     const { apps, primaryNames, competitorsOf } = await this.collectableFor(
       tracked,
@@ -90,7 +91,6 @@ export class RankingsService {
 
     const positionByStoreAppId = positionsByStoreAppId(results);
     const depth = reachedDepth(results);
-    const date = utcToday();
     const baseline = await this.rankingAlerts.entrantBaseline(keywordId, date);
     const entries = await this.capture.store(keywordId, date, results);
 
@@ -219,9 +219,10 @@ export class RankingsService {
   private async trackedApps(
     keywordId: string,
     store: Store,
+    date: Date,
   ): Promise<TrackedApps> {
     const previousCheck = {
-      where: { keywordId, date: new Date(utcToday().getTime() - DAY_MS) },
+      where: { keywordId, date: new Date(date.getTime() - DAY_MS) },
       select: { position: true },
     } satisfies Prisma.App$rankingsArgs;
     const tracked = await this.prisma.trackedKeyword.findMany({
