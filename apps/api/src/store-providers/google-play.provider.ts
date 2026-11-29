@@ -5,11 +5,12 @@ import {
   MarketAvailability,
   MarketAvailabilityResult,
   OVERALL_GENRE,
-  storefrontLanguage,
 } from '@asobeast/shared';
 import { Prisma, Store } from '@prisma/client';
 import { MissingApp, StoreAppNotFoundError, StoreRequestError } from './errors';
 import { Abortable, storeDeadline } from './store-deadline';
+import { googlePlayLanguage } from './google-play-language';
+import { googlePlayReviewLanguages } from './play-review-languages';
 import { retryStoreCall } from './store-retry';
 import {
   isMissingApp,
@@ -46,16 +47,6 @@ const COLLECTION_CONSTANTS: Record<CategoryCollection, string> = {
   paid: GPLAY_COLLECTIONS.TOP_PAID,
   grossing: GPLAY_COLLECTIONS.GROSSING,
 };
-
-const REGIONAL_LANGUAGES: ReadonlyMap<string, string> = new Map([
-  ['tw', 'zh-TW'],
-  ['hk', 'zh-HK'],
-]);
-
-export const googlePlayLanguage = (country: string): string =>
-  REGIONAL_LANGUAGES.get(country.toLowerCase()) ??
-  storefrontLanguage(country) ??
-  'en';
 
 const replyDate = (value: string | null | undefined): Date | undefined => {
   const date = value ? new Date(value) : null;
@@ -177,14 +168,19 @@ export class GooglePlayProvider implements StoreProvider {
     storeAppId: string,
     country: string,
     pages: number,
+    languages: readonly string[] = googlePlayReviewLanguages(country),
   ): Promise<ReviewResult[]> {
-    const rows = await this.reviewPages(
-      storeAppId,
-      country,
-      googlePlayLanguage(country),
-      Math.min(Math.max(pages, 1), 10),
-    );
-    return rows.map(toReviewResult);
+    const lastPage = Math.min(Math.max(pages, 1), 10);
+    const reviews = new Map<string, ReviewResult>();
+    for (const lang of languages) {
+      const rows = await this.reviewPages(storeAppId, country, lang, lastPage);
+      for (const row of rows) {
+        if (!reviews.has(row.id)) {
+          reviews.set(row.id, toReviewResult(row));
+        }
+      }
+    }
+    return [...reviews.values()];
   }
 
   private async reviewPages(

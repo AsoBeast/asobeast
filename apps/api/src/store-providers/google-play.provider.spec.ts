@@ -8,7 +8,8 @@ import {
   GooglePlayLib,
   GPLAY_COLLECTIONS,
 } from './google-play.lib';
-import { GooglePlayProvider, googlePlayLanguage } from './google-play.provider';
+import { GooglePlayProvider } from './google-play.provider';
+import { googlePlayLanguage } from './google-play-language';
 
 const makeLib = (overrides: Partial<GooglePlayLib> = {}): GooglePlayLib => ({
   app: jest.fn(),
@@ -1024,5 +1025,104 @@ describe('GooglePlayProvider not found answers', () => {
     );
     expect(app).toHaveBeenCalledTimes(1);
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe('GooglePlayProvider reviews in a storefront that reads several languages', () => {
+  const page = (ids: string[], nextPaginationToken: string | null = null) => ({
+    data: ids.map((id) => ({ id, userName: id, score: 5, text: id })),
+    nextPaginationToken,
+  });
+
+  it('asks Belgium for English, Dutch and French reviews', async () => {
+    const reviews = jest.fn().mockResolvedValue(page([]));
+    const provider = new GooglePlayProvider(makeLib({ reviews }));
+
+    await provider.reviews('be.bmid.itsme', 'be', 1);
+
+    expect(reviews).toHaveBeenCalledTimes(3);
+    ['en', 'nl', 'fr'].forEach((lang, index) =>
+      expect(reviews).toHaveBeenNthCalledWith(
+        index + 1,
+        expect.objectContaining({ lang, country: 'be' }),
+      ),
+    );
+  });
+
+  it('keeps every review once when two languages list it', async () => {
+    const byLanguage: Record<string, string[]> = {
+      en: ['en-1'],
+      nl: ['nl-1', 'both'],
+      fr: ['both', 'fr-1'],
+    };
+    const reviews = jest.fn(({ lang }: { lang: string }) =>
+      Promise.resolve(page(byLanguage[lang])),
+    );
+    const provider = new GooglePlayProvider(makeLib({ reviews }));
+
+    const results = await provider.reviews('be.bmid.itsme', 'be', 1);
+
+    expect(results.map((review) => review.reviewId)).toEqual([
+      'en-1',
+      'nl-1',
+      'both',
+      'fr-1',
+    ]);
+  });
+
+  it('starts each language on its own token chain', async () => {
+    const reviews = jest.fn(
+      ({ lang }: { lang: string; nextPaginationToken?: string }) =>
+        Promise.resolve(page([lang], `${lang}-next`)),
+    );
+    const provider = new GooglePlayProvider(makeLib({ reviews }));
+
+    await provider.reviews('be.bmid.itsme', 'be', 2);
+
+    expect(
+      reviews.mock.calls.map(([options]) => [
+        options.lang,
+        options.nextPaginationToken,
+      ]),
+    ).toEqual([
+      ['en', undefined],
+      ['en', 'en-next'],
+      ['nl', undefined],
+      ['nl', 'nl-next'],
+      ['fr', undefined],
+      ['fr', 'fr-next'],
+    ]);
+  });
+
+  it('fails the call when one language fails', async () => {
+    const reviews = jest
+      .fn()
+      .mockResolvedValueOnce(page(['en-1']))
+      .mockRejectedValue(new Error('socket hang up'));
+    const provider = new GooglePlayProvider(makeLib({ reviews }));
+
+    await expect(
+      provider.reviews('be.bmid.itsme', 'be', 1),
+    ).rejects.toBeInstanceOf(StoreRequestError);
+  });
+
+  it('reads only the languages it is given', async () => {
+    const reviews = jest.fn().mockResolvedValue(page([]));
+    const provider = new GooglePlayProvider(makeLib({ reviews }));
+
+    await provider.reviews('be.bmid.itsme', 'be', 1, ['nl']);
+
+    expect(reviews.mock.calls).toEqual([
+      [expect.objectContaining({ lang: 'nl', country: 'be' })],
+    ]);
+  });
+
+  it.each(['us', 'de', 'tw'])('asks %s once, as before', async (country) => {
+    const reviews = jest.fn().mockResolvedValue(page([]));
+    const provider = new GooglePlayProvider(makeLib({ reviews }));
+
+    await provider.reviews('com.example.app', country, 1);
+
+    expect(reviews).toHaveBeenCalledTimes(1);
   });
 });

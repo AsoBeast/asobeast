@@ -95,6 +95,7 @@ export interface StoreProvider {
     storeAppId: string,
     country: string,
     pages: number,
+    languages?: readonly string[],
   ): Promise<ReviewResult[]>;
   availability(
     storeAppId: string,
