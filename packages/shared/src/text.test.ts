@@ -115,6 +115,11 @@ describe('stopwords', () => {
     expect(STOPWORDS.size).toBeGreaterThanOrEqual(120);
   });
 
+  it('skips another as an english function word', () => {
+    expect(ENGLISH_FUNCTION_WORDS.has('another')).toBe(true);
+    expect(isStopword('another')).toBe(true);
+  });
+
   it('keeps the stop words the same set', () => {
     const storeWords = [
       'app',
@@ -127,8 +132,8 @@ describe('stopwords', () => {
       'download',
     ];
 
-    expect(STOPWORDS.size).toBe(133);
-    expect(ENGLISH_FUNCTION_WORDS.size).toBe(125);
+    expect(STOPWORDS.size).toBe(134);
+    expect(ENGLISH_FUNCTION_WORDS.size).toBe(126);
     for (const word of storeWords) {
       expect(STOPWORDS.has(word)).toBe(true);
       expect(ENGLISH_FUNCTION_WORDS.has(word)).toBe(false);

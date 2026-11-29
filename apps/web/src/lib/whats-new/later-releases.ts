@@ -124,6 +124,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "An App Store app nobody has rated yet used to show a rating of 0.0, graded poor, and failed the rating check of the audit. It now shows no rating, like a Google Play app without ratings. An Apple Arcade game no longer shows as Free after its next refresh.",
       },
       {
+        kind: "fixed",
+        title: "Keywords picked from a listing read as written",
+        text: "Keywords picked from your listing never join the words on either side of a skipped word, so a Korean subtitle no longer gives phrases it does not hold. Common words in Romanian, Polish, Italian, Finnish, Korean, Arabic, Greek, Hebrew and Malay are skipped, web addresses are no longer split into words, and a Turkish suffix after an apostrophe is dropped. Keywords tracked before stay until you remove them.",
+      },
+      {
         kind: "new",
         title: "Languages still on their way",
         text: "When the store is too slow to answer some of an app's languages, the App Store localizations section of the metadata page now says more may be on their way and adds any the app ships on its own once they arrive.",

@@ -163,6 +163,7 @@ describe('StoreSuggestions.suggest in a spanish market', () => {
     expect(suggestions.map(({ text }) => text).sort()).toEqual([
       'hard',
       'hard quiz',
+      'juegos trivia',
       'quiz',
     ]);
   });
