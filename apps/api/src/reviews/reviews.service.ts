@@ -95,16 +95,18 @@ export class ReviewsService {
     const provider = this.registry.get(app.store);
     const languages = reviewLanguagesOf(app.store, app.country);
     const expected = await this.expectsReviews(app.id);
+    const read = payload.backfill
+      ? languages
+      : await this.readNewLanguages(provider, app, languages);
     if (!payload.backfill) {
-      const synced = await this.readNewLanguages(provider, app, languages);
-      await this.recordLanguages(app, synced);
+      await this.recordLanguages(app, read);
     }
     const retries =
       expected || payload.backfill ? EMPTY_ANSWER_RETRIES[app.store] : 0;
     const fetched = await this.fetchPages(
       provider,
       app,
-      { pages: payload.pages, languages },
+      { pages: payload.pages, languages: read },
       retries,
     );
     if (fetched.size === 0 && expected) {
@@ -118,7 +120,7 @@ export class ReviewsService {
     }
 
     if (payload.backfill) {
-      await this.recordLanguages(app, languages);
+      await this.recordLanguages(app, read);
     }
 
     return inserted;

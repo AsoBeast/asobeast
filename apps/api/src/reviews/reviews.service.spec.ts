@@ -1090,12 +1090,7 @@ describe('ReviewsService a review language new to the app', () => {
 
     await service.syncReviews({ appId: 'app1', pages: 1, backfill: false });
 
-    expect(reviews.mock.calls.at(-1)).toEqual([
-      '123',
-      'be',
-      1,
-      ['en', 'nl', 'fr'],
-    ]);
+    expect(reviews.mock.calls.at(-1)).toEqual(['123', 'be', 1, ['en', 'nl']]);
     expect(updateApp).toHaveBeenCalledTimes(1);
     expect(updateApp).toHaveBeenCalledWith({
       where: { id: 'app1' },
@@ -1103,7 +1098,7 @@ describe('ReviewsService a review language new to the app', () => {
     });
     expect(
       new Set(reviewIds(dispatch.mock.calls.map(([alert]) => alert))),
-    ).toEqual(new Set(['en-new', 'fr-1']));
+    ).toEqual(new Set(['en-new']));
   });
 
   it('alerts as usual once every language was synced', async () => {
