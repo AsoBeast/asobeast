@@ -136,7 +136,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "A passing gap in App Store results is not a drop",
-        text: "The App Store search sometimes answers a shorter list for the same search. When it leaves out an app that ranked in the top 100 the day before, the rank check now searches once more and keeps the answer that lists it, so a passing gap no longer shows as a fall.",
+        text: "The App Store search sometimes answers a shorter list for the same search. When it leaves out an app you track that ranked in the top 100 the day before, the rank check now searches once more and keeps the second answer when it leaves out fewer of those apps, so most passing gaps no longer show as a fall.",
       },
       {
         kind: "fixed",
