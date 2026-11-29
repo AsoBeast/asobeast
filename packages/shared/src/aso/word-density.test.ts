@@ -54,7 +54,7 @@ describe('withoutLinks', () => {
     const text = 'See https://x.com/a, mail a@b.co or www.c.org now';
 
     expect(withoutLinks(text)).toBe(
-      `See ${' '.repeat(16)} mail ${' '.repeat(6)} or ${' '.repeat(9)} now`,
+      `See ${' '.repeat(15)}, mail ${' '.repeat(6)} or ${' '.repeat(9)} now`,
     );
   });
 
