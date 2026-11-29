@@ -54,7 +54,7 @@ const buildDeps = (options: {
   const answers = options.answers;
   const reviews = jest.fn<
     Promise<ReviewResult[]>,
-    [string, string, number, readonly string[]?]
+    [string, string, number, languages?: readonly string[]]
   >(
     answers
       ? (
