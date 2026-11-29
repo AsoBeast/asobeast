@@ -1,3 +1,5 @@
+import { SPACELESS_SCRIPTS } from './text-scripts';
+
 const APOSTROPHE = String.raw`['\u2019\u02BC\u00B4\uFF07]`;
 const LATIN_OR_DIGIT = String.raw`[\p{Script=Latin}\p{N}]`;
 const WORD_END = String.raw`(?![\p{L}\p{N}])`;
@@ -12,7 +14,10 @@ const CONTRACTION_SUFFIX = new RegExp(
   'giu',
 );
 
-export const WEB_ADDRESS = /(?<![\p{L}\p{N}])(?:https?:\/\/|www\.)\S+/giu;
+export const WEB_ADDRESS = new RegExp(
+  String.raw`(?<!${LATIN_OR_DIGIT})(?:https?://|www\.)[^\s${SPACELESS_SCRIPTS}]+`,
+  'giu',
+);
 
 const UNIT = String.raw`(?:${LATIN_OR_DIGIT}{1,3}(?!${LATIN_OR_DIGIT}))?`;
 

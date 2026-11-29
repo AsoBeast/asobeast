@@ -44,6 +44,16 @@ describe('listingSegments', () => {
     expect(listingSegments('Awww.cute pets')).toEqual(['Awww', 'cute pets']);
   });
 
+  it('drops an address glued to a spaceless script and keeps the text around it', () => {
+    const segments = listingSegments('詳しくはwww.example.com公式サイト');
+
+    expect(segments.filter((segment) => segment.includes('example'))).toEqual(
+      [],
+    );
+    expect(segments).toEqual(['詳しくは', '公式サイト']);
+    expect(listingSegments('ดูที่https://x.co/a แอป')).toEqual(['ดูที่', ' แอป']);
+  });
+
   it('keeps a brand written as a domain', () => {
     expect(listingSegments('NU.nl')).toEqual(['NU', 'nl']);
     expect(listingSegments('Booking.com')).toEqual(['Booking', 'com']);
