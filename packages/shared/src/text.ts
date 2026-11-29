@@ -9,6 +9,7 @@ export const ENGLISH_FUNCTION_WORDS: ReadonlySet<string> = new Set([
   'am',
   'an',
   'and',
+  'another',
   'any',
   'are',
   'as',

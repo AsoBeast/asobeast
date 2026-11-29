@@ -1,4 +1,4 @@
-import { KeywordSource, Store } from '@prisma/client';
+import { Store } from '@prisma/client';
 import { MARKET_SEED_LIMIT } from '@asobeast/shared';
 import {
   Candidate,
@@ -10,14 +10,14 @@ import { interleaveDistinct } from './interleave';
 import { fieldCoverage } from './keyword-coverage';
 import { ListingText } from './listing-texts';
 
-export const seedSources = (store: Store): readonly KeywordSource[] =>
+export const seedSources = (store: Store): readonly CandidateSource[] =>
   store === Store.GOOGLE_PLAY
     ? ['TITLE', 'DESCRIPTION']
     : ['TITLE', 'SUBTITLE'];
 
 function seededFieldHolds(
   listing: ListingText,
-  sources: readonly KeywordSource[],
+  sources: readonly CandidateSource[],
 ): CandidateTest {
   const fields: Record<CandidateSource, (keyword: string) => boolean> = {
     TITLE: fieldCoverage(listing.title),

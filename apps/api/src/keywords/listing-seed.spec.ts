@@ -28,6 +28,20 @@ describe('seedSources', () => {
 });
 
 describe('seedCandidates', () => {
+  it('never tracks a korean phrase joined across a skipped word', () => {
+    const seeded = seedCandidates(Store.APP_STORE, [
+      {
+        title: '코레일+',
+        subtitle: '열차 승차권 예매와 여행을 한 번에',
+        summary: null,
+        languages: ['ko'],
+      },
+    ]).map((candidate) => candidate.text);
+    expect(seeded).not.toContain('여행을 번에');
+    expect(seeded).not.toContain('예매와 여행을 번에');
+    expect(seeded).not.toContain('번에');
+  });
+
   it('takes phrases of the native localization and the default in turn', () => {
     const candidates = seedCandidates(Store.APP_STORE, [NATIVE, DEFAULT]);
     const texts = candidates.map((candidate) => candidate.text);

@@ -1,4 +1,4 @@
-import { listingSegments } from '../listing-segments';
+import { listingSegments, WEB_ADDRESS } from '../listing-segments';
 import { ENGLISH_FUNCTION_WORDS, lowerCase, tokenize } from '../text';
 import { SPACELESS_CHARACTER, SPACELESS_OR_NOT } from '../text-scripts';
 import { functionWordTest, type TokenTest } from './function-words';
@@ -31,7 +31,6 @@ interface DensityToken {
   spaceless: boolean;
 }
 
-const LINK = /https?:\/\/\S+|www\.\S+/giu;
 const CHUNK = /\S+/gu;
 const WORD_CHARACTER = /[\p{L}\p{N}]/u;
 const NUMBER = /^\p{N}+$/u;
@@ -59,7 +58,7 @@ const isAddress = (chunk: string): boolean => {
 
 export const withoutLinks = (text: string): string =>
   text
-    .replace(LINK, blank)
+    .replace(WEB_ADDRESS, blank)
     .replace(CHUNK, (chunk) => (isAddress(chunk) ? blank(chunk) : chunk));
 
 const runsOf = (text: string): string[] => text.match(SPACELESS_OR_NOT) ?? [];
