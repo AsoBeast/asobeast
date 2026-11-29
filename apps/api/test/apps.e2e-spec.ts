@@ -985,7 +985,9 @@ describe('AppsController (e2e)', () => {
       .send({ url: 'https://apps.apple.com/in/app/id1193357041' })
       .expect(404);
 
-    expect((response.body as ApiErrorEnvelope).message).toBe(
+    const body = response.body as ApiErrorEnvelope;
+    expectEnvelope(body, 404, `/apps/${primary.id}/competitors`);
+    expect(body.message).toBe(
       'The App Store has no app 1193357041 in Pakistan.',
     );
     expect(await prisma.app.count()).toBe(before);
