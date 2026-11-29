@@ -100,4 +100,15 @@ test("can assign an app to a folder and filter by folder", async ({ page }) => {
   await expect(
     appsRegion(page).getByRole("row").filter({ hasText: "Focus Timer" }),
   ).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Choose an app" }).click();
+  const switcher = page.getByRole("dialog", { name: "Switch app" });
+  await expect(switcher).toBeVisible();
+  await expect(switcher.getByText("Utilities", { exact: true })).toBeVisible();
+  await expect(
+    switcher.getByText("Uncategorized", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    switcher.getByRole("option", { name: "Manage folders" }),
+  ).toBeVisible();
 });
