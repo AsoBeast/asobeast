@@ -96,7 +96,8 @@ export class ReviewsService {
     const languages = reviewLanguagesOf(app.store, app.country);
     const expected = await this.expectsReviews(app.id);
     if (!payload.backfill) {
-      await this.readNewLanguages(provider, app, languages);
+      const synced = await this.readNewLanguages(provider, app, languages);
+      await this.recordLanguages(app, synced);
     }
     const retries =
       expected || payload.backfill ? EMPTY_ANSWER_RETRIES[app.store] : 0;
@@ -116,32 +117,49 @@ export class ReviewsService {
       await this.alerts.announce({ id: app.id, name: app.name }, inserted);
     }
 
-    if (!sameReviewLanguages(languages, app.reviewLanguages)) {
-      await this.prisma.app.update({
-        where: { id: app.id },
-        data: { reviewLanguages: languages },
-      });
+    if (payload.backfill) {
+      await this.recordLanguages(app, languages);
     }
 
     return inserted;
   }
 
+  private async recordLanguages(
+    app: { id: string; reviewLanguages: string[] },
+    synced: string[],
+  ): Promise<void> {
+    if (sameReviewLanguages(synced, app.reviewLanguages)) {
+      return;
+    }
+    await this.prisma.app.update({
+      where: { id: app.id },
+      data: { reviewLanguages: synced },
+    });
+  }
+
   private async readNewLanguages(
     provider: StoreProvider,
     app: SyncedApp & { reviewLanguages: string[] },
-    languages: readonly string[],
-  ): Promise<void> {
-    const fresh = unsyncedReviewLanguages(languages, app.reviewLanguages);
-    if (fresh.length === 0) {
-      return;
+    languages: string[],
+  ): Promise<string[]> {
+    const unread: string[] = [];
+    for (const language of unsyncedReviewLanguages(
+      languages,
+      app.reviewLanguages,
+    )) {
+      const fetched = await this.fetchPages(
+        provider,
+        app,
+        { pages: NEW_LANGUAGE_REVIEW_PAGES, languages: [language] },
+        EMPTY_ANSWER_RETRIES[app.store],
+      );
+      if (fetched.size === 0) {
+        unread.push(language);
+        continue;
+      }
+      await this.storeFetched(app, fetched, true);
     }
-    const fetched = await this.fetchPages(
-      provider,
-      app,
-      { pages: NEW_LANGUAGE_REVIEW_PAGES, languages: fresh },
-      EMPTY_ANSWER_RETRIES[app.store],
-    );
-    await this.storeFetched(app, fetched, true);
+    return languages.filter((language) => !unread.includes(language));
   }
 
   private async storeFetched(

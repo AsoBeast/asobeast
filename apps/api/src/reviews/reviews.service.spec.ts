@@ -1011,7 +1011,10 @@ describe('ReviewsService a review language new to the app', () => {
   };
   const answers = (languages: readonly string[]) =>
     languages.flatMap((language) => BY_LANGUAGE[language] ?? []);
-  const belgianPlayApp = (reviewLanguages: string[] = []) =>
+  const belgianPlayApp = (
+    reviewLanguages: string[] = [],
+    answer: (languages: readonly string[]) => ReviewResult[] = answers,
+  ) =>
     buildDeps({
       store: Store.GOOGLE_PLAY,
       country: 'be',
@@ -1020,7 +1023,7 @@ describe('ReviewsService a review language new to the app', () => {
       storedAlready: true,
       listens: true,
       reviewLanguages,
-      answers,
+      answers: answer,
     });
   const reviewIds = (alerts: AlertPayload[]) =>
     alerts.map(
@@ -1039,7 +1042,8 @@ describe('ReviewsService a review language new to the app', () => {
     });
 
     expect(reviews.mock.calls).toEqual([
-      ['123', 'be', NEW_LANGUAGE_REVIEW_PAGES, ['nl', 'fr']],
+      ['123', 'be', NEW_LANGUAGE_REVIEW_PAGES, ['nl']],
+      ['123', 'be', NEW_LANGUAGE_REVIEW_PAGES, ['fr']],
       ['123', 'be', 1, ['en', 'nl', 'fr']],
     ]);
     expect(inserted.map((review) => review.reviewId)).toEqual(['en-new']);
@@ -1055,6 +1059,51 @@ describe('ReviewsService a review language new to the app', () => {
       where: { id: 'app1' },
       data: { reviewLanguages: ['en', 'nl', 'fr'] },
     });
+  });
+
+  it('records the new languages before the daily sync of every language', async () => {
+    const { service, reviews, updateApp } = belgianPlayApp();
+    reviews.mockImplementation((_id, _country, pages, languages = []) =>
+      pages === 1
+        ? Promise.reject(new Error('store unreachable'))
+        : Promise.resolve(answers(languages)),
+    );
+
+    await expect(
+      service.syncReviews({ appId: 'app1', pages: 1, backfill: false }),
+    ).rejects.toThrow('store unreachable');
+
+    expect(updateApp).toHaveBeenCalledWith({
+      where: { id: 'app1' },
+      data: { reviewLanguages: ['en', 'nl', 'fr'] },
+    });
+  });
+
+  it('keeps a new language unsynced while its silent read finds no review', async () => {
+    const { service, reviews, dispatch, updateApp } = belgianPlayApp(
+      [],
+      (languages) =>
+        languages.length === 1 && languages[0] === 'fr'
+          ? []
+          : answers(languages),
+    );
+
+    await service.syncReviews({ appId: 'app1', pages: 1, backfill: false });
+
+    expect(reviews.mock.calls.at(-1)).toEqual([
+      '123',
+      'be',
+      1,
+      ['en', 'nl', 'fr'],
+    ]);
+    expect(updateApp).toHaveBeenCalledTimes(1);
+    expect(updateApp).toHaveBeenCalledWith({
+      where: { id: 'app1' },
+      data: { reviewLanguages: ['en', 'nl'] },
+    });
+    expect(
+      new Set(reviewIds(dispatch.mock.calls.map(([alert]) => alert))),
+    ).toEqual(new Set(['en-new', 'fr-1']));
   });
 
   it('alerts as usual once every language was synced', async () => {

@@ -135,7 +135,8 @@ describe('review languages new to an app (e2e)', () => {
     await sync();
 
     expect(asked).toEqual([
-      [NEW_LANGUAGE_REVIEW_PAGES, ['nl', 'fr']],
+      [NEW_LANGUAGE_REVIEW_PAGES, ['nl']],
+      [NEW_LANGUAGE_REVIEW_PAGES, ['fr']],
       [1, ['en', 'nl', 'fr']],
     ]);
     expect(await prisma.review.count({ where: { appId } })).toBe(6);
