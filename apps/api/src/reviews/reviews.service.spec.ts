@@ -15,6 +15,7 @@ import { EMPTY_ANSWER_RETRIES } from '../store-providers/result-plausibility';
 import { googlePlayReviewLanguages } from '../store-providers/play-review-languages';
 import { WITH_POSTER } from './review-reply.mapper';
 import { ReviewInserts } from './review-inserts';
+import { ReviewAlerts } from './review-alerts';
 import {
   NO_SPIKE_THEMES,
   type ReviewSpikeAlerts,
@@ -137,8 +138,10 @@ const buildDeps = (options: {
   const service = new ReviewsService(
     client,
     registry as unknown as StoreProviderRegistry,
-    config as unknown as ConfigService<Env, true>,
-    alerts as unknown as AlertsDispatcher,
+    new ReviewAlerts(
+      config as unknown as ConfigService<Env, true>,
+      alerts as unknown as AlertsDispatcher,
+    ),
     new ReviewInserts(client, {
       themesFor,
       record,
@@ -389,8 +392,10 @@ describe('ReviewsService.syncReviews', () => {
     const service = new ReviewsService(
       prisma as unknown as PrismaService,
       registry as unknown as StoreProviderRegistry,
-      { get: jest.fn() } as unknown as ConfigService<Env, true>,
-      { dispatch: jest.fn() } as unknown as AlertsDispatcher,
+      new ReviewAlerts(
+        { get: jest.fn() } as unknown as ConfigService<Env, true>,
+        { dispatch: jest.fn() } as unknown as AlertsDispatcher,
+      ),
       new ReviewInserts(
         prisma as unknown as PrismaService,
         {} as ReviewSpikeAlerts,
@@ -873,8 +878,7 @@ describe('ReviewsService.list', () => {
     const service = new ReviewsService(
       prisma as unknown as PrismaService,
       {} as StoreProviderRegistry,
-      {} as ConfigService<Env, true>,
-      {} as AlertsDispatcher,
+      new ReviewAlerts({} as ConfigService<Env, true>, {} as AlertsDispatcher),
       new ReviewInserts(
         prisma as unknown as PrismaService,
         {} as ReviewSpikeAlerts,

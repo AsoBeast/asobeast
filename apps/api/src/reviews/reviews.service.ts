@@ -1,8 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Store } from '@prisma/client';
 import {
-  AlertPayload,
   RatingsHistogram,
   RATING_STARS,
   REVIEW_REPLY_STATES,
@@ -12,8 +10,6 @@ import {
   ReviewReplyState,
   ReviewSort,
 } from '@asobeast/shared';
-import { AlertsDispatcher } from '../alerts/alerts.dispatcher';
-import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { ImplausibleResultError } from '../store-providers/errors';
 import {
@@ -36,11 +32,7 @@ import {
   toReviewReplyItem,
   WITH_POSTER,
 } from './review-reply.mapper';
-import {
-  ReviewAlertApp,
-  reviewNegativePayload,
-  reviewNewPayload,
-} from './review-alert-payloads';
+import { ReviewAlerts } from './review-alerts';
 import { ReviewInserts } from './review-inserts';
 import {
   reviewLanguagesOf,
@@ -76,8 +68,7 @@ export class ReviewsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly registry: StoreProviderRegistry,
-    private readonly config: ConfigService<Env, true>,
-    private readonly alerts: AlertsDispatcher,
+    private readonly alerts: ReviewAlerts,
     private readonly inserts: ReviewInserts,
   ) {}
 
@@ -122,9 +113,7 @@ export class ReviewsService {
     const inserted = await this.storeFetched(app, fetched, payload.backfill);
 
     if (!payload.backfill) {
-      const alertApp = { id: app.id, name: app.name };
-      await this.dispatchNegativeAlerts(alertApp, inserted);
-      await this.dispatchNewReviewAlerts(alertApp, inserted);
+      await this.alerts.announce({ id: app.id, name: app.name }, inserted);
     }
 
     if (!sameReviewLanguages(languages, app.reviewLanguages)) {
@@ -254,54 +243,6 @@ export class ReviewsService {
       lastSeenOn: newest?.reviewedAt ?? null,
       today: new Date(),
     });
-  }
-
-  private async dispatchNegativeAlerts(
-    app: ReviewAlertApp,
-    reviews: ReviewResult[],
-  ): Promise<void> {
-    const threshold = this.config.get('ALERT_REVIEW_SCORE_MAX', {
-      infer: true,
-    });
-    for (const review of reviews) {
-      if (review.score > threshold) {
-        continue;
-      }
-      await this.dispatchQuietly(
-        reviewNegativePayload(app, review, new Date()),
-      );
-    }
-  }
-
-  private async dispatchNewReviewAlerts(
-    app: ReviewAlertApp,
-    reviews: ReviewResult[],
-  ): Promise<void> {
-    if (reviews.length === 0 || !(await this.hasNewReviewListener())) return;
-    for (const review of reviews) {
-      await this.dispatchQuietly(reviewNewPayload(app, review, new Date()));
-    }
-  }
-
-  private async hasNewReviewListener(): Promise<boolean> {
-    try {
-      return await this.alerts.listensTo('review.new');
-    } catch (error) {
-      this.logger.warn(
-        `review alert subscribers unavailable, sending new reviews anyway: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      return true;
-    }
-  }
-
-  private async dispatchQuietly(alert: AlertPayload): Promise<void> {
-    try {
-      await this.alerts.dispatch(alert);
-    } catch (error) {
-      this.logger.warn(
-        `review alert dispatch failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
   }
 
   async list(appId: string, filters: ReviewListFilters): Promise<ReviewList> {
