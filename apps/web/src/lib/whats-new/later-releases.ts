@@ -131,7 +131,12 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "Right to left keywords read correctly",
-        text: "A keyword written right to left, such as Hebrew or Arabic, used to show with its quotation marks and position the wrong way round in the first positions and first results of a new app. It now keeps its place in the line. A rank check also searches once more when the App Store briefly leaves out an app it ranked the day before.",
+        text: "A keyword written right to left, such as Hebrew or Arabic, used to show with its quotation marks and position the wrong way round in the first positions and first results of a new app. It now keeps its place in the line.",
+      },
+      {
+        kind: "fixed",
+        title: "A passing gap in App Store results is not a drop",
+        text: "The App Store search sometimes answers a shorter list for the same search. When it leaves out an app that ranked in the top 100 the day before, the rank check now searches once more and keeps the answer that lists it, so a passing gap no longer shows as a fall.",
       },
       {
         kind: "new",
