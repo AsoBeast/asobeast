@@ -9,6 +9,7 @@ import { DEVELOPER_SUFFIXES } from '../scoring/serp-flags';
 export const BRAND_NAME_MAX_WORDS = 3;
 
 const SPACED_DASH = /\s[-–—]\s/u;
+const EXCLAMATION_OR_QUESTION = /[!?¡¿！？]/gu;
 
 export type BrandName = ReadonlySet<string>;
 
@@ -24,7 +25,9 @@ const asName = (words: string[]): BrandName | null =>
 
 export function brandNameOf(title: string): BrandName | null {
   const [lead = ''] = title.split(SPACED_DASH);
-  const [first = '', ...rest] = listingSegments(lead);
+  const [first = '', ...rest] = listingSegments(
+    lead.replace(EXCLAMATION_OR_QUESTION, ' '),
+  );
   const separated =
     lead !== title || rest.some((segment) => tokenize(segment).length > 0);
   const oneWord = tokenize(title).length === 1;

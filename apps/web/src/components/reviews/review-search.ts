@@ -11,12 +11,16 @@ export function phraseQuery(phrase: string): string {
   return `"${phrase}"`;
 }
 
+function wordedSegments(text: string): string[] {
+  return listingSegments(text)
+    .map(normalizeText)
+    .filter((segment) => segment !== "");
+}
+
 export function quotedPhrase(query: string): string | null {
   const quoted = QUOTED.exec(query.trim());
-  const phrase = quoted
-    ? normalizeText(listingSegments(quoted[1]).join(" "))
-    : "";
-  return phrase === "" ? null : phrase;
+  const segments = quoted ? wordedSegments(quoted[1]) : [];
+  return segments.length === 1 ? segments[0] : null;
 }
 
 function mentionsPhrase(review: ReviewItem, phrase: string): boolean {

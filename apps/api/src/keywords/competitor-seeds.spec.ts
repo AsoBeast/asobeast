@@ -103,6 +103,18 @@ describe('competitorSeeds', () => {
     expect(seeds).toContain('habit tracker');
   });
 
+  it.each(['Fab Studio - Habit Tracker', 'Fab Studio · Habit Tracker'])(
+    'drops the brand of %j before its punctuation',
+    (title) => {
+      const seeds = seedTexts([
+        listing({ appId: 'a', title }),
+        listing({ appId: 'b', title: 'Streaks: Habit Tracker' }),
+      ]);
+      expect(seeds).not.toContain('fab studio');
+      expect(seeds).toContain('habit tracker');
+    },
+  );
+
   it('keeps a brand phrase another competitor also uses in its text', () => {
     const seeds = seedTexts([
       listing({ appId: 'a', title: 'Calm Habits: Sleep' }),
