@@ -1,12 +1,20 @@
 import { Store } from '@prisma/client';
 import {
   containsTerm,
+  functionWordTest,
   isUnsegmented,
   listingSegments,
   normalizeText,
   tokenize,
+  type TokenTest,
 } from '@asobeast/shared';
-import { extractCandidates } from './extraction';
+import {
+  type CandidateSource,
+  extractCandidates,
+  type ExtractionInput,
+  MAX_NGRAM,
+  usableIn,
+} from './extraction';
 import { seedSources } from './listing-seed';
 
 export const COMPETITOR_SEED_LIMIT = 5;
@@ -48,20 +56,45 @@ export interface CompetitorSearchContext {
   limit: number;
 }
 
+const FIELD_OF_SOURCE: Record<CandidateSource, keyof ExtractionInput> = {
+  TITLE: 'title',
+  SUBTITLE: 'subtitle',
+  DESCRIPTION: 'summary',
+};
+
+function windowsOf(words: readonly string[], isUsable: TokenTest): string[] {
+  const phrases: string[] = [];
+  for (let size = 2; size <= MAX_NGRAM; size += 1) {
+    for (let start = 0; start + size <= words.length; start += 1) {
+      const window = words.slice(start, start + size);
+      if (isUsable(window[0]) && isUsable(window[size - 1])) {
+        phrases.push(window.join(' '));
+      }
+    }
+  }
+  return phrases;
+}
+
+const innerPhrasesOf = (text: string, isUsable: TokenTest): string[] =>
+  listingSegments(text).flatMap((segment) =>
+    windowsOf(tokenize(segment), isUsable),
+  );
+
 function phrasesOf(listing: CompetitorListing, store: Store): Set<string> {
   const sources = seedSources(store);
-  return new Set(
-    extractCandidates(
-      {
-        title: listing.title,
-        subtitle: listing.subtitle ?? undefined,
-        summary: listing.summary ?? undefined,
-      },
-      listing.languages,
-    )
-      .filter((candidate) => sources.includes(candidate.source))
-      .map((candidate) => candidate.text),
+  const input: ExtractionInput = {
+    title: listing.title,
+    subtitle: listing.subtitle ?? undefined,
+    summary: listing.summary ?? undefined,
+  };
+  const isUsable = usableIn(functionWordTest(listing.languages));
+  const extracted = extractCandidates(input, listing.languages)
+    .filter((candidate) => sources.includes(candidate.source))
+    .map((candidate) => candidate.text);
+  const inner = sources.flatMap((source) =>
+    innerPhrasesOf(input[FIELD_OF_SOURCE[source]] ?? '', isUsable),
   );
+  return new Set([...extracted, ...inner]);
 }
 
 function brandWordsOf({ title }: CompetitorListing): Set<string> {

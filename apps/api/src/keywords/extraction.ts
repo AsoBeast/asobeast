@@ -34,7 +34,7 @@ interface RankedCandidate extends Candidate {
 }
 
 const MIN_TOKEN_LENGTH = 2;
-const MAX_NGRAM = 3;
+export const MAX_NGRAM = 3;
 const MAX_CANDIDATES = 60;
 const SPACELESS_PHRASE_MAX_WIDTH = 20;
 

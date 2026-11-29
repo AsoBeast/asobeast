@@ -144,6 +144,22 @@ describe('competitorSeeds', () => {
     expect(seeds.length).toBeGreaterThan(0);
   });
 
+  it('seeds a phrase the title holds word for word', () => {
+    const seeds = seedTexts([
+      listing({
+        title: 'Gewohnheiten für Familie und Freunde',
+        languages: ['de'],
+      }),
+    ]);
+    expect(seeds).toEqual(expect.arrayContaining(['gewohnheiten für familie']));
+  });
+
+  it('seeds a spanish title around its function word', () => {
+    expect(
+      seedTexts([listing({ title: 'Juegos de Trivia', languages: ['es'] })]),
+    ).toContain('juegos de trivia');
+  });
+
   it('answers nothing for no competitors', () => {
     expect(competitorSeeds([], Store.APP_STORE)).toEqual([]);
   });
