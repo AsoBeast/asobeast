@@ -1149,6 +1149,83 @@ describe('RankingsService result counts (e2e)', () => {
     await asWorkspace(app, () => rankings.checkKeyword(keywordId));
 
     expect(calls).toBe(1);
+    const stored = await prisma.keywordRanking.findUniqueOrThrow({
+      where: {
+        appId_keywordId_date: { appId: you, keywordId, date: utcMidnight(0) },
+      },
+    });
+    expect(stored).toMatchObject({ position: null, resultCount: 30 });
+  });
+
+  it('searches again for a competitor found the day before and stores it', async () => {
+    const { you, keywordId } = await seed();
+    const rival = await prisma.app.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        store: Store.APP_STORE,
+        storeAppId: 'rival-store',
+        country: 'us',
+        name: 'Rival',
+        isCompetitor: true,
+        primaryAppId: you,
+      },
+    });
+    await prisma.keywordRanking.create({
+      data: {
+        appId: rival.id,
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        keywordId,
+        date: utcMidnight(1),
+        position: 5,
+      },
+    });
+    const listed = (withRival: boolean) =>
+      Array.from({ length: 30 }, (_, index) => ({
+        storeAppId: withRival && index === 4 ? 'rival-store' : `other-${index}`,
+        title: `App ${index}`,
+      }));
+    answers = [listed(false), listed(true)];
+
+    await asWorkspace(app, () => rankings.checkKeyword(keywordId));
+
+    expect(calls).toBe(2);
+    const stored = await prisma.keywordRanking.findUniqueOrThrow({
+      where: {
+        appId_keywordId_date: {
+          appId: rival.id,
+          keywordId,
+          date: utcMidnight(0),
+        },
+      },
+    });
+    expect(stored.position).toBe(5);
+  });
+
+  it('keeps the not found when the second answer leaves the app out too', async () => {
+    const { you, keywordId } = await seed();
+    await prisma.keywordRanking.create({
+      data: {
+        appId: you,
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        keywordId,
+        date: utcMidnight(1),
+        position: 3,
+      },
+    });
+    results = Array.from({ length: 30 }, (_, index) => ({
+      storeAppId: `other-${index}`,
+      title: `App ${index}`,
+    }));
+
+    await asWorkspace(app, () => rankings.checkKeyword(keywordId));
+
+    expect(calls).toBe(2);
+    const stored = await prisma.keywordRanking.findUniqueOrThrow({
+      where: {
+        appId_keywordId_date: { appId: you, keywordId, date: utcMidnight(0) },
+      },
+    });
+    expect(stored).toMatchObject({ position: null, resultCount: 30 });
   });
 
   it('returns no count for a row that predates the field', async () => {
