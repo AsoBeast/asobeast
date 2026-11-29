@@ -155,6 +155,17 @@ describe('competitorSeeds', () => {
     expect(seeds).not.toContain('gewohnheiten familie freunde');
   });
 
+  it('cuts a turkish suffix after the apostrophe out of a seed', () => {
+    const seeds = seedTexts([
+      listing({
+        title: "Yemeksepeti'yle Yemek Siparişi Kapında",
+        languages: ['tr'],
+      }),
+    ]);
+    expect(seeds).toEqual(expect.arrayContaining(['yemek siparişi']));
+    expect(seeds.filter((seed) => seed.split(' ').includes('yle'))).toEqual([]);
+  });
+
   it('seeds a spanish title around its function word', () => {
     expect(
       seedTexts([listing({ title: 'Juegos de Trivia', languages: ['es'] })]),

@@ -107,6 +107,30 @@ describe('extractCandidates', () => {
       expect(found).not.toContain('kapılar türkiye');
     });
 
+    it('cuts a turkish suffix after the apostrophe and never joins across it', () => {
+      expect(texts({ title: "Yemeksepeti'yle kapında" }, ['tr'])).toEqual([
+        'yemeksepeti',
+        'kapında',
+      ]);
+      expect(texts({ title: 'Türkiye\u2019nin haritası' }, ['tr'])).toEqual([
+        'türkiye',
+        'haritası',
+      ]);
+    });
+
+    it('keeps the apostrophe rules of other languages', () => {
+      expect(texts({ title: "Qur'an Jadwal" }, ['id'])).toEqual([
+        'qur',
+        'jadwal',
+      ]);
+      expect(
+        texts({ title: "Previsioni dell'Italia e sull'Europa" }, ['it']),
+      ).toEqual(['previsioni', 'italia', 'europa']);
+      expect(texts({ title: "Yemeksepeti'yle kapında" }, ['id'])).toContain(
+        'yle',
+      );
+    });
+
     it('never joins the words around a function word of a latin listing', () => {
       expect(texts({ title: 'Juegos de Trivia' }, ['es'])).toEqual([
         'juegos',

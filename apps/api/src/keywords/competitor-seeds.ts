@@ -13,6 +13,7 @@ import {
   extractCandidates,
   type ExtractionInput,
   MAX_NGRAM,
+  phraseSegments,
   usableIn,
 } from './extraction';
 import { seedSources } from './listing-seed';
@@ -75,8 +76,12 @@ function windowsOf(words: readonly string[], isUsable: TokenTest): string[] {
   return phrases;
 }
 
-const innerPhrasesOf = (text: string, isUsable: TokenTest): string[] =>
-  listingSegments(text).flatMap((segment) =>
+const innerPhrasesOf = (
+  text: string,
+  languages: readonly string[],
+  isUsable: TokenTest,
+): string[] =>
+  phraseSegments(text, languages).flatMap((segment) =>
     windowsOf(tokenize(segment), isUsable),
   );
 
@@ -92,7 +97,11 @@ function phrasesOf(listing: CompetitorListing, store: Store): Set<string> {
     .filter((candidate) => sources.includes(candidate.source))
     .map((candidate) => candidate.text);
   const inner = sources.flatMap((source) =>
-    innerPhrasesOf(input[FIELD_OF_SOURCE[source]] ?? '', isUsable),
+    innerPhrasesOf(
+      input[FIELD_OF_SOURCE[source]] ?? '',
+      listing.languages,
+      isUsable,
+    ),
   );
   return new Set([...extracted, ...inner]);
 }

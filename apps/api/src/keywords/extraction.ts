@@ -37,6 +37,8 @@ const MIN_TOKEN_LENGTH = 2;
 export const MAX_NGRAM = 3;
 const MAX_CANDIDATES = 60;
 const SPACELESS_PHRASE_MAX_WIDTH = 20;
+const SUFFIX_AFTER_APOSTROPHE = /(?<=\p{L})['\u2019\u02BC\u00B4\uFF07]\p{L}+/u;
+const SUFFIX_LANGUAGE = 'tr';
 
 const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
 
@@ -93,8 +95,22 @@ function* ngrams(
   }
 }
 
-function* fieldGrams(text: string, isUsable: TokenTest): Generator<Gram> {
-  for (const segment of listingSegments(text)) {
+export function phraseSegments(
+  text: string,
+  languages: readonly string[],
+): string[] {
+  const segments = listingSegments(text);
+  return languages.includes(SUFFIX_LANGUAGE)
+    ? segments.flatMap((segment) => segment.split(SUFFIX_AFTER_APOSTROPHE))
+    : segments;
+}
+
+function* fieldGrams(
+  text: string,
+  isUsable: TokenTest,
+  languages: readonly string[],
+): Generator<Gram> {
+  for (const segment of phraseSegments(text, languages)) {
     for (const group of wordGroups(segment)) {
       for (const [index, tokens] of usableRuns(group, isUsable).entries()) {
         yield* ngrams(tokens, group.joiner, group.startsChunk && index === 0);
@@ -125,7 +141,7 @@ export function extractCandidates(
     if (!field.text) {
       continue;
     }
-    for (const { text, size } of fieldGrams(field.text, isUsable)) {
+    for (const { text, size } of fieldGrams(field.text, isUsable, languages)) {
       if (!accepts(text, field.source)) {
         continue;
       }
