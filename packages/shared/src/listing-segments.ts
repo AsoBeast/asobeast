@@ -12,7 +12,7 @@ const CONTRACTION_SUFFIX = new RegExp(
   'giu',
 );
 
-export const WEB_ADDRESS = /(?:https?:\/\/|www\.)\S+/giu;
+export const WEB_ADDRESS = /(?<![\p{L}\p{N}])(?:https?:\/\/|www\.)\S+/giu;
 
 const UNIT = String.raw`(?:${LATIN_OR_DIGIT}{1,3}(?!${LATIN_OR_DIGIT}))?`;
 

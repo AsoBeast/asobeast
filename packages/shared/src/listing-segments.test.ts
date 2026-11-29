@@ -40,6 +40,10 @@ describe('listingSegments', () => {
     ).toEqual([]);
   });
 
+  it('keeps a word that only ends in www', () => {
+    expect(listingSegments('Awww.cute pets')).toEqual(['Awww', 'cute pets']);
+  });
+
   it('keeps a brand written as a domain', () => {
     expect(listingSegments('NU.nl')).toEqual(['NU', 'nl']);
     expect(listingSegments('Booking.com')).toEqual(['Booking', 'com']);
