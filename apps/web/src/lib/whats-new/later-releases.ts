@@ -149,6 +149,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "Keywords picked from your listing never join the words on either side of a skipped word, so a Korean subtitle no longer gives phrases it does not hold. Common words in Romanian, Polish, Italian, Finnish, Korean, Arabic, Greek, Hebrew and Malay are skipped, web addresses are no longer split into words, and a Turkish suffix after an apostrophe is dropped. Keywords tracked before stay until you remove them.",
       },
       {
+        kind: "fixed",
+        title: "Google Play reviews in more languages",
+        text: "In a country with several languages, such as Belgium, Canada or Switzerland, Google Play reviews used to be read in one language only, so most reviews were missing. They are now read in each language of the country, up to four; a country with more, such as India, is still read in one. The earlier reviews of a newly read language are added without review alerts.",
+      },
+      {
         kind: "new",
         title: "Languages still on their way",
         text: "When the store is too slow to answer some of an app's languages, the App Store localizations section of the metadata page now says more may be on their way and adds any the app ships on its own once they arrive.",

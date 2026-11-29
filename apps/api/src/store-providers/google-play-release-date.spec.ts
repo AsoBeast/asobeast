@@ -1,6 +1,6 @@
 import { STOREFRONT_LANGUAGES } from '@asobeast/shared';
 import { playReleaseDate } from './google-play-release-date';
-import { googlePlayLanguage } from './google-play.provider';
+import { googlePlayLanguage } from './google-play-language';
 
 const RELEASED_DAY = new Date('2010-07-16T00:00:00.000Z');
 const DAY_MS = 86_400_000;

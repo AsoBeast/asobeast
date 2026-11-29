@@ -104,8 +104,8 @@ describe('review spike during a redis outage (e2e)', () => {
       (store: Store) =>
         ({
           store,
-          reviews: (_id: string, _country: string, page: number) =>
-            Promise.resolve(page === 1 ? (feeds.shift() ?? []) : []),
+          reviews: (_id: string, _country: string, pages: number) =>
+            Promise.resolve(pages === 1 ? (feeds.shift() ?? []) : []),
         }) as unknown as ReturnType<StoreProviderRegistry['get']>,
     );
   });

@@ -120,6 +120,34 @@ describe('DailyBudgetService', () => {
     ]);
   });
 
+  it('counts one review request per language a Google Play storefront reads', async () => {
+    const reviewApps: DailyTargets['reviewApps'] = [
+      { id: 'apple', store: Store.APP_STORE, country: 'us' },
+      { id: 'apple-be', store: Store.APP_STORE, country: 'be' },
+    ];
+    collect.mockResolvedValue(targetsOf({ reviewApps }));
+    const before = await build().estimate();
+    collect.mockResolvedValue(
+      targetsOf({
+        reviewApps: [
+          ...reviewApps,
+          { id: 'gplay-be', store: Store.GOOGLE_PLAY, country: 'be' },
+        ],
+      }),
+    );
+
+    const after = await build().estimate();
+    const play = (budget: DailyBudget) =>
+      budget.stores.find((store) => store.store === 'GOOGLE_PLAY');
+    const appStore = (budget: DailyBudget) =>
+      budget.stores.find((store) => store.store === 'APP_STORE');
+
+    expect(appStore(before)).toMatchObject({ reviews: 2, total: 5 });
+    expect(play(after)?.reviews).toBe(1);
+    expect((play(after)?.total ?? 0) - (play(before)?.total ?? 0)).toBe(3);
+    expect(after.reviews - before.reviews).toBe(1);
+  });
+
   describe('the weekly discovery checks', () => {
     const dailyPart = (budget: DailyBudget) => ({
       ...budget,

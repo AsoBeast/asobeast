@@ -877,19 +877,71 @@ describe('AppStoreProvider', () => {
     });
   });
 
-  it('clamps the review page to the 1-10 range', async () => {
-    const reviews = jest.fn().mockResolvedValue([]);
+  it('asks every feed page in turn and answers their rows', async () => {
+    const row = (id: string) => ({
+      id,
+      userName: 'Alice',
+      version: '2.0.0',
+      score: 5,
+      title: 'Great',
+      text: 'Love it',
+      updated: '2024-05-01T00:00:00Z',
+    });
+    const reviews = jest
+      .fn()
+      .mockResolvedValueOnce([row('r1')])
+      .mockResolvedValueOnce([row('r2')]);
+    const provider = new AppStoreProvider(makeLib({ reviews }));
+
+    const items = await provider.reviews('1', 'us', 2);
+
+    expect(reviews.mock.calls).toEqual([
+      [{ id: 1, country: 'us', page: 1 }],
+      [{ id: 1, country: 'us', page: 2 }],
+    ]);
+    expect(items.map((item) => item.reviewId)).toEqual(['r1', 'r2']);
+  });
+
+  it('stops at the first empty feed page so the sync can ask again', async () => {
+    const reviews = jest
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([
+        {
+          id: 'r2',
+          userName: 'Bob',
+          score: 4,
+          text: 'Fine',
+          updated: '2024-05-01T00:00:00Z',
+        },
+      ]);
+    const provider = new AppStoreProvider(makeLib({ reviews }));
+
+    const items = await provider.reviews('1', 'us', 3);
+
+    expect(reviews.mock.calls).toEqual([[{ id: 1, country: 'us', page: 1 }]]);
+    expect(items).toEqual([]);
+  });
+
+  it('clamps the review pages to the 1-10 range', async () => {
+    const reviews = jest.fn().mockResolvedValue([
+      {
+        id: 'r1',
+        userName: 'Alice',
+        score: 5,
+        text: 'Love it',
+        updated: '2024-05-01T00:00:00Z',
+      },
+    ]);
     const provider = new AppStoreProvider(makeLib({ reviews }));
 
     await provider.reviews('1', 'us', 0);
-    await provider.reviews('1', 'us', 25);
+    expect(reviews.mock.calls).toEqual([[{ id: 1, country: 'us', page: 1 }]]);
 
-    expect(reviews).toHaveBeenNthCalledWith(1, {
-      id: 1,
-      country: 'us',
-      page: 1,
-    });
-    expect(reviews).toHaveBeenNthCalledWith(2, {
+    reviews.mockClear();
+    await provider.reviews('1', 'us', 25);
+    expect(reviews).toHaveBeenCalledTimes(10);
+    expect(reviews).toHaveBeenLastCalledWith({
       id: 1,
       country: 'us',
       page: 10,

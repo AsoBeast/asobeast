@@ -29,6 +29,7 @@ import { MissingApp, StoreAppNotFoundError, StoreRequestError } from './errors';
 import { listedInIphoneSearch } from './iphone-search';
 import { ownSubtitle } from './own-subtitle';
 import { Abortable, storeDeadline } from './store-deadline';
+import { reviewPagesWithin } from './review-pages';
 import { retryStoreCall } from './store-retry';
 import {
   ChartItem,
@@ -160,18 +161,18 @@ export class AppStoreProvider implements StoreProvider {
   async reviews(
     storeAppId: string,
     country: string,
-    page: number,
+    pages: number,
   ): Promise<ReviewResult[]> {
-    const clampedPage = Math.min(Math.max(page, 1), 10);
-    const results = await this.withRetry('reviews', (deadline) =>
-      this.lib.reviews({
-        id: Number(storeAppId),
-        country,
-        page: clampedPage,
-        ...deadline,
-      }),
-    );
-    return results.map((item) => this.toReviewResult(item));
+    const id = Number(storeAppId);
+    const reviews: ReviewResult[] = [];
+    for (let page = 1; page <= reviewPagesWithin(pages); page++) {
+      const results = await this.withRetry('reviews', (deadline) =>
+        this.lib.reviews({ id, country, page, ...deadline }),
+      );
+      if (results.length === 0) break;
+      reviews.push(...results.map((item) => this.toReviewResult(item)));
+    }
+    return reviews;
   }
 
   async availability(

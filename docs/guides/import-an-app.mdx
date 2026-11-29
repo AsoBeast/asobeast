@@ -39,7 +39,7 @@ A URL, a bare App Store id or a Google Play package name never searches. It impo
     AsoBeast parses the store and the storefront from the URL.
   </Step>
   <Step title="Confirm the home storefront">
-    The country segment in the URL becomes the home storefront. `apps.apple.com/de/...` imports a `de` home market. A bare id, or a URL with no country segment, falls back to `DEFAULT_COUNTRY`, which defaults to `us`. The dialog lets you override it before importing.
+    The country segment in the URL becomes the home storefront. `apps.apple.com/de/...` imports a `de` home market. A bare id, or a URL with no country segment, falls back to `DEFAULT_COUNTRY`, which defaults to `us`. The dialog lets you override it before importing. A Google Play URL gives its storefront through its `gl` parameter only. Its `hl` language parameter is ignored, because AsoBeast reads each Google Play storefront in one language, so `…&hl=fr_CA&gl=ca` imports the English listing of Canada. See [How are auto tracked keywords chosen?](/concepts/stores#how-are-auto-tracked-keywords-chosen) for the language each storefront reads.
   </Step>
 </Steps>
 
