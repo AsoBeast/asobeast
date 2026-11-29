@@ -182,16 +182,14 @@ export class ReviewsService {
     pages: number,
     retries: number,
   ): Promise<Map<string, ReviewResult>> {
+    const reviews = await askAgainWhileEmpty(
+      () => provider.reviews(app.storeAppId, app.country, pages),
+      retries,
+    );
     const fetched = new Map<string, ReviewResult>();
-    for (let page = 1; page <= pages; page++) {
-      const reviews = await askAgainWhileEmpty(
-        () => provider.reviews(app.storeAppId, app.country, page),
-        retries,
-      );
-      for (const review of reviews) {
-        if (!fetched.has(review.reviewId)) {
-          fetched.set(review.reviewId, review);
-        }
+    for (const review of reviews) {
+      if (!fetched.has(review.reviewId)) {
+        fetched.set(review.reviewId, review);
       }
     }
     return fetched;

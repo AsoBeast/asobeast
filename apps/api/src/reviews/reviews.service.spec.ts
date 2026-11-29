@@ -136,16 +136,15 @@ const buildDeps = (options: {
 };
 
 describe('ReviewsService.syncReviews', () => {
-  it('fetches every requested page in order', async () => {
+  it('asks the provider once for every requested page', async () => {
     const { service, reviews } = buildDeps({
-      pages: [[makeReview('a')], [makeReview('b')]],
+      pages: [[makeReview('a'), makeReview('b')]],
       existing: [],
     });
 
     await service.syncReviews({ appId: 'app1', pages: 2, backfill: true });
 
-    expect(reviews).toHaveBeenNthCalledWith(1, '123', 'us', 1);
-    expect(reviews).toHaveBeenNthCalledWith(2, '123', 'us', 2);
+    expect(reviews.mock.calls).toEqual([['123', 'us', 2]]);
   });
 
   it('inserts and returns only reviews not already stored', async () => {
@@ -184,7 +183,7 @@ describe('ReviewsService.syncReviews', () => {
 
   it('deduplicates the same review across pages', async () => {
     const { service, createManyAndReturn } = buildDeps({
-      pages: [[makeReview('a')], [makeReview('a'), makeReview('c')]],
+      pages: [[makeReview('a'), makeReview('a'), makeReview('c')]],
       existing: [],
     });
 
@@ -475,9 +474,9 @@ describe('ReviewsService silent block detection', () => {
     expect(reviews).toHaveBeenCalledTimes(3);
   });
 
-  it('asks each empty backfill page again before accepting it', async () => {
+  it('asks an empty backfill again as a whole before accepting it', async () => {
     const { service, reviews } = buildDeps({
-      pages: [[], [makeReview('a')], [makeReview('b')], [], [], [], []],
+      pages: [[], [makeReview('a'), makeReview('b')]],
       existing: [],
       storedAlready: false,
     });
@@ -487,9 +486,10 @@ describe('ReviewsService silent block detection', () => {
     );
 
     expect(inserted.map((review) => review.reviewId)).toEqual(['a', 'b']);
-    expect(reviews.mock.calls).toEqual(
-      [1, 1, 2, 3, 3, 3, 3].map((page) => ['123', 'us', page]),
-    );
+    expect(reviews.mock.calls).toEqual([
+      ['123', 'us', 3],
+      ['123', 'us', 3],
+    ]);
   });
 
   it('refuses an expected empty google play feed at once, as a soft block', async () => {

@@ -160,18 +160,22 @@ export class AppStoreProvider implements StoreProvider {
   async reviews(
     storeAppId: string,
     country: string,
-    page: number,
+    pages: number,
   ): Promise<ReviewResult[]> {
-    const clampedPage = Math.min(Math.max(page, 1), 10);
-    const results = await this.withRetry('reviews', (deadline) =>
-      this.lib.reviews({
-        id: Number(storeAppId),
-        country,
-        page: clampedPage,
-        ...deadline,
-      }),
-    );
-    return results.map((item) => this.toReviewResult(item));
+    const lastPage = Math.min(Math.max(pages, 1), 10);
+    const reviews: ReviewResult[] = [];
+    for (let page = 1; page <= lastPage; page++) {
+      const results = await this.withRetry('reviews', (deadline) =>
+        this.lib.reviews({
+          id: Number(storeAppId),
+          country,
+          page,
+          ...deadline,
+        }),
+      );
+      reviews.push(...results.map((item) => this.toReviewResult(item)));
+    }
+    return reviews;
   }
 
   async availability(

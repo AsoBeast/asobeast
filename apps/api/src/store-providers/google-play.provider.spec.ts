@@ -451,7 +451,7 @@ describe('GooglePlayProvider', () => {
     });
   });
 
-  it('walks pagination tokens to reach the requested review page', async () => {
+  it('walks the token chain once and answers every page it reads', async () => {
     const reviews = jest
       .fn()
       .mockResolvedValueOnce({
@@ -470,13 +470,17 @@ describe('GooglePlayProvider', () => {
             date: '2026-07-10T00:00:00.000Z',
           },
         ],
-        nextPaginationToken: null,
+        nextPaginationToken: 'tok2',
+      })
+      .mockResolvedValueOnce({
+        data: [{ id: 'r3', userName: 'Three', score: 3, text: 'third' }],
+        nextPaginationToken: 'tok3',
       });
     const provider = new GooglePlayProvider(makeLib({ reviews }));
 
-    const results = await provider.reviews('com.example.app', 'us', 2);
+    const results = await provider.reviews('com.example.app', 'us', 3);
 
-    expect(reviews).toHaveBeenCalledTimes(2);
+    expect(reviews).toHaveBeenCalledTimes(3);
     expect(reviews).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({ nextPaginationToken: undefined }),
@@ -485,18 +489,25 @@ describe('GooglePlayProvider', () => {
       2,
       expect.objectContaining({ nextPaginationToken: 'tok1' }),
     );
-    expect(results).toEqual([
-      {
-        reviewId: 'r2',
-        userName: 'Two',
-        score: 4,
-        title: 'Nice',
-        text: 'second',
-        version: '2.0',
-        updatedAt: new Date('2026-07-10T00:00:00.000Z'),
-        repliedAt: undefined,
-      },
+    expect(reviews).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({ nextPaginationToken: 'tok2' }),
+    );
+    expect(results.map((review) => review.reviewId)).toEqual([
+      'r1',
+      'r2',
+      'r3',
     ]);
+    expect(results[1]).toEqual({
+      reviewId: 'r2',
+      userName: 'Two',
+      score: 4,
+      title: 'Nice',
+      text: 'second',
+      version: '2.0',
+      updatedAt: new Date('2026-07-10T00:00:00.000Z'),
+      repliedAt: undefined,
+    });
   });
 
   it('maps the developer reply date', async () => {
@@ -640,7 +651,7 @@ describe('GooglePlayProvider', () => {
     ]);
   });
 
-  it('short-circuits to an empty page when the token runs out early', async () => {
+  it('stops at the first page whose token runs out', async () => {
     const reviews = jest.fn().mockResolvedValue({
       data: [{ id: 'r1', userName: 'One', score: 5, text: 'first' }],
       nextPaginationToken: null,
@@ -650,7 +661,7 @@ describe('GooglePlayProvider', () => {
     const results = await provider.reviews('com.example.app', 'us', 3);
 
     expect(reviews).toHaveBeenCalledTimes(1);
-    expect(results).toEqual([]);
+    expect(results.map((review) => review.reviewId)).toEqual(['r1']);
   });
 
   it('wraps lib errors as StoreRequestError preserving the upstream name', async () => {

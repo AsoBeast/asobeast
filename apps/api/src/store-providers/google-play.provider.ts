@@ -17,7 +17,7 @@ import {
   GPLAY_COLLECTIONS,
   GooglePlayCountryAvailability,
   GooglePlayLib,
-  GooglePlayReviewsPage,
+  GooglePlayReviewResult,
   GooglePlaySearchResult,
 } from './google-play.lib';
 import {
@@ -61,6 +61,18 @@ const replyDate = (value: string | null | undefined): Date | undefined => {
   const date = value ? new Date(value) : null;
   return date && !Number.isNaN(date.getTime()) ? date : undefined;
 };
+
+const toReviewResult = (review: GooglePlayReviewResult): ReviewResult => ({
+  reviewId: review.id,
+  userName: review.userName,
+  score: review.score,
+  title: review.title ?? undefined,
+  text: review.text ?? '',
+  version: review.version ?? undefined,
+  updatedAt: new Date(review.date),
+  repliedAt: replyDate(review.replyDate),
+  replyText: review.replyText ?? undefined,
+});
 
 @Injectable()
 export class GooglePlayProvider implements StoreProvider {
@@ -164,14 +176,27 @@ export class GooglePlayProvider implements StoreProvider {
   async reviews(
     storeAppId: string,
     country: string,
-    page: number,
+    pages: number,
   ): Promise<ReviewResult[]> {
-    const clampedPage = Math.min(Math.max(page, 1), 10);
-    const lang = googlePlayLanguage(country);
+    const rows = await this.reviewPages(
+      storeAppId,
+      country,
+      googlePlayLanguage(country),
+      Math.min(Math.max(pages, 1), 10),
+    );
+    return rows.map(toReviewResult);
+  }
+
+  private async reviewPages(
+    storeAppId: string,
+    country: string,
+    lang: string,
+    pages: number,
+  ): Promise<GooglePlayReviewResult[]> {
+    const rows: GooglePlayReviewResult[] = [];
     let token: string | undefined;
-    let current: GooglePlayReviewsPage | null = null;
-    for (let n = 1; n <= clampedPage; n++) {
-      current = await this.call('reviews', (deadline) =>
+    for (let page = 1; page <= pages; page++) {
+      const current = await this.call('reviews', (deadline) =>
         this.lib.reviews({
           appId: storeAppId,
           country,
@@ -182,28 +207,13 @@ export class GooglePlayProvider implements StoreProvider {
           ...deadline,
         }),
       );
-      if (n === clampedPage) {
-        break;
-      }
+      rows.push(...current.data);
       if (current.nextPaginationToken === null) {
-        return [];
+        break;
       }
       token = current.nextPaginationToken;
     }
-    if (!current) {
-      return [];
-    }
-    return current.data.map((review) => ({
-      reviewId: review.id,
-      userName: review.userName,
-      score: review.score,
-      title: review.title ?? undefined,
-      text: review.text ?? '',
-      version: review.version ?? undefined,
-      updatedAt: new Date(review.date),
-      repliedAt: replyDate(review.replyDate),
-      replyText: review.replyText ?? undefined,
-    }));
+    return rows;
   }
 
   async availability(
