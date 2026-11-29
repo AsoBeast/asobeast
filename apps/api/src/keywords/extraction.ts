@@ -53,13 +53,7 @@ export const usableIn =
     !isExtractionStopword(token) &&
     !isFunctionWord(token);
 
-function usableRuns(
-  { tokens, joiner }: WordGroup,
-  isUsable: TokenTest,
-): string[][] {
-  if (joiner === ' ') {
-    return [tokens.filter(isUsable)];
-  }
+function usableRuns({ tokens }: WordGroup, isUsable: TokenTest): string[][] {
   const runs: string[][] = [[]];
   for (const token of tokens) {
     if (isUsable(token) || isBoundWord(token)) {

@@ -152,6 +152,7 @@ describe('competitorSeeds', () => {
       }),
     ]);
     expect(seeds).toEqual(expect.arrayContaining(['gewohnheiten für familie']));
+    expect(seeds).not.toContain('gewohnheiten familie freunde');
   });
 
   it('seeds a spanish title around its function word', () => {

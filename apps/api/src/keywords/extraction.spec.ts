@@ -73,6 +73,31 @@ describe('extractCandidates', () => {
     const wordsOf = (found: string[]): string[] =>
       found.flatMap((text) => text.split(' '));
 
+    it('ends a korean phrase at a skipped word instead of joining across it', () => {
+      expect(texts({ title: '열차 예매 그리고 여행' }, ['ko'])).toEqual([
+        '열차 예매',
+        '열차',
+        '예매',
+        '여행',
+      ]);
+    });
+
+    it('never joins the words around a skipped word of a korean subtitle', () => {
+      const found = texts(
+        { title: '코레일+', subtitle: '열차 승차권 예매와 여행을 한 번에' },
+        ['ko'],
+      );
+      expect(found).not.toContain('여행을 번에');
+      expect(found).not.toContain('예매와 여행을 번에');
+    });
+
+    it('never joins the words around a function word of a latin listing', () => {
+      expect(texts({ title: 'Juegos de Trivia' }, ['es'])).toEqual([
+        'juegos',
+        'trivia',
+      ]);
+    });
+
     it('keeps the words of a spanish google play title and short description', () => {
       expect(
         extractCandidates(
@@ -84,20 +109,10 @@ describe('extractCandidates', () => {
           ['es'],
         ),
       ).toEqual([
-        { text: 'juegos trivia', source: 'TITLE', weight: 3 },
         { text: 'preguntados', source: 'TITLE', weight: 3 },
         { text: 'juegos', source: 'TITLE', weight: 3 },
         { text: 'trivia', source: 'TITLE', weight: 3 },
-        { text: 'juegos aumentar iq', source: 'DESCRIPTION', weight: 1 },
-        { text: 'quiz preguntas gratis', source: 'DESCRIPTION', weight: 1 },
-        { text: 'preguntas gratis amigos', source: 'DESCRIPTION', weight: 1 },
-        { text: 'gratis amigos familia', source: 'DESCRIPTION', weight: 1 },
-        { text: 'juegos aumentar', source: 'DESCRIPTION', weight: 1 },
-        { text: 'aumentar iq', source: 'DESCRIPTION', weight: 1 },
-        { text: 'quiz preguntas', source: 'DESCRIPTION', weight: 1 },
         { text: 'preguntas gratis', source: 'DESCRIPTION', weight: 1 },
-        { text: 'gratis amigos', source: 'DESCRIPTION', weight: 1 },
-        { text: 'amigos familia', source: 'DESCRIPTION', weight: 1 },
         { text: 'aumentar', source: 'DESCRIPTION', weight: 1 },
         { text: 'iq', source: 'DESCRIPTION', weight: 1 },
         { text: 'quiz', source: 'DESCRIPTION', weight: 1 },
@@ -127,7 +142,7 @@ describe('extractCandidates', () => {
           summary: 'Em 10 minutos pra sobreviver',
         },
         gone: ['em', 'pra'],
-        kept: ['minutos', 'sobreviver', 'fire naruto shippuden'],
+        kept: ['minutos', 'sobreviver', 'naruto shippuden'],
       },
       {
         name: 'Candy Crush Saga, google play se',
@@ -172,14 +187,14 @@ describe('extractCandidates', () => {
         languages: ['fr'],
         input: { title: 'Pinterest', summary: 'La destination de vos idées' },
         gone: ['la', 'de', 'vos'],
-        kept: ['destination idées', 'destination', 'idées'],
+        kept: ['destination', 'idées'],
       },
       {
         name: 'Wikipedia, google play at',
         languages: ['de'],
         input: { title: 'Wikipedia', summary: 'Wikipedia für Android' },
         gone: ['für'],
-        kept: ['wikipedia', 'wikipedia android'],
+        kept: ['wikipedia', 'android'],
       },
       {
         name: 'SBB Mobile, google play ch',
@@ -196,7 +211,7 @@ describe('extractCandidates', () => {
         languages: ['pl'],
         input: { title: 'Booksy dla Klientów' },
         gone: ['dla'],
-        kept: ['booksy klientów', 'booksy', 'klientów'],
+        kept: ['booksy', 'klientów'],
       },
       {
         name: 'Nequi, google play co',
@@ -206,7 +221,7 @@ describe('extractCandidates', () => {
           summary: 'Te damos la bienvenida a un nuevo banco',
         },
         gone: ['te', 'la', 'un'],
-        kept: ['damos bienvenida', 'nuevo', 'banco'],
+        kept: ['damos', 'bienvenida', 'nuevo', 'banco'],
       },
       {
         name: 'BBVA México, app store mx',
@@ -216,7 +231,7 @@ describe('extractCandidates', () => {
           subtitle: 'Tus finanzas desde el móvil',
         },
         gone: ['tus', 'desde', 'el'],
-        kept: ['bbva méxico', 'finanzas móvil', 'finanzas', 'móvil'],
+        kept: ['bbva méxico', 'finanzas', 'móvil'],
       },
       {
         name: 'Crave, app store ca',
@@ -230,7 +245,7 @@ describe('extractCandidates', () => {
         languages: ['da'],
         input: { title: 'DRTV', subtitle: 'Programmer og kanaler' },
         gone: ['og'],
-        kept: ['drtv', 'programmer kanaler', 'programmer', 'kanaler'],
+        kept: ['drtv', 'programmer', 'kanaler'],
       },
       {
         name: 'Mi Argentina, app store ar',
@@ -240,7 +255,7 @@ describe('extractCandidates', () => {
           subtitle: 'Documentos digital del ciudadano',
         },
         gone: ['del'],
-        kept: ['mi argentina', 'documentos digital ciudadano', 'ciudadano'],
+        kept: ['mi argentina', 'documentos digital', 'ciudadano'],
       },
       {
         name: 'IO, app store it',
@@ -264,7 +279,7 @@ describe('extractCandidates', () => {
           subtitle: "Previsioni dell'Italia e sull'Europa",
         },
         gone: ['dell', 'sull'],
-        kept: ['meteo', 'previsioni italia europa'],
+        kept: ['meteo', 'previsioni', 'italia', 'europa'],
       },
       {
         name: 'Trendyol, turkish storefront',
@@ -274,7 +289,7 @@ describe('extractCandidates', () => {
           summary: 'Alışverişin en kolay ve güvenli yolu',
         },
         gone: ['en', 've'],
-        kept: ['trendyol', 'kolay güvenli yolu', 'alışverişin'],
+        kept: ['trendyol', 'güvenli yolu', 'alışverişin'],
       },
       {
         name: 'Tokopedia, indonesian storefront',
@@ -284,7 +299,7 @@ describe('extractCandidates', () => {
           summary: 'Belanja online untuk semua kebutuhan dan promo',
         },
         gone: ['untuk', 'semua', 'dan'],
-        kept: ['tokopedia', 'belanja online', 'kebutuhan promo'],
+        kept: ['tokopedia', 'belanja online', 'kebutuhan', 'promo'],
       },
       {
         name: 'eMAG, romanian storefront',
@@ -294,7 +309,7 @@ describe('extractCandidates', () => {
           summary: 'Cumpărături online pentru toată familia și casa',
         },
         gone: ['pentru', 'și'],
-        kept: ['emag', 'cumpărături online', 'toată familia casa'],
+        kept: ['emag', 'cumpărături online', 'toată familia', 'casa'],
       },
       {
         name: 'Mapy, czech storefront',
@@ -304,7 +319,7 @@ describe('extractCandidates', () => {
           summary: 'Plánování cesty při jízdě na kole',
         },
         gone: ['při', 'na'],
-        kept: ['mapy', 'plánování cesty', 'jízdě kole'],
+        kept: ['mapy', 'plánování cesty', 'jízdě', 'kole'],
       },
     ])('$name', ({ input, languages, gone, kept }) => {
       const found = texts(input, languages);
@@ -322,13 +337,7 @@ describe('extractCandidates', () => {
           },
           ['es'],
         ),
-      ).toEqual([
-        'starve',
-        'juegos supervivencia',
-        'juegos',
-        'supervivencia',
-        'fun',
-      ]);
+      ).toEqual(['starve', 'juegos', 'supervivencia', 'fun']);
     });
 
     it('applies the function words of a language only to the markets that read it', () => {
@@ -351,7 +360,7 @@ describe('extractCandidates', () => {
           'fr',
           'it',
         ]),
-      ).toEqual(['billets zürich', 'billets', 'zürich', 'treno']);
+      ).toEqual(['billets', 'zürich', 'treno']);
     });
 
     it('keeps english stopwords in every market', () => {
@@ -359,7 +368,6 @@ describe('extractCandidates', () => {
         texts({ title: 'Habit Tracker for Kids' }, []),
       );
       expect(texts({ title: 'Juegos for Kids' }, ['es'])).toEqual([
-        'juegos kids',
         'juegos',
         'kids',
       ]);
@@ -408,43 +416,16 @@ describe('extractCandidates', () => {
         'russian',
         'Яндекс Карты и навигация для водителей',
         ['ru'],
-        [
-          'яндекс карты навигация',
-          'карты навигация водителей',
-          'яндекс карты',
-          'карты навигация',
-          'навигация водителей',
-          'яндекс',
-          'карты',
-          'навигация',
-          'водителей',
-        ],
+        ['яндекс карты', 'яндекс', 'карты', 'навигация', 'водителей'],
       ],
       [
         'ukrainian',
         'Планувальник для завдань та справ',
         ['uk'],
-        [
-          'планувальник завдань справ',
-          'планувальник завдань',
-          'завдань справ',
-          'планувальник',
-          'завдань',
-          'справ',
-        ],
+        ['планувальник', 'завдань', 'справ'],
       ],
-      [
-        'korean',
-        '카카오톡 그리고 메신저',
-        ['ko'],
-        ['카카오톡 메신저', '카카오톡', '메신저'],
-      ],
-      [
-        'arabic',
-        'مطاعم حول المدينة',
-        ['ar'],
-        ['مطاعم المدينة', 'مطاعم', 'المدينة'],
-      ],
+      ['korean', '카카오톡 그리고 메신저', ['ko'], ['카카오톡', '메신저']],
+      ['arabic', 'مطاعم حول المدينة', ['ar'], ['مطاعم', 'المدينة']],
     ])(
       'skips the function words of a %s storefront',
       (_, title, languages, expected) => {
@@ -920,9 +901,6 @@ describe('extractCandidates', () => {
 
     it('drops arabic function words and a function word after the conjunction', () => {
       expect(texts({ title: 'الطعام في المطار ومن البيت' })).toEqual([
-        'الطعام المطار البيت',
-        'الطعام المطار',
-        'المطار البيت',
         'الطعام',
         'المطار',
         'البيت',
@@ -1070,14 +1048,13 @@ describe('extractCandidates', () => {
         { text: 'make', source: 'TITLE', weight: 3 },
         { text: 'drama', source: 'TITLE', weight: 3 },
         { text: 'mad', source: 'TITLE', weight: 3 },
-        { text: 'rpg waiting', source: 'SUBTITLE', weight: 2 },
         { text: 'rpg', source: 'SUBTITLE', weight: 2 },
         { text: 'waiting', source: 'SUBTITLE', weight: 2 },
       ]);
     });
 
     it.each([
-      ['RPG you\u2019ve been waiting for!', ['rpg waiting', 'rpg', 'waiting']],
+      ['RPG you\u2019ve been waiting for!', ['rpg', 'waiting']],
       ["It's Time", ['time']],
       ["WE'RE HIRING", ['hiring']],
       ["we'll see, I'm in, she'd know", ['see', 'know']],
@@ -1085,10 +1062,10 @@ describe('extractCandidates', () => {
       ['Can\u2019t Stop', ['stop']],
       ["Kid's Games", ['kid games', 'kid', 'games']],
       ["Auto's Dutch", ['auto dutch', 'auto', 'dutch']],
-      ["Rock 'n' Roll", ['rock roll', 'rock', 'roll']],
+      ["Rock 'n' Roll", ['rock', 'roll']],
       ["Dunkin' Donuts", ['dunkin donuts', 'dunkin', 'donuts']],
       ["L'Atelier Café", ['atelier café', 'atelier', 'café']],
-      ['RPG you\u00B4ve been waiting for!', ['rpg waiting', 'rpg', 'waiting']],
+      ['RPG you\u00B4ve been waiting for!', ['rpg', 'waiting']],
       ['Kid\u02BCs Games', ['kid games', 'kid', 'games']],
     ])(
       'reads the contraction in %s as the word it contracts',
@@ -1110,7 +1087,6 @@ describe('extractCandidates', () => {
         { text: 'zinio', source: 'TITLE', weight: 3 },
         { text: 'magazine', source: 'TITLE', weight: 3 },
         { text: 'newsstand', source: 'TITLE', weight: 3 },
-        { text: 'magazines one', source: 'SUBTITLE', weight: 2 },
         { text: 'magazines', source: 'SUBTITLE', weight: 2 },
         { text: 'one', source: 'SUBTITLE', weight: 2 },
       ]);

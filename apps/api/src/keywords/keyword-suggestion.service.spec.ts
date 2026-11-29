@@ -238,7 +238,13 @@ describe('KeywordSuggestionService.suggest in a spanish market', () => {
     const suggestions = await service.suggest('app1', 'metadata', 30);
 
     expect(suggestions.map(({ text }) => text)).toEqual(
-      expect.arrayContaining(['juegos trivia', 'quiz preguntas amigos']),
+      expect.arrayContaining([
+        'juegos',
+        'trivia',
+        'quiz',
+        'preguntas',
+        'amigos',
+      ]),
     );
     expect(
       wordsOf(suggestions).filter((word) => ['de', 'para'].includes(word)),
@@ -250,7 +256,7 @@ describe('KeywordSuggestionService.suggest in a spanish market', () => {
 
     const suggestions = await service.suggest('app1', 'competitors', 30);
 
-    expect(suggestions.find(({ text }) => text === 'finanzas móvil')).toEqual(
+    expect(suggestions.find(({ text }) => text === 'finanzas')).toEqual(
       expect.objectContaining({ usedByCount: 2 }),
     );
     expect(
