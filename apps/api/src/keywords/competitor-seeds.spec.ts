@@ -166,6 +166,12 @@ describe('competitorSeeds', () => {
     expect(seeds.filter((seed) => seed.split(' ').includes('yle'))).toEqual([]);
   });
 
+  it('never joins two spaceless runs into a seed across their space', () => {
+    expect(
+      seedTexts([listing({ title: '東京 旅行予約アプリ', languages: ['ja'] })]),
+    ).not.toContain('東京 旅行予約アプリ');
+  });
+
   it('seeds a spanish title around its function word', () => {
     expect(
       seedTexts([listing({ title: 'Juegos de Trivia', languages: ['es'] })]),

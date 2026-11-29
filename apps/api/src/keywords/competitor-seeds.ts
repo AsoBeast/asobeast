@@ -17,6 +17,7 @@ import {
   usableIn,
 } from './extraction';
 import { seedSources } from './listing-seed';
+import { wordGroups } from './word-groups';
 
 export const COMPETITOR_SEED_LIMIT = 5;
 export const COMPETITOR_SEARCH_MAX_WORDS = 4;
@@ -82,7 +83,9 @@ const innerPhrasesOf = (
   isUsable: TokenTest,
 ): string[] =>
   phraseSegments(text, languages).flatMap((segment) =>
-    windowsOf(tokenize(segment), isUsable),
+    wordGroups(segment)
+      .filter(({ joiner }) => joiner === ' ')
+      .flatMap(({ tokens }) => windowsOf(tokens, isUsable)),
   );
 
 function phrasesOf(listing: CompetitorListing, store: Store): Set<string> {
