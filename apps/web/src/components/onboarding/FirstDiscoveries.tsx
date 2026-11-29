@@ -13,6 +13,7 @@ import { discoveriesHref } from "@/lib/keyword-discoveries";
 import { keywordDiscoveriesOptions } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { firstDiscoveries } from "./first-discoveries";
+import { QuotedKeywordRow } from "./QuotedKeywordRow";
 
 export function FirstDiscoveries({
   id,
@@ -51,12 +52,12 @@ export function FirstDiscoveries({
           <p className="text-dense">{summary.headline}</p>
           <ul aria-labelledby={headingId} className="flex flex-col gap-1">
             {summary.rows.map((row) => (
-              <li
+              <QuotedKeywordRow
                 key={row.keywordId}
-                className="numeric text-dense text-muted-foreground wrap-anywhere"
-              >
-                {`“${row.text}” · ${row.rank}`}
-              </li>
+                text={row.text}
+                tail={row.rank}
+                className="wrap-anywhere"
+              />
             ))}
           </ul>
           <Link

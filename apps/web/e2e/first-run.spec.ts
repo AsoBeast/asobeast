@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
 import {
   APP_1_DETAIL,
+  APP_NEW_KEYWORDS,
   FIRST_RUN_MID,
   FIRST_RUN_UNSCHEDULED,
 } from "./fixtures.mts";
@@ -41,6 +42,35 @@ test("a mid run app lists its first positions", async ({ page }) => {
   await expect(
     page.getByRole("link", { name: "See every position" }),
   ).toHaveAttribute("href", `/apps/${MID_RUN_APP}/rankings`);
+});
+
+test("a right to left keyword keeps its place in the first positions row", async ({
+  page,
+}) => {
+  const hebrew = {
+    ...APP_NEW_KEYWORDS[0],
+    keywordId: "kw-new-he",
+    text: "בנק",
+    latestPosition: 1,
+  };
+  await page.route(
+    `**/api/backend/apps/${MID_RUN_APP}/keywords?country=us`,
+    (route) => route.fulfill({ json: [hebrew, ...APP_NEW_KEYWORDS] }),
+  );
+  await page.goto(`/apps/${MID_RUN_APP}`);
+
+  const row = page
+    .getByRole("list", { name: "First positions" })
+    .getByRole("listitem")
+    .filter({ hasText: "בנק" });
+  await expect(row).toHaveText("“בנק” · #1");
+  const word = row.locator("bdi");
+  await expect(word).toHaveText("בנק");
+  const tail = row.locator("span").last();
+  await expect(tail).toHaveText("” · #1");
+  const wordBox = await word.boundingBox();
+  const tailBox = await tail.boundingBox();
+  expect(wordBox!.x + wordBox!.width).toBeLessThanOrEqual(tailBox!.x + 1);
 });
 
 test("first positions that fail to load offer a retry", async ({ page }) => {
