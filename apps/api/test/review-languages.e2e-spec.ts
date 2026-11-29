@@ -7,7 +7,10 @@ import { App } from 'supertest/types';
 import { MailerService } from '../src/alerts/mailer.service';
 import { AppModule } from '../src/app.module';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
-import { ReviewsService } from '../src/reviews/reviews.service';
+import {
+  NEW_LANGUAGE_REVIEW_PAGES,
+  ReviewsService,
+} from '../src/reviews/reviews.service';
 import { googlePlayReviewLanguages } from '../src/store-providers/play-review-languages';
 import { StoreProviderRegistry } from '../src/store-providers/store-provider.registry';
 import { ReviewResult } from '../src/store-providers/types';
@@ -27,11 +30,11 @@ const review = (reviewId: string, daysAgo: number): ReviewResult => ({
   updatedAt: new Date(Date.now() - daysAgo * DAY_MS),
 });
 
-const BY_LANGUAGE: Record<string, ReviewResult[]> = {
+const reviewsByLanguage = (): Record<string, ReviewResult[]> => ({
   en: [review('en-old', 2)],
   nl: [review('nl-1', 0), review('nl-2', 1), review('nl-3', 1)],
   fr: [review('fr-1', 0), review('fr-2', 1)],
-};
+});
 
 describe('review languages new to an app (e2e)', () => {
   jest.setTimeout(45_000);
@@ -39,7 +42,8 @@ describe('review languages new to an app (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaClient;
   let appId: string;
-  let asked: (readonly string[])[];
+  let asked: [number, readonly string[]][];
+  let byLanguage: Record<string, ReviewResult[]>;
 
   const sync = () =>
     asWorkspace(app, () =>
@@ -93,7 +97,7 @@ describe('review languages new to an app (e2e)', () => {
         reviewId: 'en-old',
         score: 1,
         text: 'review en-old',
-        reviewedAt: BY_LANGUAGE.en[0].updatedAt,
+        reviewedAt: new Date(Date.now() - 2 * DAY_MS),
       },
     });
     await prisma.webhook.create({
@@ -104,17 +108,18 @@ describe('review languages new to an app (e2e)', () => {
       },
     });
     asked = [];
+    byLanguage = reviewsByLanguage();
     jest.spyOn(app.get(StoreProviderRegistry), 'get').mockReturnValue({
       store: Store.GOOGLE_PLAY,
       reviews: (
         _id: string,
         country: string,
-        _pages: number,
+        pages: number,
         languages: readonly string[] = googlePlayReviewLanguages(country),
       ) => {
-        asked.push(languages);
+        asked.push([pages, languages]);
         return Promise.resolve(
-          languages.flatMap((language) => BY_LANGUAGE[language] ?? []),
+          languages.flatMap((language) => byLanguage[language] ?? []),
         );
       },
     } as unknown as ReturnType<StoreProviderRegistry['get']>);
@@ -129,6 +134,10 @@ describe('review languages new to an app (e2e)', () => {
   it('stores the reviews of a newly read language without alerting on them', async () => {
     await sync();
 
+    expect(asked).toEqual([
+      [NEW_LANGUAGE_REVIEW_PAGES, ['nl', 'fr']],
+      [1, ['en', 'nl', 'fr']],
+    ]);
     expect(await prisma.review.count({ where: { appId } })).toBe(6);
     expect(await prisma.alertEvent.count()).toBe(0);
     expect(
@@ -143,16 +152,14 @@ describe('review languages new to an app (e2e)', () => {
 
   it('alerts on a review that arrives after the languages were synced', async () => {
     await sync();
-    BY_LANGUAGE.fr = [...BY_LANGUAGE.fr, review('fr-new', 0)];
+    byLanguage.fr = [...byLanguage.fr, review('fr-new', 0)];
+    asked = [];
 
     await sync();
 
-    expect(asked.at(-1)).toEqual(['en', 'nl', 'fr']);
+    expect(asked).toEqual([[1, ['en', 'nl', 'fr']]]);
     expect(
       await prisma.alertEvent.count({ where: { event: 'review.new' } }),
     ).toBe(1);
-    BY_LANGUAGE.fr = BY_LANGUAGE.fr.filter(
-      (item) => item.reviewId !== 'fr-new',
-    );
   });
 });
