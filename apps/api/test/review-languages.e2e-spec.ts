@@ -162,5 +162,11 @@ describe('review languages new to an app (e2e)', () => {
     expect(
       await prisma.alertEvent.count({ where: { event: 'review.new' } }),
     ).toBe(1);
+    expect(
+      await prisma.alertEvent.count({ where: { event: 'review.negative' } }),
+    ).toBe(1);
+    expect(
+      await prisma.alertEvent.count({ where: { event: 'review.spike' } }),
+    ).toBe(0);
   });
 });
