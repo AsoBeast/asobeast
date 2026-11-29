@@ -124,6 +124,16 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "An App Store app nobody has rated yet used to show a rating of 0.0, graded poor, and failed the rating check of the audit. It now shows no rating, like a Google Play app without ratings. An Apple Arcade game no longer shows as Free after its next refresh.",
       },
       {
+        kind: "fixed",
+        title: "A missing app names its country",
+        text: "When you track a competitor or import an app that the store does not sell in your home country, the message now names that country, such as Pakistan. A competitor suggested from another country is added in your home country, so it can be missing there.",
+      },
+      {
+        kind: "fixed",
+        title: "Right to left keywords read correctly",
+        text: "A keyword written right to left, such as Hebrew or Arabic, used to show with its quotation marks and position the wrong way round in the first positions and first results of a new app. It now keeps its place in the line. A rank check also searches once more when the App Store briefly leaves out an app it ranked the day before.",
+      },
+      {
         kind: "new",
         title: "Languages still on their way",
         text: "When the store is too slow to answer some of an app's languages, the App Store localizations section of the metadata page now says more may be on their way and adds any the app ships on its own once they arrive.",
