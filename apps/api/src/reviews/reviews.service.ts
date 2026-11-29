@@ -238,9 +238,7 @@ export class ReviewsService {
     );
     const fetched = new Map<string, ReviewResult>();
     for (const review of reviews) {
-      if (!fetched.has(review.reviewId)) {
-        fetched.set(review.reviewId, review);
-      }
+      if (!fetched.has(review.reviewId)) fetched.set(review.reviewId, review);
     }
     return fetched;
   }

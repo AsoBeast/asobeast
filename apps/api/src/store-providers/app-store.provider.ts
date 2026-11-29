@@ -163,16 +163,11 @@ export class AppStoreProvider implements StoreProvider {
     country: string,
     pages: number,
   ): Promise<ReviewResult[]> {
-    const lastPage = reviewPagesWithin(pages);
+    const id = Number(storeAppId);
     const reviews: ReviewResult[] = [];
-    for (let page = 1; page <= lastPage; page++) {
+    for (let page = 1; page <= reviewPagesWithin(pages); page++) {
       const results = await this.withRetry('reviews', (deadline) =>
-        this.lib.reviews({
-          id: Number(storeAppId),
-          country,
-          page,
-          ...deadline,
-        }),
+        this.lib.reviews({ id, country, page, ...deadline }),
       );
       reviews.push(...results.map((item) => this.toReviewResult(item)));
     }
