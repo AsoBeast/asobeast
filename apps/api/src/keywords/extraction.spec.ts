@@ -92,6 +92,21 @@ describe('extractCandidates', () => {
       expect(found).not.toContain('번에');
     });
 
+    it('drops a web address and never joins the words around it', () => {
+      const found = texts(
+        { title: 'e-Devlet', subtitle: 'Kapılar www.turkiye.gov.tr Türkiye' },
+        ['tr'],
+      );
+      expect(
+        found.filter((text) =>
+          text
+            .split(' ')
+            .some((word) => ['www', 'gov', 'tr', 'turkiye'].includes(word)),
+        ),
+      ).toEqual([]);
+      expect(found).not.toContain('kapılar türkiye');
+    });
+
     it('never joins the words around a function word of a latin listing', () => {
       expect(texts({ title: 'Juegos de Trivia' }, ['es'])).toEqual([
         'juegos',

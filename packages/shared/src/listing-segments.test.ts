@@ -21,6 +21,30 @@ describe('listingSegments', () => {
     ]);
   });
 
+  it('drops a web address and ends the segment where it stood', () => {
+    const segments = listingSegments('Kapılar www.turkiye.gov.tr Türkiye');
+
+    expect(segments.filter((segment) => /www|gov/u.test(segment))).toEqual([]);
+    expect(
+      segments.filter(
+        (segment) => segment.includes('Kapılar') && segment.includes('Türkiye'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('drops an address that starts with its scheme', () => {
+    expect(
+      listingSegments('see https://example.org/a?b=1 now').filter((segment) =>
+        /example|org/u.test(segment),
+      ),
+    ).toEqual([]);
+  });
+
+  it('keeps a brand written as a domain', () => {
+    expect(listingSegments('NU.nl')).toEqual(['NU', 'nl']);
+    expect(listingSegments('Booking.com')).toEqual(['Booking', 'com']);
+  });
+
   it('keeps a plain sentence whole', () => {
     expect(listingSegments('Habit tracker for focus')).toEqual([
       'Habit tracker for focus',

@@ -11,6 +11,9 @@ const CONTRACTION_SUFFIX = new RegExp(
   String.raw`(?<=\p{L})${APOSTROPHE}(?:ll|re|ve|[sdm])${WORD_END}`,
   'giu',
 );
+
+export const WEB_ADDRESS = /(?:https?:\/\/|www\.)\S+/giu;
+
 const UNIT = String.raw`(?:${LATIN_OR_DIGIT}{1,3}(?!${LATIN_OR_DIGIT}))?`;
 
 const SEGMENT_SEPARATORS = new RegExp(
@@ -18,8 +21,11 @@ const SEGMENT_SEPARATORS = new RegExp(
   'u',
 );
 
-const withoutContractions = (text: string): string =>
-  text.replace(NEGATED_AUXILIARY, ' ').replace(CONTRACTION_SUFFIX, '');
+const withoutNoise = (text: string): string =>
+  text
+    .replace(WEB_ADDRESS, '.')
+    .replace(NEGATED_AUXILIARY, ' ')
+    .replace(CONTRACTION_SUFFIX, '');
 
 export const listingSegments = (text: string): string[] =>
-  withoutContractions(text).split(SEGMENT_SEPARATORS);
+  withoutNoise(text).split(SEGMENT_SEPARATORS);
