@@ -37,7 +37,11 @@ const MIN_TOKEN_LENGTH = 2;
 export const MAX_NGRAM = 3;
 const MAX_CANDIDATES = 60;
 const SPACELESS_PHRASE_MAX_WIDTH = 20;
-const SUFFIX_AFTER_APOSTROPHE = /(?<=\p{L})['\u2019\u02BC\u00B4\uFF07]\p{L}+/u;
+const APOSTROPHE = String.raw`['\u2019\u02BC\u00B4\uFF07]`;
+const SUFFIX_AFTER_APOSTROPHE = new RegExp(
+  String.raw`(?<=\p{L})${APOSTROPHE}\p{Ll}+|(?<=\p{Lu}{2})${APOSTROPHE}\p{Lu}+`,
+  'u',
+);
 const SUFFIX_LANGUAGE = 'tr';
 
 const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });

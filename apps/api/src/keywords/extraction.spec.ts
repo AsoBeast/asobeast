@@ -118,6 +118,19 @@ describe('extractCandidates', () => {
       ]);
     });
 
+    it('keeps a name with an apostrophe and cuts an upper case suffix in a turkish listing', () => {
+      expect(texts({ title: "O'Brien Radyo" }, ['tr'])).toContain(
+        'brien radyo',
+      );
+      expect(texts({ title: "D'Angelo Pizza" }, ['tr'])).toContain(
+        'angelo pizza',
+      );
+      expect(texts({ title: "TÜRKİYE'DEN KAHVE" }, ['tr'])).toEqual([
+        'türkiye',
+        'kahve',
+      ]);
+    });
+
     it('keeps the apostrophe rules of other languages', () => {
       expect(texts({ title: "Qur'an Jadwal" }, ['id'])).toEqual([
         'qur',
