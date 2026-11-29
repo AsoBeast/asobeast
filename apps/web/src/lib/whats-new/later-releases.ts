@@ -125,6 +125,21 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "fixed",
+        title: "A missing app names its country",
+        text: "When you track a competitor or import an app that the store does not sell in your home country, the message now names that country, such as Pakistan. A competitor suggested from another country is added in your home country, so it can be missing there.",
+      },
+      {
+        kind: "fixed",
+        title: "Right to left keywords read correctly",
+        text: "A keyword written right to left, such as Hebrew or Arabic, used to show with its quotation marks and position the wrong way round in the first positions and first results of a new app. It now keeps its place in the line.",
+      },
+      {
+        kind: "fixed",
+        title: "A passing gap in App Store results is not a drop",
+        text: "The App Store search sometimes answers a shorter list for the same search. When it leaves out an app you track that ranked in the top 100 the day before, the rank check now searches once more and keeps the second answer when it leaves out fewer of those apps, so most passing gaps no longer show as a fall.",
+      },
+      {
+        kind: "fixed",
         title: "Keywords stop at a sentence end",
         text: "Keywords picked from your listing no longer run across an exclamation mark, a question mark, a semicolon, a bullet, a middle dot or a dash between spaces, so daire sat! Türkiye in a Turkish listing gives sat and türkiye, never sat türkiye. A hyphen inside a word such as Wi-Fi still keeps the word together. Keywords tracked before stay until you remove them.",
       },

@@ -288,6 +288,17 @@ describe('AllExceptionsFilter', () => {
     expect(envelope.message).toBe('The App Store has no app 904237743.');
   });
 
+  it('names the storefront where the store has no such app', () => {
+    const { status, envelope } = capture(
+      new StoreAppNotFoundError(Store.APP_STORE, '1193357041', 'pk'),
+    );
+
+    expect(status).toBe(HttpStatus.NOT_FOUND);
+    expect(envelope.message).toBe(
+      'The App Store has no app 1193357041 in Pakistan.',
+    );
+  });
+
   it('keeps the underlying message for the operator', () => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
 

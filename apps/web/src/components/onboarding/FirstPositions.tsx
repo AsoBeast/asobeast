@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { keywordsOptions } from "@/lib/queries";
 import { firstPositions, positionLabel } from "./first-positions";
+import { QuotedKeywordRow } from "./QuotedKeywordRow";
 
 function FirstPositionsBody({
   id,
@@ -44,12 +45,11 @@ function FirstPositionsBody({
         <>
           <ul aria-labelledby={headingId} className="flex flex-col gap-1">
             {summary.rows.map((row) => (
-              <li
+              <QuotedKeywordRow
                 key={row.keywordId}
-                className="numeric text-dense text-muted-foreground"
-              >
-                {`“${row.text}” · ${positionLabel(row)}`}
-              </li>
+                text={row.text}
+                tail={positionLabel(row)}
+              />
             ))}
           </ul>
           <Button asChild variant="link" className="h-auto w-fit px-0">

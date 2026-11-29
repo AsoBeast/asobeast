@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page } from "@playwright/test";
+import type { KeywordDiscoveryList } from "@asobeast/shared";
 import {
   DISCOVERY_NONE_COOKIE,
   DISCOVERY_PENDING_COOKIE,
@@ -716,6 +717,41 @@ test.describe("the first discoveries inside the keywords step", () => {
     await expect(
       results.getByRole("link", { name: "See all discoveries" }),
     ).toHaveAttribute("href", "/apps/app-1/keywords?tab=discovered&country=us");
+  });
+
+  test("keeps a right to left discovery in place in its row", async ({
+    page,
+  }) => {
+    await page.route(
+      (url) => url.pathname === "/api/backend/apps/app-1/keyword-discoveries",
+      async (route) => {
+        const response = await route.fetch();
+        const list = (await response.json()) as KeywordDiscoveryList;
+        const hebrew = {
+          ...list.items[0],
+          keywordId: "kw-discovered-he",
+          text: "בנק",
+          position: 1,
+        };
+        await route.fulfill({
+          response,
+          json: { ...list, items: [hebrew, ...list.items] },
+        });
+      },
+    );
+    await startSetup(page, "app-1");
+
+    const row = firstResults(page)
+      .getByRole("listitem")
+      .filter({ hasText: "בנק" });
+    await expect(row).toHaveText("“בנק” · #1");
+    const word = row.locator("bdi");
+    await expect(word).toHaveText("בנק");
+    const tail = row.locator("span").last();
+    await expect(tail).toHaveText("” · #1");
+    const wordBox = await word.boundingBox();
+    const tailBox = await tail.boundingBox();
+    expect(wordBox!.x + wordBox!.width).toBeLessThanOrEqual(tailBox!.x + 1);
   });
 
   test("says the first discoveries are being collected", async ({

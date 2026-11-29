@@ -966,6 +966,37 @@ describe('AppsController (e2e)', () => {
     });
   });
 
+  it('names the home storefront when a competitor is not sold there', async () => {
+    const primary = (
+      await api
+        .post('/apps')
+        .send({ url: 'https://apps.apple.com/pk/app/fixture/id1234567890' })
+        .expect(201)
+    ).body as AppDetail;
+    registry.getAppCalls = [];
+    registry.failWith = new StoreAppNotFoundError(
+      Store.APP_STORE,
+      '1193357041',
+      'pk',
+    );
+    const before = await prisma.app.count();
+
+    const response = await api
+      .post(`/apps/${primary.id}/competitors`)
+      .send({ url: 'https://apps.apple.com/in/app/id1193357041' })
+      .expect(404);
+
+    const body = response.body as ApiErrorEnvelope;
+    expectEnvelope(body, 404, `/apps/${primary.id}/competitors`);
+    expect(body.message).toBe(
+      'The App Store has no app 1193357041 in Pakistan.',
+    );
+    expect(registry.getAppCalls).toEqual([
+      { storeAppId: '1193357041', country: 'pk' },
+    ]);
+    expect(await prisma.app.count()).toBe(before);
+  });
+
   it('says whether the app is a competitor', async () => {
     const primary = (
       await api
