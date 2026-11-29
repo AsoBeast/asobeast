@@ -169,6 +169,7 @@ export class AppStoreProvider implements StoreProvider {
       const results = await this.withRetry('reviews', (deadline) =>
         this.lib.reviews({ id, country, page, ...deadline }),
       );
+      if (results.length === 0) break;
       reviews.push(...results.map((item) => this.toReviewResult(item)));
     }
     return reviews;

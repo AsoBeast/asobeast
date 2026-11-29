@@ -902,8 +902,37 @@ describe('AppStoreProvider', () => {
     expect(items.map((item) => item.reviewId)).toEqual(['r1', 'r2']);
   });
 
+  it('stops at the first empty feed page so the sync can ask again', async () => {
+    const reviews = jest
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([
+        {
+          id: 'r2',
+          userName: 'Bob',
+          score: 4,
+          text: 'Fine',
+          updated: '2024-05-01T00:00:00Z',
+        },
+      ]);
+    const provider = new AppStoreProvider(makeLib({ reviews }));
+
+    const items = await provider.reviews('1', 'us', 3);
+
+    expect(reviews.mock.calls).toEqual([[{ id: 1, country: 'us', page: 1 }]]);
+    expect(items).toEqual([]);
+  });
+
   it('clamps the review pages to the 1-10 range', async () => {
-    const reviews = jest.fn().mockResolvedValue([]);
+    const reviews = jest.fn().mockResolvedValue([
+      {
+        id: 'r1',
+        userName: 'Alice',
+        score: 5,
+        text: 'Love it',
+        updated: '2024-05-01T00:00:00Z',
+      },
+    ]);
     const provider = new AppStoreProvider(makeLib({ reviews }));
 
     await provider.reviews('1', 'us', 0);
