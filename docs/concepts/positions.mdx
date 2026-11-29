@@ -10,7 +10,7 @@ Positions are 1 based, so position 1 is the top result. A `null` position means 
 
 ## How is a position recorded?
 
-Each check writes one row per app, keyword and UTC date, and stores the depth that check covered alongside the position: the number of apps the store listed, at most 200. Each check also stores `resultCount`, a field whose only message is that the search listed no apps: the store's answer is asked again before a 0 is recorded, and 0 is written only when the answer stays empty. The App Store search sometimes answers a shorter list for the same search. When an app found in the top 100 on its previous check is missing, AsoBeast searches once more and keeps the answer that holds it. The extra search is rare, so the daily budget still counts one request for an App Store check.
+Each check writes one row per app, keyword and UTC date, and stores the depth that check covered alongside the position: the number of apps the store listed, at most 200. Each check also stores `resultCount`, a field whose only message is that the search listed no apps: the store's answer is asked again before a 0 is recorded, and 0 is written only when the answer stays empty. The App Store search sometimes answers a shorter list for the same search. When an app found in the top 100 the day before is missing, AsoBeast searches once more and keeps the answer that holds it. The extra search is rare, so the daily budget still counts one request for an App Store check.
 
 | Field | Meaning |
 | --- | --- |
