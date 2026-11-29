@@ -1130,6 +1130,27 @@ describe('RankingsService result counts (e2e)', () => {
     });
   });
 
+  it('searches once when the app was last found two days before', async () => {
+    const { you, keywordId } = await seed();
+    await prisma.keywordRanking.create({
+      data: {
+        appId: you,
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        keywordId,
+        date: utcMidnight(2),
+        position: 1,
+      },
+    });
+    results = Array.from({ length: 30 }, (_, index) => ({
+      storeAppId: `other-${index}`,
+      title: `App ${index}`,
+    }));
+
+    await asWorkspace(app, () => rankings.checkKeyword(keywordId));
+
+    expect(calls).toBe(1);
+  });
+
   it('returns no count for a row that predates the field', async () => {
     const { you, keywordId } = await seed();
     await rankedOn(you, DEFAULT_WORKSPACE_ID, keywordId, null);

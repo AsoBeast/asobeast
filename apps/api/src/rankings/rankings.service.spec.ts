@@ -520,15 +520,13 @@ describe('RankingsService.checkKeyword', () => {
       expect(search).toHaveBeenCalledTimes(1);
     });
 
-    it('reads the latest check of the keyword before today for every tracked app', async () => {
+    it('reads the check of the keyword the day before for every tracked app', async () => {
       const { service, trackedFindMany } = setup();
 
       await service.checkKeyword('kw1');
 
       const previousCheck = {
-        where: { keywordId: 'kw1', date: { lt: utcDayStart(FROZEN_NOW) } },
-        orderBy: { date: 'desc' },
-        take: 1,
+        where: { keywordId: 'kw1', date: PREVIOUS_DAY },
         select: { position: true },
       };
       const [[{ where, select }]] = trackedFindMany.mock.calls as [

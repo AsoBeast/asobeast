@@ -221,9 +221,7 @@ export class RankingsService {
     store: Store,
   ): Promise<TrackedApps> {
     const previousCheck = {
-      where: { keywordId, date: { lt: utcToday() } },
-      orderBy: { date: 'desc' },
-      take: 1,
+      where: { keywordId, date: new Date(utcToday().getTime() - DAY_MS) },
       select: { position: true },
     } satisfies Prisma.App$rankingsArgs;
     const tracked = await this.prisma.trackedKeyword.findMany({
