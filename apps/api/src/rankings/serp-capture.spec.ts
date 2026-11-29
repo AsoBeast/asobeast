@@ -447,6 +447,18 @@ describe('SerpCapture.search for a found app missing from one answer', () => {
     expect(search).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the first answer when the second leaves out another expected app', async () => {
+    const { capture, search } = setup();
+    search
+      .mockResolvedValueOnce(listOf('a', 'y', 'c'))
+      .mockResolvedValueOnce(listOf('a', 'x', 'c'));
+
+    const answer = await capture.search(keyword(), false, new Set(['x', 'y']));
+
+    expect(answer?.results).toEqual(listOf('a', 'y', 'c'));
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the first answer when the second comes back empty', async () => {
     const { capture, search } = setup();
     search

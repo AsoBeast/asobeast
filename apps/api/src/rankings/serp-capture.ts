@@ -166,11 +166,11 @@ export class SerpCapture {
     if (missing.length === 0) return results;
     try {
       const again = await ask();
-      const found = missing.length - missingFrom(again, missing).length;
+      const stillMissing = missingFrom(again, expected).length;
       this.logger.debug(
-        `a second search for "${keyword.text}" in ${keyword.country} listed ${found} of the ${missing.length} apps the first answer left out`,
+        `a second search for "${keyword.text}" in ${keyword.country} left out ${stillMissing} expected apps where the first left out ${missing.length}`,
       );
-      return found > 0 ? again : results;
+      return stillMissing < missing.length ? again : results;
     } catch (error) {
       this.logger.warn(
         `a second search for "${keyword.text}" in ${keyword.country} failed, so the first answer stands: ${error instanceof Error ? error.message : String(error)}`,
