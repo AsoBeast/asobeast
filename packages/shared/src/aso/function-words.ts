@@ -83,7 +83,7 @@ export const FUNCTION_WORDS: WordLists = {
     quello quella quelli quelle sono sei siamo siete hanno hai abbiamo
     essere avere molto tutto tutti tutta tutte ogni altro altra altri altre
     perché dove quale quanto quanti quanta quante si ha avete li nostri nostre
-    vostri vostre dell nell sull dall quell
+    vostri vostre dell nell sull dall quell ciò
   `),
   nl: words(`
     de het een en van in op aan met voor te dat die dit deze er maar om bij
@@ -129,7 +129,7 @@ export const FUNCTION_WORDS: WordLists = {
     kuka mitä missä miten kuinka kanssa ilman kautta yli alla päälle jälkeen
     ennen mukaan koska vaikka sitten tässä siinä sinun minun meidän kaikki
     jokainen olen olet olemme olette olisi et emme ette eivät hänen te teidän
-    heidän ne joten sillä vaan vai itse
+    heidän ne joten sillä vaan vai itse josta
   `),
   pl: words(`
     na do od po za ze przy dla bez nad przed przez między jak to że się nie
@@ -143,7 +143,7 @@ export const FUNCTION_WORDS: WordLists = {
     mają mam mamy mimo mnie może można musi nam nas natomiast nawet nic nich
     niego niej niemu nigdy nim nimi niż około ponieważ sobie tak taka taki
     takie także tam temu teraz wam was wiele więc wtedy właśnie żeby coś
-    zamiast zawsze
+    zamiast zawsze swoim swoich swojej swojego swojemu swoją swoimi
   `),
   tr: words(`
     ve ile için bir bu şu da de ki mı mu mü ne ama fakat çok daha en gibi
@@ -159,7 +159,7 @@ export const FUNCTION_WORDS: WordLists = {
     și şi sau de la în pe cu din pentru prin spre către un niște cel cea cei
     cele acest această acești aceste acel acea ce cum când unde că dacă
     dar însă nu mai foarte tot toate toți fi este sunt fost va vor au avea noi
-    voi lui lor
+    voi lui lor să te le fără ți tău tale ne vă mă se
   `),
   cs: words(`
     se si je jsou byl byla bylo být bude ale nebo či že jak když protože který
@@ -198,6 +198,7 @@ export const FUNCTION_WORDS: WordLists = {
     아주 너무 위한 위해 대한 대해 통해 통한 따라 따른 있는 있다 없는
     없다 하는 하다 한다 합니다 입니다 있습니다 없습니다 됩니다 되는 되다
     같은 같이 이미 때문 아니 아닌 않는 않고 하고 하며 하여 해서
+    내가 나를 있어요 보세요 어느 번에
   `),
   ar: union(
     ARABIC_FUNCTION_WORDS,
@@ -207,8 +208,20 @@ export const FUNCTION_WORDS: WordLists = {
       دون بدون خلال حول ضد نحو منذ لدى عندما حيث كيف لماذا متى أين اين لكن
       بل أي اي أيضا ايضا فقط كما كلما بعض هناك هنا له لها لهم لنا لك به بها
       بهم منه منها منهم فيه فيها عليه عليها إليه اليه عنه عنها معه معها
+      بك قم
     `),
   ),
+  el: words(`
+    το οι τα του της των τον την τους τις ένα μία μια ενός μιας και αλλά να θα
+    δεν μην με σε από για προς στο στη στην στον στα στους στις στου στης στων
+    ως που πως ότι αν όταν όπως είναι ήταν έχει έχουν μου σου μας σας αυτό
+    αυτή αυτός αυτά αυτές αυτοί κάθε πολύ πιο ακόμα επίσης μόνο
+  `),
+  he: words(`
+    של את על עם או גם כל זה זו זאת הוא היא הם הן אני אתה אנחנו אתם לא אם כי
+    אבל מה מי איך למה מתי איפה יש אין היה להיות עוד רק כמו בין לפני אחרי ללא
+    בלי מאוד יותר פחות לפי אל מן עד כך אשר שלי שלך שלו שלנו
+  `),
   zh: union(CHINESE_FUNCTION_WORDS, CHINESE_PARTICLES),
   th: THAI_FUNCTION_WORDS,
   ja: words(`
@@ -229,13 +242,20 @@ export const REVIEW_ONLY_FUNCTION_WORDS: WordLists = {
 
 export type TokenTest = (token: string) => boolean;
 
+const LIST_ALIASES: Readonly<Record<string, string>> = { ms: 'id' };
+
+const listLanguage = (language: string): string =>
+  Object.hasOwn(LIST_ALIASES, language) ? LIST_ALIASES[language] : language;
+
 const listsOf = (
   source: WordLists,
   languages: readonly string[],
 ): ReadonlySet<string>[] =>
-  languages.flatMap((language) =>
-    Object.hasOwn(source, language) ? [source[language]] : [],
-  );
+  languages
+    .map(listLanguage)
+    .flatMap((language) =>
+      Object.hasOwn(source, language) ? [source[language]] : [],
+    );
 
 const unconjoined = (word: string): string | null =>
   word.startsWith(ARABIC_CONJUNCTION)

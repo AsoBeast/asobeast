@@ -57,6 +57,8 @@ const LEFT_TO_THE_LISTING: Readonly<Record<string, readonly string[]>> = {
   zh: ['免费', '应用', '官方', 'go'],
   th: ['แอป', 'ฟรี', 'วันนี้', 'go'],
   ja: ['アプリ', '無料', '公式', 'ダウンロード', 'go'],
+  el: ['τράπεζα', 'καιρός', 'go'],
+  he: ['בנק', 'מזג', 'go'],
 };
 
 const NEVER_A_FUNCTION_WORD: readonly string[] = [
@@ -84,9 +86,11 @@ describe('FUNCTION_WORDS', () => {
         'cs',
         'da',
         'de',
+        'el',
         'es',
         'fi',
         'fr',
+        'he',
         'id',
         'it',
         'ja',
@@ -109,8 +113,10 @@ describe('FUNCTION_WORDS', () => {
   it.each([
     ['ru', 159],
     ['uk', 145],
-    ['ko', 59],
-    ['ar', 111],
+    ['ko', 65],
+    ['ar', 113],
+    ['el', 63],
+    ['he', 53],
     ['zh', 36],
     ['th', 35],
     ['ja', 37],
@@ -225,6 +231,38 @@ describe('functionWordTest', () => {
     const isFunctionWord = functionWordTest([language]);
 
     expect(words.filter((word) => !isFunctionWord(word))).toEqual([]);
+  });
+
+  it.each([
+    [
+      'ro',
+      ['să', 'te', 'le', 'fără', 'ți', 'tău', 'tale', 'ne', 'vă', 'mă', 'se'],
+    ],
+    [
+      'pl',
+      ['swoim', 'swoich', 'swojej', 'swojego', 'swojemu', 'swoją', 'swoimi'],
+    ],
+    ['it', ['ciò']],
+    ['fi', ['josta']],
+    ['ko', ['내가', '나를', '있어요', '보세요', '어느', '번에']],
+    ['ar', ['بك', 'قم']],
+    ['el', ['της', 'τον', 'με', 'το', 'και', 'για']],
+    ['he', ['של', 'את', 'על', 'עם', 'גם']],
+    ['ms', ['yang', 'untuk', 'dengan']],
+  ])(
+    'knows the function words a listing pass found in %s',
+    (language, words) => {
+      const isFunctionWord = functionWordTest([language]);
+
+      expect(words.filter((word) => !isFunctionWord(word))).toEqual([]);
+    },
+  );
+
+  it('reads malay through the indonesian list and keeps its words', () => {
+    expect(functionWordTest(['ms'])('makan')).toBe(false);
+    expect(functionWordTest(['ms'])('de')).toBe(false);
+    expect(functionWordTest(['id'])('yang')).toBe(true);
+    expect(Object.hasOwn(FUNCTION_WORDS, 'ms')).toBe(false);
   });
 
   it('knows nothing without a language', () => {

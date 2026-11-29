@@ -1,5 +1,5 @@
 const WIDE_SCRIPTS = String.raw`\p{Script=Han}\p{scx=Hiragana}\p{scx=Katakana}`;
-const SPACELESS_SCRIPTS = String.raw`${WIDE_SCRIPTS}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}`;
+export const SPACELESS_SCRIPTS = String.raw`${WIDE_SCRIPTS}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}`;
 const INFLECTED_STEM_SCRIPTS = String.raw`\p{Script=Cyrillic}`;
 
 export const WIDE_CHARACTER = new RegExp(`[${WIDE_SCRIPTS}]`, 'u');

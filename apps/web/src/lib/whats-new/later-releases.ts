@@ -139,6 +139,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "The App Store search sometimes answers a shorter list for the same search. When it leaves out an app that ranked in the top 100 the day before, the rank check now searches once more and keeps the answer that lists it, so a passing gap no longer shows as a fall.",
       },
       {
+        kind: "fixed",
+        title: "Keywords picked from a listing read as written",
+        text: "Keywords picked from your listing never join the words on either side of a skipped word, so a Korean subtitle no longer gives phrases it does not hold. Common words in Romanian, Polish, Italian, Finnish, Korean, Arabic, Greek, Hebrew and Malay are skipped, web addresses are no longer split into words, and a Turkish suffix after an apostrophe is dropped. Keywords tracked before stay until you remove them.",
+      },
+      {
         kind: "new",
         title: "Languages still on their way",
         text: "When the store is too slow to answer some of an app's languages, the App Store localizations section of the metadata page now says more may be on their way and adds any the app ships on its own once they arrive.",
