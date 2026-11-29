@@ -89,6 +89,15 @@ describe("latestAverage", () => {
     expect(latestAverage([])).toBeNull();
   });
 
+  it("keeps a newer average whose day read no count", () => {
+    expect(
+      latestAverage([
+        { date: "2026-11-10", ratingAvg: null, ratingCount: 0 },
+        { date: "2026-11-11", ratingAvg: 4.5, ratingCount: null },
+      ]),
+    ).toBe(4.5);
+  });
+
   it("reads no average once the newest count is zero", () => {
     expect(
       latestAverage([

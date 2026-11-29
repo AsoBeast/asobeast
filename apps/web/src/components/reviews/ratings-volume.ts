@@ -29,8 +29,12 @@ export function latestRatingCount(
 }
 
 export function latestAverage(points: readonly RatingsPoint[]): number | null {
-  if (latestRatingCount(points) === 0) return null;
-  return ratedPoints(points).at(-1)?.ratingAvg ?? null;
+  const rated = ratedPoints(points).at(-1);
+  if (!rated) return null;
+  const unratedSince = points.some(
+    ({ date, ratingCount }) => ratingCount === 0 && date >= rated.date,
+  );
+  return unratedSince ? null : rated.ratingAvg;
 }
 
 export function newRatings(points: readonly RatingsPoint[]): NewRatingsPoint[] {
