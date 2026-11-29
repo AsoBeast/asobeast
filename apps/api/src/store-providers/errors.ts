@@ -143,7 +143,10 @@ export class StorePoolBusyError extends StoreRequestError {
   }
 }
 
-const REGION_NAMES = new Intl.DisplayNames(['en'], { type: 'region' });
+const REGION_NAMES = new Intl.DisplayNames(['en'], {
+  type: 'region',
+  fallback: 'none',
+});
 
 const regionName = (country: string): string => {
   try {

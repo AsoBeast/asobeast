@@ -288,11 +288,14 @@ describe('StoreAppNotFoundError', () => {
     ).toBe('Google Play has no app com.example.');
   });
 
-  it('keeps a storefront code it cannot name as it is', () => {
-    expect(
-      new StoreAppNotFoundError(Store.APP_STORE, '1', 'not a code').userMessage,
-    ).toBe('The App Store has no app 1 in not a code.');
-  });
+  it.each(['not a code', 'qz'])(
+    'keeps a storefront code it cannot name as it is (%s)',
+    (country) => {
+      expect(
+        new StoreAppNotFoundError(Store.APP_STORE, '1', country).userMessage,
+      ).toBe(`The App Store has no app 1 in ${country}.`);
+    },
+  );
 
   it('carries the storefront both providers looked in', async () => {
     jest.useFakeTimers();
