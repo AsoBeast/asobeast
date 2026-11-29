@@ -72,6 +72,17 @@ describe('listingSegments', () => {
     ).toBe(true);
   });
 
+  it('ends an address at list punctuation and keeps the words after it', () => {
+    const segments = listingSegments(
+      'https://example.org,offline,private tracking',
+    );
+
+    expect(segments.join('|')).not.toMatch(/example|org/u);
+    expect(segments.map((segment) => segment.trim())).toEqual(
+      expect.arrayContaining(['offline', 'private tracking']),
+    );
+  });
+
   it('keeps a brand written as a domain', () => {
     expect(listingSegments('NU.nl')).toEqual(['NU', 'nl']);
     expect(listingSegments('Booking.com')).toEqual(['Booking', 'com']);

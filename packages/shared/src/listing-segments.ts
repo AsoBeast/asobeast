@@ -14,7 +14,7 @@ const CONTRACTION_SUFFIX = new RegExp(
   'giu',
 );
 
-const ADDRESS_END = String.raw`)\]}>"'\u2019\u201D\u00BB`;
+const ADDRESS_END = String.raw`,;)\]}>"'\u2019\u201D\u00BB`;
 
 export const WEB_ADDRESS = new RegExp(
   String.raw`(?<!${LATIN_OR_DIGIT})(?:https?://|www\.)[^\s${SPACELESS_SCRIPTS}${ADDRESS_END}]+`,
