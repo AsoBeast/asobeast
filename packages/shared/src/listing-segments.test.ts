@@ -54,6 +54,24 @@ describe('listingSegments', () => {
     expect(listingSegments('ดูที่https://x.co/a แอป')).toEqual(['ดูที่', ' แอป']);
   });
 
+  it('ends an address at a closing bracket or quote and keeps the text after it', () => {
+    expect(
+      listingSegments('Help (https://example.org/a?b=1);offline tracking').join(
+        '|',
+      ),
+    ).not.toMatch(/example|org/u);
+    expect(
+      listingSegments('Help (https://example.org);offline tracking').some(
+        (segment) => segment.includes('offline tracking'),
+      ),
+    ).toBe(true);
+    expect(
+      listingSegments('"www.example.com" home').some((segment) =>
+        segment.includes('home'),
+      ),
+    ).toBe(true);
+  });
+
   it('keeps a brand written as a domain', () => {
     expect(listingSegments('NU.nl')).toEqual(['NU', 'nl']);
     expect(listingSegments('Booking.com')).toEqual(['Booking', 'com']);
