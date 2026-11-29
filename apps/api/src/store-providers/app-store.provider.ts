@@ -29,6 +29,7 @@ import { MissingApp, StoreAppNotFoundError, StoreRequestError } from './errors';
 import { listedInIphoneSearch } from './iphone-search';
 import { ownSubtitle } from './own-subtitle';
 import { Abortable, storeDeadline } from './store-deadline';
+import { reviewPagesWithin } from './review-pages';
 import { retryStoreCall } from './store-retry';
 import {
   ChartItem,
@@ -162,7 +163,7 @@ export class AppStoreProvider implements StoreProvider {
     country: string,
     pages: number,
   ): Promise<ReviewResult[]> {
-    const lastPage = Math.min(Math.max(pages, 1), 10);
+    const lastPage = reviewPagesWithin(pages);
     const reviews: ReviewResult[] = [];
     for (let page = 1; page <= lastPage; page++) {
       const results = await this.withRetry('reviews', (deadline) =>

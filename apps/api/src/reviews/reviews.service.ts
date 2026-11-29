@@ -24,6 +24,7 @@ import {
   settleOnLastAttempt,
 } from '../store-providers/result-plausibility';
 import { ratingHistogram } from '../store-providers/raw-facts';
+import { REVIEW_PAGES_MAX } from '../store-providers/review-pages';
 import { StoreProviderRegistry } from '../store-providers/store-provider.registry';
 import { ReviewResult, StoreProvider } from '../store-providers/types';
 import { SyncReviewsPayload } from '../jobs/jobs.types';
@@ -57,7 +58,7 @@ export interface ReviewListFilters extends ReviewScope {
   sort: ReviewSort;
 }
 
-export const NEW_LANGUAGE_REVIEW_PAGES = 10;
+export const NEW_LANGUAGE_REVIEW_PAGES = REVIEW_PAGES_MAX;
 
 interface ReviewSource {
   id: string;

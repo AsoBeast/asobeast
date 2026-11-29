@@ -9,6 +9,7 @@ import {
 import { Prisma, Store } from '@prisma/client';
 import { MissingApp, StoreAppNotFoundError, StoreRequestError } from './errors';
 import { Abortable, storeDeadline } from './store-deadline';
+import { reviewPagesWithin } from './review-pages';
 import { googlePlayLanguage } from './google-play-language';
 import { googlePlayReviewLanguages } from './play-review-languages';
 import { retryStoreCall } from './store-retry';
@@ -170,7 +171,7 @@ export class GooglePlayProvider implements StoreProvider {
     pages: number,
     languages: readonly string[] = googlePlayReviewLanguages(country),
   ): Promise<ReviewResult[]> {
-    const lastPage = Math.min(Math.max(pages, 1), 10);
+    const lastPage = reviewPagesWithin(pages);
     const reviews = new Map<string, ReviewResult>();
     for (const lang of languages) {
       const rows = await this.reviewPages(storeAppId, country, lang, lastPage);
