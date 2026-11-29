@@ -174,14 +174,17 @@ export function ratingLine(
 ): string | null {
   const { rating } = app;
   if (rating === null) return null;
+  const elsewhere =
+    rating.country === market
+      ? ""
+      : ` (${formatCountry(rating.country)} listing)`;
+  if (rating.average === null && rating.count === 0) {
+    return `No ratings yet${elsewhere}`;
+  }
   const parts = [
     rating.average === null ? null : formatRating(rating.average),
     rating.count === null ? null : `from ${formatNumber(rating.count)} ratings`,
   ].filter((part) => part !== null);
   if (parts.length === 0) return null;
-  const elsewhere =
-    rating.country === market
-      ? ""
-      : ` (${formatCountry(rating.country)} listing)`;
   return `Rating ${parts.join(" ")}${elsewhere}`;
 }

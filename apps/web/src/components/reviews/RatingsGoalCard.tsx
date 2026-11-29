@@ -2,7 +2,6 @@
 
 import { type ComponentProps, Suspense, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { AppDetail, Store } from "@asobeast/shared";
 import { PANEL_HEADER } from "@/components/layout/panel-classes";
 import {
   Card,
@@ -33,6 +32,7 @@ import {
   TARGET_HINT,
 } from "./ratings-goal-copy";
 import { GoalPace } from "./GoalPace";
+import { type StoredRating, storedRating } from "./stored-rating";
 
 type GoalFieldProps = {
   label: string;
@@ -71,16 +71,6 @@ function Hint({ id, text }: { id: string; text: string }) {
       {text}
     </p>
   );
-}
-
-type StoredRating = { store: Store; average: number; count: number };
-
-function storedRating(app: AppDetail | undefined): StoredRating | null {
-  const snapshot = app?.latestSnapshot;
-  if (!app || app.isCompetitor || !snapshot) return null;
-  const { ratingAvg, ratingCount } = snapshot;
-  if (ratingAvg === null || ratingCount === null) return null;
-  return { store: app.store, average: ratingAvg, count: ratingCount };
 }
 
 function GoalAnswer({
