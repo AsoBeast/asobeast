@@ -8,7 +8,6 @@ import { CHART_HEIGHT } from "@/components/charts/theme";
 import { RatingTrendChart } from "@/components/overview/RatingTrendChart";
 import {
   RATING_CHANGE_DAYS,
-  ratedPoints,
   ratingChange,
 } from "@/components/overview/rating-trend";
 import { RangePicker } from "@/components/rankings/RangePicker";
@@ -32,6 +31,7 @@ import { CompetitorBenchmark } from "./CompetitorBenchmark";
 import { NewRatingsSentence } from "./NewRatingsSentence";
 import { ratingsNote } from "./ratings-note";
 import {
+  latestAverage,
   latestRatingCount,
   ratingsAdded,
   ratingsGrowth,
@@ -67,7 +67,7 @@ function RatingsStrip({
   const { data } = useSuspenseQuery(
     ratingsHistoryOptions(id, presetToRange(range)),
   );
-  const average = ratedPoints(data.points).at(-1)?.ratingAvg ?? null;
+  const average = latestAverage(data.points);
   const count = latestRatingCount(data.points);
   const change = ratingChange(data.points, RATING_CHANGE_DAYS);
   const added = ratingsAdded(data.points, RATING_CHANGE_DAYS);

@@ -1,4 +1,5 @@
 import type { RatingsPoint } from "@asobeast/shared";
+import { ratedPoints } from "@/components/overview/rating-trend";
 import { dayBefore } from "@/lib/utc-day";
 
 export interface NewRatingsPoint {
@@ -25,6 +26,11 @@ export function latestRatingCount(
   points: readonly RatingsPoint[],
 ): number | null {
   return countedPoints(points).at(-1)?.count ?? null;
+}
+
+export function latestAverage(points: readonly RatingsPoint[]): number | null {
+  if (latestRatingCount(points) === 0) return null;
+  return ratedPoints(points).at(-1)?.ratingAvg ?? null;
 }
 
 export function newRatings(points: readonly RatingsPoint[]): NewRatingsPoint[] {

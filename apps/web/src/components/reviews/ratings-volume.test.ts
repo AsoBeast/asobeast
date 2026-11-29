@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RatingsPoint } from "@asobeast/shared";
 import {
+  latestAverage,
   latestRatingCount,
   newRatings,
   ratingsAdded,
@@ -76,5 +77,24 @@ describe("latestRatingCount", () => {
       260,
     );
     expect(latestRatingCount([])).toBeNull();
+  });
+});
+
+describe("latestAverage", () => {
+  const rated = (date: string, ratingAvg: number | null, ratingCount: number) =>
+    ({ date, ratingAvg, ratingCount }) satisfies RatingsPoint;
+
+  it("reads the newest rated point", () => {
+    expect(latestAverage([...HISTORY, point("2026-11-12", null)])).toBe(4.5);
+    expect(latestAverage([])).toBeNull();
+  });
+
+  it("reads no average once the newest count is zero", () => {
+    expect(
+      latestAverage([
+        rated("2026-11-10", 4.2, 3),
+        rated("2026-11-11", null, 0),
+      ]),
+    ).toBeNull();
   });
 });
