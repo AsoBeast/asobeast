@@ -59,6 +59,9 @@ export const usableIn =
     !isExtractionStopword(token) &&
     !isFunctionWord(token);
 
+export const usableFor = (languages: readonly string[]): TokenTest =>
+  usableIn(functionWordTest(languages));
+
 function usableRuns({ tokens }: WordGroup, isUsable: TokenTest): string[][] {
   const runs: string[][] = [[]];
   for (const token of tokens) {
@@ -132,7 +135,7 @@ export function extractCandidates(
   languages: readonly string[] = [],
   accepts: CandidateTest = acceptsEvery,
 ): Candidate[] {
-  const isUsable = usableIn(functionWordTest(languages));
+  const isUsable = usableFor(languages);
   const fields: Field[] = [
     { text: input.title, source: 'TITLE', weight: 3 },
     { text: input.subtitle, source: 'SUBTITLE', weight: 2 },

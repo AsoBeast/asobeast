@@ -1,7 +1,6 @@
 import { Store } from '@prisma/client';
 import {
   containsTerm,
-  functionWordTest,
   isUnsegmented,
   listingSegments,
   normalizeText,
@@ -14,13 +13,14 @@ import {
   type ExtractionInput,
   MAX_NGRAM,
   phraseSegments,
-  usableIn,
+  usableFor,
 } from './extraction';
 import { seedSources } from './listing-seed';
 import { wordGroups } from './word-groups';
 
 export const COMPETITOR_SEED_LIMIT = 5;
 export const COMPETITOR_SEARCH_MAX_WORDS = 4;
+const MIN_SEED_WORDS = 2;
 
 const TITLE_PUNCTUATION = /[:|–—]| - /u;
 
@@ -66,7 +66,7 @@ const FIELD_OF_SOURCE: Record<CandidateSource, keyof ExtractionInput> = {
 
 function windowsOf(words: readonly string[], isUsable: TokenTest): string[] {
   const phrases: string[] = [];
-  for (let size = 2; size <= MAX_NGRAM; size += 1) {
+  for (let size = MIN_SEED_WORDS; size <= MAX_NGRAM; size += 1) {
     for (let start = 0; start + size <= words.length; start += 1) {
       const window = words.slice(start, start + size);
       if (isUsable(window[0]) && isUsable(window[size - 1])) {
@@ -95,7 +95,7 @@ function phrasesOf(listing: CompetitorListing, store: Store): Set<string> {
     subtitle: listing.subtitle ?? undefined,
     summary: listing.summary ?? undefined,
   };
-  const isUsable = usableIn(functionWordTest(listing.languages));
+  const isUsable = usableFor(listing.languages);
   const extracted = extractCandidates(input, listing.languages)
     .filter((candidate) => sources.includes(candidate.source))
     .map((candidate) => candidate.text);
