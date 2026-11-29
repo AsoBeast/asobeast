@@ -10,6 +10,8 @@ import { ScreenshotsModule } from '../screenshots/screenshots.module';
 import { StoreConnectModule } from '../store-connect/store-connect.module';
 import { StoreProvidersModule } from '../store-providers/store-providers.module';
 import { AppCaptureService } from './app-capture.service';
+import { AppFoldersController } from './app-folders.controller';
+import { AppFoldersService } from './app-folders.service';
 import { AppGroupsService } from './app-groups.service';
 import { AppSetupController } from './app-setup.controller';
 import { AppSetupService } from './app-setup.service';
@@ -54,6 +56,7 @@ import { SubtitleBackfill } from './subtitle-backfill.service';
   ],
   controllers: [
     AppsController,
+    AppFoldersController,
     AppSetupController,
     LocalizationDetectionController,
     MarketSeedController,
@@ -63,6 +66,7 @@ import { SubtitleBackfill } from './subtitle-backfill.service';
   providers: [
     AppsService,
     AppCaptureService,
+    AppFoldersService,
     AppGroupsService,
     AppSetupService,
     FirstRunScheduler,
@@ -84,6 +88,7 @@ import { SubtitleBackfill } from './subtitle-backfill.service';
   exports: [
     AppsService,
     AppCaptureService,
+    AppFoldersService,
     LocalizationBackfill,
     LocalizationDetection,
     SubtitleBackfill,

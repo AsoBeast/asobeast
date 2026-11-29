@@ -6,6 +6,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Put,
   Query,
   UseInterceptors,
 } from '@nestjs/common';
@@ -23,9 +24,11 @@ import {
   SnapshotDiffResult,
 } from '@asobeast/shared';
 import { AppGroupsService } from './app-groups.service';
+import { AppFoldersService } from './app-folders.service';
 import { OnDemandLimiter } from '../auth/on-demand.limiter';
 import { SpendsStoreCapacity } from '../auth/decorators/spends-store-capacity.decorator';
 import { AppsService } from './apps.service';
+import { AssignAppFolderDto } from './dto/assign-app-folder.dto';
 import { ImportAppDto } from './dto/import-app.dto';
 import { LinkAppDto } from './dto/link-app.dto';
 import { ListingMarketQueryDto } from './dto/listing-market-query.dto';
@@ -40,6 +43,7 @@ export class AppsController {
   constructor(
     private readonly apps: AppsService,
     private readonly groups: AppGroupsService,
+    private readonly folders: AppFoldersService,
     private readonly limiter: OnDemandLimiter,
   ) {}
 
@@ -136,5 +140,14 @@ export class AppsController {
   @ApiOperation({ summary: 'Unlink an app from its group' })
   unlink(@Param('id') id: string): Promise<void> {
     return this.groups.unlinkApp(id);
+  }
+
+  @Put(':id/folder')
+  @ApiOperation({ summary: 'Assign an app to a folder' })
+  assignFolder(
+    @Param('id') id: string,
+    @Body() dto: AssignAppFolderDto,
+  ): Promise<AppDetail> {
+    return this.folders.assignFolder(id, dto);
   }
 }
