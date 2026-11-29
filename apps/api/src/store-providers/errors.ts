@@ -143,6 +143,16 @@ export class StorePoolBusyError extends StoreRequestError {
   }
 }
 
+const REGION_NAMES = new Intl.DisplayNames(['en'], { type: 'region' });
+
+const regionName = (country: string): string => {
+  try {
+    return REGION_NAMES.of(country.toUpperCase()) ?? country;
+  } catch {
+    return country;
+  }
+};
+
 export interface MissingApp {
   storeAppId: string;
   country: string;
@@ -163,7 +173,9 @@ export class StoreAppNotFoundError extends Error {
   }
 
   get userMessage(): string {
-    return `${STORE_NAMES[this.store]} has no app ${this.storeAppId}.`;
+    const where =
+      this.country === undefined ? '' : ` in ${regionName(this.country)}`;
+    return `${STORE_NAMES[this.store]} has no app ${this.storeAppId}${where}.`;
   }
 }
 
