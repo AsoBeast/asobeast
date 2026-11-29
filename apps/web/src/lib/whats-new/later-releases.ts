@@ -124,6 +124,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "An App Store app nobody has rated yet used to show a rating of 0.0, graded poor, and failed the rating check of the audit. It now shows no rating, like a Google Play app without ratings. An Apple Arcade game no longer shows as Free after its next refresh.",
       },
       {
+        kind: "fixed",
+        title: "Keywords stop at a sentence end",
+        text: "Keywords picked from your listing no longer run across an exclamation mark, a question mark, a semicolon, a bullet, a middle dot or a dash between spaces, so daire sat! Türkiye in a Turkish listing gives sat and türkiye, never sat türkiye. A hyphen inside a word such as Wi-Fi still keeps the word together. Keywords tracked before stay until you remove them.",
+      },
+      {
         kind: "new",
         title: "Languages still on their way",
         text: "When the store is too slow to answer some of an app's languages, the App Store localizations section of the metadata page now says more may be on their way and adds any the app ships on its own once they arrive.",

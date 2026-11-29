@@ -103,6 +103,15 @@ describe("matchesReviewQuery", () => {
     ).toBe(true);
   });
 
+  it("searches a quoted phrase that crosses punctuation as text", () => {
+    const said = (text: string) => ({ ...REVIEW, title: null, text });
+    expect(matchesReviewQuery(said("Lost? Find it fast"), '"lost? find"')).toBe(
+      true,
+    );
+    expect(matchesReviewQuery(said("Dark, mode"), '"dark, mode"')).toBe(true);
+    expect(matchesReviewQuery(said("Mode dark"), '"dark, mode"')).toBe(false);
+  });
+
   it("leaves the author, the replies and the translation out of a quoted phrase", () => {
     expect(
       matchesReviewQuery(
