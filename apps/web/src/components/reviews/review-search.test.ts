@@ -110,6 +110,9 @@ describe("matchesReviewQuery", () => {
     );
     expect(matchesReviewQuery(said("Dark, mode"), '"dark, mode"')).toBe(true);
     expect(matchesReviewQuery(said("Mode dark"), '"dark, mode"')).toBe(false);
+    expect(
+      matchesReviewQuery(said("Le cafe\u0301·bar ferme"), '"café·bar"'),
+    ).toBe(true);
   });
 
   it("leaves the author, the replies and the translation out of a quoted phrase", () => {

@@ -30,6 +30,7 @@ describe('listingSegments', () => {
     ['Yle - journalismia', ['Yle', 'journalismia']],
     ['Notes \u2013 tasks \u2014 lists', ['Notes', 'tasks', 'lists']],
     ['Bank · Pay', ['Bank ', ' Pay']],
+    ['cafe\u0301 · bar', ['cafe\u0301 ', ' bar']],
     ['주식 · 증권', ['주식 ', ' 증권']],
     ['¿Lost? Find it', ['', 'Lost', ' Find it']],
     ['توصيل؛ طعام', ['توصيل', ' طعام']],
@@ -61,6 +62,8 @@ describe('listingSegments', () => {
     '哈利·波特',
     '주식·증권',
     'ハリー・ポッター',
+    'cafe\u0301·bar',
+    'caf\u00E9·bar',
   ])('keeps the middle dot between two letters of %j', (text) => {
     expect(listingSegments(text)).toEqual([text]);
   });
