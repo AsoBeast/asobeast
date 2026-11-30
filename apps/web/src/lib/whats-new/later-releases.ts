@@ -2,6 +2,20 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.1.0",
+    date: "2026-11-30",
+    title: "Keyword fields for many apps at once",
+    summary:
+      "Turn on the App Store Connect keyword field import for the apps you pick in one go, instead of one metadata page at a time.",
+    changes: [
+      {
+        kind: "new",
+        title: "Import keyword fields for the apps you choose",
+        text: "The App Store Connect card in Integrations now has Import keyword fields. Tick the apps whose private keyword fields should follow App Store Connect, or select them all, and one sync reads them together. Apps that already import are listed apart and stay as they are, and each app can still stop importing on its own metadata page.",
+      },
+    ],
+  },
+  {
     version: "2.0.0",
     date: "2026-11-10",
     title: "AsoBeast 2",

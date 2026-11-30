@@ -85,6 +85,9 @@ import {
   REPLY_ACCESS_COOKIE,
   storeConnectionOf,
   storeConnectionState,
+  KEYWORD_FIELD_IMPORT_COOKIE,
+  keywordFieldBulkImport,
+  withKeywordFieldImport,
   withReplyAccess,
 } from "./store-connections.mts";
 import {
@@ -3320,14 +3323,17 @@ const routes: Route[] = [
       json(
         res,
         200,
-        withReplyAccess(
-          storeConnectionState(
-            cookieValue(req, STORE_CONNECTION_COOKIE),
-            hasCookie(req, STORE_CONNECT_OFF_COOKIE, "1"),
-            cookieValue(req, PLAY_CONNECTION_COOKIE),
-            hasCookie(req, GOOGLE_SIGN_IN_COOKIE, "1"),
+        withKeywordFieldImport(
+          withReplyAccess(
+            storeConnectionState(
+              cookieValue(req, STORE_CONNECTION_COOKIE),
+              hasCookie(req, STORE_CONNECT_OFF_COOKIE, "1"),
+              cookieValue(req, PLAY_CONNECTION_COOKIE),
+              hasCookie(req, GOOGLE_SIGN_IN_COOKIE, "1"),
+            ),
+            cookieValue(req, REPLY_ACCESS_COOKIE),
           ),
-          cookieValue(req, REPLY_ACCESS_COOKIE),
+          cookieValue(req, KEYWORD_FIELD_IMPORT_COOKIE),
         ),
       ),
   },
@@ -3459,6 +3465,38 @@ const routes: Route[] = [
       }
       json(res, 202, { outcome: "queued" });
     },
+  },
+  {
+    method: "POST",
+    pattern: /^\/store-connections\/APP_STORE\/keyword-fields\/import$/,
+    handler: (_p, req, res) =>
+      withBody<{ appIds?: string[] }>(req, res, (body) => {
+        const path = req.url ?? "/store-connections/APP_STORE";
+        const current = storeConnectionOf(
+          cookieValue(req, STORE_CONNECTION_COOKIE),
+        );
+        if (!current || current.status === "rejected") {
+          return json(
+            res,
+            409,
+            errorEnvelope(
+              409,
+              path,
+              "Importing the keyword fields needs an active App Store Connect connection. Connect or verify the key in Integrations first.",
+            ),
+          );
+        }
+        const appIds = body.appIds ?? [];
+        if (appIds.length === 0 || new Set(appIds).size !== appIds.length) {
+          return json(res, 400, errorEnvelope(400, path));
+        }
+        const { result, cookie } = keywordFieldBulkImport(
+          current,
+          appIds,
+          cookieValue(req, KEYWORD_FIELD_IMPORT_COOKIE),
+        );
+        json(res, 200, result, { "set-cookie": cookie });
+      }),
   },
   {
     method: "DELETE",

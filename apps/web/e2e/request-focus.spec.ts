@@ -379,6 +379,42 @@ test.describe("store connection controls keep focus", () => {
       }),
     ).toBeFocused();
   });
+
+  test("the keyword field import picker keeps focus and hands it back", async ({
+    page,
+  }) => {
+    const held = await holdRequest(
+      page,
+      /\/api\/backend\/store-connections\/APP_STORE\/keyword-fields\/import$/,
+      "POST",
+    );
+    await page.goto("/integrations#store-connections");
+    const opener = storeConnections(page).getByRole("button", {
+      name: "Import keyword fields",
+    });
+    const dialog = page.getByRole("dialog");
+
+    await pressFromKeyboard(opener);
+    await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+
+    await pressFromKeyboard(opener);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+
+    await pressFromKeyboard(opener);
+    await dialog.getByRole("checkbox", { name: "Focus Timer" }).press("Space");
+    const submit = dialog.getByRole("button", { name: /^Import/ });
+    await submit.press("Enter");
+
+    await expect(submit).toHaveAttribute("aria-disabled", "true");
+    await expect(submit).toBeFocused();
+    held.release();
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
 });
 
 test.describe("the keyword field import controls keep focus", () => {

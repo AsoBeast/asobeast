@@ -2463,6 +2463,39 @@
         ]
       }
     },
+    "/store-connections/APP_STORE/keyword-fields/import": {
+      "post": {
+        "description": "Does for every listed app what POST /apps/{id}/keyword-fields/import does, then queues one store sync for all of them. Answers 200 with the apps that started following in started and the rest in skipped, each with its reason: following when the app already follows App Store Connect, notEligible when the app is unknown, a competitor or a Google Play app. Owner only, through a signed in session. Answers 409 and starts nothing when no active App Store Connect connection exists, and 400 for an empty list, a repeated id or more than 200 apps.",
+        "operationId": "KeywordFieldImportController_startMany",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeywordFieldBulkImportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Follow App Store Connect for the keyword fields of several apps",
+        "tags": [
+          "store-connect"
+        ]
+      }
+    },
     "/apps/{id}/keyword-fields/import": {
       "post": {
         "description": "Marks the app as following App Store Connect, queues a store sync that imports the keyword field of every localization the live version serves, and answers 200 with the localizations of the app, storeImport following. The import replaces any field typed here, deletes the field and the localization of every localization the live version does not serve, and tracks its phrases in every market whose storefront reads the localization as its default localization. Deleted fields and localizations do not come back when the import stops. The fields stay imported while the App Store connection is active; stop importing hands them back editable, exactly as they were. Owner only, through a signed in session. Answers 409 when the app already follows App Store Connect or no active App Store Connect connection exists, and 400 for a Google Play or competitor app.",
@@ -8246,6 +8279,25 @@
         "required": [
           "code",
           "state"
+        ]
+      },
+      "KeywordFieldBulkImportDto": {
+        "type": "object",
+        "properties": {
+          "appIds": {
+            "uniqueItems": true,
+            "minItems": 1,
+            "maxItems": 200,
+            "description": "The App Store apps of the workspace whose keyword fields should follow App Store Connect",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        },
+        "required": [
+          "appIds"
         ]
       },
       "SpiderStartDto": {

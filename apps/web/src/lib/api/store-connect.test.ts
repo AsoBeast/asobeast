@@ -5,6 +5,7 @@ import {
   connectStore,
   disconnectStore,
   getStoreConnections,
+  startKeywordFieldBulkImport,
   startPlaySignIn,
   syncStore,
   verifyStore,
@@ -72,6 +73,19 @@ describe("store connection calls", () => {
     expect(pathOf(sent[0])).toMatch(/\/store-connections\/APP_STORE$/);
     expect(sent[0].method).toBe("PUT");
     expect(sent[0].body).toEqual(body);
+  });
+
+  it("starts the keyword field import of the chosen apps with one post", async () => {
+    const sent = stubFetch({ started: ["app_1"], skipped: [] });
+
+    await expect(
+      startKeywordFieldBulkImport({ appIds: ["app_1", "app_2"] }),
+    ).resolves.toEqual({ started: ["app_1"], skipped: [] });
+    expect(pathOf(sent[0])).toMatch(
+      /\/store-connections\/APP_STORE\/keyword-fields\/import$/,
+    );
+    expect(sent[0].method).toBe("POST");
+    expect(sent[0].body).toEqual({ appIds: ["app_1", "app_2"] });
   });
 
   it("verifies and syncs with a post", async () => {

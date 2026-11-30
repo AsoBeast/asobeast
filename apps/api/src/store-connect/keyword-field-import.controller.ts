@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Delete,
   HttpCode,
@@ -7,18 +8,38 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { AppLocalizationsResult } from '@asobeast/shared';
+import type {
+  AppLocalizationsResult,
+  KeywordFieldBulkImportResult,
+} from '@asobeast/shared';
 import { SessionOnly } from '../auth/decorators/session-only.decorator';
 import { OwnerGuard } from '../auth/guards/owner.guard';
 import { QueuesWork } from '../redis/queues-work.decorator';
+import { KeywordFieldBulkImportDto } from './dto/keyword-field-bulk-import.dto';
 import { KeywordFieldImportService } from './keyword-field-import.service';
 
 @ApiTags('store-connect')
-@Controller('apps/:id')
+@Controller()
 export class KeywordFieldImportController {
   constructor(private readonly imports: KeywordFieldImportService) {}
 
-  @Post('keyword-fields/import')
+  @Post('store-connections/APP_STORE/keyword-fields/import')
+  @HttpCode(200)
+  @SessionOnly()
+  @UseGuards(OwnerGuard)
+  @QueuesWork()
+  @ApiOperation({
+    summary: 'Follow App Store Connect for the keyword fields of several apps',
+    description:
+      'Does for every listed app what POST /apps/{id}/keyword-fields/import does, then queues one store sync for all of them. Answers 200 with the apps that started following in started and the rest in skipped, each with its reason: following when the app already follows App Store Connect, notEligible when the app is unknown, a competitor or a Google Play app. Owner only, through a signed in session. Answers 409 and starts nothing when no active App Store Connect connection exists, and 400 for an empty list, a repeated id or more than 200 apps.',
+  })
+  startMany(
+    @Body() body: KeywordFieldBulkImportDto,
+  ): Promise<KeywordFieldBulkImportResult> {
+    return this.imports.startMany(body.appIds);
+  }
+
+  @Post('apps/:id/keyword-fields/import')
   @HttpCode(200)
   @SessionOnly()
   @UseGuards(OwnerGuard)
@@ -32,7 +53,7 @@ export class KeywordFieldImportController {
     return this.imports.start(id);
   }
 
-  @Delete('keyword-fields/import')
+  @Delete('apps/:id/keyword-fields/import')
   @HttpCode(204)
   @SessionOnly()
   @UseGuards(OwnerGuard)
