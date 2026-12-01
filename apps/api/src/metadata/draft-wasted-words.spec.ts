@@ -37,6 +37,28 @@ describe('draftWastedWords', () => {
     ).toEqual([{ word: 'planner', reason: 'unused', fields: ['subtitle'] }]);
   });
 
+  it('counts a Korean word with a particle as used when the tracked keyword is its stem', () => {
+    expect(
+      draftWastedWords(
+        Store.APP_STORE,
+        appStoreFields('Pay', '송금을'),
+        ['송금'],
+        [],
+      ),
+    ).toEqual([]);
+  });
+
+  it('still reports a Latin word that only starts with a tracked word', () => {
+    expect(
+      draftWastedWords(
+        Store.APP_STORE,
+        appStoreFields('Pay', 'planner'),
+        ['plan'],
+        [],
+      ),
+    ).toEqual([{ word: 'planner', reason: 'unused', fields: ['subtitle'] }]);
+  });
+
   it('counts a Japanese term inside a longer tracked run as used', () => {
     expect(
       draftWastedWords(
