@@ -245,3 +245,16 @@ describe("RELEASES", () => {
     expect(titles.filter((title) => title.length > 60)).toEqual([]);
   });
 });
+
+describe("the 2.1.0 notes", () => {
+  it("counts the function word languages of 2.1.0", () => {
+    const release = RELEASES.find(({ version }) => version === "2.1.0");
+    const change = release?.changes.find(
+      ({ title }) => title === "See which words your description repeats",
+    );
+
+    expect(change?.text).toContain(
+      "in English and in 24 other languages, including Russian, Ukrainian, Korean, Arabic and Japanese, and Malay uses the Indonesian list.",
+    );
+  });
+});
