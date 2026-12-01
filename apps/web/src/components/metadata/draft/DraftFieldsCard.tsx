@@ -65,7 +65,9 @@ export function DraftFieldsCard({
               variant="outline"
               onClick={() => {
                 copyRef.current?.focus();
-                undoToast("Draft reset to the live listing", onReset());
+                undoToast("Draft reset to the live listing", onReset(), {
+                  focus: () => copyRef.current,
+                });
               }}
             >
               <RotateCcw aria-hidden />

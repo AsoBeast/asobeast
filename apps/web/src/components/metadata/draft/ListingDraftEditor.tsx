@@ -122,11 +122,14 @@ export function ListingDraftEditor({
 
   const revert = (name: ListingDraftField) => {
     const before = valueOf(name);
+    const revertedField = () =>
+      document.querySelector<HTMLElement>(draftFieldSelector(name));
     draft.setField(name, liveOf(name));
-    document.querySelector<HTMLElement>(draftFieldSelector(name))?.focus();
+    revertedField()?.focus();
     undoToast(
       `${METADATA_FIELD_LABELS[name]} reverted to the live listing`,
       () => draft.setField(name, before),
+      { focus: revertedField },
     );
   };
 
