@@ -201,7 +201,7 @@ Several rules are worded carefully because of what AsoBeast can and cannot see.
 | `ACTIONS_SNOOZE_MAX_DAYS` | 90 | Furthest a snooze may be set into the future |
 | `RETENTION_ACTIONS_DAYS` | 180 | Prunes closed actions and their history only. Open and snoozed actions are never pruned by age |
 
-Per rule caps also apply where a rule could flood the queue: at most 5 prune actions, 5 pushes into the top 10 (across every market) and 3 review theme actions per app.
+Per rule caps also apply where a rule could flood the queue: at most 5 prune actions, 5 pushes into the top 10 (across every market) and 3 review theme actions per app. An open or snoozed action keeps its place until it closes, so a stronger candidate waits for a free place instead of opening beside it, and an app never shows more than those numbers.
 
 ## Running it
 

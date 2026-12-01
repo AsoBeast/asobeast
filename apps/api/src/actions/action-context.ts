@@ -37,9 +37,9 @@ import { TOP_TEN_ROWS } from '../rankings/top-ten';
 import {
   ActionMarketMetadata,
   auditMarkets,
-  loadHeldLintFingerprints,
   metadataMarkets,
 } from './action-market-metadata';
+import { loadHeldFingerprints } from './held-fingerprints';
 
 export interface ActionAuditCheck {
   id: string;
@@ -109,6 +109,7 @@ export interface ActionContextApp {
   metadataFields: MetadataFieldAudit[];
   marketMetadata: ActionMarketMetadata[];
   heldLintFingerprints: ReadonlySet<string>;
+  heldCappedFingerprints: ReadonlySet<string>;
   audit: ActionAuditSnapshot | null;
   changeEvents: ActionChangeEvent[];
   visibilityByCountry: Map<string, ActionVisibilityPoint[]>;
@@ -306,7 +307,7 @@ export class ActionContextLoader {
     const from = daysAgo(now, CONTEXT_WINDOW_DAYS);
     const serpFrom = daysAgo(now, CONTEXT_SERP_WINDOW_DAYS);
 
-    const [rankings, changeEvents, reviews, auditScores, snapshots, heldLint] =
+    const [rankings, changeEvents, reviews, auditScores, snapshots, held] =
       await Promise.all([
         this.prisma.keywordRanking.findMany({
           where: { appId: { in: appIds }, date: { gte: from } },
@@ -367,7 +368,7 @@ export class ActionContextLoader {
           },
           orderBy: { capturedAt: 'desc' },
         }),
-        loadHeldLintFingerprints(this.prisma, appIds),
+        loadHeldFingerprints(this.prisma, appIds),
       ]);
 
     const rankingsByApp = groupBy(rankings, (row) => row.appId);
@@ -433,7 +434,8 @@ export class ActionContextLoader {
             versions: versionsByApp.get(app.id) ?? [],
             competitors: competitorRows,
             homeKeywordIds: homeIds.get(app.id) ?? new Set(),
-            heldLint: heldLint.get(app.id) ?? new Set(),
+            heldLint: held.lint.get(app.id) ?? new Set(),
+            heldCapped: held.capped.get(app.id) ?? new Set(),
           },
           serpByKeyword,
           volatility,
@@ -512,6 +514,7 @@ export class ActionContextLoader {
       competitors: CompetitorRows;
       homeKeywordIds: ReadonlySet<string>;
       heldLint: ReadonlySet<string>;
+      heldCapped: ReadonlySet<string>;
     },
     serpByKeyword: Map<
       string,
@@ -589,6 +592,7 @@ export class ActionContextLoader {
       metadataFields: metadata.fields,
       marketMetadata: metadata.markets,
       heldLintFingerprints: rows.heldLint,
+      heldCappedFingerprints: rows.heldCapped,
       audit: toAuditSnapshot(rows.audit),
       changeEvents: rows.changes
         .filter((row) => isChangeField(row.field))

@@ -6,7 +6,6 @@ import {
   UnknownStorefrontError,
 } from '@asobeast/shared';
 import { MissingListingError } from '../apps/missing-listing';
-import { PrismaService } from '../prisma/prisma.service';
 
 export interface ActionMarketMetadata {
   country: string;
@@ -68,25 +67,4 @@ export async function auditMarkets(
     }
   }
   return markets;
-}
-
-export async function loadHeldLintFingerprints(
-  prisma: PrismaService,
-  appIds: readonly string[],
-): Promise<Map<string, Set<string>>> {
-  const rows = await prisma.actionItem.findMany({
-    where: {
-      appId: { in: [...appIds] },
-      rule: 'metadata.fix_lint',
-      status: { not: 'RESOLVED' },
-    },
-    select: { appId: true, fingerprint: true },
-  });
-  const held = new Map<string, Set<string>>();
-  for (const row of rows) {
-    const fingerprints = held.get(row.appId) ?? new Set<string>();
-    fingerprints.add(row.fingerprint);
-    held.set(row.appId, fingerprints);
-  }
-  return held;
 }

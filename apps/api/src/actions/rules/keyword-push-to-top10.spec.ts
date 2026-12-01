@@ -6,6 +6,7 @@ import {
 } from '@asobeast/shared';
 import type { SerpSnapshotDay } from '../../rankings/serp-movers';
 import type { ActionContextApp, ActionRankingDay } from '../action-context';
+import { actionFingerprint } from '../action-fingerprint';
 import { scoreImpact } from '../action-impact';
 import type { ActionMarketMetadata } from '../action-market-metadata';
 import {
@@ -292,6 +293,35 @@ describe('keyword.push_to_top10', () => {
         .filter((detection) => detection.withheld)
         .map((d) => d.keywordId),
     ).toEqual(ids.slice(PUSH_MAX_PER_APP));
+  });
+
+  it('keeps an open push in its slot when a stronger candidate appears', () => {
+    const ids = Array.from(
+      { length: PUSH_MAX_PER_APP + 1 },
+      (_, index) => `kw_${index}`,
+    );
+    const crowded = (held: ReadonlySet<string>) =>
+      app({
+        trackedKeywords: ids.map((keywordId, index) =>
+          keyword({ keywordId, volume: 90 - index * 5 }),
+        ),
+        coverage: ids.map((keywordId) => coverage(keywordId, ['keywordField'])),
+        rankingDaysByKeyword: new Map(ids.map((id) => [id, lastWeek(IN_BAND)])),
+        heldCappedFingerprints: held,
+      });
+    const weakest = detect([crowded(new Set())]).find(
+      (detection) => detection.keywordId === ids[PUSH_MAX_PER_APP],
+    );
+    if (!weakest) throw new Error('the weakest keyword qualifies');
+
+    const detections = detect([crowded(new Set([actionFingerprint(weakest)]))]);
+
+    expect(
+      detections.filter((d) => !d.withheld).map((d) => d.keywordId),
+    ).toEqual([ids[PUSH_MAX_PER_APP], ...ids.slice(0, PUSH_MAX_PER_APP - 1)]);
+    expect(
+      detections.filter((d) => d.withheld).map((d) => d.keywordId),
+    ).toEqual([ids[PUSH_MAX_PER_APP - 1]]);
   });
 
   it('never pushes a competitor brand into a stronger field', () => {
