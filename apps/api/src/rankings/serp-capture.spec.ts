@@ -245,16 +245,42 @@ describe('SerpCapture', () => {
       });
     });
 
-    it('keeps the count unknown when a store without retries answers empty first', async () => {
+    it('confirms a first empty google play answer with one more ask', async () => {
       const { capture, search } = setup();
       search.mockResolvedValue([]);
 
       expect(
         await settled(capture.search(keyword(Store.GOOGLE_PLAY), false)),
       ).toEqual({
+        value: { results: [], resultCount: 0 },
+      });
+      expect(search).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the count unknown when the google play confirmation fails', async () => {
+      const { capture, search } = setup();
+      search
+        .mockResolvedValueOnce([])
+        .mockRejectedValueOnce(new Error('socket hang up'));
+
+      expect(
+        await settled(capture.search(keyword(Store.GOOGLE_PLAY), false)),
+      ).toEqual({
         value: { results: [], resultCount: null },
       });
-      expect(search).toHaveBeenCalledTimes(1);
+      expect(search).toHaveBeenCalledTimes(2);
+    });
+
+    it('answers the results of a google play confirmation that lists apps', async () => {
+      const { capture, search } = setup();
+      const results = items(3);
+      search.mockResolvedValueOnce([]).mockResolvedValueOnce(results);
+
+      expect(
+        await settled(capture.search(keyword(Store.GOOGLE_PLAY), false)),
+      ).toEqual({
+        value: { results, resultCount: 3 },
+      });
     });
 
     it('asks again and leaves an answer that stays empty to the queue', async () => {
