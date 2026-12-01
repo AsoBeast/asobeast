@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { KEYWORD_BULK_ADD_LIMIT } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
 import { hydrated } from "./hydrated.mts";
 import {
@@ -1587,6 +1588,29 @@ test("tells the user an add failed while offline instead of waiting for the netw
     dialog.getByRole("button", { name: "Add keywords" }),
   ).toBeEnabled();
   await context.setOffline(false);
+});
+
+test("announces a refusal over the add limit", async ({ page }) => {
+  await page.goto("/apps/app-1/keywords");
+  const add = page.getByRole("button", { name: "Add keywords" }).first();
+  await (await hydrated(add)).click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("textbox", { name: "Keywords", exact: true })
+    .fill(
+      Array.from(
+        { length: KEYWORD_BULK_ADD_LIMIT + 1 },
+        (_, index) => `phrase ${index}`,
+      ).join("\n"),
+    );
+
+  await dialog.getByRole("button", { name: "Add keywords" }).click();
+
+  await expect(
+    dialog
+      .getByRole("alert")
+      .filter({ hasText: `One request may add ${KEYWORD_BULK_ADD_LIMIT}` }),
+  ).toBeVisible();
 });
 
 test("keeps focus in the search field after clearing it from the keyboard", async ({

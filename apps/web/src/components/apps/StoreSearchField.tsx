@@ -197,7 +197,11 @@ export function StoreSearchField({
         {hint}
       </p>
       {shownError ? (
-        <p id={errorId} className="text-body text-destructive wrap-anywhere">
+        <p
+          id={errorId}
+          role="alert"
+          className="text-body text-destructive wrap-anywhere"
+        >
           {shownError}
         </p>
       ) : null}
