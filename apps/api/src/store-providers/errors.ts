@@ -1,5 +1,6 @@
 import { type ProxyOutcome, Store } from '@prisma/client';
 import { classifyFailure } from './egress/proxy-outcome';
+import { withoutAddresses } from './failure-text';
 import {
   ON_DEMAND_STORE_DEADLINE_MS,
   storeDeadlinePassed,
@@ -39,8 +40,8 @@ export const TRANSPORT_STATUSES = [429, 503] as const;
 
 const STATUSES = TRANSPORT_STATUSES.join('|');
 
-function mentionsTransport(causeMessage: string): boolean {
-  const lowered = causeMessage.toLowerCase();
+function mentionsTransport(text: string): boolean {
+  const lowered = text.toLowerCase();
   return TRANSPORT_MESSAGES.some((marker) =>
     lowered.includes(marker.toLowerCase()),
   );
@@ -77,20 +78,18 @@ const OUTCOME_REASONS: Partial<Record<ProxyOutcome, StoreFailureReason>> = {
   TRANSPORT: 'unreachable',
 };
 
-function reasonOf(
-  causeMessage: string,
-  deadlinePassed: boolean,
-): StoreFailureReason {
-  if (ABORTED.test(causeMessage)) return deadlinePassed ? 'deadline' : 'slow';
-  const outcome = classifyFailure(causeMessage);
+function reasonOf(text: string, deadlinePassed: boolean): StoreFailureReason {
+  if (ABORTED.test(text)) return deadlinePassed ? 'deadline' : 'slow';
+  const outcome = classifyFailure(text);
   const classified = outcome && OUTCOME_REASONS[outcome];
   if (classified) return classified;
-  if (TRANSPORT_STATUS.test(causeMessage)) return 'refused';
-  return mentionsTransport(causeMessage) ? 'unreachable' : 'unreadable';
+  if (TRANSPORT_STATUS.test(text)) return 'refused';
+  return mentionsTransport(text) ? 'unreachable' : 'unreadable';
 }
 
 export class StoreRequestError extends Error {
   private readonly deadlinePassed = storeDeadlinePassed();
+  private readonly failureText: string;
 
   constructor(
     readonly store: Store,
@@ -100,10 +99,11 @@ export class StoreRequestError extends Error {
   ) {
     super(`${store} ${method} failed: ${causeMessage}`, options);
     this.name = 'StoreRequestError';
+    this.failureText = withoutAddresses(causeMessage);
   }
 
   get reason(): StoreFailureReason {
-    return reasonOf(this.causeMessage, this.deadlinePassed);
+    return reasonOf(this.failureText, this.deadlinePassed);
   }
 
   get userMessage(): string {
@@ -112,8 +112,8 @@ export class StoreRequestError extends Error {
 
   get unreachable(): boolean {
     return (
-      TRANSPORT_STATUS.test(this.causeMessage) ||
-      mentionsTransport(this.causeMessage)
+      TRANSPORT_STATUS.test(this.failureText) ||
+      mentionsTransport(this.failureText)
     );
   }
 }

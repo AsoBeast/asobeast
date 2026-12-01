@@ -1123,6 +1123,27 @@ describe('AppsController (e2e)', () => {
     expect(body.message).not.toContain('boom');
   });
 
+  it('says google play could not be reached when the app id names a consent page', async () => {
+    registry.failWith = new StoreRequestError(
+      Store.GOOGLE_PLAY,
+      'getApp',
+      'HttpError: Network request to https://play.google.com/store/apps/details?id=com.asobeast.qa.consent&hl=en&gl=us failed',
+    );
+
+    const response = await api
+      .post('/apps')
+      .send({
+        url: 'https://play.google.com/store/apps/details?id=com.asobeast.qa.consent&gl=us',
+      })
+      .expect(502);
+    const body = response.body as ApiErrorEnvelope;
+
+    expectEnvelope(body, 502, '/apps');
+    expect(body.message).toBe(
+      'Google Play could not be reached. Try again in a few minutes.',
+    );
+  });
+
   it('returns a 404 envelope when the store has no such app', async () => {
     registry.failWith = new StoreAppNotFoundError(
       Store.APP_STORE,

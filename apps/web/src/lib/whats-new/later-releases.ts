@@ -168,6 +168,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "Ideas from a keyword row",
         text: "The menu of a tracked keyword has an Ideas item that opens suggestions for that keyword in its market. Find ideas runs a deep search on it, you tick results to track several at once, and Select top 5 ticks the first five you do not track yet.",
       },
+      {
+        kind: "fixed",
+        title: "Could not be reached means what it says",
+        text: "When Google Play could not be reached for an app or a search whose name holds a word such as consent, the import or check said the store turned the request away. It now says Google Play could not be reached, and the server waits about half a minute before it tries that way again, not half an hour, and longer only while the failures go on.",
+      },
     ],
   },
   {

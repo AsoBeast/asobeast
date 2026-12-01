@@ -512,6 +512,54 @@ describe('store failure reasons', () => {
     expect(error.unreachable).toBe(true);
   });
 
+  it.each(['plain', 'consent', 'forbidden', 'captcha'])(
+    'names a play network failure for com.asobeast.qa.%s as unreachable',
+    (suffix) => {
+      const error = new StoreRequestError(
+        Store.GOOGLE_PLAY,
+        'getApp',
+        `HttpError: Network request to https://play.google.com/store/apps/details?id=com.asobeast.qa.${suffix}&hl=en&gl=us failed`,
+      );
+
+      expect(error.reason).toBe('unreachable');
+      expect(error.userMessage).toBe(
+        'Google Play could not be reached. Try again in a few minutes.',
+      );
+      expect(error.unreachable).toBe(true);
+    },
+  );
+
+  it('names an answered play failure as unreadable whatever its search says', () => {
+    const error = new StoreRequestError(
+      Store.GOOGLE_PLAY,
+      'search',
+      'HttpError: Request to https://play.google.com/store/search?q=timeout+network&c=apps failed with status 500',
+    );
+
+    expect(error.reason).toBe('unreadable');
+    expect(error.unreachable).toBe(false);
+  });
+
+  it('keeps an answered play throttle refused when its search names a network', () => {
+    const error = new StoreRequestError(
+      Store.GOOGLE_PLAY,
+      'search',
+      'HttpError: Request to https://play.google.com/store/search?q=network&c=apps failed with status 503',
+    );
+
+    expect(error.reason).toBe('refused');
+    expect(error.unreachable).toBe(true);
+  });
+
+  it('keeps the whole address in the message for the operator log', () => {
+    const cause =
+      'HttpError: Network request to https://play.google.com/store/apps/details?id=com.asobeast.qa.consent failed';
+
+    expect(
+      new StoreRequestError(Store.GOOGLE_PLAY, 'getApp', cause).message,
+    ).toBe(`GOOGLE_PLAY getApp failed: ${cause}`);
+  });
+
   it('keeps the busy pool sentence', () => {
     expect(new StorePoolBusyError(Store.GOOGLE_PLAY, 3_000).userMessage).toBe(
       'This server is busy reaching Google Play. Try again in 3 seconds.',
