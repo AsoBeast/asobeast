@@ -17,6 +17,7 @@ import {
   slotHolding,
   slotLabel,
   targetPhrase,
+  tooManyWords,
   withSlot,
   withoutSlot,
   withTopThree,
@@ -134,6 +135,21 @@ describe("targetPhrase", () => {
   it("refuses an empty or overlong phrase", () => {
     expect(targetPhrase("  ")).toBeNull();
     expect(targetPhrase("x".repeat(101))).toBeNull();
+  });
+
+  it("refuses a phrase of more than five words", () => {
+    expect(targetPhrase("one two three four five six")).toBeNull();
+    expect(targetPhrase("one two three four five")).toBe(
+      "one two three four five",
+    );
+  });
+});
+
+describe("tooManyWords", () => {
+  it("tells a phrase refused only for its word count", () => {
+    expect(tooManyWords(" One two  three four five six ")).toBe(true);
+    expect(tooManyWords("one two three four five")).toBe(false);
+    expect(tooManyWords("")).toBe(false);
   });
 });
 

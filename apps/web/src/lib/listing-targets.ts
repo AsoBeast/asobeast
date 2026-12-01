@@ -1,5 +1,6 @@
 import {
   countChars,
+  exceedsKeywordWords,
   normalizeText,
   targetSlotRole,
   TRACKED_KEYWORD_CHAR_LIMIT,
@@ -91,9 +92,16 @@ export const editsAfterSave = (
 ): TargetSlots | null =>
   edits === null || !isEdited(edits, submitted) ? null : edits;
 
+export const tooManyWords = (typed: string): boolean =>
+  exceedsKeywordWords(normalizeText(typed));
+
 export function targetPhrase(typed: string): string | null {
   const text = normalizeText(typed);
-  if (text === "" || countChars(text) > TRACKED_KEYWORD_CHAR_LIMIT) {
+  if (
+    text === "" ||
+    countChars(text) > TRACKED_KEYWORD_CHAR_LIMIT ||
+    exceedsKeywordWords(text)
+  ) {
     return null;
   }
   return text;

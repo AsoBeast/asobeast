@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { countChars, KEYWORD_FIELD_CHAR_LIMIT, truncateChars } from './limits';
+import {
+  countChars,
+  exceedsKeywordWords,
+  KEYWORD_FIELD_CHAR_LIMIT,
+  truncateChars,
+} from './limits';
 
 describe('KEYWORD_FIELD_CHAR_LIMIT', () => {
   it('is the 100 characters App Store Connect accepts', () => {
@@ -71,5 +76,13 @@ describe('truncateChars', () => {
     for (let limit = 0; limit <= countChars(text); limit += 1) {
       expect(countChars(truncateChars(text, limit))).toBe(limit);
     }
+  });
+});
+
+describe('exceedsKeywordWords', () => {
+  it('refuses a normalized phrase of more than five words', () => {
+    expect(exceedsKeywordWords('one two three four five six')).toBe(true);
+    expect(exceedsKeywordWords('one two three four five')).toBe(false);
+    expect(exceedsKeywordWords('')).toBe(false);
   });
 });

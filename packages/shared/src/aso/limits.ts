@@ -40,6 +40,11 @@ export const KEYWORD_FIELD_CHAR_LIMIT =
 
 export const TRACKED_KEYWORD_CHAR_LIMIT = 100;
 
+export const MAX_KEYWORD_WORDS = 5;
+
+export const exceedsKeywordWords = (normalized: string): boolean =>
+  normalized !== '' && normalized.split(' ').length > MAX_KEYWORD_WORDS;
+
 export const KEYWORD_FIELD_INPUT_LIMIT = 10 * KEYWORD_FIELD_CHAR_LIMIT;
 
 export const KEYWORD_BULK_ADD_LIMIT = 200;

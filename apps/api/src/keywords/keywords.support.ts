@@ -3,14 +3,15 @@ import { Store } from '@prisma/client';
 import { Queue } from 'bullmq';
 import {
   countChars,
+  exceedsKeywordWords,
   KeywordImportReason,
+  MAX_KEYWORD_WORDS,
   normalizeText,
   TRACKED_KEYWORD_CHAR_LIMIT,
 } from '@asobeast/shared';
 import { QUEUES, queueNameForStore } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
 
-const MAX_KEYWORD_WORDS = 5;
 const RANKING_HISTORY_LIMIT = 60;
 
 export interface KeywordApp {
@@ -43,7 +44,7 @@ export function checkKeywordText(raw: string): KeywordTextCheck {
       message: `Keyword exceeds ${TRACKED_KEYWORD_CHAR_LIMIT} characters`,
     };
   }
-  if (text.split(' ').length > MAX_KEYWORD_WORDS) {
+  if (exceedsKeywordWords(text)) {
     return {
       ok: false,
       reason: 'tooManyWords',
