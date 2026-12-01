@@ -78,12 +78,22 @@ function pooledAverage(reads: readonly Read[]): NewRatingsAverage | null {
     error += start.rounding + end.rounding;
   }
   if (added < NEW_RATINGS_MIN_ADDED) return null;
-  if (error / added > NEW_RATINGS_MAX_ERROR) return null;
+  const tolerance = error / added;
+  if (tolerance > NEW_RATINGS_MAX_ERROR) return null;
   const average = sum / added;
-  if (average < LOWEST_STARS || average > HIGHEST_STARS) return null;
+  if (
+    average < LOWEST_STARS - tolerance ||
+    average > HIGHEST_STARS + tolerance
+  ) {
+    return null;
+  }
   const span =
     utcDayNumber(reads[reads.length - 1].date) - utcDayNumber(reads[0].date);
-  return { average, added, span };
+  return {
+    average: Math.min(HIGHEST_STARS, Math.max(LOWEST_STARS, average)),
+    added,
+    span,
+  };
 }
 
 function windowAverage(window: readonly Read[]): number | null {
