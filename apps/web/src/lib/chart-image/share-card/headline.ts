@@ -125,6 +125,7 @@ export function keywordHeadline(
   const first = series.points[0];
   const last = series.points.at(-1);
   if (!frame || first === undefined || last === undefined) return null;
+  if (!series.points.some(({ position }) => isRanked(position))) return null;
   return {
     lead: "Rank for",
     term: series.text,

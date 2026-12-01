@@ -254,6 +254,30 @@ describe("keywordHeadline", () => {
   it("answers nothing below four checked days", () => {
     expect(keywordHeadline(series(steady(5, 3, 3)))).toBeNull();
   });
+
+  it("answers nothing for a keyword that never ranked", () => {
+    expect(
+      keywordHeadline(
+        series([
+          [4, null],
+          [3, null],
+          [2, null],
+          [1, null],
+          [0, null],
+        ]),
+      ),
+    ).toBeNull();
+    expect(
+      keywordHeadline(
+        series([
+          [3, null, 200, 0],
+          [2, null, 200, 0],
+          [1, null, 200, 0],
+          [0, null, 200, 0],
+        ]),
+      ),
+    ).toBeNull();
+  });
 });
 
 describe("visibilityHeadline", () => {
