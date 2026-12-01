@@ -7,6 +7,7 @@ import {
   type ListingTargetCandidate,
   type ListingTargetsRequest,
   type ListingTargetsResult,
+  type ListingTargetsSaveResult,
   type PlacementSuggestion,
   type TargetNotTracked,
   type TargetScores,
@@ -157,23 +158,37 @@ export function readersLine(readers: readonly string[]): string {
     : `Read in ${formatList(readers.map(formatCountry))}`;
 }
 
-function trackedAt(result: ListingTargetsResult): Map<string, Set<string>> {
-  return new Map(
-    result.slots.flatMap((slot) =>
-      slot
-        ? [[slot.text, new Set(slot.trackedIn.map(({ country }) => country))]]
-        : [],
-    ),
+const slotMarkets = (
+  result: ListingTargetsResult,
+): (readonly [string, string[]])[] =>
+  result.slots.flatMap((slot) =>
+    slot
+      ? [[slot.text, slot.trackedIn.map(({ country }) => country)] as const]
+      : [],
   );
+
+function knownMarkets(result: ListingTargetsResult): Map<string, Set<string>> {
+  const known = new Map<string, Set<string>>();
+  const pairs = [
+    ...result.candidates.map(({ text, markets }) => [text, markets] as const),
+    ...slotMarkets(result),
+  ];
+  for (const [text, countries] of pairs) {
+    known.set(text, new Set([...(known.get(text) ?? []), ...countries]));
+  }
+  return known;
 }
 
 export function savedSentence(
   before: ListingTargetsResult | undefined,
-  after: ListingTargetsResult,
+  after: ListingTargetsSaveResult,
 ): string {
-  const earlier = before ? trackedAt(before) : new Map<string, Set<string>>();
-  const started = [...trackedAt(after)].flatMap(([text, countries]) => {
-    const added = [...countries].filter(
+  if (after.tracked === 0) return "Targets saved.";
+  const earlier = before
+    ? knownMarkets(before)
+    : new Map<string, Set<string>>();
+  const started = slotMarkets(after).flatMap(([text, countries]) => {
+    const added = countries.filter(
       (country) => !earlier.get(text)?.has(country),
     );
     return added.length > 0 ? [{ text, added }] : [];
