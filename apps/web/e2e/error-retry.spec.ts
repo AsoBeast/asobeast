@@ -132,3 +132,42 @@ test("try again also recovers the shell reads that failed with the page", async 
   await expect(admin).toBeVisible();
   await expect(health).toBeVisible();
 });
+
+test("try again keeps focus off the page body", async ({ page }) => {
+  let failing = false;
+  await page.route(isGapsRead, (route) =>
+    failing
+      ? route.fulfill({ status: 500, json: { statusCode: 500 } })
+      : route.fallback(),
+  );
+  await page.goto("/apps/app-1/competitors");
+  await page.waitForLoadState("networkidle");
+
+  failing = true;
+  const onlyGaps = page.getByRole("switch", { name: "only gaps" });
+  await hydrated(onlyGaps);
+  await onlyGaps.click();
+  const boundary = page
+    .getByRole("main")
+    .getByRole("alert")
+    .filter({ hasText: "Competitors could not be loaded" });
+  await expect(boundary).toBeVisible({ timeout: 20_000 });
+
+  failing = false;
+  await boundary.getByRole("button", { name: "Try again" }).focus();
+  await page.keyboard.press("Enter");
+
+  await expect(boundary).toBeHidden();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const active = document.activeElement;
+        return (
+          active !== null &&
+          active !== document.body &&
+          document.getElementById("main-content")?.contains(active) === true
+        );
+      }),
+    )
+    .toBe(true);
+});

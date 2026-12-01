@@ -24,6 +24,7 @@ import {
   sidebarOpenFromCookie,
 } from "@/lib/sidebar-cookie";
 import { viewerWhenAnswered } from "@/lib/viewer";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 
 export default async function AppLayout({
   children,
@@ -59,7 +60,7 @@ export default async function AppLayout({
             <InsetHeader />
             <AuthGate>
               <main
-                id="main-content"
+                id={MAIN_CONTENT_ID}
                 tabIndex={-1}
                 className="page-gutter flex-1 py-6 outline-none sm:[--gutter:1.5rem]"
               >

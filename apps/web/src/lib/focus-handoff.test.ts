@@ -520,4 +520,27 @@ describe("recoverFocusIn", () => {
     expect(invite.focus).not.toHaveBeenCalled();
     expect(root.activeElement).toBe(search);
   });
+
+  it("falls back to the given landing when no container holds a control", () => {
+    const root = focusRoot(body);
+    const main = focusable(root);
+    expect(recoverFocusIn(null, root, main as unknown as HTMLElement)).toBe(
+      main,
+    );
+    expect(root.activeElement).toBe(main);
+  });
+
+  it("prefers a control of the container over the landing", () => {
+    const root = focusRoot(body);
+    const invite = focusable(root);
+    const main = focusable(root);
+    expect(
+      recoverFocusIn(
+        asElement(container([invite])),
+        root,
+        main as unknown as HTMLElement,
+      ),
+    ).toBe(invite);
+    expect(main.focus).not.toHaveBeenCalled();
+  });
 });

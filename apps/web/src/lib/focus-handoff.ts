@@ -273,14 +273,19 @@ export function focusFirstAvailable(
 export function recoverFocusIn(
   container: Element | null,
   root: FocusRoot = document,
+  fallback: HTMLElement | null = null,
 ): HTMLElement | undefined {
   if (!focusIsLost(root)) return undefined;
-  return focusFirstAvailable(recoveryCandidates(container), root);
+  const candidates = recoveryCandidates(container);
+  return focusFirstAvailable(
+    fallback ? [...candidates, fallback] : candidates,
+    root,
+  );
 }
 
-export function useRemovalFocusRecovery<
-  T extends HTMLElement,
->(): RefObject<T | null> {
+export function useRemovalFocusRecovery<T extends HTMLElement>(
+  fallbackId?: string,
+): RefObject<T | null> {
   const control = useRef<T>(null);
 
   useLayoutEffect(() => {
@@ -288,9 +293,15 @@ export function useRemovalFocusRecovery<
     const container = element?.closest(RECOVERY_CONTAINER) ?? null;
     return () => {
       if (!element || document.activeElement !== element) return;
-      queueMicrotask(() => recoverFocusIn(container));
+      queueMicrotask(() =>
+        recoverFocusIn(
+          container,
+          document,
+          fallbackId ? document.getElementById(fallbackId) : null,
+        ),
+      );
     };
-  }, []);
+  }, [fallbackId]);
 
   return control;
 }

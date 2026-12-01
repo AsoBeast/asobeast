@@ -24,6 +24,7 @@ import {
 } from "./checklist-progress";
 import { ProgressRing } from "./ProgressRing";
 import { useChecklistSave } from "./use-checklist-save";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 
 export const CHECKLIST_COLLAPSED = "asobeast.checklist.collapsed";
 
@@ -51,7 +52,7 @@ function useFocusRescue(
     if (focusIsLost()) {
       if (visible && open) content.current?.focus();
       if (wasVisible.current && !visible) {
-        document.getElementById("main-content")?.focus();
+        document.getElementById(MAIN_CONTENT_ID)?.focus();
       }
     }
     wasVisible.current = visible;
@@ -98,7 +99,7 @@ function EntitledPill() {
       {
         failure: "Could not hide the setup checklist",
         onSaved: () => {
-          focusAfterCommit(document.getElementById("main-content"));
+          focusAfterCommit(document.getElementById(MAIN_CONTENT_ID));
           setHiding(false);
           toast.success("Setup checklist hidden. Show it again in Settings.");
         },
