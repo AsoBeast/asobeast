@@ -229,3 +229,33 @@ describe("fitLines without wrapping", () => {
     ).toBe(false);
   });
 });
+
+describe("joined emoji", () => {
+  const FAMILY = "👨‍👩‍👧";
+  const JOINER = "‍";
+  const withoutLigature: Measure = (text) =>
+    Array.from(text).filter((character) => character !== JOINER).length * 10;
+
+  it("never cuts inside a joined emoji", () => {
+    const fit = fitLines(
+      `Family ${FAMILY} trip`,
+      { width: 100, lines: 1, wrap: "none" },
+      withoutLigature,
+    );
+
+    expect(fit.cut).toBe(true);
+    expect(fit.lines[0]).not.toContain(JOINER);
+    expect(fit.lines[0]).toBe("Family…");
+    expect(fit.cutWord).toBe("");
+  });
+
+  it("breaks a long run of joined emoji between whole emoji", () => {
+    const fit = fitLines(
+      FAMILY.repeat(3),
+      { width: 40, lines: 3 },
+      withoutLigature,
+    );
+
+    expect(fit.lines).toEqual([FAMILY, FAMILY, FAMILY]);
+  });
+});

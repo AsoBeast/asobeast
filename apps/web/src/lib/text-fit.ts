@@ -2,13 +2,20 @@ export type Measure = (text: string) => number;
 
 const ELLIPSIS = "…";
 
+const graphemeSegmenter = new Intl.Segmenter(undefined, {
+  granularity: "grapheme",
+});
+
+export const graphemesOf = (text: string): string[] =>
+  Array.from(graphemeSegmenter.segment(text), ({ segment }) => segment);
+
 export function clipText(
   text: string,
   maxWidth: number,
   measure: Measure,
 ): string {
   if (measure(text) <= maxWidth) return text;
-  const characters = Array.from(text);
+  const characters = graphemesOf(text);
   while (
     characters.length > 0 &&
     measure(`${characters.join("")}${ELLIPSIS}`) > maxWidth
@@ -73,12 +80,16 @@ function wordSpans(text: string): Span[] {
 function breakWord(word: Span, width: number, measure: Measure): Span[] {
   const pieces: Span[] = [];
   let piece = { text: "", start: word.start, end: word.start };
-  for (const character of Array.from(word.text)) {
-    if (piece.text !== "" && measure(`${piece.text}${character}`) > width) {
+  for (const grapheme of graphemesOf(word.text)) {
+    if (piece.text !== "" && measure(`${piece.text}${grapheme}`) > width) {
       pieces.push(piece);
       piece = { text: "", start: piece.end, end: piece.end };
     }
-    piece = { ...piece, text: `${piece.text}${character}`, end: piece.end + 1 };
+    piece = {
+      ...piece,
+      text: `${piece.text}${grapheme}`,
+      end: piece.end + codePoints(grapheme),
+    };
   }
   return [...pieces, piece];
 }
