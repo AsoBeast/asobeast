@@ -1,21 +1,27 @@
+import { Store } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { followedSubtitles } from './followed-subtitles';
+import { followedSecondLines } from './followed-second-lines';
 
-const setup = (rows: { appId: string; subtitle: string | null }[] = []) => {
-  const findMany = jest.fn().mockResolvedValue(rows);
+type Row = { appId: string; subtitle: string | null; summary?: string | null };
+
+const setup = (rows: Row[] = []) => {
+  const findMany = jest
+    .fn()
+    .mockResolvedValue(rows.map((row) => ({ summary: null, ...row })));
   const prisma = { appSnapshot: { findMany } } as unknown as PrismaService;
   return { prisma, findMany };
 };
 
-describe('followedSubtitles', () => {
+describe('followedSecondLines', () => {
   it('asks for the newest snapshot of each app in the keyword market before the end of the day', async () => {
     const { prisma, findMany } = setup([
       { appId: 'home-app', subtitle: 'Habit tracker and planner' },
       { appId: 'away-app', subtitle: 'Tracker for streaks' },
     ]);
 
-    const subtitles = await followedSubtitles(
+    const subtitles = await followedSecondLines(
       prisma,
+      Store.APP_STORE,
       [
         { id: 'home-app', storeAppId: 'home-store', country: 'us' },
         { id: 'away-app', storeAppId: 'away-store', country: 'gb' },
@@ -45,7 +51,7 @@ describe('followedSubtitles', () => {
       },
       orderBy: { capturedAt: 'desc' },
       distinct: ['appId'],
-      select: { appId: true, subtitle: true },
+      select: { appId: true, subtitle: true, summary: true },
     });
     expect([...subtitles]).toEqual([
       ['home-store', 'Habit tracker and planner'],
@@ -56,7 +62,13 @@ describe('followedSubtitles', () => {
   it('answers nothing without apps', async () => {
     const { prisma, findMany } = setup();
 
-    const subtitles = await followedSubtitles(prisma, [], 'us', '2026-07-01');
+    const subtitles = await followedSecondLines(
+      prisma,
+      Store.APP_STORE,
+      [],
+      'us',
+      '2026-07-01',
+    );
 
     expect(subtitles.size).toBe(0);
     expect(findMany).not.toHaveBeenCalled();
@@ -68,8 +80,9 @@ describe('followedSubtitles', () => {
       { appId: 'blank-app', subtitle: '' },
     ]);
 
-    const subtitles = await followedSubtitles(
+    const subtitles = await followedSecondLines(
       prisma,
+      Store.APP_STORE,
       [
         { id: 'quiet-app', storeAppId: 'quiet-store', country: 'us' },
         { id: 'blank-app', storeAppId: 'blank-store', country: 'us' },
@@ -89,8 +102,9 @@ describe('followedSubtitles', () => {
       { appId: 'german-record', subtitle: 'Gewohnheiten planen' },
     ]);
 
-    const subtitles = await followedSubtitles(
+    const subtitles = await followedSecondLines(
       prisma,
+      Store.APP_STORE,
       [
         { id: 'german-record', storeAppId: 'self-store', country: 'de' },
         { id: 'american-record', storeAppId: 'self-store', country: 'us' },
@@ -101,6 +115,29 @@ describe('followedSubtitles', () => {
 
     expect([...subtitles]).toEqual([
       ['self-store', 'Habit tracker und Planer'],
+    ]);
+  });
+
+  it('reads the short description of a google play listing', async () => {
+    const { prisma } = setup([
+      { appId: 'play-app', subtitle: 'Ignored', summary: 'Habit tracker' },
+      { appId: 'blank-app', subtitle: null, summary: '' },
+    ]);
+
+    const lines = await followedSecondLines(
+      prisma,
+      Store.GOOGLE_PLAY,
+      [
+        { id: 'play-app', storeAppId: 'com.play', country: 'us' },
+        { id: 'blank-app', storeAppId: 'com.blank', country: 'us' },
+      ],
+      'us',
+      '2026-07-01',
+    );
+
+    expect([...lines]).toEqual([
+      ['com.play', 'Habit tracker'],
+      ['com.blank', null],
     ]);
   });
 });

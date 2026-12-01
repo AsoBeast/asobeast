@@ -1,5 +1,4 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Store } from '@prisma/client';
 import {
   SerpEntryItem,
   SerpExitItem,
@@ -13,7 +12,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { SerpMoversQueryDto } from './dto/serp-movers-query.dto';
 import { SerpQueryDto } from './dto/serp-query.dto';
-import { followedSubtitles } from './followed-subtitles';
+import { followedSecondLines } from './followed-second-lines';
 import {
   appsByStoreAppId,
   DAY_MS,
@@ -87,9 +86,9 @@ export class SerpService {
       ...new Set([...rows, ...exits].map((row) => row.storeAppId)),
     ]);
     const roleOf = roleIn(preferredRecords(records, keyword.country));
-    const subtitles = await this.subtitlesOf(keyword, rows, records, shown);
+    const secondLines = await this.secondLinesOf(keyword, rows, records, shown);
     const judgeTitle = titleJudge(keyword.text);
-    const judgeListing = listingJudge(keyword.store, keyword.text, subtitles);
+    const judgeListing = listingJudge(keyword.store, keyword.text, secondLines);
 
     return {
       keywordId,
@@ -135,17 +134,16 @@ export class SerpService {
     return { rows, comparedTo, earlier };
   }
 
-  private async subtitlesOf(
+  private secondLinesOf(
     keyword: AuthorizedKeyword,
     rows: { storeAppId: string }[],
     records: readonly FollowedRecord[],
     shown: string,
   ): Promise<Map<string, string | null>> {
-    if (keyword.store !== Store.APP_STORE)
-      return new Map<string, string | null>();
     const shownIds = new Set(rows.map((row) => row.storeAppId));
-    return followedSubtitles(
+    return followedSecondLines(
       this.prisma,
+      keyword.store,
       records.filter((record) => shownIds.has(record.storeAppId)),
       keyword.country,
       shown,

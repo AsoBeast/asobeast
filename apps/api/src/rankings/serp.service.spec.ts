@@ -55,7 +55,11 @@ describe('SerpService.serp', () => {
     keyword?: unknown;
     days?: Record<string, StoredRow[]>;
     apps?: unknown[];
-    snapshots?: { appId: string; subtitle: string | null }[];
+    snapshots?: {
+      appId: string;
+      subtitle: string | null;
+      summary?: string | null;
+    }[];
   }) => {
     const keyword =
       options && 'keyword' in options
@@ -478,34 +482,83 @@ describe('SerpService.serp', () => {
     expect(shownDay[0].select.shortDescription).toBe(true);
   });
 
-  it('judges a google play app on the short description of the search', async () => {
-    const { service, snapshotFindMany } = setup({
+  it('judges a google play competitor on its captured short description, not the search text', async () => {
+    const { service } = setup({
       keyword: play,
       days: {
         [LATEST]: [
-          row(1, 'both', 'Habit Tracker', 'Habit tracker for streaks'),
-          row(2, 'desc', 'Streaks', 'Habit tracker and planner'),
-          row(3, 'split', 'Habit Builder', 'Tracker for streaks'),
-          row(4, 'none', 'Daily Goals', 'Plan your day'),
-          row(5, 'plain', 'Habit Tracker Pro'),
-          row(6, 'unknown', 'Streaks Pro'),
+          row(
+            1,
+            'own',
+            'Habit Tracker',
+            'A long description that mentions habit tracker everywhere',
+          ),
+          row(2, 'rival', 'Daily Goals', 'Habit tracker habit tracker'),
+          row(3, 'stranger', 'Streaks', 'Habit tracker for streaks'),
         ],
       },
       apps: [
-        { id: 'app1', storeAppId: 'desc', country: 'us', isCompetitor: false },
-        { id: 'app2', storeAppId: 'none', country: 'us', isCompetitor: true },
+        { id: 'app1', storeAppId: 'own', country: 'us', isCompetitor: false },
+        { id: 'app2', storeAppId: 'rival', country: 'us', isCompetitor: true },
       ],
-      snapshots: [{ appId: 'app1', subtitle: 'Habit tracker' }],
+      snapshots: [
+        { appId: 'app1', subtitle: null, summary: 'Build habits that stick' },
+        { appId: 'app2', subtitle: null, summary: 'Plan your day' },
+      ],
     });
 
     const { entries } = await service.serp('kw1', {});
 
-    expect(snapshotFindMany).not.toHaveBeenCalled();
+    expect(entries[0]).toMatchObject({
+      shortDescription: 'Build habits that stick',
+      placement: 'title',
+    });
+    expect(entries[1]).toMatchObject({
+      shortDescription: 'Plan your day',
+      placement: 'none',
+    });
+    expect(entries[2]).not.toHaveProperty('shortDescription');
+    expect(entries[2]).not.toHaveProperty('placement');
+  });
+
+  it('judges a google play app on the title and the captured short description', async () => {
+    const { service } = setup({
+      keyword: play,
+      days: {
+        [LATEST]: [
+          row(1, 'both', 'Habit Tracker'),
+          row(2, 'desc', 'Streaks'),
+          row(3, 'split', 'Habit Builder'),
+        ],
+      },
+      apps: [
+        { id: 'app1', storeAppId: 'both', country: 'us', isCompetitor: true },
+        { id: 'app2', storeAppId: 'desc', country: 'us', isCompetitor: false },
+        { id: 'app3', storeAppId: 'split', country: 'us', isCompetitor: true },
+      ],
+      snapshots: [
+        {
+          appId: 'app1',
+          subtitle: null,
+          summary: 'Habit tracker for streaks',
+        },
+        {
+          appId: 'app2',
+          subtitle: 'Ignored subtitle',
+          summary: 'Habit tracker and planner',
+        },
+        { appId: 'app3', subtitle: null, summary: 'Tracker for streaks' },
+      ],
+    });
+
+    const { entries } = await service.serp('kw1', {});
+
     expect(entries[0]).toMatchObject({
       shortDescription: 'Habit tracker for streaks',
       placement: 'both',
     });
     expect(entries[1]).toMatchObject({
+      shortDescription: 'Habit tracker and planner',
       placement: 'subtitle',
       shortDescriptionSegments: [
         { text: 'Habit', match: 'exact' },
@@ -515,16 +568,57 @@ describe('SerpService.serp', () => {
       ],
     });
     expect(entries[2].placement).toBe('split');
-    expect(entries[3].placement).toBe('none');
-    expect(entries[4].placement).toBe('title');
-    expect(entries[4]).not.toHaveProperty('shortDescription');
-    expect(entries[5]).not.toHaveProperty('placement');
-    expect(entries[5]).not.toHaveProperty('shortDescription');
     expect(
       entries.some(
         (entry) => 'subtitle' in entry || 'subtitleSegments' in entry,
       ),
     ).toBe(false);
+  });
+
+  it('reads an empty captured short description as unknown', async () => {
+    const { service } = setup({
+      keyword: play,
+      days: { [LATEST]: [row(1, 'rival', 'Daily Goals')] },
+      apps: [
+        { id: 'app2', storeAppId: 'rival', country: 'us', isCompetitor: true },
+      ],
+      snapshots: [{ appId: 'app2', subtitle: null, summary: '' }],
+    });
+
+    const { entries } = await service.serp('kw1', {});
+
+    expect(entries[0]).not.toHaveProperty('shortDescription');
+    expect(entries[0]).not.toHaveProperty('shortDescriptionSegments');
+    expect(entries[0]).not.toHaveProperty('placement');
+  });
+
+  it('reads the newest google play listing of the keyword market by the end of the shown day', async () => {
+    const { service, snapshotFindMany } = setup({
+      keyword: play,
+      days: { [LATEST]: [row(1, 'rival', 'Daily Goals')] },
+      apps: [
+        { id: 'app2', storeAppId: 'rival', country: 'gb', isCompetitor: true },
+      ],
+    });
+
+    await service.serp('kw1', {});
+
+    expect(snapshotFindMany).toHaveBeenCalledTimes(1);
+    expect(snapshotFindMany).toHaveBeenCalledWith({
+      where: {
+        OR: [
+          {
+            appId: 'app2',
+            country: 'us',
+            localization: null,
+            capturedAt: { lt: new Date('2026-07-02T00:00:00.000Z') },
+          },
+        ],
+      },
+      orderBy: { capturedAt: 'desc' },
+      distinct: ['appId'],
+      select: { appId: true, subtitle: true, summary: true },
+    });
   });
 
   it('reads a day without short descriptions as unknown, never as neither', async () => {
