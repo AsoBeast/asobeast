@@ -1,7 +1,10 @@
 "use client";
 
 import { useId } from "react";
-import type { CoveragePreviewResult } from "@asobeast/shared";
+import type {
+  CoveragePreviewOverflow,
+  CoveragePreviewResult,
+} from "@asobeast/shared";
 import { InlineQueryError } from "@/components/layout/InlineQueryError";
 import { LIST_HEAD, PANEL_HEADER } from "@/components/layout/panel-classes";
 import {
@@ -13,8 +16,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { InfoTip } from "@/components/ui/info-tip";
-import { formatCountry, formatList } from "@/lib/format";
+import { formatCountry, formatList, formatNumber } from "@/lib/format";
 import { marketNote, previewGroups, wasteReason } from "@/lib/listing-draft";
+import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
 import { coverageVerdict } from "./coverage-verdict";
 import { DraftKeywordList } from "./DraftKeywordList";
 import { DraftTargetList } from "./DraftTargetList";
@@ -127,6 +131,11 @@ function Note({ children }: { children: string }) {
   return <p className="px-2 text-dense text-muted-foreground">{children}</p>;
 }
 
+function overflowNote({ field, limit, over }: CoveragePreviewOverflow): string {
+  const characters = over === 1 ? "character" : "characters";
+  return `The ${METADATA_FIELD_LABELS[field].toLowerCase()} is ${formatNumber(over)} ${characters} over what a draft can be checked at (${formatNumber(limit)}). Shorten it to see what it covers.`;
+}
+
 function PanelState({
   preview,
   result,
@@ -137,6 +146,7 @@ function PanelState({
   if (!preview.requested) {
     return <Note>Change a field to see what it would cover.</Note>;
   }
+  if (preview.overflow) return <Note>{overflowNote(preview.overflow)}</Note>;
   if (result) return <PreviewBody result={result} />;
   if (preview.query.isError) {
     return (
@@ -159,7 +169,8 @@ function judgedIn(result: CoveragePreviewResult | undefined): string | null {
 export function DraftCoveragePanel({ preview }: { preview: CoveragePreview }) {
   const headingId = useId();
   const { query, requested, settling } = preview;
-  const result = requested && !query.isError ? query.data : undefined;
+  const result =
+    requested && !preview.overflow && !query.isError ? query.data : undefined;
   const busy = requested && (settling || query.isFetching);
   const footer = judgedIn(result);
 

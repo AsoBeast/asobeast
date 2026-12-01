@@ -379,6 +379,43 @@ test("fails alone", async ({ page }) => {
   await expect(panel(page).locator(":focus")).toHaveCount(1);
 });
 
+test("names a field over the length a draft can be checked at", async ({
+  page,
+}) => {
+  const sent = previewRequests(page);
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  const fold = editor(page).getByRole("button", { name: "Description" });
+  await (await hydrated(fold)).click();
+  const description = field(page, "Description");
+
+  await description.fill("x".repeat(4001));
+
+  await expect(
+    panel(page).getByText(
+      "The description is 1 character over what a draft can be checked at (4,000). Shorten it to see what it covers.",
+    ),
+  ).toBeVisible();
+  await expect(
+    panel(page).getByText("Could not load what this draft covers."),
+  ).toHaveCount(0);
+  await expect(panel(page).getByRole("button", { name: "Retry" })).toHaveCount(
+    0,
+  );
+
+  await description.press("End");
+  await description.press("Backspace");
+
+  await expect(verdict(page)).toBeVisible();
+  await expect(panel(page).getByText(/over what a draft/)).toHaveCount(0);
+  expect(
+    sent.every(
+      (request) =>
+        (request.postDataJSON() as { description?: string }).description
+          ?.length !== 4001,
+    ),
+  ).toBe(true);
+});
+
 test("keeps focus in the panel when the list it was on leaves", async ({
   page,
 }) => {

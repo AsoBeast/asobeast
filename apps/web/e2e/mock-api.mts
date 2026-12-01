@@ -420,6 +420,7 @@ import {
   SUPPORT_REASON_MIN_LENGTH,
   type SupportActionResult,
   webhookChannelOf,
+  coveragePreviewOverflow,
 } from "@asobeast/shared";
 import { SETUP_SESSION_COOKIE } from "./setup-session.mts";
 import {
@@ -4702,6 +4703,18 @@ const routes: Route[] = [
               400,
               path,
               "Google Play has no subtitle or keyword field; draft the short description instead",
+            ),
+          );
+        }
+        const overflow = coveragePreviewOverflow(body);
+        if (overflow) {
+          return json(
+            res,
+            400,
+            errorEnvelope(
+              400,
+              path,
+              `${overflow.field} must be at most ${overflow.limit} characters`,
             ),
           );
         }

@@ -101,7 +101,8 @@ export function ListingDraftEditor({
     id,
     useTargetedRequest(id, scope, request),
   );
-  const answer = preview.requested ? preview.query.data : undefined;
+  const answer =
+    preview.requested && !preview.overflow ? preview.query.data : undefined;
   const current = !preview.settling && !preview.query.isPlaceholderData;
   const wasted = current ? (answer?.wastedWords ?? []) : [];
   const revealDescription = useDraftFieldReveal("description");
