@@ -14,6 +14,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { loadAppMarkets } from '../app-markets';
 import { serializeKeywordField } from '../keyword-field-writer';
 import { KeywordPairTracker } from '../keyword-pair-tracker';
+import { loadTrackingStates } from '../keyword-tracking-state';
 import { KeywordsService } from '../keywords.service';
 import {
   COMPETITOR_HAS_NO_LOCALIZATIONS,
@@ -24,6 +25,7 @@ import { readersOf } from '../localization-markets';
 import { listingTargetsOf, withPlacements } from './listing-targets';
 import { placementVerdicts } from './placement';
 import {
+  missingPairs,
   normalizeTargetSlots,
   phrasesToTrack,
   targetPairs,
@@ -81,14 +83,19 @@ export class ListingTargetsService {
         select: { slots: true },
       }),
     ]);
-    const phrases = phrasesToTrack(
-      check.slots,
-      stored?.slots ?? [],
-      request.trackMissing ?? false,
+    const storedSlots = stored?.slots ?? [];
+    const pairs = targetPairs(
+      phrasesToTrack(check.slots, storedSlots, request.trackMissing ?? false),
+      readers,
+    );
+    const tracking = await loadTrackingStates(
+      this.prisma,
+      app,
+      pairs.filter(({ text }) => storedSlots.includes(text)),
     );
     const { plan } = await this.pairs.plan(
       app,
-      targetPairs(phrases, readers).map(({ text, country }) => ({
+      missingPairs(pairs, storedSlots, tracking).map(({ text, country }) => ({
         keyword: text,
         country,
       })),

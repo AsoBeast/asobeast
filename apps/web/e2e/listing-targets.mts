@@ -295,7 +295,7 @@ export function saveListingTargetsOf(
       const row = rows.find(
         (candidate) => candidate.country === country && candidate.text === text,
       );
-      if (row?.active) continue;
+      if (row && (row.active || before.includes(text))) continue;
       if (full) {
         notTracked.push({ text, country, reason: "keywordLimit" });
         continue;

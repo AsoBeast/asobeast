@@ -559,6 +559,40 @@ describe('Listing targets (e2e)', () => {
       expect(missing.slots[0]?.untrackedIn).toEqual([]);
     });
 
+    it('keeps a paused target paused when tracking a missing market', async () => {
+      const appId = await seedApp();
+      await track(appId, 'gb', [{ text: 'seed gb' }]);
+      await track(appId, 'mx', [{ text: 'seed mx' }]);
+      await save(appId, { slots: ['habit tracker'] }, 'en-GB').expect(200);
+      await harness.prisma.trackedKeyword.updateMany({
+        where: {
+          appId,
+          keyword: { is: { text: 'habit tracker', country: 'gb' } },
+        },
+        data: { active: false },
+      });
+      await harness.prisma.trackedKeyword.deleteMany({
+        where: {
+          appId,
+          keyword: { is: { text: 'habit tracker', country: 'mx' } },
+        },
+      });
+
+      const body = (
+        await save(
+          appId,
+          { slots: ['habit tracker'], trackMissing: true },
+          'en-GB',
+        ).expect(200)
+      ).body as ListingTargetsSaveResult;
+
+      expect(body.tracked).toBe(1);
+      expect(await trackedIn(appId, 'habit tracker')).toEqual([
+        { country: 'gb', active: false, source: 'MANUAL' },
+        { country: 'mx', active: true, source: 'MANUAL' },
+      ]);
+    });
+
     it('removes the row when every slot is empty', async () => {
       const appId = await seedApp();
       await save(appId, { slots: ['habit tracker'] }).expect(200);

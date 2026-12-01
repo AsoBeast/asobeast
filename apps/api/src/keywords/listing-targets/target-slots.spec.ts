@@ -1,4 +1,5 @@
 import {
+  missingPairs,
   normalizeTargetSlots,
   phrasesToTrack,
   targetPairs,
@@ -80,5 +81,26 @@ describe('targetPairs', () => {
       { text: 'b', country: 'gb' },
       { text: 'b', country: 'au' },
     ]);
+  });
+});
+
+describe('missingPairs', () => {
+  const pairs = targetPairs(['habit tracker', 'focus timer'], ['gb', 'ae']);
+  const tracking = new Map([
+    ['gb~habit tracker', { own: 'paused' as const, elsewhere: false }],
+    ['ae~habit tracker', { own: null, elsewhere: true }],
+    ['gb~focus timer', { own: 'paused' as const, elsewhere: false }],
+  ]);
+
+  it('drops a stored phrase where the app already tracks it, active or paused', () => {
+    expect(missingPairs(pairs, ['habit tracker'], tracking)).toEqual([
+      { text: 'habit tracker', country: 'ae' },
+      { text: 'focus timer', country: 'gb' },
+      { text: 'focus timer', country: 'ae' },
+    ]);
+  });
+
+  it('keeps every pair of a phrase new to the stored row', () => {
+    expect(missingPairs(pairs, [], tracking)).toEqual(pairs);
   });
 });
