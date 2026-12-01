@@ -302,11 +302,21 @@ describe("visibilityHeadline", () => {
     });
   });
 
-  it("leaves the change out from zero", () => {
-    const headline = visibilityHeadline(visibility([0, 4, 9, 12]));
+  it("reads a climb from zero", () => {
+    const headline = visibilityHeadline(visibility([0, 4, 9, 63]));
 
-    expect(headline?.figure).toBe("12");
-    expect(headline?.change).toBeNull();
+    expect(headline?.figure).toBe("63");
+    expect(headline?.change).toEqual({ direction: "up", text: "up from 0" });
+    expect(headline && headlineSentence(headline, true)).toBe(
+      "Visibility score 63, up from 0 in 3 days",
+    );
+  });
+
+  it("reads no change from zero to zero", () => {
+    expect(visibilityHeadline(visibility([0, 0, 0, 0]))?.change).toEqual({
+      direction: "flat",
+      text: "no change",
+    });
   });
 
   it("answers nothing below four points", () => {
