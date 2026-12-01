@@ -171,7 +171,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "Could not be reached means what it says",
-        text: "When Google Play could not be reached for an app or a search whose name holds a word such as consent, the import or check said the store turned the request away. It now says Google Play could not be reached, and the server waits seconds, not half an hour, before it tries that way again.",
+        text: "When Google Play could not be reached for an app or a search whose name holds a word such as consent, the import or check said the store turned the request away. It now says Google Play could not be reached, and the server waits about half a minute before it tries that way again, not half an hour, and longer only while the failures go on.",
       },
     ],
   },
