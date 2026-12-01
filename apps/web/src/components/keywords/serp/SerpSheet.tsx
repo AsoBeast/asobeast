@@ -41,7 +41,7 @@ import {
 } from "./SerpStates";
 import { SerpSummary } from "./SerpSummary";
 import { serpOpenerFor } from "./serp-opener";
-import { useSerpParams } from "./use-serp-params";
+import type { SerpSheetState } from "./use-serp-sheet";
 
 type ActionsFor = (entry: SerpEntryItem, role: SerpRole) => ReactNode;
 
@@ -229,12 +229,14 @@ export function SerpSheet({
   appId,
   store,
   keyword,
+  serp,
 }: {
   appId: string;
   store: Store;
   keyword?: TrackedKeywordItem;
+  serp: SerpSheetState;
 }) {
-  const [{ serp: keywordId, serpDate }, setSerpState] = useSerpParams();
+  const { keywordId, serpDate, selectDay, close } = serp;
   const [shownId, setShownId] = useState(keywordId);
   if (keywordId !== "" && keywordId !== shownId) setShownId(keywordId);
   const open = keywordId.length > 0;
@@ -243,7 +245,7 @@ export function SerpSheet({
     <Sheet
       open={open}
       onOpenChange={(next) => {
-        if (!next) void setSerpState({ serp: "", serpDate: null });
+        if (!next) close();
       }}
     >
       <SheetContent
@@ -270,7 +272,7 @@ export function SerpSheet({
             store={store}
             keyword={keyword}
             onSelectDay={(date, newest) =>
-              void setSerpState({ serpDate: date === newest ? null : date })
+              selectDay(date === newest ? null : date)
             }
           />
         ) : null}
