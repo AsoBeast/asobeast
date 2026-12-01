@@ -84,3 +84,17 @@ test("no banner appears while every store parses and the run is on time", async 
   await expect(page.getByText("are delayed")).toHaveCount(0);
   await expect(page.getByText("parsing looks broken")).toHaveCount(0);
 });
+
+test("the run delay notice is in the document HTML", async ({
+  page,
+  context,
+}) => {
+  await context.addCookies([cookie("e2e_run_delayed")]);
+
+  const document = await page.request.get(`/apps/${APP_1_DETAIL.id}/metadata`);
+
+  expect(document.ok()).toBe(true);
+  expect(await document.text()).toContain(
+    "Rankings for your Google Play apps are delayed",
+  );
+});
