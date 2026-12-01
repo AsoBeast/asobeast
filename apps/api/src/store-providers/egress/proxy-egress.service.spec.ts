@@ -438,6 +438,23 @@ describe('ProxyEgress', () => {
       });
     });
 
+    it('judges a lease by its refusal when an answered failure after it names a block in its address', async () => {
+      const answered = new StoreRequestError(
+        Store.GOOGLE_PLAY,
+        'search',
+        'HttpError: Request to https://play.google.com/store/search?q=forbidden&c=apps failed with status 500',
+      );
+
+      await expect(
+        egress.through(Store.GOOGLE_PLAY, 'us', failingWith(answered, 407)),
+      ).rejects.toBe(answered);
+
+      expect(observationOf()).toMatchObject({
+        outcome: ProxyOutcome.TRANSPORT,
+        refusedStatus: 407,
+      });
+    });
+
     it('keeps the outcome of a failure that came after a refusal the work got past', async () => {
       claim.mockResolvedValue({} as Dispatcher);
       const implausible = new ImplausibleResultError(

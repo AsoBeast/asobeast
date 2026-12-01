@@ -46,6 +46,66 @@ describe('proxy failure classification', () => {
     expect(classifyFailure('unexpected end of JSON input')).toBeNull();
   });
 
+  it.each([
+    'HttpError: Network request to https://play.google.com/store/apps/details?id=com.asobeast.qa.consent&hl=en&gl=us failed',
+    'HttpError: Network request to https://play.google.com/store/apps/details?id=com.asobeast.qa.forbidden&hl=en&gl=us failed',
+    'HttpError: Network request to https://play.google.com/store/apps/details?id=com.asobeast.qa.captcha&hl=en&gl=us failed',
+    'HttpError: Network request to https://play.google.com/store/search?q=429+rate+limit&c=apps&hl=en&gl=us failed',
+    'HttpError: Network request to https://play.google.com/store/search?q=451+unusual+traffic&c=apps&hl=en&gl=us failed',
+  ])(
+    'reads a network failure as transport whatever its address says: %s',
+    (message) => {
+      expect(classifyFailure(message)).toBe(ProxyOutcome.TRANSPORT);
+    },
+  );
+
+  it('reads an answered failure by its status, not by the words of its address', () => {
+    expect(
+      classifyFailure(
+        'HttpError: Request to https://play.google.com/store/search?q=social+network+proxy&c=apps failed with status 500',
+      ),
+    ).toBeNull();
+    expect(
+      classifyFailure(
+        'HttpError: Request to https://play.google.com/store/search?q=consent&c=apps failed with status 403',
+      ),
+    ).toBe(ProxyOutcome.BLOCKED);
+    expect(
+      classifyFailure(
+        'HttpError: Request to https://play.google.com/store/search?q=network&c=apps failed with status 429',
+      ),
+    ).toBe(ProxyOutcome.RATE_LIMITED);
+  });
+
+  it('keeps reading a block the scraper names as a block', () => {
+    expect(
+      classifyFailure('BlockedError: Blocked by Google Play (consent wall)'),
+    ).toBe(ProxyOutcome.BLOCKED);
+    expect(
+      classifyFailure(
+        'BlockedError: Blocked by Google Play (captcha challenge)',
+      ),
+    ).toBe(ProxyOutcome.BLOCKED);
+  });
+
+  it('cools an endpoint for a network failure, not a block, when the address names one', () => {
+    const failure = new StoreRequestError(
+      Store.GOOGLE_PLAY,
+      'getApp',
+      'HttpError: Network request to https://play.google.com/store/apps/details?id=com.asobeast.qa.consent&hl=en&gl=us failed',
+    );
+
+    expect(outcomeOf(failure)).toBe(ProxyOutcome.TRANSPORT);
+  });
+
+  it('cools an endpoint for a raw network error the same way', () => {
+    const failure = new Error(
+      'Network request to https://play.google.com/store/search?q=rate+limit+forbidden&c=apps failed',
+    );
+
+    expect(outcomeOf(failure)).toBe(ProxyOutcome.TRANSPORT);
+  });
+
   it('backs off further with every consecutive failure', () => {
     expect(cooldownMs(ProxyOutcome.TRANSPORT, 1)).toBe(30_000);
     expect(cooldownMs(ProxyOutcome.TRANSPORT, 2)).toBe(60_000);
