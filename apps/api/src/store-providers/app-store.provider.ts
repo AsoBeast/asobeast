@@ -402,7 +402,7 @@ function similarItemOf(item: PageSimilarItem): SearchItem {
     storeAppId: item.adamId,
     title: item.title,
     ...(item.developer !== null ? { developer: item.developer } : {}),
-    ...(item.subtitle !== null ? { summary: item.subtitle } : {}),
+    ...(item.subtitle !== null ? { listingText: item.subtitle } : {}),
     ...(item.iconTemplate !== null
       ? { iconUrl: resolvedArtworkUrl(item.iconTemplate) }
       : {}),

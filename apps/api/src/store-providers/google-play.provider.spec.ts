@@ -301,9 +301,9 @@ describe('GooglePlayProvider', () => {
 
     const results = await provider.search('note', 'us', 500);
 
-    expect(results[0].summary).toBe('Plan your day');
-    expect(results[1]).not.toHaveProperty('summary');
-    expect(results[2]).not.toHaveProperty('summary');
+    expect(results[0].listingText).toBe('Plan your day');
+    expect(results[1]).not.toHaveProperty('listingText');
+    expect(results[2]).not.toHaveProperty('listingText');
   });
 
   it.each(['Math & Music', 'Plan\nyour day'])(
@@ -318,7 +318,7 @@ describe('GooglePlayProvider', () => {
 
       const results = await provider.search('note', 'us', 500);
 
-      expect(results[0].summary).toBe(summary);
+      expect(results[0].listingText).toBe(summary);
     },
   );
 
@@ -388,8 +388,8 @@ describe('GooglePlayProvider', () => {
 
     const [withSummary, withoutSummary] = await provider.similar('com.x', 'us');
 
-    expect(withSummary.summary).toBe('Learn');
-    expect(withoutSummary).not.toHaveProperty('summary');
+    expect(withSummary.listingText).toBe('Learn');
+    expect(withoutSummary).not.toHaveProperty('listingText');
   });
 
   it('maps the collection and passes through the genre key', async () => {

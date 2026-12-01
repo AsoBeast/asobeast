@@ -158,7 +158,7 @@ describe('serpEntryRows', () => {
 
   it('keeps the short description a Google Play result carries', () => {
     const rows = serpEntryRows('kw1', TODAY, [
-      { storeAppId: 'a', title: 'A', summary: 'Plan your day' },
+      { storeAppId: 'a', title: 'A', listingText: 'Plan your day' },
       { storeAppId: 'b', title: 'B' },
     ]);
 

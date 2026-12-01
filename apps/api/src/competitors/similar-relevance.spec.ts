@@ -1,8 +1,12 @@
 import { SearchItem } from '../store-providers/types';
 import { closestSimilar, listingTerms } from './similar-relevance';
 
-const app = (storeAppId: string, title: string, summary?: string) =>
-  ({ storeAppId, title, ...(summary ? { summary } : {}) }) as SearchItem;
+const app = (storeAppId: string, title: string, listingText?: string) =>
+  ({
+    storeAppId,
+    title,
+    ...(listingText ? { listingText } : {}),
+  }) as SearchItem;
 
 const ids = (items: SearchItem[]) => items.map((item) => item.storeAppId);
 

@@ -96,7 +96,7 @@ export function serpEntryRows(
     iconUrl: item.iconUrl ?? null,
     ratingAvg: item.ratingAvg ?? null,
     ratingCount: item.ratingCount ?? null,
-    shortDescription: item.summary ?? null,
+    shortDescription: item.listingText ?? null,
   }));
 }
 
