@@ -35,6 +35,7 @@ import { SerpRowActions } from "./SerpRowActions";
 import {
   SerpKeptShort,
   SerpNeverChecked,
+  SerpNewerNoApps,
   SerpNoApps,
   SerpNothingCaptured,
   SerpSkeleton,
@@ -82,13 +83,14 @@ function SerpResults({
   const keptShort = !isNewestDay(snapshot) && entries.length === SERP_DEPTH;
   const exits = snapshot.exits ?? [];
 
+  const facts = serpSummary(snapshot, viewer, keyword);
+
   return (
     <div className="flex flex-col pb-6">
-      <SerpSummary
-        facts={serpSummary(snapshot, viewer, keyword)}
-        comparedTo={comparedTo}
-        store={viewer.store}
-      />
+      {facts.newerNoApps ? (
+        <SerpNewerNoApps checkedOn={facts.newerNoApps} shownOn={date} />
+      ) : null}
+      <SerpSummary facts={facts} comparedTo={comparedTo} store={viewer.store} />
       {topTen.length > 0 ? (
         <SerpList
           heading="Top 10"

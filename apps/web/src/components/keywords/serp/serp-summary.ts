@@ -34,6 +34,7 @@ export interface SerpSummaryFacts {
   position: PositionSummary;
   placements: PlacementSummary | null;
   ratings: RatingSummary;
+  newerNoApps: string | null;
 }
 
 type CheckedKeyword = Pick<
@@ -90,6 +91,21 @@ function positionOf(
       : { kind: "notFound", depth: latestDepth };
   }
   return { kind: "absent" };
+}
+
+function newerNoAppsOf(
+  snapshot: SerpSnapshot,
+  keyword: CheckedKeyword | undefined,
+): string | null {
+  if (
+    !keyword ||
+    !isNewestDay(snapshot) ||
+    describesLatestCheck(snapshot, keyword) ||
+    !listsNoApps(keyword.latestResultCount)
+  ) {
+    return null;
+  }
+  return keyword.latestCheckedOn ?? null;
 }
 
 const countOf = (
@@ -152,5 +168,6 @@ export function serpSummary(
     position: positionOf(snapshot, viewer, keyword),
     placements: placementsOf(topTen, viewer.store),
     ratings: ratingsOf(topTen),
+    newerNoApps: newerNoAppsOf(snapshot, keyword),
   };
 }

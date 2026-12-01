@@ -39,6 +39,22 @@ export function SerpNoApps({ date }: { date?: string }) {
   );
 }
 
+export function SerpNewerNoApps({
+  checkedOn,
+  shownOn,
+}: {
+  checkedOn: string;
+  shownOn: string;
+}) {
+  return (
+    <p className="px-4 pt-3 text-caption text-muted-foreground">
+      <span>
+        {`${NO_APPS_SENTENCE} on ${formatDate(checkedOn)}. The results below are from ${formatDate(shownOn)}.`}
+      </span>
+    </p>
+  );
+}
+
 export function SerpKeptShort() {
   return (
     <p className="px-4 pt-3 text-caption text-muted-foreground">

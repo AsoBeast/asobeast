@@ -165,6 +165,60 @@ describe("serpSummary position", () => {
   });
 });
 
+describe("serpSummary newer no apps", () => {
+  const LATER = "2026-11-02";
+  const yoursAt12 = () => {
+    const entries = listOf(20);
+    entries[11] = entry(12, { appId: "app-1" });
+    return entries;
+  };
+  const checked = (latestCheckedOn: string, latestResultCount: number) =>
+    keyword({
+      latestPosition: null,
+      latestDepth: 200,
+      latestResultCount,
+      latestCheckedOn,
+    });
+
+  it("names the day a newer check listed no apps", () => {
+    expect(
+      serpSummary(snapshot(yoursAt12()), VIEWER, checked(LATER, 0)).newerNoApps,
+    ).toBe(LATER);
+  });
+
+  it("says nothing when the newer check listed apps", () => {
+    expect(
+      serpSummary(snapshot(yoursAt12()), VIEWER, checked(LATER, 183))
+        .newerNoApps,
+    ).toBeNull();
+  });
+
+  it("says nothing when the shown day is the latest check", () => {
+    expect(
+      serpSummary(snapshot(yoursAt12()), VIEWER, checked(NEWEST, 0))
+        .newerNoApps,
+    ).toBeNull();
+  });
+
+  it("says nothing on an older day the viewer picked", () => {
+    expect(
+      serpSummary(snapshot(yoursAt12(), OLDER), VIEWER, checked(LATER, 0))
+        .newerNoApps,
+    ).toBeNull();
+  });
+
+  it("says nothing without a captured day or a keyword", () => {
+    expect(
+      serpSummary(
+        { ...snapshot([]), date: null, dates: [] },
+        VIEWER,
+        checked(LATER, 0),
+      ).newerNoApps,
+    ).toBeNull();
+    expect(serpSummary(snapshot(yoursAt12()), VIEWER).newerNoApps).toBeNull();
+  });
+});
+
 describe("serpSummary placements", () => {
   it("counts where the top 10 put the keyword", () => {
     const placements = [
