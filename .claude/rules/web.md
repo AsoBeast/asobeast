@@ -80,7 +80,7 @@ Positions and ranking charts:
 
 Dates, storefronts and prices:
 
-- Dates are UTC `date` strings formatted with `Intl.DateTimeFormat` pinned to UTC. Never let the engine word a date joined with a time or a storefront name (`Intl.DisplayNames`): WebKit, Chromium and Node differ and React rejects the mismatch (#418). `formatDateTime` writes the clock itself; `formatCountry` reads `COUNTRY_NAMES` (kept in step by `country-names.test.ts`); `e2e/engine-hydration.spec.ts` sweeps the routes in WebKit.
+- Dates are UTC `date` strings formatted with `Intl.DateTimeFormat` pinned to UTC. Never let the engine word a date joined with a time or a storefront name (`Intl.DisplayNames`): WebKit, Chromium and Node differ and React rejects the mismatch (#418). `formatDateTime` writes the clock itself; `formatCountry` reads `COUNTRY_NAMES` (kept in step by `country-names.test.ts`); `formatList` is the one list joiner and joins in code, because WebKit's `Intl.ListFormat` wraps a right to left item in isolate marks; `e2e/engine-hydration.spec.ts` sweeps the routes in WebKit.
 - A store price goes through `formatPrice(value, currency)` in the storefront's currency, pinned to `en-US` and the fraction digits `format.ts` names per currency, because WebKit's currency data differs (HUF, IDR, COP, PKR and others). The API reads `currency` from the raw payload (`currencyOf`, on the snapshot summary, the refresh answer and every `price` change); a missing one prints the bare number, never `$`. `formatUsd` is only for amounts asobeast itself reports in dollars.
 
 Scores, checks and runs:
