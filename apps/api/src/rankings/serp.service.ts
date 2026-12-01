@@ -184,7 +184,6 @@ export class SerpService {
         iconUrl: true,
         ratingAvg: true,
         ratingCount: true,
-        shortDescription: true,
       },
     });
   }

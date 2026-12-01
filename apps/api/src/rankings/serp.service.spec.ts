@@ -12,7 +12,6 @@ interface StoredRow {
   iconUrl?: string | null;
   ratingAvg?: number | null;
   ratingCount?: number | null;
-  shortDescription?: string | null;
 }
 
 interface SerpWhere {
@@ -25,12 +24,7 @@ const isDay = (date: SerpWhere['date']): date is Date => date instanceof Date;
 
 const LATEST = '2026-07-01';
 
-const row = (
-  position: number,
-  storeAppId: string,
-  title = storeAppId,
-  shortDescription: string | null = null,
-) => ({
+const row = (position: number, storeAppId: string, title = storeAppId) => ({
   position,
   storeAppId,
   title,
@@ -38,7 +32,6 @@ const row = (
   iconUrl: null,
   ratingAvg: null,
   ratingCount: null,
-  shortDescription,
 });
 
 const play = {
@@ -469,32 +462,14 @@ describe('SerpService.serp', () => {
     expect(snapshot.entries[1]).not.toHaveProperty('subtitle');
   });
 
-  it('reads the short description column of each row', async () => {
-    const { service, findMany } = setup({
-      days: { [LATEST]: [row(1, 'a', 'Habit Tracker')] },
-    });
-
-    await service.serp('kw1', {});
-
-    const shownDay = findMany.mock.calls.find(
-      ([query]) => query.where.date !== undefined,
-    ) as unknown as [{ select: Record<string, boolean> }];
-    expect(shownDay[0].select.shortDescription).toBe(true);
-  });
-
   it('judges a google play competitor on its captured short description, not the search text', async () => {
     const { service } = setup({
       keyword: play,
       days: {
         [LATEST]: [
-          row(
-            1,
-            'own',
-            'Habit Tracker',
-            'A long description that mentions habit tracker everywhere',
-          ),
-          row(2, 'rival', 'Daily Goals', 'Habit tracker habit tracker'),
-          row(3, 'stranger', 'Streaks', 'Habit tracker for streaks'),
+          row(1, 'own', 'Habit Tracker'),
+          row(2, 'rival', 'Daily Goals'),
+          row(3, 'stranger', 'Streaks'),
         ],
       },
       apps: [
@@ -642,7 +617,7 @@ describe('SerpService.serp', () => {
 
   it('never answers a short description for an app store keyword', async () => {
     const { service } = setup({
-      days: { [LATEST]: [row(1, 'a', 'Habit Tracker', 'Plan your day')] },
+      days: { [LATEST]: [row(1, 'a', 'Habit Tracker')] },
     });
 
     const { entries } = await service.serp('kw1', {});

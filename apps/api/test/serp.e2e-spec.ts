@@ -390,7 +390,7 @@ describe('SerpController (e2e)', () => {
     async function serpOf(
       store: Store,
       trackerId: string,
-      rows: [string, string, string?][],
+      rows: [string, string][],
       date: string,
       country = 'us',
     ) {
@@ -402,13 +402,12 @@ describe('SerpController (e2e)', () => {
       });
       await prisma.serpEntry.createMany({
         data: [SHOWN, LATER].flatMap((day) =>
-          rows.map(([storeAppId, title, shortDescription], index) => ({
+          rows.map(([storeAppId, title], index) => ({
             keywordId: keyword.id,
             date: new Date(`${day}T00:00:00.000Z`),
             position: index + 1,
             storeAppId,
             title,
-            ...(shortDescription === undefined ? {} : { shortDescription }),
           })),
         ),
       });
@@ -561,7 +560,7 @@ describe('SerpController (e2e)', () => {
     });
 
     describe('on Google Play', () => {
-      const SEARCH_TEXT = 'A long description that says habit tracker';
+      const LONG_DESCRIPTION = 'A long description that says habit tracker';
 
       async function playSnapshotOf(
         appId: string,
@@ -574,7 +573,7 @@ describe('SerpController (e2e)', () => {
             country,
             title: appId,
             summary,
-            description: SEARCH_TEXT,
+            description: LONG_DESCRIPTION,
             raw: {},
             capturedAt: at('2026-06-30T08:00:00.000Z'),
           },
@@ -607,10 +606,10 @@ describe('SerpController (e2e)', () => {
           Store.GOOGLE_PLAY,
           you.id,
           [
-            ['com.title', 'Habit Tracker', SEARCH_TEXT],
-            ['com.self', 'Streaks', SEARCH_TEXT],
-            ['com.other', 'Streaks Pro', SEARCH_TEXT],
-            ['com.rival', 'Daily Goals', SEARCH_TEXT],
+            ['com.title', 'Habit Tracker'],
+            ['com.self', 'Streaks'],
+            ['com.other', 'Streaks Pro'],
+            ['com.rival', 'Daily Goals'],
           ],
           SHOWN,
         );
@@ -634,7 +633,7 @@ describe('SerpController (e2e)', () => {
           shortDescription: 'Plan your day',
           placement: 'none',
         });
-        expect(JSON.stringify(entries)).not.toContain(SEARCH_TEXT);
+        expect(JSON.stringify(entries)).not.toContain(LONG_DESCRIPTION);
         expect(listingLess(entries)).toBe(true);
       });
 
@@ -650,8 +649,8 @@ describe('SerpController (e2e)', () => {
           Store.GOOGLE_PLAY,
           you.id,
           [
-            ['com.title', 'Habit Tracker', SEARCH_TEXT],
-            ['com.unknown', 'Streaks', SEARCH_TEXT],
+            ['com.title', 'Habit Tracker'],
+            ['com.unknown', 'Streaks'],
             ['com.self', 'Daily Goals'],
           ],
           SHOWN,
@@ -683,7 +682,7 @@ describe('SerpController (e2e)', () => {
         const entries = await serpOf(
           Store.GOOGLE_PLAY,
           you.id,
-          [['com.rival', 'Daily Goals', SEARCH_TEXT]],
+          [['com.rival', 'Daily Goals']],
           SHOWN,
         );
 
@@ -693,13 +692,24 @@ describe('SerpController (e2e)', () => {
 
       it('never answers a short description on the App Store', async () => {
         const you = await appRow('self-store', 'us');
+        await prisma.appSnapshot.create({
+          data: {
+            appId: you.id,
+            title: 'Streaks',
+            subtitle: 'Habit tracker',
+            summary: 'Plan your day',
+            description: '',
+            raw: {},
+            capturedAt: at('2026-06-30T08:00:00.000Z'),
+          },
+        });
 
         const entries = await serpOf(
           Store.APP_STORE,
           you.id,
           [
-            ['unfollowed-title', 'Habit Tracker', 'Plan your day'],
-            ['self-store', 'Streaks', 'Plan your day'],
+            ['unfollowed-title', 'Habit Tracker'],
+            ['self-store', 'Streaks'],
           ],
           SHOWN,
         );

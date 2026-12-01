@@ -586,7 +586,6 @@ describe('Read isolation', () => {
         position: 1,
         storeAppId: SHARED_PLAY_APP_ID,
         title: 'Tracker',
-        shortDescription: 'Habit tracker and planner',
       },
     });
     const serpOf = async (workspace: IsolationWorkspace) =>
