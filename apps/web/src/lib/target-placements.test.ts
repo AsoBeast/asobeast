@@ -1,7 +1,11 @@
 import type { PlacementSuggestion } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
 import type { TargetSlots } from "./listing-targets";
-import { applyPlacements, applyRefusal } from "./target-placements";
+import {
+  applyPlacements,
+  applyRefusal,
+  strengthOrder,
+} from "./target-placements";
 
 const EMPTY: TargetSlots = Array<null>(10).fill(null);
 
@@ -120,8 +124,85 @@ describe("applyPlacements", () => {
     ).toBeNull();
   });
 
+  it("puts the strongest of two title suggestions in the title", () => {
+    const picks = new Map([
+      ["weak a", verdict("title")],
+      ["strong b", verdict("title")],
+      ["mid c", verdict("subtitle")],
+    ]);
+    const strongestFirst = ["strong b", "mid c", "weak a"];
+    expect(
+      applyPlacements(
+        slotsOf("weak a", "strong b", "mid c"),
+        picks,
+        strongestFirst,
+      ),
+    ).toEqual(slotsOf("strong b", "mid c", null, "weak a"));
+    expect(
+      applyPlacements(["weak a", "strong b", "mid c"], picks, strongestFirst),
+    ).toEqual(["strong b", "mid c", "weak a"]);
+  });
+
+  it("keeps the extra slots in slot order whatever their strength", () => {
+    expect(
+      applyPlacements(
+        slotsOf("routine planner", "focus", "habit tracker"),
+        placements,
+        ["habit tracker", "focus", "routine planner"],
+      ),
+    ).toEqual(slotsOf("habit tracker", null, null, "routine planner", "focus"));
+  });
+
+  it("orders three subtitle suggestions strongest first", () => {
+    const picks = new Map([
+      ["s1", verdict("subtitle")],
+      ["s2", verdict("subtitle")],
+      ["s3", verdict("subtitle")],
+    ]);
+    expect(
+      applyPlacements(slotsOf("s1", "s2", "s3"), picks, ["s3", "s1", "s2"]),
+    ).toEqual(slotsOf(null, "s3", "s1", "s2"));
+  });
+
   it("never adds a candidate", () => {
     const result = applyPlacements(slotsOf("focus"), placements);
     expect(result.filter((slot) => slot !== null)).toEqual(["focus"]);
+  });
+});
+
+describe("strengthOrder", () => {
+  it("lists the saved targets in slot order, then the candidates strongest first", () => {
+    const lead = {
+      country: "us",
+      keywordId: "kw",
+      popularity: 40,
+      difficulty: 30,
+      opportunity: 50,
+      relevance: 80,
+      position: null,
+      depth: null,
+      checkedOn: null,
+    };
+    const saved = (text: string, position: number) => ({
+      position,
+      role: "extra" as const,
+      text,
+      trackedIn: [],
+      untrackedIn: [],
+      lead: null,
+    });
+    expect(
+      strengthOrder({
+        appId: "app-1",
+        localization: "en-US",
+        readers: ["us"],
+        slots: [null, saved("streaks", 2), saved("focus", 3)],
+        candidates: [
+          { text: "strong", markets: ["us"], lead },
+          { text: "weak", markets: ["us"], lead },
+        ],
+        updatedAt: null,
+      }),
+    ).toEqual(["streaks", "focus", "strong", "weak"]);
   });
 });

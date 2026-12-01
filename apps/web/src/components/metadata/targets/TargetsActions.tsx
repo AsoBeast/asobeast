@@ -8,7 +8,11 @@ import {
   withTopThree,
   type TargetSlots,
 } from "@/lib/listing-targets";
-import { applyPlacements, applyRefusal } from "@/lib/target-placements";
+import {
+  applyPlacements,
+  applyRefusal,
+  strengthOrder,
+} from "@/lib/target-placements";
 
 function RefusableButton({
   refusal,
@@ -48,6 +52,7 @@ export function TargetsActions({
   onFocusSave: () => void;
 }) {
   const placements = placementsByPhrase(result);
+  const strength = strengthOrder(result);
   return (
     <>
       <RefusableButton
@@ -60,9 +65,9 @@ export function TargetsActions({
         Use top 3
       </RefusableButton>
       <RefusableButton
-        refusal={applyRefusal(slots, placements)}
+        refusal={applyRefusal(slots, placements, strength)}
         onPress={() => {
-          onEdit(applyPlacements(slots, placements));
+          onEdit(applyPlacements(slots, placements, strength));
           onApplied("Targets reordered to match the suggestions");
           onFocusSave();
         }}
