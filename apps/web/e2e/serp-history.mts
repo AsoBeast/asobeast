@@ -349,9 +349,21 @@ const singleDay = (
 ];
 
 const PLAY_LISTINGS: Record<number, Partial<Seed>> = {
-  1: { shortDescription: "Pomodoro timer for study sessions" },
-  2: { shortDescription: "Stay on track with a pomodoro timer" },
-  3: { title: "Pomodoro Clock 3", shortDescription: "A timer for deep work" },
+  2: {
+    appId: "app-gp",
+    shortDescription: "Stay on track with a pomodoro timer",
+  },
+  3: {
+    title: "Pomodoro Clock 3",
+    appId: "comp-gp-3",
+    isCompetitor: true,
+    shortDescription: "A timer for deep work",
+  },
+  4: {
+    appId: "comp-gp-4",
+    isCompetitor: true,
+    shortDescription: "Pomodoro timer for study sessions",
+  },
   5: {
     appId: "comp-gp-5",
     isCompetitor: true,

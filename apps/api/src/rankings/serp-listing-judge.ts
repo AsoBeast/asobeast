@@ -14,7 +14,6 @@ type ListingLine = Pick<
 interface ListedRow {
   storeAppId: string;
   title: string;
-  shortDescription: string | null;
 }
 
 const subtitleLine = (
@@ -36,14 +35,13 @@ const shortDescriptionLine = (
 export function listingJudge(
   store: Store,
   keyword: string,
-  subtitles: ReadonlyMap<string, string | null>,
+  secondLines: ReadonlyMap<string, string | null>,
 ): (row: ListedRow) => ListingLine {
   const judge = placementJudge(keyword);
   const play = store === Store.GOOGLE_PLAY;
   return (row) => {
-    const second = play
-      ? (row.shortDescription ?? undefined)
-      : subtitles.get(row.storeAppId);
+    const known = secondLines.get(row.storeAppId);
+    const second = play ? (known ?? undefined) : known;
     const { placement, secondSegments } = judge(row.title, second);
     return {
       ...(placement ? { placement } : {}),

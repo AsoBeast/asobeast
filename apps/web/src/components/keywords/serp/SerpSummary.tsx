@@ -8,11 +8,12 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatCompact, formatDayMonth, formatRating } from "@/lib/format";
-import type {
-  PlacementSummary,
-  PositionSummary,
-  RatingSummary,
-  SerpSummaryFacts,
+import {
+  KEYWORD_IN_TIPS,
+  type PlacementSummary,
+  type PositionSummary,
+  type RatingSummary,
+  type SerpSummaryFacts,
 } from "./serp-summary";
 import { SECOND_FIELD_NAMES } from "./listing-line";
 import { serpRowId } from "./SerpRow";
@@ -189,13 +190,6 @@ function RatingsValue({ ratings }: { ratings: RatingSummary }) {
   }
   return <Note>No ratings</Note>;
 }
-
-const KEYWORD_IN_TIPS: Record<Store, string> = {
-  APP_STORE:
-    "How many of the top 10 hold every word of the keyword in their title, in any order. AsoBeast knows subtitles only for your apps and competitors, from their captured listings. A competitor in the top 10 without the keyword in either is marked Outlier, though it may still hold the keyword in its private keyword field.",
-  GOOGLE_PLAY:
-    "How many of the top 10 hold every word of the keyword in their title, in any order, and how many hold it in the short description the store's search showed. A competitor in the top 10 without the keyword in either is marked Outlier, though it may still hold the keyword in its long description, which the search does not show.",
-};
 
 function SummaryGrid({
   position,

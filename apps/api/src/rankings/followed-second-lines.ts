@@ -1,10 +1,22 @@
+import { Store } from '@prisma/client';
 import { addUtcDays } from '@asobeast/shared';
 import { listingIn } from '../apps/listing';
 import { PrismaService } from '../prisma/prisma.service';
 import { utcDay } from './rankings.support';
 
-export async function followedSubtitles(
+interface ListingLines {
+  subtitle: string | null;
+  summary: string | null;
+}
+
+const SECOND_LINE: Record<Store, (listing: ListingLines) => string | null> = {
+  APP_STORE: (listing) => listing.subtitle,
+  GOOGLE_PLAY: (listing) => listing.summary,
+};
+
+export async function followedSecondLines(
   prisma: PrismaService,
+  store: Store,
   apps: readonly { id: string; storeAppId: string; country: string }[],
   market: string,
   shownDay: string,
@@ -21,15 +33,16 @@ export async function followedSubtitles(
     },
     orderBy: { capturedAt: 'desc' },
     distinct: ['appId'],
-    select: { appId: true, subtitle: true },
+    select: { appId: true, subtitle: true, summary: true },
   });
   const storeAppIdOf = new Map(apps.map((app) => [app.id, app.storeAppId]));
-  const subtitles = new Map<string, string | null>();
-  for (const { appId, subtitle } of snapshots) {
-    const storeAppId = storeAppIdOf.get(appId);
-    if (storeAppId !== undefined && !subtitles.has(storeAppId)) {
-      subtitles.set(storeAppId, subtitle || null);
+  const secondLineOf = SECOND_LINE[store];
+  const lines = new Map<string, string | null>();
+  for (const snapshot of snapshots) {
+    const storeAppId = storeAppIdOf.get(snapshot.appId);
+    if (storeAppId !== undefined && !lines.has(storeAppId)) {
+      lines.set(storeAppId, secondLineOf(snapshot) || null);
     }
   }
-  return subtitles;
+  return lines;
 }

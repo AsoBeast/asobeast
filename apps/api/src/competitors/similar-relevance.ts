@@ -18,7 +18,7 @@ export function listingTerms({
 }
 
 const sharedTerms = (terms: readonly string[], item: SearchItem): number => {
-  const text = normalizeText(`${item.title} ${item.summary ?? ''}`);
+  const text = normalizeText(`${item.title} ${item.listingText ?? ''}`);
   return terms.filter((term) => containsTerm(text, term)).length;
 };
 

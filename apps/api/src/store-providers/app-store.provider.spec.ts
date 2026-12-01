@@ -609,7 +609,7 @@ describe('AppStoreProvider', () => {
 
     const items = await provider.search('puzzle', 'us', 5);
 
-    expect(items[0]).not.toHaveProperty('summary');
+    expect(items[0]).not.toHaveProperty('listingText');
   });
 
   it('preserves suggest priority untouched', async () => {
@@ -654,7 +654,7 @@ describe('AppStoreProvider', () => {
       storeAppId: '912390687',
       title: 'TREBEL Music - Download Songs',
       developer: 'M&M Media, Inc.',
-      summary: 'Offline Music & AI Playlists',
+      listingText: 'Offline Music & AI Playlists',
       iconUrl:
         'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/45/8f/b0/458fb0c1-ee2e-4a36-1cc2-f6fe8b86735b/Placeholder.mill/300x300bb.jpg',
       ratingAvg: 4.7,

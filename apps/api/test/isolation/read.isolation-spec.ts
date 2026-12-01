@@ -548,8 +548,10 @@ describe('Read isolation', () => {
     }
   });
 
-  it('answers the same short description to every workspace and never a listing summary', async () => {
+  it('answers each workspace only the short description it captured', async () => {
     const day = '2026-07-01';
+    const A_KNOWS = 'Habit tracker only A knows';
+    const B_KNOWS = 'Habit tracker only B knows';
     const keyword = await fixture.db.keyword.create({
       data: { text: 'habit tracker', store: Store.GOOGLE_PLAY, country: 'us' },
     });
@@ -562,8 +564,8 @@ describe('Read isolation', () => {
     });
     const snapshots = await Promise.all(
       [
-        [fixture.a.playAppId, 'Summary only A knows'],
-        [fixture.b.playAppId, 'Summary only B knows'],
+        [fixture.a.playAppId, A_KNOWS],
+        [fixture.b.playAppId, B_KNOWS],
       ].map(([appId, summary]) =>
         fixture.db.appSnapshot.create({
           data: {
@@ -584,7 +586,6 @@ describe('Read isolation', () => {
         position: 1,
         storeAppId: SHARED_PLAY_APP_ID,
         title: 'Tracker',
-        shortDescription: 'Habit tracker and planner',
       },
     });
     const serpOf = async (workspace: IsolationWorkspace) =>
@@ -595,16 +596,21 @@ describe('Read isolation', () => {
       ).body as SerpSnapshot;
 
     try {
-      const answers = await Promise.all([serpOf(fixture.a), serpOf(fixture.b)]);
+      const [answerA, answerB] = await Promise.all([
+        serpOf(fixture.a),
+        serpOf(fixture.b),
+      ]);
 
-      for (const answer of answers) {
-        expect(answer.entries[0]).toMatchObject({
-          shortDescription: 'Habit tracker and planner',
-          placement: 'subtitle',
-        });
-        expect(JSON.stringify(answer)).not.toContain('Summary only A knows');
-        expect(JSON.stringify(answer)).not.toContain('Summary only B knows');
-      }
+      expect(answerA.entries[0]).toMatchObject({
+        shortDescription: A_KNOWS,
+        placement: 'subtitle',
+      });
+      expect(JSON.stringify(answerA)).not.toContain(B_KNOWS);
+      expect(answerB.entries[0]).toMatchObject({
+        shortDescription: B_KNOWS,
+        placement: 'subtitle',
+      });
+      expect(JSON.stringify(answerB)).not.toContain(A_KNOWS);
     } finally {
       await fixture.db.appSnapshot.deleteMany({
         where: { id: { in: snapshots.map((snapshot) => snapshot.id) } },

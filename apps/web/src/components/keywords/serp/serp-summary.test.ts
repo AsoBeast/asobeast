@@ -4,7 +4,7 @@ import type {
   SerpSnapshot,
   TrackedKeywordItem,
 } from "@asobeast/shared";
-import { serpSummary } from "./serp-summary";
+import { KEYWORD_IN_TIPS, serpSummary } from "./serp-summary";
 
 const VIEWER = {
   appId: "app-1",
@@ -288,5 +288,16 @@ describe("serpSummary ratings", () => {
     expect(serpSummary(snapshot(listOf(3)), VIEWER).ratings).toEqual({
       kind: "none",
     });
+  });
+});
+
+describe("KEYWORD_IN_TIPS", () => {
+  it("says Google Play short descriptions come from your captured listings", () => {
+    expect(KEYWORD_IN_TIPS.GOOGLE_PLAY).toContain(
+      "AsoBeast knows short descriptions only for your apps and competitors, from their captured listings",
+    );
+    expect(KEYWORD_IN_TIPS.GOOGLE_PLAY).not.toContain(
+      "the store's search showed",
+    );
   });
 });

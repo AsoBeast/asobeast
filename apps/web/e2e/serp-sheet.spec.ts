@@ -411,7 +411,7 @@ async function servePlay(
   );
 }
 
-const beforeShortDescriptions = (entry: SerpEntryItem): SerpEntryItem => ({
+const withoutCapturedListings = (entry: SerpEntryItem): SerpEntryItem => ({
   ...entry,
   shortDescription: undefined,
   shortDescriptionSegments: undefined,
@@ -532,26 +532,31 @@ test.describe("where the keyword sits", () => {
     test("says where each app puts the keyword", async ({ page }) => {
       const sheet = await openPlay(page);
 
-      await expect(rowAt(sheet, 1)).toContainText(
-        "Keyword in Title and short description",
-      );
+      await expect(rowAt(sheet, 1)).toContainText("Keyword in Title");
+      await expect(rowAt(sheet, 1)).not.toContainText("not known");
       await expect(rowAt(sheet, 2)).toContainText(
         "Keyword in Short description",
       );
       await expect(rowAt(sheet, 3)).toContainText(
         "Keyword in Split across title and short description",
       );
-      await expect(rowAt(sheet, 4)).toContainText("Keyword in Title");
-      await expect(rowAt(sheet, 4)).not.toContainText("not known");
+      await expect(rowAt(sheet, 4)).toContainText(
+        "Keyword in Title and short description",
+      );
       await expect(rowAt(sheet, 5)).toContainText("Keyword in Neither");
     });
 
-    test("shows the short description with the keyword marked", async ({
+    test("shows the short description of your app and competitors with the keyword marked", async ({
       page,
     }) => {
       const sheet = await openPlay(page);
 
-      await expect(rowAt(sheet, 1)).toContainText("for study sessions");
+      await expect(rowAt(sheet, 4)).toContainText("for study sessions");
+      await expect(rowAt(sheet, 1)).not.toContainText("for study sessions");
+      await expect(rowAt(sheet, 1).locator("mark")).toHaveText([
+        "Pomodoro",
+        "Timer",
+      ]);
       await expect(rowAt(sheet, 2).locator("mark")).toHaveText([
         "pomodoro (in short description)",
         "timer (in short description)",
@@ -594,15 +599,13 @@ test.describe("where the keyword sits", () => {
       await expect(outlierIn(rowAt(sheet, 6))).toHaveCount(0);
     });
 
-    test("reads a day captured before short descriptions were kept", async ({
-      page,
-    }) => {
-      await servePlay(page, beforeShortDescriptions);
+    test("reads a day before your listings were captured", async ({ page }) => {
+      await servePlay(page, withoutCapturedListings);
       const sheet = await openPlay(page);
       const summary = sheet.locator("dl");
 
-      await expect(rowAt(sheet, 1)).toContainText("Keyword in Title");
-      await expect(rowAt(sheet, 1)).not.toContainText("for study sessions");
+      await expect(rowAt(sheet, 4)).toContainText("Keyword in Title");
+      await expect(rowAt(sheet, 4)).not.toContainText("for study sessions");
       await expect(rowAt(sheet, 5)).toContainText(
         "Not in the title, short description not known",
       );
@@ -630,7 +633,9 @@ test.describe("where the keyword sits", () => {
         .getByRole("button", { name: "About where the keyword sits" })
         .click();
       const tip = page.getByRole("dialog", { name: "Where the keyword sits" });
-      await expect(tip).toHaveAccessibleDescription(/long description/);
+      await expect(tip).toHaveAccessibleDescription(
+        /short descriptions only for your apps and competitors, from their captured listings.*long description/,
+      );
       await expect(
         tip.getByRole("link", { name: "Read about outliers" }),
       ).toHaveAttribute(
@@ -651,8 +656,9 @@ test.describe("where the keyword sits", () => {
 
       const lines = readFileSync(await download.path(), "utf8").split("\r\n");
       expect(lines[0].endsWith(",keywordIn,shortDescription")).toBe(true);
-      expect(lines[1]).toMatch(
-        /,Pomodoro Timer 1,.*,Title and short description,Pomodoro timer for study sessions$/,
+      expect(lines[1]).toMatch(/,Pomodoro Timer 1,.*,Title,$/);
+      expect(lines[4]).toMatch(
+        /,Pomodoro Timer 4,.*,Title and short description,Pomodoro timer for study sessions$/,
       );
       expect(lines[6]).toMatch(
         /,Not in the title \(short description not known\),$/,

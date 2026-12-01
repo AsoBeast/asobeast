@@ -45,22 +45,22 @@ const PLAY_SIMILAR: SearchItem[] = [
   {
     storeAppId: 'com.video.app',
     title: 'Video Tube',
-    summary: 'Watch videos and listen to music every day.',
+    listingText: 'Watch videos and listen to music every day.',
   },
   {
     storeAppId: 'com.pins.app',
     title: 'Pin Board',
-    summary: 'Discover recipes, home ideas and style inspiration.',
+    listingText: 'Discover recipes, home ideas and style inspiration.',
   },
   {
     storeAppId: 'com.speak.app',
     title: 'Speak Easy',
-    summary: 'Practice Spanish conversation with friendly tutors.',
+    listingText: 'Practice Spanish conversation with friendly tutors.',
   },
   {
     storeAppId: 'com.words.app',
     title: 'Word Lab: Language Lessons',
-    summary:
+    listingText:
       'Learn Spanish, French and English with fun lessons from native speakers.',
   },
 ];

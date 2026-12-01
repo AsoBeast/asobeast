@@ -150,11 +150,12 @@ describe('SerpController (e2e)', () => {
     storeAppId: string,
     country: string,
     primaryAppId?: string,
+    store: Store = Store.APP_STORE,
   ) {
     return prisma.app.create({
       data: {
         workspaceId: DEFAULT_WORKSPACE_ID,
-        store: Store.APP_STORE,
+        store,
         storeAppId,
         country,
         name: storeAppId,
@@ -389,7 +390,7 @@ describe('SerpController (e2e)', () => {
     async function serpOf(
       store: Store,
       trackerId: string,
-      rows: [string, string, string?][],
+      rows: [string, string][],
       date: string,
       country = 'us',
     ) {
@@ -401,13 +402,12 @@ describe('SerpController (e2e)', () => {
       });
       await prisma.serpEntry.createMany({
         data: [SHOWN, LATER].flatMap((day) =>
-          rows.map(([storeAppId, title, shortDescription], index) => ({
+          rows.map(([storeAppId, title], index) => ({
             keywordId: keyword.id,
             date: new Date(`${day}T00:00:00.000Z`),
             position: index + 1,
             storeAppId,
             title,
-            ...(shortDescription === undefined ? {} : { shortDescription }),
           })),
         ),
       });
@@ -560,23 +560,24 @@ describe('SerpController (e2e)', () => {
     });
 
     describe('on Google Play', () => {
-      async function playDay(rows: [string, string, string?][]) {
-        const you = await prisma.app.create({
+      const LONG_DESCRIPTION = 'A long description that says habit tracker';
+
+      async function playSnapshotOf(
+        appId: string,
+        summary: string,
+        country: string | null = null,
+      ) {
+        await prisma.appSnapshot.create({
           data: {
-            workspaceId: DEFAULT_WORKSPACE_ID,
-            store: Store.GOOGLE_PLAY,
-            storeAppId: 'com.self',
-            country: 'us',
-            name: 'You',
+            appId,
+            country,
+            title: appId,
+            summary,
+            description: LONG_DESCRIPTION,
+            raw: {},
+            capturedAt: at('2026-06-30T08:00:00.000Z'),
           },
         });
-        await snapshotOf(
-          you.id,
-          'Streaks',
-          'Habit tracker and planner',
-          at('2026-06-30T08:00:00.000Z'),
-        );
-        return serpOf(Store.GOOGLE_PLAY, you.id, rows, SHOWN);
       }
 
       const listingLess = (entries: SerpSnapshot['entries']) =>
@@ -584,70 +585,131 @@ describe('SerpController (e2e)', () => {
           (entry) => !('subtitle' in entry) && !('subtitleSegments' in entry),
         );
 
-      it('answers the short description and placement of every result', async () => {
-        const entries = await playDay([
-          ['com.both', 'Habit Tracker', 'Habit tracker for streaks'],
-          ['com.self', 'Streaks', 'Plan your day'],
-          ['com.desc', 'Streaks Pro', 'Habit tracker and planner'],
-          ['com.split', 'Habit Builder', 'Tracker for streaks'],
-          ['com.none', 'Daily Goals', 'Plan your day'],
-        ]);
+      it('answers the captured short description of your app and competitors only', async () => {
+        const you = await appRow(
+          'com.self',
+          'gb',
+          undefined,
+          Store.GOOGLE_PLAY,
+        );
+        const rival = await appRow(
+          'com.rival',
+          'us',
+          you.id,
+          Store.GOOGLE_PLAY,
+        );
+        await playSnapshotOf(you.id, 'Habit tracker for the whole world');
+        await playSnapshotOf(you.id, 'Habit tracker and planner', 'us');
+        await playSnapshotOf(rival.id, 'Plan your day');
 
-        expect(entries.map((entry) => entry.placement)).toEqual([
-          'both',
-          'none',
-          'subtitle',
-          'split',
-          'none',
-        ]);
-        expect(entries.map((entry) => entry.shortDescription)).toEqual([
-          'Habit tracker for streaks',
-          'Plan your day',
-          'Habit tracker and planner',
-          'Tracker for streaks',
-          'Plan your day',
-        ]);
-        expect(entries[2].shortDescriptionSegments).toEqual([
-          { text: 'Habit', match: 'exact' },
-          { text: ' ', match: 'none' },
-          { text: 'tracker', match: 'exact' },
-          { text: ' and planner', match: 'none' },
-        ]);
-        expect(listingLess(entries)).toBe(true);
-      });
-
-      it('reads rows from before the column existed as unknown', async () => {
-        const entries = await playDay([
-          ['com.title', 'Habit Tracker'],
-          ['com.unknown', 'Streaks'],
-        ]);
+        const entries = await serpOf(
+          Store.GOOGLE_PLAY,
+          you.id,
+          [
+            ['com.title', 'Habit Tracker'],
+            ['com.self', 'Streaks'],
+            ['com.other', 'Streaks Pro'],
+            ['com.rival', 'Daily Goals'],
+          ],
+          SHOWN,
+        );
 
         expect(entries[0]).toMatchObject({ placement: 'title' });
         expect(entries[0]).not.toHaveProperty('shortDescription');
-        expect(entries[1]).not.toHaveProperty('placement');
-        expect(entries[1]).not.toHaveProperty('shortDescription');
-        expect(entries.some((entry) => entry.placement === 'none')).toBe(false);
+        expect(entries[1]).toMatchObject({
+          shortDescription: 'Habit tracker and planner',
+          placement: 'subtitle',
+          shortDescriptionSegments: [
+            { text: 'Habit', match: 'exact' },
+            { text: ' ', match: 'none' },
+            { text: 'tracker', match: 'exact' },
+            { text: ' and planner', match: 'none' },
+          ],
+        });
+        expect(entries[2]).not.toHaveProperty('shortDescription');
+        expect(entries[2]).not.toHaveProperty('placement');
+        expect(entries[3]).toMatchObject({
+          isCompetitor: true,
+          shortDescription: 'Plan your day',
+          placement: 'none',
+        });
+        expect(JSON.stringify(entries)).not.toContain(LONG_DESCRIPTION);
+        expect(listingLess(entries)).toBe(true);
       });
 
-      it('keeps a known result beside an unknown one', async () => {
-        const entries = await playDay([
-          ['com.known', 'Streaks', 'Habit tracker and planner'],
-          ['com.blank', 'Streaks Pro'],
-        ]);
+      it('reads a result without a captured listing as unknown', async () => {
+        const you = await appRow(
+          'com.self',
+          'us',
+          undefined,
+          Store.GOOGLE_PLAY,
+        );
 
-        expect(entries[0].placement).toBe('subtitle');
+        const entries = await serpOf(
+          Store.GOOGLE_PLAY,
+          you.id,
+          [
+            ['com.title', 'Habit Tracker'],
+            ['com.unknown', 'Streaks'],
+            ['com.self', 'Daily Goals'],
+          ],
+          SHOWN,
+        );
+
+        expect(entries[0]).toMatchObject({ placement: 'title' });
+        expect(entries.some((entry) => 'shortDescription' in entry)).toBe(
+          false,
+        );
         expect(entries[1]).not.toHaveProperty('placement');
+        expect(entries[2]).not.toHaveProperty('placement');
+      });
+
+      it('reads an empty captured short description as unknown', async () => {
+        const you = await appRow(
+          'com.self',
+          'us',
+          undefined,
+          Store.GOOGLE_PLAY,
+        );
+        const rival = await appRow(
+          'com.rival',
+          'us',
+          you.id,
+          Store.GOOGLE_PLAY,
+        );
+        await playSnapshotOf(rival.id, '');
+
+        const entries = await serpOf(
+          Store.GOOGLE_PLAY,
+          you.id,
+          [['com.rival', 'Daily Goals']],
+          SHOWN,
+        );
+
+        expect(entries[0]).not.toHaveProperty('shortDescription');
+        expect(entries[0]).not.toHaveProperty('placement');
       });
 
       it('never answers a short description on the App Store', async () => {
         const you = await appRow('self-store', 'us');
+        await prisma.appSnapshot.create({
+          data: {
+            appId: you.id,
+            title: 'Streaks',
+            subtitle: 'Habit tracker',
+            summary: 'Plan your day',
+            description: '',
+            raw: {},
+            capturedAt: at('2026-06-30T08:00:00.000Z'),
+          },
+        });
 
         const entries = await serpOf(
           Store.APP_STORE,
           you.id,
           [
-            ['unfollowed-title', 'Habit Tracker', 'Plan your day'],
-            ['self-store', 'Streaks', 'Plan your day'],
+            ['unfollowed-title', 'Habit Tracker'],
+            ['self-store', 'Streaks'],
           ],
           SHOWN,
         );
