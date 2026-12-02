@@ -32,6 +32,7 @@ const appWith = (
   latestSnapshot: { ...snapshot, ...rating },
   competitors: [],
   group: null,
+  folderId: null,
   ...overrides,
 });
 

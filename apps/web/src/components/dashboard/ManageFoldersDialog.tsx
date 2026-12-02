@@ -18,7 +18,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { createAppFolder, deleteAppFolder, updateAppFolder } from "@/lib/api";
+import {
+  apiErrorMessage,
+  createAppFolder,
+  deleteAppFolder,
+  updateAppFolder,
+} from "@/lib/api";
 import {
   armFocusHandoff,
   returnFocusTo,
@@ -66,7 +71,6 @@ function FolderRow({
       <div className="flex items-center justify-between gap-2 rounded-md p-2 hover:bg-muted/50">
         <div className="flex flex-1 items-center gap-2">
           <Input
-            size-variant="sm"
             value={editingName}
             maxLength={100}
             onChange={(e) => onEditingNameChange(e.target.value)}
@@ -176,8 +180,8 @@ export function ManageFoldersDialog({
       setNewFolderName("");
       toast.success("Folder created");
     },
-    onError: () => {
-      toast.error("Could not create folder. Name may already exist.");
+    onError: (err) => {
+      toast.error(apiErrorMessage(err, "Could not create folder"));
     },
   });
 
@@ -193,8 +197,8 @@ export function ManageFoldersDialog({
       }
       toast.success("Folder renamed");
     },
-    onError: () => {
-      toast.error("Could not rename folder. Name may already exist.");
+    onError: (err) => {
+      toast.error(apiErrorMessage(err, "Could not rename folder"));
     },
   });
 
@@ -214,8 +218,8 @@ export function ManageFoldersDialog({
       invalidateAppFolderAssignment(queryClient);
       toast.success("Folder deleted");
     },
-    onError: () => {
-      toast.error("Could not delete folder");
+    onError: (err) => {
+      toast.error(apiErrorMessage(err, "Could not delete folder"));
     },
   });
 

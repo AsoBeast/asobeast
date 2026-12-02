@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { useQueryStates } from "nuqs";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Folder, FolderCog, LayoutGrid, Rows3 } from "lucide-react";
-import { STORES } from "@asobeast/shared";
+import { STORES, type AppFolder } from "@asobeast/shared";
 import { SearchInput } from "@/components/data-table/SearchInput";
 import {
   Select,
@@ -22,6 +22,9 @@ import {
   appSortParser,
   appStoreParser,
   appViewParser,
+  FOLDER_FILTER_ALL,
+  FOLDER_FILTER_MANAGE,
+  FOLDER_FILTER_NONE,
   type AppSort,
 } from "@/lib/search-params";
 import { ManageFoldersDialog } from "./ManageFoldersDialog";
@@ -40,6 +43,15 @@ const SORT_LABELS: Record<AppSort, string> = {
   updated: "Last collected",
 };
 
+function resolveFolderLabel(
+  folder: string | null,
+  selectedFolder: AppFolder | undefined,
+): string {
+  if (folder === FOLDER_FILTER_NONE) return "Uncategorized";
+  if (selectedFolder) return selectedFolder.name;
+  return "All folders";
+}
+
 export function AppsToolbar({ columns }: { columns: ReactNode }) {
   const { data } = useSuspenseQuery(portfolioOptions);
   const { data: folders = [] } = useQuery(appFoldersOptions);
@@ -53,12 +65,7 @@ export function AppsToolbar({ columns }: { columns: ReactNode }) {
   })).filter(({ apps }) => apps > 0);
 
   const selectedFolder = folders.find((f) => f.id === folder);
-  const folderLabel =
-    folder === "none"
-      ? "Uncategorized"
-      : selectedFolder
-        ? selectedFolder.name
-        : "All folders";
+  const folderLabel = resolveFolderLabel(folder, selectedFolder);
 
   return (
     <>
@@ -88,12 +95,14 @@ export function AppsToolbar({ columns }: { columns: ReactNode }) {
         </Tabs>
       ) : null}
       <Select
-        value={folder ?? "all"}
+        value={folder ?? FOLDER_FILTER_ALL}
         onValueChange={(next) => {
-          if (next === "manage") {
+          if (next === FOLDER_FILTER_MANAGE) {
             setManageOpen(true);
           } else {
-            void setList({ folder: next === "all" ? null : next });
+            void setList({
+              folder: next === FOLDER_FILTER_ALL ? null : next,
+            });
           }
         }}
       >
@@ -112,10 +121,10 @@ export function AppsToolbar({ columns }: { columns: ReactNode }) {
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">
+          <SelectItem value={FOLDER_FILTER_ALL}>
             <span>All folders</span>
           </SelectItem>
-          <SelectItem value="none">
+          <SelectItem value={FOLDER_FILTER_NONE}>
             <span>Uncategorized</span>
           </SelectItem>
           {folders.map((f) => (
@@ -123,8 +132,11 @@ export function AppsToolbar({ columns }: { columns: ReactNode }) {
               <span>{f.name}</span>
             </SelectItem>
           ))}
-          <SelectItem value="manage">
-            <FolderCog className="h-3.5 w-3.5 text-muted-foreground" />
+          <SelectItem value={FOLDER_FILTER_MANAGE}>
+            <FolderCog
+              className="h-3.5 w-3.5 text-muted-foreground"
+              aria-hidden="true"
+            />
             <span>Manage folders…</span>
           </SelectItem>
         </SelectContent>

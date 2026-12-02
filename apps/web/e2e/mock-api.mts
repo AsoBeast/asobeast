@@ -3684,16 +3684,14 @@ const routes: Route[] = [
     handler: (_p, req, res) =>
       withBody<CreateAppFolderRequest>(req, res, (body) => {
         const name = body.name?.trim();
-        if (!name || name.length > 50) {
+        if (!name || name.length > 100) {
           return json(
             res,
             400,
             errorEnvelope(400, req.url ?? "/", "Invalid folder name"),
           );
         }
-        if (
-          appFolders.some((f) => f.name.toLowerCase() === name.toLowerCase())
-        ) {
+        if (appFolders.some((f) => f.name === name)) {
           return json(
             res,
             409,
@@ -3724,18 +3722,14 @@ const routes: Route[] = [
           );
         }
         const name = body.name?.trim();
-        if (!name || name.length > 50) {
+        if (!name || name.length > 100) {
           return json(
             res,
             400,
             errorEnvelope(400, req.url ?? "/", "Invalid folder name"),
           );
         }
-        if (
-          appFolders.some(
-            (f) => f.id !== id && f.name.toLowerCase() === name.toLowerCase(),
-          )
-        ) {
+        if (appFolders.some((f) => f.id !== id && f.name === name)) {
           return json(
             res,
             409,

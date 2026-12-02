@@ -27,7 +27,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { assignAppFolder, deleteApp } from "@/lib/api";
+import { apiErrorMessage, assignAppFolder, deleteApp } from "@/lib/api";
 import {
   appFoldersOptions,
   appKeys,
@@ -35,7 +35,12 @@ import {
   portfolioKey,
   removeAppQueries,
 } from "@/lib/queries";
-import { siblingControl, useCloseFocusHandoff } from "@/lib/focus-handoff";
+import { FOLDER_FILTER_NONE } from "@/lib/search-params";
+import {
+  siblingControl,
+  useCloseFocusHandoff,
+  useFocusAfterCommit,
+} from "@/lib/focus-handoff";
 import { useSingleFlight } from "@/lib/single-flight";
 
 const APP_ROW = "tr, li";
@@ -64,17 +69,19 @@ export function DeleteAppMenu({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const { handOff, onCloseAutoFocus } = useCloseFocusHandoff();
+  const focusAfterCommit = useFocusAfterCommit();
   const { data: folders = [] } = useQuery(appFoldersOptions);
 
   const assignMutation = useMutation({
     mutationFn: (targetFolderId: string | null) =>
       assignAppFolder(id, targetFolderId),
     onSuccess: () => {
+      focusAfterCommit(deleteSuccessor(trigger.current), trigger.current);
       invalidateAppFolderAssignment(queryClient, id);
       toast.success("Folder updated");
     },
-    onError: () => {
-      toast.error("Could not update folder");
+    onError: (err) => {
+      toast.error(apiErrorMessage(err, "Could not update folder"));
     },
   });
 
@@ -120,13 +127,16 @@ export function DeleteAppMenu({
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
                   <DropdownMenuRadioGroup
-                    value={folderId ?? "none"}
+                    value={folderId ?? FOLDER_FILTER_NONE}
                     onValueChange={(val) => {
                       if (assignMutation.isPending) return;
-                      assignMutation.mutate(val === "none" ? null : val);
+                      const nextFolderId =
+                        val === FOLDER_FILTER_NONE ? null : val;
+                      if (nextFolderId === (folderId ?? null)) return;
+                      assignMutation.mutate(nextFolderId);
                     }}
                   >
-                    <DropdownMenuRadioItem value="none">
+                    <DropdownMenuRadioItem value={FOLDER_FILTER_NONE}>
                       <span>No folder</span>
                     </DropdownMenuRadioItem>
                     {folders.map((f) => (

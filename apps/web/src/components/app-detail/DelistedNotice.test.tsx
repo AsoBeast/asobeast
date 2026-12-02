@@ -17,6 +17,7 @@ const detail = (over: Partial<AppDetail> = {}): AppDetail => ({
   latestSnapshot: null,
   competitors: [],
   group: null,
+  folderId: null,
   isCompetitor: false,
   delistedAt: SINCE,
   ...over,

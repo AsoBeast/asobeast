@@ -255,6 +255,10 @@ export const appViewParser =
 
 export const appStoreParser = parseAsStringLiteral(STORES);
 
+export const FOLDER_FILTER_ALL = "all";
+export const FOLDER_FILTER_NONE = "none";
+export const FOLDER_FILTER_MANAGE = "manage";
+
 export const appFolderParser = parseAsString;
 
 export const appListParsers = {

@@ -1,8 +1,12 @@
 "use client";
 
-import { useDeferredValue, useEffect, useRef } from "react";
+import { useDeferredValue } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import type { PortfolioAppInsight, PortfolioGroup } from "@asobeast/shared";
+import type {
+  PortfolioAppInsight,
+  PortfolioGroup,
+  Store,
+} from "@asobeast/shared";
 import { useQueryStates } from "nuqs";
 import { ColumnMenu } from "@/components/data-table/ColumnMenu";
 import { FilteredEmpty } from "@/components/data-table/FilteredEmpty";
@@ -16,7 +20,7 @@ import {
   portfolioInsightsOptions,
   portfolioOptions,
 } from "@/lib/queries";
-import { appListParsers } from "@/lib/search-params";
+import { appListParsers, FOLDER_FILTER_NONE } from "@/lib/search-params";
 import { isWideOnlyColumn } from "@/lib/table/column-visibility";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { useNarrowerThan } from "@/lib/use-narrower-than";
@@ -68,48 +72,37 @@ function AppsBody({
   );
 }
 
+function emptyFilterTitle(
+  q: string,
+  store: Store | null,
+  folder: string | null,
+): string {
+  if (q !== "") return `No apps match "${q}"`;
+  if (store !== null) return `No ${storeLabel(store)} apps`;
+  if (folder === FOLDER_FILTER_NONE) return "No uncategorized apps";
+  if (folder !== null) return "No apps in this folder";
+  return `No apps match "${q}"`;
+}
+
 export function AppsDashboard() {
   const { data } = useSuspenseQuery(portfolioOptions);
   const { data: insights } = useSuspenseQuery(portfolioInsightsOptions);
   const foldersRead = useQuery(appFoldersOptions);
   const folders = foldersRead.data;
   const foldersLoaded = foldersRead.isSuccess;
-  const refetchFolders = foldersRead.refetch;
   const { days, history } = useRangeHistory();
   const [{ q, sort, dir, view, store, folder }, setList] =
     useQueryStates(appListParsers);
   const query = useDeferredValue(q);
 
-  const missingFromCache =
+  const activeFolder =
     foldersLoaded &&
     folders !== undefined &&
     folder !== null &&
-    folder !== "none" &&
-    !folders.some((item) => item.id === folder);
-
-  const refreshedForRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!missingFromCache || folder === null) {
-      refreshedForRef.current = null;
-      return;
-    }
-    if (refreshedForRef.current === folder) return;
-    refreshedForRef.current = folder;
-    let cancelled = false;
-    void refetchFolders().then((result) => {
-      if (
-        !cancelled &&
-        result.isSuccess &&
-        !result.data.some((item) => item.id === folder)
-      ) {
-        void setList({ folder: null }, { history: "replace" });
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [missingFromCache, folder, refetchFolders, setList]);
+    folder !== FOLDER_FILTER_NONE &&
+    !folders.some((item) => item.id === folder)
+      ? null
+      : folder;
 
   const insightById = new Map(
     insights.apps.map((insight) => [insight.appId, insight]),
@@ -117,12 +110,12 @@ export function AppsDashboard() {
   const rangeById = new Map(
     (history.apps ?? []).map((range) => [range.appId, range]),
   );
-  const listed = data.apps.filter(
-    (app) =>
-      (store === null || app.store === store) &&
-      (folder === null ||
-        (folder === "none" ? !app.folderId : app.folderId === folder)),
-  );
+  const listed = data.apps.filter((app) => {
+    if (store !== null && app.store !== store) return false;
+    if (activeFolder === null) return true;
+    if (activeFolder === FOLDER_FILTER_NONE) return !app.folderId;
+    return app.folderId === activeFolder;
+  });
   const tableRows = listed
     .filter((app) => matchesQuery(app, query))
     .map((app) => ({
@@ -177,15 +170,7 @@ export function AppsDashboard() {
       ) : null}
       {empty ? (
         <FilteredEmpty
-          title={
-            q === "" && store !== null
-              ? `No ${storeLabel(store)} apps`
-              : q === "" && folder !== null
-                ? folder === "none"
-                  ? "No uncategorized apps"
-                  : "No apps in this folder"
-                : `No apps match "${q}"`
-          }
+          title={emptyFilterTitle(q, store, activeFolder)}
           onClear={() => void setList({ q: null, store: null, folder: null })}
         />
       ) : (
