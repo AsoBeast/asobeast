@@ -34,6 +34,7 @@ import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
 import { LocalizationSweep } from './localization-sweep.service';
 import { StoreReportFanOut } from './store-report-fanout';
 import { StoreConnectModule } from '../store-connect/store-connect.module';
+import { StoreIndexModule } from '../store-index/store-index.module';
 import { JobTargetCountry } from './job-target-country';
 import { OverLimitRegistry } from './over-limit.registry';
 import {
@@ -122,6 +123,7 @@ const bullBoardModules: DynamicModule[] =
     ProxyPoolModule,
     StoreProvidersModule,
     StoreConnectModule,
+    StoreIndexModule,
     ...bullBoardModules,
   ],
   controllers: [
