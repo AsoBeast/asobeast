@@ -417,11 +417,13 @@ export const SERP_HISTORY: Record<string, SerpSnapshot[]> = {
   ],
 };
 
+export const SERP_STALE_DAY = utcDaysAgo(3);
+
 export const SERP_STALE_HISTORY: Record<string, SerpSnapshot[]> = {
   "kw-4": singleDay(
     "kw-4",
     "productivity app",
-    utcDaysAgo(3),
+    SERP_STALE_DAY,
     filler(101, 150, "Productivity App"),
   ),
 };

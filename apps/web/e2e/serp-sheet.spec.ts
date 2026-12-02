@@ -9,12 +9,12 @@ import {
   NO_APPS_COOKIE,
   SERP_SNAPSHOTS,
   STALE_CAPTURE_COOKIE,
-  utcDaysAgo,
 } from "./fixtures.mts";
 import { seedCookies } from "./routes.mts";
 import {
   SERP_HISTORY_DAYS,
   SERP_PLAY_AVERAGE,
+  SERP_STALE_DAY,
   SERP_TRACKABLE,
 } from "./serp-history.mts";
 import { expect, test } from "./session.mts";
@@ -757,7 +757,7 @@ test("an older captured day beside a newer check names that check and claims no 
   await expect(sheet.getByText("Productivity App").first()).toBeVisible();
   await expect(
     sheet.getByText(
-      `The store lists no apps for this search on ${formatDay(utcDaysAgo(0))}. The results below are from ${formatDay(utcDaysAgo(3))}.`,
+      `The store lists no apps for this search on ${formatDay(SERP_HISTORY_DAYS[0])}. The results below are from ${formatDay(SERP_STALE_DAY)}.`,
       { exact: true },
     ),
   ).toBeVisible();
