@@ -3,7 +3,7 @@ import type { Release } from "./release-notes";
 export const LATER_RELEASES: readonly Release[] = [
   {
     version: "2.1.0",
-    date: "2026-11-24",
+    date: "2026-12-02",
     title: "Help me write it",
     summary:
       "The metadata page helps you write the next version of your listing before it ships.",
