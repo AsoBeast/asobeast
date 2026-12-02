@@ -154,18 +154,12 @@ describe('ShelfEntry capture (e2e)', () => {
     expect(primaryEntries).toHaveLength(2);
     expect(
       primaryEntries.map(
-        ({ listedStoreAppId, position, shelf, title }) =>
-          `${position}:${listedStoreAppId}:${shelf}:${title}`,
+        ({ listedStoreAppId, position }) => `${position}:${listedStoreAppId}`,
       ),
-    ).toEqual([
-      `1:${COMPETITOR_ID}:similarItems:Streak Master`,
-      '2:3333333333:similarItems:Daily Goals',
-    ]);
+    ).toEqual([`1:${COMPETITOR_ID}`, '2:3333333333']);
     expect(primaryEntries[0]).toMatchObject({
       store: Store.APP_STORE,
       country: 'us',
-      developer: 'Streaks Ltd',
-      iconUrl: 'https://example.com/streak.png',
     });
 
     const primaryReads = await readsOf(PRIMARY_ID);
@@ -178,9 +172,6 @@ describe('ShelfEntry capture (e2e)', () => {
     for (const entry of primaryEntries) {
       expect(entry.date.toISOString().slice(0, 10)).toBe(
         primaryReads[0].date.toISOString().slice(0, 10),
-      );
-      expect(entry.capturedAt.toISOString()).toBe(
-        primaryReads[0].capturedAt.toISOString(),
       );
     }
 
@@ -195,8 +186,6 @@ describe('ShelfEntry capture (e2e)', () => {
     expect(competitorEntries.map((entry) => entry.position)).toEqual([1, 2, 3]);
     expect(competitorEntries[0]).toMatchObject({
       listedStoreAppId: PRIMARY_ID,
-      shelf: 'similarItemsDownloading',
-      title: 'Habit Tracker',
     });
     const competitorReads = await readsOf(COMPETITOR_ID);
     expect(competitorReads).toHaveLength(1);
@@ -236,7 +225,6 @@ describe('ShelfEntry capture (e2e)', () => {
     expect(replacements).toHaveLength(1);
     expect(replacements[0]).toMatchObject({
       position: 1,
-      shelf: 'similarItems',
       listedStoreAppId: PRIMARY_ID,
     });
     const refreshedReads = await readsOf(COMPETITOR_ID);

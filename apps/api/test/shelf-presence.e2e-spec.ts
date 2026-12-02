@@ -125,7 +125,7 @@ describe('CompetitorsController shelf presence (e2e)', () => {
     hostStoreAppId: string,
     date: Date,
     position: number,
-    options: { listedStoreAppId?: string; capturedAt?: Date } = {},
+    options: { listedStoreAppId?: string } = {},
   ) =>
     prisma.shelfEntry.create({
       data: {
@@ -134,12 +134,7 @@ describe('CompetitorsController shelf presence (e2e)', () => {
         country: 'us',
         date: at(date, '00:00:00.000Z'),
         position,
-        shelf: 'similarItems',
         listedStoreAppId: options.listedStoreAppId ?? '111',
-        title: 'Habit Tracker',
-        developer: 'Habit Ltd',
-        iconUrl: 'https://example.com/icon.png',
-        capturedAt: options.capturedAt ?? at(date, '12:00:00.000Z'),
       },
     });
 
@@ -396,7 +391,7 @@ describe('CompetitorsController shelf presence (e2e)', () => {
       primaryAppId: primary.id,
     });
     await seedRead('222', D0, 2);
-    await seedShelfRow('222', D0, 1, { capturedAt: at(D0, '08:00:00.000Z') });
+    await seedShelfRow('222', D0, 1);
     await prisma.shelfRead.update({
       where: {
         store_hostStoreAppId_country_date: {
@@ -408,7 +403,7 @@ describe('CompetitorsController shelf presence (e2e)', () => {
       },
       data: { size: 10, capturedAt: at(D0, '16:00:00.000Z') },
     });
-    await seedShelfRow('222', D0, 10, { capturedAt: at(D0, '16:00:00.000Z') });
+    await seedShelfRow('222', D0, 10);
 
     const response = await api
       .get(`/apps/${primary.id}/competitors/shelf-presence`)

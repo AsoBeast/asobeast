@@ -693,12 +693,7 @@ model ShelfEntry {
   country          String
   date             DateTime @db.Date
   position         Int
-  shelf            String
   listedStoreAppId String
-  title            String
-  developer        String?
-  iconUrl          String?
-  capturedAt       DateTime
 
   @@id([store, hostStoreAppId, country, date, position])
   @@index([store, listedStoreAppId, country, date])

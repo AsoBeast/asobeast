@@ -90,11 +90,7 @@ describe('ShelfRecorder', () => {
       country: 'us',
       date: new Date('2026-11-06T00:00:00.000Z'),
       position: 1,
-      shelf: 'similarItems',
       listedStoreAppId: '284882215',
-      title: 'Spotify',
-      developer: 'Spotify AB',
-      capturedAt: CAPTURED_AT,
     });
     expect(rows.data[1]).toEqual({
       store: Store.APP_STORE,
@@ -102,10 +98,7 @@ describe('ShelfRecorder', () => {
       country: 'us',
       date: new Date('2026-11-06T00:00:00.000Z'),
       position: 2,
-      shelf: 'similarItems',
       listedStoreAppId: '324684580',
-      title: 'Podcasts',
-      capturedAt: CAPTURED_AT,
     });
   });
 

@@ -5,12 +5,7 @@ CREATE TABLE "ShelfEntry" (
     "country" TEXT NOT NULL,
     "date" DATE NOT NULL,
     "position" INTEGER NOT NULL,
-    "shelf" TEXT NOT NULL,
     "listedStoreAppId" TEXT NOT NULL,
-    "title" TEXT NOT NULL,
-    "developer" TEXT,
-    "iconUrl" TEXT,
-    "capturedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "ShelfEntry_pkey" PRIMARY KEY ("store","hostStoreAppId","country","date","position")
 );

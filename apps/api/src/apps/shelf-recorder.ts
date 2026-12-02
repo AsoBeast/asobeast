@@ -61,12 +61,7 @@ export class ShelfRecorder {
         country: page.country,
         date,
         position: index + 1,
-        shelf: shelf.shelf,
         listedStoreAppId: item.storeAppId,
-        title: item.title,
-        ...(item.developer !== undefined ? { developer: item.developer } : {}),
-        ...(item.iconUrl !== undefined ? { iconUrl: item.iconUrl } : {}),
-        capturedAt,
       })),
     });
     return shelf.items.length;

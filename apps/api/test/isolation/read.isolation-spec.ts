@@ -400,10 +400,7 @@ describe('Read isolation', () => {
         country: 'us',
         date: new Date(`${day}T00:00:00.000Z`),
         position: 1,
-        shelf: 'similarItems',
         listedStoreAppId: SHARED_STORE_APP_ID,
-        title: 'Shared Fixture',
-        capturedAt: new Date(`${day}T12:00:00.000Z`),
       },
     });
     const presenceOf = async (workspace: IsolationWorkspace) =>

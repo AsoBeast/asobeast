@@ -125,7 +125,7 @@ export class CompetitorShelfPresenceService {
               hostStoreAppId: { in: hostIds },
             },
             select: { hostStoreAppId: true, date: true, position: true },
-            orderBy: [{ date: 'asc' }, { capturedAt: 'asc' }],
+            orderBy: [{ date: 'asc' }],
           }),
           tx.shelfRead.findMany({
             where: {
