@@ -71,6 +71,8 @@ function FolderRow({
             maxLength={100}
             onChange={(e) => onEditingNameChange(e.target.value)}
             aria-label="Folder name"
+            readOnly={isRenaming}
+            aria-disabled={isRenaming || undefined}
             autoFocus
             className="h-8 flex-1"
             onKeyDown={(e) => {
@@ -280,6 +282,7 @@ export function ManageFoldersDialog({
         <form onSubmit={handleCreate} className="flex items-center gap-2 pt-2">
           <Input
             ref={createInputRef}
+            aria-label="New folder name"
             placeholder="New folder name"
             value={newFolderName}
             maxLength={100}

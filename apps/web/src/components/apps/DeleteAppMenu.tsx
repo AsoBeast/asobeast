@@ -122,6 +122,7 @@ export function DeleteAppMenu({
                   <DropdownMenuRadioGroup
                     value={folderId ?? "none"}
                     onValueChange={(val) => {
+                      if (assignMutation.isPending) return;
                       assignMutation.mutate(val === "none" ? null : val);
                     }}
                   >

@@ -6,6 +6,10 @@ import type { PortfolioAppInsight, PortfolioGroup } from "@asobeast/shared";
 import { useQueryStates } from "nuqs";
 import { ColumnMenu } from "@/components/data-table/ColumnMenu";
 import { FilteredEmpty } from "@/components/data-table/FilteredEmpty";
+import {
+  failedRead,
+  InlineQueryError,
+} from "@/components/layout/InlineQueryError";
 import { storeLabel } from "@/lib/format";
 import {
   appFoldersOptions,
@@ -67,11 +71,10 @@ function AppsBody({
 export function AppsDashboard() {
   const { data } = useSuspenseQuery(portfolioOptions);
   const { data: insights } = useSuspenseQuery(portfolioInsightsOptions);
-  const {
-    data: folders,
-    isSuccess: foldersLoaded,
-    refetch: refetchFolders,
-  } = useQuery(appFoldersOptions);
+  const foldersRead = useQuery(appFoldersOptions);
+  const folders = foldersRead.data;
+  const foldersLoaded = foldersRead.isSuccess;
+  const refetchFolders = foldersRead.refetch;
   const { days, history } = useRangeHistory();
   const [{ q, sort, dir, view, store, folder }, setList] =
     useQueryStates(appListParsers);
@@ -79,6 +82,7 @@ export function AppsDashboard() {
 
   const missingFromCache =
     foldersLoaded &&
+    folders !== undefined &&
     folder !== null &&
     folder !== "none" &&
     !folders.some((item) => item.id === folder);
@@ -163,6 +167,14 @@ export function AppsDashboard() {
           />
         </div>
       </div>
+      {failedRead(foldersRead) ? (
+        <div className="mb-3">
+          <InlineQueryError
+            message="Could not load folders."
+            read={foldersRead}
+          />
+        </div>
+      ) : null}
       {empty ? (
         <FilteredEmpty
           title={
