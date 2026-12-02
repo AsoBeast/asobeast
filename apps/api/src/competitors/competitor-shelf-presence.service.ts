@@ -64,7 +64,13 @@ export class CompetitorShelfPresenceService {
     }
 
     const pages = competitors
-      .map((competitor) => this.pageOf(competitor, rows, reads))
+      .map((competitor) =>
+        this.pageOf(
+          competitor,
+          rows.get(competitor.storeAppId) ?? [],
+          reads.get(competitor.storeAppId) ?? [],
+        ),
+      )
       .sort(
         (left, right) =>
           shelfRank(left) - shelfRank(right) ||
@@ -94,9 +100,15 @@ export class CompetitorShelfPresenceService {
     id: string;
     country: string;
     storeAppId: string;
-  }): Promise<[ShelfHost[], ShelfRow[], ShelfReadRow[]]> {
+  }): Promise<
+    [ShelfHost[], Map<string, ShelfRow[]>, Map<string, ShelfReadRow[]>]
+  > {
     return this.prisma.withTransaction(
-      async (tx): Promise<[ShelfHost[], ShelfRow[], ShelfReadRow[]]> => {
+      async (
+        tx,
+      ): Promise<
+        [ShelfHost[], Map<string, ShelfRow[]>, Map<string, ShelfReadRow[]>]
+      > => {
         const competitors = await tx.app.findMany({
           where: {
             primaryAppId: app.id,
@@ -113,7 +125,7 @@ export class CompetitorShelfPresenceService {
           },
         });
         if (competitors.length === 0) {
-          return [[], [], []];
+          return [competitors, new Map(), new Map()];
         }
         const hostIds = competitors.map((competitor) => competitor.storeAppId);
         const [rows, reads] = await Promise.all([
@@ -141,23 +153,19 @@ export class CompetitorShelfPresenceService {
             },
           }),
         ]);
-        return [competitors, rows, reads];
+        return [competitors, groupByHost(rows), groupByHost(reads)];
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
   }
 
-  private listedOn(
-    rows: ShelfRow[],
-    host: string,
-    day: string | null,
-  ): number | null {
+  private listedOn(rows: ShelfRow[], day: string | null): number | null {
     if (day === null) {
       return null;
     }
     let listed: ShelfRow | null = null;
     for (const row of rows) {
-      if (row.hostStoreAppId === host && utcDayOf(row.date) === day) {
+      if (utcDayOf(row.date) === day) {
         listed = row;
       }
     }
@@ -169,12 +177,9 @@ export class CompetitorShelfPresenceService {
     rows: ShelfRow[],
     reads: ShelfReadRow[],
   ): ShelfPresencePage {
-    const hostReads = reads.filter(
-      (read) => read.hostStoreAppId === competitor.storeAppId,
-    );
     const newestRead =
-      hostReads.length > 0
-        ? hostReads.reduce((a, b) => (a.date > b.date ? a : b))
+      reads.length > 0
+        ? reads.reduce((a, b) => (a.date > b.date ? a : b))
         : null;
     const capture = competitor.snapshots[0] ?? null;
     const latest =
@@ -184,9 +189,7 @@ export class CompetitorShelfPresenceService {
         ? newestRead
         : null;
     const capturedOn = latest === null ? null : utcDayOf(latest.date);
-    const seen = rows
-      .filter((row) => row.hostStoreAppId === competitor.storeAppId)
-      .map((row) => utcDayOf(row.date));
+    const seen = rows.map((row) => utcDayOf(row.date));
 
     return {
       appId: competitor.id,
@@ -195,11 +198,26 @@ export class CompetitorShelfPresenceService {
       iconUrl: competitor.iconUrl,
       capturedOn,
       shelfSize: latest?.size ?? null,
-      position: this.listedOn(rows, competitor.storeAppId, capturedOn),
+      position: this.listedOn(rows, capturedOn),
       firstSeenOn:
         seen.length > 0 ? seen.reduce((a, b) => (a < b ? a : b)) : null,
       lastSeenOn:
         seen.length > 0 ? seen.reduce((a, b) => (a > b ? a : b)) : null,
     };
   }
+}
+
+function groupByHost<T extends { hostStoreAppId: string }>(
+  rows: T[],
+): Map<string, T[]> {
+  const byHost = new Map<string, T[]>();
+  for (const row of rows) {
+    const group = byHost.get(row.hostStoreAppId);
+    if (group) {
+      group.push(row);
+    } else {
+      byHost.set(row.hostStoreAppId, [row]);
+    }
+  }
+  return byHost;
 }
