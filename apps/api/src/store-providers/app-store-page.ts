@@ -66,23 +66,33 @@ export function parseSimilarItems(html: string): PageSimilarItem[] {
   return parseSimilarItemsDocument(cheerio.load(html));
 }
 
-export function readSimilarShelfDocument(document: cheerio.CheerioAPI): {
-  shelf: string;
-  items: PageSimilarItem[];
-} {
+export type SimilarShelfRead =
+  | { kind: 'read'; shelf: string; items: PageSimilarItem[] }
+  | { kind: 'absent' };
+
+export function readSimilarShelfDocument(
+  document: cheerio.CheerioAPI,
+): SimilarShelfRead {
   const shelves = shelfMappingOf(document);
   const primary = readableShelfOf(shelves[SIMILAR_SHELF_KEY]);
   if (primary?.length) {
-    return { shelf: SIMILAR_SHELF_KEY, items: primary };
+    return { kind: 'read', shelf: SIMILAR_SHELF_KEY, items: primary };
   }
   const downloading = readableShelfOf(shelves[SIMILAR_DOWNLOADING_SHELF_KEY]);
   if (downloading?.length) {
-    return { shelf: SIMILAR_DOWNLOADING_SHELF_KEY, items: downloading };
+    return {
+      kind: 'read',
+      shelf: SIMILAR_DOWNLOADING_SHELF_KEY,
+      items: downloading,
+    };
   }
   if (primary === null || downloading === null) {
     throw new Error('similar shelf carries no item array');
   }
-  return { shelf: SIMILAR_SHELF_KEY, items: [] };
+  if (primary === undefined && downloading === undefined) {
+    return { kind: 'absent' };
+  }
+  return { kind: 'read', shelf: SIMILAR_SHELF_KEY, items: [] };
 }
 
 function readableShelfOf(shelf: unknown): PageSimilarItem[] | null | undefined {
@@ -95,7 +105,8 @@ function readableShelfOf(shelf: unknown): PageSimilarItem[] | null | undefined {
 export function parseSimilarItemsDocument(
   document: cheerio.CheerioAPI,
 ): PageSimilarItem[] {
-  return readSimilarShelfDocument(document).items;
+  const shelf = readSimilarShelfDocument(document);
+  return shelf.kind === 'read' ? shelf.items : [];
 }
 
 function shelfMappingOf(document: cheerio.CheerioAPI): Record<string, unknown> {

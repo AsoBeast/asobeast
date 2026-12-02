@@ -299,8 +299,14 @@ export class AppStoreProvider implements StoreProvider {
     document: cheerio.CheerioAPI,
   ): NormalizedShelf | undefined {
     try {
-      const { shelf, items } = readSimilarShelfDocument(document);
-      return { shelf, items: items.map(similarShelfItemOf) };
+      const shelf = readSimilarShelfDocument(document);
+      if (shelf.kind === 'absent') {
+        this.logger.warn(
+          `similar shelf unavailable for ${storeAppId}: page carries no similar shelf`,
+        );
+        return undefined;
+      }
+      return { shelf: shelf.shelf, items: shelf.items.map(similarShelfItemOf) };
     } catch (error) {
       this.logger.warn(
         `similar shelf unavailable for ${storeAppId}: ${messageOf(error)}`,

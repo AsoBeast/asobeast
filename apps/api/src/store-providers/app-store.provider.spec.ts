@@ -338,6 +338,57 @@ describe('AppStoreProvider', () => {
     }
   });
 
+  it('logs the shelf warning and leaves it undefined when the page carries no shelf key', async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
+    const app = jest.fn().mockResolvedValue({
+      id: 1,
+      title: 'App',
+      description: 'desc',
+    });
+    const page = jest
+      .fn()
+      .mockResolvedValue(
+        `<h1>App</h1><script type="application/json" id="serialized-server-data">${JSON.stringify(
+          { data: [{ data: { shelfMapping: {} } }] },
+        )}</script>`,
+      );
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    try {
+      const result = await provider.getApp('1', 'us');
+
+      expect(result.similarShelf).toBeUndefined();
+      expect(result.pageExtractUnavailable).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        'similar shelf unavailable for 1: page carries no similar shelf',
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('answers a defined empty shelf when the similar shelf holds an empty item array', async () => {
+    const app = jest.fn().mockResolvedValue({
+      id: 1,
+      title: 'App',
+      description: 'desc',
+    });
+    const page = jest.fn().mockResolvedValue(
+      `<h1>App</h1><script type="application/json" id="serialized-server-data">${JSON.stringify(
+        {
+          data: [{ data: { shelfMapping: { similarItems: { items: [] } } } }],
+        },
+      )}</script>`,
+    );
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    const result = await provider.getApp('1', 'us');
+
+    expect(result.similarShelf).toEqual({ shelf: 'similarItems', items: [] });
+  });
+
   it('extracts the server data of a page that renders no listing', async () => {
     jest.useFakeTimers();
     const app = jest

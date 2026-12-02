@@ -624,6 +624,7 @@ describe('parseSimilarItems', () => {
 describe('readSimilarShelfDocument', () => {
   it('names the similar shelf when it carries the items', () => {
     const shelf = readSimilarShelfDocument(cheerio.load(SIMILAR_PAGE_HTML));
+    if (shelf.kind !== 'read') throw new Error('expected a read shelf');
 
     expect(shelf.shelf).toBe('similarItems');
     expect(shelf.items.map((item) => item.adamId)).toEqual(
@@ -639,6 +640,7 @@ describe('readSimilarShelfDocument', () => {
         }),
       ),
     );
+    if (shelf.kind !== 'read') throw new Error('expected a read shelf');
 
     expect(shelf.shelf).toBe('similarItemsDownloading');
     expect(shelf.items.map((item) => item.adamId)).toEqual(
@@ -656,7 +658,7 @@ describe('readSimilarShelfDocument', () => {
       ),
     );
 
-    expect(shelf).toEqual({ shelf: 'similarItems', items: [] });
+    expect(shelf).toEqual({ kind: 'read', shelf: 'similarItems', items: [] });
   });
 
   it('answers a defined empty shelf when the similar shelf has an empty item array', () => {
@@ -664,7 +666,21 @@ describe('readSimilarShelfDocument', () => {
       cheerio.load(pageOf({ similarItems: shelfOf([]) })),
     );
 
-    expect(shelf).toEqual({ shelf: 'similarItems', items: [] });
+    expect(shelf).toEqual({ kind: 'read', shelf: 'similarItems', items: [] });
+  });
+
+  it('tells a page with no shelf key apart from a shelf with an empty item array', () => {
+    const absent = readSimilarShelfDocument(
+      cheerio.load(pageOf({ product_media_phone_: CALM_MEDIA_SHELF })),
+    );
+
+    expect(absent.kind).toBe('absent');
+
+    const empty = readSimilarShelfDocument(
+      cheerio.load(pageOf({ similarItems: shelfOf([]) })),
+    );
+
+    expect(empty).toEqual({ kind: 'read', shelf: 'similarItems', items: [] });
   });
 
   it('refuses a similar shelf that carries no item array', () => {
@@ -684,6 +700,7 @@ describe('readSimilarShelfDocument', () => {
         }),
       ),
     );
+    if (shelf.kind !== 'read') throw new Error('expected a read shelf');
 
     expect(shelf.shelf).toBe('similarItemsDownloading');
     expect(shelf.items.map((item) => item.adamId)).toEqual(
