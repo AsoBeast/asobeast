@@ -7032,6 +7032,38 @@
         ]
       }
     },
+    "/apps/{id}/competitors/shelf-presence": {
+      "get": {
+        "description": "Whether the \"You Might Also Like\" page of each tracked competitor lists the app. Each page row carries the app's slot on that page's shelf on the day the page was captured; the slot is approximate and informational. Only the home storefront pages of tracked App Store competitors are read, so this is not the whole store. A page whose shelf was not read at its latest capture has a null capturedOn and is left out of pagesRead. Delisted and Google Play competitors are left out. Stored data only; no store request.",
+        "operationId": "CompetitorsController_shelfPresence",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The competitors' pages that list the app",
+        "tags": [
+          "competitors"
+        ]
+      }
+    },
     "/apps/{id}/competitors/discovery": {
       "get": {
         "operationId": "CompetitorsController_discovery",

@@ -72,6 +72,7 @@ Daily request volume is roughly tracked keywords multiplied by tracked markets, 
 | Followed category | Three charts a day, shared with any app or workspace already in them |
 | Market listing refresh | One job per app and market, the same weight as an app refresh |
 | Localization read | One more listing read per native localization of a storefront and per localization your app ships that the storefront reads besides its default |
+| App Store You Might Also Like list | Nothing extra. The list is on the product page the daily capture already reads |
 
 `GET /jobs/budget` returns an estimate broken down by kind, and the settings page renders it as a budget card with a utilization meter. The dashboard warns when the daily pipeline would exceed 85 percent of capacity. Both are [shown only to the platform operator](/security/admin-surfaces#views-only-the-operator-sees).
 
@@ -90,6 +91,7 @@ The retention job prunes each table on its own window. `0` means keep forever. E
 | `RETENTION_RANKINGS_DAYS` | 365 | Keyword positions |
 | `RETENTION_SERP_DAYS` | 90 | SERP entries |
 | `RETENTION_SERP_DEEP_DAYS` | 30 | SERP entries below the top 10 |
+| `RETENTION_SHELF_DAYS` | 365 | You Might Also Like rows of App Store product pages |
 | `RETENTION_SNAPSHOTS_DAYS` | 180 | App snapshots, keeping the newest per app and market |
 | `RETENTION_CATEGORY_RANKS_DAYS` | 365 | Category ranks |
 | `RETENTION_CHARTS_DAYS` | 365 | Top chart captures |
