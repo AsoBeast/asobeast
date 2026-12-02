@@ -8404,7 +8404,10 @@
             "nullable": true,
             "example": "clx0abcd1234"
           }
-        }
+        },
+        "required": [
+          "folderId"
+        ]
       },
       "CreateAppFolderDto": {
         "type": "object",
