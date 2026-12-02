@@ -8,6 +8,11 @@ export const LATER_RELEASES: readonly Release[] = [
     summary: "Subtext points at what moved your numbers.",
     changes: [
       {
+        kind: "new",
+        title: "Compare your rankings between two days",
+        text: "Pick two days on the rankings page and see your keywords side by side: the rank bands of each day, how many keywords rank and sit in the top 10, your visibility and average position, and which keywords entered or left the top 10 or started or stopped ranking. The changes you made to your listing and your notes between the two days sit beside them. One button compares the day before your last listing update with today, and the comparison exports as CSV.",
+      },
+      {
         kind: "improved",
         title: "Separate marks for price changes and releases",
         text: "Price changes now appear separately from new versions on the activity timeline.",
