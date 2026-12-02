@@ -721,3 +721,54 @@ test("a market without keywords reads no effect in the opening sentence", async 
   await expect(lede).not.toContainText("measurable");
   await expect(timeline(page).getByText(/after 7 days/)).toHaveCount(0);
 });
+
+test("shows releases and price changes as separate marks on the activity chart", async ({
+  page,
+}) => {
+  await changeState(page, "busy");
+  await page.goto("/apps/app-1/changes");
+
+  const panel = activity(page);
+  const legend = panel.getByRole("list", { name: "Chart marks" });
+  await expect(legend.getByText("Release", { exact: true })).toBeVisible();
+  await expect(legend.getByText("Price", { exact: true })).toBeVisible();
+
+  const yourDayOne = panel.getByRole("button", {
+    name: /you changed 8 fields, including the version and price$/,
+  });
+  await expect(yourDayOne.locator('[data-kind="release"]')).toHaveCount(1);
+  await expect(yourDayOne.locator('[data-kind="price"]')).toHaveCount(1);
+
+  const rivalDayOne = panel.getByRole("button", {
+    name: /Rival Focus changed the title and price$/,
+  });
+  await expect(rivalDayOne.locator('[data-kind="price"]')).toHaveCount(1);
+  await expect(rivalDayOne.locator('[data-kind="release"]')).toHaveCount(0);
+
+  const deepWorkVersion = panel
+    .getByRole("button", {
+      name: /Deep Work Clock changed the version$/,
+    })
+    .first();
+  await expect(deepWorkVersion.locator('[data-kind="release"]')).toHaveCount(1);
+  await expect(deepWorkVersion.locator('[data-kind="price"]')).toHaveCount(0);
+
+  const svgs = panel.locator("button svg[data-kind]");
+  const count = await svgs.count();
+  expect(count).toBeGreaterThan(0);
+  for (let index = 0; index < count; index += 1) {
+    const svg = svgs.nth(index);
+    const svgBox = await svg.boundingBox();
+    const laneBox = await svg
+      .locator("xpath=ancestor::button/parent::*")
+      .boundingBox();
+    expect(svgBox).not.toBeNull();
+    expect(laneBox).not.toBeNull();
+    if (svgBox && laneBox) {
+      expect(svgBox.y).toBeGreaterThanOrEqual(laneBox.y);
+      expect(svgBox.y + svgBox.height).toBeLessThanOrEqual(
+        laneBox.y + laneBox.height,
+      );
+    }
+  }
+});

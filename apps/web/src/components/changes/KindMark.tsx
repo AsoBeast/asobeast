@@ -18,6 +18,9 @@ function shape(kind: ChangeKind) {
       />
     );
   }
+  if (kind === "price") {
+    return <path d="M3.5 0h3v3.5H10v3H6.5V10h-3V6.5H0v-3h3.5Z" />;
+  }
   if (kind === "store") {
     return <path d="M5 0 10 10 0 10Z" />;
   }
@@ -34,6 +37,7 @@ export function KindMark({
   return (
     <svg
       aria-hidden
+      data-kind={kind}
       width={SIZE}
       height={SIZE}
       viewBox="0 0 10 10"

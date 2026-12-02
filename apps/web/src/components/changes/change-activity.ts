@@ -7,6 +7,7 @@ import { formatDayMonth } from "@/lib/format";
 import { dayBefore } from "@/lib/utc-day";
 import {
   attributeFields,
+  CHANGE_KIND_LABELS,
   CHANGE_KINDS,
   changedFieldWords,
   fieldPhrase,
@@ -14,7 +15,6 @@ import {
   dayOf,
   type ChangeKind,
 } from "./change-fields";
-
 const DAILY_MARKS_UP_TO_DAYS = 90;
 const WEEK = 7;
 
@@ -124,12 +124,30 @@ export function activityLanes(
     );
 }
 
+const ANNOUNCED_KINDS: readonly ChangeKind[] = ["release", "price"];
+
+function markNotices(kinds: readonly ChangeKind[]): string[] {
+  return ANNOUNCED_KINDS.filter((kind) => kinds.includes(kind)).map(
+    (kind) => CHANGE_KIND_LABELS[kind],
+  );
+}
+
+export function markColumns(kinds: readonly ChangeKind[]): ChangeKind[][] {
+  const columns: ChangeKind[][] = [];
+  for (let index = 0; index < kinds.length; index += 3) {
+    columns.push(kinds.slice(index, index + 3));
+  }
+  return columns;
+}
+
 export function markLabel(lane: Lane, mark: LaneMark): string {
   const when =
     mark.from === mark.day
       ? formatDayMonth(mark.day)
       : `${formatDayMonth(mark.from)} to ${formatDayMonth(mark.day)}`;
-  return `${when}: ${changeSubject(lane, mark.fields)}`;
+  const notices = markNotices(mark.kinds);
+  const prefix = notices.length > 0 ? `${notices.join(", ")} · ` : "";
+  return `${when}: ${prefix}${changeSubject(lane, mark.fields)}`;
 }
 
 function changeSubject(lane: Lane, fields: readonly ChangeField[]): string {
