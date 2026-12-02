@@ -2,8 +2,10 @@
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { NoChecksYet } from "@/components/charts/RankingStates";
+import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { CardContent, CardFooter } from "@/components/ui/card";
 import { rankingsCompareOptions } from "@/lib/queries";
+import { exportComparison } from "./comparison-csv";
 import { compareFacts } from "./compare-footer";
 import { CompareLists } from "./CompareLists";
 import { CompareSummary } from "./CompareSummary";
@@ -49,6 +51,11 @@ export function CompareBody({
       </CardContent>
       <CardFooter className="flex-wrap justify-between gap-y-2">
         <span>{compareFacts(data)}</span>
+        <ExportCsvButton
+          subject="the rankings comparison"
+          className="print:hidden"
+          onClick={() => exportComparison(id, data)}
+        />
       </CardFooter>
     </>
   );

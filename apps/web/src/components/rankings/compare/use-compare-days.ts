@@ -14,7 +14,10 @@ export function useCompareDays() {
     ...(compareFrom ? { from: compareFrom } : {}),
     ...(compareTo ? { to: compareTo } : {}),
   };
-  const setDays = (from: string | null, to: string | null) =>
-    void setState({ compareFrom: from, compareTo: to }, { history: "replace" });
+  const setDays = (
+    from: string | null,
+    to: string | null,
+    history: "push" | "replace" = "replace",
+  ) => void setState({ compareFrom: from, compareTo: to }, { history });
   return { days, setDays };
 }

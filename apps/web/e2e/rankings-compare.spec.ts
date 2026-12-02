@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
 import { utcDaysAgo } from "./fixtures.mts";
 import { holdRequest, pressFromKeyboard } from "./held-request.mts";
+import { hydrated } from "./hydrated.mts";
 import { COMPARE_FROM_DAYS_AGO } from "./rankings-fixtures.mts";
 import { formatDate, formatDayMonth } from "../src/lib/format";
 
@@ -253,4 +254,63 @@ test("fits the compare view on a phone", async ({ page }) => {
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+});
+
+const presetButton = (page: Page) =>
+  page.getByRole("button", { name: "Before my last update" });
+
+test("compares from the day before the last update", async ({ page }) => {
+  const days = `compareFrom=${utcDaysAgo(7)}&compareTo=${utcDaysAgo(3)}`;
+  await page.goto(`${COMPARE_URL}&${days}`);
+  await expect(pickerOf(page, "To", utcDaysAgo(3))).toBeVisible();
+  await expect(presetButton(page)).not.toHaveAttribute("aria-disabled");
+
+  await presetButton(page).click();
+
+  await expect(page).toHaveURL(new RegExp(`compareFrom=${utcDaysAgo(2)}`));
+  await expect(page).not.toHaveURL(/compareTo=/);
+  await expect(pickerOf(page, "From", utcDaysAgo(2))).toBeVisible();
+  await expect(pickerOf(page, "To", TO_DAY)).toBeVisible();
+  await expect(presetButton(page)).toBeFocused();
+
+  await page.goBack();
+
+  await expect(page).toHaveURL(new RegExp(days));
+  await expect(pickerOf(page, "To", utcDaysAgo(3))).toBeVisible();
+});
+
+test("offers the preset only when the listing changed", async ({ page }) => {
+  await page.goto("/apps/app-2/rankings?view=compare");
+  await expect(page.getByText("No checks yet")).toBeVisible();
+
+  await expect(presetButton(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(presetButton(page)).toHaveAccessibleDescription(
+    "No change to your home listing in the last 365 days",
+  );
+  await pressFromKeyboard(presetButton(page));
+
+  await expect(presetButton(page)).toBeFocused();
+  await expect(page).not.toHaveURL(/compareFrom=/);
+});
+
+test("exports the comparison as a csv", async ({ page }) => {
+  await page.goto(COMPARE_URL);
+  const exportButton = await hydrated(
+    page.getByRole("button", { name: "Export CSV of the rankings comparison" }),
+  );
+  const download = page.waitForEvent("download");
+
+  await exportButton.click();
+
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(
+    new RegExp(`^rankings-compare-app-1-${FROM_DAY}-${TO_DAY}-.+\\.csv$`),
+  );
+  const path = await file.path();
+  const { readFileSync } = await import("node:fs");
+  const [header, first] = readFileSync(path, "utf8")
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/);
+  expect(header).toBe("list,keyword,country,from,to,new");
+  expect(first).toBe("Entered top 10,focus timer,us,14,3,");
 });
