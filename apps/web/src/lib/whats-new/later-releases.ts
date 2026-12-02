@@ -186,7 +186,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "Visibility holds still during a run",
-        text: "While the daily run was still checking an app's keywords, visibility could jump well above both yesterday's figure and the one the run ended on, most of all on the first run after an import. A keyword the run had not reached yet counted with its popularity of the day before, or as barely searched when it had no popularity then. Every keyword now counts with its latest popularity, so during a run visibility moves only as positions change.",
+        text: "While the daily run was still checking an app's keywords, visibility could jump well above both yesterday's figure and the one the run ended on, most of all on the first run after an import. A keyword the run had not reached yet counted with its popularity of the day before, or as barely searched when it had no popularity then. Every keyword now counts with its latest popularity, so the run reaching a keyword changes only its position, not how much it counts.",
       },
     ],
   },
