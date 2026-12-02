@@ -11,7 +11,7 @@ const panel = (page: Page) =>
   page.getByRole("region", { name: "Pages that recommend your app" });
 const pages = (page: Page) =>
   panel(page).getByRole("list", {
-    name: "Pages that can recommend your app",
+    name: "Pages that recommend your app",
   });
 const rows = (page: Page) => pages(page).getByRole("listitem");
 

@@ -90,7 +90,7 @@ function ShelfPages({
       </div>
       <div className="px-2 pb-3">
         <ul
-          aria-label="Pages that can recommend your app"
+          aria-label="Pages that recommend your app"
           className={SHELF_COLUMNS}
         >
           {presence.pages.map((page) => (
