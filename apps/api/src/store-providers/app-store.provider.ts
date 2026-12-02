@@ -17,15 +17,12 @@ import {
   AppStoreSearchResult,
   isMissingApp,
 } from './app-store.lib';
-import { resolvedArtworkUrl } from './app-store-artwork';
 import { lookupLanguage, pageLanguage } from './app-store-languages';
 import {
   AppStorePageExtract,
-  PageSimilarItem,
   parseAppStorePageDocument,
-  parseSimilarItems,
-  readSimilarShelfDocument,
 } from './app-store-page';
+import { pageShelfOf, similarOf } from './app-store-shelf';
 import { MissingApp, StoreAppNotFoundError, StoreRequestError } from './errors';
 import { listedInIphoneSearch } from './iphone-search';
 import { ownSubtitle } from './own-subtitle';
@@ -39,7 +36,6 @@ import {
   ReviewResult,
   SearchItem,
   SearchOptions,
-  ShelfItem,
   StoreProvider,
   SuggestItem,
 } from './types';
@@ -269,7 +265,7 @@ export class AppStoreProvider implements StoreProvider {
 
   private pageReadOf(storeAppId: string, listing: PageListing): PageRead {
     const extract = this.pageExtractOf(storeAppId, listing.document);
-    const similarShelf = this.pageShelfOf(storeAppId, listing.document);
+    const similarShelf = pageShelfOf(storeAppId, listing.document, this.logger);
     return {
       ...(listing.subtitle !== undefined ? { subtitle: listing.subtitle } : {}),
       subtitleUnavailable: listing.listingUnavailable,
@@ -289,27 +285,6 @@ export class AppStoreProvider implements StoreProvider {
     } catch (error) {
       this.logger.warn(
         `page extract unavailable for ${storeAppId}: ${messageOf(error)}`,
-      );
-      return undefined;
-    }
-  }
-
-  private pageShelfOf(
-    storeAppId: string,
-    document: cheerio.CheerioAPI,
-  ): NormalizedShelf | undefined {
-    try {
-      const shelf = readSimilarShelfDocument(document);
-      if (shelf.kind === 'absent') {
-        this.logger.warn(
-          `similar shelf unavailable for ${storeAppId}: page carries no similar shelf`,
-        );
-        return undefined;
-      }
-      return { shelf: shelf.shelf, items: shelf.items.map(similarShelfItemOf) };
-    } catch (error) {
-      this.logger.warn(
-        `similar shelf unavailable for ${storeAppId}: ${messageOf(error)}`,
       );
       return undefined;
     }
@@ -420,34 +395,6 @@ function listingOf(html: string): PageListing {
     document,
     ...(text.length > 0 ? { subtitle: text } : {}),
     listingUnavailable: false,
-  };
-}
-
-function similarOf(html: string): SearchItem[] {
-  return parseSimilarItems(html).map(similarItemOf);
-}
-
-function similarShelfItemOf(item: PageSimilarItem): ShelfItem {
-  return {
-    storeAppId: item.adamId,
-    title: item.title,
-    ...(item.developer !== null ? { developer: item.developer } : {}),
-    ...(item.iconTemplate !== null
-      ? { iconUrl: resolvedArtworkUrl(item.iconTemplate) }
-      : {}),
-  };
-}
-
-function similarItemOf(item: PageSimilarItem): SearchItem {
-  return {
-    storeAppId: item.adamId,
-    title: item.title,
-    ...(item.developer !== null ? { developer: item.developer } : {}),
-    ...(item.subtitle !== null ? { listingText: item.subtitle } : {}),
-    ...(item.iconTemplate !== null
-      ? { iconUrl: resolvedArtworkUrl(item.iconTemplate) }
-      : {}),
-    ...(item.rating !== null ? { ratingAvg: item.rating } : {}),
   };
 }
 
