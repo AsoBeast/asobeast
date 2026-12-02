@@ -275,6 +275,7 @@ const MARKET_TOOLS = [
   "app_summary",
   "visibility_history",
   "rank_distribution_history",
+  "compare_rankings",
 ];
 
 describe("the market argument", () => {
@@ -309,6 +310,30 @@ describe("the market argument", () => {
       );
     },
   );
+});
+
+describe("compare_rankings", () => {
+  it("tells the model how compare_rankings reads a day", () => {
+    const description = toolByName("compare_rankings")?.description ?? "";
+
+    expect(description).toContain("newest check on or before");
+    expect(description).toContain(">depth");
+    expect(description).toContain("isNew");
+  });
+
+  it("sends both days and the market of compare_rankings", () => {
+    const request = toolByName("compare_rankings")?.request({
+      appId: "app 1",
+      from: "2026-11-01",
+      to: "2026-12-01",
+      country: "de",
+    });
+
+    expect(request).toEqual({
+      path: "/apps/app%201/rankings/compare",
+      params: { from: "2026-11-01", to: "2026-12-01", country: "de" },
+    });
+  });
 });
 
 describe("the get_app market", () => {
