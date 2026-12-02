@@ -287,10 +287,11 @@ describe('CompetitorsController shelf presence (e2e)', () => {
 
   it('keys the report on the UTC day of the home capture', async () => {
     const primary = await seedApp('111', 'Habit Tracker');
-    await seedApp('222', 'Alpha Lists', {
+    const alpha = await seedApp('222', 'Alpha Lists', {
       isCompetitor: true,
       primaryAppId: primary.id,
     });
+    await seedHome(alpha.id, at(utcToday(), '11:00:00.000Z'));
     await seedRead('222', utcToday(), 1);
     await seedShelfRow('222', utcToday(), 1);
 
