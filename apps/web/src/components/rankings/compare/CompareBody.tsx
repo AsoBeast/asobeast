@@ -1,16 +1,38 @@
 "use client";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { NoChecksYet } from "@/components/charts/RankingStates";
+import {
+  NoChecksYet,
+  NoKeywordsInMarket,
+  NoKeywordsTracked,
+} from "@/components/charts/RankingStates";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { CardContent, CardFooter } from "@/components/ui/card";
-import { rankingsCompareOptions } from "@/lib/queries";
+import { keywordsOptions, rankingsCompareOptions } from "@/lib/queries";
 import { exportComparison } from "./comparison-csv";
 import { compareFacts } from "./compare-footer";
 import { CompareLists } from "./CompareLists";
 import { CompareSummary } from "./CompareSummary";
 import { CompareTimeline } from "./CompareTimeline";
 import type { CompareDays } from "./use-compare-days";
+
+function EmptyComparison({
+  id,
+  country,
+  trackedHere,
+  trackedAny,
+}: {
+  id: string;
+  country: string | undefined;
+  trackedHere: boolean;
+  trackedAny: boolean;
+}) {
+  if (!trackedAny) return <NoKeywordsTracked id={id} />;
+  if (!trackedHere && country) {
+    return <NoKeywordsInMarket id={id} country={country} />;
+  }
+  return <NoChecksYet />;
+}
 
 export function CompareBody({
   id,
@@ -21,11 +43,19 @@ export function CompareBody({
   days: CompareDays;
   country: string | undefined;
 }) {
+  const { data: tracked } = useSuspenseQuery(keywordsOptions(id));
   const { data } = useSuspenseQuery(rankingsCompareOptions(id, days, country));
   if (data.to.day === null) {
     return (
       <CardContent>
-        <NoChecksYet />
+        <EmptyComparison
+          id={id}
+          country={country}
+          trackedHere={tracked.some(
+            (item) => !country || item.country === country,
+          )}
+          trackedAny={tracked.length > 0}
+        />
       </CardContent>
     );
   }

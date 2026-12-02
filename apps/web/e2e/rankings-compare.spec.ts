@@ -130,10 +130,29 @@ test("keeps focus on the picker while a new day loads", async ({ page }) => {
   await expect(previous).toBeFocused();
 });
 
-test("shows no checks yet for an app without checks", async ({ page }) => {
-  await page.goto("/apps/app-2/rankings?view=compare");
+test("shows no checks yet for an app whose keywords were never checked", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-unchecked/rankings?view=compare");
 
   await expect(page.getByText("No checks yet")).toBeVisible();
+});
+
+test("asks an app without keywords to track some", async ({ page }) => {
+  await page.goto("/apps/app-2/rankings?view=compare");
+
+  await expect(page.getByText("No keywords tracked yet")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Go to keywords" }),
+  ).toBeVisible();
+});
+
+test("names a market without keywords", async ({ page }) => {
+  await page.goto("/apps/app-unchecked/rankings?view=compare&country=de");
+
+  await expect(
+    page.getByText("No keywords tracked in Germany yet"),
+  ).toBeVisible();
 });
 
 test("compares the rank bands and figures of both days", async ({ page }) => {
@@ -281,7 +300,7 @@ test("compares from the day before the last update", async ({ page }) => {
 
 test("offers the preset only when the listing changed", async ({ page }) => {
   await page.goto("/apps/app-2/rankings?view=compare");
-  await expect(page.getByText("No checks yet")).toBeVisible();
+  await expect(page.getByText("No keywords tracked yet")).toBeVisible();
 
   await expect(presetButton(page)).toHaveAttribute("aria-disabled", "true");
   await expect(presetButton(page)).toHaveAccessibleDescription(
