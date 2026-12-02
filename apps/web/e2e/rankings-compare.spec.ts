@@ -1,0 +1,136 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./session.mts";
+import { utcDaysAgo } from "./fixtures.mts";
+import { holdRequest, pressFromKeyboard } from "./held-request.mts";
+import { COMPARE_FROM_DAYS_AGO } from "./rankings-fixtures.mts";
+import { formatDate } from "../src/lib/format";
+
+const COMPARE_URL = "/apps/app-1/rankings?view=compare";
+const FROM_DAY = utcDaysAgo(COMPARE_FROM_DAYS_AGO);
+const TO_DAY = utcDaysAgo(0);
+
+const side = (page: Page, label: "From" | "To") =>
+  page.getByRole("group", { name: label, exact: true });
+
+const pickerOf = (page: Page, label: "From" | "To", day: string) =>
+  side(page, label).getByRole("button", {
+    name: `Captured day, ${formatDate(day)}`,
+  });
+
+const previousDay = (page: Page, label: "From" | "To") =>
+  side(page, label).getByRole("button", { name: "Previous captured day" });
+
+const viewTab = (page: Page, name: string) =>
+  page
+    .getByRole("tablist", { name: "Positions view" })
+    .getByRole("tab", { name });
+
+test("opens the compare view and names the days it read", async ({ page }) => {
+  await page.goto(COMPARE_URL);
+
+  await expect(viewTab(page, "Compare")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(pickerOf(page, "From", FROM_DAY)).toBeVisible();
+  await expect(pickerOf(page, "To", TO_DAY)).toBeVisible();
+  await expect(
+    page.getByText(
+      `Comparing ${formatDate(FROM_DAY)} with ${formatDate(TO_DAY)}`,
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "5 selected" })).toHaveCount(0);
+});
+
+test("names the day it read when the day asked for had no check", async ({
+  page,
+}) => {
+  const asked = utcDaysAgo(COMPARE_FROM_DAYS_AGO - 1);
+  await page.goto(`${COMPARE_URL}&compareFrom=${asked}`);
+
+  await expect(pickerOf(page, "From", FROM_DAY)).toBeVisible();
+  await expect(
+    page.getByText(
+      `${formatDate(asked)} had no check, so ${formatDate(FROM_DAY)} is shown`,
+    ),
+  ).toBeVisible();
+});
+
+test("keeps the chosen days in the address and after a reload", async ({
+  page,
+}) => {
+  const earlier = utcDaysAgo(1);
+  await page.goto(COMPARE_URL);
+  await expect(pickerOf(page, "To", TO_DAY)).toBeVisible();
+
+  await pressFromKeyboard(previousDay(page, "To"));
+
+  await expect(page).toHaveURL(new RegExp(`compareTo=${earlier}`));
+  await expect(page).toHaveURL(new RegExp(`compareFrom=${FROM_DAY}`));
+  await expect(pickerOf(page, "To", earlier)).toBeVisible();
+
+  await page.reload();
+
+  await expect(pickerOf(page, "To", earlier)).toBeVisible();
+  await expect(pickerOf(page, "From", FROM_DAY)).toBeVisible();
+});
+
+test("keeps the pair ordered when the to day moves before the from day", async ({
+  page,
+}) => {
+  const fromDay = utcDaysAgo(5);
+  await page.goto(
+    `${COMPARE_URL}&compareFrom=${fromDay}&compareTo=${utcDaysAgo(4)}`,
+  );
+  await expect(pickerOf(page, "To", utcDaysAgo(4))).toBeVisible();
+
+  await pressFromKeyboard(previousDay(page, "To"));
+
+  await expect(page).toHaveURL(new RegExp(`compareFrom=${fromDay}`));
+  await expect(page).toHaveURL(new RegExp(`compareTo=${fromDay}`));
+  await expect(pickerOf(page, "To", fromDay)).toBeVisible();
+  await expect(pickerOf(page, "From", fromDay)).toBeVisible();
+});
+
+test("goes back to the chart view and keeps the compare days", async ({
+  page,
+}) => {
+  const days = `compareFrom=${utcDaysAgo(7)}&compareTo=${utcDaysAgo(2)}`;
+  await page.goto(`${COMPARE_URL}&${days}`);
+  await expect(pickerOf(page, "To", utcDaysAgo(2))).toBeVisible();
+
+  await viewTab(page, "Chart").click();
+
+  await expect(page).not.toHaveURL(/view=/);
+  await expect(page).toHaveURL(new RegExp(days));
+  await expect(
+    page.getByRole("region", { name: "Keyword rank positions" }),
+  ).toBeVisible();
+  await expect(side(page, "To")).toHaveCount(0);
+
+  await viewTab(page, "Compare").click();
+
+  await expect(pickerOf(page, "From", utcDaysAgo(7))).toBeVisible();
+  await expect(pickerOf(page, "To", utcDaysAgo(2))).toBeVisible();
+});
+
+test("keeps focus on the picker while a new day loads", async ({ page }) => {
+  await page.goto(COMPARE_URL);
+  await expect(pickerOf(page, "To", TO_DAY)).toBeVisible();
+  const held = await holdRequest(page, /\/rankings\/compare/, "GET");
+  const previous = previousDay(page, "To");
+
+  await pressFromKeyboard(previous);
+
+  await expect(page).toHaveURL(new RegExp(`compareTo=${utcDaysAgo(1)}`));
+  await expect(previous).toBeFocused();
+  held.release();
+  await expect(pickerOf(page, "To", utcDaysAgo(1))).toBeVisible();
+  await expect(previous).toBeFocused();
+});
+
+test("shows no checks yet for an app without checks", async ({ page }) => {
+  await page.goto("/apps/app-2/rankings?view=compare");
+
+  await expect(page.getByText("No checks yet")).toBeVisible();
+});

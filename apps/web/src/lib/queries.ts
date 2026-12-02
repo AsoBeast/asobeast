@@ -107,6 +107,7 @@ import {
   getPortfolioInsights,
   getRankDistributionHistory,
   getRankings,
+  getRankingsComparison,
   getRatingsHistogram,
   getRatingsHistory,
   getRecentChanges,
@@ -228,6 +229,13 @@ export const appKeys = {
       ...appKeys.detail(id),
       "rank-distribution",
       params,
+      ...marketKey(country),
+    ] as const,
+  rankingsCompare: (id: string, days: RangeParams, country?: string) =>
+    [
+      ...appKeys.rankingsRoot(id),
+      "compare",
+      days,
       ...marketKey(country),
     ] as const,
   competitors: (id: string) => [...appKeys.detail(id), "competitors"] as const,
@@ -1017,6 +1025,16 @@ export const auditHistoryOptions = (id: string, params: RangeParams = {}) =>
   queryOptions({
     queryKey: appKeys.auditHistory(id, params),
     queryFn: () => getAuditHistory(id, params),
+  });
+
+export const rankingsCompareOptions = (
+  id: string,
+  days: RangeParams,
+  country?: string,
+) =>
+  queryOptions({
+    queryKey: appKeys.rankingsCompare(id, days, country),
+    queryFn: () => getRankingsComparison(id, days, country),
   });
 
 export const rankDistributionHistoryOptions = (

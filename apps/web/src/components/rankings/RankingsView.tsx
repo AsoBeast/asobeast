@@ -17,7 +17,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Tabs, TabsList, TabsOption } from "@/components/ui/tabs";
 import {
   annotationsOptions,
   appDetailOptions,
@@ -41,7 +40,6 @@ import {
   countryParser,
   keywordIdsParser,
   rangeParser,
-  RANKINGS_VIEWS,
   rankingsViewParser,
   type RankingsView as RankingsViewName,
 } from "@/lib/search-params";
@@ -63,18 +61,16 @@ import {
 } from "@/components/charts/RankingStates";
 import { KeywordPicker, KEYWORD_PICKER_ID } from "./KeywordPicker";
 import { PositionsByDay, RankTierKey } from "./PositionsByDay";
+import { PositionsViewTabs } from "./PositionsViewTabs";
 import { RankingsPanelSkeleton } from "./skeletons";
 import { RangePicker } from "./RangePicker";
 import { RankingKey } from "./RankingKey";
 import { chartMarks, RankingChart } from "@/components/charts/RankingChart";
+import { CompareControls } from "./compare/CompareControls";
+import { ComparePanel } from "./compare/ComparePanel";
 import { selectionForMarket } from "./selection";
 import { lastCheckedDay, seriesStats, type SeriesStats } from "./series-stats";
 import { seriesRemoveId, SeriesStatsTable } from "./SeriesStatsTable";
-
-const VIEW_LABELS: Record<RankingsViewName, string> = {
-  chart: "Chart",
-  days: "By day",
-};
 
 function checkFacts(
   stats: readonly SeriesStats[],
@@ -103,6 +99,8 @@ export function RankingsView({ id }: { id: string }) {
     ? tracked.filter((item) => item.country === country)
     : tracked;
   const effective = selectionForMarket(scoped, selected);
+  const market = country || undefined;
+  const comparing = view === "compare";
 
   return (
     <Card>
@@ -115,46 +113,46 @@ export function RankingsView({ id }: { id: string }) {
         <CardAction
           className={`${PANEL_ACTION} flex flex-wrap items-center gap-2`}
         >
-          <KeywordPicker
-            tracked={scoped}
-            value={effective}
-            onChange={setSelected}
-          />
-          <Tabs
+          {comparing ? null : (
+            <KeywordPicker
+              tracked={scoped}
+              value={effective}
+              onChange={setSelected}
+            />
+          )}
+          <PositionsViewTabs
             value={view}
-            onValueChange={(next) =>
-              void setView(rankingsViewParser.parse(next))
-            }
-          >
-            <TabsList aria-label="Positions view" className="print:hidden">
-              {RANKINGS_VIEWS.map((value) => (
-                <TabsOption key={value} value={value}>
-                  {VIEW_LABELS[value]}
-                </TabsOption>
-              ))}
-            </TabsList>
-          </Tabs>
-          <RangePicker
-            presets={RANGE_PRESETS}
-            value={range}
-            onChange={setRange}
-            label="Date range"
+            onChange={(next) => void setView(next)}
           />
+          {comparing ? (
+            <CompareControls id={id} country={market} />
+          ) : (
+            <RangePicker
+              presets={RANGE_PRESETS}
+              value={range}
+              onChange={setRange}
+              label="Date range"
+            />
+          )}
         </CardAction>
       </CardHeader>
-      <Suspense fallback={<RankingsPanelSkeleton />}>
-        <RankingsPanel
-          id={id}
-          country={country || undefined}
-          tracked={tracked}
-          scoped={scoped}
-          effective={effective}
-          range={range}
-          view={view}
-          onWiden={() => void setRange(WIDEST_RANGE)}
-          onSelect={(next) => void setSelected(next)}
-        />
-      </Suspense>
+      {comparing ? (
+        <ComparePanel id={id} country={market} />
+      ) : (
+        <Suspense fallback={<RankingsPanelSkeleton />}>
+          <RankingsPanel
+            id={id}
+            country={market}
+            tracked={tracked}
+            scoped={scoped}
+            effective={effective}
+            range={range}
+            view={view}
+            onWiden={() => void setRange(WIDEST_RANGE)}
+            onSelect={(next) => void setSelected(next)}
+          />
+        </Suspense>
+      )}
     </Card>
   );
 }

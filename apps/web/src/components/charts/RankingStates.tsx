@@ -72,13 +72,15 @@ export function NoKeywordsInMarket({
   );
 }
 
+const FIRST_CHECK =
+  "The daily pipeline checks each tracked keyword and the first points appear within 24 hours of import.";
+
 export function NoPositionsYet() {
-  return (
-    <Frame
-      title="No positions captured yet"
-      body="The daily pipeline checks each tracked keyword and the first points appear within 24 hours of import."
-    />
-  );
+  return <Frame title="No positions captured yet" body={FIRST_CHECK} />;
+}
+
+export function NoChecksYet() {
+  return <Frame title="No checks yet" body={FIRST_CHECK} />;
 }
 
 export function NoDataInRange({ onWiden }: { onWiden?: () => void }) {
