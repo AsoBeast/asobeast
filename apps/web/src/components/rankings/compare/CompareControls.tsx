@@ -26,7 +26,7 @@ function DayGroup({
       aria-labelledby={labelId}
       className="flex items-center gap-2"
     >
-      <span id={labelId} className="text-label text-muted-foreground">
+      <span id={labelId} className="min-w-9 text-label text-muted-foreground">
         {label}
       </span>
       {dates ? (

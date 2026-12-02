@@ -161,3 +161,96 @@ test("compares the rank bands and figures of both days", async ({ page }) => {
     }),
   ).toBeVisible();
 });
+
+const listTab = (page: Page, name: string) =>
+  page
+    .getByRole("tablist", { name: "Keywords that moved" })
+    .getByRole("tab", { name });
+
+const keywordRow = (page: Page, text: string) =>
+  page.getByRole("link", { name: new RegExp(`^${text}`) });
+
+test("lists the keywords that entered the top 10 and the new one", async ({
+  page,
+}) => {
+  await page.goto(COMPARE_URL);
+
+  await expect(listTab(page, "Entered top 10 · 3")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(keywordRow(page, "focus timer")).toContainText("14 → 3");
+  await expect(keywordRow(page, "study timer")).toContainText(">200 → 7");
+  await expect(keywordRow(page, "deep work")).toContainText("New → 9");
+  await expect(keywordRow(page, "deep work")).toContainText("new keyword");
+});
+
+test("prints a lost keyword with its depth and a no apps check", async ({
+  page,
+}) => {
+  await page.goto(COMPARE_URL);
+
+  await listTab(page, "Left top 10 · 2").click();
+  await expect(keywordRow(page, "focus music")).toContainText("4 → >200");
+  await expect(keywordRow(page, "pomodoro")).toContainText("6 → 12");
+
+  await listTab(page, "Stopped ranking · 2").click();
+  await expect(keywordRow(page, "productivity app")).toContainText(
+    "55 → No apps",
+  );
+});
+
+test("keeps the chosen list in the address", async ({ page }) => {
+  await page.goto(COMPARE_URL);
+
+  await listTab(page, "Stopped ranking · 2").click();
+  await expect(page).toHaveURL(/compareList=unranked/);
+
+  await page.reload();
+
+  await expect(listTab(page, "Stopped ranking · 2")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await listTab(page, "Entered top 10 · 3").click();
+  await expect(page).not.toHaveURL(/compareList=/);
+});
+
+test("opens a keyword's chart from the list", async ({ page }) => {
+  await page.goto(COMPARE_URL);
+
+  await keywordRow(page, "focus timer").click();
+
+  await expect(page).toHaveURL(/\/apps\/app-1\/rankings\?keywords=kw-1$/);
+  await expect(page.getByRole("button", { name: "1 selected" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Keyword rank positions" }),
+  ).toBeVisible();
+});
+
+test("lists the changes and annotations between the days", async ({ page }) => {
+  await page.goto(COMPARE_URL);
+
+  const between = page.getByRole("region", { name: "Between these days" });
+  await expect(between.getByRole("listitem")).toHaveCount(3);
+  await expect(between.getByRole("listitem").nth(0)).toContainText("Title");
+  await expect(between.getByRole("listitem").nth(0)).toContainText(
+    "Focus Timer Pro",
+  );
+  await expect(between.getByRole("listitem").nth(1)).toContainText(
+    "Release 5.18.0",
+  );
+  await expect(between.getByRole("listitem").nth(2)).toContainText("Subtitle");
+});
+
+test("fits the compare view on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(COMPARE_URL);
+  await expect(keywordRow(page, "focus timer")).toBeVisible();
+
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});

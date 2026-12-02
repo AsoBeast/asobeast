@@ -2,9 +2,12 @@
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { NoChecksYet } from "@/components/charts/RankingStates";
-import { CardContent } from "@/components/ui/card";
+import { CardContent, CardFooter } from "@/components/ui/card";
 import { rankingsCompareOptions } from "@/lib/queries";
+import { compareFacts } from "./compare-footer";
+import { CompareLists } from "./CompareLists";
 import { CompareSummary } from "./CompareSummary";
+import { CompareTimeline } from "./CompareTimeline";
 import type { CompareDays } from "./use-compare-days";
 
 export function CompareBody({
@@ -25,8 +28,28 @@ export function CompareBody({
     );
   }
   return (
-    <CardContent className="flex flex-col gap-4">
-      <CompareSummary comparison={data} />
-    </CardContent>
+    <>
+      <CardContent className="@container/compare flex flex-col gap-6">
+        <CompareSummary comparison={data} />
+        <div className="grid grid-cols-1 gap-6 border-t border-border-subtle pt-4 @5xl/compare:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <CompareLists
+            id={id}
+            country={country}
+            comparison={data}
+            fromDay={data.from.day ?? data.from.requested}
+            toDay={data.to.day}
+          />
+          <div className="min-w-0 border-border-subtle @5xl/compare:border-l @5xl/compare:pl-6">
+            <CompareTimeline
+              changes={data.changes}
+              annotations={data.annotations}
+            />
+          </div>
+        </div>
+      </CardContent>
+      <CardFooter className="flex-wrap justify-between gap-y-2">
+        <span>{compareFacts(data)}</span>
+      </CardFooter>
+    </>
   );
 }
