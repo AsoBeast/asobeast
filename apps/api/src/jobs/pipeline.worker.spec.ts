@@ -26,6 +26,7 @@ import { LocalizationSweep } from './localization-sweep.service';
 import { StoreReportFanOut } from './store-report-fanout';
 import { StoreCanaryService } from '../store-providers/canary/store-canary.service';
 import { ProxyPoolMaintenance } from '../store-providers/egress/proxy-pool.maintenance';
+import { PipelineSchedules } from './pipeline-schedules';
 import { PipelineService } from './pipeline.service';
 import { ApplePopularitySync } from '../scoring/apple-popularity.sync';
 import type { DefaultAlertsRun } from './default-alerts-run';
@@ -141,9 +142,17 @@ describe('PipelineWorker', () => {
     const defaultAlerts = {
       run: jest.fn().mockResolvedValue({ created: 1 }),
     };
-    const worker = new PipelineWorker(
+    const schedules = new PipelineSchedules(
       pipelineQueue as unknown as Queue,
       config as unknown as ConfigService<Env, true>,
+      pipeline as unknown as PipelineService,
+      proxyPool as unknown as ProxyPoolMaintenance,
+      publishedStatus as unknown as PublishedStatusService,
+      popularity as unknown as ApplePopularitySync,
+      storeReports as unknown as StoreReportFanOut,
+    );
+    const worker = new PipelineWorker(
+      pipelineQueue as unknown as Queue,
       pipeline as unknown as PipelineService,
       {
         estimate: pipeline.estimateDailyBudget,
@@ -168,6 +177,7 @@ describe('PipelineWorker', () => {
       storeReports as unknown as StoreReportFanOut,
       defaultAlerts as unknown as DefaultAlertsRun,
       discoverySweep as unknown as KeywordDiscoverySweep,
+      schedules,
     );
     return {
       worker,

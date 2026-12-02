@@ -50,6 +50,7 @@ import { FirstRunStatusService } from './first-run-status.service';
 import { AppRunStatusService } from './app-run-status.service';
 import { FLOW_PRODUCERS, QUEUES } from './jobs.types';
 import { PipelineService } from './pipeline.service';
+import { PipelineSchedules } from './pipeline-schedules';
 import { PipelineWorker } from './pipeline.worker';
 import { QueueErrorReporter } from './queue-error-reporter';
 import { RetentionService } from './retention.service';
@@ -148,6 +149,7 @@ const bullBoardModules: DynamicModule[] =
     AppStoreWorker,
     GplayWorker,
     PipelineWorker,
+    PipelineSchedules,
     PipelineService,
     QueueErrorReporter,
     QueueShutdown,
