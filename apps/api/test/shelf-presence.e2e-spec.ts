@@ -436,10 +436,10 @@ describe('CompetitorsController shelf presence (e2e)', () => {
       primaryAppId: primary.id,
     });
     await seedRead('222', D0, 1);
-    await seedShelfRow('222', D0, 1, '111');
+    await seedShelfRow('222', D0, 1);
     const oldDay = addDays(utcToday(), -400);
     await seedRead('888', oldDay, 2);
-    await seedShelfRow('888', oldDay, 1, '111');
+    await seedShelfRow('888', oldDay, 1);
 
     const values: Partial<Record<keyof Env, number>> = {
       RETENTION_RANKINGS_DAYS: 365,

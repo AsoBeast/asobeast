@@ -1,6 +1,6 @@
 import { Store, Prisma } from '@prisma/client';
 import { NormalizedShelf } from '../store-providers/types';
-import { ShelfRecorder } from './shelf-recorder';
+import { ShelfPage, ShelfRecorder } from './shelf-recorder';
 
 const CAPTURED_AT = new Date('2026-11-06T10:20:30.000Z');
 
@@ -44,7 +44,7 @@ const build = () => {
   return {
     recorder,
     tx,
-    record: (shelf: NormalizedShelf | undefined, page = PAGE) =>
+    record: (shelf: NormalizedShelf | undefined, page: ShelfPage = PAGE) =>
       recorder.record(
         tx as unknown as Prisma.TransactionClient,
         page,
