@@ -5,7 +5,6 @@ import {
   WorkerHost,
 } from '@nestjs/bullmq';
 import { Logger, OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Job, Queue } from 'bullmq';
 import {
   ActionGenerationResult,
@@ -22,7 +21,6 @@ import {
   WorkspaceFanOut,
   workspaceFailure,
 } from '../common/tenancy/workspace-fanout';
-import { Env } from '../config/env';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { PublishedStatusService } from '../store-providers/canary/published-status.service';
 import { StoreCanaryService } from '../store-providers/canary/store-canary.service';
@@ -45,6 +43,7 @@ import {
   LAST_DAILY_RUN_KEY,
   QUEUES,
 } from './jobs.types';
+import { PipelineSchedules } from './pipeline-schedules';
 import { PipelineService } from './pipeline.service';
 import { reportQueueError } from './queue-error-reporter';
 import { registerInBackground } from './schedule-registration';
@@ -53,6 +52,7 @@ import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
 import { LocalizationSweep } from './localization-sweep.service';
 import { RetentionService } from './retention.service';
 import { StoreReportFanOut } from './store-report-fanout';
+import { StoreIndexService } from '../store-index/store-index.service';
 
 @Processor(QUEUES.PIPELINE)
 export class PipelineWorker extends WorkerHost implements OnModuleInit {
@@ -61,7 +61,6 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
 
   constructor(
     @InjectQueue(QUEUES.PIPELINE) private readonly pipelineQueue: Queue,
-    private readonly config: ConfigService<Env, true>,
     private readonly pipeline: PipelineService,
     private readonly budget: DailyBudgetService,
     private readonly retention: RetentionService,
@@ -84,6 +83,8 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
     private readonly storeReports: StoreReportFanOut,
     private readonly defaultAlerts: DefaultAlertsRun,
     private readonly discoverySweep: KeywordDiscoverySweep,
+    private readonly schedules: PipelineSchedules,
+    private readonly storeIndex: StoreIndexService,
   ) {
     super();
   }
@@ -100,142 +101,8 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
     return this.registration;
   }
 
-  async registerSchedules(): Promise<void> {
-    await this.pipelineQueue.upsertJobScheduler(
-      'daily',
-      { pattern: this.config.get('CRON_DAILY', { infer: true }), tz: 'UTC' },
-      { name: JOBS.DAILY },
-    );
-    await this.pipelineQueue.upsertJobScheduler(
-      'weekly',
-      { pattern: this.config.get('CRON_SCORING', { infer: true }), tz: 'UTC' },
-      { name: JOBS.SCORING },
-    );
-    await this.pipelineQueue.upsertJobScheduler(
-      'retention',
-      {
-        pattern: this.config.get('CRON_RETENTION', { infer: true }),
-        tz: 'UTC',
-      },
-      { name: JOBS.RETENTION },
-    );
-    await this.pipelineQueue.upsertJobScheduler(
-      'digest',
-      { pattern: this.config.get('CRON_DIGEST', { infer: true }), tz: 'UTC' },
-      { name: JOBS.DIGEST },
-    );
-    await this.pipelineQueue.upsertJobScheduler(
-      'audit',
-      { pattern: this.config.get('CRON_AUDIT', { infer: true }), tz: 'UTC' },
-      { name: JOBS.AUDIT_SNAPSHOT },
-    );
-    await this.scheduleProxySync();
-    await this.scheduleStoreCanary();
-    await this.schedulePublishedStatus();
-    await this.scheduleApplePopularity();
-    await this.scheduleOptional(
-      'localization-sweep',
-      this.config.get('CRON_LOCALIZATION_SWEEP', { infer: true }),
-      JOBS.LOCALIZATION_SWEEP,
-    );
-    await this.scheduleOptional(
-      'keyword-discovery',
-      this.config.get('CRON_DISCOVERY', { infer: true }),
-      JOBS.KEYWORD_DISCOVERY,
-    );
-    await this.scheduleStoreReports();
-    await this.rescoreOutdatedKeywords();
-  }
-
-  private async scheduleApplePopularity(): Promise<void> {
-    if (!this.popularity.enabled) {
-      await this.pipelineQueue.removeJobScheduler('apple-popularity');
-      return;
-    }
-    await this.pipelineQueue.upsertJobScheduler(
-      'apple-popularity',
-      {
-        pattern: this.config.get('CRON_APPLE_POPULARITY', { infer: true }),
-        tz: 'UTC',
-      },
-      { name: JOBS.APPLE_POPULARITY },
-    );
-  }
-
-  private async rescoreOutdatedKeywords(): Promise<void> {
-    try {
-      await this.pipeline.fanOutOutdatedScores();
-    } catch (error) {
-      this.logger.error('outdated score check failed', error);
-    }
-  }
-
-  private async scheduleStoreReports(): Promise<void> {
-    if (!this.storeReports.enabled) {
-      await this.pipelineQueue.removeJobScheduler('store-reports');
-      return;
-    }
-    await this.pipelineQueue.upsertJobScheduler(
-      'store-reports',
-      {
-        pattern: this.config.get('CRON_STORE_REPORTS', { infer: true }),
-        tz: 'UTC',
-      },
-      { name: JOBS.STORE_REPORTS },
-    );
-  }
-
-  private async scheduleProxySync(): Promise<void> {
-    if (!this.proxyPool.enabled) {
-      await this.pipelineQueue.removeJobScheduler('proxy-sync');
-      return;
-    }
-    await this.pipelineQueue.upsertJobScheduler(
-      'proxy-sync',
-      { pattern: this.proxyPool.cron, tz: 'UTC' },
-      { name: JOBS.PROXY_SYNC },
-    );
-  }
-
-  private async scheduleStoreCanary(): Promise<void> {
-    const pattern = this.config.get('CRON_STORE_CANARY', { infer: true });
-    if (!pattern) {
-      await this.pipelineQueue.removeJobScheduler('store-canary');
-      return;
-    }
-    await this.pipelineQueue.upsertJobScheduler(
-      'store-canary',
-      { pattern, tz: 'UTC' },
-      { name: JOBS.STORE_CANARY },
-    );
-  }
-
-  private async scheduleOptional(
-    schedulerId: string,
-    pattern: string,
-    name: string,
-  ): Promise<void> {
-    if (!pattern) {
-      await this.pipelineQueue.removeJobScheduler(schedulerId);
-      return;
-    }
-    await this.pipelineQueue.upsertJobScheduler(
-      schedulerId,
-      { pattern, tz: 'UTC' },
-      { name },
-    );
-  }
-
-  private async schedulePublishedStatus(): Promise<void> {
-    if (!this.publishedStatus.enabled || !this.publishedStatus.cron) {
-      await this.pipelineQueue.removeJobScheduler('store-status');
-      return;
-    }
-    await this.pipelineQueue.upsertJobScheduler(
-      'store-status',
-      { pattern: this.publishedStatus.cron, tz: 'UTC' },
-      { name: JOBS.STORE_STATUS },
-    );
+  registerSchedules(): Promise<void> {
+    return this.schedules.register();
   }
 
   async process(job: Job): Promise<void> {
@@ -329,6 +196,11 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
     if (job.name === JOBS.KEYWORD_DISCOVERY) {
       const queued = await this.discoverySweep.run();
       this.logger.log(`keyword discovery ${JSON.stringify({ queued })}`);
+      return;
+    }
+    if (job.name === JOBS.STORE_INDEX) {
+      const recorded = await this.storeIndex.recordClosedDays(new Date());
+      this.logger.log(`store index ${JSON.stringify(recorded)}`);
       return;
     }
     throw new Error(`Unknown pipeline job ${job.name}`);
