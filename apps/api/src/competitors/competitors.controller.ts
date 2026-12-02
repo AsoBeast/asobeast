@@ -21,12 +21,14 @@ import {
   CompetitorSuggestions,
   GAP_TOP,
   GAP_YOU_BELOW,
+  ShelfPresence,
   THREAT_WINDOW_DAYS,
   THREAT_WITHIN,
   WINNABLE_COMPETITOR_FROM,
 } from '@asobeast/shared';
 import { SpendsStoreCapacity } from '../auth/decorators/spends-store-capacity.decorator';
 import { OnDemandLimiter } from '../auth/on-demand.limiter';
+import { CompetitorShelfPresenceService } from './competitor-shelf-presence.service';
 import { CompetitorSuggestionsService } from './competitor-suggestions.service';
 import { CompetitorsService } from './competitors.service';
 import { AddCompetitorDto } from './dto/add-competitor.dto';
@@ -36,12 +38,15 @@ import { QueuesWork } from '../redis/queues-work.decorator';
 
 const ANALYSIS_DESCRIPTION = `Metadata of the app and each competitor, the three keyword gap lists (theyRankYouDont, youRankTheyDont, outranked), a position map, and four lists over the active tracked keywords of every market and the competitors that can be compared: keywordGaps (a competitor ranks within the top ${GAP_TOP} and the app is unranked or below ${GAP_YOU_BELOW}), winnable (a keyword gap where difficulty is below popularity or the best competitor ranks ${WINNABLE_COMPETITOR_FROM} or worse), threats (the app ranks within the top ${GAP_TOP} and a competitor is 1 to ${THREAT_WITHIN} positions below it and rose on its last check, or passed the app in the last ${THREAT_WINDOW_DAYS} days and is still ahead; checks older than yesterday UTC are left out) and lead (the app is ahead of every competitor that ranks). Rows are sorted by opportunity, then popularity. coverage says how many competitors could be compared in each market, so an empty list is not read as winning. Delisted competitors are left out of the four lists. Stored data only; no store request.`;
 
+const SHELF_PRESENCE_DESCRIPTION = `Whether the "You Might Also Like" page of each tracked competitor lists the app. Each page row carries the app's slot on that page's shelf on the day the page was captured; the slot is approximate and informational. Only the home storefront pages of tracked App Store competitors are read, so this is not the whole store. A page whose shelf was not read at its latest capture has a null capturedOn and is left out of pagesRead. Delisted and Google Play competitors are left out. Stored data only; no store request.`;
+
 @ApiTags('competitors')
 @Controller('apps/:id/competitors')
 export class CompetitorsController {
   constructor(
     private readonly competitors: CompetitorsService,
     private readonly suggestions: CompetitorSuggestionsService,
+    private readonly shelves: CompetitorShelfPresenceService,
     private readonly limiter: OnDemandLimiter,
   ) {}
 
@@ -52,6 +57,15 @@ export class CompetitorsController {
   })
   analysis(@Param('id') id: string): Promise<CompetitorAnalysis> {
     return this.competitors.analysis(id);
+  }
+
+  @Get('shelf-presence')
+  @ApiOperation({
+    summary: "The competitors' pages that list the app",
+    description: SHELF_PRESENCE_DESCRIPTION,
+  })
+  shelfPresence(@Param('id') id: string): Promise<ShelfPresence> {
+    return this.shelves.shelfPresence(id);
   }
 
   @Get('discovery')
