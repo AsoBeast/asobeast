@@ -654,6 +654,18 @@ describe('readSimilarShelfDocument', () => {
     );
   });
 
+  it('names the downloading shelf when only it is present and empty', () => {
+    const shelf = readSimilarShelfDocument(
+      cheerio.load(pageOf({ similarItemsDownloading: shelfOf([]) })),
+    );
+
+    expect(shelf).toMatchObject({
+      kind: 'read',
+      shelf: 'similarItemsDownloading',
+      items: [],
+    });
+  });
+
   it('names the similar shelf with no items when both shelves are empty', () => {
     const shelf = readSimilarShelfDocument(
       cheerio.load(

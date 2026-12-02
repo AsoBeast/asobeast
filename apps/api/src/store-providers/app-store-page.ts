@@ -96,7 +96,12 @@ export function readSimilarShelfDocument(
   if (primary === undefined && downloading === undefined) {
     return { kind: 'absent' };
   }
-  return { kind: 'read', shelf: SIMILAR_SHELF_KEY, items: [] };
+  return {
+    kind: 'read',
+    shelf:
+      primary === undefined ? SIMILAR_DOWNLOADING_SHELF_KEY : SIMILAR_SHELF_KEY,
+    items: [],
+  };
 }
 
 function readableShelfOf(shelf: unknown): PageSimilarItem[] | null | undefined {
