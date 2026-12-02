@@ -28,6 +28,7 @@ export const SIGNED_IN_ROUTES = [
   ["app-keywords", `/apps/${APP}/keywords`],
   ["app-keywords-discovered", `/apps/${APP}/keywords?tab=discovered`],
   ["app-rankings", `/apps/${APP}/rankings`],
+  ["app-rankings-compare", `/apps/${APP}/rankings?view=compare`],
   ["app-competitors", `/apps/${APP}/competitors`],
   ["app-audit", `/apps/${APP}/audit`],
   ["app-metadata", `/apps/${APP}/metadata`],

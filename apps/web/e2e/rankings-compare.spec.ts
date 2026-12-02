@@ -3,7 +3,7 @@ import { expect, test } from "./session.mts";
 import { utcDaysAgo } from "./fixtures.mts";
 import { holdRequest, pressFromKeyboard } from "./held-request.mts";
 import { COMPARE_FROM_DAYS_AGO } from "./rankings-fixtures.mts";
-import { formatDate } from "../src/lib/format";
+import { formatDate, formatDayMonth } from "../src/lib/format";
 
 const COMPARE_URL = "/apps/app-1/rankings?view=compare";
 const FROM_DAY = utcDaysAgo(COMPARE_FROM_DAYS_AGO);
@@ -133,4 +133,31 @@ test("shows no checks yet for an app without checks", async ({ page }) => {
   await page.goto("/apps/app-2/rankings?view=compare");
 
   await expect(page.getByText("No checks yet")).toBeVisible();
+});
+
+test("compares the rank bands and figures of both days", async ({ page }) => {
+  await page.goto(COMPARE_URL);
+
+  const bars = page.locator('[data-slot="rank-band-bar"]');
+  await expect(bars).toHaveCount(2);
+  await expect(bars.first()).toHaveAccessibleName(
+    "Rank bands: 0 at #1, 0 at #2–3, 2 at #4–10, 1 at #11–50, 1 at #51+, 1 unranked",
+  );
+  await expect(bars.last()).toHaveAccessibleName(
+    "Rank bands: 0 at #1, 1 at #2–3, 2 at #4–10, 1 at #11–50, 0 at #51+, 2 unranked",
+  );
+  const figures = page.locator("dl").filter({ hasText: "Average position" });
+  await expect(figures.locator("dt")).toHaveText([
+    "Ranked",
+    "Top 10",
+    "Visibility",
+    "Average position",
+  ]);
+  await expect(page.getByText("6 keywords · 1 unchecked")).toBeVisible();
+  await expect(page.getByText("6 keywords · 1 new")).toBeVisible();
+  await expect(
+    page.getByRole("img", {
+      name: `up 12.0 since ${formatDayMonth(FROM_DAY)}`,
+    }),
+  ).toBeVisible();
 });
