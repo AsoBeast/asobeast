@@ -2,7 +2,7 @@
 title: Read rankings and SERPs
 description: The ranking chart uses a reversed Y axis so position 1 sits at the top. SERP snapshots keep the top 10 results per keyword and per day.
 icon: chart-line
-keywords: ["rankings","chart","SERP","volatility","entrants","movers"]
+keywords: ["rankings","chart","SERP","volatility","entrants","movers","compare"]
 ---
 
 The rankings view answers two questions: where you rank over time, and who else is on the page. The first comes from position history, the second from stored SERP snapshots. The page opens with one sentence on what climbed and what fell over the range.
@@ -31,6 +31,29 @@ Under the chart, each charted keyword has a row with its position, its change ov
 Use the range picker to change the window. Dates are UTC, so a chart point labelled with a date is the observation for that UTC day.
 
 To share the chart with someone who has no account, send it as an image or print the rankings view. See [Share a chart as an image](#share-a-chart-as-an-image) and [Print a report or save it as PDF](/guides/export-data#print-a-report-or-save-it-as-pdf).
+
+## Compare two dates
+
+**Compare** sits beside **Chart** and **By day** in the **Keyword positions** panel. Pick a **From** and a **To** day; both pickers offer only days with checks. The address carries the two days as `compareFrom` and `compareTo`, so a copied link opens the same comparison.
+
+Each date reads the newest day with checks on or before it, and the view says so when that is an earlier day than the one you picked. Without a choice it compares the latest check with the check 30 days before it, or with the oldest check of a younger app. Within each day, every keyword reads its check the way the visibility change does; see [how each keyword reads that day](/concepts/visibility#what-do-the-7-and-30-day-changes-mean).
+
+The view shows:
+
+- The rank bands of both days, one bar per day.
+- Four figures with their change: keywords ranked, keywords in the top 10, visibility and average position.
+- Four lists: keywords that entered the top 10, left it, started ranking and stopped ranking. A keyword can be in two lists, for example one that went from not found to position 5.
+- The changes to your own listing and the annotations between the two days.
+
+A keyword tracked after the From day reads **New** and counts only on the To day. A keyword without a check near a day counts as unchecked on that side and stays out of its bands and figures. Paused keywords are left out of both days.
+
+With one market chosen, the comparison counts that market's keywords, changes and annotations. With **All markets**, it counts every market's keywords and lists the changes of your home listing.
+
+**Before my last update** sets From to the day before your newest listing change was captured and To to the latest check: the quickest way to see what an update did.
+
+<Tip>
+  The changes between the two days are listed beside the movement, not blamed for it. The store, competitors and seasonality move rankings too.
+</Tip>
 
 ## Mark events on the charts
 

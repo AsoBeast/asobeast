@@ -17,6 +17,9 @@ import {
 import { grade } from "@/lib/grade";
 import { compareFigures, type CompareFigure } from "./compare-figures";
 
+const COMPARE_GUIDE =
+  "https://docs.asobeast.com/guides/read-rankings#compare-two-dates";
+
 const KEY_BANDS = [...RANK_BANDS, UNRANKED_BAND];
 
 const NO_VALUE_REASON: Record<CompareFigure["key"], string> = {
@@ -58,6 +61,14 @@ function DayLine({ comparison }: { comparison: RankingsComparison }) {
             without a check near a day counts as unchecked on that side and
             stays out of its bands and figures.
           </p>
+          <a
+            href={COMPARE_GUIDE}
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-foreground link-underline"
+          >
+            Read how two dates are compared
+          </a>
         </InfoTip>
       </div>
       {notes.map((note) => (
