@@ -1198,14 +1198,24 @@ describe('ListingCaptureService shelf entries', () => {
     expect(recordShelf).not.toHaveBeenCalled();
   });
 
-  it('records no shelf for a google play capture', async () => {
-    const { service, recordShelf } = build({
+  it('passes a google play capture to the shelf recorder', async () => {
+    const { service, recordShelf, tx } = build({
       app: { ...APP, store: Store.GOOGLE_PLAY },
     });
 
     await service.refreshListing(APP.id);
 
-    expect(recordShelf).not.toHaveBeenCalled();
+    expect(recordShelf).toHaveBeenCalledTimes(1);
+    expect(recordShelf).toHaveBeenCalledWith(
+      tx,
+      {
+        store: Store.GOOGLE_PLAY,
+        storeAppId: APP.storeAppId,
+        country: APP.country,
+      },
+      SNAPSHOT.capturedAt,
+      undefined,
+    );
   });
 });
 

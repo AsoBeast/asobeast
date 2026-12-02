@@ -138,7 +138,7 @@ export class ListingCaptureService {
         ),
       });
       await this.recordListed(tx, app, market, normalized);
-      if (home && app.store === Store.APP_STORE) {
+      if (home) {
         await this.shelfEntries.record(
           tx,
           {
