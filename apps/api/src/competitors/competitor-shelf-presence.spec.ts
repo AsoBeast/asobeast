@@ -74,6 +74,7 @@ const build = (
   rows: RowStub[] = ROWS,
 ) => {
   const tx = {
+    app: { findMany: jest.fn().mockResolvedValue(competitors) },
     shelfEntry: { findMany: jest.fn().mockResolvedValue(rows) },
     shelfRead: { findMany: jest.fn().mockResolvedValue(reads) },
   };
@@ -96,6 +97,80 @@ const build = (
     prisma as unknown as PrismaService,
   );
   return { prisma, tx, service };
+};
+
+interface ShelfStore {
+  competitors: ReturnType<typeof competitor>[];
+  rows: RowStub[];
+  reads: ReadStub[];
+  afterRows: (() => void) | null;
+  beforeTransaction: (() => void) | null;
+}
+
+interface StoreTx {
+  app: { findMany: () => Promise<ReturnType<typeof competitor>[]> };
+  shelfEntry: { findMany: () => Promise<RowStub[]> };
+  shelfRead: { findMany: () => Promise<ReadStub[]> };
+}
+
+const buildStore = (
+  app: Record<string, unknown> | null,
+  competitors: ReturnType<typeof competitor>[],
+  reads: ReadStub[],
+  rows: RowStub[],
+) => {
+  const store: ShelfStore = {
+    competitors,
+    rows,
+    reads,
+    afterRows: null,
+    beforeTransaction: null,
+  };
+
+  const answerRows = (source: RowStub[]): Promise<RowStub[]> => {
+    const copied = structuredClone(source);
+    store.afterRows?.();
+    return Promise.resolve(copied);
+  };
+
+  const prisma = {
+    app: {
+      findFirst: jest.fn().mockResolvedValue(app),
+      findMany: jest.fn(() =>
+        Promise.resolve(structuredClone(store.competitors)),
+      ),
+    },
+    shelfEntry: { findMany: jest.fn(() => answerRows(store.rows)) },
+    shelfRead: {
+      findMany: jest.fn(() => Promise.resolve(structuredClone(store.reads))),
+    },
+    withTransaction: jest.fn(
+      <T>(run: (tx: StoreTx) => Promise<T>): Promise<T> => {
+        store.beforeTransaction?.();
+        const snapshot = structuredClone({
+          competitors: store.competitors,
+          rows: store.rows,
+          reads: store.reads,
+        });
+        const tx: StoreTx = {
+          app: {
+            findMany: () =>
+              Promise.resolve(structuredClone(snapshot.competitors)),
+          },
+          shelfEntry: { findMany: () => answerRows(snapshot.rows) },
+          shelfRead: {
+            findMany: () => Promise.resolve(structuredClone(snapshot.reads)),
+          },
+        };
+        return run(tx);
+      },
+    ),
+  };
+
+  const service = new CompetitorShelfPresenceService(
+    prisma as unknown as PrismaService,
+  );
+  return { prisma, service, store };
 };
 
 const appStoreApp = {
@@ -275,20 +350,51 @@ describe('CompetitorShelfPresenceService', () => {
     expect(prisma.shelfRead.findMany).not.toHaveBeenCalled();
   });
 
+  it('leaves a page unread when a home capture that stores no read commits before the transaction', async () => {
+    const day = '2026-11-20';
+    const { service, store } = buildStore(
+      appStoreApp,
+      [
+        competitor('page-1', '222', 'Alpha', [
+          homeCapture('2026-11-20T12:00:00.000Z'),
+        ]),
+      ],
+      [read('222', day, 10)],
+      [row('222', day, 1)],
+    );
+    store.beforeTransaction = () => {
+      store.competitors[0].snapshots.unshift(
+        homeCapture('2026-11-20T12:01:00.000Z'),
+      );
+    };
+
+    const presence = await service.shelfPresence(PRIMARY);
+
+    expect(presence.pagesRead).toBe(0);
+    expect(presence.onPages).toBe(0);
+    expect(presence.pages[0]).toMatchObject({
+      capturedOn: null,
+      shelfSize: null,
+      position: null,
+      firstSeenOn: day,
+      lastSeenOn: day,
+    });
+  });
+
   it('asks for the competitors with their newest home listing, the rows of the app market and the reads of the app market', async () => {
-    const { prisma, tx, service } = build(appStoreApp, [
+    const { tx, service } = build(appStoreApp, [
       competitor('page-1', '222', 'Alpha'),
     ]);
 
     await service.shelfPresence(PRIMARY);
 
-    const [args] = prisma.app.findMany.mock.calls[0] as [{ where: unknown }];
+    const [args] = tx.app.findMany.mock.calls[0] as [{ where: unknown }];
     expect(args.where).toMatchObject({
       primaryAppId: PRIMARY,
       store: Store.APP_STORE,
       delistedAt: null,
     });
-    const [competitors] = prisma.app.findMany.mock.calls[0] as [
+    const [competitors] = tx.app.findMany.mock.calls[0] as [
       { select: { snapshots: { where: unknown; take: unknown } } },
     ];
     expect(competitors.select).toMatchObject({
@@ -411,7 +517,7 @@ describe('CompetitorShelfPresenceService', () => {
 
     const presence = await service.shelfPresence(PRIMARY);
 
-    expect(prisma.withTransaction).not.toHaveBeenCalled();
+    expect(prisma.withTransaction).toHaveBeenCalledTimes(1);
     expect(tx.shelfEntry.findMany).not.toHaveBeenCalled();
     expect(tx.shelfRead.findMany).not.toHaveBeenCalled();
     expect(presence).toEqual({

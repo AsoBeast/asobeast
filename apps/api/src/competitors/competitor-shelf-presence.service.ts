@@ -50,21 +50,8 @@ export class CompetitorShelfPresenceService {
       );
     }
 
-    const competitors = await this.prisma.app.findMany({
-      where: {
-        primaryAppId: app.id,
-        store: Store.APP_STORE,
-        delistedAt: null,
-      },
-      orderBy: { createdAt: 'asc' },
-      select: {
-        id: true,
-        storeAppId: true,
-        name: true,
-        iconUrl: true,
-        snapshots: { ...LATEST_HOME_LISTING, select: { capturedAt: true } },
-      },
-    });
+    const [competitors, rows, reads] = await this.loadReport(app);
+
     if (competitors.length === 0) {
       return {
         appId: app.id,
@@ -75,9 +62,6 @@ export class CompetitorShelfPresenceService {
         pages: [],
       };
     }
-
-    const hostIds = competitors.map((competitor) => competitor.storeAppId);
-    const [rows, reads] = await this.loadObservations(app, hostIds);
 
     const pages = competitors
       .map((competitor) => this.pageOf(competitor, rows, reads))
@@ -106,13 +90,33 @@ export class CompetitorShelfPresenceService {
     };
   }
 
-  private loadObservations(
-    app: { country: string; storeAppId: string },
-    hostIds: string[],
-  ): Promise<[ShelfRow[], ShelfReadRow[]]> {
+  private loadReport(app: {
+    id: string;
+    country: string;
+    storeAppId: string;
+  }): Promise<[ShelfHost[], ShelfRow[], ShelfReadRow[]]> {
     return this.prisma.withTransaction(
-      (tx) =>
-        Promise.all([
+      async (tx): Promise<[ShelfHost[], ShelfRow[], ShelfReadRow[]]> => {
+        const competitors = await tx.app.findMany({
+          where: {
+            primaryAppId: app.id,
+            store: Store.APP_STORE,
+            delistedAt: null,
+          },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            storeAppId: true,
+            name: true,
+            iconUrl: true,
+            snapshots: { ...LATEST_HOME_LISTING, select: { capturedAt: true } },
+          },
+        });
+        if (competitors.length === 0) {
+          return [[], [], []];
+        }
+        const hostIds = competitors.map((competitor) => competitor.storeAppId);
+        const [rows, reads] = await Promise.all([
           tx.shelfEntry.findMany({
             where: {
               store: Store.APP_STORE,
@@ -136,7 +140,9 @@ export class CompetitorShelfPresenceService {
               capturedAt: true,
             },
           }),
-        ]),
+        ]);
+        return [competitors, rows, reads];
+      },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
   }
