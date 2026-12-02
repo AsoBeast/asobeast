@@ -112,6 +112,36 @@ describe('toSnapshotData', () => {
       }),
     ).not.toHaveProperty('ratingHistogram');
   });
+
+  it('stores the item count of a read similar shelf', () => {
+    expect(
+      toSnapshotData('app_1', {
+        ...NORMALIZED,
+        similarShelf: {
+          shelf: 'similarItems',
+          items: [
+            { storeAppId: '2', title: 'First' },
+            { storeAppId: '3', title: 'Second' },
+          ],
+        },
+      }),
+    ).toMatchObject({ shelfItemCount: 2 });
+  });
+
+  it('stores zero for a similar shelf the page left empty', () => {
+    expect(
+      toSnapshotData('app_1', {
+        ...NORMALIZED,
+        similarShelf: { shelf: 'similarItems', items: [] },
+      }),
+    ).toMatchObject({ shelfItemCount: 0 });
+  });
+
+  it('stores no shelf item count when the page was not read', () => {
+    expect(toSnapshotData('app_1', NORMALIZED)).not.toHaveProperty(
+      'shelfItemCount',
+    );
+  });
 });
 
 describe('snapshotIcon', () => {

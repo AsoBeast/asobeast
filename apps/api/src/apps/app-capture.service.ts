@@ -13,6 +13,7 @@ import { UnsearchableAppError } from '../store-providers/errors';
 import { StoreProviderRegistry } from '../store-providers/store-provider.registry';
 import { toSnapshotData } from './apps.mapper';
 import { SubtitleBackfill } from './subtitle-backfill.service';
+import { ShelfRecorder } from './shelf-recorder';
 import { LATEST_HOME_LISTING } from './listing';
 
 type Tx = Prisma.TransactionClient | PrismaService;
@@ -34,6 +35,7 @@ export class AppCaptureService {
     private readonly subtitles: SubtitleBackfill,
     private readonly screenshots: ScreenshotRecorder,
     private readonly screenshotQueue: ScreenshotQueue,
+    private readonly shelfEntries: ShelfRecorder,
   ) {}
 
   async capture(
@@ -94,6 +96,12 @@ export class AppCaptureService {
         const snapshot = await tx.appSnapshot.create({
           data: toSnapshotData(app.id, normalized),
         });
+        await this.shelfEntries.record(
+          tx,
+          { store, storeAppId, country },
+          snapshot.capturedAt,
+          normalized.similarShelf,
+        );
         pending = await this.screenshots.record(tx, app, snapshot);
 
         return { app, snapshot };

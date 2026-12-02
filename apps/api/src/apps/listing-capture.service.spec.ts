@@ -177,6 +177,7 @@ const build = (overrides: {
   const storeReports = { enqueue: jest.fn().mockResolvedValue({}) };
   const recordRatingDrop = jest.fn().mockResolvedValue(undefined);
   const recordLoss = jest.fn().mockResolvedValue(undefined);
+  const recordShelf = jest.fn().mockResolvedValue(null);
   const settlement = new LocalizedCaptureSettlement(
     prisma,
     keywords,
@@ -195,6 +196,7 @@ const build = (overrides: {
     { request: detect } as unknown as LocalizationDetection,
     settlement,
     { recordRatingDrop, recordLoss } as unknown as ListingAlerts,
+    { record: recordShelf },
   );
   return {
     service,
@@ -207,6 +209,7 @@ const build = (overrides: {
     storeReports,
     recordRatingDrop,
     recordLoss,
+    recordShelf,
     tx,
     updateMany,
     withTransaction,
@@ -1150,6 +1153,59 @@ describe('ListingCaptureService rating drop timing', () => {
       },
       SNAPSHOT.capturedAt,
     );
+  });
+});
+
+describe('ListingCaptureService shelf entries', () => {
+  it('records the shelf of a home capture inside the transaction', async () => {
+    const { service, recordShelf, tx, withTransaction } = build({});
+    let settled = false;
+    withTransaction.mockImplementation(
+      async (work: (client: typeof tx) => unknown) => {
+        const created = await work(tx);
+        settled = true;
+        return created;
+      },
+    );
+    recordShelf.mockImplementation(() => {
+      expect(settled).toBe(false);
+      return Promise.resolve(3);
+    });
+
+    await service.refreshListing(APP.id);
+
+    expect(recordShelf).toHaveBeenCalledTimes(1);
+    expect(recordShelf).toHaveBeenCalledWith(
+      tx,
+      {
+        store: Store.APP_STORE,
+        storeAppId: APP.storeAppId,
+        country: APP.country,
+      },
+      SNAPSHOT.capturedAt,
+      undefined,
+    );
+    expect(tx.appSnapshot.create.mock.invocationCallOrder[0]).toBeLessThan(
+      recordShelf.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('records no shelf for a market capture', async () => {
+    const { service, recordShelf } = build({});
+
+    await service.refreshListing(APP.id, 'de');
+
+    expect(recordShelf).not.toHaveBeenCalled();
+  });
+
+  it('records no shelf for a google play capture', async () => {
+    const { service, recordShelf } = build({
+      app: { ...APP, store: Store.GOOGLE_PLAY },
+    });
+
+    await service.refreshListing(APP.id);
+
+    expect(recordShelf).not.toHaveBeenCalled();
   });
 });
 

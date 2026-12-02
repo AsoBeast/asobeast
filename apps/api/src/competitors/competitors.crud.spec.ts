@@ -130,6 +130,7 @@ describe('CompetitorsService.add', () => {
         record: jest.fn().mockResolvedValue(0),
       } as unknown as ScreenshotRecorder,
       { request: jest.fn() } as unknown as ScreenshotQueue,
+      { record: jest.fn().mockResolvedValue(null) },
     );
     const service = new CompetitorsService(
       prisma as unknown as PrismaService,
