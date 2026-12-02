@@ -74,7 +74,7 @@ export interface AppDetail {
   latestSnapshot: AppSnapshotDetail | null;
   competitors: CompetitorItem[];
   group: AppGroupSummary | null;
-  folderId?: string | null;
+  folderId: string | null;
   localization?: string;
   defaultLocalization?: AppStoreLocalization;
   isCompetitor?: boolean;
@@ -93,7 +93,7 @@ export interface AppListItem {
   trackedKeywordCount: number;
   competitorCount: number;
   groupId: string | null;
-  folderId?: string | null;
+  folderId: string | null;
   delistedAt?: string | null;
 }
 
