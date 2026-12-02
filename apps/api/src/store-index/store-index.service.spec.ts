@@ -113,15 +113,15 @@ describe('StoreIndexService', () => {
   });
 
   it('loads keywords in chunks', async () => {
-    const keywordIds = Array.from({ length: 1_200 }, (_, index) => `k${index}`);
+    const keywordIds = Array.from({ length: 250 }, (_, index) => `k${index}`);
     const { service, prisma } = build({ keywordIds });
     await service.recordClosedDays(NOW);
     const sizes = prisma.serpEntry.findMany.mock.calls.map(
       ([args]: [{ where: { keywordId: { in: string[] } } }]) =>
         args.where.keywordId.in.length,
     );
-    expect(KEYWORD_CHUNK).toBe(500);
-    expect(sizes).toEqual([500, 500, 200]);
+    expect(KEYWORD_CHUNK).toBe(100);
+    expect(sizes).toEqual([100, 100, 50]);
   });
 
   it('writes nothing for a market without a pair on any day', async () => {

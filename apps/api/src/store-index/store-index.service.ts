@@ -17,7 +17,7 @@ import { indexDay, KeywordPair } from './store-index-day';
 import { dayPairs, loadTopTens } from './store-index-lists';
 import { BASELINE_DAYS, STORE_INDEX_METHOD } from './store-index-method';
 
-export const KEYWORD_CHUNK = 500;
+export const KEYWORD_CHUNK = 100;
 
 export interface StoreIndexRun {
   days: number;
