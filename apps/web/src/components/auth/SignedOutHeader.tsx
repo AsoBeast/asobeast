@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { PRODUCT_NAME } from "@/lib/brand";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 
 export function SignedOutHeader({ children }: { children: ReactNode }) {
   return (
@@ -33,7 +34,7 @@ export function SignedOutPage({ children }: { children: ReactNode }) {
         <ThemeToggle />
       </SignedOutHeader>
       <main
-        id="main-content"
+        id={MAIN_CONTENT_ID}
         tabIndex={-1}
         className="page-gutter flex flex-1 items-center justify-center pt-6 pb-12 outline-none sm:pb-24 sm:[--gutter:1.5rem]"
       >

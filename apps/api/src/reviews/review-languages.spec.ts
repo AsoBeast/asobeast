@@ -1,5 +1,9 @@
 import { Store } from '@prisma/client';
-import { reviewLanguagesOf, unsyncedReviewLanguages } from './review-languages';
+import {
+  knownReviewLanguages,
+  reviewLanguagesOf,
+  unsyncedReviewLanguages,
+} from './review-languages';
 
 describe('reviewLanguagesOf', () => {
   it('reads a Google Play storefront in each of its review languages', () => {
@@ -27,5 +31,25 @@ describe('unsyncedReviewLanguages', () => {
     [[], [], []],
   ])('of %j after %j is %j', (wanted, synced, unsynced) => {
     expect(unsyncedReviewLanguages(wanted, synced)).toEqual(unsynced);
+  });
+});
+
+describe('knownReviewLanguages', () => {
+  it.each([
+    [['en', 'nl', 'fr'], [], ['en']],
+    [
+      ['en', 'nl', 'fr'],
+      ['en', 'nl', 'fr'],
+      ['en', 'nl', 'fr'],
+    ],
+    [
+      ['en', 'nl', 'fr'],
+      ['nl', 'en'],
+      ['en', 'nl'],
+    ],
+    [['en', 'nl'], ['en', 'de'], ['en']],
+    [[], [], []],
+  ])('of %j after %j is %j in storefront order', (wanted, synced, known) => {
+    expect(knownReviewLanguages(wanted, synced)).toEqual(known);
   });
 });

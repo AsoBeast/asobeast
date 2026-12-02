@@ -2,7 +2,10 @@
 
 import { useState, type Ref } from "react";
 import { ChevronsUpDown, Plus } from "lucide-react";
-import type { ListingTargetCandidate } from "@asobeast/shared";
+import {
+  MAX_KEYWORD_WORDS,
+  type ListingTargetCandidate,
+} from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -23,6 +26,7 @@ import {
   slotHolding,
   slotLabel,
   targetPhrase,
+  tooManyWords,
   type TargetSlots,
 } from "@/lib/listing-targets";
 import { TargetFigures } from "./TargetFigures";
@@ -123,7 +127,13 @@ export function TargetSlotPicker({
           />
           <CommandList>
             {phrase === null ? (
-              <CommandEmpty>No tracked keyword matches.</CommandEmpty>
+              <CommandEmpty>
+                <span>
+                  {tooManyWords(typed)
+                    ? `Keywords have at most ${MAX_KEYWORD_WORDS} words.`
+                    : "No tracked keyword matches."}
+                </span>
+              </CommandEmpty>
             ) : null}
             <CommandGroup>
               {offered.map((candidate) => (

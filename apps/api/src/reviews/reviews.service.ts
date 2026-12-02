@@ -35,6 +35,7 @@ import {
 import { ReviewAlerts } from './review-alerts';
 import { ReviewInserts } from './review-inserts';
 import {
+  knownReviewLanguages,
   reviewLanguagesOf,
   sameReviewLanguages,
   unsyncedReviewLanguages,
@@ -95,18 +96,17 @@ export class ReviewsService {
     const provider = this.registry.get(app.store);
     const languages = reviewLanguagesOf(app.store, app.country);
     const expected = await this.expectsReviews(app.id);
-    const read = payload.backfill
-      ? languages
-      : await this.readNewLanguages(provider, app, languages);
-    if (!payload.backfill) {
-      await this.recordLanguages(app, read);
-    }
     const retries =
       expected || payload.backfill ? EMPTY_ANSWER_RETRIES[app.store] : 0;
     const fetched = await this.fetchPages(
       provider,
       app,
-      { pages: payload.pages, languages: read },
+      {
+        pages: payload.pages,
+        languages: payload.backfill
+          ? languages
+          : knownReviewLanguages(languages, app.reviewLanguages),
+      },
       retries,
     );
     if (fetched.size === 0 && expected) {
@@ -115,14 +115,16 @@ export class ReviewsService {
 
     const inserted = await this.storeFetched(app, fetched, payload.backfill);
 
-    if (!payload.backfill) {
-      await this.alerts.announce({ id: app.id, name: app.name }, inserted);
-    }
-
     if (payload.backfill) {
-      await this.recordLanguages(app, read);
+      await this.recordLanguages(app, languages);
+      return inserted;
     }
 
+    await this.alerts.announce({ id: app.id, name: app.name }, inserted);
+    await this.recordLanguages(
+      app,
+      await this.readNewLanguages(provider, app, languages),
+    );
     return inserted;
   }
 

@@ -2,7 +2,10 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { CoveragePreviewRequest } from "@asobeast/shared";
+import {
+  coveragePreviewOverflow,
+  type CoveragePreviewRequest,
+} from "@asobeast/shared";
 import type { DraftScope } from "@/lib/listing-draft";
 import { coveragePreviewOptions, listingTargetsOptions } from "@/lib/queries";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -15,8 +18,13 @@ export function useCoveragePreview(
   appId: string,
   request: CoveragePreviewRequest | null,
 ) {
-  const [settled] = useDebouncedValue(request, COVERAGE_PREVIEW_DEBOUNCE_MS);
-  const asked = request === null ? null : settled;
+  const overflow = useMemo(
+    () => (request === null ? null : coveragePreviewOverflow(request)),
+    [request],
+  );
+  const sendable = overflow === null ? request : null;
+  const [settled] = useDebouncedValue(sendable, COVERAGE_PREVIEW_DEBOUNCE_MS);
+  const asked = sendable === null ? null : settled;
   const query = useQuery({
     ...coveragePreviewOptions(appId, asked ?? NO_REQUEST),
     enabled: asked !== null,
@@ -24,7 +32,8 @@ export function useCoveragePreview(
   return {
     query,
     requested: request !== null,
-    settling: request !== null && settled !== request,
+    overflow,
+    settling: sendable !== null && settled !== sendable,
   };
 }
 

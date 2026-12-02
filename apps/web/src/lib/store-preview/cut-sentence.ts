@@ -1,5 +1,5 @@
 import type { Store } from "@asobeast/shared";
-import { fitLines, type LineFit, type Measure } from "../text-fit";
+import { fitLines, graphemesOf, type LineFit, type Measure } from "../text-fit";
 import type { FontMeasure } from "./canvas-measure";
 import type { PreviewListing } from "./preview-listing";
 import {
@@ -72,10 +72,7 @@ export function cutSentence({
   };
 }
 
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-
-const characterCount = (text: string): number =>
-  Array.from(graphemes.segment(text)).length;
+const characterCount = (text: string): number => graphemesOf(text).length;
 
 const tracked = (measure: Measure, letterSpacingPx: number): Measure =>
   letterSpacingPx === 0

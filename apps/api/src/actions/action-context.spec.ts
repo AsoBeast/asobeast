@@ -117,8 +117,34 @@ interface PrismaStubData {
     storeAppId: string;
     title: string;
   }>;
-  heldActions?: Array<{ appId: string; fingerprint: string }>;
+  heldActions?: HeldActionRow[];
 }
+
+interface HeldActionRow {
+  appId: string;
+  fingerprint: string;
+  rule?: string;
+  status?: string;
+}
+
+type Filter = string | { in: string[] } | { not: string };
+
+const passes = (filter: Filter, value: string): boolean => {
+  if (typeof filter === 'string') return filter === value;
+  if ('in' in filter) return filter.in.includes(value);
+  return filter.not !== value;
+};
+
+const heldRows = (
+  rows: readonly HeldActionRow[],
+  where: { rule: Filter; status: Filter },
+) =>
+  rows
+    .filter(
+      ({ rule = 'metadata.fix_lint', status = 'OPEN' }) =>
+        passes(where.rule, rule) && passes(where.status, status),
+    )
+    .map(({ appId, fingerprint }) => ({ appId, fingerprint }));
 
 const buildPrisma = (data: PrismaStubData = {}) => ({
   app: { findMany: jest.fn(() => Promise.resolve(data.apps ?? [APP])) },
@@ -140,7 +166,9 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
     findFirst: jest.fn(() => Promise.resolve(null)),
   },
   actionItem: {
-    findMany: jest.fn(() => Promise.resolve(data.heldActions ?? [])),
+    findMany: jest.fn((args: { where: { rule: Filter; status: Filter } }) =>
+      Promise.resolve(heldRows(data.heldActions ?? [], args.where)),
+    ),
   },
 });
 
@@ -622,6 +650,55 @@ describe('ActionContextLoader', () => {
       });
       expect([...context.apps[0].heldLintFingerprints]).toEqual([
         'fp_au_subtitle',
+      ]);
+    });
+
+    it('carries the fingerprints of the open and snoozed capped actions of each app', async () => {
+      const prisma = buildPrisma({
+        heldActions: [
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_push',
+            rule: 'keyword.push_to_top10',
+            status: 'OPEN',
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_prune',
+            rule: 'keyword.prune',
+            status: 'SNOOZED',
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_theme_done',
+            rule: 'reviews.investigate_theme',
+            status: 'DONE',
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_theme',
+            rule: 'reviews.investigate_theme',
+            status: 'OPEN',
+          },
+          { appId: 'app_1', fingerprint: 'fp_lint' },
+          {
+            appId: 'app_other',
+            fingerprint: 'fp_other',
+            rule: 'keyword.prune',
+            status: 'OPEN',
+          },
+        ],
+      });
+
+      const context = await marketLoader(
+        (_appId, country) => Promise.resolve(titleAudit(country)),
+        prisma,
+      ).load(budget, NOW);
+
+      expect([...context.apps[0].heldCappedFingerprints].sort()).toEqual([
+        'fp_prune',
+        'fp_push',
+        'fp_theme',
       ]);
     });
   });

@@ -56,6 +56,7 @@ export const contextApp = (
   metadataFields: [],
   marketMetadata: [],
   heldLintFingerprints: new Set(),
+  heldCappedFingerprints: new Set(),
   audit: null,
   changeEvents: [],
   visibilityByCountry: new Map(),

@@ -24,7 +24,12 @@ import {
 import { SerpList } from "../serp/SerpList";
 import type { SerpViewer } from "../serp/serp-csv";
 import { isCaptured, type CapturedSerp } from "../serp/SerpSheet";
-import { SerpNeverChecked, SerpNoApps, SerpSkeleton } from "../serp/SerpStates";
+import {
+  SerpNeverChecked,
+  SerpNewerNoApps,
+  SerpNoApps,
+  SerpSkeleton,
+} from "../serp/SerpStates";
 import { SerpSummary } from "../serp/SerpSummary";
 import { serpSummary } from "../serp/serp-summary";
 import { SheetSection } from "@/components/layout/SheetSection";
@@ -44,6 +49,7 @@ function CapturedResults({
   const topTen = snapshot.entries.filter(
     (entry) => entry.position <= SERP_DEPTH,
   );
+  const facts = serpSummary(snapshot, viewer, keyword);
   return (
     <>
       <div className="-mx-4 flex flex-col">
@@ -51,8 +57,14 @@ function CapturedResults({
           <SerpNoApps date={snapshot.date} />
         ) : (
           <>
+            {facts.newerNoApps ? (
+              <SerpNewerNoApps
+                checkedOn={facts.newerNoApps}
+                shownOn={snapshot.date}
+              />
+            ) : null}
             <SerpSummary
-              facts={serpSummary(snapshot, viewer, keyword)}
+              facts={facts}
               comparedTo={comparedTo}
               store={viewer.store}
             />

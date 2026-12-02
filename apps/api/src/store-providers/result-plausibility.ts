@@ -11,6 +11,11 @@ export const EMPTY_ANSWER_RETRIES: Record<Store, number> = {
   GOOGLE_PLAY: 0,
 };
 
+export const EMPTY_SEARCH_CONFIRMATIONS: Record<Store, number> = {
+  APP_STORE: EMPTY_ANSWER_RETRIES.APP_STORE,
+  GOOGLE_PLAY: 1,
+};
+
 export const EMPTY_ANSWER_RETRY_DELAY_MS = 4000;
 
 export function isImplausiblyEmpty(input: {

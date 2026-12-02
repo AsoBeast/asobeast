@@ -34,6 +34,7 @@ const build = (app: typeof APP | null = APP) => {
         updatedAt: new Date('2026-11-25T00:00:00.000Z'),
       }),
     },
+    trackedKeyword: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const keywords = { listTracked: jest.fn().mockResolvedValue([]) };
   const pairs = {
@@ -189,6 +190,65 @@ describe('ListingTargetsService.save', () => {
       [
         { keyword: 'habit tracker', country: 'us' },
         { keyword: 'focus timer', country: 'us' },
+      ],
+      'us',
+    );
+  });
+
+  it('leaves a target paused in a reader market paused when tracking missing markets', async () => {
+    const { service, pairs, prisma } = build();
+    prisma.keyword.findMany.mockResolvedValue([
+      { country: 'us' },
+      { country: 'gb' },
+      { country: 'ae' },
+      { country: 'ag' },
+    ]);
+    const held = (country: string, active: boolean) => ({
+      appId: 'app1',
+      active,
+      keyword: { text: 'habit tracker', country },
+    });
+    prisma.trackedKeyword.findMany.mockResolvedValue([
+      held('gb', false),
+      held('ae', true),
+    ]);
+
+    await service.save('app1', 'en-GB', {
+      slots: ['habit tracker'],
+      trackMissing: true,
+    });
+
+    expect(pairs.plan).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'app1' }),
+      [{ keyword: 'habit tracker', country: 'ag' }],
+      'us',
+    );
+  });
+
+  it('still tracks a new phrase in every reader with trackMissing', async () => {
+    const { service, pairs, prisma } = build();
+    prisma.keyword.findMany.mockResolvedValue([
+      { country: 'gb' },
+      { country: 'ae' },
+    ]);
+    prisma.trackedKeyword.findMany.mockResolvedValue([
+      {
+        appId: 'app1',
+        active: false,
+        keyword: { text: 'focus timer', country: 'gb' },
+      },
+    ]);
+
+    await service.save('app1', 'en-GB', {
+      slots: ['focus timer'],
+      trackMissing: true,
+    });
+
+    expect(pairs.plan).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'app1' }),
+      [
+        { keyword: 'focus timer', country: 'ae' },
+        { keyword: 'focus timer', country: 'gb' },
       ],
       'us',
     );

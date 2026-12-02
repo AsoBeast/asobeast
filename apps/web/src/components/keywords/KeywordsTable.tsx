@@ -53,7 +53,7 @@ import { NoSearchTermsContext } from "./PlayInstallsTip";
 import { SerpSheet } from "./serp/SerpSheet";
 import { useClearedSelectionFocus } from "./use-keywords-table-focus";
 import { useOpenIdeas } from "./use-ideas-seed";
-import { useSerpParams } from "./serp/use-serp-params";
+import { useSerpSheet } from "./serp/use-serp-sheet";
 import { useKeywordColumnFilters } from "./use-zone-thresholds";
 import { useKeywordsTableControls } from "./use-keywords-table-controls";
 import { useTrendSeries } from "./use-trend-series";
@@ -78,7 +78,7 @@ export function KeywordsTable({
   chartedIds: readonly string[];
   onFindKeywords?: (leaving: HTMLElement) => void;
 }) {
-  const [{ serp: serpId }, setSerpState] = useSerpParams();
+  const serp = useSerpSheet();
   const showDynamics = useShowDynamics();
   const [filters, setFilters] = useQueryStates(keywordFilterParsers);
   const [view] = useQueryState("view", keywordViewParser);
@@ -86,7 +86,7 @@ export function KeywordsTable({
     keywordsOptions(id, country),
   );
   const today = utcDayOf(dataUpdatedAt);
-  const serpKeyword = keywords.find((row) => row.keywordId === serpId);
+  const serpKeyword = keywords.find((row) => row.keywordId === serp.keywordId);
   const sheet = useKeywordSheet();
   const sheetKeyword = keywords.find(
     (row) => row.keywordId === sheet.keywordId,
@@ -114,11 +114,7 @@ export function KeywordsTable({
     "trend",
     trendWindowParser,
   );
-  const openSerp = useCallback(
-    (keywordId: string) =>
-      void setSerpState({ serp: keywordId, serpDate: null }),
-    [setSerpState],
-  );
+  const openSerp = serp.open;
   const openIdeas = useOpenIdeas();
   const buildColumns = useCallback(
     (series: TrendSeries | undefined, state: TrendState = "ready") =>
@@ -284,7 +280,7 @@ export function KeywordsTable({
           </div>
         ) : null}
       </div>
-      <SerpSheet appId={id} store={store} keyword={serpKeyword} />
+      <SerpSheet appId={id} store={store} keyword={serpKeyword} serp={serp} />
       <KeywordSheet
         appId={id}
         store={store}
@@ -302,9 +298,7 @@ export function KeywordsTable({
         }
         onStep={sheet.step}
         onClose={sheet.close}
-        onOpenSerp={(keywordId) =>
-          void setSerpState({ serp: keywordId, serpDate: null })
-        }
+        onOpenSerp={openSerp}
       />
     </>
   );

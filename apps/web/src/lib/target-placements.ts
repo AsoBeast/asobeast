@@ -1,4 +1,5 @@
 import type {
+  ListingTargetsResult,
   PlacementSuggestion,
   PlacementSuggestionField,
 } from "@asobeast/shared";
@@ -16,13 +17,31 @@ const EXTRA_ORDER: Record<PlacementSuggestionField, number> = {
 };
 const NO_PLACEMENT_ORDER = 3;
 
+export const strengthOrder = (result: ListingTargetsResult): string[] => [
+  ...result.slots.flatMap((slot) => (slot ? [slot.text] : [])),
+  ...result.candidates.map(({ text }) => text),
+];
+
+function strongestFirst(
+  phrases: readonly string[],
+  strength: readonly string[],
+): string[] {
+  const rank = (text: string) => {
+    const index = strength.indexOf(text);
+    return index === -1 ? strength.length : index;
+  };
+  return phrases.toSorted((left, right) => rank(left) - rank(right));
+}
+
 export function applyPlacements(
   slots: TargetSlots,
   placements: Placements,
+  strength: readonly string[] = [],
 ): TargetSlots {
   const phrases = slots.filter((slot) => slot !== null);
+  const contenders = strongestFirst(phrases, strength);
   const suggested = (field: PlacementSuggestionField) =>
-    phrases.filter((text) => placements.get(text)?.field === field);
+    contenders.filter((text) => placements.get(text)?.field === field);
   const [title = null] = suggested("title");
   const [first = null, second = null] = suggested("subtitle");
   const roles = [title, first, second];
@@ -45,11 +64,12 @@ export function applyPlacements(
 export function applyRefusal(
   slots: TargetSlots,
   placements: Placements,
+  strength: readonly string[] = [],
 ): string | null {
   if (!slots.some((slot) => slot !== null && placements.has(slot))) {
     return "No target has a suggestion yet";
   }
-  if (!isEdited(applyPlacements(slots, placements), slots)) {
+  if (!isEdited(applyPlacements(slots, placements, strength), slots)) {
     return "Your targets already follow the suggestions";
   }
   return null;

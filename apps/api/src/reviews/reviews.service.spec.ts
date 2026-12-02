@@ -1031,7 +1031,7 @@ describe('ReviewsService a review language new to the app', () => {
         (alert as ReviewNewPayload | ReviewNegativePayload).review.title,
     );
 
-  it('reads the new languages silently before the daily sync of every language', async () => {
+  it('reads the new languages silently after the daily sync of the known ones', async () => {
     const { service, reviews, dispatch, themesFor, record, updateApp } =
       belgianPlayApp();
 
@@ -1042,9 +1042,9 @@ describe('ReviewsService a review language new to the app', () => {
     });
 
     expect(reviews.mock.calls).toEqual([
+      ['123', 'be', 1, ['en']],
       ['123', 'be', NEW_LANGUAGE_REVIEW_PAGES, ['nl']],
       ['123', 'be', NEW_LANGUAGE_REVIEW_PAGES, ['fr']],
-      ['123', 'be', 1, ['en', 'nl', 'fr']],
     ]);
     expect(inserted.map((review) => review.reviewId)).toEqual(['en-new']);
     expect(
@@ -1061,7 +1061,7 @@ describe('ReviewsService a review language new to the app', () => {
     });
   });
 
-  it('records the new languages before the daily sync of every language', async () => {
+  it('reads no new language and records nothing when the daily sync fails', async () => {
     const { service, reviews, updateApp } = belgianPlayApp();
     reviews.mockImplementation((_id, _country, pages, languages = []) =>
       pages === 1
@@ -1073,10 +1073,8 @@ describe('ReviewsService a review language new to the app', () => {
       service.syncReviews({ appId: 'app1', pages: 1, backfill: false }),
     ).rejects.toThrow('store unreachable');
 
-    expect(updateApp).toHaveBeenCalledWith({
-      where: { id: 'app1' },
-      data: { reviewLanguages: ['en', 'nl', 'fr'] },
-    });
+    expect(reviews).toHaveBeenCalledTimes(1);
+    expect(updateApp).not.toHaveBeenCalled();
   });
 
   it('keeps a new language unsynced while its silent read finds no review', async () => {
@@ -1090,7 +1088,7 @@ describe('ReviewsService a review language new to the app', () => {
 
     await service.syncReviews({ appId: 'app1', pages: 1, backfill: false });
 
-    expect(reviews.mock.calls.at(-1)).toEqual(['123', 'be', 1, ['en', 'nl']]);
+    expect(reviews.mock.calls[0]).toEqual(['123', 'be', 1, ['en']]);
     expect(updateApp).toHaveBeenCalledTimes(1);
     expect(updateApp).toHaveBeenCalledWith({
       where: { id: 'app1' },
@@ -1122,11 +1120,9 @@ describe('ReviewsService a review language new to the app', () => {
 
     await service.syncReviews({ appId: 'app1', pages: 1, backfill: false });
 
-    expect(reviews.mock.calls[0]).toEqual([
-      '123',
-      'be',
-      NEW_LANGUAGE_REVIEW_PAGES,
-      ['fr'],
+    expect(reviews.mock.calls).toEqual([
+      ['123', 'be', 1, ['en', 'nl']],
+      ['123', 'be', NEW_LANGUAGE_REVIEW_PAGES, ['fr']],
     ]);
   });
 
@@ -1170,17 +1166,23 @@ describe('ReviewsService a review language new to the app', () => {
     });
   });
 
-  it('fails the sync and records nothing when the new language pass fails', async () => {
-    const { service, reviews, createManyAndReturn, updateApp } =
-      belgianPlayApp();
-    reviews.mockRejectedValueOnce(new Error('store unreachable'));
+  it('stores and alerts the known languages when a new language read fails', async () => {
+    const { service, reviews, dispatch, createManyAndReturn, updateApp } =
+      belgianPlayApp(['en']);
+    reviews.mockImplementation((_id, _country, _pages, languages = []) =>
+      languages.length === 1 && languages[0] === 'nl'
+        ? Promise.reject(new Error('store unreachable'))
+        : Promise.resolve(answers(languages)),
+    );
 
     await expect(
       service.syncReviews({ appId: 'app1', pages: 1, backfill: false }),
     ).rejects.toThrow('store unreachable');
 
-    expect(reviews).toHaveBeenCalledTimes(1);
-    expect(createManyAndReturn).not.toHaveBeenCalled();
+    expect(createManyAndReturn).toHaveBeenCalled();
+    expect(
+      new Set(reviewIds(dispatch.mock.calls.map(([alert]) => alert))),
+    ).toEqual(new Set(['en-new']));
     expect(updateApp).not.toHaveBeenCalled();
   });
 });

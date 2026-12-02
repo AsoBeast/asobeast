@@ -158,6 +158,68 @@ test("shows the live value under a changed field and reverts it", async ({
   await expect(revert).toHaveCount(0);
 });
 
+const toastUndo = (page: Page, message: string) =>
+  page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: message })
+    .getByRole("button", { name: "Undo" });
+
+async function stackTwoUndoToasts(page: Page) {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await (await hydrated(field(page, "Title"))).fill("Habit Tracker");
+  await editor(page)
+    .getByRole("button", { name: "Revert title to the live listing" })
+    .click();
+  await field(page, "Subtitle").fill("Study timer for deep work");
+  await editor(page).getByRole("button", { name: "Remove repeats" }).click();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(2);
+}
+
+const AT_ONCE = { timeout: 500 };
+
+test("undo on a single toast returns focus to the field", async ({ page }) => {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await (
+    await hydrated(field(page, "Subtitle"))
+  ).fill("Study timer for deep work");
+  await editor(page).getByRole("button", { name: "Remove repeats" }).click();
+  const keywordField = field(page, "Keyword field");
+
+  await toastUndo(page, "Removed 4 repeated words").focus();
+  await page.keyboard.press("Enter");
+
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+  await expect(keywordField).toBeFocused(AT_ONCE);
+});
+
+test("undo on the newer of two toasts returns focus to the field", async ({
+  page,
+}) => {
+  await stackTwoUndoToasts(page);
+  const keywordField = field(page, "Keyword field");
+
+  await toastUndo(page, "Removed 4 repeated words").focus();
+  await page.keyboard.press("Enter");
+
+  await expect(keywordField).toHaveValue("study timer,deep work");
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
+  await expect(keywordField).toBeFocused(AT_ONCE);
+});
+
+test("undo on the older of two toasts returns focus to its own field", async ({
+  page,
+}) => {
+  await stackTwoUndoToasts(page);
+  const title = field(page, "Title");
+
+  await toastUndo(page, "Title reverted to the live listing").focus();
+  await page.keyboard.press("Enter");
+
+  await expect(title).toHaveValue("Habit Tracker");
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
+  await expect(title).toBeFocused(AT_ONCE);
+});
+
 test("shows short description and no subtitle or keyword field on Google Play", async ({
   page,
 }) => {
@@ -377,6 +439,43 @@ test("fails alone", async ({ page }) => {
 
   await expect(section(page, "Newly covered")).toBeVisible();
   await expect(panel(page).locator(":focus")).toHaveCount(1);
+});
+
+test("names a field over the length a draft can be checked at", async ({
+  page,
+}) => {
+  const sent = previewRequests(page);
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  const fold = editor(page).getByRole("button", { name: "Description" });
+  await (await hydrated(fold)).click();
+  const description = field(page, "Description");
+
+  await description.fill("x".repeat(4001));
+
+  await expect(
+    panel(page).getByText(
+      "The description is 1 character over what a draft can be checked at (4,000). Shorten it to see what it covers.",
+    ),
+  ).toBeVisible();
+  await expect(
+    panel(page).getByText("Could not load what this draft covers."),
+  ).toHaveCount(0);
+  await expect(panel(page).getByRole("button", { name: "Retry" })).toHaveCount(
+    0,
+  );
+
+  await description.press("End");
+  await description.press("Backspace");
+
+  await expect(verdict(page)).toBeVisible();
+  await expect(panel(page).getByText(/over what a draft/)).toHaveCount(0);
+  expect(
+    sent.every(
+      (request) =>
+        (request.postDataJSON() as { description?: string }).description
+          ?.length !== 4001,
+    ),
+  ).toBe(true);
 });
 
 test("keeps focus in the panel when the list it was on leaves", async ({

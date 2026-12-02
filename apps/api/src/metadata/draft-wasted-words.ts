@@ -33,6 +33,21 @@ const wordFields = (
   return found;
 };
 
+interface TrackedWords {
+  text: string;
+  tokens: readonly string[];
+}
+
+const usedByTracked = (
+  word: string,
+  tracked: readonly TrackedWords[],
+): boolean =>
+  tracked.some(
+    ({ text, tokens }) =>
+      coversKeyword(text, word) ||
+      tokens.some((token) => coversKeyword(word, token)),
+  );
+
 export function draftWastedWords(
   store: Store,
   fields: readonly Surface[],
@@ -40,6 +55,10 @@ export function draftWastedWords(
   brandWords: readonly string[],
 ): DraftWastedWord[] {
   const brand = new Set(brandWords);
+  const tracked = trackedTexts.map((text) => ({
+    text,
+    tokens: tokenize(text),
+  }));
   const repeated: DraftWastedWord[] = [];
   const unused: DraftWastedWord[] = [];
   for (const [word, holding] of wordFields(fields)) {
@@ -55,7 +74,7 @@ export function draftWastedWords(
     if (
       !holding.includes('title') &&
       spare.length > 0 &&
-      !trackedTexts.some((text) => coversKeyword(text, word))
+      !usedByTracked(word, tracked)
     ) {
       unused.push({ word, reason: 'unused', fields: spare });
     }

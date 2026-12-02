@@ -51,7 +51,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "See which words your description repeats",
-        text: "The description on the metadata page now counts its words and lists the words and phrases it repeats most, with the keywords you track marked and a button that shows each one in the text. On the App Store a short note explains why the description does not help you rank, and on Google Play the card says how many of your tracked keywords it holds. The same list appears under the description of a draft. Common words such as and, with and for are left out in English and in 22 other languages, including Russian, Ukrainian, Korean, Arabic and Japanese. Keyword ideas and review phrases skip them in those languages too.",
+        text: "The description on the metadata page now counts its words and lists the words and phrases it repeats most, with the keywords you track marked and a button that shows each one in the text. On the App Store a short note explains why the description does not help you rank, and on Google Play the card says how many of your tracked keywords it holds. The same list appears under the description of a draft. Common words such as and, with and for are left out in English and in 24 other languages, including Russian, Ukrainian, Korean, Arabic and Japanese, and Malay uses the Indonesian list. Keyword ideas and review phrases skip them in those languages too.",
       },
       {
         kind: "new",
@@ -172,6 +172,16 @@ export const LATER_RELEASES: readonly Release[] = [
         kind: "fixed",
         title: "Could not be reached means what it says",
         text: "When Google Play could not be reached for an app or a search whose name holds a word such as consent, the import or check said the store turned the request away. It now says Google Play could not be reached, and the server waits about half a minute before it tries that way again, not half an hour, and longer only while the failures go on.",
+      },
+      {
+        kind: "fixed",
+        title: "Search results and the back button",
+        text: "Back now closes the search results of a keyword and keeps you on the keywords page. When the newest search of a keyword found no apps, its search results say so above the last day that had results, and a Google Play search that lists no apps now reads No apps instead of a position past 200.",
+      },
+      {
+        kind: "fixed",
+        title: "Steadier actions, reviews and messages",
+        text: "An app no longer shows more pushes into the top 10, keywords to prune or review themes than their limit, because an open or snoozed action keeps its place until it closes. New reviews in the languages already read arrive even while a newly added review language cannot be read yet. Error messages in the import and add dialogs are read out by screen readers, Try again keeps keyboard focus on the page, and the delayed run notice no longer pushes the page down after it loads.",
       },
     ],
   },

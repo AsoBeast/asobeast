@@ -6,6 +6,7 @@ import "./globals.css";
 import { CheckoutReturn } from "@/components/billing/CheckoutReturn";
 import { STREAMING_SEGMENT_GUARD } from "@/lib/streaming-segment-guard";
 import { PRODUCT_NAME } from "@/lib/brand";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -43,7 +44,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full font-sans">
         <a
-          href="#main-content"
+          href={`#${MAIN_CONTENT_ID}`}
           className="sr-only rounded-md bg-background px-4 py-2 text-dense font-medium focus-visible:not-sr-only focus-visible:absolute focus-visible:top-4 focus-visible:left-4 focus-visible:z-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none print:hidden"
         >
           Skip to content

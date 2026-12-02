@@ -25,7 +25,7 @@ export interface ShareHeadline {
   lead: string;
   term: string | null;
   figure: string;
-  change: ShareChange | null;
+  change: ShareChange;
   from: string;
   to: string;
   span: number;
@@ -125,6 +125,7 @@ export function keywordHeadline(
   const first = series.points[0];
   const last = series.points.at(-1);
   if (!frame || first === undefined || last === undefined) return null;
+  if (!series.points.some(({ position }) => isRanked(position))) return null;
   return {
     lead: "Rank for",
     term: series.text,
@@ -138,8 +139,10 @@ export function keywordHeadline(
   };
 }
 
-function percentChange(first: number, last: number): ShareChange | null {
-  if (first === 0) return null;
+function percentChange(first: number, last: number): ShareChange {
+  if (first === 0) {
+    return last === 0 ? NO_CHANGE : { direction: "up", text: "up from 0" };
+  }
   const percent = Math.round(((last - first) / first) * 100);
   if (percent === 0) return NO_CHANGE;
   const direction = percent > 0 ? "up" : "down";
@@ -172,7 +175,7 @@ export function headlineSentence(
       ? headline.lead
       : `${headline.lead} ${quotedTerm(headline.term)}`;
   const statement = `${subject} ${headline.figure}`;
-  return withChange && headline.change !== null
+  return withChange
     ? `${statement}, ${headline.change.text} ${spanText(headline.span)}`
     : statement;
 }

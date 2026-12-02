@@ -16,6 +16,7 @@ import type {
 import { clampUnit, scoreImpact } from '../action-impact';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import type { ActionDetector, DetectedAction } from '../action-rule';
+import { heldFirstWithin } from './held-first-within';
 import { detectKeywordDefend } from './keyword-defend';
 import { isVolatile } from './serp-volatility';
 import { withinWindow } from './window';
@@ -164,11 +165,10 @@ function detectForApp(
         impactOf(right) - impactOf(left) ||
         (left.keywordId ?? '').localeCompare(right.keywordId ?? ''),
     );
-  const kept = ranked.slice(0, PUSH_MAX_PER_APP);
   return [
-    ...kept,
+    ...heldFirstWithin(ranked, app.heldCappedFingerprints, PUSH_MAX_PER_APP),
     ...candidates
-      .filter((detection) => !kept.includes(detection))
+      .filter(blocked)
       .map((detection) => ({ ...detection, withheld: true as const })),
   ];
 }

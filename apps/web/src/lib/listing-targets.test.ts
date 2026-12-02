@@ -1,4 +1,8 @@
-import type { ListingTargetItem, ListingTargetsResult } from "@asobeast/shared";
+import type {
+  ListingTargetItem,
+  ListingTargetsResult,
+  ListingTargetsSaveResult,
+} from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
 import {
   editsAfterSave,
@@ -17,6 +21,7 @@ import {
   slotHolding,
   slotLabel,
   targetPhrase,
+  tooManyWords,
   withSlot,
   withoutSlot,
   withTopThree,
@@ -135,6 +140,21 @@ describe("targetPhrase", () => {
     expect(targetPhrase("  ")).toBeNull();
     expect(targetPhrase("x".repeat(101))).toBeNull();
   });
+
+  it("refuses a phrase of more than five words", () => {
+    expect(targetPhrase("one two three four five six")).toBeNull();
+    expect(targetPhrase("one two three four five")).toBe(
+      "one two three four five",
+    );
+  });
+});
+
+describe("tooManyWords", () => {
+  it("tells a phrase refused only for its word count", () => {
+    expect(tooManyWords(" One two  three four five six ")).toBe(true);
+    expect(tooManyWords("one two three four five")).toBe(false);
+    expect(tooManyWords("")).toBe(false);
+  });
 });
 
 describe("readersLine", () => {
@@ -148,12 +168,24 @@ describe("readersLine", () => {
   });
 });
 
+const saved = (
+  slots: (ListingTargetItem | null)[],
+  tracked: number,
+  candidates: ListingTargetsResult["candidates"] = [],
+): ListingTargetsSaveResult => ({
+  ...result(slots),
+  candidates,
+  tracked,
+  notTracked: [],
+  quota: null,
+});
+
 describe("savedSentence", () => {
   it("names the one phrase a save started tracking and where", () => {
     expect(
       savedSentence(
         result([item("habit", 0, ["us"])]),
-        result([item("habit", 0, ["us"]), item("sleep sounds", 1, ["us"])]),
+        saved([item("habit", 0, ["us"]), item("sleep sounds", 1, ["us"])], 1),
       ),
     ).toBe("Targets saved. sleep sounds is now tracked in United States.");
   });
@@ -162,15 +194,36 @@ describe("savedSentence", () => {
     expect(
       savedSentence(
         undefined,
-        result([item("a", 0, ["us"]), item("b", 1, ["us"])]),
+        saved([item("a", 0, ["us"]), item("b", 1, ["us"])], 2),
       ),
     ).toBe("Targets saved. 2 keywords are now tracked.");
     expect(
       savedSentence(
         result([item("a", 0, ["us"])]),
-        result([item("a", 1, ["us"])]),
+        saved([item("a", 1, ["us"])], 0),
       ),
     ).toBe("Targets saved.");
+  });
+
+  it("says only Targets saved when the save tracked nothing", () => {
+    expect(
+      savedSentence(
+        { ...result([]), candidates: [candidate("sleep sounds")] },
+        saved([item("sleep sounds", 0, ["us"])], 0),
+      ),
+    ).toBe("Targets saved.");
+  });
+
+  it("names only the keyword that started when a picked one was already tracked", () => {
+    expect(
+      savedSentence(
+        { ...result([]), candidates: [candidate("sleep sounds")] },
+        saved(
+          [item("sleep sounds", 0, ["us"]), item("white noise", 1, ["us"])],
+          1,
+        ),
+      ),
+    ).toBe("Targets saved. white noise is now tracked in United States.");
   });
 });
 

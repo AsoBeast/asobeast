@@ -13,12 +13,18 @@ import { ALERTS_SEEN_COOKIE_NAME, parseSeen } from "@/lib/alerts-seen";
 import { entryDestination, REQUESTED_PATH_HEADER } from "@/lib/auth-routes";
 import { checkoutReturned, searchOf } from "@/lib/checkout-return";
 import { getQueryClient } from "@/lib/get-query-client";
-import { workspaceChecklistOptions } from "@/lib/queries";
+import {
+  runStatusOptions,
+  storeHealthOptions,
+  workspaceChecklistOptions,
+  workspaceDeletionOptions,
+} from "@/lib/queries";
 import {
   SIDEBAR_COOKIE_NAME,
   sidebarOpenFromCookie,
 } from "@/lib/sidebar-cookie";
 import { viewerWhenAnswered } from "@/lib/viewer";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 
 export default async function AppLayout({
   children,
@@ -36,7 +42,14 @@ export default async function AppLayout({
     redirect(entryDestination(user, null));
   }
   const shellClient = getQueryClient();
-  if (user) await shellClient.prefetchQuery(workspaceChecklistOptions);
+  if (user) {
+    await Promise.all([
+      shellClient.prefetchQuery(workspaceChecklistOptions),
+      shellClient.prefetchQuery(runStatusOptions),
+      shellClient.prefetchQuery(storeHealthOptions),
+      shellClient.prefetchQuery(workspaceDeletionOptions),
+    ]);
+  }
 
   return (
     <HydrationBoundary state={dehydrate(shellClient)}>
@@ -47,7 +60,7 @@ export default async function AppLayout({
             <InsetHeader />
             <AuthGate>
               <main
-                id="main-content"
+                id={MAIN_CONTENT_ID}
                 tabIndex={-1}
                 className="page-gutter flex-1 py-6 outline-none sm:[--gutter:1.5rem]"
               >

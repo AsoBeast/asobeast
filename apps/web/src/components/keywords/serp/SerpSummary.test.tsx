@@ -20,7 +20,12 @@ const summaryOf = (
 ) =>
   renderToString(
     <SerpSummary
-      facts={{ position, placements, ratings: { kind: "none" } }}
+      facts={{
+        position,
+        placements,
+        ratings: { kind: "none" },
+        newerNoApps: null,
+      }}
       comparedTo="2026-10-30"
       store={store}
     />,

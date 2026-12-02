@@ -44,7 +44,7 @@ export class ListingTargetsDto implements ListingTargetsRequest {
 
   @ApiPropertyOptional({
     description:
-      'Track every slot in every market reading the localization that does not track it yet, not only the phrases new to the stored list.',
+      'Track every slot in every market reading the localization that has no keyword of it yet, not only the phrases new to the stored list. A stored slot paused in a market stays paused.',
   })
   @IsOptional()
   @IsBoolean()

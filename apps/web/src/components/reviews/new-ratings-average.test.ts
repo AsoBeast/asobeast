@@ -156,6 +156,24 @@ describe("newRatingsAverage", () => {
     expect(answer?.added).toBe(400);
   });
 
+  it("clamps a rounding overshoot to five stars", () => {
+    expect(
+      newRatingsAverage([
+        point("2026-11-01", 1000, 4.99),
+        point("2026-11-08", 1005, 4.99005),
+      ]),
+    ).toEqual({ average: 5, added: 5, span: 7 });
+  });
+
+  it("clamps a rounding overshoot to one star", () => {
+    expect(
+      newRatingsAverage([
+        point("2026-11-01", 1000, 1.01),
+        point("2026-11-08", 1005, 1.00995),
+      ]),
+    ).toEqual({ average: 1, added: 5, span: 7 });
+  });
+
   it("answers nothing outside one to five stars", () => {
     expect(newRatingsAverage(grown(START, 2, 40, 5.6))).toBeNull();
     expect(newRatingsAverage(grown(START, 2, 40, 0.6))).toBeNull();

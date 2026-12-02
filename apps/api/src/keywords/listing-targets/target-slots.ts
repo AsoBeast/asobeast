@@ -1,4 +1,7 @@
 import { LISTING_TARGET_LIMIT } from '@asobeast/shared';
+import { pairKey } from '../keyword-import';
+import { TrackingLookup } from '../keyword-import-plan';
+import { KeywordPair } from '../keyword-tracker';
 import { checkKeywordText } from '../keywords.support';
 
 export type TargetSlotsCheck =
@@ -60,5 +63,15 @@ export const phrasesToTrack = (
 export const targetPairs = (
   phrases: readonly string[],
   readers: readonly string[],
-): { text: string; country: string }[] =>
+): KeywordPair[] =>
   phrases.flatMap((text) => readers.map((country) => ({ text, country })));
+
+export const missingPairs = (
+  pairs: readonly KeywordPair[],
+  stored: readonly string[],
+  tracking: TrackingLookup,
+): KeywordPair[] =>
+  pairs.filter(
+    ({ text, country }) =>
+      !stored.includes(text) || !tracking.get(pairKey(country, text))?.own,
+  );

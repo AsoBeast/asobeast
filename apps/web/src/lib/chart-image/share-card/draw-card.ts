@@ -115,9 +115,7 @@ function drawHeadline(painter: CardPainter, headline: ShareHeadline) {
     baseline: figure.y + figure.height,
     tracking: FIGURE_TRACKING,
   });
-  if (headline.change !== null) {
-    drawChange(painter, headline.change, headline.span);
-  }
+  drawChange(painter, headline.change, headline.span);
 }
 
 export function drawCard(painter: CardPainter, spec: ShareCardSpec) {

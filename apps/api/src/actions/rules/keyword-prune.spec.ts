@@ -8,6 +8,7 @@ import {
   ActionContextApp,
   ActionRankingDay,
 } from '../action-context';
+import { actionFingerprint } from '../action-fingerprint';
 import {
   detectKeywordPrune,
   keywordPruneDetector,
@@ -224,6 +225,41 @@ describe('keyword.prune', () => {
       'kw_e',
       'kw_f',
     ]);
+  });
+
+  it('keeps an open prune in its slot when a worse keyword appears', () => {
+    const items = ['kw_a', 'kw_b', 'kw_c', 'kw_d', 'kw_e', 'kw_f'].map(
+      (keywordId) => keyword({ keywordId }),
+    );
+    const history = new Map([
+      ['kw_a', days(PRUNE_MIN_OBSERVED_DAYS, 1)],
+      ...items
+        .slice(1)
+        .map(
+          (item) => [item.keywordId, days(PRUNE_MIN_OBSERVED_DAYS)] as const,
+        ),
+    ]);
+    const crowded = (held: ReadonlySet<string>) =>
+      app({
+        trackedKeywords: items,
+        rankingDaysByKeyword: history,
+        heldCappedFingerprints: held,
+      });
+    const weakest = detectKeywordPrune(context([crowded(new Set())])).find(
+      (detection) => detection.keywordId === 'kw_a',
+    );
+    if (!weakest) throw new Error('the weakest keyword qualifies');
+
+    const detections = detectKeywordPrune(
+      context([crowded(new Set([actionFingerprint(weakest)]))]),
+    );
+
+    expect(
+      detections.filter((d) => !d.withheld).map((d) => d.keywordId),
+    ).toEqual(['kw_a', 'kw_b', 'kw_c', 'kw_d', 'kw_e']);
+    expect(
+      detections.filter((d) => d.withheld).map((d) => d.keywordId),
+    ).toEqual(['kw_f']);
   });
 
   it('withholds the keywords past the per-app cap instead of dropping them', () => {

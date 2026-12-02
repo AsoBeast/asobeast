@@ -4,9 +4,7 @@ import type {
   ChangeImpactWindow,
 } from "@asobeast/shared";
 import { formatConversion, formatCount } from "@/lib/funnel";
-import { formatDate, formatMeasureFixed } from "@/lib/format";
-
-const dateList = new Intl.ListFormat("en-US", { type: "conjunction" });
+import { formatDate, formatList, formatMeasureFixed } from "@/lib/format";
 
 const plural = (count: number, noun: string): string =>
   `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -55,7 +53,7 @@ export function visibilityRange(
 
 export function overlapNotice(dates: readonly string[]): string | null {
   if (dates.length === 0) return null;
-  const list = dateList.format(dates.map((date) => formatDate(date)));
+  const list = formatList(dates.map((date) => formatDate(date)));
   return dates.length === 1
     ? `Another change on ${list} falls inside this window.`
     : `Other changes on ${list} fall inside this window.`;

@@ -29,14 +29,19 @@ export function RemoveRepeatsButton({
       onClick={() => {
         const removal = removeRepeats(value, repeated);
         if (removal.words === 0) return;
+        const keywordField = () =>
+          document.querySelector<HTMLElement>(
+            draftFieldSelector("keywordField"),
+          );
         onChange(removal.value);
-        document
-          .querySelector<HTMLElement>(draftFieldSelector("keywordField"))
-          ?.focus();
+        keywordField()?.focus();
         undoToast(
           `Removed ${counted(removal.words, "repeated word", "repeated words")}`,
           () => onChange(value),
-          `${counted(removal.chars, "character", "characters")} freed`,
+          {
+            focus: keywordField,
+            description: `${counted(removal.chars, "character", "characters")} freed`,
+          },
         );
       }}
     >
