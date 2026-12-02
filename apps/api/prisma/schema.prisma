@@ -330,7 +330,6 @@ model AppSnapshot {
   ratingAvg       Float?
   ratingCount     Int?
   ratingHistogram Json?
-  shelfItemCount  Int?
   installs        BigInt?
   price           Float?
   version         String?
@@ -670,6 +669,17 @@ model ShelfEntry {
 
   @@id([store, hostStoreAppId, country, date, position])
   @@index([store, listedStoreAppId, country, date])
+}
+
+model ShelfRead {
+  store          Store
+  hostStoreAppId String
+  country        String
+  date           DateTime @db.Date
+  size           Int
+  capturedAt     DateTime
+
+  @@id([store, hostStoreAppId, country, date])
 }
 
 model ChangeEvent {

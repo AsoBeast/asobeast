@@ -383,13 +383,13 @@ describe('Read isolation', () => {
         primaryAppId: fixture.b.appleAppId,
       },
     });
-    await fixture.db.appSnapshot.create({
+    await fixture.db.shelfRead.create({
       data: {
-        appId: hostOnlyB.id,
-        title: 'Rival page',
-        description: '',
-        raw: {},
-        shelfItemCount: 1,
+        store: Store.APP_STORE,
+        hostStoreAppId: '999999999',
+        country: 'us',
+        date: new Date(`${day}T00:00:00.000Z`),
+        size: 1,
         capturedAt: new Date(`${day}T12:00:00.000Z`),
       },
     });
@@ -439,8 +439,8 @@ describe('Read isolation', () => {
       await fixture.db.shelfEntry.deleteMany({
         where: { hostStoreAppId: '999999999' },
       });
-      await fixture.db.appSnapshot.deleteMany({
-        where: { appId: hostOnlyB.id },
+      await fixture.db.shelfRead.deleteMany({
+        where: { hostStoreAppId: '999999999' },
       });
       await fixture.db.app.delete({ where: { id: hostOnlyB.id } });
     }

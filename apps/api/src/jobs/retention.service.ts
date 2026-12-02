@@ -132,10 +132,10 @@ export class RetentionService {
     if (days === 0) {
       return 0;
     }
-    const { count } = await this.prisma.shelfEntry.deleteMany({
-      where: { date: { lt: this.cutoff(days, now) } },
-    });
-    return count;
+    const where = { date: { lt: this.cutoff(days, now) } };
+    const reads = await this.prisma.shelfRead.deleteMany({ where });
+    const entries = await this.prisma.shelfEntry.deleteMany({ where });
+    return reads.count + entries.count;
   }
 
   private async pruneCategoryRanks(now: Date): Promise<number> {

@@ -3,6 +3,7 @@ import { join } from 'path';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient, Store } from '@prisma/client';
+import { ShelfPresence } from '@asobeast/shared';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
@@ -14,6 +15,7 @@ import { ownerAgent, useCookies } from './helpers/session';
 
 const PRIMARY_ID = '1111111111';
 const COMPETITOR_ID = '2222222222';
+const EMPTY_ID = '6666666666';
 
 const fixtureOf = (
   storeAppId: string,
@@ -55,6 +57,13 @@ const fixtures = new Map<string, NormalizedApp>([
         { storeAppId: '4444444444', title: 'Momentum', developer: 'Flow Co' },
         { storeAppId: '5555555555', title: 'Chain' },
       ],
+    }),
+  ],
+  [
+    EMPTY_ID,
+    fixtureOf(EMPTY_ID, 'Empty Shelf', {
+      shelf: 'similarItems',
+      items: [],
     }),
   ],
 ]);
@@ -112,7 +121,7 @@ describe('ShelfEntry capture (e2e)', () => {
     await obliterateQueues(app);
     await pauseQueues(app);
     await prisma.$executeRawUnsafe(
-      'TRUNCATE TABLE "App", "Keyword", "ShelfEntry" RESTART IDENTITY CASCADE',
+      'TRUNCATE TABLE "App", "Keyword", "ShelfEntry", "ShelfRead" RESTART IDENTITY CASCADE',
     );
   });
 
@@ -127,6 +136,9 @@ describe('ShelfEntry capture (e2e)', () => {
       where: { hostStoreAppId },
       orderBy: { position: 'asc' },
     });
+
+  const readsOf = async (hostStoreAppId: string) =>
+    prisma.shelfRead.findMany({ where: { hostStoreAppId } });
 
   it('writes the shelf rows of an import and an added competitor', async () => {
     const imported = (
@@ -156,13 +168,19 @@ describe('ShelfEntry capture (e2e)', () => {
       iconUrl: 'https://example.com/streak.png',
     });
 
-    const primarySnapshot = await prisma.appSnapshot.findFirstOrThrow({
-      where: { appId: imported.id, country: null },
+    const primaryReads = await readsOf(PRIMARY_ID);
+    expect(primaryReads).toHaveLength(1);
+    expect(primaryReads[0]).toMatchObject({
+      store: Store.APP_STORE,
+      country: 'us',
+      size: 2,
     });
-    expect(primarySnapshot.shelfItemCount).toBe(2);
     for (const entry of primaryEntries) {
       expect(entry.date.toISOString().slice(0, 10)).toBe(
-        primarySnapshot.capturedAt.toISOString().slice(0, 10),
+        primaryReads[0].date.toISOString().slice(0, 10),
+      );
+      expect(entry.capturedAt.toISOString()).toBe(
+        primaryReads[0].capturedAt.toISOString(),
       );
     }
 
@@ -180,13 +198,9 @@ describe('ShelfEntry capture (e2e)', () => {
       shelf: 'similarItemsDownloading',
       title: 'Habit Tracker',
     });
-    const competitor = await prisma.app.findFirstOrThrow({
-      where: { isCompetitor: true },
-    });
-    const competitorSnapshot = await prisma.appSnapshot.findFirstOrThrow({
-      where: { appId: competitor.id, country: null },
-    });
-    expect(competitorSnapshot.shelfItemCount).toBe(3);
+    const competitorReads = await readsOf(COMPETITOR_ID);
+    expect(competitorReads).toHaveLength(1);
+    expect(competitorReads[0].size).toBe(3);
     expect(await entriesOf(PRIMARY_ID)).toHaveLength(2);
   });
 
@@ -225,11 +239,82 @@ describe('ShelfEntry capture (e2e)', () => {
       shelf: 'similarItems',
       listedStoreAppId: PRIMARY_ID,
     });
-    const refreshedSnapshot = await prisma.appSnapshot.findFirstOrThrow({
-      where: { appId: competitor.id, country: null },
+    const refreshedReads = await readsOf(COMPETITOR_ID);
+    expect(refreshedReads).toHaveLength(1);
+    expect(refreshedReads[0].size).toBe(1);
+    expect(await entriesOf(PRIMARY_ID)).toHaveLength(2);
+  });
+
+  it('answers a page captured through the real path as read at its latest capture', async () => {
+    fixtures.set(
+      COMPETITOR_ID,
+      fixtureOf(COMPETITOR_ID, 'Streak Master', {
+        shelf: 'similarItemsDownloading',
+        items: [
+          { storeAppId: PRIMARY_ID, title: 'Habit Tracker' },
+          { storeAppId: '4444444444', title: 'Momentum', developer: 'Flow Co' },
+          { storeAppId: '5555555555', title: 'Chain' },
+        ],
+      }),
+    );
+    const imported = (
+      await api
+        .post('/apps')
+        .send({
+          url: `https://apps.apple.com/us/app/habit-tracker/id${PRIMARY_ID}`,
+        })
+        .expect(201)
+    ).body as { id: string };
+    await api
+      .post(`/apps/${imported.id}/competitors`)
+      .send({
+        url: `https://apps.apple.com/us/app/streak-master/id${COMPETITOR_ID}`,
+      })
+      .expect(201);
+
+    const competitor = await prisma.app.findFirstOrThrow({
+      where: { isCompetitor: true },
+    });
+    const snapshot = await prisma.appSnapshot.findFirstOrThrow({
+      where: { appId: competitor.id, country: null, localization: null },
       orderBy: { capturedAt: 'desc' },
     });
-    expect(refreshedSnapshot.shelfItemCount).toBe(1);
-    expect(await entriesOf(PRIMARY_ID)).toHaveLength(2);
+    const read = await prisma.shelfRead.findFirstOrThrow({
+      where: { hostStoreAppId: COMPETITOR_ID, country: 'us' },
+    });
+    expect(read.capturedAt.getTime()).toBe(snapshot.capturedAt.getTime());
+
+    const response = await api
+      .get(`/apps/${imported.id}/competitors/shelf-presence`)
+      .expect(200);
+
+    const presence = response.body as ShelfPresence;
+    expect(presence.pagesRead).toBe(1);
+    expect(presence.pages).toHaveLength(1);
+    expect(presence.pages[0]).toMatchObject({
+      storeAppId: COMPETITOR_ID,
+      capturedOn: snapshot.capturedAt.toISOString().slice(0, 10),
+      shelfSize: 3,
+      position: 1,
+    });
+  });
+
+  it('writes a read of size zero and no rows for an empty shelf', async () => {
+    await api
+      .post('/apps')
+      .send({
+        url: `https://apps.apple.com/us/app/empty-shelf/id${EMPTY_ID}`,
+      })
+      .expect(201);
+
+    const entries = await entriesOf(EMPTY_ID);
+    expect(entries).toHaveLength(0);
+    const reads = await readsOf(EMPTY_ID);
+    expect(reads).toHaveLength(1);
+    expect(reads[0]).toMatchObject({
+      store: Store.APP_STORE,
+      country: 'us',
+      size: 0,
+    });
   });
 });

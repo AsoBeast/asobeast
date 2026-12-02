@@ -13,16 +13,20 @@ interface ShelfHost {
   storeAppId: string;
   name: string | null;
   iconUrl: string | null;
-  snapshots: {
-    shelfItemCount: number | null;
-    capturedAt: Date;
-  }[];
+  snapshots: { capturedAt: Date }[];
 }
 
 interface ShelfRow {
   hostStoreAppId: string;
   date: Date;
   position: number;
+}
+
+interface ShelfReadRow {
+  hostStoreAppId: string;
+  date: Date;
+  size: number;
+  capturedAt: Date;
 }
 
 const shelfRank = (page: ShelfPresencePage): number =>
@@ -58,10 +62,7 @@ export class CompetitorShelfPresenceService {
         storeAppId: true,
         name: true,
         iconUrl: true,
-        snapshots: {
-          ...LATEST_HOME_LISTING,
-          select: { shelfItemCount: true, capturedAt: true },
-        },
+        snapshots: { ...LATEST_HOME_LISTING, select: { capturedAt: true } },
       },
     });
     if (competitors.length === 0) {
@@ -75,20 +76,11 @@ export class CompetitorShelfPresenceService {
       };
     }
 
-    const rows = await this.prisma.shelfEntry.findMany({
-      where: {
-        store: Store.APP_STORE,
-        country: app.country,
-        listedStoreAppId: app.storeAppId,
-        hostStoreAppId: {
-          in: competitors.map((competitor) => competitor.storeAppId),
-        },
-      },
-      select: { hostStoreAppId: true, date: true, position: true },
-    });
+    const hostIds = competitors.map((competitor) => competitor.storeAppId);
+    const [rows, reads] = await this.loadObservations(app, hostIds);
 
     const pages = competitors
-      .map((competitor) => this.pageOf(competitor, rows))
+      .map((competitor) => this.pageOf(competitor, rows, reads))
       .sort(
         (left, right) =>
           shelfRank(left) - shelfRank(right) ||
@@ -114,10 +106,74 @@ export class CompetitorShelfPresenceService {
     };
   }
 
-  private pageOf(competitor: ShelfHost, rows: ShelfRow[]): ShelfPresencePage {
-    const snapshot = competitor.snapshots[0] ?? null;
-    const read = snapshot !== null && snapshot.shelfItemCount !== null;
-    const capturedOn = read ? utcDayOf(snapshot.capturedAt) : null;
+  private loadObservations(
+    app: { country: string; storeAppId: string },
+    hostIds: string[],
+  ): Promise<[ShelfRow[], ShelfReadRow[]]> {
+    return Promise.all([
+      this.prisma.shelfEntry.findMany({
+        where: {
+          store: Store.APP_STORE,
+          country: app.country,
+          listedStoreAppId: app.storeAppId,
+          hostStoreAppId: { in: hostIds },
+        },
+        select: { hostStoreAppId: true, date: true, position: true },
+        orderBy: [{ date: 'asc' }, { capturedAt: 'asc' }],
+      }),
+      this.prisma.shelfRead.findMany({
+        where: {
+          store: Store.APP_STORE,
+          country: app.country,
+          hostStoreAppId: { in: hostIds },
+        },
+        select: {
+          hostStoreAppId: true,
+          date: true,
+          size: true,
+          capturedAt: true,
+        },
+      }),
+    ]);
+  }
+
+  private listedOn(
+    rows: ShelfRow[],
+    host: string,
+    day: string | null,
+  ): number | null {
+    if (day === null) {
+      return null;
+    }
+    let listed: ShelfRow | null = null;
+    for (const row of rows) {
+      if (row.hostStoreAppId === host && utcDayOf(row.date) === day) {
+        listed = row;
+      }
+    }
+    return listed?.position ?? null;
+  }
+
+  private pageOf(
+    competitor: ShelfHost,
+    rows: ShelfRow[],
+    reads: ShelfReadRow[],
+  ): ShelfPresencePage {
+    const hostReads = reads.filter(
+      (read) => read.hostStoreAppId === competitor.storeAppId,
+    );
+    const newestRead =
+      hostReads.length > 0
+        ? hostReads.reduce((a, b) => (a.date > b.date ? a : b))
+        : null;
+    const capture = competitor.snapshots[0] ?? null;
+    const latest =
+      newestRead !== null &&
+      (capture === null ||
+        newestRead.capturedAt.getTime() >= capture.capturedAt.getTime())
+        ? newestRead
+        : null;
+    const capturedOn = latest === null ? null : utcDayOf(latest.date);
     const seen = rows
       .filter((row) => row.hostStoreAppId === competitor.storeAppId)
       .map((row) => utcDayOf(row.date));
@@ -128,15 +184,8 @@ export class CompetitorShelfPresenceService {
       name: competitor.name,
       iconUrl: competitor.iconUrl,
       capturedOn,
-      shelfSize: read ? snapshot.shelfItemCount : null,
-      position:
-        capturedOn === null
-          ? null
-          : (rows.find(
-              (row) =>
-                row.hostStoreAppId === competitor.storeAppId &&
-                utcDayOf(row.date) === capturedOn,
-            )?.position ?? null),
+      shelfSize: latest?.size ?? null,
+      position: this.listedOn(rows, competitor.storeAppId, capturedOn),
       firstSeenOn:
         seen.length > 0 ? seen.reduce((a, b) => (a < b ? a : b)) : null,
       lastSeenOn:

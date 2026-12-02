@@ -34,6 +34,25 @@ export class ShelfRecorder {
         date,
       },
     });
+    await tx.shelfRead.upsert({
+      where: {
+        store_hostStoreAppId_country_date: {
+          store: page.store,
+          hostStoreAppId: page.storeAppId,
+          country: page.country,
+          date,
+        },
+      },
+      create: {
+        store: page.store,
+        hostStoreAppId: page.storeAppId,
+        country: page.country,
+        date,
+        size: shelf.items.length,
+        capturedAt,
+      },
+      update: { size: shelf.items.length, capturedAt },
+    });
     if (shelf.items.length === 0) return 0;
     await tx.shelfEntry.createMany({
       data: shelf.items.map((item, index) => ({

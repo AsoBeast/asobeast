@@ -36,6 +36,7 @@ const buildPrisma = () => ({
   keywordRanking: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
   serpEntry: { deleteMany: jest.fn().mockResolvedValue({ count: 2 }) },
   shelfEntry: { deleteMany: jest.fn().mockResolvedValue({ count: 19 }) },
+  shelfRead: { deleteMany: jest.fn().mockResolvedValue({ count: 4 }) },
   categoryRank: { deleteMany: jest.fn().mockResolvedValue({ count: 3 }) },
   changeEvent: { deleteMany: jest.fn().mockResolvedValue({ count: 4 }) },
   alertDelivery: { deleteMany: jest.fn().mockResolvedValue({ count: 6 }) },
@@ -207,7 +208,7 @@ describe('RetentionService', () => {
     jest.useRealTimers();
   });
 
-  it('prunes shelf entries by their own knob', async () => {
+  it('prunes the shelf reads before the shelf rows by their own knob and reports the sum', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-07-13T09:30:00.000Z'));
     const prisma = buildPrisma();
     const service = new RetentionService(
@@ -218,15 +219,26 @@ describe('RetentionService', () => {
 
     const deleted = await service.prune();
 
-    expect(deleted.shelfEntry).toBe(19);
-    const [{ where }] = prisma.shelfEntry.deleteMany.mock.calls[0] as [
-      { where: { date: { lt: Date } } },
+    expect(deleted.shelfEntry).toBe(23);
+    const [readCall] = prisma.shelfRead.deleteMany.mock.calls as [
+      { where: { date: { lt: Date } } }[],
     ];
-    expect(where.date.lt).toEqual(new Date('2025-07-13T00:00:00.000Z'));
+    expect(readCall[0].where.date.lt).toEqual(
+      new Date('2025-07-13T00:00:00.000Z'),
+    );
+    const [entryCall] = prisma.shelfEntry.deleteMany.mock.calls as [
+      { where: { date: { lt: Date } } }[],
+    ];
+    expect(entryCall[0].where.date.lt).toEqual(
+      new Date('2025-07-13T00:00:00.000Z'),
+    );
+    expect(
+      prisma.shelfRead.deleteMany.mock.invocationCallOrder[0],
+    ).toBeLessThan(prisma.shelfEntry.deleteMany.mock.invocationCallOrder[0]);
     jest.useRealTimers();
   });
 
-  it('keeps shelf entries forever when the knob is zero', async () => {
+  it('keeps the shelf reads and rows forever when the knob is zero', async () => {
     const prisma = buildPrisma();
     const service = new RetentionService(
       buildConfig({ RETENTION_SHELF_DAYS: 0 }),
@@ -237,6 +249,7 @@ describe('RetentionService', () => {
     const deleted = await service.prune();
 
     expect(prisma.shelfEntry.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.shelfRead.deleteMany).not.toHaveBeenCalled();
     expect(deleted.shelfEntry).toBe(0);
   });
 
@@ -446,6 +459,7 @@ describe('RetentionService', () => {
     prisma.keywordRanking.deleteMany.mockImplementation(boom);
     prisma.serpEntry.deleteMany.mockImplementation(boom);
     prisma.shelfEntry.deleteMany.mockImplementation(boom);
+    prisma.shelfRead.deleteMany.mockImplementation(boom);
     prisma.categoryRank.deleteMany.mockImplementation(boom);
     prisma.changeEvent.deleteMany.mockImplementation(boom);
     prisma.alertDelivery.deleteMany.mockImplementation(boom);
@@ -586,6 +600,7 @@ describe('RetentionService action pruning', () => {
       prisma.keywordRanking,
       prisma.serpEntry,
       prisma.shelfEntry,
+      prisma.shelfRead,
       prisma.categoryRank,
       prisma.changeEvent,
       prisma.appSnapshot,

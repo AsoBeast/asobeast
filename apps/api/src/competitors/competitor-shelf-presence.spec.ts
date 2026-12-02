@@ -6,28 +6,72 @@ import { CompetitorShelfPresenceService } from './competitor-shelf-presence.serv
 
 const PRIMARY = 'primary-id';
 
-interface SnapshotStub {
+interface ReadStub {
+  hostStoreAppId: string;
+  date: Date;
+  size: number;
   capturedAt: Date;
-  shelfItemCount: number | null;
-  country?: string | null;
-  localization?: string | null;
 }
 
-const snapshot = (
-  capturedAt: string,
-  shelfItemCount: number | null,
-): SnapshotStub => ({ capturedAt: new Date(capturedAt), shelfItemCount });
+interface RowStub {
+  hostStoreAppId: string;
+  date: Date;
+  position: number;
+}
+
+const read = (
+  hostStoreAppId: string,
+  day: string,
+  size: number,
+  capturedAt = `${day}T12:00:00.000Z`,
+): ReadStub => ({
+  hostStoreAppId,
+  date: new Date(`${day}T00:00:00.000Z`),
+  size,
+  capturedAt: new Date(capturedAt),
+});
+
+const row = (
+  hostStoreAppId: string,
+  day: string,
+  position: number,
+): RowStub => ({
+  hostStoreAppId,
+  date: new Date(`${day}T00:00:00.000Z`),
+  position,
+});
+
+const ROWS: RowStub[] = [
+  row('222', '2026-10-01', 1),
+  row('222', '2026-11-20', 2),
+  row('333', '2026-10-05', 3),
+  row('666', '2026-11-20', 1),
+  row('808', '2026-11-20', 1),
+  row('909', '2026-11-20', 1),
+];
 
 const competitor = (
   id: string,
   storeAppId: string,
   name: string,
-  snapshots: SnapshotStub[] = [],
-) => ({ id, storeAppId, name, iconUrl: null, snapshots });
+  snapshots: { capturedAt: Date }[] = [],
+) => ({
+  id,
+  storeAppId,
+  name,
+  iconUrl: null,
+  snapshots,
+});
+
+const homeCapture = (capturedAt: string): { capturedAt: Date } => ({
+  capturedAt: new Date(capturedAt),
+});
 
 const build = (
   app: Record<string, unknown> | null,
   competitors: ReturnType<typeof competitor>[],
+  reads: ReadStub[] = [],
+  rows: RowStub[] = ROWS,
 ) => {
   const prisma = {
     app: {
@@ -35,38 +79,10 @@ const build = (
       findMany: jest.fn().mockResolvedValue(competitors),
     },
     shelfEntry: {
-      findMany: jest.fn().mockResolvedValue([
-        {
-          hostStoreAppId: '222',
-          date: new Date('2026-10-01T00:00:00.000Z'),
-          position: 1,
-        },
-        {
-          hostStoreAppId: '222',
-          date: new Date('2026-11-20T00:00:00.000Z'),
-          position: 2,
-        },
-        {
-          hostStoreAppId: '333',
-          date: new Date('2026-10-05T00:00:00.000Z'),
-          position: 3,
-        },
-        {
-          hostStoreAppId: '666',
-          date: new Date('2026-11-20T00:00:00.000Z'),
-          position: 1,
-        },
-        {
-          hostStoreAppId: '808',
-          date: new Date('2026-11-20T00:00:00.000Z'),
-          position: 1,
-        },
-        {
-          hostStoreAppId: '909',
-          date: new Date('2026-11-20T00:00:00.000Z'),
-          position: 1,
-        },
-      ]),
+      findMany: jest.fn().mockResolvedValue(rows),
+    },
+    shelfRead: {
+      findMany: jest.fn().mockResolvedValue(reads),
     },
   };
   const service = new CompetitorShelfPresenceService(
@@ -84,27 +100,26 @@ const appStoreApp = {
 
 describe('CompetitorShelfPresenceService', () => {
   it('orders pages on shelf first by position, then the rest by name, and counts them', async () => {
-    const { service } = build(appStoreApp, [
-      competitor('pos-two', '222', 'Alpha', [
-        snapshot('2026-11-20T12:00:00Z', 5),
-      ]),
-      competitor('pos-one', '666', 'Aardvark', [
-        snapshot('2026-11-20T08:00:00Z', 7),
-      ]),
-      competitor('tie-b', '909', 'Alpha', [
-        snapshot('2026-11-20T07:00:00Z', 4),
-      ]),
-      competitor('tie-a', '808', 'Alpha', [
-        snapshot('2026-11-20T06:00:00Z', 4),
-      ]),
-      competitor('unread', '444', 'Beta', [
-        snapshot('2026-11-18T09:00:00Z', null),
-      ]),
-      competitor('dropped', '555', 'Ahead', [
-        snapshot('2026-11-20T10:00:00Z', 3),
-      ]),
-      competitor('empty', '333', 'zeta', [snapshot('2026-11-19T09:00:00Z', 0)]),
-    ]);
+    const { service } = build(
+      appStoreApp,
+      [
+        competitor('pos-two', '222', 'Alpha'),
+        competitor('pos-one', '666', 'Aardvark'),
+        competitor('tie-b', '909', 'Alpha'),
+        competitor('tie-a', '808', 'Alpha'),
+        competitor('unread', '444', 'Beta'),
+        competitor('dropped', '555', 'Ahead'),
+        competitor('empty', '333', 'zeta'),
+      ],
+      [
+        read('222', '2026-11-20', 5),
+        read('666', '2026-11-20', 7),
+        read('909', '2026-11-20', 4),
+        read('808', '2026-11-20', 4),
+        read('555', '2026-11-20', 3),
+        read('333', '2026-11-19', 0),
+      ],
+    );
 
     const presence: ShelfPresence = await service.shelfPresence(PRIMARY);
 
@@ -149,11 +164,9 @@ describe('CompetitorShelfPresenceService', () => {
     });
   });
 
-  it('counts a page whose shelf was never read in neither pagesRead nor onPages', async () => {
+  it('never reads a position from item rows of a page whose shelf no read row covers', async () => {
     const { service } = build(appStoreApp, [
-      competitor('page-x', '222', 'Unread', [
-        snapshot('2026-11-20T12:00:00Z', null),
-      ]),
+      competitor('page-x', '222', 'Unread'),
     ]);
 
     const presence = await service.shelfPresence(PRIMARY);
@@ -169,11 +182,11 @@ describe('CompetitorShelfPresenceService', () => {
   });
 
   it('counts an empty shelf as read with no position and keeps the earlier sightings', async () => {
-    const { service } = build(appStoreApp, [
-      competitor('page-y', '333', 'Empty', [
-        snapshot('2026-11-19T09:00:00Z', 0),
-      ]),
-    ]);
+    const { service } = build(
+      appStoreApp,
+      [competitor('page-y', '333', 'Empty')],
+      [read('333', '2026-11-19', 0)],
+    );
 
     const presence = await service.shelfPresence(PRIMARY);
 
@@ -188,32 +201,53 @@ describe('CompetitorShelfPresenceService', () => {
     });
   });
 
-  it('reads only the latest home listing and never a newer market snapshot', async () => {
-    const { prisma, service } = build(appStoreApp, [
-      competitor('page-z', '222', 'Marketed', [
-        snapshot('2026-11-20T09:00:00Z', 4),
-        {
-          capturedAt: new Date('2026-11-21T09:00:00Z'),
-          shelfItemCount: 1,
-          country: 'gb',
-        },
-      ]),
-    ]);
+  it('takes the size and the place from the same observation of the newest read day', async () => {
+    const { service } = build(
+      appStoreApp,
+      [competitor('page-r', '222', 'Replaced')],
+      [read('222', '2026-11-19', 2), read('222', '2026-11-20', 10)],
+      [
+        row('222', '2026-11-19', 1),
+        row('222', '2026-11-20', 1),
+        row('222', '2026-11-20', 10),
+      ],
+    );
 
     const presence = await service.shelfPresence(PRIMARY);
 
-    const [competitors] = prisma.app.findMany.mock.calls[0] as [
-      { select: { snapshots: { where: unknown } } },
-    ];
-    expect(competitors.select.snapshots.where).toEqual({
-      country: null,
-      localization: null,
+    expect(presence.pages[0]).toMatchObject({
+      capturedOn: '2026-11-20',
+      shelfSize: 10,
+      position: 10,
+      firstSeenOn: '2026-11-19',
+      lastSeenOn: '2026-11-20',
     });
-    expect(presence.pages[0].capturedOn).toBe('2026-11-20');
-    expect(presence.pages[0].position).toBe(2);
+    expect(presence.pagesRead).toBe(1);
+    expect(presence.onPages).toBe(1);
   });
 
-  it('asks only for App Store competitors that are not delisted and rows in the app market', async () => {
+  it('answers a read day without a row for the app as read and not listed', async () => {
+    const { service } = build(
+      appStoreApp,
+      [competitor('page-d', '222', 'Dropped')],
+      [read('222', '2026-11-20', 4)],
+      [row('222', '2026-11-19', 2)],
+    );
+
+    const presence = await service.shelfPresence(PRIMARY);
+
+    expect(presence.pagesRead).toBe(1);
+    expect(presence.onPages).toBe(0);
+    expect(presence.pages[0]).toMatchObject({
+      capturedOn: '2026-11-20',
+      shelfSize: 4,
+      position: null,
+      firstSeenOn: '2026-11-19',
+      lastSeenOn: '2026-11-19',
+    });
+  });
+
+  it('asks for the competitors with their newest home listing, the rows of the app market and the reads of the app market', async () => {
     const { prisma, service } = build(appStoreApp, [
       competitor('page-1', '222', 'Alpha'),
     ]);
@@ -226,8 +260,22 @@ describe('CompetitorShelfPresenceService', () => {
       store: Store.APP_STORE,
       delistedAt: null,
     });
+    const [competitors] = prisma.app.findMany.mock.calls[0] as [
+      { select: { snapshots: { where: unknown; take: unknown } } },
+    ];
+    expect(competitors.select).toMatchObject({
+      id: true,
+      storeAppId: true,
+      name: true,
+      iconUrl: true,
+    });
+    expect(competitors.select.snapshots.where).toEqual({
+      country: null,
+      localization: null,
+    });
+    expect(competitors.select.snapshots.take).toBe(1);
     const [shelfArgs] = prisma.shelfEntry.findMany.mock.calls[0] as [
-      { where: unknown },
+      { where: unknown; select: unknown; orderBy: unknown },
     ];
     expect(shelfArgs.where).toEqual({
       store: Store.APP_STORE,
@@ -235,14 +283,108 @@ describe('CompetitorShelfPresenceService', () => {
       listedStoreAppId: '1111111111',
       hostStoreAppId: { in: ['222'] },
     });
+    expect(shelfArgs.select).toEqual({
+      hostStoreAppId: true,
+      date: true,
+      position: true,
+    });
+    const [readArgs] = prisma.shelfRead.findMany.mock.calls[0] as [
+      { where: unknown; select: unknown },
+    ];
+    expect(readArgs.where).toEqual({
+      store: Store.APP_STORE,
+      country: 'us',
+      hostStoreAppId: { in: ['222'] },
+    });
+    expect(readArgs.select).toEqual({
+      hostStoreAppId: true,
+      date: true,
+      size: true,
+      capturedAt: true,
+    });
   });
 
-  it('answers an empty page list without asking the shelf table', async () => {
+  it('answers unread when the newest home capture stored no read, though an older read exists', async () => {
+    const { service } = build(
+      appStoreApp,
+      [
+        competitor('page-o', '222', 'Stale', [
+          homeCapture('2026-11-20T12:00:00.000Z'),
+        ]),
+      ],
+      [read('222', '2026-11-18', 6)],
+      [row('222', '2026-11-18', 2)],
+    );
+
+    const presence = await service.shelfPresence(PRIMARY);
+
+    expect(presence.pagesRead).toBe(0);
+    expect(presence.onPages).toBe(0);
+    expect(presence.pages[0]).toMatchObject({
+      capturedOn: null,
+      shelfSize: null,
+      position: null,
+      firstSeenOn: '2026-11-18',
+      lastSeenOn: '2026-11-18',
+    });
+  });
+
+  it('counts a read captured at the instant of the newest home capture', async () => {
+    const { service } = build(
+      appStoreApp,
+      [
+        competitor('page-e', '222', 'Same instant', [
+          homeCapture('2026-11-20T12:00:00.000Z'),
+        ]),
+      ],
+      [
+        read('222', '2026-11-18', 3, '2026-11-18T12:00:00.000Z'),
+        read('222', '2026-11-20', 4, '2026-11-20T12:00:00.000Z'),
+      ],
+      [row('222', '2026-11-20', 1)],
+    );
+
+    const presence = await service.shelfPresence(PRIMARY);
+
+    expect(presence.pagesRead).toBe(1);
+    expect(presence.onPages).toBe(1);
+    expect(presence.pages[0]).toMatchObject({
+      capturedOn: '2026-11-20',
+      shelfSize: 4,
+      position: 1,
+    });
+  });
+
+  it('counts a read captured later the same day than the newest home capture', async () => {
+    const { service } = build(
+      appStoreApp,
+      [
+        competitor('page-l', '222', 'Later read', [
+          homeCapture('2026-11-20T08:00:00.000Z'),
+        ]),
+      ],
+      [read('222', '2026-11-20', 5, '2026-11-20T12:00:00.000Z')],
+      [row('222', '2026-11-20', 2)],
+    );
+
+    const presence = await service.shelfPresence(PRIMARY);
+
+    expect(presence.pagesRead).toBe(1);
+    expect(presence.onPages).toBe(1);
+    expect(presence.pages[0]).toMatchObject({
+      capturedOn: '2026-11-20',
+      shelfSize: 5,
+      position: 2,
+    });
+  });
+
+  it('answers an empty page list without asking the shelf tables', async () => {
     const { prisma, service } = build(appStoreApp, []);
 
     const presence = await service.shelfPresence(PRIMARY);
 
     expect(prisma.shelfEntry.findMany).not.toHaveBeenCalled();
+    expect(prisma.shelfRead.findMany).not.toHaveBeenCalled();
     expect(presence).toEqual({
       appId: PRIMARY,
       country: 'us',

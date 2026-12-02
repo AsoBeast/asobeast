@@ -26,6 +26,7 @@ const SHELF: NormalizedShelf = {
 type Tx = {
   $executeRaw: jest.Mock;
   shelfEntry: { deleteMany: jest.Mock; createMany: jest.Mock };
+  shelfRead: { upsert: jest.Mock };
 };
 
 const build = () => {
@@ -34,6 +35,9 @@ const build = () => {
     shelfEntry: {
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       createMany: jest.fn().mockResolvedValue({ count: 3 }),
+    },
+    shelfRead: {
+      upsert: jest.fn().mockResolvedValue({}),
     },
   };
   const recorder = new ShelfRecorder();
@@ -51,11 +55,30 @@ const build = () => {
 };
 
 describe('ShelfRecorder', () => {
-  it('writes the shelf rows in order with one based positions', async () => {
+  it('writes the read row and the shelf rows in order with one based positions', async () => {
     const { record, tx } = build();
 
     await expect(record(SHELF)).resolves.toBe(3);
 
+    expect(tx.shelfRead.upsert).toHaveBeenCalledWith({
+      where: {
+        store_hostStoreAppId_country_date: {
+          store: Store.APP_STORE,
+          hostStoreAppId: '1094591345',
+          country: 'us',
+          date: new Date('2026-11-06T00:00:00.000Z'),
+        },
+      },
+      create: {
+        store: Store.APP_STORE,
+        hostStoreAppId: '1094591345',
+        country: 'us',
+        date: new Date('2026-11-06T00:00:00.000Z'),
+        size: 3,
+        capturedAt: CAPTURED_AT,
+      },
+      update: { size: 3, capturedAt: CAPTURED_AT },
+    });
     const [rows] = tx.shelfEntry.createMany.mock.calls[0] as [
       { data: Record<string, unknown>[] },
     ];
@@ -86,7 +109,7 @@ describe('ShelfRecorder', () => {
     });
   });
 
-  it('replaces the rows of the same host, country and day', async () => {
+  it('replaces the rows and the read of the same host, country and day', async () => {
     const { record, tx } = build();
 
     await record(SHELF);
@@ -99,6 +122,10 @@ describe('ShelfRecorder', () => {
         date: new Date('2026-11-06T00:00:00.000Z'),
       },
     });
+    const [upsert] = tx.shelfRead.upsert.mock.calls[0] as [
+      { update: Record<string, unknown> },
+    ];
+    expect(upsert.update).toEqual({ size: 3, capturedAt: CAPTURED_AT });
   });
 
   it('takes the page level advisory lock before it deletes', async () => {
@@ -118,15 +145,25 @@ describe('ShelfRecorder', () => {
       tx.shelfEntry.deleteMany.mock.invocationCallOrder[0],
     );
     expect(tx.shelfEntry.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.shelfRead.upsert.mock.invocationCallOrder[0],
+    );
+    expect(tx.shelfRead.upsert.mock.invocationCallOrder[0]).toBeLessThan(
       tx.shelfEntry.createMany.mock.invocationCallOrder[0],
     );
   });
 
-  it('writes nothing and answers zero for an empty shelf', async () => {
+  it('writes a read of size zero and no rows for an empty shelf', async () => {
     const { record, tx } = build();
 
     await expect(record({ shelf: 'similarItems', items: [] })).resolves.toBe(0);
 
+    const [emptyUpsert] = tx.shelfRead.upsert.mock.calls[0] as [
+      { create: Record<string, unknown> },
+    ];
+    expect(emptyUpsert.create).toMatchObject({
+      size: 0,
+      capturedAt: CAPTURED_AT,
+    });
     expect(tx.shelfEntry.createMany).not.toHaveBeenCalled();
     expect(tx.shelfEntry.deleteMany).toHaveBeenCalledTimes(1);
   });
@@ -138,6 +175,7 @@ describe('ShelfRecorder', () => {
 
     expect(tx.$executeRaw).not.toHaveBeenCalled();
     expect(tx.shelfEntry.deleteMany).not.toHaveBeenCalled();
+    expect(tx.shelfRead.upsert).not.toHaveBeenCalled();
     expect(tx.shelfEntry.createMany).not.toHaveBeenCalled();
   });
 
@@ -150,6 +188,7 @@ describe('ShelfRecorder', () => {
 
     expect(tx.$executeRaw).not.toHaveBeenCalled();
     expect(tx.shelfEntry.deleteMany).not.toHaveBeenCalled();
+    expect(tx.shelfRead.upsert).not.toHaveBeenCalled();
     expect(tx.shelfEntry.createMany).not.toHaveBeenCalled();
   });
 });

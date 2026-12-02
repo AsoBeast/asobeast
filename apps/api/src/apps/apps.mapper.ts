@@ -252,9 +252,6 @@ export function toSnapshotData(
     version: normalized.version,
     releasedAt: normalized.releasedAt,
     storeUpdatedAt: normalized.storeUpdatedAt,
-    ...(normalized.similarShelf !== undefined
-      ? { shelfItemCount: normalized.similarShelf.items.length }
-      : {}),
     raw: rawWithUnreadSubtitle(normalized),
     ...(starCounts ? { ratingHistogram: starCounts } : {}),
   };

@@ -2,6 +2,7 @@ import { execSync } from 'child_process';
 import { join } from 'path';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { PrismaClient, Store } from '@prisma/client';
 import { ShelfPresence } from '@asobeast/shared';
 import { App } from 'supertest/types';
@@ -15,6 +16,11 @@ import { testDb } from './helpers/test-db';
 import { ownerAgent, useCookies } from './helpers/session';
 import { obliterateQueues, settleBootRegistration } from './obliterate-queues';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
+import { CrossTenantAccess } from '../src/common/tenancy/cross-tenant-access';
+import { WorkspaceContext } from '../src/common/tenancy/workspace-context';
+import { Env } from '../src/config/env';
+import { RetentionService } from '../src/jobs/retention.service';
+import { PrismaService } from '../src/prisma/prisma.service';
 
 const D0 = addDays(utcToday(), -1);
 const D0_KEY = toDateKey(D0);
@@ -54,7 +60,7 @@ describe('CompetitorsController shelf presence (e2e)', () => {
 
   beforeEach(async () => {
     await prisma.$executeRawUnsafe(
-      'TRUNCATE TABLE "App", "Keyword", "ShelfEntry" RESTART IDENTITY CASCADE',
+      'TRUNCATE TABLE "App", "Keyword", "ShelfEntry", "ShelfRead" RESTART IDENTITY CASCADE',
     );
   });
 
@@ -87,32 +93,31 @@ describe('CompetitorsController shelf presence (e2e)', () => {
       },
     });
 
-  const seedHome = (
-    appId: string,
-    capturedAt: Date,
-    shelfItemCount: number | null,
+  const seedRead = (
+    hostStoreAppId: string,
+    date: Date,
+    size: number,
+    country = 'us',
   ) =>
-    prisma.appSnapshot.create({
+    prisma.shelfRead.create({
       data: {
-        appId,
-        title: 'Rival listing',
-        description: 'desc',
-        raw: {},
-        capturedAt,
-        shelfItemCount,
+        store: Store.APP_STORE,
+        hostStoreAppId,
+        country,
+        date: at(date, '00:00:00.000Z'),
+        size,
+        capturedAt: at(date, '12:00:00.000Z'),
       },
     });
 
-  const seedMarket = (appId: string, country: string, capturedAt: Date) =>
+  const seedHome = (appId: string, capturedAt: Date) =>
     prisma.appSnapshot.create({
       data: {
         appId,
         title: 'Rival listing',
         description: 'desc',
         raw: {},
-        country,
         capturedAt,
-        shelfItemCount: 9,
       },
     });
 
@@ -120,7 +125,7 @@ describe('CompetitorsController shelf presence (e2e)', () => {
     hostStoreAppId: string,
     date: Date,
     position: number,
-    listedStoreAppId = '111',
+    options: { listedStoreAppId?: string; capturedAt?: Date } = {},
   ) =>
     prisma.shelfEntry.create({
       data: {
@@ -130,33 +135,33 @@ describe('CompetitorsController shelf presence (e2e)', () => {
         date: at(date, '00:00:00.000Z'),
         position,
         shelf: 'similarItems',
-        listedStoreAppId,
+        listedStoreAppId: options.listedStoreAppId ?? '111',
         title: 'Habit Tracker',
         developer: 'Habit Ltd',
         iconUrl: 'https://example.com/icon.png',
-        capturedAt: at(date, '12:00:00.000Z'),
+        capturedAt: options.capturedAt ?? at(date, '12:00:00.000Z'),
       },
     });
 
   const seed = async (): Promise<string> => {
     const primary = await seedApp('111', 'Habit Tracker');
-    const listsYou = await seedApp('222', 'Alpha Lists', {
+    await seedApp('222', 'Alpha Lists', {
       isCompetitor: true,
       primaryAppId: primary.id,
     });
-    const emptyShelf = await seedApp('333', 'Beta Empty', {
+    await seedApp('333', 'Beta Empty', {
       isCompetitor: true,
       primaryAppId: primary.id,
     });
-    const unread = await seedApp('444', 'Gamma Unread', {
+    await seedApp('444', 'Gamma Unread', {
       isCompetitor: true,
       primaryAppId: primary.id,
     });
-    const droppedYou = await seedApp('555', 'Delta Gone', {
+    await seedApp('555', 'Delta Gone', {
       isCompetitor: true,
       primaryAppId: primary.id,
     });
-    const newerMarket = await seedApp('666', 'Eps Market', {
+    await seedApp('666', 'Eps Market', {
       isCompetitor: true,
       primaryAppId: primary.id,
     });
@@ -171,14 +176,13 @@ describe('CompetitorsController shelf presence (e2e)', () => {
       primaryAppId: primary.id,
     });
 
-    await seedHome(listsYou.id, at(D0, '12:00:00.000Z'), 3);
-    await seedHome(emptyShelf.id, at(D0, '12:00:00.000Z'), 0);
-    await seedHome(unread.id, at(D0, '12:00:00.000Z'), null);
-    await seedHome(droppedYou.id, at(D0, '12:00:00.000Z'), 1);
-    await seedHome(newerMarket.id, at(addDays(D0, -1), '12:00:00.000Z'), 2);
-    await seedMarket(newerMarket.id, 'gb', at(D0, '13:00:00.000Z'));
+    await seedRead('222', D0, 3);
+    await seedRead('333', D0, 0);
+    await seedRead('555', D0, 1);
+    await seedRead('666', addDays(D0, -1), 2);
+    await seedRead('666', D0, 9, 'gb');
 
-    await seedShelfRow('222', D0, 1, '999');
+    await seedShelfRow('222', D0, 1, { listedStoreAppId: '999' });
     await seedShelfRow('222', D0, 2);
     await seedShelfRow('555', addDays(D0, -7), 1);
     await seedShelfRow('666', addDays(D0, -1), 1);
@@ -288,11 +292,11 @@ describe('CompetitorsController shelf presence (e2e)', () => {
 
   it('keys the report on the UTC day of the home capture', async () => {
     const primary = await seedApp('111', 'Habit Tracker');
-    const listsYou = await seedApp('222', 'Alpha Lists', {
+    await seedApp('222', 'Alpha Lists', {
       isCompetitor: true,
       primaryAppId: primary.id,
     });
-    await seedHome(listsYou.id, at(utcToday(), '23:59:00.000Z'), 1);
+    await seedRead('222', utcToday(), 1);
     await seedShelfRow('222', utcToday(), 1);
 
     const response = await api
@@ -315,11 +319,11 @@ describe('CompetitorsController shelf presence (e2e)', () => {
 
   it('spans the first and the last day a page listed the app across a gap', async () => {
     const primary = await seedApp('111', 'Habit Tracker');
-    const returnsYou = await seedApp('222', 'Alpha Returns', {
+    await seedApp('222', 'Alpha Returns', {
       isCompetitor: true,
       primaryAppId: primary.id,
     });
-    await seedHome(returnsYou.id, at(D0, '12:00:00.000Z'), 2);
+    await seedRead('222', D0, 2);
     await seedShelfRow('222', addDays(D0, -10), 4);
     await seedShelfRow('222', D0, 1);
 
@@ -339,5 +343,150 @@ describe('CompetitorsController shelf presence (e2e)', () => {
         },
       ],
     });
+  });
+
+  it('a page whose latest capture could not read the list is not read though an older read exists', async () => {
+    const primary = await seedApp('111', 'Habit Tracker');
+    const stale = await seedApp('222', 'Alpha Stale', {
+      isCompetitor: true,
+      primaryAppId: primary.id,
+    });
+    const oldDay = addDays(D0, -2);
+    await seedRead('222', oldDay, 2);
+    await seedShelfRow('222', oldDay, 1);
+    await seedHome(stale.id, at(D0, '12:00:00.000Z'));
+
+    const before = await api
+      .get(`/apps/${primary.id}/competitors/shelf-presence`)
+      .expect(200);
+
+    const staleReport = before.body as ShelfPresence;
+    expect(staleReport.pagesRead).toBe(0);
+    expect(staleReport.pages).toHaveLength(1);
+    expect(staleReport.pages[0]).toMatchObject({
+      storeAppId: '222',
+      capturedOn: null,
+      shelfSize: null,
+      position: null,
+      firstSeenOn: toDateKey(oldDay),
+      lastSeenOn: toDateKey(oldDay),
+    });
+
+    await seedRead('222', D0, 1);
+    await seedShelfRow('222', D0, 1);
+
+    const after = await api
+      .get(`/apps/${primary.id}/competitors/shelf-presence`)
+      .expect(200);
+
+    const fresh = after.body as ShelfPresence;
+    expect(fresh.pagesRead).toBe(1);
+    expect(fresh.pages[0]).toMatchObject({
+      storeAppId: '222',
+      capturedOn: D0_KEY,
+      shelfSize: 1,
+      position: 1,
+    });
+  });
+
+  it('never pairs the place of a later capture with the size of an earlier one on the same day', async () => {
+    const primary = await seedApp('111', 'Habit Tracker');
+    await seedApp('222', 'Alpha Lists', {
+      isCompetitor: true,
+      primaryAppId: primary.id,
+    });
+    await seedRead('222', D0, 2);
+    await seedShelfRow('222', D0, 1, { capturedAt: at(D0, '08:00:00.000Z') });
+    await prisma.shelfRead.update({
+      where: {
+        store_hostStoreAppId_country_date: {
+          store: Store.APP_STORE,
+          hostStoreAppId: '222',
+          country: 'us',
+          date: at(D0, '00:00:00.000Z'),
+        },
+      },
+      data: { size: 10, capturedAt: at(D0, '16:00:00.000Z') },
+    });
+    await seedShelfRow('222', D0, 10, { capturedAt: at(D0, '16:00:00.000Z') });
+
+    const response = await api
+      .get(`/apps/${primary.id}/competitors/shelf-presence`)
+      .expect(200);
+
+    const presence = response.body as ShelfPresence;
+    expect(presence.pages).toHaveLength(1);
+    expect(presence.pages[0]).toMatchObject({
+      storeAppId: '222',
+      capturedOn: D0_KEY,
+      shelfSize: 10,
+      position: 10,
+    });
+    expect(presence.onPages).toBe(1);
+  });
+
+  it('shows a page whose read was pruned as not read and counts it nowhere', async () => {
+    const primary = await seedApp('111', 'Habit Tracker');
+    await seedApp('222', 'Alpha Lists', {
+      isCompetitor: true,
+      primaryAppId: primary.id,
+    });
+    await seedApp('888', 'Theta Ancient', {
+      isCompetitor: true,
+      primaryAppId: primary.id,
+    });
+    await seedRead('222', D0, 1);
+    await seedShelfRow('222', D0, 1, '111');
+    const oldDay = addDays(utcToday(), -400);
+    await seedRead('888', oldDay, 2);
+    await seedShelfRow('888', oldDay, 1, '111');
+
+    const values: Partial<Record<keyof Env, number>> = {
+      RETENTION_RANKINGS_DAYS: 365,
+      RETENTION_SERP_DAYS: 90,
+      RETENTION_SERP_DEEP_DAYS: 30,
+      RETENTION_SHELF_DAYS: 365,
+      RETENTION_SNAPSHOTS_DAYS: 0,
+      RETENTION_CATEGORY_RANKS_DAYS: 365,
+      RETENTION_CHARTS_DAYS: 365,
+      RETENTION_CHANGE_EVENTS_DAYS: 0,
+      RETENTION_DELIVERIES_DAYS: 30,
+      RETENTION_AUDIT_SCORES_DAYS: 0,
+      RETENTION_ALERT_EVENTS_DAYS: 30,
+      RETENTION_ACTIONS_DAYS: 180,
+      RETENTION_BILLING_EVENTS_DAYS: 90,
+      RETENTION_KEYWORD_INSPECTIONS_DAYS: 180,
+      RETENTION_AI_CALLS_DAYS: 400,
+      RETENTION_STORE_REPORTS_DAYS: 35,
+    };
+    const config = {
+      get: (key: keyof Env) => values[key],
+    } as unknown as ConfigService<Env, true>;
+    const retention = new RetentionService(
+      config,
+      app.get(PrismaService),
+      new CrossTenantAccess(new WorkspaceContext()),
+    );
+    await retention.prune();
+
+    expect(
+      await prisma.shelfRead.count({ where: { hostStoreAppId: '888' } }),
+    ).toBe(0);
+    expect(
+      await prisma.shelfEntry.count({ where: { hostStoreAppId: '888' } }),
+    ).toBe(0);
+
+    const response = await api
+      .get(`/apps/${primary.id}/competitors/shelf-presence`)
+      .expect(200);
+
+    const presence = response.body as ShelfPresence;
+    expect(presence.pagesRead).toBe(1);
+    expect(
+      presence.pages.find((page) => page.storeAppId === '888'),
+    ).toMatchObject({ capturedOn: null, shelfSize: null, position: null });
+    expect(
+      presence.pages.find((page) => page.storeAppId === '222'),
+    ).toMatchObject({ capturedOn: D0_KEY, shelfSize: 1, position: 1 });
   });
 });
