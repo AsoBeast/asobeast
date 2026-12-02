@@ -1,3 +1,5 @@
+import type { AppAnnotationItem } from './annotations';
+import type { ChangeEventItem } from './changes';
 import type { KeywordDiscoveryCount } from './keyword-discoveries';
 
 export interface VisibilitySummary {
@@ -103,4 +105,41 @@ export interface RankDistributionPoint {
 
 export interface RankDistributionHistory {
   points: RankDistributionPoint[];
+}
+
+export interface ComparedKeyword {
+  keywordId: string;
+  text: string;
+  country: string;
+  from: number | null;
+  fromDepth: number | null;
+  fromResultCount?: number | null;
+  to: number | null;
+  toDepth: number;
+  toResultCount?: number | null;
+  isNew: boolean;
+}
+
+export interface RankingsComparisonSide {
+  requested: string;
+  day: string | null;
+  distribution: RankDistribution;
+  ranked: number;
+  visibility: number;
+  averagePosition: number | null;
+  keywords: number;
+  unchecked: number;
+}
+
+export interface RankingsComparison {
+  from: RankingsComparisonSide;
+  to: RankingsComparisonSide;
+  newKeywords: number;
+  enteredTopTen: ComparedKeyword[];
+  leftTopTen: ComparedKeyword[];
+  newlyRanked: ComparedKeyword[];
+  noLongerRanked: ComparedKeyword[];
+  changes: ChangeEventItem[];
+  annotations: AppAnnotationItem[];
+  checkDays: string[];
 }

@@ -244,6 +244,10 @@ const BY_ID = [
       `/apps/${w.appleAppId}/rank-distribution-history`,
   },
   {
+    name: 'GET /apps/:id/rankings/compare',
+    path: (w: IsolationWorkspace) => `/apps/${w.appleAppId}/rankings/compare`,
+  },
+  {
     name: 'GET /apps/:id/serp-movers',
     path: (w: IsolationWorkspace) => `/apps/${w.appleAppId}/serp-movers`,
   },
