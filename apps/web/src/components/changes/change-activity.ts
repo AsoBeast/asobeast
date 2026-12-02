@@ -7,14 +7,15 @@ import { formatDayMonth } from "@/lib/format";
 import { dayBefore } from "@/lib/utc-day";
 import {
   attributeFields,
-  CHANGE_KIND_LABELS,
   CHANGE_KINDS,
   changedFieldWords,
-  fieldPhrase,
   changeKind,
   dayOf,
+  fieldPhrase,
+  namesFields,
   type ChangeKind,
 } from "./change-fields";
+
 const DAILY_MARKS_UP_TO_DAYS = 90;
 const WEEK = 7;
 
@@ -124,14 +125,6 @@ export function activityLanes(
     );
 }
 
-const ANNOUNCED_KINDS: readonly ChangeKind[] = ["release", "price"];
-
-function markNotices(kinds: readonly ChangeKind[]): string[] {
-  return ANNOUNCED_KINDS.filter((kind) => kinds.includes(kind)).map(
-    (kind) => CHANGE_KIND_LABELS[kind],
-  );
-}
-
 export function markColumns(kinds: readonly ChangeKind[]): ChangeKind[][] {
   const columns: ChangeKind[][] = [];
   for (let index = 0; index < kinds.length; index += 3) {
@@ -145,22 +138,30 @@ export function markLabel(lane: Lane, mark: LaneMark): string {
     mark.from === mark.day
       ? formatDayMonth(mark.day)
       : `${formatDayMonth(mark.from)} to ${formatDayMonth(mark.day)}`;
-  const notices = markNotices(mark.kinds);
-  const prefix = notices.length > 0 ? `${notices.join(", ")} · ` : "";
-  return `${when}: ${prefix}${changeSubject(lane, mark.fields)}`;
+  return `${when}: ${changeSubject(lane, mark.fields)}`;
+}
+
+function subjectClause(actor: string, fields: readonly ChangeField[]): string {
+  const base = `${actor} changed ${fieldPhrase(fields, "the")}`;
+  if (namesFields(fields)) return base;
+  const notable: string[] = [];
+  if (fields.includes("version")) notable.push("version");
+  if (fields.includes("price")) notable.push("price");
+  if (notable.length === 0) return base;
+  return `${base}, including the ${notable.join(" and ")}`;
 }
 
 function changeSubject(lane: Lane, fields: readonly ChangeField[]): string {
   if (!lane.own) {
-    return `${lane.appName} changed ${fieldPhrase(fields, "the")}`;
+    return subjectClause(lane.appName, fields);
   }
   const { yours, storeDecided } = attributeFields(fields);
   const parts: string[] = [];
   if (yours.length > 0) {
-    parts.push(`you changed ${fieldPhrase(yours, "the")}`);
+    parts.push(subjectClause("you", yours));
   }
   if (storeDecided.length > 0) {
-    parts.push(`the store changed ${fieldPhrase(storeDecided, "the")}`);
+    parts.push(subjectClause("the store", storeDecided));
   }
   return parts.join("; ");
 }
