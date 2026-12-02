@@ -9,6 +9,7 @@ import {
   NO_APPS_COOKIE,
   SERP_SNAPSHOTS,
   STALE_CAPTURE_COOKIE,
+  utcDaysAgo,
 } from "./fixtures.mts";
 import { seedCookies } from "./routes.mts";
 import {
@@ -742,7 +743,7 @@ test("says the store lists no apps when the newest check listed none", async ({
   await expect(sheet.getByText("Not in the top 200")).toHaveCount(0);
 });
 
-test("an older captured day beside a newer check claims no position", async ({
+test("an older captured day beside a newer check names that check and claims no position", async ({
   page,
   context,
 }) => {
@@ -755,7 +756,15 @@ test("an older captured day beside a newer check claims no position", async ({
   const sheet = serpSheet(page);
   await expect(sheet.getByText("Productivity App").first()).toBeVisible();
   await expect(
-    sheet.getByText("The store lists no apps for this search"),
+    sheet.getByText(
+      `The store lists no apps for this search on ${formatDay(utcDaysAgo(0))}. The results below are from ${formatDay(utcDaysAgo(3))}.`,
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    sheet.getByText("The store lists no apps for this search", {
+      exact: true,
+    }),
   ).toHaveCount(0);
   await expect(sheet.getByText("Not in the top 200")).toHaveCount(0);
 });
