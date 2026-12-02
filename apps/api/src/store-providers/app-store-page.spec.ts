@@ -543,6 +543,12 @@ describe('parseSimilarItems', () => {
     expect(items).toEqual([]);
   });
 
+  it('answers no similar items when the shelf carries no item array', () => {
+    const items = parseSimilarItems(pageOf({ similarItems: 'closed' }));
+
+    expect(items).toEqual([]);
+  });
+
   it('skips a similar item without an id or a title and keeps absent fields null', () => {
     const items = parseSimilarItems(
       pageOf({

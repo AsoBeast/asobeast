@@ -63,7 +63,11 @@ export function parseAppStorePageDocument(
 }
 
 export function parseSimilarItems(html: string): PageSimilarItem[] {
-  return parseSimilarItemsDocument(cheerio.load(html));
+  const shelves = shelfMappingOf(cheerio.load(html));
+  const primary = similarLockupsOf(shelves[SIMILAR_SHELF_KEY]);
+  return primary.length > 0
+    ? primary
+    : similarLockupsOf(shelves[SIMILAR_DOWNLOADING_SHELF_KEY]);
 }
 
 export type SimilarShelfRead =
@@ -100,13 +104,6 @@ function readableShelfOf(shelf: unknown): PageSimilarItem[] | null | undefined {
     return undefined;
   }
   return hasItemArray(shelf) ? similarLockupsOf(shelf) : null;
-}
-
-export function parseSimilarItemsDocument(
-  document: cheerio.CheerioAPI,
-): PageSimilarItem[] {
-  const shelf = readSimilarShelfDocument(document);
-  return shelf.kind === 'read' ? shelf.items : [];
 }
 
 function shelfMappingOf(document: cheerio.CheerioAPI): Record<string, unknown> {
