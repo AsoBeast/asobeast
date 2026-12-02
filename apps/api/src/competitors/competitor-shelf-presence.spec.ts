@@ -350,6 +350,34 @@ describe('CompetitorShelfPresenceService', () => {
     expect(prisma.shelfRead.findMany).not.toHaveBeenCalled();
   });
 
+  it('counts a place and a size of the same capture when a same-day recapture commits between the shelf queries', async () => {
+    const day = '2026-11-20';
+    const { service, store } = buildStore(
+      appStoreApp,
+      [
+        competitor('page-1', '222', 'Alpha', [
+          homeCapture('2026-11-20T12:00:00.000Z'),
+        ]),
+      ],
+      [read('222', day, 10)],
+      [row('222', day, 10)],
+    );
+    store.afterRows = () => {
+      const replaced = store.reads[0];
+      replaced.size = 2;
+      replaced.capturedAt = new Date('2026-11-20T12:01:00.000Z');
+      store.rows = [row('222', day, 2)];
+    };
+
+    const presence = await service.shelfPresence(PRIMARY);
+
+    expect(presence.pages[0]).toMatchObject({
+      capturedOn: day,
+      position: 10,
+      shelfSize: 10,
+    });
+  });
+
   it('leaves a page unread when a home capture that stores no read commits before the transaction', async () => {
     const day = '2026-11-20';
     const { service, store } = buildStore(
