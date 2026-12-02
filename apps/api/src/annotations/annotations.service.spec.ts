@@ -152,6 +152,47 @@ describe('AnnotationsService', () => {
     );
   });
 
+  describe('between', () => {
+    const FROM = new Date('2026-10-01T00:00:00.000Z');
+    const TO = new Date('2026-10-31T00:00:00.000Z');
+
+    it('answers the annotations dated in the range, oldest first', async () => {
+      const { service, prisma } = build();
+
+      const items = await service.between('app_1', FROM, TO);
+
+      expect(prisma.appAnnotation.findMany).toHaveBeenCalledWith({
+        where: { appId: 'app_1', date: { gte: FROM, lte: TO } },
+        orderBy: [{ date: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      });
+      expect(items.map((item) => item.id)).toEqual(['ann_1']);
+    });
+
+    it('keeps every market and the market asked for', async () => {
+      const { service, prisma } = build();
+
+      await service.between('app_1', FROM, TO, 'de');
+
+      expect(prisma.appAnnotation.findMany).toHaveBeenCalledWith({
+        where: {
+          appId: 'app_1',
+          date: { gte: FROM, lte: TO },
+          OR: [{ market: null }, { market: 'de' }],
+        },
+        orderBy: [{ date: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      });
+    });
+
+    it('answers 404 for an unknown app', async () => {
+      const { service, prisma } = build(null);
+
+      await expect(service.between('app_1', FROM, TO)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(prisma.appAnnotation.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   it('removes an annotation of this app', async () => {
     const { service, prisma } = build();
 
