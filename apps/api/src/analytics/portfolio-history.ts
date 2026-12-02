@@ -178,9 +178,9 @@ function dayFigures(
     }
     const before = latest === day ? member.before.get(day) : undefined;
     for (const check of member.checks) {
-      const checkDay = checkDayOf(check, member, latest);
-      const position = check.positions.get(checkDay) ?? null;
-      keywords.push({ traffic: check.traffic.get(checkDay) ?? null, position });
+      const position =
+        check.positions.get(checkDayOf(check, member, latest)) ?? null;
+      keywords.push({ traffic: check.traffic.get(latest) ?? null, position });
       if (position !== null && position <= TOP_TEN) {
         totals.top10 += 1;
       }

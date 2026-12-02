@@ -6,6 +6,7 @@ import {
   toDateKey,
   TrackedRow,
   visibilityPoints,
+  windowVisibility,
 } from './analytics.support';
 import { keywordsNow } from './baseline';
 
@@ -24,6 +25,7 @@ const row = (
   keywordId: string,
   traffic: number,
   checks: Ranking[],
+  scoredOn = DAY_09,
 ): TrackedRow => ({
   keywordId,
   source: 'MANUAL',
@@ -31,7 +33,7 @@ const row = (
   keyword: {
     text: keywordId,
     country: 'us',
-    metrics: [{ traffic, difficulty: 10, date: DAY_09 }],
+    metrics: [{ traffic, difficulty: 10, date: scoredOn }],
     rankings: [...checks].sort((a, b) => b.date.getTime() - a.date.getTime()),
   },
 });
@@ -92,6 +94,38 @@ describe('visibilityPoints', () => {
       ]),
     );
   });
+});
+
+describe('the newest day while the daily run is in flight', () => {
+  const scoredToday: Array<[id: string, traffic: number, position: number]> = [
+    ['a', 60, 1],
+    ['b', 20, 4],
+    ['c', 5, 40],
+  ];
+  const checkedToday = (count: number): TrackedRow[] =>
+    scoredToday.map(([id, traffic, position], index) =>
+      row(
+        id,
+        traffic,
+        index < count
+          ? [check(position, DAY_12), check(position, DAY_13)]
+          : [check(position, DAY_12)],
+        DAY_13,
+      ),
+    );
+  const settled = visibility(
+    scoredToday.map(([, traffic, position]) => ({ traffic, position })),
+  );
+
+  it.each([1, 2, 3])(
+    'holds visibility still with %i keywords checked when no position moved',
+    (count) => {
+      const rows = checkedToday(count);
+
+      expect(windowVisibility(rows, DAY_13).current).toBe(settled);
+      expect(visibilityPoints(rows, DAY_13).at(-1)?.visibility).toBe(settled);
+    },
+  );
 });
 
 describe('visibilityPoints over a long history', () => {
