@@ -68,6 +68,7 @@ function FolderRow({
           <Input
             size-variant="sm"
             value={editingName}
+            maxLength={100}
             onChange={(e) => onEditingNameChange(e.target.value)}
             aria-label="Folder name"
             autoFocus
@@ -253,8 +254,17 @@ export function ManageFoldersDialog({
     deleteMutation.mutate(id);
   }
 
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen) {
+      editSessionRef.current += 1;
+      setEditingId(null);
+      setEditingName("");
+    }
+    onOpenChange(nextOpen);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         className="sm:max-w-[425px]"
         onCloseAutoFocus={returnFocusTo(returnFocus)}
@@ -272,7 +282,9 @@ export function ManageFoldersDialog({
             ref={createInputRef}
             placeholder="New folder name"
             value={newFolderName}
+            maxLength={100}
             onChange={(e) => setNewFolderName(e.target.value)}
+            readOnly={createMutation.isPending}
             aria-disabled={createMutation.isPending || undefined}
             className="flex-1"
           />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useQueryStates } from "nuqs";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Folder, FolderCog, LayoutGrid, Rows3 } from "lucide-react";
@@ -44,6 +44,7 @@ export function AppsToolbar({ columns }: { columns: ReactNode }) {
   const { data } = useSuspenseQuery(portfolioOptions);
   const { data: folders = [] } = useQuery(appFoldersOptions);
   const [manageOpen, setManageOpen] = useState(false);
+  const folderTriggerRef = useRef<HTMLButtonElement>(null);
   const [{ q, sort, view, store, folder }, setList] =
     useQueryStates(appListParsers);
   const counts = STORES.map((each) => ({
@@ -97,6 +98,7 @@ export function AppsToolbar({ columns }: { columns: ReactNode }) {
         }}
       >
         <SelectTrigger
+          ref={folderTriggerRef}
           size="sm"
           aria-label={`Folder: ${folderLabel}`}
           className="h-8"
@@ -127,7 +129,11 @@ export function AppsToolbar({ columns }: { columns: ReactNode }) {
           </SelectItem>
         </SelectContent>
       </Select>
-      <ManageFoldersDialog open={manageOpen} onOpenChange={setManageOpen} />
+      <ManageFoldersDialog
+        open={manageOpen}
+        onOpenChange={setManageOpen}
+        returnFocus={folderTriggerRef}
+      />
       <VisibilityHelp />
       {data.apps.length > SEARCH_MIN_APPS || q !== "" ? (
         <SearchInput
