@@ -41,11 +41,14 @@ describe('App folders (e2e)', () => {
   });
 
   afterAll(async () => {
-    await prisma.appFolder.deleteMany({});
-    await prisma.app.deleteMany({});
-    await prisma.$disconnect();
-    await obliterateQueues(app);
-    await app.close();
+    try {
+      await prisma.app.deleteMany({});
+      await prisma.appFolder.deleteMany({});
+    } finally {
+      await prisma.$disconnect();
+      await obliterateQueues(app);
+      await app.close();
+    }
   });
 
   it('performs CRUD operations on folders', async () => {
