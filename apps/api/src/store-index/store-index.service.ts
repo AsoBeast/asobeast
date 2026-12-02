@@ -110,11 +110,12 @@ export class StoreIndexService {
     for (const market of markets) {
       const rows = await this.scoreMarket(market);
       if (rows.length === 0) continue;
-      await this.prisma.storeIndexDay.createMany({
+      const { count } = await this.prisma.storeIndexDay.createMany({
         data: rows,
         skipDuplicates: true,
       });
-      run.rows += rows.length;
+      if (count === 0) continue;
+      run.rows += count;
       run.scored += rows.filter((row) => row.value !== null).length;
     }
     return run;

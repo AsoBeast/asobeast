@@ -376,6 +376,17 @@ describe('store index (e2e)', () => {
     expect(await rowOn('2026-12-10')).toBeUndefined();
   });
 
+  it('counts only the rows it stored when two runs race', async () => {
+    await seedOctoberEpochs();
+    await seedDays(PLAY_US, fortyDays, calm);
+
+    const runs = await Promise.all([run(), run()]);
+
+    expect(await rowsOf()).toHaveLength(7);
+    expect(runs.reduce((sum, { rows }) => sum + rows, 0)).toBe(7);
+    expect(runs.reduce((sum, { scored }) => sum + scored, 0)).toBe(7);
+  });
+
   it('scores at most the last seven days', async () => {
     await seedOctoberEpochs();
     await seedDays(
