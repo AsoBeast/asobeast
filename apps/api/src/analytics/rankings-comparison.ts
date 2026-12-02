@@ -16,7 +16,7 @@ import { CheckedPosition, CheckPair, checkPairs } from './check-pairs';
 import { addDays, isSameDay, Ranking, toDateKey } from './days';
 import { rankDistributionOf } from './rank-distribution';
 
-export const TOP_TEN = 10;
+const TOP_TEN = 10;
 
 export interface ComparisonInput {
   fromRows: TrackedRow[];
