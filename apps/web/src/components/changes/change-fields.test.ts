@@ -81,12 +81,13 @@ describe("ownerCounts", () => {
 });
 
 describe("changeKind", () => {
-  it("sorts every field into text, visuals, release or store", () => {
+  it("sorts every field into text, visuals, release, price or store", () => {
     expect(changeKind("summary")).toBe("text");
     expect(changeKind("screenshotCaptions")).toBe("visuals");
     expect(changeKind("icon")).toBe("visuals");
+    expect(changeKind("version")).toBe("release");
     expect(changeKind("whatsNew")).toBe("release");
-    expect(changeKind("price")).toBe("release");
+    expect(changeKind("price")).toBe("price");
     expect(changeKind("inAppEvents")).toBe("store");
     expect(changeKind("featuring")).toBe("store");
     expect(changeKind("editorsChoice")).toBe("store");
