@@ -32,6 +32,15 @@ const fixtureOf = (
   similarShelf: shelf,
 });
 
+const COMPETITOR_FIXTURE = fixtureOf(COMPETITOR_ID, 'Streak Master', {
+  shelf: 'similarItemsDownloading',
+  items: [
+    { storeAppId: PRIMARY_ID, title: 'Habit Tracker' },
+    { storeAppId: '4444444444', title: 'Momentum', developer: 'Flow Co' },
+    { storeAppId: '5555555555', title: 'Chain' },
+  ],
+});
+
 const fixtures = new Map<string, NormalizedApp>([
   [
     PRIMARY_ID,
@@ -48,17 +57,7 @@ const fixtures = new Map<string, NormalizedApp>([
       ],
     }),
   ],
-  [
-    COMPETITOR_ID,
-    fixtureOf(COMPETITOR_ID, 'Streak Master', {
-      shelf: 'similarItemsDownloading',
-      items: [
-        { storeAppId: PRIMARY_ID, title: 'Habit Tracker' },
-        { storeAppId: '4444444444', title: 'Momentum', developer: 'Flow Co' },
-        { storeAppId: '5555555555', title: 'Chain' },
-      ],
-    }),
-  ],
+  [COMPETITOR_ID, COMPETITOR_FIXTURE],
   [
     EMPTY_ID,
     fixtureOf(EMPTY_ID, 'Empty Shelf', {
@@ -120,6 +119,7 @@ describe('ShelfEntry capture (e2e)', () => {
   beforeEach(async () => {
     await obliterateQueues(app);
     await pauseQueues(app);
+    fixtures.set(COMPETITOR_ID, COMPETITOR_FIXTURE);
     await prisma.$executeRawUnsafe(
       'TRUNCATE TABLE "App", "Keyword", "ShelfEntry", "ShelfRead" RESTART IDENTITY CASCADE',
     );
@@ -234,17 +234,6 @@ describe('ShelfEntry capture (e2e)', () => {
   });
 
   it('answers a page captured through the real path as read at its latest capture', async () => {
-    fixtures.set(
-      COMPETITOR_ID,
-      fixtureOf(COMPETITOR_ID, 'Streak Master', {
-        shelf: 'similarItemsDownloading',
-        items: [
-          { storeAppId: PRIMARY_ID, title: 'Habit Tracker' },
-          { storeAppId: '4444444444', title: 'Momentum', developer: 'Flow Co' },
-          { storeAppId: '5555555555', title: 'Chain' },
-        ],
-      }),
-    );
     const imported = (
       await api
         .post('/apps')
