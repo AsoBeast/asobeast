@@ -18,7 +18,7 @@ The rows:
 
 The method (`store-index/store-index-method.ts`, named by `STORE_INDEX_METHOD`):
 
-- Per keyword, `rankBiasedDistance` of the deduplicated top 10 (`TOP_TEN_ROWS`) on the day and the day before, persistence 0.9; a list under `MIN_LIST_LENGTH` is not scored. Only the top 10 is read, so capture depth and rank depth never matter.
+- Per keyword, `rankBiasedDistance` of the deduplicated top 10 (`position <= SERP_DEPTH`, the bound of `TOP_TEN_ROWS`, read by `loadTopTens` as one aggregated row per keyword and day) on the day and the day before, persistence 0.9; a list under `MIN_LIST_LENGTH` is not scored. Only the top 10 is read, so capture depth and rank depth never matter.
 - A keyword's baseline is its own distances on the pair days of the previous `BASELINE_DAYS`, at least `MIN_BASELINE_DAYS`; it moved when its distance exceeds its own P90 by `MOVED_MARGIN`. `value` is the percentage that moved; `leadingAppShare` and `valueWithoutLeadingApp` keep one app's own fall from reading as a wave.
 - A pair day that straddles a search source epoch is never scored and never enters a baseline; its row is `'source-change'` with `sourceShift`, the share moved against the old baselines. A keyword with `MIN_BASELINE_DAYS` distances inside the day's epoch uses only those; otherwise it uses its whole window across epochs and the row counts it in `inherited`.
 - A day is otherwise skipped, keeping its counts and raw figures and no index figure, when fewer than `MIN_COVERAGE` of the keywords checked on both earlier days were checked (`'partial'`), or when fewer than `MIN_BASELINED_KEYWORDS` keywords have a baseline (`'thin'`).
