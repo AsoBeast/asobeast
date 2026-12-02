@@ -5,6 +5,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ProxyPoolConfig } from '../store-providers/egress/proxy-pool.config';
 import { SearchEgress, searchSource } from '../store-providers/search-source';
 
+const SEARCH_SOURCE_LOCK = 6_538_207;
+
 export interface SearchSourceEpochRow {
   store: Store;
   source: string;
@@ -33,6 +35,7 @@ export class SearchSourceEpochs implements OnApplicationBootstrap {
   async record(now: Date): Promise<void> {
     const egress = this.egress();
     await this.prisma.withTransaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${SEARCH_SOURCE_LOCK}::bigint)`;
       for (const store of STORES) {
         const source = searchSource(store, egress);
         const newest = await tx.searchSourceEpoch.findFirst({

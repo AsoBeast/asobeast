@@ -18,7 +18,11 @@ const build = (
     ),
   );
   const create = jest.fn().mockResolvedValue(undefined);
-  const tx = { searchSourceEpoch: { findFirst, create } };
+  const executeRaw = jest.fn().mockResolvedValue(1);
+  const tx = {
+    searchSourceEpoch: { findFirst, create },
+    $executeRaw: executeRaw,
+  };
   const prisma = {
     withTransaction: jest.fn((run: (client: typeof tx) => Promise<unknown>) =>
       run(tx),
@@ -30,7 +34,7 @@ const build = (
   );
   const created = () =>
     create.mock.calls.map(([args]: [{ data: unknown }]) => args.data);
-  return { epochs, findFirst, create, created };
+  return { epochs, findFirst, create, created, executeRaw };
 };
 
 describe('SearchSourceEpochs', () => {
@@ -89,6 +93,16 @@ describe('SearchSourceEpochs', () => {
       orderBy: { firstSeenAt: 'desc' },
       select: { source: true },
     });
+  });
+
+  it('serializes the read and the write behind one lock', async () => {
+    const { epochs, executeRaw, findFirst } = build({});
+    await epochs.record(NOW);
+    const [strings] = executeRaw.mock.calls[0] as [TemplateStringsArray];
+    expect(strings.join('?')).toContain('pg_advisory_xact_lock');
+    expect(executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      findFirst.mock.invocationCallOrder[0],
+    );
   });
 
   it('never fails the start', async () => {

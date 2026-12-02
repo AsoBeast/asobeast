@@ -63,6 +63,16 @@ describe('search source epochs (e2e)', () => {
     expect(await prisma.searchSourceEpoch.count()).toBe(2);
   });
 
+  it('records a source once when two starts race', async () => {
+    const epochs = app.get(SearchSourceEpochs);
+    await Promise.all(
+      Array.from({ length: 4 }, (_, index) =>
+        epochs.record(new Date(Date.UTC(2026, 11, 2, 0, 30, index))),
+      ),
+    );
+    expect(await prisma.searchSourceEpoch.count()).toBe(2);
+  });
+
   it('answers every epoch oldest first per store', async () => {
     await prisma.searchSourceEpoch.createMany({
       data: [
