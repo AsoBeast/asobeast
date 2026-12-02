@@ -24,6 +24,7 @@ This file holds what applies everywhere. The detailed rules live in `.claude/rul
 - `.claude/rules/reviews.md`: domain rule 21. Read when you touch reviews, replies or translations.
 - `.claude/rules/store-connect.md`: domain rule 23. Read when you touch store console connections or the funnel.
 - `.claude/rules/checklist.md`: domain rule 27. Read when you touch the workspace checklist.
+- `.claude/rules/shelves.md`: domain rule 28. Read when you touch the You Might Also Like rows or the pages that recommend an app.
 - `.claude/rules/mcp.md`: shared code rule 7 and domain rule 10. Read when you touch either MCP transport or the tool catalog.
 
 ### Frontend rules index
@@ -68,6 +69,7 @@ This file holds what applies everywhere. The detailed rules live in `.claude/rul
 25. A keyword's class comes from one matcher, `classifyKeyword`; only the owner overrides it; a competitor brand is never proposed for the own listing.
 26. Keyword discovery never scores, never writes a position history and never spends keyword room.
 27. The workspace checklist is derived on read; the workspace stores only a goal and a dismissal.
+28. A You Might Also Like row is written only by `ShelfRecorder` from the page its capture already read, never by an extra store request; the read covers tracked pages only.
 
 ## Tech stack
 
@@ -189,6 +191,7 @@ Decompose by responsibility, not by syntactic kind: the target is fewer concepts
 - No OpenAI call and no CDN language download to read screenshot text; no screenshot caption in `uncovered`, the keyword field suggestion or an Action Center rule.
 - No MCP tool that changes data outside `MCP_WRITE_TOOLS`, none listed to a token that is not write scoped, and none that calls a route the web app does not already use.
 - No `KeywordMetric` or `KeywordRanking` written by a discovery check, and no discovery check on a competitor or a delisted app.
+- No `ShelfEntry` written outside `ShelfRecorder`, no store request made for a shelf, and no claim that the pages read cover the whole store.
 - No keyword field editor outside the metadata page, and no keyword field written outside `KeywordFieldWriter`; the keywords page only reports.
 - No market added by guessing availability; suggestions come from declared languages and a market is seeded only by `MarketSeedService`.
 - No chart fetched outside `ChartCaptureService.captureToday`, and no `CategoryRank` written from a provider call.
