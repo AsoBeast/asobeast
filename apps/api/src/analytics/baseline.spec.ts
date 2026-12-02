@@ -135,7 +135,7 @@ describe('currentCheck', () => {
 });
 
 describe('keywordsNow', () => {
-  it('reads a keyword checked the day before with the popularity of that day', () => {
+  it('reads a keyword checked the day before with the popularity of the reference day', () => {
     const pending = row(
       [check(-1, 6)],
       [
@@ -144,7 +144,13 @@ describe('keywordsNow', () => {
       ],
     );
 
-    expect(keywordsNow([pending], T)).toEqual([{ traffic: 40, position: 6 }]);
+    expect(keywordsNow([pending], T)).toEqual([{ traffic: 70, position: 6 }]);
+  });
+
+  it('counts the first score of a keyword checked only the day before', () => {
+    expect(keywordsNow([row([check(-1, 6)], [[70, 0]])], T)).toEqual([
+      { traffic: 70, position: 6 },
+    ]);
   });
 
   it('reads a keyword checked on neither day as not found', () => {

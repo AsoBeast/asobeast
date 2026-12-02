@@ -583,6 +583,42 @@ describe('portfolioHistory', () => {
       });
       expect(history.apps?.[0].points.at(-1)?.top10).toBe(3);
     });
+    it('weights a keyword still waiting for the newest check by its popularity of the newest day', () => {
+      const firstScoredToday = (
+        keywordId: string,
+        traffic: number,
+        checks: Array<[daysAgo: number, position: number | null]>,
+      ): TrackedRow => {
+        const scored = row(keywordId, traffic, checks);
+        return {
+          ...scored,
+          keyword: {
+            ...scored.keyword,
+            metrics: [{ traffic, difficulty: 10, date: TODAY }],
+          },
+        };
+      };
+      const history = portfolioHistory(
+        [
+          app([
+            firstScoredToday('a', 60, [
+              [0, 1],
+              [1, 1],
+            ]),
+            firstScoredToday('b', 5, [[1, 40]]),
+          ]),
+        ],
+        7,
+      );
+      const settled = visibility([
+        { traffic: 60, position: 1 },
+        { traffic: 5, position: 40 },
+      ]);
+
+      expect(history.points.at(-1)?.visibility).toBe(settled);
+      expect(history.apps?.[0].points.at(-1)?.visibility).toBe(settled);
+      expect(history.apps?.[0].change.visibility).toBe(settled);
+    });
   });
 
   describe('apps whose latest checks fall on different days', () => {

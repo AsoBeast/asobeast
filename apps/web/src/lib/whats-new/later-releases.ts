@@ -183,6 +183,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "Steadier actions, reviews and messages",
         text: "An app no longer shows more pushes into the top 10, keywords to prune or review themes than their limit, because an open or snoozed action keeps its place until it closes. New reviews in the languages already read arrive even while a newly added review language cannot be read yet. Error messages in the import and add dialogs are read out by screen readers, Try again keeps keyboard focus on the page, and the delayed run notice no longer pushes the page down after it loads.",
       },
+      {
+        kind: "fixed",
+        title: "Visibility holds still during a run",
+        text: "While the daily run was still checking an app's keywords, visibility could jump well above both yesterday's figure and the one the run ended on, most of all on the first run after an import. A keyword the run had not reached yet counted with its popularity of the day before, or as barely searched when it had no popularity then. Every keyword now counts with its latest popularity, so during a run visibility moves only as positions change.",
+      },
     ],
   },
   {
