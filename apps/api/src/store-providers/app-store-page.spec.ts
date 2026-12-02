@@ -658,4 +658,46 @@ describe('readSimilarShelfDocument', () => {
 
     expect(shelf).toEqual({ shelf: 'similarItems', items: [] });
   });
+
+  it('answers a defined empty shelf when the similar shelf has an empty item array', () => {
+    const shelf = readSimilarShelfDocument(
+      cheerio.load(pageOf({ similarItems: shelfOf([]) })),
+    );
+
+    expect(shelf).toEqual({ shelf: 'similarItems', items: [] });
+  });
+
+  it('refuses a similar shelf that carries no item array', () => {
+    expect(() =>
+      readSimilarShelfDocument(
+        cheerio.load(pageOf({ similarItems: 'closed' })),
+      ),
+    ).toThrow('similar shelf carries no item array');
+  });
+
+  it('names the downloading shelf when the similar shelf carries no item array', () => {
+    const shelf = readSimilarShelfDocument(
+      cheerio.load(
+        pageOf({
+          similarItems: 'closed',
+          similarItemsDownloading: shelfOf([...SIMILAR_SHELF_LOCKUPS]),
+        }),
+      ),
+    );
+
+    expect(shelf.shelf).toBe('similarItemsDownloading');
+    expect(shelf.items.map((item) => item.adamId)).toEqual(
+      SIMILAR_SHELF_ADAM_IDS,
+    );
+  });
+
+  it('refuses a page whose both shelves carry no item array', () => {
+    expect(() =>
+      readSimilarShelfDocument(
+        cheerio.load(
+          pageOf({ similarItems: 'closed', similarItemsDownloading: 7 }),
+        ),
+      ),
+    ).toThrow('similar shelf carries no item array');
+  });
 });

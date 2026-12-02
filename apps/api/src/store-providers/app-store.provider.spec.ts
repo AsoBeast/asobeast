@@ -73,6 +73,10 @@ const SERVER_DATA_EXTRACT = {
   accessibilityStatement: null,
 };
 
+const MALFORMED_SHELF_PAGE_HTML = `<h1>App</h1><script type="application/json" id="serialized-server-data">${JSON.stringify(
+  { data: [{ data: { shelfMapping: { similarItems: 'closed' } } }] },
+)}</script>`;
+
 describe('AppStoreProvider', () => {
   it('maps app fields and stringifies numeric ids', async () => {
     const app = jest.fn().mockResolvedValue({
@@ -303,6 +307,31 @@ describe('AppStoreProvider', () => {
       expect(result.subtitleUnavailable).toBe(false);
       expect(warn).toHaveBeenCalledWith(
         'similar shelf unavailable for 1: serialized server data is not valid JSON',
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('logs the shelf warning and leaves it undefined when the shelf carries no item array', async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
+    const app = jest.fn().mockResolvedValue({
+      id: 1,
+      title: 'App',
+      description: 'desc',
+    });
+    const page = jest.fn().mockResolvedValue(MALFORMED_SHELF_PAGE_HTML);
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    try {
+      const result = await provider.getApp('1', 'us');
+
+      expect(result.similarShelf).toBeUndefined();
+      expect(result.pageExtractUnavailable).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        'similar shelf unavailable for 1: similar shelf carries no item array',
       );
     } finally {
       warn.mockRestore();
@@ -804,6 +833,46 @@ describe('AppStoreProvider', () => {
       const page = jest
         .fn()
         .mockResolvedValueOnce('<h1>App</h1>')
+        .mockResolvedValue(SIMILAR_PAGE_HTML);
+      const provider = new AppStoreProvider(makeLib({ page }));
+
+      const promise = provider.similar('324684580', 'us');
+      await jest.runAllTimersAsync();
+      const items = await promise;
+
+      expect(items.map((item) => item.storeAppId)).toEqual(
+        SIMILAR_SHELF_ADAM_IDS,
+      );
+      expect(page).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('wraps a similar page with a malformed shelf in StoreRequestError', async () => {
+    jest.useFakeTimers();
+    try {
+      const page = jest.fn().mockResolvedValue(MALFORMED_SHELF_PAGE_HTML);
+      const provider = new AppStoreProvider(makeLib({ page }));
+
+      const promise = provider.similar('1', 'us');
+      const assertion =
+        expect(promise).rejects.toBeInstanceOf(StoreRequestError);
+      await jest.runAllTimersAsync();
+      await assertion;
+
+      expect(page).toHaveBeenCalledTimes(3);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('reads the similar shelf once a malformed shelf answers a valid one again', async () => {
+    jest.useFakeTimers();
+    try {
+      const page = jest
+        .fn()
+        .mockResolvedValueOnce(MALFORMED_SHELF_PAGE_HTML)
         .mockResolvedValue(SIMILAR_PAGE_HTML);
       const provider = new AppStoreProvider(makeLib({ page }));
 

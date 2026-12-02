@@ -71,14 +71,25 @@ export function readSimilarShelfDocument(document: cheerio.CheerioAPI): {
   items: PageSimilarItem[];
 } {
   const shelves = shelfMappingOf(document);
-  const primary = similarLockupsOf(shelves[SIMILAR_SHELF_KEY]);
-  if (primary.length > 0) {
+  const primary = readableShelfOf(shelves[SIMILAR_SHELF_KEY]);
+  if (primary?.length) {
     return { shelf: SIMILAR_SHELF_KEY, items: primary };
   }
-  const downloading = similarLockupsOf(shelves[SIMILAR_DOWNLOADING_SHELF_KEY]);
-  return downloading.length > 0
-    ? { shelf: SIMILAR_DOWNLOADING_SHELF_KEY, items: downloading }
-    : { shelf: SIMILAR_SHELF_KEY, items: [] };
+  const downloading = readableShelfOf(shelves[SIMILAR_DOWNLOADING_SHELF_KEY]);
+  if (downloading?.length) {
+    return { shelf: SIMILAR_DOWNLOADING_SHELF_KEY, items: downloading };
+  }
+  if (primary === null || downloading === null) {
+    throw new Error('similar shelf carries no item array');
+  }
+  return { shelf: SIMILAR_SHELF_KEY, items: [] };
+}
+
+function readableShelfOf(shelf: unknown): PageSimilarItem[] | null | undefined {
+  if (shelf === undefined) {
+    return undefined;
+  }
+  return hasItemArray(shelf) ? similarLockupsOf(shelf) : null;
 }
 
 export function parseSimilarItemsDocument(
