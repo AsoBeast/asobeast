@@ -1,13 +1,17 @@
 "use client";
 
-import { useDeferredValue } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useDeferredValue, useEffect } from "react";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import type { PortfolioAppInsight, PortfolioGroup } from "@asobeast/shared";
 import { useQueryStates } from "nuqs";
 import { ColumnMenu } from "@/components/data-table/ColumnMenu";
 import { FilteredEmpty } from "@/components/data-table/FilteredEmpty";
 import { storeLabel } from "@/lib/format";
-import { portfolioInsightsOptions, portfolioOptions } from "@/lib/queries";
+import {
+  appFoldersOptions,
+  portfolioInsightsOptions,
+  portfolioOptions,
+} from "@/lib/queries";
 import { appListParsers } from "@/lib/search-params";
 import { isWideOnlyColumn } from "@/lib/table/column-visibility";
 import { useIsMobile } from "@/lib/use-is-mobile";
@@ -63,10 +67,26 @@ function AppsBody({
 export function AppsDashboard() {
   const { data } = useSuspenseQuery(portfolioOptions);
   const { data: insights } = useSuspenseQuery(portfolioInsightsOptions);
+  const { data: folders, isSuccess: foldersLoaded } =
+    useQuery(appFoldersOptions);
   const { days, history } = useRangeHistory();
   const [{ q, sort, dir, view, store, folder }, setList] =
     useQueryStates(appListParsers);
   const query = useDeferredValue(q);
+
+  const missingFolder =
+    foldersLoaded &&
+    folder !== null &&
+    folder !== "none" &&
+    !folders.some((item) => item.id === folder);
+
+  useEffect(() => {
+    if (missingFolder) {
+      void setList({ folder: null }, { history: "replace" });
+    }
+  }, [missingFolder, setList]);
+
+  const activeFolder = missingFolder ? null : folder;
 
   const insightById = new Map(
     insights.apps.map((insight) => [insight.appId, insight]),
@@ -77,8 +97,10 @@ export function AppsDashboard() {
   const listed = data.apps.filter(
     (app) =>
       (store === null || app.store === store) &&
-      (folder === null ||
-        (folder === "none" ? !app.folderId : app.folderId === folder)),
+      (activeFolder === null ||
+        (activeFolder === "none"
+          ? !app.folderId
+          : app.folderId === activeFolder)),
   );
   const tableRows = listed
     .filter((app) => matchesQuery(app, query))
@@ -129,8 +151,8 @@ export function AppsDashboard() {
           title={
             q === "" && store !== null
               ? `No ${storeLabel(store)} apps`
-              : q === "" && folder !== null
-                ? folder === "none"
+              : q === "" && activeFolder !== null
+                ? activeFolder === "none"
                   ? "No uncategorized apps"
                   : "No apps in this folder"
                 : `No apps match "${q}"`

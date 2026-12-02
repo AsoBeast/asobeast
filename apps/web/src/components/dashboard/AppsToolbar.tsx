@@ -52,6 +52,12 @@ export function AppsToolbar({ columns }: { columns: ReactNode }) {
   })).filter(({ apps }) => apps > 0);
 
   const selectedFolder = folders.find((f) => f.id === folder);
+  const folderLabel =
+    folder === "none"
+      ? "Uncategorized"
+      : selectedFolder
+        ? selectedFolder.name
+        : "All folders";
 
   return (
     <>
@@ -90,19 +96,17 @@ export function AppsToolbar({ columns }: { columns: ReactNode }) {
           }
         }}
       >
-        <SelectTrigger size="sm" aria-label="Folder" className="h-8">
+        <SelectTrigger
+          size="sm"
+          aria-label={`Folder: ${folderLabel}`}
+          className="h-8"
+        >
           <Folder
             className="h-3.5 w-3.5 text-muted-foreground"
             aria-hidden="true"
           />
           <SelectValue>
-            <span>
-              {folder === "none"
-                ? "Uncategorized"
-                : selectedFolder
-                  ? selectedFolder.name
-                  : "All folders"}
-            </span>
+            <span>{folderLabel}</span>
           </SelectValue>
         </SelectTrigger>
         <SelectContent>

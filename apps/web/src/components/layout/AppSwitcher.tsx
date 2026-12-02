@@ -235,6 +235,7 @@ export function AppSwitcher() {
         <ManageFoldersDialog
           open={managingFolders}
           onOpenChange={setManagingFolders}
+          returnFocus={trigger}
         />
       </SidebarMenuItem>
     </SidebarMenu>
