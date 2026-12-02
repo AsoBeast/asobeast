@@ -182,6 +182,26 @@ describe('compareRankings', () => {
     expect(ids(result.newlyRanked)).toEqual(['fresh']);
   });
 
+  it('leaves a new keyword out of the from side visibility', () => {
+    const metrics: Metric[] = [{ traffic: 30, difficulty: 10, date: FROM }];
+    const rows = [
+      pairRow('old', 1, 1, { metrics }),
+      row('fresh', [check(TO, 1)], {
+        metrics: [{ traffic: 90, difficulty: 10, date: FROM }],
+      }),
+    ];
+
+    const result = compare(rows, {
+      trackedSince: new Map([
+        ['old', LONG_AGO],
+        ['fresh', shift(FROM, 3)],
+      ]),
+    });
+
+    expect(result.from.visibility).toBe(100);
+    expect(result.to.visibility).toBe(100);
+  });
+
   it('keeps a keyword tracked during the from day out of the new ones', () => {
     const result = compare([row('same-day', [check(TO, 6)])], {
       trackedSince: new Map([['same-day', shift(FROM, 0.5)]]),
