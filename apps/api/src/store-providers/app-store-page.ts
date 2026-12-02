@@ -63,7 +63,13 @@ export function parseAppStorePageDocument(
 }
 
 export function parseSimilarItems(html: string): PageSimilarItem[] {
-  const shelves = shelfMappingOf(cheerio.load(html));
+  return parseSimilarItemsDocument(cheerio.load(html));
+}
+
+export function parseSimilarItemsDocument(
+  document: cheerio.CheerioAPI,
+): PageSimilarItem[] {
+  const shelves = shelfMappingOf(document);
   const primary = similarLockupsOf(shelves[SIMILAR_SHELF_KEY]);
   return primary.length > 0
     ? primary
