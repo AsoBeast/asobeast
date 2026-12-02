@@ -24,6 +24,7 @@ import {
   PageSimilarItem,
   parseAppStorePageDocument,
   parseSimilarItems,
+  readSimilarShelfDocument,
 } from './app-store-page';
 import { MissingApp, StoreAppNotFoundError, StoreRequestError } from './errors';
 import { listedInIphoneSearch } from './iphone-search';
@@ -34,9 +35,11 @@ import { retryStoreCall } from './store-retry';
 import {
   ChartItem,
   NormalizedApp,
+  NormalizedShelf,
   ReviewResult,
   SearchItem,
   SearchOptions,
+  ShelfItem,
   StoreProvider,
   SuggestItem,
 } from './types';
@@ -54,6 +57,7 @@ interface PageRead {
   pageUnavailable: boolean;
   extract?: AppStorePageExtract;
   extractUnavailable: boolean;
+  similarShelf?: NormalizedShelf;
 }
 
 @Injectable()
@@ -265,12 +269,14 @@ export class AppStoreProvider implements StoreProvider {
 
   private pageReadOf(storeAppId: string, listing: PageListing): PageRead {
     const extract = this.pageExtractOf(storeAppId, listing.document);
+    const similarShelf = this.pageShelfOf(storeAppId, listing.document);
     return {
       ...(listing.subtitle !== undefined ? { subtitle: listing.subtitle } : {}),
       subtitleUnavailable: listing.listingUnavailable,
       pageUnavailable: false,
       ...(extract !== undefined ? { extract } : {}),
       extractUnavailable: extract === undefined,
+      ...(similarShelf !== undefined ? { similarShelf } : {}),
     };
   }
 
@@ -283,6 +289,21 @@ export class AppStoreProvider implements StoreProvider {
     } catch (error) {
       this.logger.warn(
         `page extract unavailable for ${storeAppId}: ${messageOf(error)}`,
+      );
+      return undefined;
+    }
+  }
+
+  private pageShelfOf(
+    storeAppId: string,
+    document: cheerio.CheerioAPI,
+  ): NormalizedShelf | undefined {
+    try {
+      const { shelf, items } = readSimilarShelfDocument(document);
+      return { shelf, items: items.map(similarShelfItemOf) };
+    } catch (error) {
+      this.logger.warn(
+        `similar shelf unavailable for ${storeAppId}: ${messageOf(error)}`,
       );
       return undefined;
     }
@@ -310,6 +331,9 @@ export class AppStoreProvider implements StoreProvider {
       version: raw.version,
       releasedAt: toDate(raw.released),
       storeUpdatedAt: toDate(raw.updated),
+      ...(read.similarShelf !== undefined
+        ? { similarShelf: read.similarShelf }
+        : {}),
       raw: snapshotRawOf(raw, read.extract),
       searchable: listedInIphoneSearch(raw.supportedDevices),
     };
@@ -395,6 +419,17 @@ function listingOf(html: string): PageListing {
 
 function similarOf(html: string): SearchItem[] {
   return parseSimilarItems(html).map(similarItemOf);
+}
+
+function similarShelfItemOf(item: PageSimilarItem): ShelfItem {
+  return {
+    storeAppId: item.adamId,
+    title: item.title,
+    ...(item.developer !== null ? { developer: item.developer } : {}),
+    ...(item.iconTemplate !== null
+      ? { iconUrl: resolvedArtworkUrl(item.iconTemplate) }
+      : {}),
+  };
 }
 
 function similarItemOf(item: PageSimilarItem): SearchItem {

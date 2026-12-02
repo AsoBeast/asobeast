@@ -1,4 +1,9 @@
-import { parseAppStorePage, parseSimilarItems } from './app-store-page';
+import * as cheerio from 'cheerio';
+import {
+  parseAppStorePage,
+  parseSimilarItems,
+  readSimilarShelfDocument,
+} from './app-store-page';
 import {
   SIMILAR_PAGE_HTML,
   SIMILAR_SHELF_ADAM_IDS,
@@ -613,5 +618,44 @@ describe('parseSimilarItems', () => {
       '273',
       '69K',
     ]);
+  });
+});
+
+describe('readSimilarShelfDocument', () => {
+  it('names the similar shelf when it carries the items', () => {
+    const shelf = readSimilarShelfDocument(cheerio.load(SIMILAR_PAGE_HTML));
+
+    expect(shelf.shelf).toBe('similarItems');
+    expect(shelf.items.map((item) => item.adamId)).toEqual(
+      SIMILAR_SHELF_ADAM_IDS,
+    );
+  });
+
+  it('names the downloading shelf when only it carries items', () => {
+    const shelf = readSimilarShelfDocument(
+      cheerio.load(
+        pageOf({
+          similarItemsDownloading: shelfOf([...SIMILAR_SHELF_LOCKUPS]),
+        }),
+      ),
+    );
+
+    expect(shelf.shelf).toBe('similarItemsDownloading');
+    expect(shelf.items.map((item) => item.adamId)).toEqual(
+      SIMILAR_SHELF_ADAM_IDS,
+    );
+  });
+
+  it('names the similar shelf with no items when both shelves are empty', () => {
+    const shelf = readSimilarShelfDocument(
+      cheerio.load(
+        pageOf({
+          similarItems: shelfOf([]),
+          similarItemsDownloading: shelfOf([]),
+        }),
+      ),
+    );
+
+    expect(shelf).toEqual({ shelf: 'similarItems', items: [] });
   });
 });

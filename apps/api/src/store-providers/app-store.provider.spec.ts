@@ -1,10 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { Store } from '@prisma/client';
+import { resolvedArtworkUrl } from './app-store-artwork';
 import { AppStoreAppResult, AppStoreLib } from './app-store.lib';
 import { AppStoreProvider } from './app-store.provider';
 import {
   SIMILAR_PAGE_HTML,
   SIMILAR_SHELF_ADAM_IDS,
+  SIMILAR_SHELF_LOCKUPS,
 } from './app-store-similar.fixture';
 import { StoreRequestError } from './errors';
 import { storeDeadline, withinStoreDeadline } from './store-deadline';
@@ -225,6 +227,86 @@ describe('AppStoreProvider', () => {
     expect(result.subtitleUnavailable).toBe(false);
     expect(result.raw).not.toHaveProperty('pageExtract');
     expect(result.pageExtractUnavailable).toBe(true);
+  });
+
+  it('carries the similar shelf of the page it already read', async () => {
+    const app = jest.fn().mockResolvedValue({
+      id: 284882215,
+      title: 'Spotify',
+      description: 'desc',
+    });
+    const page = jest.fn().mockResolvedValue(SIMILAR_PAGE_HTML);
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    const result = await provider.getApp('284882215', 'us');
+
+    expect(result.similarShelf).toEqual({
+      shelf: 'similarItems',
+      items: SIMILAR_SHELF_LOCKUPS.map((lockup) => ({
+        storeAppId: lockup.adamId,
+        title: lockup.title,
+        developer: lockup.developerName,
+        iconUrl: resolvedArtworkUrl(lockup.icon.template),
+      })),
+    });
+    expect(result.similarShelf?.items[0]).toMatchObject({
+      storeAppId: '912390687',
+      title: 'TREBEL Music - Download Songs',
+    });
+    expect(page).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the similar shelf undefined when the page stays throttled', async () => {
+    jest.useFakeTimers();
+    const app = jest.fn().mockResolvedValue({
+      id: 6473753684,
+      title: 'Claude',
+      description: 'desc',
+    });
+    const page = jest
+      .fn()
+      .mockRejectedValue(new Error('Request failed with status 429'));
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    const promise = provider.getApp('6473753684', 'pl');
+    await jest.runAllTimersAsync();
+    const result = await promise;
+
+    expect(result.similarShelf).toBeUndefined();
+    expect(result.subtitleUnavailable).toBe(true);
+    expect(result.pageUnavailable).toBe(true);
+    expect(page).toHaveBeenCalledTimes(3);
+    jest.useRealTimers();
+  });
+
+  it('logs the shelf warning and leaves it undefined when the embedded data cannot be parsed', async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
+    const app = jest.fn().mockResolvedValue({
+      id: 1,
+      title: 'App',
+      description: 'desc',
+    });
+    const page = jest
+      .fn()
+      .mockResolvedValue(
+        '<h1>App</h1><script type="application/json" id="serialized-server-data">{"data":[</script>',
+      );
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    try {
+      const result = await provider.getApp('1', 'us');
+
+      expect(result.similarShelf).toBeUndefined();
+      expect(result.pageExtractUnavailable).toBe(true);
+      expect(result.subtitleUnavailable).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        'similar shelf unavailable for 1: serialized server data is not valid JSON',
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('extracts the server data of a page that renders no listing', async () => {

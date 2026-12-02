@@ -66,14 +66,25 @@ export function parseSimilarItems(html: string): PageSimilarItem[] {
   return parseSimilarItemsDocument(cheerio.load(html));
 }
 
+export function readSimilarShelfDocument(document: cheerio.CheerioAPI): {
+  shelf: string;
+  items: PageSimilarItem[];
+} {
+  const shelves = shelfMappingOf(document);
+  const primary = similarLockupsOf(shelves[SIMILAR_SHELF_KEY]);
+  if (primary.length > 0) {
+    return { shelf: SIMILAR_SHELF_KEY, items: primary };
+  }
+  const downloading = similarLockupsOf(shelves[SIMILAR_DOWNLOADING_SHELF_KEY]);
+  return downloading.length > 0
+    ? { shelf: SIMILAR_DOWNLOADING_SHELF_KEY, items: downloading }
+    : { shelf: SIMILAR_SHELF_KEY, items: [] };
+}
+
 export function parseSimilarItemsDocument(
   document: cheerio.CheerioAPI,
 ): PageSimilarItem[] {
-  const shelves = shelfMappingOf(document);
-  const primary = similarLockupsOf(shelves[SIMILAR_SHELF_KEY]);
-  return primary.length > 0
-    ? primary
-    : similarLockupsOf(shelves[SIMILAR_DOWNLOADING_SHELF_KEY]);
+  return readSimilarShelfDocument(document).items;
 }
 
 function shelfMappingOf(document: cheerio.CheerioAPI): Record<string, unknown> {
