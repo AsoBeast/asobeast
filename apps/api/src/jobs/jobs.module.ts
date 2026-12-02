@@ -34,6 +34,7 @@ import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
 import { LocalizationSweep } from './localization-sweep.service';
 import { StoreReportFanOut } from './store-report-fanout';
 import { StoreConnectModule } from '../store-connect/store-connect.module';
+import { StoreIndexModule } from '../store-index/store-index.module';
 import { JobTargetCountry } from './job-target-country';
 import { OverLimitRegistry } from './over-limit.registry';
 import {
@@ -50,6 +51,7 @@ import { FirstRunStatusService } from './first-run-status.service';
 import { AppRunStatusService } from './app-run-status.service';
 import { FLOW_PRODUCERS, QUEUES } from './jobs.types';
 import { PipelineService } from './pipeline.service';
+import { PipelineSchedules } from './pipeline-schedules';
 import { PipelineWorker } from './pipeline.worker';
 import { QueueErrorReporter } from './queue-error-reporter';
 import { RetentionService } from './retention.service';
@@ -121,6 +123,7 @@ const bullBoardModules: DynamicModule[] =
     ProxyPoolModule,
     StoreProvidersModule,
     StoreConnectModule,
+    StoreIndexModule,
     ...bullBoardModules,
   ],
   controllers: [
@@ -148,6 +151,7 @@ const bullBoardModules: DynamicModule[] =
     AppStoreWorker,
     GplayWorker,
     PipelineWorker,
+    PipelineSchedules,
     PipelineService,
     QueueErrorReporter,
     QueueShutdown,

@@ -654,6 +654,39 @@ model SerpEntry {
   @@index([keywordId, date])
 }
 
+model StoreIndexDay {
+  store                  Store
+  country                String
+  day                    DateTime @db.Date
+  method                 String
+  source                 String
+  value                  Float?
+  shareAbove80           Float?
+  leadingAppShare        Float?
+  valueWithoutLeadingApp Float?
+  sourceShift            Float?
+  meanDistance           Float?
+  medianGapHours         Float?
+  expected               Int
+  checked                Int
+  scored                 Int
+  shortLists             Int
+  baselined              Int
+  inherited              Int
+  skipped                String?
+  computedAt             DateTime @default(now())
+
+  @@id([store, country, day, method])
+}
+
+model SearchSourceEpoch {
+  store       Store
+  source      String
+  firstSeenAt DateTime
+
+  @@id([store, firstSeenAt])
+}
+
 model ShelfEntry {
   store            Store
   hostStoreAppId   String

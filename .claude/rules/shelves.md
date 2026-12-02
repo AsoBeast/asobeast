@@ -10,7 +10,7 @@ paths:
 
 # Shelf rules
 
-## Domain rule 28: A You Might Also Like row is written only by `ShelfRecorder` from the page its capture already read, never by an extra store request; the read covers tracked pages only
+## Domain rule 29: A You Might Also Like row is written only by `ShelfRecorder` from the page its capture already read, never by an extra store request; the read covers tracked pages only
 
 The row:
 

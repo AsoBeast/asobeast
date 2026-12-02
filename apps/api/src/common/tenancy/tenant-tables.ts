@@ -48,10 +48,12 @@ export const SHARED_STORE_TABLES = [
   'Keyword',
   'KeywordMetric',
   'ScreenshotText',
+  'SearchSourceEpoch',
   'SearchTermPopularity',
   'SerpEntry',
   'ShelfEntry',
   'ShelfRead',
+  'StoreIndexDay',
 ] as const;
 
 export const OPERATOR_TABLES = [
