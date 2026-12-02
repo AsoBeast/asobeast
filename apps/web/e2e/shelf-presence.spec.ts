@@ -32,7 +32,7 @@ test("the pages card counts the pages that recommend the app", async ({
   ).toBeVisible();
   await expect(
     panel(page).getByText(
-      `2 of 4 pages read. Latest read: ${formatDate("2026-12-01")}.`,
+      `4 pages read, 2 of them recommend your app. Latest read: ${formatDate("2026-12-01")}.`,
       { exact: true },
     ),
   ).toBeVisible();
@@ -94,7 +94,7 @@ test("a card without a listing page says none of them recommend the app", async 
   ).toBeVisible();
   await expect(
     panel(page).getByText(
-      `0 of 3 pages read. Latest read: ${formatDate("2026-12-01")}.`,
+      `3 pages read, none of them recommend your app. Latest read: ${formatDate("2026-12-01")}.`,
       { exact: true },
     ),
   ).toBeVisible();
@@ -110,7 +110,7 @@ test("pages that were never read wait for their capture", async ({
   await open(page);
 
   await expect(
-    panel(page).getByText("No page has been read yet"),
+    panel(page).getByText("No page is read on its latest capture"),
   ).toBeVisible();
   await expect(
     panel(page).getByText(

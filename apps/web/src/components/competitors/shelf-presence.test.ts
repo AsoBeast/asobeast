@@ -39,15 +39,33 @@ describe("shelfHeadline", () => {
 });
 
 describe("shelfSubline", () => {
-  it("keeps the count of pages and the latest read day apart", () => {
+  it("counts the pages read and names the ones that recommend the app", () => {
     expect(shelfSubline(2, 5, "2026-12-01")).toBe(
-      "2 of 5 pages read. Latest read: Dec 1, 2026.",
+      "5 pages read, 2 of them recommend your app. Latest read: Dec 1, 2026.",
     );
   });
 
-  it("keeps page singular for one page read", () => {
+  it("keeps page singular and the verb singular for one recommending page", () => {
     expect(shelfSubline(1, 1, "2026-12-01")).toBe(
-      "1 of 1 page read. Latest read: Dec 1, 2026.",
+      "1 page read, 1 of them recommends your app. Latest read: Dec 1, 2026.",
+    );
+  });
+
+  it("says none of them recommends when one page was read", () => {
+    expect(shelfSubline(0, 1, "2026-12-01")).toBe(
+      "1 page read, none of them recommends your app. Latest read: Dec 1, 2026.",
+    );
+  });
+
+  it("says none of them recommend when several pages were read", () => {
+    expect(shelfSubline(0, 3, "2026-12-01")).toBe(
+      "3 pages read, none of them recommend your app. Latest read: Dec 1, 2026.",
+    );
+  });
+
+  it("keeps the verb singular when one of several pages recommends the app", () => {
+    expect(shelfSubline(1, 4, "2026-12-01")).toBe(
+      "4 pages read, 1 of them recommends your app. Latest read: Dec 1, 2026.",
     );
   });
 
@@ -110,9 +128,11 @@ describe("shelfEmptyState", () => {
     expect(SHELF_EMPTY_PAGES.title).toBe("Nothing to read yet");
   });
 
-  it("waits for the next capture when pages were never read", () => {
+  it("waits for the next capture when no page is read on its latest capture", () => {
     expect(shelfEmptyState(2, 0)).toEqual(SHELF_UNREAD_PAGES);
-    expect(SHELF_UNREAD_PAGES.title).toBe("No page has been read yet");
+    expect(SHELF_UNREAD_PAGES.title).toBe(
+      "No page is read on its latest capture",
+    );
   });
 
   it("answers nothing once a page has been read", () => {

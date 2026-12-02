@@ -17,7 +17,7 @@ export const SHELF_EMPTY_PAGES: ShelfEmptyState = {
 };
 
 export const SHELF_UNREAD_PAGES: ShelfEmptyState = {
-  title: "No page has been read yet",
+  title: "No page is read on its latest capture",
   body: "Each competitor's You Might Also Like list is read with its next daily capture.",
 };
 
@@ -48,7 +48,11 @@ export function shelfSubline(
   asOf: string | null,
 ): string | null {
   if (pagesRead === 0) return null;
-  return `${onPages} of ${pluralize(pagesRead, "page")} read. Latest read: ${formatDate(asOf)}.`;
+  const listing = onPages === 0 ? "none of them" : `${onPages} of them`;
+  const agreesWith = onPages === 0 ? pagesRead : onPages;
+  return `${pluralize(pagesRead, "page")} read, ${listing} ${
+    agreesWith === 1 ? "recommends" : "recommend"
+  } your app. Latest read: ${formatDate(asOf)}.`;
 }
 
 export function shelfPageLine(page: ShelfPresencePage): ShelfPageLine {
