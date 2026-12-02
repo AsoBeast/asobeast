@@ -105,6 +105,32 @@ describe('SearchSourceEpochs', () => {
     );
   });
 
+  it('dates a change to the start whose record failed', async () => {
+    jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+    jest.useFakeTimers({ now: new Date('2026-12-08T14:00:00.000Z') });
+    const { epochs, findFirst, created } = build({
+      APP_STORE: 'app_store:0:direct',
+      GOOGLE_PLAY: 'google_play:1:direct',
+    });
+    findFirst.mockRejectedValueOnce(new Error('database is away'));
+    await epochs.onApplicationBootstrap();
+    jest.useRealTimers();
+    await epochs.record(NOW);
+    await epochs.record(new Date('2026-12-11T00:30:00.000Z'));
+    expect(created()).toEqual([
+      {
+        store: 'APP_STORE',
+        source: 'app_store:1:direct',
+        firstSeenAt: new Date('2026-12-08T14:00:00.000Z'),
+      },
+      {
+        store: 'APP_STORE',
+        source: 'app_store:1:direct',
+        firstSeenAt: new Date('2026-12-11T00:30:00.000Z'),
+      },
+    ]);
+  });
+
   it('never fails the start', async () => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
     const { epochs, findFirst } = build({});

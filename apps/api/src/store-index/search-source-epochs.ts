@@ -16,6 +16,7 @@ export interface SearchSourceEpochRow {
 @Injectable()
 export class SearchSourceEpochs implements OnApplicationBootstrap {
   private readonly logger = new Logger(SearchSourceEpochs.name);
+  private unrecordedStart: Date | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -23,9 +24,11 @@ export class SearchSourceEpochs implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    const startedAt = new Date();
     try {
-      await this.record(new Date());
+      await this.record(startedAt);
     } catch (error) {
+      this.unrecordedStart = startedAt;
       this.logger.warn(
         `could not record the search source of this start: ${error instanceof Error ? error.message : String(error)}`,
       );
@@ -34,6 +37,7 @@ export class SearchSourceEpochs implements OnApplicationBootstrap {
 
   async record(now: Date): Promise<void> {
     const egress = this.egress();
+    const firstSeenAt = this.unrecordedStart ?? now;
     await this.prisma.withTransaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${SEARCH_SOURCE_LOCK}::bigint)`;
       for (const store of STORES) {
@@ -45,10 +49,11 @@ export class SearchSourceEpochs implements OnApplicationBootstrap {
         });
         if (newest?.source === source) continue;
         await tx.searchSourceEpoch.create({
-          data: { store, source, firstSeenAt: now },
+          data: { store, source, firstSeenAt },
         });
       }
     });
+    this.unrecordedStart = null;
   }
 
   history(): Promise<SearchSourceEpochRow[]> {

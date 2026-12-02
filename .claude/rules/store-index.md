@@ -14,7 +14,7 @@ paths:
 The rows:
 
 - `StoreIndexDay` (shared, no policy, `@@id([store, country, day, method])`, never pruned) holds one row per store, country, closed UTC day and method. Only `StoreIndexService.recordClosedDays` writes it, through `createMany` with `skipDuplicates`, so a stored day is final; a new method is a new series beside the old one. No route, MCP tool or web code reads it until step 3 of #874 sets thresholds from it.
-- `SearchSourceEpoch` (shared, no policy) records when a start of the API first ran a store with a given `searchSource(store, egress)`; only `SearchSourceEpochs.record` writes it, at boot and before each run, and a failure never fails the boot.
+- `SearchSourceEpoch` (shared, no policy) records when a start of the API first ran a store with a given `searchSource(store, egress)`; only `SearchSourceEpochs.record` writes it, at boot and before each run; a failure never fails the boot, and the next record dates the change to that boot.
 
 The method (`store-index/store-index-method.ts`, named by `STORE_INDEX_METHOD`):
 
