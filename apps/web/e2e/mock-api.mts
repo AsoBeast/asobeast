@@ -34,6 +34,8 @@ import { auditHistoryFor } from "./audit-fixtures.mts";
 import { BREAKDOWNS } from "./keyword-breakdowns.mts";
 import {
   FAIL_CHANGES_COOKIE,
+  SHELF_STATE_COOKIE,
+  shelfPresenceOf,
   withDiscoveryIcons,
 } from "./competitors-fixtures.mts";
 import { analysisOf, visibilityComparedFor } from "./gap-mock.mts";
@@ -5107,6 +5109,22 @@ const routes: Route[] = [
     },
     (req) => hasCookie(req, FAIL_ANALYSIS_COOKIE, "1"),
   ),
+  {
+    method: "GET",
+    pattern: /^\/apps\/([^/]+)\/competitors\/shelf-presence$/,
+    handler: ([id], req, res) => {
+      const path = req.url ?? "/";
+      if (hasCookie(req, SHELF_STATE_COOKIE, "fail")) {
+        return json(res, 500, errorEnvelope(500, path));
+      }
+      const dataset = DATASETS[id];
+      if (!dataset) return json(res, 404, errorEnvelope(404, path));
+      if (dataset.detail.store !== "APP_STORE") {
+        return json(res, 400, errorEnvelope(400, path));
+      }
+      json(res, 200, shelfPresenceOf(cookieValue(req, SHELF_STATE_COOKIE)));
+    },
+  },
   withinHistoryRange(
     appRoute(
       /^\/apps\/([^/]+)\/rank-distribution-history$/,

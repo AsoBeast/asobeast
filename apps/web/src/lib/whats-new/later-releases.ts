@@ -2,6 +2,20 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.2.0",
+    date: "2026-12-02",
+    title: "See where the store recommends you",
+    summary:
+      "The competitors page now says which of their App Store pages recommend your app.",
+    changes: [
+      {
+        kind: "new",
+        title: "On which competitors' pages the store recommends you",
+        text: "On the competitors page of an App Store app, a new card says on how many of your competitors' pages the store recommends yours in its You Might Also Like list, with the place your app holds on each of those pages and the day it was first seen there. Only the pages of the App Store competitors you track are read, once a day, so the card never claims to cover the whole store, and a place is a guide rather than a ranking. The list starts filling from the day you update.",
+      },
+    ],
+  },
+  {
     version: "2.1.0",
     date: "2026-12-02",
     title: "Help me write it",

@@ -84,6 +84,7 @@ import {
   getCompetitorDiscovery,
   getCompetitorSuggestions,
   getCompetitors,
+  getShelfPresence,
   getFirstRun,
   getAppRunStatus,
   getHealth,
@@ -231,6 +232,8 @@ export const appKeys = {
       ...marketKey(country),
     ] as const,
   competitors: (id: string) => [...appKeys.detail(id), "competitors"] as const,
+  shelfPresence: (id: string) =>
+    [...appKeys.detail(id), "shelf-presence"] as const,
   discoveryRoot: (id: string) => [...appKeys.detail(id), "discovery"] as const,
   competitorSuggestions: (id: string) =>
     ["competitor-suggestions", id] as const,
@@ -1033,6 +1036,12 @@ export const competitorsOptions = (id: string) =>
   queryOptions({
     queryKey: appKeys.competitors(id),
     queryFn: () => getCompetitors(id),
+  });
+
+export const shelfPresenceOptions = (id: string) =>
+  queryOptions({
+    queryKey: appKeys.shelfPresence(id),
+    queryFn: () => getShelfPresence(id),
   });
 
 export const competitorSuggestionsOptions = (id: string) =>
