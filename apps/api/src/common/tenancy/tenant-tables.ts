@@ -50,6 +50,7 @@ export const SHARED_STORE_TABLES = [
   'ScreenshotText',
   'SearchTermPopularity',
   'SerpEntry',
+  'ShelfEntry',
 ] as const;
 
 export const OPERATOR_TABLES = [
