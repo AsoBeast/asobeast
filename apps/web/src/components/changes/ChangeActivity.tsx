@@ -59,6 +59,7 @@ import {
   changeLinesOn,
   changeWindowRange,
   markLabel,
+  markColumns,
   ownChangeDays,
   visibilityRows,
   windowDays,
@@ -303,13 +304,17 @@ function LaneRow({
             aria-label={markLabel(lane, mark)}
             title={markLabel(lane, mark)}
             onClick={() => onShowChange({ appId: lane.appId, day: mark.day })}
-            className="absolute inset-y-0 flex w-4 -translate-x-1/2 flex-col items-center justify-center gap-0.5 rounded-sm text-muted-foreground outline-none transition-colors duration-150 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute inset-y-0 flex min-w-4 -translate-x-1/2 items-center justify-center gap-0.5 rounded-sm px-0.5 text-muted-foreground outline-none transition-colors duration-150 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
             style={{
               left: `calc(${PLOT_LEFT}px + (100% - ${PLOT_INSET}px) * ${mark.position})`,
             }}
           >
-            {mark.kinds.map((kind) => (
-              <KindMark key={kind} kind={kind} own={lane.own} />
+            {markColumns(mark.kinds).map((column, index) => (
+              <span key={index} className="flex flex-col items-center gap-0.5">
+                {column.map((kind) => (
+                  <KindMark key={kind} kind={kind} own={lane.own} />
+                ))}
+              </span>
             ))}
           </button>
         ))}

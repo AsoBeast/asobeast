@@ -2,6 +2,19 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.2.0",
+    date: "2026-12-02",
+    title: "Tell me why",
+    summary: "Subtext points at what moved your numbers.",
+    changes: [
+      {
+        kind: "improved",
+        title: "Separate marks for price changes and releases",
+        text: "Price changes now appear separately from new versions on the activity timeline.",
+      },
+    ],
+  },
+  {
     version: "2.1.0",
     date: "2026-12-02",
     title: "Help me write it",
