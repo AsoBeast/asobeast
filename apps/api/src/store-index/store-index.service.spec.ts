@@ -1,4 +1,4 @@
-import { addDays } from '../analytics/days';
+import { addDays, toDateKey } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
 import * as overlap from './rank-biased-overlap';
 import {
@@ -62,7 +62,7 @@ const build = ({
           keywordIds.map((id) => ({ id, store: 'GOOGLE_PLAY', country: 'us' })),
         ),
     },
-    serpEntry: { findMany: jest.fn().mockResolvedValue([]) },
+    $queryRaw: jest.fn().mockResolvedValue([]),
   };
   const service = new StoreIndexService(
     prisma as unknown as PrismaService,
@@ -110,7 +110,7 @@ describe('StoreIndexService', () => {
       rows: 0,
       scored: 0,
     });
-    expect(prisma.serpEntry.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
     expect(prisma.storeIndexDay.createMany).not.toHaveBeenCalled();
   });
 
@@ -118,9 +118,8 @@ describe('StoreIndexService', () => {
     const keywordIds = Array.from({ length: 250 }, (_, index) => `k${index}`);
     const { service, prisma } = build({ keywordIds });
     await service.recordClosedDays(NOW);
-    const sizes = prisma.serpEntry.findMany.mock.calls.map(
-      ([args]: [{ where: { keywordId: { in: string[] } } }]) =>
-        args.where.keywordId.in.length,
+    const sizes = prisma.$queryRaw.mock.calls.map(
+      ([, keywordIds]: [TemplateStringsArray, string[]]) => keywordIds.length,
     );
     expect(KEYWORD_CHUNK).toBe(100);
     expect(sizes).toEqual([100, 100, 50]);
@@ -129,15 +128,14 @@ describe('StoreIndexService', () => {
   it('measures each day of a keyword once across the pending days', async () => {
     const { service, prisma } = build();
     const last = new Date('2026-12-09T00:00:00.000Z');
-    prisma.serpEntry.findMany.mockResolvedValue(
-      Array.from({ length: 36 }, (_, offset) => addDays(last, -offset)).flatMap(
-        (date) =>
-          'abcdefghij'.split('').map((storeAppId) => ({
-            keywordId: 'k1',
-            date,
-            storeAppId,
-            createdAt: date,
-          })),
+    prisma.$queryRaw.mockResolvedValue(
+      Array.from({ length: 36 }, (_, offset) => addDays(last, -offset)).map(
+        (date) => ({
+          keywordId: 'k1',
+          day: toDateKey(date),
+          apps: 'abcdefghij'.split(''),
+          capturedAt: date,
+        }),
       ),
     );
     const distance = jest.spyOn(overlap, 'rankBiasedDistance');

@@ -1,6 +1,6 @@
+import { SERP_DEPTH } from '@asobeast/shared';
 import { addDays, toDateKey } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
-import { TOP_TEN_ROWS } from '../rankings/top-ten';
 import { rankBiasedDistance, topOf } from './rank-biased-overlap';
 import { BaselineDays } from './store-index-calendar';
 import { KeywordPair } from './store-index-day';
@@ -21,30 +21,33 @@ export interface DayPairs {
   pairs: KeywordPair[];
 }
 
+interface TopTenRow {
+  keywordId: string;
+  day: string;
+  apps: string[];
+  capturedAt: Date;
+}
+
 export async function loadTopTens(
   prisma: PrismaService,
   keywordIds: readonly string[],
   from: Date,
   to: Date,
 ): Promise<Map<string, KeywordDays>> {
-  const rows = await prisma.serpEntry.findMany({
-    where: {
-      keywordId: { in: [...keywordIds] },
-      date: { gte: from, lte: to },
-      ...TOP_TEN_ROWS,
-    },
-    orderBy: [{ keywordId: 'asc' }, { date: 'asc' }, { position: 'asc' }],
-    select: { keywordId: true, date: true, storeAppId: true, createdAt: true },
-  });
+  const rows = await prisma.$queryRaw<TopTenRow[]>`
+    SELECT "keywordId", to_char(date, 'YYYY-MM-DD') AS day,
+      array_agg("storeAppId" ORDER BY position) AS apps,
+      max("createdAt") AS "capturedAt"
+    FROM "SerpEntry"
+    WHERE "keywordId" = ANY(${[...keywordIds]})
+      AND date BETWEEN ${toDateKey(from)}::date AND ${toDateKey(to)}::date
+      AND position <= ${SERP_DEPTH}
+    GROUP BY "keywordId", date`;
   const lists = new Map<string, KeywordDays>();
-  for (const row of rows) {
-    const days = lists.get(row.keywordId) ?? new Map<string, DayList>();
-    lists.set(row.keywordId, days);
-    const key = toDateKey(row.date);
-    const list = days.get(key) ?? { apps: [], capturedAt: row.createdAt };
-    days.set(key, list);
-    list.apps.push(row.storeAppId);
-    if (row.createdAt > list.capturedAt) list.capturedAt = row.createdAt;
+  for (const { keywordId, day, apps, capturedAt } of rows) {
+    const days = lists.get(keywordId) ?? new Map<string, DayList>();
+    lists.set(keywordId, days);
+    days.set(day, { apps, capturedAt });
   }
   return lists;
 }
