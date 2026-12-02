@@ -57,6 +57,27 @@ test("names the day it read when the day asked for had no check", async ({
   ).toBeVisible();
 });
 
+test("reads the default days for an old link the api cannot answer", async ({
+  page,
+}) => {
+  await page.goto(`${COMPARE_URL}&compareFrom=${utcDaysAgo(400)}`);
+
+  await expect(pickerOf(page, "From", FROM_DAY)).toBeVisible();
+  await expect(pickerOf(page, "To", TO_DAY)).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Entered top 10/ })).toBeVisible();
+});
+
+test("reads the default from day for a link with its days reversed", async ({
+  page,
+}) => {
+  await page.goto(
+    `${COMPARE_URL}&compareFrom=${TO_DAY}&compareTo=${utcDaysAgo(2)}`,
+  );
+
+  await expect(pickerOf(page, "To", utcDaysAgo(2))).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Entered top 10/ })).toBeVisible();
+});
+
 test("keeps the chosen days in the address and after a reload", async ({
   page,
 }) => {

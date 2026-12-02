@@ -14,7 +14,7 @@ import { compareFacts } from "./compare-footer";
 import { CompareLists } from "./CompareLists";
 import { CompareSummary } from "./CompareSummary";
 import { CompareTimeline } from "./CompareTimeline";
-import type { CompareDays } from "./use-compare-days";
+import type { CompareDays } from "./ordered-days";
 
 function EmptyComparison({
   id,
