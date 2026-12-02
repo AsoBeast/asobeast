@@ -48,7 +48,7 @@ export function shelfSubline(
   asOf: string | null,
 ): string | null {
   if (pagesRead === 0) return null;
-  return `${onPages} of ${pluralize(pagesRead, "page")} read on ${formatDate(asOf)}`;
+  return `${onPages} of ${pluralize(pagesRead, "page")} read. Latest read: ${formatDate(asOf)}.`;
 }
 
 export function shelfPageLine(page: ShelfPresencePage): ShelfPageLine {
@@ -72,6 +72,6 @@ export function shelfPageLine(page: ShelfPresencePage): ShelfPageLine {
     note:
       page.firstSeenOn === null
         ? null
-        : `Seen since ${formatDate(page.firstSeenOn)}`,
+        : `First seen ${formatDate(page.firstSeenOn)}`,
   };
 }

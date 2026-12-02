@@ -31,9 +31,10 @@ test("the pages card counts the pages that recommend the app", async ({
     panel(page).getByText("On 2 of your competitors' pages"),
   ).toBeVisible();
   await expect(
-    panel(page).getByText(`2 of 4 pages read on ${formatDate("2026-12-01")}`, {
-      exact: true,
-    }),
+    panel(page).getByText(
+      `2 of 4 pages read. Latest read: ${formatDate("2026-12-01")}.`,
+      { exact: true },
+    ),
   ).toBeVisible();
   await expect(
     panel(page).getByText("a place is a guide, not a ranking"),
@@ -51,12 +52,12 @@ test("the two listed pages come first in store order with their place", async ({
   await expect(rows(page).nth(0)).toContainText("Shelf Rival One");
   await expect(rows(page).nth(0)).toContainText("Place 1 of 10");
   await expect(rows(page).nth(0)).toContainText(
-    `Seen since ${formatDate("2026-11-18")}`,
+    `First seen ${formatDate("2026-11-18")}`,
   );
   await expect(rows(page).nth(1)).toContainText("Shelf Rival Two");
   await expect(rows(page).nth(1)).toContainText("Place 2 of 10");
   await expect(rows(page).nth(1)).toContainText(
-    `Seen since ${formatDate("2026-11-24")}`,
+    `First seen ${formatDate("2026-11-24")}`,
   );
 });
 
@@ -92,9 +93,10 @@ test("a card without a listing page says none of them recommend the app", async 
     panel(page).getByText("On none of your competitors' pages"),
   ).toBeVisible();
   await expect(
-    panel(page).getByText(`0 of 3 pages read on ${formatDate("2026-12-01")}`, {
-      exact: true,
-    }),
+    panel(page).getByText(
+      `0 of 3 pages read. Latest read: ${formatDate("2026-12-01")}.`,
+      { exact: true },
+    ),
   ).toBeVisible();
   await expect(rows(page)).toHaveCount(3);
   await expect(rows(page).nth(0)).toContainText("Not listed");

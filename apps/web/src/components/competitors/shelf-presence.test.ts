@@ -39,15 +39,15 @@ describe("shelfHeadline", () => {
 });
 
 describe("shelfSubline", () => {
-  it("pairs the places with the pages read and the day", () => {
+  it("keeps the count of pages and the latest read day apart", () => {
     expect(shelfSubline(2, 5, "2026-12-01")).toBe(
-      "2 of 5 pages read on Dec 1, 2026",
+      "2 of 5 pages read. Latest read: Dec 1, 2026.",
     );
   });
 
   it("keeps page singular for one page read", () => {
     expect(shelfSubline(1, 1, "2026-12-01")).toBe(
-      "1 of 1 page read on Dec 1, 2026",
+      "1 of 1 page read. Latest read: Dec 1, 2026.",
     );
   });
 
@@ -67,7 +67,7 @@ describe("shelfPageLine", () => {
           firstSeenOn: "2026-11-24",
         }),
       ),
-    ).toEqual({ main: "Place 2 of 10", note: "Seen since Nov 24, 2026" });
+    ).toEqual({ main: "Place 2 of 10", note: "First seen Nov 24, 2026" });
   });
 
   it("leaves the note out when the first day is unknown", () => {
