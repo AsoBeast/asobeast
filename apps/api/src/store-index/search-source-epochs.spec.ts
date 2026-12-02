@@ -7,9 +7,10 @@ import { SearchSourceEpochs } from './search-source-epochs';
 const NOW = new Date('2026-12-10T00:30:00.000Z');
 
 const build = (
-  newest: Partial<Record<Store, string>>,
+  stored: Partial<Record<Store, string>>,
   provider: 'none' | 'webshare' = 'none',
 ) => {
+  const newest = { ...stored };
   const findFirst = jest.fn(({ where }: { where: { store: Store } }) =>
     Promise.resolve(
       newest[where.store] === undefined
@@ -17,7 +18,12 @@ const build = (
         : { store: where.store, source: newest[where.store] },
     ),
   );
-  const create = jest.fn().mockResolvedValue(undefined);
+  const create = jest.fn(
+    ({ data }: { data: { store: Store; source: string } }) => {
+      newest[data.store] = data.source;
+      return Promise.resolve(undefined);
+    },
+  );
   const executeRaw = jest.fn().mockResolvedValue(1);
   const tx = {
     searchSourceEpoch: { findFirst, create },
@@ -122,11 +128,6 @@ describe('SearchSourceEpochs', () => {
         store: 'APP_STORE',
         source: 'app_store:1:direct',
         firstSeenAt: new Date('2026-12-08T14:00:00.000Z'),
-      },
-      {
-        store: 'APP_STORE',
-        source: 'app_store:1:direct',
-        firstSeenAt: new Date('2026-12-11T00:30:00.000Z'),
       },
     ]);
   });
