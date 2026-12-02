@@ -28,7 +28,7 @@ const compareFrom = utcDate
 const compareTo = utcDate
   .optional()
   .describe(
-    "The later day as a UTC date string (YYYY-MM-DD). Defaults to the app's latest check.",
+    "The later day as a UTC date string (YYYY-MM-DD). Defaults to the app's latest check, or to from when from is later.",
   );
 
 function joinIds(ids: string[] | undefined): string | undefined {

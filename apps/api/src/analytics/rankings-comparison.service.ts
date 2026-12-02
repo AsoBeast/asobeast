@@ -23,13 +23,7 @@ const COMPARE_MAX_DAYS = QUERY_BOUNDS.historyDays.max;
 
 const utcDay = (value: string): Date => startOfUtcDay(new Date(value));
 
-const earlier = (a: Date, b: Date): Date => (a < b ? a : b);
-
-const newestOnOrBefore = (days: Date[], limit: Date): Date | null =>
-  days.find((day) => day <= limit) ?? null;
-
-const oldestOnOrBefore = (days: Date[], limit: Date | null): Date | null =>
-  limit ? (days.filter((day) => day <= limit).at(-1) ?? null) : null;
+const later = (a: Date, b: Date | null): Date => (b && b > a ? b : a);
 
 interface ResolvedDays {
   fromAsked: Date;
@@ -100,34 +94,48 @@ export class RankingsComparisonService {
     query: RankingsCompareQueryDto,
   ): Promise<ResolvedDays> {
     const latest = await referenceDate(this.prisma, scope);
-    const toAsked = query.to ? utcDay(query.to) : (latest ?? utcToday());
-    const fromAsked = query.from
-      ? utcDay(query.from)
-      : addDays(toAsked, -COMPARE_DEFAULT_DAYS);
+    const fromGiven = query.from ? utcDay(query.from) : null;
+    const toAsked = query.to
+      ? utcDay(query.to)
+      : later(latest ?? utcToday(), fromGiven);
+    const fromAsked = fromGiven ?? addDays(toAsked, -COMPARE_DEFAULT_DAYS);
     assertRange(fromAsked, toAsked, COMPARE_MAX_DAYS);
 
     if (!latest) {
       return { fromAsked, toAsked, fromDay: null, toDay: null, checkDays: [] };
     }
 
-    const boundStart = addDays(latest, -COMPARE_MAX_DAYS);
-    const days = await this.checkDaysBetween(
-      scope,
-      earlier(fromAsked, boundStart),
-      latest,
-    );
-    const toDay = newestOnOrBefore(days, toAsked);
+    const [days, toDay, fromChecked] = await Promise.all([
+      this.checkDaysBetween(scope, addDays(latest, -COMPARE_MAX_DAYS), latest),
+      this.checkDayOnOrBefore(scope, toAsked, 'desc'),
+      this.checkDayOnOrBefore(scope, fromAsked, 'desc'),
+    ]);
     const fromDay =
-      newestOnOrBefore(days, fromAsked) ??
-      (query.from ? null : oldestOnOrBefore(days, toDay));
+      fromChecked ??
+      (query.from || !toDay
+        ? null
+        : await this.checkDayOnOrBefore(scope, toDay, 'asc'));
 
     return {
       fromAsked,
       toAsked,
       fromDay,
       toDay,
-      checkDays: days.filter((day) => day >= boundStart).map(toDateKey),
+      checkDays: days.map(toDateKey),
     };
+  }
+
+  private async checkDayOnOrBefore(
+    { appId, country }: TrackedScope,
+    onOrBefore: Date,
+    order: 'asc' | 'desc',
+  ): Promise<Date | null> {
+    const row = await this.prisma.keywordRanking.findFirst({
+      where: { appId, ...inMarket(country), date: { lte: onOrBefore } },
+      orderBy: { date: order },
+      select: { date: true },
+    });
+    return row?.date ?? null;
   }
 
   private async checkDaysBetween(
