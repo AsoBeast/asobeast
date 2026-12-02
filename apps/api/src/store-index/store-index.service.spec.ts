@@ -1,4 +1,6 @@
+import { addDays } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
+import * as overlap from './rank-biased-overlap';
 import {
   SearchSourceEpochRow,
   SearchSourceEpochs,
@@ -122,6 +124,26 @@ describe('StoreIndexService', () => {
     );
     expect(KEYWORD_CHUNK).toBe(100);
     expect(sizes).toEqual([100, 100, 50]);
+  });
+
+  it('measures each day of a keyword once across the pending days', async () => {
+    const { service, prisma } = build();
+    const last = new Date('2026-12-09T00:00:00.000Z');
+    prisma.serpEntry.findMany.mockResolvedValue(
+      Array.from({ length: 36 }, (_, offset) => addDays(last, -offset)).flatMap(
+        (date) =>
+          'abcdefghij'.split('').map((storeAppId) => ({
+            keywordId: 'k1',
+            date,
+            storeAppId,
+            createdAt: date,
+          })),
+      ),
+    );
+    const distance = jest.spyOn(overlap, 'rankBiasedDistance');
+    await service.recordClosedDays(NOW);
+    expect(distance.mock.calls.length).toBeLessThanOrEqual(35 + 7);
+    distance.mockRestore();
   });
 
   it('writes nothing for a market without a pair on any day', async () => {

@@ -3,10 +3,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { rankBiasedDistance } from './rank-biased-overlap';
 import { BaselineDays } from './store-index-calendar';
 import {
-  dayPairs,
   DayList,
+  DayPairs,
   KeywordDays,
   loadTopTens,
+  pairsByDay,
 } from './store-index-lists';
 
 const DAY = new Date('2026-12-10T00:00:00.000Z');
@@ -28,6 +29,12 @@ const keywordOn = (offsets: readonly number[]): KeywordDays =>
   new Map(
     offsets.map((offset) => list(offset, offset % 2 === 0 ? TOP : SWAPPED)),
   );
+
+const dayPairs = (
+  keywords: ReadonlyMap<string, KeywordDays>,
+  day: Date,
+  baseline: BaselineDays,
+): DayPairs => pairsByDay(keywords, [{ day, baseline }])[0];
 
 const noBaseline: BaselineDays = { inEpoch: [], inherited: [] };
 

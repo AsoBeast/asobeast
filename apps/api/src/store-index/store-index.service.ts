@@ -14,7 +14,7 @@ import {
   daySource,
 } from './store-index-calendar';
 import { indexDay, KeywordPair } from './store-index-day';
-import { dayPairs, loadTopTens } from './store-index-lists';
+import { loadTopTens, pairsByDay } from './store-index-lists';
 import { BASELINE_DAYS, STORE_INDEX_METHOD } from './store-index-method';
 
 export const KEYWORD_CHUNK = 100;
@@ -183,12 +183,11 @@ export class StoreIndexService {
     const to = market.days[market.days.length - 1].day;
     for (const chunk of chunksOf(market.keywordIds, KEYWORD_CHUNK)) {
       const lists = await loadTopTens(this.prisma, chunk, from, to);
-      for (const total of totals) {
-        const found = dayPairs(lists, total.day, total.baseline);
-        total.expected += found.expected;
-        total.checked += found.checked;
-        total.pairs.push(...found.pairs);
-      }
+      pairsByDay(lists, totals).forEach((found, index) => {
+        totals[index].expected += found.expected;
+        totals[index].checked += found.checked;
+        totals[index].pairs.push(...found.pairs);
+      });
     }
     return totals.flatMap((total) => {
       const figures = indexDay({
