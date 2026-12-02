@@ -46,15 +46,18 @@ const SORT_LABELS: Record<AppSort, string> = {
 function resolveFolderLabel(
   folder: string | null,
   selectedFolder: AppFolder | undefined,
+  foldersLoaded: boolean,
 ): string {
   if (folder === FOLDER_FILTER_NONE) return "Uncategorized";
   if (selectedFolder) return selectedFolder.name;
+  if (folder !== null && !foldersLoaded) return "Selected folder";
   return "All folders";
 }
 
 export function AppsToolbar({ columns }: { columns: ReactNode }) {
   const { data } = useSuspenseQuery(portfolioOptions);
-  const { data: folders = [] } = useQuery(appFoldersOptions);
+  const foldersRead = useQuery(appFoldersOptions);
+  const folders = foldersRead.data ?? [];
   const [manageOpen, setManageOpen] = useState(false);
   const folderTriggerRef = useRef<HTMLButtonElement>(null);
   const [{ q, sort, view, store, folder }, setList] =
@@ -65,7 +68,11 @@ export function AppsToolbar({ columns }: { columns: ReactNode }) {
   })).filter(({ apps }) => apps > 0);
 
   const selectedFolder = folders.find((f) => f.id === folder);
-  const folderLabel = resolveFolderLabel(folder, selectedFolder);
+  const folderLabel = resolveFolderLabel(
+    folder,
+    selectedFolder,
+    foldersRead.isSuccess,
+  );
 
   return (
     <>
