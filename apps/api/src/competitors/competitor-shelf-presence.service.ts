@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Store } from '@prisma/client';
+import { Prisma, Store } from '@prisma/client';
 import { ShelfPresence, ShelfPresencePage, utcDayOf } from '@asobeast/shared';
 import { LATEST_HOME_LISTING } from '../apps/listing';
 import { PrismaService } from '../prisma/prisma.service';
@@ -110,31 +110,35 @@ export class CompetitorShelfPresenceService {
     app: { country: string; storeAppId: string },
     hostIds: string[],
   ): Promise<[ShelfRow[], ShelfReadRow[]]> {
-    return Promise.all([
-      this.prisma.shelfEntry.findMany({
-        where: {
-          store: Store.APP_STORE,
-          country: app.country,
-          listedStoreAppId: app.storeAppId,
-          hostStoreAppId: { in: hostIds },
-        },
-        select: { hostStoreAppId: true, date: true, position: true },
-        orderBy: [{ date: 'asc' }, { capturedAt: 'asc' }],
-      }),
-      this.prisma.shelfRead.findMany({
-        where: {
-          store: Store.APP_STORE,
-          country: app.country,
-          hostStoreAppId: { in: hostIds },
-        },
-        select: {
-          hostStoreAppId: true,
-          date: true,
-          size: true,
-          capturedAt: true,
-        },
-      }),
-    ]);
+    return this.prisma.withTransaction(
+      (tx) =>
+        Promise.all([
+          tx.shelfEntry.findMany({
+            where: {
+              store: Store.APP_STORE,
+              country: app.country,
+              listedStoreAppId: app.storeAppId,
+              hostStoreAppId: { in: hostIds },
+            },
+            select: { hostStoreAppId: true, date: true, position: true },
+            orderBy: [{ date: 'asc' }, { capturedAt: 'asc' }],
+          }),
+          tx.shelfRead.findMany({
+            where: {
+              store: Store.APP_STORE,
+              country: app.country,
+              hostStoreAppId: { in: hostIds },
+            },
+            select: {
+              hostStoreAppId: true,
+              date: true,
+              size: true,
+              capturedAt: true,
+            },
+          }),
+        ]),
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   private listedOn(

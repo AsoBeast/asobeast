@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { Store } from '@prisma/client';
+import { Prisma, Store } from '@prisma/client';
 import { ShelfPresence } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { CompetitorShelfPresenceService } from './competitor-shelf-presence.service';
@@ -73,6 +73,10 @@ const build = (
   reads: ReadStub[] = [],
   rows: RowStub[] = ROWS,
 ) => {
+  const tx = {
+    shelfEntry: { findMany: jest.fn().mockResolvedValue(rows) },
+    shelfRead: { findMany: jest.fn().mockResolvedValue(reads) },
+  };
   const prisma = {
     app: {
       findFirst: jest.fn().mockResolvedValue(app),
@@ -84,11 +88,14 @@ const build = (
     shelfRead: {
       findMany: jest.fn().mockResolvedValue(reads),
     },
+    withTransaction: jest.fn(
+      <T>(run: (client: typeof tx) => Promise<T>): Promise<T> => run(tx),
+    ),
   };
   const service = new CompetitorShelfPresenceService(
     prisma as unknown as PrismaService,
   );
-  return { prisma, service };
+  return { prisma, tx, service };
 };
 
 const appStoreApp = {
@@ -247,8 +254,29 @@ describe('CompetitorShelfPresenceService', () => {
     });
   });
 
+  it('reads the rows and the reads in one RepeatableRead transaction on the transaction client', async () => {
+    const { prisma, tx, service } = build(appStoreApp, [
+      competitor('page-1', '222', 'Alpha'),
+    ]);
+
+    await service.shelfPresence(PRIMARY);
+
+    expect(prisma.withTransaction).toHaveBeenCalledTimes(1);
+    const [, options] = prisma.withTransaction.mock.calls[0] as unknown as [
+      unknown,
+      { isolationLevel: Prisma.TransactionIsolationLevel },
+    ];
+    expect(options?.isolationLevel).toBe(
+      Prisma.TransactionIsolationLevel.RepeatableRead,
+    );
+    expect(tx.shelfEntry.findMany).toHaveBeenCalledTimes(1);
+    expect(tx.shelfRead.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.shelfEntry.findMany).not.toHaveBeenCalled();
+    expect(prisma.shelfRead.findMany).not.toHaveBeenCalled();
+  });
+
   it('asks for the competitors with their newest home listing, the rows of the app market and the reads of the app market', async () => {
-    const { prisma, service } = build(appStoreApp, [
+    const { prisma, tx, service } = build(appStoreApp, [
       competitor('page-1', '222', 'Alpha'),
     ]);
 
@@ -274,7 +302,7 @@ describe('CompetitorShelfPresenceService', () => {
       localization: null,
     });
     expect(competitors.select.snapshots.take).toBe(1);
-    const [shelfArgs] = prisma.shelfEntry.findMany.mock.calls[0] as [
+    const [shelfArgs] = tx.shelfEntry.findMany.mock.calls[0] as [
       { where: unknown; select: unknown; orderBy: unknown },
     ];
     expect(shelfArgs.where).toEqual({
@@ -288,7 +316,7 @@ describe('CompetitorShelfPresenceService', () => {
       date: true,
       position: true,
     });
-    const [readArgs] = prisma.shelfRead.findMany.mock.calls[0] as [
+    const [readArgs] = tx.shelfRead.findMany.mock.calls[0] as [
       { where: unknown; select: unknown },
     ];
     expect(readArgs.where).toEqual({
@@ -379,12 +407,13 @@ describe('CompetitorShelfPresenceService', () => {
   });
 
   it('answers an empty page list without asking the shelf tables', async () => {
-    const { prisma, service } = build(appStoreApp, []);
+    const { prisma, tx, service } = build(appStoreApp, []);
 
     const presence = await service.shelfPresence(PRIMARY);
 
-    expect(prisma.shelfEntry.findMany).not.toHaveBeenCalled();
-    expect(prisma.shelfRead.findMany).not.toHaveBeenCalled();
+    expect(prisma.withTransaction).not.toHaveBeenCalled();
+    expect(tx.shelfEntry.findMany).not.toHaveBeenCalled();
+    expect(tx.shelfRead.findMany).not.toHaveBeenCalled();
     expect(presence).toEqual({
       appId: PRIMARY,
       country: 'us',
