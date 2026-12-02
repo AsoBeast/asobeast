@@ -34,6 +34,7 @@ export class RetentionService {
     const rules: [string, () => Promise<number>][] = [
       ['keywordRanking', () => this.pruneRankings(now)],
       ['serpEntry', () => this.pruneSerp(now)],
+      ['shelfEntry', () => this.pruneShelfEntries(now)],
       ['categoryRank', () => this.pruneCategoryRanks(now)],
       ['chartCapture', () => this.pruneChartCaptures(now)],
       ['changeEvent', () => this.pruneChangeEvents(now)],
@@ -122,6 +123,17 @@ export class RetentionService {
         position: { gt: SERP_DEPTH },
         date: { lt: this.cutoff(days, now) },
       },
+    });
+    return count;
+  }
+
+  private async pruneShelfEntries(now: Date): Promise<number> {
+    const days = this.config.get('RETENTION_SHELF_DAYS', { infer: true });
+    if (days === 0) {
+      return 0;
+    }
+    const { count } = await this.prisma.shelfEntry.deleteMany({
+      where: { date: { lt: this.cutoff(days, now) } },
     });
     return count;
   }
