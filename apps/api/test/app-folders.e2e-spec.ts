@@ -43,6 +43,7 @@ describe('App folders (e2e)', () => {
   afterAll(async () => {
     try {
       await prisma.app.deleteMany({});
+      await prisma.appGroup.deleteMany({});
       await prisma.appFolder.deleteMany({});
     } finally {
       await prisma.$disconnect();
