@@ -67,6 +67,11 @@ export class PipelineSchedules {
       this.config.get('CRON_DISCOVERY', { infer: true }),
       JOBS.KEYWORD_DISCOVERY,
     );
+    await this.scheduleOptional(
+      'store-index',
+      this.config.get('CRON_STORE_INDEX', { infer: true }),
+      JOBS.STORE_INDEX,
+    );
     await this.scheduleStoreReports();
     await this.rescoreOutdatedKeywords();
   }

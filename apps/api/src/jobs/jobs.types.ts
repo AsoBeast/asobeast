@@ -65,6 +65,7 @@ export const JOBS = {
   SPIDER_PROBE: 'spider-probe',
   DISCOVER_KEYWORD: 'discover-keyword',
   KEYWORD_DISCOVERY: 'keyword-discovery',
+  STORE_INDEX: 'store-index',
   DETECT_LOCALIZATION: 'detect-localization',
   SYNC_REVIEWS: 'sync-reviews',
   DELIVER_ALERT: 'deliver-alert',

@@ -31,6 +31,7 @@ import { PipelineService } from './pipeline.service';
 import { ApplePopularitySync } from '../scoring/apple-popularity.sync';
 import type { DefaultAlertsRun } from './default-alerts-run';
 import { PipelineWorker } from './pipeline.worker';
+import { StoreIndexService } from '../store-index/store-index.service';
 import { AccountDeletionService } from '../account/account-deletion.service';
 import { RetentionService } from './retention.service';
 
@@ -67,6 +68,7 @@ describe('PipelineWorker', () => {
     statusCron = '17 * * * *',
     sweepCron = '0 7 * * 1',
     discoveryCron = '30 7 * * 1',
+    storeIndexCron = '30 0 * * *',
   ) => {
     const client = { set: jest.fn().mockResolvedValue('OK') };
     const pipelineQueue = {
@@ -89,7 +91,9 @@ describe('PipelineWorker', () => {
             ? sweepCron
             : key === 'CRON_DISCOVERY'
               ? discoveryCron
-              : `value:${key}`,
+              : key === 'CRON_STORE_INDEX'
+                ? storeIndexCron
+                : `value:${key}`,
       ),
     };
     const pipeline = {
@@ -135,6 +139,11 @@ describe('PipelineWorker', () => {
     };
     const sweep = { run: jest.fn().mockResolvedValue(3) };
     const discoverySweep = { run: jest.fn().mockResolvedValue(40) };
+    const storeIndex = {
+      recordClosedDays: jest
+        .fn()
+        .mockResolvedValue({ days: 1, rows: 2, scored: 2 }),
+    };
     const storeReports = {
       enabled: false,
       run: jest.fn().mockResolvedValue(2),
@@ -178,6 +187,7 @@ describe('PipelineWorker', () => {
       defaultAlerts as unknown as DefaultAlertsRun,
       discoverySweep as unknown as KeywordDiscoverySweep,
       schedules,
+      storeIndex as unknown as StoreIndexService,
     );
     return {
       worker,
@@ -198,6 +208,7 @@ describe('PipelineWorker', () => {
       popularity,
       sweep,
       discoverySweep,
+      storeIndex,
       storeReports,
       defaultAlerts,
     };
@@ -272,6 +283,7 @@ describe('PipelineWorker', () => {
       'store-canary',
       'localization-sweep',
       'keyword-discovery',
+      'store-index',
     ]);
     expect(
       pipelineQueue.upsertJobScheduler.mock.calls.map(
@@ -286,6 +298,7 @@ describe('PipelineWorker', () => {
       JOBS.STORE_CANARY,
       JOBS.LOCALIZATION_SWEEP,
       JOBS.KEYWORD_DISCOVERY,
+      JOBS.STORE_INDEX,
     ]);
   });
 
@@ -506,6 +519,61 @@ describe('PipelineWorker', () => {
 
         expect(discoverySweep.run).toHaveBeenCalledTimes(1);
         expect(log).toHaveBeenCalledWith('keyword discovery {"queued":40}');
+      } finally {
+        log.mockRestore();
+      }
+    });
+  });
+
+  describe('the nightly store index', () => {
+    it('schedules the store index with its pattern in utc', async () => {
+      const { worker, pipelineQueue } = build();
+
+      await worker.registerSchedules();
+
+      expect(pipelineQueue.upsertJobScheduler).toHaveBeenCalledWith(
+        'store-index',
+        { pattern: '30 0 * * *', tz: 'UTC' },
+        { name: JOBS.STORE_INDEX },
+      );
+    });
+
+    it('removes the store index scheduler when its pattern is emptied', async () => {
+      const { worker, pipelineQueue } = build(
+        false,
+        '0 2,8,14,20 * * *',
+        false,
+        false,
+        '17 * * * *',
+        '0 7 * * 1',
+        '30 7 * * 1',
+        '',
+      );
+
+      await worker.registerSchedules();
+
+      expect(
+        pipelineQueue.upsertJobScheduler.mock.calls.map(([key]) => key),
+      ).not.toContain('store-index');
+      expect(pipelineQueue.removeJobScheduler).toHaveBeenCalledWith(
+        'store-index',
+      );
+    });
+
+    it('records the closed days for its job and logs what it wrote', async () => {
+      const { worker, storeIndex } = build();
+      const log = jest.spyOn(Logger.prototype, 'log');
+
+      try {
+        await worker.process(job(JOBS.STORE_INDEX));
+
+        expect(storeIndex.recordClosedDays).toHaveBeenCalledTimes(1);
+        expect(storeIndex.recordClosedDays).toHaveBeenCalledWith(
+          expect.any(Date),
+        );
+        expect(log).toHaveBeenCalledWith(
+          'store index {"days":1,"rows":2,"scored":2}',
+        );
       } finally {
         log.mockRestore();
       }

@@ -52,6 +52,7 @@ import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
 import { LocalizationSweep } from './localization-sweep.service';
 import { RetentionService } from './retention.service';
 import { StoreReportFanOut } from './store-report-fanout';
+import { StoreIndexService } from '../store-index/store-index.service';
 
 @Processor(QUEUES.PIPELINE)
 export class PipelineWorker extends WorkerHost implements OnModuleInit {
@@ -83,6 +84,7 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
     private readonly defaultAlerts: DefaultAlertsRun,
     private readonly discoverySweep: KeywordDiscoverySweep,
     private readonly schedules: PipelineSchedules,
+    private readonly storeIndex: StoreIndexService,
   ) {
     super();
   }
@@ -194,6 +196,11 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
     if (job.name === JOBS.KEYWORD_DISCOVERY) {
       const queued = await this.discoverySweep.run();
       this.logger.log(`keyword discovery ${JSON.stringify({ queued })}`);
+      return;
+    }
+    if (job.name === JOBS.STORE_INDEX) {
+      const recorded = await this.storeIndex.recordClosedDays(new Date());
+      this.logger.log(`store index ${JSON.stringify(recorded)}`);
       return;
     }
     throw new Error(`Unknown pipeline job ${job.name}`);

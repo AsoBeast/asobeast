@@ -228,6 +228,7 @@ describe('the cron variables', () => {
     'CRON_AUDIT',
     'CRON_LOCALIZATION_SWEEP',
     'CRON_DISCOVERY',
+    'CRON_STORE_INDEX',
     'CRON_BILLING_RECONCILE',
     'CRON_TRIAL_NOTICES',
     'CRON_APPLE_POPULARITY',
@@ -239,6 +240,7 @@ describe('the cron variables', () => {
     expect(validateEnv(safe).CRON_DAILY).toBe('0 3 * * *');
     expect(validateEnv(safe).CRON_LOCALIZATION_SWEEP).toBe('0 7 * * 1');
     expect(validateEnv(safe).CRON_DISCOVERY).toBe('30 7 * * 1');
+    expect(validateEnv(safe).CRON_STORE_INDEX).toBe('30 0 * * *');
   });
 
   it.each([
@@ -246,6 +248,7 @@ describe('the cron variables', () => {
     'CRON_STORE_STATUS',
     'CRON_LOCALIZATION_SWEEP',
     'CRON_DISCOVERY',
+    'CRON_STORE_INDEX',
   ])('still accepts an empty %s, which removes its schedule', (name) => {
     expect(validateEnv({ ...safe, [name]: '' })[name]).toBe('');
   });
