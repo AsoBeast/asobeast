@@ -123,6 +123,43 @@ describe('lintShortDescription', () => {
       ),
     ).toEqual([]);
   });
+
+  it('exempts title words inside a covered tracked phrase while still warning on stray repeats', () => {
+    const overlapCtx = {
+      titleWords: ['habit', 'tracker', 'daily'],
+      trackedKeywords: ['habit tracker'],
+    };
+
+    expect(
+      rules(
+        lintShortDescription(
+          'Habit tracker utility for organizing routines and personal goals.',
+          overlapCtx,
+        ),
+      ),
+    ).toEqual([]);
+
+    expect(
+      rules(
+        lintShortDescription(
+          'Fast utility for organizing routines, reminders and personal goals.',
+          overlapCtx,
+        ),
+      ),
+    ).toEqual(['no-tracked-keyword']);
+
+    const strayIssues = lintShortDescription(
+      'Habit tracker utility for organizing daily routines and goals.',
+      overlapCtx,
+    );
+    expect(
+      strayIssues.map((issue) => [
+        issue.rule,
+        issue.severity,
+        issue.offendingText,
+      ]),
+    ).toEqual([['repeats-title-word', 'warn', 'daily']]);
+  });
 });
 
 describe('store policy terms', () => {

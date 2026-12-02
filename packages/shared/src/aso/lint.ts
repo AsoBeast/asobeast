@@ -242,34 +242,37 @@ export function lintShortDescription(
   context: LintContext = {},
   limit = 80,
 ): LintIssue[] {
+  const tracked = context.trackedKeywords ?? [];
+  const haystack = ` ${normalizeText(text)} `;
+  const coveredPhrases = tracked
+    .map((keyword) => normalizeText(keyword))
+    .filter(
+      (normalized) =>
+        normalized.length > 0 && haystack.includes(` ${normalized} `),
+    );
+  const coveredTokens = toSet(coveredPhrases);
+  const titleTargets = new Set(
+    [...toSet(context.titleWords)].filter((word) => !coveredTokens.has(word)),
+  );
+
   const issues: LintIssue[] = [
     ...overLimit(text, limit),
     ...underUtilized(text, limit),
-    ...repeats(
-      text,
-      toSet(context.titleWords),
-      'repeats-title-word',
-      'title',
-      'warn',
-    ),
+    ...repeats(text, titleTargets, 'repeats-title-word', 'title', 'warn'),
     ...keywordStuffing(text),
     ...policyTerms(text),
   ];
 
-  const tracked = context.trackedKeywords ?? [];
-  if (text.trim().length > 0 && tracked.length > 0) {
-    const haystack = ` ${normalizeText(text)} `;
-    const covers = tracked.some((keyword) => {
-      const normalized = normalizeText(keyword);
-      return normalized.length > 0 && haystack.includes(` ${normalized} `);
+  if (
+    text.trim().length > 0 &&
+    tracked.length > 0 &&
+    coveredPhrases.length === 0
+  ) {
+    issues.push({
+      rule: 'no-tracked-keyword',
+      severity: 'warn',
+      message: 'No tracked keyword appears in the short description.',
     });
-    if (!covers) {
-      issues.push({
-        rule: 'no-tracked-keyword',
-        severity: 'warn',
-        message: 'No tracked keyword appears in the short description.',
-      });
-    }
   }
 
   return issues;
