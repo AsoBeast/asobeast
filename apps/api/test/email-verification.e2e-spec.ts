@@ -6,7 +6,7 @@ import { INestApplication, Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import cookieParser from 'cookie-parser';
-import { AuthUser } from '@asobeast/shared';
+import { AuthUser, LOCALE_HEADER } from '@asobeast/shared';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { MailerService } from '../src/alerts/mailer.service';
@@ -20,6 +20,9 @@ import {
   obliterateQueues,
   pauseQueues,
 } from './obliterate-queues';
+
+const ENGLISH_SUBJECT = 'Confirm your asobeast email';
+const PSEUDO_SUBJECT = '[Cóñfírm yóûr ášóbéášţ émáíl]';
 
 interface SentMail {
   to: string;
@@ -429,6 +432,37 @@ describe('Email verification', () => {
       .post('/auth/verify')
       .send({ token: tokenFrom(sent[1]) })
       .expect(200);
+  });
+
+  it('writes in the locale the person signed up in, also when the link is sent again', async () => {
+    const created = await register('owner@example.com')
+      .set(LOCALE_HEADER, 'en-XA')
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post('/auth/verify/resend')
+      .set('Cookie', sessionCookie(created))
+      .expect(204);
+
+    expect(sent.map(({ subject }) => subject)).toEqual([
+      PSEUDO_SUBJECT,
+      PSEUDO_SUBJECT,
+    ]);
+  });
+
+  it('writes in English to a person who chose no locale, whatever the resend asks for', async () => {
+    const created = await register('owner@example.com').expect(201);
+
+    await request(app.getHttpServer())
+      .post('/auth/verify/resend')
+      .set('Cookie', sessionCookie(created))
+      .set(LOCALE_HEADER, 'en-XA')
+      .expect(204);
+
+    expect(sent.map(({ subject }) => subject)).toEqual([
+      ENGLISH_SUBJECT,
+      ENGLISH_SUBJECT,
+    ]);
   });
 
   it('reports a resend that could not be delivered', async () => {

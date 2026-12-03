@@ -1,7 +1,8 @@
 import { pseudoMessages, type Locale } from "@asobeast/shared";
 import alerts from "./en/alerts.json";
+import mail from "./en/mail.json";
 
-const ENGLISH = { alerts };
+const ENGLISH = { alerts, mail };
 
 type Catalog = typeof ENGLISH;
 

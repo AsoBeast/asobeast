@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { PRODUCT_NAME } from '@asobeast/shared';
+import { DEFAULT_LOCALE, PRODUCT_NAME, type Locale } from '@asobeast/shared';
 import {
   Body,
   Column,
@@ -17,6 +17,7 @@ import { hostOf, logoUrl } from './email-links';
 import { EMAIL_TAILWIND } from './email-theme';
 
 interface EmailLayoutProps {
+  locale?: Locale;
   preview: string;
   origin: string | null;
   footer: ReactNode;
@@ -24,6 +25,7 @@ interface EmailLayoutProps {
 }
 
 export function EmailLayout({
+  locale = DEFAULT_LOCALE,
   preview,
   origin,
   footer,
@@ -31,7 +33,7 @@ export function EmailLayout({
 }: EmailLayoutProps) {
   const host = hostOf(origin);
   return (
-    <Html lang="en" dir="ltr">
+    <Html lang={locale} dir="ltr">
       <Tailwind config={EMAIL_TAILWIND}>
         <Head>
           <meta name="color-scheme" content="light dark" />

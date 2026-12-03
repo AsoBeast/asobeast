@@ -1,13 +1,27 @@
-import { verificationEmail } from './verification-email';
+import {
+  verificationEmail,
+  type VerificationEmailProps,
+} from './verification-email';
 
 const LINK = 'https://aso.example.com/verify?token=0123456789abcdef';
 
-const render = () =>
+const ENGLISH_TEXT = [
+  'AsoBeast\n',
+  'CONFIRM YOUR EMAIL',
+  'Confirm ada@example.com to finish setting up your account.',
+  `Confirm email address ${LINK}`,
+  'The link works for 24 hours. If you did not create an AsoBeast account, ignore this email and nothing happens.',
+  'You received this because this address was used to sign up at aso.example.com.',
+  'Sent by AsoBeast at aso.example.com',
+].join('\n\n');
+
+const render = (over: Partial<VerificationEmailProps> = {}) =>
   verificationEmail({
     origin: 'https://aso.example.com',
     address: 'ada@example.com',
     link: LINK,
     hours: 24,
+    ...over,
   });
 
 describe('verificationEmail', () => {
@@ -32,6 +46,29 @@ describe('verificationEmail', () => {
     const { html, text } = await render();
     expect(text).toContain('to finish setting up your account');
     expect(html).not.toMatch(/trial/i);
+  });
+
+  it('keeps every English word where no locale is asked for', async () => {
+    expect((await render()).text).toBe(ENGLISH_TEXT);
+  });
+
+  it('names the instance only where it knows one', async () => {
+    const { text } = await render({ origin: null });
+
+    expect(text).toContain('because this address was used to sign up.');
+  });
+
+  it('words the whole email in the locale it is sent in', async () => {
+    const { subject, html, text } = await render({ locale: 'en-XA' });
+
+    expect(subject).toBe('[Cóñfírm yóûr ášóbéášţ émáíl]');
+    expect(html).toMatch(/<html[^>]*lang="en-XA"/);
+    expect(text).toContain('[Cóñfírm ada@example.com ţó fíñíšh');
+    expect(text).toContain('wórkš fór 24 hóûrš');
+    expect(text).toContain('áţ aso.example.com.]');
+    for (const english of ['Confirm', 'your account', 'sign up']) {
+      expect(text).not.toContain(english);
+    }
   });
 
   it('escapes the address', async () => {
