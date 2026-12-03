@@ -8,8 +8,10 @@ export function MessageErrorReporter({
 }: {
   children: React.ReactNode;
 }) {
+  const locale = useLocale();
+
   return (
-    <NextIntlClientProvider locale={useLocale()} onError={reportMessageError}>
+    <NextIntlClientProvider locale={locale} onError={reportMessageError}>
       {children}
     </NextIntlClientProvider>
   );
