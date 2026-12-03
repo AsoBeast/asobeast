@@ -51,7 +51,7 @@ const GROUPS = [
   {
     title: "Competitors",
     tools: COMPETITOR_TOOLS,
-    note: "Competitors belong to one primary app, so pass the primary app's id. `keyword_comparison`, listed under Keywords, puts the positions of the app and each competitor side by side, and `onlyGaps` narrows it to the keywords where a competitor leads. `keyword_breakdown`, also under Keywords, explains one keyword app by app.",
+    note: "Competitors belong to one primary app, so pass the primary app's id. `keyword_comparison`, listed under Keywords, puts the positions of the app and each competitor side by side, and `onlyGaps` narrows it to the keywords where a competitor leads. `keyword_breakdown`, also under Keywords, explains one keyword app by app. `shelf_presence` reports which of those competitors' App Store home pages the store lists the app on in their You Might Also Like list; each page is read once a day, so the counts cover the competitors you track and never the whole store, and a place in the list is a guide, not a ranking.",
   },
   {
     title: "Top charts",

@@ -52,6 +52,8 @@ export const SHARED_STORE_TABLES = [
   'SearchSourceEpoch',
   'SearchTermPopularity',
   'SerpEntry',
+  'ShelfEntry',
+  'ShelfRead',
   'StoreIndexDay',
 ] as const;
 

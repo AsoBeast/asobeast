@@ -73,6 +73,7 @@ describe.each([
   "market_suggestions",
   "app_run_status",
   "keyword_breakdown",
+  "shelf_presence",
 ])("%s", (name) => {
   const tool = catalogTool(name);
 

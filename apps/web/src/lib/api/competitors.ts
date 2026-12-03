@@ -4,6 +4,7 @@ import type {
   CompetitorDiscovery,
   CompetitorItem,
   CompetitorSuggestions,
+  ShelfPresence,
 } from "@asobeast/shared";
 import { apiFetch } from "./client";
 
@@ -52,4 +53,8 @@ export function getCompetitorAnalysis(
   appId: string,
 ): Promise<CompetitorAnalysis> {
   return apiFetch<CompetitorAnalysis>(`/apps/${appId}/competitors/analysis`);
+}
+
+export function getShelfPresence(appId: string): Promise<ShelfPresence> {
+  return apiFetch<ShelfPresence>(`/apps/${appId}/competitors/shelf-presence`);
 }

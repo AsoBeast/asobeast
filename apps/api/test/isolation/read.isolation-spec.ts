@@ -6,6 +6,7 @@ import type {
   PortfolioHistory,
   PortfolioSummary,
   SerpSnapshot,
+  ShelfPresence,
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import {
@@ -14,6 +15,7 @@ import {
   SHARED_COMPETITOR_ID,
   SHARED_KEYWORD,
   SHARED_PLAY_APP_ID,
+  SHARED_STORE_APP_ID,
 } from './fixture';
 import { IsolationWorkspace } from './fixture';
 
@@ -103,6 +105,15 @@ const LISTS: ScopedRead[] = [
     name: 'GET /apps/:id/competitors',
     path: (workspace) => `/apps/${workspace.appleAppId}/competitors`,
     identity: ids,
+  },
+  {
+    name: 'GET /apps/:id/competitors/shelf-presence',
+    path: (workspace) =>
+      `/apps/${workspace.appleAppId}/competitors/shelf-presence`,
+    identity: (body) =>
+      (body as { pages: { appId: string }[] }).pages
+        .map((page) => page.appId)
+        .sort(),
   },
   {
     name: 'GET /apps/:id/reviews',
@@ -366,6 +377,79 @@ describe('Read isolation', () => {
     expect(shareB?.competitors).toBe(1);
     expect(shareA?.current).toBeGreaterThan(50);
     expect(shareB?.current).toBeLessThan(50);
+  });
+
+  it("never lists another workspace's shelf host page", async () => {
+    const day = '2026-07-01';
+    const hostOnlyB = await fixture.db.app.create({
+      data: {
+        workspaceId: fixture.b.id,
+        store: Store.APP_STORE,
+        storeAppId: '999999999',
+        country: 'us',
+        name: 'Rival only B tracks',
+        isCompetitor: true,
+        primaryAppId: fixture.b.appleAppId,
+      },
+    });
+    await fixture.db.shelfRead.create({
+      data: {
+        store: Store.APP_STORE,
+        hostStoreAppId: '999999999',
+        country: 'us',
+        date: new Date(`${day}T00:00:00.000Z`),
+        size: 1,
+        capturedAt: new Date(`${day}T12:00:00.000Z`),
+      },
+    });
+    await fixture.db.shelfEntry.create({
+      data: {
+        store: Store.APP_STORE,
+        hostStoreAppId: '999999999',
+        country: 'us',
+        date: new Date(`${day}T00:00:00.000Z`),
+        position: 1,
+        listedStoreAppId: SHARED_STORE_APP_ID,
+      },
+    });
+    const presenceOf = async (workspace: IsolationWorkspace) =>
+      (
+        await workspace.agent
+          .get(`/apps/${workspace.appleAppId}/competitors/shelf-presence`)
+          .expect(200)
+      ).body as ShelfPresence;
+
+    try {
+      const forA = await presenceOf(fixture.a);
+      const forB = await presenceOf(fixture.b);
+
+      expect(JSON.stringify(forA)).not.toContain('999999999');
+      expect(
+        forA.pages.every((page) => page.appId === fixture.a.competitorId),
+      ).toBe(true);
+      expect(forA.pages.map((page) => page.storeAppId)).not.toContain(
+        '999999999',
+      );
+      expect(forB.pages.some((page) => page.storeAppId === '999999999')).toBe(
+        true,
+      );
+      expect(
+        forB.pages.find((page) => page.storeAppId === '999999999'),
+      ).toMatchObject({
+        capturedOn: day,
+        shelfSize: 1,
+        position: 1,
+        lastSeenOn: day,
+      });
+    } finally {
+      await fixture.db.shelfEntry.deleteMany({
+        where: { hostStoreAppId: '999999999' },
+      });
+      await fixture.db.shelfRead.deleteMany({
+        where: { hostStoreAppId: '999999999' },
+      });
+      await fixture.db.app.delete({ where: { id: hostOnlyB.id } });
+    }
   });
 
   it("refuses a breakdown of another workspace's private keyword", async () => {

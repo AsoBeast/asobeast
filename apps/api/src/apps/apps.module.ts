@@ -33,6 +33,7 @@ import { MarketSeedController } from './market-seed.controller';
 import { MarketSeedService } from './market-seed.service';
 import { MarketSuggestionsController } from './market-suggestions.controller';
 import { MarketSuggestionsService } from './market-suggestions.service';
+import { ShelfRecorder } from './shelf-recorder';
 import { StoreSearchController } from './store-search.controller';
 import { StoreSearchService } from './store-search.service';
 import { SubtitleBackfill } from './subtitle-backfill.service';
@@ -80,6 +81,7 @@ import { SubtitleBackfill } from './subtitle-backfill.service';
     LocalizationBackfillQueue,
     MarketLocalizationRecorder,
     DefaultLocalizationRecorder,
+    ShelfRecorder,
     MarketSeedService,
     MarketSuggestionsService,
     StoreSearchService,
