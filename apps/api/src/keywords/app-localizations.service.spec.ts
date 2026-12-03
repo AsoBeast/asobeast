@@ -26,7 +26,7 @@ const APP = {
 
 const build = ({
   create = jest.fn().mockResolvedValue({}),
-  connection = { id: 'conn_1' } as { id: string } | null,
+  connection = { id: 'conn_1' },
 }: {
   create?: jest.Mock;
   connection?: { id: string } | null;
