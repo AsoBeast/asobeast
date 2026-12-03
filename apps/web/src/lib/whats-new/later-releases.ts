@@ -13,6 +13,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "On the competitors page of an App Store app, a new card says on how many of your competitors' pages the store recommends yours in its You Might Also Like list, with the place your app holds on each of those pages and the day it was first seen there. Only the pages of the App Store competitors you track are read, once a day, so the card never claims to cover the whole store, and a place is a guide rather than a ranking. The list starts filling from the day you update.",
       },
       {
+        kind: "new",
+        title: "Releases on the charts",
+        text: "The rankings and visibility charts show the day you released a new version, and can show your competitors' releases too.",
+      },
+      {
         kind: "improved",
         title: "Separate marks for price changes and releases",
         text: "Price changes now appear separately from new versions on the activity timeline.",
