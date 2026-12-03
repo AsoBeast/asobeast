@@ -123,6 +123,70 @@ describe('lintShortDescription', () => {
       ),
     ).toEqual([]);
   });
+
+  it('exempts title words inside a covered tracked phrase while still warning on stray repeats', () => {
+    const overlapCtx = {
+      titleWords: ['habit', 'tracker', 'daily'],
+      trackedKeywords: ['habit tracker'],
+    };
+
+    expect(
+      rules(
+        lintShortDescription(
+          'Habit tracker utility for organizing routines and personal goals.',
+          overlapCtx,
+        ),
+      ),
+    ).toEqual([]);
+
+    expect(
+      rules(
+        lintShortDescription(
+          'Fast utility for organizing routines, reminders and personal goals.',
+          overlapCtx,
+        ),
+      ),
+    ).toEqual(['no-tracked-keyword']);
+
+    const strayIssues = lintShortDescription(
+      'Habit tracker utility for organizing daily routines and goals.',
+      overlapCtx,
+    );
+    expect(
+      strayIssues.map((issue) => [
+        issue.rule,
+        issue.severity,
+        issue.offendingText,
+      ]),
+    ).toEqual([['repeats-title-word', 'warn', 'daily']]);
+
+    const mixedIssues = lintShortDescription(
+      'Habit tracker utility for organizing habit routines and personal goals.',
+      overlapCtx,
+    ).filter((issue) => issue.rule === 'repeats-title-word');
+    expect(
+      mixedIssues.map((issue) => [
+        issue.rule,
+        issue.severity,
+        issue.offendingText,
+      ]),
+    ).toEqual([['repeats-title-word', 'warn', 'habit']]);
+  });
+
+  it('still warns on a single tracked brand word that appears in the title', () => {
+    const brandCtx = {
+      titleWords: ['habitica', 'habit', 'tracker'],
+      trackedKeywords: ['habitica', 'habit tracker'],
+    };
+
+    const issues = lintShortDescription(
+      'Habitica helps you build daily routines, milestones and personal goals.',
+      brandCtx,
+    );
+    expect(
+      issues.map((issue) => [issue.rule, issue.severity, issue.offendingText]),
+    ).toEqual([['repeats-title-word', 'warn', 'habitica']]);
+  });
 });
 
 describe('store policy terms', () => {

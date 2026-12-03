@@ -194,6 +194,27 @@ const repeats = (
   return issues;
 };
 
+const coveredPhraseIndices = (
+  textTokens: readonly string[],
+  tracked: readonly string[],
+): ReadonlySet<number> => {
+  const covered = new Set<number>();
+  for (const keyword of tracked) {
+    const kwTokens = tokenize(keyword);
+    if (kwTokens.length < 2 || kwTokens.length > textTokens.length) {
+      continue;
+    }
+    for (let i = 0; i <= textTokens.length - kwTokens.length; i++) {
+      if (kwTokens.every((token, offset) => textTokens[i + offset] === token)) {
+        for (let offset = 0; offset < kwTokens.length; offset++) {
+          covered.add(i + offset);
+        }
+      }
+    }
+  }
+  return covered;
+};
+
 export function lintTitle(
   title: string,
   limit = 30,
@@ -242,11 +263,18 @@ export function lintShortDescription(
   context: LintContext = {},
   limit = 80,
 ): LintIssue[] {
+  const tracked = context.trackedKeywords ?? [];
+  const textTokens = tokenize(text);
+  const coveredIndices = coveredPhraseIndices(textTokens, tracked);
+  const uncoveredText = textTokens
+    .filter((_, index) => !coveredIndices.has(index))
+    .join(' ');
+
   const issues: LintIssue[] = [
     ...overLimit(text, limit),
     ...underUtilized(text, limit),
     ...repeats(
-      text,
+      uncoveredText,
       toSet(context.titleWords),
       'repeats-title-word',
       'title',
@@ -256,7 +284,6 @@ export function lintShortDescription(
     ...policyTerms(text),
   ];
 
-  const tracked = context.trackedKeywords ?? [];
   if (text.trim().length > 0 && tracked.length > 0) {
     const haystack = ` ${normalizeText(text)} `;
     const covers = tracked.some((keyword) => {
