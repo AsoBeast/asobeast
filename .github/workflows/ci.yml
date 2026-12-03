@@ -406,13 +406,15 @@ jobs:
       matrix:
         include:
           - suite: app-1
-            projects: --project=app --shard=1/4
+            projects: --project=app --shard=1/5
           - suite: app-2
-            projects: --project=app --shard=2/4
+            projects: --project=app --shard=2/5
           - suite: app-3
-            projects: --project=app --shard=3/4
+            projects: --project=app --shard=3/5
           - suite: app-4
-            projects: --project=app --shard=4/4
+            projects: --project=app --shard=4/5
+          - suite: app-5
+            projects: --project=app --shard=5/5
           - suite: states
             projects: --project=actions-double-click
           - suite: webkit
