@@ -8,7 +8,9 @@ import {
   ALERT_FEED_EVENTS,
   type AlertEventItem,
   type AlertEventList,
+  type Locale,
 } from '@asobeast/shared';
+import { type Translate, Translator } from '../i18n/translator';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   decodeCursor,
@@ -52,10 +54,14 @@ const distinct = (values: (string | null)[]): string[] => [
 export class AlertEventFeed {
   private readonly logger = new Logger(AlertEventFeed.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly translator: Translator,
+  ) {}
 
   async list(
     query: ListAlertEventsQueryDto,
+    locale: Locale,
     now = new Date(),
   ): Promise<AlertEventList> {
     let cursor = this.cursorOf(query.cursor);
@@ -67,6 +73,7 @@ export class AlertEventFeed {
       appIds: scope.appIds,
       keywordIds: scope.keywordIds,
     };
+    const translate = this.translator.bind(locale, 'alerts');
     const size = Math.max(query.limit + 1, BATCH_ROWS);
     const events: AlertEventItem[] = [];
     let lastListed: FeedRow | null = null;
@@ -75,7 +82,7 @@ export class AlertEventFeed {
       rows = await this.rowsOf({ ...filter, cursor }, size);
       const homes = await this.homesOf(rows);
       for (const row of rows) {
-        const item = this.itemOf(row, homes, scope.preferred);
+        const item = this.itemOf(row, homes, scope.preferred, translate);
         if (item === null) continue;
         if (lastListed !== null && events.length === query.limit) {
           return { events, nextCursor: encodeCursor(lastListed) };
@@ -169,10 +176,11 @@ export class AlertEventFeed {
     row: FeedRow,
     homes: FeedHomes,
     preferred: string | null,
+    translate: Translate<'alerts'>,
   ): AlertEventItem | null {
     const home = primaryAppOf({ row, preferred, ...homes });
     if (home === REMOVED_APP) return null;
-    const item = toAlertEventItem(row, home);
+    const item = toAlertEventItem(row, home, translate);
     if (item === null) {
       this.logger.warn(`alert event ${row.id} is unreadable, skipping it`);
     }

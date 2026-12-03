@@ -36,6 +36,7 @@ import {
   milestone,
   overtake,
 } from './rank-events.fixture';
+import { Translator } from '../i18n/translator';
 import { sentenceOf } from './report/report-sentences';
 
 const createdAt = new Date('2026-11-03T10:15:30.123Z');
@@ -115,6 +116,17 @@ describe('toAlertEventItem', () => {
       });
     },
   );
+
+  it('words the sentence with the translation it is given', () => {
+    const translate = new Translator().bind('en-XA', 'alerts');
+
+    const item = toAlertEventItem(rowOf(firstRanking()), null, translate);
+
+    expect(item?.sentence).toBe(
+      sentenceOf(firstRanking(), false, translate).text,
+    );
+    expect(item?.sentence).toMatch(/^\[/);
+  });
 
   it('answers an entrant with no app identity', () => {
     const item = toAlertEventItem(rowOf(entrant, { keywordId: 'kw_e' }), 'p');

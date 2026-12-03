@@ -1,5 +1,5 @@
 import { Module, ValidationPipe } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { SentryModule } from '@sentry/nestjs/setup';
 import { AccountModule } from './account/account.module';
 import { AppController } from './app.controller';
@@ -32,6 +32,7 @@ import { McpModule } from './mcp/mcp.module';
 import { MetadataModule } from './metadata/metadata.module';
 import { HealthModule } from './health/health.module';
 import { QuotaModule } from './auth/quota.module';
+import { LocaleHeadersInterceptor } from './i18n/locale-headers.interceptor';
 import { JobsModule } from './jobs/jobs.module';
 import { KeywordDiscoveryModule } from './keyword-discovery/keyword-discovery.module';
 import { MetricsModule } from './metrics/metrics.module';
@@ -91,6 +92,7 @@ import { envConfigModule } from './config/env-config.module';
       }),
     },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    { provide: APP_INTERCEPTOR, useClass: LocaleHeadersInterceptor },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: EntitlementGuard },
     { provide: APP_GUARD, useClass: SuspensionGuard },
