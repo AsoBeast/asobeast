@@ -1,6 +1,6 @@
 import './helpers/enable-store-connect';
 import { Store } from '@prisma/client';
-import type { StoreFunnelReport } from '@asobeast/shared';
+import type { FunnelSpikeReport, StoreFunnelReport } from '@asobeast/shared';
 import request from 'supertest';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { seedApiToken } from './helpers/api-tokens';
@@ -459,5 +459,244 @@ describe('Store funnel (e2e)', () => {
 
     const named = await funnel(`/apps/${play.id}/funnel?days=30`);
     expect(named).not.toHaveProperty('noSearchTermsMonth');
+  });
+
+  describe('spikes', () => {
+    const spikes = async (path: string) =>
+      (await owner.get(path).expect(200)).body as FunnelSpikeReport;
+
+    interface SeededDay {
+      daysAgo: number;
+      territory: string;
+      country: string | null;
+      sourceType?: string;
+      impressions?: number;
+      pageViews?: number;
+      gets?: number;
+    }
+
+    const seedSpikes = (app: string, days: SeededDay[]) =>
+      harness.prisma.storeFunnelDay.createMany({
+        data: days.map(
+          ({
+            daysAgo,
+            sourceType = 'browse',
+            impressions = 0,
+            pageViews = 0,
+            gets = 0,
+            ...scope
+          }) => ({
+            ...scope,
+            workspaceId: DEFAULT_WORKSPACE_ID,
+            appId: app,
+            date: utcDay(daysAgo),
+            sourceType,
+            pageType: 'productPage',
+            impressions,
+            uniqueImpressions: impressions,
+            pageViews,
+            uniquePageViews: pageViews,
+            gets,
+            uniqueGets: gets,
+            processingDate: utcDay(daysAgo),
+          }),
+        ),
+      });
+
+    const germany = { territory: 'Germany', country: 'de' };
+
+    const reportingPlayApp = async () => {
+      const play = await harness.prisma.app.create({
+        data: {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          store: Store.GOOGLE_PLAY,
+          storeAppId: 'com.example.spikes',
+          country: 'us',
+          name: 'Spikes',
+        },
+      });
+      const connection = await harness.prisma.storeConnection.create({
+        data: {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          store: Store.GOOGLE_PLAY,
+          issuerId: 'reports@focus-123.iam.gserviceaccount.com',
+          keyId: 'a1b2c3d4e5f6',
+          keyFingerprint: '0123456789abcdef',
+          credentialCiphertext: 'v1.sealed',
+          bucket: 'pubsite_prod_rev_1',
+        },
+      });
+      await reportOn(connection.id, play.id);
+      return play.id;
+    };
+
+    const playDays = (visitorsOn: (daysAgo: number) => number): SeededDay[] =>
+      Array.from({ length: 45 }, (_, daysAgo) => [
+        {
+          daysAgo,
+          territory: 'all',
+          country: null,
+          pageViews: visitorsOn(daysAgo),
+        },
+        {
+          daysAgo,
+          territory: 'de',
+          country: 'de',
+          sourceType: 'all',
+          pageViews: 1000,
+        },
+      ]).flat();
+
+    it('answers a browse spike of every market as one run', async () => {
+      await reportOn((await connect()).id, appId);
+      await seedSpikes(appId, [
+        { daysAgo: 5, ...germany, impressions: 1658 },
+        { daysAgo: 4, ...germany, impressions: 18612 },
+      ]);
+
+      expect(await spikes(`/apps/${appId}/funnel/spikes`)).toEqual({
+        appId,
+        store: 'APP_STORE',
+        country: null,
+        connected: true,
+        judgedThrough: dateKey(utcDay(3)),
+        spikes: [
+          {
+            signal: 'browse',
+            from: dateKey(utcDay(5)),
+            to: dateKey(utcDay(4)),
+            peak: { date: dateKey(utcDay(4)), value: 18612 },
+            usual: 0,
+          },
+        ],
+      });
+    });
+
+    it('answers the spikes of one market', async () => {
+      await reportOn((await connect()).id, appId);
+      await seedSpikes(appId, [{ daysAgo: 4, ...germany, impressions: 1658 }]);
+      const path = `/apps/${appId}/funnel/spikes`;
+
+      const inGermany = await spikes(`${path}?country=de`);
+
+      expect(inGermany.country).toBe('de');
+      expect(inGermany.spikes).toMatchObject([
+        { signal: 'browse', peak: { value: 1658 } },
+      ]);
+      expect((await spikes(`${path}?country=us`)).spikes).toEqual([]);
+      await owner.get(`${path}?country=DE`).expect(400);
+      await owner.get(`${path}?days=366`).expect(400);
+    });
+
+    it.each([
+      [2, 0],
+      [3, 1],
+    ])(
+      'judges only final days of the App Store, %i days ago',
+      async (daysAgo, found) => {
+        await reportOn((await connect()).id, appId);
+        await seedSpikes(appId, [{ daysAgo, ...germany, impressions: 1658 }]);
+
+        const report = await spikes(`/apps/${appId}/funnel/spikes`);
+
+        expect(report.spikes).toHaveLength(found);
+      },
+    );
+
+    it.each([
+      [6, 0],
+      [7, 1],
+    ])(
+      'judges only final days of Google Play, %i days ago',
+      async (spikeAgo, found) => {
+        const play = await reportingPlayApp();
+        await seedSpikes(
+          play,
+          playDays((daysAgo) => (daysAgo === spikeAgo ? 400 : 10)),
+        );
+
+        const report = await spikes(`/apps/${play}/funnel/spikes`);
+
+        expect(report.judgedThrough).toBe(dateKey(utcDay(7)));
+        expect(report.spikes).toHaveLength(found);
+      },
+    );
+
+    it('judges Google Play on its own total', async () => {
+      const play = await reportingPlayApp();
+      await seedSpikes(
+        play,
+        playDays((daysAgo) => (daysAgo === 8 ? 400 : 10)),
+      );
+
+      expect(
+        (await spikes(`/apps/${play}/funnel/spikes`)).spikes,
+      ).toMatchObject([{ signal: 'browse', peak: { value: 400 }, usual: 10 }]);
+      expect(
+        (await spikes(`/apps/${play}/funnel/spikes?country=de`)).spikes,
+      ).toEqual([]);
+    });
+
+    it('does not read a missing Google Play country file as days without installs', async () => {
+      const play = await reportingPlayApp();
+      await seedSpikes(
+        play,
+        playDays(() => 10).map((day) =>
+          day.country === 'de' ? { ...day, gets: 30 } : day,
+        ),
+      );
+      await harness.prisma.storeFunnelDay.deleteMany({
+        where: {
+          appId: play,
+          country: 'de',
+          date: { gte: utcDay(29), lte: utcDay(10) },
+        },
+      });
+
+      expect(
+        (await spikes(`/apps/${play}/funnel/spikes?country=de`)).spikes,
+      ).toEqual([]);
+    });
+
+    it('answers connected false without a connection and for a competitor', async () => {
+      const path = `/apps/${appId}/funnel/spikes`;
+      const disconnected = {
+        connected: false,
+        judgedThrough: null,
+        spikes: [],
+      };
+
+      expect(await spikes(path)).toMatchObject(disconnected);
+      await reportOn((await connect()).id, appId);
+      expect(await spikes(`/apps/${competitorId}/funnel/spikes`)).toMatchObject(
+        disconnected,
+      );
+    });
+
+    it('answers 404 for an app of another workspace', async () => {
+      await owner.get(`/apps/${foreignAppId}/funnel/spikes`).expect(404);
+    });
+
+    it('carries browse on a funnel point only where the store reports it', async () => {
+      await reportOn((await connect()).id, appId);
+      const play = await reportingPlayApp();
+      await seedSpikes(appId, [{ daysAgo: 4, ...germany, impressions: 1658 }]);
+      await seedSpikes(
+        play,
+        playDays(() => 10),
+      );
+      const pointOf = async (path: string) =>
+        (await funnel(path)).points.at(-5);
+
+      expect(
+        (await pointOf(`/apps/${appId}/funnel?country=de`))?.browse,
+      ).toMatchObject({ impressions: 1658 });
+      expect((await pointOf(`/apps/${play}/funnel`))?.browse).toMatchObject({
+        pageViews: 10,
+      });
+      expect(
+        await pointOf(`/apps/${play}/funnel?country=de`),
+      ).not.toHaveProperty('browse');
+    });
   });
 });

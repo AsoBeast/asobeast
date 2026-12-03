@@ -1,13 +1,17 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { StoreFunnelReport } from '@asobeast/shared';
+import type { FunnelSpikeReport, StoreFunnelReport } from '@asobeast/shared';
 import { StoreFunnelQueryDto } from './dto/store-funnel-query.dto';
+import { FunnelSpikesService } from './funnel-spikes.service';
 import { StoreFunnelService } from './store-funnel.service';
 
 @ApiTags('store-connect')
 @Controller('apps')
 export class StoreFunnelController {
-  constructor(private readonly funnel: StoreFunnelService) {}
+  constructor(
+    private readonly funnel: StoreFunnelService,
+    private readonly funnelSpikes: FunnelSpikesService,
+  ) {}
 
   @Get(':id/funnel')
   @ApiOperation({
@@ -21,5 +25,18 @@ export class StoreFunnelController {
     @Query() query: StoreFunnelQueryDto,
   ): Promise<StoreFunnelReport> {
     return this.funnel.report(id, query);
+  }
+
+  @Get(':id/funnel/spikes')
+  @ApiOperation({
+    summary: 'Spikes in the browse traffic and installs of an app by market',
+    description:
+      'Days on which browse traffic or installs jumped above their usual level, or a country saw its first activity in 90 days, from the rows the connected console reported. Only final days are judged. Answers connected false for an app the console does not report.',
+  })
+  spikes(
+    @Param('id') id: string,
+    @Query() query: StoreFunnelQueryDto,
+  ): Promise<FunnelSpikeReport> {
+    return this.funnelSpikes.report(id, query);
   }
 }

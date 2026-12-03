@@ -10,6 +10,7 @@ import {
   type StoreFunnelPage,
   type StoreFunnelPoint,
   type StoreFunnelReport,
+  type StoreFunnelSource,
   type StoreFunnelWindow,
   type StoreFunnelWindowDays,
 } from '@asobeast/shared';
@@ -37,6 +38,7 @@ export interface StoreFunnelInput {
   days: number;
   today: Date;
   store: Store;
+  country?: string;
   firstDate: string | null;
   lastDate?: string | null;
 }
@@ -62,6 +64,18 @@ export function funnelScope(store: Store, country?: string): FunnelScope {
   if (country) return { country };
   return store === 'GOOGLE_PLAY' ? { territory: PLAY_ALL_MARKETS } : {};
 }
+
+export interface ReportScope {
+  territory?: string | { not: string };
+}
+
+export function reportScope(store: Store, country?: string): ReportScope {
+  if (store === 'APP_STORE') return {};
+  return { territory: country ? { not: PLAY_ALL_MARKETS } : PLAY_ALL_MARKETS };
+}
+
+export const reportsBrowse = (store: Store, country?: string): boolean =>
+  store === 'APP_STORE' || !country;
 
 export const marketFunnelScope = (
   store: Store,
@@ -152,28 +166,45 @@ export function countsChange(
 export const between = (rows: FunnelDayRow[], from: string, to: string) =>
   rows.filter((row) => row.date >= from && row.date <= to);
 
-function funnelPoints(
-  { rows, days, today, store }: StoreFunnelInput,
-  through: string,
-): StoreFunnelPoint[] {
-  const last = toDateKey(startOfUtcDay(today));
+export function rowsByDate(rows: FunnelDayRow[]): Map<string, FunnelDayRow[]> {
   const byDate = new Map<string, FunnelDayRow[]>();
   for (const row of rows) {
     const day = byDate.get(row.date);
     if (day) day.push(row);
     else byDate.set(row.date, [row]);
   }
+  return byDate;
+}
+
+export function pointCounts(
+  rows: FunnelDayRow[],
+  store: Store,
+  country?: string,
+): Pick<StoreFunnelPoint, 'total' | 'search' | 'browse'> {
+  const countsFrom = (source: StoreFunnelSource) =>
+    countsOf(
+      rows.filter((row) => row.sourceType === source),
+      store,
+    );
+  return {
+    total: countsOf(rows, store),
+    search: countsFrom('search'),
+    ...(reportsBrowse(store, country) ? { browse: countsFrom('browse') } : {}),
+  };
+}
+
+function funnelPoints(
+  { rows, days, today, store, country }: StoreFunnelInput,
+  through: string,
+): StoreFunnelPoint[] {
+  const last = toDateKey(startOfUtcDay(today));
+  const byDate = rowsByDate(rows);
   return Array.from({ length: days }, (_, index) => {
     const date = shiftDate(last, index - days + 1);
-    const day = byDate.get(date) ?? [];
     return {
       date,
       complete: date <= through,
-      total: countsOf(day, store),
-      search: countsOf(
-        day.filter((row) => row.sourceType === 'search'),
-        store,
-      ),
+      ...pointCounts(byDate.get(date) ?? [], store, country),
     };
   });
 }

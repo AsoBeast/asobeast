@@ -8,6 +8,7 @@ import { AscFeaturingSync } from './asc-featuring-sync.service';
 import { AscKeywordFieldSync } from './asc-keyword-field-sync.service';
 import { AscReportSync } from './asc-report-sync.service';
 import { ASC_TRANSPORT, undiciTransport } from './asc-transport';
+import { FunnelSpikesService } from './funnel-spikes.service';
 import { GcsApiFactory } from './play/gcs-api.factory';
 import { GCS_TRANSPORT, undiciGcsTransport } from './play/gcs-transport';
 import { googleOAuthClientProvider } from './play/google-sign-in';
@@ -60,6 +61,7 @@ import { StoreReportsWorker } from './store-reports.worker';
     StoreReportSyncService,
     StoreReportsWorker,
     StoreFunnelService,
+    FunnelSpikesService,
   ],
   exports: [
     StoreConnectionService,

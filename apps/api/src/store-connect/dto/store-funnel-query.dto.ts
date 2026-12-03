@@ -25,7 +25,7 @@ export class StoreFunnelQueryDto {
     minimum: STORE_FUNNEL_MIN_DAYS,
     maximum: STORE_FUNNEL_MAX_DAYS,
     default: STORE_FUNNEL_DEFAULT_DAYS,
-    description: 'Days of daily points, ending today',
+    description: 'Days the answer covers, ending today',
   })
   @IsOptional()
   @Type(() => Number)

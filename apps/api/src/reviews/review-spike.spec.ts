@@ -2,7 +2,6 @@ import { addUtcDays } from '@asobeast/shared';
 import {
   judgedDays,
   judgeSpike,
-  medianOf,
   reviewsOn,
   spikeThreshold,
   withPending,
@@ -34,16 +33,6 @@ const judge = (
     insertedOnDay,
     oldestDay,
   });
-
-describe('medianOf', () => {
-  it.each([
-    [[3, 1, 2], 2],
-    [[1, 2, 2, 1], 1.5],
-    [[], 0],
-  ])('answers %j as %p', (values, median) => {
-    expect(medianOf(values)).toBe(median);
-  });
-});
 
 describe('spikeThreshold', () => {
   it.each([

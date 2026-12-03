@@ -9,6 +9,7 @@ import {
   funnelScope,
   marketFunnelScope,
   measureStoreFunnel,
+  reportScope,
   type FunnelDayRow,
   type PageDayRow,
 } from './store-funnel';
@@ -56,6 +57,16 @@ describe('funnelScope', () => {
   it('reads every row of the app store for all markets', () => {
     expect(funnelScope('APP_STORE')).toEqual({});
     expect(funnelScope('APP_STORE', 'us')).toEqual({ country: 'us' });
+  });
+});
+
+describe('reportScope', () => {
+  it('reads the days of the report that holds the scope', () => {
+    expect(reportScope('GOOGLE_PLAY')).toEqual({ territory: 'all' });
+    expect(reportScope('GOOGLE_PLAY', 'de')).toEqual({
+      territory: { not: 'all' },
+    });
+    expect(reportScope('APP_STORE', 'de')).toEqual({});
   });
 });
 
@@ -124,6 +135,35 @@ describe('measureStoreFunnel points', () => {
       conversion: 0.1,
     });
   });
+
+  it.each([
+    ['APP_STORE', undefined, 40],
+    ['APP_STORE', 'de', 40],
+    ['GOOGLE_PLAY', undefined, 12],
+    ['GOOGLE_PLAY', 'de', undefined],
+  ] as const)(
+    'answers the browse traffic %s reports for market %s',
+    (store, country, seen) => {
+      const { points } = measureStoreFunnel({
+        rows: [
+          row(daysBack(4), { impressions: 60, pageViews: 30 }),
+          row(daysBack(4), {
+            sourceType: 'browse',
+            impressions: 40,
+            pageViews: 12,
+          }),
+        ],
+        days: 5,
+        today: TODAY,
+        store,
+        country,
+        firstDate: daysBack(4),
+      });
+      const { browse } = points[0];
+
+      expect(browse?.impressions ?? browse?.pageViews).toBe(seen);
+    },
+  );
 
   it('answers a point for every day of the range, zero filled, oldest first', () => {
     const { points } = measureStoreFunnel({
