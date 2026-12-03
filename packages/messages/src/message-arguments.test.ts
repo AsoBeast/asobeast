@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "./catalog";
 import { messageFacts } from "./check";
+import * as english from "./en";
 
 const argumentsOf = (messages: Readonly<Record<string, string>>) =>
   Object.fromEntries(
@@ -13,7 +13,7 @@ const argumentsOf = (messages: Readonly<Record<string, string>>) =>
 describe("the typed message arguments", () => {
   it("name what every English message takes", async () => {
     const named = Object.fromEntries(
-      Object.entries(ENGLISH).map(([namespace, messages]) => [
+      Object.entries(english).map(([namespace, messages]) => [
         namespace,
         argumentsOf(messages),
       ]),

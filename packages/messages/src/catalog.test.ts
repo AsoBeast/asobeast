@@ -1,9 +1,10 @@
 import { LOCALES } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
-import { catalogOf, ENGLISH, type MessageNamespace } from "./catalog";
+import { catalogOf, type MessageNamespace } from "./catalog";
 import { catalogDefects } from "./check";
+import * as english from "./en";
 
-const NAMESPACES = Object.keys(ENGLISH) as MessageNamespace[];
+const NAMESPACES = Object.keys(english) as MessageNamespace[];
 
 describe("catalogOf", () => {
   it("words the alerts in English", () => {
@@ -20,7 +21,7 @@ describe("catalogOf", () => {
 describe.each(LOCALES)("the %s catalog", (locale) => {
   it.each(NAMESPACES)("words %s without a defect", (namespace) => {
     const { defects } = catalogDefects(
-      ENGLISH[namespace],
+      english[namespace],
       catalogOf(locale, namespace),
       locale,
     );

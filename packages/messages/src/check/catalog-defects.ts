@@ -24,11 +24,22 @@ export function flatMessages(
   return flat;
 }
 
-const signatureOf = (named: MessageArguments): string =>
-  Object.entries(named)
-    .map(([name, kind]) => `${name}: ${kind}`)
-    .sort()
-    .join(", ");
+const namesOf = (named: MessageArguments): string =>
+  Object.keys(named).sort().join(", ");
+
+function argumentDefects(
+  english: MessageArguments,
+  translated: MessageArguments,
+): string[] {
+  const wanted = namesOf(english);
+  const given = namesOf(translated);
+  if (wanted !== given) {
+    return [`takes (${given}) where English takes (${wanted})`];
+  }
+  return Object.keys(translated)
+    .filter((name) => translated[name] === "number" && english[name] === "text")
+    .map((name) => `counts {${name}}, which English does not pass as a number`);
+}
 
 function missingForms(plural: PluralElement, locale: string): string[] {
   const type = plural.pluralType ?? "cardinal";
@@ -63,13 +74,10 @@ export function messageDefects(
   const facts = factsOf(translated);
   if (typeof facts === "string") return [facts];
   const source = factsOf(english);
-  const wanted =
-    typeof source === "string" ? null : signatureOf(source.arguments);
-  const given = signatureOf(facts.arguments);
   return [
-    ...(wanted !== null && wanted !== given
-      ? [`takes (${given}) where English takes (${wanted})`]
-      : []),
+    ...(typeof source === "string"
+      ? []
+      : argumentDefects(source.arguments, facts.arguments)),
     ...(facts.formatsWithTheEngine
       ? ["formats a number or a date with the engine; pass the worded value"]
       : []),

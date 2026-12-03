@@ -17,7 +17,7 @@ export type MessageValues<
 
 type Catalog = Record<MessageNamespace, Readonly<Record<string, string>>>;
 
-export const ENGLISH: Catalog = { ...english };
+const ENGLISH: Catalog = { ...english };
 
 const CATALOGS: Record<Locale, Catalog> = {
   en: ENGLISH,

@@ -80,7 +80,7 @@ function firstRankingSentence(
     keyword: alert.keyword.text,
     position: alert.position,
   };
-  const market = storefrontLabel(alert.keyword.country ?? null, withFlag);
+  const market = storefrontLabel(alert.keyword.country, withFlag);
   return market
     ? translate('rankFirstInMarket', { ...ranking, market })
     : translate('rankFirst', ranking);

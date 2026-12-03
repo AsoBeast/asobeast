@@ -69,13 +69,25 @@ describe("messageDefects", () => {
 
   it("refuses a translation that renames or drops an argument", () => {
     expect(messageDefects("{app} at {rank}", "{name} at {rank}", "en")).toEqual(
-      [
-        "takes (name: text, rank: text) where English takes (app: text, rank: text)",
-      ],
+      ["takes (name, rank) where English takes (app, rank)"],
     );
     expect(messageDefects("{app} at {rank}", "at {rank}", "en")).toEqual([
-      "takes (rank: text) where English takes (app: text, rank: text)",
+      "takes (rank) where English takes (app, rank)",
     ]);
+  });
+
+  it("lets a language without plural forms print the count alone", () => {
+    expect(messageDefects(english, "{count} 个应用", "zh-CN")).toEqual([]);
+  });
+
+  it("refuses a plural on a value English does not pass as a number", () => {
+    expect(
+      messageDefects(
+        "{hours} hours",
+        "{hours, plural, one {{hours} hour} other {{hours} hours}}",
+        "en",
+      ),
+    ).toEqual(["counts {hours}, which English does not pass as a number"]);
   });
 
   it("refuses a translation that is not an ICU message", () => {
@@ -124,9 +136,7 @@ describe("catalogDefects", () => {
     expect(
       catalogDefects(english, { menu: { hello: "Hallo {naam}" } }, "nl")
         .defects,
-    ).toEqual([
-      "menu.hello takes (naam: text) where English takes (name: text)",
-    ]);
+    ).toEqual(["menu.hello takes (naam) where English takes (name)"]);
   });
 });
 
