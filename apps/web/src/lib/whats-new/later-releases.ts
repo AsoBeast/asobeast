@@ -28,6 +28,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "The rankings and visibility charts mark the day AsoBeast first saw a new version of your app, and can show your competitors' releases too.",
       },
       {
+        kind: "new",
+        title: "Spikes in your store funnel",
+        text: "The store funnel and the rankings chart mark the days when far more people than usual found or installed your app.",
+      },
+      {
         kind: "improved",
         title: "Separate marks for price changes and releases",
         text: "Price changes now appear separately from new versions on the activity timeline.",
