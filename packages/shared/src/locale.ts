@@ -16,8 +16,9 @@ export function speaksDevelopmentLocales(env: {
   NODE_ENV?: string;
   PSEUDO_LOCALE?: string;
 }): boolean {
-  if (env.PSEUDO_LOCALE === 'true') return true;
-  if (env.PSEUDO_LOCALE === 'false') return false;
+  const asked = env.PSEUDO_LOCALE?.trim();
+  if (asked === 'true') return true;
+  if (asked === 'false') return false;
   return env.NODE_ENV !== 'production';
 }
 

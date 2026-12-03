@@ -74,6 +74,9 @@ describe('speaksDevelopmentLocales', () => {
     [{ NODE_ENV: 'development', PSEUDO_LOCALE: 'false' }, false],
     [{ NODE_ENV: 'production', PSEUDO_LOCALE: '' }, false],
     [{ NODE_ENV: 'development', PSEUDO_LOCALE: 'yes' }, true],
+    [{ NODE_ENV: 'production', PSEUDO_LOCALE: ' true ' }, true],
+    [{ NODE_ENV: 'development', PSEUDO_LOCALE: ' false\n' }, false],
+    [{ NODE_ENV: 'production', PSEUDO_LOCALE: '   ' }, false],
   ])('reads %j as %j', (env, spoken) => {
     expect(speaksDevelopmentLocales(env)).toBe(spoken);
   });
