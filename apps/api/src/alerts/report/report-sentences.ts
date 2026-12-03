@@ -1,7 +1,7 @@
 import {
   ACTION_RULE_TITLES,
   CHANGE_FIELD_LABELS,
-  DEFAULT_LOCALE,
+  SOURCE_LOCALE,
   SERP_DEPTH,
   formatUtcDateRange,
   isRanked,
@@ -12,6 +12,7 @@ import {
   type ChartMovePayload,
   type MetadataChangedPayload,
   type RankDroppedPayload,
+  type RankFirstPayload,
   type RankMilestonePayload,
   type RankOvertakenPayload,
   type SerpEntrantPayload,
@@ -34,7 +35,7 @@ import { storefrontLabel } from './storefront';
 
 export { plural };
 
-const englishAlerts = new Translator().bind(DEFAULT_LOCALE, 'alerts');
+const englishAlerts = new Translator().bind(SOURCE_LOCALE, 'alerts');
 
 export type GranularPayload = Exclude<AlertPayload, AlertBatchPayload>;
 
@@ -67,6 +68,22 @@ function keywordIn(
 ): string {
   const market = storefrontLabel(keyword.country ?? null, withFlag);
   return market ? `"${keyword.text}" in ${market}` : `"${keyword.text}"`;
+}
+
+function firstRankingSentence(
+  alert: RankFirstPayload,
+  withFlag: boolean,
+  translate: Translate<'alerts'>,
+): string {
+  const ranking = {
+    app: alert.app.name ?? translate('unnamedApp'),
+    keyword: alert.keyword.text,
+    position: alert.position,
+  };
+  const market = storefrontLabel(alert.keyword.country ?? null, withFlag);
+  return market
+    ? translate('rankFirstInMarket', { ...ranking, market })
+    : translate('rankFirst', ranking);
 }
 
 function dropSentence(alert: RankDroppedPayload, withFlag: boolean): string {
@@ -193,11 +210,7 @@ export function sentenceOf(
     case 'rank.first':
       return {
         emoji: '✨',
-        text: translate('rankFirst', {
-          app: appName(payload.app.name),
-          keyword: keywordIn(payload.keyword, withFlag),
-          rank: rankWord(payload.position, payload.depth),
-        }),
+        text: firstRankingSentence(payload, withFlag, translate),
       };
     case 'rank.overtaken':
       return { emoji: '⚔️', text: overtakeSentence(payload, withFlag) };

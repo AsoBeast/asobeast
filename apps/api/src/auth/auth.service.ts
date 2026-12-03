@@ -35,7 +35,7 @@ import { sessionClaimsOf } from './session-claims';
 import { endSessions, SessionStore } from './session-store';
 import { DEFAULT_WORKSPACE_ID } from '../common/tenancy/default-workspace';
 import type { Env } from '../config/env';
-import { interfaceLocale } from '../i18n/interface-locale';
+import { chosenLocale } from '../i18n/interface-locale';
 import { PrismaService } from '../prisma/prisma.service';
 import { apiToken } from './bearer-token';
 import { isEntitled } from './entitlement';
@@ -345,7 +345,7 @@ export class AuthService {
       emailVerified: user.emailVerifiedAt !== null,
       name: user.name,
       role: user.role,
-      locale: user.locale === null ? null : interfaceLocale(user.locale),
+      locale: chosenLocale(user.locale),
       plan: user.workspace.plan,
       trialEndsAt: user.workspace.trialEndsAt?.toISOString() ?? null,
       planExpiresAt: user.workspace.planExpiresAt?.toISOString() ?? null,

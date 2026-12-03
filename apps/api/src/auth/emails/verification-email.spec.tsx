@@ -61,14 +61,20 @@ describe('verificationEmail', () => {
   it('words the whole email in the locale it is sent in', async () => {
     const { subject, html, text } = await render({ locale: 'en-XA' });
 
-    expect(subject).toBe('[Cóñfírm yóûr ášóbéášţ émáíl]');
+    expect(subject).toBe('[Cóñfírm yóûr ášóbéášţ émáíl one two]');
     expect(html).toMatch(/<html[^>]*lang="en-XA"/);
     expect(text).toContain('[Cóñfírm ada@example.com ţó fíñíšh');
     expect(text).toContain('wórkš fór 24 hóûrš');
-    expect(text).toContain('áţ aso.example.com.]');
+    expect(text).toContain('áţ aso.example.com. one two three f]');
     for (const english of ['Confirm', 'your account', 'sign up']) {
       expect(text).not.toContain(english);
     }
+  });
+
+  it('counts one hour as one', async () => {
+    expect((await render({ hours: 1 })).text).toContain(
+      'The link works for 1 hour. If',
+    );
   });
 
   it('escapes the address', async () => {

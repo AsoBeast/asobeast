@@ -349,7 +349,6 @@ describe('Auth (enabled, self-hosted)', () => {
   it.each<[string, Record<string, string>]>([
     ['nobody asks for one', {}],
     ['only the browser names one', { 'Accept-Language': 'zh-CN,zh;q=0.9' }],
-    ['the one asked for is the default', { [LOCALE_HEADER]: 'en' }],
     ['the one asked for is not released', { [LOCALE_HEADER]: 'zh-CN' }],
     [
       'a script with a token asks for one',
@@ -370,6 +369,21 @@ describe('Auth (enabled, self-hosted)', () => {
     ).resolves.toMatchObject({ locale: null });
   });
 
+  it('remembers English a person chose, apart from choosing nothing', async () => {
+    const registered = await request(app.getHttpServer())
+      .post('/auth/register')
+      .set(LOCALE_HEADER, 'en')
+      .send({ email: 'owner@example.com', password: 'supersecret1' })
+      .expect(201);
+
+    expect((registered.body as AuthUser).locale).toBe('en');
+    await expect(
+      prisma.user.findUniqueOrThrow({
+        where: { email: 'owner@example.com' },
+      }),
+    ).resolves.toMatchObject({ locale: 'en' });
+  });
+
   it('remembers the locale an invited member joined in', async () => {
     const owner = await registerOwner();
     const invite = await inviteMember(owner, 'joiner@example.com');
@@ -383,7 +397,7 @@ describe('Auth (enabled, self-hosted)', () => {
     expect((accepted.body as AuthUser).locale).toBe('en-XA');
   });
 
-  it('answers the default for a stored locale it no longer speaks', async () => {
+  it('answers no choice for a stored locale it no longer speaks', async () => {
     const cookie = await registerOwner();
     await prisma.user.update({
       where: { email: 'owner@example.com' },
@@ -395,7 +409,7 @@ describe('Auth (enabled, self-hosted)', () => {
       .set('Cookie', cookie)
       .expect(200);
 
-    expect((me.body as AuthUser).locale).toBe('en');
+    expect((me.body as AuthUser).locale).toBeNull();
   });
 
   it('tells a suspended workspace that it is suspended and why', async () => {

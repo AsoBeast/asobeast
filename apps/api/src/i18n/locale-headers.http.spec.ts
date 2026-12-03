@@ -40,12 +40,14 @@ class ProseController {
   }
 }
 
-const asSession = (
+const TOKEN_PATH = '/prose?credential=token';
+
+const asAsked = (
   req: Request & AuthenticatedRequest,
   _res: Response,
   next: NextFunction,
 ) => {
-  req.credential = 'session';
+  req.credential = req.query.credential === 'token' ? 'token' : 'session';
   next();
 };
 
@@ -60,7 +62,7 @@ describe('the headers of a localized answer', () => {
       ],
     }).compile();
     app = module.createNestApplication();
-    app.use(asSession);
+    app.use(asAsked);
     await app.init();
   });
 
@@ -85,6 +87,21 @@ describe('the headers of a localized answer', () => {
     expect(response.headers).not.toHaveProperty('cache-control');
   });
 
+  it.each(['en-XA', 'en'])(
+    'tells a cache that a session answer depends on the locale asked for, %s included',
+    async (locale) => {
+      const response = await get('/prose', locale).expect(200);
+
+      expect(response.headers.vary).toBe(LOCALE_HEADER);
+    },
+  );
+
+  it('tells a cache nothing for a token, whose answer never changes', async () => {
+    const response = await get(TOKEN_PATH).expect(200, { locale: 'en' });
+
+    expect(response.headers).not.toHaveProperty('vary');
+  });
+
   it('keeps a stricter cache rule', async () => {
     const response = await get('/secret').expect(200);
 
@@ -101,5 +118,6 @@ describe('the headers of a localized answer', () => {
     const response = await get('/missing').expect(404);
 
     expect(response.headers).not.toHaveProperty('content-language');
+    expect(response.headers.vary).toBe(LOCALE_HEADER);
   });
 });

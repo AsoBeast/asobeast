@@ -1,5 +1,5 @@
-import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER } from "@asobeast/shared";
-import { interfaceLocale } from "@/i18n/interface-locale";
+import { LOCALE_COOKIE, LOCALE_HEADER } from "@asobeast/shared";
+import { chosenLocale } from "@/i18n/interface-locale";
 import { readCookieValue } from "@/lib/cookie-value";
 
 export function localeHeader(
@@ -7,8 +7,8 @@ export function localeHeader(
   authorization: string | null,
 ): Record<string, string> {
   if (authorization) return {};
-  const locale = interfaceLocale(
+  const locale = chosenLocale(
     readCookieValue(cookieHeader ?? "", LOCALE_COOKIE),
   );
-  return locale === DEFAULT_LOCALE ? {} : { [LOCALE_HEADER]: locale };
+  return locale ? { [LOCALE_HEADER]: locale } : {};
 }

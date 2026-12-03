@@ -24,16 +24,15 @@ describe("the locale a server render asks the api for", () => {
     vi.unstubAllGlobals();
   });
 
-  it("is the one the cookie chose", async () => {
+  it.each(["en-XA", "en"])("is %s when the cookie chose it", async (chosen) => {
     expect(
       await sentLocale({
-        cookie: "asobeast_session=abc; asobeast_locale=en-XA",
+        cookie: `asobeast_session=abc; asobeast_locale=${chosen}`,
       }),
-    ).toBe("en-XA");
+    ).toBe(chosen);
   });
 
   it.each([
-    ["the cookie chose english", { cookie: "asobeast_locale=en" }],
     ["there is no locale cookie", { cookie: "asobeast_session=abc" }],
     ["there is no cookie", {}],
     [
@@ -52,5 +51,12 @@ describe("the locale a server render asks the api for", () => {
     vi.stubEnv("NODE_ENV", "production");
 
     expect(await sentLocale({ cookie: "asobeast_locale=en-XA" })).toBeNull();
+  });
+
+  it("is the development locale in a production build that speaks it", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("PSEUDO_LOCALE", "true");
+
+    expect(await sentLocale({ cookie: "asobeast_locale=en-XA" })).toBe("en-XA");
   });
 });

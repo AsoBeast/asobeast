@@ -1,3 +1,5 @@
 {
-  "rankFirst": "{app} ranks for {keyword} for the first time, at {rank}"
+  "rankFirst": "{app} ranks for \"{keyword}\" for the first time, at #{position}",
+  "rankFirstInMarket": "{app} ranks for \"{keyword}\" in {market} for the first time, at #{position}",
+  "unnamedApp": "An app"
 }

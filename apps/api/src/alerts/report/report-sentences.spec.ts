@@ -146,8 +146,29 @@ describe('sentenceOf', () => {
 
     expect(sentenceOf(firstRanking(), false, translate)).toEqual({
       emoji: '✨',
-      text: '[My App ráñkš fór "habit tracker" in US fór ţhé fíršţ ţímé, áţ #37]',
+      text: '[My App ráñkš fór "habit tracker" íñ US fór ţhé fíršţ ţímé, áţ #37 one two t]',
     });
+  });
+
+  it('says a first ranking of a keyword with no market', () => {
+    const keyword = { ...firstRanking().keyword, country: '' };
+
+    expect(sentenceOf({ ...firstRanking(), keyword }, false).text).toBe(
+      'My App ranks for "habit tracker" for the first time, at #37',
+    );
+  });
+
+  it('names an app without a name in the language it is given', () => {
+    const translate = new Translator().bind('en-XA', 'alerts');
+    const unnamed = {
+      ...firstRanking(),
+      app: { ...firstRanking().app, name: null },
+    };
+
+    expect(sentenceOf(unnamed, false).text).toMatch(/^An app ranks for /);
+    expect(sentenceOf(unnamed, false, translate).text).toMatch(
+      /^\[\[Añ áþþ on\] ráñkš fór /,
+    );
   });
 
   it('says a first ranking and an overtake', () => {
