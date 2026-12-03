@@ -8,7 +8,7 @@ import {
   AppAnnotationList,
   assertStorefront,
 } from '@asobeast/shared';
-import { AppAnnotation } from '@prisma/client';
+import { AppAnnotation, Prisma } from '@prisma/client';
 import { ensureAppExists } from '../apps/ensure-app';
 import { PrismaService } from '../prisma/prisma.service';
 import { toDateKey } from '../rankings/rankings.support';
@@ -17,6 +17,12 @@ import { CreateAnnotationDto } from './dto/create-annotation.dto';
 export const MAX_APP_ANNOTATIONS = 100;
 
 const ANNOTATION_LOCK = 9_105_367;
+
+const OLDEST_FIRST = [
+  { date: 'asc' },
+  { createdAt: 'asc' },
+  { id: 'asc' },
+] satisfies Prisma.AppAnnotationOrderByWithRelationInput[];
 
 const toAnnotationItem = (annotation: AppAnnotation): AppAnnotationItem => ({
   id: annotation.id,
@@ -76,9 +82,27 @@ export class AnnotationsService {
     await ensureAppExists(this.prisma, appId);
     const annotations = await this.prisma.appAnnotation.findMany({
       where: { appId },
-      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      orderBy: OLDEST_FIRST,
     });
     return { annotations: annotations.map(toAnnotationItem) };
+  }
+
+  async between(
+    appId: string,
+    from: Date,
+    to: Date,
+    country?: string,
+  ): Promise<AppAnnotationItem[]> {
+    await ensureAppExists(this.prisma, appId);
+    const annotations = await this.prisma.appAnnotation.findMany({
+      where: {
+        appId,
+        date: { gte: from, lte: to },
+        ...(country ? { OR: [{ market: null }, { market: country }] } : {}),
+      },
+      orderBy: OLDEST_FIRST,
+    });
+    return annotations.map(toAnnotationItem);
   }
 
   async remove(appId: string, annotationId: string): Promise<void> {

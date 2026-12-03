@@ -119,24 +119,7 @@ export class ChangesService {
     days: number,
     country?: string,
   ): Promise<ChangeTimeline> {
-    const app = await this.prisma.app.findFirst({
-      where: { id: appId },
-      select: {
-        id: true,
-        country: true,
-        store: true,
-        competitors: { select: { id: true } },
-      },
-    });
-    if (!app) {
-      throw new NotFoundException(`App ${appId} not found`);
-    }
-
-    const market = country ?? app.country;
-    if (market !== app.country) {
-      assertStorefront(app.store, market);
-    }
-
+    const { app, market } = await this.marketOf(appId, country);
     const appIds = [
       app.id,
       ...app.competitors.map((competitor) => competitor.id),
@@ -155,6 +138,51 @@ export class ChangesService {
     });
 
     return { events: await this.toItems(events) };
+  }
+
+  async between(
+    appId: string,
+    from: Date,
+    to: Date,
+    country?: string,
+  ): Promise<ChangeEventItem[]> {
+    const { app, market } = await this.marketOf(appId, country);
+
+    const events = await this.prisma.changeEvent.findMany({
+      where: {
+        appId: app.id,
+        ...eventsOfMarket(app.country, market),
+        capturedAt: {
+          gte: from,
+          lt: new Date(to.getTime() + DAY_MS),
+        },
+      },
+      orderBy: { capturedAt: 'desc' },
+      take: MAX_EVENTS,
+      select: EVENT_SELECT,
+    });
+
+    return this.toItems(events);
+  }
+
+  private async marketOf(appId: string, country?: string) {
+    const app = await this.prisma.app.findFirst({
+      where: { id: appId },
+      select: {
+        id: true,
+        country: true,
+        store: true,
+        competitors: { select: { id: true } },
+      },
+    });
+    if (!app) {
+      throw new NotFoundException(`App ${appId} not found`);
+    }
+    const market = country ?? app.country;
+    if (market !== app.country) {
+      assertStorefront(app.store, market);
+    }
+    return { app, market };
   }
 
   async recent(limit: number): Promise<ChangeTimeline> {

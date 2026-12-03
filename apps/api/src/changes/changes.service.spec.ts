@@ -395,6 +395,98 @@ describe('ChangesService', () => {
     });
   });
 
+  describe('between', () => {
+    const primary = {
+      id: 'app_1',
+      country: 'us',
+      store: 'APP_STORE',
+      competitors: [{ id: 'comp_1' }],
+    };
+    const day = (key: string) => new Date(`${key}T00:00:00.000Z`);
+
+    it('reads the own app only, in the market, from the start of the first day to the end of the last', async () => {
+      findFirst.mockResolvedValue(primary);
+      findMany.mockResolvedValue([]);
+
+      await service.between(
+        'app_1',
+        day('2026-11-01'),
+        day('2026-11-30'),
+        'de',
+      );
+
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            appId: 'app_1',
+            country: 'de',
+            capturedAt: {
+              gte: new Date('2026-11-01T00:00:00.000Z'),
+              lt: new Date('2026-12-01T00:00:00.000Z'),
+            },
+          },
+          orderBy: { capturedAt: 'desc' },
+          take: 200,
+        }),
+      );
+      expect(JSON.stringify(findMany.mock.calls[0][0])).not.toContain('comp_1');
+    });
+
+    it('reads the home listing without a country', async () => {
+      findFirst.mockResolvedValue(primary);
+      findMany.mockResolvedValue([]);
+
+      await service.between('app_1', day('2026-11-01'), day('2026-11-30'));
+
+      const args = findMany.mock.calls[0][0] as {
+        where: { country: string | null };
+      };
+      expect(args.where.country).toBeNull();
+    });
+
+    it('refuses a storefront the store does not have', async () => {
+      findFirst.mockResolvedValue(primary);
+
+      await expect(
+        service.between('app_1', day('2026-11-01'), day('2026-11-30'), 'zz'),
+      ).rejects.toBeInstanceOf(UnknownStorefrontError);
+    });
+
+    it('answers 404 for an app outside the workspace', async () => {
+      findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.between('missing', day('2026-11-01'), day('2026-11-30')),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('names the currency of a price change', async () => {
+      findFirst.mockResolvedValue(primary);
+      findMany.mockResolvedValue([
+        {
+          id: 'ev_1',
+          appId: 'app_1',
+          country: null,
+          localization: null,
+          field: 'price',
+          before: '0',
+          after: '500',
+          capturedAt: new Date('2026-11-09T00:00:00Z'),
+          app: { name: 'Mine', isCompetitor: false, country: 'us' },
+        },
+      ]);
+      snapshotFindFirst.mockResolvedValue({ raw: { currency: 'JPY' } });
+
+      const events = await service.between(
+        'app_1',
+        day('2026-11-01'),
+        day('2026-11-30'),
+      );
+
+      expect(events.map((event) => event.currency)).toEqual(['JPY']);
+    });
+  });
+
   describe('recent', () => {
     it('lists recent changes from the home listing only', async () => {
       appFindMany.mockResolvedValue([{ id: 'app_1' }]);

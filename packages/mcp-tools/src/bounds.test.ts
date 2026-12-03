@@ -61,6 +61,7 @@ describe("mcp input bounds match the api", () => {
     ["app_summary", "country"],
     ["visibility_history", "country"],
     ["rank_distribution_history", "country"],
+    ["compare_rankings", "country"],
     ["top_chart", "country"],
   ];
 
@@ -85,6 +86,8 @@ describe("mcp input bounds match the api", () => {
     ["category_ranks", "from"],
     ["category_ranks", "to"],
     ["top_chart", "date"],
+    ["compare_rankings", "from"],
+    ["compare_rankings", "to"],
   ];
 
   it.each(DATE_FIELDS)("%s.%s takes only a utc date", (tool, field) => {

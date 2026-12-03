@@ -40,6 +40,7 @@ export class AppGroupsService {
     const groupId = await this.prisma.withTransaction(async (tx) => {
       if (existingGroupId) {
         const ungrouped = primary.groupId ? counterpart : primary;
+        const grouped = primary.groupId ? primary : counterpart;
         const conflict = await tx.app.findFirst({
           where: { groupId: existingGroupId, store: ungrouped.store },
           select: { id: true },
@@ -49,10 +50,20 @@ export class AppGroupsService {
             'The group already has an app on that store',
           );
         }
+        const sharedFolderId = grouped.folderId ?? ungrouped.folderId;
         await tx.app.update({
           where: { id: ungrouped.id },
-          data: { groupId: existingGroupId },
+          data: {
+            groupId: existingGroupId,
+            folderId: sharedFolderId,
+          },
         });
+        if (grouped.folderId === null && sharedFolderId !== null) {
+          await tx.app.updateMany({
+            where: { groupId: existingGroupId },
+            data: { folderId: sharedFolderId },
+          });
+        }
         return existingGroupId;
       }
 
@@ -62,9 +73,13 @@ export class AppGroupsService {
           name: primary.name ?? counterpart.name ?? 'App group',
         },
       });
+      const sharedFolderId = primary.folderId ?? counterpart.folderId;
       await tx.app.updateMany({
         where: { id: { in: [primary.id, counterpart.id] } },
-        data: { groupId: group.id },
+        data: {
+          groupId: group.id,
+          ...(sharedFolderId !== null ? { folderId: sharedFolderId } : {}),
+        },
       });
       return group.id;
     });
@@ -89,7 +104,13 @@ export class AppGroupsService {
   private async findPrimary(id: string) {
     const app = await this.prisma.app.findFirst({
       where: { id, isCompetitor: false },
-      select: { id: true, store: true, name: true, groupId: true },
+      select: {
+        id: true,
+        store: true,
+        name: true,
+        groupId: true,
+        folderId: true,
+      },
     });
     if (!app) {
       throw new NotFoundException(`App ${id} not found`);

@@ -35,6 +35,11 @@ const LISTS: ScopedRead[] = [
     identity: ids,
   },
   {
+    name: 'GET /app-folders',
+    path: () => '/app-folders',
+    identity: ids,
+  },
+  {
     name: 'GET /portfolio',
     path: () => '/portfolio',
     identity: (body) => ids((body as { apps: { id: string }[] }).apps),
@@ -253,6 +258,10 @@ const BY_ID = [
     name: 'GET /apps/:id/rank-distribution-history',
     path: (w: IsolationWorkspace) =>
       `/apps/${w.appleAppId}/rank-distribution-history`,
+  },
+  {
+    name: 'GET /apps/:id/rankings/compare',
+    path: (w: IsolationWorkspace) => `/apps/${w.appleAppId}/rankings/compare`,
   },
   {
     name: 'GET /apps/:id/serp-movers',

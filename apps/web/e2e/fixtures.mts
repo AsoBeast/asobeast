@@ -1521,6 +1521,7 @@ export const APP_1_DETAIL: AppDetail = {
   },
   competitors: APP_1_COMPETITORS,
   group: null,
+  folderId: null,
 };
 
 export const APP_1_LISTING_MARKETS: ListingMarket[] = [
@@ -1643,6 +1644,7 @@ export const APP_1: AppListItem = {
   trackedKeywordCount: 5,
   competitorCount: 1,
   groupId: null,
+  folderId: null,
 };
 
 export const APP_1_DE_DETAIL: AppDetail = {
@@ -1668,6 +1670,7 @@ export const APP_1_DE_DETAIL: AppDetail = {
   },
   competitors: [],
   group: null,
+  folderId: null,
 };
 
 export const APP_2_SUMMARY: AppSummary = {
@@ -1721,6 +1724,7 @@ export const APP_2_DETAIL: AppDetail = {
   },
   competitors: [],
   group: null,
+  folderId: null,
 };
 
 export const STORE_SEARCH_ICON_URL =
@@ -1846,6 +1850,7 @@ export const APP_2: AppListItem = {
   trackedKeywordCount: 0,
   competitorCount: 0,
   groupId: null,
+  folderId: null,
 };
 
 export const IMPORTED_APP_DETAIL: AppDetail = {
@@ -1860,6 +1865,7 @@ export const IMPORTED_APP_DETAIL: AppDetail = {
   latestSnapshot: null,
   competitors: [],
   group: null,
+  folderId: null,
 };
 
 export const IMPORTED_APP: AppListItem = {
@@ -1874,6 +1880,7 @@ export const IMPORTED_APP: AppListItem = {
   trackedKeywordCount: 0,
   competitorCount: 0,
   groupId: null,
+  folderId: null,
 };
 
 const EMPTY_RANKINGS: RankingSeries = { series: [] };
@@ -2573,6 +2580,7 @@ export const APP_LONG_DETAIL: AppDetail = {
   },
   competitors: [],
   group: null,
+  folderId: null,
 };
 
 export const APP_LONG_KEYWORDS: TrackedKeywordItem[] = [
@@ -2758,6 +2766,7 @@ export const APP_COMBOS_DETAIL: AppDetail = {
   },
   competitors: [],
   group: null,
+  folderId: null,
 };
 
 export const APP_TICKS_DETAIL: AppDetail = {
@@ -2916,6 +2925,7 @@ export const APP_LONG: AppListItem = {
   trackedKeywordCount: 1,
   competitorCount: 0,
   groupId: null,
+  folderId: null,
 };
 
 const GP_SHORT_DESCRIPTION =
@@ -3182,6 +3192,7 @@ export const APP_GP_DETAIL: AppDetail = {
   },
   competitors: APP_GP_COMPETITORS,
   group: null,
+  folderId: null,
 };
 
 export const APP_GP: AppListItem = {
@@ -3196,6 +3207,7 @@ export const APP_GP: AppListItem = {
   trackedKeywordCount: 3,
   competitorCount: 1,
   groupId: null,
+  folderId: null,
 };
 
 export const GAP_STATE_COOKIE = "e2e_gap_state";
@@ -4677,6 +4689,7 @@ export const PORTFOLIO: PortfolioSummary = {
       iconUrl: null,
       groupId: null,
       groupName: null,
+      folderId: null,
       visibility: { current: 62.4, delta7d: 5 },
       sparkline: FOCUS_TIMER_TREND,
       trackedKeywords: 5,
@@ -4693,6 +4706,7 @@ export const PORTFOLIO: PortfolioSummary = {
       iconUrl: APP_2_ICON_URL,
       groupId: null,
       groupName: null,
+      folderId: null,
       visibility: { current: 10, delta7d: null },
       sparkline: [],
       trackedKeywords: 0,
@@ -4709,6 +4723,7 @@ export const PORTFOLIO: PortfolioSummary = {
       iconUrl: null,
       groupId: null,
       groupName: null,
+      folderId: null,
       visibility: { current: 31.5, delta7d: -2 },
       sparkline: [],
       trackedKeywords: 3,
@@ -4724,6 +4739,7 @@ export const PORTFOLIO: PortfolioSummary = {
       iconUrl: null,
       groupId: null,
       groupName: null,
+      folderId: null,
       visibility: { current: 24.8, delta7d: 3 },
       sparkline: TOMATO_CLOCK_TREND,
       trackedKeywords: 3,
@@ -5078,6 +5094,7 @@ export const PENDING_PORTFOLIO_APP: PortfolioSummary["apps"][number] = {
   iconUrl: null,
   groupId: null,
   groupName: null,
+  folderId: null,
   visibility: { current: 0, delta7d: null },
   sparkline: [],
   trackedKeywords: 0,
@@ -5108,6 +5125,7 @@ export const MANY_PORTFOLIO_APPS: PortfolioSummary["apps"] = MANY_APP_NAMES.map(
     iconUrl: null,
     groupId: null,
     groupName: null,
+    folderId: null,
     visibility: { current: 8 - index, delta7d: null },
     sparkline: [],
     trackedKeywords: 2,
@@ -5125,6 +5143,7 @@ export const IMPORTED_PORTFOLIO_APP: PortfolioSummary["apps"][number] = {
   iconUrl: null,
   groupId: null,
   groupName: null,
+  folderId: null,
   visibility: { current: 0, delta7d: null },
   sparkline: [],
   trackedKeywords: 0,

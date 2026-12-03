@@ -1908,6 +1908,165 @@
         ]
       }
     },
+    "/apps/{id}/folder": {
+      "put": {
+        "operationId": "AppsController_assignFolder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignAppFolderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Assign an app to a folder",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
+    "/app-folders": {
+      "get": {
+        "operationId": "AppFoldersController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List workspace app folders",
+        "tags": [
+          "app-folders"
+        ]
+      },
+      "post": {
+        "operationId": "AppFoldersController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppFolderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create an app folder",
+        "tags": [
+          "app-folders"
+        ]
+      }
+    },
+    "/app-folders/{id}": {
+      "patch": {
+        "operationId": "AppFoldersController_rename",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAppFolderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Rename an app folder",
+        "tags": [
+          "app-folders"
+        ]
+      },
+      "delete": {
+        "operationId": "AppFoldersController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Delete an app folder",
+        "tags": [
+          "app-folders"
+        ]
+      }
+    },
     "/apps/{id}/setup": {
       "get": {
         "description": "The status, the skipped steps, whether countries were reviewed and the selected markets of the guided setup, kept on the account so every member and every device sees the same progress. An import starts it in progress; a primary app without a row answers not_started with its home market selected and updatedAt null. Answers 404 for a competitor or an unknown app.",
@@ -5230,6 +5389,65 @@
         ]
       }
     },
+    "/apps/{id}/rankings/compare": {
+      "get": {
+        "description": "The active tracked keywords of the app, for every market or one, read on two days. from and to are UTC dates; each resolves to the app's newest check day on or before it and is answered as day beside the requested date. to defaults to the latest check, or to from when from is later, and from to 30 days earlier, or to the oldest check when the app is younger. The from side reads each keyword's check of that day, else the day after, else the day before; the to side the check of that day, else the day before. A keyword tracked after the from day without a check near it is new and counted on the to side only; a keyword without a check near a day is unchecked on that side and left out of its distribution. Four lists name the keywords that entered and left the top 10, started ranking and stopped ranking, with both positions. The own listing changes of the market (the home listing without country) and the annotations of the market between the two days come with it, and checkDays lists the check days of the last 365 days, newest first. 400 when from is after to or the span exceeds 365 days.",
+        "operationId": "AnalyticsController_compareRankings",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "country",
+            "required": false,
+            "in": "query",
+            "description": "Count only the keywords tracked in this storefront. Omitted means every market the app tracks.",
+            "schema": {
+              "pattern": "^[a-z]{2}$",
+              "example": "de",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Compare the rankings of an app on two days",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/apps/{id}/ratings-history": {
       "get": {
         "operationId": "AnalyticsController_getRatingsHistory",
@@ -5380,6 +5598,109 @@
         "summary": "Daily workspace figures for the dashboard charts",
         "tags": [
           "analytics"
+        ]
+      }
+    },
+    "/apps/{id}/annotations": {
+      "post": {
+        "description": "Stores a named event for one app: a label pinned to one UTC day, drawn as a vertical line on the rank history and visibility charts. market scopes the line to one storefront of the app's store and tag groups a campaign; both are optional. Writes nothing to the store.",
+        "operationId": "AnnotationsController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAnnotationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created annotation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark an event on the app charts",
+        "tags": [
+          "annotations"
+        ]
+      },
+      "get": {
+        "operationId": "AnnotationsController_list",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The annotations of the app, oldest day first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List the event markers of an app",
+        "tags": [
+          "annotations"
+        ]
+      }
+    },
+    "/apps/{id}/annotations/{annotationId}": {
+      "delete": {
+        "operationId": "AnnotationsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "annotationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Remove an event marker",
+        "tags": [
+          "annotations"
         ]
       }
     },
@@ -6309,109 +6630,6 @@
         "summary": "Egress proxy pool health for operators",
         "tags": [
           "admin"
-        ]
-      }
-    },
-    "/apps/{id}/annotations": {
-      "post": {
-        "description": "Stores a named event for one app: a label pinned to one UTC day, drawn as a vertical line on the rank history and visibility charts. market scopes the line to one storefront of the app's store and tag groups a campaign; both are optional. Writes nothing to the store.",
-        "operationId": "AnnotationsController_create",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateAnnotationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The created annotation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Mark an event on the app charts",
-        "tags": [
-          "annotations"
-        ]
-      },
-      "get": {
-        "operationId": "AnnotationsController_list",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The annotations of the app, oldest day first",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "summary": "List the event markers of an app",
-        "tags": [
-          "annotations"
-        ]
-      }
-    },
-    "/apps/{id}/annotations/{annotationId}": {
-      "delete": {
-        "operationId": "AnnotationsController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "annotationId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          }
-        },
-        "summary": "Remove an event marker",
-        "tags": [
-          "annotations"
         ]
       }
     },
@@ -8269,6 +8487,45 @@
           "appId"
         ]
       },
+      "AssignAppFolderDto": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "nullable": true,
+            "example": "clx0abcd1234"
+          }
+        },
+        "required": [
+          "folderId"
+        ]
+      },
+      "CreateAppFolderDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Utilities"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateAppFolderDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Productivity"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "UpdateAppSetupDto": {
         "type": "object",
         "properties": {
@@ -8898,6 +9155,33 @@
           "country"
         ]
       },
+      "CreateAnnotationDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-10-08"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "example": "Release 5.21.0"
+          },
+          "market": {
+            "type": "string",
+            "example": "de",
+            "pattern": "^[a-z]{2}$"
+          },
+          "tag": {
+            "type": "string",
+            "example": "wave"
+          }
+        },
+        "required": [
+          "date",
+          "label"
+        ]
+      },
       "ReviewReplyPatchDto": {
         "type": "object",
         "properties": {
@@ -9130,33 +9414,6 @@
             "description": "An App Store localization to draft instead of the primary listing. Refused for a Google Play app"
           }
         }
-      },
-      "CreateAnnotationDto": {
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string",
-            "example": "2026-10-08"
-          },
-          "label": {
-            "type": "string",
-            "maxLength": 80,
-            "example": "Release 5.21.0"
-          },
-          "market": {
-            "type": "string",
-            "example": "de",
-            "pattern": "^[a-z]{2}$"
-          },
-          "tag": {
-            "type": "string",
-            "example": "wave"
-          }
-        },
-        "required": [
-          "date",
-          "label"
-        ]
       },
       "UpdateWorkspaceChecklistDto": {
         "type": "object",

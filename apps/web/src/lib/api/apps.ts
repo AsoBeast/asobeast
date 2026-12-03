@@ -1,14 +1,18 @@
 import type {
   AppDetail,
+  AppFolder,
   AppGroupSummary,
   AppImportRequest,
   AppLinkRequest,
   AppListItem,
+  AssignAppFolderRequest,
+  CreateAppFolderRequest,
   ListingMarket,
   MarketAvailabilityResult,
   MarketSuggestionsResult,
   Store,
   StoreSearchResult,
+  UpdateAppFolderRequest,
 } from "@asobeast/shared";
 import { apiFetch, marketParams, withQuery } from "./client";
 
@@ -75,4 +79,41 @@ export function getMarketSuggestions(
   id: string,
 ): Promise<MarketSuggestionsResult> {
   return apiFetch<MarketSuggestionsResult>(`/apps/${id}/market-suggestions`);
+}
+
+export function getAppFolders(): Promise<AppFolder[]> {
+  return apiFetch<AppFolder[]>("/app-folders");
+}
+
+export function createAppFolder(
+  request: CreateAppFolderRequest,
+): Promise<AppFolder> {
+  return apiFetch<AppFolder>("/app-folders", {
+    method: "POST",
+    body: JSON.stringify(request satisfies CreateAppFolderRequest),
+  });
+}
+
+export function updateAppFolder(
+  id: string,
+  request: UpdateAppFolderRequest,
+): Promise<AppFolder> {
+  return apiFetch<AppFolder>(`/app-folders/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(request satisfies UpdateAppFolderRequest),
+  });
+}
+
+export function deleteAppFolder(id: string): Promise<void> {
+  return apiFetch<void>(`/app-folders/${id}`, { method: "DELETE" });
+}
+
+export function assignAppFolder(
+  appId: string,
+  folderId: string | null,
+): Promise<AppDetail> {
+  return apiFetch<AppDetail>(`/apps/${appId}/folder`, {
+    method: "PUT",
+    body: JSON.stringify({ folderId } satisfies AssignAppFolderRequest),
+  });
 }

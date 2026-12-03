@@ -8,6 +8,7 @@ export const TENANT_TABLES = [
   'ApiToken',
   'App',
   'AppAnnotation',
+  'AppFolder',
   'AppGroup',
   'AppLocalization',
   'AppSetup',

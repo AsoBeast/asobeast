@@ -273,7 +273,7 @@ export interface TrackedScope {
   country?: string;
 }
 
-const inMarket = (country?: string) =>
+export const inMarket = (country?: string) =>
   country ? { keyword: { country } } : {};
 
 export async function referenceDate(

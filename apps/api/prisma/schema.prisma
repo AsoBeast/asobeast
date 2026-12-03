@@ -44,6 +44,7 @@ model Workspace {
   name                          String                  @default("Default")
   apps                          App[]
   appGroups                     AppGroup[]
+  appFolders                    AppFolder[]
   webhooks                      Webhook[]
   emailAlerts                   EmailAlert[]
   alertEvents                   AlertEvent[]
@@ -228,6 +229,19 @@ model AppGroup {
   @@index([workspaceId])
 }
 
+model AppFolder {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  apps        App[]
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, name])
+  @@unique([id, workspaceId])
+  @@index([workspaceId])
+}
+
 model App {
   id                     String                  @id @default(cuid())
   workspaceId            String
@@ -246,6 +260,8 @@ model App {
   competitors            App[]                   @relation("AppCompetitors")
   groupId                String?
   group                  AppGroup?               @relation(fields: [groupId, workspaceId], references: [id, workspaceId], onDelete: NoAction)
+  folderId               String?
+  folder                 AppFolder?              @relation(fields: [folderId, workspaceId], references: [id, workspaceId], onDelete: NoAction)
   snapshots              AppSnapshot[]
   tracked                TrackedKeyword[]
   keywordFields          KeywordField[]

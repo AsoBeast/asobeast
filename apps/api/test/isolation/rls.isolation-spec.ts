@@ -13,6 +13,7 @@ import {
 
 const SCOPED_TABLES = [
   'app',
+  'appFolder',
   'appLocalization',
   'appSetup',
   'appSnapshot',

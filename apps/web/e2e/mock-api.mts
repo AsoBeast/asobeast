@@ -370,6 +370,10 @@ import type {
   SerpEntryItem,
   SerpSnapshot,
   StoreImportState,
+  AppFolder,
+  CreateAppFolderRequest,
+  UpdateAppFolderRequest,
+  AssignAppFolderRequest,
 } from "@asobeast/shared";
 import {
   QUERY_BOUNDS,
@@ -593,6 +597,21 @@ const SEEDED_ACTIONS = [...ACTIONS, ...CROWDED_ACTIONS];
 const actionEvents: Record<string, ActionEventItem[]> =
   initialActionEvents(SEEDED_ACTIONS);
 const portfolioApps = [...PORTFOLIO.apps, PENDING_PORTFOLIO_APP];
+
+let appFolders: AppFolder[] = [];
+
+function resetAppFolders(): void {
+  appFolders = [];
+  for (const app of apps) {
+    app.folderId = null;
+  }
+  for (const app of portfolioApps) {
+    app.folderId = null;
+  }
+  for (const dataset of Object.values(DATASETS)) {
+    dataset.detail.folderId = null;
+  }
+}
 
 const setupSessions = new Map<string, Map<string, AppSetupState>>();
 
@@ -3647,6 +3666,159 @@ const routes: Route[] = [
     method: "GET",
     pattern: /^\/apps$/,
     handler: (_p, _q, res) => json(res, 200, apps),
+  },
+  {
+    method: "GET",
+    pattern: /^\/app-folders$/,
+    handler: (_p, _req, res) =>
+      json(
+        res,
+        200,
+        appFolders.map((f) => ({
+          ...f,
+          appCount: apps.filter((a) => a.folderId === f.id).length,
+        })),
+      ),
+  },
+  {
+    method: "POST",
+    pattern: /^\/app-folders$/,
+    handler: (_p, req, res) =>
+      withBody<CreateAppFolderRequest>(req, res, (body) => {
+        const name = body.name?.trim();
+        if (!name || name.length > 100) {
+          return json(
+            res,
+            400,
+            errorEnvelope(400, req.url ?? "/", "Invalid folder name"),
+          );
+        }
+        if (appFolders.some((f) => f.name === name)) {
+          return json(
+            res,
+            409,
+            errorEnvelope(409, req.url ?? "/", "Folder name already exists"),
+          );
+        }
+        const folder: AppFolder = {
+          id: `folder-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          name,
+          createdAt: new Date().toISOString(),
+          appCount: 0,
+        };
+        appFolders.push(folder);
+        json(res, 201, folder);
+      }),
+  },
+  {
+    method: "PATCH",
+    pattern: /^\/app-folders\/([^/]+)$/,
+    handler: ([id], req, res) =>
+      withBody<UpdateAppFolderRequest>(req, res, (body) => {
+        const folder = appFolders.find((f) => f.id === id);
+        if (!folder) {
+          return json(
+            res,
+            404,
+            errorEnvelope(404, req.url ?? "/", "Folder not found"),
+          );
+        }
+        const name = body.name?.trim();
+        if (!name || name.length > 100) {
+          return json(
+            res,
+            400,
+            errorEnvelope(400, req.url ?? "/", "Invalid folder name"),
+          );
+        }
+        if (appFolders.some((f) => f.id !== id && f.name === name)) {
+          return json(
+            res,
+            409,
+            errorEnvelope(409, req.url ?? "/", "Folder name already exists"),
+          );
+        }
+        folder.name = name;
+        json(res, 200, {
+          ...folder,
+          appCount: apps.filter((a) => a.folderId === folder.id).length,
+        });
+      }),
+  },
+  {
+    method: "DELETE",
+    pattern: /^\/app-folders\/([^/]+)$/,
+    handler: ([id], req, res) => {
+      const index = appFolders.findIndex((f) => f.id === id);
+      if (index === -1) {
+        return json(
+          res,
+          404,
+          errorEnvelope(404, req.url ?? "/", "Folder not found"),
+        );
+      }
+      appFolders.splice(index, 1);
+      for (const app of apps) {
+        if (app.folderId === id) app.folderId = null;
+      }
+      for (const app of portfolioApps) {
+        if (app.folderId === id) app.folderId = null;
+      }
+      for (const dataset of Object.values(DATASETS)) {
+        if (dataset.detail.folderId === id) dataset.detail.folderId = null;
+      }
+      res.writeHead(204).end();
+    },
+  },
+  {
+    method: "PUT",
+    pattern: /^\/apps\/([^/]+)\/folder$/,
+    handler: ([id], req, res) =>
+      withBody<AssignAppFolderRequest>(req, res, (body) => {
+        const dataset = DATASETS[id];
+        if (!dataset) {
+          return json(
+            res,
+            404,
+            errorEnvelope(404, req.url ?? "/", "App not found"),
+          );
+        }
+        if (dataset.detail.isCompetitor) {
+          return json(
+            res,
+            400,
+            errorEnvelope(
+              400,
+              req.url ?? "/",
+              "Competitors cannot be assigned to folders",
+            ),
+          );
+        }
+        const folderId = body.folderId ?? null;
+        if (folderId !== null && !appFolders.some((f) => f.id === folderId)) {
+          return json(
+            res,
+            404,
+            errorEnvelope(404, req.url ?? "/", "Folder not found"),
+          );
+        }
+        dataset.detail.folderId = folderId;
+        for (const app of apps) {
+          if (app.id === id) app.folderId = folderId;
+        }
+        for (const app of portfolioApps) {
+          if (app.id === id) app.folderId = folderId;
+        }
+        json(res, 200, dataset.detail);
+      }),
+  },
+  {
+    method: "GET",
+    pattern: /^\/__reset\/app-folders$/,
+    handler: (_p, _req, res) => {
+      resetAppFolders();
+      json(res, 200, { reset: true });
+    },
   },
   {
     method: "GET",

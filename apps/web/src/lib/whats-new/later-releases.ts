@@ -28,6 +28,11 @@ export const LATER_RELEASES: readonly Release[] = [
     changes: [
       {
         kind: "new",
+        title: "Organize apps into folders",
+        text: "You can now create custom folders to group and categorize your apps on the dashboard. Assign apps to a folder from the app actions menu, filter your dashboard by folder or uncategorized apps, and manage your folders from the toolbar.",
+      },
+      {
+        kind: "new",
         title: "Draft your next listing",
         text: "The metadata page has a Draft mode: write the next title, subtitle, keyword field and description beside the live ones and see, right beside the fields while you type, how many tracked keywords the draft covers against the live listing, which ones it would newly cover, which ones it would lose, and which words are wasted. The draft is kept in your browser, and while you type its text goes to your AsoBeast server to work out that coverage, never to the stores. Each changed field shows the live text under it with a Revert button, words repeated from the title or subtitle are named on one line and leave the keyword field with one press, and every reset can be undone. Copy it out for App Store Connect or Play Console, and save the keyword field through its usual editor.",
       },
