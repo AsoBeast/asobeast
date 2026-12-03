@@ -8,6 +8,7 @@ export const TENANT_TABLES = [
   'ApiToken',
   'App',
   'AppAnnotation',
+  'AppFolder',
   'AppGroup',
   'AppLocalization',
   'AppSetup',
@@ -48,8 +49,10 @@ export const SHARED_STORE_TABLES = [
   'Keyword',
   'KeywordMetric',
   'ScreenshotText',
+  'SearchSourceEpoch',
   'SearchTermPopularity',
   'SerpEntry',
+  'StoreIndexDay',
 ] as const;
 
 export const OPERATOR_TABLES = [

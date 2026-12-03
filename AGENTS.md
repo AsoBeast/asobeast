@@ -24,6 +24,7 @@ This file holds what applies everywhere. The detailed rules live in `.claude/rul
 - `.claude/rules/reviews.md`: domain rule 21. Read when you touch reviews, replies or translations.
 - `.claude/rules/store-connect.md`: domain rule 23. Read when you touch store console connections or the funnel.
 - `.claude/rules/checklist.md`: domain rule 27. Read when you touch the workspace checklist.
+- `.claude/rules/store-index.md`: domain rule 28. Read when you touch the store index, a store provider's search or `SerpCapture`.
 - `.claude/rules/mcp.md`: shared code rule 7 and domain rule 10. Read when you touch either MCP transport or the tool catalog.
 
 ### Frontend rules index
@@ -68,6 +69,7 @@ This file holds what applies everywhere. The detailed rules live in `.claude/rul
 25. A keyword's class comes from one matcher, `classifyKeyword`; only the owner overrides it; a competitor brand is never proposed for the own listing.
 26. Keyword discovery never scores, never writes a position history and never spends keyword room.
 27. The workspace checklist is derived on read; the workspace stores only a goal and a dismissal.
+28. The store index is scored once a night from stored search results and never across a search source change; a search change bumps `SEARCH_REVISION`, and nothing shows the index yet.
 
 ## Tech stack
 
@@ -197,4 +199,5 @@ Decompose by responsibility, not by syntactic kind: the target is fewer concepts
 - No `app.delisted`, `app.unlisted_market`, `rating.dropped` or `review.spike` alert dispatched through `AlertsDispatcher` or written outside `AlertOutbox.record` in the transaction of its fact, and no instant enqueue of one outside `InstantAlertRelay`.
 - No trial stamped on a workspace outside the Stripe projection, no trial offered outside `TrialOffers`, no read of `TrialClaim` outside `CrossTenantAccess`.
 - No sentence on the billing wall, the trial bar, the trust row or the FAQ outside `lib/plan-choice.ts`, `lib/order-summary.ts`, `lib/paywall-faq.ts` and `planRenewalTerms` in `@asobeast/shared`; no claim on the wall the documentation does not make; no Checkout Elements and no `payment_method_types` on a session while the instance sells through Managed Payments.
+- No route, MCP tool or web read of `StoreIndexDay` before thresholds are set, and no store search change without a `SEARCH_REVISION` bump.
 - No comments inside code. DRY, KISS, clean code.

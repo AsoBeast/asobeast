@@ -6,6 +6,7 @@ import {
   setupStateOf,
   snapshotIcon,
   toAppDetail,
+  toAppFolder,
   toAppListItem,
   toCompetitorItem,
   toListingMarkets,
@@ -592,5 +593,60 @@ describe('the delisted time', () => {
     expect(toAppDetail(listed, null, [], null).delistedAt).toBeNull();
     expect(toCompetitorItem(listed, null).delistedAt).toBeNull();
     expect(toAppListItem(listed, null, 0, 0).delistedAt).toBeNull();
+  });
+});
+
+describe('toAppFolder', () => {
+  it('maps an app folder with its app count and formatted date', () => {
+    const folder = {
+      id: 'fld_1',
+      name: 'Utilities',
+      createdAt: new Date('2026-11-20T10:00:00.000Z'),
+      _count: { apps: 3 },
+    };
+
+    expect(toAppFolder(folder)).toEqual({
+      id: 'fld_1',
+      name: 'Utilities',
+      appCount: 3,
+      createdAt: '2026-11-20T10:00:00.000Z',
+    });
+  });
+
+  it('defaults app count to zero when count is omitted', () => {
+    const folder = {
+      id: 'fld_2',
+      name: 'Games',
+      createdAt: new Date('2026-11-20T10:00:00.000Z'),
+    };
+
+    expect(toAppFolder(folder).appCount).toBe(0);
+  });
+});
+
+describe('folderId mapping on app items', () => {
+  const appWithFolder: App = {
+    id: 'app_folder_1',
+    workspaceId: 'ws_1',
+    store: Store.APP_STORE,
+    storeAppId: '123456',
+    country: 'us',
+    defaultLocalization: null,
+    name: 'Folder App',
+    iconUrl: null,
+    delistedAt: null,
+    unlistedMarkets: [],
+    isCompetitor: false,
+    primaryAppId: null,
+    groupId: null,
+    folderId: 'fld_1',
+    replyGuidelines: null,
+    autoTrackRanked: false,
+    createdAt: new Date('2026-11-20T10:00:00.000Z'),
+  };
+
+  it('maps folderId on app list item and detail', () => {
+    expect(toAppListItem(appWithFolder, null, 0, 0).folderId).toBe('fld_1');
+    expect(toAppDetail(appWithFolder, null, [], null).folderId).toBe('fld_1');
   });
 });

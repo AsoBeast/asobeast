@@ -82,6 +82,7 @@ describe("dashboardLede", () => {
     iconUrl: null,
     groupId: null,
     groupName: null,
+    folderId: null,
     visibility: { current: 0, delta7d: null },
     sparkline: [],
     trackedKeywords: 0,

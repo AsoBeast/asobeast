@@ -16,6 +16,7 @@ const detail: AppDetail = {
   latestSnapshot: null,
   competitors: [],
   group: null,
+  folderId: null,
 };
 
 const screenshots: AppScreenshots = {

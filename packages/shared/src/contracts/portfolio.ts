@@ -18,6 +18,7 @@ export interface PortfolioApp {
   iconUrl: string | null;
   groupId: string | null;
   groupName: string | null;
+  folderId: string | null;
   visibility: { current: number; delta7d: number | null };
   sparkline: VisibilityPoint[];
   trackedKeywords: number;

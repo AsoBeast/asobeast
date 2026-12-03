@@ -74,6 +74,7 @@ export interface AppDetail {
   latestSnapshot: AppSnapshotDetail | null;
   competitors: CompetitorItem[];
   group: AppGroupSummary | null;
+  folderId: string | null;
   localization?: string;
   defaultLocalization?: AppStoreLocalization;
   isCompetitor?: boolean;
@@ -92,6 +93,7 @@ export interface AppListItem {
   trackedKeywordCount: number;
   competitorCount: number;
   groupId: string | null;
+  folderId: string | null;
   delistedAt?: string | null;
 }
 
@@ -129,4 +131,23 @@ export interface AppImportRequest {
 
 export interface AppLinkRequest {
   appId: string;
+}
+
+export interface AppFolder {
+  id: string;
+  name: string;
+  appCount: number;
+  createdAt: string;
+}
+
+export interface CreateAppFolderRequest {
+  name: string;
+}
+
+export interface UpdateAppFolderRequest {
+  name: string;
+}
+
+export interface AssignAppFolderRequest {
+  folderId: string | null;
 }

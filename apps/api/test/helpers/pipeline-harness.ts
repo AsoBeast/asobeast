@@ -3,40 +3,19 @@ import { execSync } from 'child_process';
 import { join } from 'path';
 import { getQueueToken } from '@nestjs/bullmq';
 import { INestApplication } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient, Store } from '@prisma/client';
 import { AlertPayload } from '@asobeast/shared';
 import { Job, Queue, Worker } from 'bullmq';
-import { ActionsGenerator } from '../../src/actions/actions.generator';
-import { ActionsNotifier } from '../../src/actions/actions.notifier';
-import { AlertFlushService } from '../../src/alerts/alert-flush.service';
 import { MailerService } from '../../src/alerts/mailer.service';
 import { WebhookDelivery } from '../../src/alerts/webhook-delivery';
 import { AppModule } from '../../src/app.module';
-import { AuditService } from '../../src/audit/audit.service';
-import { AccountDeletionService } from '../../src/account/account-deletion.service';
-import { CrossTenantAccess } from '../../src/common/tenancy/cross-tenant-access';
-import { WorkspaceContext } from '../../src/common/tenancy/workspace-context';
-import { WorkspaceFanOut } from '../../src/common/tenancy/workspace-fanout';
-import { ProxyPoolMaintenance } from '../../src/store-providers/egress/proxy-pool.maintenance';
 import { DEFAULT_WORKSPACE_ID } from '../../src/common/tenancy/default-workspace';
-import { Env } from '../../src/config/env';
-import { DigestDispatcher } from '../../src/jobs/digest.dispatcher';
 import { QUEUES } from '../../src/jobs/jobs.types';
 import { DailyBudgetService } from '../../src/jobs/daily-budget.service';
 import { PipelineService } from '../../src/jobs/pipeline.service';
 import { PipelineWorker } from '../../src/jobs/pipeline.worker';
-import { RetentionService } from '../../src/jobs/retention.service';
 import { StoreJobsHandler } from '../../src/jobs/store-jobs.handler';
-import { DefaultAlertsRun } from '../../src/jobs/default-alerts-run';
-import { LocalizationSweep } from '../../src/jobs/localization-sweep.service';
-import { StoreReportFanOut } from '../../src/jobs/store-report-fanout';
-import { ErrorTracking } from '../../src/observability/error-tracking.service';
-import { RedisOutageLog } from '../../src/redis/redis-outage-log';
-import { ApplePopularitySync } from '../../src/scoring/apple-popularity.sync';
-import { PublishedStatusService } from '../../src/store-providers/canary/published-status.service';
-import { StoreCanaryService } from '../../src/store-providers/canary/store-canary.service';
 import {
   closeWorkers,
   obliterateQueues,
@@ -146,31 +125,7 @@ export async function createPipelineHarness(): Promise<PipelineHarness> {
   const prisma = testDb();
   const pipeline = app.get(PipelineService);
   const budget = app.get(DailyBudgetService);
-  const pipelineWorker = new PipelineWorker(
-    queue(QUEUES.PIPELINE),
-    app.get(ConfigService<Env, true>),
-    pipeline,
-    budget,
-    app.get(RetentionService),
-    app.get(AccountDeletionService),
-    app.get(DigestDispatcher),
-    app.get(AuditService),
-    app.get(AlertFlushService),
-    app.get(ActionsGenerator),
-    app.get(ActionsNotifier),
-    app.get(CrossTenantAccess),
-    app.get(WorkspaceContext),
-    app.get(WorkspaceFanOut),
-    app.get(ProxyPoolMaintenance),
-    app.get(StoreCanaryService),
-    app.get(PublishedStatusService),
-    app.get(ErrorTracking),
-    app.get(ApplePopularitySync),
-    app.get(RedisOutageLog),
-    app.get(LocalizationSweep),
-    app.get(StoreReportFanOut),
-    app.get(DefaultAlertsRun),
-  );
+  const pipelineWorker = app.get(PipelineWorker);
 
   const workerFor = (
     name: string,

@@ -310,6 +310,7 @@ export const portfolioColumns = columnHelper.columns([
       <DeleteAppMenu
         id={row.original.app.id}
         name={row.original.app.name ?? "Untitled app"}
+        folderId={row.original.app.folderId}
       />
     ),
   }),

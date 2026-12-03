@@ -3,7 +3,7 @@ title: The daily pipeline and rate limits
 sidebarTitle: Pipeline and limits
 description: "A daily cron enqueues rank checks, snapshots, reviews and category ranks. Two workers run at concurrency 1 behind per store rate limiters. A third reads screenshot text."
 icon: clock
-keywords: ["cron","daily pipeline","BullMQ","rate limit","SCRAPE_ITUNES_RPM","SCRAPE_GPLAY_RPM","retention"]
+keywords: ["cron","daily pipeline","BullMQ","rate limit","SCRAPE_ITUNES_RPM","SCRAPE_GPLAY_RPM","retention","store index"]
 ---
 
 Collection is scheduled, not on demand. A daily cron enqueues every position check, snapshot, review sync and category rank, and two rate limited workers drain those queues over the following hours.
@@ -14,6 +14,7 @@ Every schedule is a cron expression evaluated in UTC. The defaults below come fr
 
 | Variable | Default | Meaning | What it does |
 | --- | --- | --- | --- |
+| `CRON_STORE_INDEX` | `30 0 * * *` | Daily 00:30 | Scores how far the search results of each store and country moved on every UTC day that closed, from the results already captured, and fills up to seven missed days. Calls no store and shows nothing yet. An empty value removes it |
 | `CRON_DAILY` | `0 3 * * *` | Daily 03:00 | Enqueues position checks, snapshots, reviews and category ranks, then generates actions and flushes batched alerts |
 | `CRON_SCORING` | `0 4 * * 0` | Sunday 04:00 | Recomputes popularity and difficulty for tracked keywords |
 | `CRON_RETENTION` | `0 5 * * *` | Daily 05:00 | Prunes rows past their retention window |
@@ -51,6 +52,12 @@ A deferred lookup also checks, before it reaches the store, that its workspace s
 Reading screenshot captions runs in a third queue, `screenshots`, with its own worker at concurrency 1. While reading is on, every snapshot that records App Store screenshots queues one read, a market listing refresh included. With `SCREENSHOT_OCR=false` the screenshots are recorded as skipped and nothing is queued. It spends no store request budget and no OpenAI call. See [Read screenshot captions](/guides/screenshot-captions).
 
 Downloading store console reports runs in a fourth queue, `store-connect`, with its own worker at concurrency 1. It talks to App Store Connect with the key an owner connected, not to the public store, so it spends no store request budget and no proxy. A sync job per workspace is queued by `CRON_STORE_REPORTS` and by the connect, verify and sync buttons, and one already waiting is not queued twice. See [Read impressions and conversion from your console](/guides/store-funnel).
+
+## What is the store index?
+
+Each night AsoBeast scores how much the top 10 of every keyword it checks moved since the day before, weighting the top places most, and compares that with how much the same keyword usually moves. One figure per store, country and day is kept: the share of keywords that moved more than nine days in ten of their own recent days. A calm day sits at about 10 at most, usually lower. The figure is collected quietly while it builds the weeks of history that honest thresholds need; nothing in the app shows it yet.
+
+A day is not scored when fewer than nine in ten of the keywords checked the day before were checked again, or when fewer than 20 keywords have two weeks of history in that country. When the store was searched in two different ways across a day (an upgrade that changes how a store is searched, or switching the proxy pool on or off), that day records how far the change itself moved the results instead, and for the next two weeks keywords are judged against their history from before the change, which the row counts. A day that is not scored keeps its counts and the reason. The job reads only the search results the daily run stored, so it spends no store request. It needs `RETENTION_SERP_DAYS` of at least 30, or 0, to build its baselines.
 
 ## Why are the limits conservative?
 
