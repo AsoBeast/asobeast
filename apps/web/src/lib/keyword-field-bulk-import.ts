@@ -8,15 +8,32 @@ import { pluralize } from "@/lib/format";
 export interface KeywordFieldImportChoices {
   importable: StoreConnectionApp[];
   following: StoreConnectionApp[];
+  outsideTeam: StoreConnectionApp[];
 }
 
 export function keywordFieldImportChoices(
   apps: StoreConnectionApp[],
 ): KeywordFieldImportChoices {
+  const notFollowing = apps.filter((app) => app.followsKeywordFields === false);
   return {
-    importable: apps.filter((app) => app.followsKeywordFields === false),
+    importable: notFollowing.filter((app) => app.state !== "unmatched"),
     following: apps.filter((app) => app.followsKeywordFields === true),
+    outsideTeam: notFollowing.filter((app) => app.state === "unmatched"),
   };
+}
+
+export function bulkImportEmptyNote({
+  following,
+  outsideTeam,
+}: KeywordFieldImportChoices): string {
+  if (following.length > 0) {
+    return outsideTeam.length > 0
+      ? "Every App Store app in this team already imports its keyword fields."
+      : "Every App Store app already imports its keyword fields.";
+  }
+  return outsideTeam.length > 0
+    ? "No App Store app in this team to import."
+    : "No App Store app to import yet. Add an App Store app first.";
 }
 
 export function keywordFieldImportSelectAll(

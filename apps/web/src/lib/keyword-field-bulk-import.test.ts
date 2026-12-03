@@ -4,6 +4,7 @@ import {
 } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
 import {
+  bulkImportEmptyNote,
   bulkImportSelectAllLabel,
   bulkImportSubmitLabel,
   bulkImportSummary,
@@ -35,6 +36,45 @@ describe("keywordFieldImportChoices", () => {
 
     expect(choices.importable.map(({ appId }) => appId)).toEqual(["a", "d"]);
     expect(choices.following.map(({ appId }) => appId)).toEqual(["b"]);
+    expect(choices.outsideTeam).toEqual([]);
+  });
+
+  it("lists apps outside the connected team apart and keeps apps with no state selectable", () => {
+    const choices = keywordFieldImportChoices([
+      { ...app("outside", false), state: "unmatched" },
+      { ...app("reported", false), state: "requested" },
+      app("new", false),
+      { ...app("following-outside", true), state: "unmatched" },
+    ]);
+
+    expect(choices.importable.map(({ appId }) => appId)).toEqual([
+      "reported",
+      "new",
+    ]);
+    expect(choices.outsideTeam.map(({ appId }) => appId)).toEqual(["outside"]);
+    expect(choices.following.map(({ appId }) => appId)).toEqual([
+      "following-outside",
+    ]);
+  });
+});
+
+describe("bulkImportEmptyNote", () => {
+  const outside = { ...app("x", false), state: "unmatched" as const };
+
+  it("says why nothing can be chosen", () => {
+    const note = (apps: StoreConnectionApp[]) =>
+      bulkImportEmptyNote(keywordFieldImportChoices(apps));
+
+    expect(note([])).toBe(
+      "No App Store app to import yet. Add an App Store app first.",
+    );
+    expect(note([outside])).toBe("No App Store app in this team to import.");
+    expect(note([app("a", true)])).toBe(
+      "Every App Store app already imports its keyword fields.",
+    );
+    expect(note([app("a", true), outside])).toBe(
+      "Every App Store app in this team already imports its keyword fields.",
+    );
   });
 });
 

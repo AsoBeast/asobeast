@@ -24,6 +24,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { apiErrorMessage, startKeywordFieldBulkImport } from "@/lib/api";
 import {
+  bulkImportEmptyNote,
   bulkImportSelectAllLabel,
   bulkImportSubmitLabel,
   bulkImportSummary,
@@ -36,7 +37,22 @@ import { queuedToast } from "@/lib/queued-toast";
 import { useSingleFlight } from "@/lib/single-flight";
 
 const DESCRIPTION =
-  "The chosen apps take the keyword field of every localization their live version serves. Their phrases are tracked in the markets that read them, which uses keyword room, and a localization App Store Connect does not serve loses its field here. The fields become read only and follow every release; stop importing on an app's metadata page to edit them again.";
+  "Any keyword field typed here for the chosen apps will be replaced by what App Store Connect serves for each localization of their live version, and a localization it does not serve loses its field here. Stopping the import does not bring those fields back. The imported phrases are tracked in the markets that read them, which uses keyword room. The fields become read only and follow every release; stop importing on an app's metadata page to edit them again.";
+
+function AppNote({
+  label,
+  apps,
+}: {
+  label: string;
+  apps: StoreConnectionApp[];
+}) {
+  if (apps.length === 0) return null;
+  return (
+    <p className="text-caption text-muted-foreground">
+      {`${label}: ${apps.map((app) => app.name ?? app.appId).join(", ")}`}
+    </p>
+  );
+}
 
 function AppChoice({
   id,
@@ -111,7 +127,8 @@ export function ImportKeywordFieldsDialog({
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
-  const { importable, following } = keywordFieldImportChoices(apps);
+  const choices = keywordFieldImportChoices(apps);
+  const { importable, following, outsideTeam } = choices;
   const start = useMutation({
     mutationFn: (appIds: string[]) => startKeywordFieldBulkImport({ appIds }),
     onSuccess: (result) => {
@@ -170,9 +187,7 @@ export function ImportKeywordFieldsDialog({
         <DialogBody className="gap-4">
           {importable.length === 0 ? (
             <p className="text-body text-muted-foreground">
-              {following.length === 0
-                ? "No App Store app to import yet. Add an App Store app first."
-                : "Every App Store app already imports its keyword fields."}
+              {bulkImportEmptyNote(choices)}
             </p>
           ) : (
             <fieldset className="flex flex-col gap-2">
@@ -219,13 +234,8 @@ export function ImportKeywordFieldsDialog({
               ) : null}
             </fieldset>
           )}
-          {following.length > 0 ? (
-            <p className="text-caption text-muted-foreground">
-              {`Already importing: ${following
-                .map((app) => app.name ?? app.appId)
-                .join(", ")}`}
-            </p>
-          ) : null}
+          <AppNote label="Already importing" apps={following} />
+          <AppNote label="Not in this team" apps={outsideTeam} />
           {error ? (
             <p role="alert" className="text-dense text-destructive">
               {error}
