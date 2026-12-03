@@ -39,7 +39,7 @@ function capture(
   const json = jest.fn<void, [ApiErrorEnvelope]>();
   const status = jest.fn<{ json: typeof json }, [number]>(() => ({ json }));
   const setHeader = jest.fn<void, [string, string]>();
-  const response = { status, setHeader };
+  const response = { status, setHeader, vary: jest.fn() };
   const host = {
     switchToHttp: () => ({
       getRequest: () => request,
