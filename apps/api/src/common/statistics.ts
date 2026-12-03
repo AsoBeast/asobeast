@@ -6,3 +6,8 @@ export function medianOf(values: readonly number[]): number {
     ? sorted[middle]
     : (sorted[middle - 1] + sorted[middle]) / 2;
 }
+
+export function medianDeviation(values: readonly number[]): number {
+  const median = medianOf(values);
+  return medianOf(values.map((value) => Math.abs(value - median)));
+}
