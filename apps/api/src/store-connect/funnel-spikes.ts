@@ -14,6 +14,7 @@ export const SPIKE_MIN_GETS = 20;
 export const NEW_MARKET_QUIET_DAYS = 90;
 export const NEW_MARKET_MIN = 20;
 export const SPIKE_QUIET_DAYS = 7;
+export const SPIKE_LOOKBACK_DAYS = SPIKE_BASELINE_DAYS + NEW_MARKET_QUIET_DAYS;
 
 const DEVIATIONS_PER_MAD = 1.4826;
 
@@ -101,7 +102,7 @@ export function spikeRuns(
 ): FunnelSpike[] {
   const runs: FunnelSpike[] = [];
   const latest = new Map<FunnelSignal, FunnelSpike>();
-  let date = addUtcDays(from, -SPIKE_QUIET_DAYS);
+  let date = addUtcDays(from, -SPIKE_BASELINE_DAYS);
   for (; date <= through; date = addUtcDays(date, 1)) {
     for (const { signal, value, usual } of spikesOn(series, date)) {
       const peak = { date, value };

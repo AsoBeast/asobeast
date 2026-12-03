@@ -125,6 +125,35 @@ describe('measureStoreFunnel points', () => {
     });
   });
 
+  it.each([
+    ['APP_STORE', undefined, 40],
+    ['APP_STORE', 'de', 40],
+    ['GOOGLE_PLAY', undefined, 12],
+    ['GOOGLE_PLAY', 'de', undefined],
+  ] as const)(
+    'answers the browse traffic %s reports for market %s',
+    (store, country, seen) => {
+      const { points } = measureStoreFunnel({
+        rows: [
+          row(daysBack(4), { impressions: 60, pageViews: 30 }),
+          row(daysBack(4), {
+            sourceType: 'browse',
+            impressions: 40,
+            pageViews: 12,
+          }),
+        ],
+        days: 5,
+        today: TODAY,
+        store,
+        country,
+        firstDate: daysBack(4),
+      });
+      const { browse } = points[0];
+
+      expect(browse?.impressions ?? browse?.pageViews).toBe(seen);
+    },
+  );
+
   it('answers a point for every day of the range, zero filled, oldest first', () => {
     const { points } = measureStoreFunnel({
       rows: [row(daysBack(1), { gets: 1 }), row(daysBack(3), { gets: 2 })],

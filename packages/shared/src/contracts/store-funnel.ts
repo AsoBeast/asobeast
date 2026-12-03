@@ -56,6 +56,7 @@ export interface StoreFunnelPoint {
   complete: boolean;
   total: StoreFunnelCounts;
   search: StoreFunnelCounts;
+  browse?: StoreFunnelCounts;
 }
 
 export interface StoreFunnelWindow {

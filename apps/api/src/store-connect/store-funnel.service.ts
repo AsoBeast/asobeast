@@ -32,6 +32,12 @@ export interface StoreFunnelQuery {
   days: number;
 }
 
+export interface ReportedApp {
+  id: string;
+  store: Store;
+  connected: boolean;
+}
+
 export interface FunnelRange {
   firstDate: string | null;
   lastDate: string | null;
@@ -65,11 +71,7 @@ export class StoreFunnelService {
     { country, days }: StoreFunnelQuery,
     now = new Date(),
   ): Promise<StoreFunnelReport> {
-    const app = await this.prisma.app.findFirst({
-      where: { id: appId },
-      select: { id: true, store: true, isCompetitor: true },
-    });
-    if (!app) throw new NotFoundException(`App ${appId} not found`);
+    const app = await this.reportedApp(appId);
     const empty: StoreFunnelReport = {
       appId,
       store: app.store,
@@ -81,9 +83,7 @@ export class StoreFunnelService {
       points: [],
       windows: [],
     };
-    if (app.isCompetitor || !(await this.connected(app.id, app.store))) {
-      return empty;
-    }
+    if (!app.connected) return empty;
     const today = startOfUtcDay(now);
     const from = addDays(today, 1 - Math.max(days, FUNNEL_LOOKBACK_DAYS));
     const [rows, range, pageRows, termsMonth] = await Promise.all([
@@ -101,11 +101,23 @@ export class StoreFunnelService {
         days,
         today,
         store: app.store,
+        country,
         ...range,
       }),
       ...(pageRows.length > 0 ? { pages: funnelPages(pageRows) } : {}),
       ...(termsMonth ? { noSearchTermsMonth: termsMonth } : {}),
     };
+  }
+
+  async reportedApp(appId: string): Promise<ReportedApp> {
+    const app = await this.prisma.app.findFirst({
+      where: { id: appId },
+      select: { id: true, store: true, isCompetitor: true },
+    });
+    if (!app) throw new NotFoundException(`App ${appId} not found`);
+    const { id, store, isCompetitor } = app;
+    const connected = !isCompetitor && (await this.connected(id, store));
+    return { id, store, connected };
   }
 
   private async noSearchTermsMonth(
@@ -169,6 +181,18 @@ export class StoreFunnelService {
       gets: row._sum.gets ?? 0,
       uniqueGets: row._sum.uniqueGets ?? 0,
     }));
+  }
+
+  async reportedDates(
+    appId: string,
+    from: Date,
+    scope: FunnelScope,
+  ): Promise<string[]> {
+    const days = await this.prisma.storeFunnelDay.groupBy({
+      by: ['date'],
+      where: { appId, date: { gte: from }, ...scope },
+    });
+    return days.map((day) => toDateKey(day.date));
   }
 
   private async pageRows(

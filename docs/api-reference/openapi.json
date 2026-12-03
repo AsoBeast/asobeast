@@ -2587,7 +2587,7 @@
             "name": "days",
             "required": false,
             "in": "query",
-            "description": "Days of daily points, ending today",
+            "description": "Days the answer covers, ending today",
             "schema": {
               "minimum": 7,
               "maximum": 365,
@@ -2609,6 +2609,61 @@
           }
         },
         "summary": "Store impressions, page views, downloads and conversion of an app by market and window",
+        "tags": [
+          "store-connect"
+        ]
+      }
+    },
+    "/apps/{id}/funnel/spikes": {
+      "get": {
+        "description": "Days on which browse traffic or installs jumped above their usual level, or a country saw its first activity in 90 days, from the rows the connected console reported. Only final days are judged. Answers connected false for an app the console does not report.",
+        "operationId": "StoreFunnelController_spikes",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "country",
+            "required": false,
+            "in": "query",
+            "description": "Count only the storefront of this market. Omitted means every market the console reports.",
+            "schema": {
+              "pattern": "^[a-z]{2}$",
+              "example": "de",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "description": "Days the answer covers, ending today",
+            "schema": {
+              "minimum": 7,
+              "maximum": 365,
+              "default": 90,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Spikes in the browse traffic and installs of an app by market",
         "tags": [
           "store-connect"
         ]

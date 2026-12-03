@@ -228,6 +228,20 @@ describe('spikeRuns', () => {
     expect(runs(days, after(3))).toEqual([]);
   });
 
+  it('names the same first day of a long run whatever the range', () => {
+    const twoWeeks = Object.fromEntries(
+      Array.from({ length: 14 }, (_, ahead) => [
+        after(ahead),
+        { browse: 4000 - ahead },
+      ]),
+    );
+
+    expect(runs(twoWeeks, after(13))).toEqual(runs(twoWeeks));
+    expect(runs(twoWeeks)).toMatchObject([
+      { from: DAY, to: after(13), peak: { date: DAY, value: 4000 } },
+    ]);
+  });
+
   it('answers nothing after the last judged day', () => {
     expect(runs({ [after(5)]: { browse: 900 } }, DAY, after(4))).toEqual([]);
   });
