@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import type { RankingsComparison } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
 import { utcDaysAgo } from "./fixtures.mts";
 import { holdRequest, pressFromKeyboard } from "./held-request.mts";
@@ -149,6 +150,61 @@ test("keeps focus on the picker while a new day loads", async ({ page }) => {
   held.release();
   await expect(pickerOf(page, "To", utcDaysAgo(1))).toBeVisible();
   await expect(previous).toBeFocused();
+});
+
+test("keeps the from day picked while the next pair still loads", async ({
+  page,
+}) => {
+  const days = `compareFrom=${utcDaysAgo(5)}&compareTo=${utcDaysAgo(2)}`;
+  await page.goto(`${COMPARE_URL}&${days}`);
+  await expect(pickerOf(page, "From", utcDaysAgo(5))).toBeVisible();
+  const held = await holdRequest(page, /\/rankings\/compare/, "GET");
+
+  await pressFromKeyboard(previousDay(page, "From"));
+  await expect(page).toHaveURL(new RegExp(`compareFrom=${utcDaysAgo(6)}`));
+  await pressFromKeyboard(previousDay(page, "To"));
+
+  await expect(page).toHaveURL(new RegExp(`compareTo=${utcDaysAgo(3)}`));
+  await expect(page).toHaveURL(new RegExp(`compareFrom=${utcDaysAgo(6)}`));
+  held.release();
+  await expect(pickerOf(page, "From", utcDaysAgo(6))).toBeVisible();
+  await expect(pickerOf(page, "To", utcDaysAgo(3))).toBeVisible();
+});
+
+test("steps one day per press while the next pair still loads", async ({
+  page,
+}) => {
+  await page.goto(COMPARE_URL);
+  await expect(pickerOf(page, "To", TO_DAY)).toBeVisible();
+  const held = await holdRequest(page, /\/rankings\/compare/, "GET");
+
+  await pressFromKeyboard(previousDay(page, "To"));
+  await expect(page).toHaveURL(new RegExp(`compareTo=${utcDaysAgo(1)}`));
+  await pressFromKeyboard(previousDay(page, "To"));
+
+  await expect(page).toHaveURL(new RegExp(`compareTo=${utcDaysAgo(2)}`));
+  held.release();
+  await expect(pickerOf(page, "To", utcDaysAgo(2))).toBeVisible();
+});
+
+test("names the day when every check came after it", async ({ page }) => {
+  const day = utcDaysAgo(40);
+  await page.goto(`${COMPARE_URL}&compareTo=${day}`);
+
+  await expect(
+    page.getByText(`No check on or before ${formatDate(day)}`),
+  ).toBeVisible();
+  await expect(page.getByText("No checks yet")).toHaveCount(0);
+});
+
+test("names the last check of the app beside an older comparison", async ({
+  page,
+}) => {
+  await page.goto(`${COMPARE_URL}&compareTo=${utcDaysAgo(3)}`);
+
+  await expect(
+    page.getByText(`Last check ${formatDate(TO_DAY)}`, { exact: true }),
+  ).toBeVisible();
 });
 
 test("shows no checks yet for an app whose keywords were never checked", async ({
@@ -331,6 +387,51 @@ test("offers the preset only when the listing changed", async ({ page }) => {
 
   await expect(presetButton(page)).toBeFocused();
   await expect(page).not.toHaveURL(/compareFrom=/);
+});
+
+test("says when the listing changes could not be read", async ({ page }) => {
+  await page.route(/\/apps\/app-1\/changes/, (route) =>
+    route.fulfill({ status: 500, json: { message: "Unavailable" } }),
+  );
+  await page.goto(COMPARE_URL);
+
+  await expect(presetButton(page)).toHaveAccessibleDescription(
+    "Your listing changes could not be loaded",
+    { timeout: 15_000 },
+  );
+});
+
+test("wraps a long annotation label on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 812 });
+  await page.goto(COMPARE_URL);
+  await expect(pickerOf(page, "To", TO_DAY)).toBeVisible();
+  await page.route(/\/rankings\/compare/, async (route) => {
+    const response = await route.fetch();
+    const comparison = (await response.json()) as RankingsComparison;
+    await route.fulfill({
+      response,
+      json: {
+        ...comparison,
+        annotations: comparison.annotations.map((annotation) => ({
+          ...annotation,
+          label: "Release".repeat(20),
+        })),
+      },
+    });
+  });
+
+  await pressFromKeyboard(previousDay(page, "To"));
+
+  const label = page.getByText("Release".repeat(20));
+  await expect(label).toBeVisible();
+  const panel = page.getByRole("region", { name: "Between these days" });
+  const [labelBox, panelBox] = [
+    await label.boundingBox(),
+    await panel.boundingBox(),
+  ];
+  expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(
+    panelBox!.x + panelBox!.width + 1,
+  );
 });
 
 test("exports the comparison as a csv", async ({ page }) => {

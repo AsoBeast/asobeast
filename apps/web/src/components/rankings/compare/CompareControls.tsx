@@ -43,8 +43,12 @@ function DayGroup({
 
 const PRESET_WINDOW_DAYS = 365;
 
-function presetHint(pending: boolean, country: string | undefined): string {
-  if (pending) return "Reading your listing changes";
+function presetHint(
+  status: "pending" | "error" | "success",
+  country: string | undefined,
+): string {
+  if (status === "pending") return "Reading your listing changes";
+  if (status === "error") return "Your listing changes could not be loaded";
   const listing = country ? "your listing" : "your home listing";
   return `No change to ${listing} in the last ${PRESET_WINDOW_DAYS} days`;
 }
@@ -59,7 +63,7 @@ function BeforeLastUpdate({
   onPick: (from: string) => void;
 }) {
   const hintId = useId();
-  const { data, isPending } = useQuery(
+  const { data, status } = useQuery(
     changesOptions(id, PRESET_WINDOW_DAYS, country),
   );
   const from = data ? beforeLastUpdate(data.events) : null;
@@ -79,7 +83,7 @@ function BeforeLastUpdate({
       </Button>
       {from === null ? (
         <span id={hintId} className="sr-only">
-          {presetHint(isPending, country)}
+          {presetHint(status, country)}
         </span>
       ) : null}
     </>
@@ -94,14 +98,17 @@ export function CompareControls({
   country: string | undefined;
 }) {
   const { days, setDays } = useCompareDays();
-  const { data } = useQuery({
+  const { data, isPlaceholderData } = useQuery({
     ...rankingsCompareOptions(id, days, country),
     placeholderData: keepPreviousData,
   });
-  const shown: DayPair = {
+  const read: DayPair = {
     from: data?.from.day ?? null,
     to: data?.to.day ?? null,
   };
+  const chosen: DayPair = isPlaceholderData
+    ? { from: days.from ?? null, to: days.to ?? null }
+    : read;
   const write = ({ from, to }: DayPair) => setDays(from, to);
 
   return (
@@ -109,14 +116,14 @@ export function CompareControls({
       <DayGroup
         label="From"
         dates={data?.checkDays}
-        value={shown.from}
-        onSelect={(day) => write(pickFrom(day, shown))}
+        value={chosen.from ?? read.from}
+        onSelect={(day) => write(pickFrom(day, chosen))}
       />
       <DayGroup
         label="To"
         dates={data?.checkDays}
-        value={shown.to}
-        onSelect={(day) => write(pickTo(day, shown))}
+        value={chosen.to ?? read.to}
+        onSelect={(day) => write(pickTo(day, chosen))}
       />
       <BeforeLastUpdate
         id={id}

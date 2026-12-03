@@ -3,14 +3,15 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   NoChecksYet,
+  NoCheckUntil,
   NoKeywordsInMarket,
   NoKeywordsTracked,
 } from "@/components/charts/RankingStates";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { CardContent, CardFooter } from "@/components/ui/card";
+import { formatDate } from "@/lib/format";
 import { keywordsOptions, rankingsCompareOptions } from "@/lib/queries";
 import { exportComparison } from "./comparison-csv";
-import { compareFacts } from "./compare-footer";
 import { CompareLists } from "./CompareLists";
 import { CompareSummary } from "./CompareSummary";
 import { CompareTimeline } from "./CompareTimeline";
@@ -21,17 +22,23 @@ function EmptyComparison({
   country,
   trackedHere,
   trackedAny,
+  uncheckedUntil,
 }: {
   id: string;
   country: string | undefined;
   trackedHere: boolean;
   trackedAny: boolean;
+  uncheckedUntil: string | null;
 }) {
   if (!trackedAny) return <NoKeywordsTracked id={id} />;
   if (!trackedHere && country) {
     return <NoKeywordsInMarket id={id} country={country} />;
   }
-  return <NoChecksYet />;
+  return uncheckedUntil ? (
+    <NoCheckUntil day={uncheckedUntil} />
+  ) : (
+    <NoChecksYet />
+  );
 }
 
 export function CompareBody({
@@ -45,6 +52,7 @@ export function CompareBody({
 }) {
   const { data: tracked } = useSuspenseQuery(keywordsOptions(id));
   const { data } = useSuspenseQuery(rankingsCompareOptions(id, days, country));
+  const lastCheck = data.checkDays[0] ?? null;
   if (data.to.day === null) {
     return (
       <CardContent>
@@ -55,6 +63,7 @@ export function CompareBody({
             (item) => !country || item.country === country,
           )}
           trackedAny={tracked.length > 0}
+          uncheckedUntil={lastCheck && data.to.requested}
         />
       </CardContent>
     );
@@ -80,7 +89,7 @@ export function CompareBody({
         </div>
       </CardContent>
       <CardFooter className="flex-wrap justify-between gap-y-2">
-        <span>{compareFacts(data)}</span>
+        <span>{lastCheck && `Last check ${formatDate(lastCheck)}`}</span>
         <ExportCsvButton
           subject="the rankings comparison"
           className="print:hidden"

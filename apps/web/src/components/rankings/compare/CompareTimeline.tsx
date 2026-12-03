@@ -29,7 +29,7 @@ function ChangeLine({ change }: { change: ChangeEventItem }) {
 function AnnotationLine({ annotation }: { annotation: AppAnnotationItem }) {
   return (
     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-      <bdi className="font-medium">{annotation.label}</bdi>
+      <bdi className="font-medium wrap-anywhere">{annotation.label}</bdi>
       {annotation.tag ? (
         <span className="text-label text-faint-foreground">
           {annotation.tag}

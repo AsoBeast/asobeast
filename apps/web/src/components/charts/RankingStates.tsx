@@ -5,7 +5,7 @@ import { formatCheckedPosition } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { CHART_NOTICE } from "./ChartStates";
 import { CHART_HEIGHT } from "./theme";
-import { formatCountry } from "@/lib/format";
+import { formatCountry, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { lastCheckedIndex, NOT_CHECKED, type RankingChartData } from "./pivot";
 
@@ -81,6 +81,15 @@ export function NoPositionsYet() {
 
 export function NoChecksYet() {
   return <Frame title="No checks yet" body={FIRST_CHECK} />;
+}
+
+export function NoCheckUntil({ day }: { day: string }) {
+  return (
+    <Frame
+      title={`No check on or before ${formatDate(day)}`}
+      body="Choose a later day to compare."
+    />
+  );
 }
 
 export function NoDataInRange({ onWiden }: { onWiden?: () => void }) {
