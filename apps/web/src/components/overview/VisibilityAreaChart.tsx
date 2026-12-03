@@ -43,15 +43,13 @@ import {
   TIME_AXIS_PROPS,
   VALUE_AXIS_PROPS,
 } from "@/components/charts/theme";
-import {
-  changedFieldsLabel,
-  listingChangeDays,
-} from "@/components/keywords/position-history";
+import { listingChangeDays } from "@/components/keywords/position-history";
 import {
   failedRead,
   InlineQueryError,
 } from "@/components/layout/InlineQueryError";
 import { FOOTER_LINK } from "@/components/layout/panel-classes";
+import { changedFieldsLabel } from "@/lib/change-labels";
 import { formatDayMonth, formatNumber } from "@/lib/format";
 import {
   annotationsOptions,
