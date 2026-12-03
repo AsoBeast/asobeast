@@ -29,6 +29,7 @@ const MARK_SHAPES: Record<ChartMarkKind, ReactElement> = {
       strokeWidth="1.5"
     />
   ),
+  spike: <path d="M5 0 6.6 3.4 10 5 6.6 6.6 5 10 3.4 6.6 0 5 3.4 3.4Z" />,
 };
 
 export function PlacedMark({

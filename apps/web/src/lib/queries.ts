@@ -39,6 +39,7 @@ import {
 import {
   getAnnotations,
   getFunnel,
+  getFunnelSpikes,
   getStoreConnections,
   getChart,
   listChartFollows,
@@ -164,6 +165,8 @@ export const appKeys = {
   funnelRoot: (id: string) => [...appKeys.detail(id), "funnel"] as const,
   funnel: (id: string, days: number, country?: string) =>
     [...appKeys.funnelRoot(id), days, ...marketKey(country)] as const,
+  funnelSpikes: (id: string, days: number, country?: string) =>
+    [...appKeys.funnelRoot(id), "spikes", days, ...marketKey(country)] as const,
   keywordsRoot: (id: string) => [...appKeys.detail(id), "keywords"] as const,
   compareRoot: (id: string) => [...appKeys.detail(id), "compare"] as const,
   competitorAnalysis: (id: string) =>
@@ -853,6 +856,16 @@ export const funnelOptions = (id: string, days: number, country?: string) =>
     queryFn: () => getFunnel(id, days, country),
   });
 
+export const funnelSpikesOptions = (
+  id: string,
+  days: number,
+  country?: string,
+) =>
+  queryOptions({
+    queryKey: appKeys.funnelSpikes(id, days, country),
+    queryFn: () => getFunnelSpikes(id, days, country),
+  });
+
 export const keywordsOptions = (id: string, country?: string) =>
   queryOptions({
     queryKey: appKeys.keywords(id, country),
@@ -1105,6 +1118,12 @@ export const chartChangesOptions = (
   market: string | undefined,
   filter: ChangeTimelineFilter,
 ) => changesOptions(id, days + FIRST_DAY_LEAD, market, filter);
+
+export const chartSpikesOptions = (
+  id: string,
+  days: number,
+  market: string | undefined,
+) => funnelSpikesOptions(id, days + FIRST_DAY_LEAD, market);
 
 export const annotationsOptions = (id: string) =>
   queryOptions({

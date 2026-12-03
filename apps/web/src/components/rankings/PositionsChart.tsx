@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import type { AppAnnotationItem } from "@asobeast/shared";
-import { ownMarks } from "@/components/charts/change-marks";
+import { ownMarks, withSpikes } from "@/components/charts/change-marks";
 import { ChartKey, type ChartKeyItem } from "@/components/charts/ChartKey";
 import { CompetitorReleasesError } from "@/components/charts/CompetitorReleases";
 import { markKeyItems } from "@/components/charts/mark-layer";
@@ -14,7 +14,12 @@ import {
   failedRead,
   InlineQueryError,
 } from "@/components/layout/InlineQueryError";
-import { appDetailOptions, chartChangesOptions } from "@/lib/queries";
+import { spikeMarks } from "@/lib/funnel-spikes";
+import {
+  appDetailOptions,
+  chartChangesOptions,
+  chartSpikesOptions,
+} from "@/lib/queries";
 
 const ANNOTATION_KEY: ChartKeyItem = {
   label: "Annotation",
@@ -42,9 +47,10 @@ export function PositionsChart({
     chartChangesOptions(id, days, country, { owner: "yours" }),
   );
   const releases = useCompetitorReleases(id, days, country);
+  const { data: judged } = useQuery(chartSpikesOptions(id, days, country));
   const marks = [
     ...ownMarks(changesRead.data?.events ?? [], app.store),
-    ...releases.marks,
+    ...withSpikes(releases.marks, judged ? spikeMarks(judged) : []),
   ];
   const drawn = chartMarks(chart, marks, annotations);
   return (
