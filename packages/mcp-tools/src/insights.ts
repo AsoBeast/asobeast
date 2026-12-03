@@ -375,7 +375,7 @@ export const INSIGHT_TOOLS: ReadTool[] = [
     name: "funnel_spikes",
     title: "Store funnel spikes",
     description:
-      "Runs of days on which an app's browse traffic or installs jumped above their usual level, from the connected store console. A browse spike often means the store featured the app; it is not proof. peak is the highest day, usual the median of the 28 days before. Omit country for every market together; pass it for one market, which also reports the first activity there in 90 days. connected false means the console does not report this app.",
+      "Runs of days on which an app's browse traffic or installs jumped above their usual level, from the connected store console. Installs are Get taps on the App Store and acquisitions on Google Play. A browse spike often means the store featured the app; it is not proof. peak is the highest day, usual the median of the 28 days before. Omit country for every market together; pass it for one market, which also reports the first activity there in 90 days. connected false means the console does not report this app.",
     inputSchema: z.object({
       appId,
       days: z

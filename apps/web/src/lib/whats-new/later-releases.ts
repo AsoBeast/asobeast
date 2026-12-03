@@ -30,7 +30,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "Spikes in your store funnel",
-        text: "The store funnel and the rankings chart mark the days when far more people than usual found or installed your app.",
+        text: "The store funnel and the rankings chart mark the days when far more people than usual found your app or chose to get it.",
       },
       {
         kind: "improved",
