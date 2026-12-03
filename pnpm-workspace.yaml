@@ -22,6 +22,7 @@ allowBuilds:
   "@prisma/engines": true
   "@scarf/scarf": false
   "@sentry/cli": false
+  "@swc/core": false
   argon2: false
   esbuild: false
   msgpackr-extract: false
