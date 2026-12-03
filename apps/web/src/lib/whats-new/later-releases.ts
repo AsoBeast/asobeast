@@ -34,7 +34,7 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "new",
-        title: "Know when the store features you",
+        title: "Alerts when your store numbers jump",
         text: "With a connected store console, AsoBeast can tell you when far more people than usual find or install your app, and in which countries.",
       },
       {
