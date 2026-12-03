@@ -1,4 +1,6 @@
 import type {
+  KeywordFieldBulkImportRequest,
+  KeywordFieldBulkImportResult,
   PlaySignInCompletion,
   PlaySignInRequest,
   PlaySignInStart,
@@ -58,4 +60,13 @@ export function completePlaySignIn(
     method: "POST",
     body: JSON.stringify(body),
   });
+}
+
+export function startKeywordFieldBulkImport(
+  body: KeywordFieldBulkImportRequest,
+): Promise<KeywordFieldBulkImportResult> {
+  return apiFetch<KeywordFieldBulkImportResult>(
+    `${pathOf("APP_STORE")}/keyword-fields/import`,
+    { method: "POST", body: JSON.stringify(body) },
+  );
 }

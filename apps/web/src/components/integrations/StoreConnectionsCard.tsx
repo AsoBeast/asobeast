@@ -55,6 +55,7 @@ import { ConnectAppStoreDialog } from "./ConnectAppStoreDialog";
 import { connectionMark } from "./connection-summary";
 import { ConnectPlayDialog } from "./ConnectPlayDialog";
 import { GuideLink } from "./GuideLink";
+import { ImportKeywordFieldsDialog } from "./ImportKeywordFieldsDialog";
 import { StoreConnectionApps } from "./StoreConnectionApps";
 
 const OWNER_ONLY = "Only the workspace owner can connect a store.";
@@ -171,6 +172,9 @@ function ConnectionActions({ item }: { item: StoreConnectionItem }) {
         >
           Sync now
         </Button>
+      )}
+      {rejected || item.store !== "APP_STORE" ? null : (
+        <ImportKeywordFieldsDialog apps={item.apps} />
       )}
       <ConnectDialog
         store={item.store}

@@ -32,6 +32,7 @@ export interface StoreConnectionApp {
   state: StoreReportState | null;
   firstDate: string | null;
   lastDate: string | null;
+  followsKeywordFields?: boolean;
 }
 
 export interface StoreConnectionItem {
@@ -92,4 +93,24 @@ export type StoreConnectionSyncOutcome =
 
 export interface StoreConnectionSyncResult {
   outcome: StoreConnectionSyncOutcome;
+}
+
+export const KEYWORD_FIELD_IMPORT_MAX_APPS = 200;
+
+export const KEYWORD_FIELD_IMPORT_SKIPS = ['following', 'notEligible'] as const;
+export type KeywordFieldImportSkip =
+  (typeof KEYWORD_FIELD_IMPORT_SKIPS)[number];
+
+export interface KeywordFieldBulkImportRequest {
+  appIds: string[];
+}
+
+export interface KeywordFieldBulkImportSkipped {
+  appId: string;
+  reason: KeywordFieldImportSkip;
+}
+
+export interface KeywordFieldBulkImportResult {
+  started: string[];
+  skipped: KeywordFieldBulkImportSkipped[];
 }

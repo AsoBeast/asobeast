@@ -1,11 +1,13 @@
 import './helpers/enable-store-connect';
 import * as argon2 from 'argon2';
 import { Store } from '@prisma/client';
-import type {
-  ApiErrorEnvelope,
-  AppLocalizationsResult,
-  StoreConnectionItem,
-  StoreConnectionState,
+import {
+  KEYWORD_FIELD_IMPORT_MAX_APPS,
+  type ApiErrorEnvelope,
+  type AppLocalizationsResult,
+  type KeywordFieldBulkImportResult,
+  type StoreConnectionItem,
+  type StoreConnectionState,
 } from '@asobeast/shared';
 import { STORE_FIELD_MANAGED } from '../src/keywords/keyword-field-managed';
 import { JOBS, QUEUES } from '../src/jobs/jobs.types';
@@ -33,6 +35,7 @@ const MEMBER = {
 };
 const PATH = '/store-connections/APP_STORE';
 const PLAY_PATH = '/store-connections/GOOGLE_PLAY';
+const BULK_IMPORT_PATH = `${PATH}/keyword-fields/import`;
 
 describe('Store connections (e2e)', () => {
   let harness: StoreConnectHarness;
@@ -178,6 +181,10 @@ describe('Store connections (e2e)', () => {
     await member.delete(PATH).expect(403);
     await member.post(`/apps/${appId}/keyword-fields/import`).expect(403);
     await member.delete(`/apps/${appId}/keyword-fields/import`).expect(403);
+    await member
+      .post(BULK_IMPORT_PATH)
+      .send({ appIds: [appId] })
+      .expect(403);
     await expect(harness.prisma.storeConnection.count()).resolves.toBe(1);
     await expect(harness.prisma.keywordFieldSync.count()).resolves.toBe(0);
   });
@@ -218,6 +225,11 @@ describe('Store connections (e2e)', () => {
     ).expect(403);
     await bearer(
       request(server).delete(`/apps/${appId}/keyword-fields/import`),
+    ).expect(403);
+    await bearer(
+      request(server)
+        .post(BULK_IMPORT_PATH)
+        .send({ appIds: [appId] }),
     ).expect(403);
     expect(harness.asc.requests).toHaveLength(0);
     await expect(harness.prisma.keywordFieldSync.count()).resolves.toBe(0);
@@ -377,6 +389,7 @@ describe('Store connections (e2e)', () => {
         state: 'requested',
         firstDate: '2024-01-01',
         lastDate: '2026-10-12',
+        followsKeywordFields: false,
       },
     ]);
   });
@@ -641,6 +654,134 @@ describe('Store connections (e2e)', () => {
         .put(`/apps/${appId}/keyword-field`)
         .send({ text: 'focus' })
         .expect(200);
+    });
+
+    describe('for several apps at once', () => {
+      const seedNamed = async (
+        storeAppId: string,
+        store: Store = Store.APP_STORE,
+      ) =>
+        (
+          await harness.prisma.app.create({
+            data: {
+              workspaceId: DEFAULT_WORKSPACE_ID,
+              store,
+              storeAppId,
+              country: 'us',
+              name: storeAppId,
+            },
+            select: { id: true },
+          })
+        ).id;
+
+      const queuedSyncs = async () => {
+        const storeConnect = harness.app.get<Queue>(
+          getQueueToken(QUEUES.STORE_CONNECT),
+          { strict: false },
+        );
+        return (
+          await storeConnect.getJobs(['wait', 'paused', 'delayed'])
+        ).filter((job) => job.name === JOBS.SYNC_STORE_REPORTS).length;
+      };
+
+      it('starts the chosen apps, skips the rest with a reason and queues one sync', async () => {
+        await connect().expect(200);
+        const first = await seedNamed('1000000001');
+        const second = await seedNamed('1000000002');
+        const already = await seedNamed('1000000003');
+        const unchosen = await seedNamed('1000000004');
+        const play = await seedNamed('com.example.focus', Store.GOOGLE_PLAY);
+        await owner.post(`/apps/${already}/keyword-fields/import`).expect(200);
+        await obliterateQueues(harness.app);
+        await pauseStoreReports(harness.app);
+
+        const response = await owner
+          .post(BULK_IMPORT_PATH)
+          .send({ appIds: [first, already, play, 'missing', second] })
+          .expect(200);
+
+        expect(response.body as KeywordFieldBulkImportResult).toEqual({
+          started: [first, second],
+          skipped: [
+            { appId: already, reason: 'following' },
+            { appId: play, reason: 'notEligible' },
+            { appId: 'missing', reason: 'notEligible' },
+          ],
+        });
+        const following = await harness.prisma.keywordFieldSync.findMany({
+          select: { appId: true },
+        });
+        expect(following.map(({ appId }) => appId).sort()).toEqual(
+          [first, second, already].sort(),
+        );
+        await expect(queuedSyncs()).resolves.toBe(1);
+
+        const [item] = (await state()).connections;
+        expect(
+          Object.fromEntries(
+            item.apps.map((app) => [app.appId, app.followsKeywordFields]),
+          ),
+        ).toEqual({
+          [first]: true,
+          [second]: true,
+          [already]: true,
+          [unchosen]: false,
+        });
+      });
+
+      it('queues nothing when every chosen app is skipped', async () => {
+        await connect().expect(200);
+        const already = await seedNamed('1000000003');
+        await owner.post(`/apps/${already}/keyword-fields/import`).expect(200);
+        await obliterateQueues(harness.app);
+        await pauseStoreReports(harness.app);
+
+        const response = await owner
+          .post(BULK_IMPORT_PATH)
+          .send({ appIds: [already] })
+          .expect(200);
+
+        expect(response.body as KeywordFieldBulkImportResult).toEqual({
+          started: [],
+          skipped: [{ appId: already, reason: 'following' }],
+        });
+        await expect(queuedSyncs()).resolves.toBe(0);
+      });
+
+      it('answers 409 and starts nothing without an active connection', async () => {
+        const appId = await seedApp();
+
+        const response = await owner
+          .post(BULK_IMPORT_PATH)
+          .send({ appIds: [appId] })
+          .expect(409);
+
+        expect((response.body as ApiErrorEnvelope).message).toBe(
+          'Importing the keyword fields needs an active App Store Connect connection. Connect or verify the key in Integrations first.',
+        );
+        await expect(harness.prisma.keywordFieldSync.count()).resolves.toBe(0);
+      });
+
+      it('refuses an empty, repeated or oversized list', async () => {
+        await connect().expect(200);
+        const appId = await seedApp();
+
+        await owner.post(BULK_IMPORT_PATH).send({ appIds: [] }).expect(400);
+        await owner
+          .post(BULK_IMPORT_PATH)
+          .send({ appIds: [appId, appId] })
+          .expect(400);
+        await owner
+          .post(BULK_IMPORT_PATH)
+          .send({
+            appIds: Array.from(
+              { length: KEYWORD_FIELD_IMPORT_MAX_APPS + 1 },
+              (_, index) => `app${index}`,
+            ),
+          })
+          .expect(400);
+        await expect(harness.prisma.keywordFieldSync.count()).resolves.toBe(0);
+      });
     });
 
     it('answers 400 for a competitor app', async () => {

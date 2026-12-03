@@ -387,6 +387,7 @@ describe('Store report sync (e2e)', () => {
         state: 'requested',
         firstDate: '2026-09-10',
         lastDate: '2026-09-11',
+        followsKeywordFields: false,
       },
     ]);
   });

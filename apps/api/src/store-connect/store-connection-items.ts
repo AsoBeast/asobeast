@@ -31,6 +31,7 @@ export interface ConnectedAppRow {
   name: string | null;
   store: Store;
   storeReportRequests: { state: string }[];
+  keywordFieldSync: { appId: string } | null;
 }
 
 export interface FunnelRangeRow {
@@ -61,6 +62,9 @@ function appsOf(
           null) as StoreReportState | null,
         firstDate: dateOf(range?._min.date),
         lastDate: dateOf(range?._max.date),
+        ...(store === 'APP_STORE'
+          ? { followsKeywordFields: app.keywordFieldSync !== null }
+          : {}),
       };
     });
 }

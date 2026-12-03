@@ -33,6 +33,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "The store funnel and the rankings chart mark the days when far more people than usual found your app or chose to get it.",
       },
       {
+        kind: "new",
+        title: "Import keyword fields for the apps you choose",
+        text: "The App Store Connect card in Integrations now has Import keyword fields. Tick the apps whose private keyword fields should follow App Store Connect, or select them all, and one sync reads them together. Apps that already import are listed apart and stay as they are, and each app can still stop importing on its own metadata page.",
+      },
+      {
         kind: "improved",
         title: "Separate marks for price changes and releases",
         text: "Price changes now appear separately from new versions on the activity timeline.",

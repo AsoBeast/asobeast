@@ -2,11 +2,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { PLAY_REPLIES_NEED_CONSENT } from "@asobeast/shared";
 import type { BrowserContext, Page } from "@playwright/test";
 import { THEMES } from "./contrast-check.mts";
-import { openSettledDialog } from "./dialog.mts";
+import { openSettledDialog, settleAnimations } from "./dialog.mts";
 import { expect, test } from "./session.mts";
 import {
   ADMIN_KEY_NEEDED,
   GOOGLE_SIGN_IN_COOKIE,
+  KEYWORD_FIELD_IMPORT_COOKIE,
   PLAY_BUCKET,
   PLAY_CONNECTION_COOKIE,
   PLAY_SIGN_IN_EXPIRED,
@@ -27,6 +28,20 @@ const seed = (context: BrowserContext, name: string, value: string) =>
 
 const section = (page: Page) =>
   page.getByRole("region", { name: "Store connections" });
+
+const openImportDialog = async (page: Page) => {
+  await section(page)
+    .getByRole("button", { name: "Import keyword fields" })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("heading", {
+      name: "Import keyword fields from App Store Connect",
+    }),
+  ).toBeVisible();
+  await settleAnimations(dialog);
+  return dialog;
+};
 
 test("the owner connects app store connect and sees the apps it reports", async ({
   page,
@@ -350,6 +365,9 @@ test("a rejected key leads with verify, which clears it", async ({ page }) => {
   await expect(
     section(page).getByRole("button", { name: "Sync now" }),
   ).toHaveCount(0);
+  await expect(
+    section(page).getByRole("button", { name: "Import keyword fields" }),
+  ).toHaveCount(0);
 
   const verified = page.waitForRequest(
     (request) =>
@@ -626,4 +644,74 @@ test("the play dialog without sign in links the service account steps", async ({
   await expect(
     dialog.getByRole("link", { name: "Step by step guide for Google Play" }),
   ).toHaveAttribute("href", CONNECT_GUIDES.key);
+});
+
+test("the owner picks the apps whose keyword fields follow app store connect", async ({
+  page,
+}) => {
+  await seed(page.context(), STORE_CONNECTION_COOKIE, "active");
+  await seed(page.context(), KEYWORD_FIELD_IMPORT_COOKIE, "app-2");
+  await page.goto("/integrations#store-connections");
+
+  const dialog = await openImportDialog(page);
+  await expect(dialog).toHaveAccessibleName(
+    "Import keyword fields from App Store Connect",
+  );
+  await expect(
+    dialog.getByText("Already importing: Habit Tracker"),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("checkbox", { name: "Habit Tracker" }),
+  ).toHaveCount(0);
+  const submit = dialog.getByRole("button", { name: "Import", exact: true });
+  await expect(submit).toHaveAttribute("aria-disabled", "true");
+
+  await dialog.getByRole("checkbox", { name: "Focus Timer" }).click();
+  await expect(
+    dialog.getByRole("checkbox", { name: "Select all (1)" }),
+  ).toBeChecked();
+
+  const sent = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      request
+        .url()
+        .endsWith("/store-connections/APP_STORE/keyword-fields/import"),
+  );
+  await dialog.getByRole("button", { name: "Import 1 app" }).click();
+  expect((await sent).postDataJSON()).toEqual({ appIds: ["app-1"] });
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByText("Importing the keyword fields of 1 app"),
+  ).toBeVisible();
+  await expect(
+    section(page).getByRole("button", { name: "Import keyword fields" }),
+  ).toBeFocused();
+
+  const reopened = await openImportDialog(page);
+  await expect(
+    reopened.getByText(
+      "Every App Store app already imports its keyword fields.",
+    ),
+  ).toBeVisible();
+});
+
+test("select all chooses every app that does not import yet", async ({
+  page,
+}) => {
+  await seed(page.context(), STORE_CONNECTION_COOKIE, "active");
+  await page.goto("/integrations#store-connections");
+
+  const dialog = await openImportDialog(page);
+  const all = dialog.getByRole("checkbox", { name: "Select all (2)" });
+  await dialog.getByRole("checkbox", { name: "Habit Tracker" }).click();
+  await expect(all).toHaveAttribute("data-state", "indeterminate");
+  await all.click();
+  await expect(
+    dialog.getByRole("button", { name: "Import 2 apps" }),
+  ).toBeVisible();
+  await all.click();
+  await expect(
+    dialog.getByRole("button", { name: "Import", exact: true }),
+  ).toHaveAttribute("aria-disabled", "true");
 });

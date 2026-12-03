@@ -146,12 +146,14 @@ function harness(
             name: 'Focus',
             store: 'APP_STORE',
             storeReportRequests: [{ state: 'requested' }],
+            keywordFieldSync: { appId: 'app_1' },
           },
           {
             id: 'app_2',
             name: 'Habits',
             store: 'APP_STORE',
             storeReportRequests: [],
+            keywordFieldSync: null,
           },
           {
             id: 'app_3',
@@ -732,6 +734,7 @@ describe('StoreConnectionService', () => {
         state: 'requested',
         firstDate: '2024-01-01',
         lastDate: '2026-10-12',
+        followsKeywordFields: true,
       },
       {
         appId: 'app_2',
@@ -739,6 +742,7 @@ describe('StoreConnectionService', () => {
         state: null,
         firstDate: null,
         lastDate: null,
+        followsKeywordFields: false,
       },
     ]);
   });

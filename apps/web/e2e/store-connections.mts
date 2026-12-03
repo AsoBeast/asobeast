@@ -1,4 +1,5 @@
 import type {
+  KeywordFieldBulkImportResult,
   StoreConnectionItem,
   StoreConnectionState,
 } from "@asobeast/shared";
@@ -184,3 +185,53 @@ export const storeConnectionCookie = (value: string | null): string =>
   value === null
     ? `${STORE_CONNECTION_COOKIE}=; Path=/; Max-Age=0`
     : `${STORE_CONNECTION_COOKIE}=${value}; Path=/`;
+
+export const KEYWORD_FIELD_IMPORT_COOKIE = "e2e_keyword_field_import";
+
+const followedIds = (value: string | undefined): string[] =>
+  value ? value.split(".").filter((id) => id.length > 0) : [];
+
+export const withKeywordFieldImport = (
+  state: StoreConnectionState,
+  value: string | undefined,
+): StoreConnectionState => {
+  const followed = followedIds(value);
+  return {
+    ...state,
+    connections: state.connections.map((item) =>
+      item.store === "APP_STORE"
+        ? {
+            ...item,
+            apps: item.apps.map((app) => ({
+              ...app,
+              followsKeywordFields: followed.includes(app.appId),
+            })),
+          }
+        : item,
+    ),
+  };
+};
+
+export function keywordFieldBulkImport(
+  connection: StoreConnectionItem,
+  appIds: string[],
+  value: string | undefined,
+): { result: KeywordFieldBulkImportResult; cookie: string } {
+  const followed = followedIds(value);
+  const known = new Set(connection.apps.map((app) => app.appId));
+  const result: KeywordFieldBulkImportResult = { started: [], skipped: [] };
+  for (const appId of appIds) {
+    if (!known.has(appId)) {
+      result.skipped.push({ appId, reason: "notEligible" });
+    } else if (followed.includes(appId)) {
+      result.skipped.push({ appId, reason: "following" });
+    } else {
+      result.started.push(appId);
+    }
+  }
+  const next = [...followed, ...result.started].join(".");
+  return {
+    result,
+    cookie: `${KEYWORD_FIELD_IMPORT_COOKIE}=${next}; Path=/`,
+  };
+}

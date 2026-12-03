@@ -414,6 +414,7 @@ export class StoreConnectionService {
             where: { accessType: 'ONGOING' },
             select: { state: true },
           },
+          keywordFieldSync: { select: { appId: true } },
         },
       }),
     ]);

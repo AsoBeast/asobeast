@@ -35,6 +35,8 @@ import { ensureLocalizedFieldApp, KeywordApp } from './keywords.support';
 import { LocalizationCapturePending } from './localization-capture-pending';
 import { homeLocalizationOf } from './localization-markets';
 
+export type StoreImportFollow = 'started' | 'following';
+
 const itemOf = (
   result: AppLocalizationsResult,
   localization: AppStoreLocalization,
@@ -74,10 +76,19 @@ export class AppLocalizationsService {
 
   async startImport(appId: string): Promise<AppLocalizationsResult> {
     const app = await ensureLocalizedFieldApp(this.prisma, appId);
-    const state = await importStateOf(this.prisma, this.box, app.id);
-    if (state === 'following') {
+    if ((await this.followApp(app)) === 'following') {
       throw new ConflictException(STORE_IMPORT_FOLLOWING);
     }
+    return this.withPending(app);
+  }
+
+  async follow(appId: string): Promise<StoreImportFollow> {
+    return this.followApp(await ensureLocalizedFieldApp(this.prisma, appId));
+  }
+
+  private async followApp(app: KeywordApp): Promise<StoreImportFollow> {
+    const state = await importStateOf(this.prisma, this.box, app.id);
+    if (state === 'following') return 'following';
     if (state !== 'available') {
       throw new ConflictException(STORE_IMPORT_NEEDED);
     }
@@ -94,7 +105,7 @@ export class AppLocalizationsService {
       },
       update: {},
     });
-    return this.withPending(app);
+    return 'started';
   }
 
   async stopImport(appId: string): Promise<void> {

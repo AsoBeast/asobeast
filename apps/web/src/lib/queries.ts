@@ -1458,6 +1458,14 @@ export function invalidateStoreImport(client: QueryClient, id: string): void {
   void client.invalidateQueries({ queryKey: appKeys.localizations(id) });
 }
 
+export function invalidateKeywordFieldBulkImport(
+  client: QueryClient,
+  ids: string[],
+): void {
+  invalidateStoreConnectionMutation(client);
+  for (const id of ids) invalidateStoreImport(client, id);
+}
+
 function invalidateLocalSuggestions(client: QueryClient, id: string): void {
   void client.invalidateQueries({
     queryKey: appKeys.suggestionsRoot(id),
