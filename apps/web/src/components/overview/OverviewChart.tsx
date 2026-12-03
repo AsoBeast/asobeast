@@ -4,6 +4,7 @@ import { Suspense, useDeferredValue, type ReactNode } from "react";
 import { useQueryState } from "nuqs";
 import { useKeywordScope } from "@/components/app-detail/use-market";
 import { ChartSkeleton } from "@/components/charts/ChartStates";
+import { CompetitorReleasesToggle } from "@/components/charts/CompetitorReleases";
 import { CHART_HEIGHT } from "@/components/charts/theme";
 import { CardContent } from "@/components/ui/card";
 import { RangePicker } from "@/components/rankings/RangePicker";
@@ -75,7 +76,10 @@ export function OverviewChart({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {shownView === "visibility" ? (
-            <VisibilityShare id={id} range={range} />
+            <>
+              <VisibilityShare id={id} range={range} />
+              <CompetitorReleasesToggle id={id} />
+            </>
           ) : null}
           <RangePicker
             presets={VISIBILITY_RANGES}

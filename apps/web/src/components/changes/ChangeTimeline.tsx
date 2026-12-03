@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useId, useRef } from "react";
 import { useQueryState } from "nuqs";
-import type { ChangeEventItem } from "@asobeast/shared";
+import type { ChangeEventItem, ChangeOwner } from "@asobeast/shared";
 import { useMarket } from "@/components/app-detail/use-market";
 import { PANEL_BLEED, PANEL_HEADER } from "@/components/layout/panel-classes";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,6 @@ import {
   changeDaysParser,
   changeOwnerParser,
   type ChangeFieldGroup,
-  type ChangeOwner,
 } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
 import { changeEffect, impactAnchor, timelineAnchor } from "./change-effects";

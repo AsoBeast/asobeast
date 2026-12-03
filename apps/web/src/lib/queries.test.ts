@@ -496,6 +496,15 @@ describe("appKeys", () => {
     );
   });
 
+  it("keys a filtered change timeline apart, under the same root", () => {
+    const filtered = appKeys.changes(APP, 90, undefined, { owner: "yours" });
+
+    expect(filtered).not.toEqual(appKeys.changes(APP, 90));
+    expect(filtered.slice(0, appKeys.changesRoot(APP).length)).toEqual(
+      appKeys.changesRoot(APP),
+    );
+  });
+
   it("audits the home listing without naming its country", async () => {
     const requested: string[] = [];
     vi.stubGlobal("fetch", (input: RequestInfo | URL) => {

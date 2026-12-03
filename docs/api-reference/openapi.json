@@ -4538,6 +4538,48 @@
               "example": "de",
               "type": "string"
             }
+          },
+          {
+            "name": "owner",
+            "required": false,
+            "in": "query",
+            "description": "Whose changes to list. Omitted means the app and its competitors.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "yours",
+                "competitors"
+              ]
+            }
+          },
+          {
+            "name": "fields",
+            "required": false,
+            "in": "query",
+            "description": "List only these changed fields, comma separated. The newest 200 matching changes are answered.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "title",
+                  "subtitle",
+                  "summary",
+                  "description",
+                  "version",
+                  "price",
+                  "screenshots",
+                  "screenshotImages",
+                  "screenshotCaptions",
+                  "icon",
+                  "whatsNew",
+                  "inAppEvents",
+                  "featuring",
+                  "editorsChoice"
+                ]
+              }
+            }
           }
         ],
         "responses": {

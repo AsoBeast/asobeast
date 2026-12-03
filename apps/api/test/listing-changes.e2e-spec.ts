@@ -156,4 +156,70 @@ describe('change timeline per market (e2e)', () => {
     expect(rival?.appName).toBe('Rival');
     expect(rival?.after).toBe('rival de');
   });
+
+  const seedReleases = async () => {
+    const mine = await seed();
+    const rival = await prisma.app.findFirstOrThrow({
+      where: { isCompetitor: true },
+    });
+    const release = (appId: string, after: string) => ({
+      appId,
+      field: 'version',
+      before: '1.0',
+      after,
+      capturedAt: HOME_DAY,
+    });
+    await prisma.changeEvent.createMany({
+      data: [release(mine.id, 'mine 2.0'), release(rival.id, 'rival 5.1')],
+    });
+    return { mine, rival };
+  };
+
+  it('lists only the fields and the owner asked for', async () => {
+    const { mine } = await seedReleases();
+
+    const events = await timeline(
+      `/apps/${mine.id}/changes?owner=competitors&fields=version`,
+    );
+
+    expect(events.map((event) => event.after)).toEqual(['rival 5.1']);
+  });
+
+  it('keeps an own change that newer competitor changes would hide', async () => {
+    const { mine, rival } = await seedReleases();
+    await prisma.changeEvent.createMany({
+      data: Array.from({ length: 201 }, (_, index) => ({
+        appId: rival.id,
+        field: 'description',
+        before: 'Before',
+        after: `description ${index}`,
+        capturedAt: MARKET_DAY,
+      })),
+    });
+
+    const events = await timeline(`/apps/${mine.id}/changes?owner=yours`);
+
+    expect(events.map((event) => event.after).sort()).toEqual([
+      'mine 2.0',
+      'mine home',
+    ]);
+  });
+
+  it('answers every field for an empty list of fields', async () => {
+    const { mine } = await seedReleases();
+
+    const listed = await timeline(`/apps/${mine.id}/changes?fields=`);
+    const omitted = await timeline(`/apps/${mine.id}/changes`);
+
+    expect(listed).toEqual(omitted);
+  });
+
+  it.each(['owner=others', 'fields=colour', 'fields=version,colour'])(
+    'answers 400 for %s',
+    async (query) => {
+      const { mine } = await seedReleases();
+
+      await api.get(`/apps/${mine.id}/changes?${query}`).expect(400);
+    },
+  );
 });

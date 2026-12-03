@@ -62,6 +62,21 @@ describe("market aware calls", () => {
     expect(requested[1]).toMatch(/\/apps\/app-1\/changes\?days=30$/);
   });
 
+  it("asks for the changes of one owner and the fields named", async () => {
+    const requested = stubFetch();
+
+    await getChanges("app-1", 30, undefined, {
+      owner: "competitors",
+      fields: ["version", "whatsNew"],
+    });
+    await getChanges("app-1", 30, undefined, { owner: "yours", fields: [] });
+
+    expect(requested[0]).toMatch(
+      /\/changes\?days=30&owner=competitors&fields=version%2CwhatsNew$/,
+    );
+    expect(requested[1]).toMatch(/\/changes\?days=30&owner=yours$/);
+  });
+
   it("refreshes the market it is given", async () => {
     const requested = stubFetch();
 

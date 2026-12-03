@@ -1,10 +1,13 @@
 import { CHANGE_FIELD_LABELS } from "@asobeast/shared";
 import { formatList } from "@/lib/format";
-import type { ChangeEventItem, ChangeField } from "@asobeast/shared";
+import type {
+  ChangeEventItem,
+  ChangeField,
+  ChangeOwner,
+} from "@asobeast/shared";
 import {
   CHANGE_FIELD_GROUPS,
   type ChangeFieldGroup,
-  type ChangeOwner,
 } from "@/lib/search-params";
 
 const FIELD_GROUP: Record<ChangeField, ChangeFieldGroup> = {

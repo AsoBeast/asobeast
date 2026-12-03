@@ -1,5 +1,4 @@
 import {
-  CHANGE_FIELD_LABELS,
   listsNoApps,
   NO_APPS_SENTENCE,
   type ChangeEventItem,
@@ -90,9 +89,6 @@ export function changeSincePrevious(
   if (before === null || now === null) return null;
   return { day: String(chart.rows[previous]?.date), places: before - now };
 }
-
-export const changedFieldsLabel = (fields: readonly ChangeField[]) =>
-  fields.map((field) => CHANGE_FIELD_LABELS[field]).join(", ");
 
 export function movementLine(places: number, day: string): string {
   const since = `since ${formatDayMonth(day)}`;

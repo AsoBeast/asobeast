@@ -16,6 +16,10 @@ import {
   ChartLegend,
   ChartTooltip,
 } from "@/components/ui/chart";
+import type { ChartMark } from "./change-marks";
+import { ChartKey } from "./ChartKey";
+import { markKeyItems, markLayer, markMargin } from "./mark-layer";
+import { MarkNotes } from "./MarkNotes";
 import { SeriesLegend } from "./SeriesLegend";
 import { SeriesTooltip } from "./SeriesTooltip";
 import { AnnotationTooltipNotes } from "@/components/annotations/AnnotationTooltipNotes";
@@ -24,9 +28,8 @@ import {
   annotationsOn,
 } from "@/components/annotations/annotation-lines";
 import {
-  CHANGE_MARKER_PROPS,
+  ANNOTATION_LINE_PROPS,
   CHART_HEIGHT,
-  CHART_MARGIN,
   GRID_PROPS,
   LINE_PROPS,
   RANK_AXIS_PROPS,
@@ -47,11 +50,13 @@ function RankingTooltip({
   active,
   label,
   data,
+  marks,
   annotations,
 }: {
   active?: boolean;
   label?: string | number;
   data: RankingChartData;
+  marks: readonly ChartMark[];
   annotations: AppAnnotationItem[];
 }) {
   if (!active || label === undefined) return null;
@@ -85,37 +90,20 @@ function RankingTooltip({
       title={formatDayMonth(String(label))}
       items={items}
       footer={
-        <AnnotationTooltipNotes
-          annotations={annotationsOn(annotations, String(label))}
-        />
+        <>
+          <MarkNotes marks={marks} date={String(label)} />
+          <AnnotationTooltipNotes
+            annotations={annotationsOn(annotations, String(label))}
+          />
+        </>
       }
     />
   );
 }
 
-function ChangeMarker(props: {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  stroke?: string;
-}) {
-  const x = props.x1;
-  const bottom = Math.max(props.y1, props.y2);
-  return (
-    <g className="metadata-change-marker" pointerEvents="none">
-      <title>Metadata change</title>
-      <path
-        d={`M ${x - 4} ${bottom + 6} L ${x} ${bottom + 1} L ${x + 4} ${bottom + 6} Z`}
-        fill={props.stroke}
-      />
-    </g>
-  );
-}
-
 export function chartMarks(
   data: RankingChartData,
-  changeDates: readonly string[],
+  marks: readonly ChartMark[],
   annotations: AppAnnotationItem[],
 ) {
   const today = todayUtc();
@@ -123,22 +111,20 @@ export function chartMarks(
   return {
     today,
     plotted,
-    changes: [...new Set(changeDates)].filter(
-      (date) => date !== today && plotted.has(date),
-    ),
+    marks: marks.filter(({ date }) => plotted.has(date)),
     annotations: annotationLines(annotations, [...plotted], today),
   };
 }
 
 export function RankingChart({
   data,
-  changeDates = [],
+  marks = [],
   annotations = [],
   chartRef,
   ownKey = false,
 }: {
   data: RankingChartData;
-  changeDates?: string[];
+  marks?: ChartMark[];
   annotations?: AppAnnotationItem[];
   chartRef?: Ref<HTMLDivElement>;
   ownKey?: boolean;
@@ -146,9 +132,9 @@ export function RankingChart({
   const {
     today,
     plotted,
-    changes: marked,
+    marks: drawn,
     annotations: annotated,
-  } = chartMarks(data, changeDates, annotations);
+  } = chartMarks(data, marks, annotations);
 
   return (
     <div className="flex flex-col gap-2">
@@ -159,7 +145,11 @@ export function RankingChart({
         role="region"
         aria-label="Keyword rank positions"
       >
-        <LineChart accessibilityLayer data={data.rows} margin={CHART_MARGIN}>
+        <LineChart
+          accessibilityLayer
+          data={data.rows}
+          margin={markMargin(drawn)}
+        >
           {rankTierAreas()}
           <CartesianGrid {...GRID_PROPS} />
           <XAxis {...TIME_AXIS_PROPS} />
@@ -168,20 +158,12 @@ export function RankingChart({
             domain={[1, RANK_DEPTH]}
             ticks={RANK_TICKS}
           />
-          {marked.map((date) => (
-            <ReferenceLine
-              key={date}
-              x={date}
-              {...CHANGE_MARKER_PROPS}
-              shape={ChangeMarker}
-            />
-          ))}
+          {markLayer(drawn)}
           {annotated.map((annotation) => (
             <ReferenceLine
               key={annotation.id}
               x={annotation.date}
-              stroke="var(--info)"
-              strokeDasharray="6 3"
+              {...ANNOTATION_LINE_PROPS}
             />
           ))}
           {plotted.has(today) ? (
@@ -199,7 +181,13 @@ export function RankingChart({
           ) : null}
           <ChartTooltip
             filterNull={false}
-            content={<RankingTooltip data={data} annotations={annotations} />}
+            content={
+              <RankingTooltip
+                data={data}
+                marks={marks}
+                annotations={annotations}
+              />
+            }
           />
           {ownKey ? null : (
             <ChartLegend
@@ -243,11 +231,9 @@ export function RankingChart({
           ))}
         </LineChart>
       </ChartContainer>
-      {marked.length > 0 && !ownKey ? (
-        <p className="text-caption text-muted-foreground">
-          The triangle marks a day the listing changed.
-        </p>
-      ) : null}
+      {ownKey ? null : (
+        <ChartKey label="Chart marks" items={markKeyItems(drawn)} />
+      )}
     </div>
   );
 }

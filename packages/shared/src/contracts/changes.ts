@@ -151,6 +151,14 @@ export interface ChangeTimeline {
   events: ChangeEventItem[];
 }
 
+export const CHANGE_OWNERS = ['all', 'yours', 'competitors'] as const;
+export type ChangeOwner = (typeof CHANGE_OWNERS)[number];
+
+export interface ChangeTimelineFilter {
+  owner?: ChangeOwner;
+  fields?: ChangeField[];
+}
+
 export const WEBHOOK_EVENTS = [
   'metadata.changed',
   'rank.dropped',

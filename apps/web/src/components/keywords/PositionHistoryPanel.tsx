@@ -17,6 +17,7 @@ import {
 } from "@/components/charts/pivot";
 import { RangePicker } from "@/components/rankings/RangePicker";
 import { changesOptions, rankingsOptions } from "@/lib/queries";
+import { changedFieldsLabel } from "@/lib/change-labels";
 import { formatDayMonth } from "@/lib/format";
 import { queryMarket } from "@/lib/market";
 import {
@@ -28,7 +29,6 @@ import {
 } from "@/lib/ranges";
 import { PositionHistoryChart } from "./PositionHistoryChart";
 import {
-  changedFieldsLabel,
   historyView,
   listingChangeDays,
   rankingsHistoryHref,

@@ -1,9 +1,26 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
-import { COUNTRY_PATTERN, QUERY_BOUNDS } from '@asobeast/shared';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
+import {
+  CHANGE_FIELDS,
+  CHANGE_OWNERS,
+  COUNTRY_PATTERN,
+  ChangeField,
+  ChangeOwner,
+  ChangeTimelineFilter,
+  QUERY_BOUNDS,
+} from '@asobeast/shared';
+import { commaList } from '../../common/comma-list';
 
-export class ChangeTimelineQueryDto {
+export class ChangeTimelineQueryDto implements ChangeTimelineFilter {
   @ApiPropertyOptional({ type: 'integer' })
   @IsOptional()
   @Type(() => Number)
@@ -21,4 +38,25 @@ export class ChangeTimelineQueryDto {
   @IsOptional()
   @Matches(COUNTRY_PATTERN)
   country?: string;
+
+  @ApiPropertyOptional({
+    enum: CHANGE_OWNERS,
+    description:
+      'Whose changes to list. Omitted means the app and its competitors.',
+  })
+  @IsOptional()
+  @IsIn(CHANGE_OWNERS)
+  owner?: ChangeOwner;
+
+  @ApiPropertyOptional({
+    enum: CHANGE_FIELDS,
+    isArray: true,
+    description:
+      'List only these changed fields, comma separated. The newest 200 matching changes are answered.',
+  })
+  @IsOptional()
+  @Transform(commaList)
+  @IsArray()
+  @IsIn(CHANGE_FIELDS, { each: true })
+  fields?: ChangeField[];
 }

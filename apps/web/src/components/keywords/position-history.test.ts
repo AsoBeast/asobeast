@@ -7,7 +7,6 @@ import {
 } from "@asobeast/shared";
 import { buildRankingChart } from "@/components/charts/pivot";
 import {
-  changedFieldsLabel,
   changeSincePrevious,
   historyView,
   movementLine,
@@ -329,12 +328,6 @@ describe("tooltip wording", () => {
     expect(movementLine(3, "2026-10-18")).toBe("Up 3 since Oct 18");
     expect(movementLine(-2, "2026-10-18")).toBe("Down 2 since Oct 18");
     expect(movementLine(0, "2026-10-18")).toBe("No change since Oct 18");
-  });
-
-  it("W-PH-14 names the changed fields in order", () => {
-    expect(changedFieldsLabel(["title", "screenshotCaptions"])).toBe(
-      "Title, Screenshot captions",
-    );
   });
 });
 
