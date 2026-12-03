@@ -1,5 +1,6 @@
 import { gzipSync } from "node:zlib";
 import {
+  LOCALE_HEADER,
   REQUEST_BODY_LIMIT_BYTES,
   type ApiErrorEnvelope,
 } from "@asobeast/shared";
@@ -904,6 +905,57 @@ describe("proxyToApi client address", () => {
 
     const headers = fetchMock().mock.calls[0][1].headers as Headers;
     expect(headers.get("x-forwarded-for")).toBe("198.51.100.20");
+  });
+});
+
+describe("proxyToApi interface locale", () => {
+  beforeEach(() => stubFetch(async () => Response.json({})));
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  async function sentLocale(
+    headers: Record<string, string>,
+    env?: Record<string, string>,
+  ): Promise<string | null> {
+    const { proxyToApi } = await loadProxy(env);
+    await proxyToApi(request("/api/backend/apps", { headers }), ["apps"]);
+    const sent = fetchMock().mock.calls[0][1].headers as Headers;
+    return sent.get(LOCALE_HEADER);
+  }
+
+  it("asks the api for the locale the cookie chose", async () => {
+    expect(
+      await sentLocale({ cookie: "asob_session=abc; asobeast_locale=en-XA" }),
+    ).toBe("en-XA");
+  });
+
+  it.each([
+    ["the cookie chose english", { cookie: "asobeast_locale=en" }],
+    ["the cookie names no known locale", { cookie: "asobeast_locale=xx" }],
+    ["there is no cookie", {}],
+    [
+      "the request carries a token",
+      { cookie: "asobeast_locale=en-XA", authorization: "Bearer x" },
+    ],
+    ["only the browser header names one", { [LOCALE_HEADER]: "en-XA" }],
+    [
+      "the browser header contradicts an english cookie",
+      { cookie: "asobeast_locale=en", [LOCALE_HEADER]: "en-XA" },
+    ],
+  ])("asks for no locale when %s", async (_case, headers) => {
+    expect(await sentLocale(headers)).toBeNull();
+  });
+
+  it("asks for no development locale in production", async () => {
+    expect(
+      await sentLocale(
+        { cookie: "asobeast_locale=en-XA" },
+        { NODE_ENV: "production" },
+      ),
+    ).toBeNull();
   });
 });
 

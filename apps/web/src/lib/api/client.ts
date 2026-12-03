@@ -18,13 +18,14 @@ function apiBase(): string {
 async function serverForwardHeaders(): Promise<Record<string, string>> {
   const { FORWARDED_FOR_HEADER, trustedClientAddress } =
     await import("./client-address");
+  const { localeHeader } = await import("./locale-header");
   try {
     const { headers } = await import("next/headers");
     const incoming = await headers();
-    const forwarded: Record<string, string> = {};
     const cookie = incoming.get("cookie");
-    if (cookie) forwarded.cookie = cookie;
     const authorization = incoming.get("authorization");
+    const forwarded = localeHeader(cookie, authorization);
+    if (cookie) forwarded.cookie = cookie;
     if (authorization) forwarded.authorization = authorization;
     const clientAddress = trustedClientAddress({ headers: incoming });
     if (clientAddress) forwarded[FORWARDED_FOR_HEADER] = clientAddress;
