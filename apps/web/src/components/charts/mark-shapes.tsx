@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import type { ChartMarkKind } from "./change-marks";
 import { CHANGE_MARKER_PROPS } from "./theme";
 
-const MARK_SIZE = 10;
+export const MARK_SIZE = 10;
 
 export const ReleaseShape = () => <path d="M5 0 10 5 5 10 0 5Z" />;
 
@@ -61,7 +61,6 @@ export function MarkGlyph({ kind }: { kind: ChartMarkKind }) {
   return (
     <svg
       aria-hidden
-      data-kind={kind}
       width={MARK_SIZE}
       height={MARK_SIZE}
       viewBox="0 0 10 10"

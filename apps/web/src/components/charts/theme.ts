@@ -29,6 +29,13 @@ export const CHART_HEIGHT = {
 
 export const CHART_MARGIN = { left: 4, right: 8, top: 8 } as const;
 
+export const MARK_LANE_CENTRE = 10;
+
+export const CHART_MARGIN_WITH_LANE = {
+  ...CHART_MARGIN,
+  top: 2 * MARK_LANE_CENTRE,
+} as const;
+
 export const GRID_PROPS = {
   vertical: false,
   stroke: "var(--border-subtle)",

@@ -635,6 +635,8 @@ export const moverViewParser =
 export const changeOwnerParser =
   parseAsStringLiteral(CHANGE_OWNERS).withDefault("all");
 
+export const competitorReleasesParser = parseAsBoolean.withDefault(false);
+
 export const CHANGE_FIELD_GROUPS = [
   "title",
   "subtitle",

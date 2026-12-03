@@ -6,8 +6,13 @@ import {
   type ChartMarkKind,
 } from "./change-marks";
 import type { ChartKeyItem } from "./ChartKey";
-import { PlacedMark } from "./mark-shapes";
-import { CHANGE_MARKER_PROPS } from "./theme";
+import { MARK_SIZE, PlacedMark } from "./mark-shapes";
+import {
+  CHANGE_MARKER_PROPS,
+  CHART_MARGIN,
+  CHART_MARGIN_WITH_LANE,
+  MARK_LANE_CENTRE,
+} from "./theme";
 
 const MARK_LABELS: Record<ChartMarkKind, string> = {
   release: "Release",
@@ -24,12 +29,24 @@ interface DayLine {
   y2: number;
 }
 
+const inLane = (kind: ChartMarkKind) => kind === "competitorRelease";
+
+const markTop = (kind: ChartMarkKind, { y1, y2 }: DayLine) =>
+  inLane(kind)
+    ? Math.min(y1, y2) - MARK_LANE_CENTRE - MARK_SIZE / 2
+    : Math.max(y1, y2) + FOOT_GAP;
+
+export const markMargin = (marks: readonly ChartMark[]) =>
+  marks.some(({ kind }) => inLane(kind))
+    ? CHART_MARGIN_WITH_LANE
+    : CHART_MARGIN;
+
 export function markLayer(
   marks: readonly ChartMark[],
   { line = false }: { line?: boolean } = {},
 ): ReactElement[] {
   return marks.flatMap(({ date, kind }) => [
-    ...(line
+    ...(line && !inLane(kind)
       ? [
           <ReferenceLine
             key={`${date}:line`}
@@ -41,11 +58,11 @@ export function markLayer(
     <ReferenceLine
       key={`${date}:${kind}`}
       x={date}
-      shape={({ x1, y1, y2 }: DayLine) => (
+      shape={(day: DayLine) => (
         <PlacedMark
           kind={kind}
-          x={x1}
-          y={Math.max(y1, y2) + FOOT_GAP}
+          x={day.x1}
+          y={markTop(kind, day)}
           title={MARK_LABELS[kind]}
         />
       )}

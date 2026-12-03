@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/chart";
 import type { ChartMark } from "./change-marks";
 import { ChartKey } from "./ChartKey";
-import { markKeyItems, markLayer } from "./mark-layer";
+import { markKeyItems, markLayer, markMargin } from "./mark-layer";
 import { MarkNotes } from "./MarkNotes";
 import { SeriesLegend } from "./SeriesLegend";
 import { SeriesTooltip } from "./SeriesTooltip";
@@ -30,7 +30,6 @@ import {
 import {
   ANNOTATION_LINE_PROPS,
   CHART_HEIGHT,
-  CHART_MARGIN,
   GRID_PROPS,
   LINE_PROPS,
   RANK_AXIS_PROPS,
@@ -146,7 +145,11 @@ export function RankingChart({
         role="region"
         aria-label="Keyword rank positions"
       >
-        <LineChart accessibilityLayer data={data.rows} margin={CHART_MARGIN}>
+        <LineChart
+          accessibilityLayer
+          data={data.rows}
+          margin={markMargin(drawn)}
+        >
           {rankTierAreas()}
           <CartesianGrid {...GRID_PROPS} />
           <XAxis {...TIME_AXIS_PROPS} />

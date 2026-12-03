@@ -19,8 +19,14 @@ import {
 } from "@/components/ui/chart";
 import { ChartKey, type ChartKeyItem } from "@/components/charts/ChartKey";
 import { ownMarks, type ChartMark } from "@/components/charts/change-marks";
-import { markKeyItems, markLayer } from "@/components/charts/mark-layer";
+import {
+  markKeyItems,
+  markLayer,
+  markMargin,
+} from "@/components/charts/mark-layer";
 import { MarkNotes } from "@/components/charts/MarkNotes";
+import { CompetitorReleasesError } from "@/components/charts/CompetitorReleases";
+import { useCompetitorReleases } from "@/components/charts/use-competitor-releases";
 import { SeriesFade, useFadeId } from "@/components/charts/SeriesFade";
 import { SeriesTooltip } from "@/components/charts/SeriesTooltip";
 import { AnnotationTooltipNotes } from "@/components/annotations/AnnotationTooltipNotes";
@@ -38,7 +44,6 @@ import { useKeywordScope } from "@/components/app-detail/use-market";
 import {
   ANNOTATION_LINE_PROPS,
   CHART_HEIGHT,
-  CHART_MARGIN,
   GRID_PROPS,
   LINE_PROPS,
   PREVIOUS_LINE_PROPS,
@@ -182,9 +187,14 @@ export function VisibilityAreaChart({
   const plotted = new Set(rows.map((row) => row.date));
   const inScope = annotationsInScope(annotations?.annotations ?? [], country);
   const annotated = annotationLines(inScope, [...plotted], todayUtc());
-  const marks = ownMarks(changesRead.data?.events ?? [], app.store).filter(
+  const releases = useCompetitorReleases(id, days, country);
+  const ownPlotted = ownMarks(changesRead.data?.events ?? [], app.store).filter(
     (mark) => plotted.has(mark.date),
   );
+  const marks = [
+    ...ownPlotted,
+    ...releases.marks.filter((mark) => plotted.has(mark.date)),
+  ];
   const compared = rows.some((row) => row.previous !== null);
 
   const state = trendState(rows.length);
@@ -217,7 +227,11 @@ export function VisibilityAreaChart({
         role="region"
         aria-label="Search visibility over time"
       >
-        <ComposedChart accessibilityLayer data={rows} margin={CHART_MARGIN}>
+        <ComposedChart
+          accessibilityLayer
+          data={rows}
+          margin={markMargin(marks)}
+        >
           <SeriesFade id={fadeId} color="var(--color-visibility)" />
           <CartesianGrid {...GRID_PROPS} />
           <XAxis {...TIME_AXIS_PROPS} />
@@ -253,7 +267,7 @@ export function VisibilityAreaChart({
       </ChartContainer>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-label text-muted-foreground empty:hidden">
         <ChartKey label="Chart lines" items={chartKey(days, compared, marks)} />
-        {marks.length > 0 ? (
+        {ownPlotted.length > 0 ? (
           <Link
             href={`/apps/${id}/changes${country ? `?market=${country}` : ""}`}
             className={FOOTER_LINK}
@@ -274,6 +288,7 @@ export function VisibilityAreaChart({
           read={changesRead}
         />
       ) : null}
+      <CompetitorReleasesError releases={releases} />
     </div>
   );
 }
