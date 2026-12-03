@@ -48,6 +48,9 @@ importers:
       '@asobeast/mcp-tools':
         specifier: workspace:*
         version: link:../../packages/mcp-tools
+      '@asobeast/messages':
+        specifier: workspace:*
+        version: link:../../packages/messages
       '@asobeast/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -171,6 +174,9 @@ importers:
       helmet:
         specifier: ^8.3.0
         version: 8.3.0
+      intl-messageformat:
+        specifier: ^12.2.1
+        version: 12.2.1
       ioredis:
         specifier: ^6.1.0
         version: 6.1.0(supports-color@8.1.1)
@@ -504,6 +510,37 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@asobeast/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@eslint/js':
+        specifier: ^9.39.5
+        version: 9.39.5
+      '@vitest/coverage-v8':
+        specifier: 5.1.1
+        version: 5.1.1(vitest@5.1.1)
+      eslint:
+        specifier: ^9.39.5
+        version: 9.39.5(jiti@2.7.0)(supports-color@8.1.1)
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.26)(typescript@5.9.3)(yaml@2.9.0)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      typescript-eslint:
+        specifier: ^8.74.0
+        version: 8.74.0(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+      vitest:
+        specifier: ^5.1.1
+        version: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@26.4.0)(@vitest/coverage-v8@5.1.1)(vite@8.3.5(@types/node@26.4.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0))
+
+  packages/messages:
+    dependencies:
+      '@asobeast/shared':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
       '@asobeast/typescript-config':
         specifier: workspace:*

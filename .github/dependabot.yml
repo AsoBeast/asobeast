@@ -8,6 +8,7 @@ updates:
       - /apps/mcp
       - /packages/shared
       - /packages/mcp-tools
+      - /packages/messages
       - /packages/typescript-config
     schedule:
       interval: weekly
