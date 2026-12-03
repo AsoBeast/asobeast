@@ -203,6 +203,7 @@ In batched delivery both are deduplicated per app and day and folded into the ow
 - A featuring that spreads over several countries is one alert. A browse or install spike stays quiet when the total or any country had one in the seven days before. A new country alerts each time.
 - The alert names the total when the total jumped, and up to five countries with the highest numbers, each with its usual level.
 - The first sync after connecting only sets the starting point, so the history it brings raises nothing. After that, no day older than two weeks is judged.
+- On Google Play a day waits until both the traffic source file and the country file cover it, so a late file does not hide a spike. A day whose file is still missing after 12 days is judged without it.
 - The alert says that the numbers jumped, not why. It adds a story when the store page listed a new one between a day before and three days after, and otherwise a featuring nomination you submitted for that day.
 
 In batched delivery the three wait for the next daily report and are folded into the owned app report as a **Store funnel spikes** group.
