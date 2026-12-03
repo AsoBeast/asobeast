@@ -42,6 +42,7 @@ const LEAD_PRIORITY: readonly LeadSource[] = [
   (section) => section.overtakes ?? [],
   entered,
   (section) => section.firstRankings ?? [],
+  (section) => section.funnelSpikes ?? [],
   (section) => section.rankImprovements ?? [],
   (section) => section.chartMoves ?? [],
   (section) => section.changes ?? [],

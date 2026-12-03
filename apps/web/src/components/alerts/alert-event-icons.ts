@@ -2,10 +2,13 @@ import {
   ChartNoAxesColumn,
   ChartNoAxesColumnDecreasing,
   CircleOff,
+  Download,
+  Eye,
   FileText,
   ListChecks,
   LogIn,
   MapPinOff,
+  MapPinPlus,
   Medal,
   MessagesSquare,
   Sparkles,
@@ -43,6 +46,9 @@ export const ALERT_EVENT_ICONS: Record<AlertFeedEvent, AlertEventIcon> = {
   "review.spike": { icon: MessagesSquare, tone: "neutral" },
   "app.delisted": { icon: CircleOff, tone: "down" },
   "app.unlisted_market": { icon: MapPinOff, tone: "down" },
+  "funnel.browse_spike": { icon: Eye, tone: "up" },
+  "funnel.install_spike": { icon: Download, tone: "up" },
+  "funnel.new_market": { icon: MapPinPlus, tone: "up" },
 };
 
 export const ALERT_TONE_CLASS: Record<AlertEventTone, string> = {

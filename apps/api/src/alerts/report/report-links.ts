@@ -41,6 +41,7 @@ const GROUP_PATHS: Record<AppPageGroupKind, string> = {
   negativeReviews: '/reviews',
   newReviews: '/reviews',
   reviewSpikes: '/reviews',
+  funnelSpikes: '',
   actions: '/actions',
 };
 

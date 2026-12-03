@@ -317,7 +317,7 @@ export const INSIGHT_TOOLS: ReadTool[] = [
     name: "alert_events",
     title: "Alert events",
     description: [
-      "The events the daily run detected for the workspace in the last 30 days, newest first, whether or not any alert channel is subscribed: rank drops and gains, milestones, first rankings, overtakes, search result entrants, chart moves, metadata changes of your apps and competitors, negative reviews, rating drops, review spikes, listing removals and opened actions, every alert event except new reviews and the weekly digest.",
+      "The events the daily run detected for the workspace in the last 30 days, newest first, whether or not any alert channel is subscribed: rank drops and gains, milestones, first rankings, overtakes, search result entrants, chart moves, metadata changes of your apps and competitors, negative reviews, rating drops, review spikes, store funnel spikes, listing removals and opened actions, every alert event except new reviews and the weekly digest.",
       "Each item has the event, a one sentence summary, the app and its market, when it was recorded (occurredAt, UTC) and the typed payload the webhooks send.",
       "appId limits the list to one app and includes its competitors and the search result entrants of its keywords; type is a list of event names; since is an exclusive UTC date (YYYY-MM-DD).",
       "Pass the nextCursor of an answer as cursor to read the next page; it is null on the last page.",

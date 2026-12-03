@@ -32,6 +32,7 @@ describe('reportLinks', () => {
     ['changes', '/apps/a/changes'],
     ['ratingDrops', '/apps/a/reviews'],
     ['reviewSpikes', '/apps/a/reviews'],
+    ['funnelSpikes', '/apps/a'],
     ['actions', '/apps/a/actions'],
   ] as const)('sends the %s group to %s', (kind, path) => {
     expect(reportLinks(ORIGIN).group('a', kind, 32)).toEqual({

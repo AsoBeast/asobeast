@@ -2,6 +2,7 @@ import {
   formatUtcDateRange,
   type AlertBatchAppSection,
   type AlertBatchPayload,
+  type FunnelSpikePayload,
 } from '@asobeast/shared';
 import {
   isRankMoveGroup,
@@ -24,6 +25,7 @@ import {
 } from './report-chart-moves';
 import { reportLinks, type ReportLinks } from './report-links';
 import { availabilityRow } from './report-availability';
+import { funnelSpikeDetail } from './report-funnel-spike';
 import { ratingDropRow } from './report-rating-drop';
 import { reviewSpikeRow, reviewSpikeTone } from './report-review-spike';
 import {
@@ -37,7 +39,7 @@ import {
   reviewRow,
   reviewsTone,
 } from './report-rows';
-import { appName, plural } from './report-sentences';
+import { appName, plural, sentenceOf } from './report-sentences';
 
 export interface ReportCaps {
   apps: number;
@@ -61,6 +63,12 @@ const always = (tone: GroupTone) => (): GroupTone => tone;
 const newReviewsOf = (section: Section) => section.newReviews ?? [];
 
 const reviewSpikesOf = (section: Section) => section.reviewSpikes ?? [];
+
+const funnelSpikeRow = (alert: FunnelSpikePayload): ReportRow => ({
+  kind: 'text',
+  text: sentenceOf(alert, false).text,
+  detail: funnelSpikeDetail(alert),
+});
 
 const GROUP_SOURCES: Record<ReportGroupKind, GroupSource> = {
   availability: {
@@ -143,6 +151,11 @@ const GROUP_SOURCES: Record<ReportGroupKind, GroupSource> = {
     title: 'Review spikes',
     tone: (section) => reviewSpikeTone(reviewSpikesOf(section)),
     rows: (section) => reviewSpikesOf(section).map(reviewSpikeRow),
+  },
+  funnelSpikes: {
+    title: 'Store funnel spikes',
+    tone: always('up'),
+    rows: (section) => (section.funnelSpikes ?? []).map(funnelSpikeRow),
   },
   actions: {
     title: 'New actions',
@@ -391,6 +404,7 @@ export interface ReportCounts {
   negativeReviews: number;
   newReviews: number;
   reviewSpikes: number;
+  funnelSpikes: number;
   actions: number;
 }
 
@@ -426,6 +440,7 @@ export function reportCounts(payload: AlertBatchPayload): ReportCounts {
     negativeReviews: count((section) => section.negativeReviews),
     newReviews: count((section) => section.newReviews),
     reviewSpikes: count((section) => section.reviewSpikes),
+    funnelSpikes: count((section) => section.funnelSpikes),
     actions: count((section) => section.actions),
   };
 }

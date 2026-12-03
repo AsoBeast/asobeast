@@ -35,6 +35,11 @@ import {
 } from './changes';
 import { RANK_DEPTH } from '../rank';
 import type { ChartLeftPayload, ChartMovePayload } from './charts';
+import {
+  FUNNEL_SPIKE_EVENTS,
+  isFunnelSpikePayload,
+  type FunnelSpikePayload,
+} from './funnel-spikes';
 import type {
   ReviewNegativePayload,
   ReviewNewPayload,
@@ -79,6 +84,9 @@ describe('alert contracts', () => {
       'review.spike',
       'app.delisted',
       'app.unlisted_market',
+      'funnel.browse_spike',
+      'funnel.install_spike',
+      'funnel.new_market',
     ]);
   });
 
@@ -159,6 +167,20 @@ describe('alert contracts', () => {
       url: string;
       events: ['review.spike'];
     }>().toExtend<WebhookCreateRequest>();
+  });
+
+  it('keeps the store funnel group optional', () => {
+    expectTypeOf<AlertBatchAppSection['funnelSpikes']>().toEqualTypeOf<
+      FunnelSpikePayload[] | undefined
+    >();
+  });
+
+  it.each(FUNNEL_SPIKE_EVENTS)('recognizes %s as a funnel spike', (event) => {
+    expect(isFunnelSpikePayload({ event })).toBe(true);
+  });
+
+  it('recognizes no other event as a funnel spike', () => {
+    expect(isFunnelSpikePayload({ event: 'review.spike' })).toBe(false);
   });
 
   it('keeps the availability group optional on both section kinds', () => {

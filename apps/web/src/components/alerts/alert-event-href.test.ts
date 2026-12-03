@@ -1,4 +1,5 @@
 import {
+  FUNNEL_SPIKE_EVENTS,
   RANK_DEPTH,
   type AlertEventItem,
   type AlertFeedEvent,
@@ -339,6 +340,20 @@ describe("alertEventHref", () => {
     ],
   ])("links a %s", (_event, item, href) => {
     expect(alertEventHref(item)).toBe(href);
+  });
+
+  it.each(FUNNEL_SPIKE_EVENTS)("links a %s to the overview", (event) => {
+    const item = itemOf({
+      event,
+      occurredAt,
+      app: { ...app, store: "APP_STORE" },
+      date: "2026-10-30",
+      total: { value: 1658, usual: 2 },
+      markets: [],
+      evidence: null,
+    });
+
+    expect(alertEventHref(item)).toBe("/apps/app-1");
   });
 
   it("links nothing for an app event without a primary app", () => {
