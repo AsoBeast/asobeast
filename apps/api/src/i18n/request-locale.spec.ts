@@ -1,7 +1,7 @@
 import { LOCALE_HEADER } from '@asobeast/shared';
 import type { Request } from 'express';
 import type { AuthCredential, AuthenticatedRequest } from '../auth/auth.types';
-import { requestLocale } from './request-locale';
+import { requestLocale, signUpLocale } from './request-locale';
 
 const requestOf = (credential?: AuthCredential, locale?: string) =>
   ({
@@ -24,5 +24,30 @@ describe('requestLocale', () => {
     expect(requestLocale(requestOf(credential, locale), development)).toBe(
       'en',
     );
+  });
+});
+
+describe('signUpLocale', () => {
+  const visitorOf = (headers: Record<string, string>) =>
+    ({ get: (name: string) => headers[name] }) as Request;
+
+  it('answers the locale a visitor asks for', () => {
+    expect(signUpLocale(visitorOf({ [LOCALE_HEADER]: 'en-XA' }), true)).toBe(
+      'en-XA',
+    );
+  });
+
+  it.each<[string, Record<string, string>, boolean]>([
+    [
+      'a request that carries a token',
+      { [LOCALE_HEADER]: 'en-XA', authorization: 'Bearer asob_script' },
+      true,
+    ],
+    ['an unreleased locale', { [LOCALE_HEADER]: 'zh-CN' }, true],
+    ['the default locale', { [LOCALE_HEADER]: 'en' }, true],
+    ['no header', {}, true],
+    ['a development locale in production', { [LOCALE_HEADER]: 'en-XA' }, false],
+  ])('answers none for %s', (_case, headers, development) => {
+    expect(signUpLocale(visitorOf(headers), development)).toBeNull();
   });
 });

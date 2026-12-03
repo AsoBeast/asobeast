@@ -11,6 +11,7 @@ import {
   ApiTokenCreated,
   ApiTokenItem,
   AuthUser,
+  LOCALE_HEADER,
   PASSWORD_RULE,
   WorkspaceInviteCreated,
   WorkspaceTeam,
@@ -315,6 +316,86 @@ describe('Auth (enabled, self-hosted)', () => {
       select: { workspaceId: true },
     });
     expect(owner.workspaceId).toBe(DEFAULT_WORKSPACE_ID);
+  });
+
+  it('remembers the locale a person signed up in', async () => {
+    const registered = await request(app.getHttpServer())
+      .post('/auth/register')
+      .set(LOCALE_HEADER, 'en-XA')
+      .send({ email: 'owner@example.com', password: 'supersecret1' })
+      .expect(201);
+    expect((registered.body as AuthUser).locale).toBe('en-XA');
+
+    const cookie = sessionCookie(registered);
+    const created = await request(app.getHttpServer())
+      .post('/auth/tokens')
+      .set('Cookie', cookie)
+      .send({ name: 'ci' })
+      .expect(201);
+    const { token } = created.body as ApiTokenCreated;
+
+    const bySession = await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('Cookie', cookie)
+      .expect(200);
+    const byToken = await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect((bySession.body as AuthUser).locale).toBe('en-XA');
+    expect((byToken.body as AuthUser).locale).toBe('en-XA');
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ['nobody asks for one', {}],
+    ['only the browser names one', { 'Accept-Language': 'zh-CN,zh;q=0.9' }],
+    ['the one asked for is the default', { [LOCALE_HEADER]: 'en' }],
+    ['the one asked for is not released', { [LOCALE_HEADER]: 'zh-CN' }],
+    [
+      'a script with a token asks for one',
+      { [LOCALE_HEADER]: 'en-XA', Authorization: 'Bearer asob_script' },
+    ],
+  ])('stores no locale when %s', async (_case, headers) => {
+    const registered = await request(app.getHttpServer())
+      .post('/auth/register')
+      .set(headers)
+      .send({ email: 'owner@example.com', password: 'supersecret1' })
+      .expect(201);
+
+    expect((registered.body as AuthUser).locale).toBeNull();
+    await expect(
+      prisma.user.findUniqueOrThrow({
+        where: { email: 'owner@example.com' },
+      }),
+    ).resolves.toMatchObject({ locale: null });
+  });
+
+  it('remembers the locale an invited member joined in', async () => {
+    const owner = await registerOwner();
+    const invite = await inviteMember(owner, 'joiner@example.com');
+
+    const accepted = await request(app.getHttpServer())
+      .post('/workspace/invites/accept')
+      .set(LOCALE_HEADER, 'en-XA')
+      .send({ token: tokenOf(invite), password: 'anothersecret1' })
+      .expect(201);
+
+    expect((accepted.body as AuthUser).locale).toBe('en-XA');
+  });
+
+  it('answers the default for a stored locale it no longer speaks', async () => {
+    const cookie = await registerOwner();
+    await prisma.user.update({
+      where: { email: 'owner@example.com' },
+      data: { locale: 'xx' },
+    });
+
+    const me = await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('Cookie', cookie)
+      .expect(200);
+
+    expect((me.body as AuthUser).locale).toBe('en');
   });
 
   it('tells a suspended workspace that it is suspended and why', async () => {

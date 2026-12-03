@@ -1,0 +1,9 @@
+{
+  "verificationSubject": "Confirm your asobeast email",
+  "verificationHeading": "Confirm your email",
+  "verificationMessage": "Confirm {address} to finish setting up your account.",
+  "verificationButton": "Confirm email address",
+  "verificationNotice": "The link works for {hours} hours. If you did not create an AsoBeast account, ignore this email and nothing happens.",
+  "verificationFooter": "You received this because this address was used to sign up.",
+  "verificationFooterAtHost": "You received this because this address was used to sign up at {host}."
+}

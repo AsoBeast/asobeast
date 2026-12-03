@@ -11,7 +11,7 @@ export type MessageValues = Record<string, string | number>;
 
 export type Translate<N extends MessageNamespace> = (
   key: MessageKey<N>,
-  values: MessageValues,
+  values?: MessageValues,
 ) => string;
 
 export class MissingMessageError extends Error {
@@ -33,7 +33,7 @@ export class Translator {
     locale: Locale,
     namespace: N,
     key: MessageKey<N>,
-    values: MessageValues,
+    values?: MessageValues,
   ): string {
     return String(this.formatOf(locale, namespace, key).format(values));
   }

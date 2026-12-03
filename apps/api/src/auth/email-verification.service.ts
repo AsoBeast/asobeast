@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Prisma, User } from '@prisma/client';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { Env } from '../config/env';
+import { interfaceLocale } from '../i18n/interface-locale';
 import { PrismaService } from '../prisma/prisma.service';
 import { isDisposableEmail } from './disposable-email';
 import { sha256 } from './password-hash';
@@ -117,7 +118,11 @@ export class EmailVerificationService {
         ),
       },
     });
-    await this.verification.send(user.email, token);
+    await this.verification.send(
+      user.email,
+      token,
+      interfaceLocale(user.locale),
+    );
   }
 
   claim(token: string, signedIn: User | null): Promise<AccountUser> {
