@@ -370,4 +370,34 @@ export const INSIGHT_TOOLS: ReadTool[] = [
       params: { from, to },
     }),
   }),
+
+  defineReadTool({
+    name: "funnel_spikes",
+    title: "Store funnel spikes",
+    description:
+      "Runs of days on which an app's browse traffic or installs jumped above their usual level, from the connected store console. A browse spike often means the store featured the app; it is not proof. peak is the highest day, usual the median of the 28 days before. Omit country for every market together; pass it for one market, which also reports the first activity there in 90 days. connected false means the console does not report this app.",
+    inputSchema: z.object({
+      appId,
+      days: z
+        .number()
+        .int()
+        .min(QUERY_BOUNDS.storeFunnelDays.min)
+        .max(QUERY_BOUNDS.storeFunnelDays.max)
+        .optional()
+        .describe(
+          `Look-back window in days (${QUERY_BOUNDS.storeFunnelDays.min}-${QUERY_BOUNDS.storeFunnelDays.max}). Defaults to ${QUERY_BOUNDS.storeFunnelDays.default}.`,
+        ),
+      country: z
+        .string()
+        .regex(COUNTRY_PATTERN)
+        .optional()
+        .describe(
+          "Two-letter storefront code. Reads that market alone; omitted means every market the console reports.",
+        ),
+    }),
+    request: ({ appId, days, country }) => ({
+      path: `/apps/${seg(appId)}/funnel/spikes`,
+      params: { days, country },
+    }),
+  }),
 ];

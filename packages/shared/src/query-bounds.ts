@@ -1,3 +1,8 @@
+import {
+  STORE_FUNNEL_DEFAULT_DAYS,
+  STORE_FUNNEL_MAX_DAYS,
+} from './contracts/store-funnel';
+
 export const COUNTRY_PATTERN = /^[a-z]{2}$/;
 
 export const CURRENCY_PATTERN = /^[A-Z]{3}$/;
@@ -34,6 +39,11 @@ export const QUERY_BOUNDS = {
   changeTimelineDays: { min: 1, max: 365, default: 90 },
   chartDates: { min: 1, max: 365, default: 90 },
   historyDays: { min: 1, max: 365 },
+  storeFunnelDays: {
+    min: 7,
+    max: STORE_FUNNEL_MAX_DAYS,
+    default: STORE_FUNNEL_DEFAULT_DAYS,
+  },
   snapshotHistoryDays: { min: 1, max: 180 },
 } as const satisfies Record<string, QueryBound>;
 

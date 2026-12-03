@@ -276,6 +276,7 @@ const MARKET_TOOLS = [
   "visibility_history",
   "rank_distribution_history",
   "compare_rankings",
+  "funnel_spikes",
 ];
 
 describe("the market argument", () => {
@@ -310,6 +311,25 @@ describe("the market argument", () => {
       );
     },
   );
+});
+
+describe("funnel_spikes", () => {
+  it("reads the spikes of one app", () => {
+    const request = toolByName("funnel_spikes")?.request({
+      appId: "app 1",
+      days: 30,
+      country: "de",
+    });
+
+    expect(request).toEqual({
+      path: "/apps/app%201/funnel/spikes",
+      params: { days: 30, country: "de" },
+    });
+  });
+
+  it("says a spike is no proof of a featuring", () => {
+    expect(toolByName("funnel_spikes")?.description).toContain("not proof");
+  });
 });
 
 describe("compare_rankings", () => {

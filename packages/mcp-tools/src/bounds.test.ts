@@ -25,6 +25,7 @@ const NUMERIC: Array<[string, string, keyof typeof QUERY_BOUNDS]> = [
   ["changes_timeline", "days", "changeTimelineDays"],
   ["change_impact", "days", "changeTimelineDays"],
   ["alert_events", "limit", "alertEventsLimit"],
+  ["funnel_spikes", "days", "storeFunnelDays"],
   ["actions_activity", "days", "actionActivityDays"],
 ];
 
@@ -62,6 +63,7 @@ describe("mcp input bounds match the api", () => {
     ["visibility_history", "country"],
     ["rank_distribution_history", "country"],
     ["compare_rankings", "country"],
+    ["funnel_spikes", "country"],
     ["top_chart", "country"],
   ];
 
