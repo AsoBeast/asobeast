@@ -17,14 +17,12 @@ import {
   AppStoreSearchResult,
   isMissingApp,
 } from './app-store.lib';
-import { resolvedArtworkUrl } from './app-store-artwork';
 import { lookupLanguage, pageLanguage } from './app-store-languages';
 import {
   AppStorePageExtract,
-  PageSimilarItem,
   parseAppStorePageDocument,
-  parseSimilarItems,
 } from './app-store-page';
+import { pageShelfOf, similarOf } from './app-store-shelf';
 import { MissingApp, StoreAppNotFoundError, StoreRequestError } from './errors';
 import { listedInIphoneSearch } from './iphone-search';
 import { ownSubtitle } from './own-subtitle';
@@ -34,6 +32,7 @@ import { retryStoreCall } from './store-retry';
 import {
   ChartItem,
   NormalizedApp,
+  NormalizedShelf,
   ReviewResult,
   SearchItem,
   SearchOptions,
@@ -54,6 +53,7 @@ interface PageRead {
   pageUnavailable: boolean;
   extract?: AppStorePageExtract;
   extractUnavailable: boolean;
+  similarShelf?: NormalizedShelf;
 }
 
 @Injectable()
@@ -265,12 +265,14 @@ export class AppStoreProvider implements StoreProvider {
 
   private pageReadOf(storeAppId: string, listing: PageListing): PageRead {
     const extract = this.pageExtractOf(storeAppId, listing.document);
+    const similarShelf = pageShelfOf(storeAppId, listing.document, this.logger);
     return {
       ...(listing.subtitle !== undefined ? { subtitle: listing.subtitle } : {}),
       subtitleUnavailable: listing.listingUnavailable,
       pageUnavailable: false,
       ...(extract !== undefined ? { extract } : {}),
       extractUnavailable: extract === undefined,
+      ...(similarShelf !== undefined ? { similarShelf } : {}),
     };
   }
 
@@ -310,6 +312,9 @@ export class AppStoreProvider implements StoreProvider {
       version: raw.version,
       releasedAt: toDate(raw.released),
       storeUpdatedAt: toDate(raw.updated),
+      ...(read.similarShelf !== undefined
+        ? { similarShelf: read.similarShelf }
+        : {}),
       raw: snapshotRawOf(raw, read.extract),
       searchable: listedInIphoneSearch(raw.supportedDevices),
     };
@@ -390,23 +395,6 @@ function listingOf(html: string): PageListing {
     document,
     ...(text.length > 0 ? { subtitle: text } : {}),
     listingUnavailable: false,
-  };
-}
-
-function similarOf(html: string): SearchItem[] {
-  return parseSimilarItems(html).map(similarItemOf);
-}
-
-function similarItemOf(item: PageSimilarItem): SearchItem {
-  return {
-    storeAppId: item.adamId,
-    title: item.title,
-    ...(item.developer !== null ? { developer: item.developer } : {}),
-    ...(item.subtitle !== null ? { listingText: item.subtitle } : {}),
-    ...(item.iconTemplate !== null
-      ? { iconUrl: resolvedArtworkUrl(item.iconTemplate) }
-      : {}),
-    ...(item.rating !== null ? { ratingAvg: item.rating } : {}),
   };
 }
 

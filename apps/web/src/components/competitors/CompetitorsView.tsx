@@ -22,6 +22,7 @@ import {
   DiscoveryCardSkeleton,
   LedeSkeleton,
 } from "./skeletons";
+import { ShelfPresencePanel } from "./ShelfPresencePanel";
 import { StandingPanel } from "./StandingPanel";
 
 function CompetitorListSection({ id }: { id: string }) {
@@ -77,6 +78,8 @@ export function CompetitorsView({
               <StandingPanel id={id} />
             </div>
           </div>
+
+          <ShelfPresencePanel id={id} />
 
           <GapAnalysis id={id} />
 

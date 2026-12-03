@@ -1,13 +1,13 @@
 ---
 title: MCP tool reference
 sidebarTitle: Tools
-description: "44 read only tools covering apps, keywords, keyword inspections, competitors, top charts, annotations, rankings, SERPs, audits, reviews, analytics and the Action Center, plus 8 opt in tools that change keywords, competitors, actions and annotations or queue a keyword inspection."
+description: "45 read only tools covering apps, keywords, keyword inspections, competitors, top charts, annotations, rankings, SERPs, audits, reviews, analytics and the Action Center, plus 8 opt in tools that change keywords, competitors, actions and annotations or queue a keyword inspection."
 icon: wrench
 keywords: ["MCP tools","list_apps","ranking_history","serp_movers","app_audit","actions_summary","track_keywords","set_action_status","read only","write tools"]
 mode: wide
 ---
 
-This page is generated from the tool catalog both transports share, so it cannot drift. 44 tools read and nothing else: each is a `GET` annotated `readOnlyHint: true`. 8 more tools change things and are listed only to a token with the write scope. Almost all of them take an `appId`, which you get from `list_apps`.
+This page is generated from the tool catalog both transports share, so it cannot drift. 45 tools read and nothing else: each is a `GET` annotated `readOnlyHint: true`. 8 more tools change things and are listed only to a token with the write scope. Almost all of them take an `appId`, which you get from `list_apps`.
 
 ## Apps
 
@@ -57,8 +57,9 @@ An inspection researches one phrase in one storefront whether or not any app tra
 | `list_competitors` | List competitors | The competitor apps tracked against one app, oldest first, each with its id, store, name, icon and the summary of its latest snapshot | `appId` (required) |
 | `competitor_analysis` | Competitor analysis | Positioning against the competitors of one app: a metadata comparison (title and subtitle with their character counts), the three keyword gap lists (theyRankYouDont, youRankTheyDont and outranked), four lists of where competitors beat you or you lead (keywordGaps, winnable, threats and lead, each row with volume, difficulty, opportunity, both positions, the market, the day of the last check and, for a threat, whether the competitor is closing in or overtook you), a coverage block naming how many competitors could be compared in each market, and a position map of visibility and rating per app | `appId` (required) |
 | `competitor_suggestions` | Suggest competitors | Apps worth tracking as competitors of one app: the untracked apps that recur in its own keyword results over the last 30 days, with how often and how high they rank, then the apps the store lists as similar, minus the app and its tracked competitors, at most ten, each with its source (serp or similar) | `appId` (required) |
+| `shelf_presence` | Pages that recommend your app | The competitors' App Store pages whose You Might Also Like list shows an app | `appId` (required) |
 
-Competitors belong to one primary app, so pass the primary app's id. `keyword_comparison`, listed under Keywords, puts the positions of the app and each competitor side by side, and `onlyGaps` narrows it to the keywords where a competitor leads. `keyword_breakdown`, also under Keywords, explains one keyword app by app.
+Competitors belong to one primary app, so pass the primary app's id. `keyword_comparison`, listed under Keywords, puts the positions of the app and each competitor side by side, and `onlyGaps` narrows it to the keywords where a competitor leads. `keyword_breakdown`, also under Keywords, explains one keyword app by app. `shelf_presence` reports which of those competitors' App Store home pages the store lists the app on in their You Might Also Like list; each page is read once a day, so the counts cover the competitors you track and never the whole store, and a place in the list is a guide, not a ranking.
 
 ## Top charts
 

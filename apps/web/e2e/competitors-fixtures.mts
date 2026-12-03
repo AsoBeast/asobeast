@@ -1,4 +1,9 @@
-import type { CompetitorAnalysis, CompetitorDiscovery } from "@asobeast/shared";
+import type {
+  CompetitorAnalysis,
+  CompetitorDiscovery,
+  ShelfPresence,
+  ShelfPresencePage,
+} from "@asobeast/shared";
 import {
   APP_1_ANALYSIS,
   CROWDED_ICON_URL,
@@ -74,3 +79,136 @@ export function withDiscoveryIcons(
 }
 
 export const FAIL_CHANGES_COOKIE = "e2e_fail_changes";
+
+export const SHELF_STATE_COOKIE = "e2e_shelf_state";
+
+const shelfPage = (
+  overrides: Partial<ShelfPresencePage>,
+): ShelfPresencePage => ({
+  appId: "comp-shelf",
+  storeAppId: "777000111",
+  name: "Shelf Rival",
+  iconUrl: CROWDED_ICON_URL,
+  capturedOn: null,
+  shelfSize: null,
+  position: null,
+  firstSeenOn: null,
+  lastSeenOn: null,
+  ...overrides,
+});
+
+const SHELF_AS_OF = "2026-12-01";
+
+export const SHELF_MIXED: ShelfPresence = {
+  appId: "app-1",
+  country: "us",
+  asOf: SHELF_AS_OF,
+  pagesRead: 4,
+  onPages: 2,
+  pages: [
+    shelfPage({
+      appId: "comp-shelf-1",
+      storeAppId: "777000111",
+      name: "Shelf Rival One",
+      capturedOn: SHELF_AS_OF,
+      shelfSize: 10,
+      position: 1,
+      firstSeenOn: "2026-11-18",
+      lastSeenOn: SHELF_AS_OF,
+    }),
+    shelfPage({
+      appId: "comp-shelf-2",
+      storeAppId: "777000222",
+      name: "Shelf Rival Two",
+      capturedOn: SHELF_AS_OF,
+      shelfSize: 10,
+      position: 2,
+      firstSeenOn: "2026-11-24",
+      lastSeenOn: SHELF_AS_OF,
+    }),
+    shelfPage({
+      appId: "comp-shelf-3",
+      storeAppId: "777000333",
+      name: "Quiet Rival",
+      capturedOn: SHELF_AS_OF,
+      shelfSize: 12,
+    }),
+    shelfPage({
+      appId: "comp-shelf-4",
+      storeAppId: "777000444",
+      name: "Fading Rival",
+      iconUrl: null,
+      capturedOn: "2026-11-30",
+      shelfSize: 12,
+      firstSeenOn: "2026-11-10",
+      lastSeenOn: "2026-11-30",
+    }),
+    shelfPage({
+      appId: "comp-shelf-5",
+      storeAppId: "777000555",
+      name: "Unread Rival",
+      iconUrl: null,
+    }),
+  ],
+};
+
+export const SHELF_NONE: ShelfPresence = {
+  appId: "app-1",
+  country: "us",
+  asOf: SHELF_AS_OF,
+  pagesRead: 3,
+  onPages: 0,
+  pages: [
+    shelfPage({
+      appId: "comp-shelf-1",
+      name: "Quiet Rival",
+      capturedOn: SHELF_AS_OF,
+      shelfSize: 10,
+    }),
+    shelfPage({
+      appId: "comp-shelf-2",
+      name: "Other Quiet Rival",
+      capturedOn: SHELF_AS_OF,
+      shelfSize: 12,
+    }),
+    shelfPage({
+      appId: "comp-shelf-3",
+      name: "Third Quiet Rival",
+      iconUrl: null,
+      capturedOn: SHELF_AS_OF,
+      shelfSize: 8,
+    }),
+  ],
+};
+
+export const SHELF_UNREAD: ShelfPresence = {
+  appId: "app-1",
+  country: "us",
+  asOf: null,
+  pagesRead: 0,
+  onPages: 0,
+  pages: [
+    shelfPage({ appId: "comp-shelf-1", name: "Shelf Rival One" }),
+    shelfPage({
+      appId: "comp-shelf-2",
+      name: "Shelf Rival Two",
+      iconUrl: null,
+    }),
+  ],
+};
+
+export const SHELF_EMPTY: ShelfPresence = {
+  appId: "app-1",
+  country: "us",
+  asOf: null,
+  pagesRead: 0,
+  onPages: 0,
+  pages: [],
+};
+
+export function shelfPresenceOf(state: string | undefined): ShelfPresence {
+  if (state === "mixed") return SHELF_MIXED;
+  if (state === "none") return SHELF_NONE;
+  if (state === "unread") return SHELF_UNREAD;
+  return SHELF_EMPTY;
+}

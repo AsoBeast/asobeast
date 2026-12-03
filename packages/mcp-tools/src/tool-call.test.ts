@@ -107,6 +107,18 @@ describe("requestOf", () => {
     ).toBe(false);
   });
 
+  it("reads the pages that recommend an app as a read only call", () => {
+    const tool = toolByName("shelf_presence")!;
+
+    expect(requestOf(tool, { appId: "app_1" })).toEqual({
+      method: "GET",
+      path: "/apps/app_1/competitors/shelf-presence",
+    });
+    expect(annotationsOf(tool)).toMatchObject({ readOnlyHint: true });
+    expect(tool.inputSchema.safeParse({ appId: 42 }).success).toBe(false);
+    expect(tool.inputSchema.safeParse({}).success).toBe(false);
+  });
+
   it("suggests markets as a read only call", () => {
     const tool = toolByName("market_suggestions")!;
 

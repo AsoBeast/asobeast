@@ -7250,6 +7250,38 @@
         ]
       }
     },
+    "/apps/{id}/competitors/shelf-presence": {
+      "get": {
+        "description": "Which of the app's tracked competitors list it in the You Might Also Like list of their App Store page. onPages is how many of those pages list the app and pagesRead how many were read at their latest capture, so the answer reads as on N of your competitors' pages and never as the whole store. Each page carries the place the app holds on that page on capturedOn, the day of the page's newest read, which is a guide and not a ranking, with firstSeenOn and lastSeenOn the first and last day the page listed it. A page whose latest capture did not read it has a null capturedOn. Delisted and Google Play competitors are left out, and a Google Play app is refused. Stored data only; no store request.",
+        "operationId": "CompetitorsController_shelfPresence",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The competitors' pages that list the app",
+        "tags": [
+          "competitors"
+        ]
+      }
+    },
     "/apps/{id}/competitors/discovery": {
       "get": {
         "operationId": "CompetitorsController_discovery",

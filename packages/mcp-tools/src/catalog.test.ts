@@ -510,6 +510,7 @@ describe("the competitor, comparison and chart tools", () => {
   it.each([
     "list_competitors",
     "competitor_analysis",
+    "shelf_presence",
     "keyword_comparison",
     "category_ranks",
     "top_chart",
@@ -529,6 +530,12 @@ describe("the competitor, comparison and chart tools", () => {
       "competitor_analysis",
       { appId: "app-1" },
       "/apps/app-1/competitors/analysis",
+      undefined,
+    ],
+    [
+      "shelf_presence",
+      { appId: "app-1" },
+      "/apps/app-1/competitors/shelf-presence",
       undefined,
     ],
     [

@@ -36,4 +36,17 @@ export const COMPETITOR_TOOLS: ReadTool[] = [
     unavailableOn404:
       "Competitor suggestions are not available on this instance; it needs a newer asobeast API.",
   }),
+
+  defineReadTool({
+    name: "shelf_presence",
+    title: "Pages that recommend your app",
+    description:
+      "The competitors' App Store pages whose You Might Also Like list shows an app. Returns pagesRead and onPages (how many of the tracked competitors' home pages were read and on how many the store lists the app), asOf (the newest day a page was read), and pages with the competitor's appId, name and iconUrl, capturedOn, shelfSize, position (1 based; null means not listed or not read), firstSeenOn and lastSeenOn. Only the home storefront page of each App Store competitor you track is read, once a day, so the counts cover tracked pages only, never the whole store, and a place is a guide, not a ranking. App Store apps only. Stored data only; no store request.",
+    inputSchema: z.object({ appId }),
+    request: ({ appId }) => ({
+      path: `/apps/${seg(appId)}/competitors/shelf-presence`,
+    }),
+    unavailableOn404:
+      "Shelf presence is not available on this instance; it needs a newer asobeast API.",
+  }),
 ];

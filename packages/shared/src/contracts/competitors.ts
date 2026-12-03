@@ -74,3 +74,24 @@ export interface CompetitorAnalysis {
 export interface CompetitorAddRequest {
   url: string;
 }
+
+export interface ShelfPresencePage {
+  appId: string;
+  storeAppId: string;
+  name: string | null;
+  iconUrl: string | null;
+  capturedOn: string | null;
+  shelfSize: number | null;
+  position: number | null;
+  firstSeenOn: string | null;
+  lastSeenOn: string | null;
+}
+
+export interface ShelfPresence {
+  appId: string;
+  country: string;
+  asOf: string | null;
+  pagesRead: number;
+  onPages: number;
+  pages: ShelfPresencePage[];
+}

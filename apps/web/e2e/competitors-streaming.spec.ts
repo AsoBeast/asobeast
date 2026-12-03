@@ -20,7 +20,7 @@ async function trackDiscoverySlot(page: Page): Promise<void> {
       const column = root?.matches(".flex-col")
         ? root
         : root?.firstElementChild;
-      return column?.children[2] ?? null;
+      return column?.children.item(column.children.length - 2) ?? null;
     };
     const sample = () => {
       const height = Math.round(slot()?.getBoundingClientRect().height ?? 0);

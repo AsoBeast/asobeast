@@ -70,6 +70,47 @@ export function parseSimilarItems(html: string): PageSimilarItem[] {
     : similarLockupsOf(shelves[SIMILAR_DOWNLOADING_SHELF_KEY]);
 }
 
+export type SimilarShelfRead =
+  | { kind: 'read'; shelf: string; items: PageSimilarItem[] }
+  | { kind: 'absent' };
+
+export function readSimilarShelfDocument(
+  document: cheerio.CheerioAPI,
+): SimilarShelfRead {
+  const shelves = shelfMappingOf(document);
+  const primary = readableShelfOf(shelves[SIMILAR_SHELF_KEY]);
+  if (primary?.length) {
+    return { kind: 'read', shelf: SIMILAR_SHELF_KEY, items: primary };
+  }
+  const downloading = readableShelfOf(shelves[SIMILAR_DOWNLOADING_SHELF_KEY]);
+  if (downloading?.length) {
+    return {
+      kind: 'read',
+      shelf: SIMILAR_DOWNLOADING_SHELF_KEY,
+      items: downloading,
+    };
+  }
+  if (primary === null || downloading === null) {
+    throw new Error('similar shelf carries no item array');
+  }
+  if (primary === undefined && downloading === undefined) {
+    return { kind: 'absent' };
+  }
+  return {
+    kind: 'read',
+    shelf:
+      primary === undefined ? SIMILAR_DOWNLOADING_SHELF_KEY : SIMILAR_SHELF_KEY,
+    items: [],
+  };
+}
+
+function readableShelfOf(shelf: unknown): PageSimilarItem[] | null | undefined {
+  if (shelf === undefined) {
+    return undefined;
+  }
+  return hasItemArray(shelf) ? similarLockupsOf(shelf) : null;
+}
+
 function shelfMappingOf(document: cheerio.CheerioAPI): Record<string, unknown> {
   const embedded = document(SERVER_DATA_SELECTOR).first().html();
   if (embedded === null || embedded.trim().length === 0) {

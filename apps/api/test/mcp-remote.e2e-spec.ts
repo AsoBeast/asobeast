@@ -442,6 +442,23 @@ describe('Remote MCP transport (e2e)', () => {
     );
   });
 
+  it('matches the rest api for the shelf presence of an app', async () => {
+    const appId = await fixtureAppId();
+
+    const [viaMcp, viaRest] = await Promise.all([
+      callTool('shelf_presence', { appId }),
+      request(app.getHttpServer())
+        .get(`/apps/${appId}/competitors/shelf-presence`)
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(200),
+    ]);
+
+    expect(viaMcp?.isError).toBeUndefined();
+    expect(JSON.parse(viaMcp?.content?.[0].text ?? 'null')).toEqual(
+      viaRest.body,
+    );
+  });
+
   it('matches the rest api for the rankings comparison', async () => {
     const appId = await fixtureAppId();
 

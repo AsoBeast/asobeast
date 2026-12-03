@@ -5,6 +5,14 @@ import {
 } from '@asobeast/shared';
 import { Prisma, Store } from '@prisma/client';
 
+export interface ShelfItem {
+  storeAppId: string;
+}
+
+export interface NormalizedShelf {
+  items: ShelfItem[];
+}
+
 export interface NormalizedApp {
   store: Store;
   storeAppId: string;
@@ -23,6 +31,7 @@ export interface NormalizedApp {
   version?: string;
   releasedAt?: Date;
   storeUpdatedAt?: Date;
+  similarShelf?: NormalizedShelf;
   raw: Prisma.InputJsonValue;
   searchable: boolean;
 }
