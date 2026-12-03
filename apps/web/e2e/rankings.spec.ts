@@ -472,22 +472,27 @@ test("a long competitor name stays inside the popover", async ({
   expect(line.x + line.width).toBeLessThanOrEqual(popover.x + popover.width);
 });
 
-test("the by day view hides the competitor toggle and keeps the choice", async ({
-  page,
-}) => {
-  await page.goto("/apps/app-1/rankings?competitorReleases=true");
-  await expect(competitorReleases(page)).toBeVisible();
-  const views = page.getByRole("tablist", { name: "Positions view" });
-  await (await hydrated(views.getByRole("tab", { name: "By day" }))).click();
+for (const view of [
+  { name: "By day", url: /view=days/ },
+  { name: "Compare", url: /view=compare/ },
+]) {
+  test(`the ${view.name} view hides the competitor toggle and keeps the choice`, async ({
+    page,
+  }) => {
+    await page.goto("/apps/app-1/rankings?competitorReleases=true");
+    await expect(competitorReleases(page)).toBeVisible();
+    const views = page.getByRole("tablist", { name: "Positions view" });
+    await (await hydrated(views.getByRole("tab", { name: view.name }))).click();
 
-  await expect(page).toHaveURL(/view=days/);
-  await expect(competitorReleases(page)).toHaveCount(0);
-  await views.getByRole("tab", { name: "Chart" }).click();
-  await expect(competitorReleases(page)).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-});
+    await expect(page).toHaveURL(view.url);
+    await expect(competitorReleases(page)).toHaveCount(0);
+    await views.getByRole("tab", { name: "Chart" }).click();
+    await expect(competitorReleases(page)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+}
 
 test("has no competitor toggle without competitors", async ({ page }) => {
   await page.goto("/apps/app-2/rankings?competitorReleases=true");
