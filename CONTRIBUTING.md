@@ -94,7 +94,7 @@ Every fix must include a test that fails before the correction and passes afterw
 
 ### Coverage floors
 
-`pnpm test:cov` measures coverage in `apps/api`, `apps/web`, `apps/mcp`, `packages/shared` and `packages/mcp-tools`, and fails when it drops below the floor a package configures; `apps/mcp` and `packages/mcp-tools` report without a floor. Treat those numbers as a ratchet rather than a target.
+`pnpm test:cov` measures coverage in `apps/api`, `apps/web`, `apps/mcp`, `packages/shared`, `packages/mcp-tools` and `packages/messages`, and fails when it drops below the floor a package configures; `apps/mcp`, `packages/mcp-tools` and `packages/messages` report without a floor. Treat those numbers as a ratchet rather than a target.
 
 - A floor is the coverage that was measured when it was set, minus a point of tolerance, and two points for branches. It is not an aspiration, and writing tests to reach a round number is not the goal.
 - Raising a floor belongs in the pull request that raised the coverage. Do it in the same change, or the next contributor inherits the old number and the gain is given back.

@@ -4,6 +4,7 @@ import {
   type AlertEventItem,
   type GranularAlertPayload,
 } from '@asobeast/shared';
+import type { Translate } from '../i18n/translator';
 import { sentenceOf } from './report/report-sentences';
 
 export interface FeedRow {
@@ -54,6 +55,7 @@ function buildItem(
   row: FeedRow,
   payload: GranularAlertPayload,
   primaryAppId: string | null,
+  translate?: Translate<'alerts'>,
 ): AlertEventItem | null {
   if (!isAlertFeedEvent(payload.event)) return null;
   const app = 'app' in payload ? payload.app : null;
@@ -61,7 +63,7 @@ function buildItem(
     id: row.id,
     event: payload.event,
     occurredAt: row.createdAt.toISOString(),
-    sentence: sentenceOf(payload, false).text,
+    sentence: sentenceOf(payload, false, translate).text,
     appId: row.appId ?? app?.id ?? null,
     appName: app?.name ?? null,
     iconUrl: app?.iconUrl ?? null,
@@ -75,11 +77,12 @@ function buildItem(
 export function toAlertEventItem(
   row: FeedRow,
   primaryAppId: string | null,
+  translate?: Translate<'alerts'>,
 ): AlertEventItem | null {
   const payload = feedPayload(row);
   if (!payload) return null;
   try {
-    return buildItem(row, payload, primaryAppId);
+    return buildItem(row, payload, primaryAppId, translate);
   } catch {
     return null;
   }

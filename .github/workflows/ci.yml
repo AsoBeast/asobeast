@@ -42,7 +42,7 @@ jobs:
       - name: Summarize coverage
         if: always()
         run: |
-          for report in apps/api/coverage apps/web/coverage apps/mcp/coverage packages/shared/coverage packages/mcp-tools/coverage; do
+          for report in apps/api/coverage apps/web/coverage apps/mcp/coverage packages/shared/coverage packages/mcp-tools/coverage packages/messages/coverage; do
             summary="${report}/coverage-summary.json"
             test -f "${summary}" || continue
             echo "### ${report}" >> "$GITHUB_STEP_SUMMARY"

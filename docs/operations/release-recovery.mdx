@@ -61,7 +61,7 @@ pnpm check:rate-classes && pnpm check:compose-limits && pnpm check:env-documente
 pnpm check:image-defaults && pnpm check:release-versions && pnpm docs:mcp-tools:check
 ```
 
-Then bump the version everywhere Release Please would have. Nine files move together, and `.release-please-manifest.json` must agree with them or `verify-release-state.sh` fails the next Release run. `pnpm check:release-versions` reports any that were missed:
+Then bump the version everywhere Release Please would have. Ten files move together, and `.release-please-manifest.json` must agree with them or `verify-release-state.sh` fails the next Release run. `pnpm check:release-versions` reports any that were missed:
 
 | File | Why |
 | --- | --- |
@@ -71,6 +71,7 @@ Then bump the version everywhere Release Please would have. Nine files move toge
 | `apps/mcp/package.json` | Reported to MCP clients in the server manifest |
 | `packages/shared/package.json` | Contract package version |
 | `packages/mcp-tools/package.json` | Tool catalog package version |
+| `packages/messages/package.json` | Message catalog package version |
 | `docs/api-reference/openapi.json` | `info.version` in the captured document, which the drift check compares against the running API |
 | `docker-compose.pull.yml` | The `ASOBEAST_IMAGE_TAG` default an installation runs when it sets no tag |
 | `server.json` | The version the official MCP Registry lists for the hosted endpoint |

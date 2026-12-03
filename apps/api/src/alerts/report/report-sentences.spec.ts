@@ -15,6 +15,7 @@ import {
   chartMilestone,
 } from '../chart-events.fixture';
 import { firstRanking, milestone, overtake } from '../rank-events.fixture';
+import { Translator } from '../../i18n/translator';
 import {
   appDelisted,
   appUnlistedMarket,
@@ -138,6 +139,15 @@ describe('sentenceOf', () => {
     expect(withFlags(milestone({ from: null, fromResultCount: 0 })).text).toBe(
       'My App entered the top 10 for "habit tracker" in 🇺🇸 US: nothing listed → #8',
     );
+  });
+
+  it('says a first ranking in the language it is given', () => {
+    const translate = new Translator().bind('en-XA', 'alerts');
+
+    expect(sentenceOf(firstRanking(), false, translate)).toEqual({
+      emoji: '✨',
+      text: '[My App ráñkš fór "habit tracker" in US fór ţhé fíršţ ţímé, áţ #37]',
+    });
   });
 
   it('says a first ranking and an overtake', () => {

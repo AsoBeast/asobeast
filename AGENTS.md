@@ -80,7 +80,7 @@ This file holds what applies everywhere. The detailed rules live in `.claude/rul
 - **apps/api:** NestJS, Prisma with PostgreSQL 18, BullMQ with Redis 8, Jest and Supertest.
 - **apps/web:** Next.js App Router with Tailwind, talking to the API over HTTP; Vitest and Playwright.
 - **apps/mcp:** stdio MCP server built with tsup, tested with Vitest. Both MCP surfaces run `@modelcontextprotocol/server@2.4.0` and serve protocol `2026-07-28` alongside the 2025 revisions.
-- **packages/shared** (`@asobeast/shared`, tsup cjs, esm and dts), **packages/mcp-tools** (`@asobeast/mcp-tools`), **packages/typescript-config**.
+- **packages/shared** (`@asobeast/shared`, tsup cjs, esm and dts), **packages/mcp-tools** (`@asobeast/mcp-tools`), **packages/messages** (`@asobeast/messages`), **packages/typescript-config**.
 - Scraping: `@perttu/app-store-scraper` and `@mradex77/google-play-scraper`, both behind the `StoreProvider` interface.
 - Screenshot text: `tesseract.js` 7 with bundled `@tesseract.js-data/*` models and `sharp`, behind the `OcrEngine` interface.
 - Docker Compose for development services and self hosting.
@@ -96,6 +96,7 @@ apps/web/e2e/        Playwright specs and mock-api.mts, a typed mock API on port
 apps/mcp/src/        stdio MCP server; tools/ registers the shared catalog
 packages/shared/     contract types, Store union, URL parser, constants, setup contract
 packages/mcp-tools/  the one MCP tool catalog both transports register
+packages/messages/   message catalogs the API words its prose from, one folder per locale
 docs/                Mintlify site published at docs.asobeast.com
 docker-compose*.yml  dev services, the built stack, the published image stack, the tunnel and Portainer overlays
 ```
@@ -137,7 +138,7 @@ pnpm format:check               # prettier; the pre-commit hook formats staged f
 - `1.x` takes normal feature work: a `feat` bumps the minor, a `fix` the patch.
 - Every `fix` includes a regression test written from the reported symptom, observed failing for that reason before the fix: a unit spec for logic, API e2e for a contract or guard, Playwright for a user visible flow.
 - Every release a person notices gets a plain language entry in `apps/web/src/lib/whats-new/` (no code, paths, variables, issue numbers or internal names; `release-notes.test.ts` enforces it). A `feat` the interface shows adds its line under the next version in the same pull request; an entry newer than the running version stays hidden until Release Please bumps it, and the release pull request corrects its date. `CHANGELOG.md` stays the technical record.
-- Release Please owns tags, versions and `CHANGELOG.md`; never cut a release by hand while the pipeline is healthy. A forced manual release bumps the six manifests and `.release-please-manifest.json` together and pushes the matching `v` tag; `.github/scripts/verify-release-state.sh` fails the Release workflow otherwise (`docs/operations/release-recovery.mdx`).
+- Release Please owns tags, versions and `CHANGELOG.md`; never cut a release by hand while the pipeline is healthy. A forced manual release bumps the seven manifests and `.release-please-manifest.json` together and pushes the matching `v` tag; `.github/scripts/verify-release-state.sh` fails the Release workflow otherwise (`docs/operations/release-recovery.mdx`).
 - The upgrade and backup drills start from `UPGRADE_FROM_TAG` (`v1.0.0`), so every drill applies each migration added since the first release; CI skips the drill steps when the baseline is the commit under test.
 
 ## Coding conventions

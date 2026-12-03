@@ -80,5 +80,6 @@ Every request and response shape the frontend consumes is defined in `@asobeast/
 | `apps/web` | Types every fetch call with the shared contracts |
 | `apps/mcp` | A consumer like the web app, over HTTP only |
 | `@asobeast/mcp-tools` | The one tool catalog both MCP surfaces register |
+| `@asobeast/messages` | The sentences the API writes for people, one catalog per language |
 
 Prisma generated types never cross the `apps/api` boundary, so the web app and the MCP server stay independent of the database. `@asobeast/shared` is compiled with tsup to CommonJS, ESM and type declarations, because the NestJS CommonJS build cannot consume a just in time TypeScript package cleanly.

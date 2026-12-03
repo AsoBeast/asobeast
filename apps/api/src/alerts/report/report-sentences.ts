@@ -1,6 +1,7 @@
 import {
   ACTION_RULE_TITLES,
   CHANGE_FIELD_LABELS,
+  DEFAULT_LOCALE,
   SERP_DEPTH,
   formatUtcDateRange,
   isRanked,
@@ -15,6 +16,7 @@ import {
   type RankOvertakenPayload,
   type SerpEntrantPayload,
 } from '@asobeast/shared';
+import { type Translate, Translator } from '../../i18n/translator';
 import {
   PRIORITY_WORDS,
   milestonePhrase,
@@ -31,6 +33,8 @@ import { reviewSpikeSentence } from './report-review-spike';
 import { storefrontLabel } from './storefront';
 
 export { plural };
+
+const englishAlerts = new Translator().bind(DEFAULT_LOCALE, 'alerts');
 
 export type GranularPayload = Exclude<AlertPayload, AlertBatchPayload>;
 
@@ -171,6 +175,7 @@ export function foldedMilestoneSentence(
 export function sentenceOf(
   payload: GranularPayload,
   withFlag: boolean,
+  translate: Translate<'alerts'> = englishAlerts,
 ): Sentence {
   switch (payload.event) {
     case 'rank.dropped':
@@ -188,7 +193,11 @@ export function sentenceOf(
     case 'rank.first':
       return {
         emoji: '✨',
-        text: `${appName(payload.app.name)} ranks for ${keywordIn(payload.keyword, withFlag)} for the first time, at ${rankWord(payload.position, payload.depth)}`,
+        text: translate('rankFirst', {
+          app: appName(payload.app.name),
+          keyword: keywordIn(payload.keyword, withFlag),
+          rank: rankWord(payload.position, payload.depth),
+        }),
       };
     case 'rank.overtaken':
       return { emoji: '⚔️', text: overtakeSentence(payload, withFlag) };

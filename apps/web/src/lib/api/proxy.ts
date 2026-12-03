@@ -22,6 +22,7 @@ const RETURNED_HEADERS = [
   "allow",
   "cache-control",
   "content-disposition",
+  "content-language",
   "location",
   "x-robots-tag",
   "x-accel-buffering",

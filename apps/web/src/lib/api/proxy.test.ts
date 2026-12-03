@@ -306,6 +306,7 @@ describe("proxyToApi", () => {
   it.each([
     ["allow", "POST", 405],
     ["www-authenticate", 'Bearer realm="asobeast"', 401],
+    ["content-language", "en-XA", 200],
   ])(
     "returns the %s header the api answered with",
     async (name, value, status) => {
