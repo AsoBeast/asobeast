@@ -4,7 +4,9 @@ import {
   assertStorefront,
   ChangeEventItem,
   ChangeField,
+  ChangeOwner,
   ChangeTimeline,
+  ChangeTimelineFilter,
 } from '@asobeast/shared';
 import { AlertsDispatcher } from '../alerts/alerts.dispatcher';
 import { PrismaService } from '../prisma/prisma.service';
@@ -103,6 +105,21 @@ const toChangeEventItem = (event: EventRow): ChangeEventItem => {
   };
 };
 
+const ownedBy = (
+  app: { id: string; competitors: ReadonlyArray<{ id: string }> },
+  owner: ChangeOwner,
+): string[] => {
+  const competitors = app.competitors.map((competitor) => competitor.id);
+  switch (owner) {
+    case 'yours':
+      return [app.id];
+    case 'competitors':
+      return competitors;
+    case 'all':
+      return [app.id, ...competitors];
+  }
+};
+
 const listingKey = (event: EventRow): string =>
   `${event.appId}:${event.country ?? ''}`;
 
@@ -118,17 +135,15 @@ export class ChangesService {
     appId: string,
     days: number,
     country?: string,
+    { owner = 'all', fields = [] }: ChangeTimelineFilter = {},
   ): Promise<ChangeTimeline> {
     const { app, market } = await this.marketOf(appId, country);
-    const appIds = [
-      app.id,
-      ...app.competitors.map((competitor) => competitor.id),
-    ];
     const cutoff = new Date(Date.now() - days * DAY_MS);
 
     const events = await this.prisma.changeEvent.findMany({
       where: {
-        appId: { in: appIds },
+        appId: { in: ownedBy(app, owner) },
+        ...(fields.length > 0 ? { field: { in: fields } } : {}),
         ...eventsOfMarket(app.country, market),
         capturedAt: { gte: cutoff },
       },

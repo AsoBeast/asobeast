@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
-import { UnknownStorefrontError } from '@asobeast/shared';
+import { ChangeTimelineFilter, UnknownStorefrontError } from '@asobeast/shared';
 import { AlertsDispatcher } from '../alerts/alerts.dispatcher';
 import { PrismaService } from '../prisma/prisma.service';
 import { IconImageSource } from '../store-providers/icon-image.source';
@@ -308,6 +308,47 @@ describe('ChangesService', () => {
         where: { country: string | null };
       };
       expect(args.where.country).toBeNull();
+    });
+
+    const timelineWhere = async (filter?: ChangeTimelineFilter) => {
+      findFirst.mockResolvedValue(primary);
+      findMany.mockResolvedValue([]);
+
+      await service.timeline('app_1', 90, undefined, filter);
+
+      return (findMany.mock.calls[0][0] as { where: Record<string, unknown> })
+        .where;
+    };
+
+    it('reads only the own listing for owner yours', async () => {
+      const where = await timelineWhere({ owner: 'yours' });
+
+      expect(where.appId).toEqual({ in: ['app_1'] });
+    });
+
+    it('reads only the competitors for owner competitors', async () => {
+      const where = await timelineWhere({ owner: 'competitors' });
+
+      expect(where.appId).toEqual({ in: ['comp_1'] });
+    });
+
+    it('reads only the fields asked for', async () => {
+      const where = await timelineWhere({ fields: ['version'] });
+
+      expect(where.field).toEqual({ in: ['version'] });
+    });
+
+    it('reads every app and field without a filter', async () => {
+      const where = await timelineWhere();
+
+      expect(where.appId).toEqual({ in: ['app_1', 'comp_1'] });
+      expect(where).not.toHaveProperty('field');
+    });
+
+    it('reads every field for an empty list of fields', async () => {
+      const where = await timelineWhere({ fields: [] });
+
+      expect(where).not.toHaveProperty('field');
     });
 
     it('names the market of each event', async () => {
