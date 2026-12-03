@@ -111,7 +111,7 @@ export function chartMarks(
   return {
     today,
     plotted,
-    marks: marks.filter(({ date }) => date !== today && plotted.has(date)),
+    marks: marks.filter(({ date }) => plotted.has(date)),
     annotations: annotationLines(annotations, [...plotted], today),
   };
 }

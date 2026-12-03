@@ -505,6 +505,37 @@ test("has no competitor toggle without competitors", async ({ page }) => {
   await expect(competitorReleases(page)).toHaveCount(0);
 });
 
+const changeEvent = (daysAgo: number, fields: object) => ({
+  id: `change-${daysAgo}`,
+  appId: "app-1",
+  appName: "Focus Timer",
+  isCompetitor: false,
+  capturedAt: utcTimestampDaysAgo(daysAgo),
+  ...fields,
+});
+
+test("marks the releases of today", async ({ page }) => {
+  const release = { field: "version", before: "3.1", after: "3.2" };
+  await page.route(/owner=(yours|competitors)/, (route) => {
+    const isCompetitor = route.request().url().includes("owner=competitors");
+    return route.fulfill({
+      json: { events: [changeEvent(0, { ...release, isCompetitor })] },
+    });
+  });
+  await page.goto("/apps/app-1/rankings?competitorReleases=true");
+
+  await expect(chartMark(page, "release")).toHaveCount(1);
+  await expect(chartMark(page, "competitorRelease")).toHaveCount(1);
+  await expect(markKey(page).getByRole("listitem")).toHaveText([
+    "Release",
+    "Competitor release",
+  ]);
+  const frame = await rankingChart(page).boundingBox();
+  const mark = await chartMark(page, "release").boundingBox();
+  if (!frame || !mark) throw new Error("The mark is not visible");
+  expect(mark.x + mark.width).toBeLessThanOrEqual(frame.x + frame.width);
+});
+
 test("marks the first day of the range and no release seen before it", async ({
   page,
 }) => {
@@ -523,14 +554,7 @@ test("marks the first day of the range and no release seen before it", async ({
       json: {
         events: timeline
           .filter(({ daysAgo }) => daysAgo < days)
-          .map(({ daysAgo, ...event }) => ({
-            id: `change-${daysAgo}`,
-            appId: "app-1",
-            appName: "Focus Timer",
-            isCompetitor: false,
-            capturedAt: utcTimestampDaysAgo(daysAgo),
-            ...event,
-          })),
+          .map(({ daysAgo, ...event }) => changeEvent(daysAgo, event)),
       },
     });
   });
