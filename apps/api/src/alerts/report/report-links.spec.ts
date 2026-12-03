@@ -32,13 +32,20 @@ describe('reportLinks', () => {
     ['changes', '/apps/a/changes'],
     ['ratingDrops', '/apps/a/reviews'],
     ['reviewSpikes', '/apps/a/reviews'],
-    ['funnelSpikes', '/apps/a'],
     ['actions', '/apps/a/actions'],
   ] as const)('sends the %s group to %s', (kind, path) => {
     expect(reportLinks(ORIGIN).group('a', kind, 32)).toEqual({
       href: `${ORIGIN}${path}`,
       label: 'See all 32 in AsoBeast',
     });
+  });
+
+  it('lists the funnel spikes of the app on the alerts page', () => {
+    expect(reportLinks(ORIGIN).funnelSpikes('a', 3)).toEqual({
+      href: `${ORIGIN}/alerts?app=a&type=funnel.browse_spike,funnel.install_spike,funnel.new_market`,
+      label: 'See all 3 in AsoBeast',
+    });
+    expect(reportLinks(null).funnelSpikes('a', 3)).toBeNull();
   });
 
   it('filters the reviews page to the one score the group holds', () => {

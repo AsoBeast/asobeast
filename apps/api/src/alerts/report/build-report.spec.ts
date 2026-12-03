@@ -467,7 +467,10 @@ describe('buildReport with store funnel spikes', () => {
         title: 'Store funnel spikes',
         tone: 'up',
         total: 1,
-        link: { href: `${ORIGIN}/apps/a`, label: 'See all 1 in AsoBeast' },
+        link: {
+          href: `${ORIGIN}/alerts?app=a&type=funnel.browse_spike,funnel.install_spike,funnel.new_market`,
+          label: 'See all 1 in AsoBeast',
+        },
         rows: [
           {
             kind: 'text',

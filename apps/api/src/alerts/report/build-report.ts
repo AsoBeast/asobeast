@@ -203,6 +203,9 @@ function groupLink(
     return links.charts(section.chartMoves?.[0]?.chart ?? null, total);
   }
   if (kind === 'availability') return null;
+  if (kind === 'funnelSpikes') {
+    return links.funnelSpikes(section.app.id, total);
+  }
   return links.group(
     section.app.id,
     kind,
