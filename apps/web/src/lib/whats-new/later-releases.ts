@@ -33,6 +33,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "The store funnel and the rankings chart mark the days when far more people than usual found your app or chose to get it.",
       },
       {
+        kind: "new",
+        title: "Know when the store features you",
+        text: "With a connected store console, AsoBeast can tell you when far more people than usual find or install your app, and in which countries.",
+      },
+      {
         kind: "improved",
         title: "Separate marks for price changes and releases",
         text: "Price changes now appear separately from new versions on the activity timeline.",
