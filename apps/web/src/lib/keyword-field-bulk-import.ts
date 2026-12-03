@@ -1,7 +1,9 @@
-import type {
-  KeywordFieldBulkImportResult,
-  StoreConnectionApp,
+import {
+  KEYWORD_FIELD_IMPORT_MAX_APPS,
+  type KeywordFieldBulkImportResult,
+  type StoreConnectionApp,
 } from "@asobeast/shared";
+import { pluralize } from "@/lib/format";
 
 export interface KeywordFieldImportChoices {
   importable: StoreConnectionApp[];
@@ -17,11 +19,22 @@ export function keywordFieldImportChoices(
   };
 }
 
-const appCount = (count: number): string =>
-  `${count} ${count === 1 ? "app" : "apps"}`;
+export function keywordFieldImportSelectAll(
+  importable: StoreConnectionApp[],
+): string[] {
+  return importable
+    .slice(0, KEYWORD_FIELD_IMPORT_MAX_APPS)
+    .map(({ appId }) => appId);
+}
+
+export function bulkImportSelectAllLabel(count: number): string {
+  return count > KEYWORD_FIELD_IMPORT_MAX_APPS
+    ? `Select the first ${KEYWORD_FIELD_IMPORT_MAX_APPS} (of ${count})`
+    : `Select all (${count})`;
+}
 
 export function bulkImportSubmitLabel(count: number): string {
-  return count === 0 ? "Import" : `Import ${appCount(count)}`;
+  return count === 0 ? "Import" : `Import ${pluralize(count, "app")}`;
 }
 
 export function bulkImportSummary(
@@ -33,10 +46,10 @@ export function bulkImportSummary(
   const refused = result.skipped.length - following;
   const parts = [
     result.started.length > 0
-      ? `Importing the keyword fields of ${appCount(result.started.length)}`
+      ? `Importing the keyword fields of ${pluralize(result.started.length, "app")}`
       : "No new import started",
-    following > 0 ? `${appCount(following)} already imported` : null,
-    refused > 0 ? `${appCount(refused)} no longer eligible` : null,
+    following > 0 ? `${pluralize(following, "app")} already importing` : null,
+    refused > 0 ? `${pluralize(refused, "app")} no longer eligible` : null,
   ].filter((part): part is string => part !== null);
   return parts.join(", ");
 }

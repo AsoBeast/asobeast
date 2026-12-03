@@ -681,6 +681,7 @@ test("the owner picks the apps whose keyword fields follow app store connect", a
   await dialog.getByRole("button", { name: "Import 1 app" }).click();
   expect((await sent).postDataJSON()).toEqual({ appIds: ["app-1"] });
   await expect(dialog).toBeHidden();
+  await expect(page.getByText("Queued · keyword fields")).toBeVisible();
   await expect(
     page.getByText("Importing the keyword fields of 1 app"),
   ).toBeVisible();
@@ -714,4 +715,66 @@ test("select all chooses every app that does not import yet", async ({
   await expect(
     dialog.getByRole("button", { name: "Import", exact: true }),
   ).toHaveAttribute("aria-disabled", "true");
+});
+
+test("the import dialog says so when no App Store app exists yet", async ({
+  page,
+}) => {
+  await seed(page.context(), STORE_CONNECTION_COOKIE, "noApps");
+  await page.goto("/integrations#store-connections");
+
+  const dialog = await openImportDialog(page);
+  await expect(
+    dialog.getByText(
+      "No App Store app to import yet. Add an App Store app first.",
+    ),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText("Every App Store app already imports its keyword fields."),
+  ).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Import", exact: true }),
+  ).toHaveAttribute("aria-disabled", "true");
+});
+
+test("the import dialog stays open with the reason when the connection refuses it", async ({
+  page,
+}) => {
+  await seed(page.context(), STORE_CONNECTION_COOKIE, "active");
+  await page.goto("/integrations#store-connections");
+
+  const dialog = await openImportDialog(page);
+  await dialog.getByRole("checkbox", { name: "Focus Timer" }).click();
+  await seed(page.context(), STORE_CONNECTION_COOKIE, "rejected");
+  await dialog.getByRole("button", { name: "Import 1 app" }).click();
+
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Importing the keyword fields needs an active App Store Connect connection. Connect or verify the key in Integrations first.",
+  );
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("checkbox", { name: "Focus Timer" }),
+  ).toBeChecked();
+});
+
+test("a double click on import sends one request", async ({ page }) => {
+  await seed(page.context(), STORE_CONNECTION_COOKIE, "active");
+  await page.goto("/integrations#store-connections");
+
+  const dialog = await openImportDialog(page);
+  await dialog.getByRole("checkbox", { name: "Focus Timer" }).click();
+  let posts = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      request
+        .url()
+        .endsWith("/store-connections/APP_STORE/keyword-fields/import")
+    ) {
+      posts += 1;
+    }
+  });
+  await dialog.getByRole("button", { name: "Import 1 app" }).dblclick();
+  await expect(dialog).toBeHidden();
+  expect(posts).toBe(1);
 });

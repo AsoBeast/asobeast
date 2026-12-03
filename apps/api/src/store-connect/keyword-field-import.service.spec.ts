@@ -10,11 +10,17 @@ import type { StoreReportQueue } from './store-report-queue';
 
 type Follow = (appId: string) => Promise<StoreImportFollow>;
 
-const build = (follow: Follow, enqueue = jest.fn().mockResolvedValue(true)) => {
+const build = (
+  follow: Follow,
+  enqueue = jest.fn().mockResolvedValue(true),
+  requireImportConnection = jest.fn().mockResolvedValue(undefined),
+) => {
   const stopImport = jest.fn().mockResolvedValue(undefined);
+  const followMock = jest.fn(follow);
   const localizations = {
-    follow: jest.fn(follow),
+    follow: followMock,
     stopImport,
+    requireImportConnection,
   } as unknown as AppLocalizationsService;
   const reports = { enqueue } as unknown as StoreReportQueue;
   const workspace = {
@@ -24,6 +30,7 @@ const build = (follow: Follow, enqueue = jest.fn().mockResolvedValue(true)) => {
     service: new KeywordFieldImportService(localizations, reports, workspace),
     stopImport,
     enqueue,
+    follow: followMock,
   };
 };
 
@@ -53,6 +60,21 @@ describe('KeywordFieldImportService.startMany', () => {
         { appId: 'gone', reason: 'notEligible' },
       ],
     });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('refuses up front and follows nothing when no active connection exists', async () => {
+    const { service, follow, stopImport, enqueue } = build(
+      () => Promise.resolve('started'),
+      undefined,
+      jest.fn().mockRejectedValue(new ConflictException(STORE_IMPORT_NEEDED)),
+    );
+
+    await expect(service.startMany(['a', 'b'])).rejects.toThrow(
+      STORE_IMPORT_NEEDED,
+    );
+    expect(follow).not.toHaveBeenCalled();
+    expect(stopImport).not.toHaveBeenCalled();
     expect(enqueue).not.toHaveBeenCalled();
   });
 

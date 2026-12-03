@@ -42,7 +42,7 @@ export class StoreConnectionsController {
   @ApiOperation({
     summary: 'The store consoles this workspace has connected',
     description:
-      'Every connected store console key with its status, the access its report requests were granted, and each primary app of that store with its report state and the first and last day of stored funnel rows. Never returns key material. available is false when the instance has no STORE_CONNECT_ENCRYPTION_KEY.',
+      'Every connected store console key with its status, the access its report requests were granted, and each primary app of that store with its report state and the first and last day of stored funnel rows. Each App Store app also carries followsKeywordFields, true when its keyword fields are imported from App Store Connect. Never returns key material. available is false when the instance has no STORE_CONNECT_ENCRYPTION_KEY.',
   })
   state(): Promise<StoreConnectionState> {
     return this.connections.state();

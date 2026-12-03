@@ -34,14 +34,19 @@ const activeAppStoreConnection = (prisma: PrismaService) =>
     select: { id: true },
   });
 
+export const importConnected = async (
+  prisma: PrismaService,
+  box: SecretBox | null,
+): Promise<boolean> =>
+  box !== null && (await activeAppStoreConnection(prisma)) !== null;
+
 export const importStateOf = async (
   prisma: PrismaService,
   box: SecretBox | null,
   appId: string,
 ): Promise<StoreImportState> => {
   const sync = await fieldSyncOf(prisma, appId);
-  const connected =
-    box !== null && (await activeAppStoreConnection(prisma)) !== null;
+  const connected = await importConnected(prisma, box);
   if (!connected) return sync ? 'paused' : 'unavailable';
   return sync ? 'following' : 'available';
 };

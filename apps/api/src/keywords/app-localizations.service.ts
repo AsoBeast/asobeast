@@ -14,11 +14,13 @@ import {
 import { type SecretBox } from '../common/crypto/secret-box';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
+import { isUniqueViolation } from '../prisma/unique-violation';
 import { recordAppLocalizations } from './app-localization-records';
 import { toAppLocalizationItems } from './app-localizations';
 import { loadAppMarkets } from './app-markets';
 import {
   fieldSyncOf,
+  importConnected,
   importStateOf,
   refuseManagedField,
   STORE_IMPORT_FOLLOWING,
@@ -86,25 +88,29 @@ export class AppLocalizationsService {
     return this.followApp(await ensureLocalizedFieldApp(this.prisma, appId));
   }
 
+  async requireImportConnection(): Promise<void> {
+    if (!(await importConnected(this.prisma, this.box))) {
+      throw new ConflictException(STORE_IMPORT_NEEDED);
+    }
+  }
+
   private async followApp(app: KeywordApp): Promise<StoreImportFollow> {
     const state = await importStateOf(this.prisma, this.box, app.id);
     if (state === 'following') return 'following';
     if (state !== 'available') {
       throw new ConflictException(STORE_IMPORT_NEEDED);
     }
-    await this.prisma.keywordFieldSync.upsert({
-      where: {
-        appId_workspaceId: {
+    try {
+      await this.prisma.keywordFieldSync.create({
+        data: {
           appId: app.id,
           workspaceId: this.workspace.require('a keyword field import'),
         },
-      },
-      create: {
-        appId: app.id,
-        workspaceId: this.workspace.require('a keyword field import'),
-      },
-      update: {},
-    });
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) return 'following';
+      throw error;
+    }
     return 'started';
   }
 

@@ -129,8 +129,14 @@ export const STORE_CONNECTION_LONG_NAME: StoreConnectionItem = {
   ],
 };
 
+export const STORE_CONNECTION_NO_APPS: StoreConnectionItem = {
+  ...STORE_CONNECTION_ACTIVE,
+  apps: [],
+};
+
 const CONNECTIONS: Record<string, StoreConnectionItem> = {
   longName: STORE_CONNECTION_LONG_NAME,
+  noApps: STORE_CONNECTION_NO_APPS,
   active: STORE_CONNECTION_ACTIVE,
   rejected: STORE_CONNECTION_REJECTED,
   agreement: STORE_CONNECTION_AGREEMENT,

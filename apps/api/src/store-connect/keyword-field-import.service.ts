@@ -38,6 +38,7 @@ export class KeywordFieldImportService {
   async startMany(appIds: string[]): Promise<KeywordFieldBulkImportResult> {
     const started: string[] = [];
     const skipped: KeywordFieldBulkImportSkipped[] = [];
+    await this.localizations.requireImportConnection();
     for (const appId of appIds) {
       try {
         const outcome = await this.localizations.follow(appId);
