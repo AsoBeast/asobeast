@@ -393,6 +393,17 @@ describe('CompetitorsController shelf presence (e2e)', () => {
     });
     await seedRead('222', D0, 2);
     await seedShelfRow('222', D0, 1);
+    await prisma.shelfEntry.delete({
+      where: {
+        store_hostStoreAppId_country_date_position: {
+          store: Store.APP_STORE,
+          hostStoreAppId: '222',
+          country: 'us',
+          date: at(D0, '00:00:00.000Z'),
+          position: 1,
+        },
+      },
+    });
     await prisma.shelfRead.update({
       where: {
         store_hostStoreAppId_country_date: {
