@@ -26,6 +26,7 @@ This file holds what applies everywhere. The detailed rules live in `.claude/rul
 - `.claude/rules/checklist.md`: domain rule 27. Read when you touch the workspace checklist.
 - `.claude/rules/store-index.md`: domain rule 28. Read when you touch the store index, a store provider's search or `SerpCapture`.
 - `.claude/rules/shelves.md`: domain rule 29. Read when you touch the You Might Also Like rows or the pages that recommend an app.
+- `.claude/rules/i18n.md`: the interface language decisions. Read when you touch the locale, a message catalog or the language of a sentence, an email or an alert.
 - `.claude/rules/mcp.md`: shared code rule 7 and domain rule 10. Read when you touch either MCP transport or the tool catalog.
 
 ### Frontend rules index
@@ -203,4 +204,5 @@ Decompose by responsibility, not by syntactic kind: the target is fewer concepts
 - No trial stamped on a workspace outside the Stripe projection, no trial offered outside `TrialOffers`, no read of `TrialClaim` outside `CrossTenantAccess`.
 - No sentence on the billing wall, the trial bar, the trust row or the FAQ outside `lib/plan-choice.ts`, `lib/order-summary.ts`, `lib/paywall-faq.ts` and `planRenewalTerms` in `@asobeast/shared`; no claim on the wall the documentation does not make; no Checkout Elements and no `payment_method_types` on a session while the instance sells through Managed Payments.
 - No route, MCP tool or web read of `StoreIndexDay` before thresholds are set, and no store search change without a `SEARCH_REVISION` bump.
+- No API prose localized from `Accept-Language` or for a token request, and no locale literal outside a message catalog or the locale module (`packages/shared/src/locale.ts`).
 - No comments inside code. DRY, KISS, clean code.
