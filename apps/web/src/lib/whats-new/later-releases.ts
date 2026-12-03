@@ -25,7 +25,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "Releases on the charts",
-        text: "The rankings and visibility charts show the day you released a new version, and can show your competitors' releases too.",
+        text: "The rankings and visibility charts mark the day AsoBeast first saw a new version of your app, and can show your competitors' releases too.",
       },
       {
         kind: "improved",
