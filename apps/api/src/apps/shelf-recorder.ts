@@ -26,6 +26,19 @@ export class ShelfRecorder {
       .toISOString()
       .slice(0, 10)}`;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${SHELF_LOCK}, hashtext(${key}))`;
+    const stored = await tx.shelfRead.findUnique({
+      where: {
+        store_hostStoreAppId_country_date: {
+          store: page.store,
+          hostStoreAppId: page.storeAppId,
+          country: page.country,
+          date,
+        },
+      },
+    });
+    if (stored && stored.capturedAt > capturedAt) {
+      return null;
+    }
     await tx.shelfEntry.deleteMany({
       where: {
         store: page.store,

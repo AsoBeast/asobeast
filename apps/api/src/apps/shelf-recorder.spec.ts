@@ -26,7 +26,7 @@ const SHELF: NormalizedShelf = {
 type Tx = {
   $executeRaw: jest.Mock;
   shelfEntry: { deleteMany: jest.Mock; createMany: jest.Mock };
-  shelfRead: { upsert: jest.Mock };
+  shelfRead: { upsert: jest.Mock; findUnique: jest.Mock };
 };
 
 const build = () => {
@@ -38,17 +38,22 @@ const build = () => {
     },
     shelfRead: {
       upsert: jest.fn().mockResolvedValue({}),
+      findUnique: jest.fn().mockResolvedValue(null),
     },
   };
   const recorder = new ShelfRecorder();
   return {
     recorder,
     tx,
-    record: (shelf: NormalizedShelf | undefined, page: ShelfPage = PAGE) =>
+    record: (
+      shelf: NormalizedShelf | undefined,
+      page: ShelfPage = PAGE,
+      capturedAt: Date = CAPTURED_AT,
+    ) =>
       recorder.record(
         tx as unknown as Prisma.TransactionClient,
         page,
-        CAPTURED_AT,
+        capturedAt,
         shelf,
       ),
   };
@@ -119,6 +124,64 @@ describe('ShelfRecorder', () => {
       { update: Record<string, unknown> },
     ];
     expect(upsert.update).toEqual({ size: 3, capturedAt: CAPTURED_AT });
+  });
+
+  it('rereads the stored read under the lock before it writes', async () => {
+    const { record, tx } = build();
+
+    await record(SHELF);
+
+    expect(tx.shelfRead.findUnique).toHaveBeenCalledWith({
+      where: {
+        store_hostStoreAppId_country_date: {
+          store: Store.APP_STORE,
+          hostStoreAppId: '1094591345',
+          country: 'us',
+          date: new Date('2026-11-06T00:00:00.000Z'),
+        },
+      },
+    });
+    const [statement] = tx.$executeRaw.mock.calls[0] as [TemplateStringsArray];
+    expect(tx.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.shelfRead.findUnique.mock.invocationCallOrder[0],
+    );
+    expect(tx.shelfRead.findUnique.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.shelfEntry.deleteMany.mock.invocationCallOrder[0],
+    );
+    expect(statement.join('?')).toContain('pg_advisory_xact_lock');
+  });
+
+  it('keeps the read a newer capture stored when an older capture follows', async () => {
+    const newer = new Date('2026-11-06T16:00:00.000Z');
+    const older = new Date('2026-11-06T08:00:00.000Z');
+    const { record, tx } = build();
+    let stored: { size: number; capturedAt: Date } | null = null;
+    tx.shelfRead.findUnique.mockImplementation(() =>
+      Promise.resolve(
+        stored === null
+          ? null
+          : {
+              store: Store.APP_STORE,
+              hostStoreAppId: '1094591345',
+              country: 'us',
+              date: new Date('2026-11-06T00:00:00.000Z'),
+              ...stored,
+            },
+      ),
+    );
+    tx.shelfRead.upsert.mockImplementation(
+      ({ create }: { create: { size: number; capturedAt: Date } }) => {
+        stored = { size: create.size, capturedAt: create.capturedAt };
+        return Promise.resolve({});
+      },
+    );
+
+    await record(SHELF, PAGE, newer);
+    await expect(record(SHELF, PAGE, older)).resolves.toBeNull();
+
+    expect(stored).toEqual({ size: 3, capturedAt: newer });
+    expect(tx.shelfEntry.deleteMany).toHaveBeenCalledTimes(1);
+    expect(tx.shelfEntry.createMany).toHaveBeenCalledTimes(1);
   });
 
   it('takes the page level advisory lock before it deletes', async () => {
