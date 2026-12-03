@@ -206,4 +206,5 @@ Decompose by responsibility, not by syntactic kind: the target is fewer concepts
 - No sentence on the billing wall, the trial bar, the trust row or the FAQ outside `lib/plan-choice.ts`, `lib/order-summary.ts`, `lib/paywall-faq.ts` and `planRenewalTerms` in `@asobeast/shared`; no claim on the wall the documentation does not make; no Checkout Elements and no `payment_method_types` on a session while the instance sells through Managed Payments.
 - No route, MCP tool or web read of `StoreIndexDay` before thresholds are set, and no store search change without a `SEARCH_REVISION` bump.
 - No API prose localized from `Accept-Language` or for a token request, and no locale literal outside a message catalog or the locale module (`packages/shared/src/locale.ts`).
+- No sentence assembled from worded fragments once it lives in a catalog, and no `#`, `number`, `date` or `time` in a catalog message.
 - No comments inside code. DRY, KISS, clean code.
