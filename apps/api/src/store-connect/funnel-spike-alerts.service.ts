@@ -14,10 +14,16 @@ import { PrismaService } from '../prisma/prisma.service';
 import { funnelSpikePayloads } from './funnel-spike-payload';
 import { startingSpikes } from './funnel-spikes';
 import { FunnelSpikesService } from './funnel-spikes.service';
-import { finalReportedThrough, finalThrough } from './store-funnel';
+import {
+  finalReportedThrough,
+  finalThrough,
+  importedThrough,
+  reportScope,
+} from './store-funnel';
 import { reporting, StoreFunnelService } from './store-funnel.service';
 
 export const SPIKE_ALERT_MAX_AGE_DAYS = 14;
+export const PLAY_FILE_WAIT_DAYS = 12;
 
 const STORY_LEAD_DAYS = 1;
 const STORY_LAG_DAYS = 3;
@@ -42,6 +48,9 @@ interface JudgedDays {
 
 const dayFrom = (date: string, offset: number): Date =>
   new Date(addUtcDays(date, offset));
+
+const laterOf = (date: string, other: string): string =>
+  date > other ? date : other;
 
 @Injectable()
 export class FunnelSpikeAlerts {
@@ -80,16 +89,40 @@ export class FunnelSpikeAlerts {
       await this.settle(request, finalThrough(today, app.store), []);
       return;
     }
-    const through = finalReportedThrough(today, lastDate, app.store);
     const unjudged = addUtcDays(toDateKey(spikesJudgedThrough), 1);
+    const from = laterOf(
+      unjudged,
+      addUtcDays(toDateKey(today), -SPIKE_ALERT_MAX_AGE_DAYS),
+    );
+    const through = await this.importedDays(
+      app,
+      laterOf(from, addUtcDays(toDateKey(today), 1 - PLAY_FILE_WAIT_DAYS)),
+      finalReportedThrough(today, lastDate, app.store),
+    );
     if (unjudged > through) return;
-    const oldest = addUtcDays(toDateKey(today), -SPIKE_ALERT_MAX_AGE_DAYS);
-    const from = unjudged > oldest ? unjudged : oldest;
     await this.settle(
       request,
       through,
       await this.alertsOf(app, { firstDate, from, through }, now),
     );
+  }
+
+  private async importedDays(
+    { id, store, country }: JudgedRequest['app'],
+    from: string,
+    through: string,
+  ): Promise<string> {
+    if (store !== 'GOOGLE_PLAY' || from > through) return through;
+    const reports = await Promise.all(
+      [undefined, country].map((scope) =>
+        this.funnel.reportedDates(
+          id,
+          new Date(from),
+          reportScope(store, scope),
+        ),
+      ),
+    );
+    return importedThrough(reports, from, through);
   }
 
   private async alertsOf(

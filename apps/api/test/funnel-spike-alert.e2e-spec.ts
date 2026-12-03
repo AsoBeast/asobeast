@@ -325,11 +325,56 @@ describe('funnel spike alerts (e2e)', () => {
       { 5: { views: 5000 } },
       { usual: { browse: 0, gets: 1 } },
     );
+    await seedDays(appId, GERMANY);
 
     await judge(Store.GOOGLE_PLAY);
 
     expect(await alerts()).toEqual([]);
     expect(await judgedThrough(appId)).toBe(dateKey(7));
+  });
+
+  it.each([
+    ['country', GERMANY, PLAY_TOTAL],
+    ['traffic', PLAY_TOTAL, GERMANY],
+  ])(
+    'judges a Google Play day once its late %s file arrives',
+    async (_, late, imported) => {
+      const appId = await reportingApp(
+        9,
+        Store.GOOGLE_PLAY,
+        'com.example.focus',
+      );
+      await seedDays(appId, imported);
+      await seedDays(appId, late, {}, { from: 9 });
+
+      await judge(Store.GOOGLE_PLAY);
+      expect(await judgedThrough(appId)).toBe(dateKey(9));
+
+      await seedDays(appId, late, { 8: { gets: 300 } }, { days: 9 });
+      await judge(Store.GOOGLE_PLAY);
+
+      expect(await payloads()).toMatchObject([
+        { event: 'funnel.install_spike', date: dateKey(8) },
+      ]);
+      expect(await judgedThrough(appId)).toBe(dateKey(7));
+    },
+  );
+
+  it('judges a Google Play day without its missing file before it gets too old', async () => {
+    const appId = await reportingApp(
+      14,
+      Store.GOOGLE_PLAY,
+      'com.example.focus',
+    );
+    await seedDays(appId, PLAY_TOTAL, {
+      12: { gets: 300 },
+      4: { gets: 300 },
+    });
+
+    await judge(Store.GOOGLE_PLAY);
+
+    expect((await payloads()).map(({ date }) => date)).toEqual([dateKey(12)]);
+    expect(await judgedThrough(appId)).toBe(dateKey(12));
   });
 
   it('reads the Google Play total from its own report and countries from theirs', async () => {
