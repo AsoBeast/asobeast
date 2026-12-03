@@ -231,13 +231,10 @@ export const appKeys = {
       params,
       ...marketKey(country),
     ] as const,
+  rankingsCompareRoot: (id: string) =>
+    [...appKeys.rankingsRoot(id), "compare"] as const,
   rankingsCompare: (id: string, days: RangeParams, country?: string) =>
-    [
-      ...appKeys.rankingsRoot(id),
-      "compare",
-      days,
-      ...marketKey(country),
-    ] as const,
+    [...appKeys.rankingsCompareRoot(id), days, ...marketKey(country)] as const,
   competitors: (id: string) => [...appKeys.detail(id), "competitors"] as const,
   discoveryRoot: (id: string) => [...appKeys.detail(id), "discovery"] as const,
   competitorSuggestions: (id: string) =>
@@ -1568,6 +1565,7 @@ export function invalidateAnnotationMutation(
   id: string,
 ): void {
   void client.invalidateQueries({ queryKey: appKeys.annotations(id) });
+  void client.invalidateQueries({ queryKey: appKeys.rankingsCompareRoot(id) });
 }
 
 function replaceRow<T extends { id: string }>(
