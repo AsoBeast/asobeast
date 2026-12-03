@@ -163,6 +163,7 @@ export * from './webhook-channel';
 export * from './auth';
 export * from './brand';
 export * from './trusted-proxy';
+export * from './locale';
 export * from './loopback';
 export * from './request-body';
 export * from './url-credentials';
