@@ -171,8 +171,8 @@ const keywordStuffing = (text: string): LintIssue[] => {
   return issues;
 };
 
-const repeatsTokens = (
-  tokens: readonly string[],
+const repeats = (
+  text: string,
   against: ReadonlySet<string>,
   rule: string,
   label: string,
@@ -180,7 +180,7 @@ const repeatsTokens = (
 ): LintIssue[] => {
   const seen = new Set<string>();
   const issues: LintIssue[] = [];
-  for (const token of tokens) {
+  for (const token of contentTokens(text)) {
     if (against.has(token) && !seen.has(token)) {
       seen.add(token);
       issues.push({
@@ -194,23 +194,14 @@ const repeatsTokens = (
   return issues;
 };
 
-const repeats = (
-  text: string,
-  against: ReadonlySet<string>,
-  rule: string,
-  label: string,
-  severity: LintSeverity = 'error',
-): LintIssue[] =>
-  repeatsTokens(contentTokens(text), against, rule, label, severity);
-
-const coveredTokenIndices = (
+const coveredPhraseIndices = (
   textTokens: readonly string[],
   tracked: readonly string[],
 ): ReadonlySet<number> => {
   const covered = new Set<number>();
   for (const keyword of tracked) {
     const kwTokens = tokenize(keyword);
-    if (kwTokens.length === 0 || kwTokens.length > textTokens.length) {
+    if (kwTokens.length < 2 || kwTokens.length > textTokens.length) {
       continue;
     }
     for (let i = 0; i <= textTokens.length - kwTokens.length; i++) {
@@ -274,16 +265,16 @@ export function lintShortDescription(
 ): LintIssue[] {
   const tracked = context.trackedKeywords ?? [];
   const textTokens = tokenize(text);
-  const coveredIndices = coveredTokenIndices(textTokens, tracked);
-  const uncoveredContentTokens = textTokens.filter(
-    (token, index) => !coveredIndices.has(index) && !isStopword(token),
-  );
+  const coveredIndices = coveredPhraseIndices(textTokens, tracked);
+  const uncoveredText = textTokens
+    .filter((_, index) => !coveredIndices.has(index))
+    .join(' ');
 
   const issues: LintIssue[] = [
     ...overLimit(text, limit),
     ...underUtilized(text, limit),
-    ...repeatsTokens(
-      uncoveredContentTokens,
+    ...repeats(
+      uncoveredText,
       toSet(context.titleWords),
       'repeats-title-word',
       'title',
@@ -293,16 +284,19 @@ export function lintShortDescription(
     ...policyTerms(text),
   ];
 
-  if (
-    text.trim().length > 0 &&
-    tracked.length > 0 &&
-    coveredIndices.size === 0
-  ) {
-    issues.push({
-      rule: 'no-tracked-keyword',
-      severity: 'warn',
-      message: 'No tracked keyword appears in the short description.',
+  if (text.trim().length > 0 && tracked.length > 0) {
+    const haystack = ` ${normalizeText(text)} `;
+    const covers = tracked.some((keyword) => {
+      const normalized = normalizeText(keyword);
+      return normalized.length > 0 && haystack.includes(` ${normalized} `);
     });
+    if (!covers) {
+      issues.push({
+        rule: 'no-tracked-keyword',
+        severity: 'warn',
+        message: 'No tracked keyword appears in the short description.',
+      });
+    }
   }
 
   return issues;

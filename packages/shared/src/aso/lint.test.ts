@@ -172,6 +172,21 @@ describe('lintShortDescription', () => {
       ]),
     ).toEqual([['repeats-title-word', 'warn', 'habit']]);
   });
+
+  it('still warns on a single tracked brand word that appears in the title', () => {
+    const brandCtx = {
+      titleWords: ['habitica', 'habit', 'tracker'],
+      trackedKeywords: ['habitica', 'habit tracker'],
+    };
+
+    const issues = lintShortDescription(
+      'Habitica helps you build daily routines, milestones and personal goals.',
+      brandCtx,
+    );
+    expect(
+      issues.map((issue) => [issue.rule, issue.severity, issue.offendingText]),
+    ).toEqual([['repeats-title-word', 'warn', 'habitica']]);
+  });
 });
 
 describe('store policy terms', () => {
