@@ -27,6 +27,18 @@ export function keywordFieldImportSelectAll(
     .map(({ appId }) => appId);
 }
 
+export function toggleKeywordFieldChoice(
+  current: string[],
+  importable: StoreConnectionApp[],
+  appId: string,
+  checked: boolean,
+): string[] {
+  const live = new Set(importable.map((app) => app.appId));
+  const kept = current.filter((entry) => entry !== appId && live.has(entry));
+  if (!checked || !live.has(appId)) return kept;
+  return kept.length < KEYWORD_FIELD_IMPORT_MAX_APPS ? [...kept, appId] : kept;
+}
+
 export function bulkImportSelectAllLabel(count: number): string {
   return count > KEYWORD_FIELD_IMPORT_MAX_APPS
     ? `Select the first ${KEYWORD_FIELD_IMPORT_MAX_APPS} (of ${count})`

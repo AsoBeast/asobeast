@@ -9,6 +9,7 @@ import {
   bulkImportSummary,
   keywordFieldImportChoices,
   keywordFieldImportSelectAll,
+  toggleKeywordFieldChoice,
 } from "./keyword-field-bulk-import";
 
 const app = (
@@ -50,6 +51,37 @@ describe("keywordFieldImportSelectAll", () => {
     expect(chosen).toHaveLength(KEYWORD_FIELD_IMPORT_MAX_APPS);
     expect(chosen[0]).toBe("app-0");
     expect(chosen.at(-1)).toBe(`app-${KEYWORD_FIELD_IMPORT_MAX_APPS - 1}`);
+  });
+});
+
+describe("toggleKeywordFieldChoice", () => {
+  const importable = [app("a", false), app("b", false)];
+
+  it("adds and removes a choice", () => {
+    expect(toggleKeywordFieldChoice([], importable, "a", true)).toEqual(["a"]);
+    expect(
+      toggleKeywordFieldChoice(["a", "b"], importable, "a", false),
+    ).toEqual(["b"]);
+  });
+
+  it("drops a choice whose app is no longer importable", () => {
+    expect(
+      toggleKeywordFieldChoice(["gone", "a"], importable, "b", true),
+    ).toEqual(["a", "b"]);
+  });
+
+  it("never holds more apps than one request takes", () => {
+    const many = Array.from(
+      { length: KEYWORD_FIELD_IMPORT_MAX_APPS + 1 },
+      (_, index) => app(`app-${index}`, false),
+    );
+    const full = keywordFieldImportSelectAll(many);
+    const last = `app-${KEYWORD_FIELD_IMPORT_MAX_APPS}`;
+
+    expect(toggleKeywordFieldChoice(full, many, last, true)).toEqual(full);
+    expect(
+      toggleKeywordFieldChoice(["gone", ...full.slice(1)], many, last, true),
+    ).toHaveLength(KEYWORD_FIELD_IMPORT_MAX_APPS);
   });
 });
 

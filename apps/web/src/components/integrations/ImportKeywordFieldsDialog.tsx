@@ -29,6 +29,7 @@ import {
   bulkImportSummary,
   keywordFieldImportChoices,
   keywordFieldImportSelectAll,
+  toggleKeywordFieldChoice,
 } from "@/lib/keyword-field-bulk-import";
 import { invalidateKeywordFieldBulkImport } from "@/lib/queries";
 import { queuedToast } from "@/lib/queued-toast";
@@ -62,6 +63,42 @@ function AppChoice({
         {app.name ?? app.appId}
       </Label>
     </li>
+  );
+}
+
+function ImportFooter({
+  pending,
+  count,
+  onCancel,
+  onImport,
+}: {
+  pending: boolean;
+  count: number;
+  onCancel: () => void;
+  onImport: () => void;
+}) {
+  const submittable = count > 0 && count <= KEYWORD_FIELD_IMPORT_MAX_APPS;
+  return (
+    <DialogFooter>
+      <Button
+        variant="outline"
+        aria-disabled={pending || undefined}
+        onClick={() => {
+          if (!pending) onCancel();
+        }}
+      >
+        Cancel
+      </Button>
+      <Button
+        aria-disabled={pending || !submittable || undefined}
+        onClick={() => {
+          if (!pending && submittable) onImport();
+        }}
+      >
+        {pending ? <Loader2 className="animate-spin" /> : null}
+        {pending ? "Importing…" : bulkImportSubmitLabel(count)}
+      </Button>
+    </DialogFooter>
   );
 }
 
@@ -101,9 +138,7 @@ export function ImportKeywordFieldsDialog({
 
   function toggle(appId: string, checked: boolean) {
     setChosen((current) =>
-      checked
-        ? [...current, appId]
-        : current.filter((entry) => entry !== appId),
+      toggleKeywordFieldChoice(current, importable, appId, checked),
     );
   }
 
@@ -198,28 +233,12 @@ export function ImportKeywordFieldsDialog({
           ) : null}
         </DialogBody>
 
-        <DialogFooter>
-          <Button
-            variant="outline"
-            aria-disabled={pending || undefined}
-            onClick={() => {
-              if (!pending) setOpen(false);
-            }}
-          >
-            Cancel
-          </Button>
-          <Button
-            aria-disabled={pending || selected.length === 0 || undefined}
-            onClick={() => {
-              if (!pending && selected.length > 0) {
-                startOnce(selected.map(({ appId }) => appId));
-              }
-            }}
-          >
-            {pending ? <Loader2 className="animate-spin" /> : null}
-            {pending ? "Importing…" : bulkImportSubmitLabel(selected.length)}
-          </Button>
-        </DialogFooter>
+        <ImportFooter
+          pending={pending}
+          count={selected.length}
+          onCancel={() => setOpen(false)}
+          onImport={() => startOnce(selected.map(({ appId }) => appId))}
+        />
       </DialogContent>
     </Dialog>
   );
