@@ -19,7 +19,11 @@ import {
   SOLO_TEAM_COOKIE,
 } from "./settings-fixtures.mts";
 import { DEEP_CHART_COOKIE, deepChartPage } from "./top-charts-fixtures.mts";
-import { CHANGES_STATE_COOKIE, changesState } from "./changes-fixtures.mts";
+import {
+  CHANGES_STATE_COOKIE,
+  changesState,
+  filteredChanges,
+} from "./changes-fixtures.mts";
 import {
   METADATA_AUDIT_COOKIE,
   metadataAuditVariant,
@@ -5064,8 +5068,13 @@ const routes: Route[] = [
   appRoute(
     /^\/apps\/([^/]+)\/changes$/,
     (dataset, query, req) =>
-      changesState(cookieValue(req, CHANGES_STATE_COOKIE)) ??
-      (isPolishListingOf(dataset, query) ? APP_1_PL_CHANGES : dataset.changes),
+      filteredChanges(
+        changesState(cookieValue(req, CHANGES_STATE_COOKIE)) ??
+          (isPolishListingOf(dataset, query)
+            ? APP_1_PL_CHANGES
+            : dataset.changes),
+        query,
+      ),
     (req) => hasCookie(req, FAIL_CHANGES_COOKIE, "1"),
   ),
   appRoute(/^\/apps\/([^/]+)\/changes\/impact$/, (dataset, _query, req) =>

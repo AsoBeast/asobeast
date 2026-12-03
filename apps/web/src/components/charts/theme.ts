@@ -127,6 +127,11 @@ export const CHANGE_MARKER_PROPS = {
   strokeDasharray: "3 3",
 } as const;
 
+export const ANNOTATION_LINE_PROPS = {
+  stroke: "var(--info)",
+  strokeDasharray: "6 3",
+} as const;
+
 export const FADE_STOPS = [
   { offset: "0%", opacity: 0.16 },
   { offset: "100%", opacity: 0 },

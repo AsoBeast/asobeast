@@ -13,6 +13,7 @@ import {
   KEYWORD_SUGGESTION_STRATEGIES,
   APP_STORE_LOCALIZATION_IDS,
   CATEGORY_COLLECTIONS,
+  CHANGE_OWNERS,
   CHART_COMPARE_WINDOWS,
   CHART_DEVICES,
   COUNTRY_PATTERN,
@@ -623,10 +624,6 @@ export const actionQueueParsers = {
 };
 
 export const actionFocusParser = parseAsString.withDefault("");
-
-export const CHANGE_OWNERS = ["all", "yours", "competitors"] as const;
-
-export type ChangeOwner = (typeof CHANGE_OWNERS)[number];
 
 export const MOVER_VIEWS = ["all", "up", "down"] as const;
 

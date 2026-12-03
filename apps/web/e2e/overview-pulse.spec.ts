@@ -95,6 +95,7 @@ test("the visibility chart compares with the range before and marks listing chan
   await expect(key.getByRole("listitem")).toHaveText([
     "Last 30 days",
     "Previous 30 days",
+    "Screenshots or icon",
     "Listing change",
   ]);
   await expect(

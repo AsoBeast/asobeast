@@ -1,4 +1,5 @@
 import type {
+  ChangeTimelineFilter,
   AdminConversionWindow,
   KeywordInspection,
   KeywordInspectionList,
@@ -241,8 +242,12 @@ export const appKeys = {
   discovery: (id: string, days: number) =>
     [...appKeys.detail(id), "discovery", { days }] as const,
   changesRoot: (id: string) => [...appKeys.detail(id), "changes"] as const,
-  changes: (id: string, days: number, market?: string) =>
-    [...appKeys.detail(id), "changes", { days, market }] as const,
+  changes: (
+    id: string,
+    days: number,
+    market?: string,
+    filter?: ChangeTimelineFilter,
+  ) => [...appKeys.detail(id), "changes", { days, market, ...filter }] as const,
   annotations: (id: string) => [...appKeys.detail(id), "annotations"] as const,
   changeImpact: (id: string, days: number, country: string) =>
     [...appKeys.detail(id), "changes", "impact", { days, country }] as const,
@@ -1066,10 +1071,15 @@ export const discoveryOptions = (id: string, days: number) =>
     queryFn: () => getCompetitorDiscovery(id, days),
   });
 
-export const changesOptions = (id: string, days: number, market?: string) =>
+export const changesOptions = (
+  id: string,
+  days: number,
+  market?: string,
+  filter?: ChangeTimelineFilter,
+) =>
   queryOptions({
-    queryKey: appKeys.changes(id, days, market),
-    queryFn: () => getChanges(id, days, market),
+    queryKey: appKeys.changes(id, days, market, filter),
+    queryFn: () => getChanges(id, days, market, filter),
   });
 
 export const annotationsOptions = (id: string) =>

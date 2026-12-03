@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
 import { hoverForTooltip } from "./hover.mts";
 import { seedCookies } from "./routes.mts";
@@ -8,6 +8,7 @@ import {
   RANKINGS_EDGE_COOKIE,
   RTL_ENTRANT_KEYWORD,
 } from "./rankings-fixtures.mts";
+import { CHANGES_STATE_COOKIE } from "./changes-fixtures.mts";
 import { formatDayMonth } from "../src/lib/format";
 
 const chartedKeywords = (page: Page) =>
@@ -17,6 +18,23 @@ const chartedKeywords = (page: Page) =>
 
 const marketSelect = (page: Page) =>
   page.getByRole("combobox", { name: "Report markets" });
+
+const rankingChart = (page: Page) =>
+  page.getByRole("region", { name: "Keyword rank positions" });
+
+const chartMark = (page: Page, kind: string) =>
+  rankingChart(page).locator(`[data-kind="${kind}"]`);
+
+async function hoverMark(page: Page, mark: Locator) {
+  const chart = rankingChart(page);
+  const box = await mark.boundingBox();
+  const frame = await chart.boundingBox();
+  if (!box || !frame) throw new Error("The ranking chart is not visible");
+  await hoverForTooltip(page, chart, page.getByRole("tooltip"), {
+    x: box.x + box.width / 2 - frame.x,
+    y: frame.height / 2,
+  });
+}
 
 async function chooseMarket(page: Page, option: string) {
   await marketSelect(page).click();
@@ -329,6 +347,23 @@ test("metadata change markers sit under the plot area", async ({ page }) => {
   for (const top of tops) {
     expect(top).toBeGreaterThan(0.7);
   }
+});
+
+test("a release has its own mark and says its version", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [CHANGES_STATE_COOKIE]: "releases" });
+  await page.goto("/apps/app-1/rankings");
+
+  await expect(
+    page.getByRole("list", { name: "Chart marks" }).getByRole("listitem"),
+  ).toHaveText(["Release", "Screenshots or icon", "Listing change"]);
+  await hoverMark(page, chartMark(page, "release"));
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Version 2.5.0 released",
+  );
+  await expect(page.getByRole("tooltip")).toContainText("Title changed");
 });
 
 test("the ranking tooltip shows each captured-depth marker", async ({

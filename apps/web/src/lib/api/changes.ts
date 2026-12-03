@@ -1,14 +1,21 @@
-import type { ChangeImpactReport, ChangeTimeline } from "@asobeast/shared";
+import type {
+  ChangeImpactReport,
+  ChangeTimeline,
+  ChangeTimelineFilter,
+} from "@asobeast/shared";
 import { apiFetch, withQuery } from "./client";
 
 export function getChanges(
   appId: string,
   days?: number,
   country?: string,
+  { owner, fields = [] }: ChangeTimelineFilter = {},
 ): Promise<ChangeTimeline> {
   const params = new URLSearchParams();
   if (days !== undefined) params.set("days", String(days));
   if (country !== undefined) params.set("country", country);
+  if (owner !== undefined) params.set("owner", owner);
+  if (fields.length > 0) params.set("fields", fields.join(","));
   return apiFetch<ChangeTimeline>(withQuery(`/apps/${appId}/changes`, params));
 }
 
