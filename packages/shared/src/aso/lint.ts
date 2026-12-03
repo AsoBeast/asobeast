@@ -171,8 +171,8 @@ const keywordStuffing = (text: string): LintIssue[] => {
   return issues;
 };
 
-const repeats = (
-  text: string,
+const repeatsTokens = (
+  tokens: readonly string[],
   against: ReadonlySet<string>,
   rule: string,
   label: string,
@@ -180,7 +180,7 @@ const repeats = (
 ): LintIssue[] => {
   const seen = new Set<string>();
   const issues: LintIssue[] = [];
-  for (const token of contentTokens(text)) {
+  for (const token of tokens) {
     if (against.has(token) && !seen.has(token)) {
       seen.add(token);
       issues.push({
@@ -192,6 +192,36 @@ const repeats = (
     }
   }
   return issues;
+};
+
+const repeats = (
+  text: string,
+  against: ReadonlySet<string>,
+  rule: string,
+  label: string,
+  severity: LintSeverity = 'error',
+): LintIssue[] =>
+  repeatsTokens(contentTokens(text), against, rule, label, severity);
+
+const coveredTokenIndices = (
+  textTokens: readonly string[],
+  tracked: readonly string[],
+): ReadonlySet<number> => {
+  const covered = new Set<number>();
+  for (const keyword of tracked) {
+    const kwTokens = tokenize(keyword);
+    if (kwTokens.length === 0 || kwTokens.length > textTokens.length) {
+      continue;
+    }
+    for (let i = 0; i <= textTokens.length - kwTokens.length; i++) {
+      if (kwTokens.every((token, offset) => textTokens[i + offset] === token)) {
+        for (let offset = 0; offset < kwTokens.length; offset++) {
+          covered.add(i + offset);
+        }
+      }
+    }
+  }
+  return covered;
 };
 
 export function lintTitle(
@@ -243,22 +273,22 @@ export function lintShortDescription(
   limit = 80,
 ): LintIssue[] {
   const tracked = context.trackedKeywords ?? [];
-  const haystack = ` ${normalizeText(text)} `;
-  const coveredPhrases = tracked
-    .map((keyword) => normalizeText(keyword))
-    .filter(
-      (normalized) =>
-        normalized.length > 0 && haystack.includes(` ${normalized} `),
-    );
-  const coveredTokens = toSet(coveredPhrases);
-  const titleTargets = new Set(
-    [...toSet(context.titleWords)].filter((word) => !coveredTokens.has(word)),
+  const textTokens = tokenize(text);
+  const coveredIndices = coveredTokenIndices(textTokens, tracked);
+  const uncoveredContentTokens = textTokens.filter(
+    (token, index) => !coveredIndices.has(index) && !isStopword(token),
   );
 
   const issues: LintIssue[] = [
     ...overLimit(text, limit),
     ...underUtilized(text, limit),
-    ...repeats(text, titleTargets, 'repeats-title-word', 'title', 'warn'),
+    ...repeatsTokens(
+      uncoveredContentTokens,
+      toSet(context.titleWords),
+      'repeats-title-word',
+      'title',
+      'warn',
+    ),
     ...keywordStuffing(text),
     ...policyTerms(text),
   ];
@@ -266,7 +296,7 @@ export function lintShortDescription(
   if (
     text.trim().length > 0 &&
     tracked.length > 0 &&
-    coveredPhrases.length === 0
+    coveredIndices.size === 0
   ) {
     issues.push({
       rule: 'no-tracked-keyword',

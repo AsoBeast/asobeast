@@ -159,6 +159,18 @@ describe('lintShortDescription', () => {
         issue.offendingText,
       ]),
     ).toEqual([['repeats-title-word', 'warn', 'daily']]);
+
+    const mixedIssues = lintShortDescription(
+      'Habit tracker utility for organizing habit routines and personal goals.',
+      overlapCtx,
+    ).filter((issue) => issue.rule === 'repeats-title-word');
+    expect(
+      mixedIssues.map((issue) => [
+        issue.rule,
+        issue.severity,
+        issue.offendingText,
+      ]),
+    ).toEqual([['repeats-title-word', 'warn', 'habit']]);
   });
 });
 
