@@ -34,6 +34,11 @@ import { POSITION_BANDS } from "./table/facets";
 import { TREND_WINDOWS } from "./trend-window";
 import { GAP_TABS } from "./gap-lists";
 import {
+  COMPARE_LISTS,
+  compareListParser,
+  RANKINGS_VIEWS,
+  rankingsCompareParsers,
+  rankingsViewParser,
   GAP_SORTS,
   GAP_URL_KEYS,
   gapSortParser,
@@ -857,5 +862,31 @@ describe("fieldLeftOutParser", () => {
     for (const value of ["0", "-1", "1.5", "two", ""]) {
       expect(fieldLeftOutParser.parse(value)).toBeNull();
     }
+  });
+});
+
+describe("rankings compare state", () => {
+  it("adds compare as a third positions view", () => {
+    expect(RANKINGS_VIEWS).toEqual(["chart", "days", "compare"]);
+    expect(rankingsViewParser.parse("compare")).toBe("compare");
+  });
+
+  it("reads both compare days as utc dates", () => {
+    expect(rankingsCompareParsers.compareFrom.parse("2026-11-01")).toBe(
+      "2026-11-01",
+    );
+    expect(rankingsCompareParsers.compareTo.parse("2026-13-01")).toBeNull();
+  });
+
+  it("reads the compare list and leaves entered out of the url", () => {
+    const serialize = createSerializer({ compareList: compareListParser });
+
+    expect(COMPARE_LISTS).toEqual(["entered", "left", "ranked", "unranked"]);
+    expect(compareListParser.parse("left")).toBe("left");
+    expect(compareListParser.parse("other")).toBeNull();
+    expect(serialize({ compareList: "unranked" })).toBe(
+      "?compareList=unranked",
+    );
+    expect(serialize({ compareList: "entered" })).toBe("");
   });
 });

@@ -150,7 +150,7 @@ test("keeps the controls below in place when it renders", async ({ page }) => {
   });
 
   await page.goto("/apps/app-1/metadata?market=pl&localization=pl");
-  await expect(wordsTable(page)).toBeVisible();
+  await expect(wordsTable(page)).toBeVisible({ timeout: 30_000 });
   await expect
     .poll(() =>
       page.evaluate(

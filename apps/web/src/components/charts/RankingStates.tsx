@@ -5,7 +5,7 @@ import { formatCheckedPosition } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { CHART_NOTICE } from "./ChartStates";
 import { CHART_HEIGHT } from "./theme";
-import { formatCountry } from "@/lib/format";
+import { formatCountry, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { lastCheckedIndex, NOT_CHECKED, type RankingChartData } from "./pivot";
 
@@ -72,11 +72,22 @@ export function NoKeywordsInMarket({
   );
 }
 
+const FIRST_CHECK =
+  "The daily pipeline checks each tracked keyword and the first points appear within 24 hours of import.";
+
 export function NoPositionsYet() {
+  return <Frame title="No positions captured yet" body={FIRST_CHECK} />;
+}
+
+export function NoChecksYet() {
+  return <Frame title="No checks yet" body={FIRST_CHECK} />;
+}
+
+export function NoCheckUntil({ day }: { day: string }) {
   return (
     <Frame
-      title="No positions captured yet"
-      body="The daily pipeline checks each tracked keyword and the first points appear within 24 hours of import."
+      title={`No check on or before ${formatDate(day)}`}
+      body="Choose a later day to compare."
     />
   );
 }

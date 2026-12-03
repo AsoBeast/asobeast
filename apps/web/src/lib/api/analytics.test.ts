@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getFunnel, getVisibilityHistory } from "./analytics";
+import {
+  getFunnel,
+  getRankingsComparison,
+  getVisibilityHistory,
+} from "./analytics";
 
 function stubFetch(): string[] {
   const urls: string[] = [];
@@ -53,5 +57,33 @@ describe("getVisibilityHistory", () => {
     expect(Object.fromEntries(new URL(urls[1]).searchParams)).toEqual({
       compare: "competitors",
     });
+  });
+});
+
+describe("getRankingsComparison", () => {
+  it("asks for a rankings comparison with both days and the market", async () => {
+    const urls = stubFetch();
+
+    await getRankingsComparison(
+      "app-1",
+      { from: "2026-11-01", to: "2026-12-01" },
+      "de",
+    );
+
+    const url = new URL(urls[0]);
+    expect(url.pathname).toMatch(/\/apps\/app-1\/rankings\/compare$/);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      from: "2026-11-01",
+      to: "2026-12-01",
+      country: "de",
+    });
+  });
+
+  it("leaves the days out when the view uses the defaults", async () => {
+    const urls = stubFetch();
+
+    await getRankingsComparison("app-1", {});
+
+    expect(new URL(urls[0]).search).toBe("");
   });
 });

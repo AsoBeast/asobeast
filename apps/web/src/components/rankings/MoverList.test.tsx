@@ -41,3 +41,25 @@ describe("MoverList", () => {
     expect(render([mover({ to: 9 })])).toContain(">9</span>");
   });
 });
+
+describe("MoverList with a keyword tracked after the from day", () => {
+  const added = { ...mover({ from: null, to: 9 }), fromDepth: null };
+  const markup = renderToStaticMarkup(
+    <MoverList
+      movers={[added]}
+      period={daysPeriod(7)}
+      empty="Nothing moved"
+      hrefOf={() => "/rankings"}
+      lead={(entry) => <bdi>{entry.text}</bdi>}
+    />,
+  );
+
+  it("prints New for a keyword tracked after the from day", () => {
+    expect(markup).toContain(">New → </span>");
+  });
+
+  it("names a new keyword in the change label", () => {
+    expect(markup).toContain(">new keyword</span>");
+    expect(markup).toContain(">new</span>");
+  });
+});

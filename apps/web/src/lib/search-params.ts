@@ -573,7 +573,7 @@ export type MoverSpan = (typeof MOVER_SPANS)[number];
 export const moverSpanParser =
   parseAsStringLiteral(MOVER_SPANS).withDefault("run");
 
-export const RANKINGS_VIEWS = ["chart", "days"] as const;
+export const RANKINGS_VIEWS = ["chart", "days", "compare"] as const;
 
 export type RankingsView = (typeof RANKINGS_VIEWS)[number];
 
@@ -584,6 +584,13 @@ export const rankingsRangeParsers = {
   range: rangeParser,
   movers: moverDaysParser,
 };
+
+export const COMPARE_LISTS = ["entered", "left", "ranked", "unranked"] as const;
+
+export type CompareList = (typeof COMPARE_LISTS)[number];
+
+export const compareListParser =
+  parseAsStringLiteral(COMPARE_LISTS).withDefault("entered");
 
 export const ACTION_DEFAULT_STATUSES = [
   "OPEN",
@@ -705,6 +712,11 @@ export const utcDateParser = createParser({
 });
 
 export const serpDateParser = utcDateParser;
+
+export const rankingsCompareParsers = {
+  compareFrom: utcDateParser,
+  compareTo: utcDateParser,
+};
 
 export const CHART_VIEWS = ["columns", "table"] as const;
 

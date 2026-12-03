@@ -110,6 +110,7 @@ import {
   getPortfolioInsights,
   getRankDistributionHistory,
   getRankings,
+  getRankingsComparison,
   getRatingsHistogram,
   getRatingsHistory,
   getRecentChanges,
@@ -233,6 +234,10 @@ export const appKeys = {
       params,
       ...marketKey(country),
     ] as const,
+  rankingsCompareRoot: (id: string) =>
+    [...appKeys.rankingsRoot(id), "compare"] as const,
+  rankingsCompare: (id: string, days: RangeParams, country?: string) =>
+    [...appKeys.rankingsCompareRoot(id), days, ...marketKey(country)] as const,
   competitors: (id: string) => [...appKeys.detail(id), "competitors"] as const,
   shelfPresence: (id: string) =>
     [...appKeys.detail(id), "shelf-presence"] as const,
@@ -1035,6 +1040,16 @@ export const auditHistoryOptions = (id: string, params: RangeParams = {}) =>
     queryFn: () => getAuditHistory(id, params),
   });
 
+export const rankingsCompareOptions = (
+  id: string,
+  days: RangeParams,
+  country?: string,
+) =>
+  queryOptions({
+    queryKey: appKeys.rankingsCompare(id, days, country),
+    queryFn: () => getRankingsComparison(id, days, country),
+  });
+
 export const rankDistributionHistoryOptions = (
   id: string,
   params: RangeParams,
@@ -1594,6 +1609,7 @@ export function invalidateAnnotationMutation(
   id: string,
 ): void {
   void client.invalidateQueries({ queryKey: appKeys.annotations(id) });
+  void client.invalidateQueries({ queryKey: appKeys.rankingsCompareRoot(id) });
 }
 
 function replaceRow<T extends { id: string }>(

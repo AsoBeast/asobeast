@@ -6,6 +6,7 @@ import type {
   PortfolioInsights,
   PortfolioSummary,
   RankDistributionHistory,
+  RankingsComparison,
   StoreFunnelReport,
   VisibilityComparison,
   VisibilityHistory,
@@ -67,6 +68,20 @@ export function getRankDistributionHistory(
   if (country) params.set("country", country);
   return apiFetch<RankDistributionHistory>(
     withQuery(`/apps/${appId}/rank-distribution-history`, params),
+  );
+}
+
+export function getRankingsComparison(
+  appId: string,
+  { from, to }: RangeParams,
+  country?: string,
+): Promise<RankingsComparison> {
+  const params = new URLSearchParams();
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  if (country) params.set("country", country);
+  return apiFetch<RankingsComparison>(
+    withQuery(`/apps/${appId}/rankings/compare`, params),
   );
 }
 

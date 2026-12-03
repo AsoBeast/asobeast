@@ -57,14 +57,14 @@ CI runs it against the Compose stack in `compose-smoke`. Before tagging a releas
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every pull request. The two end to end suites are sharded: the API suite runs as three `e2e shard N` jobs, each against its own database, and the browser suite as six jobs inside Playwright's container image: four `web-e2e app-N` jobs for the `app` project, one `web-e2e states` job for the `actions` chain, which shares mock state and runs serially, and one `web-e2e webkit` job. The `e2e` and `web-e2e` jobs are gates that need every shard and fail unless each one succeeded; they are the contexts `main` requires. Every job has a `timeout-minutes` set at about twice its expected duration, and ten minutes for the jobs that finish in one or two, so a stalled step fails the job instead of holding the pull request.
+`.github/workflows/ci.yml` runs on every pull request. The two end to end suites are sharded: the API suite runs as three `e2e shard N` jobs, each against its own database, and the browser suite as seven jobs inside Playwright's container image: five `web-e2e app-N` jobs for the `app` project, one `web-e2e states` job for the `actions` chain, which shares mock state and runs serially, and one `web-e2e webkit` job. The `e2e` and `web-e2e` jobs are gates that need every shard and fail unless each one succeeded; they are the contexts `main` requires. Every job has a `timeout-minutes` set at about twice its expected duration, and ten minutes for the jobs that finish in one or two, so a stalled step fails the job instead of holding the pull request.
 
 To run one shard the way CI does:
 
 | Command                                                     | Runs                                                                |
 | ----------------------------------------------------------- | ------------------------------------------------------------------- |
 | `pnpm --filter api test:e2e --shard=1/3`                    | the first third of the API suites                                   |
-| `pnpm --filter web test:e2e --project=app --shard=1/4`      | the first quarter of the `app` project                              |
+| `pnpm --filter web test:e2e --project=app --shard=1/5`      | the first fifth of the `app` project                                |
 | `pnpm --filter web test:e2e --project=actions-double-click` | the `actions` chain                                                 |
 | `pnpm --filter web test:e2e --project=webkit`               | the WebKit hydration sweep (needs `playwright install webkit` once) |
 
