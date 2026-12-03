@@ -65,6 +65,15 @@ export function funnelScope(store: Store, country?: string): FunnelScope {
   return store === 'GOOGLE_PLAY' ? { territory: PLAY_ALL_MARKETS } : {};
 }
 
+export interface ReportScope {
+  territory?: string | { not: string };
+}
+
+export function reportScope(store: Store, country?: string): ReportScope {
+  if (store === 'APP_STORE') return {};
+  return { territory: country ? { not: PLAY_ALL_MARKETS } : PLAY_ALL_MARKETS };
+}
+
 export const reportsBrowse = (store: Store, country?: string): boolean =>
   store === 'APP_STORE' || !country;
 

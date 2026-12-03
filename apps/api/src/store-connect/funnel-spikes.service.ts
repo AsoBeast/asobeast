@@ -18,6 +18,7 @@ import {
   finalReportedThrough,
   funnelScope,
   pointCounts,
+  reportScope,
   rowsByDate,
   type FunnelDayRow,
 } from './store-funnel';
@@ -73,7 +74,7 @@ export class FunnelSpikesService {
     const earliest = addDays(from, -SPIKE_LOOKBACK_DAYS);
     const [rows, reported, { firstDate, lastDate }] = await Promise.all([
       this.funnel.rows(id, earliest, funnelScope(store, country)),
-      this.funnel.reportedDates(id, earliest, funnelScope(store)),
+      this.funnel.reportedDates(id, earliest, reportScope(store, country)),
       this.funnel.range(id),
     ]);
     if (!firstDate) return unjudged;

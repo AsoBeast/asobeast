@@ -637,6 +637,27 @@ describe('Store funnel (e2e)', () => {
       ).toEqual([]);
     });
 
+    it('does not read a missing Google Play country file as days without installs', async () => {
+      const play = await reportingPlayApp();
+      await seedSpikes(
+        play,
+        playDays(() => 10).map((day) =>
+          day.country === 'de' ? { ...day, gets: 30 } : day,
+        ),
+      );
+      await harness.prisma.storeFunnelDay.deleteMany({
+        where: {
+          appId: play,
+          country: 'de',
+          date: { gte: utcDay(29), lte: utcDay(10) },
+        },
+      });
+
+      expect(
+        (await spikes(`/apps/${play}/funnel/spikes?country=de`)).spikes,
+      ).toEqual([]);
+    });
+
     it('answers connected false without a connection and for a competitor', async () => {
       const path = `/apps/${appId}/funnel/spikes`;
       const disconnected = {

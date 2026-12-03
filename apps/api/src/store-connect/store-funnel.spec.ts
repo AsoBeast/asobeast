@@ -9,6 +9,7 @@ import {
   funnelScope,
   marketFunnelScope,
   measureStoreFunnel,
+  reportScope,
   type FunnelDayRow,
   type PageDayRow,
 } from './store-funnel';
@@ -56,6 +57,16 @@ describe('funnelScope', () => {
   it('reads every row of the app store for all markets', () => {
     expect(funnelScope('APP_STORE')).toEqual({});
     expect(funnelScope('APP_STORE', 'us')).toEqual({ country: 'us' });
+  });
+});
+
+describe('reportScope', () => {
+  it('reads the days of the report that holds the scope', () => {
+    expect(reportScope('GOOGLE_PLAY')).toEqual({ territory: 'all' });
+    expect(reportScope('GOOGLE_PLAY', 'de')).toEqual({
+      territory: { not: 'all' },
+    });
+    expect(reportScope('APP_STORE', 'de')).toEqual({});
   });
 });
 

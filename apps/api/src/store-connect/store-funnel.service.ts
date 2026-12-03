@@ -18,6 +18,7 @@ import {
   measureStoreFunnel,
   PLAY_ALL_MARKETS,
   type FunnelScope,
+  type ReportScope,
   shiftDate,
   type FunnelDayRow,
   type PageDayRow,
@@ -186,7 +187,7 @@ export class StoreFunnelService {
   async reportedDates(
     appId: string,
     from: Date,
-    scope: FunnelScope,
+    scope: ReportScope,
   ): Promise<string[]> {
     const days = await this.prisma.storeFunnelDay.groupBy({
       by: ['date'],

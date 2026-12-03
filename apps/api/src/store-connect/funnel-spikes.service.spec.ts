@@ -49,7 +49,7 @@ describe('FunnelSpikesService', () => {
     );
     expect(groupBy).toHaveBeenCalledWith({
       by: ['date'],
-      where: { appId: 'app_1', date, territory: 'all' },
+      where: { appId: 'app_1', date, territory: { not: 'all' } },
     });
   });
 
