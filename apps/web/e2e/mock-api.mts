@@ -352,6 +352,7 @@ import type {
   PortfolioSummary,
   AuthStatus,
   RankingSeries,
+  RankingsComparison,
   KeywordBulkRequest,
   KeywordBulkResult,
   KeywordClass,
@@ -463,7 +464,9 @@ import {
 } from "./admin-conversion-fixtures.mts";
 
 import {
+  app1RankingsComparison,
   edgeSerpMovers,
+  emptyRankingsComparison,
   RANKINGS_EDGE_COOKIE,
   windowAnnotations,
 } from "./rankings-fixtures.mts";
@@ -1232,6 +1235,81 @@ function withinHistoryRange(
       }
       return route.handler(params, req, res);
     },
+  };
+}
+
+function refusingBadQuery(
+  route: Route,
+  refusalOf: (query: URLSearchParams) => string | null,
+): Route {
+  return {
+    ...route,
+    handler: (params, req, res) => {
+      const path = req.url ?? "/";
+      const refusal = refusalOf(new URL(path, "http://localhost").searchParams);
+      if (refusal) return json(res, 400, errorEnvelope(400, path, refusal));
+      return route.handler(params, req, res);
+    },
+  };
+}
+
+function comparisonRefusal(query: URLSearchParams): string | null {
+  const from = query.get("from");
+  const to = query.get("to");
+  if (!from || !to) return null;
+  if (from > to) return "from must not be after to";
+  const maxDays = QUERY_BOUNDS.historyDays.max;
+  return Date.parse(to) - Date.parse(from) > maxDays * DAY_MS
+    ? `Range must not exceed ${maxDays} days`
+    : null;
+}
+
+function rankingsComparisonIn(
+  comparison: RankingsComparison,
+  query: URLSearchParams,
+): RankingsComparison {
+  const resolve = (
+    side: RankingsComparison["from"],
+    asked: string | null,
+  ): RankingsComparison["from"] =>
+    asked === null
+      ? side
+      : {
+          ...side,
+          requested: asked,
+          day: comparison.checkDays.find((day) => day <= asked) ?? null,
+        };
+  const from = resolve(comparison.from, query.get("from"));
+  const to = resolve(comparison.to, query.get("to"));
+  const compared = { ...comparison, from, to };
+  if (from.day !== to.day) return compared;
+  return {
+    ...compared,
+    from: { ...to, requested: from.requested },
+    newKeywords: 0,
+    enteredTopTen: [],
+    leftTopTen: [],
+    newlyRanked: [],
+    noLongerRanked: [],
+  };
+}
+
+function withAnnotationsBetween(
+  comparison: RankingsComparison,
+  appId: string,
+  country: string | null,
+): RankingsComparison {
+  const start = comparison.from.day ?? comparison.from.requested;
+  const end = comparison.to.day ?? comparison.to.requested;
+  return {
+    ...comparison,
+    annotations: [...comparison.annotations, ...appAnnotations].filter(
+      (row) =>
+        row.appId === appId &&
+        row.date >= start &&
+        row.date <= end &&
+        (!country || row.market === null || row.market === country),
+    ),
   };
 }
 
@@ -5303,6 +5381,21 @@ const routes: Route[] = [
       (dataset) => dataset.rankDistributionHistory,
     ),
     () => QUERY_BOUNDS.historyDays.max,
+  ),
+  refusingBadQuery(
+    appRoute(/^\/apps\/([^/]+)\/rankings\/compare$/, (dataset, query) =>
+      withAnnotationsBetween(
+        rankingsComparisonIn(
+          dataset.detail.id === "app-1"
+            ? app1RankingsComparison()
+            : emptyRankingsComparison(),
+          query,
+        ),
+        dataset.detail.id,
+        query.get("country"),
+      ),
+    ),
+    comparisonRefusal,
   ),
   appRoute(
     /^\/apps\/([^/]+)\/category-ranks$/,

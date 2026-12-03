@@ -67,6 +67,7 @@ import {
   invalidateApiTokenMutation,
   invalidateActionMutation,
   invalidateAiUsage,
+  invalidateAnnotationMutation,
   invalidateAppListing,
   invalidateRunResults,
   recentChangesKey,
@@ -1123,6 +1124,23 @@ describe("invalidation sets", () => {
       expect(invalidatedKeys(invalidate)).toEqual([key, workspaceChecklistKey]);
     },
   );
+
+  it("refreshes the comparison, not the other rankings, when an annotation changes", () => {
+    const client = new QueryClient();
+    const compared = appKeys.rankingsCompare(APP, {}, "us");
+    const rankings = appKeys.rankings(APP, {});
+    for (const key of [appKeys.annotations(APP), compared, rankings]) {
+      client.setQueryData<object>(key, {});
+    }
+
+    invalidateAnnotationMutation(client, APP);
+
+    expect(client.getQueryState(appKeys.annotations(APP))?.isInvalidated).toBe(
+      true,
+    );
+    expect(client.getQueryState(compared)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(rankings)?.isInvalidated).toBe(false);
+  });
 
   it("invalidates only the ai allowance", () => {
     expect(invalidatedKeys(invalidateAiUsage)).toEqual([accountPlanKey]);

@@ -38,6 +38,8 @@ The `scoreComparability` column repeats, on every row, that App Store and Google
 
 The rankings view exports the charted window as one row per date and one column per keyword, named `rankings-<appId>-<from>-<to>-<date>.csv`, where `<from>` and `<to>` are the first and last day of the window.
 
+The compare view exports the keywords it lists, one row per keyword per list, with the columns `list`, `keyword`, `country`, `from`, `to` and `new`. A keyword in two lists has two rows, and a new keyword has an empty `from` and `yes` in `new`. The file is named `rankings-compare-<appId>-<from>-<to>-<date>.csv`, where `<from>` and `<to>` are the two days it read.
+
 ## Export competitors to CSV
 
 The competitors page exports one row per tracked competitor from its latest snapshot, named `competitors-<appId>-<date>.csv`. Your own app is not in the file.

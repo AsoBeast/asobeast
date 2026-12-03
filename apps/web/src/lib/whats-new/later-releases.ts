@@ -9,6 +9,16 @@ export const LATER_RELEASES: readonly Release[] = [
     changes: [
       {
         kind: "new",
+        title: "Compare your rankings between two days",
+        text: "Pick two days on the rankings page and see your keywords side by side: the rank bands of each day, how many keywords rank and sit in the top 10, your visibility and average position, and which keywords entered or left the top 10 or started or stopped ranking. The changes you made to your listing and your notes between the two days sit beside them. One button compares the day before your last listing update with today, and the comparison exports as CSV.",
+      },
+      {
+        kind: "new",
+        title: "Organize apps into folders",
+        text: "You can now create custom folders to group and categorize your apps on the dashboard. Assign apps to a folder from the app actions menu, filter your dashboard by folder or uncategorized apps, and manage your folders from the toolbar.",
+      },
+      {
+        kind: "new",
         title: "On which competitors' pages the store recommends you",
         text: "On the competitors page of an App Store app, a new card says on how many of your competitors' pages the store recommends yours in its You Might Also Like list, with the place your app holds on each of those pages and the day it was first seen there. Only the pages of the App Store competitors you track are read, once a day, so the card never claims to cover the whole store, and a place is a guide rather than a ranking. The list starts filling from the day you update.",
       },
@@ -26,11 +36,6 @@ export const LATER_RELEASES: readonly Release[] = [
     summary:
       "The metadata page helps you write the next version of your listing before it ships.",
     changes: [
-      {
-        kind: "new",
-        title: "Organize apps into folders",
-        text: "You can now create custom folders to group and categorize your apps on the dashboard. Assign apps to a folder from the app actions menu, filter your dashboard by folder or uncategorized apps, and manage your folders from the toolbar.",
-      },
       {
         kind: "new",
         title: "Draft your next listing",
