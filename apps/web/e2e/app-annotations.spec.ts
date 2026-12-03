@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 import { ANNOTATION_LABEL_MAX_LENGTH } from "@asobeast/shared";
+import { utcDaysAgo } from "./fixtures.mts";
+import { COMPARE_FROM_DAYS_AGO } from "./rankings-fixtures.mts";
 import { expect, test } from "./session.mts";
 
 test.describe.configure({ mode: "serial" });
@@ -115,4 +117,31 @@ test("counts the label the way the api does", async ({ page }) => {
     ),
   ).toBeVisible();
   await expect(add).toHaveAttribute("aria-disabled", "true");
+});
+
+test("shows an added annotation in the open comparison", async ({ page }) => {
+  const from = utcDaysAgo(COMPARE_FROM_DAYS_AGO + 3);
+  const to = utcDaysAgo(COMPARE_FROM_DAYS_AGO);
+  await page.goto(
+    `/apps/app-1/rankings?view=compare&compareFrom=${from}&compareTo=${to}`,
+  );
+  const between = page.getByRole("region", { name: "Between these days" });
+  await expect(between).toBeVisible();
+  await expect(between.getByText("Compared marker")).toHaveCount(0);
+
+  await addButton(page).click();
+  const dateBox = page.getByLabel("Date", { exact: true });
+  const labelBox = page.getByLabel("Label", { exact: true });
+  await expect(async () => {
+    await dateBox.fill(utcDaysAgo(COMPARE_FROM_DAYS_AGO + 1));
+    await labelBox.fill("Compared marker");
+    await expect(labelBox).toHaveValue("Compared marker");
+  }).toPass();
+  await submitButton(page).click();
+
+  await expect(between.getByText("Compared marker")).toBeVisible();
+
+  await removeButton(page, "Compared marker").click();
+  await confirmRemoval(page);
+  await expect(between.getByText("Compared marker")).toHaveCount(0);
 });

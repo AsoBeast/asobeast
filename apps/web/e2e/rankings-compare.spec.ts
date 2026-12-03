@@ -115,6 +115,16 @@ test("keeps the pair ordered when the to day moves before the from day", async (
   await expect(pickerOf(page, "From", fromDay)).toBeVisible();
 });
 
+test("shows no movement when both days read one check", async ({ page }) => {
+  await page.goto(`${COMPARE_URL}&compareFrom=${TO_DAY}&compareTo=${TO_DAY}`);
+
+  await expect(pickerOf(page, "From", TO_DAY)).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Entered top 10/ })).toHaveCount(
+    0,
+  );
+  await expect(page.getByText("18.4")).toHaveCount(0);
+});
+
 test("goes back to the chart view and keeps the compare days", async ({
   page,
 }) => {
@@ -405,20 +415,24 @@ test("wraps a long annotation label on a narrow phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 812 });
   await page.goto(COMPARE_URL);
   await expect(pickerOf(page, "To", TO_DAY)).toBeVisible();
-  await page.route(/\/rankings\/compare/, async (route) => {
-    const response = await route.fetch();
-    const comparison = (await response.json()) as RankingsComparison;
-    await route.fulfill({
-      response,
-      json: {
-        ...comparison,
-        annotations: comparison.annotations.map((annotation) => ({
-          ...annotation,
-          label: "Release".repeat(20),
-        })),
-      },
-    });
-  });
+  await page.route(
+    /\/rankings\/compare/,
+    async (route) => {
+      const response = await route.fetch();
+      const comparison = (await response.json()) as RankingsComparison;
+      await route.fulfill({
+        response,
+        json: {
+          ...comparison,
+          annotations: comparison.annotations.map((annotation) => ({
+            ...annotation,
+            label: "Release".repeat(20),
+          })),
+        },
+      });
+    },
+    { times: 1 },
+  );
 
   await pressFromKeyboard(previousDay(page, "To"));
 

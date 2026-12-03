@@ -1279,10 +1279,37 @@ function rankingsComparisonIn(
           requested: asked,
           day: comparison.checkDays.find((day) => day <= asked) ?? null,
         };
+  const from = resolve(comparison.from, query.get("from"));
+  const to = resolve(comparison.to, query.get("to"));
+  const compared = { ...comparison, from, to };
+  if (from.day !== to.day) return compared;
+  return {
+    ...compared,
+    from: { ...to, requested: from.requested },
+    newKeywords: 0,
+    enteredTopTen: [],
+    leftTopTen: [],
+    newlyRanked: [],
+    noLongerRanked: [],
+  };
+}
+
+function withAnnotationsBetween(
+  comparison: RankingsComparison,
+  appId: string,
+  country: string | null,
+): RankingsComparison {
+  const start = comparison.from.day ?? comparison.from.requested;
+  const end = comparison.to.day ?? comparison.to.requested;
   return {
     ...comparison,
-    from: resolve(comparison.from, query.get("from")),
-    to: resolve(comparison.to, query.get("to")),
+    annotations: [...comparison.annotations, ...appAnnotations].filter(
+      (row) =>
+        row.appId === appId &&
+        row.date >= start &&
+        row.date <= end &&
+        (!country || row.market === null || row.market === country),
+    ),
   };
 }
 
@@ -5357,11 +5384,15 @@ const routes: Route[] = [
   ),
   refusingBadQuery(
     appRoute(/^\/apps\/([^/]+)\/rankings\/compare$/, (dataset, query) =>
-      rankingsComparisonIn(
-        dataset.detail.id === "app-1"
-          ? app1RankingsComparison()
-          : emptyRankingsComparison(),
-        query,
+      withAnnotationsBetween(
+        rankingsComparisonIn(
+          dataset.detail.id === "app-1"
+            ? app1RankingsComparison()
+            : emptyRankingsComparison(),
+          query,
+        ),
+        dataset.detail.id,
+        query.get("country"),
       ),
     ),
     comparisonRefusal,
