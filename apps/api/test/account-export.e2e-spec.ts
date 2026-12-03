@@ -132,6 +132,7 @@ describe('Account export credential state (e2e)', () => {
         resetExpiresAt: new Date(Date.now() + 3_600_000),
         verificationExpiresAt: new Date(Date.now() + 3_600_000),
         sessionVersion: 7,
+        locale: 'en-XA',
       },
     });
     await prisma.workspace.update({
@@ -195,6 +196,9 @@ describe('Account export credential state (e2e)', () => {
         createdAt: expect.any(String) as string,
       }),
     );
+    expect(
+      members.find((line) => line.row?.email === 'member@example.com')?.row,
+    ).toMatchObject({ locale: 'en-XA' });
     const workspace = lines.find((line) => line.table === 'workspace');
     expect(workspace?.row).toEqual(
       expect.objectContaining({

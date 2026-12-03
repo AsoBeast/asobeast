@@ -22,7 +22,9 @@ import {
   type ApiTokenItem,
   type AuthStatus,
   type AuthUser,
+  type Locale,
 } from '@asobeast/shared';
+import { SignUpLocale } from '../i18n/request-locale.decorator';
 import { AccountPlanService } from './account-plan.service';
 import { AuthService } from './auth.service';
 import type { AccountUser } from './auth.types';
@@ -62,9 +64,10 @@ export class AuthController {
   @ApiOperation({ summary: 'Register an account' })
   async register(
     @Body() dto: RegisterDto,
+    @SignUpLocale() locale: Locale | null,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthUser> {
-    const { user, token } = await this.auth.register(dto);
+    const { user, token } = await this.auth.register(dto, locale);
     res.cookie(SESSION_COOKIE, token, this.auth.cookieOptions());
     return this.auth.toAuthUser(user);
   }
