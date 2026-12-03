@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
+import type { FunnelSpikeReport } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
 import { hoverForTooltip } from "./hover.mts";
 import { hydrated } from "./hydrated.mts";
@@ -534,6 +535,96 @@ test("marks the releases of today", async ({ page }) => {
   const mark = await chartMark(page, "release").boundingBox();
   if (!frame || !mark) throw new Error("The mark is not visible");
   expect(mark.x + mark.width).toBeLessThanOrEqual(frame.x + frame.width);
+});
+
+const funnelSpikes = (daysAgo: number): FunnelSpikeReport => ({
+  appId: "app-1",
+  store: "APP_STORE",
+  country: null,
+  connected: true,
+  judgedThrough: utcDaysAgo(3),
+  spikes: [
+    {
+      signal: "install",
+      from: utcDaysAgo(daysAgo),
+      to: utcDaysAgo(daysAgo - 1),
+      peak: { date: utcDaysAgo(daysAgo - 1), value: 84 },
+      usual: 21,
+    },
+  ],
+});
+
+const spikeLine = (daysAgo: number) =>
+  `Get taps peaked at 84 on ${formatDayMonth(utcDaysAgo(daysAgo - 1))}, usually about 21.`;
+
+const answerSpikes = (page: Page, report: FunnelSpikeReport) =>
+  page.route(/\/funnel\/spikes/, (route) => route.fulfill({ json: report }));
+
+test("marks a store funnel spike on the rankings chart", async ({ page }) => {
+  await answerSpikes(page, funnelSpikes(5));
+  await page.goto("/apps/app-1/rankings");
+  const spike = chartMark(page, "spike");
+
+  await expect(spike).toHaveCount(1);
+  await expect(markKey(page)).toContainText("Store funnel spike");
+  await hoverMark(page, spike);
+  await expect(page.getByRole("tooltip")).toContainText(spikeLine(5));
+  const plot = await rankingChart(page)
+    .locator(".recharts-cartesian-grid")
+    .boundingBox();
+  const above = await spike.boundingBox();
+  if (!plot || !above) throw new Error("The mark is not visible");
+  expect(above.y + above.height).toBeLessThanOrEqual(plot.y);
+});
+
+test("a spike and a competitor release of one day share a shape", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [CHANGES_STATE_COOKIE]: "releases" });
+  await answerSpikes(page, funnelSpikes(5));
+  await page.goto("/apps/app-1/rankings?competitorReleases=true");
+
+  await expect(chartMark(page, "spike")).toHaveCount(1);
+  await expect(chartMark(page, "competitorRelease")).toHaveCount(1);
+  await hoverMark(page, chartMark(page, "spike"));
+  await expect(page.getByRole("tooltip")).toContainText(spikeLine(5));
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Deep Work Clock 1.2 released",
+  );
+});
+
+test("has no spike without a store connection", async ({ page }) => {
+  await answerSpikes(page, {
+    ...funnelSpikes(5),
+    connected: false,
+    judgedThrough: null,
+    spikes: [],
+  });
+  const read = page.waitForResponse(/\/funnel\/spikes/);
+  await page.goto("/apps/app-1/rankings");
+  await (await read).finished();
+
+  await expect(rankingChart(page)).toBeVisible();
+  await expect(chartMark(page, "spike")).toHaveCount(0);
+  await expect(page.getByText("Store funnel spike")).toHaveCount(0);
+});
+
+test("the spikes follow the market", async ({ page }) => {
+  await page.route(/\/funnel\/spikes/, (route) => {
+    const american = route.request().url().includes("country=us");
+    const report = funnelSpikes(5);
+    return route.fulfill({
+      json: american ? { ...report, spikes: [] } : report,
+    });
+  });
+  await page.goto("/apps/app-1/rankings");
+  await expect(chartMark(page, "spike")).toHaveCount(1);
+
+  const read = page.waitForResponse(/\/funnel\/spikes.*country=us/);
+  await chooseMarket(page, "United States 5");
+  await read;
+  await expect(chartMark(page, "spike")).toHaveCount(0);
 });
 
 test("marks the first day of the range and no release seen before it", async ({

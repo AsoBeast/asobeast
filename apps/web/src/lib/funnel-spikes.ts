@@ -1,10 +1,12 @@
 import type {
   FunnelSignal,
   FunnelSpike,
+  FunnelSpikeReport,
   Store,
   StoreFunnelChange,
   StoreFunnelWindow,
 } from "@asobeast/shared";
+import type { ChartMark } from "@/components/charts/change-marks";
 import { formatDayMonth, formatNumber } from "./format";
 import { FUNNEL_COPY, FUNNEL_GETS_LABEL, REACH_METRIC } from "./funnel";
 
@@ -53,4 +55,15 @@ export function spikePeaks(
     )
     .map(({ peak }) => peak.date);
   return [...new Set(peaks)].toSorted();
+}
+
+export function spikeMarks({ spikes, store }: FunnelSpikeReport): ChartMark[] {
+  const days = [...new Set(spikes.map(({ from }) => from))];
+  return days.map((date) => ({
+    date,
+    kind: "spike",
+    lines: spikes
+      .filter(({ from }) => from === date)
+      .map((spike) => spikeSentence(spike, store)),
+  }));
 }

@@ -19,6 +19,7 @@ import { queryMarket } from "./market";
 import {
   chartKeys,
   chartPageOptions,
+  chartSpikesOptions,
   listingTargetsOptions,
   invalidateChartMutation,
   seedChartCapture,
@@ -1170,6 +1171,12 @@ describe("invalidation sets", () => {
     expect(client.getQueryState(spikes)?.isInvalidated).toBe(true);
     expect(client.getQueryState(workspaceChecklistKey)?.isInvalidated).toBe(
       true,
+    );
+  });
+
+  it("reads the spikes of a chart from its first day", () => {
+    expect(chartSpikesOptions(APP, 30, "de").queryKey).toEqual(
+      funnelSpikesOptions(APP, 31, "de").queryKey,
     );
   });
 

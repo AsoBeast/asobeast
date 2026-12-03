@@ -19,6 +19,7 @@ const MARK_LABELS: Record<ChartMarkKind, string> = {
   visuals: "Screenshots or icon",
   change: "Listing change",
   competitorRelease: "Competitor release",
+  spike: "Store funnel spike",
 };
 
 const FOOT_GAP = 1;
@@ -29,7 +30,8 @@ interface DayLine {
   y2: number;
 }
 
-const inLane = (kind: ChartMarkKind) => kind === "competitorRelease";
+const inLane = (kind: ChartMarkKind) =>
+  kind === "competitorRelease" || kind === "spike";
 
 const markTop = (kind: ChartMarkKind, { y1, y2 }: DayLine) =>
   inLane(kind)

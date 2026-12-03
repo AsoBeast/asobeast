@@ -1119,6 +1119,12 @@ export const chartChangesOptions = (
   filter: ChangeTimelineFilter,
 ) => changesOptions(id, days + FIRST_DAY_LEAD, market, filter);
 
+export const chartSpikesOptions = (
+  id: string,
+  days: number,
+  market: string | undefined,
+) => funnelSpikesOptions(id, days + FIRST_DAY_LEAD, market);
+
 export const annotationsOptions = (id: string) =>
   queryOptions({
     queryKey: appKeys.annotations(id),

@@ -49,7 +49,7 @@ export function TrendLine({
       width={TREND_BOX.width}
       height={TREND_BOX.height}
       viewBox={`0 0 ${TREND_BOX.width} ${TREND_BOX.height}`}
-      className={cn("block shrink-0", className)}
+      className={cn("block shrink-0 overflow-visible", className)}
     >
       <path
         d={monotonePath(points)}
@@ -64,7 +64,7 @@ export function TrendLine({
           key={index}
           cx={points[index][0]}
           cy={points[index][1]}
-          r={TREND_BOX.padding}
+          r={2.5}
           fill={seriesColor(0)}
         />
       ))}

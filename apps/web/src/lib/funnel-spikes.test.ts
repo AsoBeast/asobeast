@@ -1,6 +1,11 @@
-import type { FunnelSpike } from "@asobeast/shared";
+import type { FunnelSpike, FunnelSpikeReport } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
-import { spikePeaks, spikeSentence, spikesWithin } from "./funnel-spikes";
+import {
+  spikeMarks,
+  spikePeaks,
+  spikeSentence,
+  spikesWithin,
+} from "./funnel-spikes";
 
 const spike = (overrides: Partial<FunnelSpike>): FunnelSpike => ({
   signal: "browse",
@@ -95,5 +100,53 @@ describe("spikePeaks", () => {
       "2026-11-12",
       "2026-11-30",
     ]);
+  });
+});
+
+describe("spikeMarks", () => {
+  const report = (spikes: FunnelSpike[]): FunnelSpikeReport => ({
+    appId: "app-1",
+    store: "APP_STORE",
+    country: null,
+    connected: true,
+    judgedThrough: "2026-11-30",
+    spikes,
+  });
+
+  it("marks the first day of each run", () => {
+    const earlier = spike({
+      from: "2026-11-12",
+      peak: { date: "2026-11-12", value: 60 },
+    });
+
+    expect(spikeMarks(report([spike({}), earlier]))).toEqual([
+      {
+        date: "2026-11-29",
+        kind: "spike",
+        lines: [
+          "Browse impressions peaked at 18,612 on Nov 30, usually almost none.",
+        ],
+      },
+      {
+        date: "2026-11-12",
+        kind: "spike",
+        lines: [
+          "Browse impressions peaked at 60 on Nov 12, usually almost none.",
+        ],
+      },
+    ]);
+  });
+
+  it("puts two signals of one day in one mark", () => {
+    const marks = spikeMarks(report([INSTALLS, spike({})]));
+
+    expect(marks).toHaveLength(1);
+    expect(marks[0].lines).toHaveLength(2);
+  });
+
+  it("marks nothing without a connection", () => {
+    expect(
+      spikeMarks({ ...report([]), connected: false, judgedThrough: null }),
+    ).toEqual([]);
   });
 });
