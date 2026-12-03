@@ -13,6 +13,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "Pick two days on the rankings page and see your keywords side by side: the rank bands of each day, how many keywords rank and sit in the top 10, your visibility and average position, and which keywords entered or left the top 10 or started or stopped ranking. The changes you made to your listing and your notes between the two days sit beside them. One button compares the day before your last listing update with today, and the comparison exports as CSV.",
       },
       {
+        kind: "new",
+        title: "Organize apps into folders",
+        text: "You can now create custom folders to group and categorize your apps on the dashboard. Assign apps to a folder from the app actions menu, filter your dashboard by folder or uncategorized apps, and manage your folders from the toolbar.",
+      },
+      {
         kind: "improved",
         title: "Separate marks for price changes and releases",
         text: "Price changes now appear separately from new versions on the activity timeline.",
@@ -26,11 +31,6 @@ export const LATER_RELEASES: readonly Release[] = [
     summary:
       "The metadata page helps you write the next version of your listing before it ships.",
     changes: [
-      {
-        kind: "new",
-        title: "Organize apps into folders",
-        text: "You can now create custom folders to group and categorize your apps on the dashboard. Assign apps to a folder from the app actions menu, filter your dashboard by folder or uncategorized apps, and manage your folders from the toolbar.",
-      },
       {
         kind: "new",
         title: "Draft your next listing",
