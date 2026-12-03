@@ -1,5 +1,6 @@
 import {
   STORE_FUNNEL_WINDOWS,
+  type FunnelSpikeReport,
   type StoreFunnelCounts,
   type StoreFunnelPoint,
   type StoreFunnelReport,
@@ -31,7 +32,11 @@ const dayOf = (index: number): string =>
     .toISOString()
     .slice(0, 10);
 
-const points = (impressions: number, search: number): StoreFunnelPoint[] =>
+const points = (
+  impressions: number,
+  search: number,
+  browse: number,
+): StoreFunnelPoint[] =>
   Array.from({ length: SERIES_DAYS }, (_, index) => {
     const date = dayOf(index);
     return {
@@ -39,6 +44,7 @@ const points = (impressions: number, search: number): StoreFunnelPoint[] =>
       complete: date <= COMPLETE_THROUGH,
       total: counts(impressions, 40, 3, 0.03),
       search: counts(search, 25, 2, 0.032),
+      browse: counts(browse, 8, 1, 0.03),
     };
   });
 
@@ -74,7 +80,7 @@ const report = (
   source: "appStoreConnect",
   days: SERIES_DAYS,
   completeThrough: COMPLETE_THROUGH,
-  points: points(100, 62),
+  points: points(100, 62, 21),
   windows: windowsOf(counts(12_345, 1_008, 385, 0.0312), "measured"),
   ...overrides,
 });
@@ -83,7 +89,7 @@ export const APP_1_FUNNEL = report("app-1", {});
 
 export const APP_1_FUNNEL_PL = report("app-1", {
   country: "pl",
-  points: points(20, 10),
+  points: points(20, 10, 4),
   windows: windowsOf(counts(2_100, 180, 42, 0.02), "measured"),
 });
 
@@ -103,17 +109,22 @@ const playCounts = (
   conversion,
 });
 
-const playPoints = (visitors: number, search: number): StoreFunnelPoint[] =>
-  points(0, 0).map((point) => ({
+const playPoints = (
+  visitors: number,
+  search: number,
+  browse: number,
+): StoreFunnelPoint[] =>
+  points(0, 0, 0).map((point) => ({
     ...point,
     total: playCounts(visitors, 4, 0.05),
     search: playCounts(search, 3, 0.06),
+    browse: playCounts(browse, 1, 0.05),
   }));
 
 export const APP_GP_FUNNEL = report("app-gp", {
   store: "GOOGLE_PLAY",
   source: "playConsole",
-  points: playPoints(80, 52),
+  points: playPoints(80, 52, 16),
   windows: windowsOf(playCounts(2_240, 112, 0.05), "measured").map(
     (window) => ({
       ...window,
@@ -154,4 +165,30 @@ export function funnelFor(
   if (appId === "app-gp") return APP_GP_FUNNEL;
   if (appId === "app-gp-no-terms") return APP_GP_NO_TERMS_FUNNEL;
   return NOT_CONNECTED_FUNNEL(appId);
+}
+
+export function funnelSpikesFor(
+  appId: string,
+  country: string | null,
+): FunnelSpikeReport {
+  const { store, connected, completeThrough } = funnelFor(appId, country);
+  return {
+    appId,
+    store,
+    country,
+    connected,
+    judgedThrough: completeThrough,
+    spikes:
+      appId === "app-1" && country === null
+        ? [
+            {
+              signal: "browse",
+              from: "2026-10-08",
+              to: "2026-10-09",
+              peak: { date: "2026-10-09", value: 18_612 },
+              usual: 0,
+            },
+          ]
+        : [],
+  };
 }

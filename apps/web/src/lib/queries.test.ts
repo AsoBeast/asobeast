@@ -59,6 +59,7 @@ import {
   competitorAnalysisOptions,
   keywordBreakdownOptions,
   discoveryOptions,
+  funnelSpikesOptions,
   competitorSuggestionsOptions,
   storeSearchKey,
   storeSearchOptions,
@@ -1158,12 +1159,15 @@ describe("invalidation sets", () => {
   it("refreshes the connections, the funnels and the checklist after a store connection change", () => {
     const client = new QueryClient();
     const funnel = ["apps", APP, "funnel"];
+    const spikes = funnelSpikesOptions(APP, 90, "de").queryKey;
     client.setQueryData(funnel, {});
+    client.setQueryData<object>(spikes, {});
     client.setQueryData(workspaceChecklistKey, {});
 
     invalidateStoreConnectionMutation(client);
 
     expect(client.getQueryState(funnel)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(spikes)?.isInvalidated).toBe(true);
     expect(client.getQueryState(workspaceChecklistKey)?.isInvalidated).toBe(
       true,
     );

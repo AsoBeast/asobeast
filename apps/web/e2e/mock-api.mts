@@ -79,7 +79,7 @@ import {
   seedInspections,
 } from "./keyword-inspections-mock.mts";
 import { seededInspections } from "./keyword-inspection-fixtures.mts";
-import { funnelFor } from "./store-funnel.mts";
+import { funnelFor, funnelSpikesFor } from "./store-funnel.mts";
 import {
   COVERAGE_PREVIEW_FAIL_COOKIE,
   COVERAGE_PREVIEW_MARKETS_COOKIE,
@@ -4463,6 +4463,9 @@ const routes: Route[] = [
   },
   appRoute(/^\/apps\/([^/]+)\/funnel$/, (dataset, query) =>
     funnelFor(dataset.detail.id, query.get("country")),
+  ),
+  appRoute(/^\/apps\/([^/]+)\/funnel\/spikes$/, (dataset, query) =>
+    funnelSpikesFor(dataset.detail.id, query.get("country")),
   ),
   {
     method: "GET",

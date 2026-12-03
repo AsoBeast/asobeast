@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getFunnel,
+  getFunnelSpikes,
   getRankingsComparison,
   getVisibilityHistory,
 } from "./analytics";
@@ -40,6 +41,20 @@ describe("getFunnel", () => {
     await getFunnel("app-1", 90, "pl");
 
     expect(new URL(urls[0]).searchParams.get("country")).toBe("pl");
+  });
+});
+
+describe("getFunnelSpikes", () => {
+  it("asks for the days and the market", async () => {
+    const urls = stubFetch();
+
+    await getFunnelSpikes("app-1", 30);
+    await getFunnelSpikes("app-1", 30, "pl");
+
+    const url = new URL(urls[0]);
+    expect(url.pathname).toMatch(/\/apps\/app-1\/funnel\/spikes$/);
+    expect(Object.fromEntries(url.searchParams)).toEqual({ days: "30" });
+    expect(new URL(urls[1]).searchParams.get("country")).toBe("pl");
   });
 });
 

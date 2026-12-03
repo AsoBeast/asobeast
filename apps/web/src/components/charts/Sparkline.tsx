@@ -19,11 +19,13 @@ export function TrendLine({
   values,
   label,
   now,
+  marked = [],
   className,
 }: {
   values: number[];
   label: string;
   now: string;
+  marked?: readonly number[];
   className?: string;
 }) {
   if (values.length < 2) {
@@ -39,6 +41,7 @@ export function TrendLine({
     );
   }
   const direction = trendDirection(values[0], values[values.length - 1]);
+  const points = sparklinePoints(values, TREND_BOX);
   return (
     <svg
       role="img"
@@ -49,13 +52,22 @@ export function TrendLine({
       className={cn("block shrink-0", className)}
     >
       <path
-        d={monotonePath(sparklinePoints(values, TREND_BOX))}
+        d={monotonePath(points)}
         fill="none"
         stroke={seriesColor(0)}
         strokeWidth={1.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      {marked.map((index) => (
+        <circle
+          key={index}
+          cx={points[index][0]}
+          cy={points[index][1]}
+          r={TREND_BOX.padding}
+          fill={seriesColor(0)}
+        />
+      ))}
     </svg>
   );
 }
