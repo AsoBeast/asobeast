@@ -6,6 +6,7 @@ import { Providers } from "./providers";
 import "@fontsource-variable/geist/wght.css";
 import "./globals.css";
 import { CheckoutReturn } from "@/components/billing/CheckoutReturn";
+import { MessageErrorReporter } from "@/components/i18n/MessageErrorReporter";
 import { STREAMING_SEGMENT_GUARD } from "@/lib/streaming-segment-guard";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { MAIN_CONTENT_ID } from "@/lib/main-content";
@@ -55,11 +56,13 @@ export default async function RootLayout({
           Skip to content
         </a>
         <NextIntlClientProvider messages={{ common }}>
-          <Providers>
-            <CheckoutReturn />
-            {children}
-            <Toaster />
-          </Providers>
+          <MessageErrorReporter>
+            <Providers>
+              <CheckoutReturn />
+              {children}
+              <Toaster />
+            </Providers>
+          </MessageErrorReporter>
         </NextIntlClientProvider>
       </body>
     </html>
