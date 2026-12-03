@@ -21,7 +21,7 @@ export function pageShelfOf(
       );
       return undefined;
     }
-    return { shelf: shelf.shelf, items: shelf.items.map(similarShelfItemOf) };
+    return { items: shelf.items.map(similarShelfItemOf) };
   } catch (error) {
     logger.warn(
       `similar shelf unavailable for ${storeAppId}: ${messageOf(error)}`,
@@ -35,14 +35,7 @@ export function similarOf(html: string): SearchItem[] {
 }
 
 function similarShelfItemOf(item: PageSimilarItem): ShelfItem {
-  return {
-    storeAppId: item.adamId,
-    title: item.title,
-    ...(item.developer !== null ? { developer: item.developer } : {}),
-    ...(item.iconTemplate !== null
-      ? { iconUrl: resolvedArtworkUrl(item.iconTemplate) }
-      : {}),
-  };
+  return { storeAppId: item.adamId };
 }
 
 function similarItemOf(item: PageSimilarItem): SearchItem {

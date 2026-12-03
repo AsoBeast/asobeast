@@ -7,13 +7,9 @@ import { Prisma, Store } from '@prisma/client';
 
 export interface ShelfItem {
   storeAppId: string;
-  title: string;
-  developer?: string;
-  iconUrl?: string;
 }
 
 export interface NormalizedShelf {
-  shelf: string;
   items: ShelfItem[];
 }
 

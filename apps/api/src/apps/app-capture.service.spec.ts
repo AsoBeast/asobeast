@@ -23,8 +23,7 @@ const NORMALIZED: NormalizedApp = {
   title: 'Pokémon GO',
   description: 'An app',
   similarShelf: {
-    shelf: 'similarItems',
-    items: [{ storeAppId: '284882215', title: 'Spotify' }],
+    items: [{ storeAppId: '284882215' }],
   },
   raw: {},
   searchable: true,

@@ -11,15 +11,10 @@ const PAGE = {
 };
 
 const SHELF: NormalizedShelf = {
-  shelf: 'similarItems',
   items: [
-    { storeAppId: '284882215', title: 'Spotify', developer: 'Spotify AB' },
-    { storeAppId: '324684580', title: 'Podcasts' },
-    {
-      storeAppId: '9780203305826',
-      title: 'Broken',
-      iconUrl: 'https://cdn.test/icon.png',
-    },
+    { storeAppId: '284882215' },
+    { storeAppId: '324684580' },
+    { storeAppId: '9780203305826' },
   ],
 };
 
@@ -211,7 +206,7 @@ describe('ShelfRecorder', () => {
   it('writes a read of size zero and no rows for an empty shelf', async () => {
     const { record, tx } = build();
 
-    await expect(record({ shelf: 'similarItems', items: [] })).resolves.toBe(0);
+    await expect(record({ items: [] })).resolves.toBe(0);
 
     const [emptyUpsert] = tx.shelfRead.upsert.mock.calls[0] as [
       { create: Record<string, unknown> },

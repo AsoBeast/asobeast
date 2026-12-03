@@ -1,6 +1,5 @@
 import { Logger } from '@nestjs/common';
 import { Store } from '@prisma/client';
-import { resolvedArtworkUrl } from './app-store-artwork';
 import { AppStoreAppResult, AppStoreLib } from './app-store.lib';
 import { AppStoreProvider } from './app-store.provider';
 import {
@@ -245,17 +244,12 @@ describe('AppStoreProvider', () => {
     const result = await provider.getApp('284882215', 'us');
 
     expect(result.similarShelf).toEqual({
-      shelf: 'similarItems',
       items: SIMILAR_SHELF_LOCKUPS.map((lockup) => ({
         storeAppId: lockup.adamId,
-        title: lockup.title,
-        developer: lockup.developerName,
-        iconUrl: resolvedArtworkUrl(lockup.icon.template),
       })),
     });
     expect(result.similarShelf?.items[0]).toMatchObject({
       storeAppId: '912390687',
-      title: 'TREBEL Music - Download Songs',
     });
     expect(page).toHaveBeenCalledTimes(1);
   });
@@ -386,7 +380,7 @@ describe('AppStoreProvider', () => {
 
     const result = await provider.getApp('1', 'us');
 
-    expect(result.similarShelf).toEqual({ shelf: 'similarItems', items: [] });
+    expect(result.similarShelf).toEqual({ items: [] });
   });
 
   it('extracts the server data of a page that renders no listing', async () => {
