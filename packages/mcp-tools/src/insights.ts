@@ -20,6 +20,17 @@ const to = utcDate
   .optional()
   .describe("Inclusive end date as a UTC date string (YYYY-MM-DD).");
 
+const compareFrom = utcDate
+  .optional()
+  .describe(
+    "The earlier day as a UTC date string (YYYY-MM-DD). Defaults to 30 days before to, or the app's oldest check when it is younger.",
+  );
+const compareTo = utcDate
+  .optional()
+  .describe(
+    "The later day as a UTC date string (YYYY-MM-DD). Defaults to the app's latest check, or to from when from is later.",
+  );
+
 function joinIds(ids: string[] | undefined): string | undefined {
   return ids && ids.length > 0 ? ids.join(",") : undefined;
 }
@@ -116,6 +127,23 @@ export const INSIGHT_TOOLS: ReadTool[] = [
     inputSchema: z.object({ appId, from, to, country: keywordMarket }),
     request: ({ appId, from, to, country }) => ({
       path: `/apps/${seg(appId)}/rank-distribution-history`,
+      params: { from, to, country },
+    }),
+  }),
+
+  defineReadTool({
+    name: "compare_rankings",
+    title: "Compare rankings",
+    description:
+      "Compare one app's tracked keywords on two days. Each date reads the app's newest check on or before it, and the answer says which day it read (from.day, to.day, null when there is none). Each side has the cumulative rank distribution, the ranked count, visibility (0-100), the average ranked position and the keywords it counts; unchecked counts keywords without a check near that day. Four lists name the keywords that entered the top 10, left it, started ranking and stopped ranking, each with both positions; a null position with a depth means checked but not found within it (render as >depth), and one without a depth means no check near that day, and isNew marks a keyword tracked after the from day. The own listing changes and annotations between the two days and the check days of the last 365 days come with it. Pass country for the keywords of one market. Paused keywords are left out. The window may not exceed 365 days.",
+    inputSchema: z.object({
+      appId,
+      from: compareFrom,
+      to: compareTo,
+      country: keywordMarket,
+    }),
+    request: ({ appId, from, to, country }) => ({
+      path: `/apps/${seg(appId)}/rankings/compare`,
       params: { from, to, country },
     }),
   }),

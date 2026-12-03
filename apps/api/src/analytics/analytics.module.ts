@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AnnotationsModule } from '../annotations/annotations.module';
+import { ChangesModule } from '../changes/changes.module';
 import { KeywordsModule } from '../keywords/keywords.module';
 import { AnalyticsController } from './analytics.controller';
 import { AnalyticsService } from './analytics.service';
@@ -9,10 +11,11 @@ import { PortfolioHistoryService } from './portfolio-history.service';
 import { PortfolioInsightsService } from './portfolio-insights.service';
 import { PortfolioSignals } from './portfolio-signals.service';
 import { PortfolioService } from './portfolio.service';
+import { RankingsComparisonService } from './rankings-comparison.service';
 import { ShareOfVoiceService } from './share-of-voice.service';
 
 @Module({
-  imports: [KeywordsModule],
+  imports: [KeywordsModule, ChangesModule, AnnotationsModule],
   controllers: [AnalyticsController, PortfolioController],
   providers: [
     AnalyticsService,
@@ -23,6 +26,7 @@ import { ShareOfVoiceService } from './share-of-voice.service';
     PortfolioHistoryService,
     ShareOfVoiceService,
     BrandKeywords,
+    RankingsComparisonService,
   ],
   exports: [AnalyticsService, DigestService, PortfolioService],
 })
