@@ -1097,14 +1097,14 @@ export const changesOptions = (
     queryFn: () => getChanges(id, days, market, filter),
   });
 
-const FIRST_SIGHTING_DAYS = 7;
+const FIRST_DAY_LEAD = 1;
 
 export const chartChangesOptions = (
   id: string,
   days: number,
   market: string | undefined,
   filter: ChangeTimelineFilter,
-) => changesOptions(id, days + FIRST_SIGHTING_DAYS, market, filter);
+) => changesOptions(id, days + FIRST_DAY_LEAD, market, filter);
 
 export const annotationsOptions = (id: string) =>
   queryOptions({

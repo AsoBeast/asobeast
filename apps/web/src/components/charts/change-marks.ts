@@ -32,11 +32,15 @@ const VISUAL_FIELDS: ReadonlySet<ChangeField> = new Set([
   "icon",
 ]);
 
+const repeatsVersion = ({ field, localization }: ChangeEventItem) =>
+  field === "version" && Boolean(localization);
+
 function withFirstSightings(
   events: readonly ChangeEventItem[],
 ): ChangeEventItem[] {
   const seen = new Set<string>();
   return events
+    .filter((event) => !repeatsVersion(event))
     .toSorted((a, b) => a.capturedAt.localeCompare(b.capturedAt))
     .filter((event) => {
       if (event.field !== "version" || event.after === null) return true;

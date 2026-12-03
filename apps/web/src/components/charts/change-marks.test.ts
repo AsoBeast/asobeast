@@ -89,6 +89,12 @@ describe("ownMarks", () => {
     ]);
   });
 
+  it("leaves out a localization that repeats a version however late", () => {
+    const events = [version("2026-11-25", "3.2", { localization: "de-DE" })];
+
+    expect(ownMarks(events, "APP_STORE")).toEqual([]);
+  });
+
   it("names the newest version of a day that saw two", () => {
     const events = [
       version("2026-11-10", "3.3", { capturedAt: "2026-11-10T18:00:00.000Z" }),

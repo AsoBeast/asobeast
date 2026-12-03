@@ -505,14 +505,15 @@ test("has no competitor toggle without competitors", async ({ page }) => {
   await expect(competitorReleases(page)).toHaveCount(0);
 });
 
-test("a release first seen before the range is not marked inside it", async ({
+test("marks the first day of the range and no release seen before it", async ({
   page,
 }) => {
   const release = { field: "version", before: "3.1", after: "3.2" };
   const timeline = [
     { daysAgo: 3, field: "subtitle", before: "Timer", after: "Focus timer" },
     { daysAgo: 5, localization: "de-DE", ...release },
-    { daysAgo: 9, ...release },
+    { daysAgo: 7, field: "icon", before: "old", after: "new" },
+    { daysAgo: 15, ...release },
   ];
   await page.route(/owner=yours/, (route) => {
     const days = Number(
@@ -536,6 +537,7 @@ test("a release first seen before the range is not marked inside it", async ({
   await page.goto("/apps/app-1/rankings?range=7d");
 
   await expect(markKey(page).getByRole("listitem")).toHaveText([
+    "Screenshots or icon",
     "Listing change",
   ]);
 });
