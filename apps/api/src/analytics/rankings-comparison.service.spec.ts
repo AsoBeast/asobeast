@@ -10,15 +10,25 @@ interface TrackedQuery {
   select: { keyword?: { select: { rankings: { where: unknown } } } };
 }
 
+interface RankingQuery {
+  where: { date?: { gte?: Date; lte?: Date } };
+  orderBy?: { date: 'asc' | 'desc' };
+}
+
 const build = ({
-  latest = day('2026-11-30'),
   checkDays = ['2026-11-30', '2026-11-29', '2026-10-30', '2026-10-28'],
   app = { id: 'app_1' },
 }: {
-  latest?: Date | null;
   checkDays?: string[];
   app?: { id: string } | null;
 } = {}) => {
+  const dates = checkDays.map(day).sort((a, b) => b.getTime() - a.getTime());
+  const matching = ({ where }: RankingQuery) =>
+    dates.filter(
+      (date) =>
+        (!where.date?.gte || date >= where.date.gte) &&
+        (!where.date?.lte || date <= where.date.lte),
+    );
   const trackedFindMany = jest.fn((query: TrackedQuery) =>
     Promise.resolve(
       query.select.keyword
@@ -29,10 +39,14 @@ const build = ({
   const prisma = {
     app: { findFirst: jest.fn().mockResolvedValue(app) },
     keywordRanking: {
-      findFirst: jest.fn().mockResolvedValue(latest ? { date: latest } : null),
-      findMany: jest
-        .fn()
-        .mockResolvedValue(checkDays.map((key) => ({ date: day(key) }))),
+      findFirst: jest.fn((query: RankingQuery) => {
+        const hits = matching(query);
+        const date = query.orderBy?.date === 'asc' ? hits.at(-1) : hits[0];
+        return Promise.resolve(date ? { date } : null);
+      }),
+      findMany: jest.fn((query: RankingQuery) =>
+        Promise.resolve(matching(query).map((date) => ({ date }))),
+      ),
     },
     trackedKeyword: { findMany: trackedFindMany },
   };
@@ -115,6 +129,59 @@ describe('RankingsComparisonService', () => {
     });
   });
 
+  it('resolves an asked from day to its check before the last year of checks', async () => {
+    const { service } = build({ checkDays: ['2026-10-31', '2025-10-30'] });
+
+    const result = await service.compare('app_1', {
+      from: '2025-10-31',
+      to: '2026-10-31',
+    });
+
+    expect(result.from).toMatchObject({
+      requested: '2025-10-31',
+      day: '2025-10-30',
+    });
+    expect(result.checkDays).toEqual(['2026-10-31']);
+  });
+
+  it('resolves the default from day to its check before the last year of checks', async () => {
+    const { service } = build({
+      checkDays: ['2026-11-30', '2025-05-20', '2025-04-20'],
+    });
+
+    const result = await service.compare('app_1', { to: '2025-06-01' });
+
+    expect(result.to).toMatchObject({
+      requested: '2025-06-01',
+      day: '2025-05-20',
+    });
+    expect(result.from).toMatchObject({
+      requested: '2025-05-02',
+      day: '2025-04-20',
+    });
+  });
+
+  it('defaults the to day to an asked from day after the latest check', async () => {
+    const { service, changes } = build();
+
+    const result = await service.compare('app_1', { from: '2026-12-01' });
+
+    expect(result.to).toMatchObject({
+      requested: '2026-12-01',
+      day: '2026-11-30',
+    });
+    expect(result.from).toMatchObject({
+      requested: '2026-12-01',
+      day: '2026-11-30',
+    });
+    expect(changes.between).toHaveBeenCalledWith(
+      'app_1',
+      day('2026-11-30'),
+      day('2026-11-30'),
+      undefined,
+    );
+  });
+
   it('answers no from day for an asked date before every check', async () => {
     const { service, rankingWindows } = build({
       checkDays: ['2026-11-30', '2026-11-25'],
@@ -162,7 +229,7 @@ describe('RankingsComparisonService', () => {
   });
 
   it('answers an empty comparison for an app without checks', async () => {
-    const { service, prisma } = build({ latest: null, checkDays: [] });
+    const { service, prisma } = build({ checkDays: [] });
 
     const result = await service.compare('app_1', {});
 
