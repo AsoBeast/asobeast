@@ -33,6 +33,11 @@ const LISTS: ScopedRead[] = [
     identity: ids,
   },
   {
+    name: 'GET /app-folders',
+    path: () => '/app-folders',
+    identity: ids,
+  },
+  {
     name: 'GET /portfolio',
     path: () => '/portfolio',
     identity: (body) => ids((body as { apps: { id: string }[] }).apps),

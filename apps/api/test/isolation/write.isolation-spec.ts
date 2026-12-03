@@ -539,4 +539,30 @@ describe('Write isolation', () => {
       await clearRateLimitCounters(fixture.app);
     }
   });
+
+  it('keeps an app folder out of another workspace', async () => {
+    await fixture.a.agent
+      .patch(`/app-folders/${fixture.b.folderId}`)
+      .send({ name: 'Hacked' })
+      .expect(404);
+
+    await fixture.a.agent
+      .delete(`/app-folders/${fixture.b.folderId}`)
+      .expect(404);
+
+    await fixture.a.agent
+      .put(`/apps/${fixture.a.appleAppId}/folder`)
+      .send({ folderId: fixture.b.folderId })
+      .expect(404);
+
+    await fixture.a.agent
+      .put(`/apps/${fixture.b.appleAppId}/folder`)
+      .send({ folderId: fixture.a.folderId })
+      .expect(404);
+
+    const bFolder = await fixture.db.appFolder.findUniqueOrThrow({
+      where: { id: fixture.b.folderId },
+    });
+    expect(bFolder.name).toBe(`${fixture.b.id} folder`);
+  });
 });

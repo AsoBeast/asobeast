@@ -62,6 +62,7 @@ export const EXPORT_TABLE_KEYS: readonly ExportTableKey[] = [
   { name: 'user', key: ID },
   { name: 'apiToken', key: ID },
   { name: 'workspaceInvite', key: ID },
+  { name: 'appFolder', key: ID },
   { name: 'appGroup', key: ID },
   { name: 'app', key: ID },
   { name: 'appSnapshot', key: ID },

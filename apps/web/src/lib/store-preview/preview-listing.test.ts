@@ -34,6 +34,7 @@ const detail = (overrides: Partial<AppDetail> = {}): AppDetail => ({
   latestSnapshot: snapshot,
   competitors: [],
   group: null,
+  folderId: null,
   ...overrides,
 });
 

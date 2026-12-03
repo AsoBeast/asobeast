@@ -64,6 +64,7 @@ import {
   getAlertsConfig,
   getApiTokens,
   getApp,
+  getAppFolders,
   getApps,
   getAudit,
   getAuditHistory,
@@ -760,6 +761,13 @@ export const appsOptions = queryOptions({
   queryFn: getApps,
 });
 
+export const appFoldersKey = ["app-folders"] as const;
+
+export const appFoldersOptions = queryOptions({
+  queryKey: appFoldersKey,
+  queryFn: getAppFolders,
+});
+
 export const recentChangesOptions = (limit?: number) =>
   queryOptions({
     queryKey: recentChangesKey(limit),
@@ -1410,7 +1418,24 @@ export function removeAppQueries(client: QueryClient, id: string): void {
   client.removeQueries({ queryKey: appKeys.suggestionsRoot(id) });
   void client.invalidateQueries({ queryKey: alertEventKeys.all });
   void client.invalidateQueries({ queryKey: recentChangesRoot });
+  void client.invalidateQueries({ queryKey: appFoldersKey });
   invalidateWorkspaceChecklist(client);
+}
+
+export function invalidateAppFoldersMutation(client: QueryClient): void {
+  void client.invalidateQueries({ queryKey: appFoldersKey });
+}
+
+export function invalidateAppFolderAssignment(
+  client: QueryClient,
+  id?: string,
+): void {
+  void client.invalidateQueries({ queryKey: appFoldersKey });
+  void client.invalidateQueries({ queryKey: portfolioKey });
+  void client.invalidateQueries({ queryKey: appKeys.all });
+  if (id) {
+    void client.invalidateQueries({ queryKey: appKeys.detail(id) });
+  }
 }
 
 export function invalidateAppListing(client: QueryClient, id: string): void {

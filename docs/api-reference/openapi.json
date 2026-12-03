@@ -1908,6 +1908,165 @@
         ]
       }
     },
+    "/apps/{id}/folder": {
+      "put": {
+        "operationId": "AppsController_assignFolder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignAppFolderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Assign an app to a folder",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
+    "/app-folders": {
+      "get": {
+        "operationId": "AppFoldersController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List workspace app folders",
+        "tags": [
+          "app-folders"
+        ]
+      },
+      "post": {
+        "operationId": "AppFoldersController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppFolderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create an app folder",
+        "tags": [
+          "app-folders"
+        ]
+      }
+    },
+    "/app-folders/{id}": {
+      "patch": {
+        "operationId": "AppFoldersController_rename",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAppFolderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Rename an app folder",
+        "tags": [
+          "app-folders"
+        ]
+      },
+      "delete": {
+        "operationId": "AppFoldersController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Delete an app folder",
+        "tags": [
+          "app-folders"
+        ]
+      }
+    },
     "/apps/{id}/setup": {
       "get": {
         "description": "The status, the skipped steps, whether countries were reviewed and the selected markets of the guided setup, kept on the account so every member and every device sees the same progress. An import starts it in progress; a primary app without a row answers not_started with its home market selected and updatedAt null. Answers 404 for a competitor or an unknown app.",
@@ -8235,6 +8394,45 @@
         },
         "required": [
           "appId"
+        ]
+      },
+      "AssignAppFolderDto": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "nullable": true,
+            "example": "clx0abcd1234"
+          }
+        },
+        "required": [
+          "folderId"
+        ]
+      },
+      "CreateAppFolderDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Utilities"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateAppFolderDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Productivity"
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "UpdateAppSetupDto": {

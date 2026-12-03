@@ -126,6 +126,7 @@
             "pages": [
               "concepts/architecture",
               "concepts/data-model",
+              "concepts/app-folders",
               "concepts/stores",
               "concepts/countries",
               "concepts/positions",

@@ -1,6 +1,7 @@
 import { App, AppSetup, AppSnapshot, Prisma, Store } from '@prisma/client';
 import {
   AppDetail,
+  AppFolder,
   AppGroupSummary,
   AppListItem,
   AppSetupState,
@@ -169,7 +170,22 @@ export function toAppListItem(
     trackedKeywordCount,
     competitorCount,
     groupId: app.groupId,
+    folderId: app.folderId,
     delistedAt: delistedAt(app),
+  };
+}
+
+export function toAppFolder(folder: {
+  id: string;
+  name: string;
+  createdAt: Date;
+  _count?: { apps: number };
+}): AppFolder {
+  return {
+    id: folder.id,
+    name: folder.name,
+    appCount: folder._count?.apps ?? 0,
+    createdAt: folder.createdAt.toISOString(),
   };
 }
 
@@ -217,6 +233,7 @@ export function toAppDetail(
       toCompetitorItem(competitor, competitor.snapshots[0] ?? null),
     ),
     group: group ? toAppGroupSummary(group) : null,
+    folderId: app.folderId,
     ...(localization ? { localization } : {}),
     ...(app.defaultLocalization &&
     isAppStoreLocalization(app.defaultLocalization)

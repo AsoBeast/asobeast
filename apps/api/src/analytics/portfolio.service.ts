@@ -41,6 +41,7 @@ export class PortfolioService {
         iconUrl: true,
         delistedAt: true,
         groupId: true,
+        folderId: true,
         group: { select: { name: true } },
         _count: { select: { competitors: true } },
         snapshots: {
@@ -102,6 +103,7 @@ export class PortfolioService {
       iconUrl: string | null;
       delistedAt: Date | null;
       groupId: string | null;
+      folderId: string | null;
       group: { name: string } | null;
       _count: { competitors: number };
       snapshots: { capturedAt: Date }[];
@@ -134,6 +136,7 @@ export class PortfolioService {
         iconUrl: app.iconUrl,
         groupId: app.groupId,
         groupName: app.group?.name ?? null,
+        folderId: app.folderId,
         visibility: windowVisibility(rows, reference),
         sparkline: visibilityPoints(rows, reference),
         trackedKeywords: rows.length,
