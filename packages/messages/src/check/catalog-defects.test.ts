@@ -15,6 +15,18 @@ describe("messageFacts", () => {
     ).toEqual({ app: "text", count: "number", store: "text", market: "text" });
   });
 
+  it("names an argument that shares its name with a property of every object", () => {
+    expect(
+      Object.entries(
+        messageFacts("{constructor} and {toString, plural, other {x}}")
+          .arguments,
+      ),
+    ).toEqual([
+      ["constructor", "text"],
+      ["toString", "number"],
+    ]);
+  });
+
   it("finds the arguments inside a tag", () => {
     expect(
       messageFacts("Read <guide>the {name} guide</guide>").arguments,
@@ -88,6 +100,12 @@ describe("messageDefects", () => {
         "en",
       ),
     ).toEqual(["counts {hours}, which English does not pass as a number"]);
+  });
+
+  it("refuses a translation that drops an argument named like a built in", () => {
+    expect(messageDefects("{constructor} is ready", "Ready", "en")).toEqual([
+      "takes () where English takes (constructor)",
+    ]);
   });
 
   it("refuses a translation that is not an ICU message", () => {

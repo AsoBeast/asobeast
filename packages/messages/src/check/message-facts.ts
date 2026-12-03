@@ -49,7 +49,7 @@ function note(facts: MessageFacts, element: MessageFormatElement): void {
 
 export function messageFacts(message: string): MessageFacts {
   const facts: MessageFacts = {
-    arguments: {},
+    arguments: Object.create(null) as MessageArguments,
     plurals: [],
     formatsWithTheEngine: false,
   };
