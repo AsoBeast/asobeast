@@ -10,7 +10,11 @@ import { chartMarks, RankingChart } from "@/components/charts/RankingChart";
 import { ANNOTATION_LINE_PROPS } from "@/components/charts/theme";
 import { useCompetitorReleases } from "@/components/charts/use-competitor-releases";
 import { CardContent } from "@/components/ui/card";
-import { appDetailOptions, changesOptions } from "@/lib/queries";
+import {
+  failedRead,
+  InlineQueryError,
+} from "@/components/layout/InlineQueryError";
+import { appDetailOptions, chartChangesOptions } from "@/lib/queries";
 
 const ANNOTATION_KEY: ChartKeyItem = {
   label: "Annotation",
@@ -34,12 +38,12 @@ export function PositionsChart({
   chartRef: RefObject<HTMLDivElement | null>;
 }) {
   const { data: app } = useSuspenseQuery(appDetailOptions(id));
-  const { data: changes } = useQuery(
-    changesOptions(id, days, country, { owner: "yours" }),
+  const changesRead = useQuery(
+    chartChangesOptions(id, days, country, { owner: "yours" }),
   );
   const releases = useCompetitorReleases(id, days, country);
   const marks = [
-    ...ownMarks(changes?.events ?? [], app.store),
+    ...ownMarks(changesRead.data?.events ?? [], app.store),
     ...releases.marks,
   ];
   const drawn = chartMarks(chart, marks, annotations);
@@ -59,6 +63,12 @@ export function PositionsChart({
         annotations={annotations}
         ownKey
       />
+      {failedRead(changesRead) ? (
+        <InlineQueryError
+          message="The listing changes could not be loaded."
+          read={changesRead}
+        />
+      ) : null}
       <CompetitorReleasesError releases={releases} />
     </CardContent>
   );

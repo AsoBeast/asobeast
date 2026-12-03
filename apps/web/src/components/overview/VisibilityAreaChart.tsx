@@ -60,7 +60,7 @@ import { formatDayMonth, formatNumber } from "@/lib/format";
 import {
   annotationsOptions,
   appDetailOptions,
-  changesOptions,
+  chartChangesOptions,
   visibilityOptions,
 } from "@/lib/queries";
 import {
@@ -179,7 +179,7 @@ export function VisibilityAreaChart({
     visibilityOptions(id, previousRange(bounds, days), country),
   );
   const changesRead = useQuery(
-    changesOptions(id, days, country, { owner: "yours" }),
+    chartChangesOptions(id, days, country, { owner: "yours" }),
   );
   const { data: annotations } = useQuery(annotationsOptions(id));
 

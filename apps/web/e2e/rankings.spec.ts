@@ -4,7 +4,11 @@ import { expect, test } from "./session.mts";
 import { hoverForTooltip } from "./hover.mts";
 import { hydrated } from "./hydrated.mts";
 import { seedCookies } from "./routes.mts";
-import { NO_APPS_COOKIE, utcDaysAgo } from "./fixtures.mts";
+import {
+  NO_APPS_COOKIE,
+  utcDaysAgo,
+  utcTimestampDaysAgo,
+} from "./fixtures.mts";
 import {
   RANKINGS_EDGE_COOKIE,
   RTL_ENTRANT_KEYWORD,
@@ -499,6 +503,57 @@ test("has no competitor toggle without competitors", async ({ page }) => {
 
   await expect(page.getByRole("tablist", { name: "Date range" })).toBeVisible();
   await expect(competitorReleases(page)).toHaveCount(0);
+});
+
+test("a release first seen before the range is not marked inside it", async ({
+  page,
+}) => {
+  const release = { field: "version", before: "3.1", after: "3.2" };
+  const timeline = [
+    { daysAgo: 3, field: "subtitle", before: "Timer", after: "Focus timer" },
+    { daysAgo: 5, localization: "de-DE", ...release },
+    { daysAgo: 9, ...release },
+  ];
+  await page.route(/owner=yours/, (route) => {
+    const days = Number(
+      new URL(route.request().url()).searchParams.get("days"),
+    );
+    return route.fulfill({
+      json: {
+        events: timeline
+          .filter(({ daysAgo }) => daysAgo < days)
+          .map(({ daysAgo, ...event }) => ({
+            id: `change-${daysAgo}`,
+            appId: "app-1",
+            appName: "Focus Timer",
+            isCompetitor: false,
+            capturedAt: utcTimestampDaysAgo(daysAgo),
+            ...event,
+          })),
+      },
+    });
+  });
+  await page.goto("/apps/app-1/rankings?range=7d");
+
+  await expect(markKey(page).getByRole("listitem")).toHaveText([
+    "Listing change",
+  ]);
+});
+
+test("a failed own changes read offers a retry", async ({ page, context }) => {
+  await seedCookies(context, { [CHANGES_STATE_COOKIE]: "releases" });
+  let down = true;
+  await page.route(/owner=yours/, (route) =>
+    down ? route.fulfill({ status: 500, json: {} }) : route.continue(),
+  );
+  await page.goto("/apps/app-1/rankings");
+
+  await expect(
+    page.getByText("The listing changes could not be loaded."),
+  ).toBeVisible({ timeout: 15_000 });
+  down = false;
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(chartMark(page, "release")).toHaveCount(1);
 });
 
 test("a failed competitor read leaves the own marks on the chart", async ({

@@ -33,7 +33,7 @@ import {
 } from "@/components/layout/InlineQueryError";
 import {
   appDetailOptions,
-  changesOptions,
+  chartChangesOptions,
   keywordsOptions,
   rankingsOptions,
 } from "@/lib/queries";
@@ -120,9 +120,12 @@ function KeywordDynamicsBody({
     placeholderData: keepPreviousData,
   });
   const changesRead = useQuery(
-    changesOptions(id, presetDays(range), queryMarket(market, homeCountry), {
-      owner: "yours",
-    }),
+    chartChangesOptions(
+      id,
+      presetDays(range),
+      queryMarket(market, homeCountry),
+      { owner: "yours" },
+    ),
   );
 
   const data = rankingsRead.data;
