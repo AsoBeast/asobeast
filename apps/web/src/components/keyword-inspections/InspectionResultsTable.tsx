@@ -7,6 +7,8 @@ import type {
 } from "@asobeast/shared";
 import { AppIcon } from "@/components/AppIcon";
 import { MatchedText } from "@/components/keyword-match/MatchedText";
+import { ListingText } from "@/components/keywords/serp/ListingText";
+import { listingLineOf } from "@/components/keywords/serp/listing-line";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -34,6 +36,7 @@ function ResultName({
   const line = [result.developer, sinceUpdate(result.updatedAt, at)]
     .filter((part) => part !== null)
     .join(" · ");
+  const listing = listingLineOf(result);
   return (
     <div className="flex min-w-0 items-center gap-2.5">
       <AppIcon src={result.iconUrl} size={24} />
@@ -52,6 +55,7 @@ function ResultName({
             </span>
           ) : null}
         </span>
+        {listing ? <ListingText line={listing} /> : null}
         {line === "" ? null : (
           <span
             title={line}

@@ -7,7 +7,7 @@ export function ListingText({ line }: { line: ListingLine }) {
   return (
     <span
       dir="auto"
-      className="text-caption text-muted-foreground wrap-anywhere"
+      className="text-caption whitespace-normal text-muted-foreground wrap-anywhere"
     >
       <Separated
         parts={[
