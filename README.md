@@ -2,16 +2,22 @@
   <a href="https://asobeast.com/?utm_source=github&utm_medium=readme&utm_campaign=asobeast-readme"><img src="docs/images/logo-mark.png" alt="AsoBeast logo" width="112" /></a>
   <h1>AsoBeast</h1>
   <p><strong>AsoBeast is an open-source App Store Optimization (ASO) tool and keyword rank tracker for the Apple App Store and Google Play.</strong></p>
-  <p>See where your app ranks for every tracked keyword each day, and what to change next.</p>
-  <p>Use the hosted service at <a href="https://asobeast.com/?utm_source=github&utm_medium=readme&utm_campaign=asobeast-readme">asobeast.com</a>, 7 days free on a card, or self-host it free with Docker under AGPL-3.0. Both run the same code.</p>
+  <p>See where your app ranks for every keyword each day, what each update moved and what to fix next.</p>
   <p>
     <a href="https://app.asobeast.com/register?utm_source=github&utm_medium=readme&utm_campaign=hero"><img alt="Start a free 7-day AsoBeast trial" src="https://img.shields.io/badge/Start_free_7--day_trial-a8520a?style=for-the-badge" /></a>
     <a href="#quick-start"><img alt="Self-host with Docker" src="https://img.shields.io/badge/Self--host_with_Docker-57606a?style=for-the-badge" /></a>
   </p>
+</div>
+
+https://github.com/user-attachments/assets/6c922aaf-c25d-4cf1-9b26-01ab38039ab8
+
+<div align="center">
+  <p><sub>A 49 second tour, with sound. The app is Where Am I?, our own game, and its rank history is sample data.</sub></p>
+  <p>Use the hosted service at <a href="https://asobeast.com/?utm_source=github&utm_medium=readme&utm_campaign=asobeast-readme">asobeast.com</a>, 7 days free on a card, or self-host it free with Docker under AGPL-3.0. Both run the same code.</p>
   <p>
     <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" /></a>
     <a href="https://github.com/AsoBeast/asobeast/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/AsoBeast/asobeast" /></a>
-    <a href="https://github.com/AsoBeast/asobeast/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/AsoBeast/asobeast?style=flat" /></a>
+    <a href="https://github.com/AsoBeast/asobeast"><img alt="GitHub stars" src="https://img.shields.io/github/stars/AsoBeast/asobeast?style=flat" /></a>
     <a href="https://glama.ai/mcp/servers/AsoBeast/asobeast"><img alt="AsoBeast MCP server on Glama" src="https://glama.ai/mcp/servers/AsoBeast/asobeast/badges/score.svg" /></a>
   </p>
   <p>
@@ -23,13 +29,37 @@
   </p>
 </div>
 
-<a href="https://asobeast.com/?utm_source=github&utm_medium=readme&utm_campaign=asobeast-readme"><img src="docs/images/readme/hero.gif" alt="See your visibility climb: the AsoBeast app overview switching between its visibility, share of voice, keywords in top 10 and rating charts, each rising over 90 days" width="100%" /></a>
-
 ## What is AsoBeast?
 
 **AsoBeast** is a self-hostable ASO tool for App Store and Google Play keyword research and daily rank tracking. It imports a listing, tracks its keyword rankings every day, watches competitors, reviews and listing changes, and turns that history into a prioritized list of ASO work. It is an open-source alternative to AppTweak and AppFollow for keyword research and rank tracking, built for indie developers, small studios and agencies with a portfolio measured in apps rather than hundreds.
 
-A self-hosted AsoBeast sends every store request as an ordinary public search or page request from your own server. You need no ASO vendor account or API key, your keyword list stays in your own database, and there is no telemetry.
+A self-hosted AsoBeast reads public store data with requests from your own server. You need no ASO vendor account or API key, your keyword list stays in your own database, and there is no telemetry.
+
+## See it work
+
+### Every keyword, checked every day
+
+AsoBeast checks each tracked keyword daily in every country you add, as deep as the store lists, up to position 200. [Read rankings](https://docs.asobeast.com/guides/read-rankings)
+
+<img src="docs/images/readme/positions.gif" alt="Keyword positions over 90 days in AsoBeast: four keywords climb on the US App Store, geography trivia from 83 to 6" width="100%" />
+
+### What moved after each update
+
+Each change to your listing shows what it did to positions and visibility after 7, 14 and 28 days. [Listing changes](https://docs.asobeast.com/guides/listing-changes)
+
+<img src="docs/images/readme/changes.gif" alt="Change impact of one listing update in AsoBeast: visibility goes from 17.1 to 18.3 after 7 days, 19.6 after 14 days and 22.1 after 28 days" width="100%" />
+
+### Try a fix before you ship it
+
+Draft the next title, subtitle and keyword field, and see which tracked keywords the draft would cover. [Draft a listing](https://docs.asobeast.com/guides/metadata-workbench#draft-a-listing)
+
+<img src="docs/images/readme/draft.gif" alt="Adding flag, country, guessing and location to a draft iOS keyword field raises coverage from 12 to 15 of 17 tracked keywords" width="100%" />
+
+### Ask Claude, over MCP
+
+Connect Claude, Cursor or VS Code and ask about your own rankings in plain words. [Set up the MCP server](https://docs.asobeast.com/mcp/setup)
+
+<img src="docs/images/readme/mcp.gif" alt="Asked which keywords are closest to the top 10 on the App Store, the assistant calls AsoBeast and answers world geography 15, geography game 16 and capitals quiz 18" width="100%" />
 
 ## Quick start
 
@@ -51,7 +81,7 @@ docker compose -f docker-compose.pull.yml up -d --wait
 Open http://localhost:3001, create the owner account (registration then closes) and import a store URL. AsoBeast picks keywords from the listing and runs their first rank checks right away.
 
 > [!NOTE]
-> Safari drops the session cookie on plain HTTP, so use Chrome or Firefox for a local evaluation or put the instance behind HTTPS. See [troubleshooting](https://docs.asobeast.com/operations/troubleshooting#signing-in-returns-to-the-sign-in-form).
+> Over plain HTTP, sign in works only at `http://localhost:3001` in Chrome or Firefox. For Safari, or to open AsoBeast from another machine, put it behind HTTPS. See [troubleshooting](https://docs.asobeast.com/operations/troubleshooting#signing-in-returns-to-the-sign-in-form).
 
 <details>
 <summary>Build from source instead</summary>
@@ -82,34 +112,21 @@ Ask the agent which keywords dropped this week, which competitor entered the top
 
 ## Features
 
-<p align="center">
-  <a href="https://docs.asobeast.com/guides/read-rankings"><img src="docs/images/readme/rankings.gif" alt="Track every keyword to #200: the keyword positions chart switching between 7, 30 and 90 days, with a tooltip along four climbing keywords" width="49%" /></a>
-  <a href="https://docs.asobeast.com/guides/listing-changes"><img src="docs/images/readme/changes.gif" alt="See what each change did: visibility up 0.6 after 7 days, 3.0 after 14 days and 6.6 after 28 days for one listing update" width="49%" /></a>
-</p>
-<p align="center">
-  <a href="https://docs.asobeast.com/guides/track-keywords"><img src="docs/images/readme/keyword.gif" alt="Every keyword's history: opening a keyword shows its opportunity, popularity, difficulty and 90 day position history" width="49%" /></a>
-  <a href="https://docs.asobeast.com/mcp/introduction"><img src="docs/images/readme/mcp.gif" alt="Ask Claude Code over MCP: Claude Code answers how an app did in the 28 days after its Oct 27 update, using the AsoBeast MCP server" width="49%" /></a>
-</p>
-
-- Import any App Store or Google Play URL once and [track its keywords](https://docs.asobeast.com/guides/track-keywords) daily in as many countries as you need. Setup suggests markets from the languages your listing ships.
+- Import any iPhone or Google Play app by its store URL once and [track its keywords](https://docs.asobeast.com/guides/track-keywords) daily in as many countries as you need. For an App Store app, setup suggests markets from the other languages your listing ships.
 - [Rank checks](https://docs.asobeast.com/concepts/positions) read as deep as each store lists, up to 200: the App Store usually returns 140 to 200 results and Google Play about 30. One search per keyword covers your app and every competitor.
-- Research any keyword before you track it: the [keyword inspector](https://docs.asobeast.com/guides/keyword-inspections) shows popularity, difficulty, the store's autocomplete and the top 50 apps in any country, and [keyword discovery](https://docs.asobeast.com/guides/keyword-discovery) finds the searches your app already ranks for.
+- Research any keyword before you track it: the [keyword inspector](https://docs.asobeast.com/guides/keyword-inspections) shows popularity, difficulty, the store's autocomplete and up to the top 50 apps in any country, and [keyword discovery](https://docs.asobeast.com/guides/keyword-discovery) finds the searches your app already ranks for.
 - AsoBeast scores every keyword for popularity, difficulty and opportunity, and each score shows its source, calculation version, capture date and confidence. Popularity estimates a keyword's search demand, and difficulty estimates how hard its current top results are to displace. The [scoring method](https://docs.asobeast.com/concepts/scoring) is published and versioned.
-- [Competitors](https://docs.asobeast.com/guides/competitors) come from live search results, with the keyword gaps where each one outranks you, and you can follow [top charts](https://docs.asobeast.com/guides/top-charts) by country and category. An App Store app also sees which of its competitors' pages the store recommends it on.
+- [Competitor](https://docs.asobeast.com/guides/competitors) suggestions come from live search results and the store's similar apps, with the keyword gaps where each one outranks you, and you can follow [top charts](https://docs.asobeast.com/guides/top-charts) by country and category.
 - The [metadata workbench](https://docs.asobeast.com/guides/metadata-workbench) lints each indexed field against its store limit and holds one private iOS keyword field per localization.
-- Link the App Store and Google Play listings of one product into a [portfolio](https://docs.asobeast.com/guides/portfolio) group, and send its weekly digest to an alert channel.
+- Link the App Store and Google Play listings of one product into a [portfolio](https://docs.asobeast.com/guides/portfolio) group, and send a weekly portfolio digest to an alert channel.
 - Every metadata change, yours or a competitor's, lands in the [changes feed](https://docs.asobeast.com/guides/listing-changes). Your own changes show what they did to positions and visibility after 7, 14 and 28 days.
-- [Reviews](https://docs.asobeast.com/guides/reviews) sync with their ratings, and repeated language in negative reviews becomes keyword ideas. You can draft a reply with AI and, with the store console connected, post it once you approve it.
+- [Reviews](https://docs.asobeast.com/guides/reviews) sync with their ratings, and repeated phrases in reviews become keyword ideas. You can draft a reply with AI and, with the store console connected, post it once you approve it.
 - The [Action Center](https://docs.asobeast.com/guides/action-center) runs seventeen deterministic rules over your history and ranks what to do next, each action with the numbers behind it. AI can summarize an action but never adds or reorders one. The [audit](https://docs.asobeast.com/guides/aso-audit) scores the listing itself.
-- Connect an App Store Connect key or a Google Play service account to read the [store's own reports](https://docs.asobeast.com/guides/store-funnel): impressions, page views, Get taps and conversion on the App Store, and installs per search term on Google Play.
-- [Alerts](https://docs.asobeast.com/guides/alerts) for rank drops, first rankings, metadata changes, chart moves, rating drops, review spikes and store funnel spikes go out by email, webhook, Slack, Discord, Microsoft Teams, Telegram or Google Chat.
-- The [MCP server](https://docs.asobeast.com/mcp/introduction) gives Claude, Cursor, VS Code and other clients 46 read tools and 8 opt-in write tools, and the [HTTP API](https://docs.asobeast.com/api-reference/introduction) is documented with OpenAPI.
+- Connect an App Store Connect key or a Google Play service account to read the [store's own reports](https://docs.asobeast.com/guides/store-funnel): impressions, page views, Get taps and conversion on the App Store, and installs per search term on Google Play. A self-hosted instance needs `STORE_CONNECT_ENCRYPTION_KEY` set first.
+- [Alerts](https://docs.asobeast.com/guides/alerts) for rank drops, first rankings, metadata changes, chart moves, rating drops and review spikes go out by email, webhook, Slack, Discord, Microsoft Teams, Telegram or Google Chat.
+- The [MCP server](https://docs.asobeast.com/mcp/introduction) gives Claude, Cursor, VS Code and other clients more than 40 read tools and 8 opt-in write tools, and the [HTTP API](https://docs.asobeast.com/api-reference/introduction) is documented with OpenAPI.
 
-## What's new in AsoBeast 2
-
-AsoBeast 2 redesigns every screen. The dashboard and each app's overview open with what moved and what to do next, and the keywords page shows a trend line and the top apps for every keyword. AsoBeast 2 also adds the keyword inspector, featuring readiness in the audit and a ratings goal, and the changes feed now records in-app events and featuring.
-
-Upgrading from AsoBeast 1.x needs no script or agent changes, because nothing in the HTTP API or the MCP tools was removed, renamed or narrowed, and the API migrates the database on boot. If you pin the image tag `1`, change it to `2`, because a major tag never moves to the next major. See [upgrade and roll back](https://docs.asobeast.com/install/upgrade).
+New in AsoBeast 2.1: listing drafts with a live store preview, target keywords for each App Store language and share cards for your charts. Every version is in the [releases](https://github.com/AsoBeast/asobeast/releases), and [upgrade and roll back](https://docs.asobeast.com/install/upgrade) covers moving from 1.x.
 
 ## How AsoBeast compares
 
@@ -122,13 +139,13 @@ Upgrading from AsoBeast 1.x needs no script or agent changes, because nothing in
 | Score methodology          | Published, versioned, inspectable | Usually proprietary                |
 | Extending it               | Fork it, it is AGPL-3.0           | File a feature request             |
 
-AsoBeast has no open core: the hosted service at asobeast.com runs the same code with every feature, so you can start on the [7-day free trial](https://app.asobeast.com/register?utm_source=github&utm_medium=readme&utm_campaign=compare) without running a server.
+AsoBeast has no open core: the hosted service at asobeast.com runs the same code with every feature, within the limits of your plan, so you can start on the [7-day free trial](https://app.asobeast.com/register?utm_source=github&utm_medium=readme&utm_campaign=compare) without running a server.
 
 ## Frequently asked questions
 
 ### Is AsoBeast free and open source?
 
-AsoBeast is free and open source under AGPL-3.0. The hosted service at asobeast.com is paid, from \$10 a month, after a 7-day free trial on a card. Cancel before day 7 and nothing is charged. See [pricing](https://docs.asobeast.com/legal/pricing). If you offer a modified version as a network service, the AGPL asks you to share that modified source with its users.
+AsoBeast is free and open source under AGPL-3.0. The hosted service at asobeast.com is paid, from \$10 a month before tax, after a 7-day free trial on a card. Cancel before day 7 and nothing is charged. See [pricing](https://docs.asobeast.com/legal/pricing). If you offer a modified version as a network service, the AGPL asks you to share that modified source with its users.
 
 ### What is App Store Optimization (ASO)?
 
@@ -144,7 +161,7 @@ For keyword research and daily rank tracking, yes. AsoBeast tracks App Store and
 
 ### Does AsoBeast need an App Store Connect or Google Play Console account?
 
-No. AsoBeast reads public store data, so you can track any app, including your competitors. Connecting a console is optional and adds the store's own impressions, page views and conversion for your apps, and installs per search term on Google Play. The key is sealed at rest. See [the store funnel](https://docs.asobeast.com/guides/store-funnel).
+No. AsoBeast reads public store data, so you can track any iPhone or Google Play app, including your competitors. Connecting a console is optional. It adds impressions, page views and conversion on the App Store, and store listing visitors, conversion and installs per search term on Google Play. The key is sealed at rest. See [the store funnel](https://docs.asobeast.com/guides/store-funnel).
 
 ### How often does AsoBeast check keyword rankings?
 
@@ -156,7 +173,7 @@ AsoBeast supports the Apple App Store and Google Play. Apple indexes the title, 
 
 ### Can I track keywords in more than one country?
 
-Yes. An app is imported once and each tracked keyword carries its own country, so one listing can track many markets. Each market adds daily store requests, and setup shows what a market costs before you add it. See [countries and markets](https://docs.asobeast.com/concepts/countries).
+Yes. An app is imported once and each tracked keyword carries its own country, so one listing can track many markets. Each market adds daily store requests, and setup shows what a suggested market costs before you add it. See [countries and markets](https://docs.asobeast.com/concepts/countries).
 
 ### Can I connect AsoBeast to Claude or another AI agent?
 
@@ -168,7 +185,7 @@ Yes. The keyword import reads CSV exports from Astro, AppFollow and Sonar by the
 
 ### Does AsoBeast send my data anywhere?
 
-By default, a self-hosted AsoBeast sends only store requests from your server: public searches and listing pages, from your own address or through a proxy you configure. Everything else is off until you set it up: alerts, email, OpenAI assistance, Apple Ads popularity, the store status check and a connected App Store Connect or Google Play Console account. There is no telemetry. See [what leaves your deployment](https://docs.asobeast.com/legal/data-collection).
+By default, a self-hosted AsoBeast sends only store requests from your server: public searches, autocomplete, charts, reviews, listing pages and their images, from your own address or through a proxy you configure. Everything else is off until you set it up: alerts, email, OpenAI assistance, Apple Ads popularity, the store status check, web error reporting and a connected App Store Connect or Google Play Console account. There is no telemetry. See [what leaves your deployment](https://docs.asobeast.com/legal/data-collection).
 
 ## Limitations
 
