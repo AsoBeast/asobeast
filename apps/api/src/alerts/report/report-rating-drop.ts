@@ -1,9 +1,12 @@
 import {
+  formatUtcDate,
   formatUtcDateRange,
   type RatingDroppedPayload,
 } from '@asobeast/shared';
 import type { ReportFact, ReportRow } from './report';
-import { plural } from './report-rows';
+import { listPhrase, plural } from './report-rows';
+
+type MarketLabel = (country: string) => string;
 
 const DAY_MS = 86_400_000;
 
@@ -18,21 +21,37 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 }
 
+function shippedClause(alert: RatingDroppedPayload): string {
+  if (!alert.version) return '';
+  const on = alert.versionReleasedOn
+    ? ` on ${formatUtcDate(alert.versionReleasedOn)}`
+    : '';
+  return `, since ${versionLabel(alert.version)} shipped${on}`;
+}
+
+function alsoFellClause(
+  alert: RatingDroppedPayload,
+  marketLabel: MarketLabel,
+): string {
+  if (!alert.markets?.length) return '';
+  const markets = alert.markets.map((market) => marketLabel(market.country));
+  return `, and also fell in ${listPhrase(markets)}`;
+}
+
 export function ratingDropSentence(
   alert: RatingDroppedPayload,
   app: string,
   market: string,
+  marketLabel: MarketLabel,
 ): string {
   const days = plural(daysBetween(alert.fromDate, alert.toDate), 'day');
-  const shipped = alert.version
-    ? `, since ${versionLabel(alert.version)} shipped`
-    : '';
-  return `${app}'s average rating fell from ${average(alert.from)} to ${average(alert.to)} in ${market} over ${days}${shipped}`;
+  return `${app}'s average rating fell from ${average(alert.from)} to ${average(alert.to)} in ${market} over ${days}${shippedClause(alert)}${alsoFellClause(alert, marketLabel)}`;
 }
 
 export function ratingDropFacts(
   alert: RatingDroppedPayload,
   market: string,
+  marketLabel: MarketLabel,
 ): ReportFact[] {
   return [
     { label: 'Market', value: market },
@@ -51,6 +70,22 @@ export function ratingDropFacts(
     },
     ...(alert.version
       ? [{ label: 'Version', value: versionLabel(alert.version) }]
+      : []),
+    ...(alert.version && alert.versionReleasedOn
+      ? [{ label: 'Released', value: formatUtcDate(alert.versionReleasedOn) }]
+      : []),
+    ...(alert.markets?.length
+      ? [
+          {
+            label: 'Also fell in',
+            value: listPhrase(
+              alert.markets.map(
+                (fallen) =>
+                  `${marketLabel(fallen.country)} ${average(fallen.from)} → ${average(fallen.to)}`,
+              ),
+            ),
+          },
+        ]
       : []),
   ];
 }

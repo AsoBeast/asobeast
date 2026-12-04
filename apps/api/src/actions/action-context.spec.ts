@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { ConfigService } from '@nestjs/config';
 import {
   DailyBudget,
@@ -118,6 +119,7 @@ interface PrismaStubData {
     title: string;
   }>;
   heldActions?: HeldActionRow[];
+  marketSnapshots?: unknown[];
 }
 
 interface HeldActionRow {
@@ -159,7 +161,13 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
     findMany: jest.fn(() => Promise.resolve(data.auditScores ?? [])),
   },
   appSnapshot: {
-    findMany: jest.fn(() => Promise.resolve(data.snapshots ?? [])),
+    findMany: jest.fn((args: { where: { country?: unknown } }) =>
+      Promise.resolve(
+        isDeepStrictEqual(args.where.country, { not: null })
+          ? (data.marketSnapshots ?? [])
+          : (data.snapshots ?? []),
+      ),
+    ),
   },
   serpEntry: {
     findMany: jest.fn(() => Promise.resolve(data.serpEntries ?? [])),
@@ -272,7 +280,7 @@ describe('ActionContextLoader', () => {
     expect(prisma.changeEvent.findMany).toHaveBeenCalledTimes(2);
     expect(prisma.review.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.auditScore.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.appSnapshot.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.appSnapshot.findMany).toHaveBeenCalledTimes(3);
     expect(prisma.serpEntry.findMany).toHaveBeenCalledTimes(1);
   });
 
@@ -423,7 +431,7 @@ describe('ActionContextLoader', () => {
         },
       }),
     ]);
-    expect(prisma.appSnapshot.findMany.mock.calls[1]).toEqual([
+    expect(prisma.appSnapshot.findMany.mock.calls[2]).toEqual([
       {
         where: {
           appId: { in: ['comp_1'] },
@@ -950,6 +958,74 @@ describe('ActionContextLoader', () => {
 
     expect(context.apps[0].latestVersion).toBe('4.2.0');
     expect(context.apps[0].previousVersion).toBe('4.1.0');
+  });
+
+  it('lists the releases of the window, newest first', async () => {
+    const context = await loaderFor(
+      buildPrisma({
+        snapshots: [
+          {
+            appId: 'app_1',
+            version: '4.2.0',
+            capturedAt: NOW,
+            storeUpdatedAt: null,
+          },
+          {
+            appId: 'app_1',
+            version: '4.2.0',
+            capturedAt: new Date('2026-07-20T03:00:00.000Z'),
+            storeUpdatedAt: null,
+          },
+          {
+            appId: 'app_1',
+            version: '4.1.0',
+            capturedAt: new Date('2026-07-10T03:00:00.000Z'),
+            storeUpdatedAt: new Date('2026-07-08T00:00:00.000Z'),
+          },
+        ],
+      }),
+      [],
+    ).load(budget, NOW);
+
+    expect(context.apps[0].releases).toEqual([
+      { version: '4.2.0', releasedAt: new Date('2026-07-20T03:00:00.000Z') },
+      { version: '4.1.0', releasedAt: new Date('2026-07-08T00:00:00.000Z') },
+    ]);
+  });
+
+  it('reads the ratings of the other markets in the same window', async () => {
+    const capturedAt = new Date('2026-07-20T03:00:00.000Z');
+    const prisma = buildPrisma({
+      marketSnapshots: [
+        {
+          appId: 'app_1',
+          country: 'de',
+          capturedAt,
+          ratingAvg: 4.4,
+          ratingCount: 310,
+        },
+      ],
+    });
+
+    const context = await loaderFor(prisma, []).load(budget, NOW);
+
+    expect(prisma.appSnapshot.findMany).toHaveBeenCalledWith({
+      where: {
+        appId: { in: ['app_1'] },
+        country: { not: null },
+        capturedAt: { gte: new Date(NOW.getTime() - 35 * DAY_MS) },
+      },
+      select: {
+        appId: true,
+        country: true,
+        capturedAt: true,
+        ratingAvg: true,
+        ratingCount: true,
+      },
+    });
+    expect(context.apps[0].marketRatings).toEqual([
+      { country: 'de', capturedAt, ratingAvg: 4.4, ratingCount: 310 },
+    ]);
   });
 
   it('reports no previous version for a first release', async () => {

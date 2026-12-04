@@ -17,6 +17,10 @@ export const HOME_EVENTS = {
 
 export const EVERY_LISTING = {} satisfies Prisma.AppSnapshotWhereInput;
 
+export const OTHER_MARKET_LISTINGS = {
+  country: { not: null },
+} satisfies Prisma.AppSnapshotWhereInput;
+
 export const NEWEST_FIRST = {
   capturedAt: 'desc',
 } satisfies Prisma.AppSnapshotOrderByWithRelationInput;

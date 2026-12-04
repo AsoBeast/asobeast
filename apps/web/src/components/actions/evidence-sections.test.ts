@@ -236,6 +236,38 @@ describe("evidenceSections", () => {
     ).toEqual({ metric: "rating", value: 3.5 });
   });
 
+  it("names the release and the markets a rating drop follows", () => {
+    const attributed = evidenceOf("act-decline");
+
+    expect(factValues(attributed)).toMatchObject({
+      Release: "4.2.0 on Jul 20, 2026",
+      "Low reviews on the release": "40%",
+    });
+    expect(lists(attributed)).toEqual({
+      "Also fell in": ["Germany 4.6 → 4.2", "France 4.5 → 4.4"],
+    });
+  });
+
+  it("leaves out the release and markets a decline does not have", () => {
+    const attributed = evidenceOf("act-decline");
+    if (attributed.rule !== "reviews.investigate_rating_decline") {
+      throw new Error("not a decline");
+    }
+    const evidence = { ...attributed };
+    delete evidence.release;
+    delete evidence.markets;
+    const withRelease = {
+      ...evidence,
+      release: { version: "4.2.0", releasedOn: "2026-07-20", lowShare: null },
+    };
+
+    expect(factValues(evidence)).not.toHaveProperty("Release");
+    expect(factValues(withRelease)).not.toHaveProperty(
+      "Low reviews on the release",
+    );
+    expect(lists(evidence)).toEqual({});
+  });
+
   it("writes both review averages with one decimal", () => {
     const evidence = evidenceOf("act-decline");
     if (evidence.rule !== "reviews.investigate_rating_decline") {

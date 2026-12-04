@@ -203,6 +203,7 @@ export function factsOf(
       return ratingDropFacts(
         payload,
         storefrontLabel(payload.country, withFlag),
+        (country) => storefrontLabel(country, withFlag),
       );
     case 'review.spike':
       return reviewSpikeFacts(payload);

@@ -18,6 +18,7 @@ export function ratingDroppedPayload(
   drop: RatingDrop,
   actionId: string | null,
   occurredAt: Date,
+  attribution: Pick<RatingDroppedPayload, 'versionReleasedOn' | 'markets'> = {},
 ): RatingDroppedPayload {
   return {
     event: 'rating.dropped',
@@ -25,6 +26,7 @@ export function ratingDroppedPayload(
     app: { id: app.id, name: app.name },
     country: app.country,
     ...drop,
+    ...attribution,
     actionId,
   };
 }

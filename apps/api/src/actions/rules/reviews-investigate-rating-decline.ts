@@ -1,4 +1,13 @@
-import { ReviewsInvestigateRatingDeclineEvidence } from '@asobeast/shared';
+import {
+  type FallenMarketRating,
+  type RatingDeclineRelease,
+  ReviewsInvestigateRatingDeclineEvidence,
+  utcDayOf,
+} from '@asobeast/shared';
+import {
+  attributedRelease,
+  fallenMarkets,
+} from '../../apps/release-attribution';
 import type {
   ActionContext,
   ActionContextApp,
@@ -44,6 +53,45 @@ function split(
   };
 }
 
+function releaseOf(
+  app: ActionContextApp,
+  recent: DatedReview[],
+  baselineAverage: number,
+  reviewScoreMax: number,
+): RatingDeclineRelease | null {
+  const visibleBefore = (releasedAt: Date): boolean => {
+    const before = recent.filter((review) => review.reviewedAt < releasedAt);
+    return (
+      before.length >= RATING_DECLINE_MIN_REVIEWS &&
+      round2(baselineAverage - average(before)) >= RATING_DECLINE_MIN_DROP
+    );
+  };
+  const release = attributedRelease(app.releases, visibleBefore);
+  if (!release) return null;
+  const onVersion = recent.filter(
+    (review) => review.version === release.version,
+  );
+  return {
+    version: release.version,
+    releasedOn: utcDayOf(release.releasedAt),
+    lowShare:
+      onVersion.length < RATING_DECLINE_MIN_REVIEWS
+        ? null
+        : round2(
+            onVersion.filter((review) => review.score <= reviewScoreMax)
+              .length / onVersion.length,
+          ),
+  };
+}
+
+function marketsOf(app: ActionContextApp, now: Date): FallenMarketRating[] {
+  if (app.store !== 'APP_STORE') return [];
+  return fallenMarkets(
+    app.marketRatings,
+    new Date(now.getTime() - RATING_DECLINE_RECENT_DAYS * 86_400_000),
+  );
+}
+
 function detectForApp(
   app: ActionContextApp,
   reviewScoreMax: number,
@@ -82,6 +130,10 @@ function detectForApp(
       .slice(0, RATING_DECLINE_MAX_SAMPLES)
       .map((review) => review.id),
   };
+  const release = releaseOf(app, recent, baselineAverage, reviewScoreMax);
+  if (release) evidence.release = release;
+  const markets = marketsOf(app, now);
+  if (markets.length > 0) evidence.markets = markets;
   return {
     rule: 'reviews.investigate_rating_decline',
     appId: app.id,

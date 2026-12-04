@@ -5579,6 +5579,11 @@ export const ACTIONS: ActionItem[] = [
       latestVersion: "4.2.0",
       negativeShare: 0.25,
       sampleReviewIds: ["rev-1", "rev-2"],
+      release: { version: "4.2.0", releasedOn: "2026-07-20", lowShare: 0.4 },
+      markets: [
+        { country: "de", from: 4.6, to: 4.2, ratingCount: 320 },
+        { country: "fr", from: 4.5, to: 4.4, ratingCount: 210 },
+      ],
     },
   },
   {
