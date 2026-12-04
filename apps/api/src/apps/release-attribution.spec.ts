@@ -72,6 +72,15 @@ describe('releasesSince', () => {
     ).toEqual([]);
   });
 
+  it('dates the version live at the start only by the store when older rows lack a version', () => {
+    expect(
+      releasesSince(
+        [capture(0, '3.0'), capture(5, '3.0'), capture(9, null)],
+        daysAgo(35),
+      ),
+    ).toEqual([]);
+  });
+
   it('ignores captures without a version', () => {
     expect(
       releasesSince(
@@ -149,6 +158,14 @@ describe('releasedOnBeforeDrop', () => {
     expect(releasedOnBeforeDrop(history, drop)).toBe('2026-11-26');
   });
 
+  it('gives no day when the store dates the release before the window', () => {
+    const history = [
+      capture(0, '3.2', daysAgo(10), 4.3),
+      capture(8, '3.1', null, 4.6),
+    ];
+    expect(releasedOnBeforeDrop(history, drop)).toBeNull();
+  });
+
   it('gives no day without a shipped version', () => {
     expect(
       releasedOnBeforeDrop([capture(0, '3.1'), capture(8, '3.1')], {
@@ -160,6 +177,7 @@ describe('releasedOnBeforeDrop', () => {
 });
 
 describe('fallenMarkets', () => {
+  const WINDOW = { since: daysAgo(8), now: NOW };
   const market = (
     country: string,
     days: number,
@@ -182,7 +200,7 @@ describe('fallenMarkets', () => {
         market('de', 8, 4.5),
         market('gb', 8, 4.6),
       ],
-      daysAgo(8),
+      WINDOW,
     );
     expect(fallen).toEqual([
       { country: 'de', from: 4.5, to: 4.1, ratingCount: 520 },
@@ -193,7 +211,7 @@ describe('fallenMarkets', () => {
   it('compares the latest capture with the first one since the start', () => {
     const fallen = fallenMarkets(
       [market('de', 0, 4.2), market('de', 6, 4.3), market('de', 9, 4.9)],
-      daysAgo(8),
+      WINDOW,
     );
     expect(fallen).toEqual([
       { country: 'de', from: 4.3, to: 4.2, ratingCount: 400 },
@@ -209,20 +227,44 @@ describe('fallenMarkets', () => {
           market('fr', 0, 4.1),
           market('fr', 8, 4.5, 19),
         ],
-        daysAgo(8),
+        WINDOW,
       ),
     ).toEqual([]);
   });
 
   it('leaves out a market with a single capture since the start', () => {
-    expect(fallenMarkets([market('de', 0, 4.1)], daysAgo(8))).toEqual([]);
+    expect(fallenMarkets([market('de', 0, 4.1)], WINDOW)).toEqual([]);
+  });
+
+  it('leaves out a market whose latest reading is older than two days', () => {
+    expect(
+      fallenMarkets([market('de', 3, 4.1), market('de', 8, 4.5)], WINDOW),
+    ).toEqual([]);
+  });
+
+  it('lists at most the five deepest falls', () => {
+    const countries = ['at', 'be', 'ch', 'de', 'es', 'fr'];
+    const fallen = fallenMarkets(
+      countries.flatMap((country, index) => [
+        market(country, 8, 4.8),
+        market(country, 0, 4.6 - index * 0.1),
+      ]),
+      WINDOW,
+    );
+    expect(fallen.map((row) => row.country)).toEqual([
+      'fr',
+      'es',
+      'de',
+      'ch',
+      'be',
+    ]);
   });
 
   it('skips captures without a rating', () => {
     expect(
       fallenMarkets(
         [market('de', 0, null), market('de', 2, 4.2), market('de', 8, 4.5)],
-        daysAgo(8),
+        WINDOW,
       ),
     ).toEqual([{ country: 'de', from: 4.5, to: 4.2, ratingCount: 400 }]);
   });

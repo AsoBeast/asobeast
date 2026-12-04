@@ -175,6 +175,7 @@ describe('ListingAlerts.recordRatingDrop', () => {
       where: {
         appId: 'app_1',
         country: { not: null },
+        localization: null,
         capturedAt: { gte: daysAgo(20), lte: CAPTURED },
       },
       select: {

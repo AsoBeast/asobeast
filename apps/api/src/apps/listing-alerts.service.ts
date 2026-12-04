@@ -109,7 +109,7 @@ async function marketsBehind(
     rows.flatMap(({ country, ...rating }) =>
       country === null ? [] : [{ country, ...rating }],
     ),
-    new Date(`${drop.fromDate}T00:00:00.000Z`),
+    { since: new Date(`${drop.fromDate}T00:00:00.000Z`), now: capturedAt },
   );
 }
 

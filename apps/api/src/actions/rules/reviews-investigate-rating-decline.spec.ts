@@ -157,15 +157,24 @@ describe('reviews.investigate_rating_decline', () => {
     const daysBefore = (days: number): Date =>
       new Date(NOW.getTime() - days * DAY_MS);
 
-    it('names a release from before the window with its low star share', () => {
+    it('names a release inside the window with its low star share', () => {
       const [detection] = detect([
         app(RECENT, BASELINE, {
-          releases: [{ version: '4.2.0', releasedAt: daysBefore(36) }],
+          releases: [{ version: '4.2.0', releasedAt: daysBefore(10) }],
         }),
       ]);
       expect(detection.evidence).toMatchObject({
-        release: { version: '4.2.0', releasedOn: '2026-06-24', lowShare: 0.25 },
+        release: { version: '4.2.0', releasedOn: '2026-07-20', lowShare: 0.25 },
       });
+    });
+
+    it('names no release that shipped before the window', () => {
+      const [detection] = detect([
+        app(RECENT, BASELINE, {
+          releases: [{ version: '4.2.0', releasedAt: daysBefore(15) }],
+        }),
+      ]);
+      expect(detection.evidence).not.toHaveProperty('release');
     });
 
     it('names a release from last week the drop was not visible before', () => {
@@ -184,12 +193,12 @@ describe('reviews.investigate_rating_decline', () => {
         app(RECENT, BASELINE, {
           releases: [
             { version: '4.3.0', releasedAt: daysBefore(0.5) },
-            { version: '4.2.0', releasedAt: daysBefore(25) },
+            { version: '4.2.0', releasedAt: daysBefore(10) },
           ],
         }),
       ]);
       expect(detection.evidence).toMatchObject({
-        release: { version: '4.2.0', releasedOn: '2026-07-05' },
+        release: { version: '4.2.0', releasedOn: '2026-07-20' },
       });
     });
 
@@ -239,7 +248,7 @@ describe('reviews.investigate_rating_decline', () => {
       const [detection] = detect([
         app(RECENT, BASELINE, {
           store: 'GOOGLE_PLAY',
-          releases: [{ version: '4.2.0', releasedAt: daysBefore(25) }],
+          releases: [{ version: '4.2.0', releasedAt: daysBefore(10) }],
           marketRatings: [
             {
               country: 'de',
@@ -264,7 +273,7 @@ describe('reviews.investigate_rating_decline', () => {
       const [plain] = detect([app()]);
       const [attributed] = detect([
         app(RECENT, BASELINE, {
-          releases: [{ version: '4.2.0', releasedAt: daysBefore(25) }],
+          releases: [{ version: '4.2.0', releasedAt: daysBefore(10) }],
         }),
       ]);
       expect(actionFingerprint(attributed)).toBe(actionFingerprint(plain));

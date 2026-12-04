@@ -1013,6 +1013,7 @@ describe('ActionContextLoader', () => {
       where: {
         appId: { in: ['app_1'] },
         country: { not: null },
+        localization: null,
         capturedAt: { gte: new Date(NOW.getTime() - 35 * DAY_MS) },
       },
       select: {
