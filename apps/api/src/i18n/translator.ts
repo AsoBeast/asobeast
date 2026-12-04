@@ -5,7 +5,6 @@ import {
   type MessageValues,
 } from '@asobeast/messages';
 import { SOURCE_LOCALE, type Locale } from '@asobeast/shared';
-import { Injectable, Logger } from '@nestjs/common';
 import { IntlMessageFormat } from 'intl-messageformat';
 
 type ValuesOf<
@@ -19,6 +18,8 @@ export type Translate<N extends MessageNamespace> = <K extends MessageKey<N>>(
   key: K,
   ...values: ValuesOf<N, K>
 ) => string;
+
+export type ReportFailure = (message: string) => void;
 
 type Values = Readonly<Record<string, string | number>>;
 
@@ -34,11 +35,14 @@ export class MissingMessageError extends Error {
   }
 }
 
-@Injectable()
 export class Translator {
-  private readonly logger = new Logger(Translator.name);
   private readonly formats = new Map<string, IntlMessageFormat>();
   private readonly reported = new Set<string>();
+
+  constructor(
+    private readonly reportFailure: ReportFailure = (message) =>
+      console.error(message),
+  ) {}
 
   bind<N extends MessageNamespace>(locale: Locale, namespace: N): Translate<N> {
     return (key, ...[values]) => this.word(locale, namespace, key, values);
@@ -80,7 +84,7 @@ export class Translator {
   private report(message: string, error: unknown): void {
     if (this.reported.has(message)) return;
     this.reported.add(message);
-    this.logger.error(
+    this.reportFailure(
       `Worded in English because ${message} failed: ${reasonOf(error)}`,
     );
   }

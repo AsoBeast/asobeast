@@ -1,4 +1,6 @@
 import { Logger } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { I18nModule } from './i18n.module';
 import { MissingMessageError, Translator } from './translator';
 
 const mockCatalogs: Record<string, Record<string, Record<string, string>>> = {
@@ -34,14 +36,12 @@ const ranking = { app: 'Calm', keyword: 'sleep', position: 4 };
 
 describe('Translator', () => {
   let translator: Translator;
-  let reported: jest.SpyInstance;
+  let reported: jest.Mock<void, [string]>;
 
   beforeEach(() => {
-    translator = new Translator();
-    reported = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    reported = jest.fn<void, [string]>();
+    translator = new Translator(reported);
   });
-
-  afterEach(() => reported.mockRestore());
 
   it('words a message in English', () => {
     expect(translator.format('en', 'alerts', 'rankFirst', ranking)).toBe(
@@ -144,5 +144,20 @@ describe('Translator', () => {
         translator.format('en', 'alerts', 'rankFirst', partial),
       ).toThrow('keyword');
     });
+  });
+});
+
+describe('the Translator a module provides', () => {
+  it('reports a failing message through the logger', async () => {
+    const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const module = await Test.createTestingModule({
+      imports: [I18nModule],
+    }).compile();
+
+    module.get(Translator).format('en-XA', 'alerts', 'unnamedApp');
+
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(logged.mock.calls[0][0]).toContain('en-XA alerts.unnamedApp');
+    logged.mockRestore();
   });
 });

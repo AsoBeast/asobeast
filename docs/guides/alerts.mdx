@@ -2,7 +2,7 @@
 title: Send alerts
 description: "AsoBeast delivers rank, chart, SERP, metadata, review and action events by signed webhook or SMTP email. Batched delivery is resumable and deduplicated."
 icon: bell
-keywords: ["alerts","webhook","SMTP","email","batched delivery","signature","ALERT_DELIVERY","milestone","first ranking","overtake","unsubscribe","List-Unsubscribe","DKIM","confirm recipient","double opt in","chart.entered","chart.left","chart.milestone","top charts","new review","review stars","rating.dropped","review.spike","rating drop","review spike","app.delisted","app.unlisted_market","delisted","unlisted market","essential alerts","alert rules","rank drop threshold","subject line","alerts page","alert feed","alert_events"]
+keywords: ["alerts","webhook","SMTP","email","batched delivery","signature","ALERT_DELIVERY","milestone","first ranking","overtake","unsubscribe","List-Unsubscribe","DKIM","confirm recipient","double opt in","chart.entered","chart.left","chart.milestone","top charts","new review","review stars","rating.dropped","review.spike","rating drop","review spike","app.delisted","app.unlisted_market","delisted","unlisted market","essential alerts","alert rules","rank drop threshold","subject line","alerts page","alert feed","alert_events","funnel.browse_spike","funnel.install_spike","funnel.new_market","featuring alert","store funnel spike"]
 ---
 
 Alerts fan out to two channel types, webhooks and email, and both carry the same events. Every attempt is recorded in a delivery log so a failing endpoint is visible instead of retrying silently.
@@ -20,7 +20,7 @@ In batched mode each subscribed channel receives the owned app report first and 
 
 Batched delivery is durable. A flush claims a fixed snapshot of pending rows before sending, so a queue or process failure leaves that claim resumable with the same rows, timestamp and delivery identifiers. Later facts wait for a later claim rather than joining the retry. Re runs and multi market checks deduplicate the same fact before it is claimed, with the latest values winning.
 
-A delisting, a lost market, a rating drop and a review spike are recorded in the same database write as the change they report, so the alert exists exactly when the change does, in either mode. With `instant`, these four go out through a short sweep that runs every 15 seconds, not from the capture itself. If Redis is unreachable they wait and go out once it returns, and an alert that could not be sent for seven days is dropped. Every other event in `instant` mode is sent as the run detects it.
+A delisting, a lost market, a rating drop, a review spike and the three [store funnel spikes](#store-funnel-spikes) are recorded in the same database write as the change they report, so the alert exists exactly when the change does, in either mode. With `instant`, these seven go out through a short sweep that runs every 15 seconds, not from the capture itself. If Redis is unreachable they wait and go out once it returns, and an alert that could not be sent for seven days is dropped. Every other event in `instant` mode is sent as the run detects it.
 
 There is no separate alert schedule. `CRON_DAILY` controls when processing starts, while workload and retry duration decide when the report goes out.
 
@@ -84,6 +84,9 @@ The list shows what was detected, not what was sent. An event on the page does n
 | `review.spike` | Reviews dated one day pass the larger of 5 and three times the median of the previous 28 days | None |
 | `app.delisted` | A capture finds that the store no longer lists an owned app or a competitor in its home storefront | None |
 | `app.unlisted_market` | A capture finds that a market storefront no longer lists an app it listed before | None |
+| `funnel.browse_spike` | Browse traffic in a connected store console jumps far above its usual level | None |
+| `funnel.install_spike` | Get taps, or acquisitions on Google Play, jump far above their usual level | None |
+| `funnel.new_market` | A country shows an owned app for the first time in 90 days | None |
 | `action.opened` | An action opens or reopens at or above the priority floor | `ALERT_ACTIONS_MIN_PRIORITY`, default `high` |
 | `metadata.changed` | A snapshot differs from the previous one | None |
 | `serp.entrant` | A new app enters a tracked keyword's top 10 | None |
@@ -96,7 +99,7 @@ A new event never joins an existing subscription, `rating.dropped`, `review.spik
 
 ### Choose rules
 
-The dialogs that add an email alert or a webhook, and **Edit rules** on a channel, list every event as a rule, grouped into rankings, charts, reviews and ratings, listings and reports. Each rule has a switch and a sentence saying when it fires. Three rules take a value inline while they are on: **Rank dropped** takes the positions a keyword must move, **Rating dropped** takes the tenths of a star, and **New review** takes the stars. **Rank improved** follows the rank drop value.
+The dialogs that add an email alert or a webhook, and **Edit rules** on a channel, list every event as a rule, grouped into rankings, charts, reviews and ratings, listings, store console and reports. Each rule has a switch and a sentence saying when it fires. Three rules take a value inline while they are on: **Rank dropped** takes the positions a keyword must move, **Rating dropped** takes the tenths of a star, and **New review** takes the stars. **Rank improved** follows the rank drop value.
 
 Over the API the rank drop value is `rankDropThreshold`, an integer from 1 to 200 on an email alert or a webhook. `null` clears it and an omitted field leaves it as it is. Without a value the channel uses `ALERT_RANK_DROP_THRESHOLD`. A value below `ALERT_RANK_DROP_THRESHOLD` is accepted and counts as that value, because the instance never detects a smaller move: detection always uses `ALERT_RANK_DROP_THRESHOLD`, and a channel's value only filters what that channel receives. The field in Settings says the same.
 
@@ -192,6 +195,18 @@ When the snapshots show that a new version shipped in between, the alert names i
 A sync raises the spike only when the reviews it inserted carried the day over the line, so a later sync of the same day never raises it twice. The spike is stored together with those reviews, so it is sent even when the first attempt fails or Redis is briefly unreachable, and two syncs running at once raise it once. The theme is read before the reviews are stored; when it cannot be read, the alert goes out with `topTheme` empty. The payload carries `count`, `median`, `threshold`, `lowShare` (the share at or below `ALERT_REVIEW_SCORE_MAX`), `lowScoreMax` and `topTheme`, the first theme of the day's reviews when one stands out.
 
 In batched delivery both are deduplicated per app and day and folded into the owned app report as **Rating drops** and **Review spikes** groups. Instant delivery sends each as it happens. Both appear in the delivery log like any event.
+
+## Store funnel spikes
+
+`funnel.browse_spike`, `funnel.install_spike` and `funnel.new_market` tell you that far more people than usual found or installed an owned app, which is often how a featuring first shows. They need a [connected store console](/guides/store-funnel#connect-a-store-console) and use the levels and the final days described in [Spike days](/guides/store-funnel#spike-days). AsoBeast judges the total and every country after each report sync and sends one alert per event, app and day.
+
+- A featuring that spreads over several countries is one alert. A browse or install spike stays quiet when the total or any country had one in the seven days before. A new country alerts each time.
+- The alert names the total when the total jumped, and up to five countries with the highest numbers, each with its usual level.
+- The first sync after connecting only sets the starting point, so the history it brings raises nothing. After that, no day older than two weeks is judged.
+- On Google Play a day waits until both the traffic source file and the country file cover it, so a late file does not hide a spike. A day whose file is still missing after 12 days is judged without it.
+- The alert says that the numbers jumped, not why. It adds a story when the store page listed a new one between a day before and three days after, and otherwise a featuring nomination you submitted for that day.
+
+In batched delivery the three wait for the next daily report and are folded into the owned app report as a **Store funnel spikes** group.
 
 ## Delisted apps and unlisted markets
 
@@ -342,6 +357,23 @@ A review spike carries the day and the numbers it was judged by.
   "lowShare": 0.71,
   "lowScoreMax": 2,
   "topTheme": { "phrase": "crash on launch", "kind": "complaint", "mentions": 9 }
+}
+```
+
+A store funnel spike carries the day, the total when it jumped, or `null`, and the countries that jumped. `usual` is the median of the 28 days before. `evidence` is `{ "kind": "story", "title": … }`, `{ "kind": "nomination" }` or `null`.
+
+```json
+{
+  "event": "funnel.browse_spike",
+  "occurredAt": "2026-12-03T05:31:00.000Z",
+  "app": { "id": "cm1a", "name": "My App", "store": "APP_STORE", "country": "us" },
+  "date": "2026-11-30",
+  "total": { "value": 18612, "usual": 1658 },
+  "markets": [
+    { "country": "de", "value": 14210, "usual": 310 },
+    { "country": "at", "value": 1904, "usual": 42 }
+  ],
+  "evidence": { "kind": "story", "title": "Apps for a calmer day" }
 }
 ```
 

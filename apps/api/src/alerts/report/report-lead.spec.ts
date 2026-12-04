@@ -5,12 +5,18 @@ import type {
 } from '@asobeast/shared';
 import {
   appDelisted,
+  funnelSpike,
   ratingDropped,
   reviewSpike,
 } from '../listing-events.fixture';
 import { batch, emptySection, negative } from '../email-fixtures.fixture';
 import { chartEntered } from '../chart-events.fixture';
-import { drop, improvement, milestone } from '../rank-events.fixture';
+import {
+  drop,
+  firstRanking,
+  improvement,
+  milestone,
+} from '../rank-events.fixture';
 import { leadOf } from './report-lead';
 
 const app = {
@@ -157,6 +163,29 @@ describe('leadOf', () => {
         ]),
       ),
     ).toMatch(/average rating fell/);
+  });
+
+  it('leads with a first ranking before a funnel spike, then an improvement', () => {
+    const first = firstRanking({ app: where });
+    const climbed = improvement({ app: where, keyword: keyword('k1') });
+    const spike = funnelSpike({ app: { ...where, store: 'APP_STORE' } });
+
+    expect(
+      leadOf(
+        owned({ firstRankings: [first], funnelSpikes: [spike] }, [
+          spike,
+          first,
+        ]),
+      ),
+    ).toMatch(/for the first time/);
+    expect(
+      leadOf(
+        owned({ rankImprovements: [climbed], funnelSpikes: [spike] }, [
+          climbed,
+          spike,
+        ]),
+      ),
+    ).toMatch(/^Browse impressions of Where Am I\?/);
   });
 
   it('answers nothing for an empty batch or the competitor watch', () => {

@@ -47,6 +47,7 @@ export const REPORT_GROUP_KINDS = [
   'negativeReviews',
   'newReviews',
   'reviewSpikes',
+  'funnelSpikes',
   'actions',
 ] as const;
 export type ReportGroupKind = (typeof REPORT_GROUP_KINDS)[number];

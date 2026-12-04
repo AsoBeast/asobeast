@@ -19,6 +19,7 @@ import { Translator } from '../../i18n/translator';
 import {
   appDelisted,
   appUnlistedMarket,
+  funnelSpike,
   ratingDropped,
   reviewSpike,
 } from '../listing-events.fixture';
@@ -365,6 +366,19 @@ describe('sentenceOf for the rating and review events', () => {
       emoji: '💬',
       text: 'A spike of 34 reviews for My App on 2 Nov 2026: median 4 a day, 71% at 2 stars or lower',
     });
+  });
+});
+
+describe('sentenceOf for the store funnel events', () => {
+  it('words a spike in the language it is given', () => {
+    const translate = new Translator().bind('en-XA', 'alerts');
+
+    expect(withFlags(funnelSpike()).text).toMatch(
+      /^Browse impressions of My App were 6 times/,
+    );
+    expect(sentenceOf(funnelSpike(), false, translate).text).toMatch(
+      /^\[Brówšé ímþréššíóñš óf My App .*\]$/,
+    );
   });
 });
 

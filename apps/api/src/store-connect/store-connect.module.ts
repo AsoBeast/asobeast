@@ -1,6 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ActionRunModule } from '../actions/action-run.module';
+import { AlertsModule } from '../alerts/alerts.module';
 import { KeywordsModule } from '../keywords/keywords.module';
 import { QUEUES } from '../jobs/jobs.types';
 import { AscApiFactory } from './asc-api.factory';
@@ -8,6 +9,7 @@ import { AscFeaturingSync } from './asc-featuring-sync.service';
 import { AscKeywordFieldSync } from './asc-keyword-field-sync.service';
 import { AscReportSync } from './asc-report-sync.service';
 import { ASC_TRANSPORT, undiciTransport } from './asc-transport';
+import { FunnelSpikeAlerts } from './funnel-spike-alerts.service';
 import { FunnelSpikesService } from './funnel-spikes.service';
 import { GcsApiFactory } from './play/gcs-api.factory';
 import { GCS_TRANSPORT, undiciGcsTransport } from './play/gcs-transport';
@@ -31,6 +33,7 @@ import { StoreReportsWorker } from './store-reports.worker';
 @Module({
   imports: [
     BullModule.registerQueue({ name: QUEUES.STORE_CONNECT }),
+    AlertsModule,
     KeywordsModule,
     ActionRunModule,
   ],
@@ -62,6 +65,7 @@ import { StoreReportsWorker } from './store-reports.worker';
     StoreReportsWorker,
     StoreFunnelService,
     FunnelSpikesService,
+    FunnelSpikeAlerts,
   ],
   exports: [
     StoreConnectionService,

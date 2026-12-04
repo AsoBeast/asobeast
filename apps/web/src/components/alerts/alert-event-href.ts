@@ -46,6 +46,9 @@ export function alertEventHref(item: AlertEventItem): string | null {
     case "review.spike":
       return appPath(primaryAppId, "reviews");
     case "app.delisted":
+    case "funnel.browse_spike":
+    case "funnel.install_spike":
+    case "funnel.new_market":
       return appPath(primaryAppId, "");
     case "app.unlisted_market":
       return appPath(primaryAppId, "keywords", { country: payload.market });

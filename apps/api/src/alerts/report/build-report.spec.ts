@@ -19,6 +19,7 @@ import { milestone } from '../rank-events.fixture';
 import {
   appDelisted,
   appUnlistedMarket,
+  funnelSpike,
   listingBatch,
   listingSection,
   rival,
@@ -302,6 +303,7 @@ describe('reportCounts', () => {
       negativeReviews: 0,
       newReviews: 0,
       reviewSpikes: 0,
+      funnelSpikes: 0,
       actions: 0,
     });
   });
@@ -449,6 +451,39 @@ describe('buildReport with rating drops and review spikes', () => {
       .apps[0];
 
     expect(groups?.groups ?? []).toEqual([]);
+  });
+});
+
+describe('buildReport with store funnel spikes', () => {
+  const payload = listingBatch(
+    listingSection({ funnelSpikes: [funnelSpike()] }),
+    [funnelSpike()],
+  );
+
+  it('titles the group and words its row as the alert', () => {
+    expect(buildReport(payload, ORIGIN).apps[0].groups).toEqual([
+      {
+        kind: 'funnelSpikes',
+        title: 'Store funnel spikes',
+        tone: 'up',
+        total: 1,
+        link: {
+          href: `${ORIGIN}/alerts?app=a&type=funnel.browse_spike,funnel.install_spike,funnel.new_market`,
+          label: 'See all 1 in AsoBeast',
+        },
+        rows: [
+          {
+            kind: 'text',
+            text: 'Browse impressions of My App were 6 times their usual level on 30 Oct 2026',
+            detail: 'US 1,400, usually 200 · DE 240',
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('counts them', () => {
+    expect(reportCounts(payload).funnelSpikes).toBe(1);
   });
 });
 

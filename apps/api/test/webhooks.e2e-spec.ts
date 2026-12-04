@@ -5,6 +5,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import {
   ApiErrorEnvelope,
+  FUNNEL_SPIKE_EVENTS,
   WebhookItem,
   WebhookTestResult,
 } from '@asobeast/shared';
@@ -291,6 +292,18 @@ describe('WebhooksController (e2e)', () => {
       .send({ events: ['app.delisted'] })
       .expect(200);
     expect((patched.body as WebhookItem).events).toEqual(['app.delisted']);
+  });
+
+  it('subscribes to the store funnel spikes', async () => {
+    const created = await api
+      .post('/webhooks')
+      .send({
+        url: 'https://hooks.example.com/asobeast',
+        events: FUNNEL_SPIKE_EVENTS,
+      })
+      .expect(201);
+
+    expect(created.body).toMatchObject({ events: FUNNEL_SPIKE_EVENTS });
   });
 
   it('subscribes to rating drops and review spikes', async () => {

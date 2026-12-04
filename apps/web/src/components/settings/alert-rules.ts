@@ -5,6 +5,7 @@ export const ALERT_RULE_GROUPS = [
   "Charts",
   "Reviews and ratings",
   "Listings",
+  "Store console",
   "Reports",
 ] as const;
 export type AlertRuleGroup = (typeof ALERT_RULE_GROUPS)[number];
@@ -117,6 +118,21 @@ export const ALERT_RULES: Record<WebhookEvent, AlertRule> = {
     "Listings",
     "A store stops listing an app in one market.",
   ),
+  "funnel.browse_spike": rule(
+    "Browse spike",
+    "Store console",
+    "Far more people than usual find your app while browsing the store. Needs a connected store console.",
+  ),
+  "funnel.install_spike": rule(
+    "Install spike",
+    "Store console",
+    "Your app is taken far more often than usual in one day. Needs a connected store console.",
+  ),
+  "funnel.new_market": rule(
+    "New country",
+    "Store console",
+    "A country shows your app for the first time in 90 days. Needs a connected store console.",
+  ),
 };
 
 export const ALERT_RULE_ORDER: readonly WebhookEvent[] = [
@@ -138,4 +154,7 @@ export const ALERT_RULE_ORDER: readonly WebhookEvent[] = [
   "chart.milestone",
   "app.delisted",
   "app.unlisted_market",
+  "funnel.browse_spike",
+  "funnel.install_spike",
+  "funnel.new_market",
 ];

@@ -11,7 +11,30 @@ export const MESSAGE_ARGUMENTS = {
       "market": "text",
       "position": "text"
     },
-    "unnamedApp": {}
+    "unnamedApp": {},
+    "funnelSpike": {
+      "metric": "text",
+      "app": "text",
+      "times": "text",
+      "scope": "text",
+      "market": "text",
+      "date": "text"
+    },
+    "funnelSpikeFromNone": {
+      "metric": "text",
+      "app": "text",
+      "value": "text",
+      "scope": "text",
+      "market": "text",
+      "date": "text"
+    },
+    "funnelNewMarket": {
+      "app": "text",
+      "markets": "text",
+      "date": "text",
+      "value": "text",
+      "store": "text"
+    }
   },
   "mail": {
     "verificationSubject": {},

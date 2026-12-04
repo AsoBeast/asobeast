@@ -3,7 +3,9 @@ import {
   AlertPayload,
   AppAvailabilityPayload,
   ChartMovePayload,
+  FunnelSpikePayload,
   isChartMovePayload,
+  isFunnelSpikePayload,
   RankDroppedPayload,
   RankFirstPayload,
   RankImprovedPayload,
@@ -67,6 +69,7 @@ function appRow(
     | ReviewAlertPayload
     | RatingDroppedPayload
     | ReviewSpikePayload
+    | FunnelSpikePayload
     | AppAvailabilityPayload,
   dedupeKey: string,
 ): KeylessRow {
@@ -150,6 +153,12 @@ function rowsOf(payload: AlertPayload): KeylessRow[] {
 
   if (payload.event === 'review.spike') {
     return [appRow(payload, `review.spike:${payload.app.id}:${payload.date}`)];
+  }
+
+  if (isFunnelSpikePayload(payload)) {
+    return [
+      appRow(payload, `${payload.event}:${payload.app.id}:${payload.date}`),
+    ];
   }
 
   if (payload.event === 'serp.entrant') {

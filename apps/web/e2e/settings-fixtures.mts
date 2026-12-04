@@ -87,6 +87,9 @@ const EVERY_EVENT: WebhookEvent[] = [
   "action.opened",
   "app.delisted",
   "app.unlisted_market",
+  "funnel.browse_spike",
+  "funnel.install_spike",
+  "funnel.new_market",
 ];
 
 export const LONG_ALERT: EmailAlertItem = {

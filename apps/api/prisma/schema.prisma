@@ -1109,6 +1109,7 @@ model StoreReportRequest {
   lastProcessingDate         DateTime?             @db.Date
   detailedReportId           String?
   detailedLastProcessingDate DateTime?             @db.Date
+  spikesJudgedThrough        DateTime?             @db.Date
   createdAt                  DateTime              @default(now())
   updatedAt                  DateTime              @updatedAt
   instances                  StoreReportInstance[]
