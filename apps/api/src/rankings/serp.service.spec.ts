@@ -53,6 +53,7 @@ describe('SerpService.serp', () => {
       subtitle: string | null;
       summary?: string | null;
     }[];
+    kept?: { storeAppId: string; text: string; day: Date }[];
   }) => {
     const keyword =
       options && 'keyword' in options
@@ -101,10 +102,12 @@ describe('SerpService.serp', () => {
     const snapshotFindMany = jest
       .fn()
       .mockResolvedValue(options?.snapshots ?? []);
+    const keptFindMany = jest.fn().mockResolvedValue(options?.kept ?? []);
     const prisma = {
       serpEntry: { findMany, findFirst },
       app: { findMany: appFindMany },
       appSnapshot: { findMany: snapshotFindMany },
+      playShortDescription: { findMany: keptFindMany },
     };
     const service = new SerpService(
       prisma as unknown as PrismaService,
@@ -120,6 +123,7 @@ describe('SerpService.serp', () => {
       findMany,
       appFindMany,
       snapshotFindMany,
+      keptFindMany,
       requireKeyword,
       daysRead,
     };
@@ -613,6 +617,82 @@ describe('SerpService.serp', () => {
     expect(entries.some((entry) => entry.placement === 'none')).toBe(false);
     expect(entries[0].placement).toBe('title');
     expect(entries[1]).not.toHaveProperty('placement');
+  });
+
+  it('judges apps without a captured listing on the short description a score kept', async () => {
+    const day = new Date('2026-06-28T00:00:00.000Z');
+    const { service, keptFindMany } = setup({
+      keyword: play,
+      days: {
+        [LATEST]: [
+          row(1, 'own', 'Daily Streaks'),
+          row(2, 'rival', 'Daily Goals'),
+          row(3, 'stranger', 'Streaks'),
+        ],
+      },
+      apps: [
+        { id: 'app1', storeAppId: 'own', country: 'us', isCompetitor: false },
+        { id: 'app2', storeAppId: 'rival', country: 'us', isCompetitor: true },
+      ],
+      snapshots: [
+        { appId: 'app1', subtitle: null, summary: 'Build habits that stick' },
+      ],
+      kept: [
+        { storeAppId: 'own', text: 'An older text', day },
+        { storeAppId: 'rival', text: 'Plan your day', day },
+        { storeAppId: 'stranger', text: 'Habit tracker for streaks', day },
+      ],
+    });
+
+    const { entries } = await service.serp('kw1', {});
+
+    expect(keptFindMany).toHaveBeenCalledTimes(1);
+    expect(entries[0].shortDescription).toBe('Build habits that stick');
+    expect(entries[0]).not.toHaveProperty('shortDescriptionSeenOn');
+    expect(entries[1]).toMatchObject({
+      shortDescription: 'Plan your day',
+      shortDescriptionSeenOn: '2026-06-28',
+      placement: 'none',
+    });
+    expect(entries[2]).toMatchObject({
+      shortDescription: 'Habit tracker for streaks',
+      shortDescriptionSeenOn: '2026-06-28',
+      placement: 'subtitle',
+    });
+  });
+
+  it('keeps an empty captured short description unknown over a kept one', async () => {
+    const { service } = setup({
+      keyword: play,
+      days: { [LATEST]: [row(1, 'rival', 'Daily Goals')] },
+      apps: [
+        { id: 'app2', storeAppId: 'rival', country: 'us', isCompetitor: true },
+      ],
+      snapshots: [{ appId: 'app2', subtitle: null, summary: '' }],
+      kept: [
+        {
+          storeAppId: 'rival',
+          text: 'Plan your day',
+          day: new Date('2026-06-28T00:00:00.000Z'),
+        },
+      ],
+    });
+
+    const { entries } = await service.serp('kw1', {});
+
+    expect(entries[0]).not.toHaveProperty('shortDescription');
+    expect(entries[0]).not.toHaveProperty('shortDescriptionSeenOn');
+    expect(entries[0]).not.toHaveProperty('placement');
+  });
+
+  it('never reads kept short descriptions on the app store', async () => {
+    const { service, keptFindMany } = setup({
+      days: { [LATEST]: [row(1, 'a', 'Habit Tracker')] },
+    });
+
+    await service.serp('kw1', {});
+
+    expect(keptFindMany).not.toHaveBeenCalled();
   });
 
   it('never answers a short description for an app store keyword', async () => {

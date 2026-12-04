@@ -35,6 +35,7 @@ export interface SerpEntryItem {
   subtitleSegments?: KeywordBreakdownSegment[];
   shortDescription?: string;
   shortDescriptionSegments?: KeywordBreakdownSegment[];
+  shortDescriptionSeenOn?: string;
   placement?: SerpKeywordPlacement;
   previous?: number | null;
   delta?: number | null;

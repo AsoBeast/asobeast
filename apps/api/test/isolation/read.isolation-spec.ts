@@ -641,10 +641,13 @@ describe('Read isolation', () => {
     }
   });
 
-  it('answers each workspace only the short description it captured', async () => {
+  it('answers each workspace only the short description it captured, and the same kept one of an app neither follows', async () => {
     const day = '2026-07-01';
     const A_KNOWS = 'Habit tracker only A knows';
     const B_KNOWS = 'Habit tracker only B knows';
+    const STORE_SAID = 'Habit tracker a score read';
+    const STRANGER = 'com.example.stranger';
+    const shown = new Date(`${day}T00:00:00.000Z`);
     const keyword = await fixture.db.keyword.create({
       data: { text: 'habit tracker', store: Store.GOOGLE_PLAY, country: 'us' },
     });
@@ -672,14 +675,23 @@ describe('Read isolation', () => {
         }),
       ),
     );
-    await fixture.db.serpEntry.create({
-      data: {
+    const storeAppIds = [SHARED_PLAY_APP_ID, STRANGER];
+    await fixture.db.serpEntry.createMany({
+      data: storeAppIds.map((storeAppId, index) => ({
         keywordId: keyword.id,
-        date: new Date(`${day}T00:00:00.000Z`),
-        position: 1,
-        storeAppId: SHARED_PLAY_APP_ID,
+        date: shown,
+        position: index + 1,
+        storeAppId,
         title: 'Tracker',
-      },
+      })),
+    });
+    await fixture.db.playShortDescription.createMany({
+      data: storeAppIds.map((storeAppId) => ({
+        storeAppId,
+        country: 'us',
+        day: shown,
+        text: STORE_SAID,
+      })),
     });
     const serpOf = async (workspace: IsolationWorkspace) =>
       (
@@ -704,7 +716,17 @@ describe('Read isolation', () => {
         placement: 'subtitle',
       });
       expect(JSON.stringify(answerB)).not.toContain(A_KNOWS);
+      for (const { entries } of [answerA, answerB]) {
+        expect(entries[0]).not.toHaveProperty('shortDescriptionSeenOn');
+        expect(entries[1]).toMatchObject({
+          shortDescription: STORE_SAID,
+          shortDescriptionSeenOn: day,
+        });
+      }
     } finally {
+      await fixture.db.playShortDescription.deleteMany({
+        where: { storeAppId: { in: storeAppIds } },
+      });
       await fixture.db.appSnapshot.deleteMany({
         where: { id: { in: snapshots.map((snapshot) => snapshot.id) } },
       });

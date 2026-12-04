@@ -1,5 +1,10 @@
+import { Store } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { keepPlayShortDescriptions } from './play-short-descriptions';
+import {
+  keepPlayShortDescriptions,
+  keptShortDescriptions,
+  withKeptShortDescriptions,
+} from './play-short-descriptions';
 
 const day = new Date('2026-12-02T00:00:00.000Z');
 
@@ -103,5 +108,93 @@ describe('keepPlayShortDescriptions', () => {
       { data: { storeAppId: string }[] },
     ];
     expect(data.map((row) => row.storeAppId)).toEqual(['com.a']);
+  });
+});
+
+describe('keptShortDescriptions', () => {
+  const setupRead = (rows: unknown[] = []) => {
+    const findMany = jest.fn().mockResolvedValue(rows);
+    const prisma = {
+      playShortDescription: { findMany },
+    } as unknown as PrismaService;
+    return { prisma, findMany };
+  };
+
+  it('reads the newest text read by the end of the shown day', async () => {
+    const { prisma, findMany } = setupRead([
+      {
+        storeAppId: 'com.a',
+        text: 'Plan your day',
+        day: new Date('2026-12-03T00:00:00.000Z'),
+      },
+    ]);
+
+    const kept = await keptShortDescriptions(
+      prisma,
+      { store: Store.GOOGLE_PLAY, country: 'us' },
+      ['com.a', 'com.b'],
+      '2026-12-10',
+    );
+
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        storeAppId: { in: ['com.a', 'com.b'] },
+        country: 'us',
+        day: {
+          gte: new Date('2026-11-25T00:00:00.000Z'),
+          lte: new Date('2026-12-10T00:00:00.000Z'),
+        },
+      },
+      orderBy: { day: 'desc' },
+      distinct: ['storeAppId'],
+      select: { storeAppId: true, text: true, day: true },
+    });
+    expect(kept).toEqual(
+      new Map([['com.a', { text: 'Plan your day', seenOn: '2026-12-03' }]]),
+    );
+  });
+
+  it.each([
+    ['without ids', Store.GOOGLE_PLAY, []],
+    ['on the app store', Store.APP_STORE, ['1234']],
+  ])('asks nothing %s', async (_, store, storeAppIds) => {
+    const { prisma, findMany } = setupRead();
+
+    const kept = await keptShortDescriptions(
+      prisma,
+      { store, country: 'us' },
+      storeAppIds,
+      '2026-12-10',
+    );
+
+    expect(kept.size).toBe(0);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('withKeptShortDescriptions', () => {
+  it('fills only apps without a captured listing', () => {
+    const seenOn = '2026-12-03';
+
+    const { lines, seenOn: days } = withKeptShortDescriptions(
+      new Map([
+        ['own', 'Build habits'],
+        ['rival', null],
+      ]),
+      new Map([
+        ['own', { text: 'An older text', seenOn }],
+        ['rival', { text: 'Plan your day', seenOn }],
+        ['other', { text: 'Track your streaks', seenOn }],
+      ]),
+    );
+
+    expect(lines).toEqual(
+      new Map([
+        ['own', 'Build habits'],
+        ['rival', null],
+        ['other', 'Track your streaks'],
+      ]),
+    );
+    expect(days).toEqual(new Map([['other', seenOn]]));
   });
 });

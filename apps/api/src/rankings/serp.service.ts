@@ -14,6 +14,11 @@ import { SerpMoversQueryDto } from './dto/serp-movers-query.dto';
 import { SerpQueryDto } from './dto/serp-query.dto';
 import { followedSecondLines } from './followed-second-lines';
 import {
+  keptShortDescriptions,
+  SecondLines,
+  withKeptShortDescriptions,
+} from './play-short-descriptions';
+import {
   appsByStoreAppId,
   DAY_MS,
   FollowedApp,
@@ -34,6 +39,11 @@ type SerpRole = Pick<SerpEntryItem, 'appId' | 'isCompetitor'>;
 
 const MOVERS_LIMIT = 50;
 const SERP_DATE_LIMIT = 365;
+
+const seenOnOf = (
+  day: string | undefined,
+): Pick<SerpEntryItem, 'shortDescriptionSeenOn'> =>
+  day === undefined ? {} : { shortDescriptionSeenOn: day };
 
 const roleIn =
   (known: Map<string, FollowedApp>) =>
@@ -86,9 +96,14 @@ export class SerpService {
       ...new Set([...rows, ...exits].map((row) => row.storeAppId)),
     ]);
     const roleOf = roleIn(preferredRecords(records, keyword.country));
-    const secondLines = await this.secondLinesOf(keyword, rows, records, shown);
+    const { lines, seenOn } = await this.secondLinesOf(
+      keyword,
+      rows,
+      records,
+      shown,
+    );
     const judgeTitle = titleJudge(keyword.text);
-    const judgeListing = listingJudge(keyword.store, keyword.text, secondLines);
+    const judgeListing = listingJudge(keyword.store, keyword.text, lines);
 
     return {
       keywordId,
@@ -105,6 +120,7 @@ export class SerpService {
         iconUrl: entry.iconUrl,
         ...judgeTitle(entry.title),
         ...judgeListing(entry),
+        ...seenOnOf(seenOn.get(entry.storeAppId)),
         previous: entry.previous,
         delta: entry.delta,
         movement: entry.movement,
@@ -134,20 +150,24 @@ export class SerpService {
     return { rows, comparedTo, earlier };
   }
 
-  private secondLinesOf(
+  private async secondLinesOf(
     keyword: AuthorizedKeyword,
     rows: { storeAppId: string }[],
     records: readonly FollowedRecord[],
     shown: string,
-  ): Promise<Map<string, string | null>> {
+  ): Promise<SecondLines> {
     const shownIds = new Set(rows.map((row) => row.storeAppId));
-    return followedSecondLines(
-      this.prisma,
-      keyword.store,
-      records.filter((record) => shownIds.has(record.storeAppId)),
-      keyword.country,
-      shown,
-    );
+    const [captured, kept] = await Promise.all([
+      followedSecondLines(
+        this.prisma,
+        keyword.store,
+        records.filter((record) => shownIds.has(record.storeAppId)),
+        keyword.country,
+        shown,
+      ),
+      keptShortDescriptions(this.prisma, keyword, [...shownIds], shown),
+    ]);
+    return withKeptShortDescriptions(captured, kept);
   }
 
   private async capturedDates(keywordId: string): Promise<string[]> {
