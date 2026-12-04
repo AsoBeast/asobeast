@@ -102,3 +102,14 @@ export function catalogDefects(
   const untranslated = [...source.keys()].filter((key) => !target.has(key));
   return { defects, untranslated };
 }
+
+export function sourceDefects(english: MessageCatalog): string[] {
+  return [...flatMessages(english)].flatMap(([key, message]) => {
+    const facts = factsOf(message);
+    if (typeof facts === "string") return [];
+    return facts.fragmentSelects.map(
+      (name) =>
+        `${key} lets {${name}} select a fragment; let each option hold the whole sentence`,
+    );
+  });
+}

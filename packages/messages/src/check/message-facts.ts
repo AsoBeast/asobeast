@@ -11,6 +11,7 @@ export type MessageArguments = Record<string, ArgumentKind>;
 export interface MessageFacts {
   arguments: MessageArguments;
   plurals: PluralElement[];
+  fragmentSelects: string[];
   formatsWithTheEngine: boolean;
 }
 
@@ -42,8 +43,15 @@ function note(facts: MessageFacts, element: MessageFormatElement): void {
       break;
     default:
   }
-  for (const option of optionsOf(element)) {
-    for (const child of option) note(facts, child);
+  for (const option of optionsOf(element)) noteAll(facts, option);
+}
+
+function noteAll(facts: MessageFacts, elements: MessageFormatElement[]): void {
+  for (const element of elements) {
+    if (element.type === TYPE.select && elements.length > 1) {
+      facts.fragmentSelects.push(element.value);
+    }
+    note(facts, element);
   }
 }
 
@@ -51,8 +59,9 @@ export function messageFacts(message: string): MessageFacts {
   const facts: MessageFacts = {
     arguments: Object.create(null) as MessageArguments,
     plurals: [],
+    fragmentSelects: [],
     formatsWithTheEngine: false,
   };
-  for (const element of parse(message)) note(facts, element);
+  noteAll(facts, parse(message));
   return facts;
 }

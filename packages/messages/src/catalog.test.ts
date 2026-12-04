@@ -1,7 +1,7 @@
 import { LOCALES } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
 import { catalogOf, type MessageNamespace } from "./catalog";
-import { catalogDefects } from "./check";
+import { catalogDefects, sourceDefects } from "./check";
 import * as english from "./en";
 
 const NAMESPACES = Object.keys(english) as MessageNamespace[];
@@ -27,5 +27,11 @@ describe.each(LOCALES)("the %s catalog", (locale) => {
     );
 
     expect(defects).toEqual([]);
+  });
+});
+
+describe("the English catalog", () => {
+  it("lets every select hold a whole sentence", () => {
+    expect(sourceDefects(english)).toEqual([]);
   });
 });

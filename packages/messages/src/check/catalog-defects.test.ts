@@ -3,6 +3,7 @@ import {
   catalogDefects,
   flatMessages,
   messageDefects,
+  sourceDefects,
 } from "./catalog-defects";
 import { messageFacts } from "./message-facts";
 
@@ -40,6 +41,28 @@ describe("messageFacts", () => {
     "At {hour, time, short}",
   ])("sees that %j formats with the engine", (message) => {
     expect(messageFacts(message).formatsWithTheEngine).toBe(true);
+  });
+
+  it.each([
+    [
+      "{store, select, play {Visitors} other {Impressions}} of {app} rose",
+      ["store"],
+    ],
+    ["{app} rose{scope, select, market { in {market}} other {}}", ["scope"]],
+    [
+      "{scope, select, market {{store, select, play {Visitors} other {Views}} rose} other {Rose}}",
+      ["store"],
+    ],
+  ])("names the select that words only a fragment of %j", (message, named) => {
+    expect(messageFacts(message).fragmentSelects).toEqual(named);
+  });
+
+  it.each([
+    "{store, select, play {Visitors of {app} rose} other {Impressions of {app} rose}}",
+    "{scope, select, market {{store, select, play {Visitors rose} other {Views rose}}} other {Rose}}",
+    "The link works for {hours, plural, one {{hours} hour} other {{hours} hours}}",
+  ])("finds no fragment select in %j", (message) => {
+    expect(messageFacts(message).fragmentSelects).toEqual([]);
   });
 
   it("lets a number sign outside a plural stand for itself", () => {
@@ -155,6 +178,27 @@ describe("catalogDefects", () => {
       catalogDefects(english, { menu: { hello: "Hallo {naam}" } }, "nl")
         .defects,
     ).toEqual(["menu.hello takes (naam) where English takes (name)"]);
+  });
+});
+
+describe("sourceDefects", () => {
+  it("passes a source whose selects hold whole sentences", () => {
+    expect(
+      sourceDefects({
+        rose: "{store, select, play {Visitors rose} other {Views rose}}",
+        menu: { hello: "Hello {name}" },
+      }),
+    ).toEqual([]);
+  });
+
+  it("names the key and the select that words a fragment", () => {
+    expect(
+      sourceDefects({
+        menu: { rose: "{store, select, play {Visitors} other {Views}} rose" },
+      }),
+    ).toEqual([
+      "menu.rose lets {store} select a fragment; let each option hold the whole sentence",
+    ]);
   });
 });
 
