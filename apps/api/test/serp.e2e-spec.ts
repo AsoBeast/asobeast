@@ -678,6 +678,14 @@ describe('SerpController (e2e)', () => {
           Store.GOOGLE_PLAY,
         );
         await playSnapshotOf(rival.id, '');
+        await prisma.playShortDescription.create({
+          data: {
+            storeAppId: 'com.rival',
+            country: 'us',
+            day: at(`${SHOWN}T00:00:00.000Z`),
+            text: 'A habit tracker of the store',
+          },
+        });
 
         const entries = await serpOf(
           Store.GOOGLE_PLAY,
