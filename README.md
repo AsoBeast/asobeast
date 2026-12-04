@@ -47,7 +47,7 @@ AsoBeast checks each tracked keyword daily in every country you add, and [charts
 
 Each [change to your listing](https://docs.asobeast.com/guides/listing-changes) shows how positions and visibility moved after 7, 14 and 28 days.
 
-<img src="docs/images/readme/changes.gif" alt="Change impact of one listing update in AsoBeast: visibility goes from 17.1 to 18.3 after 7 days, 19.6 after 14 days and 22.1 after 28 days" width="100%" />
+<img src="docs/images/readme/change-impact.gif" alt="Change impact of one listing update in AsoBeast: visibility goes from 17.1 to 18.3 after 7 days, 19.6 after 14 days and 22.1 after 28 days" width="100%" />
 
 ### Try a fix before you ship it
 
