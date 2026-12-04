@@ -103,8 +103,8 @@ export function catalogDefects(
   return { defects, untranslated };
 }
 
-export function sourceDefects(english: MessageCatalog): string[] {
-  return [...flatMessages(english)].flatMap(([key, message]) => {
+export function fragmentDefects(catalog: MessageCatalog): string[] {
+  return [...flatMessages(catalog)].flatMap(([key, message]) => {
     const facts = factsOf(message);
     if (typeof facts === "string") return [];
     return facts.fragmentSelects.map(

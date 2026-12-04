@@ -1,4 +1,4 @@
-import { catalogDefects, sourceDefects } from "@asobeast/messages/check";
+import { catalogDefects, fragmentDefects } from "@asobeast/messages/check";
 import {
   DEVELOPMENT_LOCALES,
   pseudoMessages,
@@ -47,11 +47,16 @@ describe.each([...CATALOGS, ...DERIVED])(
   },
 );
 
-describe("the English web catalog", () => {
-  it("lets every select hold a whole sentence", () => {
-    expect(sourceDefects(ENGLISH)).toEqual([]);
-  });
+describe.each([...CATALOGS])(
+  "the written %s web catalog",
+  (_locale, catalog) => {
+    it("lets every select hold a whole sentence", () => {
+      expect(fragmentDefects(catalog)).toEqual([]);
+    });
+  },
+);
 
+describe("the English web catalog", () => {
   it("words the account menu", () => {
     expect(ENGLISH).toMatchObject({ common: { signOut: "Sign out" } });
   });

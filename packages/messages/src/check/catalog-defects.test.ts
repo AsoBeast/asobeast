@@ -3,7 +3,7 @@ import {
   catalogDefects,
   flatMessages,
   messageDefects,
-  sourceDefects,
+  fragmentDefects,
 } from "./catalog-defects";
 import { messageFacts } from "./message-facts";
 
@@ -181,10 +181,10 @@ describe("catalogDefects", () => {
   });
 });
 
-describe("sourceDefects", () => {
-  it("passes a source whose selects hold whole sentences", () => {
+describe("fragmentDefects", () => {
+  it("passes a catalog whose selects hold whole sentences", () => {
     expect(
-      sourceDefects({
+      fragmentDefects({
         rose: "{store, select, play {Visitors rose} other {Views rose}}",
         menu: { hello: "Hello {name}" },
       }),
@@ -193,11 +193,21 @@ describe("sourceDefects", () => {
 
   it("names the key and the select that words a fragment", () => {
     expect(
-      sourceDefects({
+      fragmentDefects({
         menu: { rose: "{store, select, play {Visitors} other {Views}} rose" },
       }),
     ).toEqual([
       "menu.rose lets {store} select a fragment; let each option hold the whole sentence",
+    ]);
+  });
+
+  it("refuses a translation that joins a select to the rest of a whole English sentence", () => {
+    expect(
+      fragmentDefects({
+        hello: "{kind, select, one {Hallo} other {Willkommen}} {name}",
+      }),
+    ).toEqual([
+      "hello lets {kind} select a fragment; let each option hold the whole sentence",
     ]);
   });
 });
