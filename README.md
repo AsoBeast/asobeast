@@ -12,7 +12,7 @@
 https://github.com/user-attachments/assets/1c420950-d5bf-4c5d-9c58-2d65a3e1e0a1
 
 <div align="center">
-  <p>The app in the video and the GIFs below is Where Am I?, our own game, with sample rank history.</p>
+  <p>The video and the GIFs below show our own game, <em>Where Am I?</em>, with sample rank history.</p>
   <p>Use the hosted service at <a href="https://asobeast.com/?utm_source=github&utm_medium=readme&utm_campaign=asobeast-readme">asobeast.com</a>, 7 days free on a card, or self-host it free with Docker under AGPL-3.0. Both run the same code.</p>
   <p>
     <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" /></a>
