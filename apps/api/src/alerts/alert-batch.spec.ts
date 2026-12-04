@@ -31,6 +31,8 @@ import {
 import {
   appDelisted,
   appUnlistedMarket,
+  funnelSpike,
+  newMarkets,
   ratingDropped,
   reviewSpike,
 } from './listing-events.fixture';
@@ -1079,6 +1081,42 @@ describe('rating drop and review spike batching', () => {
     expect(
       filterBatch(competitors, new Set(['rating.dropped', 'review.spike'])),
     ).toBeNull();
+  });
+});
+
+describe('store funnel spike batching', () => {
+  const now = new Date('2026-11-03T04:00:00.000Z');
+  const alphaApp = { id: 'a', name: 'Alpha', store: 'APP_STORE' } as const;
+  const browse = funnelSpike({ app: alphaApp });
+  const market = newMarkets({ app: alphaApp });
+  const owned = () =>
+    assembleBatches({
+      events: [event(browse, 'a', 'f1'), event(market, 'a', 'f2')],
+      appById,
+      serpPrimariesByKeyword: new Map(),
+      now,
+    }).owned;
+
+  it('places every signal in the section of its owned app', () => {
+    expect(owned().apps[0].funnelSpikes).toEqual([browse, market]);
+  });
+
+  it('keeps only the signals a channel lists', () => {
+    const markets = filterBatch(owned(), new Set(['funnel.new_market']));
+
+    expect(markets?.events).toEqual([market]);
+    expect(markets?.apps[0].funnelSpikes).toEqual([market]);
+    expect(filterBatch(owned(), new Set(['review.spike']))).toBeNull();
+  });
+
+  it('refuses one for a competitor', () => {
+    const result = classifyBatch({
+      events: [event(funnelSpike({ app: { ...alphaApp, id: 'c' } }), 'c')],
+      appById,
+      serpPrimariesByKeyword: new Map(),
+    });
+
+    expect(result.skipped.competitor_owned_signal).toBe(1);
   });
 });
 

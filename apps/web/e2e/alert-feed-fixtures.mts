@@ -412,6 +412,55 @@ const ONE_OF_EACH: Record<AlertFeedEvent, AlertEventItem> = {
       trackedKeywords: 12,
     },
   }),
+  "funnel.browse_spike": item({
+    id: "evt-browse-spike",
+    occurredAt: at(2, "05:00:00"),
+    sentence:
+      "Browse impressions of Focus Timer were 6 times their usual level in US on 30 Nov 2026",
+    primaryAppId: "app-1",
+    payload: {
+      event: "funnel.browse_spike",
+      occurredAt: at(2, "05:00:00"),
+      app: focusTimer,
+      date: at(5, "00:00:00").slice(0, 10),
+      total: { value: 1658, usual: 270 },
+      markets: [{ country: "us", value: 1400, usual: 200 }],
+      evidence: { kind: "story", title: "Focus apps" },
+    },
+  }),
+  "funnel.install_spike": item({
+    id: "evt-install-spike",
+    occurredAt: at(2, "04:00:00"),
+    sentence:
+      "Acquisitions of Tomato Clock were 3 times their usual level on 30 Nov 2026",
+    primaryAppId: "app-gp",
+    payload: {
+      event: "funnel.install_spike",
+      occurredAt: at(2, "04:00:00"),
+      app: tomatoClock,
+      date: at(5, "00:00:00").slice(0, 10),
+      total: { value: 60, usual: 20 },
+      markets: [],
+      evidence: null,
+    },
+  }),
+  "funnel.new_market": item({
+    id: "evt-new-market",
+    occurredAt: at(2, "03:00:00"),
+    sentence:
+      "Focus Timer was seen in BR for the first time in 90 days on 30 Nov 2026: 24 impressions",
+    primaryAppId: "app-1",
+    country: "br",
+    payload: {
+      event: "funnel.new_market",
+      occurredAt: at(2, "03:00:00"),
+      app: focusTimer,
+      date: at(5, "00:00:00").slice(0, 10),
+      total: null,
+      markets: [{ country: "br", value: 24, usual: 0 }],
+      evidence: null,
+    },
+  }),
 };
 
 const EDGE_ITEMS: AlertEventItem[] = [
@@ -505,7 +554,7 @@ function fillerItem(index: number): AlertEventItem {
   });
 }
 
-const FILLER_COUNT = 41;
+const FILLER_COUNT = 38;
 
 export const ALERT_EVENT_ITEMS: AlertEventItem[] = [
   ...Object.values(ONE_OF_EACH),

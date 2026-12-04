@@ -2,6 +2,7 @@ import {
   formatUtcInstant,
   isAvailabilityPayload,
   isChartMovePayload,
+  isFunnelSpikePayload,
 } from '@asobeast/shared';
 import type {
   AlertReport,
@@ -82,6 +83,7 @@ function linkOf(
 }
 
 function toneOf(payload: GranularPayload): ReportTone {
+  if (isFunnelSpikePayload(payload)) return 'up';
   switch (payload.event) {
     case 'rank.dropped':
     case 'rank.overtaken':

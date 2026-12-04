@@ -1,6 +1,7 @@
 import {
   chartColumnsPath,
   chartTablePath,
+  FUNNEL_SPIKE_EVENTS,
   type ChartMoveScope,
 } from '@asobeast/shared';
 import { appLink, webLink } from '../../mail/email-links';
@@ -8,7 +9,7 @@ import type { ReportGroupKind, ReportLink } from './report';
 
 export type AppPageGroupKind = Exclude<
   ReportGroupKind,
-  'chartMoves' | 'availability'
+  'chartMoves' | 'availability' | 'funnelSpikes'
 >;
 
 export interface ReportLinks {
@@ -20,6 +21,7 @@ export interface ReportLinks {
     total: number,
     scores?: readonly number[],
   ) => ReportLink | null;
+  funnelSpikes: (appId: string, total: number) => ReportLink | null;
   charts: (chart: ChartMoveScope | null, total: number) => ReportLink | null;
   chart: (chart: ChartMoveScope, date: string) => ReportLink | null;
   competitors: (appId: string, total: number) => ReportLink | null;
@@ -73,6 +75,11 @@ export function reportLinks(origin: string | null): ReportLinks {
     group: (appId, kind, total, scores) =>
       page(
         `/apps/${appId}${GROUP_PATHS[kind]}${groupQuery(kind, scores)}`,
+        `See all ${total} in AsoBeast`,
+      ),
+    funnelSpikes: (appId, total) =>
+      page(
+        `/alerts?app=${appId}&type=${FUNNEL_SPIKE_EVENTS.join(',')}`,
         `See all ${total} in AsoBeast`,
       ),
     charts: (chart, total) =>

@@ -11,6 +11,7 @@ const GROUPS = [
   "Charts",
   "Reviews and ratings",
   "Listings",
+  "Store console",
   "Reports",
 ];
 

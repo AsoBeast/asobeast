@@ -7,6 +7,7 @@ import {
   finalThrough,
   funnelPages,
   funnelScope,
+  importedThrough,
   marketFunnelScope,
   measureStoreFunnel,
   reportScope,
@@ -15,6 +16,27 @@ import {
 } from './store-funnel';
 
 const TODAY = new Date('2026-10-16T12:00:00.000Z');
+
+describe('importedThrough', () => {
+  const whole = ['2026-09-28', '2026-09-30', '2026-10-04'];
+
+  it.each([
+    ['both files reach the last day', whole, '2026-10-02'],
+    ['a file stops early', ['2026-09-28'], '2026-09-28'],
+    ['a file of the earlier month is missing', ['2026-10-04'], '2026-09-26'],
+    ['a file of the later month is missing', ['2026-09-30'], '2026-09-30'],
+    ['one file never arrived', [], '2026-09-26'],
+  ])('answers the last day both files cover when %s', (_, other, expected) => {
+    for (const reports of [
+      [whole, other],
+      [other, whole],
+    ]) {
+      expect(importedThrough(reports, '2026-09-27', '2026-10-02')).toBe(
+        expected,
+      );
+    }
+  });
+});
 
 const row = (
   date: string,

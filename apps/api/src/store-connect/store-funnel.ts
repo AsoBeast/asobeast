@@ -117,6 +117,23 @@ export const finalReportedThrough = (
   store: Store,
 ): string => cappedAt(finalThrough(today, store), lastDate);
 
+const sameMonth = (date: string, other: string): boolean =>
+  date.slice(0, 7) === other.slice(0, 7);
+
+export function importedThrough(
+  reports: readonly (readonly string[])[],
+  from: string,
+  through: string,
+): string {
+  for (let date = from; date <= through; date = shiftDate(date, 1)) {
+    const imported = reports.every((dates) =>
+      dates.some((reported) => reported >= date && sameMonth(reported, date)),
+    );
+    if (!imported) return shiftDate(date, -1);
+  }
+  return through;
+}
+
 const sumOf = (
   rows: FunnelDayRow[],
   pick: (row: FunnelDayRow) => number,

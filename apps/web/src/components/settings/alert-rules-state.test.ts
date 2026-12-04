@@ -19,7 +19,7 @@ describe("toggleRule", () => {
 });
 
 describe("groupedRules", () => {
-  it("answers the five groups with each rule switched on or off", () => {
+  it("answers the groups with each rule switched on or off", () => {
     const groups = groupedRules(["rank.dropped"]);
 
     expect(groups.map((entry) => entry.group)).toEqual([...ALERT_RULE_GROUPS]);

@@ -40,6 +40,14 @@ describe('reportLinks', () => {
     });
   });
 
+  it('lists the funnel spikes of the app on the alerts page', () => {
+    expect(reportLinks(ORIGIN).funnelSpikes('a', 3)).toEqual({
+      href: `${ORIGIN}/alerts?app=a&type=funnel.browse_spike,funnel.install_spike,funnel.new_market`,
+      label: 'See all 3 in AsoBeast',
+    });
+    expect(reportLinks(null).funnelSpikes('a', 3)).toBeNull();
+  });
+
   it('filters the reviews page to the one score the group holds', () => {
     expect(
       reportLinks(ORIGIN).group('a', 'negativeReviews', 4, [1, 1])?.href,

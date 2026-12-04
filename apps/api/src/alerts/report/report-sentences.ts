@@ -10,6 +10,7 @@ import {
   type AlertBatchPayload,
   type AlertPayload,
   type ChartMovePayload,
+  type FunnelSpikePayload,
   type MetadataChangedPayload,
   type RankDroppedPayload,
   type RankMilestonePayload,
@@ -19,6 +20,8 @@ import {
 import { type Translate, Translator } from '../../i18n/translator';
 import {
   PRIORITY_WORDS,
+  appName,
+  listPhrase,
   milestonePhrase,
   plural,
   reviewAuthor,
@@ -27,12 +30,13 @@ import {
   type ReviewAlert,
 } from './report-rows';
 import { chartName } from './report-chart-moves';
+import { funnelSpikeSentence } from './report-funnel-spike';
 import { availabilitySentence } from './report-availability';
 import { ratingDropSentence } from './report-rating-drop';
 import { reviewSpikeSentence } from './report-review-spike';
 import { storefrontLabel } from './storefront';
 
-export { plural };
+export { appName, listPhrase, plural };
 
 const englishAlerts = new Translator().bind(DEFAULT_LOCALE, 'alerts');
 
@@ -43,13 +47,11 @@ export interface Sentence {
   text: string;
 }
 
-export function listPhrase(items: readonly string[]): string {
-  if (items.length <= 1) return items.join('');
-  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
-}
-
-export const appName = (name: string | null | undefined): string =>
-  name ?? 'An app';
+const FUNNEL_SPIKE_EMOJI: Record<FunnelSpikePayload['event'], string> = {
+  'funnel.browse_spike': '👀',
+  'funnel.install_spike': '📥',
+  'funnel.new_market': '🗺️',
+};
 
 function rankWord(
   position: number | null,
@@ -245,6 +247,13 @@ export function sentenceOf(
     case 'chart.left':
     case 'chart.milestone':
       return chartMoveSentence(payload, withFlag);
+    case 'funnel.browse_spike':
+    case 'funnel.install_spike':
+    case 'funnel.new_market':
+      return {
+        emoji: FUNNEL_SPIKE_EMOJI[payload.event],
+        text: funnelSpikeSentence(payload, withFlag, translate),
+      };
     case 'digest.weekly':
       return {
         emoji: '🗓️',
