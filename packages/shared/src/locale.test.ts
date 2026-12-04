@@ -94,11 +94,11 @@ describe('pseudoMessage', () => {
     ],
     [
       '{count, plural, one {# app} other {# apps}}',
-      '[{count, plural, one {# áþþ} other {# áþþš}} one]',
+      '[{count, plural, one {# áþþ} other {# áþþš}} on]',
     ],
     [
       '{store, select, play {{count, plural, other {# tips}}} other {tip}}',
-      '[{store, select, play {{count, plural, other {# ţíþš}}} other {ţíþ}} one]',
+      '[{store, select, play {{count, plural, other {# ţíþš}}} other {ţíþ}} on]',
     ],
     ['Read <guide>the guide</guide>', '[Réád <guide>ţhé ğûídé</guide> one]'],
     ["That's it, {name}", "[Tháţ'š íţ, {name} one]"],
@@ -111,6 +111,26 @@ describe('pseudoMessage', () => {
   ])('words %j as %j', (text, pseudo) => {
     expect(pseudoMessage(text)).toBe(pseudo);
   });
+
+  it.each([
+    [
+      '{store, select, play {Visitors rose} other {Impressions rose today}}',
+      '[{store, select, play {Víšíţórš róšé} other {Imþréššíóñš róšé ţódáy}} one tw]',
+    ],
+    [
+      'Up {scope, select, market {in {count, plural, one {one market} other {a few markets}}} other {}}',
+      '[Uþ {scope, select, market {íñ {count, plural, one {óñé márkéţ} other {á féw márkéţš}}} other {}} one t]',
+    ],
+  ])('pads %j by its longest wording alone', (text, pseudo) => {
+    expect(pseudoMessage(text)).toBe(pseudo);
+  });
+
+  it.each(['}', 'a}b', '{a', '{a, select, b {c'])(
+    'words the unbalanced %j without failing',
+    (text) => {
+      expect(pseudoMessage(text)).toMatch(/^\[.*\]$/);
+    },
+  );
 
   it('pads a long message with whole words that wrap', () => {
     const pseudo = pseudoMessage('a'.repeat(200));
