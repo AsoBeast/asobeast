@@ -12,6 +12,7 @@
     <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" /></a>
     <a href="https://github.com/AsoBeast/asobeast/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/AsoBeast/asobeast" /></a>
     <a href="https://github.com/AsoBeast/asobeast/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/AsoBeast/asobeast?style=flat" /></a>
+    <a href="https://glama.ai/mcp/servers/AsoBeast/asobeast"><img alt="AsoBeast MCP server on Glama" src="https://glama.ai/mcp/servers/AsoBeast/asobeast/badges/score.svg" /></a>
   </p>
   <p>
     <a href="https://docs.asobeast.com">Docs</a> ·
@@ -94,15 +95,15 @@ Ask the agent which keywords dropped this week, which competitor entered the top
 - [Rank checks](https://docs.asobeast.com/concepts/positions) read as deep as each store lists, up to 200: the App Store usually returns 140 to 200 results and Google Play about 30. One search per keyword covers your app and every competitor.
 - Research any keyword before you track it: the [keyword inspector](https://docs.asobeast.com/guides/keyword-inspections) shows popularity, difficulty, the store's autocomplete and the top 50 apps in any country, and [keyword discovery](https://docs.asobeast.com/guides/keyword-discovery) finds the searches your app already ranks for.
 - AsoBeast scores every keyword for popularity, difficulty and opportunity, and each score shows its source, calculation version, capture date and confidence. Popularity estimates a keyword's search demand, and difficulty estimates how hard its current top results are to displace. The [scoring method](https://docs.asobeast.com/concepts/scoring) is published and versioned.
-- [Competitors](https://docs.asobeast.com/guides/competitors) come from live search results, with the keyword gaps where each one outranks you, and you can follow [top charts](https://docs.asobeast.com/guides/top-charts) by country and category.
+- [Competitors](https://docs.asobeast.com/guides/competitors) come from live search results, with the keyword gaps where each one outranks you, and you can follow [top charts](https://docs.asobeast.com/guides/top-charts) by country and category. An App Store app also sees which of its competitors' pages the store recommends it on.
 - The [metadata workbench](https://docs.asobeast.com/guides/metadata-workbench) lints each indexed field against its store limit and holds one private iOS keyword field per localization.
 - Link the App Store and Google Play listings of one product into a [portfolio](https://docs.asobeast.com/guides/portfolio) group, and send its weekly digest to an alert channel.
 - Every metadata change, yours or a competitor's, lands in the [changes feed](https://docs.asobeast.com/guides/listing-changes). Your own changes show what they did to positions and visibility after 7, 14 and 28 days.
 - [Reviews](https://docs.asobeast.com/guides/reviews) sync with their ratings, and repeated language in negative reviews becomes keyword ideas. You can draft a reply with AI and, with the store console connected, post it once you approve it.
 - The [Action Center](https://docs.asobeast.com/guides/action-center) runs seventeen deterministic rules over your history and ranks what to do next, each action with the numbers behind it. AI can summarize an action but never adds or reorders one. The [audit](https://docs.asobeast.com/guides/aso-audit) scores the listing itself.
 - Connect an App Store Connect key or a Google Play service account to read the [store's own reports](https://docs.asobeast.com/guides/store-funnel): impressions, page views, Get taps and conversion on the App Store, and installs per search term on Google Play.
-- [Alerts](https://docs.asobeast.com/guides/alerts) for rank drops, first rankings, metadata changes, chart moves, rating drops and review spikes go out by email, webhook, Slack, Discord, Microsoft Teams, Telegram or Google Chat.
-- The [MCP server](https://docs.asobeast.com/mcp/introduction) gives Claude, Cursor, VS Code and other clients 42 read tools and 8 opt-in write tools, and the [HTTP API](https://docs.asobeast.com/api-reference/introduction) is documented with OpenAPI.
+- [Alerts](https://docs.asobeast.com/guides/alerts) for rank drops, first rankings, metadata changes, chart moves, rating drops, review spikes and store funnel spikes go out by email, webhook, Slack, Discord, Microsoft Teams, Telegram or Google Chat.
+- The [MCP server](https://docs.asobeast.com/mcp/introduction) gives Claude, Cursor, VS Code and other clients 46 read tools and 8 opt-in write tools, and the [HTTP API](https://docs.asobeast.com/api-reference/introduction) is documented with OpenAPI.
 
 ## What's new in AsoBeast 2
 

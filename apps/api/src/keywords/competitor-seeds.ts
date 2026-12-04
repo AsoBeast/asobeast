@@ -1,11 +1,26 @@
 import { Store } from '@prisma/client';
-import { listingSegments, normalizeText, tokenize } from '@asobeast/shared';
-import { containsTerm, isUnsegmented } from '../common/text/scripts';
-import { extractCandidates } from './extraction';
+import {
+  containsTerm,
+  isUnsegmented,
+  listingSegments,
+  normalizeText,
+  tokenize,
+  type TokenTest,
+} from '@asobeast/shared';
+import {
+  type CandidateSource,
+  extractCandidates,
+  type ExtractionInput,
+  MAX_NGRAM,
+  phraseSegments,
+  usableFor,
+} from './extraction';
 import { seedSources } from './listing-seed';
+import { wordGroups } from './word-groups';
 
 export const COMPETITOR_SEED_LIMIT = 5;
 export const COMPETITOR_SEARCH_MAX_WORDS = 4;
+const MIN_SEED_WORDS = 2;
 
 const TITLE_PUNCTUATION = /[:|–—]| - /u;
 
@@ -43,20 +58,55 @@ export interface CompetitorSearchContext {
   limit: number;
 }
 
+const FIELD_OF_SOURCE: Record<CandidateSource, keyof ExtractionInput> = {
+  TITLE: 'title',
+  SUBTITLE: 'subtitle',
+  DESCRIPTION: 'summary',
+};
+
+function windowsOf(words: readonly string[], isUsable: TokenTest): string[] {
+  const phrases: string[] = [];
+  for (let size = MIN_SEED_WORDS; size <= MAX_NGRAM; size += 1) {
+    for (let start = 0; start + size <= words.length; start += 1) {
+      const window = words.slice(start, start + size);
+      if (isUsable(window[0]) && isUsable(window[size - 1])) {
+        phrases.push(window.join(' '));
+      }
+    }
+  }
+  return phrases;
+}
+
+const innerPhrasesOf = (
+  text: string,
+  languages: readonly string[],
+  isUsable: TokenTest,
+): string[] =>
+  phraseSegments(text, languages).flatMap((segment) =>
+    wordGroups(segment)
+      .filter(({ joiner }) => joiner === ' ')
+      .flatMap(({ tokens }) => windowsOf(tokens, isUsable)),
+  );
+
 function phrasesOf(listing: CompetitorListing, store: Store): Set<string> {
   const sources = seedSources(store);
-  return new Set(
-    extractCandidates(
-      {
-        title: listing.title,
-        subtitle: listing.subtitle ?? undefined,
-        summary: listing.summary ?? undefined,
-      },
+  const input: ExtractionInput = {
+    title: listing.title,
+    subtitle: listing.subtitle ?? undefined,
+    summary: listing.summary ?? undefined,
+  };
+  const isUsable = usableFor(listing.languages);
+  const extracted = extractCandidates(input, listing.languages)
+    .filter((candidate) => sources.includes(candidate.source))
+    .map((candidate) => candidate.text);
+  const inner = sources.flatMap((source) =>
+    innerPhrasesOf(
+      input[FIELD_OF_SOURCE[source]] ?? '',
       listing.languages,
-    )
-      .filter((candidate) => sources.includes(candidate.source))
-      .map((candidate) => candidate.text),
+      isUsable,
+    ),
   );
+  return new Set([...extracted, ...inner]);
 }
 
 function brandWordsOf({ title }: CompetitorListing): Set<string> {

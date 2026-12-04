@@ -1,5 +1,6 @@
 import { execSync } from 'child_process';
 import { join } from 'path';
+import { getQueueToken } from '@nestjs/bullmq';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
@@ -8,26 +9,51 @@ import {
   AppLocalizationsResult,
   AppScreenshots,
   ChangeTimeline,
+  CompetitorItem,
+  CoveragePreviewResult,
+  KeywordBreakdown,
+  KeywordFieldResult,
   ListingMarket,
+  MarketKeywordFields,
   MetadataAuditResult,
   SnapshotDiffResult,
   TrackedKeywordItem,
 } from '@asobeast/shared';
+import { Job, Queue } from 'bullmq';
 import { App } from 'supertest/types';
 import { AlertsDispatcher } from '../src/alerts/alerts.dispatcher';
 import { AppModule } from '../src/app.module';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
+import { LocalizationBackfill } from '../src/apps/localization-backfill.service';
+import {
+  CaptureLocalizationsPayload,
+  JOBS,
+  QUEUES,
+} from '../src/jobs/jobs.types';
 import { StoreProviderRegistry } from '../src/store-providers/store-provider.registry';
 import {
+  BRITISH_ONLY,
+  CZ_APP_URL,
+  CZECH_ONLY,
+  DE_APP_URL,
   ENGLISH,
+  ENGLISH_ONLY,
   FRENCH,
   GERMAN,
+  GERMAN_ONLY,
+  JP_APP_URL,
   LocalizedRegistry,
   PL_APP_URL,
   POLISH,
+  POLISH_MYTHS,
+  POLISH_ONLY,
+  RUSSIAN_REPEATING_UKRAINIAN,
+  UA_APP_URL,
+  UKRAINIAN,
   US_APP_URL,
 } from './helpers/localized-store';
 import { ownerAgent, useCookies } from './helpers/session';
+import { asWorkspace } from './helpers/tenancy';
 import { testDb } from './helpers/test-db';
 import { obliterateQueues, pauseQueues } from './obliterate-queues';
 
@@ -85,6 +111,30 @@ describe('Native localizations of a listing (e2e)', () => {
       orderBy: [{ capturedAt: 'asc' }, { localization: 'asc' }],
       select: { country: true, localization: true, title: true },
     });
+
+  const defaultOf = async (appId: string) =>
+    (
+      await prisma.app.findUniqueOrThrow({
+        where: { id: appId },
+        select: { defaultLocalization: true },
+      })
+    ).defaultLocalization;
+
+  const localizationItems = async (appId: string) =>
+    (
+      (await api.get(`/apps/${appId}/localizations`).expect(200))
+        .body as AppLocalizationsResult
+    ).localizations;
+
+  const localizationsOf = (appId: string) =>
+    prisma.appLocalization.findMany({
+      where: { appId },
+      orderBy: { localization: 'asc' },
+      select: { localization: true, origin: true },
+    });
+
+  const titleOf = (audit: MetadataAuditResult) =>
+    audit.fields.find((field) => field.field === 'title')?.value;
 
   it('stores the english and the polish listing of an app imported from a polish url', async () => {
     registry.listings.set('pl:pl', POLISH);
@@ -278,7 +328,7 @@ describe('Native localizations of a listing (e2e)', () => {
 
   it('never fails a refresh because a localization fails', async () => {
     const appId = await importFrom(PL_APP_URL);
-    registry.failing = 'pl';
+    registry.failing.add('pl');
 
     const response = await api.post(`/apps/${appId}/refresh`).expect(200);
 
@@ -474,14 +524,27 @@ describe('Native localizations of a listing (e2e)', () => {
     });
   });
 
-  describe('the localizations a capture proves', () => {
-    const localizationsOf = (appId: string) =>
-      prisma.appLocalization.findMany({
-        where: { appId },
-        orderBy: { localization: 'asc' },
-        select: { localization: true, origin: true },
-      });
+  it('stores no russian page in ukraine that repeats the ukrainian one', async () => {
+    registry.listings.set('ua:default', {
+      ...ENGLISH,
+      languages: ['UK', 'EN'],
+    });
+    registry.listings.set('ua:ru', RUSSIAN_REPEATING_UKRAINIAN);
+    registry.listings.set('ua:uk', UKRAINIAN);
 
+    const appId = await importFrom(UA_APP_URL);
+
+    const localizations = (await snapshotsOf(appId)).map(
+      (snapshot) => snapshot.localization,
+    );
+    expect(localizations).toContain('uk');
+    expect(localizations).not.toContain('ru');
+    expect(
+      (await localizationItems(appId)).map((item) => item.localization),
+    ).not.toContain('ru');
+  });
+
+  describe('the localizations a capture proves', () => {
     it('records the polish localization as detected for an app imported from a polish url', async () => {
       registry.listings.set('pl:pl', POLISH);
 
@@ -602,7 +665,7 @@ describe('Native localizations of a listing (e2e)', () => {
 
       it('does not ship the default of a market while one of its localizations could not be read', async () => {
         registry.listings.set('ch:default', GERMAN);
-        registry.failing = 'fr';
+        registry.failing.add('fr');
         const appId = await importFrom(US_APP_URL);
         await api
           .post(`/apps/${appId}/localizations`)
@@ -633,6 +696,883 @@ describe('Native localizations of a listing (e2e)', () => {
           { localization: 'fr', origin: 'manual' },
         ]);
       });
+    });
+  });
+
+  describe('the language of the default listing', () => {
+    const polishOnly = () => {
+      for (const key of ['pl:default', 'pl:pl', 'pl:en-GB']) {
+        registry.listings.set(key, POLISH_ONLY);
+      }
+    };
+
+    it('records polish as the default of a polish only app', async () => {
+      polishOnly();
+
+      const imported = (
+        await api.post('/apps').send({ url: PL_APP_URL }).expect(201)
+      ).body as AppDetail;
+
+      expect(imported.defaultLocalization).toBe('pl');
+      await expect(defaultOf(imported.id)).resolves.toBe('pl');
+    });
+
+    it('records czech as the default of a czech only app', async () => {
+      for (const key of ['cz:default', 'cz:cs', 'cz:en-GB']) {
+        registry.listings.set(key, CZECH_ONLY);
+      }
+
+      const imported = (
+        await api.post('/apps').send({ url: CZ_APP_URL }).expect(201)
+      ).body as AppDetail;
+
+      expect(imported.defaultLocalization).toBe('cs');
+      await expect(defaultOf(imported.id)).resolves.toBe('cs');
+      const items = await localizationItems(imported.id);
+      expect(items[0]).toMatchObject({ localization: 'cs', origin: 'home' });
+      expect(items.map((item) => item.localization)).not.toContain('en-GB');
+    });
+
+    it('keeps an english only app on the storefront default', async () => {
+      for (const key of ['pl:default', 'pl:pl', 'pl:en-GB']) {
+        registry.listings.set(key, ENGLISH_ONLY);
+      }
+
+      const appId = await importFrom(PL_APP_URL);
+
+      await expect(defaultOf(appId)).resolves.toBeNull();
+    });
+
+    it('clears the default once the store serves a distinct polish page', async () => {
+      polishOnly();
+      const appId = await importFrom(PL_APP_URL);
+      registry.listings.set('pl:default', ENGLISH_ONLY);
+      registry.listings.set('pl:en-GB', ENGLISH_ONLY);
+
+      await api.post(`/apps/${appId}/refresh`).expect(200);
+
+      await expect(defaultOf(appId)).resolves.toBeNull();
+      await expect(snapshotsOf(appId)).resolves.toContainEqual({
+        country: null,
+        localization: 'pl',
+        title: POLISH_ONLY.title,
+      });
+    });
+
+    it('labels the home localization of a polish only app polish', async () => {
+      polishOnly();
+      const appId = await importFrom(PL_APP_URL);
+
+      const items = await localizationItems(appId);
+
+      expect(items[0]).toMatchObject({ localization: 'pl', origin: 'home' });
+      expect(items.map((item) => item.localization)).not.toContain('en-GB');
+    });
+
+    it('labels an english only app english (u.k.)', async () => {
+      for (const key of ['pl:default', 'pl:pl', 'pl:en-GB']) {
+        registry.listings.set(key, ENGLISH_ONLY);
+      }
+      const appId = await importFrom(PL_APP_URL);
+
+      const items = await localizationItems(appId);
+
+      expect(items[0]).toMatchObject({ localization: 'en-GB', origin: 'home' });
+    });
+
+    it('keeps a saved english field as a removable item', async () => {
+      const appId = await importFrom(PL_APP_URL);
+      await api
+        .put(`/apps/${appId}/keyword-fields/en-GB`)
+        .send({ text: 'dziennik,oceny', trackIn: [] })
+        .expect(200);
+      polishOnly();
+
+      await api.post(`/apps/${appId}/refresh`).expect(200);
+
+      const items = await localizationItems(appId);
+      expect(
+        items.map(({ localization, origin }) => ({ localization, origin })),
+      ).toEqual([
+        { localization: 'pl', origin: 'home' },
+        { localization: 'en-GB', origin: 'manual' },
+      ]);
+      expect(items[1].phrases).toEqual(['dziennik', 'oceny']);
+      const refused = await api
+        .delete(`/apps/${appId}/localizations/pl`)
+        .expect(409);
+      expect((refused.body as { message: string }).message).toBe(
+        'Polish is the language of the home listing and cannot be removed',
+      );
+      await api.delete(`/apps/${appId}/localizations/en-GB`).expect(204);
+    });
+
+    it('saves the polish home field without a manual row', async () => {
+      polishOnly();
+      const appId = await importFrom(PL_APP_URL);
+
+      await api
+        .put(`/apps/${appId}/keyword-fields/pl`)
+        .send({ text: 'frekwencja', trackIn: [] })
+        .expect(200);
+
+      await expect(
+        prisma.appLocalization.findMany({ where: { appId } }),
+      ).resolves.toEqual([]);
+      const items = await localizationItems(appId);
+      expect(items[0]).toMatchObject({
+        localization: 'pl',
+        origin: 'home',
+        phrases: ['frekwencja'],
+      });
+    });
+
+    it('reads the polish home field from the keyword field route without a query', async () => {
+      polishOnly();
+      const appId = await importFrom(PL_APP_URL);
+      await api
+        .put(`/apps/${appId}/keyword-fields/pl`)
+        .send({ text: 'frekwencja', trackIn: [] })
+        .expect(200);
+
+      const field = (await api.get(`/apps/${appId}/keyword-field`).expect(200))
+        .body as KeywordFieldResult;
+
+      expect(field).toMatchObject({
+        localization: 'pl',
+        phrases: ['frekwencja'],
+      });
+    });
+
+    it('audits the polish default listing under pl', async () => {
+      polishOnly();
+      const appId = await importFrom(PL_APP_URL);
+
+      const audit = (
+        await api
+          .get(`/apps/${appId}/metadata/audit?localization=pl`)
+          .expect(200)
+      ).body as MetadataAuditResult;
+
+      expect(titleOf(audit)).toBe(POLISH_ONLY.title);
+    });
+
+    it('still audits the default listing under en-GB', async () => {
+      polishOnly();
+      const appId = await importFrom(PL_APP_URL);
+
+      const audit = (
+        await api
+          .get(`/apps/${appId}/metadata/audit?localization=en-GB`)
+          .expect(200)
+      ).body as MetadataAuditResult;
+
+      expect(titleOf(audit)).toBe(POLISH_ONLY.title);
+    });
+
+    it('reads the market detail and screenshots under pl', async () => {
+      polishOnly();
+      const appId = await importFrom(PL_APP_URL);
+
+      const detail = (
+        await api.get(`/apps/${appId}?localization=pl`).expect(200)
+      ).body as AppDetail;
+      const shots = (
+        await api.get(`/apps/${appId}/screenshots?localization=pl`).expect(200)
+      ).body as AppScreenshots;
+
+      expect(detail.latestSnapshot?.title).toBe(POLISH_ONLY.title);
+      expect(detail.localization).toBe('pl');
+      expect(shots.screenshots.map((item) => item.url)).toEqual(
+        POLISH_ONLY.screenshots,
+      );
+    });
+
+    it('offers no stale polish entry in the market switcher', async () => {
+      registry.listings.set('pl:default', ENGLISH_ONLY);
+      registry.listings.set('pl:pl', POLISH_ONLY);
+      const appId = await importFrom(PL_APP_URL);
+      polishOnly();
+      await api.post(`/apps/${appId}/refresh`).expect(200);
+
+      const markets = (
+        await api.get(`/apps/${appId}/listing-markets`).expect(200)
+      ).body as ListingMarket[];
+
+      await expect(defaultOf(appId)).resolves.toBe('pl');
+      const home = markets.find((market) => market.home);
+      expect(home?.localizations ?? []).not.toContain('pl');
+    });
+
+    it('answers the default localization on the app detail', async () => {
+      polishOnly();
+      const polishId = await importFrom(PL_APP_URL);
+      registry.reset();
+      const englishId = await importFrom(US_APP_URL);
+
+      const polish = (await api.get(`/apps/${polishId}`).expect(200))
+        .body as AppDetail;
+      const english = (await api.get(`/apps/${englishId}`).expect(200))
+        .body as AppDetail;
+
+      expect(polish.defaultLocalization).toBe('pl');
+      expect('defaultLocalization' in english).toBe(false);
+    });
+
+    it('keeps refusing a polish view of another market', async () => {
+      const appId = await importFrom(US_APP_URL);
+
+      await api
+        .get(`/apps/${appId}/metadata/audit?country=pl&localization=pl`)
+        .expect(404);
+    });
+
+    const trackPolish = async (appId: string, keywords: string[]) => {
+      await api
+        .post(`/apps/${appId}/keywords`)
+        .send({ keywords, country: 'pl' })
+        .expect(201);
+      const listed = (
+        await api.get(`/apps/${appId}/keywords`).query({ country: 'pl' })
+      ).body as TrackedKeywordItem[];
+      return new Map(listed.map((item) => [item.text, item]));
+    };
+
+    const savePolishField = (appId: string, text: string) =>
+      api
+        .put(`/apps/${appId}/keyword-fields/pl`)
+        .send({ text, trackIn: [] })
+        .expect(200);
+
+    it('covers a polish keyword split between the polish title and the polish field', async () => {
+      polishOnly();
+      const appId = await importFrom(PL_APP_URL);
+      await trackPolish(appId, ['ucznia frekwencja']);
+      await savePolishField(appId, 'frekwencja');
+
+      const audit = (await api.get(`/apps/${appId}/metadata/audit`).expect(200))
+        .body as MetadataAuditResult;
+
+      expect(
+        audit.coverage.find((row) => row.text === 'ucznia frekwencja'),
+      ).toMatchObject({ uncovered: false });
+    });
+
+    it('flags the split polish keyword covered in the keywords table', async () => {
+      polishOnly();
+      const appId = await importFrom(PL_APP_URL);
+      await trackPolish(appId, ['ucznia frekwencja']);
+      await savePolishField(appId, 'frekwencja');
+
+      const listed = (
+        await api.get(`/apps/${appId}/keywords`).query({ country: 'pl' })
+      ).body as TrackedKeywordItem[];
+
+      expect(
+        listed.find((item) => item.text === 'ucznia frekwencja')?.uncovered,
+      ).toBe(false);
+    });
+
+    it('previews a polish draft as the default listing', async () => {
+      polishOnly();
+      const appId = await importFrom(PL_APP_URL);
+      await trackPolish(appId, ['dzienniczek']);
+
+      const preview = (
+        await api
+          .post(`/apps/${appId}/metadata/coverage-preview`)
+          .send({ localization: 'pl', title: 'Plan lekcji' })
+          .expect(200)
+      ).body as CoveragePreviewResult;
+
+      expect(
+        preview.keywords.find((item) => item.text === 'dzienniczek')?.change,
+      ).toBe('lost');
+    });
+
+    it('labels the default group of the keyword field diagnostics polish', async () => {
+      polishOnly();
+      const appId = await importFrom(PL_APP_URL);
+      await trackPolish(appId, ['ucznia frekwencja']);
+      await api
+        .put(`/apps/${appId}/keyword-fields/en-GB`)
+        .send({ text: 'frekwencja', trackIn: [] })
+        .expect(200);
+
+      const market = (
+        await api
+          .get(`/apps/${appId}/keyword-fields/market`)
+          .query({ country: 'pl' })
+          .expect(200)
+      ).body as MarketKeywordFields;
+
+      expect(
+        market.splitPhrases.find(
+          (phrase) => phrase.phrase === 'ucznia frekwencja',
+        )?.parts,
+      ).toEqual([
+        { word: 'ucznia', localizations: ['pl'] },
+        { word: 'frekwencja', localizations: ['en-GB'] },
+      ]);
+    });
+
+    it('labels the default listing of the breakdown polish', async () => {
+      polishOnly();
+      const appId = await importFrom(PL_APP_URL);
+      const tracked = await trackPolish(appId, ['ucznia frekwencja']);
+      const keywordId = tracked.get('ucznia frekwencja')?.keywordId;
+
+      const breakdown = (
+        await api
+          .get(`/apps/${appId}/keywords/${keywordId}/breakdown`)
+          .expect(200)
+      ).body as KeywordBreakdown;
+      const you = breakdown.apps.find((each) => each.isYou);
+
+      expect(you?.listings[0]).toMatchObject({ localization: 'pl' });
+      expect(you?.unread).not.toContain('pl');
+    });
+
+    it('leaves the default alone when the polish lookup fails', async () => {
+      polishOnly();
+      const appId = await importFrom(PL_APP_URL);
+      await api.post(`/apps/${appId}/refresh`).expect(200);
+      registry.failing.add('pl');
+
+      await api.post(`/apps/${appId}/refresh`).expect(200);
+
+      await expect(defaultOf(appId)).resolves.toBe('pl');
+    });
+
+    describe('a native localization the import could not read', () => {
+      const queuedCaptures = async (appId: string) =>
+        (
+          await app
+            .get<Queue>(getQueueToken(QUEUES.APP_STORE), { strict: false })
+            .getJobs(['wait', 'delayed'])
+        ).filter(
+          (job) =>
+            job.name === JOBS.CAPTURE_LOCALIZATIONS &&
+            (job.data as { appId?: string }).appId === appId,
+        );
+
+      const runBackfill = (job: Job) =>
+        asWorkspace(app, () =>
+          app
+            .get(LocalizationBackfill)
+            .resolve(job.data as CaptureLocalizationsPayload),
+        );
+
+      const trackedPhrases = async (appId: string) =>
+        (
+          await prisma.trackedKeyword.findMany({
+            where: { appId },
+            select: { keyword: { select: { text: true } } },
+          })
+        ).map(({ keyword }) => keyword.text);
+
+      it('names a polish only app polish once the job reads the page the import missed', async () => {
+        polishOnly();
+        registry.failing.add('pl');
+
+        const appId = await importFrom(PL_APP_URL);
+
+        await expect(defaultOf(appId)).resolves.toBeNull();
+        const queued = await queuedCaptures(appId);
+        expect(queued).toHaveLength(1);
+
+        registry.failing.clear();
+        await runBackfill(queued[0]);
+
+        await expect(defaultOf(appId)).resolves.toBe('pl');
+        await expect(localizationItems(appId)).resolves.toContainEqual(
+          expect.objectContaining({ localization: 'pl', origin: 'home' }),
+        );
+        expect(await trackedPhrases(appId)).toEqual(
+          expect.arrayContaining([expect.stringMatching(/dzienniczek|ocen/)]),
+        );
+      });
+
+      it('stores the polish page the import missed beside the english default', async () => {
+        registry.listings.set('pl:pl', POLISH);
+        registry.failing.add('pl');
+        const appId = await importFrom(PL_APP_URL);
+        const [queued] = await queuedCaptures(appId);
+
+        registry.failing.clear();
+        await runBackfill(queued);
+
+        await expect(snapshotsOf(appId)).resolves.toContainEqual({
+          country: null,
+          localization: 'pl',
+          title: POLISH.title,
+        });
+        await expect(localizationsOf(appId)).resolves.toContainEqual({
+          localization: 'pl',
+          origin: 'detected',
+        });
+      });
+
+      it('reads nothing and stores nothing twice when the job runs again', async () => {
+        registry.listings.set('pl:pl', POLISH);
+        registry.failing.add('pl');
+        const appId = await importFrom(PL_APP_URL);
+        const [queued] = await queuedCaptures(appId);
+        registry.failing.clear();
+        await runBackfill(queued);
+        const reads = registry.calls.length;
+
+        await runBackfill(queued);
+
+        expect(registry.calls).toHaveLength(reads);
+        const polish = (await snapshotsOf(appId)).filter(
+          (snapshot) => snapshot.localization === 'pl',
+        );
+        expect(polish).toHaveLength(1);
+      });
+
+      it('keeps a russian page in ukraine until the ukrainian one it repeats is read', async () => {
+        registry.listings.set('ua:default', {
+          ...ENGLISH,
+          languages: ['UK', 'EN'],
+        });
+        registry.listings.set('ua:ru', RUSSIAN_REPEATING_UKRAINIAN);
+        registry.listings.set('ua:uk', UKRAINIAN);
+        registry.failing.add('uk');
+        const appId = await importFrom(UA_APP_URL);
+        const localizations = async () =>
+          (await snapshotsOf(appId)).map((snapshot) => snapshot.localization);
+
+        await expect(localizations()).resolves.toEqual([null]);
+        const [queued] = await queuedCaptures(appId);
+
+        registry.failing.clear();
+        await runBackfill(queued);
+
+        await expect(localizations()).resolves.toEqual([null, 'uk']);
+      });
+
+      it('rethrows the store error while the page still fails and writes nothing', async () => {
+        polishOnly();
+        registry.failing.add('pl');
+        const appId = await importFrom(PL_APP_URL);
+        const [queued] = await queuedCaptures(appId);
+
+        await expect(runBackfill(queued)).rejects.toThrow(
+          'lookup failed for pl',
+        );
+
+        await expect(defaultOf(appId)).resolves.toBeNull();
+        expect(
+          (await snapshotsOf(appId)).map((snapshot) => snapshot.localization),
+        ).toEqual([null]);
+      });
+
+      it('queues the job when a refresh cannot read a localization', async () => {
+        polishOnly();
+        const appId = await importFrom(PL_APP_URL);
+        registry.failing.add('pl');
+
+        await api.post(`/apps/${appId}/refresh`).expect(200);
+
+        await expect(queuedCaptures(appId)).resolves.toHaveLength(1);
+      });
+
+      it('queues nothing when every localization answers', async () => {
+        polishOnly();
+
+        const appId = await importFrom(PL_APP_URL);
+
+        await expect(queuedCaptures(appId)).resolves.toHaveLength(0);
+      });
+    });
+  });
+
+  describe('a home listing in another language its storefront reads', () => {
+    const englishOnly = (country: string) => {
+      registry.listings.set(`${country}:default`, ENGLISH_ONLY);
+    };
+
+    const englishProbes = (country: string, localization = 'en-GB') =>
+      registry.calls.filter(
+        (call) =>
+          call.country === country && call.localization === localization,
+      );
+
+    it('records english (u.k.) as the default of an english only app in germany', async () => {
+      englishOnly('de');
+
+      const imported = (
+        await api.post('/apps').send({ url: DE_APP_URL }).expect(201)
+      ).body as AppDetail;
+
+      expect(imported.defaultLocalization).toBe('en-GB');
+      await expect(defaultOf(imported.id)).resolves.toBe('en-GB');
+      expect(englishProbes('de')).toHaveLength(1);
+    });
+
+    it('labels the home localization of an english only app in germany english (u.k.)', async () => {
+      englishOnly('de');
+      const appId = await importFrom(DE_APP_URL);
+
+      const items = await localizationItems(appId);
+
+      expect(items[0]).toMatchObject({ localization: 'en-GB', origin: 'home' });
+      expect(items.map((item) => item.localization)).not.toContain('de');
+    });
+
+    it('audits the english default listing in germany under en-GB', async () => {
+      englishOnly('de');
+      const appId = await importFrom(DE_APP_URL);
+
+      const audit = (await api.get(`/apps/${appId}/metadata/audit`).expect(200))
+        .body as MetadataAuditResult;
+
+      expect(audit.keywordFieldSuggestion?.localization).toBe('en-GB');
+      expect(titleOf(audit)).toBe(ENGLISH_ONLY.title);
+    });
+
+    it('still audits the default listing under de', async () => {
+      englishOnly('de');
+      const appId = await importFrom(DE_APP_URL);
+
+      const audit = (
+        await api
+          .get(`/apps/${appId}/metadata/audit?localization=de`)
+          .expect(200)
+      ).body as MetadataAuditResult;
+
+      expect(titleOf(audit)).toBe(ENGLISH_ONLY.title);
+    });
+
+    it('keeps a german only app german without an english probe', async () => {
+      registry.listings.set('de:default', GERMAN_ONLY);
+
+      const appId = await importFrom(DE_APP_URL);
+
+      await expect(defaultOf(appId)).resolves.toBeNull();
+      expect((await localizationItems(appId))[0].localization).toBe('de');
+      expect(
+        registry.calls.filter(
+          (call) => call.country === 'de' && call.localization !== undefined,
+        ),
+      ).toEqual([]);
+    });
+
+    it('keeps the storefront default when the english page differs', async () => {
+      englishOnly('de');
+      registry.listings.set('de:en-GB', BRITISH_ONLY);
+
+      const appId = await importFrom(DE_APP_URL);
+
+      await expect(defaultOf(appId)).resolves.toBeNull();
+      const items = await localizationItems(appId);
+      expect(items[0].localization).toBe('de');
+      expect(items).toContainEqual(
+        expect.objectContaining({ localization: 'en-GB', origin: 'detected' }),
+      );
+      await expect(snapshotsOf(appId)).resolves.toContainEqual({
+        country: null,
+        localization: 'en-GB',
+        title: BRITISH_ONLY.title,
+      });
+    });
+
+    it('records english (u.s.) as the default of an english only app in japan', async () => {
+      englishOnly('jp');
+
+      const appId = await importFrom(JP_APP_URL);
+
+      await expect(defaultOf(appId)).resolves.toBe('en-US');
+      expect((await localizationItems(appId))[0].localization).toBe('en-US');
+    });
+
+    it('clears the english default once the listing is german', async () => {
+      englishOnly('de');
+      const appId = await importFrom(DE_APP_URL);
+      registry.listings.set('de:default', GERMAN_ONLY);
+      registry.listings.set('de:en-GB', ENGLISH_ONLY);
+
+      await api.post(`/apps/${appId}/refresh`).expect(200);
+
+      await expect(defaultOf(appId)).resolves.toBeNull();
+      const items = await localizationItems(appId);
+      expect(items[0].localization).toBe('de');
+      expect(items).toContainEqual(
+        expect.objectContaining({ localization: 'en-GB', origin: 'detected' }),
+      );
+    });
+
+    it('leaves the english default alone when the english lookup fails', async () => {
+      englishOnly('de');
+      const appId = await importFrom(DE_APP_URL);
+      registry.failing.add('en-GB');
+
+      await api.post(`/apps/${appId}/refresh`).expect(200);
+
+      await expect(defaultOf(appId)).resolves.toBe('en-GB');
+    });
+
+    it('keeps english (u.k.) when only the english page shows the subtitle', async () => {
+      registry.listings.set('de:default', {
+        ...ENGLISH_ONLY,
+        subtitle: undefined,
+        subtitleUnavailable: false,
+      });
+      registry.listings.set('de:en-GB', ENGLISH_ONLY);
+      const appId = await importFrom(DE_APP_URL);
+
+      await api.post(`/apps/${appId}/refresh`).expect(200);
+
+      await expect(defaultOf(appId)).resolves.toBe('en-GB');
+      expect((await localizationItems(appId))[0]).toMatchObject({
+        localization: 'en-GB',
+        origin: 'home',
+      });
+    });
+
+    it('probes english once per capture', async () => {
+      englishOnly('de');
+      const appId = await importFrom(DE_APP_URL);
+
+      await api.post(`/apps/${appId}/refresh`).expect(200);
+
+      expect(englishProbes('de')).toHaveLength(2);
+    });
+
+    it('keeps a german field saved before the fix as a removable item', async () => {
+      englishOnly('de');
+      registry.failing.add('en-GB');
+      const appId = await importFrom(DE_APP_URL);
+      await api
+        .put(`/apps/${appId}/keyword-fields/de`)
+        .send({ text: 'tagebuch,noten', trackIn: [] })
+        .expect(200);
+      registry.failing.clear();
+
+      await api.post(`/apps/${appId}/refresh`).expect(200);
+
+      const items = await localizationItems(appId);
+      expect(items[0]).toMatchObject({ localization: 'en-GB', origin: 'home' });
+      expect(items.find((item) => item.localization === 'de')?.phrases).toEqual(
+        ['tagebuch', 'noten'],
+      );
+      await api.delete(`/apps/${appId}/localizations/en-GB`).expect(409);
+      await api.delete(`/apps/${appId}/localizations/de`).expect(204);
+    });
+
+    const trackedTexts = async (appId: string) =>
+      (
+        (await api.get(`/apps/${appId}/keywords`).expect(200))
+          .body as TrackedKeywordItem[]
+      ).map((keyword) => keyword.text);
+
+    it('seeds english words of an english default in germany', async () => {
+      registry.listings.set('de:default', {
+        ...ENGLISH_ONLY,
+        title: 'Die Cast Garage',
+        subtitle: 'Model cars to collect',
+      });
+
+      const appId = await importFrom(DE_APP_URL);
+
+      const texts = await trackedTexts(appId);
+      expect(texts.some((text) => text.split(' ').includes('die'))).toBe(true);
+    });
+
+    it('seeds a german listing in germany as before', async () => {
+      registry.listings.set('de:default', GERMAN_ONLY);
+
+      const appId = await importFrom(DE_APP_URL);
+
+      const texts = await trackedTexts(appId);
+      expect(texts).toContain('schultagebuch');
+      expect(
+        texts.filter((text) => ['und', 'die', 'der'].includes(text)),
+      ).toEqual([]);
+    });
+
+    it('never probes a suspect for a competitor', async () => {
+      registry.listings.set('de:default', GERMAN_ONLY);
+      const appId = await importFrom(DE_APP_URL);
+      englishOnly('de');
+      registry.calls.length = 0;
+
+      const competitor = (
+        await api
+          .post(`/apps/${appId}/competitors`)
+          .send({ url: 'https://apps.apple.com/de/app/rival/id9876543210' })
+          .expect(201)
+      ).body as CompetitorItem;
+
+      expect(englishProbes('de')).toEqual([]);
+      await expect(defaultOf(competitor.id)).resolves.toBeNull();
+    });
+  });
+
+  describe('a home localization its storefront does not list', () => {
+    const recordedUsEnglish = async () => {
+      registry.listings.set('de:default', ENGLISH_ONLY);
+      const appId = await importFrom(DE_APP_URL);
+      await prisma.app.update({
+        where: { id: appId },
+        data: { defaultLocalization: 'en-US' },
+      });
+      return appId;
+    };
+
+    const marketOf = async (appId: string, country?: string) =>
+      (
+        (
+          await api
+            .get(`/apps/${appId}/keyword-fields/market`)
+            .query(country ? { country } : {})
+            .expect(200)
+        ).body as MarketKeywordFields
+      ).localizations.map(({ localization, role, origin }) => ({
+        localization,
+        role,
+        origin,
+      }));
+
+    it('lists english (u.s.) as the home item read by germany as its default', async () => {
+      const appId = await recordedUsEnglish();
+
+      const items = await localizationItems(appId);
+
+      expect(items[0]).toMatchObject({
+        localization: 'en-US',
+        origin: 'home',
+        readBy: [{ country: 'de', role: 'default', home: true }],
+      });
+      expect(items.map((item) => item.localization)).not.toContain('de');
+    });
+
+    it('saves the english (u.s.) home field tracking in germany', async () => {
+      const appId = await recordedUsEnglish();
+
+      const saved = await api
+        .put(`/apps/${appId}/keyword-fields/en-US`)
+        .send({ text: 'podcast player', trackIn: ['de'] })
+        .expect(200);
+
+      expect(saved.body).toMatchObject({ trackedIn: ['de'] });
+    });
+
+    it('reads english (u.s.) first in the home market view', async () => {
+      const appId = await recordedUsEnglish();
+
+      await expect(marketOf(appId)).resolves.toEqual([
+        { localization: 'en-US', role: 'default', origin: 'home' },
+        { localization: 'de', role: 'default', origin: null },
+        { localization: 'en-GB', role: 'additional', origin: null },
+      ]);
+    });
+
+    it('leaves english (u.s.) out of another market view', async () => {
+      const appId = await recordedUsEnglish();
+
+      const reads = await marketOf(appId, 'fr');
+
+      expect(reads.map(({ localization }) => localization)).not.toContain(
+        'en-US',
+      );
+      expect(reads[0]).toMatchObject({ localization: 'fr', role: 'default' });
+    });
+
+    it('audits the english (u.s.) default listing and still answers under de', async () => {
+      const appId = await recordedUsEnglish();
+
+      const audit = (await api.get(`/apps/${appId}/metadata/audit`).expect(200))
+        .body as MetadataAuditResult;
+      const underDe = (
+        await api
+          .get(`/apps/${appId}/metadata/audit?localization=de`)
+          .expect(200)
+      ).body as MetadataAuditResult;
+
+      expect(audit.keywordFieldSuggestion?.localization).toBe('en-US');
+      expect(titleOf(audit)).toBe(ENGLISH_ONLY.title);
+      expect(titleOf(underDe)).toBe(ENGLISH_ONLY.title);
+    });
+
+    it('reads the english (u.s.) home field from the keyword field route without a query', async () => {
+      const appId = await recordedUsEnglish();
+
+      const field = (await api.get(`/apps/${appId}/keyword-field`).expect(200))
+        .body as KeywordFieldResult;
+
+      expect(field.localization).toBe('en-US');
+    });
+
+    it('judges an english (u.s.) draft in germany', async () => {
+      const appId = await recordedUsEnglish();
+      await api
+        .post(`/apps/${appId}/keywords`)
+        .send({ keywords: ['podcast'], country: 'de' })
+        .expect(201);
+
+      const preview = (
+        await api
+          .post(`/apps/${appId}/metadata/coverage-preview`)
+          .send({ localization: 'en-US', title: 'Podcast Player' })
+          .expect(200)
+      ).body as CoveragePreviewResult;
+
+      expect(preview.markets).toContain('de');
+    });
+  });
+
+  describe('a home listing in a language its storefront does not read', () => {
+    it('records polish as the home localization of a polish only app in germany', async () => {
+      registry.listings.set('de:default', POLISH_MYTHS);
+
+      const appId = await importFrom(DE_APP_URL);
+
+      await expect(defaultOf(appId)).resolves.toBe('pl');
+      const items = await localizationItems(appId);
+      expect(items[0]).toMatchObject({
+        localization: 'pl',
+        origin: 'home',
+        readBy: [{ country: 'de', role: 'default', home: true }],
+      });
+      expect(items.map((item) => item.localization)).not.toContain('de');
+    });
+
+    it('keeps a german function word that is a polish word in the seeds', async () => {
+      registry.listings.set('de:default', POLISH_MYTHS);
+
+      const appId = await importFrom(DE_APP_URL);
+
+      const texts = (
+        (await api.get(`/apps/${appId}/keywords`).expect(200))
+          .body as TrackedKeywordItem[]
+      ).map((keyword) => keyword.text);
+      expect(texts.some((text) => text.split(' ').includes('mit'))).toBe(true);
+    });
+
+    it('asks the store for no localization to prove it', async () => {
+      registry.listings.set('de:default', POLISH_MYTHS);
+
+      await importFrom(DE_APP_URL);
+
+      expect(
+        registry.calls.filter(
+          (call) => call.country === 'de' && call.localization !== undefined,
+        ),
+      ).toEqual([]);
+    });
+
+    it('keeps the storefront default when the app declares only english', async () => {
+      registry.listings.set('de:default', {
+        ...POLISH_MYTHS,
+        languages: ['EN'],
+      });
+
+      const appId = await importFrom(DE_APP_URL);
+
+      await expect(defaultOf(appId)).resolves.toBeNull();
+      expect((await localizationItems(appId))[0].localization).toBe('de');
     });
   });
 });

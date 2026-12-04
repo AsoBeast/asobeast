@@ -1,10 +1,13 @@
 import { CHANGE_FIELD_LABELS } from "@asobeast/shared";
 import { formatList } from "@/lib/format";
-import type { ChangeEventItem, ChangeField } from "@asobeast/shared";
+import type {
+  ChangeEventItem,
+  ChangeField,
+  ChangeOwner,
+} from "@asobeast/shared";
 import {
   CHANGE_FIELD_GROUPS,
   type ChangeFieldGroup,
-  type ChangeOwner,
 } from "@/lib/search-params";
 
 const FIELD_GROUP: Record<ChangeField, ChangeFieldGroup> = {
@@ -24,19 +27,21 @@ const FIELD_GROUP: Record<ChangeField, ChangeFieldGroup> = {
   editorsChoice: "editorsChoice",
 };
 
-export type ChangeKind = "text" | "visuals" | "release" | "store";
+export type ChangeKind = "text" | "visuals" | "release" | "price" | "store";
 
 export const CHANGE_KINDS: readonly ChangeKind[] = [
   "text",
   "visuals",
   "release",
+  "price",
   "store",
 ];
 
 export const CHANGE_KIND_LABELS: Record<ChangeKind, string> = {
   text: "Text",
   visuals: "Screenshots and icon",
-  release: "Release and price",
+  release: "Release",
+  price: "Price",
   store: "Events, featuring and badges",
 };
 
@@ -49,7 +54,7 @@ const GROUP_KIND: Record<ChangeFieldGroup, ChangeKind> = {
   icon: "visuals",
   version: "release",
   whatsNew: "release",
-  price: "release",
+  price: "price",
   inAppEvents: "store",
   featuring: "store",
   editorsChoice: "store",

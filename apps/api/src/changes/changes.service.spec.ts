@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
-import { UnknownStorefrontError } from '@asobeast/shared';
+import { ChangeTimelineFilter, UnknownStorefrontError } from '@asobeast/shared';
 import { AlertsDispatcher } from '../alerts/alerts.dispatcher';
 import { PrismaService } from '../prisma/prisma.service';
 import { IconImageSource } from '../store-providers/icon-image.source';
@@ -310,6 +310,47 @@ describe('ChangesService', () => {
       expect(args.where.country).toBeNull();
     });
 
+    const timelineWhere = async (filter?: ChangeTimelineFilter) => {
+      findFirst.mockResolvedValue(primary);
+      findMany.mockResolvedValue([]);
+
+      await service.timeline('app_1', 90, undefined, filter);
+
+      return (findMany.mock.calls[0][0] as { where: Record<string, unknown> })
+        .where;
+    };
+
+    it('reads only the own listing for owner yours', async () => {
+      const where = await timelineWhere({ owner: 'yours' });
+
+      expect(where.appId).toEqual({ in: ['app_1'] });
+    });
+
+    it('reads only the competitors for owner competitors', async () => {
+      const where = await timelineWhere({ owner: 'competitors' });
+
+      expect(where.appId).toEqual({ in: ['comp_1'] });
+    });
+
+    it('reads only the fields asked for', async () => {
+      const where = await timelineWhere({ fields: ['version'] });
+
+      expect(where.field).toEqual({ in: ['version'] });
+    });
+
+    it('reads every app and field without a filter', async () => {
+      const where = await timelineWhere();
+
+      expect(where.appId).toEqual({ in: ['app_1', 'comp_1'] });
+      expect(where).not.toHaveProperty('field');
+    });
+
+    it('reads every field for an empty list of fields', async () => {
+      const where = await timelineWhere({ fields: [] });
+
+      expect(where).not.toHaveProperty('field');
+    });
+
     it('names the market of each event', async () => {
       findFirst.mockResolvedValue(primary);
       findMany.mockResolvedValue([eventRow(null), eventRow('de')]);
@@ -392,6 +433,98 @@ describe('ChangesService', () => {
           capturedAt: '2026-07-09T00:00:00.000Z',
         },
       ]);
+    });
+  });
+
+  describe('between', () => {
+    const primary = {
+      id: 'app_1',
+      country: 'us',
+      store: 'APP_STORE',
+      competitors: [{ id: 'comp_1' }],
+    };
+    const day = (key: string) => new Date(`${key}T00:00:00.000Z`);
+
+    it('reads the own app only, in the market, from the start of the first day to the end of the last', async () => {
+      findFirst.mockResolvedValue(primary);
+      findMany.mockResolvedValue([]);
+
+      await service.between(
+        'app_1',
+        day('2026-11-01'),
+        day('2026-11-30'),
+        'de',
+      );
+
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            appId: 'app_1',
+            country: 'de',
+            capturedAt: {
+              gte: new Date('2026-11-01T00:00:00.000Z'),
+              lt: new Date('2026-12-01T00:00:00.000Z'),
+            },
+          },
+          orderBy: { capturedAt: 'desc' },
+          take: 200,
+        }),
+      );
+      expect(JSON.stringify(findMany.mock.calls[0][0])).not.toContain('comp_1');
+    });
+
+    it('reads the home listing without a country', async () => {
+      findFirst.mockResolvedValue(primary);
+      findMany.mockResolvedValue([]);
+
+      await service.between('app_1', day('2026-11-01'), day('2026-11-30'));
+
+      const args = findMany.mock.calls[0][0] as {
+        where: { country: string | null };
+      };
+      expect(args.where.country).toBeNull();
+    });
+
+    it('refuses a storefront the store does not have', async () => {
+      findFirst.mockResolvedValue(primary);
+
+      await expect(
+        service.between('app_1', day('2026-11-01'), day('2026-11-30'), 'zz'),
+      ).rejects.toBeInstanceOf(UnknownStorefrontError);
+    });
+
+    it('answers 404 for an app outside the workspace', async () => {
+      findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.between('missing', day('2026-11-01'), day('2026-11-30')),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('names the currency of a price change', async () => {
+      findFirst.mockResolvedValue(primary);
+      findMany.mockResolvedValue([
+        {
+          id: 'ev_1',
+          appId: 'app_1',
+          country: null,
+          localization: null,
+          field: 'price',
+          before: '0',
+          after: '500',
+          capturedAt: new Date('2026-11-09T00:00:00Z'),
+          app: { name: 'Mine', isCompetitor: false, country: 'us' },
+        },
+      ]);
+      snapshotFindFirst.mockResolvedValue({ raw: { currency: 'JPY' } });
+
+      const events = await service.between(
+        'app_1',
+        day('2026-11-01'),
+        day('2026-11-30'),
+      );
+
+      expect(events.map((event) => event.currency)).toEqual(['JPY']);
     });
   });
 

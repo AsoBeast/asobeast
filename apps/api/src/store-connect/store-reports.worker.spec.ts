@@ -6,6 +6,7 @@ import type { ErrorTracking } from '../observability/error-tracking.service';
 import { KEY_REFUSED } from './asc-http-errors';
 import type { AscReportSync } from './asc-report-sync.service';
 import type { PlayReportSync } from './play/play-report-sync.service';
+import type { FunnelSpikeAlerts } from './funnel-spike-alerts.service';
 import { StoreReportSyncService } from './store-report-sync.service';
 import { StoreReportsWorker } from './store-reports.worker';
 import {
@@ -53,6 +54,7 @@ describe('StoreReportsWorker', () => {
         new StoreReportSyncService(
           appStore as unknown as AscReportSync,
           {} as PlayReportSync,
+          { run: jest.fn() } as unknown as FunnelSpikeAlerts,
         ),
         new WorkspaceContext(),
         { capture: jest.fn() } as unknown as ErrorTracking,

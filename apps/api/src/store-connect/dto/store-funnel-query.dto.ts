@@ -1,13 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  COUNTRY_PATTERN,
-  STORE_FUNNEL_DEFAULT_DAYS,
-  STORE_FUNNEL_MAX_DAYS,
-} from '@asobeast/shared';
+import { COUNTRY_PATTERN, QUERY_BOUNDS } from '@asobeast/shared';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
-
-export const STORE_FUNNEL_MIN_DAYS = 7;
 
 export class StoreFunnelQueryDto {
   @ApiPropertyOptional({
@@ -22,15 +16,15 @@ export class StoreFunnelQueryDto {
 
   @ApiPropertyOptional({
     type: 'integer',
-    minimum: STORE_FUNNEL_MIN_DAYS,
-    maximum: STORE_FUNNEL_MAX_DAYS,
-    default: STORE_FUNNEL_DEFAULT_DAYS,
-    description: 'Days of daily points, ending today',
+    minimum: QUERY_BOUNDS.storeFunnelDays.min,
+    maximum: QUERY_BOUNDS.storeFunnelDays.max,
+    default: QUERY_BOUNDS.storeFunnelDays.default,
+    description: 'Days the answer covers, ending today',
   })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(STORE_FUNNEL_MIN_DAYS)
-  @Max(STORE_FUNNEL_MAX_DAYS)
-  days: number = STORE_FUNNEL_DEFAULT_DAYS;
+  @Min(QUERY_BOUNDS.storeFunnelDays.min)
+  @Max(QUERY_BOUNDS.storeFunnelDays.max)
+  days: number = QUERY_BOUNDS.storeFunnelDays.default;
 }

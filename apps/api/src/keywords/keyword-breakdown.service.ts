@@ -1,8 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Store } from '@prisma/client';
 import {
+  type DefaultingListing,
   type KeywordBreakdown,
-  keywordFieldLocalizations,
 } from '@asobeast/shared';
 import {
   eventsOfMarket,
@@ -31,6 +31,7 @@ import {
   sortBreakdown,
 } from './keyword-breakdown-subject';
 import { ensurePrimaryApp } from './keywords.support';
+import { storefrontReads } from './localization-markets';
 
 const COMPETITOR_REFUSAL =
   'A competitor app has no keyword breakdown; use its primary app';
@@ -42,6 +43,7 @@ interface BreakdownApp {
   name: string | null;
   iconUrl: string | null;
   country: string;
+  defaultLocalization: string | null;
 }
 
 interface SavedField {
@@ -67,7 +69,13 @@ export class KeywordBreakdownService {
     const words = keywordWords(text);
     const apps = await this.prisma.app.findMany({
       where: { OR: [{ id: appId }, { primaryAppId: appId }] },
-      select: { id: true, name: true, iconUrl: true, country: true },
+      select: {
+        id: true,
+        name: true,
+        iconUrl: true,
+        country: true,
+        defaultLocalization: true,
+      },
       orderBy: { createdAt: 'asc' },
     });
     const [rankings, subjects, fields, shipped, listingChange] =
@@ -105,7 +113,7 @@ export class KeywordBreakdownService {
       market,
       words,
     });
-    const fieldChange = newestFieldSave(fields, market);
+    const fieldChange = newestFieldSave(fields, app, market);
     return {
       keywordId,
       text,
@@ -158,7 +166,7 @@ export class KeywordBreakdownService {
     const [listing, localized] = await Promise.all([
       this.listing(app, market),
       store === Store.APP_STORE
-        ? latestLocalizedTexts(this.prisma, app.id, app.country, [market]).then(
+        ? latestLocalizedTexts(this.prisma, app, [market]).then(
             (texts): LocalizedTexts[] => texts.get(market) ?? [],
           )
         : [],
@@ -167,6 +175,8 @@ export class KeywordBreakdownService {
       id: app.id,
       name: app.name,
       iconUrl: app.iconUrl,
+      country: app.country,
+      defaultLocalization: app.defaultLocalization,
       listing,
       localized,
     };
@@ -237,9 +247,12 @@ function toListing(
 
 function newestFieldSave(
   fields: readonly SavedField[],
+  app: DefaultingListing,
   market: string,
 ): Date | null {
-  const read = new Set<string>(keywordFieldLocalizations(market));
+  const read = new Set<string>(
+    storefrontReads(app, market).map(({ localization }) => localization),
+  );
   return fields
     .filter((field) => read.has(field.localization))
     .reduce<Date | null>(

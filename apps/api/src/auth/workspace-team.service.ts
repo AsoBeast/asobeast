@@ -10,6 +10,7 @@ import * as argon2 from 'argon2';
 import { type User, type WorkspaceInvite } from '@prisma/client';
 import {
   INVITE_PATH,
+  type Locale,
   type WorkspaceInviteCreated,
   type WorkspaceInviteItem,
   type WorkspaceMember,
@@ -19,6 +20,7 @@ import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { MailerService } from '../alerts/mailer.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from './auth.service';
+import type { AcceptInviteDto } from './dto/accept-invite.dto';
 import { invitationEmail } from './emails/invitation-email';
 import { acceptPathFor } from './invite-link';
 import { sha256 } from './password-hash';
@@ -117,22 +119,20 @@ export class WorkspaceTeamService {
   }
 
   async accept(
-    token: string,
-    password: string,
-    name: string | null,
+    dto: AcceptInviteDto,
+    locale: Locale | null,
     signedIn: User | null,
   ): Promise<AccountUser> {
     refuseSessionSwap(signedIn, null);
     return this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
       ACCEPT_JUSTIFICATION,
-      () => this.claim(token, password, name),
+      () => this.claim(dto, locale),
     );
   }
 
   private async claim(
-    token: string,
-    password: string,
-    name: string | null,
+    { token, password, name }: AcceptInviteDto,
+    locale: Locale | null,
   ): Promise<AccountUser> {
     const passwordHash = await argon2.hash(password);
     return this.prisma.withTransaction(async (tx) => {
@@ -150,8 +150,9 @@ export class WorkspaceTeamService {
           workspaceId: invite.workspaceId,
           email: invite.email,
           passwordHash,
-          name,
+          name: name ?? null,
           role: workspaceRoleOf(invite.role),
+          locale,
           ...termsAcceptance(this.auth.billing),
         },
         include: { workspace: true },

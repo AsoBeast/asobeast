@@ -19,6 +19,10 @@ const expectNamed = async (page: Page, names: readonly string[]) => {
 for (const [path, names] of [
   ["/apps/app-1/keywords", ["Export CSV of keywords"]],
   ["/apps/app-1/rankings", ["Export CSV of rankings"]],
+  [
+    "/apps/app-1/rankings?view=compare",
+    ["Export CSV of the rankings comparison"],
+  ],
   ["/apps/app-1/reviews", ["Export CSV of reviews"]],
   [
     "/apps/app-1/competitors",

@@ -2,8 +2,56 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.2.0",
+    date: "2026-12-02",
+    title: "Tell me why",
+    summary: "Subtext points at what moved your numbers.",
+    changes: [
+      {
+        kind: "new",
+        title: "Compare your rankings between two days",
+        text: "Pick two days on the rankings page and see your keywords side by side: the rank bands of each day, how many keywords rank and sit in the top 10, your visibility and average position, and which keywords entered or left the top 10 or started or stopped ranking. The changes you made to your listing and your notes between the two days sit beside them. One button compares the day before your last listing update with today, and the comparison exports as CSV.",
+      },
+      {
+        kind: "new",
+        title: "Organize apps into folders",
+        text: "You can now create custom folders to group and categorize your apps on the dashboard. Assign apps to a folder from the app actions menu, filter your dashboard by folder or uncategorized apps, and manage your folders from the toolbar.",
+      },
+      {
+        kind: "new",
+        title: "On which competitors' pages the store recommends you",
+        text: "On the competitors page of an App Store app, a new card says on how many of your competitors' pages the store recommends yours in its You Might Also Like list, with the place your app holds on each of those pages and the day it was first seen there. Only the pages of the App Store competitors you track are read, once a day, so the card never claims to cover the whole store, and a place is a guide rather than a ranking. The list starts filling from the day you update.",
+      },
+      {
+        kind: "new",
+        title: "Releases on the charts",
+        text: "The rankings and visibility charts mark the day AsoBeast first saw a new version of your app, and can show your competitors' releases too.",
+      },
+      {
+        kind: "new",
+        title: "Spikes in your store funnel",
+        text: "The store funnel and the rankings chart mark the days when far more people than usual found your app or chose to get it.",
+      },
+      {
+        kind: "new",
+        title: "Alerts when your store numbers jump",
+        text: "With a connected store console, AsoBeast can tell you when far more people than usual find or install your app, and in which countries.",
+      },
+      {
+        kind: "new",
+        title: "Short descriptions for more Google Play results",
+        text: "The search results of a Google Play keyword now also show the short description of apps you do not follow, as the store gave it when a keyword score last read their page, with that day beside it. The summary counts them too, and the keyword inspector shows the same line for the top 10 apps.",
+      },
+      {
+        kind: "improved",
+        title: "Separate marks for price changes and releases",
+        text: "Price changes now appear separately from new versions on the activity timeline.",
+      },
+    ],
+  },
+  {
     version: "2.1.0",
-    date: "2026-11-24",
+    date: "2026-12-02",
     title: "Help me write it",
     summary:
       "The metadata page helps you write the next version of your listing before it ships.",
@@ -11,7 +59,62 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "Draft your next listing",
-        text: "The metadata page has a Draft mode: write the next title, subtitle, keyword field and description beside the live ones and see, while you type, which tracked keywords the draft would newly cover, which ones it would lose, and which words are wasted. The draft is kept in your browser, and while you type its text goes to your AsoBeast server to work out that coverage, never to the stores. Copy it out for App Store Connect or Play Console, and save the keyword field through its usual editor.",
+        text: "The metadata page has a Draft mode: write the next title, subtitle, keyword field and description beside the live ones and see, right beside the fields while you type, how many tracked keywords the draft covers against the live listing, which ones it would newly cover, which ones it would lose, and which words are wasted. The draft is kept in your browser, and while you type its text goes to your AsoBeast server to work out that coverage, never to the stores. Each changed field shows the live text under it with a Revert button, words repeated from the title or subtitle are named on one line and leave the keyword field with one press, and every reset can be undone. Copy it out for App Store Connect or Play Console, and save the keyword field through its usual editor.",
+      },
+      {
+        kind: "new",
+        title: "See your listing the way the store shows it",
+        text: "The overview and the draft show your listing as a search result and as a product page, light or dark, on a smaller and a larger iPhone. When a title or subtitle is too long, the preview estimates where the store cuts it and says after which words, and under each draft field you see the words search reads.",
+      },
+      {
+        kind: "new",
+        title: "Target keywords for each language",
+        text: "At the top of a draft, pick what each App Store language should rank for: one keyword for the title, two for the subtitle and up to seven more, or press Use top 3. Picking a keyword you do not track yet starts tracking it in every country that reads that language, and the draft shows which targets it covers. Saved targets fold into one line until you edit them.",
+      },
+      {
+        kind: "new",
+        title: "Where each keyword belongs",
+        text: "Every target keyword now says where it fits best: the title, the subtitle, the keyword field, or nowhere, with the reason in one sentence, such as strong popularity and a rank you can improve. Apply suggestions puts your targets in that order, ready to save.",
+      },
+      {
+        kind: "new",
+        title: "The average of your new ratings",
+        text: "The ratings history on the reviews page now shows what your new ratings average beside your overall average, as a weekly line and in a sentence for the chosen range, so you see whether the last release pulls the average up or down long before the overall figure moves. It works on both stores: on the App Store from the average and the number of ratings, and on Google Play from the number of ratings at each star that the store reports every day. The ratings goal also says where the current mix of new ratings takes you on the App Store.",
+      },
+      {
+        kind: "new",
+        title: "How competitors' new ratings compare",
+        text: "On the reviews page, a second sentence now says what the middle one of your tracked competitors' new ratings averages over the same range, and whether it is above or below yours. It shows once at least three competitors have enough new ratings to compare, so one outlier never stands for the rest.",
+      },
+      {
+        kind: "new",
+        title: "Share a chart as a card",
+        text: "The rankings chart, the visibility chart and a keyword's position history now have a Share button that makes a card ready to post: your app's icon and name, a headline such as how far your average rank moved, the chart and the dates. Pick a wide, square or tall size and a paper, night, dusk or sunrise look, turn the change or the app off, then copy or download it. Every card carries a Tracked with AsoBeast line with the AsoBeast address.",
+      },
+      {
+        kind: "new",
+        title: "Where ranking apps put the keyword",
+        text: "The search results of a keyword now say where each app puts it: in the title, the subtitle, both, split between them, or neither. On the App Store, subtitles come from the listings AsoBeast captures for your apps and competitors, so any other app is judged on its title alone, and a competitor in the top 10 without the keyword in either is marked as an outlier. On Google Play the same works with the short description, which AsoBeast knows for your apps and competitors from their captured listings. The summary counts how many of the top 10 hold it in the title, and in the subtitles or short descriptions AsoBeast knows.",
+      },
+      {
+        kind: "new",
+        title: "See which words your description repeats",
+        text: "The description on the metadata page now counts its words and lists the words and phrases it repeats most, with the keywords you track marked and a button that shows each one in the text. On the App Store a short note explains why the description does not help you rank, and on Google Play the card says how many of your tracked keywords it holds. The same list appears under the description of a draft. Common words such as and, with and for are left out in English and in 24 other languages, including Russian, Ukrainian, Korean, Arabic and Japanese, and Malay uses the Indonesian list. Keyword ideas and review phrases skip them in those languages too.",
+      },
+      {
+        kind: "new",
+        title: "The Action Center reads every market's listing",
+        text: "Store rule problems and keywords no field covers are now found in the listing of every market you track keywords in, not only your home market. A store rule problem in text that several markets share is listed once, and each action opens the metadata page of its market.",
+      },
+      {
+        kind: "improved",
+        title: "Market fixes are measured in their market",
+        text: "When you mark a store rule problem in another market's title, subtitle, short description or description as done, its trend and outcome now count the problems left in that market's listing, day by day, instead of following your home market's audit score.",
+      },
+      {
+        kind: "improved",
+        title: "Near the top 10 in every market",
+        text: "The Action Center now spots a keyword sitting just outside the top 10 in any market you track, not only your home market, when that market's listing holds it only in a weak field. The suggestion opens the metadata page of its market, and the five such suggestions an app gets are shared across its markets.",
       },
       {
         kind: "fixed",
@@ -27,6 +130,111 @@ export const LATER_RELEASES: readonly Release[] = [
         kind: "fixed",
         title: "A declined card says so at the top",
         text: "When the card on a free trial is declined at the end of the trial, the bar at the top of every page now says the card was declined and links to billing in Settings, where you update the card in the billing portal, instead of asking you to choose a plan again.",
+      },
+      {
+        kind: "fixed",
+        title: "No false parsing alarm when the store was never reached",
+        text: "When every proxy was resting or the network failed before the store answered, the store check called it broken parsing and could show the breakage banner. It now records that the store could not be reached, which raises no banner.",
+      },
+      {
+        kind: "fixed",
+        title: "Collection resumes soon after a proxy account is fixed",
+        text: "A proxy provider that refuses requests because of the account, such as a plan that ran out or credentials it no longer accepts, used to bench its addresses for up to a day. They are now tried again every few minutes, so collection resumes shortly after the account is put right.",
+      },
+      {
+        kind: "fixed",
+        title: "An app in its own language keeps that language",
+        text: "In a storefront that defaults to English, such as Poland, an app written only in the local language used to have its listing called English (U.K.), and its audit could not open the listing in the local language. After its next refresh, the keyword field editor, the audit, the draft and the description word list use the language the listing is written in. A keyword field you saved under English (U.K.) stays where it is.",
+      },
+      {
+        kind: "fixed",
+        title: "An English app added from another country keeps English",
+        text: "An app whose listing is only in English, added from a country whose store speaks another language such as Germany, France or Japan, used to have its listing called by that country's language, with a keyword field box in a language the app does not have. After its next refresh the keyword field editor, the audit and the draft call it English.",
+      },
+      {
+        kind: "fixed",
+        title: "A Polish app added from Germany stays Polish",
+        text: "An app written only in a language its store country does not offer, such as a Polish app added from Germany, used to have its listing called by that country's language. After its next refresh it is called by the language it is written in. If you import your keyword fields from App Store Connect, AsoBeast now also names the exact language your listing uses there, such as English (U.S.) in Germany, so your imported field is the one the editor shows first.",
+      },
+      {
+        kind: "fixed",
+        title: "Czech, Norwegian and Danish apps keep their language",
+        text: "An app written only in Czech, Norwegian or Danish and added from its own country used to be called English (U.K.), with an English keyword field. After its next refresh it is called by the language it is written in. A listing that is half English and half Arabic in the United Arab Emirates now stays English.",
+      },
+      {
+        kind: "fixed",
+        title: "Native listings missed at import arrive on their own",
+        text: "When the store did not answer one of an app's native language pages during an import, the app used to start without it, and an app written only in that language was called English until the next day. Those pages are now read again in the background within minutes, and the app is called by its language once they arrive. A subtitle that arrives late is no longer listed as a change, and a Russian page in Ukraine that only repeats the Ukrainian one is no longer added as a Russian listing. A Russian listing added that way before stays until you remove it.",
+      },
+      {
+        kind: "fixed",
+        title: "Apps without ratings show no rating",
+        text: "An App Store app nobody has rated yet used to show a rating of 0.0, graded poor, and failed the rating check of the audit. It now shows no rating, like a Google Play app without ratings. An Apple Arcade game no longer shows as Free after its next refresh.",
+      },
+      {
+        kind: "fixed",
+        title: "A missing app names its country",
+        text: "When you track a competitor or import an app that the store does not sell in your home country, the message now names that country, such as Pakistan. A competitor suggested from another country is added in your home country, so it can be missing there.",
+      },
+      {
+        kind: "fixed",
+        title: "Right to left keywords read correctly",
+        text: "A keyword written right to left, such as Hebrew or Arabic, used to show with its quotation marks and position the wrong way round in the first positions and first results of a new app. It now keeps its place in the line.",
+      },
+      {
+        kind: "fixed",
+        title: "A passing gap in App Store results is not a drop",
+        text: "The App Store search sometimes answers a shorter list for the same search. When it leaves out an app you track that ranked in the top 100 the day before, the rank check now searches once more and keeps the second answer when it leaves out fewer of those apps, so most passing gaps no longer show as a fall.",
+      },
+      {
+        kind: "fixed",
+        title: "Keywords stop at a sentence end",
+        text: "Keywords picked from your listing no longer run across an exclamation mark, a question mark, a semicolon, a bullet, a middle dot or a dash between spaces, so daire sat! Türkiye in a Turkish listing gives sat and türkiye, never sat türkiye. A hyphen inside a word such as Wi-Fi still keeps the word together. Keywords tracked before stay until you remove them.",
+      },
+      {
+        kind: "fixed",
+        title: "Keywords picked from a listing read as written",
+        text: "Keywords picked from your listing never join the words on either side of a skipped word, so a Korean subtitle no longer gives phrases it does not hold. Common words in Romanian, Polish, Italian, Finnish, Korean, Arabic, Greek, Hebrew and Malay are skipped, web addresses are no longer split into words, and a Turkish suffix after an apostrophe is dropped. Keywords tracked before stay until you remove them.",
+      },
+      {
+        kind: "fixed",
+        title: "Google Play reviews in more languages",
+        text: "In a country with several languages, such as Belgium, Canada or Switzerland, Google Play reviews used to be read in one language only, so most reviews were missing. They are now read in each language of the country, up to four; a country with more, such as India, is still read in one. The earlier reviews of a newly read language are added without review alerts.",
+      },
+      {
+        kind: "new",
+        title: "Languages still on their way",
+        text: "When the store is too slow to answer some of an app's languages, the App Store localizations section of the metadata page now says more may be on their way and adds any the app ships on its own once they arrive.",
+      },
+      {
+        kind: "new",
+        title: "Why the proxy provider refuses",
+        text: "The capacity page in the admin area now says when the proxy provider is turning requests away and why, from the answer it gave: a plan or quota that ran out, credentials it does not accept, or the status it refused with.",
+      },
+      {
+        kind: "new",
+        title: "Ideas from a keyword row",
+        text: "The menu of a tracked keyword has an Ideas item that opens suggestions for that keyword in its market. Find ideas runs a deep search on it, you tick results to track several at once, and Select top 5 ticks the first five you do not track yet.",
+      },
+      {
+        kind: "fixed",
+        title: "Could not be reached means what it says",
+        text: "When Google Play could not be reached for an app or a search whose name holds a word such as consent, the import or check said the store turned the request away. It now says Google Play could not be reached, and the server waits about half a minute before it tries that way again, not half an hour, and longer only while the failures go on.",
+      },
+      {
+        kind: "fixed",
+        title: "Search results and the back button",
+        text: "Back now closes the search results of a keyword and keeps you on the keywords page. When the newest search of a keyword found no apps, its search results say so above the last day that had results, and a Google Play search that lists no apps now reads No apps instead of a position past 200.",
+      },
+      {
+        kind: "fixed",
+        title: "Steadier actions, reviews and messages",
+        text: "An app no longer shows more pushes into the top 10, keywords to prune or review themes than their limit, because an open or snoozed action keeps its place until it closes. New reviews in the languages already read arrive even while a newly added review language cannot be read yet. Error messages in the import and add dialogs are read out by screen readers, Try again keeps keyboard focus on the page, and the delayed run notice no longer pushes the page down after it loads.",
+      },
+      {
+        kind: "fixed",
+        title: "Visibility holds still during a run",
+        text: "While the daily run was still checking an app's keywords, visibility could jump well above both yesterday's figure and the one the run ended on, most of all on the first run after an import. A keyword the run had not reached yet counted with its popularity of the day before, or as barely searched when it had no popularity then. Every keyword now counts with its latest popularity, so the run reaching a keyword changes only its position, not how much it counts.",
       },
     ],
   },

@@ -1,10 +1,12 @@
 import { App, AppSetup, AppSnapshot, Store } from '@prisma/client';
+import { omitStar, starCountsOf } from '../store-providers/star-counts.fixture';
 import { NormalizedApp } from '../store-providers/types';
 import {
   defaultSetup,
   setupStateOf,
   snapshotIcon,
   toAppDetail,
+  toAppFolder,
   toAppListItem,
   toCompetitorItem,
   toListingMarkets,
@@ -23,7 +25,42 @@ const NORMALIZED: NormalizedApp = {
   searchable: true,
 };
 
+const PLAY: NormalizedApp = {
+  ...NORMALIZED,
+  store: Store.GOOGLE_PLAY,
+  storeAppId: 'com.habit.tracker',
+};
+
 describe('toSnapshotData', () => {
+  it('marks the subtitle unread when the product page did not answer', () => {
+    expect(
+      toSnapshotData('app_1', { ...NORMALIZED, subtitleUnavailable: true }).raw,
+    ).toEqual({ icon: 'https://cdn.test/icon.png', subtitleUnread: true });
+  });
+
+  it.each([
+    ['the page answered', { subtitleUnavailable: false }],
+    ['the page answered with no flag', {}],
+    [
+      'a known subtitle was kept',
+      { subtitleUnavailable: true, subtitle: 'Daily routines' },
+    ],
+  ])('marks nothing when %s', (_case, listing) => {
+    expect(toSnapshotData('app_1', { ...NORMALIZED, ...listing }).raw).toEqual(
+      NORMALIZED.raw,
+    );
+  });
+
+  it('leaves a raw payload that is not an object as it is', () => {
+    expect(
+      toSnapshotData('app_1', {
+        ...NORMALIZED,
+        raw: 'unparsed',
+        subtitleUnavailable: true,
+      }).raw,
+    ).toBe('unparsed');
+  });
+
   it('stores no market for the home listing', () => {
     expect(toSnapshotData('app_1', NORMALIZED)).toMatchObject({
       country: null,
@@ -35,6 +72,46 @@ describe('toSnapshotData', () => {
       country: 'de',
       title: 'Habit Tracker',
     });
+  });
+
+  it('stores the star counts of a google play listing', () => {
+    expect(
+      toSnapshotData('app_1', {
+        ...PLAY,
+        raw: { histogram: starCountsOf(1000) },
+      }),
+    ).toMatchObject({ ratingHistogram: starCountsOf(1000) });
+  });
+
+  it('stores the star counts of a market listing too', () => {
+    expect(
+      toSnapshotData(
+        'app_1',
+        { ...PLAY, raw: { histogram: starCountsOf(1000) } },
+        'de',
+      ),
+    ).toMatchObject({ country: 'de', ratingHistogram: starCountsOf(1000) });
+  });
+
+  it('stores no star counts for an app store listing', () => {
+    expect(
+      toSnapshotData('app_1', {
+        ...NORMALIZED,
+        raw: { histogram: starCountsOf(1000) },
+      }),
+    ).not.toHaveProperty('ratingHistogram');
+  });
+
+  it('stores no star counts when the payload has none, not even a JSON null', () => {
+    expect(toSnapshotData('app_1', { ...PLAY, raw: {} })).not.toHaveProperty(
+      'ratingHistogram',
+    );
+    expect(
+      toSnapshotData('app_1', {
+        ...PLAY,
+        raw: { histogram: omitStar(starCountsOf(1000), '5') },
+      }),
+    ).not.toHaveProperty('ratingHistogram');
   });
 });
 
@@ -58,7 +135,11 @@ describe('toListingMarkets', () => {
 
   it('lists the home market first even before it has a listing', () => {
     expect(
-      toListingMarkets('us', [row('de', '2026-07-02T00:00:00.000Z')], []),
+      toListingMarkets(
+        { country: 'us' },
+        [row('de', '2026-07-02T00:00:00.000Z')],
+        [],
+      ),
     ).toEqual([
       { country: 'us', home: true, capturedAt: null },
       { country: 'de', home: false, capturedAt: '2026-07-02T00:00:00.000Z' },
@@ -68,7 +149,7 @@ describe('toListingMarkets', () => {
   it('folds the captured localizations of a market into it in table order', () => {
     expect(
       toListingMarkets(
-        'pl',
+        { country: 'pl' },
         [
           row(null, '2026-07-01T00:00:00.000Z'),
           { ...row(null, '2026-07-01T00:01:00.000Z'), localization: 'pl' },
@@ -103,13 +184,13 @@ describe('toListingMarkets', () => {
       { ...row('ch', '2026-07-02T00:01:00.000Z'), localization: 'fr' },
     ];
 
-    expect(toListingMarkets('us', rows, ['fr'])[1]).toEqual({
+    expect(toListingMarkets({ country: 'us' }, rows, ['fr'])[1]).toEqual({
       country: 'ch',
       home: false,
       capturedAt: '2026-07-02T00:00:00.000Z',
       localizations: ['fr'],
     });
-    expect(toListingMarkets('us', rows, [])[1]).toEqual({
+    expect(toListingMarkets({ country: 'us' }, rows, [])[1]).toEqual({
       country: 'ch',
       home: false,
       capturedAt: '2026-07-02T00:00:00.000Z',
@@ -119,7 +200,7 @@ describe('toListingMarkets', () => {
   it('lists the other markets by code with the time of their newest listing', () => {
     expect(
       toListingMarkets(
-        'us',
+        { country: 'us' },
         [
           row('pl', '2026-07-03T00:00:00.000Z'),
           row(null, '2026-07-01T00:00:00.000Z'),
@@ -132,6 +213,35 @@ describe('toListingMarkets', () => {
       { country: 'de', home: false, capturedAt: '2026-07-02T00:00:00.000Z' },
       { country: 'pl', home: false, capturedAt: '2026-07-03T00:00:00.000Z' },
     ]);
+  });
+
+  it('drops the native default from the home market', () => {
+    const rows = [
+      row(null, '2026-07-01T00:00:00.000Z'),
+      { ...row(null, '2026-07-01T00:01:00.000Z'), localization: 'pl' },
+    ];
+
+    expect(
+      toListingMarkets({ country: 'pl', defaultLocalization: 'pl' }, rows, []),
+    ).toEqual([
+      { country: 'pl', home: true, capturedAt: '2026-07-01T00:00:00.000Z' },
+    ]);
+  });
+
+  it('keeps a native localization in other markets', () => {
+    const rows = [
+      row(null, '2026-07-01T00:00:00.000Z'),
+      row('be', '2026-07-02T00:00:00.000Z'),
+      { ...row('be', '2026-07-02T00:01:00.000Z'), localization: 'nl' },
+    ];
+
+    expect(
+      toListingMarkets(
+        { country: 'nl', defaultLocalization: 'nl' },
+        rows,
+        [],
+      )[1],
+    ).toMatchObject({ country: 'be', localizations: ['nl'] });
   });
 });
 
@@ -182,6 +292,7 @@ describe('the listing facts of a snapshot', () => {
     store,
     storeAppId: id,
     country,
+    defaultLocalization: null,
     name: id,
     iconUrl: null,
     delistedAt: null,
@@ -291,6 +402,28 @@ describe('the listing facts of a snapshot', () => {
       APP_STORE_FACTS,
     );
     expect(detail.latestSnapshot?.contentRating).toBe('17+');
+  });
+
+  it('answers the default localization only when one is recorded', () => {
+    const snapshot = snapshotOf('s1', APP_STORE_RAW, DATES);
+
+    expect(
+      toAppDetail(
+        { ...appStore, defaultLocalization: 'pl' },
+        snapshot,
+        [],
+        null,
+      ).defaultLocalization,
+    ).toBe('pl');
+    expect(
+      'defaultLocalization' in
+        toAppDetail(
+          { ...appStore, defaultLocalization: null },
+          snapshot,
+          [],
+          null,
+        ),
+    ).toBe(false);
   });
 
   it('answers null for every fact the payload does not say', () => {
@@ -460,5 +593,60 @@ describe('the delisted time', () => {
     expect(toAppDetail(listed, null, [], null).delistedAt).toBeNull();
     expect(toCompetitorItem(listed, null).delistedAt).toBeNull();
     expect(toAppListItem(listed, null, 0, 0).delistedAt).toBeNull();
+  });
+});
+
+describe('toAppFolder', () => {
+  it('maps an app folder with its app count and formatted date', () => {
+    const folder = {
+      id: 'fld_1',
+      name: 'Utilities',
+      createdAt: new Date('2026-11-20T10:00:00.000Z'),
+      _count: { apps: 3 },
+    };
+
+    expect(toAppFolder(folder)).toEqual({
+      id: 'fld_1',
+      name: 'Utilities',
+      appCount: 3,
+      createdAt: '2026-11-20T10:00:00.000Z',
+    });
+  });
+
+  it('defaults app count to zero when count is omitted', () => {
+    const folder = {
+      id: 'fld_2',
+      name: 'Games',
+      createdAt: new Date('2026-11-20T10:00:00.000Z'),
+    };
+
+    expect(toAppFolder(folder).appCount).toBe(0);
+  });
+});
+
+describe('folderId mapping on app items', () => {
+  const appWithFolder: App = {
+    id: 'app_folder_1',
+    workspaceId: 'ws_1',
+    store: Store.APP_STORE,
+    storeAppId: '123456',
+    country: 'us',
+    defaultLocalization: null,
+    name: 'Folder App',
+    iconUrl: null,
+    delistedAt: null,
+    unlistedMarkets: [],
+    isCompetitor: false,
+    primaryAppId: null,
+    groupId: null,
+    folderId: 'fld_1',
+    replyGuidelines: null,
+    autoTrackRanked: false,
+    createdAt: new Date('2026-11-20T10:00:00.000Z'),
+  };
+
+  it('maps folderId on app list item and detail', () => {
+    expect(toAppListItem(appWithFolder, null, 0, 0).folderId).toBe('fld_1');
+    expect(toAppDetail(appWithFolder, null, [], null).folderId).toBe('fld_1');
   });
 });

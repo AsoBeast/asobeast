@@ -5,6 +5,7 @@ import type {
   ActionRankingDay,
 } from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
+import { heldFirstWithin } from './held-first-within';
 import { detectKeywordAddUncovered } from './keyword-add-uncovered';
 
 export const PRUNE_MIN_OBSERVED_DAYS = 30;
@@ -97,15 +98,15 @@ function detectForApp(
     });
   }
 
-  return detections
-    .sort(
+  return heldFirstWithin(
+    detections.sort(
       (left, right) =>
         right.terms.severity - left.terms.severity ||
         (left.keywordId ?? '').localeCompare(right.keywordId ?? ''),
-    )
-    .map((detection, index) =>
-      index < PRUNE_MAX_PER_APP ? detection : { ...detection, withheld: true },
-    );
+    ),
+    app.heldCappedFingerprints,
+    PRUNE_MAX_PER_APP,
+  );
 }
 
 export function detectKeywordPrune(context: ActionContext): DetectedAction[] {

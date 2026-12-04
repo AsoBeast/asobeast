@@ -33,7 +33,7 @@ The competitor step of the guided setup suggests up to ten apps from two sources
 | Keyword results | Untracked apps that appear in your own keyword results over the last 30 days | Their icon, how often they appeared and their best position |
 | Similar apps | The apps the store lists as similar to yours | Their icon |
 
-A keyword result counts every storefront you track keywords in, so an app that ranks in your German results is suggested with those appearances. Its title, developer, rating and icon are the ones your home storefront shows when the app ranked there during the window, and the newest result of another storefront when it did not. An app is therefore named the same way every day, in the language of your own listing.
+A keyword result counts every storefront you track keywords in, so an app that ranks in your German results is suggested with those appearances. Its title, developer, rating and icon are the ones your home storefront shows when the app ranked there during the window, and the newest result of another storefront when it did not. An app is therefore named the same way every day, in the language of your own listing. A suggestion that ranked only in another country may not be sold in your home storefront. Tracking it then answers that the store has no such app there, and nothing is added.
 
 Google Play lists popular apps from unrelated categories among the similar apps, so a Google Play suggestion is kept only when its title and description share at least half as many of the words and phrases in your title and short description as the closest similar app does, and the ones sharing the most come first. The apps you already track and the keyword results are left out before the closest one is chosen. The App Store list is kept in the store's order.
 
@@ -53,11 +53,19 @@ The gap analysis, under **Where competitors beat you**, shows phrases competitor
 
 ## Collapse a section
 
-The competitors tab has five sections: the add form together with the competitors you track, **How you compare**, **Gap analysis**, **Apps you don’t track yet**, and the comparison matrix. Each section collapses behind its title. The count and export of the competitors you track, the view tabs of **How you compare**, the window tabs of the discovery section and the only gaps switch of the matrix stay beside their titles while the section is collapsed. The choice is remembered in this browser and is not part of the link. When you print the page, a collapsed section prints its title and nothing else.
+The competitors tab has six sections: the add form together with the competitors you track, **How you compare**, **Pages that recommend your app**, **Gap analysis**, **Apps you don’t track yet**, and the comparison matrix. Each section collapses behind its title. The count and export of the competitors you track, the view tabs of **How you compare**, the window tabs of the discovery section and the only gaps switch of the matrix stay beside their titles while the section is collapsed. The choice is remembered in this browser and is not part of the link. When you print the page, a collapsed section prints its title and nothing else.
 
 ## See how you compare
 
 **How you compare** lists your app and every competitor by visibility, highest first, each with its store rating and a bar the length of its visibility. Visibility is computed over the keywords you track, from the latest check of each, so it compares the apps on your keyword set and not on theirs. **Listing text** switches the panel to each app's title and subtitle from its latest snapshot, with the characters used against the store's limit. Google Play has no subtitle, so a Play app lists the title alone.
+
+## See which pages recommend your app
+
+On the competitors tab of an App Store app, **Pages that recommend your app** says on how many of your competitors' pages the store lists your app in its You Might Also Like list, for example `On 2 of your competitors' pages` with `5 pages read, 2 of them recommend your app. Latest read: Dec 2, 2026.` under it. The pages that list your app come first, each with the place your app holds on it, such as `Place 3 of 10`, and the day the page first showed it. A page whose latest read does not list your app says **Not listed**, and adds `Last seen Dec 1, 2026` when the page showed it before. **Not read on its latest capture** means the page's You Might Also Like list could not be read when that competitor was last captured: the store did not answer the page, the page changed shape, or the competitor has not been captured yet.
+
+The list is on the App Store product page the daily capture of a competitor already reads, so the card costs no extra store request. Only the home storefront page of each App Store competitor you track is read, once a day, so the counts cover the pages you track and never the whole store, and a place is the one the capture saw that day, a guide rather than a ranking. The rows start with the first daily run after an update; nothing is read from the past.
+
+The card says **Nothing to read yet** when you track no App Store competitor, and **No page is read on its latest capture** when the latest capture of every page stored no read, for example right after you add one. `GET /apps/{id}/competitors/shelf-presence` answers the same data, and so does the `shelf_presence` MCP tool. The card reads stored data only and makes no store request.
 
 ## Read the comparison matrix
 
@@ -150,6 +158,7 @@ Competitor listings are snapshotted on the same schedule as your own, and a fiel
 
 - **A competitor shows no positions.** It only gets positions on keywords you track, in the storefronts you track them in. A dash means its first check has not run yet; it fills in on the next keyword check.
 - **A competitor's ratings column is empty on Google Play.** Google Play search results carry no rating counts.
+- **A competitor says Not read on its latest capture.** The store did not answer its product page, the page changed shape, or the competitor has no capture yet. The next daily capture reads it again.
 - **You added the wrong app.** Removing a competitor removes its position history with it, so confirm the store id before adding.
 
 ## Related

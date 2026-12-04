@@ -87,6 +87,7 @@ describe('provider error taxonomy', () => {
       expect((error as StoreRequestError).store).toBe(Store.APP_STORE);
       expect((error as StoreRequestError).method).toBe('getApp');
       expect((error as StoreRequestError).causeMessage).toBe(cause.message);
+      expect((error as StoreRequestError).cause).toBe(cause);
     });
 
     it('separates a missing app from an upstream failure', async () => {
@@ -209,6 +210,7 @@ describe('provider error taxonomy', () => {
       expect((error as StoreRequestError).causeMessage).toBe(
         `${cause.name}: ${cause.message}`,
       );
+      expect((error as StoreRequestError).cause).toBe(cause);
     });
 
     it('separates a missing app from an upstream failure', async () => {
@@ -276,15 +278,24 @@ describe('StoreAppNotFoundError', () => {
     );
   });
 
-  it('tells a person the same thing with or without the storefront', () => {
-    expect(
-      new StoreAppNotFoundError(Store.APP_STORE, '1', 'us').userMessage,
-    ).toBe(new StoreAppNotFoundError(Store.APP_STORE, '1').userMessage);
+  it('tells a person the storefront when it is known', () => {
     expect(
       new StoreAppNotFoundError(Store.GOOGLE_PLAY, 'com.example', 'de')
         .userMessage,
+    ).toBe('Google Play has no app com.example in Germany.');
+    expect(
+      new StoreAppNotFoundError(Store.GOOGLE_PLAY, 'com.example').userMessage,
     ).toBe('Google Play has no app com.example.');
   });
+
+  it.each(['not a code', 'qz'])(
+    'keeps a storefront code it cannot name as it is (%s)',
+    (country) => {
+      expect(
+        new StoreAppNotFoundError(Store.APP_STORE, '1', country).userMessage,
+      ).toBe(`The App Store has no app 1 in ${country}.`);
+    },
+  );
 
   it('carries the storefront both providers looked in', async () => {
     jest.useFakeTimers();
@@ -478,6 +489,75 @@ describe('store failure reasons', () => {
     expect(
       new StoreRequestError(Store.GOOGLE_PLAY, 'getApp', cause).reason,
     ).toBe('slow');
+  });
+
+  it('keeps the failure it wraps as its cause', () => {
+    const cause = new TypeError('fetch failed');
+
+    expect(
+      new StoreRequestError(Store.APP_STORE, 'search', 'fetch failed', {
+        cause,
+      }).cause,
+    ).toBe(cause);
+  });
+
+  it('agrees on unreachable for a play network failure', () => {
+    const error = new StoreRequestError(
+      Store.GOOGLE_PLAY,
+      'getApp',
+      'HttpError: Network request to https://play.google.com/store/apps/details?id=com.example failed',
+    );
+
+    expect(error.reason).toBe('unreachable');
+    expect(error.unreachable).toBe(true);
+  });
+
+  it.each(['plain', 'consent', 'forbidden', 'captcha'])(
+    'names a play network failure for com.asobeast.qa.%s as unreachable',
+    (suffix) => {
+      const error = new StoreRequestError(
+        Store.GOOGLE_PLAY,
+        'getApp',
+        `HttpError: Network request to https://play.google.com/store/apps/details?id=com.asobeast.qa.${suffix}&hl=en&gl=us failed`,
+      );
+
+      expect(error.reason).toBe('unreachable');
+      expect(error.userMessage).toBe(
+        'Google Play could not be reached. Try again in a few minutes.',
+      );
+      expect(error.unreachable).toBe(true);
+    },
+  );
+
+  it('names an answered play failure as unreadable whatever its search says', () => {
+    const error = new StoreRequestError(
+      Store.GOOGLE_PLAY,
+      'search',
+      'HttpError: Request to https://play.google.com/store/search?q=timeout+network&c=apps failed with status 500',
+    );
+
+    expect(error.reason).toBe('unreadable');
+    expect(error.unreachable).toBe(false);
+  });
+
+  it('keeps an answered play throttle refused when its search names a network', () => {
+    const error = new StoreRequestError(
+      Store.GOOGLE_PLAY,
+      'search',
+      'HttpError: Request to https://play.google.com/store/search?q=network&c=apps failed with status 503',
+    );
+
+    expect(error.reason).toBe('refused');
+    expect(error.unreachable).toBe(true);
+  });
+
+  it('keeps the whole address in the message for the operator log', () => {
+    const cause =
+      'HttpError: Network request to https://play.google.com/store/apps/details?id=com.asobeast.qa.consent failed';
+
+    expect(
+      new StoreRequestError(Store.GOOGLE_PLAY, 'getApp', cause).message,
+    ).toBe(`GOOGLE_PLAY getApp failed: ${cause}`);
   });
 
   it('keeps the busy pool sentence', () => {

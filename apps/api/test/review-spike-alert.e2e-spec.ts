@@ -68,8 +68,8 @@ describe('review.spike alerts (e2e)', () => {
       (store: Store) =>
         ({
           store,
-          reviews: (_id: string, _country: string, page: number) =>
-            Promise.resolve(page === 1 ? feed : []),
+          reviews: (_id: string, _country: string, pages: number) =>
+            Promise.resolve(pages === 1 ? feed : []),
         }) as unknown as ReturnType<StoreProviderRegistry['get']>,
     );
   });

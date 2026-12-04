@@ -3,6 +3,7 @@ import {
   ACTION_PRIORITIES,
   ACTION_RULES,
   ACTION_STATUSES,
+  CHANGE_OWNERS,
   DISCOVERY_STATES,
   KEYWORD_BUCKETS,
   KEYWORD_SORTS,
@@ -33,6 +34,11 @@ import { POSITION_BANDS } from "./table/facets";
 import { TREND_WINDOWS } from "./trend-window";
 import { GAP_TABS } from "./gap-lists";
 import {
+  COMPARE_LISTS,
+  compareListParser,
+  RANKINGS_VIEWS,
+  rankingsCompareParsers,
+  rankingsViewParser,
   GAP_SORTS,
   GAP_URL_KEYS,
   gapSortParser,
@@ -70,7 +76,6 @@ import {
   dashboardMetricParser,
   dashboardRangeParser,
   chartViewParser,
-  CHANGE_OWNERS,
   changeDaysParser,
   changeOwnerParser,
   countryParser,
@@ -112,6 +117,7 @@ import {
   SORT_DIRECTIONS,
   sortDirectionParser,
   spiderTermParser,
+  ideasSeedParser,
   suggestionStrategyParser,
   visibilityRangeParser,
   fieldAddParser,
@@ -182,6 +188,7 @@ const STRING_PARSERS = [
   ["serp", serpParser],
   ["breakdown", breakdownParser],
   ["spiderTerm", spiderTermParser],
+  ["ideasSeed", ideasSeedParser],
   ["search", searchParser],
 ] as const;
 
@@ -855,5 +862,31 @@ describe("fieldLeftOutParser", () => {
     for (const value of ["0", "-1", "1.5", "two", ""]) {
       expect(fieldLeftOutParser.parse(value)).toBeNull();
     }
+  });
+});
+
+describe("rankings compare state", () => {
+  it("adds compare as a third positions view", () => {
+    expect(RANKINGS_VIEWS).toEqual(["chart", "days", "compare"]);
+    expect(rankingsViewParser.parse("compare")).toBe("compare");
+  });
+
+  it("reads both compare days as utc dates", () => {
+    expect(rankingsCompareParsers.compareFrom.parse("2026-11-01")).toBe(
+      "2026-11-01",
+    );
+    expect(rankingsCompareParsers.compareTo.parse("2026-13-01")).toBeNull();
+  });
+
+  it("reads the compare list and leaves entered out of the url", () => {
+    const serialize = createSerializer({ compareList: compareListParser });
+
+    expect(COMPARE_LISTS).toEqual(["entered", "left", "ranked", "unranked"]);
+    expect(compareListParser.parse("left")).toBe("left");
+    expect(compareListParser.parse("other")).toBeNull();
+    expect(serialize({ compareList: "unranked" })).toBe(
+      "?compareList=unranked",
+    );
+    expect(serialize({ compareList: "entered" })).toBe("");
   });
 });

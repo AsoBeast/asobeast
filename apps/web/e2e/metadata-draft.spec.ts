@@ -3,7 +3,7 @@ import {
   COVERAGE_PREVIEW_FAIL_COOKIE,
   COVERAGE_PREVIEW_MARKETS_COOKIE,
 } from "./coverage-preview.mts";
-import { APP_DRAFT_LOCALES_ID } from "./fixtures.mts";
+import { APP_DRAFT_LOCALES_ID, LONG_DESCRIPTION } from "./fixtures.mts";
 import { holdRequest } from "./held-request.mts";
 import { hydrated } from "./hydrated.mts";
 import { fieldRequests, seedLocalizations } from "./localizations.mts";
@@ -15,6 +15,8 @@ const panel = (page: Page) =>
   page.getByRole("region", { name: "Draft coverage" });
 const section = (page: Page, name: string) =>
   panel(page).getByRole("list", { name });
+const verdict = (page: Page) =>
+  panel(page).getByRole("status").filter({ hasText: "tracked keywords" });
 
 async function withCookie(page: Page, name: string, value: string) {
   await page
@@ -112,20 +114,110 @@ test("counts characters the way the store does", async ({ page }) => {
   await expect(title).toHaveAttribute("aria-invalid", "true");
 });
 
-test("resets the draft to the live listing", async ({ page }) => {
+test("resets the draft to the live listing and undoes the reset", async ({
+  page,
+}) => {
   await page.goto("/apps/app-1/metadata?mode=draft");
   const reset = editor(page).getByRole("button", {
     name: "Reset to live listing",
   });
-  await expect(reset).toHaveAttribute("aria-disabled", "true");
-  await (await hydrated(field(page, "Title"))).fill("Habit Tracker");
-  await expect(reset).not.toHaveAttribute("aria-disabled", "true");
+  const copy = editor(page).getByRole("button", {
+    name: "Copy for App Store Connect",
+  });
+  await expect(reset).toHaveCount(0);
+  await expect(
+    editor(page).getByText("Matches the live listing"),
+  ).toBeVisible();
 
+  await (await hydrated(field(page, "Title"))).fill("Habit Tracker");
+  await expect(editor(page).getByText("1 field changed")).toBeVisible();
   await reset.click();
 
   await expect(field(page, "Title")).toHaveValue("Focus Timer");
-  await expect(reset).toBeFocused();
-  await expect(reset).toHaveAttribute("aria-disabled", "true");
+  await expect(copy).toBeFocused();
+  await expect(reset).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(field(page, "Title")).toHaveValue("Habit Tracker");
+});
+
+test("shows the live value under a changed field and reverts it", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  const revert = editor(page).getByRole("button", {
+    name: "Revert title to the live listing",
+  });
+  await expect(revert).toHaveCount(0);
+
+  await (await hydrated(field(page, "Title"))).fill("Habit Tracker");
+  await expect(editor(page).getByTitle("Focus Timer")).toBeVisible();
+  await revert.click();
+
+  await expect(field(page, "Title")).toHaveValue("Focus Timer");
+  await expect(field(page, "Title")).toBeFocused();
+  await expect(revert).toHaveCount(0);
+});
+
+const toastUndo = (page: Page, message: string) =>
+  page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: message })
+    .getByRole("button", { name: "Undo" });
+
+async function stackTwoUndoToasts(page: Page) {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await (await hydrated(field(page, "Title"))).fill("Habit Tracker");
+  await editor(page)
+    .getByRole("button", { name: "Revert title to the live listing" })
+    .click();
+  await field(page, "Subtitle").fill("Study timer for deep work");
+  await editor(page).getByRole("button", { name: "Remove repeats" }).click();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(2);
+}
+
+const AT_ONCE = { timeout: 500 };
+
+test("undo on a single toast returns focus to the field", async ({ page }) => {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await (
+    await hydrated(field(page, "Subtitle"))
+  ).fill("Study timer for deep work");
+  await editor(page).getByRole("button", { name: "Remove repeats" }).click();
+  const keywordField = field(page, "Keyword field");
+
+  await toastUndo(page, "Removed 4 repeated words").focus();
+  await page.keyboard.press("Enter");
+
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+  await expect(keywordField).toBeFocused(AT_ONCE);
+});
+
+test("undo on the newer of two toasts returns focus to the field", async ({
+  page,
+}) => {
+  await stackTwoUndoToasts(page);
+  const keywordField = field(page, "Keyword field");
+
+  await toastUndo(page, "Removed 4 repeated words").focus();
+  await page.keyboard.press("Enter");
+
+  await expect(keywordField).toHaveValue("study timer,deep work");
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
+  await expect(keywordField).toBeFocused(AT_ONCE);
+});
+
+test("undo on the older of two toasts returns focus to its own field", async ({
+  page,
+}) => {
+  await stackTwoUndoToasts(page);
+  const title = field(page, "Title");
+
+  await toastUndo(page, "Title reverted to the live listing").focus();
+  await page.keyboard.press("Enter");
+
+  await expect(title).toHaveValue("Habit Tracker");
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
+  await expect(title).toBeFocused(AT_ONCE);
 });
 
 test("shows short description and no subtitle or keyword field on Google Play", async ({
@@ -170,10 +262,47 @@ test("lists the keywords a new title covers and loses", async ({ page }) => {
   await expect(section(page, "Newly covered")).toContainText("Germany");
   await expect(section(page, "No longer covered")).toContainText("focus timer");
   await expect(
-    panel(page).getByText("1 newly covered · 1 no longer covered", {
-      exact: true,
+    verdict(page).getByTitle("The draft covers 2 of 3, fair", { exact: true }),
+  ).toBeVisible();
+  await expect(verdict(page).getByRole("img")).toHaveCount(0);
+});
+
+test("says how many tracked keywords the draft covers against the live listing", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+
+  await (
+    await hydrated(field(page, "Subtitle"))
+  ).fill("Study timer for deep work");
+
+  await expect(
+    verdict(page).getByTitle("The draft covers 1 of 3, weak", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    verdict(page).getByRole("img", {
+      name: "down 1 from the 2 the live listing covers",
     }),
   ).toBeVisible();
+});
+
+test("puts draft coverage beside the fields and above the store preview at 1280 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await (await hydrated(field(page, "Title"))).fill("Productivity App");
+  await expect(verdict(page)).toBeVisible();
+
+  const fields = await editor(page).boundingBox();
+  const coverage = await panel(page).boundingBox();
+  const store = await page
+    .getByRole("region", { name: "In the store" })
+    .boundingBox();
+  if (!fields || !coverage || !store) throw new Error("missing region");
+  expect(coverage.x).toBeGreaterThanOrEqual(fields.x + fields.width);
+  expect(Math.abs(coverage.y - fields.y)).toBeLessThan(2);
+  expect(store.y).toBeGreaterThan(coverage.y + coverage.height);
 });
 
 test("judges a comma in the title as a space", async ({ page }) => {
@@ -312,6 +441,43 @@ test("fails alone", async ({ page }) => {
   await expect(panel(page).locator(":focus")).toHaveCount(1);
 });
 
+test("names a field over the length a draft can be checked at", async ({
+  page,
+}) => {
+  const sent = previewRequests(page);
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  const fold = editor(page).getByRole("button", { name: "Description" });
+  await (await hydrated(fold)).click();
+  const description = field(page, "Description");
+
+  await description.fill("x".repeat(4001));
+
+  await expect(
+    panel(page).getByText(
+      "The description is 1 character over what a draft can be checked at (4,000). Shorten it to see what it covers.",
+    ),
+  ).toBeVisible();
+  await expect(
+    panel(page).getByText("Could not load what this draft covers."),
+  ).toHaveCount(0);
+  await expect(panel(page).getByRole("button", { name: "Retry" })).toHaveCount(
+    0,
+  );
+
+  await description.press("End");
+  await description.press("Backspace");
+
+  await expect(verdict(page)).toBeVisible();
+  await expect(panel(page).getByText(/over what a draft/)).toHaveCount(0);
+  expect(
+    sent.every(
+      (request) =>
+        (request.postDataJSON() as { description?: string }).description
+          ?.length !== 4001,
+    ),
+  ).toBe(true);
+});
+
 test("keeps focus in the panel when the list it was on leaves", async ({
   page,
 }) => {
@@ -340,7 +506,9 @@ test("keeps focus in the panel when the list it was on leaves", async ({
   ).toBeFocused();
 });
 
-test("sends nothing for an untouched draft", async ({ page }) => {
+test("sends nothing for an untouched draft of a localization without targets", async ({
+  page,
+}) => {
   const sent = previewRequests(page);
   await page.goto("/apps/app-1/metadata?mode=draft");
   await hydrated(field(page, "Title"));
@@ -476,7 +644,10 @@ test.describe("the keyword field hand off", () => {
     );
     await expect(
       editor(page).getByRole("button", { name: "Reset to live listing" }),
-    ).toHaveAttribute("aria-disabled", "true");
+    ).toHaveCount(0);
+    await expect(
+      editor(page).getByText("Matches the live listing"),
+    ).toBeVisible();
   });
 
   test("keeps the drafted field read only until it is known who manages it", async ({
@@ -579,4 +750,132 @@ test("names Play Console on Google Play", async ({ page, context }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
     /^App name\n/,
   );
+});
+
+test("shows the words search reads and marks a repeat", async ({ page }) => {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await (await hydrated(field(page, "Title"))).fill("Habit Tracker");
+  await field(page, "Subtitle").fill("habit goals daily");
+
+  const words = (name: string) =>
+    editor(page).getByRole("list", {
+      name: `Words search reads in the ${name}`,
+    });
+  const subtitleWords = words("subtitle");
+  await expect(subtitleWords.getByRole("listitem")).toHaveText([
+    /^habit/,
+    "goals",
+    "daily",
+  ]);
+  await expect(subtitleWords.getByRole("listitem").first()).toHaveText(
+    "habitrepeat",
+  );
+  await expect(words("title").getByRole("listitem").first()).toHaveText(
+    "habit",
+  );
+  await expect(words("keyword field")).toBeVisible();
+  await expect(words("promotional text")).toHaveCount(0);
+  await expect(
+    editor(page).getByRole("list", { name: /^Words search reads/ }),
+  ).toHaveCount(3);
+});
+
+test("lists the words the draft description repeats", async ({ page }) => {
+  await page.goto("/apps/app-long/metadata?mode=draft");
+
+  const fold = editor(page).getByRole("button", { name: "Description" });
+  await (await hydrated(fold)).click();
+  const description = field(page, "Description");
+  await description.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" A planner, a planner and one more planner.");
+
+  const density = editor(page).getByRole("region", { name: "Word density" });
+  const planner = density
+    .getByRole("table", { name: "Most repeated words in the description" })
+    .getByRole("row")
+    .filter({ hasText: "planner" });
+  const repeats =
+    LONG_DESCRIPTION.toLowerCase().split("planner").length - 1 + 3;
+  await expect(planner.getByRole("cell").nth(1)).toHaveText(String(repeats));
+  await expect(page.getByRole("region", { name: "Word density" })).toHaveCount(
+    1,
+  );
+  await expect(
+    editor(page).getByRole("heading", { level: 2, name: "Draft listing" }),
+  ).toHaveCount(1);
+  await expect(
+    density.getByRole("heading", { level: 3, name: "Word density" }),
+  ).toBeVisible();
+});
+
+test("folds repeated words into one line and removes them from the keyword field", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await (
+    await hydrated(field(page, "Subtitle"))
+  ).fill("Study timer for deep work");
+
+  const keywordField = field(page, "Keyword field");
+  const lint = editor(page).locator('[data-rule="repeats-subtitle-word"]');
+  await expect(lint).toHaveCount(1);
+  await expect(lint).toContainText(
+    '"study", "timer", "deep", and "work" already appear in the subtitle.',
+  );
+  await expect(lint).not.toContainText("repeats-subtitle-word");
+
+  await editor(page).getByRole("button", { name: "Remove repeats" }).click();
+
+  await expect(keywordField).toHaveValue("");
+  await expect(keywordField).toBeFocused();
+  await expect(page.getByText("Removed 4 repeated words")).toBeVisible();
+  await expect(page.getByText("21 characters freed")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(keywordField).toHaveValue("study timer,deep work");
+});
+
+test("keeps the verdict in view above the fields on a narrow screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await (
+    await hydrated(field(page, "Subtitle"))
+  ).fill("Study timer for deep work");
+
+  const strip = page.getByRole("link", {
+    name: "The draft covers 1 of 3 tracked keywords, 1 fewer than the live listing. Go to Draft coverage",
+  });
+  await expect(strip).toBeVisible();
+  await strip.click();
+  await expect(panel(page)).toBeFocused();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(strip).toBeHidden();
+});
+
+test("puts the live panels under one Live listing heading in draft mode", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await expect(
+    page.getByRole("button", {
+      name: "1 keyword not covered in the live listing",
+    }),
+  ).toBeVisible();
+  const live = page.getByRole("region", { name: "Live listing" });
+  await expect(
+    live.getByRole("heading", { name: "Keyword coverage" }),
+  ).toBeVisible();
+
+  await (
+    await hydrated(modes(page).getByRole("tab", { name: "Live listing" }))
+  ).click();
+  await expect(page.getByRole("heading", { name: "Live listing" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole("heading", { name: "Keyword coverage" }),
+  ).toBeVisible();
 });

@@ -5,6 +5,7 @@ import { AppStoreProvider } from './app-store.provider';
 import {
   SIMILAR_PAGE_HTML,
   SIMILAR_SHELF_ADAM_IDS,
+  SIMILAR_SHELF_LOCKUPS,
 } from './app-store-similar.fixture';
 import { StoreRequestError } from './errors';
 import { storeDeadline, withinStoreDeadline } from './store-deadline';
@@ -70,6 +71,10 @@ const SERVER_DATA_EXTRACT = {
   editorsChoice: null,
   accessibilityStatement: null,
 };
+
+const MALFORMED_SHELF_PAGE_HTML = `<h1>App</h1><script type="application/json" id="serialized-server-data">${JSON.stringify(
+  { data: [{ data: { shelfMapping: { similarItems: 'closed' } } }] },
+)}</script>`;
 
 describe('AppStoreProvider', () => {
   it('maps app fields and stringifies numeric ids', async () => {
@@ -225,6 +230,157 @@ describe('AppStoreProvider', () => {
     expect(result.subtitleUnavailable).toBe(false);
     expect(result.raw).not.toHaveProperty('pageExtract');
     expect(result.pageExtractUnavailable).toBe(true);
+  });
+
+  it('carries the similar shelf of the page it already read', async () => {
+    const app = jest.fn().mockResolvedValue({
+      id: 284882215,
+      title: 'Spotify',
+      description: 'desc',
+    });
+    const page = jest.fn().mockResolvedValue(SIMILAR_PAGE_HTML);
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    const result = await provider.getApp('284882215', 'us');
+
+    expect(result.similarShelf).toEqual({
+      items: SIMILAR_SHELF_LOCKUPS.map((lockup) => ({
+        storeAppId: lockup.adamId,
+      })),
+    });
+    expect(result.similarShelf?.items[0]).toMatchObject({
+      storeAppId: '912390687',
+    });
+    expect(page).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the similar shelf undefined when the page stays throttled', async () => {
+    jest.useFakeTimers();
+    const app = jest.fn().mockResolvedValue({
+      id: 6473753684,
+      title: 'Claude',
+      description: 'desc',
+    });
+    const page = jest
+      .fn()
+      .mockRejectedValue(new Error('Request failed with status 429'));
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    const promise = provider.getApp('6473753684', 'pl');
+    await jest.runAllTimersAsync();
+    const result = await promise;
+
+    expect(result.similarShelf).toBeUndefined();
+    expect(result.subtitleUnavailable).toBe(true);
+    expect(result.pageUnavailable).toBe(true);
+    expect(page).toHaveBeenCalledTimes(3);
+    jest.useRealTimers();
+  });
+
+  it('logs the shelf warning and leaves it undefined when the embedded data cannot be parsed', async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
+    const app = jest.fn().mockResolvedValue({
+      id: 1,
+      title: 'App',
+      description: 'desc',
+    });
+    const page = jest
+      .fn()
+      .mockResolvedValue(
+        '<h1>App</h1><script type="application/json" id="serialized-server-data">{"data":[</script>',
+      );
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    try {
+      const result = await provider.getApp('1', 'us');
+
+      expect(result.similarShelf).toBeUndefined();
+      expect(result.pageExtractUnavailable).toBe(true);
+      expect(result.subtitleUnavailable).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        'similar shelf unavailable for 1: serialized server data is not valid JSON',
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('logs the shelf warning and leaves it undefined when the shelf carries no item array', async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
+    const app = jest.fn().mockResolvedValue({
+      id: 1,
+      title: 'App',
+      description: 'desc',
+    });
+    const page = jest.fn().mockResolvedValue(MALFORMED_SHELF_PAGE_HTML);
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    try {
+      const result = await provider.getApp('1', 'us');
+
+      expect(result.similarShelf).toBeUndefined();
+      expect(result.pageExtractUnavailable).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        'similar shelf unavailable for 1: similar shelf carries no item array',
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('logs the shelf warning and leaves it undefined when the page carries no shelf key', async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
+    const app = jest.fn().mockResolvedValue({
+      id: 1,
+      title: 'App',
+      description: 'desc',
+    });
+    const page = jest
+      .fn()
+      .mockResolvedValue(
+        `<h1>App</h1><script type="application/json" id="serialized-server-data">${JSON.stringify(
+          { data: [{ data: { shelfMapping: {} } }] },
+        )}</script>`,
+      );
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    try {
+      const result = await provider.getApp('1', 'us');
+
+      expect(result.similarShelf).toBeUndefined();
+      expect(result.pageExtractUnavailable).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        'similar shelf unavailable for 1: page carries no similar shelf',
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('answers a defined empty shelf when the similar shelf holds an empty item array', async () => {
+    const app = jest.fn().mockResolvedValue({
+      id: 1,
+      title: 'App',
+      description: 'desc',
+    });
+    const page = jest.fn().mockResolvedValue(
+      `<h1>App</h1><script type="application/json" id="serialized-server-data">${JSON.stringify(
+        {
+          data: [{ data: { shelfMapping: { similarItems: { items: [] } } } }],
+        },
+      )}</script>`,
+    );
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    const result = await provider.getApp('1', 'us');
+
+    expect(result.similarShelf).toEqual({ items: [] });
   });
 
   it('extracts the server data of a page that renders no listing', async () => {
@@ -509,6 +665,47 @@ describe('AppStoreProvider', () => {
     expect(result.ratingCount).toBe(42);
   });
 
+  const listing = { id: 1, title: 'App', description: 'desc' };
+
+  it('reads no average for an app nobody has rated', async () => {
+    const app = jest
+      .fn()
+      .mockResolvedValue({ ...listing, score: 0, reviews: 0 });
+    const provider = new AppStoreProvider(makeLib({ app }));
+
+    const result = await provider.getApp('1', 'us');
+
+    expect(result.ratingAvg).toBeUndefined();
+    expect(result.ratingCount).toBe(0);
+  });
+
+  it('keeps the average of a rated app', async () => {
+    const app = jest
+      .fn()
+      .mockResolvedValue({ ...listing, score: 4.5, reviews: 12 });
+    const provider = new AppStoreProvider(makeLib({ app }));
+
+    const result = await provider.getApp('1', 'us');
+
+    expect(result.ratingAvg).toBe(4.5);
+    expect(result.ratingCount).toBe(12);
+  });
+
+  it('reads no average for an unrated search result', async () => {
+    const search = jest.fn().mockResolvedValue([
+      { ...listing, score: 0, reviews: 0 },
+      { ...listing, id: 2, score: 4.5, reviews: 12 },
+    ]);
+    const provider = new AppStoreProvider(makeLib({ search }));
+
+    const [unrated, rated] = await provider.search('puzzle', 'us', 2);
+
+    expect(unrated.ratingAvg).toBeUndefined();
+    expect(unrated.ratingCount).toBe(0);
+    expect(rated.ratingAvg).toBe(4.5);
+    expect(rated.ratingCount).toBe(12);
+  });
+
   it('asks past the edge cache unless the caller lets the search answer from it', async () => {
     const search = jest.fn().mockResolvedValue([]);
     const provider = new AppStoreProvider(makeLib({ search }));
@@ -553,6 +750,24 @@ describe('AppStoreProvider', () => {
     });
   });
 
+  it('never carries a short description in a search item', async () => {
+    const search = jest.fn().mockResolvedValue([
+      {
+        id: 42,
+        title: 'Result',
+        developer: 'Dev Co',
+        score: 4,
+        reviews: 10,
+        updated: '2024-05-01T00:00:00Z',
+      },
+    ]);
+    const provider = new AppStoreProvider(makeLib({ search }));
+
+    const items = await provider.search('puzzle', 'us', 5);
+
+    expect(items[0]).not.toHaveProperty('listingText');
+  });
+
   it('preserves suggest priority untouched', async () => {
     const suggest = jest
       .fn()
@@ -595,7 +810,7 @@ describe('AppStoreProvider', () => {
       storeAppId: '912390687',
       title: 'TREBEL Music - Download Songs',
       developer: 'M&M Media, Inc.',
-      summary: 'Offline Music & AI Playlists',
+      listingText: 'Offline Music & AI Playlists',
       iconUrl:
         'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/45/8f/b0/458fb0c1-ee2e-4a36-1cc2-f6fe8b86735b/Placeholder.mill/300x300bb.jpg',
       ratingAvg: 4.7,
@@ -677,6 +892,14 @@ describe('AppStoreProvider', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('answers no similar apps for a malformed shelf', async () => {
+    const page = jest.fn().mockResolvedValue(MALFORMED_SHELF_PAGE_HTML);
+    const provider = new AppStoreProvider(makeLib({ page }));
+
+    await expect(provider.similar('1', 'us')).resolves.toEqual([]);
+    expect(page).toHaveBeenCalledTimes(1);
   });
 
   it('wraps a failed similar page fetch in StoreRequestError', async () => {
@@ -818,19 +1041,71 @@ describe('AppStoreProvider', () => {
     });
   });
 
-  it('clamps the review page to the 1-10 range', async () => {
-    const reviews = jest.fn().mockResolvedValue([]);
+  it('asks every feed page in turn and answers their rows', async () => {
+    const row = (id: string) => ({
+      id,
+      userName: 'Alice',
+      version: '2.0.0',
+      score: 5,
+      title: 'Great',
+      text: 'Love it',
+      updated: '2024-05-01T00:00:00Z',
+    });
+    const reviews = jest
+      .fn()
+      .mockResolvedValueOnce([row('r1')])
+      .mockResolvedValueOnce([row('r2')]);
+    const provider = new AppStoreProvider(makeLib({ reviews }));
+
+    const items = await provider.reviews('1', 'us', 2);
+
+    expect(reviews.mock.calls).toEqual([
+      [{ id: 1, country: 'us', page: 1 }],
+      [{ id: 1, country: 'us', page: 2 }],
+    ]);
+    expect(items.map((item) => item.reviewId)).toEqual(['r1', 'r2']);
+  });
+
+  it('stops at the first empty feed page so the sync can ask again', async () => {
+    const reviews = jest
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([
+        {
+          id: 'r2',
+          userName: 'Bob',
+          score: 4,
+          text: 'Fine',
+          updated: '2024-05-01T00:00:00Z',
+        },
+      ]);
+    const provider = new AppStoreProvider(makeLib({ reviews }));
+
+    const items = await provider.reviews('1', 'us', 3);
+
+    expect(reviews.mock.calls).toEqual([[{ id: 1, country: 'us', page: 1 }]]);
+    expect(items).toEqual([]);
+  });
+
+  it('clamps the review pages to the 1-10 range', async () => {
+    const reviews = jest.fn().mockResolvedValue([
+      {
+        id: 'r1',
+        userName: 'Alice',
+        score: 5,
+        text: 'Love it',
+        updated: '2024-05-01T00:00:00Z',
+      },
+    ]);
     const provider = new AppStoreProvider(makeLib({ reviews }));
 
     await provider.reviews('1', 'us', 0);
-    await provider.reviews('1', 'us', 25);
+    expect(reviews.mock.calls).toEqual([[{ id: 1, country: 'us', page: 1 }]]);
 
-    expect(reviews).toHaveBeenNthCalledWith(1, {
-      id: 1,
-      country: 'us',
-      page: 1,
-    });
-    expect(reviews).toHaveBeenNthCalledWith(2, {
+    reviews.mockClear();
+    await provider.reviews('1', 'us', 25);
+    expect(reviews).toHaveBeenCalledTimes(10);
+    expect(reviews).toHaveBeenLastCalledWith({
       id: 1,
       country: 'us',
       page: 10,

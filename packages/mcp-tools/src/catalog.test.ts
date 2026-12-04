@@ -189,6 +189,7 @@ describe("the tool catalog", () => {
     expect(names.slice(names.indexOf("keyword_fields"))).toEqual([
       "keyword_fields",
       "app_localizations",
+      "listing_targets",
       "market_keyword_fields",
     ]);
   });
@@ -245,6 +246,7 @@ describe("the tool catalog", () => {
   it.each([
     "keyword_fields",
     "app_localizations",
+    "listing_targets",
     "market_keyword_fields",
     "market_suggestions",
   ])(
@@ -256,12 +258,14 @@ describe("the tool catalog", () => {
     },
   );
 
-  it.each(["app_localizations", "market_keyword_fields", "market_suggestions"])(
-    "says %s answers an error on Google Play",
-    (name) => {
-      expect(toolByName(name)?.description).toContain("Google Play");
-    },
-  );
+  it.each([
+    "app_localizations",
+    "listing_targets",
+    "market_keyword_fields",
+    "market_suggestions",
+  ])("says %s answers an error on Google Play", (name) => {
+    expect(toolByName(name)?.description).toContain("Google Play");
+  });
 });
 
 const MARKET_TOOLS = [
@@ -271,6 +275,8 @@ const MARKET_TOOLS = [
   "app_summary",
   "visibility_history",
   "rank_distribution_history",
+  "compare_rankings",
+  "funnel_spikes",
 ];
 
 describe("the market argument", () => {
@@ -305,6 +311,49 @@ describe("the market argument", () => {
       );
     },
   );
+});
+
+describe("funnel_spikes", () => {
+  it("reads the spikes of one app", () => {
+    const request = toolByName("funnel_spikes")?.request({
+      appId: "app 1",
+      days: 30,
+      country: "de",
+    });
+
+    expect(request).toEqual({
+      path: "/apps/app%201/funnel/spikes",
+      params: { days: 30, country: "de" },
+    });
+  });
+
+  it("says a spike is no proof of a featuring", () => {
+    expect(toolByName("funnel_spikes")?.description).toContain("not proof");
+  });
+});
+
+describe("compare_rankings", () => {
+  it("tells the model how compare_rankings reads a day", () => {
+    const description = toolByName("compare_rankings")?.description ?? "";
+
+    expect(description).toContain("newest check on or before");
+    expect(description).toContain(">depth");
+    expect(description).toContain("isNew");
+  });
+
+  it("sends both days and the market of compare_rankings", () => {
+    const request = toolByName("compare_rankings")?.request({
+      appId: "app 1",
+      from: "2026-11-01",
+      to: "2026-12-01",
+      country: "de",
+    });
+
+    expect(request).toEqual({
+      path: "/apps/app%201/rankings/compare",
+      params: { from: "2026-11-01", to: "2026-12-01", country: "de" },
+    });
+  });
 });
 
 describe("the get_app market", () => {
@@ -481,6 +530,7 @@ describe("the competitor, comparison and chart tools", () => {
   it.each([
     "list_competitors",
     "competitor_analysis",
+    "shelf_presence",
     "keyword_comparison",
     "category_ranks",
     "top_chart",
@@ -500,6 +550,12 @@ describe("the competitor, comparison and chart tools", () => {
       "competitor_analysis",
       { appId: "app-1" },
       "/apps/app-1/competitors/analysis",
+      undefined,
+    ],
+    [
+      "shelf_presence",
+      { appId: "app-1" },
+      "/apps/app-1/competitors/shelf-presence",
       undefined,
     ],
     [

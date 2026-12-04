@@ -23,6 +23,7 @@ import {
   APP_GP_SERP_MOVERS,
   APP_CLASS_FOCUS_ID,
   APP_IMPORT_FOCUS_ID,
+  APP_TARGETS_FOCUS_ID,
   APP_TICKS_FOCUS_ID,
   AWAITING_ALERT_COOKIE,
   CROWDED_COMPETITORS_COOKIE,
@@ -1619,6 +1620,62 @@ test.describe("chart image controls keep focus", () => {
     expect(saved).toHaveLength(1);
   });
 
+  test("the share card's Copy image keeps focus while the card is drawn", async ({
+    page,
+  }) => {
+    const held = await holdRender(page);
+    await page.goto("/apps/app-1/rankings");
+    await (
+      await hydrated(
+        page.getByRole("button", { name: "Share the rankings chart" }),
+      )
+    ).click();
+    const dialog = page.getByRole("dialog", {
+      name: "Share the rankings chart",
+    });
+    await expect(dialog.getByRole("img")).not.toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    const control = dialog.getByRole("button", { name: "Copy image" });
+
+    await pressFromKeyboard(control);
+
+    await expectFocusKeptWhileHeld(control, held);
+  });
+
+  test("the position history share dialog keeps focus while the card is drawn", async ({
+    page,
+  }) => {
+    const held = await holdRender(page);
+    await page.goto("/apps/app-1/keywords");
+    await (
+      await hydrated(
+        page.getByRole("button", { name: /^Position history: focus timer/ }),
+      )
+    ).click();
+    const share = page.getByRole("button", {
+      name: "Share the position history of focus timer",
+      exact: true,
+    });
+    await (await hydrated(share)).click();
+    const dialog = page.getByRole("dialog", {
+      name: "Share the position history of focus timer",
+    });
+    await expect(dialog.getByRole("img")).not.toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    const control = dialog.getByRole("button", { name: "Copy image" });
+
+    await pressFromKeyboard(control);
+
+    await expectFocusKeptWhileHeld(control, held);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(share).toBeFocused();
+  });
+
   test("the position history icon keeps focus while the picture is drawn", async ({
     page,
   }) => {
@@ -1933,6 +1990,47 @@ test.describe("suggestion ticks keep focus", () => {
     ).toBeVisible();
     await expect(track).toHaveAccessibleName("Track selected");
     await expect(track).toBeFocused();
+    expect(await focusLeftForBody(page)).toBe(false);
+  });
+
+  test("Find ideas keeps focus while the deep search starts and hands it to the heading", async ({
+    page,
+  }) => {
+    const spider = new RegExp(`/api/backend/apps/${app}/keywords/spider`);
+    await page.route(spider, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill(
+            fulfillJson(200, {
+              term: "focus timer",
+              probesDone: 0,
+              probesTotal: 27,
+              complete: false,
+              suggestions: [],
+            }),
+          )
+        : route.fallback(),
+    );
+    const held = await holdRequest(page, spider, "POST", (route) =>
+      route.fulfill(fulfillJson(202, { enqueued: 27 })),
+    );
+    await page.goto(`/apps/${app}/keywords`);
+    const menu = page.getByRole("button", {
+      name: "Keyword actions for focus timer",
+      exact: true,
+    });
+    await (await hydrated(menu)).click();
+    await page.getByRole("menuitem", { name: "Ideas" }).click();
+    const find = page.getByRole("button", { name: "Find ideas" });
+
+    await pressFromKeyboard(find);
+    await expect(find).toHaveAttribute("aria-disabled", "true");
+    await expect(find).toBeFocused();
+    held.release();
+
+    await expect(find).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Ideas for “focus timer”" }),
+    ).toBeFocused();
     expect(await focusLeftForBody(page)).toBe(false);
   });
 });
@@ -3233,4 +3331,45 @@ test.describe("support action confirmations keep focus", () => {
       expect(posts).toBe(1);
     });
   }
+});
+
+test("keeps focus on Save targets while the targets save, then on Edit targets", async ({
+  page,
+}) => {
+  await page.request.post(
+    `${MOCK_API_URL}/__reset/listing-targets/${APP_TARGETS_FOCUS_ID}`,
+    { failOnStatusCode: true },
+  );
+  await page.goto(`/apps/${APP_TARGETS_FOCUS_ID}/metadata?mode=draft`);
+  const block = page.getByRole("region", {
+    name: "Targets for English (U.S.)",
+  });
+  await (
+    await hydrated(
+      block.getByRole("button", { name: "Choose a keyword for Title" }),
+    )
+  ).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("option", { name: /study timer/ })
+    .click();
+  const save = block.getByRole("button", { name: "Save targets" });
+  const held = await holdRequest(
+    page,
+    new RegExp(
+      `/api/backend/apps/${APP_TARGETS_FOCUS_ID}/localizations/en-US/targets$`,
+    ),
+    "PUT",
+  );
+
+  await pressFromKeyboard(save);
+
+  await expect(save).toHaveAttribute("aria-disabled", "true");
+  await expect(save).toBeFocused();
+  held.release();
+  await expect(page.getByText(/^Targets saved/)).toBeVisible();
+  await expect(save).toHaveCount(0);
+  await expect(
+    block.getByRole("button", { name: "Edit targets" }),
+  ).toBeFocused();
 });

@@ -28,6 +28,7 @@ const requestFor = ({
   market: { store, country: market, storeAppId: 'store1' },
   languages: {
     home: listingLanguages(store, home),
+    listing: listingLanguages(store, home),
     market: listingLanguages(store, market),
   },
 });
@@ -162,8 +163,35 @@ describe('StoreSuggestions.suggest in a spanish market', () => {
     expect(suggestions.map(({ text }) => text).sort()).toEqual([
       'hard',
       'hard quiz',
+      'juegos trivia',
       'quiz',
     ]);
+  });
+});
+
+describe('StoreSuggestions.suggest for an english listing in germany', () => {
+  it('excludes the home title read in the language it is written in', async () => {
+    const developerApps = jest
+      .fn()
+      .mockResolvedValue([{ storeAppId: '2', title: 'Die Cast Racing' }]);
+    const store = buildStore(
+      { artistId: 1 },
+      { get: jest.fn().mockReturnValue({ developerApps }) },
+      'Die Cast Garage',
+    );
+
+    const suggestions = await lookUp(store, 'developer', {
+      ...requestFor({ market: 'us' }),
+      languages: {
+        home: listingLanguages(Store.APP_STORE, 'de'),
+        listing: ['en'],
+        market: listingLanguages(Store.APP_STORE, 'us'),
+      },
+    });
+
+    const texts = suggestions.map(({ text }) => text);
+    expect(texts).toContain('racing');
+    expect(texts).not.toContain('die cast');
   });
 });
 
@@ -187,6 +215,11 @@ describe('StoreSuggestions.plan', () => {
   } = {}) => {
     const prisma = {
       keywordField: { findMany: jest.fn().mockResolvedValue([]) },
+      app: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ country: 'us', defaultLocalization: null }),
+      },
       trackedKeyword: { findMany: jest.fn().mockResolvedValue(tracked) },
       appSnapshot: { findFirst: jest.fn().mockResolvedValue(snapshot) },
     };

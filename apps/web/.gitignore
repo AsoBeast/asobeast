@@ -18,6 +18,7 @@
 
 # next.js
 /.next/
+/messages/**/*.d.json.ts
 /out/
 
 # production

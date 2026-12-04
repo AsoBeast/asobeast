@@ -16,9 +16,11 @@ import type { Request, Response } from 'express';
 import {
   SESSION_COOKIE,
   type AuthUser,
+  type Locale,
   type WorkspaceInviteCreated,
   type WorkspaceTeam,
 } from '@asobeast/shared';
+import { SignUpLocale } from '../i18n/request-locale.decorator';
 import { AuthService } from './auth.service';
 import type { AccountUser } from './auth.types';
 import { AllowUnentitled } from './decorators/allow-unentitled.decorator';
@@ -87,18 +89,14 @@ export class WorkspaceTeamController {
   async accept(
     @Req() req: Request,
     @Body() dto: AcceptInviteDto,
+    @SignUpLocale() locale: Locale | null,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthUser> {
     const cookies = req.cookies as Record<string, string> | undefined;
     const signedIn = await this.auth.resolveSessionUser(
       cookies?.[SESSION_COOKIE],
     );
-    const user = await this.team.accept(
-      dto.token,
-      dto.password,
-      dto.name ?? null,
-      signedIn,
-    );
+    const user = await this.team.accept(dto, locale, signedIn);
     res.cookie(
       SESSION_COOKIE,
       await this.auth.openSession(user),

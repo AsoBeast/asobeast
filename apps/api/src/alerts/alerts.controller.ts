@@ -7,6 +7,7 @@ import {
   AlertEventList,
   AlertFlushResult,
   AlertsConfig,
+  type Locale,
 } from '@asobeast/shared';
 import { AlertDeliveriesService } from './alert-deliveries.service';
 import { AlertEventFeed } from './alert-event-feed.service';
@@ -17,6 +18,7 @@ import { DefaultAlertsService } from './default-alerts.service';
 import { ListAlertEventsQueryDto } from './dto/list-alert-events-query.dto';
 import { ListDeliveriesQueryDto } from './dto/list-deliveries-query.dto';
 import { MailerService } from './mailer.service';
+import { RequestLocale } from '../i18n/request-locale.decorator';
 import { QueuesWork } from '../redis/queues-work.decorator';
 
 @ApiTags('alerts')
@@ -74,7 +76,10 @@ export class AlertsController {
     description:
       "Lists the alert events the pipeline recorded for the workspace in the last 30 days, newest first, whether or not any webhook or email alert is subscribed. Each item carries the event, the time it was recorded, the app, the market, one plain sentence and the typed payload. review.new and digest.weekly are never listed, and a drop or exit repeated for subscribers that wait for confirmation is listed once. type takes one or more feed events, comma separated or repeated. appId includes the app's competitors and the search result entrants of the keywords it tracks. since is an ISO 8601 date or instant and is exclusive. Page with nextCursor, which is null on the last page. Answers 400 for an unknown type, a bad since, cursor or limit, and 404 for an app that is not in the workspace.",
   })
-  listEvents(@Query() query: ListAlertEventsQueryDto): Promise<AlertEventList> {
-    return this.feed.list(query);
+  listEvents(
+    @Query() query: ListAlertEventsQueryDto,
+    @RequestLocale() locale: Locale,
+  ): Promise<AlertEventList> {
+    return this.feed.list(query, locale);
   }
 }

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { formatRankPosition } from "@asobeast/shared";
-import type { KeywordMover } from "@asobeast/shared";
 import { LIST_HEAD, LIST_ROW } from "@/components/layout/panel-classes";
 import { DirectionArrow } from "@/components/ui/delta-chip";
 import { formatNumber } from "@/lib/format";
@@ -10,6 +9,7 @@ import {
   moverChange,
   type MoverChange,
   type MoverPeriod,
+  type MoverRow,
 } from "./mover-change";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -20,13 +20,14 @@ const BAR_REACH_PERCENT = 60;
 
 const CHANGE_TONE: Record<MoverChange["kind"], string> = {
   up: "text-signal-up",
+  added: "text-muted-foreground",
   new: "text-signal-up",
   down: "text-signal-down",
   lost: "text-signal-down",
 };
 
 function changeText(change: MoverChange): string {
-  if (change.kind === "new") return "new";
+  if (change.kind === "new" || change.kind === "added") return "new";
   if (change.kind === "lost") return "lost";
   return formatNumber(change.size);
 }
@@ -34,7 +35,13 @@ function changeText(change: MoverChange): string {
 const changeWay = (change: MoverChange): "up" | "down" =>
   change.kind === "up" || change.kind === "new" ? "up" : "down";
 
+const fromText = (mover: MoverRow): string =>
+  mover.fromDepth === null
+    ? "New"
+    : formatRankPosition(mover.from, mover.fromDepth, mover.fromResultCount);
+
 function changeLabel(change: MoverChange, period: MoverPeriod): string {
+  if (change.kind === "added") return "new keyword";
   if (change.kind === "new") return "started ranking";
   if (change.kind === "lost") return "dropped out of the results";
   return `${change.kind === "up" ? "up" : "down"} ${formatNumber(change.size)} ${period.within}`;
@@ -46,7 +53,7 @@ function MoverLine({
   period,
   children,
 }: {
-  mover: KeywordMover;
+  mover: MoverRow;
   href: string;
   period: MoverPeriod;
   children: ReactNode;
@@ -64,7 +71,7 @@ function MoverLine({
         {children}
       </span>
       <span className="numeric relative text-right whitespace-nowrap text-muted-foreground">
-        <span>{`${formatRankPosition(mover.from, mover.fromDepth, mover.fromResultCount)} → `}</span>
+        <span>{`${fromText(mover)} → `}</span>
         <span className="font-medium text-foreground">
           {formatRankPosition(mover.to, mover.toDepth, mover.toResultCount)}
         </span>
@@ -76,7 +83,9 @@ function MoverLine({
         )}
       >
         <span aria-hidden className="inline-flex items-center gap-0.5">
-          <DirectionArrow way={changeWay(change)} />
+          {change.kind === "added" ? null : (
+            <DirectionArrow way={changeWay(change)} />
+          )}
           <span>{changeText(change)}</span>
         </span>
         <span className="sr-only">{changeLabel(change, period)}</span>
@@ -85,7 +94,7 @@ function MoverLine({
   );
 }
 
-export function MoverList<Mover extends KeywordMover>({
+export function MoverList<Mover extends MoverRow>({
   movers,
   period,
   empty,

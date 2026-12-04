@@ -2,15 +2,15 @@ import {
   AppLocalizationOrigin,
   KEYWORD_FIELD_CHAR_LIMIT,
   keywordFieldChars,
-  keywordFieldLocalizations,
   MarketLocalizationRead,
 } from '@asobeast/shared';
 import type { FieldPhrases } from '../metadata/listing-surfaces';
-import { homeLocalization } from './localization-markets';
+import { homeLocalizationOf, storefrontReads } from './localization-markets';
 
 export interface MarketReadsInput {
   country: string;
   home: string;
+  defaultLocalization: string | null;
   shipped: ReadonlyMap<string, AppLocalizationOrigin>;
   fields: FieldPhrases;
 }
@@ -18,18 +18,20 @@ export interface MarketReadsInput {
 export function marketReads({
   country,
   home,
+  defaultLocalization,
   shipped,
   fields,
 }: MarketReadsInput): MarketLocalizationRead[] {
-  const homeTag = homeLocalization(home);
-  return keywordFieldLocalizations(country).map(
-    (localization, index): MarketLocalizationRead => {
+  const owner = { country: home, defaultLocalization };
+  const homeTag = homeLocalizationOf(owner);
+  return storefrontReads(owner, country).map(
+    ({ localization, role }): MarketLocalizationRead => {
       const origin: AppLocalizationOrigin | null =
-        shipped.get(localization) ?? (localization === homeTag ? 'home' : null);
+        localization === homeTag ? 'home' : (shipped.get(localization) ?? null);
       const phrases = [...(fields.get(localization) ?? [])];
       return {
         localization,
-        role: index === 0 ? 'default' : 'additional',
+        role,
         shipped: origin !== null,
         origin,
         phrases,

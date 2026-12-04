@@ -1,5 +1,4 @@
-import { normalizeText } from '@asobeast/shared';
-import { containsTerm } from '../common/text/scripts';
+import { containsTerm, normalizeText } from '@asobeast/shared';
 import { extractCandidates } from '../keywords/extraction';
 import { ListingText } from '../keywords/listing-texts';
 import { SearchItem } from '../store-providers/types';
@@ -19,7 +18,7 @@ export function listingTerms({
 }
 
 const sharedTerms = (terms: readonly string[], item: SearchItem): number => {
-  const text = normalizeText(`${item.title} ${item.summary ?? ''}`);
+  const text = normalizeText(`${item.title} ${item.listingText ?? ''}`);
   return terms.filter((term) => containsTerm(text, term)).length;
 };
 

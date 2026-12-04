@@ -181,6 +181,9 @@ test("the rules follow the order of their groups", async ({ page }) => {
     "Metadata changed",
     "App delisted",
     "Unlisted in a market",
+    "Browse spike",
+    "Install spike",
+    "New country",
     "Weekly digest",
     "New action",
   ]);

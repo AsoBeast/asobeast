@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import type { ApiErrorEnvelope } from "@asobeast/shared";
 import { FORWARDED_FOR_HEADER, trustedClientAddress } from "./client-address";
+import { localeHeader } from "./locale-header";
 import { RequestBodyTooLargeError, readBoundedBody } from "./request-body";
 
 const API_BASE = process.env.API_INTERNAL_URL ?? "http://localhost:4000";
@@ -21,6 +22,7 @@ const RETURNED_HEADERS = [
   "allow",
   "cache-control",
   "content-disposition",
+  "content-language",
   "location",
   "x-robots-tag",
   "x-accel-buffering",
@@ -34,6 +36,10 @@ const RETURNED_HEADERS = [
 function requestHeaders(request: NextRequest): Headers {
   const headers = new Headers({
     "content-type": request.headers.get("content-type") ?? "application/json",
+    ...localeHeader(
+      request.headers.get("cookie"),
+      request.headers.get("authorization"),
+    ),
   });
   for (const name of FORWARDED_HEADERS) {
     const value = request.headers.get(name);

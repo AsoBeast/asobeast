@@ -16,13 +16,15 @@ import {
   FIELD_SYNC_QUOTA_STOPPED,
   FIELD_SYNC_UNSERVED_APP,
 } from './asc-keyword-field-sync.service';
-import { AscError } from './asc-errors';
+import { AscError, AscRateLimitedError } from './asc-errors';
+import { descriptionFingerprint } from '../apps/description-fingerprint';
 
 const APP = {
   id: 'app_1',
   workspaceId: 'ws_1',
   store: Store.APP_STORE,
   country: 'us',
+  defaultLocalization: null,
   storeAppId: '1234567890',
   isCompetitor: false,
 };
@@ -43,9 +45,11 @@ interface BuildOptions {
   apps?: Record<string, KeywordAppRow | undefined>;
   stored?: { localization: string; phrases: string[] }[];
   live?: { id: string; version: string } | null;
-  served?: { locale: string; keywords: string }[];
+  served?: { locale: string; keywords: string; description?: string }[];
+  primaryLocale?: jest.Mock;
   abroad?: string[];
   saveFailure?: QuotaExceededError | null;
+  untracked?: boolean;
 }
 
 interface KeywordAppRow {
@@ -53,6 +57,7 @@ interface KeywordAppRow {
   workspaceId: string;
   store: Store;
   country: string;
+  defaultLocalization: string | null;
   storeAppId: string;
   isCompetitor: boolean;
 }
@@ -77,6 +82,8 @@ function build(options: BuildOptions = {}) {
   const api = {
     liveVersion: jest.fn().mockResolvedValue(live),
     versionLocalizations: jest.fn().mockResolvedValue(served),
+    primaryLocale:
+      options.primaryLocale ?? jest.fn().mockResolvedValue('en-US'),
   };
   const connections = {
     openAppStoreListing: jest
@@ -100,6 +107,17 @@ function build(options: BuildOptions = {}) {
         .fn()
         .mockImplementation(({ where: { id } }: { where: { id: string } }) =>
           Promise.resolve(apps[id] ?? null),
+        ),
+    },
+    trackedKeyword: {
+      findMany: jest
+        .fn()
+        .mockResolvedValue(
+          options.untracked
+            ? []
+            : stored.flatMap(({ phrases }) =>
+                phrases.map((text) => ({ keyword: { text } })),
+              ),
         ),
     },
     keyword: {
@@ -473,5 +491,201 @@ describe('AscKeywordFieldSync.run', () => {
     });
     expect(refused[0].data.syncedAt).toBeInstanceOf(Date);
     expect(actions.request).not.toHaveBeenCalled();
+  });
+
+  describe('an english app whose home is english (u.k.) in germany', () => {
+    const GERMAN_APP = { ...APP, country: 'de', defaultLocalization: 'en-GB' };
+
+    it('keeps the english (u.k.) home field and the german field when the console serves only english (u.s.)', async () => {
+      const { service, writer } = build({
+        apps: { [APP.id]: GERMAN_APP },
+        stored: [
+          { localization: 'en-GB', phrases: ['diary'] },
+          { localization: 'de', phrases: ['tagebuch'] },
+        ],
+        served: [{ locale: 'en-US', keywords: 'diary,journal' }],
+      });
+
+      await service.run();
+
+      expect(writer.remove).not.toHaveBeenCalled();
+      expect(writer.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          localization: 'en-US',
+          phrases: ['diary', 'journal'],
+          markets: [],
+        }),
+      );
+      expect(
+        writer.save.mock.calls.map(([save]) => save.localization).sort(),
+      ).toEqual(['de', 'en-GB', 'en-US']);
+    });
+  });
+
+  describe('an app whose home listing is written in polish', () => {
+    const POLISH_APP = { ...APP, country: 'pl', defaultLocalization: 'pl' };
+
+    it('never removes the native home field', async () => {
+      const { service, writer } = build({
+        apps: { [APP.id]: POLISH_APP },
+        stored: [{ localization: 'pl', phrases: ['dziennik'] }],
+        served: [{ locale: 'en-GB', keywords: 'diary' }],
+      });
+
+      await service.run();
+
+      expect(writer.remove).not.toHaveBeenCalled();
+      expect(writer.save).toHaveBeenCalledWith(
+        expect.objectContaining({ localization: 'pl', phrases: [] }),
+      );
+    });
+
+    it('tracks an imported native home field in the home market', async () => {
+      const { service, writer } = build({
+        apps: { [APP.id]: POLISH_APP },
+        served: [{ locale: 'pl', keywords: 'dziennik,oceny' }],
+      });
+
+      await service.run();
+
+      expect(writer.save).toHaveBeenCalledWith(
+        expect.objectContaining({ localization: 'pl', markets: ['pl'] }),
+      );
+    });
+
+    it('tracks an unchanged native home field in the home market it now reads as default', async () => {
+      const { service, writer } = build({
+        apps: { [APP.id]: POLISH_APP },
+        stored: [{ localization: 'pl', phrases: ['dziennik'] }],
+        served: [{ locale: 'pl', keywords: 'dziennik' }],
+        untracked: true,
+      });
+
+      await service.run();
+
+      expect(writer.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          localization: 'pl',
+          phrases: ['dziennik'],
+          markets: ['pl'],
+        }),
+      );
+    });
+
+    it('skips an unchanged native home field already tracked at home', async () => {
+      const { service, writer } = build({
+        apps: { [APP.id]: POLISH_APP },
+        stored: [{ localization: 'pl', phrases: ['dziennik'] }],
+        served: [{ locale: 'pl', keywords: 'dziennik' }],
+      });
+
+      await service.run();
+
+      expect(writer.save).not.toHaveBeenCalled();
+    });
+
+    it('still empties an unserved storefront primary field', async () => {
+      const { service, writer } = build({
+        apps: { [APP.id]: POLISH_APP },
+        stored: [
+          { localization: 'pl', phrases: ['dziennik'] },
+          { localization: 'en-GB', phrases: ['diary'] },
+        ],
+        served: [{ locale: 'pl', keywords: 'dziennik' }],
+      });
+
+      await service.run();
+
+      expect(writer.remove).not.toHaveBeenCalled();
+      expect(writer.save).toHaveBeenCalledWith(
+        expect.objectContaining({ localization: 'en-GB', phrases: [] }),
+      );
+    });
+  });
+});
+
+describe('AscKeywordFieldSync console listing', () => {
+  const described = [
+    { locale: 'en-US', keywords: 'calendar,chores', description: 'Plan A.' },
+    { locale: 'en-GB', keywords: 'rota,chores', description: 'Plan B.' },
+    { locale: 'de-DE', keywords: 'kalender', description: '' },
+    { locale: 'xx-XX', keywords: 'unknown', description: 'Plan X.' },
+  ];
+
+  const lastRecord = (prisma: ReturnType<typeof build>['prisma']) =>
+    prisma.keywordFieldSync.updateMany.mock.calls.at(-1)?.[0].data;
+
+  it('stores the primary locale and a fingerprint per mapped localization with a description', async () => {
+    const { service, prisma } = build({
+      served: described,
+      primaryLocale: jest.fn().mockResolvedValue('en-US'),
+    });
+
+    await service.run();
+
+    expect(lastRecord(prisma)).toMatchObject({
+      version: '2.0',
+      primaryLocale: 'en-US',
+      descriptionFingerprints: {
+        'en-US': descriptionFingerprint('Plan A.'),
+        'en-GB': descriptionFingerprint('Plan B.'),
+      },
+    });
+  });
+
+  it('maps the primary locale to its app store tag', async () => {
+    const { service, prisma } = build({
+      primaryLocale: jest.fn().mockResolvedValue('de-DE'),
+    });
+
+    await service.run();
+
+    expect(lastRecord(prisma)).toMatchObject({ primaryLocale: 'de' });
+  });
+
+  it.each([
+    ['a refused read', new AscError('forbidden', 403, null)],
+    ['a failed read', new Error('socket hang up')],
+  ])(
+    'keeps the import and stores no primary locale after %s',
+    async (_case, failure) => {
+      const { service, prisma, writer } = build({
+        served: described.slice(0, 1),
+        primaryLocale: jest.fn().mockRejectedValue(failure),
+      });
+
+      await service.run();
+
+      expect(writer.save).toHaveBeenCalled();
+      expect(lastRecord(prisma)).toMatchObject({
+        primaryLocale: null,
+        descriptionFingerprints: {
+          'en-US': descriptionFingerprint('Plan A.'),
+        },
+      });
+    },
+  );
+
+  it('stops the run on a rate limited primary locale read', async () => {
+    const { service } = build({
+      primaryLocale: jest
+        .fn()
+        .mockRejectedValue(new AscRateLimitedError('slow down', 429, null)),
+    });
+
+    await expect(service.run()).rejects.toBeInstanceOf(AscRateLimitedError);
+  });
+
+  it('stores the fingerprints when the import stops at the quota', async () => {
+    const { service, prisma } = build({
+      served: described.slice(0, 1),
+      saveFailure: quotaRefusal(),
+    });
+
+    await service.run();
+
+    expect(lastRecord(prisma)).toMatchObject({
+      descriptionFingerprints: { 'en-US': descriptionFingerprint('Plan A.') },
+    });
   });
 });

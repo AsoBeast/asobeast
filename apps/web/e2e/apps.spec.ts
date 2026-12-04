@@ -130,6 +130,19 @@ async function refuseDeveloperPage(page: Page) {
   return field;
 }
 
+test("the import dialog announces its refusal without moving focus", async ({
+  page,
+}) => {
+  const field = await refuseDeveloperPage(page);
+
+  const refusal = page
+    .getByRole("alert")
+    .filter({ hasText: `Unrecognized store URL or id: ${DEVELOPER_PAGE}` });
+  await expect(refusal).toBeVisible();
+  await expect(refusal).not.toBeFocused();
+  await expect(field).toHaveAttribute("aria-describedby", /import-url-error/);
+});
+
 test("the import dialog drops a refusal as soon as the value changes", async ({
   page,
 }) => {

@@ -1,7 +1,10 @@
 "use client";
 
 import { useId } from "react";
-import type { CoveragePreviewResult } from "@asobeast/shared";
+import type {
+  CoveragePreviewOverflow,
+  CoveragePreviewResult,
+} from "@asobeast/shared";
 import { InlineQueryError } from "@/components/layout/InlineQueryError";
 import { LIST_HEAD, PANEL_HEADER } from "@/components/layout/panel-classes";
 import {
@@ -13,10 +16,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { InfoTip } from "@/components/ui/info-tip";
-import { formatCountry, formatList } from "@/lib/format";
+import { formatCountry, formatList, formatNumber } from "@/lib/format";
 import { marketNote, previewGroups, wasteReason } from "@/lib/listing-draft";
-import { cn } from "@/lib/utils";
+import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
+import { coverageVerdict } from "./coverage-verdict";
 import { DraftKeywordList } from "./DraftKeywordList";
+import { DraftTargetList } from "./DraftTargetList";
+import { DRAFT_COVERAGE_ID, VerdictFigures } from "./DraftVerdict";
 import type { CoveragePreview } from "./use-coverage-preview";
 
 const MISSING_SHOWN = 8;
@@ -67,54 +73,67 @@ function WastedWords({ result }: { result: CoveragePreviewResult }) {
   );
 }
 
+function VerdictLine({ result }: { result: CoveragePreviewResult }) {
+  const verdict = coverageVerdict(result);
+  if (!verdict) return null;
+  return (
+    <p
+      role="status"
+      className="flex flex-wrap items-baseline gap-x-2 px-2 text-body"
+    >
+      <VerdictFigures verdict={verdict} />
+    </p>
+  );
+}
+
 function PreviewBody({ result }: { result: CoveragePreviewResult }) {
   const { groups, showCountry } = previewGroups(result);
   const note = marketNote(result);
   return (
     <>
-      {result.markets.length > 0 ? (
-        <p className="px-2 text-dense text-muted-foreground">
-          {`${result.counts.gained} newly covered · ${result.counts.lost} no longer covered`}
-        </p>
-      ) : null}
+      {result.markets.length > 0 ? <VerdictLine result={result} /> : null}
+      {result.targets ? <DraftTargetList targets={result.targets} /> : null}
       {note ? (
         <p className="px-2 text-dense text-muted-foreground">{note}</p>
       ) : null}
-      <div className="flex flex-col gap-3">
-        <DraftKeywordList
-          title="No longer covered"
-          rows={groups.lost}
-          shown={Infinity}
-          showCountry={showCountry}
-          tone="down"
-        />
-        <DraftKeywordList
-          title="Newly covered"
-          rows={groups.gained}
-          shown={Infinity}
-          showCountry={showCountry}
-          tone="up"
-        />
-        <DraftKeywordList
-          title="Still not covered"
-          rows={groups.missing}
-          shown={MISSING_SHOWN}
-          showCountry={showCountry}
-        />
-        <DraftKeywordList
-          title="Still covered"
-          rows={groups.kept}
-          shown={0}
-          showCountry={showCountry}
-        />
-        <WastedWords result={result} />
-      </div>
+      <DraftKeywordList
+        title="No longer covered"
+        rows={groups.lost}
+        shown={Infinity}
+        showCountry={showCountry}
+        tone="down"
+      />
+      <DraftKeywordList
+        title="Newly covered"
+        rows={groups.gained}
+        shown={Infinity}
+        showCountry={showCountry}
+        tone="up"
+      />
+      <DraftKeywordList
+        title="Still not covered"
+        rows={groups.missing}
+        shown={MISSING_SHOWN}
+        showCountry={showCountry}
+      />
+      <DraftKeywordList
+        title="Still covered"
+        rows={groups.kept}
+        shown={0}
+        showCountry={showCountry}
+      />
+      <WastedWords result={result} />
     </>
   );
 }
 
 function Note({ children }: { children: string }) {
   return <p className="px-2 text-dense text-muted-foreground">{children}</p>;
+}
+
+function overflowNote({ field, limit, over }: CoveragePreviewOverflow): string {
+  const characters = over === 1 ? "character" : "characters";
+  return `The ${METADATA_FIELD_LABELS[field].toLowerCase()} is ${formatNumber(over)} ${characters} over what a draft can be checked at (${formatNumber(limit)}). Shorten it to see what it covers.`;
 }
 
 function PanelState({
@@ -127,6 +146,7 @@ function PanelState({
   if (!preview.requested) {
     return <Note>Change a field to see what it would cover.</Note>;
   }
+  if (preview.overflow) return <Note>{overflowNote(preview.overflow)}</Note>;
   if (result) return <PreviewBody result={result} />;
   if (preview.query.isError) {
     return (
@@ -146,26 +166,20 @@ function judgedIn(result: CoveragePreviewResult | undefined): string | null {
   return `Judged against the keywords you track in ${formatList(result.markets.map(formatCountry))}. Screenshot captions are not counted.`;
 }
 
-export function DraftCoveragePanel({
-  preview,
-  className,
-}: {
-  preview: CoveragePreview;
-  className?: string;
-}) {
+export function DraftCoveragePanel({ preview }: { preview: CoveragePreview }) {
   const headingId = useId();
   const { query, requested, settling } = preview;
-  const result = requested && !query.isError ? query.data : undefined;
+  const result =
+    requested && !preview.overflow && !query.isError ? query.data : undefined;
   const busy = requested && (settling || query.isFetching);
   const footer = judgedIn(result);
 
   return (
     <section
+      id={DRAFT_COVERAGE_ID}
+      tabIndex={-1}
       aria-labelledby={headingId}
-      className={cn(
-        "min-w-0 @5xl/metadata:sticky @5xl/metadata:top-20",
-        className,
-      )}
+      className="min-w-0 scroll-mt-28 outline-none"
     >
       <Card>
         <CardHeader className={PANEL_HEADER}>

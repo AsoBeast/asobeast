@@ -15,6 +15,7 @@ import type { KeywordScope } from './keywords';
 import type { SerpEntrantPayload } from './serp';
 import type { ActionOpenedPayload } from './actions';
 import type { ChartMovePayload } from './charts';
+import { FUNNEL_SPIKE_EVENTS, type FunnelSpikePayload } from './funnel-spikes';
 import {
   RANK_DEPTH,
   type RankMilestoneDirection,
@@ -151,6 +152,14 @@ export interface ChangeTimeline {
   events: ChangeEventItem[];
 }
 
+export const CHANGE_OWNERS = ['all', 'yours', 'competitors'] as const;
+export type ChangeOwner = (typeof CHANGE_OWNERS)[number];
+
+export interface ChangeTimelineFilter {
+  owner?: ChangeOwner;
+  fields?: ChangeField[];
+}
+
 export const WEBHOOK_EVENTS = [
   'metadata.changed',
   'rank.dropped',
@@ -170,6 +179,7 @@ export const WEBHOOK_EVENTS = [
   'review.spike',
   'app.delisted',
   'app.unlisted_market',
+  ...FUNNEL_SPIKE_EVENTS,
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 
@@ -424,6 +434,7 @@ export interface AlertBatchAppSection {
   negativeReviews: ReviewNegativePayload[];
   newReviews?: ReviewNewPayload[];
   reviewSpikes?: ReviewSpikePayload[];
+  funnelSpikes?: FunnelSpikePayload[];
   actions: ActionOpenedPayload[];
   competitors: AlertBatchCompetitorSection[];
 }
@@ -444,7 +455,8 @@ export type GranularAlertPayload =
   | DigestWeeklyPayload
   | SerpEntrantPayload
   | ActionOpenedPayload
-  | ChartMovePayload;
+  | ChartMovePayload
+  | FunnelSpikePayload;
 
 export type AlertBatchScope = 'owned_apps' | 'competitors';
 

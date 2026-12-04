@@ -103,6 +103,18 @@ describe('competitorSeeds', () => {
     expect(seeds).toContain('habit tracker');
   });
 
+  it.each(['Fab Studio - Habit Tracker', 'Fab Studio · Habit Tracker'])(
+    'drops the brand of %j before its punctuation',
+    (title) => {
+      const seeds = seedTexts([
+        listing({ appId: 'a', title }),
+        listing({ appId: 'b', title: 'Streaks: Habit Tracker' }),
+      ]);
+      expect(seeds).not.toContain('fab studio');
+      expect(seeds).toContain('habit tracker');
+    },
+  );
+
   it('keeps a brand phrase another competitor also uses in its text', () => {
     const seeds = seedTexts([
       listing({ appId: 'a', title: 'Calm Habits: Sleep' }),
@@ -142,6 +154,40 @@ describe('competitorSeeds', () => {
       expect(['für', 'und']).not.toContain(words.at(-1));
     }
     expect(seeds.length).toBeGreaterThan(0);
+  });
+
+  it('seeds a phrase the title holds word for word', () => {
+    const seeds = seedTexts([
+      listing({
+        title: 'Gewohnheiten für Familie und Freunde',
+        languages: ['de'],
+      }),
+    ]);
+    expect(seeds).toEqual(expect.arrayContaining(['gewohnheiten für familie']));
+    expect(seeds).not.toContain('gewohnheiten familie freunde');
+  });
+
+  it('cuts a turkish suffix after the apostrophe out of a seed', () => {
+    const seeds = seedTexts([
+      listing({
+        title: "Yemeksepeti'yle Yemek Siparişi Kapında",
+        languages: ['tr'],
+      }),
+    ]);
+    expect(seeds).toEqual(expect.arrayContaining(['yemek siparişi']));
+    expect(seeds.filter((seed) => seed.split(' ').includes('yle'))).toEqual([]);
+  });
+
+  it('never joins two spaceless runs into a seed across their space', () => {
+    expect(
+      seedTexts([listing({ title: '東京 旅行予約アプリ', languages: ['ja'] })]),
+    ).not.toContain('東京 旅行予約アプリ');
+  });
+
+  it('seeds a spanish title around its function word', () => {
+    expect(
+      seedTexts([listing({ title: 'Juegos de Trivia', languages: ['es'] })]),
+    ).toContain('juegos de trivia');
   });
 
   it('answers nothing for no competitors', () => {

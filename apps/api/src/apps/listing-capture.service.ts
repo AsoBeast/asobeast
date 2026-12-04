@@ -9,7 +9,6 @@ import { assertStorefront, SnapshotDiffResult } from '@asobeast/shared';
 import { ChangesService } from '../changes/changes.service';
 import type { DetectedChange } from '../changes/change-detector';
 import { detectExtractChanges } from '../changes/extract-diff';
-import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScreenshotQueue } from '../screenshots/screenshot-queue';
 import { ScreenshotRecorder } from '../screenshots/screenshot-recorder';
@@ -22,16 +21,17 @@ import { StoreProviderRegistry } from '../store-providers/store-provider.registr
 import { currencyOf } from '../store-providers/raw-facts';
 import { pageExtractFacts } from '../store-providers/page-extract-facts';
 import { NormalizedApp } from '../store-providers/types';
-import { StoreReportQueue } from '../store-connect/store-report-queue';
 import { snapshotIcon, toSnapshotData } from './apps.mapper';
 import { toChangeSnapshot } from './change-snapshot';
 import { withKnownSubtitle } from './known-subtitle';
+import { settledBaseline } from './unread-subtitle';
 import { listingIn, NEWEST_FIRST, storedMarket } from './listing';
 import { lockListing } from './listing-lock';
 import { ListingAlerts } from './listing-alerts.service';
 import { LocalizationDetection } from './localization-detection.service';
+import { LocalizedCaptureSettlement } from './localized-capture-settlement';
 import { LocalizedListingCapture } from './localized-listing-capture.service';
-import { MarketLocalizationRecorder } from './market-localization-recorder';
+import { ShelfRecorder } from './shelf-recorder';
 import { diffSnapshots, withRecordedChanges } from './snapshot-diff';
 
 @Injectable()
@@ -42,15 +42,14 @@ export class ListingCaptureService {
     private readonly prisma: PrismaService,
     private readonly registry: StoreProviderRegistry,
     private readonly egress: ProxyEgress,
-    private readonly keywords: KeywordsService,
     private readonly changes: ChangesService,
     private readonly screenshots: ScreenshotRecorder,
     private readonly screenshotQueue: ScreenshotQueue,
     private readonly localizations: LocalizedListingCapture,
     private readonly detection: LocalizationDetection,
-    private readonly recorder: MarketLocalizationRecorder,
-    private readonly storeReports: StoreReportQueue,
+    private readonly settlement: LocalizedCaptureSettlement,
     private readonly listingAlerts: ListingAlerts,
+    private readonly shelfEntries: ShelfRecorder,
   ) {}
 
   async refresh(
@@ -139,6 +138,18 @@ export class ListingCaptureService {
         ),
       });
       await this.recordListed(tx, app, market, normalized);
+      if (home) {
+        await this.shelfEntries.record(
+          tx,
+          {
+            store: app.store,
+            storeAppId: app.storeAppId,
+            country: app.country,
+          },
+          created.capturedAt,
+          normalized.similarShelf,
+        );
+      }
       pending = await this.screenshots.record(
         tx,
         { store: app.store, country: market },
@@ -164,8 +175,9 @@ export class ListingCaptureService {
           before: previous ? snapshotIcon(app.store, previous) : null,
           after: snapshotIcon(app.store, snapshot),
         };
-    const before = previous
-      ? toChangeSnapshot(previous, icons.before, app.store)
+    const baseline = settledBaseline(previous, snapshot);
+    const before = baseline
+      ? toChangeSnapshot(baseline, icons.before, app.store)
       : null;
     const after = toChangeSnapshot(snapshot, icons.after, app.store);
 
@@ -182,7 +194,13 @@ export class ListingCaptureService {
       subtitleUnavailable: normalized.subtitleUnavailable,
     };
     const localized = await this.localizations.capture(app, market, listing);
-    await this.recorder.record(app, market, listing, localized);
+    await this.settlement.settle({
+      app,
+      market,
+      listing,
+      localized,
+      released: recorded.some(({ field }) => field === 'version'),
+    });
     if (
       !home &&
       !previous &&
@@ -191,25 +209,11 @@ export class ListingCaptureService {
     ) {
       await this.requestDetection(app.id, market);
     }
-    if (home) {
-      await this.keywords.syncFromLaterSnapshot(app.id);
-      if (await this.releaseChangedFields(app, recorded)) {
-        try {
-          await this.storeReports.enqueue(app.workspaceId, app.store);
-        } catch (error: unknown) {
-          this.logger.warn(
-            `the keyword field import of app ${app.id} waits for the next sync: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
-          );
-        }
-      }
-    }
 
     return {
       snapshotId: snapshot.id,
       changes: [
-        ...withRecordedChanges(diffSnapshots(previous, snapshot), [
+        ...withRecordedChanges(diffSnapshots(baseline, snapshot), [
           ...recorded,
           ...extractRecorded,
         ]),
@@ -269,19 +273,6 @@ export class ListingCaptureService {
       },
       orderBy: NEWEST_FIRST,
     });
-  }
-
-  private async releaseChangedFields(
-    app: App,
-    recorded: DetectedChange[],
-  ): Promise<boolean> {
-    if (app.store !== Store.APP_STORE || app.isCompetitor) return false;
-    if (!recorded.some(({ field }) => field === 'version')) return false;
-    const synced = await this.prisma.keywordFieldSync.findFirst({
-      where: { appId: app.id },
-      select: { appId: true },
-    });
-    return synced !== null;
   }
 
   private async readListing(app: App, market: string): Promise<NormalizedApp> {

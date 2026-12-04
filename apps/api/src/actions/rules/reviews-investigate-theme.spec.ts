@@ -13,6 +13,7 @@ import {
   REVIEW_THEME_WINDOW_DAYS,
   reviewsInvestigateThemeDetector,
 } from './reviews-investigate-theme';
+import { actionFingerprint } from '../action-fingerprint';
 import { actionContext, contextApp } from './rule-context.fixture';
 
 const NOW = new Date('2026-07-30T03:00:00.000Z');
@@ -270,6 +271,47 @@ describe('reviews.investigate_theme', () => {
         .slice(REVIEW_THEME_MAX_PER_APP)
         .every((detection) => detection.withheld),
     ).toBe(true);
+  });
+
+  it('keeps an open theme in its slot when a stronger one appears', () => {
+    const complaint =
+      'crashes on launch, sync fails, login broken, battery drain';
+    const reviews = [
+      review(CURRENT, 1, complaint),
+      review(CURRENT, 1, complaint),
+      review(CURRENT, 1, complaint),
+      review(CURRENT, 5, 'still love this planner'),
+      review(CURRENT, 4, 'good planner overall'),
+      review(PREVIOUS, 1, 'too many adverts in the free plan'),
+    ];
+    const open = detectReviewsInvestigateTheme(
+      context([app({ reviews })]),
+      NOW,
+    );
+    const weakest = open.at(-1);
+    if (!weakest?.withheld) throw new Error('the fixture overflows the cap');
+    const themeOf = (detection: { discriminator: string | null }) =>
+      detection.discriminator;
+
+    const detections = detectReviewsInvestigateTheme(
+      context([
+        app({
+          reviews,
+          heldCappedFingerprints: new Set([actionFingerprint(weakest)]),
+        }),
+      ]),
+      NOW,
+    );
+
+    const kept = detections.filter((detection) => !detection.withheld);
+    expect(kept).toHaveLength(REVIEW_THEME_MAX_PER_APP);
+    expect(kept.map(themeOf)).toEqual([
+      themeOf(weakest),
+      ...open.slice(0, REVIEW_THEME_MAX_PER_APP - 1).map(themeOf),
+    ]);
+    expect(
+      detections.filter((detection) => detection.withheld).map(themeOf),
+    ).toContain(themeOf(open[REVIEW_THEME_MAX_PER_APP - 1]));
   });
 
   it('ignores reviews older than the window', () => {

@@ -38,7 +38,7 @@ Write a comment on its own line in these files. Compose reads `KEY=   # note` as
 
 ## Scheduling
 
-Every cron expression is evaluated in UTC. A `CRON_` value anywhere on this page that is not a cron expression refuses to boot, rather than leaving that schedule and every one registered after it silently unscheduled. The one exception is an empty `CRON_STORE_CANARY` or `CRON_STORE_STATUS`, which removes that schedule. See [The daily pipeline and rate limits](/concepts/pipeline).
+Every cron expression is evaluated in UTC. A `CRON_` value anywhere on this page that is not a cron expression refuses to boot, rather than leaving that schedule and every one registered after it silently unscheduled. The exception is an empty `CRON_STORE_CANARY`, `CRON_STORE_STATUS`, `CRON_LOCALIZATION_SWEEP`, `CRON_DISCOVERY` or `CRON_STORE_INDEX`, which removes that schedule. See [The daily pipeline and rate limits](/concepts/pipeline).
 
 | Variable | Default | Required | Effect |
 | --- | --- | --- | --- |
@@ -48,6 +48,7 @@ Every cron expression is evaluated in UTC. A `CRON_` value anywhere on this page
 | `CRON_AUDIT` | `0 6 * * *` | No | Writes the daily audit score snapshot |
 | `CRON_LOCALIZATION_SWEEP` | `0 7 * * 1` | No | Probes the store once a week for the localizations every App Store app ships, so a localization added later is found and a removed one comes back only if the store still serves it. An empty value removes the schedule. See [Which localizations does an app ship?](/concepts/countries#which-localizations-does-an-app-ship) |
 | `CRON_DISCOVERY` | `30 7 * * 1` | No | Finds, once a week for every primary app, the keywords the app ranks for that it does not track yet, within a fixed number of store searches per app. An empty value removes the schedule |
+| `CRON_STORE_INDEX` | `30 0 * * *` | No | Scores, for every store and country, how far the search results moved on each UTC day that closed, from the results already captured. Fills up to seven missed days. Shows nothing yet. An empty value removes the schedule |
 | `CRON_DIGEST` | `0 8 * * 1` | No | Sends the weekly digest webhook on Monday |
 | `CRON_PROXY_SYNC` | `0 2 * * *` | No | Reconciles the egress proxy pool against the provider. Never scheduled while `PROXY_PROVIDER` is `none` |
 | `CRON_STORE_CANARY` | `0 2,8,14,20 * * *` | No | Asks each store whether it still parses, one hour before the daily run so the day's first collection meets a known state. An empty value removes the schedule and switches the canary off. See [Recover from a broken store parser](/operations/scraper-breakage) |
@@ -155,8 +156,9 @@ See [Read screenshot captions](/guides/screenshot-captions).
 | Variable | Default | Required | Effect |
 | --- | --- | --- | --- |
 | `RETENTION_RANKINGS_DAYS` | `365` | No | Prunes keyword positions older than N days |
-| `RETENTION_SERP_DAYS` | `90` | No | Prunes SERP entries older than N days |
+| `RETENTION_SERP_DAYS` | `90` | No | Prunes SERP entries older than N days, and the Google Play short descriptions kept from keyword scores and inspections 16 days later |
 | `RETENTION_SERP_DEEP_DAYS` | `30` | No | Prunes SERP entries below the top 10 older than N days; `0` keeps them as long as `RETENTION_SERP_DAYS` |
+| `RETENTION_SHELF_DAYS` | `365` | No | Prunes the You Might Also Like reads and rows older than N days. `0` keeps forever |
 | `RETENTION_SNAPSHOTS_DAYS` | `180` | No | Prunes app snapshots older than N days. The newest snapshot per app and market is always kept |
 | `RETENTION_CATEGORY_RANKS_DAYS` | `365` | No | Prunes category ranks older than N days |
 | `RETENTION_CHARTS_DAYS` | `365` | No | Prunes top chart captures older than N days. `0` keeps forever |
@@ -175,6 +177,7 @@ See [Read screenshot captions](/guides/screenshot-captions).
 | Variable | Default | Required | Effect |
 | --- | --- | --- | --- |
 | `NODE_ENV` | `development` | No | `development`, `test` or `production`. The Docker image sets `production`, which turns on the configuration guards below |
+| `PSEUDO_LOCALE` | Empty | No | `true` lets a signed in browser ask for the test language `en-XA`, which rewrites every sentence that already lives in a message catalog so untranslated text stands out. `false` refuses it. Empty speaks it everywhere except in production. Meant for development and for tests against a production build. Any other value is refused at startup. The web app reads a variable of the same name, see [Web configuration](/configuration/web) |
 
 Two combinations are individually valid and jointly unsafe, so the API refuses to start on them rather than logging a warning nobody reads. Five more warn at startup. See [Hosting and network exposure](/security/hosting).
 

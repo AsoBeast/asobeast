@@ -13,6 +13,7 @@ import {
 
 const SCOPED_TABLES = [
   'app',
+  'appFolder',
   'appLocalization',
   'appSetup',
   'appSnapshot',
@@ -20,6 +21,7 @@ const SCOPED_TABLES = [
   'trackedKeyword',
   'keywordDiscovery',
   'keywordField',
+  'listingTarget',
   'featuringSync',
   'keywordRanking',
   'categoryRank',

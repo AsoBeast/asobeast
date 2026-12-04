@@ -1,7 +1,8 @@
 import {
   countChars,
   isAppStoreLocalization,
-  keywordFieldLocalizations,
+  type DefaultingListing,
+  defaultLocalizationIn,
   STORE_FIELD_LIMITS,
   type AppStoreLocalization,
   type CoveragePreviewChange,
@@ -23,6 +24,7 @@ import {
 export const LISTING_DRAFT_FIELDS = [
   "title",
   "subtitle",
+  "promotionalText",
   "shortDescription",
   "keywordField",
   "description",
@@ -50,12 +52,13 @@ export function draftScopeOf(
   store: Store,
   market: string,
   localization: string | undefined,
+  app: DefaultingListing = { country: market },
 ): DraftScope {
   if (store === "GOOGLE_PLAY") return { store, country: market };
   if (localization !== undefined && isAppStoreLocalization(localization)) {
     return { store, localization };
   }
-  return { store, localization: keywordFieldLocalizations(market)[0] };
+  return { store, localization: defaultLocalizationIn(app, market) };
 }
 
 export interface DraftView {
@@ -64,12 +67,12 @@ export interface DraftView {
 }
 
 export function draftView(
-  home: string,
+  app: DefaultingListing,
   drafted: AppStoreLocalization | null,
   markets: readonly Pick<ListingMarket, "country" | "localizations">[],
 ): DraftView | null {
-  if (drafted === null || drafted === keywordFieldLocalizations(home)[0]) {
-    return { market: home, localization: null };
+  if (drafted === null || drafted === defaultLocalizationIn(app, app.country)) {
+    return { market: app.country, localization: null };
   }
   const reader = markets.find((entry) =>
     entry.localizations?.includes(drafted),
@@ -82,9 +85,11 @@ export const listingDraftKey = (appId: string, scope: string): string =>
 
 export const draftFieldsOf = (store: Store): ListingDraftField[] =>
   LISTING_DRAFT_FIELDS.filter(
-    (field) =>
-      field === "description" || STORE_FIELD_LIMITS[store][field]?.indexed,
+    (field) => STORE_FIELD_LIMITS[store][field] !== undefined,
   );
+
+const coverageFieldsOf = (store: Store): ListingDraftField[] =>
+  draftFieldsOf(store).filter((field) => field !== "promotionalText");
 
 export const liveDraftValues = (
   audit: Pick<MetadataAuditResult, "store" | "fields">,
@@ -126,6 +131,27 @@ export const serializeListingDraft = (values: ListingDraftValues): string =>
     ? ""
     : JSON.stringify({ v: DRAFT_VERSION, ...values });
 
+export function adoptHomeDraft(appId: string, app: DefaultingListing): void {
+  const home = defaultLocalizationIn(app, app.country);
+  const storefront = defaultLocalizationIn(
+    { country: app.country },
+    app.country,
+  );
+  if (home === storefront) return;
+  const from = listingDraftKey(appId, storefront);
+  const to = listingDraftKey(appId, home);
+  const previous = readStoredPreference(from);
+  if (
+    parseListingDraft(previous) === null ||
+    parseListingDraft(readStoredPreference(to)) !== null
+  ) {
+    return;
+  }
+  if (writeStoredPreference(to, previous ?? "")) {
+    writeStoredPreference(from, "");
+  }
+}
+
 export function writeListingDraftField(
   appId: string,
   scope: string,
@@ -159,14 +185,14 @@ export function draftRequest(
   values: ListingDraftValues,
   live: ListingDraftValues,
 ): CoveragePreviewRequest | null {
-  if (changedFields(values, live).length === 0) return null;
+  const fields = coverageFieldsOf(scope.store);
+  const changed = changedFields(values, live);
+  if (!fields.some((field) => changed.includes(field))) return null;
   return {
     ...(scope.store === "APP_STORE"
       ? { localization: scope.localization }
       : { country: scope.country }),
-    ...Object.fromEntries(
-      draftFieldsOf(scope.store).map((field) => [field, values[field] ?? ""]),
-    ),
+    ...Object.fromEntries(fields.map((field) => [field, values[field] ?? ""])),
   };
 }
 
@@ -254,6 +280,7 @@ const CONSOLE_LABELS: Record<
   APP_STORE: {
     title: "Name",
     subtitle: "Subtitle",
+    promotionalText: "Promotional Text",
     keywordField: "Keywords",
     description: "Description",
   },

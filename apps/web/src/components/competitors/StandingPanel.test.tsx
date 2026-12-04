@@ -42,6 +42,7 @@ const APP_DETAIL: AppDetail = {
   searchable: true,
   latestSnapshot: null,
   group: null,
+  folderId: null,
   competitors: [],
 };
 

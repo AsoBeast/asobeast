@@ -4,6 +4,7 @@ const BASELINE = process.env.CAPTURE_BASELINE ? [] : ["**/baseline.spec.ts"];
 const WEBKIT_SPECS = [
   "**/engine-hydration.spec.ts",
   "**/chart-image-engine.spec.ts",
+  "**/share-card-engine.spec.ts",
 ];
 const ACTION_STATE_SPECS = [
   "actions",
@@ -55,6 +56,7 @@ export default defineConfig({
         API_INTERNAL_URL: "http://localhost:4100",
         API_PROXY_TIMEOUT_MS: "2000",
         SENTRY_DSN: "",
+        PSEUDO_LOCALE: "true",
       },
     },
   ],

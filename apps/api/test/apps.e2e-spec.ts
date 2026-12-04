@@ -15,6 +15,7 @@ import {
   SnapshotDiffResult,
 } from '@asobeast/shared';
 import { App } from 'supertest/types';
+import { AlertsDispatcher } from '../src/alerts/alerts.dispatcher';
 import { AppModule } from '../src/app.module';
 import { testDb } from './helpers/test-db';
 import { ownerAgent, useCookies } from './helpers/session';
@@ -692,6 +693,62 @@ describe('AppsController (e2e)', () => {
     expect(event).toMatchObject({ before: 'Fixture subtitle', after: null });
   });
 
+  it('records no subtitle change when a refresh reads the subtitle the import could not', async () => {
+    registry.subtitleUnavailable = true;
+    const created = await api
+      .post('/apps')
+      .send({ url: APP_STORE_URL })
+      .expect(201);
+    const appId = (created.body as AppDetail).id;
+    registry.subtitleUnavailable = false;
+    const dispatch = jest.spyOn(app.get(AlertsDispatcher), 'dispatch');
+
+    try {
+      const refreshed = await api.post(`/apps/${appId}/refresh`).expect(200);
+
+      expect((refreshed.body as SnapshotDiffResult).changes).not.toContainEqual(
+        expect.objectContaining({ field: 'subtitle' }),
+      );
+      expect(
+        await prisma.changeEvent.count({ where: { appId, field: 'subtitle' } }),
+      ).toBe(0);
+      expect(JSON.stringify(dispatch.mock.calls)).not.toContain('subtitle');
+      const latest = await prisma.appSnapshot.findFirst({
+        where: { appId },
+        orderBy: { capturedAt: 'desc' },
+      });
+      expect(latest?.subtitle).toBe('Fixture subtitle');
+    } finally {
+      dispatch.mockRestore();
+    }
+  });
+
+  it('records a subtitle added to a listing whose import read an empty one', async () => {
+    const provider = registry.get(Store.APP_STORE);
+    jest.spyOn(registry, 'get').mockReturnValueOnce({
+      ...provider,
+      getApp: (storeAppId: string) =>
+        Promise.resolve({
+          ...APP_STORE_FIXTURE,
+          storeAppId,
+          subtitle: undefined,
+          subtitleUnavailable: false,
+        }),
+    });
+    const created = await api
+      .post('/apps')
+      .send({ url: APP_STORE_URL })
+      .expect(201);
+    const appId = (created.body as AppDetail).id;
+
+    await api.post(`/apps/${appId}/refresh`).expect(200);
+
+    const event = await prisma.changeEvent.findFirst({
+      where: { appId, field: 'subtitle' },
+    });
+    expect(event).toMatchObject({ before: null, after: 'Fixture subtitle' });
+  });
+
   it('leaves a metadata change for refresh to report rather than swallowing it', async () => {
     const created = await api
       .post('/apps')
@@ -909,6 +966,37 @@ describe('AppsController (e2e)', () => {
     });
   });
 
+  it('names the home storefront when a competitor is not sold there', async () => {
+    const primary = (
+      await api
+        .post('/apps')
+        .send({ url: 'https://apps.apple.com/pk/app/fixture/id1234567890' })
+        .expect(201)
+    ).body as AppDetail;
+    registry.getAppCalls = [];
+    registry.failWith = new StoreAppNotFoundError(
+      Store.APP_STORE,
+      '1193357041',
+      'pk',
+    );
+    const before = await prisma.app.count();
+
+    const response = await api
+      .post(`/apps/${primary.id}/competitors`)
+      .send({ url: 'https://apps.apple.com/in/app/id1193357041' })
+      .expect(404);
+
+    const body = response.body as ApiErrorEnvelope;
+    expectEnvelope(body, 404, `/apps/${primary.id}/competitors`);
+    expect(body.message).toBe(
+      'The App Store has no app 1193357041 in Pakistan.',
+    );
+    expect(registry.getAppCalls).toEqual([
+      { storeAppId: '1193357041', country: 'pk' },
+    ]);
+    expect(await prisma.app.count()).toBe(before);
+  });
+
   it('says whether the app is a competitor', async () => {
     const primary = (
       await api
@@ -1033,6 +1121,27 @@ describe('AppsController (e2e)', () => {
       'The App Store answered something asobeast could not read. Try again later.',
     );
     expect(body.message).not.toContain('boom');
+  });
+
+  it('says google play could not be reached when the app id names a consent page', async () => {
+    registry.failWith = new StoreRequestError(
+      Store.GOOGLE_PLAY,
+      'getApp',
+      'HttpError: Network request to https://play.google.com/store/apps/details?id=com.asobeast.qa.consent&hl=en&gl=us failed',
+    );
+
+    const response = await api
+      .post('/apps')
+      .send({
+        url: 'https://play.google.com/store/apps/details?id=com.asobeast.qa.consent&gl=us',
+      })
+      .expect(502);
+    const body = response.body as ApiErrorEnvelope;
+
+    expectEnvelope(body, 502, '/apps');
+    expect(body.message).toBe(
+      'Google Play could not be reached. Try again in a few minutes.',
+    );
   });
 
   it('returns a 404 envelope when the store has no such app', async () => {

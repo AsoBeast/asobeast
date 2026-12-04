@@ -13,6 +13,7 @@ import {
   KEYWORD_SUGGESTION_STRATEGIES,
   APP_STORE_LOCALIZATION_IDS,
   CATEGORY_COLLECTIONS,
+  CHANGE_OWNERS,
   CHART_COMPARE_WINDOWS,
   CHART_DEVICES,
   COUNTRY_PATTERN,
@@ -255,12 +256,19 @@ export const appViewParser =
 
 export const appStoreParser = parseAsStringLiteral(STORES);
 
+export const FOLDER_FILTER_ALL = "all";
+export const FOLDER_FILTER_NONE = "none";
+export const FOLDER_FILTER_MANAGE = "manage";
+
+export const appFolderParser = parseAsString;
+
 export const appListParsers = {
   q: searchParser,
   sort: appSortParser,
   dir: sortDirectionParser,
   view: appViewParser,
   store: appStoreParser,
+  folder: appFolderParser,
 };
 
 export const ADMIN_WORKSPACE_SORTS = [
@@ -456,6 +464,8 @@ export const keywordSheetParser = parseAsString.withDefault("");
 
 export const spiderTermParser = parseAsString.withDefault("");
 
+export const ideasSeedParser = parseAsString.withDefault("");
+
 export const ratingsRangeParser =
   parseAsStringLiteral(RATINGS_RANGES).withDefault("30d");
 
@@ -563,7 +573,7 @@ export type MoverSpan = (typeof MOVER_SPANS)[number];
 export const moverSpanParser =
   parseAsStringLiteral(MOVER_SPANS).withDefault("run");
 
-export const RANKINGS_VIEWS = ["chart", "days"] as const;
+export const RANKINGS_VIEWS = ["chart", "days", "compare"] as const;
 
 export type RankingsView = (typeof RANKINGS_VIEWS)[number];
 
@@ -574,6 +584,13 @@ export const rankingsRangeParsers = {
   range: rangeParser,
   movers: moverDaysParser,
 };
+
+export const COMPARE_LISTS = ["entered", "left", "ranked", "unranked"] as const;
+
+export type CompareList = (typeof COMPARE_LISTS)[number];
+
+export const compareListParser =
+  parseAsStringLiteral(COMPARE_LISTS).withDefault("entered");
 
 export const ACTION_DEFAULT_STATUSES = [
   "OPEN",
@@ -615,10 +632,6 @@ export const actionQueueParsers = {
 
 export const actionFocusParser = parseAsString.withDefault("");
 
-export const CHANGE_OWNERS = ["all", "yours", "competitors"] as const;
-
-export type ChangeOwner = (typeof CHANGE_OWNERS)[number];
-
 export const MOVER_VIEWS = ["all", "up", "down"] as const;
 
 export type MoverView = (typeof MOVER_VIEWS)[number];
@@ -628,6 +641,8 @@ export const moverViewParser =
 
 export const changeOwnerParser =
   parseAsStringLiteral(CHANGE_OWNERS).withDefault("all");
+
+export const competitorReleasesParser = parseAsBoolean.withDefault(false);
 
 export const CHANGE_FIELD_GROUPS = [
   "title",
@@ -662,6 +677,13 @@ export type MetadataMode = (typeof METADATA_MODES)[number];
 export const metadataModeParser =
   parseAsStringLiteral(METADATA_MODES).withDefault("live");
 
+export const DENSITY_VIEWS = ["words", "pairs", "triples"] as const;
+
+export type DensityView = (typeof DENSITY_VIEWS)[number];
+
+export const densityViewParser =
+  parseAsStringLiteral(DENSITY_VIEWS).withDefault("words");
+
 export const draftLocaleParser = localizationParser;
 
 export const fieldLocaleParser = localizationParser;
@@ -690,6 +712,11 @@ export const utcDateParser = createParser({
 });
 
 export const serpDateParser = utcDateParser;
+
+export const rankingsCompareParsers = {
+  compareFrom: utcDateParser,
+  compareTo: utcDateParser,
+};
 
 export const CHART_VIEWS = ["columns", "table"] as const;
 

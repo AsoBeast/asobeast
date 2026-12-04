@@ -15,9 +15,11 @@ import {
   chartMilestone,
 } from '../chart-events.fixture';
 import { firstRanking, milestone, overtake } from '../rank-events.fixture';
+import { Translator } from '../../i18n/translator';
 import {
   appDelisted,
   appUnlistedMarket,
+  funnelSpike,
   ratingDropped,
   reviewSpike,
 } from '../listing-events.fixture';
@@ -137,6 +139,36 @@ describe('sentenceOf', () => {
     );
     expect(withFlags(milestone({ from: null, fromResultCount: 0 })).text).toBe(
       'My App entered the top 10 for "habit tracker" in 🇺🇸 US: nothing listed → #8',
+    );
+  });
+
+  it('says a first ranking in the language it is given', () => {
+    const translate = new Translator().bind('en-XA', 'alerts');
+
+    expect(sentenceOf(firstRanking(), false, translate)).toEqual({
+      emoji: '✨',
+      text: '[My App ráñkš fór "habit tracker" íñ US fór ţhé fíršţ ţímé, áţ #37 one two t]',
+    });
+  });
+
+  it('says a first ranking of a keyword with no market', () => {
+    const keyword = { ...firstRanking().keyword, country: '' };
+
+    expect(sentenceOf({ ...firstRanking(), keyword }, false).text).toBe(
+      'My App ranks for "habit tracker" for the first time, at #37',
+    );
+  });
+
+  it('names an app without a name in the language it is given', () => {
+    const translate = new Translator().bind('en-XA', 'alerts');
+    const unnamed = {
+      ...firstRanking(),
+      app: { ...firstRanking().app, name: null },
+    };
+
+    expect(sentenceOf(unnamed, false).text).toMatch(/^An app ranks for /);
+    expect(sentenceOf(unnamed, false, translate).text).toMatch(
+      /^\[\[Añ áþþ on\] ráñkš fór /,
     );
   });
 
@@ -334,6 +366,19 @@ describe('sentenceOf for the rating and review events', () => {
       emoji: '💬',
       text: 'A spike of 34 reviews for My App on 2 Nov 2026: median 4 a day, 71% at 2 stars or lower',
     });
+  });
+});
+
+describe('sentenceOf for the store funnel events', () => {
+  it('words a spike in the language it is given', () => {
+    const translate = new Translator().bind('en-XA', 'alerts');
+
+    expect(withFlags(funnelSpike()).text).toMatch(
+      /^Browse impressions of My App were 6 times/,
+    );
+    expect(sentenceOf(funnelSpike(), false, translate).text).toMatch(
+      /^\[Brówšé ímþréššíóñš óf My App .*\]$/,
+    );
   });
 });
 

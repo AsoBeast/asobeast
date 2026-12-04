@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
+import { CHANGES_STATE_COOKIE } from "./changes-fixtures.mts";
 import { hydrated } from "./hydrated.mts";
+import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
 
 const tile = (page: Page, name: RegExp) => page.getByRole("button", { name });
@@ -86,6 +88,31 @@ test("the rating figure of another market carries no change of the home listing"
   await expect(rating.locator('[data-slot="delta-pill"]')).toHaveCount(0);
 });
 
+test("the visibility chart adds competitor releases on request", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [CHANGES_STATE_COOKIE]: "releases" });
+  await page.goto("/apps/app-1");
+  const toggle = page.getByRole("button", { name: "Competitor releases" });
+  const chart = page.getByRole("region", {
+    name: "Search visibility over time",
+  });
+  await (await hydrated(toggle)).click();
+
+  await expect(chart.locator('[data-kind="competitorRelease"]')).toHaveCount(2);
+  await expect(chart.locator('[data-kind="release"]')).toHaveCount(1);
+  await expect(chart.locator(".recharts-reference-line-line")).toHaveCount(3);
+  await expect(page.getByRole("list", { name: "Chart lines" })).toContainText(
+    "Competitor release",
+  );
+
+  await tile(page, /^Share of voice/).click();
+  await expect(toggle).toHaveCount(0);
+  await tile(page, /^Visibility/).click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+});
+
 test("the visibility chart compares with the range before and marks listing changes", async ({
   page,
 }) => {
@@ -95,6 +122,7 @@ test("the visibility chart compares with the range before and marks listing chan
   await expect(key.getByRole("listitem")).toHaveText([
     "Last 30 days",
     "Previous 30 days",
+    "Screenshots or icon",
     "Listing change",
   ]);
   await expect(

@@ -1,13 +1,21 @@
 import { readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import type { FunnelSpikeReport } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
 import { hoverForTooltip } from "./hover.mts";
+import { hydrated } from "./hydrated.mts";
+import { layoutBox } from "./layout-box.mts";
 import { seedCookies } from "./routes.mts";
-import { NO_APPS_COOKIE, utcDaysAgo } from "./fixtures.mts";
+import {
+  NO_APPS_COOKIE,
+  utcDaysAgo,
+  utcTimestampDaysAgo,
+} from "./fixtures.mts";
 import {
   RANKINGS_EDGE_COOKIE,
   RTL_ENTRANT_KEYWORD,
 } from "./rankings-fixtures.mts";
+import { CHANGES_STATE_COOKIE } from "./changes-fixtures.mts";
 import { formatDayMonth } from "../src/lib/format";
 
 const chartedKeywords = (page: Page) =>
@@ -17,6 +25,28 @@ const chartedKeywords = (page: Page) =>
 
 const marketSelect = (page: Page) =>
   page.getByRole("combobox", { name: "Report markets" });
+
+const rankingChart = (page: Page) =>
+  page.getByRole("region", { name: "Keyword rank positions" });
+
+const chartMark = (page: Page, kind: string) =>
+  rankingChart(page).locator(`[data-kind="${kind}"]`);
+
+const competitorReleases = (page: Page) =>
+  page.getByRole("button", { name: "Competitor releases" });
+
+const markKey = (page: Page) => page.getByRole("list", { name: "Chart marks" });
+
+async function hoverMark(page: Page, mark: Locator) {
+  const chart = rankingChart(page);
+  const box = await mark.boundingBox();
+  const frame = await chart.boundingBox();
+  if (!box || !frame) throw new Error("The ranking chart is not visible");
+  await hoverForTooltip(page, chart, page.getByRole("tooltip"), {
+    x: box.x + box.width / 2 - frame.x,
+    y: frame.height / 2,
+  });
+}
 
 async function chooseMarket(page: Page, option: string) {
   await marketSelect(page).click();
@@ -45,6 +75,26 @@ test("rankings page renders the chart and filters series through the url", async
 
   await expect(page).toHaveURL(/keywords=/);
   await expect(page.getByRole("button", { name: "4 selected" })).toBeVisible();
+});
+
+test("the Today label stays inside the chart and clear of the band names", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/rankings");
+
+  const chart = rankingChart(page);
+  const today = chart.getByText("Today", { exact: true });
+  await expect(today).toBeVisible();
+  const label = await layoutBox(today);
+  const frame = await layoutBox(chart);
+  expect(label.x + label.width).toBeLessThanOrEqual(frame.x + frame.width);
+
+  const bands = await chart.getByText(/^Top \d+$/).all();
+  expect(bands.length).toBeGreaterThan(0);
+  for (const band of bands) {
+    const name = await layoutBox(band);
+    expect(name.y + name.height).toBeLessThanOrEqual(label.y);
+  }
 });
 
 test("a range preset writes to the url", async ({ page }) => {
@@ -329,6 +379,339 @@ test("metadata change markers sit under the plot area", async ({ page }) => {
   for (const top of tops) {
     expect(top).toBeGreaterThan(0.7);
   }
+});
+
+test("a release has its own mark and says its version", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [CHANGES_STATE_COOKIE]: "releases" });
+  await page.goto("/apps/app-1/rankings");
+
+  await expect(markKey(page).getByRole("listitem")).toHaveText([
+    "Release",
+    "Screenshots or icon",
+    "Listing change",
+  ]);
+  await hoverMark(page, chartMark(page, "release"));
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Version 2.5.0 released",
+  );
+  await expect(page.getByRole("tooltip")).toContainText("Title changed");
+});
+
+test("competitor releases are off until asked for", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [CHANGES_STATE_COOKIE]: "releases" });
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("owner=competitors")) asked.push(request.url());
+  });
+  await page.goto("/apps/app-1/rankings");
+
+  await expect(competitorReleases(page)).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(markKey(page)).toContainText("Release");
+  await expect(markKey(page)).not.toContainText("Competitor release");
+  expect(asked).toEqual([]);
+});
+
+test("shows a competitor release on the rankings chart", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [CHANGES_STATE_COOKIE]: "releases" });
+  await page.goto("/apps/app-1/rankings");
+  const toggle = await hydrated(competitorReleases(page));
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+
+  await expect(markKey(page)).toContainText("Competitor release");
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/competitorReleases=true/);
+  await hoverMark(page, chartMark(page, "competitorRelease").last());
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Deep Work Clock 1.3 released",
+  );
+
+  await page.reload();
+  await expect(chartMark(page, "competitorRelease")).toHaveCount(2);
+});
+
+test("an own and a competitor release share a day", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [CHANGES_STATE_COOKIE]: "releases" });
+  await page.goto("/apps/app-1/rankings?competitorReleases=true");
+  const own = chartMark(page, "release");
+  const competitor = chartMark(page, "competitorRelease").first();
+  await hoverMark(page, competitor);
+
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Version 2.5.0 released",
+  );
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Deep Work Clock 1.2 released",
+  );
+  const plot = await rankingChart(page)
+    .locator(".recharts-cartesian-grid")
+    .boundingBox();
+  const above = await competitor.boundingBox();
+  const under = await own.boundingBox();
+  if (!plot || !above || !under) throw new Error("A mark is not visible");
+  expect(above.x + above.width / 2).toBeCloseTo(under.x + under.width / 2, 0);
+  expect(above.y + above.height).toBeLessThanOrEqual(plot.y);
+  expect(under.y).toBeGreaterThanOrEqual(plot.y + plot.height);
+});
+
+test("a long competitor name stays inside the popover", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [CHANGES_STATE_COOKIE]: "releases" });
+  const name = "Pomodoro".repeat(12);
+  await page.route(/owner=competitors/, async (route) => {
+    const response = await route.fetch();
+    const { events } = await response.json();
+    await route.fulfill({
+      json: {
+        events: events.map((event: object) => ({ ...event, appName: name })),
+      },
+    });
+  });
+  await page.goto("/apps/app-1/rankings");
+  await (await hydrated(competitorReleases(page))).click();
+  await hoverMark(page, chartMark(page, "competitorRelease").last());
+
+  const line = await page
+    .getByRole("tooltip")
+    .getByText(`${name} 1.3 released`)
+    .boundingBox();
+  const popover = await page.getByRole("tooltip").boundingBox();
+  if (!line || !popover) throw new Error("The popover is not visible");
+  expect(line.x + line.width).toBeLessThanOrEqual(popover.x + popover.width);
+});
+
+for (const view of [
+  { name: "By day", url: /view=days/ },
+  { name: "Compare", url: /view=compare/ },
+]) {
+  test(`the ${view.name} view hides the competitor toggle and keeps the choice`, async ({
+    page,
+  }) => {
+    await page.goto("/apps/app-1/rankings?competitorReleases=true");
+    await expect(competitorReleases(page)).toBeVisible();
+    const views = page.getByRole("tablist", { name: "Positions view" });
+    await (await hydrated(views.getByRole("tab", { name: view.name }))).click();
+
+    await expect(page).toHaveURL(view.url);
+    await expect(competitorReleases(page)).toHaveCount(0);
+    await views.getByRole("tab", { name: "Chart" }).click();
+    await expect(competitorReleases(page)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+}
+
+test("has no competitor toggle without competitors", async ({ page }) => {
+  await page.goto("/apps/app-2/rankings?competitorReleases=true");
+
+  await expect(page.getByRole("tablist", { name: "Date range" })).toBeVisible();
+  await expect(competitorReleases(page)).toHaveCount(0);
+});
+
+const changeEvent = (daysAgo: number, fields: object) => ({
+  id: `change-${daysAgo}`,
+  appId: "app-1",
+  appName: "Focus Timer",
+  isCompetitor: false,
+  capturedAt: utcTimestampDaysAgo(daysAgo),
+  ...fields,
+});
+
+test("marks the releases of today", async ({ page }) => {
+  const release = { field: "version", before: "3.1", after: "3.2" };
+  await page.route(/owner=(yours|competitors)/, (route) => {
+    const isCompetitor = route.request().url().includes("owner=competitors");
+    return route.fulfill({
+      json: { events: [changeEvent(0, { ...release, isCompetitor })] },
+    });
+  });
+  await page.goto("/apps/app-1/rankings?competitorReleases=true");
+
+  await expect(chartMark(page, "release")).toHaveCount(1);
+  await expect(chartMark(page, "competitorRelease")).toHaveCount(1);
+  await expect(markKey(page).getByRole("listitem")).toHaveText([
+    "Release",
+    "Competitor release",
+  ]);
+  const frame = await rankingChart(page).boundingBox();
+  const mark = await chartMark(page, "release").boundingBox();
+  if (!frame || !mark) throw new Error("The mark is not visible");
+  expect(mark.x + mark.width).toBeLessThanOrEqual(frame.x + frame.width);
+});
+
+const funnelSpikes = (daysAgo: number): FunnelSpikeReport => ({
+  appId: "app-1",
+  store: "APP_STORE",
+  country: null,
+  connected: true,
+  judgedThrough: utcDaysAgo(3),
+  spikes: [
+    {
+      signal: "install",
+      from: utcDaysAgo(daysAgo),
+      to: utcDaysAgo(daysAgo - 1),
+      peak: { date: utcDaysAgo(daysAgo - 1), value: 84 },
+      usual: 21,
+    },
+  ],
+});
+
+const spikeLine = (daysAgo: number) =>
+  `Get taps peaked at 84 on ${formatDayMonth(utcDaysAgo(daysAgo - 1))}, usually about 21.`;
+
+const answerSpikes = (page: Page, report: FunnelSpikeReport) =>
+  page.route(/\/funnel\/spikes/, (route) => route.fulfill({ json: report }));
+
+test("marks a store funnel spike on the rankings chart", async ({ page }) => {
+  await answerSpikes(page, funnelSpikes(5));
+  await page.goto("/apps/app-1/rankings");
+  const spike = chartMark(page, "spike");
+
+  await expect(spike).toHaveCount(1);
+  await expect(markKey(page)).toContainText("Store funnel spike");
+  await hoverMark(page, spike);
+  await expect(page.getByRole("tooltip")).toContainText(spikeLine(5));
+  const plot = await rankingChart(page)
+    .locator(".recharts-cartesian-grid")
+    .boundingBox();
+  const above = await spike.boundingBox();
+  if (!plot || !above) throw new Error("The mark is not visible");
+  expect(above.y + above.height).toBeLessThanOrEqual(plot.y);
+});
+
+test("a spike and a competitor release of one day share a shape", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [CHANGES_STATE_COOKIE]: "releases" });
+  await answerSpikes(page, funnelSpikes(5));
+  await page.goto("/apps/app-1/rankings?competitorReleases=true");
+
+  await expect(chartMark(page, "spike")).toHaveCount(1);
+  await expect(chartMark(page, "competitorRelease")).toHaveCount(1);
+  await hoverMark(page, chartMark(page, "spike"));
+  await expect(page.getByRole("tooltip")).toContainText(spikeLine(5));
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Deep Work Clock 1.2 released",
+  );
+});
+
+test("has no spike without a store connection", async ({ page }) => {
+  await answerSpikes(page, {
+    ...funnelSpikes(5),
+    connected: false,
+    judgedThrough: null,
+    spikes: [],
+  });
+  const read = page.waitForResponse(/\/funnel\/spikes/);
+  await page.goto("/apps/app-1/rankings");
+  await (await read).finished();
+
+  await expect(rankingChart(page)).toBeVisible();
+  await expect(chartMark(page, "spike")).toHaveCount(0);
+  await expect(page.getByText("Store funnel spike")).toHaveCount(0);
+});
+
+test("the spikes follow the market", async ({ page }) => {
+  await page.route(/\/funnel\/spikes/, (route) => {
+    const american = route.request().url().includes("country=us");
+    const report = funnelSpikes(5);
+    return route.fulfill({
+      json: american ? { ...report, spikes: [] } : report,
+    });
+  });
+  await page.goto("/apps/app-1/rankings");
+  await expect(chartMark(page, "spike")).toHaveCount(1);
+
+  const read = page.waitForResponse(/\/funnel\/spikes.*country=us/);
+  await chooseMarket(page, "United States 5");
+  await read;
+  await expect(chartMark(page, "spike")).toHaveCount(0);
+});
+
+test("marks the first day of the range and no release seen before it", async ({
+  page,
+}) => {
+  const release = { field: "version", before: "3.1", after: "3.2" };
+  const timeline = [
+    { daysAgo: 3, field: "subtitle", before: "Timer", after: "Focus timer" },
+    { daysAgo: 5, localization: "de-DE", ...release },
+    { daysAgo: 7, field: "icon", before: "old", after: "new" },
+    { daysAgo: 15, ...release },
+  ];
+  await page.route(/owner=yours/, (route) => {
+    const days = Number(
+      new URL(route.request().url()).searchParams.get("days"),
+    );
+    return route.fulfill({
+      json: {
+        events: timeline
+          .filter(({ daysAgo }) => daysAgo < days)
+          .map(({ daysAgo, ...event }) => changeEvent(daysAgo, event)),
+      },
+    });
+  });
+  await page.goto("/apps/app-1/rankings?range=7d");
+
+  await expect(markKey(page).getByRole("listitem")).toHaveText([
+    "Screenshots or icon",
+    "Listing change",
+  ]);
+});
+
+test("a failed own changes read offers a retry", async ({ page, context }) => {
+  await seedCookies(context, { [CHANGES_STATE_COOKIE]: "releases" });
+  let down = true;
+  await page.route(/owner=yours/, (route) =>
+    down ? route.fulfill({ status: 500, json: {} }) : route.continue(),
+  );
+  await page.goto("/apps/app-1/rankings");
+
+  await expect(
+    page.getByText("The listing changes could not be loaded."),
+  ).toBeVisible({ timeout: 15_000 });
+  down = false;
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(chartMark(page, "release")).toHaveCount(1);
+});
+
+test("a failed competitor read leaves the own marks on the chart", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [CHANGES_STATE_COOKIE]: "releases" });
+  await page.route(/owner=competitors/, (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  );
+  await page.goto("/apps/app-1/rankings?competitorReleases=true");
+
+  const failure = page.getByText(
+    "The competitor releases could not be loaded.",
+  );
+  await expect(failure).toBeVisible({ timeout: 15_000 });
+  await expect(chartMark(page, "release")).toHaveCount(1);
+
+  await competitorReleases(page).click();
+  await expect(failure).toHaveCount(0);
 });
 
 test("the ranking tooltip shows each captured-depth marker", async ({

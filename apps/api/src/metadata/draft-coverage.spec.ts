@@ -2,9 +2,11 @@ import { Store } from '@prisma/client';
 import { ListingTexts, LocalizedTexts } from '../apps/listing-texts';
 import {
   changeCounts,
+  draftedListing,
   draftMarkets,
   PreviewableKeyword,
   previewKeywords,
+  previewTargets,
   withDraft,
 } from './draft-coverage';
 import { CoverageSources } from './keyword-coverage-judge';
@@ -19,8 +21,16 @@ const texts = (overrides: Partial<ListingTexts> = {}): ListingTexts => ({
   ...overrides,
 });
 
-const appStore = { store: Store.APP_STORE, country: 'us' };
-const play = { store: Store.GOOGLE_PLAY, country: 'us' };
+const appStore = {
+  store: Store.APP_STORE,
+  country: 'us',
+  defaultLocalization: null,
+};
+const play = {
+  store: Store.GOOGLE_PLAY,
+  country: 'us',
+  defaultLocalization: null,
+};
 
 const sources = (
   listings: [string, ListingTexts][],
@@ -80,6 +90,37 @@ describe('withDraft on the App Store', () => {
     });
     expect(live.listings.get('us')?.title).toBe('Focus Timer');
     expect(draft.listings).not.toBe(live.listings);
+  });
+
+  it('replaces the default listing with a draft of the native home tag', () => {
+    const live = sources([['pl', texts({ title: 'Dzienniczek Ucznia' })]]);
+
+    const draft = withDraft(
+      live,
+      { ...appStore, country: 'pl', defaultLocalization: 'pl' },
+      { store: Store.APP_STORE, localization: 'pl' },
+      { title: 'Plan lekcji' },
+    );
+
+    expect(draft.listings.get('pl')?.title).toBe('Plan lekcji');
+    expect(draft.localized.get('pl')).toBeUndefined();
+  });
+
+  it('drafts the storefront primary of a native home app over the default listing', () => {
+    const polishApp = { ...appStore, country: 'pl', defaultLocalization: 'pl' };
+    const live = sources([
+      ['pl', texts({ title: 'Dzienniczek Ucznia', subtitle: 'Oceny' })],
+    ]);
+    const target = { store: Store.APP_STORE, localization: 'en-GB' } as const;
+
+    const draft = withDraft(live, polishApp, target, { keywordField: 'diary' });
+
+    expect(draftedListing(polishApp, draft, target, 'pl')).toMatchObject({
+      title: 'Dzienniczek Ucznia',
+      subtitle: 'Oceny',
+    });
+    expect(draft.keywordFields.get('en-GB')).toEqual(['diary']);
+    expect(draft.listings.get('pl')?.title).toBe('Dzienniczek Ucznia');
   });
 
   it('writes an additional localization into the localized texts of a market', () => {
@@ -225,6 +266,25 @@ describe('withDraft on the App Store', () => {
         localization: 'en-GB',
       }),
     ).toEqual({ judged: [], waiting: ['gb', 'de'] });
+  });
+
+  it('judges a draft of a home localization its storefront does not list in the home market', () => {
+    const offList = {
+      ...appStore,
+      country: 'de',
+      defaultLocalization: 'en-US',
+    };
+    const live = sources([
+      ['de', texts({ title: 'Family Lab' })],
+      ['fr', texts({ title: 'Family Lab' })],
+    ]);
+
+    expect(
+      draftMarkets(offList, ['de', 'fr'], live, {
+        store: Store.APP_STORE,
+        localization: 'en-US',
+      }),
+    ).toEqual({ judged: ['de'], waiting: [] });
   });
 
   it('judges a market that reads the localization once its own listing is captured', () => {
@@ -415,6 +475,55 @@ describe('previewKeywords', () => {
     );
 
     expect(row.keywordClass).toBe('ownBrand');
+  });
+});
+
+describe('previewTargets', () => {
+  const live = sources([['us', texts({ title: 'Focus Timer' })]]);
+  const target = { store: Store.APP_STORE, localization: 'en-US' } as const;
+  const drafted = withDraft(live, appStore, target, { title: 'Habit Tracker' });
+
+  it('judges each filled slot against the first reader market', () => {
+    const targets = previewTargets(
+      appStore,
+      ['habit tracker', 'focus timer'],
+      ['us'],
+      { live, draft: drafted },
+    );
+
+    expect(targets?.[0]).toMatchObject({
+      text: 'habit tracker',
+      live: { covered: false },
+      draft: { covered: true },
+    });
+    expect(targets?.[1]).toMatchObject({
+      text: 'focus timer',
+      live: { covered: true },
+      draft: { covered: false },
+    });
+  });
+
+  it('answers no targets when no market is judged', () => {
+    expect(
+      previewTargets(appStore, ['habit tracker'], [], { live, draft: drafted }),
+    ).toBeUndefined();
+  });
+
+  it('answers the position and role of each slot', () => {
+    const targets = previewTargets(
+      appStore,
+      ['habit tracker', '', 'focus timer', 'sleep'],
+      ['us'],
+      { live, draft: drafted },
+    );
+
+    expect(
+      targets?.map(({ position, role, text }) => ({ position, role, text })),
+    ).toEqual([
+      { position: 1, role: 'title', text: 'habit tracker' },
+      { position: 3, role: 'subtitle', text: 'focus timer' },
+      { position: 4, role: 'extra', text: 'sleep' },
+    ]);
   });
 });
 

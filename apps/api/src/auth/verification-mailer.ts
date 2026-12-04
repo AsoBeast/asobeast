@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { VERIFY_PATH } from '@asobeast/shared';
+import { VERIFY_PATH, type Locale } from '@asobeast/shared';
 import { MailerService } from '../alerts/mailer.service';
 import { verificationEmail } from './emails/verification-email';
 import { PublicWebUrl } from './public-web-url';
@@ -17,9 +17,10 @@ export class VerificationMailer {
     return this.mailer.enabled && this.web.configured;
   }
 
-  async send(address: string, token: string): Promise<void> {
+  async send(address: string, token: string, locale: Locale): Promise<void> {
     const link = this.web.tokenLink(VERIFY_PATH, token, 'confirmation link');
     const email = await verificationEmail({
+      locale,
       origin: this.mailer.origin,
       address,
       link,

@@ -1,12 +1,11 @@
 import {
-  CHANGE_FIELD_LABELS,
   listsNoApps,
   NO_APPS_SENTENCE,
   type ChangeEventItem,
   type ChangeField,
   type TrackedKeywordItem,
 } from "@asobeast/shared";
-import { MIN_TREND_POINTS } from "@/components/charts/ChartStates";
+import { MIN_TREND_POINTS } from "@/lib/trend-points";
 import { hasCheck, type RankingChartData } from "@/components/charts/pivot";
 import { formatDayMonth } from "@/lib/format";
 import type { RangePreset } from "@/lib/ranges";
@@ -90,9 +89,6 @@ export function changeSincePrevious(
   if (before === null || now === null) return null;
   return { day: String(chart.rows[previous]?.date), places: before - now };
 }
-
-export const changedFieldsLabel = (fields: readonly ChangeField[]) =>
-  fields.map((field) => CHANGE_FIELD_LABELS[field]).join(", ");
 
 export function movementLine(places: number, day: string): string {
   const since = `since ${formatDayMonth(day)}`;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ENGLISH_FUNCTION_WORDS,
   foldAccents,
   isStopword,
   normalizeText,
@@ -112,6 +113,34 @@ describe('stopwords', () => {
 
   it('has a substantial list', () => {
     expect(STOPWORDS.size).toBeGreaterThanOrEqual(120);
+  });
+
+  it('skips another as an english function word', () => {
+    expect(ENGLISH_FUNCTION_WORDS.has('another')).toBe(true);
+    expect(isStopword('another')).toBe(true);
+  });
+
+  it('keeps the stop words the same set', () => {
+    const storeWords = [
+      'app',
+      'apps',
+      'free',
+      'best',
+      'new',
+      'official',
+      'get',
+      'download',
+    ];
+
+    expect(STOPWORDS.size).toBe(134);
+    expect(ENGLISH_FUNCTION_WORDS.size).toBe(126);
+    for (const word of storeWords) {
+      expect(STOPWORDS.has(word)).toBe(true);
+      expect(ENGLISH_FUNCTION_WORDS.has(word)).toBe(false);
+    }
+    for (const word of ENGLISH_FUNCTION_WORDS) {
+      expect(STOPWORDS.has(word)).toBe(true);
+    }
   });
 });
 

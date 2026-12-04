@@ -93,6 +93,32 @@ describe("requestOf", () => {
     ).toEqual({ method: "GET", path: "/apps/app_1/localizations" });
   });
 
+  it("reads the target keywords of a localization", () => {
+    const tool = toolByName("listing_targets")!;
+
+    expect(requestOf(tool, { appId: "app_1", localization: "en-US" })).toEqual({
+      method: "GET",
+      path: "/apps/app_1/localizations/en-US/targets",
+    });
+    expect(annotationsOf(tool)).toMatchObject({ readOnlyHint: true });
+    expect(
+      tool.inputSchema.safeParse({ appId: "app_1", localization: "xx-YY" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("reads the pages that recommend an app as a read only call", () => {
+    const tool = toolByName("shelf_presence")!;
+
+    expect(requestOf(tool, { appId: "app_1" })).toEqual({
+      method: "GET",
+      path: "/apps/app_1/competitors/shelf-presence",
+    });
+    expect(annotationsOf(tool)).toMatchObject({ readOnlyHint: true });
+    expect(tool.inputSchema.safeParse({ appId: 42 }).success).toBe(false);
+    expect(tool.inputSchema.safeParse({}).success).toBe(false);
+  });
+
   it("suggests markets as a read only call", () => {
     const tool = toolByName("market_suggestions")!;
 

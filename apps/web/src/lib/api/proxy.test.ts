@@ -1,5 +1,6 @@
 import { gzipSync } from "node:zlib";
 import {
+  LOCALE_HEADER,
   REQUEST_BODY_LIMIT_BYTES,
   type ApiErrorEnvelope,
 } from "@asobeast/shared";
@@ -305,6 +306,7 @@ describe("proxyToApi", () => {
   it.each([
     ["allow", "POST", 405],
     ["www-authenticate", 'Bearer realm="asobeast"', 401],
+    ["content-language", "en-XA", 200],
   ])(
     "returns the %s header the api answered with",
     async (name, value, status) => {
@@ -904,6 +906,75 @@ describe("proxyToApi client address", () => {
 
     const headers = fetchMock().mock.calls[0][1].headers as Headers;
     expect(headers.get("x-forwarded-for")).toBe("198.51.100.20");
+  });
+});
+
+describe("proxyToApi interface locale", () => {
+  beforeEach(() => stubFetch(async () => Response.json({})));
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  async function sentLocale(
+    headers: Record<string, string>,
+    env?: Record<string, string>,
+  ): Promise<string | null> {
+    const { proxyToApi } = await loadProxy(env);
+    await proxyToApi(request("/api/backend/apps", { headers }), ["apps"]);
+    const sent = fetchMock().mock.calls[0][1].headers as Headers;
+    return sent.get(LOCALE_HEADER);
+  }
+
+  it.each(["en-XA", "en"])(
+    "asks the api for %s when the cookie chose it",
+    async (chosen) => {
+      expect(
+        await sentLocale({
+          cookie: `asob_session=abc; asobeast_locale=${chosen}`,
+        }),
+      ).toBe(chosen);
+    },
+  );
+
+  it.each([
+    ["the cookie names no known locale", { cookie: "asobeast_locale=xx" }],
+    ["there is no cookie", {}],
+    [
+      "the request carries a token",
+      { cookie: "asobeast_locale=en-XA", authorization: "Bearer x" },
+    ],
+    ["only the browser header names one", { [LOCALE_HEADER]: "en-XA" }],
+  ])("asks for no locale when %s", async (_case, headers) => {
+    expect(await sentLocale(headers)).toBeNull();
+  });
+
+  it("lets the cookie win over a header the browser sends", async () => {
+    expect(
+      await sentLocale({
+        cookie: "asobeast_locale=en",
+        [LOCALE_HEADER]: "en-XA",
+      }),
+    ).toBe("en");
+  });
+
+  it("asks for no development locale in production", async () => {
+    expect(
+      await sentLocale(
+        { cookie: "asobeast_locale=en-XA" },
+        { NODE_ENV: "production" },
+      ),
+    ).toBeNull();
+  });
+
+  it("asks for the development locale in a production build that speaks it", async () => {
+    expect(
+      await sentLocale(
+        { cookie: "asobeast_locale=en-XA" },
+        { NODE_ENV: "production", PSEUDO_LOCALE: "true" },
+      ),
+    ).toBe("en-XA");
   });
 });
 

@@ -38,6 +38,8 @@ The `scoreComparability` column repeats, on every row, that App Store and Google
 
 The rankings view exports the charted window as one row per date and one column per keyword, named `rankings-<appId>-<from>-<to>-<date>.csv`, where `<from>` and `<to>` are the first and last day of the window.
 
+The compare view exports the keywords it lists, one row per keyword per list, with the columns `list`, `keyword`, `country`, `from`, `to` and `new`. A keyword in two lists has two rows, and a new keyword has an empty `from` and `yes` in `new`. The file is named `rankings-compare-<appId>-<from>-<to>-<date>.csv`, where `<from>` and `<to>` are the two days it read.
+
 ## Export competitors to CSV
 
 The competitors page exports one row per tracked competitor from its latest snapshot, named `competitors-<appId>-<date>.csv`. Your own app is not in the file.
@@ -118,6 +120,10 @@ The search results sheet on the keyword monitor exports the day it shows, one ro
 | `role` | `you`, `competitor` for an app tracked as a competitor in the workspace, as the sheet's badge shows, or `other` |
 | `storeAppId` | The store's id for the app |
 | `previousPosition` | The position on the earlier captured day the sheet compares with, empty when the app was not listed then or there is no earlier day |
+| `subtitle` | The subtitle AsoBeast captured for your own app or a competitor, empty for any other app and on Google Play |
+| `keywordIn` | Where the app puts the keyword, as the sheet's **Keyword in** line says it, naming the short description where the App Store names the subtitle |
+| `shortDescription` | The Google Play short description AsoBeast knows for the app, empty when it knows none and on the App Store |
+| `shortDescriptionSeenOn` | The UTC day a keyword score or inspection read that short description on the product page, empty when it comes from a captured listing |
 
 `ratings` stays empty for Google Play keywords, whose search results carry no rating counts. See [Search results](/guides/read-rankings#search-results) for what the sheet shows. See [App Store and Google Play](/concepts/stores).
 

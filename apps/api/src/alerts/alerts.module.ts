@@ -1,5 +1,6 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { I18nModule } from '../i18n/i18n.module';
 import { FLOW_PRODUCERS, QUEUES } from '../jobs/jobs.types';
 import { AlertAppIdentities } from './alert-app-identities';
 import { AlertOutbox } from './alert-outbox';
@@ -28,6 +29,7 @@ import { WebhooksService } from './webhooks.service';
 
 @Module({
   imports: [
+    I18nModule,
     BullModule.registerQueue({ name: QUEUES.ALERTS }),
     BullModule.registerFlowProducer({ name: FLOW_PRODUCERS.ALERT_DELIVERY }),
   ],

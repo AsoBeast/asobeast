@@ -2,7 +2,7 @@
 title: Read rankings and SERPs
 description: The ranking chart uses a reversed Y axis so position 1 sits at the top. SERP snapshots keep the top 10 results per keyword and per day.
 icon: chart-line
-keywords: ["rankings","chart","SERP","volatility","entrants","movers"]
+keywords: ["rankings","chart","SERP","volatility","entrants","movers","compare"]
 ---
 
 The rankings view answers two questions: where you rank over time, and who else is on the page. The first comes from position history, the second from stored SERP snapshots. The page opens with one sentence on what climbed and what fell over the range.
@@ -32,13 +32,42 @@ Use the range picker to change the window. Dates are UTC, so a chart point label
 
 To share the chart with someone who has no account, send it as an image or print the rankings view. See [Share a chart as an image](#share-a-chart-as-an-image) and [Print a report or save it as PDF](/guides/export-data#print-a-report-or-save-it-as-pdf).
 
+## Compare two dates
+
+**Compare** sits beside **Chart** and **By day** in the **Keyword positions** panel. Pick a **From** and a **To** day; both pickers offer only days with checks. The address carries the two days as `compareFrom` and `compareTo`, so a copied link opens the same comparison.
+
+Each date reads the newest day with checks on or before it, and the view says so when that is an earlier day than the one you picked. Without a choice it compares the latest check with the check 30 days before it, or with the oldest check of a younger app. Within each day, every keyword reads its check the way the visibility change does; see [how each keyword reads that day](/concepts/visibility#what-do-the-7-and-30-day-changes-mean).
+
+The view shows:
+
+- The rank bands of both days, one bar per day.
+- Four figures with their change: keywords ranked, keywords in the top 10, visibility and average position.
+- Four lists: keywords that entered the top 10, left it, started ranking and stopped ranking. A keyword can be in two lists, for example one that went from not found to position 5.
+- The changes to your own listing and the annotations between the two days.
+
+A keyword tracked after the From day reads **New** and counts only on the To day. A keyword without a check near a day counts as unchecked on that side and stays out of its bands and figures. Paused keywords are left out of both days.
+
+With one market chosen, the comparison counts that market's keywords, changes and annotations. With **All markets**, it counts every market's keywords and lists the changes of your home listing.
+
+**Before my last update** sets From to the day before your newest listing change was captured and To to the latest check: the quickest way to see what an update did.
+
+<Tip>
+  The changes between the two days are listed beside the movement, not blamed for it. The store, competitors and seasonality move rankings too.
+</Tip>
+
 ## Mark events on the charts
 
 An annotation is a named event pinned to one UTC day: a release, a listing change you shipped, the start of a campaign. The rank history chart and the visibility chart draw its annotations as plain vertical dashed lines; the charts stay clean and the hover tooltip of the day carries the label, the tag and the market.
 
 Press **Add annotation** on the rankings page of an app, pick a date, write a short label and save. A tag groups the markers of one campaign, and the list keeps every marker with its date for one click removal.
 
-The metadata change marks AsoBeast draws on its own sit under the rank chart, one small marker on the day the store reported a change, and show what the store did; annotations show what you did.
+AsoBeast also marks every day your own listing changed, under the plot. A diamond is a new version, a ring is a change to the screenshots or the icon alone, and a triangle is any other change. Point at the day to read what changed, including the version number when the store reports one.
+
+Press **Competitor releases** to add the new versions your competitors shipped, as outlined diamonds above the plot. Point at the day to read which app released what. The button is there once the app tracks a competitor, and the visibility chart on the overview has it too.
+
+A mark sits on the day AsoBeast first saw the change, which can be a day after the store published it.
+
+With a connected store console, a star above the plot is the first day of a [spike in your store funnel](/guides/store-funnel#spike-days), when far more people than usual found your app or chose to get it. Point at it to read the highest day and the usual level.
 
 Agents write annotations too. A token with the write scope carries `add_annotation` and `delete_annotation`, so an agent that ships a listing change can leave the marker itself. See [MCP tool reference](/mcp/tools).
 
@@ -52,9 +81,29 @@ On the rankings view, **Copy image** and **Download PNG** sit beside **Export CS
 
 The picture carries its own context: the app name, the store and storefronts, the UTC days the chart covers, a legend that names every keyword with its stroke pattern, and the AsoBeast name. It follows the theme you are in, so the dark theme gives a dark picture, and it is twice the size of the chart on screen, so a narrow window gives a narrow picture. The hover tooltip is never part of it.
 
-If your browser cannot put an image on the clipboard, or refuses it, AsoBeast downloads the file instead and says so. The file is named `asobeast-rankings-<app>-<from>-<to>.png`, or `asobeast-position-history-<app>-<keyword>-<from>-<to>.png`, where `<from>` and `<to>` are the first and last UTC day the chart draws and `<app>` and `<keyword>` are lowercase words with no accents or symbols.
+If your browser cannot put an image on the clipboard, or refuses it, AsoBeast downloads the file instead and says so. The file is named `asobeast-rankings-<app>-<from>-<to>.png`, or `asobeast-position-history-<app>-<keyword>-<from>-<to>.png`, where `<from>` and `<to>` are the first and last UTC day the chart draws and `<app>` and `<keyword>` are lowercase words in their own script, with no accents on Latin letters and no symbols.
 
 Axis labels in the picture use your system's default font where the page uses Geist, because a picture cannot load the page's fonts. The caption keeps Geist.
+
+### Share a card
+
+A card is a picture made to be posted: a clean frame around one chart with a headline that says what it shows. **Share** sits beside **Download PNG** on the rankings view, above the visibility chart on the overview, and beside the copy icon in a keyword's position history, including the one in the keyword sheet. It opens a dialog with a live preview of the card.
+
+The card is a panel on a coloured backdrop. The panel holds your app's icon, name and store, a headline worked out from the chart, and the chart itself with the first and last UTC day under it. The strip below the panel reads "Tracked with AsoBeast" with the asobeast.com address, on every card and every plan. Two switches turn the change and the app off. An app without an icon gets a plain tile in its place.
+
+Each chart writes its own headline:
+
+- The rankings card averages the keywords shown that ranked on every checked day of the range and says how many it averaged, so a keyword that drops out of the results on one day never moves the average by itself. Its line is that daily average.
+- The keyword card names the keyword and where it came from, such as "Rank for “geography quiz” #3, up from #18". A keyword that dropped out of the results reads `>200` with the rank it fell from. The keyword name appears only on this card.
+- The visibility card gives the score on the last captured day and its change in percent.
+
+The change sits in a green pill for a climb, a red one for a fall and a grey one for no change, followed by the time it took. That time runs from the first to the last checked day, so "in 29 days" counts the days the chart saw, not the range you picked.
+
+The chart scale fits the values drawn, with a margin above and below, and never spans fewer than 3 places or 8 visibility points, so a small move does not fill the card. The gridlines carry their values, and the first and last values are labelled. A day without a check is a dotted join, and a day the app was not ranked leaves a gap.
+
+Pick a size, landscape 16:9 at 1200 by 675 pixels, square at 1080 by 1080, or portrait 4:5 at 1080 by 1350, and a theme: Paper, Night, Dusk or Sunrise. The card keeps its own colours whatever theme the page is in. Your choices are remembered in this browser. **Copy alt text** copies the headline as one sentence, for a post that asks you to describe the image.
+
+Like the image buttons, a card needs at least four checked days, so **Share** appears once the chart draws a line. A keyword card also needs one of those days to rank, so a keyword that was never found has no **Share**. **Copy image** and **Download PNG** work as they do for the chart picture: when the browser cannot put an image on the clipboard, the card is downloaded instead. The file is named `asobeast-rankings-card-<app>-<from>-<to>-<size>.png`, with `position-card` and the keyword, or `visibility-card`, for the other two.
 
 ## Search results
 
@@ -78,6 +127,23 @@ Each row shows the position and, under it, how the app moved since the earlier c
 
 Your own app carries a **You** badge and a tinted row, and an app you track as a competitor carries a **Competitor** badge.
 
+Under the title, a **Keyword in** line says where the app puts the keyword: **Title**, **Subtitle**, **Title and subtitle**, **Split across title and subtitle** when some of its words sit in each, or **Neither**. A field holds the keyword when it holds every word of it, in any order, exactly as written; a word that matches only when accents are ignored does not count. On Google Play the second field is the short description, so the line reads **Title**, **Short description**, **Title and short description**, **Split across title and short description** or **Neither**.
+
+The store's search results carry no subtitles, so AsoBeast shows and judges a subtitle only for your own apps and your competitors, from the newest listing it captured for that app in that country by the end of the shown day. Their subtitle sits under the title with the keyword's words underlined. Any other app is judged on its title alone, and when its title lacks the keyword the line reads **Not in the title**, subtitle not known.
+
+Google Play has no subtitle; its second indexed field is the short description, the line of up to 80 characters under the title on the product page. Its search results do not carry it, so AsoBeast reads it from two places and shows it under the title with the keyword's words underlined.
+
+- **Your apps and your competitors** use the listing AsoBeast captures in the keyword's country, the newest one by the end of the shown day.
+- **Any other app**, and one you follow whose listing in that country was not captured by then, uses the product page a keyword score or a keyword inspection read. Each weekly score of a Google Play keyword reads the pages of its top 10, and AsoBeast keeps their short descriptions per country, so one page read serves every keyword the app ranks for there. The line ends with the day the page was read and is used for 16 days, that day included.
+
+An app with neither reads **Not in the title**, short description not known, and never counts as **Neither** or as an outlier. An empty short description in a captured listing counts as not known.
+
+### Outliers
+
+An **Outlier** badge marks a competitor in the top 10 whose title and subtitle both lack the keyword. It may still hold the keyword in its keyword field, which the store keeps private, or in another language the store reads in that country. Your own app never gets the badge, because its keyword field is yours to check on the metadata page.
+
+On Google Play the badge marks a competitor in the top 10 whose title and short description both lack the keyword, whichever of the two places the short description came from. It may still hold the keyword in its long description, which Google Play also reads and its search results do not show.
+
 ### The summary
 
 Three figures sit above the list.
@@ -85,7 +151,7 @@ Three figures sit above the list.
 | Figure | What it says |
 | --- | --- |
 | Your position | Your place in the list, as a link that jumps to your row. When you rank below the stored list it shows your checked position, and when the check did not find you it says so with the check's depth |
-| Titles with it | How many of the top 10 titles hold the whole keyword, its words in order |
+| Keyword in | How many of the top 10 hold every word of the keyword in their title, in any order, and, when AsoBeast knows at least two of their subtitles or short descriptions, how many of those hold it in the subtitle. On Google Play the second figure counts short descriptions the same way |
 | Top 10 ratings | The median rating count of the top 10, or the average rating on Google Play |
 
 ### Depth and retention

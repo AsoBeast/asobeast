@@ -10,9 +10,11 @@ import { StoreAppNotFoundError } from '../store-providers/errors';
 import type { StoreProviderRegistry } from '../store-providers/store-provider.registry';
 import type { ListingAlerts } from './listing-alerts.service';
 import { ListingCaptureService } from './listing-capture.service';
+import { LocalizedCaptureSettlement } from './localized-capture-settlement';
 import type { LocalizationDetection } from './localization-detection.service';
 import type { LocalizedListingCapture } from './localized-listing-capture.service';
 import type { MarketLocalizationRecorder } from './market-localization-recorder';
+import type { DefaultLocalizationRecorder } from './default-localization-recorder';
 import type { StoreReportQueue } from '../store-connect/store-report-queue';
 
 const APP = {
@@ -21,6 +23,7 @@ const APP = {
   store: Store.APP_STORE,
   storeAppId: '1234567890',
   country: 'us',
+  defaultLocalization: null,
   iconUrl: null,
   isCompetitor: false,
   unlistedMarkets: [] as string[],
@@ -56,6 +59,7 @@ const REORDERED = {
 const captured = (changes: unknown[]) => ({
   changes,
   listings: [],
+  failed: [],
   complete: true,
 });
 
@@ -94,6 +98,7 @@ const build = (overrides: {
   baseline?: typeof SNAPSHOT | null;
   detect?: jest.Mock;
   recordDefault?: jest.Mock;
+  recordHomeDefault?: jest.Mock;
   raw?: Record<string, unknown>;
   getApp?: jest.Mock;
   fieldSyncRow?: unknown;
@@ -167,22 +172,31 @@ const build = (overrides: {
     jest.fn().mockResolvedValue({ queued: 0, candidates: [] });
   const recordDefault =
     overrides.recordDefault ?? jest.fn().mockResolvedValue(undefined);
+  const recordHomeDefault =
+    overrides.recordHomeDefault ?? jest.fn().mockResolvedValue(null);
   const storeReports = { enqueue: jest.fn().mockResolvedValue({}) };
   const recordRatingDrop = jest.fn().mockResolvedValue(undefined);
   const recordLoss = jest.fn().mockResolvedValue(undefined);
+  const recordShelf = jest.fn().mockResolvedValue(null);
+  const settlement = new LocalizedCaptureSettlement(
+    prisma,
+    keywords,
+    { record: recordDefault } as unknown as MarketLocalizationRecorder,
+    { record: recordHomeDefault } as unknown as DefaultLocalizationRecorder,
+    storeReports as unknown as StoreReportQueue,
+  );
   const service = new ListingCaptureService(
     prisma,
     registry,
     egress,
-    keywords,
     changes,
     screenshots,
     { request } as unknown as ScreenshotQueue,
     { capture } as unknown as LocalizedListingCapture,
     { request: detect } as unknown as LocalizationDetection,
-    { record: recordDefault } as unknown as MarketLocalizationRecorder,
-    storeReports as unknown as StoreReportQueue,
+    settlement,
     { recordRatingDrop, recordLoss } as unknown as ListingAlerts,
+    { record: recordShelf },
   );
   return {
     service,
@@ -191,9 +205,11 @@ const build = (overrides: {
     capture,
     detect,
     recordDefault,
+    recordHomeDefault,
     storeReports,
     recordRatingDrop,
     recordLoss,
+    recordShelf,
     tx,
     updateMany,
     withTransaction,
@@ -222,6 +238,42 @@ describe('ListingCaptureService.refresh', () => {
     await service.refresh(APP.id);
 
     expect(storeReports.enqueue).toHaveBeenCalledWith('ws_1', Store.APP_STORE);
+  });
+
+  it('enqueues the store sync once when the home capture changes the home localization of a following app', async () => {
+    const { service, storeReports } = build({
+      recordHomeDefault: jest.fn().mockResolvedValue('en-US'),
+      recordRefresh: jest
+        .fn()
+        .mockResolvedValue([{ field: 'version', before: '1.0', after: '2.0' }]),
+      fieldSyncRow: { syncedAt: new Date() },
+    });
+
+    await service.refresh(APP.id);
+
+    expect(storeReports.enqueue).toHaveBeenCalledTimes(1);
+    expect(storeReports.enqueue).toHaveBeenCalledWith('ws_1', Store.APP_STORE);
+  });
+
+  it('enqueues the store sync when only the home localization changed', async () => {
+    const { service, storeReports } = build({
+      recordHomeDefault: jest.fn().mockResolvedValue('en-US'),
+      fieldSyncRow: { syncedAt: new Date() },
+    });
+
+    await service.refresh(APP.id);
+
+    expect(storeReports.enqueue).toHaveBeenCalledWith('ws_1', Store.APP_STORE);
+  });
+
+  it('enqueues nothing when the home localization changed for an app without an import mark', async () => {
+    const { service, storeReports } = build({
+      recordHomeDefault: jest.fn().mockResolvedValue('en-US'),
+    });
+
+    await service.refresh(APP.id);
+
+    expect(storeReports.enqueue).not.toHaveBeenCalled();
   });
 
   it('enqueues nothing for a home capture without an import mark', async () => {
@@ -864,7 +916,12 @@ describe('ListingCaptureService localization detection', () => {
 describe('ListingCaptureService market default localization', () => {
   it('records the default localization of a market after the localized captures', async () => {
     const order: string[] = [];
-    const read = { changes: [], listings: [SNAPSHOT], complete: true };
+    const read = {
+      changes: [],
+      listings: [SNAPSHOT],
+      failed: [],
+      complete: true,
+    };
     const { service, capture, recordDefault } = build({
       recordDefault: jest.fn(() => {
         order.push('default');
@@ -893,6 +950,42 @@ describe('ListingCaptureService market default localization', () => {
     await service.refreshListing(APP.id, 'de');
 
     expect(recordDefault).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ListingCaptureService home default localization', () => {
+  it('records the default localization after the localized capture', async () => {
+    const order: string[] = [];
+    const read = {
+      changes: [],
+      listings: [],
+      probes: [{ localization: 'pl', echoed: true }],
+      failed: [],
+      complete: true,
+    };
+    const { service, capture, recordDefault, recordHomeDefault } = build({
+      recordDefault: jest.fn(() => {
+        order.push('market');
+        return Promise.resolve();
+      }),
+      recordHomeDefault: jest.fn(() => {
+        order.push('home');
+        return Promise.resolve();
+      }),
+    });
+    capture.mockResolvedValue(read);
+
+    await service.refreshListing(APP.id);
+
+    expect(order).toEqual(['market', 'home']);
+    expect(recordDefault).toHaveBeenCalledTimes(1);
+    expect(recordHomeDefault).toHaveBeenCalledTimes(1);
+    expect(recordHomeDefault).toHaveBeenCalledWith(
+      expect.objectContaining({ id: APP.id }),
+      APP.country,
+      { ...SNAPSHOT, subtitleUnavailable: false },
+      read,
+    );
   });
 });
 
@@ -1059,6 +1152,69 @@ describe('ListingCaptureService rating drop timing', () => {
         iconUrl: APP.iconUrl,
       },
       SNAPSHOT.capturedAt,
+    );
+  });
+});
+
+describe('ListingCaptureService shelf entries', () => {
+  it('records the shelf of a home capture inside the transaction', async () => {
+    const { service, recordShelf, tx, withTransaction } = build({});
+    let settled = false;
+    withTransaction.mockImplementation(
+      async (work: (client: typeof tx) => unknown) => {
+        const created = await work(tx);
+        settled = true;
+        return created;
+      },
+    );
+    recordShelf.mockImplementation(() => {
+      expect(settled).toBe(false);
+      return Promise.resolve(3);
+    });
+
+    await service.refreshListing(APP.id);
+
+    expect(recordShelf).toHaveBeenCalledTimes(1);
+    expect(recordShelf).toHaveBeenCalledWith(
+      tx,
+      {
+        store: Store.APP_STORE,
+        storeAppId: APP.storeAppId,
+        country: APP.country,
+      },
+      SNAPSHOT.capturedAt,
+      undefined,
+    );
+    expect(tx.appSnapshot.create.mock.invocationCallOrder[0]).toBeLessThan(
+      recordShelf.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('records no shelf for a market capture', async () => {
+    const { service, recordShelf } = build({});
+
+    await service.refreshListing(APP.id, 'de');
+
+    expect(recordShelf).not.toHaveBeenCalled();
+  });
+
+  it('passes a google play capture to the shelf recorder', async () => {
+    const { service, recordShelf, tx } = build({
+      app: { ...APP, store: Store.GOOGLE_PLAY },
+    });
+
+    await service.refreshListing(APP.id);
+
+    expect(recordShelf).toHaveBeenCalledTimes(1);
+    expect(recordShelf).toHaveBeenCalledWith(
+      tx,
+      {
+        store: Store.GOOGLE_PLAY,
+        storeAppId: APP.storeAppId,
+        country: APP.country,
+      },
+      SNAPSHOT.capturedAt,
+      undefined,
     );
   });
 });

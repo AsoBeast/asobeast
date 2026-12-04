@@ -36,7 +36,7 @@ import { ChangeImpactSkeleton } from "./skeletons";
 import { useChangeWindow, useImpactCountry } from "./use-change-view";
 
 const REGION_NAME = "How rankings moved after each change";
-const COLUMNS = "@3xl/impact:grid-cols-[minmax(11rem,0.9fr)_3fr]";
+const COLUMNS = "@3xl/impact:grid-cols-[11rem_minmax(0,1fr)]";
 const WINDOWS =
   "grid grid-cols-1 pb-2 @3xl/impact:grid-cols-3 @3xl/impact:pb-0";
 

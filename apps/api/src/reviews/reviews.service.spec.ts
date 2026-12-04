@@ -12,13 +12,15 @@ import { ImplausibleResultError } from '../store-providers/errors';
 import { StoreProviderRegistry } from '../store-providers/store-provider.registry';
 import { ReviewResult } from '../store-providers/types';
 import { EMPTY_ANSWER_RETRIES } from '../store-providers/result-plausibility';
+import { googlePlayReviewLanguages } from '../store-providers/play-review-languages';
 import { WITH_POSTER } from './review-reply.mapper';
 import { ReviewInserts } from './review-inserts';
+import { ReviewAlerts } from './review-alerts';
 import {
   NO_SPIKE_THEMES,
   type ReviewSpikeAlerts,
 } from './review-spike-alerts.service';
-import { ReviewsService } from './reviews.service';
+import { NEW_LANGUAGE_REVIEW_PAGES, ReviewsService } from './reviews.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
@@ -42,21 +44,39 @@ const buildDeps = (options: {
   store?: Store;
   stored?: Record<string, { repliedAt: Date | null; replyText: string | null }>;
   listens?: boolean;
+  country?: string;
+  reviewLanguages?: string[];
+  answers?: (languages: readonly string[]) => ReviewResult[];
 }) => {
   const storedReviewedAt =
     options.storedReviewedAt === undefined
       ? daysAgo(1)
       : options.storedReviewedAt;
-  const reviews = jest.fn().mockResolvedValue([]);
+  const answers = options.answers;
+  const reviews = jest.fn<
+    Promise<ReviewResult[]>,
+    [string, string, number, languages?: readonly string[]]
+  >(
+    answers
+      ? (
+          _id,
+          country,
+          _pages,
+          languages = googlePlayReviewLanguages(country),
+        ) => Promise.resolve(answers(languages))
+      : () => Promise.resolve([]),
+  );
   options.pages.forEach((page) => reviews.mockResolvedValueOnce(page));
+  const created: string[] = [];
   const createManyAndReturn = jest
     .fn<
       Promise<{ reviewId: unknown }[]>,
       [{ data: Record<string, unknown>[] }]
     >()
-    .mockImplementation(({ data }) =>
-      Promise.resolve(data.map(({ reviewId }) => ({ reviewId }))),
-    );
+    .mockImplementation(({ data }) => {
+      created.push(...data.map(({ reviewId }) => String(reviewId)));
+      return Promise.resolve(data.map(({ reviewId }) => ({ reviewId })));
+    });
   const updateMany = jest
     .fn<
       Promise<{ count: number }>,
@@ -70,16 +90,20 @@ const buildDeps = (options: {
         name: 'Mine',
         store: options.store ?? Store.APP_STORE,
         storeAppId: '123',
-        country: 'us',
+        country: options.country ?? 'us',
+        reviewLanguages: options.reviewLanguages ?? [],
       }),
+      update: jest.fn().mockResolvedValue({}),
     },
     review: {
-      findMany: jest.fn().mockResolvedValue(
-        options.existing.map((reviewId) => ({
-          reviewId,
-          repliedAt: options.stored?.[reviewId]?.repliedAt ?? null,
-          replyText: options.stored?.[reviewId]?.replyText ?? null,
-        })),
+      findMany: jest.fn(() =>
+        Promise.resolve(
+          [...options.existing, ...created].map((reviewId) => ({
+            reviewId,
+            repliedAt: options.stored?.[reviewId]?.repliedAt ?? null,
+            replyText: options.stored?.[reviewId]?.replyText ?? null,
+          })),
+        ),
       ),
       findFirst: jest.fn((args: { where: { reviewedAt?: unknown } }) => {
         if (!options.storedAlready) return Promise.resolve(null);
@@ -114,8 +138,10 @@ const buildDeps = (options: {
   const service = new ReviewsService(
     client,
     registry as unknown as StoreProviderRegistry,
-    config as unknown as ConfigService<Env, true>,
-    alerts as unknown as AlertsDispatcher,
+    new ReviewAlerts(
+      config as unknown as ConfigService<Env, true>,
+      alerts as unknown as AlertsDispatcher,
+    ),
     new ReviewInserts(client, {
       themesFor,
       record,
@@ -132,20 +158,20 @@ const buildDeps = (options: {
     record,
     tx,
     findApp: prisma.app.findFirst,
+    updateApp: prisma.app.update,
   };
 };
 
 describe('ReviewsService.syncReviews', () => {
-  it('fetches every requested page in order', async () => {
+  it('asks the provider once for every requested page', async () => {
     const { service, reviews } = buildDeps({
-      pages: [[makeReview('a')], [makeReview('b')]],
+      pages: [[makeReview('a'), makeReview('b')]],
       existing: [],
     });
 
     await service.syncReviews({ appId: 'app1', pages: 2, backfill: true });
 
-    expect(reviews).toHaveBeenNthCalledWith(1, '123', 'us', 1);
-    expect(reviews).toHaveBeenNthCalledWith(2, '123', 'us', 2);
+    expect(reviews.mock.calls).toEqual([['123', 'us', 2, []]]);
   });
 
   it('inserts and returns only reviews not already stored', async () => {
@@ -184,7 +210,7 @@ describe('ReviewsService.syncReviews', () => {
 
   it('deduplicates the same review across pages', async () => {
     const { service, createManyAndReturn } = buildDeps({
-      pages: [[makeReview('a')], [makeReview('a'), makeReview('c')]],
+      pages: [[makeReview('a'), makeReview('a'), makeReview('c')]],
       existing: [],
     });
 
@@ -366,8 +392,10 @@ describe('ReviewsService.syncReviews', () => {
     const service = new ReviewsService(
       prisma as unknown as PrismaService,
       registry as unknown as StoreProviderRegistry,
-      { get: jest.fn() } as unknown as ConfigService<Env, true>,
-      { dispatch: jest.fn() } as unknown as AlertsDispatcher,
+      new ReviewAlerts(
+        { get: jest.fn() } as unknown as ConfigService<Env, true>,
+        { dispatch: jest.fn() } as unknown as AlertsDispatcher,
+      ),
       new ReviewInserts(
         prisma as unknown as PrismaService,
         {} as ReviewSpikeAlerts,
@@ -407,7 +435,7 @@ describe('ReviewsService silent block detection', () => {
     });
 
     expect(reviews).toHaveBeenCalledTimes(1 + EMPTY_ANSWER_RETRIES.APP_STORE);
-    expect(reviews).toHaveBeenLastCalledWith('123', 'us', 1);
+    expect(reviews).toHaveBeenLastCalledWith('123', 'us', 1, []);
     expect(createManyAndReturn).not.toHaveBeenCalled();
   });
 
@@ -475,9 +503,9 @@ describe('ReviewsService silent block detection', () => {
     expect(reviews).toHaveBeenCalledTimes(3);
   });
 
-  it('asks each empty backfill page again before accepting it', async () => {
+  it('asks an empty backfill again as a whole before accepting it', async () => {
     const { service, reviews } = buildDeps({
-      pages: [[], [makeReview('a')], [makeReview('b')], [], [], [], []],
+      pages: [[], [makeReview('a'), makeReview('b')]],
       existing: [],
       storedAlready: false,
     });
@@ -487,9 +515,10 @@ describe('ReviewsService silent block detection', () => {
     );
 
     expect(inserted.map((review) => review.reviewId)).toEqual(['a', 'b']);
-    expect(reviews.mock.calls).toEqual(
-      [1, 1, 2, 3, 3, 3, 3].map((page) => ['123', 'us', page]),
-    );
+    expect(reviews.mock.calls).toEqual([
+      ['123', 'us', 3, []],
+      ['123', 'us', 3, []],
+    ]);
   });
 
   it('refuses an expected empty google play feed at once, as a soft block', async () => {
@@ -849,8 +878,7 @@ describe('ReviewsService.list', () => {
     const service = new ReviewsService(
       prisma as unknown as PrismaService,
       {} as StoreProviderRegistry,
-      {} as ConfigService<Env, true>,
-      {} as AlertsDispatcher,
+      new ReviewAlerts({} as ConfigService<Env, true>, {} as AlertsDispatcher),
       new ReviewInserts(
         prisma as unknown as PrismaService,
         {} as ReviewSpikeAlerts,
@@ -968,5 +996,193 @@ describe('ReviewsService review spikes', () => {
     expect(record.mock.invocationCallOrder[0]).toBeLessThan(
       dispatch.mock.invocationCallOrder[0],
     );
+  });
+});
+
+describe('ReviewsService a review language new to the app', () => {
+  const titled = (reviewId: string, score: number): ReviewResult => ({
+    ...makeReview(reviewId, score),
+    title: reviewId,
+  });
+  const BY_LANGUAGE: Record<string, ReviewResult[]> = {
+    en: [titled('en-old', 1), titled('en-new', 1)],
+    nl: [titled('nl-1', 1), titled('nl-2', 5)],
+    fr: [titled('fr-1', 1)],
+  };
+  const answers = (languages: readonly string[]) =>
+    languages.flatMap((language) => BY_LANGUAGE[language] ?? []);
+  const belgianPlayApp = (
+    reviewLanguages: string[] = [],
+    answer: (languages: readonly string[]) => ReviewResult[] = answers,
+  ) =>
+    buildDeps({
+      store: Store.GOOGLE_PLAY,
+      country: 'be',
+      pages: [],
+      existing: ['en-old'],
+      storedAlready: true,
+      listens: true,
+      reviewLanguages,
+      answers: answer,
+    });
+  const reviewIds = (alerts: AlertPayload[]) =>
+    alerts.map(
+      (alert) =>
+        (alert as ReviewNewPayload | ReviewNegativePayload).review.title,
+    );
+
+  it('reads the new languages silently after the daily sync of the known ones', async () => {
+    const { service, reviews, dispatch, themesFor, record, updateApp } =
+      belgianPlayApp();
+
+    const inserted = await service.syncReviews({
+      appId: 'app1',
+      pages: 1,
+      backfill: false,
+    });
+
+    expect(reviews.mock.calls).toEqual([
+      ['123', 'be', 1, ['en']],
+      ['123', 'be', NEW_LANGUAGE_REVIEW_PAGES, ['nl']],
+      ['123', 'be', NEW_LANGUAGE_REVIEW_PAGES, ['fr']],
+    ]);
+    expect(inserted.map((review) => review.reviewId)).toEqual(['en-new']);
+    expect(
+      new Set(reviewIds(dispatch.mock.calls.map(([alert]) => alert))),
+    ).toEqual(new Set(['en-new']));
+    expect(themesFor).toHaveBeenCalledTimes(1);
+    expect((themesFor.mock.calls[0] as unknown[])[1] as ReviewResult[]).toEqual(
+      [titled('en-new', 1)],
+    );
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(updateApp).toHaveBeenCalledWith({
+      where: { id: 'app1' },
+      data: { reviewLanguages: ['en', 'nl', 'fr'] },
+    });
+  });
+
+  it('reads no new language and records nothing when the daily sync fails', async () => {
+    const { service, reviews, updateApp } = belgianPlayApp();
+    reviews.mockImplementation((_id, _country, pages, languages = []) =>
+      pages === 1
+        ? Promise.reject(new Error('store unreachable'))
+        : Promise.resolve(answers(languages)),
+    );
+
+    await expect(
+      service.syncReviews({ appId: 'app1', pages: 1, backfill: false }),
+    ).rejects.toThrow('store unreachable');
+
+    expect(reviews).toHaveBeenCalledTimes(1);
+    expect(updateApp).not.toHaveBeenCalled();
+  });
+
+  it('keeps a new language unsynced while its silent read finds no review', async () => {
+    const { service, reviews, dispatch, updateApp } = belgianPlayApp(
+      [],
+      (languages) =>
+        languages.length === 1 && languages[0] === 'fr'
+          ? []
+          : answers(languages),
+    );
+
+    await service.syncReviews({ appId: 'app1', pages: 1, backfill: false });
+
+    expect(reviews.mock.calls[0]).toEqual(['123', 'be', 1, ['en']]);
+    expect(updateApp).toHaveBeenCalledTimes(1);
+    expect(updateApp).toHaveBeenCalledWith({
+      where: { id: 'app1' },
+      data: { reviewLanguages: ['en', 'nl'] },
+    });
+    expect(
+      new Set(reviewIds(dispatch.mock.calls.map(([alert]) => alert))),
+    ).toEqual(new Set(['en-new']));
+  });
+
+  it('alerts as usual once every language was synced', async () => {
+    const { service, reviews, dispatch, updateApp } = belgianPlayApp([
+      'en',
+      'nl',
+      'fr',
+    ]);
+
+    await service.syncReviews({ appId: 'app1', pages: 1, backfill: false });
+
+    expect(reviews.mock.calls).toEqual([['123', 'be', 1, ['en', 'nl', 'fr']]]);
+    expect(
+      new Set(reviewIds(dispatch.mock.calls.map(([alert]) => alert))),
+    ).toEqual(new Set(['en-new', 'nl-1', 'nl-2', 'fr-1']));
+    expect(updateApp).not.toHaveBeenCalled();
+  });
+
+  it('reads only the language the app has not synced yet', async () => {
+    const { service, reviews } = belgianPlayApp(['en', 'nl']);
+
+    await service.syncReviews({ appId: 'app1', pages: 1, backfill: false });
+
+    expect(reviews.mock.calls).toEqual([
+      ['123', 'be', 1, ['en', 'nl']],
+      ['123', 'be', NEW_LANGUAGE_REVIEW_PAGES, ['fr']],
+    ]);
+  });
+
+  it('counts the first language of a storefront as synced for an app from before', async () => {
+    const { service, reviews } = buildDeps({
+      store: Store.GOOGLE_PLAY,
+      pages: [],
+      existing: [],
+      answers,
+    });
+
+    await service.syncReviews({ appId: 'app1', pages: 1, backfill: false });
+
+    expect(reviews.mock.calls).toEqual([['123', 'us', 1, ['en']]]);
+  });
+
+  it('never reads a new language for an app store app', async () => {
+    const { service, reviews, updateApp } = buildDeps({
+      store: Store.APP_STORE,
+      country: 'be',
+      pages: [[makeReview('a')]],
+      existing: [],
+    });
+
+    await service.syncReviews({ appId: 'app1', pages: 1, backfill: false });
+
+    expect(reviews.mock.calls).toEqual([['123', 'be', 1, []]]);
+    expect(updateApp).not.toHaveBeenCalled();
+  });
+
+  it('reads every language once in the backfill of an import and records them', async () => {
+    const { service, reviews, dispatch, updateApp } = belgianPlayApp();
+
+    await service.syncReviews({ appId: 'app1', pages: 3, backfill: true });
+
+    expect(reviews.mock.calls).toEqual([['123', 'be', 3, ['en', 'nl', 'fr']]]);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(updateApp).toHaveBeenCalledWith({
+      where: { id: 'app1' },
+      data: { reviewLanguages: ['en', 'nl', 'fr'] },
+    });
+  });
+
+  it('stores and alerts the known languages when a new language read fails', async () => {
+    const { service, reviews, dispatch, createManyAndReturn, updateApp } =
+      belgianPlayApp(['en']);
+    reviews.mockImplementation((_id, _country, _pages, languages = []) =>
+      languages.length === 1 && languages[0] === 'nl'
+        ? Promise.reject(new Error('store unreachable'))
+        : Promise.resolve(answers(languages)),
+    );
+
+    await expect(
+      service.syncReviews({ appId: 'app1', pages: 1, backfill: false }),
+    ).rejects.toThrow('store unreachable');
+
+    expect(createManyAndReturn).toHaveBeenCalled();
+    expect(
+      new Set(reviewIds(dispatch.mock.calls.map(([alert]) => alert))),
+    ).toEqual(new Set(['en-new']));
+    expect(updateApp).not.toHaveBeenCalled();
   });
 });

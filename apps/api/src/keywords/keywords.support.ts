@@ -3,14 +3,15 @@ import { Store } from '@prisma/client';
 import { Queue } from 'bullmq';
 import {
   countChars,
+  exceedsKeywordWords,
   KeywordImportReason,
+  MAX_KEYWORD_WORDS,
   normalizeText,
   TRACKED_KEYWORD_CHAR_LIMIT,
 } from '@asobeast/shared';
 import { QUEUES, queueNameForStore } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
 
-const MAX_KEYWORD_WORDS = 5;
 const RANKING_HISTORY_LIMIT = 60;
 
 export interface KeywordApp {
@@ -18,6 +19,7 @@ export interface KeywordApp {
   workspaceId: string;
   store: Store;
   country: string;
+  defaultLocalization: string | null;
   storeAppId: string;
 }
 
@@ -42,7 +44,7 @@ export function checkKeywordText(raw: string): KeywordTextCheck {
       message: `Keyword exceeds ${TRACKED_KEYWORD_CHAR_LIMIT} characters`,
     };
   }
-  if (text.split(' ').length > MAX_KEYWORD_WORDS) {
+  if (exceedsKeywordWords(text)) {
     return {
       ok: false,
       reason: 'tooManyWords',
@@ -65,6 +67,7 @@ const KEYWORD_APP_SELECT = {
   workspaceId: true,
   store: true,
   country: true,
+  defaultLocalization: true,
   storeAppId: true,
 } as const;
 
@@ -116,16 +119,15 @@ export async function ensureKeywordFieldApp(
   return requireAppStore(await ensureApp(prisma, appId));
 }
 
+export const COMPETITOR_HAS_NO_LOCALIZATIONS =
+  'A competitor app has no localizations or keyword fields; use its primary app';
+
 export async function ensureLocalizedFieldApp(
   prisma: PrismaService,
   appId: string,
 ): Promise<KeywordApp> {
   return requireAppStore(
-    await ensurePrimaryApp(
-      prisma,
-      appId,
-      'A competitor app has no localizations or keyword fields; use its primary app',
-    ),
+    await ensurePrimaryApp(prisma, appId, COMPETITOR_HAS_NO_LOCALIZATIONS),
   );
 }
 

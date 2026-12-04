@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Store } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { keepPlayShortDescriptions } from '../rankings/play-short-descriptions';
+import { utcToday } from '../rankings/rankings.support';
 import { outcomeOf } from '../store-providers/egress/proxy-health.service';
 import { StoreProviderRegistry } from '../store-providers/store-provider.registry';
 import {
@@ -95,6 +97,7 @@ export class StatsCollectorService {
       keyword.store === Store.GOOGLE_PLAY
         ? await this.enrichTop10(provider, results, keyword.country)
         : this.searchTopTen(results);
+    await this.keepShortDescriptions(keyword, topTen.details);
     const { reach, continuations, requests, suggestions } =
       await this.suggestSignals(provider, keyword);
     const suggestCompleted = reach.status !== 'unavailable';
@@ -159,6 +162,24 @@ export class StatsCollectorService {
     const suggestions =
       reach.status === 'unavailable' ? [] : await offered(lookup.ask, text);
     return { reach, continuations, requests: lookup.requests(), suggestions };
+  }
+
+  private async keepShortDescriptions(
+    { text, country }: KeywordTarget,
+    details: DetailCollection['details'],
+  ): Promise<void> {
+    try {
+      await keepPlayShortDescriptions(
+        this.prisma,
+        country,
+        details,
+        utcToday(),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `could not keep the short descriptions of "${text}" in ${country}: ${messageOf(error)}`,
+      );
+    }
   }
 
   private searchTopTen(results: SearchItem[]): DetailCollection {

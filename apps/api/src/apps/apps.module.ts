@@ -10,6 +10,8 @@ import { ScreenshotsModule } from '../screenshots/screenshots.module';
 import { StoreConnectModule } from '../store-connect/store-connect.module';
 import { StoreProvidersModule } from '../store-providers/store-providers.module';
 import { AppCaptureService } from './app-capture.service';
+import { AppFoldersController } from './app-folders.controller';
+import { AppFoldersService } from './app-folders.service';
 import { AppGroupsService } from './app-groups.service';
 import { AppSetupController } from './app-setup.controller';
 import { AppSetupService } from './app-setup.service';
@@ -22,11 +24,16 @@ import { ListingReadService } from './listing-read.service';
 import { LocalizationDetectionController } from './localization-detection.controller';
 import { LocalizationDetection } from './localization-detection.service';
 import { LocalizedListingCapture } from './localized-listing-capture.service';
+import { LocalizedCaptureSettlement } from './localized-capture-settlement';
+import { LocalizationBackfill } from './localization-backfill.service';
+import { LocalizationBackfillQueue } from './localization-backfill.queue';
 import { MarketLocalizationRecorder } from './market-localization-recorder';
+import { DefaultLocalizationRecorder } from './default-localization-recorder';
 import { MarketSeedController } from './market-seed.controller';
 import { MarketSeedService } from './market-seed.service';
 import { MarketSuggestionsController } from './market-suggestions.controller';
 import { MarketSuggestionsService } from './market-suggestions.service';
+import { ShelfRecorder } from './shelf-recorder';
 import { StoreSearchController } from './store-search.controller';
 import { StoreSearchService } from './store-search.service';
 import { SubtitleBackfill } from './subtitle-backfill.service';
@@ -50,6 +57,7 @@ import { SubtitleBackfill } from './subtitle-backfill.service';
   ],
   controllers: [
     AppsController,
+    AppFoldersController,
     AppSetupController,
     LocalizationDetectionController,
     MarketSeedController,
@@ -59,6 +67,7 @@ import { SubtitleBackfill } from './subtitle-backfill.service';
   providers: [
     AppsService,
     AppCaptureService,
+    AppFoldersService,
     AppGroupsService,
     AppSetupService,
     FirstRunScheduler,
@@ -67,7 +76,12 @@ import { SubtitleBackfill } from './subtitle-backfill.service';
     ListingReadService,
     LocalizationDetection,
     LocalizedListingCapture,
+    LocalizedCaptureSettlement,
+    LocalizationBackfill,
+    LocalizationBackfillQueue,
     MarketLocalizationRecorder,
+    DefaultLocalizationRecorder,
+    ShelfRecorder,
     MarketSeedService,
     MarketSuggestionsService,
     StoreSearchService,
@@ -76,6 +90,8 @@ import { SubtitleBackfill } from './subtitle-backfill.service';
   exports: [
     AppsService,
     AppCaptureService,
+    AppFoldersService,
+    LocalizationBackfill,
     LocalizationDetection,
     SubtitleBackfill,
   ],

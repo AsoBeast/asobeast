@@ -4,17 +4,25 @@ import {
   COVERAGE_PREVIEW_CHANGES,
   CoveragePreviewChange,
   CoveragePreviewKeyword,
+  CoveragePreviewTarget,
   CoverageVerdict,
   KEYWORD_BUCKETS,
   KeywordBucket,
   KeywordClass,
+  defaultLocalizationIn,
   keywordFieldLocalizations,
   parseKeywordField,
+  targetSlotRole,
 } from '@asobeast/shared';
+import { storedLocalization } from '../apps/listing';
 import { ListingTexts, LocalizedTexts } from '../apps/listing-texts';
-import { readsKeywordField } from '../keywords/localization-markets';
+import {
+  readsKeywordField,
+  storefrontReads,
+} from '../keywords/localization-markets';
 import {
   CoverageSources,
+  JudgedApp,
   judgeKeywordCoverage,
   KeywordCoverage,
 } from './keyword-coverage-judge';
@@ -39,10 +47,7 @@ export interface PreviewableKeyword {
   keywordClass?: KeywordClass;
 }
 
-interface DraftApp {
-  store: Store;
-  country: string;
-}
+type DraftApp = JudgedApp;
 
 const EMPTY_TEXTS: ListingTexts = {
   id: '',
@@ -73,11 +78,12 @@ const withLocalization = (
   captured: readonly LocalizedTexts[],
   localization: AppStoreLocalization,
   draft: ListingDraftTexts,
+  base: ListingTexts,
 ): LocalizedTexts[] => {
   const own = captured.find((entry) => entry.localization === localization);
   const drafted = {
     localization,
-    texts: mergeTexts(own?.texts ?? EMPTY_TEXTS, draft),
+    texts: mergeTexts(own?.texts ?? base, draft),
   };
   return own
     ? captured.map((entry) => (entry === own ? drafted : entry))
@@ -86,6 +92,7 @@ const withLocalization = (
 
 function withAppStoreDraft(
   sources: CoverageSources,
+  app: DraftApp,
   localization: AppStoreLocalization,
   draft: ListingDraftTexts,
 ): CoverageSources {
@@ -93,16 +100,18 @@ function withAppStoreDraft(
   const localized = new Map(sources.localized);
   const keywordFields = new Map(sources.keywordFields);
   for (const [country, listing] of sources.listings) {
-    const read = keywordFieldLocalizations(country);
-    if (read[0] === localization) {
+    if (defaultLocalizationIn(app, country) === localization) {
       listings.set(country, mergeTexts(listing, draft));
-    } else if (read.includes(localization)) {
+    } else if (keywordFieldLocalizations(country).includes(localization)) {
       localized.set(
         country,
         withLocalization(
           sources.localized.get(country) ?? [],
           localization,
           draft,
+          storedLocalization(app, country, localization) === null
+            ? listing
+            : EMPTY_TEXTS,
         ),
       );
     }
@@ -123,7 +132,7 @@ export function withDraft(
   draft: ListingDraftTexts,
 ): CoverageSources {
   if (target.store === Store.APP_STORE) {
-    return withAppStoreDraft(sources, target.localization, draft);
+    return withAppStoreDraft(sources, app, target.localization, draft);
   }
   const country = resolvedCountry(app, sources, target.country);
   const listing = sources.listings.get(country);
@@ -150,10 +159,12 @@ export function draftMarkets(
     if (target.store === Store.GOOGLE_PLAY) {
       if (listingCountry === drafted) judged.push(market);
     } else if (
-      keywordFieldLocalizations(listingCountry).includes(target.localization)
+      storefrontReads(app, listingCountry).some(
+        ({ localization }) => localization === target.localization,
+      )
     ) {
       judged.push(market);
-    } else if (readsKeywordField(market, target.localization)) {
+    } else if (readsKeywordField(app, market, target.localization)) {
       waiting.push(market);
     }
   }
@@ -210,6 +221,29 @@ export function previewKeywords(
     .sort(readingOrder);
 }
 
+export function previewTargets(
+  app: DraftApp,
+  slots: readonly string[],
+  judged: readonly string[],
+  { live, draft }: { live: CoverageSources; draft: CoverageSources },
+): CoveragePreviewTarget[] | undefined {
+  const [market] = judged;
+  if (market === undefined) return undefined;
+  return slots.flatMap((text, index) => {
+    if (text === '') return [];
+    const keyword = { text, country: market };
+    return [
+      {
+        position: index + 1,
+        role: targetSlotRole(index),
+        text,
+        live: verdictOf(judgeKeywordCoverage(app, keyword, live)),
+        draft: verdictOf(judgeKeywordCoverage(app, keyword, draft)),
+      },
+    ];
+  });
+}
+
 export const changeCounts = (
   keywords: readonly Pick<CoveragePreviewKeyword, 'change'>[],
 ): Record<CoveragePreviewChange, number> => {
@@ -233,7 +267,7 @@ export function draftedListing(
   const country = resolvedCountry(app, drafted, market);
   if (
     target.store === Store.GOOGLE_PLAY ||
-    keywordFieldLocalizations(country)[0] === target.localization
+    defaultLocalizationIn(app, country) === target.localization
   ) {
     return drafted.listings.get(country);
   }

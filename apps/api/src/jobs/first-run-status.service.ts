@@ -9,22 +9,15 @@ import {
   type FirstRunStatus,
 } from '@asobeast/shared';
 import { Queue } from 'bullmq';
-import { withTimeout } from '../common/async/with-timeout';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { nextDailyRun, nextWeeklyRun } from './daily-schedule';
 import { QUEUES, resolveSubtitleJobId } from './jobs.types';
+import { queuedJobPending } from './queued-job-pending';
 import { LATEST_HOME_LISTING } from '../apps/listing';
 
 const DAY_MS = 24 * 60 * 60_000;
 const REVIEW_BACKFILL_GRACE_MS = DAY_MS;
-const BACKFILL_PENDING = new Set<string>([
-  'waiting',
-  'delayed',
-  'prioritized',
-  'active',
-]);
-const BACKFILL_LOOKUP_TIMEOUT_MS = 1_000;
 const FIRST_RUN_WINDOW_MS = FIRST_RUN_HISTORY_DAYS * DAY_MS;
 
 interface ReadyRow {
@@ -73,7 +66,10 @@ export class FirstRunStatusService {
     const captures = await this.captures(appId);
     const scored = await this.scoredKeywords(appId);
     const reviewed = await this.prisma.review.count({ where: { appId } });
-    const subtitlePending = await this.subtitleBackfillPending(appId);
+    const subtitlePending = await queuedJobPending(
+      this.appStoreQueue,
+      resolveSubtitleJobId(appId),
+    );
 
     const snapshot = app.snapshots[0];
     const age = now.getTime() - app.createdAt.getTime();
@@ -147,18 +143,6 @@ export class FirstRunStatusService {
       WHERE t."appId" = ${appId} AND t."active" = true
     `;
     return row?.ready ?? 0;
-  }
-
-  private async subtitleBackfillPending(appId: string): Promise<boolean> {
-    const lookup = async () => {
-      const job = await this.appStoreQueue.getJob(resolveSubtitleJobId(appId));
-      return job !== undefined && BACKFILL_PENDING.has(await job.getState());
-    };
-    try {
-      return await withTimeout(lookup(), BACKFILL_LOOKUP_TIMEOUT_MS);
-    } catch {
-      return false;
-    }
   }
 }
 

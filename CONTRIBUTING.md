@@ -57,14 +57,14 @@ CI runs it against the Compose stack in `compose-smoke`. Before tagging a releas
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every pull request. The two end to end suites are sharded: the API suite runs as three `e2e shard N` jobs, each against its own database, and the browser suite as six jobs inside Playwright's container image: four `web-e2e app-N` jobs for the `app` project, one `web-e2e states` job for the `actions` chain, which shares mock state and runs serially, and one `web-e2e webkit` job. The `e2e` and `web-e2e` jobs are gates that need every shard and fail unless each one succeeded; they are the contexts `main` requires. Every job has a `timeout-minutes` set at about twice its expected duration, and ten minutes for the jobs that finish in one or two, so a stalled step fails the job instead of holding the pull request.
+`.github/workflows/ci.yml` runs on every pull request. The two end to end suites are sharded: the API suite runs as three `e2e shard N` jobs, each against its own database, and the browser suite as seven jobs inside Playwright's container image: five `web-e2e app-N` jobs for the `app` project, one `web-e2e states` job for the `actions` chain, which shares mock state and runs serially, and one `web-e2e webkit` job. The `e2e` and `web-e2e` jobs are gates that need every shard and fail unless each one succeeded; they are the contexts `main` requires. Every job has a `timeout-minutes` set at about twice its expected duration, and ten minutes for the jobs that finish in one or two, so a stalled step fails the job instead of holding the pull request.
 
 To run one shard the way CI does:
 
 | Command                                                     | Runs                                                                |
 | ----------------------------------------------------------- | ------------------------------------------------------------------- |
 | `pnpm --filter api test:e2e --shard=1/3`                    | the first third of the API suites                                   |
-| `pnpm --filter web test:e2e --project=app --shard=1/4`      | the first quarter of the `app` project                              |
+| `pnpm --filter web test:e2e --project=app --shard=1/5`      | the first fifth of the `app` project                                |
 | `pnpm --filter web test:e2e --project=actions-double-click` | the `actions` chain                                                 |
 | `pnpm --filter web test:e2e --project=webkit`               | the WebKit hydration sweep (needs `playwright install webkit` once) |
 
@@ -94,7 +94,7 @@ Every fix must include a test that fails before the correction and passes afterw
 
 ### Coverage floors
 
-`pnpm test:cov` measures coverage in `apps/api`, `apps/web`, `apps/mcp`, `packages/shared` and `packages/mcp-tools`, and fails when it drops below the floor a package configures; `apps/mcp` and `packages/mcp-tools` report without a floor. Treat those numbers as a ratchet rather than a target.
+`pnpm test:cov` measures coverage in `apps/api`, `apps/web`, `apps/mcp`, `packages/shared`, `packages/mcp-tools` and `packages/messages`, and fails when it drops below the floor a package configures; `apps/mcp`, `packages/mcp-tools` and `packages/messages` report without a floor. Treat those numbers as a ratchet rather than a target.
 
 - A floor is the coverage that was measured when it was set, minus a point of tolerance, and two points for branches. It is not an aspiration, and writing tests to reach a round number is not the goal.
 - Raising a floor belongs in the pull request that raised the coverage. Do it in the same change, or the next contributor inherits the old number and the gain is given back.

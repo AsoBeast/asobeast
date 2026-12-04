@@ -4,9 +4,13 @@ import type {
   SerpSnapshot,
   TrackedKeywordItem,
 } from "@asobeast/shared";
-import { serpSummary } from "./serp-summary";
+import { KEYWORD_IN_TIPS, serpSummary } from "./serp-summary";
 
-const VIEWER = { appId: "app-1", storeAppId: "123456789" };
+const VIEWER = {
+  appId: "app-1",
+  storeAppId: "123456789",
+  store: "APP_STORE",
+} as const;
 const NEWEST = "2026-10-31";
 const OLDER = "2026-10-30";
 
@@ -161,36 +165,134 @@ describe("serpSummary position", () => {
   });
 });
 
-describe("serpSummary titles", () => {
-  it("counts the top 10 titles that hold the whole keyword", () => {
-    const entries = listOf(12).map((row) => ({
-      ...row,
-      titleMatch:
-        row.position <= 7 || row.position > 10
-          ? ("phrase" as const)
-          : ("words" as const),
-    }));
+describe("serpSummary newer no apps", () => {
+  const LATER = "2026-11-02";
+  const yoursAt12 = () => {
+    const entries = listOf(20);
+    entries[11] = entry(12, { appId: "app-1" });
+    return entries;
+  };
+  const checked = (latestCheckedOn: string, latestResultCount: number) =>
+    keyword({
+      latestPosition: null,
+      latestDepth: 200,
+      latestResultCount,
+      latestCheckedOn,
+    });
 
-    expect(serpSummary(snapshot(entries), VIEWER).titles).toEqual({
-      withKeyword: 7,
+  it("names the day a newer check listed no apps", () => {
+    expect(
+      serpSummary(snapshot(yoursAt12()), VIEWER, checked(LATER, 0)).newerNoApps,
+    ).toBe(LATER);
+  });
+
+  it("says nothing when the newer check listed apps", () => {
+    expect(
+      serpSummary(snapshot(yoursAt12()), VIEWER, checked(LATER, 183))
+        .newerNoApps,
+    ).toBeNull();
+  });
+
+  it("says nothing when the shown day is the latest check", () => {
+    expect(
+      serpSummary(snapshot(yoursAt12()), VIEWER, checked(NEWEST, 0))
+        .newerNoApps,
+    ).toBeNull();
+  });
+
+  it("says nothing on an older day the viewer picked", () => {
+    expect(
+      serpSummary(snapshot(yoursAt12(), OLDER), VIEWER, checked(LATER, 0))
+        .newerNoApps,
+    ).toBeNull();
+  });
+
+  it("says nothing without a captured day or a keyword", () => {
+    expect(
+      serpSummary(
+        { ...snapshot([]), date: null, dates: [] },
+        VIEWER,
+        checked(LATER, 0),
+      ).newerNoApps,
+    ).toBeNull();
+    expect(serpSummary(snapshot(yoursAt12()), VIEWER).newerNoApps).toBeNull();
+  });
+});
+
+describe("serpSummary placements", () => {
+  it("counts where the top 10 put the keyword", () => {
+    const placements = [
+      "title",
+      "both",
+      "subtitle",
+      "split",
+      "none",
+      undefined,
+      "title",
+      undefined,
+      "title",
+      "none",
+      "title",
+    ] as const;
+    const entries = placements.map((placement, index) =>
+      entry(index + 1, {
+        titleMatch: "none",
+        ...(placement ? { placement } : {}),
+        ...(index < 5 ? { subtitle: index === 4 ? null : "Subtitle" } : {}),
+      }),
+    );
+
+    expect(serpSummary(snapshot(entries), VIEWER).placements).toEqual({
+      inTitle: 4,
       of: 10,
+      inSecond: 2,
+      secondKnown: 5,
     });
   });
 
-  it("counts over the entries a short list holds", () => {
-    const entries = listOf(6).map((row) => ({
+  it("counts the short descriptions on Google Play", () => {
+    const listed = { shortDescription: "Plan your day" };
+    const overlays: Partial<SerpEntryItem>[] = [
+      { placement: "title" },
+      { placement: "title" },
+      { placement: "subtitle", ...listed },
+      { placement: "both", ...listed },
+      { placement: "none", ...listed },
+      {},
+    ];
+    const entries = overlays.map((over, index) =>
+      entry(index + 1, { titleMatch: "none", ...over }),
+    );
+
+    expect(
+      serpSummary(snapshot(entries), { ...VIEWER, store: "GOOGLE_PLAY" })
+        .placements,
+    ).toEqual({ inTitle: 3, of: 6, inSecond: 2, secondKnown: 3 });
+  });
+
+  it("does not count the other store's field", () => {
+    const appStore = listOf(3).map((row) => ({
       ...row,
-      titleMatch: "partial" as const,
+      titleMatch: "none" as const,
+      shortDescription: "Plan your day",
+    }));
+    const play = listOf(3).map((row) => ({
+      ...row,
+      titleMatch: "none" as const,
+      subtitle: "Plan your day",
     }));
 
-    expect(serpSummary(snapshot(entries), VIEWER).titles).toEqual({
-      withKeyword: 0,
-      of: 6,
-    });
+    expect(
+      serpSummary(snapshot(appStore), VIEWER).placements?.secondKnown,
+    ).toBe(0);
+    expect(
+      serpSummary(snapshot(play), { ...VIEWER, store: "GOOGLE_PLAY" })
+        .placements?.secondKnown,
+    ).toBe(0);
   });
 
-  it("reports nothing when no title was judged", () => {
-    expect(serpSummary(snapshot(listOf(10)), VIEWER).titles).toBeNull();
+  it("reports nothing when no entry was judged", () => {
+    expect(serpSummary(snapshot(listOf(10)), VIEWER).placements).toBeNull();
   });
 });
 
@@ -240,5 +342,21 @@ describe("serpSummary ratings", () => {
     expect(serpSummary(snapshot(listOf(3)), VIEWER).ratings).toEqual({
       kind: "none",
     });
+  });
+});
+
+describe("KEYWORD_IN_TIPS", () => {
+  it("names both sources of Google Play short descriptions", () => {
+    expect(KEYWORD_IN_TIPS.GOOGLE_PLAY).toContain("captured listings");
+    expect(KEYWORD_IN_TIPS.GOOGLE_PLAY).toContain("the last 16 days");
+    expect(KEYWORD_IN_TIPS.GOOGLE_PLAY).not.toContain(
+      "only for your apps and competitors",
+    );
+  });
+
+  it("says subtitles come only from your captured listings", () => {
+    expect(KEYWORD_IN_TIPS.APP_STORE).toContain(
+      "AsoBeast knows subtitles only for your apps and competitors, from their captured listings",
+    );
   });
 });

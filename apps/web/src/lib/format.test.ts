@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   formatCategoryPosition,
   formatCompact,
@@ -289,6 +289,24 @@ describe("formatList", () => {
     expect(formatList(["title"])).toBe("title");
     expect(formatList(["title", "subtitle"])).toBe("title and subtitle");
     expect(formatList(["a", "b", "c"])).toBe("a, b, and c");
+    expect(formatList([])).toBe("");
+  });
+});
+describe("formatList whatever the engine", () => {
+  it("joins a list the same way whatever the engine's list formatter does", async () => {
+    const isolated = vi
+      .spyOn(Intl.ListFormat.prototype, "format")
+      .mockImplementation((values: Iterable<string>) =>
+        Array.from(values, (value) => `\u2068${value}\u2069`).join(", "),
+      );
+    vi.resetModules();
+    const fresh = await import("./format");
+
+    const joined = fresh.formatList(["a", "كلمة", "b"]);
+
+    isolated.mockRestore();
+    expect(joined).toBe("a, كلمة, and b");
+    expect(joined).not.toMatch(/[\u2066-\u2069]/u);
   });
 });
 

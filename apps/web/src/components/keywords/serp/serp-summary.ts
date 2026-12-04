@@ -2,10 +2,13 @@ import {
   listsNoApps,
   SERP_DEPTH,
   type SerpEntryItem,
+  type SerpKeywordPlacement,
   type SerpSnapshot,
+  type Store,
   type TrackedKeywordItem,
 } from "@asobeast/shared";
 import type { Moved } from "@/components/movement/movement-text";
+import { secondTextOf } from "./listing-line";
 import { serpRole, type SerpViewer } from "./serp-csv";
 
 export type PositionSummary =
@@ -15,9 +18,11 @@ export type PositionSummary =
   | { kind: "noApps" }
   | { kind: "absent" };
 
-export interface TitleSummary {
-  withKeyword: number;
+export interface PlacementSummary {
+  inTitle: number;
   of: number;
+  inSecond: number;
+  secondKnown: number;
 }
 
 export type RatingSummary =
@@ -27,14 +32,22 @@ export type RatingSummary =
 
 export interface SerpSummaryFacts {
   position: PositionSummary;
-  titles: TitleSummary | null;
+  placements: PlacementSummary | null;
   ratings: RatingSummary;
+  newerNoApps: string | null;
 }
 
 type CheckedKeyword = Pick<
   TrackedKeywordItem,
   "latestPosition" | "latestDepth" | "latestResultCount" | "latestCheckedOn"
 >;
+
+export const KEYWORD_IN_TIPS: Record<Store, string> = {
+  APP_STORE:
+    "How many of the top 10 hold every word of the keyword in their title, in any order. AsoBeast knows subtitles only for your apps and competitors, from their captured listings. A competitor in the top 10 without the keyword in either is marked Outlier, though it may still hold the keyword in its private keyword field.",
+  GOOGLE_PLAY:
+    "How many of the top 10 hold every word of the keyword in their title, in any order. AsoBeast knows short descriptions from the captured listings of your apps and competitors, and for other apps from the store details its keyword scores read in the last 16 days. A competitor in the top 10 without the keyword in either is marked Outlier, though it may still hold the keyword in its long description.",
+};
 
 export const movedOf = (entry: SerpEntryItem): Moved => ({
   movement: entry.movement ?? "none",
@@ -80,11 +93,45 @@ function positionOf(
   return { kind: "absent" };
 }
 
-function titlesOf(topTen: readonly SerpEntryItem[]): TitleSummary | null {
-  if (!topTen.some((entry) => entry.titleMatch !== undefined)) return null;
+function newerNoAppsOf(
+  snapshot: SerpSnapshot,
+  keyword: CheckedKeyword | undefined,
+): string | null {
+  if (
+    !keyword ||
+    !isNewestDay(snapshot) ||
+    describesLatestCheck(snapshot, keyword) ||
+    !listsNoApps(keyword.latestResultCount)
+  ) {
+    return null;
+  }
+  return keyword.latestCheckedOn ?? null;
+}
+
+const countOf = (
+  entries: readonly SerpEntryItem[],
+  placements: readonly SerpKeywordPlacement[],
+): number =>
+  entries.filter(
+    (entry) => entry.placement && placements.includes(entry.placement),
+  ).length;
+
+function placementsOf(
+  topTen: readonly SerpEntryItem[],
+  store: Store,
+): PlacementSummary | null {
+  const judged = topTen.some(
+    (entry) => entry.titleMatch !== undefined || entry.placement !== undefined,
+  );
+  if (!judged) return null;
+  const known = topTen.filter(
+    (entry) => secondTextOf(entry, store) !== undefined,
+  );
   return {
-    withKeyword: topTen.filter((entry) => entry.titleMatch === "phrase").length,
+    inTitle: countOf(topTen, ["title", "both"]),
     of: topTen.length,
+    inSecond: countOf(known, ["subtitle", "both"]),
+    secondKnown: known.length,
   };
 }
 
@@ -119,7 +166,8 @@ export function serpSummary(
   );
   return {
     position: positionOf(snapshot, viewer, keyword),
-    titles: titlesOf(topTen),
+    placements: placementsOf(topTen, viewer.store),
     ratings: ratingsOf(topTen),
+    newerNoApps: newerNoAppsOf(snapshot, keyword),
   };
 }

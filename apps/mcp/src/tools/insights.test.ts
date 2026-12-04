@@ -30,6 +30,24 @@ describe("insight tools", () => {
     expect(url.searchParams.get("to")).toBe("2026-07-24");
   });
 
+  it("requests the comparison route with both days", async () => {
+    const { server, tools } = createHarness();
+    const { calls, client } = stubFetch(() => ({ status: 200, body: {} }));
+    registerCatalogTools(server, client, INSIGHT_TOOLS);
+
+    await tools.get("compare_rankings")!.handler({
+      appId: "app-1",
+      from: "2026-11-01",
+      to: "2026-12-01",
+    });
+
+    const url = new URL(calls[0]!.url);
+    expect(url.pathname).toBe("/apps/app-1/rankings/compare");
+    expect(url.searchParams.get("from")).toBe("2026-11-01");
+    expect(url.searchParams.get("to")).toBe("2026-12-01");
+    expect(url.searchParams.has("country")).toBe(false);
+  });
+
   it("omits keywordIds when the list is empty", async () => {
     const { server, tools } = createHarness();
     const { calls, client } = stubFetch(() => ({ status: 200, body: {} }));

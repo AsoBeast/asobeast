@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { PortfolioApp, PortfolioHistory } from "@asobeast/shared";
-import { changedFieldsLabel } from "@/components/keywords/position-history";
+import { changedFieldsLabel } from "@/lib/change-labels";
 import { TrendChip } from "@/components/ui/delta-chip";
 import { appLabel } from "./breakdown";
 import { dayChanges, dayMovements } from "./day-moves";

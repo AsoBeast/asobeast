@@ -1,14 +1,13 @@
 "use client";
 
 import { Suspense, useDeferredValue } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useQueryState } from "nuqs";
 import { ChartSkeleton } from "@/components/charts/ChartStates";
 import { CHART_HEIGHT } from "@/components/charts/theme";
 import { RatingTrendChart } from "@/components/overview/RatingTrendChart";
 import {
   RATING_CHANGE_DAYS,
-  ratedPoints,
   ratingChange,
 } from "@/components/overview/rating-trend";
 import { RangePicker } from "@/components/rankings/RangePicker";
@@ -19,13 +18,8 @@ import {
   MetricStripSkeleton,
   StatTile,
 } from "@/components/ui/stat-tile";
-import {
-  formatDayMonth,
-  formatNumber,
-  formatRating,
-  pluralize,
-} from "@/lib/format";
-import { ratingsHistoryOptions } from "@/lib/queries";
+import { formatDayMonth, formatNumber, formatRating } from "@/lib/format";
+import { appDetailOptions, ratingsHistoryOptions } from "@/lib/queries";
 import { presetToRange, RATINGS_RANGES, type RatingsRange } from "@/lib/ranges";
 import {
   ratingsRangeParser,
@@ -33,7 +27,11 @@ import {
   type RatingsView,
 } from "@/lib/search-params";
 import { NewRatingsChart } from "./NewRatingsChart";
+import { CompetitorBenchmark } from "./CompetitorBenchmark";
+import { NewRatingsSentence } from "./NewRatingsSentence";
+import { ratingsNote } from "./ratings-note";
 import {
+  latestAverage,
   latestRatingCount,
   ratingsAdded,
   ratingsGrowth,
@@ -69,7 +67,7 @@ function RatingsStrip({
   const { data } = useSuspenseQuery(
     ratingsHistoryOptions(id, presetToRange(range)),
   );
-  const average = ratedPoints(data.points).at(-1)?.ratingAvg ?? null;
+  const average = latestAverage(data.points);
   const count = latestRatingCount(data.points);
   const change = ratingChange(data.points, RATING_CHANGE_DAYS);
   const added = ratingsAdded(data.points, RATING_CHANGE_DAYS);
@@ -90,11 +88,7 @@ function RatingsStrip({
             />
           )
         }
-        note={
-          count === null
-            ? "No ratings read yet"
-            : `Average of ${pluralize(count, "rating")}`
-        }
+        note={ratingsNote(average, count)}
         selected={view === "average"}
         onSelect={() => onSelect("average")}
       />
@@ -118,6 +112,8 @@ export function RatingsPanel({ id }: { id: string }) {
   const [view, setView] = useQueryState("ratingsView", ratingsViewParser);
   const [range, setRange] = useQueryState("range", ratingsRangeParser);
   const shownRange = useDeferredValue(range);
+  const { data: app } = useQuery(appDetailOptions(id));
+  const store = app?.store;
 
   return (
     <Card className="gap-0 py-0">
@@ -147,8 +143,18 @@ export function RatingsPanel({ id }: { id: string }) {
           {view === "volume" ? (
             <NewRatingsChart id={id} range={shownRange} />
           ) : (
-            <RatingTrendChart id={id} range={shownRange} />
+            <RatingTrendChart
+              id={id}
+              range={shownRange}
+              newRatingsStore={store}
+            />
           )}
+          {store ? (
+            <NewRatingsSentence id={id} store={store} range={shownRange} />
+          ) : null}
+          {store && !app?.isCompetitor ? (
+            <CompetitorBenchmark id={id} store={store} range={shownRange} />
+          ) : null}
         </Suspense>
       </CardContent>
     </Card>

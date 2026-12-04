@@ -34,6 +34,23 @@ export function StandingSkeleton() {
   );
 }
 
+export function ShelfPresenceSkeleton() {
+  return (
+    <div className="flex flex-col gap-3" aria-hidden>
+      <div className="flex flex-col gap-1">
+        <Skeleton className="h-5 w-72 max-w-full" />
+        <Skeleton className="h-3 w-52" />
+      </div>
+      {Array.from({ length: 3 }).map((_, index) => (
+        <div key={index} className={ROW}>
+          <Skeleton className="size-6 rounded-sm" />
+          <Skeleton className="h-4 flex-1" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function TableRowsSkeleton({ rows }: { rows: number }) {
   return (
     <div className="flex flex-col">

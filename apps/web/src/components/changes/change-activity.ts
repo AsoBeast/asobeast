@@ -9,9 +9,10 @@ import {
   attributeFields,
   CHANGE_KINDS,
   changedFieldWords,
-  fieldPhrase,
   changeKind,
   dayOf,
+  fieldPhrase,
+  namesFields,
   type ChangeKind,
 } from "./change-fields";
 
@@ -124,6 +125,14 @@ export function activityLanes(
     );
 }
 
+export function markColumns(kinds: readonly ChangeKind[]): ChangeKind[][] {
+  const columns: ChangeKind[][] = [];
+  for (let index = 0; index < kinds.length; index += 3) {
+    columns.push(kinds.slice(index, index + 3));
+  }
+  return columns;
+}
+
 export function markLabel(lane: Lane, mark: LaneMark): string {
   const when =
     mark.from === mark.day
@@ -132,17 +141,27 @@ export function markLabel(lane: Lane, mark: LaneMark): string {
   return `${when}: ${changeSubject(lane, mark.fields)}`;
 }
 
+function subjectClause(actor: string, fields: readonly ChangeField[]): string {
+  const base = `${actor} changed ${fieldPhrase(fields, "the")}`;
+  if (namesFields(fields)) return base;
+  const notable: string[] = [];
+  if (fields.includes("version")) notable.push("version");
+  if (fields.includes("price")) notable.push("price");
+  if (notable.length === 0) return base;
+  return `${base}, including the ${notable.join(" and ")}`;
+}
+
 function changeSubject(lane: Lane, fields: readonly ChangeField[]): string {
   if (!lane.own) {
-    return `${lane.appName} changed ${fieldPhrase(fields, "the")}`;
+    return subjectClause(lane.appName, fields);
   }
   const { yours, storeDecided } = attributeFields(fields);
   const parts: string[] = [];
   if (yours.length > 0) {
-    parts.push(`you changed ${fieldPhrase(yours, "the")}`);
+    parts.push(subjectClause("you", yours));
   }
   if (storeDecided.length > 0) {
-    parts.push(`the store changed ${fieldPhrase(storeDecided, "the")}`);
+    parts.push(subjectClause("the store", storeDecided));
   }
   return parts.join("; ");
 }

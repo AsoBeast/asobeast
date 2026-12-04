@@ -98,7 +98,6 @@ const THOUSANDTHS_CURRENCIES = new Set([
   "OMR",
   "TND",
 ]);
-const listFormatter = new Intl.ListFormat("en-US", { type: "conjunction" });
 const relativeTimeFormatter = new Intl.RelativeTimeFormat("en-US", {
   numeric: "auto",
 });
@@ -141,7 +140,8 @@ export function formatPlanLimit(value: PlanLimit): string {
 }
 
 export function formatList(values: readonly string[]): string {
-  return listFormatter.format(values);
+  if (values.length <= 2) return values.join(" and ");
+  return `${values.slice(0, -1).join(", ")}, and ${values.at(-1)}`;
 }
 
 export function formatMeasure(value: number): string {

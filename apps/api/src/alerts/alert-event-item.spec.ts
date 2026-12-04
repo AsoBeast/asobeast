@@ -26,6 +26,8 @@ import {
 import {
   appDelisted,
   appUnlistedMarket,
+  funnelSpike,
+  newMarkets,
   ratingDropped,
   reviewSpike,
 } from './listing-events.fixture';
@@ -36,6 +38,7 @@ import {
   milestone,
   overtake,
 } from './rank-events.fixture';
+import { Translator } from '../i18n/translator';
 import { sentenceOf } from './report/report-sentences';
 
 const createdAt = new Date('2026-11-03T10:15:30.123Z');
@@ -92,6 +95,7 @@ describe('toAlertEventItem', () => {
       chartMilestone({ from: null, to: 7 }),
       ratingDropped(),
       reviewSpike(),
+      funnelSpike(),
       appDelisted(),
       appUnlistedMarket(),
     ].map((payload) => [payload.event, withIdentity(payload)] as const),
@@ -115,6 +119,17 @@ describe('toAlertEventItem', () => {
       });
     },
   );
+
+  it('words the sentence with the translation it is given', () => {
+    const translate = new Translator().bind('en-XA', 'alerts');
+
+    const item = toAlertEventItem(rowOf(firstRanking()), null, translate);
+
+    expect(item?.sentence).toBe(
+      sentenceOf(firstRanking(), false, translate).text,
+    );
+    expect(item?.sentence).toMatch(/^\[/);
+  });
 
   it('answers an entrant with no app identity', () => {
     const item = toAlertEventItem(rowOf(entrant, { keywordId: 'kw_e' }), 'p');
@@ -171,6 +186,8 @@ describe('eventMarket', () => {
     ['a chart event', chartEntered(), 'us'],
     ['a rating drop', ratingDropped({ country: 'fr' }), 'fr'],
     ['an unlisted market', appUnlistedMarket({ market: 'jp' }), 'jp'],
+    ['a new country', newMarkets(), 'br'],
+    ['a spike in two countries', withIdentity(funnelSpike()), 'us'],
     ['a delisting', appDelisted({ country: 'gb' }), 'gb'],
     ['a change with an identity', withIdentity(metadata), 'us'],
     ['a review with an identity', withIdentity(negative), 'us'],

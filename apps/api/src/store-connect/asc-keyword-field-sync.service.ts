@@ -1,7 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Store } from '@prisma/client';
 import {
+  defaultLocalizationIn,
   isAppStoreLocalization,
+  keywordFieldLocalizations,
   parseKeywordField,
   type AppStoreLocalization,
 } from '@asobeast/shared';
@@ -11,13 +13,22 @@ import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
 import { loadAppMarkets } from '../keywords/app-markets';
 import { storedKeywordFields } from '../keywords/keyword-field-index';
-import { checkKeywordText, KeywordApp } from '../keywords/keywords.support';
-import { homeLocalization, readersOf } from '../keywords/localization-markets';
+import {
+  checkKeywordText,
+  KeywordApp,
+  trackedTexts,
+} from '../keywords/keywords.support';
+import { homeLocalizationOf } from '../keywords/localization-markets';
 import {
   FieldWriteGuard,
   FieldWriteSupersededError,
   KeywordFieldWriter,
 } from '../keywords/keyword-field-writer';
+import {
+  type ConsoleListingRecord,
+  descriptionFingerprintsOf,
+  primaryLocalizationOf,
+} from './asc-console-listing';
 import { AscError, AscRateLimitedError, isNotFound } from './asc-errors';
 import { localizationOfAscLocale } from './asc-locales';
 import type {
@@ -107,13 +118,16 @@ const knownLocalizations = (
 };
 
 const defaultMarketsOf = (
+  app: KeywordApp,
   localization: AppStoreLocalization,
   markets: string[],
-  home: string,
 ): string[] =>
-  readersOf(localization, markets, home)
-    .filter(({ role }) => role === 'default')
-    .map(({ country }) => country);
+  markets.filter(
+    (country) => defaultLocalizationIn(app, country) === localization,
+  );
+
+const keptWhenUnserved = (app: KeywordApp): ReadonlySet<string> =>
+  new Set([homeLocalizationOf(app), keywordFieldLocalizations(app.country)[0]]);
 
 @Injectable()
 export class AscKeywordFieldSync {
@@ -146,6 +160,7 @@ export class AscKeywordFieldSync {
           workspaceId: true,
           store: true,
           country: true,
+          defaultLocalization: true,
           storeAppId: true,
           isCompetitor: true,
         },
@@ -181,6 +196,10 @@ export class AscKeywordFieldSync {
     if (!live) return untouchedOutcome;
     const served = await this.versionLocalizations(api, app, live.id);
     if (served === null) return untouchedOutcome;
+    const consoleListing: ConsoleListingRecord = {
+      primaryLocale: await this.primaryLocale(api, app),
+      descriptionFingerprints: descriptionFingerprintsOf(served),
+    };
 
     const stored = new Map<AppStoreLocalization, string[]>(
       (await storedKeywordFields(this.prisma, app.id)).flatMap((field) =>
@@ -190,8 +209,10 @@ export class AscKeywordFieldSync {
       ),
     );
     const markets = await loadAppMarkets(this.prisma, app);
-    const home = homeLocalization(app.country);
-    const { imports, unmapped } = knownLocalizations(served, home);
+    const { imports, unmapped } = knownLocalizations(
+      served,
+      homeLocalizationOf(app),
+    );
     const servedTags = new Set(imports.map(({ localization }) => localization));
 
     const outcome = await this.importFields(app, imports, stored, markets);
@@ -210,7 +231,7 @@ export class AscKeywordFieldSync {
       if (removed === null) return partialOutcome(outcome);
       outcome.changed += removed;
     }
-    await this.recordSync(app, live.version, outcome.stoppedAt);
+    await this.recordSync(app, live.version, outcome.stoppedAt, consoleListing);
     return {
       fields: outcome.fields,
       changed: outcome.changed,
@@ -224,7 +245,6 @@ export class AscKeywordFieldSync {
     stored: Map<AppStoreLocalization, string[]>,
     markets: string[],
   ): Promise<FieldOutcome> {
-    const home = homeLocalization(app.country);
     let fields = 0;
     let changed = 0;
     let stoppedAt: AppStoreLocalization | null = null;
@@ -232,7 +252,11 @@ export class AscKeywordFieldSync {
       if (!(await this.stillFollowing(app)))
         return { fields, changed, stoppedAt, stopped: true };
       const before = stored.get(entry.localization) ?? [];
-      if (samePhrases(before, entry.phrases)) {
+      const trackIn = defaultMarketsOf(app, entry.localization, markets);
+      if (
+        samePhrases(before, entry.phrases) &&
+        (await this.trackedIn(app, entry.phrases, trackIn))
+      ) {
         fields += 1;
         continue;
       }
@@ -241,7 +265,7 @@ export class AscKeywordFieldSync {
           app,
           localization: entry.localization,
           phrases: entry.phrases,
-          markets: defaultMarketsOf(entry.localization, markets, home),
+          markets: trackIn,
           guard: this.followsOf(app),
         });
       } catch (error) {
@@ -263,20 +287,20 @@ export class AscKeywordFieldSync {
     servedTags: Set<AppStoreLocalization>,
     markets: string[],
   ): Promise<number | null> {
-    const home = homeLocalization(app.country);
+    const kept = keptWhenUnserved(app);
     let removed = 0;
     for (const localization of stored.keys()) {
       if (servedTags.has(localization)) continue;
       if (!(await this.stillFollowing(app))) return null;
       const before = stored.get(localization) ?? [];
-      if (localization === home) {
+      if (kept.has(localization)) {
         if (before.length === 0) continue;
         try {
           await this.writer.save({
             app,
             localization,
             phrases: [],
-            markets: defaultMarketsOf(localization, markets, home),
+            markets: defaultMarketsOf(app, localization, markets),
             guard: this.followsOf(app),
           });
         } catch (error) {
@@ -324,6 +348,23 @@ export class AscKeywordFieldSync {
     }
   }
 
+  private async primaryLocale(
+    api: AscListingApi,
+    app: KeywordApp,
+  ): Promise<string | null> {
+    try {
+      return primaryLocalizationOf(await api.primaryLocale(app.storeAppId));
+    } catch (error) {
+      if (error instanceof AscRateLimitedError) throw error;
+      this.logger.warn(
+        `the primary locale of app ${app.id} waits for the next sync: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return null;
+    }
+  }
+
   private async skipped(error: unknown, app: KeywordApp): Promise<void> {
     if (error instanceof AscRateLimitedError) throw error;
     if (!(error instanceof AscError)) throw error;
@@ -341,6 +382,18 @@ export class AscKeywordFieldSync {
         select: { appId: true },
       })
       .then((row) => row !== null);
+  }
+
+  private async trackedIn(
+    app: KeywordApp,
+    phrases: readonly string[],
+    markets: readonly string[],
+  ): Promise<boolean> {
+    for (const market of markets) {
+      const tracked = await trackedTexts(this.prisma, app.id, market);
+      if (phrases.some((phrase) => !tracked.has(phrase))) return false;
+    }
+    return true;
   }
 
   private followsOf(app: KeywordApp): FieldWriteGuard {
@@ -362,10 +415,12 @@ export class AscKeywordFieldSync {
     app: KeywordApp,
     version: string | null,
     stoppedAt: AppStoreLocalization | null,
+    consoleListing: ConsoleListingRecord,
   ): Promise<unknown> {
     return this.prisma.keywordFieldSync.updateMany({
       where: { appId: app.id },
       data: {
+        ...consoleListing,
         version,
         syncedAt: new Date(),
         lastError:

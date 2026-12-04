@@ -7,6 +7,7 @@ import {
   AlertDeliveryItem,
   AlertsConfig,
   ApiErrorEnvelope,
+  FUNNEL_SPIKE_EVENTS,
   EmailAlertItem,
   WebhookTestResult,
 } from '@asobeast/shared';
@@ -237,6 +238,15 @@ describe('EmailAlertsController (e2e, smtp enabled)', () => {
       .send({ events: ['app.delisted'] })
       .expect(200);
     expect((patched.body as EmailAlertItem).events).toEqual(['app.delisted']);
+  });
+
+  it('subscribes to the store funnel spikes', async () => {
+    const created = await api
+      .post('/email-alerts')
+      .send({ email: 'ops@example.com', events: FUNNEL_SPIKE_EVENTS })
+      .expect(201);
+
+    expect(created.body).toMatchObject({ events: FUNNEL_SPIKE_EVENTS });
   });
 
   it('subscribes to rating drops and review spikes', async () => {

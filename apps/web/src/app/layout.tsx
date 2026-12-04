@@ -1,11 +1,15 @@
 import type { Metadata, Viewport } from "next";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages } from "next-intl/server";
 import { Toaster } from "@/components/ui/sonner";
 import { Providers } from "./providers";
 import "@fontsource-variable/geist/wght.css";
 import "./globals.css";
 import { CheckoutReturn } from "@/components/billing/CheckoutReturn";
+import { MessageErrorReporter } from "@/components/i18n/MessageErrorReporter";
 import { STREAMING_SEGMENT_GUARD } from "@/lib/streaming-segment-guard";
 import { PRODUCT_NAME } from "@/lib/brand";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -31,28 +35,35 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getLocale();
+  const { common } = await getMessages();
+
   return (
-    <html lang="en" suppressHydrationWarning className="h-full antialiased">
+    <html lang={locale} suppressHydrationWarning className="h-full antialiased">
       <head>
         <script dangerouslySetInnerHTML={{ __html: STREAMING_SEGMENT_GUARD }} />
       </head>
       <body className="min-h-full font-sans">
         <a
-          href="#main-content"
+          href={`#${MAIN_CONTENT_ID}`}
           className="sr-only rounded-md bg-background px-4 py-2 text-dense font-medium focus-visible:not-sr-only focus-visible:absolute focus-visible:top-4 focus-visible:left-4 focus-visible:z-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none print:hidden"
         >
           Skip to content
         </a>
-        <Providers>
-          <CheckoutReturn />
-          {children}
-          <Toaster />
-        </Providers>
+        <NextIntlClientProvider messages={{ common }}>
+          <MessageErrorReporter>
+            <Providers>
+              <CheckoutReturn />
+              {children}
+              <Toaster />
+            </Providers>
+          </MessageErrorReporter>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

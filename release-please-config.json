@@ -41,6 +41,11 @@
         },
         {
           "type": "json",
+          "path": "packages/messages/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
           "path": "docs/api-reference/openapi.json",
           "jsonpath": "$.info.version"
         },

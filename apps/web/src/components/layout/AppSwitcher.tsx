@@ -3,10 +3,11 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronsUpDown, Plus } from "lucide-react";
+import { ChevronsUpDown, FolderCog, Plus } from "lucide-react";
 import type { AppListItem } from "@asobeast/shared";
 import { AppIcon } from "@/components/AppIcon";
 import { ImportAppDialog } from "@/components/apps/ImportAppDialog";
+import { ManageFoldersDialog } from "@/components/dashboard/ManageFoldersDialog";
 import { Badge } from "@/components/ui/badge";
 import {
   Command,
@@ -34,7 +35,7 @@ import {
   sectionHref,
 } from "@/lib/app-sections";
 import { storeLabel } from "@/lib/format";
-import { appsOptions } from "@/lib/queries";
+import { appFoldersOptions, appsOptions } from "@/lib/queries";
 import { switcherSubtitle } from "./app-switcher-label";
 
 function appLabel(app: AppListItem): string {
@@ -95,19 +96,46 @@ function ImportEntry() {
 export function AppSwitcher() {
   const [open, setOpen] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [managingFolders, setManagingFolders] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebar();
   const { data: apps, isPending, isError } = useQuery(appsOptions);
+  const { data: folders = [] } = useQuery(appFoldersOptions);
 
   const route = appRouteFrom(pathname);
   const current = route ? apps?.find((app) => app.id === route.id) : undefined;
+  const folderIds = new Set(folders.map((folder) => folder.id));
+  const uncategorizedApps = (apps ?? []).filter(
+    (app) => !app.folderId || !folderIds.has(app.folderId),
+  );
 
   function select(appId: string) {
     setOpen(false);
     if (isMobile) setOpenMobile(false);
     router.push(sectionHref(appId, equivalentSection(route?.segment ?? "")));
+  }
+
+  function renderAppItem(app: AppListItem, folderName?: string) {
+    const searchValue = folderName
+      ? `${appLabel(app)} ${appMarket(app)} ${folderName}`
+      : `${appLabel(app)} ${appMarket(app)}`;
+
+    return (
+      <CommandItem
+        key={app.id}
+        value={searchValue}
+        onSelect={() => select(app.id)}
+      >
+        <AppIcon src={app.iconUrl} size={20} />
+        <span className="truncate">{appLabel(app)}</span>
+        <Badge variant="secondary" className="ml-auto">
+          {storeLabel(app.store)}
+        </Badge>
+        <Badge variant="outline">{app.country.toUpperCase()}</Badge>
+      </CommandItem>
+    );
   }
 
   if (!isPending && apps?.length === 0) return <ImportEntry />;
@@ -144,26 +172,46 @@ export function AppSwitcher() {
               <CommandInput placeholder="Search apps…" />
               <CommandList>
                 <CommandEmpty>No apps match.</CommandEmpty>
-                <CommandGroup heading="Apps">
-                  {(apps ?? []).map((app) => (
-                    <CommandItem
-                      key={app.id}
-                      value={`${appLabel(app)} ${appMarket(app)}`}
-                      onSelect={() => select(app.id)}
-                    >
-                      <AppIcon src={app.iconUrl} size={20} />
-                      <span className="truncate">{appLabel(app)}</span>
-                      <Badge variant="secondary" className="ml-auto">
-                        {storeLabel(app.store)}
-                      </Badge>
-                      <Badge variant="outline">
-                        {app.country.toUpperCase()}
-                      </Badge>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
+                {folders.length === 0 ? (
+                  <CommandGroup heading="Apps">
+                    {(apps ?? []).map((app) => renderAppItem(app))}
+                  </CommandGroup>
+                ) : (
+                  <>
+                    {folders.map((folder) => {
+                      const folderApps = (apps ?? []).filter(
+                        (app) => app.folderId === folder.id,
+                      );
+                      if (folderApps.length === 0) return null;
+                      return (
+                        <CommandGroup key={folder.id} heading={folder.name}>
+                          {folderApps.map((app) =>
+                            renderAppItem(app, folder.name),
+                          )}
+                        </CommandGroup>
+                      );
+                    })}
+                    {uncategorizedApps.length > 0 ? (
+                      <CommandGroup heading="Uncategorized">
+                        {uncategorizedApps.map((app) =>
+                          renderAppItem(app, "Uncategorized"),
+                        )}
+                      </CommandGroup>
+                    ) : null}
+                  </>
+                )}
                 <CommandSeparator />
                 <CommandGroup>
+                  <CommandItem
+                    value="manage folders"
+                    onSelect={() => {
+                      setOpen(false);
+                      setManagingFolders(true);
+                    }}
+                  >
+                    <FolderCog />
+                    <span>Manage folders</span>
+                  </CommandItem>
                   <CommandItem
                     value="import app"
                     onSelect={() => {
@@ -172,7 +220,7 @@ export function AppSwitcher() {
                     }}
                   >
                     <Plus />
-                    Import app
+                    <span>Import app</span>
                   </CommandItem>
                 </CommandGroup>
               </CommandList>
@@ -182,6 +230,11 @@ export function AppSwitcher() {
         <ImportAppDialog
           open={importing}
           onOpenChange={setImporting}
+          returnFocus={trigger}
+        />
+        <ManageFoldersDialog
+          open={managingFolders}
+          onOpenChange={setManagingFolders}
           returnFocus={trigger}
         />
       </SidebarMenuItem>

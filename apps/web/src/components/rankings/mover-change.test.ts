@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byMagnitude, moverChange } from "./mover-change";
+import { betweenPeriod, byMagnitude, moverChange } from "./mover-change";
 
 const mover = (text: string, from: number | null, to: number | null) => ({
   keywordId: text,
@@ -57,5 +57,27 @@ describe("byMagnitude", () => {
       "big",
       "small",
     ]);
+  });
+});
+
+describe("compared rows", () => {
+  it("reads a row without a from depth as new", () => {
+    expect(
+      moverChange({
+        keywordId: "kw-9",
+        text: "deep work",
+        from: null,
+        fromDepth: null,
+        to: 9,
+        toDepth: 200,
+      }),
+    ).toEqual({ kind: "added", share: 1 });
+  });
+
+  it("words a period between two days", () => {
+    expect(betweenPeriod("2026-11-01", "2026-12-01")).toEqual({
+      within: "between Nov 1, 2026 and Dec 1, 2026",
+      span: "between Nov 1, 2026 and Dec 1, 2026",
+    });
   });
 });

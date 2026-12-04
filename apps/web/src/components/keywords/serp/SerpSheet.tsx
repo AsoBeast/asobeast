@@ -35,19 +35,20 @@ import { SerpRowActions } from "./SerpRowActions";
 import {
   SerpKeptShort,
   SerpNeverChecked,
+  SerpNewerNoApps,
   SerpNoApps,
   SerpNothingCaptured,
   SerpSkeleton,
 } from "./SerpStates";
 import { SerpSummary } from "./SerpSummary";
 import { serpOpenerFor } from "./serp-opener";
-import { useSerpParams } from "./use-serp-params";
+import type { SerpSheetState } from "./use-serp-sheet";
 
 type ActionsFor = (entry: SerpEntryItem, role: SerpRole) => ReactNode;
 
-function useSerpApp(appId: string) {
+function useSerpApp(appId: string, store: Store) {
   const { data } = useQuery(appDetailOptions(appId));
-  const viewer: SerpViewer = { appId, storeAppId: data?.storeAppId };
+  const viewer: SerpViewer = { appId, storeAppId: data?.storeAppId, store };
   return { viewer, homeCountry: data?.country };
 }
 
@@ -82,12 +83,14 @@ function SerpResults({
   const keptShort = !isNewestDay(snapshot) && entries.length === SERP_DEPTH;
   const exits = snapshot.exits ?? [];
 
+  const facts = serpSummary(snapshot, viewer, keyword);
+
   return (
     <div className="flex flex-col pb-6">
-      <SerpSummary
-        facts={serpSummary(snapshot, viewer, keyword)}
-        comparedTo={comparedTo}
-      />
+      {facts.newerNoApps ? (
+        <SerpNewerNoApps checkedOn={facts.newerNoApps} shownOn={date} />
+      ) : null}
+      <SerpSummary facts={facts} comparedTo={comparedTo} store={viewer.store} />
       {topTen.length > 0 ? (
         <SerpList
           heading="Top 10"
@@ -133,7 +136,7 @@ function SerpBody({
     ...serpOptions(keywordId, serpDate),
     placeholderData: keepPreviousData,
   });
-  const { viewer, homeCountry } = useSerpApp(appId);
+  const { viewer, homeCountry } = useSerpApp(appId, store);
   const snapshot = serp.data?.keywordId === keywordId ? serp.data : undefined;
   const country = keyword?.country ?? homeCountry;
   const actionsFor: ActionsFor | undefined = country
@@ -201,7 +204,7 @@ function SerpContent({
     return (
       <div role="status">
         <span className="sr-only">Loading search results</span>
-        <SerpSkeleton />
+        <SerpSkeleton store={viewer.store} />
       </div>
     );
   }
@@ -228,12 +231,14 @@ export function SerpSheet({
   appId,
   store,
   keyword,
+  serp,
 }: {
   appId: string;
   store: Store;
   keyword?: TrackedKeywordItem;
+  serp: SerpSheetState;
 }) {
-  const [{ serp: keywordId, serpDate }, setSerpState] = useSerpParams();
+  const { keywordId, serpDate, selectDay, close } = serp;
   const [shownId, setShownId] = useState(keywordId);
   if (keywordId !== "" && keywordId !== shownId) setShownId(keywordId);
   const open = keywordId.length > 0;
@@ -242,7 +247,7 @@ export function SerpSheet({
     <Sheet
       open={open}
       onOpenChange={(next) => {
-        if (!next) void setSerpState({ serp: "", serpDate: null });
+        if (!next) close();
       }}
     >
       <SheetContent
@@ -269,7 +274,7 @@ export function SerpSheet({
             store={store}
             keyword={keyword}
             onSelectDay={(date, newest) =>
-              void setSerpState({ serpDate: date === newest ? null : date })
+              selectDay(date === newest ? null : date)
             }
           />
         ) : null}

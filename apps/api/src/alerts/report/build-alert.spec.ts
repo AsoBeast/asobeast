@@ -19,6 +19,7 @@ import { firstRanking, milestone, overtake } from '../rank-events.fixture';
 import {
   appDelisted,
   appUnlistedMarket,
+  funnelSpike,
   ratingDropped,
   reviewSpike,
   rival,
@@ -416,6 +417,16 @@ describe('buildAlert for the rating and review events', () => {
     expect(buildAlert(reviewSpike({ lowShare: 0.2 }), null).tone).toBe(
       'neutral',
     );
+  });
+
+  it('links a funnel spike to the overview', () => {
+    const report = buildAlert(funnelSpike(), ORIGIN);
+
+    expect(report).toMatchObject({
+      tone: 'up',
+      link: { href: `${ORIGIN}/apps/a`, label: 'Open app' },
+      facts: factsOf(funnelSpike()),
+    });
   });
 
   it('lists the facts its wording gives, with the flag only for chat', () => {

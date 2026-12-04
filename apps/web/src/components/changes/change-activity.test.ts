@@ -4,6 +4,7 @@ import {
   activityLanes,
   changeLinesOn,
   changeWindowRange,
+  markColumns,
   markLabel,
   ownChangeDays,
   visibilityRows,
@@ -52,6 +53,20 @@ describe("visibilityRows", () => {
       { date: "2026-11-10", visibility: null },
       { date: "2026-11-11", visibility: 41 },
       { date: TODAY, visibility: null },
+    ]);
+  });
+});
+
+describe("markColumns", () => {
+  it("splits kinds into columns of at most three", () => {
+    expect(markColumns(["text", "visuals", "release"])).toEqual([
+      ["text", "visuals", "release"],
+    ]);
+    expect(
+      markColumns(["text", "visuals", "release", "price", "store"]),
+    ).toEqual([
+      ["text", "visuals", "release"],
+      ["price", "store"],
     ]);
   });
 });
@@ -114,7 +129,7 @@ describe("activityLanes", () => {
     expect(changeLinesOn([own], "2026-11-09")).toEqual(["You: title"]);
   });
 
-  it("counts the fields of a mark that holds more than three", () => {
+  it("counts the fields of a mark that holds more than three, including version and price", () => {
     const [own] = activityLanes(
       [
         event("2026-11-11", "title"),
@@ -125,7 +140,9 @@ describe("activityLanes", () => {
       windowDays(TODAY, 30),
     );
 
-    expect(markLabel(own, own.marks[0])).toBe("Nov 11: you changed 4 fields");
+    expect(markLabel(own, own.marks[0])).toBe(
+      "Nov 11: you changed 4 fields, including the version and price",
+    );
   });
 
   it("names a mark by its day, owner and fields", () => {
@@ -137,9 +154,33 @@ describe("activityLanes", () => {
     expect(markLabel(lanes[1], lanes[1].marks[0])).toBe(
       "Nov 2: Rival Focus changed the version",
     );
+    expect(markLabel(lanes[1], lanes[1].marks[1])).toBe(
+      "Nov 8: Rival Focus changed the price, what's new, and icon",
+    );
     expect(changeLinesOn(lanes, "2026-11-08")).toEqual([
       "Rival Focus: price, what's new, and icon",
     ]);
+  });
+
+  it("keeps both release and price on a daily and weekly mark", () => {
+    const [dailyOwn] = activityLanes(
+      [event("2026-11-11", "version"), event("2026-11-11", "price")],
+      windowDays(TODAY, 30),
+    );
+    expect(dailyOwn.marks[0].kinds).toEqual(["release", "price"]);
+    expect(markLabel(dailyOwn, dailyOwn.marks[0])).toBe(
+      "Nov 11: you changed the version and price",
+    );
+
+    const [weeklyOwn] = activityLanes(
+      [event("2026-11-09", "version"), event("2026-11-06", "price")],
+      windowDays(TODAY, 365),
+    );
+    expect(weeklyOwn.marks).toHaveLength(1);
+    expect(weeklyOwn.marks[0].kinds).toEqual(["release", "price"]);
+    expect(markLabel(weeklyOwn, weeklyOwn.marks[0])).toBe(
+      "Nov 6 to Nov 9: you changed the version and price",
+    );
   });
 
   it("marks only the days the own listing changed", () => {

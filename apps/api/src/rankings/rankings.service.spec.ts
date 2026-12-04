@@ -71,6 +71,26 @@ const twoTenants = [
   },
 ];
 
+interface TrackedFixtureApp {
+  rankings?: { position: number | null }[];
+  competitors: { rankings?: { position: number | null }[] }[];
+}
+
+const withCheckHistory = (rows: unknown[]) =>
+  rows.map((row) => {
+    const { app } = row as { app: TrackedFixtureApp };
+    return {
+      app: {
+        rankings: [],
+        ...app,
+        competitors: app.competitors.map((competitor) => ({
+          rankings: [],
+          ...competitor,
+        })),
+      },
+    };
+  });
+
 const earlierChecks = (options?: {
   earlier?: { position: number | null; depth?: number }[];
 }) =>
@@ -219,7 +239,9 @@ describe('RankingsService.checkKeyword', () => {
         },
       },
     ];
-    const trackedFindMany = jest.fn().mockResolvedValue(tracked);
+    const trackedFindMany = jest
+      .fn()
+      .mockResolvedValue(withCheckHistory(tracked));
     const serpFindFirst = jest
       .fn()
       .mockResolvedValue(options?.previousSerp ? { date: PREVIOUS_DAY } : null);
@@ -387,6 +409,179 @@ describe('RankingsService.checkKeyword', () => {
     expect(positions.get('competitorA')).toBe(31);
     expect(positions.get('competitorB')).toBeNull();
     expect(upsert).toHaveBeenCalledTimes(3);
+  });
+
+  describe('a found app missing from one answer', () => {
+    const trackedWith = (
+      primaryPosition: number | null,
+      competitorPosition: number | null = null,
+    ) => [
+      {
+        app: {
+          id: 'primary',
+          name: 'Mine',
+          workspaceId: 'ws_default',
+          storeAppId: 'primary-store',
+          rankings: [{ position: primaryPosition }],
+          competitors: [
+            {
+              id: 'competitorA',
+              name: 'Rival A',
+              workspaceId: 'ws_default',
+              storeAppId: 'competitor-store',
+              rankings: [{ position: competitorPosition }],
+            },
+          ],
+        },
+      },
+    ];
+
+    const withoutPrimary = placed({ 'competitor-store': 4 });
+    const withPrimary = placed({ 'primary-store': 7, 'competitor-store': 4 });
+
+    const positionOf = (
+      upsert: ReturnType<typeof setup>['upsert'],
+      appId: string,
+    ) =>
+      upsert.mock.calls.find(([args]) => args.create.appId === appId)?.[0]
+        .create.position;
+
+    it('searches again and stores the answer that lists the primary found at 7 the day before', async () => {
+      const { service, search, upsert } = setup({
+        tracked: trackedWith(7, 4),
+        searchResults: withoutPrimary,
+      });
+      search.mockResolvedValueOnce(withoutPrimary);
+      search.mockResolvedValueOnce(withPrimary);
+
+      await service.checkKeyword('kw1');
+
+      expect(search).toHaveBeenCalledTimes(2);
+      expect(positionOf(upsert, 'primary')).toBe(7);
+    });
+
+    it('searches again for a competitor found within the recheck bound', async () => {
+      const { service, search, upsert } = setup({
+        tracked: trackedWith(null, 30),
+        searchResults: placed({ 'primary-store': 7 }),
+      });
+      search.mockResolvedValueOnce(placed({ 'primary-store': 7 }));
+      search.mockResolvedValueOnce(withPrimary);
+
+      await service.checkKeyword('kw1');
+
+      expect(search).toHaveBeenCalledTimes(2);
+      expect(positionOf(upsert, 'competitorA')).toBe(4);
+    });
+
+    it.each([
+      ['found at 101', 101],
+      ['found at 160', 160],
+      ['not found', null],
+    ])(
+      'searches once for a primary %s on its previous check',
+      async (_label, previousPosition) => {
+        const { service, search, upsert } = setup({
+          tracked: trackedWith(previousPosition, 4),
+          searchResults: withoutPrimary,
+        });
+
+        await service.checkKeyword('kw1');
+
+        expect(search).toHaveBeenCalledTimes(1);
+        expect(positionOf(upsert, 'primary')).toBeNull();
+      },
+    );
+
+    it('searches once for a primary never checked before', async () => {
+      const tracked = trackedWith(null, 4);
+      tracked[0].app.rankings = [];
+      const { service, search } = setup({
+        tracked,
+        searchResults: withoutPrimary,
+      });
+
+      await service.checkKeyword('kw1');
+
+      expect(search).toHaveBeenCalledTimes(1);
+    });
+
+    it('expects no app of a workspace the shared search may not collect for', async () => {
+      const tracked = withCheckHistory(twoTenants);
+      tracked[1].app.rankings = [];
+      tracked[1].app.competitors[0].rankings = [{ position: 3 }];
+      const { service, search } = setup({
+        tracked,
+        collectableWorkspaces: ['ws_paying'],
+      });
+
+      await service.checkKeyword('kw1');
+
+      expect(search).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the day before of the day it records when the search crosses midnight', async () => {
+      const lateEvening = new Date('2026-07-18T23:59:59.500Z');
+      const nextMorning = new Date('2026-07-19T00:00:01.000Z');
+      jest.setSystemTime(lateEvening);
+      const { service, search, upsert, trackedFindMany } = setup();
+      search.mockImplementationOnce(() => {
+        jest.setSystemTime(nextMorning);
+        return Promise.resolve(buildSearchResults());
+      });
+
+      await service.checkKeyword('kw1');
+      jest.setSystemTime(FROZEN_NOW);
+
+      const [[{ select }]] = trackedFindMany.mock.calls as [
+        [{ select: { app: { select: { rankings: { where: unknown } } } } }],
+      ];
+      expect(select.app.select.rankings.where).toEqual({
+        keywordId: 'kw1',
+        date: PREVIOUS_DAY,
+      });
+      const recorded = upsert.mock.calls.map(
+        ([args]) => (args.create as unknown as { date: Date }).date,
+      );
+      expect(new Set(recorded.map((day) => day.toISOString()))).toEqual(
+        new Set([utcDayStart(FROZEN_NOW).toISOString()]),
+      );
+    });
+
+    it('reads the check of the keyword the day before for every tracked app', async () => {
+      const { service, trackedFindMany } = setup();
+
+      await service.checkKeyword('kw1');
+
+      const previousCheck = {
+        where: { keywordId: 'kw1', date: PREVIOUS_DAY },
+        select: { position: true },
+      };
+      const [[{ where, select }]] = trackedFindMany.mock.calls as [
+        [
+          {
+            where: unknown;
+            select: {
+              app: {
+                select: {
+                  rankings: unknown;
+                  competitors: { select: { rankings: unknown } };
+                };
+              };
+            };
+          },
+        ],
+      ];
+      expect(where).toEqual({
+        keywordId: 'kw1',
+        active: true,
+        app: { store: Store.APP_STORE },
+      });
+      expect(select.app.select.rankings).toEqual(previousCheck);
+      expect(select.app.select.competitors.select.rankings).toEqual(
+        previousCheck,
+      );
+    });
   });
 
   it('writes nothing for a workspace the shared search may not collect for', async () => {

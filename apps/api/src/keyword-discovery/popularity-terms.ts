@@ -1,6 +1,5 @@
 import { tokenize } from '@asobeast/shared';
-import { usableIn } from '../keywords/extraction';
-import { functionWordTest } from '../keywords/function-words';
+import { usableFor } from '../keywords/extraction';
 
 export interface PopularityTerm {
   term: string;
@@ -15,7 +14,7 @@ export function overlappingTerms(
   listingTexts: readonly string[],
   languages: readonly string[],
 ): PopularityTerm[] {
-  const isUsable = usableIn(functionWordTest(languages));
+  const isUsable = usableFor(languages);
   const listingWords = new Set(listingTexts.flatMap(tokenize).filter(isUsable));
   return terms
     .filter(({ term }) => tokenize(term).some((word) => listingWords.has(word)))

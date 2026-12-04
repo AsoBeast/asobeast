@@ -19,6 +19,8 @@ import { queryMarket } from "./market";
 import {
   chartKeys,
   chartPageOptions,
+  chartSpikesOptions,
+  listingTargetsOptions,
   invalidateChartMutation,
   seedChartCapture,
   adminKeys,
@@ -58,6 +60,7 @@ import {
   competitorAnalysisOptions,
   keywordBreakdownOptions,
   discoveryOptions,
+  funnelSpikesOptions,
   competitorSuggestionsOptions,
   storeSearchKey,
   storeSearchOptions,
@@ -66,6 +69,7 @@ import {
   invalidateApiTokenMutation,
   invalidateActionMutation,
   invalidateAiUsage,
+  invalidateAnnotationMutation,
   invalidateAppListing,
   invalidateRunResults,
   recentChangesKey,
@@ -81,6 +85,7 @@ import {
   invalidateLocalizationMutation,
   invalidateKeywordDiscoveries,
   invalidateKeywordMutation,
+  invalidateListingTargetsMutation,
   invalidateMarketSeed,
   invalidateKeywords,
   invalidateLinkMutation,
@@ -493,6 +498,15 @@ describe("appKeys", () => {
     );
   });
 
+  it("keys a filtered change timeline apart, under the same root", () => {
+    const filtered = appKeys.changes(APP, 90, undefined, { owner: "yours" });
+
+    expect(filtered).not.toEqual(appKeys.changes(APP, 90));
+    expect(filtered.slice(0, appKeys.changesRoot(APP).length)).toEqual(
+      appKeys.changesRoot(APP),
+    );
+  });
+
   it("audits the home listing without naming its country", async () => {
     const requested: string[] = [];
     vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
@@ -876,8 +890,33 @@ describe("invalidation sets", () => {
       appKeys.firstRun(APP),
       appKeys.keywordDiscoveriesRoot(APP),
       appKeys.rankingsRoot(APP),
+      appKeys.listingTargetsRoot(APP),
+      appKeys.coveragePreviewRoot(APP),
       workspaceChecklistKey,
     ]);
+  });
+
+  it("keys the targets under the app", () => {
+    const key = listingTargetsOptions(APP, "en-US").queryKey;
+
+    expect(isPrefixOf(appKeys.detail(APP), key)).toBe(true);
+    expect(isPrefixOf(appKeys.listingTargetsRoot(APP), key)).toBe(true);
+    expect(key).not.toEqual(listingTargetsOptions(APP, "en-GB").queryKey);
+  });
+
+  it("refreshes the targets, the keywords, the audit and the draft coverage after a targets save", () => {
+    const keys = invalidatedKeys((client) =>
+      invalidateListingTargetsMutation(client, APP),
+    );
+
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        appKeys.listingTargetsRoot(APP),
+        appKeys.keywordsRoot(APP),
+        appKeys.metadataAuditRoot(APP),
+        appKeys.coveragePreviewRoot(APP),
+      ]),
+    );
   });
 
   it("keys every rankings read under the app's rankings root", () => {
@@ -928,6 +967,8 @@ describe("invalidation sets", () => {
       appKeys.firstRun(APP),
       appKeys.keywordDiscoveriesRoot(APP),
       appKeys.rankingsRoot(APP),
+      appKeys.listingTargetsRoot(APP),
+      appKeys.coveragePreviewRoot(APP),
       workspaceChecklistKey,
       appKeys.listingMarkets(APP),
       budgetKey,
@@ -951,6 +992,8 @@ describe("invalidation sets", () => {
       appKeys.firstRun(APP),
       appKeys.keywordDiscoveriesRoot(APP),
       appKeys.rankingsRoot(APP),
+      appKeys.listingTargetsRoot(APP),
+      appKeys.coveragePreviewRoot(APP),
       workspaceChecklistKey,
       appKeys.metadataAuditRoot(APP),
     ]);
@@ -973,6 +1016,8 @@ describe("invalidation sets", () => {
       appKeys.firstRun(APP),
       appKeys.keywordDiscoveriesRoot(APP),
       appKeys.rankingsRoot(APP),
+      appKeys.listingTargetsRoot(APP),
+      appKeys.coveragePreviewRoot(APP),
       workspaceChecklistKey,
       appKeys.metadataAuditRoot(APP),
       accountPlanKey,
@@ -996,6 +1041,8 @@ describe("invalidation sets", () => {
       appKeys.firstRun(APP),
       appKeys.keywordDiscoveriesRoot(APP),
       appKeys.rankingsRoot(APP),
+      appKeys.listingTargetsRoot(APP),
+      appKeys.coveragePreviewRoot(APP),
       workspaceChecklistKey,
       appKeys.importPreviewRoot(APP),
     ]);
@@ -1089,6 +1136,23 @@ describe("invalidation sets", () => {
     },
   );
 
+  it("refreshes the comparison, not the other rankings, when an annotation changes", () => {
+    const client = new QueryClient();
+    const compared = appKeys.rankingsCompare(APP, {}, "us");
+    const rankings = appKeys.rankings(APP, {});
+    for (const key of [appKeys.annotations(APP), compared, rankings]) {
+      client.setQueryData<object>(key, {});
+    }
+
+    invalidateAnnotationMutation(client, APP);
+
+    expect(client.getQueryState(appKeys.annotations(APP))?.isInvalidated).toBe(
+      true,
+    );
+    expect(client.getQueryState(compared)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(rankings)?.isInvalidated).toBe(false);
+  });
+
   it("invalidates only the ai allowance", () => {
     expect(invalidatedKeys(invalidateAiUsage)).toEqual([accountPlanKey]);
   });
@@ -1096,14 +1160,23 @@ describe("invalidation sets", () => {
   it("refreshes the connections, the funnels and the checklist after a store connection change", () => {
     const client = new QueryClient();
     const funnel = ["apps", APP, "funnel"];
+    const spikes = funnelSpikesOptions(APP, 90, "de").queryKey;
     client.setQueryData(funnel, {});
+    client.setQueryData<object>(spikes, {});
     client.setQueryData(workspaceChecklistKey, {});
 
     invalidateStoreConnectionMutation(client);
 
     expect(client.getQueryState(funnel)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(spikes)?.isInvalidated).toBe(true);
     expect(client.getQueryState(workspaceChecklistKey)?.isInvalidated).toBe(
       true,
+    );
+  });
+
+  it("reads the spikes of a chart from its first day", () => {
+    expect(chartSpikesOptions(APP, 30, "de").queryKey).toEqual(
+      funnelSpikesOptions(APP, 31, "de").queryKey,
     );
   });
 

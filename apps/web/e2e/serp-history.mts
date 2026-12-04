@@ -4,6 +4,7 @@ import type {
   KeywordWordMatch,
   SerpEntryItem,
   SerpExitItem,
+  SerpKeywordPlacement,
   SerpSnapshot,
   SerpTitleMatch,
 } from "@asobeast/shared";
@@ -36,6 +37,8 @@ interface Seed {
   isCompetitor?: boolean;
   previous?: number | null;
   movement?: ChartMovement;
+  shortDescription?: string;
+  shortDescriptionSeenOn?: string;
 }
 
 const fold = (text: string) =>
@@ -72,6 +75,38 @@ function titleMatchOf(
   return found > 0 ? "partial" : "none";
 }
 
+const tokensOf = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+
+const holdsKeyword = (
+  text: string,
+  keyword: string,
+  words: readonly string[],
+) => {
+  const match = titleMatchOf(text, keyword, words);
+  return match === "phrase" || match === "words";
+};
+
+function placementFor(
+  seed: Seed,
+  keyword: string,
+  words: readonly string[],
+): SerpKeywordPlacement | undefined {
+  const inTitle = holdsKeyword(seed.title, keyword, words);
+  if (seed.shortDescription === undefined) return inTitle ? "title" : undefined;
+  const inDescription = holdsKeyword(seed.shortDescription, keyword, words);
+  if (inTitle) return inDescription ? "both" : "title";
+  if (inDescription) return "subtitle";
+  const known = new Set([
+    ...tokensOf(seed.title),
+    ...tokensOf(seed.shortDescription),
+  ]);
+  return words.every((word) => known.has(word)) ? "split" : "none";
+}
+
 function deltaOf(position: number, previous: number | null): number | null {
   return previous === null ? null : position - previous;
 }
@@ -95,6 +130,8 @@ function entryOf(
       ? position
       : seed.previous;
   const delta = deltaOf(position, previous);
+  const titleMatch = titleMatchOf(seed.title, keyword, words);
+  const placement = placementFor(seed, keyword, words);
   return {
     position,
     storeAppId: seed.storeAppId,
@@ -109,8 +146,18 @@ function entryOf(
       seed.iconUrl === undefined
         ? SERP_ICON_URLS[position % SERP_ICON_URLS.length]
         : seed.iconUrl,
-    titleMatch: titleMatchOf(seed.title, keyword, words),
+    titleMatch,
     titleSegments: segmentsOf(seed.title, words),
+    ...(placement ? { placement } : {}),
+    ...(seed.shortDescription === undefined
+      ? {}
+      : {
+          shortDescription: seed.shortDescription,
+          shortDescriptionSegments: segmentsOf(seed.shortDescription, words),
+        }),
+    ...(seed.shortDescriptionSeenOn === undefined
+      ? {}
+      : { shortDescriptionSeenOn: seed.shortDescriptionSeenOn }),
     previous,
     delta,
     movement: compared ? (seed.movement ?? movementOf(delta)) : "none",
@@ -305,6 +352,37 @@ const singleDay = (
   }),
 ];
 
+const PLAY_LISTINGS: Record<number, Partial<Seed>> = {
+  2: {
+    appId: "app-gp",
+    shortDescription: "Stay on track with a pomodoro timer",
+  },
+  3: {
+    title: "Pomodoro Clock 3",
+    appId: "comp-gp-3",
+    isCompetitor: true,
+    shortDescription: "A timer for deep work",
+  },
+  4: {
+    appId: "comp-gp-4",
+    isCompetitor: true,
+    shortDescription: "Pomodoro timer for study sessions",
+  },
+  5: {
+    appId: "comp-gp-5",
+    isCompetitor: true,
+    shortDescription: "Habit tracker with daily goals",
+  },
+  8: {
+    shortDescription: "Pomodoro timer with focus music",
+    shortDescriptionSeenOn: YESTERDAY,
+  },
+  9: {
+    shortDescription: "Plan tasks and calendars",
+    shortDescriptionSeenOn: YESTERDAY,
+  },
+};
+
 const PLAY_SEEDS: Seed[] = Array.from({ length: 12 }, (_, index) => ({
   storeAppId: `com.example.pomodoro${index + 1}`,
   title:
@@ -314,6 +392,7 @@ const PLAY_SEEDS: Seed[] = Array.from({ length: 12 }, (_, index) => ({
   ratingAvg: 4 + (index % 6) / 10,
   ratingCount: null,
   iconUrl: SERP_PLAY_ICON_URL,
+  ...PLAY_LISTINGS[index + 1],
 }));
 
 export const SERP_PLAY_AVERAGE =
@@ -350,11 +429,13 @@ export const SERP_HISTORY: Record<string, SerpSnapshot[]> = {
   ],
 };
 
+export const SERP_STALE_DAY = utcDaysAgo(3);
+
 export const SERP_STALE_HISTORY: Record<string, SerpSnapshot[]> = {
   "kw-4": singleDay(
     "kw-4",
     "productivity app",
-    utcDaysAgo(3),
+    SERP_STALE_DAY,
     filler(101, 150, "Productivity App"),
   ),
 };

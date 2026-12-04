@@ -3,6 +3,7 @@ import { Store } from '@prisma/client';
 import { Job } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  CaptureLocalizationsPayload,
   CheckCategoryPayload,
   DetectLocalizationPayload,
   InspectKeywordPayload,
@@ -32,6 +33,8 @@ export class JobTargetCountry {
         );
       case JOBS.DETECT_LOCALIZATION:
         return (job.data as DetectLocalizationPayload).country;
+      case JOBS.CAPTURE_LOCALIZATIONS:
+        return (job.data as CaptureLocalizationsPayload).country;
       case JOBS.REFRESH_APP: {
         const { appId, country } = job.data as RefreshAppPayload;
         return country ?? this.appCountry(appId);

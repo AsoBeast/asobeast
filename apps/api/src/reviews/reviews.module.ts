@@ -16,6 +16,7 @@ import { ReviewTranslationController } from './review-translation.controller';
 import { ReviewTranslator } from './review-translator.service';
 import { ReviewsController } from './reviews.controller';
 import { ReviewsService } from './reviews.service';
+import { ReviewAlerts } from './review-alerts';
 
 @Module({
   imports: [StoreProvidersModule, StoreConnectModule, AlertsModule, AiModule],
@@ -28,6 +29,7 @@ import { ReviewsService } from './reviews.service';
   providers: [
     AscReviewLocator,
     ReviewsService,
+    ReviewAlerts,
     ReviewInserts,
     ReviewRepliesService,
     ReviewReplyAssistant,

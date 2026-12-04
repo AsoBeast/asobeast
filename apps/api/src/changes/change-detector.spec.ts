@@ -64,6 +64,16 @@ describe('detectChanges', () => {
     ]);
   });
 
+  it.each([
+    ['a listed price becomes unknown', 0, null],
+    ['an unknown price becomes listed', null, 4.99],
+  ])('records no price change when %s', (_, before, after) => {
+    const prev = makeSnapshot({ price: before });
+    const next = makeSnapshot({ price: after });
+
+    expect(detectChanges(prev, next)).toEqual([]);
+  });
+
   it('stores screenshot counts', () => {
     const prev = makeSnapshot({ screenshotsCount: 5 });
     const next = makeSnapshot({ screenshotsCount: 8 });

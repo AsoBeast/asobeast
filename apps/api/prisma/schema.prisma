@@ -44,6 +44,7 @@ model Workspace {
   name                          String                  @default("Default")
   apps                          App[]
   appGroups                     AppGroup[]
+  appFolders                    AppFolder[]
   webhooks                      Webhook[]
   emailAlerts                   EmailAlert[]
   alertEvents                   AlertEvent[]
@@ -56,6 +57,7 @@ model Workspace {
   snapshotScreenshots           SnapshotScreenshot[]
   keywordFields                 KeywordField[]
   appLocalizations              AppLocalization[]
+  listingTargets                ListingTarget[]
   appSetups                     AppSetup[]
   keywordDiscoveries            KeywordDiscovery[]
   keywordInspections            KeywordInspection[]
@@ -126,6 +128,7 @@ model User {
   sessionVersion        Int               @default(0)
   termsAcceptedAt       DateTime?
   termsVersion          String?
+  locale                String?
   tokens                ApiToken[]
   sessions              Session[]
   actionEvents          ActionEvent[]
@@ -227,6 +230,19 @@ model AppGroup {
   @@index([workspaceId])
 }
 
+model AppFolder {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  apps        App[]
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, name])
+  @@unique([id, workspaceId])
+  @@index([workspaceId])
+}
+
 model App {
   id                     String                  @id @default(cuid())
   workspaceId            String
@@ -234,6 +250,7 @@ model App {
   store                  Store
   storeAppId             String
   country                String                  @default("us")
+  defaultLocalization    String?
   name                   String?
   iconUrl                String?
   delistedAt             DateTime?
@@ -244,10 +261,13 @@ model App {
   competitors            App[]                   @relation("AppCompetitors")
   groupId                String?
   group                  AppGroup?               @relation(fields: [groupId, workspaceId], references: [id, workspaceId], onDelete: NoAction)
+  folderId               String?
+  folder                 AppFolder?              @relation(fields: [folderId, workspaceId], references: [id, workspaceId], onDelete: NoAction)
   snapshots              AppSnapshot[]
   tracked                TrackedKeyword[]
   keywordFields          KeywordField[]
   appLocalizations       AppLocalization[]
+  listingTargets         ListingTarget[]
   rankings               KeywordRanking[]
   categoryRanks          CategoryRank[]
   changeEvents           ChangeEvent[]
@@ -255,6 +275,7 @@ model App {
   reviews                Review[]
   reviewReplies          ReviewReply[]
   replyGuidelines        String?
+  reviewLanguages        String[]                @default([])
   autoTrackRanked        Boolean                 @default(false)
   suggestProbes          SuggestProbe[]
   auditInsight           AuditInsight?
@@ -280,12 +301,14 @@ model App {
 }
 
 model KeywordFieldSync {
-  appId       String
-  workspaceId String
-  app         App       @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
-  version     String?
-  syncedAt    DateTime?
-  lastError   String?
+  appId                   String
+  workspaceId             String
+  app                     App       @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  version                 String?
+  syncedAt                DateTime?
+  lastError               String?
+  primaryLocale           String?
+  descriptionFingerprints Json?
 
   @@id([appId, workspaceId])
   @@index([workspaceId])
@@ -312,25 +335,26 @@ model FeaturingSync {
 }
 
 model AppSnapshot {
-  id             String               @id @default(cuid())
-  appId          String
-  app            App                  @relation(fields: [appId], references: [id], onDelete: Cascade)
-  country        String?
-  localization   String?
-  title          String
-  subtitle       String?
-  summary        String?
-  description    String
-  ratingAvg      Float?
-  ratingCount    Int?
-  installs       BigInt?
-  price          Float?
-  version        String?
-  releasedAt     DateTime?
-  storeUpdatedAt DateTime?
-  raw            Json
-  screenshots    SnapshotScreenshot[]
-  capturedAt     DateTime             @default(now())
+  id              String               @id @default(cuid())
+  appId           String
+  app             App                  @relation(fields: [appId], references: [id], onDelete: Cascade)
+  country         String?
+  localization    String?
+  title           String
+  subtitle        String?
+  summary         String?
+  description     String
+  ratingAvg       Float?
+  ratingCount     Int?
+  ratingHistogram Json?
+  installs        BigInt?
+  price           Float?
+  version         String?
+  releasedAt      DateTime?
+  storeUpdatedAt  DateTime?
+  raw             Json
+  screenshots     SnapshotScreenshot[]
+  capturedAt      DateTime             @default(now())
 
   @@index([appId, country, localization, capturedAt])
 }
@@ -471,6 +495,19 @@ model AppLocalization {
   localization String
   origin       String
   createdAt    DateTime  @default(now())
+
+  @@id([appId, localization])
+  @@index([workspaceId])
+}
+
+model ListingTarget {
+  appId        String
+  workspaceId  String
+  app          App       @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  localization String
+  slots        String[]
+  updatedAt    DateTime  @updatedAt
 
   @@id([appId, localization])
   @@index([workspaceId])
@@ -632,6 +669,73 @@ model SerpEntry {
   @@id([keywordId, date, position])
   @@index([storeAppId, date])
   @@index([keywordId, date])
+}
+
+model PlayShortDescription {
+  storeAppId String
+  country    String
+  day        DateTime @db.Date
+  text       String
+  createdAt  DateTime @default(now())
+
+  @@id([storeAppId, country, day])
+  @@index([day])
+}
+
+model StoreIndexDay {
+  store                  Store
+  country                String
+  day                    DateTime @db.Date
+  method                 String
+  source                 String
+  value                  Float?
+  shareAbove80           Float?
+  leadingAppShare        Float?
+  valueWithoutLeadingApp Float?
+  sourceShift            Float?
+  meanDistance           Float?
+  medianGapHours         Float?
+  expected               Int
+  checked                Int
+  scored                 Int
+  shortLists             Int
+  baselined              Int
+  inherited              Int
+  skipped                String?
+  computedAt             DateTime @default(now())
+
+  @@id([store, country, day, method])
+}
+
+model SearchSourceEpoch {
+  store       Store
+  source      String
+  firstSeenAt DateTime
+
+  @@id([store, firstSeenAt])
+}
+
+model ShelfEntry {
+  store            Store
+  hostStoreAppId   String
+  country          String
+  date             DateTime @db.Date
+  position         Int
+  listedStoreAppId String
+
+  @@id([store, hostStoreAppId, country, date, position])
+  @@index([store, listedStoreAppId, country, date])
+}
+
+model ShelfRead {
+  store          Store
+  hostStoreAppId String
+  country        String
+  date           DateTime @db.Date
+  size           Int
+  capturedAt     DateTime
+
+  @@id([store, hostStoreAppId, country, date])
 }
 
 model ChangeEvent {
@@ -873,6 +977,7 @@ model ProxyHealth {
   lastSuccessAt       DateTime?
   lastFailureAt       DateTime?
   lastOutcome         ProxyOutcome?
+  lastRefusalStatus   Int?
   updatedAt           DateTime      @updatedAt
 
   @@id([endpointId, store])
@@ -1015,6 +1120,7 @@ model StoreReportRequest {
   lastProcessingDate         DateTime?             @db.Date
   detailedReportId           String?
   detailedLastProcessingDate DateTime?             @db.Date
+  spikesJudgedThrough        DateTime?             @db.Date
   createdAt                  DateTime              @default(now())
   updatedAt                  DateTime              @updatedAt
   instances                  StoreReportInstance[]

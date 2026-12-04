@@ -19,6 +19,7 @@ import { DailyTargets, DailyTargetsCollector } from './daily-targets.service';
 import { localizationReads } from './localization-reads';
 import { OverLimitRegistry } from './over-limit.registry';
 import { requestsFor, requestsPerJob } from './request-weights';
+import { reviewLanguagesOf } from '../reviews/review-languages';
 
 const HOUR_MS = 3_600_000;
 
@@ -112,10 +113,17 @@ export class DailyBudgetService {
     const categories = buckets.filter(
       (bucket) => bucket.store === store,
     ).length;
-    const reviews = targets.reviewApps.filter(
-      (app) => app.store === store,
-    ).length;
-    const total = requestsFor(store, { apps, keywords, categories, reviews });
+    const reviewApps = targets.reviewApps.filter((app) => app.store === store);
+    const reviews = reviewApps.length;
+    const reviewRequests = sum(reviewApps, (app) =>
+      Math.max(reviewLanguagesOf(app.store, app.country).length, 1),
+    );
+    const total = requestsFor(store, {
+      apps,
+      keywords,
+      categories,
+      reviews: reviewRequests,
+    });
     const capacityPerDay = await this.capacity.perDay(store);
 
     return {

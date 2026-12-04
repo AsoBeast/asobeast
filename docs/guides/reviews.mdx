@@ -2,7 +2,7 @@
 title: Sync reviews, reply to them and mine keyword ideas
 description: Reviews sync in the daily pipeline for the home storefront. See what people mention, translate a review, draft and track a reply to each one, and turn repeated language in negative reviews into keyword ideas and action items.
 icon: message-square
-keywords: ["reviews","ratings history","review mining","negative reviews","themes","reply to reviews","AI reply","translate reviews","updated after reply"]
+keywords: ["reviews","ratings history","new ratings average","review mining","negative reviews","themes","reply to reviews","AI reply","translate reviews","updated after reply"]
 ---
 
 Reviews give AsoBeast two things a listing cannot: the words your users actually use, and an early signal that something in the latest release is going wrong.
@@ -14,6 +14,8 @@ Reviews sync as part of the daily pipeline, which starts at `CRON_DAILY` and def
 A reviewer on Google Play can edit a review after it was posted, and the store keeps the same review id. The daily sync takes the newer score, title, text, version and date of an edited review it already stored, and sends no alert for it. When the store also shows a developer reply that is older than the edit, the review is **Updated after reply**, described under [Reply to reviews](#reply-to-reviews).
 
 A Google Play review can carry a star rating and no text. It is stored like any other review, shows as "No written review" on the reviews page, counts in the star filters and the negative review totals, and sends a `review.negative` alert that reads "no written review" when its rating is at or below `ALERT_REVIEW_SCORE_MAX`. A review whose text is only white space is shown the same way. It contributes nothing to the keyword ideas mined from review text.
+
+Google Play lists reviews by the language people write in. In a storefront that reads several languages, AsoBeast asks for each of them, and for English too, and keeps every review once: Belgium reads English, Dutch and French, Canada English and French, Switzerland German, French, Italian and English. A storefront that would read more than four languages, such as India, is read in its main language. Each extra language adds one store request to the daily sync of that app. When an app starts reading a language for the first time, its earlier reviews in that language are added quietly, without review alerts, after the languages it already reads, so a new language the store fails to answer never holds back the reviews and alerts of the others. App Store reviews come from one feed per storefront in every language.
 
 Review sync stays on the home market, like category ranks and the ratings history. See [Countries and markets](/concepts/countries).
 
@@ -29,7 +31,7 @@ Beside the list, **What people mention** shows the phrases that stand out in two
 
 Each phrase is compared with the newest 500 reviews in the version and period filters, so the panel still names complaints when the star filter keeps only one star reviews. When most of those reviews are high rated, a complaint has to stand out clearly against them, while a phrase counts as praise as soon as it leans as positive as they do. When most are low rated, the roles swap, so a bad release still lists its complaints. The number on a phrase counts the first 200 reviews that match every filter in the list's order, the same reviews a search reaches, and a phrase needs at least two of them. Pressing a phrase searches the list for it in quotes, so the list holds the reviews the number counted, and pressing it again clears the search.
 
-A phrase holds up to four words and never starts or ends with the app's own name, a word such as `app`, `good`, `love`, `use` or `time`, or a function word of the review's language, so a Spanish review in a United States storefront adds no `que`. AsoBeast skips the function words of English and of the 15 languages listed under [How are auto tracked keywords chosen?](/concepts/stores#how-are-auto-tracked-keywords-chosen), so a review in another language, such as Russian, keeps its function words as phrases. When a longer phrase covers most mentions of a shorter one, only the longer is shown, so `encountered a fatal error` replaces `fatal error`. The phrases come from the same extraction as the keyword ideas described under [Mine reviews for keyword ideas](#mine-reviews-for-keyword-ideas). No AI is involved and no store request is made.
+A phrase holds up to four words and never starts or ends with the app's own name, a word such as `app`, `good`, `love`, `use` or `time`, or a function word of the review's language, so a Spanish review in a United States storefront adds no `que`. AsoBeast skips the function words of English and of the languages listed under [How are auto tracked keywords chosen?](/concepts/stores#how-are-auto-tracked-keywords-chosen), so a review in another language, such as Hindi, keeps its function words as phrases. When a longer phrase covers most mentions of a shorter one, only the longer is shown, so `encountered a fatal error` replaces `fatal error`. The phrases come from the same extraction as the keyword ideas described under [Mine reviews for keyword ideas](#mine-reviews-for-keyword-ideas). No AI is involved and no store request is made.
 
 ## Reply to reviews
 
@@ -69,13 +71,31 @@ The ratings chart tracks the average rating and the rating count over time, take
 
 The **Rating** figure on the app overview draws the same average for the home storefront when you select it. While the home market is shown, the figure also carries its change over the last 7 days.
 
+### New ratings average
+
+An app with thousands of ratings barely moves its overall average, even when recent users love or hate the latest release. The new ratings average is the average of only the ratings added over the chosen range. It shows whether recent ratings pull the average up or down long before the overall figure moves.
+
+The average chart draws it as a second line, averaged over the 7 days up to each day, so the line starts a week into the range. The sentence under the chart covers the whole range, so the line and the sentence can differ.
+
+On the App Store it is worked out from the average and the number of ratings the store reported on each day. The figure is missing when fewer than five ratings were added, when the app has so many ratings that the store's rounding of its average could move the answer by more than a twentieth of a star, or when the answer falls outside one to five stars by more than that rounding explains; an answer just past five stars reads as five, and one just under one star reads as one. A day on which the number of ratings drops, because the store reset it or switched which ratings it counts, starts the count over: the sentence adds up the ratings before and after the drop separately, and the line leaves a gap until a full week has passed since the drop. The store reports only its average and its total, so a rating that someone edited or removed counts in the figure too.
+
+On Google Play it is worked out from the number of ratings at each star that Google Play reports every day, which AsoBeast keeps with each daily snapshot. The difference between two days is the exact number of ratings added at each star, so no rounding allowance is needed. The figure is missing when fewer than five ratings were added or when the answer falls outside one to five stars. A day on which the star counts add up to fewer ratings than the day before starts the count over, as on the App Store. A rating that someone moved from one star to another changes the counts of both stars, and the figure counts that change.
+
+The star counts of Google Play add up to slightly fewer ratings than the rating count it shows, so AsoBeast works from the star counts alone. A day whose star counts differ from the rating count by more than 2 percent is left out, because the store did not report every star. Days stored before AsoBeast kept the star counts were filled in from the stored listing when it was upgraded, and a day without star counts is skipped. When no day of the range has them, nothing is shown.
+
+Under that sentence, a second sentence compares it with your tracked competitors: the middle value, the median, of their new ratings averages over the same range, how many competitors it covers, and whether it is above or below yours. If your own app has no figure, the comparison is left out. It reads up to ten competitors, the first ones you added that the store still lists, and works out each one's figure the same way as yours, so a competitor with too few new ratings is left out of the median.
+
+It shows only when at least three competitors have a figure, because a median of fewer says little. With three or more tracked competitors and fewer than three figures, the page says that fewer than three have enough new ratings to compare. With fewer than three tracked competitors it shows nothing. On the App Store a competitor with very many ratings often has no figure over a short range, because the store's rounding of its average hides a small number of new ratings, so a longer range can bring it back.
+
 ## Set a ratings goal
 
 Beside the list, **Ratings goal** says how many five-star ratings it takes for the store to show a higher average. Enter the average you want the store to show, from 0.1 to 5.0, and the number of days, from 1 to 365. The target starts at the next tenth above the average the store shows now, and the days at 30.
 
 The store shows the average with one decimal, so showing 4.5 means reaching 4.45. The card counts the five-star ratings that lift the current average to that point and says how fast they need to come: a number a day, or one every few days when fewer ratings are needed than there are days. It reads the newest listing of the home storefront and makes no store request.
 
-The answer assumes every new rating is five stars. Google Play gives recent ratings more weight in the average it shows, so for a Google Play app read the answer as a rough guide. With fewer than 20 ratings each new one moves the average a lot, and an app with no ratings yet needs only its first five-star rating. Competitors have no ratings goal.
+The answer assumes every new rating is five stars. Google Play reports its own average, so for a Google Play app read the answer as a rough guide. With fewer than 20 ratings each new one moves the average a lot, and an app with no ratings yet needs only its first five-star rating. Competitors have no ratings goal.
+
+For an App Store app the card also says where your current mix of ratings leads: at the number of ratings a day and the [new ratings average](#new-ratings-average) of the last 30 days, the average the store would show after the days you entered, or that the current mix cannot reach the target because new ratings average below it. On Google Play the card does not say where the current mix leads, because its average is not worked out from the ratings it counts.
 
 ## Compare ratings across markets
 

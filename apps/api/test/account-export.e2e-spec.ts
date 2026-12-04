@@ -132,6 +132,7 @@ describe('Account export credential state (e2e)', () => {
         resetExpiresAt: new Date(Date.now() + 3_600_000),
         verificationExpiresAt: new Date(Date.now() + 3_600_000),
         sessionVersion: 7,
+        locale: 'en-XA',
       },
     });
     await prisma.workspace.update({
@@ -195,6 +196,9 @@ describe('Account export credential state (e2e)', () => {
         createdAt: expect.any(String) as string,
       }),
     );
+    expect(
+      members.find((line) => line.row?.email === 'member@example.com')?.row,
+    ).toMatchObject({ locale: 'en-XA' });
     const workspace = lines.find((line) => line.table === 'workspace');
     expect(workspace?.row).toEqual(
       expect.objectContaining({
@@ -418,6 +422,46 @@ describe('Account export credential state (e2e)', () => {
       await prisma.keyword.deleteMany({
         where: { store: 'APP_STORE', text: { in: PAGED_KEYWORDS } },
       });
+    }
+  });
+
+  it('exports the target keywords of a localization with their slots', async () => {
+    const app = await prisma.app.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        store: 'APP_STORE',
+        storeAppId: '551000005',
+        name: 'Targeting Export',
+      },
+    });
+    try {
+      await prisma.listingTarget.create({
+        data: {
+          appId: app.id,
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          localization: 'en-US',
+          slots: ['habit tracker', '', 'focus timer'],
+        },
+      });
+
+      const { lines } = await exportAs({ cookie: ownerCookie });
+
+      expect(
+        lines
+          .filter(
+            (line) =>
+              line.table === 'listingTarget' && line.row?.appId === app.id,
+          )
+          .map((line) => line.row),
+      ).toEqual([
+        expect.objectContaining({
+          appId: app.id,
+          localization: 'en-US',
+          slots: ['habit tracker', '', 'focus timer'],
+        }),
+      ]);
+    } finally {
+      await prisma.app.delete({ where: { id: app.id } });
     }
   });
 });

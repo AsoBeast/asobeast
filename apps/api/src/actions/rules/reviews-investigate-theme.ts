@@ -11,6 +11,7 @@ import type {
   ActionReview,
 } from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
+import { heldFirstWithin } from './held-first-within';
 
 export { REVIEW_THEME_MIN_MENTIONS };
 export const REVIEW_THEME_GROWTH_FACTOR = 2;
@@ -116,7 +117,7 @@ function detectForApp(
     ),
   );
 
-  return [...current.entries()]
+  const ranked = [...current.entries()]
     .filter(([theme, mentions]) => {
       if (mentions < REVIEW_THEME_MIN_MENTIONS) return false;
       const before = previous.get(theme) ?? 0;
@@ -126,7 +127,7 @@ function detectForApp(
       ([leftTheme, left], [rightTheme, right]) =>
         right - left || leftTheme.localeCompare(rightTheme),
     )
-    .map(([theme, mentions], index): DetectedAction => {
+    .map(([theme, mentions]): DetectedAction => {
       const evidence: ReviewsInvestigateThemeEvidence = {
         rule: 'reviews.investigate_theme',
         theme,
@@ -162,9 +163,13 @@ function detectForApp(
           ),
         },
         evidence,
-        ...(index < REVIEW_THEME_MAX_PER_APP ? {} : { withheld: true }),
       };
     });
+  return heldFirstWithin(
+    ranked,
+    app.heldCappedFingerprints,
+    REVIEW_THEME_MAX_PER_APP,
+  );
 }
 
 export function detectReviewsInvestigateTheme(

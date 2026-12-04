@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Store } from '@prisma/client';
 import { KeywordScope, RANK_DEPTH, SERP_CAPTURE_DEPTH } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { ImplausibleResultError } from '../store-providers/errors';
@@ -6,6 +7,7 @@ import {
   askAgainWhileEmpty,
   confirmEmptyAnswer,
   EMPTY_ANSWER_RETRIES,
+  EMPTY_SEARCH_CONFIRMATIONS,
   isImplausiblyEmpty,
   settleOnLastAttempt,
 } from '../store-providers/result-plausibility';
@@ -41,6 +43,35 @@ export function positionsByStoreAppId(
   });
   return positions;
 }
+
+export const RECHECK_MAX_POSITION = RANK_DEPTH / 2;
+
+export interface PreviouslyRanked {
+  storeAppId: string;
+  previousPosition: number | null;
+}
+
+export const recheckCandidates = (
+  apps: Iterable<PreviouslyRanked>,
+): Set<string> =>
+  new Set(
+    [...apps]
+      .filter(
+        ({ previousPosition }) =>
+          previousPosition !== null && previousPosition <= RECHECK_MAX_POSITION,
+      )
+      .map(({ storeAppId }) => storeAppId),
+  );
+
+export function missingFrom(
+  results: readonly SearchItem[],
+  expected: Iterable<string>,
+): string[] {
+  const listed = new Set(results.map(({ storeAppId }) => storeAppId));
+  return [...expected].filter((storeAppId) => !listed.has(storeAppId));
+}
+
+const NOTHING_EXPECTED: ReadonlySet<string> = new Set();
 
 export const reachedDepth = (results: readonly SearchItem[]): number =>
   results.length === 0 ? RANK_DEPTH : Math.min(results.length, RANK_DEPTH);
@@ -80,12 +111,17 @@ export class SerpCapture {
   async search(
     keyword: KeywordScope,
     finalAttempt: boolean,
+    expected: ReadonlySet<string> = NOTHING_EXPECTED,
   ): Promise<SerpAnswer | null> {
     const provider = this.registry.get(keyword.store);
     const ask = () =>
       provider.search(keyword.text, keyword.country, RANK_DEPTH);
     const results = await ask();
-    if (results.length > 0) return answerOf(results);
+    if (results.length > 0) {
+      return answerOf(
+        await this.recheckMissing(keyword, ask, results, expected),
+      );
+    }
 
     const today = utcToday();
     const lastRanked = await this.prisma.serpEntry.findFirst({
@@ -118,12 +154,38 @@ export class SerpCapture {
     );
   }
 
+  private async recheckMissing(
+    keyword: KeywordScope,
+    ask: () => Promise<SearchItem[]>,
+    results: SearchItem[],
+    expected: ReadonlySet<string>,
+  ): Promise<SearchItem[]> {
+    if (keyword.store !== Store.APP_STORE) return results;
+    const missing = missingFrom(results, expected);
+    if (missing.length === 0) return results;
+    try {
+      const again = await ask();
+      const stillMissing = missingFrom(again, expected).length;
+      this.logger.debug(
+        `a second search for "${keyword.text}" in ${keyword.country} left out ${stillMissing} expected apps where the first left out ${missing.length}`,
+      );
+      return stillMissing < missing.length ? again : results;
+    } catch (error) {
+      this.logger.warn(
+        `a second search for "${keyword.text}" in ${keyword.country} failed, so the first answer stands: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return results;
+    }
+  }
+
   private async confirmEmpty(
     keyword: KeywordScope,
     ask: () => Promise<SearchItem[]>,
   ): Promise<SerpAnswer> {
-    const retries = EMPTY_ANSWER_RETRIES[keyword.store];
-    const { confirmed, results } = await confirmEmptyAnswer(ask, retries);
+    const { confirmed, results } = await confirmEmptyAnswer(
+      ask,
+      EMPTY_SEARCH_CONFIRMATIONS[keyword.store],
+    );
     if (results.length > 0) return answerOf(results);
     if (confirmed) return { results: [], resultCount: 0 };
     this.logger.warn(

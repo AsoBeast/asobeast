@@ -17,22 +17,22 @@ import {
   AppStoreSearchResult,
   isMissingApp,
 } from './app-store.lib';
-import { resolvedArtworkUrl } from './app-store-artwork';
 import { lookupLanguage, pageLanguage } from './app-store-languages';
 import {
   AppStorePageExtract,
-  PageSimilarItem,
   parseAppStorePageDocument,
-  parseSimilarItems,
 } from './app-store-page';
+import { pageShelfOf, similarOf } from './app-store-shelf';
 import { MissingApp, StoreAppNotFoundError, StoreRequestError } from './errors';
 import { listedInIphoneSearch } from './iphone-search';
 import { ownSubtitle } from './own-subtitle';
 import { Abortable, storeDeadline } from './store-deadline';
+import { reviewPagesWithin } from './review-pages';
 import { retryStoreCall } from './store-retry';
 import {
   ChartItem,
   NormalizedApp,
+  NormalizedShelf,
   ReviewResult,
   SearchItem,
   SearchOptions,
@@ -53,6 +53,7 @@ interface PageRead {
   pageUnavailable: boolean;
   extract?: AppStorePageExtract;
   extractUnavailable: boolean;
+  similarShelf?: NormalizedShelf;
 }
 
 @Injectable()
@@ -160,18 +161,18 @@ export class AppStoreProvider implements StoreProvider {
   async reviews(
     storeAppId: string,
     country: string,
-    page: number,
+    pages: number,
   ): Promise<ReviewResult[]> {
-    const clampedPage = Math.min(Math.max(page, 1), 10);
-    const results = await this.withRetry('reviews', (deadline) =>
-      this.lib.reviews({
-        id: Number(storeAppId),
-        country,
-        page: clampedPage,
-        ...deadline,
-      }),
-    );
-    return results.map((item) => this.toReviewResult(item));
+    const id = Number(storeAppId);
+    const reviews: ReviewResult[] = [];
+    for (let page = 1; page <= reviewPagesWithin(pages); page++) {
+      const results = await this.withRetry('reviews', (deadline) =>
+        this.lib.reviews({ id, country, page, ...deadline }),
+      );
+      if (results.length === 0) break;
+      reviews.push(...results.map((item) => this.toReviewResult(item)));
+    }
+    return reviews;
   }
 
   async availability(
@@ -264,12 +265,14 @@ export class AppStoreProvider implements StoreProvider {
 
   private pageReadOf(storeAppId: string, listing: PageListing): PageRead {
     const extract = this.pageExtractOf(storeAppId, listing.document);
+    const similarShelf = pageShelfOf(storeAppId, listing.document, this.logger);
     return {
       ...(listing.subtitle !== undefined ? { subtitle: listing.subtitle } : {}),
       subtitleUnavailable: listing.listingUnavailable,
       pageUnavailable: false,
       ...(extract !== undefined ? { extract } : {}),
       extractUnavailable: extract === undefined,
+      ...(similarShelf !== undefined ? { similarShelf } : {}),
     };
   }
 
@@ -291,6 +294,7 @@ export class AppStoreProvider implements StoreProvider {
     raw: AppStoreAppResult,
     read: PageRead,
   ): NormalizedApp {
+    const ratingCount = raw.reviews ?? raw.currentVersionReviews;
     return {
       store: this.store,
       storeAppId: String(raw.trackId ?? raw.id),
@@ -302,25 +306,29 @@ export class AppStoreProvider implements StoreProvider {
       pageExtractUnavailable: read.extractUnavailable,
       description: raw.description,
       iconUrl: raw.icon,
-      ratingAvg: raw.score,
-      ratingCount: raw.reviews ?? raw.currentVersionReviews,
+      ratingAvg: ratedAverage(raw.score, ratingCount),
+      ratingCount,
       price: raw.price,
       version: raw.version,
       releasedAt: toDate(raw.released),
       storeUpdatedAt: toDate(raw.updated),
+      ...(read.similarShelf !== undefined
+        ? { similarShelf: read.similarShelf }
+        : {}),
       raw: snapshotRawOf(raw, read.extract),
       searchable: listedInIphoneSearch(raw.supportedDevices),
     };
   }
 
   private toSearchItem(item: AppStoreSearchResult): SearchItem {
+    const ratingCount = item.reviews ?? item.currentVersionReviews;
     return {
       storeAppId: String(item.trackId ?? item.id),
       title: item.title,
       developer: item.developer,
       ...(item.icon ? { iconUrl: item.icon } : {}),
-      ratingAvg: item.score,
-      ratingCount: item.reviews ?? item.currentVersionReviews,
+      ratingAvg: ratedAverage(item.score, ratingCount),
+      ratingCount,
       ...(item.primaryGenreId === undefined
         ? {}
         : { genreId: String(item.primaryGenreId) }),
@@ -347,7 +355,9 @@ export class AppStoreProvider implements StoreProvider {
       if (lastError instanceof ShellListingError) {
         throw lastError;
       }
-      throw new StoreRequestError(this.store, method, messageOf(lastError));
+      throw new StoreRequestError(this.store, method, messageOf(lastError), {
+        cause: lastError,
+      });
     }
   }
 }
@@ -388,21 +398,11 @@ function listingOf(html: string): PageListing {
   };
 }
 
-function similarOf(html: string): SearchItem[] {
-  return parseSimilarItems(html).map(similarItemOf);
-}
-
-function similarItemOf(item: PageSimilarItem): SearchItem {
-  return {
-    storeAppId: item.adamId,
-    title: item.title,
-    ...(item.developer !== null ? { developer: item.developer } : {}),
-    ...(item.subtitle !== null ? { summary: item.subtitle } : {}),
-    ...(item.iconTemplate !== null
-      ? { iconUrl: resolvedArtworkUrl(item.iconTemplate) }
-      : {}),
-    ...(item.rating !== null ? { ratingAvg: item.rating } : {}),
-  };
+function ratedAverage(
+  score: number | undefined,
+  count: number | undefined,
+): number | undefined {
+  return count === 0 ? undefined : score;
 }
 
 function toDate(value?: string): Date | undefined {

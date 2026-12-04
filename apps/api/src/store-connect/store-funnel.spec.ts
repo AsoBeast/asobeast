@@ -7,13 +7,36 @@ import {
   finalThrough,
   funnelPages,
   funnelScope,
+  importedThrough,
   marketFunnelScope,
   measureStoreFunnel,
+  reportScope,
   type FunnelDayRow,
   type PageDayRow,
 } from './store-funnel';
 
 const TODAY = new Date('2026-10-16T12:00:00.000Z');
+
+describe('importedThrough', () => {
+  const whole = ['2026-09-28', '2026-09-30', '2026-10-04'];
+
+  it.each([
+    ['both files reach the last day', whole, '2026-10-02'],
+    ['a file stops early', ['2026-09-28'], '2026-09-28'],
+    ['a file of the earlier month is missing', ['2026-10-04'], '2026-09-26'],
+    ['a file of the later month is missing', ['2026-09-30'], '2026-09-30'],
+    ['one file never arrived', [], '2026-09-26'],
+  ])('answers the last day both files cover when %s', (_, other, expected) => {
+    for (const reports of [
+      [whole, other],
+      [other, whole],
+    ]) {
+      expect(importedThrough(reports, '2026-09-27', '2026-10-02')).toBe(
+        expected,
+      );
+    }
+  });
+});
 
 const row = (
   date: string,
@@ -56,6 +79,16 @@ describe('funnelScope', () => {
   it('reads every row of the app store for all markets', () => {
     expect(funnelScope('APP_STORE')).toEqual({});
     expect(funnelScope('APP_STORE', 'us')).toEqual({ country: 'us' });
+  });
+});
+
+describe('reportScope', () => {
+  it('reads the days of the report that holds the scope', () => {
+    expect(reportScope('GOOGLE_PLAY')).toEqual({ territory: 'all' });
+    expect(reportScope('GOOGLE_PLAY', 'de')).toEqual({
+      territory: { not: 'all' },
+    });
+    expect(reportScope('APP_STORE', 'de')).toEqual({});
   });
 });
 
@@ -124,6 +157,35 @@ describe('measureStoreFunnel points', () => {
       conversion: 0.1,
     });
   });
+
+  it.each([
+    ['APP_STORE', undefined, 40],
+    ['APP_STORE', 'de', 40],
+    ['GOOGLE_PLAY', undefined, 12],
+    ['GOOGLE_PLAY', 'de', undefined],
+  ] as const)(
+    'answers the browse traffic %s reports for market %s',
+    (store, country, seen) => {
+      const { points } = measureStoreFunnel({
+        rows: [
+          row(daysBack(4), { impressions: 60, pageViews: 30 }),
+          row(daysBack(4), {
+            sourceType: 'browse',
+            impressions: 40,
+            pageViews: 12,
+          }),
+        ],
+        days: 5,
+        today: TODAY,
+        store,
+        country,
+        firstDate: daysBack(4),
+      });
+      const { browse } = points[0];
+
+      expect(browse?.impressions ?? browse?.pageViews).toBe(seen);
+    },
+  );
 
   it('answers a point for every day of the range, zero filled, oldest first', () => {
     const { points } = measureStoreFunnel({

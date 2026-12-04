@@ -12,15 +12,14 @@ import type {
   RankingSeries as RankingSeriesContract,
   TrackedKeywordItem,
 } from "@asobeast/shared";
-import {
-  ChartSkeleton,
-  MIN_TREND_POINTS,
-} from "@/components/charts/ChartStates";
+import { ChartSkeleton } from "@/components/charts/ChartStates";
+import { MIN_TREND_POINTS } from "@/lib/trend-points";
 import { CHART_HEIGHT } from "@/components/charts/theme";
 import {
   buildRankingChart,
   type RankingChartData,
 } from "@/components/charts/pivot";
+import { ownMarks, type ChartMark } from "@/components/charts/change-marks";
 import { RankingChart } from "@/components/charts/RankingChart";
 import {
   InsufficientHistory,
@@ -33,7 +32,8 @@ import {
   InlineQueryError,
 } from "@/components/layout/InlineQueryError";
 import {
-  changesOptions,
+  appDetailOptions,
+  chartChangesOptions,
   keywordsOptions,
   rankingsOptions,
 } from "@/lib/queries";
@@ -46,7 +46,6 @@ import {
 } from "@/lib/ranges";
 import { keywordChartSelectionParser } from "@/lib/search-params";
 import { survivingNeighbour, useFocusAfterCommit } from "@/lib/focus-handoff";
-import { listingChangeDays } from "./position-history";
 import {
   cappingLine,
   isCapped,
@@ -114,13 +113,19 @@ function KeywordDynamicsBody({
     keywordChartSelectionParser,
   );
   const focusAfterCommit = useFocusAfterCommit();
+  const { data: app } = useSuspenseQuery(appDetailOptions(id));
   const bounds = presetToRange(range);
   const rankingsRead = useQuery({
     ...rankingsOptions(id, { ...bounds, keywordIds: chart.charted }),
     placeholderData: keepPreviousData,
   });
   const changesRead = useQuery(
-    changesOptions(id, presetDays(range), queryMarket(market, homeCountry)),
+    chartChangesOptions(
+      id,
+      presetDays(range),
+      queryMarket(market, homeCountry),
+      { owner: "yours" },
+    ),
   );
 
   const data = rankingsRead.data;
@@ -143,10 +148,7 @@ function KeywordDynamicsBody({
   }
 
   const chartData = buildRankingChart(data.series, bounds.to);
-  const changeDays = listingChangeDays(changesRead.data?.events ?? [], {
-    country: market,
-    homeCountry,
-  });
+  const marks = ownMarks(changesRead.data?.events ?? [], app.store);
 
   const removeChip = (keywordId: string, trigger: HTMLElement) => {
     const remaining = withoutKeyword(chart.effective, keywordId);
@@ -180,7 +182,7 @@ function KeywordDynamicsBody({
         selectionPending={selectionPending}
         charted={chart.charted}
         tracked={tracked}
-        changeDays={[...changeDays.keys()]}
+        marks={marks}
         onWiden={onWiden}
         range={range}
       />
@@ -202,7 +204,7 @@ function DynamicsChartArea({
   selectionPending,
   charted,
   tracked,
-  changeDays,
+  marks,
   onWiden,
   range,
 }: {
@@ -210,7 +212,7 @@ function DynamicsChartArea({
   selectionPending: boolean;
   charted: readonly string[];
   tracked: TrackedKeywordItem[];
-  changeDays: string[];
+  marks: ChartMark[];
   onWiden: () => void;
   range: RangePreset;
 }) {
@@ -230,7 +232,7 @@ function DynamicsChartArea({
   if (chartData.checkedDays < MIN_TREND_POINTS) {
     return <InsufficientHistory data={chartData} />;
   }
-  return <RankingChart data={chartData} changeDates={changeDays} />;
+  return <RankingChart data={chartData} marks={marks} />;
 }
 
 function DynamicsReadErrors({

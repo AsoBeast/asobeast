@@ -35,10 +35,13 @@ const searchResults: SearchItem[] = Array.from({ length: 40 }, (_, index) => ({
   title: index < 12 ? `Puzzle Game ${index}` : `Other App ${index}`,
 }));
 
+const shortDescriptions = new Map<string, string>();
+
 const detailFor = (storeAppId: string): NormalizedApp => ({
   store: Store.GOOGLE_PLAY,
   storeAppId,
   title: `Puzzle Game ${storeAppId}`,
+  summary: shortDescriptions.get(storeAppId),
   description: 'Fixture description',
   ratingCount: 20_000,
   ratingAvg: 4.4,
@@ -102,8 +105,9 @@ describe('Scoring pipeline (e2e)', () => {
 
   beforeEach(async () => {
     await prisma.$executeRawUnsafe(
-      'TRUNCATE TABLE "App", "Keyword" RESTART IDENTITY CASCADE',
+      'TRUNCATE TABLE "App", "Keyword", "PlayShortDescription" RESTART IDENTITY CASCADE',
     );
+    shortDescriptions.clear();
   });
 
   afterAll(async () => {
@@ -134,6 +138,35 @@ describe('Scoring pipeline (e2e)', () => {
       prefixLength: 1,
       position: 1,
     });
+  });
+
+  it('keeps the google play short descriptions of a score in the shared table', async () => {
+    const scorePlayKeyword = async (text: string) => {
+      const keyword = await prisma.keyword.create({
+        data: { text, store: Store.GOOGLE_PLAY, country: 'us' },
+      });
+      await asWorkspace(app, () => scoring.scoreKeyword(keyword.id));
+    };
+    const today = new Date(new Date().toISOString().slice(0, 10));
+    shortDescriptions.set('app0', 'Solve a puzzle a day');
+    shortDescriptions.set('app9', 'Brain training for all');
+    shortDescriptions.set('app10', 'Below the top 10');
+
+    await scorePlayKeyword(KEYWORD);
+    shortDescriptions.set('app0', 'A later text of the same day');
+    shortDescriptions.set('app1', 'Blocks and shapes');
+    await scorePlayKeyword('brain game');
+
+    const kept = await prisma.playShortDescription.findMany({
+      orderBy: { storeAppId: 'asc' },
+      omit: { createdAt: true },
+    });
+    const shared = { country: 'us', day: today };
+    expect(kept).toEqual([
+      { ...shared, storeAppId: 'app0', text: 'Solve a puzzle a day' },
+      { ...shared, storeAppId: 'app1', text: 'Blocks and shapes' },
+      { ...shared, storeAppId: 'app9', text: 'Brain training for all' },
+    ]);
   });
 
   it('scores a keyword on demand and lists its v2 provenance', async () => {

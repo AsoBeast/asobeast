@@ -9,7 +9,7 @@ import {
   CheckLookup,
   currentCheckIn,
   hasBaseline,
-  keywordOf,
+  keywordOn,
   keywordsAtBaseline,
   keywordsNow,
 } from './baseline';
@@ -140,7 +140,7 @@ export function visibilityPoints(
         const lookup = lookups[index];
         const check =
           time === current ? currentCheckIn(lookup, date) : lookup(date);
-        return keywordOf(row, check, date);
+        return keywordOn(row, check, date);
       });
       return { date: toDateKey(date), visibility: visibility(keywords) };
     });
@@ -273,7 +273,7 @@ export interface TrackedScope {
   country?: string;
 }
 
-const inMarket = (country?: string) =>
+export const inMarket = (country?: string) =>
   country ? { keyword: { country } } : {};
 
 export async function referenceDate(

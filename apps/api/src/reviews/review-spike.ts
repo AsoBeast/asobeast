@@ -1,4 +1,5 @@
 import { addUtcDays, utcDayOf } from '@asobeast/shared';
+import { medianOf } from '../common/statistics';
 
 export const REVIEW_SPIKE_MIN = 5;
 export const REVIEW_SPIKE_FACTOR = 3;
@@ -27,15 +28,6 @@ export interface Spike {
   median: number;
   threshold: number;
   low: number;
-}
-
-export function medianOf(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((left, right) => left - right);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1
-    ? sorted[middle]
-    : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 export const spikeThreshold = (median: number): number =>

@@ -10,6 +10,8 @@ const noOfficial = {
   for: jest.fn().mockResolvedValue(undefined),
 } as unknown as OfficialPopularityLookup;
 
+const keepShortDescriptions = jest.fn();
+
 const daysAgo = (days: number): Date =>
   new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
@@ -45,6 +47,7 @@ function buildPrisma() {
         country: 'us',
       }),
     },
+    playShortDescription: { createMany: keepShortDescriptions },
   } as unknown as PrismaService;
 }
 
@@ -88,10 +91,15 @@ function buildGplayPrisma() {
         country: 'us',
       }),
     },
+    playShortDescription: { createMany: keepShortDescriptions },
   } as unknown as PrismaService;
 }
 
 describe('StatsCollectorService', () => {
+  beforeEach(() => {
+    keepShortDescriptions.mockReset().mockResolvedValue({ count: 0 });
+  });
+
   it('assembles stats from one search and the suggest probe', async () => {
     const { registry, search, suggestFn } = buildProvider([
       { term: 'puzzle game', priority: 7000 },
@@ -385,6 +393,53 @@ describe('StatsCollectorService', () => {
 
     const searched = (await search.mock.results[0].value) as SearchItem[];
     expect(collected.results).toEqual(searched);
+  });
+
+  it('keeps the short descriptions of the google play top 10 it read', async () => {
+    const getApp = jest.fn((storeAppId: string) =>
+      Promise.resolve(buildApp({ storeAppId, summary: `Short ${storeAppId}` })),
+    );
+
+    await collectPlay(getApp);
+
+    expect(getApp).toHaveBeenCalledTimes(10);
+    expect(keepShortDescriptions).toHaveBeenCalledTimes(1);
+    const [{ data }] = keepShortDescriptions.mock.calls[0] as [
+      { data: { storeAppId: string; country: string; text: string }[] },
+    ];
+    expect(data).toHaveLength(10);
+    expect(data[3]).toMatchObject({
+      storeAppId: 'app3',
+      country: 'us',
+      text: 'Short app3',
+    });
+  });
+
+  it('scores a google play keyword when keeping short descriptions fails', async () => {
+    const getApp = jest.fn((storeAppId: string) =>
+      Promise.resolve(buildApp({ storeAppId, summary: `Short ${storeAppId}` })),
+    );
+    const kept = await collectPlay(getApp);
+    keepShortDescriptions.mockRejectedValue(new Error('database is gone'));
+
+    const collected = await collectPlay(getApp);
+
+    expect(keepShortDescriptions).toHaveBeenCalledTimes(2);
+    expect(collected.stats).toEqual(kept.stats);
+    expect(collected.evidence).toEqual(kept.evidence);
+  });
+
+  it('keeps no short description on the app store', async () => {
+    const { registry } = buildProvider([]);
+    const service = new StatsCollectorService(
+      buildPrisma(),
+      registry,
+      noOfficial,
+    );
+
+    await service.collect('kw1');
+
+    expect(keepShortDescriptions).not.toHaveBeenCalled();
   });
 
   it('refuses to score when most google play detail lookups fail', async () => {

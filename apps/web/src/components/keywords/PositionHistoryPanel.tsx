@@ -17,6 +17,7 @@ import {
 } from "@/components/charts/pivot";
 import { RangePicker } from "@/components/rankings/RangePicker";
 import { changesOptions, rankingsOptions } from "@/lib/queries";
+import { changedFieldsLabel } from "@/lib/change-labels";
 import { formatDayMonth } from "@/lib/format";
 import { queryMarket } from "@/lib/market";
 import {
@@ -28,13 +29,13 @@ import {
 } from "@/lib/ranges";
 import { PositionHistoryChart } from "./PositionHistoryChart";
 import {
-  changedFieldsLabel,
   historyView,
   listingChangeDays,
   rankingsHistoryHref,
   type HistoryView,
 } from "./position-history";
 import { PositionImageButton } from "./PositionImageButton";
+import { PositionShareButton } from "./PositionShareButton";
 
 function plottedChanges(
   days: Map<string, ChangeField[]>,
@@ -220,6 +221,7 @@ export function PositionHistoryPanel({
   homeCountry,
   range,
   onRange,
+  onShareOpenChange,
 }: {
   appId: string;
   store: Store;
@@ -227,6 +229,7 @@ export function PositionHistoryPanel({
   homeCountry: string;
   range: RangePreset;
   onRange: (next: RangePreset) => void;
+  onShareOpenChange?: (open: boolean) => void;
 }) {
   const chartRef = useRef<HTMLDivElement>(null);
   const bounds = presetToRange(range);
@@ -250,13 +253,24 @@ export function PositionHistoryPanel({
         onRange={onRange}
         image={
           copyable ? (
-            <PositionImageButton
-              appId={appId}
-              store={store}
-              keyword={keyword}
-              chart={chart}
-              chartRef={chartRef}
-            />
+            <>
+              <PositionImageButton
+                appId={appId}
+                store={store}
+                keyword={keyword}
+                chart={chart}
+                chartRef={chartRef}
+              />
+              <PositionShareButton
+                appId={appId}
+                keyword={keyword}
+                series={read.data?.series.find(
+                  (item) => item.keywordId === keyword.keywordId,
+                )}
+                loading={read.isPlaceholderData}
+                onOpenChange={onShareOpenChange}
+              />
+            </>
           ) : null
         }
       />

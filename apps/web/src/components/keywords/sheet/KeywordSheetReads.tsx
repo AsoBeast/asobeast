@@ -5,6 +5,7 @@ import {
   listsNoApps,
   SERP_DEPTH,
   type SerpSnapshot,
+  type Store,
   type TrackedKeywordItem,
 } from "@asobeast/shared";
 import { BreakdownAppCard } from "@/components/competitors/BreakdownAppCard";
@@ -21,13 +22,17 @@ import {
   serpOptions,
 } from "@/lib/queries";
 import { SerpList } from "../serp/SerpList";
+import type { SerpViewer } from "../serp/serp-csv";
 import { isCaptured, type CapturedSerp } from "../serp/SerpSheet";
-import { SerpNeverChecked, SerpNoApps, SerpSkeleton } from "../serp/SerpStates";
+import {
+  SerpNeverChecked,
+  SerpNewerNoApps,
+  SerpNoApps,
+  SerpSkeleton,
+} from "../serp/SerpStates";
 import { SerpSummary } from "../serp/SerpSummary";
 import { serpSummary } from "../serp/serp-summary";
 import { SheetSection } from "@/components/layout/SheetSection";
-
-type Viewer = { appId: string; storeAppId: string | undefined };
 
 function CapturedResults({
   snapshot,
@@ -36,7 +41,7 @@ function CapturedResults({
   onOpenAll,
 }: {
   snapshot: CapturedSerp;
-  viewer: Viewer;
+  viewer: SerpViewer;
   keyword: TrackedKeywordItem;
   onOpenAll: () => void;
 }) {
@@ -44,6 +49,7 @@ function CapturedResults({
   const topTen = snapshot.entries.filter(
     (entry) => entry.position <= SERP_DEPTH,
   );
+  const facts = serpSummary(snapshot, viewer, keyword);
   return (
     <>
       <div className="-mx-4 flex flex-col">
@@ -51,9 +57,16 @@ function CapturedResults({
           <SerpNoApps date={snapshot.date} />
         ) : (
           <>
+            {facts.newerNoApps ? (
+              <SerpNewerNoApps
+                checkedOn={facts.newerNoApps}
+                shownOn={snapshot.date}
+              />
+            ) : null}
             <SerpSummary
-              facts={serpSummary(snapshot, viewer, keyword)}
+              facts={facts}
               comparedTo={comparedTo}
+              store={viewer.store}
             />
             {topTen.length > 0 ? (
               <SerpList
@@ -82,16 +95,18 @@ function CapturedResults({
 
 export function KeywordSheetResults({
   appId,
+  store,
   keyword,
   onOpenAll,
 }: {
   appId: string;
+  store: Store;
   keyword: TrackedKeywordItem;
   onOpenAll: () => void;
 }) {
   const serp = useQuery(serpOptions(keyword.keywordId, null));
   const { data: app } = useQuery(appDetailOptions(appId));
-  const viewer = { appId, storeAppId: app?.storeAppId };
+  const viewer: SerpViewer = { appId, storeAppId: app?.storeAppId, store };
   const snapshot = serp.data;
   const captured = isCaptured(snapshot) ? snapshot : null;
 
@@ -120,7 +135,7 @@ function ResultsBody({
 }: {
   read: UseQueryResult<SerpSnapshot>;
   captured: CapturedSerp | null;
-  viewer: Viewer;
+  viewer: SerpViewer;
   keyword: TrackedKeywordItem;
   onOpenAll: () => void;
 }) {
@@ -136,7 +151,7 @@ function ResultsBody({
     return (
       <div role="status" className="-mx-4">
         <span className="sr-only">Loading search results</span>
-        <SerpSkeleton />
+        <SerpSkeleton store={viewer.store} />
       </div>
     );
   }

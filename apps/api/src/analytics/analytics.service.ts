@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   AppSummary,
   CoverageSummary,
@@ -29,7 +25,6 @@ import {
 } from '../scoring/opportunity';
 import {
   addDays,
-  DAY_MS,
   delta,
   keywordWindow,
   metricAt,
@@ -45,6 +40,7 @@ import {
 import { MarketHistoryQueryDto } from './dto/market-history-query.dto';
 import { VisibilityCompareQueryDto } from './dto/visibility-compare-query.dto';
 import { VisibilityHistoryQueryDto } from './dto/visibility-history-query.dto';
+import { assertRange } from './date-range';
 import { movers } from './movers';
 import { checkedPositionsNow, currentCheck, keywordsNow } from './baseline';
 import { bucketPositions, rankDistributionNow } from './rank-distribution';
@@ -102,12 +98,6 @@ const rowOpportunity = (
       ? { ranking: { position: ranking.position, checked: true } }
       : {}),
   });
-};
-
-const assertRange = (from: Date, to: Date, maxDays: number): void => {
-  if (to.getTime() - from.getTime() > maxDays * DAY_MS) {
-    throw new BadRequestException(`Range must not exceed ${maxDays} days`);
-  }
 };
 
 interface CoverageListing extends ListingVerdicts {
@@ -297,7 +287,12 @@ export class AnalyticsService {
         capturedAt: { gte: from, lt: addDays(to, 1) },
       },
       orderBy: { capturedAt: 'asc' },
-      select: { ratingAvg: true, ratingCount: true, capturedAt: true },
+      select: {
+        ratingAvg: true,
+        ratingCount: true,
+        ratingHistogram: true,
+        capturedAt: true,
+      },
     });
 
     return { points: collapseRatings(rows) };

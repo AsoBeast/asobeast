@@ -4,6 +4,7 @@ import { Suspense, useDeferredValue, type ReactNode } from "react";
 import { useQueryState } from "nuqs";
 import { useKeywordScope } from "@/components/app-detail/use-market";
 import { ChartSkeleton } from "@/components/charts/ChartStates";
+import { CompetitorReleasesToggle } from "@/components/charts/CompetitorReleases";
 import { CHART_HEIGHT } from "@/components/charts/theme";
 import { CardContent } from "@/components/ui/card";
 import { RangePicker } from "@/components/rankings/RangePicker";
@@ -19,6 +20,7 @@ import { RatingTrendChart } from "./RatingTrendChart";
 import { OVERVIEW_VIEW_TITLES } from "./use-overview-view";
 import { ShareOfVoiceChart } from "./ShareOfVoiceChart";
 import { VisibilityAreaChart } from "./VisibilityAreaChart";
+import { VisibilityShare } from "./VisibilityShare";
 
 interface ChartView {
   help?: ReactNode;
@@ -72,11 +74,19 @@ export function OverviewChart({
           <h2>{`${title}${scope}`}</h2>
           {help}
         </div>
-        <RangePicker
-          presets={VISIBILITY_RANGES}
-          value={range}
-          onChange={setRange}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          {shownView === "visibility" ? (
+            <>
+              <VisibilityShare id={id} range={range} />
+              <CompetitorReleasesToggle id={id} />
+            </>
+          ) : null}
+          <RangePicker
+            presets={VISIBILITY_RANGES}
+            value={range}
+            onChange={setRange}
+          />
+        </div>
       </div>
       <Suspense fallback={<ChartSkeleton height={CHART_HEIGHT.tall} />}>
         <Chart id={id} range={shownRange} />

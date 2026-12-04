@@ -41,7 +41,7 @@ export function ChangeImpactSkeleton() {
       {Array.from({ length: IMPACT_ROWS }).map((_, index) => (
         <div
           key={index}
-          className="grid gap-3 sm:grid-cols-[minmax(11rem,0.9fr)_3fr]"
+          className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]"
         >
           <div className="flex flex-col gap-2">
             <Skeleton className="h-5 w-28" />

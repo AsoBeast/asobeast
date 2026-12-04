@@ -5,11 +5,13 @@ import {
   MarketAvailability,
   MarketAvailabilityResult,
   OVERALL_GENRE,
-  storefrontLanguage,
 } from '@asobeast/shared';
 import { Prisma, Store } from '@prisma/client';
 import { MissingApp, StoreAppNotFoundError, StoreRequestError } from './errors';
 import { Abortable, storeDeadline } from './store-deadline';
+import { reviewPagesWithin } from './review-pages';
+import { googlePlayLanguage } from './google-play-language';
+import { googlePlayReviewLanguages } from './play-review-languages';
 import { retryStoreCall } from './store-retry';
 import {
   isMissingApp,
@@ -17,7 +19,7 @@ import {
   GPLAY_COLLECTIONS,
   GooglePlayCountryAvailability,
   GooglePlayLib,
-  GooglePlayReviewsPage,
+  GooglePlayReviewResult,
   GooglePlaySearchResult,
 } from './google-play.lib';
 import {
@@ -47,20 +49,22 @@ const COLLECTION_CONSTANTS: Record<CategoryCollection, string> = {
   grossing: GPLAY_COLLECTIONS.GROSSING,
 };
 
-const REGIONAL_LANGUAGES: ReadonlyMap<string, string> = new Map([
-  ['tw', 'zh-TW'],
-  ['hk', 'zh-HK'],
-]);
-
-export const googlePlayLanguage = (country: string): string =>
-  REGIONAL_LANGUAGES.get(country.toLowerCase()) ??
-  storefrontLanguage(country) ??
-  'en';
-
 const replyDate = (value: string | null | undefined): Date | undefined => {
   const date = value ? new Date(value) : null;
   return date && !Number.isNaN(date.getTime()) ? date : undefined;
 };
+
+const toReviewResult = (review: GooglePlayReviewResult): ReviewResult => ({
+  reviewId: review.id,
+  userName: review.userName,
+  score: review.score,
+  title: review.title ?? undefined,
+  text: review.text ?? '',
+  version: review.version ?? undefined,
+  updatedAt: new Date(review.date),
+  repliedAt: replyDate(review.replyDate),
+  replyText: review.replyText ?? undefined,
+});
 
 @Injectable()
 export class GooglePlayProvider implements StoreProvider {
@@ -164,14 +168,32 @@ export class GooglePlayProvider implements StoreProvider {
   async reviews(
     storeAppId: string,
     country: string,
-    page: number,
+    pages: number,
+    languages: readonly string[] = googlePlayReviewLanguages(country),
   ): Promise<ReviewResult[]> {
-    const clampedPage = Math.min(Math.max(page, 1), 10);
-    const lang = googlePlayLanguage(country);
+    const lastPage = reviewPagesWithin(pages);
+    const reviews = new Map<string, ReviewResult>();
+    for (const lang of languages) {
+      const rows = await this.reviewPages(storeAppId, country, lang, lastPage);
+      for (const row of rows) {
+        if (!reviews.has(row.id)) {
+          reviews.set(row.id, toReviewResult(row));
+        }
+      }
+    }
+    return [...reviews.values()];
+  }
+
+  private async reviewPages(
+    storeAppId: string,
+    country: string,
+    lang: string,
+    pages: number,
+  ): Promise<GooglePlayReviewResult[]> {
+    const rows: GooglePlayReviewResult[] = [];
     let token: string | undefined;
-    let current: GooglePlayReviewsPage | null = null;
-    for (let n = 1; n <= clampedPage; n++) {
-      current = await this.call('reviews', (deadline) =>
+    for (let page = 1; page <= pages; page++) {
+      const current = await this.call('reviews', (deadline) =>
         this.lib.reviews({
           appId: storeAppId,
           country,
@@ -182,28 +204,13 @@ export class GooglePlayProvider implements StoreProvider {
           ...deadline,
         }),
       );
-      if (n === clampedPage) {
-        break;
-      }
+      rows.push(...current.data);
       if (current.nextPaginationToken === null) {
-        return [];
+        break;
       }
       token = current.nextPaginationToken;
     }
-    if (!current) {
-      return [];
-    }
-    return current.data.map((review) => ({
-      reviewId: review.id,
-      userName: review.userName,
-      score: review.score,
-      title: review.title ?? undefined,
-      text: review.text ?? '',
-      version: review.version ?? undefined,
-      updatedAt: new Date(review.date),
-      repliedAt: replyDate(review.replyDate),
-      replyText: review.replyText ?? undefined,
-    }));
+    return rows;
   }
 
   async availability(
@@ -252,7 +259,7 @@ export class GooglePlayProvider implements StoreProvider {
       storeAppId: item.appId,
       title: item.title,
       developer: item.developer,
-      ...(item.summary ? { summary: item.summary } : {}),
+      ...(item.summary ? { listingText: item.summary } : {}),
       ...(item.icon ? { iconUrl: item.icon } : {}),
       ratingAvg: item.score,
     };
@@ -276,7 +283,9 @@ export class GooglePlayProvider implements StoreProvider {
           missing.country,
         );
       }
-      throw new StoreRequestError(this.store, method, messageOf(error));
+      throw new StoreRequestError(this.store, method, messageOf(error), {
+        cause: error,
+      });
     }
   }
 }

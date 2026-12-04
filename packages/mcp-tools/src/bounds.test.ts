@@ -25,6 +25,7 @@ const NUMERIC: Array<[string, string, keyof typeof QUERY_BOUNDS]> = [
   ["changes_timeline", "days", "changeTimelineDays"],
   ["change_impact", "days", "changeTimelineDays"],
   ["alert_events", "limit", "alertEventsLimit"],
+  ["funnel_spikes", "days", "storeFunnelDays"],
   ["actions_activity", "days", "actionActivityDays"],
 ];
 
@@ -61,6 +62,8 @@ describe("mcp input bounds match the api", () => {
     ["app_summary", "country"],
     ["visibility_history", "country"],
     ["rank_distribution_history", "country"],
+    ["compare_rankings", "country"],
+    ["funnel_spikes", "country"],
     ["top_chart", "country"],
   ];
 
@@ -85,6 +88,8 @@ describe("mcp input bounds match the api", () => {
     ["category_ranks", "from"],
     ["category_ranks", "to"],
     ["top_chart", "date"],
+    ["compare_rankings", "from"],
+    ["compare_rankings", "to"],
   ];
 
   it.each(DATE_FIELDS)("%s.%s takes only a utc date", (tool, field) => {

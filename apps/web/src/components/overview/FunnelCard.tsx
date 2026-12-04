@@ -2,11 +2,11 @@
 
 import { Suspense } from "react";
 import Link from "next/link";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import type { Store, StoreFunnelReport } from "@asobeast/shared";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import type { FunnelSpike, Store, StoreFunnelReport } from "@asobeast/shared";
 import { useKeywordScope } from "@/components/app-detail/use-market";
 import { useAuth } from "@/components/auth/use-auth";
-import { MIN_TREND_POINTS } from "@/components/charts/ChartStates";
+import { MIN_TREND_POINTS } from "@/lib/trend-points";
 import { TrendLine } from "@/components/charts/Sparkline";
 import {
   Card,
@@ -19,7 +19,7 @@ import {
 import { TrendChip } from "@/components/ui/delta-chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MetricStrip, StatTile } from "@/components/ui/stat-tile";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDayMonth, formatList } from "@/lib/format";
 import {
   FUNNEL_COPY,
   FUNNEL_HEADLINE_DAYS,
@@ -31,11 +31,17 @@ import {
   funnelTrend,
   type FunnelTile,
   refusalBody,
-  searchShare,
+  sourceShare,
+  trendPoints,
   trendValue,
   windowOf,
 } from "@/lib/funnel";
-import { funnelOptions, storeConnectionsOptions } from "@/lib/queries";
+import { spikePeaks, spikeSentence, spikesWithin } from "@/lib/funnel-spikes";
+import {
+  funnelOptions,
+  funnelSpikesOptions,
+  storeConnectionsOptions,
+} from "@/lib/queries";
 import {
   appStateLabel,
   STORE_CONNECTIONS_PATH,
@@ -44,6 +50,8 @@ import { PANEL_ACTION, PANEL_HEADER } from "@/components/layout/panel-classes";
 import { cn } from "@/lib/utils";
 import { FunnelHelp } from "./FunnelHelp";
 import { FunnelTilesSkeleton } from "./skeletons";
+
+const SHOWN_SPIKES = 2;
 
 const CONNECT_LINK = "text-body font-medium text-foreground link-underline";
 
@@ -116,21 +124,34 @@ function NotConnected({ id, store }: { id: string; store: Store }) {
 function FunnelTrend({
   report,
   tile,
+  spikes,
 }: {
   report: StoreFunnelReport;
   tile: FunnelTile;
+  spikes: readonly FunnelSpike[];
 }) {
   const values = funnelTrend(report, tile.metric, FUNNEL_HEADLINE_DAYS);
   const latest = values.at(-1) ?? null;
+  const dates = trendPoints(report, FUNNEL_HEADLINE_DAYS).map(
+    ({ date }) => date,
+  );
+  const peaks = spikePeaks(spikes, report.store, tile.metric).filter((date) =>
+    dates.includes(date),
+  );
+  const spiked =
+    peaks.length === 0
+      ? ""
+      : ` with a spike on ${formatList(peaks.map(formatDayMonth))}`;
   return values.length < MIN_TREND_POINTS ? null : (
     <TrendLine
       values={values}
-      label={`${tile.label}, last ${values.length} complete days`}
+      label={`${tile.label}, last ${values.length} complete days${spiked}`}
       now={
         tile.metric === "conversion"
           ? formatConversion(latest)
           : formatCount(latest)
       }
+      marked={peaks.map((date) => dates.indexOf(date))}
       className="max-sm:hidden print:hidden"
     />
   );
@@ -139,10 +160,18 @@ function FunnelTrend({
 function FunnelTiles({ report }: { report: StoreFunnelReport }) {
   const headline = windowOf(report, FUNNEL_HEADLINE_DAYS);
   const week = windowOf(report, 7);
-  const share = searchShare(report, headline);
+  const search = sourceShare(report, headline, "search");
+  const browse = sourceShare(report, headline, "browse");
   const settled = headline?.status === "measured";
   const copy = FUNNEL_COPY[report.store];
-
+  const { data: judged } = useQuery(
+    funnelSpikesOptions(
+      report.appId,
+      FUNNEL_SERIES_DAYS,
+      report.country ?? undefined,
+    ),
+  );
+  const spikes = headline ? spikesWithin(judged?.spikes ?? [], headline) : [];
   const tiles = funnelTiles(report);
 
   return (
@@ -172,18 +201,29 @@ function FunnelTiles({ report }: { report: StoreFunnelReport }) {
                   unit="%"
                   value={trendValue(week, tile.metric)}
                 />
-                <FunnelTrend report={report} tile={tile} />
+                <FunnelTrend report={report} tile={tile} spikes={spikes} />
               </span>
             }
           />
         ))}
       </MetricStrip>
+      {spikes.length === 0 ? null : (
+        <p className="border-t border-border px-(--card-spacing) py-3 text-dense">
+          {spikes
+            .slice(0, SHOWN_SPIKES)
+            .map((spike) => spikeSentence(spike, report.store))
+            .join(" ")}
+        </p>
+      )}
       <CardFooter>
-        {`${copy.console}. ${share === null ? "" : `Search: ${share}% of ${copy.base}. `}${
+        {[
+          `${copy.console}.`,
+          ...(search === null ? [] : [`Search: ${search}% of ${copy.base}.`]),
+          ...(browse === null ? [] : [`Browse: ${browse}%.`]),
           headline && settled
             ? `Last 28 complete days through ${formatDate(headline.to)}, against the 28 before.`
-            : copy.freshness
-        }`}
+            : copy.freshness,
+        ].join(" ")}
       </CardFooter>
     </>
   );

@@ -12,6 +12,7 @@ import { utcDateKey } from '../../src/jobs/jobs.types';
 import { PipelineService } from '../../src/jobs/pipeline.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { ReviewsService } from '../../src/reviews/reviews.service';
+import { FunnelSpikeAlerts } from '../../src/store-connect/funnel-spike-alerts.service';
 import { StoreAppNotFoundError } from '../../src/store-providers/errors';
 import { StoreProviderRegistry } from '../../src/store-providers/store-provider.registry';
 import type { ReviewResult } from '../../src/store-providers/types';
@@ -307,6 +308,70 @@ describe('Job isolation', () => {
       );
 
       expect(stored).toEqual([{ appId: workspace.appleAppId }]);
+      expect(visible).toEqual([{ appId: workspace.appleAppId }]);
+    }
+  });
+
+  it('keeps a funnel spike alert in the workspace whose console reported it', async () => {
+    const scope = fixture.app.get(WorkspaceContext);
+    const prisma = fixture.app.get(PrismaService);
+    const now = new Date();
+    const dayAgo = (daysAgo: number) =>
+      new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) -
+          daysAgo * 86_400_000,
+      );
+    const workspaces = [fixture.a, fixture.b];
+    for (const { id: workspaceId, appleAppId: appId } of workspaces) {
+      await fixture.db.storeReportRequest.updateMany({
+        where: { appId },
+        data: { spikesJudgedThrough: dayAgo(5) },
+      });
+      await fixture.db.storeFunnelDay.createMany({
+        data: Array.from({ length: 60 }, (_, daysAgo) => ({
+          workspaceId,
+          appId,
+          date: dayAgo(daysAgo),
+          territory: 'United States',
+          country: 'us',
+          sourceType: 'browse',
+          pageType: 'productPage',
+          impressions: daysAgo === 4 ? 5000 : 10,
+          uniqueImpressions: 10,
+          pageViews: 1,
+          uniquePageViews: 1,
+          gets: 1,
+          uniqueGets: 1,
+          processingDate: dayAgo(daysAgo),
+        })),
+      });
+    }
+
+    const stored = async (workspaceId: string) =>
+      fixture.db.alertEvent.findMany({
+        where: { workspaceId, event: 'funnel.browse_spike' },
+        select: { appId: true },
+      });
+    const judge = (workspaceId: string) =>
+      scope.run(workspaceId, () =>
+        fixture.app.get(FunnelSpikeAlerts).run('APP_STORE'),
+      );
+
+    await judge(fixture.a.id);
+    expect(await stored(fixture.b.id)).toEqual([]);
+    await judge(fixture.b.id);
+
+    for (const workspace of workspaces) {
+      const visible = await scope.run(workspace.id, () =>
+        prisma.alertEvent.findMany({
+          where: { event: 'funnel.browse_spike' },
+          select: { appId: true },
+        }),
+      );
+
+      expect(await stored(workspace.id)).toEqual([
+        { appId: workspace.appleAppId },
+      ]);
       expect(visible).toEqual([{ appId: workspace.appleAppId }]);
     }
   });

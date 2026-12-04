@@ -20,14 +20,16 @@ import {
   addedSentence,
   droppedSentence,
   editLocalizationHref,
-  FIRST_IMPORT_POLL_LIMIT,
-  FIRST_IMPORT_POLL_MS,
-  firstImportPollInterval,
+  LOCALIZATIONS_POLL_LIMIT,
+  LOCALIZATIONS_POLL_MS,
+  PENDING_READ_SLOW_POLL_MS,
+  localizationsPollInterval,
   hasMarketReads,
   keywordFieldDraft,
   localizationMatrix,
   localizationsSectionHref,
   ownsKeywordFields,
+  unlistedHome,
   suggestedHint,
   openLocalization,
   readingStorefrontNames,
@@ -765,7 +767,7 @@ describe("what a market reads", () => {
   });
 });
 
-describe("firstImportPollInterval", () => {
+describe("localizationsPollInterval", () => {
   const result = (
     storeImport: StoreImportState,
     at: string | null,
@@ -776,29 +778,29 @@ describe("firstImportPollInterval", () => {
   });
 
   it("W-IMP-01 polls a following app until its first read lands, within the budget", () => {
-    expect(firstImportPollInterval(result("following", null), 0)).toBe(
-      FIRST_IMPORT_POLL_MS,
+    expect(localizationsPollInterval(result("following", null), 0)).toBe(
+      LOCALIZATIONS_POLL_MS,
     );
     expect(
-      firstImportPollInterval(
+      localizationsPollInterval(
         result("following", null),
-        FIRST_IMPORT_POLL_LIMIT - 1,
+        LOCALIZATIONS_POLL_LIMIT - 1,
       ),
-    ).toBe(FIRST_IMPORT_POLL_MS);
+    ).toBe(LOCALIZATIONS_POLL_MS);
     expect(
-      firstImportPollInterval(
+      localizationsPollInterval(
         result("following", null),
-        FIRST_IMPORT_POLL_LIMIT,
+        LOCALIZATIONS_POLL_LIMIT,
       ),
     ).toBe(false);
   });
 
   it("W-IMP-02 stops once the first read is stored or an error explains its absence", () => {
     expect(
-      firstImportPollInterval(result("following", "2026-10-31T12:00:00Z"), 0),
+      localizationsPollInterval(result("following", "2026-10-31T12:00:00Z"), 0),
     ).toBe(false);
     expect(
-      firstImportPollInterval(
+      localizationsPollInterval(
         result(
           "following",
           null,
@@ -807,8 +809,68 @@ describe("firstImportPollInterval", () => {
         0,
       ),
     ).toBe(false);
-    expect(firstImportPollInterval(result("available", null), 0)).toBe(false);
-    expect(firstImportPollInterval(result("paused", null), 0)).toBe(false);
-    expect(firstImportPollInterval(undefined, 0)).toBe(false);
+    expect(localizationsPollInterval(result("available", null), 0)).toBe(false);
+    expect(localizationsPollInterval(result("paused", null), 0)).toBe(false);
+    expect(localizationsPollInterval(undefined, 0)).toBe(false);
+  });
+
+  it("polls while the native localizations are still being read, within the budget", () => {
+    const reading = { ...result("unavailable", null), pending: true };
+
+    expect(localizationsPollInterval(reading, 0)).toBe(LOCALIZATIONS_POLL_MS);
+    expect(
+      localizationsPollInterval(reading, LOCALIZATIONS_POLL_LIMIT - 1),
+    ).toBe(LOCALIZATIONS_POLL_MS);
+    expect(localizationsPollInterval(reading, LOCALIZATIONS_POLL_LIMIT)).toBe(
+      PENDING_READ_SLOW_POLL_MS,
+    );
+  });
+
+  it("keeps polling slowly while a read starts after the fast budget is spent", () => {
+    const reading = { ...result("unavailable", null), pending: true };
+    const settled = { ...result("unavailable", null), pending: false };
+
+    expect(
+      localizationsPollInterval(reading, LOCALIZATIONS_POLL_LIMIT * 3),
+    ).toBe(PENDING_READ_SLOW_POLL_MS);
+    expect(
+      localizationsPollInterval(settled, LOCALIZATIONS_POLL_LIMIT * 3),
+    ).toBe(false);
+  });
+
+  it("stops once the native localizations are read or the flag is absent", () => {
+    expect(
+      localizationsPollInterval(
+        { ...result("unavailable", null), pending: false },
+        0,
+      ),
+    ).toBe(false);
+    expect(localizationsPollInterval(result("unavailable", null), 0)).toBe(
+      false,
+    );
+  });
+});
+
+describe("unlistedHome", () => {
+  const homeIn = (home: string, localization: AppStoreLocalization) => ({
+    home,
+    localizations: [item(localization, "home", [])],
+  });
+
+  it.each([
+    ["de", "en-US", "en-US"],
+    ["de", "pl", "pl"],
+    ["de", "en-GB", null],
+    ["pl", "pl", null],
+    ["zz", "en-GB", null],
+  ] as const)(
+    "names a %s home localization %s the storefront does not list: %s",
+    (home, localization, expected) => {
+      expect(unlistedHome(homeIn(home, localization))).toBe(expected);
+    },
+  );
+
+  it("names nothing without a home item", () => {
+    expect(unlistedHome({ home: "de", localizations: [] })).toBeNull();
   });
 });

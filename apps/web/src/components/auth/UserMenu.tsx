@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { LogOut, Settings, User } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { AuthUser } from "@asobeast/shared";
 import { planInForceLabel } from "@/lib/plan-in-force";
 import { ADMIN_ENTRY, ADMIN_TOOLS } from "@/components/admin/admin-links";
@@ -29,6 +30,7 @@ function PlanInForce({ user }: { user: AuthUser }) {
 export function UserMenu() {
   const { user } = useAuth();
   const signOut = useSignOut();
+  const t = useTranslations("common");
 
   if (!user) return null;
 
@@ -94,7 +96,7 @@ export function UserMenu() {
           }}
         >
           <LogOut />
-          Sign out
+          <span>{t("signOut")}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

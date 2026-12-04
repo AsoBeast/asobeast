@@ -36,7 +36,7 @@ This is the position discount of discounted cumulative gain, the standard measur
 
 The API returns visibility with one decimal. The overview and portfolio cards round it to a whole number.
 
-On the overview, the visibility chart draws the range before the one you chose as a second, quieter line, so a rise or a fall reads against the same days one range earlier. A dashed vertical line marks each day your own listing changed in that market, and the link under the chart opens [listing changes](/guides/listing-changes), where you can read what each change did.
+On the overview, the visibility chart draws the range before the one you chose as a second, quieter line, so a rise or a fall reads against the same days one range earlier. A dashed vertical line marks each day your own listing changed in that market, with a diamond when that day brought a release, and the link under the chart opens [listing changes](/guides/listing-changes), where you can read what each change did.
 
 ## A worked example
 
@@ -58,7 +58,7 @@ Every active keyword the app tracks. A paused keyword is left out of today's num
 | --- | --- |
 | Day | The latest day on which any keyword of the app was checked |
 | Position | The position recorded for that keyword on that day, or, while the daily run has not reached it yet, its position of the day before. A keyword checked on neither day counts as not found |
-| Popularity | The latest score on or before the day of the check used, on the scale described in [Popularity, difficulty and opportunity](/concepts/scoring#which-scale-does-a-response-use) |
+| Popularity | The latest score on or before that day, even for a keyword still counted at its position of the day before, on the scale described in [Popularity, difficulty and opportunity](/concepts/scoring#which-scale-does-a-response-use) |
 | No popularity yet | Counts as a popularity of 10 out of 100, so a new keyword still counts a little before its first score |
 | Popularity of 0 | Adds nothing to either sum, so the keyword cannot move the number |
 
@@ -66,7 +66,7 @@ What not found means, and why it is never position zero, is explained in [Positi
 
 ## What do the 7 and 30 day changes mean?
 
-The difference in points between visibility on the latest checked day and visibility 7 or 30 days earlier. For that earlier day each keyword counts with its check of that day, or, when that day's check is missing, its check of the day after, or else of the day before, with the popularity it had on the day of that check. A daily run that missed a few keywords on the earlier day therefore does not count them as not found. The latest day reads each keyword the same way from the other side, with its check of that day or else of the day before, so a run still in progress does not count the keywords it has not reached yet as not found, and the change settles when the run finishes. The change is missing when no keyword was checked within a day of the earlier day. The keyword movers, the keywords in the top 10 and the moved count of the same comparison read each keyword's earlier position the same way, so they always agree.
+The difference in points between visibility on the latest checked day and visibility 7 or 30 days earlier. For that earlier day each keyword counts with its check of that day, or, when that day's check is missing, its check of the day after, or else of the day before, with the popularity it had on the day of that check. A daily run that missed a few keywords on the earlier day therefore does not count them as not found. The latest day reads each keyword the same way from the other side, with its check of that day or else of the day before, so a run still in progress does not count the keywords it has not reached yet as not found, and the change settles when the run finishes. Every keyword counts on the latest day with its popularity of that day, so the run reaching a keyword changes only its position. A score that arrives during the run still moves the number, as any rescore does. The change is missing when no keyword was checked within a day of the earlier day. The keyword movers, the keywords in the top 10 and the moved count of the same comparison read each keyword's earlier position the same way, so they always agree.
 
 Both days are calculated over the keywords tracked today, each with the popularity it had on that day. Adding a keyword therefore changes past values too: on the days before its first check it counts as not found, and its own position moves the change from then on.
 
@@ -89,7 +89,7 @@ Only the competitors checked on a day count on that day, so adding a competitor 
 
 A number is missing, with its reason, when you track no competitor, when none was checked on the latest day yet, or when nobody ranks for the keywords at all. A share of 0 with competitors ranking is a real 0.
 
-The **non branded** share leaves out the keywords classed as your own brand or a competitor's brand. See [Keyword type](/glossary#keyword-type). It appears only once your keywords carry a class.
+The **non branded** share leaves out the keywords classed as your own brand or a competitor's brand. See [Keyword type](/glossary#keyword-type). It appears only once your keywords carry a class, and the chart draws it only when it differs from the total.
 
 It has its own figure beside visibility on the overview, and selecting that figure draws its chart. The API answers it as `shareOfVoice` and `nonBrandedShareOfVoice` on `GET /apps/{id}/summary`, and as daily series on `GET /apps/{id}/visibility-history?compare=competitors`, and the `app_summary` and `visibility_history` MCP tools read the same. Compare it with itself over time: 42 percent of a small set of competitors is not a market share.
 

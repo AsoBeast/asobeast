@@ -1,4 +1,9 @@
-import { parseAppStorePage, parseSimilarItems } from './app-store-page';
+import * as cheerio from 'cheerio';
+import {
+  parseAppStorePage,
+  parseSimilarItems,
+  readSimilarShelfDocument,
+} from './app-store-page';
 import {
   SIMILAR_PAGE_HTML,
   SIMILAR_SHELF_ADAM_IDS,
@@ -538,6 +543,12 @@ describe('parseSimilarItems', () => {
     expect(items).toEqual([]);
   });
 
+  it('answers no similar items when the shelf carries no item array', () => {
+    const items = parseSimilarItems(pageOf({ similarItems: 'closed' }));
+
+    expect(items).toEqual([]);
+  });
+
   it('skips a similar item without an id or a title and keeps absent fields null', () => {
     const items = parseSimilarItems(
       pageOf({
@@ -613,5 +624,115 @@ describe('parseSimilarItems', () => {
       '273',
       '69K',
     ]);
+  });
+});
+
+describe('readSimilarShelfDocument', () => {
+  it('names the similar shelf when it carries the items', () => {
+    const shelf = readSimilarShelfDocument(cheerio.load(SIMILAR_PAGE_HTML));
+    if (shelf.kind !== 'read') throw new Error('expected a read shelf');
+
+    expect(shelf.shelf).toBe('similarItems');
+    expect(shelf.items.map((item) => item.adamId)).toEqual(
+      SIMILAR_SHELF_ADAM_IDS,
+    );
+  });
+
+  it('names the downloading shelf when only it carries items', () => {
+    const shelf = readSimilarShelfDocument(
+      cheerio.load(
+        pageOf({
+          similarItemsDownloading: shelfOf([...SIMILAR_SHELF_LOCKUPS]),
+        }),
+      ),
+    );
+    if (shelf.kind !== 'read') throw new Error('expected a read shelf');
+
+    expect(shelf.shelf).toBe('similarItemsDownloading');
+    expect(shelf.items.map((item) => item.adamId)).toEqual(
+      SIMILAR_SHELF_ADAM_IDS,
+    );
+  });
+
+  it('names the downloading shelf when only it is present and empty', () => {
+    const shelf = readSimilarShelfDocument(
+      cheerio.load(pageOf({ similarItemsDownloading: shelfOf([]) })),
+    );
+
+    expect(shelf).toMatchObject({
+      kind: 'read',
+      shelf: 'similarItemsDownloading',
+      items: [],
+    });
+  });
+
+  it('names the similar shelf with no items when both shelves are empty', () => {
+    const shelf = readSimilarShelfDocument(
+      cheerio.load(
+        pageOf({
+          similarItems: shelfOf([]),
+          similarItemsDownloading: shelfOf([]),
+        }),
+      ),
+    );
+
+    expect(shelf).toEqual({ kind: 'read', shelf: 'similarItems', items: [] });
+  });
+
+  it('answers a defined empty shelf when the similar shelf has an empty item array', () => {
+    const shelf = readSimilarShelfDocument(
+      cheerio.load(pageOf({ similarItems: shelfOf([]) })),
+    );
+
+    expect(shelf).toEqual({ kind: 'read', shelf: 'similarItems', items: [] });
+  });
+
+  it('tells a page with no shelf key apart from a shelf with an empty item array', () => {
+    const absent = readSimilarShelfDocument(
+      cheerio.load(pageOf({ product_media_phone_: CALM_MEDIA_SHELF })),
+    );
+
+    expect(absent.kind).toBe('absent');
+
+    const empty = readSimilarShelfDocument(
+      cheerio.load(pageOf({ similarItems: shelfOf([]) })),
+    );
+
+    expect(empty).toEqual({ kind: 'read', shelf: 'similarItems', items: [] });
+  });
+
+  it('refuses a similar shelf that carries no item array', () => {
+    expect(() =>
+      readSimilarShelfDocument(
+        cheerio.load(pageOf({ similarItems: 'closed' })),
+      ),
+    ).toThrow('similar shelf carries no item array');
+  });
+
+  it('names the downloading shelf when the similar shelf carries no item array', () => {
+    const shelf = readSimilarShelfDocument(
+      cheerio.load(
+        pageOf({
+          similarItems: 'closed',
+          similarItemsDownloading: shelfOf([...SIMILAR_SHELF_LOCKUPS]),
+        }),
+      ),
+    );
+    if (shelf.kind !== 'read') throw new Error('expected a read shelf');
+
+    expect(shelf.shelf).toBe('similarItemsDownloading');
+    expect(shelf.items.map((item) => item.adamId)).toEqual(
+      SIMILAR_SHELF_ADAM_IDS,
+    );
+  });
+
+  it('refuses a page whose both shelves carry no item array', () => {
+    expect(() =>
+      readSimilarShelfDocument(
+        cheerio.load(
+          pageOf({ similarItems: 'closed', similarItemsDownloading: 7 }),
+        ),
+      ),
+    ).toThrow('similar shelf carries no item array');
   });
 });

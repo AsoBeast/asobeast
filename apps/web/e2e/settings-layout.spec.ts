@@ -108,7 +108,7 @@ test("a channel says what it sends in one line, long address and every rule incl
   const row = page
     .getByRole("listitem")
     .filter({ hasText: "release-notifications-for-the-whole-mobile-team" });
-  await expect(row.locator('[data-slot="alert-rule"]')).toHaveCount(18);
+  await expect(row.locator('[data-slot="alert-rule"]')).toHaveCount(21);
   await expect(row).toContainText("Confirmed drops · Sends Metadata changed");
   await expect(row).toContainText("Rank dropped · 10+");
   await expect(

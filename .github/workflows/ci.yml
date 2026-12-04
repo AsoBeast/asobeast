@@ -25,7 +25,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+      - uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
         with:
           server-port: 0
       - run: pnpm turbo run lint build test:cov
@@ -42,7 +42,7 @@ jobs:
       - name: Summarize coverage
         if: always()
         run: |
-          for report in apps/api/coverage apps/web/coverage apps/mcp/coverage packages/shared/coverage packages/mcp-tools/coverage; do
+          for report in apps/api/coverage apps/web/coverage apps/mcp/coverage packages/shared/coverage packages/mcp-tools/coverage packages/messages/coverage; do
             summary="${report}/coverage-summary.json"
             test -f "${summary}" || continue
             echo "### ${report}" >> "$GITHUB_STEP_SUMMARY"
@@ -183,7 +183,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+      - uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
         with:
           server-port: 0
       - run: pnpm --filter api run db:deploy
@@ -406,13 +406,15 @@ jobs:
       matrix:
         include:
           - suite: app-1
-            projects: --project=app --shard=1/4
+            projects: --project=app --shard=1/5
           - suite: app-2
-            projects: --project=app --shard=2/4
+            projects: --project=app --shard=2/5
           - suite: app-3
-            projects: --project=app --shard=3/4
+            projects: --project=app --shard=3/5
           - suite: app-4
-            projects: --project=app --shard=4/4
+            projects: --project=app --shard=4/5
+          - suite: app-5
+            projects: --project=app --shard=5/5
           - suite: states
             projects: --project=actions-double-click
           - suite: webkit

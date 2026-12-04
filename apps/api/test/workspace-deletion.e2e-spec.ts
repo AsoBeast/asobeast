@@ -29,6 +29,7 @@ interface Seeded {
   appId: string;
   competitorId: string;
   groupId: string;
+  folderId: string;
   userId: string;
   tokenId: string;
   inviteId: string;
@@ -97,6 +98,9 @@ describe('Workspace deletion (e2e)', () => {
     const group = await prisma.appGroup.create({
       data: { workspaceId, name: `group-${workspaceId}` },
     });
+    const folder = await prisma.appFolder.create({
+      data: { workspaceId, name: `folder-${workspaceId}` },
+    });
     const owned = await prisma.app.create({
       data: {
         workspaceId,
@@ -104,6 +108,7 @@ describe('Workspace deletion (e2e)', () => {
         storeAppId: `owned-${workspaceId}`,
         name: 'Owned',
         groupId: group.id,
+        folderId: folder.id,
       },
     });
     const competitor = await prisma.app.create({
@@ -165,6 +170,14 @@ describe('Workspace deletion (e2e)', () => {
         workspaceId,
         localization: 'es-MX',
         origin: 'manual',
+      },
+    });
+    await prisma.listingTarget.create({
+      data: {
+        appId: owned.id,
+        workspaceId,
+        localization: 'en-US',
+        slots: ['habit'],
       },
     });
     await prisma.keywordFieldSync.create({
@@ -431,6 +444,7 @@ describe('Workspace deletion (e2e)', () => {
       appId: owned.id,
       competitorId: competitor.id,
       groupId: group.id,
+      folderId: folder.id,
       userId: user.id,
       tokenId: token.id,
       inviteId: invite.id,
@@ -455,6 +469,7 @@ describe('Workspace deletion (e2e)', () => {
       apiToken,
       workspaceInvite,
       appGroup,
+      appFolder,
       apps,
       appSnapshot,
       snapshotScreenshot,
@@ -463,6 +478,7 @@ describe('Workspace deletion (e2e)', () => {
       keywordFieldSync,
       featuringSync,
       appLocalization,
+      listingTarget,
       appSetup,
       keywordRanking,
       categoryRank,
@@ -496,6 +512,7 @@ describe('Workspace deletion (e2e)', () => {
       prisma.apiToken.count({ where: { id: target.tokenId } }),
       prisma.workspaceInvite.count({ where: { id: target.inviteId } }),
       prisma.appGroup.count({ where: { id: target.groupId } }),
+      prisma.appFolder.count({ where: { id: target.folderId } }),
       prisma.app.count({
         where: { id: { in: [target.appId, target.competitorId] } },
       }),
@@ -508,6 +525,7 @@ describe('Workspace deletion (e2e)', () => {
       prisma.keywordFieldSync.count({ where: { appId: target.appId } }),
       prisma.featuringSync.count({ where: { appId: target.appId } }),
       prisma.appLocalization.count({ where: { appId: target.appId } }),
+      prisma.listingTarget.count({ where: { appId: target.appId } }),
       prisma.appSetup.count({ where: { appId: target.appId } }),
       prisma.keywordRanking.count({ where: { workspaceId: WORKSPACE } }),
       prisma.categoryRank.count({ where: { appId: target.appId } }),
@@ -545,6 +563,7 @@ describe('Workspace deletion (e2e)', () => {
       ApiToken: apiToken,
       WorkspaceInvite: workspaceInvite,
       AppGroup: appGroup,
+      AppFolder: appFolder,
       App: apps,
       AppSnapshot: appSnapshot,
       SnapshotScreenshot: snapshotScreenshot,
@@ -553,6 +572,7 @@ describe('Workspace deletion (e2e)', () => {
       KeywordFieldSync: keywordFieldSync,
       FeaturingSync: featuringSync,
       AppLocalization: appLocalization,
+      ListingTarget: listingTarget,
       AppSetup: appSetup,
       KeywordRanking: keywordRanking,
       CategoryRank: categoryRank,

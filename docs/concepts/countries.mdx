@@ -6,7 +6,7 @@ icon: globe
 keywords: ["country","storefront","market","multi country","keyword tracking","DEFAULT_COUNTRY","localization","listing"]
 ---
 
-You import an app once. The app row carries one home storefront, and every tracked keyword carries its own country, so a single app tracks keywords across as many markets as you want.
+You import an app once. The app row carries one home storefront, and every tracked keyword carries its own country, so a single app tracks keywords across as many markets as you want. Importing the same app from a second storefront adds a second app, with its own keywords, competitors and history.
 
 ## What is the home storefront?
 
@@ -75,15 +75,23 @@ Sixty-five App Store storefronts show their listing in English by default althou
 
 A localization the app does not have is answered by the store with the default text, so AsoBeast stores nothing for it. That includes a page that repeats the default title, description, screenshots and release notes and only shows its translated category where the default has a subtitle. AsoBeast still reads such a page every run to learn whether the app gained a localization, so it stays in the `localizations` count of `GET /jobs/budget`. Once stored, a localization is captured on every refresh, so removing it shows up as a change. An upgrade deletes the localizations that earlier versions stored from pages that only echoed the default.
 
+A native page that repeats another native page read at the same time is not stored either, such as a Russian page in Ukraine that shows the Ukrainian text: the localization in a language the app declares to Apple is kept.
+
 A market capture also reads every localization your app ships that the storefront reads besides its default, so French and Italian in Switzerland, Catalan in Spain or Spanish (Mexico) in the United States are captured once the app ships them. It stores one only when the store serves its own text, exactly as for a native localization, and the budget counts each read under `localizations`. Competitors are captured with the native localizations only, because the localizations on the list are your app's. See [Which localizations does an app ship?](#which-localizations-does-an-app-ship)
 
+In a storefront whose default is not English, the home capture of your app also asks for the one language its default page reads as, such as English (U.K.) in Germany. Once that language is the home localization it is read like any localization your app ships, at home and in every market that reads it, one more listing read per capture in each, counted under `localizations`.
+
 The native localizations are captured with the listing they belong to: when you import an app, when you refresh a listing and in the daily run. Each one costs one more listing read, and `GET /jobs/budget` reports them as `localizations`, a part of `apps`. India reads eleven localizations, so a market there costs the most.
+
+An import or a **Refresh** waits for the store at most twenty seconds. When the store does not answer a native localization in that time, or the time left is too short for another one, AsoBeast finishes with what it read and reads the rest in the background, retrying for up to about eight minutes. The home language is decided once those reads land, so a native only app may show the storefront's default for a few minutes after its import. An app from India always starts with a few of its native localizations and gets the others the same way.
+
+While those reads for the home market wait or run, the App Store localizations section of the metadata page says that more languages may be on their way and adds any the app ships by itself once they land, and `GET /apps/{id}/localizations` answers `pending: true`.
 
 Coverage judges a keyword within each localization, because the words of one localization combine into phrases only with each other: a keyword in the Polish title is covered even when the English title does not contain it, and the metadata page names the localization that covers it. Auto tracked keywords take phrases from every localization of the home storefront in turn, native first, up to the same limit. The keyword field you saved for a localization is judged with that localization too. Changes to a native localization are recorded in that localization only and send no alert.
 
 A market listing carries its own screenshots. On the App Store their captions are read with that storefront's language, and the Screenshot text column of a keyword reads the captions of the same listing that judged the keyword. See [Read screenshot captions](/guides/screenshot-captions#how-do-market-listings-read-their-screenshots).
 
-Some things are still read once, from the home storefront, because they need more than the listing: category ranks, reviews and the ratings history, the ASO audit and the keywords AsoBeast tracks for you from your listing. Top charts are different: any storefront's chart can be read, followed or captured. See [Read top charts](/guides/top-charts). The Action Center rules that judge coverage, lint and staleness also read the home listing. See [Action Center](/guides/action-center).
+Some things are still read once, from the home storefront, because they need more than the listing: category ranks, reviews and the ratings history, the ASO audit and the keywords AsoBeast tracks for you from your listing. Top charts are different: any storefront's chart can be read, followed or captured. See [Read top charts](/guides/top-charts). In the Action Center, the rules for uncovered keywords, the push into the top 10 and store rule problems judge the listing of every market you track keywords in, while the rule for staleness reads the home listing. See [Action Center](/guides/action-center#home-market-rules-and-market-rules).
 
 A keyword judged against a market listing is covered by the title and subtitle of every localization that storefront reads, and by the keyword field of each of those localizations you saved. A keyword whose market has no listing yet is judged against the whole home listing, keyword field included.
 
@@ -156,6 +164,8 @@ Many ASO guides still name only Spanish (Mexico) for the United States. AsoBeast
 
 Apple's page lists languages; it does not describe search. In practice, App Store search in a storefront reads the title, subtitle and keyword field of every localization on that storefront's list, and the words of one localization combine into phrases only with each other. Each additional language is therefore extra room: its own 30 character title, 30 character subtitle and 100 character keyword field.
 
+The one exception is your home localization in your home storefront: when the home listing is in a localization the storefront does not list, AsoBeast reads it there as the storefront's default. See [When your storefront does not read your language](#when-your-storefront-does-not-read-your-language).
+
 ### How does AsoBeast keep a keyword field per localization?
 
 App Store Connect has one private keyword field per localization, and a new localization starts with it empty. AsoBeast keeps one keyword field per localization too, and it is edited in one place: the **App Store localizations** section of the metadata page, which has one editor for each localization your app ships. A storefront counts the fields of every localization it reads. The German field counts in Germany, Austria, Switzerland and Luxembourg, and the Spanish (Mexico) field counts in Mexico and in the United States.
@@ -173,7 +183,7 @@ The keywords page never edits a field. Its **What {market} search reads** card r
 
 You can tick only markets of your app whose storefront reads the localization. A market of your app is your home storefront and every storefront where you track at least one keyword.
 
-The field you saved before keyword fields were kept per localization is the field of your home storefront's default localization, English (U.S.) for an app whose home storefront is the United States. If your home storefront defaults to English and you had pasted the field of its native localization, such as Polish in Poland, save it again under that localization and empty the default one. See [Edit the iOS keyword field](/guides/metadata-workbench#edit-the-ios-keyword-field).
+The field you saved before keyword fields were kept per localization is the field of your home storefront's default localization, English (U.S.) for an app whose home storefront is the United States. An app whose home listing is written in the native language of a storefront that defaults to English, such as a Polish app in Poland, gets that localization as its home localization on its next refresh, see [When your home listing is written in the native language](#when-your-home-listing-is-written-in-the-native-language). An app whose listing is only in English, added from a storefront whose default is another language such as Germany, gets English as its home localization on its next refresh, see [When your app has no listing in the language of its storefront](#when-your-app-has-no-listing-in-the-language-of-its-storefront). See [Edit the iOS keyword field](/guides/metadata-workbench#edit-the-ios-keyword-field).
 
 ### Which localizations does an app ship?
 
@@ -181,7 +191,7 @@ An app ships a localization when it has its own text in App Store Connect. AsoBe
 
 | Origin | Which localization | How it got on the list |
 | --- | --- | --- |
-| Home | The default localization of your home storefront | It is always shipped, it is never stored and it cannot be removed |
+| Home | The localization your home listing is written in: your home storefront's default, or another localization when AsoBeast proved the listing is written in it | It is always shipped, it is never stored as a row and it cannot be removed |
 | Manual | Any of the 50 localizations | You added it, or you saved a non-empty keyword field for it |
 | Detected | A localization the store served | AsoBeast captured the native localization of a listing, the listing of a market proved the market's default localization, or **Find localizations** found the store serving it |
 
@@ -194,6 +204,51 @@ AsoBeast also asks the store on its own. The lookups queue after the first captu
 The default localization of a market needs no lookup. Every capture of a market's listing compares it with your home listing and with every additional localization read in that market at the same time. When it differs from all of them, the store is serving the market's own language, and that localization is added as detected. Germany tracked with a German listing adds German after its next capture, so by the next daily run at the latest, or at once when you press **Refresh** on that market. A market whose listing repeats your home text adds nothing, because the store is not serving its language; add it by hand if you ship it with the same words.
 
 AsoBeast also records a native localization when it first captures one, which is how English storefronts such as Poland or India add their native languages without a click. See [What about storefronts that default to English?](#what-about-storefronts-that-default-to-english)
+
+#### When your home listing is written in the native language
+
+In a storefront that defaults to English but also reads a native language, such as Poland, an app that ships only the native language shows the same native page whatever language is asked for. After each capture of the home listing AsoBeast checks three things: the native page the store answered is the same as the default page, the description reads as that language, and the languages the app declares to Apple do not leave it out. When all three hold, the native localization becomes the home localization. The keyword field editor names it, the metadata audit reads the listing under it, and coverage joins its keyword field with the home title and subtitle.
+
+A description reads as that language when its common words clearly outnumber those of every other language the storefront reads or the app declares. A close relative that neither the storefront reads nor the app declares, such as Polish for a Czech text or Danish for a Norwegian one, does not hold it back unless the text reads as that relative much more clearly. Danish and Norwegian share most of their common words, so in Denmark and Norway the storefront decides: Denmark reads Danish, Norway reads Norwegian. An app that declares both Danish and Norwegian to Apple, or declares no language at all, keeps the storefront's default.
+
+The check runs once every native localization of the capture was read, so it waits for localizations read in the background.
+
+For a language AsoBeast has no word list for, such as Hungarian or Slovak, it also needs a description of at least fifty words, almost no English words, and Apple to declare only that language. Anything less keeps your home storefront's default as the home localization.
+
+When the app later gets its own English page, the next capture sees that the native page differs, the default localization becomes the home localization again and the native one is listed as detected.
+
+A keyword field you saved under English (U.K.) before stays as it was. Every storefront that reads English (U.K.) still reads it, and you can remove it. To use those words for the native listing, copy them into the native field and remove the English one. A field saved under the native localization is read only by storefronts that read that language.
+
+#### When your app has no listing in the language of its storefront
+
+A storefront shows its default page in its own language when your app has that language. When it does not, it shows another of your localizations, so an app that ships only English and is added from Germany, France, Japan or another storefront whose default is not English shows its English page there.
+
+After each capture of the home listing AsoBeast checks whether the description reads as another language the storefront reads, such as English (U.K.) in Germany or English (U.S.) in Japan, and if so asks the store for that language too. When the store answers the same page (a default page that shows your category where the page in that language shows your subtitle still counts as the same page), the description reads as that language clearly more than as the storefront's own language, and the languages the app declares to Apple do not leave it out, that localization becomes the home localization. The keyword field editor names it, the metadata audit reads the listing under it and the keywords picked from the listing at import keep its words. An app with a listing in the storefront's own language, such as German in Germany, keeps that language and costs no extra listing read.
+
+Without App Store Connect, AsoBeast names a listing the storefront shows in English by the English the storefront lists: an app whose only English localization in App Store Connect is English (U.S.) is called English (U.K.) in Germany, the English Germany reads. Apple's [App Store localizations](https://developer.apple.com/help/app-store-connect/reference/app-store-localizations/) table lists English (U.K.) as a language Germany supports, and a localization's keywords are searched in every storefront that supports its language, so adding an English (U.K.) localization with its own keyword field is how you choose the English keywords Germany reads.
+
+With App Store Connect, when the app follows it (the keyword field import is on), AsoBeast compares the description of the page it captured with the description of each localization of the live version, and names the localization whose text it is, after the next refresh. An app whose German page is its English (U.S.) text is then called English (U.S.) in Germany, its imported English (U.S.) field is the home field, and its phrases are tracked in Germany. When several localizations carry the same description, the one the storefront lists wins, then the app's primary language. Right after a release, while the store page and App Store Connect show different versions, AsoBeast keeps the name it had; once both show the same version it checks again. When the name changes, AsoBeast imports the keyword fields once more, so the phrases of the new home field are tracked in your home country.
+
+These cases keep the storefront's default as the home localization:
+
+- The default page and the page the storefront gives customers who browse in English differ, which happens when your app has two English localizations with different text, such as English (U.S.) and English (U.K.) or English (Australia). The home listing is then in neither the storefront's language nor the English it lists. Turn on the keyword field import for the app and AsoBeast names it from App Store Connect. Without it, AsoBeast captures the page English readers get as a detected English (U.K.) localization of its own.
+- Your app is written in a language with its own script, such as Japanese, Chinese, Korean, Russian or Arabic, and its description mixes in more than a little of the storefront's language, such as a description that is half English and half Arabic in the United Arab Emirates, or it is a Ukrainian app added from Russia: the two languages cannot be told apart reliably, so nothing is recorded.
+- Your app is written in a language the storefront does not read and that has more than one App Store localization, such as Spanish, French, Portuguese or Chinese added from Germany, or in Arabic or Hindi, whose scripts other App Store languages share. Catalan added from Spain stays Spanish too, because Spain reads Catalan and its text cannot be told from Spanish reliably.
+- Your app is written in Simplified Chinese and added from a storefront that reads Chinese (Traditional), such as Hong Kong, Macao or Taiwan, or in Traditional Chinese and added from China. Apple lists both as Chinese and AsoBeast reads them as one language, so the storefront's Chinese stays the home localization. With the keyword field import on, AsoBeast names it from App Store Connect.
+
+When your app later gets a listing in the storefront's language, the next capture reads it, the storefront's default becomes the home localization again and the other page is listed as detected.
+
+#### When your storefront does not read your language
+
+A storefront shows an app it has no language for in the app's own language. When the description reads clearly as a language the home storefront does not read, that language has a single App Store localization, and the languages the app declares to Apple include it, that localization becomes the home localization: a Polish app added from Germany is Polish, a Russian app added from France is Russian. AsoBeast asks the store nothing more for it.
+
+The keyword field editor, the audit and the keywords picked at import use it, and Germany reads its keyword field as Germany's default. Apple documents that a localization's keywords count where the App Store supports its language. It does not say whether a storefront reads the keyword field of a localization it does not list when that is the page it shows. AsoBeast counts it in the home storefront, because that storefront shows the page and searches its title.
+
+AsoBeast names such a listing by the language it is written in. If the text sits in another localization in App Store Connect, such as Polish text in English (U.S.), the keyword field import names it correctly.
+
+It only does so when Apple's declared languages for the app are that language, alone or with English. An app that declares several languages, or a language AsoBeast cannot tell from a close relative (Slovak from Czech, Malay from Indonesian, Bulgarian from Russian), keeps the storefront's language.
+
+A keyword field you saved under the storefront's language before stays where it was, as a localization you can remove. To use its words for the listing, copy them into the new home field and remove the old one.
 
 What AsoBeast still cannot know:
 
@@ -221,3 +276,15 @@ Two hints on the card are diagnostics. They never change coverage, the audit or 
 AsoBeast reads the default listing of every storefront, the native localizations of the storefronts that default to English and every localization on your list that a storefront reads besides its default. A localization that is not on the list, such as Spanish (Mexico) in the United States before it is detected or added, is not read, so AsoBeast cannot tell what your listing fills there until **Find localizations**, the weekly lookups or you add it. See [Edit the iOS keyword field](/guides/metadata-workbench#edit-the-ios-keyword-field).
 
 Google Play has no such list. It shows the listing that matches the device language, so storefront localizations are App Store only. AsoBeast asks each Google Play storefront for one language; see [Where else do the stores differ?](/concepts/stores#where-else-do-the-stores-differ) for Taiwan and Hong Kong.
+
+### Target keywords of a localization
+
+A target is a phrase a localization should rank for. Each App Store localization holds up to 10 targets in numbered slots. Slot 1 is meant for the title, slots 2 and 3 for the subtitle, and slots 4 to 10 are extra phrases you also want to cover. Removing a target empties its slot; the targets after it keep their places, so a subtitle target never moves into the title slot.
+
+Picking a phrase tracks it as a keyword in every market of your app whose storefront reads the localization, within the keyword limit of your plan, and queues its first check and score. A paused keyword picked as a new target resumes. A phrase that does not fit the limit keeps its slot and is named as not tracked in that market. Saving the same targets in another order tracks nothing, so a keyword you paused stays paused. When a market that reads the localization is added later, the targets show as not tracked there until you track them in it.
+
+A localization that none of your markets reads keeps its targets and tracks nothing until a market reads it.
+
+Stopping tracking a keyword removes it from the targets of every localization its market reads, once no other market reading that localization still tracks the phrase. Pausing a keyword leaves its targets alone.
+
+The suggested phrases come from the active keywords your reader markets track, ordered by opportunity. A competitor's brand name is never suggested, because the stores do not allow it in your own listing. Targets are App Store only, because Google Play has no localizations here, and a competitor has none.

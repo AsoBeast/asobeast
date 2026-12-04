@@ -1,6 +1,13 @@
 import * as appStore from '@perttu/app-store-scraper';
 import { egressFetch } from './egress/egress';
 import { appStoreLib } from './app-store.lib';
+import { AppStoreProvider } from './app-store.provider';
+import {
+  AppStoreLookupResult,
+  lookupBody,
+  procreateLookup,
+  unpricedLookup,
+} from './app-store-scraped.fixture';
 
 jest.mock('./egress/egress', () => ({ egressFetch: jest.fn() }));
 jest.mock('@perttu/app-store-scraper', () => ({
@@ -235,5 +242,106 @@ describe('appStoreLib attempt timeout', () => {
     await expect(
       appStoreLib.app({ id: 922103212, country: 'us', ratings: true }),
     ).rejects.toThrow('This operation was aborted');
+  });
+});
+
+describe('appStoreLib.app through the scraper', () => {
+  const scraper = jest.requireActual<typeof appStore>(
+    '@perttu/app-store-scraper',
+  );
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    jest.mocked(appStore.app).mockReset().mockImplementation(scraper.app);
+  });
+
+  const answersLookup = (body: string): void => {
+    fetchMock.mockImplementation((input) =>
+      Promise.resolve(
+        new URL(input instanceof Request ? input.url : input).pathname ===
+          '/lookup'
+          ? new Response(body, { status: 200 })
+          : new Response('', { status: 404 }),
+      ),
+    );
+  };
+
+  const lookupAnswers = (result: AppStoreLookupResult): void =>
+    answersLookup(lookupBody(result));
+
+  const looksUp = () =>
+    appStoreLib.app({ id: 425073498, country: 'us', ratings: true });
+
+  const providerReads = () =>
+    new AppStoreProvider({
+      ...appStoreLib,
+      page: () => Promise.resolve('<h1>Procreate</h1>'),
+    }).getApp('425073498', 'us');
+
+  it('gives the provider no average for an app nobody has rated', async () => {
+    lookupAnswers(
+      procreateLookup({ averageUserRating: 0, userRatingCount: 0 }),
+    );
+
+    const app = await providerReads();
+
+    expect(app.ratingAvg).toBeUndefined();
+    expect(app.ratingCount).toBe(0);
+  });
+
+  it('gives the provider the average of a rated app', async () => {
+    lookupAnswers(procreateLookup());
+
+    const app = await providerReads();
+
+    expect(app.ratingAvg).toBe(4.7);
+    expect(app.ratingCount).toBe(12000);
+  });
+
+  it('lists no price for a game the store sells only with a subscription', async () => {
+    lookupAnswers(unpricedLookup());
+
+    const app = await looksUp();
+
+    expect(app).not.toHaveProperty('price');
+    expect(app).not.toHaveProperty('free');
+    expect(
+      fetchMock.mock.calls.map(([input]) => new URL(input as string).pathname),
+    ).toEqual(['/lookup', '/us/customer-reviews/id425073498']);
+  });
+
+  it.each([
+    [0, true],
+    [4.99, false],
+  ])('keeps a listed price of %s', async (price, free) => {
+    lookupAnswers(procreateLookup({ price }));
+
+    expect(await looksUp()).toMatchObject({ price, free });
+  });
+
+  it('stores no price for the provider when the store lists none', async () => {
+    lookupAnswers(unpricedLookup());
+
+    expect((await providerReads()).price).toBeUndefined();
+  });
+
+  it('keeps the price of a later lookup apart from an unpriced one', async () => {
+    lookupAnswers(unpricedLookup());
+    await looksUp();
+    lookupAnswers(procreateLookup({ price: 4.99 }));
+
+    expect(await looksUp()).toMatchObject({ price: 4.99, free: false });
+  });
+
+  it('reports an app the store does not list as missing', async () => {
+    answersLookup(JSON.stringify({ resultCount: 0, results: [] }));
+
+    await expect(looksUp()).rejects.toThrow('App not found: 425073498');
+  });
+
+  it('lets the scraper refuse a lookup that is not json', async () => {
+    answersLookup('<html></html>');
+
+    await expect(looksUp()).rejects.toThrow(SyntaxError);
   });
 });

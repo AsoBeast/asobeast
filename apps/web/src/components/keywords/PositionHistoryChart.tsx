@@ -40,12 +40,9 @@ import {
   notFoundKey,
   type RankingChartData,
 } from "@/components/charts/pivot";
+import { changedFieldsLabel } from "@/lib/change-labels";
 import { formatDayMonth } from "@/lib/format";
-import {
-  changedFieldsLabel,
-  changeSincePrevious,
-  movementLine,
-} from "./position-history";
+import { changeSincePrevious, movementLine } from "./position-history";
 
 function HistoryTooltip({
   active,

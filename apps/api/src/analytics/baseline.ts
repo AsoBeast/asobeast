@@ -35,24 +35,16 @@ export const currentCheckIn = (lookup: CheckLookup, reference: Date) =>
 export const currentCheck = (rankings: Ranking[], reference: Date) =>
   currentCheckIn(listLookup(rankings), reference);
 
-export const keywordOf = (
+export const keywordOn = (
   row: TrackedRow,
   check: Ranking | null,
-  target: Date,
+  day: Date,
 ): VisibilityKeyword => ({
-  traffic:
-    metricAt(row.keyword.metrics, check?.date ?? target)?.traffic ?? null,
+  traffic: metricAt(row.keyword.metrics, day)?.traffic ?? null,
   position: check?.position ?? null,
 });
 
 type CheckPick = (rankings: Ranking[], target: Date) => Ranking | null;
-
-const keywordsWith = (
-  rows: TrackedRow[],
-  target: Date,
-  pick: CheckPick,
-): VisibilityKeyword[] =>
-  rows.map((row) => keywordOf(row, pick(row.keyword.rankings, target), target));
 
 const positionsWith = (
   rows: TrackedRow[],
@@ -68,13 +60,18 @@ export const baselinePositions = (rows: TrackedRow[], target: Date) =>
   positionsWith(rows, target, baselineCheck);
 
 export const keywordsAtBaseline = (rows: TrackedRow[], target: Date) =>
-  keywordsWith(rows, target, baselineCheck);
+  rows.map((row) => {
+    const check = baselineCheck(row.keyword.rankings, target);
+    return keywordOn(row, check, check?.date ?? target);
+  });
 
 export const positionsNow = (rows: TrackedRow[], reference: Date) =>
   positionsWith(rows, reference, currentCheck);
 
 export const keywordsNow = (rows: TrackedRow[], reference: Date) =>
-  keywordsWith(rows, reference, currentCheck);
+  rows.map((row) =>
+    keywordOn(row, currentCheck(row.keyword.rankings, reference), reference),
+  );
 
 export const checkedPositionsNow = (
   rows: TrackedRow[],

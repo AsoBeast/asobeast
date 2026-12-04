@@ -7,6 +7,8 @@ import type { ScreenshotRecorder } from '../screenshots/screenshot-recorder';
 import type { ProxyEgress } from '../store-providers/egress/proxy-egress.service';
 import { StoreRequestError } from '../store-providers/errors';
 import type { StoreProviderRegistry } from '../store-providers/store-provider.registry';
+import { withinStoreDeadline } from '../store-providers/store-deadline';
+import type { LocalizationBackfillQueue } from './localization-backfill.queue';
 import { LocalizedListingCapture } from './localized-listing-capture.service';
 
 const shot = (n: number) =>
@@ -26,12 +28,25 @@ const POLISH = {
   raw: { screenshots: [shot(3), shot(4)] },
 };
 
+const DUTCH = {
+  title: 'Waar ben ik? Geo Quiz',
+  subtitle: 'Wereldkaart: raad het land',
+  description: 'Ontdek de wereld',
+  raw: { screenshots: [shot(9), shot(10)] },
+};
+
+const byLocalization =
+  (pages: Record<string, typeof ENGLISH>) =>
+  (_id: string, _country: string, localization: string) =>
+    Promise.resolve(normalized(pages[localization]));
+
 const APP = {
   id: 'app_1',
   workspaceId: 'ws_a',
   store: Store.APP_STORE,
   storeAppId: '6657987209',
   country: 'pl',
+  defaultLocalization: null,
   isCompetitor: false,
 };
 
@@ -68,6 +83,7 @@ const normalized = (listing: typeof ENGLISH) => ({
 const build = (options: {
   getApp: jest.Mock;
   previous?: AppSnapshot | null;
+  storedMeanwhile?: AppSnapshot | null;
   created?: AppSnapshot;
   shipped?: string[];
 }) => {
@@ -75,7 +91,15 @@ const build = (options: {
     .fn()
     .mockResolvedValue(options.created ?? row(POLISH, 'pl'));
   const createMany = jest.fn().mockResolvedValue({ count: 1 });
-  const tx = { appSnapshot: { create }, appLocalization: { createMany } };
+  const $executeRaw = jest.fn().mockResolvedValue(1);
+  const tx = {
+    $executeRaw,
+    appSnapshot: {
+      create,
+      findFirst: jest.fn().mockResolvedValue(options.storedMeanwhile ?? null),
+    },
+    appLocalization: { createMany },
+  };
   const findFirst = jest.fn().mockResolvedValue(options.previous ?? null);
   const withTransaction = jest.fn((work: (client: typeof tx) => unknown) =>
     work(tx),
@@ -99,6 +123,7 @@ const build = (options: {
   const recordMarketRefresh = jest.fn().mockResolvedValue([]);
   const record = jest.fn().mockResolvedValue(2);
   const request = jest.fn().mockResolvedValue(undefined);
+  const backfill = jest.fn().mockResolvedValue(undefined);
   const capture = new LocalizedListingCapture(
     prisma,
     registry,
@@ -106,8 +131,11 @@ const build = (options: {
     { recordMarketRefresh } as unknown as ChangesService,
     { record } as unknown as ScreenshotRecorder,
     { request } as unknown as ScreenshotQueue,
+    { request: backfill } as unknown as LocalizationBackfillQueue,
   );
   return {
+    $executeRaw,
+    backfill,
     capture,
     create,
     createMany,
@@ -339,6 +367,67 @@ describe('LocalizedListingCapture', () => {
     }
   });
 
+  describe('reporting the probes', () => {
+    it('reports whether each probed localization echoed the default', async () => {
+      const echo = build({
+        getApp: jest.fn().mockResolvedValue(normalized(ENGLISH)),
+      });
+      const served = build({
+        getApp: jest.fn().mockResolvedValue(normalized(POLISH)),
+      });
+
+      await expect(
+        echo.capture.capture(APP, 'pl', fallback),
+      ).resolves.toMatchObject({
+        probes: [{ localization: 'pl', echoed: true }],
+      });
+      await expect(
+        served.capture.capture(APP, 'pl', fallback),
+      ).resolves.toMatchObject({
+        probes: [{ localization: 'pl', echoed: false }],
+      });
+    });
+
+    it('reports an echo even when a localized snapshot was stored before', async () => {
+      const { capture, create } = build({
+        getApp: jest.fn().mockResolvedValue(normalized(ENGLISH)),
+        previous: row(POLISH, 'pl', 'snap_pl_old'),
+        created: row(ENGLISH, 'pl'),
+      });
+
+      await expect(capture.capture(APP, 'pl', fallback)).resolves.toMatchObject(
+        {
+          probes: [{ localization: 'pl', echoed: true }],
+        },
+      );
+      expect(create).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports no probe for a failed lookup', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const { capture } = build({
+        getApp: jest
+          .fn()
+          .mockRejectedValue(
+            new StoreRequestError(Store.APP_STORE, 'getApp', 'HTTP 429'),
+          ),
+      });
+
+      try {
+        await expect(
+          capture.capture(APP, 'pl', fallback),
+        ).resolves.toMatchObject({
+          probes: [],
+          complete: false,
+        });
+      } finally {
+        warn.mockRestore();
+      }
+    });
+  });
+
   it('asks for every native localization of a storefront in order', async () => {
     const getApp = jest.fn().mockResolvedValue(normalized(ENGLISH));
     const { capture } = build({ getApp });
@@ -364,7 +453,10 @@ describe('LocalizedListingCapture', () => {
     const { capture, create } = build({ getApp });
 
     await expect(
-      capture.capture({ ...APP, country: 'us' }, 'be', fallback),
+      capture.capture({ ...APP, country: 'us' }, 'be', {
+        ...fallback,
+        raw: { ...ENGLISH.raw, languages: ['NL', 'FR'] },
+      }),
     ).resolves.toMatchObject({ changes: [] });
 
     expect(create).toHaveBeenCalledTimes(1);
@@ -503,7 +595,9 @@ describe('LocalizedListingCapture', () => {
     });
 
     it('records each native localization of a storefront on its own first snapshot', async () => {
-      const getApp = jest.fn().mockResolvedValue(normalized(POLISH));
+      const getApp = jest
+        .fn()
+        .mockImplementation(byLocalization({ nl: DUTCH, fr: POLISH }));
       const { capture, createMany } = build({ getApp });
 
       await capture.capture({ ...APP, country: 'us' }, 'be', fallback);
@@ -517,7 +611,9 @@ describe('LocalizedListingCapture', () => {
     });
 
     it('never records the home localization of the app', async () => {
-      const getApp = jest.fn().mockResolvedValue(normalized(POLISH));
+      const getApp = jest
+        .fn()
+        .mockImplementation(byLocalization({ nl: DUTCH, fr: POLISH }));
       const { capture, create, createMany } = build({ getApp });
 
       await capture.capture({ ...APP, country: 'fr' }, 'be', fallback);
@@ -530,5 +626,481 @@ describe('LocalizedListingCapture', () => {
         ),
       ).toEqual(['nl']);
     });
+  });
+
+  describe('a native page that repeats another page of its capture', () => {
+    const UKRAINIAN = {
+      title: 'Укрзалізниця',
+      subtitle: 'Квитки на потяги',
+      description: 'Купуйте квитки на потяги онлайн',
+      raw: { screenshots: [shot(5), shot(6)], genres: ['Подорожі'] },
+    };
+    const RUSSIAN_REPEAT = {
+      ...UKRAINIAN,
+      subtitle: 'Путешествия',
+      raw: { ...UKRAINIAN.raw, genres: ['Путешествия'] },
+    };
+    const RUSSIAN = {
+      title: 'Укрзализныця',
+      subtitle: 'Билеты на поезда',
+      description: 'Покупайте билеты на поезда онлайн',
+      raw: { screenshots: [shot(7), shot(8)], genres: ['Путешествия'] },
+    };
+    const declaring = (languages: string[]) => ({
+      ...fallback,
+      raw: { ...ENGLISH.raw, languages },
+    });
+    const UA_APP = { ...APP, country: 'us' };
+    const pages =
+      (answers: Record<string, typeof ENGLISH | Error>) =>
+      (_id: string, _country: string, localization: string) => {
+        const answer = answers[localization];
+        return answer instanceof Error
+          ? Promise.reject(answer)
+          : Promise.resolve(normalized(answer));
+      };
+    const storedLocalizations = (create: jest.Mock) =>
+      (create.mock.calls as [{ data: { localization: string } }][]).map(
+        ([{ data }]) => data.localization,
+      );
+
+    it('stores the ukrainian page and not the russian one that repeats it', async () => {
+      const getApp = jest
+        .fn()
+        .mockImplementation(pages({ ru: RUSSIAN_REPEAT, uk: UKRAINIAN }));
+      const { capture, create } = build({ getApp });
+
+      const captured = await capture.capture(
+        UA_APP,
+        'ua',
+        declaring(['UK', 'EN']),
+      );
+
+      expect(storedLocalizations(create)).toEqual(['uk']);
+      expect(captured.probes).toEqual([
+        { localization: 'uk', echoed: false },
+        { localization: 'ru', echoed: false },
+      ]);
+    });
+
+    it('keeps the first page in read order when the app declares both', async () => {
+      const getApp = jest
+        .fn()
+        .mockImplementation(pages({ ru: RUSSIAN_REPEAT, uk: UKRAINIAN }));
+      const { capture, create } = build({ getApp });
+
+      await capture.capture(UA_APP, 'ua', declaring(['UK', 'RU', 'EN']));
+
+      expect(storedLocalizations(create)).toEqual(['ru']);
+    });
+
+    it('stores two pages that differ', async () => {
+      const getApp = jest
+        .fn()
+        .mockImplementation(pages({ ru: RUSSIAN, uk: UKRAINIAN }));
+      const { capture, create } = build({ getApp });
+
+      await capture.capture(UA_APP, 'ua', declaring(['UK', 'EN']));
+
+      expect(storedLocalizations(create)).toEqual(['uk', 'ru']);
+    });
+
+    it('keeps capturing a russian page it stored before', async () => {
+      const getApp = jest
+        .fn()
+        .mockImplementation(pages({ ru: RUSSIAN_REPEAT, uk: UKRAINIAN }));
+      const { capture, create, findFirst } = build({ getApp });
+      findFirst.mockImplementation(
+        ({ where }: { where: { localization: string } }) =>
+          Promise.resolve(
+            where.localization === 'ru'
+              ? row(RUSSIAN_REPEAT, 'ru', 'snap_ru')
+              : null,
+          ),
+      );
+
+      await capture.capture(UA_APP, 'ua', declaring(['UK', 'EN']));
+
+      expect(storedLocalizations(create)).toEqual(['uk', 'ru']);
+    });
+
+    it('withholds a first page in an undeclared language while another read failed', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const getApp = jest.fn().mockImplementation(
+        pages({
+          ru: RUSSIAN_REPEAT,
+          uk: new StoreRequestError(Store.APP_STORE, 'getApp', 'HTTP 429'),
+        }),
+      );
+      const { capture, create, backfill } = build({ getApp });
+
+      try {
+        const captured = await withinStoreDeadline(() =>
+          capture.capture(UA_APP, 'ua', declaring(['UK', 'EN'])),
+        );
+
+        expect(create).not.toHaveBeenCalled();
+        expect(
+          captured.failed.map(({ localization }) => localization).sort(),
+        ).toEqual(['ru', 'uk']);
+        expect(backfill).toHaveBeenCalledTimes(1);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+  });
+
+  describe('the store deadline budget', () => {
+    const INDIA = [
+      'bn',
+      'gu',
+      'hi',
+      'kn',
+      'ml',
+      'mr',
+      'or',
+      'pa',
+      'ta',
+      'te',
+      'ur',
+    ];
+    let clock: number;
+    let now: jest.SpyInstance<number, []>;
+
+    beforeEach(() => {
+      clock = Date.parse('2026-11-28T16:11:00.000Z');
+      now = jest.spyOn(Date, 'now').mockImplementation(() => clock);
+    });
+
+    afterEach(() => {
+      now.mockRestore();
+    });
+
+    const slowRead = () =>
+      jest.fn(() => {
+        clock += 4_000;
+        return Promise.resolve(normalized(ENGLISH));
+      });
+
+    const asked = (getApp: jest.Mock) =>
+      (getApp.mock.calls as [string, string, string][]).map(
+        ([, , localization]) => localization,
+      );
+
+    it('stops asking the store once another read would not fit before the deadline', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const getApp = slowRead();
+      const { capture, backfill } = build({ getApp });
+
+      try {
+        const captured = await withinStoreDeadline(() =>
+          capture.capture({ ...APP, country: 'us' }, 'in', fallback),
+        );
+
+        expect(asked(getApp)).toEqual(['bn', 'gu']);
+        expect(captured.failed.map(({ localization }) => localization)).toEqual(
+          INDIA.slice(2),
+        );
+        expect(String(captured.failed[0].error)).toContain(
+          'before the store deadline',
+        );
+        expect(backfill).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledTimes(1);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('asks for every localization without a deadline', async () => {
+      const getApp = slowRead();
+      const { capture } = build({ getApp });
+
+      await capture.capture({ ...APP, country: 'us' }, 'in', fallback);
+
+      expect(asked(getApp)).toEqual(INDIA);
+    });
+
+    it('reads the languages the app declares first', async () => {
+      const getApp = jest.fn().mockResolvedValue(normalized(ENGLISH));
+      const { capture } = build({ getApp });
+
+      await capture.capture({ ...APP, country: 'us' }, 'in', {
+        ...fallback,
+        raw: { ...ENGLISH.raw, languages: ['HI', 'EN'] },
+      });
+
+      expect(asked(getApp)[0]).toBe('hi');
+    });
+  });
+
+  describe('a read that fails under a store deadline', () => {
+    const failingPolish = () =>
+      jest
+        .fn()
+        .mockRejectedValue(
+          new StoreRequestError(Store.APP_STORE, 'getApp', 'HTTP 429'),
+        );
+
+    it('names the localization it could not read with its error', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const { capture } = build({ getApp: failingPolish() });
+
+      try {
+        await expect(
+          capture.capture(APP, 'pl', fallback),
+        ).resolves.toMatchObject({
+          failed: [
+            {
+              localization: 'pl',
+              error: expect.objectContaining({
+                message: expect.stringContaining('HTTP 429') as unknown,
+              }) as unknown,
+            },
+          ],
+          complete: false,
+        });
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('queues the background read of the app and market once', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const { capture, backfill } = build({ getApp: failingPolish() });
+
+      try {
+        await withinStoreDeadline(() => capture.capture(APP, 'pl', fallback));
+
+        expect(backfill).toHaveBeenCalledTimes(1);
+        expect(backfill).toHaveBeenCalledWith(APP.id, 'pl');
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining('so it is read again in the background'),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('queues nothing outside a store deadline', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const { capture, backfill } = build({ getApp: failingPolish() });
+
+      try {
+        await capture.capture(APP, 'pl', fallback);
+
+        expect(backfill).not.toHaveBeenCalled();
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining('so it waits for the next refresh'),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('queues nothing when every read answers', async () => {
+      const { capture, backfill } = build({
+        getApp: jest.fn().mockResolvedValue(normalized(POLISH)),
+      });
+
+      await withinStoreDeadline(() => capture.capture(APP, 'pl', fallback));
+
+      expect(backfill).not.toHaveBeenCalled();
+    });
+
+    it('reads only the localizations it is given', async () => {
+      const getApp = jest.fn().mockResolvedValue(normalized(ENGLISH));
+      const { capture } = build({ getApp });
+
+      await capture.capture({ ...APP, country: 'us' }, 'be', fallback, {
+        reads: ['fr'],
+        stored: [],
+      });
+
+      expect(getApp.mock.calls).toEqual([['6657987209', 'be', 'fr']]);
+    });
+  });
+
+  describe('a localization that cannot be stored', () => {
+    it('keeps the capture and names it among the failed reads', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const getApp = jest
+        .fn()
+        .mockImplementation(byLocalization({ nl: DUTCH, fr: POLISH }));
+      const { capture, create, recordMarketRefresh, backfill } = build({
+        getApp,
+      });
+      const error = new Error('database unavailable');
+      recordMarketRefresh.mockRejectedValueOnce(error);
+
+      try {
+        const captured = await withinStoreDeadline(() =>
+          capture.capture({ ...APP, country: 'us' }, 'be', fallback),
+        );
+
+        expect(create).toHaveBeenCalledTimes(2);
+        expect(captured.failed).toEqual([{ localization: 'nl', error }]);
+        expect(captured.complete).toBe(false);
+        expect(backfill).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining('could not store the nl listing'),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
+  });
+
+  describe('the first snapshot of a localization', () => {
+    it('takes the listing lock before it writes', async () => {
+      const { capture, $executeRaw, create } = build({
+        getApp: jest.fn().mockResolvedValue(normalized(POLISH)),
+      });
+
+      await capture.capture(APP, 'pl', fallback);
+
+      expect($executeRaw).toHaveBeenCalledTimes(1);
+      expect(
+        ($executeRaw.mock.calls[0] as [TemplateStringsArray])[0].join('?'),
+      ).toContain('pg_advisory_xact_lock');
+      expect($executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        create.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('records no second detected row when another capture stored it meanwhile', async () => {
+      const { capture, create, createMany } = build({
+        getApp: jest.fn().mockResolvedValue(normalized(POLISH)),
+        storedMeanwhile: row(POLISH, 'pl', 'snap_pl_other'),
+      });
+
+      await capture.capture(APP, 'pl', fallback);
+
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(createMany).not.toHaveBeenCalled();
+    });
+
+    it('records the detected row when nothing was stored before', async () => {
+      const { capture, createMany } = build({
+        getApp: jest.fn().mockResolvedValue(normalized(POLISH)),
+      });
+
+      await capture.capture(APP, 'pl', fallback);
+
+      expect(createMany).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
+describe('the suspect of a home listing', () => {
+  const englishDefault = {
+    ...ENGLISH,
+    description:
+      'The diary is an app for students and their parents. Check your grades, attendance and timetable in one place. Get a notice about new grades and about messages from your teachers. The app works with the school register and is open to every school that uses the system.',
+    raw: { screenshots: [shot(1), shot(2)], languages: ['EN'] },
+  };
+  const germanDefault = {
+    ...ENGLISH,
+    description:
+      'Das Tagebuch ist eine App für Schüler und ihre Eltern. Sieh dir deine Noten, die Anwesenheit und den Stundenplan an einem Ort an. Die App arbeitet mit dem Klassenbuch der Schule und ist für jede Schule offen, die das System nutzt.',
+    raw: { screenshots: [shot(1), shot(2)], languages: ['DE', 'EN'] },
+  };
+  const german = { ...APP, country: 'de' };
+  const localizedCalls = (getApp: jest.Mock) =>
+    (getApp.mock.calls as unknown[][]).filter((call) => call[2] !== undefined);
+
+  it('probes english (u.k.) at home in germany when the default reads english', async () => {
+    const getApp = jest.fn().mockResolvedValue(normalized(englishDefault));
+    const { capture } = build({ getApp });
+
+    const captured = await capture.capture(german, 'de', englishDefault);
+
+    expect(getApp.mock.calls).toEqual([['6657987209', 'de', 'en-GB']]);
+    expect(captured.probes).toEqual([{ localization: 'en-GB', echoed: true }]);
+  });
+
+  it('probes nothing more when the default reads as the storefront language', async () => {
+    const getApp = jest.fn().mockResolvedValue(normalized(germanDefault));
+    const { capture } = build({ getApp });
+
+    await capture.capture(german, 'de', germanDefault);
+
+    expect(localizedCalls(getApp)).toEqual([]);
+  });
+
+  it('probes no suspect in a market capture', async () => {
+    const getApp = jest.fn().mockResolvedValue(normalized(englishDefault));
+    const { capture } = build({ getApp });
+
+    await capture.capture({ ...APP, country: 'fr' }, 'de', englishDefault);
+
+    expect(localizedCalls(getApp)).toEqual([]);
+  });
+
+  it('probes no suspect for a competitor', async () => {
+    const getApp = jest.fn().mockResolvedValue(normalized(englishDefault));
+    const { capture } = build({ getApp });
+
+    await capture.capture(
+      { ...german, isCompetitor: true },
+      'de',
+      englishDefault,
+    );
+
+    expect(getApp).not.toHaveBeenCalled();
+  });
+
+  it('probes nothing for a google play app', async () => {
+    const getApp = jest.fn().mockResolvedValue(normalized(englishDefault));
+    const { capture } = build({ getApp });
+
+    await capture.capture(
+      { ...german, store: Store.GOOGLE_PLAY },
+      'de',
+      englishDefault,
+    );
+
+    expect(getApp).not.toHaveBeenCalled();
+  });
+
+  it('reports an echo when only the page asked for shows the subtitle the default page leaves out', async () => {
+    const getApp = jest
+      .fn()
+      .mockResolvedValue(
+        normalized({ ...englishDefault, subtitle: 'Podcast player' }),
+      );
+    const { capture } = build({ getApp });
+
+    const captured = await capture.capture(
+      { ...german, defaultLocalization: 'en-GB' },
+      'de',
+      { ...englishDefault, subtitle: null, subtitleUnavailable: false },
+    );
+
+    expect(captured.probes).toEqual([{ localization: 'en-GB', echoed: true }]);
+  });
+
+  it('probes a recorded default once', async () => {
+    const getApp = jest.fn().mockResolvedValue(normalized(englishDefault));
+    const { capture } = build({ getApp });
+
+    await capture.capture(
+      { ...german, defaultLocalization: 'en-GB' },
+      'de',
+      englishDefault,
+    );
+
+    expect(getApp.mock.calls).toEqual([['6657987209', 'de', 'en-GB']]);
   });
 });

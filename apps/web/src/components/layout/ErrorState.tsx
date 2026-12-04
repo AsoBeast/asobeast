@@ -11,6 +11,8 @@ import { RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { recoveryFor, type RecoveryScope } from "@/lib/error-recovery";
 import { reportBrowserError, worthReporting } from "@/lib/error-reporting";
+import { useRemovalFocusRecovery } from "@/lib/focus-handoff";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 import { oncePerError } from "@/lib/once-per-error";
 import { refetchFailedQueries, webHealthOptions } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -52,6 +54,8 @@ export function ErrorState({
   const queryClient = useQueryClient();
   const queryErrors = useQueryErrorResetBoundary();
   const [once] = useState(oncePerError);
+  const retryButton =
+    useRemovalFocusRecovery<HTMLButtonElement>(MAIN_CONTENT_ID);
   const tryAgain = () =>
     once(error, () => {
       queryErrors.reset();
@@ -72,7 +76,7 @@ export function ErrorState({
         </p>
       </div>
       {recovery.action.kind === "retry" ? (
-        <Button variant="outline" onClick={tryAgain}>
+        <Button ref={retryButton} variant="outline" onClick={tryAgain}>
           <RotateCw />
           Try again
         </Button>

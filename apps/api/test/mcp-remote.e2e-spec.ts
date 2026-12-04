@@ -10,6 +10,7 @@ import type {
   AlertEventList,
   ApiErrorEnvelope,
   CompetitorAnalysis,
+  RankingsComparison,
   SerpSnapshot,
 } from '@asobeast/shared';
 import { MCP_TOOLS } from '@asobeast/mcp-tools';
@@ -441,6 +442,49 @@ describe('Remote MCP transport (e2e)', () => {
     );
   });
 
+  it('matches the rest api for the shelf presence of an app', async () => {
+    const appId = await fixtureAppId();
+
+    const [viaMcp, viaRest] = await Promise.all([
+      callTool('shelf_presence', { appId }),
+      request(app.getHttpServer())
+        .get(`/apps/${appId}/competitors/shelf-presence`)
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(200),
+    ]);
+
+    expect(viaMcp?.isError).toBeUndefined();
+    expect(JSON.parse(viaMcp?.content?.[0].text ?? 'null')).toEqual(
+      viaRest.body,
+    );
+  });
+
+  it('matches the rest api for the rankings comparison', async () => {
+    const appId = await fixtureAppId();
+
+    const [viaMcp, viaRest] = await Promise.all([
+      callTool('compare_rankings', { appId }),
+      request(app.getHttpServer())
+        .get(`/apps/${appId}/rankings/compare`)
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(200),
+    ]);
+
+    expect(viaMcp?.isError).toBeUndefined();
+    const comparison = JSON.parse(
+      viaMcp?.content?.[0].text ?? 'null',
+    ) as RankingsComparison;
+    expect(comparison).toEqual(viaRest.body);
+    expect(comparison.from).toHaveProperty('day');
+    expect(comparison.to).toHaveProperty('day');
+    expect(comparison).toMatchObject({
+      enteredTopTen: [],
+      leftTopTen: [],
+      newlyRanked: [],
+      noLongerRanked: [],
+    });
+  });
+
   it('matches the rest api for the localizations of an app', async () => {
     const appId = await fixtureAppId();
 
@@ -448,6 +492,23 @@ describe('Remote MCP transport (e2e)', () => {
       callTool('app_localizations', { appId }),
       request(app.getHttpServer())
         .get(`/apps/${appId}/localizations`)
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(200),
+    ]);
+
+    expect(viaMcp?.isError).toBeUndefined();
+    expect(JSON.parse(viaMcp?.content?.[0].text ?? 'null')).toEqual(
+      viaRest.body,
+    );
+  });
+
+  it('matches the rest api for the target keywords of a localization', async () => {
+    const appId = await fixtureAppId();
+
+    const [viaMcp, viaRest] = await Promise.all([
+      callTool('listing_targets', { appId, localization: 'en-US' }),
+      request(app.getHttpServer())
+        .get(`/apps/${appId}/localizations/en-US/targets`)
         .set('Authorization', `Bearer ${TOKEN}`)
         .expect(200),
     ]);

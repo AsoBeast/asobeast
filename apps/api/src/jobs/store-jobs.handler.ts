@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
 import { AppsService } from '../apps/apps.service';
+import { LocalizationBackfill } from '../apps/localization-backfill.service';
 import { LocalizationDetection } from '../apps/localization-detection.service';
 import { SubtitleBackfill } from '../apps/subtitle-backfill.service';
 import { CollectionEligibility } from '../auth/collection-eligibility.service';
@@ -15,6 +16,7 @@ import { ScoringService } from '../scoring/scoring.service';
 import { ProxyEgress } from '../store-providers/egress/proxy-egress.service';
 import { jobStore, JobTargetCountry } from './job-target-country';
 import {
+  CaptureLocalizationsPayload,
   CheckCategoryPayload,
   CheckKeywordPayload,
   DetectLocalizationPayload,
@@ -55,6 +57,7 @@ export class StoreJobsHandler {
     private readonly localizations: LocalizationDetection,
     private readonly discoveryCheck: DiscoveryCheck,
     private readonly inspections: KeywordInspectionRunner,
+    private readonly localizationBackfill: LocalizationBackfill,
   ) {}
 
   async handle(job: Job): Promise<void> {
@@ -118,6 +121,11 @@ export class StoreJobsHandler {
       case JOBS.RESOLVE_SUBTITLE:
         await this.subtitles.resolve(resolveSubtitlePayloadOf(job));
         return;
+      case JOBS.CAPTURE_LOCALIZATIONS:
+        await this.localizationBackfill.resolve(
+          captureLocalizationsPayloadOf(job),
+        );
+        return;
       case JOBS.CHECK_KEYWORD:
         await this.rankings.checkKeyword(
           (job.data as CheckKeywordPayload).keywordId,
@@ -165,24 +173,31 @@ export class StoreJobsHandler {
 }
 
 function resolveSubtitlePayloadOf(job: Job): ResolveSubtitlePayload {
+  return { ...requireJobScope(job), ...idsOf(job, ['appId', 'snapshotId']) };
+}
+
+function captureLocalizationsPayloadOf(job: Job): CaptureLocalizationsPayload {
+  return { ...requireJobScope(job), ...idsOf(job, ['appId', 'country']) };
+}
+
+function idsOf<Key extends string>(
+  job: Job,
+  keys: readonly Key[],
+): Record<Key, string> {
   const data: unknown = job.data;
-  if (
-    typeof data !== 'object' ||
-    data === null ||
-    !('appId' in data) ||
-    !('snapshotId' in data) ||
-    !isId(data.appId) ||
-    !isId(data.snapshotId)
-  ) {
+  const record =
+    typeof data === 'object' && data !== null
+      ? (data as Record<string, unknown>)
+      : {};
+  if (!keys.every((key) => isId(record[key]))) {
     throw new UnrecoverableError(
-      `Job ${job.name} #${job.id ?? 'unknown'} carries no appId or snapshotId`,
+      `Job ${job.name} #${job.id ?? 'unknown'} carries no ${keys.join(' or ')}`,
     );
   }
-  return {
-    ...requireJobScope(job),
-    appId: data.appId,
-    snapshotId: data.snapshotId,
-  };
+  return Object.fromEntries(keys.map((key) => [key, record[key]])) as Record<
+    Key,
+    string
+  >;
 }
 
 function isId(value: unknown): value is string {

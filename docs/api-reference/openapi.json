@@ -1046,7 +1046,10 @@
                   "rating.dropped",
                   "review.spike",
                   "app.delisted",
-                  "app.unlisted_market"
+                  "app.unlisted_market",
+                  "funnel.browse_spike",
+                  "funnel.install_spike",
+                  "funnel.new_market"
                 ]
               }
             }
@@ -1908,6 +1911,165 @@
         ]
       }
     },
+    "/apps/{id}/folder": {
+      "put": {
+        "operationId": "AppsController_assignFolder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignAppFolderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Assign an app to a folder",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
+    "/app-folders": {
+      "get": {
+        "operationId": "AppFoldersController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List workspace app folders",
+        "tags": [
+          "app-folders"
+        ]
+      },
+      "post": {
+        "operationId": "AppFoldersController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppFolderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create an app folder",
+        "tags": [
+          "app-folders"
+        ]
+      }
+    },
+    "/app-folders/{id}": {
+      "patch": {
+        "operationId": "AppFoldersController_rename",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAppFolderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Rename an app folder",
+        "tags": [
+          "app-folders"
+        ]
+      },
+      "delete": {
+        "operationId": "AppFoldersController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Delete an app folder",
+        "tags": [
+          "app-folders"
+        ]
+      }
+    },
     "/apps/{id}/setup": {
       "get": {
         "description": "The status, the skipped steps, whether countries were reviewed and the selected markets of the guided setup, kept on the account so every member and every device sees the same progress. An import starts it in progress; a primary app without a row answers not_started with its home market selected and updatedAt null. Answers 404 for a competitor or an unknown app.",
@@ -2428,7 +2590,7 @@
             "name": "days",
             "required": false,
             "in": "query",
-            "description": "Days of daily points, ending today",
+            "description": "Days the answer covers, ending today",
             "schema": {
               "minimum": 7,
               "maximum": 365,
@@ -2450,6 +2612,61 @@
           }
         },
         "summary": "Store impressions, page views, downloads and conversion of an app by market and window",
+        "tags": [
+          "store-connect"
+        ]
+      }
+    },
+    "/apps/{id}/funnel/spikes": {
+      "get": {
+        "description": "Days on which browse traffic or installs jumped above their usual level, or a country saw its first activity in 90 days, from the rows the connected console reported. Only final days are judged. Answers connected false for an app the console does not report.",
+        "operationId": "StoreFunnelController_spikes",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "country",
+            "required": false,
+            "in": "query",
+            "description": "Count only the storefront of this market. Omitted means every market the console reports.",
+            "schema": {
+              "pattern": "^[a-z]{2}$",
+              "example": "de",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "description": "Days the answer covers, ending today",
+            "schema": {
+              "minimum": 7,
+              "maximum": 365,
+              "default": 90,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Spikes in the browse traffic and installs of an app by market",
         "tags": [
           "store-connect"
         ]
@@ -3102,7 +3319,7 @@
     },
     "/apps/{id}/keyword-field": {
       "get": {
-        "description": "Returns the keyword field of one App Store localization: phrases is the field as saved, in order, and tracked is those of its phrases tracked and active in country. Without a query it reads the home storefront's default localization. duplicatesRemoved is always 0 because a read discards nothing.",
+        "description": "Returns the keyword field of one App Store localization: phrases is the field as saved, in order, and tracked is those of its phrases tracked and active in country. Without a query it reads the home localization, the one the home listing is written in, which may be a localization the home storefront does not list. duplicatesRemoved is always 0 because a read discards nothing.",
         "operationId": "KeywordsController_keywordField",
         "parameters": [
           {
@@ -3205,7 +3422,7 @@
         ]
       },
       "put": {
-        "description": "Replaces the keyword field of one App Store localization with the normalized, deduplicated phrases of text, tracks them in country, and returns the stored field. Without a query it sets the home storefront's default localization. Answers 400 when the storefront does not read the localization, or when the phrases joined with commas run past 100 characters, the way App Store Connect counts the field. A phrase removed from the field stops being tracked as a keyword field phrase in every market that reads the localization. Answers 409 when the field is imported from App Store Connect. Saves to one app are written one at a time, so the last save wins.",
+        "description": "Replaces the keyword field of one App Store localization with the normalized, deduplicated phrases of text, tracks them in country, and returns the stored field. Without a query it sets the home localization, the one the home listing is written in. Answers 400 when the storefront does not read the localization, unless it is the app's home localization and country is its home storefront, or when the phrases joined with commas run past 100 characters, the way App Store Connect counts the field. A phrase removed from the field stops being tracked as a keyword field phrase in every market that reads the localization. Answers 409 when the field is imported from App Store Connect. Saves to one app are written one at a time, so the last save wins.",
         "operationId": "KeywordsController_setKeywordField",
         "parameters": [
           {
@@ -3355,7 +3572,7 @@
     },
     "/apps/{id}/localizations": {
       "get": {
-        "description": "Returns the default localization of the home storefront, every localization added by hand or detected, and every localization with a saved keyword field, the home localization first and the rest by display name. Each item carries its keyword field and the markets of the app that read it, with the role each market gives it, default or additional. markets lists the home market first and then every market in which the app tracks keywords. storeImport answers how the app follows App Store Connect: unavailable when the workspace has no active App Store Connect key, available when the owner may start importing, following while the fields import from App Store Connect, and paused when an import started but the connection needs attention. storeManaged is true only while following, and storeSync names the version of the last import, when it ran and the error that stopped it, if one did. Answers 400 for a Google Play or competitor app and 404 for a missing app.",
+        "description": "Returns the home localization, the one the home listing is written in (the home storefront's default unless the listing is proven to be in another language, which may be a localization the home storefront does not list), every localization added by hand or detected, and every localization with a saved keyword field, the home localization first and the rest by display name. Each item carries its keyword field and the markets of the app that read it, with the role each market gives it: default for the storefront's first localization, and in the home market also for a home localization the storefront does not list, so the home market may give two localizations the role default; additional for the storefront's other localizations. markets lists the home market first and then every market in which the app tracks keywords. storeImport answers how the app follows App Store Connect: unavailable when the workspace has no active App Store Connect key, available when the owner may start importing, following while the fields import from App Store Connect, and paused when an import started but the connection needs attention. storeManaged is true only while following, and storeSync names the version of the last import, when it ran and the error that stopped it, if one did. pending is true while a background read of the home market's native localizations, queued when an import or refresh could not read them in time, waits or runs, so more localizations may arrive; it answers false when that read is done or the queue does not answer within a second. Answers 400 for a Google Play or competitor app and 404 for a missing app.",
         "operationId": "LocalizationsController_list",
         "parameters": [
           {
@@ -3385,7 +3602,7 @@
         ]
       },
       "post": {
-        "description": "Marks one of the 50 App Store localizations as shipped by the app, with no keyword field yet, and answers 201 with the item. Answers 409 when the app already ships it, the default localization of the home storefront included, or while the app follows an active App Store Connect connection, and 400 for a tag outside the 50 or a Google Play or competitor app.",
+        "description": "Marks one of the 50 App Store localizations as shipped by the app, with no keyword field yet, and answers 201 with the item. Answers 409 when the app already ships it, the home localization included, or while the app follows an active App Store Connect connection, and 400 for a tag outside the 50 or a Google Play or competitor app.",
         "operationId": "LocalizationsController_add",
         "parameters": [
           {
@@ -3427,7 +3644,7 @@
     },
     "/apps/{id}/localizations/{localization}": {
       "delete": {
-        "description": "Removes a shipped localization and its keyword field in one transaction. Each phrase of the field stops being tracked as a keyword field phrase in every market that reads the localization, unless another saved field there holds it. Keywords tracked from another source stay tracked. Answers 204, 409 for the default localization of the home storefront or while the app follows an active App Store Connect connection, 404 when the app does not ship the localization, and 400 for an unknown tag or a Google Play or competitor app.",
+        "description": "Removes a shipped localization and its keyword field in one transaction. Each phrase of the field stops being tracked as a keyword field phrase in every market that reads the localization, unless another saved field there holds it. Keywords tracked from another source stay tracked. Answers 204, 409 for the home localization or while the app follows an active App Store Connect connection, 404 when the app does not ship the localization, and 400 for an unknown tag or a Google Play or competitor app.",
         "operationId": "LocalizationsController_remove",
         "parameters": [
           {
@@ -3512,7 +3729,7 @@
     },
     "/apps/{id}/keyword-fields/market": {
       "get": {
-        "description": "Answers every localization the storefront of the market reads, in read order, with its role (default or additional), whether the app ships it, its origin (home, manual or detected, null when it is not shipped), its saved phrases and the characters they use. Without a query it describes the home storefront of the app. Any App Store storefront may be asked for, whether or not the app tracks keywords there. Answers 400 when country is neither the home storefront nor an App Store storefront and for a Google Play or competitor app, and 404 for a missing app.",
+        "description": "Answers every localization the storefront of the market reads, in read order, with its role (default or additional); in the home market a home localization the storefront does not list comes first, with the role default, followed by the storefront's own first localization, which is default too. Each read says whether the app ships it, its origin (home, manual or detected, null when it is not shipped), its saved phrases and the characters they use. Without a query it describes the home storefront of the app. Any App Store storefront may be asked for, whether or not the app tracks keywords there. Answers 400 when country is neither the home storefront nor an App Store storefront and for a Google Play or competitor app, and 404 for a missing app.",
         "operationId": "LocalizationsController_marketKeywordFields",
         "parameters": [
           {
@@ -3555,7 +3772,7 @@
     },
     "/apps/{id}/keyword-fields/{localization}": {
       "put": {
-        "description": "Replaces the keyword field of one App Store localization with the normalized, deduplicated phrases of text, ships the localization when it is not shipped yet, and tracks every phrase in each market of trackIn. trackIn may be empty and must name only markets of the app whose storefront reads the localization. A phrase removed from the field stops being tracked as a keyword field phrase in every market that reads the localization, unless another saved field read there holds it. Answers 400 when the text runs past 100 characters, when trackIn names a country that is not a market of the app or a storefront that does not read the localization, and for a Google Play or competitor app. Answers 403 with quota and writes nothing when the keyword markets would pass the plan limit. Answers 404 for a missing app, and for an empty save of a localization the app does not ship. Answers 409 while the app follows an active App Store Connect connection. Saves to one app are written one at a time, so the last save wins.",
+        "description": "Replaces the keyword field of one App Store localization with the normalized, deduplicated phrases of text, ships the localization when it is not shipped yet, and tracks every phrase in each market of trackIn. trackIn may be empty and must name only markets of the app whose storefront reads the localization, the home market counting as a reader of the app's home localization. A phrase removed from the field stops being tracked as a keyword field phrase in every market that reads the localization, unless another saved field read there holds it. Answers 400 when the text runs past 100 characters, when trackIn names a country that is not a market of the app or a storefront that does not read the localization, and for a Google Play or competitor app. Answers 403 with quota and writes nothing when the keyword markets would pass the plan limit. Answers 404 for a missing app, and for an empty save of a localization the app does not ship. Answers 409 while the app follows an active App Store Connect connection. Saves to one app are written one at a time, so the last save wins.",
         "operationId": "LocalizationsController_saveKeywordField",
         "parameters": [
           {
@@ -3752,6 +3969,198 @@
           }
         },
         "summary": "Preview saving the keyword field of one localization",
+        "tags": [
+          "keywords"
+        ]
+      }
+    },
+    "/apps/{id}/localizations/{localization}/targets": {
+      "get": {
+        "description": "Answers the ten target slots of one App Store localization in order, null for an empty slot. Slot 1 is meant for the title, slots 2 and 3 for the subtitle and slots 4 to 10 are extra, as role says. Each filled slot carries its phrase, the reader markets that track it (with their keyword id and whether it is paused), the reader markets that do not, and the scores of its lead market, the first reader that tracks it. readers lists the markets of the app whose storefront reads the localization, home first, and is empty for a localization no market reads yet. candidates lists up to 50 active tracked keywords of the reader markets, one per phrase, never a competitor brand and never a phrase already in a slot, by opportunity. Each slot and candidate may carry placement, a suggestion derived from stored scores: field names where the phrase belongs (title, subtitle or keywordField) or skip, reason says why, and popularity, difficulty and position (null unless checked within a day) are the figures judged. Room is shared among the targets, and each candidate is judged as if it were added to them. placement is absent when the phrase is unscored, its score is outdated or no reader market tracks it. Answers 400 for an unknown tag and for a Google Play or competitor app, and 404 for a missing app.",
+        "operationId": "LocalizationsController_readTargets",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "localization",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "id",
+                "ru",
+                "th",
+                "de",
+                "fr",
+                "ar",
+                "pa",
+                "sv",
+                "it",
+                "pl",
+                "bn",
+                "ca",
+                "zh-Hans",
+                "zh-Hant",
+                "hr",
+                "cs",
+                "da",
+                "nl",
+                "en-AU",
+                "en-CA",
+                "en-GB",
+                "en-US",
+                "fi",
+                "fr-CA",
+                "el",
+                "gu",
+                "he",
+                "hi",
+                "hu",
+                "ja",
+                "kn",
+                "ko",
+                "ms",
+                "ml",
+                "mr",
+                "no",
+                "or",
+                "pt-BR",
+                "pt-PT",
+                "ro",
+                "sk",
+                "sl",
+                "es-MX",
+                "es-ES",
+                "ta",
+                "te",
+                "tr",
+                "uk",
+                "ur",
+                "vi"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read the target keywords of one localization",
+        "tags": [
+          "keywords"
+        ]
+      },
+      "put": {
+        "description": "Stores up to ten target keywords of one App Store localization in slot order, null for an empty slot, each normalized like a tracked keyword. Empty slots in the middle keep their place and every slot null removes the targets. Every phrase new to the stored list that a market of the app reading the localization does not track yet is tracked there as a manual keyword, a paused one resumed, within the keyword limit of the plan, with its first position check and score queued. With trackMissing, every stored slot is also tracked in each such market where the app has no keyword of it, and one paused there stays paused. A reorder or a removal tracks nothing. A phrase that did not fit is answered in notTracked with its market and keywordLimit, and its slot is stored anyway. A localization no market reads stores its targets and tracks nothing. Answers the targets as the read does, plus tracked, notTracked and quota. Answers 400 for more than ten slots, a duplicate or an invalid phrase (naming its position), an unknown tag and a Google Play or competitor app, 403 with quota and writes nothing when the keyword markets would pass the plan limit meanwhile, and 404 for a missing app.",
+        "operationId": "LocalizationsController_saveTargets",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "localization",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "id",
+                "ru",
+                "th",
+                "de",
+                "fr",
+                "ar",
+                "pa",
+                "sv",
+                "it",
+                "pl",
+                "bn",
+                "ca",
+                "zh-Hans",
+                "zh-Hant",
+                "hr",
+                "cs",
+                "da",
+                "nl",
+                "en-AU",
+                "en-CA",
+                "en-GB",
+                "en-US",
+                "fi",
+                "fr-CA",
+                "el",
+                "gu",
+                "he",
+                "hi",
+                "hu",
+                "ja",
+                "kn",
+                "ko",
+                "ms",
+                "ml",
+                "mr",
+                "no",
+                "or",
+                "pt-BR",
+                "pt-PT",
+                "ro",
+                "sk",
+                "sl",
+                "es-MX",
+                "es-ES",
+                "ta",
+                "te",
+                "tr",
+                "uk",
+                "ur",
+                "vi"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListingTargetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Save the target keywords of one localization",
         "tags": [
           "keywords"
         ]
@@ -4114,7 +4523,7 @@
     },
     "/keywords/{keywordId}/serp": {
       "get": {
-        "description": "Answers up to 50 entries of the day asked for, or of the newest captured day. Each entry carries its iconUrl, titleMatch and titleSegments, and previous, delta and movement against comparedTo, the newest captured day before date. Movement is none when there is no earlier capture or the earlier capture did not reach that position. exits lists the apps of that earlier capture no longer listed, and dates lists up to 365 captured days, newest first.",
+        "description": "Answers up to 50 entries of the day asked for, or of the newest captured day. Each entry carries its iconUrl, titleMatch and titleSegments, and previous, delta and movement against comparedTo, the newest captured day before date. An entry may also carry subtitle, from the newest listing the workspace captured for that app in the keyword market by the end of the shown day (only for its own apps and competitors on the App Store), with subtitleSegments, and placement (title, subtitle, both, split or none), which is absent when the subtitle is unknown and the title does not hold the keyword. On Google Play an entry instead carries shortDescription, with shortDescriptionSegments, from the newest listing the workspace captured for its own apps and competitors in the keyword market by the end of the shown day. For any other app, and for one whose listing there was not captured by then, it comes from the store details a keyword score or a keyword inspection read in that country within the 16 days up to the shown day, and shortDescriptionSeenOn names the day they were read. On Google Play placement judges the title and the short description: subtitle means the short description holds the keyword, and both and split name the title and the short description. An app with neither, and an app captured with an empty short description, carries no shortDescription and is judged on its title alone, so placement title says nothing about the short description and placement is never none. Movement is none when there is no earlier capture or the earlier capture did not reach that position. exits lists the apps of that earlier capture no longer listed, and dates lists up to 365 captured days, newest first.",
         "operationId": "SerpController_serp",
         "parameters": [
           {
@@ -4186,6 +4595,48 @@
               "pattern": "^[a-z]{2}$",
               "example": "de",
               "type": "string"
+            }
+          },
+          {
+            "name": "owner",
+            "required": false,
+            "in": "query",
+            "description": "Whose changes to list. Omitted means the app and its competitors.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "yours",
+                "competitors"
+              ]
+            }
+          },
+          {
+            "name": "fields",
+            "required": false,
+            "in": "query",
+            "description": "List only these changed fields, comma separated. The newest 200 matching changes are answered.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "title",
+                  "subtitle",
+                  "summary",
+                  "description",
+                  "version",
+                  "price",
+                  "screenshots",
+                  "screenshotImages",
+                  "screenshotCaptions",
+                  "icon",
+                  "whatsNew",
+                  "inAppEvents",
+                  "featuring",
+                  "editorsChoice"
+                ]
+              }
             }
           }
         ],
@@ -4814,7 +5265,7 @@
     },
     "/keyword-inspections/{inspectionId}": {
       "get": {
-        "description": "Answers the inspection with its search results, suggestions, scores and competition summary, and the change since the previous completed inspection of the same keyword and storefront. Reads stored rows only.",
+        "description": "Answers the inspection with its search results, suggestions, scores and competition summary, and the change since the previous completed inspection of the same keyword and storefront. A top 10 result of a Google Play inspection may also carry shortDescription, the short description a keyword score or a keyword inspection read from the store in that country within the 16 days up to the day the inspection completed, with shortDescriptionSegments marking the words of the keyword in it and shortDescriptionSeenOn naming the day it was read. Reads stored rows only.",
         "operationId": "KeywordInspectionsController_get",
         "parameters": [
           {
@@ -5038,6 +5489,65 @@
         ]
       }
     },
+    "/apps/{id}/rankings/compare": {
+      "get": {
+        "description": "The active tracked keywords of the app, for every market or one, read on two days. from and to are UTC dates; each resolves to the app's newest check day on or before it and is answered as day beside the requested date. to defaults to the latest check, or to from when from is later, and from to 30 days earlier, or to the oldest check when the app is younger. The from side reads each keyword's check of that day, else the day after, else the day before; the to side the check of that day, else the day before. A keyword tracked after the from day without a check near it is new and counted on the to side only; a keyword without a check near a day is unchecked on that side and left out of its distribution. Four lists name the keywords that entered and left the top 10, started ranking and stopped ranking, with both positions. The own listing changes of the market (the home listing without country) and the annotations of the market between the two days come with it, and checkDays lists the check days of the last 365 days, newest first. 400 when from is after to or the span exceeds 365 days.",
+        "operationId": "AnalyticsController_compareRankings",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "country",
+            "required": false,
+            "in": "query",
+            "description": "Count only the keywords tracked in this storefront. Omitted means every market the app tracks.",
+            "schema": {
+              "pattern": "^[a-z]{2}$",
+              "example": "de",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Compare the rankings of an app on two days",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/apps/{id}/ratings-history": {
       "get": {
         "operationId": "AnalyticsController_getRatingsHistory",
@@ -5188,6 +5698,109 @@
         "summary": "Daily workspace figures for the dashboard charts",
         "tags": [
           "analytics"
+        ]
+      }
+    },
+    "/apps/{id}/annotations": {
+      "post": {
+        "description": "Stores a named event for one app: a label pinned to one UTC day, drawn as a vertical line on the rank history and visibility charts. market scopes the line to one storefront of the app's store and tag groups a campaign; both are optional. Writes nothing to the store.",
+        "operationId": "AnnotationsController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAnnotationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created annotation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark an event on the app charts",
+        "tags": [
+          "annotations"
+        ]
+      },
+      "get": {
+        "operationId": "AnnotationsController_list",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The annotations of the app, oldest day first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List the event markers of an app",
+        "tags": [
+          "annotations"
+        ]
+      }
+    },
+    "/apps/{id}/annotations/{annotationId}": {
+      "delete": {
+        "operationId": "AnnotationsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "annotationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Remove an event marker",
+        "tags": [
+          "annotations"
         ]
       }
     },
@@ -6120,109 +6733,6 @@
         ]
       }
     },
-    "/apps/{id}/annotations": {
-      "post": {
-        "description": "Stores a named event for one app: a label pinned to one UTC day, drawn as a vertical line on the rank history and visibility charts. market scopes the line to one storefront of the app's store and tag groups a campaign; both are optional. Writes nothing to the store.",
-        "operationId": "AnnotationsController_create",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateAnnotationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The created annotation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Mark an event on the app charts",
-        "tags": [
-          "annotations"
-        ]
-      },
-      "get": {
-        "operationId": "AnnotationsController_list",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The annotations of the app, oldest day first",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "summary": "List the event markers of an app",
-        "tags": [
-          "annotations"
-        ]
-      }
-    },
-    "/apps/{id}/annotations/{annotationId}": {
-      "delete": {
-        "operationId": "AnnotationsController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "annotationId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          }
-        },
-        "summary": "Remove an event marker",
-        "tags": [
-          "annotations"
-        ]
-      }
-    },
     "/workspace/checklist": {
       "get": {
         "description": "The goal the workspace chose, whether the checklist was hidden and up to eight items, ordered for the goal and each derived on read from rows the workspace already holds: an imported app, an app that tracks keywords in two markets, a competitor, a connected store console, a personal API token that has been used, a confirmed email alert or an active webhook, a reply the owner marked, a saved keyword field. An item that cannot be done is left out: the keyword field when the workspace has apps and none is on the App Store, the console when the instance has no store connection key, the reply until a review is stored. appId is the app a link should open (the oldest one that does not satisfy the item) and null for workspace wide items. done and total count the items listed.",
@@ -6835,6 +7345,38 @@
           }
         },
         "summary": "Keyword gap and positioning analysis",
+        "tags": [
+          "competitors"
+        ]
+      }
+    },
+    "/apps/{id}/competitors/shelf-presence": {
+      "get": {
+        "description": "Which of the app's tracked competitors list it in the You Might Also Like list of their App Store page. onPages is how many of those pages list the app and pagesRead how many were read at their latest capture, so the answer reads as on N of your competitors' pages and never as the whole store. Each page carries the place the app holds on that page on capturedOn, the day of the page's newest read, which is a guide and not a ranking, with firstSeenOn and lastSeenOn the first and last day the page listed it. A page whose latest capture did not read it has a null capturedOn. Delisted and Google Play competitors are left out, and a Google Play app is refused. Stored data only; no store request.",
+        "operationId": "CompetitorsController_shelfPresence",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The competitors' pages that list the app",
         "tags": [
           "competitors"
         ]
@@ -7453,7 +7995,7 @@
   "info": {
     "title": "asobeast API",
     "description": "Self-hosted ASO toolkit API. It tracks the apps you import and their competitors over time and reads what AsoBeast collected; it is not a bulk store lookup.\n\nA metered instance carries RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset on every response, for the tightest limit the request touched. A self-hosted instance has no request rate limits and sends no such header. Limits are per workspace, so minting more tokens does not buy more capacity, and they are sized per plan across three classes: read for stored data, write for configuration changes and store for the endpoints that reach the App Store or Google Play.\n\nA 429 carries Retry-After and a rateLimit object naming the window that closed, or an aiAllowance object when the workspace has spent the AI calls its plan includes this month. A 403 with a quota object means a plan capacity limit such as apps or tracked keyword markets, which is a different problem from a rate limit. A 402 with an entitlement object means the workspace needs a plan.\n\nPositions are 1-based and null means checked but not found within the captured depth, never zero. Daily granularity uses UTC dates.",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "contact": {}
   },
   "tags": [],
@@ -7706,7 +8248,10 @@
                 "rating.dropped",
                 "review.spike",
                 "app.delisted",
-                "app.unlisted_market"
+                "app.unlisted_market",
+                "funnel.browse_spike",
+                "funnel.install_spike",
+                "funnel.new_market"
               ]
             }
           },
@@ -7786,7 +8331,10 @@
                 "rating.dropped",
                 "review.spike",
                 "app.delisted",
-                "app.unlisted_market"
+                "app.unlisted_market",
+                "funnel.browse_spike",
+                "funnel.install_spike",
+                "funnel.new_market"
               ]
             }
           },
@@ -7865,7 +8413,10 @@
                 "rating.dropped",
                 "review.spike",
                 "app.delisted",
-                "app.unlisted_market"
+                "app.unlisted_market",
+                "funnel.browse_spike",
+                "funnel.install_spike",
+                "funnel.new_market"
               ]
             }
           },
@@ -7941,7 +8492,10 @@
                 "rating.dropped",
                 "review.spike",
                 "app.delisted",
-                "app.unlisted_market"
+                "app.unlisted_market",
+                "funnel.browse_spike",
+                "funnel.install_spike",
+                "funnel.new_market"
               ]
             }
           },
@@ -8043,6 +8597,45 @@
         },
         "required": [
           "appId"
+        ]
+      },
+      "AssignAppFolderDto": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "nullable": true,
+            "example": "clx0abcd1234"
+          }
+        },
+        "required": [
+          "folderId"
+        ]
+      },
+      "CreateAppFolderDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Utilities"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateAppFolderDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Productivity"
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "UpdateAppSetupDto": {
@@ -8480,6 +9073,33 @@
           "text"
         ]
       },
+      "ListingTargetsDto": {
+        "type": "object",
+        "properties": {
+          "slots": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "nullable": true
+            },
+            "example": [
+              "habit tracker",
+              "focus timer",
+              null,
+              "sleep sounds"
+            ],
+            "description": "The target keywords in slot order, null for an empty slot. Slot 1 is meant for the title and slots 2 and 3 for the subtitle."
+          },
+          "trackMissing": {
+            "type": "boolean",
+            "description": "Track every slot in every market reading the localization that has no keyword of it yet, not only the phrases new to the stored list. A stored slot paused in a market stays paused."
+          }
+        },
+        "required": [
+          "slots"
+        ]
+      },
       "KeywordDiscoveryTrackDto": {
         "type": "object",
         "properties": {
@@ -8647,6 +9267,33 @@
           "country"
         ]
       },
+      "CreateAnnotationDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-10-08"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "example": "Release 5.21.0"
+          },
+          "market": {
+            "type": "string",
+            "example": "de",
+            "pattern": "^[a-z]{2}$"
+          },
+          "tag": {
+            "type": "string",
+            "example": "wave"
+          }
+        },
+        "required": [
+          "date",
+          "label"
+        ]
+      },
       "ReviewReplyPatchDto": {
         "type": "object",
         "properties": {
@@ -8760,7 +9407,7 @@
             ],
             "type": "string",
             "example": "en-US",
-            "description": "The App Store localization the draft rewrites. Defaults to the default localization of the home storefront. App Store only."
+            "description": "The App Store localization the draft rewrites. Defaults to the home localization, the one the home listing is written in. App Store only."
           },
           "country": {
             "type": "string",
@@ -8879,33 +9526,6 @@
             "description": "An App Store localization to draft instead of the primary listing. Refused for a Google Play app"
           }
         }
-      },
-      "CreateAnnotationDto": {
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string",
-            "example": "2026-10-08"
-          },
-          "label": {
-            "type": "string",
-            "maxLength": 80,
-            "example": "Release 5.21.0"
-          },
-          "market": {
-            "type": "string",
-            "example": "de",
-            "pattern": "^[a-z]{2}$"
-          },
-          "tag": {
-            "type": "string",
-            "example": "wave"
-          }
-        },
-        "required": [
-          "date",
-          "label"
-        ]
       },
       "UpdateWorkspaceChecklistDto": {
         "type": "object",
