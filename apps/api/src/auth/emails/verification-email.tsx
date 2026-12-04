@@ -1,5 +1,5 @@
 import { SOURCE_LOCALE, type Locale } from '@asobeast/shared';
-import { Translator } from '../../i18n/translator';
+import { translator } from '../../i18n/translator';
 import { CallToAction } from '../../mail/call-to-action';
 import { FooterLine } from '../../mail/email-footer';
 import { EmailLayout } from '../../mail/email-layout';
@@ -7,8 +7,6 @@ import { hostOf } from '../../mail/email-links';
 import { EmailHeading, EmailParagraph } from '../../mail/email-text';
 import { Notice } from '../../mail/notice';
 import { renderEmail, type EmailContent } from '../../mail/render-email';
-
-const translator = new Translator();
 
 export interface VerificationEmailProps {
   locale?: Locale;

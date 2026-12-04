@@ -16,7 +16,12 @@ export const MESSAGE_ARGUMENTS = {
       "metric": "text",
       "app": "text",
       "times": "text",
-      "scope": "text",
+      "date": "text"
+    },
+    "funnelSpikeInMarket": {
+      "metric": "text",
+      "app": "text",
+      "times": "text",
       "market": "text",
       "date": "text"
     },
@@ -24,16 +29,21 @@ export const MESSAGE_ARGUMENTS = {
       "metric": "text",
       "app": "text",
       "value": "text",
-      "scope": "text",
+      "date": "text"
+    },
+    "funnelSpikeFromNoneInMarket": {
+      "metric": "text",
+      "app": "text",
+      "value": "text",
       "market": "text",
       "date": "text"
     },
     "funnelNewMarket": {
+      "store": "text",
       "app": "text",
       "markets": "text",
       "date": "text",
-      "value": "text",
-      "store": "text"
+      "value": "text"
     }
   },
   "mail": {

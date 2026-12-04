@@ -95,10 +95,22 @@ export function catalogDefects(
   const defects = [...target].flatMap(([key, message]) => {
     const original = source.get(key);
     if (original === undefined) return [`${key} is not a key of English`];
+    if (message === "") return [];
     return messageDefects(original, message, locale).map(
       (defect) => `${key} ${defect}`,
     );
   });
-  const untranslated = [...source.keys()].filter((key) => !target.has(key));
+  const untranslated = [...source.keys()].filter((key) => !target.get(key));
   return { defects, untranslated };
+}
+
+export function fragmentDefects(catalog: MessageCatalog): string[] {
+  return [...flatMessages(catalog)].flatMap(([key, message]) => {
+    const facts = factsOf(message);
+    if (typeof facts === "string") return [];
+    return facts.fragmentSelects.map(
+      (name) =>
+        `${key} lets {${name}} select a fragment; let each option hold the whole sentence`,
+    );
+  });
 }

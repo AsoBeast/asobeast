@@ -73,18 +73,48 @@ function paddingFor(letters: number): string {
   return padding ? ` ${padding}` : '';
 }
 
+class WordingLength {
+  private readonly letters = [0];
+  private readonly longest: number[] = [];
+
+  get insideArgument(): boolean {
+    return this.longest.length === this.letters.length;
+  }
+
+  get total(): number {
+    return this.letters[0];
+  }
+
+  open(): void {
+    (this.insideArgument ? this.letters : this.longest).push(0);
+  }
+
+  close(): void {
+    if (this.insideArgument) {
+      this.add(this.longest.pop() ?? 0);
+      return;
+    }
+    if (this.letters.length === 1) return;
+    const option = this.letters.pop() ?? 0;
+    const argument = this.longest.length - 1;
+    this.longest[argument] = Math.max(this.longest[argument], option);
+  }
+
+  add(letters: number): void {
+    this.letters[this.letters.length - 1] += letters;
+  }
+}
+
 export function pseudoMessage(text: string): string {
-  let depth = 0;
-  let letters = 0;
+  const length = new WordingLength();
   const worded = text.replace(ICU_TOKEN, (token) => {
-    if (token === '{') depth += 1;
-    if (token === '}') depth -= 1;
-    const insideArgument = depth % 2 === 1;
-    if (insideArgument) return token;
-    if (LETTER.test(token)) letters += 1;
+    if (token === '{') length.open();
+    if (token === '}') length.close();
+    if (length.insideArgument) return token;
+    if (LETTER.test(token)) length.add(1);
     return PSEUDO_LETTERS.get(token) ?? token;
   });
-  return `[${worded}${paddingFor(letters)}]`;
+  return `[${worded}${paddingFor(length.total)}]`;
 }
 
 export interface MessageCatalog {

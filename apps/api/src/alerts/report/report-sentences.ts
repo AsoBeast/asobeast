@@ -18,7 +18,7 @@ import {
   type RankOvertakenPayload,
   type SerpEntrantPayload,
 } from '@asobeast/shared';
-import { type Translate, Translator } from '../../i18n/translator';
+import { type Translate, translator } from '../../i18n/translator';
 import {
   PRIORITY_WORDS,
   appName,
@@ -39,7 +39,7 @@ import { storefrontLabel } from './storefront';
 
 export { appName, listPhrase, plural };
 
-const englishAlerts = new Translator().bind(SOURCE_LOCALE, 'alerts');
+const englishAlerts = translator.bind(SOURCE_LOCALE, 'alerts');
 
 export type GranularPayload = Exclude<AlertPayload, AlertBatchPayload>;
 

@@ -72,4 +72,12 @@ describe("the request locale", () => {
   it("speaks english without a cookie", async () => {
     expect(await requestConfig("development")).toMatchObject(ENGLISH);
   });
+
+  it("reports a message a server component cannot word", async () => {
+    const { reportMessageError } = await import("./message-errors");
+
+    expect(await requestConfig("production")).toMatchObject({
+      onError: reportMessageError,
+    });
+  });
 });

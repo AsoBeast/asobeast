@@ -56,16 +56,18 @@ export function funnelSpikeSentence(
     });
   }
   const { value, usual, country } = headlineLevel(alert);
-  const shared = {
-    app,
-    date,
-    metric: JUMP_METRICS[alert.event][store],
-    scope: country ? 'market' : 'total',
-    market: storefrontLabel(country ?? null, withFlag),
-  };
-  return usual < 1
-    ? translate('funnelSpikeFromNone', { ...shared, value: count(value) })
-    : translate('funnelSpike', { ...shared, times: count(value / usual) });
+  const jump = { app, date, metric: JUMP_METRICS[alert.event][store] };
+  const market = storefrontLabel(country ?? null, withFlag);
+  if (usual < 1) {
+    const fromNone = { ...jump, value: count(value) };
+    return market
+      ? translate('funnelSpikeFromNoneInMarket', { ...fromNone, market })
+      : translate('funnelSpikeFromNone', fromNone);
+  }
+  const spike = { ...jump, times: count(value / usual) };
+  return market
+    ? translate('funnelSpikeInMarket', { ...spike, market })
+    : translate('funnelSpike', spike);
 }
 
 const levelText = ({ value, usual }: FunnelSpikeLevel): string =>

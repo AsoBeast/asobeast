@@ -1,4 +1,4 @@
-import { catalogDefects } from "@asobeast/messages/check";
+import { catalogDefects, fragmentDefects } from "@asobeast/messages/check";
 import {
   DEVELOPMENT_LOCALES,
   pseudoMessages,
@@ -43,6 +43,15 @@ describe.each([...CATALOGS, ...DERIVED])(
         console.warn(`${locale} leaves in English: ${untranslated.join(", ")}`);
       }
       expect(defects).toEqual([]);
+    });
+  },
+);
+
+describe.each([...CATALOGS])(
+  "the written %s web catalog",
+  (_locale, catalog) => {
+    it("lets every select hold a whole sentence", () => {
+      expect(fragmentDefects(catalog)).toEqual([]);
     });
   },
 );
