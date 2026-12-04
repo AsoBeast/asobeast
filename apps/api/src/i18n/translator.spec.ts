@@ -1,7 +1,15 @@
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ErrorTracking } from '../observability/error-tracking.service';
+import { ObservabilityModule } from '../observability/observability.module';
 import { I18nModule } from './i18n.module';
-import { MissingMessageError, Translator } from './translator';
+import {
+  failureSummary,
+  MissingMessageError,
+  translator as sharedTranslator,
+  Translator,
+  type MessageFailure,
+} from './translator';
 
 const mockCatalogs: Record<string, Record<string, Record<string, string>>> = {
   en: {
@@ -36,10 +44,13 @@ const ranking = { app: 'Calm', keyword: 'sleep', position: 4 };
 
 describe('Translator', () => {
   let translator: Translator;
-  let reported: jest.Mock<void, [string]>;
+  let reported: jest.Mock<void, [MessageFailure]>;
+
+  const summaries = (): string =>
+    reported.mock.calls.map(([failure]) => failureSummary(failure)).join(' ');
 
   beforeEach(() => {
-    reported = jest.fn<void, [string]>();
+    reported = jest.fn<void, [MessageFailure]>();
     translator = new Translator(reported);
   });
 
@@ -121,10 +132,30 @@ describe('Translator', () => {
       translate('verificationNotice', { hours: 24 });
 
       expect(reported).toHaveBeenCalledTimes(2);
-      expect(reported.mock.calls.flat().join(' ')).toContain(
-        'en-XA mail.verificationMessage',
-      );
-      expect(reported.mock.calls.flat().join(' ')).not.toContain('example.com');
+      expect(summaries()).toContain('en-XA mail.verificationMessage');
+      expect(summaries()).not.toContain('example.com');
+    });
+
+    it('tells a message the locale lacks from one it cannot format', () => {
+      translator.format('en-XA', 'alerts', 'unnamedApp');
+      translator.format('en-XA', 'mail', 'verificationNotice', { hours: 24 });
+
+      const [[lacking], [broken]] = reported.mock.calls;
+      expect(lacking).toMatchObject({ message: 'en-XA alerts.unnamedApp' });
+      expect(lacking.error).toBeInstanceOf(MissingMessageError);
+      expect(broken).toMatchObject({
+        message: 'en-XA mail.verificationNotice',
+      });
+      expect(broken.error).not.toBeInstanceOf(MissingMessageError);
+    });
+
+    it('reports to whoever listens last', () => {
+      const later = jest.fn<void, [MessageFailure]>();
+
+      translator.reportTo(later).format('en-XA', 'alerts', 'unnamedApp');
+
+      expect(later).toHaveBeenCalledTimes(1);
+      expect(reported).not.toHaveBeenCalled();
     });
   });
 
@@ -148,16 +179,57 @@ describe('Translator', () => {
 });
 
 describe('the Translator a module provides', () => {
-  it('reports a failing message through the logger', async () => {
-    const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation();
-    const module = await Test.createTestingModule({
-      imports: [I18nModule],
-    }).compile();
+  const capture = jest.fn();
+  let warned: jest.SpyInstance;
+  let logged: jest.SpyInstance;
+  let provided: Translator;
 
-    module.get(Translator).format('en-XA', 'alerts', 'unnamedApp');
+  beforeEach(async () => {
+    capture.mockClear();
+    warned = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    logged = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const module = await Test.createTestingModule({
+      imports: [I18nModule, ObservabilityModule],
+    })
+      .overrideProvider(ErrorTracking)
+      .useValue({ capture })
+      .compile();
+    provided = module.get(Translator);
+  });
+
+  afterEach(() => {
+    warned.mockRestore();
+    logged.mockRestore();
+  });
+
+  it('is the one translator the code outside a module words with', () => {
+    expect(provided).toBe(sharedTranslator);
+  });
+
+  it('only notes a message a locale leaves in English', () => {
+    provided.format('en-XA', 'alerts', 'unnamedApp');
+
+    expect(warned).toHaveBeenCalledTimes(1);
+    expect(warned).toHaveBeenCalledWith(
+      expect.stringContaining('en-XA alerts.unnamedApp'),
+    );
+    expect(logged).not.toHaveBeenCalled();
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('logs and tracks a translation it cannot format', () => {
+    provided.format('en-XA', 'mail', 'verificationMessage', {
+      address: 'ada@example.com',
+    });
 
     expect(logged).toHaveBeenCalledTimes(1);
-    expect(logged.mock.calls[0][0]).toContain('en-XA alerts.unnamedApp');
-    logged.mockRestore();
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining('en-XA mail.verificationMessage'),
+    );
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledWith(expect.anything(), {
+      tags: { message: 'en-XA mail.verificationMessage' },
+    });
+    expect(warned).not.toHaveBeenCalled();
   });
 });

@@ -19,7 +19,12 @@ export type Translate<N extends MessageNamespace> = <K extends MessageKey<N>>(
   ...values: ValuesOf<N, K>
 ) => string;
 
-export type ReportFailure = (message: string) => void;
+export interface MessageFailure {
+  readonly message: string;
+  readonly error: unknown;
+}
+
+export type ReportFailure = (failure: MessageFailure) => void;
 
 type Values = Readonly<Record<string, string | number>>;
 
@@ -35,14 +40,22 @@ export class MissingMessageError extends Error {
   }
 }
 
+export const failureSummary = ({ message, error }: MessageFailure): string =>
+  `Worded in English because ${message} failed: ${reasonOf(error)}`;
+
 export class Translator {
   private readonly formats = new Map<string, IntlMessageFormat>();
   private readonly reported = new Set<string>();
 
   constructor(
-    private readonly reportFailure: ReportFailure = (message) =>
-      console.error(message),
+    private reportFailure: ReportFailure = (failure) =>
+      console.error(failureSummary(failure)),
   ) {}
+
+  reportTo(reportFailure: ReportFailure): this {
+    this.reportFailure = reportFailure;
+    return this;
+  }
 
   bind<N extends MessageNamespace>(locale: Locale, namespace: N): Translate<N> {
     return (key, ...[values]) => this.word(locale, namespace, key, values);
@@ -84,9 +97,7 @@ export class Translator {
   private report(message: string, error: unknown): void {
     if (this.reported.has(message)) return;
     this.reported.add(message);
-    this.reportFailure(
-      `Worded in English because ${message} failed: ${reasonOf(error)}`,
-    );
+    this.reportFailure({ message, error });
   }
 
   private formatOf(
@@ -111,3 +122,5 @@ export class Translator {
     return format;
   }
 }
+
+export const translator = new Translator();
