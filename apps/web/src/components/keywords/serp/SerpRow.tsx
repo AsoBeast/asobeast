@@ -5,7 +5,6 @@ import { AppIcon } from "@/components/AppIcon";
 import { MatchedText } from "@/components/keyword-match/MatchedText";
 import { MovementCell } from "@/components/movement/MovementCell";
 import { Badge } from "@/components/ui/badge";
-import { Separated } from "@/components/ui/separated";
 import {
   formatCompact,
   formatDayMonth,
@@ -14,7 +13,8 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { KeywordInLine } from "./KeywordInLine";
-import { listingLineOf, type ListingLine } from "./listing-line";
+import { ListingText } from "./ListingText";
+import { listingLineOf } from "./listing-line";
 import type { SerpRole } from "./serp-csv";
 import { movedOf } from "./serp-summary";
 
@@ -55,36 +55,6 @@ function RoleBadge({ role }: { role: SerpRole }) {
   return role === "competitor" ? (
     <Badge variant="secondary">Competitor</Badge>
   ) : null;
-}
-
-function ListingText({ line }: { line: ListingLine }) {
-  return (
-    <span
-      dir="auto"
-      className="text-caption text-muted-foreground wrap-anywhere"
-    >
-      <Separated
-        parts={[
-          <span key="text" translate="no">
-            <MatchedText
-              segments={line.segments?.map((segment) => ({
-                ...segment,
-                surface: line.surface,
-              }))}
-              fallback={line.text}
-            />
-          </span>,
-          ...(line.seenOn
-            ? [
-                <span key="seen" className="whitespace-nowrap">
-                  {`as of ${formatDayMonth(line.seenOn)}`}
-                </span>,
-              ]
-            : []),
-        ]}
-      />
-    </span>
-  );
 }
 
 export function SerpAppText({
