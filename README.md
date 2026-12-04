@@ -9,10 +9,10 @@
   </p>
 </div>
 
-https://github.com/user-attachments/assets/6c922aaf-c25d-4cf1-9b26-01ab38039ab8
+https://github.com/user-attachments/assets/1c420950-d5bf-4c5d-9c58-2d65a3e1e0a1
 
 <div align="center">
-  <p><sub>A 49 second tour, with sound. The app is Where Am I?, our own game, and its rank history is sample data.</sub></p>
+  <p>The app in the video is Where Am I?, our own game, with sample rank history.</p>
   <p>Use the hosted service at <a href="https://asobeast.com/?utm_source=github&utm_medium=readme&utm_campaign=asobeast-readme">asobeast.com</a>, 7 days free on a card, or self-host it free with Docker under AGPL-3.0. Both run the same code.</p>
   <p>
     <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" /></a>
@@ -39,25 +39,25 @@ A self-hosted AsoBeast reads public store data with requests from your own serve
 
 ### Every keyword, checked every day
 
-AsoBeast checks each tracked keyword daily in every country you add, as deep as the store lists, up to position 200. [Read rankings](https://docs.asobeast.com/guides/read-rankings)
+AsoBeast checks each tracked keyword daily in every country you add, and [charts its position](https://docs.asobeast.com/guides/read-rankings) over 7, 30 or 90 days.
 
 <img src="docs/images/readme/positions.gif" alt="Keyword positions over 90 days in AsoBeast: four keywords climb on the US App Store, geography trivia from 83 to 6" width="100%" />
 
 ### What moved after each update
 
-Each change to your listing shows what it did to positions and visibility after 7, 14 and 28 days. [Listing changes](https://docs.asobeast.com/guides/listing-changes)
+Each [change to your listing](https://docs.asobeast.com/guides/listing-changes) shows how positions and visibility moved after 7, 14 and 28 days.
 
 <img src="docs/images/readme/changes.gif" alt="Change impact of one listing update in AsoBeast: visibility goes from 17.1 to 18.3 after 7 days, 19.6 after 14 days and 22.1 after 28 days" width="100%" />
 
 ### Try a fix before you ship it
 
-Draft the next title, subtitle and keyword field, and see which tracked keywords the draft would cover. [Draft a listing](https://docs.asobeast.com/guides/metadata-workbench#draft-a-listing)
+[Draft the next title, subtitle and keyword field](https://docs.asobeast.com/guides/metadata-workbench#draft-a-listing) and see which tracked keywords the draft would cover.
 
 <img src="docs/images/readme/draft.gif" alt="Adding flag, country, guessing and location to a draft iOS keyword field raises coverage from 12 to 15 of 17 tracked keywords" width="100%" />
 
 ### Ask Claude, over MCP
 
-Connect Claude, Cursor or VS Code and ask about your own rankings in plain words. [Set up the MCP server](https://docs.asobeast.com/mcp/setup)
+[Connect Claude, Cursor or VS Code](https://docs.asobeast.com/mcp/setup) and ask about your own rankings in plain words.
 
 <img src="docs/images/readme/mcp.gif" alt="Asked which keywords are closest to the top 10 on the App Store, the assistant calls AsoBeast and answers world geography 15, geography game 16 and capitals quiz 18" width="100%" />
 
