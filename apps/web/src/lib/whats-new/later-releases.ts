@@ -40,7 +40,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "Short descriptions for more Google Play results",
-        text: "The search results of a Google Play keyword now also show the short description of apps you do not follow, as the store gave it when a keyword score last read their page, with that day beside it. The summary counts them too.",
+        text: "The search results of a Google Play keyword now also show the short description of apps you do not follow, as the store gave it when a keyword score last read their page, with that day beside it. The summary counts them too, and the keyword inspector shows the same line for the top 10 apps.",
       },
       {
         kind: "improved",

@@ -14,6 +14,11 @@ export const SEEDED_PREVIOUS_ID = "seeded-habit-tracker-before";
 
 export const SEEDED_PLAY_ID = "seeded-habit-tracker-play";
 
+export const SEEDED_SHORT_DESCRIPTION =
+  "Build a habit every day with a tracker that keeps your streaks and goals safe";
+
+export const SEEDED_SHORT_DESCRIPTION_DAY = "2026-11-12";
+
 export const LONG_KEYWORD =
   "daily habit tracker and routine planner for people with adhd";
 
@@ -366,9 +371,37 @@ function detailed(base: KeywordInspection): KeywordInspection {
   };
 }
 
+function withShortDescription(base: KeywordInspection): KeywordInspection {
+  const [first, ...rest] = results().slice(0, 3);
+  return {
+    ...base,
+    results: [
+      {
+        ...first,
+        shortDescription: SEEDED_SHORT_DESCRIPTION,
+        shortDescriptionSegments: [
+          { text: "Build a ", match: "none" },
+          { text: "habit", match: "exact" },
+          { text: " every day with a ", match: "none" },
+          { text: "tracker", match: "exact" },
+          { text: " that keeps your streaks and goals safe", match: "none" },
+        ],
+        shortDescriptionSeenOn: SEEDED_SHORT_DESCRIPTION_DAY,
+      },
+      ...rest,
+    ],
+  };
+}
+
+const DETAILS: Record<string, (base: KeywordInspection) => KeywordInspection> =
+  {
+    [SEEDED_ID]: detailed,
+    [SEEDED_PLAY_ID]: withShortDescription,
+  };
+
 export function seededInspections(): KeywordInspection[] {
   return SEEDS.map((seed) => {
     const base = inspectionOf(seed);
-    return seed.id === SEEDED_ID ? detailed(base) : base;
+    return DETAILS[seed.id]?.(base) ?? base;
   });
 }
