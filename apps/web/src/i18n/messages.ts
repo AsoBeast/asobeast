@@ -23,16 +23,19 @@ export const importCatalog: LoadCatalog = async (locale, namespace) => {
   }
 };
 
+const groupOf = (entry: unknown): MessageCatalog =>
+  typeof entry === "object" && entry !== null ? (entry as MessageCatalog) : {};
+
 export function overEnglish<T extends MessageCatalog>(
   english: T,
   translated: MessageCatalog,
 ): T {
   const worded = Object.entries(english).map(([key, source]) => {
-    const entry = translated[key];
+    const entry: unknown = translated[key];
     if (typeof source === "string") {
       return [key, typeof entry === "string" ? entry : source];
     }
-    return [key, overEnglish(source, typeof entry === "object" ? entry : {})];
+    return [key, overEnglish(source, groupOf(entry))];
   });
   return Object.fromEntries(worded) as T;
 }

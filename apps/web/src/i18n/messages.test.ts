@@ -65,6 +65,11 @@ describe("overEnglish", () => {
       english,
     ],
     ["a message where English holds a group", { plan: "Plan" }, english],
+    [
+      "an empty value where English holds a group",
+      { plan: null } as unknown as MessageCatalog,
+      english,
+    ],
   ])("keeps English for %s", (_case, translated, worded) => {
     expect(overEnglish(english, translated)).toEqual(worded);
   });
