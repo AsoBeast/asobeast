@@ -131,13 +131,18 @@ Under the title, a **Keyword in** line says where the app puts the keyword: **Ti
 
 The store's search results carry no subtitles, so AsoBeast shows and judges a subtitle only for your own apps and your competitors, from the newest listing it captured for that app in that country by the end of the shown day. Their subtitle sits under the title with the keyword's words underlined. Any other app is judged on its title alone, and when its title lacks the keyword the line reads **Not in the title**, subtitle not known.
 
-Google Play has no subtitle; its second indexed field is the short description, the line of up to 80 characters under the title on the product page. Its search results do not carry it, so AsoBeast reads it from the listing it captures for your apps and your competitors in the keyword's country, the newest one by the end of the shown day, and shows it under the title with the keyword's words underlined. Any other app, and your own app before its listing in that country is first captured, reads **Not in the title**, short description not known, and never counts as **Neither** or as an outlier.
+Google Play has no subtitle; its second indexed field is the short description, the line of up to 80 characters under the title on the product page. Its search results do not carry it, so AsoBeast reads it from two places and shows it under the title with the keyword's words underlined.
+
+- **Your apps and your competitors** use the listing AsoBeast captures in the keyword's country, the newest one by the end of the shown day.
+- **Any other app**, and one you follow whose listing in that country was not captured by then, uses the product page a keyword score or a keyword inspection read. Each weekly score of a Google Play keyword reads the pages of its top 10, and AsoBeast keeps their short descriptions per country, so one page read serves every keyword the app ranks for there. The line ends with the day the page was read and is used for 16 days, that day included.
+
+An app with neither reads **Not in the title**, short description not known, and never counts as **Neither** or as an outlier. An empty short description in a captured listing counts as not known.
 
 ### Outliers
 
 An **Outlier** badge marks a competitor in the top 10 whose title and subtitle both lack the keyword. It may still hold the keyword in its keyword field, which the store keeps private, or in another language the store reads in that country. Your own app never gets the badge, because its keyword field is yours to check on the metadata page.
 
-On Google Play the badge marks a competitor in the top 10 whose title and short description both lack the keyword. It may still hold the keyword in its long description, which Google Play also reads and its search results do not show.
+On Google Play the badge marks a competitor in the top 10 whose title and short description both lack the keyword, whichever of the two places the short description came from. It may still hold the keyword in its long description, which Google Play also reads and its search results do not show.
 
 ### The summary
 
