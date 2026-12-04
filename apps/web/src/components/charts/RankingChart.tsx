@@ -173,7 +173,7 @@ export function RankingChart({
               strokeDasharray="2 4"
               label={{
                 value: "Today",
-                position: "insideTopLeft",
+                position: "insideBottomRight",
                 fill: "var(--muted-foreground)",
                 fontSize: 10,
               }}

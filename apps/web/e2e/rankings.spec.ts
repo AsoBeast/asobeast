@@ -4,6 +4,7 @@ import type { FunnelSpikeReport } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
 import { hoverForTooltip } from "./hover.mts";
 import { hydrated } from "./hydrated.mts";
+import { layoutBox } from "./layout-box.mts";
 import { seedCookies } from "./routes.mts";
 import {
   NO_APPS_COOKIE,
@@ -74,6 +75,26 @@ test("rankings page renders the chart and filters series through the url", async
 
   await expect(page).toHaveURL(/keywords=/);
   await expect(page.getByRole("button", { name: "4 selected" })).toBeVisible();
+});
+
+test("the Today label stays inside the chart and clear of the band names", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/rankings");
+
+  const chart = rankingChart(page);
+  const today = chart.getByText("Today", { exact: true });
+  await expect(today).toBeVisible();
+  const label = await layoutBox(today);
+  const frame = await layoutBox(chart);
+  expect(label.x + label.width).toBeLessThanOrEqual(frame.x + frame.width);
+
+  const bands = await chart.getByText(/^Top \d+$/).all();
+  expect(bands.length).toBeGreaterThan(0);
+  for (const band of bands) {
+    const name = await layoutBox(band);
+    expect(name.y + name.height).toBeLessThanOrEqual(label.y);
+  }
 });
 
 test("a range preset writes to the url", async ({ page }) => {
