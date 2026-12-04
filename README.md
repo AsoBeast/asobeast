@@ -81,7 +81,7 @@ docker compose -f docker-compose.pull.yml up -d --wait
 Open http://localhost:3001, create the owner account (registration then closes) and import a store URL. AsoBeast picks keywords from the listing and runs their first rank checks right away.
 
 > [!NOTE]
-> Over plain HTTP, sign in works only at `http://localhost:3001` in Chrome or Firefox. For Safari, or to open AsoBeast from another machine, put it behind HTTPS. See [troubleshooting](https://docs.asobeast.com/operations/troubleshooting#signing-in-returns-to-the-sign-in-form).
+> Over plain HTTP, sign in at `http://localhost:3001` in Chrome or Firefox. For Safari, or to open AsoBeast from another machine, put it behind HTTPS. See [troubleshooting](https://docs.asobeast.com/operations/troubleshooting#signing-in-returns-to-the-sign-in-form).
 
 <details>
 <summary>Build from source instead</summary>
