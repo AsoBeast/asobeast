@@ -38,6 +38,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "With a connected store console, AsoBeast can tell you when far more people than usual find or install your app, and in which countries.",
       },
       {
+        kind: "new",
+        title: "Short descriptions for more Google Play results",
+        text: "The search results of a Google Play keyword now also show the short description of apps you do not follow, as the store gave it when a keyword score last read their page, with that day beside it. The summary counts them too.",
+      },
+      {
         kind: "improved",
         title: "Separate marks for price changes and releases",
         text: "Price changes now appear separately from new versions on the activity timeline.",

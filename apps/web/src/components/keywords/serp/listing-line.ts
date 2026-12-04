@@ -10,12 +10,14 @@ type Listed = Pick<
   | "subtitleSegments"
   | "shortDescription"
   | "shortDescriptionSegments"
+  | "shortDescriptionSeenOn"
 >;
 
 export interface ListingLine {
   text: string;
   segments: SerpEntryItem["titleSegments"];
   surface: KeywordMarkSurface;
+  seenOn?: string;
 }
 
 export const SECOND_FIELD_NAMES: Record<Store, string> = {
@@ -35,6 +37,9 @@ export function listingLineOf(entry: Listed): ListingLine | null {
       text: entry.shortDescription,
       segments: entry.shortDescriptionSegments,
       surface: "shortDescription",
+      ...(entry.shortDescriptionSeenOn
+        ? { seenOn: entry.shortDescriptionSeenOn }
+        : {}),
     };
   }
   return entry.subtitle

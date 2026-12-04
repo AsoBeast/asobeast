@@ -5,6 +5,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { MatchedText } from "@/components/keyword-match/MatchedText";
 import { MovementCell } from "@/components/movement/MovementCell";
 import { Badge } from "@/components/ui/badge";
+import { Separated } from "@/components/ui/separated";
 import {
   formatCompact,
   formatDayMonth,
@@ -59,16 +60,28 @@ function RoleBadge({ role }: { role: SerpRole }) {
 function ListingText({ line }: { line: ListingLine }) {
   return (
     <span
-      translate="no"
       dir="auto"
       className="text-caption text-muted-foreground wrap-anywhere"
     >
-      <MatchedText
-        segments={line.segments?.map((segment) => ({
-          ...segment,
-          surface: line.surface,
-        }))}
-        fallback={line.text}
+      <Separated
+        parts={[
+          <span key="text" translate="no">
+            <MatchedText
+              segments={line.segments?.map((segment) => ({
+                ...segment,
+                surface: line.surface,
+              }))}
+              fallback={line.text}
+            />
+          </span>,
+          ...(line.seenOn
+            ? [
+                <span key="seen" className="whitespace-nowrap">
+                  {`as of ${formatDayMonth(line.seenOn)}`}
+                </span>,
+              ]
+            : []),
+        ]}
       />
     </span>
   );

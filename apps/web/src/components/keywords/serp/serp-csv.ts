@@ -24,6 +24,7 @@ const SERP_CSV_HEADERS = [
   "subtitle",
   "keywordIn",
   "shortDescription",
+  "shortDescriptionSeenOn",
 ];
 
 export function serpRole(
@@ -58,6 +59,7 @@ export function serpCsv(viewer: SerpViewer, snapshot: SerpSnapshot): string {
       entry.subtitle ?? null,
       keywordInCell(entry, viewer),
       entry.shortDescription ?? null,
+      entry.shortDescriptionSeenOn ?? null,
     ]),
   );
 }

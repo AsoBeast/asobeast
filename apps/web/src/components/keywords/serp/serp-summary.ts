@@ -46,7 +46,7 @@ export const KEYWORD_IN_TIPS: Record<Store, string> = {
   APP_STORE:
     "How many of the top 10 hold every word of the keyword in their title, in any order. AsoBeast knows subtitles only for your apps and competitors, from their captured listings. A competitor in the top 10 without the keyword in either is marked Outlier, though it may still hold the keyword in its private keyword field.",
   GOOGLE_PLAY:
-    "How many of the top 10 hold every word of the keyword in their title, in any order. AsoBeast knows short descriptions only for your apps and competitors, from their captured listings. A competitor in the top 10 without the keyword in either is marked Outlier, though it may still hold the keyword in its long description.",
+    "How many of the top 10 hold every word of the keyword in their title, in any order. AsoBeast knows short descriptions from the captured listings of your apps and competitors, and for other apps from the store details its keyword scores read in the last 16 days. A competitor in the top 10 without the keyword in either is marked Outlier, though it may still hold the keyword in its long description.",
 };
 
 export const movedOf = (entry: SerpEntryItem): Moved => ({
