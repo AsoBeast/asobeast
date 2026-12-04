@@ -43,14 +43,17 @@ export class MissingMessageError extends Error {
 export const failureSummary = ({ message, error }: MessageFailure): string =>
   `Worded in English because ${message} failed: ${reasonOf(error)}`;
 
+const reportToConsole: ReportFailure = (failure) => {
+  const log =
+    failure.error instanceof MissingMessageError ? console.warn : console.error;
+  log(failureSummary(failure));
+};
+
 export class Translator {
   private readonly formats = new Map<string, IntlMessageFormat>();
   private readonly reported = new Set<string>();
 
-  constructor(
-    private reportFailure: ReportFailure = (failure) =>
-      console.error(failureSummary(failure)),
-  ) {}
+  constructor(private reportFailure: ReportFailure = reportToConsole) {}
 
   reportTo(reportFailure: ReportFailure): this {
     this.reportFailure = reportFailure;

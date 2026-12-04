@@ -178,6 +178,41 @@ describe('Translator', () => {
   });
 });
 
+describe('a Translator outside a module', () => {
+  let warned: jest.SpyInstance;
+  let logged: jest.SpyInstance;
+
+  beforeEach(() => {
+    warned = jest.spyOn(console, 'warn').mockImplementation();
+    logged = jest.spyOn(console, 'error').mockImplementation();
+  });
+
+  afterEach(() => {
+    warned.mockRestore();
+    logged.mockRestore();
+  });
+
+  it('warns about a message a locale leaves in English', () => {
+    new Translator().format('en-XA', 'alerts', 'unnamedApp');
+
+    expect(warned).toHaveBeenCalledWith(
+      expect.stringContaining('en-XA alerts.unnamedApp'),
+    );
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it('logs a translation it cannot format as an error', () => {
+    new Translator().format('en-XA', 'mail', 'verificationNotice', {
+      hours: 24,
+    });
+
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining('en-XA mail.verificationNotice'),
+    );
+    expect(warned).not.toHaveBeenCalled();
+  });
+});
+
 describe('the Translator a module provides', () => {
   const capture = jest.fn();
   let warned: jest.SpyInstance;
