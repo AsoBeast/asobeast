@@ -48,6 +48,7 @@ export const SHARED_STORE_TABLES = [
   'ChartEntry',
   'Keyword',
   'KeywordMetric',
+  'PlayShortDescription',
   'ScreenshotText',
   'SearchSourceEpoch',
   'SearchTermPopularity',

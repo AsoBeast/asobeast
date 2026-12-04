@@ -671,6 +671,17 @@ model SerpEntry {
   @@index([keywordId, date])
 }
 
+model PlayShortDescription {
+  storeAppId String
+  country    String
+  day        DateTime @db.Date
+  text       String
+  createdAt  DateTime @default(now())
+
+  @@id([storeAppId, country, day])
+  @@index([day])
+}
+
 model StoreIndexDay {
   store                  Store
   country                String
