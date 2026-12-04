@@ -17,6 +17,18 @@ describe("listingLineOf", () => {
     });
   });
 
+  it("carries the day a kept short description was read", () => {
+    const entry = {
+      shortDescription: "Plan your day",
+      shortDescriptionSegments: SEGMENTS,
+    };
+
+    expect(
+      listingLineOf({ ...entry, shortDescriptionSeenOn: "2026-12-01" })?.seenOn,
+    ).toBe("2026-12-01");
+    expect(listingLineOf(entry)).not.toHaveProperty("seenOn");
+  });
+
   it("falls back to the subtitle of a followed app", () => {
     expect(
       listingLineOf({

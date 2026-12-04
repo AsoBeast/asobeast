@@ -38,6 +38,7 @@ interface Seed {
   previous?: number | null;
   movement?: ChartMovement;
   shortDescription?: string;
+  shortDescriptionSeenOn?: string;
 }
 
 const fold = (text: string) =>
@@ -154,6 +155,9 @@ function entryOf(
           shortDescription: seed.shortDescription,
           shortDescriptionSegments: segmentsOf(seed.shortDescription, words),
         }),
+    ...(seed.shortDescriptionSeenOn === undefined
+      ? {}
+      : { shortDescriptionSeenOn: seed.shortDescriptionSeenOn }),
     previous,
     delta,
     movement: compared ? (seed.movement ?? movementOf(delta)) : "none",
@@ -368,6 +372,14 @@ const PLAY_LISTINGS: Record<number, Partial<Seed>> = {
     appId: "comp-gp-5",
     isCompetitor: true,
     shortDescription: "Habit tracker with daily goals",
+  },
+  8: {
+    shortDescription: "Pomodoro timer with focus music",
+    shortDescriptionSeenOn: YESTERDAY,
+  },
+  9: {
+    shortDescription: "Plan tasks and calendars",
+    shortDescriptionSeenOn: YESTERDAY,
   },
 };
 
