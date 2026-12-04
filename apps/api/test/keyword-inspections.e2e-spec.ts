@@ -61,6 +61,7 @@ const DETAIL: NormalizedApp = {
   store: Store.GOOGLE_PLAY,
   storeAppId: 'com.example.habit',
   title: 'Habit Tracker',
+  summary: 'Build a daily habit',
   description: '',
   ratingCount: 10_000,
   releasedAt: new Date(Date.now() - 400 * DAY_MS),
@@ -87,11 +88,15 @@ class FakeRegistry {
   results: SearchItem[] = SEARCH;
   searchFails = false;
   searches = 0;
+  details = 0;
 
   get(store: Store): StoreProvider {
     return {
       store,
-      getApp: () => Promise.resolve(DETAIL),
+      getApp: () => {
+        this.details += 1;
+        return Promise.resolve(DETAIL);
+      },
       search: () => {
         this.searches += 1;
         return this.searchFails
@@ -182,12 +187,13 @@ describe('KeywordInspectionsController (e2e)', () => {
     registry.results = SEARCH;
     registry.searchFails = false;
     registry.searches = 0;
+    registry.details = 0;
     for (const store of [Store.APP_STORE, Store.GOOGLE_PLAY]) {
       await queue(store).obliterate({ force: true });
       await queue(store).pause();
     }
     await prisma.$executeRawUnsafe(
-      'TRUNCATE TABLE "Keyword", "KeywordInspection" RESTART IDENTITY CASCADE',
+      'TRUNCATE TABLE "Keyword", "KeywordInspection", "PlayShortDescription" RESTART IDENTITY CASCADE',
     );
   });
 
@@ -446,6 +452,43 @@ describe('KeywordInspectionsController (e2e)', () => {
     expect(done.competition?.medianRatingCount).not.toBeNull();
     expect(done.competition?.medianDaysSinceUpdate).toBe(5);
     expect(done.competition?.freshlyUpdated).toBeGreaterThan(0);
+  });
+
+  it('shows the short descriptions a Google Play inspection read, without another store request', async () => {
+    registry.results = PLAY_SEARCH;
+    const pending = await inspect({
+      keyword: 'habit tracker',
+      store: 'GOOGLE_PLAY',
+      country: 'de',
+    });
+    await runJob(pending.id, { store: Store.GOOGLE_PLAY });
+    const requests = [registry.searches, registry.details];
+
+    const read = async () =>
+      (await api.get(`/keyword-inspections/${pending.id}`).expect(200))
+        .body as KeywordInspection;
+    const done = await read();
+
+    expect(done.results).toHaveLength(2);
+    for (const result of done.results) {
+      expect(result).toMatchObject({
+        shortDescription: 'Build a daily habit',
+        shortDescriptionSegments: [
+          { text: 'Build a daily ', match: 'none' },
+          { text: 'habit', match: 'exact' },
+        ],
+        shortDescriptionSeenOn: done.completedAt?.slice(0, 10),
+      });
+    }
+    expect([registry.searches, registry.details]).toEqual(requests);
+
+    await prisma.playShortDescription.deleteMany({
+      where: { storeAppId: 'com.example.planner' },
+    });
+    const [kept, pruned] = (await read()).results;
+    expect(kept.shortDescription).toBe('Build a daily habit');
+    expect(pruned).not.toHaveProperty('shortDescription');
+    expect(pruned).not.toHaveProperty('shortDescriptionSeenOn');
   });
 
   it('compares a run with the previous completed run of the keyword', async () => {

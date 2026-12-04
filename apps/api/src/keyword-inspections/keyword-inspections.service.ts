@@ -21,6 +21,7 @@ import {
   INSPECTION_QUEUE_LIMIT_MS,
   INSPECTION_TIMED_OUT,
 } from './inspection-failures';
+import { withShortDescriptions } from './inspection-short-descriptions';
 import {
   INSPECTION_DETAIL_SELECT,
   INSPECTION_SUMMARY_SELECT,
@@ -118,10 +119,8 @@ export class KeywordInspectionsService {
     if (!row) {
       throw new NotFoundException(`Keyword inspection ${id} not found`);
     }
-    return toInspection(
-      row,
-      row.status === 'DONE' ? await this.previousOf(row) : null,
-    );
+    const previous = row.status === 'DONE' ? await this.previousOf(row) : null;
+    return withShortDescriptions(this.prisma, toInspection(row, previous));
   }
 
   async remove(id: string): Promise<void> {
