@@ -77,7 +77,7 @@ const shippedVersion = (latest: Rated, reference: Rated): string | null =>
     ? latest.version
     : null;
 
-interface MeasuredDrop {
+export interface MeasuredDrop {
   drop: RatingDrop;
   reference: Rated;
 }
@@ -129,12 +129,16 @@ function deepestShownSince(
   }, 0);
 }
 
-export function newRatingDrop(
+export function newMeasuredRatingDrop(
   history: readonly RatedSnapshot[],
-): RatingDrop | null {
+): MeasuredDrop | null {
   const current = measuredDropAt(history, 0);
   if (!current) return null;
   return current.drop.dropTenths > deepestShownSince(history, current.reference)
-    ? current.drop
+    ? current
     : null;
 }
+
+export const newRatingDrop = (
+  history: readonly RatedSnapshot[],
+): RatingDrop | null => newMeasuredRatingDrop(history)?.drop ?? null;

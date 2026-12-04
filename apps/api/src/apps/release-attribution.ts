@@ -78,6 +78,7 @@ export function attributedRelease(
 export function releasedOnBeforeDrop(
   history: readonly (RatedSnapshot & VersionCapture)[],
   drop: RatingDrop,
+  referenceAt: Date,
 ): string | null {
   if (drop.version === null) return null;
   const release = releasesSince(history, new Date(0)).find(
@@ -86,7 +87,7 @@ export function releasedOnBeforeDrop(
   if (!release || utcDayOf(release.releasedAt) < drop.fromDate) return null;
   const visibleBefore = history.some(
     (snapshot) =>
-      utcDayOf(snapshot.capturedAt) > drop.fromDate &&
+      snapshot.capturedAt > referenceAt &&
       snapshot.capturedAt < release.releasedAt &&
       rated(snapshot) &&
       wholeTenths(drop.from, snapshot.ratingAvg) >= 1,

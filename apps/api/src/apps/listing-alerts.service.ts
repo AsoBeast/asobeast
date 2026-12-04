@@ -22,7 +22,7 @@ import {
   OTHER_MARKET_LISTINGS,
 } from './listing';
 import {
-  newRatingDrop,
+  newMeasuredRatingDrop,
   RATING_DROP_HISTORY_DAYS,
   type RatingDrop,
 } from './rating-drop';
@@ -181,9 +181,14 @@ export class ListingAlerts {
     capturedAt: Date,
   ): Promise<AlertPayload | null> {
     const history = await ratedHistory(tx, app.id, capturedAt);
-    const drop = newRatingDrop(history);
-    if (!drop) return null;
-    const versionReleasedOn = releasedOnBeforeDrop(history, drop);
+    const measured = newMeasuredRatingDrop(history);
+    if (!measured) return null;
+    const { drop, reference } = measured;
+    const versionReleasedOn = releasedOnBeforeDrop(
+      history,
+      drop,
+      reference.capturedAt,
+    );
     const markets = await marketsBehind(tx, app, drop, capturedAt);
     const action = await tx.actionItem.findFirst({
       where: { appId: app.id, rule: RATING_DECLINE_RULE, status: OPEN_ACTION },

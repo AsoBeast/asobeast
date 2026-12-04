@@ -117,6 +117,7 @@ describe('attributedRelease', () => {
 });
 
 describe('releasedOnBeforeDrop', () => {
+  const REFERENCE_AT = daysAgo(8);
   const drop: RatingDrop = {
     from: 4.6,
     to: 4.3,
@@ -135,7 +136,9 @@ describe('releasedOnBeforeDrop', () => {
       capture(6, '3.1', null, 4.6),
       capture(8, '3.1', null, 4.6),
     ];
-    expect(releasedOnBeforeDrop(history, drop)).toBe('2026-11-26');
+    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBe(
+      '2026-11-26',
+    );
   });
 
   it('gives no day when the rating already fell before the release', () => {
@@ -145,7 +148,17 @@ describe('releasedOnBeforeDrop', () => {
       capture(6, '3.1', null, 4.5),
       capture(8, '3.1', null, 4.6),
     ];
-    expect(releasedOnBeforeDrop(history, drop)).toBeNull();
+    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBeNull();
+  });
+
+  it('gives no day when the rating fell later on the reference day', () => {
+    const history = [
+      capture(0, '3.2', null, 4.3),
+      capture(4, '3.2', null, 4.4),
+      capture(7.6, '3.1', null, 4.5),
+      capture(8, '3.1', null, 4.6),
+    ];
+    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBeNull();
   });
 
   it('ignores an earlier dip measured on fewer than 20 ratings', () => {
@@ -155,7 +168,9 @@ describe('releasedOnBeforeDrop', () => {
       capture(6, '3.1', null, 4.0, 19),
       capture(8, '3.1', null, 4.6),
     ];
-    expect(releasedOnBeforeDrop(history, drop)).toBe('2026-11-26');
+    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBe(
+      '2026-11-26',
+    );
   });
 
   it('gives no day when the store dates the release before the window', () => {
@@ -163,15 +178,16 @@ describe('releasedOnBeforeDrop', () => {
       capture(0, '3.2', daysAgo(10), 4.3),
       capture(8, '3.1', null, 4.6),
     ];
-    expect(releasedOnBeforeDrop(history, drop)).toBeNull();
+    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBeNull();
   });
 
   it('gives no day without a shipped version', () => {
     expect(
-      releasedOnBeforeDrop([capture(0, '3.1'), capture(8, '3.1')], {
-        ...drop,
-        version: null,
-      }),
+      releasedOnBeforeDrop(
+        [capture(0, '3.1'), capture(8, '3.1')],
+        { ...drop, version: null },
+        REFERENCE_AT,
+      ),
     ).toBeNull();
   });
 });
