@@ -2369,9 +2369,9 @@ export const APP_1_CHANGE_IMPACT: ChangeImpactReport = {
             measured: 5,
           },
           medianPositionChange: -3,
-          visibilityBefore: 38.4,
+          visibilityBefore: 26.6,
           visibilityAfter: 42.1,
-          visibilityChange: 3.7,
+          visibilityChange: 15.5,
           overlappingChanges: [],
         },
         {
