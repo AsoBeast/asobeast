@@ -31,11 +31,14 @@ describe('signUpLocale', () => {
   const visitorOf = (headers: Record<string, string>) =>
     ({ get: (name: string) => headers[name] }) as Request;
 
-  it('answers the locale a visitor asks for', () => {
-    expect(signUpLocale(visitorOf({ [LOCALE_HEADER]: 'en-XA' }), true)).toBe(
-      'en-XA',
-    );
-  });
+  it.each(['en-XA', 'en'])(
+    'answers %s to a visitor who asks for it',
+    (asked) => {
+      expect(signUpLocale(visitorOf({ [LOCALE_HEADER]: asked }), true)).toBe(
+        asked,
+      );
+    },
+  );
 
   it.each<[string, Record<string, string>, boolean]>([
     [
@@ -44,7 +47,6 @@ describe('signUpLocale', () => {
       true,
     ],
     ['an unreleased locale', { [LOCALE_HEADER]: 'zh-CN' }, true],
-    ['the default locale', { [LOCALE_HEADER]: 'en' }, true],
     ['no header', {}, true],
     ['a development locale in production', { [LOCALE_HEADER]: 'en-XA' }, false],
   ])('answers none for %s', (_case, headers, development) => {

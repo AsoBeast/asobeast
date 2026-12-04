@@ -1,5 +1,7 @@
 {
-  "rankFirst": "{app} ranks for {keyword} for the first time, at {rank}",
+  "rankFirst": "{app} ranks for \"{keyword}\" for the first time, at #{position}",
+  "rankFirstInMarket": "{app} ranks for \"{keyword}\" in {market} for the first time, at #{position}",
+  "unnamedApp": "An app",
   "funnelSpike": "{metric, select, browseImpressions {Browse impressions} browseVisitors {Browse visitors} getTaps {Get taps} other {Acquisitions}} of {app} were {times} times their usual level{scope, select, market { in {market}} other {}} on {date}",
   "funnelSpikeFromNone": "{metric, select, browseImpressions {Browse impressions} browseVisitors {Browse visitors} getTaps {Get taps} other {Acquisitions}} of {app} jumped to {value}{scope, select, market { in {market}} other {}} on {date}, from almost none",
   "funnelNewMarket": "{app} was seen in {markets} for the first time in 90 days on {date}: {value} {store, select, GOOGLE_PLAY {visitors} other {impressions}}"

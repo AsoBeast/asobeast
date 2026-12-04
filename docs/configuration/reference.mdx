@@ -177,6 +177,7 @@ See [Read screenshot captions](/guides/screenshot-captions).
 | Variable | Default | Required | Effect |
 | --- | --- | --- | --- |
 | `NODE_ENV` | `development` | No | `development`, `test` or `production`. The Docker image sets `production`, which turns on the configuration guards below |
+| `PSEUDO_LOCALE` | Empty | No | `true` lets a signed in browser ask for the test language `en-XA`, which rewrites every sentence that already lives in a message catalog so untranslated text stands out. `false` refuses it. Empty speaks it everywhere except in production. Meant for development and for tests against a production build. Any other value is refused at startup. The web app reads a variable of the same name, see [Web configuration](/configuration/web) |
 
 Two combinations are individually valid and jointly unsafe, so the API refuses to start on them rather than logging a warning nobody reads. Five more warn at startup. See [Hosting and network exposure](/security/hosting).
 

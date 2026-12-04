@@ -28,6 +28,24 @@ describe('validateEnv', () => {
   });
 });
 
+describe('PSEUDO_LOCALE', () => {
+  const pseudoLocale = (value?: string) =>
+    validateEnv({ AUTH_SECRET: 'a'.repeat(32), PSEUDO_LOCALE: value })
+      .PSEUDO_LOCALE;
+
+  it.each(['true', 'false'])('accepts %s', (value) => {
+    expect(pseudoLocale(value)).toBe(value);
+  });
+
+  it.each([undefined, '', '  '])('reads %j as not set', (value) => {
+    expect(pseudoLocale(value)).toBeUndefined();
+  });
+
+  it('refuses a value that is neither true nor false', () => {
+    expect(() => pseudoLocale('yes')).toThrow();
+  });
+});
+
 describe('NODE_ENV', () => {
   it('defaults to development', () => {
     expect(validateEnv({ AUTH_SECRET: 'a'.repeat(32) }).NODE_ENV).toBe(

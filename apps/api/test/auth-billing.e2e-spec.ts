@@ -10,6 +10,7 @@ import {
   ApiErrorEnvelope,
   AuthUser,
   DailyBudget,
+  LOCALE_HEADER,
   PLAN_LIMITS,
   UPGRADE_PATH,
 } from '@asobeast/shared';
@@ -484,6 +485,21 @@ describe('Auth (billing mode)', () => {
     });
   });
 
+  it('tells a cache that the refusal of a lapsed session depends on the locale asked for', async () => {
+    const { cookie, workspaceId } = await registerOwner();
+    await setEntitlement(workspaceId, {
+      trialEndsAt: new Date(Date.now() - DAY_MS),
+    });
+
+    const refused = await request(app.getHttpServer())
+      .post('/apps')
+      .set('Cookie', cookie)
+      .send({ url: 'https://apps.apple.com/us/app/new/id999' })
+      .expect(402);
+
+    expect(refused.headers.vary).toContain(LOCALE_HEADER);
+  });
+
   it('keeps the plan endpoint reachable once the trial has lapsed', async () => {
     const { cookie, workspaceId } = await registerOwner();
     await setEntitlement(workspaceId, {
@@ -834,9 +850,11 @@ describe('Auth (billing mode)', () => {
       },
     });
 
-    await request(app.getHttpServer())
+    const refused = await request(app.getHttpServer())
       .get('/apps')
       .set('Authorization', `Bearer ${plaintext}`)
       .expect(402);
+
+    expect(refused.headers.vary ?? '').not.toContain(LOCALE_HEADER);
   });
 });

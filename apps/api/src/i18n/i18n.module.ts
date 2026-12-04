@@ -1,5 +1,15 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { Translator } from './translator';
 
-@Module({ providers: [Translator], exports: [Translator] })
+const logger = new Logger(Translator.name);
+
+@Module({
+  providers: [
+    {
+      provide: Translator,
+      useFactory: () => new Translator((message) => logger.error(message)),
+    },
+  ],
+  exports: [Translator],
+})
 export class I18nModule {}

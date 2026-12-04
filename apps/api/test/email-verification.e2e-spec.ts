@@ -22,7 +22,7 @@ import {
 } from './obliterate-queues';
 
 const ENGLISH_SUBJECT = 'Confirm your asobeast email';
-const PSEUDO_SUBJECT = '[Cóñfírm yóûr ášóbéášţ émáíl]';
+const PSEUDO_SUBJECT = '[Cóñfírm yóûr ášóbéášţ émáíl one two]';
 
 interface SentMail {
   to: string;

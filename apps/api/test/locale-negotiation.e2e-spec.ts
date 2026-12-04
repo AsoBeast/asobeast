@@ -131,7 +131,7 @@ describe('Locale negotiation (e2e)', () => {
       .set(LOCALE_HEADER, 'en-XA')
       .expect(200);
 
-    expect(sentenceIn(response)).toMatch(/^\[My App .*#37\]$/);
+    expect(sentenceIn(response)).toMatch(/^\[My App .* #37 one two t\]$/);
     expect(response.headers).toMatchObject({
       'content-language': 'en-XA',
       'cache-control': 'private',

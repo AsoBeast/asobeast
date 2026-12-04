@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { DEFAULT_LOCALE, PRODUCT_NAME, type Locale } from '@asobeast/shared';
+import { SOURCE_LOCALE, PRODUCT_NAME, type Locale } from '@asobeast/shared';
 import {
   Body,
   Column,
@@ -25,7 +25,7 @@ interface EmailLayoutProps {
 }
 
 export function EmailLayout({
-  locale = DEFAULT_LOCALE,
+  locale = SOURCE_LOCALE,
   preview,
   origin,
   footer,

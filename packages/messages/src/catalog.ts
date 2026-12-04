@@ -1,13 +1,23 @@
 import { pseudoMessages, type Locale } from "@asobeast/shared";
-import alerts from "./en/alerts.json";
-import mail from "./en/mail.json";
+import * as english from "./en";
+import type { MESSAGE_ARGUMENTS } from "./message-arguments";
 
-const ENGLISH = { alerts, mail };
+type Arguments = typeof MESSAGE_ARGUMENTS;
 
-type Catalog = typeof ENGLISH;
+export type MessageNamespace = keyof Arguments;
+export type MessageKey<N extends MessageNamespace> = keyof Arguments[N] &
+  string;
 
-export type MessageNamespace = keyof Catalog;
-export type MessageKey<N extends MessageNamespace> = keyof Catalog[N] & string;
+type ValueOf<Kind> = Kind extends "number" ? number : string | number;
+
+export type MessageValues<
+  N extends MessageNamespace,
+  K extends MessageKey<N>,
+> = { readonly [A in keyof Arguments[N][K]]: ValueOf<Arguments[N][K][A]> };
+
+type Catalog = Record<MessageNamespace, Readonly<Record<string, string>>>;
+
+const ENGLISH: Catalog = { ...english };
 
 const CATALOGS: Record<Locale, Catalog> = {
   en: ENGLISH,

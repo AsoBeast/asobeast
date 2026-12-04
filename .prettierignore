@@ -11,3 +11,4 @@ CHANGELOG.md
 release-please-config.json
 docs/**/*.mdx
 docs/api-reference/openapi.json
+packages/messages/src/message-arguments.ts

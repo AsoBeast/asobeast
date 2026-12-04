@@ -15,6 +15,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "coverage/**",
     "next-env.d.ts",
+    "messages/**/*.d.json.ts",
   ]),
   {
     rules: {
@@ -28,6 +29,14 @@ const eslintConfig = defineConfig([
       ],
       complexity: ["warn", 15],
       "max-params": ["warn", 4],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "Literal[value='en-XA']",
+          message:
+            "Name a locale through @asobeast/shared (DEVELOPMENT_LOCALES, RELEASED_LOCALES), so a new language stays a catalog change.",
+        },
+      ],
       "no-restricted-imports": [
         "error",
         {
@@ -41,6 +50,10 @@ const eslintConfig = defineConfig([
         },
       ],
     },
+  },
+  {
+    files: ["src/**/*.test.{ts,tsx}", "e2e/**"],
+    rules: { "no-restricted-syntax": "off" },
   },
   {
     files: ["src/components/ui/**", "e2e/**"],

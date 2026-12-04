@@ -27,7 +27,9 @@ import {
   applyRateHeaders,
   headersForRefusal,
 } from '../auth/rate-limit/rate-headers';
+import type { AuthenticatedRequest } from '../auth/auth.types';
 import { QuotaExceededError } from '../auth/quota.errors';
+import { varyByLocale } from '../i18n/request-locale';
 import { RedisUnavailableError } from '../redis/redis.errors';
 import { DatabaseUnavailableError } from '../health/health.errors';
 import { BillingConflictError } from '../billing/billing.errors';
@@ -96,8 +98,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
-    const request = http.getRequest<Request>();
+    const request = http.getRequest<Request & AuthenticatedRequest>();
     const response = http.getResponse<Response>();
+    varyByLocale(request, response);
     const resolved = this.resolve(exception);
     if (isReportable(exception, resolved.statusCode)) {
       this.tracking.capture(exception);
