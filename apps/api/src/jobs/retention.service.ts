@@ -6,6 +6,7 @@ import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { Env } from '../config/env';
 import { weekStartOf } from '../keyword-discovery/discovery-schedule';
 import { PrismaService } from '../prisma/prisma.service';
+import { PLAY_SHORT_DESCRIPTION_MAX_AGE_DAYS } from '../rankings/play-short-descriptions';
 
 const SUGGEST_PROBE_DAYS = 7;
 const KEYWORD_DISCOVERY_DAYS = 60;
@@ -34,6 +35,7 @@ export class RetentionService {
     const rules: [string, () => Promise<number>][] = [
       ['keywordRanking', () => this.pruneRankings(now)],
       ['serpEntry', () => this.pruneSerp(now)],
+      ['playShortDescription', () => this.prunePlayShortDescriptions(now)],
       ['shelfEntry', () => this.pruneShelfEntries(now)],
       ['categoryRank', () => this.pruneCategoryRanks(now)],
       ['chartCapture', () => this.pruneChartCaptures(now)],
@@ -122,6 +124,21 @@ export class RetentionService {
       where: {
         position: { gt: SERP_DEPTH },
         date: { lt: this.cutoff(days, now) },
+      },
+    });
+    return count;
+  }
+
+  private async prunePlayShortDescriptions(now: Date): Promise<number> {
+    const days = this.config.get('RETENTION_SERP_DAYS', { infer: true });
+    if (days === 0) {
+      return 0;
+    }
+    const { count } = await this.prisma.playShortDescription.deleteMany({
+      where: {
+        day: {
+          lt: this.cutoff(days + PLAY_SHORT_DESCRIPTION_MAX_AGE_DAYS, now),
+        },
       },
     });
     return count;
