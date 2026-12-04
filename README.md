@@ -1,4 +1,8 @@
 <div align="center">
+  <p>We're live on Product Hunt today. Come and tell us what you think.</p>
+  <p>
+    <a href="https://www.producthunt.com/products/asobeast?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-asobeast"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1333888&theme=dark" /><img alt="AsoBeast on Product Hunt" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1333888&theme=light" width="250" height="54" /></picture></a>
+  </p>
   <a href="https://asobeast.com/?utm_source=github&utm_medium=readme&utm_campaign=asobeast-readme"><img src="docs/images/logo-mark.png" alt="AsoBeast logo" width="112" /></a>
   <h1>AsoBeast</h1>
   <p><strong>AsoBeast is an open-source App Store Optimization (ASO) tool and keyword rank tracker for the Apple App Store and Google Play.</strong></p>
