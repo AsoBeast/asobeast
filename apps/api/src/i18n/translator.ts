@@ -4,7 +4,6 @@ import {
   type MessageNamespace,
 } from '@asobeast/messages';
 import type { Locale } from '@asobeast/shared';
-import { Injectable } from '@nestjs/common';
 import { IntlMessageFormat } from 'intl-messageformat';
 
 export type MessageValues = Record<string, string | number>;
@@ -21,7 +20,6 @@ export class MissingMessageError extends Error {
   }
 }
 
-@Injectable()
 export class Translator {
   private readonly formats = new Map<string, IntlMessageFormat>();
 
