@@ -64,6 +64,7 @@ describe("overEnglish", () => {
       { signOut: { now: "Teraz" } },
       english,
     ],
+    ["a message the locale left empty", { signOut: "" }, english],
     ["a message where English holds a group", { plan: "Plan" }, english],
     [
       "an empty value where English holds a group",

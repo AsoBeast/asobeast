@@ -112,9 +112,7 @@ export class Translator {
     const known = this.formats.get(id);
     if (known) return known;
     const message: string | undefined = catalogOf(locale, namespace)[key];
-    if (message === undefined) {
-      throw new MissingMessageError(`${namespace}.${key}`);
-    }
+    if (!message) throw new MissingMessageError(`${namespace}.${key}`);
     const format = new IntlMessageFormat(
       message,
       locale,

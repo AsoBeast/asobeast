@@ -33,7 +33,7 @@ export function overEnglish<T extends MessageCatalog>(
   const worded = Object.entries(english).map(([key, source]) => {
     const entry: unknown = translated[key];
     if (typeof source === "string") {
-      return [key, typeof entry === "string" ? entry : source];
+      return [key, typeof entry === "string" && entry ? entry : source];
     }
     return [key, overEnglish(source, groupOf(entry))];
   });

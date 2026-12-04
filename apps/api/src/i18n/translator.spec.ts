@@ -31,6 +31,7 @@ const mockCatalogs: Record<string, Record<string, Record<string, string>>> = {
     mail: {
       verificationNotice: '[{hourz} hóûrš]',
       verificationMessage: '[Cóñfírm {address',
+      verificationHeading: '',
     },
   },
 };
@@ -147,6 +148,15 @@ describe('Translator', () => {
         message: 'en-XA mail.verificationNotice',
       });
       expect(broken.error).not.toBeInstanceOf(MissingMessageError);
+    });
+
+    it('reads an empty translation as a message the locale lacks', () => {
+      expect(translator.format('en-XA', 'mail', 'verificationHeading')).toBe(
+        'Confirm your email',
+      );
+      expect(reported.mock.calls[0][0].error).toBeInstanceOf(
+        MissingMessageError,
+      );
     });
 
     it('reports to whoever listens last', () => {

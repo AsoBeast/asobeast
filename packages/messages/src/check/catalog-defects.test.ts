@@ -173,6 +173,15 @@ describe("catalogDefects", () => {
     });
   });
 
+  it("only reports a message a translation leaves empty", () => {
+    expect(
+      catalogDefects(english, { menu: { signOut: "", hello: "" } }, "de"),
+    ).toEqual({
+      defects: [],
+      untranslated: ["menu.signOut", "menu.hello"],
+    });
+  });
+
   it("names the key of a broken message", () => {
     expect(
       catalogDefects(english, { menu: { hello: "Hallo {naam}" } }, "nl")
