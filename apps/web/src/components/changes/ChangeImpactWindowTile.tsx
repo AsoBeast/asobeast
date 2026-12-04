@@ -17,8 +17,9 @@ import {
 import { ImpactMovementBar } from "./ImpactMovementBar";
 
 const FACTS =
-  "grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 text-dense";
-const FACT_LABEL = "text-caption text-faint-foreground";
+  "grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 text-dense @max-3xs/window:grid-cols-1 @max-3xs/window:gap-y-1";
+const FACT_LABEL =
+  "text-caption text-faint-foreground @max-3xs/window:not-first:mt-1";
 const FACT_VALUE = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1";
 const NOTE = "text-caption text-faint-foreground";
 
@@ -51,7 +52,7 @@ function MeasuredFacts({ impact }: { impact: ChangeImpactWindow }) {
       <dd className={FACT_VALUE}>
         <ImpactMovementBar movement={impact.movement} />
       </dd>
-      <dd className="col-span-2 -mt-0.5">
+      <dd className="col-span-full -mt-0.5 @max-3xs/window:mt-0">
         {shift ? `${moved} · ${shift}` : moved}
       </dd>
       <dt className={FACT_LABEL}>Median position</dt>
@@ -117,7 +118,7 @@ function WindowCell({
   return (
     <li
       className={cn(
-        "flex min-w-0 flex-col gap-2 px-4 py-2 @3xl/impact:border-l @3xl/impact:border-border-subtle @3xl/impact:py-3",
+        "@container/window flex min-w-0 flex-col gap-2 px-4 py-2 @3xl/impact:border-l @3xl/impact:border-border-subtle @3xl/impact:py-3",
         funnelOnly ? COLUMN_START[days] : null,
       )}
     >
