@@ -4,6 +4,7 @@ import type {
   ActionRule,
   ActionStatus,
   AlertPayload,
+  FallenMarketRating,
   Store,
 } from '@asobeast/shared';
 import { identityOf, withAppIdentity } from '../alerts/alert-app-identities';
@@ -14,8 +15,18 @@ import {
   unlistedMarketPayload,
   type ListingAlertApp,
 } from './listing-alert-payloads';
-import { HOME_LISTING, listingIn, NEWEST_FIRST } from './listing';
-import { newRatingDrop, RATING_DROP_HISTORY_DAYS } from './rating-drop';
+import {
+  HOME_LISTING,
+  listingIn,
+  NEWEST_FIRST,
+  OTHER_MARKET_LISTINGS,
+} from './listing';
+import {
+  newMeasuredRatingDrop,
+  RATING_DROP_HISTORY_DAYS,
+  type RatingDrop,
+} from './rating-drop';
+import { fallenMarkets, releasedOnBeforeDrop } from './release-attribution';
 
 const DAY_MS = 86_400_000;
 const RATING_DECLINE_RULE: ActionRule = 'reviews.investigate_rating_decline';
@@ -58,8 +69,48 @@ function ratedHistory(
       ratingAvg: true,
       ratingCount: true,
       version: true,
+      storeUpdatedAt: true,
     },
   });
+}
+
+function marketRatings(
+  tx: Prisma.TransactionClient,
+  appId: string,
+  capturedAt: Date,
+) {
+  return tx.appSnapshot.findMany({
+    where: {
+      appId,
+      ...OTHER_MARKET_LISTINGS,
+      capturedAt: {
+        gte: new Date(capturedAt.getTime() - RATING_DROP_HISTORY_DAYS * DAY_MS),
+        lte: capturedAt,
+      },
+    },
+    select: {
+      country: true,
+      capturedAt: true,
+      ratingAvg: true,
+      ratingCount: true,
+    },
+  });
+}
+
+async function marketsBehind(
+  tx: Prisma.TransactionClient,
+  app: RatedListingApp,
+  drop: RatingDrop,
+  capturedAt: Date,
+): Promise<FallenMarketRating[]> {
+  if (app.store !== 'APP_STORE') return [];
+  const rows = await marketRatings(tx, app.id, capturedAt);
+  return fallenMarkets(
+    rows.flatMap(({ country, ...rating }) =>
+      country === null ? [] : [{ country, ...rating }],
+    ),
+    { since: new Date(`${drop.fromDate}T00:00:00.000Z`), now: capturedAt },
+  );
 }
 
 function keywordsIn(
@@ -129,14 +180,31 @@ export class ListingAlerts {
     app: RatedListingApp,
     capturedAt: Date,
   ): Promise<AlertPayload | null> {
-    const drop = newRatingDrop(await ratedHistory(tx, app.id, capturedAt));
-    if (!drop) return null;
+    const history = await ratedHistory(tx, app.id, capturedAt);
+    const measured = newMeasuredRatingDrop(history);
+    if (!measured) return null;
+    const { drop, reference } = measured;
+    const versionReleasedOn = releasedOnBeforeDrop(
+      history,
+      drop,
+      reference.capturedAt,
+    );
+    const markets = await marketsBehind(tx, app, drop, capturedAt);
     const action = await tx.actionItem.findFirst({
       where: { appId: app.id, rule: RATING_DECLINE_RULE, status: OPEN_ACTION },
       select: { id: true },
     });
     return withAppIdentity(
-      ratingDroppedPayload(app, drop, action?.id ?? null, capturedAt),
+      ratingDroppedPayload(
+        app,
+        {
+          ...drop,
+          ...(versionReleasedOn ? { versionReleasedOn } : {}),
+          ...(markets.length > 0 ? { markets } : {}),
+        },
+        action?.id ?? null,
+        capturedAt,
+      ),
       identityOf(app),
     );
   }

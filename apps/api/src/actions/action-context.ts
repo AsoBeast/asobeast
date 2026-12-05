@@ -33,6 +33,11 @@ import {
   loadCompetitorRows,
 } from './action-competitors';
 import { HOME_EVENTS, HOME_LISTING } from '../apps/listing';
+import {
+  type MarketCapture,
+  type Release,
+  releasesSince,
+} from '../apps/release-attribution';
 import { TOP_TEN_ROWS } from '../rankings/top-ten';
 import {
   ActionMarketMetadata,
@@ -40,6 +45,7 @@ import {
   metadataMarkets,
 } from './action-market-metadata';
 import { loadHeldFingerprints } from './held-fingerprints';
+import { loadMarketRatings } from './action-market-ratings';
 
 export interface ActionAuditCheck {
   id: string;
@@ -124,6 +130,8 @@ export interface ActionContextApp {
   latestVersion: string | null;
   previousVersion: string | null;
   latestStoreUpdatedAt: Date | null;
+  releases: Release[];
+  marketRatings: MarketCapture[];
   competitorUpdatedAt: Date[];
   funnel: ActionFunnel;
 }
@@ -307,69 +315,77 @@ export class ActionContextLoader {
     const from = daysAgo(now, CONTEXT_WINDOW_DAYS);
     const serpFrom = daysAgo(now, CONTEXT_SERP_WINDOW_DAYS);
 
-    const [rankings, changeEvents, reviews, auditScores, snapshots, held] =
-      await Promise.all([
-        this.prisma.keywordRanking.findMany({
-          where: { appId: { in: appIds }, date: { gte: from } },
-          select: {
-            appId: true,
-            keywordId: true,
-            date: true,
-            position: true,
-          },
-          orderBy: { date: 'asc' },
-        }),
-        this.prisma.changeEvent.findMany({
-          where: {
-            appId: { in: appIds },
-            ...HOME_EVENTS,
-            capturedAt: { gte: from },
-          },
-          select: { appId: true, field: true, capturedAt: true },
-          orderBy: { capturedAt: 'asc' },
-        }),
-        this.prisma.review.findMany({
-          where: {
-            appId: { in: appIds },
-            OR: [
-              { reviewedAt: { gte: from } },
-              { reviewedAt: null, createdAt: { gte: from } },
-            ],
-          },
-          select: {
-            id: true,
-            appId: true,
-            score: true,
-            title: true,
-            text: true,
-            version: true,
-            reviewedAt: true,
-            repliedAt: true,
-            replyCheckedAt: true,
-          },
-          orderBy: { reviewedAt: 'desc' },
-        }),
-        this.prisma.auditScore.findMany({
-          where: { appId: { in: appIds } },
-          orderBy: { date: 'desc' },
-          distinct: ['appId'],
-        }),
-        this.prisma.appSnapshot.findMany({
-          where: {
-            appId: { in: appIds },
-            ...HOME_LISTING,
-            capturedAt: { gte: from },
-          },
-          select: {
-            appId: true,
-            version: true,
-            capturedAt: true,
-            storeUpdatedAt: true,
-          },
-          orderBy: { capturedAt: 'desc' },
-        }),
-        loadHeldFingerprints(this.prisma, appIds),
-      ]);
+    const [
+      rankings,
+      changeEvents,
+      reviews,
+      auditScores,
+      snapshots,
+      marketsByApp,
+      held,
+    ] = await Promise.all([
+      this.prisma.keywordRanking.findMany({
+        where: { appId: { in: appIds }, date: { gte: from } },
+        select: {
+          appId: true,
+          keywordId: true,
+          date: true,
+          position: true,
+        },
+        orderBy: { date: 'asc' },
+      }),
+      this.prisma.changeEvent.findMany({
+        where: {
+          appId: { in: appIds },
+          ...HOME_EVENTS,
+          capturedAt: { gte: from },
+        },
+        select: { appId: true, field: true, capturedAt: true },
+        orderBy: { capturedAt: 'asc' },
+      }),
+      this.prisma.review.findMany({
+        where: {
+          appId: { in: appIds },
+          OR: [
+            { reviewedAt: { gte: from } },
+            { reviewedAt: null, createdAt: { gte: from } },
+          ],
+        },
+        select: {
+          id: true,
+          appId: true,
+          score: true,
+          title: true,
+          text: true,
+          version: true,
+          reviewedAt: true,
+          repliedAt: true,
+          replyCheckedAt: true,
+        },
+        orderBy: { reviewedAt: 'desc' },
+      }),
+      this.prisma.auditScore.findMany({
+        where: { appId: { in: appIds } },
+        orderBy: { date: 'desc' },
+        distinct: ['appId'],
+      }),
+      this.prisma.appSnapshot.findMany({
+        where: {
+          appId: { in: appIds },
+          ...HOME_LISTING,
+          capturedAt: { gte: from },
+        },
+        select: {
+          appId: true,
+          version: true,
+          capturedAt: true,
+          storeUpdatedAt: true,
+        },
+        orderBy: { capturedAt: 'desc' },
+      }),
+      loadMarketRatings(this.prisma, apps, now),
+      loadHeldFingerprints(this.prisma, appIds),
+    ]);
 
     const rankingsByApp = groupBy(rankings, (row) => row.appId);
     const changesByApp = groupBy(changeEvents, (row) => row.appId);
@@ -432,6 +448,8 @@ export class ActionContextLoader {
             reviews: reviewsByApp.get(app.id) ?? [],
             audit: auditByApp.get(app.id) ?? null,
             versions: versionsByApp.get(app.id) ?? [],
+            marketRatings: marketsByApp.get(app.id) ?? [],
+            windowFrom: from,
             competitors: competitorRows,
             homeKeywordIds: homeIds.get(app.id) ?? new Set(),
             heldLint: held.lint.get(app.id) ?? new Set(),
@@ -511,6 +529,8 @@ export class ActionContextLoader {
         capturedAt: Date;
         storeUpdatedAt: Date | null;
       }>;
+      marketRatings: MarketCapture[];
+      windowFrom: Date;
       competitors: CompetitorRows;
       homeKeywordIds: ReadonlySet<string>;
       heldLint: ReadonlySet<string>;
@@ -621,6 +641,8 @@ export class ActionContextLoader {
       latestStoreUpdatedAt:
         rows.versions.find((row) => row.storeUpdatedAt !== null)
           ?.storeUpdatedAt ?? null,
+      releases: releasesSince(rows.versions, rows.windowFrom),
+      marketRatings: rows.marketRatings,
       funnel,
     };
   }

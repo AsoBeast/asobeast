@@ -6,6 +6,7 @@ import type {
   AuditFixFactorEvidence,
   CompetitorInvestigateOvertakeEvidence,
   ConversionInvestigateDropEvidence,
+  FallenMarketRating,
   KeywordAddUncoveredEvidence,
   KeywordDefendEvidence,
   KeywordPruneEvidence,
@@ -16,6 +17,7 @@ import type {
   MetadataFixLintEvidence,
   RankInvestigateDropEvidence,
   RankInvestigateUnexplainedDropEvidence,
+  RatingDeclineRelease,
   ReviewsInvestigateRatingDeclineEvidence,
   ReviewsInvestigateThemeEvidence,
   ReviewsReplyNegativeEvidence,
@@ -23,6 +25,7 @@ import type {
 } from "@asobeast/shared";
 import { formatCheckedPosition, formatRankPosition } from "@asobeast/shared";
 import {
+  formatCountry,
   formatDate,
   formatMeasure,
   formatMeasureFixed,
@@ -334,6 +337,29 @@ function themeSections(evidence: ReviewsInvestigateThemeEvidence): Sections {
   };
 }
 
+function releaseFacts(
+  release: RatingDeclineRelease | undefined,
+): EvidenceFact[] {
+  if (!release) return [];
+  return [
+    fact("Release", `${release.version} on ${formatDate(release.releasedOn)}`),
+    ...(release.lowShare === null
+      ? []
+      : [
+          fact(
+            "Low reviews on the release",
+            `${Math.round(release.lowShare * 100)}%`,
+          ),
+        ]),
+  ];
+}
+
+const fallenMarketItem = (market: FallenMarketRating): EvidenceListItem => ({
+  text: formatCountry(market.country),
+  detail: `${formatMeasureFixed(market.from)} → ${formatMeasureFixed(market.to)}`,
+  tone: "down",
+});
+
 function declineSections(
   evidence: ReviewsInvestigateRatingDeclineEvidence,
 ): Sections {
@@ -351,10 +377,21 @@ function declineSections(
         `${formatNumber(evidence.baselineReviews)} in ${evidence.baselineDays} days`,
       ),
       fact("Negative share", `${Math.round(evidence.negativeShare * 100)}%`),
-      fact("Latest version", evidence.latestVersion ?? "—"),
+      ...(evidence.release &&
+      evidence.release.version === evidence.latestVersion
+        ? []
+        : [fact("Latest version", evidence.latestVersion ?? "—")]),
+      ...releaseFacts(evidence.release),
       fact("Sample reviews", formatNumber(evidence.sampleReviewIds.length)),
     ],
-    lists: [],
+    lists: evidence.markets?.length
+      ? [
+          {
+            label: "Also fell in",
+            items: evidence.markets.map(fallenMarketItem),
+          },
+        ]
+      : [],
   };
 }
 

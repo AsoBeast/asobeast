@@ -65,6 +65,19 @@ test("evidence is reachable by keyboard and shows the stored numbers", async ({
   await expect(dialog.getByText("66.5", { exact: true })).toBeVisible();
 });
 
+test("a rating decline names the release and the markets that also fell", async ({
+  page,
+}) => {
+  await page.goto("/actions?action=act-decline");
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("4.2.0 on Jul 20, 2026")).toBeVisible();
+  await expect(dialog.getByText("Low reviews on the release")).toBeVisible();
+  await expect(dialog.getByText("Also fell in")).toBeVisible();
+  await expect(dialog.getByText("Germany")).toBeVisible();
+  await expect(dialog.getByText("France")).toBeVisible();
+});
+
 test("a deep link opens the action's detail", async ({ page }) => {
   await page.goto("/actions?action=act-market");
 
