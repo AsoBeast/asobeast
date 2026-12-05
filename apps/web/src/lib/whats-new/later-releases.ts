@@ -35,7 +35,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "improved",
         title: "What came before a rating drop",
-        text: "When your rating falls, the alert and the action can now name a recent release that came just before it, with the day the store gives for it or the day AsoBeast first saw it, unless the rating was already falling before then. On the App Store they also list up to five other countries where your rating fell over the same days, among the countries where you track keywords and AsoBeast read the rating lately.",
+        text: "When your rating falls, the alert and the action now name the release that came just before it, unless the rating was already falling. On the App Store they also list up to five other countries where you track keywords and your rating fell over the same days.",
       },
       {
         kind: "new",
