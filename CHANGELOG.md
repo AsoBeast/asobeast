@@ -3,6 +3,37 @@
 All notable changes to asobeast are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [2.2.0](https://github.com/AsoBeast/asobeast/compare/v2.1.0...v2.2.0) (2026-12-05)
+
+
+### Features
+
+* **alerts:** alert on a browse, install or new country spike ([#1023](https://github.com/AsoBeast/asobeast/issues/1023)) ([091feaa](https://github.com/AsoBeast/asobeast/commit/091feaadb59578d5c59c5b10548829ae57df68d9))
+* **analytics:** collect a quiet daily store index per store and country ([#1004](https://github.com/AsoBeast/asobeast/issues/1004)) ([0eaac9d](https://github.com/AsoBeast/asobeast/commit/0eaac9db819610098611c9fa3b577355e87e0603))
+* **analytics:** compare rankings between two dates ([#1008](https://github.com/AsoBeast/asobeast/issues/1008)) ([795b234](https://github.com/AsoBeast/asobeast/commit/795b234f6389dfba1d9be4f24c5fb95d6d4f4934))
+* **api:** find spike days in the store funnel ([#1017](https://github.com/AsoBeast/asobeast/issues/1017)) ([bab2f79](https://github.com/AsoBeast/asobeast/commit/bab2f79ef3d49d5b8fb293d715650ab78ddcb350))
+* **api:** word api prose in the requested locale ([#1016](https://github.com/AsoBeast/asobeast/issues/1016)) ([ef741b7](https://github.com/AsoBeast/asobeast/commit/ef741b7b5104b78d7ebfdc8cf95c1bce7f714cd1))
+* **apps:** add app folders to organize and filter workspace apps ([#1005](https://github.com/AsoBeast/asobeast/issues/1005)) ([0121737](https://github.com/AsoBeast/asobeast/commit/0121737153b03321b7bfa3acace82d30759c833f))
+* **auth:** remember the interface locale and mail in it ([#1021](https://github.com/AsoBeast/asobeast/issues/1021)) ([becb979](https://github.com/AsoBeast/asobeast/commit/becb9790f2b0d7baab8b4149f30813ec87e84509))
+* **competitors:** track which competitors' pages recommend an app ([#1006](https://github.com/AsoBeast/asobeast/issues/1006)) ([c739754](https://github.com/AsoBeast/asobeast/commit/c7397541787dae48ad2c87f6f5bc799e046856e6))
+* **rankings:** judge unfollowed play results on kept short descriptions ([#1028](https://github.com/AsoBeast/asobeast/issues/1028)) ([78df34e](https://github.com/AsoBeast/asobeast/commit/78df34ece47970a55b6b05af34a148fa73587bda))
+* **web:** compare rankings between two dates ([#1009](https://github.com/AsoBeast/asobeast/issues/1009)) ([f8aa4d2](https://github.com/AsoBeast/asobeast/commit/f8aa4d28ca7076de89b2651ed60bc94ff91b5891))
+* **web:** mark releases on the rankings and visibility charts ([#1011](https://github.com/AsoBeast/asobeast/issues/1011)) ([6695e58](https://github.com/AsoBeast/asobeast/commit/6695e58675fb6388bc2679c6707f91bf3a2277e6))
+* **web:** mark store funnel spikes on the funnel and rankings ([#1022](https://github.com/AsoBeast/asobeast/issues/1022)) ([c138635](https://github.com/AsoBeast/asobeast/commit/c1386354f9848fa03da4e7e6918cfaf4985ebbe2))
+* **web:** resolve and forward the interface locale ([#1010](https://github.com/AsoBeast/asobeast/issues/1010)) ([605ca8a](https://github.com/AsoBeast/asobeast/commit/605ca8a5642f81b3b4622e6f84a1bcc4f15f37b2))
+* **web:** show releases and price changes as separate marks ([#1002](https://github.com/AsoBeast/asobeast/issues/1002)) ([a94a33f](https://github.com/AsoBeast/asobeast/commit/a94a33f1beb5cdeeae6bdb0abc165c1b44838168))
+* **web:** show short descriptions in google play keyword inspections ([#1029](https://github.com/AsoBeast/asobeast/issues/1029)) ([08efaaa](https://github.com/AsoBeast/asobeast/commit/08efaaac9dd5dde3e9ebbf95db70df88c6837607))
+
+
+### Bug Fixes
+
+* **api:** render the email previews again ([#1024](https://github.com/AsoBeast/asobeast/issues/1024)) ([0296a8b](https://github.com/AsoBeast/asobeast/commit/0296a8b78af40b69a94cff7b640610bdaa5492f7))
+* **repo:** close the gaps in the interface locale foundation ([#1025](https://github.com/AsoBeast/asobeast/issues/1025)) ([c55b008](https://github.com/AsoBeast/asobeast/commit/c55b008b7849b70e453e72c1c268da5d76cec2dc))
+* **repo:** word a missing translation in English and track a broken one ([#1027](https://github.com/AsoBeast/asobeast/issues/1027)) ([a156084](https://github.com/AsoBeast/asobeast/commit/a1560841976d11ef63131b8bfd6e39344c0f180e))
+* **shared:** exempt covered phrase words in short description lint ([#1012](https://github.com/AsoBeast/asobeast/issues/1012)) ([b378cb4](https://github.com/AsoBeast/asobeast/commit/b378cb4f56da4aa4bf0bd3b5238587313fc9d321))
+* **web:** keep the change impact visibility on one row ([#1031](https://github.com/AsoBeast/asobeast/issues/1031)) ([2545f6a](https://github.com/AsoBeast/asobeast/commit/2545f6a1e31081eca6cd53d6c2c036c2dc0c7d24))
+* **web:** keep the Today label inside the ranking chart ([2545f6a](https://github.com/AsoBeast/asobeast/commit/2545f6a1e31081eca6cd53d6c2c036c2dc0c7d24))
+
 ## [2.1.0](https://github.com/AsoBeast/asobeast/compare/v2.0.0...v2.1.0) (2026-12-02)
 
 
