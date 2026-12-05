@@ -29,7 +29,8 @@ https://github.com/user-attachments/assets/1c420950-d5bf-4c5d-9c58-2d65a3e1e0a1
     <a href="https://docs.asobeast.com/mcp/introduction">MCP server</a> ·
     <a href="https://docs.asobeast.com/api-reference/introduction">API</a> ·
     <a href="https://github.com/AsoBeast/asobeast/releases">Releases</a> ·
-    <a href="https://docs.asobeast.com/support">Support</a>
+    <a href="https://docs.asobeast.com/support">Support</a> ·
+    <a href="https://asobeast.com/discord">Discord</a>
   </p>
 </div>
 
@@ -217,7 +218,7 @@ By default, a self-hosted AsoBeast sends only store requests from your server: p
 
 ## Documentation
 
-[Quickstart](https://docs.asobeast.com/quickstart) · [Self-host with Docker Compose](https://docs.asobeast.com/install/docker-compose) · [How AsoBeast works](https://docs.asobeast.com/concepts/architecture) · [Feature guides](https://docs.asobeast.com/guides/track-keywords) · [Backups, restore and upgrades](https://docs.asobeast.com/operations/backups) · [API reference](https://docs.asobeast.com/api-reference/introduction) · [MCP tools](https://docs.asobeast.com/mcp/tools) · [Support](https://docs.asobeast.com/support)
+[Quickstart](https://docs.asobeast.com/quickstart) · [Self-host with Docker Compose](https://docs.asobeast.com/install/docker-compose) · [How AsoBeast works](https://docs.asobeast.com/concepts/architecture) · [Feature guides](https://docs.asobeast.com/guides/track-keywords) · [Backups, restore and upgrades](https://docs.asobeast.com/operations/backups) · [API reference](https://docs.asobeast.com/api-reference/introduction) · [MCP tools](https://docs.asobeast.com/mcp/tools) · [Support](https://docs.asobeast.com/support) · [Discord](https://asobeast.com/discord)
 
 For language models, the whole site is available as [llms.txt](https://docs.asobeast.com/llms.txt) and [llms-full.txt](https://docs.asobeast.com/llms-full.txt).
 
