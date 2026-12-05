@@ -13,11 +13,18 @@ const APP: RatedListingApp = {
 };
 const daysAgo = (days: number) =>
   new Date(CAPTURED.getTime() - days * 86_400_000);
-const snapshot = (days: number, ratingAvg: number) => ({
+const snapshot = (days: number, ratingAvg: number, version = '1.0.0') => ({
   capturedAt: daysAgo(days),
   ratingAvg,
   ratingCount: 1200,
-  version: '1.0.0',
+  version,
+  storeUpdatedAt: null,
+});
+const marketSnapshot = (country: string, days: number, ratingAvg: number) => ({
+  country,
+  capturedAt: daysAgo(days),
+  ratingAvg,
+  ratingCount: 300,
 });
 
 const withOutbox = () => {
@@ -36,8 +43,11 @@ const withOutbox = () => {
 const build = (
   history: ReturnType<typeof snapshot>[],
   action: { id: string } | null = null,
+  markets: ReturnType<typeof marketSnapshot>[] = [],
 ) => {
-  const findMany = jest.fn().mockResolvedValue(history);
+  const findMany = jest.fn((args: { where: { country: unknown } }) =>
+    Promise.resolve(args.where.country === null ? history : markets),
+  );
   const findFirst = jest.fn().mockResolvedValue(action);
   const tx = {
     appSnapshot: { findMany },
@@ -138,6 +148,86 @@ describe('ListingAlerts.recordRatingDrop', () => {
       },
       select: { id: true },
     });
+  });
+
+  it('dates the shipped version and lists the markets that also fell', async () => {
+    const { service, tx, built, findMany } = build(
+      [snapshot(0, 4.3, '1.1'), snapshot(4, 4.45, '1.1'), snapshot(8, 4.5)],
+      null,
+      [
+        marketSnapshot('de', 0, 4.3),
+        marketSnapshot('de', 8, 4.6),
+        marketSnapshot('fr', 0, 4.6),
+        marketSnapshot('fr', 8, 4.6),
+      ],
+    );
+
+    await service.recordRatingDrop(tx, APP, CAPTURED);
+
+    await expect(built()).resolves.toEqual(
+      expect.objectContaining({
+        version: '1.1',
+        versionReleasedOn: '2026-10-30',
+        markets: [{ country: 'de', from: 4.6, to: 4.3, ratingCount: 300 }],
+      }),
+    );
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        appId: 'app_1',
+        country: { not: null },
+        localization: null,
+        capturedAt: { gte: daysAgo(20), lte: CAPTURED },
+      },
+      select: {
+        country: true,
+        capturedAt: true,
+        ratingAvg: true,
+        ratingCount: true,
+      },
+    });
+  });
+
+  it('compares the markets only from the day the drop starts', async () => {
+    const { service, tx, built } = build(
+      [snapshot(0, 4.3), snapshot(8, 4.5)],
+      null,
+      [
+        marketSnapshot('de', 0, 4.4),
+        marketSnapshot('de', 8, 4.4),
+        marketSnapshot('de', 12, 4.6),
+      ],
+    );
+
+    await service.recordRatingDrop(tx, APP, CAPTURED);
+
+    await expect(built()).resolves.not.toHaveProperty('markets');
+  });
+
+  it('lists no markets for a Google Play app', async () => {
+    const { service, tx, built, findMany } = build(
+      [snapshot(0, 4.3), snapshot(8, 4.5)],
+      null,
+      [marketSnapshot('de', 0, 4.3), marketSnapshot('de', 8, 4.6)],
+    );
+
+    await service.recordRatingDrop(
+      tx,
+      { ...APP, store: 'GOOGLE_PLAY' },
+      CAPTURED,
+    );
+
+    await expect(built()).resolves.not.toHaveProperty('markets');
+    expect(findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves out the release day and the markets when neither applies', async () => {
+    const { service, tx, built } = build([snapshot(0, 4.3), snapshot(8, 4.5)]);
+
+    await service.recordRatingDrop(tx, APP, CAPTURED);
+
+    const payload = await built();
+    expect(payload).not.toHaveProperty('versionReleasedOn');
+    expect(payload).not.toHaveProperty('markets');
   });
 
   it('hands a failing history read to the outbox', async () => {

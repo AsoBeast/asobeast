@@ -1,4 +1,14 @@
-import { ReviewsInvestigateRatingDeclineEvidence } from '@asobeast/shared';
+import {
+  type FallenMarketRating,
+  type RatingDeclineRelease,
+  ReviewsInvestigateRatingDeclineEvidence,
+  utcDayOf,
+} from '@asobeast/shared';
+import {
+  attributedRelease,
+  fallenMarkets,
+  type Release,
+} from '../../apps/release-attribution';
 import type {
   ActionContext,
   ActionContextApp,
@@ -25,11 +35,14 @@ const average = (reviews: DatedReview[]): number =>
     reviews.reduce((sum, review) => sum + review.score, 0) / reviews.length,
   );
 
+export const recentStart = (now: Date): Date =>
+  new Date(now.getTime() - RATING_DECLINE_RECENT_DAYS * 86_400_000);
+
 function split(
   reviews: ActionReview[],
   now: Date,
 ): { recent: DatedReview[]; baseline: DatedReview[] } {
-  const recentFrom = now.getTime() - RATING_DECLINE_RECENT_DAYS * 86_400_000;
+  const recentFrom = recentStart(now).getTime();
   const baselineFrom = recentFrom - RATING_DECLINE_BASELINE_DAYS * 86_400_000;
   const dated = reviews.filter(
     (review): review is DatedReview => review.reviewedAt !== null,
@@ -42,6 +55,42 @@ function split(
         review.reviewedAt.getTime() >= baselineFrom,
     ),
   };
+}
+
+function releaseOf(
+  releases: readonly Release[],
+  recent: DatedReview[],
+  baselineAverage: number,
+  reviewScoreMax: number,
+): RatingDeclineRelease | null {
+  const visibleBefore = (releasedAt: Date): boolean => {
+    const before = recent.filter((review) => review.reviewedAt < releasedAt);
+    return (
+      before.length >= RATING_DECLINE_MIN_REVIEWS &&
+      round2(baselineAverage - average(before)) >= RATING_DECLINE_MIN_DROP
+    );
+  };
+  const release = attributedRelease(releases, visibleBefore);
+  if (!release) return null;
+  const onVersion = recent.filter(
+    (review) => review.version === release.version,
+  );
+  return {
+    version: release.version,
+    releasedOn: utcDayOf(release.releasedAt),
+    lowShare:
+      onVersion.length < RATING_DECLINE_MIN_REVIEWS
+        ? null
+        : round2(
+            onVersion.filter((review) => review.score <= reviewScoreMax)
+              .length / onVersion.length,
+          ),
+  };
+}
+
+function marketsOf(app: ActionContextApp, now: Date): FallenMarketRating[] {
+  if (app.store !== 'APP_STORE') return [];
+  return fallenMarkets(app.marketRatings, { since: recentStart(now), now });
 }
 
 function detectForApp(
@@ -82,6 +131,16 @@ function detectForApp(
       .slice(0, RATING_DECLINE_MAX_SAMPLES)
       .map((review) => review.id),
   };
+  const recentFrom = recentStart(now);
+  const release = releaseOf(
+    app.releases.filter((candidate) => candidate.releasedAt >= recentFrom),
+    recent,
+    baselineAverage,
+    reviewScoreMax,
+  );
+  if (release) evidence.release = release;
+  const markets = marketsOf(app, now);
+  if (markets.length > 0) evidence.markets = markets;
   return {
     rule: 'reviews.investigate_rating_decline',
     appId: app.id,

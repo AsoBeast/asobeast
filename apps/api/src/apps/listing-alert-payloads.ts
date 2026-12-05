@@ -13,9 +13,12 @@ export interface ListingAlertApp {
   country: string;
 }
 
+export type AttributedRatingDrop = RatingDrop &
+  Pick<RatingDroppedPayload, 'versionReleasedOn' | 'markets'>;
+
 export function ratingDroppedPayload(
   app: ListingAlertApp,
-  drop: RatingDrop,
+  drop: AttributedRatingDrop,
   actionId: string | null,
   occurredAt: Date,
 ): RatingDroppedPayload {

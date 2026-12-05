@@ -1,0 +1,138 @@
+import { type FallenMarketRating, utcDayOf } from '@asobeast/shared';
+import {
+  rated,
+  type RatedSnapshot,
+  type RatingDrop,
+  type RatingReading,
+  wholeTenths,
+} from './rating-drop';
+
+export interface VersionCapture {
+  capturedAt: Date;
+  version: string | null;
+  storeUpdatedAt: Date | null;
+}
+
+export interface Release {
+  version: string;
+  releasedAt: Date;
+}
+
+export const FALLEN_MARKET_FRESH_DAYS = 2;
+export const FALLEN_MARKETS_LIMIT = 5;
+
+export interface MarketWindow {
+  since: Date;
+  now: Date;
+}
+
+export interface MarketCapture extends RatingReading {
+  country: string;
+  capturedAt: Date;
+}
+
+const oldestFirst = <T extends { capturedAt: Date }>(rows: readonly T[]): T[] =>
+  [...rows].sort((a, b) => a.capturedAt.getTime() - b.capturedAt.getTime());
+
+function releaseOf(
+  version: string,
+  captures: readonly VersionCapture[],
+  firstOfAll: VersionCapture,
+): Release | null {
+  const first = captures[0];
+  const reported = captures.find((row) => row.storeUpdatedAt !== null);
+  if (reported?.storeUpdatedAt) {
+    return { version, releasedAt: reported.storeUpdatedAt };
+  }
+  return first === firstOfAll
+    ? null
+    : { version, releasedAt: first.capturedAt };
+}
+
+export function releasesSince(
+  captures: readonly VersionCapture[],
+  since: Date,
+): Release[] {
+  const versioned = oldestFirst(captures).filter((row) => row.version !== null);
+  const byVersion = new Map<string, VersionCapture[]>();
+  for (const row of versioned) {
+    const version = row.version ?? '';
+    byVersion.set(version, [...(byVersion.get(version) ?? []), row]);
+  }
+  return [...byVersion]
+    .map(([version, rows]) => releaseOf(version, rows, versioned[0]))
+    .filter(
+      (release): release is Release =>
+        release !== null && release.releasedAt >= since,
+    )
+    .sort((a, b) => b.releasedAt.getTime() - a.releasedAt.getTime());
+}
+
+export function attributedRelease(
+  releases: readonly Release[],
+  visibleBefore: (releasedAt: Date) => boolean,
+): Release | null {
+  return releases.find((release) => !visibleBefore(release.releasedAt)) ?? null;
+}
+
+export function releasedOnBeforeDrop(
+  history: readonly (RatedSnapshot & VersionCapture)[],
+  drop: RatingDrop,
+  referenceAt: Date,
+): string | null {
+  if (drop.version === null) return null;
+  const release = releasesSince(history, new Date(0)).find(
+    (candidate) => candidate.version === drop.version,
+  );
+  if (!release || utcDayOf(release.releasedAt) < drop.fromDate) return null;
+  const shippedOn = oldestFirst(history.filter(rated))
+    .filter(
+      (snapshot) =>
+        snapshot.capturedAt > referenceAt &&
+        snapshot.capturedAt < release.releasedAt,
+    )
+    .at(-1);
+  const visibleBefore =
+    shippedOn !== undefined && wholeTenths(drop.from, shippedOn.ratingAvg) >= 1;
+  return visibleBefore ? null : utcDayOf(release.releasedAt);
+}
+
+function fallenMarket(
+  country: string,
+  captures: readonly MarketCapture[],
+  { since, now }: MarketWindow,
+): FallenMarketRating | null {
+  const readings = oldestFirst(captures.filter(rated)).filter(
+    (row) => row.capturedAt >= since && row.capturedAt <= now,
+  );
+  const reference = readings[0];
+  const latest = readings.at(-1);
+  if (!reference || !latest || latest === reference) return null;
+  const freshFrom = now.getTime() - FALLEN_MARKET_FRESH_DAYS * 86_400_000;
+  if (latest.capturedAt.getTime() < freshFrom) return null;
+  if (wholeTenths(reference.ratingAvg, latest.ratingAvg) < 1) return null;
+  return {
+    country,
+    from: reference.ratingAvg,
+    to: latest.ratingAvg,
+    ratingCount: latest.ratingCount,
+  };
+}
+
+export function fallenMarkets(
+  captures: readonly MarketCapture[],
+  window: MarketWindow,
+): FallenMarketRating[] {
+  const byCountry = new Map<string, MarketCapture[]>();
+  for (const row of captures) {
+    byCountry.set(row.country, [...(byCountry.get(row.country) ?? []), row]);
+  }
+  return [...byCountry]
+    .map(([country, rows]) => fallenMarket(country, rows, window))
+    .filter((market): market is FallenMarketRating => market !== null)
+    .sort(
+      (a, b) =>
+        b.from - b.to - (a.from - a.to) || a.country.localeCompare(b.country),
+    )
+    .slice(0, FALLEN_MARKETS_LIMIT);
+}

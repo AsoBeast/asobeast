@@ -33,6 +33,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "The store funnel and the rankings chart mark the days when far more people than usual found your app or chose to get it.",
       },
       {
+        kind: "improved",
+        title: "What came before a rating drop",
+        text: "When your rating falls, the alert and the action now name the release that came just before it, unless the rating was already falling. On the App Store they also list up to five other countries where you track keywords and your rating fell over the same days.",
+      },
+      {
         kind: "new",
         title: "Alerts when your store numbers jump",
         text: "With a connected store console, AsoBeast can tell you when far more people than usual find or install your app, and in which countries.",

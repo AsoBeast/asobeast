@@ -71,6 +71,8 @@ export const contextApp = (
   latestVersion: null,
   previousVersion: null,
   latestStoreUpdatedAt: null,
+  releases: [],
+  marketRatings: [],
   competitorUpdatedAt: [],
   funnel: {
     reporting: true,

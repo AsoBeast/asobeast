@@ -232,6 +232,7 @@ export function sentenceOf(
           payload,
           appName(payload.app.name),
           storefrontLabel(payload.country, withFlag),
+          (country) => storefrontLabel(country, withFlag),
         ),
       };
     case 'review.spike':

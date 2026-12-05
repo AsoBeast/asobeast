@@ -182,6 +182,38 @@ describe('rating drop alert (e2e)', () => {
     );
   });
 
+  it('dates the shipped version and names the App Store markets that also fell', async () => {
+    const rated = await seedApp();
+    const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
+    await prisma.appSnapshot.createMany({
+      data: [
+        ['de', 7, 4.6],
+        ['de', 1, 4.2],
+        ['fr', 7, 4.5],
+        ['fr', 1, 4.5],
+      ].map(([country, days, ratingAvg]) => ({
+        appId: rated.id,
+        country: country as string,
+        title: 'Rated',
+        description: 'desc',
+        raw: {},
+        ratingAvg: ratingAvg as number,
+        ratingCount: 300,
+        version: '1.0.0',
+        capturedAt: daysAgo(days as number),
+      })),
+    });
+
+    await refresh(rated.id);
+
+    const [drop] = await drops();
+    expect(drop.payload).toMatchObject({
+      version: '1.1.0',
+      versionReleasedOn: today(),
+      markets: [{ country: 'de', from: 4.6, to: 4.2, ratingCount: 300 }],
+    });
+  });
+
   it('raises nothing with too few ratings, an old reference or a competitor', async () => {
     const few = await seedApp({ name: 'Few', ratingCount: 12 });
     const stale = await seedApp({
