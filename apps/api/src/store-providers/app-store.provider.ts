@@ -18,6 +18,7 @@ import {
   isMissingApp,
 } from './app-store.lib';
 import { lookupLanguage, pageLanguage } from './app-store-languages';
+import { withoutForeignSubtitle } from './app-store-page-language';
 import {
   AppStorePageExtract,
   parseAppStorePageDocument,
@@ -245,7 +246,7 @@ export class AppStoreProvider implements StoreProvider {
           ...(localization ? { language: pageLanguage(localization) } : {}),
         });
         deadline.signal?.throwIfAborted();
-        return listingOf(fetched);
+        return withoutForeignSubtitle(listingOf(fetched), localization);
       });
       return this.pageReadOf(storeAppId, listing);
     } catch (error) {
