@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="https://asobeast.com/?utm_source=github&utm_medium=readme&utm_campaign=asobeast-readme"><img src="docs/images/logo-mark.png" alt="AsoBeast logo" width="112" /></a>
+  <a href="https://asobeast.com/?utm_source=github&utm_medium=readme&utm_campaign=asobeast-readme"><img src="docs/images/readme/logo.png" alt="AsoBeast logo" width="112" /></a>
   <h1>AsoBeast</h1>
   <p><strong>AsoBeast is an open-source App Store Optimization (ASO) tool and keyword rank tracker for the Apple App Store and Google Play.</strong></p>
   <p>See where your app ranks for every keyword each day, what each update moved and what to fix next.</p>
@@ -12,6 +12,7 @@
 https://github.com/user-attachments/assets/1c420950-d5bf-4c5d-9c58-2d65a3e1e0a1
 
 <div align="center">
+  <p><a href="https://www.youtube.com/watch?v=YIE9vV9HULA">Watch it with sound on YouTube</a></p>
   <p>Use the hosted service at <a href="https://asobeast.com/?utm_source=github&utm_medium=readme&utm_campaign=asobeast-readme">asobeast.com</a>, 7 days free on a card, or self-host it free with Docker under AGPL-3.0. Both run the same code.</p>
   <p>
     <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-0969da.svg" /></a>
@@ -47,6 +48,12 @@ AsoBeast checks each tracked keyword daily in every country you add, and [charts
 Each [change to your listing](https://docs.asobeast.com/guides/listing-changes) shows how positions and visibility moved after 7, 14 and 28 days.
 
 <img src="docs/images/readme/change-impact.gif" alt="Change impact of one listing update in AsoBeast: visibility goes from 17.1 to 18.3 after 7 days, 19.6 after 14 days and 22.1 after 28 days" width="100%" />
+
+### Know what to fix next
+
+The [Action Center](https://docs.asobeast.com/guides/action-center) runs seventeen rules over your history and ranks what to fix next, each action with the numbers behind it.
+
+<img src="docs/images/readme/action-center.gif" alt="The Action Center in AsoBeast puts one fix first: add flag quiz to your metadata, with four steps and an impact of 56" width="100%" />
 
 ### Try a fix before you ship it
 
@@ -111,19 +118,30 @@ Ask the agent which keywords dropped this week, which competitor entered the top
 
 ## Features
 
-- Import any iPhone or Google Play app by its store URL once and [track its keywords](https://docs.asobeast.com/guides/track-keywords) daily in as many countries as you need. For an App Store app, setup suggests markets from the other languages your listing ships.
-- [Rank checks](https://docs.asobeast.com/concepts/positions) read as deep as each store lists, up to 200: the App Store usually returns 140 to 200 results and Google Play about 30. One search per keyword covers your app and every competitor.
-- Research any keyword before you track it: the [keyword inspector](https://docs.asobeast.com/guides/keyword-inspections) shows popularity, difficulty, the store's autocomplete and up to the top 50 apps in any country, and [keyword discovery](https://docs.asobeast.com/guides/keyword-discovery) finds the searches your app already ranks for.
-- AsoBeast scores every keyword for popularity, difficulty and opportunity, and each score shows its source, calculation version, capture date and confidence. Popularity estimates a keyword's search demand, and difficulty estimates how hard its current top results are to displace. The [scoring method](https://docs.asobeast.com/concepts/scoring) is published and versioned.
-- [Competitor](https://docs.asobeast.com/guides/competitors) suggestions come from live search results and the store's similar apps, with the keyword gaps where each one outranks you, and you can follow [top charts](https://docs.asobeast.com/guides/top-charts) by country and category.
-- The [metadata workbench](https://docs.asobeast.com/guides/metadata-workbench) lints each indexed field against its store limit and holds one private iOS keyword field per localization.
-- Link the App Store and Google Play listings of one product into a [portfolio](https://docs.asobeast.com/guides/portfolio) group, and send a weekly portfolio digest to an alert channel.
-- Every metadata change, yours or a competitor's, lands in the [changes feed](https://docs.asobeast.com/guides/listing-changes). Your own changes show what they did to positions and visibility after 7, 14 and 28 days.
-- [Reviews](https://docs.asobeast.com/guides/reviews) sync with their ratings, and repeated phrases in reviews become keyword ideas. You can draft a reply with AI and, with the store console connected, post it once you approve it.
-- The [Action Center](https://docs.asobeast.com/guides/action-center) runs seventeen deterministic rules over your history and ranks what to do next, each action with the numbers behind it. AI can summarize an action but never adds or reorders one. The [audit](https://docs.asobeast.com/guides/aso-audit) scores the listing itself.
-- Connect an App Store Connect key or a Google Play service account to read the [store's own reports](https://docs.asobeast.com/guides/store-funnel): impressions, page views, Get taps and conversion on the App Store, and installs per search term on Google Play. A self-hosted instance needs `STORE_CONNECT_ENCRYPTION_KEY` set first.
-- [Alerts](https://docs.asobeast.com/guides/alerts) for rank drops, first rankings, metadata changes, chart moves, rating drops and review spikes go out by email, webhook, Slack, Discord, Microsoft Teams, Telegram or Google Chat.
-- The [MCP server](https://docs.asobeast.com/mcp/introduction) gives Claude, Cursor, VS Code and other clients more than 40 read tools and 8 opt-in write tools, and the [HTTP API](https://docs.asobeast.com/api-reference/introduction) is documented with OpenAPI.
+### Track rankings
+
+- **Daily keyword tracking.** Import any iPhone or Google Play app by its store URL once and [track its keywords](https://docs.asobeast.com/guides/track-keywords) daily in as many countries as you need. For an App Store app, setup suggests markets from the other languages your listing ships.
+- **[Rank checks](https://docs.asobeast.com/concepts/positions)** read as deep as each store lists, up to 200: the App Store usually returns 140 to 200 results and Google Play about 30. One search per keyword covers your app and every competitor.
+- **Portfolio.** Link the App Store and Google Play listings of one product into a [portfolio](https://docs.asobeast.com/guides/portfolio) group, and send a weekly portfolio digest to an alert channel.
+
+### Research keywords and competitors
+
+- **Keyword inspector and discovery.** Research any keyword before you track it: the [keyword inspector](https://docs.asobeast.com/guides/keyword-inspections) shows popularity, difficulty, the store's autocomplete and up to the top 50 apps in any country, and [keyword discovery](https://docs.asobeast.com/guides/keyword-discovery) finds the searches your app already ranks for.
+- **Published scoring.** AsoBeast scores every keyword for popularity, difficulty and opportunity, and each score shows its source, calculation version, capture date and confidence. Popularity estimates a keyword's search demand, and difficulty estimates how hard its current top results are to displace. The [scoring method](https://docs.asobeast.com/concepts/scoring) is published and versioned.
+- **[Competitor](https://docs.asobeast.com/guides/competitors) suggestions** come from live search results and the store's similar apps, with the keyword gaps where each one outranks you, and you can follow [top charts](https://docs.asobeast.com/guides/top-charts) by country and category.
+
+### Improve the listing
+
+- The **[Action Center](https://docs.asobeast.com/guides/action-center)** runs seventeen deterministic rules over your history and ranks what to do next, each action with the numbers behind it. AI can summarize an action but never adds or reorders one. The [audit](https://docs.asobeast.com/guides/aso-audit) scores the listing itself.
+- The **[metadata workbench](https://docs.asobeast.com/guides/metadata-workbench)** lints each indexed field against its store limit and holds one private iOS keyword field per localization.
+- **Change impact.** Every metadata change, yours or a competitor's, lands in the [changes feed](https://docs.asobeast.com/guides/listing-changes). Your own changes show what they did to positions and visibility after 7, 14 and 28 days.
+
+### Watch and connect
+
+- **[Reviews](https://docs.asobeast.com/guides/reviews)** sync with their ratings, and repeated phrases in reviews become keyword ideas. You can draft a reply with AI and, with the store console connected, post it once you approve it.
+- **Store funnel.** Connect an App Store Connect key or a Google Play service account to read the [store's own reports](https://docs.asobeast.com/guides/store-funnel): impressions, page views, Get taps and conversion on the App Store, and installs per search term on Google Play. A self-hosted instance needs `STORE_CONNECT_ENCRYPTION_KEY` set first.
+- **[Alerts](https://docs.asobeast.com/guides/alerts)** for rank drops, first rankings, metadata changes, chart moves, rating drops and review spikes go out by email, webhook, Slack, Discord, Microsoft Teams, Telegram or Google Chat.
+- The **[MCP server](https://docs.asobeast.com/mcp/introduction)** gives Claude, Cursor, VS Code and other clients more than 40 read tools and 8 opt-in write tools, and the [HTTP API](https://docs.asobeast.com/api-reference/introduction) is documented with OpenAPI.
 
 New in AsoBeast 2.1: listing drafts with a live store preview, target keywords for each App Store language and share cards for your charts. Every version is in the [releases](https://github.com/AsoBeast/asobeast/releases), and [upgrade and roll back](https://docs.asobeast.com/install/upgrade) covers moving from 1.x.
 
