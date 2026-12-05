@@ -85,13 +85,15 @@ export function releasedOnBeforeDrop(
     (candidate) => candidate.version === drop.version,
   );
   if (!release || utcDayOf(release.releasedAt) < drop.fromDate) return null;
-  const visibleBefore = history.some(
-    (snapshot) =>
-      snapshot.capturedAt > referenceAt &&
-      snapshot.capturedAt < release.releasedAt &&
-      rated(snapshot) &&
-      wholeTenths(drop.from, snapshot.ratingAvg) >= 1,
-  );
+  const shippedOn = oldestFirst(history.filter(rated))
+    .filter(
+      (snapshot) =>
+        snapshot.capturedAt > referenceAt &&
+        snapshot.capturedAt < release.releasedAt,
+    )
+    .at(-1);
+  const visibleBefore =
+    shippedOn !== undefined && wholeTenths(drop.from, shippedOn.ratingAvg) >= 1;
   return visibleBefore ? null : utcDayOf(release.releasedAt);
 }
 

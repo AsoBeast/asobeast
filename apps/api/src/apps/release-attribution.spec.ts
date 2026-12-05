@@ -161,6 +161,32 @@ describe('releasedOnBeforeDrop', () => {
     expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBeNull();
   });
 
+  it('gives the release day when an earlier dip recovered before the release', () => {
+    const history = [
+      capture(0, '3.2', null, 4.3),
+      capture(4, '3.2', null, 4.4),
+      capture(5, '3.1', null, 4.6),
+      capture(6, '3.1', null, 4.5),
+      capture(8, '3.1', null, 4.6),
+    ];
+    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBe(
+      '2026-11-26',
+    );
+  });
+
+  it('ignores a dip captured before the reference', () => {
+    const releasedAt = new Date('2026-11-22T01:00:00.000Z');
+    const history = [
+      capture(0, '3.2', releasedAt, 4.3),
+      capture(4, '3.2', releasedAt, 4.4),
+      capture(8, '3.1', null, 4.6),
+      capture(9, '3.1', null, 4.4),
+    ];
+    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBe(
+      '2026-11-22',
+    );
+  });
+
   it('ignores an earlier dip measured on fewer than 20 ratings', () => {
     const history = [
       capture(0, '3.2', null, 4.3),
