@@ -195,10 +195,16 @@ export class ListingAlerts {
       select: { id: true },
     });
     return withAppIdentity(
-      ratingDroppedPayload(app, drop, action?.id ?? null, capturedAt, {
-        ...(versionReleasedOn ? { versionReleasedOn } : {}),
-        ...(markets.length > 0 ? { markets } : {}),
-      }),
+      ratingDroppedPayload(
+        app,
+        {
+          ...drop,
+          ...(versionReleasedOn ? { versionReleasedOn } : {}),
+          ...(markets.length > 0 ? { markets } : {}),
+        },
+        action?.id ?? null,
+        capturedAt,
+      ),
       identityOf(app),
     );
   }
