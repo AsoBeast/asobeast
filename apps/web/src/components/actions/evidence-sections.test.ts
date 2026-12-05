@@ -229,11 +229,27 @@ describe("evidenceSections", () => {
       Drop: "1.0",
       "Recent reviews": "8 in 14 days",
       "Negative share": "25%",
-      "Latest version": "4.2.0",
     });
     expect(
       facts.find((fact) => fact.label === "Recent average")?.grade,
     ).toEqual({ metric: "rating", value: 3.5 });
+  });
+
+  it("shows the latest version only when it is not the named release", () => {
+    const attributed = evidenceOf("act-decline");
+    if (attributed.rule !== "reviews.investigate_rating_decline") {
+      throw new Error("not a decline");
+    }
+    const unattributed = { ...attributed };
+    delete unattributed.release;
+
+    expect(factValues(attributed)).not.toHaveProperty("Latest version");
+    expect(factValues({ ...attributed, latestVersion: "4.2.1" })).toMatchObject(
+      { "Latest version": "4.2.1" },
+    );
+    expect(factValues(unattributed)).toMatchObject({
+      "Latest version": "4.2.0",
+    });
   });
 
   it("names the release and the markets a rating drop follows", () => {

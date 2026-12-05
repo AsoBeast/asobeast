@@ -377,7 +377,10 @@ function declineSections(
         `${formatNumber(evidence.baselineReviews)} in ${evidence.baselineDays} days`,
       ),
       fact("Negative share", `${Math.round(evidence.negativeShare * 100)}%`),
-      fact("Latest version", evidence.latestVersion ?? "—"),
+      ...(evidence.release &&
+      evidence.release.version === evidence.latestVersion
+        ? []
+        : [fact("Latest version", evidence.latestVersion ?? "—")]),
       ...releaseFacts(evidence.release),
       fact("Sample reviews", formatNumber(evidence.sampleReviewIds.length)),
     ],
