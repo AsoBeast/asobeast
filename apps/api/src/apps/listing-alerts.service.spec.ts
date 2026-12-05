@@ -187,6 +187,22 @@ describe('ListingAlerts.recordRatingDrop', () => {
     });
   });
 
+  it('compares the markets only from the day the drop starts', async () => {
+    const { service, tx, built } = build(
+      [snapshot(0, 4.3), snapshot(8, 4.5)],
+      null,
+      [
+        marketSnapshot('de', 0, 4.4),
+        marketSnapshot('de', 8, 4.4),
+        marketSnapshot('de', 12, 4.6),
+      ],
+    );
+
+    await service.recordRatingDrop(tx, APP, CAPTURED);
+
+    await expect(built()).resolves.not.toHaveProperty('markets');
+  });
+
   it('lists no markets for a Google Play app', async () => {
     const { service, tx, built, findMany } = build(
       [snapshot(0, 4.3), snapshot(8, 4.5)],
