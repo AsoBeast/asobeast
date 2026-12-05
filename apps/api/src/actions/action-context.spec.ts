@@ -24,6 +24,7 @@ import {
   CONTEXT_SERP_WINDOW_DAYS,
   CONTEXT_WINDOW_DAYS,
 } from './action-context';
+import { RATING_DECLINE_RECENT_DAYS } from './rules/reviews-investigate-rating-decline';
 
 const NOW = new Date('2026-07-30T03:00:00.000Z');
 const DAY_MS = 86_400_000;
@@ -993,7 +994,7 @@ describe('ActionContextLoader', () => {
     ]);
   });
 
-  it('reads the ratings of the other markets in the same window', async () => {
+  it('reads the ratings of the other markets over the recent rating decline days', async () => {
     const capturedAt = new Date('2026-07-20T03:00:00.000Z');
     const prisma = buildPrisma({
       marketSnapshots: [
@@ -1014,7 +1015,9 @@ describe('ActionContextLoader', () => {
         appId: { in: ['app_1'] },
         country: { not: null },
         localization: null,
-        capturedAt: { gte: new Date(NOW.getTime() - 35 * DAY_MS) },
+        capturedAt: {
+          gte: new Date(NOW.getTime() - RATING_DECLINE_RECENT_DAYS * DAY_MS),
+        },
       },
       select: {
         appId: true,

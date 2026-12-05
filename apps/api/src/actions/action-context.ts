@@ -32,11 +32,7 @@ import {
   homeKeywordIds,
   loadCompetitorRows,
 } from './action-competitors';
-import {
-  HOME_EVENTS,
-  HOME_LISTING,
-  OTHER_MARKET_LISTINGS,
-} from '../apps/listing';
+import { HOME_EVENTS, HOME_LISTING } from '../apps/listing';
 import {
   type MarketCapture,
   type Release,
@@ -49,6 +45,7 @@ import {
   metadataMarkets,
 } from './action-market-metadata';
 import { loadHeldFingerprints } from './held-fingerprints';
+import { loadMarketRatings } from './action-market-ratings';
 
 export interface ActionAuditCheck {
   id: string;
@@ -318,16 +315,13 @@ export class ActionContextLoader {
     const from = daysAgo(now, CONTEXT_WINDOW_DAYS);
     const serpFrom = daysAgo(now, CONTEXT_SERP_WINDOW_DAYS);
 
-    const appStoreIds = apps
-      .filter((app) => app.store === 'APP_STORE')
-      .map((app) => app.id);
     const [
       rankings,
       changeEvents,
       reviews,
       auditScores,
       snapshots,
-      marketSnapshots,
+      marketsByApp,
       held,
     ] = await Promise.all([
       this.prisma.keywordRanking.findMany({
@@ -389,22 +383,7 @@ export class ActionContextLoader {
         },
         orderBy: { capturedAt: 'desc' },
       }),
-      appStoreIds.length === 0
-        ? Promise.resolve([])
-        : this.prisma.appSnapshot.findMany({
-            where: {
-              appId: { in: appStoreIds },
-              ...OTHER_MARKET_LISTINGS,
-              capturedAt: { gte: from },
-            },
-            select: {
-              appId: true,
-              country: true,
-              capturedAt: true,
-              ratingAvg: true,
-              ratingCount: true,
-            },
-          }),
+      loadMarketRatings(this.prisma, apps, now),
       loadHeldFingerprints(this.prisma, appIds),
     ]);
 
@@ -413,7 +392,6 @@ export class ActionContextLoader {
     const reviewsByApp = groupBy(reviews, (row) => row.appId);
     const auditByApp = new Map(auditScores.map((row) => [row.appId, row]));
     const versionsByApp = groupBy(snapshots, (row) => row.appId);
-    const marketsByApp = groupBy(marketSnapshots, (row) => row.appId);
 
     const derived = await Promise.all(apps.map((app) => this.derive(app)));
     const live = apps.flatMap((app, index) => {
@@ -470,12 +448,7 @@ export class ActionContextLoader {
             reviews: reviewsByApp.get(app.id) ?? [],
             audit: auditByApp.get(app.id) ?? null,
             versions: versionsByApp.get(app.id) ?? [],
-            marketRatings: (marketsByApp.get(app.id) ?? []).flatMap(
-              ({ country, capturedAt, ratingAvg, ratingCount }) =>
-                country === null
-                  ? []
-                  : [{ country, capturedAt, ratingAvg, ratingCount }],
-            ),
+            marketRatings: marketsByApp.get(app.id) ?? [],
             windowFrom: from,
             competitors: competitorRows,
             homeKeywordIds: homeIds.get(app.id) ?? new Set(),

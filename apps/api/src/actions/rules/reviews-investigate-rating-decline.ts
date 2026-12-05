@@ -35,7 +35,7 @@ const average = (reviews: DatedReview[]): number =>
     reviews.reduce((sum, review) => sum + review.score, 0) / reviews.length,
   );
 
-const recentStart = (now: Date): Date =>
+export const recentStart = (now: Date): Date =>
   new Date(now.getTime() - RATING_DECLINE_RECENT_DAYS * 86_400_000);
 
 function split(
