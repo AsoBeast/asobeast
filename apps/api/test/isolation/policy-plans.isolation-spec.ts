@@ -53,7 +53,10 @@ describe('Tenant policies and query plans', () => {
         node['Index Name'] === 'AlertEvent_workspaceId_createdAt_id_idx',
     );
 
-    expect(workspaceScan?.['Index Cond']).toContain('app_current_workspace()');
+    expect(workspaceScan).toBeDefined();
+    expect(workspaceScan?.['Index Cond']).toContain(
+      '"workspaceId" = app_current_workspace()',
+    );
   });
 
   it('runs cross-tenant work as its own role, which bypasses nothing', async () => {

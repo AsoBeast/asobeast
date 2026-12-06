@@ -156,7 +156,7 @@ describe('Workspace-scoped database access (e2e)', () => {
     expect(seen).toEqual(['scope-a', 'scope-a']);
   });
 
-  it('gives an explicit transaction as long as a single query before it expires', async () => {
+  it('lets an explicit transaction run past the 5 second Prisma default', async () => {
     const slowWork = () =>
       prisma.withTransaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_sleep(6)`;
@@ -164,14 +164,15 @@ describe('Workspace-scoped database access (e2e)', () => {
       });
 
     await expect(workspace.run(WORKSPACE_A, slowWork)).resolves.toBe(1);
-    await expect(
-      workspace.run(
-        WORKSPACE_A,
-        () => prisma.$queryRaw<{ done: number }[]>`
-          SELECT 1 AS done FROM pg_sleep(6)
-        `,
-      ),
-    ).resolves.toEqual([{ done: 1 }]);
+  }, 20_000);
+
+  it('lets a single scoped query run past the 5 second Prisma default', async () => {
+    const slowQuery = () =>
+      prisma.$queryRaw<{ done: number }[]>`SELECT 1 AS done FROM pg_sleep(6)`;
+
+    await expect(workspace.run(WORKSPACE_A, slowQuery)).resolves.toEqual([
+      { done: 1 },
+    ]);
   }, 20_000);
 
   it('refuses to write a row into another workspace', async () => {

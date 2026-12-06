@@ -22,16 +22,27 @@ interface TablePolicy {
   table: string;
   policy: string;
   roles: string[];
+  command: string;
   qual: string;
+  check: string | null;
 }
 
 const APP_ROLE = 'asobeast_app';
 const CROSS_TENANT_ROLE = 'asobeast_cross_tenant';
+const EVERY_ROW = {
+  roles: [CROSS_TENANT_ROLE],
+  command: 'ALL',
+  reach: 'all',
+  check: null,
+};
+const WIDENING_ARM = /\btrue\b|current_setting|bypass/i;
 
 const reachOf = (qual: string) => {
   if (qual === 'true') return 'all';
-  if (qual.includes('app_current_workspace()')) return 'workspace';
-  return qual;
+  if (qual.includes('app_current_workspace()') && !WIDENING_ARM.test(qual)) {
+    return 'workspace';
+  }
+  return 'other';
 };
 
 describe('Row level security policies (e2e)', () => {
@@ -92,7 +103,8 @@ describe('Row level security policies (e2e)', () => {
 
   it('scopes the workspace check to the application role and opens cross-tenant work by role', async () => {
     const policies = await prisma.$queryRaw<TablePolicy[]>`
-      SELECT tablename AS table, policyname AS policy, roles::text[] AS roles, qual
+      SELECT tablename AS table, policyname AS policy, roles::text[] AS roles,
+             cmd AS command, qual, with_check AS check
       FROM pg_policies
       WHERE schemaname = 'public'
       ORDER BY tablename, policyname
@@ -100,27 +112,33 @@ describe('Row level security policies (e2e)', () => {
     const of = (table: string) =>
       policies
         .filter((row) => row.table === table)
-        .map(({ policy, roles, qual }) => ({
+        .map(({ policy, roles, command, qual, check }) => ({
           policy,
           roles,
+          command,
           reach: reachOf(qual),
+          check,
         }));
 
     for (const table of TENANT_TABLES) {
       expect({ table, policies: of(table) }).toEqual({
         table,
         policies: [
-          { policy: 'cross_tenant', roles: [CROSS_TENANT_ROLE], reach: 'all' },
-          { policy: 'tenant_isolation', roles: [APP_ROLE], reach: 'workspace' },
+          { ...EVERY_ROW, policy: 'cross_tenant' },
+          {
+            policy: 'tenant_isolation',
+            roles: [APP_ROLE],
+            command: 'ALL',
+            reach: 'workspace',
+            check: null,
+          },
         ],
       });
     }
     for (const table of OPERATOR_TABLES) {
       expect({ table, policies: of(table) }).toEqual({
         table,
-        policies: [
-          { policy: 'operator_only', roles: [CROSS_TENANT_ROLE], reach: 'all' },
-        ],
+        policies: [{ ...EVERY_ROW, policy: 'operator_only' }],
       });
     }
   });
