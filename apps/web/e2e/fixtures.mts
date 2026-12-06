@@ -185,6 +185,7 @@ export const HEALTH: HealthStatus = {
   redis: "up",
   pipeline: {
     lastDailyRunAt: new Date().toISOString(),
+    lastDailyRunStartedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
     stale: false,
     failedJobs: 0,
     actions: { generatedAt: new Date().toISOString(), open: 0 },
@@ -197,6 +198,9 @@ export const HEALTH_DEGRADED: HealthStatus = {
   redis: "up",
   pipeline: {
     lastDailyRunAt: new Date(Date.now() - 32 * 60 * 60 * 1000).toISOString(),
+    lastDailyRunStartedAt: new Date(
+      Date.now() - 33 * 60 * 60 * 1000,
+    ).toISOString(),
     stale: true,
     failedJobs: 3,
     actions: { generatedAt: null, open: 0 },

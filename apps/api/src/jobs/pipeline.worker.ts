@@ -41,7 +41,6 @@ import {
   actionsSuppressedKey,
   DailyCompletePayload,
   JOBS,
-  LAST_DAILY_RUN_KEY,
   QUEUES,
 } from './jobs.types';
 import { PipelineSchedules } from './pipeline-schedules';
@@ -145,8 +144,6 @@ export class PipelineWorker
       const actions = await this.generateActions();
       const defaults = await this.createDefaultAlerts(targets.date);
       const result = await this.alertFlush.flushEveryWorkspace();
-      const client = await this.pipelineQueue.getBackend().client;
-      await client.set(LAST_DAILY_RUN_KEY, new Date().toISOString());
       await this.dailyRunner.complete(targets.date);
       this.logger.log(
         `daily pipeline complete ${JSON.stringify({

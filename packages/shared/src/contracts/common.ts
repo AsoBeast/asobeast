@@ -8,6 +8,7 @@ import type { RateLimitDetail } from './rate-limits';
 
 export interface PipelineHealth {
   lastDailyRunAt: string | null;
+  lastDailyRunStartedAt?: string | null;
   stale: boolean;
   failedJobs: number;
   actions: { generatedAt: string | null; open: number };
