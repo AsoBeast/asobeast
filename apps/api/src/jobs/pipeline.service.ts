@@ -96,8 +96,15 @@ export class PipelineService {
     private readonly capacity: DailyCapacity,
   ) {}
 
-  async fanOutDaily(): Promise<FanOutSummary> {
-    const date = utcDateKey();
+  async fanOutDaily(date = utcDateKey()): Promise<FanOutSummary> {
+    const { summary, failure } = await this.scheduleDaily(date);
+    if (failure) throw failure;
+    return summary;
+  }
+
+  async scheduleDaily(
+    date: string,
+  ): Promise<{ summary: FanOutSummary; failure: Error | null }> {
     const { results, failures } = await this.fanOut.eachOf(
       await this.activeWorkspaces.forDailyRun(),
       () => this.dailyChildren(date),
@@ -127,12 +134,10 @@ export class PipelineService {
     );
 
     this.logger.log(`fan out ${JSON.stringify(summary)}`);
-    const failure = workspaceFailure(
-      failures,
-      'failed to schedule its daily run',
-    );
-    if (failure) throw failure;
-    return summary;
+    return {
+      summary,
+      failure: workspaceFailure(failures, 'failed to schedule its daily run'),
+    };
   }
 
   private async dailyChildren(

@@ -27,7 +27,7 @@ import { asWorkspace } from './tenancy';
 import { testDb } from './test-db';
 
 const TRUNCATED_TABLES =
-  '"App", "Keyword", "AlertEvent", "Webhook", "EmailAlert", "AlertDelivery"';
+  '"App", "Keyword", "AlertEvent", "Webhook", "EmailAlert", "AlertDelivery", "DailyRun"';
 
 export const ALERT_WEBHOOK_URL = 'https://hooks.example.com/test';
 

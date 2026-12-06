@@ -8,6 +8,7 @@ import { AuditService } from '../audit/audit.service';
 import { Env } from '../config/env';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { DailyBudgetService } from './daily-budget.service';
+import { DailyRunner } from './daily-runner';
 import { DigestDispatcher } from './digest.dispatcher';
 import {
   actionsGeneratedKey,
@@ -159,6 +160,10 @@ describe('PipelineWorker', () => {
     const defaultAlerts = {
       run: jest.fn().mockResolvedValue({ created: 1 }),
     };
+    const dailyRunner = {
+      run: jest.fn().mockResolvedValue(undefined),
+      complete: jest.fn().mockResolvedValue(undefined),
+    };
     const schedules = new PipelineSchedules(
       pipelineQueue as unknown as Queue,
       config as unknown as ConfigService<Env, true>,
@@ -196,6 +201,7 @@ describe('PipelineWorker', () => {
       discoverySweep as unknown as KeywordDiscoverySweep,
       schedules,
       storeIndex as unknown as StoreIndexService,
+      dailyRunner as unknown as DailyRunner,
     );
     return {
       worker,
@@ -221,11 +227,12 @@ describe('PipelineWorker', () => {
       storeIndex,
       storeReports,
       defaultAlerts,
+      dailyRunner,
     };
   };
 
-  const job = (name: string, data: unknown = {}): Job =>
-    ({ name, data }) as Job;
+  const job = (name: string, data: unknown = {}, id?: string): Job =>
+    ({ id, name, data }) as Job;
 
   const completionWrites = (client: { set: jest.Mock }): number =>
     (client.set.mock.calls as unknown[][]).filter(
@@ -711,21 +718,23 @@ describe('PipelineWorker', () => {
   });
 
   it('lets the daily scheduler branch only add the flow', async () => {
-    const { worker, pipeline, alertFlush, client } = build();
+    const { worker, dailyRunner, alertFlush, client } = build();
 
-    await worker.process(job(JOBS.DAILY));
+    await worker.process(job(JOBS.DAILY, {}, 'repeat:daily:1'));
 
-    expect(pipeline.fanOutDaily).toHaveBeenCalledTimes(1);
+    expect(dailyRunner.run).toHaveBeenCalledTimes(1);
+    expect(dailyRunner.run).toHaveBeenCalledWith('repeat:daily:1');
     expect(alertFlush.flushEveryWorkspace).not.toHaveBeenCalled();
     expect(completionWrites(client)).toBe(0);
   });
 
   it('flushes and records completion only in the finalizer branch', async () => {
-    const { worker, pipeline, alertFlush, client } = build();
+    const { worker, pipeline, alertFlush, client, dailyRunner } = build();
 
     await worker.process(job(JOBS.DAILY_COMPLETE, payload));
 
     expect(pipeline.fanOutDaily).not.toHaveBeenCalled();
+    expect(dailyRunner.complete).toHaveBeenCalledWith(payload.date);
     expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
     expect(client.set).toHaveBeenCalledWith(
       LAST_DAILY_RUN_KEY,

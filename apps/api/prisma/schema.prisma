@@ -707,6 +707,14 @@ model StoreIndexDay {
   @@id([store, country, day, method])
 }
 
+model DailyRun {
+  date        DateTime  @id @db.Date
+  claimedBy   String
+  startedAt   DateTime
+  fannedOutAt DateTime?
+  completedAt DateTime?
+}
+
 model SearchSourceEpoch {
   store       Store
   source      String

@@ -28,6 +28,7 @@ import { RedisOutageLog } from '../redis/redis-outage-log';
 import { ApplePopularitySync } from '../scoring/apple-popularity.sync';
 import { ProxyPoolMaintenance } from '../store-providers/egress/proxy-pool.maintenance';
 import { DailyBudgetService } from './daily-budget.service';
+import { DailyRunner } from './daily-runner';
 import {
   DefaultAlertsRun,
   type DefaultAlertsTally,
@@ -85,6 +86,7 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
     private readonly discoverySweep: KeywordDiscoverySweep,
     private readonly schedules: PipelineSchedules,
     private readonly storeIndex: StoreIndexService,
+    private readonly dailyRunner: DailyRunner,
   ) {
     super();
   }
@@ -114,7 +116,7 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
 
   private async dispatch(job: Job): Promise<void> {
     if (job.name === JOBS.DAILY) {
-      await this.pipeline.fanOutDaily();
+      await this.dailyRunner.run(job.id ?? job.name);
       return;
     }
     if (job.name === JOBS.ACTIONS) {
@@ -130,6 +132,7 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
       const result = await this.alertFlush.flushEveryWorkspace();
       const client = await this.pipelineQueue.getBackend().client;
       await client.set(LAST_DAILY_RUN_KEY, new Date().toISOString());
+      await this.dailyRunner.complete(targets.date);
       this.logger.log(
         `daily pipeline complete ${JSON.stringify({
           date: targets.date,
