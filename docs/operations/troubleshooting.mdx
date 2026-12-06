@@ -120,7 +120,7 @@ Each entry below names the symptom the way you would describe it, then gives the
 
 <AccordionGroup>
   <Accordion title="No rankings appeared overnight">
-    The daily pipeline starts at `CRON_DAILY`, which defaults to `0 3 * * *` and is evaluated in UTC rather than in your local timezone. Check `pipeline.lastDailyRunAt` on `/api/backend/health`, then look at the queue dashboard for stuck or failed jobs. See [The daily pipeline and rate limits](/concepts/pipeline).
+    The daily pipeline starts at `CRON_DAILY`, which defaults to `0 3 * * *` and is evaluated in UTC rather than in your local timezone. If the API was down at that time, the run starts once it is back, on the same UTC day only. See [what happens when the instance was down](/concepts/pipeline#what-happens-when-the-instance-was-down). Check `pipeline.lastDailyRunAt` on `/api/backend/health`, then look at the queue dashboard for stuck or failed jobs. See [The daily pipeline and rate limits](/concepts/pipeline).
   </Accordion>
 
   <Accordion title="My rankings stopped moving and a banner says the store is broken">

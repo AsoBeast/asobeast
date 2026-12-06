@@ -56,7 +56,7 @@ This file holds what applies everywhere. The detailed rules live in `.claude/rul
 10. Both MCP surfaces need a token; read tools are `GET`; write tools live only in `MCP_WRITE_TOOLS` and list only for a write scoped token.
 11. The admin surfaces carry their own gate and answer `404`; the platform operator is `isPlatformOperator`, never `role === 'owner'`.
 12. The Action Center is deterministic; a fingerprint excludes every volatile magnitude, and AI only summarizes an existing action.
-13. A request never waits on Redis through a BullMQ connection; it goes through `FailFastRedis`, and boot and shutdown never wait on Redis.
+13. A request never waits on Redis through a BullMQ connection; it goes through `FailFastRedis`, and boot and shutdown never wait on Redis. A daily run is claimed once per UTC day in `DailyRun`.
 14. Every AI call goes through `AiGateway` and spends the monthly allowance; a spent allowance answers `429`, never `402`.
 15. A keyword import is validated by the server and only adds or resumes keywords.
 16. Screenshot captions are read on the host, never by OpenAI or a downloaded language pack, and are never an indexed field.

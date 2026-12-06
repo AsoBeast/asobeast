@@ -649,6 +649,31 @@ describe('PipelineService', () => {
     );
   });
 
+  it('answers a workspace failure from scheduleDaily after adding the flow', async () => {
+    const failing = {
+      ...fanOut,
+      eachOf: <T>(_ids: string[], work: () => Promise<T>) =>
+        workspace.run(DEFAULT_WORKSPACE_ID, async () => ({
+          results: [await work()],
+          failures: [{ workspaceId: 'ws_broken', error: new Error('boom') }],
+        })),
+    } as unknown as WorkspaceFanOut;
+    const { service, flowProducer } = buildService({ workspaces: failing });
+
+    const { summary, failure } = await service.scheduleDaily('2026-07-27');
+
+    expect(flowProducer.add).toHaveBeenCalledTimes(1);
+    expect(summary).toEqual({
+      apps: 0,
+      keywords: 0,
+      categories: 0,
+      reviews: 0,
+    });
+    expect(failure?.message).toBe(
+      'workspace ws_broken failed to schedule its daily run: boom',
+    );
+  });
+
   it('surfaces an atomic flow creation failure', async () => {
     const flowProducer = buildFlowProducer();
     flowProducer.add.mockRejectedValueOnce(new Error('redis unavailable'));

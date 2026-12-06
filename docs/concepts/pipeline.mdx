@@ -15,7 +15,7 @@ Every schedule is a cron expression evaluated in UTC. The defaults below come fr
 | Variable | Default | Meaning | What it does |
 | --- | --- | --- | --- |
 | `CRON_STORE_INDEX` | `30 0 * * *` | Daily 00:30 | Scores how far the search results of each store and country moved on every UTC day that closed, from the results already captured, and fills up to seven missed days. Calls no store and shows nothing yet. An empty value removes it |
-| `CRON_DAILY` | `0 3 * * *` | Daily 03:00 | Enqueues position checks, snapshots, reviews and category ranks, then generates actions and flushes batched alerts |
+| `CRON_DAILY` | `0 3 * * *` | Daily 03:00 | Enqueues position checks, snapshots, reviews and category ranks, then generates actions and flushes batched alerts. Runs at most once per UTC day |
 | `CRON_SCORING` | `0 4 * * 0` | Sunday 04:00 | Recomputes popularity and difficulty for tracked keywords |
 | `CRON_RETENTION` | `0 5 * * *` | Daily 05:00 | Prunes rows past their retention window |
 | `CRON_STORE_REPORTS` | `30 5 * * *` | Daily 05:30 | Downloads the reports each connected store console published since the last sync. Never scheduled without `STORE_CONNECT_ENCRYPTION_KEY` |
@@ -25,6 +25,21 @@ Every schedule is a cron expression evaluated in UTC. The defaults below come fr
 | `CRON_DIGEST` | `0 8 * * 1` | Monday 08:00 | Sends the weekly digest webhook |
 
 Batched alerts do not have their own schedule. They send once the daily pipeline reports every child job settled, so the delivery time depends on workload and retries rather than on a fixed clock.
+
+## What happens when the instance was down? {#what-happens-when-the-instance-was-down}
+
+A position is recorded on the UTC day its check runs, because a search result cannot be read again later. So the daily run follows one rule: it happens at most once per UTC day, as soon as it can, and never for a day that has passed.
+
+| The instance was down | What happens |
+| --- | --- |
+| At the `CRON_DAILY` time, back later the same UTC day | The run starts within a few minutes of the API coming back. A restart no longer skips it |
+| For the whole UTC day | That day has no checks. Charts show it as not checked. Nothing fills it in later |
+| Asleep at the trigger and awake after midnight UTC | Nothing runs until the next `CRON_DAILY` time, so the new day is not checked twice |
+| Redis lost its data | The API puts every schedule back within 10 minutes and starts the day's run if it is due |
+
+A run that starts late can still be going at midnight UTC. Checks after midnight count for the new day, and that day's own run checks those keywords again.
+
+If the machine is often off at 03:00 UTC, set `CRON_DAILY` to an hour it is usually on. A schedule with several times a day still runs once per UTC day, at the first of them. A schedule paused with a date that rarely comes is never caught up.
 
 ## What are the two workers?
 

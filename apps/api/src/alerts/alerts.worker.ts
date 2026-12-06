@@ -1,5 +1,5 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
-import { Logger, OnModuleInit } from '@nestjs/common';
+import { Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Job, JobsOptions, Queue } from 'bullmq';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
@@ -45,8 +45,12 @@ const RELAY_SCHEDULE_OPTIONS = {
   concurrency: 5,
   settings: { backoffStrategy: alertBackoff },
 })
-export class AlertsWorker extends WorkerHost implements OnModuleInit {
+export class AlertsWorker
+  extends WorkerHost
+  implements OnModuleInit, OnModuleDestroy
+{
   private readonly logger = new Logger(AlertsWorker.name);
+  private readonly recheck = new AbortController();
   private registration: Promise<void> = Promise.resolve();
 
   constructor(
@@ -68,7 +72,12 @@ export class AlertsWorker extends WorkerHost implements OnModuleInit {
       this.queue,
       () => this.registerSchedules(),
       (error) => reportQueueError(error, this.outage, this.logger),
+      { run: () => this.registerSchedules(), signal: this.recheck.signal },
     );
+  }
+
+  onModuleDestroy(): void {
+    this.recheck.abort();
   }
 
   schedulesRegistered(): Promise<void> {

@@ -9,6 +9,9 @@ BEGIN
   IF to_regclass('public."ChartCapture"') IS NOT NULL THEN
     TRUNCATE TABLE "ChartCapture", "ChartFollow" CASCADE;
   END IF;
+  IF to_regclass('public."DailyRun"') IS NOT NULL THEN
+    TRUNCATE TABLE "DailyRun";
+  END IF;
   IF to_regclass('public."TrialClaim"') IS NOT NULL THEN
     TRUNCATE TABLE "TrialClaim";
   END IF;

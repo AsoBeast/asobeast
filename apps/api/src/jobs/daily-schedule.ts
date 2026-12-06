@@ -1,4 +1,5 @@
 import { CronExpressionParser } from 'cron-parser';
+import { utcDateKey } from './jobs.types';
 
 const DAILY_PATTERN = /^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+\*$/;
 const WEEKLY_PATTERN = /^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+([0-7])$/;
@@ -47,15 +48,33 @@ export function nextWeeklyRun(cron: string, now: Date): Date | null {
   );
 }
 
-export function nextRun(cron: string, now: Date): Date | null {
+function cronStep(
+  cron: string,
+  from: Date,
+  step: 'next' | 'prev',
+): Date | null {
   if (cron.trim() === '') return null;
   try {
-    return CronExpressionParser.parse(cron, { currentDate: now, tz: 'UTC' })
-      .next()
+    return CronExpressionParser.parse(cron, { currentDate: from, tz: 'UTC' })
+      [step]()
       .toDate();
   } catch {
     return null;
   }
+}
+
+export function nextRun(cron: string, now: Date): Date | null {
+  return cronStep(cron, now, 'next');
+}
+
+export function previousRun(cron: string, now: Date): Date | null {
+  return cronStep(cron, new Date(now.getTime() + 1), 'prev');
+}
+
+export function dueDailyRunDate(cron: string, now: Date): string | null {
+  const slot = previousRun(cron, now);
+  const today = utcDateKey(now);
+  return slot !== null && utcDateKey(slot) === today ? today : null;
 }
 
 export function previousDailyRun(cron: string, now: Date): Date | null {

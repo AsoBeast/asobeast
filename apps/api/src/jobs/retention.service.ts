@@ -34,6 +34,7 @@ export class RetentionService {
     const now = new Date();
     const rules: [string, () => Promise<number>][] = [
       ['keywordRanking', () => this.pruneRankings(now)],
+      ['dailyRun', () => this.pruneDailyRuns(now)],
       ['serpEntry', () => this.pruneSerp(now)],
       ['playShortDescription', () => this.prunePlayShortDescriptions(now)],
       ['shelfEntry', () => this.pruneShelfEntries(now)],
@@ -87,13 +88,38 @@ export class RetentionService {
     return new Date(midnight - days * 86_400_000);
   }
 
-  private async pruneRankings(now: Date): Promise<number> {
+  private rankingsCutoff(now: Date): Date | null {
     const days = this.config.get('RETENTION_RANKINGS_DAYS', { infer: true });
-    if (days === 0) {
+    return days === 0 ? null : this.cutoff(days, now);
+  }
+
+  private async pruneRankings(now: Date): Promise<number> {
+    const cutoff = this.rankingsCutoff(now);
+    if (cutoff === null) {
       return 0;
     }
     const { count } = await this.prisma.keywordRanking.deleteMany({
-      where: { date: { lt: this.cutoff(days, now) } },
+      where: { date: { lt: cutoff } },
+    });
+    return count;
+  }
+
+  private async pruneDailyRuns(now: Date): Promise<number> {
+    const cutoff = this.rankingsCutoff(now);
+    if (cutoff === null) {
+      return 0;
+    }
+    const newestFinished = await this.prisma.dailyRun.findFirst({
+      where: { completedAt: { not: null } },
+      orderBy: { completedAt: 'desc' },
+      select: { date: true },
+    });
+    const keepFrom =
+      newestFinished && newestFinished.date < cutoff
+        ? newestFinished.date
+        : cutoff;
+    const { count } = await this.prisma.dailyRun.deleteMany({
+      where: { date: { lt: keepFrom } },
     });
     return count;
   }

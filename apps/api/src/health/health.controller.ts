@@ -125,19 +125,31 @@ export class HealthController {
   }
 
   private async readPipeline(client: RedisReader): Promise<PipelineHealth> {
-    const [iso, appCount, appStoreFailed, gplayFailed, alertsFailed, actions] =
-      await Promise.all([
-        client.get(LAST_DAILY_RUN_KEY),
-        this.operatorView(() => this.prisma.app.count()),
-        this.appStoreQueue.getFailedCount(),
-        this.gplayQueue.getFailedCount(),
-        this.alertsQueue.getFailedCount(),
-        this.actionSignals(),
-      ]);
+    const [
+      iso,
+      stored,
+      appCount,
+      appStoreFailed,
+      gplayFailed,
+      alertsFailed,
+      actions,
+    ] = await Promise.all([
+      client.get(LAST_DAILY_RUN_KEY),
+      this.prisma.dailyRun.aggregate({
+        _max: { startedAt: true, completedAt: true },
+      }),
+      this.operatorView(() => this.prisma.app.count()),
+      this.appStoreQueue.getFailedCount(),
+      this.gplayQueue.getFailedCount(),
+      this.alertsQueue.getFailedCount(),
+      this.actionSignals(),
+    ]);
 
-    const lastDailyRunAt = iso ?? null;
+    const lastDailyRunAt =
+      stored._max.completedAt?.toISOString() ?? iso ?? null;
     return {
       lastDailyRunAt,
+      lastDailyRunStartedAt: stored._max.startedAt?.toISOString() ?? null,
       stale: isStale(lastDailyRunAt, appCount),
       failedJobs: appStoreFailed + gplayFailed + alertsFailed,
       actions,

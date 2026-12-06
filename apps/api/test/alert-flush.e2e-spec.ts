@@ -372,7 +372,7 @@ describe('Alert flush (e2e)', () => {
 
     expect(response.body).toEqual({
       mode: 'batched',
-      pipelineCron: '0 3 * * *',
+      pipelineCron: process.env.CRON_DAILY,
       trigger: 'daily_pipeline_completion',
       lastFlushAt: flushedAt.toISOString(),
       pending: 1,

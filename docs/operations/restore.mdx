@@ -117,7 +117,7 @@ Check three things, in this order.
 | Health | `/api/backend/health` | `status` is `ok`, `db` and `redis` are `up` |
 | Collection | The queue dashboard, or `pipeline.lastDailyRunAt` | The next daily run enqueues normally |
 
-`pipeline.lastDailyRunAt` lives in Redis rather than in PostgreSQL, so after a restore onto a fresh Redis it starts empty and fills on the next run. That is expected and is not data loss. See [Health checks and monitoring](/operations/health-checks).
+`pipeline.lastDailyRunAt` is stored in PostgreSQL, so it shows the last run the restored database recorded. If that run is older than 26 hours, `stale` is `true` until the next run finishes. See [Health checks and monitoring](/operations/health-checks).
 
 ### Verify the schema came back whole
 
