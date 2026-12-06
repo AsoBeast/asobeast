@@ -42,7 +42,7 @@ Every cron expression is evaluated in UTC. A `CRON_` value anywhere on this page
 
 | Variable | Default | Required | Effect |
 | --- | --- | --- | --- |
-| `CRON_DAILY` | `0 3 * * *` | No | Starts the daily pipeline. Batched alerts flush after its processing completes, not on a clock |
+| `CRON_DAILY` | `0 3 * * *` | No | Starts the daily pipeline, at most once per UTC day. See [what happens when the instance was down](/concepts/pipeline#what-happens-when-the-instance-was-down). Batched alerts flush after its processing completes, not on a clock |
 | `CRON_SCORING` | `0 4 * * 0` | No | Recomputes popularity and difficulty weekly on Sunday |
 | `CRON_RETENTION` | `0 5 * * *` | No | Prunes rows past their retention window |
 | `CRON_AUDIT` | `0 6 * * *` | No | Writes the daily audit score snapshot |

@@ -27,7 +27,8 @@ The API status badge in the web header reads `/api/backend/health` and is shown 
   "db": "up",
   "redis": "up",
   "pipeline": {
-    "lastDailyRunAt": "2026-07-30T03:00:12.000Z",
+    "lastDailyRunStartedAt": "2026-07-30T03:00:00.000Z",
+    "lastDailyRunAt": "2026-07-30T04:02:12.000Z",
     "stale": false,
     "failedJobs": 0,
     "actions": {
@@ -44,12 +45,13 @@ The API status badge in the web header reads `/api/backend/health` and is shown 
 | `db` | `up` or `down`, from a real query rather than a connection count |
 | `redis` | `up` or `down`. A Redis ping that exceeds one second reports `down` |
 | `pipeline` | The object below, or `null` while Redis is unreachable and while the pipeline signals cannot be read, because they come from both Redis and the database |
-| `pipeline.lastDailyRunAt` | When the daily pipeline last started, or `null` |
+| `pipeline.lastDailyRunStartedAt` | When the daily pipeline last started, or `null`. Newer than `lastDailyRunAt` while a run is in progress or when one never finished |
+| `pipeline.lastDailyRunAt` | When the daily pipeline last finished, or `null` |
 | `pipeline.stale` | `true` when the last run is more than 26 hours old and at least one app is tracked |
 | `pipeline.failedJobs` | Failed jobs across the App Store, Google Play and alert queues. A count that keeps climbing across daily runs points at [a broken store parser](/operations/scraper-breakage) |
 | `pipeline.actions` | When actions were last generated, and how many are open |
 
-The 26 hour window is deliberate. A daily schedule plus a slow night should not page you, so `stale` only fires once a run has genuinely been missed. A fresh instance with no apps never reports stale, because there is nothing to collect.
+The 26 hour window is deliberate. A daily schedule plus a slow night should not page you, so `stale` only fires once a run has genuinely been missed. A fresh instance with no apps never reports stale, because there is nothing to collect. Both times are stored in PostgreSQL, so a Redis that lost its data still reports `stale` once a run is missed.
 
 ## What does a database outage look like?
 
