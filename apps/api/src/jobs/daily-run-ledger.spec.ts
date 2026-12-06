@@ -115,6 +115,13 @@ describe('DailyRunLedger', () => {
     });
   });
 
+  it('says when no run of the day took the completion', async () => {
+    const { ledger, dailyRun } = build();
+    dailyRun.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(ledger.markCompleted('2026-12-07', now)).resolves.toBe(false);
+  });
+
   it('records the fan out and the completion on the day', async () => {
     const { ledger, dailyRun } = build();
     const later = new Date('2026-12-07T06:00:00.000Z');

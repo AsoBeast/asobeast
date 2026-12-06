@@ -3,7 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Env } from '../config/env';
-import { DailyRunLedger } from './daily-run-ledger';
+import { DailyRunLedger, type EarlierRun } from './daily-run-ledger';
 import { dueDailyRunDate } from './daily-schedule';
 import { enqueueReplacingFailed } from './enqueue-replacing-failed';
 import { JOB_OPTIONS } from './job-options';
@@ -48,8 +48,13 @@ export class DailyRunner {
     return queued;
   }
 
-  complete(date: string): Promise<void> {
-    return this.ledger.markCompleted(date, new Date());
+  async complete(date: string, flow: EarlierRun): Promise<void> {
+    const finishedAt = new Date();
+    if (await this.ledger.markCompleted(date, finishedAt)) return;
+    await this.ledger.adopt(date, {
+      timestamp: flow.timestamp,
+      finishedOn: finishedAt.getTime(),
+    });
   }
 
   private async adoptedEarlierRun(date: string): Promise<boolean> {

@@ -767,7 +767,10 @@ describe('PipelineWorker', () => {
 
     expect(pipeline.fanOutDaily).not.toHaveBeenCalled();
     expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
-    expect(dailyRunner.complete).toHaveBeenCalledWith(payload.date);
+    expect(dailyRunner.complete).toHaveBeenCalledWith(
+      payload.date,
+      expect.objectContaining({ name: JOBS.DAILY_COMPLETE }),
+    );
     expect(
       alertFlush.flushEveryWorkspace.mock.invocationCallOrder[0],
     ).toBeLessThan(dailyRunner.complete.mock.invocationCallOrder[0]);

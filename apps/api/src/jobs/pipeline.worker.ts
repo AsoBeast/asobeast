@@ -144,7 +144,7 @@ export class PipelineWorker
       const actions = await this.generateActions();
       const defaults = await this.createDefaultAlerts(targets.date);
       const result = await this.alertFlush.flushEveryWorkspace();
-      await this.dailyRunner.complete(targets.date);
+      await this.dailyRunner.complete(targets.date, job);
       this.logger.log(
         `daily pipeline complete ${JSON.stringify({
           date: targets.date,
