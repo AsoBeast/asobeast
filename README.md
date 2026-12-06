@@ -203,7 +203,7 @@ Yes. The keyword import reads CSV exports from Astro, AppFollow and Sonar by the
 
 ### Does AsoBeast send my data anywhere?
 
-By default, a self-hosted AsoBeast sends only store requests from your server: public searches, autocomplete, charts, reviews, listing pages and their images, from your own address or through a proxy you configure. Everything else is off until you set it up: alerts, email, OpenAI assistance, Apple Ads popularity, the store status check, web error reporting and a connected App Store Connect or Google Play Console account. There is no telemetry. See [what leaves your deployment](https://docs.asobeast.com/legal/data-collection).
+By default, a self-hosted AsoBeast sends only store requests from your server: public searches, autocomplete, charts, reviews, listing pages and their images, from your own address or through a proxy you configure. Accurate Google Play ranks abroad need proxies in those countries; AsoBeast supports [Webshare](https://asobeast.com/webshare) out of the box (referral link). Everything else is off until you set it up: alerts, email, OpenAI assistance, Apple Ads popularity, the store status check, web error reporting and a connected App Store Connect or Google Play Console account. There is no telemetry. See [what leaves your deployment](https://docs.asobeast.com/legal/data-collection).
 
 ## Limitations
 
