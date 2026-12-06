@@ -52,6 +52,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "Separate marks for price changes and releases",
         text: "Price changes now appear separately from new versions on the activity timeline.",
       },
+      {
+        kind: "fixed",
+        title: "A restart no longer skips the day's rank checks",
+        text: "When your server was off or restarting at the time the daily checks are due, AsoBeast now runs them as soon as it is back the same day, and never twice in one day. Schedules lost with the job queue's data come back by themselves within minutes. A day the server was off from start to end still has no checks, because a past search result cannot be read again.",
+      },
     ],
   },
   {
