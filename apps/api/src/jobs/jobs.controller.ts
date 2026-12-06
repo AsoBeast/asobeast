@@ -101,7 +101,7 @@ export class BudgetController {
   @ApiOperation({
     summary: 'The UTC days the daily run ran or missed',
     description:
-      'One entry per UTC day from the first recorded run, ascending. A missed day had no daily run, for example because the instance was down. Today is listed once its run started.',
+      "One entry per UTC day from the first recorded run, ascending. A missed day had no daily run, for example because the instance was down. Today is listed once its run has queued the day's checks.",
   })
   dailyRuns(@Query() query: DailyRunsQueryDto): Promise<DailyRuns> {
     return this.ledger.days(query);

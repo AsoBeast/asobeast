@@ -1276,7 +1276,7 @@
     },
     "/jobs/daily-runs": {
       "get": {
-        "description": "One entry per UTC day from the first recorded run, ascending. A missed day had no daily run, for example because the instance was down. Today is listed once its run started.",
+        "description": "One entry per UTC day from the first recorded run, ascending. A missed day had no daily run, for example because the instance was down. Today is listed once its run has queued the day's checks.",
         "operationId": "BudgetController_dailyRuns",
         "parameters": [
           {
