@@ -6,6 +6,17 @@ const SMARTNEWS_SUBTITLE =
   'AIが3行要約。飲食店のクーポン、雨雲レーダー、ポイントも';
 
 describe('coversKeyword', () => {
+  it.each([
+    ['カメラ', 'ｶﾒﾗ'],
+    ['ガイド', 'ｶﾞｲﾄﾞ'],
+    ['ASO', 'ＡＳＯ'],
+  ])('preserves width for coverage of %s and %s', (a, b) => {
+    expect(coversKeyword(a, a)).toBe(true);
+    expect(coversKeyword(b, b)).toBe(true);
+    expect(coversKeyword(a, b)).toBe(false);
+    expect(coversKeyword(b, a)).toBe(false);
+  });
+
   it('finds a spaceless keyword anywhere in the field', () => {
     const subtitle =
       'フリマアプリで簡単ショッピング 日本最大のフリマを楽しもう';

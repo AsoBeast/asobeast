@@ -10,6 +10,7 @@ import {
   keywordWords,
   markWords,
   placementOf,
+  wordMatcher,
   wordMatches,
 } from './keyword-breakdown-fields';
 import { coversKeyword } from './keyword-coverage';
@@ -44,6 +45,17 @@ describe('keywordWords', () => {
 
   it('answers nothing for punctuation', () => {
     expect(keywordWords('—')).toEqual([]);
+  });
+});
+
+describe('wordMatcher', () => {
+  it.each([
+    ['ｶﾒﾗ', 'カメラ'],
+    ['ｶﾞｲﾄﾞ', 'ガイド'],
+    ['ａｓｏ', 'aso'],
+  ])('reports a folded match between %s and %s', (a, b) => {
+    expect(wordMatcher(a)(b)).toBe('folded');
+    expect(wordMatcher(b)(a)).toBe('folded');
   });
 });
 
