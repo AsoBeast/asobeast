@@ -8,6 +8,7 @@ import { Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Job, Queue } from 'bullmq';
 import { Env } from '../config/env';
+import { ensureCronScheduler } from '../jobs/cron-scheduler';
 import { JOBS, QUEUES, type BillingEventPayload } from '../jobs/jobs.types';
 import { reportQueueError } from '../jobs/queue-error-reporter';
 import { registerInBackground } from '../jobs/schedule-registration';
@@ -44,21 +45,17 @@ export class BillingWorker extends WorkerHost implements OnModuleInit {
   }
 
   async registerSchedules(): Promise<void> {
-    await this.queue.upsertJobScheduler(
+    await ensureCronScheduler(
+      this.queue,
       'billing-reconcile',
-      {
-        pattern: this.config.get('CRON_BILLING_RECONCILE', { infer: true }),
-        tz: 'UTC',
-      },
-      { name: JOBS.BILLING_RECONCILE },
+      this.config.get('CRON_BILLING_RECONCILE', { infer: true }),
+      JOBS.BILLING_RECONCILE,
     );
-    await this.queue.upsertJobScheduler(
+    await ensureCronScheduler(
+      this.queue,
       'trial-notices',
-      {
-        pattern: this.config.get('CRON_TRIAL_NOTICES', { infer: true }),
-        tz: 'UTC',
-      },
-      { name: JOBS.TRIAL_NOTICES },
+      this.config.get('CRON_TRIAL_NOTICES', { infer: true }),
+      JOBS.TRIAL_NOTICES,
     );
   }
 

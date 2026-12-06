@@ -71,7 +71,15 @@ describe('PipelineWorker', () => {
     storeIndexCron = '30 0 * * *',
   ) => {
     const client = { set: jest.fn().mockResolvedValue('OK') };
+    const schedulers = new Map<
+      string,
+      { name: string; pattern?: string; tz?: string; next?: number }
+    >();
     const pipelineQueue = {
+      getJobScheduler: jest.fn((id: string) =>
+        Promise.resolve(schedulers.get(id)),
+      ),
+      getJobState: jest.fn().mockResolvedValue('delayed'),
       upsertJobScheduler: jest
         .fn<Promise<void>, [string, unknown, { name: string }]>()
         .mockResolvedValue(undefined),
@@ -192,6 +200,8 @@ describe('PipelineWorker', () => {
     return {
       worker,
       pipelineQueue,
+      schedulers,
+      config,
       client,
       pipeline,
       retention,
@@ -224,10 +234,10 @@ describe('PipelineWorker', () => {
 
   it('boots without waiting for redis to register the schedulers', () => {
     const { worker, pipelineQueue } = build();
-    pipelineQueue.upsertJobScheduler.mockReturnValue(new Promise(() => {}));
+    pipelineQueue.getJobScheduler.mockReturnValue(new Promise(() => {}));
 
     expect(worker.onModuleInit()).toBeUndefined();
-    expect(pipelineQueue.upsertJobScheduler).toHaveBeenCalledTimes(1);
+    expect(pipelineQueue.getJobScheduler).toHaveBeenCalledTimes(1);
   });
 
   it('settles the boot registration only after the outdated score check', async () => {
@@ -300,6 +310,24 @@ describe('PipelineWorker', () => {
       JOBS.KEYWORD_DISCOVERY,
       JOBS.STORE_INDEX,
     ]);
+  });
+
+  it('leaves a scheduler that is already registered unchanged', async () => {
+    const { worker, pipelineQueue, schedulers, config } = build();
+    schedulers.set('daily', {
+      name: JOBS.DAILY,
+      pattern: config.get('CRON_DAILY'),
+      tz: 'UTC',
+      next: Date.UTC(2026, 11, 7, 3),
+    });
+
+    await worker.registerSchedules();
+
+    const keys = pipelineQueue.upsertJobScheduler.mock.calls.map(
+      ([key]) => key,
+    );
+    expect(keys).not.toContain('daily');
+    expect(keys).toContain('weekly');
   });
 
   describe('apple search popularity', () => {
