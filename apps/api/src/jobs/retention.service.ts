@@ -109,8 +109,17 @@ export class RetentionService {
     if (cutoff === null) {
       return 0;
     }
+    const newestFinished = await this.prisma.dailyRun.findFirst({
+      where: { completedAt: { not: null } },
+      orderBy: { date: 'desc' },
+      select: { date: true },
+    });
+    const keepFrom =
+      newestFinished && newestFinished.date < cutoff
+        ? newestFinished.date
+        : cutoff;
     const { count } = await this.prisma.dailyRun.deleteMany({
-      where: { date: { lt: cutoff } },
+      where: { date: { lt: keepFrom } },
     });
     return count;
   }
