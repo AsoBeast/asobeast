@@ -23,27 +23,53 @@ interface TablePolicy {
   policy: string;
   roles: string[];
   command: string;
-  qual: string;
+  qual: string | null;
   check: string | null;
 }
 
 const APP_ROLE = 'asobeast_app';
 const CROSS_TENANT_ROLE = 'asobeast_cross_tenant';
+const WORKSPACE_COLUMN = '("workspaceId" = app_current_workspace())';
+const THROUGH_APP = [
+  'AppAnnotation',
+  'AppSnapshot',
+  'AuditInsight',
+  'AuditScore',
+  'CategoryRank',
+  'ChangeEvent',
+  'Review',
+  'SuggestProbe',
+  'TrackedKeyword',
+];
+
+const ownedThrough = (
+  table: string,
+  owner: string,
+  alias: string,
+  key: string,
+) =>
+  `(EXISTS ( SELECT 1 FROM "${owner}" ${alias} WHERE ((${alias}.id = "${table}"."${key}") AND (${alias}."workspaceId" = app_current_workspace()))))`;
+
+const OWNER_CHECKS: Record<string, string> = {
+  ...Object.fromEntries(
+    THROUGH_APP.map((table) => [
+      table,
+      ownedThrough(table, 'App', 'a', 'appId'),
+    ]),
+  ),
+  Workspace: '(id = app_current_workspace())',
+  ApiToken: ownedThrough('ApiToken', 'User', 'u', 'userId'),
+  AlertDelivery: `(${ownedThrough('AlertDelivery', 'Webhook', 'w', 'webhookId')} OR ${ownedThrough('AlertDelivery', 'EmailAlert', 'e', 'emailAlertId')})`,
+};
+
 const EVERY_ROW = {
   roles: [CROSS_TENANT_ROLE],
   command: 'ALL',
-  reach: 'all',
+  qual: 'true',
   check: null,
 };
-const WIDENING_ARM = /\btrue\b|current_setting|bypass/i;
 
-const reachOf = (qual: string) => {
-  if (qual === 'true') return 'all';
-  if (qual.includes('app_current_workspace()') && !WIDENING_ARM.test(qual)) {
-    return 'workspace';
-  }
-  return 'other';
-};
+const normalized = (sql: string | null) => sql?.replace(/\s+/g, ' ') ?? null;
 
 describe('Row level security policies (e2e)', () => {
   let app: INestApplication<App>;
@@ -116,7 +142,7 @@ describe('Row level security policies (e2e)', () => {
           policy,
           roles,
           command,
-          reach: reachOf(qual),
+          qual: normalized(qual),
           check,
         }));
 
@@ -129,7 +155,7 @@ describe('Row level security policies (e2e)', () => {
             policy: 'tenant_isolation',
             roles: [APP_ROLE],
             command: 'ALL',
-            reach: 'workspace',
+            qual: OWNER_CHECKS[table] ?? WORKSPACE_COLUMN,
             check: null,
           },
         ],

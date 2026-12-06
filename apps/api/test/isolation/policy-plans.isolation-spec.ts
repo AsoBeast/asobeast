@@ -76,8 +76,10 @@ describe('Tenant policies and query plans', () => {
   });
 
   it('never lets the connecting role inherit the cross-tenant policies', async () => {
-    const grants = await prisma.$queryRaw<{ inherits: boolean }[]>`
-      SELECT m.inherit_option AS inherits
+    const grants = await prisma.$queryRaw<
+      { inherits: boolean; canSet: boolean }[]
+    >`
+      SELECT m.inherit_option AS inherits, m.set_option AS "canSet"
       FROM pg_auth_members m
       JOIN pg_roles granted ON granted.oid = m.roleid
       JOIN pg_roles member ON member.oid = m.member
@@ -85,7 +87,7 @@ describe('Tenant policies and query plans', () => {
         AND member.rolname = session_user
     `;
 
-    expect(grants).toEqual([{ inherits: false }]);
+    expect(grants).toEqual([{ inherits: false, canSet: true }]);
   });
 
   it('never makes a workspace scope a member of the cross-tenant role', async () => {
