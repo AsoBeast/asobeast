@@ -35,6 +35,7 @@ import { PipelineWorker } from './pipeline.worker';
 import { StoreIndexService } from '../store-index/store-index.service';
 import { AccountDeletionService } from '../account/account-deletion.service';
 import { RetentionService } from './retention.service';
+import { SCHEDULE_RECHECK_MS } from './schedule-registration';
 
 describe('PipelineWorker', () => {
   afterEach(() => jest.restoreAllMocks());
@@ -332,6 +333,29 @@ describe('PipelineWorker', () => {
     expect(dailyRunner.catchUp.mock.invocationCallOrder[0]).toBeGreaterThan(
       lastUpsert,
     );
+  });
+
+  it('rechecks the schedulers and the day without rescoring', async () => {
+    const { worker, pipelineQueue, pipeline, dailyRunner } = build();
+
+    await worker.recheckSchedules();
+
+    expect(pipelineQueue.upsertJobScheduler).toHaveBeenCalled();
+    expect(dailyRunner.catchUp).toHaveBeenCalledTimes(1);
+    expect(pipeline.fanOutOutdatedScores).not.toHaveBeenCalled();
+  });
+
+  it('stops rechecking once destroyed', async () => {
+    jest.useFakeTimers();
+    const { worker, dailyRunner } = build();
+
+    worker.onModuleInit();
+    await worker.schedulesRegistered();
+    worker.onModuleDestroy();
+    await jest.advanceTimersByTimeAsync(SCHEDULE_RECHECK_MS);
+
+    expect(dailyRunner.catchUp).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
   });
 
   it('leaves a scheduler that is already registered unchanged', async () => {

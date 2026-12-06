@@ -11,6 +11,7 @@ import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { Env } from '../config/env';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { PrismaService } from '../prisma/prisma.service';
+import { SCHEDULE_RECHECK_MS } from '../jobs/schedule-registration';
 import { RedisOutageLog } from '../redis/redis-outage-log';
 import { AlertMail } from './alert-mail';
 import { alertBackoff, AlertsWorker } from './alerts.worker';
@@ -459,6 +460,19 @@ describe('AlertsWorker relay scheduling', () => {
 
     expect(worker.onModuleInit()).toBeUndefined();
     expect(queue.upsertJobScheduler).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops rechecking the relay scheduler once destroyed', async () => {
+    jest.useFakeTimers();
+    const { worker, queue } = build();
+
+    worker.onModuleInit();
+    await worker.schedulesRegistered();
+    worker.onModuleDestroy();
+    await jest.advanceTimersByTimeAsync(SCHEDULE_RECHECK_MS);
+
+    expect(queue.upsertJobScheduler).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
   });
 
   it('reports a failed registration without throwing from onModuleInit', async () => {

@@ -26,6 +26,11 @@ export class PipelineSchedules {
   ) {}
 
   async register(): Promise<void> {
+    await this.restore();
+    await this.rescoreOutdatedKeywords();
+  }
+
+  async restore(): Promise<void> {
     await this.schedule(
       'daily',
       this.config.get('CRON_DAILY', { infer: true }),
@@ -71,7 +76,6 @@ export class PipelineSchedules {
       JOBS.STORE_INDEX,
     );
     await this.scheduleStoreReports();
-    await this.rescoreOutdatedKeywords();
   }
 
   private schedule(id: string, pattern: string, name: string): Promise<void> {

@@ -1,11 +1,30 @@
 export const REGISTRATION_RETRY_MS = 30_000;
+export const SCHEDULE_RECHECK_MS = 10 * 60_000;
 
 export interface Closable {
   readonly closing: Promise<void> | undefined;
 }
 
-const elapse = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
+export interface Recheck {
+  run: () => Promise<void>;
+  signal: AbortSignal;
+}
+
+const elapse = (ms: number, signal?: AbortSignal) =>
+  new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => resolve(true), ms).unref();
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        resolve(false);
+      },
+      { once: true },
+    );
+  });
+
+const asError = (error: unknown): Error =>
+  error instanceof Error ? error : new Error(String(error));
 
 async function registerUntilDone(
   queue: Closable,
@@ -17,8 +36,24 @@ async function registerUntilDone(
       await register();
       return;
     } catch (error) {
-      report(error instanceof Error ? error : new Error(String(error)));
+      report(asError(error));
       await elapse(REGISTRATION_RETRY_MS);
+    }
+  }
+}
+
+async function recheckUntilStopped(
+  queue: Closable,
+  { run, signal }: Recheck,
+  report: (error: Error) => void,
+): Promise<void> {
+  while (!queue.closing && !signal.aborted) {
+    const waited = await elapse(SCHEDULE_RECHECK_MS, signal);
+    if (!waited || queue.closing) return;
+    try {
+      await run();
+    } catch (error) {
+      report(asError(error));
     }
   }
 }
@@ -27,6 +62,11 @@ export function registerInBackground(
   queue: Closable,
   register: () => Promise<void>,
   report: (error: Error) => void,
+  recheck?: Recheck,
 ): Promise<void> {
-  return registerUntilDone(queue, register, report);
+  const registered = registerUntilDone(queue, register, report);
+  if (recheck) {
+    void registered.then(() => recheckUntilStopped(queue, recheck, report));
+  }
+  return registered;
 }

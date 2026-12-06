@@ -4,7 +4,7 @@ import {
   Processor,
   WorkerHost,
 } from '@nestjs/bullmq';
-import { Logger, OnModuleInit } from '@nestjs/common';
+import { Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Job, Queue } from 'bullmq';
 import { Env } from '../config/env';
@@ -20,8 +20,12 @@ import { PriceCatalog } from './price-catalog';
 import { TrialNotifier } from './trial-notifier.service';
 
 @Processor(QUEUES.BILLING, { concurrency: 1 })
-export class BillingWorker extends WorkerHost implements OnModuleInit {
+export class BillingWorker
+  extends WorkerHost
+  implements OnModuleInit, OnModuleDestroy
+{
   private readonly logger = new Logger(BillingWorker.name);
+  private readonly recheck = new AbortController();
 
   constructor(
     @InjectQueue(QUEUES.BILLING) private readonly queue: Queue,
@@ -41,7 +45,12 @@ export class BillingWorker extends WorkerHost implements OnModuleInit {
       this.queue,
       () => this.registerSchedules(),
       (error) => reportQueueError(error, this.outage, this.logger),
+      { run: () => this.registerSchedules(), signal: this.recheck.signal },
     );
+  }
+
+  onModuleDestroy(): void {
+    this.recheck.abort();
   }
 
   async registerSchedules(): Promise<void> {

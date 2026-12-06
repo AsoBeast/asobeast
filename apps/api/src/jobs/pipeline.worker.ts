@@ -4,7 +4,7 @@ import {
   Processor,
   WorkerHost,
 } from '@nestjs/bullmq';
-import { Logger, OnModuleInit } from '@nestjs/common';
+import { Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Job, Queue } from 'bullmq';
 import {
   ActionGenerationResult,
@@ -56,8 +56,12 @@ import { StoreReportFanOut } from './store-report-fanout';
 import { StoreIndexService } from '../store-index/store-index.service';
 
 @Processor(QUEUES.PIPELINE)
-export class PipelineWorker extends WorkerHost implements OnModuleInit {
+export class PipelineWorker
+  extends WorkerHost
+  implements OnModuleInit, OnModuleDestroy
+{
   private readonly logger = new Logger(PipelineWorker.name);
+  private readonly recheck = new AbortController();
   private registration: Promise<void> = Promise.resolve();
 
   constructor(
@@ -96,7 +100,12 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
       this.pipelineQueue,
       () => this.registerSchedules(),
       (error) => reportQueueError(error, this.outage, this.logger),
+      { run: () => this.recheckSchedules(), signal: this.recheck.signal },
     );
+  }
+
+  onModuleDestroy(): void {
+    this.recheck.abort();
   }
 
   schedulesRegistered(): Promise<void> {
@@ -105,6 +114,11 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
 
   async registerSchedules(): Promise<void> {
     await this.schedules.register();
+    await this.dailyRunner.catchUp();
+  }
+
+  async recheckSchedules(): Promise<void> {
+    await this.schedules.restore();
     await this.dailyRunner.catchUp();
   }
 
