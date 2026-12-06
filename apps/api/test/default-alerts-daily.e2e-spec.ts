@@ -108,6 +108,7 @@ describe('essential alerts after the daily run (e2e)', () => {
     await harness.app.get(PipelineWorker).process({
       name: JOBS.DAILY_COMPLETE,
       data: { date: today, apps: 1, keywords: 1, categories: 0, reviews: 0 },
+      timestamp: Date.now(),
     } as Job);
     const jobs = (await harness.allJobs(QUEUES.ALERTS)).filter(
       (job) => job.name === JOBS.DELIVER_EMAIL,
