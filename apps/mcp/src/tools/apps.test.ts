@@ -21,6 +21,7 @@ describe("app tools", () => {
       "get_app",
       "app_summary",
       "app_run_status",
+      "daily_runs",
       "portfolio",
       "market_suggestions",
     ]) {

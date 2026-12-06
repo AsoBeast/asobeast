@@ -103,6 +103,21 @@ export interface WorkspaceRunStatus {
   stores: StoreRunStatus[];
 }
 
+export const DAILY_RUN_STATES = ['ran', 'missed'] as const;
+
+export type DailyRunState = (typeof DAILY_RUN_STATES)[number];
+
+export interface DailyRunDay {
+  date: string;
+  state: DailyRunState;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
+export interface DailyRuns {
+  days: DailyRunDay[];
+}
+
 export const STORE_HEALTH_STATES = [
   'ok',
   'broken',

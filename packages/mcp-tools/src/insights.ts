@@ -13,10 +13,10 @@ import { defineReadTool, seg, type ReadTool } from "./define";
 import { keywordMarket } from "./keyword-market";
 
 const appId = z.string().describe("The app id from list_apps.");
-const from = utcDate
+export const from = utcDate
   .optional()
   .describe("Inclusive start date as a UTC date string (YYYY-MM-DD).");
-const to = utcDate
+export const to = utcDate
   .optional()
   .describe("Inclusive end date as a UTC date string (YYYY-MM-DD).");
 

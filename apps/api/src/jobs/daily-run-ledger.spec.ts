@@ -15,6 +15,10 @@ describe('DailyRunLedger', () => {
       createMany: jest.fn().mockResolvedValue({ count: 1 }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       count: jest.fn().mockResolvedValue(0),
+      findMany: jest.fn().mockResolvedValue([]),
+      aggregate: jest
+        .fn()
+        .mockResolvedValue({ _min: { date: new Date('2026-01-01') } }),
     };
     const ledger = new DailyRunLedger({
       dailyRun,
@@ -129,6 +133,45 @@ describe('DailyRunLedger', () => {
     expect(dailyRun.updateMany).toHaveBeenNthCalledWith(2, {
       where: { date: day },
       data: { completedAt: later },
+    });
+  });
+
+  describe('days', () => {
+    it('answers no days for a range that starts after today', async () => {
+      const { ledger, dailyRun } = build();
+
+      await expect(
+        ledger.days({ from: '2026-12-10', to: '2026-12-20' }, now),
+      ).resolves.toEqual({ days: [] });
+      expect(dailyRun.findMany).not.toHaveBeenCalled();
+    });
+
+    it('counts the default range back from today when it ends later', async () => {
+      const { ledger, dailyRun } = build();
+
+      const { days } = await ledger.days({ to: '2026-12-31' }, now);
+
+      expect(dailyRun.findMany).toHaveBeenCalledWith({
+        where: {
+          date: {
+            gte: new Date('2026-11-08T00:00:00.000Z'),
+            lte: day,
+          },
+        },
+      });
+      expect(days).toHaveLength(29);
+      expect(days.at(-1)?.date).toBe('2026-12-06');
+    });
+
+    it('bounds the span it can answer, not the span asked for', async () => {
+      const { ledger } = build();
+
+      const { days } = await ledger.days(
+        { from: '2026-02-10', to: '2027-03-01' },
+        now,
+      );
+
+      expect(days.at(-1)?.date).toBe('2026-12-06');
     });
   });
 });

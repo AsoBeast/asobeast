@@ -1,9 +1,18 @@
-import { Controller, Get, Header, HttpCode, Param, Post } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   AppRunStatus,
   CapacityReport,
   DailyBudget,
+  DailyRuns,
   FirstRunStatus,
   RunDailyResult,
   StoreHealthReport,
@@ -17,6 +26,8 @@ import { requirePlatformOperator } from '../auth/platform-operator';
 import { AppRunStatusService } from './app-run-status.service';
 import { CapacityService } from './capacity.service';
 import { DailyBudgetService } from './daily-budget.service';
+import { DailyRunLedger } from './daily-run-ledger';
+import { DailyRunsQueryDto } from './dto/daily-runs-query.dto';
 import { FirstRunStatusService } from './first-run-status.service';
 import { PipelineService } from './pipeline.service';
 import { RunStatusService } from './run-status.service';
@@ -69,6 +80,7 @@ export class BudgetController {
     private readonly budget: DailyBudgetService,
     private readonly runStatus: RunStatusService,
     private readonly stores: StoreHealthService,
+    private readonly ledger: DailyRunLedger,
   ) {}
 
   @Get('budget')
@@ -83,6 +95,16 @@ export class BudgetController {
   })
   status(): Promise<WorkspaceRunStatus> {
     return this.runStatus.forWorkspace();
+  }
+
+  @Get('daily-runs')
+  @ApiOperation({
+    summary: 'The UTC days the daily run ran or missed',
+    description:
+      "One entry per UTC day from the first recorded run, ascending. A missed day had no daily run, for example because the instance was down. Today is listed once its run has queued the day's checks.",
+  })
+  dailyRuns(@Query() query: DailyRunsQueryDto): Promise<DailyRuns> {
+    return this.ledger.days(query);
   }
 
   @Get('store-health')

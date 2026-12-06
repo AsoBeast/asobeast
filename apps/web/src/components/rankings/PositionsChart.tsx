@@ -9,11 +9,13 @@ import type { RankingChartData } from "@/components/charts/pivot";
 import { chartMarks, RankingChart } from "@/components/charts/RankingChart";
 import { ANNOTATION_LINE_PROPS } from "@/components/charts/theme";
 import { useCompetitorReleases } from "@/components/charts/use-competitor-releases";
+import { useMissedDays } from "@/components/charts/use-missed-days";
 import { CardContent } from "@/components/ui/card";
 import {
   failedRead,
   InlineQueryError,
 } from "@/components/layout/InlineQueryError";
+import type { RangeParams } from "@/lib/api";
 import { spikeMarks } from "@/lib/funnel-spikes";
 import {
   appDetailOptions,
@@ -31,6 +33,7 @@ export function PositionsChart({
   id,
   country,
   days,
+  range,
   chart,
   annotations,
   chartRef,
@@ -38,6 +41,7 @@ export function PositionsChart({
   id: string;
   country: string | undefined;
   days: number;
+  range: RangeParams;
   chart: RankingChartData;
   annotations: AppAnnotationItem[];
   chartRef: RefObject<HTMLDivElement | null>;
@@ -48,6 +52,7 @@ export function PositionsChart({
   );
   const releases = useCompetitorReleases(id, days, country);
   const { data: judged } = useQuery(chartSpikesOptions(id, days, country));
+  const missedDays = useMissedDays(range);
   const marks = [
     ...ownMarks(changesRead.data?.events ?? [], app.store),
     ...withSpikes(releases.marks, judged ? spikeMarks(judged) : []),
@@ -68,6 +73,7 @@ export function PositionsChart({
         marks={marks}
         annotations={annotations}
         ownKey
+        missedDays={missedDays}
       />
       {failedRead(changesRead) ? (
         <InlineQueryError

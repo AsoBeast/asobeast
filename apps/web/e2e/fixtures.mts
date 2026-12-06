@@ -672,6 +672,8 @@ export const PL_HISTORY_COOKIE = "e2e-pl-history";
 
 export const NO_APPS_COOKIE = "e2e-no-apps";
 
+export const DAILY_RUNS_COOKIE = "e2e-daily-runs";
+
 export const STALE_CAPTURE_COOKIE = "e2e-stale-capture";
 
 export const NO_APPS_KEYWORD_ID = "kw-4";

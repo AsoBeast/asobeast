@@ -374,6 +374,7 @@ function RankingsBody({
         id={id}
         country={country}
         days={presetDays(range)}
+        range={presetToRange(range)}
         chart={chart}
         annotations={annotations}
         chartRef={chartRef}
