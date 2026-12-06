@@ -6,6 +6,7 @@ describe('DailyRunLedger', () => {
   const day = new Date('2026-12-07T00:00:00.000Z');
   const abandoned = {
     fannedOutAt: null,
+    completedAt: null,
     startedAt: { lt: new Date(now.getTime() - ABANDONED_CLAIM_MS) },
   };
 

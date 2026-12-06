@@ -102,6 +102,22 @@ describe('Daily run catch up (e2e)', () => {
     expect(await catchUpJob(today)).toBeUndefined();
   });
 
+  it('leaves a finished day alone when its fan out was never recorded', async () => {
+    const today = utcDateKey();
+    await harness.prisma.dailyRun.create({
+      data: {
+        date: new Date(today),
+        claimedBy: 'repeat:daily:1',
+        startedAt: new Date(Date.now() - 2 * HOUR_MS),
+        completedAt: new Date(),
+      },
+    });
+
+    await harness.pipelineWorker.registerSchedules();
+
+    expect(await catchUpJob(today)).toBeUndefined();
+  });
+
   it('reopens a claim abandoned before it fanned out', async () => {
     const today = utcDateKey();
     await harness.prisma.dailyRun.create({

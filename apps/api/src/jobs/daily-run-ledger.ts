@@ -7,6 +7,7 @@ export const ABANDONED_CLAIM_MS = 60 * 60_000;
 
 const abandonedBy = (now: Date) => ({
   fannedOutAt: null,
+  completedAt: null,
   startedAt: { lt: new Date(now.getTime() - ABANDONED_CLAIM_MS) },
 });
 
