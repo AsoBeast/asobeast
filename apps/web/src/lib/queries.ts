@@ -116,6 +116,7 @@ import {
   getRatingsHistory,
   getRecentChanges,
   getRunStatus,
+  getDailyRuns,
   getStoreHealth,
   getAiStatus,
   getReviewReplyGuidelines,
@@ -380,6 +381,9 @@ export const webHealthKey = ["web-health"] as const;
 export const budgetKey = ["budget"] as const;
 
 export const runStatusKey = ["run-status"] as const;
+
+export const dailyRunsKey = (range: RangeParams) =>
+  ["daily-runs", range] as const;
 
 export const storeHealthKey = ["store-health"] as const;
 
@@ -1330,6 +1334,13 @@ export const runStatusOptions = queryOptions({
   queryFn: getRunStatus,
   refetchInterval: 300_000,
 });
+
+export const dailyRunsOptions = (range: RangeParams) =>
+  queryOptions({
+    queryKey: dailyRunsKey(range),
+    queryFn: () => getDailyRuns(range),
+    staleTime: 5 * 60_000,
+  });
 
 export const STORE_HEALTH_POLL_MS = 60_000;
 

@@ -1,6 +1,7 @@
 import type {
   AppRunStatus,
   DailyBudget,
+  DailyRuns,
   FirstRunStatus,
   HealthStatus,
   RunDailyResult,
@@ -8,7 +9,7 @@ import type {
   StoreHealthReport,
   WorkspaceRunStatus,
 } from "@asobeast/shared";
-import { apiFetch, marketParams, withQuery } from "./client";
+import { apiFetch, marketParams, withQuery, type RangeParams } from "./client";
 
 export function refreshApp(
   id: string,
@@ -34,6 +35,13 @@ export function getBudget(): Promise<DailyBudget> {
 
 export function getRunStatus(): Promise<WorkspaceRunStatus> {
   return apiFetch<WorkspaceRunStatus>("/jobs/run-status");
+}
+
+export function getDailyRuns({ from, to }: RangeParams): Promise<DailyRuns> {
+  const params = new URLSearchParams();
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  return apiFetch<DailyRuns>(withQuery("/jobs/daily-runs", params));
 }
 
 export function getStoreHealth(): Promise<StoreHealthReport> {

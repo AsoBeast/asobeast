@@ -7,6 +7,7 @@ import { hydrated } from "./hydrated.mts";
 import { layoutBox } from "./layout-box.mts";
 import { seedCookies } from "./routes.mts";
 import {
+  DAILY_RUNS_COOKIE,
   NO_APPS_COOKIE,
   utcDaysAgo,
   utcTimestampDaysAgo,
@@ -788,6 +789,45 @@ test("a keyword whose checks stopped reads not checked on the later days", async
   const tooltip = await tooltipOn(page, utcDaysAgo(0));
   await expect(tooltip).toContainText("study timer");
   await expect(tooltip.getByText("Not checked")).toHaveCount(1);
+});
+
+test("a day without a daily run says so in the tooltip", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
+  await page.goto("/apps/app-1/rankings");
+
+  const tooltip = await tooltipOn(page, utcDaysAgo(5));
+  await expect(tooltip.getByText("No daily run that day")).toHaveCount(1);
+  await expect(tooltip.getByText("Not checked")).toHaveCount(5);
+});
+
+test("a day the daily run happened adds no note", async ({ page, context }) => {
+  await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
+  await page.goto("/apps/app-1/rankings");
+
+  const tooltip = await tooltipOn(page, utcDaysAgo(0));
+  await expect(tooltip.getByText("Not checked")).toHaveCount(1);
+  await expect(tooltip.getByText("No daily run that day")).toHaveCount(0);
+});
+
+test("a failed daily runs read leaves the tooltip as it was", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
+  await page.route("**/jobs/daily-runs**", (route) =>
+    route.fulfill({ status: 500 }),
+  );
+  await page.goto("/apps/app-1/rankings");
+
+  const tooltip = await tooltipOn(page, utcDaysAgo(5));
+  await expect(tooltip.getByText("Not checked")).toHaveCount(5);
+  await expect(tooltip.getByText("No daily run that day")).toHaveCount(0);
+  await expect(
+    page.getByText(/could not be loaded|could not load/i),
+  ).toHaveCount(0);
 });
 
 test("ranking exports preserve historical captured-depth markers", async ({

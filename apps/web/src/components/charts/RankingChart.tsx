@@ -20,6 +20,7 @@ import type { ChartMark } from "./change-marks";
 import { ChartKey } from "./ChartKey";
 import { markKeyItems, markLayer, markMargin } from "./mark-layer";
 import { MarkNotes } from "./MarkNotes";
+import { NoDailyRunNote } from "./daily-runs";
 import { SeriesLegend } from "./SeriesLegend";
 import { SeriesTooltip } from "./SeriesTooltip";
 import { AnnotationTooltipNotes } from "@/components/annotations/AnnotationTooltipNotes";
@@ -52,12 +53,14 @@ function RankingTooltip({
   data,
   marks,
   annotations,
+  missedDays,
 }: {
   active?: boolean;
   label?: string | number;
   data: RankingChartData;
   marks: readonly ChartMark[];
   annotations: AppAnnotationItem[];
+  missedDays?: ReadonlySet<string>;
 }) {
   if (!active || label === undefined) return null;
 
@@ -95,6 +98,7 @@ function RankingTooltip({
           <AnnotationTooltipNotes
             annotations={annotationsOn(annotations, String(label))}
           />
+          <NoDailyRunNote day={String(label)} missed={missedDays} />
         </>
       }
     />
@@ -122,12 +126,14 @@ export function RankingChart({
   annotations = [],
   chartRef,
   ownKey = false,
+  missedDays,
 }: {
   data: RankingChartData;
   marks?: ChartMark[];
   annotations?: AppAnnotationItem[];
   chartRef?: Ref<HTMLDivElement>;
   ownKey?: boolean;
+  missedDays?: ReadonlySet<string>;
 }) {
   const {
     today,
@@ -186,6 +192,7 @@ export function RankingChart({
                 data={data}
                 marks={marks}
                 annotations={annotations}
+                missedDays={missedDays}
               />
             }
           />

@@ -80,6 +80,7 @@ import {
 } from "./keyword-inspections-mock.mts";
 import { seededInspections } from "./keyword-inspection-fixtures.mts";
 import { funnelFor, funnelSpikesFor } from "./store-funnel.mts";
+import { dailyRunsOf } from "./daily-runs.mts";
 import {
   COVERAGE_PREVIEW_FAIL_COOKIE,
   COVERAGE_PREVIEW_MARKETS_COOKIE,
@@ -154,6 +155,7 @@ import {
   PL_HISTORY_KEYWORD,
   PL_HISTORY_SERIES,
   NO_APPS_COOKIE,
+  DAILY_RUNS_COOKIE,
   STALE_CAPTURE_COOKIE,
   NO_APPS_KEYWORD_ID,
   NO_APPS_DISCOVERY_KEYWORD_ID,
@@ -3436,6 +3438,20 @@ const routes: Route[] = [
     method: "GET",
     pattern: /^\/jobs\/run-status$/,
     handler: (_p, req, res) => json(res, 200, runStatusFor(req)),
+  },
+  {
+    method: "GET",
+    pattern: /^\/jobs\/daily-runs$/,
+    handler: (_p, req, res) =>
+      json(
+        res,
+        200,
+        hasCookie(req, DAILY_RUNS_COOKIE)
+          ? dailyRunsOf(
+              new URL(req.url ?? "/", "http://localhost").searchParams,
+            )
+          : { days: [] },
+      ),
   },
   {
     method: "GET",
