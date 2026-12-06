@@ -33,7 +33,7 @@ A position is recorded on the UTC day its check runs, because a search result ca
 | The instance was down | What happens |
 | --- | --- |
 | At the `CRON_DAILY` time, back later the same UTC day | The run starts within a few minutes of the API coming back. A restart no longer skips it |
-| For the whole UTC day | That day has no checks. Nothing fills it in later. Chart tooltips add the line **No daily run that day** |
+| For the whole UTC day | That day has no checks. Nothing fills it in later. The tooltips of the rankings chart, the keyword charts and a keyword's position history add the line **No daily run that day** |
 | Asleep at the trigger and awake after midnight UTC | Nothing runs until the next `CRON_DAILY` time, so the new day is not checked twice |
 | Redis lost its data | The API puts every schedule back within 10 minutes and starts the day's run if it is due |
 
