@@ -9,7 +9,7 @@ const ranOn = (date: string): DailyRunRow => ({
   completedAt: new Date(`${date}T04:00:00.000Z`),
 });
 
-const window = (
+const rangeOf = (
   from: string,
   to: string,
   firstRun: string | null = '2026-11-01',
@@ -28,7 +28,7 @@ describe('dailyRunDays', () => {
     const rows = ['2026-12-01', '2026-12-02', '2026-12-04'].map(ranOn);
 
     expect(
-      states(dailyRunDays(rows, window('2026-12-01', '2026-12-05'))),
+      states(dailyRunDays(rows, rangeOf('2026-12-01', '2026-12-05'))),
     ).toEqual([
       ['2026-12-01', 'ran'],
       ['2026-12-02', 'ran'],
@@ -43,7 +43,7 @@ describe('dailyRunDays', () => {
 
     expect(
       states(
-        dailyRunDays(rows, window('2026-12-01', '2026-12-05', '2026-12-03')),
+        dailyRunDays(rows, rangeOf('2026-12-01', '2026-12-05', '2026-12-03')),
       ),
     ).toEqual([
       ['2026-12-03', 'ran'],
@@ -53,7 +53,7 @@ describe('dailyRunDays', () => {
   });
 
   it('lists nothing before any run was recorded', () => {
-    expect(dailyRunDays([], window('2026-12-01', '2026-12-05', null))).toEqual(
+    expect(dailyRunDays([], rangeOf('2026-12-01', '2026-12-05', null))).toEqual(
       [],
     );
   });
@@ -62,7 +62,7 @@ describe('dailyRunDays', () => {
     const rows = [ranOn('2026-12-04')];
 
     expect(
-      states(dailyRunDays(rows, window('2026-12-04', '2026-12-06'))),
+      states(dailyRunDays(rows, rangeOf('2026-12-04', '2026-12-06'))),
     ).toEqual([
       ['2026-12-04', 'ran'],
       ['2026-12-05', 'missed'],
@@ -73,7 +73,7 @@ describe('dailyRunDays', () => {
     const rows = [ranOn('2026-12-06')];
 
     expect(
-      states(dailyRunDays(rows, window('2026-12-06', '2026-12-06'))),
+      states(dailyRunDays(rows, rangeOf('2026-12-06', '2026-12-06'))),
     ).toEqual([['2026-12-06', 'ran']]);
   });
 
@@ -81,7 +81,7 @@ describe('dailyRunDays', () => {
     const rows = [ranOn('2026-12-05')];
 
     expect(
-      states(dailyRunDays(rows, window('2026-12-05', '2026-12-09'))).map(
+      states(dailyRunDays(rows, rangeOf('2026-12-05', '2026-12-09'))).map(
         ([date]) => date,
       ),
     ).toEqual(['2026-12-05']);
@@ -90,7 +90,7 @@ describe('dailyRunDays', () => {
   it('keeps the times of a run that has not finished', () => {
     const rows = [{ ...ranOn('2026-12-04'), completedAt: null }];
 
-    expect(dailyRunDays(rows, window('2026-12-04', '2026-12-04'))).toEqual([
+    expect(dailyRunDays(rows, rangeOf('2026-12-04', '2026-12-04'))).toEqual([
       {
         date: '2026-12-04',
         state: 'ran',
@@ -105,7 +105,7 @@ describe('dailyRunDays', () => {
       { ...ranOn('2026-12-04'), fannedOutAt: null, completedAt: null },
     ];
 
-    expect(dailyRunDays(rows, window('2026-12-04', '2026-12-04'))).toEqual([
+    expect(dailyRunDays(rows, rangeOf('2026-12-04', '2026-12-04'))).toEqual([
       {
         date: '2026-12-04',
         state: 'missed',
@@ -120,12 +120,12 @@ describe('dailyRunDays', () => {
       { ...ranOn('2026-12-06'), fannedOutAt: null, completedAt: null },
     ];
 
-    expect(dailyRunDays(rows, window('2026-12-06', '2026-12-06'))).toEqual([]);
+    expect(dailyRunDays(rows, rangeOf('2026-12-06', '2026-12-06'))).toEqual([]);
   });
 
   it('starts a missed day without a row with no times', () => {
     expect(
-      dailyRunDays([], window('2026-12-05', '2026-12-05', '2026-12-01')),
+      dailyRunDays([], rangeOf('2026-12-05', '2026-12-05', '2026-12-01')),
     ).toEqual([
       {
         date: '2026-12-05',
