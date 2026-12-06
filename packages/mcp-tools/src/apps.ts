@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { COUNTRY_PATTERN } from "@asobeast/shared";
 import { defineReadTool, seg, type ReadTool } from "./define";
+import { from, to } from "./insights";
 import { keywordMarket } from "./keyword-market";
 
 export const APP_TOOLS: ReadTool[] = [
@@ -60,6 +61,20 @@ export const APP_TOOLS: ReadTool[] = [
     request: ({ appId }) => ({ path: `/apps/${seg(appId)}/run-status` }),
     unavailableOn404:
       "Today's run status is not available on this instance; it needs a newer asobeast API.",
+  }),
+
+  defineReadTool({
+    name: "daily_runs",
+    title: "Days the daily run ran or missed",
+    description:
+      "Which UTC days this instance ran its daily data collection and which it missed, for example because it was down. A missed day has no rank checks, and nothing fills it in later. Days before the first recorded run are left out, and today appears once its run started. Defaults to the last 30 days, at most 365. Dates are UTC date strings (YYYY-MM-DD).",
+    inputSchema: z.object({ from, to }),
+    request: ({ from, to }) => ({
+      path: "/jobs/daily-runs",
+      params: { from, to },
+    }),
+    unavailableOn404:
+      "The daily run history is not available on this instance; it needs a newer asobeast API.",
   }),
 
   defineReadTool({
