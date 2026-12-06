@@ -111,7 +111,7 @@ export class RetentionService {
     }
     const newestFinished = await this.prisma.dailyRun.findFirst({
       where: { completedAt: { not: null } },
-      orderBy: { date: 'desc' },
+      orderBy: { completedAt: 'desc' },
       select: { date: true },
     });
     const keepFrom =

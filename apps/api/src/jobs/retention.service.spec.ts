@@ -147,6 +147,24 @@ describe('RetentionService', () => {
     jest.useRealTimers();
   });
 
+  it('keeps the run that finished last, the one health reports, whatever its day', async () => {
+    const prisma = buildPrisma();
+    const service = new RetentionService(
+      buildConfig({ RETENTION_RANKINGS_DAYS: 10 }),
+      prisma as unknown as PrismaService,
+      crossTenant,
+    );
+
+    await service.prune();
+
+    expect(prisma.dailyRun.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { completedAt: { not: null } },
+        orderBy: { completedAt: 'desc' },
+      }),
+    );
+  });
+
   it('keeps every daily run when rankings are kept forever', async () => {
     const prisma = buildPrisma();
     const service = new RetentionService(

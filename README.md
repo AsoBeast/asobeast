@@ -1,8 +1,4 @@
 <div align="center">
-  <p>We're live on Product Hunt today. Come and tell us what you think.</p>
-  <p>
-    <a href="https://www.producthunt.com/products/asobeast?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-asobeast"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1333888&theme=dark" /><img alt="AsoBeast on Product Hunt" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1333888&theme=light" width="250" height="54" /></picture></a>
-  </p>
   <a href="https://asobeast.com/?utm_source=github&utm_medium=readme&utm_campaign=asobeast-readme"><img src="docs/images/readme/logo.png" alt="AsoBeast logo" width="112" /></a>
   <h1>AsoBeast</h1>
   <p><strong>AsoBeast is an open-source App Store Optimization (ASO) tool and keyword rank tracker for the Apple App Store and Google Play.</strong></p>
@@ -207,7 +203,7 @@ Yes. The keyword import reads CSV exports from Astro, AppFollow and Sonar by the
 
 ### Does AsoBeast send my data anywhere?
 
-By default, a self-hosted AsoBeast sends only store requests from your server: public searches, autocomplete, charts, reviews, listing pages and their images, from your own address or through a proxy you configure. Everything else is off until you set it up: alerts, email, OpenAI assistance, Apple Ads popularity, the store status check, web error reporting and a connected App Store Connect or Google Play Console account. There is no telemetry. See [what leaves your deployment](https://docs.asobeast.com/legal/data-collection).
+By default, a self-hosted AsoBeast sends only store requests from your server: public searches, autocomplete, charts, reviews, listing pages and their images, from your own address or through a proxy you configure. Accurate Google Play ranks abroad need proxies in those countries; AsoBeast supports [Webshare](https://asobeast.com/webshare) out of the box (referral link). Everything else is off until you set it up: alerts, email, OpenAI assistance, Apple Ads popularity, the store status check, web error reporting and a connected App Store Connect or Google Play Console account. There is no telemetry. See [what leaves your deployment](https://docs.asobeast.com/legal/data-collection).
 
 ## Limitations
 

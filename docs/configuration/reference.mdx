@@ -64,7 +64,9 @@ Raising either value risks the host IP address being throttled by the store. See
 
 ## Egress proxy pool
 
-Optional. With `PROXY_PROVIDER` left at `none` every store request leaves from the host address, which is what a self-hosted instance wants. Point it at a provider only when one address cannot carry the collection volume.
+Optional. With `PROXY_PROVIDER` left at `none` every store request leaves from the host address, which is what a self-hosted instance wants. Point it at a provider when one address cannot carry the collection volume, or when you track Google Play keywords outside the host's country, because Google Play ranks a search by the country it comes from.
+
+Webshare is the supported provider. Get its proxies through [the AsoBeast referral link](https://asobeast.com/webshare).
 
 | Variable | Default | Required | Effect |
 | --- | --- | --- | --- |

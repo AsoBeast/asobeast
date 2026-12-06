@@ -50,7 +50,7 @@ A customer report with no anomaly counter is still this incident until proven ot
    ```bash
    pnpm --filter api test:isolation
    ```
-5. Check that migrations did not leave a table without a policy. The suite asserts that every table is classified as tenant owned, shared or operator only, and a new table with no classification fails it.
+5. Check that migrations did not leave a table without a policy. The suite asserts that every table is classified as tenant owned, shared or operator only, and a new table with no classification fails it. It also asserts that each workspace check reaches only the application role and that the role the API connects with never inherits the cross tenant role.
 
 ## Recovery
 

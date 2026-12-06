@@ -9,7 +9,7 @@ import type { Env } from '../config/env';
 
 type RawClient = Pick<PrismaClient, '$executeRaw'>;
 
-const SCOPED_QUERY_TIMEOUT_MS = 20_000;
+const TRANSACTION_TIMEOUT_MS = 20_000;
 const FREE_CONNECTION_WAIT_MS = 10_000;
 const DISCONNECT_DEADLINE_MS = 2_000;
 
@@ -28,7 +28,10 @@ function createPrismaClient(
 ) {
   const base = new PrismaClient({
     adapter: new PrismaPg({ connectionString }),
-    transactionOptions: { maxWait: FREE_CONNECTION_WAIT_MS },
+    transactionOptions: {
+      maxWait: FREE_CONNECTION_WAIT_MS,
+      timeout: TRANSACTION_TIMEOUT_MS,
+    },
   });
 
   return base.$extends({
@@ -72,10 +75,10 @@ function createPrismaClient(
     args: A;
     query: (args: A) => Prisma.PrismaPromise<R>;
   }): Promise<R> {
-    const [, result] = await base.$transaction(
-      [enterScope(base, workspace), query(args)],
-      { timeout: SCOPED_QUERY_TIMEOUT_MS },
-    );
+    const [, result] = await base.$transaction([
+      enterScope(base, workspace),
+      query(args),
+    ]);
     return result;
   }
 
