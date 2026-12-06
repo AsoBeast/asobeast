@@ -231,7 +231,7 @@ describe('Row level security', () => {
       WHERE n.nspname = 'public' AND p.proname LIKE 'app\\_%'
     `;
 
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(3);
     for (const row of rows) {
       expect(row.proconfig).toContain('search_path=pg_catalog');
     }

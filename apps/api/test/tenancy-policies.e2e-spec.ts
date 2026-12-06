@@ -18,6 +18,22 @@ interface TableSecurity {
   policies: bigint;
 }
 
+interface TablePolicy {
+  table: string;
+  policy: string;
+  roles: string[];
+  qual: string;
+}
+
+const APP_ROLE = 'asobeast_app';
+const CROSS_TENANT_ROLE = 'asobeast_cross_tenant';
+
+const reachOf = (qual: string) => {
+  if (qual === 'true') return 'all';
+  if (qual.includes('app_current_workspace()')) return 'workspace';
+  return qual;
+};
+
 describe('Row level security policies (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
@@ -72,6 +88,41 @@ describe('Row level security policies (e2e)', () => {
     expect(row).toBeDefined();
     expect(row?.relrowsecurity).toBe(true);
     expect(Number(row?.policies)).toBeGreaterThan(0);
+  });
+
+  it('scopes the workspace check to the application role and opens cross-tenant work by role', async () => {
+    const policies = await prisma.$queryRaw<TablePolicy[]>`
+      SELECT tablename AS table, policyname AS policy, roles::text[] AS roles, qual
+      FROM pg_policies
+      WHERE schemaname = 'public'
+      ORDER BY tablename, policyname
+    `;
+    const of = (table: string) =>
+      policies
+        .filter((row) => row.table === table)
+        .map(({ policy, roles, qual }) => ({
+          policy,
+          roles,
+          reach: reachOf(qual),
+        }));
+
+    for (const table of TENANT_TABLES) {
+      expect({ table, policies: of(table) }).toEqual({
+        table,
+        policies: [
+          { policy: 'cross_tenant', roles: [CROSS_TENANT_ROLE], reach: 'all' },
+          { policy: 'tenant_isolation', roles: [APP_ROLE], reach: 'workspace' },
+        ],
+      });
+    }
+    for (const table of OPERATOR_TABLES) {
+      expect({ table, policies: of(table) }).toEqual({
+        table,
+        policies: [
+          { policy: 'operator_only', roles: [CROSS_TENANT_ROLE], reach: 'all' },
+        ],
+      });
+    }
   });
 
   it('classifies every table as tenant-owned, shared or operator-only', () => {
