@@ -96,8 +96,8 @@ export class PipelineService {
     private readonly capacity: DailyCapacity,
   ) {}
 
-  async fanOutDaily(date = utcDateKey()): Promise<FanOutSummary> {
-    const { summary, failure } = await this.scheduleDaily(date);
+  async fanOutDaily(): Promise<FanOutSummary> {
+    const { summary, failure } = await this.scheduleDaily(utcDateKey());
     if (failure) throw failure;
     return summary;
   }
