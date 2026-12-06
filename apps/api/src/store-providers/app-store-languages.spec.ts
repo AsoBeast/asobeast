@@ -6,7 +6,7 @@ import {
 import { lookupLanguage, pageLanguage } from './app-store-languages';
 
 const LOOKUP = /^[a-z]{2}(?:[_-][A-Za-z]{2})?$/;
-const PAGE = /^[a-z]{2}(?:-[A-Z][A-Za-z]+)?$/;
+const PAGE = /^[a-z]{2}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2})?$/;
 
 const NATIVE = [
   ...new Set(
@@ -30,6 +30,10 @@ describe('app store language parameters', () => {
 
   it('asks the lookup for traditional chinese the way it accepts it', () => {
     expect(lookupLanguage('zh-Hant')).toBe('zh_tw');
+  });
+
+  it('asks the page for traditional chinese the way the page offers it', () => {
+    expect(pageLanguage('zh-Hant')).toBe('zh-Hant-TW');
   });
 
   it.each(APP_STORE_LOCALIZATION_IDS)(
