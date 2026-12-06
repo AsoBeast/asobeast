@@ -88,7 +88,7 @@ describe('Daily run days (e2e)', () => {
     });
   });
 
-  it('answers the last 30 days by default', async () => {
+  it('answers the 30 days ending today, without today before it runs', async () => {
     await prisma.dailyRun.createMany({ data: [ranDaysAgo(40)] });
 
     const days = await daysOf('');
