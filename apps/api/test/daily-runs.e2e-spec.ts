@@ -4,6 +4,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
+import type { App } from 'supertest/types';
 import type { DailyRuns } from '@asobeast/shared';
 import { AppModule } from '../src/app.module';
 import { addDays, toDateKey, utcToday } from '../src/analytics/days';
@@ -14,7 +15,7 @@ import { testDb } from './helpers/test-db';
 import { closeWorkers, pauseQueues } from './obliterate-queues';
 
 describe('Daily run days (e2e)', () => {
-  let app: INestApplication;
+  let app: INestApplication<App>;
   let prisma: PrismaClient;
   let api: Awaited<ReturnType<typeof ownerAgent>>;
 
