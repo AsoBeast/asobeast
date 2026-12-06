@@ -1,3 +1,4 @@
+import { getEventListeners } from 'events';
 import { QueueBase } from 'bullmq';
 import {
   REGISTRATION_RETRY_MS,
@@ -116,6 +117,22 @@ describe('registerInBackground', () => {
 
       expect(register).toHaveBeenCalledTimes(1);
       expect(run).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps one abort listener however many rechecks ran', async () => {
+      const run = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
+      const { recheck } = recheckWith(run);
+
+      await registerInBackground(
+        queue,
+        () => Promise.resolve(),
+        report,
+        recheck,
+      );
+      await jest.advanceTimersByTimeAsync(12 * SCHEDULE_RECHECK_MS);
+
+      expect(run).toHaveBeenCalledTimes(12);
+      expect(getEventListeners(recheck.signal, 'abort')).toHaveLength(1);
     });
 
     it('reports a failed recheck and tries again ten minutes later', async () => {

@@ -12,15 +12,15 @@ export interface Recheck {
 
 const elapse = (ms: number, signal?: AbortSignal) =>
   new Promise<boolean>((resolve) => {
-    const timer = setTimeout(() => resolve(true), ms).unref();
-    signal?.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer);
-        resolve(false);
-      },
-      { once: true },
-    );
+    const stop = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', stop);
+      resolve(true);
+    }, ms).unref();
+    signal?.addEventListener('abort', stop, { once: true });
   });
 
 const asError = (error: unknown): Error =>
