@@ -18,6 +18,59 @@ interface TableSecurity {
   policies: bigint;
 }
 
+interface TablePolicy {
+  table: string;
+  policy: string;
+  roles: string[];
+  command: string;
+  qual: string | null;
+  check: string | null;
+}
+
+const APP_ROLE = 'asobeast_app';
+const CROSS_TENANT_ROLE = 'asobeast_cross_tenant';
+const WORKSPACE_COLUMN = '("workspaceId" = app_current_workspace())';
+const THROUGH_APP = [
+  'AppAnnotation',
+  'AppSnapshot',
+  'AuditInsight',
+  'AuditScore',
+  'CategoryRank',
+  'ChangeEvent',
+  'Review',
+  'SuggestProbe',
+  'TrackedKeyword',
+];
+
+const ownedThrough = (
+  table: string,
+  owner: string,
+  alias: string,
+  key: string,
+) =>
+  `(EXISTS ( SELECT 1 FROM "${owner}" ${alias} WHERE ((${alias}.id = "${table}"."${key}") AND (${alias}."workspaceId" = app_current_workspace()))))`;
+
+const OWNER_CHECKS: Record<string, string> = {
+  ...Object.fromEntries(
+    THROUGH_APP.map((table) => [
+      table,
+      ownedThrough(table, 'App', 'a', 'appId'),
+    ]),
+  ),
+  Workspace: '(id = app_current_workspace())',
+  ApiToken: ownedThrough('ApiToken', 'User', 'u', 'userId'),
+  AlertDelivery: `(${ownedThrough('AlertDelivery', 'Webhook', 'w', 'webhookId')} OR ${ownedThrough('AlertDelivery', 'EmailAlert', 'e', 'emailAlertId')})`,
+};
+
+const EVERY_ROW = {
+  roles: [CROSS_TENANT_ROLE],
+  command: 'ALL',
+  qual: 'true',
+  check: null,
+};
+
+const normalized = (sql: string | null) => sql?.replace(/\s+/g, ' ') ?? null;
+
 describe('Row level security policies (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
@@ -72,6 +125,48 @@ describe('Row level security policies (e2e)', () => {
     expect(row).toBeDefined();
     expect(row?.relrowsecurity).toBe(true);
     expect(Number(row?.policies)).toBeGreaterThan(0);
+  });
+
+  it('scopes the workspace check to the application role and opens cross-tenant work by role', async () => {
+    const policies = await prisma.$queryRaw<TablePolicy[]>`
+      SELECT tablename AS table, policyname AS policy, roles::text[] AS roles,
+             cmd AS command, qual, with_check AS check
+      FROM pg_policies
+      WHERE schemaname = 'public'
+      ORDER BY tablename, policyname
+    `;
+    const policiesFor = (table: string) =>
+      policies
+        .filter((row) => row.table === table)
+        .map(({ policy, roles, command, qual, check }) => ({
+          policy,
+          roles,
+          command,
+          qual: normalized(qual),
+          check,
+        }));
+
+    for (const table of TENANT_TABLES) {
+      expect({ table, policies: policiesFor(table) }).toEqual({
+        table,
+        policies: [
+          { ...EVERY_ROW, policy: 'cross_tenant' },
+          {
+            policy: 'tenant_isolation',
+            roles: [APP_ROLE],
+            command: 'ALL',
+            qual: OWNER_CHECKS[table] ?? WORKSPACE_COLUMN,
+            check: null,
+          },
+        ],
+      });
+    }
+    for (const table of OPERATOR_TABLES) {
+      expect({ table, policies: policiesFor(table) }).toEqual({
+        table,
+        policies: [{ ...EVERY_ROW, policy: 'operator_only' }],
+      });
+    }
   });
 
   it('classifies every table as tenant-owned, shared or operator-only', () => {
