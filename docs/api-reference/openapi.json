@@ -1285,6 +1285,7 @@
             "in": "query",
             "description": "Inclusive UTC date",
             "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "example": "2026-12-01",
               "type": "string"
             }
@@ -1295,6 +1296,7 @@
             "in": "query",
             "description": "Inclusive UTC date",
             "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "example": "2026-12-06",
               "type": "string"
             }

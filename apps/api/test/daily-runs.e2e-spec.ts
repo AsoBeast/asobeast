@@ -118,6 +118,11 @@ describe('Daily run days (e2e)', () => {
     await api.get('/jobs/daily-runs?from=yesterday').expect(400);
   });
 
+  it('refuses an ISO date that is not written as a calendar day', async () => {
+    await api.get('/jobs/daily-runs?from=2026-335').expect(400);
+    await api.get('/jobs/daily-runs?to=2026-W48-1').expect(400);
+  });
+
   it('calls a past attempt that never fanned out missed', async () => {
     await prisma.dailyRun.createMany({
       data: [
