@@ -67,7 +67,7 @@ export const APP_TOOLS: ReadTool[] = [
     name: "daily_runs",
     title: "Days the daily run ran or missed",
     description:
-      "Which UTC days this instance ran its daily data collection and which it missed, for example because it was down. A missed day lacks the scheduled checks; only checks started that day, such as a new keyword's first check, can appear, and nothing fills it in later. Days before the first recorded run are left out, and today appears once its run has queued the day's checks. Defaults to the last 30 days, at most 365. Dates are UTC date strings (YYYY-MM-DD).",
+      "Which UTC days this instance ran its daily data collection and which it missed, for example because it was down. A day reads as ran once a run has queued its scheduled checks, which a run started just before midnight can finish a moment after the day ends. A missed day lacks the scheduled checks; only checks started that day, such as a new keyword's first check, can appear, and no run is started for a day that has passed. Days before the first recorded run are left out, and today appears once its run has queued the day's checks. Defaults to the last 30 days, at most 365. Dates are UTC date strings (YYYY-MM-DD).",
     inputSchema: z.object({ from, to }),
     request: ({ from, to }) => ({
       path: "/jobs/daily-runs",
