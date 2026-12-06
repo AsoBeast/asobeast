@@ -103,8 +103,9 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
     return this.registration;
   }
 
-  registerSchedules(): Promise<void> {
-    return this.schedules.register();
+  async registerSchedules(): Promise<void> {
+    await this.schedules.register();
+    await this.dailyRunner.catchUp();
   }
 
   async process(job: Job): Promise<void> {

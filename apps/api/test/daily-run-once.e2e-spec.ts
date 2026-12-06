@@ -1,3 +1,4 @@
+import './helpers/due-daily-run';
 import { Store } from '@prisma/client';
 import { Job } from 'bullmq';
 import { JOBS, QUEUES, utcDateKey } from '../src/jobs/jobs.types';
@@ -9,7 +10,6 @@ import {
 describe('Daily run once per utc day (e2e)', () => {
   let harness: PipelineHarness;
   let keywordId: string;
-  const previousCron = process.env.CRON_DAILY;
 
   const dailyJob = (id: string): Job =>
     ({ id, name: JOBS.DAILY, data: {} }) as Job;
@@ -24,7 +24,6 @@ describe('Daily run once per utc day (e2e)', () => {
   };
 
   beforeAll(async () => {
-    process.env.CRON_DAILY = '0 0 * * *';
     harness = await createPipelineHarness();
   });
 
@@ -37,7 +36,6 @@ describe('Daily run once per utc day (e2e)', () => {
 
   afterAll(async () => {
     await harness.close();
-    process.env.CRON_DAILY = previousCron;
   });
 
   it('does nothing for a second daily job the same day', async () => {

@@ -59,6 +59,43 @@ describe('DailyRunLedger', () => {
     });
   });
 
+  describe('adopt', () => {
+    it('records the run an earlier version fanned out', async () => {
+      const { ledger, dailyRun } = build();
+      const timestamp = Date.UTC(2026, 11, 7, 3);
+      const finishedOn = Date.UTC(2026, 11, 7, 4);
+
+      await expect(
+        ledger.adopt('2026-12-07', { timestamp, finishedOn }),
+      ).resolves.toBe(true);
+      expect(dailyRun.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            date: day,
+            claimedBy: 'daily-complete~2026-12-07',
+            startedAt: new Date(timestamp),
+            fannedOutAt: new Date(timestamp),
+            completedAt: new Date(finishedOn),
+          },
+        ],
+        skipDuplicates: true,
+      });
+    });
+
+    it('leaves an unfinished earlier run open and a recorded day as it is', async () => {
+      const { ledger, dailyRun } = build();
+      dailyRun.createMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        ledger.adopt('2026-12-07', { timestamp: Date.UTC(2026, 11, 7, 3) }),
+      ).resolves.toBe(false);
+      const [{ data }] = dailyRun.createMany.mock.calls[0] as [
+        { data: { completedAt: Date | null }[] },
+      ];
+      expect(data[0].completedAt).toBeNull();
+    });
+  });
+
   describe('isOpen', () => {
     it('is open while no claim holds the day', async () => {
       const { ledger, dailyRun } = build();

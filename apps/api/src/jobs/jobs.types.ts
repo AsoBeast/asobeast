@@ -201,6 +201,10 @@ export function dailyCompleteJobId(date: string): string {
   return `daily-complete~${date}`;
 }
 
+export function dailyRunJobId(date: string): string {
+  return `daily-run~${date}`;
+}
+
 export interface SyncStoreReportsPayload extends WorkspaceJobPayload {
   store: Store;
 }

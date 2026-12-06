@@ -1,3 +1,4 @@
+import './helpers/due-daily-run';
 import { execSync } from 'child_process';
 import { join } from 'path';
 import { getQueueToken } from '@nestjs/bullmq';

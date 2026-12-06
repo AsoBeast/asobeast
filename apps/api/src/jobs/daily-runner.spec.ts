@@ -1,8 +1,17 @@
 import { ConfigService } from '@nestjs/config';
+import { Queue } from 'bullmq';
 import { Env } from '../config/env';
 import { DailyRunLedger } from './daily-run-ledger';
 import { DailyRunner } from './daily-runner';
+import { JOB_OPTIONS } from './job-options';
+import { JOBS } from './jobs.types';
 import { PipelineService } from './pipeline.service';
+
+interface StoredJob {
+  name: string;
+  data: object;
+  failed: boolean;
+}
 
 describe('DailyRunner', () => {
   const due = new Date('2026-12-07T05:00:00.000Z');
@@ -12,6 +21,8 @@ describe('DailyRunner', () => {
   const build = () => {
     const ledger = {
       claim: jest.fn().mockResolvedValue(true),
+      adopt: jest.fn().mockResolvedValue(true),
+      isOpen: jest.fn().mockResolvedValue(true),
       markFannedOut: jest.fn().mockResolvedValue(undefined),
       markCompleted: jest.fn().mockResolvedValue(undefined),
     };
@@ -19,12 +30,33 @@ describe('DailyRunner', () => {
       scheduleDaily: jest.fn().mockResolvedValue({ summary, failure: null }),
     };
     const config = { get: jest.fn().mockReturnValue('0 3 * * *') };
+    const stored = new Map<string, StoredJob>();
+    const asJob = (id: string, job: StoredJob) => ({
+      id,
+      ...job,
+      timestamp: 1765083600000,
+      isFailed: () => Promise.resolve(job.failed),
+    });
+    const queue = {
+      getJob: jest.fn((id: string) => {
+        const job = stored.get(id);
+        return Promise.resolve(job && asJob(id, job));
+      }),
+      add: jest.fn((name: string, data: object, opts: { jobId: string }) => {
+        stored.set(opts.jobId, { name, data, failed: false });
+        return Promise.resolve();
+      }),
+      remove: jest.fn((id: string) =>
+        Promise.resolve(stored.delete(id) ? 1 : 0),
+      ),
+    };
     const runner = new DailyRunner(
       config as unknown as ConfigService<Env, true>,
       ledger as unknown as DailyRunLedger,
       pipeline as unknown as PipelineService,
+      queue as unknown as Queue,
     );
-    return { runner, ledger, pipeline };
+    return { runner, ledger, pipeline, queue, stored };
   };
 
   it('does nothing before the day reached its slot', async () => {
@@ -84,5 +116,84 @@ describe('DailyRunner', () => {
       '2026-12-07',
       expect.any(Date),
     );
+  });
+
+  describe('catchUp', () => {
+    const catchUpId = 'daily-run~2026-12-07';
+
+    it('enqueues nothing before the day reached its slot', async () => {
+      const { runner, ledger, queue } = build();
+
+      await expect(runner.catchUp(early)).resolves.toBe(false);
+      expect(ledger.isOpen).not.toHaveBeenCalled();
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('adopts the run an earlier version fanned out instead of running it again', async () => {
+      const { runner, ledger, queue, stored } = build();
+      stored.set('daily-complete~2026-12-07', {
+        name: JOBS.DAILY_COMPLETE,
+        data: {},
+        failed: false,
+      });
+
+      await expect(runner.catchUp(due)).resolves.toBe(false);
+      expect(ledger.adopt).toHaveBeenCalledWith(
+        '2026-12-07',
+        expect.objectContaining({ timestamp: 1765083600000 }),
+      );
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('goes on to the ledger when the earlier run is already recorded', async () => {
+      const { runner, ledger, stored } = build();
+      stored.set('daily-complete~2026-12-07', {
+        name: JOBS.DAILY_COMPLETE,
+        data: {},
+        failed: false,
+      });
+      ledger.adopt.mockResolvedValue(false);
+      ledger.isOpen.mockResolvedValue(false);
+
+      await expect(runner.catchUp(due)).resolves.toBe(false);
+      expect(ledger.isOpen).toHaveBeenCalledWith('2026-12-07', due);
+    });
+
+    it('enqueues nothing while a claim holds the day', async () => {
+      const { runner, ledger, queue } = build();
+      ledger.isOpen.mockResolvedValue(false);
+
+      await expect(runner.catchUp(due)).resolves.toBe(false);
+      expect(ledger.adopt).not.toHaveBeenCalled();
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('enqueues the daily job of a day that is due and open', async () => {
+      const { runner, queue } = build();
+
+      await expect(runner.catchUp(due)).resolves.toBe(true);
+      expect(queue.add).toHaveBeenCalledWith(
+        JOBS.DAILY,
+        expect.objectContaining({}),
+        { ...JOB_OPTIONS, removeOnComplete: true, jobId: catchUpId },
+      );
+    });
+
+    it('never adds a second copy of a waiting job', async () => {
+      const { runner, queue } = build();
+
+      await runner.catchUp(due);
+      await expect(runner.catchUp(due)).resolves.toBe(false);
+      expect(queue.add).toHaveBeenCalledTimes(1);
+    });
+
+    it('replaces a failed job', async () => {
+      const { runner, queue, stored } = build();
+      stored.set(catchUpId, { name: JOBS.DAILY, data: {}, failed: true });
+
+      await expect(runner.catchUp(due)).resolves.toBe(true);
+      expect(queue.remove).toHaveBeenCalledWith(catchUpId);
+      expect(queue.add).toHaveBeenCalledTimes(1);
+    });
   });
 });

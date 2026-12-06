@@ -163,6 +163,7 @@ describe('PipelineWorker', () => {
     const dailyRunner = {
       run: jest.fn().mockResolvedValue(undefined),
       complete: jest.fn().mockResolvedValue(undefined),
+      catchUp: jest.fn().mockResolvedValue(false),
     };
     const schedules = new PipelineSchedules(
       pipelineQueue as unknown as Queue,
@@ -317,6 +318,20 @@ describe('PipelineWorker', () => {
       JOBS.KEYWORD_DISCOVERY,
       JOBS.STORE_INDEX,
     ]);
+  });
+
+  it('catches up the day after the schedulers are registered', async () => {
+    const { worker, pipelineQueue, dailyRunner } = build();
+
+    await worker.registerSchedules();
+
+    expect(dailyRunner.catchUp).toHaveBeenCalledTimes(1);
+    const lastUpsert = Math.max(
+      ...pipelineQueue.upsertJobScheduler.mock.invocationCallOrder,
+    );
+    expect(dailyRunner.catchUp.mock.invocationCallOrder[0]).toBeGreaterThan(
+      lastUpsert,
+    );
   });
 
   it('leaves a scheduler that is already registered unchanged', async () => {

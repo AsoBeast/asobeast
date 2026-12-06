@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { startOfUtcDay } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
+import { dailyCompleteJobId } from './jobs.types';
 
 export const ABANDONED_CLAIM_MS = 60 * 60_000;
 
@@ -10,6 +11,11 @@ const abandonedBy = (now: Date) => ({
 });
 
 const dayOf = (date: string): Date => startOfUtcDay(new Date(date));
+
+export interface EarlierRun {
+  timestamp: number;
+  finishedOn?: number;
+}
 
 @Injectable()
 export class DailyRunLedger {
@@ -27,6 +33,23 @@ export class DailyRunLedger {
       data: { claimedBy: jobId, startedAt: now },
     });
     return taken.count === 1;
+  }
+
+  async adopt(date: string, flow: EarlierRun): Promise<boolean> {
+    const startedAt = new Date(flow.timestamp);
+    const adopted = await this.prisma.dailyRun.createMany({
+      data: [
+        {
+          date: dayOf(date),
+          claimedBy: dailyCompleteJobId(date),
+          startedAt,
+          fannedOutAt: startedAt,
+          completedAt: flow.finishedOn ? new Date(flow.finishedOn) : null,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return adopted.count === 1;
   }
 
   async isOpen(date: string, now: Date): Promise<boolean> {

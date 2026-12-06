@@ -7,4 +7,5 @@ config({ path: join(__dirname, '..', '.env.test'), override: true });
 assertTestDatabase(process.env.DATABASE_URL);
 process.env.AUTH_SECRET = TEST_AUTH_SECRET;
 process.env.BILLING_ENABLED = 'false';
+process.env.CRON_DAILY = '0 0 29 2 *';
 process.env.REDIS_DB = process.env.ISOLATION_REDIS_DB ?? '3';
