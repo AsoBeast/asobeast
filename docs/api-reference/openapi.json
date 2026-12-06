@@ -1274,6 +1274,50 @@
         ]
       }
     },
+    "/jobs/daily-runs": {
+      "get": {
+        "description": "One entry per UTC day from the first recorded run, ascending. A missed day had no daily run, for example because the instance was down. Today is listed once its run started.",
+        "operationId": "BudgetController_dailyRuns",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive UTC date",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive UTC date",
+            "schema": {
+              "example": "2026-12-06",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The UTC days the daily run ran or missed",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/jobs/store-health": {
       "get": {
         "operationId": "BudgetController_storeHealth",
