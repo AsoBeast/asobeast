@@ -86,10 +86,11 @@ export class DailyRunLedger {
 
   async days(range: DailyRunRange, now = new Date()): Promise<DailyRuns> {
     const today = startOfUtcDay(now);
-    const to = range.to ? dayOf(range.to) : today;
+    const to = range.to && dayOf(range.to) < today ? dayOf(range.to) : today;
     const from = range.from
       ? dayOf(range.from)
       : addDays(to, 1 - DEFAULT_RUN_DAYS);
+    if (from > today) return { days: [] };
     assertRange(from, to, QUERY_BOUNDS.historyDays.max);
     const [rows, first] = await Promise.all([
       this.prisma.dailyRun.findMany({
