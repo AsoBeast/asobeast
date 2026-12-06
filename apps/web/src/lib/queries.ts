@@ -1340,6 +1340,7 @@ export const dailyRunsOptions = (range: RangeParams) =>
     queryKey: dailyRunsKey(range),
     queryFn: () => getDailyRuns(range),
     staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
   });
 
 export const STORE_HEALTH_POLL_MS = 60_000;
