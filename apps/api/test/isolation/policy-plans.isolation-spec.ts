@@ -94,11 +94,12 @@ describe('Tenant policies and query plans', () => {
     const [scoped] = await workspace.run(
       fixture.a.id,
       () =>
-        prisma.$queryRaw<{ member: boolean }[]>`
-          SELECT pg_has_role(current_user, 'asobeast_cross_tenant', 'MEMBER') AS member
+        prisma.$queryRaw<{ role: string; member: boolean }[]>`
+          SELECT current_user AS role,
+                 pg_has_role(current_user, 'asobeast_cross_tenant', 'MEMBER') AS member
         `,
     );
 
-    expect(scoped.member).toBe(false);
+    expect(scoped).toEqual({ role: 'asobeast_app', member: false });
   });
 });

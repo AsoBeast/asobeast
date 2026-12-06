@@ -135,7 +135,7 @@ describe('Row level security policies (e2e)', () => {
       WHERE schemaname = 'public'
       ORDER BY tablename, policyname
     `;
-    const of = (table: string) =>
+    const policiesFor = (table: string) =>
       policies
         .filter((row) => row.table === table)
         .map(({ policy, roles, command, qual, check }) => ({
@@ -147,7 +147,7 @@ describe('Row level security policies (e2e)', () => {
         }));
 
     for (const table of TENANT_TABLES) {
-      expect({ table, policies: of(table) }).toEqual({
+      expect({ table, policies: policiesFor(table) }).toEqual({
         table,
         policies: [
           { ...EVERY_ROW, policy: 'cross_tenant' },
@@ -162,7 +162,7 @@ describe('Row level security policies (e2e)', () => {
       });
     }
     for (const table of OPERATOR_TABLES) {
-      expect({ table, policies: of(table) }).toEqual({
+      expect({ table, policies: policiesFor(table) }).toEqual({
         table,
         policies: [{ ...EVERY_ROW, policy: 'operator_only' }],
       });
