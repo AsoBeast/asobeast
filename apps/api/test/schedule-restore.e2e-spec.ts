@@ -10,6 +10,8 @@ import { AlertsWorker } from '../src/alerts/alerts.worker';
 import { AppModule } from '../src/app.module';
 import { JOBS, QUEUES, utcDateKey } from '../src/jobs/jobs.types';
 import { PipelineWorker } from '../src/jobs/pipeline.worker';
+import { StoreProviderRegistry } from '../src/store-providers/store-provider.registry';
+import { NO_STORE_REGISTRY } from './helpers/no-store-registry';
 import { testDb } from './helpers/test-db';
 import {
   closeWorkers,
@@ -38,7 +40,10 @@ describe('Schedules restored after redis lost its data (e2e)', () => {
     });
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(StoreProviderRegistry)
+      .useValue(NO_STORE_REGISTRY)
+      .compile();
     app = moduleFixture.createNestApplication();
     await app.init();
     await settleBootRegistration(app);

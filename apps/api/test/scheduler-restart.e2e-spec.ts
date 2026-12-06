@@ -7,6 +7,8 @@ import { Queue } from 'bullmq';
 import { AppModule } from '../src/app.module';
 import { QUEUES } from '../src/jobs/jobs.types';
 import { PipelineSchedules } from '../src/jobs/pipeline-schedules';
+import { StoreProviderRegistry } from '../src/store-providers/store-provider.registry';
+import { NO_STORE_REGISTRY } from './helpers/no-store-registry';
 import {
   closeWorkers,
   obliterateQueues,
@@ -37,7 +39,10 @@ describe('Scheduler restart (e2e)', () => {
     });
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(StoreProviderRegistry)
+      .useValue(NO_STORE_REGISTRY)
+      .compile();
     app = moduleFixture.createNestApplication();
     await app.init();
     await settleBootRegistration(app);
