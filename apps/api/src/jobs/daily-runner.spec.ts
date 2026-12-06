@@ -24,7 +24,7 @@ describe('DailyRunner', () => {
       adopt: jest.fn().mockResolvedValue(true),
       isOpen: jest.fn().mockResolvedValue(true),
       markFannedOut: jest.fn().mockResolvedValue(undefined),
-      markCompleted: jest.fn().mockResolvedValue(true),
+      markCompleted: jest.fn().mockResolvedValue(undefined),
     };
     const pipeline = {
       scheduleDaily: jest.fn().mockResolvedValue({ summary, failure: null }),
@@ -116,20 +116,32 @@ describe('DailyRunner', () => {
       '2026-12-07',
       expect.any(Date),
     );
-    expect(ledger.adopt).not.toHaveBeenCalled();
   });
 
   it('records a finished flow whose day has no run yet', async () => {
     const { runner, ledger } = build();
-    ledger.markCompleted.mockResolvedValue(false);
     const timestamp = Date.UTC(2026, 11, 6, 23);
 
     await runner.complete('2026-12-07', { timestamp });
 
-    expect(ledger.adopt).toHaveBeenCalledWith('2026-12-07', {
-      timestamp,
-      finishedOn: expect.any(Number) as number,
-    });
+    expect(ledger.adopt).toHaveBeenCalledWith('2026-12-07', { timestamp });
+    expect(ledger.adopt.mock.invocationCallOrder[0]).toBeLessThan(
+      ledger.markCompleted.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('records the finish when a catch-up adopted the flow first', async () => {
+    const { runner, ledger } = build();
+    ledger.adopt.mockResolvedValue(false);
+
+    await runner.complete('2026-12-07', { timestamp: due.getTime() });
+
+    const adopted = ledger.adopt.mock.invocationCallOrder[0];
+    expect(
+      ledger.markCompleted.mock.invocationCallOrder.some(
+        (order) => order > adopted,
+      ),
+    ).toBe(true);
   });
 
   describe('catchUp', () => {

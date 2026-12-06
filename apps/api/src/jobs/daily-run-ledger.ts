@@ -67,11 +67,10 @@ export class DailyRunLedger {
     });
   }
 
-  async markCompleted(date: string, now: Date): Promise<boolean> {
-    const { count } = await this.prisma.dailyRun.updateMany({
+  async markCompleted(date: string, now: Date): Promise<void> {
+    await this.prisma.dailyRun.updateMany({
       where: { date: dayOf(date) },
       data: { completedAt: now },
     });
-    return count > 0;
   }
 }

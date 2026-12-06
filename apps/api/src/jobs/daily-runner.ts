@@ -49,12 +49,8 @@ export class DailyRunner {
   }
 
   async complete(date: string, flow: EarlierRun): Promise<void> {
-    const finishedAt = new Date();
-    if (await this.ledger.markCompleted(date, finishedAt)) return;
-    await this.ledger.adopt(date, {
-      timestamp: flow.timestamp,
-      finishedOn: finishedAt.getTime(),
-    });
+    await this.ledger.adopt(date, { timestamp: flow.timestamp });
+    await this.ledger.markCompleted(date, new Date());
   }
 
   private async adoptedEarlierRun(date: string): Promise<boolean> {
