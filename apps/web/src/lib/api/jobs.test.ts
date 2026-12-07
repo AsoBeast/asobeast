@@ -1,6 +1,6 @@
 import type { StoreHealthReport } from "@asobeast/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getStoreHealth } from "./jobs";
+import { getDailyRuns, getStoreHealth } from "./jobs";
 
 const REPORT: StoreHealthReport = {
   stores: [
@@ -49,5 +49,18 @@ describe("getStoreHealth", () => {
     stubFetch();
 
     await expect(getStoreHealth()).resolves.toEqual(REPORT);
+  });
+});
+
+describe("getDailyRuns", () => {
+  it("asks for the days of the range", async () => {
+    const requested = stubFetch();
+
+    await getDailyRuns({ from: "2026-12-01", to: "2026-12-06" });
+
+    expect(requested).toHaveLength(1);
+    expect(requested[0]).toContain(
+      "/jobs/daily-runs?from=2026-12-01&to=2026-12-06",
+    );
   });
 });

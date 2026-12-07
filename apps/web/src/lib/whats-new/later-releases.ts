@@ -48,6 +48,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "The search results of a Google Play keyword now also show the short description of apps you do not follow, as the store gave it when a keyword score last read their page, with that day beside it. The summary counts them too, and the keyword inspector shows the same line for the top 10 apps.",
       },
       {
+        kind: "new",
+        title: "Days without a daily run say so",
+        text: "On the rankings page, in the keyword charts and in a keyword's position history, the tooltip of a day on which your server did not run its daily checks now says No daily run that day. A day the checks ran and a keyword still has no position only says Not checked, so you can tell time the server was off from a check that failed. Days from before this update are not marked.",
+      },
+      {
         kind: "improved",
         title: "Separate marks for price changes and releases",
         text: "Price changes now appear separately from new versions on the activity timeline.",

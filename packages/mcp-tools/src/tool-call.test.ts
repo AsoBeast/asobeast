@@ -142,6 +142,22 @@ describe("requestOf", () => {
     expect(annotationsOf(tool)).toMatchObject({ readOnlyHint: true });
   });
 
+  it("reads the days the daily run ran or missed as a read only call", () => {
+    const tool = toolByName("daily_runs")!;
+
+    expect(requestOf(tool, {})).toEqual({
+      method: "GET",
+      path: "/jobs/daily-runs",
+      params: { from: undefined, to: undefined },
+    });
+    expect(requestOf(tool, { from: "2026-12-01", to: "2026-12-06" })).toEqual({
+      method: "GET",
+      path: "/jobs/daily-runs",
+      params: { from: "2026-12-01", to: "2026-12-06" },
+    });
+    expect(annotationsOf(tool)).toMatchObject({ readOnlyHint: true });
+  });
+
   it("reads one market's keyword fields", () => {
     expect(
       requestOf(toolByName("market_keyword_fields")!, {

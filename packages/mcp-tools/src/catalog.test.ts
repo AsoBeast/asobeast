@@ -200,6 +200,7 @@ describe("the tool catalog", () => {
       "get_app",
       "app_summary",
       "app_run_status",
+      "daily_runs",
       "workspace_checklist",
       "portfolio",
       "market_suggestions",

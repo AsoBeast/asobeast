@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { startOfUtcDay } from '../analytics/days';
+import { QUERY_BOUNDS, type DailyRuns } from '@asobeast/shared';
+import { assertRange } from '../analytics/date-range';
+import { addDays, startOfUtcDay } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
+import { dailyRunDays } from './daily-run-days';
 import { dailyCompleteJobId } from './jobs.types';
 
 export const ABANDONED_CLAIM_MS = 60 * 60_000;
@@ -12,6 +15,13 @@ const abandonedBy = (now: Date) => ({
 });
 
 const dayOf = (date: string): Date => startOfUtcDay(new Date(date));
+
+const DEFAULT_RUN_DAYS = 30;
+
+export interface DailyRunRange {
+  from?: string;
+  to?: string;
+}
 
 export interface EarlierRun {
   timestamp: number;
@@ -72,5 +82,24 @@ export class DailyRunLedger {
       where: { date: dayOf(date) },
       data: { completedAt: now },
     });
+  }
+
+  async days(range: DailyRunRange, now = new Date()): Promise<DailyRuns> {
+    const today = startOfUtcDay(now);
+    const to = range.to && dayOf(range.to) < today ? dayOf(range.to) : today;
+    const from = range.from
+      ? dayOf(range.from)
+      : addDays(to, 1 - DEFAULT_RUN_DAYS);
+    if (from > today) return { days: [] };
+    assertRange(from, to, QUERY_BOUNDS.historyDays.max);
+    const [rows, first] = await Promise.all([
+      this.prisma.dailyRun.findMany({
+        where: { date: { gte: from, lte: to } },
+      }),
+      this.prisma.dailyRun.aggregate({ _min: { date: true } }),
+    ]);
+    return {
+      days: dailyRunDays(rows, { from, to, today, firstRun: first._min.date }),
+    };
   }
 }
