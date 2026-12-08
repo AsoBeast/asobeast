@@ -610,6 +610,16 @@ describe("appendedDraftText", () => {
   it("starts an empty field with the words alone", () => {
     expect(appendedDraftText("keywordField", "", "game")).toBe("game");
   });
+
+  it("adds no second separator after one the draft ends with", () => {
+    expect(appendedDraftText("keywordField", "atlas,travel, ", "game")).toBe(
+      "atlas,travel,game",
+    );
+    expect(appendedDraftText("subtitle", "Map Quiz  ", "game")).toBe(
+      "Map Quiz game",
+    );
+    expect(appendedDraftText("subtitle", " ", "game")).toBe("game");
+  });
 });
 
 describe("appendListingDraftField", () => {

@@ -186,12 +186,19 @@ export function draftAdditionOf(
 const separatorOf = (field: ListingDraftField): string =>
   field === "keywordField" ? "," : " ";
 
-export const appendedDraftText = (
+const TRAILING_SEPARATORS = /[\s,]+$/u;
+
+export function appendedDraftText(
   field: ListingDraftField,
   current: string,
   words: string,
-): string =>
-  current.length === 0 ? words : `${current}${separatorOf(field)}${words}`;
+): string {
+  const kept =
+    field === "keywordField"
+      ? current.replace(TRAILING_SEPARATORS, "")
+      : current.trimEnd();
+  return kept.length === 0 ? words : `${kept}${separatorOf(field)}${words}`;
+}
 
 export function appendListingDraftField(
   appId: string,
