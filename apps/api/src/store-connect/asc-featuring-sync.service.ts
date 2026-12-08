@@ -6,11 +6,7 @@ import {
   FIELD_SYNC_NO_LIVE_VERSION,
   FIELD_SYNC_UNSERVED_APP,
 } from './asc-keyword-field-sync.service';
-import type {
-  AscListingApi,
-  AscNomination,
-  AscNominationState,
-} from './asc-listing-api';
+import type { AscListingApi, AscNomination } from './asc-listing-api';
 import {
   AscError,
   AscForbiddenError,
@@ -18,6 +14,12 @@ import {
   AscRejectedKeyError,
   isNotFound,
 } from './asc-errors';
+import {
+  countNominations,
+  NOMINATION_STATES,
+  nominationData,
+  type NominationCounts,
+} from './featuring-nominations';
 import {
   StoreConnectionService,
   type OpenedConnection,
@@ -30,13 +32,6 @@ export const FEATURING_ROLE_NEEDED =
 
 export const PROMO_TEXT_ROLE_NEEDED =
   'This App Store Connect key cannot read promotional text. Connect a key with the Admin or App Manager role.';
-
-const NOMINATION_STATES: readonly AscNominationState[] = ['DRAFT', 'SUBMITTED'];
-
-const NOMINATION_COUNT_OF: Record<AscNominationState, 'draft' | 'submitted'> = {
-  DRAFT: 'draft',
-  SUBMITTED: 'submitted',
-};
 
 export interface FeaturingSyncSummary {
   nominations: number;
@@ -51,14 +46,6 @@ interface SyncApp {
 interface PromoCounts {
   filled: number;
   total: number;
-}
-
-interface NominationCounts {
-  draft: number;
-  submitted: number;
-  submittedDate: Date | null;
-  publishStartDate: Date | null;
-  publishEndDate: Date | null;
 }
 
 type PromoRead =
@@ -96,85 +83,6 @@ interface AppOutcome {
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
-
-const emptyCounts = (): NominationCounts => ({
-  draft: 0,
-  submitted: 0,
-  submittedDate: null,
-  publishStartDate: null,
-  publishEndDate: null,
-});
-
-const submittedAtOf = (nomination: AscNomination): number =>
-  nomination.submittedDate === null
-    ? 0
-    : Date.parse(nomination.submittedDate) || 0;
-
-const publishStartOf = (nomination: AscNomination): number =>
-  nomination.publishStartDate === null
-    ? 0
-    : Date.parse(nomination.publishStartDate) || 0;
-
-const windowEndOf = (nomination: AscNomination): number | null => {
-  if (nomination.publishEndDate === null) {
-    return null;
-  }
-  const parsed = Date.parse(nomination.publishEndDate);
-  return Number.isNaN(parsed) ? null : parsed;
-};
-
-interface StoredWindow {
-  submittedDate: Date | null;
-  publishStartDate: Date | null;
-  publishEndDate: Date | null;
-}
-
-const storedWindow = (
-  nominations: AscNomination[],
-  now: Date,
-): StoredWindow | null => {
-  const submitted = nominations.filter(
-    (nomination) => nomination.state === 'SUBMITTED',
-  );
-  if (submitted.length === 0) {
-    return null;
-  }
-  const running = submitted.filter((nomination) => {
-    const end = windowEndOf(nomination);
-    return end === null || end > now.getTime();
-  });
-  const pool =
-    running.length > 0
-      ? running.sort(
-          (left, right) => publishStartOf(right) - publishStartOf(left),
-        )
-      : submitted.sort(
-          (left, right) => submittedAtOf(right) - submittedAtOf(left),
-        );
-  const selected = pool[0] ?? null;
-  const ends = pool.map(windowEndOf);
-  const latestEnd = ends.every((end): end is number => end !== null)
-    ? Math.max(...ends)
-    : null;
-  return {
-    submittedDate: asDate(selected?.submittedDate ?? null),
-    publishStartDate: asDate(selected?.publishStartDate ?? null),
-    publishEndDate: latestEnd === null ? null : new Date(latestEnd),
-  };
-};
-
-const asDate = (value: string | null): Date | null => {
-  const parsed = value === null ? NaN : Date.parse(value);
-  return Number.isNaN(parsed) ? null : new Date(parsed);
-};
-
-const nominationData = (counts: NominationCounts) => ({
-  draftNominations: counts.draft,
-  submittedNominations: counts.submitted,
-  submittedDate: counts.submittedDate,
-  publishStartDate: counts.publishStartDate,
-  publishEndDate: counts.publishEndDate,
-});
 
 const nominationsErrorOf = (read: NominationsRead): string | null =>
   read.kind === 'ok' ? null : read.message;
@@ -335,17 +243,7 @@ export class AscFeaturingSync {
       if (!(error instanceof AscError)) throw error;
       return { kind: 'skipped', message: error.message };
     }
-    const counts = emptyCounts();
-    for (const state of NOMINATION_STATES) {
-      counts[NOMINATION_COUNT_OF[state]] = nominations.filter(
-        (nomination) => nomination.state === state,
-      ).length;
-    }
-    const stored = storedWindow(nominations, new Date());
-    counts.submittedDate = stored?.submittedDate ?? null;
-    counts.publishStartDate = stored?.publishStartDate ?? null;
-    counts.publishEndDate = stored?.publishEndDate ?? null;
-    return { kind: 'ok', counts };
+    return { kind: 'ok', counts: countNominations(nominations, new Date()) };
   }
 
   private recordUnread(app: SyncApp, message: string): Promise<unknown> {
