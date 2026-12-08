@@ -144,9 +144,9 @@ const G6: ListingCase = {
   country: 'us',
   appName: 'Paws',
   title: 'Paws',
-  subtitle: 'Care for every pet every day!',
+  subtitle: 'Daily care for every animal',
   keywordField:
-    'groomer,kennel,leash,collar,treats,puppy,kitten,vet,adopt,shelter,training,feeder,clinic,petshop',
+    'groomer,kennel,leash,collar,treats,puppy,kitten,vet,adopt,shelter,training,petshop',
   description: 'Paws keeps every pet happy.',
   keywords: [{ text: 'dog walker' }, { text: 'pet sitter' }],
 };
@@ -280,22 +280,19 @@ describe('listing advice the next run keeps', () => {
     ).toMatchObject({ field: 'shortDescription', room: true });
   });
 
-  test.failing(
-    'G6: two keywords never claim the same free characters of one field',
-    () => {
-      expect(adviceFailures(G6, 'keyword.add_uncovered', 'dog walker')).toEqual(
-        [],
-      );
-      const rooms = ['dog walker', 'pet sitter'].map(
-        (keyword) =>
-          evidenceOf(
-            detectedFor(G6, 'keyword.add_uncovered', keyword),
-          ).placements?.find((placement) => placement.field === 'keywordField')
-            ?.room,
-      );
-      expect(rooms.sort()).toEqual([false, true]);
-    },
-  );
+  test('G6: two keywords never claim the same free characters of one field', () => {
+    expect(adviceFailures(G6, 'keyword.add_uncovered', 'dog walker')).toEqual(
+      [],
+    );
+    const rooms = ['dog walker', 'pet sitter'].map(
+      (keyword) =>
+        evidenceOf(
+          detectedFor(G6, 'keyword.add_uncovered', keyword),
+        ).placements?.find((placement) => placement.field === 'keywordField')
+          ?.room,
+    );
+    expect(rooms.sort()).toEqual([false, true]);
+  });
 
   test.failing(
     'G7: a volatile keyword is held instead of advised, and its open action stays open',

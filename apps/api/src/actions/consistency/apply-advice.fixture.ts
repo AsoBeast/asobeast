@@ -8,6 +8,10 @@ interface Advice {
   words: string;
 }
 
+interface Placement extends Advice {
+  room: boolean;
+}
+
 const LISTING_ADVICE_RULES = new Set([
   'keyword.add_uncovered',
   'keyword.push_to_top10',
@@ -25,7 +29,9 @@ const separatorOf = (field: MetadataField): string =>
   field === 'keywordField' ? ',' : ' ';
 
 const advisedPlacement = (action: PreviewedAction): Advice | undefined =>
-  (action.evidence as { placements?: Advice[] }).placements?.[0];
+  (action.evidence as { placements?: Placement[] }).placements?.find(
+    (placement) => placement.room,
+  );
 
 function adviceOf(action: PreviewedAction): Advice | null {
   if (!LISTING_ADVICE_RULES.has(action.rule) || action.withheld) return null;

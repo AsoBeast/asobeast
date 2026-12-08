@@ -413,7 +413,7 @@ describe('keyword.add_uncovered', () => {
           field: 'keywordField',
           words: 'budget,planner',
           needs: 15,
-          free: 20,
+          free: 90,
           room: true,
         },
         {

@@ -501,6 +501,34 @@ describe('where it moves the keyword', () => {
     expect(detections.filter((detection) => !detection.withheld)).toEqual([]);
   });
 
+  it('moves a keyword only into the room an uncovered keyword left', () => {
+    const subtitleOnly = [placement('subtitle', { needs: 15, free: 20 })];
+    const [detection] = detect([
+      app({
+        trackedKeywords: [
+          keyword(),
+          keyword({
+            keywordId: 'kw_new',
+            text: 'focus timer',
+            latestPosition: null,
+            volume: 80,
+            relevance: 90,
+            opportunity: 90,
+          }),
+        ],
+        coverage: [coverage('kw_1', ['keywordField']), coverage('kw_new', [])],
+        placements: new PlacedEverywhere([
+          ['kw_1', subtitleOnly],
+          ['kw_new', subtitleOnly],
+        ]),
+      }),
+    ]);
+
+    expect(evidenceOf(detection).placements).toEqual([
+      expect.objectContaining({ field: 'subtitle', free: 5, room: false }),
+    ]);
+  });
+
   it('keeps the fingerprint', () => {
     const [detection] = detect([app()]);
 

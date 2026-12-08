@@ -1,9 +1,18 @@
 import type {
+  ActionEvidence,
   ActionPlacement,
   MetadataField,
   PlacementBlock,
 } from '@asobeast/shared';
 import type { KeywordPlacement } from '../../metadata/keyword-placements';
+import { scoreImpact } from '../action-impact';
+import type { DetectedAction } from '../action-rule';
+import {
+  FieldBudget,
+  planPlacements,
+  PlannedKeyword,
+  roomFirst,
+} from '../placement-plan';
 
 export type PlacementAdvice =
   { placements: ActionPlacement[] } | { blockedBy: PlacementBlock[] };
@@ -39,10 +48,60 @@ export function adviceFrom(
       ].sort(),
     };
   }
+  return { placements: roomFirst(chosen).map(toActionPlacement) };
+}
+
+const placementsOf = (
+  detection: DetectedAction,
+): readonly ActionPlacement[] | undefined =>
+  (detection.evidence as { placements?: ActionPlacement[] }).placements;
+
+interface PlannedDetections {
+  detections: DetectedAction[];
+  left: ReadonlyMap<string, FieldBudget>;
+}
+
+const plannedKeyword = (detection: DetectedAction): PlannedKeyword[] => {
+  const placements = placementsOf(detection);
+  return !detection.withheld && placements && detection.keywordId
+    ? [
+        {
+          keywordId: detection.keywordId,
+          impact: scoreImpact(detection.rule, detection.terms).impact,
+          placements,
+        },
+      ]
+    : [];
+};
+
+export function planDetections(
+  detections: readonly DetectedAction[],
+  budgetFor: (country: string) => FieldBudget,
+): PlannedDetections {
+  const planned = new Map<string, ActionPlacement[]>();
+  const left = new Map<string, FieldBudget>();
+  for (const country of new Set(detections.map((entry) => entry.country))) {
+    const plan = planPlacements(
+      detections
+        .filter((detection) => detection.country === country)
+        .flatMap(plannedKeyword),
+      budgetFor(country),
+    );
+    plan.planned.forEach((placements, keywordId) =>
+      planned.set(keywordId, placements),
+    );
+    left.set(country, plan.left);
+  }
   return {
-    placements: [
-      ...chosen.filter((placement) => placement.room),
-      ...chosen.filter((placement) => !placement.room),
-    ].map(toActionPlacement),
+    detections: detections.map((detection) => {
+      const placements = planned.get(detection.keywordId ?? '');
+      return placements && !detection.withheld
+        ? {
+            ...detection,
+            evidence: { ...detection.evidence, placements } as ActionEvidence,
+          }
+        : detection;
+    }),
+    left,
   };
 }

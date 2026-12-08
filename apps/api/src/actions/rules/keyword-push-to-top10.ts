@@ -22,7 +22,9 @@ import { actionFingerprint } from '../action-fingerprint';
 import { clampUnit, scoreImpact } from '../action-impact';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import type { ActionDetector, DetectedAction } from '../action-rule';
+import { budgetOf, FieldBudget } from '../placement-plan';
 import { heldFirstWithin } from './held-first-within';
+import { marketKey, plannedUncovered } from './keyword-add-uncovered';
 import { detectKeywordDefend } from './keyword-defend';
 import {
   adviceFrom,
@@ -30,6 +32,7 @@ import {
   isBlocked,
   isClean,
   PlacementAdvice,
+  planDetections,
 } from './placement-advice';
 import { isVolatile } from './serp-volatility';
 import { withinWindow } from './window';
@@ -168,6 +171,7 @@ const impactOf = (detection: DetectedAction): number =>
 function detectForApp(
   app: ActionContextApp,
   claimed: ReadonlySet<string>,
+  budgets: ReadonlyMap<string, FieldBudget>,
   now: Date,
 ): DetectedAction[] {
   const candidates = appListings(app).flatMap((market) =>
@@ -192,16 +196,24 @@ function detectForApp(
         impactOf(right) - impactOf(left) ||
         (left.keywordId ?? '').localeCompare(right.keywordId ?? ''),
     );
-  return [
-    ...heldFirstWithin(
-      ranked,
-      app.heldCappedFingerprints,
-      PUSH_MAX_PER_APP - heldSlots,
-    ),
-    ...candidates
-      .filter(blocked)
-      .map((detection) => ({ ...detection, withheld: true as const })),
-  ];
+  const markets = new Map(
+    appListings(app).map((market) => [market.country, market]),
+  );
+  return planDetections(
+    [
+      ...heldFirstWithin(
+        ranked,
+        app.heldCappedFingerprints,
+        PUSH_MAX_PER_APP - heldSlots,
+      ),
+      ...candidates
+        .filter(blocked)
+        .map((detection) => ({ ...detection, withheld: true as const })),
+    ],
+    (country) =>
+      budgets.get(marketKey(app.id, country)) ??
+      budgetOf(markets.get(country)?.fields ?? []),
+  ).detections;
 }
 
 export function detectKeywordPushToTop10(
@@ -213,7 +225,10 @@ export function detectKeywordPushToTop10(
       (detection) => `${detection.appId}:${detection.keywordId}`,
     ),
   );
-  return context.apps.flatMap((app) => detectForApp(app, claimed, now));
+  const budgets = plannedUncovered(context);
+  return context.apps.flatMap((app) =>
+    detectForApp(app, claimed, budgets, now),
+  );
 }
 
 export const keywordPushToTop10Detector: ActionDetector = {

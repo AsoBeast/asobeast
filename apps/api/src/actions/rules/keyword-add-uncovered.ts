@@ -17,12 +17,14 @@ import type { KeywordPlacement } from '../../metadata/keyword-placements';
 import type { ActionContext, ActionContextApp } from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
+import { budgetOf, FieldBudget } from '../placement-plan';
 import {
   adviceFrom,
   inFields,
   isBlocked,
   isClean,
   PlacementAdvice,
+  planDetections,
 } from './placement-advice';
 
 export const UNCOVERED_MIN_RELEVANCE = OPPORTUNITY_MIN_RELEVANCE;
@@ -159,14 +161,40 @@ function detectInMarket(
   return detections;
 }
 
-function detectForApp(app: ActionContextApp): DetectedAction[] {
-  return appListings(app).flatMap((market) => detectInMarket(app, market));
+export const marketKey = (appId: string, country: string): string =>
+  `${appId}:${country}`;
+
+interface PlannedMarket {
+  key: string;
+  detections: DetectedAction[];
+  left: FieldBudget;
 }
+
+const plannedMarkets = (context: ActionContext): PlannedMarket[] =>
+  context.apps.flatMap((app) =>
+    appListings(app).map((market) => {
+      const budget = budgetOf(market.fields);
+      const plan = planDetections(detectInMarket(app, market), () => budget);
+      return {
+        key: marketKey(app.id, market.country),
+        detections: plan.detections,
+        left: plan.left.get(market.country) ?? budget,
+      };
+    }),
+  );
 
 export function detectKeywordAddUncovered(
   context: ActionContext,
 ): DetectedAction[] {
-  return context.apps.flatMap(detectForApp);
+  return plannedMarkets(context).flatMap((market) => market.detections);
+}
+
+export function plannedUncovered(
+  context: ActionContext,
+): ReadonlyMap<string, FieldBudget> {
+  return new Map(
+    plannedMarkets(context).map((market) => [market.key, market.left]),
+  );
 }
 
 export const keywordAddUncoveredDetector: ActionDetector = {
