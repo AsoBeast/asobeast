@@ -195,22 +195,31 @@ const wordsOf = (text: string): string[] =>
     .split(WORD_SEPARATORS)
     .filter((word) => word !== "");
 
-const holdsEvery = (current: string, words: string): boolean => {
+function missingWords(current: string, words: string): string[] {
   const held = new Set(wordsOf(current));
-  return wordsOf(words).every((word) => held.has(word));
-};
+  const missing = new Map<string, string>();
+  for (const word of words.split(WORD_SEPARATORS)) {
+    const key = word.toLowerCase();
+    if (word !== "" && !held.has(key) && !missing.has(key)) {
+      missing.set(key, word);
+    }
+  }
+  return [...missing.values()];
+}
 
 export function appendedDraftText(
   field: ListingDraftField,
   current: string,
   words: string,
 ): string {
-  if (holdsEvery(current, words)) return current;
+  const missing = missingWords(current, words);
+  if (missing.length === 0) return current;
+  const added = missing.join(separatorOf(field));
   const kept =
     field === "keywordField"
       ? current.replace(TRAILING_SEPARATORS, "")
       : current.trimEnd();
-  return kept.length === 0 ? words : `${kept}${separatorOf(field)}${words}`;
+  return kept.length === 0 ? added : `${kept}${separatorOf(field)}${added}`;
 }
 
 export function appendListingDraftField(

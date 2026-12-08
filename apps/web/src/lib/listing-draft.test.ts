@@ -632,6 +632,15 @@ describe("appendedDraftText", () => {
       "Map Quiz games game",
     );
   });
+
+  it("adds only the advised words the field does not hold yet", () => {
+    expect(appendedDraftText("subtitle", "Map Quiz", "quiz game")).toBe(
+      "Map Quiz game",
+    );
+    expect(
+      appendedDraftText("keywordField", "atlas,quiz", "quiz,game,game"),
+    ).toBe("atlas,quiz,game");
+  });
 });
 
 describe("appendListingDraftField", () => {
