@@ -4,6 +4,7 @@ import {
   addsEveryWord,
   blockedStep,
   FIELD_NAME,
+  heldStep,
   placementStep,
   roomNote,
 } from "./placement-copy";
@@ -153,6 +154,20 @@ describe("blockedStep", () => {
   it("leaves the reasons out when there are none", () => {
     expect(blockedStep("budget", [])).toBe(
       'No field takes "budget" cleanly; keep tracking it as it is or pause it',
+    );
+  });
+});
+
+describe("heldStep", () => {
+  it("waits for volatile rankings to settle", () => {
+    expect(heldStep("free vpn", "serp.hold_volatile")).toBe(
+      'Wait until the rankings for "free vpn" settle before changing your listing',
+    );
+  });
+
+  it("waits for an unexplained drop to be explained", () => {
+    expect(heldStep("free vpn", "rank.investigate_unexplained_drop")).toBe(
+      'Wait until the drop in "free vpn" is explained before changing your listing',
     );
   });
 });

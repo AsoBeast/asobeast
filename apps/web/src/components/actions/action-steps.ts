@@ -5,6 +5,7 @@ import type {
   ActionPlacement,
   ActionRule,
   KeywordAddUncoveredEvidence,
+  KeywordHoldRule,
   KeywordPushToTop10Evidence,
   PlacementBlock,
   Store,
@@ -14,6 +15,7 @@ import { changedFields } from "./action-headline";
 import {
   addsEveryWord,
   blockedStep,
+  heldStep,
   placementStep,
   roomNote,
 } from "./placement-copy";
@@ -48,6 +50,7 @@ const STRONG_FIELDS: Record<Store, string> = {
 interface KeywordAdvice {
   placements?: ActionPlacement[];
   blockedBy?: PlacementBlock[];
+  heldBy?: KeywordHoldRule;
 }
 
 const PUBLISH_STEP: Record<Store, string> = {
@@ -58,7 +61,9 @@ const PUBLISH_STEP: Record<Store, string> = {
 const TOGETHER_STEP = "Keep the words together and in this order";
 
 const isAdvised = (advice: KeywordAdvice): boolean =>
-  advice.placements !== undefined || advice.blockedBy !== undefined;
+  advice.placements !== undefined ||
+  advice.blockedBy !== undefined ||
+  advice.heldBy !== undefined;
 
 function placementLines(
   keywordText: string,
@@ -73,6 +78,7 @@ function advisedSteps(
   advice: KeywordAdvice,
   stepsFor: (placements: readonly ActionPlacement[]) => string[],
 ): string[] {
+  if (advice.heldBy) return [heldStep(keywordText, advice.heldBy)];
   const placements = advice.placements ?? [];
   return placements.length > 0
     ? stepsFor(placements)

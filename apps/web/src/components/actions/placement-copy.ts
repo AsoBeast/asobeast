@@ -1,5 +1,6 @@
 import type {
   ActionPlacement,
+  KeywordHoldRule,
   MetadataField,
   PlacementBlock,
 } from "@asobeast/shared";
@@ -82,4 +83,14 @@ export function blockedStep(
   ];
   const why = phrases.length > 0 ? ` (${formatList(phrases)})` : "";
   return `No field takes ${quoted(keyword)} cleanly${why}; keep tracking it as it is or pause it`;
+}
+
+const HOLD_WAIT: Record<KeywordHoldRule, (keyword: string) => string> = {
+  "serp.hold_volatile": (keyword) => `the rankings for ${keyword} settle`,
+  "rank.investigate_unexplained_drop": (keyword) =>
+    `the drop in ${keyword} is explained`,
+};
+
+export function heldStep(keyword: string, heldBy: KeywordHoldRule): string {
+  return `Wait until ${HOLD_WAIT[heldBy](quoted(keyword))} before changing your listing`;
 }

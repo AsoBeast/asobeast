@@ -257,6 +257,15 @@ describe('keyword.push_to_top10', () => {
     expect(detections[0].withheld).toBe(true);
   });
 
+  it('push keeps holding a volatile keyword, now with heldBy', () => {
+    const [detection] = detect([
+      app({ volatilityByKeyword: new Map([['kw_1', 60]]) }),
+    ]);
+
+    expect(detection.withheld).toBe(true);
+    expect(detection.evidence).toMatchObject({ heldBy: 'serp.hold_volatile' });
+  });
+
   it('withholds a keyword the defend rule already covers', () => {
     const snapshot = (offset: number, ids: string[]): SerpSnapshotDay => ({
       date: day(offset),

@@ -294,17 +294,14 @@ describe('listing advice the next run keeps', () => {
     expect(rooms.sort()).toEqual([false, true]);
   });
 
-  test.failing(
-    'G7: a volatile keyword is held instead of advised, and its open action stays open',
-    () => {
-      const action = detectedFor(G7, 'keyword.add_uncovered', 'secure vpn');
-      expect(action?.withheld).toBe(true);
-      expect(evidenceOf(action).heldBy).toBe('serp.hold_volatile');
-      expect(
-        everyKeywordActionPlaced(detectActions(contextOf(G7, NOW), NOW)),
-      ).toEqual([]);
-    },
-  );
+  test('G7: a volatile keyword is held instead of advised, and its open action stays open', () => {
+    const action = detectedFor(G7, 'keyword.add_uncovered', 'secure vpn');
+    expect(action?.withheld).toBe(true);
+    expect(evidenceOf(action).heldBy).toBe('serp.hold_volatile');
+    expect(
+      everyKeywordActionPlaced(detectActions(contextOf(G7, NOW), NOW)),
+    ).toEqual([]);
+  });
 
   test('G8: a Google Play policy term phrase is held from the strong fields instead of pushed into them', () => {
     const action = detectedFor(G8, 'keyword.push_to_top10', 'best widgets');

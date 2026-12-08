@@ -147,6 +147,11 @@ export interface ActionPlacement {
   room: boolean;
 }
 
+export type KeywordHoldRule = Extract<
+  ActionRule,
+  'serp.hold_volatile' | 'rank.investigate_unexplained_drop'
+>;
+
 export interface KeywordAddUncoveredEvidence {
   rule: 'keyword.add_uncovered';
   opportunity: number;
@@ -162,6 +167,7 @@ export interface KeywordAddUncoveredEvidence {
   scoreProvenance: ScoreProvenance | null;
   placements?: ActionPlacement[];
   blockedBy?: PlacementBlock[];
+  heldBy?: KeywordHoldRule;
 }
 
 export interface ActionSerpEntrant {
@@ -285,6 +291,7 @@ export interface KeywordPushToTop10Evidence {
   strongFields: MetadataField[];
   placements?: ActionPlacement[];
   blockedBy?: PlacementBlock[];
+  heldBy?: KeywordHoldRule;
 }
 
 export interface MetadataFixLintIssue {

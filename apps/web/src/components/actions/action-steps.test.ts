@@ -211,6 +211,33 @@ describe("actionSteps", () => {
       ]);
     });
 
+    it.each([
+      [
+        "keyword.add_uncovered",
+        uncovered,
+        'Wait until the rankings for "habit tracker" settle before changing your listing',
+      ],
+      [
+        "keyword.push_to_top10",
+        push,
+        `Wait until the rankings for "${LONG_KEYWORD}" settle before changing your listing`,
+      ],
+    ] as const)(
+      "tells the owner to wait on a held %s action",
+      (_rule, item, step) => {
+        expect(
+          actionSteps({
+            ...item,
+            evidence: {
+              ...item.evidence!,
+              placements: [{ field: "subtitle", words: "habit", ...room }],
+              heldBy: "serp.hold_volatile",
+            } as ActionItem["evidence"],
+          }),
+        ).toEqual([step, actionSteps(item).at(-1)]);
+      },
+    );
+
     it("keeps today's steps for an action opened before placements", () => {
       expect(actionSteps(uncovered)).toEqual([
         "Open the metadata workbench",

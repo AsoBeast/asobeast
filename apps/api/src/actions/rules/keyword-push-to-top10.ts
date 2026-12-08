@@ -24,6 +24,7 @@ import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { budgetOf, FieldBudget } from '../placement-plan';
 import { heldFirstWithin } from './held-first-within';
+import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import { marketKey, plannedUncovered } from './keyword-add-uncovered';
 import { detectKeywordDefend } from './keyword-defend';
 import {
@@ -34,7 +35,6 @@ import {
   PlacementAdvice,
   planDetections,
 } from './placement-advice';
-import { isVolatile } from './serp-volatility';
 import { withinWindow } from './window';
 
 export const PUSH_MIN_POSITION = 11;
@@ -168,21 +168,26 @@ function candidate(
 const impactOf = (detection: DetectedAction): number =>
   scoreImpact(detection.rule, detection.terms).impact;
 
+interface PushClaims {
+  claimed: ReadonlySet<string>;
+  holds: HeldKeywords;
+  budgets: ReadonlyMap<string, FieldBudget>;
+}
+
 function detectForApp(
   app: ActionContextApp,
-  claimed: ReadonlySet<string>,
-  budgets: ReadonlyMap<string, FieldBudget>,
+  { claimed, holds, budgets }: PushClaims,
   now: Date,
 ): DetectedAction[] {
   const candidates = appListings(app).flatMap((market) =>
     app.trackedKeywords
       .map((keyword) => candidate(app, market, keyword, now))
-      .filter((detection): detection is DetectedAction => detection !== null),
+      .filter((detection): detection is DetectedAction => detection !== null)
+      .map((detection) => withHold(detection, holds)),
   );
   const blocked = (detection: DetectedAction): boolean =>
     detection.withheld === true ||
-    claimed.has(`${app.id}:${detection.keywordId}`) ||
-    isVolatile(app.volatilityByKeyword.get(detection.keywordId ?? '') ?? null);
+    claimed.has(`${app.id}:${detection.keywordId}`);
   const heldSlots = candidates.filter(
     (detection) =>
       blocked(detection) &&
@@ -225,9 +230,10 @@ export function detectKeywordPushToTop10(
       (detection) => `${detection.appId}:${detection.keywordId}`,
     ),
   );
-  const budgets = plannedUncovered(context);
+  const holds = heldKeywords(context, now);
+  const budgets = plannedUncovered(context, holds);
   return context.apps.flatMap((app) =>
-    detectForApp(app, claimed, budgets, now),
+    detectForApp(app, { claimed, holds, budgets }, now),
   );
 }
 

@@ -18,6 +18,7 @@ import type { ActionContext, ActionContextApp } from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import { budgetOf, FieldBudget } from '../placement-plan';
+import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import {
   adviceFrom,
   inFields,
@@ -170,11 +171,21 @@ interface PlannedMarket {
   left: FieldBudget;
 }
 
-const plannedMarkets = (context: ActionContext): PlannedMarket[] =>
+const NO_HOLDS: HeldKeywords = new Map();
+
+const plannedMarkets = (
+  context: ActionContext,
+  holds: HeldKeywords,
+): PlannedMarket[] =>
   context.apps.flatMap((app) =>
     appListings(app).map((market) => {
       const budget = budgetOf(market.fields);
-      const plan = planDetections(detectInMarket(app, market), () => budget);
+      const plan = planDetections(
+        detectInMarket(app, market).map((detection) =>
+          withHold(detection, holds),
+        ),
+        () => budget,
+      );
       return {
         key: marketKey(app.id, market.country),
         detections: plan.detections,
@@ -185,19 +196,22 @@ const plannedMarkets = (context: ActionContext): PlannedMarket[] =>
 
 export function detectKeywordAddUncovered(
   context: ActionContext,
+  holds: HeldKeywords = NO_HOLDS,
 ): DetectedAction[] {
-  return plannedMarkets(context).flatMap((market) => market.detections);
+  return plannedMarkets(context, holds).flatMap((market) => market.detections);
 }
 
 export function plannedUncovered(
   context: ActionContext,
+  holds: HeldKeywords,
 ): ReadonlyMap<string, FieldBudget> {
   return new Map(
-    plannedMarkets(context).map((market) => [market.key, market.left]),
+    plannedMarkets(context, holds).map((market) => [market.key, market.left]),
   );
 }
 
 export const keywordAddUncoveredDetector: ActionDetector = {
   rule: 'keyword.add_uncovered',
-  detect: (context) => detectKeywordAddUncovered(context),
+  detect: (context, now) =>
+    detectKeywordAddUncovered(context, heldKeywords(context, now)),
 };

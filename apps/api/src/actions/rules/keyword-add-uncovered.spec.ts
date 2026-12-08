@@ -507,6 +507,28 @@ describe('keyword.add_uncovered', () => {
     });
   });
 
+  it('add_uncovered holds a held keyword', () => {
+    const volatile = app({ volatilityByKeyword: new Map([['kw_1', 60]]) });
+    const [detection] = keywordAddUncoveredDetector.detect(
+      context([volatile]),
+      new Date('2026-07-30T03:00:00.000Z'),
+    );
+
+    expect(detection.withheld).toBe(true);
+    expect(detection.evidence).toMatchObject({ heldBy: 'serp.hold_volatile' });
+  });
+
+  it('advises a keyword that is not held', () => {
+    const settled = app({ volatilityByKeyword: new Map([['kw_1', 12]]) });
+    const [detection] = keywordAddUncoveredDetector.detect(
+      context([settled]),
+      new Date('2026-07-30T03:00:00.000Z'),
+    );
+
+    expect(detection.withheld).toBeUndefined();
+    expect(detection.evidence).not.toHaveProperty('heldBy');
+  });
+
   it('withholds an uncovered keyword while its score is outdated', () => {
     const outdated = app({
       trackedKeywords: [
