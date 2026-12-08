@@ -185,6 +185,7 @@ const plannedMarkets = (
           withHold(detection, holds),
         ),
         () => start,
+        app.declinedKeywordFingerprints,
       );
       return {
         key: marketKey(app.id, market.country),

@@ -18,9 +18,15 @@ const SLOT_HOLDING_ACTIONS: HeldActions = {
   status: { in: ['OPEN', 'SNOOZED'] },
 };
 
+const DECLINED_KEYWORD_ACTIONS: HeldActions = {
+  rule: { in: ['keyword.add_uncovered', 'keyword.push_to_top10'] },
+  status: { in: ['DISMISSED'] },
+};
+
 export interface HeldFingerprints {
   lint: Map<string, Set<string>>;
   capped: Map<string, Set<string>>;
+  declined: Map<string, Set<string>>;
 }
 
 async function fingerprintsByApp(
@@ -45,9 +51,10 @@ export async function loadHeldFingerprints(
   prisma: PrismaService,
   appIds: readonly string[],
 ): Promise<HeldFingerprints> {
-  const [lint, capped] = await Promise.all([
+  const [lint, capped, declined] = await Promise.all([
     fingerprintsByApp(prisma, appIds, LIVE_LINT_ACTIONS),
     fingerprintsByApp(prisma, appIds, SLOT_HOLDING_ACTIONS),
+    fingerprintsByApp(prisma, appIds, DECLINED_KEYWORD_ACTIONS),
   ]);
-  return { lint, capped };
+  return { lint, capped, declined };
 }

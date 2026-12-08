@@ -563,6 +563,43 @@ describe('where it moves the keyword', () => {
     ]);
   });
 
+  it('leaves a dismissed uncovered keyword no room or words to hold', () => {
+    const subtitleOnly = [placement('subtitle', { needs: 15, free: 20 })];
+    const uncovered = keyword({
+      keywordId: 'kw_new',
+      text: 'budget planner',
+      latestPosition: null,
+      volume: 80,
+      relevance: 90,
+      opportunity: 90,
+    });
+    const [detection] = detect([
+      app({
+        trackedKeywords: [keyword(), uncovered],
+        coverage: [coverage('kw_1', ['keywordField']), coverage('kw_new', [])],
+        placements: new PlacedEverywhere([
+          ['kw_1', subtitleOnly],
+          ['kw_new', subtitleOnly],
+        ]),
+        declinedKeywordFingerprints: new Set([
+          actionFingerprint({
+            rule: 'keyword.add_uncovered',
+            appId: 'app_1',
+            store: 'APP_STORE',
+            country: 'us',
+            keywordId: 'kw_new',
+            discriminator: null,
+          }),
+        ]),
+      }),
+    ]);
+
+    expect(detection.withheld).toBeUndefined();
+    expect(evidenceOf(detection).placements).toEqual([
+      expect.objectContaining({ field: 'subtitle', free: 20, room: true }),
+    ]);
+  });
+
   it('keeps the fingerprint', () => {
     const [detection] = detect([app()]);
 
