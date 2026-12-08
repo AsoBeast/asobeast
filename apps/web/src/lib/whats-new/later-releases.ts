@@ -75,7 +75,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "Preview before you publish",
-        text: "The metadata workbench now shows which actions a draft resolves or opens, and a keyword action opens the workbench with its words already drafted.",
+        text: "The metadata workbench now shows which listing actions a draft resolves or opens: keywords to add, keywords to move into a stronger field and text that breaks a store rule. A keyword action that names words to add opens the workbench with them already drafted.",
       },
       {
         kind: "fixed",
