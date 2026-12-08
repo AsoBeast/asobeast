@@ -17,7 +17,11 @@ export function useDraftAddition(
   appId: string,
   draftScope: DraftScope,
   live: ListingDraftValues,
-  { managed, settled }: Pick<DraftKeywordField, "managed" | "settled">,
+  {
+    managed,
+    settled,
+    read,
+  }: Pick<DraftKeywordField, "managed" | "settled" | "read">,
 ): void {
   const scope = scopeKey(draftScope);
   const store = draftScope.store;
@@ -26,6 +30,7 @@ export function useDraftAddition(
     draftAdd: draftAddParser,
   });
   const applied = useRef<string | null>(null);
+  const unanswered = read.isError;
 
   useEffect(() => {
     if (draftField === null && draftAdd === null) {
@@ -34,11 +39,11 @@ export function useDraftAddition(
     }
     const addition = draftAdditionOf(store, draftField, draftAdd);
     const toKeywordField = addition?.field === "keywordField";
-    if (toKeywordField && !settled) return;
+    if (toKeywordField && !settled && !unanswered) return;
     const request = JSON.stringify([scope, draftField, draftAdd]);
     if (applied.current === request) return;
     applied.current = request;
-    if (addition && !(toKeywordField && managed)) {
+    if (addition && !(toKeywordField && (managed || !settled))) {
       appendListingDraftField(appId, scope, addition, live);
       if (addition.field === "description") revealDraftField("description");
     }
@@ -50,6 +55,7 @@ export function useDraftAddition(
     live,
     managed,
     settled,
+    unanswered,
     draftField,
     draftAdd,
     setQuery,

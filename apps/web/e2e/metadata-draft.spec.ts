@@ -743,6 +743,21 @@ test.describe("the keyword field hand off", () => {
     ).toBeNull();
   });
 
+  test("appends nothing to the keyword field when it cannot be known who manages it", async ({
+    page,
+  }) => {
+    await withCookie(page, "e2e-localizations-error", "1");
+    await page.goto(`${DRAFT_PAGE}&draftField=keywordField&draftAdd=habit`);
+
+    await expect(page).not.toHaveURL(/draftAdd/);
+    expect(
+      await page.evaluate(
+        (key) => window.localStorage.getItem(key),
+        `asobeast.listingDraft.${APP_DRAFT_LOCALES_ID}.en-US`,
+      ),
+    ).toBeNull();
+  });
+
   test("keeps the drafted field read only until it is known who manages it", async ({
     page,
   }) => {
