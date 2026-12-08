@@ -4,14 +4,17 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient, Store } from '@prisma/client';
-import type {
-  ApiErrorEnvelope,
-  CoveragePreviewKeyword,
-  CoveragePreviewResult,
+import {
+  ACTION_FORMULA_VERSION,
+  CURRENT_FORMULA_VERSIONS,
+  type ApiErrorEnvelope,
+  type CoveragePreviewKeyword,
+  type CoveragePreviewResult,
 } from '@asobeast/shared';
 import { Queue } from 'bullmq';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { actionFingerprint } from '../src/actions/action-fingerprint';
 import { AppModule } from '../src/app.module';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { QUEUES } from '../src/jobs/jobs.types';
@@ -475,6 +478,80 @@ describe('Metadata coverage preview (e2e)', () => {
     await preview(appId, { localization: 'de', keywordField: 'fokus' });
 
     await expect(counts()).resolves.toEqual(before);
+  });
+
+  it('lists the open action a draft would resolve', async () => {
+    const appId = await createApp(Store.GOOGLE_PLAY);
+    await capture(appId, {
+      title: 'Zenly',
+      summary: 'Edit every picture',
+      description: 'Zenly makes pictures look better.',
+    });
+    const keyword = await prisma.keyword.create({
+      data: { text: 'photo editor', store: Store.GOOGLE_PLAY, country: 'us' },
+    });
+    await prisma.trackedKeyword.create({
+      data: {
+        appId,
+        keywordId: keyword.id,
+        source: 'MANUAL',
+        active: true,
+        relevance: 80,
+      },
+    });
+    await prisma.keywordMetric.create({
+      data: {
+        keywordId: keyword.id,
+        date: new Date(new Date().toISOString().slice(0, 10)),
+        traffic: 6.2,
+        difficulty: 4.1,
+        formulaVersion: CURRENT_FORMULA_VERSIONS.GOOGLE_PLAY,
+      },
+    });
+    const now = new Date();
+    const action = await prisma.actionItem.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        appId,
+        keywordId: keyword.id,
+        rule: 'keyword.add_uncovered',
+        category: 'metadata',
+        store: Store.GOOGLE_PLAY,
+        country: 'us',
+        fingerprint: actionFingerprint({
+          rule: 'keyword.add_uncovered',
+          appId,
+          store: Store.GOOGLE_PLAY,
+          country: 'us',
+          keywordId: keyword.id,
+          discriminator: null,
+        }),
+        status: 'OPEN',
+        priority: 'high',
+        impact: 70,
+        formulaVersion: ACTION_FORMULA_VERSION,
+        evidence: {},
+        firstSeenAt: now,
+        lastSeenAt: now,
+      },
+    });
+
+    const result = await preview(appId, {
+      country: 'us',
+      description: 'Zenly is a photo editor that makes pictures look better.',
+    });
+
+    expect(result.actions).toEqual({
+      resolves: [
+        expect.objectContaining({
+          rule: 'keyword.add_uncovered',
+          actionId: action.id,
+          keyword: 'photo editor',
+        }),
+      ],
+      opens: [],
+      held: [],
+    });
   });
 
   it('lets a read-only token preview a draft listing', async () => {

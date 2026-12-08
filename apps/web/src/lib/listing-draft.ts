@@ -1,9 +1,12 @@
 import {
+  containsTerm,
   countChars,
   isAppStoreLocalization,
   type DefaultingListing,
   defaultLocalizationIn,
+  normalizeText,
   STORE_FIELD_LIMITS,
+  tokenize,
   type AppStoreLocalization,
   type CoveragePreviewChange,
   type CoveragePreviewKeyword,
@@ -163,6 +166,84 @@ export function writeListingDraftField(
   writeStoredPreference(
     key,
     serializeListingDraft({ ...stored, [field]: value }),
+  );
+}
+
+export interface DraftAddition {
+  field: ListingDraftField;
+  words: string;
+  wholePhrase: boolean;
+}
+
+export function draftAdditionOf(
+  store: Store,
+  field: string | null,
+  words: string | null,
+): DraftAddition | null {
+  const added = words?.trim() ?? "";
+  if (field === null || added === "" || !isListingDraftField(field)) {
+    return null;
+  }
+  return draftFieldsOf(store).includes(field)
+    ? { field, words: added, wholePhrase: store === "GOOGLE_PLAY" }
+    : null;
+}
+
+const separatorOf = (field: ListingDraftField): string =>
+  field === "keywordField" ? "," : " ";
+
+const TRAILING_SEPARATORS = /[\s,]+$/u;
+const WORD_SEPARATORS = /[\s,]+/u;
+
+function missingWords(current: string, words: string): string[] {
+  const held = new Set(tokenize(current));
+  const missing = new Map<string, string>();
+  for (const word of words.split(WORD_SEPARATORS)) {
+    const tokens = tokenize(word);
+    const key = tokens.join(" ");
+    if (tokens.some((token) => !held.has(token)) && !missing.has(key)) {
+      missing.set(key, word);
+    }
+  }
+  return [...missing.values()];
+}
+
+const missingPhrase = (current: string, phrase: string): string[] =>
+  containsTerm(normalizeText(current), normalizeText(phrase)) ? [] : [phrase];
+
+export function appendedDraftText(
+  { field, words, wholePhrase }: DraftAddition,
+  current: string,
+): string {
+  const missing = wholePhrase
+    ? missingPhrase(current, words)
+    : missingWords(current, words);
+  if (missing.length === 0) return current;
+  const added = missing.join(separatorOf(field));
+  const kept =
+    field === "keywordField"
+      ? current.replace(TRAILING_SEPARATORS, "")
+      : current.trimEnd();
+  return kept.length === 0 ? added : `${kept}${separatorOf(field)}${added}`;
+}
+
+export function appendListingDraftField(
+  appId: string,
+  scope: string,
+  addition: DraftAddition,
+  live: ListingDraftValues,
+): void {
+  const stored = parseListingDraft(
+    readStoredPreference(listingDraftKey(appId, scope)),
+  );
+  writeListingDraftField(
+    appId,
+    scope,
+    addition.field,
+    appendedDraftText(
+      addition,
+      stored?.[addition.field] ?? live[addition.field] ?? "",
+    ),
   );
 }
 

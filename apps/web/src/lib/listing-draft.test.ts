@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CoveragePreviewKeyword } from "@asobeast/shared";
 import {
   adoptHomeDraft,
+  appendListingDraftField,
+  appendedDraftText,
   changedFields,
   consoleCopy,
+  draftAdditionOf,
   draftFieldsOf,
   draftRequest,
   draftScopeOf,
@@ -11,6 +14,7 @@ import {
   draftValues,
   fieldCount,
   isListingDraftField,
+  type ListingDraftField,
   listingDraftKey,
   liveDraftValues,
   marketNote,
@@ -565,5 +569,161 @@ describe("draftView", () => {
 
   it("opens nothing for a localization no market captures", () => {
     expect(draftView({ country: "us" }, "es-MX", markets)).toBeNull();
+  });
+});
+
+describe("draftAdditionOf", () => {
+  it("takes a field the store has and its words", () => {
+    expect(
+      draftAdditionOf("GOOGLE_PLAY", "description", "photo editor"),
+    ).toEqual({
+      field: "description",
+      words: "photo editor",
+      wholePhrase: true,
+    });
+  });
+
+  it("adds the words one by one on the App Store", () => {
+    expect(draftAdditionOf("APP_STORE", "subtitle", "quiz game")).toEqual({
+      field: "subtitle",
+      words: "quiz game",
+      wholePhrase: false,
+    });
+  });
+
+  it("ignores a field the store does not have", () => {
+    expect(
+      draftAdditionOf("GOOGLE_PLAY", "subtitle", "photo editor"),
+    ).toBeNull();
+  });
+
+  it("ignores an unknown field", () => {
+    expect(draftAdditionOf("APP_STORE", "summary", "photo editor")).toBeNull();
+  });
+
+  it("ignores empty words", () => {
+    expect(draftAdditionOf("APP_STORE", "subtitle", "  ")).toBeNull();
+    expect(draftAdditionOf("APP_STORE", "subtitle", null)).toBeNull();
+  });
+});
+
+describe("appendedDraftText", () => {
+  const appended = (field: ListingDraftField, current: string, words: string) =>
+    appendedDraftText({ field, words, wholePhrase: false }, current);
+  const appendedPhrase = (current: string, words: string) =>
+    appendedDraftText(
+      { field: "description", words, wholePhrase: true },
+      current,
+    );
+
+  it("adds words after a space", () => {
+    expect(appended("subtitle", "Map Quiz", "game")).toBe("Map Quiz game");
+  });
+
+  it("adds a keyword field phrase after a comma", () => {
+    expect(appended("keywordField", "atlas,travel", "game")).toBe(
+      "atlas,travel,game",
+    );
+  });
+
+  it("starts an empty field with the words alone", () => {
+    expect(appended("keywordField", "", "game")).toBe("game");
+  });
+
+  it("adds no second separator after one the draft ends with", () => {
+    expect(appended("keywordField", "atlas,travel, ", "game")).toBe(
+      "atlas,travel,game",
+    );
+    expect(appended("subtitle", "Map Quiz  ", "game")).toBe("Map Quiz game");
+    expect(appended("subtitle", " ", "game")).toBe("game");
+  });
+
+  it("keeps a field that already holds every advised word", () => {
+    expect(appended("keywordField", "atlas,Game,travel", "game")).toBe(
+      "atlas,Game,travel",
+    );
+    expect(appended("subtitle", "Map Quiz game", "quiz game")).toBe(
+      "Map Quiz game",
+    );
+    expect(appended("subtitle", "Map Quiz games", "game")).toBe(
+      "Map Quiz games game",
+    );
+  });
+
+  it("adds only the advised words the field does not hold yet", () => {
+    expect(appended("subtitle", "Map Quiz", "quiz game")).toBe("Map Quiz game");
+    expect(appended("keywordField", "atlas,quiz", "quiz,game,game")).toBe(
+      "atlas,quiz,game",
+    );
+  });
+
+  it("reads a word beside punctuation as held", () => {
+    expect(appended("subtitle", "Map Quiz game!", "game")).toBe(
+      "Map Quiz game!",
+    );
+    expect(appended("keywordField", "atlas,(quiz)", "Quiz,game")).toBe(
+      "atlas,(quiz),game",
+    );
+  });
+
+  it("adds a whole phrase when the field lacks it in one piece", () => {
+    expect(appendedPhrase("A photo tool.", "photo editor")).toBe(
+      "A photo tool. photo editor",
+    );
+  });
+
+  it("keeps a field that already holds the whole phrase", () => {
+    expect(appendedPhrase("A Photo-Editor, fast.", "photo editor")).toBe(
+      "A Photo-Editor, fast.",
+    );
+  });
+});
+
+describe("appendListingDraftField", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubStorage(initial: Record<string, string>) {
+    const store = new Map(Object.entries(initial));
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => store.set(key, value),
+      },
+    });
+    return store;
+  }
+
+  it("appends to the stored draft of the field", () => {
+    const store = stubStorage({
+      "asobeast.listingDraft.app-1.en-US": '{"v":1,"subtitle":"Map Quiz"}',
+    });
+
+    appendListingDraftField(
+      "app-1",
+      "en-US",
+      { field: "subtitle", words: "game", wholePhrase: false },
+      { subtitle: "Live subtitle" },
+    );
+
+    expect(
+      parseListingDraft(store.get("asobeast.listingDraft.app-1.en-US") ?? null),
+    ).toEqual({ subtitle: "Map Quiz game" });
+  });
+
+  it("appends to the live text when the field has no draft", () => {
+    const store = stubStorage({});
+
+    appendListingDraftField(
+      "app-1",
+      "us",
+      { field: "description", words: "photo editor", wholePhrase: true },
+      { description: "Edit every picture." },
+    );
+
+    expect(
+      parseListingDraft(store.get("asobeast.listingDraft.app-1.us") ?? null),
+    ).toEqual({ description: "Edit every picture. photo editor" });
   });
 });

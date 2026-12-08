@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 export type KeywordListTone = "down" | "up" | "plain";
 
-const TONE_TEXT: Record<KeywordListTone, string> = {
+export const TONE_TEXT: Record<KeywordListTone, string> = {
   down: "text-signal-down",
   up: "text-signal-up",
   plain: "text-foreground",

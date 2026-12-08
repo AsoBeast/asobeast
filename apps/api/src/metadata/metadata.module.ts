@@ -16,6 +16,6 @@ import { MetadataService } from './metadata.service';
     MetadataAssistantService,
     CoveragePreviewService,
   ],
-  exports: [MetadataService],
+  exports: [MetadataService, CoveragePreviewService],
 })
 export class MetadataModule {}

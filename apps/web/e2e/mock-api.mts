@@ -5043,6 +5043,11 @@ const routes: Route[] = [
                 store === "APP_STORE"
                   ? storedTargetSlots(id, body.localization ?? "en-US")
                   : [],
+              openActions: actionRows(req).filter(
+                (action) =>
+                  action.scope.appId === id &&
+                  (action.status === "OPEN" || action.status === "SNOOZED"),
+              ),
             },
           ),
         );

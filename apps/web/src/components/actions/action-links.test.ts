@@ -1,7 +1,16 @@
-import type { ActionRule } from "@asobeast/shared";
+import type {
+  ActionRule,
+  ActionStatus,
+  KeywordAddUncoveredEvidence,
+} from "@asobeast/shared";
 import { ACTION_RULES } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
-import { actionHref, actionSection } from "./action-links";
+import {
+  actionDetailHref,
+  actionHref,
+  actionSection,
+  workbenchDraftLink,
+} from "./action-links";
 import { actionItem } from "./action-test-item";
 
 const HREF: Record<ActionRule, string> = {
@@ -68,5 +77,132 @@ describe("actionSection", () => {
 
   it("falls back to the app for an unknown section", () => {
     expect(actionSection("/apps/app-1/setup")).toBe("the app");
+  });
+});
+
+describe("actionDetailHref", () => {
+  it("opens the action in its app's Action Center", () => {
+    expect(actionDetailHref("app-1", "act-1")).toBe(
+      "/apps/app-1/actions?action=act-1",
+    );
+  });
+});
+
+describe("workbenchDraftLink", () => {
+  const placed = (
+    placements: KeywordAddUncoveredEvidence["placements"],
+    advice: Partial<KeywordAddUncoveredEvidence> = {},
+    status: ActionStatus = "OPEN",
+  ) =>
+    actionItem({
+      status,
+      scope: { store: "GOOGLE_PLAY", country: "de" },
+      evidence: {
+        rule: "keyword.add_uncovered",
+        opportunity: 66,
+        traffic: 6,
+        difficulty: 4,
+        volume: 62,
+        relevance: 80,
+        latestPosition: null,
+        indexedFields: ["title", "shortDescription", "description"],
+        uncoveredFields: ["title", "shortDescription", "description"],
+        keywordFieldCharsFree: null,
+        scoreProvenance: null,
+        placements,
+        ...advice,
+      },
+    });
+
+  it("links a placement with room", () => {
+    expect(
+      workbenchDraftLink(
+        placed([
+          {
+            field: "description",
+            words: "photo & video",
+            needs: 14,
+            free: 2800,
+            room: true,
+          },
+        ]),
+      ),
+    ).toBe(
+      "/apps/app-1/metadata?market=de&mode=draft&draftField=description&draftAdd=photo+%26+video",
+    );
+  });
+
+  it("links the first placement with room", () => {
+    expect(
+      workbenchDraftLink(
+        placed([
+          { field: "title", words: "photo", needs: 6, free: 2, room: false },
+          {
+            field: "shortDescription",
+            words: "photo",
+            needs: 6,
+            free: 40,
+            room: true,
+          },
+        ]),
+      ),
+    ).toContain("draftField=shortDescription");
+  });
+
+  it("no link without room", () => {
+    expect(
+      workbenchDraftLink(
+        placed([
+          { field: "title", words: "photo", needs: 6, free: 2, room: false },
+        ]),
+      ),
+    ).toBeNull();
+  });
+
+  it("no link while the keyword is held", () => {
+    expect(
+      workbenchDraftLink(
+        placed(
+          [
+            {
+              field: "description",
+              words: "photo",
+              needs: 6,
+              free: 40,
+              room: true,
+            },
+          ],
+          { heldBy: "serp.hold_volatile" },
+        ),
+      ),
+    ).toBeNull();
+  });
+
+  const roomy = [
+    {
+      field: "description" as const,
+      words: "photo",
+      needs: 6,
+      free: 40,
+      room: true,
+    },
+  ];
+
+  it("links a snoozed action", () => {
+    expect(workbenchDraftLink(placed(roomy, {}, "SNOOZED"))).not.toBeNull();
+  });
+
+  it.each(["DONE", "DISMISSED", "RESOLVED"] as const)(
+    "no link for a %s action",
+    (status) => {
+      expect(workbenchDraftLink(placed(roomy, {}, status))).toBeNull();
+    },
+  );
+
+  it("no link for an action without placements", () => {
+    expect(workbenchDraftLink(placed(undefined))).toBeNull();
+    expect(
+      workbenchDraftLink(actionItem({ rule: "keyword.prune", evidence: null })),
+    ).toBeNull();
   });
 });
