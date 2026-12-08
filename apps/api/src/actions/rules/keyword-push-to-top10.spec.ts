@@ -208,6 +208,14 @@ describe('keyword.push_to_top10', () => {
     ).toEqual([]);
   });
 
+  it('stays silent for a keyword no field covers while a subtitle was not read', () => {
+    expect(
+      detect([
+        app({ coverage: [{ ...coverage('kw_1', []), uncovered: false }] }),
+      ]),
+    ).toEqual([]);
+  });
+
   it('asks a Play app to use its title or short description', () => {
     const [detection] = detect([
       app({

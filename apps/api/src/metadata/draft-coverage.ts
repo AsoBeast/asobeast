@@ -174,7 +174,8 @@ export function draftMarkets(
 
 const verdictOf = (coverage: KeywordCoverage): CoverageVerdict => ({
   fields: coverage.fields,
-  covered: !coverage.uncovered,
+  covered:
+    coverage.wordsSplit || coverage.fields.some((field) => field.covered),
   wordsSplit: coverage.wordsSplit,
 });
 

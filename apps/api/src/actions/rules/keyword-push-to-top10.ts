@@ -88,7 +88,9 @@ function weaklyCovered(
     .filter((field) => field.covered)
     .map((field) => field.field);
   const strong = PUSH_STRONG_FIELDS[store];
-  return covered.some((field) => strong.includes(field)) ? null : covered;
+  return covered.length === 0 || covered.some((field) => strong.includes(field))
+    ? null
+    : covered;
 }
 
 function candidate(

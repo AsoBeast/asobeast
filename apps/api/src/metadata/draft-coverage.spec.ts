@@ -417,6 +417,25 @@ describe('previewKeywords', () => {
     expect(row.change).toBe('lost');
   });
 
+  it('never reads a subtitle it could not read as covering a keyword', () => {
+    const unread = sources([
+      ['us', texts({ title: 'Focus Timer', subtitleUnread: true })],
+    ]);
+
+    const [row] = previewKeywords(
+      appStore,
+      [keyword('stress relief')],
+      unread,
+      withDraft(unread, appStore, target, { subtitle: 'Daily goals' }),
+    );
+
+    expect(row).toMatchObject({
+      change: 'missing',
+      live: { covered: false, wordsSplit: false },
+      draft: { covered: false, wordsSplit: false },
+    });
+  });
+
   it('counts words split across the draft fields as covered', () => {
     const habit = sources([['us', texts({ title: 'Habit' })]]);
 
