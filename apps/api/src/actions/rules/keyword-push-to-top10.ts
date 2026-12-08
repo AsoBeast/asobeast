@@ -223,6 +223,7 @@ function detectForApp(
     (country) =>
       plans.get(marketKey(app.id, country)) ??
       openPlan(markets.get(country)?.fields ?? []),
+    app.declinedKeywordFingerprints,
   ).detections;
 }
 

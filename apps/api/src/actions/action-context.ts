@@ -119,6 +119,7 @@ export interface ActionContextApp {
   marketMetadata: ActionMarketMetadata[];
   heldLintFingerprints: ReadonlySet<string>;
   heldCappedFingerprints: ReadonlySet<string>;
+  declinedKeywordFingerprints: ReadonlySet<string>;
   audit: ActionAuditSnapshot | null;
   changeEvents: ActionChangeEvent[];
   visibilityByCountry: Map<string, ActionVisibilityPoint[]>;
@@ -464,6 +465,7 @@ export class ActionContextLoader {
             homeKeywordIds: homeIds.get(app.id) ?? new Set(),
             heldLint: held.lint.get(app.id) ?? new Set(),
             heldCapped: held.capped.get(app.id) ?? new Set(),
+            declined: held.declined.get(app.id) ?? new Set(),
           },
           serpByKeyword,
           volatility,
@@ -546,6 +548,7 @@ export class ActionContextLoader {
       homeKeywordIds: ReadonlySet<string>;
       heldLint: ReadonlySet<string>;
       heldCapped: ReadonlySet<string>;
+      declined: ReadonlySet<string>;
     },
     serpByKeyword: Map<
       string,
@@ -625,6 +628,7 @@ export class ActionContextLoader {
       marketMetadata: metadata.markets,
       heldLintFingerprints: rows.heldLint,
       heldCappedFingerprints: rows.heldCapped,
+      declinedKeywordFingerprints: rows.declined,
       audit: toAuditSnapshot(rows.audit),
       changeEvents: rows.changes
         .filter((row) => isChangeField(row.field))

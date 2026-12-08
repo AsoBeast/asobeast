@@ -5,6 +5,7 @@ import type {
   PlacementBlock,
 } from '@asobeast/shared';
 import type { KeywordPlacement } from '../../metadata/keyword-placements';
+import { actionFingerprint } from '../action-fingerprint';
 import { scoreImpact } from '../action-impact';
 import type { DetectedAction } from '../action-rule';
 import {
@@ -96,12 +97,16 @@ const plannedKeyword = (detection: DetectedAction): PlannedKeyword[] => {
 export function planDetections(
   detections: readonly DetectedAction[],
   startFor: (country: string) => MarketPlan,
+  declined: ReadonlySet<string>,
 ): PlannedDetections {
+  const plannable = detections.filter(
+    (detection) => !declined.has(actionFingerprint(detection)),
+  );
   const planned = new Map<string, ActionPlacement[]>();
   const left = new Map<string, MarketPlan>();
-  for (const country of new Set(detections.map((entry) => entry.country))) {
+  for (const country of new Set(plannable.map((entry) => entry.country))) {
     const plan = planPlacements(
-      detections
+      plannable
         .filter((detection) => detection.country === country)
         .flatMap(plannedKeyword),
       startFor(country),

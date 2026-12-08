@@ -733,6 +733,47 @@ describe('ActionContextLoader', () => {
         'fp_theme',
       ]);
     });
+
+    it('carries the fingerprints of the dismissed keyword actions of each app', async () => {
+      const prisma = buildPrisma({
+        heldActions: [
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_add',
+            rule: 'keyword.add_uncovered',
+            status: 'DISMISSED',
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_push',
+            rule: 'keyword.push_to_top10',
+            status: 'DISMISSED',
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_open',
+            rule: 'keyword.add_uncovered',
+            status: 'OPEN',
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_prune',
+            rule: 'keyword.prune',
+            status: 'DISMISSED',
+          },
+        ],
+      });
+
+      const context = await marketLoader(
+        (_appId, country) => Promise.resolve(titleAudit(country)),
+        prisma,
+      ).load(budget, NOW);
+
+      expect([...context.apps[0].declinedKeywordFingerprints].sort()).toEqual([
+        'fp_add',
+        'fp_push',
+      ]);
+    });
   });
 
   it('builds a per-market visibility series from the stored rankings', async () => {
