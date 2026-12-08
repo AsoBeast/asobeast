@@ -8,6 +8,7 @@ import type { CheerioAPI } from 'cheerio';
 interface ListingDocument {
   document: CheerioAPI;
   subtitle?: string;
+  subtitleForeign?: boolean;
 }
 
 const canonicalSubtag = (subtag: string): string =>
@@ -37,5 +38,5 @@ export function withoutForeignSubtitle<T extends ListingDocument>(
     served === null ||
     served === localization
     ? listing
-    : { ...listing, subtitle: undefined };
+    : { ...listing, subtitle: undefined, subtitleForeign: true };
 }

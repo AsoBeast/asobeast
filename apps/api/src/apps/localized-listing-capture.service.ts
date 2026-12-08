@@ -19,6 +19,7 @@ import { extractRawFacts } from '../store-providers/raw-facts';
 import { storeDeadlineEndsAt } from '../store-providers/store-deadline';
 import { NormalizedApp } from '../store-providers/types';
 import { snapshotIcon, toSnapshotData } from './apps.mapper';
+import { borrowSubtitle } from './borrowed-subtitle';
 import { toChangeSnapshot } from './change-snapshot';
 import { withKnownSubtitle } from './known-subtitle';
 import { settledBaseline } from './unread-subtitle';
@@ -73,6 +74,7 @@ export interface CapturePlan {
 interface LocalizationRead {
   localization: AppStoreLocalization;
   listing: NormalizedApp;
+  evidence: NormalizedApp;
   previous: AppSnapshot | null;
   echoed: boolean;
 }
@@ -139,7 +141,11 @@ export class LocalizedListingCapture {
     const pages = firstPagesToStore(
       [
         ...(plan?.stored ?? []).map((page) => ({ ...page, stored: true })),
-        ...reads.map((read) => ({ ...read, stored: read.previous !== null })),
+        ...reads.map((read) => ({
+          localization: read.localization,
+          listing: read.evidence,
+          stored: read.previous !== null,
+        })),
       ],
       fallback,
       extractRawFacts(app.store, fallback.raw).languages,
@@ -159,7 +165,7 @@ export class LocalizedListingCapture {
     }
     return {
       changes,
-      listings: reads.map((read) => read.listing),
+      listings: reads.map((read) => read.evidence),
       probes: reads.map(({ localization, echoed }) => ({
         localization,
         echoed,
@@ -259,8 +265,13 @@ export class LocalizedListingCapture {
     localization: AppStoreLocalization,
     fallback: ComparableListing,
   ): Promise<LocalizationRead> {
-    const listing = await this.egress.through(app.store, market, () =>
+    const fetched = await this.egress.through(app.store, market, () =>
       this.registry.get(app.store).getApp(app.storeAppId, market, localization),
+    );
+    const { listing, evidence } = await borrowSubtitle(
+      this.prisma,
+      { app, market, localization },
+      fetched,
     );
     const previous = await this.prisma.appSnapshot.findFirst({
       where: { appId: app.id, ...listingIn(app.country, market, localization) },
@@ -272,8 +283,9 @@ export class LocalizedListingCapture {
     return {
       localization,
       listing,
+      evidence,
       previous,
-      echoed: echoesDefaultPage(app.store, fallback, listing),
+      echoed: echoesDefaultPage(app.store, fallback, evidence),
     };
   }
 

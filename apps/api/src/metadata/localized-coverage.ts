@@ -5,6 +5,7 @@ import { coversKeyword } from '../keywords/keyword-coverage';
 export interface Surface {
   field: MetadataField;
   value: string;
+  unread?: boolean;
 }
 
 export interface LocalizedSurfaces {

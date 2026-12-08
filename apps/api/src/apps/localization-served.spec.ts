@@ -111,6 +111,21 @@ describe('servesLocalization', () => {
     ).toBe(true);
   });
 
+  it('leaves out the subtitle of a default page that answered in another localization', () => {
+    expect(
+      servesLocalization(
+        Store.APP_STORE,
+        {
+          ...english,
+          subtitle: null,
+          subtitleUnavailable: false,
+          subtitleForeign: true,
+        },
+        { ...english, subtitle: 'Mapa Świata' },
+      ),
+    ).toBe(false);
+  });
+
   it('does not serve a localization that only shows its category where the default has a subtitle', () => {
     const hindi = {
       title: 'Hindi Dictionary | हिंदी कोश',

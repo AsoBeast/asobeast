@@ -166,6 +166,56 @@ describe('judgeKeywordCoverage', () => {
     expect(coverage.uncovered).toBe(false);
   });
 
+  it('never reads a keyword as uncovered while a subtitle that could hold it is unknown', () => {
+    const coverage = judgeKeywordCoverage(
+      appStore,
+      { text: 'stress relief', country: 'au' },
+      sources(
+        [['au', texts({ title: 'Headspace', subtitle: 'Balance, Breathe' })]],
+        [
+          [
+            'au',
+            [
+              {
+                localization: 'en-GB',
+                texts: texts({ title: 'Headspace', subtitleUnread: true }),
+              },
+            ],
+          ],
+        ],
+      ),
+    );
+
+    expect(coverage.fields).toContainEqual({
+      field: 'subtitle',
+      covered: false,
+    });
+    expect(coverage.uncovered).toBe(false);
+  });
+
+  it('still reads a keyword as uncovered when every subtitle was read', () => {
+    const coverage = judgeKeywordCoverage(
+      appStore,
+      { text: 'stress relief', country: 'au' },
+      sources(
+        [['au', texts({ title: 'Headspace', subtitle: 'Balance, Breathe' })]],
+        [
+          [
+            'au',
+            [
+              {
+                localization: 'en-GB',
+                texts: texts({ title: 'Headspace', subtitleUnread: false }),
+              },
+            ],
+          ],
+        ],
+      ),
+    );
+
+    expect(coverage.uncovered).toBe(true);
+  });
+
   it('answers uncovered exactly when no field covers the keyword', () => {
     const coverage = judgeKeywordCoverage(
       appStore,

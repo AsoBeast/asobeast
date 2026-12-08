@@ -32,10 +32,16 @@ const PLAY: NormalizedApp = {
 };
 
 describe('toSnapshotData', () => {
-  it('marks the subtitle unread when the product page did not answer', () => {
+  it.each([
+    ['the product page did not answer', { subtitleUnavailable: true }],
+    [
+      'the product page answered in another localization',
+      { subtitleForeign: true },
+    ],
+  ])('marks the subtitle unread when %s', (_case, listing) => {
     expect(
-      toSnapshotData('app_1', { ...NORMALIZED, subtitleUnavailable: true }).raw,
-    ).toEqual({ icon: 'https://cdn.test/icon.png', subtitleUnread: true });
+      toSnapshotData('app_1', { ...NORMALIZED, ...listing }),
+    ).toMatchObject({ subtitleUnread: true, raw: NORMALIZED.raw });
   });
 
   it.each([
@@ -46,19 +52,9 @@ describe('toSnapshotData', () => {
       { subtitleUnavailable: true, subtitle: 'Daily routines' },
     ],
   ])('marks nothing when %s', (_case, listing) => {
-    expect(toSnapshotData('app_1', { ...NORMALIZED, ...listing }).raw).toEqual(
-      NORMALIZED.raw,
-    );
-  });
-
-  it('leaves a raw payload that is not an object as it is', () => {
     expect(
-      toSnapshotData('app_1', {
-        ...NORMALIZED,
-        raw: 'unparsed',
-        subtitleUnavailable: true,
-      }).raw,
-    ).toBe('unparsed');
+      toSnapshotData('app_1', { ...NORMALIZED, ...listing }),
+    ).toMatchObject({ subtitleUnread: false, raw: NORMALIZED.raw });
   });
 
   it('stores no market for the home listing', () => {

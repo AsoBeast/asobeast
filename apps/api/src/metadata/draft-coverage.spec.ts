@@ -92,6 +92,23 @@ describe('withDraft on the App Store', () => {
     expect(draft.listings).not.toBe(live.listings);
   });
 
+  it('reads a drafted subtitle as known where the live one was never read', () => {
+    const live = sources([
+      ['us', texts({ title: 'Focus Timer', subtitleUnread: true })],
+    ]);
+
+    const drafted = (subtitle?: string) =>
+      withDraft(
+        live,
+        appStore,
+        { store: Store.APP_STORE, localization: 'en-US' },
+        { title: 'Habit Tracker', ...(subtitle ? { subtitle } : {}) },
+      ).listings.get('us')?.subtitleUnread;
+
+    expect(drafted('Daily goals')).toBe(false);
+    expect(drafted()).toBe(true);
+  });
+
   it('replaces the default listing with a draft of the native home tag', () => {
     const live = sources([['pl', texts({ title: 'Dzienniczek Ucznia' })]]);
 

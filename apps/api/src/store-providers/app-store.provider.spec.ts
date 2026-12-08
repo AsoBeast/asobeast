@@ -1288,6 +1288,7 @@ describe('AppStoreProvider localized listings', () => {
     expect(result.title).toBe('Photo Diary');
     expect(result.subtitle).toBeUndefined();
     expect(result.subtitleUnavailable).toBe(false);
+    expect(result.subtitleForeign).toBe(true);
   });
 
   it('asks the page for traditional chinese in the form it answers in', async () => {
@@ -1322,6 +1323,7 @@ describe('AppStoreProvider localized listings', () => {
 
     expect(result.subtitle).toBeUndefined();
     expect(result.subtitleUnavailable).toBe(false);
+    expect(result.subtitleForeign).toBe(true);
   });
 
   it('reads the subtitle of a page that answers in a regional form of the localization', async () => {
@@ -1350,6 +1352,7 @@ describe('AppStoreProvider localized listings', () => {
     const result = await provider.getApp('1', 'au');
 
     expect(result.subtitle).toBe('Daily Journal & Memories');
+    expect(result.subtitleForeign).toBeUndefined();
   });
 
   it('reads no subtitle when a localized page renders the localized primary category', async () => {

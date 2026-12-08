@@ -342,6 +342,7 @@ model AppSnapshot {
   localization    String?
   title           String
   subtitle        String?
+  subtitleUnread  Boolean              @default(false)
   summary         String?
   description     String
   ratingAvg       Float?

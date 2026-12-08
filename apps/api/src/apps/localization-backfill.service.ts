@@ -11,7 +11,6 @@ import {
   LocalizedListingCapture,
   StoredPage,
 } from './localized-listing-capture.service';
-import { subtitleWasUnread } from './unread-subtitle';
 
 const LISTED_APP = {
   id: true,
@@ -47,7 +46,7 @@ export class LocalizationBackfill {
     if (!defaultListing) return;
     const fallback = {
       ...defaultListing,
-      subtitleUnavailable: subtitleWasUnread(defaultListing.raw),
+      subtitleUnavailable: defaultListing.subtitleUnread,
     };
 
     const planned = await this.capture.plannedReads(app, country, fallback);

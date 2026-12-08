@@ -45,9 +45,10 @@ describe('the localization a product page answered in', () => {
   );
 
   it('drops the subtitle of a page that answered in another localization', () => {
-    expect(withoutForeignSubtitle(pageIn('en-AU'), 'en-GB').subtitle).toBe(
-      undefined,
-    );
+    expect(withoutForeignSubtitle(pageIn('en-AU'), 'en-GB')).toMatchObject({
+      subtitle: undefined,
+      subtitleForeign: true,
+    });
   });
 
   it('keeps the subtitle of a page that answered in the localization asked for', () => {

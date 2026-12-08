@@ -72,6 +72,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "A restart no longer skips the day's rank checks",
         text: "When your server was off or restarting at the time the daily checks are due, AsoBeast now runs them as soon as it is back the same day, and never twice in one day. Schedules lost with the job queue's data come back by themselves within minutes. A day the server was off from start to end still has no checks, because a past search result cannot be read again.",
       },
+      {
+        kind: "fixed",
+        title: "English (U.K.) subtitles in Australia and New Zealand",
+        text: "The App Store shows its English (Australia) page in Australia and New Zealand when asked for English (U.K.), so the U.K. listing there held the Australian subtitle. It now takes the subtitle of your U.K. listing, read since the day before, and where there is none the subtitle stays unknown, so a keyword it could hold is not called uncovered. The Traditional Chinese listing in the United States now reads its own subtitle too.",
+      },
     ],
   },
   {

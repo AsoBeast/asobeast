@@ -41,6 +41,7 @@ export function listingSurfaces(
   const subtitle = {
     field: 'subtitle' as const,
     value: listing?.subtitle ?? '',
+    ...(listing?.subtitleUnread === true ? { unread: true } : {}),
   };
   return keywordField === null
     ? [title, subtitle]
