@@ -107,7 +107,10 @@ function ActionGroup({
       <ul aria-labelledby={headingId} className="flex list-none flex-col p-0">
         {actions.map((action, index) => (
           <ActionRow
-            key={`${action.rule}:${action.country}:${action.keyword ?? action.field ?? index}`}
+            key={
+              action.actionId ??
+              `${action.rule}:${action.country}:${action.keyword ?? action.field ?? ""}:${index}`
+            }
             appId={appId}
             action={action}
             showCountry={showCountry}
