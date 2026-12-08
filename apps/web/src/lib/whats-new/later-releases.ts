@@ -50,7 +50,17 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "Days without a daily run say so",
-        text: "On the rankings page, in the keyword charts and in a keyword's position history, the tooltip of a day on which your server did not run its daily checks now says No daily run that day. A day the checks ran and a keyword still has no position only says Not checked, so you can tell time the server was off from a check that failed. Days from before this update are not marked.",
+        text: "On the rankings page, in the keyword charts, in a keyword's position history, on an app's visibility chart and on the portfolio charts, the tooltip of a day on which your server did not run its daily checks now says No daily run that day. A day the checks ran and a keyword still has no position only says Not checked, so you can tell time the server was off from a check that failed. Days from before this update are not marked.",
+      },
+      {
+        kind: "improved",
+        title: "Rank alerts after a quiet day name the earlier check",
+        text: "After a day without checks, a rank alert now says which earlier day it compares with, so a drop over two days does not read like a drop overnight.",
+      },
+      {
+        kind: "improved",
+        title: "No second search after a late run",
+        text: "When a late daily run finishes its checks after midnight, the next run no longer searches those keywords again that day, which leaves more room for everything else.",
       },
       {
         kind: "improved",
