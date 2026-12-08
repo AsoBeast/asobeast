@@ -73,6 +73,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "A keyword action now names the field and the words to add, and only fields where the keyword fits without a store policy or repeat problem. A keyword waits instead of getting advice while its rankings settle.",
       },
       {
+        kind: "new",
+        title: "Preview before you publish",
+        text: "The metadata workbench now shows which actions a draft resolves or opens, and a keyword action opens the workbench with its words already drafted.",
+      },
+      {
         kind: "fixed",
         title: "A restart no longer skips the day's rank checks",
         text: "When your server was off or restarting at the time the daily checks are due, AsoBeast now runs them as soon as it is back the same day, and never twice in one day. Schedules lost with the job queue's data come back by themselves within minutes. A day the server was off from start to end still has no checks, because a past search result cannot be read again.",
