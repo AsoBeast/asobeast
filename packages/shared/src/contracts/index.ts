@@ -28,6 +28,7 @@ export * from './change-impact';
 export * from './store-connect';
 export * from './store-funnel';
 export * from './funnel-spikes';
+export * from './peer-comparison';
 export * from './spider';
 export * from './reviews';
 export * from './listing-alerts';
