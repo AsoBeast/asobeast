@@ -620,6 +620,18 @@ describe("appendedDraftText", () => {
     );
     expect(appendedDraftText("subtitle", " ", "game")).toBe("game");
   });
+
+  it("keeps a field that already holds every advised word", () => {
+    expect(appendedDraftText("keywordField", "atlas,Game,travel", "game")).toBe(
+      "atlas,Game,travel",
+    );
+    expect(appendedDraftText("subtitle", "Map Quiz game", "quiz game")).toBe(
+      "Map Quiz game",
+    );
+    expect(appendedDraftText("subtitle", "Map Quiz games", "game")).toBe(
+      "Map Quiz games game",
+    );
+  });
 });
 
 describe("appendListingDraftField", () => {

@@ -187,12 +187,25 @@ const separatorOf = (field: ListingDraftField): string =>
   field === "keywordField" ? "," : " ";
 
 const TRAILING_SEPARATORS = /[\s,]+$/u;
+const WORD_SEPARATORS = /[\s,]+/u;
+
+const wordsOf = (text: string): string[] =>
+  text
+    .toLowerCase()
+    .split(WORD_SEPARATORS)
+    .filter((word) => word !== "");
+
+const holdsEvery = (current: string, words: string): boolean => {
+  const held = new Set(wordsOf(current));
+  return wordsOf(words).every((word) => held.has(word));
+};
 
 export function appendedDraftText(
   field: ListingDraftField,
   current: string,
   words: string,
 ): string {
+  if (holdsEvery(current, words)) return current;
   const kept =
     field === "keywordField"
       ? current.replace(TRAILING_SEPARATORS, "")
