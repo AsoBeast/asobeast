@@ -85,9 +85,9 @@ export function ListingDraftEditor({
     [store, market, localization, country, defaultLocalization],
   );
   const live = useMemo(() => liveDraftValues(audit), [audit]);
-  useDraftAddition(id, scopeKey(scope), store, live);
-  const draft = useListingDraft(id, scopeKey(scope), live);
   const field = useDraftKeywordField(id, scope);
+  useDraftAddition(id, scope, live, field);
+  const draft = useListingDraft(id, scopeKey(scope), live);
   const values = useMemo(
     () =>
       field.managed

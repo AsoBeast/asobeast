@@ -711,6 +711,38 @@ test.describe("the keyword field hand off", () => {
     ).toBeVisible();
   });
 
+  test("appends the words a link names to the keyword field", async ({
+    page,
+  }) => {
+    await page.goto(`${DRAFT_PAGE}&draftField=keywordField&draftAdd=habit`);
+
+    await expect(page).not.toHaveURL(/draftAdd/);
+    await expect(field(page, "Keyword field")).toHaveValue(
+      "study timer,deep work,habit",
+    );
+  });
+
+  test("appends nothing to a keyword field App Store Connect manages", async ({
+    page,
+  }) => {
+    await seedLocalizations(page.request, APP_DRAFT_LOCALES_ID, {
+      fields: { "en-US": ["timer", "focus"] },
+      storeImport: "following",
+    });
+    await page.goto(`${DRAFT_PAGE}&draftField=keywordField&draftAdd=habit`);
+
+    await expect(page).not.toHaveURL(/draftAdd/);
+    await expect(field(page, "Keyword field")).toHaveValue(
+      "study timer,deep work",
+    );
+    expect(
+      await page.evaluate(
+        (key) => window.localStorage.getItem(key),
+        `asobeast.listingDraft.${APP_DRAFT_LOCALES_ID}.en-US`,
+      ),
+    ).toBeNull();
+  });
+
   test("keeps the drafted field read only until it is known who manages it", async ({
     page,
   }) => {
