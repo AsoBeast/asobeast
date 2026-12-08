@@ -22,6 +22,16 @@ That single rule shapes the whole page. Take the backup first, because after the
   <Step title="Take a verified backup">
     A backup is not proven until it restores. Create the archive and confirm PostgreSQL can read its table of contents before you continue. See [Back up PostgreSQL](/operations/backups).
   </Step>
+  <Step title="Turn on the Redis append only file">
+    Releases before 2.2.0 start Redis without an append only file. On an upgrade from one of them, switch it on while Redis runs, so it keeps its queue when the new command starts it:
+
+    ```bash
+    docker compose exec redis redis-cli CONFIG SET appendonly yes
+    docker compose exec redis redis-cli INFO persistence
+    ```
+
+    Repeat the second command until it shows `aof_rewrite_in_progress:0` and `aof_last_bgrewrite_status:ok`. Without this step Redis starts empty after the upgrade. The schedules and a due run come back within minutes, but if the day's run is still working, the rest of that day's checks are not run. Upgrading outside the daily run window avoids that too.
+  </Step>
 </Steps>
 
 ## Upgrade

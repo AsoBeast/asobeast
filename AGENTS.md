@@ -56,7 +56,7 @@ This file holds what applies everywhere. The detailed rules live in `.claude/rul
 10. Both MCP surfaces need a token; read tools are `GET`; write tools live only in `MCP_WRITE_TOOLS` and list only for a write scoped token.
 11. The admin surfaces carry their own gate and answer `404`; the platform operator is `isPlatformOperator`, never `role === 'owner'`.
 12. The Action Center is deterministic; a fingerprint excludes every volatile magnitude, and AI only summarizes an existing action.
-13. A request never waits on Redis through a BullMQ connection; it goes through `FailFastRedis`, and boot and shutdown never wait on Redis.
+13. A request never waits on Redis through a BullMQ connection; it goes through `FailFastRedis`, and boot and shutdown never wait on Redis. A daily run is claimed once per UTC day in `DailyRun`.
 14. Every AI call goes through `AiGateway` and spends the monthly allowance; a spent allowance answers `429`, never `402`.
 15. A keyword import is validated by the server and only adds or resumes keywords.
 16. Screenshot captions are read on the host, never by OpenAI or a downloaded language pack, and are never an indexed field.
@@ -201,9 +201,10 @@ Decompose by responsibility, not by syntactic kind: the target is fewer concepts
 - No chart fetched outside `ChartCaptureService.captureToday`, and no `CategoryRank` written from a provider call.
 - No console credential read outside `StoreConnectionService.openAppStore` and `openPlay`, no store report request outside the `store-connect` queue, and no estimate where Apple or Google report nothing.
 - No review reply written outside `ReviewRepliesService` and `ReviewReplyAssistant`, no review translation written outside `ReviewTranslator`, no review reply posted outside `ReviewReplyPoster` or without a person's click, and no AI draft or translation that bypasses `AiGateway`.
-- No `app.delisted`, `app.unlisted_market`, `rating.dropped` or `review.spike` alert dispatched through `AlertsDispatcher` or written outside `AlertOutbox.record` in the transaction of its fact, and no instant enqueue of one outside `InstantAlertRelay`.
+- No `app.delisted`, `app.unlisted_market`, `rating.dropped`, `review.spike` or `funnel.*` alert dispatched through `AlertsDispatcher` or written outside `AlertOutbox.record` in the transaction of its fact, and no instant enqueue of one outside `InstantAlertRelay`.
 - No trial stamped on a workspace outside the Stripe projection, no trial offered outside `TrialOffers`, no read of `TrialClaim` outside `CrossTenantAccess`.
 - No sentence on the billing wall, the trial bar, the trust row or the FAQ outside `lib/plan-choice.ts`, `lib/order-summary.ts`, `lib/paywall-faq.ts` and `planRenewalTerms` in `@asobeast/shared`; no claim on the wall the documentation does not make; no Checkout Elements and no `payment_method_types` on a session while the instance sells through Managed Payments.
 - No route, MCP tool or web read of `StoreIndexDay` before thresholds are set, and no store search change without a `SEARCH_REVISION` bump.
 - No API prose localized from `Accept-Language` or for a token request, and no locale literal outside a message catalog or the locale module (`packages/shared/src/locale.ts`).
+- No sentence assembled from worded fragments once it lives in a catalog, and no `#`, `number`, `date` or `time` in a catalog message.
 - No comments inside code. DRY, KISS, clean code.

@@ -34,7 +34,14 @@ const buildConfig = (days: Days): ConfigService<Env, true> => {
 
 const buildPrisma = () => ({
   keywordRanking: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
+  dailyRun: {
+    findFirst: jest.fn().mockResolvedValue(null),
+    deleteMany: jest.fn().mockResolvedValue({ count: 21 }),
+  },
   serpEntry: { deleteMany: jest.fn().mockResolvedValue({ count: 2 }) },
+  playShortDescription: {
+    deleteMany: jest.fn().mockResolvedValue({ count: 20 }),
+  },
   shelfEntry: { deleteMany: jest.fn().mockResolvedValue({ count: 19 }) },
   shelfRead: { deleteMany: jest.fn().mockResolvedValue({ count: 4 }) },
   categoryRank: { deleteMany: jest.fn().mockResolvedValue({ count: 3 }) },
@@ -100,6 +107,108 @@ describe('RetentionService', () => {
     ];
     expect(where.date.lt).toEqual(new Date('2026-07-03T00:00:00.000Z'));
     jest.useRealTimers();
+  });
+
+  it('prunes daily runs with the rankings window', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-07-13T09:30:00.000Z'));
+    const prisma = buildPrisma();
+    const service = new RetentionService(
+      buildConfig({ RETENTION_RANKINGS_DAYS: 10 }),
+      prisma as unknown as PrismaService,
+      crossTenant,
+    );
+
+    const deleted = await service.prune();
+
+    expect(prisma.dailyRun.deleteMany).toHaveBeenCalledWith({
+      where: { date: { lt: new Date('2026-07-03T00:00:00.000Z') } },
+    });
+    expect(deleted.dailyRun).toBe(21);
+    jest.useRealTimers();
+  });
+
+  it('keeps the newest finished daily run past the window, so health still sees it', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-07-13T09:30:00.000Z'));
+    const prisma = buildPrisma();
+    prisma.dailyRun.findFirst.mockResolvedValue({
+      date: new Date('2026-06-20T00:00:00.000Z'),
+    });
+    const service = new RetentionService(
+      buildConfig({ RETENTION_RANKINGS_DAYS: 10 }),
+      prisma as unknown as PrismaService,
+      crossTenant,
+    );
+
+    await service.prune();
+
+    expect(prisma.dailyRun.deleteMany).toHaveBeenCalledWith({
+      where: { date: { lt: new Date('2026-06-20T00:00:00.000Z') } },
+    });
+    jest.useRealTimers();
+  });
+
+  it('keeps the run that finished last, the one health reports, whatever its day', async () => {
+    const prisma = buildPrisma();
+    const service = new RetentionService(
+      buildConfig({ RETENTION_RANKINGS_DAYS: 10 }),
+      prisma as unknown as PrismaService,
+      crossTenant,
+    );
+
+    await service.prune();
+
+    expect(prisma.dailyRun.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { completedAt: { not: null } },
+        orderBy: { completedAt: 'desc' },
+      }),
+    );
+  });
+
+  it('keeps every daily run when rankings are kept forever', async () => {
+    const prisma = buildPrisma();
+    const service = new RetentionService(
+      buildConfig({ RETENTION_RANKINGS_DAYS: 0 }),
+      prisma as unknown as PrismaService,
+      crossTenant,
+    );
+
+    const deleted = await service.prune();
+
+    expect(prisma.dailyRun.deleteMany).not.toHaveBeenCalled();
+    expect(deleted.dailyRun).toBe(0);
+  });
+
+  it('prunes kept short descriptions once no kept search day can read them', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
+    const prisma = buildPrisma();
+    const service = new RetentionService(
+      buildConfig({ RETENTION_SERP_DAYS: 90 }),
+      prisma as unknown as PrismaService,
+      crossTenant,
+    );
+
+    const deleted = await service.prune();
+
+    expect(prisma.playShortDescription.deleteMany).toHaveBeenCalledWith({
+      where: { day: { lt: new Date('2026-08-18T00:00:00.000Z') } },
+    });
+    expect(deleted.playShortDescription).toBe(20);
+    jest.useRealTimers();
+  });
+
+  it('keeps short descriptions forever when the search days are kept forever', async () => {
+    const prisma = buildPrisma();
+    const service = new RetentionService(
+      buildConfig({ RETENTION_SERP_DAYS: 0 }),
+      prisma as unknown as PrismaService,
+      crossTenant,
+    );
+
+    const deleted = await service.prune();
+
+    expect(prisma.playShortDescription.deleteMany).not.toHaveBeenCalled();
+    expect(deleted.playShortDescription).toBe(0);
   });
 
   it('always keeps the newest snapshot id per app and market', async () => {
@@ -457,7 +566,9 @@ describe('RetentionService', () => {
     const prisma = buildPrisma();
     const boom = () => Promise.reject(new Error('boom'));
     prisma.keywordRanking.deleteMany.mockImplementation(boom);
+    prisma.dailyRun.deleteMany.mockImplementation(boom);
     prisma.serpEntry.deleteMany.mockImplementation(boom);
+    prisma.playShortDescription.deleteMany.mockImplementation(boom);
     prisma.shelfEntry.deleteMany.mockImplementation(boom);
     prisma.shelfRead.deleteMany.mockImplementation(boom);
     prisma.categoryRank.deleteMany.mockImplementation(boom);

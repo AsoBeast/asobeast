@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
+import { formatDayMonth } from "../src/lib/format";
 import {
+  DAILY_RUNS_COOKIE,
   PL_HISTORY_COOKIE,
   RANKINGS_FAIL_COOKIE,
   utcDaysAgo,
@@ -446,4 +448,33 @@ test("an empty market tells the panel so and Clear keeps focus", async ({
   await expect(
     page.getByRole("button", { name: "Add keywords" }).first(),
   ).toBeFocused();
+});
+
+test("a day without a daily run says so in the dynamics tooltip", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
+  await openDynamics(page, ["focus timer", "pomodoro"]);
+  const chart = page.getByRole("region", { name: CHART });
+  const plot = chart.getByRole("application");
+  const tooltip = chart.getByRole("tooltip");
+
+  await plot.focus();
+  await expect(tooltip).toBeVisible();
+  for (const [days, note] of [
+    [5, 1],
+    [4, 0],
+  ] as const) {
+    const title = formatDayMonth(utcDaysAgo(days));
+    for (
+      let step = 0;
+      step < 40 && !(await tooltip.innerText()).includes(title);
+      step += 1
+    ) {
+      await plot.press("ArrowRight");
+    }
+    await expect(tooltip).toContainText(title);
+    await expect(tooltip.getByText("No daily run that day")).toHaveCount(note);
+  }
 });

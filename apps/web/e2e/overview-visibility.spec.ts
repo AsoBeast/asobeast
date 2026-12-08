@@ -1,0 +1,65 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./session.mts";
+import { hoverDaysAgo } from "./chart-hover.mts";
+import { MISSED_DAYS_AGO } from "./daily-runs.mts";
+import {
+  APP_1_VISIBILITY,
+  DAILY_RUNS_COOKIE,
+  utcDaysAgo,
+} from "./fixtures.mts";
+import { seedCookies } from "./routes.mts";
+
+const PLOTTED_DAYS = APP_1_VISIBILITY.points.length;
+
+const dayTitle = (daysAgo: number) =>
+  new Date(`${utcDaysAgo(daysAgo)}T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
+const tooltipOn = async (page: Page, daysAgo: number) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/apps/app-1");
+  const chart = page.getByRole("region", {
+    name: "Search visibility over time",
+  });
+  const tooltip = chart.getByRole("tooltip");
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await hoverDaysAgo(page, chart, daysAgo, PLOTTED_DAYS);
+    await expect(tooltip).toContainText(dayTitle(daysAgo), { timeout: 500 });
+  }).toPass();
+  return tooltip;
+};
+
+test("a visibility day without a daily run says so", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
+
+  const tooltip = await tooltipOn(page, MISSED_DAYS_AGO);
+
+  await expect(tooltip).toContainText("Not checked");
+  await expect(tooltip).toContainText("No daily run that day");
+  await expect(tooltip).not.toContainText("Visibility");
+});
+
+test("a visibility day that ran keeps its value", async ({ page, context }) => {
+  await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
+
+  const tooltip = await tooltipOn(page, 2);
+
+  await expect(tooltip).toContainText(/Visibility\s*\d+/);
+  await expect(tooltip).not.toContainText("No daily run that day");
+});
+
+test("the visibility chart without the cookie is unchanged", async ({
+  page,
+}) => {
+  const tooltip = await tooltipOn(page, MISSED_DAYS_AGO);
+
+  await expect(tooltip).toContainText(/Visibility\s*\d+/);
+  await expect(tooltip).not.toContainText("No daily run that day");
+});

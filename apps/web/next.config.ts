@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
@@ -50,7 +51,15 @@ const nextConfig: NextConfig = {
   },
 };
 
-const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
+const ENGLISH_CATALOGS = "./messages/en";
+const englishCatalogs = readdirSync(join(__dirname, ENGLISH_CATALOGS))
+  .filter((file) => file.endsWith(".json"))
+  .map((file) => `${ENGLISH_CATALOGS}/${file}`);
+
+const withNextIntl = createNextIntlPlugin({
+  requestConfig: "./src/i18n/request.ts",
+  experimental: { createMessagesDeclaration: englishCatalogs },
+});
 const localizedConfig = withNextIntl(nextConfig);
 
 const { SENTRY_AUTH_TOKEN, SENTRY_ORG, SENTRY_PROJECT } = process.env;

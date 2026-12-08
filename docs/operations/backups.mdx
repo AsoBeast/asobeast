@@ -10,6 +10,8 @@ Back up PostgreSQL and nothing else. Every app, keyword, position, score, review
 
 Redis holds queue state, which is reconstructible: the next daily run rebuilds it. Including Redis in an application data backup adds size and restores nothing you need.
 
+Redis keeps an append only file, written to disk every second, so a crash or a restart loses at most about a second of queue state. It is still not part of the backup, for the same reasons.
+
 Discarding Redis does lose two things, and neither is application data. Jobs that were queued or in flight are gone, so that day's collection restarts at the next run. Alert flush claims that were taken but never completed are gone as well, which means a batch that was mid delivery is not retried. Both recover on the next daily run.
 
 ## Take a backup by hand

@@ -13,7 +13,8 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { KeywordInLine } from "./KeywordInLine";
-import { listingLineOf, type ListingLine } from "./listing-line";
+import { ListingText } from "./ListingText";
+import { listingLineOf } from "./listing-line";
 import type { SerpRole } from "./serp-csv";
 import { movedOf } from "./serp-summary";
 
@@ -54,24 +55,6 @@ function RoleBadge({ role }: { role: SerpRole }) {
   return role === "competitor" ? (
     <Badge variant="secondary">Competitor</Badge>
   ) : null;
-}
-
-function ListingText({ line }: { line: ListingLine }) {
-  return (
-    <span
-      translate="no"
-      dir="auto"
-      className="text-caption text-muted-foreground wrap-anywhere"
-    >
-      <MatchedText
-        segments={line.segments?.map((segment) => ({
-          ...segment,
-          surface: line.surface,
-        }))}
-        fallback={line.text}
-      />
-    </span>
-  );
 }
 
 export function SerpAppText({

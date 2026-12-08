@@ -262,6 +262,33 @@ describe('confirmed rank drops (e2e)', () => {
     ]);
   });
 
+  it('names the check a drop after a gap compares with', async () => {
+    const { you, keywordId } = await seed();
+    await rankedOn(you, keywordId, 3, 4);
+    const comparedDay = utcMidnight(3).toISOString().slice(0, 10);
+
+    await checkAt(keywordId, 12);
+
+    const rows = await outbox();
+    expect(rows.map((row) => row.payload)).toEqual([
+      expect.objectContaining({
+        event: 'rank.milestone',
+        direction: 'left',
+        fromDate: comparedDay,
+      }),
+      expect.objectContaining({
+        event: 'rank.dropped',
+        from: 4,
+        to: 12,
+        fromDate: comparedDay,
+      }),
+    ]);
+    const drop = rows[1].payload as unknown as RankDroppedPayload;
+    expect(sentenceOf(drop, false).text).toMatch(
+      /^You dropped from #4 to #12 for "habit tracker" in US, compared with the check on \d{1,2} \w{3} \d{4}$/,
+    );
+  });
+
   it('confirms nothing on the first and the second check of a keyword', async () => {
     const { you, keywordId } = await seed();
 

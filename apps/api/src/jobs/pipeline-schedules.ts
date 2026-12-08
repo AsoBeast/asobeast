@@ -6,6 +6,7 @@ import { Env } from '../config/env';
 import { ApplePopularitySync } from '../scoring/apple-popularity.sync';
 import { PublishedStatusService } from '../store-providers/canary/published-status.service';
 import { ProxyPoolMaintenance } from '../store-providers/egress/proxy-pool.maintenance';
+import { ensureCronScheduler } from './cron-scheduler';
 import { JOBS, QUEUES } from './jobs.types';
 import { PipelineService } from './pipeline.service';
 import { StoreReportFanOut } from './store-report-fanout';
@@ -25,33 +26,35 @@ export class PipelineSchedules {
   ) {}
 
   async register(): Promise<void> {
-    await this.pipelineQueue.upsertJobScheduler(
+    await this.restore();
+    await this.rescoreOutdatedKeywords();
+  }
+
+  async restore(): Promise<void> {
+    await this.schedule(
       'daily',
-      { pattern: this.config.get('CRON_DAILY', { infer: true }), tz: 'UTC' },
-      { name: JOBS.DAILY },
+      this.config.get('CRON_DAILY', { infer: true }),
+      JOBS.DAILY,
     );
-    await this.pipelineQueue.upsertJobScheduler(
+    await this.schedule(
       'weekly',
-      { pattern: this.config.get('CRON_SCORING', { infer: true }), tz: 'UTC' },
-      { name: JOBS.SCORING },
+      this.config.get('CRON_SCORING', { infer: true }),
+      JOBS.SCORING,
     );
-    await this.pipelineQueue.upsertJobScheduler(
+    await this.schedule(
       'retention',
-      {
-        pattern: this.config.get('CRON_RETENTION', { infer: true }),
-        tz: 'UTC',
-      },
-      { name: JOBS.RETENTION },
+      this.config.get('CRON_RETENTION', { infer: true }),
+      JOBS.RETENTION,
     );
-    await this.pipelineQueue.upsertJobScheduler(
+    await this.schedule(
       'digest',
-      { pattern: this.config.get('CRON_DIGEST', { infer: true }), tz: 'UTC' },
-      { name: JOBS.DIGEST },
+      this.config.get('CRON_DIGEST', { infer: true }),
+      JOBS.DIGEST,
     );
-    await this.pipelineQueue.upsertJobScheduler(
+    await this.schedule(
       'audit',
-      { pattern: this.config.get('CRON_AUDIT', { infer: true }), tz: 'UTC' },
-      { name: JOBS.AUDIT_SNAPSHOT },
+      this.config.get('CRON_AUDIT', { infer: true }),
+      JOBS.AUDIT_SNAPSHOT,
     );
     await this.scheduleProxySync();
     await this.scheduleStoreCanary();
@@ -73,7 +76,10 @@ export class PipelineSchedules {
       JOBS.STORE_INDEX,
     );
     await this.scheduleStoreReports();
-    await this.rescoreOutdatedKeywords();
+  }
+
+  private schedule(id: string, pattern: string, name: string): Promise<void> {
+    return ensureCronScheduler(this.pipelineQueue, id, pattern, name);
   }
 
   private async scheduleApplePopularity(): Promise<void> {
@@ -81,13 +87,10 @@ export class PipelineSchedules {
       await this.pipelineQueue.removeJobScheduler('apple-popularity');
       return;
     }
-    await this.pipelineQueue.upsertJobScheduler(
+    await this.schedule(
       'apple-popularity',
-      {
-        pattern: this.config.get('CRON_APPLE_POPULARITY', { infer: true }),
-        tz: 'UTC',
-      },
-      { name: JOBS.APPLE_POPULARITY },
+      this.config.get('CRON_APPLE_POPULARITY', { infer: true }),
+      JOBS.APPLE_POPULARITY,
     );
   }
 
@@ -104,13 +107,10 @@ export class PipelineSchedules {
       await this.pipelineQueue.removeJobScheduler('store-reports');
       return;
     }
-    await this.pipelineQueue.upsertJobScheduler(
+    await this.schedule(
       'store-reports',
-      {
-        pattern: this.config.get('CRON_STORE_REPORTS', { infer: true }),
-        tz: 'UTC',
-      },
-      { name: JOBS.STORE_REPORTS },
+      this.config.get('CRON_STORE_REPORTS', { infer: true }),
+      JOBS.STORE_REPORTS,
     );
   }
 
@@ -119,11 +119,7 @@ export class PipelineSchedules {
       await this.pipelineQueue.removeJobScheduler('proxy-sync');
       return;
     }
-    await this.pipelineQueue.upsertJobScheduler(
-      'proxy-sync',
-      { pattern: this.proxyPool.cron, tz: 'UTC' },
-      { name: JOBS.PROXY_SYNC },
-    );
+    await this.schedule('proxy-sync', this.proxyPool.cron, JOBS.PROXY_SYNC);
   }
 
   private async scheduleStoreCanary(): Promise<void> {
@@ -132,11 +128,7 @@ export class PipelineSchedules {
       await this.pipelineQueue.removeJobScheduler('store-canary');
       return;
     }
-    await this.pipelineQueue.upsertJobScheduler(
-      'store-canary',
-      { pattern, tz: 'UTC' },
-      { name: JOBS.STORE_CANARY },
-    );
+    await this.schedule('store-canary', pattern, JOBS.STORE_CANARY);
   }
 
   private async scheduleOptional(
@@ -148,11 +140,7 @@ export class PipelineSchedules {
       await this.pipelineQueue.removeJobScheduler(schedulerId);
       return;
     }
-    await this.pipelineQueue.upsertJobScheduler(
-      schedulerId,
-      { pattern, tz: 'UTC' },
-      { name },
-    );
+    await this.schedule(schedulerId, pattern, name);
   }
 
   private async schedulePublishedStatus(): Promise<void> {
@@ -160,10 +148,10 @@ export class PipelineSchedules {
       await this.pipelineQueue.removeJobScheduler('store-status');
       return;
     }
-    await this.pipelineQueue.upsertJobScheduler(
+    await this.schedule(
       'store-status',
-      { pattern: this.publishedStatus.cron, tz: 'UTC' },
-      { name: JOBS.STORE_STATUS },
+      this.publishedStatus.cron,
+      JOBS.STORE_STATUS,
     );
   }
 }

@@ -9,6 +9,7 @@ import { RankingsService } from './rankings.service';
 import { SerpCapture } from './serp-capture';
 import { SerpController } from './serp.controller';
 import { SerpService } from './serp.service';
+import { TodaysChecks } from './todays-checks';
 
 @Module({
   imports: [StoreProvidersModule, AlertsModule, KeywordsModule],
@@ -19,6 +20,7 @@ import { SerpService } from './serp.service';
     EarlierRankings,
     SerpService,
     SerpCapture,
+    TodaysChecks,
   ],
   exports: [RankingsService, SerpService, SerpCapture],
 })

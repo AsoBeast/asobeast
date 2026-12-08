@@ -1,8 +1,10 @@
 import {
   completionHours,
+  dueDailyRunDate,
   nextDailyRun,
   nextRun,
   nextWeeklyRun,
+  previousRun,
 } from './daily-schedule';
 
 describe('nextDailyRun', () => {
@@ -153,5 +155,55 @@ describe('nextRun', () => {
     expect(nextRun('  ', now)).toBeNull();
     expect(nextRun('not a cron', now)).toBeNull();
     expect(nextRun('60 4 * * 0', now)).toBeNull();
+  });
+});
+
+describe('previousRun', () => {
+  it('counts the slot itself', () => {
+    expect(
+      previousRun('0 3 * * *', new Date('2026-12-07T03:00:00.000Z')),
+    ).toEqual(new Date('2026-12-07T03:00:00.000Z'));
+  });
+
+  it('answers the day before until the slot is reached', () => {
+    expect(
+      previousRun('0 3 * * *', new Date('2026-12-07T02:59:59.999Z')),
+    ).toEqual(new Date('2026-12-06T03:00:00.000Z'));
+  });
+
+  it('reports nothing for a pattern that is not cron', () => {
+    const now = new Date('2026-12-07T05:00:00Z');
+    expect(previousRun('', now)).toBeNull();
+    expect(previousRun('not a cron', now)).toBeNull();
+  });
+});
+
+describe('dueDailyRunDate', () => {
+  const due = (cron: string, at: string) => dueDailyRunDate(cron, new Date(at));
+
+  it('is not due before the day has reached its slot', () => {
+    expect(due('0 3 * * *', '2026-12-07T01:00:00Z')).toBeNull();
+  });
+
+  it('is due from the slot until the end of the utc day', () => {
+    expect(due('0 3 * * *', '2026-12-07T03:00:00Z')).toBe('2026-12-07');
+    expect(due('0 3 * * *', '2026-12-07T23:59:59Z')).toBe('2026-12-07');
+  });
+
+  it('is due once per day for a schedule with several times', () => {
+    expect(due('0 3,15 * * *', '2026-12-07T16:00:00Z')).toBe('2026-12-07');
+  });
+
+  it('is not due on a day the schedule skips', () => {
+    expect(due('0 3 * * 1', '2026-12-08T05:00:00Z')).toBeNull();
+    expect(due('0 3 * * 1', '2026-12-07T05:00:00Z')).toBe('2026-12-07');
+  });
+
+  it('is due at exactly midnight for a midnight schedule', () => {
+    expect(due('0 0 * * *', '2026-12-07T00:00:00.000Z')).toBe('2026-12-07');
+  });
+
+  it('is never due for a paused schedule', () => {
+    expect(due('0 0 29 2 *', '2026-12-07T05:00:00Z')).toBeNull();
   });
 });

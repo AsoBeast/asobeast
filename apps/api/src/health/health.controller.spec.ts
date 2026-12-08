@@ -12,6 +12,8 @@ interface Options {
   dbHangs?: boolean;
   redisUp?: boolean;
   lastRun?: string | null;
+  storedRun?: { startedAt: Date | null; completedAt: Date | null };
+  storedRunFails?: boolean;
   appCount?: number;
   appStoreFailed?: number;
   gplayFailed?: number;
@@ -26,6 +28,8 @@ function build(options: Options = {}) {
     dbHangs = false,
     redisUp = true,
     lastRun = new Date().toISOString(),
+    storedRun = { startedAt: null, completedAt: null },
+    storedRunFails = false,
     appCount = 1,
     appStoreFailed = 0,
     gplayFailed = 0,
@@ -51,6 +55,11 @@ function build(options: Options = {}) {
       ? jest.fn(() => new Promise(() => undefined))
       : databaseCall([{ '?column?': 1 }]),
     app: { count: databaseCall(appCount) },
+    dailyRun: {
+      aggregate: storedRunFails
+        ? jest.fn().mockRejectedValue(new Error('unreachable'))
+        : databaseCall({ _max: storedRun }),
+    },
     actionItem: {
       aggregate: databaseCall({ _max: { lastSeenAt: actions.generatedAt } }),
       count: databaseCall(actions.open),
@@ -93,6 +102,7 @@ describe('HealthController', () => {
       redis: 'up',
       pipeline: {
         lastDailyRunAt: lastRun,
+        lastDailyRunStartedAt: null,
         stale: false,
         failedJobs: 0,
         actions: { generatedAt: null, open: 0 },
@@ -135,6 +145,66 @@ describe('HealthController', () => {
 
     expect(result.pipeline?.lastDailyRunAt).toBeNull();
     expect(result.pipeline?.stale).toBe(false);
+  });
+
+  it('reports stale from the stored run when redis lost its timestamp', async () => {
+    const completedAt = new Date(Date.now() - 27 * HOUR_MS);
+    const result = await build({
+      lastRun: null,
+      storedRun: { startedAt: completedAt, completedAt },
+    }).check();
+
+    expect(result.pipeline?.lastDailyRunAt).toBe(completedAt.toISOString());
+    expect(result.pipeline?.stale).toBe(true);
+  });
+
+  it('prefers the stored run over the redis timestamp', async () => {
+    const completedAt = new Date(Date.now() - HOUR_MS);
+    const result = await build({
+      lastRun: new Date(Date.now() - 30 * HOUR_MS).toISOString(),
+      storedRun: { startedAt: completedAt, completedAt },
+    }).check();
+
+    expect(result.pipeline?.lastDailyRunAt).toBe(completedAt.toISOString());
+    expect(result.pipeline?.stale).toBe(false);
+  });
+
+  it('falls back to the redis timestamp until a stored run finished', async () => {
+    const lastRun = new Date(Date.now() - HOUR_MS).toISOString();
+    const result = await build({ lastRun }).check();
+
+    expect(result.pipeline?.lastDailyRunAt).toBe(lastRun);
+  });
+
+  it('tells a run in progress from the last finished one', async () => {
+    const startedAt = new Date(Date.now() - 2 * HOUR_MS);
+    const completedAt = new Date(Date.now() - 23 * HOUR_MS);
+    const result = await build({
+      lastRun: null,
+      storedRun: { startedAt, completedAt },
+    }).check();
+
+    expect(result.pipeline?.lastDailyRunStartedAt).toBe(
+      startedAt.toISOString(),
+    );
+    expect(result.pipeline?.lastDailyRunAt).toBe(completedAt.toISOString());
+  });
+
+  it('reports no run on a fresh instance', async () => {
+    const result = await build({ lastRun: null }).check();
+
+    expect(result.pipeline).toMatchObject({
+      lastDailyRunAt: null,
+      lastDailyRunStartedAt: null,
+      stale: false,
+    });
+  });
+
+  it('answers without a pipeline when the stored run cannot be read', async () => {
+    const result = await build({ storedRunFails: true }).check();
+
+    expect(result.pipeline).toBeNull();
+    expect(result.redis).toBe('up');
   });
 
   it('sums failed jobs across the app store, gplay and alerts queues', async () => {

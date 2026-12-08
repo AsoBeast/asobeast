@@ -3,6 +3,7 @@ import type {
   AppDelistedPayload,
   AppUnlistedMarketPayload,
   AlertBatchPayload,
+  FunnelSpikePayload,
   GranularAlertPayload,
   RatingDroppedPayload,
   ReviewSpikePayload,
@@ -45,6 +46,34 @@ export const reviewSpike = (
   topTheme: { phrase: 'crash on launch', kind: 'complaint', mentions: 9 },
   ...overrides,
 });
+
+const reportingApp = { ...app, store: 'APP_STORE' } as const;
+
+export const funnelSpike = (
+  overrides: Partial<FunnelSpikePayload> = {},
+): FunnelSpikePayload => ({
+  event: 'funnel.browse_spike',
+  occurredAt,
+  app: reportingApp,
+  date: '2026-10-30',
+  total: { value: 1658, usual: 270 },
+  markets: [
+    { country: 'us', value: 1400, usual: 200 },
+    { country: 'de', value: 240, usual: 0.5 },
+  ],
+  evidence: null,
+  ...overrides,
+});
+
+export const newMarkets = (
+  overrides: Partial<FunnelSpikePayload> = {},
+): FunnelSpikePayload =>
+  funnelSpike({
+    event: 'funnel.new_market',
+    total: null,
+    markets: [{ country: 'br', value: 24, usual: 0 }],
+    ...overrides,
+  });
 
 const availabilityApp = { ...app, isCompetitor: false };
 

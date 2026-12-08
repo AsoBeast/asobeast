@@ -4,10 +4,11 @@ import {
   Processor,
   WorkerHost,
 } from '@nestjs/bullmq';
-import { Logger, OnModuleInit } from '@nestjs/common';
+import { Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Job, Queue } from 'bullmq';
 import { Env } from '../config/env';
+import { ensureCronScheduler } from '../jobs/cron-scheduler';
 import { JOBS, QUEUES, type BillingEventPayload } from '../jobs/jobs.types';
 import { reportQueueError } from '../jobs/queue-error-reporter';
 import { registerInBackground } from '../jobs/schedule-registration';
@@ -19,8 +20,12 @@ import { PriceCatalog } from './price-catalog';
 import { TrialNotifier } from './trial-notifier.service';
 
 @Processor(QUEUES.BILLING, { concurrency: 1 })
-export class BillingWorker extends WorkerHost implements OnModuleInit {
+export class BillingWorker
+  extends WorkerHost
+  implements OnModuleInit, OnModuleDestroy
+{
   private readonly logger = new Logger(BillingWorker.name);
+  private readonly recheck = new AbortController();
 
   constructor(
     @InjectQueue(QUEUES.BILLING) private readonly queue: Queue,
@@ -40,25 +45,26 @@ export class BillingWorker extends WorkerHost implements OnModuleInit {
       this.queue,
       () => this.registerSchedules(),
       (error) => reportQueueError(error, this.outage, this.logger),
+      { run: () => this.registerSchedules(), signal: this.recheck.signal },
     );
   }
 
+  onModuleDestroy(): void {
+    this.recheck.abort();
+  }
+
   async registerSchedules(): Promise<void> {
-    await this.queue.upsertJobScheduler(
+    await ensureCronScheduler(
+      this.queue,
       'billing-reconcile',
-      {
-        pattern: this.config.get('CRON_BILLING_RECONCILE', { infer: true }),
-        tz: 'UTC',
-      },
-      { name: JOBS.BILLING_RECONCILE },
+      this.config.get('CRON_BILLING_RECONCILE', { infer: true }),
+      JOBS.BILLING_RECONCILE,
     );
-    await this.queue.upsertJobScheduler(
+    await ensureCronScheduler(
+      this.queue,
       'trial-notices',
-      {
-        pattern: this.config.get('CRON_TRIAL_NOTICES', { infer: true }),
-        tz: 'UTC',
-      },
-      { name: JOBS.TRIAL_NOTICES },
+      this.config.get('CRON_TRIAL_NOTICES', { infer: true }),
+      JOBS.TRIAL_NOTICES,
     );
   }
 

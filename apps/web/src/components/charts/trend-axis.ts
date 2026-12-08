@@ -35,6 +35,9 @@ export function valueAxis(values: number[]): ValueAxis {
   return { domain: [low, high], valueTicks };
 }
 
+export const windowEnd = (newest: string, through?: string): string =>
+  through !== undefined && through > newest ? through : newest;
+
 export function windowDays(newest: string, days: number): string[] {
   return Array.from({ length: days }, (_, index) =>
     dayBefore(newest, days - 1 - index),

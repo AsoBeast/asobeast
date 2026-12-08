@@ -18,6 +18,7 @@ import { EarlierRankings } from './earlier-rankings';
 import { RankingAlertsService } from './ranking-alerts.service';
 import { RankingsService } from './rankings.service';
 import { SerpCapture } from './serp-capture';
+import { TodaysChecks } from './todays-checks';
 
 interface SerpFixture {
   storeAppId: string;
@@ -132,6 +133,7 @@ describe('RankingsService.checkKeyword', () => {
       position: number | null;
       depth?: number;
       resultCount?: number | null;
+      date?: Date;
     } | null;
     earlier?: { position: number | null; depth?: number }[];
     existingToday?: { position: number | null } | null;
@@ -145,6 +147,7 @@ describe('RankingsService.checkKeyword', () => {
     rankedEarlier?: { date: Date } | null;
     competitorsPrevious?: { appId: string; position: number | null }[];
     existingByApp?: Record<string, { position: number | null }>;
+    coveredToday?: boolean;
   }) => {
     const search = jest
       .fn()
@@ -316,6 +319,9 @@ describe('RankingsService.checkKeyword', () => {
           ),
         ),
       );
+    const coverAll = jest
+      .fn<Promise<boolean>, [string, readonly string[], Date]>()
+      .mockResolvedValue(options?.coveredToday ?? false);
     const service = new RankingsService(
       prisma as unknown as PrismaService,
       new SerpCapture(
@@ -326,9 +332,11 @@ describe('RankingsService.checkKeyword', () => {
       workspace,
       new CrossTenantAccess(workspace),
       { forKeyword } as unknown as CollectionEligibility,
+      { coverAll } as unknown as TodaysChecks,
     );
     return {
       service,
+      coverAll,
       workspace,
       forKeyword,
       search,
@@ -409,6 +417,65 @@ describe('RankingsService.checkKeyword', () => {
     expect(positions.get('competitorA')).toBe(31);
     expect(positions.get('competitorB')).toBeNull();
     expect(upsert).toHaveBeenCalledTimes(3);
+  });
+
+  describe('a scheduled check after the day was covered', () => {
+    it("skips the search when every app it records already has today's row", async () => {
+      const { service, search, upsert, dispatch } = setup({
+        tracked: withRival,
+        coveredToday: true,
+        previous: { position: 2 },
+      });
+
+      await service.checkKeyword('kw1', false, 'scheduled');
+
+      expect(search).not.toHaveBeenCalled();
+      expect(upsert).not.toHaveBeenCalled();
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('searches when one app has no row today', async () => {
+      const { service, search, coverAll } = setup({
+        tracked: withRival,
+        coveredToday: false,
+      });
+
+      await service.checkKeyword('kw1', false, 'scheduled');
+
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(coverAll).toHaveBeenCalledWith(
+        'kw1',
+        ['primary', 'competitorA'],
+        utcDayStart(FROZEN_NOW),
+      );
+    });
+
+    it('searches a check a person asked for even when today is covered', async () => {
+      const { service, search, coverAll } = setup({
+        tracked: withRival,
+        coveredToday: true,
+      });
+
+      await service.checkKeyword('kw1');
+
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(coverAll).not.toHaveBeenCalled();
+    });
+
+    it('asks about the apps it may collect for only', async () => {
+      const { service, coverAll } = setup({
+        tracked: twoTenants,
+        collectableWorkspaces: ['ws_paying'],
+      });
+
+      await service.checkKeyword('kw1', false, 'scheduled');
+
+      expect(coverAll).toHaveBeenCalledWith(
+        'kw1',
+        ['primary'],
+        utcDayStart(FROZEN_NOW),
+      );
+    });
   });
 
   describe('a found app missing from one answer', () => {
@@ -866,6 +933,108 @@ describe('RankingsService.checkKeyword', () => {
       from: 1,
       to: 7,
       threshold: 5,
+    });
+  });
+
+  describe('the check a rank alert compares with', () => {
+    const daysAgo = (days: number) => utcDayStart(FROZEN_NOW, -days);
+
+    it('names the day it compares with after a missed day', async () => {
+      const { service, dispatch } = setup({
+        previous: { position: 1, date: daysAgo(2) },
+      });
+
+      await service.checkKeyword('kw1');
+
+      expect(dispatched(dispatch)[0]).toMatchObject({
+        event: 'rank.dropped',
+        fromDate: '2026-07-16',
+      });
+    });
+
+    it('sends no comparison day after a normal day', async () => {
+      const { service, dispatch } = setup({ previous: { position: 1 } });
+
+      await service.checkKeyword('kw1');
+
+      expect(dispatched(dispatch)[0].event).toBe('rank.dropped');
+      expect(dispatched(dispatch)[0]).not.toHaveProperty('fromDate');
+    });
+
+    it('names the day on an improvement and a milestone too', async () => {
+      const { service, dispatch } = setup({
+        tracked: primaryOnly,
+        previous: { position: 30, date: daysAgo(3) },
+        searchResults: placed({ 'primary-store': 8 }),
+      });
+
+      await service.checkKeyword('kw1');
+
+      expect(dispatched(dispatch)).toEqual([
+        expect.objectContaining({
+          event: 'rank.improved',
+          fromDate: '2026-07-15',
+        }),
+        expect.objectContaining({
+          event: 'rank.milestone',
+          fromDate: '2026-07-15',
+        }),
+      ]);
+    });
+
+    it('names it on an overtake', async () => {
+      const { service, dispatch } = setup({
+        ...rivalAhead,
+        previous: { position: 5, date: daysAgo(3) },
+      });
+
+      await service.checkKeyword('kw1');
+
+      expect(dispatched(dispatch)).toEqual([
+        expect.objectContaining({
+          event: 'rank.overtaken',
+          fromDate: '2026-07-15',
+        }),
+      ]);
+    });
+
+    it('decides the gap from the day the check records, not the time it finished', async () => {
+      jest.setSystemTime(new Date('2026-07-18T23:59:59.500Z'));
+      const { service, search, dispatch } = setup({
+        previous: { position: 1 },
+      });
+      search.mockImplementationOnce(() => {
+        jest.setSystemTime(new Date('2026-07-19T00:00:01.000Z'));
+        return Promise.resolve(buildSearchResults());
+      });
+
+      await service.checkKeyword('kw1');
+      jest.setSystemTime(FROZEN_NOW);
+
+      expect(dispatched(dispatch)[0].event).toBe('rank.dropped');
+      expect(dispatched(dispatch)[0]).not.toHaveProperty('fromDate');
+    });
+
+    it('never dates a confirmed drop', async () => {
+      const { service, dispatch } = setup({
+        tracked: primaryOnly,
+        earlier: [{ position: 9 }],
+        previous: { position: 15, date: daysAgo(3) },
+        searchResults: placed({ 'primary-store': 15 }),
+      });
+
+      await service.checkKeyword('kw1');
+
+      const confirmed = dispatched(dispatch).filter(
+        (payload) => 'confirmed' in payload && payload.confirmed === true,
+      );
+      expect(confirmed.map((payload) => payload.event)).toEqual([
+        'rank.dropped',
+        'rank.milestone',
+      ]);
+      for (const payload of confirmed) {
+        expect(payload).not.toHaveProperty('fromDate');
+      }
     });
   });
 

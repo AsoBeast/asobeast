@@ -17,8 +17,10 @@ import {
 import {
   appDelisted,
   appUnlistedMarket,
+  funnelSpike,
   listingBatch,
   listingSection,
+  newMarkets,
   ratingDropped,
   reviewSpike,
   rival,
@@ -44,6 +46,8 @@ const everyPayload: AlertPayload[] = [
   chartMilestone(),
   ratingDropped(),
   reviewSpike(),
+  funnelSpike(),
+  newMarkets(),
   appDelisted(),
   appUnlistedMarket(),
   listingBatch(
@@ -186,6 +190,7 @@ describe('formatWebhookBody for the rating and review events', () => {
   const single = [
     [ratingDropped(), 'average rating fell from 4.66 to 4.44', '4.44'],
     [reviewSpike(), 'A spike of 34 reviews for My App', '34'],
+    [funnelSpike(), 'were 6 times their usual level', '1,658'],
     [appDelisted(), 'is no longer listed in the App Store', '3 Nov 2026'],
     [appUnlistedMarket(), 'where 12 keywords are tracked', '12'],
     [

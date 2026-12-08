@@ -53,6 +53,10 @@ services:
         "192mb",
         "--maxmemory-policy",
         "noeviction",
+        "--appendonly",
+        "yes",
+        "--appendfsync",
+        "everysec",
       ]
     deploy:
       resources:

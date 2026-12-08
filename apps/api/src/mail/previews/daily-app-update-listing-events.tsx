@@ -2,8 +2,10 @@ import { batchEmailElement } from '../../alerts/email-format';
 import {
   appDelisted,
   appUnlistedMarket,
+  funnelSpike,
   listingBatch,
   listingSection,
+  newMarkets,
   ratingDropped,
   reviewSpike,
 } from '../../alerts/listing-events.fixture';
@@ -14,6 +16,10 @@ const drop = ratingDropped({ version: '2.4' });
 const spike = reviewSpike();
 const delisted = appDelisted();
 const unlisted = appUnlistedMarket();
+const featured = funnelSpike({
+  evidence: { kind: 'story', title: 'Focus apps' },
+});
+const newMarket = newMarkets();
 
 export default function DailyAppUpdateListingEventsPreview() {
   return batchEmailElement(
@@ -23,8 +29,9 @@ export default function DailyAppUpdateListingEventsPreview() {
           availability: [delisted, unlisted],
           ratingDrops: [drop],
           reviewSpikes: [spike],
+          funnelSpikes: [featured, newMarket],
         }),
-        [delisted, unlisted, drop, spike],
+        [delisted, unlisted, drop, spike, featured, newMarket],
       ),
     ),
     PREVIEW_ALERT_CONTEXT,

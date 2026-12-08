@@ -4,7 +4,7 @@ import {
   Processor,
   WorkerHost,
 } from '@nestjs/bullmq';
-import { Logger, OnModuleInit } from '@nestjs/common';
+import { Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Job, Queue } from 'bullmq';
 import {
   ActionGenerationResult,
@@ -28,6 +28,7 @@ import { RedisOutageLog } from '../redis/redis-outage-log';
 import { ApplePopularitySync } from '../scoring/apple-popularity.sync';
 import { ProxyPoolMaintenance } from '../store-providers/egress/proxy-pool.maintenance';
 import { DailyBudgetService } from './daily-budget.service';
+import { DailyRunner } from './daily-runner';
 import {
   DefaultAlertsRun,
   type DefaultAlertsTally,
@@ -40,7 +41,6 @@ import {
   actionsSuppressedKey,
   DailyCompletePayload,
   JOBS,
-  LAST_DAILY_RUN_KEY,
   QUEUES,
 } from './jobs.types';
 import { PipelineSchedules } from './pipeline-schedules';
@@ -55,8 +55,12 @@ import { StoreReportFanOut } from './store-report-fanout';
 import { StoreIndexService } from '../store-index/store-index.service';
 
 @Processor(QUEUES.PIPELINE)
-export class PipelineWorker extends WorkerHost implements OnModuleInit {
+export class PipelineWorker
+  extends WorkerHost
+  implements OnModuleInit, OnModuleDestroy
+{
   private readonly logger = new Logger(PipelineWorker.name);
+  private readonly recheck = new AbortController();
   private registration: Promise<void> = Promise.resolve();
 
   constructor(
@@ -85,6 +89,7 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
     private readonly discoverySweep: KeywordDiscoverySweep,
     private readonly schedules: PipelineSchedules,
     private readonly storeIndex: StoreIndexService,
+    private readonly dailyRunner: DailyRunner,
   ) {
     super();
   }
@@ -94,15 +99,26 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
       this.pipelineQueue,
       () => this.registerSchedules(),
       (error) => reportQueueError(error, this.outage, this.logger),
+      { run: () => this.recheckSchedules(), signal: this.recheck.signal },
     );
+  }
+
+  onModuleDestroy(): void {
+    this.recheck.abort();
   }
 
   schedulesRegistered(): Promise<void> {
     return this.registration;
   }
 
-  registerSchedules(): Promise<void> {
-    return this.schedules.register();
+  async registerSchedules(): Promise<void> {
+    await this.schedules.register();
+    await this.dailyRunner.catchUp();
+  }
+
+  async recheckSchedules(): Promise<void> {
+    await this.schedules.restore();
+    await this.dailyRunner.catchUp();
   }
 
   async process(job: Job): Promise<void> {
@@ -114,7 +130,7 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
 
   private async dispatch(job: Job): Promise<void> {
     if (job.name === JOBS.DAILY) {
-      await this.pipeline.fanOutDaily();
+      await this.dailyRunner.run(job.id ?? job.name);
       return;
     }
     if (job.name === JOBS.ACTIONS) {
@@ -128,8 +144,7 @@ export class PipelineWorker extends WorkerHost implements OnModuleInit {
       const actions = await this.generateActions();
       const defaults = await this.createDefaultAlerts(targets.date);
       const result = await this.alertFlush.flushEveryWorkspace();
-      const client = await this.pipelineQueue.getBackend().client;
-      await client.set(LAST_DAILY_RUN_KEY, new Date().toISOString());
+      await this.dailyRunner.complete(targets.date, job);
       this.logger.log(
         `daily pipeline complete ${JSON.stringify({
           date: targets.date,

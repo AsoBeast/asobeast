@@ -31,6 +31,15 @@ const VALUE_MAX = 80;
 export function plural(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? '' : 's'}`;
 }
+
+export const appName = (name: string | null | undefined): string =>
+  name ?? 'An app';
+
+export function listPhrase(items: readonly string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
 export const EMPTY_VALUE = '—';
 const NO_REVIEW_TEXT = 'no written review';
 

@@ -46,8 +46,10 @@ export const TENANT_TABLES = [
 export const SHARED_STORE_TABLES = [
   'ChartCapture',
   'ChartEntry',
+  'DailyRun',
   'Keyword',
   'KeywordMetric',
+  'PlayShortDescription',
   'ScreenshotText',
   'SearchSourceEpoch',
   'SearchTermPopularity',

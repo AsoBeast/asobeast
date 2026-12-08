@@ -19,6 +19,7 @@ import { firstRanking, milestone, overtake } from '../rank-events.fixture';
 import {
   appDelisted,
   appUnlistedMarket,
+  funnelSpike,
   ratingDropped,
   reviewSpike,
   rival,
@@ -105,6 +106,24 @@ describe('buildAlert', () => {
       { label: 'To', value: '#12' },
       { label: 'Alert threshold', value: '5' },
     ]);
+  });
+
+  it('lists the check a rank move compares with after a gap', () => {
+    expect(
+      buildAlert({ ...dropped, fromDate: '2026-12-03' }, null).facts,
+    ).toEqual([
+      { label: 'Keyword', value: 'fitness app (US)' },
+      { label: 'From', value: '#4' },
+      { label: 'To', value: '#12' },
+      { label: 'Compared with', value: '3 Dec 2026' },
+      { label: 'Alert threshold', value: '5' },
+    ]);
+  });
+
+  it('lists the check a milestone compares with after a gap', () => {
+    expect(
+      factMap(buildAlert(milestone({ fromDate: '2026-12-03' }), null).facts),
+    ).toMatchObject({ 'Compared with': '3 Dec 2026' });
   });
 
   it('labels each changed field and never prints an icon url', () => {
@@ -279,6 +298,18 @@ describe('buildAlert', () => {
     });
   });
 
+  it('lists the check an overtake compares with after a gap', () => {
+    expect(
+      factMap(buildAlert(overtake({ fromDate: '2026-12-03' }), null).facts),
+    ).toMatchObject({
+      'Your position': '#5 → #6',
+      'Compared with': '3 Dec 2026',
+    });
+    expect(
+      factMap(buildAlert(overtake(), null).facts)['Compared with'],
+    ).toBeUndefined();
+  });
+
   it('says No apps on a digest mover side whose search listed no apps', () => {
     const withMovers = digestWithMovers({
       moversDown: [
@@ -416,6 +447,16 @@ describe('buildAlert for the rating and review events', () => {
     expect(buildAlert(reviewSpike({ lowShare: 0.2 }), null).tone).toBe(
       'neutral',
     );
+  });
+
+  it('links a funnel spike to the overview', () => {
+    const report = buildAlert(funnelSpike(), ORIGIN);
+
+    expect(report).toMatchObject({
+      tone: 'up',
+      link: { href: `${ORIGIN}/apps/a`, label: 'Open app' },
+      facts: factsOf(funnelSpike()),
+    });
   });
 
   it('lists the facts its wording gives, with the flag only for chat', () => {

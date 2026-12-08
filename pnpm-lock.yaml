@@ -450,6 +450,9 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
     devDependencies:
+      '@asobeast/messages':
+        specifier: workspace:*
+        version: link:../../packages/messages
       '@asobeast/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
@@ -548,6 +551,9 @@ importers:
       '@eslint/js':
         specifier: ^9.39.5
         version: 9.39.5
+      '@formatjs/icu-messageformat-parser':
+        specifier: ^3.5.23
+        version: 3.5.23
       '@vitest/coverage-v8':
         specifier: 5.1.1
         version: 5.1.1(vitest@5.1.1)

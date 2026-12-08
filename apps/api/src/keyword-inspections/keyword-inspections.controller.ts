@@ -60,7 +60,7 @@ export class KeywordInspectionsController {
   @ApiOperation({
     summary: 'Read one keyword inspection',
     description:
-      'Answers the inspection with its search results, suggestions, scores and competition summary, and the change since the previous completed inspection of the same keyword and storefront. Reads stored rows only.',
+      'Answers the inspection with its search results, suggestions, scores and competition summary, and the change since the previous completed inspection of the same keyword and storefront. A top 10 result of a Google Play inspection may also carry shortDescription, the short description a keyword score or a keyword inspection read from the store in that country within the 16 days up to the day the inspection completed, with shortDescriptionSegments marking the words of the keyword in it and shortDescriptionSeenOn naming the day it was read. Reads stored rows only.',
   })
   get(@Param('inspectionId') id: string): Promise<KeywordInspection> {
     return this.inspections.get(id);

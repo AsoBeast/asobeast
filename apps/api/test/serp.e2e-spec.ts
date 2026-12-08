@@ -45,7 +45,7 @@ describe('SerpController (e2e)', () => {
 
   beforeEach(async () => {
     await prisma.$executeRawUnsafe(
-      'TRUNCATE TABLE "App", "Keyword" RESTART IDENTITY CASCADE',
+      'TRUNCATE TABLE "App", "Keyword", "PlayShortDescription" RESTART IDENTITY CASCADE',
     );
   });
 
@@ -678,6 +678,14 @@ describe('SerpController (e2e)', () => {
           Store.GOOGLE_PLAY,
         );
         await playSnapshotOf(rival.id, '');
+        await prisma.playShortDescription.create({
+          data: {
+            storeAppId: 'com.rival',
+            country: 'us',
+            day: at(`${SHOWN}T00:00:00.000Z`),
+            text: 'A habit tracker of the store',
+          },
+        });
 
         const entries = await serpOf(
           Store.GOOGLE_PLAY,
@@ -688,6 +696,64 @@ describe('SerpController (e2e)', () => {
 
         expect(entries[0]).not.toHaveProperty('shortDescription');
         expect(entries[0]).not.toHaveProperty('placement');
+      });
+
+      it('judges other apps on the short descriptions kept within 16 days', async () => {
+        const you = await appRow(
+          'com.self',
+          'us',
+          undefined,
+          Store.GOOGLE_PLAY,
+        );
+        await playSnapshotOf(you.id, 'Build habits that stick');
+        await prisma.playShortDescription.createMany({
+          data: [
+            ['com.self', SHOWN, 'A habit tracker of the store'],
+            ['com.today', SHOWN, 'Habit tracker and planner'],
+            ['com.today', '2026-06-20', 'An older text'],
+            ['com.edge', '2026-06-16', 'Plan your day'],
+            ['com.old', '2026-06-15', 'Habit tracker of last month'],
+            ['com.later', '2026-07-02', 'Habit tracker of tomorrow'],
+            ['com.abroad', SHOWN, 'Habit tracker abroad', 'gb'],
+          ].map(([storeAppId, day, text, country = 'us']) => ({
+            storeAppId,
+            country,
+            day: at(`${day}T00:00:00.000Z`),
+            text,
+          })),
+        });
+
+        const entries = await serpOf(
+          Store.GOOGLE_PLAY,
+          you.id,
+          [
+            ['com.self', 'Streaks'],
+            ['com.today', 'Streaks Pro'],
+            ['com.edge', 'Daily Goals'],
+            ['com.old', 'Goals'],
+            ['com.later', 'Days'],
+            ['com.abroad', 'Away'],
+          ],
+          SHOWN,
+        );
+
+        expect(entries[0].shortDescription).toBe('Build habits that stick');
+        expect(entries[0]).not.toHaveProperty('shortDescriptionSeenOn');
+        expect(entries[1]).toMatchObject({
+          shortDescription: 'Habit tracker and planner',
+          shortDescriptionSeenOn: SHOWN,
+          placement: 'subtitle',
+        });
+        expect(entries[2]).toMatchObject({
+          shortDescription: 'Plan your day',
+          shortDescriptionSeenOn: '2026-06-16',
+          placement: 'none',
+        });
+        for (const entry of entries.slice(3)) {
+          expect(entry).not.toHaveProperty('shortDescription');
+          expect(entry).not.toHaveProperty('shortDescriptionSeenOn');
+          expect(entry).not.toHaveProperty('placement');
+        }
       });
 
       it('never answers a short description on the App Store', async () => {

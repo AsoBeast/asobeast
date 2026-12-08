@@ -13,10 +13,10 @@ import { defineReadTool, seg, type ReadTool } from "./define";
 import { keywordMarket } from "./keyword-market";
 
 const appId = z.string().describe("The app id from list_apps.");
-const from = utcDate
+export const from = utcDate
   .optional()
   .describe("Inclusive start date as a UTC date string (YYYY-MM-DD).");
-const to = utcDate
+export const to = utcDate
   .optional()
   .describe("Inclusive end date as a UTC date string (YYYY-MM-DD).");
 
@@ -60,7 +60,7 @@ export const INSIGHT_TOOLS: ReadTool[] = [
     name: "serp_snapshot",
     title: "SERP snapshot",
     description:
-      "The stored search-results snapshot for one tracked keyword: the ranked apps captured on a given day, up to 50 positions. Each entry names its icon, whether the keyword is in its title (titleMatch: phrase, words, partial or none, with titleSegments marking the matched words), and whether the app is yours (appId) or a competitor. Each entry may also carry placement (title, subtitle, both, split or none: where the app puts the keyword's words), and, for your own apps and competitors, the subtitle captured by the end of that day with subtitleSegments; an app you do not follow is judged on its title alone, so placement is absent when its title lacks the keyword. On Google Play an entry may carry shortDescription instead, from the listing captured for your own apps and competitors in that market by the end of that day, with shortDescriptionSegments, and placement then judges the title and the short description: subtitle means the short description holds the keyword, and both and split name the title and the short description. An app you do not follow, or one whose listing in that market has no captured short description yet or an empty one, carries no shortDescription and is judged on its title alone: placement title then says nothing about the short description, and placement is never none. previous, delta and movement compare each entry with comparedTo, the newest earlier captured day; exits are apps of that day no longer listed; dates lists the captured days, newest first. Omit date for the most recent snapshot. Dates are UTC date strings (YYYY-MM-DD).",
+      "The stored search-results snapshot for one tracked keyword: the ranked apps captured on a given day, up to 50 positions. Each entry names its icon, whether the keyword is in its title (titleMatch: phrase, words, partial or none, with titleSegments marking the matched words), and whether the app is yours (appId) or a competitor. Each entry may also carry placement (title, subtitle, both, split or none: where the app puts the keyword's words), and, for your own apps and competitors, the subtitle captured by the end of that day with subtitleSegments; on the App Store an app you do not follow is judged on its title alone, so placement is absent when its title lacks the keyword. On Google Play an entry may carry shortDescription instead, with shortDescriptionSegments: from the listing captured for your own apps and competitors in that market by the end of that day, or, for any other app and one whose listing there was not captured by then, from the store details a keyword score or a keyword inspection read in that country within the 16 days up to that day, with shortDescriptionSeenOn naming the day they were read. placement then judges the title and the short description: subtitle means the short description holds the keyword, and both and split name the title and the short description. An app with neither, or one captured with an empty short description, carries no shortDescription and is judged on its title alone: placement title then says nothing about the short description, and placement is never none for an entry without shortDescription. previous, delta and movement compare each entry with comparedTo, the newest earlier captured day; exits are apps of that day no longer listed; dates lists the captured days, newest first. Omit date for the most recent snapshot. Dates are UTC date strings (YYYY-MM-DD).",
     inputSchema: z.object({
       keywordId: z.string().describe("The tracked keyword id."),
       date: utcDate
@@ -317,7 +317,7 @@ export const INSIGHT_TOOLS: ReadTool[] = [
     name: "alert_events",
     title: "Alert events",
     description: [
-      "The events the daily run detected for the workspace in the last 30 days, newest first, whether or not any alert channel is subscribed: rank drops and gains, milestones, first rankings, overtakes, search result entrants, chart moves, metadata changes of your apps and competitors, negative reviews, rating drops, review spikes, listing removals and opened actions, every alert event except new reviews and the weekly digest.",
+      "The events the daily run detected for the workspace in the last 30 days, newest first, whether or not any alert channel is subscribed: rank drops and gains, milestones, first rankings, overtakes, search result entrants, chart moves, metadata changes of your apps and competitors, negative reviews, rating drops, review spikes, store funnel spikes, listing removals and opened actions, every alert event except new reviews and the weekly digest.",
       "Each item has the event, a one sentence summary, the app and its market, when it was recorded (occurredAt, UTC) and the typed payload the webhooks send.",
       "appId limits the list to one app and includes its competitors and the search result entrants of its keywords; type is a list of event names; since is an exclusive UTC date (YYYY-MM-DD).",
       "Pass the nextCursor of an answer as cursor to read the next page; it is null on the last page.",
@@ -368,6 +368,36 @@ export const INSIGHT_TOOLS: ReadTool[] = [
     request: ({ appId, from, to }) => ({
       path: `/apps/${seg(appId)}/category-ranks`,
       params: { from, to },
+    }),
+  }),
+
+  defineReadTool({
+    name: "funnel_spikes",
+    title: "Store funnel spikes",
+    description:
+      "Runs of days on which an app's browse traffic or installs jumped above their usual level, from the connected store console. Installs are Get taps on the App Store and acquisitions on Google Play. A browse spike often means the store featured the app; it is not proof. peak is the highest day, usual the median of the 28 days before. Omit country for every market together; pass it for one market, which also reports the first activity there in 90 days. connected false means the console does not report this app.",
+    inputSchema: z.object({
+      appId,
+      days: z
+        .number()
+        .int()
+        .min(QUERY_BOUNDS.storeFunnelDays.min)
+        .max(QUERY_BOUNDS.storeFunnelDays.max)
+        .optional()
+        .describe(
+          `Look-back window in days (${QUERY_BOUNDS.storeFunnelDays.min}-${QUERY_BOUNDS.storeFunnelDays.max}). Defaults to ${QUERY_BOUNDS.storeFunnelDays.default}.`,
+        ),
+      country: z
+        .string()
+        .regex(COUNTRY_PATTERN)
+        .optional()
+        .describe(
+          "Two-letter storefront code. Reads that market alone; omitted means every market the console reports.",
+        ),
+    }),
+    request: ({ appId, days, country }) => ({
+      path: `/apps/${seg(appId)}/funnel/spikes`,
+      params: { days, country },
     }),
   }),
 ];

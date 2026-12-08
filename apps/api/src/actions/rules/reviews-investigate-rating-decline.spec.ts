@@ -6,6 +6,7 @@ import {
 } from './reviews-investigate-rating-decline';
 import { detectReviewsInvestigateTheme } from './reviews-investigate-theme';
 import { actionContext, contextApp } from './rule-context.fixture';
+import { actionFingerprint } from '../action-fingerprint';
 
 const NOW = new Date('2026-07-30T03:00:00.000Z');
 const DAY_MS = 86_400_000;
@@ -150,5 +151,132 @@ describe('reviews.investigate_rating_decline', () => {
     expect(detectReviewsInvestigateTheme(context, NOW)).not.toEqual([]);
     const [detection] = detectReviewsInvestigateRatingDecline(context, NOW);
     expect(detection.withheld).toBe(true);
+  });
+
+  describe('release and markets', () => {
+    const daysBefore = (days: number): Date =>
+      new Date(NOW.getTime() - days * DAY_MS);
+
+    it('names a release inside the window with its low star share', () => {
+      const [detection] = detect([
+        app(RECENT, BASELINE, {
+          releases: [{ version: '4.2.0', releasedAt: daysBefore(10) }],
+        }),
+      ]);
+      expect(detection.evidence).toMatchObject({
+        release: { version: '4.2.0', releasedOn: '2026-07-20', lowShare: 0.25 },
+      });
+    });
+
+    it('names no release that shipped before the window', () => {
+      const [detection] = detect([
+        app(RECENT, BASELINE, {
+          releases: [{ version: '4.2.0', releasedAt: daysBefore(15) }],
+        }),
+      ]);
+      expect(detection.evidence).not.toHaveProperty('release');
+    });
+
+    it('names a release from last week the drop was not visible before', () => {
+      const [detection] = detect([
+        app(RECENT, BASELINE, {
+          releases: [{ version: '4.3.0', releasedAt: daysBefore(7) }],
+        }),
+      ]);
+      expect(detection.evidence).toMatchObject({
+        release: { version: '4.3.0', releasedOn: '2026-07-23', lowShare: null },
+      });
+    });
+
+    it('skips a release the drop was already visible before', () => {
+      const [detection] = detect([
+        app(RECENT, BASELINE, {
+          releases: [
+            { version: '4.3.0', releasedAt: daysBefore(0.5) },
+            { version: '4.2.0', releasedAt: daysBefore(10) },
+          ],
+        }),
+      ]);
+      expect(detection.evidence).toMatchObject({
+        release: { version: '4.2.0', releasedOn: '2026-07-20' },
+      });
+    });
+
+    it('names no release without one', () => {
+      const [detection] = detect([app()]);
+      expect(detection.evidence).not.toHaveProperty('release');
+      expect(detection.evidence).not.toHaveProperty('markets');
+    });
+
+    it('lists the App Store markets whose rating fell since the window began', () => {
+      const [detection] = detect([
+        app(RECENT, BASELINE, {
+          marketRatings: [
+            {
+              country: 'de',
+              capturedAt: daysBefore(13),
+              ratingAvg: 4.6,
+              ratingCount: 300,
+            },
+            {
+              country: 'de',
+              capturedAt: daysBefore(0),
+              ratingAvg: 4.2,
+              ratingCount: 320,
+            },
+            {
+              country: 'fr',
+              capturedAt: daysBefore(13),
+              ratingAvg: 4.6,
+              ratingCount: 300,
+            },
+            {
+              country: 'fr',
+              capturedAt: daysBefore(0),
+              ratingAvg: 4.6,
+              ratingCount: 320,
+            },
+          ],
+        }),
+      ]);
+      expect(detection.evidence).toMatchObject({
+        markets: [{ country: 'de', from: 4.6, to: 4.2, ratingCount: 320 }],
+      });
+    });
+
+    it('lists no markets on Google Play', () => {
+      const [detection] = detect([
+        app(RECENT, BASELINE, {
+          store: 'GOOGLE_PLAY',
+          releases: [{ version: '4.2.0', releasedAt: daysBefore(10) }],
+          marketRatings: [
+            {
+              country: 'de',
+              capturedAt: daysBefore(13),
+              ratingAvg: 4.6,
+              ratingCount: 300,
+            },
+            {
+              country: 'de',
+              capturedAt: daysBefore(0),
+              ratingAvg: 4.2,
+              ratingCount: 320,
+            },
+          ],
+        }),
+      ]);
+      expect(detection.evidence).not.toHaveProperty('markets');
+      expect(detection.evidence).toHaveProperty('release');
+    });
+
+    it('keeps the fingerprint whatever the release and markets say', () => {
+      const [plain] = detect([app()]);
+      const [attributed] = detect([
+        app(RECENT, BASELINE, {
+          releases: [{ version: '4.2.0', releasedAt: daysBefore(10) }],
+        }),
+      ]);
+      expect(actionFingerprint(attributed)).toBe(actionFingerprint(plain));
+    });
   });
 });

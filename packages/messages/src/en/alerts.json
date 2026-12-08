@@ -1,3 +1,10 @@
 {
-  "rankFirst": "{app} ranks for {keyword} for the first time, at {rank}"
+  "rankFirst": "{app} ranks for \"{keyword}\" for the first time, at #{position}",
+  "rankFirstInMarket": "{app} ranks for \"{keyword}\" in {market} for the first time, at #{position}",
+  "unnamedApp": "An app",
+  "funnelSpike": "{metric, select, browseImpressions {Browse impressions of {app} were {times} times their usual level on {date}} browseVisitors {Browse visitors of {app} were {times} times their usual level on {date}} getTaps {Get taps of {app} were {times} times their usual level on {date}} other {Acquisitions of {app} were {times} times their usual level on {date}}}",
+  "funnelSpikeInMarket": "{metric, select, browseImpressions {Browse impressions of {app} were {times} times their usual level in {market} on {date}} browseVisitors {Browse visitors of {app} were {times} times their usual level in {market} on {date}} getTaps {Get taps of {app} were {times} times their usual level in {market} on {date}} other {Acquisitions of {app} were {times} times their usual level in {market} on {date}}}",
+  "funnelSpikeFromNone": "{metric, select, browseImpressions {Browse impressions of {app} jumped to {value} on {date}, from almost none} browseVisitors {Browse visitors of {app} jumped to {value} on {date}, from almost none} getTaps {Get taps of {app} jumped to {value} on {date}, from almost none} other {Acquisitions of {app} jumped to {value} on {date}, from almost none}}",
+  "funnelSpikeFromNoneInMarket": "{metric, select, browseImpressions {Browse impressions of {app} jumped to {value} in {market} on {date}, from almost none} browseVisitors {Browse visitors of {app} jumped to {value} in {market} on {date}, from almost none} getTaps {Get taps of {app} jumped to {value} in {market} on {date}, from almost none} other {Acquisitions of {app} jumped to {value} in {market} on {date}, from almost none}}",
+  "funnelNewMarket": "{store, select, GOOGLE_PLAY {{app} was seen in {markets} for the first time in 90 days on {date}: {value} visitors} other {{app} was seen in {markets} for the first time in 90 days on {date}: {value} impressions}}"
 }

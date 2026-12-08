@@ -3,6 +3,7 @@ import {
   FIRST_CHECK_POLL_LIMIT,
   FIRST_CHECK_POLL_MS,
 } from "../src/lib/keyword-checks";
+import { formatDayMonth } from "../src/lib/format";
 import { expect, test } from "./session.mts";
 import {
   FAILING_KEYWORD,
@@ -14,6 +15,7 @@ import {
   SEEDED_ID,
   SEEDED_KEYWORD,
   SEEDED_PLAY_ID,
+  SEEDED_SHORT_DESCRIPTION_DAY,
 } from "./keyword-inspection-fixtures.mts";
 
 test.describe.configure({ mode: "serial" });
@@ -204,6 +206,30 @@ test("reads an inspection at a glance: grades, verdict and evidence", async ({
   await page.getByRole("button", { name: "Show all 12 results" }).click();
   await expect(results.getByRole("row")).toHaveCount(13);
 });
+
+for (const width of [375, 1280]) {
+  test(`shows the short description of a Google Play result and its day at ${width}px`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await request.get(`${MOCK_API}/__seed-keyword-inspections`);
+    await page.goto(seededPage(SEEDED_PLAY_ID));
+
+    const rows = page.getByRole("table").getByRole("row");
+    const seen = rows
+      .nth(1)
+      .getByText(`as of ${formatDayMonth(SEEDED_SHORT_DESCRIPTION_DAY)}`);
+    await expect(seen).toBeVisible();
+    await expect(rows.nth(1)).toContainText("tracker (in short description)");
+    await expect(rows.nth(2)).toContainText("Streaks Planner");
+    await expect(rows.nth(2)).not.toContainText("as of");
+
+    const cell = await rows.nth(1).getByRole("cell").nth(1).boundingBox();
+    const day = await seen.boundingBox();
+    expect(day!.x + day!.width).toBeLessThanOrEqual(cell!.x + cell!.width);
+  });
+}
 
 test("opens the inspection of a point pressed on the map", async ({
   page,

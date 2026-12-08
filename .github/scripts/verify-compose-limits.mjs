@@ -1,13 +1,5 @@
 #!/usr/bin/env node
-import { composeConfig } from "./compose-config.mjs";
-
-const COMPOSITIONS = [
-  ["docker-compose.yml"],
-  ["docker-compose.yml", "docker-compose.tunnel.yml"],
-  ["docker-compose.pull.yml"],
-  ["docker-compose.pull.yml", "docker-compose.tunnel.yml"],
-  ["docker-compose.portainer.yml"],
-];
+import { composeConfig, PUBLISHED_COMPOSITIONS } from "./compose-config.mjs";
 
 function memoryLimit(service) {
   return service.deploy?.resources?.limits?.memory ?? service.mem_limit;
@@ -20,7 +12,7 @@ function logOptions(service) {
   return options;
 }
 
-for (const files of COMPOSITIONS) {
+for (const files of PUBLISHED_COMPOSITIONS) {
   const label = files.join(" + ");
   const { services } = composeConfig(files);
   const unbounded = [];

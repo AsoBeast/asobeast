@@ -6,6 +6,7 @@ export const CHART_MARK_KINDS = [
   "visuals",
   "change",
   "competitorRelease",
+  "spike",
 ] as const;
 export type ChartMarkKind = (typeof CHART_MARK_KINDS)[number];
 
@@ -136,4 +137,23 @@ export function competitorReleaseMarks(
       .map(competitorLine)
       .toSorted((a, b) => a.localeCompare(b)),
   }));
+}
+
+export function withSpikes(
+  releases: readonly ChartMark[],
+  spikes: readonly ChartMark[],
+): ChartMark[] {
+  const spikeDays = new Set(spikes.map(({ date }) => date));
+  return [
+    ...releases.filter(({ date }) => !spikeDays.has(date)),
+    ...spikes.map((spike) => ({
+      ...spike,
+      lines: [
+        ...spike.lines,
+        ...releases
+          .filter(({ date }) => date === spike.date)
+          .flatMap(({ lines }) => lines),
+      ],
+    })),
+  ];
 }

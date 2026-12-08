@@ -29,9 +29,21 @@ export interface RatingDrop {
   version: string | null;
 }
 
-type Rated = RatedSnapshot & { ratingAvg: number; ratingCount: number };
+export interface RatingReading {
+  ratingAvg: number | null;
+  ratingCount: number | null;
+}
 
-const rated = (snapshot: RatedSnapshot | undefined): snapshot is Rated =>
+export type RatedReading<T extends RatingReading> = T & {
+  ratingAvg: number;
+  ratingCount: number;
+};
+
+type Rated = RatedReading<RatedSnapshot>;
+
+export const rated = <T extends RatingReading>(
+  snapshot: T | undefined,
+): snapshot is RatedReading<T> =>
   snapshot !== undefined &&
   snapshot.ratingAvg !== null &&
   snapshot.ratingCount !== null &&
@@ -39,7 +51,7 @@ const rated = (snapshot: RatedSnapshot | undefined): snapshot is Rated =>
 
 const TENTH_TOLERANCE = 1e-9;
 
-const wholeTenths = (from: number, to: number): number =>
+export const wholeTenths = (from: number, to: number): number =>
   Math.floor((from - to) * 10 + TENTH_TOLERANCE);
 
 function referenceOf(
@@ -65,7 +77,7 @@ const shippedVersion = (latest: Rated, reference: Rated): string | null =>
     ? latest.version
     : null;
 
-interface MeasuredDrop {
+export interface MeasuredDrop {
   drop: RatingDrop;
   reference: Rated;
 }
@@ -117,12 +129,16 @@ function deepestShownSince(
   }, 0);
 }
 
-export function newRatingDrop(
+export function newMeasuredRatingDrop(
   history: readonly RatedSnapshot[],
-): RatingDrop | null {
+): MeasuredDrop | null {
   const current = measuredDropAt(history, 0);
   if (!current) return null;
   return current.drop.dropTenths > deepestShownSince(history, current.reference)
-    ? current.drop
+    ? current
     : null;
 }
+
+export const newRatingDrop = (
+  history: readonly RatedSnapshot[],
+): RatingDrop | null => newMeasuredRatingDrop(history)?.drop ?? null;

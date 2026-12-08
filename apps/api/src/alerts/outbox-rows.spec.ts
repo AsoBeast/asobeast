@@ -20,6 +20,7 @@ import {
 import {
   appDelisted,
   appUnlistedMarket,
+  funnelSpike,
   ratingDropped,
   reviewSpike,
 } from './listing-events.fixture';
@@ -436,6 +437,23 @@ describe('outboxRows for the rating and review events', () => {
         appId: 'a',
         keywordId: null,
         dedupeKey: 'review.spike:a:2026-11-02',
+        payload,
+      },
+    ]);
+  });
+
+  it('keys a funnel spike by its event, app and day', () => {
+    const payload = funnelSpike({
+      app: { id: 'app_1', name: 'My App', store: 'APP_STORE' },
+      date: '2026-11-30',
+    });
+
+    expect(outboxRows(payload)).toEqual([
+      {
+        event: 'funnel.browse_spike',
+        appId: 'app_1',
+        keywordId: null,
+        dedupeKey: 'funnel.browse_spike:app_1:2026-11-30',
         payload,
       },
     ]);

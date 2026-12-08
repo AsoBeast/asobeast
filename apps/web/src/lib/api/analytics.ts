@@ -1,5 +1,6 @@
 import type {
   AppSummary,
+  FunnelSpikeReport,
   PortfolioHistory,
   PortfolioHistoryDays,
   PortfolioHistoryScope,
@@ -94,5 +95,17 @@ export function getFunnel(
   if (country) params.set("country", country);
   return apiFetch<StoreFunnelReport>(
     withQuery(`/apps/${appId}/funnel`, params),
+  );
+}
+
+export function getFunnelSpikes(
+  appId: string,
+  days: number,
+  country?: string,
+): Promise<FunnelSpikeReport> {
+  const params = new URLSearchParams({ days: String(days) });
+  if (country) params.set("country", country);
+  return apiFetch<FunnelSpikeReport>(
+    withQuery(`/apps/${appId}/funnel/spikes`, params),
   );
 }

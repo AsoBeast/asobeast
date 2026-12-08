@@ -1,23 +1,40 @@
-import { DEFAULT_LOCALE, LOCALES } from "@asobeast/shared";
+import { LOCALES, RELEASED_LOCALES } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
-import { catalogOf } from "./catalog";
+import { catalogOf, type MessageNamespace } from "./catalog";
+import { catalogDefects, fragmentDefects } from "./check";
+import * as english from "./en";
+
+const NAMESPACES = Object.keys(english) as MessageNamespace[];
 
 describe("catalogOf", () => {
   it("words the alerts in English", () => {
-    expect(catalogOf("en", "alerts").rankFirst).toBe(
-      "{app} ranks for {keyword} for the first time, at {rank}",
-    );
+    expect(catalogOf("en", "alerts").unnamedApp).toBe("An app");
   });
 
   it("derives the pseudo locale from English and keeps its arguments", () => {
     expect(catalogOf("en-XA", "alerts").rankFirst).toBe(
-      "[{app} ráñkš fór {keyword} fór ţhé fíršţ ţímé, áţ {rank}]",
+      '[{app} ráñkš fór "{keyword}" fór ţhé fíršţ ţímé, áţ #{position} one two]',
     );
   });
+});
 
-  it.each(LOCALES)("holds every English key in %s", (locale) => {
-    expect(Object.keys(catalogOf(locale, "alerts"))).toEqual(
-      Object.keys(catalogOf(DEFAULT_LOCALE, "alerts")),
+describe.each(LOCALES)("the %s catalog", (locale) => {
+  it.each(NAMESPACES)("words %s without a defect", (namespace) => {
+    const { defects } = catalogDefects(
+      english[namespace],
+      catalogOf(locale, namespace),
+      locale,
     );
+
+    expect(defects).toEqual([]);
   });
+});
+
+describe.each(RELEASED_LOCALES)("the released %s catalog", (locale) => {
+  it.each(NAMESPACES)(
+    "lets every select of %s hold a whole sentence",
+    (namespace) => {
+      expect(fragmentDefects(catalogOf(locale, namespace))).toEqual([]);
+    },
+  );
 });

@@ -86,6 +86,7 @@ function ownedStats(payload: AlertBatchPayload): Stat[] {
     { label: 'New reviews', value: counts.newReviews, tone: 'neutral' },
     { label: 'Rating drops', value: counts.ratingDrops, tone: 'down' },
     { label: 'Review spikes', value: counts.reviewSpikes, tone: 'neutral' },
+    { label: 'Store funnel spikes', value: counts.funnelSpikes, tone: 'up' },
     { label: 'New actions', value: counts.actions, tone: 'neutral' },
   ];
   return stats.filter((stat) => stat.value > 0);
@@ -107,6 +108,7 @@ function ownedSummary(payload: AlertBatchPayload): string {
     [counts.chartMoves, 'chart move'],
     [counts.ratingDrops, 'rating drop'],
     [counts.reviewSpikes, 'review spike'],
+    [counts.funnelSpikes, 'store funnel spike'],
     [counts.availability, 'availability change'],
   ];
   return entries

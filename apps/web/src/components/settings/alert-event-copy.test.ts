@@ -30,11 +30,14 @@ describe("PICKER_EVENTS", () => {
     ]);
   });
 
-  it("ends the picker with the store availability events", () => {
-    expect(PICKER_EVENTS.slice(-3)).toEqual([
+  it("ends the picker with the store availability and console events", () => {
+    expect(PICKER_EVENTS.slice(-6)).toEqual([
       "chart.milestone",
       "app.delisted",
       "app.unlisted_market",
+      "funnel.browse_spike",
+      "funnel.install_spike",
+      "funnel.new_market",
     ]);
   });
 

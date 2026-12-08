@@ -31,6 +31,11 @@ export interface FunnelCopy {
   refusedAskOwner: string;
 }
 
+export const REACH_METRIC = {
+  APP_STORE: "impressions",
+  GOOGLE_PLAY: "pageViews",
+} as const satisfies Record<Store, keyof StoreFunnelChange>;
+
 export const FUNNEL_GETS_LABEL: Record<Store, string> = {
   APP_STORE: "Get taps",
   GOOGLE_PLAY: "Acquisitions",
@@ -115,15 +120,17 @@ export function windowOf(
   return report.windows.find((window) => window.days === days) ?? null;
 }
 
+export const trendPoints = (
+  { points }: StoreFunnelReport,
+  days: number,
+): StoreFunnelPoint[] => points.filter((point) => point.complete).slice(-days);
+
 export function funnelTrend(
   report: StoreFunnelReport,
   metric: keyof StoreFunnelChange,
   days: number,
 ): number[] {
-  const values = report.points
-    .filter((point) => point.complete)
-    .slice(-days)
-    .map((point) => point.total[metric]);
+  const values = trendPoints(report, days).map((point) => point.total[metric]);
   return values.every((value) => value !== null) ? values : [];
 }
 
@@ -135,22 +142,23 @@ export function formatConversion(value: number | null): string {
   return value === null ? "—" : `${(value * PERCENT).toFixed(1)}%`;
 }
 
-export function searchShare(
+export function sourceShare(
   report: StoreFunnelReport,
   window: StoreFunnelWindow | null,
+  source: "search" | "browse",
 ): number | null {
   if (!window) return null;
-  const play = report.store === "GOOGLE_PLAY";
-  if (play && report.country !== null) return null;
+  if (report.store === "GOOGLE_PLAY" && report.country !== null) return null;
   const base = (counts: StoreFunnelPoint["total"]): number =>
-    (play ? counts.pageViews : counts.impressions) ?? 0;
+    counts[REACH_METRIC[report.store]] ?? 0;
   const inside = report.points.filter(
     (point) => point.date >= window.from && point.date <= window.to,
   );
   const total = inside.reduce((sum, point) => sum + base(point.total), 0);
-  if (total === 0) return null;
-  const search = inside.reduce((sum, point) => sum + base(point.search), 0);
-  return Math.round((search / total) * PERCENT);
+  const counted = inside.flatMap((point) => point[source] ?? []);
+  if (total === 0 || counted.length < inside.length) return null;
+  const share = counted.reduce((sum, counts) => sum + base(counts), 0) / total;
+  return Math.round(share * PERCENT);
 }
 
 export function trendValue(

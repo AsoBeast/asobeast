@@ -72,6 +72,7 @@ describe.each([
   "market_keyword_fields",
   "market_suggestions",
   "app_run_status",
+  "daily_runs",
   "keyword_breakdown",
   "shelf_presence",
 ])("%s", (name) => {

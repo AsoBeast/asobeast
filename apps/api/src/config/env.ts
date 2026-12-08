@@ -277,6 +277,10 @@ export const EnvSchema = z.object({
   LOG_LEVEL: z
     .enum(['error', 'warn', 'log', 'debug', 'verbose'])
     .default('debug'),
+  PSEUDO_LOCALE: z.preprocess(
+    blankAsUndefined,
+    z.enum(['true', 'false']).optional(),
+  ),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

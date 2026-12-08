@@ -185,6 +185,7 @@ export const HEALTH: HealthStatus = {
   redis: "up",
   pipeline: {
     lastDailyRunAt: new Date().toISOString(),
+    lastDailyRunStartedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
     stale: false,
     failedJobs: 0,
     actions: { generatedAt: new Date().toISOString(), open: 0 },
@@ -197,6 +198,9 @@ export const HEALTH_DEGRADED: HealthStatus = {
   redis: "up",
   pipeline: {
     lastDailyRunAt: new Date(Date.now() - 32 * 60 * 60 * 1000).toISOString(),
+    lastDailyRunStartedAt: new Date(
+      Date.now() - 33 * 60 * 60 * 1000,
+    ).toISOString(),
     stale: true,
     failedJobs: 3,
     actions: { generatedAt: null, open: 0 },
@@ -667,6 +671,8 @@ export const APP_1_RANKINGS: RankingSeries = {
 export const PL_HISTORY_COOKIE = "e2e-pl-history";
 
 export const NO_APPS_COOKIE = "e2e-no-apps";
+
+export const DAILY_RUNS_COOKIE = "e2e-daily-runs";
 
 export const STALE_CAPTURE_COOKIE = "e2e-stale-capture";
 
@@ -2369,9 +2375,9 @@ export const APP_1_CHANGE_IMPACT: ChangeImpactReport = {
             measured: 5,
           },
           medianPositionChange: -3,
-          visibilityBefore: 38.4,
+          visibilityBefore: 26.6,
           visibilityAfter: 42.1,
-          visibilityChange: 3.7,
+          visibilityChange: 15.5,
           overlappingChanges: [],
         },
         {
@@ -5579,6 +5585,11 @@ export const ACTIONS: ActionItem[] = [
       latestVersion: "4.2.0",
       negativeShare: 0.25,
       sampleReviewIds: ["rev-1", "rev-2"],
+      release: { version: "4.2.0", releasedOn: "2026-07-20", lowShare: 0.4 },
+      markets: [
+        { country: "de", from: 4.6, to: 4.2, ratingCount: 320 },
+        { country: "fr", from: 4.5, to: 4.4, ratingCount: 210 },
+      ],
     },
   },
   {

@@ -39,6 +39,15 @@ export interface ReportedApp {
   connected: boolean;
 }
 
+export interface MarketDayRow {
+  date: Date;
+  country: string;
+  browseImpressions: number;
+  impressions: number;
+  pageViews: number;
+  gets: number;
+}
+
 export interface FunnelRange {
   firstDate: string | null;
   lastDate: string | null;
@@ -53,11 +62,15 @@ const COUNTERS = {
   uniqueGets: true,
 } as const;
 
-export const reportingRequest = (appIds: string[], store?: Store) => ({
-  appId: { in: appIds },
+export const reporting = (store?: Store) => ({
   accessType: 'ONGOING',
   state: 'requested',
   connection: { status: 'active', ...(store ? { store } : {}) },
+});
+
+export const reportingRequest = (appIds: string[], store?: Store) => ({
+  appId: { in: appIds },
+  ...reporting(store),
 });
 
 @Injectable()
@@ -194,6 +207,25 @@ export class StoreFunnelService {
       where: { appId, date: { gte: from }, ...scope },
     });
     return days.map((day) => toDateKey(day.date));
+  }
+
+  marketDays(appId: string, from: Date): Promise<MarketDayRow[]> {
+    return this.prisma.$queryRaw<MarketDayRow[]>`
+      SELECT
+        "date",
+        "country",
+        COALESCE(SUM("impressions") FILTER (WHERE "sourceType" = 'browse'), 0)::int
+          AS "browseImpressions",
+        SUM("impressions")::int AS "impressions",
+        COALESCE(SUM("pageViews") FILTER (WHERE "pageType" = 'productPage'), 0)::int
+          AS "pageViews",
+        SUM("gets")::int AS "gets"
+      FROM "StoreFunnelDay"
+      WHERE "appId" = ${appId}
+        AND "date" >= ${from}
+        AND "country" IS NOT NULL
+      GROUP BY "date", "country"
+    `;
   }
 
   private async pageRows(

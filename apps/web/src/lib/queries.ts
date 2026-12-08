@@ -39,6 +39,7 @@ import {
 import {
   getAnnotations,
   getFunnel,
+  getFunnelSpikes,
   getStoreConnections,
   getChart,
   listChartFollows,
@@ -115,6 +116,7 @@ import {
   getRatingsHistory,
   getRecentChanges,
   getRunStatus,
+  getDailyRuns,
   getStoreHealth,
   getAiStatus,
   getReviewReplyGuidelines,
@@ -164,6 +166,8 @@ export const appKeys = {
   funnelRoot: (id: string) => [...appKeys.detail(id), "funnel"] as const,
   funnel: (id: string, days: number, country?: string) =>
     [...appKeys.funnelRoot(id), days, ...marketKey(country)] as const,
+  funnelSpikes: (id: string, days: number, country?: string) =>
+    [...appKeys.funnelRoot(id), "spikes", days, ...marketKey(country)] as const,
   keywordsRoot: (id: string) => [...appKeys.detail(id), "keywords"] as const,
   compareRoot: (id: string) => [...appKeys.detail(id), "compare"] as const,
   competitorAnalysis: (id: string) =>
@@ -377,6 +381,9 @@ export const webHealthKey = ["web-health"] as const;
 export const budgetKey = ["budget"] as const;
 
 export const runStatusKey = ["run-status"] as const;
+
+export const dailyRunsKey = (range: RangeParams) =>
+  ["daily-runs", range] as const;
 
 export const storeHealthKey = ["store-health"] as const;
 
@@ -853,6 +860,16 @@ export const funnelOptions = (id: string, days: number, country?: string) =>
     queryFn: () => getFunnel(id, days, country),
   });
 
+export const funnelSpikesOptions = (
+  id: string,
+  days: number,
+  country?: string,
+) =>
+  queryOptions({
+    queryKey: appKeys.funnelSpikes(id, days, country),
+    queryFn: () => getFunnelSpikes(id, days, country),
+  });
+
 export const keywordsOptions = (id: string, country?: string) =>
   queryOptions({
     queryKey: appKeys.keywords(id, country),
@@ -1106,6 +1123,12 @@ export const chartChangesOptions = (
   filter: ChangeTimelineFilter,
 ) => changesOptions(id, days + FIRST_DAY_LEAD, market, filter);
 
+export const chartSpikesOptions = (
+  id: string,
+  days: number,
+  market: string | undefined,
+) => funnelSpikesOptions(id, days + FIRST_DAY_LEAD, market);
+
 export const annotationsOptions = (id: string) =>
   queryOptions({
     queryKey: appKeys.annotations(id),
@@ -1311,6 +1334,14 @@ export const runStatusOptions = queryOptions({
   queryFn: getRunStatus,
   refetchInterval: 300_000,
 });
+
+export const dailyRunsOptions = (range: RangeParams) =>
+  queryOptions({
+    queryKey: dailyRunsKey(range),
+    queryFn: () => getDailyRuns(range),
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+  });
 
 export const STORE_HEALTH_POLL_MS = 60_000;
 

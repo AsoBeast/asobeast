@@ -26,6 +26,8 @@ import {
 import {
   appDelisted,
   appUnlistedMarket,
+  funnelSpike,
+  newMarkets,
   ratingDropped,
   reviewSpike,
 } from './listing-events.fixture';
@@ -93,6 +95,7 @@ describe('toAlertEventItem', () => {
       chartMilestone({ from: null, to: 7 }),
       ratingDropped(),
       reviewSpike(),
+      funnelSpike(),
       appDelisted(),
       appUnlistedMarket(),
     ].map((payload) => [payload.event, withIdentity(payload)] as const),
@@ -183,6 +186,8 @@ describe('eventMarket', () => {
     ['a chart event', chartEntered(), 'us'],
     ['a rating drop', ratingDropped({ country: 'fr' }), 'fr'],
     ['an unlisted market', appUnlistedMarket({ market: 'jp' }), 'jp'],
+    ['a new country', newMarkets(), 'br'],
+    ['a spike in two countries', withIdentity(funnelSpike()), 'us'],
     ['a delisting', appDelisted({ country: 'gb' }), 'gb'],
     ['a change with an identity', withIdentity(metadata), 'us'],
     ['a review with an identity', withIdentity(negative), 'us'],

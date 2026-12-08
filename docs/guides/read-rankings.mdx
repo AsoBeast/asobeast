@@ -19,7 +19,7 @@ The market menu at the top of the page scopes the report to one storefront. **Al
 | --- | --- |
 | A line rising toward the top | Position improving |
 | A gap with a hollow marker on the depth line | The app was checked and not found within the captured depth |
-| A gap with no marker | No check finished that day, and the tooltip says **Not checked** |
+| A gap with no marker | No check finished that day, and the tooltip says **Not checked**. When the instance did not run its daily checks that day, the tooltip also ends with **No daily run that day**; see [what happens when the instance was down](/concepts/pipeline#what-happens-when-the-instance-was-down) |
 | A single dot | One checked day between two days without a position |
 | `>200` or `>30` in the table | Checked and not found, expressed as a bound from that row's own depth |
 | `No apps` in the table | The store lists no apps for this search |
@@ -66,6 +66,8 @@ AsoBeast also marks every day your own listing changed, under the plot. A diamon
 Press **Competitor releases** to add the new versions your competitors shipped, as outlined diamonds above the plot. Point at the day to read which app released what. The button is there once the app tracks a competitor, and the visibility chart on the overview has it too.
 
 A mark sits on the day AsoBeast first saw the change, which can be a day after the store published it.
+
+With a connected store console, a star above the plot is the first day of a [spike in your store funnel](/guides/store-funnel#spike-days), when far more people than usual found your app or chose to get it. Point at it to read the highest day and the usual level.
 
 Agents write annotations too. A token with the write scope carries `add_annotation` and `delete_annotation`, so an agent that ships a listing change can leave the marker itself. See [MCP tool reference](/mcp/tools).
 
@@ -129,13 +131,18 @@ Under the title, a **Keyword in** line says where the app puts the keyword: **Ti
 
 The store's search results carry no subtitles, so AsoBeast shows and judges a subtitle only for your own apps and your competitors, from the newest listing it captured for that app in that country by the end of the shown day. Their subtitle sits under the title with the keyword's words underlined. Any other app is judged on its title alone, and when its title lacks the keyword the line reads **Not in the title**, subtitle not known.
 
-Google Play has no subtitle; its second indexed field is the short description, the line of up to 80 characters under the title on the product page. Its search results do not carry it, so AsoBeast reads it from the listing it captures for your apps and your competitors in the keyword's country, the newest one by the end of the shown day, and shows it under the title with the keyword's words underlined. Any other app, and your own app before its listing in that country is first captured, reads **Not in the title**, short description not known, and never counts as **Neither** or as an outlier.
+Google Play has no subtitle; its second indexed field is the short description, the line of up to 80 characters under the title on the product page. Its search results do not carry it, so AsoBeast reads it from two places and shows it under the title with the keyword's words underlined.
+
+- **Your apps and your competitors** use the listing AsoBeast captures in the keyword's country, the newest one by the end of the shown day.
+- **Any other app**, and one you follow whose listing in that country was not captured by then, uses the product page a keyword score or a keyword inspection read. Each weekly score of a Google Play keyword reads the pages of its top 10, and AsoBeast keeps their short descriptions per country, so one page read serves every keyword the app ranks for there. The line ends with the day the page was read and is used for 16 days, that day included.
+
+An app with neither reads **Not in the title**, short description not known, and never counts as **Neither** or as an outlier. An empty short description in a captured listing counts as not known.
 
 ### Outliers
 
 An **Outlier** badge marks a competitor in the top 10 whose title and subtitle both lack the keyword. It may still hold the keyword in its keyword field, which the store keeps private, or in another language the store reads in that country. Your own app never gets the badge, because its keyword field is yours to check on the metadata page.
 
-On Google Play the badge marks a competitor in the top 10 whose title and short description both lack the keyword. It may still hold the keyword in its long description, which Google Play also reads and its search results do not show.
+On Google Play the badge marks a competitor in the top 10 whose title and short description both lack the keyword, whichever of the two places the short description came from. It may still hold the keyword in its long description, which Google Play also reads and its search results do not show.
 
 ### The summary
 

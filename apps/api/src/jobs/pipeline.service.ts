@@ -24,6 +24,7 @@ import { TrackedKeywordAccess } from '../keywords/tracked-keyword.access';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   categoryJobId,
+  CheckKeywordPayload,
   checkJobId,
   dailyCompleteJobId,
   DailyCompletePayload,
@@ -44,6 +45,7 @@ import {
   reviewSyncJobOptions,
 } from './job-options';
 import { ActiveWorkspaces } from './active-workspaces';
+import { CheckedToday } from './checked-today';
 import { enqueueReplacingFailed } from './enqueue-replacing-failed';
 import { DailyCapacity } from './daily-capacity.service';
 import { DailyCategoryBuckets } from './daily-category-buckets.service';
@@ -94,10 +96,18 @@ export class PipelineService {
     private readonly quota: QuotaService,
     private readonly overLimit: OverLimitRegistry,
     private readonly capacity: DailyCapacity,
+    private readonly checkedToday: CheckedToday,
   ) {}
 
   async fanOutDaily(): Promise<FanOutSummary> {
-    const date = utcDateKey();
+    const { summary, failure } = await this.scheduleDaily(utcDateKey());
+    if (failure) throw failure;
+    return summary;
+  }
+
+  async scheduleDaily(
+    date: string,
+  ): Promise<{ summary: FanOutSummary; failure: Error | null }> {
     const { results, failures } = await this.fanOut.eachOf(
       await this.activeWorkspaces.forDailyRun(),
       () => this.dailyChildren(date),
@@ -127,12 +137,10 @@ export class PipelineService {
     );
 
     this.logger.log(`fan out ${JSON.stringify(summary)}`);
-    const failure = workspaceFailure(
-      failures,
-      'failed to schedule its daily run',
-    );
-    if (failure) throw failure;
-    return summary;
+    return {
+      summary,
+      failure: workspaceFailure(failures, 'failed to schedule its daily run'),
+    };
   }
 
   private async dailyChildren(
@@ -141,6 +149,10 @@ export class PipelineService {
     const scope = this.workspace.scopeFor('the daily fan-out');
     const targets = await this.targets.collect((keywords) =>
       this.withinKeywordLimit(keywords),
+    );
+    const keywords = await this.checkedToday.uncheckedOf(
+      targets.keywords,
+      new Date(date),
     );
     const buckets = await this.categoryBuckets.of(
       targets.apps.map((app) => app.id),
@@ -164,10 +176,14 @@ export class PipelineService {
         date,
         childOptions,
       ),
-      ...targets.keywords.map((keyword) => ({
+      ...keywords.map((keyword) => ({
         name: JOBS.CHECK_KEYWORD,
         queueName: queueNameForStore(keyword.store),
-        data: { keywordId: keyword.keywordId, ...scope },
+        data: {
+          keywordId: keyword.keywordId,
+          origin: 'scheduled',
+          ...scope,
+        } satisfies CheckKeywordPayload,
         opts: childOptions(`daily~check~${keyword.keywordId}~${date}`),
       })),
       ...targets.reviewApps.map((app) => ({
@@ -201,7 +217,10 @@ export class PipelineService {
     ];
 
     this.logger.log(
-      `fan out ${scope.workspaceId} ${JSON.stringify(countStages(children))}`,
+      `fan out ${scope.workspaceId} ${JSON.stringify({
+        ...countStages(children),
+        checkedToday: targets.keywords.length - keywords.length,
+      })}`,
     );
     return { children };
   }

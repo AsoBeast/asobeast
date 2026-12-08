@@ -41,6 +41,8 @@ The provenance names the source of the popularity and its confidence. `APPLE_ADS
 
 The results list the top 50 apps the store returned, in order, with title, developer, rating, rating count and the date of the last update where the store reports it. On Google Play the rating count and the dates are filled for the top 10, which get a detail lookup, and stay empty below them, because the search itself does not report them. Each title is graded against the phrase the same way as the search results of a tracked keyword: `phrase` holds the phrase, `words` holds every word in any order, `partial` holds some of the words and `none` holds none of them. The words of the phrase are marked in each title. Positions are 1 based. See [Positions and rank depth](/concepts/positions).
 
+On Google Play, each of the top 10 also shows the app's short description under its title, with the words of the phrase marked and the day AsoBeast read it. It comes from the detail lookups AsoBeast already makes for keyword scores and inspections, so showing it costs no extra store request. See [What a row shows](/guides/read-rankings#what-a-row-shows) for how long a read is used. Short descriptions are kept for less time than inspections, so an old inspection can lose them. See the [configuration reference](/configuration/reference).
+
 The suggestions are what the store autocomplete offers for the phrase, up to ten, in the store's order. A phrase the autocomplete offers is one users type, and its longer suggestions are candidates for an inspection of their own.
 
 ### Competition summary

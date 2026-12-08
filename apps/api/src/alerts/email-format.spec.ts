@@ -12,6 +12,7 @@ import {
 import {
   appDelisted,
   appUnlistedMarket,
+  funnelSpike,
   listingBatch,
   listingSection,
   rival,
@@ -855,6 +856,17 @@ describe('the rating and review events by email', () => {
     );
 
     expect(email.html).toContain('Summary: 1 rating drop · 1 review spike');
+  });
+
+  it('counts the store funnel spikes in a tile and in the preview text', async () => {
+    const email = await formatBatchEmail(
+      listingBatch(listingSection({ funnelSpikes: [funnelSpike()] }), [
+        funnelSpike(),
+      ]),
+    );
+
+    expect(email.html).toContain('Store funnel spikes');
+    expect(email.html).toContain('Summary: 1 store funnel spike');
   });
 
   it('shows neither tile in a batch without them', async () => {

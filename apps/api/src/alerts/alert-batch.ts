@@ -8,9 +8,11 @@ import {
   AlertBatchPayload,
   AlertBatchScope,
   ChartMovePayload,
+  FunnelSpikePayload,
   GranularAlertPayload,
   isAvailabilityPayload,
   isChartMovePayload,
+  isFunnelSpikePayload,
   MetadataChangedPayload,
   RankDroppedPayload,
   RankFirstPayload,
@@ -110,6 +112,7 @@ interface MutableSection {
   negativeReviews: ReviewNegativePayload[];
   newReviews: ReviewNewPayload[];
   reviewSpikes: ReviewSpikePayload[];
+  funnelSpikes: FunnelSpikePayload[];
   actions: ActionOpenedPayload[];
   competitors: Map<string, AlertBatchCompetitorSection>;
 }
@@ -301,6 +304,7 @@ function createSection(app: ResolvedApp): MutableSection {
     negativeReviews: [],
     newReviews: [],
     reviewSpikes: [],
+    funnelSpikes: [],
     actions: [],
     competitors: new Map(),
   };
@@ -348,6 +352,8 @@ function addOwnedSignal(
       section.ratingDrops.push(payload);
     } else if (payload.event === 'review.spike') {
       section.reviewSpikes.push(payload);
+    } else if (isFunnelSpikePayload(payload)) {
+      section.funnelSpikes.push(payload);
     } else if (payload.event === 'action.opened') {
       section.actions.push(payload);
     }
@@ -409,6 +415,7 @@ function finalizeSections(
       negativeReviews: section.negativeReviews,
       newReviews: section.newReviews,
       reviewSpikes: section.reviewSpikes,
+      funnelSpikes: section.funnelSpikes,
       actions: [...section.actions].sort(compareActions),
       competitors: [...section.competitors.values()].sort(compareSections),
     }))

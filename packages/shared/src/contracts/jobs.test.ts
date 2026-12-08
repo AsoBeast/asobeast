@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   APP_RUN_STAGES,
   appRunTotals,
+  DAILY_RUN_STATES,
   FIRST_RUN_HISTORY_DAYS,
   FIRST_RUN_STAGES,
   RUN_STATES,
@@ -11,6 +12,7 @@ import {
 import type {
   AppRunStage,
   AppRunStatus,
+  DailyRuns,
   FirstRunStage,
   FirstRunStatus,
   StoreHealthReport,
@@ -168,5 +170,27 @@ describe('the app run status', () => {
     expect([...RUN_STATES]).toEqual(['idle', 'running', 'complete', 'delayed']);
     expect(base).not.toHaveProperty('paused');
     expect(paused.paused).toBe(true);
+  });
+
+  it('wraps the daily run days in an object of closed states', () => {
+    const runs = {
+      days: [
+        {
+          date: '2026-12-01',
+          state: 'ran',
+          startedAt: '2026-12-01T03:00:00.000Z',
+          completedAt: null,
+        },
+        {
+          date: '2026-12-02',
+          state: 'missed',
+          startedAt: null,
+          completedAt: null,
+        },
+      ],
+    } satisfies DailyRuns;
+
+    expect([...DAILY_RUN_STATES]).toEqual(['ran', 'missed']);
+    expect(runs.days.map((day) => day.state)).toEqual(['ran', 'missed']);
   });
 });

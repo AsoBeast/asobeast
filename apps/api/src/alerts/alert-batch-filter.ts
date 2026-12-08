@@ -47,6 +47,7 @@ function sectionHasContent(section: AlertBatchAppSection): boolean {
     section.negativeReviews.length > 0 ||
     (section.newReviews ?? []).length > 0 ||
     (section.reviewSpikes ?? []).length > 0 ||
+    (section.funnelSpikes ?? []).length > 0 ||
     section.actions.length > 0 ||
     section.competitors.length > 0
   );
@@ -113,6 +114,10 @@ export function filterBatch(
         keeps,
       ),
       reviewSpikes: ownedOnly('review.spike', section.reviewSpikes ?? []),
+      funnelSpikes:
+        batch.scope === 'owned_apps'
+          ? allowedOf(section.funnelSpikes ?? [], allowed)
+          : [],
       actions:
         batch.scope === 'owned_apps' && allowed.has('action.opened')
           ? section.actions

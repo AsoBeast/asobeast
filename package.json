@@ -29,6 +29,7 @@
     "check:compose-env": "node .github/scripts/verify-compose-env.mjs",
     "check:compose-mounts": "node .github/scripts/verify-compose-mounts.mjs",
     "check:compose-web-origin": "node .github/scripts/verify-compose-web-origin.mjs",
+    "check:compose-redis": "node .github/scripts/verify-compose-redis.mjs",
     "check:env-documented": "node .github/scripts/verify-env-documented.mjs",
     "check:image-defaults": "node .github/scripts/verify-image-defaults.mjs",
     "check:playwright-image": "node .github/scripts/verify-playwright-image.mjs",

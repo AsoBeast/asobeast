@@ -17,9 +17,17 @@ Rankings say where your listing shows. The store funnel says whether people take
 | Get taps | Taps on Get, the closest daily figure to a download Apple publishes in this report |
 | Conversion | Get taps divided by unique impressions |
 
-The card shows the last 28 complete days, with the change against the 28 days before and the change of the last 7 complete days against the 7 before, the same windows the [change impact](/guides/listing-changes) uses. Each figure carries a small line of its last 28 complete days. The card also says what share of the impressions came from App Store search. The card follows the market switcher like every other overview card, so **All markets** adds every storefront and a market reads that storefront alone.
+The card shows the last 28 complete days, with the change against the 28 days before and the change of the last 7 complete days against the 7 before, the same windows the [change impact](/guides/listing-changes) uses. Each figure carries a small line of its last 28 complete days. The card also says what share of the impressions came from App Store search and what share from browsing. The card follows the market switcher like every other overview card, so **All markets** adds every storefront and a market reads that storefront alone.
 
 An app the connection does not cover and a competitor show no numbers. A member sees the card and the connection, and only the owner connects, verifies or disconnects.
+
+## Spike days
+
+A featuring usually shows up in your console before anyone tells you about it. AsoBeast compares each day with the 28 days before it and calls it a spike when browse traffic or Get taps (acquisitions on Google Play) jump far above their usual level: at least twice the usual number, and at least 50 browse impressions (store listing visitors on Google Play) or 20 Get taps. With one market chosen, the first activity there after 90 quiet days counts too. Spiking days close together read as one spike.
+
+The **Store funnel** card names the newest spikes of its 28 days with their highest day and the usual level, and puts a dot on the line of the figure that jumped. The [rankings chart](/guides/read-rankings#mark-events-on-the-charts) draws a star on the first day of each spike, so a rank that moved during a featuring explains itself. Agents read the same answer with the `funnel_spikes` tool.
+
+Only final days are judged: three days old on the App Store and seven on Google Play. A spike says that the numbers jumped, not why. A browse spike often means the store featured the app, but an ad campaign or a mention elsewhere can look the same. A day needs at least 21 reported days before it, so a new connection finds spikes once its history has arrived.
 
 ## Connect a store console
 
@@ -69,7 +77,7 @@ Google reports no impressions, so the card has three tiles.
 
 The daily sync lists the files of every Google Play app of the workspace in the bucket and reads two files of the current and the previous month: the country file and the traffic source file under `stats/store_performance/`. A file is downloaded only when Google wrote a new version of it since the last sync, so a sync without news downloads nothing. A file over 20 MB is skipped and named in the section, since a real monthly file is a few kilobytes. An app with no file in the bucket is shown as **No files in this bucket**, and one whose files Google refuses to the service account as **No access to this app**. A file that cannot be read is tried again a few minutes later without holding back the others, and the section says so when it still cannot be read.
 
-A market on the switcher reads the country file. **All markets** reads the traffic source file, which splits the visitors by Google Play search, explore and third party referrers, so the card states the search share there only. The two views never add rows of both files together.
+A market on the switcher reads the country file. **All markets** reads the traffic source file, which splits the visitors by Google Play search, explore and third party referrers, so the card states the search and browse shares there only. The two views never add rows of both files together.
 
 Google posts a day three to seven days after it ends, later than Apple, so the newest days of the card fill in over the following week. Google also changed how it counts store listing visitors and acquisitions on 10 July 2026, so compare periods that fall on the same side of that date.
 

@@ -38,6 +38,9 @@ export interface KeywordInspectionResult {
   updatedAt: string | null;
   titleMatch: SerpTitleMatch;
   titleSegments: KeywordBreakdownSegment[];
+  shortDescription?: string;
+  shortDescriptionSegments?: KeywordBreakdownSegment[];
+  shortDescriptionSeenOn?: string;
 }
 
 export interface KeywordInspectionSuggestion {

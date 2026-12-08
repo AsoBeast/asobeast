@@ -100,7 +100,7 @@ What to do immediately, without waiting for a fix.
 
 - **Failed jobs do not block the queue.** Each app, keyword and category is its own job. A job that fails is retried with backoff and then set aside, and the rest of the run continues. If Google Play is broken, the App Store still collects that night.
 - **Nothing is lost.** Every position, review and snapshot already captured stays exactly as it was. A break pauses collection.
-- **Decide whether to pause the daily run.** Leaving it on against a broken parser spends rate limit budget on requests that cannot succeed and fills the failed set. If the break is confirmed and a fix is days away, set `CRON_DAILY` to a schedule that will not fire, restart the API, and put it back afterwards. If a fix is hours away, leave it alone.
+- **Decide whether to pause the daily run.** Leaving it on against a broken parser spends rate limit budget on requests that cannot succeed and fills the failed set. If the break is confirmed and a fix is days away, set `CRON_DAILY` to a schedule that will not fire, restart the API, and put it back afterwards. For example `0 0 29 2 *`, which runs only on 29 February; a date that never exists, such as `0 0 31 2 *`, stops the API from starting. A paused schedule is never caught up later. If a fix is hours away, leave it alone.
 - **Clear the failed set once resolved.** Retry the failed jobs from `/admin/queues` if the day still matters, or discard them if the next daily run will cover it. Retrying a rank check for a date that has passed captures today's SERP under today's date, not the missed one.
 
 ## Recovery
@@ -156,7 +156,7 @@ Whether the missed days come back, honestly:
 | Reviews | Mostly. Reviews stay on the store, so a review sync collects what was missed |
 | Scores | Yes. Popularity and difficulty are recomputed from the data that is present |
 
-The honest summary is that a gap in ranking history stays a gap. Charts will show it. This is inherent to observing a search result rather than being handed a dataset.
+The honest summary is that a gap in ranking history stays a gap. Charts show it as not checked. This is inherent to observing a search result rather than being handed a dataset.
 
 ## Check the parsers directly
 

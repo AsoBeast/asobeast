@@ -3,6 +3,8 @@ import {
   CHANGE_FIELD_LABELS,
   formatUtcDate,
   formatUtcDateRange,
+  isChartMovePayload,
+  isFunnelSpikePayload,
   keywordLabel,
   type ChartMovePayload,
   type DigestWeeklyPayload,
@@ -15,6 +17,7 @@ import { summarizeActionEvidence } from '../action-lines';
 import type { ReportFact, ReportRow } from './report';
 import { chartLabel } from './report-chart-moves';
 import { availabilityFacts } from './report-availability';
+import { funnelSpikeFacts } from './report-funnel-spike';
 import { ratingDropFacts } from './report-rating-drop';
 import { reviewSpikeFacts } from './report-review-spike';
 import {
@@ -139,6 +142,12 @@ function chartMoveFacts(alert: ChartMovePayload): ReportFact[] {
   ];
 }
 
+function comparedFacts(alert: { fromDate?: string }): ReportFact[] {
+  return alert.fromDate
+    ? [fact('Compared with', formatUtcDate(alert.fromDate))]
+    : [];
+}
+
 function rankEventFacts(
   alert: RankMilestonePayload | RankFirstPayload | RankOvertakenPayload,
 ): ReportFact[] {
@@ -155,6 +164,7 @@ function rankEventFacts(
         rankCell(alert.from, alert.fromDepth, alert.fromResultCount),
       ),
       fact('To', rankCell(alert.to, alert.toDepth, alert.toResultCount)),
+      ...comparedFacts(alert),
     ];
   }
   return [
@@ -168,6 +178,7 @@ function rankEventFacts(
       'Your position',
       `${rankCell(alert.from, alert.fromDepth)} → ${rankCell(alert.to, alert.toDepth)}`,
     ),
+    ...comparedFacts(alert),
   ];
 }
 
@@ -175,6 +186,8 @@ export function factsOf(
   payload: GranularPayload,
   withFlag = true,
 ): ReportFact[] {
+  if (isChartMovePayload(payload)) return chartMoveFacts(payload);
+  if (isFunnelSpikePayload(payload)) return funnelSpikeFacts(payload);
   switch (payload.event) {
     case 'metadata.changed':
       return changeFacts(payload);
@@ -188,6 +201,7 @@ export function factsOf(
         fact('Keyword', keywordLabel(payload.keyword)),
         fact('From', rankCell(payload.from, payload.fromDepth, fromCount)),
         fact('To', rankCell(payload.to, payload.toDepth, toCount)),
+        ...comparedFacts(payload),
         fact('Alert threshold', `${payload.threshold}`),
       ];
     }
@@ -198,6 +212,7 @@ export function factsOf(
       return ratingDropFacts(
         payload,
         storefrontLabel(payload.country, withFlag),
+        (country) => storefrontLabel(country, withFlag),
       );
     case 'review.spike':
       return reviewSpikeFacts(payload);
@@ -243,10 +258,6 @@ export function factsOf(
       ];
     case 'digest.weekly':
       return digestFacts(payload);
-    case 'chart.entered':
-    case 'chart.left':
-    case 'chart.milestone':
-      return chartMoveFacts(payload);
     default:
       return rankEventFacts(payload);
   }

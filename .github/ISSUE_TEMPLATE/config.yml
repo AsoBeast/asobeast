@@ -9,6 +9,9 @@ contact_links:
   - name: Share an idea
     url: https://github.com/AsoBeast/asobeast/discussions/categories/ideas
     about: Suggest a feature and see what others asked for.
+  - name: Chat on Discord
+    url: https://asobeast.com/discord
+    about: Talk ASO and share your app with other app makers. No promised reply time.
   - name: Troubleshooting guide
     url: https://docs.asobeast.com/operations/troubleshooting
     about: Common symptoms of a self-hosted instance, each with its cause and fix.

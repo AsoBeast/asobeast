@@ -7,6 +7,7 @@ import type { ChangeField, Store, TrackedKeywordItem } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { ChartNotice, ChartSkeleton } from "@/components/charts/ChartStates";
 import { CHART_HEIGHT } from "@/components/charts/theme";
+import { useMissedDays } from "@/components/charts/use-missed-days";
 import {
   failedRead,
   InlineQueryError,
@@ -133,6 +134,7 @@ function PositionHistoryBody({
   changesRead,
   chart,
   view,
+  missedDays,
   chartRef,
 }: {
   keyword: TrackedKeywordItem;
@@ -143,6 +145,7 @@ function PositionHistoryBody({
   changesRead: ChangesRead;
   chart: RankingChartData | null;
   view: HistoryView | null;
+  missedDays: ReadonlySet<string>;
   chartRef: RefObject<HTMLDivElement | null>;
 }) {
   if (chart && view) {
@@ -179,6 +182,7 @@ function PositionHistoryBody({
           line={view.line}
           best={keyword.bestPosition ?? null}
           changes={changes}
+          missedDays={missedDays}
           label={`Position history of ${keyword.text}`}
           busy={read.isPlaceholderData}
           chartRef={chartRef}
@@ -234,6 +238,7 @@ export function PositionHistoryPanel({
   const chartRef = useRef<HTMLDivElement>(null);
   const bounds = presetToRange(range);
   const read = useRankingsRead(appId, keyword.keywordId, bounds);
+  const missedDays = useMissedDays(bounds);
   const changesRead = useChangesRead(appId, keyword, homeCountry, range);
   const chart = read.data
     ? buildRankingChart(
@@ -283,6 +288,7 @@ export function PositionHistoryPanel({
         changesRead={changesRead}
         chart={chart}
         view={view}
+        missedDays={missedDays}
         chartRef={chartRef}
       />
     </>

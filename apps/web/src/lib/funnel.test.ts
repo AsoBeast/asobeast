@@ -13,7 +13,7 @@ import {
   funnelTiles,
   noSearchTermsFact,
   refusalBody,
-  searchShare,
+  sourceShare,
   trendValue,
   windowOf,
 } from "./funnel";
@@ -88,11 +88,24 @@ describe("funnel helpers", () => {
   });
 
   it("reads the search share of impressions inside a window", () => {
-    expect(searchShare(REPORT, windowOf(REPORT, 28))).toBe(62);
-    expect(searchShare(REPORT, null)).toBeNull();
+    expect(sourceShare(REPORT, windowOf(REPORT, 28), "search")).toBe(62);
+    expect(sourceShare(REPORT, null, "search")).toBeNull();
     expect(
-      searchShare({ ...REPORT, points: [] }, windowOf(REPORT, 28)),
+      sourceShare({ ...REPORT, points: [] }, windowOf(REPORT, 28), "search"),
     ).toBeNull();
+  });
+
+  it("reads the browse share where every day reports browse", () => {
+    const browsed = REPORT.points.map((day) => ({
+      ...day,
+      browse: counts(21, 1),
+    }));
+    const last = windowOf(REPORT, 28);
+
+    expect(sourceShare({ ...REPORT, points: browsed }, last, "browse")).toBe(
+      21,
+    );
+    expect(sourceShare(REPORT, last, "browse")).toBeNull();
   });
 
   it("turns a measured change into a percentage for a trend chip", () => {
@@ -239,9 +252,9 @@ describe("google play funnel", () => {
   });
 
   it("reads the search share of visitors for all markets only", () => {
-    expect(searchShare(PLAY, windowOf(PLAY, 28))).toBe(75);
+    expect(sourceShare(PLAY, windowOf(PLAY, 28), "search")).toBe(75);
     expect(
-      searchShare({ ...PLAY, country: "de" }, windowOf(PLAY, 28)),
+      sourceShare({ ...PLAY, country: "de" }, windowOf(PLAY, 28), "search"),
     ).toBeNull();
   });
 

@@ -10,9 +10,12 @@ import type {
   PortfolioHistoryScope,
 } from "@asobeast/shared";
 import { activeDays, activityRows } from "@/components/actions/activity-chart";
+import { newestMissed, NoDailyRunNote } from "@/components/charts/daily-runs";
 import { ACTION_COLORS, MOVEMENT_COLORS } from "@/components/charts/theme";
+import { useMissedDays } from "@/components/charts/use-missed-days";
 import { Button } from "@/components/ui/button";
 import { storeLabel } from "@/lib/format";
+import { presetToRange } from "@/lib/ranges";
 import {
   actionActivityOptions,
   portfolioHistoryOptions,
@@ -187,15 +190,20 @@ function HistoryPanel({
   );
   const { data: portfolio } = useSuspenseQuery(portfolioOptions);
   const { data: run } = useSuspenseQuery(runStatusOptions);
+  const missed = useMissedDays(presetToRange(`${days}d`));
+  const through = newestMissed(missed);
   const noted = (shown: NotedMetric): DayNoter =>
     function notesOf(date) {
       return (
-        <DayNotes
-          history={history}
-          apps={portfolio.apps}
-          metric={shown}
-          date={date}
-        />
+        <>
+          <DayNotes
+            history={history}
+            apps={portfolio.apps}
+            metric={shown}
+            date={date}
+          />
+          <NoDailyRunNote day={date} missed={missed} />
+        </>
       );
     };
   const named = useScopeName(scope);
@@ -206,7 +214,7 @@ function HistoryPanel({
   if (metric === "moved") {
     return (
       <DivergingPanel
-        trend={divergingTrend(movementPairs(history), days)}
+        trend={divergingTrend(movementPairs(history), days, undefined, through)}
         subject={MOVEMENT}
         scope={scope}
         note={MOVEMENT_NOTE}
@@ -236,7 +244,7 @@ function HistoryPanel({
   }
 
   const subject = metric === "top10" ? TOP_TEN : VISIBILITY;
-  const trend = historyTrend(history, metric, unfinishedSince(run));
+  const trend = historyTrend(history, metric, unfinishedSince(run), through);
   const shown = markedDays(history, trend.rows);
   return (
     <Frame

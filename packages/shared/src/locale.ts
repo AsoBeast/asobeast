@@ -3,22 +3,41 @@ export type Locale = (typeof LOCALES)[number];
 
 export const RELEASED_LOCALES: readonly Locale[] = ['en'];
 export const DEVELOPMENT_LOCALES: readonly Locale[] = ['en-XA'];
-export const DEFAULT_LOCALE: Locale = 'en';
+export const SOURCE_LOCALE: Locale = 'en';
 
 export const LOCALE_COOKIE = 'asobeast_locale';
 export const LOCALE_HEADER = 'x-asobeast-locale';
 
-export function resolveLocale(
+export interface SpokenLocales {
+  development: boolean;
+}
+
+export function speaksDevelopmentLocales(env: {
+  NODE_ENV?: string;
+  PSEUDO_LOCALE?: string;
+}): boolean {
+  const asked = env.PSEUDO_LOCALE?.trim();
+  if (asked === 'true') return true;
+  if (asked === 'false') return false;
+  return env.NODE_ENV !== 'production';
+}
+
+export function spokenLocale(
   input: string | null | undefined,
-  { development }: { development: boolean },
-): Locale {
+  { development }: SpokenLocales,
+): Locale | null {
   const spoken = development
     ? [...RELEASED_LOCALES, ...DEVELOPMENT_LOCALES]
     : RELEASED_LOCALES;
   const wanted = input?.toLowerCase();
-  return (
-    spoken.find((locale) => locale.toLowerCase() === wanted) ?? DEFAULT_LOCALE
-  );
+  return spoken.find((locale) => locale.toLowerCase() === wanted) ?? null;
+}
+
+export function resolveLocale(
+  input: string | null | undefined,
+  spoken: SpokenLocales,
+): Locale {
+  return spokenLocale(input, spoken) ?? SOURCE_LOCALE;
 }
 
 const PSEUDO_LETTERS: ReadonlyMap<string, string> = new Map([
@@ -43,15 +62,59 @@ const ICU_TOKEN = new RegExp(
   'g',
 );
 
+const LETTER = /^[a-zA-Z]$/;
+const PADDING_WORDS = 'one two three four five six seven eight nine ten ';
+const PADDED_TENTHS = 3;
+
+function paddingFor(letters: number): string {
+  const length = Math.ceil((letters * PADDED_TENTHS) / 10);
+  const words = PADDING_WORDS.repeat(Math.ceil(length / PADDING_WORDS.length));
+  const padding = words.slice(0, length).trimEnd();
+  return padding ? ` ${padding}` : '';
+}
+
+class WordingLength {
+  private readonly letters = [0];
+  private readonly longest: number[] = [];
+
+  get insideArgument(): boolean {
+    return this.longest.length === this.letters.length;
+  }
+
+  get total(): number {
+    return this.letters[0];
+  }
+
+  open(): void {
+    (this.insideArgument ? this.letters : this.longest).push(0);
+  }
+
+  close(): void {
+    if (this.insideArgument) {
+      this.add(this.longest.pop() ?? 0);
+      return;
+    }
+    if (this.letters.length === 1) return;
+    const option = this.letters.pop() ?? 0;
+    const argument = this.longest.length - 1;
+    this.longest[argument] = Math.max(this.longest[argument], option);
+  }
+
+  add(letters: number): void {
+    this.letters[this.letters.length - 1] += letters;
+  }
+}
+
 export function pseudoMessage(text: string): string {
-  let depth = 0;
+  const length = new WordingLength();
   const worded = text.replace(ICU_TOKEN, (token) => {
-    if (token === '{') depth += 1;
-    if (token === '}') depth -= 1;
-    const insideArgument = depth % 2 === 1;
-    return insideArgument ? token : (PSEUDO_LETTERS.get(token) ?? token);
+    if (token === '{') length.open();
+    if (token === '}') length.close();
+    if (length.insideArgument) return token;
+    if (LETTER.test(token)) length.add(1);
+    return PSEUDO_LETTERS.get(token) ?? token;
   });
-  return `[${worded}]`;
+  return `[${worded}${paddingFor(length.total)}]`;
 }
 
 export interface MessageCatalog {

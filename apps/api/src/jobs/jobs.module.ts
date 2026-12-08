@@ -29,6 +29,7 @@ import { AppStoreWorker } from './app-store.worker';
 import { DigestDispatcher } from './digest.dispatcher';
 import { GplayWorker } from './gplay.worker';
 import { ActiveWorkspaces } from './active-workspaces';
+import { CheckedToday } from './checked-today';
 import { DefaultAlertsRun } from './default-alerts-run';
 import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
 import { LocalizationSweep } from './localization-sweep.service';
@@ -51,6 +52,8 @@ import { FirstRunStatusService } from './first-run-status.service';
 import { AppRunStatusService } from './app-run-status.service';
 import { FLOW_PRODUCERS, QUEUES } from './jobs.types';
 import { PipelineService } from './pipeline.service';
+import { DailyRunLedger } from './daily-run-ledger';
+import { DailyRunner } from './daily-runner';
 import { PipelineSchedules } from './pipeline-schedules';
 import { PipelineWorker } from './pipeline.worker';
 import { QueueErrorReporter } from './queue-error-reporter';
@@ -135,6 +138,7 @@ const bullBoardModules: DynamicModule[] =
   providers: [
     DefaultAlertsRun,
     ActiveWorkspaces,
+    CheckedToday,
     LocalizationSweep,
     KeywordDiscoverySweep,
     StoreReportFanOut,
@@ -152,6 +156,8 @@ const bullBoardModules: DynamicModule[] =
     GplayWorker,
     PipelineWorker,
     PipelineSchedules,
+    DailyRunLedger,
+    DailyRunner,
     PipelineService,
     QueueErrorReporter,
     QueueShutdown,

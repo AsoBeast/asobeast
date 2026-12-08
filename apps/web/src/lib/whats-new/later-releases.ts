@@ -28,9 +28,49 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "The rankings and visibility charts mark the day AsoBeast first saw a new version of your app, and can show your competitors' releases too.",
       },
       {
+        kind: "new",
+        title: "Spikes in your store funnel",
+        text: "The store funnel and the rankings chart mark the days when far more people than usual found your app or chose to get it.",
+      },
+      {
+        kind: "improved",
+        title: "What came before a rating drop",
+        text: "When your rating falls, the alert and the action now name the release that came just before it, unless the rating was already falling. On the App Store they also list up to five other countries where you track keywords and your rating fell over the same days.",
+      },
+      {
+        kind: "new",
+        title: "Alerts when your store numbers jump",
+        text: "With a connected store console, AsoBeast can tell you when far more people than usual find or install your app, and in which countries.",
+      },
+      {
+        kind: "new",
+        title: "Short descriptions for more Google Play results",
+        text: "The search results of a Google Play keyword now also show the short description of apps you do not follow, as the store gave it when a keyword score last read their page, with that day beside it. The summary counts them too, and the keyword inspector shows the same line for the top 10 apps.",
+      },
+      {
+        kind: "new",
+        title: "Days without a daily run say so",
+        text: "On the rankings page, in the keyword charts, in a keyword's position history, on an app's visibility chart and on the portfolio charts, the tooltip of a day on which your server did not run its daily checks now says No daily run that day. A day the checks ran and a keyword still has no position only says Not checked, so you can tell time the server was off from a check that failed. Days from before this update are not marked.",
+      },
+      {
+        kind: "improved",
+        title: "Rank alerts after a quiet day name the earlier check",
+        text: "After a day without checks, a rank alert now says which earlier day it compares with, so a drop over two days does not read like a drop overnight.",
+      },
+      {
+        kind: "improved",
+        title: "No second search after a late run",
+        text: "When a late daily run finishes its checks after midnight, the next run no longer searches those keywords again that day, which leaves more room for everything else.",
+      },
+      {
         kind: "improved",
         title: "Separate marks for price changes and releases",
         text: "Price changes now appear separately from new versions on the activity timeline.",
+      },
+      {
+        kind: "fixed",
+        title: "A restart no longer skips the day's rank checks",
+        text: "When your server was off or restarting at the time the daily checks are due, AsoBeast now runs them as soon as it is back the same day, and never twice in one day. Schedules lost with the job queue's data come back by themselves within minutes. A day the server was off from start to end still has no checks, because a past search result cannot be read again.",
       },
     ],
   },

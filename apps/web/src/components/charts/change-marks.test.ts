@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeEventItem, ChangeField, Store } from "@asobeast/shared";
-import { competitorReleaseMarks, ownMarks } from "./change-marks";
+import {
+  competitorReleaseMarks,
+  ownMarks,
+  withSpikes,
+  type ChartMark,
+} from "./change-marks";
 
 let sequence = 0;
 
@@ -240,5 +245,33 @@ describe("competitorReleaseMarks", () => {
     ];
 
     expect(released(events)).toEqual([]);
+  });
+});
+
+describe("withSpikes", () => {
+  const release = (date: string): ChartMark => ({
+    date,
+    kind: "competitorRelease",
+    lines: ["Flow 2.0 released"],
+  });
+  const spike: ChartMark = {
+    date: "2026-11-30",
+    kind: "spike",
+    lines: ["Get taps peaked."],
+  };
+
+  it("draws one shape on a day both fall on and keeps both lines", () => {
+    expect(
+      withSpikes([release("2026-11-29"), release("2026-11-30")], [spike]),
+    ).toEqual([
+      release("2026-11-29"),
+      { ...spike, lines: ["Get taps peaked.", "Flow 2.0 released"] },
+    ]);
+  });
+
+  it("leaves the releases alone without a spike", () => {
+    expect(withSpikes([release("2026-11-30")], [])).toEqual([
+      release("2026-11-30"),
+    ]);
   });
 });

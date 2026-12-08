@@ -128,6 +128,7 @@ model User {
   sessionVersion        Int               @default(0)
   termsAcceptedAt       DateTime?
   termsVersion          String?
+  locale                String?
   tokens                ApiToken[]
   sessions              Session[]
   actionEvents          ActionEvent[]
@@ -670,6 +671,17 @@ model SerpEntry {
   @@index([keywordId, date])
 }
 
+model PlayShortDescription {
+  storeAppId String
+  country    String
+  day        DateTime @db.Date
+  text       String
+  createdAt  DateTime @default(now())
+
+  @@id([storeAppId, country, day])
+  @@index([day])
+}
+
 model StoreIndexDay {
   store                  Store
   country                String
@@ -693,6 +705,14 @@ model StoreIndexDay {
   computedAt             DateTime @default(now())
 
   @@id([store, country, day, method])
+}
+
+model DailyRun {
+  date        DateTime  @id @db.Date
+  claimedBy   String
+  startedAt   DateTime
+  fannedOutAt DateTime?
+  completedAt DateTime?
 }
 
 model SearchSourceEpoch {
@@ -1108,6 +1128,7 @@ model StoreReportRequest {
   lastProcessingDate         DateTime?             @db.Date
   detailedReportId           String?
   detailedLastProcessingDate DateTime?             @db.Date
+  spikesJudgedThrough        DateTime?             @db.Date
   createdAt                  DateTime              @default(now())
   updatedAt                  DateTime              @updatedAt
   instances                  StoreReportInstance[]

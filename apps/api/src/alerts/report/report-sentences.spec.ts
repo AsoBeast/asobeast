@@ -19,6 +19,7 @@ import { Translator } from '../../i18n/translator';
 import {
   appDelisted,
   appUnlistedMarket,
+  funnelSpike,
   ratingDropped,
   reviewSpike,
 } from '../listing-events.fixture';
@@ -99,6 +100,34 @@ describe('sentenceOf', () => {
     );
   });
 
+  describe('after a gap in the checks', () => {
+    const clause = ', compared with the check on 3 Dec 2026';
+
+    it('names the check a drop compares with', () => {
+      expect(withFlags({ ...dropped, fromDate: '2026-12-03' }).text).toBe(
+        `My App dropped from #4 to #12 for "fitness app" in 🇺🇸 US${clause}`,
+      );
+    });
+
+    it('keeps a drop after a normal day as it was', () => {
+      expect(withFlags(dropped).text).toBe(
+        'My App dropped from #4 to #12 for "fitness app" in 🇺🇸 US',
+      );
+    });
+
+    it.each([
+      ['a drop to nothing listed', { ...droppedOut, toResultCount: 0 }],
+      ['a fall out of the top', droppedOut],
+      ['an improvement', improved],
+      ['a milestone', milestone()],
+      ['an overtake', overtake()],
+    ])('ends %s with the day it compares with', (_, payload) => {
+      expect(withFlags({ ...payload, fromDate: '2026-12-03' }).text).toBe(
+        `${withFlags(payload).text}${clause}`,
+      );
+    });
+  });
+
   it('says an improvement, also from outside the checked depth', () => {
     expect(withFlags(improved)).toEqual({
       emoji: '📈',
@@ -146,8 +175,29 @@ describe('sentenceOf', () => {
 
     expect(sentenceOf(firstRanking(), false, translate)).toEqual({
       emoji: '✨',
-      text: '[My App ráñkš fór "habit tracker" in US fór ţhé fíršţ ţímé, áţ #37]',
+      text: '[My App ráñkš fór "habit tracker" íñ US fór ţhé fíršţ ţímé, áţ #37 one two t]',
     });
+  });
+
+  it('says a first ranking of a keyword with no market', () => {
+    const keyword = { ...firstRanking().keyword, country: '' };
+
+    expect(sentenceOf({ ...firstRanking(), keyword }, false).text).toBe(
+      'My App ranks for "habit tracker" for the first time, at #37',
+    );
+  });
+
+  it('names an app without a name in the language it is given', () => {
+    const translate = new Translator().bind('en-XA', 'alerts');
+    const unnamed = {
+      ...firstRanking(),
+      app: { ...firstRanking().app, name: null },
+    };
+
+    expect(sentenceOf(unnamed, false).text).toMatch(/^An app ranks for /);
+    expect(sentenceOf(unnamed, false, translate).text).toMatch(
+      /^\[\[Añ áþþ on\] ráñkš fór /,
+    );
   });
 
   it('says a first ranking and an overtake', () => {
@@ -344,6 +394,19 @@ describe('sentenceOf for the rating and review events', () => {
       emoji: '💬',
       text: 'A spike of 34 reviews for My App on 2 Nov 2026: median 4 a day, 71% at 2 stars or lower',
     });
+  });
+});
+
+describe('sentenceOf for the store funnel events', () => {
+  it('words a spike in the language it is given', () => {
+    const translate = new Translator().bind('en-XA', 'alerts');
+
+    expect(withFlags(funnelSpike()).text).toMatch(
+      /^Browse impressions of My App were 6 times/,
+    );
+    expect(sentenceOf(funnelSpike(), false, translate).text).toMatch(
+      /^\[Brówšé ímþréššíóñš óf My App .*\]$/,
+    );
   });
 });
 

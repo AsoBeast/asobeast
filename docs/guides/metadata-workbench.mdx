@@ -47,6 +47,8 @@ These controls manage the list.
 
 Coverage answers one question per tracked keyword: does any indexed field of this listing contain it?
 
+Coverage preserves character width, just as it preserves accents. Full-width `カメラ` and half-width `ｶﾒﾗ` are distinct keywords: a field containing one does not cover the other. The same applies to Latin text such as `ASO` and `ＡＳＯ`. A [folded match](/guides/track-keywords#see-which-words-your-listing-holds) treats these width variants as equal, but does not count them as covered.
+
 A field contains a keyword when it has the keyword as whole words. Chinese, Japanese, Thai, Lao, Khmer and Burmese do not put spaces between words, so a keyword in one of those scripts counts wherever it appears in the field, and a character of those scripts ends a word written next to it as a space would. The subtitle `AIが3行要約` therefore contains `ai` and `iPhone用カメラ` contains `iphone`, while `SmartNewsアプリ` does not contain `news`. Korean does put spaces between words but attaches particles to their end, so a Korean keyword counts as a whole word or as a word followed by a particle: `운동` is found in `운동을`, but not in `운동화`, and `계부` is not found in `가계부`. A keyword that mixes scripts, such as `line 漫画`, counts when each of its words is found by its own rule.
 
 | Store | Fields that count toward coverage |

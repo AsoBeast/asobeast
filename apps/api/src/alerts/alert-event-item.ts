@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import {
   isAlertFeedEvent,
+  isFunnelSpikePayload,
   type AlertEventItem,
   type GranularAlertPayload,
 } from '@asobeast/shared';
@@ -36,6 +37,9 @@ export function eventMarket(payload: GranularAlertPayload): string | null {
     return payload.keyword.country;
   }
   if (payload.event === 'app.unlisted_market') return payload.market;
+  if (isFunnelSpikePayload(payload) && payload.markets.length === 1) {
+    return payload.markets[0].country;
+  }
   if ('country' in payload && typeof payload.country === 'string') {
     return payload.country;
   }
