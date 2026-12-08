@@ -214,6 +214,19 @@ const C2: ListingCase = {
   keywords: [{ text: 'budget planner' }, { text: 'budget tracker tools' }],
 };
 
+const C3: ListingCase = {
+  store: Store.GOOGLE_PLAY,
+  country: 'us',
+  appName: 'Paws',
+  title: 'Paws',
+  shortDescription: 'Happy days for every animal you love.',
+  description: 'Paws has pet food plans for you.',
+  keywords: [
+    { text: 'pet care' },
+    { text: 'pet food', position: 14, daysInBand: 7 },
+  ],
+};
+
 describe('listing advice the next run keeps', () => {
   it('I7 and K1: an optimised listing opens no listing action and detects the same twice', () => {
     const context = contextOf(K1, NOW);
@@ -229,6 +242,7 @@ describe('listing advice the next run keeps', () => {
   it.each([
     ['C1: two Google Play phrases sharing a word', C1],
     ['C2: two App Store phrases sharing a word', C2],
+    ['C3: an add and a push sharing a word', C3],
   ])(
     '%s are advised so that applying both repeats no word',
     (_name, listing) => {
@@ -248,13 +262,9 @@ describe('listing advice the next run keeps', () => {
     const placements = evidenceOf(
       detectedFor(G1, 'keyword.add_uncovered', 'keywordb keywordc'),
     ).placements;
-    expect(placements?.[0]).toMatchObject({
-      field: 'description',
-      room: true,
-    });
-    expect(placements).toContainEqual(
-      expect.objectContaining({ field: 'shortDescription', room: false }),
-    );
+    expect(placements).toEqual([
+      expect.objectContaining({ field: 'description', room: true }),
+    ]);
   });
 
   test('G2: a Google Play policy term is advised for the full description only, and the action resolves', () => {

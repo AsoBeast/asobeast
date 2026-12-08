@@ -15,9 +15,16 @@ export interface PlannedKeyword {
 
 export type FieldBudget = ReadonlyMap<MetadataField, number>;
 
+export type PlannedWords = ReadonlyMap<MetadataField, ReadonlySet<string>>;
+
+export interface MarketPlan {
+  chars: FieldBudget;
+  words: PlannedWords;
+}
+
 export interface PlacementPlan {
   planned: Map<string, ActionPlacement[]>;
-  left: FieldBudget;
+  left: MarketPlan;
 }
 
 const SEPARATOR_CHARS = 1;
@@ -34,6 +41,13 @@ export function budgetOf(fields: readonly MetadataFieldAudit[]): FieldBudget {
     fields.map((field) => [field.field, field.limit - field.chars]),
   );
 }
+
+export const openPlan = (
+  fields: readonly MetadataFieldAudit[],
+): MarketPlan => ({
+  chars: budgetOf(fields),
+  words: new Map(),
+});
 
 const byImpact = (left: PlannedKeyword, right: PlannedKeyword): number =>
   right.impact - left.impact || left.keywordId.localeCompare(right.keywordId);
@@ -58,14 +72,17 @@ const joinsText = (placement: ActionPlacement): boolean =>
 
 class FieldPlan {
   private readonly left: Map<MetadataField, number>;
-  private readonly words = new Map<MetadataField, Set<string>>();
+  private readonly words: Map<MetadataField, Set<string>>;
 
-  constructor(budget: FieldBudget) {
-    this.left = new Map(budget);
+  constructor(start: MarketPlan) {
+    this.left = new Map(start.chars);
+    this.words = new Map(
+      [...start.words].map(([field, words]) => [field, new Set(words)]),
+    );
   }
 
-  get budget(): FieldBudget {
-    return this.left;
+  get state(): MarketPlan {
+    return { chars: this.left, words: this.words };
   }
 
   freeFor(placement: ActionPlacement): number {
@@ -109,35 +126,36 @@ function withoutPlannedWords(
   return { ...placement, words, needs: countChars(words) + separator };
 }
 
+function fitted(placement: ActionPlacement, plan: FieldPlan): ActionPlacement {
+  const needs = plan.costOf(placement);
+  const free = plan.freeFor(placement);
+  return { ...placement, needs, free, room: needs <= free };
+}
+
 function plannedFor(
   placements: readonly ActionPlacement[],
   plan: FieldPlan,
 ): ActionPlacement[] {
-  let spent = false;
-  return placements.map((placement) => {
-    if (!placement.room) return placement;
-    const shaped = { ...placement, needs: plan.costOf(placement) };
-    const free = plan.freeFor(shaped);
-    const fits = shaped.needs <= free;
-    if (!spent && fits) {
-      spent = true;
-      plan.spend({ ...shaped, free });
-    }
-    return { ...shaped, free, room: fits };
-  });
+  const shaped = placements.map((placement) =>
+    placement.room ? fitted(placement, plan) : placement,
+  );
+  const reserved = shaped.find((placement) => placement.room);
+  if (!reserved) return shaped;
+  plan.spend(reserved);
+  return [reserved];
 }
 
 export function planPlacements(
   keywords: readonly PlannedKeyword[],
-  budget: FieldBudget,
+  start: MarketPlan,
 ): PlacementPlan {
-  const plan = new FieldPlan(budget);
+  const plan = new FieldPlan(start);
   const planned = new Map<string, ActionPlacement[]>();
   for (const keyword of [...keywords].sort(byImpact)) {
     const clean = keyword.placements.flatMap(
       (placement) => withoutPlannedWords(placement, plan) ?? [],
     );
-    planned.set(keyword.keywordId, roomFirst(plannedFor(clean, plan)));
+    planned.set(keyword.keywordId, plannedFor(clean, plan));
   }
-  return { planned, left: plan.budget };
+  return { planned, left: plan.state };
 }

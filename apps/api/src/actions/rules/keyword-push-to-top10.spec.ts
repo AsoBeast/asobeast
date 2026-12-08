@@ -113,13 +113,6 @@ describe('keyword.push_to_top10', () => {
           free: 20,
           room: true,
         },
-        {
-          field: 'subtitle',
-          words: 'budget planner',
-          needs: 15,
-          free: 20,
-          room: true,
-        },
       ],
     });
     expect(scoreImpact(detection.rule, detection.terms)).toEqual({
@@ -452,7 +445,7 @@ describe('where it moves the keyword', () => {
   const evidenceOf = (detection: { evidence: unknown }) =>
     detection.evidence as KeywordPushToTop10Evidence;
 
-  it('advises the clean strong placements', () => {
+  it('advises the clean strong placement it reserves', () => {
     const [detection] = detect([
       app({
         placements: placementsFor('kw_1', [
@@ -470,10 +463,7 @@ describe('where it moves the keyword', () => {
         words,
         room,
       ]),
-    ).toEqual([
-      ['subtitle', 'tracker', true],
-      ['title', 'budget planner', false],
-    ]);
+    ).toEqual([['subtitle', 'tracker', true]]);
   });
 
   it('holds a keyword with no clean strong field', () => {
@@ -554,7 +544,16 @@ describe('where it moves the keyword', () => {
         coverage: [coverage('kw_1', ['keywordField']), coverage('kw_new', [])],
         placements: new PlacedEverywhere([
           ['kw_1', subtitleOnly],
-          ['kw_new', subtitleOnly],
+          [
+            'kw_new',
+            [
+              placement('subtitle', {
+                words: 'focus timer',
+                needs: 15,
+                free: 20,
+              }),
+            ],
+          ],
         ]),
       }),
     ]);

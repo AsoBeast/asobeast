@@ -1,5 +1,10 @@
 import type { ActionPlacement, MetadataField } from '@asobeast/shared';
-import { budgetOf, planPlacements, PlannedKeyword } from './placement-plan';
+import {
+  budgetOf,
+  MarketPlan,
+  planPlacements,
+  PlannedKeyword,
+} from './placement-plan';
 
 let wordCount = 0;
 
@@ -21,6 +26,11 @@ const worded = (
   needs: number,
   free: number,
 ): ActionPlacement => ({ field, words, needs, free, room: needs <= free });
+
+const start = (entries: [MetadataField, number][] = []): MarketPlan => ({
+  chars: new Map(entries),
+  words: new Map(),
+});
 
 const planned = (
   keywordId: string,
@@ -55,12 +65,12 @@ describe('planPlacements', () => {
         planned('kw_a', 80, [placement('keywordField', 8, 10)]),
         planned('kw_b', 60, [placement('keywordField', 8, 10)]),
       ],
-      new Map([['keywordField', 10]]),
+      start([['keywordField', 10]]),
     );
 
     expect(rooms(plan.get('kw_a'))).toEqual([['keywordField', true, 10]]);
     expect(rooms(plan.get('kw_b'))).toEqual([['keywordField', false, 2]]);
-    expect(left.get('keywordField')).toBe(2);
+    expect(left.chars.get('keywordField')).toBe(2);
   });
 
   it('moves to the next field with room', () => {
@@ -72,16 +82,13 @@ describe('planPlacements', () => {
           placement('subtitle', 9, 12),
         ]),
       ],
-      new Map([
+      start([
         ['keywordField', 10],
         ['subtitle', 12],
       ]),
     );
 
-    expect(rooms(plan.get('kw_b'))).toEqual([
-      ['subtitle', true, 12],
-      ['keywordField', false, 2],
-    ]);
+    expect(rooms(plan.get('kw_b'))).toEqual([['subtitle', true, 12]]);
   });
 
   it('breaks ties by keyword id', () => {
@@ -90,7 +97,7 @@ describe('planPlacements', () => {
         planned('kw_b', 70, [placement('keywordField', 8, 10)]),
         planned('kw_a', 70, [placement('keywordField', 8, 10)]),
       ],
-      new Map([['keywordField', 10]]),
+      start([['keywordField', 10]]),
     );
 
     expect(plan.get('kw_a')?.[0].room).toBe(true);
@@ -100,11 +107,46 @@ describe('planPlacements', () => {
   it('never spends a placement without room', () => {
     const { planned: plan, left } = planPlacements(
       [planned('kw_a', 80, [placement('subtitle', 12, 4)])],
-      new Map([['subtitle', 4]]),
+      start([['subtitle', 4]]),
     );
 
     expect(rooms(plan.get('kw_a'))).toEqual([['subtitle', false, 4]]);
-    expect(left.get('subtitle')).toBe(4);
+    expect(left.chars.get('subtitle')).toBe(4);
+  });
+
+  it('offers only the field it reserved when one fits', () => {
+    const { planned: plan } = planPlacements(
+      [
+        planned('kw_a', 80, [
+          worded('title', 'photo editor', 13, 19),
+          worded('shortDescription', 'photo editor', 13, 20),
+        ]),
+        planned('kw_b', 60, [
+          worded('shortDescription', 'drawing tools', 14, 20),
+        ]),
+      ],
+      start([
+        ['title', 19],
+        ['shortDescription', 20],
+      ]),
+    );
+
+    expect(plan.get('kw_a')).toEqual([worded('title', 'photo editor', 13, 19)]);
+    expect(plan.get('kw_b')).toEqual([
+      worded('shortDescription', 'drawing tools', 14, 20),
+    ]);
+  });
+
+  it('carries the words an earlier plan added', () => {
+    const { planned: plan } = planPlacements(
+      [planned('kw_a', 80, [worded('title', 'pet care', 9, 26)])],
+      {
+        chars: new Map([['title', 17]]),
+        words: new Map([['title', new Set(['pet'])]]),
+      },
+    );
+
+    expect(plan.get('kw_a')).toEqual([]);
   });
 
   it('counts the separator once a field already took an addition', () => {
@@ -113,13 +155,13 @@ describe('planPlacements', () => {
         planned('kw_a', 80, [worded('subtitle', 'expense planner', 15, 30)]),
         planned('kw_b', 60, [worded('subtitle', 'savings tracker', 15, 30)]),
       ],
-      new Map([['subtitle', 30]]),
+      start([['subtitle', 30]]),
     );
 
     expect(plan.get('kw_b')).toEqual([
       worded('subtitle', 'savings tracker', 16, 15),
     ]);
-    expect(left.get('subtitle')).toBe(15);
+    expect(left.chars.get('subtitle')).toBe(15);
   });
 
   it('leaves out of a keyword field addition the words an earlier addition plans', () => {
@@ -131,7 +173,7 @@ describe('planPlacements', () => {
           worded('keywordField', 'budget,tracker,tools', 20, 100),
         ]),
       ],
-      new Map([
+      start([
         ['subtitle', 30],
         ['keywordField', 100],
       ]),
@@ -151,7 +193,7 @@ describe('planPlacements', () => {
           worded('shortDescription', 'night moon', 10, 80),
         ]),
       ],
-      new Map([
+      start([
         ['title', 25],
         ['shortDescription', 80],
       ]),
@@ -168,19 +210,19 @@ describe('planPlacements', () => {
         planned('kw_a', 80, [worded('subtitle', 'photo editor', 12, 30)]),
         planned('kw_b', 60, [worded('subtitle', 'photo filter', 12, 30)]),
       ],
-      new Map([['subtitle', 30]]),
+      start([['subtitle', 30]]),
     );
 
     expect(plan.get('kw_b')).toEqual([]);
-    expect(left.get('subtitle')).toBe(18);
+    expect(left.chars.get('subtitle')).toBe(18);
   });
 
   it('takes the free characters of a field the budget does not list from its placement', () => {
     const { left } = planPlacements(
       [planned('kw_a', 80, [placement('keywordField', 7, 100)])],
-      new Map(),
+      start(),
     );
 
-    expect(left.get('keywordField')).toBe(93);
+    expect(left.chars.get('keywordField')).toBe(93);
   });
 });

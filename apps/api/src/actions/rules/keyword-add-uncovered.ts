@@ -17,7 +17,7 @@ import type { KeywordPlacement } from '../../metadata/keyword-placements';
 import type { ActionContext, ActionContextApp } from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
-import { budgetOf, FieldBudget } from '../placement-plan';
+import { MarketPlan, openPlan } from '../placement-plan';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import {
   adviceFrom,
@@ -168,7 +168,7 @@ export const marketKey = (appId: string, country: string): string =>
 interface PlannedMarket {
   key: string;
   detections: DetectedAction[];
-  left: FieldBudget;
+  left: MarketPlan;
 }
 
 const NO_HOLDS: HeldKeywords = new Map();
@@ -179,17 +179,17 @@ const plannedMarkets = (
 ): PlannedMarket[] =>
   context.apps.flatMap((app) =>
     appListings(app).map((market) => {
-      const budget = budgetOf(market.fields);
+      const start = openPlan(market.fields);
       const plan = planDetections(
         detectInMarket(app, market).map((detection) =>
           withHold(detection, holds),
         ),
-        () => budget,
+        () => start,
       );
       return {
         key: marketKey(app.id, market.country),
         detections: plan.detections,
-        left: plan.left.get(market.country) ?? budget,
+        left: plan.left.get(market.country) ?? start,
       };
     }),
   );
@@ -204,7 +204,7 @@ export function detectKeywordAddUncovered(
 export function plannedUncovered(
   context: ActionContext,
   holds: HeldKeywords,
-): ReadonlyMap<string, FieldBudget> {
+): ReadonlyMap<string, MarketPlan> {
   return new Map(
     plannedMarkets(context, holds).map((market) => [market.key, market.left]),
   );

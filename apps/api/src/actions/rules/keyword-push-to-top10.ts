@@ -22,7 +22,7 @@ import { actionFingerprint } from '../action-fingerprint';
 import { clampUnit, scoreImpact } from '../action-impact';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import type { ActionDetector, DetectedAction } from '../action-rule';
-import { budgetOf, FieldBudget } from '../placement-plan';
+import { MarketPlan, openPlan } from '../placement-plan';
 import { heldFirstWithin } from './held-first-within';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import { marketKey, plannedUncovered } from './keyword-add-uncovered';
@@ -176,12 +176,12 @@ const impactOf = (detection: DetectedAction): number =>
 interface PushClaims {
   claimed: ReadonlySet<string>;
   holds: HeldKeywords;
-  budgets: ReadonlyMap<string, FieldBudget>;
+  plans: ReadonlyMap<string, MarketPlan>;
 }
 
 function detectForApp(
   app: ActionContextApp,
-  { claimed, holds, budgets }: PushClaims,
+  { claimed, holds, plans }: PushClaims,
   now: Date,
 ): DetectedAction[] {
   const candidates = appListings(app).flatMap((market) =>
@@ -221,8 +221,8 @@ function detectForApp(
         .map((detection) => ({ ...detection, withheld: true as const })),
     ],
     (country) =>
-      budgets.get(marketKey(app.id, country)) ??
-      budgetOf(markets.get(country)?.fields ?? []),
+      plans.get(marketKey(app.id, country)) ??
+      openPlan(markets.get(country)?.fields ?? []),
   ).detections;
 }
 
@@ -236,9 +236,9 @@ export function detectKeywordPushToTop10(
     ),
   );
   const holds = heldKeywords(context, now);
-  const budgets = plannedUncovered(context, holds);
+  const plans = plannedUncovered(context, holds);
   return context.apps.flatMap((app) =>
-    detectForApp(app, { claimed, holds, budgets }, now),
+    detectForApp(app, { claimed, holds, plans }, now),
   );
 }
 

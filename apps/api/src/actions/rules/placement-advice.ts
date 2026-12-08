@@ -8,7 +8,7 @@ import type { KeywordPlacement } from '../../metadata/keyword-placements';
 import { scoreImpact } from '../action-impact';
 import type { DetectedAction } from '../action-rule';
 import {
-  FieldBudget,
+  MarketPlan,
   planPlacements,
   PlannedKeyword,
   roomFirst,
@@ -77,7 +77,7 @@ function blockedByPlan(detection: DetectedAction): DetectedAction {
 
 interface PlannedDetections {
   detections: DetectedAction[];
-  left: ReadonlyMap<string, FieldBudget>;
+  left: ReadonlyMap<string, MarketPlan>;
 }
 
 const plannedKeyword = (detection: DetectedAction): PlannedKeyword[] => {
@@ -95,16 +95,16 @@ const plannedKeyword = (detection: DetectedAction): PlannedKeyword[] => {
 
 export function planDetections(
   detections: readonly DetectedAction[],
-  budgetFor: (country: string) => FieldBudget,
+  startFor: (country: string) => MarketPlan,
 ): PlannedDetections {
   const planned = new Map<string, ActionPlacement[]>();
-  const left = new Map<string, FieldBudget>();
+  const left = new Map<string, MarketPlan>();
   for (const country of new Set(detections.map((entry) => entry.country))) {
     const plan = planPlacements(
       detections
         .filter((detection) => detection.country === country)
         .flatMap(plannedKeyword),
-      budgetFor(country),
+      startFor(country),
     );
     plan.planned.forEach((placements, keywordId) =>
       planned.set(keywordId, placements),

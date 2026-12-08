@@ -393,7 +393,7 @@ describe('keyword.add_uncovered', () => {
         placements: placementsFor('kw_1', placements),
       });
 
-    it('advises only clean placements, room first, in field order', () => {
+    it('advises the first clean placement with room, and only that one', () => {
       const evidence = evidenceOf(
         detectKeywordAddUncovered(
           context([
@@ -415,13 +415,6 @@ describe('keyword.add_uncovered', () => {
           needs: 15,
           free: 90,
           room: true,
-        },
-        {
-          field: 'subtitle',
-          words: 'budget planner',
-          needs: 15,
-          free: 20,
-          room: false,
         },
       ]);
       expect(evidence).not.toHaveProperty('blockedBy');
@@ -460,10 +453,7 @@ describe('keyword.add_uncovered', () => {
 
       expect(
         evidence.placements?.map(({ field, room }) => [field, room]),
-      ).toEqual([
-        ['description', true],
-        ['shortDescription', false],
-      ]);
+      ).toEqual([['description', true]]);
     });
 
     it('App Store: holds the keyword when no field is clean', () => {
