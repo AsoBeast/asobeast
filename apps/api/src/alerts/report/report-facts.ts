@@ -178,6 +178,7 @@ function rankEventFacts(
       'Your position',
       `${rankCell(alert.from, alert.fromDepth)} → ${rankCell(alert.to, alert.toDepth)}`,
     ),
+    ...comparedFacts(alert),
   ];
 }
 

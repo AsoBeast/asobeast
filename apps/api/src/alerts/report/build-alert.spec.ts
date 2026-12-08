@@ -298,6 +298,18 @@ describe('buildAlert', () => {
     });
   });
 
+  it('lists the check an overtake compares with after a gap', () => {
+    expect(
+      factMap(buildAlert(overtake({ fromDate: '2026-12-03' }), null).facts),
+    ).toMatchObject({
+      'Your position': '#5 → #6',
+      'Compared with': '3 Dec 2026',
+    });
+    expect(
+      factMap(buildAlert(overtake(), null).facts)['Compared with'],
+    ).toBeUndefined();
+  });
+
   it('says No apps on a digest mover side whose search listed no apps', () => {
     const withMovers = digestWithMovers({
       moversDown: [
