@@ -7,6 +7,7 @@ import {
 import { DailyBudgetService } from '../jobs/daily-budget.service';
 import { CoveragePreviewService } from '../metadata/coverage-preview.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { messageOf } from './action-context';
 import { ActionPreviewService } from './action-preview.service';
 import {
   draftActionPreview,
@@ -36,7 +37,7 @@ export class DraftActionsService {
       return { ...result, actions: await this.actions(request, result) };
     } catch (error) {
       this.logger.warn(
-        `Draft action preview failed for app ${appId}: ${error instanceof Error ? error.message : String(error)}`,
+        `Draft action preview failed for app ${appId}: ${messageOf(error)}`,
       );
       return result;
     }
