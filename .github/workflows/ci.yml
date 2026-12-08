@@ -34,6 +34,7 @@ jobs:
       - run: pnpm check:compose-env
       - run: pnpm check:compose-mounts
       - run: pnpm check:compose-web-origin
+      - run: pnpm check:compose-redis
       - run: pnpm check:env-documented
       - run: pnpm check:image-defaults
       - run: pnpm check:playwright-image
@@ -491,6 +492,10 @@ jobs:
           for service in postgres redis api web; do
             uid="$(docker compose -p asobeast exec -T "$service" awk '/^Uid:/{print $2}' /proc/1/status)"
             test "$uid" -ne 0
+          done
+          for setting in "appendonly yes" "appendfsync everysec" "maxmemory-policy noeviction"; do
+            set -- $setting
+            test "$(docker compose -p asobeast exec -T redis redis-cli CONFIG GET "$1" | tail -n 1)" = "$2"
           done
       - uses: ./.github/actions/setup
       - run: pnpm build:packages
