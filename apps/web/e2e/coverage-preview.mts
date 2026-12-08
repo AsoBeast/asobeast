@@ -173,6 +173,7 @@ function lintChanges(
     actionId:
       openActions.find(
         (action) =>
+          action.scope.country === country &&
           action.evidence?.rule === "metadata.fix_lint" &&
           action.evidence.field === field,
       )?.id ?? null,
@@ -191,29 +192,31 @@ function lintChanges(
 
 function draftActions(
   store: Store,
-  country: string,
+  { markets, country }: { markets: readonly string[]; country: string },
   texts: { live: Texts; draft: Texts },
   openActions: readonly ActionItem[],
 ): DraftActionPreview {
-  const lint = lintChanges(store, country, texts, openActions);
-  const resolvedKeywords = openActions.flatMap(
-    (action): DraftPreviewedAction[] => {
-      const keyword = action.scope.keywordText;
-      if (action.rule !== "keyword.add_uncovered" || !keyword) return [];
-      const before = verdict(store, texts.live, keyword);
-      const after = verdict(store, texts.draft, keyword);
-      if (before.covered || !after.covered) return [];
-      return [
-        {
-          rule: action.rule,
-          country: action.scope.country,
-          actionId: action.id,
-          keyword,
-          field: after.fields.find((field) => field.covered)?.field ?? null,
-        },
-      ];
-    },
+  if (markets.length === 0) return { resolves: [], opens: [], held: [] };
+  const judged = openActions.filter((action) =>
+    markets.includes(action.scope.country),
   );
+  const lint = lintChanges(store, country, texts, judged);
+  const resolvedKeywords = judged.flatMap((action): DraftPreviewedAction[] => {
+    const keyword = action.scope.keywordText;
+    if (action.rule !== "keyword.add_uncovered" || !keyword) return [];
+    const before = verdict(store, texts.live, keyword);
+    const after = verdict(store, texts.draft, keyword);
+    if (before.covered || !after.covered) return [];
+    return [
+      {
+        rule: action.rule,
+        country: action.scope.country,
+        actionId: action.id,
+        keyword,
+        field: after.fields.find((field) => field.covered)?.field ?? null,
+      },
+    ];
+  });
   return {
     resolves: [...resolvedKeywords, ...lint.resolves],
     opens: lint.opens,
@@ -288,7 +291,7 @@ export function mockCoveragePreview(
       : {}),
     actions: draftActions(
       store,
-      request.country ?? markets[0] ?? home,
+      { markets, country: request.country ?? markets[0] ?? home },
       { live, draft },
       openActions,
     ),
