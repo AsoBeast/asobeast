@@ -130,16 +130,14 @@ function withoutPlannedWords(
 function fitted(placement: ActionPlacement, plan: FieldPlan): ActionPlacement {
   const needs = plan.costOf(placement);
   const free = plan.freeFor(placement);
-  return { ...placement, needs, free, room: needs <= free };
+  return { ...placement, needs, free, room: placement.room && needs <= free };
 }
 
 function plannedFor(
   placements: readonly ActionPlacement[],
   plan: FieldPlan,
 ): ActionPlacement[] {
-  const shaped = placements.map((placement) =>
-    placement.room ? fitted(placement, plan) : placement,
-  );
+  const shaped = placements.map((placement) => fitted(placement, plan));
   const reserved = shaped.find((placement) => placement.room);
   if (!reserved) return shaped;
   plan.spend(reserved);

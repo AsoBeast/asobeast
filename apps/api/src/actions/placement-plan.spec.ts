@@ -91,6 +91,18 @@ describe('planPlacements', () => {
     expect(rooms(plan.get('kw_b'))).toEqual([['subtitle', true, 12]]);
   });
 
+  it('reports a placement without room against what the plan left in its field', () => {
+    const { planned: plan } = planPlacements(
+      [
+        planned('kw_a', 80, [placement('keywordField', 8, 10)]),
+        planned('kw_b', 60, [placement('keywordField', 12, 10)]),
+      ],
+      start([['keywordField', 10]]),
+    );
+
+    expect(rooms(plan.get('kw_b'))).toEqual([['keywordField', false, 2]]);
+  });
+
   it('breaks ties by keyword id', () => {
     const { planned: plan } = planPlacements(
       [
