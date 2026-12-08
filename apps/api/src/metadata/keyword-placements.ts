@@ -6,6 +6,7 @@ import {
   LintIssue,
   MetadataField,
   MetadataFieldAudit,
+  normalizeText,
   PlacementBlock,
   STORE_FIELD_LIMITS,
   tokenize,
@@ -124,10 +125,28 @@ const countedIssues = (
     ),
   );
 
+const writes = (words: string) => {
+  const written = ` ${normalizeText(words)} `;
+  return (issue: LintIssue): boolean => {
+    const offending = normalizeText(issue.offendingText ?? '');
+    return offending.length > 0 && written.includes(` ${offending} `);
+  };
+};
+
+const writtenIssues = (
+  fields: readonly MetadataFieldAudit[],
+  field: MetadataField,
+  words: string,
+): string[] =>
+  (fields.find((entry) => entry.field === field)?.issues ?? [])
+    .filter((issue) => counts(issue) && writes(words)(issue))
+    .map((issue) => issue.rule);
+
 function blocksOf(
   inputs: PlacementInputs,
   field: MetadataField,
   witness: string,
+  words: string,
 ): PlacementBlock[] {
   const { audit, built, keyword } = inputs;
   const target = draftTargetIn(audit.app, audit.market, audit.localization);
@@ -142,9 +161,12 @@ function blocksOf(
     lintContextOf(texts, built.lintSubject),
   );
   const before = countedIssues(built.fields);
-  const added = [...countedIssues(drafted)]
-    .filter(([key]) => !before.has(key))
-    .map(([, rule]) => rule);
+  const added = [
+    ...[...countedIssues(drafted)]
+      .filter(([key]) => !before.has(key))
+      .map(([, rule]) => rule),
+    ...writtenIssues(drafted, field, words),
+  ];
   const judged = judgeKeywordCoverage(audit.app, keyword, sources);
   const covered =
     inputs.purpose === 'cover'
@@ -186,7 +208,7 @@ function placementIn(
     free,
     room,
     after: room ? witness : null,
-    blockedBy: blocksOf(inputs, field, witness),
+    blockedBy: blocksOf(inputs, field, witness, words),
   };
 }
 

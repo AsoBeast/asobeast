@@ -205,6 +205,21 @@ describe('keywordPlacements', () => {
     expect(title.blockedBy).toEqual(['policy-term']);
   });
 
+  it('a placement that writes a policy term the field already holds is blocked', () => {
+    const placements = placementsOf(
+      Store.GOOGLE_PLAY,
+      texts({
+        title: 'Best Tools',
+        summary: 'Fast private browsing for every trip you take',
+        description: 'Browse safely on any network.',
+      }),
+      tracked('best vpn'),
+    );
+
+    expect(inField(placements, 'title').blockedBy).toEqual(['policy-term']);
+    expect(inField(placements, 'description').blockedBy).toEqual([]);
+  });
+
   it('a phrase in a spaceless script is covered where it is added', () => {
     const placements = placementsOf(
       Store.GOOGLE_PLAY,
