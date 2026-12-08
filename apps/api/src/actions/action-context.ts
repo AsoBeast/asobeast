@@ -284,9 +284,16 @@ export class ActionContextLoader {
     private readonly funnels: ActionFunnelReader,
   ) {}
 
-  async load(budget: DailyBudget, now: Date): Promise<ActionContext> {
+  async load(
+    budget: DailyBudget,
+    now: Date,
+    onlyAppIds?: readonly string[],
+  ): Promise<ActionContext> {
     const apps = await this.prisma.app.findMany({
-      where: { isCompetitor: false },
+      where: {
+        isCompetitor: false,
+        ...(onlyAppIds ? { id: { in: [...onlyAppIds] } } : {}),
+      },
       select: {
         id: true,
         name: true,

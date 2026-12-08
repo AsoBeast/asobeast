@@ -3,13 +3,21 @@ import { Store } from '@prisma/client';
 import {
   AppStoreLocalization,
   assertStorefront,
+  defaultLocalizationIn,
   MetadataAuditResult,
   ScreenshotItem,
 } from '@asobeast/shared';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { competitorNames } from './competitor-names';
-import { loadCoverageSources } from './coverage-sources';
+import { LoadedCoverage, loadCoverageSources } from './coverage-sources';
+import {
+  DraftTarget,
+  draftedListing,
+  ListingDraftTexts,
+  withDraft,
+} from './draft-coverage';
+import { JudgedApp } from './keyword-coverage-judge';
 import { buildListingAudit } from './listing-audit-builder';
 import { ListingTexts } from '../apps/listing-texts';
 import { missingListing } from '../apps/missing-listing';
@@ -33,6 +41,27 @@ function refuseMissingView(
   }
 }
 
+function draftedSources(
+  app: JudgedApp,
+  market: string,
+  localization: AppStoreLocalization | null,
+  loaded: LoadedCoverage,
+  draft: ListingDraftTexts,
+): LoadedCoverage {
+  const target: DraftTarget =
+    app.store === Store.APP_STORE
+      ? {
+          store: Store.APP_STORE,
+          localization: localization ?? defaultLocalizationIn(app, market),
+        }
+      : { store: Store.GOOGLE_PLAY, country: market };
+  const sources = withDraft(loaded.sources, app, target, draft);
+  return {
+    sources,
+    view: draftedListing(app, sources, target, market) ?? loaded.view,
+  };
+}
+
 @Injectable()
 export class MetadataService {
   constructor(
@@ -45,6 +74,7 @@ export class MetadataService {
     appId: string,
     country?: string,
     localization: AppStoreLocalization | null = null,
+    draft: ListingDraftTexts | null = null,
   ): Promise<MetadataAuditResult> {
     const app = await this.ensureApp(appId);
     const market = country ?? app.country;
@@ -58,13 +88,16 @@ export class MetadataService {
       competitorNames(this.prisma, appId),
     ]);
     const active = tracked.filter((item) => item.active);
-    const { sources, view } = await loadCoverageSources(
+    const loaded = await loadCoverageSources(
       this.prisma,
       app,
       active.map((item) => item.country),
       { market, localization },
     );
-    refuseMissingView(view, app.country, market, localization);
+    refuseMissingView(loaded.view, app.country, market, localization);
+    const { sources, view } = draft
+      ? draftedSources(app, market, localization, loaded, draft)
+      : loaded;
     const { fields, coverage, keywordFieldSuggestion } = buildListingAudit({
       app,
       appName: app.name,
