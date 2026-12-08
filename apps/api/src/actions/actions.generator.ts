@@ -15,6 +15,7 @@ import { ExistingAction } from './action-lifecycle';
 import {
   ActionWrite,
   ExistingRow,
+  heldWrite,
   lifecycleWrite,
   missedWrite,
   MissedWrite,
@@ -74,6 +75,20 @@ const EMPTY_RESULT = (durationMs: number): ActionGenerationResult => ({
 });
 
 export const emptyActionRun = (): ActionGenerationResult => EMPTY_RESULT(0);
+
+function heldSteps(
+  scored: readonly ScoredDetection[],
+  existing: ReadonlyMap<string, ExistingRow>,
+): PlannedStep[] {
+  return scored.flatMap((detection) => {
+    const row = existing.get(detection.fingerprint);
+    const planned =
+      row && detection.withheld ? heldWrite(row, detection) : null;
+    return row && planned
+      ? [{ ...planned, actionId: row.id, surfaced: null }]
+      : [];
+  });
+}
 
 @Injectable()
 export class ActionsGenerator {
@@ -225,6 +240,8 @@ export class ActionsGenerator {
       const planned = lifecycleWrite(context.workspaceId, row, detection, now);
       if (planned) steps.push(detectionStep(planned, row, detection));
     }
+
+    steps.push(...heldSteps(scored, existing));
 
     const loaded = new Set(context.apps.map((app) => app.id));
     for (const row of existing.values()) {

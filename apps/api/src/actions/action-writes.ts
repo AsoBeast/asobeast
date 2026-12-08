@@ -9,6 +9,7 @@ import {
 import { ActionEventInput } from './action-events';
 import { ExistingAction, nextLifecycle } from './action-lifecycle';
 import { DetectedAction } from './action-rule';
+import { explainsWait } from './rules/placement-advice';
 
 export interface ScoredDetection extends DetectedAction {
   fingerprint: string;
@@ -144,6 +145,27 @@ export function lifecycleWrite(
     };
   }
   return null;
+}
+
+const WAITING_STATUSES: ReadonlySet<ActionStatus> = new Set([
+  'OPEN',
+  'SNOOZED',
+]);
+
+export function heldWrite(
+  row: ExistingRow,
+  detection: ScoredDetection,
+): PlannedWrite | null {
+  if (!WAITING_STATUSES.has(row.status) || !explainsWait(detection.evidence)) {
+    return null;
+  }
+  return {
+    counter: 'touched',
+    write: (tx) =>
+      updateIfUnchanged(tx, row, {
+        evidence: detection.evidence as unknown as Prisma.InputJsonValue,
+      }),
+  };
 }
 
 const MISSED_WRITES = {

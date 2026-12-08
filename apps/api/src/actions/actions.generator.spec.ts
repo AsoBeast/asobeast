@@ -802,6 +802,63 @@ describe('ActionsGenerator', () => {
       expect(prisma.updated).toEqual([]);
     });
 
+    const heldFor = (reason: Record<string, unknown>): DetectedAction => {
+      const base = withheld();
+      return {
+        ...base,
+        evidence: { ...base.evidence, ...reason },
+      };
+    };
+
+    it.each([
+      ['OPEN', { blockedBy: ['policy-term'] }],
+      ['SNOOZED', { heldBy: 'serp.hold_volatile' }],
+    ])(
+      'tells a %s row why its keyword waits, keeping its state',
+      async (status, reason) => {
+        const fingerprint = await fingerprintOf();
+        const held = heldFor(reason);
+        useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [held] }]);
+        const prisma = buildPrisma(
+          storedRow(fingerprint, {
+            status,
+            snoozedUntil:
+              status === 'SNOOZED' ? new Date(NOW.getTime() + DAY_MS) : null,
+          }),
+        );
+
+        const result = await generatorFor(
+          appContext(),
+          prisma,
+        ).generateForWorkspace(budget, NOW);
+
+        expect(result).toMatchObject({ resolved: 0, refreshed: 0, opened: 0 });
+        expect(prisma.updated).toHaveLength(1);
+        expect(prisma.updated[0].where).toMatchObject({ id: 'act_1', status });
+        expect(prisma.updated[0].data).toEqual({ evidence: held.evidence });
+        expect(prisma.events).toEqual([]);
+      },
+    );
+
+    it('leaves a done row alone while its keyword waits', async () => {
+      const fingerprint = await fingerprintOf();
+      useDetectors([
+        {
+          rule: 'keyword.add_uncovered',
+          detect: () => [heldFor({ blockedBy: ['policy-term'] })],
+        },
+      ]);
+      const prisma = buildPrisma(storedRow(fingerprint, { status: 'DONE' }));
+
+      const result = await generatorFor(
+        appContext(),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.verified).toBe(0);
+      expect(prisma.updated).toEqual([]);
+    });
+
     it('never creates or counts a withheld detection', async () => {
       useDetectors([
         { rule: 'keyword.add_uncovered', detect: () => [withheld()] },
@@ -988,7 +1045,14 @@ describe('ActionsGenerator', () => {
       );
 
       expect(result).toMatchObject({ opened: 0, resolved: 0, refreshed: 0 });
-      expect(prisma.updated).toEqual([]);
+      expect(prisma.updated).toHaveLength(1);
+      expect(prisma.updated[0].where).toMatchObject({
+        id: 'act_1',
+        status: 'OPEN',
+      });
+      expect(prisma.updated[0].data.evidence).toMatchObject({
+        heldBy: 'serp.hold_volatile',
+      });
     });
   });
 

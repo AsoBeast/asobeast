@@ -29,6 +29,9 @@ export const isBlocked = (
   advice: PlacementAdvice,
 ): advice is { blockedBy: PlacementBlock[] } => 'blockedBy' in advice;
 
+export const explainsWait = (evidence: ActionEvidence): boolean =>
+  'blockedBy' in evidence || 'heldBy' in evidence;
+
 const toActionPlacement = ({
   field,
   words,
