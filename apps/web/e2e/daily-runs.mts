@@ -32,7 +32,8 @@ export function dailyRunsOf(query: URLSearchParams): DailyRuns {
 export function withoutMissedDay<T extends { date: string }>(
   points: readonly T[],
   missed: boolean,
+  shiftedBy = 0,
 ): T[] {
-  const day = utcDaysAgo(MISSED_DAYS_AGO);
+  const day = utcDaysAgo(MISSED_DAYS_AGO + shiftedBy);
   return missed ? points.filter((point) => point.date !== day) : [...points];
 }

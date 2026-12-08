@@ -767,6 +767,26 @@ test("a portfolio day without a daily run says so", async ({
   await expect(tooltip).not.toContainText("Visibility");
 });
 
+test("a portfolio day without a value or a previous value says so", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?range=90");
+
+  const chart = page.getByRole("region", {
+    name: "Visibility across your apps over the last 90 days",
+  });
+  const tooltip = chart.getByRole("tooltip");
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await hoverDaysAgo(page, chart, MISSED_DAYS_AGO, 90);
+    await expect(tooltip).toContainText("Not checked", { timeout: 500 });
+  }).toPass();
+  await expect(tooltip.getByText("No daily run that day")).toHaveCount(1);
+});
+
 test("a portfolio day that ran adds no note", async ({ page, context }) => {
   await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
   await page.setViewportSize({ width: 1440, height: 900 });

@@ -216,6 +216,7 @@ export function PortfolioTrendChart({
           <ReferenceLine key={day} x={day} {...CHANGE_MARKER_PROPS} />
         ))}
         <ChartTooltip
+          filterNull={false}
           content={
             <TrendTooltip trend={trend} subject={subject} notes={notes} />
           }

@@ -1037,6 +1037,7 @@ function withoutMissedPortfolioDay(
   return {
     ...history,
     points: withoutMissedDay(history.points, missed),
+    previous: withoutMissedDay(history.previous, missed, history.days),
     bands: history.bands && withoutMissedDay(history.bands, missed),
     apps: history.apps?.map((app) => ({
       ...app,
