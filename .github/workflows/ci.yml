@@ -62,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:18-alpine
@@ -95,7 +95,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm --filter api run db:deploy
-      - run: pnpm --filter api test:e2e --shard=${{ matrix.shard }}/3
+      - run: pnpm --filter api test:e2e --shard=${{ matrix.shard }}/4
 
   e2e:
     needs: e2e-shard
