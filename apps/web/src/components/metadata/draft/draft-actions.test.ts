@@ -5,8 +5,8 @@ import type {
 } from "@asobeast/shared";
 import {
   draftActionCaption,
+  draftActionCounts,
   draftActionLabel,
-  draftActionsLine,
 } from "./draft-actions";
 
 const action = (
@@ -29,27 +29,25 @@ const preview = (
   ...overrides,
 });
 
-describe("draftActionsLine", () => {
+const counted = (actions: DraftActionPreview): string[] =>
+  draftActionCounts(actions).map((count) => count.text);
+
+describe("draftActionCounts", () => {
   it("counts resolves and opens", () => {
     expect(
-      draftActionsLine(
-        preview({ resolves: [action(), action()], opens: [action()] }),
-      ),
-    ).toBe("Resolves 2 actions · opens 1");
+      counted(preview({ resolves: [action(), action()], opens: [action()] })),
+    ).toEqual(["Resolves 2 actions", "opens 1"]);
   });
 
   it("starts with the first list that changes", () => {
-    expect(
-      draftActionsLine(preview({ opens: [action()], held: [action()] })),
-    ).toBe("Opens 1 action · holds 1");
+    expect(counted(preview({ opens: [action()], held: [action()] }))).toEqual([
+      "Opens 1 action",
+      "holds 1",
+    ]);
   });
 
-  it("says nothing changes when all lists are empty", () => {
-    expect(draftActionsLine(preview())).toBe("No action changes");
-  });
-
-  it("omits the line when the preview has no actions", () => {
-    expect(draftActionsLine(undefined)).toBeNull();
+  it("counts nothing when all lists are empty", () => {
+    expect(counted(preview())).toEqual([]);
   });
 });
 

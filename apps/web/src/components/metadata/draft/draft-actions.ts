@@ -47,15 +47,6 @@ export function draftActionCounts(
 
 export const NO_ACTION_CHANGES = "No action changes";
 
-export function draftActionsLine(
-  actions: DraftActionPreview | undefined,
-): string | null {
-  if (!actions) return null;
-  const counts = draftActionCounts(actions);
-  if (counts.length === 0) return NO_ACTION_CHANGES;
-  return counts.map((count) => count.text).join(" · ");
-}
-
 const KEYWORD_VERB: Partial<Record<ActionRule, string>> = {
   "keyword.add_uncovered": "Add",
   "keyword.push_to_top10": "Strengthen",
