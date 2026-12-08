@@ -1,5 +1,6 @@
 import {
   DRY_RUN_USAGE,
+  DryRunUsageError,
   parseDraftFile,
   parseDryRunCommand,
 } from './actions-dry-run-command';
@@ -118,6 +119,12 @@ describe('parseDraftFile', () => {
   it('refuses a value that is not text', () => {
     expect(() => parseDraftFile('{"title":3}')).toThrow(
       'title in the draft file must be text',
+    );
+  });
+
+  it('refuses a file that is not JSON with the usage text', () => {
+    expect(() => parseDraftFile('{"title":')).toThrow(
+      new DryRunUsageError('the draft file is not JSON'),
     );
   });
 
