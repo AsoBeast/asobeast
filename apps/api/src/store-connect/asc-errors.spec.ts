@@ -20,6 +20,8 @@ const VERSION_READ =
 const LOCALIZATIONS_READ =
   '/v1/appStoreVersions/v1/appStoreVersionLocalizations?fields[appStoreVersionLocalizations]=locale,keywords,promotionalText&limit=200';
 
+const APP_EVENTS_READ = '/v1/apps/1/appEvents?fields[appEvents]=eventState';
+
 describe('errorOf', () => {
   it.each([
     ['GET', '/v1/apps/1/customerReviews?sort=-createdDate&limit=200'],
@@ -106,6 +108,37 @@ describe('errorOf', () => {
         read,
       ),
     ).toBeInstanceOf(AscAgreementError);
+  });
+
+  it('maps a 403 on the in-app events read to a missing role whatever its code', () => {
+    const request: AscRequest = {
+      method: 'GET',
+      path: APP_EVENTS_READ,
+    };
+
+    for (const code of ['NOT_AUTHORIZED', 'FORBIDDEN_ERROR']) {
+      const error = errorOf(answered(403, code), request);
+      expect(error).toBeInstanceOf(AscForbiddenError);
+      expect(error).not.toBeInstanceOf(AscRejectedKeyError);
+    }
+  });
+
+  it('names a missing agreement on the in-app events read before a missing role', () => {
+    expect(
+      errorOf(
+        answered(403, 'FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED'),
+        { method: 'GET', path: APP_EVENTS_READ },
+      ),
+    ).toBeInstanceOf(AscAgreementError);
+  });
+
+  it('keeps a 401 on the in-app events read as a rejected key', () => {
+    expect(
+      errorOf(answered(401, 'NOT_AUTHORIZED'), {
+        method: 'GET',
+        path: APP_EVENTS_READ,
+      }),
+    ).toBeInstanceOf(AscRejectedKeyError);
   });
 
   it('keeps a 401 as a rejected key whatever its code', () => {

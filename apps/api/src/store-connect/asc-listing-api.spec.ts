@@ -234,3 +234,129 @@ describe('AscListingApi.nominations', () => {
     ]);
   });
 });
+
+const EVENTS_PATH =
+  '/v1/apps/1476097583/appEvents?fields[appEvents]=eventState,territorySchedules,archivedTerritorySchedules&limit=200';
+
+const eventsPage = (
+  entries: { id: string; attributes?: Record<string, unknown> }[],
+  next?: string,
+): AscResponse =>
+  ok({
+    data: entries.map((entry) => ({ type: 'appEvents', ...entry })),
+    links: next === undefined ? {} : { next },
+  });
+
+describe('AscListingApi.appEvents', () => {
+  it('reads the states and schedules of every event of the app', async () => {
+    const { api, requests } = recorded(
+      eventsPage([
+        {
+          id: 'event-1',
+          attributes: {
+            eventState: 'PUBLISHED',
+            territorySchedules: [
+              {
+                territories: ['USA', 'GBR'],
+                publishStart: '2026-11-28T00:00:00Z',
+                eventStart: '2026-12-01T00:00:00Z',
+                eventEnd: '2026-12-20T00:00:00Z',
+              },
+            ],
+          },
+        },
+        {
+          id: 'event-2',
+          attributes: {
+            eventState: 'PAST',
+            archivedTerritorySchedules: [
+              {
+                territories: ['USA'],
+                publishStart: '2026-09-28T00:00:00Z',
+                eventStart: '2026-10-01T00:00:00Z',
+                eventEnd: '2026-10-31T00:00:00Z',
+              },
+            ],
+          },
+        },
+      ]),
+    );
+
+    await expect(api.appEvents('1476097583')).resolves.toEqual([
+      {
+        id: 'event-1',
+        state: 'PUBLISHED',
+        schedules: [
+          {
+            territories: ['USA', 'GBR'],
+            eventStart: '2026-12-01T00:00:00Z',
+            eventEnd: '2026-12-20T00:00:00Z',
+          },
+        ],
+        archivedSchedules: [],
+      },
+      {
+        id: 'event-2',
+        state: 'PAST',
+        schedules: [],
+        archivedSchedules: [
+          {
+            territories: ['USA'],
+            eventStart: '2026-10-01T00:00:00Z',
+            eventEnd: '2026-10-31T00:00:00Z',
+          },
+        ],
+      },
+    ]);
+    expect(requests[0].path).toBe(EVENTS_PATH);
+  });
+
+  it('follows the next page', async () => {
+    const { api, requests } = recorded(
+      eventsPage(
+        [{ id: 'event-1', attributes: { eventState: 'DRAFT' } }],
+        `https://api.appstoreconnect.apple.com${EVENTS_PATH}&cursor=abc`,
+      ),
+      eventsPage([{ id: 'event-2', attributes: { eventState: 'APPROVED' } }]),
+    );
+
+    const events = await api.appEvents('1476097583');
+
+    expect(events.map(({ id }) => id)).toEqual(['event-1', 'event-2']);
+    expect(requests).toHaveLength(2);
+  });
+
+  it('answers empty schedules for an event that has none', async () => {
+    const { api } = recorded(eventsPage([{ id: 'event-1' }]));
+
+    await expect(api.appEvents('1476097583')).resolves.toEqual([
+      { id: 'event-1', state: '', schedules: [], archivedSchedules: [] },
+    ]);
+  });
+
+  it('keeps only string territories and dates', async () => {
+    const { api } = recorded(
+      eventsPage([
+        {
+          id: 'event-1',
+          attributes: {
+            eventState: 'APPROVED',
+            territorySchedules: [
+              {
+                territories: 'USA',
+                eventStart: '2026-12-01T00:00:00Z',
+                eventEnd: 12,
+              },
+            ],
+          },
+        },
+      ]),
+    );
+
+    const [event] = await api.appEvents('1476097583');
+
+    expect(event.schedules).toEqual([
+      { territories: [], eventStart: '2026-12-01T00:00:00Z', eventEnd: null },
+    ]);
+  });
+});
