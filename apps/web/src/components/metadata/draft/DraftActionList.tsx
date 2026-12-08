@@ -10,6 +10,7 @@ import { actionDetailHref } from "@/components/actions/action-links";
 import { LIST_HEAD } from "@/components/layout/panel-classes";
 import { DirectionArrow } from "@/components/ui/delta-chip";
 import { InfoTip } from "@/components/ui/info-tip";
+import { useRemovalFocusRecovery } from "@/lib/focus-handoff";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -55,10 +56,12 @@ function ActionRow({
   showCountry: boolean;
 }) {
   const caption = draftActionCaption(action, showCountry);
+  const link = useRemovalFocusRecovery<HTMLAnchorElement>();
   return (
     <li className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 py-1 text-dense">
       {action.actionId ? (
         <Link
+          ref={link}
           href={actionDetailHref(appId, action.actionId)}
           className="flex min-w-0 basis-40 grow rounded-sm font-medium link-underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >

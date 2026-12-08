@@ -285,6 +285,33 @@ test("lists the open action a draft resolves and links to it", async ({
   ).toHaveAttribute("href", "/apps/app-1/actions?action=act-uncovered");
 });
 
+test("keeps focus in the panel when the action link it was on leaves", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await (
+    await hydrated(field(page, "Subtitle"))
+  ).fill("Habit tracker for students");
+  const resolved = panel(page)
+    .getByRole("group", { name: /Action Center/ })
+    .getByRole("link", { name: 'Add "habit tracker"' });
+  await resolved.focus();
+
+  await page.evaluate(() => {
+    const key = Object.keys(window.localStorage).find((each) =>
+      each.startsWith("asobeast.listingDraft.app-1."),
+    );
+    if (!key) throw new Error("no stored draft");
+    window.localStorage.setItem(key, '{"v":1,"subtitle":"Pomodoro sessions"}');
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+  });
+
+  await expect(resolved).toHaveCount(0);
+  await expect(
+    panel(page).getByRole("button", { name: "About draft coverage" }),
+  ).toBeFocused();
+});
+
 test("names the field a draft breaks as an action it opens", async ({
   page,
 }) => {
