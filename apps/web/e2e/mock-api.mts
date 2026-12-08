@@ -5393,6 +5393,7 @@ const routes: Route[] = [
       }
       const history = visibilityThrough(dataset.visibility, query.get("to"));
       return {
+        ...history,
         points: withoutMissedDay(
           history.points,
           hasCookie(req, DAILY_RUNS_COOKIE),
