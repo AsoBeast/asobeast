@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import type { PortfolioHistory } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
+import { boxOf, hoverDaysAgo } from "./chart-hover.mts";
 import { MISSED_DAYS_AGO } from "./daily-runs.mts";
 import {
   DAILY_RUNS_COOKIE,
@@ -32,31 +33,6 @@ const rankBands = (page: Page) =>
 
 const breakdown = (page: Page) =>
   page.getByRole("region", { name: /^By (app|store)$/ });
-
-const boxOf = async (target: Locator) => {
-  const box = await target.boundingBox();
-  if (box === null) throw new Error("The element has no layout box");
-  return {
-    left: box.x,
-    right: box.x + box.width,
-    top: box.y,
-    bottom: box.y + box.height,
-  };
-};
-
-const hoverDaysAgo = async (
-  page: Page,
-  chart: Locator,
-  daysAgo: number,
-  days = 30,
-) => {
-  const plot = await boxOf(chart.locator(".recharts-cartesian-grid"));
-  const dayWidth = (plot.right - plot.left) / (days - 1);
-  await page.mouse.move(
-    plot.right - daysAgo * dayWidth,
-    (plot.top + plot.bottom) / 2,
-  );
-};
 
 test("a fresh install invites an import instead of showing an empty dashboard", async ({
   page,

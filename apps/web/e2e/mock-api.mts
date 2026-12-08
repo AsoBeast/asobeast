@@ -5386,11 +5386,18 @@ const routes: Route[] = [
     },
   },
   withinHistoryRange(
-    appRoute(/^\/apps\/([^/]+)\/visibility-history$/, (dataset, query) =>
-      query.get("compare") === "competitors"
-        ? visibilityComparedFor(dataset, query)
-        : visibilityThrough(dataset.visibility, query.get("to")),
-    ),
+    appRoute(/^\/apps\/([^/]+)\/visibility-history$/, (dataset, query, req) => {
+      if (query.get("compare") === "competitors") {
+        return visibilityComparedFor(dataset, query);
+      }
+      const history = visibilityThrough(dataset.visibility, query.get("to"));
+      return {
+        points: withoutMissedDay(
+          history.points,
+          hasCookie(req, DAILY_RUNS_COOKIE),
+        ),
+      };
+    }),
     visibilityHistoryDays,
   ),
   appRoute(

@@ -25,6 +25,9 @@ import {
   markMargin,
 } from "@/components/charts/mark-layer";
 import { MarkNotes } from "@/components/charts/MarkNotes";
+import { NoDailyRunNote } from "@/components/charts/daily-runs";
+import { NOT_CHECKED } from "@/components/charts/pivot";
+import { useMissedDays } from "@/components/charts/use-missed-days";
 import { CompetitorReleasesError } from "@/components/charts/CompetitorReleases";
 import { useCompetitorReleases } from "@/components/charts/use-competitor-releases";
 import { SeriesFade, useFadeId } from "@/components/charts/SeriesFade";
@@ -72,6 +75,7 @@ import {
 import { dayBefore } from "@/lib/utc-day";
 import {
   previousRange,
+  withMissedDays,
   withPrevious,
   type VisibilityRow,
 } from "./visibility-rows";
@@ -87,6 +91,7 @@ function VisibilityTooltip({
   days,
   marks,
   annotations,
+  missed,
 }: {
   active?: boolean;
   label?: string | number;
@@ -94,6 +99,7 @@ function VisibilityTooltip({
   days: number;
   marks: readonly ChartMark[];
   annotations: AppAnnotationItem[];
+  missed: ReadonlySet<string>;
 }) {
   if (!active || label === undefined) return null;
 
@@ -105,14 +111,18 @@ function VisibilityTooltip({
     <SeriesTooltip
       title={formatDayMonth(day)}
       items={[
-        {
-          key: "visibility",
-          index: 0,
-          color: "var(--color-visibility)",
-          label: "Visibility",
-          value: formatNumber(row.visibility),
-          sortBy: 0,
-        },
+        ...(row.visibility === null
+          ? []
+          : [
+              {
+                key: "visibility",
+                index: 0,
+                color: "var(--color-visibility)",
+                label: "Visibility",
+                value: formatNumber(row.visibility),
+                sortBy: 0,
+              },
+            ]),
         ...(row.previous === null
           ? []
           : [
@@ -128,10 +138,14 @@ function VisibilityTooltip({
       ]}
       footer={
         <>
+          {row.visibility === null ? (
+            <span className="text-muted-foreground">{NOT_CHECKED}</span>
+          ) : null}
           <MarkNotes marks={marks} date={day} />
           <AnnotationTooltipNotes
             annotations={annotationsOn(annotations, day)}
           />
+          <NoDailyRunNote day={day} missed={missed} />
         </>
       }
     />
@@ -182,9 +196,15 @@ export function VisibilityAreaChart({
     chartChangesOptions(id, days, country, { owner: "yours" }),
   );
   const { data: annotations } = useQuery(annotationsOptions(id));
+  const missed = useMissedDays(bounds);
 
-  const rows = withPrevious(data.points, earlierRead.data?.points ?? [], days);
-  const plotted = new Set(rows.map((row) => row.date));
+  const checked = withPrevious(
+    data.points,
+    earlierRead.data?.points ?? [],
+    days,
+  );
+  const rows = withMissedDays(checked, missed, bounds.to);
+  const plotted = new Set(checked.map((row) => row.date));
   const inScope = annotationsInScope(annotations?.annotations ?? [], country);
   const annotated = annotationLines(inScope, [...plotted], todayUtc());
   const releases = useCompetitorReleases(id, days, country);
@@ -197,7 +217,7 @@ export function VisibilityAreaChart({
   ];
   const compared = rows.some((row) => row.previous !== null);
 
-  const state = trendState(rows.length);
+  const state = trendState(checked.length);
   if (state === "empty") {
     return (
       <ChartNotice
@@ -208,7 +228,7 @@ export function VisibilityAreaChart({
     );
   }
   if (state === "insufficient") {
-    const latest = rows[rows.length - 1];
+    const latest = checked[checked.length - 1];
     return (
       <ChartStat
         height={CHART_HEIGHT.tall}
@@ -245,12 +265,14 @@ export function VisibilityAreaChart({
             />
           ))}
           <ChartTooltip
+            filterNull={false}
             content={
               <VisibilityTooltip
                 rows={rows}
                 days={days}
                 marks={marks}
                 annotations={inScope}
+                missed={missed}
               />
             }
           />
@@ -262,6 +284,7 @@ export function VisibilityAreaChart({
             dataKey="visibility"
             stroke="var(--color-visibility)"
             fill={`url(#${fadeId})`}
+            connectNulls
           />
         </ComposedChart>
       </ChartContainer>
