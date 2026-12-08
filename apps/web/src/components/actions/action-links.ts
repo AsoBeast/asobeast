@@ -1,4 +1,4 @@
-import type { ActionItem } from "@asobeast/shared";
+import type { ActionItem, ActionStatus } from "@asobeast/shared";
 
 const metadataHref = (appId: string, country: string): string =>
   `/apps/${appId}/metadata?market=${country}`;
@@ -43,7 +43,10 @@ export function actionHref(item: ActionItem): string {
   }
 }
 
+const LIVE_STATUSES: readonly ActionStatus[] = ["OPEN", "SNOOZED"];
+
 export function workbenchDraftLink(item: ActionItem): string | null {
+  if (!LIVE_STATUSES.includes(item.status)) return null;
   const evidence = item.evidence;
   if (
     evidence?.rule !== "keyword.add_uncovered" &&

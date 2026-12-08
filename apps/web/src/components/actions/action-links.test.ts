@@ -1,4 +1,8 @@
-import type { ActionRule, KeywordAddUncoveredEvidence } from "@asobeast/shared";
+import type {
+  ActionRule,
+  ActionStatus,
+  KeywordAddUncoveredEvidence,
+} from "@asobeast/shared";
 import { ACTION_RULES } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
 import {
@@ -88,8 +92,10 @@ describe("workbenchDraftLink", () => {
   const placed = (
     placements: KeywordAddUncoveredEvidence["placements"],
     advice: Partial<KeywordAddUncoveredEvidence> = {},
+    status: ActionStatus = "OPEN",
   ) =>
     actionItem({
+      status,
       scope: { store: "GOOGLE_PLAY", country: "de" },
       evidence: {
         rule: "keyword.add_uncovered",
@@ -171,6 +177,27 @@ describe("workbenchDraftLink", () => {
       ),
     ).toBeNull();
   });
+
+  const roomy = [
+    {
+      field: "description" as const,
+      words: "photo",
+      needs: 6,
+      free: 40,
+      room: true,
+    },
+  ];
+
+  it("links a snoozed action", () => {
+    expect(workbenchDraftLink(placed(roomy, {}, "SNOOZED"))).not.toBeNull();
+  });
+
+  it.each(["DONE", "DISMISSED", "RESOLVED"] as const)(
+    "no link for a %s action",
+    (status) => {
+      expect(workbenchDraftLink(placed(roomy, {}, status))).toBeNull();
+    },
+  );
 
   it("no link for an action without placements", () => {
     expect(workbenchDraftLink(placed(undefined))).toBeNull();
