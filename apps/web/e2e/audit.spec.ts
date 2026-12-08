@@ -527,6 +527,7 @@ test("shows a placeholder when a screenshot cannot load", async ({ page }) => {
   await page.goto("/apps/app-1/audit");
 
   const strip = page.getByRole("list", { name: "Screenshots" });
+  await strip.scrollIntoViewIfNeeded();
   await expect(strip.getByText("Image unavailable").first()).toBeVisible();
   await expect(
     strip.getByRole("img", {
@@ -647,12 +648,15 @@ test("answers featuring readiness beside the score", async ({ page }) => {
   await page.goto("/apps/app-1/audit");
 
   const readiness = page.getByRole("region", { name: "Featuring readiness" });
-  await expect(readiness.getByText("6 of 8 pass")).toBeVisible();
+  await expect(readiness.getByText("7 of 9 pass")).toBeVisible();
   await expect(
     readiness.getByText("The store page shows 2 preview videos."),
   ).toBeVisible();
   await expect(
     readiness.getByText("The store page lists 1 in-app event."),
+  ).toBeVisible();
+  await expect(
+    readiness.getByText("The next approved event starts in 9 days."),
   ).toBeVisible();
   await expect(
     readiness.getByText("Submitted 45 days before the publish window."),
@@ -664,6 +668,12 @@ test("answers featuring readiness beside the score", async ({ page }) => {
   await expect(
     readiness.getByRole("link", { name: "About in-app events" }),
   ).toBeVisible();
+  await expect(
+    readiness.getByRole("link", { name: "Offer an in-app event" }),
+  ).toHaveAttribute(
+    "href",
+    "https://developer.apple.com/help/app-store-connect/offer-in-app-events/offer-in-app-events",
+  );
   await expect(
     readiness.getByText("In 1 featured story · Editors' Choice badge"),
   ).toBeVisible();

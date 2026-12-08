@@ -329,6 +329,13 @@ model FeaturingSync {
   nominationsError     String?
   promoError           String?
   readAt               DateTime?
+  eventsNextStart      DateTime?
+  eventsNextEnd        DateTime?
+  lastEventEnd         DateTime?
+  eventsInReview       Int       @default(0)
+  eventsDraft          Int       @default(0)
+  eventsError          String?
+  eventsReadAt         DateTime?
 
   @@id([appId, workspaceId])
   @@index([workspaceId])

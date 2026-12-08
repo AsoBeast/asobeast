@@ -18,6 +18,7 @@ import { AuditService } from '../src/audit/audit.service';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 
 const D0 = new Date('2026-07-01T00:00:00.000Z');
+const DAY_MS = 86_400_000;
 
 const factor = (result: AppAuditResult, id: string) =>
   result.factors.find((item) => item.id === id);
@@ -95,6 +96,25 @@ describe('AuditController (e2e)', () => {
     await obliterateQueues(app);
     await app.close();
   });
+
+  const connectAppStore = () =>
+    prisma.storeConnection.upsert({
+      where: {
+        workspaceId_store: {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          store: Store.APP_STORE,
+        },
+      },
+      update: {},
+      create: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        store: Store.APP_STORE,
+        issuerId: 'audit-issuer',
+        keyId: 'ABCDEFGHIJ',
+        keyFingerprint: '0123456789abcdef',
+        credentialCiphertext: 'v1.audit.sealed',
+      },
+    });
 
   const seed = async (): Promise<string> => {
     const created = await prisma.app.create({
@@ -552,16 +572,7 @@ describe('AuditController (e2e)', () => {
 
   it('answers the featuring readiness rows from the page extract, the graded checks and the console reads', async () => {
     const id = await seed();
-    await prisma.storeConnection.create({
-      data: {
-        workspaceId: DEFAULT_WORKSPACE_ID,
-        store: Store.APP_STORE,
-        issuerId: 'audit-issuer',
-        keyId: 'ABCDEFGHIJ',
-        keyFingerprint: '0123456789abcdef',
-        credentialCiphertext: 'v1.audit.sealed',
-      },
-    });
+    await connectAppStore();
     await prisma.featuringSync.create({
       data: {
         appId: id,
@@ -573,6 +584,9 @@ describe('AuditController (e2e)', () => {
         promoFilled: 2,
         promoTotal: 3,
         readAt: new Date(),
+        eventsNextStart: new Date(Date.now() + 9 * DAY_MS),
+        eventsNextEnd: new Date(Date.now() + 20 * DAY_MS),
+        eventsReadAt: new Date(),
       },
     });
 
@@ -582,6 +596,7 @@ describe('AuditController (e2e)', () => {
     expect(result.readiness?.items.map((item) => item.id)).toEqual([
       'preview-video',
       'in-app-events',
+      'event-freshness',
       'nominations',
       'promotional-text',
       'rating',
@@ -593,6 +608,7 @@ describe('AuditController (e2e)', () => {
       'pass',
       'pass',
       'pass',
+      'pass',
       'warn',
       'pass',
       'pass',
@@ -600,11 +616,15 @@ describe('AuditController (e2e)', () => {
       'pass',
     ]);
     expect(result.readiness?.items[2]).toMatchObject({
+      label: 'Event freshness',
+      detail: 'The next approved event starts in 9 days.',
+    });
+    expect(result.readiness?.items[3]).toMatchObject({
       label: 'Nominations',
       detail: 'Submitted 45 days before the publish window.',
       link: null,
     });
-    expect(result.readiness?.items[3]).toMatchObject({
+    expect(result.readiness?.items[4]).toMatchObject({
       label: 'Promotional text',
       detail: 'Promotional text is set for 2 of 3 localizations.',
       link: null,
@@ -630,6 +650,33 @@ describe('AuditController (e2e)', () => {
       editorsChoiceBadge: true,
     });
     expect(result.readiness?.extractAsOf).toBe(D0.toISOString().slice(0, 10));
+  });
+
+  it('answers event freshness not measured for a row read before the calendar existed', async () => {
+    const id = await seed();
+    await connectAppStore();
+    await prisma.featuringSync.create({
+      data: {
+        appId: id,
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        submittedNominations: 1,
+        submittedDate: new Date('2026-10-05T09:30:00.000Z'),
+        publishStartDate: new Date('2026-11-19T00:00:00.000Z'),
+        publishEndDate: new Date('2999-12-19T00:00:00.000Z'),
+        readAt: new Date(),
+      },
+    });
+
+    const result = (await api.get(`/apps/${id}/audit`).expect(200))
+      .body as AppAuditResult;
+    const rowOf = (rowId: string) =>
+      result.readiness?.items.find((item) => item.id === rowId);
+
+    expect(rowOf('event-freshness')).toMatchObject({
+      status: 'unmeasurable',
+      detail: null,
+    });
+    expect(rowOf('nominations')).toMatchObject({ status: 'pass' });
   });
 
   it('fails the featuring readiness rows the extract shows are missing', async () => {
@@ -670,6 +717,7 @@ describe('AuditController (e2e)', () => {
     expect(result.readiness?.items.map((item) => item.status)).toEqual([
       'fail',
       'fail',
+      'unmeasurable',
       'unmeasurable',
       'unmeasurable',
       'warn',
@@ -794,6 +842,7 @@ describe('AuditController (e2e)', () => {
       'pass',
       'unmeasurable',
       'unmeasurable',
+      'unmeasurable',
       'pass',
       'pass',
       'unmeasurable',
@@ -824,6 +873,7 @@ describe('AuditController (e2e)', () => {
       .body as AppAuditResult;
 
     expect(result.readiness?.items.map((item) => item.status)).toEqual([
+      'unmeasurable',
       'unmeasurable',
       'unmeasurable',
       'unmeasurable',
@@ -863,6 +913,7 @@ describe('AuditController (e2e)', () => {
       .body as AppAuditResult;
 
     expect(result.readiness?.items.map((item) => item.status)).toEqual([
+      'unmeasurable',
       'unmeasurable',
       'unmeasurable',
       'unmeasurable',

@@ -17,6 +17,7 @@ import { fitsOwnListing } from '../keywords/keyword-class';
 import { clamp } from '../scoring/formulas';
 import { round1 } from './audit-engine';
 import { PageExtractFacts } from '../store-providers/page-extract-facts';
+import type { EventCalendar } from '../store-connect/app-event-calendar';
 import { RawAppFacts } from '../store-providers/raw-facts';
 import type { KeywordPlacements } from '../metadata/keyword-placements';
 import {
@@ -93,6 +94,8 @@ export interface FeaturingReads {
   roleRefused: boolean;
   nominationsError: string | null;
   promoError: string | null;
+  events: EventCalendar | null;
+  eventsError: string | null;
 }
 
 export interface AuditContext {

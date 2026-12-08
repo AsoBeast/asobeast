@@ -23,6 +23,44 @@ export interface AscNomination {
   publishEndDate: string | null;
 }
 
+export interface AscEventSchedule {
+  territories: string[];
+  eventStart: string | null;
+  eventEnd: string | null;
+}
+
+export interface AscAppEvent {
+  id: string;
+  state: string;
+  schedules: AscEventSchedule[];
+  archivedSchedules: AscEventSchedule[];
+}
+
+const stringOrNull = (value: unknown): string | null =>
+  typeof value === 'string' ? value : null;
+
+export const ascDateOf = (value: string | null): Date | null => {
+  const parsed = value === null ? NaN : Date.parse(value);
+  return Number.isNaN(parsed) ? null : new Date(parsed);
+};
+
+const scheduleOf = (value: unknown): AscEventSchedule => {
+  const schedule = (value ?? {}) as Record<string, unknown>;
+  const territories = schedule.territories;
+  return {
+    territories:
+      Array.isArray(territories) &&
+      territories.every((territory) => typeof territory === 'string')
+        ? territories
+        : [],
+    eventStart: stringOrNull(schedule.eventStart),
+    eventEnd: stringOrNull(schedule.eventEnd),
+  };
+};
+
+const schedulesOf = (value: unknown): AscEventSchedule[] =>
+  Array.isArray(value) ? value.map(scheduleOf) : [];
+
 const READY_FOR_SALE = 'READY_FOR_SALE';
 
 const releasedOn = ({
@@ -109,6 +147,22 @@ export class AscListingApi {
       submittedDate: attributes?.submittedDate ?? null,
       publishStartDate: attributes?.publishStartDate ?? null,
       publishEndDate: attributes?.publishEndDate ?? null,
+    }));
+  }
+
+  async appEvents(appId: string): Promise<AscAppEvent[]> {
+    const resources = await this.requester.page<{
+      eventState?: string;
+      territorySchedules?: unknown;
+      archivedTerritorySchedules?: unknown;
+    }>(
+      `/v1/apps/${encodeURIComponent(appId)}/appEvents?fields[appEvents]=eventState,territorySchedules,archivedTerritorySchedules&limit=${ASC_PAGE_SIZE}`,
+    );
+    return resources.map(({ id, attributes }) => ({
+      id,
+      state: attributes?.eventState ?? '',
+      schedules: schedulesOf(attributes?.territorySchedules),
+      archivedSchedules: schedulesOf(attributes?.archivedTerritorySchedules),
     }));
   }
 }

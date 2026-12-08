@@ -69,6 +69,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "improved",
+        title: "The audit says when your in-app events go stale",
+        text: "When App Store Connect is connected, the featuring readiness panel has an Event freshness row. It passes while an approved in-app event is running or the next one starts within 30 days, and otherwise says how long ago your last event ended or that one is still in review. Drafts and rejected events are named too, and a key that cannot read your events gets a clear note instead of a guess.",
+      },
+      {
+        kind: "improved",
         title: "Keyword advice you can follow",
         text: "A keyword action now names the field and the words to add, and only fields where the keyword fits without a store policy or repeat problem. A keyword waits instead of getting advice while its rankings settle.",
       },

@@ -19,7 +19,7 @@ describe('limitationsFor', () => {
 
     expect(events?.label).toBe('Past in-app events and their performance');
     expect(events?.detail).toBe(
-      'The page shows the events that are live or upcoming; events that have ended and how each event performed are App Store Connect only.',
+      'The page shows the events that are live or upcoming. With App Store Connect connected, the readiness panel also reads when the last event ended; how each event performed stays App Store Connect only.',
     );
   });
 
