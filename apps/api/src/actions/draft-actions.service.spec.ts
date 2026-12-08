@@ -161,12 +161,23 @@ describe('DraftActionsService', () => {
     ]);
   });
 
-  it('an empty draft returns empty lists', async () => {
-    const { service } = build();
+  it('an empty draft returns empty lists without naming anything', async () => {
+    const { service, prisma } = build();
 
     const result = await service.preview('app_1', {});
 
     expect(result.actions).toEqual(EMPTY);
+    expect(prisma.actionItem.findMany).not.toHaveBeenCalled();
+    expect(prisma.keyword.findMany).not.toHaveBeenCalled();
+  });
+
+  it('looks up no keyword for a lint action', async () => {
+    const { service, prisma } = build({ ...EMPTY, opens: [lintAction] });
+
+    await service.preview('app_1', { title: 'Snap Studio' });
+
+    expect(prisma.actionItem.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.keyword.findMany).not.toHaveBeenCalled();
   });
 
   it('only listing rules are listed', async () => {

@@ -60,15 +60,21 @@ export class DraftActionsService {
         new Date(),
       ),
     );
+    const fingerprints = previewedFingerprints(preview);
+    const keywordIds = previewedKeywordIds(preview);
     const [actions, keywords] = await Promise.all([
-      this.prisma.actionItem.findMany({
-        where: { fingerprint: { in: previewedFingerprints(preview) } },
-        select: { id: true, fingerprint: true },
-      }),
-      this.prisma.keyword.findMany({
-        where: { id: { in: previewedKeywordIds(preview) } },
-        select: { id: true, text: true },
-      }),
+      fingerprints.length === 0
+        ? []
+        : this.prisma.actionItem.findMany({
+            where: { fingerprint: { in: fingerprints } },
+            select: { id: true, fingerprint: true },
+          }),
+      keywordIds.length === 0
+        ? []
+        : this.prisma.keyword.findMany({
+            where: { id: { in: keywordIds } },
+            select: { id: true, text: true },
+          }),
     ]);
     return draftActionPreview(preview, {
       actionIds: new Map(actions.map((row) => [row.fingerprint, row.id])),
