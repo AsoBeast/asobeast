@@ -142,6 +142,12 @@ function chartMoveFacts(alert: ChartMovePayload): ReportFact[] {
   ];
 }
 
+function comparedFacts(alert: { fromDate?: string }): ReportFact[] {
+  return alert.fromDate
+    ? [fact('Compared with', formatUtcDate(alert.fromDate))]
+    : [];
+}
+
 function rankEventFacts(
   alert: RankMilestonePayload | RankFirstPayload | RankOvertakenPayload,
 ): ReportFact[] {
@@ -158,6 +164,7 @@ function rankEventFacts(
         rankCell(alert.from, alert.fromDepth, alert.fromResultCount),
       ),
       fact('To', rankCell(alert.to, alert.toDepth, alert.toResultCount)),
+      ...comparedFacts(alert),
     ];
   }
   return [
@@ -193,6 +200,7 @@ export function factsOf(
         fact('Keyword', keywordLabel(payload.keyword)),
         fact('From', rankCell(payload.from, payload.fromDepth, fromCount)),
         fact('To', rankCell(payload.to, payload.toDepth, toCount)),
+        ...comparedFacts(payload),
         fact('Alert threshold', `${payload.threshold}`),
       ];
     }

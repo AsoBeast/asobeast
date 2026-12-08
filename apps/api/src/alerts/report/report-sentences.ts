@@ -3,6 +3,7 @@ import {
   CHANGE_FIELD_LABELS,
   SOURCE_LOCALE,
   SERP_DEPTH,
+  formatUtcDate,
   formatUtcDateRange,
   isRanked,
   listsNoApps,
@@ -88,7 +89,17 @@ function firstRankingSentence(
     : translate('rankFirst', ranking);
 }
 
+function comparedClause(alert: { fromDate?: string }): string {
+  return alert.fromDate
+    ? `, compared with the check on ${formatUtcDate(alert.fromDate)}`
+    : '';
+}
+
 function dropSentence(alert: RankDroppedPayload, withFlag: boolean): string {
+  return `${dropMove(alert, withFlag)}${comparedClause(alert)}`;
+}
+
+function dropMove(alert: RankDroppedPayload, withFlag: boolean): string {
   const keyword = keywordIn(alert.keyword, withFlag);
   const app = appName(alert.app.name);
   if (isRanked(alert.to)) {
@@ -113,7 +124,7 @@ function overtakeSentence(
 ): string {
   const app = appName(alert.app.name);
   const rival = appName(alert.competitor.name);
-  return `${rival} overtook ${app} for ${keywordIn(alert.keyword, withFlag)}: ${rival} ${rankWord(alert.competitor.from, alert.fromDepth)} → ${rankWord(alert.competitor.to, alert.toDepth)}, ${app} ${rankWord(alert.from, alert.fromDepth)} → ${rankWord(alert.to, alert.toDepth)}`;
+  return `${rival} overtook ${app} for ${keywordIn(alert.keyword, withFlag)}: ${rival} ${rankWord(alert.competitor.from, alert.fromDepth)} → ${rankWord(alert.competitor.to, alert.toDepth)}, ${app} ${rankWord(alert.from, alert.fromDepth)} → ${rankWord(alert.to, alert.toDepth)}${comparedClause(alert)}`;
 }
 
 function chartMoveSentence(
@@ -202,12 +213,12 @@ export function sentenceOf(
     case 'rank.improved':
       return {
         emoji: '📈',
-        text: `${appName(payload.app.name)} climbed from ${rankWord(payload.from, payload.fromDepth, payload.fromResultCount)} to ${rankWord(payload.to, payload.toDepth)} for ${keywordIn(payload.keyword, withFlag)}`,
+        text: `${appName(payload.app.name)} climbed from ${rankWord(payload.from, payload.fromDepth, payload.fromResultCount)} to ${rankWord(payload.to, payload.toDepth)} for ${keywordIn(payload.keyword, withFlag)}${comparedClause(payload)}`,
       };
     case 'rank.milestone':
       return {
         emoji: milestoneEmoji(payload),
-        text: `${appName(payload.app.name)} ${milestonePhrase(payload.tier, payload.direction)} for ${keywordIn(payload.keyword, withFlag)}: ${rankWord(payload.from, payload.fromDepth, payload.fromResultCount)} → ${rankWord(payload.to, payload.toDepth, payload.toResultCount)}`,
+        text: `${appName(payload.app.name)} ${milestonePhrase(payload.tier, payload.direction)} for ${keywordIn(payload.keyword, withFlag)}: ${rankWord(payload.from, payload.fromDepth, payload.fromResultCount)} → ${rankWord(payload.to, payload.toDepth, payload.toResultCount)}${comparedClause(payload)}`,
       };
     case 'rank.first':
       return {

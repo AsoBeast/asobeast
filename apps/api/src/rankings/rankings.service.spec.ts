@@ -133,6 +133,7 @@ describe('RankingsService.checkKeyword', () => {
       position: number | null;
       depth?: number;
       resultCount?: number | null;
+      date?: Date;
     } | null;
     earlier?: { position: number | null; depth?: number }[];
     existingToday?: { position: number | null } | null;
@@ -932,6 +933,108 @@ describe('RankingsService.checkKeyword', () => {
       from: 1,
       to: 7,
       threshold: 5,
+    });
+  });
+
+  describe('the check a rank alert compares with', () => {
+    const daysAgo = (days: number) => utcDayStart(FROZEN_NOW, -days);
+
+    it('names the day it compares with after a missed day', async () => {
+      const { service, dispatch } = setup({
+        previous: { position: 1, date: daysAgo(2) },
+      });
+
+      await service.checkKeyword('kw1');
+
+      expect(dispatched(dispatch)[0]).toMatchObject({
+        event: 'rank.dropped',
+        fromDate: '2026-07-16',
+      });
+    });
+
+    it('sends no comparison day after a normal day', async () => {
+      const { service, dispatch } = setup({ previous: { position: 1 } });
+
+      await service.checkKeyword('kw1');
+
+      expect(dispatched(dispatch)[0].event).toBe('rank.dropped');
+      expect(dispatched(dispatch)[0]).not.toHaveProperty('fromDate');
+    });
+
+    it('names the day on an improvement and a milestone too', async () => {
+      const { service, dispatch } = setup({
+        tracked: primaryOnly,
+        previous: { position: 30, date: daysAgo(3) },
+        searchResults: placed({ 'primary-store': 8 }),
+      });
+
+      await service.checkKeyword('kw1');
+
+      expect(dispatched(dispatch)).toEqual([
+        expect.objectContaining({
+          event: 'rank.improved',
+          fromDate: '2026-07-15',
+        }),
+        expect.objectContaining({
+          event: 'rank.milestone',
+          fromDate: '2026-07-15',
+        }),
+      ]);
+    });
+
+    it('names it on an overtake', async () => {
+      const { service, dispatch } = setup({
+        ...rivalAhead,
+        previous: { position: 5, date: daysAgo(3) },
+      });
+
+      await service.checkKeyword('kw1');
+
+      expect(dispatched(dispatch)).toEqual([
+        expect.objectContaining({
+          event: 'rank.overtaken',
+          fromDate: '2026-07-15',
+        }),
+      ]);
+    });
+
+    it('decides the gap from the day the check records, not the time it finished', async () => {
+      jest.setSystemTime(new Date('2026-07-18T23:59:59.500Z'));
+      const { service, search, dispatch } = setup({
+        previous: { position: 1 },
+      });
+      search.mockImplementationOnce(() => {
+        jest.setSystemTime(new Date('2026-07-19T00:00:01.000Z'));
+        return Promise.resolve(buildSearchResults());
+      });
+
+      await service.checkKeyword('kw1');
+      jest.setSystemTime(FROZEN_NOW);
+
+      expect(dispatched(dispatch)[0].event).toBe('rank.dropped');
+      expect(dispatched(dispatch)[0]).not.toHaveProperty('fromDate');
+    });
+
+    it('never dates a confirmed drop', async () => {
+      const { service, dispatch } = setup({
+        tracked: primaryOnly,
+        earlier: [{ position: 9 }],
+        previous: { position: 15, date: daysAgo(3) },
+        searchResults: placed({ 'primary-store': 15 }),
+      });
+
+      await service.checkKeyword('kw1');
+
+      const confirmed = dispatched(dispatch).filter(
+        (payload) => 'confirmed' in payload && payload.confirmed === true,
+      );
+      expect(confirmed.map((payload) => payload.event)).toEqual([
+        'rank.dropped',
+        'rank.milestone',
+      ]);
+      for (const payload of confirmed) {
+        expect(payload).not.toHaveProperty('fromDate');
+      }
     });
   });
 

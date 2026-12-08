@@ -336,6 +336,7 @@ export interface RankDroppedPayload {
   keyword: KeywordScope;
   from: number;
   to: number | null;
+  fromDate?: string;
   fromDepth: number;
   toDepth: number;
   toResultCount?: number | null;
@@ -350,6 +351,7 @@ export interface RankImprovedPayload {
   keyword: KeywordScope;
   from: number | null;
   to: number;
+  fromDate?: string;
   fromDepth: number;
   toDepth: number;
   fromResultCount?: number | null;
@@ -366,6 +368,7 @@ export interface RankMilestonePayload {
   direction: RankMilestoneDirection;
   from: number | null;
   to: number | null;
+  fromDate?: string;
   fromDepth: number;
   toDepth: number;
   fromResultCount?: number | null;
@@ -396,6 +399,7 @@ export interface RankOvertakenPayload {
   };
   from: number;
   to: number | null;
+  fromDate?: string;
   fromDepth: number;
   toDepth: number;
 }
