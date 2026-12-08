@@ -1,65 +1,6 @@
 import { Store } from '@prisma/client';
-import type { TrackedKeywordItem } from '@asobeast/shared';
-import { ListingTexts } from '../apps/listing-texts';
-import { CoverageSources } from './keyword-coverage-judge';
-import { buildListingAudit, ListingAuditInputs } from './listing-audit-builder';
-import { fieldPhrases } from './listing-surfaces';
-
-const tracked = (text: string, country = 'us'): TrackedKeywordItem => ({
-  keywordId: `kw_${text}_${country}`,
-  text,
-  country,
-  source: 'MANUAL',
-  active: true,
-  latestPosition: null,
-  latestDepth: null,
-  previousPosition: null,
-  positionDelta1d: null,
-  positionDelta7d: null,
-  traffic: null,
-  difficulty: null,
-  volume: null,
-  relevance: null,
-  opportunity: null,
-  bucket: null,
-  scoredAt: null,
-  scoreProvenance: null,
-  serpVolatility7d: null,
-});
-
-const texts = (overrides: Partial<ListingTexts> = {}): ListingTexts => ({
-  id: 's',
-  title: '',
-  subtitle: null,
-  summary: null,
-  description: '',
-  ...overrides,
-});
-
-const sourcesOf = (
-  view: ListingTexts,
-  keywordFields: { localization: string; phrases: string[] }[] = [],
-): CoverageSources => ({
-  listings: new Map([['us', view]]),
-  localized: new Map(),
-  keywordFields: fieldPhrases(keywordFields),
-});
-
-const inputs = (
-  store: Store,
-  view: ListingTexts,
-  overrides: Partial<ListingAuditInputs> = {},
-): ListingAuditInputs => ({
-  app: { store, country: 'us', defaultLocalization: null },
-  appName: 'AppName',
-  market: 'us',
-  localization: null,
-  active: [],
-  competitorNames: [],
-  sources: sourcesOf(view),
-  view,
-  ...overrides,
-});
+import { buildListingAudit } from './listing-audit-builder';
+import { inputs, sourcesOf, texts, tracked } from './listing-audit.fixture';
 
 describe('buildListingAudit', () => {
   it('Play: audits title, short description and description with the tracked keywords in the lint context', () => {

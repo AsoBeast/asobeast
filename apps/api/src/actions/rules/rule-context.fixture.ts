@@ -1,5 +1,11 @@
-import type { DailyBudget, TrackedKeywordItem } from '@asobeast/shared';
+import type {
+  DailyBudget,
+  MetadataField,
+  TrackedKeywordItem,
+} from '@asobeast/shared';
+import type { KeywordPlacement } from '../../metadata/keyword-placements';
 import type { ActionContext, ActionContextApp } from '../action-context';
+import type { ActionMarketMetadata } from '../action-market-metadata';
 
 export const dailyBudget = (
   overrides: Partial<DailyBudget> = {},
@@ -42,6 +48,52 @@ export const trackedKeyword = (
   ...overrides,
 });
 
+export const placement = (
+  field: MetadataField,
+  overrides: Partial<KeywordPlacement> = {},
+): KeywordPlacement => ({
+  field,
+  words: 'budget planner',
+  needs: 15,
+  free: 20,
+  room: true,
+  after: 'budget planner',
+  blockedBy: [],
+  ...overrides,
+});
+
+const PLACED_EVERYWHERE: KeywordPlacement[] = (
+  [
+    'title',
+    'subtitle',
+    'keywordField',
+    'shortDescription',
+    'description',
+  ] as const
+).map((field) => placement(field));
+
+export class PlacedEverywhere extends Map<string, KeywordPlacement[]> {
+  override get(keywordId: string): KeywordPlacement[] {
+    return super.get(keywordId) ?? PLACED_EVERYWHERE;
+  }
+}
+
+export const placementsFor = (
+  keywordId: string,
+  placements: KeywordPlacement[],
+): PlacedEverywhere => new PlacedEverywhere([[keywordId, placements]]);
+
+export const marketEntry = (
+  country: string,
+  overrides: Partial<ActionMarketMetadata> = {},
+): ActionMarketMetadata => ({
+  country,
+  coverage: [],
+  fields: [],
+  placements: new PlacedEverywhere(),
+  ...overrides,
+});
+
 export const contextApp = (
   overrides: Partial<ActionContextApp> = {},
 ): ActionContextApp => ({
@@ -54,6 +106,7 @@ export const contextApp = (
   keywordsByCountry: new Map(),
   coverage: [],
   metadataFields: [],
+  placements: new PlacedEverywhere(),
   marketMetadata: [],
   heldLintFingerprints: new Set(),
   heldCappedFingerprints: new Set(),

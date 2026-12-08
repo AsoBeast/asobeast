@@ -209,96 +209,76 @@ describe('listing advice the next run keeps', () => {
     expect(detectedFor(K2, 'keyword.add_uncovered', 'nordvpn')).toBeUndefined();
   });
 
-  test.failing(
-    'G1: the #971 listing advises a field the phrase fits, and the short description gains no title repeat',
-    () => {
-      expect(
-        adviceFailures(G1, 'keyword.add_uncovered', 'keywordb keywordc'),
-      ).toEqual([]);
-      const placements = evidenceOf(
-        detectedFor(G1, 'keyword.add_uncovered', 'keywordb keywordc'),
-      ).placements;
-      expect(placements?.[0]).toMatchObject({
-        field: 'description',
-        room: true,
-      });
-      expect(placements).toContainEqual(
-        expect.objectContaining({ field: 'shortDescription', room: false }),
-      );
-    },
-  );
+  test('G1: the #971 listing advises a field the phrase fits, and the short description gains no title repeat', () => {
+    expect(
+      adviceFailures(G1, 'keyword.add_uncovered', 'keywordb keywordc'),
+    ).toEqual([]);
+    const placements = evidenceOf(
+      detectedFor(G1, 'keyword.add_uncovered', 'keywordb keywordc'),
+    ).placements;
+    expect(placements?.[0]).toMatchObject({
+      field: 'description',
+      room: true,
+    });
+    expect(placements).toContainEqual(
+      expect.objectContaining({ field: 'shortDescription', room: false }),
+    );
+  });
 
-  test.failing(
-    'G2: a Google Play policy term is advised for the full description only, and the action resolves',
-    () => {
-      expect(adviceFailures(G2, 'keyword.add_uncovered', 'free vpn')).toEqual(
-        [],
-      );
-      expect(
-        evidenceOf(
-          detectedFor(G2, 'keyword.add_uncovered', 'free vpn'),
-        ).placements?.map((placement) => placement.field),
-      ).toEqual(['description']);
-    },
-  );
+  test('G2: a Google Play policy term is advised for the full description only, and the action resolves', () => {
+    expect(adviceFailures(G2, 'keyword.add_uncovered', 'free vpn')).toEqual([]);
+    expect(
+      evidenceOf(
+        detectedFor(G2, 'keyword.add_uncovered', 'free vpn'),
+      ).placements?.map((placement) => placement.field),
+    ).toEqual(['description']);
+  });
 
-  test.failing(
-    'G3: the App Store advice adds only the word the title lacks, with no title repeat',
-    () => {
-      expect(
-        adviceFailures(G3, 'keyword.add_uncovered', 'photo editor'),
-      ).toEqual([]);
-      const placements = evidenceOf(
-        detectedFor(G3, 'keyword.add_uncovered', 'photo editor'),
-      ).placements;
-      expect(placements?.map((placement) => placement.words)).toEqual(
-        placements?.map(() => 'editor'),
-      );
-      expect(placements?.[0]).toMatchObject({ room: true });
-    },
-  );
+  test('G3: the App Store advice adds only the word the title lacks, with no title repeat', () => {
+    expect(adviceFailures(G3, 'keyword.add_uncovered', 'photo editor')).toEqual(
+      [],
+    );
+    const placements = evidenceOf(
+      detectedFor(G3, 'keyword.add_uncovered', 'photo editor'),
+    ).placements;
+    expect(placements?.map((placement) => placement.words)).toEqual(
+      placements?.map(() => 'editor'),
+    );
+    expect(placements?.[0]).toMatchObject({ room: true });
+  });
 
-  test.failing(
-    'G4: a generic word keeps the phrase out of the keyword field and in the subtitle',
-    () => {
-      expect(adviceFailures(G4, 'keyword.add_uncovered', 'camera app')).toEqual(
-        [],
-      );
-      expect(
-        evidenceOf(detectedFor(G4, 'keyword.add_uncovered', 'camera app'))
-          .placements,
-      ).toEqual([
-        expect.objectContaining({ field: 'subtitle', words: 'camera app' }),
-      ]);
-    },
-  );
+  test('G4: a generic word keeps the phrase out of the keyword field and in the subtitle', () => {
+    expect(adviceFailures(G4, 'keyword.add_uncovered', 'camera app')).toEqual(
+      [],
+    );
+    expect(
+      evidenceOf(detectedFor(G4, 'keyword.add_uncovered', 'camera app'))
+        .placements,
+    ).toEqual([
+      expect.objectContaining({ field: 'subtitle', words: 'camera app' }),
+    ]);
+  });
 
-  test.failing(
-    'G5: on the App Store a phrase longer than the subtitle goes to the keyword field',
-    () => {
-      expect(
-        adviceFailures(G5_APP_STORE, 'keyword.add_uncovered', G5_TEXT),
-      ).toEqual([]);
-      expect(
-        evidenceOf(
-          detectedFor(G5_APP_STORE, 'keyword.add_uncovered', G5_TEXT),
-        ).placements?.map((placement) => placement.field),
-      ).toEqual(['keywordField']);
-    },
-  );
+  test('G5: on the App Store a phrase longer than the subtitle goes to the keyword field', () => {
+    expect(
+      adviceFailures(G5_APP_STORE, 'keyword.add_uncovered', G5_TEXT),
+    ).toEqual([]);
+    expect(
+      evidenceOf(
+        detectedFor(G5_APP_STORE, 'keyword.add_uncovered', G5_TEXT),
+      ).placements?.map((placement) => placement.field),
+    ).toEqual(['keywordField']);
+  });
 
-  test.failing(
-    'G5: on Google Play a phrase longer than the title goes to the short description',
-    () => {
-      expect(adviceFailures(G5_PLAY, 'keyword.add_uncovered', G5_TEXT)).toEqual(
-        [],
-      );
-      expect(
-        evidenceOf(detectedFor(G5_PLAY, 'keyword.add_uncovered', G5_TEXT))
-          .placements?.[0],
-      ).toMatchObject({ field: 'shortDescription', room: true });
-    },
-  );
+  test('G5: on Google Play a phrase longer than the title goes to the short description', () => {
+    expect(adviceFailures(G5_PLAY, 'keyword.add_uncovered', G5_TEXT)).toEqual(
+      [],
+    );
+    expect(
+      evidenceOf(detectedFor(G5_PLAY, 'keyword.add_uncovered', G5_TEXT))
+        .placements?.[0],
+    ).toMatchObject({ field: 'shortDescription', room: true });
+  });
 
   test.failing(
     'G6: two keywords never claim the same free characters of one field',

@@ -137,6 +137,16 @@ export interface ActionScope {
   keywordText: string | null;
 }
 
+export type PlacementBlock = string;
+
+export interface ActionPlacement {
+  field: MetadataField;
+  words: string;
+  needs: number;
+  free: number;
+  room: boolean;
+}
+
 export interface KeywordAddUncoveredEvidence {
   rule: 'keyword.add_uncovered';
   opportunity: number;
@@ -150,6 +160,8 @@ export interface KeywordAddUncoveredEvidence {
   uncoveredFields: MetadataField[];
   keywordFieldCharsFree: number | null;
   scoreProvenance: ScoreProvenance | null;
+  placements?: ActionPlacement[];
+  blockedBy?: PlacementBlock[];
 }
 
 export interface ActionSerpEntrant {
@@ -271,6 +283,8 @@ export interface KeywordPushToTop10Evidence {
   opportunity: number | null;
   coveredFields: MetadataField[];
   strongFields: MetadataField[];
+  placements?: ActionPlacement[];
+  blockedBy?: PlacementBlock[];
 }
 
 export interface MetadataFixLintIssue {

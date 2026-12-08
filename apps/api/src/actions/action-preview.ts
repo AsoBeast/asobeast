@@ -68,7 +68,12 @@ function draftedApp(
   market: ActionMarketMetadata,
 ): ActionContextApp {
   if (market.country === app.country) {
-    return { ...app, coverage: market.coverage, metadataFields: market.fields };
+    return {
+      ...app,
+      coverage: market.coverage,
+      metadataFields: market.fields,
+      placements: market.placements,
+    };
   }
   return {
     ...app,

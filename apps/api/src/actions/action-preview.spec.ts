@@ -3,7 +3,11 @@ import { TrackedKeywordItem } from '@asobeast/shared';
 import { ListingTexts } from '../apps/listing-texts';
 import { ListingDraftTexts, withDraft } from '../metadata/draft-coverage';
 import { CoverageSources } from '../metadata/keyword-coverage-judge';
-import { buildListingAudit } from '../metadata/listing-audit-builder';
+import { marketPlacements } from '../metadata/keyword-placements';
+import {
+  buildListingAudit,
+  ListingAuditInputs,
+} from '../metadata/listing-audit-builder';
 import { fieldPhrases } from '../metadata/listing-surfaces';
 import { ActionContext } from './action-context';
 import { ActionMarketMetadata } from './action-market-metadata';
@@ -57,7 +61,7 @@ const marketOf = (
   sources: CoverageSources,
   active: TrackedKeywordItem[],
 ): ActionMarketMetadata => {
-  const built = buildListingAudit({
+  const inputs: ListingAuditInputs = {
     app,
     appName: 'Snap Studio',
     market: country,
@@ -66,8 +70,14 @@ const marketOf = (
     competitorNames: [],
     sources,
     view: sources.listings.get(country),
-  });
-  return { country, coverage: built.coverage, fields: built.fields };
+  };
+  const built = buildListingAudit(inputs);
+  return {
+    country,
+    coverage: built.coverage,
+    fields: built.fields,
+    placements: marketPlacements(inputs, built),
+  };
 };
 
 const contextOf = (
@@ -85,6 +95,7 @@ const contextOf = (
       trackedKeywords: active,
       coverage: home.coverage,
       metadataFields: home.fields,
+      placements: home.placements,
       marketMetadata: others,
     }),
   ]);

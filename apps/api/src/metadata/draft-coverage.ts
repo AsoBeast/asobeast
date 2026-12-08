@@ -39,6 +39,18 @@ export type DraftTarget =
   | { store: typeof Store.APP_STORE; localization: AppStoreLocalization }
   | { store: typeof Store.GOOGLE_PLAY; country: string };
 
+export const draftTargetIn = (
+  app: JudgedApp,
+  market: string,
+  localization: AppStoreLocalization | null,
+): DraftTarget =>
+  app.store === Store.APP_STORE
+    ? {
+        store: Store.APP_STORE,
+        localization: localization ?? defaultLocalizationIn(app, market),
+      }
+    : { store: Store.GOOGLE_PLAY, country: market };
+
 export interface PreviewableKeyword {
   keywordId: string;
   text: string;

@@ -20,6 +20,7 @@ import { AUDIT_FACTOR_LABELS } from '../audit/rubric';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { KeywordsService } from '../keywords/keywords.service';
+import { KeywordPlacements } from '../metadata/keyword-placements';
 import { MetadataService } from '../metadata/metadata.service';
 import { SerpSnapshotDay } from '../rankings/serp-movers';
 import { serpVolatilities } from '../keywords/keyword-volatility';
@@ -100,6 +101,7 @@ export interface ActionReview {
 interface DerivedMetadata {
   coverage: KeywordCoverageRow[];
   fields: MetadataFieldAudit[];
+  placements: KeywordPlacements;
   markets: ActionMarketMetadata[];
 }
 
@@ -113,6 +115,7 @@ export interface ActionContextApp {
   keywordsByCountry: Map<string, TrackedKeywordItem[]>;
   coverage: KeywordCoverageRow[];
   metadataFields: MetadataFieldAudit[];
+  placements: KeywordPlacements;
   marketMetadata: ActionMarketMetadata[];
   heldLintFingerprints: ReadonlySet<string>;
   heldCappedFingerprints: ReadonlySet<string>;
@@ -479,11 +482,11 @@ export class ActionContextLoader {
         this.keywords.listTracked(app.id, undefined, undefined, {
           brandFacts: true,
         }),
-        this.metadata.audit(app.id, app.country),
+        this.metadata.auditForActions(app.id, app.country),
       ]);
       const markets = await auditMarkets(
         metadataMarkets(app.country, tracked),
-        (country) => this.metadata.audit(app.id, country),
+        (country) => this.metadata.auditForActions(app.id, country),
         (country, error) =>
           this.logger.debug(
             `no ${country} metadata for app ${app.id} in this action run: ${messageOf(error)}`,
@@ -494,6 +497,7 @@ export class ActionContextLoader {
         metadata: {
           coverage: home.coverage,
           fields: home.fields,
+          placements: home.placements,
           markets,
         },
       };
@@ -617,6 +621,7 @@ export class ActionContextLoader {
       keywordsByCountry,
       coverage: metadata.coverage,
       metadataFields: metadata.fields,
+      placements: metadata.placements,
       marketMetadata: metadata.markets,
       heldLintFingerprints: rows.heldLint,
       heldCappedFingerprints: rows.heldCapped,

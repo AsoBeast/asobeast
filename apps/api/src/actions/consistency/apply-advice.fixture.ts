@@ -34,15 +34,20 @@ const keywordText = (action: PreviewedAction, listing: ListingCase): string =>
     (keyword) => caseKeywordId(keyword.text) === action.keywordId,
   )?.text ?? '';
 
+const advisedPlacement = (action: PreviewedAction): Advice | undefined =>
+  (action.evidence as { placements?: Advice[] }).placements?.[0];
+
 function adviceOf(
   action: PreviewedAction,
   listing: ListingCase,
 ): Advice | null {
   if (!LISTING_ADVICE_RULES.has(action.rule) || action.withheld) return null;
-  return {
-    field: COPY_FIELD[listing.store],
-    words: keywordText(action, listing),
-  };
+  return (
+    advisedPlacement(action) ?? {
+      field: COPY_FIELD[listing.store],
+      words: keywordText(action, listing),
+    }
+  );
 }
 
 export function draftFor(

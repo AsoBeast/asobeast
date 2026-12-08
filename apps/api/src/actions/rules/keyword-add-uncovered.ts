@@ -1,10 +1,13 @@
 import {
+  ActionPlacement,
   KeywordAddUncoveredEvidence,
   KEYWORD_FIELD_CHAR_LIMIT,
   KeywordCoverageRow,
   MetadataField,
   MetadataFieldAudit,
+  PlacementBlock,
   ScoringConfidence,
+  Store,
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import {
@@ -12,6 +15,7 @@ import {
   OPPORTUNITY_MIN_RELEVANCE,
 } from '../../scoring/opportunity';
 import { fitsOwnListing } from '../../keywords/keyword-class';
+import type { KeywordPlacement } from '../../metadata/keyword-placements';
 import type { ActionContext, ActionContextApp } from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
@@ -29,6 +33,68 @@ export const UNCOVERED_PROVENANCE_CONFIDENCE: Record<
 };
 
 export const UNCOVERED_UNSCORED_CONFIDENCE = 0.3;
+
+export const UNCOVERED_ADVISED_FIELDS: Record<Store, readonly MetadataField[]> =
+  {
+    GOOGLE_PLAY: ['title', 'shortDescription'],
+    APP_STORE: ['subtitle', 'keywordField'],
+  };
+
+export const UNCOVERED_FALLBACK_FIELDS: Record<
+  Store,
+  readonly MetadataField[]
+> = {
+  GOOGLE_PLAY: ['description'],
+  APP_STORE: [],
+};
+
+type PlacementAdvice =
+  { placements: ActionPlacement[] } | { blockedBy: PlacementBlock[] };
+
+const isClean = (placement: KeywordPlacement): boolean =>
+  placement.blockedBy.length === 0;
+
+const inFields =
+  (fields: readonly MetadataField[]) =>
+  (placement: KeywordPlacement): boolean =>
+    fields.includes(placement.field);
+
+const toActionPlacement = ({
+  field,
+  words,
+  needs,
+  free,
+  room,
+}: KeywordPlacement): ActionPlacement => ({ field, words, needs, free, room });
+
+function placementAdvice(
+  store: Store,
+  placements: readonly KeywordPlacement[],
+): PlacementAdvice {
+  const advised = placements.filter(inFields(UNCOVERED_ADVISED_FIELDS[store]));
+  const fallback = placements.filter(
+    inFields(UNCOVERED_FALLBACK_FIELDS[store]),
+  );
+  const clean = advised.filter(isClean);
+  const chosen = clean.some((placement) => placement.room)
+    ? clean
+    : [...clean, ...fallback.filter(isClean)];
+  if (chosen.length === 0) {
+    return {
+      blockedBy: [
+        ...new Set(
+          [...advised, ...fallback].flatMap((placement) => placement.blockedBy),
+        ),
+      ].sort(),
+    };
+  }
+  return {
+    placements: [
+      ...chosen.filter((placement) => placement.room),
+      ...chosen.filter((placement) => !placement.room),
+    ].map(toActionPlacement),
+  };
+}
 
 function indexedFields(fields: MetadataFieldAudit[]): MetadataField[] {
   return fields.filter((field) => field.indexed).map((field) => field.field);
@@ -74,6 +140,11 @@ function detectInMarket(
     if (opportunity === null) continue;
     const row = coverage.get(keyword.keywordId);
     if (!row || !row.uncovered) continue;
+    const advice = placementAdvice(
+      app.store,
+      market.placements.get(keyword.keywordId) ?? [],
+    );
+    const held = withheld || 'blockedBy' in advice;
 
     const evidence: KeywordAddUncoveredEvidence = {
       rule: 'keyword.add_uncovered',
@@ -90,6 +161,7 @@ function detectInMarket(
         .map((field) => field.field),
       keywordFieldCharsFree: charsFree,
       scoreProvenance: keyword.scoreProvenance,
+      ...advice,
     };
 
     detections.push({
@@ -107,7 +179,7 @@ function detectInMarket(
           : UNCOVERED_UNSCORED_CONFIDENCE,
       },
       evidence,
-      ...(withheld ? { withheld: true as const } : {}),
+      ...(held ? { withheld: true as const } : {}),
     });
   }
   return detections;

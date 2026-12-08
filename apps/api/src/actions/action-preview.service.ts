@@ -37,7 +37,7 @@ export class ActionPreviewService {
   ): Promise<ActionPreview> {
     const [baseline, drafted] = await Promise.all([
       this.context(budget, now, [appId]),
-      this.metadata.audit(appId, country, null, draft),
+      this.metadata.auditForActions(appId, country, draft),
     ]);
     return previewActions(
       baseline,
@@ -45,6 +45,7 @@ export class ActionPreviewService {
         country,
         coverage: drafted.coverage,
         fields: drafted.fields,
+        placements: drafted.placements,
       }),
       now,
     );

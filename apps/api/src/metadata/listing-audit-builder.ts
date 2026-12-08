@@ -18,6 +18,7 @@ import {
   lintContextOf,
   LintSubject,
   listingFieldAudits,
+  ListingFieldTexts,
   listingFieldTexts,
 } from './listing-field-audits';
 import { keywordFieldOf } from './listing-surfaces';
@@ -63,16 +64,29 @@ function judgeCoverage(
   });
 }
 
+export function auditedTexts(
+  inputs: Pick<
+    ListingAuditInputs,
+    'app' | 'market' | 'localization' | 'sources' | 'view'
+  >,
+): ListingFieldTexts {
+  const { app, market, localization, sources, view } = inputs;
+  const keywordFieldValue =
+    app.store === Store.APP_STORE
+      ? keywordFieldOf(
+          sources.keywordFields,
+          localization ?? defaultLocalizationIn(app, market),
+        )
+      : '';
+  return listingFieldTexts(view, keywordFieldValue);
+}
+
 export function buildListingAudit(
   inputs: ListingAuditInputs,
 ): BuiltListingAudit {
-  const { app, market, localization, active, sources, view } = inputs;
+  const { app, market, localization, active, sources } = inputs;
   const viewLocalization = localization ?? defaultLocalizationIn(app, market);
-  const keywordFieldValue =
-    app.store === Store.APP_STORE
-      ? keywordFieldOf(sources.keywordFields, viewLocalization)
-      : '';
-  const texts = listingFieldTexts(view, keywordFieldValue);
+  const texts = auditedTexts(inputs);
   const lintSubject: LintSubject = {
     appName: inputs.appName,
     competitorNames: inputs.competitorNames,

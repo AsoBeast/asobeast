@@ -18,6 +18,7 @@ import {
 import {
   actionContext,
   contextApp,
+  marketEntry,
   trackedKeyword,
 } from './rule-context.fixture';
 
@@ -397,7 +398,7 @@ describe('keyword.push_to_top10 in other markets', () => {
   const market = (
     country: string,
     rows: KeywordCoverageRow[],
-  ): ActionMarketMetadata => ({ country, coverage: rows, fields: [] });
+  ): ActionMarketMetadata => marketEntry(country, { coverage: rows });
 
   it('pushes a market keyword the listing of its own market holds weakly', () => {
     const [detection] = live([

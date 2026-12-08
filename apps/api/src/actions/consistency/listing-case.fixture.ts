@@ -9,7 +9,11 @@ import {
 import { ListingTexts } from '../../apps/listing-texts';
 import { ListingDraftTexts, withDraft } from '../../metadata/draft-coverage';
 import { CoverageSources } from '../../metadata/keyword-coverage-judge';
-import { buildListingAudit } from '../../metadata/listing-audit-builder';
+import { marketPlacements } from '../../metadata/keyword-placements';
+import {
+  buildListingAudit,
+  ListingAuditInputs,
+} from '../../metadata/listing-audit-builder';
 import { fieldPhrases } from '../../metadata/listing-surfaces';
 import { ActionContext, ActionRankingDay } from '../action-context';
 import { ActionMarketMetadata } from '../action-market-metadata';
@@ -108,7 +112,7 @@ const marketOf = (
   sources: CoverageSources,
   active: TrackedKeywordItem[],
 ): ActionMarketMetadata => {
-  const built = buildListingAudit({
+  const inputs: ListingAuditInputs = {
     app: judgedApp(listing),
     appName: listing.appName,
     market: listing.country,
@@ -117,11 +121,13 @@ const marketOf = (
     competitorNames: listing.competitorNames ?? [],
     sources,
     view: sources.listings.get(listing.country),
-  });
+  };
+  const built = buildListingAudit(inputs);
   return {
     country: listing.country,
     coverage: built.coverage,
     fields: built.fields,
+    placements: marketPlacements(inputs, built),
   };
 };
 
@@ -139,6 +145,7 @@ export function contextOf(listing: ListingCase, now: Date): ActionContext {
       keywordsByCountry: new Map([[listing.country, active]]),
       coverage: market.coverage,
       metadataFields: market.fields,
+      placements: market.placements,
       rankingDaysByKeyword: new Map(
         listing.keywords
           .filter((keyword) => keyword.position !== undefined)

@@ -3,7 +3,6 @@ import { Store } from '@prisma/client';
 import {
   AppStoreLocalization,
   assertStorefront,
-  defaultLocalizationIn,
   MetadataAuditResult,
   ScreenshotItem,
 } from '@asobeast/shared';
@@ -12,13 +11,18 @@ import { PrismaService } from '../prisma/prisma.service';
 import { competitorNames } from './competitor-names';
 import { LoadedCoverage, loadCoverageSources } from './coverage-sources';
 import {
-  DraftTarget,
   draftedListing,
+  draftTargetIn,
   ListingDraftTexts,
   withDraft,
 } from './draft-coverage';
 import { JudgedApp } from './keyword-coverage-judge';
-import { buildListingAudit } from './listing-audit-builder';
+import { KeywordPlacements, marketPlacements } from './keyword-placements';
+import {
+  buildListingAudit,
+  BuiltListingAudit,
+  ListingAuditInputs,
+} from './listing-audit-builder';
 import { ListingTexts } from '../apps/listing-texts';
 import { missingListing } from '../apps/missing-listing';
 import { ScreenshotsService } from '../screenshots/screenshots.service';
@@ -26,6 +30,16 @@ import {
   screenshotTextCoverage,
   screenshotTextState,
 } from './screenshot-coverage';
+
+export type ActionsMetadataAudit = MetadataAuditResult & {
+  placements: KeywordPlacements;
+};
+
+interface AssembledAudit {
+  inputs: ListingAuditInputs;
+  built: BuiltListingAudit;
+  result: MetadataAuditResult;
+}
 
 function refuseMissingView(
   view: ListingTexts | undefined,
@@ -48,13 +62,7 @@ function draftedSources(
   loaded: LoadedCoverage,
   draft: ListingDraftTexts,
 ): LoadedCoverage {
-  const target: DraftTarget =
-    app.store === Store.APP_STORE
-      ? {
-          store: Store.APP_STORE,
-          localization: localization ?? defaultLocalizationIn(app, market),
-        }
-      : { store: Store.GOOGLE_PLAY, country: market };
+  const target = draftTargetIn(app, market, localization);
   const sources = withDraft(loaded.sources, app, target, draft);
   return {
     sources,
@@ -76,6 +84,35 @@ export class MetadataService {
     localization: AppStoreLocalization | null = null,
     draft: ListingDraftTexts | null = null,
   ): Promise<MetadataAuditResult> {
+    const { result } = await this.assembled(
+      appId,
+      country,
+      localization,
+      draft,
+    );
+    return result;
+  }
+
+  async auditForActions(
+    appId: string,
+    country: string,
+    draft: ListingDraftTexts | null = null,
+  ): Promise<ActionsMetadataAudit> {
+    const { result, inputs, built } = await this.assembled(
+      appId,
+      country,
+      null,
+      draft,
+    );
+    return { ...result, placements: marketPlacements(inputs, built) };
+  }
+
+  private async assembled(
+    appId: string,
+    country: string | undefined,
+    localization: AppStoreLocalization | null,
+    draft: ListingDraftTexts | null,
+  ): Promise<AssembledAudit> {
     const app = await this.ensureApp(appId);
     const market = country ?? app.country;
     if (market !== app.country) {
@@ -98,7 +135,7 @@ export class MetadataService {
     const { sources, view } = draft
       ? draftedSources(app, market, localization, loaded, draft)
       : loaded;
-    const { fields, coverage, keywordFieldSuggestion } = buildListingAudit({
+    const inputs: ListingAuditInputs = {
       app,
       appName: app.name,
       market,
@@ -107,7 +144,9 @@ export class MetadataService {
       competitorNames: competitors,
       sources,
       view,
-    });
+    };
+    const built = buildListingAudit(inputs);
+    const { fields, coverage, keywordFieldSuggestion } = built;
     const shots = await this.screenshotsOf(app.store, sources.listings, [
       market,
       ...coverage.map((row) => row.listingCountry),
@@ -118,24 +157,28 @@ export class MetadataService {
     const screenshotText = textOf(market);
 
     return {
-      appId,
-      store: app.store,
-      fields,
-      coverage: coverage.map((row) =>
-        textOf(row.listingCountry)?.status === 'ready'
-          ? {
-              ...row,
-              screenshotText: screenshotTextCoverage(
-                shots(row.listingCountry),
-                row.text,
-              ),
-            }
-          : row,
-      ),
-      keywordFieldSuggestion,
-      ...(screenshotText ? { screenshotText } : {}),
-      country: market,
-      ...(localization === null ? {} : { localization }),
+      inputs,
+      built,
+      result: {
+        appId,
+        store: app.store,
+        fields,
+        coverage: coverage.map((row) =>
+          textOf(row.listingCountry)?.status === 'ready'
+            ? {
+                ...row,
+                screenshotText: screenshotTextCoverage(
+                  shots(row.listingCountry),
+                  row.text,
+                ),
+              }
+            : row,
+        ),
+        keywordFieldSuggestion,
+        ...(screenshotText ? { screenshotText } : {}),
+        country: market,
+        ...(localization === null ? {} : { localization }),
+      },
     };
   }
 
