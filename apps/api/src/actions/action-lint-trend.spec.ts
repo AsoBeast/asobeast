@@ -1,8 +1,14 @@
 import { ActionItem, MetadataField } from '@asobeast/shared';
 import {
+  lintContextOf,
+  listingFieldAudits,
+  listingFieldTexts,
+} from '../metadata/listing-field-audits';
+import {
   LintSnapshot,
   lintErrorCount,
   lintErrorPoints,
+  SNAPSHOT_LINT_FIELDS,
   snapshotLintField,
 } from './action-lint-trend';
 
@@ -127,6 +133,43 @@ describe('lintErrorCount', () => {
 
   it('answers nothing for a field the store does not have', () => {
     expect(lintErrorCount('GOOGLE_PLAY', 'subtitle', snapshot())).toBeNull();
+  });
+});
+
+describe('lintErrorCount against the audit', () => {
+  const branded = snapshot({
+    title: 'Snap Camera GeoGuessr',
+    subtitle: 'Snap photos for geoguessr fans',
+    summary: 'Snap camera with GeoGuessr maps and snap camera filters',
+    description: 'Snap Camera works with GeoGuessr.',
+  });
+  const subject = {
+    appName: 'Snap',
+    competitorNames: ['GeoGuessr'],
+    trackedKeywords: ['snap camera'],
+  };
+  const auditErrors = (store: 'APP_STORE' | 'GOOGLE_PLAY', field: string) => {
+    const texts = listingFieldTexts(branded, '');
+    return listingFieldAudits(store, texts, lintContextOf(texts, subject))
+      .find((audit) => audit.field === field)
+      ?.issues.filter((issue) => issue.severity === 'error').length;
+  };
+
+  it.each(
+    (['APP_STORE', 'GOOGLE_PLAY'] as const).flatMap((store) =>
+      [...SNAPSHOT_LINT_FIELDS].map((field) => [store, field] as const),
+    ),
+  )(
+    'counts on %s %s the errors the audit counts with the app, its competitors and its keywords',
+    (store, field) => {
+      expect(lintErrorCount(store, field, branded) ?? undefined).toBe(
+        auditErrors(store, field),
+      );
+    },
+  );
+
+  it('leaves the keyword field, the one field brand rules read, without a trend', () => {
+    expect(snapshotLintField(lintItem('keywordField'))).toBeNull();
   });
 });
 
