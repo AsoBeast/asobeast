@@ -109,12 +109,15 @@ export function previewActions(
     after.map((action) => [action.fingerprint, action]),
   );
   const liveBefore = [...before.values()].filter((action) => !action.withheld);
+  const liveFingerprints = new Set(
+    liveBefore.map((action) => action.fingerprint),
+  );
   return {
     resolves: liveBefore.filter(
       (action) => !afterByFingerprint.has(action.fingerprint),
     ),
     opens: after.filter(
-      (action) => !action.withheld && !before.has(action.fingerprint),
+      (action) => !action.withheld && !liveFingerprints.has(action.fingerprint),
     ),
     held: liveBefore.flatMap((action) => {
       const next = afterByFingerprint.get(action.fingerprint);

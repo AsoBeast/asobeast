@@ -40,7 +40,7 @@ function flagValues(argv: readonly string[]): Map<string, string> {
     if (!FLAGS.includes(flag)) {
       throw new DryRunUsageError(`unknown argument ${flag}`);
     }
-    if (value === undefined || value.startsWith('--')) {
+    if (!value || value.startsWith('--')) {
       throw new DryRunUsageError(`${flag} needs a value`);
     }
     if (values.has(flag)) {

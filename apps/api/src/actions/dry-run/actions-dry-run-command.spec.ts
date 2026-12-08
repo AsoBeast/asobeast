@@ -77,6 +77,24 @@ describe('parseDryRunCommand', () => {
     ).toThrow('--app needs a value');
   });
 
+  it('refuses an empty value', () => {
+    expect(() =>
+      parseDryRunCommand(
+        [
+          '--workspace',
+          'ws_1',
+          '--app',
+          '',
+          '--draft',
+          'd.json',
+          '--country',
+          'us',
+        ],
+        CLOCK,
+      ),
+    ).toThrow('--app needs a value');
+  });
+
   it('refuses a date it cannot read', () => {
     expect(() =>
       parseDryRunCommand(['--workspace', 'ws_1', '--now', 'today'], CLOCK),

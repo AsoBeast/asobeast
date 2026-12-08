@@ -15,6 +15,12 @@ export interface ListingDraftRequest {
   draft: ListingDraftTexts;
 }
 
+export class ActionPreviewUnavailableError extends Error {
+  constructor(appId: string) {
+    super(`the actions of app ${appId} could not be loaded`);
+  }
+}
+
 @Injectable()
 export class ActionPreviewService {
   constructor(
@@ -39,6 +45,9 @@ export class ActionPreviewService {
       this.context(budget, now, [appId]),
       this.metadata.auditForActions(appId, country, draft),
     ]);
+    if (!baseline.apps.some((app) => app.id === appId)) {
+      throw new ActionPreviewUnavailableError(appId);
+    }
     return previewActions(
       baseline,
       withDraftedMarket(baseline, appId, {

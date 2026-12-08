@@ -160,6 +160,20 @@ describe('previewActions', () => {
     expect(preview.resolves).toEqual([]);
   });
 
+  it('an action held before the draft and live after it opens', () => {
+    const sources = sourcesOf({ us: listing() });
+    const held = { ...qualifying('photo editor'), scoreOutdated: true };
+    const baseline = contextOf(sources, [held]);
+    const live = contextOf(sources, [qualifying('photo editor')]);
+
+    const preview = previewActions(baseline, live, NOW);
+
+    expect(preview.opens.map((action) => action.keywordId)).toEqual([
+      'kw_photo editor_us',
+    ]);
+    expect(preview.resolves).toEqual([]);
+  });
+
   it('an unchanged draft changes nothing', () => {
     const sources = sourcesOf({ us: listing() });
     const active = [qualifying('photo editor')];

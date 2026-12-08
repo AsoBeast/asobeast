@@ -4,7 +4,10 @@ import {
   MetadataService,
 } from '../metadata/metadata.service';
 import { ActionContextLoader } from './action-context';
-import { ActionPreviewService } from './action-preview.service';
+import {
+  ActionPreviewService,
+  ActionPreviewUnavailableError,
+} from './action-preview.service';
 import {
   actionContext,
   contextApp,
@@ -23,8 +26,9 @@ const audit: ActionsMetadataAudit = {
   placements: new Map(),
 };
 
-const build = () => {
-  const context = actionContext([contextApp({ store: 'GOOGLE_PLAY' })]);
+const build = (
+  context = actionContext([contextApp({ store: 'GOOGLE_PLAY' })]),
+) => {
   const loader = { load: jest.fn().mockResolvedValue(context) };
   const metadata = { auditForActions: jest.fn().mockResolvedValue(audit) };
   const service = new ActionPreviewService(
@@ -66,5 +70,17 @@ describe('ActionPreviewService', () => {
     expect(metadata.auditForActions).toHaveBeenCalledWith('app_1', 'us', draft);
     expect(loader.load).toHaveBeenCalledWith(expect.anything(), NOW, ['app_1']);
     expect(preview).toEqual({ resolves: [], opens: [], held: [] });
+  });
+
+  it('refuses a preview when the baseline could not load the app', async () => {
+    const { service } = build(actionContext([]));
+
+    await expect(
+      service.preview(
+        { appId: 'app_1', country: 'us', draft: { title: 'Snap Studio' } },
+        dailyBudget(),
+        NOW,
+      ),
+    ).rejects.toThrow(ActionPreviewUnavailableError);
   });
 });
