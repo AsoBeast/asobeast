@@ -181,6 +181,7 @@ import {
   APP_1_PL_DETAIL,
   METADATA_DRAFTS,
   APP_LONG_METADATA_DRAFTS,
+  PLAY_METADATA_DRAFTS,
   APP_1_KEYWORD_COUNTRIES,
   APP_TICKS_DETAIL,
   APP_TICKS_MARKETS,
@@ -4966,7 +4967,9 @@ const routes: Route[] = [
           localization: body.localization ?? null,
           drafts: (id === "app-long"
             ? APP_LONG_METADATA_DRAFTS
-            : METADATA_DRAFTS
+            : id === "app-gp"
+              ? PLAY_METADATA_DRAFTS
+              : METADATA_DRAFTS
           ).filter((draft) => fields.includes(draft.field)),
         };
         json(res, 201, result);
