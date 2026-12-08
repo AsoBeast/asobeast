@@ -10,6 +10,10 @@ export function missedDays(runs: DailyRuns | undefined): ReadonlySet<string> {
   );
 }
 
+export function newestMissed(missed: ReadonlySet<string>): string | undefined {
+  return [...missed].sort().at(-1);
+}
+
 export function NoDailyRunNote({
   day,
   missed,

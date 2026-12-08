@@ -154,6 +154,52 @@ describe("historyTrend", () => {
   });
 });
 
+describe("a window that ends on a missed day", () => {
+  it("runs the trend through a missed day after the newest point", () => {
+    const trend = historyTrend(
+      history([point(3, 50), point(2, 52)]),
+      "visibility",
+      null,
+      day(0),
+    );
+
+    expect(trend.rows.map((row) => row.date)).toEqual(windowDays(day(0), 7));
+    expect(trend.rows.slice(-2)).toEqual([
+      { date: day(1), value: null, pending: null, previous: null },
+      { date: day(0), value: null, pending: null, previous: null },
+    ]);
+  });
+
+  it("keeps the trend on its newest point when the missed day is older", () => {
+    const trend = historyTrend(
+      history([point(3, 50), point(0, 52)]),
+      "visibility",
+      null,
+      day(2),
+    );
+
+    expect(trend.rows.at(-1)?.date).toBe(day(0));
+  });
+
+  it("runs the bars through a missed day after the newest pair", () => {
+    const trend = divergingTrend(
+      [{ date: day(2), up: 1, down: 0 }],
+      7,
+      1,
+      day(0),
+    );
+
+    expect(trend.rows.map((row) => row.date)).toEqual(windowDays(day(0), 7));
+    expect(trend.rows.at(-1)).toEqual({
+      date: day(0),
+      up: 0,
+      down: 0,
+      checked: false,
+    });
+    expect(trend.checked).toBe(1);
+  });
+});
+
 describe("divergingTrend", () => {
   it("draws fallers below zero on an axis that mirrors the climbers", () => {
     const trend = divergingTrend(

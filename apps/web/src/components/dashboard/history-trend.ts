@@ -8,6 +8,7 @@ import {
   dayTicks,
   valueAxis,
   windowDays,
+  windowEnd,
 } from "@/components/charts/trend-axis";
 import { dayBefore } from "@/lib/utc-day";
 
@@ -57,6 +58,7 @@ export function historyTrend(
   history: PortfolioHistory,
   metric: TrendMetric,
   unfinished: string | null,
+  through?: string,
 ): HistoryTrend {
   const { points, previous, days } = history;
   const newest = points.at(-1);
@@ -69,7 +71,7 @@ export function historyTrend(
     unfinished !== null && finished !== undefined && newest.date >= unfinished;
   const dashed = new Set(pending ? [finished.date, newest.date] : []);
 
-  const dates = windowDays(newest.date, days);
+  const dates = windowDays(windowEnd(newest.date, through), days);
   const rows = dates.map((date): TrendRow => {
     const value = recorded.get(date) ?? null;
     return {

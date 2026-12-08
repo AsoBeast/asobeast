@@ -10,7 +10,7 @@ import type {
   PortfolioHistoryScope,
 } from "@asobeast/shared";
 import { activeDays, activityRows } from "@/components/actions/activity-chart";
-import { NoDailyRunNote } from "@/components/charts/daily-runs";
+import { newestMissed, NoDailyRunNote } from "@/components/charts/daily-runs";
 import { ACTION_COLORS, MOVEMENT_COLORS } from "@/components/charts/theme";
 import { useMissedDays } from "@/components/charts/use-missed-days";
 import { Button } from "@/components/ui/button";
@@ -191,6 +191,7 @@ function HistoryPanel({
   const { data: portfolio } = useSuspenseQuery(portfolioOptions);
   const { data: run } = useSuspenseQuery(runStatusOptions);
   const missed = useMissedDays(presetToRange(`${days}d`));
+  const through = newestMissed(missed);
   const noted = (shown: NotedMetric): DayNoter =>
     function notesOf(date) {
       return (
@@ -211,9 +212,10 @@ function HistoryPanel({
   const chip = <ScopeChip scope={scope} />;
 
   if (metric === "moved") {
+    const pairs = movementPairs(history);
     return (
       <DivergingPanel
-        trend={divergingTrend(movementPairs(history), days)}
+        trend={divergingTrend(pairs, days, pairs.length, through)}
         subject={MOVEMENT}
         scope={scope}
         note={MOVEMENT_NOTE}
@@ -243,7 +245,7 @@ function HistoryPanel({
   }
 
   const subject = metric === "top10" ? TOP_TEN : VISIBILITY;
-  const trend = historyTrend(history, metric, unfinishedSince(run));
+  const trend = historyTrend(history, metric, unfinishedSince(run), through);
   const shown = markedDays(history, trend.rows);
   return (
     <Frame
