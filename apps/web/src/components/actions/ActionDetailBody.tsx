@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isNotFound } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { workbenchDraftLink } from "./action-links";
 import { ActionEvidencePanel } from "./ActionEvidencePanel";
 import { ActionExplain } from "./ActionExplain";
 import { ActionImpactMeter } from "./ActionImpactMeter";
@@ -41,6 +42,19 @@ function SampleReviews({ item }: { item: ActionItem }) {
       className="self-start text-dense font-medium underline-offset-4 hover:underline"
     >
       Read the sample reviews
+    </Link>
+  );
+}
+
+function TryInWorkbench({ item }: { item: ActionItem }) {
+  const href = workbenchDraftLink(item);
+  if (!href) return null;
+  return (
+    <Link
+      href={href}
+      className="self-start text-dense font-medium underline-offset-4 hover:underline"
+    >
+      Try it in the workbench
     </Link>
   );
 }
@@ -94,6 +108,7 @@ export function ActionDetailBody({
       </Section>
       <Section title="How to fix">
         <ActionSteps item={shown} />
+        <TryInWorkbench item={shown} />
       </Section>
       {detail.data?.trend ? (
         <Section title="Trend">

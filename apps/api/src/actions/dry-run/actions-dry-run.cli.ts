@@ -22,7 +22,11 @@ async function report(
   if (command.draft && command.appId) {
     const draft = parseDraftFile(await readFile(command.draft.file, 'utf8'));
     const result = await preview.preview(
-      { appId: command.appId, country: command.draft.country, draft },
+      {
+        appId: command.appId,
+        countries: [command.draft.country],
+        draft: { texts: draft, localization: null },
+      },
       budget,
       command.now,
     );

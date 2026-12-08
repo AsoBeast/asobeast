@@ -58,6 +58,7 @@ import {
 } from "./keyword-combinations";
 import { DEFAULT_MCP_CLIENT, MCP_CLIENTS } from "./mcp-snippets";
 import { GAP_TABS } from "./gap-lists";
+import { LISTING_DRAFT_FIELDS } from "./listing-draft";
 import { GRADES } from "./grade";
 import { DEFAULT_TREND_WINDOW, TREND_WINDOWS } from "./trend-window";
 import { KEYWORD_MOVE_FILTERS } from "./keyword-day-change";
@@ -691,6 +692,10 @@ export const fieldLocaleParser = localizationParser;
 export const fieldAddParser = parseAsArrayOf(parseAsString);
 
 export const fieldFromDraftParser = parseAsBoolean;
+
+export const draftFieldParser = parseAsStringLiteral(LISTING_DRAFT_FIELDS);
+
+export const draftAddParser = parseAsString;
 
 export const fieldLeftOutParser = createParser({
   parse(value) {

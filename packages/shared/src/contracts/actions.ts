@@ -671,3 +671,17 @@ export interface ActionOpenedPayload {
   evidence: ActionEvidence;
   link: string | null;
 }
+
+export interface DraftPreviewedAction {
+  rule: ActionRule;
+  country: string;
+  actionId: string | null;
+  keyword: string | null;
+  field: MetadataField | null;
+}
+
+export interface DraftActionPreview {
+  resolves: DraftPreviewedAction[];
+  opens: DraftPreviewedAction[];
+  held: DraftPreviewedAction[];
+}

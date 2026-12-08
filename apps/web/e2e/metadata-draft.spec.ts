@@ -267,6 +267,94 @@ test("lists the keywords a new title covers and loses", async ({ page }) => {
   await expect(verdict(page).getByRole("img")).toHaveCount(0);
 });
 
+test("lists the open action a draft resolves and links to it", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+
+  await (
+    await hydrated(field(page, "Subtitle"))
+  ).fill("Habit tracker for students");
+
+  const actions = panel(page).getByRole("group", { name: /Action Center/ });
+  await expect(actions.getByRole("status")).toHaveText("Resolves 1 action");
+  await expect(
+    actions
+      .getByRole("list", { name: "Resolves" })
+      .getByRole("link", { name: 'Add "habit tracker"' }),
+  ).toHaveAttribute("href", "/apps/app-1/actions?action=act-uncovered");
+});
+
+test("keeps focus in the panel when the action link it was on leaves", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await (
+    await hydrated(field(page, "Subtitle"))
+  ).fill("Habit tracker for students");
+  const resolved = panel(page)
+    .getByRole("group", { name: /Action Center/ })
+    .getByRole("link", { name: 'Add "habit tracker"' });
+  await resolved.focus();
+
+  await page.evaluate(() => {
+    const key = Object.keys(window.localStorage).find((each) =>
+      each.startsWith("asobeast.listingDraft.app-1."),
+    );
+    if (!key) throw new Error("no stored draft");
+    window.localStorage.setItem(key, '{"v":1,"subtitle":"Pomodoro sessions"}');
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+  });
+
+  await expect(resolved).toHaveCount(0);
+  await expect(
+    panel(page).getByRole("button", { name: "About draft coverage" }),
+  ).toBeFocused();
+});
+
+test("names the field a draft breaks as an action it opens", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+
+  await (
+    await hydrated(field(page, "Title"))
+  ).fill("Focus Timer Calm Clock Widget Kit");
+
+  const actions = panel(page).getByRole("group", { name: /Action Center/ });
+  await expect(actions.getByRole("status")).toHaveText("Opens 1 action");
+  await expect(
+    actions.getByRole("list", { name: "Opens" }).getByRole("listitem"),
+  ).toContainText("Fix the title");
+});
+
+test("appends the words a link names to its field once", async ({ page }) => {
+  await page.goto(
+    "/apps/app-1/metadata?mode=draft&draftField=subtitle&draftAdd=habit%20tracker",
+  );
+
+  await expect(field(page, "Subtitle")).toHaveValue(
+    "Pomodoro sessions that stick habit tracker",
+  );
+  await expect(page).not.toHaveURL(/draftAdd/);
+
+  await page.reload();
+  await expect(field(page, "Subtitle")).toHaveValue(
+    "Pomodoro sessions that stick habit tracker",
+  );
+});
+
+test("ignores a drafted field the store does not have", async ({ page }) => {
+  await page.goto(
+    "/apps/app-1/metadata?mode=draft&draftField=shortDescription&draftAdd=habit",
+  );
+
+  await expect(page).not.toHaveURL(/draftAdd/);
+  await expect(field(page, "Subtitle")).toHaveValue(
+    "Pomodoro sessions that stick",
+  );
+});
+
 test("says how many tracked keywords the draft covers against the live listing", async ({
   page,
 }) => {
@@ -648,6 +736,65 @@ test.describe("the keyword field hand off", () => {
     await expect(
       editor(page).getByText("Matches the live listing"),
     ).toBeVisible();
+  });
+
+  test("appends the words a link names to the keyword field", async ({
+    page,
+  }) => {
+    await page.goto(`${DRAFT_PAGE}&draftField=keywordField&draftAdd=habit`);
+
+    await expect(page).not.toHaveURL(/draftAdd/);
+    await expect(field(page, "Keyword field")).toHaveValue(
+      "study timer,deep work,habit",
+    );
+  });
+
+  test("appends nothing to a keyword field App Store Connect manages", async ({
+    page,
+  }) => {
+    await seedLocalizations(page.request, APP_DRAFT_LOCALES_ID, {
+      fields: { "en-US": ["timer", "focus"] },
+      storeImport: "following",
+    });
+    await page.goto(`${DRAFT_PAGE}&draftField=keywordField&draftAdd=habit`);
+
+    await expect(page).not.toHaveURL(/draftAdd/);
+    await expect(field(page, "Keyword field")).toHaveValue(
+      "study timer,deep work",
+    );
+    expect(
+      await page.evaluate(
+        (key) => window.localStorage.getItem(key),
+        `asobeast.listingDraft.${APP_DRAFT_LOCALES_ID}.en-US`,
+      ),
+    ).toBeNull();
+  });
+
+  test("waits to append to the keyword field until it is known who manages it", async ({
+    page,
+  }) => {
+    await withCookie(page, "e2e-localizations-error", "1");
+    await page.goto(`${DRAFT_PAGE}&draftField=keywordField&draftAdd=habit`);
+    const failed = editor(page).getByText(
+      "Could not read whether App Store Connect manages this keyword field.",
+    );
+    await expect(failed).toBeVisible();
+
+    await expect(page).toHaveURL(/draftAdd=habit/);
+    expect(
+      await page.evaluate(
+        (key) => window.localStorage.getItem(key),
+        `asobeast.listingDraft.${APP_DRAFT_LOCALES_ID}.en-US`,
+      ),
+    ).toBeNull();
+
+    await page.context().clearCookies({ name: "e2e-localizations-error" });
+    await editor(page).getByRole("button", { name: "Retry" }).click();
+
+    await expect(page).not.toHaveURL(/draftAdd/);
+    await expect(field(page, "Keyword field")).toHaveValue(
+      "study timer,deep work,habit",
+    );
   });
 
   test("keeps the drafted field read only until it is known who manages it", async ({

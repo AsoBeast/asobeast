@@ -42,15 +42,13 @@ export const requesterOn = (
     pause,
   );
 
-export function recordedRequester(...responses: AscResponse[]) {
+export function recordedRequester(...responses: (AscResponse | Error)[]) {
   const requests: AscRequest[] = [];
   const queue = [...responses];
   const transport: AscTransport = (request) => {
     requests.push(request);
-    const next = queue.shift();
-    return next
-      ? Promise.resolve(next)
-      : Promise.reject(new Error('no response queued'));
+    const next = queue.shift() ?? new Error('no response queued');
+    return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
   };
   const pause = jest.fn(() => Promise.resolve());
   return { requester: requesterOn(transport, pause), requests, pause };

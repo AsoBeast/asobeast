@@ -149,6 +149,13 @@ describe('AppAuditResult', () => {
           detail: null,
           link: null,
         },
+        {
+          id: 'event-freshness',
+          label: 'Event freshness',
+          status: 'pass',
+          detail: 'The next approved event starts in 9 days.',
+          link: null,
+        },
       ],
       editorial: { stories: 1, editorsChoiceBadge: true },
       extractAsOf: '2026-11-14',
@@ -158,6 +165,7 @@ describe('AppAuditResult', () => {
     expect(withReadiness.readiness?.items[0].id).toBe('preview-video');
     expect(withReadiness.readiness?.items[1].id).toBe('nominations');
     expect(withReadiness.readiness?.items[2].id).toBe('promotional-text');
+    expect(withReadiness.readiness?.items[4].id).toBe('event-freshness');
     const statuses: ReadinessStatus[] = [
       'pass',
       'warn',

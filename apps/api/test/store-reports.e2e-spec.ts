@@ -25,6 +25,7 @@ import { importedMonths } from '../src/store-connect/play/play-report-sync.servi
 import { StoreReportSyncService } from '../src/store-connect/store-report-sync.service';
 import { KEY_REFUSED } from '../src/store-connect/asc-http-errors';
 import {
+  EVENTS_ROLE_NEEDED,
   FEATURING_ROLE_NEEDED,
   PROMO_TEXT_ROLE_NEEDED,
 } from '../src/store-connect/asc-featuring-sync.service';
@@ -103,6 +104,29 @@ const SUBMITTED_NOMINATION_PAGE = {
   ],
   links: {},
 };
+
+const DAY_MS = 86_400_000;
+
+const approvedEventPage = (startDays: number, endDays: number) => ({
+  data: [
+    {
+      id: 'event-1',
+      type: 'appEvents',
+      attributes: {
+        eventState: 'APPROVED',
+        territorySchedules: [
+          {
+            territories: ['USA'],
+            publishStart: new Date().toISOString(),
+            eventStart: new Date(Date.now() + startDays * DAY_MS).toISOString(),
+            eventEnd: new Date(Date.now() + endDays * DAY_MS).toISOString(),
+          },
+        ],
+      },
+    },
+  ],
+  links: {},
+});
 
 const report = (requestId: string) => ({
   data: [
@@ -999,6 +1023,65 @@ describe('Store report sync (e2e)', () => {
     expect(connection.lastError).toBe(KEY_REFUSED);
   });
 
+  it('stores the event calendar beside the nominations', async () => {
+    scriptApple();
+    harness.asc
+      .on('GET', SUBMITTED_NOMINATIONS, answer(SUBMITTED_NOMINATION_PAGE))
+      .on('GET', /\/appEvents\?/, answer(approvedEventPage(5, 12)));
+
+    await expect(run()).resolves.toMatchObject({ nominations: 1, events: 1 });
+
+    const row = await harness.prisma.featuringSync.findFirstOrThrow({
+      where: { appId },
+    });
+    expect(row.submittedNominations).toBe(1);
+    expect(row.eventsError).toBeNull();
+    expect(row.eventsReadAt).toBeInstanceOf(Date);
+    const daysAhead = (date: Date | null) =>
+      date === null ? null : Math.round((date.getTime() - Date.now()) / DAY_MS);
+    expect(daysAhead(row.eventsNextStart)).toBe(5);
+    expect(daysAhead(row.eventsNextEnd)).toBe(12);
+    expect(
+      harness.asc.requests.filter((request) =>
+        request.path.startsWith(`/v1/apps/${STORE_APP_ID}/appEvents?`),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('keeps the earlier event calendar when the events read is rate limited', async () => {
+    const earlierRead = new Date(Date.now() - DAY_MS);
+    const nextStart = new Date(Date.now() + 9 * DAY_MS);
+    await harness.prisma.featuringSync.create({
+      data: {
+        appId,
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        readAt: earlierRead,
+        eventsNextStart: nextStart,
+        eventsNextEnd: new Date(Date.now() + 20 * DAY_MS),
+        eventsReadAt: earlierRead,
+      },
+    });
+    scriptApple();
+    harness.asc
+      .on('GET', /\/appStoreVersions\?/, answer(LIVE_VERSION_PAGE))
+      .on('GET', SUBMITTED_NOMINATIONS, answer(SUBMITTED_NOMINATION_PAGE))
+      .on('GET', /\/appEvents\?/, refusal(429, 'RATE_LIMIT_EXCEEDED'));
+
+    await expect(run()).resolves.toMatchObject({ rateLimited: true });
+
+    const row = await harness.prisma.featuringSync.findFirstOrThrow({
+      where: { appId },
+    });
+    expect(row).toMatchObject({
+      eventsNextStart: nextStart,
+      eventsReadAt: earlierRead,
+      submittedNominations: 1,
+      nominationsError: null,
+    });
+    expect(row.readAt?.getTime()).toBeGreaterThan(earlierRead.getTime());
+    expect(row.eventsError).not.toBeNull();
+  });
+
   describe('a key whose role apple refuses for a featuring read', () => {
     const readinessRow = async (id: string) => {
       const result = (await owner.get(`/apps/${appId}/audit`).expect(200))
@@ -1040,6 +1123,34 @@ describe('Store report sync (e2e)', () => {
       await expect(readinessRow('nominations')).resolves.toMatchObject({
         status: 'unmeasurable',
         detail: FEATURING_ROLE_NEEDED,
+      });
+    });
+
+    it('keeps the connection and the funnel when apple refuses the events read', async () => {
+      scriptApple();
+      harness.asc
+        .on('GET', /\/appStoreVersions\?/, answer(LIVE_VERSION_PAGE))
+        .on('GET', SUBMITTED_NOMINATIONS, answer(SUBMITTED_NOMINATION_PAGE))
+        .on('GET', /\/appEvents\?/, refusal(403, 'NOT_AUTHORIZED'));
+
+      await expect(run()).resolves.toMatchObject({
+        nominations: 1,
+        events: 0,
+      });
+
+      await expectConnectionKept();
+      const row = await harness.prisma.featuringSync.findFirstOrThrow({
+        where: { appId },
+      });
+      expect(row).toMatchObject({
+        submittedNominations: 1,
+        nominationsError: null,
+        promoError: null,
+        eventsError: EVENTS_ROLE_NEEDED,
+        eventsReadAt: null,
+      });
+      await expect(readinessRow('nominations')).resolves.toMatchObject({
+        status: 'pass',
       });
     });
 

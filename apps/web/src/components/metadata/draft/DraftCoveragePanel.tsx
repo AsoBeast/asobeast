@@ -20,6 +20,7 @@ import { formatCountry, formatList, formatNumber } from "@/lib/format";
 import { marketNote, previewGroups, wasteReason } from "@/lib/listing-draft";
 import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
 import { coverageVerdict } from "./coverage-verdict";
+import { DraftActionList } from "./DraftActionList";
 import { DraftKeywordList } from "./DraftKeywordList";
 import { DraftTargetList } from "./DraftTargetList";
 import { DRAFT_COVERAGE_ID, VerdictFigures } from "./DraftVerdict";
@@ -92,6 +93,13 @@ function PreviewBody({ result }: { result: CoveragePreviewResult }) {
   return (
     <>
       {result.markets.length > 0 ? <VerdictLine result={result} /> : null}
+      {result.markets.length > 0 && result.actions ? (
+        <DraftActionList
+          appId={result.appId}
+          actions={result.actions}
+          showCountry={showCountry}
+        />
+      ) : null}
       {result.targets ? <DraftTargetList targets={result.targets} /> : null}
       {note ? (
         <p className="px-2 text-dense text-muted-foreground">{note}</p>

@@ -64,6 +64,7 @@ const REVIEW_RESOURCE =
 const LISTING_READ_RESOURCE =
   /^\/v1\/(apps\/[^/]+\/appStoreVersions|appStoreVersions\/[^/]+\/appStoreVersionLocalizations)(\/|\?|$)/;
 const NOMINATIONS_RESOURCE = /^\/v1\/nominations(\/|\?|$)/;
+const APP_EVENTS_RESOURCE = /^\/v1\/apps\/[^/]+\/appEvents(\/|\?|$)/;
 
 const isForbiddenCodedResource = (path: string): boolean =>
   REVIEW_RESOURCE.test(path) || LISTING_READ_RESOURCE.test(path);
@@ -76,6 +77,7 @@ const isRoleRefusal = (
   response.status === 403 &&
   ((request.method === 'POST' && request.path === REQUEST_CREATION) ||
     NOMINATIONS_RESOURCE.test(request.path) ||
+    APP_EVENTS_RESOURCE.test(request.path) ||
     (isForbiddenCodedResource(request.path) &&
       code?.startsWith(FORBIDDEN_CODE_PREFIX) === true));
 

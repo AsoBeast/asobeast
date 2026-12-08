@@ -160,6 +160,7 @@ export class AscReportSync {
       const reads = await this.featuring.run();
       summary.nominations = reads.nominations;
       summary.promoText = reads.promoText;
+      summary.events = reads.events;
     } catch (error) {
       if (error instanceof AscRateLimitedError) {
         summary.rateLimited = true;
