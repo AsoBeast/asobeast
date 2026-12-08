@@ -186,27 +186,27 @@ const upcomingEventRow = (
       );
 };
 
-const lastEventEnd = (calendar: EventCalendar, now: Date): Date | null => {
-  const endedNext =
-    calendar.nextEnd !== null && calendar.nextEnd <= now
-      ? calendar.nextEnd
-      : null;
-  if (endedNext === null || calendar.lastEnd === null) {
-    return endedNext ?? calendar.lastEnd;
-  }
-  return endedNext > calendar.lastEnd ? endedNext : calendar.lastEnd;
-};
-
 const draftsNote = (drafts: number): string =>
   drafts === 0
     ? ''
     : ` ${plural(drafts, 'draft or rejected event')} ${drafts === 1 ? 'waits' : 'wait'} in App Store Connect.`;
 
+const endedSinceReadRow = (
+  { nextEnd, drafts }: EventCalendar,
+  now: Date,
+): ReadinessItem | null =>
+  nextEnd === null || nextEnd > now
+    ? null
+    : freshnessRow(
+        'warn',
+        `An approved event ended ${plural(daysAgo(nextEnd, now), 'day')} ago; the next sync reads whether another one follows.${draftsNote(drafts)}`,
+      );
+
 const emptyCalendarRow = (
   calendar: EventCalendar,
   now: Date,
 ): ReadinessItem => {
-  const lastEnd = lastEventEnd(calendar, now);
+  const { lastEnd } = calendar;
   const drafts = draftsNote(calendar.drafts);
   if (calendar.inReview > 0) {
     const inReview =
@@ -249,7 +249,9 @@ const eventFreshnessRow = (
     return unmeasurable('event-freshness', EVENT_FRESHNESS_LABEL);
   }
   return (
-    upcomingEventRow(reads.events, now) ?? emptyCalendarRow(reads.events, now)
+    upcomingEventRow(reads.events, now) ??
+    endedSinceReadRow(reads.events, now) ??
+    emptyCalendarRow(reads.events, now)
   );
 };
 

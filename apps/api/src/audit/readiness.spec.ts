@@ -933,7 +933,7 @@ describe('event freshness', () => {
     });
   });
 
-  it('reads an event that ended after the read as the last one', () => {
+  it('never says nothing is scheduled once the read next event has ended', () => {
     expect(
       withCalendar({
         nextStart: new Date('2026-11-01T00:00:00.000Z'),
@@ -943,8 +943,18 @@ describe('event freshness', () => {
     ).toMatchObject({
       status: 'warn',
       detail:
-        'The last event ended 4 days ago and no approved event is scheduled.',
+        'An approved event ended 4 days ago; the next sync reads whether another one follows.',
     });
+    expect(
+      withCalendar({
+        nextStart: new Date('2026-11-01T00:00:00.000Z'),
+        nextEnd: new Date('2026-11-15T00:00:00.000Z'),
+        inReview: 1,
+        drafts: 1,
+      }).detail,
+    ).toBe(
+      'An approved event ended 4 days ago; the next sync reads whether another one follows. 1 draft or rejected event waits in App Store Connect.',
+    );
   });
 
   it('needs work while an event is in review', () => {
