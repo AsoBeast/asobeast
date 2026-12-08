@@ -24,6 +24,7 @@ import { TrackedKeywordAccess } from '../keywords/tracked-keyword.access';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   categoryJobId,
+  CheckKeywordPayload,
   checkJobId,
   dailyCompleteJobId,
   DailyCompletePayload,
@@ -178,7 +179,11 @@ export class PipelineService {
       ...keywords.map((keyword) => ({
         name: JOBS.CHECK_KEYWORD,
         queueName: queueNameForStore(keyword.store),
-        data: { keywordId: keyword.keywordId, origin: 'scheduled', ...scope },
+        data: {
+          keywordId: keyword.keywordId,
+          origin: 'scheduled',
+          ...scope,
+        } satisfies CheckKeywordPayload,
         opts: childOptions(`daily~check~${keyword.keywordId}~${date}`),
       })),
       ...targets.reviewApps.map((app) => ({
