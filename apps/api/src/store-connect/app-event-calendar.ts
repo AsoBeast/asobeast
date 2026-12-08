@@ -101,3 +101,13 @@ export const eventCalendarOf = (
     drafts: countOf(events, DRAFT_STATES),
   };
 };
+
+export const calendarData = (calendar: EventCalendar, readAt: Date) => ({
+  eventsNextStart: calendar.nextStart,
+  eventsNextEnd: calendar.nextEnd,
+  lastEventEnd: calendar.lastEnd,
+  eventsInReview: calendar.inReview,
+  eventsDraft: calendar.drafts,
+  eventsError: null,
+  eventsReadAt: readAt,
+});

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, Store } from '@prisma/client';
+import { appStoreTerritoryOf } from '@asobeast/shared';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -7,6 +8,11 @@ import {
   FIELD_SYNC_UNSERVED_APP,
 } from './asc-keyword-field-sync.service';
 import type { AscListingApi, AscNomination } from './asc-listing-api';
+import {
+  calendarData,
+  eventCalendarOf,
+  type EventCalendar,
+} from './app-event-calendar';
 import {
   AscError,
   AscForbiddenError,
@@ -33,14 +39,19 @@ export const FEATURING_ROLE_NEEDED =
 export const PROMO_TEXT_ROLE_NEEDED =
   'This App Store Connect key cannot read promotional text. Connect a key with the Admin or App Manager role.';
 
+export const EVENTS_ROLE_NEEDED =
+  'This App Store Connect key cannot read in-app events. Connect a key with the Admin, App Manager or Marketing role.';
+
 export interface FeaturingSyncSummary {
   nominations: number;
   promoText: number;
+  events: number;
 }
 
 interface SyncApp {
   id: string;
   storeAppId: string;
+  country: string;
 }
 
 interface PromoCounts {
@@ -55,6 +66,16 @@ type NominationsRead =
   | { kind: 'ok'; counts: NominationCounts }
   | { kind: 'refused'; message: string }
   | { kind: 'skipped'; message: string };
+
+type EventsRead =
+  | { kind: 'ok'; calendar: EventCalendar }
+  | { kind: 'skipped'; message: string };
+
+interface AppReads {
+  promo: PromoRead;
+  nominations: NominationsRead;
+  events: EventsRead | null;
+}
 
 type LiveVersionRead =
   | { kind: 'live'; id: string }
@@ -76,13 +97,28 @@ const unreadPromoOf = (version: UnreadVersion): PromoRead => ({
       : FIELD_SYNC_NO_LIVE_VERSION,
 });
 
-interface AppOutcome {
-  nominations: number;
-  promoText: number;
-}
+const NOTHING_READ: FeaturingSyncSummary = {
+  nominations: 0,
+  promoText: 0,
+  events: 0,
+};
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+const skippedOf = (error: unknown) => ({
+  kind: 'skipped' as const,
+  message: messageOf(error),
+});
+
+const eventData = (events: EventsRead | null, readAt: Date) => {
+  if (events === null) {
+    return {};
+  }
+  return events.kind === 'ok'
+    ? calendarData(events.calendar, readAt)
+    : { eventsError: events.message };
+};
 
 const nominationsErrorOf = (read: NominationsRead): string | null =>
   read.kind === 'ok' ? null : read.message;
@@ -100,20 +136,20 @@ export class AscFeaturingSync {
   async run(): Promise<FeaturingSyncSummary> {
     const connection = await this.connections.openAppStoreListing();
     if (!connection || connection.status === 'rejected') {
-      return { nominations: 0, promoText: 0 };
+      return NOTHING_READ;
     }
     const apps = await this.prisma.app.findMany({
       where: { store: STORE, isCompetitor: false },
       orderBy: { createdAt: 'asc' },
-      select: { id: true, storeAppId: true },
+      select: { id: true, storeAppId: true, country: true },
     });
-    let nominations = 0;
-    let promoText = 0;
+    const summary = { ...NOTHING_READ };
     for (const app of apps) {
       try {
         const outcome = await this.syncApp(connection, app);
-        nominations += outcome.nominations;
-        promoText += outcome.promoText;
+        summary.nominations += outcome.nominations;
+        summary.promoText += outcome.promoText;
+        summary.events += outcome.events;
       } catch (error) {
         if (
           error instanceof AscRateLimitedError ||
@@ -126,21 +162,21 @@ export class AscFeaturingSync {
         );
       }
     }
-    return { nominations, promoText };
+    return summary;
   }
 
   private async syncApp(
     connection: OpenedConnection<AscListingApi>,
     app: SyncApp,
-  ): Promise<AppOutcome> {
+  ): Promise<FeaturingSyncSummary> {
     const version = await this.liveVersionOf(connection.api, app.storeAppId);
     if (version.kind === 'invisible') {
       await this.recordUnread(app, FIELD_SYNC_UNSERVED_APP);
-      return { nominations: 0, promoText: 0 };
+      return NOTHING_READ;
     }
     if (version.kind === 'failed') {
       await this.recordUnread(app, version.message);
-      return { nominations: 0, promoText: 0 };
+      return NOTHING_READ;
     }
     const promo =
       version.kind === 'live'
@@ -150,23 +186,45 @@ export class AscFeaturingSync {
     try {
       nominations = await this.nominationsOf(connection.api, app.storeAppId);
     } catch (error) {
-      if (error instanceof AscRateLimitedError) {
-        await this.record(connection, app, promo, {
-          kind: 'skipped',
-          message: messageOf(error),
-        }).catch((persistError: unknown) => {
-          this.logger.warn(
-            `the skipped featuring read of app ${app.id} waits for the next sync: ${messageOf(persistError)}`,
-          );
-        });
-      }
-      throw error;
+      if (!(error instanceof AscRateLimitedError)) throw error;
+      return this.recordBeforeFailing(
+        connection,
+        app,
+        { promo, nominations: skippedOf(error), events: null },
+        error,
+      );
     }
-    await this.record(connection, app, promo, nominations);
+    let events: EventsRead;
+    try {
+      events = await this.eventsOf(connection.api, app);
+    } catch (error) {
+      return this.recordBeforeFailing(
+        connection,
+        app,
+        { promo, nominations, events: skippedOf(error) },
+        error,
+      );
+    }
+    await this.record(connection, app, { promo, nominations, events });
     return {
       nominations: nominations.kind === 'ok' ? 1 : 0,
       promoText: promo.kind === 'ok' ? promo.counts.total : 0,
+      events: events.kind === 'ok' ? 1 : 0,
     };
+  }
+
+  private async recordBeforeFailing(
+    connection: OpenedConnection<AscListingApi>,
+    app: SyncApp,
+    reads: AppReads,
+    error: unknown,
+  ): Promise<never> {
+    await this.record(connection, app, reads).catch((persistError: unknown) => {
+      this.logger.warn(
+        `the skipped featuring read of app ${app.id} waits for the next sync: ${messageOf(persistError)}`,
+      );
+    });
+    throw error;
   }
 
   private async liveVersionOf(
@@ -246,6 +304,38 @@ export class AscFeaturingSync {
     return { kind: 'ok', counts: countNominations(nominations, new Date()) };
   }
 
+  private async eventsOf(
+    api: AscListingApi,
+    app: SyncApp,
+  ): Promise<EventsRead> {
+    try {
+      const events = await api.appEvents(app.storeAppId);
+      return {
+        kind: 'ok',
+        calendar: eventCalendarOf(
+          events,
+          appStoreTerritoryOf(app.country),
+          new Date(),
+        ),
+      };
+    } catch (error) {
+      if (
+        error instanceof AscRateLimitedError ||
+        error instanceof AscRejectedKeyError
+      ) {
+        throw error;
+      }
+      if (!(error instanceof AscError)) throw error;
+      if (error instanceof AscForbiddenError) {
+        return { kind: 'skipped', message: EVENTS_ROLE_NEEDED };
+      }
+      if (isNotFound(error)) {
+        return { kind: 'skipped', message: FIELD_SYNC_UNSERVED_APP };
+      }
+      return { kind: 'skipped', message: error.message };
+    }
+  }
+
   private recordUnread(app: SyncApp, message: string): Promise<unknown> {
     return this.prisma.featuringSync.updateMany({
       where: { appId: app.id },
@@ -253,6 +343,7 @@ export class AscFeaturingSync {
         roleRefused: false,
         nominationsError: message,
         promoError: message,
+        eventsError: message,
       },
     });
   }
@@ -260,19 +351,20 @@ export class AscFeaturingSync {
   private async record(
     connection: OpenedConnection<AscListingApi>,
     app: SyncApp,
-    promo: PromoRead,
-    nominations: NominationsRead,
+    { promo, nominations, events }: AppReads,
   ): Promise<void> {
     const workspaceId = this.workspace.require('a featuring read');
+    const readAt = new Date();
     const base = {
       ...(nominations.kind === 'ok' ? nominationData(nominations.counts) : {}),
       ...(promo.kind === 'ok'
         ? { promoFilled: promo.counts.filled, promoTotal: promo.counts.total }
         : {}),
+      ...eventData(events, readAt),
       nominationsError: nominationsErrorOf(nominations),
       promoError: promo.kind === 'ok' ? null : promo.message,
       roleRefused: nominations.kind === 'refused',
-      readAt: new Date(),
+      readAt,
     };
     const updated = await this.prisma.featuringSync.updateMany({
       where: { appId: app.id },
