@@ -1,8 +1,10 @@
+import { MetadataField, PlacementBlock } from '@asobeast/shared';
 import {
   appStoreContext,
   keyword,
   playContext,
 } from '../audit-context.fixture';
+import type { KeywordPlacement } from '../../metadata/keyword-placements';
 import { countPhrase } from '../audit-scoring';
 import {
   descriptionChecks,
@@ -16,6 +18,20 @@ const priority = [
   keyword('geo quiz', 'primary', 80),
   keyword('map game', 'secondary', 60),
 ];
+
+const placed = (
+  field: MetadataField,
+  words: string,
+  blockedBy: PlacementBlock[] = [],
+): KeywordPlacement => ({
+  field,
+  words,
+  needs: words.length,
+  free: 60,
+  room: true,
+  after: null,
+  blockedBy,
+});
 
 const checkOf = (
   checks: ReturnType<typeof shortDescriptionChecks>,
@@ -54,6 +70,68 @@ describe('shortDescriptionChecks', () => {
     expect(coverage?.advice?.title).toBe(
       'Add “geo quiz” to your short description',
     );
+  });
+
+  describe('when a keyword cannot go into the short description', () => {
+    const vpn = [
+      keyword('free vpn', 'primary', 80),
+      keyword('secure vpn', 'secondary', 60),
+    ];
+    const blocked = new Map([
+      ['free vpn', [placed('shortDescription', 'free vpn', ['policy-term'])]],
+      ['secure vpn', [placed('shortDescription', 'secure vpn')]],
+    ]);
+
+    it('short description advice skips a keyword the short description cannot take', () => {
+      const checks = shortDescriptionChecks(
+        playContext({
+          summary: 'Browse privately',
+          keywords: vpn,
+          placements: blocked,
+        }),
+      );
+
+      expect(checkOf(checks, 'short-description-keyword')?.advice?.title).toBe(
+        'Add “secure vpn” to your short description',
+      );
+    });
+
+    it('short description advice is null when no priority keyword fits', () => {
+      const checks = shortDescriptionChecks(
+        playContext({
+          summary: 'Browse privately',
+          keywords: vpn,
+          placements: new Map([
+            ...blocked,
+            [
+              'secure vpn',
+              [placed('shortDescription', 'secure vpn', ['policy-term'])],
+            ],
+          ]),
+        }),
+      );
+
+      expect(checkOf(checks, 'short-description-keyword')).toMatchObject({
+        score: 0,
+        advice: null,
+      });
+    });
+
+    it('scores do not change', () => {
+      const score = (placements?: Map<string, KeywordPlacement[]>) =>
+        checkOf(
+          shortDescriptionChecks(
+            playContext({
+              summary: 'A secure vpn for every network',
+              keywords: vpn,
+              ...(placements ? { placements } : {}),
+            }),
+          ),
+          'short-description-keyword',
+        )?.score;
+
+      expect(score(blocked)).toBe(score());
+    });
   });
 
   it('fails a short description with a call to action', () => {
@@ -391,6 +469,50 @@ describe('subtitleChecks', () => {
     expect(
       checks.find((item) => item.id === 'subtitle-length')?.advice?.title,
     ).toBe('Add a subtitle');
+  });
+
+  it('subtitle advice names only the missing words', () => {
+    const checks = subtitleChecks(
+      appStoreContext({
+        title: 'Photo Lab',
+        subtitle: 'Filters and collages',
+        keywords: [keyword('photo editor', 'primary', 80)],
+        placements: new Map([
+          [
+            'photo editor',
+            [placed('subtitle', 'editor'), placed('keywordField', 'editor')],
+          ],
+        ]),
+      }),
+    );
+
+    expect(
+      checks.find((item) => item.id === 'subtitle-keyword')?.advice?.title,
+    ).toBe('Add \u201ceditor\u201d to your subtitle');
+  });
+
+  it('subtitle advice skips a keyword the subtitle cannot take', () => {
+    const checks = subtitleChecks(
+      appStoreContext({
+        title: 'Photo Lab',
+        subtitle: 'Filters and collages',
+        keywords: [
+          keyword('free photo editor', 'primary', 90),
+          keyword('collage maker', 'secondary', 60),
+        ],
+        placements: new Map([
+          [
+            'free photo editor',
+            [placed('subtitle', 'free editor', ['contains-generic-word'])],
+          ],
+          ['collage maker', [placed('subtitle', 'collage maker')]],
+        ]),
+      }),
+    );
+
+    expect(
+      checks.find((item) => item.id === 'subtitle-keyword')?.advice?.title,
+    ).toBe('Add \u201ccollage maker\u201d to your subtitle');
   });
 
   it('flags a subtitle word already indexed from the title', () => {
