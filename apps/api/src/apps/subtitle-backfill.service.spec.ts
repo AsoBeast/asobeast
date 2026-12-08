@@ -129,7 +129,10 @@ describe('SubtitleBackfill', () => {
           subtitle: null,
           capturedAt: { gte: CAPTURED_AT },
         },
-        data: { subtitle: 'AI assistant for life and work' },
+        data: {
+          subtitle: 'AI assistant for life and work',
+          subtitleUnread: false,
+        },
       });
       expect(syncFromLaterSnapshot).toHaveBeenCalledWith(APP_ID);
     });

@@ -1,29 +1,25 @@
-import { Prisma } from '@prisma/client';
 import { NormalizedApp } from '../store-providers/types';
 
-const isJsonObject = (value: unknown): value is Prisma.InputJsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-export const subtitleWasUnread = (raw: unknown): boolean =>
-  isJsonObject(raw) && raw.subtitleUnread === true;
-
-export function rawWithUnreadSubtitle(
-  normalized: Pick<NormalizedApp, 'raw' | 'subtitle' | 'subtitleUnavailable'>,
-): Prisma.InputJsonValue {
-  const unread =
-    normalized.subtitleUnavailable === true &&
-    (normalized.subtitle ?? null) === null;
-  return unread && isJsonObject(normalized.raw)
-    ? { ...normalized.raw, subtitleUnread: true }
-    : normalized.raw;
+interface SubtitleRead {
+  subtitle: string | null;
+  subtitleUnread: boolean;
 }
 
-export function settledBaseline<
-  T extends { subtitle: string | null; raw: unknown },
->(previous: T | null, next: { subtitle: string | null }): T | null {
-  return previous !== null &&
-    previous.subtitle === null &&
-    subtitleWasUnread(previous.raw)
+export const subtitleIsUnread = (
+  normalized: Pick<
+    NormalizedApp,
+    'subtitle' | 'subtitleUnavailable' | 'subtitleForeign'
+  >,
+): boolean =>
+  (normalized.subtitleUnavailable === true ||
+    normalized.subtitleForeign === true) &&
+  (normalized.subtitle ?? null) === null;
+
+export function settledBaseline<T extends SubtitleRead>(
+  previous: T | null,
+  next: SubtitleRead,
+): T | null {
+  return previous !== null && (previous.subtitleUnread || next.subtitleUnread)
     ? { ...previous, subtitle: next.subtitle }
     : previous;
 }

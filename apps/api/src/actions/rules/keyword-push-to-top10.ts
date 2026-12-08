@@ -96,9 +96,14 @@ function weaklyCovered(
   store: Store,
 ): MetadataField[] | null {
   if (!row || placementPurpose(row, store) !== 'strengthen') return null;
-  return row.fields
+  const strong = STRONG_FIELDS[store];
+  const strongUnread = row.fields.some(
+    (field) => strong.includes(field.field) && field.unread === true,
+  );
+  const covered = row.fields
     .filter((field) => field.covered)
     .map((field) => field.field);
+  return strongUnread || covered.length === 0 ? null : covered;
 }
 
 function strongAdvice(

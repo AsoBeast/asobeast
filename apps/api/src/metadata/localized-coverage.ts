@@ -5,6 +5,7 @@ import { coversKeyword } from '../keywords/keyword-coverage';
 export interface Surface {
   field: MetadataField;
   value: string;
+  unread?: boolean;
 }
 
 export interface LocalizedSurfaces {
@@ -12,12 +13,22 @@ export interface LocalizedSurfaces {
   surfaces: readonly Surface[];
 }
 
+const unreadIn = (
+  field: MetadataField,
+  localized: readonly LocalizedSurfaces[],
+): boolean =>
+  localized.some((listing) =>
+    listing.surfaces.some(
+      (surface) => surface.field === field && surface.unread === true,
+    ),
+  );
+
 export function judgeFields(
   text: string,
   surfaces: readonly Surface[],
   localized: readonly LocalizedSurfaces[],
 ): CoverageFieldStatus[] {
-  return surfaces.map(({ field, value }) => {
+  return surfaces.map(({ field, value, unread }) => {
     if (coversKeyword(value, text)) return { field, covered: true };
     const found = localized.find((listing) =>
       listing.surfaces.some(
@@ -25,8 +36,11 @@ export function judgeFields(
           surface.field === field && coversKeyword(surface.value, text),
       ),
     );
-    return found
-      ? { field, covered: true, localization: found.localization }
+    if (found) {
+      return { field, covered: true, localization: found.localization };
+    }
+    return unread === true || unreadIn(field, localized)
+      ? { field, covered: false, unread: true }
       : { field, covered: false };
   });
 }

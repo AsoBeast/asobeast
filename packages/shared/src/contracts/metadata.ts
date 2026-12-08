@@ -23,6 +23,7 @@ export interface CoverageFieldStatus {
   field: MetadataField;
   covered: boolean;
   localization?: string;
+  unread?: boolean;
 }
 
 export interface KeywordCoverageRow {

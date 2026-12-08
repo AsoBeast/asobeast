@@ -68,6 +68,8 @@ const row = (
   releasedAt: null,
   storeUpdatedAt: null,
   capturedAt: new Date('2026-10-08T03:00:00.000Z'),
+  subtitleUnread: false,
+  ratingHistogram: null,
   ...listing,
 });
 
@@ -86,6 +88,7 @@ const build = (options: {
   storedMeanwhile?: AppSnapshot | null;
   created?: AppSnapshot;
   shipped?: string[];
+  borrowed?: AppSnapshot | null;
 }) => {
   const create = jest
     .fn()
@@ -100,7 +103,21 @@ const build = (options: {
     },
     appLocalization: { createMany },
   };
-  const findFirst = jest.fn().mockResolvedValue(options.previous ?? null);
+  const findFirst = jest.fn((query: { where: { capturedAt?: unknown } }) =>
+    Promise.resolve(
+      query.where.capturedAt === undefined
+        ? (options.previous ?? null)
+        : (options.borrowed ?? null),
+    ),
+  );
+  const shipsLocalization = jest.fn(
+    (query: { where: { localization: string } }) =>
+      Promise.resolve(
+        (options.shipped ?? []).includes(query.where.localization)
+          ? { localization: query.where.localization }
+          : null,
+      ),
+  );
   const withTransaction = jest.fn((work: (client: typeof tx) => unknown) =>
     work(tx),
   );
@@ -111,7 +128,7 @@ const build = (options: {
     );
   const prisma = {
     appSnapshot: { findFirst },
-    appLocalization: { findMany: shippedRows },
+    appLocalization: { findMany: shippedRows, findFirst: shipsLocalization },
     withTransaction,
   } as unknown as PrismaService;
   const registry = {
@@ -1102,5 +1119,141 @@ describe('the suspect of a home listing', () => {
     );
 
     expect(getApp.mock.calls).toEqual([['6657987209', 'de', 'en-GB']]);
+  });
+});
+
+describe('a page that answered in another localization', () => {
+  const AUSTRALIAN = {
+    title: 'Headspace: Meditation & Sleep',
+    subtitle: 'Balance, Breathe, Focus, Relax',
+    description: 'Meditate every day',
+    raw: { screenshots: [shot(11), shot(12)] },
+  };
+  const BRITISH_SUBTITLE = 'Mental Health, Stress, Anxiety';
+  const australianDefault = row(AUSTRALIAN, null, 'snap_au');
+  const foreignPage = () =>
+    jest.fn().mockResolvedValue({
+      ...normalized(AUSTRALIAN),
+      subtitle: undefined,
+      subtitleUnavailable: false,
+      subtitleForeign: true,
+    });
+  const britishListing = (subtitle: string | null, subtitleUnread = false) => ({
+    ...row(AUSTRALIAN, null, 'snap_gb'),
+    subtitle,
+    subtitleUnread,
+    capturedAt: new Date(),
+  });
+  const fromBritain = { ...APP, country: 'gb' };
+  const fromAmerica = { ...APP, country: 'us' };
+
+  it('keeps the stored United Kingdom subtitle on the English (U.K.) listing in Australia', async () => {
+    const getApp = foreignPage();
+    const { capture, create, findFirst } = build({
+      getApp,
+      previous: row(AUSTRALIAN, 'en-GB', 'snap_au_gb'),
+      borrowed: britishListing(BRITISH_SUBTITLE),
+    });
+
+    const { changes } = await capture.capture(
+      fromBritain,
+      'au',
+      australianDefault,
+    );
+
+    expect(getApp.mock.calls).toEqual([['6657987209', 'au', 'en-GB']]);
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        country: 'au',
+        localization: 'en-GB',
+        subtitle: BRITISH_SUBTITLE,
+        raw: AUSTRALIAN.raw,
+      }) as unknown,
+    });
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          appId: APP.id,
+          OR: expect.arrayContaining([
+            { country: null, localization: null },
+          ]) as unknown,
+        }) as unknown,
+      }),
+    );
+    expect(changes).toContainEqual(
+      expect.objectContaining({ field: 'subtitle', localization: 'en-GB' }),
+    );
+  });
+
+  it('stores the English (U.K.) listing of an app that ships it and differs only in the subtitle', async () => {
+    const { capture, create } = build({
+      getApp: foreignPage(),
+      shipped: ['en-GB'],
+      borrowed: britishListing(BRITISH_SUBTITLE),
+    });
+
+    await capture.capture(fromAmerica, 'au', australianDefault);
+
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        localization: 'en-GB',
+        subtitle: BRITISH_SUBTITLE,
+      }) as unknown,
+    });
+  });
+
+  it('stores no English (U.K.) listing because of a copied subtitle when the app may not ship it', async () => {
+    const { capture, create } = build({
+      getApp: foreignPage(),
+      borrowed: britishListing(BRITISH_SUBTITLE),
+    });
+
+    await capture.capture(fromBritain, 'au', australianDefault);
+
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no United Kingdom listing is stored recently', null],
+    ['the United Kingdom subtitle was never read', britishListing(null, true)],
+  ])(
+    'stores the subtitle as unknown without a change when %s',
+    async (_case, borrowed) => {
+      const { capture, create } = build({
+        getApp: foreignPage(),
+        previous: row(AUSTRALIAN, 'en-GB', 'snap_au_gb'),
+        borrowed,
+        created: {
+          ...row(AUSTRALIAN, 'en-GB'),
+          subtitle: null,
+          subtitleUnread: true,
+        },
+      });
+
+      const { changes } = await capture.capture(
+        fromBritain,
+        'au',
+        australianDefault,
+      );
+
+      expect(create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          subtitle: undefined,
+          subtitleUnread: true,
+          raw: AUSTRALIAN.raw,
+        }) as unknown,
+      });
+      expect(changes).not.toContainEqual(
+        expect.objectContaining({ field: 'subtitle' }),
+      );
+    },
+  );
+
+  it('completes a first capture whose subtitle stays unknown', async () => {
+    const { capture } = build({ getApp: foreignPage(), shipped: ['en-GB'] });
+
+    await expect(
+      capture.capture(fromAmerica, 'au', australianDefault),
+    ).resolves.toMatchObject({ failed: [], complete: true });
   });
 });

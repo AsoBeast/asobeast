@@ -8,6 +8,7 @@ const LOOKUP_EXCEPTIONS: Partial<Record<AppStoreLocalization, string>> = {
 
 const PAGE_EXCEPTIONS: Partial<Record<AppStoreLocalization, string>> = {
   no: 'nb',
+  'zh-Hant': 'zh-Hant-TW',
 };
 
 export const lookupLanguage = (localization: AppStoreLocalization): string =>

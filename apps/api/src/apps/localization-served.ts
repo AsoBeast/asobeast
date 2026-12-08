@@ -7,6 +7,7 @@ export interface ComparableListing {
   title: string;
   subtitle?: string | null;
   subtitleUnavailable?: boolean;
+  subtitleForeign?: boolean;
   description: string;
   raw: unknown;
 }
@@ -30,7 +31,7 @@ const localizedSubtitleDiffers = (
 
 const subtitleWasRead = (fallback: ComparableListing): boolean =>
   (fallback.subtitle ?? null) !== null ||
-  fallback.subtitleUnavailable === false;
+  (fallback.subtitleUnavailable === false && fallback.subtitleForeign !== true);
 
 export function servesLocalization(
   store: Store,
