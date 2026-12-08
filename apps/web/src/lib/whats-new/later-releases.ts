@@ -75,7 +75,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "Preview before you publish",
-        text: "The metadata workbench now shows which listing actions a draft resolves or opens: keywords to add, keywords to move into a stronger field and text that breaks a store rule. A keyword action that names words to add opens the workbench with them already drafted.",
+        text: "The metadata workbench now shows which listing actions a draft resolves or opens: keywords to add, keywords to move into a stronger field and text that breaks a store rule. An open or snoozed keyword action with room in a field can open the workbench with its words drafted, except in a keyword field App Store Connect manages.",
       },
       {
         kind: "fixed",
