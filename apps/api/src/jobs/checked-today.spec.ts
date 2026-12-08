@@ -87,17 +87,18 @@ describe('CheckedToday.uncheckedOf', () => {
     ).resolves.toEqual([target('k1'), target('k3')]);
   });
 
-  it('reads the rows of the day it plans only', async () => {
+  it('reads the rows of the day and the keywords it plans only', async () => {
     const { checkedToday, trackedFindMany, rankingFindMany } = build([], []);
 
-    await checkedToday.uncheckedOf([target('k1')], TODAY);
+    await checkedToday.uncheckedOf([target('k1'), target('k2')], TODAY);
 
+    const planned = { in: ['k1', 'k2'] };
     expect(rankingFindMany).toHaveBeenCalledWith({
-      where: { date: TODAY },
+      where: { date: TODAY, keywordId: planned },
       select: { appId: true, keywordId: true },
     });
     expect(trackedFindMany).toHaveBeenCalledWith({
-      where: { active: true },
+      where: { active: true, keywordId: planned },
       select: {
         keywordId: true,
         appId: true,
