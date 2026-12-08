@@ -8,10 +8,10 @@ import { FIELD_NAME } from "@/components/actions/placement-copy";
 import { formatCountry, formatNumber } from "@/lib/format";
 import type { KeywordListTone } from "./DraftKeywordList";
 
-export type DraftActionList = keyof DraftActionPreview;
+type DraftActionBucket = keyof DraftActionPreview;
 
 export const DRAFT_ACTION_LISTS: readonly {
-  list: DraftActionList;
+  list: DraftActionBucket;
   verb: string;
   title: string;
   tone: KeywordListTone;
