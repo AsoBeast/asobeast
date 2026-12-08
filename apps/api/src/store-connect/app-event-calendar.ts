@@ -1,4 +1,8 @@
-import type { AscAppEvent, AscEventSchedule } from './asc-listing-api';
+import {
+  ascDateOf,
+  type AscAppEvent,
+  type AscEventSchedule,
+} from './asc-listing-api';
 
 export interface EventCalendar {
   nextStart: Date | null;
@@ -35,14 +39,9 @@ const countsIn = (
   territory: string | null,
 ): boolean => territory === null || schedule.territories.includes(territory);
 
-const dateOf = (value: string | null): Date | null => {
-  const parsed = value === null ? NaN : Date.parse(value);
-  return Number.isNaN(parsed) ? null : new Date(parsed);
-};
-
 const windowOf = (schedule: AscEventSchedule): EventWindow | null => {
-  const start = dateOf(schedule.eventStart);
-  const end = dateOf(schedule.eventEnd);
+  const start = ascDateOf(schedule.eventStart);
+  const end = ascDateOf(schedule.eventEnd);
   return start === null || end === null ? null : { start, end };
 };
 

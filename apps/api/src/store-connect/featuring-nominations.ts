@@ -1,4 +1,8 @@
-import type { AscNomination, AscNominationState } from './asc-listing-api';
+import {
+  ascDateOf,
+  type AscNomination,
+  type AscNominationState,
+} from './asc-listing-api';
 
 export const NOMINATION_STATES: readonly AscNominationState[] = [
   'DRAFT',
@@ -78,15 +82,10 @@ const storedWindow = (
     ? Math.max(...ends)
     : null;
   return {
-    submittedDate: asDate(selected?.submittedDate ?? null),
-    publishStartDate: asDate(selected?.publishStartDate ?? null),
+    submittedDate: ascDateOf(selected?.submittedDate ?? null),
+    publishStartDate: ascDateOf(selected?.publishStartDate ?? null),
     publishEndDate: latestEnd === null ? null : new Date(latestEnd),
   };
-};
-
-const asDate = (value: string | null): Date | null => {
-  const parsed = value === null ? NaN : Date.parse(value);
-  return Number.isNaN(parsed) ? null : new Date(parsed);
 };
 
 export const nominationData = (counts: NominationCounts) => ({

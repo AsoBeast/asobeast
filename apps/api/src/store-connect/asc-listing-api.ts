@@ -39,6 +39,11 @@ export interface AscAppEvent {
 const stringOrNull = (value: unknown): string | null =>
   typeof value === 'string' ? value : null;
 
+export const ascDateOf = (value: string | null): Date | null => {
+  const parsed = value === null ? NaN : Date.parse(value);
+  return Number.isNaN(parsed) ? null : new Date(parsed);
+};
+
 const scheduleOf = (value: unknown): AscEventSchedule => {
   const schedule = (value ?? {}) as Record<string, unknown>;
   const territories = schedule.territories;
