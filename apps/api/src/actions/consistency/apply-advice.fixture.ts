@@ -1,17 +1,12 @@
-import { MetadataField, Store } from '@asobeast/shared';
+import { MetadataField } from '@asobeast/shared';
 import { ListingDraftTexts } from '../../metadata/draft-coverage';
 import { PreviewedAction } from '../action-preview';
-import { caseKeywordId, ListingCase } from './listing-case.fixture';
+import { ListingCase } from './listing-case.fixture';
 
 interface Advice {
   field: MetadataField;
   words: string;
 }
-
-const COPY_FIELD: Record<Store, MetadataField> = {
-  GOOGLE_PLAY: 'title',
-  APP_STORE: 'subtitle',
-};
 
 const LISTING_ADVICE_RULES = new Set([
   'keyword.add_uncovered',
@@ -29,32 +24,19 @@ const fieldText = (listing: ListingCase, field: MetadataField): string => {
 const separatorOf = (field: MetadataField): string =>
   field === 'keywordField' ? ',' : ' ';
 
-const keywordText = (action: PreviewedAction, listing: ListingCase): string =>
-  listing.keywords.find(
-    (keyword) => caseKeywordId(keyword.text) === action.keywordId,
-  )?.text ?? '';
-
 const advisedPlacement = (action: PreviewedAction): Advice | undefined =>
   (action.evidence as { placements?: Advice[] }).placements?.[0];
 
-function adviceOf(
-  action: PreviewedAction,
-  listing: ListingCase,
-): Advice | null {
+function adviceOf(action: PreviewedAction): Advice | null {
   if (!LISTING_ADVICE_RULES.has(action.rule) || action.withheld) return null;
-  return (
-    advisedPlacement(action) ?? {
-      field: COPY_FIELD[listing.store],
-      words: keywordText(action, listing),
-    }
-  );
+  return advisedPlacement(action) ?? null;
 }
 
 export function draftFor(
   action: PreviewedAction,
   listing: ListingCase,
 ): ListingDraftTexts | null {
-  const advice = adviceOf(action, listing);
+  const advice = adviceOf(action);
   if (!advice) return null;
   const current = fieldText(listing, advice.field);
   return {

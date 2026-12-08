@@ -7,13 +7,18 @@ import {
   KeywordPlacement,
   keywordPlacements,
   marketPlacements,
+  PlacementPurpose,
 } from './keyword-placements';
 
 const placementsOf = (
   store: Store,
   view: ListingTexts,
   keyword: TrackedKeywordItem,
-  options: { appName?: string; keywordField?: string[] } = {},
+  options: {
+    appName?: string;
+    keywordField?: string[];
+    purpose?: PlacementPurpose;
+  } = {},
 ): KeywordPlacement[] => {
   const audit = inputs(store, view, {
     active: [keyword],
@@ -29,6 +34,7 @@ const placementsOf = (
     audit,
     built: buildListingAudit(audit),
     keyword,
+    purpose: options.purpose ?? 'cover',
   });
 };
 
@@ -227,6 +233,76 @@ describe('keywordPlacements', () => {
   });
 });
 
+describe('keywordPlacements to strengthen a weak keyword', () => {
+  it('strengthen: App Store words ignore the keyword field', () => {
+    const placements = placementsOf(
+      Store.APP_STORE,
+      texts({ title: 'Photo Lab' }),
+      tracked('photo editor'),
+      { keywordField: ['photo', 'editor'], purpose: 'strengthen' },
+    );
+
+    expect(placements.map((placement) => placement.field)).toEqual([
+      'title',
+      'subtitle',
+    ]);
+    expect(inField(placements, 'subtitle').words).toBe('editor');
+  });
+
+  it('strengthen: Play policy terms leave no strong field', () => {
+    const placements = placementsOf(
+      Store.GOOGLE_PLAY,
+      texts({
+        title: 'Widget Box',
+        summary: 'Home screen tools',
+        description: 'Make the best widgets for your home screen.',
+      }),
+      tracked('best widgets'),
+      { purpose: 'strengthen' },
+    );
+
+    expect(placements.map((placement) => placement.field)).toEqual([
+      'title',
+      'shortDescription',
+    ]);
+    expect(inField(placements, 'title').blockedBy).toEqual(['policy-term']);
+    expect(inField(placements, 'shortDescription').blockedBy).toEqual([
+      'policy-term',
+    ]);
+  });
+
+  it('strengthen: the drafted field must cover the keyword', () => {
+    const placements = placementsOf(
+      Store.APP_STORE,
+      texts({ title: 'Photo Lab' }),
+      tracked('photo editor'),
+      { keywordField: ['photo editor'], purpose: 'strengthen' },
+    );
+
+    const subtitle = inField(placements, 'subtitle');
+    expect(subtitle.words).toBe('editor');
+    expect(subtitle.blockedBy).toContain('not-covered');
+  });
+
+  it('strengthen: a whole phrase in a strong field is clean', () => {
+    const placements = placementsOf(
+      Store.GOOGLE_PLAY,
+      texts({
+        title: 'Widget Box',
+        summary: 'Home screen tools',
+        description: 'Clock widgets for your home screen.',
+      }),
+      tracked('clock widgets'),
+      { purpose: 'strengthen' },
+    );
+
+    expect(inField(placements, 'title')).toMatchObject({
+      after: 'Widget Box clock widgets',
+      blockedBy: [],
+    });
+  });
+});
+
 describe('marketPlacements', () => {
   it('places only the uncovered keywords of the market', () => {
     const view = texts({ title: 'Photo Lab', summary: 'Edit pictures' });
@@ -240,5 +316,23 @@ describe('marketPlacements', () => {
     const placements = marketPlacements(audit, buildListingAudit(audit));
 
     expect([...placements.keys()]).toEqual([uncovered.keywordId]);
+  });
+
+  it('places a keyword the listing covers only weakly in the strong fields', () => {
+    const view = texts({
+      title: 'Widget Box',
+      summary: 'Home screen tools',
+      description: 'Clock widgets for your home screen.',
+    });
+    const weak = tracked('clock widgets');
+    const strong = tracked('widget box');
+    const audit = inputs(Store.GOOGLE_PLAY, view, { active: [weak, strong] });
+
+    const placements = marketPlacements(audit, buildListingAudit(audit));
+
+    expect([...placements.keys()]).toEqual([weak.keywordId]);
+    expect(
+      placements.get(weak.keywordId)?.map((placement) => placement.field),
+    ).toEqual(['title', 'shortDescription']);
   });
 });

@@ -103,8 +103,10 @@ const contextOf = (
 
 const drafted = (
   baseline: ActionContext,
-  sources: CoverageSources,
-  active: TrackedKeywordItem[],
+  {
+    sources,
+    active,
+  }: { sources: CoverageSources; active: TrackedKeywordItem[] },
   country: string,
   draft: ListingDraftTexts,
 ): ActionContext =>
@@ -126,7 +128,7 @@ describe('previewActions', () => {
 
     const preview = previewActions(
       baseline,
-      drafted(baseline, sources, active, 'us', {
+      drafted(baseline, { sources, active }, 'us', {
         description: 'Snap Studio is a photo editor for every picture.',
       }),
       NOW,
@@ -146,7 +148,7 @@ describe('previewActions', () => {
 
     const preview = previewActions(
       baseline,
-      drafted(baseline, sources, [], 'us', {
+      drafted(baseline, { sources, active: [] }, 'us', {
         title: 'Snap Studio Photo Editor Filters',
       }),
       NOW,
@@ -166,7 +168,7 @@ describe('previewActions', () => {
     expect(
       previewActions(
         baseline,
-        drafted(baseline, sources, active, 'us', {}),
+        drafted(baseline, { sources, active }, 'us', {}),
         NOW,
       ),
     ).toEqual({ resolves: [], opens: [], held: [] });
@@ -185,7 +187,7 @@ describe('previewActions', () => {
 
     const preview = previewActions(
       baseline,
-      drafted(baseline, sources, active, 'gb', {
+      drafted(baseline, { sources, active }, 'gb', {
         description: 'Snap Studio is a photo editor for every picture.',
       }),
       NOW,
@@ -200,7 +202,7 @@ describe('previewActions', () => {
     const active = [qualifying('photo editor')];
     const baseline = contextOf(sources, active);
 
-    const next = drafted(baseline, sources, active, 'us', {
+    const next = drafted(baseline, { sources, active }, 'us', {
       description: 'photo editor',
     });
 

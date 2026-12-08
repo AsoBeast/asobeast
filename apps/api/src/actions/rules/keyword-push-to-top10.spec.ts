@@ -19,6 +19,9 @@ import {
   actionContext,
   contextApp,
   marketEntry,
+  PlacedEverywhere,
+  placement,
+  placementsFor,
   trackedKeyword,
 } from './rule-context.fixture';
 
@@ -102,6 +105,22 @@ describe('keyword.push_to_top10', () => {
       opportunity: 44,
       coveredFields: ['keywordField'],
       strongFields: ['title', 'subtitle'],
+      placements: [
+        {
+          field: 'title',
+          words: 'budget planner',
+          needs: 15,
+          free: 20,
+          room: true,
+        },
+        {
+          field: 'subtitle',
+          words: 'budget planner',
+          needs: 15,
+          free: 20,
+          room: true,
+        },
+      ],
     });
     expect(scoreImpact(detection.rule, detection.terms)).toEqual({
       impact: 76,
@@ -391,6 +410,110 @@ describe('keyword.push_to_top10', () => {
     expect(
       live([app({ trackedKeywords: [keyword({ scoreOutdated: true })] })]),
     ).toEqual([]);
+  });
+});
+
+describe('where it moves the keyword', () => {
+  const evidenceOf = (detection: { evidence: unknown }) =>
+    detection.evidence as KeywordPushToTop10Evidence;
+
+  it('advises the clean strong placements', () => {
+    const [detection] = detect([
+      app({
+        placements: placementsFor('kw_1', [
+          placement('title', { room: false, after: null }),
+          placement('subtitle', { words: 'tracker' }),
+          placement('keywordField'),
+        ]),
+      }),
+    ]);
+
+    expect(detection.withheld).toBeUndefined();
+    expect(
+      evidenceOf(detection).placements?.map(({ field, words, room }) => [
+        field,
+        words,
+        room,
+      ]),
+    ).toEqual([
+      ['subtitle', 'tracker', true],
+      ['title', 'budget planner', false],
+    ]);
+  });
+
+  it('holds a keyword with no clean strong field', () => {
+    const blocked = app({
+      placements: placementsFor('kw_1', [
+        placement('title', { blockedBy: ['not-covered'] }),
+        placement('subtitle', { blockedBy: ['repeats-title-word'] }),
+      ]),
+    });
+    const [fresh] = detect([blocked]);
+    const [kept] = detect([
+      {
+        ...blocked,
+        heldCappedFingerprints: new Set([actionFingerprint(fresh)]),
+      },
+    ]);
+
+    for (const detection of [fresh, kept]) {
+      expect(detection.withheld).toBe(true);
+      expect(evidenceOf(detection).blockedBy).toEqual([
+        'not-covered',
+        'repeats-title-word',
+      ]);
+      expect(evidenceOf(detection)).not.toHaveProperty('placements');
+    }
+  });
+
+  it('a held keyword still keeps its slot under the cap', () => {
+    const ids = Array.from(
+      { length: PUSH_MAX_PER_APP + 1 },
+      (_, index) => `kw_${index}`,
+    );
+    const crowded = (held: ReadonlySet<string>, blocked: boolean) =>
+      app({
+        trackedKeywords: ids.map((keywordId, index) =>
+          keyword({ keywordId, volume: 90 - index * 5 }),
+        ),
+        coverage: ids.map((keywordId) => coverage(keywordId, ['keywordField'])),
+        rankingDaysByKeyword: new Map(ids.map((id) => [id, lastWeek(IN_BAND)])),
+        heldCappedFingerprints: held,
+        placements: new PlacedEverywhere(
+          blocked
+            ? ids
+                .slice(0, PUSH_MAX_PER_APP)
+                .map((id) => [
+                  id,
+                  [placement('title', { blockedBy: ['policy-term'] })],
+                ])
+            : [],
+        ),
+      });
+    const open = new Set(
+      detect([crowded(new Set(), false)])
+        .filter((detection) => !detection.withheld)
+        .map(actionFingerprint),
+    );
+
+    const detections = detect([crowded(open, true)]);
+
+    expect(detections.filter((detection) => !detection.withheld)).toEqual([]);
+  });
+
+  it('keeps the fingerprint', () => {
+    const [detection] = detect([app()]);
+
+    expect(actionFingerprint(detection)).toBe(
+      actionFingerprint({
+        rule: 'keyword.push_to_top10',
+        appId: 'app_1',
+        store: 'APP_STORE',
+        country: 'us',
+        keywordId: 'kw_1',
+        discriminator: null,
+      }),
+    );
   });
 });
 

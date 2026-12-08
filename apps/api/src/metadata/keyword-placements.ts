@@ -2,6 +2,7 @@ import { Store } from '@prisma/client';
 import {
   ActionPlacement,
   countChars,
+  KeywordCoverageRow,
   LintIssue,
   MetadataField,
   MetadataFieldAudit,
@@ -29,6 +30,26 @@ export const PLACEMENT_FIELDS: Record<Store, readonly MetadataField[]> = {
   APP_STORE: ['subtitle', 'keywordField', 'title'],
 };
 
+export const STRONG_FIELDS: Record<Store, readonly MetadataField[]> = {
+  APP_STORE: ['title', 'subtitle'],
+  GOOGLE_PLAY: ['title', 'shortDescription'],
+};
+
+export type PlacementPurpose = 'cover' | 'strengthen';
+
+const PURPOSE_FIELDS: Record<
+  PlacementPurpose,
+  Record<Store, readonly MetadataField[]>
+> = {
+  cover: PLACEMENT_FIELDS,
+  strengthen: STRONG_FIELDS,
+};
+
+const WORD_SOURCES: Record<PlacementPurpose, readonly MetadataField[]> = {
+  cover: ['title', 'subtitle', 'keywordField'],
+  strengthen: ['title', 'subtitle'],
+};
+
 export interface KeywordPlacement extends ActionPlacement {
   after: string | null;
   blockedBy: PlacementBlock[];
@@ -40,6 +61,7 @@ export interface PlacementInputs {
   audit: ListingAuditInputs;
   built: BuiltListingAudit;
   keyword: TrackedKeywordItem;
+  purpose: PlacementPurpose;
 }
 
 const LIST_SEPARATOR = ',';
@@ -54,8 +76,22 @@ const fieldValue = (
   field: MetadataField,
 ): string => fields.find((entry) => entry.field === field)?.value ?? '';
 
+export function placementPurpose(
+  row: KeywordCoverageRow,
+  store: Store,
+): PlacementPurpose | null {
+  if (row.uncovered) return 'cover';
+  if (row.wordsSplit) return null;
+  const strong = STRONG_FIELDS[store];
+  return row.fields.some(
+    (status) => status.covered && strong.includes(status.field),
+  )
+    ? null
+    : 'strengthen';
+}
+
 function missingWords(
-  { audit, built, keyword }: PlacementInputs,
+  { audit, built, keyword, purpose }: PlacementInputs,
   field: MetadataField,
 ): string {
   const tokens = tokenize(keyword.text);
@@ -63,7 +99,7 @@ function missingWords(
     return keyword.text;
   }
   const present = new Set(
-    (['title', 'subtitle', 'keywordField'] as const).flatMap((source) =>
+    WORD_SOURCES[purpose].flatMap((source) =>
       tokenize(fieldValue(built.fields, source)),
     ),
   );
@@ -109,7 +145,13 @@ function blocksOf(
   const added = [...countedIssues(drafted)]
     .filter(([key]) => !before.has(key))
     .map(([, rule]) => rule);
-  const covered = !judgeKeywordCoverage(audit.app, keyword, sources).uncovered;
+  const judged = judgeKeywordCoverage(audit.app, keyword, sources);
+  const covered =
+    inputs.purpose === 'cover'
+      ? !judged.uncovered
+      : judged.fields.some(
+          (status) => status.field === field && status.covered,
+        );
   return [...new Set([...added, ...(covered ? [] : ['not-covered'])])].sort();
 }
 
@@ -149,7 +191,7 @@ function placementIn(
 }
 
 export function keywordPlacements(inputs: PlacementInputs): KeywordPlacement[] {
-  return PLACEMENT_FIELDS[inputs.audit.app.store].map((field) =>
+  return PURPOSE_FIELDS[inputs.purpose][inputs.audit.app.store].map((field) =>
     placementIn(inputs, field),
   );
 }
@@ -158,17 +200,22 @@ export function marketPlacements(
   audit: ListingAuditInputs,
   built: BuiltListingAudit,
 ): KeywordPlacements {
-  const uncovered = new Set(
+  const purposes = new Map(
     built.coverage
-      .filter((row) => row.uncovered && row.country === audit.market)
-      .map((row) => row.keywordId),
+      .filter((row) => row.country === audit.market)
+      .map((row) => [row.keywordId, placementPurpose(row, audit.app.store)]),
   );
   return new Map(
-    audit.active
-      .filter((keyword) => uncovered.has(keyword.keywordId))
-      .map((keyword) => [
-        keyword.keywordId,
-        keywordPlacements({ audit, built, keyword }),
-      ]),
+    audit.active.flatMap((keyword) => {
+      const purpose = purposes.get(keyword.keywordId);
+      return purpose
+        ? [
+            [
+              keyword.keywordId,
+              keywordPlacements({ audit, built, keyword, purpose }),
+            ] as const,
+          ]
+        : [];
+    }),
   );
 }

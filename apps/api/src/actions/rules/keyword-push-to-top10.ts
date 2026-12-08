@@ -6,6 +6,11 @@ import {
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import { fitsOwnListing } from '../../keywords/keyword-class';
+import {
+  KeywordPlacement,
+  placementPurpose,
+  STRONG_FIELDS,
+} from '../../metadata/keyword-placements';
 import { median } from '../../scoring/curves';
 import { OPPORTUNITY_MIN_RELEVANCE } from '../../scoring/opportunity';
 import type {
@@ -13,11 +18,19 @@ import type {
   ActionContextApp,
   ActionRankingDay,
 } from '../action-context';
+import { actionFingerprint } from '../action-fingerprint';
 import { clampUnit, scoreImpact } from '../action-impact';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { heldFirstWithin } from './held-first-within';
 import { detectKeywordDefend } from './keyword-defend';
+import {
+  adviceFrom,
+  inFields,
+  isBlocked,
+  isClean,
+  PlacementAdvice,
+} from './placement-advice';
 import { isVolatile } from './serp-volatility';
 import { withinWindow } from './window';
 
@@ -30,10 +43,6 @@ export const PUSH_MIN_RELEVANCE = OPPORTUNITY_MIN_RELEVANCE;
 export const PUSH_MAX_PER_APP = 5;
 export const PUSH_TREND_DAYS = 3;
 export const PUSH_WORSENING_POSITIONS = 2;
-export const PUSH_STRONG_FIELDS: Record<Store, readonly MetadataField[]> = {
-  APP_STORE: ['title', 'subtitle'],
-  GOOGLE_PLAY: ['title', 'shortDescription'],
-};
 
 const inBand = (position: number | null): position is number =>
   position !== null &&
@@ -83,12 +92,18 @@ function weaklyCovered(
   row: KeywordCoverageRow | undefined,
   store: Store,
 ): MetadataField[] | null {
-  if (!row || row.uncovered || row.wordsSplit) return null;
-  const covered = row.fields
+  if (!row || placementPurpose(row, store) !== 'strengthen') return null;
+  return row.fields
     .filter((field) => field.covered)
     .map((field) => field.field);
-  const strong = PUSH_STRONG_FIELDS[store];
-  return covered.some((field) => strong.includes(field)) ? null : covered;
+}
+
+function strongAdvice(
+  store: Store,
+  placements: readonly KeywordPlacement[],
+): PlacementAdvice {
+  const strong = placements.filter(inFields(STRONG_FIELDS[store]));
+  return adviceFrom(strong, strong.filter(isClean));
 }
 
 function candidate(
@@ -110,6 +125,10 @@ function candidate(
     app.store,
   );
   if (coveredFields === null) return null;
+  const advice = strongAdvice(
+    app.store,
+    market.placements.get(keyword.keywordId) ?? [],
+  );
 
   const evidence: KeywordPushToTop10Evidence = {
     rule: 'keyword.push_to_top10',
@@ -121,7 +140,8 @@ function candidate(
     relevance: keyword.relevance,
     opportunity: keyword.opportunity,
     coveredFields,
-    strongFields: [...PUSH_STRONG_FIELDS[app.store]],
+    strongFields: [...STRONG_FIELDS[app.store]],
+    ...advice,
   };
   return {
     rule: 'keyword.push_to_top10',
@@ -138,6 +158,7 @@ function candidate(
       confidence: history.daysInBand / PUSH_WINDOW_DAYS,
     },
     evidence,
+    ...(isBlocked(advice) ? { withheld: true as const } : {}),
   };
 }
 
@@ -155,8 +176,14 @@ function detectForApp(
       .filter((detection): detection is DetectedAction => detection !== null),
   );
   const blocked = (detection: DetectedAction): boolean =>
+    detection.withheld === true ||
     claimed.has(`${app.id}:${detection.keywordId}`) ||
     isVolatile(app.volatilityByKeyword.get(detection.keywordId ?? '') ?? null);
+  const heldSlots = candidates.filter(
+    (detection) =>
+      blocked(detection) &&
+      app.heldCappedFingerprints.has(actionFingerprint(detection)),
+  ).length;
 
   const ranked = candidates
     .filter((detection) => !blocked(detection))
@@ -166,7 +193,11 @@ function detectForApp(
         (left.keywordId ?? '').localeCompare(right.keywordId ?? ''),
     );
   return [
-    ...heldFirstWithin(ranked, app.heldCappedFingerprints, PUSH_MAX_PER_APP),
+    ...heldFirstWithin(
+      ranked,
+      app.heldCappedFingerprints,
+      PUSH_MAX_PER_APP - heldSlots,
+    ),
     ...candidates
       .filter(blocked)
       .map((detection) => ({ ...detection, withheld: true as const })),

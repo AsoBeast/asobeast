@@ -309,13 +309,10 @@ describe('listing advice the next run keeps', () => {
     },
   );
 
-  test.failing(
-    'G8: a Google Play policy term phrase is held from the strong fields instead of pushed into them',
-    () => {
-      const action = detectedFor(G8, 'keyword.push_to_top10', 'best widgets');
-      expect(adviceSettles(G8, NOW)).toEqual([]);
-      expect(action?.withheld).toBe(true);
-      expect(evidenceOf(action).blockedBy).toEqual(['policy-term']);
-    },
-  );
+  test('G8: a Google Play policy term phrase is held from the strong fields instead of pushed into them', () => {
+    const action = detectedFor(G8, 'keyword.push_to_top10', 'best widgets');
+    expect(adviceSettles(G8, NOW)).toEqual([]);
+    expect(action?.withheld).toBe(true);
+    expect(evidenceOf(action).blockedBy).toEqual(['policy-term']);
+  });
 });

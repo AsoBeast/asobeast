@@ -55,10 +55,14 @@ function refuseMissingView(
   }
 }
 
+interface DraftedListing {
+  market: string;
+  localization: AppStoreLocalization | null;
+}
+
 function draftedSources(
   app: JudgedApp,
-  market: string,
-  localization: AppStoreLocalization | null,
+  { market, localization }: DraftedListing,
   loaded: LoadedCoverage,
   draft: ListingDraftTexts,
 ): LoadedCoverage {
@@ -133,7 +137,7 @@ export class MetadataService {
     );
     refuseMissingView(loaded.view, app.country, market, localization);
     const { sources, view } = draft
-      ? draftedSources(app, market, localization, loaded, draft)
+      ? draftedSources(app, { market, localization }, loaded, draft)
       : loaded;
     const inputs: ListingAuditInputs = {
       app,
