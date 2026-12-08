@@ -1,12 +1,32 @@
-import { ActionEvidence, ActionOpenedPayload } from '@asobeast/shared';
+import {
+  ActionEvidence,
+  ActionOpenedPayload,
+  ActionPlacement,
+  MetadataField,
+} from '@asobeast/shared';
 import { storeName } from './report/storefront';
 
 const percent = (ratio: number): string => `${(ratio * 100).toFixed(1)}%`;
 
+const PLACEMENT_FIELD_NAMES: Record<MetadataField, string> = {
+  title: 'title',
+  subtitle: 'subtitle',
+  keywordField: 'keyword field',
+  description: 'full description',
+  promotionalText: 'promotional text',
+  whatsNew: "what's new",
+  shortDescription: 'short description',
+};
+
+const placementLine = (placements: ActionPlacement[] | undefined): string =>
+  placements?.[0]
+    ? `, add to the ${PLACEMENT_FIELD_NAMES[placements[0].field]}`
+    : '';
+
 const RULE_SUMMARY = (evidence: ActionEvidence): string => {
   switch (evidence.rule) {
     case 'keyword.add_uncovered':
-      return `opportunity ${evidence.opportunity}, volume ${evidence.volume ?? '—'}, uncovered in ${evidence.uncoveredFields.join(', ')}`;
+      return `opportunity ${evidence.opportunity}, volume ${evidence.volume ?? '—'}, uncovered in ${evidence.uncoveredFields.join(', ')}${placementLine(evidence.placements)}`;
     case 'keyword.defend':
       return `${evidence.entrants.length} new entrants, ${evidence.entrantsAtOrAbove} at or above you over ${evidence.observedDays}/${evidence.windowDays} days`;
     case 'keyword.prune':
@@ -22,7 +42,7 @@ const RULE_SUMMARY = (evidence: ActionEvidence): string => {
     case 'market.improve_country':
       return `visibility ${evidence.marketVisibility} against ${evidence.homeVisibility} at home, a ${evidence.gap} point gap`;
     case 'keyword.push_to_top10':
-      return `position ${evidence.latestPosition}, ${evidence.daysInBand}/${evidence.windowDays} days in 11 to 20, covered only in ${evidence.coveredFields.join(', ')}`;
+      return `position ${evidence.latestPosition}, ${evidence.daysInBand}/${evidence.windowDays} days in 11 to 20, covered only in ${evidence.coveredFields.join(', ')}${placementLine(evidence.placements)}`;
     case 'rank.investigate_unexplained_drop':
       return `visibility ${evidence.visibilityBefore} → ${evidence.visibilityAfter} with no change of yours, ${evidence.droppedKeywords.length} keywords fell`;
     case 'competitor.investigate_overtake':

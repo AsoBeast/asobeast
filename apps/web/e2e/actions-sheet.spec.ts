@@ -1,3 +1,4 @@
+import { PLACED_COOKIE } from "./actions-fixtures.mts";
 import { expect, test } from "./session.mts";
 
 test.describe.configure({ mode: "serial" });
@@ -81,6 +82,34 @@ test("the sheet writes out the steps and ends with the confirmation", async ({
     .locator("ol > li");
   expect(await steps.count()).toBeGreaterThanOrEqual(3);
   await expect(steps.last()).toHaveText(/^AsoBeast confirms the fix/);
+});
+
+test("the steps name the field a keyword goes into, or why none takes it", async ({
+  page,
+  context,
+}) => {
+  await context.addCookies([
+    { name: PLACED_COOKIE, value: "1", url: "http://localhost:3000" },
+  ]);
+  const stepsOf = () =>
+    page
+      .getByRole("dialog")
+      .getByRole("heading", { name: "How to fix" })
+      .locator("xpath=..")
+      .locator("ol > li");
+
+  await page.goto("/actions?action=act-placed-description");
+  await expect(stepsOf()).toHaveText([
+    "Open the metadata workbench",
+    'Add "pomodoro timer" to the full description',
+    "Publish the listing change in Play Console",
+    /^AsoBeast confirms the fix/,
+  ]);
+
+  await page.goto("/actions?action=act-placed-held");
+  await expect(stepsOf().first()).toHaveText(
+    'No field takes "best free timer" cleanly (a store policy term); keep tracking it as it is or pause it',
+  );
 });
 
 test("a deep link to an action outside the list still opens it", async ({

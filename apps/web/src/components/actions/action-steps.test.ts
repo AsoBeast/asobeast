@@ -1,4 +1,8 @@
-import { ACTION_RULES, type ActionItem } from "@asobeast/shared";
+import {
+  ACTION_RULES,
+  type ActionItem,
+  type ActionPlacement,
+} from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
 import { ACTIONS } from "../../../e2e/fixtures.mts";
 import { actionSteps, CONFIRMATION_STEP } from "./action-steps";
@@ -73,6 +77,148 @@ describe("actionSteps", () => {
       confirmation,
     ]);
     expect(actionSteps(push)).not.toContain(CONFIRMATION_STEP);
+  });
+
+  describe("on a keyword action with placements", () => {
+    const uncovered = ACTIONS.find((item) => item.id === "act-uncovered")!;
+    const push = ACTIONS.find((item) => item.id === "act-push")!;
+    const evidence = uncovered.evidence!;
+    const pushEvidence = push.evidence!;
+    if (evidence.rule !== "keyword.add_uncovered") throw new Error("fixture");
+    if (pushEvidence.rule !== "keyword.push_to_top10") {
+      throw new Error("fixture");
+    }
+    const room = { needs: 9, free: 60, room: true };
+    const placed = (
+      keywordText: string,
+      store: ActionItem["scope"]["store"],
+      placements: ActionPlacement[],
+    ): ActionItem => ({
+      ...uncovered,
+      scope: { ...uncovered.scope, keywordText, store },
+      evidence: { ...evidence, placements },
+    });
+
+    it("names the one field a Play keyword goes into", () => {
+      expect(
+        actionSteps(
+          placed("free vpn", "GOOGLE_PLAY", [
+            { field: "description", words: "free vpn", ...room },
+          ]),
+        ),
+      ).toEqual([
+        "Open the metadata workbench",
+        'Add "free vpn" to the full description',
+        "Publish the listing change in Play Console",
+        CONFIRMATION_STEP,
+      ]);
+    });
+
+    it("offers each field the action chose", () => {
+      expect(
+        actionSteps(
+          placed("photo editor", "GOOGLE_PLAY", [
+            { field: "shortDescription", words: "photo editor", ...room },
+            { field: "description", words: "photo editor", ...room },
+          ]),
+        )[1],
+      ).toBe(
+        'Add "photo editor" to the short description, or to the full description',
+      );
+    });
+
+    it("names the missing words on the App Store", () => {
+      expect(
+        actionSteps(
+          placed("photo editor", "APP_STORE", [
+            { field: "subtitle", words: "editor", ...room },
+          ]),
+        ),
+      ).toEqual([
+        "Open the metadata workbench",
+        'Add "editor" to the subtitle ("photo" is already in your listing)',
+        "Ship the change with your next release",
+        CONFIRMATION_STEP,
+      ]);
+    });
+
+    it("says what the words need when the field is full", () => {
+      expect(
+        actionSteps(
+          placed("photo editor", "APP_STORE", [
+            {
+              field: "subtitle",
+              words: "editor",
+              needs: 10,
+              free: 2,
+              room: false,
+            },
+          ]),
+        ).slice(1, 3),
+      ).toEqual([
+        'Add "editor" to the subtitle ("photo" is already in your listing)',
+        "It needs 10 characters and 2 are free: replace weaker words",
+      ]);
+    });
+
+    it("says why a held Play keyword fits no field", () => {
+      expect(
+        actionSteps({
+          ...placed("free vpn", "GOOGLE_PLAY", []),
+          evidence: { ...evidence, blockedBy: ["policy-term"] },
+        }),
+      ).toEqual([
+        'No field takes "free vpn" cleanly (a store policy term); keep tracking it as it is or pause it',
+        CONFIRMATION_STEP,
+      ]);
+    });
+
+    it("names every reason a held App Store keyword fits no field", () => {
+      expect(
+        actionSteps({
+          ...placed("photo editor", "APP_STORE", []),
+          evidence: {
+            ...evidence,
+            blockedBy: ["contains-generic-word", "repeats-title-word"],
+          },
+        })[0],
+      ).toBe(
+        'No field takes "photo editor" cleanly (a word the App Store ignores and words already in your title); keep tracking it as it is or pause it',
+      );
+    });
+
+    it("moves a keyword near the top 10 into the field the action chose", () => {
+      expect(
+        actionSteps({
+          ...push,
+          scope: {
+            ...push.scope,
+            keywordText: "best photo editor",
+            store: "GOOGLE_PLAY",
+          },
+          evidence: {
+            ...pushEvidence,
+            placements: [
+              { field: "title", words: "best photo editor", ...room },
+            ],
+          },
+        }),
+      ).toEqual([
+        'Add "best photo editor" to the title',
+        "Keep the words together and in this order",
+        "Publish the listing change in Play Console",
+        "AsoBeast confirms the fix when the keyword reaches the top 10 or stops qualifying",
+      ]);
+    });
+
+    it("keeps today's steps for an action opened before placements", () => {
+      expect(actionSteps(uncovered)).toEqual([
+        "Open the metadata workbench",
+        'Put "habit tracker" in the subtitle, or in the keyword field (18 characters free)',
+        "Ship the change with your next release",
+        CONFIRMATION_STEP,
+      ]);
+    });
   });
 
   describe("on a defend action", () => {
