@@ -18,6 +18,7 @@ import { EarlierRankings } from './earlier-rankings';
 import { RankingAlertsService } from './ranking-alerts.service';
 import { RankingsService } from './rankings.service';
 import { SerpCapture } from './serp-capture';
+import { TodaysChecks } from './todays-checks';
 
 interface SerpFixture {
   storeAppId: string;
@@ -145,6 +146,7 @@ describe('RankingsService.checkKeyword', () => {
     rankedEarlier?: { date: Date } | null;
     competitorsPrevious?: { appId: string; position: number | null }[];
     existingByApp?: Record<string, { position: number | null }>;
+    coveredToday?: boolean;
   }) => {
     const search = jest
       .fn()
@@ -316,6 +318,9 @@ describe('RankingsService.checkKeyword', () => {
           ),
         ),
       );
+    const coverAll = jest
+      .fn<Promise<boolean>, [string, readonly string[], Date]>()
+      .mockResolvedValue(options?.coveredToday ?? false);
     const service = new RankingsService(
       prisma as unknown as PrismaService,
       new SerpCapture(
@@ -326,9 +331,11 @@ describe('RankingsService.checkKeyword', () => {
       workspace,
       new CrossTenantAccess(workspace),
       { forKeyword } as unknown as CollectionEligibility,
+      { coverAll } as unknown as TodaysChecks,
     );
     return {
       service,
+      coverAll,
       workspace,
       forKeyword,
       search,
@@ -409,6 +416,65 @@ describe('RankingsService.checkKeyword', () => {
     expect(positions.get('competitorA')).toBe(31);
     expect(positions.get('competitorB')).toBeNull();
     expect(upsert).toHaveBeenCalledTimes(3);
+  });
+
+  describe('a scheduled check after the day was covered', () => {
+    it("skips the search when every app it records already has today's row", async () => {
+      const { service, search, upsert, dispatch } = setup({
+        tracked: withRival,
+        coveredToday: true,
+        previous: { position: 2 },
+      });
+
+      await service.checkKeyword('kw1', false, 'scheduled');
+
+      expect(search).not.toHaveBeenCalled();
+      expect(upsert).not.toHaveBeenCalled();
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('searches when one app has no row today', async () => {
+      const { service, search, coverAll } = setup({
+        tracked: withRival,
+        coveredToday: false,
+      });
+
+      await service.checkKeyword('kw1', false, 'scheduled');
+
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(coverAll).toHaveBeenCalledWith(
+        'kw1',
+        ['primary', 'competitorA'],
+        utcDayStart(FROZEN_NOW),
+      );
+    });
+
+    it('searches a check a person asked for even when today is covered', async () => {
+      const { service, search, coverAll } = setup({
+        tracked: withRival,
+        coveredToday: true,
+      });
+
+      await service.checkKeyword('kw1');
+
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(coverAll).not.toHaveBeenCalled();
+    });
+
+    it('asks about the apps it may collect for only', async () => {
+      const { service, coverAll } = setup({
+        tracked: twoTenants,
+        collectableWorkspaces: ['ws_paying'],
+      });
+
+      await service.checkKeyword('kw1', false, 'scheduled');
+
+      expect(coverAll).toHaveBeenCalledWith(
+        'kw1',
+        ['primary'],
+        utcDayStart(FROZEN_NOW),
+      );
+    });
   });
 
   describe('a found app missing from one answer', () => {

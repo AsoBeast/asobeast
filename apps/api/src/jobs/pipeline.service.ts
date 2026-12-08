@@ -172,7 +172,7 @@ export class PipelineService {
       ...targets.keywords.map((keyword) => ({
         name: JOBS.CHECK_KEYWORD,
         queueName: queueNameForStore(keyword.store),
-        data: { keywordId: keyword.keywordId, ...scope },
+        data: { keywordId: keyword.keywordId, origin: 'scheduled', ...scope },
         opts: childOptions(`daily~check~${keyword.keywordId}~${date}`),
       })),
       ...targets.reviewApps.map((app) => ({

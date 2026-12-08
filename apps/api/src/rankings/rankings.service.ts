@@ -4,6 +4,7 @@ import { KeywordScope, RankingSeries } from '@asobeast/shared';
 import { CollectionEligibility } from '../auth/collection-eligibility.service';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
+import type { CheckOrigin } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { RankingHistoryQueryDto } from './dto/ranking-history-query.dto';
 import { CompetitorCapture, RankCapture } from './rank-milestones';
@@ -17,6 +18,7 @@ import {
   SerpCapture,
 } from './serp-capture';
 import { SerpSnapshotDay } from './serp-movers';
+import { TodaysChecks } from './todays-checks';
 import { topTenOf } from './top-ten';
 
 const HISTORY_DAYS = 30;
@@ -56,9 +58,14 @@ export class RankingsService {
     private readonly workspace: WorkspaceContext,
     private readonly crossTenant: CrossTenantAccess,
     private readonly eligibility: CollectionEligibility,
+    private readonly todaysChecks: TodaysChecks,
   ) {}
 
-  async checkKeyword(keywordId: string, finalAttempt = false): Promise<void> {
+  async checkKeyword(
+    keywordId: string,
+    finalAttempt = false,
+    origin: CheckOrigin = 'requested',
+  ): Promise<void> {
     const keyword = await this.prisma.keyword.findUnique({
       where: { id: keywordId },
       select: { id: true, text: true, store: true, country: true },
@@ -78,6 +85,12 @@ export class RankingsService {
       keywordId,
     );
     if (apps.size === 0) {
+      return;
+    }
+    if (
+      origin === 'scheduled' &&
+      (await this.todaysChecks.coverAll(keywordId, [...apps.keys()], date))
+    ) {
       return;
     }
 

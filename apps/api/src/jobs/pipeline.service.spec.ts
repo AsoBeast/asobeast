@@ -603,6 +603,20 @@ describe('PipelineService', () => {
       [JOBS.SYNC_REVIEWS, QUEUES.APP_STORE],
       [JOBS.CHECK_CATEGORY, QUEUES.APP_STORE],
     ]);
+    expect(
+      flow.children
+        ?.filter(({ name }) => name === JOBS.CHECK_KEYWORD)
+        .map(({ data }) => data as Record<string, unknown>),
+    ).toEqual([
+      expect.objectContaining({
+        keywordId: 'apple-keyword',
+        origin: 'scheduled',
+      }),
+      expect.objectContaining({
+        keywordId: 'gplay-keyword',
+        origin: 'scheduled',
+      }),
+    ]);
     for (const child of flow.children ?? []) {
       expect(child.opts).toMatchObject({
         ...JOB_OPTIONS,
@@ -727,6 +741,31 @@ describe('PipelineService', () => {
       ...gplayQueue.add.mock.calls,
     ];
     expect(calls.every((call) => !('parent' in (call[2] ?? {})))).toBe(true);
+  });
+
+  it('leaves the origin off a manual app run', async () => {
+    const appStoreQueue = buildQueue();
+    const prisma = {
+      app: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'primary',
+          store: 'APP_STORE',
+          isCompetitor: false,
+          competitors: [],
+          tracked: [{ keywordId: 'keyword', keyword: { store: 'APP_STORE' } }],
+        }),
+      },
+    };
+    const { service } = buildService({ appStoreQueue, prisma });
+
+    await service.fanOutApp('primary');
+
+    const checks = appStoreQueue.add.mock.calls.filter(
+      ([name]) => name === JOBS.CHECK_KEYWORD,
+    );
+    expect(checks).toHaveLength(1);
+    expect(checks[0][1]).toMatchObject({ keywordId: 'keyword' });
+    expect(checks[0][1]).not.toHaveProperty('origin');
   });
 
   describe('a manual run after earlier work', () => {
