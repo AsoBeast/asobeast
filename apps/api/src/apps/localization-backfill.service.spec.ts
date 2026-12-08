@@ -39,6 +39,7 @@ const snapshot = (
     localization,
     title,
     subtitle: null,
+    subtitleUnread: false,
     description: `${title} description`,
     version: '4.0',
     raw: { screenshots: [] },
@@ -178,7 +179,8 @@ describe('LocalizationBackfill', () => {
   it('compares with a default listing whose subtitle the store did not answer as unread', async () => {
     const unread = {
       ...FALLBACK,
-      raw: { screenshots: [], subtitleUnread: true },
+      subtitle: null,
+      subtitleUnread: true,
     } as AppSnapshot;
     const { backfill, capture } = build({ fallback: unread });
 

@@ -176,4 +176,18 @@ describe('provenDefaultLocalization', () => {
       }),
     ).toBe('en-GB');
   });
+
+  it('answers nothing when another page of the capture repeats the listing without a subtitle of its own', () => {
+    const english = { ...ENGLISH, description: 'Discover the world, colour' };
+
+    expect(
+      provenDefaultLocalization({
+        home: { country: 'us' },
+        market: 'au',
+        homeListing: ENGLISH,
+        listing: english,
+        others: [{ ...english, subtitle: null, subtitleUnavailable: false }],
+      }),
+    ).toBeNull();
+  });
 });

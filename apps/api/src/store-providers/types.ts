@@ -19,6 +19,7 @@ export interface NormalizedApp {
   title: string;
   subtitle?: string;
   subtitleUnavailable?: boolean;
+  subtitleForeign?: boolean;
   pageUnavailable?: boolean;
   pageExtractUnavailable?: boolean;
   summary?: string;

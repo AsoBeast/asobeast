@@ -7,6 +7,7 @@ export interface ListingTexts {
   id: string;
   title: string;
   subtitle: string | null;
+  subtitleUnread?: boolean;
   summary: string | null;
   description: string;
 }
@@ -15,6 +16,7 @@ export const LISTING_TEXT_SELECT = {
   id: true,
   title: true,
   subtitle: true,
+  subtitleUnread: true,
   summary: true,
   description: true,
 } as const;

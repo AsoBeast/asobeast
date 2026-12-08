@@ -208,6 +208,32 @@ describe('keyword.push_to_top10', () => {
     ).toEqual([]);
   });
 
+  it('stays silent for a keyword no field covers while a subtitle was not read', () => {
+    expect(
+      detect([
+        app({ coverage: [{ ...coverage('kw_1', []), uncovered: false }] }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('stays silent for a keyword in a weak field while a strong field was not read', () => {
+    const unreadSubtitle = coverage('kw_1', ['keywordField']);
+    expect(
+      detect([
+        app({
+          coverage: [
+            {
+              ...unreadSubtitle,
+              fields: unreadSubtitle.fields.map((field) =>
+                field.field === 'subtitle' ? { ...field, unread: true } : field,
+              ),
+            },
+          ],
+        }),
+      ]),
+    ).toEqual([]);
+  });
+
   it('asks a Play app to use its title or short description', () => {
     const [detection] = detect([
       app({

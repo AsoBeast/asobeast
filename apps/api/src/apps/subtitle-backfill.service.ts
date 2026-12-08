@@ -76,7 +76,7 @@ export class SubtitleBackfill {
         subtitle: null,
         capturedAt: { gte: imported.capturedAt },
       },
-      data: { subtitle: listing.subtitle },
+      data: { subtitle: listing.subtitle, subtitleUnread: false },
     });
     await this.keywords.syncFromLaterSnapshot(appId);
   }

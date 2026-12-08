@@ -84,11 +84,15 @@ function weaklyCovered(
   store: Store,
 ): MetadataField[] | null {
   if (!row || row.uncovered || row.wordsSplit) return null;
+  const strong = PUSH_STRONG_FIELDS[store];
+  const strongOrUnread = row.fields.some(
+    (field) =>
+      strong.includes(field.field) && (field.covered || field.unread === true),
+  );
   const covered = row.fields
     .filter((field) => field.covered)
     .map((field) => field.field);
-  const strong = PUSH_STRONG_FIELDS[store];
-  return covered.some((field) => strong.includes(field)) ? null : covered;
+  return strongOrUnread || covered.length === 0 ? null : covered;
 }
 
 function candidate(

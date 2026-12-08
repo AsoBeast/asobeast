@@ -18,6 +18,7 @@ import {
   isMissingApp,
 } from './app-store.lib';
 import { lookupLanguage, pageLanguage } from './app-store-languages';
+import { withoutForeignSubtitle } from './app-store-page-language';
 import {
   AppStorePageExtract,
   parseAppStorePageDocument,
@@ -50,6 +51,7 @@ const COLLECTION_CONSTANTS: Record<CategoryCollection, string> = {
 interface PageRead {
   subtitle?: string;
   subtitleUnavailable: boolean;
+  subtitleForeign: boolean;
   pageUnavailable: boolean;
   extract?: AppStorePageExtract;
   extractUnavailable: boolean;
@@ -86,6 +88,7 @@ export class AppStoreProvider implements StoreProvider {
         : {
             subtitle: raw.subtitle,
             subtitleUnavailable: false,
+            subtitleForeign: false,
             pageUnavailable: false,
             extractUnavailable: false,
           };
@@ -245,7 +248,7 @@ export class AppStoreProvider implements StoreProvider {
           ...(localization ? { language: pageLanguage(localization) } : {}),
         });
         deadline.signal?.throwIfAborted();
-        return listingOf(fetched);
+        return withoutForeignSubtitle(listingOf(fetched), localization);
       });
       return this.pageReadOf(storeAppId, listing);
     } catch (error) {
@@ -257,6 +260,7 @@ export class AppStoreProvider implements StoreProvider {
       }
       return {
         subtitleUnavailable: true,
+        subtitleForeign: false,
         pageUnavailable: true,
         extractUnavailable: true,
       };
@@ -269,6 +273,7 @@ export class AppStoreProvider implements StoreProvider {
     return {
       ...(listing.subtitle !== undefined ? { subtitle: listing.subtitle } : {}),
       subtitleUnavailable: listing.listingUnavailable,
+      subtitleForeign: listing.subtitleForeign === true,
       pageUnavailable: false,
       ...(extract !== undefined ? { extract } : {}),
       extractUnavailable: extract === undefined,
@@ -302,6 +307,7 @@ export class AppStoreProvider implements StoreProvider {
       subtitle:
         ownSubtitle(this.store, { subtitle: read.subtitle, raw }) ?? undefined,
       subtitleUnavailable: read.subtitleUnavailable,
+      ...(read.subtitleForeign ? { subtitleForeign: true } : {}),
       pageUnavailable: read.pageUnavailable,
       pageExtractUnavailable: read.extractUnavailable,
       description: raw.description,
@@ -365,6 +371,7 @@ export class AppStoreProvider implements StoreProvider {
 interface PageListing {
   document: cheerio.CheerioAPI;
   subtitle?: string;
+  subtitleForeign?: boolean;
   listingUnavailable: boolean;
 }
 

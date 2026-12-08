@@ -154,6 +154,7 @@ describe('latestLocalizedTexts', () => {
         id: true,
         title: true,
         subtitle: true,
+        subtitleUnread: true,
         summary: true,
         description: true,
         localization: true,

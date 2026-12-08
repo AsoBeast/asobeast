@@ -26,7 +26,7 @@ import { NormalizedApp } from '../store-providers/types';
 import { listingMarket } from './listing';
 import { listingFactsOf, listingTextsOf } from './listing-facts';
 import { capturedLocalizations } from './market-localizations';
-import { rawWithUnreadSubtitle } from './unread-subtitle';
+import { subtitleIsUnread } from './unread-subtitle';
 
 const STORE_ORDER: Record<App['store'], number> = {
   APP_STORE: 0,
@@ -260,6 +260,7 @@ export function toSnapshotData(
     localization,
     title: normalized.title,
     subtitle: normalized.subtitle,
+    subtitleUnread: subtitleIsUnread(normalized),
     summary: normalized.summary,
     description: normalized.description,
     ratingAvg: normalized.ratingAvg,
@@ -269,7 +270,7 @@ export function toSnapshotData(
     version: normalized.version,
     releasedAt: normalized.releasedAt,
     storeUpdatedAt: normalized.storeUpdatedAt,
-    raw: rawWithUnreadSubtitle(normalized),
+    raw: normalized.raw,
     ...(starCounts ? { ratingHistogram: starCounts } : {}),
   };
 }

@@ -70,6 +70,7 @@ const mergeTexts = (
   ...base,
   title: draft.title ?? base.title,
   subtitle: draft.subtitle ?? base.subtitle,
+  subtitleUnread: draft.subtitle === undefined && base.subtitleUnread === true,
   summary: draft.shortDescription ?? draft.subtitle ?? base.summary,
   description: draft.description ?? base.description,
 });
@@ -173,7 +174,8 @@ export function draftMarkets(
 
 const verdictOf = (coverage: KeywordCoverage): CoverageVerdict => ({
   fields: coverage.fields,
-  covered: !coverage.uncovered,
+  covered:
+    coverage.wordsSplit || coverage.fields.some((field) => field.covered),
   wordsSplit: coverage.wordsSplit,
 });
 

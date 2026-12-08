@@ -92,6 +92,23 @@ describe('withDraft on the App Store', () => {
     expect(draft.listings).not.toBe(live.listings);
   });
 
+  it('reads a drafted subtitle as known where the live one was never read', () => {
+    const live = sources([
+      ['us', texts({ title: 'Focus Timer', subtitleUnread: true })],
+    ]);
+
+    const drafted = (subtitle?: string) =>
+      withDraft(
+        live,
+        appStore,
+        { store: Store.APP_STORE, localization: 'en-US' },
+        { title: 'Habit Tracker', ...(subtitle ? { subtitle } : {}) },
+      ).listings.get('us')?.subtitleUnread;
+
+    expect(drafted('Daily goals')).toBe(false);
+    expect(drafted()).toBe(true);
+  });
+
   it('replaces the default listing with a draft of the native home tag', () => {
     const live = sources([['pl', texts({ title: 'Dzienniczek Ucznia' })]]);
 
@@ -398,6 +415,25 @@ describe('previewKeywords', () => {
     );
 
     expect(row.change).toBe('lost');
+  });
+
+  it('never reads a subtitle it could not read as covering a keyword', () => {
+    const unread = sources([
+      ['us', texts({ title: 'Focus Timer', subtitleUnread: true })],
+    ]);
+
+    const [row] = previewKeywords(
+      appStore,
+      [keyword('stress relief')],
+      unread,
+      withDraft(unread, appStore, target, { subtitle: 'Daily goals' }),
+    );
+
+    expect(row).toMatchObject({
+      change: 'missing',
+      live: { covered: false, wordsSplit: false },
+      draft: { covered: false, wordsSplit: false },
+    });
   });
 
   it('counts words split across the draft fields as covered', () => {

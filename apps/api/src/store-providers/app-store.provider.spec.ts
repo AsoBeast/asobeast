@@ -1265,6 +1265,96 @@ describe('AppStoreProvider localized listings', () => {
     ).toEqual(['nb', 'zh-Hans']);
   });
 
+  it('reads no subtitle from a page that answers in another localization', async () => {
+    const app = jest.fn().mockResolvedValue({
+      id: 1,
+      title: 'Photo Diary',
+      description: 'A photo a day',
+    });
+    const page = jest
+      .fn()
+      .mockResolvedValue(
+        '<html lang="en-AU"><body><h1>Photo Diary</h1><p class="subtitle">Daily Journal &amp; Memories</p></body></html>',
+      );
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    const result = await provider.getApp('1', 'au', 'en-GB');
+
+    expect(page).toHaveBeenCalledWith({
+      id: 1,
+      country: 'au',
+      language: 'en-GB',
+    });
+    expect(result.title).toBe('Photo Diary');
+    expect(result.subtitle).toBeUndefined();
+    expect(result.subtitleUnavailable).toBe(false);
+    expect(result.subtitleForeign).toBe(true);
+  });
+
+  it('asks the page for traditional chinese in the form it answers in', async () => {
+    const app = jest.fn().mockResolvedValue(listing);
+    const page = jest
+      .fn()
+      .mockResolvedValue(
+        '<html lang="zh-Hant-TW"><body><h1>照片日記</h1><p class="subtitle">每天一張照片的日記</p></body></html>',
+      );
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    const result = await provider.getApp('1', 'us', 'zh-Hant');
+
+    expect(page).toHaveBeenCalledWith({
+      id: 1,
+      country: 'us',
+      language: 'zh-Hant-TW',
+    });
+    expect(result.subtitle).toBe('每天一張照片的日記');
+  });
+
+  it('reads no traditional chinese subtitle from a page that answers in simplified chinese', async () => {
+    const app = jest.fn().mockResolvedValue(listing);
+    const page = jest
+      .fn()
+      .mockResolvedValue(
+        '<html lang="zh-Hans-CN"><body><h1>照片日记</h1><p class="subtitle">每天一张照片的日记</p></body></html>',
+      );
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    const result = await provider.getApp('1', 'us', 'zh-Hant');
+
+    expect(result.subtitle).toBeUndefined();
+    expect(result.subtitleUnavailable).toBe(false);
+    expect(result.subtitleForeign).toBe(true);
+  });
+
+  it('reads the subtitle of a page that answers in a regional form of the localization', async () => {
+    const app = jest.fn().mockResolvedValue(listing);
+    const page = jest
+      .fn()
+      .mockResolvedValue(
+        '<html lang="fr-FR"><body><h1>Journal photo</h1><p class="subtitle">Une photo par jour</p></body></html>',
+      );
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    const result = await provider.getApp('1', 'us', 'fr');
+
+    expect(result.subtitle).toBe('Une photo par jour');
+  });
+
+  it('reads the subtitle of the default listing in whatever language the storefront answers in', async () => {
+    const app = jest.fn().mockResolvedValue(listing);
+    const page = jest
+      .fn()
+      .mockResolvedValue(
+        '<html lang="en-AU"><body><h1>Photo Diary</h1><p class="subtitle">Daily Journal &amp; Memories</p></body></html>',
+      );
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    const result = await provider.getApp('1', 'au');
+
+    expect(result.subtitle).toBe('Daily Journal & Memories');
+    expect(result.subtitleForeign).toBeUndefined();
+  });
+
   it('reads no subtitle when a localized page renders the localized primary category', async () => {
     const app = jest.fn().mockResolvedValue({
       ...listing,

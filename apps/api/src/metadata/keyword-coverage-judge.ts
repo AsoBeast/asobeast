@@ -72,7 +72,8 @@ export function judgeKeywordCoverage(
   return {
     fields,
     listingCountry,
-    uncovered: missing && !split,
+    uncovered:
+      missing && !split && fields.every((field) => field.unread !== true),
     wordsSplit: split,
   };
 }
