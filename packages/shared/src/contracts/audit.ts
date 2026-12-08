@@ -189,6 +189,7 @@ export interface ReadinessItem {
   id:
     | 'preview-video'
     | 'in-app-events'
+    | 'event-freshness'
     | 'accessibility'
     | 'nominations'
     | 'promotional-text'
