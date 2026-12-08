@@ -14,6 +14,7 @@ import {
   draftValues,
   fieldCount,
   isListingDraftField,
+  type ListingDraftField,
   listingDraftKey,
   liveDraftValues,
   marketNote,
@@ -575,7 +576,19 @@ describe("draftAdditionOf", () => {
   it("takes a field the store has and its words", () => {
     expect(
       draftAdditionOf("GOOGLE_PLAY", "description", "photo editor"),
-    ).toEqual({ field: "description", words: "photo editor" });
+    ).toEqual({
+      field: "description",
+      words: "photo editor",
+      wholePhrase: true,
+    });
+  });
+
+  it("adds the words one by one on the App Store", () => {
+    expect(draftAdditionOf("APP_STORE", "subtitle", "quiz game")).toEqual({
+      field: "subtitle",
+      words: "quiz game",
+      wholePhrase: false,
+    });
   });
 
   it("ignores a field the store does not have", () => {
@@ -595,51 +608,74 @@ describe("draftAdditionOf", () => {
 });
 
 describe("appendedDraftText", () => {
-  it("adds words after a space", () => {
-    expect(appendedDraftText("subtitle", "Map Quiz", "game")).toBe(
-      "Map Quiz game",
+  const appended = (field: ListingDraftField, current: string, words: string) =>
+    appendedDraftText({ field, words, wholePhrase: false }, current);
+  const appendedPhrase = (current: string, words: string) =>
+    appendedDraftText(
+      { field: "description", words, wholePhrase: true },
+      current,
     );
+
+  it("adds words after a space", () => {
+    expect(appended("subtitle", "Map Quiz", "game")).toBe("Map Quiz game");
   });
 
   it("adds a keyword field phrase after a comma", () => {
-    expect(appendedDraftText("keywordField", "atlas,travel", "game")).toBe(
+    expect(appended("keywordField", "atlas,travel", "game")).toBe(
       "atlas,travel,game",
     );
   });
 
   it("starts an empty field with the words alone", () => {
-    expect(appendedDraftText("keywordField", "", "game")).toBe("game");
+    expect(appended("keywordField", "", "game")).toBe("game");
   });
 
   it("adds no second separator after one the draft ends with", () => {
-    expect(appendedDraftText("keywordField", "atlas,travel, ", "game")).toBe(
+    expect(appended("keywordField", "atlas,travel, ", "game")).toBe(
       "atlas,travel,game",
     );
-    expect(appendedDraftText("subtitle", "Map Quiz  ", "game")).toBe(
-      "Map Quiz game",
-    );
-    expect(appendedDraftText("subtitle", " ", "game")).toBe("game");
+    expect(appended("subtitle", "Map Quiz  ", "game")).toBe("Map Quiz game");
+    expect(appended("subtitle", " ", "game")).toBe("game");
   });
 
   it("keeps a field that already holds every advised word", () => {
-    expect(appendedDraftText("keywordField", "atlas,Game,travel", "game")).toBe(
+    expect(appended("keywordField", "atlas,Game,travel", "game")).toBe(
       "atlas,Game,travel",
     );
-    expect(appendedDraftText("subtitle", "Map Quiz game", "quiz game")).toBe(
+    expect(appended("subtitle", "Map Quiz game", "quiz game")).toBe(
       "Map Quiz game",
     );
-    expect(appendedDraftText("subtitle", "Map Quiz games", "game")).toBe(
+    expect(appended("subtitle", "Map Quiz games", "game")).toBe(
       "Map Quiz games game",
     );
   });
 
   it("adds only the advised words the field does not hold yet", () => {
-    expect(appendedDraftText("subtitle", "Map Quiz", "quiz game")).toBe(
-      "Map Quiz game",
+    expect(appended("subtitle", "Map Quiz", "quiz game")).toBe("Map Quiz game");
+    expect(appended("keywordField", "atlas,quiz", "quiz,game,game")).toBe(
+      "atlas,quiz,game",
     );
-    expect(
-      appendedDraftText("keywordField", "atlas,quiz", "quiz,game,game"),
-    ).toBe("atlas,quiz,game");
+  });
+
+  it("reads a word beside punctuation as held", () => {
+    expect(appended("subtitle", "Map Quiz game!", "game")).toBe(
+      "Map Quiz game!",
+    );
+    expect(appended("keywordField", "atlas,(quiz)", "Quiz,game")).toBe(
+      "atlas,(quiz),game",
+    );
+  });
+
+  it("adds a whole phrase when the field lacks it in one piece", () => {
+    expect(appendedPhrase("A photo tool.", "photo editor")).toBe(
+      "A photo tool. photo editor",
+    );
+  });
+
+  it("keeps a field that already holds the whole phrase", () => {
+    expect(appendedPhrase("A Photo-Editor, fast.", "photo editor")).toBe(
+      "A Photo-Editor, fast.",
+    );
   });
 });
 
@@ -667,7 +703,7 @@ describe("appendListingDraftField", () => {
     appendListingDraftField(
       "app-1",
       "en-US",
-      { field: "subtitle", words: "game" },
+      { field: "subtitle", words: "game", wholePhrase: false },
       { subtitle: "Live subtitle" },
     );
 
@@ -682,7 +718,7 @@ describe("appendListingDraftField", () => {
     appendListingDraftField(
       "app-1",
       "us",
-      { field: "description", words: "photo editor" },
+      { field: "description", words: "photo editor", wholePhrase: true },
       { description: "Edit every picture." },
     );
 
