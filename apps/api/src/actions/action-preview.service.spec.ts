@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Store } from '@prisma/client';
 import { missingListing } from '../apps/missing-listing';
 import {
@@ -93,6 +94,9 @@ describe('ActionPreviewService', () => {
   });
 
   it('skips a drafted market without a listing', async () => {
+    const debug = jest
+      .spyOn(Logger.prototype, 'debug')
+      .mockImplementation(() => undefined);
     const { service, metadata } = build();
     metadata.auditForActions
       .mockRejectedValueOnce(missingListing('gb'))
@@ -109,5 +113,11 @@ describe('ActionPreviewService', () => {
     );
 
     expect(preview).toEqual({ resolves: [], opens: [], held: [] });
+    expect(debug).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'no gb metadata for app app_1 in this draft preview',
+      ),
+    );
+    debug.mockRestore();
   });
 });

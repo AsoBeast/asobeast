@@ -174,7 +174,7 @@ interface RankingRow {
 
 const dateKey = (date: Date): string => date.toISOString().slice(0, 10);
 
-const messageOf = (error: unknown): string =>
+export const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 const daysAgo = (now: Date, days: number): Date =>

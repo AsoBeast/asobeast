@@ -1,7 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { DailyBudget } from '@asobeast/shared';
 import { ListingDraft, MetadataService } from '../metadata/metadata.service';
-import { ActionContext, ActionContextLoader } from './action-context';
+import {
+  ActionContext,
+  ActionContextLoader,
+  messageOf,
+} from './action-context';
 import { auditMarkets } from './action-market-metadata';
 import {
   ActionPreview,
@@ -21,10 +25,10 @@ export class ActionPreviewUnavailableError extends Error {
   }
 }
 
-const skipUnreadableMarket = (): void => undefined;
-
 @Injectable()
 export class ActionPreviewService {
+  private readonly logger = new Logger(ActionPreviewService.name);
+
   constructor(
     private readonly loader: ActionContextLoader,
     private readonly metadata: MetadataService,
@@ -48,7 +52,10 @@ export class ActionPreviewService {
       auditMarkets(
         countries,
         (country) => this.metadata.auditForActions(appId, country, draft),
-        skipUnreadableMarket,
+        (country, error) =>
+          this.logger.debug(
+            `no ${country} metadata for app ${appId} in this draft preview: ${messageOf(error)}`,
+          ),
       ),
     ]);
     if (!baseline.apps.some((app) => app.id === appId)) {
