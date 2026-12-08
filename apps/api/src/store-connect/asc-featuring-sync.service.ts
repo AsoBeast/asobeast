@@ -72,6 +72,7 @@ type EventsRead =
   | { kind: 'skipped'; message: string };
 
 interface AppReads {
+  readAt: Date;
   promo: PromoRead;
   nominations: NominationsRead;
   events: EventsRead | null;
@@ -180,6 +181,7 @@ export class AscFeaturingSync {
     connection: OpenedConnection<AscListingApi>,
     app: SyncApp,
   ): Promise<FeaturingSyncSummary> {
+    const readAt = new Date();
     const version = await this.liveVersionOf(connection.api, app.storeAppId);
     if (version.kind === 'invisible') {
       await this.recordUnread(app, FIELD_SYNC_UNSERVED_APP);
@@ -195,28 +197,37 @@ export class AscFeaturingSync {
         : unreadPromoOf(version);
     let nominations: NominationsRead;
     try {
-      nominations = await this.nominationsOf(connection.api, app.storeAppId);
+      nominations = await this.nominationsOf(
+        connection.api,
+        app.storeAppId,
+        readAt,
+      );
     } catch (error) {
       if (!(error instanceof AscRateLimitedError)) throw error;
       return this.recordBeforeFailing(
         connection,
         app,
-        { promo, nominations: skippedOf(error), events: null },
+        { readAt, promo, nominations: skippedOf(error), events: null },
         error,
       );
     }
     let events: EventsRead;
     try {
-      events = await this.eventsOf(connection.api, app);
+      events = await this.eventsOf(connection.api, app, readAt);
     } catch (error) {
       return this.recordBeforeFailing(
         connection,
         app,
-        { promo, nominations, events: skippedOf(error) },
+        { readAt, promo, nominations, events: skippedOf(error) },
         error,
       );
     }
-    await this.record(connection, app, { promo, nominations, events });
+    await this.record(connection, app, {
+      readAt,
+      promo,
+      nominations,
+      events,
+    });
     return {
       nominations: nominations.kind === 'ok' ? 1 : 0,
       promoText: promo.kind === 'ok' ? promo.counts.total : 0,
@@ -283,6 +294,7 @@ export class AscFeaturingSync {
   private async nominationsOf(
     api: AscListingApi,
     storeAppId: string,
+    readAt: Date,
   ): Promise<NominationsRead> {
     let nominations: AscNomination[];
     try {
@@ -293,12 +305,13 @@ export class AscFeaturingSync {
         ? { kind: 'refused', message: failure.message }
         : { kind: 'skipped', message: failure.message };
     }
-    return { kind: 'ok', counts: countNominations(nominations, new Date()) };
+    return { kind: 'ok', counts: countNominations(nominations, readAt) };
   }
 
   private async eventsOf(
     api: AscListingApi,
     app: SyncApp,
+    readAt: Date,
   ): Promise<EventsRead> {
     try {
       const events = await api.appEvents(app.storeAppId);
@@ -307,7 +320,7 @@ export class AscFeaturingSync {
         calendar: eventCalendarOf(
           events,
           appStoreTerritoryOf(app.country),
-          new Date(),
+          readAt,
         ),
       };
     } catch (error) {
@@ -337,10 +350,9 @@ export class AscFeaturingSync {
   private async record(
     connection: OpenedConnection<AscListingApi>,
     app: SyncApp,
-    { promo, nominations, events }: AppReads,
+    { readAt, promo, nominations, events }: AppReads,
   ): Promise<void> {
     const workspaceId = this.workspace.require('a featuring read');
-    const readAt = new Date();
     const base = {
       ...(nominations.kind === 'ok' ? nominationData(nominations.counts) : {}),
       ...(promo.kind === 'ok'
