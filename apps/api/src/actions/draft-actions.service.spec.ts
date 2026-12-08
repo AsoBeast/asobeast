@@ -228,6 +228,42 @@ describe('DraftActionsService', () => {
     ]);
   });
 
+  it('leaves out a resolution a dismissed action keeps closed', async () => {
+    const { service } = build({ ...EMPTY, resolves: [addAction] }, coverage, [
+      storedAction('act_1', addAction.fingerprint, 'DISMISSED'),
+    ]);
+
+    const result = await service.preview('app_1', {
+      description: 'Snap Studio is a photo editor.',
+    });
+
+    expect(result.actions?.resolves).toEqual([]);
+  });
+
+  it('lists a done action the draft would confirm fixed', async () => {
+    const { service } = build({ ...EMPTY, resolves: [addAction] }, coverage, [
+      storedAction('act_1', addAction.fingerprint, 'DONE'),
+    ]);
+
+    const result = await service.preview('app_1', {
+      description: 'Snap Studio is a photo editor.',
+    });
+
+    expect(result.actions?.resolves).toEqual([
+      expect.objectContaining({ actionId: 'act_1' }),
+    ]);
+  });
+
+  it('holds only an action that is still open or snoozed', async () => {
+    const { service } = build({ ...EMPTY, held: [addAction] }, coverage, [
+      storedAction('act_1', addAction.fingerprint, 'DISMISSED'),
+    ]);
+
+    const result = await service.preview('app_1', { title: 'Snap Studio' });
+
+    expect(result.actions?.held).toEqual([]);
+  });
+
   it('an empty draft returns empty lists without naming anything', async () => {
     const { service, prisma } = build();
 

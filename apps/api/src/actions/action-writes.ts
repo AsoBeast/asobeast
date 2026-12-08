@@ -147,7 +147,7 @@ export function lifecycleWrite(
   return null;
 }
 
-const WAITING_STATUSES: ReadonlySet<ActionStatus> = new Set([
+export const WAITING_STATUSES: ReadonlySet<ActionStatus> = new Set([
   'OPEN',
   'SNOOZED',
 ]);

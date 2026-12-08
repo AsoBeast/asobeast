@@ -10,6 +10,7 @@ import {
 import { ListingDraftTexts } from '../metadata/draft-coverage';
 import { ExistingAction, nextLifecycle } from './action-lifecycle';
 import { ActionPreview, PreviewedAction } from './action-preview';
+import { WAITING_STATUSES } from './action-writes';
 
 export const DRAFT_PREVIEW_RULES: readonly ActionRule[] = [
   'keyword.add_uncovered',
@@ -101,6 +102,15 @@ export const previewedKeywordIds = (preview: ActionPreview): string[] => [
   ),
 ];
 
+const resolvesWhenMissed = (
+  stored: ExistingAction | undefined,
+  now: Date,
+): boolean =>
+  stored === undefined || nextLifecycle(stored, false, now).kind !== 'noop';
+
+const waits = (stored: ExistingAction | undefined): boolean =>
+  stored === undefined || WAITING_STATUSES.has(stored.status);
+
 export function draftActionPreview(
   preview: ActionPreview,
   { actions, keywords }: DraftActionNames,
@@ -113,11 +123,14 @@ export function draftActionPreview(
     keyword: action.keywordId ? (keywords.get(action.keywordId) ?? null) : null,
     field: fieldOf(action.evidence),
   });
+  const stored = (action: PreviewedAction) => actions.get(action.fingerprint);
   return {
-    resolves: preview.resolves.map(named),
-    opens: preview.opens
-      .filter((action) => opensWhenFired(actions.get(action.fingerprint), now))
+    resolves: preview.resolves
+      .filter((action) => resolvesWhenMissed(stored(action), now))
       .map(named),
-    held: preview.held.map(named),
+    opens: preview.opens
+      .filter((action) => opensWhenFired(stored(action), now))
+      .map(named),
+    held: preview.held.filter((action) => waits(stored(action))).map(named),
   };
 }
