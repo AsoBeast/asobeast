@@ -44,15 +44,19 @@ const localizations = (promotionalText: string[]): AscResponse =>
     links: {},
   });
 
-const nominations = (entries: Record<string, string>[]): AscResponse =>
-  ok({
-    data: entries.map((attributes, index) => ({
-      id: `nom-${index}`,
-      type: 'nominations',
-      attributes,
-    })),
-    links: {},
-  });
+const nominations = (entries: Record<string, string>[]): AscResponse[] =>
+  ['DRAFT', 'SUBMITTED'].map((state) =>
+    ok({
+      data: entries
+        .map((attributes, index) => ({
+          id: `nom-${index}`,
+          type: 'nominations',
+          attributes,
+        }))
+        .filter(({ attributes }) => attributes.state === state),
+      links: {},
+    }),
+  );
 
 interface RecordOptions {
   connected?: boolean;
@@ -159,7 +163,7 @@ describe('AscFeaturingSync.run', () => {
       responses: [
         versions(),
         localizations(['two weeks of focus', '']),
-        nominations([
+        ...nominations([
           {
             state: 'SUBMITTED',
             submittedDate: '2026-10-01T09:30:00.000Z',
@@ -177,7 +181,8 @@ describe('AscFeaturingSync.run', () => {
     expect(requests.map(({ path }) => path)).toEqual([
       expect.stringContaining('/v1/apps/1476097583/appStoreVersions'),
       expect.stringContaining('/appStoreVersionLocalizations'),
-      NOMINATION_PATH('DRAFT,SUBMITTED'),
+      NOMINATION_PATH('DRAFT'),
+      NOMINATION_PATH('SUBMITTED'),
     ]);
     expect(requests[2].method).toBe('GET');
     expect(writesOf(updateMany)[0]).toMatchObject({
@@ -204,7 +209,7 @@ describe('AscFeaturingSync.run', () => {
       responses: [
         versions(),
         localizations(['two weeks of focus', '']),
-        nominations([]),
+        ...nominations([]),
       ],
     });
 
@@ -236,7 +241,7 @@ describe('AscFeaturingSync.run', () => {
       responses: [
         versions(),
         localizations(['two weeks of focus', '']),
-        nominations([]),
+        ...nominations([]),
       ],
     });
 
@@ -253,7 +258,7 @@ describe('AscFeaturingSync.run', () => {
       responses: [
         versions(),
         localizations(['text']),
-        nominations([
+        ...nominations([
           { state: 'SUBMITTED' },
           {
             state: 'SUBMITTED',
@@ -279,7 +284,7 @@ describe('AscFeaturingSync.run', () => {
       responses: [
         versions(),
         localizations(['text']),
-        nominations([
+        ...nominations([
           {
             state: 'SUBMITTED',
             submittedDate: '2026-11-10T09:30:00.000Z',
@@ -310,7 +315,7 @@ describe('AscFeaturingSync.run', () => {
       responses: [
         versions(),
         localizations(['text']),
-        nominations([
+        ...nominations([
           {
             state: 'SUBMITTED',
             submittedDate: '2026-11-10T09:30:00.000Z',
@@ -342,7 +347,7 @@ describe('AscFeaturingSync.run', () => {
       responses: [
         versions(),
         localizations(['text']),
-        nominations([
+        ...nominations([
           {
             state: 'SUBMITTED',
             submittedDate: '2026-10-10T09:30:00.000Z',
@@ -373,7 +378,7 @@ describe('AscFeaturingSync.run', () => {
       responses: [
         versions(),
         localizations(['text', 'text', '', '']),
-        nominations([
+        ...nominations([
           { state: 'DRAFT' },
           { state: 'DRAFT' },
           {
@@ -409,7 +414,7 @@ describe('AscFeaturingSync.run', () => {
 
   it('answers zero counts for an app with no nominations', async () => {
     const { service, updateMany } = build({
-      responses: [versions(), localizations(['']), nominations([])],
+      responses: [versions(), localizations(['']), ...nominations([])],
     });
 
     await expect(service.run()).resolves.toEqual({
@@ -432,7 +437,7 @@ describe('AscFeaturingSync.run', () => {
       responses: [
         versions(),
         localizations(['real text', '   ', '']),
-        nominations([]),
+        ...nominations([]),
       ],
     });
 
@@ -470,7 +475,11 @@ describe('AscFeaturingSync.run', () => {
 
   it('stores the role sentence on the promotional text when apple refuses the localizations', async () => {
     const { service, updateMany } = build({
-      responses: [versions(), failure(403, 'FORBIDDEN_ERROR'), nominations([])],
+      responses: [
+        versions(),
+        failure(403, 'FORBIDDEN_ERROR'),
+        ...nominations([]),
+      ],
     });
 
     await expect(service.run()).resolves.toEqual({
@@ -509,7 +518,7 @@ describe('AscFeaturingSync.run', () => {
     const { service, requests, updateMany } = build({
       responses: [
         failure(403, 'FORBIDDEN_ERROR'),
-        nominations([{ state: 'SUBMITTED' }]),
+        ...nominations([{ state: 'SUBMITTED' }]),
       ],
     });
 
@@ -519,7 +528,8 @@ describe('AscFeaturingSync.run', () => {
     });
     expect(requests.map(({ path }) => path)).toEqual([
       expect.stringContaining('/appStoreVersions?'),
-      NOMINATION_PATH('DRAFT,SUBMITTED'),
+      NOMINATION_PATH('DRAFT'),
+      NOMINATION_PATH('SUBMITTED'),
     ]);
     expect(writesOf(updateMany)[0].data).toMatchObject({
       submittedNominations: 1,
@@ -536,10 +546,10 @@ describe('AscFeaturingSync.run', () => {
       responses: [
         versions(),
         failure(403, 'FORBIDDEN_ERROR'),
-        nominations([]),
+        ...nominations([]),
         versions(),
         localizations(['set', '']),
-        nominations([]),
+        ...nominations([]),
       ],
     });
 
@@ -665,7 +675,7 @@ describe('AscFeaturingSync.run', () => {
     const { service, updateMany } = build({
       responses: [
         ok({ data: [], links: {} }),
-        nominations([{ state: 'DRAFT' }]),
+        ...nominations([{ state: 'DRAFT' }]),
       ],
     });
 
@@ -691,7 +701,7 @@ describe('AscFeaturingSync.run', () => {
         ok(null),
         versions(),
         localizations(['set']),
-        nominations([]),
+        ...nominations([]),
       ],
     });
 
@@ -750,7 +760,7 @@ describe('AscFeaturingSync.run', () => {
         versions(),
         failure(500, 'INTERNAL_ERROR'),
         failure(500, 'INTERNAL_ERROR'),
-        nominations([]),
+        ...nominations([]),
       ],
     });
 

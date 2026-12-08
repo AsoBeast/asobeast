@@ -1,7 +1,14 @@
 import { AscListingApi } from './asc-listing-api';
 import { AscError } from './asc-errors';
-import type { AscResponse } from './asc-transport';
-import { failure, ok, recordedRequester } from './asc-transport.fixture';
+import type { AscRequest, AscResponse, AscTransport } from './asc-transport';
+import {
+  failure,
+  ok,
+  recordedRequester,
+  requesterOn,
+} from './asc-transport.fixture';
+
+const NOMINATION_STATE_VALUES = ['DRAFT', 'SUBMITTED', 'ARCHIVED'];
 
 interface VersionEntry {
   state: string;
@@ -189,39 +196,72 @@ describe('AscListingApi.primaryLocale', () => {
 });
 
 describe('AscListingApi.nominations', () => {
-  it('reads the nominations of the requested states for the app', async () => {
-    const { api, requests } = recorded(
-      ok({
-        data: [
-          {
-            id: 'nom-1',
-            type: 'nominations',
-            attributes: {
-              state: 'SUBMITTED',
-              submittedDate: '2026-10-01T09:30:00.000Z',
-              publishStartDate: '2026-11-15T00:00:00.000Z',
-              publishEndDate: '2026-12-15T00:00:00.000Z',
+  it('reads each state in its own request, because apple refuses a list of states', async () => {
+    const requests: AscRequest[] = [];
+    const appleNominations: AscTransport = (request) => {
+      requests.push(request);
+      const state = new URLSearchParams(request.path.split('?')[1]).get(
+        'filter[state]',
+      );
+      if (!state || !NOMINATION_STATE_VALUES.includes(state)) {
+        return Promise.resolve(
+          ok(
+            {
+              errors: [
+                {
+                  status: '400',
+                  code: 'PARAMETER_ERROR.INVALID',
+                  detail: 'Expect one of DRAFT,SUBMITTED,ARCHIVED',
+                },
+              ],
             },
-          },
-        ],
-        links: {},
-      }),
-    );
+            400,
+          ),
+        );
+      }
+      return Promise.resolve(
+        ok({
+          data: [
+            {
+              id: `nom-${state}`,
+              type: 'nominations',
+              attributes: {
+                state,
+                submittedDate:
+                  state === 'SUBMITTED' ? '2026-10-01T09:30:00.000Z' : null,
+                publishStartDate: '2026-11-15T00:00:00.000Z',
+                publishEndDate: '2026-12-15T00:00:00.000Z',
+              },
+            },
+          ],
+          links: {},
+        }),
+      );
+    };
+    const api = new AscListingApi(requesterOn(appleNominations));
 
     await expect(
       api.nominations('1476097583', ['DRAFT', 'SUBMITTED']),
     ).resolves.toEqual([
       {
-        id: 'nom-1',
+        id: 'nom-DRAFT',
+        state: 'DRAFT',
+        submittedDate: null,
+        publishStartDate: '2026-11-15T00:00:00.000Z',
+        publishEndDate: '2026-12-15T00:00:00.000Z',
+      },
+      {
+        id: 'nom-SUBMITTED',
         state: 'SUBMITTED',
         submittedDate: '2026-10-01T09:30:00.000Z',
         publishStartDate: '2026-11-15T00:00:00.000Z',
         publishEndDate: '2026-12-15T00:00:00.000Z',
       },
     ]);
-    expect(requests[0].path).toBe(
-      '/v1/nominations?filter[state]=DRAFT,SUBMITTED&filter[relatedApps]=1476097583&fields[nominations]=state,submittedDate,publishStartDate,publishEndDate&limit=200',
-    );
+    expect(requests.map(({ path }) => path)).toEqual([
+      '/v1/nominations?filter[state]=DRAFT&filter[relatedApps]=1476097583&fields[nominations]=state,submittedDate,publishStartDate,publishEndDate&limit=200',
+      '/v1/nominations?filter[state]=SUBMITTED&filter[relatedApps]=1476097583&fields[nominations]=state,submittedDate,publishStartDate,publishEndDate&limit=200',
+    ]);
   });
 
   it('reads one state in one request', async () => {

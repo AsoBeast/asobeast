@@ -86,6 +86,8 @@ const LIVE_VERSION_PAGE = {
   links: {},
 };
 
+const SUBMITTED_NOMINATIONS = /\/v1\/nominations\?filter\[state\]=SUBMITTED&/;
+
 const SUBMITTED_NOMINATION_PAGE = {
   data: [
     {
@@ -933,7 +935,7 @@ describe('Store report sync (e2e)', () => {
           links: {},
         }),
       )
-      .on('GET', /\/v1\/nominations\?/, answer(SUBMITTED_NOMINATION_PAGE));
+      .on('GET', SUBMITTED_NOMINATIONS, answer(SUBMITTED_NOMINATION_PAGE));
 
     const syncing = run();
     for (let attempt = 0; attempt < WAIT_ATTEMPTS; attempt += 1) {
@@ -1045,7 +1047,7 @@ describe('Store report sync (e2e)', () => {
       scriptApple();
       harness.asc
         .on('GET', /\/appStoreVersions\?/, refusal(403, 'FORBIDDEN_ERROR'))
-        .on('GET', /\/v1\/nominations\?/, answer(SUBMITTED_NOMINATION_PAGE));
+        .on('GET', SUBMITTED_NOMINATIONS, answer(SUBMITTED_NOMINATION_PAGE));
 
       await expect(run()).resolves.toMatchObject({
         nominations: 1,

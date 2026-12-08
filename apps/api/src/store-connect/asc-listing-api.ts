@@ -95,13 +95,24 @@ export class AscListingApi {
     appId: string,
     states: readonly AscNominationState[],
   ): Promise<AscNomination[]> {
+    const nominations: AscNomination[] = [];
+    for (const state of states) {
+      nominations.push(...(await this.nominationsIn(appId, state)));
+    }
+    return nominations;
+  }
+
+  private async nominationsIn(
+    appId: string,
+    state: AscNominationState,
+  ): Promise<AscNomination[]> {
     const resources = await this.requester.page<{
       state?: string;
       submittedDate?: string;
       publishStartDate?: string;
       publishEndDate?: string;
     }>(
-      `/v1/nominations?filter[state]=${states.join(',')}&filter[relatedApps]=${encodeURIComponent(appId)}&fields[nominations]=state,submittedDate,publishStartDate,publishEndDate&limit=${ASC_PAGE_SIZE}`,
+      `/v1/nominations?filter[state]=${state}&filter[relatedApps]=${encodeURIComponent(appId)}&fields[nominations]=state,submittedDate,publishStartDate,publishEndDate&limit=${ASC_PAGE_SIZE}`,
     );
     return resources.map(({ id, attributes }) => ({
       id,
