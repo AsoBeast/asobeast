@@ -98,11 +98,11 @@ const unreadPromoOf = (version: UnreadVersion): PromoRead => ({
       : FIELD_SYNC_NO_LIVE_VERSION,
 });
 
-const NOTHING_READ: FeaturingSyncSummary = {
+const NOTHING_READ: Readonly<FeaturingSyncSummary> = Object.freeze({
   nominations: 0,
   promoText: 0,
   events: 0,
-};
+});
 
 const readFailureOf = (error: unknown): AscError => {
   if (
