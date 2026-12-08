@@ -7,6 +7,10 @@ export interface VisibilityRow {
   previous: number | null;
 }
 
+export interface CheckedVisibilityRow extends VisibilityPoint {
+  previous: number | null;
+}
+
 export function previousRange(
   range: { from: string; to: string },
   days: number,
@@ -18,7 +22,7 @@ export function withPrevious(
   points: readonly VisibilityPoint[],
   earlier: readonly VisibilityPoint[],
   days: number,
-): VisibilityRow[] {
+): CheckedVisibilityRow[] {
   const before = new Map(
     earlier.map((point) => [point.date, point.visibility]),
   );
