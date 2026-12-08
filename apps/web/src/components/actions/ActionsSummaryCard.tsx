@@ -4,6 +4,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { TOP_ACTION_LIMIT } from "@/lib/action-filters";
 import { formatNumber } from "@/lib/format";
 import { actionsOptions, actionSummaryFor } from "@/lib/queries";
+import { actionDetailHref } from "./action-links";
 import { ActionLine } from "./ActionLine";
 import { DoNextPanel, NoOpenActions } from "./DoNextPanel";
 
@@ -21,10 +22,7 @@ function ActionList({ appId }: { appId: string }) {
     <ul className="flex flex-col">
       {list.items.slice(0, TOP_ACTION_LIMIT).map((item) => (
         <li key={item.id}>
-          <ActionLine
-            item={item}
-            href={`/apps/${appId}/actions?action=${item.id}`}
-          >
+          <ActionLine item={item} href={actionDetailHref(appId, item.id)}>
             {item.reopenCount > 0 ? (
               <span>{`Reopened ${item.reopenCount}×`}</span>
             ) : null}

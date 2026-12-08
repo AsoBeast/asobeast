@@ -16,6 +16,9 @@ import {
   type CoveragePreviewResult,
   type CoveragePreviewTarget,
   type CoverageVerdict,
+  type ActionItem,
+  type DraftActionPreview,
+  type DraftPreviewedAction,
   type DraftWastedWord,
   type MetadataAuditResult,
   type MetadataField,
@@ -152,6 +155,72 @@ function judgedMarkets(
   ];
 }
 
+const hasError = (store: Store, field: DraftField, texts: Texts): boolean =>
+  lintOf(store, field, texts).some((issue) => issue.severity === "error");
+
+function lintChanges(
+  store: Store,
+  country: string,
+  { live, draft }: { live: Texts; draft: Texts },
+  openActions: readonly ActionItem[],
+): Pick<DraftActionPreview, "resolves" | "opens"> {
+  const changed = LINTED[store].filter(
+    (field) => hasError(store, field, live) !== hasError(store, field, draft),
+  );
+  const lintAction = (field: DraftField): DraftPreviewedAction => ({
+    rule: "metadata.fix_lint",
+    country,
+    actionId:
+      openActions.find(
+        (action) =>
+          action.evidence?.rule === "metadata.fix_lint" &&
+          action.evidence.field === field,
+      )?.id ?? null,
+    keyword: null,
+    field,
+  });
+  return {
+    resolves: changed
+      .filter((field) => hasError(store, field, live))
+      .map(lintAction),
+    opens: changed
+      .filter((field) => hasError(store, field, draft))
+      .map(lintAction),
+  };
+}
+
+function draftActions(
+  store: Store,
+  country: string,
+  texts: { live: Texts; draft: Texts },
+  openActions: readonly ActionItem[],
+): DraftActionPreview {
+  const lint = lintChanges(store, country, texts, openActions);
+  const resolvedKeywords = openActions.flatMap(
+    (action): DraftPreviewedAction[] => {
+      const keyword = action.scope.keywordText;
+      if (action.rule !== "keyword.add_uncovered" || !keyword) return [];
+      const before = verdict(store, texts.live, keyword);
+      const after = verdict(store, texts.draft, keyword);
+      if (before.covered || !after.covered) return [];
+      return [
+        {
+          rule: action.rule,
+          country: action.scope.country,
+          actionId: action.id,
+          keyword,
+          field: after.fields.find((field) => field.covered)?.field ?? null,
+        },
+      ];
+    },
+  );
+  return {
+    resolves: [...resolvedKeywords, ...lint.resolves],
+    opens: lint.opens,
+    held: [],
+  };
+}
+
 export function mockCoveragePreview(
   audit: MetadataAuditResult,
   home: string,
@@ -159,7 +228,12 @@ export function mockCoveragePreview(
   {
     previewMarkets = null,
     targetSlots = [],
-  }: { previewMarkets?: PreviewMarkets; targetSlots?: readonly string[] } = {},
+    openActions = [],
+  }: {
+    previewMarkets?: PreviewMarkets;
+    targetSlots?: readonly string[];
+    openActions?: readonly ActionItem[];
+  } = {},
 ): CoveragePreviewResult {
   const store = audit.store;
   const live = liveTexts(audit);
@@ -212,6 +286,12 @@ export function mockCoveragePreview(
     ...(targetSlots.length > 0 && markets.length > 0
       ? { targets: previewTargets(store, live, draft, targetSlots) }
       : {}),
+    actions: draftActions(
+      store,
+      request.country ?? markets[0] ?? home,
+      { live, draft },
+      openActions,
+    ),
   };
 }
 

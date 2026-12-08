@@ -267,6 +267,40 @@ test("lists the keywords a new title covers and loses", async ({ page }) => {
   await expect(verdict(page).getByRole("img")).toHaveCount(0);
 });
 
+test("lists the open action a draft resolves and links to it", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+
+  await (
+    await hydrated(field(page, "Subtitle"))
+  ).fill("Habit tracker for students");
+
+  const actions = panel(page).getByRole("group", { name: /Action Center/ });
+  await expect(actions.getByRole("status")).toHaveText("Resolves 1 action");
+  await expect(
+    actions
+      .getByRole("list", { name: "Resolves" })
+      .getByRole("link", { name: 'Add "habit tracker"' }),
+  ).toHaveAttribute("href", "/apps/app-1/actions?action=act-uncovered");
+});
+
+test("names the field a draft breaks as an action it opens", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/metadata?mode=draft");
+
+  await (
+    await hydrated(field(page, "Title"))
+  ).fill("Focus Timer Calm Clock Widget Kit");
+
+  const actions = panel(page).getByRole("group", { name: /Action Center/ });
+  await expect(actions.getByRole("status")).toHaveText("Opens 1 action");
+  await expect(
+    actions.getByRole("list", { name: "Opens" }).getByRole("listitem"),
+  ).toContainText("Fix the title");
+});
+
 test("says how many tracked keywords the draft covers against the live listing", async ({
   page,
 }) => {

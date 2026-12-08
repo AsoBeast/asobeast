@@ -1,7 +1,7 @@
 import type { ActionRule } from "@asobeast/shared";
 import { ACTION_RULES } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
-import { actionHref, actionSection } from "./action-links";
+import { actionDetailHref, actionHref, actionSection } from "./action-links";
 import { actionItem } from "./action-test-item";
 
 const HREF: Record<ActionRule, string> = {
@@ -68,5 +68,13 @@ describe("actionSection", () => {
 
   it("falls back to the app for an unknown section", () => {
     expect(actionSection("/apps/app-1/setup")).toBe("the app");
+  });
+});
+
+describe("actionDetailHref", () => {
+  it("opens the action in its app's Action Center", () => {
+    expect(actionDetailHref("app-1", "act-1")).toBe(
+      "/apps/app-1/actions?action=act-1",
+    );
   });
 });

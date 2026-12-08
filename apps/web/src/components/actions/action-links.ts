@@ -40,6 +40,9 @@ export function actionHref(item: ActionItem): string {
   }
 }
 
+export const actionDetailHref = (appId: string, actionId: string): string =>
+  `/apps/${appId}/actions?action=${encodeURIComponent(actionId)}`;
+
 const SECTION_LABEL: Record<string, string> = {
   metadata: "Metadata",
   keywords: "Keywords",
