@@ -3,28 +3,14 @@ import { Store } from '@prisma/client';
 import {
   AppStoreLocalization,
   assertStorefront,
-  KeywordCoverageRow,
   MetadataAuditResult,
-  defaultLocalizationIn,
   ScreenshotItem,
-  TrackedKeywordItem,
 } from '@asobeast/shared';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { suggestKeywordField } from './keyword-field-suggestion';
 import { competitorNames } from './competitor-names';
 import { loadCoverageSources } from './coverage-sources';
-import {
-  CoverageSources,
-  JudgedApp,
-  judgeKeywordCoverage,
-} from './keyword-coverage-judge';
-import {
-  lintContextOf,
-  listingFieldAudits,
-  listingFieldTexts,
-} from './listing-field-audits';
-import { keywordFieldOf } from './listing-surfaces';
+import { buildListingAudit } from './listing-audit-builder';
 import { ListingTexts } from '../apps/listing-texts';
 import { missingListing } from '../apps/missing-listing';
 import { ScreenshotsService } from '../screenshots/screenshots.service';
@@ -32,8 +18,6 @@ import {
   screenshotTextCoverage,
   screenshotTextState,
 } from './screenshot-coverage';
-
-type JudgedCoverageRow = KeywordCoverageRow & { listingCountry: string };
 
 function refuseMissingView(
   view: ListingTexts | undefined,
@@ -81,26 +65,17 @@ export class MetadataService {
       { market, localization },
     );
     refuseMissingView(view, app.country, market, localization);
-    const { listings, keywordFields } = sources;
-    const viewLocalization = localization ?? defaultLocalizationIn(app, market);
-
-    const keywordFieldValue =
-      app.store === Store.APP_STORE
-        ? keywordFieldOf(keywordFields, viewLocalization)
-        : '';
-    const texts = listingFieldTexts(view, keywordFieldValue);
-    const fields = listingFieldAudits(
-      app.store,
-      texts,
-      lintContextOf(texts, {
-        appName: app.name,
-        competitorNames: competitors,
-        trackedKeywords: active.map((item) => item.text),
-      }),
-    );
-
-    const coverage = this.judgeCoverage(app, active, sources);
-    const shots = await this.screenshotsOf(app.store, listings, [
+    const { fields, coverage, keywordFieldSuggestion } = buildListingAudit({
+      app,
+      appName: app.name,
+      market,
+      localization,
+      active,
+      competitorNames: competitors,
+      sources,
+      view,
+    });
+    const shots = await this.screenshotsOf(app.store, sources.listings, [
       market,
       ...coverage.map((row) => row.listingCountry),
     ]);
@@ -124,14 +99,7 @@ export class MetadataService {
             }
           : row,
       ),
-      keywordFieldSuggestion:
-        app.store === Store.APP_STORE
-          ? suggestKeywordField(
-              active.filter((item) => item.country === market),
-              coverage.filter((row) => row.country === market),
-              viewLocalization,
-            )
-          : null,
+      keywordFieldSuggestion,
       ...(screenshotText ? { screenshotText } : {}),
       country: market,
       ...(localization === null ? {} : { localization }),
@@ -158,27 +126,6 @@ export class MetadataService {
         ? []
         : (screenshots.get(snapshotId) ?? []);
     };
-  }
-
-  private judgeCoverage(
-    app: JudgedApp,
-    active: TrackedKeywordItem[],
-    sources: CoverageSources,
-  ): JudgedCoverageRow[] {
-    return active.map((item) => {
-      const { fields, listingCountry, uncovered, wordsSplit } =
-        judgeKeywordCoverage(app, item, sources);
-      return {
-        keywordId: item.keywordId,
-        text: item.text,
-        bucket: item.bucket,
-        fields,
-        uncovered,
-        ...(wordsSplit ? { wordsSplit } : {}),
-        country: item.country,
-        listingCountry,
-      };
-    });
   }
 
   private async ensureApp(appId: string): Promise<{

@@ -1,0 +1,100 @@
+import { Store } from '@prisma/client';
+import {
+  AppStoreLocalization,
+  defaultLocalizationIn,
+  KeywordCoverageRow,
+  KeywordFieldSuggestion,
+  MetadataFieldAudit,
+  TrackedKeywordItem,
+} from '@asobeast/shared';
+import { ListingTexts } from '../apps/listing-texts';
+import {
+  CoverageSources,
+  JudgedApp,
+  judgeKeywordCoverage,
+} from './keyword-coverage-judge';
+import { suggestKeywordField } from './keyword-field-suggestion';
+import {
+  lintContextOf,
+  LintSubject,
+  listingFieldAudits,
+  listingFieldTexts,
+} from './listing-field-audits';
+import { keywordFieldOf } from './listing-surfaces';
+
+export type JudgedCoverageRow = KeywordCoverageRow & { listingCountry: string };
+
+export interface ListingAuditInputs {
+  app: JudgedApp;
+  appName: string | null;
+  market: string;
+  localization: AppStoreLocalization | null;
+  active: TrackedKeywordItem[];
+  competitorNames: readonly string[];
+  sources: CoverageSources;
+  view: ListingTexts | undefined;
+}
+
+export interface BuiltListingAudit {
+  fields: MetadataFieldAudit[];
+  coverage: JudgedCoverageRow[];
+  keywordFieldSuggestion: KeywordFieldSuggestion | null;
+  lintSubject: LintSubject;
+}
+
+function judgeCoverage(
+  app: JudgedApp,
+  active: TrackedKeywordItem[],
+  sources: CoverageSources,
+): JudgedCoverageRow[] {
+  return active.map((item) => {
+    const { fields, listingCountry, uncovered, wordsSplit } =
+      judgeKeywordCoverage(app, item, sources);
+    return {
+      keywordId: item.keywordId,
+      text: item.text,
+      bucket: item.bucket,
+      fields,
+      uncovered,
+      ...(wordsSplit ? { wordsSplit } : {}),
+      country: item.country,
+      listingCountry,
+    };
+  });
+}
+
+export function buildListingAudit(
+  inputs: ListingAuditInputs,
+): BuiltListingAudit {
+  const { app, market, localization, active, sources, view } = inputs;
+  const viewLocalization = localization ?? defaultLocalizationIn(app, market);
+  const keywordFieldValue =
+    app.store === Store.APP_STORE
+      ? keywordFieldOf(sources.keywordFields, viewLocalization)
+      : '';
+  const texts = listingFieldTexts(view, keywordFieldValue);
+  const lintSubject: LintSubject = {
+    appName: inputs.appName,
+    competitorNames: inputs.competitorNames,
+    trackedKeywords: active.map((item) => item.text),
+  };
+  const fields = listingFieldAudits(
+    app.store,
+    texts,
+    lintContextOf(texts, lintSubject),
+  );
+  const coverage = judgeCoverage(app, active, sources);
+  return {
+    fields,
+    coverage,
+    keywordFieldSuggestion:
+      app.store === Store.APP_STORE
+        ? suggestKeywordField(
+            active.filter((item) => item.country === market),
+            coverage.filter((row) => row.country === market),
+            viewLocalization,
+          )
+        : null,
+    lintSubject,
+  };
+}
