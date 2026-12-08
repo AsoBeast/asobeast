@@ -143,6 +143,31 @@ describe('DraftActionsService', () => {
     });
   });
 
+  it('names the first placement with room, as the workbench link does', async () => {
+    const roomless = previewed(
+      'keyword.add_uncovered',
+      {
+        ...uncovered,
+        placements: [
+          {
+            field: 'shortDescription',
+            words: 'photo editor',
+            needs: 13,
+            free: 2,
+            room: false,
+          },
+          ...(uncovered.placements ?? []),
+        ],
+      },
+      { keywordId: 'kw_photo' },
+    );
+    const { service } = build({ ...EMPTY, held: [roomless] });
+
+    const result = await service.preview('app_1', { title: 'Snap Studio' });
+
+    expect(result.actions?.held[0]?.field).toBe('description');
+  });
+
   it('lists the lint action a draft opens', async () => {
     const { service } = build({ ...EMPTY, opens: [lintAction] });
 

@@ -1,5 +1,6 @@
 import {
   ActionEvidence,
+  ActionPlacement,
   ActionRule,
   CoveragePreviewRequest,
   DraftActionPreview,
@@ -34,13 +35,18 @@ export const draftTexts = ({
   description,
 });
 
+const advisedPlacement = (
+  placements: readonly ActionPlacement[] | undefined,
+): ActionPlacement | undefined =>
+  placements?.find((placement) => placement.room) ?? placements?.[0];
+
 function fieldOf(evidence: ActionEvidence): MetadataField | null {
   switch (evidence.rule) {
     case 'metadata.fix_lint':
       return evidence.field;
     case 'keyword.add_uncovered':
     case 'keyword.push_to_top10':
-      return evidence.placements?.[0]?.field ?? null;
+      return advisedPlacement(evidence.placements)?.field ?? null;
     default:
       return null;
   }
