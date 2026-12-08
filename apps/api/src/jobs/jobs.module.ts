@@ -29,6 +29,7 @@ import { AppStoreWorker } from './app-store.worker';
 import { DigestDispatcher } from './digest.dispatcher';
 import { GplayWorker } from './gplay.worker';
 import { ActiveWorkspaces } from './active-workspaces';
+import { CheckedToday } from './checked-today';
 import { DefaultAlertsRun } from './default-alerts-run';
 import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
 import { LocalizationSweep } from './localization-sweep.service';
@@ -137,6 +138,7 @@ const bullBoardModules: DynamicModule[] =
   providers: [
     DefaultAlertsRun,
     ActiveWorkspaces,
+    CheckedToday,
     LocalizationSweep,
     KeywordDiscoverySweep,
     StoreReportFanOut,
