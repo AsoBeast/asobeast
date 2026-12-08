@@ -1,22 +1,25 @@
 import {
   KeywordCoverageRow,
-  MetadataAuditResult,
   MetadataFieldAudit,
   TrackedKeywordItem,
   UnknownStorefrontError,
 } from '@asobeast/shared';
 import { MissingListingError } from '../apps/missing-listing';
+import { KeywordPlacements } from '../metadata/keyword-placements';
+import type { ActionsMetadataAudit } from '../metadata/metadata.service';
 
 export interface ActionMarketMetadata {
   country: string;
   coverage: KeywordCoverageRow[];
   fields: MetadataFieldAudit[];
+  placements: KeywordPlacements;
 }
 
 export interface ActionListings {
   country: string;
   coverage: KeywordCoverageRow[];
   metadataFields: MetadataFieldAudit[];
+  placements: KeywordPlacements;
   marketMetadata: ActionMarketMetadata[];
 }
 
@@ -39,6 +42,7 @@ export function appListings(app: ActionListings): ActionMarketMetadata[] {
       country: app.country,
       coverage: app.coverage,
       fields: app.metadataFields,
+      placements: app.placements,
     },
     ...app.marketMetadata,
   ];
@@ -53,14 +57,14 @@ function isUnreadableMarket(error: unknown): boolean {
 
 export async function auditMarkets(
   countries: readonly string[],
-  audit: (country: string) => Promise<MetadataAuditResult>,
+  audit: (country: string) => Promise<ActionsMetadataAudit>,
   onSkip: (country: string, error: unknown) => void,
 ): Promise<ActionMarketMetadata[]> {
   const markets: ActionMarketMetadata[] = [];
   for (const country of countries) {
     try {
-      const { coverage, fields } = await audit(country);
-      markets.push({ country, coverage, fields });
+      const { coverage, fields, placements } = await audit(country);
+      markets.push({ country, coverage, fields, placements });
     } catch (error) {
       if (!isUnreadableMarket(error)) throw error;
       onSkip(country, error);

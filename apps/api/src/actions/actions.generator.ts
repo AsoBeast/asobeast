@@ -11,13 +11,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ActionContext, ActionContextLoader } from './action-context';
 import { ActionEventInput, ActionEventRecorder } from './action-events';
 import { lockActions } from './action-locks';
-import { actionFingerprint } from './action-fingerprint';
-import { scoreImpact } from './action-impact';
 import { ExistingAction } from './action-lifecycle';
-import { ACTION_DETECTORS, DetectedAction } from './action-rule';
 import {
   ActionWrite,
   ExistingRow,
+  heldWrite,
   lifecycleWrite,
   missedWrite,
   MissedWrite,
@@ -25,6 +23,7 @@ import {
   ScoredDetection,
 } from './action-writes';
 import { priorityOf } from './actions.mapper';
+import { runDetectors, scoreDetection } from './detections';
 
 export interface OpenedAction {
   id: string;
@@ -77,6 +76,20 @@ const EMPTY_RESULT = (durationMs: number): ActionGenerationResult => ({
 
 export const emptyActionRun = (): ActionGenerationResult => EMPTY_RESULT(0);
 
+function heldSteps(
+  scored: readonly ScoredDetection[],
+  existing: ReadonlyMap<string, ExistingRow>,
+): PlannedStep[] {
+  return scored.flatMap((detection) => {
+    const row = existing.get(detection.fingerprint);
+    const planned =
+      row && detection.withheld ? heldWrite(row, detection) : null;
+    return row && planned
+      ? [{ ...planned, actionId: row.id, surfaced: null }]
+      : [];
+  });
+}
+
 @Injectable()
 export class ActionsGenerator {
   private readonly logger = new Logger(ActionsGenerator.name);
@@ -95,8 +108,12 @@ export class ActionsGenerator {
     const started = Date.now();
     const context = await this.loader.load(budget, now);
 
-    const { detections, evaluated } = this.runDetectors(context, now);
-    const scored = detections.map((detection) => this.score(detection));
+    const { detections, evaluated } = runDetectors(
+      context,
+      now,
+      (rule, error) => this.logger.error(`actions rule ${rule} failed`, error),
+    );
+    const scored = detections.map(scoreDetection);
     const existing = await this.loadExisting(context.workspaceId);
 
     const result = await this.reconcile(
@@ -121,41 +138,6 @@ export class ActionsGenerator {
       })}`,
     );
     return result;
-  }
-
-  private runDetectors(
-    context: ActionContext,
-    now: Date,
-  ): { detections: DetectedAction[]; evaluated: Set<ActionRule> } {
-    const detections: DetectedAction[] = [];
-    const evaluated = new Set<ActionRule>();
-
-    for (const detector of ACTION_DETECTORS) {
-      try {
-        detections.push(...detector.detect(context, now));
-        evaluated.add(detector.rule);
-      } catch (error) {
-        this.logger.error(`actions rule ${detector.rule} failed`, error);
-      }
-    }
-    return { detections, evaluated };
-  }
-
-  private score(detection: DetectedAction): ScoredDetection {
-    const { impact, priority } = scoreImpact(detection.rule, detection.terms);
-    return {
-      ...detection,
-      impact,
-      priority,
-      fingerprint: actionFingerprint({
-        rule: detection.rule,
-        appId: detection.appId,
-        store: detection.store,
-        country: detection.country,
-        keywordId: detection.keywordId,
-        discriminator: detection.discriminator,
-      }),
-    };
   }
 
   private async loadExisting(
@@ -258,6 +240,8 @@ export class ActionsGenerator {
       const planned = lifecycleWrite(context.workspaceId, row, detection, now);
       if (planned) steps.push(detectionStep(planned, row, detection));
     }
+
+    steps.push(...heldSteps(scored, existing));
 
     const loaded = new Set(context.apps.map((app) => app.id));
     for (const row of existing.values()) {

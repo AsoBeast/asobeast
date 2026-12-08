@@ -2,6 +2,7 @@ import { Store } from '@prisma/client';
 import {
   KEYWORD_FIELD_CHAR_LIMIT,
   LintContext,
+  PLAY_POLICY_TERMS,
   MetadataAuditResult,
   TrackedKeywordItem,
 } from '@asobeast/shared';
@@ -315,6 +316,54 @@ describe('buildAssistantContext', () => {
 
     expect(text.startsWith('REFERENCE DATA')).toBe(true);
     expect(text).not.toContain('Target localization');
+  });
+});
+
+describe('store rules', () => {
+  const rulesOf = (store: Store): string[] => {
+    const lines = buildAssistantContext(store, ['title'], audit, [], []).split(
+      '\n',
+    );
+    const start = lines.indexOf('Store rules:') + 1;
+    return lines.slice(start, lines.indexOf('', start));
+  };
+
+  it('the Play rules name every policy term', () => {
+    const indexed = rulesOf(Store.GOOGLE_PLAY).filter(
+      (line) =>
+        line.startsWith('- Title:') || line.startsWith('- Short description:'),
+    );
+
+    expect(indexed).toHaveLength(2);
+    for (const line of indexed) {
+      for (const term of PLAY_POLICY_TERMS) {
+        expect(line).toContain(`"${term}"`);
+      }
+    }
+  });
+
+  it('the App Store rules are unchanged', () => {
+    expect(rulesOf(Store.APP_STORE)).toEqual([
+      '- Title: max 30 chars, indexed, highest weight — lead with the primary keyword.',
+      '- Subtitle: max 30 chars, indexed — add secondary keywords, never repeat the title.',
+      '- Keyword field: max 100 chars, comma-separated with NO spaces, singular forms, no words already in title or subtitle, no brand or category words.',
+      '- Description: not indexed — write for conversion with a strong first line.',
+    ]);
+  });
+
+  it('a draft with a policy term is returned with its error', () => {
+    const [title] = validateDrafts(
+      {
+        drafts: [{ field: 'title', value: 'Free VPN Shield', rationale: 'r' }],
+      },
+      Store.GOOGLE_PLAY,
+      ['title'],
+      EMPTY_CONTEXT,
+    );
+
+    expect(title.issues).toContainEqual(
+      expect.objectContaining({ rule: 'policy-term', severity: 'error' }),
+    );
   });
 });
 

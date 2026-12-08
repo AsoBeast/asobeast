@@ -138,6 +138,8 @@ import {
 import {
   CROWDED_ACTIONS,
   CROWDED_COOKIE,
+  PLACED_ACTIONS,
+  PLACED_COOKIE,
   SPARSE_ACTION_ACTIVITY,
 } from "./actions-fixtures.mts";
 import {
@@ -179,6 +181,7 @@ import {
   APP_1_PL_DETAIL,
   METADATA_DRAFTS,
   APP_LONG_METADATA_DRAFTS,
+  PLAY_METADATA_DRAFTS,
   APP_1_KEYWORD_COUNTRIES,
   APP_TICKS_DETAIL,
   APP_TICKS_MARKETS,
@@ -602,7 +605,10 @@ const actions: ActionItem[] = ACTIONS.map((action) => structuredClone(action));
 const crowdedActions: ActionItem[] = CROWDED_ACTIONS.map((action) =>
   structuredClone(action),
 );
-const SEEDED_ACTIONS = [...ACTIONS, ...CROWDED_ACTIONS];
+const placedActions: ActionItem[] = PLACED_ACTIONS.map((action) =>
+  structuredClone(action),
+);
+const SEEDED_ACTIONS = [...ACTIONS, ...CROWDED_ACTIONS, ...PLACED_ACTIONS];
 const actionEvents: Record<string, ActionEventItem[]> =
   initialActionEvents(SEEDED_ACTIONS);
 const portfolioApps = [...PORTFOLIO.apps, PENDING_PORTFOLIO_APP];
@@ -901,6 +907,11 @@ function resetActions(): void {
     0,
     crowdedActions.length,
     ...CROWDED_ACTIONS.map((action) => structuredClone(action)),
+  );
+  placedActions.splice(
+    0,
+    placedActions.length,
+    ...PLACED_ACTIONS.map((action) => structuredClone(action)),
   );
   for (const id of Object.keys(actionEvents)) delete actionEvents[id];
   Object.assign(actionEvents, initialActionEvents(SEEDED_ACTIONS));
@@ -2570,6 +2581,7 @@ function actionsCrowded(req: IncomingMessage): boolean {
 }
 
 function actionRows(req: IncomingMessage): ActionItem[] {
+  if (hasCookie(req, PLACED_COOKIE, "1")) return placedActions;
   return actionsCrowded(req) ? crowdedActions : actions;
 }
 
@@ -2637,9 +2649,7 @@ function actionListFor(
   const url = new URL(req.url ?? "/", "http://localhost");
   const items = actionsUngenerated(req)
     ? []
-    : actionsCrowded(req)
-      ? filterActions(url, appId, crowdedActions)
-      : filterActions(url, appId);
+    : filterActions(url, appId, actionRows(req));
   return { items, total: items.length, generatedAt: actionsGeneratedAt(req) };
 }
 
@@ -4957,7 +4967,9 @@ const routes: Route[] = [
           localization: body.localization ?? null,
           drafts: (id === "app-long"
             ? APP_LONG_METADATA_DRAFTS
-            : METADATA_DRAFTS
+            : id === "app-gp"
+              ? PLAY_METADATA_DRAFTS
+              : METADATA_DRAFTS
           ).filter((draft) => fields.includes(draft.field)),
         };
         json(res, 201, result);

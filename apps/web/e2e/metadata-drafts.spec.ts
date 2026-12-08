@@ -96,6 +96,25 @@ test("a google play app never sends a localization", async ({ page }) => {
   });
 });
 
+test("a draft field with an error cannot be used in one click", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-gp/metadata");
+  await generateDrafts(page);
+
+  const use = page.getByRole("button", { name: "Use in draft: Title" });
+  await expect(use).toHaveAttribute("aria-disabled", "true");
+  await expect(use).toHaveAccessibleDescription(
+    'Google Play does not allow "free" here.',
+  );
+  await use.press("Enter");
+  await expect(use).toBeFocused();
+  await expect(page).not.toHaveURL(/mode=draft/);
+  await expect(
+    page.getByRole("button", { name: "Use in draft: Description" }),
+  ).not.toHaveAttribute("aria-disabled", "true");
+});
+
 test("a deep link to another app store language keeps it and hydrates cleanly", async ({
   page,
 }) => {

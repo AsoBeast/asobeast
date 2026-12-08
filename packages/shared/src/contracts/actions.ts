@@ -137,6 +137,21 @@ export interface ActionScope {
   keywordText: string | null;
 }
 
+export type PlacementBlock = string;
+
+export interface ActionPlacement {
+  field: MetadataField;
+  words: string;
+  needs: number;
+  free: number;
+  room: boolean;
+}
+
+export type KeywordHoldRule = Extract<
+  ActionRule,
+  'serp.hold_volatile' | 'rank.investigate_unexplained_drop'
+>;
+
 export interface KeywordAddUncoveredEvidence {
   rule: 'keyword.add_uncovered';
   opportunity: number;
@@ -150,6 +165,9 @@ export interface KeywordAddUncoveredEvidence {
   uncoveredFields: MetadataField[];
   keywordFieldCharsFree: number | null;
   scoreProvenance: ScoreProvenance | null;
+  placements?: ActionPlacement[];
+  blockedBy?: PlacementBlock[];
+  heldBy?: KeywordHoldRule;
 }
 
 export interface ActionSerpEntrant {
@@ -271,6 +289,9 @@ export interface KeywordPushToTop10Evidence {
   opportunity: number | null;
   coveredFields: MetadataField[];
   strongFields: MetadataField[];
+  placements?: ActionPlacement[];
+  blockedBy?: PlacementBlock[];
+  heldBy?: KeywordHoldRule;
 }
 
 export interface MetadataFixLintIssue {

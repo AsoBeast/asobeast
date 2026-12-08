@@ -18,6 +18,7 @@ import { clamp } from '../scoring/formulas';
 import { round1 } from './audit-engine';
 import { PageExtractFacts } from '../store-providers/page-extract-facts';
 import { RawAppFacts } from '../store-providers/raw-facts';
+import type { KeywordPlacements } from '../metadata/keyword-placements';
 import {
   AnalyzedMedia,
   CreativeInputs,
@@ -111,6 +112,7 @@ export interface AuditContext {
   extract: AuditExtract | null;
   featuring: FeaturingReads | null;
   keywords: AuditKeyword[];
+  placements: KeywordPlacements;
   visibility: AuditVisibility;
   comparison: KeywordComparison;
   competitors: AuditCompetitor[];

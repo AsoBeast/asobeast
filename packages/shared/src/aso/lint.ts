@@ -45,7 +45,7 @@ const PLAY_CALL_TO_ACTION_TERMS = [
   'update now',
   'get it now',
 ] as const;
-const PLAY_POLICY_TERMS = [
+export const PLAY_POLICY_TERMS = [
   ...PLAY_CLAIM_TERMS,
   ...PLAY_CALL_TO_ACTION_TERMS,
 ] as const;

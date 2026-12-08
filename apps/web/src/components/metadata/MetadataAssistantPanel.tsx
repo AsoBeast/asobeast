@@ -55,6 +55,8 @@ function DraftRow({
   onUse: ((draft: MetadataDraft) => void) | null;
 }) {
   const label = METADATA_FIELD_LABELS[draft.field];
+  const blocking = draft.issues.find((issue) => issue.severity === "error");
+  const blockingId = useId();
 
   async function copy() {
     if (await copyText(draft.value)) {
@@ -79,7 +81,11 @@ function DraftRow({
               variant="outline"
               size="sm"
               aria-label={`Use in draft: ${label}`}
-              onClick={() => onUse(draft)}
+              aria-disabled={blocking ? true : undefined}
+              aria-describedby={blocking ? blockingId : undefined}
+              onClick={() => {
+                if (!blocking) onUse(draft);
+              }}
             >
               <PencilLine aria-hidden />
               <span>Use in draft</span>
@@ -99,6 +105,11 @@ function DraftRow({
       <p className="text-body whitespace-pre-wrap wrap-anywhere">
         {draft.value}
       </p>
+      {blocking ? (
+        <span id={blockingId} className="sr-only">
+          {blocking.message}
+        </span>
+      ) : null}
       {draft.issues.length > 0 ? (
         <ul className="flex min-w-0 list-none flex-col gap-1 p-0">
           {draft.issues.map((issue, index) => (

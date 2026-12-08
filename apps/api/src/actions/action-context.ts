@@ -20,6 +20,7 @@ import { AUDIT_FACTOR_LABELS } from '../audit/rubric';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { KeywordsService } from '../keywords/keywords.service';
+import { KeywordPlacements } from '../metadata/keyword-placements';
 import { MetadataService } from '../metadata/metadata.service';
 import { SerpSnapshotDay } from '../rankings/serp-movers';
 import { serpVolatilities } from '../keywords/keyword-volatility';
@@ -100,6 +101,7 @@ export interface ActionReview {
 interface DerivedMetadata {
   coverage: KeywordCoverageRow[];
   fields: MetadataFieldAudit[];
+  placements: KeywordPlacements;
   markets: ActionMarketMetadata[];
 }
 
@@ -113,9 +115,11 @@ export interface ActionContextApp {
   keywordsByCountry: Map<string, TrackedKeywordItem[]>;
   coverage: KeywordCoverageRow[];
   metadataFields: MetadataFieldAudit[];
+  placements: KeywordPlacements;
   marketMetadata: ActionMarketMetadata[];
   heldLintFingerprints: ReadonlySet<string>;
   heldCappedFingerprints: ReadonlySet<string>;
+  declinedKeywordFingerprints: ReadonlySet<string>;
   audit: ActionAuditSnapshot | null;
   changeEvents: ActionChangeEvent[];
   visibilityByCountry: Map<string, ActionVisibilityPoint[]>;
@@ -284,9 +288,16 @@ export class ActionContextLoader {
     private readonly funnels: ActionFunnelReader,
   ) {}
 
-  async load(budget: DailyBudget, now: Date): Promise<ActionContext> {
+  async load(
+    budget: DailyBudget,
+    now: Date,
+    onlyAppIds?: readonly string[],
+  ): Promise<ActionContext> {
     const apps = await this.prisma.app.findMany({
-      where: { isCompetitor: false },
+      where: {
+        isCompetitor: false,
+        ...(onlyAppIds ? { id: { in: [...onlyAppIds] } } : {}),
+      },
       select: {
         id: true,
         name: true,
@@ -454,6 +465,7 @@ export class ActionContextLoader {
             homeKeywordIds: homeIds.get(app.id) ?? new Set(),
             heldLint: held.lint.get(app.id) ?? new Set(),
             heldCapped: held.capped.get(app.id) ?? new Set(),
+            declined: held.declined.get(app.id) ?? new Set(),
           },
           serpByKeyword,
           volatility,
@@ -472,11 +484,11 @@ export class ActionContextLoader {
         this.keywords.listTracked(app.id, undefined, undefined, {
           brandFacts: true,
         }),
-        this.metadata.audit(app.id, app.country),
+        this.metadata.auditForActions(app.id, app.country),
       ]);
       const markets = await auditMarkets(
         metadataMarkets(app.country, tracked),
-        (country) => this.metadata.audit(app.id, country),
+        (country) => this.metadata.auditForActions(app.id, country),
         (country, error) =>
           this.logger.debug(
             `no ${country} metadata for app ${app.id} in this action run: ${messageOf(error)}`,
@@ -487,6 +499,7 @@ export class ActionContextLoader {
         metadata: {
           coverage: home.coverage,
           fields: home.fields,
+          placements: home.placements,
           markets,
         },
       };
@@ -535,6 +548,7 @@ export class ActionContextLoader {
       homeKeywordIds: ReadonlySet<string>;
       heldLint: ReadonlySet<string>;
       heldCapped: ReadonlySet<string>;
+      declined: ReadonlySet<string>;
     },
     serpByKeyword: Map<
       string,
@@ -610,9 +624,11 @@ export class ActionContextLoader {
       keywordsByCountry,
       coverage: metadata.coverage,
       metadataFields: metadata.fields,
+      placements: metadata.placements,
       marketMetadata: metadata.markets,
       heldLintFingerprints: rows.heldLint,
       heldCappedFingerprints: rows.heldCapped,
+      declinedKeywordFingerprints: rows.declined,
       audit: toAuditSnapshot(rows.audit),
       changeEvents: rows.changes
         .filter((row) => isChangeField(row.field))

@@ -18,6 +18,32 @@ describe('summarizeActionEvidence', () => {
     ).toBe('position 12, 6/7 days in 11 to 20, covered only in keywordField');
   });
 
+  it('names the field the action chose for the keyword', () => {
+    const placement = { words: 'vpn', needs: 3, free: 40, room: true };
+
+    expect(
+      summarizeActionEvidence({
+        rule: 'keyword.add_uncovered',
+        opportunity: 52,
+        traffic: 40,
+        difficulty: 30,
+        volume: 55,
+        relevance: 70,
+        latestPosition: null,
+        indexedFields: ['title', 'shortDescription', 'description'],
+        uncoveredFields: ['title', 'shortDescription', 'description'],
+        keywordFieldCharsFree: null,
+        scoreProvenance: null,
+        placements: [
+          { field: 'description', ...placement },
+          { field: 'shortDescription', ...placement },
+        ],
+      }),
+    ).toBe(
+      'opportunity 52, volume 55, uncovered in title, shortDescription, description, add to the full description',
+    );
+  });
+
   it('summarizes a drop that followed no change of yours', () => {
     expect(
       summarizeActionEvidence({

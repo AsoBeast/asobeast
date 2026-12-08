@@ -1,0 +1,132 @@
+import type {
+  ActionEvidence,
+  ActionPlacement,
+  MetadataField,
+  PlacementBlock,
+} from '@asobeast/shared';
+import type { KeywordPlacement } from '../../metadata/keyword-placements';
+import { actionFingerprint } from '../action-fingerprint';
+import { scoreImpact } from '../action-impact';
+import type { DetectedAction } from '../action-rule';
+import {
+  MarketPlan,
+  planPlacements,
+  PlannedKeyword,
+  roomFirst,
+} from '../placement-plan';
+
+export const PLANNED_WORDS_BLOCK: PlacementBlock = 'repeats-planned-words';
+
+export type PlacementAdvice =
+  { placements: ActionPlacement[] } | { blockedBy: PlacementBlock[] };
+
+export const isClean = (placement: KeywordPlacement): boolean =>
+  placement.blockedBy.length === 0;
+
+export const inFields =
+  (fields: readonly MetadataField[]) =>
+  (placement: KeywordPlacement): boolean =>
+    fields.includes(placement.field);
+
+export const isBlocked = (
+  advice: PlacementAdvice,
+): advice is { blockedBy: PlacementBlock[] } => 'blockedBy' in advice;
+
+export const explainsWait = (evidence: ActionEvidence): boolean =>
+  'blockedBy' in evidence || 'heldBy' in evidence;
+
+const toActionPlacement = ({
+  field,
+  words,
+  needs,
+  free,
+  room,
+}: KeywordPlacement): ActionPlacement => ({ field, words, needs, free, room });
+
+export function adviceFrom(
+  considered: readonly KeywordPlacement[],
+  chosen: readonly KeywordPlacement[],
+): PlacementAdvice {
+  if (chosen.length === 0) {
+    return {
+      blockedBy: [
+        ...new Set(considered.flatMap((placement) => placement.blockedBy)),
+      ].sort(),
+    };
+  }
+  return { placements: roomFirst(chosen).map(toActionPlacement) };
+}
+
+const placementsOf = (
+  detection: DetectedAction,
+): readonly ActionPlacement[] | undefined =>
+  (detection.evidence as { placements?: ActionPlacement[] }).placements;
+
+function blockedByPlan(detection: DetectedAction): DetectedAction {
+  const evidence = Object.fromEntries(
+    Object.entries(detection.evidence).filter(([key]) => key !== 'placements'),
+  );
+  return {
+    ...detection,
+    withheld: true,
+    evidence: {
+      ...evidence,
+      blockedBy: [PLANNED_WORDS_BLOCK],
+    } as unknown as ActionEvidence,
+  };
+}
+
+interface PlannedDetections {
+  detections: DetectedAction[];
+  left: ReadonlyMap<string, MarketPlan>;
+}
+
+const plannedKeyword = (detection: DetectedAction): PlannedKeyword[] => {
+  const placements = placementsOf(detection);
+  return !detection.withheld && placements && detection.keywordId
+    ? [
+        {
+          keywordId: detection.keywordId,
+          impact: scoreImpact(detection.rule, detection.terms).impact,
+          placements,
+        },
+      ]
+    : [];
+};
+
+export function planDetections(
+  detections: readonly DetectedAction[],
+  startFor: (country: string) => MarketPlan,
+  declined: ReadonlySet<string>,
+): PlannedDetections {
+  const plannable = detections.filter(
+    (detection) => !declined.has(actionFingerprint(detection)),
+  );
+  const planned = new Map<string, ActionPlacement[]>();
+  const left = new Map<string, MarketPlan>();
+  for (const country of new Set(plannable.map((entry) => entry.country))) {
+    const plan = planPlacements(
+      plannable
+        .filter((detection) => detection.country === country)
+        .flatMap(plannedKeyword),
+      startFor(country),
+    );
+    plan.planned.forEach((placements, keywordId) =>
+      planned.set(keywordId, placements),
+    );
+    left.set(country, plan.left);
+  }
+  return {
+    detections: detections.map((detection) => {
+      const placements = planned.get(detection.keywordId ?? '');
+      if (!placements || detection.withheld) return detection;
+      return placements.length > 0
+        ? {
+            ...detection,
+            evidence: { ...detection.evidence, placements } as ActionEvidence,
+          }
+        : blockedByPlan(detection);
+    }),
+    left,
+  };
+}
