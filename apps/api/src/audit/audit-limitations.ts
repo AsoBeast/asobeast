@@ -6,7 +6,7 @@ const APP_STORE_LIMITATIONS: readonly AuditLimitation[] = [
     id: 'in-app-events',
     label: 'Past in-app events and their performance',
     detail:
-      'The page shows the events that are live or upcoming; events that have ended and how each event performed are App Store Connect only.',
+      'The page shows the events that are live or upcoming. With App Store Connect connected, the readiness panel also reads when the last event ended; how each event performed stays App Store Connect only.',
   },
   {
     id: 'accessibility-features',

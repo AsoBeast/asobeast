@@ -49,6 +49,10 @@ export const VISIBILITY_WINDOW_DAYS = 8;
 export const VISIBILITY_TREND_DAYS = 7;
 export const FEATURING_FRESH_DAYS = 3;
 
+const isFeaturingFresh = (readAt: Date | null): readAt is Date =>
+  readAt !== null &&
+  Date.now() - readAt.getTime() < FEATURING_FRESH_DAYS * DAY_MS;
+
 const iconCompetitors = (
   competitors: { id: string; iconUrl: string | null }[],
 ): CompetitorIcon[] =>
@@ -130,11 +134,7 @@ export class AuditContextLoader {
     const row = await this.prisma.featuringSync.findFirst({
       where: { appId: app.id },
     });
-    if (!row || row.readAt === null) {
-      return null;
-    }
-    const freshFor = FEATURING_FRESH_DAYS * DAY_MS;
-    if (Date.now() - row.readAt.getTime() >= freshFor) {
+    if (!row || !isFeaturingFresh(row.readAt)) {
       return null;
     }
     return {
@@ -148,6 +148,16 @@ export class AuditContextLoader {
       roleRefused: row.roleRefused,
       nominationsError: row.nominationsError,
       promoError: row.promoError,
+      events: isFeaturingFresh(row.eventsReadAt)
+        ? {
+            nextStart: row.eventsNextStart,
+            nextEnd: row.eventsNextEnd,
+            lastEnd: row.lastEventEnd,
+            inReview: row.eventsInReview,
+            drafts: row.eventsDraft,
+          }
+        : null,
+      eventsError: row.eventsError,
     };
   }
 

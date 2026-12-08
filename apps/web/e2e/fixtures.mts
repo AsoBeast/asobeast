@@ -6954,6 +6954,16 @@ export const APP_AUDIT: AppAuditResult = {
         },
       },
       {
+        id: "event-freshness",
+        label: "Event freshness",
+        status: "pass",
+        detail: "The next approved event starts in 9 days.",
+        link: {
+          href: "https://developer.apple.com/help/app-store-connect/offer-in-app-events/offer-in-app-events",
+          label: "Offer an in-app event",
+        },
+      },
+      {
         id: "nominations",
         label: "Nominations",
         status: "pass",

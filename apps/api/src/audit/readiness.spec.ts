@@ -8,7 +8,11 @@ import {
 } from '@asobeast/shared';
 import { AuditCheckId, AuditExtract, FeaturingReads } from './audit-scoring';
 import { buildReadiness } from './readiness';
-import { FEATURING_ROLE_NEEDED } from '../store-connect/asc-featuring-sync.service';
+import type { EventCalendar } from '../store-connect/app-event-calendar';
+import {
+  EVENTS_ROLE_NEEDED,
+  FEATURING_ROLE_NEEDED,
+} from '../store-connect/asc-featuring-sync.service';
 import { PageExtractFacts } from '../store-providers/page-extract-facts';
 
 const EXTRACT_AS_OF = '2026-11-14';
@@ -47,6 +51,19 @@ const readsWith = (
   roleRefused: false,
   nominationsError: null,
   promoError: null,
+  events: null,
+  eventsError: null,
+  ...overrides,
+});
+
+const calendarWith = (
+  overrides: Partial<EventCalendar> = {},
+): EventCalendar => ({
+  nextStart: null,
+  nextEnd: null,
+  lastEnd: null,
+  inReview: 0,
+  drafts: 0,
   ...overrides,
 });
 
@@ -138,6 +155,7 @@ describe('buildReadiness', () => {
     expect(readiness?.items.map((item) => item.status)).toEqual([
       'pass',
       'pass',
+      'unmeasurable',
       'unmeasurable',
       'unmeasurable',
       'pass',
@@ -427,6 +445,7 @@ describe('buildReadiness', () => {
     expect(readiness?.items.map((item) => item.id)).toEqual([
       'preview-video',
       'in-app-events',
+      'event-freshness',
       'nominations',
       'promotional-text',
       'rating',
@@ -803,5 +822,220 @@ describe('buildReadiness', () => {
       status: 'unmeasurable',
       detail: null,
     });
+  });
+});
+
+describe('event freshness', () => {
+  const OFFER_EVENTS_LINK = {
+    href: 'https://developer.apple.com/help/app-store-connect/offer-in-app-events/offer-in-app-events',
+    label: 'Offer an in-app event',
+  };
+
+  const freshnessOf = (featuring: FeaturingReads | null): ReadinessItem =>
+    itemOf(
+      buildReadiness({
+        store: Store.APP_STORE,
+        factors: [],
+        extract: extractWith(),
+        featuring,
+        now: NOW,
+      }),
+      'event-freshness',
+    );
+
+  const withCalendar = (overrides: Partial<EventCalendar> = {}) =>
+    freshnessOf(readsWith({ events: calendarWith(overrides) }));
+
+  it('answers not measured without console reads', () => {
+    expect(freshnessOf(null)).toEqual({
+      id: 'event-freshness',
+      label: 'Event freshness',
+      status: 'unmeasurable',
+      detail: null,
+      link: null,
+    });
+  });
+
+  it('names the refused role', () => {
+    expect(
+      freshnessOf(
+        readsWith({ events: calendarWith(), eventsError: EVENTS_ROLE_NEEDED }),
+      ),
+    ).toMatchObject({
+      status: 'unmeasurable',
+      detail: EVENTS_ROLE_NEEDED,
+      link: null,
+    });
+  });
+
+  it('answers not measured before the events were ever read', () => {
+    const readiness = buildReadiness({
+      store: Store.APP_STORE,
+      factors: [],
+      extract: extractWith(),
+      featuring: readsWith({
+        submittedNominations: 1,
+        publishEndDate: new Date('2026-12-19T00:00:00.000Z'),
+      }),
+      now: NOW,
+    });
+
+    expect(itemOf(readiness, 'event-freshness')).toMatchObject({
+      status: 'unmeasurable',
+      detail: null,
+    });
+    expect(itemOf(readiness, 'nominations').status).toBe('pass');
+  });
+
+  it('passes while an approved event runs', () => {
+    expect(
+      withCalendar({
+        nextStart: new Date('2026-11-10T00:00:00.000Z'),
+        nextEnd: new Date('2026-11-24T00:00:00.000Z'),
+      }),
+    ).toMatchObject({
+      status: 'pass',
+      detail: 'An approved event runs for 5 more days.',
+    });
+  });
+
+  it('says 1 more day on the last day', () => {
+    expect(
+      withCalendar({
+        nextStart: new Date('2026-11-10T00:00:00.000Z'),
+        nextEnd: new Date('2026-11-19T12:00:00.000Z'),
+      }).detail,
+    ).toBe('An approved event runs for 1 more day.');
+  });
+
+  it('passes when the next approved event starts within 30 days', () => {
+    expect(
+      withCalendar({
+        nextStart: new Date('2026-12-19T00:00:00.000Z'),
+        nextEnd: new Date('2026-12-29T00:00:00.000Z'),
+      }),
+    ).toMatchObject({
+      status: 'pass',
+      detail: 'The next approved event starts in 30 days.',
+    });
+  });
+
+  it('needs work when the next approved event starts later', () => {
+    expect(
+      withCalendar({
+        nextStart: new Date('2026-12-20T00:00:00.000Z'),
+        nextEnd: new Date('2026-12-29T00:00:00.000Z'),
+      }),
+    ).toMatchObject({
+      status: 'warn',
+      detail:
+        'The next approved event starts in 31 days, more than 30 days from now.',
+    });
+  });
+
+  it('reads an event that ended after the read as the last one', () => {
+    expect(
+      withCalendar({
+        nextStart: new Date('2026-11-01T00:00:00.000Z'),
+        nextEnd: new Date('2026-11-15T00:00:00.000Z'),
+        lastEnd: new Date('2026-10-20T00:00:00.000Z'),
+      }),
+    ).toMatchObject({
+      status: 'warn',
+      detail:
+        'The last event ended 4 days ago and no approved event is scheduled.',
+    });
+  });
+
+  it('needs work while an event is in review', () => {
+    expect(
+      withCalendar({
+        inReview: 2,
+        lastEnd: new Date('2026-08-01T00:00:00.000Z'),
+      }),
+    ).toMatchObject({
+      status: 'warn',
+      detail: '2 events are in review and no approved event is scheduled.',
+    });
+    expect(withCalendar({ inReview: 1 }).detail).toBe(
+      'An event is in review and no approved event is scheduled.',
+    );
+  });
+
+  it('needs work when no event ever ran', () => {
+    expect(withCalendar()).toMatchObject({
+      status: 'warn',
+      detail: 'No in-app event has run yet and none is scheduled.',
+    });
+  });
+
+  it('needs work when the last event ended within 30 days', () => {
+    expect(
+      withCalendar({ lastEnd: new Date('2026-10-20T00:00:00.000Z') }),
+    ).toMatchObject({
+      status: 'warn',
+      detail:
+        'The last event ended 30 days ago and no approved event is scheduled.',
+    });
+  });
+
+  it('fails a calendar that lapsed', () => {
+    expect(
+      withCalendar({ lastEnd: new Date('2026-10-19T00:00:00.000Z') }),
+    ).toMatchObject({
+      status: 'fail',
+      detail:
+        'The last event ended 31 days ago and no approved event is scheduled.',
+    });
+  });
+
+  it('says 1 day ago for an event that ended today', () => {
+    expect(
+      withCalendar({ lastEnd: new Date('2026-11-18T23:00:00.000Z') }).detail,
+    ).toBe(
+      'The last event ended 1 day ago and no approved event is scheduled.',
+    );
+  });
+
+  it('names drafts and rejected events', () => {
+    const lapsed = new Date('2026-10-01T00:00:00.000Z');
+
+    expect(withCalendar({ lastEnd: lapsed, drafts: 1 }).detail).toMatch(
+      / 1 draft or rejected event waits in App Store Connect\.$/,
+    );
+    expect(withCalendar({ lastEnd: lapsed, drafts: 3 }).detail).toMatch(
+      / 3 draft or rejected events wait in App Store Connect\.$/,
+    );
+  });
+
+  it('links to offering an event', () => {
+    expect(
+      withCalendar({
+        nextStart: new Date('2026-11-25T00:00:00.000Z'),
+        nextEnd: new Date('2026-12-05T00:00:00.000Z'),
+      }).link,
+    ).toEqual(OFFER_EVENTS_LINK);
+  });
+
+  it('sits after the in-app events row', () => {
+    const readiness = buildReadiness({
+      store: Store.APP_STORE,
+      factors: [],
+      extract: extractWith(),
+      featuring: readsWith({ events: calendarWith() }),
+      now: NOW,
+    });
+
+    expect(readiness?.items.map((item) => item.id)).toEqual([
+      'preview-video',
+      'in-app-events',
+      'event-freshness',
+      'nominations',
+      'promotional-text',
+      'rating',
+      'update-recency',
+      'localizations',
+      'screenshots',
+    ]);
   });
 });

@@ -64,6 +64,13 @@ const featuringRowOf = (
   nominationsError: null,
   promoError: null,
   readAt: new Date(Date.now() - 60 * 60 * 1000),
+  eventsNextStart: new Date('2026-11-28T00:00:00.000Z'),
+  eventsNextEnd: new Date('2026-12-09T00:00:00.000Z'),
+  lastEventEnd: new Date('2026-10-31T00:00:00.000Z'),
+  eventsInReview: 1,
+  eventsDraft: 2,
+  eventsError: null,
+  eventsReadAt: new Date(Date.now() - 60 * 60 * 1000),
   ...overrides,
 });
 
@@ -379,7 +386,50 @@ describe('AuditContextLoader featuring reads', () => {
       roleRefused: false,
       nominationsError: null,
       promoError: null,
+      events: {
+        nextStart: new Date('2026-11-28T00:00:00.000Z'),
+        nextEnd: new Date('2026-12-09T00:00:00.000Z'),
+        lastEnd: new Date('2026-10-31T00:00:00.000Z'),
+        inReview: 1,
+        drafts: 2,
+      },
+      eventsError: null,
     });
+  });
+
+  it('answers no event calendar before the events were ever read', async () => {
+    const { loader } = buildLoader({
+      featuringRow: featuringRowOf({ eventsReadAt: null }),
+    });
+    const context = await loader.load('app-1');
+
+    expect(context.featuring).toMatchObject({
+      submittedNominations: 1,
+      events: null,
+    });
+  });
+
+  it('answers no event calendar once the events read grew older than three days', async () => {
+    const { loader } = buildLoader({
+      featuringRow: featuringRowOf({
+        eventsReadAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
+      }),
+    });
+    const context = await loader.load('app-1');
+
+    expect(context.featuring).toMatchObject({
+      submittedNominations: 1,
+      events: null,
+    });
+  });
+
+  it('passes the events error with a fresh row', async () => {
+    const { loader } = buildLoader({
+      featuringRow: featuringRowOf({ eventsError: 'x' }),
+    });
+    const context = await loader.load('app-1');
+
+    expect(context.featuring?.eventsError).toBe('x');
   });
 
   it('answers no featuring reads when the connection was rejected', async () => {
