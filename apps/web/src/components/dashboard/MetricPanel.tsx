@@ -10,9 +10,12 @@ import type {
   PortfolioHistoryScope,
 } from "@asobeast/shared";
 import { activeDays, activityRows } from "@/components/actions/activity-chart";
+import { NoDailyRunNote } from "@/components/charts/daily-runs";
 import { ACTION_COLORS, MOVEMENT_COLORS } from "@/components/charts/theme";
+import { useMissedDays } from "@/components/charts/use-missed-days";
 import { Button } from "@/components/ui/button";
 import { storeLabel } from "@/lib/format";
+import { presetToRange } from "@/lib/ranges";
 import {
   actionActivityOptions,
   portfolioHistoryOptions,
@@ -187,15 +190,19 @@ function HistoryPanel({
   );
   const { data: portfolio } = useSuspenseQuery(portfolioOptions);
   const { data: run } = useSuspenseQuery(runStatusOptions);
+  const missed = useMissedDays(presetToRange(`${days}d`));
   const noted = (shown: NotedMetric): DayNoter =>
     function notesOf(date) {
       return (
-        <DayNotes
-          history={history}
-          apps={portfolio.apps}
-          metric={shown}
-          date={date}
-        />
+        <>
+          <DayNotes
+            history={history}
+            apps={portfolio.apps}
+            metric={shown}
+            date={date}
+          />
+          <NoDailyRunNote day={date} missed={missed} />
+        </>
       );
     };
   const named = useScopeName(scope);
