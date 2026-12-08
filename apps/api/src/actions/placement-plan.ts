@@ -123,7 +123,8 @@ function withoutPlannedWords(
   if (placement.field !== LIST_FIELD || fresh.every(isStopword)) return null;
   const words = fresh.join(',');
   const separator = joinsText(placement) ? SEPARATOR_CHARS : 0;
-  return { ...placement, words, needs: countChars(words) + separator };
+  const needs = countChars(words) + separator;
+  return { ...placement, words, needs, room: needs <= plan.freeFor(placement) };
 }
 
 function fitted(placement: ActionPlacement, plan: FieldPlan): ActionPlacement {

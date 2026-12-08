@@ -137,6 +137,26 @@ describe('planPlacements', () => {
     ]);
   });
 
+  it('reserves a trimmed keyword field addition that fits once trimmed', () => {
+    const { planned: plan } = planPlacements(
+      [
+        planned('kw_a', 80, [worded('subtitle', 'budget planner', 14, 30)]),
+        planned('kw_b', 60, [
+          {
+            ...worded('keywordField', 'budget,tracker', 15, 8),
+            room: false,
+          },
+        ]),
+      ],
+      start([
+        ['subtitle', 30],
+        ['keywordField', 8],
+      ]),
+    );
+
+    expect(plan.get('kw_b')).toEqual([worded('keywordField', 'tracker', 8, 8)]);
+  });
+
   it('carries the words an earlier plan added', () => {
     const { planned: plan } = planPlacements(
       [planned('kw_a', 80, [worded('title', 'pet care', 9, 26)])],
