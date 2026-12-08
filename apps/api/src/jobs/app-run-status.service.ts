@@ -2,7 +2,6 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Store } from '@prisma/client';
 import { appRunTotals, type AppRunStatus } from '@asobeast/shared';
-import { startOfUtcDay } from '../analytics/analytics.support';
 import { EVERY_LISTING, listingMarket } from '../apps/listing';
 import { CollectionEligibility } from '../auth/collection-eligibility.service';
 import { CategoryRanksService } from '../category-ranks/category-ranks.service';
@@ -10,6 +9,7 @@ import { rankedChartKey } from '../category-ranks/ranked-charts';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { appRunStages, type StageCount } from './app-run-stages';
+import { captureWindowStart } from './capture-window';
 import { appFamilyMarketListings } from './daily-targets.service';
 import { previousDailyRun } from './daily-schedule';
 import { utcDateKey } from './jobs.types';
@@ -86,9 +86,7 @@ export class AppRunStatusService {
     const trigger =
       previousDailyRun(this.config.get('CRON_DAILY', { infer: true }), now) ??
       new Date(now.getTime() - DAY_MS);
-    const since = new Date(
-      Math.min(trigger.getTime(), startOfUtcDay(now).getTime()),
-    );
+    const since = captureWindowStart(trigger, now);
     const [listings, keywords, categories, eligible] = await Promise.all([
       this.listings(app, since),
       this.keywords(app, since),
