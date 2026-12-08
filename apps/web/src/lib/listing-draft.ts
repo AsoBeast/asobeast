@@ -166,6 +166,50 @@ export function writeListingDraftField(
   );
 }
 
+export interface DraftAddition {
+  field: ListingDraftField;
+  words: string;
+}
+
+export function draftAdditionOf(
+  store: Store,
+  field: string | null,
+  words: string | null,
+): DraftAddition | null {
+  const added = words?.trim() ?? "";
+  if (field === null || added === "" || !isListingDraftField(field)) {
+    return null;
+  }
+  return draftFieldsOf(store).includes(field) ? { field, words: added } : null;
+}
+
+const separatorOf = (field: ListingDraftField): string =>
+  field === "keywordField" ? "," : " ";
+
+export const appendedDraftText = (
+  field: ListingDraftField,
+  current: string,
+  words: string,
+): string =>
+  current.length === 0 ? words : `${current}${separatorOf(field)}${words}`;
+
+export function appendListingDraftField(
+  appId: string,
+  scope: string,
+  { field, words }: DraftAddition,
+  live: ListingDraftValues,
+): void {
+  const stored = parseListingDraft(
+    readStoredPreference(listingDraftKey(appId, scope)),
+  );
+  writeListingDraftField(
+    appId,
+    scope,
+    field,
+    appendedDraftText(field, stored?.[field] ?? live[field] ?? "", words),
+  );
+}
+
 export const draftValues = (
   stored: ListingDraftValues | null,
   live: ListingDraftValues,

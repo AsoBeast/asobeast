@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CoveragePreviewKeyword } from "@asobeast/shared";
 import {
   adoptHomeDraft,
+  appendListingDraftField,
+  appendedDraftText,
   changedFields,
   consoleCopy,
+  draftAdditionOf,
   draftFieldsOf,
   draftRequest,
   draftScopeOf,
@@ -565,5 +568,95 @@ describe("draftView", () => {
 
   it("opens nothing for a localization no market captures", () => {
     expect(draftView({ country: "us" }, "es-MX", markets)).toBeNull();
+  });
+});
+
+describe("draftAdditionOf", () => {
+  it("takes a field the store has and its words", () => {
+    expect(
+      draftAdditionOf("GOOGLE_PLAY", "description", "photo editor"),
+    ).toEqual({ field: "description", words: "photo editor" });
+  });
+
+  it("ignores a field the store does not have", () => {
+    expect(
+      draftAdditionOf("GOOGLE_PLAY", "subtitle", "photo editor"),
+    ).toBeNull();
+  });
+
+  it("ignores an unknown field", () => {
+    expect(draftAdditionOf("APP_STORE", "summary", "photo editor")).toBeNull();
+  });
+
+  it("ignores empty words", () => {
+    expect(draftAdditionOf("APP_STORE", "subtitle", "  ")).toBeNull();
+    expect(draftAdditionOf("APP_STORE", "subtitle", null)).toBeNull();
+  });
+});
+
+describe("appendedDraftText", () => {
+  it("adds words after a space", () => {
+    expect(appendedDraftText("subtitle", "Map Quiz", "game")).toBe(
+      "Map Quiz game",
+    );
+  });
+
+  it("adds a keyword field phrase after a comma", () => {
+    expect(appendedDraftText("keywordField", "atlas,travel", "game")).toBe(
+      "atlas,travel,game",
+    );
+  });
+
+  it("starts an empty field with the words alone", () => {
+    expect(appendedDraftText("keywordField", "", "game")).toBe("game");
+  });
+});
+
+describe("appendListingDraftField", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubStorage(initial: Record<string, string>) {
+    const store = new Map(Object.entries(initial));
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => store.set(key, value),
+      },
+    });
+    return store;
+  }
+
+  it("appends to the stored draft of the field", () => {
+    const store = stubStorage({
+      "asobeast.listingDraft.app-1.en-US": '{"v":1,"subtitle":"Map Quiz"}',
+    });
+
+    appendListingDraftField(
+      "app-1",
+      "en-US",
+      { field: "subtitle", words: "game" },
+      { subtitle: "Live subtitle" },
+    );
+
+    expect(
+      parseListingDraft(store.get("asobeast.listingDraft.app-1.en-US") ?? null),
+    ).toEqual({ subtitle: "Map Quiz game" });
+  });
+
+  it("appends to the live text when the field has no draft", () => {
+    const store = stubStorage({});
+
+    appendListingDraftField(
+      "app-1",
+      "us",
+      { field: "description", words: "photo editor" },
+      { description: "Edit every picture." },
+    );
+
+    expect(
+      parseListingDraft(store.get("asobeast.listingDraft.app-1.us") ?? null),
+    ).toEqual({ description: "Edit every picture. photo editor" });
   });
 });

@@ -37,6 +37,7 @@ import {
   type DraftKeywordField,
 } from "./use-draft-keyword-field";
 import { useCoveragePreview, useTargetedRequest } from "./use-coverage-preview";
+import { useDraftAddition } from "./use-draft-addition";
 import { useListingDraft } from "./use-listing-draft";
 
 const DRAFT_RAIL =
@@ -84,6 +85,7 @@ export function ListingDraftEditor({
     [store, market, localization, country, defaultLocalization],
   );
   const live = useMemo(() => liveDraftValues(audit), [audit]);
+  useDraftAddition(id, scopeKey(scope), store, live);
   const draft = useListingDraft(id, scopeKey(scope), live);
   const field = useDraftKeywordField(id, scope);
   const values = useMemo(

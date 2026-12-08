@@ -301,6 +301,33 @@ test("names the field a draft breaks as an action it opens", async ({
   ).toContainText("Fix the title");
 });
 
+test("appends the words a link names to its field once", async ({ page }) => {
+  await page.goto(
+    "/apps/app-1/metadata?mode=draft&draftField=subtitle&draftAdd=habit%20tracker",
+  );
+
+  await expect(field(page, "Subtitle")).toHaveValue(
+    "Pomodoro sessions that stick habit tracker",
+  );
+  await expect(page).not.toHaveURL(/draftAdd/);
+
+  await page.reload();
+  await expect(field(page, "Subtitle")).toHaveValue(
+    "Pomodoro sessions that stick habit tracker",
+  );
+});
+
+test("ignores a drafted field the store does not have", async ({ page }) => {
+  await page.goto(
+    "/apps/app-1/metadata?mode=draft&draftField=shortDescription&draftAdd=habit",
+  );
+
+  await expect(page).not.toHaveURL(/draftAdd/);
+  await expect(field(page, "Subtitle")).toHaveValue(
+    "Pomodoro sessions that stick",
+  );
+});
+
 test("says how many tracked keywords the draft covers against the live listing", async ({
   page,
 }) => {

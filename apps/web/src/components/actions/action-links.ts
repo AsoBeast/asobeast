@@ -1,11 +1,14 @@
 import type { ActionItem } from "@asobeast/shared";
 
+const metadataHref = (appId: string, country: string): string =>
+  `/apps/${appId}/metadata?market=${country}`;
+
 export function actionHref(item: ActionItem): string {
   const { appId, keywordId, country } = item.scope;
   switch (item.rule) {
     case "keyword.add_uncovered":
     case "keyword.push_to_top10":
-      return `/apps/${appId}/metadata?market=${country}${keywordId ? `&keyword=${keywordId}` : ""}`;
+      return `${metadataHref(appId, country)}${keywordId ? `&keyword=${keywordId}` : ""}`;
     case "keyword.defend":
       return `/apps/${appId}/keywords?country=${country}${keywordId ? `&serp=${keywordId}` : ""}`;
     case "keyword.prune":
@@ -15,7 +18,7 @@ export function actionHref(item: ActionItem): string {
     case "serp.hold_volatile":
       return `/apps/${appId}/keywords?country=${country}&sort=volatility`;
     case "metadata.fix_lint":
-      return `/apps/${appId}/metadata?market=${country}`;
+      return metadataHref(appId, country);
     case "competitor.investigate_overtake":
       return `/apps/${appId}/competitors`;
     case "reviews.investigate_rating_decline":
@@ -38,6 +41,25 @@ export function actionHref(item: ActionItem): string {
       return never;
     }
   }
+}
+
+export function workbenchDraftLink(item: ActionItem): string | null {
+  const evidence = item.evidence;
+  if (
+    evidence?.rule !== "keyword.add_uncovered" &&
+    evidence?.rule !== "keyword.push_to_top10"
+  ) {
+    return null;
+  }
+  if (evidence.heldBy) return null;
+  const placement = evidence.placements?.find((candidate) => candidate.room);
+  if (!placement) return null;
+  const draft = new URLSearchParams({
+    mode: "draft",
+    draftField: placement.field,
+    draftAdd: placement.words,
+  });
+  return `${metadataHref(item.scope.appId, item.scope.country)}&${draft.toString()}`;
 }
 
 export const actionDetailHref = (appId: string, actionId: string): string =>
