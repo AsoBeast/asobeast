@@ -9,7 +9,10 @@ import { DailyBudgetService } from '../jobs/daily-budget.service';
 import { CoveragePreviewService } from '../metadata/coverage-preview.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActionPreview, PreviewedAction } from './action-preview';
-import { ActionPreviewService } from './action-preview.service';
+import {
+  ActionPreviewService,
+  ActionPreviewUnavailableError,
+} from './action-preview.service';
 import { DraftActionsService } from './draft-actions.service';
 import { dailyBudget } from './rules/rule-context.fixture';
 
@@ -258,5 +261,17 @@ describe('DraftActionsService', () => {
     expect(result).toEqual(coverage);
     expect('actions' in result).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs an app the preview cannot load at debug, not as a fault', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const debug = jest.spyOn(Logger.prototype, 'debug').mockImplementation();
+    const { service } = build(new ActionPreviewUnavailableError('app_1'));
+
+    const result = await service.preview('app_1', { title: 'Snap Studio' });
+
+    expect(result).toEqual(coverage);
+    expect(warn).not.toHaveBeenCalled();
+    expect(debug).toHaveBeenCalledTimes(1);
   });
 });
