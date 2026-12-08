@@ -122,10 +122,10 @@ describe('parseDraftFile', () => {
     );
   });
 
-  it('refuses a file that is not JSON with the usage text', () => {
-    expect(() => parseDraftFile('{"title":')).toThrow(
-      new DryRunUsageError('the draft file is not JSON'),
-    );
+  it('refuses a file that is not JSON with the parser problem and the usage text', () => {
+    const parse = () => parseDraftFile('{"title":');
+    expect(parse).toThrow(DryRunUsageError);
+    expect(parse).toThrow(/^the draft file is not JSON: .+\nusage: /);
   });
 
   it('refuses a file that is not one object', () => {

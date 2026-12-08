@@ -93,8 +93,10 @@ const isDraftKey = (key: string): key is keyof ListingDraftTexts =>
 function draftJson(json: string): unknown {
   try {
     return JSON.parse(json);
-  } catch {
-    throw new DryRunUsageError('the draft file is not JSON');
+  } catch (error) {
+    throw new DryRunUsageError(
+      `the draft file is not JSON: ${(error as SyntaxError).message}`,
+    );
   }
 }
 
