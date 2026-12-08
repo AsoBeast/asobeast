@@ -11,10 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ActionContext, ActionContextLoader } from './action-context';
 import { ActionEventInput, ActionEventRecorder } from './action-events';
 import { lockActions } from './action-locks';
-import { actionFingerprint } from './action-fingerprint';
-import { scoreImpact } from './action-impact';
 import { ExistingAction } from './action-lifecycle';
-import { ACTION_DETECTORS, DetectedAction } from './action-rule';
 import {
   ActionWrite,
   ExistingRow,
@@ -25,6 +22,7 @@ import {
   ScoredDetection,
 } from './action-writes';
 import { priorityOf } from './actions.mapper';
+import { runDetectors, scoreDetection } from './detections';
 
 export interface OpenedAction {
   id: string;
@@ -95,8 +93,12 @@ export class ActionsGenerator {
     const started = Date.now();
     const context = await this.loader.load(budget, now);
 
-    const { detections, evaluated } = this.runDetectors(context, now);
-    const scored = detections.map((detection) => this.score(detection));
+    const { detections, evaluated } = runDetectors(
+      context,
+      now,
+      (rule, error) => this.logger.error(`actions rule ${rule} failed`, error),
+    );
+    const scored = detections.map(scoreDetection);
     const existing = await this.loadExisting(context.workspaceId);
 
     const result = await this.reconcile(
@@ -121,41 +123,6 @@ export class ActionsGenerator {
       })}`,
     );
     return result;
-  }
-
-  private runDetectors(
-    context: ActionContext,
-    now: Date,
-  ): { detections: DetectedAction[]; evaluated: Set<ActionRule> } {
-    const detections: DetectedAction[] = [];
-    const evaluated = new Set<ActionRule>();
-
-    for (const detector of ACTION_DETECTORS) {
-      try {
-        detections.push(...detector.detect(context, now));
-        evaluated.add(detector.rule);
-      } catch (error) {
-        this.logger.error(`actions rule ${detector.rule} failed`, error);
-      }
-    }
-    return { detections, evaluated };
-  }
-
-  private score(detection: DetectedAction): ScoredDetection {
-    const { impact, priority } = scoreImpact(detection.rule, detection.terms);
-    return {
-      ...detection,
-      impact,
-      priority,
-      fingerprint: actionFingerprint({
-        rule: detection.rule,
-        appId: detection.appId,
-        store: detection.store,
-        country: detection.country,
-        keywordId: detection.keywordId,
-        discriminator: detection.discriminator,
-      }),
-    };
   }
 
   private async loadExisting(
