@@ -68,6 +68,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "Price changes now appear separately from new versions on the activity timeline.",
       },
       {
+        kind: "improved",
+        title: "The audit says when your in-app events go stale",
+        text: "When App Store Connect is connected, the featuring readiness panel has an Event freshness row. It passes while an approved in-app event is running or the next one starts within 30 days, and otherwise says how long ago your last event ended or that one is still in review. Drafts and rejected events are named too, and a key that cannot read your events gets a clear note instead of a guess.",
+      },
+      {
         kind: "fixed",
         title: "A restart no longer skips the day's rank checks",
         text: "When your server was off or restarting at the time the daily checks are due, AsoBeast now runs them as soon as it is back the same day, and never twice in one day. Schedules lost with the job queue's data come back by themselves within minutes. A day the server was off from start to end still has no checks, because a past search result cannot be read again.",
