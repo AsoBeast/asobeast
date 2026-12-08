@@ -27,6 +27,30 @@ describe('judgeFields', () => {
     ]);
   });
 
+  it('marks a field it could not read in any listing as unread', () => {
+    const unread = [english[0], { ...english[1], value: '', unread: true }];
+    const unreadPolish = {
+      ...polish,
+      surfaces: [
+        polish.surfaces[0],
+        { ...polish.surfaces[1], value: '', unread: true },
+      ],
+    };
+
+    expect(judgeFields('world geography', unread, [polish])).toEqual([
+      { field: 'title', covered: false },
+      { field: 'subtitle', covered: false, unread: true },
+    ]);
+    expect(judgeFields('world geography', english, [unreadPolish])).toEqual([
+      { field: 'title', covered: false },
+      { field: 'subtitle', covered: true },
+    ]);
+    expect(judgeFields('mapa', english, [unreadPolish])).toEqual([
+      { field: 'title', covered: false },
+      { field: 'subtitle', covered: false, unread: true },
+    ]);
+  });
+
   it('prefers the default listing and adds no localization key', () => {
     expect(judgeFields('map quiz', english, [polish])).toEqual([
       { field: 'title', covered: true },

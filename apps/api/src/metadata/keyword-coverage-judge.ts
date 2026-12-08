@@ -6,12 +6,7 @@ import {
   JudgingSurfaces,
   judgingSurfaces,
 } from './listing-surfaces';
-import {
-  judgeFields,
-  LocalizedSurfaces,
-  Surface,
-  wordsSplit,
-} from './localized-coverage';
+import { judgeFields, wordsSplit } from './localized-coverage';
 
 export interface CoverageSources {
   listings: ReadonlyMap<string, ListingTexts>;
@@ -58,14 +53,6 @@ export function keywordSurfaces(
   };
 }
 
-const readsUnknownText = (
-  surfaces: readonly Surface[],
-  localized: readonly LocalizedSurfaces[],
-): boolean =>
-  [surfaces, ...localized.map((listing) => listing.surfaces)].some((group) =>
-    group.some((surface) => surface.unread === true),
-  );
-
 export function judgeKeywordCoverage(
   app: JudgedApp,
   keyword: { text: string; country: string },
@@ -85,7 +72,8 @@ export function judgeKeywordCoverage(
   return {
     fields,
     listingCountry,
-    uncovered: missing && !split && !readsUnknownText(surfaces, localized),
+    uncovered:
+      missing && !split && fields.every((field) => field.unread !== true),
     wordsSplit: split,
   };
 }

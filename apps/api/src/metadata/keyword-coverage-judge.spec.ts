@@ -189,6 +189,7 @@ describe('judgeKeywordCoverage', () => {
     expect(coverage.fields).toContainEqual({
       field: 'subtitle',
       covered: false,
+      unread: true,
     });
     expect(coverage.uncovered).toBe(false);
   });
