@@ -1,0 +1,103 @@
+import type {
+  ActionPlacement,
+  KeywordHoldRule,
+  MetadataField,
+  PlacementBlock,
+} from "@asobeast/shared";
+import { formatList, pluralize } from "@/lib/format";
+import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
+
+const named = (field: MetadataField): string =>
+  METADATA_FIELD_LABELS[field].toLowerCase();
+
+export const FIELD_NAME: Record<MetadataField, string> = {
+  title: named("title"),
+  subtitle: named("subtitle"),
+  keywordField: named("keywordField"),
+  description: "full description",
+  promotionalText: named("promotionalText"),
+  whatsNew: named("whatsNew"),
+  shortDescription: named("shortDescription"),
+};
+
+const LISTING_CHECK = "a listing check";
+const PLANNED_WORDS = "repeats-planned-words";
+
+const BLOCK_REASON: Record<string, string> = {
+  "policy-term": "a store policy term",
+  "repeats-title-word": "words already in your title",
+  "repeats-subtitle-word": "words already in your subtitle",
+  "contains-generic-word": "a word the App Store ignores",
+  "contains-own-brand": "your own brand",
+  "contains-competitor-brand": "a competitor's brand",
+  "too-long": "too long for the field",
+  "not-covered": "the store would not match the phrase there",
+  "keyword-stuffing": "a repeated word",
+};
+
+const quoted = (text: string): string => `"${text}"`;
+
+const wordsOf = (text: string): string[] =>
+  text
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .filter((word) => word.length > 0);
+
+function alreadyListed(keyword: string, words: readonly string[]): string {
+  const present = wordsOf(keyword).filter((word) => !words.includes(word));
+  if (present.length === 0) return "";
+  const verb = present.length === 1 ? "is" : "are";
+  return ` (${formatList(present.map(quoted))} ${verb} already in your listing)`;
+}
+
+export function addsEveryWord(
+  keyword: string,
+  placement: ActionPlacement,
+): boolean {
+  const words = wordsOf(placement.words);
+  return wordsOf(keyword).every((word) => words.includes(word));
+}
+
+export function placementStep(
+  keyword: string,
+  placements: readonly ActionPlacement[],
+): string {
+  const words = wordsOf(placements[0]?.words ?? keyword);
+  const fields = placements
+    .map((placement) => `the ${FIELD_NAME[placement.field]}`)
+    .join(", or to ");
+  return `Add ${quoted(words.join(" "))} to ${fields}${alreadyListed(keyword, words)}`;
+}
+
+export function roomNote(placement: ActionPlacement): string | null {
+  if (placement.room) return null;
+  const verb = placement.free === 1 ? "is" : "are";
+  return `It needs ${pluralize(placement.needs, "character")} and ${placement.free} ${verb} free: replace weaker words`;
+}
+
+export function blockedStep(
+  keyword: string,
+  reasons: readonly PlacementBlock[],
+): string {
+  if (
+    reasons.length > 0 &&
+    reasons.every((reason) => reason === PLANNED_WORDS)
+  ) {
+    return `Make the other keyword changes first: ${quoted(keyword)} shares words with them, so AsoBeast places it once they are live`;
+  }
+  const phrases = [
+    ...new Set(reasons.map((reason) => BLOCK_REASON[reason] ?? LISTING_CHECK)),
+  ];
+  const why = phrases.length > 0 ? ` (${formatList(phrases)})` : "";
+  return `No field takes ${quoted(keyword)} cleanly${why}; keep tracking it as it is or pause it`;
+}
+
+const HOLD_WAIT: Record<KeywordHoldRule, (keyword: string) => string> = {
+  "serp.hold_volatile": (keyword) => `the rankings for ${keyword} settle`,
+  "rank.investigate_unexplained_drop": (keyword) =>
+    `the drop in ${keyword} is explained`,
+};
+
+export function heldStep(keyword: string, heldBy: KeywordHoldRule): string {
+  return `Wait until ${HOLD_WAIT[heldBy](quoted(keyword))} before changing your listing`;
+}

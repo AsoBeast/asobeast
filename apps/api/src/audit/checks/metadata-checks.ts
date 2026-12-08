@@ -4,6 +4,7 @@ import {
   KEYWORD_FIELD_CHAR_LIMIT,
   LintIssue,
   LintSeverity,
+  MetadataField,
   tokenize,
   lintDescription,
   lintKeywordField,
@@ -214,6 +215,23 @@ export const titleChecks = (context: AuditContext): RubricCheck[] => {
   ];
 };
 
+const cleanWordsIn =
+  (context: AuditContext, field: MetadataField) =>
+  (keyword: AuditKeyword): string[] => {
+    const placement = context.placements
+      .get(keyword.id)
+      ?.find((candidate) => candidate.field === field);
+    return placement && placement.room && placement.blockedBy.length === 0
+      ? [placement.words]
+      : [];
+  };
+
+const adviceTarget = (
+  context: AuditContext,
+  field: MetadataField,
+  missing: readonly AuditKeyword[],
+): string | null => missing.flatMap(cleanWordsIn(context, field))[0] ?? null;
+
 export const SUBTITLE_COVERAGE_SAMPLE = 5;
 
 export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
@@ -229,7 +247,7 @@ export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
   const missing = outsideTitle.filter(
     (keyword) => !coversPhrase(subtitle, keyword.text),
   );
-  const target = missing[0]?.text ?? null;
+  const target = adviceTarget(context, 'subtitle', missing);
   const repetition = lintSubtitle(subtitle, lintContext(context)).filter(
     (issue) => issue.rule === 'repeats-title-word',
   );
@@ -260,10 +278,12 @@ export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
                 : quoteList(covered.map((keyword) => keyword.text))
             } of your priority keywords; add \u201c${target}\u201d.`,
           }
-        : {
-            title: 'Cover more priority keywords in your subtitle',
-            fix: 'Only one priority keyword sits outside your title. Score more keywords so the subtitle can carry two.',
-          },
+        : missing.length > 0
+          ? null
+          : {
+              title: 'Cover more priority keywords in your subtitle',
+              fix: 'Only one priority keyword sits outside your title. Score more keywords so the subtitle can carry two.',
+            },
     }),
     check({
       id: 'subtitle-length',
@@ -637,7 +657,7 @@ export const shortDescriptionChecks = (
     (keyword) => !coversPhrase(summary, keyword.text),
   );
   const covered = priority.length - missing.length;
-  const target = missing[0]?.text ?? priority[0]?.text ?? null;
+  const target = adviceTarget(context, 'shortDescription', missing);
   const issues = lintShortDescription(summary, lintContext(context));
   const repetition = issues.filter(
     (issue) => issue.rule === 'repeats-title-word',

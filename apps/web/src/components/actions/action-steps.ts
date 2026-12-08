@@ -2,11 +2,23 @@ import { ACTION_RULE_TITLES } from "@asobeast/shared";
 import type {
   ActionEvidence,
   ActionItem,
+  ActionPlacement,
   ActionRule,
+  KeywordAddUncoveredEvidence,
+  KeywordHoldRule,
+  KeywordPushToTop10Evidence,
+  PlacementBlock,
   Store,
 } from "@asobeast/shared";
 import { formatCountry, formatDate } from "@/lib/format";
 import { changedFields } from "./action-headline";
+import {
+  addsEveryWord,
+  blockedStep,
+  heldStep,
+  placementStep,
+  roomNote,
+} from "./placement-copy";
 
 export const CONFIRMATION_STEP =
   "AsoBeast confirms the fix when this recommendation stops firing";
@@ -35,7 +47,47 @@ const STRONG_FIELDS: Record<Store, string> = {
   GOOGLE_PLAY: "title and short description",
 };
 
-function addKeywordSteps(
+interface KeywordAdvice {
+  placements?: ActionPlacement[];
+  blockedBy?: PlacementBlock[];
+  heldBy?: KeywordHoldRule;
+}
+
+const PUBLISH_STEP: Record<Store, string> = {
+  APP_STORE: "Ship the change with your next release",
+  GOOGLE_PLAY: "Publish the listing change in Play Console",
+};
+
+const TOGETHER_STEP = "Keep the words together and in this order";
+
+const isAdvised = (advice: KeywordAdvice): boolean =>
+  advice.placements !== undefined ||
+  advice.blockedBy !== undefined ||
+  advice.heldBy !== undefined;
+
+function placementLines(
+  keywordText: string,
+  placements: readonly ActionPlacement[],
+): string[] {
+  const fitting = placements.filter((placement) => placement.room);
+  const offered = fitting.length > 0 ? fitting : placements;
+  const note = roomNote(offered[0]);
+  return [placementStep(keywordText, offered), ...(note ? [note] : [])];
+}
+
+function advisedSteps(
+  keywordText: string,
+  advice: KeywordAdvice,
+  stepsFor: (placements: readonly ActionPlacement[]) => string[],
+): string[] {
+  if (advice.heldBy) return [heldStep(keywordText, advice.heldBy)];
+  const placements = advice.placements ?? [];
+  return placements.length > 0
+    ? stepsFor(placements)
+    : [blockedStep(keywordText, advice.blockedBy ?? [])];
+}
+
+function legacyAddKeywordSteps(
   keyword: string,
   store: Store,
   charsFree: number | null,
@@ -59,18 +111,56 @@ function addKeywordSteps(
   ];
 }
 
-function pushSteps(keyword: string, store: Store): string[] {
+function addKeywordSteps(
+  keyword: string,
+  keywordText: string | null,
+  store: Store,
+  evidence: KeywordAddUncoveredEvidence,
+): string[] {
+  if (keywordText === null || !isAdvised(evidence)) {
+    return legacyAddKeywordSteps(
+      keyword,
+      store,
+      evidence.keywordFieldCharsFree,
+    );
+  }
+  return advisedSteps(keywordText, evidence, (placements) => [
+    "Open the metadata workbench",
+    ...placementLines(keywordText, placements),
+    PUBLISH_STEP[store],
+  ]);
+}
+
+function legacyPushSteps(keyword: string, store: Store): string[] {
   return store === "GOOGLE_PLAY"
     ? [
         `Add ${keyword} to the title or the short description`,
-        "Keep the words together and in this order",
+        TOGETHER_STEP,
         "Publish the listing change in Play Console",
       ]
     : [
         `Move ${keyword} into the subtitle or the title`,
-        "Keep the words together and in this order",
+        TOGETHER_STEP,
         "Ship it with your next release",
       ];
+}
+
+function pushSteps(
+  keyword: string,
+  keywordText: string | null,
+  store: Store,
+  evidence: KeywordPushToTop10Evidence,
+): string[] {
+  if (keywordText === null || !isAdvised(evidence)) {
+    return legacyPushSteps(keyword, store);
+  }
+  return advisedSteps(keywordText, evidence, (placements) => [
+    ...placementLines(keywordText, placements),
+    ...(addsEveryWord(keywordText, placements[0]) ? [TOGETHER_STEP] : []),
+    store === "GOOGLE_PLAY"
+      ? PUBLISH_STEP.GOOGLE_PLAY
+      : "Ship it with your next release",
+  ]);
 }
 
 function defendSteps(
@@ -99,7 +189,7 @@ function ruleSteps(
   const { store, country } = item.scope;
   switch (evidence.rule) {
     case "keyword.add_uncovered":
-      return addKeywordSteps(keyword, store, evidence.keywordFieldCharsFree);
+      return addKeywordSteps(keyword, item.scope.keywordText, store, evidence);
     case "keyword.defend":
       return defendSteps(keyword, store, evidence.competitorBrand === true);
     case "keyword.prune":
@@ -138,7 +228,7 @@ function ruleSteps(
         "Consider localizing the listing for this storefront",
       ];
     case "keyword.push_to_top10":
-      return pushSteps(keyword, store);
+      return pushSteps(keyword, item.scope.keywordText, store, evidence);
     case "rank.investigate_unexplained_drop":
       return [
         "Check the keyword monitor for the keywords that fell",

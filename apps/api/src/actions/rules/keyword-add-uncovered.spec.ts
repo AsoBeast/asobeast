@@ -5,6 +5,7 @@ import {
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import { OPPORTUNITY_HIGH } from '../../scoring/opportunity';
+import { actionFingerprint } from '../action-fingerprint';
 import { ActionContext, ActionContextApp } from '../action-context';
 import { ActionMarketMetadata } from '../action-market-metadata';
 import {
@@ -16,6 +17,9 @@ import {
 import {
   actionContext,
   contextApp,
+  marketEntry,
+  placement,
+  placementsFor,
   trackedKeyword,
 } from './rule-context.fixture';
 
@@ -288,17 +292,17 @@ describe('keyword.add_uncovered', () => {
   describe('market listings', () => {
     const german = (
       overrides: Partial<ActionMarketMetadata> = {},
-    ): ActionMarketMetadata => ({
-      country: 'de',
-      coverage: [
-        coverage(
-          { title: false, subtitle: false, keywordField: false },
-          'kw_de',
-        ),
-      ],
-      fields: APPLE_FIELDS,
-      ...overrides,
-    });
+    ): ActionMarketMetadata =>
+      marketEntry('de', {
+        coverage: [
+          coverage(
+            { title: false, subtitle: false, keywordField: false },
+            'kw_de',
+          ),
+        ],
+        fields: APPLE_FIELDS,
+        ...overrides,
+      });
 
     it('judges a market keyword by its own market listing', () => {
       const detections = detectKeywordAddUncovered(
@@ -373,6 +377,146 @@ describe('keyword.add_uncovered', () => {
 
       expect(detections).toEqual([]);
     });
+  });
+
+  describe('where it advises the keyword', () => {
+    const PLAY_UNCOVERED = coverage({
+      title: false,
+      shortDescription: false,
+      description: false,
+    });
+    const play = (placements: ReturnType<typeof placement>[]) =>
+      app({
+        store: 'GOOGLE_PLAY',
+        coverage: [PLAY_UNCOVERED],
+        metadataFields: PLAY_FIELDS,
+        placements: placementsFor('kw_1', placements),
+      });
+
+    it('advises the first clean placement with room, and only that one', () => {
+      const evidence = evidenceOf(
+        detectKeywordAddUncovered(
+          context([
+            app({
+              placements: placementsFor('kw_1', [
+                placement('subtitle', { room: false, after: null }),
+                placement('keywordField', { words: 'budget,planner' }),
+                placement('title'),
+              ]),
+            }),
+          ]),
+        ),
+      );
+
+      expect(evidence.placements).toEqual([
+        {
+          field: 'keywordField',
+          words: 'budget,planner',
+          needs: 15,
+          free: 90,
+          room: true,
+        },
+      ]);
+      expect(evidence).not.toHaveProperty('blockedBy');
+    });
+
+    it('Play: falls back to the description when the title and short description are blocked', () => {
+      const evidence = evidenceOf(
+        detectKeywordAddUncovered(
+          context([
+            play([
+              placement('title', { blockedBy: ['policy-term'] }),
+              placement('shortDescription', { blockedBy: ['policy-term'] }),
+              placement('description'),
+            ]),
+          ]),
+        ),
+      );
+
+      expect(evidence.placements?.map((entry) => entry.field)).toEqual([
+        'description',
+      ]);
+    });
+
+    it('Play: adds the description when the clean short description has no room', () => {
+      const evidence = evidenceOf(
+        detectKeywordAddUncovered(
+          context([
+            play([
+              placement('title', { blockedBy: ['over-limit'] }),
+              placement('shortDescription', { room: false, after: null }),
+              placement('description'),
+            ]),
+          ]),
+        ),
+      );
+
+      expect(
+        evidence.placements?.map(({ field, room }) => [field, room]),
+      ).toEqual([['description', true]]);
+    });
+
+    it('App Store: holds the keyword when no field is clean', () => {
+      const detections = detectKeywordAddUncovered(
+        context([
+          app({
+            placements: placementsFor('kw_1', [
+              placement('subtitle', { blockedBy: ['repeats-title-word'] }),
+              placement('keywordField', {
+                blockedBy: ['repeats-title-word', 'contains-generic-word'],
+              }),
+              placement('title'),
+            ]),
+          }),
+        ]),
+      );
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0].withheld).toBe(true);
+      const evidence = evidenceOf(detections);
+      expect(evidence.blockedBy).toEqual([
+        'contains-generic-word',
+        'repeats-title-word',
+      ]);
+      expect(evidence).not.toHaveProperty('placements');
+    });
+
+    it('keeps the fingerprint of an existing action', () => {
+      const [detection] = detectKeywordAddUncovered(context([app()]));
+
+      expect(actionFingerprint(detection)).toBe(
+        actionFingerprint({
+          rule: 'keyword.add_uncovered',
+          appId: 'app_1',
+          store: 'APP_STORE',
+          country: 'us',
+          keywordId: 'kw_1',
+          discriminator: null,
+        }),
+      );
+    });
+  });
+
+  it('add_uncovered holds a held keyword', () => {
+    const volatile = app({ volatilityByKeyword: new Map([['kw_1', 60]]) });
+    const [detection] = keywordAddUncoveredDetector.detect(
+      context([volatile]),
+      new Date('2026-07-30T03:00:00.000Z'),
+    );
+
+    expect(detection.withheld).toBe(true);
+    expect(detection.evidence).toMatchObject({ heldBy: 'serp.hold_volatile' });
+  });
+
+  it('advises a keyword that is not held', () => {
+    const settled = app({ volatilityByKeyword: new Map([['kw_1', 12]]) });
+    const [detection] = keywordAddUncoveredDetector.detect(
+      context([settled]),
+      new Date('2026-07-30T03:00:00.000Z'),
+    );
+
+    expect(detection.withheld).toBeUndefined();
+    expect(detection.evidence).not.toHaveProperty('heldBy');
   });
 
   it('withholds an uncovered keyword while its score is outdated', () => {

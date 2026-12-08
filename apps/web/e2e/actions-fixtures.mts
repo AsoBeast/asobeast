@@ -49,6 +49,58 @@ export const CROWDED_ACTIONS: ActionItem[] = [
   MARKET_LINT_ACTION,
 ];
 
+export const PLACED_COOKIE = "e2e_actions_placed";
+
+const uncovered = fixtureAction("act-uncovered");
+
+const playScope = {
+  ...fixtureAction("act-reply").scope,
+  keywordId: "kw-gp-placed",
+};
+
+function playKeywordAction(
+  id: string,
+  keywordText: string,
+  advice: Pick<
+    Extract<ActionItem["evidence"], { rule: "keyword.add_uncovered" }>,
+    "placements" | "blockedBy"
+  >,
+): ActionItem {
+  const evidence = uncovered.evidence;
+  if (evidence?.rule !== "keyword.add_uncovered") {
+    throw new Error("The uncovered keyword fixture has no evidence");
+  }
+  return {
+    ...structuredClone(uncovered),
+    id,
+    scope: { ...playScope, keywordText },
+    evidence: {
+      ...structuredClone(evidence),
+      indexedFields: ["title", "shortDescription", "description"],
+      uncoveredFields: ["title", "shortDescription", "description"],
+      keywordFieldCharsFree: null,
+      ...advice,
+    },
+  };
+}
+
+export const PLACED_ACTIONS: ActionItem[] = [
+  playKeywordAction("act-placed-description", "pomodoro timer", {
+    placements: [
+      {
+        field: "description",
+        words: "pomodoro timer",
+        needs: 15,
+        free: 2810,
+        room: true,
+      },
+    ],
+  }),
+  playKeywordAction("act-placed-held", "best free timer", {
+    blockedBy: ["policy-term"],
+  }),
+];
+
 const ACTIVE_DAYS = 2;
 
 export const SPARSE_ACTION_ACTIVITY: ActionActivity = {

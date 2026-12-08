@@ -1,5 +1,6 @@
 import { Store } from '@prisma/client';
-import { KeywordBucket } from '@asobeast/shared';
+import { KeywordBucket, MetadataField } from '@asobeast/shared';
+import type { KeywordPlacements } from '../metadata/keyword-placements';
 import { RawAppFacts } from '../store-providers/raw-facts';
 import {
   AuditCompetitor,
@@ -151,6 +152,30 @@ export const analyzedCreative = (
   };
 };
 
+const PLACEMENT_FIELDS: MetadataField[] = [
+  'title',
+  'subtitle',
+  'keywordField',
+  'shortDescription',
+  'description',
+];
+
+const placedEverywhere = (keywords: AuditKeyword[]): KeywordPlacements =>
+  new Map(
+    keywords.map((item) => [
+      item.id,
+      PLACEMENT_FIELDS.map((field) => ({
+        field,
+        words: item.text,
+        needs: item.text.length,
+        free: 100,
+        room: true,
+        after: null,
+        blockedBy: [],
+      })),
+    ]),
+  );
+
 const contextFor = (
   store: Store,
   overrides: ContextOverrides = {},
@@ -183,6 +208,7 @@ const contextFor = (
     aiStatus: { configured: false, model: null, generatedAt: null },
     run: null,
     screenshotCaptions: null,
+    placements: placedEverywhere(rest.keywords ?? []),
     ...rest,
   };
 };

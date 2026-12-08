@@ -2,7 +2,6 @@ import { isDeepStrictEqual } from 'node:util';
 import { ConfigService } from '@nestjs/config';
 import {
   DailyBudget,
-  MetadataAuditResult,
   TrackedKeywordItem,
   UnknownStorefrontError,
 } from '@asobeast/shared';
@@ -12,7 +11,10 @@ import { DEFAULT_WORKSPACE_ID } from '../common/tenancy/default-workspace';
 import { ActionFunnelReader } from './action-funnel';
 import { PrismaService } from '../prisma/prisma.service';
 import { KeywordsService } from '../keywords/keywords.service';
-import { MetadataService } from '../metadata/metadata.service';
+import {
+  ActionsMetadataAudit,
+  MetadataService,
+} from '../metadata/metadata.service';
 import { missingListing } from '../apps/missing-listing';
 import {
   COMPETITOR_CHANGE_WINDOW_DAYS,
@@ -217,8 +219,13 @@ const loaderFor = (
       ),
     } as unknown as KeywordsService,
     {
-      audit: jest.fn(() =>
-        Promise.resolve({ coverage: [], fields: [], appId: 'app_1' }),
+      auditForActions: jest.fn(() =>
+        Promise.resolve({
+          coverage: [],
+          fields: [],
+          appId: 'app_1',
+          placements: new Map(),
+        }),
       ),
     } as unknown as MetadataService,
     workspaceScope,
@@ -520,7 +527,7 @@ describe('ActionContextLoader', () => {
   });
 
   describe('market listings', () => {
-    const titleAudit = (country: string): MetadataAuditResult =>
+    const titleAudit = (country: string): ActionsMetadataAudit =>
       ({
         appId: 'app_1',
         coverage: [],
@@ -534,10 +541,11 @@ describe('ActionContextLoader', () => {
             issues: [],
           },
         ],
-      }) as unknown as MetadataAuditResult;
+        placements: new Map([[`kw_in_${country}`, []]]),
+      }) as unknown as ActionsMetadataAudit;
 
     const marketLoader = (
-      audit: (appId: string, country: string) => Promise<MetadataAuditResult>,
+      audit: (appId: string, country: string) => Promise<ActionsMetadataAudit>,
       prisma = buildPrisma(),
     ): ActionContextLoader =>
       new ActionContextLoader(
@@ -559,7 +567,7 @@ describe('ActionContextLoader', () => {
             ]),
           ),
         } as unknown as KeywordsService,
-        { audit } as unknown as MetadataService,
+        { auditForActions: audit } as unknown as MetadataService,
         workspaceScope,
         noFunnels,
       );
@@ -588,6 +596,21 @@ describe('ActionContextLoader', () => {
         ['fr', 'fr'],
         ['tr', 'tr'],
       ]);
+    });
+
+    it('carries the placements of the home market and of each other market', async () => {
+      const audit = jest.fn((_appId: string, country: string) =>
+        Promise.resolve(titleAudit(country)),
+      );
+
+      const context = await marketLoader(audit).load(budget, NOW);
+
+      expect([...context.apps[0].placements.keys()]).toEqual(['kw_in_us']);
+      expect(
+        context.apps[0].marketMetadata.map((market) => [
+          ...market.placements.keys(),
+        ]),
+      ).toEqual([['kw_in_de'], ['kw_in_fr'], ['kw_in_tr']]);
     });
 
     it('audits the markets of an app one at a time', async () => {
@@ -708,6 +731,47 @@ describe('ActionContextLoader', () => {
         'fp_prune',
         'fp_push',
         'fp_theme',
+      ]);
+    });
+
+    it('carries the fingerprints of the dismissed keyword actions of each app', async () => {
+      const prisma = buildPrisma({
+        heldActions: [
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_add',
+            rule: 'keyword.add_uncovered',
+            status: 'DISMISSED',
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_push',
+            rule: 'keyword.push_to_top10',
+            status: 'DISMISSED',
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_open',
+            rule: 'keyword.add_uncovered',
+            status: 'OPEN',
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_prune',
+            rule: 'keyword.prune',
+            status: 'DISMISSED',
+          },
+        ],
+      });
+
+      const context = await marketLoader(
+        (_appId, country) => Promise.resolve(titleAudit(country)),
+        prisma,
+      ).load(budget, NOW);
+
+      expect([...context.apps[0].declinedKeywordFingerprints].sort()).toEqual([
+        'fp_add',
+        'fp_push',
       ]);
     });
   });
@@ -1071,8 +1135,13 @@ describe('ActionContextLoader', () => {
         ),
       } as unknown as KeywordsService,
       {
-        audit: jest.fn(() =>
-          Promise.resolve({ coverage: [], fields: [], appId: 'app_1' }),
+        auditForActions: jest.fn(() =>
+          Promise.resolve({
+            coverage: [],
+            fields: [],
+            appId: 'app_1',
+            placements: new Map(),
+          }),
         ),
       } as unknown as MetadataService,
       workspaceScope,
@@ -1095,8 +1164,13 @@ describe('ActionContextLoader', () => {
         listTracked: jest.fn(() => Promise.reject(new Error('App not found'))),
       } as unknown as KeywordsService,
       {
-        audit: jest.fn(() =>
-          Promise.resolve({ coverage: [], fields: [], appId: 'app_1' }),
+        auditForActions: jest.fn(() =>
+          Promise.resolve({
+            coverage: [],
+            fields: [],
+            appId: 'app_1',
+            placements: new Map(),
+          }),
         ),
       } as unknown as MetadataService,
       workspaceScope,

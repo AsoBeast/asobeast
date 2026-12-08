@@ -191,6 +191,9 @@ describe('action evidence', () => {
         uncoveredFields: ['title', 'subtitle', 'keywordField'],
         keywordFieldCharsFree: 18,
         scoreProvenance: null,
+        placements: [
+          { field: 'subtitle', words: 'editor', needs: 7, free: 9, room: true },
+        ],
       },
       {
         rule: 'keyword.defend',
@@ -298,6 +301,7 @@ describe('action evidence', () => {
         opportunity: 44,
         coveredFields: ['keywordField'],
         strongFields: ['title', 'subtitle'],
+        blockedBy: ['too-long'],
       },
       {
         rule: 'metadata.fix_lint',

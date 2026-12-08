@@ -11,7 +11,7 @@ import {
   detectMetadataFixLint,
   metadataFixLintDetector,
 } from './metadata-fix-lint';
-import { actionContext, contextApp } from './rule-context.fixture';
+import { actionContext, contextApp, marketEntry } from './rule-context.fixture';
 
 const OVER_LIMIT: LintIssue = {
   rule: 'over-limit',
@@ -232,11 +232,9 @@ describe('metadata.fix_lint in market listings', () => {
     held: readonly string[] = [],
   ) =>
     app(home, {
-      marketMetadata: markets.map(([country, fields]) => ({
-        country,
-        coverage: [],
-        fields,
-      })),
+      marketMetadata: markets.map(([country, fields]) =>
+        marketEntry(country, { fields }),
+      ),
       heldLintFingerprints: new Set(
         held.map((country) => lintFingerprint(country)),
       ),

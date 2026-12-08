@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { KeywordsModule } from '../keywords/keywords.module';
+import { MetadataModule } from '../metadata/metadata.module';
 import { QUEUES } from '../jobs/jobs.types';
 import { ScreenshotsModule } from '../screenshots/screenshots.module';
 import { StoreProvidersModule } from '../store-providers/store-providers.module';
@@ -19,6 +20,7 @@ import { CreativeImages } from './creative/creative-images';
     AiModule,
     AnalyticsModule,
     KeywordsModule,
+    MetadataModule,
     ScreenshotsModule,
     StoreProvidersModule,
     BullModule.registerQueue({ name: QUEUES.AI }),

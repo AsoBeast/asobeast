@@ -4,6 +4,8 @@ import { AnalyticsService } from '../analytics/analytics.service';
 import { Env } from '../config/env';
 import { KeywordFieldService } from '../keywords/keyword-field.service';
 import { KeywordsService } from '../keywords/keywords.service';
+import { MissingListingError } from '../apps/missing-listing';
+import { MetadataService } from '../metadata/metadata.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScreenshotsService } from '../screenshots/screenshots.service';
 import { AuditAiService } from './audit-ai.service';
@@ -47,6 +49,7 @@ interface LoaderOptions {
   snapshotFindFirst?: jest.Mock;
   featuringRow?: Record<string, unknown> | null;
   connectionStatus?: 'active' | 'rejected' | null;
+  auditForActions?: jest.Mock;
 }
 
 const featuringRowOf = (
@@ -200,6 +203,11 @@ const buildLoader = (options: LoaderOptions = {}) => {
     analytics,
     config,
     { forApp } as unknown as ScreenshotsService,
+    {
+      auditForActions:
+        options.auditForActions ??
+        jest.fn().mockResolvedValue({ placements: new Map() }),
+    } as unknown as MetadataService,
   );
   return { loader, prisma };
 };
@@ -232,6 +240,50 @@ describe('AuditContextLoader.load', () => {
       opportunity: 60,
       keywordClass: 'competitorBrand',
     });
+  });
+
+  it('carries the placements of the home market listing', async () => {
+    const placements = new Map([
+      [
+        'habit tracker',
+        [
+          {
+            field: 'subtitle',
+            words: 'tracker',
+            needs: 7,
+            free: 12,
+            room: true,
+            after: null,
+            blockedBy: [],
+          },
+        ],
+      ],
+    ]);
+    const auditForActions = jest.fn().mockResolvedValue({ placements });
+    const { loader } = buildLoader({ auditForActions });
+    const context = await loader.load('app-1');
+
+    expect(auditForActions).toHaveBeenCalledWith('app-1', 'us');
+    expect(context.placements).toBe(placements);
+  });
+
+  it('places nothing for an app without a captured listing', async () => {
+    const { loader } = buildLoader({
+      auditForActions: jest
+        .fn()
+        .mockRejectedValue(new MissingListingError('No listing')),
+    });
+    const context = await loader.load('app-1');
+
+    expect(context.placements.size).toBe(0);
+  });
+
+  it('fails the load when the placements fail for another reason', async () => {
+    const { loader } = buildLoader({
+      auditForActions: jest.fn().mockRejectedValue(new Error('boom')),
+    });
+
+    await expect(loader.load('app-1')).rejects.toThrow('boom');
   });
 
   it('carries the coverage verdict of each keyword', async () => {

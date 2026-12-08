@@ -18,6 +18,10 @@ import {
 import {
   actionContext,
   contextApp,
+  marketEntry,
+  PlacedEverywhere,
+  placement,
+  placementsFor,
   trackedKeyword,
 } from './rule-context.fixture';
 
@@ -101,6 +105,15 @@ describe('keyword.push_to_top10', () => {
       opportunity: 44,
       coveredFields: ['keywordField'],
       strongFields: ['title', 'subtitle'],
+      placements: [
+        {
+          field: 'title',
+          words: 'budget planner',
+          needs: 15,
+          free: 20,
+          room: true,
+        },
+      ],
     });
     expect(scoreImpact(detection.rule, detection.terms)).toEqual({
       impact: 76,
@@ -263,6 +276,15 @@ describe('keyword.push_to_top10', () => {
     expect(detections[0].withheld).toBe(true);
   });
 
+  it('push keeps holding a volatile keyword, now with heldBy', () => {
+    const [detection] = detect([
+      app({ volatilityByKeyword: new Map([['kw_1', 60]]) }),
+    ]);
+
+    expect(detection.withheld).toBe(true);
+    expect(detection.evidence).toMatchObject({ heldBy: 'serp.hold_volatile' });
+  });
+
   it('withholds a keyword the defend rule already covers', () => {
     const snapshot = (offset: number, ids: string[]): SerpSnapshotDay => ({
       date: day(offset),
@@ -419,11 +441,186 @@ describe('keyword.push_to_top10', () => {
   });
 });
 
+describe('where it moves the keyword', () => {
+  const evidenceOf = (detection: { evidence: unknown }) =>
+    detection.evidence as KeywordPushToTop10Evidence;
+
+  it('advises the clean strong placement it reserves', () => {
+    const [detection] = detect([
+      app({
+        placements: placementsFor('kw_1', [
+          placement('title', { room: false, after: null }),
+          placement('subtitle', { words: 'tracker' }),
+          placement('keywordField'),
+        ]),
+      }),
+    ]);
+
+    expect(detection.withheld).toBeUndefined();
+    expect(
+      evidenceOf(detection).placements?.map(({ field, words, room }) => [
+        field,
+        words,
+        room,
+      ]),
+    ).toEqual([['subtitle', 'tracker', true]]);
+  });
+
+  it('holds a keyword with no clean strong field', () => {
+    const blocked = app({
+      placements: placementsFor('kw_1', [
+        placement('title', { blockedBy: ['not-covered'] }),
+        placement('subtitle', { blockedBy: ['repeats-title-word'] }),
+      ]),
+    });
+    const [fresh] = detect([blocked]);
+    const [kept] = detect([
+      {
+        ...blocked,
+        heldCappedFingerprints: new Set([actionFingerprint(fresh)]),
+      },
+    ]);
+
+    for (const detection of [fresh, kept]) {
+      expect(detection.withheld).toBe(true);
+      expect(evidenceOf(detection).blockedBy).toEqual([
+        'not-covered',
+        'repeats-title-word',
+      ]);
+      expect(evidenceOf(detection)).not.toHaveProperty('placements');
+    }
+  });
+
+  it('a held keyword still keeps its slot under the cap', () => {
+    const ids = Array.from(
+      { length: PUSH_MAX_PER_APP + 1 },
+      (_, index) => `kw_${index}`,
+    );
+    const crowded = (held: ReadonlySet<string>, blocked: boolean) =>
+      app({
+        trackedKeywords: ids.map((keywordId, index) =>
+          keyword({ keywordId, volume: 90 - index * 5 }),
+        ),
+        coverage: ids.map((keywordId) => coverage(keywordId, ['keywordField'])),
+        rankingDaysByKeyword: new Map(ids.map((id) => [id, lastWeek(IN_BAND)])),
+        heldCappedFingerprints: held,
+        placements: new PlacedEverywhere(
+          blocked
+            ? ids
+                .slice(0, PUSH_MAX_PER_APP)
+                .map((id) => [
+                  id,
+                  [placement('title', { blockedBy: ['policy-term'] })],
+                ])
+            : [],
+        ),
+      });
+    const open = new Set(
+      detect([crowded(new Set(), false)])
+        .filter((detection) => !detection.withheld)
+        .map(actionFingerprint),
+    );
+
+    const detections = detect([crowded(open, true)]);
+
+    expect(detections.filter((detection) => !detection.withheld)).toEqual([]);
+  });
+
+  it('moves a keyword only into the room an uncovered keyword left', () => {
+    const subtitleOnly = [placement('subtitle', { needs: 15, free: 20 })];
+    const [detection] = detect([
+      app({
+        trackedKeywords: [
+          keyword(),
+          keyword({
+            keywordId: 'kw_new',
+            text: 'focus timer',
+            latestPosition: null,
+            volume: 80,
+            relevance: 90,
+            opportunity: 90,
+          }),
+        ],
+        coverage: [coverage('kw_1', ['keywordField']), coverage('kw_new', [])],
+        placements: new PlacedEverywhere([
+          ['kw_1', subtitleOnly],
+          [
+            'kw_new',
+            [
+              placement('subtitle', {
+                words: 'focus timer',
+                needs: 15,
+                free: 20,
+              }),
+            ],
+          ],
+        ]),
+      }),
+    ]);
+
+    expect(evidenceOf(detection).placements).toEqual([
+      expect.objectContaining({ field: 'subtitle', free: 5, room: false }),
+    ]);
+  });
+
+  it('leaves a dismissed uncovered keyword no room or words to hold', () => {
+    const subtitleOnly = [placement('subtitle', { needs: 15, free: 20 })];
+    const uncovered = keyword({
+      keywordId: 'kw_new',
+      text: 'budget planner',
+      latestPosition: null,
+      volume: 80,
+      relevance: 90,
+      opportunity: 90,
+    });
+    const [detection] = detect([
+      app({
+        trackedKeywords: [keyword(), uncovered],
+        coverage: [coverage('kw_1', ['keywordField']), coverage('kw_new', [])],
+        placements: new PlacedEverywhere([
+          ['kw_1', subtitleOnly],
+          ['kw_new', subtitleOnly],
+        ]),
+        declinedKeywordFingerprints: new Set([
+          actionFingerprint({
+            rule: 'keyword.add_uncovered',
+            appId: 'app_1',
+            store: 'APP_STORE',
+            country: 'us',
+            keywordId: 'kw_new',
+            discriminator: null,
+          }),
+        ]),
+      }),
+    ]);
+
+    expect(detection.withheld).toBeUndefined();
+    expect(evidenceOf(detection).placements).toEqual([
+      expect.objectContaining({ field: 'subtitle', free: 20, room: true }),
+    ]);
+  });
+
+  it('keeps the fingerprint', () => {
+    const [detection] = detect([app()]);
+
+    expect(actionFingerprint(detection)).toBe(
+      actionFingerprint({
+        rule: 'keyword.push_to_top10',
+        appId: 'app_1',
+        store: 'APP_STORE',
+        country: 'us',
+        keywordId: 'kw_1',
+        discriminator: null,
+      }),
+    );
+  });
+});
+
 describe('keyword.push_to_top10 in other markets', () => {
   const market = (
     country: string,
     rows: KeywordCoverageRow[],
-  ): ActionMarketMetadata => ({ country, coverage: rows, fields: [] });
+  ): ActionMarketMetadata => marketEntry(country, { coverage: rows });
 
   it('pushes a market keyword the listing of its own market holds weakly', () => {
     const [detection] = live([

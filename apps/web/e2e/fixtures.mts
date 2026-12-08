@@ -6387,6 +6387,27 @@ export const METADATA_DRAFTS: MetadataDraft[] = [
   },
 ];
 
+export const PLAY_POLICY_TITLE_DRAFT = "Free Pomodoro Timer";
+
+export const PLAY_METADATA_DRAFTS: MetadataDraft[] = [
+  {
+    field: "title",
+    value: PLAY_POLICY_TITLE_DRAFT,
+    chars: PLAY_POLICY_TITLE_DRAFT.length,
+    limit: 30,
+    issues: [
+      {
+        rule: "policy-term",
+        severity: "error",
+        message: 'Google Play does not allow "free" here.',
+        offendingText: "free",
+      },
+    ],
+    rationale: "Leads with the primary keyword.",
+  },
+  ...METADATA_DRAFTS.filter((draft) => draft.field === "description"),
+];
+
 export const LONG_DESCRIPTION =
   "Deep Focus Timer turns every study session, deep work block and quiet reading hour into a calm, measurable routine that keeps you away from notifications, tabs and the endless scroll while the timer runs. Plan your day with a productivity app built for calm minds. A quiet routine, a quiet desk and a quiet phone make a calm productivity app feel natural.";
 

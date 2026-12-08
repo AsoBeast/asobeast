@@ -18,9 +18,12 @@ import {
   truncateChars,
   APP_STORE_LOCALIZATIONS,
   AppStoreLocalization,
+  PLAY_POLICY_TERMS,
 } from '@asobeast/shared';
 
 const MAX_KEYWORDS = 25;
+
+const NO_POLICY_TERMS = `Never use ${PLAY_POLICY_TERMS.map((term) => `"${term}"`).join(', ')}.`;
 
 const STORE_RULES: Record<Store, string[]> = {
   APP_STORE: [
@@ -30,8 +33,8 @@ const STORE_RULES: Record<Store, string[]> = {
     'Description: not indexed — write for conversion with a strong first line.',
   ],
   GOOGLE_PLAY: [
-    'Title: max 30 chars, indexed — lead with the primary keyword.',
-    'Short description: max 80 chars, indexed — a natural benefit statement using key terms.',
+    `Title: max 30 chars, indexed — lead with the primary keyword. ${NO_POLICY_TERMS}`,
+    `Short description: max 80 chars, indexed — a natural benefit statement using key terms. ${NO_POLICY_TERMS}`,
     'Full description: max 4000 chars, indexed — front-load keywords naturally, no stuffing.',
   ],
 };

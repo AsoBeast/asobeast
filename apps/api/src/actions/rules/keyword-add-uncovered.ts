@@ -5,6 +5,7 @@ import {
   MetadataField,
   MetadataFieldAudit,
   ScoringConfidence,
+  Store,
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import {
@@ -12,9 +13,20 @@ import {
   OPPORTUNITY_MIN_RELEVANCE,
 } from '../../scoring/opportunity';
 import { fitsOwnListing } from '../../keywords/keyword-class';
+import type { KeywordPlacement } from '../../metadata/keyword-placements';
 import type { ActionContext, ActionContextApp } from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
+import { MarketPlan, openPlan } from '../placement-plan';
+import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
+import {
+  adviceFrom,
+  inFields,
+  isBlocked,
+  isClean,
+  PlacementAdvice,
+  planDetections,
+} from './placement-advice';
 
 export const UNCOVERED_MIN_RELEVANCE = OPPORTUNITY_MIN_RELEVANCE;
 export const UNCOVERED_MIN_VOLUME = 20;
@@ -29,6 +41,37 @@ export const UNCOVERED_PROVENANCE_CONFIDENCE: Record<
 };
 
 export const UNCOVERED_UNSCORED_CONFIDENCE = 0.3;
+
+export const UNCOVERED_ADVISED_FIELDS: Record<Store, readonly MetadataField[]> =
+  {
+    GOOGLE_PLAY: ['title', 'shortDescription'],
+    APP_STORE: ['subtitle', 'keywordField'],
+  };
+
+export const UNCOVERED_FALLBACK_FIELDS: Record<
+  Store,
+  readonly MetadataField[]
+> = {
+  GOOGLE_PLAY: ['description'],
+  APP_STORE: [],
+};
+
+function placementAdvice(
+  store: Store,
+  placements: readonly KeywordPlacement[],
+): PlacementAdvice {
+  const advised = placements.filter(inFields(UNCOVERED_ADVISED_FIELDS[store]));
+  const fallback = placements.filter(
+    inFields(UNCOVERED_FALLBACK_FIELDS[store]),
+  );
+  const clean = advised.filter(isClean);
+  return adviceFrom(
+    [...advised, ...fallback],
+    clean.some((placement) => placement.room)
+      ? clean
+      : [...clean, ...fallback.filter(isClean)],
+  );
+}
 
 function indexedFields(fields: MetadataFieldAudit[]): MetadataField[] {
   return fields.filter((field) => field.indexed).map((field) => field.field);
@@ -74,6 +117,11 @@ function detectInMarket(
     if (opportunity === null) continue;
     const row = coverage.get(keyword.keywordId);
     if (!row || !row.uncovered) continue;
+    const advice = placementAdvice(
+      app.store,
+      market.placements.get(keyword.keywordId) ?? [],
+    );
+    const held = withheld || isBlocked(advice);
 
     const evidence: KeywordAddUncoveredEvidence = {
       rule: 'keyword.add_uncovered',
@@ -90,6 +138,7 @@ function detectInMarket(
         .map((field) => field.field),
       keywordFieldCharsFree: charsFree,
       scoreProvenance: keyword.scoreProvenance,
+      ...advice,
     };
 
     detections.push({
@@ -107,23 +156,63 @@ function detectInMarket(
           : UNCOVERED_UNSCORED_CONFIDENCE,
       },
       evidence,
-      ...(withheld ? { withheld: true as const } : {}),
+      ...(held ? { withheld: true as const } : {}),
     });
   }
   return detections;
 }
 
-function detectForApp(app: ActionContextApp): DetectedAction[] {
-  return appListings(app).flatMap((market) => detectInMarket(app, market));
+export const marketKey = (appId: string, country: string): string =>
+  `${appId}:${country}`;
+
+interface PlannedMarket {
+  key: string;
+  detections: DetectedAction[];
+  left: MarketPlan;
 }
+
+const NO_HOLDS: HeldKeywords = new Map();
+
+const plannedMarkets = (
+  context: ActionContext,
+  holds: HeldKeywords,
+): PlannedMarket[] =>
+  context.apps.flatMap((app) =>
+    appListings(app).map((market) => {
+      const start = openPlan(market.fields);
+      const plan = planDetections(
+        detectInMarket(app, market).map((detection) =>
+          withHold(detection, holds),
+        ),
+        () => start,
+        app.declinedKeywordFingerprints,
+      );
+      return {
+        key: marketKey(app.id, market.country),
+        detections: plan.detections,
+        left: plan.left.get(market.country) ?? start,
+      };
+    }),
+  );
 
 export function detectKeywordAddUncovered(
   context: ActionContext,
+  holds: HeldKeywords = NO_HOLDS,
 ): DetectedAction[] {
-  return context.apps.flatMap(detectForApp);
+  return plannedMarkets(context, holds).flatMap((market) => market.detections);
+}
+
+export function plannedUncovered(
+  context: ActionContext,
+  holds: HeldKeywords,
+): ReadonlyMap<string, MarketPlan> {
+  return new Map(
+    plannedMarkets(context, holds).map((market) => [market.key, market.left]),
+  );
 }
 
 export const keywordAddUncoveredDetector: ActionDetector = {
   rule: 'keyword.add_uncovered',
-  detect: (context) => detectKeywordAddUncovered(context),
+  detect: (context, now) =>
+    detectKeywordAddUncovered(context, heldKeywords(context, now)),
 };

@@ -18,6 +18,7 @@
     "stripe:simulate": "ts-node --project tsconfig.json scripts/stripe-simulate.ts",
     "workspace:suspend": "node dist/auth/abuse/workspace-suspension.cli.js suspend",
     "workspace:restore": "node dist/auth/abuse/workspace-suspension.cli.js restore",
+    "actions:dry-run": "node dist/actions/dry-run/actions-dry-run.cli.js",
     "scoring:calibrate": "ts-node --project tsconfig.json scripts/scoring-calibrate.ts",
     "scoring:popularity-study": "ts-node --project tsconfig.json scripts/popularity-study.ts",
     "start": "nest start",
