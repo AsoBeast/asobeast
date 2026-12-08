@@ -21,6 +21,7 @@ export const FIELD_NAME: Record<MetadataField, string> = {
 };
 
 const LISTING_CHECK = "a listing check";
+const PLANNED_WORDS = "repeats-planned-words";
 
 const BLOCK_REASON: Record<string, string> = {
   "policy-term": "a store policy term",
@@ -78,6 +79,12 @@ export function blockedStep(
   keyword: string,
   reasons: readonly PlacementBlock[],
 ): string {
+  if (
+    reasons.length > 0 &&
+    reasons.every((reason) => reason === PLANNED_WORDS)
+  ) {
+    return `Make the other keyword changes first: ${quoted(keyword)} shares words with them, so AsoBeast places it once they are live`;
+  }
   const phrases = [
     ...new Set(reasons.map((reason) => BLOCK_REASON[reason] ?? LISTING_CHECK)),
   ];

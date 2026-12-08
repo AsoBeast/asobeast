@@ -161,6 +161,37 @@ describe("actionSteps", () => {
       ]);
     });
 
+    it("offers only the fields that fit when one does", () => {
+      expect(
+        actionSteps(
+          placed("photo editor", "APP_STORE", [
+            { field: "keywordField", words: "photo,editor", ...room },
+            {
+              field: "subtitle",
+              words: "photo editor",
+              needs: 13,
+              free: 1,
+              room: false,
+            },
+          ]),
+        ).slice(1, 3),
+      ).toEqual([
+        'Add "photo editor" to the keyword field',
+        "Ship the change with your next release",
+      ]);
+    });
+
+    it("asks to make the other keyword changes first when this one shares their words", () => {
+      expect(
+        actionSteps({
+          ...placed("night sky", "GOOGLE_PLAY", []),
+          evidence: { ...evidence, blockedBy: ["repeats-planned-words"] },
+        })[0],
+      ).toBe(
+        'Make the other keyword changes first: "night sky" shares words with them, so AsoBeast places it once they are live',
+      );
+    });
+
     it("says why a held Play keyword fits no field", () => {
       expect(
         actionSteps({

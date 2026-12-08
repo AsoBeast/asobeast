@@ -69,8 +69,10 @@ function placementLines(
   keywordText: string,
   placements: readonly ActionPlacement[],
 ): string[] {
-  const note = roomNote(placements[0]);
-  return [placementStep(keywordText, placements), ...(note ? [note] : [])];
+  const fitting = placements.filter((placement) => placement.room);
+  const offered = fitting.length > 0 ? fitting : placements;
+  const note = roomNote(offered[0]);
+  return [placementStep(keywordText, offered), ...(note ? [note] : [])];
 }
 
 function advisedSteps(
