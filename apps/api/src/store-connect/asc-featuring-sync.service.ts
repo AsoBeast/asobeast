@@ -103,6 +103,17 @@ const NOTHING_READ: FeaturingSyncSummary = {
   events: 0,
 };
 
+const readFailureOf = (error: unknown): AscError => {
+  if (
+    !(error instanceof AscError) ||
+    error instanceof AscRateLimitedError ||
+    error instanceof AscRejectedKeyError
+  ) {
+    throw error;
+  }
+  return error;
+};
+
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
@@ -238,16 +249,10 @@ export class AscFeaturingSync {
       }
       return { kind: 'live', id: live.id };
     } catch (error) {
-      if (
-        error instanceof AscRateLimitedError ||
-        error instanceof AscRejectedKeyError
-      ) {
-        throw error;
-      }
-      if (!(error instanceof AscError)) throw error;
-      if (error instanceof AscForbiddenError) return { kind: 'refused' };
-      if (isNotFound(error)) return { kind: 'invisible' };
-      return { kind: 'failed', message: error.message };
+      const failure = readFailureOf(error);
+      if (failure instanceof AscForbiddenError) return { kind: 'refused' };
+      if (isNotFound(failure)) return { kind: 'invisible' };
+      return { kind: 'failed', message: failure.message };
     }
   }
 
@@ -267,17 +272,11 @@ export class AscFeaturingSync {
         },
       };
     } catch (error) {
-      if (
-        error instanceof AscRateLimitedError ||
-        error instanceof AscRejectedKeyError
-      ) {
-        throw error;
-      }
-      if (!(error instanceof AscError)) throw error;
-      if (error instanceof AscForbiddenError) {
+      const failure = readFailureOf(error);
+      if (failure instanceof AscForbiddenError) {
         return { kind: 'skipped', message: PROMO_TEXT_ROLE_NEEDED };
       }
-      return { kind: 'skipped', message: error.message };
+      return { kind: 'skipped', message: failure.message };
     }
   }
 
@@ -289,17 +288,10 @@ export class AscFeaturingSync {
     try {
       nominations = await api.nominations(storeAppId, NOMINATION_STATES);
     } catch (error) {
-      if (error instanceof AscForbiddenError) {
-        return { kind: 'refused', message: error.message };
-      }
-      if (
-        error instanceof AscRateLimitedError ||
-        error instanceof AscRejectedKeyError
-      ) {
-        throw error;
-      }
-      if (!(error instanceof AscError)) throw error;
-      return { kind: 'skipped', message: error.message };
+      const failure = readFailureOf(error);
+      return failure instanceof AscForbiddenError
+        ? { kind: 'refused', message: failure.message }
+        : { kind: 'skipped', message: failure.message };
     }
     return { kind: 'ok', counts: countNominations(nominations, new Date()) };
   }
@@ -319,20 +311,14 @@ export class AscFeaturingSync {
         ),
       };
     } catch (error) {
-      if (
-        error instanceof AscRateLimitedError ||
-        error instanceof AscRejectedKeyError
-      ) {
-        throw error;
-      }
-      if (!(error instanceof AscError)) throw error;
-      if (error instanceof AscForbiddenError) {
+      const failure = readFailureOf(error);
+      if (failure instanceof AscForbiddenError) {
         return { kind: 'skipped', message: EVENTS_ROLE_NEEDED };
       }
-      if (isNotFound(error)) {
+      if (isNotFound(failure)) {
         return { kind: 'skipped', message: FIELD_SYNC_UNSERVED_APP };
       }
-      return { kind: 'skipped', message: error.message };
+      return { kind: 'skipped', message: failure.message };
     }
   }
 
