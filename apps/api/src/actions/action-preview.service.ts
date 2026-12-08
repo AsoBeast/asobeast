@@ -20,8 +20,8 @@ export interface ListingDraftRequest {
 }
 
 export class ActionPreviewUnavailableError extends Error {
-  constructor(appId: string) {
-    super(`the actions of app ${appId} could not be loaded`);
+  constructor(appId: string, reason = 'its actions could not be loaded') {
+    super(`no draft preview for app ${appId}: ${reason}`);
   }
 }
 
@@ -60,6 +60,12 @@ export class ActionPreviewService {
     ]);
     if (!baseline.apps.some((app) => app.id === appId)) {
       throw new ActionPreviewUnavailableError(appId);
+    }
+    if (countries.length > 0 && drafted.length === 0) {
+      throw new ActionPreviewUnavailableError(
+        appId,
+        'no market of the draft has a listing',
+      );
     }
     return previewActions(
       baseline,

@@ -120,4 +120,28 @@ describe('ActionPreviewService', () => {
     );
     debug.mockRestore();
   });
+
+  it('refuses a preview when no market it names has a listing', async () => {
+    jest.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+    const { service, metadata } = build();
+    metadata.auditForActions.mockRejectedValue(missingListing('de'));
+
+    await expect(
+      service.preview(
+        {
+          appId: 'app_1',
+          countries: ['de'],
+          draft: { texts: { title: 'Snap Studio' }, localization: null },
+        },
+        dailyBudget(),
+        NOW,
+      ),
+    ).rejects.toThrow(
+      new ActionPreviewUnavailableError(
+        'app_1',
+        'no market of the draft has a listing',
+      ),
+    );
+    jest.restoreAllMocks();
+  });
 });
