@@ -1,0 +1,182 @@
+import { ActionContext } from '../action-context';
+import { appListings } from '../action-market-metadata';
+import { detectActions, PreviewedAction } from '../action-preview';
+import { draftFor } from './apply-advice.fixture';
+import {
+  appliedListing,
+  CASE_APP_ID,
+  contextOf,
+  ListingCase,
+} from './listing-case.fixture';
+
+export const MAX_ADVICE_ROUNDS = 3;
+
+const LISTING_RULES: ReadonlySet<string> = new Set([
+  'keyword.add_uncovered',
+  'keyword.push_to_top10',
+  'metadata.fix_lint',
+]);
+
+const KEYWORD_RULES: ReadonlySet<string> = new Set([
+  'keyword.add_uncovered',
+  'keyword.push_to_top10',
+]);
+
+const caseMarkets = (context: ActionContext) =>
+  appListings(context.apps.find((app) => app.id === CASE_APP_ID)!);
+
+const errorIssues = (context: ActionContext): Set<string> =>
+  new Set(
+    caseMarkets(context).flatMap((market) =>
+      market.fields.flatMap((field) =>
+        field.issues
+          .filter((issue) => issue.severity === 'error')
+          .map(
+            (issue) =>
+              `${market.country} ${field.field} ${issue.rule} "${issue.offendingText ?? ''}"`,
+          ),
+      ),
+    ),
+  );
+
+const coveredKeywords = (context: ActionContext): Set<string> =>
+  new Set(
+    caseMarkets(context).flatMap((market) =>
+      market.coverage
+        .filter((row) => !row.uncovered)
+        .map((row) => `${market.country} ${row.text}`),
+    ),
+  );
+
+const liveListingFingerprints = (actions: PreviewedAction[]): Set<string> =>
+  new Set(
+    actions
+      .filter((action) => !action.withheld && LISTING_RULES.has(action.rule))
+      .map(
+        (action) =>
+          `${action.rule} ${action.keywordId ?? action.discriminator}`,
+      ),
+  );
+
+const evidenceField = (action: PreviewedAction, key: string): unknown =>
+  (action.evidence as unknown as Record<string, unknown>)[key];
+
+const nonEmpty = (value: unknown): boolean =>
+  Array.isArray(value) ? value.length > 0 : value !== undefined;
+
+export function appliedActionResolves(
+  action: PreviewedAction,
+  after: ActionContext,
+  now: Date,
+): string[] {
+  const still = detectActions(after, now).find(
+    (next) => next.fingerprint === action.fingerprint && !next.withheld,
+  );
+  return still
+    ? [`I1 ${action.rule} ${action.keywordId} is still live after its advice`]
+    : [];
+}
+
+export function noNewErrors(
+  before: ActionContext,
+  after: ActionContext,
+): string[] {
+  const known = errorIssues(before);
+  return [...errorIssues(after)]
+    .filter((issue) => !known.has(issue))
+    .map((issue) => `I2 new error ${issue}`);
+}
+
+export function noLostCoverage(
+  before: ActionContext,
+  after: ActionContext,
+): string[] {
+  const kept = coveredKeywords(after);
+  return [...coveredKeywords(before)]
+    .filter((keyword) => !kept.has(keyword))
+    .map((keyword) => `I3 lost coverage of ${keyword}`);
+}
+
+function applyAll(
+  listing: ListingCase,
+  actions: PreviewedAction[],
+): { listing: ListingCase; applied: number } {
+  let current = listing;
+  let applied = 0;
+  for (const action of actions) {
+    const draft = draftFor(action, current);
+    if (!draft) continue;
+    current = appliedListing(current, draft);
+    applied += 1;
+  }
+  return { listing: current, applied };
+}
+
+export function adviceSettles(listing: ListingCase, now: Date): string[] {
+  const failures: string[] = [];
+  const resolved = new Set<string>();
+  let current = listing;
+  let actions = detectActions(contextOf(current, now), now);
+  let live = liveListingFingerprints(actions);
+  for (let round = 1; round <= MAX_ADVICE_ROUNDS; round += 1) {
+    const next = applyAll(current, actions);
+    if (next.applied === 0) return failures;
+    current = next.listing;
+    actions = detectActions(contextOf(current, now), now);
+    const nextLive = liveListingFingerprints(actions);
+    for (const fingerprint of nextLive) {
+      if (resolved.has(fingerprint)) {
+        failures.push(`I4 round ${round} brought back ${fingerprint}`);
+      } else if (!live.has(fingerprint)) {
+        failures.push(`I4 round ${round} opened ${fingerprint}`);
+      }
+    }
+    for (const fingerprint of live) {
+      if (!nextLive.has(fingerprint)) resolved.add(fingerprint);
+    }
+    live = nextLive;
+  }
+  return applyAll(current, actions).applied === 0
+    ? failures
+    : [
+        ...failures,
+        `I4 advice still pending after ${MAX_ADVICE_ROUNDS} rounds`,
+      ];
+}
+
+export function allAtOnceHolds(listing: ListingCase, now: Date): string[] {
+  const before = contextOf(listing, now);
+  const after = contextOf(
+    applyAll(listing, detectActions(before, now)).listing,
+    now,
+  );
+  return [...noNewErrors(before, after), ...noLostCoverage(before, after)].map(
+    (failure) => `I5 ${failure}`,
+  );
+}
+
+export function everyKeywordActionPlaced(actions: PreviewedAction[]): string[] {
+  return actions
+    .filter((action) => KEYWORD_RULES.has(action.rule))
+    .flatMap((action) => {
+      if (!action.withheld) {
+        return nonEmpty(evidenceField(action, 'placements'))
+          ? []
+          : [`I6 live ${action.rule} ${action.keywordId} has no placement`];
+      }
+      return nonEmpty(evidenceField(action, 'blockedBy')) ||
+        nonEmpty(evidenceField(action, 'heldBy'))
+        ? []
+        : [`I6 withheld ${action.rule} ${action.keywordId} names no reason`];
+    });
+}
+
+export function detectionIsStable(context: ActionContext, now: Date): string[] {
+  const first = detectActions(context, now).map((action) => action.fingerprint);
+  const second = detectActions(context, now).map(
+    (action) => action.fingerprint,
+  );
+  return JSON.stringify(first) === JSON.stringify(second)
+    ? []
+    : ['I7 detecting twice gave different fingerprints'];
+}

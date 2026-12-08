@@ -1,0 +1,198 @@
+import { Store } from '@prisma/client';
+import {
+  AppStoreLocalization,
+  defaultLocalizationIn,
+  KeywordClass,
+  parseKeywordField,
+  TrackedKeywordItem,
+} from '@asobeast/shared';
+import { ListingTexts } from '../../apps/listing-texts';
+import { ListingDraftTexts, withDraft } from '../../metadata/draft-coverage';
+import { CoverageSources } from '../../metadata/keyword-coverage-judge';
+import { buildListingAudit } from '../../metadata/listing-audit-builder';
+import { fieldPhrases } from '../../metadata/listing-surfaces';
+import { ActionContext, ActionRankingDay } from '../action-context';
+import { ActionMarketMetadata } from '../action-market-metadata';
+import { withDraftedMarket } from '../action-preview';
+import {
+  actionContext,
+  contextApp,
+  trackedKeyword,
+} from '../rules/rule-context.fixture';
+import { VOLATILITY_THRESHOLD } from '../rules/serp-volatility';
+
+export const CASE_APP_ID = 'app_1';
+const DAY_MS = 86_400_000;
+
+export interface CaseKeyword {
+  text: string;
+  position?: number | null;
+  daysInBand?: number;
+  opportunity?: number;
+  volume?: number;
+  relevance?: number;
+  keywordClass?: KeywordClass;
+}
+
+export interface ListingCase {
+  store: Store;
+  country: string;
+  appName: string;
+  title: string;
+  subtitle?: string;
+  shortDescription?: string;
+  description?: string;
+  keywordField?: string;
+  keywords: CaseKeyword[];
+  competitorNames?: string[];
+  volatileKeywords?: string[];
+}
+
+export const caseKeywordId = (text: string): string => `kw_${text}`;
+
+const judgedApp = (listing: ListingCase) => ({
+  store: listing.store,
+  country: listing.country,
+  defaultLocalization: null,
+});
+
+export const caseLocalization = (listing: ListingCase): AppStoreLocalization =>
+  defaultLocalizationIn(judgedApp(listing), listing.country);
+
+const textsOf = (listing: ListingCase): ListingTexts => ({
+  id: 'snapshot',
+  title: listing.title,
+  subtitle: listing.subtitle ?? null,
+  summary: listing.shortDescription ?? listing.subtitle ?? null,
+  description: listing.description ?? '',
+});
+
+const sourcesOf = (listing: ListingCase): CoverageSources => ({
+  listings: new Map([[listing.country, textsOf(listing)]]),
+  localized: new Map(),
+  keywordFields: fieldPhrases(
+    listing.store === Store.APP_STORE && listing.keywordField
+      ? [
+          {
+            localization: caseLocalization(listing),
+            phrases: parseKeywordField(listing.keywordField).phrases,
+          },
+        ]
+      : [],
+  ),
+});
+
+const trackedOf = (
+  listing: ListingCase,
+  keyword: CaseKeyword,
+): TrackedKeywordItem =>
+  trackedKeyword({
+    keywordId: caseKeywordId(keyword.text),
+    text: keyword.text,
+    country: listing.country,
+    opportunity: keyword.opportunity ?? 60,
+    volume: keyword.volume ?? 40,
+    relevance: keyword.relevance ?? 80,
+    latestPosition: keyword.position ?? null,
+    ...(keyword.keywordClass ? { keywordClass: keyword.keywordClass } : {}),
+  });
+
+const rankingDays = (keyword: CaseKeyword, now: Date): ActionRankingDay[] =>
+  Array.from({ length: keyword.daysInBand ?? 7 }, (_, index) => ({
+    date: new Date(now.getTime() - index * DAY_MS).toISOString().slice(0, 10),
+    position: keyword.position ?? null,
+  })).reverse();
+
+const marketOf = (
+  listing: ListingCase,
+  sources: CoverageSources,
+  active: TrackedKeywordItem[],
+): ActionMarketMetadata => {
+  const built = buildListingAudit({
+    app: judgedApp(listing),
+    appName: listing.appName,
+    market: listing.country,
+    localization: null,
+    active,
+    competitorNames: listing.competitorNames ?? [],
+    sources,
+    view: sources.listings.get(listing.country),
+  });
+  return {
+    country: listing.country,
+    coverage: built.coverage,
+    fields: built.fields,
+  };
+};
+
+export function contextOf(listing: ListingCase, now: Date): ActionContext {
+  const active = listing.keywords.map((keyword) => trackedOf(listing, keyword));
+  const market = marketOf(listing, sourcesOf(listing), active);
+  const volatile = new Set(listing.volatileKeywords ?? []);
+  return actionContext([
+    contextApp({
+      id: CASE_APP_ID,
+      name: listing.appName,
+      store: listing.store,
+      country: listing.country,
+      trackedKeywords: active,
+      keywordsByCountry: new Map([[listing.country, active]]),
+      coverage: market.coverage,
+      metadataFields: market.fields,
+      rankingDaysByKeyword: new Map(
+        listing.keywords
+          .filter((keyword) => keyword.position !== undefined)
+          .map((keyword) => [
+            caseKeywordId(keyword.text),
+            rankingDays(keyword, now),
+          ]),
+      ),
+      volatilityByKeyword: new Map(
+        listing.keywords.map((keyword) => [
+          caseKeywordId(keyword.text),
+          volatile.has(keyword.text) ? VOLATILITY_THRESHOLD + 10 : 0,
+        ]),
+      ),
+    }),
+  ]);
+}
+
+export function draftTarget(listing: ListingCase) {
+  return listing.store === Store.APP_STORE
+    ? {
+        store: Store.APP_STORE,
+        localization: caseLocalization(listing),
+      }
+    : { store: Store.GOOGLE_PLAY, country: listing.country };
+}
+
+export function draftedContextOf(
+  context: ActionContext,
+  listing: ListingCase,
+  draft: ListingDraftTexts,
+): ActionContext {
+  const app = context.apps.find((entry) => entry.id === CASE_APP_ID)!;
+  const sources = withDraft(
+    sourcesOf(listing),
+    judgedApp(listing),
+    draftTarget(listing),
+    draft,
+  );
+  return withDraftedMarket(
+    context,
+    CASE_APP_ID,
+    marketOf(listing, sources, app.trackedKeywords),
+  );
+}
+
+export const appliedListing = (
+  listing: ListingCase,
+  draft: ListingDraftTexts,
+): ListingCase => ({
+  ...listing,
+  title: draft.title ?? listing.title,
+  subtitle: draft.subtitle ?? listing.subtitle,
+  shortDescription: draft.shortDescription ?? listing.shortDescription,
+  description: draft.description ?? listing.description,
+  keywordField: draft.keywordField ?? listing.keywordField,
+});
