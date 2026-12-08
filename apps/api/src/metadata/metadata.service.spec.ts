@@ -217,6 +217,31 @@ describe('MetadataService.audit', () => {
     });
   });
 
+  it('drafts a second localization for actions and keeps the market view', async () => {
+    const { service } = build(Store.APP_STORE, {
+      listings: {
+        home: listing('snap_us', 'Where Am I? GeoGuess Map Quiz'),
+        'home:es-MX': listing('snap_us_mx', 'Donde Estoy'),
+      },
+      tracked: [tracked('juego de mapas', 'us')],
+    });
+
+    const result = await service.auditForActions('app_1', 'us', {
+      texts: { title: 'Donde Estoy Juego de Mapas' },
+      localization: 'es-MX',
+    });
+
+    expect(result.coverage[0].uncovered).toBe(false);
+    expect(result.coverage[0].fields).toContainEqual({
+      field: 'title',
+      covered: true,
+      localization: 'es-MX',
+    });
+    expect(result.fields.find((field) => field.field === 'title')?.value).toBe(
+      'Where Am I? GeoGuess Map Quiz',
+    );
+  });
+
   it('never reads screenshots for a google play audit', async () => {
     const { service, appSnapshot, snapshotScreenshot } = build(
       Store.GOOGLE_PLAY,

@@ -1,0 +1,78 @@
+import { Injectable, Logger } from '@nestjs/common';
+import {
+  CoveragePreviewRequest,
+  CoveragePreviewResult,
+  DraftActionPreview,
+} from '@asobeast/shared';
+import { DailyBudgetService } from '../jobs/daily-budget.service';
+import { CoveragePreviewService } from '../metadata/coverage-preview.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { ActionPreviewService } from './action-preview.service';
+import {
+  draftActionPreview,
+  draftTexts,
+  listingActions,
+  previewedFingerprints,
+  previewedKeywordIds,
+} from './draft-actions';
+
+@Injectable()
+export class DraftActionsService {
+  private readonly logger = new Logger(DraftActionsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly coverage: CoveragePreviewService,
+    private readonly previews: ActionPreviewService,
+    private readonly budgets: DailyBudgetService,
+  ) {}
+
+  async preview(
+    appId: string,
+    request: CoveragePreviewRequest,
+  ): Promise<CoveragePreviewResult> {
+    const result = await this.coverage.preview(appId, request);
+    try {
+      return { ...result, actions: await this.actions(request, result) };
+    } catch (error) {
+      this.logger.warn(
+        `Draft action preview failed for app ${appId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return result;
+    }
+  }
+
+  private async actions(
+    request: CoveragePreviewRequest,
+    result: CoveragePreviewResult,
+  ): Promise<DraftActionPreview> {
+    const preview = listingActions(
+      await this.previews.preview(
+        {
+          appId: result.appId,
+          countries: result.markets,
+          draft: {
+            texts: draftTexts(request),
+            localization: result.localization ?? null,
+          },
+        },
+        await this.budgets.estimate(),
+        new Date(),
+      ),
+    );
+    const [actions, keywords] = await Promise.all([
+      this.prisma.actionItem.findMany({
+        where: { fingerprint: { in: previewedFingerprints(preview) } },
+        select: { id: true, fingerprint: true },
+      }),
+      this.prisma.keyword.findMany({
+        where: { id: { in: previewedKeywordIds(preview) } },
+        select: { id: true, text: true },
+      }),
+    ]);
+    return draftActionPreview(preview, {
+      actionIds: new Map(actions.map((row) => [row.fingerprint, row.id])),
+      keywords: new Map(keywords.map((row) => [row.id, row.text])),
+    });
+  }
+}

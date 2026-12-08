@@ -1,0 +1,226 @@
+import { Logger } from '@nestjs/common';
+import { Store } from '@prisma/client';
+import type {
+  ActionEvidence,
+  CoveragePreviewResult,
+  KeywordAddUncoveredEvidence,
+} from '@asobeast/shared';
+import { DailyBudgetService } from '../jobs/daily-budget.service';
+import { CoveragePreviewService } from '../metadata/coverage-preview.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { ActionPreview, PreviewedAction } from './action-preview';
+import { ActionPreviewService } from './action-preview.service';
+import { DraftActionsService } from './draft-actions.service';
+import { dailyBudget } from './rules/rule-context.fixture';
+
+const coverage: CoveragePreviewResult = {
+  appId: 'app_1',
+  store: Store.GOOGLE_PLAY,
+  country: 'us',
+  markets: ['us'],
+  waitingMarkets: [],
+  fields: [],
+  keywords: [],
+  wastedWords: [],
+  counts: { lost: 0, gained: 0, kept: 0, missing: 0 },
+};
+
+const uncovered: KeywordAddUncoveredEvidence = {
+  rule: 'keyword.add_uncovered',
+  opportunity: 66,
+  traffic: 6,
+  difficulty: 4,
+  volume: 62,
+  relevance: 80,
+  latestPosition: null,
+  indexedFields: ['title', 'shortDescription', 'description'],
+  uncoveredFields: ['title', 'shortDescription', 'description'],
+  keywordFieldCharsFree: null,
+  scoreProvenance: null,
+  placements: [
+    {
+      field: 'description',
+      words: 'photo editor',
+      needs: 13,
+      free: 3000,
+      room: true,
+    },
+  ],
+};
+
+const previewed = (
+  rule: PreviewedAction['rule'],
+  evidence: ActionEvidence,
+  overrides: Partial<PreviewedAction> = {},
+): PreviewedAction => ({
+  rule,
+  fingerprint: `fp_${rule}`,
+  appId: 'app_1',
+  country: 'us',
+  keywordId: null,
+  discriminator: null,
+  withheld: false,
+  evidence,
+  ...overrides,
+});
+
+const addAction = previewed('keyword.add_uncovered', uncovered, {
+  keywordId: 'kw_photo',
+});
+
+const lintAction = previewed(
+  'metadata.fix_lint',
+  {
+    rule: 'metadata.fix_lint',
+    field: 'title',
+    chars: 35,
+    limit: 30,
+    issues: [],
+  },
+  { discriminator: 'title' },
+);
+
+const EMPTY: ActionPreview = { resolves: [], opens: [], held: [] };
+
+const build = (
+  preview: ActionPreview | Error = EMPTY,
+  result: CoveragePreviewResult = coverage,
+) => {
+  const prisma = {
+    actionItem: {
+      findMany: jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'act_1', fingerprint: addAction.fingerprint },
+        ]),
+    },
+    keyword: {
+      findMany: jest
+        .fn()
+        .mockResolvedValue([{ id: 'kw_photo', text: 'photo editor' }]),
+    },
+  };
+  const coverageService = { preview: jest.fn().mockResolvedValue(result) };
+  const previews = {
+    preview:
+      preview instanceof Error
+        ? jest.fn().mockRejectedValue(preview)
+        : jest.fn().mockResolvedValue(preview),
+  };
+  const budget = dailyBudget();
+  const budgets = { estimate: jest.fn().mockResolvedValue(budget) };
+  const service = new DraftActionsService(
+    prisma as unknown as PrismaService,
+    coverageService as unknown as CoveragePreviewService,
+    previews as unknown as ActionPreviewService,
+    budgets as unknown as DailyBudgetService,
+  );
+  return { service, prisma, previews, budget };
+};
+
+describe('DraftActionsService', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('lists the add action a draft resolves', async () => {
+    const { service } = build({ ...EMPTY, resolves: [addAction] });
+
+    const result = await service.preview('app_1', {
+      description: 'Snap Studio is a photo editor.',
+    });
+
+    expect(result.actions).toEqual({
+      resolves: [
+        {
+          rule: 'keyword.add_uncovered',
+          country: 'us',
+          actionId: 'act_1',
+          keyword: 'photo editor',
+          field: 'description',
+        },
+      ],
+      opens: [],
+      held: [],
+    });
+  });
+
+  it('lists the lint action a draft opens', async () => {
+    const { service } = build({ ...EMPTY, opens: [lintAction] });
+
+    const result = await service.preview('app_1', {
+      title: 'Snap Studio Photo Editor Filters X',
+    });
+
+    expect(result.actions?.opens).toEqual([
+      {
+        rule: 'metadata.fix_lint',
+        country: 'us',
+        actionId: null,
+        keyword: null,
+        field: 'title',
+      },
+    ]);
+  });
+
+  it('an empty draft returns empty lists', async () => {
+    const { service } = build();
+
+    const result = await service.preview('app_1', {});
+
+    expect(result.actions).toEqual(EMPTY);
+  });
+
+  it('only listing rules are listed', async () => {
+    const drop = previewed('rank.investigate_drop', {
+      rule: 'rank.investigate_drop',
+    } as unknown as ActionEvidence);
+    const { service } = build({
+      resolves: [drop],
+      opens: [drop],
+      held: [drop],
+    });
+
+    const result = await service.preview('app_1', {});
+
+    expect(result.actions).toEqual(EMPTY);
+  });
+
+  it('previews the markets and localization the coverage preview judged', async () => {
+    const { service, previews, budget } = build(EMPTY, {
+      ...coverage,
+      store: Store.APP_STORE,
+      country: undefined,
+      localization: 'es-MX',
+      markets: ['mx', 'us'],
+    });
+
+    await service.preview('app_1', {
+      localization: 'es-MX',
+      title: 'Donde Estoy',
+      keywordField: 'mapas,juego',
+    });
+
+    expect(previews.preview).toHaveBeenCalledWith(
+      {
+        appId: 'app_1',
+        countries: ['mx', 'us'],
+        draft: {
+          texts: { title: 'Donde Estoy', keywordField: 'mapas,juego' },
+          localization: 'es-MX',
+        },
+      },
+      budget,
+      expect.any(Date),
+    );
+  });
+
+  it('the preview is optional', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const { service } = build(new Error('loader failed'));
+
+    const result = await service.preview('app_1', { title: 'Snap Studio' });
+
+    expect(result).toEqual(coverage);
+    expect('actions' in result).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});

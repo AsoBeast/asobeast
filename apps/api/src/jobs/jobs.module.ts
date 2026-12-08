@@ -167,6 +167,6 @@ const bullBoardModules: DynamicModule[] =
     StoreHealthService,
     DigestDispatcher,
   ],
-  exports: [BullModule, PipelineService],
+  exports: [BullModule, PipelineService, DailyBudgetService],
 })
 export class JobsModule {}

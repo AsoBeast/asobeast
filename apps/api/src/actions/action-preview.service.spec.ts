@@ -1,4 +1,5 @@
 import { Store } from '@prisma/client';
+import { missingListing } from '../apps/missing-listing';
 import {
   ActionsMetadataAudit,
   MetadataService,
@@ -57,17 +58,20 @@ describe('ActionPreviewService', () => {
     expect(loader.load).toHaveBeenCalledWith(budget, NOW, undefined);
   });
 
-  it('audits the draft in its market without a localization', async () => {
+  it('audits the draft in each market it names', async () => {
     const { service, loader, metadata } = build();
-    const draft = { title: 'Snap Studio' };
+    const draft = { texts: { title: 'Snap Studio' }, localization: null };
 
     const preview = await service.preview(
-      { appId: 'app_1', country: 'us', draft },
+      { appId: 'app_1', countries: ['us', 'gb'], draft },
       dailyBudget(),
       NOW,
     );
 
-    expect(metadata.auditForActions).toHaveBeenCalledWith('app_1', 'us', draft);
+    expect(metadata.auditForActions.mock.calls).toEqual([
+      ['app_1', 'us', draft],
+      ['app_1', 'gb', draft],
+    ]);
     expect(loader.load).toHaveBeenCalledWith(expect.anything(), NOW, ['app_1']);
     expect(preview).toEqual({ resolves: [], opens: [], held: [] });
   });
@@ -77,10 +81,33 @@ describe('ActionPreviewService', () => {
 
     await expect(
       service.preview(
-        { appId: 'app_1', country: 'us', draft: { title: 'Snap Studio' } },
+        {
+          appId: 'app_1',
+          countries: ['us'],
+          draft: { texts: { title: 'Snap Studio' }, localization: null },
+        },
         dailyBudget(),
         NOW,
       ),
     ).rejects.toThrow(ActionPreviewUnavailableError);
+  });
+
+  it('skips a drafted market without a listing', async () => {
+    const { service, metadata } = build();
+    metadata.auditForActions
+      .mockRejectedValueOnce(missingListing('gb'))
+      .mockResolvedValueOnce(audit);
+
+    const preview = await service.preview(
+      {
+        appId: 'app_1',
+        countries: ['gb', 'us'],
+        draft: { texts: {}, localization: null },
+      },
+      dailyBudget(),
+      NOW,
+    );
+
+    expect(preview).toEqual({ resolves: [], opens: [], held: [] });
   });
 });

@@ -1,3 +1,4 @@
+import type { DraftActionPreview } from './actions';
 import type { AiStatus } from './ai';
 import type { KeywordClass } from './keywords';
 import type { TargetSlotRole } from './listing-targets';
@@ -127,6 +128,7 @@ export interface CoveragePreviewResult {
   wastedWords: DraftWastedWord[];
   counts: Record<CoveragePreviewChange, number>;
   targets?: CoveragePreviewTarget[];
+  actions?: DraftActionPreview;
 }
 
 export interface MetadataDraft {

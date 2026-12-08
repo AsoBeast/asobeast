@@ -35,6 +35,11 @@ export type ActionsMetadataAudit = MetadataAuditResult & {
   placements: KeywordPlacements;
 };
 
+export interface ListingDraft {
+  texts: ListingDraftTexts;
+  localization: AppStoreLocalization | null;
+}
+
 interface AssembledAudit {
   inputs: ListingAuditInputs;
   built: BuiltListingAudit;
@@ -64,13 +69,18 @@ function draftedSources(
   app: JudgedApp,
   { market, localization }: DraftedListing,
   loaded: LoadedCoverage,
-  draft: ListingDraftTexts,
+  draft: ListingDraft,
 ): LoadedCoverage {
-  const target = draftTargetIn(app, market, localization);
-  const sources = withDraft(loaded.sources, app, target, draft);
+  const sources = withDraft(
+    loaded.sources,
+    app,
+    draftTargetIn(app, market, draft.localization ?? localization),
+    draft.texts,
+  );
+  const view = draftTargetIn(app, market, localization);
   return {
     sources,
-    view: draftedListing(app, sources, target, market) ?? loaded.view,
+    view: draftedListing(app, sources, view, market) ?? loaded.view,
   };
 }
 
@@ -92,7 +102,7 @@ export class MetadataService {
       appId,
       country,
       localization,
-      draft,
+      draft && { texts: draft, localization: null },
     );
     return result;
   }
@@ -100,7 +110,7 @@ export class MetadataService {
   async auditForActions(
     appId: string,
     country: string,
-    draft: ListingDraftTexts | null = null,
+    draft: ListingDraft | null = null,
   ): Promise<ActionsMetadataAudit> {
     const { result, inputs, built } = await this.assembled(
       appId,
@@ -115,7 +125,7 @@ export class MetadataService {
     appId: string,
     country: string | undefined,
     localization: AppStoreLocalization | null,
-    draft: ListingDraftTexts | null,
+    draft: ListingDraft | null,
   ): Promise<AssembledAudit> {
     const app = await this.ensureApp(appId);
     const market = country ?? app.country;

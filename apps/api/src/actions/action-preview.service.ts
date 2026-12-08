@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { DailyBudget } from '@asobeast/shared';
-import { ListingDraftTexts } from '../metadata/draft-coverage';
-import { MetadataService } from '../metadata/metadata.service';
+import { ListingDraft, MetadataService } from '../metadata/metadata.service';
 import { ActionContext, ActionContextLoader } from './action-context';
+import { auditMarkets } from './action-market-metadata';
 import {
   ActionPreview,
   previewActions,
@@ -11,8 +11,8 @@ import {
 
 export interface ListingDraftRequest {
   appId: string;
-  country: string;
-  draft: ListingDraftTexts;
+  countries: readonly string[];
+  draft: ListingDraft;
 }
 
 export class ActionPreviewUnavailableError extends Error {
@@ -20,6 +20,8 @@ export class ActionPreviewUnavailableError extends Error {
     super(`the actions of app ${appId} could not be loaded`);
   }
 }
+
+const skipUnreadableMarket = (): void => undefined;
 
 @Injectable()
 export class ActionPreviewService {
@@ -37,25 +39,27 @@ export class ActionPreviewService {
   }
 
   async preview(
-    { appId, country, draft }: ListingDraftRequest,
+    { appId, countries, draft }: ListingDraftRequest,
     budget: DailyBudget,
     now: Date,
   ): Promise<ActionPreview> {
     const [baseline, drafted] = await Promise.all([
       this.context(budget, now, [appId]),
-      this.metadata.auditForActions(appId, country, draft),
+      auditMarkets(
+        countries,
+        (country) => this.metadata.auditForActions(appId, country, draft),
+        skipUnreadableMarket,
+      ),
     ]);
     if (!baseline.apps.some((app) => app.id === appId)) {
       throw new ActionPreviewUnavailableError(appId);
     }
     return previewActions(
       baseline,
-      withDraftedMarket(baseline, appId, {
-        country,
-        coverage: drafted.coverage,
-        fields: drafted.fields,
-        placements: drafted.placements,
-      }),
+      drafted.reduce(
+        (context, market) => withDraftedMarket(context, appId, market),
+        baseline,
+      ),
       now,
     );
   }
