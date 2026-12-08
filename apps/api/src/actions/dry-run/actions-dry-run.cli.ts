@@ -11,6 +11,7 @@ import {
   parseDryRunCommand,
   previewReport,
 } from './actions-dry-run-command';
+import { withoutBootWrites } from './read-only-boot';
 
 async function report(
   command: DryRunCommand,
@@ -50,7 +51,10 @@ async function main(): Promise<void> {
 
   const app = await NestFactory.createApplicationContext(
     ActionsDryRunCliModule,
-    { logger: ['warn', 'error'] },
+    {
+      logger: ['warn', 'error'],
+      instrument: { instanceDecorator: withoutBootWrites },
+    },
   );
   try {
     const output = await app
