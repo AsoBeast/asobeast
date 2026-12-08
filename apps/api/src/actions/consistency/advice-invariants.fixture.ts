@@ -6,6 +6,7 @@ import {
   appliedListing,
   CASE_APP_ID,
   contextOf,
+  draftedContextOf,
   ListingCase,
 } from './listing-case.fixture';
 
@@ -179,4 +180,32 @@ export function detectionIsStable(context: ActionContext, now: Date): string[] {
   return JSON.stringify(first) === JSON.stringify(second)
     ? []
     : ['I7 detecting twice gave different fingerprints'];
+}
+
+export function appliedAdviceFailures(
+  listing: ListingCase,
+  action: PreviewedAction,
+  now: Date,
+): string[] {
+  const draft = draftFor(action, listing);
+  if (!draft) return [];
+  const before = contextOf(listing, now);
+  const after = draftedContextOf(before, listing, draft);
+  return [
+    ...appliedActionResolves(action, after, now),
+    ...noNewErrors(before, after),
+    ...noLostCoverage(before, after),
+  ];
+}
+
+export function invariantFailures(listing: ListingCase, now: Date): string[] {
+  const context = contextOf(listing, now);
+  const actions = detectActions(context, now);
+  return [
+    ...actions.flatMap((action) => appliedAdviceFailures(listing, action, now)),
+    ...adviceSettles(listing, now),
+    ...allAtOnceHolds(listing, now),
+    ...everyKeywordActionPlaced(actions),
+    ...detectionIsStable(context, now),
+  ];
 }

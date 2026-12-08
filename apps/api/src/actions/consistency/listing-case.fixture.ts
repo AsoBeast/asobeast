@@ -6,7 +6,7 @@ import {
   parseKeywordField,
   TrackedKeywordItem,
 } from '@asobeast/shared';
-import { ListingTexts } from '../../apps/listing-texts';
+import { ListingTexts, LocalizedTexts } from '../../apps/listing-texts';
 import { ListingDraftTexts, withDraft } from '../../metadata/draft-coverage';
 import { CoverageSources } from '../../metadata/keyword-coverage-judge';
 import { marketPlacements } from '../../metadata/keyword-placements';
@@ -38,6 +38,12 @@ export interface CaseKeyword {
   keywordClass?: KeywordClass;
 }
 
+export interface CaseLocalization {
+  localization: AppStoreLocalization;
+  title: string;
+  subtitle: string;
+}
+
 export interface ListingCase {
   store: Store;
   country: string;
@@ -50,6 +56,7 @@ export interface ListingCase {
   keywords: CaseKeyword[];
   competitorNames?: string[];
   volatileKeywords?: string[];
+  localized?: CaseLocalization;
 }
 
 export const caseKeywordId = (text: string): string => `kw_${text}`;
@@ -71,9 +78,28 @@ const textsOf = (listing: ListingCase): ListingTexts => ({
   description: listing.description ?? '',
 });
 
+const localizedOf = ({
+  localization,
+  title,
+  subtitle,
+}: CaseLocalization): LocalizedTexts => ({
+  localization,
+  texts: {
+    id: `snapshot-${localization}`,
+    title,
+    subtitle,
+    summary: subtitle,
+    description: '',
+  },
+});
+
 const sourcesOf = (listing: ListingCase): CoverageSources => ({
   listings: new Map([[listing.country, textsOf(listing)]]),
-  localized: new Map(),
+  localized: new Map(
+    listing.localized
+      ? [[listing.country, [localizedOf(listing.localized)]]]
+      : [],
+  ),
   keywordFields: fieldPhrases(
     listing.store === Store.APP_STORE && listing.keywordField
       ? [
