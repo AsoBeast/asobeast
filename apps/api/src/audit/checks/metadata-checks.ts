@@ -221,7 +221,7 @@ const cleanWordsIn =
     const placement = context.placements
       .get(keyword.id)
       ?.find((candidate) => candidate.field === field);
-    return placement && placement.blockedBy.length === 0
+    return placement && placement.room && placement.blockedBy.length === 0
       ? [placement.words]
       : [];
   };

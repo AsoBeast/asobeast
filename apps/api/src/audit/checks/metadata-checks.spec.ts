@@ -515,6 +515,37 @@ describe('subtitleChecks', () => {
     ).toBe('Add \u201ccollage maker\u201d to your subtitle');
   });
 
+  it('subtitle advice skips a keyword the subtitle has no room for', () => {
+    const checks = subtitleChecks(
+      appStoreContext({
+        title: 'Photo Lab',
+        subtitle: 'Retouch and share your art',
+        keywords: [
+          keyword('film look', 'primary', 90),
+          keyword('fx', 'secondary', 60),
+        ],
+        placements: new Map([
+          [
+            'film look',
+            [
+              {
+                ...placed('subtitle', 'film look'),
+                needs: 10,
+                free: 4,
+                room: false,
+              },
+            ],
+          ],
+          ['fx', [{ ...placed('subtitle', 'fx'), needs: 3, free: 4 }]],
+        ]),
+      }),
+    );
+
+    expect(
+      checks.find((item) => item.id === 'subtitle-keyword')?.advice?.title,
+    ).toBe('Add \u201cfx\u201d to your subtitle');
+  });
+
   it('flags a subtitle word already indexed from the title', () => {
     const checks = subtitleChecks(
       appStoreContext({
