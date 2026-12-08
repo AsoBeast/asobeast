@@ -770,19 +770,31 @@ test.describe("the keyword field hand off", () => {
     ).toBeNull();
   });
 
-  test("appends nothing to the keyword field when it cannot be known who manages it", async ({
+  test("waits to append to the keyword field until it is known who manages it", async ({
     page,
   }) => {
     await withCookie(page, "e2e-localizations-error", "1");
     await page.goto(`${DRAFT_PAGE}&draftField=keywordField&draftAdd=habit`);
+    const failed = editor(page).getByText(
+      "Could not read whether App Store Connect manages this keyword field.",
+    );
+    await expect(failed).toBeVisible();
 
-    await expect(page).not.toHaveURL(/draftAdd/);
+    await expect(page).toHaveURL(/draftAdd=habit/);
     expect(
       await page.evaluate(
         (key) => window.localStorage.getItem(key),
         `asobeast.listingDraft.${APP_DRAFT_LOCALES_ID}.en-US`,
       ),
     ).toBeNull();
+
+    await page.context().clearCookies({ name: "e2e-localizations-error" });
+    await editor(page).getByRole("button", { name: "Retry" }).click();
+
+    await expect(page).not.toHaveURL(/draftAdd/);
+    await expect(field(page, "Keyword field")).toHaveValue(
+      "study timer,deep work,habit",
+    );
   });
 
   test("keeps the drafted field read only until it is known who manages it", async ({
