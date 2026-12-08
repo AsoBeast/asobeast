@@ -193,6 +193,27 @@ const K2: ListingCase = {
   keywords: [{ text: 'nordvpn', keywordClass: 'competitorBrand' }],
 };
 
+const C1: ListingCase = {
+  store: Store.GOOGLE_PLAY,
+  country: 'us',
+  appName: 'Lumen',
+  title: 'Lumen',
+  shortDescription: 'Maps of the sky for stargazers.',
+  description: 'Lumen maps the night for you.',
+  keywords: [{ text: 'night sky' }, { text: 'night moon' }],
+};
+
+const C2: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'us',
+  appName: 'Coins',
+  title: 'Coins',
+  subtitle: '',
+  keywordField: '',
+  description: 'Coins keeps your money in order.',
+  keywords: [{ text: 'budget planner' }, { text: 'budget tracker tools' }],
+};
+
 describe('listing advice the next run keeps', () => {
   it('I7 and K1: an optimised listing opens no listing action and detects the same twice', () => {
     const context = contextOf(K1, NOW);
@@ -204,6 +225,17 @@ describe('listing advice the next run keeps', () => {
     ).toEqual([]);
     expect(detectionIsStable(context, NOW)).toEqual([]);
   });
+
+  it.each([
+    ['C1: two Google Play phrases sharing a word', C1],
+    ['C2: two App Store phrases sharing a word', C2],
+  ])(
+    '%s are advised so that applying both repeats no word',
+    (_name, listing) => {
+      expect(allAtOnceHolds(listing, NOW)).toEqual([]);
+      expect(adviceSettles(listing, NOW)).toEqual([]);
+    },
+  );
 
   it('K2: a competitor brand keyword is never advised for the own listing', () => {
     expect(detectedFor(K2, 'keyword.add_uncovered', 'nordvpn')).toBeUndefined();

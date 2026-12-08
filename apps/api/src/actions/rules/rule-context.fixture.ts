@@ -62,19 +62,26 @@ export const placement = (
   ...overrides,
 });
 
-const PLACED_EVERYWHERE: KeywordPlacement[] = (
-  [
-    'title',
-    'subtitle',
-    'keywordField',
-    'shortDescription',
-    'description',
-  ] as const
-).map((field) => placement(field));
+const PLACED_FIELDS = [
+  'title',
+  'subtitle',
+  'keywordField',
+  'shortDescription',
+  'description',
+] as const;
+
+const placedWords = (keywordId: string): string =>
+  keywordId === trackedKeyword().keywordId
+    ? trackedKeyword().text
+    : keywordId.replace(/[^a-z0-9]/gi, '');
 
 export class PlacedEverywhere extends Map<string, KeywordPlacement[]> {
   override get(keywordId: string): KeywordPlacement[] {
-    return super.get(keywordId) ?? PLACED_EVERYWHERE;
+    const words = placedWords(keywordId);
+    return (
+      super.get(keywordId) ??
+      PLACED_FIELDS.map((field) => placement(field, { words, after: words }))
+    );
   }
 }
 

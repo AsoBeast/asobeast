@@ -1,6 +1,7 @@
 import { ActionContext } from '../action-context';
 import { appListings } from '../action-market-metadata';
 import { detectActions, PreviewedAction } from '../action-preview';
+import { PLANNED_WORDS_BLOCK } from '../rules/placement-advice';
 import { draftFor } from './apply-advice.fixture';
 import {
   appliedListing,
@@ -26,12 +27,17 @@ const KEYWORD_RULES: ReadonlySet<string> = new Set([
 const caseMarkets = (context: ActionContext) =>
   appListings(context.apps.find((app) => app.id === CASE_APP_ID)!);
 
-const errorIssues = (context: ActionContext): Set<string> =>
+const COUNTED_WARNINGS: ReadonlySet<string> = new Set(['keyword-stuffing']);
+
+const countedIssues = (context: ActionContext): Set<string> =>
   new Set(
     caseMarkets(context).flatMap((market) =>
       market.fields.flatMap((field) =>
         field.issues
-          .filter((issue) => issue.severity === 'error')
+          .filter(
+            (issue) =>
+              issue.severity === 'error' || COUNTED_WARNINGS.has(issue.rule),
+          )
           .map(
             (issue) =>
               `${market.country} ${field.field} ${issue.rule} "${issue.offendingText ?? ''}"`,
@@ -49,15 +55,24 @@ const coveredKeywords = (context: ActionContext): Set<string> =>
     ),
   );
 
+const listingKey = (action: PreviewedAction): string =>
+  `${action.rule} ${action.keywordId ?? action.discriminator}`;
+
 const liveListingFingerprints = (actions: PreviewedAction[]): Set<string> =>
   new Set(
     actions
       .filter((action) => !action.withheld && LISTING_RULES.has(action.rule))
-      .map(
-        (action) =>
-          `${action.rule} ${action.keywordId ?? action.discriminator}`,
-      ),
+      .map(listingKey),
   );
+
+const waitsOnPlannedWords = (action: PreviewedAction): boolean =>
+  action.withheld === true &&
+  ((action.evidence as { blockedBy?: string[] }).blockedBy ?? []).includes(
+    PLANNED_WORDS_BLOCK,
+  );
+
+const plannedWordWaits = (actions: PreviewedAction[]): Set<string> =>
+  new Set(actions.filter(waitsOnPlannedWords).map(listingKey));
 
 const evidenceField = (action: PreviewedAction, key: string): unknown =>
   (action.evidence as unknown as Record<string, unknown>)[key];
@@ -82,8 +97,8 @@ export function noNewErrors(
   before: ActionContext,
   after: ActionContext,
 ): string[] {
-  const known = errorIssues(before);
-  return [...errorIssues(after)]
+  const known = countedIssues(before);
+  return [...countedIssues(after)]
     .filter((issue) => !known.has(issue))
     .map((issue) => `I2 new error ${issue}`);
 }
@@ -119,6 +134,7 @@ export function adviceSettles(listing: ListingCase, now: Date): string[] {
   let current = listing;
   let actions = detectActions(contextOf(current, now), now);
   let live = liveListingFingerprints(actions);
+  let waiting = plannedWordWaits(actions);
   for (let round = 1; round <= MAX_ADVICE_ROUNDS; round += 1) {
     const next = applyAll(current, actions);
     if (next.applied === 0) return failures;
@@ -128,7 +144,7 @@ export function adviceSettles(listing: ListingCase, now: Date): string[] {
     for (const fingerprint of nextLive) {
       if (resolved.has(fingerprint)) {
         failures.push(`I4 round ${round} brought back ${fingerprint}`);
-      } else if (!live.has(fingerprint)) {
+      } else if (!live.has(fingerprint) && !waiting.has(fingerprint)) {
         failures.push(`I4 round ${round} opened ${fingerprint}`);
       }
     }
@@ -136,6 +152,7 @@ export function adviceSettles(listing: ListingCase, now: Date): string[] {
       if (!nextLive.has(fingerprint)) resolved.add(fingerprint);
     }
     live = nextLive;
+    waiting = plannedWordWaits(actions);
   }
   return applyAll(current, actions).applied === 0
     ? failures

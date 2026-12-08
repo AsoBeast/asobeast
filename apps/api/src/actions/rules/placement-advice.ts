@@ -14,6 +14,8 @@ import {
   roomFirst,
 } from '../placement-plan';
 
+export const PLANNED_WORDS_BLOCK: PlacementBlock = 'repeats-planned-words';
+
 export type PlacementAdvice =
   { placements: ActionPlacement[] } | { blockedBy: PlacementBlock[] };
 
@@ -59,6 +61,20 @@ const placementsOf = (
 ): readonly ActionPlacement[] | undefined =>
   (detection.evidence as { placements?: ActionPlacement[] }).placements;
 
+function blockedByPlan(detection: DetectedAction): DetectedAction {
+  const evidence = Object.fromEntries(
+    Object.entries(detection.evidence).filter(([key]) => key !== 'placements'),
+  );
+  return {
+    ...detection,
+    withheld: true,
+    evidence: {
+      ...evidence,
+      blockedBy: [PLANNED_WORDS_BLOCK],
+    } as unknown as ActionEvidence,
+  };
+}
+
 interface PlannedDetections {
   detections: DetectedAction[];
   left: ReadonlyMap<string, FieldBudget>;
@@ -98,12 +114,13 @@ export function planDetections(
   return {
     detections: detections.map((detection) => {
       const placements = planned.get(detection.keywordId ?? '');
-      return placements && !detection.withheld
+      if (!placements || detection.withheld) return detection;
+      return placements.length > 0
         ? {
             ...detection,
             evidence: { ...detection.evidence, placements } as ActionEvidence,
           }
-        : detection;
+        : blockedByPlan(detection);
     }),
     left,
   };
