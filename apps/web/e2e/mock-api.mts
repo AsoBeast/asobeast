@@ -80,7 +80,7 @@ import {
 } from "./keyword-inspections-mock.mts";
 import { seededInspections } from "./keyword-inspection-fixtures.mts";
 import { funnelFor, funnelSpikesFor } from "./store-funnel.mts";
-import { dailyRunsOf } from "./daily-runs.mts";
+import { dailyRunsOf, withoutMissedDay } from "./daily-runs.mts";
 import {
   COVERAGE_PREVIEW_FAIL_COOKIE,
   COVERAGE_PREVIEW_MARKETS_COOKIE,
@@ -1028,6 +1028,22 @@ function storeConnectionFor(req: IncomingMessage, store: Store) {
     cookieValue(req, PLAY_CONNECTION_COOKIE),
     false,
   ).connections.find((item) => item.store === store);
+}
+
+function withoutMissedPortfolioDay(
+  history: PortfolioHistory,
+  missed: boolean,
+): PortfolioHistory {
+  return {
+    ...history,
+    points: withoutMissedDay(history.points, missed),
+    previous: withoutMissedDay(history.previous, missed, history.days),
+    bands: history.bands && withoutMissedDay(history.bands, missed),
+    apps: history.apps?.map((app) => ({
+      ...app,
+      points: withoutMissedDay(app.points, missed),
+    })),
+  };
 }
 
 function hasCookie(
@@ -4012,11 +4028,14 @@ const routes: Route[] = [
       const listed = hasCookie(req, "portfolio_many", "1")
         ? [...portfolioApps, ...MANY_PORTFOLIO_APPS]
         : portfolioApps;
-      const history: PortfolioHistory = portfolioHistoryFor(
-        days,
-        hasCookie(req, "portfolio_empty", "1") ? [] : listed,
-        insightsFor(req),
-        { appId: query.get("appId") ?? undefined, store },
+      const history = withoutMissedPortfolioDay(
+        portfolioHistoryFor(
+          days,
+          hasCookie(req, "portfolio_empty", "1") ? [] : listed,
+          insightsFor(req),
+          { appId: query.get("appId") ?? undefined, store },
+        ),
+        hasCookie(req, DAILY_RUNS_COOKIE),
       );
       const token = cookieValue(req, INSIGHTS_HOLD_COOKIE);
       if (!token) return json(res, 200, history);
@@ -5368,11 +5387,19 @@ const routes: Route[] = [
     },
   },
   withinHistoryRange(
-    appRoute(/^\/apps\/([^/]+)\/visibility-history$/, (dataset, query) =>
-      query.get("compare") === "competitors"
-        ? visibilityComparedFor(dataset, query)
-        : visibilityThrough(dataset.visibility, query.get("to")),
-    ),
+    appRoute(/^\/apps\/([^/]+)\/visibility-history$/, (dataset, query, req) => {
+      if (query.get("compare") === "competitors") {
+        return visibilityComparedFor(dataset, query);
+      }
+      const history = visibilityThrough(dataset.visibility, query.get("to"));
+      return {
+        ...history,
+        points: withoutMissedDay(
+          history.points,
+          hasCookie(req, DAILY_RUNS_COOKIE),
+        ),
+      };
+    }),
     visibilityHistoryDays,
   ),
   appRoute(

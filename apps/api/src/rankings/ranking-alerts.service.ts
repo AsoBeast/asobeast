@@ -18,7 +18,7 @@ import {
   positionAlert,
   RankCapture,
 } from './rank-milestones';
-import { appsByStoreAppId, toDateKey } from './rankings.support';
+import { appsByStoreAppId, DAY_MS, toDateKey } from './rankings.support';
 import { detectEntrants, SerpSnapshotDay } from './serp-movers';
 import { TOP_TEN_ROWS } from './top-ten';
 
@@ -53,6 +53,14 @@ const undoingMark = (undoing: boolean): { undoesDrop?: true } =>
 
 const fromCountOf = (count: number | null | undefined) =>
   typeof count === 'number' ? { fromResultCount: count } : {};
+
+const fromDateOf = (
+  previous: PreviousRanking,
+  date: Date,
+): { fromDate?: string } =>
+  date.getTime() - previous.date.getTime() > DAY_MS
+    ? { fromDate: toDateKey(previous.date) }
+    : {};
 
 @Injectable()
 export class RankingAlertsService {
@@ -142,6 +150,7 @@ export class RankingAlertsService {
         keyword,
         from,
         to: position,
+        ...fromDateOf(previous, date),
         fromDepth: previous.depth,
         toDepth: depth,
         toResultCount: resultCount,
@@ -158,6 +167,7 @@ export class RankingAlertsService {
         keyword,
         from,
         to: position,
+        ...fromDateOf(previous, date),
         fromDepth: previous.depth,
         toDepth: depth,
         ...fromCountOf(previous.resultCount),
@@ -229,6 +239,7 @@ export class RankingAlertsService {
         direction: alert.milestone.direction,
         from: previous.position,
         to,
+        ...fromDateOf(previous, date),
         fromDepth: previous.depth,
         toDepth: depth,
         ...fromCountOf(previous.resultCount),
@@ -353,6 +364,7 @@ export class RankingAlertsService {
         },
         from,
         to: check.capture.position,
+        ...fromDateOf(previous, check.date),
         fromDepth: previous.depth,
         toDepth: check.depth,
       });

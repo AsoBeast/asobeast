@@ -8,6 +8,7 @@ import {
 } from '@asobeast/shared';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
+import { captureWindowStart } from './capture-window';
 import { previousDailyRun } from './daily-schedule';
 import { runStateOf } from './run-state';
 
@@ -39,7 +40,7 @@ export class RunStatusService {
 
     const [tracking, captures] = await Promise.all([
       this.tracked(),
-      this.captures(trigger),
+      this.captures(captureWindowStart(trigger, now)),
     ]);
 
     const stores: StoreRunStatus[] = STORES.map((store) => ({
@@ -75,14 +76,14 @@ export class RunStatusService {
     `;
   }
 
-  private captures(trigger: Date): Promise<CaptureRow[]> {
+  private captures(since: Date): Promise<CaptureRow[]> {
     return this.prisma.$queryRaw<CaptureRow[]>`
       SELECT k."store",
              COUNT(DISTINCT r."keywordId")::int AS captured,
              MAX(r."createdAt") AS "lastCaptureAt"
       FROM "KeywordRanking" r
       JOIN "Keyword" k ON k."id" = r."keywordId"
-      WHERE r."createdAt" >= ${trigger}
+      WHERE r."createdAt" >= ${since}
       GROUP BY 1
     `;
   }

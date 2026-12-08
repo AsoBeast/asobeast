@@ -1,7 +1,7 @@
 import type { DailyRunDay, DailyRuns } from "@asobeast/shared";
 import { utcDaysAgo } from "./fixtures.mts";
 
-const MISSED_DAYS_AGO = 5;
+export const MISSED_DAYS_AGO = 5;
 
 const DAY_MS = 86_400_000;
 
@@ -27,4 +27,13 @@ export function dailyRunsOf(query: URLSearchParams): DailyRuns {
     days.push(dayOf(new Date(at).toISOString().slice(0, 10), missed));
   }
   return { days };
+}
+
+export function withoutMissedDay<T extends { date: string }>(
+  points: readonly T[],
+  missed: boolean,
+  shiftedBy = 0,
+): T[] {
+  const day = utcDaysAgo(MISSED_DAYS_AGO + shiftedBy);
+  return missed ? points.filter((point) => point.date !== day) : [...points];
 }

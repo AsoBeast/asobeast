@@ -147,6 +147,44 @@ describe('Pipeline store routing (e2e)', () => {
     );
   });
 
+  it('leaves a keyword checked today out of the daily run', async () => {
+    const appId = await seedApp(Store.APP_STORE, 'apple-checked-today');
+    const { keywordId: checkedId } =
+      await prisma.trackedKeyword.findFirstOrThrow({
+        where: { appId },
+        select: { keywordId: true },
+      });
+    const unchecked = await prisma.keyword.create({
+      data: { text: 'journal', store: Store.APP_STORE, country: 'us' },
+    });
+    await prisma.trackedKeyword.create({
+      data: {
+        appId,
+        keywordId: unchecked.id,
+        source: 'MANUAL',
+        active: true,
+      },
+    });
+    await prisma.keywordRanking.create({
+      data: {
+        appId,
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        keywordId: checkedId,
+        date: utcToday(),
+        position: 4,
+      },
+    });
+
+    await asWorkspace(app, () => pipeline.fanOutDaily());
+
+    const checks = (await jobsOn(QUEUES.APP_STORE)).filter(
+      (job) => job.name === JOBS.CHECK_KEYWORD,
+    );
+    expect(checks.map((job) => job.id)).toEqual([
+      `daily~check~${unchecked.id}~${utcToday().toISOString().slice(0, 10)}`,
+    ]);
+  });
+
   it('schedules chart checks for an App Store app stored the way the scraper maps it', async () => {
     const appId = await seedApp(Store.APP_STORE, 'apple-charts');
     await prisma.appSnapshot.create({

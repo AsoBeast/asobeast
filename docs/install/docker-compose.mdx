@@ -54,7 +54,7 @@ Both files declare the same project name, the same volumes and the same limits, 
 | Service | Role | Notes |
 | --- | --- | --- |
 | `postgres` | Durable system of record | Volume `pgdata`. Back this up |
-| `redis` | BullMQ queue state | Volume `redisdata`. Reconstructible, so it needs no application backup |
+| `redis` | BullMQ queue state | Volume `redisdata`, with an append only file. Reconstructible, so it needs no application backup |
 | `api` | NestJS API, queue workers, daily pipeline | Applies Prisma migrations and seeds the default workspace on boot |
 | `web` | Next.js dashboard and same origin proxy | The only service that publishes a port |
 

@@ -126,12 +126,15 @@ export class StoreJobsHandler {
           captureLocalizationsPayloadOf(job),
         );
         return;
-      case JOBS.CHECK_KEYWORD:
+      case JOBS.CHECK_KEYWORD: {
+        const { keywordId, origin } = job.data as CheckKeywordPayload;
         await this.rankings.checkKeyword(
-          (job.data as CheckKeywordPayload).keywordId,
+          keywordId,
           isFinalAttempt(job),
+          origin ?? 'requested',
         );
         return;
+      }
       case JOBS.CHECK_CATEGORY:
         await this.categoryRanks.checkCategory(
           job.data as CheckCategoryPayload,

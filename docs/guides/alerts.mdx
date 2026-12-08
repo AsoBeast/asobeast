@@ -115,7 +115,7 @@ The same rules hold in both delivery modes. A new review never fires for a revie
 
 ## Milestones, first rankings and overtakes
 
-`rank.dropped` and `rank.improved` report moves of at least `ALERT_RANK_DROP_THRESHOLD` places. These three events report what a move means, whatever its size. Each compares today's check with the previous check of the same app and keyword, so a keyword checked for the first time fires none of them, and adding keywords never floods a channel.
+`rank.dropped` and `rank.improved` report moves of at least `ALERT_RANK_DROP_THRESHOLD` places. These three events report what a move means, whatever its size. Each compares today's check with the previous check of the same app and keyword, so a keyword checked for the first time fires none of them, and adding keywords never floods a channel. After a day without a check the alert still compares with the previous check, and its sentence ends with "compared with the check on" and that day, so a move over two days does not read like a move overnight.
 
 | Event | Rule |
 | --- | --- |
@@ -276,7 +276,7 @@ A granular event looks like this.
 }
 ```
 
-A milestone and an overtake look like this. `rank.first` carries `position` and `depth` instead of the move. `fromDepth` and `toDepth` are the depths those two checks reached, usually about 30 on Google Play. `resultCount` fields carry meaning only at 0, which says the store lists no apps for the search on that side: a drop carries `toResultCount`, an improvement carries `fromResultCount`, a milestone can carry both, and an overtake carries none because both apps sat in the same search.
+A milestone and an overtake look like this. `rank.first` carries `position` and `depth` instead of the move. `fromDepth` and `toDepth` are the depths those two checks reached, usually about 30 on Google Play. `resultCount` fields carry meaning only at 0, which says the store lists no apps for the search on that side: a drop carries `toResultCount`, an improvement carries `fromResultCount`, a milestone can carry both, and an overtake carries none because both apps sat in the same search. `rank.dropped`, `rank.improved`, `rank.milestone` and `rank.overtaken` also carry `fromDate`, the UTC day of the check they compare with, only when that check is older than the day before. Confirmed alerts never carry it.
 
 ```json
 {

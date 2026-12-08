@@ -144,6 +144,8 @@ BullMQ job state is not a cache. Under an eviction policy Redis would silently d
 
 Do not change this to `allkeys-lru` for convenience.
 
+Redis also runs with `appendonly yes` and `appendfsync everysec`, so a crash loses at most about a second of queue state. Its rewrites fork like the snapshots it already took, inside the same 320M ceiling: the 128M above `maxmemory` holds the copied pages and the append buffers. `pnpm check:compose-redis` keeps the four settings on every published Compose file.
+
 ### Every container log is rotated
 
 Each service writes to the `json-file` driver capped at 10 MB across 3 files, so no container can grow past 30 MB of logs and the four together cannot pass 120 MB.

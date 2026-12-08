@@ -8,6 +8,14 @@ export const root = resolve(
   "..",
 );
 
+export const PUBLISHED_COMPOSITIONS = [
+  ["docker-compose.yml"],
+  ["docker-compose.yml", "docker-compose.tunnel.yml"],
+  ["docker-compose.pull.yml"],
+  ["docker-compose.pull.yml", "docker-compose.tunnel.yml"],
+  ["docker-compose.portainer.yml"],
+];
+
 export function composeConfig(files, env = {}) {
   const raw = execFileSync(
     "docker",

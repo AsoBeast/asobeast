@@ -24,8 +24,10 @@ import {
   isChangeField,
   isStoreField,
   RankDroppedPayload,
+  RankFirstPayload,
   RankImprovedPayload,
   RankMilestonePayload,
+  RankOvertakenPayload,
   StoryRef,
   STORE_CHANGE_FIELDS,
   WEBHOOK_EVENTS,
@@ -519,6 +521,22 @@ describe('the confirmed drop fields', () => {
     expect(improvement.undoesDrop).toBeUndefined();
     expect(milestone.confirmed).toBeUndefined();
     expect(milestone.undoesDrop).toBeUndefined();
+  });
+
+  it('types the day a rank alert compares with as an optional string', () => {
+    expectTypeOf<RankDroppedPayload['fromDate']>().toEqualTypeOf<
+      string | undefined
+    >();
+    expectTypeOf<RankImprovedPayload['fromDate']>().toEqualTypeOf<
+      string | undefined
+    >();
+    expectTypeOf<RankMilestonePayload['fromDate']>().toEqualTypeOf<
+      string | undefined
+    >();
+    expectTypeOf<RankOvertakenPayload['fromDate']>().toEqualTypeOf<
+      string | undefined
+    >();
+    expectTypeOf<RankFirstPayload>().not.toHaveProperty('fromDate');
   });
 
   it('types the markers as booleans', () => {

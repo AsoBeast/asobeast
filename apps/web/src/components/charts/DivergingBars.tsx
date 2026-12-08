@@ -17,6 +17,7 @@ import {
 import { formatDayMonth, formatNumber } from "@/lib/format";
 import { ChartKey } from "./ChartKey";
 import { ChartNotice, trendState } from "./ChartStates";
+import { NOT_CHECKED } from "./pivot";
 import {
   fallen,
   type DivergingRow,
@@ -92,14 +93,25 @@ function DivergingTooltip({
             ]
           : []
       }
-      footer={
-        row.checked ? (
-          notes(row.date)
-        ) : (
-          <span className="text-muted-foreground">Not checked</span>
-        )
-      }
+      footer={<DivergingFooter row={row} notes={notes} />}
     />
+  );
+}
+
+export function DivergingFooter({
+  row,
+  notes,
+}: {
+  row: DivergingRow;
+  notes: DivergingNotes;
+}) {
+  return (
+    <>
+      {row.checked ? null : (
+        <span className="text-muted-foreground">{NOT_CHECKED}</span>
+      )}
+      {notes(row.date)}
+    </>
   );
 }
 

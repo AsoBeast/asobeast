@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DailyRunDay } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
-import { missedDays, NoDailyRunNote } from "./daily-runs";
+import { missedDays, newestMissed, NoDailyRunNote } from "./daily-runs";
 
 const dayOf = (date: string, state: DailyRunDay["state"]): DailyRunDay => ({
   date,
@@ -25,6 +25,18 @@ describe("missedDays", () => {
     };
 
     expect(missedDays(runs)).toEqual(new Set(["2026-12-02", "2026-12-03"]));
+  });
+});
+
+describe("newestMissed", () => {
+  it("answers nothing when no day was missed", () => {
+    expect(newestMissed(new Set())).toBeUndefined();
+  });
+
+  it("answers the latest missed day whatever the order", () => {
+    expect(
+      newestMissed(new Set(["2026-12-03", "2026-12-06", "2026-12-01"])),
+    ).toBe("2026-12-06");
   });
 });
 

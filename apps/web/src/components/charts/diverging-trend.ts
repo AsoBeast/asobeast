@@ -1,4 +1,4 @@
-import { dayTicks, valueAxis, windowDays } from "./trend-axis";
+import { dayTicks, valueAxis, windowDays, windowEnd } from "./trend-axis";
 
 export interface DivergingRow {
   date: string;
@@ -27,7 +27,8 @@ export interface DailyPair {
 export function divergingTrend(
   pairs: DailyPair[],
   days: number,
-  active = pairs.length,
+  active?: number,
+  through?: string,
 ): DivergingTrend {
   const newest = pairs.at(-1);
   if (newest === undefined) {
@@ -41,7 +42,7 @@ export function divergingTrend(
     };
   }
   const byDate = new Map(pairs.map((pair) => [pair.date, pair]));
-  const dates = windowDays(newest.date, days);
+  const dates = windowDays(windowEnd(newest.date, through), days);
   const rows = dates.map((date): DivergingRow => {
     const pair = byDate.get(date);
     return {
@@ -57,7 +58,7 @@ export function divergingTrend(
   return {
     rows,
     days,
-    checked: active,
+    checked: active ?? rows.filter((row) => row.checked).length,
     domain: [-top, top],
     valueTicks: [
       ...valueTicks

@@ -141,8 +141,11 @@ export interface DeliverEmailPayload extends WorkspaceJobPayload {
   payload: AlertPayload;
 }
 
+export type CheckOrigin = 'requested' | 'scheduled';
+
 export interface CheckKeywordPayload extends WorkspaceJobPayload {
   keywordId: string;
+  origin?: CheckOrigin;
 }
 
 export interface InspectKeywordPayload extends WorkspaceJobPayload {

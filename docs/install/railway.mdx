@@ -20,7 +20,7 @@ One Railway project with four services on its private network.
 | `Postgres` | `postgres:18-alpine` | No |
 | `Redis` | `redis:8-alpine` | No |
 
-The `web` service is health checked on `/api/health` and the `api` service on `/health`. `Postgres` keeps its data on a volume mounted at `/var/lib/postgresql`, and `Redis` keeps its queue state on one mounted at `/data` and starts with the same memory ceiling and eviction policy as the Compose stack.
+The `web` service is health checked on `/api/health` and the `api` service on `/health`. `Postgres` keeps its data on a volume mounted at `/var/lib/postgresql`, and `Redis` keeps its queue state on one mounted at `/data` and starts with the same memory ceiling, eviction policy and append only file as the Compose stack.
 
 The template also sets what depends on Railway's edge proxy. `TRUST_PROXY` is `1` on `web`, for the edge, and `1` on `api`, for the web hop. `AUTH_COOKIE_SECURE` is `true`, and `WEB_PUBLIC_URL` is `https://${{web.RAILWAY_PUBLIC_DOMAIN}}`. See [Verify the hop count](/security/hosting#verify-the-hop-count) for why the hop count matters.
 
@@ -57,7 +57,7 @@ Every other variable, with its default, is in the [configuration reference](/con
 
 Open the `web` service, then **Settings**, then **Networking**, and add a custom domain. Railway shows the DNS record to create at your registrar and issues the certificate once the record resolves.
 
-Add the domain to `web` only. The API is reached through the web origin at `/api/backend/*`, so it never needs a domain of its own. Then set `WEB_PUBLIC_URL` on `api` to `https://` followed by the new name, because it still points at the Railway domain and builds the alert, confirmation and recovery links. See [Set WEB\_PUBLIC\_URL](/security/hosting#set-web_public_url).
+Add the domain to `web` only. The API is reached through the web origin at `/api/backend/*`, so it never needs a domain of its own. Then set `WEB_PUBLIC_URL` on `api` to `https://` followed by the new name, because it still points at the Railway domain and builds the alert, confirmation and recovery links. See [Set WEB_PUBLIC_URL](/security/hosting#set-web_public_url).
 
 ## Upgrade
 

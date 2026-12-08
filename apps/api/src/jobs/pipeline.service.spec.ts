@@ -19,8 +19,12 @@ import {
 import { JOBS, QUEUES } from './jobs.types';
 import { QuotaService } from '../auth/quota.service';
 import { ActiveWorkspaces } from './active-workspaces';
+import { CheckedToday } from './checked-today';
 import { DailyCapacity } from './daily-capacity.service';
-import { DailyTargetsCollector } from './daily-targets.service';
+import {
+  DailyTargetsCollector,
+  type KeywordTarget,
+} from './daily-targets.service';
 import { OverLimitRegistry } from './over-limit.registry';
 import { dedupeChildren, PipelineService } from './pipeline.service';
 
@@ -112,6 +116,11 @@ describe('PipelineService', () => {
     $queryRaw: jest.fn().mockResolvedValue([]),
     trackedKeyword: { findMany: jest.fn().mockResolvedValue([]) },
   });
+  const passThrough = () => ({
+    uncheckedOf: jest.fn((keywords: KeywordTarget[]) =>
+      Promise.resolve(keywords),
+    ),
+  });
   const buildTrackedKeywords = (store: Store = 'APP_STORE') => ({
     require: jest.fn().mockResolvedValue({
       id: 'keyword',
@@ -132,6 +141,7 @@ describe('PipelineService', () => {
     quota = quotaOff,
     capacity = hostCapacity(),
     workspaces = fanOut,
+    checkedToday = passThrough(),
   }: {
     appStoreQueue?: ReturnType<typeof buildQueue>;
     gplayQueue?: ReturnType<typeof buildQueue>;
@@ -143,11 +153,13 @@ describe('PipelineService', () => {
     quota?: QuotaService;
     capacity?: DailyCapacity;
     workspaces?: WorkspaceFanOut;
+    checkedToday?: ReturnType<typeof passThrough>;
   } = {}) => ({
     appStoreQueue,
     gplayQueue,
     flowProducer,
     trackedKeywords,
+    checkedToday,
     service: new PipelineService(
       appStoreQueue as unknown as Queue,
       gplayQueue as unknown as Queue,
@@ -166,6 +178,7 @@ describe('PipelineService', () => {
       quota,
       overLimit,
       capacity,
+      checkedToday as unknown as CheckedToday,
     ),
   });
 
@@ -349,6 +362,144 @@ describe('PipelineService', () => {
 
       const [flow] = flowProducer.add.mock.calls[0] as [FlowJob];
       expect(flow.children ?? []).toHaveLength(1);
+    });
+  });
+
+  describe('a keyword already checked today', () => {
+    const twoKeywords = (markets: unknown[] = []) => ({
+      app: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'primary',
+            isCompetitor: false,
+            store: 'APP_STORE',
+            country: 'us',
+            primaryAppId: null,
+          },
+        ]),
+      },
+      $queryRaw: jest.fn().mockResolvedValue(markets),
+      trackedKeyword: {
+        findMany: jest.fn().mockResolvedValue([
+          { keywordId: 'kw1', keyword: { store: 'APP_STORE' } },
+          { keywordId: 'kw2', keyword: { store: 'APP_STORE' } },
+        ]),
+      },
+    });
+    const dropping = (keywordId: string, inWorkspace?: string) => ({
+      uncheckedOf: jest.fn((keywords: KeywordTarget[]) =>
+        Promise.resolve(
+          inWorkspace !== undefined && workspace.current !== inWorkspace
+            ? keywords
+            : keywords.filter((keyword) => keyword.keywordId !== keywordId),
+        ),
+      ),
+    });
+    const childrenOf = (flowProducer: ReturnType<typeof buildFlowProducer>) =>
+      (flowProducer.add.mock.calls[0] as [FlowJob])[0].children ?? [];
+    const checkIds = (children: FlowJob[]) =>
+      children
+        .filter((child) => child.name === JOBS.CHECK_KEYWORD)
+        .map((child) => child.opts?.jobId);
+
+    it('queues no daily check for it', async () => {
+      const { service, flowProducer } = buildService({
+        prisma: twoKeywords(),
+        checkedToday: dropping('kw1'),
+      });
+
+      await service.fanOutDaily();
+
+      const children = childrenOf(flowProducer);
+      expect(checkIds(children)).toEqual(['daily~check~kw2~2026-07-27']);
+      expect(
+        children
+          .filter((child) => child.name !== JOBS.CHECK_KEYWORD)
+          .map((child) => child.opts?.jobId),
+      ).toEqual([
+        'daily~refresh~primary~2026-07-27',
+        'daily~reviews~primary~2026-07-27',
+      ]);
+    });
+
+    it('still refreshes its markets', async () => {
+      const { service, flowProducer } = buildService({
+        prisma: twoKeywords([
+          { appId: 'primary', country: 'de', keywordId: 'kw1' },
+        ]),
+        checkedToday: dropping('kw1'),
+      });
+
+      await service.fanOutDaily();
+
+      expect(
+        childrenOf(flowProducer)
+          .filter((child) => child.name === JOBS.REFRESH_APP)
+          .map((child) => child.data as { appId: string; country?: string }),
+      ).toEqual([
+        expect.objectContaining({ appId: 'primary' }),
+        expect.objectContaining({ appId: 'primary', country: 'de' }),
+      ]);
+    });
+
+    it('counts only the checks it queued', async () => {
+      const { service, flowProducer } = buildService({
+        prisma: twoKeywords(),
+        checkedToday: dropping('kw1'),
+      });
+
+      const summary = await service.fanOutDaily();
+
+      expect(summary.keywords).toBe(1);
+      expect(
+        (flowProducer.add.mock.calls[0] as [FlowJob])[0].data,
+      ).toMatchObject({ keywords: 1 });
+    });
+
+    it('asks with the day it plans', async () => {
+      const checkedToday = passThrough();
+      const { service } = buildService({
+        prisma: twoKeywords(),
+        checkedToday,
+      });
+
+      await service.scheduleDaily('2026-07-26');
+
+      expect(checkedToday.uncheckedOf).toHaveBeenCalledWith(
+        [
+          { keywordId: 'kw1', store: 'APP_STORE' },
+          { keywordId: 'kw2', store: 'APP_STORE' },
+        ],
+        new Date('2026-07-26T00:00:00.000Z'),
+      );
+    });
+
+    it('keeps the keyword when another workspace still needs it', async () => {
+      const { service, flowProducer } = buildService({
+        prisma: twoKeywords(),
+        workspaces: twoWorkspaces,
+        checkedToday: dropping('kw1', 'ws_one'),
+      });
+
+      await service.fanOutDaily();
+
+      expect(
+        checkIds(childrenOf(flowProducer)).filter(
+          (jobId) => jobId === 'daily~check~kw1~2026-07-27',
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('checks everything on a manual workspace run', async () => {
+      const checkedToday = passThrough();
+      const { service } = buildService({
+        prisma: twoKeywords(),
+        checkedToday,
+      });
+
+      await service.fanOutWorkspaceDaily(DEFAULT_WORKSPACE_ID);
+
+      expect(checkedToday.uncheckedOf).not.toHaveBeenCalled();
     });
   });
 
@@ -603,6 +754,20 @@ describe('PipelineService', () => {
       [JOBS.SYNC_REVIEWS, QUEUES.APP_STORE],
       [JOBS.CHECK_CATEGORY, QUEUES.APP_STORE],
     ]);
+    expect(
+      flow.children
+        ?.filter(({ name }) => name === JOBS.CHECK_KEYWORD)
+        .map(({ data }) => data as Record<string, unknown>),
+    ).toEqual([
+      expect.objectContaining({
+        keywordId: 'apple-keyword',
+        origin: 'scheduled',
+      }),
+      expect.objectContaining({
+        keywordId: 'gplay-keyword',
+        origin: 'scheduled',
+      }),
+    ]);
     for (const child of flow.children ?? []) {
       expect(child.opts).toMatchObject({
         ...JOB_OPTIONS,
@@ -727,6 +892,31 @@ describe('PipelineService', () => {
       ...gplayQueue.add.mock.calls,
     ];
     expect(calls.every((call) => !('parent' in (call[2] ?? {})))).toBe(true);
+  });
+
+  it('leaves the origin off a manual app run', async () => {
+    const appStoreQueue = buildQueue();
+    const prisma = {
+      app: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'primary',
+          store: 'APP_STORE',
+          isCompetitor: false,
+          competitors: [],
+          tracked: [{ keywordId: 'keyword', keyword: { store: 'APP_STORE' } }],
+        }),
+      },
+    };
+    const { service } = buildService({ appStoreQueue, prisma });
+
+    await service.fanOutApp('primary');
+
+    const checks = appStoreQueue.add.mock.calls.filter(
+      ([name]) => name === JOBS.CHECK_KEYWORD,
+    );
+    expect(checks).toHaveLength(1);
+    expect(checks[0][1]).toMatchObject({ keywordId: 'keyword' });
+    expect(checks[0][1]).not.toHaveProperty('origin');
   });
 
   describe('a manual run after earlier work', () => {

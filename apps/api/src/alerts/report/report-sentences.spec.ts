@@ -100,6 +100,34 @@ describe('sentenceOf', () => {
     );
   });
 
+  describe('after a gap in the checks', () => {
+    const clause = ', compared with the check on 3 Dec 2026';
+
+    it('names the check a drop compares with', () => {
+      expect(withFlags({ ...dropped, fromDate: '2026-12-03' }).text).toBe(
+        `My App dropped from #4 to #12 for "fitness app" in 🇺🇸 US${clause}`,
+      );
+    });
+
+    it('keeps a drop after a normal day as it was', () => {
+      expect(withFlags(dropped).text).toBe(
+        'My App dropped from #4 to #12 for "fitness app" in 🇺🇸 US',
+      );
+    });
+
+    it.each([
+      ['a drop to nothing listed', { ...droppedOut, toResultCount: 0 }],
+      ['a fall out of the top', droppedOut],
+      ['an improvement', improved],
+      ['a milestone', milestone()],
+      ['an overtake', overtake()],
+    ])('ends %s with the day it compares with', (_, payload) => {
+      expect(withFlags({ ...payload, fromDate: '2026-12-03' }).text).toBe(
+        `${withFlags(payload).text}${clause}`,
+      );
+    });
+  });
+
   it('says an improvement, also from outside the checked depth', () => {
     expect(withFlags(improved)).toEqual({
       emoji: '📈',

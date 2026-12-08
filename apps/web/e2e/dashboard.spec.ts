@@ -1,12 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
 import type { PortfolioHistory } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
+import { boxOf, hoverDaysAgo } from "./chart-hover.mts";
+import { MISSED_DAYS_AGO } from "./daily-runs.mts";
 import {
+  DAILY_RUNS_COOKIE,
   PORTFOLIO,
   PORTFOLIO_VISIBILITY,
   portfolioRangeDeltasOf,
 } from "./fixtures.mts";
 import { hydrated } from "./hydrated.mts";
+import { seedCookies } from "./routes.mts";
 import { startedSetup } from "./setup-session.mts";
 
 const CHECKED_APPS = PORTFOLIO.apps.filter(
@@ -29,17 +33,6 @@ const rankBands = (page: Page) =>
 
 const breakdown = (page: Page) =>
   page.getByRole("region", { name: /^By (app|store)$/ });
-
-const boxOf = async (target: Locator) => {
-  const box = await target.boundingBox();
-  if (box === null) throw new Error("The element has no layout box");
-  return {
-    left: box.x,
-    right: box.x + box.width,
-    top: box.y,
-    bottom: box.y + box.height,
-  };
-};
 
 test("a fresh install invites an import instead of showing an empty dashboard", async ({
   page,
@@ -740,12 +733,7 @@ test("the chart marks the days a listing changed and its tooltip names the apps 
   });
   await expect(chart.locator(".recharts-reference-line")).toHaveCount(2);
 
-  const plot = await boxOf(chart.locator(".recharts-cartesian-grid"));
-  const dayWidth = (plot.right - plot.left) / 29;
-  await page.mouse.move(
-    plot.right - 5 * dayWidth,
-    (plot.top + plot.bottom) / 2,
-  );
+  await hoverDaysAgo(page, chart, 5);
 
   const tooltip = chart.getByRole("tooltip");
   await expect(tooltip).toContainText("Largest moves that day");
@@ -759,6 +747,77 @@ test("the chart marks the days a listing changed and its tooltip names the apps 
       })
       .locator(".recharts-reference-line"),
   ).toHaveCount(1);
+});
+
+test("a portfolio day without a daily run says so", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+
+  const chart = page.getByRole("region", {
+    name: "Visibility across your apps over the last 30 days",
+  });
+  await hoverDaysAgo(page, chart, MISSED_DAYS_AGO);
+
+  const tooltip = chart.getByRole("tooltip");
+  await expect(tooltip.getByText("No daily run that day")).toHaveCount(1);
+  await expect(tooltip).not.toContainText("Visibility");
+});
+
+test("a portfolio day without a value or a previous value says so", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?range=90");
+
+  const chart = page.getByRole("region", {
+    name: "Visibility across your apps over the last 90 days",
+  });
+  const tooltip = chart.getByRole("tooltip");
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await hoverDaysAgo(page, chart, MISSED_DAYS_AGO, 90);
+    await expect(tooltip).toContainText("Not checked", { timeout: 500 });
+  }).toPass();
+  await expect(tooltip.getByText("No daily run that day")).toHaveCount(1);
+});
+
+test("a portfolio day that ran adds no note", async ({ page, context }) => {
+  await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+
+  const chart = page.getByRole("region", {
+    name: "Visibility across your apps over the last 30 days",
+  });
+  await hoverDaysAgo(page, chart, 2);
+
+  const tooltip = chart.getByRole("tooltip");
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).not.toContainText("No daily run that day");
+});
+
+test("the moved bars say when a day had no daily run", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?metric=moved");
+
+  const chart = page.getByRole("region", {
+    name: "Keywords that climbed and fell each day over the last 30 days",
+  });
+  await hoverDaysAgo(page, chart, MISSED_DAYS_AGO);
+
+  const tooltip = chart.getByRole("tooltip");
+  await expect(tooltip).toContainText("Not checked");
+  await expect(tooltip).toContainText("No daily run that day");
 });
 
 test("the moved chart says its bars count daily moves", async ({ page }) => {

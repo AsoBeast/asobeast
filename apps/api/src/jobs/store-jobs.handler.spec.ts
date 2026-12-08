@@ -146,8 +146,19 @@ describe('StoreJobsHandler', () => {
     await handler.handle(keywordJob(0));
     await handler.handle(keywordJob(2));
 
-    expect(checkKeyword).toHaveBeenNthCalledWith(1, 'kw1', false);
-    expect(checkKeyword).toHaveBeenNthCalledWith(2, 'kw1', true);
+    expect(checkKeyword).toHaveBeenNthCalledWith(1, 'kw1', false, 'requested');
+    expect(checkKeyword).toHaveBeenNthCalledWith(2, 'kw1', true, 'requested');
+  });
+
+  it('passes the origin a scheduled check carries', async () => {
+    await handler.handle({
+      ...job({ keywordId: 'kw1', origin: 'scheduled', workspaceId: 'ws_a' }),
+      name: JOBS.CHECK_KEYWORD,
+      attemptsMade: 0,
+      opts: { attempts: 3 },
+    } as Job);
+
+    expect(checkKeyword).toHaveBeenCalledWith('kw1', false, 'scheduled');
   });
 
   it('runs the job inside the workspace its payload carries', async () => {
