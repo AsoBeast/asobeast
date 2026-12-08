@@ -83,6 +83,18 @@ describe("removeRepeats", () => {
     ).toEqual({ value: "planner", words: 4, chars: 22 });
   });
 
+  it("takes a title word out of a keyword field phrase, which the title still covers word by word", () => {
+    expect(
+      removeRepeats("sketchware tools,sketchware", new Set(["sketchware"])),
+    ).toEqual({ value: "tools", words: 2, chars: 22 });
+  });
+
+  it("removes nothing from a phrase without a repeated word", () => {
+    expect(
+      removeRepeats("photo editor,photo editor pro", new Set(["camera"])),
+    ).toEqual({ value: "photo editor,photo editor pro", words: 0, chars: 0 });
+  });
+
   it("keeps the rest of a term and leaves untouched terms as typed", () => {
     expect(
       removeRepeats("focus app, habit tracker", new Set(["focus"])),
