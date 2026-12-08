@@ -130,7 +130,7 @@ function withoutPlannedWords(
 function fitted(placement: ActionPlacement, plan: FieldPlan): ActionPlacement {
   const needs = plan.costOf(placement);
   const free = plan.freeFor(placement);
-  return { ...placement, needs, free, room: placement.room && needs <= free };
+  return { ...placement, needs, free, room: needs <= free };
 }
 
 function plannedFor(
