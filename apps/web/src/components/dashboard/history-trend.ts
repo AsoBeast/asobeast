@@ -65,7 +65,7 @@ export function historyTrend(
   if (newest === undefined) return { ...EMPTY, days };
 
   const recorded = valuesBy(points, metric);
-  const earlier = valuesBy(previous, metric);
+  const earlier = valuesBy([...previous, ...points], metric);
   const finished = points.at(-2);
   const pending =
     unfinished !== null && finished !== undefined && newest.date >= unfinished;
@@ -85,7 +85,7 @@ export function historyTrend(
   return {
     rows,
     days,
-    checked: points.length,
+    checked: dates.filter((date) => recorded.has(date)).length,
     compared: rows.some((row) => row.previous !== null),
     pendingDay: pending ? newest.date : null,
     ...valueAxis(

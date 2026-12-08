@@ -181,6 +181,39 @@ describe("a window that ends on a missed day", () => {
     expect(trend.rows.at(-1)?.date).toBe(day(0));
   });
 
+  it("counts only the checked days the moved window still shows", () => {
+    const trend = historyTrend(
+      history([0, 1, 2, 3, 4, 5, 6].map((offset) => point(offset + 4, 50))),
+      "visibility",
+      null,
+      day(0),
+    );
+
+    expect(trend.checked).toBe(3);
+  });
+
+  it("compares a trailing missed day with the current period it reaches", () => {
+    const trend = historyTrend(
+      history([point(8, 40), point(7, 41), point(2, 50)], [point(13, 30)]),
+      "visibility",
+      null,
+      day(0),
+    );
+
+    expect(trend.rows.slice(-2).map((row) => row.previous)).toEqual([40, 41]);
+    expect(trend.rows[0].previous).toBe(30);
+  });
+
+  it("counts only the checked bars the moved window still shows", () => {
+    const pairs = [0, 1, 2, 3, 4, 5, 6].map((offset) => ({
+      date: day(offset + 4),
+      up: 1,
+      down: 0,
+    }));
+
+    expect(divergingTrend(pairs, 7, undefined, day(0)).checked).toBe(3);
+  });
+
   it("runs the bars through a missed day after the newest pair", () => {
     const trend = divergingTrend(
       [{ date: day(2), up: 1, down: 0 }],

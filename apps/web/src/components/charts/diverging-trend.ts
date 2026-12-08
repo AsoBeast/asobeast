@@ -27,7 +27,7 @@ export interface DailyPair {
 export function divergingTrend(
   pairs: DailyPair[],
   days: number,
-  active = pairs.length,
+  active?: number,
   through?: string,
 ): DivergingTrend {
   const newest = pairs.at(-1);
@@ -58,7 +58,7 @@ export function divergingTrend(
   return {
     rows,
     days,
-    checked: active,
+    checked: active ?? rows.filter((row) => row.checked).length,
     domain: [-top, top],
     valueTicks: [
       ...valueTicks

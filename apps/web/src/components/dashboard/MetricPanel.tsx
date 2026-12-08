@@ -212,10 +212,9 @@ function HistoryPanel({
   const chip = <ScopeChip scope={scope} />;
 
   if (metric === "moved") {
-    const pairs = movementPairs(history);
     return (
       <DivergingPanel
-        trend={divergingTrend(pairs, days, pairs.length, through)}
+        trend={divergingTrend(movementPairs(history), days, undefined, through)}
         subject={MOVEMENT}
         scope={scope}
         note={MOVEMENT_NOTE}
