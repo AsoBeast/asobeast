@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  ActionStatus,
   CoveragePreviewRequest,
   CoveragePreviewResult,
   DraftActionPreview,
@@ -53,6 +54,7 @@ export class DraftActionsService {
     request: CoveragePreviewRequest,
     result: CoveragePreviewResult,
   ): Promise<DraftActionPreview> {
+    const now = new Date();
     const preview = listingActions(
       await this.previews.preview(
         {
@@ -64,7 +66,7 @@ export class DraftActionsService {
           },
         },
         await this.budgets.estimate(),
-        new Date(),
+        now,
       ),
     );
     const fingerprints = previewedFingerprints(preview);
@@ -74,7 +76,16 @@ export class DraftActionsService {
         ? []
         : this.prisma.actionItem.findMany({
             where: { fingerprint: { in: fingerprints } },
-            select: { id: true, fingerprint: true },
+            select: {
+              id: true,
+              fingerprint: true,
+              status: true,
+              lastSeenAt: true,
+              closedAt: true,
+              verifiedAt: true,
+              snoozedUntil: true,
+              reopenCount: true,
+            },
           }),
       keywordIds.length === 0
         ? []
@@ -83,9 +94,18 @@ export class DraftActionsService {
             select: { id: true, text: true },
           }),
     ]);
-    return draftActionPreview(preview, {
-      actionIds: new Map(actions.map((row) => [row.fingerprint, row.id])),
-      keywords: new Map(keywords.map((row) => [row.id, row.text])),
-    });
+    return draftActionPreview(
+      preview,
+      {
+        actions: new Map(
+          actions.map((row) => [
+            row.fingerprint,
+            { ...row, status: row.status as ActionStatus },
+          ]),
+        ),
+        keywords: new Map(keywords.map((row) => [row.id, row.text])),
+      },
+      now,
+    );
   }
 }

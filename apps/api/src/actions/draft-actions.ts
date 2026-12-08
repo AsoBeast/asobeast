@@ -8,6 +8,7 @@ import {
   MetadataField,
 } from '@asobeast/shared';
 import { ListingDraftTexts } from '../metadata/draft-coverage';
+import { ExistingAction, nextLifecycle } from './action-lifecycle';
 import { ActionPreview, PreviewedAction } from './action-preview';
 
 export const DRAFT_PREVIEW_RULES: readonly ActionRule[] = [
@@ -16,9 +17,29 @@ export const DRAFT_PREVIEW_RULES: readonly ActionRule[] = [
   'metadata.fix_lint',
 ];
 
+export interface StoredDraftAction extends ExistingAction {
+  id: string;
+}
+
 export interface DraftActionNames {
-  actionIds: ReadonlyMap<string, string>;
+  actions: ReadonlyMap<string, StoredDraftAction>;
   keywords: ReadonlyMap<string, string>;
+}
+
+function opensWhenFired(
+  stored: ExistingAction | undefined,
+  now: Date,
+): boolean {
+  const outcome = nextLifecycle(stored ?? null, true, now);
+  switch (outcome.kind) {
+    case 'create':
+    case 'reopen':
+      return true;
+    case 'refresh':
+      return outcome.status === 'OPEN';
+    default:
+      return false;
+  }
 }
 
 export const draftTexts = ({
@@ -82,18 +103,21 @@ export const previewedKeywordIds = (preview: ActionPreview): string[] => [
 
 export function draftActionPreview(
   preview: ActionPreview,
-  { actionIds, keywords }: DraftActionNames,
+  { actions, keywords }: DraftActionNames,
+  now: Date,
 ): DraftActionPreview {
   const named = (action: PreviewedAction): DraftPreviewedAction => ({
     rule: action.rule,
     country: action.country,
-    actionId: actionIds.get(action.fingerprint) ?? null,
+    actionId: actions.get(action.fingerprint)?.id ?? null,
     keyword: action.keywordId ? (keywords.get(action.keywordId) ?? null) : null,
     field: fieldOf(action.evidence),
   });
   return {
     resolves: preview.resolves.map(named),
-    opens: preview.opens.map(named),
+    opens: preview.opens
+      .filter((action) => opensWhenFired(actions.get(action.fingerprint), now))
+      .map(named),
     held: preview.held.map(named),
   };
 }

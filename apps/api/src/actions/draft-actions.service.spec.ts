@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { Store } from '@prisma/client';
 import type {
   ActionEvidence,
+  ActionStatus,
   CoveragePreviewResult,
   KeywordAddUncoveredEvidence,
 } from '@asobeast/shared';
@@ -85,17 +86,29 @@ const lintAction = previewed(
 
 const EMPTY: ActionPreview = { resolves: [], opens: [], held: [] };
 
+const storedAction = (
+  id: string,
+  fingerprint: string,
+  status: ActionStatus,
+) => ({
+  id,
+  fingerprint,
+  status,
+  lastSeenAt: new Date('2026-12-01T00:00:00Z'),
+  closedAt: status === 'OPEN' ? null : new Date('2026-12-01T00:00:00Z'),
+  verifiedAt: null,
+  snoozedUntil: null,
+  reopenCount: 0,
+});
+
 const build = (
   preview: ActionPreview | Error = EMPTY,
   result: CoveragePreviewResult = coverage,
+  stored = [storedAction('act_1', addAction.fingerprint, 'OPEN')],
 ) => {
   const prisma = {
     actionItem: {
-      findMany: jest
-        .fn()
-        .mockResolvedValue([
-          { id: 'act_1', fingerprint: addAction.fingerprint },
-        ]),
+      findMany: jest.fn().mockResolvedValue(stored),
     },
     keyword: {
       findMany: jest
@@ -186,6 +199,32 @@ describe('DraftActionsService', () => {
         keyword: null,
         field: 'title',
       },
+    ]);
+  });
+
+  it('leaves out an opening a dismissed action keeps closed', async () => {
+    const { service } = build({ ...EMPTY, opens: [lintAction] }, coverage, [
+      storedAction('act_9', lintAction.fingerprint, 'DISMISSED'),
+    ]);
+
+    const result = await service.preview('app_1', {
+      title: 'Snap Studio Photo Editor Filters X',
+    });
+
+    expect(result.actions?.opens).toEqual([]);
+  });
+
+  it('names a resolved action a draft opens again', async () => {
+    const { service } = build({ ...EMPTY, opens: [lintAction] }, coverage, [
+      storedAction('act_9', lintAction.fingerprint, 'RESOLVED'),
+    ]);
+
+    const result = await service.preview('app_1', {
+      title: 'Snap Studio Photo Editor Filters X',
+    });
+
+    expect(result.actions?.opens).toEqual([
+      expect.objectContaining({ rule: 'metadata.fix_lint', actionId: 'act_9' }),
     ]);
   });
 
