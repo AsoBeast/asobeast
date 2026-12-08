@@ -28,7 +28,9 @@ export function provenDefaultLocalization({
   if (localization === homeLocalizationOf(home)) return null;
   if (!servesLocalization(Store.APP_STORE, homeListing, listing)) return null;
   const echoed = others.some(
-    (other) => !servesLocalization(Store.APP_STORE, other, listing),
+    (other) =>
+      !servesLocalization(Store.APP_STORE, other, listing) ||
+      !servesLocalization(Store.APP_STORE, listing, other),
   );
   return echoed ? null : localization;
 }
