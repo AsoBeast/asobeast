@@ -144,6 +144,15 @@ describe("zoneFilter", () => {
     expect(match("America/New_York", "new york")).toBe(1);
   });
 
+  it.each([
+    ["Asia/Kolkata", "calcutta"],
+    ["Europe/Kyiv", "kiev"],
+    ["America/Atikokan", "coral harbour"],
+    ["America/Argentina/Buenos_Aires", "America/Buenos_Aires"],
+  ])("finds %s by its former name %s", (zone, search) => {
+    expect(match(zone, search)).toBe(1);
+  });
+
   it("finds Automatic by the browser's zone", () => {
     expect(match("Automatic", "warsaw")).toBe(1);
   });
