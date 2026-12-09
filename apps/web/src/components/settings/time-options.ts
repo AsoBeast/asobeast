@@ -1,6 +1,11 @@
-import { isClockFormat, type ClockFormat } from "@asobeast/shared";
+import {
+  FORMER_TIME_ZONE_NAMES,
+  isClockFormat,
+  TIME_ZONES,
+  type ClockFormat,
+} from "@asobeast/shared";
 import { formatZoneOffset, TWELVE_HOUR, TWENTY_FOUR_HOUR } from "@/lib/format";
-import { TIME_ZONES } from "@/lib/time-zones";
+import { readableZone } from "@/lib/time-preference";
 
 export interface ZoneOption {
   value: string | null;
@@ -18,10 +23,15 @@ export const AUTOMATIC = "Automatic";
 
 const UTC = "UTC";
 
-const keywordsOf = (zone: string): string[] => [
+const wordsOf = (zone: string): string[] => [
   zone,
   zone.replace(/[_/]/g, " ").toLowerCase(),
 ];
+
+const keywordsOf = (zone: string): string[] => {
+  const former = FORMER_TIME_ZONE_NAMES[zone];
+  return former ? [...wordsOf(zone), ...wordsOf(former)] : wordsOf(zone);
+};
 
 const zoneOption = (zone: string, at: Date): ZoneOption => ({
   value: zone,
@@ -34,9 +44,11 @@ export function zoneOptions(
   stored: string | null,
   browser: string,
   at: Date,
+  readable: (zone: string) => boolean = readableZone,
 ): ZoneOption[] {
+  const listed = TIME_ZONES.filter(readable);
   const unlisted =
-    stored !== null && stored !== UTC && !TIME_ZONES.includes(stored)
+    stored !== null && stored !== UTC && !listed.includes(stored)
       ? [stored]
       : [];
   return [
@@ -46,7 +58,7 @@ export function zoneOptions(
       offset: formatZoneOffset(browser, at),
       keywords: keywordsOf(browser),
     },
-    ...[UTC, ...unlisted, ...TIME_ZONES].map((zone) => zoneOption(zone, at)),
+    ...[UTC, ...unlisted, ...listed].map((zone) => zoneOption(zone, at)),
   ];
 }
 

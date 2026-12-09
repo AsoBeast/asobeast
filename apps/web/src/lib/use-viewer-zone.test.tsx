@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { NO_TIME_PREFERENCE, type TimePreference } from "./time-preference";
 import {
+  PreferredTimeProvider,
   StoredTimeProvider,
   useClockFormat,
   useViewerZone,
@@ -75,6 +76,15 @@ describe("a stored time zone and clock", () => {
     ).toBe("<span>Europe/Warsaw</span><span>24h</span>");
   });
 
+  it("leaves the cookie zone for a stored zone this engine cannot read", () => {
+    expect(
+      renderSignedIn(
+        { timeZone: "Mars/Olympus", clockFormat: null },
+        <Probe />,
+      ),
+    ).toBe("<span>America/Los_Angeles</span>");
+  });
+
   it("leaves the cookie zone and clock without a stored choice", () => {
     expect(
       renderSignedIn(
@@ -85,5 +95,48 @@ describe("a stored time zone and clock", () => {
         </>,
       ),
     ).toBe("<span>America/Los_Angeles</span><span>12h</span>");
+  });
+});
+
+describe("PreferredTimeProvider", () => {
+  it("hands a layout's stored choice to the hooks on the server, keeping the cookie's zone and clock", () => {
+    expect(
+      renderToStaticMarkup(
+        <ViewerZoneProvider zone="America/Los_Angeles" clock="24h">
+          <PreferredTimeProvider
+            preferred={{ timeZone: "Europe/Warsaw", clockFormat: null }}
+          >
+            <Probe />
+            <ClockProbe />
+          </PreferredTimeProvider>
+        </ViewerZoneProvider>,
+      ),
+    ).toBe("<span>Europe/Warsaw</span><span>24h</span>");
+  });
+
+  it("leaves the cookie's zone for a stored zone this engine cannot read", () => {
+    expect(
+      renderToStaticMarkup(
+        <ViewerZoneProvider zone="America/Los_Angeles" clock="12h">
+          <PreferredTimeProvider
+            preferred={{ timeZone: "Mars/Olympus", clockFormat: null }}
+          >
+            <Probe />
+          </PreferredTimeProvider>
+        </ViewerZoneProvider>,
+      ),
+    ).toBe("<span>America/Los_Angeles</span>");
+  });
+
+  it("leaves the cookie's zone without a stored choice", () => {
+    expect(
+      renderToStaticMarkup(
+        <ViewerZoneProvider zone="America/Los_Angeles" clock="12h">
+          <PreferredTimeProvider preferred={NO_TIME_PREFERENCE}>
+            <Probe />
+          </PreferredTimeProvider>
+        </ViewerZoneProvider>,
+      ),
+    ).toBe("<span>America/Los_Angeles</span>");
   });
 });

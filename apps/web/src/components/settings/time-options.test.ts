@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TIME_ZONES } from "@/lib/time-zones";
+import { TIME_ZONES } from "@asobeast/shared";
 import {
   clockFromSelectValue,
   clockOptions,
@@ -60,6 +60,34 @@ describe("zoneOptions", () => {
     expect(options.filter(({ value }) => value === "UTC")).toHaveLength(1);
   });
 
+  it("words no offset for a stored zone this browser cannot read", () => {
+    expect(zoneOptions("Mars/Olympus", "UTC", JULY)[2]).toMatchObject({
+      value: "Mars/Olympus",
+      offset: "",
+    });
+  });
+
+  describe("in a browser that cannot read a listed zone", () => {
+    const UNREAD = "America/Coyhaique";
+    const readsAllBut = (zone: string) => zone !== UNREAD;
+
+    it("leaves the zone out and keeps every zone it reads", () => {
+      const listed = zoneOptions(null, "UTC", JULY, readsAllBut)
+        .slice(2)
+        .map(({ value }) => value);
+
+      expect(listed).not.toContain(UNREAD);
+      expect(listed).toEqual(TIME_ZONES.filter((zone) => zone !== UNREAD));
+    });
+
+    it("keeps the zone once, right after UTC, when it is the choice", () => {
+      const options = zoneOptions(UNREAD, "UTC", JULY, readsAllBut);
+
+      expect(options[2]?.value).toBe(UNREAD);
+      expect(options.filter(({ value }) => value === UNREAD)).toHaveLength(1);
+    });
+  });
+
   it("lists UTC once when it is stored", () => {
     expect(
       zoneOptions("UTC", "UTC", JULY).filter(({ value }) => value === "UTC"),
@@ -114,6 +142,15 @@ describe("zoneFilter", () => {
 
   it("finds a zone by its words", () => {
     expect(match("America/New_York", "new york")).toBe(1);
+  });
+
+  it.each([
+    ["Asia/Kolkata", "calcutta"],
+    ["Europe/Kyiv", "kiev"],
+    ["America/Atikokan", "coral harbour"],
+    ["America/Argentina/Buenos_Aires", "America/Buenos_Aires"],
+  ])("finds %s by its former name %s", (zone, search) => {
+    expect(match(zone, search)).toBe(1);
   });
 
   it("finds Automatic by the browser's zone", () => {
