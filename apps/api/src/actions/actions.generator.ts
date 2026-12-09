@@ -23,7 +23,11 @@ import {
   ScoredDetection,
 } from './action-writes';
 import { priorityOf } from './actions.mapper';
-import { runDetectors, scoreDetection } from './detections';
+import {
+  dedupeByFingerprint,
+  runDetectors,
+  scoreDetection,
+} from './detections';
 import { listingLostIn } from './listing-loss';
 
 export interface OpenedAction {
@@ -114,7 +118,14 @@ export class ActionsGenerator {
       now,
       (rule, error) => this.logger.error(`actions rule ${rule} failed`, error),
     );
-    const scored = detections.map(scoreDetection);
+    const { kept: scored, dropped } = dedupeByFingerprint(
+      detections.map(scoreDetection),
+    );
+    if (dropped > 0) {
+      this.logger.warn(
+        `actions run dropped ${dropped} duplicate detection${dropped === 1 ? '' : 's'}`,
+      );
+    }
     const existing = await this.loadExisting(context.workspaceId);
 
     const result = await this.reconcile(

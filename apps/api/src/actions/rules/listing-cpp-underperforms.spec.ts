@@ -57,6 +57,43 @@ describe('listing.cpp_underperforms', () => {
     });
   });
 
+  it('one fingerprint for pages whose titles differ in case or spacing', () => {
+    const actions = detect([
+      DEFAULT,
+      pageDay('Summer Sale', 150, 2),
+      pageDay('summer  sale', 60, 1),
+    ]);
+    expect(actions).toHaveLength(1);
+    expect(actions[0].discriminator).toBe('Summer Sale');
+    expect(actions[0].evidence).toMatchObject({
+      pageTitle: 'Summer Sale',
+      pageViews: 210,
+    });
+    expect(
+      (actions[0].evidence as { pageConversion: number }).pageConversion,
+    ).toBeCloseTo(3 / 210, 4);
+  });
+
+  it('a page seen only outside the window holds once', () => {
+    expect(
+      withheld([
+        DEFAULT,
+        pageDay('Summer Sale', 50, 1, '2026-09-01'),
+        pageDay('summer  sale', 10, 0, '2026-09-02'),
+      ]),
+    ).toEqual(['Summer Sale']);
+  });
+
+  it('the default page is read through the same folding', () => {
+    const actions = detectAll([
+      pageDay('Default  Product Page', 10_000, 400),
+      pageDay('Summer Sale', 150, 2),
+    ]);
+    expect(actions.map((action) => action.discriminator)).toEqual([
+      'Summer Sale',
+    ]);
+  });
+
   it('opens for a page under four fifths of the default, never at the boundary', () => {
     expect(detect([DEFAULT, pageDay('Summer sale', 1000, 32)])).toHaveLength(0);
     expect(detect([DEFAULT, pageDay('Summer sale', 1000, 31)])).toHaveLength(1);

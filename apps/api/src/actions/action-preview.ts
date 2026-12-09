@@ -2,7 +2,11 @@ import { ActionEvidence, ActionRule } from '@asobeast/shared';
 import { ActionContext, ActionContextApp } from './action-context';
 import { ActionMarketMetadata } from './action-market-metadata';
 import { ScoredDetection } from './action-writes';
-import { runDetectors, scoreDetection } from './detections';
+import {
+  dedupeByFingerprint,
+  runDetectors,
+  scoreDetection,
+} from './detections';
 import { listingLostIn } from './listing-loss';
 
 export interface PreviewedAction {
@@ -58,9 +62,10 @@ export function detectActions(
   context: ActionContext,
   now: Date,
 ): PreviewedAction[] {
-  return runDetectors(context, now, throwRuleError)
-    .detections.map(scoreDetection)
-    .map(previewedAction)
+  return dedupeByFingerprint(
+    runDetectors(context, now, throwRuleError).detections.map(scoreDetection),
+  )
+    .kept.map(previewedAction)
     .sort(byRuleThenFingerprint);
 }
 

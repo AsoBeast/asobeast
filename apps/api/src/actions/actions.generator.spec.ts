@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ACTION_FORMULA_VERSION, ActionRule } from '@asobeast/shared';
 import { Env } from '../config/env';
@@ -13,6 +14,7 @@ import {
   rankedSeries,
   ruleSampleContext,
   trackedKeyword,
+  detectedAction,
 } from './rules/rule-context.fixture';
 import { actionFingerprint } from './action-fingerprint';
 import { detectKeywordDefend } from './rules/keyword-defend';
@@ -37,33 +39,6 @@ const budget = dailyBudget();
 
 const appContext = (): ActionContext =>
   actionContext([contextApp()], { workspaceId: 'ws_default' });
-
-const detection = (
-  rule: ActionRule,
-  overrides: Partial<DetectedAction> = {},
-): DetectedAction => ({
-  rule,
-  appId: 'app_1',
-  store: 'APP_STORE',
-  country: 'us',
-  keywordId: 'kw_1',
-  discriminator: null,
-  terms: { reach: 0.8, severity: 0.8, confidence: 0.8 },
-  evidence: {
-    rule: 'keyword.add_uncovered',
-    opportunity: 80,
-    traffic: null,
-    difficulty: null,
-    volume: 80,
-    relevance: 80,
-    latestPosition: null,
-    indexedFields: ['title'],
-    uncoveredFields: ['title'],
-    keywordFieldCharsFree: null,
-    scoreProvenance: null,
-  },
-  ...overrides,
-});
 
 const useDetectors = (
   entries: Array<{ rule: ActionRule; detect: () => DetectedAction[] }>,
@@ -202,7 +177,7 @@ describe('ActionsGenerator', () => {
     useDetectors([
       {
         rule: 'keyword.add_uncovered',
-        detect: () => [detection('keyword.add_uncovered')],
+        detect: () => [detectedAction('keyword.add_uncovered')],
       },
     ]);
   });
@@ -359,7 +334,7 @@ describe('ActionsGenerator', () => {
         rule: 'keyword.add_uncovered',
         detect: () =>
           Array.from({ length: 5 }, (_, index) =>
-            detection('keyword.add_uncovered', {
+            detectedAction('keyword.add_uncovered', {
               keywordId: `kw_${index}`,
               terms: {
                 reach: 1 - index / 10,
@@ -393,7 +368,9 @@ describe('ActionsGenerator', () => {
         rule: 'keyword.add_uncovered',
         detect: () =>
           Array.from({ length: 3 }, (_, index) =>
-            detection('keyword.add_uncovered', { keywordId: `kw_${index}` }),
+            detectedAction('keyword.add_uncovered', {
+              keywordId: `kw_${index}`,
+            }),
           ),
       },
     ]);
@@ -780,7 +757,7 @@ describe('ActionsGenerator', () => {
 
   describe('withheld detections', () => {
     const withheld = (): DetectedAction =>
-      detection('keyword.add_uncovered', { withheld: true });
+      detectedAction('keyword.add_uncovered', { withheld: true });
 
     it('keeps an open row open when its subject is withheld', async () => {
       const fingerprint = await fingerprintOf();
@@ -898,7 +875,7 @@ describe('ActionsGenerator', () => {
       useDetectors([
         {
           rule: 'keyword.prune',
-          detect: () => [detection('keyword.prune')],
+          detect: () => [detectedAction('keyword.prune')],
         },
       ]);
       const prisma = buildPrisma();
@@ -1458,5 +1435,69 @@ describe('ActionsGenerator', () => {
     ).generateForWorkspace(budget, NOW);
 
     expect(result.durationMs).toBeGreaterThanOrEqual(0);
+  });
+  describe('one detection per fingerprint', () => {
+    const twins = (): DetectedAction[] => [
+      detectedAction('keyword.add_uncovered', {
+        terms: { reach: 0.4, severity: 0.4, confidence: 0.4 },
+      }),
+      detectedAction('keyword.add_uncovered'),
+    ];
+    const twinFingerprint = actionFingerprint({
+      rule: 'keyword.add_uncovered',
+      appId: 'app_1',
+      store: 'APP_STORE',
+      country: 'us',
+      keywordId: 'kw_1',
+      discriminator: null,
+    });
+
+    beforeEach(() => {
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: twins }]);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('creates one action when two detections share a fingerprint', async () => {
+      const prisma = buildPrisma();
+
+      const result = await generatorFor(
+        appContext(),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.opened).toBe(1);
+      expect(prisma.created).toHaveLength(1);
+      expect(prisma.created[0]).toMatchObject({ impact: 80 });
+    });
+
+    it('warns with the number of detections it dropped', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+      await expect(
+        generatorFor(appContext(), buildPrisma()).generateForWorkspace(
+          budget,
+          NOW,
+        ),
+      ).resolves.toBeDefined();
+
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('dropped 1 duplicate detection'),
+      );
+    });
+
+    it('refreshes the stored row once', async () => {
+      const prisma = buildPrisma(storedRow(twinFingerprint, {}));
+
+      const result = await generatorFor(
+        appContext(),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(prisma.updated).toHaveLength(1);
+      expect(result.refreshed).toBe(1);
+    });
   });
 });

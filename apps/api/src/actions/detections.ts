@@ -53,3 +53,33 @@ export function scoreDetection(detection: DetectedAction): ScoredDetection {
     }),
   };
 }
+
+export interface DedupedDetections {
+  kept: ScoredDetection[];
+  dropped: number;
+}
+
+const isLive = (detection: ScoredDetection): boolean =>
+  detection.withheld !== true;
+
+const beats = (
+  candidate: ScoredDetection,
+  current: ScoredDetection,
+): boolean =>
+  isLive(candidate) !== isLive(current)
+    ? isLive(candidate)
+    : candidate.impact > current.impact;
+
+export function dedupeByFingerprint(
+  scored: readonly ScoredDetection[],
+): DedupedDetections {
+  const byFingerprint = new Map<string, ScoredDetection>();
+  for (const detection of scored) {
+    const current = byFingerprint.get(detection.fingerprint);
+    if (!current || beats(detection, current)) {
+      byFingerprint.set(detection.fingerprint, detection);
+    }
+  }
+  const kept = [...byFingerprint.values()];
+  return { kept, dropped: scored.length - kept.length };
+}
