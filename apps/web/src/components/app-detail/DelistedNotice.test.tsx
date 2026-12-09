@@ -31,15 +31,13 @@ const text = (app: AppDetail, zone = "UTC") =>
     </ViewerZoneProvider>,
   );
 
-const words = (markup: string): string => markup.replace(/<[^>]+>/g, "");
-
 describe("DelistedNotice", () => {
   it("names the store, the store id, the storefront and the UTC day", () => {
     const markup = text(detail());
 
     expect(markup).toContain("No longer listed on App Store");
-    expect(words(markup)).toContain(
-      "Since Oct 20, 2026, App Store answers that it has no app 471112395 in Germany.",
+    expect(markup).toMatch(
+      /Since <\/span><time[^>]*><span>Oct 20, 2026<\/span><\/time><span>, App Store answers that it has no app 471112395 in Germany\. /,
     );
   });
 

@@ -59,7 +59,11 @@ const serverHtml = async (page: Page, path: string): Promise<string> => {
 };
 
 const serverText = async (page: Page, path: string): Promise<string> =>
-  (await serverHtml(page, path)).replace(/<[^>]+>/g, "");
+  page.evaluate(
+    (html) =>
+      new DOMParser().parseFromString(html, "text/html").body.textContent ?? "",
+    await serverHtml(page, path),
+  );
 
 const budgetSentence = (page: Page) =>
   page.getByRole("main").locator("p", { hasText: "The next run starts" });
