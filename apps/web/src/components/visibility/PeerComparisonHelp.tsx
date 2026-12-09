@@ -14,8 +14,9 @@ export function PeerComparisonHelp() {
         pausing keywords never moves them.
       </p>
       <p className="text-muted-foreground">
-        When your line falls and the peers&apos; line holds, the fall is your
-        own. When both fall, the search results of the market moved.
+        When your line falls and the peers&apos; line holds, the fall looks like
+        your own. When more than half of the peers fall at least half as far as
+        you, the search results of the market moved.
       </p>
       <a
         href={PEER_COMPARISON_GUIDE}
