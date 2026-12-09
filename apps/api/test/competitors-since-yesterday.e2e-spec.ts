@@ -16,16 +16,16 @@ import { ownerAgent, useCookies } from './helpers/session';
 import { obliterateQueues, settleBootRegistration } from './obliterate-queues';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 
-const TODAY = utcToday();
-const dayAt = (offset: number, time = '00:00:00'): Date =>
-  new Date(`${toDateKey(addDays(TODAY, offset))}T${time}.000Z`);
-const dayKey = (offset: number): string => toDateKey(addDays(TODAY, offset));
-
 describe('GET /apps/:id/competitors/since-yesterday (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaClient;
   let api: Awaited<ReturnType<typeof ownerAgent>>;
   let created = 0;
+  let today = utcToday();
+
+  const dayKey = (offset: number): string => toDateKey(addDays(today, offset));
+  const dayAt = (offset: number, time = '00:00:00'): Date =>
+    new Date(`${dayKey(offset)}T${time}.000Z`);
 
   beforeAll(async () => {
     execSync('pnpm prisma migrate deploy', {
@@ -53,6 +53,7 @@ describe('GET /apps/:id/competitors/since-yesterday (e2e)', () => {
   });
 
   beforeEach(async () => {
+    today = utcToday();
     await prisma.$executeRawUnsafe(
       'TRUNCATE TABLE "App", "Keyword" RESTART IDENTITY CASCADE',
     );
@@ -134,7 +135,7 @@ describe('GET /apps/:id/competitors/since-yesterday (e2e)', () => {
           appId,
           workspaceId: DEFAULT_WORKSPACE_ID,
           keywordId,
-          date: addDays(TODAY, Number(offset)),
+          date: addDays(today, Number(offset)),
           position,
           depth: 200,
           resultCount,
