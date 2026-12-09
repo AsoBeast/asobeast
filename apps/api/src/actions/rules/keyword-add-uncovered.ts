@@ -17,7 +17,11 @@ import {
   KEYWORD_FIELD_UNSAVED,
   type KeywordPlacement,
 } from '../../metadata/keyword-placements';
-import type { ActionContext, ActionContextApp } from '../action-context';
+import type {
+  ActionContext,
+  ActionContextApp,
+  ActionRankingDay,
+} from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import { MarketPlan, openPlan } from '../placement-plan';
@@ -30,9 +34,17 @@ import {
   PlacementAdvice,
   planDetections,
 } from './placement-advice';
+import { withinWindow } from './window';
 
 export const UNCOVERED_MIN_RELEVANCE = OPPORTUNITY_MIN_RELEVANCE;
 export const UNCOVERED_MIN_VOLUME = 20;
+export const UNCOVERED_WINDOW_DAYS = 7;
+export const UNCOVERED_RANKS_WELL_MAX = 3;
+
+const ranksWell = (days: readonly ActionRankingDay[], now: Date): boolean =>
+  withinWindow(days, now, UNCOVERED_WINDOW_DAYS).some(
+    ({ position }) => position !== null && position <= UNCOVERED_RANKS_WELL_MAX,
+  );
 
 export const UNCOVERED_PROVENANCE_CONFIDENCE: Record<
   ScoringConfidence,
@@ -108,6 +120,7 @@ function qualifyingOpportunity(keyword: TrackedKeywordItem): number | null {
 function detectInMarket(
   app: ActionContextApp,
   market: ActionMarketMetadata,
+  now: Date,
 ): DetectedAction[] {
   const coverage = new Map<string, KeywordCoverageRow>(
     market.coverage.map((row) => [row.keywordId, row]),
@@ -125,6 +138,9 @@ function detectInMarket(
     if (opportunity === null) continue;
     const row = coverage.get(keyword.keywordId);
     if (!row || !row.uncovered) continue;
+    if (ranksWell(app.rankingDaysByKeyword.get(keyword.keywordId) ?? [], now)) {
+      continue;
+    }
     const placements = market.placements.get(keyword.keywordId) ?? [];
     const advice = placementAdvice(app.store, placements);
     const held = withheld || isBlocked(advice);
@@ -186,12 +202,13 @@ const NO_HOLDS: HeldKeywords = new Map();
 const plannedMarkets = (
   context: ActionContext,
   holds: HeldKeywords,
+  now: Date,
 ): PlannedMarket[] =>
   context.apps.flatMap((app) =>
     appListings(app).map((market) => {
       const start = openPlan(market.fields);
       const plan = planDetections(
-        detectInMarket(app, market).map((detection) =>
+        detectInMarket(app, market, now).map((detection) =>
           withHold(detection, holds),
         ),
         () => start,
@@ -207,22 +224,29 @@ const plannedMarkets = (
 
 export function detectKeywordAddUncovered(
   context: ActionContext,
+  now: Date,
   holds: HeldKeywords = NO_HOLDS,
 ): DetectedAction[] {
-  return plannedMarkets(context, holds).flatMap((market) => market.detections);
+  return plannedMarkets(context, holds, now).flatMap(
+    (market) => market.detections,
+  );
 }
 
 export function plannedUncovered(
   context: ActionContext,
+  now: Date,
   holds: HeldKeywords,
 ): ReadonlyMap<string, MarketPlan> {
   return new Map(
-    plannedMarkets(context, holds).map((market) => [market.key, market.left]),
+    plannedMarkets(context, holds, now).map((market) => [
+      market.key,
+      market.left,
+    ]),
   );
 }
 
 export const keywordAddUncoveredDetector: ActionDetector = {
   rule: 'keyword.add_uncovered',
   detect: (context, now) =>
-    detectKeywordAddUncovered(context, heldKeywords(context, now)),
+    detectKeywordAddUncovered(context, now, heldKeywords(context, now)),
 };

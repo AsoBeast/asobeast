@@ -237,7 +237,7 @@ export function detectKeywordPushToTop10(
       .map((detection) => `${detection.appId}:${detection.keywordId}`),
   );
   const holds = heldKeywords(context, now);
-  const plans = plannedUncovered(context, holds);
+  const plans = plannedUncovered(context, now, holds);
   return context.apps.flatMap((app) =>
     detectForApp(app, { claimed, holds, plans }, now),
   );

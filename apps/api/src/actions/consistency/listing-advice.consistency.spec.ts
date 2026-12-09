@@ -288,6 +288,13 @@ const G20: ListingCase = {
   keywords: [{ text: 'battle royale' }],
 };
 
+const rankedCase = (position: number): ListingCase => ({
+  ...notablyCase('occasion'),
+  keywords: [{ text: 'occasion', position, daysInBand: 7 }],
+});
+
+const G23 = rankedCase(1);
+
 const G22: ListingCase = {
   store: Store.APP_STORE,
   country: 'jp',
@@ -521,6 +528,25 @@ describe('listing advice the next run keeps', () => {
         (action) => action.discriminator,
       ),
     ).toEqual(['title']);
+  });
+
+  test('G23: a keyword that ranks in the top three is not advised', () => {
+    expect(
+      detectedFor(G23, 'keyword.add_uncovered', 'occasion'),
+    ).toBeUndefined();
+    expect(
+      detectedFor(rankedCase(3), 'keyword.add_uncovered', 'occasion'),
+    ).toBeUndefined();
+    const fourth = detectedFor(
+      rankedCase(4),
+      'keyword.add_uncovered',
+      'occasion',
+    );
+    expect(fourth).toBeDefined();
+    expect(fourth?.withheld).toBeFalsy();
+    expect(
+      adviceFailures(rankedCase(4), 'keyword.add_uncovered', 'occasion'),
+    ).toEqual([]);
   });
 
   test('G22: a spaceless word the title holds is not advised again', () => {
