@@ -36,7 +36,16 @@ const inputsFor = (to = '2026-11-30'): PeerInputs => {
     tracked: keywordIds.length,
     keywordIds,
     keywords: new Map(keywordIds.map((id) => [id, lists])),
-    competitorStoreAppIds: new Map([['rival', 'comp-1']]),
+    competitors: new Map([
+      [
+        'rival',
+        {
+          id: 'comp-1',
+          name: 'Rival',
+          iconUrl: 'https://icons.test/tracked-rival.png',
+        },
+      ],
+    ]),
   };
 };
 
@@ -225,11 +234,26 @@ describe('PeerComparisonService.compare', () => {
     });
   });
 
+  it('names a tracked competitor without a listing from its own app', async () => {
+    const { service, reader } = setup();
+    reader.listings.mockResolvedValue(new Map());
+    const answer = await service.compare('app-1', {});
+    expect(answer.peers[0]).toMatchObject({
+      storeAppId: 'rival',
+      title: 'Rival',
+      iconUrl: 'https://icons.test/tracked-rival.png',
+    });
+  });
+
   it('answers a peer without a listing with no title or icon', async () => {
     const { service, reader } = setup();
     reader.listings.mockResolvedValue(new Map());
     const answer = await service.compare('app-1', {});
-    expect(answer.peers[0]).toMatchObject({ title: null, iconUrl: null });
+    expect(answer.peers[1]).toMatchObject({
+      storeAppId: 'p1',
+      title: null,
+      iconUrl: null,
+    });
   });
 
   it("names the search changes of the app's store only", async () => {

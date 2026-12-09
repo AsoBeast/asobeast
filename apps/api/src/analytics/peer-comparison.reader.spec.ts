@@ -21,9 +21,14 @@ const fakePrisma = (tracked: string[] = ['k1', 'k2']) => ({
     ]),
   },
   app: {
-    findMany: jest
-      .fn()
-      .mockResolvedValue([{ id: 'comp-1', storeAppId: 'com.rival.app' }]),
+    findMany: jest.fn().mockResolvedValue([
+      {
+        id: 'comp-1',
+        storeAppId: 'com.rival.app',
+        name: 'Rival',
+        iconUrl: null,
+      },
+    ]),
   },
   $queryRaw: jest.fn().mockResolvedValue([
     {
@@ -93,10 +98,12 @@ describe('PeerComparisonReader.read', () => {
     const inputs = await readerOf(prisma).read(SUBJECT, 'us', FROM, TO);
     expect(prisma.app.findMany).toHaveBeenCalledWith({
       where: { primaryAppId: 'app-1' },
-      select: { id: true, storeAppId: true },
+      select: { id: true, storeAppId: true, name: true, iconUrl: true },
     });
-    expect(inputs.competitorStoreAppIds).toEqual(
-      new Map([['com.rival.app', 'comp-1']]),
+    expect(inputs.competitors).toEqual(
+      new Map([
+        ['com.rival.app', { id: 'comp-1', name: 'Rival', iconUrl: null }],
+      ]),
     );
   });
 

@@ -12,7 +12,11 @@ import { assertRange } from './date-range';
 import { addDays, DAY_MS, startOfUtcDay, toDateKey, utcToday } from './days';
 import { PeerComparisonQueryDto } from './dto/peer-comparison-query.dto';
 import { comparePeers, PeerComparisonFigures } from './peer-comparison';
-import { PeerComparisonReader, PeerListing } from './peer-comparison.reader';
+import {
+  PeerComparisonReader,
+  PeerListing,
+  TrackedCompetitor,
+} from './peer-comparison.reader';
 import { PAIR_MAX_GAP_DAYS } from './peer-presence';
 import { selectPeers } from './peer-selection';
 
@@ -26,7 +30,7 @@ interface Window {
 interface Context {
   window: Window;
   listings: ReadonlyMap<string, PeerListing>;
-  competitorIds: ReadonlyMap<string, string>;
+  competitors: ReadonlyMap<string, TrackedCompetitor>;
   searchChanges: string[];
 }
 
@@ -38,7 +42,7 @@ const daysBetween = (from: Date, to: Date): Date[] =>
 
 function toContract(
   figures: PeerComparisonFigures,
-  { window, listings, competitorIds, searchChanges }: Context,
+  { window, listings, competitors, searchChanges }: Context,
 ): PeerComparison {
   return {
     country: window.country,
@@ -52,11 +56,12 @@ function toContract(
     fellLikeYou: figures.fellLikeYou,
     peers: figures.peers.map((peer) => {
       const listing = listings.get(peer.storeAppId);
+      const competitor = competitors.get(peer.storeAppId);
       return {
         storeAppId: peer.storeAppId,
-        title: listing?.title ?? null,
-        iconUrl: listing?.iconUrl ?? null,
-        competitorId: competitorIds.get(peer.storeAppId) ?? null,
+        title: listing?.title ?? competitor?.name ?? null,
+        iconUrl: listing?.iconUrl ?? competitor?.iconUrl ?? null,
+        competitorId: competitor?.id ?? null,
         sameDeveloper: peer.sameDeveloper,
         pooled: peer.pooled,
         keywords: peer.overlap,
@@ -120,7 +125,7 @@ export class PeerComparisonService {
     );
     const keys = window.days.map(toDateKey);
     const peers = selectPeers(inputs.keywords, keys, app.storeAppId, [
-      ...inputs.competitorStoreAppIds.keys(),
+      ...inputs.competitors.keys(),
     ]);
     const [listings, searchChanges] = await Promise.all([
       this.reader.listings(
@@ -142,7 +147,7 @@ export class PeerComparisonService {
     return toContract(figures, {
       window,
       listings,
-      competitorIds: inputs.competitorStoreAppIds,
+      competitors: inputs.competitors,
       searchChanges,
     });
   }

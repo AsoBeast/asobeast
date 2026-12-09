@@ -15,11 +15,17 @@ export interface PeerSubject {
   storeAppId: string;
 }
 
+export interface TrackedCompetitor {
+  id: string;
+  name: string | null;
+  iconUrl: string | null;
+}
+
 export interface PeerInputs {
   tracked: number;
   keywordIds: string[];
   keywords: Map<string, DayLists>;
-  competitorStoreAppIds: Map<string, string>;
+  competitors: Map<string, TrackedCompetitor>;
 }
 
 export interface PeerListing {
@@ -67,7 +73,7 @@ export class PeerComparisonReader {
         tracked: 0,
         keywordIds,
         keywords: new Map(),
-        competitorStoreAppIds: new Map(),
+        competitors: new Map(),
       };
     }
     const lead = addDays(from, -PAIR_MAX_GAP_DAYS);
@@ -83,7 +89,7 @@ export class PeerComparisonReader {
       loadTopTens(this.prisma, keywordIds, lead, to),
       this.prisma.app.findMany({
         where: { primaryAppId: subject.id },
-        select: { id: true, storeAppId: true },
+        select: { id: true, storeAppId: true, name: true, iconUrl: true },
       }),
     ]);
     const checks = checksByKeyword(checkRows);
@@ -96,8 +102,11 @@ export class PeerComparisonReader {
           countedLists(checks.get(keywordId) ?? [], topTens.get(keywordId)),
         ]),
       ),
-      competitorStoreAppIds: new Map(
-        competitors.map(({ id, storeAppId }) => [storeAppId, id]),
+      competitors: new Map(
+        competitors.map(({ storeAppId, ...competitor }) => [
+          storeAppId,
+          competitor,
+        ]),
       ),
     };
   }
