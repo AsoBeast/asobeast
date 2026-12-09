@@ -136,11 +136,17 @@ const policyAdvice = (
     return null;
   }
   const term = first.offendingText ?? first.rule;
+  const unclaimed = first.rule === 'policy-term' && first.severity !== 'error';
   const title =
     first.rule === 'keyword-stuffing'
       ? `Say \u201c${term}\u201d once in your ${field}`
-      : `Remove \u201c${term}\u201d from your ${field}`;
-  return { title, fix: fixes[first.rule] ?? first.message };
+      : unclaimed
+        ? `Check \u201c${term}\u201d in your ${field}`
+        : `Remove \u201c${term}\u201d from your ${field}`;
+  return {
+    title,
+    fix: unclaimed ? first.message : (fixes[first.rule] ?? first.message),
+  };
 };
 
 export const titleChecks = (context: AuditContext): RubricCheck[] => {

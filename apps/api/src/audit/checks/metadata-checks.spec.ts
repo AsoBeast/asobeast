@@ -467,6 +467,17 @@ describe('titleChecks', () => {
     expect(sale?.detail).toBe('1 policy or formatting issues found.');
     expect(sale?.score).toBeGreaterThan(claim?.score ?? 10);
   });
+
+  it('asks to check a Google Play title term that makes no claim', () => {
+    const check = titleChecks(
+      playContext({ title: 'New Homes for Sale', keywords: titleKeywords }),
+    ).find((item) => item.id === 'title-policy');
+
+    expect(check?.advice).toEqual({
+      title: 'Check \u201cnew\u201d in your title',
+      fix: '"new" may read as a claim on Google Play; keep it out of a sentence that sells.',
+    });
+  });
 });
 
 describe('subtitleChecks', () => {
