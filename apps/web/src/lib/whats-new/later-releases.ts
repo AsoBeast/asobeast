@@ -118,6 +118,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "Action Center advice no longer asks you to add words the App Store already matches for you, such as app, free, to or a plural of a word you have. Raising a keyword from the keyword field into the subtitle now says which words to take out of the keyword field, and the keyword stays on your list when you do. Words like sale or new in a Google Play title are a warning instead of an error unless they sit beside a number or a price word, and no advice counts free room in a keyword field AsoBeast has not seen yet.",
       },
       {
+        kind: "fixed",
+        title: "Advice that keeps the words your keywords need",
+        text: "Action Center advice now leaves out only articles and short joining words such as a, the, of, to and with, so every word of do not disturb or all in one is advised instead of being dropped. A keyword that already ranks in the top three is no longer advised, and a keyword whose words already sit across your title and subtitle gets no push. In languages written without spaces, a word your title already holds is no longer advised again. A Google Play title that is your app's own name, such as Free Fire, is no longer marked as a policy error. While a change that moves a keyword's words out of the keyword field is on its way to going live, the advice to add them back waits.",
+      },
+      {
         kind: "improved",
         title: "Times in your own time zone",
         text: "Times across the app, such as when the next run starts, when a store last synced and when an alert happened, now read in your own time zone with the difference from UTC beside them, and dates follow your time zone too: when your trial ends or your plan renews, when a token expires, when a review was written and when an app was last updated. Hover any time to see it in UTC. The alerts page groups alerts by your own day. Chart days, check days and change days stay in UTC, as the daily run counts them, and say so where they sit beside a local time.",
