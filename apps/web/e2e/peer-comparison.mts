@@ -16,6 +16,7 @@ export const PEERS_STATES = [
   "wave",
   "thin",
   "fewPeers",
+  "fewDays",
   "noKeywords",
 ] as const;
 export type PeersState = (typeof PEERS_STATES)[number];
@@ -134,7 +135,8 @@ function readyAnswer(
   base: Pick<PeerComparison, "country" | "from" | "to">,
   state: PeersState,
 ): PeerComparison {
-  const days = datesBetween(base.from, base.to).map((date) =>
+  const dates = datesBetween(base.from, base.to);
+  const days = (state === "fewDays" ? dates.slice(-2) : dates).map((date) =>
     dayOf(date, state),
   );
   const first = days[0];
@@ -159,7 +161,7 @@ function readyAnswer(
             change: rounded(last.peers - first.peers),
             peers: pooled,
           },
-    fellLikeYou: state === "fewPeers" ? null : state === "wave" ? 6 : 0,
+    fellLikeYou: FELL_LIKE_YOU[state],
     peers,
     days,
     searchChanges:
@@ -168,6 +170,15 @@ function readyAnswer(
         : [],
   };
 }
+
+const FELL_LIKE_YOU: Record<PeersState, number | null> = {
+  fall: 0,
+  wave: 6,
+  fewPeers: null,
+  fewDays: 0,
+  thin: null,
+  noKeywords: null,
+};
 
 export function peersStateOf(value: string | undefined): PeersState {
   return PEERS_STATES.find((state) => state === value) ?? "fall";

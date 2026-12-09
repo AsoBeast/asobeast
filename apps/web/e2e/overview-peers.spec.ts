@@ -126,7 +126,7 @@ test("draws only the own line with few peers", async ({ page }) => {
   await expect(legend(page)).toContainText("Your app");
   await expect(legend(page)).not.toContainText("Peers");
   await expect(sentence(page)).toHaveText(
-    "Fewer than 3 apps share your top 10s often enough to draw a peers' line, so only your own share is shown.",
+    "Fewer than 3 apps from other developers share your top 10s often enough to draw a peers' line, so only your own share is shown.",
   );
 });
 
@@ -148,6 +148,17 @@ for (const { state, title } of [
     expect(frame.bottom - frame.top).toBe(bands.bottom - bands.top);
   });
 }
+
+test("shows the share alone over too few days for a line", async ({ page }) => {
+  await openIn(page, "fewDays");
+  const card = page.getByText("Top 10 share", { exact: true }).locator("..");
+
+  await expect(card).toContainText("45.8%");
+  await expect(card).toContainText(
+    "A trend line needs a few more daily checks.",
+  );
+  await expect(region(page)).toHaveCount(0);
+});
 
 test("lists the peers", async ({ page }) => {
   await openIn(page, "fall");

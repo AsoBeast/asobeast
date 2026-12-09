@@ -1,6 +1,7 @@
 "use client";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import type { PeerComparison } from "@asobeast/shared";
 import {
   CartesianGrid,
@@ -32,14 +33,13 @@ import {
   VALUE_AXIS_PROPS,
 } from "@/components/charts/theme";
 import { useMissedDays } from "@/components/charts/use-missed-days";
+import { Button } from "@/components/ui/button";
 import {
   type ChartConfig,
   ChartContainer,
   ChartLegend,
   ChartTooltip,
 } from "@/components/ui/chart";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { formatDayMonth, formatMeasureFixed, formatNumber } from "@/lib/format";
 import { peerComparisonOptions } from "@/lib/queries";
 import { presetToRange, type VisibilityRange } from "@/lib/ranges";

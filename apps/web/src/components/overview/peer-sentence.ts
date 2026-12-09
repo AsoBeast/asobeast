@@ -14,7 +14,7 @@ export function formatPoints(value: number): string {
 export function peerSentence(data: PeerComparison): string {
   const { pool, fellLikeYou } = data;
   if (pool === null) {
-    return "Fewer than 3 apps share your top 10s often enough to draw a peers' line, so only your own share is shown.";
+    return "Fewer than 3 apps from other developers share your top 10s often enough to draw a peers' line, so only your own share is shown.";
   }
   const own = formatPoints(data.own.change ?? 0);
   const peers = formatPoints(pool.change ?? 0);

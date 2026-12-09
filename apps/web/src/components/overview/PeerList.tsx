@@ -60,7 +60,7 @@ export function PeerList({ peers }: { peers: PeerComparisonApp[] }) {
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger asChild>
-        <Button variant="ghost" size="sm" className="-ml-2">
+        <Button variant="ghost" size="sm" className="-ml-2 print:hidden">
           {open ? "Hide the peers" : showLabel(peers.length)}
         </Button>
       </CollapsibleTrigger>

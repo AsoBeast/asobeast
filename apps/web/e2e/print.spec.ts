@@ -205,6 +205,12 @@ test("prints the name of the top 10 chart the overview shows", async ({
       exact: true,
     }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("tablist", { name: "Top 10 chart" }),
+  ).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: /^Show the \d+ peers$/ }),
+  ).toBeHidden();
 
   await open(page, `/apps/${APP_RIVAL_ID}${peers}`);
   await printed(page);

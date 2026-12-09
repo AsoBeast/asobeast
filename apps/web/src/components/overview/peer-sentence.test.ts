@@ -38,7 +38,7 @@ describe("formatPoints", () => {
 describe("peerSentence", () => {
   it("says only the own share is drawn without a peers' line", () => {
     expect(peerSentence(comparison(null, null))).toBe(
-      "Fewer than 3 apps share your top 10s often enough to draw a peers' line, so only your own share is shown.",
+      "Fewer than 3 apps from other developers share your top 10s often enough to draw a peers' line, so only your own share is shown.",
     );
   });
 

@@ -23,7 +23,7 @@ export function Top10ViewSwitch() {
         if (chosen !== undefined) void setView(chosen);
       }}
     >
-      <TabsList aria-label="Top 10 chart">
+      <TabsList aria-label="Top 10 chart" className="print:hidden">
         {TOP10_VIEWS.map((option) => (
           <TabsOption key={option} value={option}>
             {TOP10_VIEW_LABELS[option]}
