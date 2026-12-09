@@ -18,22 +18,28 @@ const event = (overrides: Partial<ActionEventItem>): ActionEventItem => ({
 
 describe("historyEntries", () => {
   it("lists the newest change first", () => {
-    const entries = historyEntries([
-      event({ id: "a" }),
-      event({ id: "b", type: "done", actor: "user", actorName: "Anna" }),
-    ]);
+    const entries = historyEntries(
+      [
+        event({ id: "a" }),
+        event({ id: "b", type: "done", actor: "user", actorName: "Anna" }),
+      ],
+      "UTC",
+    );
 
     expect(entries.map((entry) => entry.id)).toEqual(["b", "a"]);
   });
 
   it("names the wake date of a snooze", () => {
-    const [snooze] = historyEntries([
-      event({
-        type: "snoozed",
-        actor: "user",
-        snoozedUntil: "2026-08-15T00:00:00.000Z",
-      }),
-    ]);
+    const [snooze] = historyEntries(
+      [
+        event({
+          type: "snoozed",
+          actor: "user",
+          snoozedUntil: "2026-08-15T00:00:00.000Z",
+        }),
+      ],
+      "UTC",
+    );
 
     expect(snooze).toMatchObject({
       label: "Snoozed",
@@ -41,19 +47,51 @@ describe("historyEntries", () => {
     });
   });
 
+  it.each([
+    ["America/Los_Angeles", "until Jul 10, 2026"],
+    ["Pacific/Kiritimati", "until Jul 11, 2026"],
+    ["UTC", "until Jul 11, 2026"],
+  ])(
+    "names the wake day of a snooze as the viewer in %s reads it",
+    (zone, detail) => {
+      const [snooze] = historyEntries(
+        [
+          event({
+            type: "snoozed",
+            actor: "user",
+            snoozedUntil: "2026-07-11T00:30:00.000Z",
+          }),
+        ],
+        zone,
+      );
+
+      expect(snooze.detail).toBe(detail);
+    },
+  );
+
   it("names the reason of a dismissal", () => {
-    const [dismissal] = historyEntries([
-      event({ type: "dismissed", actor: "user", reason: "handled_elsewhere" }),
-    ]);
+    const [dismissal] = historyEntries(
+      [
+        event({
+          type: "dismissed",
+          actor: "user",
+          reason: "handled_elsewhere",
+        }),
+      ],
+      "UTC",
+    );
 
     expect(dismissal.detail).toBe("Already handled elsewhere");
   });
 
   it("credits system changes to asobeast and user changes to the person", () => {
-    const [done, opened] = historyEntries([
-      event({ id: "a" }),
-      event({ id: "b", type: "done", actor: "user", actorName: "Anna" }),
-    ]);
+    const [done, opened] = historyEntries(
+      [
+        event({ id: "a" }),
+        event({ id: "b", type: "done", actor: "user", actorName: "Anna" }),
+      ],
+      "UTC",
+    );
 
     expect(opened).toMatchObject({
       actor: "AsoBeast",
@@ -63,9 +101,10 @@ describe("historyEntries", () => {
   });
 
   it("falls back to a teammate when the person has no name", () => {
-    const [done] = historyEntries([
-      event({ type: "done", actor: "user", actorName: null }),
-    ]);
+    const [done] = historyEntries(
+      [event({ type: "done", actor: "user", actorName: null })],
+      "UTC",
+    );
 
     expect(done.actor).toBe("A teammate");
   });

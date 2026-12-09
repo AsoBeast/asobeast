@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
 import { holdRequest } from "./held-request.mts";
 import { hydrated } from "./hydrated.mts";
+import { VIEWER_ZONE_COOKIE } from "../src/lib/viewer-zone";
 import { expect, test } from "./session.mts";
+import { seedCookies } from "./routes.mts";
 
 test.describe.configure({ mode: "serial" });
 
@@ -29,6 +31,22 @@ test("the queue groups by priority from critical to low", async ({ page }) => {
     page.locator(card("act-snoozed")).getByText(/^Snoozed until/),
   ).toBeVisible();
   await expect(high.locator(card("act-snoozed"))).toHaveCount(1);
+});
+
+test.describe("a viewer in Los Angeles", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+
+  test("a snooze wakes on the viewer's own day", async ({ page, context }) => {
+    await seedCookies(context, {
+      [VIEWER_ZONE_COOKIE]: "America%2FLos_Angeles",
+    });
+    await page.goto("/actions");
+
+    await expect(
+      page.locator(card("act-snoozed")).getByText("Snoozed until Aug 14, 2026"),
+    ).toBeVisible();
+    await expect(page.getByText("next wakes Aug 14, 2026")).toBeVisible();
+  });
 });
 
 test("the queue groups by app on the workspace page only", async ({ page }) => {
