@@ -48,7 +48,7 @@ export function storedTimeOf(cookie: string | undefined): StoredTime {
   const { timeZone, clockFormat } = decoded as Record<string, unknown>;
   return {
     timeZone: textOrNull(timeZone),
-    clockFormat: textOrNull(clockFormat) as StoredTime["clockFormat"],
+    clockFormat: isClockFormat(clockFormat) ? clockFormat : null,
   };
 }
 
