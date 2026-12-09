@@ -419,6 +419,10 @@ describe('Write isolation', () => {
   });
 
   it('cannot move a user into another workspace through any account route', async () => {
+    const before = await fixture.db.user.findUniqueOrThrow({
+      where: { id: fixture.a.userId },
+      select: { timeZone: true },
+    });
     await fixture.a.agent
       .post('/auth/password')
       .send({
@@ -443,7 +447,7 @@ describe('Write isolation', () => {
       select: { workspaceId: true, timeZone: true },
     });
     expect(user.workspaceId).toBe(fixture.a.id);
-    expect(user.timeZone).toBeNull();
+    expect(user.timeZone).toBe(before.timeZone);
     await expect(
       fixture.db.user.count({
         where: { workspaceId: fixture.b.id, timeZone: { not: null } },
