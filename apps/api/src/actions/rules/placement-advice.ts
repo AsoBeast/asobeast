@@ -41,7 +41,15 @@ const toActionPlacement = ({
   needs,
   free,
   room,
-}: KeywordPlacement): ActionPlacement => ({ field, words, needs, free, room });
+  removes,
+}: KeywordPlacement): ActionPlacement => ({
+  field,
+  words,
+  needs,
+  free,
+  room,
+  ...(removes ? { removes } : {}),
+});
 
 export function adviceFrom(
   considered: readonly KeywordPlacement[],

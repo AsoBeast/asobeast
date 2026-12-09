@@ -119,14 +119,17 @@ const G4: ListingCase = {
 
 const G5_TEXT = 'learn spanish vocabulary with games';
 
+const G5_APP_STORE_TEXT = 'learn spanish vocabulary flashcards';
+
 const G5_APP_STORE: ListingCase = {
   store: Store.APP_STORE,
   country: 'us',
   appName: 'Lingo',
   title: 'Lingo',
   subtitle: '',
+  keywordField: 'widget',
   description: 'Lingo makes daily practice easy.',
-  keywords: [{ text: G5_TEXT }],
+  keywords: [{ text: G5_APP_STORE_TEXT }],
 };
 
 const G5_PLAY: ListingCase = {
@@ -172,6 +175,26 @@ const G8: ListingCase = {
   keywords: [{ text: 'best widgets', position: 14, daysInBand: 7 }],
 };
 
+const G17: ListingCase = {
+  store: Store.GOOGLE_PLAY,
+  country: 'us',
+  appName: 'Zillow',
+  title: 'Zillow: Homes for Sale & Rent',
+  shortDescription: 'Find homes for sale and rent near you',
+  description: 'Zillow helps you find homes for sale and rent.',
+  keywords: [{ text: 'homes for sale', position: 18, daysInBand: 7 }],
+};
+
+const G18: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'ru',
+  appName: 'Gosuslugi',
+  title: 'Gosuslugi — государство рядом',
+  subtitle: 'Госуслуги: для всех граждан РФ',
+  description: 'Gosuslugi',
+  keywords: [{ text: 'паспорт онлайн', position: 10 }],
+};
+
 const K1: ListingCase = {
   store: Store.GOOGLE_PLAY,
   country: 'us',
@@ -209,7 +232,7 @@ const C2: ListingCase = {
   appName: 'Coins',
   title: 'Coins',
   subtitle: '',
-  keywordField: '',
+  keywordField: 'widget',
   description: 'Coins keeps your money in order.',
   keywords: [{ text: 'budget planner' }, { text: 'budget tracker tools' }],
 };
@@ -226,6 +249,85 @@ const C3: ListingCase = {
     { text: 'pet food', position: 14, daysInBand: 7 },
   ],
 };
+
+const G9: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'us',
+  appName: 'Tinder',
+  title: 'Tinder Dating App: Date & Chat',
+  subtitle: 'Meet new people nearby',
+  keywordField: 'match,singles',
+  description: 'Tinder helps you meet people.',
+  keywords: [{ text: 'dating apps', position: 3 }],
+};
+
+const notablyCase = (keyword: string): ListingCase => ({
+  store: Store.APP_STORE,
+  country: 'us',
+  appName: 'Notably',
+  title: 'Notably',
+  subtitle: 'Write, plan and organize',
+  keywordField: 'habit,journal',
+  description: 'Notably keeps your notes in one place.',
+  keywords: [{ text: keyword }],
+});
+
+const G10 = notablyCase('to do list');
+const G11 = notablyCase("kid's planner");
+const G12 = notablyCase('free notes');
+
+const G13: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'us',
+  appName: 'Kuda',
+  title: 'Kuda',
+  subtitle: 'Send cash and pay bills fast',
+  keywordField: 'bank,money,transfer',
+  description: 'Kuda is a bank for everyone.',
+  keywords: [{ text: 'loan app' }],
+};
+
+const pushCase = (
+  title: string,
+  subtitle: string,
+  keywordField: string,
+  keywords: ListingCase['keywords'],
+): ListingCase => ({
+  store: Store.APP_STORE,
+  country: 'us',
+  appName: title.split(':')[0],
+  title,
+  subtitle,
+  keywordField,
+  description: 'Plan your days and keep your notes in one place.',
+  keywords,
+});
+
+const G14 = pushCase(
+  'Notably: Notes, Tasks, AI',
+  'Write and plan',
+  'habit,tracker,journal',
+  [{ text: 'habit tracker', position: 14, daysInBand: 7 }],
+);
+
+const G15 = pushCase('Coins', 'Simple money', 'budget,planner,savings', [
+  { text: 'budget planner', position: 14, daysInBand: 7 },
+]);
+
+const G16 = pushCase(
+  'Notably: Notes, Tasks, AI',
+  'Write, plan and organize',
+  'habit,tracker,journal',
+  [
+    { text: 'habit tracker', position: 14, daysInBand: 7 },
+    { text: 'journal', position: 12, daysInBand: 7 },
+  ],
+);
+
+const placedWords = (listing: ListingCase, keyword: string) =>
+  evidenceOf(
+    detectedFor(listing, 'keyword.add_uncovered', keyword),
+  ).placements?.map(({ field, words }) => [field, words]);
 
 describe('listing advice the next run keeps', () => {
   it('I7 and K1: an optimised listing opens no listing action and detects the same twice', () => {
@@ -289,25 +391,20 @@ describe('listing advice the next run keeps', () => {
     expect(placements?.[0]).toMatchObject({ room: true });
   });
 
-  test('G4: a generic word keeps the phrase out of the keyword field and in the subtitle', () => {
+  test('G4: a generic word is left out of the advice', () => {
     expect(adviceFailures(G4, 'keyword.add_uncovered', 'camera app')).toEqual(
       [],
     );
-    expect(
-      evidenceOf(detectedFor(G4, 'keyword.add_uncovered', 'camera app'))
-        .placements,
-    ).toEqual([
-      expect.objectContaining({ field: 'subtitle', words: 'camera app' }),
-    ]);
+    expect(placedWords(G4, 'camera app')).toEqual([['subtitle', 'camera']]);
   });
 
   test('G5: on the App Store a phrase longer than the subtitle goes to the keyword field', () => {
     expect(
-      adviceFailures(G5_APP_STORE, 'keyword.add_uncovered', G5_TEXT),
+      adviceFailures(G5_APP_STORE, 'keyword.add_uncovered', G5_APP_STORE_TEXT),
     ).toEqual([]);
     expect(
       evidenceOf(
-        detectedFor(G5_APP_STORE, 'keyword.add_uncovered', G5_TEXT),
+        detectedFor(G5_APP_STORE, 'keyword.add_uncovered', G5_APP_STORE_TEXT),
       ).placements?.map((placement) => placement.field),
     ).toEqual(['keywordField']);
   });
@@ -343,6 +440,100 @@ describe('listing advice the next run keeps', () => {
     expect(
       everyKeywordActionPlaced(detectActions(contextOf(G7, NOW), NOW)),
     ).toEqual([]);
+  });
+
+  test('G9: a plural of a title word and a generic word count as covered', () => {
+    expect(
+      detectedFor(G9, 'keyword.add_uncovered', 'dating apps'),
+    ).toBeUndefined();
+    expect(
+      detectedFor(G9, 'keyword.push_to_top10', 'dating apps'),
+    ).toBeUndefined();
+  });
+
+  test.each([
+    ['G10', G10, 'to do list', ['list']],
+    ['G11', G11, "kid's planner", ['kid', 'planner']],
+  ])(
+    '%s: function words and apostrophe fragments are left out of the advice',
+    (_name, listing, keyword, words) => {
+      expect(adviceFailures(listing, 'keyword.add_uncovered', keyword)).toEqual(
+        [],
+      );
+      expect(
+        placedWords(listing, keyword)?.map(([, added]) => added.split(/[ ,]/)),
+      ).toEqual([words]);
+    },
+  );
+
+  test('G12: free is never advised', () => {
+    expect(adviceFailures(G12, 'keyword.add_uncovered', 'free notes')).toEqual(
+      [],
+    );
+    expect(
+      placedWords(G12, 'free notes')?.every(
+        ([, words]) => !words.split(/[ ,]/).includes('free'),
+      ),
+    ).toBe(true);
+  });
+
+  test('G13: the generic word of loan app stays out of the keyword field', () => {
+    expect(adviceFailures(G13, 'keyword.add_uncovered', 'loan app')).toEqual(
+      [],
+    );
+    expect(placedWords(G13, 'loan app')).toEqual([['keywordField', 'loan']]);
+  });
+
+  test.each([
+    ['G14', G14, 'habit tracker', 'habit,tracker', 'subtitle'],
+    ['G15', G15, 'budget planner', 'budget,planner', 'title'],
+  ])(
+    '%s: an App Store push moves the words from the keyword field to a strong field',
+    (_name, listing, keyword, moved, field) => {
+      expect(adviceFailures(listing, 'keyword.push_to_top10', keyword)).toEqual(
+        [],
+      );
+      expect(
+        evidenceOf(detectedFor(listing, 'keyword.push_to_top10', keyword))
+          .placements?.[0],
+      ).toMatchObject({
+        field,
+        words: keyword,
+        room: true,
+        removes: { field: 'keywordField', words: moved },
+      });
+    },
+  );
+
+  test('G16: no push is held for repeating the words it moves', () => {
+    for (const keyword of ['habit tracker', 'journal']) {
+      const action = detectedFor(G16, 'keyword.push_to_top10', keyword);
+      expect(
+        (evidenceOf(action).blockedBy ?? []).filter((block) =>
+          block.startsWith('repeats-'),
+        ),
+      ).toEqual([]);
+    }
+  });
+
+  test('G17: a Google Play policy term that makes no claim opens no lint action', () => {
+    const actions = detectActions(contextOf(G17, NOW), NOW);
+    expect(
+      actions.filter((action) => action.rule === 'metadata.fix_lint'),
+    ).toEqual([]);
+    expect(adviceSettles(G17, NOW)).toEqual([]);
+  });
+
+  test('G18: a keyword field asobeast has not seen saved takes no advice', () => {
+    const action = detectedFor(G18, 'keyword.add_uncovered', 'паспорт онлайн');
+    expect(
+      (evidenceOf(action).placements ?? []).map((placement) => placement.field),
+    ).toEqual(['subtitle']);
+    expect(
+      (action?.evidence as { keywordFieldCharsFree?: number | null })
+        .keywordFieldCharsFree,
+    ).toBeNull();
+    expect(adviceSettles(G18, NOW)).toEqual([]);
   });
 
   test('G8: a Google Play policy term phrase is held from the strong fields instead of pushed into them', () => {

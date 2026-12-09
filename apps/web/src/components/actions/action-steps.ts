@@ -17,6 +17,7 @@ import {
   blockedStep,
   heldStep,
   placementStep,
+  removalStep,
   roomNote,
 } from "./placement-copy";
 
@@ -71,8 +72,21 @@ function placementLines(
 ): string[] {
   const fitting = placements.filter((placement) => placement.room);
   const offered = fitting.length > 0 ? fitting : placements;
+  const moving = offered.filter((placement) => placement.removes);
+  const removes = moving[0]?.removes;
   const note = roomNote(offered[0]);
-  return [placementStep(keywordText, offered), ...(note ? [note] : [])];
+  return [
+    placementStep(keywordText, offered),
+    ...(removes
+      ? [
+          removalStep(
+            removes,
+            moving.map((placement) => placement.field),
+          ),
+        ]
+      : []),
+    ...(note ? [note] : []),
+  ];
 }
 
 function advisedSteps(

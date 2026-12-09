@@ -44,6 +44,45 @@ describe('summarizeActionEvidence', () => {
     );
   });
 
+  it('says move when the push takes the words out of the keyword field', () => {
+    const push = {
+      rule: 'keyword.push_to_top10' as const,
+      latestPosition: 14,
+      bestPosition: 12,
+      daysInBand: 7,
+      windowDays: 7,
+      volume: 60,
+      relevance: 80,
+      opportunity: 44,
+      coveredFields: ['keywordField' as const],
+      strongFields: ['title' as const, 'subtitle' as const],
+    };
+    const placement = {
+      field: 'subtitle' as const,
+      words: 'habit tracker',
+      needs: 14,
+      free: 16,
+      room: true,
+    };
+
+    expect(
+      summarizeActionEvidence({
+        ...push,
+        placements: [
+          {
+            ...placement,
+            removes: { field: 'keywordField', words: 'habit,tracker' },
+          },
+        ],
+      }),
+    ).toBe(
+      'position 14, 7/7 days in 11 to 20, covered only in keywordField, move to the subtitle',
+    );
+    expect(summarizeActionEvidence({ ...push, placements: [placement] })).toBe(
+      'position 14, 7/7 days in 11 to 20, covered only in keywordField, add to the subtitle',
+    );
+  });
+
   it('summarizes a drop that followed no change of yours', () => {
     expect(
       summarizeActionEvidence({

@@ -930,11 +930,11 @@ describe('AnalyticsController (e2e)', () => {
         appId: id,
         workspaceId: DEFAULT_WORKSPACE_ID,
         localization: 'en-US',
-        phrases: ['goal planner'],
+        phrases: ['mood planner'],
       },
     });
     await trackScored(id, Store.APP_STORE, 'daily habit');
-    await trackScored(id, Store.APP_STORE, 'goal planner');
+    await trackScored(id, Store.APP_STORE, 'mood planner');
 
     const summary = (await api.get(`/apps/${id}/summary`).expect(200))
       .body as AppSummary;
@@ -944,7 +944,26 @@ describe('AnalyticsController (e2e)', () => {
     );
     expect(listed).toContain('daily goals');
     expect(listed).not.toContain('daily habit');
-    expect(listed).not.toContain('goal planner');
+    expect(listed).not.toContain('mood planner');
+  });
+
+  it('counts a keyword covered when the listing holds the singular of its word', async () => {
+    const id = await seed();
+    await prisma.keywordField.create({
+      data: {
+        appId: id,
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        localization: 'en-US',
+        phrases: ['goal planner'],
+      },
+    });
+
+    const summary = (await api.get(`/apps/${id}/summary`).expect(200))
+      .body as AppSummary;
+
+    expect(
+      summary.coverage.uncoveredHighOpportunity.map((item) => item.text),
+    ).not.toContain('daily goals');
   });
 
   it('lists an App Store keyword only the unindexed description holds', async () => {

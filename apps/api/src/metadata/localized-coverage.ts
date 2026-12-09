@@ -1,5 +1,11 @@
-import type { CoverageFieldStatus, MetadataField } from '@asobeast/shared';
-import { keywordWords, wordMatch } from '../keywords/keyword-breakdown-fields';
+import {
+  contentWordsOf,
+  isFormOfPresent,
+  tokenize,
+  type CoverageFieldStatus,
+  type MetadataField,
+} from '@asobeast/shared';
+import { wordMatch } from '../keywords/keyword-breakdown-fields';
 import { coversKeyword } from '../keywords/keyword-coverage';
 
 export interface Surface {
@@ -53,16 +59,27 @@ const holdsEveryWord = (
     surfaces.some(({ value }) => wordMatch(value, word) === 'exact'),
   );
 
+const holdsWordsOf = (
+  surfaces: readonly Surface[],
+  words: readonly string[],
+): boolean => {
+  const present = new Set(surfaces.flatMap(({ value }) => tokenize(value)));
+  return holdsEveryWord(
+    surfaces,
+    words.filter((word) => !isFormOfPresent(word, present)),
+  );
+};
+
 export function wordsSplit(
   text: string,
   surfaces: readonly Surface[],
   localized: readonly LocalizedSurfaces[],
 ): boolean {
-  const words = keywordWords(text);
+  const words = contentWordsOf(text);
   return (
     words.length > 0 &&
     [surfaces, ...localized.map((listing) => listing.surfaces)].some((group) =>
-      holdsEveryWord(group, words),
+      holdsWordsOf(group, words),
     )
   );
 }

@@ -1,7 +1,7 @@
 import { Store } from '@prisma/client';
 import { AppStoreLocalization } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
-import { loadCoverageSources } from './coverage-sources';
+import { importedFieldsOf, loadCoverageSources } from './coverage-sources';
 
 const listing = (id: string, title: string) => ({
   id,
@@ -50,6 +50,7 @@ const prismaWith = (
   const prisma = {
     appSnapshot,
     keywordField: { findMany: jest.fn().mockResolvedValue(fields) },
+    keywordFieldSync: { findFirst: jest.fn().mockResolvedValue(null) },
     appLocalization: {
       findMany: jest
         .fn()
@@ -182,5 +183,30 @@ describe('loadCoverageSources', () => {
 
     expect(appSnapshot.findMany).not.toHaveBeenCalled();
     expect(sources.localized.size).toBe(0);
+  });
+});
+
+describe('importedFieldsOf', () => {
+  const synced = {
+    syncedAt: new Date('2026-12-01T00:00:00Z'),
+    version: '4.2',
+    lastError: null,
+    descriptionFingerprints: { 'en-US': 'a', 'en-GB': 'b' },
+  };
+
+  it('answers the localizations a healthy import served', () => {
+    expect([...importedFieldsOf(synced)]).toEqual(['en-US', 'en-GB']);
+  });
+
+  it.each([
+    ['no sync', null],
+    ['a sync that never ran', { ...synced, syncedAt: null }],
+    ['a sync whose last read failed', { ...synced, lastError: 'refused' }],
+    [
+      'a sync without fingerprints',
+      { ...synced, descriptionFingerprints: null },
+    ],
+  ])('answers nothing for %s', (_name, sync) => {
+    expect(importedFieldsOf(sync).size).toBe(0);
   });
 });

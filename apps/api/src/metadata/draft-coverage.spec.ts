@@ -40,6 +40,7 @@ const sources = (
   listings: new Map(listings),
   localized: new Map(localized),
   keywordFields: fieldPhrases(fields),
+  importedFields: new Set(),
 });
 
 const keyword = (
