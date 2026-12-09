@@ -8,6 +8,7 @@ import { utcDaysAgo } from "./fixtures.mts";
 import { SETUP_SESSION_COOKIE } from "./setup-session.mts";
 import {
   ALERT_EVENTS_COOKIE,
+  ALERT_EVENTS_UNREADABLE,
   ALERT_EVENTS_ZONES,
 } from "./alert-feed-fixtures.mts";
 import { madeByServer, trackClientElements } from "./client-created.mts";
@@ -204,6 +205,22 @@ test.describe("a viewer in Los Angeles", () => {
     await expect(
       feedRow(page, "zone morning").locator("time > [aria-hidden]"),
     ).toHaveText("3:00 AM");
+  });
+
+  test("an alert whose time cannot be read shows a dash and the rest of the feed", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, {
+      [VIEWER_ZONE_COOKIE]: LOS_ANGELES,
+      [ALERT_EVENTS_COOKIE]: ALERT_EVENTS_UNREADABLE,
+    });
+    await page.goto("/alerts");
+
+    await expect(feedRow(page, "zone evening")).toContainText("9:00 PM");
+    await expect(feedRow(page, "zone unreadable")).toHaveCount(2);
+    await expect(feedRow(page, "zone unreadable").first()).toContainText("—");
+    await expect(page.getByText("Alerts could not be loaded")).toHaveCount(0);
   });
 
   test("the dashboard alerts card labels rows by the viewer's day", async ({

@@ -59,4 +59,17 @@ describe("AlertEventRow", () => {
     );
     expect(markup.match(/<time[^>]*>/)?.[0]).not.toContain("aria-label");
   });
+
+  it("shows a dash for a time it cannot read and keeps the row", () => {
+    const markup = renderToStaticMarkup(
+      <ViewerZoneProvider zone="America/Los_Angeles">
+        <ul>
+          <AlertEventRow item={{ ...item, occurredAt: "" }} isNew={false} />
+        </ul>
+      </ViewerZoneProvider>,
+    );
+
+    expect(markup).toContain("—");
+    expect(markup).toContain("climbed from #20 to #7");
+  });
 });

@@ -13,6 +13,8 @@ import {
   formatUtcDateTime,
   formatUtcClock,
   formatDayMonth,
+  NO_DAY,
+  NO_TIME,
   formatMonth,
   formatMeasure,
   formatMeasureFixed,
@@ -279,8 +281,8 @@ describe("formatMoment", () => {
     }
   });
 
-  it("still refuses an instant that does not exist", () => {
-    expect(() => formatMoment("not a date", "UTC")).toThrow(RangeError);
+  it("shows a dash for an instant that does not exist", () => {
+    expect(formatMoment("not a date", "UTC")).toBe(NO_TIME);
   });
 
   it.each(["Europe/Warsaw", LA])(
@@ -378,8 +380,8 @@ describe("formatUtcDateTime", () => {
     );
   });
 
-  it("still refuses an instant that does not exist", () => {
-    expect(() => formatUtcDateTime("not a date")).toThrow(RangeError);
+  it("shows a dash for an instant that does not exist", () => {
+    expect(formatUtcDateTime("not a date")).toBe(NO_TIME);
   });
 
   it("never joins the date and the time with at", () => {
@@ -399,6 +401,41 @@ describe("formatRelativeTime", () => {
     ["2025-01-10T12:00:00.000Z", "last year"],
   ])("renders %s as %s", (value, expected) => {
     expect(formatRelativeTime(value, now)).toBe(expected);
+  });
+});
+
+describe("an unreadable time", () => {
+  const LA = "America/Los_Angeles";
+
+  it.each(["", "not a time", "2026-13-45T99:00:00Z"])(
+    "shows a dash for %j in every moment formatter",
+    (value) => {
+      expect(formatMoment(value, LA)).toBe(NO_TIME);
+      expect(formatMomentClock(value, LA)).toBe(NO_TIME);
+      expect(formatMomentDate(value, LA)).toBe(NO_TIME);
+      expect(formatMomentDayMonth(value, LA)).toBe(NO_TIME);
+      expect(formatUtcDateTime(value)).toBe(NO_TIME);
+      expect(formatUtcClock(value)).toBe(NO_TIME);
+      expect(momentDay(value, "UTC")).toBe(NO_DAY);
+    },
+  );
+
+  it("gives no day for a number that is not a time", () => {
+    expect(momentDay(Number.NaN, "UTC")).toBe(NO_DAY);
+  });
+
+  it("shows a dash in the day and month formatters", () => {
+    expect(formatDate("not a time")).toBe(NO_TIME);
+    expect(formatDayMonth("not a time")).toBe(NO_TIME);
+    expect(formatMonth("not a time")).toBe(NO_TIME);
+  });
+
+  it("shows a dash for a relative time", () => {
+    expect(formatRelativeTime("not a time", Date.now())).toBe(NO_TIME);
+  });
+
+  it("shows a dash for a bad value in a bad zone", () => {
+    expect(formatMoment("not a time", "Mars/Olympus")).toBe(NO_TIME);
   });
 });
 
