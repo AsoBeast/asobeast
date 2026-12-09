@@ -6,7 +6,7 @@ Thanks for helping. Read the workflow before you write code. Maintainers also re
 
 Every change goes from issue to triage, claim, draft pull request, review and merge.
 
-1. **Issue first.** Every pull request closes an accepted issue with `Closes #123`. Only typo and broken link fixes need no issue. Search before you open one. Questions go to [Q&A](https://github.com/AsoBeast/asobeast/discussions/categories/q-a), rough ideas to [Ideas](https://github.com/AsoBeast/asobeast/discussions/categories/ideas).
+1. **Issue first.** Every pull request closes an accepted issue with `Closes #123`. Only typo and broken link fixes, and pull requests opened by Dependabot or Release Please, need no issue. Search before you open one. Questions go to [Q&A](https://github.com/AsoBeast/asobeast/discussions/categories/q-a), rough ideas to [Ideas](https://github.com/AsoBeast/asobeast/discussions/categories/ideas).
 2. **Wait for triage.** A new issue gets `needs triage`. Within a week a maintainer labels it `help wanted` (open to you), keeps it for the maintainers, asks a question, or closes it. A `help wanted` issue says what done looks like, where to start and how to verify. A milestone is the planned release, and its pull requests are reviewed first.
 3. **Claim it.** Comment `/take` on a `help wanted` issue with no assignee. If you are new, pick one labelled `good first issue`; for any other, add one line on how you will do it. The issue is yours only once your name shows under **Assignees**. Hold one claim at a time, and comment `/drop` to give it back.
 4. **Open a draft pull request early.** An open pull request keeps your claim. Without one, a claim expires after 14 quiet days, and after that only a maintainer can reassign you.
@@ -119,7 +119,7 @@ A store layout change belongs in one file under `apps/api/src/store-providers/`.
 
 Release Please owns versions and `CHANGELOG.md`, so never edit either by hand. Mark a breaking change with `feat!` in the title or a `BREAKING CHANGE:` footer, and only for the three surfaces the compatibility promise covers. To ship more than one changelog line, end the description with each extra `feat:` or `fix:` line as its own paragraph.
 
-A `feat` that people can see adds one plain language line under the next version in [`apps/web/src/lib/whats-new/`](apps/web/src/lib/whats-new): no code, paths, variables or issue numbers. `release-notes.test.ts` enforces this.
+A `feat` that people can see adds one plain language line under the next version in [`apps/web/src/lib/whats-new/`](apps/web/src/lib/whats-new): no code, paths, variables or issue numbers. `release-notes.test.ts` checks the wording of each entry, not whether a feature has one.
 
 ## Licensing of contributions
 

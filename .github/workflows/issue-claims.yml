@@ -7,7 +7,7 @@ on:
     - cron: "23 4 * * *"
   workflow_dispatch:
   pull_request_target:
-    types: [opened, reopened, edited, ready_for_review, synchronize]
+    types: [opened, reopened, edited, ready_for_review, synchronize, labeled]
 
 permissions: {}
 
@@ -34,7 +34,7 @@ jobs:
           max_assignments: 1
           allow_self_assign_author: true
           block_assignment: true
-          enable_auto_suggestion: true
+          enable_auto_suggestion: false
           enable_reminder: true
           assigned_text: |
             @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue as soon as you have a first commit; it keeps the issue assigned to you. With no activity for {{ total_days }} days the claim expires. Comment `/drop` to give it back. The full workflow is in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
@@ -54,8 +54,6 @@ jobs:
             @{{ handle }}, your earlier claim on this issue expired, so a maintainer has to reassign you. Ask here.
           max_assignments_text: |
             @{{ handle }}, you already hold a claim. Finish it, or comment `/drop` on it, before you take another.
-          assignment_suggestion_text: |
-            @{{ handle }}, to claim this issue comment `{{{ trigger }}}`. Only `help wanted` issues with no assignee can be claimed.
 
   pull-request:
     name: pull request claim
@@ -79,29 +77,31 @@ jobs:
       PIN_LABEL: in progress
       FLAG_LABEL: unclaimed
       COMMUNITY_LABEL: community
+      EXEMPT_LABEL: no issue needed
     steps:
       - name: Pin the claim or flag the pull request
         run: |
           set -euo pipefail
-          case "$ASSOCIATION" in
-            OWNER|MEMBER|COLLABORATOR) exit 0 ;;
-          esac
-
           issues_api="repos/$GH_REPO/issues"
           encoded() { jq -rn --arg v "$1" '$v|@uri'; }
           has_label() { gh api "$issues_api/$1/labels" --jq '.[].name' | grep -qxF "$2"; }
 
-          gh api "$issues_api/$PR/labels" -f "labels[]=$COMMUNITY_LABEL" >/dev/null
-
           claimed=false
-          for issue in $(gh pr view "$PR" --json closingIssuesReferences --jq '.closingIssuesReferences[].number'); do
+          for issue in $(gh pr view "$PR" --json closingIssuesReferences |
+            jq -r --arg repo "$GH_REPO" '.closingIssuesReferences[] | select("\(.repository.owner.login)/\(.repository.name)" == $repo) | .number'); do
             if gh issue view "$issue" --json assignees --jq '.assignees[].login' | grep -qxF "$AUTHOR"; then
               gh api "$issues_api/$issue/labels" -f "labels[]=$PIN_LABEL" >/dev/null
               claimed=true
             fi
           done
 
-          if [ "$claimed" = "true" ]; then
+          case "$ASSOCIATION" in
+            OWNER|MEMBER|COLLABORATOR) exit 0 ;;
+          esac
+
+          gh api "$issues_api/$PR/labels" -f "labels[]=$COMMUNITY_LABEL" >/dev/null
+
+          if [ "$claimed" = "true" ] || has_label "$PR" "$EXEMPT_LABEL"; then
             if has_label "$PR" "$FLAG_LABEL"; then
               gh api -X DELETE "$issues_api/$PR/labels/$(encoded "$FLAG_LABEL")" >/dev/null
             fi
@@ -110,7 +110,7 @@ jobs:
 
           if ! has_label "$PR" "$FLAG_LABEL"; then
             gh api "$issues_api/$PR/labels" -f "labels[]=$FLAG_LABEL" >/dev/null
-            gh pr comment "$PR" --body "Thanks for the pull request. It does not close an issue assigned to you, so it is labelled \`unclaimed\` and is not reviewed yet. Claim an accepted issue with \`/take\`, add \`Closes #123\` here, then push or edit this description to check again. See [the workflow](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow). A maintainer removes the label from typo and broken link fixes."
+            gh pr comment "$PR" --body "Thanks for the pull request. It does not close an issue assigned to you, so it is labelled \`unclaimed\` and is not reviewed yet. Claim an accepted issue with \`/take\`, add \`Closes #123\` here, then push or edit this description to check again. See [the workflow](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow). A maintainer labels typo and broken link fixes \`no issue needed\` instead."
           fi
 
   sweep:

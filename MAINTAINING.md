@@ -20,10 +20,10 @@ Open work for a Claude Code cloud session with the **Agent task** template; the 
 `.github/workflows/issue-claims.yml` runs the claim rules from CONTRIBUTING.md:
 
 - `/take` on an open `help wanted` issue with no assignee assigns the commenter and adds `claimed`. Each person holds one claim. `/drop` releases it.
-- Maintainers named in the workflow's `maintainers` input can `/assign @user` and `/unassign @user`. Unassign a claim whose plan is off, and say why.
+- A `/take` comment can carry the claimer's plan in the same comment. Maintainers named in the workflow's `maintainers` input can `/assign @user` and `/unassign @user`. Unassign a claim whose plan is off, and say why.
 - A claim on an issue with no activity for 14 days is released, with a reminder halfway. Its holder cannot `/take` it again, so a maintainer reassigns it by hand if the work should continue.
-- When the assignee opens a pull request that closes the issue, the issue gets `in progress`, which stops the expiry. A daily sweep removes `in progress` once no open pull request closes the issue.
-- A pull request from outside the team gets `community`, and also `unclaimed` with one comment when it closes no issue assigned to its author. Remove `unclaimed` by hand from a typo or broken link fix. Pull requests against a branch other than `main` are not checked.
+- When the assignee, team member or not, opens a pull request that closes the issue, the issue gets `in progress`, which stops the expiry. A daily sweep removes `in progress` once no open pull request closes the issue.
+- A pull request from outside the team gets `community`, and also `unclaimed` with one comment when it closes no issue assigned to its author. Label a typo or broken link fix `no issue needed`; the check then clears `unclaimed` and stops flagging it. Pull requests against a branch other than `main` are not checked.
 - A `community` pull request idle for 14 days gets `stale` and closes 7 days later.
 - Close pull requests opened in bulk or by an unattended agent.
 

@@ -125,7 +125,7 @@ pnpm format:check               # prettier; the pre-commit hook formats staged f
 
 ## Git conventions (strict)
 
-- Every pull request closes an accepted issue assigned to its author; only typo and broken link fixes skip it. Contributors claim a `help wanted` issue with `/take` (`CONTRIBUTING.md`, The workflow).
+- Every pull request closes an accepted issue assigned to its author; only typo and broken link fixes and Dependabot or Release Please pull requests skip it. Contributors claim a `help wanted` issue with `/take` (`CONTRIBUTING.md`, The workflow).
 - Conventional commits: `type(scope): subject`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `build`, `ci`, `perf`, `revert`.
 - Scopes: `repo` (workspace level), `api`, `web`, `mcp`, `shared`, `docker`, `ci`, `docs` (the Mintlify site), `deps`, `deps-dev`, and the API domain scopes `db`, `providers`, `apps`, `keywords`, `rankings`, `scoring`, `competitors`, `analytics`, `jobs`, `audit`, `metadata`, `changes`, `alerts`, `auth`, `actions`, which always mean code inside `apps/api`.
 - Subject: imperative, lowercase, no trailing period, at most 72 characters. One logical change per commit; the body says only what a reviewer cannot infer from the diff.

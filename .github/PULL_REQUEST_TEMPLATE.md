@@ -30,7 +30,7 @@ Closes #
 <details>
 <summary>Checklist</summary>
 
-- [ ] The linked issue is accepted and assigned to me
+- [ ] The linked issue is accepted and assigned to me, or this is a typo or broken link fix
 - [ ] Code review (`agent-skills`) and `/open-code-review:review` ran on the final diff, findings fixed
 - [ ] Manual QA covered the plan and its edge cases
 - [ ] A screenshot is attached, or nothing visible changed
