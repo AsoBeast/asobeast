@@ -55,6 +55,7 @@ export interface ListingCase {
   keywordField?: string;
   keywords: CaseKeyword[];
   competitorNames?: string[];
+  ownNames?: string[];
   volatileKeywords?: string[];
   localized?: CaseLocalization;
 }
@@ -146,6 +147,7 @@ const marketOf = (
     localization: null,
     active,
     competitorNames: listing.competitorNames ?? [],
+    ownNames: listing.ownNames ?? [],
     sources,
     view: sources.listings.get(listing.country),
   };

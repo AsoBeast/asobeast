@@ -9,6 +9,7 @@ import {
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { competitorNames } from './competitor-names';
+import { loadOwnNames } from './own-names';
 import { LoadedCoverage, loadCoverageSources } from './coverage-sources';
 import {
   draftedListing,
@@ -132,11 +133,12 @@ export class MetadataService {
     if (market !== app.country) {
       assertStorefront(app.store, market);
     }
-    const [tracked, competitors] = await Promise.all([
+    const [tracked, competitors, ownNames] = await Promise.all([
       this.keywords.listTracked(appId, undefined, country, {
         brandFacts: app.store === Store.APP_STORE,
       }),
       competitorNames(this.prisma, appId),
+      loadOwnNames(this.prisma, app),
     ]);
     const active = tracked.filter((item) => item.active);
     const loaded = await loadCoverageSources(
@@ -156,6 +158,7 @@ export class MetadataService {
       localization,
       active,
       competitorNames: competitors,
+      ownNames,
       sources,
       view,
     };
@@ -224,6 +227,7 @@ export class MetadataService {
     name: string | null;
     country: string;
     defaultLocalization: string | null;
+    storeAppId: string;
   }> {
     const app = await this.prisma.app.findFirst({
       where: { id: appId },
@@ -233,6 +237,7 @@ export class MetadataService {
         name: true,
         country: true,
         defaultLocalization: true,
+        storeAppId: true,
       },
     });
     if (!app) {

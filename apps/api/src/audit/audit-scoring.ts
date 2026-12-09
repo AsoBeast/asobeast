@@ -122,6 +122,7 @@ export interface AuditContext {
   reviews: AuditReview[];
   reviewScoreMax: number;
   brandTokens: string[];
+  ownNames: string[];
   creative: AuditCreativeState;
   screenshotCaptions: string[] | null;
   aiStatus: AuditAiStatus;

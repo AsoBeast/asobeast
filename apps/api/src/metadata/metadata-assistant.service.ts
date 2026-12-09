@@ -19,6 +19,7 @@ import { storedKeywordFields } from '../keywords/keyword-field-index';
 import { readersOf } from '../keywords/localization-markets';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { loadOwnNames } from './own-names';
 import { MetadataAssistantDto } from './dto/metadata-assistant.dto';
 import {
   buildAssistantContext,
@@ -115,6 +116,7 @@ export class MetadataAssistantService {
       brandTokens: tokenize(app.name ?? ''),
       competitorNames,
       trackedKeywords: targets.map((item) => item.text),
+      ownNames: await loadOwnNames(this.prisma, app),
     };
 
     const drafts = validateDrafts(output, app.store, fields, base);
@@ -184,6 +186,7 @@ export class MetadataAssistantService {
     country: string;
     defaultLocalization: string | null;
     name: string | null;
+    storeAppId: string;
   }> {
     const app = await this.prisma.app.findFirst({
       where: { id: appId },
@@ -193,6 +196,7 @@ export class MetadataAssistantService {
         country: true,
         defaultLocalization: true,
         name: true,
+        storeAppId: true,
       },
     });
     if (!app) {

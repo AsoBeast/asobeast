@@ -32,6 +32,7 @@ export interface ListingAuditInputs {
   localization: AppStoreLocalization | null;
   active: TrackedKeywordItem[];
   competitorNames: readonly string[];
+  ownNames?: readonly string[];
   sources: CoverageSources;
   view: ListingTexts | undefined;
 }
@@ -91,6 +92,7 @@ export function buildListingAudit(
     appName: inputs.appName,
     competitorNames: inputs.competitorNames,
     trackedKeywords: active.map((item) => item.text),
+    ownNames: inputs.ownNames ?? [],
   };
   const fields = listingFieldAudits(
     app.store,

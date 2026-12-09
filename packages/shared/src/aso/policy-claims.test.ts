@@ -72,3 +72,59 @@ describe('policyClaims', () => {
     expect(policyClaims(text, 'title')).toEqual([]);
   });
 });
+
+describe('policyClaims with the names of the app', () => {
+  const named = (
+    text: string,
+    ownNames: string[],
+    field: PolicyField = 'title',
+  ) =>
+    Object.fromEntries(
+      policyClaims(text, field, ownNames).map(({ term, claim }) => [
+        term,
+        claim,
+      ]),
+    );
+
+  it('reads no claim in a title that is the name of the app', () => {
+    expect(
+      policyClaims('Free Fire', 'title', [
+        'Garena',
+        'com',
+        'dts',
+        'freefireth',
+      ]),
+    ).toEqual([]);
+    expect(policyClaims('Free Fire', 'title')).toEqual([
+      { term: 'free', claim: true },
+    ]);
+  });
+
+  it.each<[string, string[]]>([
+    ['Best Buy', ['com', 'bestbuy']],
+    ['Top Hat', ['com', 'tophat']],
+    ['Free Music', ['com', 'freemusic', 'player']],
+    ['Sale Price Tracker', ['com', 'salepricetracker']],
+  ])('reads "%s" as the name of the app', (title, ownNames) => {
+    expect(policyClaims(title, 'title', ownNames)).toEqual([]);
+  });
+
+  it('keeps the claims of a title the names do not name', () => {
+    expect(named('Free VPN', ['Acme', 'com', 'acme', 'vpnapp'])).toEqual({
+      free: true,
+    });
+    expect(named('Top', ['com', 'tophat'])).toEqual({ top: true });
+  });
+
+  it('never exempts a title of several segments', () => {
+    expect(named('Best Buy: Deals', ['com', 'bestbuy'])).toEqual(
+      claims('Best Buy: Deals', 'title'),
+    );
+  });
+
+  it('never exempts a short description', () => {
+    expect(named('Free Fire', ['com', 'freefire'], 'shortDescription')).toEqual(
+      { free: false },
+    );
+  });
+});

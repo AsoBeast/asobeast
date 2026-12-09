@@ -1,5 +1,6 @@
 import { listingSegments } from '../listing-segments';
 import { normalizeText, tokenize } from '../text';
+import { namesTheApp } from './own-names';
 
 export type PolicyField = 'title' | 'shortDescription';
 
@@ -96,10 +97,12 @@ function wordClaim(
   );
 }
 
-function wordClaims(text: string, field: PolicyField): PolicyClaim[] {
-  const segments = listingSegments(text.normalize('NFC')).filter(
+const claimSegments = (text: string): string[] =>
+  listingSegments(text.normalize('NFC')).filter(
     (segment) => tokenize(segment).length > 0,
   );
+
+function wordClaims(segments: string[], field: PolicyField): PolicyClaim[] {
   const nameSegment = segments.length > 1 ? 0 : null;
   return PLAY_CLAIM_WORDS.flatMap((term) => {
     const occurrences = segments.flatMap((segment, index) =>
@@ -125,10 +128,22 @@ const phraseClaims = (text: string): PolicyClaim[] => {
     .map((term) => ({ term, claim: true }));
 };
 
-export function policyClaims(text: string, field: PolicyField): PolicyClaim[] {
+export function policyClaims(
+  text: string,
+  field: PolicyField,
+  ownNames: readonly string[] = [],
+): PolicyClaim[] {
+  const segments = claimSegments(text);
+  if (
+    field === 'title' &&
+    segments.length === 1 &&
+    namesTheApp(text, ownNames)
+  ) {
+    return [];
+  }
   const rank = RANK_CLAIM.exec(text);
   return [
-    ...wordClaims(text, field),
+    ...wordClaims(segments, field),
     ...phraseClaims(text),
     ...(rank ? [{ term: rank[0], claim: true }] : []),
   ];

@@ -106,6 +106,7 @@ const build = (
         name: 'Focus Timer',
         country: options.country ?? 'us',
         defaultLocalization: options.defaultLocalization ?? null,
+        storeAppId: 'com.focus.timer',
       }),
       findMany: jest.fn().mockResolvedValue([]),
     },
@@ -250,7 +251,7 @@ describe('MetadataService.audit', () => {
 
     const result = await service.audit('app_1');
 
-    expect(appSnapshot.findFirst).toHaveBeenCalledTimes(2);
+    expect(appSnapshot.findFirst).toHaveBeenCalledTimes(3);
     expect(snapshotScreenshot.findMany).not.toHaveBeenCalled();
     expect('screenshotText' in result).toBe(false);
   });

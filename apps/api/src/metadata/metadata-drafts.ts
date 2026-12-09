@@ -178,7 +178,7 @@ const lintFor = (
   const { field, value } = draft;
   switch (field) {
     case 'title':
-      return lintTitle(value, limit, store);
+      return lintTitle(value, limit, store, context);
     case 'subtitle':
       return lintSubtitle(value, context, limit);
     case 'keywordField':

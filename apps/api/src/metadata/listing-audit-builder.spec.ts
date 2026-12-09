@@ -110,6 +110,25 @@ describe('buildListingAudit', () => {
       appName: 'Photo Lab',
       competitorNames: ['Snapseed'],
       trackedKeywords: ['photo editor', 'collage maker'],
+      ownNames: [],
     });
+  });
+
+  it('judges a Google Play title with the names of the app', () => {
+    const view = texts({ title: 'Free Fire', summary: 'Battle with friends' });
+    const ownNames = ['Garena', 'com', 'dts', 'freefireth'];
+    const policyTerms = (built: ReturnType<typeof buildListingAudit>) =>
+      built.fields
+        .find((field) => field.field === 'title')
+        ?.issues.filter((issue) => issue.rule === 'policy-term');
+
+    const named = buildListingAudit(
+      inputs(Store.GOOGLE_PLAY, view, { ownNames }),
+    );
+    expect(policyTerms(named)).toEqual([]);
+    expect(named.lintSubject.ownNames).toEqual(ownNames);
+    expect(
+      policyTerms(buildListingAudit(inputs(Store.GOOGLE_PLAY, view))),
+    ).toHaveLength(1);
   });
 });

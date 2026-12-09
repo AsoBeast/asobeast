@@ -98,6 +98,26 @@ describe('listingFieldAudits on Google Play', () => {
     expect(fields[2]).toMatchObject({ limit: 4000, indexed: true });
   });
 
+  it('reads no policy term in a title that is the name of the app', () => {
+    const fieldTexts = texts({ title: 'Free Fire', subtitle: null });
+    const policyTermsOf = (ownNames?: string[]) =>
+      listingFieldAudits(
+        Store.GOOGLE_PLAY,
+        fieldTexts,
+        lintContextOf(fieldTexts, {
+          appName: 'Free Fire',
+          competitorNames: [],
+          trackedKeywords: [],
+          ...(ownNames ? { ownNames } : {}),
+        }),
+      )
+        .find((field) => field.field === 'title')
+        ?.issues.filter((issue) => issue.rule === 'policy-term');
+
+    expect(policyTermsOf(['com', 'freefireth'])).toEqual([]);
+    expect(policyTermsOf()).toHaveLength(1);
+  });
+
   it('never answers a subtitle or keyword field', () => {
     const fields = auditOf(Store.GOOGLE_PLAY, { keywordField: 'timer,focus' });
 
@@ -126,7 +146,19 @@ describe('lintContextOf', () => {
       brandTokens: ['focus', 'timer'],
       competitorNames: ['Forest'],
       trackedKeywords: ['habit tracker'],
+      ownNames: [],
     });
+  });
+
+  it('carries the names of the app', () => {
+    expect(
+      lintContextOf(texts({ title: 'Free Fire' }), {
+        appName: 'Free Fire',
+        competitorNames: [],
+        trackedKeywords: [],
+        ownNames: ['com', 'freefireth'],
+      }).ownNames,
+    ).toEqual(['com', 'freefireth']);
   });
 
   it('reads no words from a missing subtitle or app name', () => {

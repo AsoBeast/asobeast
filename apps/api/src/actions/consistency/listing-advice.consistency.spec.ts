@@ -277,6 +277,17 @@ const G11 = notablyCase("kid's planner");
 const G12 = notablyCase('free notes');
 const G19 = notablyCase('do not disturb');
 
+const G20: ListingCase = {
+  store: Store.GOOGLE_PLAY,
+  country: 'us',
+  appName: 'Free Fire',
+  title: 'Free Fire',
+  shortDescription: 'Battle royale on mobile with friends.',
+  description: 'Free Fire is a battle royale game.',
+  ownNames: ['Garena', 'com', 'dts', 'freefireth'],
+  keywords: [{ text: 'battle royale' }],
+};
+
 const G22: ListingCase = {
   store: Store.APP_STORE,
   country: 'jp',
@@ -495,6 +506,21 @@ describe('listing advice the next run keeps', () => {
         words.split(/[ ,]/).includes('will'),
       ),
     ).toBe(true);
+  });
+
+  test('G20: a Google Play title that is the name of the app opens no lint action', () => {
+    const lintActions = (listing: ListingCase) =>
+      detectActions(contextOf(listing, NOW), NOW).filter(
+        (action) => action.rule === 'metadata.fix_lint',
+      );
+
+    expect(lintActions(G20)).toEqual([]);
+    expect(adviceSettles(G20, NOW)).toEqual([]);
+    expect(
+      lintActions({ ...G20, ownNames: undefined }).map(
+        (action) => action.discriminator,
+      ),
+    ).toEqual(['title']);
   });
 
   test('G22: a spaceless word the title holds is not advised again', () => {
