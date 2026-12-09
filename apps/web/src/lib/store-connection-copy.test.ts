@@ -16,6 +16,12 @@ import {
   replyAccessLine,
   verifiedLine,
 } from "./store-connection-copy";
+import { phraseText } from "./moment-phrase";
+
+const statusIn = (item: StoreConnectionItem, zone: string) => {
+  const status = connectionStatusLine(item);
+  return { tone: status.tone, text: phraseText(status.text, zone) };
+};
 
 const APP: StoreConnectionApp = {
   appId: "app-1",
@@ -41,9 +47,7 @@ const ITEM: StoreConnectionItem = {
 
 describe("connectionStatusLine", () => {
   it("warns when the store refused the key", () => {
-    expect(
-      connectionStatusLine({ ...ITEM, status: "rejected" }, "UTC"),
-    ).toEqual({
+    expect(statusIn({ ...ITEM, status: "rejected" }, "UTC")).toEqual({
       tone: "warning",
       text: "App Store Connect refused this key. Verify it again, or connect a new key.",
     });
@@ -54,10 +58,7 @@ describe("connectionStatusLine", () => {
       "Apple asks the account holder to accept the latest agreement in App Store Connect, under Business. Accept it, then verify the key again.";
 
     expect(
-      connectionStatusLine(
-        { ...ITEM, status: "rejected", lastError: reason },
-        "UTC",
-      ),
+      statusIn({ ...ITEM, status: "rejected", lastError: reason }, "UTC"),
     ).toEqual({ tone: "warning", text: reason });
   });
 
@@ -66,7 +67,7 @@ describe("connectionStatusLine", () => {
       "This key can download reports but not request them. Connect an Admin key once; a Sales and Reports key can take over afterwards.";
 
     expect(
-      connectionStatusLine(
+      statusIn(
         {
           ...ITEM,
           reportAccess: "readOnly",
@@ -79,7 +80,7 @@ describe("connectionStatusLine", () => {
 
   it("says it waits for the first report while no day is stored", () => {
     expect(
-      connectionStatusLine(
+      statusIn(
         {
           ...ITEM,
           apps: [{ ...APP, firstDate: null, lastDate: null }],
@@ -93,14 +94,14 @@ describe("connectionStatusLine", () => {
   });
 
   it("names the last sync once data arrived", () => {
-    expect(connectionStatusLine(ITEM, "UTC")).toEqual({
+    expect(statusIn(ITEM, "UTC")).toEqual({
       tone: "muted",
       text: "Last synced Oct 15, 2026, 5:31 AM UTC",
     });
   });
 
   it("names the last sync in the viewer's zone", () => {
-    expect(connectionStatusLine(ITEM, "America/Los_Angeles").text).toBe(
+    expect(statusIn(ITEM, "America/Los_Angeles").text).toBe(
       "Last synced Oct 14, 2026, 10:31 PM UTC-7",
     );
   });
@@ -243,17 +244,15 @@ describe("google play copy", () => {
   });
 
   it("says google refused the connection and what to do", () => {
-    expect(
-      connectionStatusLine({ ...PLAY, status: "rejected" }, "UTC").text,
-    ).toBe(
+    expect(statusIn({ ...PLAY, status: "rejected" }, "UTC").text).toBe(
       "Google refused this connection. Check its access in Play Console, verify it again, or reconnect.",
     );
   });
 
   it("waits for the first file and labels an app without files", () => {
-    expect(
-      connectionStatusLine({ ...PLAY, lastSyncedAt: null }, "UTC").text,
-    ).toContain("first store performance file");
+    expect(statusIn({ ...PLAY, lastSyncedAt: null }, "UTC").text).toContain(
+      "first store performance file",
+    );
     expect(appStateLabel("unmatched", "GOOGLE_PLAY")).toBe(
       "No files in this bucket",
     );

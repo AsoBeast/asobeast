@@ -46,8 +46,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsOption } from "@/components/ui/tabs";
-import { formatDay, formatMoment, formatDayMonth } from "@/lib/format";
-import { useViewerZone } from "@/lib/use-viewer-zone";
+import { PhraseText } from "@/components/layout/LocalTime";
+import { formatDay, formatDayMonth } from "@/lib/format";
+import { momentPart, type Phrase } from "@/lib/moment-phrase";
 import { chartTableParsers, type ChartTableView } from "@/lib/search-params";
 import { numericProps } from "@/lib/table/column-visibility";
 import { ariaSort } from "@/lib/table/sorting";
@@ -67,16 +68,15 @@ const TABLE_VIEWS: ReadonlyArray<{ id: ChartTableView; label: string }> = [
 
 function footerLine(
   page: ChartPage & { capture: ChartCaptureSummary },
-  zone: string,
-) {
+): Phrase {
   const total = page.entries.length;
   return [
-    `${total} ${total === 1 ? "app" : "apps"}`,
-    `captured ${formatMoment(page.capture.capturedAt, zone)}`,
+    `${total} ${total === 1 ? "app" : "apps"} · captured `,
+    momentPart(page.capture.capturedAt),
     ...(page.comparison
-      ? [`compared with ${formatDayMonth(page.comparison.date)}`]
+      ? [` · compared with ${formatDayMonth(page.comparison.date)}`]
       : []),
-  ].join(" · ");
+  ];
 }
 
 function historyLine(page: ChartPage & { capture: ChartCaptureSummary }) {
@@ -157,7 +157,6 @@ export function ChartTable({
   page: ChartPage & { capture: ChartCaptureSummary };
   apps: readonly AppListItem[];
 }) {
-  const zone = useViewerZone();
   const [params, setParams] = useQueryStates(chartTableParsers);
   const period = compareLabel(page.compare, page.comparison);
   const context = useMemo(
@@ -267,7 +266,13 @@ export function ChartTable({
       )}
       {history && !historyReady(page.dates, page.capture.date) ? null : (
         <CardFooter>
-          <span>{history ? historyLine(page) : footerLine(page, zone)}</span>
+          <span>
+            {history ? (
+              historyLine(page)
+            ) : (
+              <PhraseText phrase={footerLine(page)} />
+            )}
+          </span>
         </CardFooter>
       )}
     </Card>

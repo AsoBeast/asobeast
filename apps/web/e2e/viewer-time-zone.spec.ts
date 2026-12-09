@@ -17,8 +17,10 @@ import { formatDayMonth } from "../src/lib/format";
 import { VIEWER_ZONE_COOKIE } from "../src/lib/viewer-zone";
 
 const LOS_ANGELES = "America%2FLos_Angeles";
-const NEXT_RUN_IN_LOS_ANGELES =
-  "The next run starts Jul 30, 2026, 8:00 PM UTC-7 and is expected to finish around Jul 30, 2026, 8:01 PM UTC-7";
+const NEXT_RUN_TIMES_IN_LOS_ANGELES = [
+  "Jul 30, 2026, 8:00 PM UTC-7",
+  "Jul 30, 2026, 8:01 PM UTC-7",
+];
 const NEXT_RUN_IN_UTC = "The next run starts Jul 31, 2026, 3:00 AM UTC and";
 const UNTRUSTED_ZONES = [
   "%2B0200",
@@ -32,6 +34,15 @@ const serverHtml = async (page: Page, path: string): Promise<string> => {
   expect(response?.status()).toBe(200);
   return (await response?.text()) ?? "";
 };
+
+const serverText = async (page: Page, path: string): Promise<string> =>
+  (await serverHtml(page, path)).replace(/<[^>]+>/g, "");
+
+const budgetSentence = (page: Page) =>
+  page.getByRole("main").locator("p", { hasText: "The next run starts" });
+
+const budgetTimes = (page: Page) =>
+  budgetSentence(page).locator("time > [aria-hidden]");
 
 const rankingChartDays = async (page: Page): Promise<string[]> => {
   await page.goto("/apps/app-1/rankings");
@@ -99,8 +110,10 @@ test.describe("a viewer in Los Angeles", () => {
 
     const html = await serverHtml(page, "/settings");
 
-    expect(html).toContain(NEXT_RUN_IN_LOS_ANGELES);
-    await expect(page.getByText(NEXT_RUN_IN_LOS_ANGELES)).toBeVisible();
+    expect(html).toContain(">The next run starts <");
+    expect(html).toContain(`>${NEXT_RUN_TIMES_IN_LOS_ANGELES[0]}<`);
+    await expect(budgetSentence(page)).toContainText(/^The next run starts/);
+    await expect(budgetTimes(page)).toHaveText(NEXT_RUN_TIMES_IN_LOS_ANGELES);
     await page.waitForLoadState("networkidle");
     expect(errors).toEqual([]);
   });
@@ -110,10 +123,8 @@ test.describe("a viewer in Los Angeles", () => {
   }) => {
     const errors = collectPageErrors(page);
 
-    const html = await serverHtml(page, "/settings");
-
-    expect(html).toContain(NEXT_RUN_IN_UTC);
-    await expect(page.getByText(NEXT_RUN_IN_LOS_ANGELES)).toBeVisible();
+    expect(await serverText(page, "/settings")).toContain(NEXT_RUN_IN_UTC);
+    await expect(budgetTimes(page)).toHaveText(NEXT_RUN_TIMES_IN_LOS_ANGELES);
     await page.waitForLoadState("networkidle");
     expect(errors).toEqual([]);
   });
@@ -125,7 +136,7 @@ test.describe("a viewer in Los Angeles", () => {
     }) => {
       await seedCookies(context, { [VIEWER_ZONE_COOKIE]: value });
 
-      expect(await serverHtml(page, "/settings")).toContain(NEXT_RUN_IN_UTC);
+      expect(await serverText(page, "/settings")).toContain(NEXT_RUN_IN_UTC);
     });
   }
 
@@ -224,6 +235,19 @@ test.describe("a viewer in Los Angeles", () => {
     );
     await expect(time.locator(".sr-only")).toHaveText(
       "Jul 3, 2026, 9:00 PM UTC-7 (Jul 4, 2026, 4:00 AM UTC)",
+    );
+  });
+
+  test("a time inside a sentence shows its utc equivalent on hover", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: LOS_ANGELES });
+    await page.goto("/settings");
+
+    await expect(budgetSentence(page).locator("time").first()).toHaveAttribute(
+      "title",
+      "Jul 30, 2026, 8:00 PM UTC-7 (Jul 31, 2026, 3:00 AM UTC)",
     );
   });
 
@@ -332,6 +356,15 @@ test.describe("a viewer in Kiritimati", () => {
 });
 
 test.describe("a viewer in UTC", () => {
+  test("a time inside a sentence carries no utc title", async ({ page }) => {
+    await page.goto("/settings");
+
+    await expect(budgetSentence(page)).toContainText(NEXT_RUN_IN_UTC);
+    await expect(
+      budgetSentence(page).locator("time").first(),
+    ).not.toHaveAttribute("title");
+  });
+
   test("a clock still names its full moment", async ({ page, context }) => {
     await seedCookies(context, { [ALERT_EVENTS_COOKIE]: ALERT_EVENTS_ZONES });
     await page.goto("/alerts");

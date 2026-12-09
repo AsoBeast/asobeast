@@ -57,6 +57,7 @@ import { connectionMark } from "./connection-summary";
 import { ConnectPlayDialog } from "./ConnectPlayDialog";
 import { GuideLink } from "./GuideLink";
 import { StoreConnectionApps } from "./StoreConnectionApps";
+import { PhraseText } from "@/components/layout/LocalTime";
 
 const OWNER_ONLY = "Only the workspace owner can connect a store.";
 const STORE_CONNECT_OFF =
@@ -193,7 +194,7 @@ function ConnectionDetails({
   actions: ReactNode;
 }) {
   const zone = useViewerZone();
-  const status = connectionStatusLine(item, zone);
+  const status = connectionStatusLine(item);
   const replies = replyAccessLine(item);
   const warned = status.tone === "warning";
 
@@ -233,7 +234,7 @@ function ConnectionDetails({
               : "text-caption text-muted-foreground"
           }
         >
-          {status.text}
+          <PhraseText phrase={status.text} />
         </p>
         {actions}
       </PanelBody>

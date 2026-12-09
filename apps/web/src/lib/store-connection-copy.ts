@@ -6,7 +6,8 @@ import {
   type StoreConnectionItem,
   type StoreReportState,
 } from "@asobeast/shared";
-import { formatDay, formatMoment, formatMomentDate } from "./format";
+import { formatDay, formatMomentDate } from "./format";
+import { momentPart, type Phrase } from "./moment-phrase";
 
 export const STORE_CONNECTIONS_SECTION_ID = "store-connections";
 export const STORE_CONNECTIONS_PATH = `${INTEGRATIONS_PATH}#${STORE_CONNECTIONS_SECTION_ID}`;
@@ -129,21 +130,25 @@ export const STORE_CONSOLES: Record<Store, StoreConsoleCopy> = {
   },
 };
 
+export interface ConnectionStatus {
+  tone: StatusLine["tone"];
+  text: Phrase;
+}
+
 export function connectionStatusLine(
   item: StoreConnectionItem,
-  zone: string,
-): StatusLine {
+): ConnectionStatus {
   const copy = STORE_CONSOLES[item.store];
   if (item.status === "rejected") {
-    return { tone: "warning", text: item.lastError ?? copy.refused };
+    return { tone: "warning", text: [item.lastError ?? copy.refused] };
   }
-  if (item.lastError) return { tone: "warning", text: item.lastError };
+  if (item.lastError) return { tone: "warning", text: [item.lastError] };
   if (!item.lastSyncedAt || item.apps.every((app) => app.lastDate === null)) {
-    return { tone: "muted", text: copy.waiting };
+    return { tone: "muted", text: [copy.waiting] };
   }
   return {
     tone: "muted",
-    text: `Last synced ${formatMoment(item.lastSyncedAt, zone)}`,
+    text: ["Last synced ", momentPart(item.lastSyncedAt)],
   };
 }
 

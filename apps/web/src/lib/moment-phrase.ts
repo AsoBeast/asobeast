@@ -47,3 +47,25 @@ export function momentLabels(
     spoken: SPEAKS_TITLE.has(form) ? title : `${shown} (${utc})`,
   };
 }
+
+export interface MomentPart {
+  readonly moment: string;
+  readonly form: MomentForm;
+}
+
+export type Phrase = readonly (string | MomentPart)[];
+
+export const momentPart = (
+  moment: string,
+  form: MomentForm = "moment",
+): MomentPart => ({ moment, form });
+
+export function phraseText(phrase: Phrase, zone: string): string {
+  return phrase
+    .map((part) =>
+      typeof part === "string"
+        ? part
+        : momentLabels(part.moment, zone, part.form).shown,
+    )
+    .join("");
+}

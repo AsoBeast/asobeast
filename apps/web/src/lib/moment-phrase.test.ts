@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { momentLabels, type MomentForm } from "./moment-phrase";
+import {
+  momentLabels,
+  momentPart,
+  phraseText,
+  type MomentForm,
+} from "./moment-phrase";
 
 const T1 = "2026-07-11T03:00:00.000Z";
 const T2 = "2026-07-10T11:00:00.000Z";
@@ -75,5 +80,23 @@ describe("momentLabels", () => {
     ["an unreadable time", "", "America/Los_Angeles", "date", "—", null, null],
   ])("labels %s", (_case, value, zone, form, shown, title, spoken) => {
     expect(momentLabels(value, zone, form)).toEqual({ shown, title, spoken });
+  });
+});
+
+describe("phraseText", () => {
+  it("words each moment in the zone and keeps the words between", () => {
+    expect(
+      phraseText(["Started ", momentPart(T1), "."], "America/Los_Angeles"),
+    ).toBe("Started Jul 10, 2026, 8:00 PM UTC-7.");
+  });
+
+  it("words a date part as the day in the zone", () => {
+    expect(
+      phraseText(["Since ", momentPart(T2, "date")], "Pacific/Kiritimati"),
+    ).toBe("Since Jul 11, 2026");
+  });
+
+  it("words an unreadable part as a dash", () => {
+    expect(phraseText(["Captured ", momentPart("")], "UTC")).toBe("Captured —");
   });
 });

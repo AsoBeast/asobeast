@@ -13,6 +13,7 @@ import {
   columnRows,
   listsNoApps,
 } from "./chart-column-rows";
+import { phraseText } from "@/lib/moment-phrase";
 
 const entry = (position: number): ChartEntryItem => ({
   position,
@@ -141,10 +142,10 @@ describe("capturedLine", () => {
   };
 
   it("names the capture in the viewer's zone", () => {
-    expect(capturedLine(capture, "Europe/Warsaw")).toBe(
+    expect(phraseText(capturedLine(capture), "Europe/Warsaw")).toBe(
       "Captured Jul 31, 2026, 5:00 AM UTC+2",
     );
-    expect(capturedLine(capture, "UTC")).toBe(
+    expect(phraseText(capturedLine(capture), "UTC")).toBe(
       "Captured Jul 31, 2026, 3:00 AM UTC",
     );
   });
