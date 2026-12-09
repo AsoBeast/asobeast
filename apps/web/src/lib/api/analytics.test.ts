@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getFunnel,
   getFunnelSpikes,
+  getPeerComparison,
   getRankingsComparison,
   getVisibilityHistory,
 } from "./analytics";
@@ -71,6 +72,36 @@ describe("getVisibilityHistory", () => {
     });
     expect(Object.fromEntries(new URL(urls[1]).searchParams)).toEqual({
       compare: "competitors",
+    });
+  });
+});
+
+describe("getPeerComparison", () => {
+  it("requests the peer comparison of one market", async () => {
+    const urls = stubFetch();
+
+    await getPeerComparison(
+      "app-1",
+      { from: "2026-11-01", to: "2026-11-30" },
+      "us",
+    );
+
+    const url = new URL(urls[0]);
+    expect(url.pathname).toMatch(/\/apps\/app-1\/peer-comparison$/);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      from: "2026-11-01",
+      to: "2026-11-30",
+      country: "us",
+    });
+  });
+
+  it("names the market even without a range", async () => {
+    const urls = stubFetch();
+
+    await getPeerComparison("app-1", {}, "de");
+
+    expect(Object.fromEntries(new URL(urls[0]).searchParams)).toEqual({
+      country: "de",
     });
   });
 });

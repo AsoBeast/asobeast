@@ -44,6 +44,11 @@ import {
 } from "./competitors-fixtures.mts";
 import { analysisOf, visibilityComparedFor } from "./gap-mock.mts";
 import {
+  PEERS_STATE_COOKIE,
+  peerComparisonFor,
+  peersStateOf,
+} from "./peer-comparison.mts";
+import {
   SERP_HISTORY,
   SERP_STALE_HISTORY,
   serpOnDay,
@@ -1296,6 +1301,49 @@ function comparisonRefusal(query: URLSearchParams): string | null {
     ? `Range must not exceed ${maxDays} days`
     : null;
 }
+
+function peerComparisonRefusal(query: URLSearchParams): string | null {
+  const country = query.get("country");
+  if (country !== null && !COUNTRY_PATTERN.test(country)) {
+    return `country must match ${COUNTRY_PATTERN} regular expression`;
+  }
+  const from = query.get("from");
+  const to = query.get("to");
+  return from && to && from > to ? "from must not be after to" : null;
+}
+
+const PEER_COMPARISON_OF_COMPETITOR =
+  "Peer comparison reads a primary app: ask for its primary app, which lists this competitor among its peers";
+
+const peerComparisonRoute: Route = {
+  method: "GET",
+  pattern: /^\/apps\/([^/]+)\/peer-comparison$/,
+  handler: (params, req, res) => {
+    const [id] = params;
+    const path = req.url ?? "/";
+    if (id === ERROR_ID || hasCookie(req, "e2e-fail-app", "1")) {
+      return json(res, 500, errorEnvelope(500, path));
+    }
+    const dataset = DATASETS[id];
+    if (!dataset) return json(res, 404, errorEnvelope(404, path));
+    if (dataset.detail.isCompetitor) {
+      return json(
+        res,
+        400,
+        errorEnvelope(400, path, PEER_COMPARISON_OF_COMPETITOR),
+      );
+    }
+    json(
+      res,
+      200,
+      peerComparisonFor(
+        new URL(path, "http://localhost").searchParams,
+        dataset.detail.country,
+        peersStateOf(cookieValue(req, PEERS_STATE_COOKIE)),
+      ),
+    );
+  },
+};
 
 function rankingsComparisonIn(
   comparison: RankingsComparison,
@@ -5447,6 +5495,10 @@ const routes: Route[] = [
       json(res, 200, shelfPresenceOf(cookieValue(req, SHELF_STATE_COOKIE)));
     },
   },
+  withinHistoryRange(
+    refusingBadQuery(peerComparisonRoute, peerComparisonRefusal),
+    () => QUERY_BOUNDS.peerComparisonDays.max,
+  ),
   withinHistoryRange(
     appRoute(
       /^\/apps\/([^/]+)\/rank-distribution-history$/,
