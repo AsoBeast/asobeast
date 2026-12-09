@@ -14,7 +14,7 @@ import type {
   ActionContextApp,
   ActionReview,
 } from '../action-context';
-import { clampUnit } from '../action-impact';
+import { clampUnit, NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { detectReviewsInvestigateTheme } from './reviews-investigate-theme';
 
@@ -92,6 +92,36 @@ function marketsOf(app: ActionContextApp, now: Date): FallenMarketRating[] {
   return fallenMarkets(app.marketRatings, { since: recentStart(now), now });
 }
 
+function heldRatingDecline(
+  app: ActionContextApp,
+  recentReviews: number,
+  baselineReviews: number,
+): DetectedAction {
+  return {
+    rule: 'reviews.investigate_rating_decline',
+    appId: app.id,
+    store: app.store,
+    country: app.country,
+    keywordId: null,
+    discriminator: null,
+    terms: NO_TERMS,
+    evidence: {
+      rule: 'reviews.investigate_rating_decline',
+      recentAverage: 0,
+      baselineAverage: 0,
+      drop: 0,
+      recentReviews,
+      baselineReviews,
+      recentDays: RATING_DECLINE_RECENT_DAYS,
+      baselineDays: RATING_DECLINE_BASELINE_DAYS,
+      latestVersion: app.latestVersion,
+      negativeShare: 0,
+      sampleReviewIds: [],
+    },
+    withheld: true,
+  };
+}
+
 function detectForApp(
   app: ActionContextApp,
   reviewScoreMax: number,
@@ -103,7 +133,7 @@ function detectForApp(
     recent.length < RATING_DECLINE_MIN_REVIEWS ||
     baseline.length < RATING_DECLINE_MIN_REVIEWS
   ) {
-    return null;
+    return heldRatingDecline(app, recent.length, baseline.length);
   }
   const recentAverage = average(recent);
   const baselineAverage = average(baseline);

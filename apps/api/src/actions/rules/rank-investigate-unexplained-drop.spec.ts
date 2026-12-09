@@ -1,9 +1,12 @@
 import type { ActionChangeEvent, ActionContextApp } from '../action-context';
 import { scoreImpact } from '../action-impact';
+import { actionFingerprint } from '../action-fingerprint';
 import { detectRankInvestigateDrop } from './rank-investigate-drop';
 import {
   detectRankInvestigateUnexplainedDrop,
   rankInvestigateUnexplainedDropDetector,
+  UNEXPLAINED_BASELINE_FROM_DAYS,
+  UNEXPLAINED_MIN_BASELINE_POINTS,
   UNEXPLAINED_WINDOW_DAYS,
 } from './rank-investigate-unexplained-drop';
 import {
@@ -304,8 +307,46 @@ describe('rank.investigate_unexplained_drop', () => {
     expect(detect([app([{ country: 'us', count: 4 }])])).toEqual([]);
   });
 
-  it('stays silent without three baseline points', () => {
-    expect(detect([app([{ country: 'us', days: 10 }])])).toEqual([]);
+  it('stays silent in a thin market with four keywords', () => {
+    expect(detect([app([{ country: 'us', count: 4, days: 5 }])])).toEqual([]);
+  });
+
+  describe('a baseline short of points', () => {
+    const thinDays =
+      UNEXPLAINED_BASELINE_FROM_DAYS + UNEXPLAINED_MIN_BASELINE_POINTS - 1;
+
+    it('holds the action without three baseline points', () => {
+      const detections = detect([app([{ country: 'us', days: thinDays }])]);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0]).toMatchObject({
+        withheld: true,
+        terms: { reach: 0, severity: 0, confidence: 0 },
+        country: 'us',
+        keywordId: null,
+        discriminator: null,
+      });
+      expect(detections[0].evidence).toMatchObject({
+        visibilityBefore: 0,
+        visibilityAfter: 0,
+        trackedKeywords: 5,
+      });
+    });
+
+    it('judges the drop once the baseline holds three points', () => {
+      const [detection] = detect([
+        app([{ country: 'us', days: thinDays + 1 }]),
+      ]);
+
+      expect(detection.withheld).toBeUndefined();
+    });
+
+    it('holds under the fingerprint of the live action', () => {
+      const [held] = detect([app([{ country: 'us', days: thinDays }])]);
+      const [live] = detect([app([{ country: 'us', days: thinDays + 1 }])]);
+
+      expect(actionFingerprint(held)).toBe(actionFingerprint(live));
+    });
   });
 
   it('fires in another market whatever changed at home', () => {

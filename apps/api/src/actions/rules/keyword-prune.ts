@@ -4,6 +4,7 @@ import type {
   ActionContextApp,
   ActionRankingDay,
 } from '../action-context';
+import { NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { heldFirstWithin } from './held-first-within';
 import { detectKeywordAddUncovered } from './keyword-add-uncovered';
@@ -60,6 +61,32 @@ function pruningWouldHelp(app: ActionContextApp, utilization: number): boolean {
   return active > PRUNE_KEYWORD_FLOOR;
 }
 
+function pruneEvidence(
+  keyword: TrackedKeywordItem,
+  history: PruneHistory,
+): KeywordPruneEvidence {
+  return {
+    rule: 'keyword.prune',
+    observedDays: history.checkedDays,
+    checkedDays: history.checkedDays,
+    rankedDays: history.rankedDays,
+    bestPosition: history.bestPosition,
+    volume: keyword.volume,
+    traffic: keyword.traffic,
+    relevance: keyword.relevance,
+    dailyRequestsSaved: PRUNE_DAILY_REQUESTS_SAVED,
+  };
+}
+
+const pruneSubject = (app: ActionContextApp, keyword: TrackedKeywordItem) => ({
+  rule: 'keyword.prune' as const,
+  appId: app.id,
+  store: app.store,
+  country: keyword.country,
+  keywordId: keyword.keywordId,
+  discriminator: null,
+});
+
 function detectForApp(
   app: ActionContextApp,
   utilization: number,
@@ -67,7 +94,8 @@ function detectForApp(
 ): DetectedAction[] {
   if (!pruningWouldHelp(app, utilization)) return [];
 
-  const detections: DetectedAction[] = [];
+  const live: DetectedAction[] = [];
+  const thin: DetectedAction[] = [];
   for (const keyword of app.trackedKeywords) {
     if (claimed.has(`${app.id}:${keyword.keywordId}`)) continue;
     if (!eligible(keyword)) continue;
@@ -75,48 +103,42 @@ function detectForApp(
     const history = summarize(
       app.rankingDaysByKeyword.get(keyword.keywordId) ?? [],
     );
-    if (history.checkedDays < PRUNE_MIN_OBSERVED_DAYS) continue;
+    if (history.checkedDays < PRUNE_MIN_OBSERVED_DAYS) {
+      thin.push({
+        ...pruneSubject(app, keyword),
+        terms: NO_TERMS,
+        evidence: pruneEvidence(keyword, history),
+        withheld: true,
+      });
+      continue;
+    }
     if (history.rankedLately) continue;
     if (history.rankedDays / history.checkedDays > PRUNE_MAX_RANKED_RATIO)
       continue;
 
-    const evidence: KeywordPruneEvidence = {
-      rule: 'keyword.prune',
-      observedDays: history.checkedDays,
-      checkedDays: history.checkedDays,
-      rankedDays: history.rankedDays,
-      bestPosition: history.bestPosition,
-      volume: keyword.volume,
-      traffic: keyword.traffic,
-      relevance: keyword.relevance,
-      dailyRequestsSaved: PRUNE_DAILY_REQUESTS_SAVED,
-    };
-
-    detections.push({
-      rule: 'keyword.prune',
-      appId: app.id,
-      store: app.store,
-      country: keyword.country,
-      keywordId: keyword.keywordId,
-      discriminator: null,
+    live.push({
+      ...pruneSubject(app, keyword),
       terms: {
         reach: utilization,
         severity: 1 - history.rankedDays / history.checkedDays,
         confidence: history.checkedDays / PRUNE_MIN_OBSERVED_DAYS,
       },
-      evidence,
+      evidence: pruneEvidence(keyword, history),
     });
   }
 
-  return heldFirstWithin(
-    detections.sort(
-      (left, right) =>
-        right.terms.severity - left.terms.severity ||
-        (left.keywordId ?? '').localeCompare(right.keywordId ?? ''),
+  return [
+    ...heldFirstWithin(
+      live.sort(
+        (left, right) =>
+          right.terms.severity - left.terms.severity ||
+          (left.keywordId ?? '').localeCompare(right.keywordId ?? ''),
+      ),
+      app.heldCappedFingerprints,
+      PRUNE_MAX_PER_APP,
     ),
-    app.heldCappedFingerprints,
-    PRUNE_MAX_PER_APP,
-  );
+    ...thin,
+  ];
 }
 
 export function detectKeywordPrune(context: ActionContext): DetectedAction[] {

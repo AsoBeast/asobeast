@@ -18,6 +18,9 @@ import { actionFingerprint } from './action-fingerprint';
 import { detectKeywordDefend } from './rules/keyword-defend';
 import { detectMarketImproveCountry } from './rules/market-improve-country';
 import { detectRankInvestigateUnexplainedDrop } from './rules/rank-investigate-unexplained-drop';
+import { detectKeywordPrune } from './rules/keyword-prune';
+import { detectReviewsInvestigateRatingDecline } from './rules/reviews-investigate-rating-decline';
+import { detectListingShipUpdate } from './rules/listing-ship-update';
 import { ACTION_REOPEN_AFTER_DAYS } from './action-lifecycle';
 import { ActionDetector, DetectedAction } from './action-rule';
 import { ActionsGenerator } from './actions.generator';
@@ -1136,6 +1139,173 @@ describe('ActionsGenerator', () => {
 
       expect(result.verified).toBe(0);
       expect(prisma.updated).toEqual([]);
+    });
+  });
+
+  describe('a rule short of data', () => {
+    const day = (offset: number): string =>
+      new Date(NOW.getTime() - offset * DAY_MS).toISOString().slice(0, 10);
+    const subject = (rule: ActionRule, keywordId: string | null = null) =>
+      actionFingerprint({
+        rule,
+        appId: 'app_1',
+        store: 'APP_STORE',
+        country: 'us',
+        keywordId,
+        discriminator: null,
+      });
+    const run = (
+      context: ActionContext,
+      rule: ActionRule,
+      detect: () => DetectedAction[],
+      row: Partial<Row> = {},
+      keywordId: string | null = null,
+    ) => {
+      useDetectors([{ rule, detect }]);
+      const prisma = buildPrisma(
+        storedRow(subject(rule, keywordId), { rule, ...row }),
+      );
+      return generatorFor(context, prisma)
+        .generateForWorkspace(budget, NOW)
+        .then((result) => ({ result, prisma }));
+    };
+    const pruneContext = (positions: (number | null)[]) =>
+      actionContext(
+        [
+          contextApp({
+            trackedKeywords: [
+              trackedKeyword({ keywordId: 'kw_1', volume: 3, relevance: 20 }),
+            ],
+            rankingDaysByKeyword: new Map([
+              [
+                'kw_1',
+                positions.map((position, index) => ({
+                  date: day(positions.length - 1 - index),
+                  position,
+                })),
+              ],
+            ]),
+          }),
+        ],
+        {
+          workspaceId: 'ws_default',
+          budget: dailyBudget({ keywords: 60, total: 62, utilization: 0.8 }),
+        },
+      );
+    const review = (score: number, daysAgo: number, index: number) => ({
+      id: `rev_${daysAgo}_${index}`,
+      score,
+      title: null,
+      text: 'fine',
+      version: '4.2.0',
+      reviewedAt: new Date(NOW.getTime() - (daysAgo + index * 0.1) * DAY_MS),
+      repliedAt: null,
+      replyCheckedAt: null,
+    });
+
+    it('keeps an open prune action while its keyword has twenty nine checks', async () => {
+      const context = pruneContext(Array.from({ length: 29 }, () => null));
+
+      const { result, prisma } = await run(
+        context,
+        'keyword.prune',
+        () => detectKeywordPrune(context),
+        {},
+        'kw_1',
+      );
+
+      expect(result.resolved).toBe(0);
+      expect(prisma.updated).toEqual([]);
+    });
+
+    it('keeps an open unexplained drop while the baseline has two points', async () => {
+      const context = actionContext(
+        [
+          contextApp(
+            rankedSeries(
+              'us',
+              keywordRows(
+                'kw',
+                5,
+                Array.from({ length: 10 }, () => 2),
+              ),
+              day(9),
+            ),
+          ),
+        ],
+        { workspaceId: 'ws_default' },
+      );
+
+      const { result, prisma } = await run(
+        context,
+        'rank.investigate_unexplained_drop',
+        () => detectRankInvestigateUnexplainedDrop(context, NOW),
+      );
+
+      expect(result.resolved).toBe(0);
+      expect(prisma.updated).toEqual([]);
+    });
+
+    it('keeps an open rating decline while the baseline has four reviews', async () => {
+      const context = actionContext(
+        [
+          contextApp({
+            latestVersion: '4.2.0',
+            reviews: [
+              ...[5, 4, 4, 4, 4, 4, 2, 1].map((score, index) =>
+                review(score, 1, index),
+              ),
+              ...[5, 5, 5, 5].map((score, index) => review(score, 20, index)),
+            ],
+          }),
+        ],
+        { workspaceId: 'ws_default' },
+      );
+
+      const { result, prisma } = await run(
+        context,
+        'reviews.investigate_rating_decline',
+        () => detectReviewsInvestigateRatingDecline(context, NOW),
+      );
+
+      expect(result.resolved).toBe(0);
+      expect(prisma.updated).toEqual([]);
+    });
+
+    it('confirms nothing for a done ship update action while the store date is unknown', async () => {
+      const context = actionContext(
+        [contextApp({ latestStoreUpdatedAt: null })],
+        { workspaceId: 'ws_default' },
+      );
+
+      const { result, prisma } = await run(
+        context,
+        'listing.ship_update',
+        () => detectListingShipUpdate(context, NOW),
+        { status: 'DONE' },
+      );
+
+      expect(result.verified).toBe(0);
+      expect(prisma.updated).toEqual([]);
+    });
+
+    it('still resolves the action once the data is judged and the rule no longer fires', async () => {
+      const context = pruneContext([
+        ...Array.from({ length: 27 }, () => null),
+        12,
+        12,
+        12,
+      ]);
+
+      const { result } = await run(
+        context,
+        'keyword.prune',
+        () => detectKeywordPrune(context),
+        {},
+        'kw_1',
+      );
+
+      expect(result.resolved).toBe(1);
     });
   });
 

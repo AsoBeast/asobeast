@@ -103,6 +103,136 @@ describe('keyword.prune', () => {
     expect(evidence).not.toHaveProperty('budgetUtilization');
   });
 
+  describe('thin data', () => {
+    const thin = days(PRUNE_MIN_OBSERVED_DAYS - 1);
+    const withHistory = (
+      overrides: Partial<TrackedKeywordItem>,
+      history: ActionRankingDay[],
+    ) =>
+      detectKeywordPrune(
+        context([
+          app({
+            trackedKeywords: [keyword(overrides)],
+            rankingDaysByKeyword: new Map([['kw_1', history]]),
+          }),
+        ]),
+      );
+
+    it('holds a keyword that was checked too few times', () => {
+      const detections = withHistory({}, thin);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0]).toMatchObject({
+        withheld: true,
+        keywordId: 'kw_1',
+        country: 'us',
+        terms: { reach: 0, severity: 0, confidence: 0 },
+      });
+      expect(detections[0].evidence).toMatchObject({
+        checkedDays: PRUNE_MIN_OBSERVED_DAYS - 1,
+        rankedDays: 0,
+      });
+      expect(actionFingerprint(detections[0])).toBe(
+        actionFingerprint(withHistory({}, days(PRUNE_MIN_OBSERVED_DAYS))[0]),
+      );
+    });
+
+    it('holds nothing for a thin keyword the rule would not judge', () => {
+      expect(withHistory({ volume: PRUNE_MAX_VOLUME }, thin)).toEqual([]);
+      expect(withHistory({ relevance: null }, thin)).toEqual([]);
+      expect(withHistory({ active: false }, thin)).toEqual([]);
+    });
+
+    it('holds nothing for a thin keyword that add_uncovered claims', () => {
+      const detections = detectKeywordPrune(
+        context([
+          app({
+            trackedKeywords: [
+              keyword({
+                keywordId: 'kw_1',
+                relevance: 80,
+                volume: 62,
+                opportunity: 66.5,
+              }),
+            ],
+            rankingDaysByKeyword: new Map([['kw_1', thin]]),
+            coverage: [
+              {
+                keywordId: 'kw_1',
+                text: 'obscure phrase',
+                bucket: null,
+                fields: [{ field: 'title', covered: false }],
+                uncovered: true,
+              },
+            ],
+            metadataFields: [
+              {
+                field: 'title',
+                value: 'Budget',
+                chars: 6,
+                limit: 30,
+                indexed: true,
+                issues: [],
+              },
+            ],
+          }),
+        ]),
+      );
+
+      expect(detections).toEqual([]);
+    });
+
+    const crowded = (held: ReadonlySet<string> = new Set()) => {
+      const items = ['kw_0', 'kw_1', 'kw_2', 'kw_3', 'kw_4', 'kw_5'].map(
+        (keywordId) => keyword({ keywordId }),
+      );
+      return detectKeywordPrune(
+        context([
+          app({
+            trackedKeywords: items,
+            rankingDaysByKeyword: new Map(
+              items.map((item) => [
+                item.keywordId,
+                item.keywordId === 'kw_0'
+                  ? thin
+                  : days(PRUNE_MIN_OBSERVED_DAYS),
+              ]),
+            ),
+            heldCappedFingerprints: held,
+          }),
+        ]),
+      );
+    };
+    const live = (detections: ReturnType<typeof detectKeywordPrune>) =>
+      detections.filter((d) => !d.withheld).map((d) => d.keywordId);
+    const held = (detections: ReturnType<typeof detectKeywordPrune>) =>
+      detections.filter((d) => d.withheld).map((d) => d.keywordId);
+
+    it('keeps a held keyword out of the per app cap', () => {
+      const detections = crowded();
+
+      expect(live(detections)).toEqual([
+        'kw_1',
+        'kw_2',
+        'kw_3',
+        'kw_4',
+        'kw_5',
+      ]);
+      expect(live(detections)).toHaveLength(PRUNE_MAX_PER_APP);
+      expect(held(detections)).toEqual(['kw_0']);
+    });
+
+    it('a held keyword does not hold its slot', () => {
+      const last = crowded().find((d) => d.keywordId === 'kw_5');
+      if (!last) throw new Error('kw_5 qualifies');
+
+      const detections = crowded(new Set([actionFingerprint(last)]));
+
+      expect(live(detections)).toContain('kw_5');
+      expect(held(detections)).toEqual(['kw_0']);
+    });
+  });
+
   describe('thresholds', () => {
     const fires = (
       overrides: Partial<TrackedKeywordItem>,
@@ -119,7 +249,7 @@ describe('keyword.prune', () => {
           ],
           utilization,
         ),
-      ).length > 0;
+      ).filter((detection) => !detection.withheld).length > 0;
 
     it('leaves out a keyword that ranks on its latest check', () => {
       expect(fires({}, rankedAt(PRUNE_MIN_OBSERVED_DAYS + 5, 0, 3))).toBe(
@@ -416,9 +546,13 @@ describe('keyword.prune', () => {
     );
   });
 
-  it('skips a keyword with no ranking history at all', () => {
-    expect(
-      detectKeywordPrune(context([app({ rankingDaysByKeyword: new Map() })])),
-    ).toEqual([]);
+  it('holds a keyword with no ranking history at all', () => {
+    const detections = detectKeywordPrune(
+      context([app({ rankingDaysByKeyword: new Map() })]),
+    );
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0].withheld).toBe(true);
+    expect(detections[0].evidence).toMatchObject({ checkedDays: 0 });
   });
 });

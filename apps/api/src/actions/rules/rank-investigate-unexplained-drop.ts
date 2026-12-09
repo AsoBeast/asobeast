@@ -138,7 +138,7 @@ function detectInCountry(
   );
   if (active.length < UNEXPLAINED_MIN_KEYWORDS) return null;
   const shift = visibilityShift(app, country, now);
-  if (shift === null) return null;
+  if (shift === null) return heldUnexplained(app, country, active.length);
   const { comparison } = shift;
   if (comparison === null) return heldUnexplained(app, country, active.length);
 
