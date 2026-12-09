@@ -169,6 +169,12 @@ describe("roomNote", () => {
 });
 
 describe("blockedStep", () => {
+  it("asks to wait for a move that is not live yet", () => {
+    expect(blockedStep("habit tracker", ["move-unreleased"])).toBe(
+      'Wait for the listing change that moves "habit tracker" out of the keyword field to go live; AsoBeast advises it again if the change never goes out',
+    );
+  });
+
   it("says a keyword of free words only has nothing to add", () => {
     expect(blockedStep("free apps", ["only-free-words"])).toBe(
       'No field takes "free apps" cleanly (words the App Store ignores); keep tracking it as it is or pause it',

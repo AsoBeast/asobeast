@@ -125,6 +125,7 @@ export const contextApp = (
   heldLintFingerprints: new Set(),
   heldCappedFingerprints: new Set(),
   declinedKeywordFingerprints: new Set(),
+  movedKeywordFingerprints: new Set(),
   audit: null,
   changeEvents: [],
   visibilityByCountry: new Map(),

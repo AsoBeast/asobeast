@@ -342,6 +342,13 @@ const G21 = pushCase(
   [{ text: 'photo editor', position: 14, daysInBand: 7 }],
 );
 
+const G24: ListingCase = {
+  ...pushCase('Notably: Notes, Tasks, AI', 'Write and plan', 'journal', [
+    { text: 'habit tracker', position: 14, daysInBand: 7 },
+  ]),
+  moved: ['habit tracker'],
+};
+
 const G14 = pushCase(
   'Notably: Notes, Tasks, AI',
   'Write and plan',
@@ -587,6 +594,23 @@ describe('listing advice the next run keeps', () => {
         'photo editor',
       ),
     ).toBeUndefined();
+  });
+
+  test('G24: a keyword whose push move is unreleased is held, not advised back', () => {
+    const held = detectedFor(G24, 'keyword.add_uncovered', 'habit tracker');
+    expect(held?.withheld).toBe(true);
+    expect(evidenceOf(held).blockedBy).toEqual(['move-unreleased']);
+    expect(evidenceOf(held).placements).toBeUndefined();
+    expect(
+      everyKeywordActionPlaced(detectActions(contextOf(G24, NOW), NOW)),
+    ).toEqual([]);
+    const live = detectedFor(
+      { ...G24, moved: undefined },
+      'keyword.add_uncovered',
+      'habit tracker',
+    );
+    expect(live?.withheld).toBeFalsy();
+    expect(evidenceOf(live).placements?.length).toBeGreaterThan(0);
   });
 
   test('G22: a spaceless word the title holds is not advised again', () => {

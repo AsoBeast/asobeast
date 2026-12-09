@@ -22,6 +22,7 @@ import type {
   ActionContextApp,
   ActionRankingDay,
 } from '../action-context';
+import { keywordActionFingerprint } from '../action-fingerprint';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import { MarketPlan, openPlan } from '../placement-plan';
@@ -31,6 +32,7 @@ import {
   inFields,
   isBlocked,
   isClean,
+  MOVE_UNRELEASED_BLOCK,
   PlacementAdvice,
   planDetections,
 } from './placement-advice';
@@ -141,8 +143,20 @@ function detectInMarket(
     if (ranksWell(app.rankingDaysByKeyword.get(keyword.keywordId) ?? [], now)) {
       continue;
     }
-    const placements = market.placements.get(keyword.keywordId) ?? [];
-    const advice = placementAdvice(app.store, placements);
+    const unreleased = app.movedKeywordFingerprints.has(
+      keywordActionFingerprint('keyword.add_uncovered', {
+        appId: app.id,
+        store: app.store,
+        country: market.country,
+        keywordId: keyword.keywordId,
+      }),
+    );
+    const placements = unreleased
+      ? []
+      : (market.placements.get(keyword.keywordId) ?? []);
+    const advice: PlacementAdvice = unreleased
+      ? { blockedBy: [MOVE_UNRELEASED_BLOCK] }
+      : placementAdvice(app.store, placements);
     const held = withheld || isBlocked(advice);
 
     const evidence: KeywordAddUncoveredEvidence = {

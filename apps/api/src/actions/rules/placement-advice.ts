@@ -16,6 +16,7 @@ import {
 } from '../placement-plan';
 
 export const PLANNED_WORDS_BLOCK: PlacementBlock = 'repeats-planned-words';
+export const MOVE_UNRELEASED_BLOCK: PlacementBlock = 'move-unreleased';
 
 export type PlacementAdvice =
   { placements: ActionPlacement[] } | { blockedBy: PlacementBlock[] };

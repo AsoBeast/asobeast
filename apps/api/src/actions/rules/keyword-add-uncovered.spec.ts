@@ -5,7 +5,11 @@ import {
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import { OPPORTUNITY_HIGH } from '../../scoring/opportunity';
-import { actionFingerprint } from '../action-fingerprint';
+import {
+  actionFingerprint,
+  keywordActionFingerprint,
+} from '../action-fingerprint';
+import { MOVE_UNRELEASED_BLOCK } from './placement-advice';
 import {
   ActionContext,
   ActionContextApp,
@@ -801,6 +805,86 @@ describe('a keyword that already ranks well', () => {
 
     expect(
       keywordAddUncoveredDetector.detect(context([volatile]), NOW),
+    ).toEqual([]);
+  });
+});
+
+describe('a keyword whose pushed move is not live', () => {
+  const fingerprintOf = (appId: string, country: string, keywordId: string) =>
+    keywordActionFingerprint('keyword.add_uncovered', {
+      appId,
+      store: 'APP_STORE',
+      country,
+      keywordId,
+    });
+  const MOVED = fingerprintOf('app_1', 'us', 'kw_1');
+  const moved = (fingerprints: string[], overrides = {}) =>
+    app({ movedKeywordFingerprints: new Set(fingerprints), ...overrides });
+
+  it('names the block move-unreleased', () => {
+    expect(MOVE_UNRELEASED_BLOCK).toBe('move-unreleased');
+  });
+
+  it('holds the keyword with the fingerprint of its live advice', () => {
+    const [held] = detectKeywordAddUncovered(context([moved([MOVED])]), NOW);
+    const [live] = detectKeywordAddUncovered(context([app()]), NOW);
+
+    expect(held.withheld).toBe(true);
+    expect(held.evidence).toMatchObject({ blockedBy: ['move-unreleased'] });
+    expect(held.evidence).not.toHaveProperty('placements');
+    expect(actionFingerprint(held)).toBe(actionFingerprint(live));
+  });
+
+  it.each([
+    ['another keyword', fingerprintOf('app_1', 'us', 'kw_2')],
+    ['another country', fingerprintOf('app_1', 'de', 'kw_1')],
+    ['another app', fingerprintOf('app_2', 'us', 'kw_1')],
+  ])('holds nothing for %s', (_name, fingerprint) => {
+    const [detection] = detectKeywordAddUncovered(
+      context([moved([fingerprint])]),
+      NOW,
+    );
+
+    expect(detection.withheld).toBeUndefined();
+    expect(detection.evidence).toHaveProperty('placements');
+  });
+
+  it('reserves no room for a held keyword', () => {
+    expect(
+      plannedUncovered(context([moved([MOVED])]), NOW, new Map()).get(
+        marketKey('app_1', 'us'),
+      ),
+    ).toEqual(openPlan(APPLE_FIELDS));
+  });
+
+  it('invents no hold for a covered or well ranked keyword', () => {
+    expect(
+      detectKeywordAddUncovered(
+        context([
+          moved([MOVED], {
+            coverage: [
+              {
+                keywordId: 'kw_1',
+                text: 'habit tracker',
+                bucket: null,
+                uncovered: false,
+                fields: [{ field: 'subtitle', covered: true }],
+              },
+            ],
+          }),
+        ]),
+        NOW,
+      ),
+    ).toEqual([]);
+    expect(
+      detectKeywordAddUncovered(
+        context([
+          moved([MOVED], {
+            rankingDaysByKeyword: new Map([['kw_1', checks([1])]]),
+          }),
+        ]),
+        NOW,
+      ),
     ).toEqual([]);
   });
 });

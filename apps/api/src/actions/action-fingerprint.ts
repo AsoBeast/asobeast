@@ -46,3 +46,8 @@ export function actionFingerprint(input: FingerprintInput): string {
     .digest('hex')
     .slice(0, FINGERPRINT_LENGTH);
 }
+
+export const keywordActionFingerprint = (
+  rule: ActionRule,
+  subject: { appId: string; store: Store; country: string; keywordId: string },
+): string => actionFingerprint({ ...subject, rule, discriminator: null });

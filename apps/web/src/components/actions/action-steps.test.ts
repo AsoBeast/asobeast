@@ -204,6 +204,18 @@ describe("actionSteps", () => {
       ]);
     });
 
+    it("asks to wait while the keyword's move is not live", () => {
+      expect(
+        actionSteps({
+          ...placed("habit tracker", "APP_STORE", []),
+          evidence: { ...evidence, blockedBy: ["move-unreleased"] },
+        }),
+      ).toEqual([
+        'Wait for the listing change that moves "habit tracker" out of the keyword field to go live; AsoBeast advises it again if the change never goes out',
+        CONFIRMATION_STEP,
+      ]);
+    });
+
     it("names every reason a held App Store keyword fits no field", () => {
       expect(
         actionSteps({
