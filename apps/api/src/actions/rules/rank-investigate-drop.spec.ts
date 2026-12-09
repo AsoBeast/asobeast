@@ -221,6 +221,42 @@ describe('rank.investigate_drop', () => {
     ).toEqual([]);
   });
 
+  it('holds the action while too few keywords were checked on both sides', () => {
+    const days = 14;
+    const positions = {
+      ...keywordRows(
+        'kw_kept',
+        2,
+        Array.from({ length: days }, () => 2),
+      ),
+      ...keywordRows('kw_missed', 3, [
+        ...Array.from({ length: days - 3 }, () => 2),
+        undefined,
+        undefined,
+        undefined,
+      ]),
+    };
+
+    const detections = detectRankInvestigateDrop(
+      context([
+        contextApp({
+          ...rankedSeries('us', positions, day(days - 1)),
+          changeEvents: [change(CHANGE_OFFSET, 'subtitle')],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      rule: 'rank.investigate_drop',
+      discriminator: CHANGED_AT,
+      withheld: true,
+      terms: { reach: 0, severity: 0, confidence: 0 },
+    });
+    expect(detections[0]).not.toHaveProperty('dampenedBy');
+  });
+
   it('stays silent when there was no indexed change at all', () => {
     expect(
       detectRankInvestigateDrop(context([app({ changeEvents: [] })]), NOW),

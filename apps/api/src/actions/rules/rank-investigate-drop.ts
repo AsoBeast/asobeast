@@ -8,6 +8,7 @@ import type {
   ActionContext,
   ActionContextApp,
 } from '../action-context';
+import { NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { comparableVisibility, mean } from './comparable-visibility';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
@@ -138,7 +139,8 @@ function detectForApp(
       visibilityDelta !== null &&
       visibilityDelta >= REGRESSION_MIN_VISIBILITY_DROP;
     const keywordsFell = dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS;
-    if (!visibilityFell && !keywordsFell) continue;
+    const held = comparison === null && !keywordsFell;
+    if (!held && !visibilityFell && !keywordsFell) continue;
     if (
       visibilityBefore !== null &&
       visibilityAfter !== null &&
@@ -170,13 +172,21 @@ function detectForApp(
       meanVolatility: volatility,
     };
 
-    detections.push({
-      rule: 'rank.investigate_drop',
+    const subject = {
+      rule: 'rank.investigate_drop' as const,
       appId: app.id,
       store: app.store,
       country,
       keywordId: null,
       discriminator: change.date,
+      evidence,
+    };
+    if (held) {
+      detections.push({ ...subject, terms: NO_TERMS, withheld: true });
+      continue;
+    }
+    detections.push({
+      ...subject,
       terms: {
         reach: dropped.length / Math.max(trackedKeywords, 1),
         severity: (visibilityDelta ?? 0) / REGRESSION_TOTAL_SEVERITY_DROP,
@@ -184,7 +194,6 @@ function detectForApp(
           ? Math.min(VOLATILITY_DAMPED_CONFIDENCE, baseConfidence)
           : baseConfidence,
       },
-      evidence,
       ...(damped ? { dampenedBy: 'serp.hold_volatile' as const } : {}),
     });
   }
