@@ -277,7 +277,7 @@ function wallClockIn(
 }
 
 function formatMomentWith(
-  value: string | number | Date,
+  value: string | number | Date | null,
   zone: string,
   format: (wall: Date, offset: number) => string,
   unreadable: string = NO_TIME,
@@ -305,7 +305,10 @@ export function formatMoment(value: string, zone: string): string {
   );
 }
 
-export function formatMomentDate(value: string | Date, zone: string): string {
+export function formatMomentDate(
+  value: string | Date | null,
+  zone: string,
+): string {
   return formatMomentWith(value, zone, (wall) => dateFormatter.format(wall));
 }
 

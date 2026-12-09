@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatDay } from "./format";
+import { formatMomentDate } from "./format";
 import { paywallFaq } from "./paywall-faq";
 
 const CLOCK = { now: new Date("2026-10-22T12:00:00.000Z"), timeZone: "UTC" };
-const ENDS_ON = formatDay("2026-10-29T12:00:00.000Z");
+const ENDS_ON = formatMomentDate("2026-10-29T12:00:00.000Z", "UTC");
 const TERMS =
   "$10 per month plus any VAT or sales tax, renewing monthly until you cancel";
 

@@ -24,6 +24,7 @@ import { aiUsageNote } from "@/lib/ai-allowance";
 import { accountPlanOptions, billingCatalogOptions } from "@/lib/queries";
 import { formatQuotaUsage, hasNoCapacity } from "@/lib/quota-usage";
 import { useSingleFlight } from "@/lib/single-flight";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 
 const RESOURCES = [
   { key: "apps", label: "Apps" },
@@ -111,6 +112,7 @@ export function PlanCard() {
     enabled: plan.billing,
   });
   const { isMember, isOwner } = useAuth();
+  const zone = useViewerZone();
 
   if (!plan.billing) return null;
 
@@ -129,7 +131,7 @@ export function PlanCard() {
       footer={
         <>
           <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-            <p>{planStatusLine(planOnSale(plan, catalog) ?? plan)}</p>
+            <p>{planStatusLine(planOnSale(plan, catalog) ?? plan, zone)}</p>
             {isMember ? <p>{MEMBER_BILLING_NOTE}</p> : null}
           </div>
           {isOwner ? (

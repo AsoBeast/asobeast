@@ -13,6 +13,9 @@ import {
 } from "./alert-feed-fixtures.mts";
 import { madeByServer, trackClientElements } from "./client-created.mts";
 import { STORE_CONNECTION_COOKIE } from "./store-connections.mts";
+import { OFFERED_PLAN, openBilling, TRIALING_PLAN } from "./trial-plans.mts";
+import { fulfillJson, seedSession } from "./plan-helpers.mts";
+import { seedViewer } from "./viewer.mts";
 import { formatDayMonth } from "../src/lib/format";
 import { VIEWER_ZONE_COOKIE } from "../src/lib/viewer-zone";
 
@@ -28,6 +31,23 @@ const UNTRUSTED_ZONES = [
   "%E0%A4%A",
   "Europe%2FWarsaw%3B%20path%3D%2F",
 ];
+
+const TRIALING_IN_JULY = {
+  ...TRIALING_PLAN,
+  trialEndsAt: "2026-07-11T03:00:00.000Z",
+  renewsAt: "2026-07-11T03:00:00.000Z",
+};
+
+const openTrial = async (
+  page: Page,
+  context: BrowserContext,
+  zone: string,
+): Promise<void> => {
+  await seedViewer(context, "trialing");
+  await seedSession(page);
+  await seedCookies(context, { [VIEWER_ZONE_COOKIE]: zone });
+  await openBilling(page, TRIALING_IN_JULY);
+};
 
 const serverHtml = async (page: Page, path: string): Promise<string> => {
   const response = await page.goto(path);
@@ -76,6 +96,61 @@ const zoneCookie = async (context: BrowserContext) =>
 
 test.describe("a viewer in Los Angeles", () => {
   test.use({ timezoneId: "America/Los_Angeles" });
+
+  test("the trial end reads the viewer's day in settings and on the wall", async ({
+    page,
+    context,
+  }) => {
+    await openTrial(page, context, LOS_ANGELES);
+
+    await page.goto("/settings");
+    await expect(
+      page.getByText("Trial until Jul 10, 2026, then $10 per month."),
+    ).toBeVisible();
+
+    await page.goto("/upgrade");
+    await expect(
+      page.getByText("Your trial runs until Jul 10, 2026", { exact: false }),
+    ).toBeVisible();
+  });
+
+  test("the checkout welcome names the viewer's day of the first charge", async ({
+    page,
+    context,
+  }) => {
+    await seedViewer(context, "checkout-pending");
+    await seedSession(page);
+    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: LOS_ANGELES });
+    await openBilling(page, OFFERED_PLAN);
+    let reconciled = false;
+    const accountLoaded = page.waitForResponse("**/api/backend/auth/me");
+    await page.route("**/api/backend/billing/reconcile", async (route) => {
+      await accountLoaded;
+      await seedViewer(context, "trialing");
+      reconciled = true;
+      await route.fulfill(
+        fulfillJson(200, {
+          checked: 1,
+          corrected: 1,
+          orphanSubscriptions: [],
+          unreconciled: [],
+        }),
+      );
+    });
+    await page.route("**/api/backend/auth/plan", (route) =>
+      route.fulfill(
+        fulfillJson(200, reconciled ? TRIALING_IN_JULY : OFFERED_PLAN),
+      ),
+    );
+
+    await page.goto("/?checkout=complete&session_id=cs_e2e");
+
+    await expect(
+      page.getByText(
+        "Your free trial has started. The first charge is on Jul 10, 2026.",
+      ),
+    ).toBeVisible();
+  });
 
   test("the browser keeps its zone in a cookie", async ({ page, context }) => {
     await page.goto("/settings");
@@ -334,6 +409,15 @@ test.describe("a viewer in Los Angeles", () => {
 test.describe("a viewer in Kiritimati", () => {
   test.use({ timezoneId: "Pacific/Kiritimati" });
 
+  test("the trial end reads the viewer's day", async ({ page, context }) => {
+    await openTrial(page, context, "Pacific%2FKiritimati");
+    await page.goto("/settings");
+
+    await expect(
+      page.getByText("Trial until Jul 11, 2026, then $10 per month."),
+    ).toBeVisible();
+  });
+
   test("a store connection names its days as the viewer's own", async ({
     page,
     context,
@@ -356,6 +440,15 @@ test.describe("a viewer in Kiritimati", () => {
 });
 
 test.describe("a viewer in UTC", () => {
+  test("the trial end reads the utc day", async ({ page, context }) => {
+    await openTrial(page, context, "UTC");
+    await page.goto("/settings");
+
+    await expect(
+      page.getByText("Trial until Jul 11, 2026, then $10 per month."),
+    ).toBeVisible();
+  });
+
   test("a time inside a sentence carries no utc title", async ({ page }) => {
     await page.goto("/settings");
 
