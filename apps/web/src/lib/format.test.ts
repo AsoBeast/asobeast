@@ -180,13 +180,16 @@ describe("formatDay", () => {
     expect(formatDayMonth("2026-01-01")).toBe("Jan 1");
   });
 
-  it.each(["2026-07-04T23:30:00.000Z", "2026-02-30", "2026-7-4", "soon"])(
-    "shows a dash for %s, which is not a utc day",
-    (value) => {
-      expect(formatDay(value)).toBe("—");
-      expect(formatDayMonth(value)).toBe("—");
-    },
-  );
+  it.each([
+    "2026-07-04T23:30:00.000Z",
+    "2026-02-30",
+    "2026-7-4",
+    "2026-07",
+    "soon",
+  ])("shows a dash for %s, which is not a utc day", (value) => {
+    expect(formatDay(value)).toBe("—");
+    expect(formatDayMonth(value)).toBe("—");
+  });
 });
 
 describe("formatUtcMomentDate", () => {
