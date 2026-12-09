@@ -16,6 +16,7 @@ import {
 import { apiErrorMessage, updateTimePreference } from "@/lib/api";
 import { authMeOptions, seedAuthUser } from "@/lib/queries";
 import { useSingleFlight } from "@/lib/single-flight";
+import { chosenZone } from "@/lib/time-preference";
 import { useHydrated } from "@/lib/use-hydrated";
 import {
   useBrowserClock,
@@ -115,7 +116,7 @@ export function TimeCard() {
           <ZonePicker
             id={ZONE_ID}
             labelId={`${ZONE_ID}-label`}
-            value={stored.timeZone}
+            value={chosenZone(account.data, stored.timeZone)}
             browser={browserZone}
             now={now}
             pending={pending}

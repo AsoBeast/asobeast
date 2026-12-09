@@ -249,6 +249,21 @@ test("an alias stored elsewhere shows as chosen", async ({ page, context }) => {
   ).toContainText("Current");
 });
 
+test("a stored zone this browser cannot read stays the choice", async ({
+  page,
+  context,
+}) => {
+  await seedTimePreference(context, { timeZone: "Mars/Olympus" });
+  await openSettings(page);
+
+  await expect(zoneTrigger(page)).toHaveText("Mars/Olympus");
+  await expect(preview(page)).toContainText(offsetNow(LOS_ANGELES));
+  await zoneTrigger(page).click();
+  await expect(
+    picker(page).getByRole("option", { name: /^Mars\/Olympus/ }),
+  ).toContainText("Current");
+});
+
 test("a search with no match says so", async ({ page }) => {
   await openSettings(page);
 

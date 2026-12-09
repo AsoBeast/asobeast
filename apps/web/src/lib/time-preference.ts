@@ -26,6 +26,13 @@ export function timePreferenceOf(
   };
 }
 
+export function chosenZone(
+  user: AuthUser | undefined,
+  preferred: string | null,
+): string | null {
+  return user ? (user.timeZone ?? null) : preferred;
+}
+
 const ZONE_CHECK_LIMIT = 64;
 const zoneChecks = new Map<string, boolean>();
 
