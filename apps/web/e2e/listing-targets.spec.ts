@@ -448,7 +448,7 @@ test("never calls a target an unread subtitle could hold not covered", async ({
     .fill("Pomodoro sessions");
 
   await expect(targetRows(page).nth(1)).toContainText("Covered");
-  await expect(targetRows(page).nth(1)).not.toContainText("Newly covered");
+  await expect(targetRows(page).nth(1)).toContainText("Newly covered");
 });
 
 test("updates after saving targets", async ({ page }) => {

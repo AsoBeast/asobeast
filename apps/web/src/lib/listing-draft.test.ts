@@ -317,7 +317,7 @@ describe("previewGroups", () => {
     expect(groups.kept.map((entry) => entry.text)).toEqual(["a"]);
   });
 
-  it("lists a keyword the draft cannot judge apart from the known misses", () => {
+  it("lists a missing keyword the draft cannot judge apart from the known misses", () => {
     const unknown = {
       fields: [{ field: "subtitle" as const, covered: false, unread: true }],
       covered: false,
@@ -335,9 +335,9 @@ describe("previewGroups", () => {
       ],
     });
 
-    expect(groups.unknown.map((entry) => entry.text)).toEqual(["a", "b"]);
+    expect(groups.unknown.map((entry) => entry.text)).toEqual(["a"]);
     expect(groups.missing.map((entry) => entry.text)).toEqual(["c", "d"]);
-    expect(groups.lost.map((entry) => entry.text)).toEqual(["e"]);
+    expect(groups.lost.map((entry) => entry.text)).toEqual(["b", "e"]);
   });
 
   it("counts a keyword once per market", () => {

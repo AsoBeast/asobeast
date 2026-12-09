@@ -310,18 +310,18 @@ export interface PreviewGroups {
 export function previewGroups(
   result: Pick<CoveragePreviewResult, "keywords" | "markets">,
 ): PreviewGroups {
-  const judged = (keyword: CoveragePreviewKeyword) =>
-    keyword.draft.unknown !== true;
+  const unknown = (keyword: CoveragePreviewKeyword) =>
+    keyword.change === "missing" && keyword.draft.unknown === true;
   const of = (change: CoveragePreviewChange) =>
     result.keywords.filter(
-      (keyword) => keyword.change === change && judged(keyword),
+      (keyword) => keyword.change === change && !unknown(keyword),
     );
   return {
     groups: {
       lost: of("lost"),
       gained: of("gained"),
       missing: of("missing"),
-      unknown: result.keywords.filter((keyword) => !judged(keyword)),
+      unknown: result.keywords.filter(unknown),
       kept: of("kept"),
     },
     showCountry: result.markets.length > 1,

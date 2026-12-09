@@ -74,8 +74,14 @@ describe("rowNote", () => {
     expect(rowNote(row("gained", missing, coveredIn("subtitle")))).toBe(
       "Now in the subtitle",
     );
-    expect(rowNote(row("lost", coveredIn("title"), unknown))).toBe(
+    expect(rowNote(row("lost", coveredIn("title"), missing))).toBe(
       "Was in the title",
+    );
+  });
+
+  it("adds the unread subtitle to a lost keyword the draft cannot judge", () => {
+    expect(rowNote(row("lost", coveredIn("title"), unknown))).toBe(
+      "Was in the title, subtitle not read",
     );
   });
 
@@ -127,9 +133,17 @@ describe("targetVerdict", () => {
     );
   });
 
-  it("never claims newly covered over a live subtitle it could not read", () => {
+  it("says newly covered as the keyword list does over an unread live subtitle", () => {
     expect(
       targetVerdict({ live: unknown, draft: coveredIn("subtitle") }),
-    ).toEqual({ state: "covered", word: "Covered", change: null });
+    ).toEqual({ state: "covered", word: "Covered", change: "Newly covered" });
+  });
+
+  it("says the live subtitle was not read under a known draft miss", () => {
+    expect(targetVerdict({ live: unknown, draft: missing })).toEqual({
+      state: "missing",
+      word: "Not covered",
+      change: "Live subtitle not read",
+    });
   });
 });

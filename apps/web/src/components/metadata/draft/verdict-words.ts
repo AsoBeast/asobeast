@@ -35,7 +35,10 @@ export function notReadLabel(verdicts: readonly CoverageVerdict[]): string {
 const FIELD_PREFIX: Partial<Record<CoveragePreviewKeyword["change"], string>> =
   { lost: "Was in the", gained: "Now in the" };
 
-export function rowNote(keyword: CoveragePreviewKeyword): string {
+const liveNotRead = (verdict: CoverageVerdict): string =>
+  `Live ${unreadList([verdict])} not read`;
+
+function coveringNote(keyword: CoveragePreviewKeyword): string {
   const lost = keyword.change === "lost";
   const verdict = lost ? keyword.live : keyword.draft;
   const fields = verdict.fields
@@ -47,10 +50,18 @@ export function rowNote(keyword: CoveragePreviewKeyword): string {
     return prefix ? `${prefix} ${list.toLowerCase()}` : list;
   }
   if (verdict.wordsSplit) return lost ? "Words were split" : "Words split";
-  if (keyword.live.unknown === true && keyword.draft.unknown !== true) {
-    return `Live ${unreadList([keyword.live])} not read`;
-  }
   return "";
+}
+
+export function rowNote(keyword: CoveragePreviewKeyword): string {
+  const covering = coveringNote(keyword);
+  if (keyword.change === "lost" && keyword.draft.unknown === true) {
+    return `${covering}, ${unreadList([keyword.draft])} not read`;
+  }
+  if (covering !== "") return covering;
+  return keyword.live.unknown === true && keyword.draft.unknown !== true
+    ? liveNotRead(keyword.live)
+    : "";
 }
 
 export type TargetState = "covered" | "unknown" | "missing";
@@ -65,9 +76,12 @@ const targetChange = ({
   live,
   draft,
 }: Pick<CoveragePreviewTarget, "live" | "draft">): string | null => {
-  if (live.covered === draft.covered) return null;
-  if (live.covered) return "Was covered";
-  return live.unknown === true ? null : "Newly covered";
+  if (live.covered !== draft.covered) {
+    return live.covered ? "Was covered" : "Newly covered";
+  }
+  return live.unknown === true && draft.unknown !== true
+    ? liveNotRead(live)
+    : null;
 };
 
 export function targetVerdict(
