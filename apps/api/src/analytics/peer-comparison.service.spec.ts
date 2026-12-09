@@ -266,4 +266,23 @@ describe('PeerComparisonService.compare', () => {
       '2026-11-28',
     ]);
   });
+
+  it('names no search change past the last day the lines reach', async () => {
+    const { service, reader } = setup();
+    reader.read.mockResolvedValue(inputsFor('2026-11-26'));
+    const answer = await service.compare('app-1', {});
+    expect(answer.days.at(-1)?.date).toBe('2026-11-26');
+    expect(answer.searchChanges).toEqual(['2026-11-25', '2026-11-26']);
+  });
+
+  it('names no search change when no day is shown', async () => {
+    const { service, reader } = setup();
+    reader.read.mockResolvedValue(inputsFor('2026-11-20'));
+    const answer = await service.compare('app-1', {
+      from: '2026-11-25',
+      to: '2026-11-30',
+    });
+    expect(answer).toMatchObject({ status: 'thin', live: 0, days: [] });
+    expect(answer.searchChanges).toEqual([]);
+  });
 });

@@ -70,7 +70,9 @@ function toContract(
       };
     }),
     days: figures.days,
-    searchChanges,
+    searchChanges: searchChanges.filter((day) =>
+      figures.days.some(({ date }) => date === day),
+    ),
   };
 }
 

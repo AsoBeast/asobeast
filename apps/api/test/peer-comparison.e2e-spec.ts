@@ -299,6 +299,7 @@ describe('Peer comparison (e2e)', () => {
 
   it("names the search changes of the app's store only", async () => {
     const appId = await seedApp();
+    await seedLists(appId, await track(appId, 12), steady);
     await prisma.searchSourceEpoch.createMany({
       data: [
         {
