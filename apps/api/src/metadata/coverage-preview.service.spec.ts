@@ -50,7 +50,7 @@ interface Options {
   store?: Store;
   isCompetitor?: boolean;
   missing?: boolean;
-  listings?: Record<string, ReturnType<typeof listing>>;
+  listings?: Record<string, ReturnType<typeof listing> & { raw?: unknown }>;
   tracked?: TrackedKeywordItem[];
   competitors?: string[];
   fields?: { localization: string; phrases: string[] }[];
@@ -58,7 +58,7 @@ interface Options {
 }
 
 const build = (options: Options = {}) => {
-  const listings = options.listings ?? {
+  const listings: NonNullable<Options['listings']> = options.listings ?? {
     home: listing('snap_us', 'Focus Timer', { subtitle: 'Daily goals' }),
   };
   const keywords = options.tracked ?? [
@@ -253,6 +253,24 @@ describe('CoveragePreviewService.preview', () => {
     expect(field?.issues.map((issue) => issue.rule)).toContain(
       'contains-competitor-brand',
     );
+  });
+
+  it('reads a google play title its developer spells as the name of the app', async () => {
+    const result = await build({
+      store: Store.GOOGLE_PLAY,
+      listings: {
+        home: {
+          ...listing('snap_us', 'Focus Timer'),
+          raw: { developer: 'Free Fire Studio' },
+        },
+      },
+    }).preview('app_1', { title: 'Free Fire' });
+
+    expect(
+      result.fields
+        .find((entry) => entry.field === 'title')
+        ?.issues.map((issue) => issue.rule),
+    ).not.toContain('policy-term');
   });
 
   it('counts each change and judges only active keywords', async () => {

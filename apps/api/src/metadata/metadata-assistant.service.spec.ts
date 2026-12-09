@@ -17,6 +17,7 @@ const appStoreService = (
   audit = jest.fn().mockResolvedValue({ fields: [], coverage: [] }),
   tracked: TrackedKeywordItem[] = [],
   competitors: { name: string; snapshots: { title: string }[] }[] = [],
+  store: 'APP_STORE' | 'GOOGLE_PLAY' = 'APP_STORE',
 ) =>
   new MetadataAssistantService(
     gateway(buildAi(spend)),
@@ -24,11 +25,17 @@ const appStoreService = (
       app: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'app-1',
-          store: 'APP_STORE',
+          store,
           country: 'us',
           name: 'Where Am I',
+          storeAppId: 'com.garena.free',
         }),
         findMany: jest.fn().mockResolvedValue(competitors),
+      },
+      appSnapshot: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ raw: { developer: 'Free Fire Studio' } }),
       },
       keywordField: {
         findMany: jest
@@ -247,5 +254,27 @@ describe('MetadataAssistantService', () => {
         .find((draft) => draft.field === 'keywordField')
         ?.issues.map((issue) => issue.rule),
     ).toContain('contains-competitor-brand');
+  });
+
+  it('reads a google play title its developer spells as the name of the app', async () => {
+    const spend = jest.fn().mockResolvedValue(
+      aiCompletion({
+        drafts: [{ field: 'title', value: 'Free Fire', rationale: '' }],
+      }),
+    );
+
+    const result = await appStoreService(
+      spend,
+      undefined,
+      [],
+      [],
+      'GOOGLE_PLAY',
+    ).generate('app-1', { fields: ['title'] }, 'usr_1');
+
+    expect(
+      result.drafts
+        .find((draft) => draft.field === 'title')
+        ?.issues.map((issue) => issue.rule),
+    ).not.toContain('policy-term');
   });
 });

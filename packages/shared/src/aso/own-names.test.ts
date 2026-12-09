@@ -27,6 +27,8 @@ describe('namesTheApp', () => {
     ['Top', ['com', 'tophat'], false],
     ['Free Music', ['com', 'freemusic', 'player'], true],
     ['Free VPN', ['Acme', 'com', 'acme', 'vpnapp'], false],
+    ['Zillo', ['com', 'zillow'], true],
+    ['Music', ['com', 'freemusic'], false],
     ['Free Fire', [], false],
     ['', ['x'], false],
   ])('reads "%s" with %j as %s', (title, ownNames, named) => {

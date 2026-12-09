@@ -901,6 +901,7 @@ describe('ActionContextLoader', () => {
               },
             }),
             push('kw_6', { lastSeenAt: daysAgo(15) }),
+            push('kw_10', { evidence: { blockedBy: ['no-room'] } }),
             push('kw_7', { rule: 'keyword.add_uncovered' }),
             push('kw_8', { rule: 'keyword.prune' }),
             push('kw_9', { appId: 'app_other' }),
