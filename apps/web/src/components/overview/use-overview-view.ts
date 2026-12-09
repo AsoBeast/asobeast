@@ -13,7 +13,7 @@ import {
   type VisibilityView,
 } from "@/lib/search-params";
 
-export const OVERVIEW_VIEW_TITLES: Record<VisibilityView, string> = {
+const OVERVIEW_VIEW_TITLES: Record<VisibilityView, string> = {
   visibility: "Search visibility",
   share: "Share of voice",
   top10: "Tracked keywords by rank band",

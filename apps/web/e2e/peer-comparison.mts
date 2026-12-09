@@ -30,6 +30,8 @@ const PEERS_BEFORE = 51;
 const PEERS_AFTER_WAVE = 33.1;
 const LOST_ON_FALL = 22;
 const PEER_WIGGLE = 0.4;
+const WIGGLE_UP_DAYS_AGO = 10;
+const WIGGLE_DOWN_DAYS_AGO = 3;
 
 interface PeerSeed {
   title: string;
@@ -110,8 +112,11 @@ function peerLevel(date: string, state: PeersState): number | null {
   if (state === "fewPeers") return null;
   const fallen = date >= utcDaysAgo(PEERS_FALL_DAYS_AGO);
   if (state === "wave" && fallen) return PEERS_AFTER_WAVE;
-  if (date === utcDaysAgo(10)) return PEERS_BEFORE + PEER_WIGGLE;
-  if (date === utcDaysAgo(3)) return PEERS_BEFORE - PEER_WIGGLE;
+  if (date === utcDaysAgo(WIGGLE_UP_DAYS_AGO))
+    return PEERS_BEFORE + PEER_WIGGLE;
+  if (date === utcDaysAgo(WIGGLE_DOWN_DAYS_AGO)) {
+    return PEERS_BEFORE - PEER_WIGGLE;
+  }
   return PEERS_BEFORE;
 }
 
@@ -130,6 +135,15 @@ function dayOf(date: string, state: PeersState): PeerComparisonDay {
 function rounded(value: number): number {
   return Math.round(value * 10) / 10;
 }
+
+const FELL_LIKE_YOU: Record<PeersState, number | null> = {
+  fall: 0,
+  wave: 6,
+  fewPeers: null,
+  fewDays: 0,
+  thin: null,
+  noKeywords: null,
+};
 
 function readyAnswer(
   base: Pick<PeerComparison, "country" | "from" | "to">,
@@ -170,15 +184,6 @@ function readyAnswer(
         : [],
   };
 }
-
-const FELL_LIKE_YOU: Record<PeersState, number | null> = {
-  fall: 0,
-  wave: 6,
-  fewPeers: null,
-  fewDays: 0,
-  thin: null,
-  noKeywords: null,
-};
 
 export function peersStateOf(value: string | undefined): PeersState {
   return PEERS_STATES.find((state) => state === value) ?? "fall";

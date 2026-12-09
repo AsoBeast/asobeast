@@ -69,9 +69,9 @@ test("switches the top 10 chart to peers", async ({ page }) => {
 
 test("says the fall is the app's own", async ({ page }) => {
   await openIn(page, "fall");
-  await expect(page.getByRole("list", { name: "Chart lines" })).toHaveCount(0);
 
   await expect(sentence(page)).toContainText("None of them fell like you");
+  await expect(page.getByRole("list", { name: "Chart lines" })).toHaveCount(0);
   await expect(sentence(page)).toContainText("−18.4 points");
 });
 

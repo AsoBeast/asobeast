@@ -1305,7 +1305,16 @@ function comparisonRefusal(query: URLSearchParams): string | null {
 const PEER_COMPARISON_OF_COMPETITOR =
   "Peer comparison reads a primary app: ask for its primary app, which lists this competitor among its peers";
 
+const isIsoDay = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+
 function peerWindowRefusal(query: URLSearchParams): string | null {
+  for (const name of ["from", "to"]) {
+    const value = query.get(name);
+    if (value !== null && !isIsoDay(value)) {
+      return `${name} must be a valid ISO 8601 date string`;
+    }
+  }
   const to = query.get("to") ?? new Date().toISOString().slice(0, 10);
   const from = query.get("from");
   if (!from) return null;
