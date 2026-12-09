@@ -347,14 +347,6 @@ describe('Auth (enabled, self-hosted)', () => {
   });
 
   describe('time preferences', () => {
-    const signUp = async (): Promise<string> => {
-      const registered = await request(app.getHttpServer())
-        .post('/auth/register')
-        .send({ email: 'owner@example.com', password: 'supersecret1' })
-        .expect(201);
-      return sessionCookie(registered);
-    };
-
     const patch = (cookie: string, body: object) =>
       request(app.getHttpServer())
         .patch('/auth/me/preferences')
@@ -376,7 +368,7 @@ describe('Auth (enabled, self-hosted)', () => {
       });
 
     it('starts on automatic for a new account', async () => {
-      const cookie = await signUp();
+      const cookie = await registerOwner();
 
       expect(await me(cookie)).toMatchObject({
         timeZone: null,
@@ -385,7 +377,7 @@ describe('Auth (enabled, self-hosted)', () => {
     });
 
     it('stores, keeps and clears each choice on its own', async () => {
-      const cookie = await signUp();
+      const cookie = await registerOwner();
 
       const both = await patch(cookie, {
         timeZone: 'Europe/Warsaw',
@@ -422,7 +414,7 @@ describe('Auth (enabled, self-hosted)', () => {
     it.each(['UTC', 'Asia/Calcutta'])(
       'stores %s as it was sent',
       async (timeZone) => {
-        const cookie = await signUp();
+        const cookie = await registerOwner();
 
         await patch(cookie, { timeZone }).expect(200);
 
@@ -432,7 +424,7 @@ describe('Auth (enabled, self-hosted)', () => {
     );
 
     it('stores a zone in its own letter case', async () => {
-      const cookie = await signUp();
+      const cookie = await registerOwner();
 
       await patch(cookie, { timeZone: 'europe/warsaw' }).expect(200);
 
@@ -442,7 +434,7 @@ describe('Auth (enabled, self-hosted)', () => {
     });
 
     it('answers the unchanged account to an empty request', async () => {
-      const cookie = await signUp();
+      const cookie = await registerOwner();
       await patch(cookie, { timeZone: 'UTC' }).expect(200);
 
       const answer = await patch(cookie, {}).expect(200);
@@ -461,7 +453,7 @@ describe('Auth (enabled, self-hosted)', () => {
       ['the interface language', { locale: 'en' }],
       ['a key the route does not know', { theme: 'dark' }],
     ])('refuses %s and stores nothing', async (_case, body) => {
-      const cookie = await signUp();
+      const cookie = await registerOwner();
 
       await patch(cookie, body).expect(400);
 
@@ -472,7 +464,7 @@ describe('Auth (enabled, self-hosted)', () => {
     });
 
     it('lets only a session change them, and a token read them', async () => {
-      const cookie = await signUp();
+      const cookie = await registerOwner();
       const created = await request(app.getHttpServer())
         .post('/auth/tokens')
         .set('Cookie', cookie)
@@ -506,7 +498,7 @@ describe('Auth (enabled, self-hosted)', () => {
     });
 
     it('keeps the session that changed them', async () => {
-      const cookie = await signUp();
+      const cookie = await registerOwner();
 
       const answer = await patch(cookie, { timeZone: 'UTC' }).expect(200);
 
@@ -515,7 +507,7 @@ describe('Auth (enabled, self-hosted)', () => {
     });
 
     it('answers them from login and password change', async () => {
-      const cookie = await signUp();
+      const cookie = await registerOwner();
       await patch(cookie, {
         timeZone: 'Europe/Warsaw',
         clockFormat: '24h',
@@ -537,7 +529,7 @@ describe('Auth (enabled, self-hosted)', () => {
     });
 
     it('reads a stored zone this runtime no longer knows as automatic', async () => {
-      const cookie = await signUp();
+      const cookie = await registerOwner();
       await prisma.user.update({
         where: { email: 'owner@example.com' },
         data: { timeZone: 'Mars/Olympus', clockFormat: 'h23' },
