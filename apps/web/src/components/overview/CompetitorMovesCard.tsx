@@ -74,13 +74,13 @@ function ShowAllToggle({
   listId: string;
   onToggle: () => void;
 }) {
-  const recover = useRemovalFocusRecovery<HTMLButtonElement>();
+  const recover = useRemovalFocusRecovery<HTMLButtonElement>(MAIN_CONTENT_ID);
   return (
     <Button
       ref={recover}
       variant="link"
       size="sm"
-      className="h-auto px-0"
+      className="h-auto px-0 print:hidden"
       aria-expanded={expanded}
       aria-controls={listId}
       onClick={onToggle}
