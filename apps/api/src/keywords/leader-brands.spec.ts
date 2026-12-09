@@ -127,6 +127,20 @@ describe('namedByLeaders', () => {
     ).toBe(true);
   });
 
+  it('never lets the own app name a word a lower rival only carries', () => {
+    expect(
+      namedByLeaders(
+        ['acme'],
+        [
+          leader('Acme Notes', 'Own Studio', 'own'),
+          ...FILLER,
+          leader('Acme Tools', 'Rival Studio'),
+        ],
+        { appIds: ['own'], developerWords: [] },
+      ),
+    ).toBe(false);
+  });
+
   it('reads the developers that carry the name as one family', () => {
     const family = [
       leader('App Santander', BANCO),
