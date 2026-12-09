@@ -6,6 +6,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { TWELVE_HOUR } from "@/lib/format";
 import { useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
 import { actionBrief, briefText } from "./action-brief";
@@ -65,7 +66,7 @@ function RowReason({
       </span>
       {parts.length > 0 ? (
         <span
-          title={briefText(parts, zone)}
+          title={briefText(parts, zone, TWELVE_HOUR)}
           className="line-clamp-2 min-w-0 flex-[1_1_12rem]"
         >
           <ActionBrief parts={parts} />

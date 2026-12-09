@@ -61,7 +61,7 @@ describe("formatUtcDateTime on an engine that joins a date and a time with at", 
   ])("renders %s as %s", (value, expected) => {
     joinDateAndTimeWithAt();
 
-    expect(formatUtcDateTime(value)).toBe(expected);
+    expect(formatUtcDateTime(value, "12h")).toBe(expected);
   });
 });
 

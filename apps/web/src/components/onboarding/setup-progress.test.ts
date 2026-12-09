@@ -57,7 +57,8 @@ describe("progressPercent", () => {
 const factsIn = (
   zone: string,
   input: Parameters<typeof completedFacts>[0],
-): string[] => completedFacts(input).map((fact) => phraseText(fact, zone));
+): string[] =>
+  completedFacts(input).map((fact) => phraseText(fact, zone, "12h"));
 
 describe("completedFacts", () => {
   it("counts what the app tracks and names the day it was completed", () => {

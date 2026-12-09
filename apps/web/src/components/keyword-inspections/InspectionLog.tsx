@@ -23,6 +23,7 @@ import {
   formatNumber,
   pluralize,
   storeLabel,
+  TWELVE_HOUR,
 } from "@/lib/format";
 import { useViewerZone } from "@/lib/use-viewer-zone";
 import { ZONE_LABELS, zoneOf, type ZoneThresholds } from "@/lib/keyword-zones";
@@ -128,7 +129,7 @@ function LogRow({
       <DeleteInspectionButton
         id={item.id}
         keyword={item.keyword}
-        subject={`${item.keyword} in ${storeLabel(item.store)} ${formatCountry(item.country)} from ${formatMoment(item.requestedAt, zone)}`}
+        subject={`${item.keyword} in ${storeLabel(item.store)} ${formatCountry(item.country)} from ${formatMoment(item.requestedAt, zone, TWELVE_HOUR)}`}
         onDeleted={onDeleted}
       />
     </li>

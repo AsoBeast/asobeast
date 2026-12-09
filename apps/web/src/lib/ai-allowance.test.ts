@@ -9,7 +9,7 @@ import {
 import { phraseText, type Phrase } from "./moment-phrase";
 
 const inUtc = (phrase: Phrase | null | undefined): string | null | undefined =>
-  phrase ? phraseText(phrase, "UTC") : phrase;
+  phrase ? phraseText(phrase, "UTC", "12h") : phrase;
 
 const RESETS = "2026-11-01T00:00:00.000Z";
 
@@ -56,9 +56,9 @@ describe("aiRenewalText", () => {
     ["UTC", "Renews Dec 1, 2026, 12:00 AM UTC"],
     ["America/Los_Angeles", "Renews Nov 30, 2026, 4:00 PM UTC-8"],
   ])("names the renewal moment in %s", (zone, text) => {
-    expect(phraseText(aiRenewalText("2026-12-01T00:00:00.000Z"), zone)).toBe(
-      text,
-    );
+    expect(
+      phraseText(aiRenewalText("2026-12-01T00:00:00.000Z"), zone, "12h"),
+    ).toBe(text);
   });
 });
 

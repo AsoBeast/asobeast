@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { formatMoment } from "@/lib/format";
+import { formatMoment, TWELVE_HOUR } from "@/lib/format";
 import { useViewerZone } from "@/lib/use-viewer-zone";
 
 function now() {
@@ -19,5 +19,5 @@ export function usePrintedMoment() {
     return () => window.removeEventListener("beforeprint", stamp);
   }, []);
 
-  return formatMoment(printedAt, zone);
+  return formatMoment(printedAt, zone, TWELVE_HOUR);
 }

@@ -14,7 +14,7 @@ const factValues = (evidence: ActionEvidence, zone = "UTC") =>
   Object.fromEntries(
     evidenceSections(evidence).facts.map((fact) => [
       fact.label,
-      phraseText([fact.value], zone),
+      phraseText([fact.value], zone, "12h"),
     ]),
   );
 

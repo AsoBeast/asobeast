@@ -1,6 +1,6 @@
 "use client";
 
-import { NO_TIME } from "@/lib/format";
+import { NO_TIME, TWELVE_HOUR } from "@/lib/format";
 import {
   momentLabels,
   type MomentForm,
@@ -20,7 +20,7 @@ export function LocalTime({
   const zone = useViewerZone();
   const dash = <span className={className}>{NO_TIME}</span>;
   if (value === null) return dash;
-  const { shown, title, spoken } = momentLabels(value, zone, form);
+  const { shown, title, spoken } = momentLabels(value, zone, form, TWELVE_HOUR);
   if (shown === NO_TIME) return dash;
   if (title === null) {
     return (

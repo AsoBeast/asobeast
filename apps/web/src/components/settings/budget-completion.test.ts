@@ -9,7 +9,7 @@ const worded = (
   zone: string,
 ): string | null => {
   const phrase = budgetCompletionSentence(completion, totalRequests);
-  return phrase && phraseText(phrase, zone);
+  return phrase && phraseText(phrase, zone, "12h");
 };
 
 describe("budgetCompletionSentence", () => {

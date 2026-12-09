@@ -110,14 +110,18 @@ describe("the run progress pill", () => {
   });
 
   it("W-RUN-05 formats the start time with the pinned clock", () => {
-    expect(phraseText(startedSentence(status("running")), "UTC")).toBe(
-      `Started ${formatUtcDateTime("2026-10-15T03:00:00.000Z")}.`,
+    expect(phraseText(startedSentence(status("running")), "UTC", "12h")).toBe(
+      `Started ${formatUtcDateTime("2026-10-15T03:00:00.000Z", "12h")}.`,
     );
   });
 
   it("W-RUN-05b words the start in the viewer's zone", () => {
     expect(
-      phraseText(startedSentence(status("running")), "America/Los_Angeles"),
+      phraseText(
+        startedSentence(status("running")),
+        "America/Los_Angeles",
+        "12h",
+      ),
     ).toBe("Started Oct 14, 2026, 8:00 PM UTC-7.");
   });
   it("W-RUN-06 hides the pill of a paused run that has not finished", () => {

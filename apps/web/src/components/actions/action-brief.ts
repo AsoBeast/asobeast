@@ -1,3 +1,4 @@
+import type { ClockFormat } from "@asobeast/shared";
 import type {
   ActionEvidence,
   ActionRule,
@@ -342,8 +343,12 @@ export function actionBrief(evidence: ActionEvidence): BriefPart[] {
 const segmentText = (segment: BriefSegment): string | MomentPart =>
   typeof segment === "object" && "strong" in segment ? segment.strong : segment;
 
-export function briefText(parts: readonly BriefPart[], zone: string): string {
+export function briefText(
+  parts: readonly BriefPart[],
+  zone: string,
+  clock: ClockFormat,
+): string {
   return parts
-    .map((part) => phraseText(part.map(segmentText), zone))
+    .map((part) => phraseText(part.map(segmentText), zone, clock))
     .join(" · ");
 }

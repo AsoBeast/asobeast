@@ -1,4 +1,5 @@
 import {
+  type ClockFormat,
   CURRENCY_PATTERN,
   formatRankPosition,
   type PlanLimit,
@@ -259,9 +260,15 @@ export function formatMonth(value: string): string {
   return formatInstant(value, monthFormatter);
 }
 
-function formatClock(instant: Date): string {
+export const TWELVE_HOUR: ClockFormat = "12h";
+export const TWENTY_FOUR_HOUR: ClockFormat = "24h";
+
+function formatClock(instant: Date, clock: ClockFormat): string {
   const hours = instant.getUTCHours();
   const minutes = String(instant.getUTCMinutes()).padStart(2, "0");
+  if (clock === TWENTY_FOUR_HOUR) {
+    return `${String(hours).padStart(2, "0")}:${minutes}`;
+  }
   return `${hours % 12 || 12}:${minutes} ${hours < 12 ? "AM" : "PM"}`;
 }
 
@@ -312,12 +319,16 @@ function offsetLabel(minutes: number): string {
   return `UTC${minutes < 0 ? "-" : "+"}${hours}${rest ? `:${String(rest).padStart(2, "0")}` : ""}`;
 }
 
-export function formatMoment(value: string, zone: string): string {
+export function formatMoment(
+  value: string,
+  zone: string,
+  clock: ClockFormat,
+): string {
   return formatMomentWith(
     value,
     zone,
     (wall, offset) =>
-      `${dateFormatter.format(wall)}, ${formatClock(wall)} ${offsetLabel(offset)}`,
+      `${dateFormatter.format(wall)}, ${formatClock(wall, clock)} ${offsetLabel(offset)}`,
   );
 }
 
@@ -334,8 +345,12 @@ export function formatMomentDayMonth(value: string, zone: string): string {
   );
 }
 
-export function formatMomentClock(value: string, zone: string): string {
-  return formatMomentWith(value, zone, formatClock);
+export function formatMomentClock(
+  value: string,
+  zone: string,
+  clock: ClockFormat,
+): string {
+  return formatMomentWith(value, zone, (wall) => formatClock(wall, clock));
 }
 
 export function momentDay(value: string | number, zone: string): string {
@@ -347,8 +362,8 @@ export function momentDay(value: string | number, zone: string): string {
   );
 }
 
-export function formatUtcDateTime(value: string): string {
-  return formatMoment(value, "UTC");
+export function formatUtcDateTime(value: string, clock: ClockFormat): string {
+  return formatMoment(value, "UTC", clock);
 }
 
 export function formatUtcMomentDate(value: string | null): string {
@@ -356,7 +371,11 @@ export function formatUtcMomentDate(value: string | null): string {
 }
 
 export function formatUtcClock(value: string): string {
-  return formatMomentWith(value, "UTC", (wall) => `${formatClock(wall)} UTC`);
+  return formatMomentWith(
+    value,
+    "UTC",
+    (wall) => `${formatClock(wall, TWELVE_HOUR)} UTC`,
+  );
 }
 
 export function formatRelativeTime(value: string, now: number): string {
