@@ -1,13 +1,13 @@
 ---
 title: MCP tool reference
 sidebarTitle: Tools
-description: "47 read only tools covering apps, keywords, keyword inspections, competitors, top charts, annotations, rankings, SERPs, audits, reviews, analytics and the Action Center, plus 8 opt in tools that change keywords, competitors, actions and annotations or queue a keyword inspection."
+description: "49 read only tools covering apps, keywords, keyword inspections, competitors, top charts, annotations, rankings, SERPs, audits, reviews, analytics and the Action Center, plus 8 opt in tools that change keywords, competitors, actions and annotations or queue a keyword inspection."
 icon: wrench
 keywords: ["MCP tools","list_apps","ranking_history","serp_movers","app_audit","actions_summary","track_keywords","set_action_status","read only","write tools"]
 mode: wide
 ---
 
-This page is generated from the tool catalog both transports share, so it cannot drift. 47 tools read and nothing else: each is a `GET` annotated `readOnlyHint: true`. 8 more tools change things and are listed only to a token with the write scope. Almost all of them take an `appId`, which you get from `list_apps`.
+This page is generated from the tool catalog both transports share, so it cannot drift. 49 tools read and nothing else: each is a `GET` annotated `readOnlyHint: true`. 8 more tools change things and are listed only to a token with the write scope. Almost all of them take an `appId`, which you get from `list_apps`.
 
 ## Apps
 
@@ -59,6 +59,7 @@ An inspection researches one phrase in one storefront whether or not any app tra
 | `competitor_analysis` | Competitor analysis | Positioning against the competitors of one app: a metadata comparison (title and subtitle with their character counts), the three keyword gap lists (theyRankYouDont, youRankTheyDont and outranked), four lists of where competitors beat you or you lead (keywordGaps, winnable, threats and lead, each row with volume, difficulty, opportunity, both positions, the market, the day of the last check and, for a threat, whether the competitor is closing in or overtook you), a coverage block naming how many competitors could be compared in each market, and a position map of visibility and rating per app | `appId` (required) |
 | `competitor_suggestions` | Suggest competitors | Apps worth tracking as competitors of one app: the untracked apps that recur in its own keyword results over the last 30 days, with how often and how high they rank, then the apps the store lists as similar, minus the app and its tracked competitors, at most ten, each with its source (serp or similar) | `appId` (required) |
 | `shelf_presence` | Pages that recommend your app | The competitors' App Store pages whose You Might Also Like list shows an app | `appId` (required) |
+| `competitors_since_yesterday` | What competitors did since yesterday | What each competitor of an app did yesterday or today UTC: versions shipped, a day of far more ratings than usual, keywords where it entered or left the top 10, keywords where it passed the app, and a delisting | `appId` (required) |
 
 Competitors belong to one primary app, so pass the primary app's id. `keyword_comparison`, listed under Keywords, puts the positions of the app and each competitor side by side, and `onlyGaps` narrows it to the keywords where a competitor leads. `keyword_breakdown`, also under Keywords, explains one keyword app by app. `shelf_presence` reports which of those competitors' App Store home pages the store lists the app on in their You Might Also Like list; each page is read once a day, so the counts cover the competitors you track and never the whole store, and a place in the list is a guide, not a ranking.
 
@@ -103,6 +104,14 @@ Annotations are named event markers the team pins to one UTC day each; the web a
 `from` and `to` are inclusive UTC date strings in `YYYY-MM-DD` form. `compare_rankings` reads two single days, each the newest check on or before it. Omit `keywordIds` on `ranking_history` to get every tracked keyword, and omit `date` on `serp_snapshot` to get the most recent one. Omit `country` on `metadata_audit` and `changes_timeline` for the home storefront. `category_ranks` is the home storefront only and defaults to the last 90 days. `alert_events` lists what the daily run detected, newest first, with or without an alert subscription, and pages with `nextCursor`.
 
 On the App Store, `metadata_audit` returns an optional `screenshotText` summary for the listing of the `country` you pass and, per keyword, which screenshot positions of the listing that judged it contain it. `changes_timeline` events may carry a `detail` object for screenshot and caption changes of the market you pass. Both are optional and absent when there is nothing to report. See [Read screenshot captions](/guides/screenshot-captions).
+
+## Market signals
+
+| Tool | Title | Returns | Parameters |
+| --- | --- | --- | --- |
+| `peer_comparison` | Peer comparison | Compares, in one market, the share of an app's tracked keywords whose top 10 holds the app with the same share for the apps that sit most often in those top 10s | `appId` (required), `from`, `to`, `country` |
+
+`peer_comparison` reads one market at a time, the app's home storefront unless you pass `country`. Its lines are percentages of the app's own tracked keywords, so compare `own` with `pool` rather than with another app's figures. A competitor id is refused; ask with its primary app. See [How do you compare with your peers?](/concepts/visibility#how-do-you-compare-with-your-peers).
 
 ## Actions
 

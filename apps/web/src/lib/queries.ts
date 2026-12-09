@@ -88,6 +88,7 @@ import {
   getCompetitorSuggestions,
   getCompetitors,
   getShelfPresence,
+  getCompetitorsSinceYesterday,
   getFirstRun,
   getAppRunStatus,
   getHealth,
@@ -109,6 +110,7 @@ import {
   getPortfolio,
   getPortfolioHistory,
   getPortfolioInsights,
+  getPeerComparison,
   getRankDistributionHistory,
   getRankings,
   getRankingsComparison,
@@ -238,11 +240,15 @@ export const appKeys = {
       params,
       ...marketKey(country),
     ] as const,
+  peerComparison: (id: string, params: RangeParams, country: string) =>
+    [...appKeys.detail(id), "peer-comparison", params, country] as const,
   rankingsCompareRoot: (id: string) =>
     [...appKeys.rankingsRoot(id), "compare"] as const,
   rankingsCompare: (id: string, days: RangeParams, country?: string) =>
     [...appKeys.rankingsCompareRoot(id), days, ...marketKey(country)] as const,
   competitors: (id: string) => [...appKeys.detail(id), "competitors"] as const,
+  competitorsSinceYesterday: (id: string) =>
+    [...appKeys.competitors(id), "since-yesterday"] as const,
   shelfPresence: (id: string) =>
     [...appKeys.detail(id), "shelf-presence"] as const,
   discoveryRoot: (id: string) => [...appKeys.detail(id), "discovery"] as const,
@@ -1077,10 +1083,26 @@ export const rankDistributionHistoryOptions = (
     queryFn: () => getRankDistributionHistory(id, params, country),
   });
 
+export const peerComparisonOptions = (
+  id: string,
+  params: RangeParams,
+  country: string,
+) =>
+  queryOptions({
+    queryKey: appKeys.peerComparison(id, params, country),
+    queryFn: () => getPeerComparison(id, params, country),
+  });
+
 export const competitorsOptions = (id: string) =>
   queryOptions({
     queryKey: appKeys.competitors(id),
     queryFn: () => getCompetitors(id),
+  });
+
+export const competitorsSinceYesterdayOptions = (id: string) =>
+  queryOptions({
+    queryKey: appKeys.competitorsSinceYesterday(id),
+    queryFn: () => getCompetitorsSinceYesterday(id),
   });
 
 export const shelfPresenceOptions = (id: string) =>

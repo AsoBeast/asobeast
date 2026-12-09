@@ -87,6 +87,8 @@ const LIVE_VERSION_PAGE = {
   links: {},
 };
 
+const SUBMITTED_NOMINATIONS = /\/v1\/nominations\?filter\[state\]=SUBMITTED&/;
+
 const SUBMITTED_NOMINATION_PAGE = {
   data: [
     {
@@ -957,7 +959,7 @@ describe('Store report sync (e2e)', () => {
           links: {},
         }),
       )
-      .on('GET', /\/v1\/nominations\?/, answer(SUBMITTED_NOMINATION_PAGE));
+      .on('GET', SUBMITTED_NOMINATIONS, answer(SUBMITTED_NOMINATION_PAGE));
 
     const syncing = run();
     for (let attempt = 0; attempt < WAIT_ATTEMPTS; attempt += 1) {
@@ -1024,7 +1026,7 @@ describe('Store report sync (e2e)', () => {
   it('stores the event calendar beside the nominations', async () => {
     scriptApple();
     harness.asc
-      .on('GET', /\/v1\/nominations\?/, answer(SUBMITTED_NOMINATION_PAGE))
+      .on('GET', SUBMITTED_NOMINATIONS, answer(SUBMITTED_NOMINATION_PAGE))
       .on('GET', /\/appEvents\?/, answer(approvedEventPage(5, 12)));
 
     await expect(run()).resolves.toMatchObject({ nominations: 1, events: 1 });
@@ -1062,7 +1064,7 @@ describe('Store report sync (e2e)', () => {
     scriptApple();
     harness.asc
       .on('GET', /\/appStoreVersions\?/, answer(LIVE_VERSION_PAGE))
-      .on('GET', /\/v1\/nominations\?/, answer(SUBMITTED_NOMINATION_PAGE))
+      .on('GET', SUBMITTED_NOMINATIONS, answer(SUBMITTED_NOMINATION_PAGE))
       .on('GET', /\/appEvents\?/, refusal(429, 'RATE_LIMIT_EXCEEDED'));
 
     await expect(run()).resolves.toMatchObject({ rateLimited: true });
@@ -1128,7 +1130,7 @@ describe('Store report sync (e2e)', () => {
       scriptApple();
       harness.asc
         .on('GET', /\/appStoreVersions\?/, answer(LIVE_VERSION_PAGE))
-        .on('GET', /\/v1\/nominations\?/, answer(SUBMITTED_NOMINATION_PAGE))
+        .on('GET', SUBMITTED_NOMINATIONS, answer(SUBMITTED_NOMINATION_PAGE))
         .on('GET', /\/appEvents\?/, refusal(403, 'NOT_AUTHORIZED'));
 
       await expect(run()).resolves.toMatchObject({
@@ -1156,7 +1158,7 @@ describe('Store report sync (e2e)', () => {
       scriptApple();
       harness.asc
         .on('GET', /\/appStoreVersions\?/, refusal(403, 'FORBIDDEN_ERROR'))
-        .on('GET', /\/v1\/nominations\?/, answer(SUBMITTED_NOMINATION_PAGE));
+        .on('GET', SUBMITTED_NOMINATIONS, answer(SUBMITTED_NOMINATION_PAGE));
 
       await expect(run()).resolves.toMatchObject({
         nominations: 1,

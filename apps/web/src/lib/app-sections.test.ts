@@ -5,6 +5,7 @@ import {
   equivalentSection,
   isSectionActive,
   sectionHref,
+  sectionLink,
 } from "./app-sections";
 
 describe("appRouteFrom", () => {
@@ -31,6 +32,22 @@ describe("sectionHref", () => {
   it("keeps the overview at the app root", () => {
     expect(sectionHref("app-1", "")).toBe("/apps/app-1");
     expect(sectionHref("app-1", "rankings")).toBe("/apps/app-1/rankings");
+  });
+});
+
+describe("sectionLink", () => {
+  it("links a section with its query", () => {
+    expect(
+      sectionLink("app-1", "competitors", { country: "us", keyword: "kw-1" }),
+    ).toBe("/apps/app-1/competitors?country=us&keyword=kw-1");
+  });
+
+  it("links the overview without a query", () => {
+    expect(sectionLink("app-1", "")).toBe("/apps/app-1");
+  });
+
+  it("answers null without an app", () => {
+    expect(sectionLink(null, "competitors", { country: "us" })).toBeNull();
   });
 });
 

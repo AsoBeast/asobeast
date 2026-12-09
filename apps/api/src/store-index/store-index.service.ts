@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, Store } from '@prisma/client';
 import { addDays, toDateKey } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
+import { loadTopTens } from '../rankings/top-ten';
 import {
   SearchSourceEpochRow,
   SearchSourceEpochs,
@@ -14,7 +15,7 @@ import {
   daySource,
 } from './store-index-calendar';
 import { indexDay, KeywordPair } from './store-index-day';
-import { loadTopTens, pairsByDay } from './store-index-lists';
+import { pairsByDay } from './store-index-lists';
 import { BASELINE_DAYS, STORE_INDEX_METHOD } from './store-index-method';
 
 export const KEYWORD_CHUNK = 100;

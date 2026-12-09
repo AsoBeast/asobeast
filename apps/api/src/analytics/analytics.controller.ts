@@ -2,14 +2,17 @@ import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   AppSummary,
+  PeerComparison,
   RankDistributionHistory,
   RankingsComparison,
   RatingsHistory,
   VisibilityHistory,
 } from '@asobeast/shared';
 import { AnalyticsService } from './analytics.service';
+import { PeerComparisonService } from './peer-comparison.service';
 import { RankingsComparisonService } from './rankings-comparison.service';
 import { MarketHistoryQueryDto } from './dto/market-history-query.dto';
+import { PeerComparisonQueryDto } from './dto/peer-comparison-query.dto';
 import { RankingsCompareQueryDto } from './dto/rankings-compare-query.dto';
 import { KeywordMarketQueryDto } from './dto/keyword-market-query.dto';
 import { VisibilityCompareQueryDto } from './dto/visibility-compare-query.dto';
@@ -21,6 +24,7 @@ export class AnalyticsController {
   constructor(
     private readonly analytics: AnalyticsService,
     private readonly comparison: RankingsComparisonService,
+    private readonly peers: PeerComparisonService,
   ) {}
 
   @Get(':id/summary')
@@ -69,6 +73,19 @@ export class AnalyticsController {
     @Query() query: RankingsCompareQueryDto,
   ): Promise<RankingsComparison> {
     return this.comparison.compare(id, query);
+  }
+
+  @Get(':id/peer-comparison')
+  @ApiOperation({
+    summary: "Compare an app's top 10 share with the apps sharing its results",
+    description:
+      "The share is the percentage of the live keywords whose newest top 10 holds the app: live counts the app's tracked keywords in one market, active or paused, with a list from the app's own check on that day or the three days before. Each line ends on the last day up to to (today by default) on which the app's check ran and is chained back from its share, so a day moves it only when a keyword checked that day and within the three days before gains or loses a top 10 place; adding or pausing keywords never moves it. Peers are every tracked competitor plus up to 10 apps that sit most often in those top 10s on at least 5 of the keywords or 5 percent of them, whichever is more. Apps of the same developer are listed with sameDeveloper and left out of the pooled line, which needs at least 3 pooled peers and is null otherwise. When the app fell by a point or more and there is a pooled line, fellLikeYou counts the pooled peers that fell at least half as far; otherwise it is null. searchChanges names the days whose steps may compare two ways the instance read this store's search: the day it changed and up to three days after. status is thin under 10 live keywords on the last counted day, or with live 0 when no day of the window has a check, and noKeywords when the market tracks none; both answer no days. country defaults to the home storefront, to to today (UTC) and from to 30 days before to. 400 for a competitor (ask for its primary app), a span over 90 days or from after to.",
+  })
+  comparePeers(
+    @Param('id') id: string,
+    @Query() query: PeerComparisonQueryDto,
+  ): Promise<PeerComparison> {
+    return this.peers.compare(id, query);
   }
 
   @Get(':id/ratings-history')

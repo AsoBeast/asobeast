@@ -20,12 +20,14 @@ export const failedRead = (read: RetryableRead): boolean =>
 export function InlineQueryError({
   message,
   read,
+  fallbackId,
 }: {
   message: string;
   read: RetryableRead;
+  fallbackId?: string;
 }) {
   const retrying = read.isFetching;
-  const retry = useRemovalFocusRecovery<HTMLButtonElement>();
+  const retry = useRemovalFocusRecovery<HTMLButtonElement>(fallbackId);
   return (
     <div className="flex flex-wrap items-center gap-3 text-body text-muted-foreground">
       <span role="alert">{message}</span>

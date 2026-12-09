@@ -71,6 +71,7 @@ describe('Remote MCP boundaries between workspaces', () => {
     ['market_keyword_fields', {}],
     ['market_suggestions', {}],
     ['shelf_presence', {}],
+    ['competitors_since_yesterday', {}],
   ])(
     'reads its own app and not another workspace app through %s',
     async (name, extra) => {

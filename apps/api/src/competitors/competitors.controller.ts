@@ -18,9 +18,11 @@ import {
   CompetitorAnalysis,
   CompetitorDiscovery,
   CompetitorItem,
+  CompetitorsSinceYesterday,
   CompetitorSuggestions,
   GAP_TOP,
   GAP_YOU_BELOW,
+  SERP_DEPTH,
   ShelfPresence,
   THREAT_WINDOW_DAYS,
   THREAT_WITHIN,
@@ -28,6 +30,12 @@ import {
 } from '@asobeast/shared';
 import { SpendsStoreCapacity } from '../auth/decorators/spends-store-capacity.decorator';
 import { OnDemandLimiter } from '../auth/on-demand.limiter';
+import { CompetitorMovesService } from './competitor-moves.service';
+import {
+  COMPETITOR_RATING_SPIKE_BASELINE_DAYS,
+  COMPETITOR_RATING_SPIKE_FACTOR,
+  COMPETITOR_RATING_SPIKE_MIN,
+} from './competitor-rating-spike';
 import { CompetitorShelfPresenceService } from './competitor-shelf-presence.service';
 import { CompetitorSuggestionsService } from './competitor-suggestions.service';
 import { CompetitorsService } from './competitors.service';
@@ -40,6 +48,19 @@ const ANALYSIS_DESCRIPTION = `Metadata of the app and each competitor, the three
 
 const SHELF_PRESENCE_DESCRIPTION = `Which of the app's tracked competitors list it in the You Might Also Like list of their App Store page. onPages is how many of those pages list the app and pagesRead how many were read at their latest capture, so the answer reads as on N of your competitors' pages and never as the whole store. Each page carries the place the app holds on that page on capturedOn, the day of the page's newest read, which is a guide and not a ranking, with firstSeenOn and lastSeenOn the first and last day the page listed it. A page whose latest capture did not read it has a null capturedOn. Delisted and Google Play competitors are left out, and a Google Play app is refused. Stored data only; no store request.`;
 
+const SINCE_YESTERDAY_DESCRIPTION = [
+  'What each tracked competitor of the app did yesterday or today UTC, from stored data only; no store request.',
+  '',
+  'Kinds:',
+  '- delisted: the competitor left the store, and nothing else is reported for it.',
+  '- version: the newest home version change.',
+  `- ratingSpike: a day that gained at least ${COMPETITOR_RATING_SPIKE_MIN} ratings, ${COMPETITOR_RATING_SPIKE_FACTOR} times the median daily gain of the ${COMPETITOR_RATING_SPIKE_BASELINE_DAYS} days before and more than any of them; usual is that median and may be 0.`,
+  `- overtook: the competitor passed the app on an active tracked keyword where the app ranked within the top ${GAP_TOP}.`,
+  `- enteredTopTen and leftTopTen: the competitor entered or left the top ${SERP_DEPTH} on an active tracked keyword; an entry needs the two checks before it outside, unless it was checked only once before, and an exit needs two checks outside.`,
+  '',
+  "One rank move per competitor and keyword. A null position is not found within depth, and a resultCount of 0 means the store listed no apps. Moves are ordered by kind, then newest first, then by the competitor's order (oldest added first), then by keyword text and country. kind may gain values in later versions; skip one you do not know. A competitor's own id answers no moves.",
+].join('\n');
+
 @ApiTags('competitors')
 @Controller('apps/:id/competitors')
 export class CompetitorsController {
@@ -47,6 +68,7 @@ export class CompetitorsController {
     private readonly competitors: CompetitorsService,
     private readonly suggestions: CompetitorSuggestionsService,
     private readonly shelves: CompetitorShelfPresenceService,
+    private readonly moves: CompetitorMovesService,
     private readonly limiter: OnDemandLimiter,
   ) {}
 
@@ -66,6 +88,15 @@ export class CompetitorsController {
   })
   shelfPresence(@Param('id') id: string): Promise<ShelfPresence> {
     return this.shelves.shelfPresence(id);
+  }
+
+  @Get('since-yesterday')
+  @ApiOperation({
+    summary: 'What competitors did since yesterday',
+    description: SINCE_YESTERDAY_DESCRIPTION,
+  })
+  sinceYesterday(@Param('id') id: string): Promise<CompetitorsSinceYesterday> {
+    return this.moves.sinceYesterday(id);
   }
 
   @Get('discovery')
