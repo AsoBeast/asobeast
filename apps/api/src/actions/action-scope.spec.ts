@@ -92,6 +92,15 @@ describe('cannotJudge', () => {
     expect(cannotJudge(contextOf(), { ...de, country: 'us' })).toBe(false);
   });
 
+  it('judges a listing action of a deleted keyword in a market no longer read', () => {
+    expect(
+      cannotJudge(
+        contextOf(),
+        subject('keyword.add_uncovered', { country: 'de' }),
+      ),
+    ).toBe(false);
+  });
+
   it('judges a defend action of a market without a listing entry', () => {
     expect(
       cannotJudge(

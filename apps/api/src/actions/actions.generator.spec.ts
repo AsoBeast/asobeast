@@ -2221,6 +2221,14 @@ describe('ActionsGenerator', () => {
       ]);
     });
 
+    it('resolves an action of a deleted keyword in a market no longer read', async () => {
+      const { result } = await run(judged(), 'keyword.add_uncovered', {
+        country: 'de',
+      });
+
+      expect(result.resolved).toBe(1);
+    });
+
     it('never confirms a done action of a deleted keyword', async () => {
       const { prisma, result } = await run(judged(), 'keyword.defend', {
         status: 'DONE',

@@ -52,6 +52,13 @@ const unauditedMarket = (app: ActionContextApp, subject: ScopedSubject) =>
   MARKET_LISTING_RULES.has(subject.rule) &&
   !appListings(app).some((listing) => listing.country === subject.country);
 
+const keywordGone = (app: ActionContextApp, subject: ScopedSubject) =>
+  judgesKeyword(subject.rule) &&
+  subject.keywordId !== null &&
+  !app.trackedKeywords.some(
+    (keyword) => keyword.keywordId === subject.keywordId,
+  );
+
 export function cannotJudge(
   context: ActionContext,
   subject: ScopedSubject,
@@ -61,16 +68,9 @@ export function cannotJudge(
     app !== undefined &&
     (listingLost(app, subject.rule, subject.country) ||
       pausedKeyword(app, subject) ||
-      unauditedMarket(app, subject))
+      (unauditedMarket(app, subject) && !keywordGone(app, subject)))
   );
 }
-
-const keywordGone = (app: ActionContextApp, subject: ScopedSubject) =>
-  judgesKeyword(subject.rule) &&
-  subject.keywordId !== null &&
-  !app.trackedKeywords.some(
-    (keyword) => keyword.keywordId === subject.keywordId,
-  );
 
 const competitorGone = (app: ActionContextApp, subject: ScopedSubject) => {
   const competitorAppId = subject.facts?.competitorAppId ?? null;
