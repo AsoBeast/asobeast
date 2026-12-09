@@ -74,8 +74,8 @@ export function TimeCard() {
 
   const save = useMutation({
     mutationFn: updateTimePreference,
-    onSuccess: (user) => {
-      seedAuthUser(queryClient, user);
+    onSuccess: async (user) => {
+      await seedAuthUser(queryClient, user);
       toast.success("Saved");
     },
     onError: (error) => toast.error(apiErrorMessage(error, SAVE_FAILED)),

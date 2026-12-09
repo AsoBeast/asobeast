@@ -544,7 +544,11 @@ export const apiTokensOptions = queryOptions({
   queryFn: getApiTokens,
 });
 
-export function seedAuthUser(client: QueryClient, user: AuthUser): void {
+export async function seedAuthUser(
+  client: QueryClient,
+  user: AuthUser,
+): Promise<void> {
+  await client.cancelQueries({ queryKey: authMeKey });
   client.setQueryData(authMeKey, user);
 }
 
