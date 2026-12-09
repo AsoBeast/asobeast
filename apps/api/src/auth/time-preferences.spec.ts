@@ -45,6 +45,18 @@ describe('preferenceChanges', () => {
     });
   });
 
+  it.each([
+    ['europe/warsaw', 'Europe/Warsaw'],
+    ['AMERICA/NEW_YORK', 'America/New_York'],
+    ['Europe/Warsaw', 'Europe/Warsaw'],
+    ['Asia/Calcutta', 'Asia/Calcutta'],
+    ['America/Argentina/Buenos_Aires', 'America/Argentina/Buenos_Aires'],
+  ])('stores %s as %s, the zone in its own letter case', (sent, stored) => {
+    expect(preferenceChanges({ timeZone: sent })).toEqual({
+      timeZone: stored,
+    });
+  });
+
   it('leaves out a key that is present but undefined', () => {
     expect(preferenceChanges({ clockFormat: undefined })).toEqual({});
   });

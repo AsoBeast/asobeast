@@ -14,11 +14,20 @@ export function storedClockFormat(value: string | null): ClockFormat | null {
   return isClockFormat(value) ? value : null;
 }
 
+function inItsOwnCase(zone: string): string {
+  const resolved = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone,
+  }).resolvedOptions().timeZone;
+  return resolved.toLowerCase() === zone.toLowerCase() ? resolved : zone;
+}
+
 export function preferenceChanges(
   request: UpdatePreferencesRequest,
 ): Prisma.UserUpdateInput {
   return {
-    ...(request.timeZone === undefined ? {} : { timeZone: request.timeZone }),
+    ...(request.timeZone === undefined
+      ? {}
+      : { timeZone: request.timeZone && inItsOwnCase(request.timeZone) }),
     ...(request.clockFormat === undefined
       ? {}
       : { clockFormat: request.clockFormat }),
