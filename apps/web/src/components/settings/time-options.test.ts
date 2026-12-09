@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { TIME_ZONES } from "@asobeast/shared";
 import {
   clockFromSelectValue,
@@ -69,25 +69,10 @@ describe("zoneOptions", () => {
 
   describe("in a browser that cannot read a listed zone", () => {
     const UNREAD = "America/Coyhaique";
-    const EngineFormat = Intl.DateTimeFormat;
-
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
-    const withoutUnread = () =>
-      vi
-        .spyOn(Intl, "DateTimeFormat")
-        .mockImplementation(function (locales, options) {
-          if (options?.timeZone === UNREAD) {
-            throw new RangeError(`Invalid time zone specified: ${UNREAD}`);
-          }
-          return new EngineFormat(locales, options);
-        });
+    const readsAllBut = (zone: string) => zone !== UNREAD;
 
     it("leaves the zone out and keeps every zone it reads", () => {
-      withoutUnread();
-      const listed = zoneOptions(null, "UTC", JULY)
+      const listed = zoneOptions(null, "UTC", JULY, readsAllBut)
         .slice(2)
         .map(({ value }) => value);
 
@@ -96,8 +81,7 @@ describe("zoneOptions", () => {
     });
 
     it("keeps the zone once, right after UTC, when it is the choice", () => {
-      withoutUnread();
-      const options = zoneOptions(UNREAD, "UTC", JULY);
+      const options = zoneOptions(UNREAD, "UTC", JULY, readsAllBut);
 
       expect(options[2]?.value).toBe(UNREAD);
       expect(options.filter(({ value }) => value === UNREAD)).toHaveLength(1);

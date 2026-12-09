@@ -1,10 +1,6 @@
-import {
-  isClockFormat,
-  isValidTimeZone,
-  TIME_ZONES,
-  type ClockFormat,
-} from "@asobeast/shared";
+import { isClockFormat, TIME_ZONES, type ClockFormat } from "@asobeast/shared";
 import { formatZoneOffset, TWELVE_HOUR, TWENTY_FOUR_HOUR } from "@/lib/format";
+import { readableZone } from "@/lib/time-preference";
 
 export interface ZoneOption {
   value: string | null;
@@ -38,8 +34,9 @@ export function zoneOptions(
   stored: string | null,
   browser: string,
   at: Date,
+  readable: (zone: string) => boolean = readableZone,
 ): ZoneOption[] {
-  const listed = TIME_ZONES.filter(isValidTimeZone);
+  const listed = TIME_ZONES.filter(readable);
   const unlisted =
     stored !== null && stored !== UTC && !listed.includes(stored)
       ? [stored]

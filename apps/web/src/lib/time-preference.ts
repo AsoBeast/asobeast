@@ -26,10 +26,10 @@ export function timePreferenceOf(
   };
 }
 
-const ZONE_CHECK_LIMIT = 64;
+const ZONE_CHECK_LIMIT = 512;
 const zoneChecks = new Map<string, boolean>();
 
-const readableZone = (zone: string): boolean =>
+export const readableZone = (zone: string): boolean =>
   cachedIn(zoneChecks, zone, ZONE_CHECK_LIMIT, () => isValidTimeZone(zone));
 
 export function effectiveZone(
