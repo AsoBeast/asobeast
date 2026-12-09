@@ -66,7 +66,7 @@ export function updateTimePreference(
 ): Promise<AuthUser> {
   return apiFetch<AuthUser>("/auth/me/preferences", {
     method: "PATCH",
-    body: JSON.stringify(body satisfies UpdatePreferencesRequest),
+    body: JSON.stringify(body),
   });
 }
 
