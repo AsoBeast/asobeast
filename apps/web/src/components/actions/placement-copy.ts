@@ -1,5 +1,5 @@
 import {
-  freeWordsOf,
+  contentWordsOf,
   tokenize,
   type ActionPlacement,
   type KeywordHoldRule,
@@ -45,9 +45,8 @@ const quoted = (text: string): string => `"${text}"`;
 const wordsOf = (text: string): string[] => tokenize(text);
 
 function alreadyListed(keyword: string, words: readonly string[]): string {
-  const free = freeWordsOf(keyword);
-  const present = wordsOf(keyword).filter(
-    (word) => !words.includes(word) && !free.has(word),
+  const present = contentWordsOf(keyword).filter(
+    (word) => !words.includes(word),
   );
   if (present.length === 0) return "";
   const verb = present.length === 1 ? "is" : "are";
@@ -59,7 +58,7 @@ export function addsEveryWord(
   placement: ActionPlacement,
 ): boolean {
   const words = wordsOf(placement.words);
-  return wordsOf(keyword).every((word) => words.includes(word));
+  return contentWordsOf(keyword).every((word) => words.includes(word));
 }
 
 export function placementStep(

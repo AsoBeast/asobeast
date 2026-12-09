@@ -112,6 +112,18 @@ describe("addsEveryWord", () => {
       addsEveryWord("photo editor", placement({ words: "editor,photo" })),
     ).toBe(true);
   });
+
+  it("needs no word the App Store matches anyway", () => {
+    expect(
+      addsEveryWord(
+        "photo editor for you",
+        placement({ words: "photo editor" }),
+      ),
+    ).toBe(true);
+    expect(
+      addsEveryWord("kid's planner", placement({ words: "kid planner" })),
+    ).toBe(true);
+  });
 });
 
 describe("roomNote", () => {
