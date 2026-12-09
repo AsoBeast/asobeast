@@ -108,6 +108,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "The App Store shows its English (Australia) page in Australia and New Zealand when asked for English (U.K.), so the U.K. listing there held the Australian subtitle. It now takes the subtitle of your U.K. listing, read since the day before, and where there is none the subtitle stays unknown, so a keyword it could hold is not called uncovered. The Traditional Chinese listing in the United States now reads its own subtitle too.",
       },
       {
+        kind: "fixed",
+        title: "Steadier Action Center advice",
+        text: "Tracking new keywords no longer reads as a visibility drop, a keyword that ranked in its last few checks is never suggested for removal, and alerts name the country the action is about. When the store stops listing your app or a country, or a store outage leaves too few days to judge, actions wait as they are instead of closing and coming back. The draft preview on the metadata page now counts actions that are open but waiting.",
+      },
+      {
         kind: "improved",
         title: "Times in your own time zone",
         text: "Times across the app, such as when the next run starts, when a store last synced and when an alert happened, now read in your own time zone with the difference from UTC beside them. The alerts page groups alerts by your own day, and the dashboard labels each alert with it. Chart days, check days and change days stay in UTC, as the daily run counts them.",
