@@ -100,9 +100,9 @@ export function namedByLeaders(
     .some((leader) => rivals.includes(leader) && namesKeyword(leader, words));
   if (!named) return false;
   const carriers = rivals.filter((leader) => carriesKeyword(leader, words));
-  const family = carriers.some((leader) => holdsInDeveloper(leader, words));
+  const family = carriers.filter((leader) => holdsInDeveloper(leader, words));
   const others = new Set(
-    carriers.filter((leader) => !holdsInDeveloper(leader, words)).map(groupKey),
+    carriers.filter((leader) => !family.includes(leader)).map(groupKey),
   );
-  return others.size + Number(family) === 1;
+  return others.size + Number(family.length > 0) === 1;
 }

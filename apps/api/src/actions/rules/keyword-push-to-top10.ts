@@ -186,11 +186,12 @@ function withoutSiblings(
 ): DetectedAction[] {
   const siblings = accentSiblings(app.trackedKeywords);
   const candidateIds = new Set(
-    candidates.map((detection) => detection.keywordId),
+    candidates.flatMap(({ keywordId }) => (keywordId ? [keywordId] : [])),
   );
   return candidates.filter(
-    (detection) =>
-      !yieldsToRepresentative(siblings, detection.keywordId ?? '', (id) =>
+    ({ keywordId }) =>
+      !keywordId ||
+      !yieldsToRepresentative(siblings, keywordId, (id) =>
         candidateIds.has(id),
       ),
   );
