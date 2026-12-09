@@ -142,6 +142,16 @@ describe('searchChangeDays', () => {
     expect(searchChangeDays([OLD], window, 3)).toEqual([]);
   });
 
+  it('names no day for a first epoch that starts inside the window', () => {
+    expect(
+      searchChangeDays(
+        [epoch('google_play:2:direct', '2026-12-01T10:00:00.000Z')],
+        window,
+        3,
+      ),
+    ).toEqual([]);
+  });
+
   it('names every day whose step may pair a list from before a later epoch', () => {
     expect(
       keys(searchChangeDays(later('2026-12-01T10:00:00.000Z'), window, 3)),
