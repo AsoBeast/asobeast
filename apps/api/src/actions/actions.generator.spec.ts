@@ -2125,6 +2125,39 @@ describe('ActionsGenerator', () => {
       },
     );
 
+    it('never confirms a done row whose reopen the cap held back', async () => {
+      const fresh = ranked('kw_new', 1);
+      const returning = ranked('kw_old', 0.2);
+      const fingerprint = await fingerprintFor(returning);
+      useDetectors([
+        { rule: 'keyword.add_uncovered', detect: () => [fresh, returning] },
+      ]);
+
+      const { prisma, result } = await run(
+        storedRow(fingerprint, {
+          status: 'DONE',
+          closedAt: daysBeforeNow(20),
+          lastSeenAt: MISSED_YESTERDAY,
+          missedSince: MISSED_YESTERDAY,
+        }),
+        1,
+      );
+
+      expect(result).toMatchObject({
+        opened: 1,
+        verified: 0,
+        reopened: 0,
+        suppressedByCap: 1,
+      });
+      expect(
+        prisma.updated.filter(({ where }) => where.id === 'act_1'),
+      ).toEqual([
+        expect.objectContaining({
+          data: { lastSeenAt: NOW, missedSince: null },
+        }),
+      ]);
+    });
+
     it('leaves a damped touch out of the cap', async () => {
       const fresh = ranked('kw_new', 0.2);
       const returning = ranked('kw_old', 1);

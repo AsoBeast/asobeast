@@ -154,15 +154,15 @@ export function lifecycleWrite(
       },
     };
   }
-  if (outcome.kind === 'touch') {
-    return {
-      counter: 'touched',
-      write: (tx) =>
-        updateIfUnchanged(tx, row, { lastSeenAt: now, ...clearMissed(row) }),
-    };
-  }
+  if (outcome.kind === 'touch') return touchWrite(row, now);
   return null;
 }
+
+export const touchWrite = (row: ExistingRow, now: Date): PlannedWrite => ({
+  counter: 'touched',
+  write: (tx) =>
+    updateIfUnchanged(tx, row, { lastSeenAt: now, ...clearMissed(row) }),
+});
 
 export const WAITING_STATUSES: ReadonlySet<ActionStatus> = new Set([
   'OPEN',

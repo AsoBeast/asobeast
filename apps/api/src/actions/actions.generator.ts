@@ -16,6 +16,7 @@ import {
   ActionWrite,
   ExistingRow,
   heldWrite,
+  touchWrite,
   wakeWrite,
   lifecycleWrite,
   missedWrite,
@@ -100,6 +101,21 @@ function heldSteps(
       row && detection.withheld ? heldWrite(row, detection, now) : null;
     return row && planned
       ? [{ ...planned, actionId: row.id, surfaced: null }]
+      : [];
+  });
+}
+
+function cappedSteps(
+  live: readonly ScoredDetection[],
+  kept: readonly ScoredDetection[],
+  existing: ReadonlyMap<string, ExistingRow>,
+  now: Date,
+): PlannedStep[] {
+  const passed = new Set(kept.map((detection) => detection.fingerprint));
+  return live.flatMap((detection) => {
+    const row = existing.get(detection.fingerprint);
+    return row && !passed.has(detection.fingerprint)
+      ? [{ ...touchWrite(row, now), actionId: row.id, surfaced: null }]
       : [];
   });
 }
@@ -308,11 +324,7 @@ export class ActionsGenerator {
     );
     result.suppressedByCap = suppressedByCap;
 
-    const detected = new Set(
-      [...kept, ...scored.filter((detection) => detection.withheld)].map(
-        (detection) => detection.fingerprint,
-      ),
-    );
+    const detected = new Set(scored.map((detection) => detection.fingerprint));
     const steps: PlannedStep[] = [];
 
     for (const detection of kept) {
@@ -322,6 +334,7 @@ export class ActionsGenerator {
     }
 
     steps.push(...heldSteps(scored, existing, now));
+    steps.push(...cappedSteps(live, kept, existing, now));
 
     const loaded = new Set(context.apps.map((app) => app.id));
     for (const row of existing.values()) {
