@@ -25,7 +25,7 @@ const RANGE_CARDS = [
   },
   {
     path: `${OVERVIEW}?visView=top10&top10=peers`,
-    label: "Top 10 share against peers · US",
+    label: "Top 10 share against peers · US, home market",
     chart: "Top 10 share against peers over time",
     param: "range",
     endpoint: /\/apps\/app-1\/peer-comparison\?/,

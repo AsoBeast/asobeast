@@ -225,7 +225,9 @@ test("reads the home market when every market is shown", async ({ page }) => {
 
   expect(new URL((await request).url()).searchParams.get("country")).toBe("us");
   await expect(
-    page.getByRole("heading", { name: "Top 10 share against peers · US" }),
+    page.getByRole("heading", {
+      name: "Top 10 share against peers · US, home market",
+    }),
   ).toBeVisible();
 });
 

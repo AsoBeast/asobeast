@@ -59,6 +59,17 @@ const PEER_CHART: ChartView = {
   Chart: PeerComparisonChart,
 };
 
+function chartScope(
+  scoped: boolean,
+  market: string | undefined,
+  home: boolean,
+): string {
+  if (!scoped || !market) return "";
+  return home
+    ? ` · ${market.toUpperCase()}, home market`
+    : ` · ${market.toUpperCase()}`;
+}
+
 export function OverviewChart({
   id,
   view,
@@ -77,8 +88,8 @@ export function OverviewChart({
     ? PEER_CHART
     : OVERVIEW_CHARTS[shownView];
   const title = overviewTitle(shownView, shownTop10View);
-  const market = peers ? (country ?? home) : country;
-  const scope = scoped && market ? ` · ${market.toUpperCase()}` : "";
+  const readsHome = peers && !country;
+  const scope = chartScope(scoped, readsHome ? home : country, readsHome);
   const pending =
     shownView !== view ||
     shownRange !== range ||
