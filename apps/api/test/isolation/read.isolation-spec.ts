@@ -3,6 +3,7 @@ import request from 'supertest';
 import type {
   AppSummary,
   CompetitorAnalysis,
+  CompetitorsSinceYesterday,
   PortfolioHistory,
   PortfolioSummary,
   SerpSnapshot,
@@ -114,6 +115,15 @@ const LISTS: ScopedRead[] = [
       (body as { pages: { appId: string }[] }).pages
         .map((page) => page.appId)
         .sort(),
+  },
+  {
+    name: 'GET /apps/:id/competitors/since-yesterday',
+    path: (workspace) =>
+      `/apps/${workspace.appleAppId}/competitors/since-yesterday`,
+    identity: (body) => {
+      const { appId, moves } = body as CompetitorsSinceYesterday;
+      return [appId, ...moves.map((move) => move.competitor.id).sort()];
+    },
   },
   {
     name: 'GET /apps/:id/reviews',
@@ -236,6 +246,11 @@ const BY_ID = [
     name: 'GET /apps/:id/competitors/analysis',
     path: (w: IsolationWorkspace) =>
       `/apps/${w.appleAppId}/competitors/analysis`,
+  },
+  {
+    name: 'GET /apps/:id/competitors/since-yesterday',
+    path: (w: IsolationWorkspace) =>
+      `/apps/${w.appleAppId}/competitors/since-yesterday`,
   },
   {
     name: 'GET /apps/:id/changes/impact',
@@ -453,6 +468,38 @@ describe('Read isolation', () => {
         where: { hostStoreAppId: '999999999' },
       });
       await fixture.db.app.delete({ where: { id: hostOnlyB.id } });
+    }
+  });
+
+  it("never answers a move of another workspace's competitor", async () => {
+    const onlyB = await fixture.db.changeEvent.create({
+      data: {
+        appId: fixture.b.competitorId,
+        field: 'version',
+        before: '1.0',
+        after: '9.9-only-b',
+      },
+    });
+    const movesOf = async (workspace: IsolationWorkspace) =>
+      (
+        await workspace.agent
+          .get(`/apps/${workspace.appleAppId}/competitors/since-yesterday`)
+          .expect(200)
+      ).body as CompetitorsSinceYesterday;
+
+    try {
+      const forA = await movesOf(fixture.a);
+      const forB = await movesOf(fixture.b);
+
+      expect(JSON.stringify(forA)).not.toContain('9.9-only-b');
+      expect(JSON.stringify(forA)).not.toContain(fixture.b.competitorId);
+      expect(
+        forB.moves.find(
+          (move) => move.competitor.id === fixture.b.competitorId,
+        ),
+      ).toMatchObject({ kind: 'version', to: '9.9-only-b' });
+    } finally {
+      await fixture.db.changeEvent.delete({ where: { id: onlyB.id } });
     }
   });
 

@@ -7487,6 +7487,38 @@
         ]
       }
     },
+    "/apps/{id}/competitors/since-yesterday": {
+      "get": {
+        "description": "What each tracked competitor of the app did yesterday or today UTC, from stored data only; no store request.\n\nKinds:\n- delisted: the competitor left the store, and nothing else is reported for it.\n- version: the newest home version change.\n- ratingSpike: a day that gained at least 20 ratings, 3 times the median daily gain of the 28 days before and more than any of them; usual is that median and may be 0.\n- overtook: the competitor passed the app on an active tracked keyword where the app ranked within the top 30.\n- enteredTopTen and leftTopTen: the competitor entered or left the top 10 on an active tracked keyword; an entry needs the two checks before it outside, unless it was checked only once before, and an exit needs two checks outside.\n\nOne rank move per competitor and keyword. A null position is not found within depth, and a resultCount of 0 means the store listed no apps. Moves are ordered by kind, then newest first, then by the competitor's order (oldest added first), then by keyword text and country. kind may gain values in later versions; skip one you do not know. A competitor's own id answers no moves.",
+        "operationId": "CompetitorsController_sinceYesterday",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What competitors did since yesterday",
+        "tags": [
+          "competitors"
+        ]
+      }
+    },
     "/apps/{id}/competitors/discovery": {
       "get": {
         "operationId": "CompetitorsController_discovery",

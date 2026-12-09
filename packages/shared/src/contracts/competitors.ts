@@ -95,3 +95,80 @@ export interface ShelfPresence {
   onPages: number;
   pages: ShelfPresencePage[];
 }
+
+export const COMPETITOR_MOVE_KINDS = [
+  'delisted',
+  'version',
+  'ratingSpike',
+  'overtook',
+  'enteredTopTen',
+  'leftTopTen',
+] as const;
+export type CompetitorMoveKind = (typeof COMPETITOR_MOVE_KINDS)[number];
+
+export interface CompetitorMoveApp {
+  id: string;
+  name: string | null;
+  iconUrl: string | null;
+}
+
+export interface CompetitorMoveKeyword {
+  id: string;
+  text: string;
+  country: string;
+}
+
+export interface CompetitorMoveCheck {
+  date: string;
+  position: number | null;
+  depth: number;
+  resultCount: number | null;
+}
+
+export interface CompetitorMoveBase {
+  date: string;
+  competitor: CompetitorMoveApp;
+}
+
+export interface CompetitorDelistedMove extends CompetitorMoveBase {
+  kind: 'delisted';
+}
+
+export interface CompetitorVersionMove extends CompetitorMoveBase {
+  kind: 'version';
+  from: string | null;
+  to: string;
+}
+
+export interface CompetitorRatingSpikeMove extends CompetitorMoveBase {
+  kind: 'ratingSpike';
+  added: number;
+  usual: number;
+}
+
+export interface CompetitorOvertakeMove extends CompetitorMoveBase {
+  kind: 'overtook';
+  keyword: CompetitorMoveKeyword;
+  you: CompetitorMoveCheck;
+  them: CompetitorMoveCheck;
+}
+
+export interface CompetitorTopTenMove extends CompetitorMoveBase {
+  kind: 'enteredTopTen' | 'leftTopTen';
+  keyword: CompetitorMoveKeyword;
+  from: CompetitorMoveCheck;
+  to: CompetitorMoveCheck;
+}
+
+export type CompetitorMove =
+  | CompetitorDelistedMove
+  | CompetitorVersionMove
+  | CompetitorRatingSpikeMove
+  | CompetitorOvertakeMove
+  | CompetitorTopTenMove;
+
+export interface CompetitorsSinceYesterday {
+  appId: string;
+  since: string;
+  moves: CompetitorMove[];
+}
