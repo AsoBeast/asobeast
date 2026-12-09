@@ -13,6 +13,7 @@ import type {
   ActionContextApp,
   ActionRankingDay,
 } from '../action-context';
+import { NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { withinWindow } from './window';
 import { VOLATILITY_DAMPED_CONFIDENCE, isVolatile } from './serp-volatility';
@@ -131,6 +132,48 @@ function positionPressure(yourPosition: number | null): number {
   );
 }
 
+type DefendMeasures = Pick<
+  KeywordDefendEvidence,
+  'observedDays' | 'entrants' | 'entrantsAtOrAbove' | 'volatility'
+>;
+
+function defendEvidence(
+  keyword: TrackedKeywordItem,
+  measured: DefendMeasures,
+  position: DefendPosition,
+): KeywordDefendEvidence {
+  return {
+    rule: 'keyword.defend',
+    yourPosition: position.latest,
+    previousPosition: position.previous,
+    windowDays: DEFEND_WINDOW_DAYS,
+    ...measured,
+    volume: keyword.volume,
+    ...(fitsOwnListing(keyword.keywordClass)
+      ? {}
+      : { competitorBrand: true as const }),
+  };
+}
+
+function heldDefend(
+  app: ActionContextApp,
+  keyword: TrackedKeywordItem,
+  measured: DefendMeasures,
+  position: DefendPosition,
+): DetectedAction {
+  return {
+    rule: 'keyword.defend',
+    appId: app.id,
+    store: app.store,
+    country: keyword.country,
+    keywordId: keyword.keywordId,
+    discriminator: null,
+    terms: NO_TERMS,
+    evidence: defendEvidence(keyword, measured, position),
+    withheld: true,
+  };
+}
+
 function detectForKeyword(
   app: ActionContextApp,
   keyword: TrackedKeywordItem,
@@ -143,8 +186,6 @@ function detectForKeyword(
     DEFEND_WINDOW_DAYS,
   );
   const observedDays = new Set(snapshots.map((day) => day.date)).size;
-  if (observedDays < DEFEND_MIN_OBSERVED_DAYS) return null;
-
   const position = positionsInWindow(
     withinWindow(
       app.rankingDaysByKeyword.get(keyword.keywordId) ?? [],
@@ -152,6 +193,15 @@ function detectForKeyword(
       DEFEND_WINDOW_DAYS,
     ),
   );
+  const volatility = app.volatilityByKeyword.get(keyword.keywordId) ?? null;
+  if (observedDays < DEFEND_MIN_OBSERVED_DAYS) {
+    return heldDefend(
+      app,
+      keyword,
+      { observedDays, entrants: [], entrantsAtOrAbove: 0, volatility },
+      position,
+    );
+  }
   if (!defensible(position)) return null;
 
   const keywordWords = new Set(contentWords(keyword.text));
@@ -168,26 +218,16 @@ function detectForKeyword(
   ).length;
   if (entrantsAtOrAbove === 0) return null;
 
-  const volatility = app.volatilityByKeyword.get(keyword.keywordId) ?? null;
   const damped = isVolatile(volatility);
   const confidence = damped
     ? Math.min(VOLATILITY_DAMPED_CONFIDENCE, observedDays / DEFEND_WINDOW_DAYS)
     : observedDays / DEFEND_WINDOW_DAYS;
 
-  const evidence: KeywordDefendEvidence = {
-    rule: 'keyword.defend',
-    yourPosition: position.latest,
-    previousPosition: position.previous,
-    windowDays: DEFEND_WINDOW_DAYS,
-    observedDays,
-    volatility,
-    entrants,
-    entrantsAtOrAbove,
-    volume: keyword.volume,
-    ...(fitsOwnListing(keyword.keywordClass)
-      ? {}
-      : { competitorBrand: true as const }),
-  };
+  const evidence = defendEvidence(
+    keyword,
+    { observedDays, entrants, entrantsAtOrAbove, volatility },
+    position,
+  );
 
   return {
     rule: 'keyword.defend',

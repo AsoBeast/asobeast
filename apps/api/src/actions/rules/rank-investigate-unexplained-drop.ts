@@ -3,15 +3,14 @@ import {
   RankInvestigateUnexplainedDropEvidence,
   TrackedKeywordItem,
 } from '@asobeast/shared';
-import type {
-  ActionContext,
-  ActionContextApp,
-  ActionVisibilityPoint,
-} from '../action-context';
-import { clampUnit } from '../action-impact';
+import type { ActionContext, ActionContextApp } from '../action-context';
+import { clampUnit, NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import {
-  mean,
+  comparableVisibility,
+  VisibilityComparison,
+} from './comparable-visibility';
+import {
   meanVolatility,
   REGRESSION_INDEXED_FIELDS,
   REGRESSION_MIN_DROPPED_KEYWORDS,
@@ -73,27 +72,59 @@ function droppedSince(
 }
 
 interface VisibilityShift {
-  before: number;
-  after: number;
+  comparison: VisibilityComparison | null;
   points: number;
 }
 
 function visibilityShift(
-  series: ActionVisibilityPoint[],
+  app: ActionContextApp,
+  country: string,
   now: Date,
 ): VisibilityShift | null {
   const baselineTo = dateDaysAgo(now, UNEXPLAINED_BASELINE_FROM_DAYS);
-  const points = withinWindow(series, now, UNEXPLAINED_WINDOW_DAYS).sort(
-    (left, right) => left.date.localeCompare(right.date),
-  );
+  const points = withinWindow(
+    app.visibilityByCountry.get(country) ?? [],
+    now,
+    UNEXPLAINED_WINDOW_DAYS,
+  ).sort((left, right) => left.date.localeCompare(right.date));
   const baseline = points.filter((point) => point.date <= baselineTo);
   if (baseline.length < UNEXPLAINED_MIN_BASELINE_POINTS) return null;
-  const before = mean(baseline.map((point) => point.visibility));
-  const after = mean(
-    points.slice(-UNEXPLAINED_RECENT_DAYS).map((point) => point.visibility),
+  const comparison = comparableVisibility(
+    app.keywordsByCountry.get(country) ?? [],
+    app.rankingDaysByKeyword,
+    baseline.map((point) => point.date),
+    points.slice(-UNEXPLAINED_RECENT_DAYS).map((point) => point.date),
   );
-  if (before === null || after === null) return null;
-  return { before, after, points: points.length };
+  return { comparison, points: points.length };
+}
+
+function heldUnexplained(
+  app: ActionContextApp,
+  country: string,
+  trackedKeywords: number,
+): DetectedAction {
+  return {
+    rule: 'rank.investigate_unexplained_drop',
+    appId: app.id,
+    store: app.store,
+    country,
+    keywordId: null,
+    discriminator: null,
+    terms: NO_TERMS,
+    evidence: {
+      rule: 'rank.investigate_unexplained_drop',
+      country,
+      visibilityBefore: 0,
+      visibilityAfter: 0,
+      visibilityDelta: 0,
+      windowDays: UNEXPLAINED_WINDOW_DAYS,
+      trackedKeywords,
+      droppedKeywords: [],
+      meanVolatility: null,
+      lastOwnChangeAt: null,
+    },
+    withheld: true,
+  };
 }
 
 function detectInCountry(
@@ -106,13 +137,12 @@ function detectInCountry(
     (keyword) => keyword.active,
   );
   if (active.length < UNEXPLAINED_MIN_KEYWORDS) return null;
-  const shift = visibilityShift(
-    app.visibilityByCountry.get(country) ?? [],
-    now,
-  );
+  const shift = visibilityShift(app, country, now);
   if (shift === null) return null;
+  const { comparison } = shift;
+  if (comparison === null) return heldUnexplained(app, country, active.length);
 
-  const delta = round1(shift.before - shift.after);
+  const delta = round1(comparison.before - comparison.after);
   const dropped = droppedSince(
     app,
     active,
@@ -126,7 +156,7 @@ function detectInCountry(
   ) {
     return null;
   }
-  if (shift.after >= shift.before - REGRESSION_RECOVERY_TOLERANCE) {
+  if (comparison.after >= comparison.before - REGRESSION_RECOVERY_TOLERANCE) {
     return null;
   }
 
@@ -146,8 +176,8 @@ function detectInCountry(
   const evidence: RankInvestigateUnexplainedDropEvidence = {
     rule: 'rank.investigate_unexplained_drop',
     country,
-    visibilityBefore: shift.before,
-    visibilityAfter: shift.after,
+    visibilityBefore: comparison.before,
+    visibilityAfter: comparison.after,
     visibilityDelta: delta,
     windowDays: UNEXPLAINED_WINDOW_DAYS,
     trackedKeywords: active.length,

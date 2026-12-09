@@ -670,6 +670,7 @@ export interface ActionOpenedPayload {
     impact: number;
     firstSeenAt: string;
     reopened: boolean;
+    country?: string;
   };
   keyword: { id: string; text: string } | null;
   evidence: ActionEvidence;

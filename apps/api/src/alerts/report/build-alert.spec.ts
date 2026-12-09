@@ -281,6 +281,17 @@ describe('buildAlert', () => {
     });
   });
 
+  it('names the keyword of an action in the market of the action', () => {
+    const report = buildAlert(
+      { ...actionOpened, action: { ...actionOpened.action, country: 'de' } },
+      null,
+    );
+
+    expect(factMap(report.facts)).toMatchObject({
+      Keyword: 'budget planner (DE)',
+    });
+  });
+
   it('lists the moves of the new rank events', () => {
     expect(factMap(buildAlert(milestone(), null).facts)).toEqual({
       Keyword: 'habit tracker (US)',

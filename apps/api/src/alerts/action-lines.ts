@@ -74,6 +74,9 @@ export function summarizeActionEvidence(evidence: ActionEvidence): string {
   return RULE_SUMMARY(evidence);
 }
 
+export const actionMarketOf = (payload: ActionOpenedPayload): string =>
+  payload.action.country ?? payload.app.country;
+
 export function actionScopeLine(payload: ActionOpenedPayload): string {
-  return `${payload.app.country.toUpperCase()} · ${storeName(payload.app.store)} · ${summarizeActionEvidence(payload.evidence)}`;
+  return `${actionMarketOf(payload).toUpperCase()} · ${storeName(payload.app.store)} · ${summarizeActionEvidence(payload.evidence)}`;
 }

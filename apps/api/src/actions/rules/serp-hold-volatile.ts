@@ -1,5 +1,10 @@
-import { ActionRule, SerpHoldVolatileEvidence } from '@asobeast/shared';
+import {
+  ActionRule,
+  SerpHoldVolatileEvidence,
+  TrackedKeywordItem,
+} from '@asobeast/shared';
 import type { ActionContext, ActionContextApp } from '../action-context';
+import { NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { detectKeywordDefend } from './keyword-defend';
 import { withinWindow } from './window';
@@ -69,7 +74,9 @@ function collectDamped(
   const damped = new Map<string, DampedKeyword>();
   for (const detect of DAMPABLE_DETECTORS) {
     for (const detection of detect(context, now)) {
-      if (detection.dampenedBy !== 'serp.hold_volatile') continue;
+      if (detection.withheld || detection.dampenedBy !== 'serp.hold_volatile') {
+        continue;
+      }
       const entry: DampedKeyword = {
         rules: [detection.rule],
         reach: detection.terms.reach,
@@ -90,54 +97,88 @@ function collectDamped(
   return damped;
 }
 
-function detectForApp(
+function observedDaysOf(
   app: ActionContextApp,
+  keywordId: string,
+  now: Date,
+): number {
+  return new Set(
+    withinWindow(
+      app.serpDaysByKeyword.get(keywordId) ?? [],
+      now,
+      VOLATILITY_WINDOW_DAYS,
+    ).map((day) => day.date),
+  ).size;
+}
+
+function holdDetection(
+  app: ActionContextApp,
+  keyword: TrackedKeywordItem,
+  evidence: SerpHoldVolatileEvidence,
+): DetectedAction {
+  return {
+    rule: 'serp.hold_volatile',
+    appId: app.id,
+    store: app.store,
+    country: keyword.country,
+    keywordId: keyword.keywordId,
+    discriminator: null,
+    terms: NO_TERMS,
+    evidence,
+  };
+}
+
+function heldHold(
+  app: ActionContextApp,
+  keyword: TrackedKeywordItem,
+  entry: DampedKeyword | undefined,
+  observedDays: number,
+): DetectedAction {
+  return {
+    ...holdDetection(app, keyword, {
+      rule: 'serp.hold_volatile',
+      volatility: app.volatilityByKeyword.get(keyword.keywordId) ?? 0,
+      windowDays: VOLATILITY_WINDOW_DAYS,
+      observedDays,
+      yourPosition: entry?.yourPosition ?? null,
+      dampenedRules: [...(entry?.rules ?? [])].sort(),
+    }),
+    withheld: true,
+  };
+}
+
+function detectForKeyword(
+  app: ActionContextApp,
+  keyword: TrackedKeywordItem,
   damped: Map<string, DampedKeyword>,
   now: Date,
-): DetectedAction[] {
-  const detections: DetectedAction[] = [];
+): DetectedAction | null {
+  const entry = damped.get(`${app.id}~${keyword.keywordId}`);
+  if (!entry && !keyword.active) return null;
+  const observedDays = observedDaysOf(app, keyword.keywordId, now);
+  if (observedDays < VOLATILITY_MIN_OBSERVED_DAYS) {
+    return keyword.active ? heldHold(app, keyword, entry, observedDays) : null;
+  }
+  if (!entry) return null;
 
-  for (const keyword of app.trackedKeywords) {
-    const entry = damped.get(`${app.id}~${keyword.keywordId}`);
-    if (!entry) continue;
+  const volatility = app.volatilityByKeyword.get(keyword.keywordId) ?? null;
+  if (!isVolatile(volatility) || volatility === null) return null;
 
-    const volatility = app.volatilityByKeyword.get(keyword.keywordId) ?? null;
-    if (!isVolatile(volatility) || volatility === null) continue;
-
-    const observedDays = new Set(
-      withinWindow(
-        app.serpDaysByKeyword.get(keyword.keywordId) ?? [],
-        now,
-        VOLATILITY_WINDOW_DAYS,
-      ).map((day) => day.date),
-    ).size;
-    if (observedDays < VOLATILITY_MIN_OBSERVED_DAYS) continue;
-
-    const evidence: SerpHoldVolatileEvidence = {
+  return {
+    ...holdDetection(app, keyword, {
       rule: 'serp.hold_volatile',
       volatility,
       windowDays: VOLATILITY_WINDOW_DAYS,
       observedDays,
       yourPosition: entry.yourPosition,
       dampenedRules: [...entry.rules].sort(),
-    };
-
-    detections.push({
-      rule: 'serp.hold_volatile',
-      appId: app.id,
-      store: app.store,
-      country: keyword.country,
-      keywordId: keyword.keywordId,
-      discriminator: null,
-      terms: {
-        reach: entry.reach,
-        severity: volatility / 100,
-        confidence: observedDays / VOLATILITY_WINDOW_DAYS,
-      },
-      evidence,
-    });
-  }
-  return detections;
+    }),
+    terms: {
+      reach: entry.reach,
+      severity: volatility / 100,
+      confidence: observedDays / VOLATILITY_WINDOW_DAYS,
+    },
+  };
 }
 
 export function detectSerpHoldVolatile(
@@ -145,8 +186,11 @@ export function detectSerpHoldVolatile(
   now: Date,
 ): DetectedAction[] {
   const damped = collectDamped(context, now);
-  if (damped.size === 0) return [];
-  return context.apps.flatMap((app) => detectForApp(app, damped, now));
+  return context.apps.flatMap((app) =>
+    app.trackedKeywords
+      .map((keyword) => detectForKeyword(app, keyword, damped, now))
+      .filter((detection): detection is DetectedAction => detection !== null),
+  );
 }
 
 export const serpHoldVolatileDetector: ActionDetector = {

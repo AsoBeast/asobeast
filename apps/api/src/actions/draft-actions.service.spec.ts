@@ -90,6 +90,7 @@ const storedAction = (
   id: string,
   fingerprint: string,
   status: ActionStatus,
+  snoozedUntil: Date | null = null,
 ) => ({
   id,
   fingerprint,
@@ -97,7 +98,7 @@ const storedAction = (
   lastSeenAt: new Date('2026-12-01T00:00:00Z'),
   closedAt: status === 'OPEN' ? null : new Date('2026-12-01T00:00:00Z'),
   verifiedAt: null,
-  snoozedUntil: null,
+  snoozedUntil,
   reopenCount: 0,
 });
 
@@ -348,5 +349,67 @@ describe('DraftActionsService', () => {
     expect(result).toEqual(coverage);
     expect(warn).not.toHaveBeenCalled();
     expect(debug).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists a held open action the draft resolves', async () => {
+    const held = { ...addAction, withheld: true };
+    const { service } = build({ ...EMPTY, resolves: [held] });
+    const result = await service.preview('app_1', {
+      description: 'Snap Studio is a photo editor.',
+    });
+    expect(result.actions?.resolves).toEqual([
+      expect.objectContaining({ actionId: 'act_1' }),
+    ]);
+  });
+
+  it('never resolves a held detection that has no stored action', async () => {
+    const held = { ...addAction, withheld: true };
+    const { service } = build({ ...EMPTY, resolves: [held] }, coverage, []);
+    const result = await service.preview('app_1', {
+      description: 'Snap Studio is a photo editor.',
+    });
+    expect(result.actions?.resolves).toEqual([]);
+  });
+
+  it('leaves out an opening the stored action already shows as open', async () => {
+    const { service } = build({ ...EMPTY, opens: [lintAction] }, coverage, [
+      storedAction('act_9', lintAction.fingerprint, 'OPEN'),
+    ]);
+    const result = await service.preview('app_1', {
+      title: 'Snap Studio Photo Editor Filters X',
+    });
+    expect(result.actions?.opens).toEqual([]);
+  });
+
+  it('lists an opening that wakes a snooze that has run out', async () => {
+    const { service } = build({ ...EMPTY, opens: [lintAction] }, coverage, [
+      storedAction(
+        'act_9',
+        lintAction.fingerprint,
+        'SNOOZED',
+        new Date('2026-11-01T00:00:00Z'),
+      ),
+    ]);
+    const result = await service.preview('app_1', {
+      title: 'Snap Studio Photo Editor Filters X',
+    });
+    expect(result.actions?.opens).toEqual([
+      expect.objectContaining({ actionId: 'act_9' }),
+    ]);
+  });
+
+  it('leaves out an opening of an action snoozed into the future', async () => {
+    const { service } = build({ ...EMPTY, opens: [lintAction] }, coverage, [
+      storedAction(
+        'act_9',
+        lintAction.fingerprint,
+        'SNOOZED',
+        new Date('2099-01-01T00:00:00Z'),
+      ),
+    ]);
+    const result = await service.preview('app_1', {
+      title: 'Snap Studio Photo Editor Filters X',
+    });
+    expect(result.actions?.opens).toEqual([]);
   });
 });

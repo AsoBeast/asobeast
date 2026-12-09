@@ -24,6 +24,7 @@ import {
 } from './action-writes';
 import { priorityOf } from './actions.mapper';
 import { runDetectors, scoreDetection } from './detections';
+import { listingLostIn } from './listing-loss';
 
 export interface OpenedAction {
   id: string;
@@ -150,6 +151,7 @@ export class ActionsGenerator {
         fingerprint: true,
         rule: true,
         appId: true,
+        country: true,
         status: true,
         priority: true,
         impact: true,
@@ -168,6 +170,7 @@ export class ActionsGenerator {
           fingerprint: row.fingerprint,
           rule: row.rule,
           appId: row.appId,
+          country: row.country,
           priority: priorityOf(row.priority),
           impact: row.impact,
           status: row.status as ExistingAction['status'],
@@ -246,6 +249,7 @@ export class ActionsGenerator {
     const loaded = new Set(context.apps.map((app) => app.id));
     for (const row of existing.values()) {
       if (detected.has(row.fingerprint) || !loaded.has(row.appId)) continue;
+      if (listingLostIn(context, row)) continue;
       const rule = row.rule;
       if (!isActionRule(rule) || !evaluated.has(rule)) continue;
       const planned = missedWrite(context.workspaceId, row, now);

@@ -75,6 +75,8 @@ const APP = {
   store: 'APP_STORE' as const,
   storeAppId: '1000',
   country: 'us',
+  delistedAt: null as Date | null,
+  unlistedMarkets: [] as string[],
   competitors: [{ id: 'comp_1', storeAppId: '2000', name: 'Rival' }],
 };
 
@@ -274,6 +276,37 @@ describe('ActionContextLoader', () => {
       'comp_1',
     );
     expect(context.apps[0].storeAppId).toBe('1000');
+  });
+
+  it('reads whether the store still lists the app and in which markets', async () => {
+    const prisma = buildPrisma({
+      apps: [
+        APP,
+        {
+          ...APP,
+          id: 'app_2',
+          storeAppId: '2000',
+          delistedAt: new Date('2026-07-28T00:00:00.000Z'),
+          unlistedMarkets: ['de'],
+        },
+      ],
+    });
+
+    const context = await loaderFor(prisma, [keyword('kw_1', 'us')]).load(
+      budget,
+      NOW,
+    );
+
+    expect(
+      context.apps.map((app) => [
+        app.id,
+        app.delisted,
+        [...app.unlistedMarkets],
+      ]),
+    ).toEqual([
+      ['app_1', false, []],
+      ['app_2', true, ['de']],
+    ]);
   });
 
   it('issues one bulk query per concern, never one per keyword', async () => {

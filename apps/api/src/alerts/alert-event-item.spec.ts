@@ -192,6 +192,12 @@ describe('eventMarket', () => {
     ['a change with an identity', withIdentity(metadata), 'us'],
     ['a review with an identity', withIdentity(negative), 'us'],
     ['a review without an identity', bare, null],
+    [
+      'an action in another market',
+      { ...actionOpened, action: { ...actionOpened.action, country: 'de' } },
+      'de',
+    ],
+    ['an action stored before its market', actionOpened, 'us'],
   ] as const)('answers the market of %s', (_case, payload, market) => {
     expect(eventMarket(payload)).toBe(market);
   });

@@ -10,6 +10,7 @@ import { detectKeywordAddUncovered } from './keyword-add-uncovered';
 
 export const PRUNE_MIN_OBSERVED_DAYS = 30;
 export const PRUNE_MAX_RANKED_RATIO = 0.05;
+export const PRUNE_RECENT_CHECKS = 3;
 export const PRUNE_MAX_VOLUME = 20;
 export const PRUNE_MAX_RELEVANCE = 50;
 export const PRUNE_UTILIZATION_FLOOR = 0.5;
@@ -21,6 +22,7 @@ interface PruneHistory {
   checkedDays: number;
   rankedDays: number;
   bestPosition: number | null;
+  rankedLately: boolean;
 }
 
 function summarize(days: ActionRankingDay[]): PruneHistory {
@@ -33,7 +35,14 @@ function summarize(days: ActionRankingDay[]): PruneHistory {
       bestPosition = day.position;
     }
   }
-  return { checkedDays: days.length, rankedDays, bestPosition };
+  return {
+    checkedDays: days.length,
+    rankedDays,
+    bestPosition,
+    rankedLately: days
+      .slice(-PRUNE_RECENT_CHECKS)
+      .some((day) => day.position !== null),
+  };
 }
 
 function eligible(keyword: TrackedKeywordItem): boolean {
@@ -67,6 +76,7 @@ function detectForApp(
       app.rankingDaysByKeyword.get(keyword.keywordId) ?? [],
     );
     if (history.checkedDays < PRUNE_MIN_OBSERVED_DAYS) continue;
+    if (history.rankedLately) continue;
     if (history.rankedDays / history.checkedDays > PRUNE_MAX_RANKED_RATIO)
       continue;
 

@@ -111,6 +111,8 @@ export interface ActionContextApp {
   store: Store;
   storeAppId: string;
   country: string;
+  delisted: boolean;
+  unlistedMarkets: ReadonlySet<string>;
   trackedKeywords: TrackedKeywordItem[];
   keywordsByCountry: Map<string, TrackedKeywordItem[]>;
   coverage: KeywordCoverageRow[];
@@ -249,7 +251,7 @@ function groupBy<T, K>(rows: T[], key: (row: T) => K): Map<K, T[]> {
   return grouped;
 }
 
-function visibilitySeries(
+export function visibilitySeries(
   keywords: TrackedKeywordItem[],
   rankings: RankingRow[],
 ): ActionVisibilityPoint[] {
@@ -304,6 +306,8 @@ export class ActionContextLoader {
         store: true,
         storeAppId: true,
         country: true,
+        delistedAt: true,
+        unlistedMarkets: true,
         competitors: { select: { id: true, storeAppId: true, name: true } },
       },
       orderBy: { createdAt: 'asc' },
@@ -518,6 +522,8 @@ export class ActionContextLoader {
       store: Store;
       storeAppId: string;
       country: string;
+      delistedAt: Date | null;
+      unlistedMarkets: string[];
       competitors: Array<{
         id: string;
         storeAppId: string;
@@ -620,6 +626,8 @@ export class ActionContextLoader {
       store: app.store,
       storeAppId: app.storeAppId,
       country: app.country,
+      delisted: app.delistedAt !== null,
+      unlistedMarkets: new Set(app.unlistedMarkets),
       trackedKeywords,
       keywordsByCountry,
       coverage: metadata.coverage,

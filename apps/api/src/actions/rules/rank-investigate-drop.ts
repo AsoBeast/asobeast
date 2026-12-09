@@ -9,7 +9,13 @@ import type {
   ActionContextApp,
   ActionVisibilityPoint,
 } from '../action-context';
+import { NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
+import {
+  comparableVisibility,
+  mean,
+  VisibilityComparison,
+} from './comparable-visibility';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
 import { windowStart } from './window';
 
@@ -48,31 +54,6 @@ function indexedChangeDays(
   return [...byDay.entries()]
     .map(([date, fields]) => ({ date, fields: [...fields].sort() }))
     .sort((left, right) => right.date.localeCompare(left.date));
-}
-
-export function mean(values: number[]): number | null {
-  if (values.length === 0) return null;
-  return (
-    Math.round(
-      (values.reduce((sum, value) => sum + value, 0) / values.length) * 10,
-    ) / 10
-  );
-}
-
-function meanBefore(
-  points: ActionVisibilityPoint[],
-  changedAt: string,
-): number | null {
-  const before = points.filter((point) => point.date < changedAt);
-  return mean(
-    before.slice(-REGRESSION_MEAN_DAYS).map((point) => point.visibility),
-  );
-}
-
-function meanAfter(points: ActionVisibilityPoint[]): number | null {
-  return mean(
-    points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.visibility),
-  );
 }
 
 function droppedKeywords(
@@ -115,99 +96,133 @@ export function meanVolatility(
   return mean(values);
 }
 
+type ChangeSubject = Pick<
+  DetectedAction,
+  'rule' | 'appId' | 'store' | 'country' | 'keywordId' | 'discriminator'
+> & { evidence: RankInvestigateDropEvidence };
+
+function deltaOf(comparison: VisibilityComparison | null): number | null {
+  return comparison === null
+    ? null
+    : Math.round((comparison.before - comparison.after) * 10) / 10;
+}
+
+function dropEvidence(
+  app: ActionContextApp,
+  change: ChangeDay,
+  comparison: VisibilityComparison | null,
+  dropped: ActionDroppedKeyword[],
+): RankInvestigateDropEvidence {
+  return {
+    rule: 'rank.investigate_drop',
+    changedAt: change.date,
+    fields: change.fields,
+    visibilityBefore: comparison?.before ?? null,
+    visibilityAfter: comparison?.after ?? null,
+    visibilityDelta: deltaOf(comparison),
+    windowDays: REGRESSION_WINDOW_DAYS,
+    trackedKeywords: app.trackedKeywords.filter(
+      (keyword) => keyword.country === app.country && keyword.active,
+    ).length,
+    droppedKeywords: dropped,
+    meanVolatility: meanVolatility(app, app.country),
+  };
+}
+
+function liveDetection(
+  subject: ChangeSubject,
+  observedDays: number,
+): DetectedAction {
+  const { evidence } = subject;
+  const volatility = evidence.meanVolatility;
+  const damped = isVolatile(volatility);
+  const baseConfidence =
+    Math.min(1, observedDays / (2 * REGRESSION_MEAN_DAYS)) *
+    (1 - (volatility ?? 0) / 100);
+  return {
+    ...subject,
+    terms: {
+      reach:
+        evidence.droppedKeywords.length / Math.max(evidence.trackedKeywords, 1),
+      severity:
+        (evidence.visibilityDelta ?? 0) / REGRESSION_TOTAL_SEVERITY_DROP,
+      confidence: damped
+        ? Math.min(VOLATILITY_DAMPED_CONFIDENCE, baseConfidence)
+        : baseConfidence,
+    },
+    ...(damped ? { dampenedBy: 'serp.hold_volatile' as const } : {}),
+  };
+}
+
+function detectForChange(
+  app: ActionContextApp,
+  points: readonly ActionVisibilityPoint[],
+  change: ChangeDay,
+  rankDropThreshold: number,
+): DetectedAction | null {
+  const before = points.filter((point) => point.date < change.date);
+  const after = points.filter((point) => point.date >= change.date);
+  if (
+    before.length < REGRESSION_MIN_OBSERVED_DAYS ||
+    after.length < REGRESSION_MIN_OBSERVED_DAYS
+  ) {
+    return null;
+  }
+
+  const comparison = comparableVisibility(
+    app.keywordsByCountry.get(app.country) ?? [],
+    app.rankingDaysByKeyword,
+    before.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
+    points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
+  );
+  const dropped = droppedKeywords(
+    app,
+    app.country,
+    change.date,
+    rankDropThreshold,
+  );
+  const delta = deltaOf(comparison);
+  const visibilityFell =
+    delta !== null && delta >= REGRESSION_MIN_VISIBILITY_DROP;
+  const keywordsFell = dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS;
+  const held = comparison === null && !keywordsFell;
+  if (!held && !visibilityFell && !keywordsFell) return null;
+  if (
+    comparison !== null &&
+    comparison.after >= comparison.before - REGRESSION_RECOVERY_TOLERANCE
+  ) {
+    return null;
+  }
+
+  const subject: ChangeSubject = {
+    rule: 'rank.investigate_drop',
+    appId: app.id,
+    store: app.store,
+    country: app.country,
+    keywordId: null,
+    discriminator: change.date,
+    evidence: dropEvidence(app, change, comparison, dropped),
+  };
+  if (held) return { ...subject, terms: NO_TERMS, withheld: true };
+  return liveDetection(subject, Math.min(before.length, after.length));
+}
+
 function detectForApp(
   app: ActionContextApp,
   rankDropThreshold: number,
   now: Date,
 ): DetectedAction[] {
-  const start = windowStart(now, REGRESSION_WINDOW_DAYS);
-  const changeDays = indexedChangeDays(app.changeEvents, start);
+  const changeDays = indexedChangeDays(
+    app.changeEvents,
+    windowStart(now, REGRESSION_WINDOW_DAYS),
+  );
   if (changeDays.length === 0) return [];
-
-  const country = app.country;
-  const points = (app.visibilityByCountry.get(country) ?? [])
+  const points = (app.visibilityByCountry.get(app.country) ?? [])
     .slice()
     .sort((left, right) => left.date.localeCompare(right.date));
-
-  const detections: DetectedAction[] = [];
-  for (const change of changeDays) {
-    const before = points.filter((point) => point.date < change.date);
-    const after = points.filter((point) => point.date >= change.date);
-    if (
-      before.length < REGRESSION_MIN_OBSERVED_DAYS ||
-      after.length < REGRESSION_MIN_OBSERVED_DAYS
-    ) {
-      continue;
-    }
-
-    const visibilityBefore = meanBefore(points, change.date);
-    const visibilityAfter = meanAfter(points);
-    const visibilityDelta =
-      visibilityBefore === null || visibilityAfter === null
-        ? null
-        : Math.round((visibilityBefore - visibilityAfter) * 10) / 10;
-
-    const dropped = droppedKeywords(
-      app,
-      country,
-      change.date,
-      rankDropThreshold,
-    );
-    const visibilityFell =
-      visibilityDelta !== null &&
-      visibilityDelta >= REGRESSION_MIN_VISIBILITY_DROP;
-    const keywordsFell = dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS;
-    if (!visibilityFell && !keywordsFell) continue;
-    if (
-      visibilityBefore !== null &&
-      visibilityAfter !== null &&
-      visibilityAfter >= visibilityBefore - REGRESSION_RECOVERY_TOLERANCE
-    ) {
-      continue;
-    }
-
-    const trackedKeywords = app.trackedKeywords.filter(
-      (keyword) => keyword.country === country && keyword.active,
-    ).length;
-    const volatility = meanVolatility(app, country);
-    const observedDays = Math.min(before.length, after.length);
-    const damped = isVolatile(volatility);
-    const baseConfidence =
-      Math.min(1, observedDays / (2 * REGRESSION_MEAN_DAYS)) *
-      (1 - (volatility ?? 0) / 100);
-
-    const evidence: RankInvestigateDropEvidence = {
-      rule: 'rank.investigate_drop',
-      changedAt: change.date,
-      fields: change.fields,
-      visibilityBefore,
-      visibilityAfter,
-      visibilityDelta,
-      windowDays: REGRESSION_WINDOW_DAYS,
-      trackedKeywords,
-      droppedKeywords: dropped,
-      meanVolatility: volatility,
-    };
-
-    detections.push({
-      rule: 'rank.investigate_drop',
-      appId: app.id,
-      store: app.store,
-      country,
-      keywordId: null,
-      discriminator: change.date,
-      terms: {
-        reach: dropped.length / Math.max(trackedKeywords, 1),
-        severity: (visibilityDelta ?? 0) / REGRESSION_TOTAL_SEVERITY_DROP,
-        confidence: damped
-          ? Math.min(VOLATILITY_DAMPED_CONFIDENCE, baseConfidence)
-          : baseConfidence,
-      },
-      evidence,
-      ...(damped ? { dampenedBy: 'serp.hold_volatile' as const } : {}),
-    });
-  }
-  return detections;
+  return changeDays
+    .map((change) => detectForChange(app, points, change, rankDropThreshold))
+    .filter((detection): detection is DetectedAction => detection !== null);
 }
 
 export function detectRankInvestigateDrop(

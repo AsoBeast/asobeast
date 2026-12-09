@@ -316,6 +316,25 @@ describe('keyword.push_to_top10', () => {
     expect(detections[0].withheld).toBe(true);
   });
 
+  it('still pushes a keyword whose defend advice waits for more days', () => {
+    const detections = detect([
+      app({
+        serpDaysByKeyword: new Map([
+          [
+            'kw_1',
+            [
+              { date: day(2), entries: [] },
+              { date: day(1), entries: [] },
+            ],
+          ],
+        ]),
+      }),
+    ]);
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0].withheld).toBeUndefined();
+  });
+
   it('keeps the five strongest keywords and withholds the rest', () => {
     const ids = Array.from(
       { length: PUSH_MAX_PER_APP + 2 },

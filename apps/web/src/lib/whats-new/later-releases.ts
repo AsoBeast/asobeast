@@ -109,6 +109,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "fixed",
+        title: "Steadier Action Center advice",
+        text: "Tracking new keywords no longer reads as a visibility drop, a keyword that ranked in its last few checks is never suggested for removal, and alerts name the country the action is about. When the store stops listing your app or a country, or a store outage leaves too few days to judge, actions wait as they are instead of closing and coming back. The draft preview on the metadata page now counts actions that are open but waiting.",
+      },
+      {
+        kind: "fixed",
         title: "Keyword advice that fits your listing",
         text: "Action Center advice no longer asks you to add words the App Store already matches for you, such as app, free, to or a plural of a word you have. Raising a keyword from the keyword field into the subtitle now says which words to take out of the keyword field, and the keyword stays on your list when you do. Words like sale or new in a Google Play title are a warning instead of an error unless they sit beside a number or a price word, and no advice counts free room in a keyword field AsoBeast has not seen yet.",
       },
