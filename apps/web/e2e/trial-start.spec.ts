@@ -1214,16 +1214,18 @@ test.describe("a stored zone in a browser elsewhere", () => {
         path: "/",
       },
     ]);
-    await page.route("**/api/backend/billing/reconcile", (route) =>
-      route.fulfill(
+    let reconciled = false;
+    await page.route("**/api/backend/billing/reconcile", (route) => {
+      reconciled = true;
+      return route.fulfill(
         fulfillJson(200, {
           checked: 1,
           corrected: 1,
           orphanSubscriptions: [],
           unreconciled: [],
         }),
-      ),
-    );
+      );
+    });
     const held = await holdRequest(
       page,
       /\/api\/backend\/auth\/me$/,
@@ -1234,19 +1236,24 @@ test.describe("a stored zone in a browser elsewhere", () => {
           .filter(({ name }) => name !== AUTH_ME_LATENCY_COOKIE)
           .map(({ name, value }) => `${name}=${value}`)
           .join("; ");
-        await route.fulfill({
-          response: await route.fetch({
-            url: `${MOCK_API_URL}/auth/me`,
-            headers: { cookie },
-          }),
+        const response = await route.fetch({
+          url: `${MOCK_API_URL}/auth/me`,
+          headers: { cookie },
         });
+        await route.fulfill({ response }).catch(() => undefined);
       },
     );
-    const reconciled = page.waitForRequest("**/api/backend/billing/reconcile");
+    const planAfterReconcile = page.waitForResponse(
+      (response) =>
+        reconciled && response.url().endsWith("/api/backend/auth/plan"),
+    );
 
     await page.goto("/?checkout=complete&session_id=cs_e2e");
-    await reconciled;
-    await page.waitForResponse("**/api/backend/auth/plan");
+    await planAfterReconcile;
+    await page
+      .getByText(/Your free trial has started/)
+      .waitFor({ timeout: 1000 })
+      .catch(() => undefined);
     held.release();
 
     await expect(
