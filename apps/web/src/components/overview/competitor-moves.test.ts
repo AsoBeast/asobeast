@@ -118,20 +118,17 @@ describe("moveLine", () => {
     expect(sentence(spike(160, 20))).toBe(
       "Rival Focus gained 160 ratings in a day, about 8 times its usual 20",
     );
-    expect(sentence(spike(1450, 4.6))).toBe(
-      "Rival Focus gained 1,450 ratings in a day, about 290 times its usual 5",
+    expect(sentence(spike(1450, 4.5))).toBe(
+      "Rival Focus gained 1,450 ratings in a day, about 322 times its usual 4.5",
     );
     expect(sentence(spike(20, 0.5))).toBe(
-      "Rival Focus gained 20 ratings in a day, about 20 times its usual 1",
+      "Rival Focus gained 20 ratings in a day, about 40 times its usual 0.5",
     );
     expect(moveLine(spike(160, 20), "app-1")?.kindLabel).toBe("Rating jump");
   });
 
-  it("says a competitor usually gains none when its usual rounds to 0", () => {
+  it("says a competitor usually gains none when its usual is 0", () => {
     expect(sentence(spike(40, 0))).toBe(
-      "Rival Focus gained 40 ratings in a day, where it usually gains none",
-    );
-    expect(sentence(spike(40, 0.4))).toBe(
       "Rival Focus gained 40 ratings in a day, where it usually gains none",
     );
   });

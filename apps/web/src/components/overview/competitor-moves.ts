@@ -7,7 +7,12 @@ import {
   type CompetitorMoveKind,
 } from "@asobeast/shared";
 import { sectionLink } from "@/lib/app-sections";
-import { formatCountry, formatNumber, pluralize } from "@/lib/format";
+import {
+  formatCountry,
+  formatMeasure,
+  formatNumber,
+  pluralize,
+} from "@/lib/format";
 
 export const COMPETITOR_MOVES_SHOWN = 8;
 
@@ -54,10 +59,9 @@ const keywordHref = (appId: string, keyword: CompetitorMoveKeyword) =>
 
 function ratingLead(added: number, usual: number): string {
   const gained = ` gained ${formatNumber(added)} ratings in a day`;
-  const typical = Math.round(usual);
-  if (typical < 1) return `${gained}, where it usually gains none`;
-  const ratio = formatNumber(Math.round(added / typical));
-  return `${gained}, about ${ratio} times its usual ${formatNumber(typical)}`;
+  if (usual === 0) return `${gained}, where it usually gains none`;
+  const ratio = formatNumber(Math.round(added / usual));
+  return `${gained}, about ${ratio} times its usual ${formatMeasure(usual)}`;
 }
 
 function wordsOf(move: CompetitorMove, appId: string): MoveWords | null {
