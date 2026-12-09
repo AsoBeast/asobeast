@@ -147,6 +147,20 @@ describe("peerAxis", () => {
     });
   });
 
+  it("reaches past 100 when a level the chain carries back does", () => {
+    expect(peerAxis([rowAt(110, 50)])).toEqual({
+      domain: [40, 120],
+      valueTicks: [40, 60, 80, 100, 120],
+    });
+  });
+
+  it("reaches below zero when a level the chain carries back does", () => {
+    expect(peerAxis([rowAt(-12, 20)])).toEqual({
+      domain: [-20, 30],
+      valueTicks: [-20, -10, 0, 10, 20, 30],
+    });
+  });
+
   it("draws one band of ten for a flat line at the top", () => {
     expect(peerAxis([rowAt(100, 100)])).toEqual({
       domain: [90, 100],

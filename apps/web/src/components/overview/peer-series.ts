@@ -44,9 +44,11 @@ export function peerAxis(rows: readonly PeerRow[]): ValueAxis {
   const values = rows.flatMap((row) =>
     row.peers === undefined ? [row.own] : [row.own, row.peers],
   );
-  const least = Math.max(0, Math.min(...values) - PADDING);
-  const most = Math.min(FULL_SHARE, Math.max(...values) + PADDING);
-  const fineHigh = Math.min(FULL_SHARE, ceilTo(most, FINE_STEP));
+  const lowest = Math.min(...values);
+  const highest = Math.max(...values);
+  const least = Math.max(Math.min(0, lowest), lowest - PADDING);
+  const most = Math.min(Math.max(FULL_SHARE, highest), highest + PADDING);
+  const fineHigh = ceilTo(most, FINE_STEP);
   const fineLow = Math.min(floorTo(least, FINE_STEP), fineHigh - FINE_STEP);
   const step = fineHigh - fineLow > MAX_FINE_SPAN ? COARSE_STEP : FINE_STEP;
   const low = floorTo(fineLow, step);
