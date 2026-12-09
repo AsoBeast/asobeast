@@ -133,6 +133,26 @@ describe('wordsSplit', () => {
     expect(wordsSplit('design t shirt', title('Design Shirt'), [])).toBe(false);
   });
 
+  it('reads a spaceless word inside a listing word as coverage does', () => {
+    expect(
+      wordsSplit(
+        '家計簿 貯金',
+        [
+          { field: 'title' as const, value: '家計簿アプリ' },
+          { field: 'subtitle' as const, value: '貯金' },
+        ],
+        [],
+      ),
+    ).toBe(true);
+    expect(
+      wordsSplit(
+        '家計簿 貯金',
+        [{ field: 'title' as const, value: '家計簿アプリ' }],
+        [],
+      ),
+    ).toBe(false);
+  });
+
   it('never combines the words of two localizations', () => {
     expect(wordsSplit('geoguess świata', english, [polish])).toBe(false);
   });

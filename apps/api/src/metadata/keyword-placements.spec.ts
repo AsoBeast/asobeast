@@ -271,6 +271,49 @@ describe('keywordPlacements', () => {
     );
   });
 
+  describe('App Store: a spaceless word the listing holds', () => {
+    it('adds only the word the title does not hold', () => {
+      const placements = placementsOf(
+        Store.APP_STORE,
+        texts({ title: '家計簿アプリ' }),
+        tracked('家計簿 貯金'),
+      );
+      expect(placements.map((placement) => placement.words)).toEqual([
+        '貯金',
+        '貯金',
+        '貯金',
+      ]);
+    });
+
+    it('reads a Korean particle form as the word', () => {
+      const placements = placementsOf(
+        Store.APP_STORE,
+        texts({ title: '계좌이체를 확인' }),
+        tracked('계좌이체 한도'),
+      );
+      expect(inField(placements, 'subtitle').words).toBe('한도');
+    });
+
+    it('strengthens with only the word the title does not hold', () => {
+      const placements = placementsOf(
+        Store.APP_STORE,
+        texts({ title: '家計簿アプリ' }),
+        tracked('家計簿 貯金'),
+        { keywordField: ['家計簿 貯金'], purpose: 'strengthen' },
+      );
+      expect(inField(placements, 'subtitle').words).toBe('貯金');
+    });
+
+    it('never reads a spaced word inside a longer one', () => {
+      const placements = placementsOf(
+        Store.APP_STORE,
+        texts({ title: 'Photolab' }),
+        tracked('lab tools'),
+      );
+      expect(inField(placements, 'subtitle').words).toBe('lab tools');
+    });
+  });
+
   it('App Store: the own brand blocks the keyword field', () => {
     const placements = placementsOf(
       Store.APP_STORE,

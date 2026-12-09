@@ -1,5 +1,6 @@
 import { APOSTROPHE } from '../listing-segments';
 import { lowerCase, tokenize } from '../text';
+import { containsTerm, isUnsegmented } from '../text-scripts';
 import { isPluralOf } from './plurals';
 
 export const GENERIC_WORDS: ReadonlySet<string> = new Set([
@@ -84,10 +85,18 @@ export function contentWordsOf(keyword: string): string[] {
   return [...new Set(tokenize(keyword))].filter((token) => !free.has(token));
 }
 
+export const isContainedInPresent = (
+  word: string,
+  present: ReadonlySet<string>,
+): boolean =>
+  isUnsegmented(word) &&
+  [...present].some((token) => containsTerm(token, word));
+
 export const isFormOfPresent = (
   word: string,
   present: ReadonlySet<string>,
 ): boolean =>
+  isContainedInPresent(word, present) ||
   [...present].some(
     (other) => isPluralOf(word, other) || isPluralOf(other, word),
   );

@@ -3,6 +3,7 @@ import {
   contentWordsOf,
   freeWordsOf,
   GENERIC_WORDS,
+  isContainedInPresent,
   isFormOfPresent,
   wordsToAdd,
 } from './free-words';
@@ -99,6 +100,23 @@ describe('isFormOfPresent', () => {
   it('never reads a word that only ends in s as a plural', () => {
     expect(isFormOfPresent('news', new Set(['new']))).toBe(false);
   });
+
+  it('reads a spaceless word inside a listing word', () => {
+    expect(isFormOfPresent('家計簿', new Set(['家計簿アプリ']))).toBe(true);
+  });
+});
+
+describe('isContainedInPresent', () => {
+  it.each([
+    ['家計簿', '家計簿アプリ', true],
+    ['貯金', '家計簿アプリ', false],
+    ['อาหาร', 'สูตรอาหารไทย', true],
+    ['계좌이체', '계좌이체를', true],
+    ['계좌', '계좌이체를', false],
+    ['lab', 'photolab', false],
+  ])('reads "%s" inside "%s" as %s', (word, token, contained) => {
+    expect(isContainedInPresent(word, new Set([token]))).toBe(contained);
+  });
 });
 
 describe('wordsToAdd', () => {
@@ -112,6 +130,9 @@ describe('wordsToAdd', () => {
     ['to do list', [], ['do', 'list']],
     ['do not disturb', ['disturb'], ['do', 'not']],
     ['over 50 dating', ['dating'], ['over', '50']],
+    ['家計簿 貯金', ['家計簿アプリ'], ['貯金']],
+    ['家計簿 貯金', ['家計簿アプリ', '貯金'], []],
+    ['계좌이체 한도', ['계좌이체를'], ['한도']],
   ])('adds to "%s" only what the listing lacks', (keyword, present, added) => {
     expect(wordsToAdd(keyword, new Set(present))).toEqual(added);
   });

@@ -276,6 +276,17 @@ const G10 = notablyCase('to do list');
 const G11 = notablyCase("kid's planner");
 const G12 = notablyCase('free notes');
 const G19 = notablyCase('do not disturb');
+
+const G22: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'jp',
+  appName: 'Kakeibo',
+  title: '家計簿アプリ',
+  subtitle: '',
+  keywordField: 'widget',
+  description: 'Kakeibo keeps your money in order.',
+  keywords: [{ text: '家計簿 貯金' }],
+};
 const G19b = notablyCase('will maker');
 
 const G13: ListingCase = {
@@ -484,6 +495,13 @@ describe('listing advice the next run keeps', () => {
         words.split(/[ ,]/).includes('will'),
       ),
     ).toBe(true);
+  });
+
+  test('G22: a spaceless word the title holds is not advised again', () => {
+    expect(adviceFailures(G22, 'keyword.add_uncovered', '家計簿 貯金')).toEqual(
+      [],
+    );
+    expect(placedWords(G22, '家計簿 貯金')).toEqual([['subtitle', '貯金']]);
   });
 
   test('G12: free is never advised', () => {

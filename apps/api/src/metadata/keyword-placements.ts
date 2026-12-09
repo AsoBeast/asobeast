@@ -4,6 +4,7 @@ import {
   contentWordsOf,
   countChars,
   freeChars,
+  isContainedInPresent,
   KeywordCoverageRow,
   LintIssue,
   MetadataField,
@@ -118,7 +119,9 @@ function missingWords(
   const missing =
     purpose === 'cover'
       ? wordsToAdd(keyword.text, present)
-      : tokenize(keyword.text).filter((word) => !present.has(word));
+      : tokenize(keyword.text).filter(
+          (word) => !present.has(word) && !isContainedInPresent(word, present),
+        );
   return missing.length === 0 ? keyword.text : missing.join(separatorOf(field));
 }
 
