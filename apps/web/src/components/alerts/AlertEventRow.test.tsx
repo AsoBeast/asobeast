@@ -52,10 +52,12 @@ describe("AlertEventRow", () => {
       </ViewerZoneProvider>,
     );
 
-    expect(markup).toContain('title="Jul 3, 2026, 9:00 PM UTC-7"');
+    expect(markup).toContain(
+      'title="Jul 3, 2026, 9:00 PM UTC-7 (Jul 4, 2026, 4:00 AM UTC)"',
+    );
     expect(markup).toContain('<span aria-hidden="true">9:00 PM</span>');
     expect(markup).toContain(
-      '<span class="sr-only">Jul 3, 2026, 9:00 PM UTC-7</span>',
+      '<span class="sr-only">Jul 3, 2026, 9:00 PM UTC-7 (Jul 4, 2026, 4:00 AM UTC)</span>',
     );
     expect(markup.match(/<time[^>]*>/)?.[0]).not.toContain("aria-label");
   });

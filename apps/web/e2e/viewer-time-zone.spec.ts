@@ -140,7 +140,7 @@ test.describe("a viewer in Los Angeles", () => {
     await expect(time.locator("[aria-hidden]")).toHaveText(
       /^\d{1,2}:\d{2} (AM|PM)$/,
     );
-    await expect(time).toHaveAttribute("title", / UTC-[78]$/);
+    await expect(time).toHaveAttribute("title", / UTC-[78] \(.* UTC\)$/);
   });
 
   test("the admin area keeps UTC", async ({ page, context }) => {
@@ -200,11 +200,31 @@ test.describe("a viewer in Los Angeles", () => {
     await expect(evening.locator("[aria-hidden]")).toHaveText("9:00 PM");
     await expect(evening).toHaveAttribute(
       "title",
-      "Jul 3, 2026, 9:00 PM UTC-7",
+      "Jul 3, 2026, 9:00 PM UTC-7 (Jul 4, 2026, 4:00 AM UTC)",
     );
     await expect(
       feedRow(page, "zone morning").locator("time > [aria-hidden]"),
     ).toHaveText("3:00 AM");
+  });
+
+  test("a local time shows its utc equivalent on hover", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, {
+      [VIEWER_ZONE_COOKIE]: LOS_ANGELES,
+      [ALERT_EVENTS_COOKIE]: ALERT_EVENTS_ZONES,
+    });
+    await page.goto("/alerts");
+
+    const time = feedRow(page, "zone evening").locator("time");
+    await expect(time).toHaveAttribute(
+      "title",
+      "Jul 3, 2026, 9:00 PM UTC-7 (Jul 4, 2026, 4:00 AM UTC)",
+    );
+    await expect(time.locator(".sr-only")).toHaveText(
+      "Jul 3, 2026, 9:00 PM UTC-7 (Jul 4, 2026, 4:00 AM UTC)",
+    );
   });
 
   test("an alert whose time cannot be read shows a dash and the rest of the feed", async ({
@@ -281,7 +301,7 @@ test.describe("a viewer in Los Angeles", () => {
     expect(await madeByServer(alertsHeading(page))).toBe(true);
     await expect(feedRows(page).first().locator("time")).toHaveAttribute(
       "title",
-      / UTC-[78]$/,
+      / UTC-[78] \(.* UTC\)$/,
     );
     expect(errors).toEqual([]);
   });
@@ -312,6 +332,16 @@ test.describe("a viewer in Kiritimati", () => {
 });
 
 test.describe("a viewer in UTC", () => {
+  test("a clock still names its full moment", async ({ page, context }) => {
+    await seedCookies(context, { [ALERT_EVENTS_COOKIE]: ALERT_EVENTS_ZONES });
+    await page.goto("/alerts");
+
+    await expect(feedRow(page, "zone evening").locator("time")).toHaveAttribute(
+      "title",
+      "Jul 4, 2026, 4:00 AM UTC",
+    );
+  });
+
   test("keeps the evening alert on its UTC day", async ({ page, context }) => {
     await seedCookies(context, { [ALERT_EVENTS_COOKIE]: ALERT_EVENTS_ZONES });
     await page.goto("/alerts");

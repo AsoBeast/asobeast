@@ -1,0 +1,32 @@
+"use client";
+
+import { NO_TIME } from "@/lib/format";
+import { momentLabels, type MomentForm } from "@/lib/moment-phrase";
+import { useViewerZone } from "@/lib/use-viewer-zone";
+
+export function LocalTime({
+  value,
+  form = "moment",
+  className,
+}: {
+  value: string;
+  form?: MomentForm;
+  className?: string;
+}) {
+  const zone = useViewerZone();
+  const { shown, title, spoken } = momentLabels(value, zone, form);
+  if (shown === NO_TIME) return <span className={className}>{NO_TIME}</span>;
+  if (title === null) {
+    return (
+      <time dateTime={value} className={className}>
+        <span>{shown}</span>
+      </time>
+    );
+  }
+  return (
+    <time dateTime={value} title={title} className={className}>
+      <span aria-hidden="true">{shown}</span>
+      <span className="sr-only">{spoken}</span>
+    </time>
+  );
+}

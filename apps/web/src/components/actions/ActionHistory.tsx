@@ -1,5 +1,5 @@
 import type { ActionEventItem } from "@asobeast/shared";
-import { formatMoment } from "@/lib/format";
+import { LocalTime } from "@/components/layout/LocalTime";
 import { useViewerZone } from "@/lib/use-viewer-zone";
 import { historyEntries } from "./action-history";
 
@@ -27,8 +27,7 @@ export function ActionHistory({ events }: { events: ActionEventItem[] }) {
             ) : null}
           </span>
           <span className="text-caption text-muted-foreground">
-            <time dateTime={entry.date}>{formatMoment(entry.date, zone)}</time>{" "}
-            · {entry.actor}
+            <LocalTime value={entry.date} /> · {entry.actor}
           </span>
         </li>
       ))}
