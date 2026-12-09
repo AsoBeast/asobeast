@@ -4,9 +4,12 @@ import {
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import type { ActionContext, ActionContextApp } from '../action-context';
-import { clampUnit } from '../action-impact';
+import { clampUnit, NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
-import { comparableVisibility } from './comparable-visibility';
+import {
+  comparableVisibility,
+  VisibilityComparison,
+} from './comparable-visibility';
 import {
   meanVolatility,
   REGRESSION_INDEXED_FIELDS,
@@ -69,8 +72,7 @@ function droppedSince(
 }
 
 interface VisibilityShift {
-  before: number;
-  after: number;
+  comparison: VisibilityComparison | null;
   points: number;
 }
 
@@ -93,11 +95,35 @@ function visibilityShift(
     baseline.map((point) => point.date),
     points.slice(-UNEXPLAINED_RECENT_DAYS).map((point) => point.date),
   );
-  if (comparison === null) return null;
+  return { comparison, points: points.length };
+}
+
+function heldUnexplained(
+  app: ActionContextApp,
+  country: string,
+  trackedKeywords: number,
+): DetectedAction {
   return {
-    before: comparison.before,
-    after: comparison.after,
-    points: points.length,
+    rule: 'rank.investigate_unexplained_drop',
+    appId: app.id,
+    store: app.store,
+    country,
+    keywordId: null,
+    discriminator: null,
+    terms: NO_TERMS,
+    evidence: {
+      rule: 'rank.investigate_unexplained_drop',
+      country,
+      visibilityBefore: 0,
+      visibilityAfter: 0,
+      visibilityDelta: 0,
+      windowDays: UNEXPLAINED_WINDOW_DAYS,
+      trackedKeywords,
+      droppedKeywords: [],
+      meanVolatility: null,
+      lastOwnChangeAt: null,
+    },
+    withheld: true,
   };
 }
 
@@ -113,8 +139,10 @@ function detectInCountry(
   if (active.length < UNEXPLAINED_MIN_KEYWORDS) return null;
   const shift = visibilityShift(app, country, now);
   if (shift === null) return null;
+  const { comparison } = shift;
+  if (comparison === null) return heldUnexplained(app, country, active.length);
 
-  const delta = round1(shift.before - shift.after);
+  const delta = round1(comparison.before - comparison.after);
   const dropped = droppedSince(
     app,
     active,
@@ -128,7 +156,7 @@ function detectInCountry(
   ) {
     return null;
   }
-  if (shift.after >= shift.before - REGRESSION_RECOVERY_TOLERANCE) {
+  if (comparison.after >= comparison.before - REGRESSION_RECOVERY_TOLERANCE) {
     return null;
   }
 
@@ -148,8 +176,8 @@ function detectInCountry(
   const evidence: RankInvestigateUnexplainedDropEvidence = {
     rule: 'rank.investigate_unexplained_drop',
     country,
-    visibilityBefore: shift.before,
-    visibilityAfter: shift.after,
+    visibilityBefore: comparison.before,
+    visibilityAfter: comparison.after,
     visibilityDelta: delta,
     windowDays: UNEXPLAINED_WINDOW_DAYS,
     trackedKeywords: active.length,

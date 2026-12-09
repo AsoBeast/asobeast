@@ -17,6 +17,7 @@ import {
 import { actionFingerprint } from './action-fingerprint';
 import { detectKeywordDefend } from './rules/keyword-defend';
 import { detectMarketImproveCountry } from './rules/market-improve-country';
+import { detectRankInvestigateUnexplainedDrop } from './rules/rank-investigate-unexplained-drop';
 import { ACTION_REOPEN_AFTER_DAYS } from './action-lifecycle';
 import { ActionDetector, DetectedAction } from './action-rule';
 import { ActionsGenerator } from './actions.generator';
@@ -1014,6 +1015,60 @@ describe('ActionsGenerator', () => {
             discriminator: null,
           }),
           { rule: 'keyword.defend' },
+        ),
+      );
+
+      const result = await generatorFor(context, prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
+      expect(result.resolved).toBe(0);
+      expect(prisma.updated).toEqual([]);
+    });
+
+    it('keeps an open unexplained drop while too few keywords were checked lately', async () => {
+      const context = actionContext(
+        [
+          contextApp(
+            rankedSeries(
+              'us',
+              {
+                ...keywordRows(
+                  'kw_kept',
+                  2,
+                  Array.from({ length: 14 }, () => 2),
+                ),
+                ...keywordRows('kw_missed', 3, [
+                  ...Array.from({ length: 11 }, () => 2),
+                  undefined,
+                  undefined,
+                  undefined,
+                ]),
+              },
+              day(13),
+            ),
+          ),
+        ],
+        { workspaceId: 'ws_default' },
+      );
+      useDetectors([
+        {
+          rule: 'rank.investigate_unexplained_drop',
+          detect: () => detectRankInvestigateUnexplainedDrop(context, NOW),
+        },
+      ]);
+      const prisma = buildPrisma(
+        storedRow(
+          actionFingerprint({
+            rule: 'rank.investigate_unexplained_drop',
+            appId: 'app_1',
+            store: 'APP_STORE',
+            country: 'us',
+            keywordId: null,
+            discriminator: null,
+          }),
+          { rule: 'rank.investigate_unexplained_drop' },
         ),
       );
 

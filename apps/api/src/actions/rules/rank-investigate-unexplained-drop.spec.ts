@@ -266,6 +266,40 @@ describe('rank.investigate_unexplained_drop', () => {
     ).toEqual([]);
   });
 
+  it('holds the action while too few keywords were checked on both sides', () => {
+    const days = 14;
+    const detections = detect([
+      contextApp(
+        rankedSeries(
+          'us',
+          {
+            ...keywordRows(
+              'kw_kept',
+              2,
+              Array.from({ length: days }, () => 2),
+            ),
+            ...keywordRows('kw_missed', 3, [
+              ...Array.from({ length: days - 3 }, () => 2),
+              undefined,
+              undefined,
+              undefined,
+            ]),
+          },
+          day(days - 1),
+        ),
+      ),
+    ]);
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      rule: 'rank.investigate_unexplained_drop',
+      country: 'us',
+      keywordId: null,
+      withheld: true,
+      terms: { reach: 0, severity: 0, confidence: 0 },
+    });
+  });
+
   it('stays silent in a market with four keywords', () => {
     expect(detect([app([{ country: 'us', count: 4 }])])).toEqual([]);
   });
