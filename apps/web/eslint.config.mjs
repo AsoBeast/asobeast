@@ -22,21 +22,14 @@ const HOST_ZONE_DATES = {
     "The server and the browser sit in different zones: read the UTC getters for a day and formatMoment with useViewerZone for a moment.",
 };
 
-const DATE_FORMATTER_MESSAGE =
-  "Format dates in lib/format.ts, where the zone is a parameter and every formatter is cached.";
+const DATE_FORMATTER = {
+  selector:
+    ":matches(NewExpression, CallExpression)[callee.object.name='Intl'][callee.property.name='DateTimeFormat']",
+  message:
+    "Format dates in lib/format.ts, where the zone is a parameter and every formatter is cached.",
+};
 
-const DATE_FORMATTERS = [
-  {
-    selector:
-      "NewExpression[callee.object.name='Intl'][callee.property.name='DateTimeFormat']",
-    message: DATE_FORMATTER_MESSAGE,
-  },
-  {
-    selector:
-      "CallExpression[callee.object.name='Intl'][callee.property.name='DateTimeFormat']",
-    message: DATE_FORMATTER_MESSAGE,
-  },
-];
+const ZONE_RULES = [ENGINE_LOCALE, ENGINE_ZONE_WORDS, HOST_ZONE_DATES];
 
 const GOOGLE_FONTS = {
   group: ["next/font/google", "next/font/google/*"],
@@ -76,13 +69,7 @@ const eslintConfig = defineConfig([
       ],
       complexity: ["warn", 15],
       "max-params": ["warn", 4],
-      "no-restricted-syntax": [
-        "error",
-        ENGINE_LOCALE,
-        ENGINE_ZONE_WORDS,
-        HOST_ZONE_DATES,
-        ...DATE_FORMATTERS,
-      ],
+      "no-restricted-syntax": ["error", ...ZONE_RULES, DATE_FORMATTER],
       "no-restricted-imports": [
         "error",
         { patterns: [GOOGLE_FONTS, ZONE_LIBRARY] },
@@ -92,12 +79,7 @@ const eslintConfig = defineConfig([
   {
     files: ["src/lib/format.ts", "src/lib/viewer-zone.ts"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        ENGINE_LOCALE,
-        ENGINE_ZONE_WORDS,
-        HOST_ZONE_DATES,
-      ],
+      "no-restricted-syntax": ["error", ...ZONE_RULES],
     },
   },
   {
