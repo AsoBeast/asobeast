@@ -24,6 +24,13 @@ const RANGE_CARDS = [
     endpoint: /\/apps\/app-1\/rank-distribution-history\?/,
   },
   {
+    path: `${OVERVIEW}?visView=top10&top10=peers`,
+    label: "Top 10 share against peers · US",
+    chart: "Top 10 share against peers over time",
+    param: "range",
+    endpoint: /\/apps\/app-1\/peer-comparison\?/,
+  },
+  {
     path: OVERVIEW,
     label: "Category ranks · Home market",
     chart: "Category chart position over time",

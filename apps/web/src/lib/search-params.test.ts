@@ -46,6 +46,8 @@ import {
   gapTabParser,
   VISIBILITY_VIEWS,
   visibilityViewParser,
+  TOP10_VIEWS,
+  top10ViewParser,
   alertFeedParsers,
   planParam,
   chartParsers,
@@ -795,6 +797,17 @@ describe("the gap analysis url state", () => {
     ]);
     expect(serialize({ visView: "share" })).toBe("?visView=share");
     expect(serialize({ visView: "visibility" })).toBe("");
+  });
+
+  it("reads the peers view of the top 10 chart and writes nothing for bands", () => {
+    const serialize = createSerializer({ top10: top10ViewParser });
+
+    expect(TOP10_VIEWS).toEqual(["bands", "peers"]);
+    expect(top10ViewParser.parseServerSide("peers")).toBe("peers");
+    expect(top10ViewParser.parseServerSide("median")).toBe("bands");
+    expect(top10ViewParser.parseServerSide(undefined)).toBe("bands");
+    expect(serialize({ top10: "peers" })).toBe("?top10=peers");
+    expect(serialize({ top10: "bands" })).toBe("");
   });
 
   it("renames the table keys when serialized", () => {
