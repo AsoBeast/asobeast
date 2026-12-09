@@ -2329,6 +2329,7 @@ describe('ActionsGenerator', () => {
           'reviews.investigate_theme',
         ],
       });
+      expect(withEvidence[0].where?.status).toBe('DONE');
       expect(
         calls.some(
           (args) =>
