@@ -22,9 +22,10 @@ export async function trackClientElements(page: Page): Promise<void> {
 
 export async function madeByServer(locator: Locator): Promise<boolean> {
   return locator.evaluate((element, lookup) => {
-    const madeByClient = Reflect.get(window, lookup) as (
-      target: Element,
-    ) => boolean;
+    const madeByClient: unknown = Reflect.get(window, lookup);
+    if (typeof madeByClient !== "function") {
+      throw new Error("Call trackClientElements before the page loads");
+    }
     return !madeByClient(element);
   }, LOOKUP);
 }
