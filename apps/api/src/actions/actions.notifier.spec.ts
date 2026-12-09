@@ -43,6 +43,7 @@ const buildPrisma = (evidence: unknown = EVIDENCE) => ({
           id: 'act_1',
           rule: 'keyword.add_uncovered',
           evidence,
+          country: 'de',
           app: {
             id: 'app_1',
             name: 'Budget',
@@ -123,6 +124,15 @@ describe('ActionsNotifier', () => {
 
     expect(await notifier.notify([], NOW)).toBe(0);
     expect(alerts.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('names the market of the action beside the home market of the app', async () => {
+    const { notifier, alerts } = notifierFor(buildPrisma());
+
+    await notifier.notify([opened()], NOW);
+
+    expect(dispatched(alerts)[0].action.country).toBe('de');
+    expect(dispatched(alerts)[0].app.country).toBe('us');
   });
 
   it('emits a typed payload for a newly opened action', async () => {

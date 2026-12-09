@@ -6,6 +6,7 @@ import {
   type GranularAlertPayload,
 } from '@asobeast/shared';
 import type { Translate } from '../i18n/translator';
+import { actionMarketOf } from './action-lines';
 import { sentenceOf } from './report/report-sentences';
 
 export interface FeedRow {
@@ -32,6 +33,7 @@ export interface HomeInput {
 export const REMOVED_APP: unique symbol = Symbol('removed app');
 
 export function eventMarket(payload: GranularAlertPayload): string | null {
+  if (payload.event === 'action.opened') return actionMarketOf(payload);
   if ('chart' in payload) return payload.chart.country;
   if ('keyword' in payload && payload.keyword && 'country' in payload.keyword) {
     return payload.keyword.country;

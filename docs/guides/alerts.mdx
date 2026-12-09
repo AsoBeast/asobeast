@@ -260,7 +260,8 @@ A granular event looks like this.
     "priority": "high",
     "impact": 71,
     "firstSeenAt": "2026-07-30T03:10:00.000Z",
-    "reopened": false
+    "reopened": false,
+    "country": "us"
   },
   "keyword": { "id": "cl…", "text": "budget planner" },
   "evidence": {
@@ -275,6 +276,8 @@ A granular event looks like this.
   "link": "https://aso.example.com/actions?action=cl…"
 }
 ```
+
+`action.country` is the market the action is about, which can differ from the app's home market in `app.country`. An event stored before it existed leaves it out; read `app.country` then.
 
 A milestone and an overtake look like this. `rank.first` carries `position` and `depth` instead of the move. `fromDepth` and `toDepth` are the depths those two checks reached, usually about 30 on Google Play. `resultCount` fields carry meaning only at 0, which says the store lists no apps for the search on that side: a drop carries `toResultCount`, an improvement carries `fromResultCount`, a milestone can carry both, and an overtake carries none because both apps sat in the same search. `rank.dropped`, `rank.improved`, `rank.milestone` and `rank.overtaken` also carry `fromDate`, the UTC day of the check they compare with, only when that check is older than the day before. Confirmed alerts never carry it.
 
