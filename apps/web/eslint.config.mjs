@@ -93,10 +93,6 @@ const eslintConfig = defineConfig([
     rules: { "no-restricted-syntax": "off" },
   },
   {
-    files: ["src/lib/time-zones.ts"],
-    rules: { "max-lines": "off" },
-  },
-  {
     files: ["src/components/ui/**", "e2e/**"],
     rules: {
       "max-lines": "off",

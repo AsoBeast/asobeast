@@ -1,6 +1,6 @@
 import type { KeywordClass } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
-import { readScoreSignals } from '../scoring/score-signals';
+import { readScoreSignals, serpLeadersOf } from '../scoring/score-signals';
 import { AppFacts, classFacts } from './keywords.mapper';
 import { KeywordApp } from './keywords.support';
 import { listingFacts } from './listing-facts';
@@ -56,14 +56,18 @@ const classesOf = (
   facts: AppFacts,
 ): KeywordClasses =>
   new Map(
-    rows.map((row) => [
-      row.keywordId,
-      classFacts(
-        row,
-        facts.classOf,
-        readScoreSignals(row.keyword.metrics[0]?.stats),
-      ).keywordClass,
-    ]),
+    rows.map((row) => {
+      const stats = row.keyword.metrics[0]?.stats;
+      return [
+        row.keywordId,
+        classFacts(
+          row,
+          facts.classOf,
+          readScoreSignals(stats),
+          serpLeadersOf(stats),
+        ).keywordClass,
+      ];
+    }),
   );
 
 export async function trackedKeywordClasses(

@@ -123,6 +123,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "An Action Center action now closes only after its rule has stayed quiet on two days in a row, and a closed one comes back only after its rule fires on two days in a row, so one failed check no longer closes an action and reopens it with an alert the next day. Actions about a keyword you paused, a country AsoBeast could not read or an app the store no longer lists wait as they are instead of closing as if they were fixed. A snooze that has run out ends in the next daily run whatever its rule does, a dismissed action is kept while its rule keeps firing, and two pages whose names differ only in capitals no longer stop a workspace's actions from updating.",
       },
       {
+        kind: "fixed",
+        title: "Competitor names stay out of keyword advice",
+        text: "Action Center advice no longer asks you to put another app's name into your listing when the search results show whose name it is: a keyword that one of the first three apps in its results is named after now reads as a competitor brand, unless several unrelated apps share the word. A name written joined or apart, such as e-Devlet and edevlet, now counts as your own name, and a word you track with and without accents, such as Türkiye and Turkiye, raises one action instead of two.",
+      },
+      {
         kind: "improved",
         title: "Times in your own time zone",
         text: "Times across the app, such as when the next run starts, when a store last synced and when an alert happened, now read in your own time zone with the difference from UTC beside them, and dates follow your time zone too: when your trial ends or your plan renews, when a token expires, when a review was written and when an app was last updated. Hover any time to see it in UTC. The alerts page groups alerts by your own day. Chart days, check days and change days stay in UTC, as the daily run counts them, and say so where they sit beside a local time.",

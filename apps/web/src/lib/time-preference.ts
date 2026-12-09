@@ -21,22 +21,15 @@ export function timePreferenceOf(
 ): TimePreference {
   if (!user) return NO_TIME_PREFERENCE;
   return {
-    timeZone: isValidTimeZone(user.timeZone) ? user.timeZone : null,
+    timeZone: user.timeZone || null,
     clockFormat: isClockFormat(user.clockFormat) ? user.clockFormat : null,
   };
 }
 
-export function chosenZone(
-  user: AuthUser | undefined,
-  preferred: string | null,
-): string | null {
-  return user ? (user.timeZone ?? null) : preferred;
-}
-
-const ZONE_CHECK_LIMIT = 64;
+const ZONE_CHECK_LIMIT = 512;
 const zoneChecks = new Map<string, boolean>();
 
-const readableZone = (zone: string): boolean =>
+export const readableZone = (zone: string): boolean =>
   cachedIn(zoneChecks, zone, ZONE_CHECK_LIMIT, () => isValidTimeZone(zone));
 
 export function effectiveZone(

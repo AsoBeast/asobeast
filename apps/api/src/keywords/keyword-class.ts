@@ -1,11 +1,15 @@
-import { isUnsegmented, KeywordClass, SerpFlag } from '@asobeast/shared';
-import { sameWord } from '../scoring/plurals';
+import { KeywordClass, SerpFlag } from '@asobeast/shared';
+import { SerpLeader } from '../scoring/score-signals';
 import {
   BrandName,
   brandNameOf,
   contentWords,
   developerNameOf,
+  developerWordsOf,
+  holdsJoined,
+  wordMatches,
 } from './brand-words';
+import { isOwnLeader, namedByLeaders, OwnIdentity } from './leader-brands';
 
 export const GENERIC_SERP_RELEVANCE = 0.5;
 export const CATEGORY_NAME_COMPETITORS = 2;
@@ -18,34 +22,32 @@ export interface BrandProfile {
   own: readonly BrandName[];
   competitors: readonly BrandName[];
   categories: readonly BrandName[];
+  identity: OwnIdentity;
 }
 
 export interface ClassifiableKeyword {
   text: string;
   flags: readonly SerpFlag[];
   serpRelevance: number | null;
+  leaders?: readonly SerpLeader[];
 }
 
-const wordMatches = (word: string, brandWord: string): boolean =>
-  isUnsegmented(brandWord)
-    ? word.includes(brandWord)
-    : sameWord(word, brandWord);
-
 const containsName = (words: readonly string[], name: BrandName): boolean =>
-  [...name].every((brandWord) =>
+  name.every((brandWord) =>
     words.some((word) => wordMatches(word, brandWord)),
-  );
+  ) || holdsJoined(words, name);
 
 const sameName = (left: BrandName, right: BrandName): boolean =>
-  left.size === right.size &&
-  containsName([...left], right) &&
-  containsName([...right], left);
+  new Set(left).size === new Set(right).size &&
+  containsName(left, right) &&
+  containsName(right, left);
 
 const isName = (name: BrandName | null): name is BrandName => name !== null;
 
 export function brandProfileOf(input: {
   title: string | null;
   developer: string | null;
+  storeAppId?: string | null;
   competitorTitles: readonly (string | null)[];
 }): BrandProfile {
   const named = input.competitorTitles
@@ -61,6 +63,10 @@ export function brandProfileOf(input: {
     ].filter(isName),
     competitors: named.filter((name) => !shared(name)),
     categories: named.filter(shared),
+    identity: {
+      appIds: input.storeAppId ? [input.storeAppId] : [],
+      developerWords: developerWordsOf(input.developer),
+    },
   };
 }
 
@@ -71,6 +77,7 @@ export function profileForListing(
   const marketNames = listing.titles.map(brandNameOf).filter(isName);
   const listed = (name: BrandName) => containsName(listing.words, name);
   return {
+    ...profile,
     own: [...profile.own, ...marketNames],
     competitors: profile.competitors.filter((name) => !listed(name)),
     categories: [...profile.categories, ...profile.competitors.filter(listed)],
@@ -95,5 +102,12 @@ export function classifyKeyword(
   if (profile.own.some(holds)) return 'ownBrand';
   if (profile.competitors.some(holds)) return 'competitorBrand';
   if (profile.categories.some(holds)) return 'generic';
-  return keyword.flags.includes('brand') ? 'competitorBrand' : 'generic';
+  if (namedByLeaders(words, keyword.leaders ?? [], profile.identity)) {
+    return 'competitorBrand';
+  }
+  if (!keyword.flags.includes('brand')) return 'generic';
+  const [first] = keyword.leaders ?? [];
+  return first && isOwnLeader(first, profile.identity)
+    ? 'ownBrand'
+    : 'competitorBrand';
 }

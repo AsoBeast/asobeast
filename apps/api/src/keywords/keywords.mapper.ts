@@ -18,7 +18,11 @@ import {
   utcDayOf,
 } from '@asobeast/shared';
 import { appOpportunity } from '../scoring/keyword-opportunity';
-import { readScoreSignals } from '../scoring/score-signals';
+import {
+  readScoreSignals,
+  SerpLeader,
+  serpLeadersOf,
+} from '../scoring/score-signals';
 import { dropStreakOf } from './keyword-drop-streak';
 import type { RetainedPositionFacts } from './keyword-position-facts';
 import { KeywordFieldIndex, reportedSource } from './keyword-field-index';
@@ -284,6 +288,7 @@ export type KeywordClassOf = (keyword: {
   country: string;
   flags: readonly SerpFlag[];
   serpRelevance: number | null;
+  leaders?: readonly SerpLeader[];
 }) => KeywordClass;
 
 export interface AppFacts {
@@ -301,6 +306,7 @@ export function classFacts(
   },
   classOf: KeywordClassOf | undefined,
   signals: ScoreSignals | null,
+  leaders: readonly SerpLeader[],
 ): Pick<TrackedKeywordItem, 'keywordClass' | 'keywordClassSource'> {
   if (!classOf) return {};
   if (isKeywordClass(row.keywordClass)) {
@@ -312,6 +318,7 @@ export function classFacts(
       country: row.keyword.country,
       flags: signals?.flags ?? [],
       serpRelevance: signals?.serpRelevance ?? null,
+      leaders,
     }),
     keywordClassSource: 'detected',
   };
@@ -342,7 +349,8 @@ export function toTrackedKeywordItem(
     row.source,
     app.inKeywordField?.(row.keyword.country, row.keyword.text) ?? false,
   );
-  const signals = readScoreSignals(metric?.stats);
+  const stats = metric?.stats;
+  const signals = readScoreSignals(stats);
   const { volume, relevance, opportunity } = appOpportunity({
     source,
     keywordText: row.keyword.text,
@@ -376,6 +384,6 @@ export function toTrackedKeywordItem(
       ? { uncovered: app.uncovered(row.keyword) }
       : {}),
     ...listingMarks(app, row.keyword),
-    ...classFacts(row, app.classOf, signals),
+    ...classFacts(row, app.classOf, signals, serpLeadersOf(stats)),
   };
 }

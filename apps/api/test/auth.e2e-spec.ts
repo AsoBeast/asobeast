@@ -411,17 +411,17 @@ describe('Auth (enabled, self-hosted)', () => {
       });
     });
 
-    it.each(['UTC', 'Asia/Calcutta'])(
-      'stores %s as it was sent',
-      async (timeZone) => {
-        const cookie = await registerOwner();
+    it.each([
+      ['UTC', 'UTC'],
+      ['Asia/Calcutta', 'Asia/Kolkata'],
+    ])('stores %s as %s', async (sent, timeZone) => {
+      const cookie = await registerOwner();
 
-        await patch(cookie, { timeZone }).expect(200);
+      await patch(cookie, { timeZone: sent }).expect(200);
 
-        await expect(stored()).resolves.toMatchObject({ timeZone });
-        expect((await me(cookie)).timeZone).toBe(timeZone);
-      },
-    );
+      await expect(stored()).resolves.toMatchObject({ timeZone });
+      expect((await me(cookie)).timeZone).toBe(timeZone);
+    });
 
     it('stores a zone in its own letter case', async () => {
       const cookie = await registerOwner();

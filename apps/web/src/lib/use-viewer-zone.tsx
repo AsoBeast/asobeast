@@ -92,6 +92,21 @@ export function ViewerZoneProvider({
   return <ServerTimeContext value={value}>{children}</ServerTimeContext>;
 }
 
+export function PreferredTimeProvider({
+  preferred,
+  children,
+}: {
+  preferred: TimePreference;
+  children: ReactNode;
+}) {
+  const { zone, clock } = use(ServerTimeContext);
+  return (
+    <ViewerZoneProvider zone={zone} clock={clock} preferred={preferred}>
+      {children}
+    </ViewerZoneProvider>
+  );
+}
+
 export function StoredTimeProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const [store] = useState(() => storedTimeStore(client));
@@ -114,7 +129,7 @@ export function useViewerZone(): string {
   return useSyncExternalStore(
     browserZone.subscribe,
     () => effectiveZone(stored.timeZone, browserZone.snapshot()),
-    () => preferred.timeZone ?? zone,
+    () => effectiveZone(preferred.timeZone, zone),
   );
 }
 
