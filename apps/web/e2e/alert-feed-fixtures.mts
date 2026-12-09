@@ -591,7 +591,7 @@ const zoneItem = (id: string, occurredAt: string, text: string) =>
 
 export function zoneAlertEvents(now: number): AlertEventItem[] {
   return [
-    zoneItem("evt-zone-now", new Date(now - 1000).toISOString(), "zone now"),
+    zoneItem("evt-zone-now", new Date(now).toISOString(), "zone now"),
     zoneItem("evt-zone-morning", "2026-07-04T10:00:00.000Z", "zone morning"),
     zoneItem("evt-zone-evening", "2026-07-04T04:00:00.000Z", "zone evening"),
   ];
