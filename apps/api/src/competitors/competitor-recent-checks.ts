@@ -69,6 +69,7 @@ export async function newestChecks(
   prisma: PrismaService,
   appIds: readonly string[],
   keywordIds: readonly string[],
+  through: string,
   perSeries: number,
 ): Promise<DepthChecks> {
   if (keywordIds.length === 0 || appIds.length < 2) return new Map();
@@ -81,6 +82,7 @@ export async function newestChecks(
       SELECT "appId", "keywordId", date, position, depth, "resultCount"
       FROM "KeywordRanking"
       WHERE "appId" = app.id AND "keywordId" = keyword.id
+        AND date <= ${through}::date
       ORDER BY date DESC
       LIMIT ${perSeries}
     ) AS ranking

@@ -99,6 +99,7 @@ describe('CompetitorMovesService', () => {
     expect(rawValues(prisma.$queryRaw)).toEqual([
       ['you', 'alpha'],
       ['k1'],
+      '2026-12-09',
       RANK_MOVE_SERIES_LENGTH,
     ]);
     const everyQuery = [

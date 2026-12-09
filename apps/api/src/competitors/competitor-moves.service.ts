@@ -71,7 +71,7 @@ export class CompetitorMovesService {
         },
         select: { appId: true, ratingCount: true, capturedAt: true },
       }),
-      this.trackedKeywords(appId, listedIds),
+      this.trackedKeywords(appId, listedIds, today),
     ]);
 
     const moves = competitorMoves({
@@ -92,6 +92,7 @@ export class CompetitorMovesService {
   private async trackedKeywords(
     appId: string,
     listedIds: readonly string[],
+    today: string,
   ): Promise<MovesKeyword[]> {
     const tracked = await this.prisma.trackedKeyword.findMany({
       where: { appId, active: true },
@@ -101,6 +102,7 @@ export class CompetitorMovesService {
       this.prisma,
       [appId, ...listedIds],
       tracked.map(({ keyword }) => keyword.id),
+      today,
       RANK_MOVE_SERIES_LENGTH,
     );
     return tracked.map(({ keyword }) => ({

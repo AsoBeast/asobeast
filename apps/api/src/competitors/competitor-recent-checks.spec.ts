@@ -185,9 +185,16 @@ describe('newestChecks', () => {
     prisma: ReturnType<typeof rawPrisma>,
     appIds: string[],
     keywordIds: string[],
-  ) => newestChecks(prisma as unknown as PrismaService, appIds, keywordIds, 4);
+  ) =>
+    newestChecks(
+      prisma as unknown as PrismaService,
+      appIds,
+      keywordIds,
+      '2026-11-03',
+      4,
+    );
 
-  it('reads the newest checks of every app and keyword in one query, however old', async () => {
+  it('reads the newest checks of every app and keyword through a day in one query, however old', async () => {
     const prisma = rawPrisma();
 
     const checks = await loadNewest(prisma, ['you', 'rival'], ['k1', 'k2']);
@@ -196,6 +203,7 @@ describe('newestChecks', () => {
     expect((prisma.$queryRaw.mock.calls[0] as unknown[]).slice(1)).toEqual([
       ['you', 'rival'],
       ['k1', 'k2'],
+      '2026-11-03',
       4,
     ]);
     expect(

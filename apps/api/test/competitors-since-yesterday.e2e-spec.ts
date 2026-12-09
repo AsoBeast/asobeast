@@ -246,6 +246,21 @@ describe('GET /apps/:id/competitors/since-yesterday (e2e)', () => {
     expect((await sinceYesterday(primary.id)).moves).toEqual([]);
   });
 
+  it('reads no check dated after today', async () => {
+    const primary = await createApp('Primary');
+    const bravo = await createApp('Bravo', primary.id);
+    const memeMaker = await trackKeyword(primary.id, 'meme maker');
+    await ranks(bravo.id, memeMaker, {
+      [-3]: 6,
+      [-2]: 12,
+      [-1]: 8,
+      0: 7,
+      1: 6,
+    });
+
+    expect((await sinceYesterday(primary.id)).moves).toEqual([]);
+  });
+
   it('reads only active keywords', async () => {
     const primary = await createApp('Primary');
     const bravo = await createApp('Bravo', primary.id);
