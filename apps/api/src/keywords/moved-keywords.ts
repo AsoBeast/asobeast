@@ -46,7 +46,7 @@ async function strongWordsIn(
   app: KeywordApp,
   country: string,
   localization: string,
-): Promise<Set<string>> {
+): Promise<Set<string>[]> {
   const listings = await Promise.all(
     [null, localization].map((read) =>
       tx.appSnapshot.findFirst({
@@ -56,10 +56,10 @@ async function strongWordsIn(
       }),
     ),
   );
-  return new Set(
-    listings.flatMap((listing) =>
-      listing ? tokenize(`${listing.title} ${listing.subtitle ?? ''}`) : [],
-    ),
+  return listings.flatMap((listing) =>
+    listing
+      ? [new Set(tokenize(`${listing.title} ${listing.subtitle ?? ''}`))]
+      : [],
   );
 }
 
@@ -82,14 +82,13 @@ async function listedKeywordIds(
     ),
   );
   return dropped
-    .filter(({ text, country }) => {
-      const present = words.get(country);
-      return (
-        present !== undefined &&
+    .filter(
+      ({ text, country }) =>
         contentWordsOf(text).length > 0 &&
-        wordsToAdd(text, present).length === 0
-      );
-    })
+        (words.get(country) ?? []).some(
+          (present) => wordsToAdd(text, present).length === 0,
+        ),
+    )
     .map((keyword) => keyword.keywordId);
 }
 

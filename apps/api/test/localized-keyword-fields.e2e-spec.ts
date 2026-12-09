@@ -367,6 +367,36 @@ describe('Localized keyword fields (e2e)', () => {
       },
     );
 
+    it.each([
+      ['never joins the words of two listings', 'Tracker diario', false],
+      ['keeps a phrase one listing holds whole', 'Habit tracker diario', true],
+    ])('E-SAV-04i %s', async (_case, localizedSubtitle, kept) => {
+      const appId = await seedApp();
+      await save(appId, 'es-MX', {
+        text: 'habit tracker,journal',
+        trackIn: ['us'],
+      }).expect(200);
+      await listed(appId, 'Habit diary');
+      await harness.prisma.appSnapshot.create({
+        data: {
+          appId,
+          localization: 'es-MX',
+          title: 'Notably',
+          subtitle: localizedSubtitle,
+          description: '',
+          raw: {},
+        },
+      });
+
+      await save(appId, 'es-MX', { text: 'journal', trackIn: [] }).expect(200);
+
+      expect(await trackedRow(appId, 'us', 'habit tracker')).toEqual(
+        kept
+          ? { active: true, source: 'MANUAL' }
+          : { active: false, source: 'KEYWORD_FIELD' },
+      );
+    });
+
     it('E-SAV-04e keeps a moved phrase when its localization is removed', async () => {
       const appId = await seedApp();
       await save(appId, 'es-MX', {
