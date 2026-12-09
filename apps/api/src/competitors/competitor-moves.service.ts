@@ -2,18 +2,18 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   addUtcDays,
   CompetitorsSinceYesterday,
-  THREAT_WINDOW_DAYS,
   utcDayOf,
 } from '@asobeast/shared';
 import { HOME_EVENTS, HOME_LISTING } from '../apps/listing';
 import { PrismaService } from '../prisma/prisma.service';
 import { utcDay } from '../rankings/rankings.support';
 import { competitorMoves, MovesKeyword } from './competitor-moves';
+import { RANK_MOVE_SERIES_LENGTH } from './competitor-rank-moves';
 import {
   COMPETITOR_RATING_SPIKE_BASELINE_DAYS,
   dailyRatingCounts,
 } from './competitor-rating-spike';
-import { recentChecks } from './competitor-recent-checks';
+import { newestChecks } from './competitor-recent-checks';
 
 const byApp = <T extends { appId: string }>(
   rows: readonly T[],
@@ -71,7 +71,7 @@ export class CompetitorMovesService {
         },
         select: { appId: true, ratingCount: true, capturedAt: true },
       }),
-      this.trackedKeywords(appId, listedIds, today),
+      this.trackedKeywords(appId, listedIds),
     ]);
 
     const moves = competitorMoves({
@@ -92,17 +92,16 @@ export class CompetitorMovesService {
   private async trackedKeywords(
     appId: string,
     listedIds: readonly string[],
-    today: string,
   ): Promise<MovesKeyword[]> {
     const tracked = await this.prisma.trackedKeyword.findMany({
       where: { appId, active: true },
       select: { keyword: { select: { id: true, text: true, country: true } } },
     });
-    const checks = await recentChecks(
+    const checks = await newestChecks(
       this.prisma,
       [appId, ...listedIds],
       tracked.map(({ keyword }) => keyword.id),
-      addUtcDays(today, -THREAT_WINDOW_DAYS),
+      RANK_MOVE_SERIES_LENGTH,
     );
     return tracked.map(({ keyword }) => ({
       keyword,

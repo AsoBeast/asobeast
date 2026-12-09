@@ -64,3 +64,26 @@ export async function recentChecks(
   });
   return groupChecks(rows);
 }
+
+export async function newestChecks(
+  prisma: PrismaService,
+  appIds: readonly string[],
+  keywordIds: readonly string[],
+  perSeries: number,
+): Promise<DepthChecks> {
+  if (keywordIds.length === 0 || appIds.length < 2) return new Map();
+  const rows = await prisma.$queryRaw<RankingCheckRow[]>`
+    SELECT ranking."appId", ranking."keywordId", ranking.date,
+      ranking.position, ranking.depth, ranking."resultCount"
+    FROM unnest(${[...appIds]}::text[]) AS app(id)
+    CROSS JOIN unnest(${[...keywordIds]}::text[]) AS keyword(id)
+    CROSS JOIN LATERAL (
+      SELECT "appId", "keywordId", date, position, depth, "resultCount"
+      FROM "KeywordRanking"
+      WHERE "appId" = app.id AND "keywordId" = keyword.id
+      ORDER BY date DESC
+      LIMIT ${perSeries}
+    ) AS ranking
+    ORDER BY ranking.date DESC`;
+  return groupChecks(rows);
+}

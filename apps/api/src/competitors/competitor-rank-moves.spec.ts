@@ -2,6 +2,7 @@ import {
   enteredTopTenSince,
   leftTopTenSince,
   overtakeSince,
+  RANK_MOVE_SERIES_LENGTH,
   rankMoveSince,
 } from './competitor-rank-moves';
 import { DepthCheck } from './competitor-recent-checks';
@@ -298,5 +299,42 @@ describe('rankMoveSince', () => {
         SINCE,
       ),
     ).toBeNull();
+  });
+
+  it.each([
+    [
+      [5, 5, 5, 5, 5],
+      [6, 7, 14, 5, 3],
+    ],
+    [
+      [5, 5, 5, 5, 5],
+      [14, 15, 5, 6, 6],
+    ],
+    [
+      [12, 11, 9, 9, 9],
+      [8, 8, 12, 12, 12],
+    ],
+    [
+      [20, 11, 9, 4, 3],
+      [8, 14, 13, 6, 5],
+    ],
+  ])('judges %j against %j on the newest checks alone', (you, rival) => {
+    const days = [
+      '2026-12-09',
+      '2026-12-08',
+      '2026-12-07',
+      '2026-12-06',
+      '2026-12-05',
+    ];
+    const series = (positions: number[]): DepthCheck[] =>
+      checks(
+        ...positions.map((position, index): Entry => [days[index], position]),
+      );
+    const newest = (positions: number[]): DepthCheck[] =>
+      series(positions).slice(0, RANK_MOVE_SERIES_LENGTH);
+
+    expect(rankMoveSince(newest(you), newest(rival), SINCE)).toEqual(
+      rankMoveSince(series(you), series(rival), SINCE),
+    );
   });
 });

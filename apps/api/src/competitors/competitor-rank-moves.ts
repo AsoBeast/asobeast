@@ -3,6 +3,8 @@ import { inTier } from '../rankings/rank-milestones';
 import { DepthCheck } from './competitor-recent-checks';
 import { overtookOn } from './competitor-threats';
 
+export const RANK_MOVE_SERIES_LENGTH = 4;
+
 export type TopTenKind = 'enteredTopTen' | 'leftTopTen';
 
 export type RankMove =

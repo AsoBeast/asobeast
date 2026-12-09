@@ -1,5 +1,9 @@
 import { PrismaService } from '../prisma/prisma.service';
-import { groupChecks, recentChecks } from './competitor-recent-checks';
+import {
+  groupChecks,
+  newestChecks,
+  recentChecks,
+} from './competitor-recent-checks';
 
 const fakePrisma = (
   rows: {
@@ -152,6 +156,62 @@ describe('recentChecks', () => {
 
     expect(await load(prisma, ['you'], ['k1'])).toEqual(new Map());
     expect(prisma.keywordRanking.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('newestChecks', () => {
+  const rawPrisma = () => ({
+    $queryRaw: jest.fn().mockResolvedValue([
+      {
+        appId: 'rival',
+        keywordId: 'k1',
+        date: new Date('2026-11-03'),
+        position: 8,
+        depth: 200,
+        resultCount: 180,
+      },
+      {
+        appId: 'rival',
+        keywordId: 'k1',
+        date: new Date('2026-10-02'),
+        position: 12,
+        depth: 200,
+        resultCount: 180,
+      },
+    ]),
+  });
+
+  const loadNewest = (
+    prisma: ReturnType<typeof rawPrisma>,
+    appIds: string[],
+    keywordIds: string[],
+  ) => newestChecks(prisma as unknown as PrismaService, appIds, keywordIds, 4);
+
+  it('reads the newest checks of every app and keyword in one query, however old', async () => {
+    const prisma = rawPrisma();
+
+    const checks = await loadNewest(prisma, ['you', 'rival'], ['k1', 'k2']);
+
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect((prisma.$queryRaw.mock.calls[0] as unknown[]).slice(1)).toEqual([
+      ['you', 'rival'],
+      ['k1', 'k2'],
+      4,
+    ]);
+    expect(
+      checks
+        .get('k1')
+        ?.get('rival')
+        ?.map(({ date }) => date),
+    ).toEqual(['2026-11-03', '2026-10-02']);
+  });
+
+  it('asks nothing without a keyword or a competitor', async () => {
+    const prisma = rawPrisma();
+
+    expect(await loadNewest(prisma, ['you', 'rival'], [])).toEqual(new Map());
+    expect(await loadNewest(prisma, ['you'], ['k1'])).toEqual(new Map());
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 });
 
