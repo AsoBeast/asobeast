@@ -130,6 +130,25 @@ describe('comparePeers', () => {
     expect(figures.fellLikeYou).toBeNull();
   });
 
+  it('counts the peers for a fall of exactly one point', () => {
+    const figures = comparePeers(input(build(fallOf(['own'], 1), 100)));
+    expect(figures.own.change).toBe(-1);
+    expect(figures.fellLikeYou).toBe(0);
+  });
+
+  it('rounds the levels only once the line is chained', () => {
+    const keywords = build(
+      (keyword, day, list) =>
+        keyword <= 3 && day >= 6 + keyword ? swap(list, 'own', 'n1') : list,
+      30,
+    );
+    const figures = comparePeers(input(keywords));
+    expect(figures.days.map(({ own }) => own)).toEqual([
+      100, 100, 100, 100, 96.7, 93.3, 90,
+    ]);
+    expect(figures.own).toEqual({ share: 90, change: -10 });
+  });
+
   it('lists an app of the same developer and leaves it out of the pool', () => {
     const figures = comparePeers(
       input(build(fallOf(['own', 'p1'])), { sameDeveloper: new Set(['p1']) }),
