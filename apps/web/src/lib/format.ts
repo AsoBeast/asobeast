@@ -278,6 +278,14 @@ export function formatMoment(value: string, zone: string): string {
   return `${dateFormatter.format(wall)}, ${formatClock(wall)} ${offsetLabel(offset)}`;
 }
 
+export function formatMomentDate(value: string, zone: string): string {
+  return dateFormatter.format(wallClockIn(value, zone).wall);
+}
+
+export function formatMomentDayMonth(value: string, zone: string): string {
+  return dayMonthFormatter.format(wallClockIn(value, zone).wall);
+}
+
 export function formatMomentClock(value: string, zone: string): string {
   return formatClock(wallClockIn(value, zone).wall);
 }

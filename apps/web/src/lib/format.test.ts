@@ -7,6 +7,8 @@ import {
   formatDateIn,
   formatMoment,
   formatMomentClock,
+  formatMomentDate,
+  formatMomentDayMonth,
   momentDay,
   formatUtcDateTime,
   formatUtcClock,
@@ -302,6 +304,30 @@ describe("formatMomentClock", () => {
     ["2026-07-04T07:00:00.000Z", "America/Los_Angeles", "12:00 AM"],
   ])("writes %s in %s as %s", (value, zone, expected) => {
     expect(formatMomentClock(value, zone)).toBe(expected);
+  });
+});
+
+describe("formatMomentDate", () => {
+  it.each([
+    ["2026-07-04T00:30:00.000Z", "America/Los_Angeles", "Jul 3, 2026"],
+    ["2026-07-04T00:30:00.000Z", "UTC", "Jul 4, 2026"],
+    ["2026-07-03T12:00:00.000Z", "Pacific/Kiritimati", "Jul 4, 2026"],
+    ["2026-07-03T12:00:00.000Z", "UTC", "Jul 3, 2026"],
+    ["2026-07-04T00:30:00.000Z", "Mars/Olympus", "Jul 4, 2026"],
+  ])("words %s in %s as %s", (value, zone, expected) => {
+    expect(formatMomentDate(value, zone)).toBe(expected);
+  });
+});
+
+describe("formatMomentDayMonth", () => {
+  it.each([
+    ["2026-07-11T00:30:00.000Z", "America/Los_Angeles", "Jul 10"],
+    ["2026-07-11T00:30:00.000Z", "UTC", "Jul 11"],
+    ["2026-12-31T12:00:00.000Z", "Pacific/Kiritimati", "Jan 1"],
+    ["2026-12-31T12:00:00.000Z", "UTC", "Dec 31"],
+    ["2026-07-11T00:30:00.000Z", "Mars/Olympus", "Jul 11"],
+  ])("words %s in %s as %s", (value, zone, expected) => {
+    expect(formatMomentDayMonth(value, zone)).toBe(expected);
   });
 });
 
