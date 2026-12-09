@@ -24,6 +24,7 @@ import { DraftActionList } from "./DraftActionList";
 import { DraftKeywordList } from "./DraftKeywordList";
 import { DraftTargetList } from "./DraftTargetList";
 import { DRAFT_COVERAGE_ID, VerdictFigures } from "./DraftVerdict";
+import { notReadLabel } from "./verdict-words";
 import type { CoveragePreview } from "./use-coverage-preview";
 
 const MISSING_SHOWN = 8;
@@ -121,6 +122,12 @@ function PreviewBody({ result }: { result: CoveragePreviewResult }) {
       <DraftKeywordList
         title="Still not covered"
         rows={groups.missing}
+        shown={MISSING_SHOWN}
+        showCountry={showCountry}
+      />
+      <DraftKeywordList
+        title={notReadLabel(groups.unknown.map((row) => row.draft))}
+        rows={groups.unknown}
         shown={MISSING_SHOWN}
         showCountry={showCountry}
       />

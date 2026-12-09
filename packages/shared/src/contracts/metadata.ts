@@ -86,6 +86,7 @@ export interface CoverageVerdict {
   fields: CoverageFieldStatus[];
   covered: boolean;
   wordsSplit: boolean;
+  unknown?: boolean;
 }
 
 export interface CoveragePreviewKeyword {

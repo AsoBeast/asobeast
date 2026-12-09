@@ -4,6 +4,10 @@ import {
   COVERAGE_PREVIEW_MARKETS_COOKIE,
 } from "./coverage-preview.mts";
 import { APP_DRAFT_LOCALES_ID, LONG_DESCRIPTION } from "./fixtures.mts";
+import {
+  METADATA_AUDIT_COOKIE,
+  SUBTITLE_UNREAD_VARIANT,
+} from "./metadata-fixtures.mts";
 import { holdRequest } from "./held-request.mts";
 import { hydrated } from "./hydrated.mts";
 import { fieldRequests, seedLocalizations } from "./localizations.mts";
@@ -265,6 +269,34 @@ test("lists the keywords a new title covers and loses", async ({ page }) => {
     verdict(page).getByTitle("The draft covers 2 of 3, fair", { exact: true }),
   ).toBeVisible();
   await expect(verdict(page).getByRole("img")).toHaveCount(0);
+});
+
+test("lists a keyword an unread subtitle could hold apart from the known misses", async ({
+  page,
+}) => {
+  await withCookie(page, METADATA_AUDIT_COOKIE, SUBTITLE_UNREAD_VARIANT);
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await expect(field(page, "Subtitle")).toHaveValue("");
+
+  await (await hydrated(field(page, "Title"))).fill("Focus Timer Pro");
+
+  const unread = section(page, "Subtitle not read");
+  await expect(unread).toContainText("pomodoro");
+  await expect(unread).toContainText("productivity app");
+  await expect(section(page, "Still not covered")).toHaveCount(0);
+
+  await field(page, "Subtitle").fill("Pomodoro for deep focus");
+
+  await expect(section(page, "Newly covered")).toContainText("pomodoro");
+  const missing = section(page, "Still not covered");
+  await expect(missing).toContainText("productivity app");
+  await expect(missing).toContainText("Live subtitle not read");
+  await expect(section(page, "Subtitle not read")).toHaveCount(0);
+
+  await field(page, "Subtitle").fill("");
+
+  await expect(section(page, "Subtitle not read")).toContainText("pomodoro");
+  await expect(section(page, "Still not covered")).toHaveCount(0);
 });
 
 test("lists the open action a draft resolves and links to it", async ({

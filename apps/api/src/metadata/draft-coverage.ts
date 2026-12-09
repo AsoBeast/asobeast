@@ -82,7 +82,8 @@ const mergeTexts = (
   ...base,
   title: draft.title ?? base.title,
   subtitle: draft.subtitle ?? base.subtitle,
-  subtitleUnread: draft.subtitle === undefined && base.subtitleUnread === true,
+  subtitleUnread:
+    base.subtitleUnread === true && (draft.subtitle ?? '').trim() === '',
   summary: draft.shortDescription ?? draft.subtitle ?? base.summary,
   description: draft.description ?? base.description,
 });
@@ -184,12 +185,16 @@ export function draftMarkets(
   return { judged, waiting };
 }
 
-const verdictOf = (coverage: KeywordCoverage): CoverageVerdict => ({
-  fields: coverage.fields,
-  covered:
-    coverage.wordsSplit || coverage.fields.some((field) => field.covered),
-  wordsSplit: coverage.wordsSplit,
-});
+const verdictOf = (coverage: KeywordCoverage): CoverageVerdict => {
+  const covered =
+    coverage.wordsSplit || coverage.fields.some((field) => field.covered);
+  return {
+    fields: coverage.fields,
+    covered,
+    wordsSplit: coverage.wordsSplit,
+    ...(covered || coverage.uncovered ? {} : { unknown: true }),
+  };
+};
 
 const changeOf = (
   live: CoverageVerdict,

@@ -306,9 +306,38 @@ describe("previewGroups", () => {
       ],
     });
 
-    expect(Object.keys(groups)).toEqual(["lost", "gained", "missing", "kept"]);
+    expect(Object.keys(groups)).toEqual([
+      "lost",
+      "gained",
+      "missing",
+      "unknown",
+      "kept",
+    ]);
     expect(groups.lost.map((entry) => entry.text)).toEqual(["c"]);
     expect(groups.kept.map((entry) => entry.text)).toEqual(["a"]);
+  });
+
+  it("lists a missing keyword the draft cannot judge apart from the known misses", () => {
+    const unknown = {
+      fields: [{ field: "subtitle" as const, covered: false, unread: true }],
+      covered: false,
+      wordsSplit: false,
+      unknown: true,
+    };
+    const { groups } = previewGroups({
+      markets: ["us"],
+      keywords: [
+        { ...row("a", "missing"), live: unknown, draft: unknown },
+        { ...row("b", "lost"), draft: unknown },
+        { ...row("c", "missing"), live: unknown },
+        row("d", "missing"),
+        row("e", "lost"),
+      ],
+    });
+
+    expect(groups.unknown.map((entry) => entry.text)).toEqual(["a"]);
+    expect(groups.missing.map((entry) => entry.text)).toEqual(["c", "d"]);
+    expect(groups.lost.map((entry) => entry.text)).toEqual(["b", "e"]);
   });
 
   it("counts a keyword once per market", () => {

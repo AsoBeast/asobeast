@@ -88,6 +88,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "A keyword action now names the field and the words to add, and only fields where the keyword fits without a store policy or repeat problem. A keyword waits instead of getting advice while its rankings settle.",
       },
       {
+        kind: "improved",
+        title: "Draft coverage says when a subtitle was not read",
+        text: "When AsoBeast could not read your App Store subtitle, the draft on the metadata page now lists the keywords it might hold as Subtitle not read instead of calling them not covered, and a target keyword it might hold says the same.",
+      },
+      {
         kind: "new",
         title: "Preview before you publish",
         text: "The metadata workbench now shows which listing actions a draft resolves or opens: keywords to add, keywords to move into a stronger field and text that breaks a store rule. An open or snoozed keyword action with room in a field can open the workbench with its words drafted, except in a keyword field App Store Connect manages.",

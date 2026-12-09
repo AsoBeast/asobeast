@@ -2,6 +2,8 @@ import type { MetadataAuditResult } from "@asobeast/shared";
 
 export const METADATA_AUDIT_COOKIE = "e2e_metadata_audit";
 
+export const SUBTITLE_UNREAD_VARIANT = "subtitleUnread";
+
 export const TITLE_OVER_LIMIT = "Focus Timer: Pomodoro and Deep Work Sessions";
 
 const LINTED_FIELDS: MetadataAuditResult["fields"] = [
@@ -40,6 +42,27 @@ const LINTED_FIELDS: MetadataAuditResult["fields"] = [
   },
 ];
 
+const withUnreadSubtitle = (
+  audit: MetadataAuditResult,
+): MetadataAuditResult => ({
+  ...audit,
+  fields: audit.fields.map((field) =>
+    field.field === "subtitle" ? { ...field, value: null, chars: 0 } : field,
+  ),
+  coverage: audit.coverage.map((row) => {
+    const fields = row.fields.map((status) =>
+      status.field === "subtitle"
+        ? { field: status.field, covered: false, unread: true }
+        : status,
+    );
+    return {
+      ...row,
+      fields,
+      uncovered: row.uncovered && !fields.some((status) => status.unread),
+    };
+  }),
+});
+
 export function metadataAuditVariant(
   variant: string | undefined,
   audit: MetadataAuditResult,
@@ -69,5 +92,6 @@ export function metadataAuditVariant(
       },
     };
   }
+  if (variant === SUBTITLE_UNREAD_VARIANT) return withUnreadSubtitle(audit);
   return audit;
 }

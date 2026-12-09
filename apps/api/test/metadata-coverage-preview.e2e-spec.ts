@@ -33,6 +33,7 @@ interface Listing {
   subtitle?: string;
   summary?: string;
   description?: string;
+  subtitleUnread?: boolean;
 }
 
 describe('Metadata coverage preview (e2e)', () => {
@@ -117,6 +118,7 @@ describe('Metadata coverage preview (e2e)', () => {
         subtitle: listing.subtitle ?? null,
         summary: listing.summary ?? listing.subtitle ?? null,
         description: listing.description ?? '',
+        subtitleUnread: listing.subtitleUnread ?? false,
         raw: {},
         capturedAt: D0,
       },
@@ -245,6 +247,42 @@ describe('Metadata coverage preview (e2e)', () => {
       [1, 'title', 'habit tracker', false, true],
       [3, 'subtitle', 'focus timer', true, false],
     ]);
+  });
+
+  it('answers unknown for a keyword the unread live subtitle could hold', async () => {
+    const appId = await createApp(Store.APP_STORE);
+    await capture(appId, { title: 'Focus Timer', subtitleUnread: true });
+    await track(appId, Store.APP_STORE, 'sleep sounds');
+    await track(appId, Store.APP_STORE, 'focus timer');
+
+    const kept = await preview(appId, {
+      localization: 'en-US',
+      title: 'Focus Timer Pro',
+      subtitle: '',
+    });
+    const written = await preview(appId, {
+      localization: 'en-US',
+      subtitle: 'Daily goals',
+    });
+
+    expect(
+      kept.keywords.map((row) => [
+        row.text,
+        row.change,
+        row.live.unknown,
+        row.draft.unknown,
+      ]),
+    ).toEqual([
+      ['sleep sounds', 'missing', true, true],
+      ['focus timer', 'kept', undefined, undefined],
+    ]);
+    expect(kept.counts).toMatchObject({ missing: 1, kept: 1 });
+    expect(written.keywords[0]).toMatchObject({
+      text: 'sleep sounds',
+      change: 'missing',
+      live: { unknown: true },
+    });
+    expect(written.keywords[0].draft).not.toHaveProperty('unknown');
   });
 
   it('answers no targets for a localization without targets', async () => {
