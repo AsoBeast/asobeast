@@ -506,6 +506,22 @@ describe('Auth (enabled, self-hosted)', () => {
       expect((await me(cookie)).timeZone).toBe('UTC');
     });
 
+    it('refuses an eleventh change within a minute and says how long to wait', async () => {
+      const cookie = await registerOwner();
+      const statuses: number[] = [];
+      let refused: request.Response | undefined;
+      for (let i = 0; i < 11; i += 1) {
+        const res = await patch(cookie, {
+          clockFormat: i % 2 === 0 ? '24h' : '12h',
+        });
+        statuses.push(res.status);
+        refused = res;
+      }
+
+      expect(statuses).toEqual([...Array<number>(10).fill(200), 429]);
+      expect(Number(refused?.headers['retry-after'])).toBeGreaterThan(0);
+    });
+
     it('answers them from login and password change', async () => {
       const cookie = await registerOwner();
       await patch(cookie, {
