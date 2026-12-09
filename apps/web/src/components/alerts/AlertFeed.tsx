@@ -14,6 +14,7 @@ import {
   alertEventsOptions,
   alertNewestOnVisitOptions,
 } from "@/lib/queries";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
 import {
   AlertEventList,
@@ -90,6 +91,7 @@ function useVisitMark(): string | null {
 
 export function AlertFeed() {
   const seenAt = useVisitMark();
+  const zone = useViewerZone();
   const { filters, query, setView } = useFeedFilters();
   const searchBox = useRef<HTMLDivElement>(null);
   const feed = useSuspenseInfiniteQuery(alertEventsOptions(filters));
@@ -137,7 +139,7 @@ export function AlertFeed() {
           />
         ) : (
           <AlertEventList
-            groups={dayGroups(shown, feed.dataUpdatedAt)}
+            groups={dayGroups(shown, feed.dataUpdatedAt, zone)}
             seenAt={seenAt}
           />
         )}

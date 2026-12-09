@@ -1,8 +1,10 @@
 import type { ActionEventItem } from "@asobeast/shared";
-import { formatDateTime } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { historyEntries } from "./action-history";
 
 export function ActionHistory({ events }: { events: ActionEventItem[] }) {
+  const zone = useViewerZone();
   if (events.length === 0) {
     return (
       <p className="text-body text-muted-foreground">
@@ -25,8 +27,8 @@ export function ActionHistory({ events }: { events: ActionEventItem[] }) {
             ) : null}
           </span>
           <span className="text-caption text-muted-foreground">
-            <time dateTime={entry.date}>{formatDateTime(entry.date)}</time> ·{" "}
-            {entry.actor}
+            <time dateTime={entry.date}>{formatMoment(entry.date, zone)}</time>{" "}
+            · {entry.actor}
           </span>
         </li>
       ))}

@@ -18,6 +18,8 @@ export const ALERT_EVENTS_COOKIE = "e2e_alert_events";
 
 export const ALERT_EVENTS_SLOW_MS = 1500;
 
+export const ALERT_EVENTS_ZONES = "zones";
+
 export const ALERT_EVENT_PAGE_SIZE = QUERY_BOUNDS.alertEventsLimit.default;
 
 export const LONG_ALERT_KEYWORD =
@@ -567,6 +569,33 @@ export const ALERT_EVENT_ITEMS: AlertEventItem[] = [
 );
 
 export const NEWEST_ALERT_EVENT = ALERT_EVENT_ITEMS[0];
+
+const zoneItem = (id: string, occurredAt: string, text: string) =>
+  item({
+    id,
+    occurredAt,
+    sentence: `Focus Timer climbed from #20 to #7 for "${text}" in US`,
+    primaryAppId: "app-1",
+    payload: {
+      event: "rank.improved",
+      occurredAt,
+      app: focusTimer,
+      keyword: keyword(`kw-${id}`, text),
+      from: 20,
+      to: 7,
+      fromDepth: RANK_DEPTH,
+      toDepth: RANK_DEPTH,
+      threshold: 5,
+    },
+  });
+
+export function zoneAlertEvents(now: number): AlertEventItem[] {
+  return [
+    zoneItem("evt-zone-now", new Date(now).toISOString(), "zone now"),
+    zoneItem("evt-zone-morning", "2026-07-04T10:00:00.000Z", "zone morning"),
+    zoneItem("evt-zone-evening", "2026-07-04T04:00:00.000Z", "zone evening"),
+  ];
+}
 
 export const QUIET_ALERT_APP_ID = "app-2";
 

@@ -1,8 +1,9 @@
 import type { AlertEventItem } from "@asobeast/shared";
 import { EVENT_LABELS } from "@/components/settings/alert-event-copy";
 import { isNewSince } from "@/lib/alerts-seen";
-import { formatCountry, formatDate } from "@/lib/format";
+import { formatCountry, formatDate, momentDay } from "@/lib/format";
 import { matchesSearch } from "@/lib/search-text";
+import { dayBefore } from "@/lib/utc-day";
 
 export interface DayGroup {
   key: string;
@@ -10,29 +11,26 @@ export interface DayGroup {
   events: AlertEventItem[];
 }
 
-const DAY_MS = 86_400_000;
-
-const utcDayOf = (instant: string | number): string =>
-  new Date(instant).toISOString().slice(0, 10);
-
-function dayLabel(day: string, now: number): string {
-  if (day === utcDayOf(now)) return "Today";
-  if (day === utcDayOf(now - DAY_MS)) return "Yesterday";
+function dayLabel(day: string, today: string): string {
+  if (day === today) return "Today";
+  if (day === dayBefore(today, 1)) return "Yesterday";
   return formatDate(`${day}T00:00:00.000Z`);
 }
 
 export function dayGroups(
   events: readonly AlertEventItem[],
   now: number,
+  zone: string,
 ): DayGroup[] {
+  const today = momentDay(now, zone);
   const groups: DayGroup[] = [];
   for (const event of events) {
-    const key = utcDayOf(event.occurredAt);
+    const key = momentDay(event.occurredAt, zone);
     const last = groups.at(-1);
     if (last?.key === key) {
       last.events.push(event);
     } else {
-      groups.push({ key, label: dayLabel(key, now), events: [event] });
+      groups.push({ key, label: dayLabel(key, today), events: [event] });
     }
   }
   return groups;

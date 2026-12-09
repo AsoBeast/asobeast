@@ -11,7 +11,8 @@ import {
 } from "@/components/ai/ai-allowance";
 import { Button } from "@/components/ui/button";
 import { explainAction } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import {
   actionAiStatusOptions,
   invalidateActionMutation,
@@ -29,13 +30,12 @@ function ExplanationNote({
   model: string | null;
   generatedAt: string | null;
 }) {
+  const zone = useViewerZone();
   return (
     <div className="rounded-md bg-muted/50 p-3">
       <p className="text-dense">{explanation}</p>
       <p className="mt-2 text-caption text-muted-foreground">
-        {ACTION_AI_DISCLAIMER}
-        {model ? ` ${model}` : ""}
-        {generatedAt ? ` · ${formatDateTime(generatedAt)}` : ""}
+        {`${ACTION_AI_DISCLAIMER}${model ? ` ${model}` : ""}${generatedAt ? ` · ${formatMoment(generatedAt, zone)}` : ""}`}
       </p>
     </div>
   );

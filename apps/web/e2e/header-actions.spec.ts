@@ -75,9 +75,9 @@ test("an unknown app offers no app actions and reads no run status", async ({
     0,
   );
   await expect(header.getByRole("button", { name: /^Refresh/ })).toHaveCount(0);
-  await expect(
-    header.getByRole("button", { name: /^Today's run/ }),
-  ).toHaveCount(0);
+  await expect(header.getByRole("button", { name: /^Daily run/ })).toHaveCount(
+    0,
+  );
   expect(runStatusReads).toEqual([]);
 });
 
@@ -90,6 +90,6 @@ test("a known app shows its actions once its detail is loaded", async ({
   await expect(header.getByRole("button", { name: /^Refresh/ })).toBeVisible();
   await expect(header.getByRole("button", { name: "Run daily" })).toBeVisible();
   await expect(
-    header.getByRole("button", { name: "Today's run complete" }),
+    header.getByRole("button", { name: "Daily run complete" }),
   ).toBeVisible();
 });

@@ -3,6 +3,46 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+const ENGINE_LOCALE = {
+  selector: "Literal[value='en-XA']",
+  message:
+    "Name a locale through @asobeast/shared (DEVELOPMENT_LOCALES, RELEASED_LOCALES), so a new language stays a catalog change.",
+};
+
+const ENGINE_ZONE_WORDS = {
+  selector: "Property[key.name='timeZoneName']",
+  message:
+    "Word a zone as its offset with formatMoment in lib/format.ts; engines name zones differently and React rejects the mismatch.",
+};
+
+const HOST_ZONE_DATES = {
+  selector:
+    "CallExpression[callee.property.name=/^(get(Hours|Minutes|Seconds|Date|Day|Month|FullYear|TimezoneOffset)|toLocale(Date|Time)String)$/]",
+  message:
+    "The server and the browser sit in different zones: read the UTC getters for a day and formatMoment with useViewerZone for a moment.",
+};
+
+const DATE_FORMATTER = {
+  selector:
+    ":matches(NewExpression, CallExpression)[callee.object.name='Intl'][callee.property.name='DateTimeFormat']",
+  message:
+    "Format dates in lib/format.ts, where the zone is a parameter and every formatter is cached.",
+};
+
+const ZONE_RULES = [ENGINE_LOCALE, ENGINE_ZONE_WORDS, HOST_ZONE_DATES];
+
+const GOOGLE_FONTS = {
+  group: ["next/font/google", "next/font/google/*"],
+  message:
+    "Self host fonts from an @fontsource package so the build never fetches Google Fonts (vercel/next.js#99114).",
+};
+
+const ZONE_LIBRARY = {
+  group: ["@date-fns/tz", "@date-fns/tz/*"],
+  message:
+    "Read a zone's offset only in lib/format.ts, which bounds the library's per zone cache; format a moment with formatMoment.",
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -29,26 +69,23 @@ const eslintConfig = defineConfig([
       ],
       complexity: ["warn", 15],
       "max-params": ["warn", 4],
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: "Literal[value='en-XA']",
-          message:
-            "Name a locale through @asobeast/shared (DEVELOPMENT_LOCALES, RELEASED_LOCALES), so a new language stays a catalog change.",
-        },
-      ],
+      "no-restricted-syntax": ["error", ...ZONE_RULES, DATE_FORMATTER],
       "no-restricted-imports": [
         "error",
-        {
-          patterns: [
-            {
-              group: ["next/font/google", "next/font/google/*"],
-              message:
-                "Self host fonts from an @fontsource package so the build never fetches Google Fonts (vercel/next.js#99114).",
-            },
-          ],
-        },
+        { patterns: [GOOGLE_FONTS, ZONE_LIBRARY] },
       ],
+    },
+  },
+  {
+    files: ["src/lib/format.ts", "src/lib/viewer-zone.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", ...ZONE_RULES],
+    },
+  },
+  {
+    files: ["src/lib/format.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [GOOGLE_FONTS] }],
     },
   },
   {

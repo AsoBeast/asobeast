@@ -5,10 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { EVENT_LABELS } from "@/components/settings/alert-event-copy";
 import {
   formatCountry,
-  formatDateTime,
-  formatUtcClock,
+  formatMoment,
+  formatMomentClock,
   storeLabel,
 } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
 import { ALERT_EVENT_ICONS, ALERT_TONE_CLASS } from "./alert-event-icons";
 import { alertEventHref } from "./alert-event-href";
@@ -94,6 +95,8 @@ export function AlertEventRow({
 }) {
   const { icon: Icon, tone } = ALERT_EVENT_ICONS[item.event];
   const href = alertEventHref(item);
+  const zone = useViewerZone();
+  const full = formatMoment(item.occurredAt, zone);
 
   return (
     <li
@@ -126,10 +129,13 @@ export function AlertEventRow({
         </span>
         <time
           dateTime={item.occurredAt}
-          title={formatDateTime(item.occurredAt)}
+          title={full}
           className={ALERT_ROW_TIME}
         >
-          {formatUtcClock(item.occurredAt)}
+          <span aria-hidden="true">
+            {formatMomentClock(item.occurredAt, zone)}
+          </span>
+          <span className="sr-only">{full}</span>
         </time>
       </div>
       <AlertSizePill payload={item.payload} className={ALERT_ROW_SIZE} />

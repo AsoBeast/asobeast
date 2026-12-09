@@ -20,7 +20,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatDateTime } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { grade, gradeLabel, type GradeMetric } from "@/lib/grade";
 import { cn } from "@/lib/utils";
 
@@ -301,10 +302,10 @@ export const SCORING_CONFIDENCE_LABELS: Record<ScoringConfidence, string> = {
   HIGH: "High",
 };
 
-function capturedAtLabel(value: string): string {
+function capturedAtLabel(value: string, zone: string): string {
   return Number.isNaN(new Date(value).getTime())
     ? "Capture time unavailable"
-    : formatDateTime(value);
+    : formatMoment(value, zone);
 }
 
 function ScoreProvenanceDetails({
@@ -312,6 +313,7 @@ function ScoreProvenanceDetails({
 }: {
   provenance: ScoreProvenance | null;
 }) {
+  const zone = useViewerZone();
   if (!provenance) {
     return <span>Legacy score — provenance unavailable</span>;
   }
@@ -320,7 +322,7 @@ function ScoreProvenanceDetails({
     <>
       <span>{SCORING_SOURCE_LABELS[provenance.source]}</span>
       <span>Formula {provenance.formulaVersion}</span>
-      <span>{capturedAtLabel(provenance.capturedAt)}</span>
+      <span>{capturedAtLabel(provenance.capturedAt, zone)}</span>
       <Badge variant="secondary">{confidence} confidence</Badge>
       <span className="text-caption">
         Confidence measures input completeness, not ranking accuracy.

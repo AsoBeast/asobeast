@@ -15,7 +15,8 @@ import {
   readingStorefrontNames,
   type KeywordFieldDraft,
 } from "@/lib/app-localizations";
-import { formatDateTime, formatList } from "@/lib/format";
+import { formatMoment, formatList } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { seededFieldDraft } from "@/lib/keyword-field-addition";
 import { localizationName } from "@/lib/localizations";
 import { STORE_CONNECTIONS_PATH } from "@/lib/store-connection-copy";
@@ -63,16 +64,15 @@ export function StoreFieldNotice({
 }: {
   sync: AppLocalizationStoreSync | null;
 }) {
+  const zone = useViewerZone();
+  const readStatus = sync?.at
+    ? `last read ${formatMoment(sync.at, zone)}`
+    : "waiting for its first read";
   return (
     <>
       <p className="text-caption text-muted-foreground">
-        Imported from App Store Connect
-        {sync?.at ? (
-          <> · last read {formatDateTime(sync.at)}</>
-        ) : (
-          " · waiting for its first read"
-        )}
-        . Edit the keywords there, and this field imports them again with every
+        <span>{`Imported from App Store Connect · ${readStatus}.`}</span> Edit
+        the keywords there, and this field imports them again with every
         release. The connection lives in{" "}
         <Link
           href={STORE_CONNECTIONS_PATH}

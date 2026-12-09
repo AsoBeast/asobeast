@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import {
   ALERT_EVENT_PAGE_SIZE,
   ALERT_EVENTS_COOKIE,
@@ -25,6 +25,8 @@ const feedState = (context: BrowserContext, value: string) =>
 const rows = (page: Page) =>
   page.getByRole("main").getByRole("region").getByRole("listitem");
 
+const eventLabel = (row: Locator) => row.locator(".sr-only").first();
+
 const dayHeadings = (page: Page) =>
   page.getByRole("main").getByRole("heading", { level: 2 });
 
@@ -48,7 +50,7 @@ test.describe("alerts page", () => {
       "datetime",
       ALERT_EVENT_ITEMS[0].occurredAt,
     );
-    await expect(first.locator(".sr-only")).toHaveText("Metadata changed: ");
+    await expect(eventLabel(first)).toHaveText("Metadata changed: ");
   });
 
   test("opens with the settings link and no help icon beside the title", async ({
@@ -143,18 +145,18 @@ test.describe("alerts page", () => {
     await expect(rows(page)).toHaveCount(ALERT_EVENT_PAGE_SIZE);
   });
 
-  test("shows the UTC clock time of each event under its UTC day", async ({
-    page,
-  }) => {
+  test("shows the clock time of each event under its day", async ({ page }) => {
     await page.goto("/alerts");
 
     const late = rows(page).filter({ hasText: LONG_ALERT_KEYWORD });
     const early = rows(page).filter({ hasText: '"timer" in GB' });
 
-    await expect(late.locator("time")).toHaveText("11:59 PM UTC");
-    await expect(early.locator("time")).toHaveText("12:00 AM UTC");
-    await expect(rows(page).first().locator("time")).toHaveText(
-      /^\d{1,2}:\d{2} (AM|PM) UTC$/,
+    await expect(late.locator("time > [aria-hidden]")).toHaveText("11:59 PM");
+    await expect(early.locator("time > [aria-hidden]")).toHaveText("12:00 AM");
+    await expect(late.locator("time")).toHaveAttribute("title", / UTC$/);
+    await expect(early.locator("time")).toHaveAttribute("title", / UTC$/);
+    await expect(rows(page).first().locator("time > [aria-hidden]")).toHaveText(
+      /^\d{1,2}:\d{2} (AM|PM)$/,
     );
   });
 
@@ -384,7 +386,7 @@ test.describe("alerts page", () => {
         .toBe(true);
       await expect(rows(page).first()).toBeVisible();
       for (const row of await rows(page).all()) {
-        await expect(row.locator(".sr-only")).toHaveText(
+        await expect(eventLabel(row)).toHaveText(
           /^(Rank dropped|Chart entered): $/,
         );
       }

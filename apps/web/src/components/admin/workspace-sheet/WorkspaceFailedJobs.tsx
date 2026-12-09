@@ -1,11 +1,11 @@
 import type { SupportFailedJob } from "@asobeast/shared";
 import { SheetSection } from "@/components/layout/SheetSection";
 import { queueLabel } from "@/lib/admin-support";
-import { formatDateTime, pluralize } from "@/lib/format";
+import { formatUtcDateTime, pluralize } from "@/lib/format";
 import { SectionEmpty, SectionNote } from "./SectionNote";
 
 function failedWhen(job: SupportFailedJob): string {
-  return job.failedAt ? formatDateTime(job.failedAt) : "Time not recorded";
+  return job.failedAt ? formatUtcDateTime(job.failedAt) : "Time not recorded";
 }
 
 function emptyNote(unavailable: boolean): string {

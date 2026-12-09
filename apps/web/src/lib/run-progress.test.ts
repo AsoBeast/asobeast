@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AppRunStatus, RunState } from "@asobeast/shared";
-import { formatDateTime } from "@/lib/format";
+import { formatUtcDateTime } from "@/lib/format";
 import {
   pillLabel,
   pillText,
@@ -43,11 +43,11 @@ describe("the run progress pill", () => {
     expect(pillText(status("delayed"))).toBe("Run delayed");
     expect(pillText(status("idle"))).toBeNull();
     expect(pillLabel(status("running"))).toBe(
-      "Today's run: 12 of 46 checks done",
+      "Daily run: 12 of 46 checks done",
     );
-    expect(pillLabel(status("complete"))).toBe("Today's run complete");
+    expect(pillLabel(status("complete"))).toBe("Daily run complete");
     expect(pillLabel(status("delayed"))).toBe(
-      "Today's run delayed: 12 of 46 checks done",
+      "Daily run delayed: 12 of 46 checks done",
     );
   });
 
@@ -109,8 +109,14 @@ describe("the run progress pill", () => {
   });
 
   it("W-RUN-05 formats the start time with the pinned clock", () => {
-    expect(startedSentence(status("running"))).toBe(
-      `Started ${formatDateTime("2026-10-15T03:00:00.000Z")}.`,
+    expect(startedSentence(status("running"), "UTC")).toBe(
+      `Started ${formatUtcDateTime("2026-10-15T03:00:00.000Z")}.`,
+    );
+  });
+
+  it("W-RUN-05b words the start in the viewer's zone", () => {
+    expect(startedSentence(status("running"), "America/Los_Angeles")).toBe(
+      "Started Oct 14, 2026, 8:00 PM UTC-7.",
     );
   });
   it("W-RUN-06 hides the pill of a paused run that has not finished", () => {

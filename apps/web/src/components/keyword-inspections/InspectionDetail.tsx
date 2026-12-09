@@ -26,7 +26,8 @@ import {
   useFocusAfterCommit,
   useFocusClaim,
 } from "@/lib/focus-handoff";
-import { formatDateTime } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { inspectionPollInterval } from "@/lib/keyword-inspection-polling";
 import {
   keywordInspectionKeys,
@@ -272,12 +273,15 @@ function CompletedInspection({
   );
 }
 
-function inspectionFooter(inspection: KeywordInspection): ReactNode {
+function inspectionFooter(
+  inspection: KeywordInspection,
+  zone: string,
+): ReactNode {
   const place = storefrontName(inspection.store, inspection.country);
   const when =
     inspection.status === "DONE" && inspection.completedAt
-      ? formatDateTime(inspection.completedAt)
-      : `requested ${formatDateTime(inspection.requestedAt)}`;
+      ? formatMoment(inspection.completedAt, zone)
+      : `requested ${formatMoment(inspection.requestedAt, zone)}`;
   return (
     <>
       <span>{`${place} · ${when}`}</span>
@@ -299,6 +303,7 @@ export function InspectionDetail({
   onInspected: (inspection: KeywordInspection) => void;
   onSelect: (id: string) => void;
 }) {
+  const zone = useViewerZone();
   const queryClient = useQueryClient();
   const read = useQuery(keywordInspectionOptions(id));
   const heading = useRef<HTMLHeadingElement>(null);
@@ -344,7 +349,7 @@ export function InspectionDetail({
         />
       }
       storefront={storefrontCode(inspection.store, inspection.country)}
-      footer={inspectionFooter(inspection)}
+      footer={inspectionFooter(inspection, zone)}
     >
       <article aria-busy={inspection.status === "PENDING"}>
         {inspection.status === "PENDING" ? (

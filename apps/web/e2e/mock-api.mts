@@ -8,7 +8,9 @@ import {
   ALERT_EVENT_ITEMS,
   ALERT_EVENTS_COOKIE,
   ALERT_EVENTS_SLOW_MS,
+  ALERT_EVENTS_ZONES,
   filterAlertEvents,
+  zoneAlertEvents,
 } from "./alert-feed-fixtures.mts";
 import {
   API_TOKENS,
@@ -4376,6 +4378,12 @@ const routes: Route[] = [
       if (state === "slow") await delay(ALERT_EVENTS_SLOW_MS);
       if (state === "empty") {
         return json(res, 200, { events: [], nextCursor: null });
+      }
+      if (state === ALERT_EVENTS_ZONES) {
+        return json(res, 200, {
+          events: zoneAlertEvents(Date.now()),
+          nextCursor: null,
+        });
       }
       const answer = filterAlertEvents(
         ALERT_EVENT_ITEMS,

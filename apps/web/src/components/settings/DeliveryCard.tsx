@@ -9,7 +9,8 @@ import { Loader2, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { flushAlerts } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { alertDeliveryKey, alertDeliveryOptions } from "@/lib/queries";
 import { useSingleFlight } from "@/lib/single-flight";
 import { PanelBody, SettingsPanel } from "./SettingsPanel";
@@ -56,6 +57,7 @@ function flushMessage(result: {
 }
 
 export function DeliveryCard() {
+  const zone = useViewerZone();
   const queryClient = useQueryClient();
   const { data } = useSuspenseQuery(alertDeliveryOptions);
 
@@ -87,7 +89,7 @@ export function DeliveryCard() {
       footer={
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <Field inline label="Last flush">
-            {data.lastFlushAt ? formatDateTime(data.lastFlushAt) : "Never"}
+            {data.lastFlushAt ? formatMoment(data.lastFlushAt, zone) : "Never"}
           </Field>
           <Field inline label="Pending">
             {data.pending}

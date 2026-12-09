@@ -28,7 +28,7 @@ export function RunDailyAction({ appId }: { appId: string }) {
       if (jobs === 0) {
         toast.info("Nothing new to queue", {
           description:
-            "Today's checks for this app are already queued, running or done.",
+            "This app's daily checks are already queued, running or done.",
         });
         return;
       }

@@ -1,11 +1,8 @@
 import { useState } from "react";
 import type { ViewerClock } from "@/lib/plan-choice";
-import { useHydrated } from "@/lib/use-hydrated";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 
 export function useViewerClock(): ViewerClock {
   const [now] = useState(() => new Date());
-  const timeZone = useHydrated()
-    ? Intl.DateTimeFormat().resolvedOptions().timeZone
-    : "UTC";
-  return { now, timeZone };
+  return { now, timeZone: useViewerZone() };
 }

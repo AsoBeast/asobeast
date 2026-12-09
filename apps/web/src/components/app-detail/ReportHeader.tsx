@@ -5,7 +5,7 @@ import { PRODUCT_NAME } from "@/lib/brand";
 import { formatCountry } from "@/lib/format";
 import { appDetailOptions } from "@/lib/queries";
 import { rangeLabel, type DayPreset } from "@/lib/ranges";
-import { usePrintedDate } from "./use-printed-date";
+import { usePrintedMoment } from "./use-printed-moment";
 
 export interface ReportRange {
   label: string;
@@ -22,7 +22,7 @@ export function ReportHeader({
   ranges: readonly ReportRange[];
 }) {
   const { data: detail } = useSuspenseQuery(appDetailOptions(id));
-  const printedDate = usePrintedDate();
+  const printedMoment = usePrintedMoment();
   const facts = [
     `Home storefront: ${formatCountry(detail.country)}`,
     ...ranges.map((range) => `${range.label}: ${rangeLabel(range.preset)}`),
@@ -40,7 +40,7 @@ export function ReportHeader({
         className="text-caption text-muted-foreground"
         suppressHydrationWarning
       >
-        {`Printed ${printedDate} (UTC) from ${PRODUCT_NAME}`}
+        {`Printed ${printedMoment} from ${PRODUCT_NAME}`}
       </p>
     </div>
   );

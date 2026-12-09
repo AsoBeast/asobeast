@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/format";
 import { dayGroups, feedLede, searchEvents } from "./alert-feed-view";
 
 const NOW = Date.parse("2026-11-03T12:00:00.000Z");
+const LA = "America/Los_Angeles";
 
 function rankItem(
   id: string,
@@ -78,6 +79,7 @@ describe("dayGroups", () => {
         rankItem("d", "2026-10-30T08:00:00.000Z"),
       ],
       NOW,
+      "UTC",
     );
 
     expect(groups.map((group) => group.key)).toEqual([
@@ -97,6 +99,7 @@ describe("dayGroups", () => {
         rankItem("before", "2026-11-02T23:59:59.999Z"),
       ],
       NOW,
+      "UTC",
     );
 
     expect(groups).toHaveLength(2);
@@ -110,6 +113,7 @@ describe("dayGroups", () => {
         rankItem("c", "2026-11-03T09:00:00.000Z"),
       ],
       NOW,
+      "UTC",
     );
 
     expect(groups.map((group) => group.key)).toEqual([
@@ -127,6 +131,7 @@ describe("dayGroups", () => {
         rankItem("c", "2026-10-30T08:00:00.000Z"),
       ],
       NOW,
+      "UTC",
     ).map((group) => group.label);
 
     expect(labels).toEqual([
@@ -136,8 +141,75 @@ describe("dayGroups", () => {
     ]);
   });
 
+  it("groups an evening event west of UTC under its local day", () => {
+    const groups = dayGroups(
+      [
+        rankItem("a", "2026-07-04T10:00:00.000Z"),
+        rankItem("b", "2026-07-04T04:00:00.000Z"),
+      ],
+      Date.parse("2026-07-10T12:00:00.000Z"),
+      LA,
+    );
+
+    expect(groups.map((group) => group.key)).toEqual([
+      "2026-07-04",
+      "2026-07-03",
+    ]);
+    expect(groups.map((group) => group.label)).toEqual([
+      "Jul 4, 2026",
+      "Jul 3, 2026",
+    ]);
+  });
+
+  it("keeps the same events on one UTC day", () => {
+    const groups = dayGroups(
+      [
+        rankItem("a", "2026-07-04T10:00:00.000Z"),
+        rankItem("b", "2026-07-04T04:00:00.000Z"),
+      ],
+      Date.parse("2026-07-10T12:00:00.000Z"),
+      "UTC",
+    );
+
+    expect(groups.map((group) => group.key)).toEqual(["2026-07-04"]);
+    expect(groups[0].events.map((event) => event.id)).toEqual(["a", "b"]);
+  });
+
+  it("labels today and yesterday from the viewer's day", () => {
+    const labels = dayGroups(
+      [
+        rankItem("a", "2026-07-04T04:00:00.000Z"),
+        rankItem("b", "2026-07-03T06:00:00.000Z"),
+      ],
+      Date.parse("2026-07-04T04:30:00.000Z"),
+      LA,
+    ).map((group) => group.label);
+
+    expect(labels).toEqual(["Today", "Yesterday"]);
+  });
+
+  it("names yesterday right after a 23 hour day", () => {
+    const labels = dayGroups(
+      [rankItem("a", "2026-03-08T09:00:00.000Z")],
+      Date.parse("2026-03-09T07:30:00.000Z"),
+      LA,
+    ).map((group) => group.label);
+
+    expect(labels).toEqual(["Yesterday"]);
+  });
+
+  it("moves a late evening event to the next day east of UTC", () => {
+    const groups = dayGroups(
+      [rankItem("a", "2026-07-04T20:00:00.000Z")],
+      Date.parse("2026-07-10T12:00:00.000Z"),
+      "Asia/Tokyo",
+    );
+
+    expect(groups.map((group) => group.key)).toEqual(["2026-07-05"]);
+  });
+
   it("answers no group for no event", () => {
-    expect(dayGroups([], NOW)).toEqual([]);
+    expect(dayGroups([], NOW, "UTC")).toEqual([]);
   });
 });
 

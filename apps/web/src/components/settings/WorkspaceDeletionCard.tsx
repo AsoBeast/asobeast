@@ -36,7 +36,8 @@ import {
   apiErrorMessage,
 } from "@/lib/api";
 import { armFocusHandoff, useFocusClaim } from "@/lib/focus-handoff";
-import { formatDateTime, pluralize } from "@/lib/format";
+import { formatMoment, pluralize } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import {
   invalidateWorkspaceDeletion,
   workspaceDeletionOptions,
@@ -170,18 +171,23 @@ function CancelDeletionButton() {
   );
 }
 
+function scheduledSentence(
+  deletion: WorkspaceDeletionStatus,
+  zone: string,
+): string {
+  const who = deletion.requestedBy ?? "The owner";
+  const on = deletion.requestedAt
+    ? ` on ${formatMoment(deletion.requestedAt, zone)}`
+    : "";
+  const due = deletion.dueAt
+    ? formatMoment(deletion.dueAt, zone)
+    : "the due date";
+  return `${who} scheduled this workspace for deletion${on}. It is erased on or after ${due}.`;
+}
+
 function ScheduledStatus({ deletion }: { deletion: WorkspaceDeletionStatus }) {
-  return (
-    <p className="text-body">
-      {deletion.requestedBy ?? "The owner"} scheduled this workspace for
-      deletion
-      {deletion.requestedAt
-        ? ` on ${formatDateTime(deletion.requestedAt)}`
-        : ""}
-      . It is erased on or after{" "}
-      {deletion.dueAt ? formatDateTime(deletion.dueAt) : "the due date"}.
-    </p>
-  );
+  const zone = useViewerZone();
+  return <p className="text-body">{scheduledSentence(deletion, zone)}</p>;
 }
 
 function OperatorNote() {

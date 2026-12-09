@@ -42,14 +42,27 @@ describe("runDelayNotice", () => {
       }),
     );
 
-    expect(notice?.title).toBe("Today's rankings are delayed");
+    expect(notice?.title).toBe("The daily rankings are delayed");
   });
 
   it("says how far the run got without claiming data is lost", () => {
     const notice = runDelayNotice(statusOf());
 
     expect(notice?.detail).toContain("40 of 100");
-    expect(notice?.detail).toContain("may be from yesterday");
+    expect(notice?.detail).toContain("may be from the previous run");
+  });
+
+  it("names the daily run, never today", () => {
+    const captured = runDelayNotice(statusOf());
+    const nothing = runDelayNotice(
+      statusOf({
+        captured: 0,
+        stores: [{ store: "APP_STORE", tracked: 50, captured: 0 }],
+      }),
+    );
+
+    expect(captured?.detail).not.toMatch(/today/i);
+    expect(nothing?.detail).not.toMatch(/today/i);
   });
 
   it("explains a run that captured nothing at all", () => {

@@ -15,7 +15,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requestAiAuditRun } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { appKeys, invalidateAiUsage } from "@/lib/queries";
 import { useSingleFlight } from "@/lib/single-flight";
 import { cn } from "@/lib/utils";
@@ -102,11 +103,12 @@ function AnalysisIntro({
   state: AnalysisState;
   audit: AppAuditResult;
 }) {
+  const zone = useViewerZone();
   return (
     <div className="flex max-w-[70ch] flex-col gap-1">
       <p className="text-dense text-muted-foreground">
         {state === "current" && audit.creative
-          ? `Analyzed ${formatDateTime(audit.creative.analyzedAt)} with ${audit.creative.model}`
+          ? `Analyzed ${formatMoment(audit.creative.analyzedAt, zone)} with ${audit.creative.model}`
           : ANALYSIS_COPY[state]}
       </p>
       {state === "unconfigured" ? (
