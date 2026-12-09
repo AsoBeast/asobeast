@@ -18,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsOption } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TrackButton } from "@/components/competitors/TrackButton";
-import { formatCountry, formatDate, formatNumber } from "@/lib/format";
+import { formatCountry, formatDay, formatNumber } from "@/lib/format";
 import { serpMoversOptions } from "@/lib/queries";
 import { MOVER_WINDOWS, type MoverWindow } from "@/lib/ranges";
 import { countryParser, moverDaysParser } from "@/lib/search-params";
@@ -118,9 +118,9 @@ function SerpMoversList({
   return (
     <div className="flex flex-col gap-1">
       {groupByDay(data.items).map(([date, items]) => (
-        <section key={date} aria-label={formatDate(date)}>
+        <section key={date} aria-label={formatDay(date)}>
           <h3 className="flex h-9 items-center gap-2 px-2 text-label">
-            <span>{formatDate(date)}</span>
+            <span>{formatDay(date)}</span>
             <span className="numeric font-normal text-faint-foreground">
               {formatNumber(items.length)}
             </span>

@@ -8,7 +8,7 @@ import type { DataTableFeatures } from "@/components/data-table/table-features";
 import { Badge } from "@/components/ui/badge";
 import { workspaceListHref } from "@/lib/admin-sections";
 import { heldPlanLabel, stageLabel } from "@/lib/admin-stages";
-import { formatDate } from "@/lib/format";
+import { formatUtcMomentDate } from "@/lib/format";
 import { WorkspaceName } from "./cells";
 
 const columnHelper = createColumnHelper<DataTableFeatures, AdminUser>();
@@ -121,7 +121,7 @@ export const userColumns = columnHelper.columns([
     header: ({ column }) => <SortableHeader column={column} label="Joined" />,
     cell: ({ row }) => (
       <span className="whitespace-nowrap">
-        {formatDate(row.original.createdAt)}
+        {formatUtcMomentDate(row.original.createdAt)}
       </span>
     ),
   }),

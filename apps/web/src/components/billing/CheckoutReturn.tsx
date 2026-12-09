@@ -17,6 +17,7 @@ import {
   invalidateAuth,
   refetchAuth,
 } from "@/lib/queries";
+import { browserZone } from "@/lib/use-viewer-zone";
 
 const SETTLED_REFUSALS: ReadonlySet<number> = new Set([400, 401, 403, 404]);
 
@@ -60,7 +61,7 @@ export function CheckoutReturn() {
             ...accountPlanOptions,
             staleTime: 0,
           });
-          const welcome = trialStartedToast(plan);
+          const welcome = trialStartedToast(plan, browserZone.snapshot());
           if (welcome) toast.success(welcome);
           await refetchAuth(client);
           forgetCheckout();

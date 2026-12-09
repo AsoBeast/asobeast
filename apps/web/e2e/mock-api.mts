@@ -8,8 +8,10 @@ import {
   ALERT_EVENT_ITEMS,
   ALERT_EVENTS_COOKIE,
   ALERT_EVENTS_SLOW_MS,
+  ALERT_EVENTS_UNREADABLE,
   ALERT_EVENTS_ZONES,
   filterAlertEvents,
+  unreadableAlertEvents,
   zoneAlertEvents,
 } from "./alert-feed-fixtures.mts";
 import {
@@ -4382,6 +4384,12 @@ const routes: Route[] = [
       if (state === ALERT_EVENTS_ZONES) {
         return json(res, 200, {
           events: zoneAlertEvents(Date.now()),
+          nextCursor: null,
+        });
+      }
+      if (state === ALERT_EVENTS_UNREADABLE) {
+        return json(res, 200, {
+          events: unreadableAlertEvents(Date.now()),
           nextCursor: null,
         });
       }

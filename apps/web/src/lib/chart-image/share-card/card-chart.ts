@@ -1,5 +1,5 @@
 import {
-  formatDate,
+  formatDay,
   formatDayMonth,
   formatMeasure,
   formatNumber,
@@ -83,7 +83,7 @@ export function valueLabel(value: number, kind: CardChartKind): string {
 
 export function axisLabels(from: string, to: string): [string, string] {
   const sameYear = from.slice(0, 4) === to.slice(0, 4);
-  return [sameYear ? formatDayMonth(from) : formatDate(from), formatDate(to)];
+  return [sameYear ? formatDayMonth(from) : formatDay(from), formatDay(to)];
 }
 
 function scaleOf(

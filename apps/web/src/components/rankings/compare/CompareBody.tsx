@@ -9,7 +9,7 @@ import {
 } from "@/components/charts/RankingStates";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { CardContent, CardFooter } from "@/components/ui/card";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { keywordsOptions, rankingsCompareOptions } from "@/lib/queries";
 import { exportComparison } from "./comparison-csv";
 import { CompareLists } from "./CompareLists";
@@ -89,7 +89,7 @@ export function CompareBody({
         </div>
       </CardContent>
       <CardFooter className="flex-wrap justify-between gap-y-2">
-        <span>{lastCheck && `Last check ${formatDate(lastCheck)}`}</span>
+        <span>{lastCheck && `Last check ${formatDay(lastCheck)}`}</span>
         <ExportCsvButton
           subject="the rankings comparison"
           className="print:hidden"

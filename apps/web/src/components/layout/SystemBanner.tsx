@@ -7,7 +7,7 @@ import {
   storeHealthOptions,
   workspaceDeletionOptions,
 } from "@/lib/queries";
-import { useViewerZone } from "@/lib/use-viewer-zone";
+import { PhraseText } from "./LocalTime";
 import { NOTICE_LINK, NoticeLine } from "./notice-line";
 import { systemNotice } from "./system-notice";
 
@@ -15,8 +15,7 @@ export function SystemBanner() {
   const { data: stores } = useQuery(storeHealthOptions);
   const { data: run } = useQuery(runStatusOptions);
   const { data: deletion } = useQuery(workspaceDeletionOptions);
-  const zone = useViewerZone();
-  const notice = systemNotice({ stores, run, deletion, zone });
+  const notice = systemNotice({ stores, run, deletion });
 
   if (!notice) {
     return null;
@@ -35,7 +34,7 @@ export function SystemBanner() {
     >
       <p className="font-medium">{notice.title}</p>
       <p className="max-w-[110ch] text-muted-foreground">
-        <span>{notice.detail}</span>
+        <PhraseText phrase={notice.detail} />
         {notice.href ? (
           <>
             {" "}

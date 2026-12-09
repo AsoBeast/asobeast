@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { NO_APPS_SENTENCE, type Store } from "@asobeast/shared";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { SERP_ROW_GRID } from "./SerpRow";
 import { SerpSummarySkeleton } from "./SerpSummary";
 
@@ -24,7 +24,7 @@ export function SerpNeverChecked() {
 export function SerpNothingCaptured({ date }: { date: string }) {
   return (
     <Panel>
-      {`Nothing was captured on ${formatDate(date)}. Pick a captured day.`}
+      {`Nothing was captured on ${formatDay(date)}. Pick a captured day.`}
     </Panel>
   );
 }
@@ -34,7 +34,7 @@ export function SerpNoApps({ date }: { date?: string }) {
     <Panel>
       {date === undefined
         ? `${NO_APPS_SENTENCE}.`
-        : `${NO_APPS_SENTENCE} on ${formatDate(date)}.`}
+        : `${NO_APPS_SENTENCE} on ${formatDay(date)}.`}
     </Panel>
   );
 }
@@ -49,7 +49,7 @@ export function SerpNewerNoApps({
   return (
     <p className="px-4 pt-3 text-caption text-muted-foreground">
       <span>
-        {`${NO_APPS_SENTENCE} on ${formatDate(checkedOn)}. The results below are from ${formatDate(shownOn)}.`}
+        {`${NO_APPS_SENTENCE} on ${formatDay(checkedOn)}. The results below are from ${formatDay(shownOn)}.`}
       </span>
     </p>
   );

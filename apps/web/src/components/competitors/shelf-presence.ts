@@ -1,5 +1,5 @@
 import type { ShelfPresencePage } from "@asobeast/shared";
-import { formatDate, pluralize } from "@/lib/format";
+import { formatDay, pluralize } from "@/lib/format";
 
 export interface ShelfPageLine {
   main: string;
@@ -52,7 +52,7 @@ export function shelfSubline(
   const agreesWith = onPages === 0 ? pagesRead : onPages;
   return `${pluralize(pagesRead, "page")} read, ${listing} ${
     agreesWith === 1 ? "recommends" : "recommend"
-  } your app. Latest read: ${formatDate(asOf)}.`;
+  } your app. Latest read: ${formatDay(asOf)}.`;
 }
 
 export function shelfPageLine(page: ShelfPresencePage): ShelfPageLine {
@@ -65,7 +65,7 @@ export function shelfPageLine(page: ShelfPresencePage): ShelfPageLine {
       note:
         page.lastSeenOn === null
           ? null
-          : `Last seen ${formatDate(page.lastSeenOn)}`,
+          : `Last seen ${formatDay(page.lastSeenOn)}`,
     };
   }
   return {
@@ -76,6 +76,6 @@ export function shelfPageLine(page: ShelfPresencePage): ShelfPageLine {
     note:
       page.firstSeenOn === null
         ? null
-        : `First seen ${formatDate(page.firstSeenOn)}`,
+        : `First seen ${formatDay(page.firstSeenOn)}`,
   };
 }

@@ -20,6 +20,8 @@ export const ALERT_EVENTS_SLOW_MS = 1500;
 
 export const ALERT_EVENTS_ZONES = "zones";
 
+export const ALERT_EVENTS_UNREADABLE = "unreadable";
+
 export const ALERT_EVENT_PAGE_SIZE = QUERY_BOUNDS.alertEventsLimit.default;
 
 export const LONG_ALERT_KEYWORD =
@@ -594,6 +596,14 @@ export function zoneAlertEvents(now: number): AlertEventItem[] {
     zoneItem("evt-zone-now", new Date(now).toISOString(), "zone now"),
     zoneItem("evt-zone-morning", "2026-07-04T10:00:00.000Z", "zone morning"),
     zoneItem("evt-zone-evening", "2026-07-04T04:00:00.000Z", "zone evening"),
+  ];
+}
+
+export function unreadableAlertEvents(now: number): AlertEventItem[] {
+  return [
+    ...zoneAlertEvents(now),
+    zoneItem("evt-zone-empty", "", "zone unreadable"),
+    zoneItem("evt-zone-garbled", "not a time", "zone unreadable"),
   ];
 }
 

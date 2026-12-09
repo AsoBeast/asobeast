@@ -1,4 +1,4 @@
-import { formatDate } from "../src/lib/format";
+import { formatMomentDate } from "../src/lib/format";
 import { type Locator, type Page } from "@playwright/test";
 import { openEmbedded, STRIPE_STUB } from "./embedded-checkout.mts";
 import { holdRequest } from "./held-request.mts";
@@ -54,7 +54,10 @@ test.describe("the billing wall", () => {
         name: "Start your 7 day free trial",
       }),
     ).toBeVisible();
-    const endsOn = formatDate(new Date(Date.now() + 7 * DAY_MS).toISOString());
+    const endsOn = formatMomentDate(
+      new Date(Date.now() + 7 * DAY_MS).toISOString(),
+      "UTC",
+    );
     await expect(
       page.getByText(
         `Pay $0 today. Your trial ends on ${endsOn}, then the plan you choose is charged, plus any VAT or sales tax, and renews until you cancel. Cancel any time from settings.`,
@@ -1091,7 +1094,7 @@ test.describe("the billing wall", () => {
 
     await expect(
       page.getByText(
-        `Your free trial has started. The first charge is on ${formatDate(renewsAt)}.`,
+        `Your free trial has started. The first charge is on ${formatMomentDate(renewsAt, "UTC")}.`,
       ),
     ).toBeVisible();
     await expect(page).toHaveURL("http://localhost:3000/");
@@ -1157,7 +1160,7 @@ test.describe("a card backed trial", () => {
 
     await expect(
       page.getByText(
-        `Trial ends on ${formatDate(TRIALING_PLAN.trialEndsAt)}. Nothing will be charged.`,
+        `Trial ends on ${formatMomentDate(TRIALING_PLAN.trialEndsAt, "UTC")}. Nothing will be charged.`,
       ),
     ).toBeVisible();
   });
@@ -1171,7 +1174,7 @@ test.describe("a card backed trial", () => {
 
     await expect(
       page.getByText(
-        `Trial until ${formatDate(TRIALING_PLAN.trialEndsAt)}, then $10 per month.`,
+        `Trial until ${formatMomentDate(TRIALING_PLAN.trialEndsAt, "UTC")}, then $10 per month.`,
       ),
     ).toBeVisible();
     await expect(
@@ -1285,7 +1288,7 @@ test.describe("a plan switch scheduled in the billing portal", () => {
 
     await expect(
       page.getByText(
-        `Switches to Indie on ${formatDate(SCHEDULED_DOWNGRADE_PLAN.renewsAt)}.`,
+        `Switches to Indie on ${formatMomentDate(SCHEDULED_DOWNGRADE_PLAN.renewsAt, "UTC")}.`,
       ),
     ).toBeVisible();
     await expect(page.getByText(/^Renews on/)).toHaveCount(0);
@@ -1303,7 +1306,7 @@ test.describe("a plan switch scheduled in the billing portal", () => {
 
     await expect(
       page.getByText(
-        `Your Ultimate plan switches to Indie on ${formatDate(SCHEDULED_DOWNGRADE_PLAN.renewsAt)}.`,
+        `Your Ultimate plan switches to Indie on ${formatMomentDate(SCHEDULED_DOWNGRADE_PLAN.renewsAt, "UTC")}.`,
       ),
     ).toBeVisible();
   });
@@ -1328,7 +1331,7 @@ test.describe("a paid plan cancelled in the billing portal", () => {
 
     await expect(
       page.getByText(
-        `Your Indie plan is cancelled. Access continues until ${formatDate(SCHEDULED_DOWNGRADE_PLAN.renewsAt)}.`,
+        `Your Indie plan is cancelled. Access continues until ${formatMomentDate(SCHEDULED_DOWNGRADE_PLAN.renewsAt, "UTC")}.`,
       ),
     ).toBeVisible();
     await expect(page.getByText(/plan renews on/)).toHaveCount(0);

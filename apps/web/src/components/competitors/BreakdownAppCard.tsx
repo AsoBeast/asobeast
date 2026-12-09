@@ -10,7 +10,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { ReadRoleBadge } from "@/components/localizations/ReadRoleBadge";
 import { Badge } from "@/components/ui/badge";
 import { editLocalizationHref } from "@/lib/app-localizations";
-import { formatCountry, formatDate, formatList } from "@/lib/format";
+import { formatCountry, formatDay, formatList } from "@/lib/format";
 import { localizationName } from "@/lib/localizations";
 import {
   insightText,
@@ -120,7 +120,7 @@ export function BreakdownAppCard({
           </h3>
           {app.ranking ? (
             <span className="text-caption text-muted-foreground">
-              Checked {formatDate(app.ranking.date)}
+              Checked {formatDay(app.ranking.date)}
             </span>
           ) : null}
         </div>

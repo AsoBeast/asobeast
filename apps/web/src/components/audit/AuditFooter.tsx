@@ -1,16 +1,19 @@
 import { ChevronRight } from "lucide-react";
 import type { AppAuditResult } from "@asobeast/shared";
-import { formatDate } from "@/lib/format";
+import { PhraseText } from "@/components/layout/LocalTime";
+import { momentPart, type Phrase } from "@/lib/moment-phrase";
 import { percent } from "./audit-copy";
 
-function computedLine(audit: AppAuditResult): string {
-  return [
-    `Computed ${formatDate(audit.generatedAt)}`,
+export function computedLine(
+  audit: Pick<AppAuditResult, "generatedAt" | "rubricVersion" | "confidence">,
+): Phrase {
+  const details = [
     ...(audit.rubricVersion ? [`Rubric ${audit.rubricVersion}`] : []),
     ...(audit.confidence === undefined
       ? []
       : [`${percent(audit.confidence)}% measured`]),
-  ].join(" · ");
+  ].map((detail) => ` · ${detail}`);
+  return ["Computed ", momentPart(audit.generatedAt, "date"), ...details];
 }
 
 export function AuditFooter({ audit }: { audit: AppAuditResult }) {
@@ -19,7 +22,7 @@ export function AuditFooter({ audit }: { audit: AppAuditResult }) {
   return (
     <div className="flex flex-col gap-2.5">
       <p className="text-caption text-faint-foreground">
-        {computedLine(audit)}
+        <PhraseText phrase={computedLine(audit)} />
       </p>
       {limitations.length === 0 ? null : (
         <details className="group">

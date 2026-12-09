@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { formatDate } from "../src/lib/format";
+import { formatDay } from "../src/lib/format";
 import { SHELF_STATE_COOKIE } from "./competitors-fixtures.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
@@ -32,7 +32,7 @@ test("the pages card counts the pages that recommend the app", async ({
   ).toBeVisible();
   await expect(
     panel(page).getByText(
-      `4 pages read, 2 of them recommend your app. Latest read: ${formatDate("2026-12-01")}.`,
+      `4 pages read, 2 of them recommend your app. Latest read: ${formatDay("2026-12-01")}.`,
       { exact: true },
     ),
   ).toBeVisible();
@@ -52,12 +52,12 @@ test("the two listed pages come first in store order with their place", async ({
   await expect(rows(page).nth(0)).toContainText("Shelf Rival One");
   await expect(rows(page).nth(0)).toContainText("Place 1 of 10");
   await expect(rows(page).nth(0)).toContainText(
-    `First seen ${formatDate("2026-11-18")}`,
+    `First seen ${formatDay("2026-11-18")}`,
   );
   await expect(rows(page).nth(1)).toContainText("Shelf Rival Two");
   await expect(rows(page).nth(1)).toContainText("Place 2 of 10");
   await expect(rows(page).nth(1)).toContainText(
-    `First seen ${formatDate("2026-11-24")}`,
+    `First seen ${formatDay("2026-11-24")}`,
   );
 });
 
@@ -74,7 +74,7 @@ test("a page read without the app says when it was last seen", async ({
   await expect(rows(page).nth(3)).toContainText("Fading Rival");
   await expect(rows(page).nth(3)).toContainText("Not listed");
   await expect(rows(page).nth(3)).toContainText(
-    `Last seen ${formatDate("2026-11-30")}`,
+    `Last seen ${formatDay("2026-11-30")}`,
   );
   await expect(rows(page).nth(4)).toContainText("Unread Rival");
   await expect(rows(page).nth(4)).toContainText(
@@ -94,7 +94,7 @@ test("a card without a listing page says none of them recommend the app", async 
   ).toBeVisible();
   await expect(
     panel(page).getByText(
-      `3 pages read, none of them recommend your app. Latest read: ${formatDate("2026-12-01")}.`,
+      `3 pages read, none of them recommend your app. Latest read: ${formatDay("2026-12-01")}.`,
       { exact: true },
     ),
   ).toBeVisible();

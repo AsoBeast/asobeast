@@ -20,8 +20,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatMoment } from "@/lib/format";
-import { useViewerZone } from "@/lib/use-viewer-zone";
+import { LocalTime } from "@/components/layout/LocalTime";
 import { grade, gradeLabel, type GradeMetric } from "@/lib/grade";
 import { cn } from "@/lib/utils";
 
@@ -302,10 +301,12 @@ export const SCORING_CONFIDENCE_LABELS: Record<ScoringConfidence, string> = {
   HIGH: "High",
 };
 
-function capturedAtLabel(value: string, zone: string): string {
-  return Number.isNaN(new Date(value).getTime())
-    ? "Capture time unavailable"
-    : formatMoment(value, zone);
+function CapturedAt({ value }: { value: string }) {
+  return Number.isNaN(new Date(value).getTime()) ? (
+    <span>Capture time unavailable</span>
+  ) : (
+    <LocalTime value={value} />
+  );
 }
 
 function ScoreProvenanceDetails({
@@ -313,7 +314,6 @@ function ScoreProvenanceDetails({
 }: {
   provenance: ScoreProvenance | null;
 }) {
-  const zone = useViewerZone();
   if (!provenance) {
     return <span>Legacy score — provenance unavailable</span>;
   }
@@ -322,7 +322,7 @@ function ScoreProvenanceDetails({
     <>
       <span>{SCORING_SOURCE_LABELS[provenance.source]}</span>
       <span>Formula {provenance.formulaVersion}</span>
-      <span>{capturedAtLabel(provenance.capturedAt, zone)}</span>
+      <CapturedAt value={provenance.capturedAt} />
       <Badge variant="secondary">{confidence} confidence</Badge>
       <span className="text-caption">
         Confidence measures input completeness, not ranking accuracy.

@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { InfoTip } from "@/components/ui/info-tip";
 import { formatNumber } from "@/lib/format";
 import { appDetailOptions, reviewsOptions } from "@/lib/queries";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
 import { ReplyComposer } from "./ReplyComposer";
 import { ReplyStateSwitch } from "./ReplyStateSwitch";
@@ -107,6 +108,7 @@ function ReviewCards({
   onResetSearch: () => void;
 }) {
   const { data: app } = useSuspenseQuery(appDetailOptions(id));
+  const zone = useViewerZone();
   const viewKey = JSON.stringify(view);
   const [expandedView, setExpandedView] = useState<string | null>(null);
   const [closed, setClosed] = useState<string | null>(null);
@@ -155,7 +157,7 @@ function ReviewCards({
   const shown = data.reviews.filter((review) =>
     matchesReviewQuery(review, query),
   );
-  const twins = reviewTwins(shown);
+  const twins = reviewTwins(shown, zone);
 
   return (
     <div className="flex flex-col">
@@ -197,6 +199,7 @@ function ReviewCards({
                       aria-label={reviewActionLabel(
                         review.reply?.text ? "Edit reply to" : "Reply to",
                         review,
+                        zone,
                         twin,
                       )}
                       onClick={() => {

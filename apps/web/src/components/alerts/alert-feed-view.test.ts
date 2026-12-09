@@ -4,7 +4,7 @@ import {
   type ReviewNegativePayload,
 } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { dayGroups, feedLede, searchEvents } from "./alert-feed-view";
 
 const NOW = Date.parse("2026-11-03T12:00:00.000Z");
@@ -134,11 +134,7 @@ describe("dayGroups", () => {
       "UTC",
     ).map((group) => group.label);
 
-    expect(labels).toEqual([
-      "Today",
-      "Yesterday",
-      formatDate("2026-10-30T00:00:00.000Z"),
-    ]);
+    expect(labels).toEqual(["Today", "Yesterday", formatDay("2026-10-30")]);
   });
 
   it("groups an evening event west of UTC under its local day", () => {

@@ -7,7 +7,7 @@ import type {
   StoryRef,
 } from "@asobeast/shared";
 import { isoDateOrNull } from "@asobeast/shared";
-import { formatDayMonth, pluralize } from "@/lib/format";
+import { formatMomentDayMonth, pluralize } from "@/lib/format";
 
 export { isStoreField } from "@asobeast/shared";
 
@@ -21,14 +21,17 @@ export const eventTitle = (ref: AppEventRef): string =>
 export const storyTitle = (ref: StoryRef): string =>
   ref.title ?? ref.heading ?? STORY_FALLBACK_TITLE;
 
+const utcDayMonth = (value: string): string =>
+  formatMomentDayMonth(value, "UTC");
+
 function eventRange(ref: AppEventRef): string | null {
   const startsAt = isoDateOrNull(ref.startsAt);
   const endsAt = isoDateOrNull(ref.endsAt);
   if (startsAt !== null && endsAt !== null) {
-    return `${formatDayMonth(startsAt)} to ${formatDayMonth(endsAt)}`;
+    return `${utcDayMonth(startsAt)} to ${utcDayMonth(endsAt)}`;
   }
-  if (startsAt !== null) return `From ${formatDayMonth(startsAt)}`;
-  if (endsAt !== null) return `Until ${formatDayMonth(endsAt)}`;
+  if (startsAt !== null) return `From ${utcDayMonth(startsAt)}`;
+  if (endsAt !== null) return `Until ${utcDayMonth(endsAt)}`;
   return null;
 }
 

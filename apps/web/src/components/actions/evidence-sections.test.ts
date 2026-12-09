@@ -1,5 +1,6 @@
 import type { ActionEvidence, ActionRule } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
+import { phraseText } from "@/lib/moment-phrase";
 import { ACTIONS } from "../../../e2e/fixtures.mts";
 import { evidenceSections } from "./evidence-sections";
 
@@ -9,9 +10,12 @@ function evidenceOf(id: string): ActionEvidence {
   return evidence;
 }
 
-const factValues = (evidence: ActionEvidence) =>
+const factValues = (evidence: ActionEvidence, zone = "UTC") =>
   Object.fromEntries(
-    evidenceSections(evidence).facts.map((fact) => [fact.label, fact.value]),
+    evidenceSections(evidence).facts.map((fact) => [
+      fact.label,
+      phraseText([fact.value], zone),
+    ]),
   );
 
 const lists = (evidence: ActionEvidence) =>
@@ -308,6 +312,23 @@ describe("evidenceSections", () => {
     expect(
       factValues({ ...evidence, replyRate: null, oldestUnansweredAt: null }),
     ).toMatchObject({ "Reply rate": "—", "Oldest unanswered": "—" });
+  });
+
+  it.each([
+    ["America/Los_Angeles", "2026-07-11T03:00:00.000Z", "Jul 10, 2026"],
+    ["Pacific/Kiritimati", "2026-07-10T11:00:00.000Z", "Jul 11, 2026"],
+  ])("dates the review and store update facts in %s", (zone, at, day) => {
+    const reply = evidenceOf("act-reply");
+    const stale = evidenceOf("act-stale");
+    if (reply.rule !== "reviews.reply_negative") throw new Error("fixture");
+    if (stale.rule !== "listing.ship_update") throw new Error("fixture");
+
+    expect(
+      factValues({ ...reply, oldestUnansweredAt: at }, zone),
+    ).toMatchObject({ "Oldest unanswered": day });
+    expect(factValues({ ...stale, storeUpdatedAt: at }, zone)).toMatchObject({
+      "Last store update": day,
+    });
   });
 
   it("compares the listing age with the competitor median", () => {

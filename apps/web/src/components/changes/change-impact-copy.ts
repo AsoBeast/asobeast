@@ -4,7 +4,7 @@ import type {
   ChangeImpactWindow,
 } from "@asobeast/shared";
 import { formatConversion, formatCount } from "@/lib/funnel";
-import { formatDate, formatList, formatMeasureFixed } from "@/lib/format";
+import { formatDay, formatList, formatMeasureFixed } from "@/lib/format";
 
 const plural = (count: number, noun: string): string =>
   `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -17,12 +17,12 @@ export function windowStatusLine(
   impact: Pick<ChangeImpactWindow, "status" | "targetDate" | "measuredOn">,
 ): string {
   if (impact.status === "pending") {
-    return `Measurable on ${formatDate(impact.targetDate)}`;
+    return `Measurable on ${formatDay(impact.targetDate)}`;
   }
   if (impact.status === "measured") {
-    return `Measured on ${formatDate(impact.measuredOn)}`;
+    return `Measured on ${formatDay(impact.measuredOn)}`;
   }
-  return `No rank check near ${formatDate(impact.targetDate)}`;
+  return `No rank check near ${formatDay(impact.targetDate)}`;
 }
 
 export function movementLine(movement: ChangeImpactMovement): string {
@@ -53,7 +53,7 @@ export function visibilityRange(
 
 export function overlapNotice(dates: readonly string[]): string | null {
   if (dates.length === 0) return null;
-  const list = formatList(dates.map((date) => formatDate(date)));
+  const list = formatList(dates.map((date) => formatDay(date)));
   return dates.length === 1
     ? `Another change on ${list} falls inside this window.`
     : `Other changes on ${list} fall inside this window.`;
@@ -99,7 +99,7 @@ export function funnelNote(
     return "No console data before this change";
   }
   if (funnel.finalOn) {
-    return `The console's numbers for this window are final by ${formatDate(funnel.finalOn)}`;
+    return `The console's numbers for this window are final by ${formatDay(funnel.finalOn)}`;
   }
   return `The console's numbers for this window are final in ${plural(days - funnel.completeDays, "day")}`;
 }

@@ -6,6 +6,8 @@ export const PANEL_HEADER = "min-h-[47px] content-center";
 
 export const PANEL_BLEED = "-my-(--card-spacing) px-0";
 
+export const TITLE_WITH_NOTE = "flex min-w-0 flex-wrap items-baseline gap-x-2";
+
 export const PANEL_ACTION = "row-span-1 self-center";
 
 export const PANEL_COUNT = `${PANEL_ACTION} text-label text-faint-foreground`;

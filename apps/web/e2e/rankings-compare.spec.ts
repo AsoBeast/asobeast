@@ -5,7 +5,7 @@ import { utcDaysAgo } from "./fixtures.mts";
 import { holdRequest, pressFromKeyboard } from "./held-request.mts";
 import { hydrated } from "./hydrated.mts";
 import { COMPARE_FROM_DAYS_AGO } from "./rankings-fixtures.mts";
-import { formatDate, formatDayMonth } from "../src/lib/format";
+import { formatDay, formatDayMonth } from "../src/lib/format";
 
 const COMPARE_URL = "/apps/app-1/rankings?view=compare";
 const FROM_DAY = utcDaysAgo(COMPARE_FROM_DAYS_AGO);
@@ -16,7 +16,7 @@ const side = (page: Page, label: "From" | "To") =>
 
 const pickerOf = (page: Page, label: "From" | "To", day: string) =>
   side(page, label).getByRole("button", {
-    name: `Captured day, ${formatDate(day)}`,
+    name: `Captured day, ${formatDay(day)}`,
   });
 
 const previousDay = (page: Page, label: "From" | "To") =>
@@ -38,7 +38,7 @@ test("opens the compare view and names the days it read", async ({ page }) => {
   await expect(pickerOf(page, "To", TO_DAY)).toBeVisible();
   await expect(
     page.getByText(
-      `Comparing ${formatDate(FROM_DAY)} with ${formatDate(TO_DAY)}`,
+      `Comparing ${formatDay(FROM_DAY)} with ${formatDay(TO_DAY)}`,
     ),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "5 selected" })).toHaveCount(0);
@@ -53,7 +53,7 @@ test("names the day it read when the day asked for had no check", async ({
   await expect(pickerOf(page, "From", FROM_DAY)).toBeVisible();
   await expect(
     page.getByText(
-      `${formatDate(asked)} had no check, so ${formatDate(FROM_DAY)} is shown`,
+      `${formatDay(asked)} had no check, so ${formatDay(FROM_DAY)} is shown`,
     ),
   ).toBeVisible();
 });
@@ -202,7 +202,7 @@ test("names the day when every check came after it", async ({ page }) => {
   await page.goto(`${COMPARE_URL}&compareTo=${day}`);
 
   await expect(
-    page.getByText(`No check on or before ${formatDate(day)}`),
+    page.getByText(`No check on or before ${formatDay(day)}`),
   ).toBeVisible();
   await expect(page.getByText("No checks yet")).toHaveCount(0);
 });
@@ -213,7 +213,7 @@ test("names the last check of the app beside an older comparison", async ({
   await page.goto(`${COMPARE_URL}&compareTo=${utcDaysAgo(3)}`);
 
   await expect(
-    page.getByText(`Last check ${formatDate(TO_DAY)}`, { exact: true }),
+    page.getByText(`Last check ${formatDay(TO_DAY)}`, { exact: true }),
   ).toBeVisible();
 });
 

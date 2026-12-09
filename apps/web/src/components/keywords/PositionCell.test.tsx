@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { TrackedKeywordItem } from "@asobeast/shared";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import type { TrendSeries, TrendState, TrendWindow } from "@/lib/trend-window";
 import { PositionCell, TrendCell, TrendHeading } from "./keyword-cells";
 
@@ -75,9 +75,7 @@ describe("PositionCell", () => {
 
     expect(markup).toContain(CLOCK);
     expect(markup).toContain(">last checked Oct 19<");
-    expect(markup).toContain(
-      `title="Last checked ${formatDate("2026-10-19")};`,
-    );
+    expect(markup).toContain(`title="Last checked ${formatDay("2026-10-19")};`);
     expect(markup).not.toContain("since yesterday");
     expect(renderTrend(stale)).toContain(
       'aria-label="Position history: focus timer, last checked Oct 19"',
@@ -345,10 +343,10 @@ describe("PositionCell", () => {
     expect(markup).toContain('<span aria-hidden="true">&gt;200</span>');
     expect(markup).toContain(">was #14<");
     expect(markup).toContain(
-      `title="Last ranked #14 on ${formatDate("2026-10-21")}"`,
+      `title="Last ranked #14 on ${formatDay("2026-10-21")}"`,
     );
     expect(markup).toContain(
-      `>Not found in the top 200, Last ranked #14 on ${formatDate("2026-10-21")}<`,
+      `>Not found in the top 200, Last ranked #14 on ${formatDay("2026-10-21")}<`,
     );
     expect(markup).not.toContain("since yesterday");
   });
@@ -428,10 +426,10 @@ describe("PositionCell", () => {
     expect(markup).toContain(">was #14<");
     expect(markup).toContain("sr-only");
     expect(markup).toContain(
-      `>No apps: The store lists no apps for this search, Last ranked #14 on ${formatDate("2026-10-21")}<`,
+      `>No apps: The store lists no apps for this search, Last ranked #14 on ${formatDay("2026-10-21")}<`,
     );
     expect(markup).toContain(
-      `title="The store lists no apps for this search. Last ranked #14 on ${formatDate("2026-10-21")}"`,
+      `title="The store lists no apps for this search. Last ranked #14 on ${formatDay("2026-10-21")}"`,
     );
   });
 

@@ -3,7 +3,8 @@ import {
   type AppRunStage,
   type AppRunStatus,
 } from "@asobeast/shared";
-import { formatMoment, formatNumber } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
+import { momentPart, type Phrase } from "@/lib/moment-phrase";
 
 export const RUN_PROGRESS_POLL_MS = 10_000;
 
@@ -99,5 +100,8 @@ export function runAdvanced(
   );
 }
 
-export const startedSentence = (status: AppRunStatus, zone: string): string =>
-  `Started ${formatMoment(status.startedAt, zone)}.`;
+export const startedSentence = (status: AppRunStatus): Phrase => [
+  "Started ",
+  momentPart(status.startedAt),
+  ".",
+];

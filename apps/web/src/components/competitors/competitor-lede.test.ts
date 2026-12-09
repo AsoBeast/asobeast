@@ -55,6 +55,10 @@ describe("competitorLede", () => {
     });
   });
 
+  it("keeps the lede when a change time cannot be read", () => {
+    expect(() => competitorLede(1, [event({ capturedAt: "" })])).not.toThrow();
+  });
+
   it("counts the other competitors that changed", () => {
     const events = [
       event({}),

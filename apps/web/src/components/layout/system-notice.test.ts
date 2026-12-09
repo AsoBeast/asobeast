@@ -7,12 +7,21 @@ import type {
   WorkspaceRunStatus,
 } from "@asobeast/shared";
 import { formatMoment, formatUtcDateTime } from "@/lib/format";
+import { phraseText } from "@/lib/moment-phrase";
 import { runDelayNotice } from "./run-delay-notice";
 import {
   SCRAPER_BREAKAGE_URL,
   systemNotice,
   WORKSPACE_DELETION_HREF,
 } from "./system-notice";
+
+const noticeIn = ({
+  zone,
+  ...input
+}: Parameters<typeof systemNotice>[0] & { zone: string }) => {
+  const notice = systemNotice(input);
+  return notice && { ...notice, detail: phraseText(notice.detail, zone) };
+};
 
 function healthOf(
   states: Partial<Record<StoreHealth["store"], StoreHealthState>>,
@@ -47,7 +56,7 @@ const ON_TIME: WorkspaceRunStatus = { ...DELAYED, state: "complete" };
 
 describe("systemNotice", () => {
   it("says a break is on us, that data is untouched, and which store is paused", () => {
-    const notice = systemNotice({
+    const notice = noticeIn({
       zone: "UTC",
       stores: healthOf({ APP_STORE: "broken", GOOGLE_PLAY: "ok" }),
       run: ON_TIME,
@@ -64,7 +73,7 @@ describe("systemNotice", () => {
   });
 
   it("lets a break outrank the delayed run it causes", () => {
-    const notice = systemNotice({
+    const notice = noticeIn({
       zone: "UTC",
       stores: healthOf({ APP_STORE: "broken" }),
       run: DELAYED,
@@ -75,7 +84,7 @@ describe("systemNotice", () => {
   });
 
   it("collapses both stores into one notice naming both", () => {
-    const notice = systemNotice({
+    const notice = noticeIn({
       zone: "UTC",
       stores: healthOf({ APP_STORE: "broken", GOOGLE_PLAY: "broken" }),
       run: ON_TIME,
@@ -88,7 +97,7 @@ describe("systemNotice", () => {
   });
 
   it("passes a delayed run through unchanged when every store parses", () => {
-    const notice = systemNotice({
+    const notice = noticeIn({
       zone: "UTC",
       stores: healthOf({ APP_STORE: "ok", GOOGLE_PLAY: "ok" }),
       run: DELAYED,
@@ -108,7 +117,7 @@ describe("systemNotice", () => {
     "says nothing about %s, which the user cannot act on",
     (state) => {
       expect(
-        systemNotice({
+        noticeIn({
           zone: "UTC",
           stores: healthOf({ APP_STORE: state }),
           run: ON_TIME,
@@ -119,7 +128,7 @@ describe("systemNotice", () => {
 
   it("says nothing while everything is healthy", () => {
     expect(
-      systemNotice({
+      noticeIn({
         zone: "UTC",
         stores: healthOf({ APP_STORE: "ok" }),
         run: ON_TIME,
@@ -138,7 +147,7 @@ describe("systemNotice", () => {
 
     it("names the earliest erasure and links to cancelling it", () => {
       expect(
-        systemNotice({
+        noticeIn({
           zone: "UTC",
           stores: healthOf({ APP_STORE: "ok" }),
           run: ON_TIME,
@@ -155,7 +164,7 @@ describe("systemNotice", () => {
 
     it("names the erasure in the viewer's zone", () => {
       expect(
-        systemNotice({
+        noticeIn({
           zone: "Asia/Tokyo",
           stores: healthOf({ APP_STORE: "ok" }),
           run: ON_TIME,
@@ -165,7 +174,7 @@ describe("systemNotice", () => {
     });
 
     it("outranks a broken store and a delayed run", () => {
-      const notice = systemNotice({
+      const notice = noticeIn({
         zone: "UTC",
         stores: healthOf({ APP_STORE: "broken" }),
         run: DELAYED,
@@ -176,7 +185,7 @@ describe("systemNotice", () => {
     });
 
     it("changes nothing while deletion is not scheduled", () => {
-      const notice = systemNotice({
+      const notice = noticeIn({
         zone: "UTC",
         stores: healthOf({ APP_STORE: "broken" }),
         run: ON_TIME,
@@ -194,7 +203,7 @@ describe("systemNotice", () => {
 
     it("announces nothing it cannot date", () => {
       expect(
-        systemNotice({
+        noticeIn({
           zone: "UTC",
           stores: healthOf({ APP_STORE: "ok" }),
           run: ON_TIME,
@@ -206,13 +215,13 @@ describe("systemNotice", () => {
 
   it("says nothing while either query is still in flight", () => {
     expect(
-      systemNotice({ zone: "UTC", stores: undefined, run: undefined }),
+      noticeIn({ zone: "UTC", stores: undefined, run: undefined }),
     ).toBeNull();
     expect(
-      systemNotice({ zone: "UTC", stores: undefined, run: DELAYED })?.variant,
+      noticeIn({ zone: "UTC", stores: undefined, run: DELAYED })?.variant,
     ).toBe("warning");
     expect(
-      systemNotice({
+      noticeIn({
         zone: "UTC",
         stores: healthOf({ APP_STORE: "broken" }),
         run: undefined,
