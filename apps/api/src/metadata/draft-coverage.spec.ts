@@ -109,6 +109,39 @@ describe('withDraft on the App Store', () => {
     expect(drafted()).toBe(true);
   });
 
+  it('keeps a subtitle it never read unread when the draft sends it empty, as the draft shows it', () => {
+    const live = sources([
+      ['us', texts({ title: 'Focus Timer', subtitleUnread: true })],
+    ]);
+
+    const drafted = (subtitle: string) =>
+      withDraft(
+        live,
+        appStore,
+        { store: Store.APP_STORE, localization: 'en-US' },
+        { title: 'Habit Tracker', subtitle },
+      ).listings.get('us')?.subtitleUnread;
+
+    expect(drafted('')).toBe(true);
+    expect(drafted('  ')).toBe(true);
+    expect(drafted('Daily goals')).toBe(false);
+  });
+
+  it('reads an empty drafted subtitle as known where the live one was read', () => {
+    const live = sources([
+      ['us', texts({ title: 'Focus Timer', subtitle: 'Daily goals' })],
+    ]);
+
+    const listing = withDraft(
+      live,
+      appStore,
+      { store: Store.APP_STORE, localization: 'en-US' },
+      { subtitle: '' },
+    ).listings.get('us');
+
+    expect(listing).toMatchObject({ subtitle: '', subtitleUnread: false });
+  });
+
   it('replaces the default listing with a draft of the native home tag', () => {
     const live = sources([['pl', texts({ title: 'Dzienniczek Ucznia' })]]);
 
@@ -442,20 +475,29 @@ describe('previewKeywords', () => {
       ['us', texts({ title: 'Focus Timer', subtitleUnread: true })],
     ]);
 
-    it('answers unknown on both sides while the draft keeps the subtitle', () => {
-      const [row] = previewKeywords(
-        appStore,
-        [keyword('stress relief')],
-        unread,
-        withDraft(unread, appStore, target, { title: 'Focus Timer Pro' }),
-      );
+    it.each([
+      ['leaves the subtitle out', {}],
+      ['sends the subtitle empty', { subtitle: '' }],
+    ])(
+      'answers unknown on both sides while the draft %s',
+      (_case, subtitle) => {
+        const [row] = previewKeywords(
+          appStore,
+          [keyword('stress relief')],
+          unread,
+          withDraft(unread, appStore, target, {
+            title: 'Focus Timer Pro',
+            ...subtitle,
+          }),
+        );
 
-      expect(row).toMatchObject({
-        change: 'missing',
-        live: { covered: false, wordsSplit: false, unknown: true },
-        draft: { covered: false, wordsSplit: false, unknown: true },
-      });
-    });
+        expect(row).toMatchObject({
+          change: 'missing',
+          live: { covered: false, wordsSplit: false, unknown: true },
+          draft: { covered: false, wordsSplit: false, unknown: true },
+        });
+      },
+    );
 
     it('answers unknown on the draft side only when the draft drops a field that covered it', () => {
       const [row] = previewKeywords(

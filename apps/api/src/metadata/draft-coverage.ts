@@ -82,7 +82,8 @@ const mergeTexts = (
   ...base,
   title: draft.title ?? base.title,
   subtitle: draft.subtitle ?? base.subtitle,
-  subtitleUnread: draft.subtitle === undefined && base.subtitleUnread === true,
+  subtitleUnread:
+    base.subtitleUnread === true && (draft.subtitle ?? '').trim() === '',
   summary: draft.shortDescription ?? draft.subtitle ?? base.summary,
   description: draft.description ?? base.description,
 });

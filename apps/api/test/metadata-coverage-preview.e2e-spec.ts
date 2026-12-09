@@ -258,6 +258,7 @@ describe('Metadata coverage preview (e2e)', () => {
     const kept = await preview(appId, {
       localization: 'en-US',
       title: 'Focus Timer Pro',
+      subtitle: '',
     });
     const written = await preview(appId, {
       localization: 'en-US',
