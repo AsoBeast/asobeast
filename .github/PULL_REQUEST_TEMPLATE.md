@@ -1,4 +1,4 @@
-<!-- Keep this to one screen: about 250 words outside <details>. Write for a teammate who has not read the issue. Say what a person notices first and how it works second. Delete every comment before you open the pull request, because the title becomes the changelog line and the description becomes the squash commit body on main. Delete the Closes line when no issue applies. -->
+<!-- Keep this to one screen: about 250 words outside <details>. Write for a teammate who has not read the issue. Say what a person notices first and how it works second. Delete every comment before you open the pull request, because the title becomes the changelog line and the description becomes the squash commit body on main. Every pull request closes an accepted issue assigned to you; only typo and broken link fixes delete the Closes line. -->
 
 Closes #
 
@@ -30,6 +30,7 @@ Closes #
 <details>
 <summary>Checklist</summary>
 
+- [ ] The linked issue is accepted and assigned to me
 - [ ] Code review (`agent-skills`) and `/open-code-review:review` ran on the final diff, findings fixed
 - [ ] Manual QA covered the plan and its edge cases
 - [ ] A screenshot is attached, or nothing visible changed

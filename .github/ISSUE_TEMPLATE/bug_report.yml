@@ -2,6 +2,7 @@ name: Bug report
 description: Report reproducible incorrect behaviour in asobeast.
 title: "bug: "
 labels:
+  - needs triage
   - bug
 body:
   - type: markdown

@@ -1,0 +1,153 @@
+name: Issue claims
+
+on:
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+  pull_request_target:
+    types: [opened, reopened, edited, ready_for_review, synchronize]
+
+permissions: {}
+
+jobs:
+  claims:
+    name: claims
+    if: github.event_name != 'pull_request_target' && !(github.event_name == 'issue_comment' && github.event.issue.pull_request)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: issue-claims-${{ github.event.issue.number || 'schedule' }}
+    permissions:
+      issues: write
+    steps:
+      - uses: takanome-dev/assign-issue-action@c7086b052ac0039e7192085e82de2f9d74080f0b # v3.1.0
+        with:
+          maintainers: MrAdex77
+          self_assign_cmd: /take
+          self_unassign_cmd: /drop
+          required_label: help wanted
+          assigned_label: claimed
+          pin_label: in progress
+          days_until_unassign: 14
+          max_assignments: 1
+          allow_self_assign_author: true
+          block_assignment: true
+          enable_auto_suggestion: true
+          enable_reminder: true
+          assigned_text: |
+            @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue as soon as you have a first commit; it keeps the issue assigned to you. With no activity for {{ total_days }} days the claim expires. Comment `/drop` to give it back. The full workflow is in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
+          assigned_newcomer_text: |
+            Welcome, @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue as soon as you have a first commit; it keeps the issue assigned to you. With no activity for {{ total_days }} days the claim expires. Comment `/drop` to give it back. Setup and the full workflow are in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
+          already_assigned_text: |
+            @{{ handle }}, this issue is already claimed by @{{ assignee }}. Look for another `help wanted` issue, or ask here whether they want help.
+          already_assigned_pinned_text: |
+            @{{ handle }}, this issue is already claimed by @{{ assignee }}, who has a pull request open. Look for another `help wanted` issue.
+          reminder_text: |
+            @{{ handle }}, this claim expires in {{ days_remaining }} days without activity. Open a draft pull request that closes this issue, post an update, or comment `/drop`.
+          unassigned_text: |
+            @{{ handle }}, this issue is no longer assigned to you, so someone else can take it. Ask a maintainer here if you want it back.
+          self_unassigned_text: |
+            @{{ handle }}, you gave this issue back. Thanks for letting us know.
+          block_assignment_text: |
+            @{{ handle }}, your earlier claim on this issue expired, so a maintainer has to reassign you. Ask here.
+          max_assignments_text: |
+            @{{ handle }}, you already hold a claim. Finish it, or comment `/drop` on it, before you take another.
+          assignment_suggestion_text: |
+            @{{ handle }}, to claim this issue comment `{{{ trigger }}}`. Only `help wanted` issues with no assignee can be claimed.
+
+  pull-request:
+    name: pull request claim
+    if: >-
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.user.type != 'Bot' &&
+      github.event.pull_request.base.ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: issue-claims-pr-${{ github.event.pull_request.number }}
+    permissions:
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      AUTHOR: ${{ github.event.pull_request.user.login }}
+      ASSOCIATION: ${{ github.event.pull_request.author_association }}
+      PIN_LABEL: in progress
+      FLAG_LABEL: unclaimed
+      COMMUNITY_LABEL: community
+    steps:
+      - name: Pin the claim or flag the pull request
+        run: |
+          set -euo pipefail
+          case "$ASSOCIATION" in
+            OWNER|MEMBER|COLLABORATOR) exit 0 ;;
+          esac
+
+          issues_api="repos/$GH_REPO/issues"
+          encoded() { jq -rn --arg v "$1" '$v|@uri'; }
+          has_label() { gh api "$issues_api/$1/labels" --jq '.[].name' | grep -qxF "$2"; }
+
+          gh api "$issues_api/$PR/labels" -f "labels[]=$COMMUNITY_LABEL" >/dev/null
+
+          claimed=false
+          for issue in $(gh pr view "$PR" --json closingIssuesReferences --jq '.closingIssuesReferences[].number'); do
+            if gh issue view "$issue" --json assignees --jq '.assignees[].login' | grep -qxF "$AUTHOR"; then
+              gh api "$issues_api/$issue/labels" -f "labels[]=$PIN_LABEL" >/dev/null
+              claimed=true
+            fi
+          done
+
+          if [ "$claimed" = "true" ]; then
+            if has_label "$PR" "$FLAG_LABEL"; then
+              gh api -X DELETE "$issues_api/$PR/labels/$(encoded "$FLAG_LABEL")" >/dev/null
+            fi
+            exit 0
+          fi
+
+          if ! has_label "$PR" "$FLAG_LABEL"; then
+            gh api "$issues_api/$PR/labels" -f "labels[]=$FLAG_LABEL" >/dev/null
+            gh pr comment "$PR" --body "Thanks for the pull request. It does not close an issue assigned to you, so it is labelled \`unclaimed\` and is not reviewed yet. Claim an accepted issue with \`/take\`, add \`Closes #123\` here, then push or edit this description to check again. See [the workflow](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow). A maintainer removes the label from typo and broken link fixes."
+          fi
+
+  sweep:
+    name: stale pull requests and released pins
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+        with:
+          only-pr-labels: community
+          days-before-issue-stale: -1
+          days-before-issue-close: -1
+          days-before-pr-stale: 14
+          days-before-pr-close: 7
+          stale-pr-label: stale
+          stale-pr-message: This pull request has been idle for 14 days. It closes in 7 days unless someone pushes or comments.
+          close-pr-message: Closed after 21 idle days. Reopen it whenever you pick it up again.
+
+      - name: Release pins without an open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PIN_LABEL: in progress
+        run: |
+          set -euo pipefail
+          owner="${GH_REPO%/*}"
+          name="${GH_REPO#*/}"
+          pin=$(jq -rn --arg v "$PIN_LABEL" '$v|@uri')
+          query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){closedByPullRequestsReferences(first:20,includeClosedPrs:false){nodes{state}}}}}'
+          for issue in $(gh issue list --state open --label "$PIN_LABEL" --limit 200 --json number --jq '.[].number'); do
+            open=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$issue" \
+              --jq '[.data.repository.issue.closedByPullRequestsReferences.nodes[] | select(.state == "OPEN")] | length')
+            if [ "$open" = "0" ]; then
+              gh api -X DELETE "repos/$GH_REPO/issues/$issue/labels/$pin" >/dev/null
+            fi
+          done
