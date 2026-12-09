@@ -88,15 +88,25 @@ export function comparableVisibility(
   };
 }
 
+export interface SteadyVisibility {
+  visibility: number;
+  days: number;
+}
+
 export function steadyVisibility(
   keywords: readonly TrackedKeywordItem[],
   days: RankingDays,
   dates: readonly string[],
-): number | null {
+): SteadyVisibility | null {
   const first = dates.at(0);
   const last = dates.at(-1);
   if (first === undefined || last === undefined) return null;
   const panel = panelOf(keywords, days, [[first], [last]]);
   if (panel.length < COMPARABLE_MIN_KEYWORDS) return null;
-  return sideVisibility(panel, dates);
+  return {
+    visibility: sideVisibility(panel, dates),
+    days: dates.filter((date) =>
+      panel.some((keyword) => keyword.positions.has(date)),
+    ).length,
+  };
 }

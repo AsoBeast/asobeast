@@ -303,5 +303,20 @@ describe('market.improve_country', () => {
         ),
       ).toEqual([]);
     });
+
+    it('holds a market whose compared keywords were checked on too few days', () => {
+      const ends = [9, ...repeat(null, 5).map(() => undefined), 9];
+      const market = rankedSeries(
+        'de',
+        {
+          ...keywordRows('de_panel', MARKET_MIN_KEYWORDS, ends),
+          ...keywordRows('de_gap', 3, [...repeat(50, 6), undefined]),
+        },
+        day(MARKET_MIN_OBSERVED_DAYS),
+        (keywordId) => keyword(keywordId, 'de'),
+      );
+
+      expect(withheldCountries(rankedMarkets(HOME, market))).toEqual(['de']);
+    });
   });
 });

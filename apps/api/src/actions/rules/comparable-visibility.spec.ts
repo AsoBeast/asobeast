@@ -163,12 +163,33 @@ describe('comparableVisibility', () => {
 describe('steadyVisibility', () => {
   const steady = (positions: RankedPositions) => {
     const series = rankedSeries('us', positions, FROM);
-    return steadyVisibility(
-      series.keywordsByCountry.get('us') ?? [],
-      series.rankingDaysByKeyword,
-      DATES,
+    return (
+      steadyVisibility(
+        series.keywordsByCountry.get('us') ?? [],
+        series.rankingDaysByKeyword,
+        DATES,
+      )?.visibility ?? null
     );
   };
+
+  it('counts only the days the panel was checked', () => {
+    const series = rankedSeries(
+      'us',
+      {
+        ...keywordRows('kw', 3, [1, undefined, undefined, undefined, 1, 1]),
+        ...keywordRows('kw_other', 3, [1, 1, 1, 1, 1, undefined]),
+      },
+      FROM,
+    );
+
+    expect(
+      steadyVisibility(
+        series.keywordsByCountry.get('us') ?? [],
+        series.rankingDaysByKeyword,
+        DATES,
+      ),
+    ).toEqual({ visibility: 100, days: 3 });
+  });
 
   it('counts only keywords checked on the first and the last day', () => {
     expect(steady({ ...STEADY, ...NEW_UNRANKED })).toBe(100);

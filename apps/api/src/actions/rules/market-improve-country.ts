@@ -1,12 +1,8 @@
 import { MarketImproveCountryEvidence } from '@asobeast/shared';
-import type {
-  ActionContext,
-  ActionContextApp,
-  ActionVisibilityPoint,
-} from '../action-context';
+import type { ActionContext, ActionContextApp } from '../action-context';
 import { NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
-import { steadyVisibility } from './comparable-visibility';
+import { SteadyVisibility, steadyVisibility } from './comparable-visibility';
 import { withinWindow } from './window';
 
 export const MARKET_MIN_KEYWORDS = 5;
@@ -14,18 +10,6 @@ export const MARKET_MIN_OBSERVED_DAYS = 7;
 export const MARKET_WINDOW_DAYS = 14;
 export const MARKET_MIN_GAP = 15;
 export const MARKET_TOTAL_SEVERITY_GAP = 40;
-
-function visibilityOver(
-  app: ActionContextApp,
-  country: string,
-  points: readonly ActionVisibilityPoint[],
-): number | null {
-  return steadyVisibility(
-    app.keywordsByCountry.get(country) ?? [],
-    app.rankingDaysByKeyword,
-    points.map((point) => point.date),
-  );
-}
 
 function activeIn(app: ActionContextApp, country: string): number {
   return (app.keywordsByCountry.get(country) ?? []).filter(
@@ -39,38 +23,38 @@ function rankedIn(app: ActionContextApp, country: string): number {
   ).length;
 }
 
-interface MarketSide {
-  points: readonly ActionVisibilityPoint[];
-  visibility: number | null;
+function sideOf(
+  app: ActionContextApp,
+  country: string,
+  now: Date,
+): SteadyVisibility | null {
+  return steadyVisibility(
+    app.keywordsByCountry.get(country) ?? [],
+    app.rankingDaysByKeyword,
+    withinWindow(
+      app.visibilityByCountry.get(country) ?? [],
+      now,
+      MARKET_WINDOW_DAYS,
+    ).map((point) => point.date),
+  );
 }
 
-function sideOf(app: ActionContextApp, country: string, now: Date): MarketSide {
-  const points = withinWindow(
-    app.visibilityByCountry.get(country) ?? [],
-    now,
-    MARKET_WINDOW_DAYS,
-  );
-  return { points, visibility: visibilityOver(app, country, points) };
-}
-
-function judged(side: MarketSide): boolean {
-  return (
-    side.points.length >= MARKET_MIN_OBSERVED_DAYS && side.visibility !== null
-  );
+function judged(side: SteadyVisibility | null): side is SteadyVisibility {
+  return side !== null && side.days >= MARKET_MIN_OBSERVED_DAYS;
 }
 
 function marketDetection(
   app: ActionContextApp,
   country: string,
-  home: MarketSide,
-  market: MarketSide,
+  home: SteadyVisibility | null,
+  market: SteadyVisibility | null,
   totalTracked: number,
 ): DetectedAction | null {
   const trackedKeywords = activeIn(app, country);
-  const observedDays = Math.min(market.points.length, home.points.length);
+  const observedDays = Math.min(market?.days ?? 0, home?.days ?? 0);
   const held = !judged(home) || !judged(market);
-  const homeVisibility = home.visibility ?? 0;
-  const marketVisibility = market.visibility ?? 0;
+  const homeVisibility = home?.visibility ?? 0;
+  const marketVisibility = market?.visibility ?? 0;
   const gap = held
     ? 0
     : Math.round((homeVisibility - marketVisibility) * 10) / 10;
