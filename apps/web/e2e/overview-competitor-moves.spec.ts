@@ -120,6 +120,23 @@ test("says when the read failed and reads again", async ({ page, context }) => {
   await expect(rows(page)).toHaveCount(6);
 });
 
+test("keeps focus off the page body when a retry finds nothing", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [COMPETITOR_MOVES_STATE_COOKIE]: "fail" });
+  await page.goto("/apps/app-1");
+  const retry = movesCard(page).getByRole("button", { name: "Retry" });
+  await expect(retry).toBeVisible({ timeout: 15_000 });
+
+  await seedCookies(context, { [COMPETITOR_MOVES_STATE_COOKIE]: "quiet" });
+  await retry.focus();
+  await retry.press("Enter");
+
+  await expect(page.getByRole("heading", { name: TITLE })).toHaveCount(0);
+  await expect(page.locator("main")).toBeFocused();
+});
+
 test("shows eight moves and links the rest", async ({ page, context }) => {
   await seedCookies(context, { [COMPETITOR_MOVES_STATE_COOKIE]: "many" });
   await page.goto("/apps/app-1");

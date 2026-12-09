@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/card";
 import { sectionHref } from "@/lib/app-sections";
 import { formatNumber } from "@/lib/format";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 import { competitorsSinceYesterdayOptions } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import {
@@ -80,6 +81,7 @@ export function CompetitorMovesCard({ id }: { id: string }) {
           <InlineQueryError
             message="Could not load what your competitors did since yesterday."
             read={read}
+            fallbackId={MAIN_CONTENT_ID}
           />
         </CardContent>
       </Card>
