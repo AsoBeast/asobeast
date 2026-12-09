@@ -55,12 +55,14 @@ const holdsInARow = (
 const holdsInDeveloper = (
   leader: SerpLeader,
   words: readonly string[],
-): boolean => {
-  const developerWords = developerWordsOf(leader.developer);
-  return (
-    holdsInARow(developerWords, words) || holdsJoined(developerWords, words)
-  );
-};
+): boolean => holdsInARow(developerWordsOf(leader.developer), words);
+
+const carriesInDeveloper = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean =>
+  holdsInDeveloper(leader, words) ||
+  holdsJoined(developerWordsOf(leader.developer), words);
 
 const leadsTitle = (leader: SerpLeader, words: readonly string[]): boolean =>
   leadsWith(leaderBrandWordsOf(leader.title), words);
@@ -89,7 +91,7 @@ const carriesKeyword = (
   return (
     holdsInARow(titleWords, words) ||
     holdsJoined(titleWords, words) ||
-    holdsInDeveloper(leader, words)
+    carriesInDeveloper(leader, words)
   );
 };
 

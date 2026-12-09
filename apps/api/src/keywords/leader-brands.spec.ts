@@ -400,6 +400,20 @@ describe('common words the search leaders share', () => {
     ).toBe(true);
   });
 
+  it('keeps two developers apart when only one spells the words apart', () => {
+    expect(
+      namedByLeaders(
+        ['cheap', 'tickets'],
+        [
+          leader('CheapTickets Hotels & Flights', 'cheaptickets.com'),
+          leader('Cheap Tickets Online', 'Cheap Tickets Finder ltd.'),
+          leader('Expedia: Hotels, Flights, Cars', 'Expedia'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
   it('groups leaders without a stored developer apart', () => {
     expect(
       namedByLeaders(
