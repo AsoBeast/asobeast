@@ -137,17 +137,26 @@ test("keeps focus off the page body when a retry finds nothing", async ({
   await expect(page.locator("main")).toBeFocused();
 });
 
-test("shows eight moves and links the rest", async ({ page, context }) => {
+test("shows eight moves and the rest on request", async ({ page, context }) => {
   await seedCookies(context, { [COMPETITOR_MOVES_STATE_COOKIE]: "many" });
   await page.goto("/apps/app-1");
 
   await expect(rows(page)).toHaveCount(8);
   await expect(movesCard(page)).toContainText("11 moves");
-  await expect(
-    movesCard(page).getByRole("link", {
-      name: "3 more on the Competitors page",
-    }),
-  ).toHaveAttribute("href", "/apps/app-1/competitors");
+  const toggle = movesCard(page).getByRole("button", { name: "Show all 11" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+  await toggle.click();
+
+  await expect(rows(page)).toHaveCount(11);
+  const fewer = movesCard(page).getByRole("button", { name: "Show fewer" });
+  await expect(fewer).toHaveAttribute("aria-expanded", "true");
+  await expect(fewer).toBeFocused();
+
+  await fewer.press("Enter");
+
+  await expect(rows(page)).toHaveCount(8);
+  await expect(toggle).toBeFocused();
 });
 
 test("leaves the card off a competitor's overview", async ({

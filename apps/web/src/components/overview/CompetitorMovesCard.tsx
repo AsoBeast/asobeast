@@ -1,5 +1,6 @@
 "use client";
 
+import { useId, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { utcDayOf } from "@asobeast/shared";
@@ -15,11 +16,8 @@ import {
   failedRead,
   InlineQueryError,
 } from "@/components/layout/InlineQueryError";
-import {
-  FOOTER_LINK,
-  PANEL_COUNT,
-  PANEL_HEADER,
-} from "@/components/layout/panel-classes";
+import { PANEL_COUNT, PANEL_HEADER } from "@/components/layout/panel-classes";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardAction,
@@ -28,7 +26,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { sectionHref } from "@/lib/app-sections";
+import { useRemovalFocusRecovery } from "@/lib/focus-handoff";
 import { formatNumber } from "@/lib/format";
 import { MAIN_CONTENT_ID } from "@/lib/main-content";
 import { competitorsSinceYesterdayOptions } from "@/lib/queries";
@@ -65,9 +63,38 @@ function MoveRow({ line, today }: { line: MoveLine; today: string }) {
   );
 }
 
+function ShowAllToggle({
+  expanded,
+  count,
+  listId,
+  onToggle,
+}: {
+  expanded: boolean;
+  count: number;
+  listId: string;
+  onToggle: () => void;
+}) {
+  const recover = useRemovalFocusRecovery<HTMLButtonElement>();
+  return (
+    <Button
+      ref={recover}
+      variant="link"
+      size="sm"
+      className="h-auto px-0"
+      aria-expanded={expanded}
+      aria-controls={listId}
+      onClick={onToggle}
+    >
+      {expanded ? "Show fewer" : `Show all ${formatNumber(count)}`}
+    </Button>
+  );
+}
+
 export function CompetitorMovesCard({ id }: { id: string }) {
   const read = useQuery(competitorsSinceYesterdayOptions(id));
   const { country } = useKeywordScope(id);
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
 
   if (failedRead(read)) {
     return (
@@ -95,7 +122,8 @@ export function CompetitorMovesCard({ id }: { id: string }) {
   if (lines.length === 0) return null;
 
   const today = utcDayOf(read.dataUpdatedAt);
-  const hidden = lines.length - COMPETITOR_MOVES_SHOWN;
+  const cut = lines.length > COMPETITOR_MOVES_SHOWN;
+  const shown = expanded ? lines : lines.slice(0, COMPETITOR_MOVES_SHOWN);
 
   return (
     <Card>
@@ -108,8 +136,8 @@ export function CompetitorMovesCard({ id }: { id: string }) {
         </CardAction>
       </CardHeader>
       <CardContent className="px-2">
-        <ul className="flex flex-col">
-          {lines.slice(0, COMPETITOR_MOVES_SHOWN).map((line) => (
+        <ul id={listId} className="flex flex-col">
+          {shown.map((line) => (
             <li key={line.key}>
               <MoveRow line={line} today={today} />
             </li>
@@ -118,10 +146,13 @@ export function CompetitorMovesCard({ id }: { id: string }) {
       </CardContent>
       <CardFooter className="flex-wrap justify-between gap-y-1">
         <span>From yesterday&apos;s and today&apos;s daily checks</span>
-        {hidden > 0 ? (
-          <Link href={sectionHref(id, "competitors")} className={FOOTER_LINK}>
-            {`${formatNumber(hidden)} more on the Competitors page`}
-          </Link>
+        {cut ? (
+          <ShowAllToggle
+            expanded={expanded}
+            count={lines.length}
+            listId={listId}
+            onToggle={() => setExpanded((open) => !open)}
+          />
         ) : null}
       </CardFooter>
     </Card>

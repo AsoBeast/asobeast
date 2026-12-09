@@ -250,7 +250,7 @@ describe("moveCount", () => {
     expect(moveCount(6)).toBe("6 moves");
   });
 
-  it("shows eight moves before the footer link", () => {
+  it("shows eight moves before Show all", () => {
     expect(COMPETITOR_MOVES_SHOWN).toBe(8);
   });
 });
