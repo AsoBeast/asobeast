@@ -51,8 +51,8 @@ export function countedLists(
   const counted = new Map<string, readonly string[]>();
   for (const { day, empty } of checks) {
     const list = lists?.get(day);
-    if (list !== undefined) counted.set(day, firstOccurrences(list.apps));
-    else if (empty) counted.set(day, []);
+    if (empty) counted.set(day, []);
+    else if (list !== undefined) counted.set(day, firstOccurrences(list.apps));
   }
   return counted;
 }

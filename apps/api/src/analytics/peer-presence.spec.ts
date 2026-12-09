@@ -92,6 +92,11 @@ describe('countedLists', () => {
     expect(counted.get(DAYS[5])).toEqual([]);
   });
 
+  it('keeps a confirmed empty check over a list captured later that day', () => {
+    const counted = countedLists([{ day: DAYS[5], empty: true }], listed);
+    expect(counted.get(DAYS[5])).toEqual([]);
+  });
+
   it('answers nothing for a check without a list', () => {
     const counted = countedLists([{ day: DAYS[5], empty: false }], undefined);
     expect(counted.has(DAYS[5])).toBe(false);
