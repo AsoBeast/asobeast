@@ -4,6 +4,8 @@ import { addDays, toDateKey } from './days';
 
 export const PAIR_MAX_GAP_DAYS = 3;
 
+export const leadOf = (from: Date): Date => addDays(from, -PAIR_MAX_GAP_DAYS);
+
 export type DayLists = ReadonlyMap<string, readonly string[]>;
 
 export interface KeywordCheck {

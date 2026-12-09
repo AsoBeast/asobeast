@@ -17,7 +17,7 @@ import {
   PeerListing,
   TrackedCompetitor,
 } from './peer-comparison.reader';
-import { PAIR_MAX_GAP_DAYS } from './peer-presence';
+import { leadOf, PAIR_MAX_GAP_DAYS } from './peer-presence';
 import { selectPeers } from './peer-selection';
 
 interface Window {
@@ -133,22 +133,23 @@ export class PeerComparisonService {
       this.reader.listings(
         [app.storeAppId, ...peers.map(({ storeAppId }) => storeAppId)],
         inputs.keywordIds,
-        addDays(window.from, -PAIR_MAX_GAP_DAYS),
+        leadOf(window.from),
         window.to,
       ),
       this.searchChanges(app.store, window.days),
     ]);
+    const developer = await this.ownDeveloper(
+      app.storeAppId,
+      listings,
+      window.to,
+    );
     const figures = comparePeers({
       ownStoreAppId: app.storeAppId,
       tracked: inputs.tracked,
       keywords: inputs.keywords,
       days: keys,
       peers,
-      sameDeveloper: sameDeveloperAs(
-        app.storeAppId,
-        await this.ownDeveloper(app.storeAppId, listings, window.to),
-        listings,
-      ),
+      sameDeveloper: sameDeveloperAs(app.storeAppId, developer, listings),
     });
     return toContract(figures, {
       window,

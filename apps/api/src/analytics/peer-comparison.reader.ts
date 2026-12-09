@@ -2,13 +2,8 @@ import { SERP_DEPTH } from '@asobeast/shared';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { loadTopTens } from '../rankings/top-ten';
-import { addDays, toDateKey } from './days';
-import {
-  countedLists,
-  DayLists,
-  KeywordCheck,
-  PAIR_MAX_GAP_DAYS,
-} from './peer-presence';
+import { toDateKey } from './days';
+import { countedLists, DayLists, KeywordCheck, leadOf } from './peer-presence';
 
 export interface PeerSubject {
   id: string;
@@ -76,7 +71,7 @@ export class PeerComparisonReader {
         competitors: new Map(),
       };
     }
-    const lead = addDays(from, -PAIR_MAX_GAP_DAYS);
+    const lead = leadOf(from);
     const [checkRows, topTens, competitors] = await Promise.all([
       this.prisma.keywordRanking.findMany({
         where: {
