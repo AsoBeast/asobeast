@@ -65,11 +65,14 @@ export function StoreFieldNotice({
   sync: AppLocalizationStoreSync | null;
 }) {
   const zone = useViewerZone();
+  const readStatus = sync?.at
+    ? `last read ${formatMoment(sync.at, zone)}`
+    : "waiting for its first read";
   return (
     <>
       <p className="text-caption text-muted-foreground">
-        <span>{`Imported from App Store Connect · ${sync?.at ? `last read ${formatMoment(sync.at, zone)}` : "waiting for its first read"}.`}</span>{" "}
-        Edit the keywords there, and this field imports them again with every
+        <span>{`Imported from App Store Connect · ${readStatus}.`}</span> Edit
+        the keywords there, and this field imports them again with every
         release. The connection lives in{" "}
         <Link
           href={STORE_CONNECTIONS_PATH}
