@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CLOCK_FORMATS, isClockFormat, isValidTimeZone } from './time-zone';
 
 describe('isValidTimeZone', () => {
@@ -24,6 +24,20 @@ describe('isValidTimeZone', () => {
     `Europe/${'x'.repeat(60)}`,
   ])('refuses %s, which is not an IANA zone', (value) => {
     expect(isValidTimeZone(value)).toBe(false);
+  });
+
+  describe('past the length limit', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('refuses a zone before the engine reads it', () => {
+      const engine = vi.spyOn(Intl, 'DateTimeFormat');
+
+      expect(isValidTimeZone(`Europe/${'x'.repeat(58)}`)).toBe(false);
+      expect(isValidTimeZone(`Europe/${'x'.repeat(57)}`)).toBe(false);
+      expect(engine).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

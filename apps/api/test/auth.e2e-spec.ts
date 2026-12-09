@@ -411,6 +411,12 @@ describe('Auth (enabled, self-hosted)', () => {
         timeZone: null,
         clockFormat: '12h',
       });
+
+      await patch(cookie, { clockFormat: null }).expect(200);
+      expect(await me(cookie)).toMatchObject({
+        timeZone: null,
+        clockFormat: null,
+      });
     });
 
     it.each(['UTC', 'Asia/Calcutta'])(
@@ -424,6 +430,16 @@ describe('Auth (enabled, self-hosted)', () => {
         expect((await me(cookie)).timeZone).toBe(timeZone);
       },
     );
+
+    it('stores a zone in its own letter case', async () => {
+      const cookie = await signUp();
+
+      await patch(cookie, { timeZone: 'europe/warsaw' }).expect(200);
+
+      await expect(stored()).resolves.toMatchObject({
+        timeZone: 'Europe/Warsaw',
+      });
+    });
 
     it('answers the unchanged account to an empty request', async () => {
       const cookie = await signUp();
@@ -498,7 +514,7 @@ describe('Auth (enabled, self-hosted)', () => {
       expect((await me(cookie)).timeZone).toBe('UTC');
     });
 
-    it('answers them from every sign in path', async () => {
+    it('answers them from login and password change', async () => {
       const cookie = await signUp();
       await patch(cookie, {
         timeZone: 'Europe/Warsaw',
