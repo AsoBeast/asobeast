@@ -94,6 +94,8 @@ function buildPrisma() {
       findMany: () => Promise.resolve([]),
     },
     keywordFieldSync: { findFirst: () => Promise.resolve(fieldSync.row) },
+    actionItem: { findMany: () => Promise.resolve([]) },
+    appSnapshot: { findFirst: () => Promise.resolve(null) },
     storeConnection: {
       findFirst: () => Promise.resolve(storeConnectionState.row),
     },

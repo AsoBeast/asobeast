@@ -3,6 +3,7 @@ import './helpers/enable-store-connect';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Store } from '@prisma/client';
 import {
+  ACTION_FORMULA_VERSION,
   ApiErrorEnvelope,
   AppLocalizationsResult,
   KEYWORD_FIELD_CHAR_LIMIT,
@@ -129,6 +130,67 @@ describe('Localized keyword fields (e2e)', () => {
       .map((row) => row.keyword.text)
       .sort();
 
+  const keywordIdOf = async (country: string, text: string) =>
+    (
+      await harness.prisma.keyword.findFirstOrThrow({
+        where: { store: Store.APP_STORE, country, text },
+        select: { id: true },
+      })
+    ).id;
+
+  const openAction = async (
+    appId: string,
+    country: string,
+    text: string,
+    options: {
+      rule?: string;
+      status?: 'OPEN' | 'SNOOZED' | 'DONE' | 'DISMISSED' | 'RESOLVED';
+      verifiedAt?: Date;
+      keywordCountry?: string;
+    } = {},
+  ) => {
+    const now = new Date();
+    await harness.prisma.actionItem.create({
+      data: {
+        workspaceId: WORKSPACE,
+        appId,
+        keywordId: await keywordIdOf(options.keywordCountry ?? country, text),
+        rule: options.rule ?? 'keyword.push_to_top10',
+        category: 'metadata',
+        store: Store.APP_STORE,
+        country,
+        fingerprint: `fp_${Math.random().toString(36).slice(2)}`,
+        status: options.status ?? 'OPEN',
+        priority: 'high',
+        impact: 50,
+        formulaVersion: ACTION_FORMULA_VERSION,
+        evidence: {},
+        firstSeenAt: now,
+        lastSeenAt: now,
+        verifiedAt: options.verifiedAt ?? null,
+      },
+    });
+  };
+
+  const listed = async (appId: string, subtitle: string) => {
+    await harness.prisma.appSnapshot.create({
+      data: { appId, title: 'Notably', subtitle, description: '', raw: {} },
+    });
+  };
+
+  const trackedRow = async (appId: string, country: string, text: string) =>
+    harness.prisma.trackedKeyword.findFirst({
+      where: { appId, keyword: { is: { country, text } } },
+      select: { active: true, source: true },
+    });
+
+  const dropTracker = async (appId: string) => {
+    await save(appId, 'en-US', {
+      text: 'habit tracker,journal',
+      trackIn: ['us'],
+    }).expect(200);
+  };
+
   const written = async () => ({
     fields: await harness.prisma.keywordField.count(),
     localizations: await harness.prisma.appLocalization.count(),
@@ -252,6 +314,121 @@ describe('Localized keyword fields (e2e)', () => {
 
       expect(await fieldTexts(appId, 'us')).toEqual(['dos', 'uno']);
       expect(await fieldTexts(appId, 'mx')).toEqual(['uno']);
+    });
+
+    it('E-SAV-04b keeps a dropped phrase its open push action moved out of the field', async () => {
+      const appId = await seedApp();
+      await dropTracker(appId);
+      await openAction(appId, 'us', 'habit tracker');
+
+      await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(200);
+
+      expect(await fieldTexts(appId, 'us')).toEqual(['journal']);
+      expect(await trackedRow(appId, 'us', 'habit tracker')).toEqual({
+        active: true,
+        source: 'MANUAL',
+      });
+    });
+
+    it('E-SAV-04c keeps a dropped phrase whose push action is done and not yet verified', async () => {
+      const appId = await seedApp();
+      await dropTracker(appId);
+      await openAction(appId, 'us', 'habit tracker', { status: 'DONE' });
+
+      await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(200);
+
+      expect(await trackedRow(appId, 'us', 'habit tracker')).toEqual({
+        active: true,
+        source: 'MANUAL',
+      });
+    });
+
+    it('E-SAV-04d keeps a dropped phrase the live subtitle already holds', async () => {
+      const appId = await seedApp();
+      await dropTracker(appId);
+      await openAction(appId, 'us', 'habit tracker', { status: 'RESOLVED' });
+      await listed(appId, 'Habit tracker and journal');
+
+      await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(200);
+
+      expect(await trackedRow(appId, 'us', 'habit tracker')).toEqual({
+        active: true,
+        source: 'MANUAL',
+      });
+    });
+
+    it('E-SAV-04e keeps a moved phrase when its localization is removed', async () => {
+      const appId = await seedApp();
+      await save(appId, 'es-MX', {
+        text: 'habit tracker,journal',
+        trackIn: ['us'],
+      }).expect(200);
+      await openAction(appId, 'us', 'habit tracker');
+
+      await harness.owner
+        .delete(`/apps/${appId}/localizations/es-MX`)
+        .expect(204);
+
+      expect(await trackedRow(appId, 'us', 'habit tracker')).toEqual({
+        active: true,
+        source: 'MANUAL',
+      });
+      expect(await trackedRow(appId, 'us', 'journal')).toEqual({
+        active: false,
+        source: 'KEYWORD_FIELD',
+      });
+    });
+
+    it.each([
+      ['a dismissed push action', { status: 'DISMISSED' as const }],
+      ['a resolved push action', { status: 'RESOLVED' as const }],
+      [
+        'a verified done push action',
+        { status: 'DONE' as const, verifiedAt: new Date() },
+      ],
+      ['an open action of another rule', { rule: 'keyword.defend' }],
+    ])(
+      'E-SAV-04f pauses a dropped phrase that only %s names',
+      async (_name, options) => {
+        const appId = await seedApp();
+        await dropTracker(appId);
+        await openAction(appId, 'us', 'habit tracker', options);
+
+        await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(
+          200,
+        );
+
+        expect(await trackedRow(appId, 'us', 'habit tracker')).toEqual({
+          active: false,
+          source: 'KEYWORD_FIELD',
+        });
+      },
+    );
+
+    it('E-SAV-04g pauses a dropped phrase the subtitle holds only in part', async () => {
+      const appId = await seedApp();
+      await dropTracker(appId);
+      await listed(appId, 'Habit builder');
+
+      await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(200);
+
+      expect(await trackedRow(appId, 'us', 'habit tracker')).toEqual({
+        active: false,
+        source: 'KEYWORD_FIELD',
+      });
+    });
+
+    it('E-SAV-04h pauses a dropped phrase whose push action is for another market', async () => {
+      const appId = await seedApp();
+      await dropTracker(appId);
+      await openAction(appId, 'mx', 'habit tracker', { keywordCountry: 'us' });
+
+      await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(200);
+
+      expect(await trackedRow(appId, 'us', 'habit tracker')).toEqual({
+        active: false,
+        source: 'KEYWORD_FIELD',
+      });
     });
 
     it('E-SAV-06 refuses a trackIn country that is not one of the app markets', async () => {

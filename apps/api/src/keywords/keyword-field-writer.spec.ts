@@ -51,6 +51,8 @@ const build = (
       createMany: jest.fn().mockResolvedValue({ count: 1 }),
       deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    actionItem: { findMany: jest.fn().mockResolvedValue([]) },
+    appSnapshot: { findFirst: jest.fn().mockResolvedValue(null) },
   };
   const quota = {
     admitKeywordMarkets: jest.fn(
