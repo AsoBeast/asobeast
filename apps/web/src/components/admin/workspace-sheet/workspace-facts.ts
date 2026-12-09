@@ -4,7 +4,7 @@ import {
 } from "@asobeast/shared";
 import { heldPlanLabel, stageLabel } from "@/lib/admin-stages";
 import type { LabelledValue } from "@/lib/admin-support";
-import { formatDay, formatUtcDateTime } from "@/lib/format";
+import { formatUtcDateTime, formatUtcMomentDate } from "@/lib/format";
 
 export function standingOf(workspace: SupportWorkspaceSummary): string {
   const stage = stageLabel(workspace.stage, workspace.plan);
@@ -29,7 +29,7 @@ function deletionAskedBy(
   workspace: SupportWorkspaceSummary,
 ): string {
   return workspace.deletionRequestedAt
-    ? `${by} on ${formatDay(workspace.deletionRequestedAt)}`
+    ? `${by} on ${formatUtcMomentDate(workspace.deletionRequestedAt)}`
     : by;
 }
 
@@ -43,18 +43,18 @@ export function workspaceFacts(
   return [
     { label: "Stage", value: standingOf(workspace) },
     ...fact("Plan stored", storedPlan !== plan ? storedPlan : null),
-    { label: "Created", value: formatDay(workspace.createdAt) },
+    { label: "Created", value: formatUtcMomentDate(workspace.createdAt) },
     ...fact(
       "Trial started",
-      workspace.trialStartedAt && formatDay(workspace.trialStartedAt),
+      workspace.trialStartedAt && formatUtcMomentDate(workspace.trialStartedAt),
     ),
     ...fact(
       "Trial end",
-      workspace.trialEndsAt && formatDay(workspace.trialEndsAt),
+      workspace.trialEndsAt && formatUtcMomentDate(workspace.trialEndsAt),
     ),
     ...fact(
       "First paid",
-      workspace.firstPaidAt && formatDay(workspace.firstPaidAt),
+      workspace.firstPaidAt && formatUtcMomentDate(workspace.firstPaidAt),
     ),
     ...fact(
       "Subscription",
@@ -62,7 +62,7 @@ export function workspaceFacts(
     ),
     ...fact(
       workspace.cancelAtPeriodEnd ? "Cancels on" : "Period ends",
-      planExpiresAt && formatDay(planExpiresAt),
+      planExpiresAt && formatUtcMomentDate(planExpiresAt),
     ),
     ...fact(
       "Suspended since",
@@ -70,7 +70,7 @@ export function workspaceFacts(
     ),
     ...fact(
       "Deletes on",
-      workspace.deletionDueAt && formatDay(workspace.deletionDueAt),
+      workspace.deletionDueAt && formatUtcMomentDate(workspace.deletionDueAt),
     ),
     ...fact(
       "Deletion asked by",

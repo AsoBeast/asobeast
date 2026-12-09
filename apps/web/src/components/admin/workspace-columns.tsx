@@ -9,7 +9,7 @@ import type { DataTableFeatures } from "@/components/data-table/table-features";
 import { Badge } from "@/components/ui/badge";
 import { workspaceListHref } from "@/lib/admin-sections";
 import { heldPlanLabel, stageLabel } from "@/lib/admin-stages";
-import { formatDay, formatNumber, pluralize } from "@/lib/format";
+import { formatNumber, formatUtcMomentDate, pluralize } from "@/lib/format";
 import { NUMBER_SORT, WorkspaceName } from "./cells";
 import { WorkspaceSheetContext } from "./workspace-sheet/workspace-sheet-context";
 
@@ -29,10 +29,10 @@ function StatePills({ workspace }: { workspace: SupportWorkspaceSummary }) {
         <Badge variant="destructive">Payment failed</Badge>
       ) : null}
       {workspace.stage === "trialing" && workspace.trialEndsAt ? (
-        <Badge variant="flat">{`Trial until ${formatDay(workspace.trialEndsAt)}`}</Badge>
+        <Badge variant="flat">{`Trial until ${formatUtcMomentDate(workspace.trialEndsAt)}`}</Badge>
       ) : null}
       {renews && workspace.cancelAtPeriodEnd && workspace.planExpiresAt ? (
-        <Badge variant="warning">{`Canceling ${formatDay(workspace.planExpiresAt)}`}</Badge>
+        <Badge variant="warning">{`Canceling ${formatUtcMomentDate(workspace.planExpiresAt)}`}</Badge>
       ) : null}
       {workspace.suspendedAt ? (
         <Badge
@@ -47,11 +47,11 @@ function StatePills({ workspace }: { workspace: SupportWorkspaceSummary }) {
           variant="destructive"
           title={
             workspace.deletionRequestedBy && workspace.deletionRequestedAt
-              ? `Requested by ${workspace.deletionRequestedBy} on ${formatDay(workspace.deletionRequestedAt)}`
+              ? `Requested by ${workspace.deletionRequestedBy} on ${formatUtcMomentDate(workspace.deletionRequestedAt)}`
               : undefined
           }
         >
-          {`Deletes ${formatDay(workspace.deletionDueAt)}`}
+          {`Deletes ${formatUtcMomentDate(workspace.deletionDueAt)}`}
         </Badge>
       ) : null}
     </span>
@@ -185,7 +185,7 @@ export const workspaceColumns = columnHelper.columns([
     header: ({ column }) => <SortableHeader column={column} label="Created" />,
     cell: ({ row }) => (
       <span className="whitespace-nowrap">
-        {formatDay(row.original.createdAt)}
+        {formatUtcMomentDate(row.original.createdAt)}
       </span>
     ),
   }),

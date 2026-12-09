@@ -11,6 +11,7 @@ import {
   momentDay,
   formatUtcDateTime,
   formatUtcClock,
+  formatUtcMomentDate,
   formatDayMonth,
   NO_DAY,
   NO_TIME,
@@ -177,6 +178,24 @@ describe("formatDay", () => {
   it("keeps a day on its date in a runner west of UTC", () => {
     expect(formatDay("2026-07-04")).toBe("Jul 4, 2026");
     expect(formatDayMonth("2026-01-01")).toBe("Jan 1");
+  });
+
+  it.each(["2026-07-04T23:30:00.000Z", "2026-02-30", "2026-7-4", "soon"])(
+    "shows a dash for %s, which is not a utc day",
+    (value) => {
+      expect(formatDay(value)).toBe("—");
+      expect(formatDayMonth(value)).toBe("—");
+    },
+  );
+});
+
+describe("formatUtcMomentDate", () => {
+  it("names the utc day of an instant in a runner west of UTC", () => {
+    expect(formatUtcMomentDate("2026-07-04T23:30:00.000Z")).toBe("Jul 4, 2026");
+  });
+
+  it("shows a dash for a missing instant", () => {
+    expect(formatUtcMomentDate(null)).toBe("—");
   });
 });
 

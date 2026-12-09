@@ -14,7 +14,7 @@ export interface DayGroup {
 function dayLabel(day: string, today: string): string {
   if (day === today) return "Today";
   if (day === dayBefore(today, 1)) return "Yesterday";
-  return formatDay(`${day}T00:00:00.000Z`);
+  return formatDay(day);
 }
 
 export function dayGroups(

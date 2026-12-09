@@ -134,11 +134,7 @@ describe("dayGroups", () => {
       "UTC",
     ).map((group) => group.label);
 
-    expect(labels).toEqual([
-      "Today",
-      "Yesterday",
-      formatDay("2026-10-30T00:00:00.000Z"),
-    ]);
+    expect(labels).toEqual(["Today", "Yesterday", formatDay("2026-10-30")]);
   });
 
   it("groups an evening event west of UTC under its local day", () => {

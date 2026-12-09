@@ -231,12 +231,28 @@ function formatInstant(
   return instant ? formatter.format(instant) : NO_TIME;
 }
 
-export function formatDay(value: string | null): string {
-  return formatInstant(value, dateFormatter);
+const UTC_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function dayOf(value: string | null): Date | null {
+  if (value === null || !UTC_DAY.test(value)) return null;
+  const midnight = instantOf(`${value}T00:00:00.000Z`);
+  return midnight?.toISOString().startsWith(value) ? midnight : null;
 }
 
-export function formatDayMonth(value: string): string {
-  return formatInstant(value, dayMonthFormatter);
+function formatUtcDay(
+  value: string | null,
+  formatter: Intl.DateTimeFormat,
+): string {
+  const day = dayOf(value);
+  return day ? formatter.format(day) : NO_TIME;
+}
+
+export function formatDay(day: string | null): string {
+  return formatUtcDay(day, dateFormatter);
+}
+
+export function formatDayMonth(day: string): string {
+  return formatUtcDay(day, dayMonthFormatter);
 }
 
 export function formatMonth(value: string): string {
@@ -333,6 +349,10 @@ export function momentDay(value: string | number, zone: string): string {
 
 export function formatUtcDateTime(value: string): string {
   return formatMoment(value, "UTC");
+}
+
+export function formatUtcMomentDate(value: string | null): string {
+  return formatMomentDate(value, "UTC");
 }
 
 export function formatUtcClock(value: string): string {
