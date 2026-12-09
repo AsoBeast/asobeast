@@ -16,6 +16,7 @@ import {
   ChartStat,
   trendState,
 } from "@/components/charts/ChartStates";
+import { ChartKey, type ChartKeyItem } from "@/components/charts/ChartKey";
 import { NoDailyRunNote } from "@/components/charts/daily-runs";
 import { SeriesLegend } from "@/components/charts/SeriesLegend";
 import { SeriesTooltip } from "@/components/charts/SeriesTooltip";
@@ -116,6 +117,12 @@ function PeerTooltip({
   );
 }
 
+const SEARCH_CHANGE_KEY: ChartKeyItem = {
+  label: "Search reading changed",
+  color: CHANGE_MARKER_PROPS.stroke,
+  mark: "dash",
+};
+
 function PeerLines({
   data,
   missed,
@@ -125,51 +132,58 @@ function PeerLines({
 }) {
   const rows = peerRows(data);
   const axis = peerAxis(rows);
+  const changeStarts = searchChangeStarts(rows);
   const series: SeriesKey[] = data.pool === null ? ["own"] : ["own", "peers"];
   const labels = {
     own: OWN_LABEL,
     peers: `${PEERS_LABEL} (${formatNumber(data.pool?.peers ?? 0)} apps)`,
   };
   return (
-    <ChartContainer
-      config={peerConfig}
-      className={`${HEIGHT} w-full`}
-      role="region"
-      aria-label="Top 10 share against peers over time"
-    >
-      <LineChart accessibilityLayer data={rows} margin={CHART_MARGIN}>
-        <CartesianGrid {...GRID_PROPS} />
-        <XAxis {...TIME_AXIS_PROPS} />
-        <YAxis
-          {...VALUE_AXIS_PROPS}
-          domain={axis.domain}
-          ticks={axis.valueTicks}
-          tickFormatter={(value: number) => `${value}%`}
-        />
-        {searchChangeStarts(rows).map((date) => (
-          <ReferenceLine key={date} x={date} {...CHANGE_MARKER_PROPS} />
-        ))}
-        <ChartTooltip content={<PeerTooltip rows={rows} missed={missed} />} />
-        <ChartLegend
-          content={<SeriesLegend labels={labels} order={series} />}
-        />
-        <Line
-          {...LINE_PROPS}
-          dataKey="own"
-          stroke="var(--color-own)"
-          strokeDasharray={seriesDash(0)}
-        />
-        {data.pool === null ? null : (
+    <>
+      <ChartContainer
+        config={peerConfig}
+        className={`${HEIGHT} w-full`}
+        role="region"
+        aria-label="Top 10 share against peers over time"
+      >
+        <LineChart accessibilityLayer data={rows} margin={CHART_MARGIN}>
+          <CartesianGrid {...GRID_PROPS} />
+          <XAxis {...TIME_AXIS_PROPS} />
+          <YAxis
+            {...VALUE_AXIS_PROPS}
+            domain={axis.domain}
+            ticks={axis.valueTicks}
+            tickFormatter={(value: number) => `${value}%`}
+          />
+          {changeStarts.map((date) => (
+            <ReferenceLine key={date} x={date} {...CHANGE_MARKER_PROPS} />
+          ))}
+          <ChartTooltip content={<PeerTooltip rows={rows} missed={missed} />} />
+          <ChartLegend
+            content={<SeriesLegend labels={labels} order={series} />}
+          />
           <Line
             {...LINE_PROPS}
-            dataKey="peers"
-            stroke="var(--color-peers)"
-            strokeDasharray={seriesDash(1)}
-            connectNulls={false}
+            dataKey="own"
+            stroke="var(--color-own)"
+            strokeDasharray={seriesDash(0)}
           />
-        )}
-      </LineChart>
-    </ChartContainer>
+          {data.pool === null ? null : (
+            <Line
+              {...LINE_PROPS}
+              dataKey="peers"
+              stroke="var(--color-peers)"
+              strokeDasharray={seriesDash(1)}
+              connectNulls={false}
+            />
+          )}
+        </LineChart>
+      </ChartContainer>
+      <ChartKey
+        label="Chart lines"
+        items={changeStarts.length > 0 ? [SEARCH_CHANGE_KEY] : []}
+      />
+    </>
   );
 }
 
@@ -189,7 +203,7 @@ function PeerReading({
         title="No keywords tracked in this market"
         body="Track keywords here to compare your top 10 share with the apps beside you."
         action={
-          <Button asChild size="sm" className="print:hidden">
+          <Button asChild size="sm" variant="outline" className="print:hidden">
             <Link href={`/apps/${id}/keywords?country=${data.country}`}>
               Go to keywords
             </Link>

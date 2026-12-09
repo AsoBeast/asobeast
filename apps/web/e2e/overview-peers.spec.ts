@@ -69,6 +69,7 @@ test("switches the top 10 chart to peers", async ({ page }) => {
 
 test("says the fall is the app's own", async ({ page }) => {
   await openIn(page, "fall");
+  await expect(page.getByRole("list", { name: "Chart lines" })).toHaveCount(0);
 
   await expect(sentence(page)).toContainText("None of them fell like you");
   await expect(sentence(page)).toContainText("−18.4 points");
@@ -88,6 +89,8 @@ test("names a search change and a missed run in the tooltip", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedCookies(page.context(), { [DAILY_RUNS_COOKIE]: "1" });
   await openIn(page, "wave");
+  const key = page.getByRole("list", { name: "Chart lines" });
+  await expect(key).toHaveText("Search reading changed");
 
   for (const daysAgo of [
     PEERS_SEARCH_CHANGE_DAYS_AGO,
