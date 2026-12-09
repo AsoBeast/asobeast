@@ -15,8 +15,12 @@ import {
   openBilling,
   openRegistration,
 } from "./trial-plans.mts";
+import { MOCK_API_URL } from "./localizations.mts";
 import { seedViewer } from "./viewer.mts";
-import { seedTimePreference } from "./time-preference.mts";
+import {
+  AUTH_ME_LATENCY_COOKIE,
+  seedTimePreference,
+} from "./time-preference.mts";
 import { summaryFromCatalog } from "../src/lib/order-summary";
 import { paywallFaq } from "../src/lib/paywall-faq";
 import { trialBarParts, trustLines } from "../src/lib/plan-choice";
@@ -1188,6 +1192,62 @@ test.describe("a stored zone in a browser elsewhere", () => {
     );
 
     await page.goto("/?checkout=complete&session_id=cs_e2e");
+
+    await expect(
+      page.getByText(
+        "Your free trial has started. The first charge is on Jul 11, 2026.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(/Jul 10/)).toHaveCount(0);
+  });
+
+  test("the checkout toast waits for the stored zone the server could not read", async ({
+    page,
+    context,
+  }) => {
+    await openBilling(page, TRIAL_IN_JULY);
+    await context.addCookies([
+      {
+        name: AUTH_ME_LATENCY_COOKIE,
+        value: "3500",
+        domain: "localhost",
+        path: "/",
+      },
+    ]);
+    await page.route("**/api/backend/billing/reconcile", (route) =>
+      route.fulfill(
+        fulfillJson(200, {
+          checked: 1,
+          corrected: 1,
+          orphanSubscriptions: [],
+          unreconciled: [],
+        }),
+      ),
+    );
+    const held = await holdRequest(
+      page,
+      /\/api\/backend\/auth\/me$/,
+      "GET",
+      async (route) => {
+        const cookies = await context.cookies();
+        const cookie = cookies
+          .filter(({ name }) => name !== AUTH_ME_LATENCY_COOKIE)
+          .map(({ name, value }) => `${name}=${value}`)
+          .join("; ");
+        await route.fulfill({
+          response: await route.fetch({
+            url: `${MOCK_API_URL}/auth/me`,
+            headers: { cookie },
+          }),
+        });
+      },
+    );
+    const reconciled = page.waitForRequest("**/api/backend/billing/reconcile");
+
+    await page.goto("/?checkout=complete&session_id=cs_e2e");
+    await reconciled;
+    await page.waitForResponse("**/api/backend/auth/plan");
+    held.release();
 
     await expect(
       page.getByText(

@@ -8,6 +8,7 @@ import {
 
 export const TIME_PREFERENCE_COOKIE = "e2e_time_preference";
 export const TIME_PREFERENCE_FAIL_COOKIE = "e2e_time_preference_fail";
+export const AUTH_ME_LATENCY_COOKIE = "e2e_auth_me_latency";
 
 export type StoredTime = Pick<AuthUser, "timeZone" | "clockFormat">;
 

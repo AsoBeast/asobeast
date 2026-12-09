@@ -68,6 +68,7 @@ import { planMockImport } from "./keyword-import.mts";
 import { summarizeActions } from "./actions-summary.mts";
 import { echoRequest } from "./echo-request.mts";
 import {
+  AUTH_ME_LATENCY_COOKIE,
   storedTimeOf,
   TIME_PREFERENCE_COOKIE,
   TIME_PREFERENCE_FAIL_COOKIE,
@@ -3598,10 +3599,11 @@ const routes: Route[] = [
   {
     method: "GET",
     pattern: /^\/auth\/me$/,
-    handler: (_p, req, res) => {
+    handler: async (_p, req, res) => {
       if (hasCookie(req, ACCOUNT_DOWN_COOKIE, "1")) {
         return json(res, 503, errorEnvelope(503, req.url ?? "/auth/me"));
       }
+      await delayFromCookie(req, AUTH_ME_LATENCY_COOKIE);
       countLoggedRequest("auth-me", req);
       if (!signedIn(req)) {
         return json(res, 401, errorEnvelope(401, req.url ?? "/auth/me"));

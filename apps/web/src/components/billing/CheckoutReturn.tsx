@@ -58,10 +58,10 @@ export function CheckoutReturn() {
     void reconcileBilling(checkoutSessionId(window.location.search))
       .then(
         async () => {
-          const plan = await client.fetchQuery({
-            ...accountPlanOptions,
-            staleTime: 0,
-          });
+          const [plan] = await Promise.all([
+            client.fetchQuery({ ...accountPlanOptions, staleTime: 0 }),
+            client.ensureQueryData(authMeOptions).catch(() => undefined),
+          ]);
           const welcome = trialStartedToast(plan, zoneNow());
           if (welcome) toast.success(welcome);
           await refetchAuth(client);
