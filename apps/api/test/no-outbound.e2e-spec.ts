@@ -1,4 +1,5 @@
 import './helpers/enable-auth';
+import './helpers/enable-store-canary';
 import { Socket } from 'node:net';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -13,7 +14,7 @@ import { ErrorTracking } from '../src/observability/error-tracking.service';
 import { PublishedStatusService } from '../src/store-providers/canary/published-status.service';
 import { SECRET_BOX } from '../src/store-connect/secret-box.provider';
 import { restoreAuthEnv } from './helpers/auth-env';
-import { obliterateQueues } from './obliterate-queues';
+import { closeWorkers, obliterateQueues } from './obliterate-queues';
 
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1', '0.0.0.0'];
 
@@ -63,6 +64,7 @@ describe('A self hosted deployment reaches nothing outside itself', () => {
 
     app = moduleFixture.createNestApplication();
     await app.init();
+    await closeWorkers(app);
     attempts.length = 0;
   });
 

@@ -84,6 +84,16 @@ describe('Schedules restored after redis lost its data (e2e)', () => {
     );
   });
 
+  it('leaves the store canary off, so a suite never reaches a real store', async () => {
+    await app.get(PipelineWorker).recheckSchedules();
+
+    const keys = (await queue(QUEUES.PIPELINE).getJobSchedulers()).map(
+      ({ key }) => key,
+    );
+    expect(keys).toContain('daily');
+    expect(keys).not.toContain('store-canary');
+  });
+
   it('enqueues the day that is due', async () => {
     await app.get(PipelineWorker).recheckSchedules();
 
