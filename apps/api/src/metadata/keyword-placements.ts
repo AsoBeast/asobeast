@@ -115,7 +115,10 @@ function missingWords(
       tokenize(fieldValue(built.fields, source)),
     ),
   );
-  const missing = wordsToAdd(keyword.text, present);
+  const missing =
+    purpose === 'cover'
+      ? wordsToAdd(keyword.text, present)
+      : tokenize(keyword.text).filter((word) => !present.has(word));
   return missing.length === 0 ? keyword.text : missing.join(separatorOf(field));
 }
 

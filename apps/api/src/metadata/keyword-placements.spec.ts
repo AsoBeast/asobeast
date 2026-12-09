@@ -426,6 +426,21 @@ describe('keywordPlacements to strengthen a weak keyword', () => {
     });
   });
 
+  it('strengthen: App Store keeps the free words a strong field needs to hold the phrase', () => {
+    const placements = placementsOf(
+      Store.APP_STORE,
+      texts({ title: 'Notably', subtitle: 'Write and plan' }),
+      tracked('to do list'),
+      { keywordField: ['to do list'], purpose: 'strengthen' },
+    );
+
+    expect(inField(placements, 'subtitle')).toMatchObject({
+      words: 'to do list',
+      blockedBy: [],
+      removes: { field: 'keywordField', words: 'to,do,list' },
+    });
+  });
+
   it('strengthen: a move the keyword field does not hold removes nothing', () => {
     const placements = placementsOf(
       Store.APP_STORE,
