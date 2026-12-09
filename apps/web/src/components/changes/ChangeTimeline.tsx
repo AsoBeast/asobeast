@@ -5,7 +5,12 @@ import { useQueryState } from "nuqs";
 import type { ChangeEventItem, ChangeOwner } from "@asobeast/shared";
 import { useMarket } from "@/components/app-detail/use-market";
 import { PhraseText } from "@/components/layout/LocalTime";
-import { PANEL_BLEED, PANEL_HEADER } from "@/components/layout/panel-classes";
+import {
+  PANEL_BLEED,
+  PANEL_HEADER,
+  TITLE_WITH_NOTE,
+} from "@/components/layout/panel-classes";
+import { UtcDaysNote } from "@/components/layout/UtcDaysNote";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -300,13 +305,16 @@ function Timeline({
             "max-sm:has-data-[slot=card-action]:grid-cols-1",
           )}
         >
-          <CardTitle asChild>
-            <h2 id={headingId}>
-              {homeListing
-                ? "Listing changes"
-                : `Listing changes · ${formatCountry(listing)}`}
-            </h2>
-          </CardTitle>
+          <div className={TITLE_WITH_NOTE}>
+            <CardTitle asChild>
+              <h2 id={headingId}>
+                {homeListing
+                  ? "Listing changes"
+                  : `Listing changes · ${formatCountry(listing)}`}
+              </h2>
+            </CardTitle>
+            <UtcDaysNote />
+          </div>
           {mixed ? (
             <CardAction className="max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-2 max-sm:justify-self-start">
               <Tabs

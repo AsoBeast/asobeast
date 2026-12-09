@@ -18,6 +18,7 @@ import { OFFERED_PLAN, openBilling, TRIALING_PLAN } from "./trial-plans.mts";
 import { fulfillJson, seedSession } from "./plan-helpers.mts";
 import { seedViewer } from "./viewer.mts";
 import { formatDayMonth, formatMomentDate } from "../src/lib/format";
+import { UTC_DAYS_NOTE } from "../src/lib/utc-day";
 import { VIEWER_ZONE_COOKIE } from "../src/lib/viewer-zone";
 
 const LOS_ANGELES = "America%2FLos_Angeles";
@@ -453,6 +454,48 @@ test.describe("a viewer in Los Angeles", () => {
 
 test.describe("a viewer in Kiritimati", () => {
   test.use({ timezoneId: "Pacific/Kiritimati" });
+
+  test("the utc days say so beside the local days", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: KIRITIMATI });
+    await page.goto("/");
+
+    const heading = page.getByRole("heading", {
+      name: "Listing changes",
+      exact: true,
+      level: 2,
+    });
+    const changes = heading.locator("xpath=ancestor::*[@data-slot='card'][1]");
+    await expect(
+      changes.getByText(UTC_DAYS_NOTE, { exact: true }),
+    ).toBeVisible();
+    await expect(alertsCard(page).getByText(UTC_DAYS_NOTE)).toHaveCount(0);
+  });
+
+  test("the listing changes panel and the top charts toolbar say their days are utc", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: KIRITIMATI });
+    await page.goto("/apps/app-1/changes");
+
+    const heading = page.getByRole("heading", {
+      name: /^Listing changes/,
+      level: 2,
+    });
+    await expect(heading).toHaveText(/^Listing changes( · .+)?$/);
+    const panel = page.getByRole("region", { name: /^Listing changes/ });
+    await expect(panel.getByText(UTC_DAYS_NOTE, { exact: true })).toHaveCount(
+      1,
+    );
+
+    await page.goto("/charts");
+    await expect(
+      page.getByRole("main").getByText(UTC_DAYS_NOTE, { exact: true }),
+    ).toHaveCount(1);
+  });
 
   test("a review names the viewer's day it was written", async ({
     page,
