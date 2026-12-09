@@ -114,7 +114,7 @@ export function useViewerZone(): string {
   return useSyncExternalStore(
     browserZone.subscribe,
     () => effectiveZone(stored.timeZone, browserZone.snapshot()),
-    () => preferred.timeZone ?? zone,
+    () => effectiveZone(preferred.timeZone, zone),
   );
 }
 
