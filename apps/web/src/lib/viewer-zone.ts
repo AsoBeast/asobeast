@@ -59,6 +59,7 @@ export function zoneStore(read: () => string): ZoneStore {
   return {
     subscribe(listener) {
       if (listeners.size === 0) {
+        current = read();
         document.addEventListener("visibilitychange", refresh);
         window.addEventListener("pageshow", refresh);
       }

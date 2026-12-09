@@ -125,4 +125,18 @@ describe("zoneStore", () => {
 
     expect(read).not.toHaveBeenCalled();
   });
+
+  it("reads the zone again when a subscriber returns after all had left", () => {
+    stubPage();
+    const read = vi.fn(() => "Europe/Warsaw");
+    const store = zoneStore(read);
+    const leave = store.subscribe(vi.fn());
+    store.snapshot();
+    leave();
+
+    read.mockReturnValue("Asia/Tokyo");
+    store.subscribe(vi.fn());
+
+    expect(store.snapshot()).toBe("Asia/Tokyo");
+  });
 });
