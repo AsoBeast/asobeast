@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { Store } from '@prisma/client';
 import { z } from 'zod';
 import { AiRequestError } from '../../ai/openai.client';
+import { toStructuredOutputSchema } from '../../ai/structured-output-schema';
 
 export const CREATIVE_PROMPT_VERSION = 'creative-v1';
 export const MAX_ANALYZED_SCREENSHOTS = 6;
@@ -45,15 +46,8 @@ export const creativeObservationsSchema = z.object({
 export type CreativeObservations = z.infer<typeof creativeObservationsSchema>;
 export type ScreenshotObservation = CreativeObservations['screenshots'][number];
 
-const withoutSchemaKeyword = (
-  schema: Record<string, unknown>,
-): Record<string, unknown> =>
-  Object.fromEntries(
-    Object.entries(schema).filter(([key]) => key !== '$schema'),
-  );
-
-export const CREATIVE_OBSERVATIONS_JSON_SCHEMA = withoutSchemaKeyword(
-  z.toJSONSchema(creativeObservationsSchema, { target: 'draft-7' }),
+export const CREATIVE_OBSERVATIONS_JSON_SCHEMA = toStructuredOutputSchema(
+  creativeObservationsSchema,
 );
 
 export interface CompetitorIcon {
