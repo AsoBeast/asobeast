@@ -35,6 +35,14 @@ describe('accentSiblings', () => {
     expect(groups.get('kw_1')?.representativeId).toBe('kw_9');
   });
 
+  it('reads only accents as marks, not case or punctuation', () => {
+    const groups = accentSiblings([
+      item('kw_1', 'Cafe-Bar'),
+      item('kw_9', 'café bar'),
+    ]);
+    expect(groups.get('kw_1')?.representativeId).toBe('kw_9');
+  });
+
   it('picks the lowest id among marked spellings', () => {
     const groups = accentSiblings([item('kw_5', 'café'), item('kw_2', 'cafè')]);
     expect(groups.get('kw_5')).toEqual({

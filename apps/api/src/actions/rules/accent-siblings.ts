@@ -1,4 +1,9 @@
-import { searchKey, TrackedKeywordItem } from '@asobeast/shared';
+import {
+  foldAccents,
+  normalizeText,
+  searchKey,
+  TrackedKeywordItem,
+} from '@asobeast/shared';
 
 type Sibling = Pick<
   TrackedKeywordItem,
@@ -12,7 +17,10 @@ export interface AccentGroup {
 
 export type AccentGroups = ReadonlyMap<string, AccentGroup>;
 
-const hasMarks = (text: string): boolean => text !== searchKey(text);
+const hasMarks = (text: string): boolean => {
+  const normalized = normalizeText(text);
+  return normalized !== foldAccents(normalized);
+};
 
 const byPreference = (left: Sibling, right: Sibling): number =>
   Number(hasMarks(right.text)) - Number(hasMarks(left.text)) ||
