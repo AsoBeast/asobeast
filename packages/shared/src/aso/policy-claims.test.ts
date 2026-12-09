@@ -116,8 +116,17 @@ describe('policyClaims with the names of the app', () => {
     expect(named('Top', ['com', 'tophat'])).toEqual({ top: true });
   });
 
+  it('exempts only the words of an own name, never a phrase or rank claim', () => {
+    expect(
+      policyClaims('Download Now', 'title', ['Download Now Studio']),
+    ).toEqual([{ term: 'download now', claim: true }]);
+    expect(policyClaims('#1 Puzzle', 'title', ['1 Puzzle Studio'])).toEqual([
+      { term: '#1', claim: true },
+    ]);
+  });
+
   it('never exempts a title of several segments', () => {
-    expect(named('Best Buy: Deals', ['com', 'bestbuy'])).toEqual(
+    expect(named('Best Buy: Deals', ['Best Buy Deals'])).toEqual(
       claims('Best Buy: Deals', 'title'),
     );
   });

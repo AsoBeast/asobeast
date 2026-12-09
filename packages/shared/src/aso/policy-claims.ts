@@ -134,16 +134,11 @@ export function policyClaims(
   ownNames: readonly string[] = [],
 ): PolicyClaim[] {
   const segments = claimSegments(text);
-  if (
-    field === 'title' &&
-    segments.length === 1 &&
-    namesTheApp(text, ownNames)
-  ) {
-    return [];
-  }
+  const ownName =
+    field === 'title' && segments.length === 1 && namesTheApp(text, ownNames);
   const rank = RANK_CLAIM.exec(text);
   return [
-    ...wordClaims(segments, field),
+    ...(ownName ? [] : wordClaims(segments, field)),
     ...phraseClaims(text),
     ...(rank ? [{ term: rank[0], claim: true }] : []),
   ];
