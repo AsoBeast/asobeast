@@ -53,7 +53,7 @@ function sideOf(app: ActionContextApp, country: string, now: Date): MarketSide {
   return { points, visibility: visibilityOver(app, country, points) };
 }
 
-function judged(side: MarketSide): side is MarketSide & { visibility: number } {
+function judged(side: MarketSide): boolean {
   return (
     side.points.length >= MARKET_MIN_OBSERVED_DAYS && side.visibility !== null
   );
