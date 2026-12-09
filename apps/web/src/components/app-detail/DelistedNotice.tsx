@@ -1,7 +1,8 @@
 import { TriangleAlert } from "lucide-react";
 import type { AppDetail } from "@asobeast/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { formatCountry, formatDay, storeLabel } from "@/lib/format";
+import { LocalTime } from "@/components/layout/LocalTime";
+import { formatCountry, storeLabel } from "@/lib/format";
 
 export function DelistedNotice({
   detail,
@@ -20,9 +21,11 @@ export function DelistedNotice({
       <AlertTitle>{`No longer listed on ${store}`}</AlertTitle>
       <AlertDescription>
         <p>
-          {`Since ${formatDay(since)}, ${store} answers that it has no app ${detail.storeAppId} in ${formatCountry(detail.country)}.`}{" "}
-          The stored history stays, and every daily run checks again, so this
-          notice clears on the first capture that finds the app.
+          <span>Since </span>
+          <LocalTime value={since} form="date" />
+          <span>
+            {`, ${store} answers that it has no app ${detail.storeAppId} in ${formatCountry(detail.country)}. The stored history stays, and every daily run checks again, so this notice clears on the first capture that finds the app.`}
+          </span>
         </p>
         <p>
           Open the store page to check. If the app moved to a new store id,

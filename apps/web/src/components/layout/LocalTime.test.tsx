@@ -6,7 +6,11 @@ import { LocalTime } from "./LocalTime";
 
 const T1 = "2026-07-11T03:00:00.000Z";
 
-const render = (zone: string, value: string, form?: MomentForm): string =>
+const render = (
+  zone: string,
+  value: string | null,
+  form?: MomentForm,
+): string =>
   renderToStaticMarkup(
     <ViewerZoneProvider zone={zone}>
       <LocalTime value={value} form={form} />
@@ -31,9 +35,7 @@ describe("LocalTime", () => {
     );
   });
 
-  it("shows a dash and no time for a value it cannot read", () => {
-    const markup = render("America/Los_Angeles", "");
-
-    expect(markup).toBe("<span>—</span>");
+  it.each(["", null])("shows a dash and no time for %j", (value) => {
+    expect(render("America/Los_Angeles", value)).toBe("<span>—</span>");
   });
 });

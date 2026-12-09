@@ -7,6 +7,7 @@ import {
   failedRead,
   InlineQueryError,
 } from "@/components/layout/InlineQueryError";
+import { PhraseText } from "@/components/layout/LocalTime";
 import { LIST_HEAD, PANEL_HEADER } from "@/components/layout/panel-classes";
 import {
   Card,
@@ -15,7 +16,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { formatDayMonth, formatNumber, pluralize } from "@/lib/format";
+import { formatNumber, pluralize } from "@/lib/format";
+import { momentPart, type Phrase } from "@/lib/moment-phrase";
 import { ratingsHistogramOptions } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { BREAKDOWN_STATIC_ROW, BreakdownBar } from "./breakdown";
@@ -31,15 +33,13 @@ function distributionNote(
   counts: RatingCounts,
   total: number,
   capturedAt: string | null,
-): string {
+): Phrase {
   const low = LOW_STARS.reduce((sum, star) => sum + counts[star], 0);
   return [
     pluralize(total, "rating"),
-    capturedAt ? `read ${formatDayMonth(capturedAt)}` : null,
-    total > 0 ? `${percent(low, total)} at two stars or less` : null,
-  ]
-    .filter((part) => part !== null)
-    .join(" · ");
+    ...(capturedAt ? [" · read ", momentPart(capturedAt, "dayMonth")] : []),
+    ...(total > 0 ? [` · ${percent(low, total)} at two stars or less`] : []),
+  ];
 }
 
 function DistributionRows({
@@ -107,7 +107,13 @@ export function RatingsDistribution({ id }: { id: string }) {
             <DistributionRows counts={counts} total={total} />
             <CardFooter>
               <span>
-                {distributionNote(counts, total, data?.capturedAt ?? null)}
+                <PhraseText
+                  phrase={distributionNote(
+                    counts,
+                    total,
+                    data?.capturedAt ?? null,
+                  )}
+                />
               </span>
             </CardFooter>
           </>

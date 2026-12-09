@@ -4,6 +4,7 @@ import { Suspense, useEffect, useId, useRef } from "react";
 import { useQueryState } from "nuqs";
 import type { ChangeEventItem, ChangeOwner } from "@asobeast/shared";
 import { useMarket } from "@/components/app-detail/use-market";
+import { PhraseText } from "@/components/layout/LocalTime";
 import { PANEL_BLEED, PANEL_HEADER } from "@/components/layout/panel-classes";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +25,7 @@ import {
   MEASURE_DIGITS,
   pluralize,
 } from "@/lib/format";
+import { momentPart, type Phrase } from "@/lib/moment-phrase";
 import { CHANGE_WINDOWS, type ChangeWindow } from "@/lib/ranges";
 import {
   changeDaysParser,
@@ -137,9 +139,8 @@ function footerLine({
   field: ChangeFieldGroup | null;
   shown: number | null;
   total: number;
-}): string {
-  return [
-    readOn ? `Listing read ${formatDayMonth(readOn.slice(0, 10))}` : null,
+}): Phrase {
+  const rest = [
     listing.toUpperCase(),
     `${days} days`,
     field ? `${fieldGroupLabel(field)} only` : null,
@@ -149,6 +150,9 @@ function footerLine({
   ]
     .filter((part) => part !== null)
     .join(" · ");
+  return readOn
+    ? ["Listing read ", momentPart(readOn, "dayMonth"), ` · ${rest}`]
+    : [rest];
 }
 
 function TimelineEmpty({
@@ -343,14 +347,16 @@ function Timeline({
         {events.length > 0 ? (
           <CardFooter className="flex-wrap justify-between gap-x-4 gap-y-2">
             <span>
-              {footerLine({
-                readOn,
-                listing,
-                days,
-                field: filter.field,
-                shown: filtered ? shown.length : null,
-                total: events.length,
-              })}
+              <PhraseText
+                phrase={footerLine({
+                  readOn,
+                  listing,
+                  days,
+                  field: filter.field,
+                  shown: filtered ? shown.length : null,
+                  total: events.length,
+                })}
+              />
             </span>
             {filtered && shown.length > 0 ? (
               <Button variant="outline" size="sm" onClick={act(clearFilter)}>

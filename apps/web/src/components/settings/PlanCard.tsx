@@ -6,6 +6,7 @@ import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import type { AccountPlan, QuotaUsage } from "@asobeast/shared";
+import { PhraseText } from "@/components/layout/LocalTime";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Meter } from "@/components/ui/meter";
@@ -21,6 +22,7 @@ import {
   planStatusLine,
 } from "@/lib/plan-choice";
 import { aiUsageNote } from "@/lib/ai-allowance";
+import type { Phrase } from "@/lib/moment-phrase";
 import { accountPlanOptions, billingCatalogOptions } from "@/lib/queries";
 import { formatQuotaUsage, hasNoCapacity } from "@/lib/quota-usage";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -40,7 +42,7 @@ function UsageRow({
   label: string;
   usage: QuotaUsage;
   counted?: string;
-  note?: string;
+  note?: Phrase;
 }) {
   const ratio =
     usage.limit === null || usage.limit === 0 ? 0 : usage.used / usage.limit;
@@ -57,7 +59,9 @@ function UsageRow({
         <Meter value={ratio} max={1} tone={ratio >= 1 ? "health" : "neutral"} />
       )}
       {note ? (
-        <p className="text-caption text-faint-foreground">{note}</p>
+        <p className="text-caption text-faint-foreground">
+          <PhraseText phrase={note} />
+        </p>
       ) : null}
     </div>
   );

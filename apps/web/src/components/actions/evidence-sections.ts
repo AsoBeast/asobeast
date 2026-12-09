@@ -34,12 +34,13 @@ import {
 } from "@/lib/format";
 import type { GradeMetric } from "@/lib/grade";
 import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
+import { momentPart, type MomentPart } from "@/lib/moment-phrase";
 import { ACTION_RULE_LABEL, percent, summarizeEvidence } from "./action-copy";
 import { CHANGE_FIELD_WORD } from "./action-headline";
 
 export interface EvidenceFact {
   label: string;
-  value: string;
+  value: string | MomentPart;
   grade?: { metric: GradeMetric; value: number };
 }
 
@@ -79,7 +80,10 @@ const graded = (
     ? { label, value: format(value) }
     : { label, value: format(value), grade: { metric, value } };
 
-const fact = (label: string, value: string): EvidenceFact => ({ label, value });
+const fact = (label: string, value: string | MomentPart): EvidenceFact => ({
+  label,
+  value,
+});
 
 const optionalDays = (value: number | null): string =>
   value === null ? "—" : `${formatMeasure(value)} days`;
@@ -410,7 +414,7 @@ function replySections(evidence: ReviewsReplyNegativeEvidence): Sections {
       fact(
         "Oldest unanswered",
         evidence.oldestUnansweredAt
-          ? formatDay(evidence.oldestUnansweredAt)
+          ? momentPart(evidence.oldestUnansweredAt, "date")
           : "—",
       ),
       fact("Window", `${evidence.windowDays} days`),
@@ -422,7 +426,7 @@ function replySections(evidence: ReviewsReplyNegativeEvidence): Sections {
 function staleSections(evidence: ListingShipUpdateEvidence): Sections {
   return {
     facts: [
-      fact("Last store update", formatDay(evidence.storeUpdatedAt)),
+      fact("Last store update", momentPart(evidence.storeUpdatedAt, "date")),
       fact("Days since update", formatNumber(evidence.daysSinceUpdate)),
       fact("Version", evidence.version ?? "—"),
       fact("Competitor median", optionalDays(evidence.competitorMedianDays)),

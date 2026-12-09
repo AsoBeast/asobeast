@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { SESSION_COOKIE } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
 import { seedCookies } from "./routes.mts";
@@ -470,6 +470,29 @@ test.describe("a viewer in Kiritimati", () => {
     await expect(card.locator(`time[datetime="${written}"]`)).toContainText(
       day,
     );
+  });
+
+  test("the dashboard card and the overview snapshot name the viewer's day", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: KIRITIMATI });
+    const captured = utcTimestampDaysAgo(0);
+    const day = formatMomentDate(captured, "Pacific/Kiritimati");
+    expect(day).not.toBe(formatMomentDate(captured, "UTC"));
+    const shownDay = (scope: Locator) =>
+      scope.locator(`time[datetime="${captured}"] > [aria-hidden]`).first();
+
+    await page.goto("/?view=cards");
+    const updated = page
+      .getByRole("main")
+      .locator("span", { hasText: /^Updated / })
+      .first();
+    await expect(shownDay(updated)).toHaveText(day);
+
+    await page.goto("/apps/app-1");
+    const snapshot = page.getByRole("listitem").filter({ hasText: "Snapshot" });
+    await expect(shownDay(snapshot)).toHaveText(day);
   });
 
   test("a keyword's Added day is the viewer's", async ({ page, context }) => {

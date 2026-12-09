@@ -13,13 +13,15 @@ export function LocalTime({
   form = "moment",
   className,
 }: {
-  value: string;
+  value: string | null;
   form?: MomentForm;
   className?: string;
 }) {
   const zone = useViewerZone();
+  const dash = <span className={className}>{NO_TIME}</span>;
+  if (value === null) return dash;
   const { shown, title, spoken } = momentLabels(value, zone, form);
-  if (shown === NO_TIME) return <span className={className}>{NO_TIME}</span>;
+  if (shown === NO_TIME) return dash;
   if (title === null) {
     return (
       <time dateTime={value} className={className}>

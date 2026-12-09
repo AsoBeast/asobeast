@@ -629,7 +629,7 @@ test("a refused draft shows the allowance toast", async ({ page, context }) => {
 
   await expect(
     page.getByText(
-      "This workspace has used the 200 AI calls its plan includes this month. Renews Nov 1, 2026.",
+      "This workspace has used the 200 AI calls its plan includes this month. Renews Nov 1, 2026, 12:00 AM UTC.",
     ),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "See plans" })).toBeVisible();

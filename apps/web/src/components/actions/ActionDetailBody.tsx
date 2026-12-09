@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ActionDetail, ActionItem } from "@asobeast/shared";
+import { LocalTime } from "@/components/layout/LocalTime";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isNotFound } from "@/lib/api";
-import { formatDay } from "@/lib/format";
 import { workbenchDraftLink } from "./action-links";
 import { ActionEvidencePanel } from "./ActionEvidencePanel";
 import { ActionExplain } from "./ActionExplain";
@@ -133,8 +133,9 @@ export function ActionDetailBody({
       </Section>
       <ActionExplain item={shown} />
       <p className="text-caption text-muted-foreground">
-        Evidence last confirmed {formatDay(shown.lastSeenAt)} · formula{" "}
-        {shown.formulaVersion}
+        <span>Evidence last confirmed </span>
+        <LocalTime value={shown.lastSeenAt} form="date" />
+        <span>{` · formula ${shown.formulaVersion}`}</span>
       </p>
     </div>
   );

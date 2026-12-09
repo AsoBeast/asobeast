@@ -1,11 +1,7 @@
+import { LocalTime } from "@/components/layout/LocalTime";
 import { GradedNumber } from "@/components/ui/graded";
 import { TableCell, TableRow } from "@/components/ui/table";
-import {
-  formatCountry,
-  formatDay,
-  formatNumber,
-  formatRating,
-} from "@/lib/format";
+import { formatCountry, formatNumber, formatRating } from "@/lib/format";
 import { grade } from "@/lib/grade";
 import type { MarketRatingRow as Row } from "@/lib/ratings-by-market";
 
@@ -76,7 +72,7 @@ export function MarketRatingRow({
         {row.capturedAt === null ? (
           <span className="text-muted-foreground">{NOT_CAPTURED}</span>
         ) : (
-          formatDay(row.capturedAt)
+          <LocalTime value={row.capturedAt} form="date" />
         )}
       </TableCell>
     </TableRow>

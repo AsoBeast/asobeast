@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { AppDetail } from "@asobeast/shared";
+import { ViewerZoneProvider } from "@/lib/use-viewer-zone";
 import { DelistedNotice } from "./DelistedNotice";
 
 const SINCE = "2026-10-20T23:59:00.000Z";
@@ -23,17 +24,30 @@ const detail = (over: Partial<AppDetail> = {}): AppDetail => ({
   ...over,
 });
 
-const text = (app: AppDetail) =>
-  renderToStaticMarkup(<DelistedNotice detail={app} since={SINCE} />);
+const text = (app: AppDetail, zone = "UTC") =>
+  renderToStaticMarkup(
+    <ViewerZoneProvider zone={zone}>
+      <DelistedNotice detail={app} since={SINCE} />
+    </ViewerZoneProvider>,
+  );
+
+const words = (markup: string): string => markup.replace(/<[^>]+>/g, "");
 
 describe("DelistedNotice", () => {
   it("names the store, the store id, the storefront and the UTC day", () => {
     const markup = text(detail());
 
     expect(markup).toContain("No longer listed on App Store");
-    expect(markup).toContain(
+    expect(words(markup)).toContain(
       "Since Oct 20, 2026, App Store answers that it has no app 471112395 in Germany.",
     );
+  });
+
+  it("names the viewer's day the store stopped listing the app", () => {
+    const markup = text(detail(), "Pacific/Kiritimati");
+
+    expect(markup).toContain(`dateTime="${SINCE}"`);
+    expect(markup).toContain('<span aria-hidden="true">Oct 21, 2026</span>');
   });
 
   it("names Google Play for a Play app", () => {

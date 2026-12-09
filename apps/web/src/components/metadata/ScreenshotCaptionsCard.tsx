@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { ScreenshotThumb } from "@/components/screenshots/ScreenshotThumb";
+import { LocalTime } from "@/components/layout/LocalTime";
 import { PANEL_COUNT, PANEL_HEADER } from "@/components/layout/panel-classes";
 import {
   Card,
@@ -13,7 +14,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatDay } from "@/lib/format";
 import { invalidateMetadataAudit, screenshotsOptions } from "@/lib/queries";
 import {
   CAPTION_STATUS_LABELS,
@@ -106,7 +106,11 @@ export function ScreenshotCaptionsCard({
           <CardFooter className="flex-wrap gap-x-2 gap-y-1">
             <span aria-live="polite">{screenshotSummary(data)}</span>
             {data.capturedAt && !empty ? (
-              <span>{`Captured ${formatDay(data.capturedAt)}.`}</span>
+              <span>
+                <span>Captured </span>
+                <LocalTime value={data.capturedAt} form="date" />
+                <span>.</span>
+              </span>
             ) : null}
           </CardFooter>
         )}
