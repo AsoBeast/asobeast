@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ReviewItem, Store } from "@asobeast/shared";
-import { formatDay } from "@/lib/format";
+import { LocalTime, PhraseText } from "@/components/layout/LocalTime";
+import { momentPart, type Phrase } from "@/lib/moment-phrase";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
 import { ReplyStateMark } from "./ReplyStateMark";
 import {
@@ -86,8 +88,13 @@ function DeveloperReply({ review }: { review: ReviewItem }) {
   return (
     <div className="flex flex-col gap-1 border-l-2 border-border pl-3">
       <p className="text-caption text-muted-foreground">
-        Developer reply
-        {review.repliedAt ? ` · ${formatDay(review.repliedAt)}` : null}
+        <span>Developer reply</span>
+        {review.repliedAt ? (
+          <>
+            <span> · </span>
+            <LocalTime value={review.repliedAt} form="date" />
+          </>
+        ) : null}
       </p>
       <p dir="auto" className="text-body wrap-anywhere whitespace-pre-line">
         {review.replyText}
@@ -96,9 +103,12 @@ function DeveloperReply({ review }: { review: ReviewItem }) {
   );
 }
 
-function reviewFacts(review: ReviewItem): string {
+function reviewFacts(review: ReviewItem): Phrase {
   const version = review.version ? ` · v${review.version}` : "";
-  return ` · ${formatDay(review.reviewedAt)}${version}`;
+  const day: Phrase = review.reviewedAt
+    ? [" · ", momentPart(review.reviewedAt, "date")]
+    : [];
+  return [...day, version];
 }
 
 type ReviewTranslationState = ReturnType<typeof useReviewTranslation>;
@@ -162,11 +172,12 @@ export function ReviewCard({
   const shown = translation.translation;
   const title = shown ? shown.title : review.title;
   const text = shown ? shown.text : review.text;
+  const zone = useViewerZone();
   const label: ActionLabel = (action) =>
-    reviewActionLabel(action, review, twin);
+    reviewActionLabel(action, review, zone, twin);
   return (
     <article
-      aria-label={reviewSubject(review, twin)}
+      aria-label={reviewSubject(review, zone, twin)}
       data-open={open || undefined}
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 8rem" }}
       className="flex flex-col gap-2 p-4 data-[open]:bg-muted data-[open]:shadow-[inset_2px_0_0_var(--foreground)] max-sm:px-3"
@@ -205,7 +216,7 @@ export function ReviewCard({
       <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
         <p className="text-caption text-faint-foreground wrap-anywhere">
           <bdi>{review.userName ?? "Anonymous"}</bdi>
-          <span>{reviewFacts(review)}</span>
+          <PhraseText phrase={reviewFacts(review)} />
         </p>
         <TranslateButton translation={translation} label={label} />
         {actions}

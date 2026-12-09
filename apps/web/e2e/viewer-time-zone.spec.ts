@@ -4,7 +4,7 @@ import { SESSION_COOKIE } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
 import { seedCookies } from "./routes.mts";
 import { collectPageErrors } from "./page-errors.mts";
-import { utcDaysAgo } from "./fixtures.mts";
+import { utcDaysAgo, utcTimestampDaysAgo } from "./fixtures.mts";
 import { SETUP_SESSION_COOKIE } from "./setup-session.mts";
 import {
   ALERT_EVENTS_COOKIE,
@@ -17,10 +17,11 @@ import { API_TOKENS_COOKIE } from "./settings-fixtures.mts";
 import { OFFERED_PLAN, openBilling, TRIALING_PLAN } from "./trial-plans.mts";
 import { fulfillJson, seedSession } from "./plan-helpers.mts";
 import { seedViewer } from "./viewer.mts";
-import { formatDayMonth } from "../src/lib/format";
+import { formatDayMonth, formatMomentDate } from "../src/lib/format";
 import { VIEWER_ZONE_COOKIE } from "../src/lib/viewer-zone";
 
 const LOS_ANGELES = "America%2FLos_Angeles";
+const KIRITIMATI = "Pacific%2FKiritimati";
 const NEXT_RUN_TIMES_IN_LOS_ANGELES = [
   "Jul 30, 2026, 8:00 PM UTC-7",
   "Jul 30, 2026, 8:01 PM UTC-7",
@@ -453,8 +454,41 @@ test.describe("a viewer in Los Angeles", () => {
 test.describe("a viewer in Kiritimati", () => {
   test.use({ timezoneId: "Pacific/Kiritimati" });
 
+  test("a review names the viewer's day it was written", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: KIRITIMATI });
+    await page.goto("/apps/app-1/reviews");
+
+    const written = utcTimestampDaysAgo(1);
+    const day = formatMomentDate(written, "Pacific/Kiritimati");
+    expect(day).not.toBe(formatMomentDate(written, "UTC"));
+    const card = page.getByRole("article", {
+      name: `5 star review by Casey on ${day}`,
+    });
+    await expect(card.locator(`time[datetime="${written}"]`)).toContainText(
+      day,
+    );
+  });
+
+  test("a keyword's Added day is the viewer's", async ({ page, context }) => {
+    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: KIRITIMATI });
+    await page.goto("/apps/app-1/keywords");
+    await page.getByRole("button", { name: "Columns" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Added" }).click();
+    await page.keyboard.press("Escape");
+
+    const added = utcTimestampDaysAgo(2);
+    await expect(
+      page
+        .getByRole("row", { name: /time blocking/ })
+        .locator(`time[datetime="${added}"] > [aria-hidden]`),
+    ).toHaveText(formatMomentDate(added, "Pacific/Kiritimati"));
+  });
+
   test("the trial end reads the viewer's day", async ({ page, context }) => {
-    await openTrial(page, context, "Pacific%2FKiritimati");
+    await openTrial(page, context, KIRITIMATI);
     await page.goto("/settings");
 
     await expect(
@@ -467,7 +501,7 @@ test.describe("a viewer in Kiritimati", () => {
     context,
   }) => {
     await seedCookies(context, {
-      [VIEWER_ZONE_COOKIE]: "Pacific%2FKiritimati",
+      [VIEWER_ZONE_COOKIE]: KIRITIMATI,
       [STORE_CONNECTION_COOKIE]: "active",
     });
     await page.goto("/integrations#store-connections");

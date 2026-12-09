@@ -3,7 +3,8 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { formatDay, formatPlanLimit } from "@/lib/format";
+import { LocalTime } from "@/components/layout/LocalTime";
+import { formatPlanLimit } from "@/lib/format";
 import { budgetOptions } from "@/lib/queries";
 import { keywordLimitExceededSince } from "@/lib/quota-usage";
 
@@ -17,9 +18,9 @@ export function KeywordLimitNotice() {
     <Alert variant="destructive">
       <TriangleAlert />
       <AlertDescription>
-        Over the keyword limit since {formatDay(since)}. Daily checks cover the
-        first {formatPlanLimit(budget.quota.keywordMarkets.limit)} keyword
-        markets in a stable order; remove keywords or upgrade to cover the rest.
+        <span>Over the keyword limit since </span>
+        <LocalTime value={since} form="date" />
+        <span>{`. Daily checks cover the first ${formatPlanLimit(budget.quota.keywordMarkets.limit)} keyword markets in a stable order; remove keywords or upgrade to cover the rest.`}</span>
       </AlertDescription>
     </Alert>
   );

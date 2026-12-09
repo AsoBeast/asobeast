@@ -17,6 +17,7 @@ import {
   InlineQueryError,
   type RetryableRead,
 } from "@/components/layout/InlineQueryError";
+import { PhraseText } from "@/components/layout/LocalTime";
 import { META_LINE } from "@/components/layout/panel-classes";
 import { Button } from "@/components/ui/button";
 import { Separated } from "@/components/ui/separated";
@@ -333,7 +334,9 @@ function CompletedStatus({
               home: app.country,
               markets: setup.selectedMarkets.length,
               completedAt: setup.completedAt,
-            })}
+            }).map((fact, index) => (
+              <PhraseText key={index} phrase={fact} />
+            ))}
           />
         </p>
       )}

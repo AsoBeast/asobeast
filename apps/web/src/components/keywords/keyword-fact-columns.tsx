@@ -6,8 +6,8 @@ import { nullsLast } from "@/lib/table/sorting";
 import { insightsOf } from "@/lib/keyword-insights";
 import { InsightsCell } from "./InsightsCell";
 import { InsightsTip } from "./InsightsTip";
+import { AddedCell } from "./AddedCell";
 import {
-  AddedCell,
   CompetitorsInTop10Cell,
   RevealCell,
   VolatilityCell,

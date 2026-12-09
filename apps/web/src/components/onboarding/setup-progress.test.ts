@@ -11,6 +11,7 @@ import {
   progressValueLabel,
   progressSentence,
 } from "./setup-progress";
+import { phraseText } from "@/lib/moment-phrase";
 
 describe("progressSentence", () => {
   it("names the app, the count and the next step", () => {
@@ -53,10 +54,15 @@ describe("progressPercent", () => {
   });
 });
 
+const factsIn = (
+  zone: string,
+  input: Parameters<typeof completedFacts>[0],
+): string[] => completedFacts(input).map((fact) => phraseText(fact, zone));
+
 describe("completedFacts", () => {
   it("counts what the app tracks and names the day it was completed", () => {
     expect(
-      completedFacts({
+      factsIn("UTC", {
         competitors: 1,
         keywords: 4,
         home: "us",
@@ -71,9 +77,24 @@ describe("completedFacts", () => {
     ]);
   });
 
+  it.each([
+    ["America/Los_Angeles", "completed Jul 10"],
+    ["UTC", "completed Jul 11"],
+  ])("names the day of completion in %s", (zone, completed) => {
+    expect(
+      factsIn(zone, {
+        competitors: null,
+        keywords: null,
+        home: "us",
+        markets: 1,
+        completedAt: "2026-07-11T03:00:00.000Z",
+      }),
+    ).toEqual(["1 country", completed]);
+  });
+
   it("leaves out a count that has not loaded and a missing day", () => {
     expect(
-      completedFacts({
+      factsIn("UTC", {
         competitors: null,
         keywords: null,
         home: "us",

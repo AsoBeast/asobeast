@@ -34,6 +34,7 @@ import {
 } from "./review-filters";
 import { matchesReviewQuery, quotedPhrase } from "./review-search";
 import { reviewActionLabel, reviewTwins } from "./review-subject";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { ReplySwitchSkeleton, ReviewsListSkeleton } from "./skeletons";
 import { useReviewView } from "./use-review-view";
 
@@ -107,6 +108,7 @@ function ReviewCards({
   onResetSearch: () => void;
 }) {
   const { data: app } = useSuspenseQuery(appDetailOptions(id));
+  const zone = useViewerZone();
   const viewKey = JSON.stringify(view);
   const [expandedView, setExpandedView] = useState<string | null>(null);
   const [closed, setClosed] = useState<string | null>(null);
@@ -155,7 +157,7 @@ function ReviewCards({
   const shown = data.reviews.filter((review) =>
     matchesReviewQuery(review, query),
   );
-  const twins = reviewTwins(shown);
+  const twins = reviewTwins(shown, zone);
 
   return (
     <div className="flex flex-col">
@@ -197,6 +199,7 @@ function ReviewCards({
                       aria-label={reviewActionLabel(
                         review.reply?.text ? "Edit reply to" : "Reply to",
                         review,
+                        zone,
                         twin,
                       )}
                       onClick={() => {

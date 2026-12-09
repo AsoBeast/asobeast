@@ -17,7 +17,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatDay, formatMonth, formatNumber, pluralize } from "@/lib/format";
+import { formatMonth, formatNumber, pluralize } from "@/lib/format";
 import { isChecking, lostPosition, staleCheckDay } from "@/lib/keyword-checks";
 import { tagsLabel, visibleTags } from "@/lib/keyword-tags";
 import { NoSearchTermsContext } from "./PlayInstallsTip";
@@ -358,21 +358,6 @@ export function KeywordCell({ keyword }: { keyword: TrackedKeywordItem }) {
         </Badge>
       ) : null}
     </span>
-  );
-}
-
-export function AddedCell({ trackedAt }: { trackedAt: string | null }) {
-  if (trackedAt === null) {
-    return (
-      <span className="text-muted-foreground" aria-label="Added: unknown">
-        —
-      </span>
-    );
-  }
-  return (
-    <time dateTime={trackedAt} className="numeric whitespace-nowrap">
-      {formatDay(trackedAt)}
-    </time>
   );
 }
 
