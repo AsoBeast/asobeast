@@ -23,6 +23,8 @@ import {
   SIDEBAR_COOKIE_NAME,
   sidebarOpenFromCookie,
 } from "@/lib/sidebar-cookie";
+import { timePreferenceOf } from "@/lib/time-preference";
+import { PreferredTimeProvider } from "@/lib/use-viewer-zone";
 import { viewerWhenAnswered } from "@/lib/viewer";
 import { MAIN_CONTENT_ID } from "@/lib/main-content";
 
@@ -52,26 +54,28 @@ export default async function AppLayout({
   }
 
   return (
-    <HydrationBoundary state={dehydrate(shellClient)}>
-      <AlertsSeenProvider initial={alertsSeenAt}>
-        <SidebarProvider defaultOpen={sidebarOpen}>
-          <AppSidebar />
-          <SidebarInset>
-            <InsetHeader />
-            <AuthGate>
-              <main
-                id={MAIN_CONTENT_ID}
-                tabIndex={-1}
-                className="page-gutter flex-1 py-6 outline-none sm:[--gutter:1.5rem]"
-              >
-                <SystemBanner />
-                {children}
-                <ChecklistPill />
-              </main>
-            </AuthGate>
-          </SidebarInset>
-        </SidebarProvider>
-      </AlertsSeenProvider>
-    </HydrationBoundary>
+    <PreferredTimeProvider preferred={timePreferenceOf(user)}>
+      <HydrationBoundary state={dehydrate(shellClient)}>
+        <AlertsSeenProvider initial={alertsSeenAt}>
+          <SidebarProvider defaultOpen={sidebarOpen}>
+            <AppSidebar />
+            <SidebarInset>
+              <InsetHeader />
+              <AuthGate>
+                <main
+                  id={MAIN_CONTENT_ID}
+                  tabIndex={-1}
+                  className="page-gutter flex-1 py-6 outline-none sm:[--gutter:1.5rem]"
+                >
+                  <SystemBanner />
+                  {children}
+                  <ChecklistPill />
+                </main>
+              </AuthGate>
+            </SidebarInset>
+          </SidebarProvider>
+        </AlertsSeenProvider>
+      </HydrationBoundary>
+    </PreferredTimeProvider>
   );
 }
