@@ -13,6 +13,7 @@ import {
   type StoreConnectionItem,
 } from "@asobeast/shared";
 import { useAuth } from "@/components/auth/use-auth";
+import { PhraseText } from "@/components/layout/LocalTime";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -57,7 +58,6 @@ import { connectionMark } from "./connection-summary";
 import { ConnectPlayDialog } from "./ConnectPlayDialog";
 import { GuideLink } from "./GuideLink";
 import { StoreConnectionApps } from "./StoreConnectionApps";
-import { PhraseText } from "@/components/layout/LocalTime";
 
 const OWNER_ONLY = "Only the workspace owner can connect a store.";
 const STORE_CONNECT_OFF =

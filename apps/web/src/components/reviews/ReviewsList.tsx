@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { InfoTip } from "@/components/ui/info-tip";
 import { formatNumber } from "@/lib/format";
 import { appDetailOptions, reviewsOptions } from "@/lib/queries";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
 import { ReplyComposer } from "./ReplyComposer";
 import { ReplyStateSwitch } from "./ReplyStateSwitch";
@@ -34,7 +35,6 @@ import {
 } from "./review-filters";
 import { matchesReviewQuery, quotedPhrase } from "./review-search";
 import { reviewActionLabel, reviewTwins } from "./review-subject";
-import { useViewerZone } from "@/lib/use-viewer-zone";
 import { ReplySwitchSkeleton, ReviewsListSkeleton } from "./skeletons";
 import { useReviewView } from "./use-review-view";
 

@@ -32,7 +32,7 @@ export function momentLabels(
 ): MomentLabels {
   const shown = FORMATTERS[form](value, zone);
   if (shown === NO_TIME) return { shown, title: null, spoken: null };
-  const local = formatMoment(value, zone);
+  const local = form === "moment" ? shown : formatMoment(value, zone);
   const utcMoment = formatUtcDateTime(value);
   const utc = local === utcMoment ? null : utcMoment;
   if (utc === null) {
