@@ -132,13 +132,14 @@ function positionPressure(yourPosition: number | null): number {
   );
 }
 
+type DefendMeasures = Pick<
+  KeywordDefendEvidence,
+  'observedDays' | 'entrants' | 'entrantsAtOrAbove' | 'volatility'
+>;
+
 function defendEvidence(
-  app: ActionContextApp,
   keyword: TrackedKeywordItem,
-  measured: Pick<
-    KeywordDefendEvidence,
-    'observedDays' | 'entrants' | 'entrantsAtOrAbove'
-  >,
+  measured: DefendMeasures,
   position: DefendPosition,
 ): KeywordDefendEvidence {
   return {
@@ -147,7 +148,6 @@ function defendEvidence(
     previousPosition: position.previous,
     windowDays: DEFEND_WINDOW_DAYS,
     ...measured,
-    volatility: app.volatilityByKeyword.get(keyword.keywordId) ?? null,
     volume: keyword.volume,
     ...(fitsOwnListing(keyword.keywordClass)
       ? {}
@@ -158,7 +158,7 @@ function defendEvidence(
 function heldDefend(
   app: ActionContextApp,
   keyword: TrackedKeywordItem,
-  observedDays: number,
+  measured: DefendMeasures,
   position: DefendPosition,
 ): DetectedAction {
   return {
@@ -169,12 +169,7 @@ function heldDefend(
     keywordId: keyword.keywordId,
     discriminator: null,
     terms: NO_TERMS,
-    evidence: defendEvidence(
-      app,
-      keyword,
-      { observedDays, entrants: [], entrantsAtOrAbove: 0 },
-      position,
-    ),
+    evidence: defendEvidence(keyword, measured, position),
     withheld: true,
   };
 }
@@ -198,8 +193,14 @@ function detectForKeyword(
       DEFEND_WINDOW_DAYS,
     ),
   );
+  const volatility = app.volatilityByKeyword.get(keyword.keywordId) ?? null;
   if (observedDays < DEFEND_MIN_OBSERVED_DAYS) {
-    return heldDefend(app, keyword, observedDays, position);
+    return heldDefend(
+      app,
+      keyword,
+      { observedDays, entrants: [], entrantsAtOrAbove: 0, volatility },
+      position,
+    );
   }
   if (!defensible(position)) return null;
 
@@ -217,16 +218,14 @@ function detectForKeyword(
   ).length;
   if (entrantsAtOrAbove === 0) return null;
 
-  const volatility = app.volatilityByKeyword.get(keyword.keywordId) ?? null;
   const damped = isVolatile(volatility);
   const confidence = damped
     ? Math.min(VOLATILITY_DAMPED_CONFIDENCE, observedDays / DEFEND_WINDOW_DAYS)
     : observedDays / DEFEND_WINDOW_DAYS;
 
   const evidence = defendEvidence(
-    app,
     keyword,
-    { observedDays, entrants, entrantsAtOrAbove },
+    { observedDays, entrants, entrantsAtOrAbove, volatility },
     position,
   );
 
