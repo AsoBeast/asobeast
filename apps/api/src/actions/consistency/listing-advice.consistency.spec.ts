@@ -301,6 +301,17 @@ const K3: ListingCase = {
   ],
 };
 
+const C4: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'tr',
+  appName: 'Gündem',
+  title: 'Gündem Haber',
+  subtitle: 'Son dakika',
+  keywordField: 'haber,spor',
+  description: 'Gündem haberleri her gün.',
+  keywords: [{ text: 'türkiye' }, { text: 'turkiye' }],
+};
+
 const C1: ListingCase = {
   store: Store.GOOGLE_PLAY,
   country: 'us',
@@ -460,6 +471,19 @@ describe('listing advice the next run keeps', () => {
     );
     expect(crossword).toBeDefined();
     expect(crossword?.withheld).toBeFalsy();
+  });
+
+  it('C4: two spellings of one word are advised once, and applying it leaves no advice for the other', () => {
+    const liveAdds = (listing: ListingCase) =>
+      detectActions(contextOf(listing, NOW), NOW)
+        .filter(
+          (action) =>
+            action.rule === 'keyword.add_uncovered' && !action.withheld,
+        )
+        .map((action) => action.keywordId);
+    expect(liveAdds(C4)).toEqual([caseKeywordId('türkiye')]);
+    expect(adviceFailures(C4, 'keyword.add_uncovered', 'türkiye')).toEqual([]);
+    expect(liveAdds({ ...C4, title: 'Türkiye Haber' })).toEqual([]);
   });
 
   test('G1: the #971 listing advises a field the phrase fits, and the short description gains no title repeat', () => {

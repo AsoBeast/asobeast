@@ -24,6 +24,7 @@ import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { MarketPlan, openPlan } from '../placement-plan';
 import { heldFirstWithin } from './held-first-within';
+import { accentSiblings, yieldsToRepresentative } from './accent-siblings';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import { marketKey, plannedUncovered } from './keyword-add-uncovered';
 import { detectKeywordDefend } from './keyword-defend';
@@ -179,16 +180,35 @@ interface PushClaims {
   plans: ReadonlyMap<string, MarketPlan>;
 }
 
+function withoutSiblings(
+  app: ActionContextApp,
+  candidates: readonly DetectedAction[],
+): DetectedAction[] {
+  const siblings = accentSiblings(app.trackedKeywords);
+  const candidateIds = new Set(
+    candidates.map((detection) => detection.keywordId),
+  );
+  return candidates.filter(
+    (detection) =>
+      !yieldsToRepresentative(siblings, detection.keywordId ?? '', (id) =>
+        candidateIds.has(id),
+      ),
+  );
+}
+
 function detectForApp(
   app: ActionContextApp,
   { claimed, holds, plans }: PushClaims,
   now: Date,
 ): DetectedAction[] {
-  const candidates = appListings(app).flatMap((market) =>
-    app.trackedKeywords
-      .map((keyword) => candidate(app, market, keyword, now))
-      .filter((detection): detection is DetectedAction => detection !== null)
-      .map((detection) => withHold(detection, holds)),
+  const candidates = withoutSiblings(
+    app,
+    appListings(app).flatMap((market) =>
+      app.trackedKeywords
+        .map((keyword) => candidate(app, market, keyword, now))
+        .filter((detection): detection is DetectedAction => detection !== null)
+        .map((detection) => withHold(detection, holds)),
+    ),
   );
   const blocked = (detection: DetectedAction): boolean =>
     detection.withheld === true ||
