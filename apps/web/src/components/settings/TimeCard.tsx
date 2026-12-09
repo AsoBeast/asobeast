@@ -3,7 +3,6 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { isClockFormat } from "@asobeast/shared";
 import { InlineQueryError } from "@/components/layout/InlineQueryError";
 import { LocalTime } from "@/components/layout/LocalTime";
 import { Label } from "@/components/ui/label";
@@ -24,12 +23,15 @@ import {
   useStoredTime,
 } from "@/lib/use-viewer-zone";
 import { PanelBody, SettingsPanel } from "./SettingsPanel";
-import { clockOptions } from "./time-options";
+import {
+  clockFromSelectValue,
+  clockOptions,
+  clockSelectValue,
+} from "./time-options";
 import { ZonePicker } from "./ZonePicker";
 
 const ZONE_ID = "time-zone";
 const CLOCK_ID = "time-clock";
-const AUTOMATIC_CLOCK = "automatic";
 const SAVE_FAILED = "Could not save the time settings.";
 
 function TimeRow({
@@ -96,10 +98,10 @@ export function TimeCard() {
     );
   }
 
-  const clock = stored.clockFormat ?? AUTOMATIC_CLOCK;
+  const clock = clockSelectValue(stored.clockFormat);
   const chooseClock = (next: string) => {
     if (pending || next === clock) return;
-    saveOnce({ clockFormat: isClockFormat(next) ? next : null });
+    saveOnce({ clockFormat: clockFromSelectValue(next) });
   };
 
   return (
@@ -137,8 +139,8 @@ export function TimeCard() {
             <SelectContent>
               {clockOptions(browserClock).map((option) => (
                 <SelectItem
-                  key={option.value ?? AUTOMATIC_CLOCK}
-                  value={option.value ?? AUTOMATIC_CLOCK}
+                  key={clockSelectValue(option.value)}
+                  value={clockSelectValue(option.value)}
                 >
                   {option.label}
                 </SelectItem>

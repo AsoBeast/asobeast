@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { TIME_ZONES } from "@/lib/time-zones";
-import { clockOptions, zoneFilter, zoneOptions } from "./time-options";
+import {
+  clockFromSelectValue,
+  clockOptions,
+  clockSelectValue,
+  zoneFilter,
+  zoneOptions,
+} from "./time-options";
 
 const JULY = new Date("2026-07-15T12:00:00.000Z");
 
@@ -75,6 +81,21 @@ describe("clockOptions", () => {
       { value: "12h", label: "12 hour" },
       { value: "24h", label: "24 hour" },
     ]);
+  });
+});
+
+describe("the clock select value", () => {
+  it("names automatic for no stored clock and the clock otherwise", () => {
+    expect(clockSelectValue(null)).toBe("automatic");
+    expect(clockSelectValue("24h")).toBe("24h");
+    expect(clockSelectValue("12h")).toBe("12h");
+  });
+
+  it("reads automatic and anything unknown back as no stored clock", () => {
+    expect(clockFromSelectValue("automatic")).toBeNull();
+    expect(clockFromSelectValue("h23")).toBeNull();
+    expect(clockFromSelectValue("24h")).toBe("24h");
+    expect(clockFromSelectValue("12h")).toBe("12h");
   });
 });
 

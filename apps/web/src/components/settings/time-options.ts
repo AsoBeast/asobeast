@@ -1,4 +1,4 @@
-import type { ClockFormat } from "@asobeast/shared";
+import { isClockFormat, type ClockFormat } from "@asobeast/shared";
 import { formatZoneOffset, TWELVE_HOUR, TWENTY_FOUR_HOUR } from "@/lib/format";
 import { TIME_ZONES } from "@/lib/time-zones";
 
@@ -67,6 +67,16 @@ const CLOCK_WORDS: Record<ClockFormat, string> = {
   "12h": "12 hour",
   "24h": "24 hour",
 };
+
+const AUTOMATIC_CLOCK = "automatic";
+
+export function clockSelectValue(clock: ClockFormat | null): string {
+  return clock ?? AUTOMATIC_CLOCK;
+}
+
+export function clockFromSelectValue(value: string): ClockFormat | null {
+  return isClockFormat(value) ? value : null;
+}
 
 export function clockOptions(browser: ClockFormat): ClockOption[] {
   return [
