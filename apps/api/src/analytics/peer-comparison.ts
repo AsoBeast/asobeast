@@ -119,8 +119,10 @@ function fellAlike(
   pool: Line | null,
   pooledLines: readonly Line[],
 ): number | null {
-  if (pool === null || own.change > -MIN_FALL_POINTS) return null;
-  return pooledLines.filter(({ change }) => change <= own.change / 2).length;
+  const ownChange = tenth(own.change);
+  if (pool === null || ownChange > -MIN_FALL_POINTS) return null;
+  return pooledLines.filter(({ change }) => tenth(change) <= ownChange / 2)
+    .length;
 }
 
 function peerRow(

@@ -136,6 +136,12 @@ describe('comparePeers', () => {
     expect(figures.fellLikeYou).toBe(0);
   });
 
+  it('judges the fall by the change it answers', () => {
+    const figures = comparePeers(input(build(fallOf(['own'], 1), 104)));
+    expect(figures.own.change).toBe(-1);
+    expect(figures.fellLikeYou).toBe(0);
+  });
+
   it('rounds the levels only once the line is chained', () => {
     const keywords = build(
       (keyword, day, list) =>
