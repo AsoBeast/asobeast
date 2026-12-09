@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { formatPoints } from "./peer-sentence";
 
 const TAG =
-  "inline-flex h-[18px] shrink-0 items-center rounded-sm border border-border px-1 text-tick font-medium text-muted-foreground";
+  "inline-flex min-h-[18px] max-w-full items-center rounded-sm border border-border px-1 text-tick font-medium text-muted-foreground";
 
 const LIST_ICON = 16;
 

@@ -160,6 +160,37 @@ test("shows the share alone over too few days for a line", async ({ page }) => {
   await expect(region(page)).toHaveCount(0);
 });
 
+test("keeps each peer row inside its width at 320 px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await openIn(page, "fall");
+  const toggle = await hydrated(
+    page.getByRole("button", { name: /^(Show|Hide) the/ }),
+  );
+  await toggle.click();
+
+  const rows = page
+    .getByRole("list", { name: "Peers and the change in their top 10 share" })
+    .getByRole("listitem");
+  await expect(rows).toHaveCount(10);
+  const overlaps = await rows.evaluateAll((items) =>
+    items.flatMap((item) => {
+      const change = item.lastElementChild?.getBoundingClientRect();
+      const row = item.getBoundingClientRect();
+      if (!change) return ["missing change"];
+      return Array.from(item.querySelectorAll("span span"))
+        .map((part) => part.getBoundingClientRect())
+        .filter((box) => box.right > change.left || box.right > row.right)
+        .map(() => item.textContent ?? "");
+    }),
+  );
+  expect(overlaps).toEqual([]);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});
+
 test("lists the peers", async ({ page }) => {
   await openIn(page, "fall");
   const toggle = await hydrated(
