@@ -56,9 +56,45 @@ describe('budgetOf', () => {
       ]),
     ).toEqual(new Map([['subtitle', 26]]));
   });
+
+  it('counts no free characters for a field over its limit', () => {
+    expect(
+      budgetOf([
+        {
+          field: 'subtitle',
+          value: 'Retouch and share your art every single day',
+          chars: 43,
+          limit: 30,
+          indexed: true,
+          issues: [],
+        },
+      ]),
+    ).toEqual(new Map([['subtitle', 0]]));
+  });
 });
 
 describe('planPlacements', () => {
+  it('reports a field over its limit as having no free characters', () => {
+    const { planned: plan } = planPlacements(
+      [planned('kw_a', 80, [placement('subtitle', 10, 0)])],
+      {
+        chars: budgetOf([
+          {
+            field: 'subtitle',
+            value: 'Retouch and share your art every single day',
+            chars: 43,
+            limit: 30,
+            indexed: true,
+            issues: [],
+          },
+        ]),
+        words: new Map(),
+      },
+    );
+
+    expect(rooms(plan.get('kw_a'))).toEqual([['subtitle', false, 0]]);
+  });
+
   it('spends a field once', () => {
     const { planned: plan, left } = planPlacements(
       [
