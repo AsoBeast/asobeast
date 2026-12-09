@@ -74,6 +74,15 @@ describe('listing.cpp_underperforms', () => {
     ).toBeCloseTo(3 / 210, 4);
   });
 
+  it('names a page by the same spelling inside and outside the window when views tie', () => {
+    const inside = detect([
+      DEFAULT,
+      pageDay('summer sale', 100, 1),
+      pageDay('Summer Sale', 100, 1),
+    ]);
+    expect(inside[0].discriminator).toBe('Summer Sale');
+  });
+
   it('a page seen only outside the window holds once', () => {
     expect(
       withheld([

@@ -41,10 +41,13 @@ interface PageGroup {
 const isDefault = (title: string): boolean =>
   normalizeDiscriminator(title) === DEFAULT_PAGE_TITLE;
 
+const byCodeUnit = (left: string, right: string): number =>
+  Number(left > right) - Number(left < right);
+
 const mostViewedSpelling = (views: ReadonlyMap<string, number>): string =>
   [...views.entries()].sort(
     ([leftTitle, leftViews], [rightTitle, rightViews]) =>
-      rightViews - leftViews || leftTitle.localeCompare(rightTitle),
+      rightViews - leftViews || byCodeUnit(leftTitle, rightTitle),
   )[0][0];
 
 const conversionOf = (page: PageTotals): number | null =>
@@ -120,17 +123,20 @@ function detection(
 }
 
 function seenPages(app: ActionContextApp, recent: PageTotals[]): PageTotals[] {
-  const spellings = new Map<string, string[]>();
+  const spellings = new Map<string, string>();
   for (const { pageTitle } of app.funnel.pages) {
     const key = normalizeDiscriminator(pageTitle);
-    spellings.set(key, [...(spellings.get(key) ?? []), pageTitle]);
+    const first = spellings.get(key);
+    if (first === undefined || byCodeUnit(pageTitle, first) < 0) {
+      spellings.set(key, pageTitle);
+    }
   }
   return [...spellings.entries()]
     .filter(([key]) => key !== DEFAULT_PAGE_TITLE)
     .map(
-      ([key, titles]) =>
+      ([key, title]) =>
         recent.find((page) => normalizeDiscriminator(page.title) === key) ??
-        emptyTotals([...titles].sort()[0]),
+        emptyTotals(title),
     );
 }
 
