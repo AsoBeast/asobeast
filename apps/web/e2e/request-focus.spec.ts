@@ -3373,3 +3373,41 @@ test("keeps focus on Save targets while the targets save, then on Edit targets",
     block.getByRole("button", { name: "Edit targets" }),
   ).toBeFocused();
 });
+
+const PREFERENCES_PATH = /\/api\/backend\/auth\/me\/preferences$/;
+
+const timeCard = (page: Page) =>
+  page.getByRole("region", { name: "Time zone and clock" });
+
+test.describe("the time settings keep focus", () => {
+  test("the zone picker keeps focus while a save runs", async ({ page }) => {
+    const held = await holdRequest(page, PREFERENCES_PATH, "PATCH");
+    await page.goto("/settings");
+    const zone = timeCard(page).getByRole("combobox", { name: /^Time zone/ });
+
+    await pressFromKeyboard(zone);
+    await page.keyboard.type("warsaw");
+    await expect(
+      page
+        .getByRole("dialog", { name: "Choose a time zone" })
+        .getByRole("option", { name: /^Europe\/Warsaw/ }),
+    ).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Enter");
+
+    await expectFocusKeptWhileHeld(zone, held);
+  });
+
+  test("the clock select keeps focus while a save runs", async ({ page }) => {
+    const held = await holdRequest(page, PREFERENCES_PATH, "PATCH");
+    await page.goto("/settings");
+    const clock = timeCard(page).getByRole("combobox", { name: /^Clock/ });
+
+    await pressFromKeyboard(clock);
+    const option = page.getByRole("option", { name: "24 hour", exact: true });
+    await expect(option).toBeVisible();
+    await option.focus();
+    await page.keyboard.press("Enter");
+
+    await expectFocusKeptWhileHeld(clock, held);
+  });
+});

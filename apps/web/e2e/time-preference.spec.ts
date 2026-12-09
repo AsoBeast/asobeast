@@ -11,10 +11,11 @@ import {
   ALERT_EVENTS_COOKIE,
   ALERT_EVENTS_ZONES,
 } from "./alert-feed-fixtures.mts";
+import { holdRequest } from "./held-request.mts";
 import { formatZoneOffset } from "../src/lib/format";
 
 const LOS_ANGELES = "America/Los_Angeles";
-const PREFERENCES = "**/api/backend/auth/me/preferences";
+const PREFERENCES = /\/api\/backend\/auth\/me\/preferences$/;
 const TWELVE_HOUR_TIME = /\b\d{1,2}:\d{2} (AM|PM)\b/;
 
 test.use({ timezoneId: LOS_ANGELES });
@@ -197,11 +198,12 @@ test("a save in flight keeps the trigger focusable and sends one request", async
   page,
 }) => {
   let patches = 0;
-  await page.route(PREFERENCES, async (route) => {
-    patches += 1;
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
-    await route.continue();
+  page.on("request", (request) => {
+    if (request.method() === "PATCH" && PREFERENCES.test(request.url())) {
+      patches += 1;
+    }
   });
+  const held = await holdRequest(page, PREFERENCES, "PATCH");
   await openSettings(page);
 
   await pickZone(page, "warsaw", "Europe/Warsaw");
@@ -211,6 +213,7 @@ test("a save in flight keeps the trigger focusable and sends one request", async
   await page.keyboard.press("Enter");
   await expect(picker(page)).toHaveCount(0);
   await expect(clockTrigger(page)).toHaveAttribute("aria-disabled", "true");
+  held.release();
 
   await expect(savedToast(page)).toBeVisible();
   await expect(zoneTrigger(page)).not.toHaveAttribute("aria-disabled");
