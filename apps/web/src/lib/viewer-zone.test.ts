@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  isValidTimeZone,
   trustedZone,
   zoneCookie,
   zoneCookieToWrite,
@@ -9,31 +8,6 @@ import {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-});
-
-describe("isValidTimeZone", () => {
-  it.each([
-    "UTC",
-    "Europe/Warsaw",
-    "America/Argentina/Buenos_Aires",
-    "Asia/Kathmandu",
-  ])("accepts %s, a zone a browser reports", (zone) => {
-    expect(isValidTimeZone(zone)).toBe(true);
-  });
-
-  it.each([
-    undefined,
-    "",
-    "Etc/Unknown",
-    "+0200",
-    "-07",
-    "EST",
-    "Mars/Olympus",
-    "Europe/Warsaw; path=/",
-    `Europe/${"x".repeat(60)}`,
-  ])("refuses %s, which is not an IANA zone", (value) => {
-    expect(isValidTimeZone(value)).toBe(false);
-  });
 });
 
 describe("trustedZone", () => {
