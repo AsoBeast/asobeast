@@ -11,7 +11,7 @@ import {
 } from "@/components/ai/ai-allowance";
 import { Button } from "@/components/ui/button";
 import { explainAction } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { formatUtcDateTime } from "@/lib/format";
 import {
   actionAiStatusOptions,
   invalidateActionMutation,
@@ -35,7 +35,7 @@ function ExplanationNote({
       <p className="mt-2 text-caption text-muted-foreground">
         {ACTION_AI_DISCLAIMER}
         {model ? ` ${model}` : ""}
-        {generatedAt ? ` · ${formatDateTime(generatedAt)}` : ""}
+        {generatedAt ? ` · ${formatUtcDateTime(generatedAt)}` : ""}
       </p>
     </div>
   );

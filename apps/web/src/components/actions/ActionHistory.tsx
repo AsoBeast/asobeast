@@ -1,5 +1,5 @@
 import type { ActionEventItem } from "@asobeast/shared";
-import { formatDateTime } from "@/lib/format";
+import { formatUtcDateTime } from "@/lib/format";
 import { historyEntries } from "./action-history";
 
 export function ActionHistory({ events }: { events: ActionEventItem[] }) {
@@ -25,7 +25,7 @@ export function ActionHistory({ events }: { events: ActionEventItem[] }) {
             ) : null}
           </span>
           <span className="text-caption text-muted-foreground">
-            <time dateTime={entry.date}>{formatDateTime(entry.date)}</time> ·{" "}
+            <time dateTime={entry.date}>{formatUtcDateTime(entry.date)}</time> ·{" "}
             {entry.actor}
           </span>
         </li>

@@ -3,7 +3,7 @@
 import { ACTION_RULES } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatDateTime } from "@/lib/format";
+import { formatUtcDateTime } from "@/lib/format";
 import { GenerateNowButton } from "./GenerateNowButton";
 import { NumberedSteps } from "./NumberedSteps";
 
@@ -57,7 +57,7 @@ export function ActionEmptyState({
     <EmptyState
       className="py-8"
       title="Nothing to do right now"
-      body={`Last generated ${formatDateTime(generatedAt)}.`}
+      body={`Last generated ${formatUtcDateTime(generatedAt)}.`}
       action={<GenerateNowButton generatedAt={generatedAt} />}
     />
   );

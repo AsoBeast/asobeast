@@ -7,7 +7,7 @@ import type { AlertDeliveryItem } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { Separated } from "@/components/ui/separated";
 import { getDeliveries } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { formatUtcDateTime } from "@/lib/format";
 import { deliveryKeys } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { EVENT_LABELS } from "./alert-event-copy";
@@ -48,7 +48,7 @@ function DeliveryRow({ delivery }: { delivery: AlertDeliveryItem }) {
         dateTime={delivery.createdAt}
         className="col-span-full text-caption text-faint-foreground sm:col-span-1"
       >
-        {formatDateTime(delivery.createdAt)}
+        {formatUtcDateTime(delivery.createdAt)}
       </time>
     </li>
   );

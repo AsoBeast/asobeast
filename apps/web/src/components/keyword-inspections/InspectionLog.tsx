@@ -18,7 +18,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   formatCountry,
-  formatDateTime,
+  formatUtcDateTime,
   formatDayMonth,
   formatNumber,
   pluralize,
@@ -126,7 +126,7 @@ function LogRow({
       <DeleteInspectionButton
         id={item.id}
         keyword={item.keyword}
-        subject={`${item.keyword} in ${storeLabel(item.store)} ${formatCountry(item.country)} from ${formatDateTime(item.requestedAt)}`}
+        subject={`${item.keyword} in ${storeLabel(item.store)} ${formatCountry(item.country)} from ${formatUtcDateTime(item.requestedAt)}`}
         onDeleted={onDeleted}
       />
     </li>

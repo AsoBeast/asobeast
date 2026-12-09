@@ -3,7 +3,7 @@ import type {
   WorkspaceDeletionStatus,
   WorkspaceRunStatus,
 } from "@asobeast/shared";
-import { formatDateTime, storeLabel } from "@/lib/format";
+import { formatUtcDateTime, storeLabel } from "@/lib/format";
 import { runDelayNotice } from "./run-delay-notice";
 
 export const WORKSPACE_DELETION_HREF = "/settings#workspace";
@@ -53,7 +53,7 @@ function deletionNotice(dueAt: string): SystemNotice {
   return {
     variant: "destructive",
     title: "This workspace is scheduled for deletion",
-    detail: `Every app, keyword and history in it is erased on or after ${formatDateTime(dueAt)}. The owner can cancel it until then.`,
+    detail: `Every app, keyword and history in it is erased on or after ${formatUtcDateTime(dueAt)}. The owner can cancel it until then.`,
     href: WORKSPACE_DELETION_HREF,
     linkLabel: "Cancel deletion",
   };

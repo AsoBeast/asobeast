@@ -3,7 +3,7 @@
 import { Fragment } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { actionActivityScope } from "@/lib/action-filters";
-import { formatDateTime, formatNumber, pluralize } from "@/lib/format";
+import { formatUtcDateTime, formatNumber, pluralize } from "@/lib/format";
 import { actionActivityOptions, actionSummaryFor } from "@/lib/queries";
 import { NOT_GENERATED_LEDE, QUIET_RUN_LEDE, runChanges } from "./run-lede";
 
@@ -53,7 +53,7 @@ export function RunFacts({ appId }: { appId?: string }) {
         <span>
           <span>Generated </span>
           <time dateTime={summary.generatedAt}>
-            {formatDateTime(summary.generatedAt)}
+            {formatUtcDateTime(summary.generatedAt)}
           </time>
         </span>
       ) : (

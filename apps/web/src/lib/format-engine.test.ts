@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatCountry, formatDateTime } from "./format";
+import { formatCountry, formatUtcDateTime } from "./format";
 
 const REGION_NAMES_OF_OTHER_ENGINES: Record<string, string> = {
   CN: "China mainland",
@@ -53,7 +53,7 @@ afterEach(() => {
   }
 });
 
-describe("formatDateTime on an engine that joins a date and a time with at", () => {
+describe("formatUtcDateTime on an engine that joins a date and a time with at", () => {
   it.each([
     ["2026-10-06T03:00:00.000Z", "Oct 6, 2026, 3:00 AM UTC"],
     ["2026-10-05T10:56:00.000Z", "Oct 5, 2026, 10:56 AM UTC"],
@@ -61,7 +61,7 @@ describe("formatDateTime on an engine that joins a date and a time with at", () 
   ])("renders %s as %s", (value, expected) => {
     joinDateAndTimeWithAt();
 
-    expect(formatDateTime(value)).toBe(expected);
+    expect(formatUtcDateTime(value)).toBe(expected);
   });
 });
 

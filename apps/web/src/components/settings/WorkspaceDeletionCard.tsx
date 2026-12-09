@@ -36,7 +36,7 @@ import {
   apiErrorMessage,
 } from "@/lib/api";
 import { armFocusHandoff, useFocusClaim } from "@/lib/focus-handoff";
-import { formatDateTime, pluralize } from "@/lib/format";
+import { formatUtcDateTime, pluralize } from "@/lib/format";
 import {
   invalidateWorkspaceDeletion,
   workspaceDeletionOptions,
@@ -176,10 +176,10 @@ function ScheduledStatus({ deletion }: { deletion: WorkspaceDeletionStatus }) {
       {deletion.requestedBy ?? "The owner"} scheduled this workspace for
       deletion
       {deletion.requestedAt
-        ? ` on ${formatDateTime(deletion.requestedAt)}`
+        ? ` on ${formatUtcDateTime(deletion.requestedAt)}`
         : ""}
       . It is erased on or after{" "}
-      {deletion.dueAt ? formatDateTime(deletion.dueAt) : "the due date"}.
+      {deletion.dueAt ? formatUtcDateTime(deletion.dueAt) : "the due date"}.
     </p>
   );
 }

@@ -26,7 +26,7 @@ import {
   useFocusAfterCommit,
   useFocusClaim,
 } from "@/lib/focus-handoff";
-import { formatDateTime } from "@/lib/format";
+import { formatUtcDateTime } from "@/lib/format";
 import { inspectionPollInterval } from "@/lib/keyword-inspection-polling";
 import {
   keywordInspectionKeys,
@@ -276,8 +276,8 @@ function inspectionFooter(inspection: KeywordInspection): ReactNode {
   const place = storefrontName(inspection.store, inspection.country);
   const when =
     inspection.status === "DONE" && inspection.completedAt
-      ? formatDateTime(inspection.completedAt)
-      : `requested ${formatDateTime(inspection.requestedAt)}`;
+      ? formatUtcDateTime(inspection.completedAt)
+      : `requested ${formatUtcDateTime(inspection.requestedAt)}`;
   return (
     <>
       <span>{`${place} · ${when}`}</span>

@@ -3,7 +3,7 @@ import type {
   ChartEntryItem,
   ChartPage,
 } from "@asobeast/shared";
-import { formatDateTime, formatDayMonth } from "@/lib/format";
+import { formatUtcDateTime, formatDayMonth } from "@/lib/format";
 
 export const CHART_COLUMN_ROWS = 25;
 
@@ -29,7 +29,7 @@ export function columnCount(
 }
 
 export function capturedLine(capture: ChartCaptureSummary): string {
-  return `Captured ${formatDateTime(capture.capturedAt)}`;
+  return `Captured ${formatUtcDateTime(capture.capturedAt)}`;
 }
 
 export function listsNoApps<P extends Pick<ChartPage, "capture" | "entries">>(

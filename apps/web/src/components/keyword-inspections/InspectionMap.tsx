@@ -41,7 +41,7 @@ import { ChartContainer } from "@/components/ui/chart";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   formatCountry,
-  formatDateTime,
+  formatUtcDateTime,
   formatNumber,
   storeLabel,
 } from "@/lib/format";
@@ -107,7 +107,7 @@ function mapFooter(
   );
   return latest === null
     ? `${place} · nothing inspected yet`
-    : `${place} · latest ${formatDateTime(latest)}`;
+    : `${place} · latest ${formatUtcDateTime(latest)}`;
 }
 
 const isNavigationKey = (key: string): boolean =>

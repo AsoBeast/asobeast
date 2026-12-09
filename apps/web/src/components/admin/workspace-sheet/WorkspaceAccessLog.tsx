@@ -1,7 +1,7 @@
 import type { SupportAccessEntry, SupportOutcome } from "@asobeast/shared";
 import { SheetSection } from "@/components/layout/SheetSection";
 import { supportActionLabel, supportOutcomeLabel } from "@/lib/admin-support";
-import { formatDateTime } from "@/lib/format";
+import { formatUtcDateTime } from "@/lib/format";
 import { SectionNote } from "./SectionNote";
 
 const OUTCOME_TONE: Record<SupportOutcome, string> = {
@@ -23,7 +23,7 @@ function AccessEntry({ entry }: { entry: SupportAccessEntry }) {
         <span translate="no" className="wrap-anywhere">
           {entry.actorEmail}
         </span>
-        <span>{formatDateTime(entry.at)}</span>
+        <span>{formatUtcDateTime(entry.at)}</span>
       </div>
       {entry.reason ? (
         <blockquote

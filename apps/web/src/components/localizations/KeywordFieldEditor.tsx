@@ -15,7 +15,7 @@ import {
   readingStorefrontNames,
   type KeywordFieldDraft,
 } from "@/lib/app-localizations";
-import { formatDateTime, formatList } from "@/lib/format";
+import { formatUtcDateTime, formatList } from "@/lib/format";
 import { seededFieldDraft } from "@/lib/keyword-field-addition";
 import { localizationName } from "@/lib/localizations";
 import { STORE_CONNECTIONS_PATH } from "@/lib/store-connection-copy";
@@ -68,7 +68,7 @@ export function StoreFieldNotice({
       <p className="text-caption text-muted-foreground">
         Imported from App Store Connect
         {sync?.at ? (
-          <> · last read {formatDateTime(sync.at)}</>
+          <> · last read {formatUtcDateTime(sync.at)}</>
         ) : (
           " · waiting for its first read"
         )}

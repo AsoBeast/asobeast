@@ -249,7 +249,7 @@ export function formatUtcClock(value: string): string {
   return `${formatClock(new Date(value))} UTC`;
 }
 
-export function formatDateTime(value: string): string {
+export function formatUtcDateTime(value: string): string {
   const instant = new Date(value);
   return `${dateFormatter.format(instant)}, ${formatClock(instant)} UTC`;
 }

@@ -20,7 +20,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatDateTime } from "@/lib/format";
+import { formatUtcDateTime } from "@/lib/format";
 import { grade, gradeLabel, type GradeMetric } from "@/lib/grade";
 import { cn } from "@/lib/utils";
 
@@ -304,7 +304,7 @@ export const SCORING_CONFIDENCE_LABELS: Record<ScoringConfidence, string> = {
 function capturedAtLabel(value: string): string {
   return Number.isNaN(new Date(value).getTime())
     ? "Capture time unavailable"
-    : formatDateTime(value);
+    : formatUtcDateTime(value);
 }
 
 function ScoreProvenanceDetails({

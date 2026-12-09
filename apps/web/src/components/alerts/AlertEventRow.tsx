@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { EVENT_LABELS } from "@/components/settings/alert-event-copy";
 import {
   formatCountry,
-  formatDateTime,
+  formatUtcDateTime,
   formatUtcClock,
   storeLabel,
 } from "@/lib/format";
@@ -126,7 +126,7 @@ export function AlertEventRow({
         </span>
         <time
           dateTime={item.occurredAt}
-          title={formatDateTime(item.occurredAt)}
+          title={formatUtcDateTime(item.occurredAt)}
           className={ALERT_ROW_TIME}
         >
           {formatUtcClock(item.occurredAt)}

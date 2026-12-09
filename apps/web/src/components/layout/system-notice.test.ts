@@ -6,7 +6,7 @@ import type {
   WorkspaceDeletionStatus,
   WorkspaceRunStatus,
 } from "@asobeast/shared";
-import { formatDateTime } from "@/lib/format";
+import { formatUtcDateTime } from "@/lib/format";
 import { runDelayNotice } from "./run-delay-notice";
 import {
   SCRAPER_BREAKAGE_URL,
@@ -134,7 +134,7 @@ describe("systemNotice", () => {
       ).toEqual({
         variant: "destructive",
         title: "This workspace is scheduled for deletion",
-        detail: `Every app, keyword and history in it is erased on or after ${formatDateTime(SCHEDULED.dueAt ?? "")}. The owner can cancel it until then.`,
+        detail: `Every app, keyword and history in it is erased on or after ${formatUtcDateTime(SCHEDULED.dueAt ?? "")}. The owner can cancel it until then.`,
         href: WORKSPACE_DELETION_HREF,
         linkLabel: "Cancel deletion",
       });

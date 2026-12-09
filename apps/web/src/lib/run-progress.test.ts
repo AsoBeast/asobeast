@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AppRunStatus, RunState } from "@asobeast/shared";
-import { formatDateTime } from "@/lib/format";
+import { formatUtcDateTime } from "@/lib/format";
 import {
   pillLabel,
   pillText,
@@ -110,7 +110,7 @@ describe("the run progress pill", () => {
 
   it("W-RUN-05 formats the start time with the pinned clock", () => {
     expect(startedSentence(status("running"))).toBe(
-      `Started ${formatDateTime("2026-10-15T03:00:00.000Z")}.`,
+      `Started ${formatUtcDateTime("2026-10-15T03:00:00.000Z")}.`,
     );
   });
   it("W-RUN-06 hides the pill of a paused run that has not finished", () => {

@@ -46,7 +46,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsOption } from "@/components/ui/tabs";
-import { formatDate, formatDateTime, formatDayMonth } from "@/lib/format";
+import { formatDate, formatUtcDateTime, formatDayMonth } from "@/lib/format";
 import { chartTableParsers, type ChartTableView } from "@/lib/search-params";
 import { numericProps } from "@/lib/table/column-visibility";
 import { ariaSort } from "@/lib/table/sorting";
@@ -68,7 +68,7 @@ function footerLine(page: ChartPage & { capture: ChartCaptureSummary }) {
   const total = page.entries.length;
   return [
     `${total} ${total === 1 ? "app" : "apps"}`,
-    `captured ${formatDateTime(page.capture.capturedAt)}`,
+    `captured ${formatUtcDateTime(page.capture.capturedAt)}`,
     ...(page.comparison
       ? [`compared with ${formatDayMonth(page.comparison.date)}`]
       : []),
