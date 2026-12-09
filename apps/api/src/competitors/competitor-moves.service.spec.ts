@@ -78,7 +78,10 @@ describe('CompetitorMovesService', () => {
         appId: { in: ['alpha'] },
         field: 'version',
         ...HOME_EVENTS,
-        capturedAt: { gte: new Date('2026-12-08T00:00:00.000Z') },
+        capturedAt: {
+          gte: new Date('2026-12-08T00:00:00.000Z'),
+          lt: new Date('2026-12-10T00:00:00.000Z'),
+        },
         after: { not: null },
       },
       orderBy: { capturedAt: 'desc' },
@@ -173,6 +176,31 @@ describe('CompetitorMovesService', () => {
       in: ['alpha'],
     });
     expect(rawValues(prisma.$queryRaw)[0]).toEqual(['you', 'alpha']);
+  });
+
+  it('counts a delisting after the reported day as still listed', async () => {
+    const prisma = fakePrisma({
+      competitors: [
+        {
+          id: 'delta',
+          name: 'Delta',
+          iconUrl: null,
+          delistedAt: new Date('2026-12-10T00:30:00.000Z'),
+        },
+      ],
+      tracked: [{ keyword: { id: 'k1', text: 'meme maker', country: 'us' } }],
+    });
+
+    const answer = await serviceOf(prisma).sinceYesterday('you', NOW);
+
+    expect(answer.moves).toEqual([]);
+    expect(appIdsReadBy(prisma.changeEvent.findMany)).toEqual({
+      in: ['delta'],
+    });
+    expect(appIdsReadBy(prisma.appSnapshot.findMany)).toEqual({
+      in: ['delta'],
+    });
+    expect(rawValues(prisma.$queryRaw)[0]).toEqual(['you', 'delta']);
   });
 
   it('reads nothing more without competitors', async () => {
