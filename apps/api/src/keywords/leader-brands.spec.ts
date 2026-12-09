@@ -390,6 +390,16 @@ describe('common words the search leaders share', () => {
     ).toBe(true);
   });
 
+  it('reads a possessive title the same way when it names and when it carries', () => {
+    expect(
+      namedByLeaders(
+        ['victoria', 'secret'],
+        [leader("Victoria's Secret", 'L Brands'), leader('Fashion', 'Zara')],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
   it('groups leaders without a stored developer apart', () => {
     expect(
       namedByLeaders(

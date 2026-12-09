@@ -3,7 +3,7 @@ import { sameWord } from '../scoring/plurals';
 import { SerpLeader } from '../scoring/score-signals';
 import {
   BRAND_NAME_MAX_WORDS,
-  contentWords,
+  titleWordsOf,
   developerWordsOf,
   holdsJoined,
   leaderBrandWordsOf,
@@ -85,7 +85,7 @@ const carriesKeyword = (
   leader: SerpLeader,
   words: readonly string[],
 ): boolean => {
-  const titleWords = contentWords(leader.title);
+  const titleWords = titleWordsOf(leader.title);
   return (
     holdsInARow(titleWords, words) ||
     holdsJoined(titleWords, words) ||

@@ -95,6 +95,12 @@ describe('the competitor names', () => {
   const profileOf = (...competitorTitles: string[]) =>
     brandProfileOf({ title: null, developer: null, competitorTitles });
 
+  it('reads a joined spelling of a competitor name that repeats a word', () => {
+    expect(classOf('blablacar', {}, profileOf('Bla Bla Car: Rides'))).toBe(
+      'competitorBrand',
+    );
+  });
+
   it('never matches a competitor lead longer than a name', () => {
     expect(
       classOf(
@@ -229,8 +235,8 @@ describe('profileForListing', () => {
       }),
     ).toEqual({
       own: forestProfile.own,
-      competitors: [new Set(['todoist'])],
-      categories: [new Set(['focus', 'timer'])],
+      competitors: [['todoist']],
+      categories: [['focus', 'timer']],
       identity: forestProfile.identity,
     });
   });

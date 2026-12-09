@@ -15,7 +15,7 @@ const SPACED_DASH = /\s[-–—]\s/u;
 const EXCLAMATION_OR_QUESTION = /[!?¡¿！？]/gu;
 const WHITESPACE = /\s/u;
 
-export type BrandName = ReadonlySet<string>;
+export type BrandName = readonly string[];
 
 export const contentWords = (text: string): string[] =>
   tokenize(text)
@@ -28,9 +28,7 @@ export const wordMatches = (word: string, brandWord: string): boolean =>
     : sameWord(word, brandWord);
 
 const asName = (words: string[]): BrandName | null =>
-  words.length > 0 && words.length <= BRAND_NAME_MAX_WORDS
-    ? new Set(words)
-    : null;
+  words.length > 0 && words.length <= BRAND_NAME_MAX_WORDS ? words : null;
 
 const leadOf = (title: string): string => title.split(SPACED_DASH)[0] ?? '';
 
@@ -40,12 +38,16 @@ const leadSegments = (title: string): string[] =>
 export const leaderBrandWordsOf = (title: string): string[] =>
   contentWords(leadSegments(title)[0] ?? '');
 
+export const titleWordsOf = (title: string): string[] =>
+  listingSegments(title).flatMap(contentWords);
+
 export function brandNameOf(title: string): BrandName | null {
   const [first = '', ...rest] = leadSegments(title);
   const separated =
     leadOf(title) !== title ||
     rest.some((segment) => tokenize(segment).length > 0);
-  const oneWord = !WHITESPACE.test(title.trim());
+  const oneWord =
+    !WHITESPACE.test(title.trim()) || tokenize(title).length === 1;
   return separated || oneWord ? asName(contentWords(first)) : null;
 }
 

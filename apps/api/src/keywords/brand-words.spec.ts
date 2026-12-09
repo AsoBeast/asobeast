@@ -10,7 +10,7 @@ import {
   spellsJoined,
 } from './brand-words';
 
-const words = (name: ReadonlySet<string> | null) =>
+const words = (name: readonly string[] | null) =>
   name === null ? null : [...name];
 
 describe('brandNameOf', () => {
@@ -35,6 +35,8 @@ describe('brandNameOf', () => {
     ['e-Devlet', ['e', 'devlet']],
     ['Wi-Fi', ['wi', 'fi']],
     ['leboncoin', ['leboncoin']],
+    ['Notion ®', ['notion']],
+    ['Bla Bla Car: Rides', ['bla', 'bla', 'car']],
     ['Alpha-Beta-Gamma-Delta', null],
     ['微信', ['微信']],
     ['', null],

@@ -33,14 +33,14 @@ export interface ClassifiableKeyword {
 }
 
 const containsName = (words: readonly string[], name: BrandName): boolean =>
-  [...name].every((brandWord) =>
+  name.every((brandWord) =>
     words.some((word) => wordMatches(word, brandWord)),
-  ) || holdsJoined(words, [...name]);
+  ) || holdsJoined(words, name);
 
 const sameName = (left: BrandName, right: BrandName): boolean =>
-  left.size === right.size &&
-  containsName([...left], right) &&
-  containsName([...right], left);
+  new Set(left).size === new Set(right).size &&
+  containsName(left, right) &&
+  containsName(right, left);
 
 const isName = (name: BrandName | null): name is BrandName => name !== null;
 
