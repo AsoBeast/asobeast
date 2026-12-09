@@ -35,9 +35,7 @@ function ExplanationNote({
     <div className="rounded-md bg-muted/50 p-3">
       <p className="text-dense">{explanation}</p>
       <p className="mt-2 text-caption text-muted-foreground">
-        {ACTION_AI_DISCLAIMER}
-        {model ? ` ${model}` : ""}
-        {generatedAt ? ` · ${formatMoment(generatedAt, zone)}` : ""}
+        {`${ACTION_AI_DISCLAIMER}${model ? ` ${model}` : ""}${generatedAt ? ` · ${formatMoment(generatedAt, zone)}` : ""}`}
       </p>
     </div>
   );
