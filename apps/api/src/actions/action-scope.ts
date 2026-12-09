@@ -3,6 +3,9 @@ import type { ActionContext, ActionContextApp } from './action-context';
 import type { EventFacts } from './action-event-facts';
 import { appListings } from './action-market-metadata';
 import { ListingSubject, listingLost } from './listing-loss';
+import { OVERTAKE_WINDOW_DAYS } from './rules/competitor-investigate-overtake';
+import { REGRESSION_WINDOW_DAYS } from './rules/rank-investigate-drop';
+import { windowStart } from './rules/window';
 
 export const KEYWORD_RULES: ReadonlySet<ActionRule> = new Set<ActionRule>([
   'keyword.add_uncovered',
@@ -88,3 +91,49 @@ export function subjectRemoved(
     (keywordGone(app, subject) || competitorGone(app, subject))
   );
 }
+
+export const EVENT_WINDOW_DAYS: Readonly<Partial<Record<ActionRule, number>>> =
+  {
+    'rank.investigate_drop': REGRESSION_WINDOW_DAYS,
+    'competitor.investigate_overtake': OVERTAKE_WINDOW_DAYS,
+  };
+
+const changeLeftWindow = (subject: ScopedSubject, now: Date): boolean => {
+  const days = isActionRule(subject.rule)
+    ? EVENT_WINDOW_DAYS[subject.rule]
+    : undefined;
+  const changedAt = subject.facts?.changedAt ?? null;
+  return (
+    days !== undefined &&
+    changedAt !== null &&
+    changedAt < windowStart(now, days)
+  );
+};
+
+const versionMovedOn = (app: ActionContextApp, subject: ScopedSubject) => {
+  const version = subject.facts?.version ?? null;
+  return (
+    subject.rule === 'reviews.investigate_theme' &&
+    version !== null &&
+    version !== app.latestVersion
+  );
+};
+
+export function eventAgedOut(
+  context: ActionContext,
+  subject: ScopedSubject,
+  now: Date,
+): boolean {
+  const app = appOf(context, subject);
+  return (
+    app !== undefined &&
+    (changeLeftWindow(subject, now) || versionMovedOn(app, subject))
+  );
+}
+
+export const cannotConfirm = (
+  context: ActionContext,
+  subject: ScopedSubject,
+  now: Date,
+): boolean =>
+  subjectRemoved(context, subject) || eventAgedOut(context, subject, now);

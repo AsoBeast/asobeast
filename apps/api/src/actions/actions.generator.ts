@@ -36,7 +36,7 @@ import {
   eventFactsOf,
   NO_EVENT_FACTS,
 } from './action-event-facts';
-import { cannotJudge, subjectRemoved } from './action-scope';
+import { cannotConfirm, cannotJudge } from './action-scope';
 
 export interface OpenedAction {
   id: string;
@@ -327,7 +327,7 @@ export class ActionsGenerator {
     for (const row of existing.values()) {
       if (detected.has(row.fingerprint) || !loaded.has(row.appId)) continue;
       if (cannotJudge(context, row)) continue;
-      if (row.status === 'DONE' && subjectRemoved(context, row)) continue;
+      if (row.status === 'DONE' && cannotConfirm(context, row, now)) continue;
       const rule = row.rule;
       if (!isActionRule(rule) || !evaluated.has(rule)) continue;
       const planned = missedWrite(context.workspaceId, row, now);

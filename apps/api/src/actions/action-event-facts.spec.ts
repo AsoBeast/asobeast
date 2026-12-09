@@ -7,7 +7,28 @@ describe('eventFactsOf', () => {
         rule: 'competitor.investigate_overtake',
         competitorAppId: 'cmp_1',
       }),
-    ).toEqual({ competitorAppId: 'cmp_1' });
+    ).toEqual({ competitorAppId: 'cmp_1', changedAt: null, version: null });
+  });
+
+  it('reads the change day of a drop', () => {
+    expect(
+      eventFactsOf({ rule: 'rank.investigate_drop', changedAt: '2026-07-10' })
+        .changedAt,
+    ).toBe('2026-07-10');
+  });
+
+  it.each([
+    ['a worded day', '10 July'],
+    ['a number', 20260710],
+  ])('reads no change day from %s', (_name, changedAt) => {
+    expect(eventFactsOf({ changedAt }).changedAt).toBeNull();
+  });
+
+  it('reads the version of a theme', () => {
+    expect(
+      eventFactsOf({ rule: 'reviews.investigate_theme', version: '3.1' })
+        .version,
+    ).toBe('3.1');
   });
 
   it.each([

@@ -2282,7 +2282,11 @@ describe('ActionsGenerator', () => {
 
       expect(withEvidence).toHaveLength(1);
       expect(withEvidence[0].where?.rule).toEqual({
-        in: ['competitor.investigate_overtake'],
+        in: [
+          'competitor.investigate_overtake',
+          'rank.investigate_drop',
+          'reviews.investigate_theme',
+        ],
       });
       expect(
         calls.some(
@@ -2292,6 +2296,117 @@ describe('ActionsGenerator', () => {
             args.select?.missedSince,
         ),
       ).toBe(true);
+    });
+  });
+  describe('an event that aged out', () => {
+    const run = async (
+      rule: ActionRule,
+      evidence: unknown,
+      overrides: Partial<Row> = {},
+      app: Partial<ActionContextApp> = {},
+    ) => {
+      useDetectors([{ rule, detect: () => [] }]);
+      const prisma = buildPrisma(
+        storedRow('fp', {
+          rule,
+          status: 'DONE',
+          closedAt: daysBeforeNow(20),
+          missedSince: MISSED_YESTERDAY,
+          ...overrides,
+        }),
+      );
+      prisma.evidenceRows.push({ fingerprint: 'fp', evidence });
+      const result = await generatorFor(
+        actionContext([contextApp(app)], { workspaceId: 'ws_default' }),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+      return { prisma, result };
+    };
+    const tracked = { competitors: [{ id: 'cmp_1', name: null }] };
+
+    it.each([
+      ['rank.investigate_drop', {}, {}],
+      [
+        'competitor.investigate_overtake',
+        { competitorAppId: 'cmp_1' },
+        tracked,
+      ],
+    ] as const)(
+      'confirms %s only while its change is inside the window',
+      async (rule, extra, app) => {
+        const aged = await run(
+          rule,
+          { ...extra, changedAt: '2026-07-16' },
+          {},
+          app,
+        );
+        const inside = await run(
+          rule,
+          { ...extra, changedAt: '2026-07-17' },
+          {},
+          app,
+        );
+
+        expect(aged.result.verified).toBe(0);
+        expect(aged.prisma.updated).toEqual([]);
+        expect(inside.result.verified).toBe(1);
+        expect(inside.prisma.updated[0].data).toEqual({
+          verifiedAt: NOW,
+          missedSince: null,
+        });
+      },
+    );
+
+    it('does not confirm a theme once the app moved to a newer version', async () => {
+      const rule = 'reviews.investigate_theme';
+      const moved = await run(
+        rule,
+        { version: '2.0' },
+        {},
+        { latestVersion: '2.1' },
+      );
+      const same = await run(
+        rule,
+        { version: '2.0' },
+        {},
+        { latestVersion: '2.0' },
+      );
+
+      expect(moved.result.verified).toBe(0);
+      expect(same.result.verified).toBe(1);
+    });
+
+    it('still resolves an open row whose event aged out', async () => {
+      const { result } = await run(
+        'rank.investigate_drop',
+        { changedAt: '2026-07-01' },
+        { status: 'OPEN', closedAt: null },
+      );
+
+      expect(result.resolved).toBe(1);
+    });
+
+    it('writes nothing for the aged out row, not even the first miss', async () => {
+      const evidence = { changedAt: '2026-07-01' };
+      const done = await run('rank.investigate_drop', evidence, {
+        missedSince: null,
+      });
+      const open = await run('rank.investigate_drop', evidence, {
+        status: 'OPEN',
+        closedAt: null,
+        missedSince: null,
+      });
+
+      expect(done.prisma.updated).toEqual([]);
+      expect(open.prisma.updated.map(({ data }) => data)).toEqual([
+        { missedSince: NOW },
+      ]);
+    });
+
+    it('leaves a row with unreadable evidence on the old path', async () => {
+      const { result } = await run('rank.investigate_drop', {});
+
+      expect(result.verified).toBe(1);
     });
   });
 });

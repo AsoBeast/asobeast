@@ -1,7 +1,9 @@
 import type { ActionRule } from '@asobeast/shared';
 import type { ActionContextApp } from './action-context';
 import {
+  cannotConfirm,
   cannotJudge,
+  eventAgedOut,
   KEYWORD_RULES,
   ScopedSubject,
   subjectRemoved,
@@ -134,7 +136,7 @@ describe('subjectRemoved', () => {
   it('reads an overtake action of a competitor no longer tracked as removed', () => {
     const overtake = subject('competitor.investigate_overtake', {
       keywordId: null,
-      facts: { competitorAppId: 'cmp_1' },
+      facts: { competitorAppId: 'cmp_1', changedAt: null, version: null },
     });
 
     expect(subjectRemoved(contextOf(), overtake)).toBe(true);
@@ -154,6 +156,86 @@ describe('subjectRemoved', () => {
       subjectRemoved(
         contextOf(),
         subject('keyword.defend', { appId: 'app_2' }),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('eventAgedOut', () => {
+  const NOW = new Date('2026-07-30T03:00:00.000Z');
+  const dated = (rule: ActionRule, changedAt: string) =>
+    subject(rule, {
+      keywordId: null,
+      facts: { competitorAppId: null, changedAt, version: null },
+    });
+  const themed = (version: string | null) =>
+    subject('reviews.investigate_theme', {
+      keywordId: null,
+      facts: { competitorAppId: null, changedAt: null, version },
+    });
+
+  it.each([
+    'rank.investigate_drop',
+    'competitor.investigate_overtake',
+  ] as const)('ages out %s once its change leaves the window', (rule) => {
+    expect(eventAgedOut(contextOf(), dated(rule, '2026-07-16'), NOW)).toBe(
+      true,
+    );
+    expect(eventAgedOut(contextOf(), dated(rule, '2026-07-17'), NOW)).toBe(
+      false,
+    );
+    expect(eventAgedOut(contextOf(), dated(rule, '2026-07-30'), NOW)).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ['an older version', '2.0', '2.1', true],
+    ['the same version', '2.0', '2.0', false],
+    ['an app without a version', '2.0', null, true],
+    ['a theme without a version', null, '2.1', false],
+  ])('reads a theme of %s', (_name, version, latestVersion, expected) => {
+    expect(
+      eventAgedOut(contextOf({ latestVersion }), themed(version), NOW),
+    ).toBe(expected);
+  });
+
+  it('never ages out another rule, a row without facts or an unloaded app', () => {
+    expect(
+      eventAgedOut(contextOf(), dated('keyword.defend', '2026-07-01'), NOW),
+    ).toBe(false);
+    expect(
+      eventAgedOut(
+        contextOf(),
+        subject('rank.investigate_drop', { keywordId: null }),
+        NOW,
+      ),
+    ).toBe(false);
+    expect(
+      eventAgedOut(
+        contextOf(),
+        { ...dated('rank.investigate_drop', '2026-07-01'), appId: 'app_2' },
+        NOW,
+      ),
+    ).toBe(false);
+  });
+
+  it('cannot confirm a removed subject or an aged out event', () => {
+    expect(cannotConfirm(contextOf(), subject('keyword.defend'), NOW)).toBe(
+      true,
+    );
+    expect(
+      cannotConfirm(
+        contextOf(),
+        dated('rank.investigate_drop', '2026-07-01'),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      cannotConfirm(
+        contextOf(),
+        dated('rank.investigate_drop', '2026-07-20'),
+        NOW,
       ),
     ).toBe(false);
   });
