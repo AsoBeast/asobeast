@@ -79,8 +79,8 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "improved",
-        title: "Draft coverage says when a subtitle was not read",
-        text: "When AsoBeast could not read your App Store subtitle, the draft on the metadata page now lists the keywords it might hold as Subtitle not read instead of calling them not covered, and a target keyword it might hold says the same.",
+        title: "Coverage says when a subtitle was not read",
+        text: "When AsoBeast could not read your App Store subtitle, the draft on the metadata page now lists the keywords it might hold as Subtitle not read instead of calling them not covered, a target keyword it might hold says the same, and the keyword coverage table marks the subtitle as not read instead of missing.",
       },
       {
         kind: "new",
