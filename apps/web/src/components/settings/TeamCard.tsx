@@ -45,7 +45,8 @@ import {
   siblingControl,
   useFocusAfterCommit,
 } from "@/lib/focus-handoff";
-import { formatDay, pluralize } from "@/lib/format";
+import { LocalTime } from "@/components/layout/LocalTime";
+import { pluralize } from "@/lib/format";
 import {
   invalidateWorkspaceTeamMutation,
   workspaceTeamOptions,
@@ -208,14 +209,16 @@ function Invitations({
               <TableCell className="whitespace-normal">
                 <span className="wrap-anywhere">{invite.email}</span>
                 <span className="block text-caption text-faint-foreground sm:hidden">
-                  {`Expires ${formatDay(invite.expiresAt)}`}
+                  <span>Expires </span>
+                  <LocalTime value={invite.expiresAt} form="date" />
                 </span>
               </TableCell>
               <TableCell className="text-muted-foreground capitalize">
                 <span>{invite.role}</span>
               </TableCell>
               <TableCell className={`${DATE_COLUMN} text-muted-foreground`}>
-                <span>{`Expires ${formatDay(invite.expiresAt)}`}</span>
+                <span>Expires </span>
+                <LocalTime value={invite.expiresAt} form="date" />
               </TableCell>
               {isOwner ? (
                 <TableCell>
@@ -349,7 +352,7 @@ export function TeamCard() {
                 <span>{member.role}</span>
               </TableCell>
               <TableCell className={DATE_COLUMN}>
-                <span>{formatDay(member.createdAt)}</span>
+                <LocalTime value={member.createdAt} form="date" />
               </TableCell>
               {isOwner ? (
                 <TableCell>

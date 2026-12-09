@@ -1,3 +1,5 @@
+"use client";
+
 import type { ApiTokenItem } from "@asobeast/shared";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -9,21 +11,23 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDay, formatNumber } from "@/lib/format";
+import { LocalTime } from "@/components/layout/LocalTime";
+import { formatMomentDate, formatNumber } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { RevokeTokenButton } from "./RevokeTokenButton";
 import { SCOPE_LABELS } from "./token-scopes";
 
 const WIDE_ONLY = "hidden sm:table-cell";
 
-function phoneLine(token: ApiTokenItem): string {
+export function phoneLine(token: ApiTokenItem, zone: string): string {
   const expiry =
     token.expiresAt === null
       ? "Never expires"
-      : `${token.expired ? "Expired" : "Expires"} ${formatDay(token.expiresAt)}`;
+      : `${token.expired ? "Expired" : "Expires"} ${formatMomentDate(token.expiresAt, zone)}`;
   const used = token.lastUsedAt
-    ? `last used ${formatDay(token.lastUsedAt)}`
+    ? `last used ${formatMomentDate(token.lastUsedAt, zone)}`
     : "never used";
-  return `${expiry} · ${used} · created ${formatDay(token.createdAt)}`;
+  return `${expiry} · ${used} · created ${formatMomentDate(token.createdAt, zone)}`;
 }
 
 function Expiry({ token }: { token: ApiTokenItem }) {
@@ -33,13 +37,13 @@ function Expiry({ token }: { token: ApiTokenItem }) {
   return token.expired ? (
     <Badge variant="destructive">Expired</Badge>
   ) : (
-    <span>{formatDay(token.expiresAt)}</span>
+    <LocalTime value={token.expiresAt} form="date" />
   );
 }
 
 function LastUsed({ token }: { token: ApiTokenItem }) {
   return token.lastUsedAt ? (
-    <span>{formatDay(token.lastUsedAt)}</span>
+    <LocalTime value={token.lastUsedAt} form="date" />
   ) : (
     <span className="text-muted-foreground">Never</span>
   );
@@ -52,6 +56,7 @@ function TokenRow({
   token: ApiTokenItem;
   busiest: number;
 }) {
+  const zone = useViewerZone();
   const share = busiest === 0 ? 0 : (token.usageCount / busiest) * 100;
 
   return (
@@ -65,7 +70,7 @@ function TokenRow({
           {`${token.prefix}…`}
         </span>
         <span className="block text-caption text-faint-foreground sm:hidden">
-          {phoneLine(token)}
+          {phoneLine(token, zone)}
         </span>
       </TableCell>
       <TableCell>
@@ -77,7 +82,8 @@ function TokenRow({
       <TableCell className={WIDE_ONLY}>
         <LastUsed token={token} />
         <span className="block text-caption text-faint-foreground">
-          {`created ${formatDay(token.createdAt)}`}
+          <span>created </span>
+          <LocalTime value={token.createdAt} form="date" />
         </span>
       </TableCell>
       <TableCell className="numeric text-right">

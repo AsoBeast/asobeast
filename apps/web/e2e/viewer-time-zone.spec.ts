@@ -13,6 +13,7 @@ import {
 } from "./alert-feed-fixtures.mts";
 import { madeByServer, trackClientElements } from "./client-created.mts";
 import { STORE_CONNECTION_COOKIE } from "./store-connections.mts";
+import { API_TOKENS_COOKIE } from "./settings-fixtures.mts";
 import { OFFERED_PLAN, openBilling, TRIALING_PLAN } from "./trial-plans.mts";
 import { fulfillJson, seedSession } from "./plan-helpers.mts";
 import { seedViewer } from "./viewer.mts";
@@ -112,6 +113,49 @@ test.describe("a viewer in Los Angeles", () => {
     await expect(
       page.getByText("Your trial runs until Jul 10, 2026", { exact: false }),
     ).toBeVisible();
+  });
+
+  test("a token's expiry and last use read the viewer's day", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, {
+      [VIEWER_ZONE_COOKIE]: LOS_ANGELES,
+      [API_TOKENS_COOKIE]: "many",
+    });
+    await page.goto("/integrations");
+
+    const rows = page
+      .getByRole("table", { name: "Personal API tokens for automation." })
+      .getByRole("row");
+    const agent = rows.filter({ hasText: "Desktop agent" });
+    await expect(agent.locator("time > [aria-hidden]").first()).toHaveText(
+      "Jan 11, 2027",
+    );
+    await expect(
+      agent.locator('time[datetime="2027-01-12T00:00:00.000Z"]'),
+    ).toHaveCount(1);
+    await expect(
+      rows.filter({ hasText: "asb_9f2c41" }).locator("time > [aria-hidden]"),
+    ).toContainText(["Oct 14, 2026"]);
+  });
+
+  test("a member's join day and an invite's expiry read the viewer's day", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: LOS_ANGELES });
+    await page.goto("/settings");
+
+    const team = page.locator("#team");
+    await expect(
+      team.locator('time[datetime="2026-07-01T00:00:00.000Z"] > [aria-hidden]'),
+    ).toHaveText("Jun 30, 2026");
+    await expect(
+      team
+        .locator('time[datetime="2026-08-20T00:00:00.000Z"] > [aria-hidden]')
+        .last(),
+    ).toHaveText("Aug 19, 2026");
   });
 
   test("the checkout welcome names the viewer's day of the first charge", async ({
