@@ -21,14 +21,29 @@ describe('TIME_ZONES', () => {
     'Asia/Kathmandu',
     'Asia/Kolkata',
     'Pacific/Kiritimati',
+    'Africa/Asmara',
+    'America/Argentina/Buenos_Aires',
+    'America/Atikokan',
+    'America/Indiana/Indianapolis',
+    'America/Kentucky/Louisville',
   ])('lists %s', (zone) => {
     expect(TIME_ZONES).toContain(zone);
   });
 
-  it.each(['Asia/Calcutta', 'Asia/Katmandu', 'Europe/Kiev'])(
-    'lists the current spelling in place of %s',
-    (zone) => {
-      expect(TIME_ZONES).not.toContain(zone);
-    },
-  );
+  it.each([
+    'Africa/Asmera',
+    'America/Buenos_Aires',
+    'America/Catamarca',
+    'America/Coral_Harbour',
+    'America/Cordoba',
+    'America/Indianapolis',
+    'America/Jujuy',
+    'America/Louisville',
+    'America/Mendoza',
+    'Asia/Calcutta',
+    'Asia/Katmandu',
+    'Europe/Kiev',
+  ])('lists the current spelling in place of %s', (zone) => {
+    expect(TIME_ZONES).not.toContain(zone);
+  });
 });
