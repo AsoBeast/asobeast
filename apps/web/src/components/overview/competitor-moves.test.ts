@@ -119,7 +119,10 @@ describe("moveLine", () => {
       "Rival Focus gained 160 ratings in a day, about 8 times its usual 20",
     );
     expect(sentence(spike(1450, 4.6))).toBe(
-      "Rival Focus gained 1,450 ratings in a day, about 315 times its usual 5",
+      "Rival Focus gained 1,450 ratings in a day, about 290 times its usual 5",
+    );
+    expect(sentence(spike(20, 0.5))).toBe(
+      "Rival Focus gained 20 ratings in a day, about 20 times its usual 1",
     );
     expect(moveLine(spike(160, 20), "app-1")?.kindLabel).toBe("Rating jump");
   });

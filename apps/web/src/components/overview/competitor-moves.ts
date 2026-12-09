@@ -49,7 +49,7 @@ function ratingLead(added: number, usual: number): string {
   const gained = ` gained ${formatNumber(added)} ratings in a day`;
   const typical = Math.round(usual);
   if (typical < 1) return `${gained}, where it usually gains none`;
-  const ratio = formatNumber(Math.round(added / usual));
+  const ratio = formatNumber(Math.round(added / typical));
   return `${gained}, about ${ratio} times its usual ${formatNumber(typical)}`;
 }
 
