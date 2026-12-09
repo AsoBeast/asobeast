@@ -31,13 +31,24 @@ export async function seedTimePreference(
   ]);
 }
 
+const textOrNull = (value: unknown) =>
+  typeof value === "string" ? value : null;
+
+function decodedCookie(cookie: string): unknown {
+  try {
+    return JSON.parse(Buffer.from(cookie, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+
 export function storedTimeOf(cookie: string | undefined): StoredTime {
-  if (!cookie) return NOTHING_STORED;
+  const decoded = cookie ? decodedCookie(cookie) : null;
+  if (typeof decoded !== "object" || decoded === null) return NOTHING_STORED;
+  const { timeZone, clockFormat } = decoded as Record<string, unknown>;
   return {
-    ...NOTHING_STORED,
-    ...(JSON.parse(
-      Buffer.from(cookie, "base64url").toString("utf8"),
-    ) as StoredTime),
+    timeZone: textOrNull(timeZone),
+    clockFormat: textOrNull(clockFormat) as StoredTime["clockFormat"],
   };
 }
 
@@ -51,7 +62,7 @@ function refusalOf(body: unknown): string | null {
   if (
     timeZone !== undefined &&
     timeZone !== null &&
-    !isValidTimeZone(timeZone)
+    (typeof timeZone !== "string" || !isValidTimeZone(timeZone))
   ) {
     return "timeZone is UTC or an IANA time zone such as Europe/Warsaw";
   }
