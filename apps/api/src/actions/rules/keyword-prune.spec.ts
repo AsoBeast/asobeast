@@ -18,6 +18,7 @@ import {
   PRUNE_MAX_RELEVANCE,
   PRUNE_MAX_VOLUME,
   PRUNE_MIN_OBSERVED_DAYS,
+  PRUNE_RECENT_CHECKS,
   PRUNE_UTILIZATION_FLOOR,
 } from './keyword-prune';
 import {
@@ -48,6 +49,15 @@ const days = (count: number, rankedCount = 0): ActionRankingDay[] =>
     date: `2026-07-${String(index + 1).padStart(2, '0')}`,
     position: index < rankedCount ? 12 : null,
   }));
+
+const rankedAt = (
+  count: number,
+  fromEnd: number,
+  position: number,
+): ActionRankingDay[] =>
+  days(count).map((day, index) =>
+    index === count - 1 - fromEnd ? { ...day, position } : day,
+  );
 
 const app = (overrides: Partial<ActionContextApp> = {}): ActionContextApp =>
   contextApp({
@@ -110,6 +120,34 @@ describe('keyword.prune', () => {
           utilization,
         ),
       ).length > 0;
+
+    it('leaves out a keyword that ranks on its latest check', () => {
+      expect(fires({}, rankedAt(PRUNE_MIN_OBSERVED_DAYS + 5, 0, 3))).toBe(
+        false,
+      );
+    });
+
+    it(`leaves out a keyword that ranked in any of its last ${PRUNE_RECENT_CHECKS} checks`, () => {
+      expect(
+        fires(
+          {},
+          rankedAt(PRUNE_MIN_OBSERVED_DAYS + 5, PRUNE_RECENT_CHECKS - 1, 3),
+        ),
+      ).toBe(false);
+    });
+
+    it('fires once the keyword missed its last checks', () => {
+      expect(
+        fires(
+          {},
+          rankedAt(PRUNE_MIN_OBSERVED_DAYS + 5, PRUNE_RECENT_CHECKS, 3),
+        ),
+      ).toBe(true);
+    });
+
+    it('still fires when only an old check ranked', () => {
+      expect(fires({}, days(PRUNE_MIN_OBSERVED_DAYS + 5, 1))).toBe(true);
+    });
 
     it('needs at least the minimum observed days', () => {
       expect(fires({}, days(PRUNE_MIN_OBSERVED_DAYS))).toBe(true);
