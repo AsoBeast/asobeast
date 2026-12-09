@@ -122,6 +122,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "Times in your own time zone",
         text: "Times across the app, such as when the next run starts, when a store last synced and when an alert happened, now read in your own time zone with the difference from UTC beside them, and dates follow your time zone too: when your trial ends or your plan renews, when a token expires, when a review was written and when an app was last updated. Hover any time to see it in UTC. The alerts page groups alerts by your own day. Chart days, check days and change days stay in UTC, as the daily run counts them, and say so where they sit beside a local time.",
       },
+      {
+        kind: "new",
+        title: "Choose your time zone and clock",
+        text: "Settings has a new Time zone and clock section. Keep the time zone of your browser, read every time in UTC so your whole team sees the same clock, or pick any time zone you think in. Choose a 12 or 24 hour clock too: if your browser uses a 24 hour clock, times now read that way on their own. Your choice is saved with your account and follows you to every browser. Days, emails and exports stay in UTC.",
+      },
     ],
   },
   {
