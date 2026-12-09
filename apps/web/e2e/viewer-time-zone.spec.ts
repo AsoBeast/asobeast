@@ -6,6 +6,11 @@ import { seedCookies } from "./routes.mts";
 import { collectPageErrors } from "./page-errors.mts";
 import { utcDaysAgo } from "./fixtures.mts";
 import { SETUP_SESSION_COOKIE } from "./setup-session.mts";
+import {
+  ALERT_EVENTS_COOKIE,
+  ALERT_EVENTS_ZONES,
+} from "./alert-feed-fixtures.mts";
+import { madeByServer, trackClientElements } from "./client-created.mts";
 import { formatDayMonth } from "../src/lib/format";
 import { VIEWER_ZONE_COOKIE } from "../src/lib/viewer-zone";
 
@@ -34,6 +39,23 @@ const rankingChartDays = async (page: Page): Promise<string[]> => {
   await expect(chart).toContainText("Today");
   return (await chart.textContent())?.match(/[A-Z][a-z]{2} \d{1,2}/g) ?? [];
 };
+
+const feedRows = (page: Page) =>
+  page.getByRole("main").getByRole("region").getByRole("listitem");
+
+const feedRow = (page: Page, keyword: string) =>
+  feedRows(page).filter({ hasText: `"${keyword}"` });
+
+const dayHeadings = (page: Page) =>
+  page.getByRole("main").getByRole("heading", { level: 2 });
+
+const alertsCard = (page: Page) =>
+  page
+    .getByRole("heading", { name: "Alerts", level: 2 })
+    .locator("xpath=ancestor::*[@data-slot='card'][1]");
+
+const alertsHeading = (page: Page) =>
+  page.getByRole("main").getByRole("heading", { level: 1, name: "Alerts" });
 
 const zoneCookie = async (context: BrowserContext) =>
   (await context.cookies()).find(({ name }) => name === VIEWER_ZONE_COOKIE)
@@ -155,5 +177,106 @@ test.describe("a viewer in Los Angeles", () => {
 
     expect(localDays).not.toEqual([]);
     expect(localDays).toEqual(utcDays);
+  });
+
+  test("the alert feed groups by the viewer's day", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, {
+      [VIEWER_ZONE_COOKIE]: LOS_ANGELES,
+      [ALERT_EVENTS_COOKIE]: ALERT_EVENTS_ZONES,
+    });
+    await page.goto("/alerts");
+
+    await expect(dayHeadings(page)).toHaveText([
+      "Today · 1",
+      "Jul 4, 2026 · 1",
+      "Jul 3, 2026 · 1",
+    ]);
+    const evening = feedRow(page, "zone evening").locator("time");
+    await expect(evening.locator("[aria-hidden]")).toHaveText("9:00 PM");
+    await expect(evening).toHaveAttribute(
+      "title",
+      "Jul 3, 2026, 9:00 PM UTC-7",
+    );
+    await expect(
+      feedRow(page, "zone morning").locator("time > [aria-hidden]"),
+    ).toHaveText("3:00 AM");
+  });
+
+  test("the dashboard alerts card labels rows by the viewer's day", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, {
+      [VIEWER_ZONE_COOKIE]: LOS_ANGELES,
+      [ALERT_EVENTS_COOKIE]: ALERT_EVENTS_ZONES,
+    });
+    await page.goto("/");
+
+    const rows = alertsCard(page).getByRole("listitem");
+    await expect(rows.filter({ hasText: '"zone now"' })).toContainText("Today");
+    await expect(rows.filter({ hasText: '"zone morning"' })).toContainText(
+      "Jul 4",
+    );
+    await expect(rows.filter({ hasText: '"zone evening"' })).toContainText(
+      "Jul 3",
+    );
+  });
+
+  test("a segment that streams after the shell keeps its server markup", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, {
+      [VIEWER_ZONE_COOKIE]: LOS_ANGELES,
+      [ALERT_EVENTS_COOKIE]: "slow",
+    });
+    await trackClientElements(page);
+    const errors = collectPageErrors(page);
+    await page.goto("/alerts");
+    await expect(feedRows(page).first()).toBeVisible();
+
+    expect(await madeByServer(alertsHeading(page))).toBe(true);
+    expect(await madeByServer(feedRows(page).first().locator("time"))).toBe(
+      true,
+    );
+    expect(errors).toEqual([]);
+
+    await page.goto("/");
+    const cardRow = alertsCard(page).getByRole("listitem").first();
+    await expect(cardRow).toBeVisible();
+    expect(await madeByServer(cardRow)).toBe(false);
+  });
+
+  test("a streamed segment hydrates when the zone changes after it", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, { [ALERT_EVENTS_COOKIE]: "slow" });
+    await trackClientElements(page);
+    const errors = collectPageErrors(page);
+    await page.goto("/alerts");
+    await expect(feedRows(page).first()).toBeVisible();
+
+    expect(await madeByServer(alertsHeading(page))).toBe(true);
+    await expect(feedRows(page).first().locator("time")).toHaveAttribute(
+      "title",
+      / UTC-[78]$/,
+    );
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("a viewer in UTC", () => {
+  test("keeps the evening alert on its UTC day", async ({ page, context }) => {
+    await seedCookies(context, { [ALERT_EVENTS_COOKIE]: ALERT_EVENTS_ZONES });
+    await page.goto("/alerts");
+
+    await expect(dayHeadings(page)).toHaveText([
+      "Today · 1",
+      "Jul 4, 2026 · 2",
+    ]);
   });
 });

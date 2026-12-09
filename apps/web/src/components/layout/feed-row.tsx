@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { formatDayMonth } from "@/lib/format";
+import { formatDayMonth, momentDay } from "@/lib/format";
 import { dayBefore } from "@/lib/utc-day";
 
 export const FEED_ROW =
@@ -14,6 +14,14 @@ export function feedDayLabel(day: string, today: string): string {
   if (day === today) return "Today";
   if (day === dayBefore(today, 1)) return "Yesterday";
   return formatDayMonth(day);
+}
+
+export function momentDayLabel(
+  occurredAt: string,
+  now: number,
+  zone: string,
+): string {
+  return feedDayLabel(momentDay(occurredAt, zone), momentDay(now, zone));
 }
 
 export function FeedDay({ children }: { children: ReactNode }) {
