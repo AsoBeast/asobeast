@@ -131,6 +131,27 @@ describe('wordsSplit', () => {
     expect(wordsSplit('geoguess świata', english, [polish])).toBe(false);
   });
 
+  it('never reads a plural from another localization as present', () => {
+    const spanish = {
+      localization: 'es-MX',
+      surfaces: [{ field: 'title' as const, value: 'Puzzle Games' }],
+    };
+    expect(
+      wordsSplit(
+        'puzzle game',
+        [{ field: 'title' as const, value: 'Brain Puzzle' }],
+        [{ ...spanish, surfaces: [{ field: 'title', value: 'Games' }] }],
+      ),
+    ).toBe(false);
+    expect(
+      wordsSplit(
+        'puzzle game',
+        [{ field: 'title' as const, value: 'Brain Puzzle' }],
+        [spanish],
+      ),
+    ).toBe(true);
+  });
+
   it('never calls a keyword without words split', () => {
     expect(wordsSplit('', surfaces, [])).toBe(false);
     expect(wordsSplit(' · ', surfaces, [])).toBe(false);

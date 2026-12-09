@@ -20,12 +20,16 @@ describe('freeWordsOf', () => {
     expect([...freeWordsOf(keyword)].sort()).toEqual([...free].sort());
   });
 
-  it.each(['vitamin d', 'c programming', 'video download', 'best notes'])(
-    'keeps every word of "%s"',
-    (keyword) => {
-      expect(freeWordsOf(keyword).size).toBe(0);
-    },
-  );
+  it.each([
+    'vitamin d',
+    'c programming',
+    'video download',
+    'best notes',
+    'new york',
+    'get fit',
+  ])('keeps every word of "%s"', (keyword) => {
+    expect(freeWordsOf(keyword).size).toBe(0);
+  });
 
   it('shares the generic words of the lint', () => {
     expect([...GENERIC_WORDS].sort()).toEqual(['app', 'apps', 'free']);
