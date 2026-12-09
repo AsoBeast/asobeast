@@ -1,5 +1,10 @@
 import { Prisma } from '@prisma/client';
-import { ActionRule, contentWordsOf, tokenize } from '@asobeast/shared';
+import {
+  ActionRule,
+  contentWordsOf,
+  tokenize,
+  wordsToAdd,
+} from '@asobeast/shared';
 import { listingIn, NEWEST_FIRST } from '../apps/listing';
 import { KeywordApp } from './keywords.support';
 
@@ -78,9 +83,12 @@ async function listedKeywordIds(
   );
   return dropped
     .filter(({ text, country }) => {
-      const content = contentWordsOf(text);
       const present = words.get(country);
-      return content.length > 0 && content.every((word) => present?.has(word));
+      return (
+        present !== undefined &&
+        contentWordsOf(text).length > 0 &&
+        wordsToAdd(text, present).length === 0
+      );
     })
     .map((keyword) => keyword.keywordId);
 }

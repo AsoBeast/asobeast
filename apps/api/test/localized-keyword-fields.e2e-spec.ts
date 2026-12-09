@@ -184,7 +184,7 @@ describe('Localized keyword fields (e2e)', () => {
       select: { active: true, source: true },
     });
 
-  const dropTracker = async (appId: string) => {
+  const trackFieldPhrases = async (appId: string) => {
     await save(appId, 'en-US', {
       text: 'habit tracker,journal',
       trackIn: ['us'],
@@ -318,7 +318,7 @@ describe('Localized keyword fields (e2e)', () => {
 
     it('E-SAV-04b keeps a dropped phrase its open push action moved out of the field', async () => {
       const appId = await seedApp();
-      await dropTracker(appId);
+      await trackFieldPhrases(appId);
       await openAction(appId, 'us', 'habit tracker');
 
       await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(200);
@@ -330,32 +330,42 @@ describe('Localized keyword fields (e2e)', () => {
       });
     });
 
-    it('E-SAV-04c keeps a dropped phrase whose push action is done and not yet verified', async () => {
-      const appId = await seedApp();
-      await dropTracker(appId);
-      await openAction(appId, 'us', 'habit tracker', { status: 'DONE' });
+    it.each(['DONE', 'SNOOZED'] as const)(
+      'E-SAV-04c keeps a dropped phrase whose push action is %s and not yet verified',
+      async (status) => {
+        const appId = await seedApp();
+        await trackFieldPhrases(appId);
+        await openAction(appId, 'us', 'habit tracker', { status });
 
-      await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(200);
+        await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(
+          200,
+        );
 
-      expect(await trackedRow(appId, 'us', 'habit tracker')).toEqual({
-        active: true,
-        source: 'MANUAL',
-      });
-    });
+        expect(await trackedRow(appId, 'us', 'habit tracker')).toEqual({
+          active: true,
+          source: 'MANUAL',
+        });
+      },
+    );
 
-    it('E-SAV-04d keeps a dropped phrase the live subtitle already holds', async () => {
-      const appId = await seedApp();
-      await dropTracker(appId);
-      await openAction(appId, 'us', 'habit tracker', { status: 'RESOLVED' });
-      await listed(appId, 'Habit tracker and journal');
+    it.each(['Habit tracker and journal', 'Habits and trackers, daily'])(
+      'E-SAV-04d keeps a dropped phrase the live subtitle "%s" already holds',
+      async (subtitle) => {
+        const appId = await seedApp();
+        await trackFieldPhrases(appId);
+        await openAction(appId, 'us', 'habit tracker', { status: 'RESOLVED' });
+        await listed(appId, subtitle);
 
-      await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(200);
+        await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(
+          200,
+        );
 
-      expect(await trackedRow(appId, 'us', 'habit tracker')).toEqual({
-        active: true,
-        source: 'MANUAL',
-      });
-    });
+        expect(await trackedRow(appId, 'us', 'habit tracker')).toEqual({
+          active: true,
+          source: 'MANUAL',
+        });
+      },
+    );
 
     it('E-SAV-04e keeps a moved phrase when its localization is removed', async () => {
       const appId = await seedApp();
@@ -391,7 +401,7 @@ describe('Localized keyword fields (e2e)', () => {
       'E-SAV-04f pauses a dropped phrase that only %s names',
       async (_name, options) => {
         const appId = await seedApp();
-        await dropTracker(appId);
+        await trackFieldPhrases(appId);
         await openAction(appId, 'us', 'habit tracker', options);
 
         await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(
@@ -407,7 +417,7 @@ describe('Localized keyword fields (e2e)', () => {
 
     it('E-SAV-04g pauses a dropped phrase the subtitle holds only in part', async () => {
       const appId = await seedApp();
-      await dropTracker(appId);
+      await trackFieldPhrases(appId);
       await listed(appId, 'Habit builder');
 
       await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(200);
@@ -420,7 +430,7 @@ describe('Localized keyword fields (e2e)', () => {
 
     it('E-SAV-04h pauses a dropped phrase whose push action is for another market', async () => {
       const appId = await seedApp();
-      await dropTracker(appId);
+      await trackFieldPhrases(appId);
       await openAction(appId, 'mx', 'habit tracker', { keywordCountry: 'us' });
 
       await save(appId, 'en-US', { text: 'journal', trackIn: [] }).expect(200);
