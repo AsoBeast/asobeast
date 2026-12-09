@@ -10,6 +10,7 @@ import {
   MetadataFieldAudit,
   normalizeText,
   PlacementBlock,
+  PlacementRemoval,
   STORE_FIELD_LIMITS,
   tokenize,
   TrackedKeywordItem,
@@ -22,6 +23,7 @@ import {
   withDraft,
 } from './draft-coverage';
 import { judgeKeywordCoverage } from './keyword-coverage-judge';
+import { keywordFieldRemoval, withoutWords } from './keyword-field-move';
 import {
   auditedTexts,
   BuiltListingAudit,
@@ -153,12 +155,11 @@ const writtenIssues = (
 function blocksOf(
   inputs: PlacementInputs,
   field: MetadataField,
-  witness: string,
+  draft: ListingDraftTexts,
   words: string,
 ): PlacementBlock[] {
   const { audit, built, keyword } = inputs;
   const target = draftTargetIn(audit.app, audit.market, audit.localization);
-  const draft: ListingDraftTexts = { [field]: witness };
   const sources = withDraft(audit.sources, audit.app, target, draft);
   const view =
     draftedListing(audit.app, sources, target, audit.market) ?? audit.view;
@@ -185,17 +186,33 @@ function blocksOf(
   return [...new Set([...added, ...(covered ? [] : ['not-covered'])])].sort();
 }
 
-const blockedPlacement = (
-  field: MetadataField,
+const keywordFieldMove = (
+  { audit, built, purpose }: PlacementInputs,
   words: string,
-  needs: number,
-  free: number,
+): PlacementRemoval | null =>
+  audit.app.store === Store.APP_STORE && purpose === 'strengthen'
+    ? keywordFieldRemoval(fieldValue(built.fields, 'keywordField'), words)
+    : null;
+
+const keywordFieldAfter = (
+  { built }: PlacementInputs,
+  removes: PlacementRemoval,
+): string =>
+  withoutWords(
+    fieldValue(built.fields, 'keywordField'),
+    removes.words.split(LIST_SEPARATOR),
+  );
+
+type PlacementMeasure = Pick<
+  KeywordPlacement,
+  'field' | 'words' | 'needs' | 'free'
+>;
+
+const blockedPlacement = (
+  measure: PlacementMeasure,
   block: PlacementBlock,
 ): KeywordPlacement => ({
-  field,
-  words,
-  needs,
-  free,
+  ...measure,
   room: false,
   after: null,
   blockedBy: [block],
@@ -213,22 +230,22 @@ function placementIn(
     current.length === 0 ? words : `${separatorOf(field)}${words}`;
   const needs = countChars(addition);
   const free = freeChars(limit, countChars(current));
-  if (missing === null) {
-    return blockedPlacement(field, words, needs, free, ONLY_FREE_WORDS);
-  }
-  if (countChars(words) > limit) {
-    return blockedPlacement(field, words, needs, free, 'too-long');
-  }
+  const measure = { field, words, needs, free };
+  if (missing === null) return blockedPlacement(measure, ONLY_FREE_WORDS);
+  if (countChars(words) > limit) return blockedPlacement(measure, 'too-long');
   const room = needs <= free;
   const witness = room ? `${current}${addition}` : words;
+  const removes = keywordFieldMove(inputs, words);
+  const draft: ListingDraftTexts = {
+    [field]: witness,
+    ...(removes ? { keywordField: keywordFieldAfter(inputs, removes) } : {}),
+  };
   return {
-    field,
-    words,
-    needs,
-    free,
+    ...measure,
     room,
     after: room ? witness : null,
-    blockedBy: blocksOf(inputs, field, witness, words),
+    blockedBy: blocksOf(inputs, field, draft, words),
+    ...(removes ? { removes } : {}),
   };
 }
 

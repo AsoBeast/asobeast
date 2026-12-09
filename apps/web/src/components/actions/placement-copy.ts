@@ -5,6 +5,7 @@ import {
   type KeywordHoldRule,
   type MetadataField,
   type PlacementBlock,
+  type PlacementRemoval,
 } from "@asobeast/shared";
 import { formatList, pluralize } from "@/lib/format";
 import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
@@ -69,6 +70,14 @@ export function placementStep(
     .map((placement) => `the ${FIELD_NAME[placement.field]}`)
     .join(", or to ");
   return `Add ${quoted(words.join(" "))} to ${fields}${alreadyListed(keyword, words)}`;
+}
+
+export function removalStep(
+  removes: PlacementRemoval,
+  field: MetadataField,
+): string {
+  const words = removes.words.split(",").map(quoted);
+  return `Then take ${formatList(words)} out of the ${FIELD_NAME[removes.field]}, so it does not repeat the ${FIELD_NAME[field]}`;
 }
 
 function freeClause(free: number): string {

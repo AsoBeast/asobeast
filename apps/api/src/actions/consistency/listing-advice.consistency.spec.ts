@@ -266,6 +266,43 @@ const G13: ListingCase = {
   keywords: [{ text: 'loan app' }],
 };
 
+const pushCase = (
+  title: string,
+  subtitle: string,
+  keywordField: string,
+  keywords: ListingCase['keywords'],
+): ListingCase => ({
+  store: Store.APP_STORE,
+  country: 'us',
+  appName: title.split(':')[0],
+  title,
+  subtitle,
+  keywordField,
+  description: 'Plan your days and keep your notes in one place.',
+  keywords,
+});
+
+const G14 = pushCase(
+  'Notably: Notes, Tasks, AI',
+  'Write and plan',
+  'habit,tracker,journal',
+  [{ text: 'habit tracker', position: 14, daysInBand: 7 }],
+);
+
+const G15 = pushCase('Coins', 'Simple money', 'budget,planner,savings', [
+  { text: 'budget planner', position: 14, daysInBand: 7 },
+]);
+
+const G16 = pushCase(
+  'Notably: Notes, Tasks, AI',
+  'Write, plan and organize',
+  'habit,tracker,journal',
+  [
+    { text: 'habit tracker', position: 14, daysInBand: 7 },
+    { text: 'journal', position: 12, daysInBand: 7 },
+  ],
+);
+
 const placedWords = (listing: ListingCase, keyword: string) =>
   evidenceOf(
     detectedFor(listing, 'keyword.add_uncovered', keyword),
@@ -424,6 +461,38 @@ describe('listing advice the next run keeps', () => {
       [],
     );
     expect(placedWords(G13, 'loan app')).toEqual([['keywordField', 'loan']]);
+  });
+
+  test.each([
+    ['G14', G14, 'habit tracker', 'habit,tracker', 'subtitle'],
+    ['G15', G15, 'budget planner', 'budget,planner', 'title'],
+  ])(
+    '%s: an App Store push moves the words from the keyword field to a strong field',
+    (_name, listing, keyword, moved, field) => {
+      expect(adviceFailures(listing, 'keyword.push_to_top10', keyword)).toEqual(
+        [],
+      );
+      expect(
+        evidenceOf(detectedFor(listing, 'keyword.push_to_top10', keyword))
+          .placements?.[0],
+      ).toMatchObject({
+        field,
+        words: keyword,
+        room: true,
+        removes: { field: 'keywordField', words: moved },
+      });
+    },
+  );
+
+  test('G16: no push is held for repeating the words it moves', () => {
+    for (const keyword of ['habit tracker', 'journal']) {
+      const action = detectedFor(G16, 'keyword.push_to_top10', keyword);
+      expect(
+        (evidenceOf(action).blockedBy ?? []).filter((block) =>
+          block.startsWith('repeats-'),
+        ),
+      ).toEqual([]);
+    }
   });
 
   test('G8: a Google Play policy term phrase is held from the strong fields instead of pushed into them', () => {

@@ -491,6 +491,37 @@ describe('subtitleChecks', () => {
     ).toBe('Add \u201ceditor\u201d to your subtitle');
   });
 
+  it('subtitle advice says which words to take out of the keyword field', () => {
+    const checks = subtitleChecks(
+      appStoreContext({
+        title: 'Notably',
+        subtitle: 'Write and plan',
+        keywords: [keyword('habit tracker', 'primary', 80)],
+        placements: new Map([
+          [
+            'habit tracker',
+            [
+              {
+                ...placed('subtitle', 'habit tracker'),
+                removes: { field: 'keywordField', words: 'habit,tracker' },
+              },
+            ],
+          ],
+        ]),
+      }),
+    );
+
+    const advice = checks.find(
+      (item) => item.id === 'subtitle-keyword',
+    )?.advice;
+    expect(advice?.title).toBe(
+      'Add \u201chabit tracker\u201d to your subtitle',
+    );
+    expect(advice?.fix).toMatch(
+      /Take \u201chabit\u201d and \u201ctracker\u201d out of your keyword field so it does not repeat the subtitle\.$/,
+    );
+  });
+
   it('subtitle advice skips a keyword the subtitle cannot take', () => {
     const checks = subtitleChecks(
       appStoreContext({

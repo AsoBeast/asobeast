@@ -338,6 +338,60 @@ describe('keywordPlacements to strengthen a weak keyword', () => {
     expect(inField(placements, 'subtitle').words).toBe('editor');
   });
 
+  it('strengthen: App Store moves the words out of the keyword field', () => {
+    const placements = placementsOf(
+      Store.APP_STORE,
+      texts({ title: 'Notably: Notes, Tasks, AI', subtitle: 'Write and plan' }),
+      tracked('habit tracker'),
+      { keywordField: ['habit', 'tracker', 'journal'], purpose: 'strengthen' },
+    );
+
+    expect(inField(placements, 'subtitle')).toMatchObject({
+      words: 'habit tracker',
+      room: true,
+      blockedBy: [],
+      removes: { field: 'keywordField', words: 'habit,tracker' },
+    });
+  });
+
+  it('strengthen: a move the keyword field does not hold removes nothing', () => {
+    const placements = placementsOf(
+      Store.APP_STORE,
+      texts({ title: 'Notably', subtitle: 'Write and plan' }),
+      tracked('habit tracker'),
+      {
+        keywordField: ['habit tracker diary', 'journal'],
+        purpose: 'strengthen',
+      },
+    );
+
+    expect(inField(placements, 'subtitle')).toHaveProperty('removes', {
+      field: 'keywordField',
+      words: 'habit,tracker',
+    });
+    expect(
+      placementsOf(
+        Store.APP_STORE,
+        texts({ title: 'Notably', subtitle: 'Write and plan' }),
+        tracked('photo editor'),
+        { keywordField: ['journal'], purpose: 'strengthen' },
+      ).every((placement) => !('removes' in placement)),
+    ).toBe(true);
+  });
+
+  it('cover: a placement never removes words', () => {
+    const placements = placementsOf(
+      Store.APP_STORE,
+      texts({ title: 'Notably' }),
+      tracked('habit tracker'),
+      { keywordField: ['habit', 'journal'] },
+    );
+
+    expect(placements.every((placement) => !('removes' in placement))).toBe(
+      true,
+    );
+  });
+
   it('strengthen: Play policy terms leave no strong field', () => {
     const placements = placementsOf(
       Store.GOOGLE_PLAY,

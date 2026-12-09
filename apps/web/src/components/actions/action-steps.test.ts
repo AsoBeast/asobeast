@@ -218,6 +218,37 @@ describe("actionSteps", () => {
       );
     });
 
+    it("takes the moved words out of the keyword field", () => {
+      const pushed = (placement: ActionPlacement): ActionItem => ({
+        ...push,
+        scope: { ...push.scope, keywordText: "habit tracker" },
+        evidence: { ...pushEvidence, placements: [placement] },
+      });
+      const subtitle = {
+        field: "subtitle" as const,
+        words: "habit tracker",
+        ...room,
+      };
+
+      expect(
+        actionSteps(
+          pushed({
+            ...subtitle,
+            removes: { field: "keywordField", words: "habit,tracker" },
+          }),
+        ).slice(0, 2),
+      ).toEqual([
+        'Add "habit tracker" to the subtitle',
+        'Then take "habit" and "tracker" out of the keyword field, so it does not repeat the subtitle',
+      ]);
+      expect(actionSteps(pushed(subtitle))).toEqual([
+        'Add "habit tracker" to the subtitle',
+        "Keep the words together and in this order",
+        "Ship it with your next release",
+        actionSteps(push).at(-1),
+      ]);
+    });
+
     it("moves a keyword near the top 10 into the field the action chose", () => {
       expect(
         actionSteps({

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addsEveryWord,
   blockedStep,
+  removalStep,
   FIELD_NAME,
   heldStep,
   placementStep,
@@ -206,6 +207,27 @@ describe("heldStep", () => {
   it("waits for an unexplained drop to be explained", () => {
     expect(heldStep("free vpn", "rank.investigate_unexplained_drop")).toBe(
       'Wait until the drop in "free vpn" is explained before changing your listing',
+    );
+  });
+});
+
+describe("removalStep", () => {
+  it("names the words to take out of the keyword field", () => {
+    expect(
+      removalStep(
+        { field: "keywordField", words: "habit,tracker" },
+        "subtitle",
+      ),
+    ).toBe(
+      'Then take "habit" and "tracker" out of the keyword field, so it does not repeat the subtitle',
+    );
+  });
+
+  it("names one word alone", () => {
+    expect(
+      removalStep({ field: "keywordField", words: "budget" }, "title"),
+    ).toBe(
+      'Then take "budget" out of the keyword field, so it does not repeat the title',
     );
   });
 });
