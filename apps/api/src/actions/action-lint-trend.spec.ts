@@ -101,6 +101,17 @@ describe('lintErrorCount', () => {
     ).toBe(2);
   });
 
+  it('counts no claim in a google play title its developer spells', () => {
+    expect(
+      lintErrorCount('GOOGLE_PLAY', 'title', snapshot({ title: 'Free Fire' }), [
+        'Garena',
+        'com',
+        'dts',
+        'freefireth',
+      ]),
+    ).toBe(0);
+  });
+
   it('reads a google play short description from the summary', () => {
     expect(
       lintErrorCount(
