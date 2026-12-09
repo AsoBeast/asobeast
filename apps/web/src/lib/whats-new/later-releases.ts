@@ -110,7 +110,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "improved",
         title: "Times in your own time zone",
-        text: "Times across the app, such as when the next run starts, when a store last synced and when an alert happened, now read in your own time zone with the difference from UTC beside them. The alerts page groups alerts by your own day, and the dashboard labels each alert with it. Chart days, check days and change days stay in UTC, as the daily run counts them.",
+        text: "Times across the app, such as when the next run starts, when a store last synced and when an alert happened, now read in your own time zone with the difference from UTC beside them, and dates follow your time zone too: when your trial ends or your plan renews, when a token expires, when a review was written and when an app was last updated. Hover any time to see it in UTC. The alerts page groups alerts by your own day. Chart days, check days and change days stay in UTC, as the daily run counts them, and say so where they sit beside a local time.",
       },
     ],
   },
