@@ -19,7 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import {
   formatCountry,
   formatMoment,
-  formatDayMonth,
+  formatMomentDayMonth,
   formatNumber,
   pluralize,
   storeLabel,
@@ -78,7 +78,7 @@ function LogRow({
   const zone = useViewerZone();
   const done = item.status === "DONE";
   const storefront = storefrontCode(item.store, item.country);
-  const day = formatDayMonth(item.completedAt ?? item.requestedAt);
+  const day = formatMomentDayMonth(item.completedAt ?? item.requestedAt, zone);
   return (
     <li
       className={cn(
