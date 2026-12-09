@@ -90,8 +90,18 @@ export function parseDryRunCommand(
 const isDraftKey = (key: string): key is keyof ListingDraftTexts =>
   (DRAFT_KEYS as readonly string[]).includes(key);
 
+function draftJson(json: string): unknown {
+  try {
+    return JSON.parse(json);
+  } catch (error) {
+    throw new DryRunUsageError(
+      `the draft file is not JSON: ${(error as SyntaxError).message}`,
+    );
+  }
+}
+
 export function parseDraftFile(json: string): ListingDraftTexts {
-  const parsed: unknown = JSON.parse(json);
+  const parsed = draftJson(json);
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw new DryRunUsageError('the draft file must hold one JSON object');
   }

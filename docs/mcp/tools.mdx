@@ -105,6 +105,14 @@ Annotations are named event markers the team pins to one UTC day each; the web a
 
 On the App Store, `metadata_audit` returns an optional `screenshotText` summary for the listing of the `country` you pass and, per keyword, which screenshot positions of the listing that judged it contain it. `changes_timeline` events may carry a `detail` object for screenshot and caption changes of the market you pass. Both are optional and absent when there is nothing to report. See [Read screenshot captions](/guides/screenshot-captions).
 
+## Market signals
+
+| Tool | Title | Returns | Parameters |
+| --- | --- | --- | --- |
+| `peer_comparison` | Peer comparison | Compares, in one market, the share of an app's tracked keywords whose top 10 holds the app with the same share for the apps that sit most often in those top 10s | `appId` (required), `from`, `to`, `country` |
+
+`peer_comparison` reads one market at a time, the app's home storefront unless you pass `country`. Its lines are percentages of the app's own tracked keywords, so compare `own` with `pool` rather than with another app's figures. A competitor id is refused; ask with its primary app. See [How do you compare with your peers?](/concepts/visibility#how-do-you-compare-with-your-peers).
+
 ## Actions
 
 | Tool | Title | Returns | Parameters |

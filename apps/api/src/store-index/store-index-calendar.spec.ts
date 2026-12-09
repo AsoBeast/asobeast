@@ -1,7 +1,12 @@
 import { Store } from '@prisma/client';
 import { toDateKey } from '../analytics/days';
 import { SearchSourceEpochRow } from './search-source-epochs';
-import { baselineDays, closedDays, daySource } from './store-index-calendar';
+import {
+  baselineDays,
+  closedDays,
+  daySource,
+  searchChangeDays,
+} from './store-index-calendar';
 
 const NOW = new Date('2026-12-10T00:30:00.000Z');
 
@@ -123,5 +128,49 @@ describe('baselineDays', () => {
     ]);
     expect(days.inEpoch).toEqual([]);
     expect(keys(days.inherited)).toEqual(keysFrom('2026-11-12', '2026-12-07'));
+  });
+});
+
+describe('searchChangeDays', () => {
+  const window = keysFrom('2026-11-28', '2026-12-06').map(dayOf);
+  const later = (firstSeenAt: string) => [
+    OLD,
+    epoch('google_play:2:direct', firstSeenAt),
+  ];
+
+  it('names no day for the first epoch of a store', () => {
+    expect(searchChangeDays([OLD], window, 3)).toEqual([]);
+  });
+
+  it('names no day for a first epoch that starts inside the window', () => {
+    expect(
+      searchChangeDays(
+        [epoch('google_play:2:direct', '2026-12-01T10:00:00.000Z')],
+        window,
+        3,
+      ),
+    ).toEqual([]);
+  });
+
+  it('names every day whose step may pair a list from before a later epoch', () => {
+    expect(
+      keys(searchChangeDays(later('2026-12-01T10:00:00.000Z'), window, 3)),
+    ).toEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']);
+  });
+
+  it('names one day less for an epoch that starts at midnight', () => {
+    expect(
+      keys(searchChangeDays(later('2026-12-01T00:00:00.000Z'), window, 3)),
+    ).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+  });
+
+  it('reaches only the day after with a gap of one day', () => {
+    expect(
+      keys(searchChangeDays(later('2026-12-01T10:00:00.000Z'), window, 1)),
+    ).toEqual(['2026-12-01', '2026-12-02']);
+  });
+
+  it('names nothing without epochs', () => {
+    expect(searchChangeDays([], window, 3)).toEqual([]);
   });
 });

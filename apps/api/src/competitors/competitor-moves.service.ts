@@ -15,6 +15,9 @@ import {
 } from './competitor-rating-spike';
 import { newestChecks } from './competitor-recent-checks';
 
+const delistedBy = (delistedAt: Date | null, today: string): Date | null =>
+  delistedAt !== null && utcDayOf(delistedAt) <= today ? delistedAt : null;
+
 const byApp = <T extends { appId: string }>(
   rows: readonly T[],
   appId: string,
@@ -37,11 +40,15 @@ export class CompetitorMovesService {
     if (!app) {
       throw new NotFoundException(`App ${appId} not found`);
     }
-    const competitors = await this.prisma.app.findMany({
+    const rows = await this.prisma.app.findMany({
       where: { primaryAppId: appId },
       orderBy: { createdAt: 'asc' },
       select: { id: true, name: true, iconUrl: true, delistedAt: true },
     });
+    const competitors = rows.map((row) => ({
+      ...row,
+      delistedAt: delistedBy(row.delistedAt, today),
+    }));
     if (competitors.length === 0) return { appId, since, moves: [] };
 
     const listedIds = competitors
@@ -53,7 +60,10 @@ export class CompetitorMovesService {
           appId: { in: listedIds },
           field: 'version',
           ...HOME_EVENTS,
-          capturedAt: { gte: utcDay(since) },
+          capturedAt: {
+            gte: utcDay(since),
+            lt: utcDay(addUtcDays(today, 1)),
+          },
           after: { not: null },
         },
         orderBy: { capturedAt: 'desc' },

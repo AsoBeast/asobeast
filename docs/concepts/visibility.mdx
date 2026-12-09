@@ -3,7 +3,7 @@ title: Visibility
 sidebarTitle: Visibility
 description: "Visibility rolls the positions of an app's tracked keywords into one number from 0 to 100, each keyword weighted by its popularity and discounted by how far down the results it ranks."
 icon: eye
-keywords: ["visibility","visibility score","search visibility","position weight","popularity weighted","7 day change","trend"]
+keywords: ["visibility","visibility score","search visibility","position weight","popularity weighted","7 day change","trend","peer comparison","top 10 share","peers"]
 ---
 
 Visibility answers one question: how close is the app to ranking first for every keyword it tracks? It is 100 when the app holds position 1 for all of them and 0 when it was found for none.
@@ -92,6 +92,22 @@ A number is missing, with its reason, when you track no competitor, when none wa
 The **non branded** share leaves out the keywords classed as your own brand or a competitor's brand. See [Keyword type](/glossary#keyword-type). It appears only once your keywords carry a class, and the chart draws it only when it differs from the total.
 
 It has its own figure beside visibility on the overview, and selecting that figure draws its chart. The API answers it as `shareOfVoice` and `nonBrandedShareOfVoice` on `GET /apps/{id}/summary`, and as daily series on `GET /apps/{id}/visibility-history?compare=competitors`, and the `app_summary` and `visibility_history` MCP tools read the same. Compare it with itself over time: 42 percent of a small set of competitors is not a market share.
+
+## How do you compare with your peers?
+
+When your top 10 places fall, did the search results of the market move, or was it your listing? The peer comparison answers by setting your share beside the share of the apps that sit in the same top 10s.
+
+The share is the percentage of your tracked keywords in one market, active or paused, where your app holds a top 10 place. A keyword day counts only when your app's own check ran on it, and a keyword counts on a day only while it has a check from that day or the three days before, so a keyword the run has not reached for longer leaves the share until its next check.
+
+Each line ends on the last day your keywords were checked, up to the end you pick (today by default), and is drawn back from that day's share day by day. A day moves a line only when a keyword checked on that day, and within the three days before it, gained or lost a top 10 place. Adding or pausing keywords never moves it, so the line reads the share as it is on that last day, not as it was then. A missed daily run moves nothing that day, and its changes show on the next day that checked the keyword. Untracking a keyword removes it from the whole line.
+
+Your peers are every competitor you track, plus up to 10 other apps that sit most often in those top 10s. The others must appear on at least 5 of your keywords, or 5 percent of them when that is more. Apps from your own developer are listed but left out of the peers' line, because they tend to fall together. The peers' line needs at least 3 peers.
+
+When your line falls while the peers' line stays flat, the fall is your own. An app that went from 302 top 10 places to 218 overnight while 13 competitors held theirs is that case. When both lines fall together, the results of the market moved. The sentence under the chart counts how many peers fell at least half as far as you.
+
+Brand keywords lift your own share, since peers rarely hold them, so compare the movement, not the height of the two lines. On the App Store, a search that leaves out an app tracked the day before is asked once more, which makes tracked apps look slightly steadier than untracked peers. When AsoBeast changes how it reads a store's search, that day and up to three days after it are named on the chart, because their steps may compare the two. The comparison reaches 90 days back, the default retention of search results.
+
+It shows on the overview under the **Top 10** figure as **Against peers**. The API answers it on `GET /apps/{id}/peer-comparison` with `country`, `from` and `to`, and the [`peer_comparison`](/mcp/tools#market-signals) MCP tool reads the same.
 
 ## How should I read it?
 

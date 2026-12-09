@@ -1,14 +1,8 @@
 import { addDays, toDateKey } from '../analytics/days';
-import { PrismaService } from '../prisma/prisma.service';
 import { rankBiasedDistance } from './rank-biased-overlap';
 import { BaselineDays } from './store-index-calendar';
-import {
-  DayList,
-  DayPairs,
-  KeywordDays,
-  loadTopTens,
-  pairsByDay,
-} from './store-index-lists';
+import { DayList, KeywordDays } from '../rankings/top-ten';
+import { DayPairs, pairsByDay } from './store-index-lists';
 
 const DAY = new Date('2026-12-10T00:00:00.000Z');
 const TOP = 'abcdefghij'.split('');
@@ -91,34 +85,5 @@ describe('dayPairs', () => {
       inherited: [],
     }).pairs;
     expect(pair.baseline).toHaveLength(12);
-  });
-});
-
-describe('loadTopTens', () => {
-  it('reads one top 10 per keyword and day and keys it by day', async () => {
-    const capturedAt = new Date('2026-12-09T07:01:00.000Z');
-    const queryRaw = jest
-      .fn()
-      .mockResolvedValue([
-        { keywordId: 'k1', day: '2026-12-09', apps: ['a', 'b'], capturedAt },
-      ]);
-    const prisma = { $queryRaw: queryRaw } as unknown as PrismaService;
-    const from = new Date('2026-11-10T00:00:00.000Z');
-    const to = new Date('2026-12-09T00:00:00.000Z');
-    const lists = await loadTopTens(prisma, ['k1', 'k2'], from, to);
-    const [strings, ...values] = queryRaw.mock.calls[0] as [
-      TemplateStringsArray,
-      ...unknown[],
-    ];
-    const sql = strings.join('?');
-    expect(sql).toContain('array_agg("storeAppId" ORDER BY position)');
-    expect(sql).toContain('max("createdAt")');
-    expect(sql).toContain('GROUP BY "keywordId", date');
-    expect(values).toEqual([['k1', 'k2'], '2026-11-10', '2026-12-09', 10]);
-    expect(lists.get('k1')?.get('2026-12-09')).toEqual({
-      apps: ['a', 'b'],
-      capturedAt,
-    });
-    expect(lists.has('k2')).toBe(false);
   });
 });
