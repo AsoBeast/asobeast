@@ -54,6 +54,7 @@ function FieldMark({
 }) {
   const name = METADATA_FIELD_LABELS[field];
   const covered = status?.covered ?? false;
+  if (!covered && status?.unread === true) return <NotReadMark label={name} />;
   const label =
     covered && status?.localization !== undefined
       ? `${name} (${localizationName(status.localization)})`
@@ -62,10 +63,11 @@ function FieldMark({
 }
 
 function NotReadMark({ label }: { label: string }) {
+  const name = `${label} not read`;
   return (
-    <span className={cn(MARK, "text-faint-foreground")}>
+    <span title={name} className={cn(MARK, "text-faint-foreground")}>
       <CircleDashed className="size-4" aria-hidden />
-      <span className="sr-only">{`${label} not read`}</span>
+      <span className="sr-only">{name}</span>
     </span>
   );
 }
