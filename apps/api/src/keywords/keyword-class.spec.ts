@@ -234,6 +234,20 @@ describe('profileForListing', () => {
       identity: forestProfile.identity,
     });
   });
+
+  it('reads a full length description in well under a quarter of a second', () => {
+    const description = Array.from(
+      { length: 800 },
+      (_, index) => `word${index % 97}`,
+    );
+    const started = performance.now();
+    const profile = profileForListing(forestProfile, {
+      words: description,
+      titles: [],
+    });
+    expect(performance.now() - started).toBeLessThan(250);
+    expect(profile.competitors).toEqual(forestProfile.competitors);
+  });
 });
 
 describe('the market listing title', () => {

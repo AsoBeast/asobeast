@@ -4,6 +4,7 @@ import {
   contentWords,
   developerNameOf,
   developerWordsOf,
+  holdsJoined,
   JOINED_NAME_MIN_CHARS,
   leaderBrandWordsOf,
   spellsJoined,
@@ -123,5 +124,20 @@ describe('spellsJoined', () => {
     [[], [], false],
   ])('reads %j against %j as %s', (words, name, expected) => {
     expect(spellsJoined(words, name)).toBe(expected);
+  });
+});
+
+describe('holdsJoined', () => {
+  it.each([
+    [['edevlet', 'giris'], ['e', 'devlet'], true],
+    [['annonces', 'le', 'bon', 'coin'], ['leboncoin'], true],
+    [['wday', 'stormtracker'], ['storm', 'tracker'], true],
+    [['storm', 'tracker'], ['storm', 'tracker'], true],
+    [['forest', 'timer'], ['forest'], false],
+    [['u', 's'], ['us'], false],
+    [['le', 'bonus', 'coin'], ['leboncoin'], false],
+    [[], ['leboncoin'], false],
+  ])('%j holds %j joined or apart: %s', (haystack, name, expected) => {
+    expect(holdsJoined(haystack, name)).toBe(expected);
   });
 });

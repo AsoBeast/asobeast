@@ -5,8 +5,8 @@ import {
   BRAND_NAME_MAX_WORDS,
   contentWords,
   developerWordsOf,
+  holdsJoined,
   leaderBrandWordsOf,
-  runsOf,
   spellsJoined,
   wordMatches,
 } from './brand-words';
@@ -36,11 +36,6 @@ const startsWith = (
 ): boolean =>
   words.length <= leaderWords.length &&
   words.every((word, index) => matches(leaderWords[index], word));
-
-const spelledJoinedIn = (
-  haystack: readonly string[],
-  words: readonly string[],
-): boolean => runsOf(haystack).some((run) => spellsJoined(words, run));
 
 const leadsWith = (
   leaderWords: readonly string[],
@@ -73,7 +68,7 @@ const carriesKeyword = (
   const titleWords = contentWords(leader.title);
   return (
     holdsInARow(titleWords, words) ||
-    spelledJoinedIn(titleWords, words) ||
+    holdsJoined(titleWords, words) ||
     holdsInDeveloper(leader, words)
   );
 };

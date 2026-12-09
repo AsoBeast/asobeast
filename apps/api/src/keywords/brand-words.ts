@@ -71,9 +71,28 @@ export function spellsJoined(
   );
 }
 
-export const runsOf = (words: readonly string[]): string[][] =>
-  words.flatMap((_, start) =>
-    words
-      .slice(start)
-      .map((_word, length) => words.slice(start, start + length + 1)),
-  );
+const joinedRunLength = (
+  haystack: readonly string[],
+  start: number,
+  target: string,
+): number => {
+  let joined = '';
+  let end = start;
+  while (end < haystack.length && joined.length < target.length) {
+    joined += haystack[end];
+    end += 1;
+  }
+  return joined === target ? end - start : 0;
+};
+
+export function holdsJoined(
+  haystack: readonly string[],
+  words: readonly string[],
+): boolean {
+  const target = words.join('');
+  if (target.length < JOINED_NAME_MIN_CHARS) return false;
+  return haystack.some((_, start) => {
+    const length = joinedRunLength(haystack, start, target);
+    return length > 1 || (length === 1 && words.length > 1);
+  });
+}

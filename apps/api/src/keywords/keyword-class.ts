@@ -6,8 +6,7 @@ import {
   contentWords,
   developerNameOf,
   developerWordsOf,
-  runsOf,
-  spellsJoined,
+  holdsJoined,
   wordMatches,
 } from './brand-words';
 import { isOwnLeader, namedByLeaders, OwnIdentity } from './leader-brands';
@@ -36,7 +35,7 @@ export interface ClassifiableKeyword {
 const containsName = (words: readonly string[], name: BrandName): boolean =>
   [...name].every((brandWord) =>
     words.some((word) => wordMatches(word, brandWord)),
-  ) || runsOf(words).some((run) => spellsJoined(run, [...name]));
+  ) || holdsJoined(words, [...name]);
 
 const sameName = (left: BrandName, right: BrandName): boolean =>
   left.size === right.size &&
