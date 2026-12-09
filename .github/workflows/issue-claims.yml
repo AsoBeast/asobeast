@@ -7,7 +7,14 @@ on:
     - cron: "23 4 * * *"
   workflow_dispatch:
   pull_request_target:
-    types: [opened, reopened, edited, ready_for_review, synchronize, labeled]
+    types:
+      - opened
+      - reopened
+      - edited
+      - ready_for_review
+      - synchronize
+      - labeled
+      - unlabeled
 
 permissions: {}
 
@@ -86,10 +93,13 @@ jobs:
           encoded() { jq -rn --arg v "$1" '$v|@uri'; }
           has_label() { gh api "$issues_api/$1/labels" --jq '.[].name' | grep -qxF "$2"; }
 
+          references=$(gh pr view "$PR" --json closingIssuesReferences)
+          linked=$(jq -r --arg repo "$GH_REPO" '.closingIssuesReferences[] | select("\(.repository.owner.login)/\(.repository.name)" == $repo) | .number' <<<"$references")
+
           claimed=false
-          for issue in $(gh pr view "$PR" --json closingIssuesReferences |
-            jq -r --arg repo "$GH_REPO" '.closingIssuesReferences[] | select("\(.repository.owner.login)/\(.repository.name)" == $repo) | .number'); do
-            if gh issue view "$issue" --json assignees --jq '.assignees[].login' | grep -qxF "$AUTHOR"; then
+          for issue in $linked; do
+            assignees=$(gh issue view "$issue" --json assignees --jq '.assignees[].login')
+            if grep -qxF "$AUTHOR" <<<"$assignees"; then
               gh api "$issues_api/$issue/labels" -f "labels[]=$PIN_LABEL" >/dev/null
               claimed=true
             fi
