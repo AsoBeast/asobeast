@@ -132,32 +132,35 @@ describe('baselineDays', () => {
 });
 
 describe('searchChangeDays', () => {
-  const window = keysFrom('2026-11-28', '2026-12-04').map(dayOf);
+  const window = keysFrom('2026-11-28', '2026-12-06').map(dayOf);
+  const later = (firstSeenAt: string) => [
+    OLD,
+    epoch('google_play:2:direct', firstSeenAt),
+  ];
 
   it('names no day for the first epoch of a store', () => {
-    expect(searchChangeDays([OLD], window)).toEqual([]);
+    expect(searchChangeDays([OLD], window, 3)).toEqual([]);
   });
 
-  it('names the day of a later epoch and the day after', () => {
-    const epochs = [
-      OLD,
-      epoch('google_play:2:direct', '2026-12-01T10:00:00.000Z'),
-    ];
-    expect(keys(searchChangeDays(epochs, window))).toEqual([
-      '2026-12-01',
-      '2026-12-02',
-    ]);
+  it('names every day whose step may pair a list from before a later epoch', () => {
+    expect(
+      keys(searchChangeDays(later('2026-12-01T10:00:00.000Z'), window, 3)),
+    ).toEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']);
   });
 
-  it('names only the day of an epoch that starts at midnight', () => {
-    const epochs = [
-      OLD,
-      epoch('google_play:2:direct', '2026-12-01T00:00:00.000Z'),
-    ];
-    expect(keys(searchChangeDays(epochs, window))).toEqual(['2026-12-01']);
+  it('names one day less for an epoch that starts at midnight', () => {
+    expect(
+      keys(searchChangeDays(later('2026-12-01T00:00:00.000Z'), window, 3)),
+    ).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+  });
+
+  it('reaches only the day after with a gap of one day', () => {
+    expect(
+      keys(searchChangeDays(later('2026-12-01T10:00:00.000Z'), window, 1)),
+    ).toEqual(['2026-12-01', '2026-12-02']);
   });
 
   it('names nothing without epochs', () => {
-    expect(searchChangeDays([], window)).toEqual([]);
+    expect(searchChangeDays([], window, 3)).toEqual([]);
   });
 });

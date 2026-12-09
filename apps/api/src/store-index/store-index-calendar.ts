@@ -43,12 +43,15 @@ export function daySource(
 export function searchChangeDays(
   epochs: readonly SearchSourceEpochRow[],
   days: readonly Date[],
+  pairGapDays: number,
 ): Date[] {
-  const first = epochs[0]?.firstSeenAt.getTime();
-  return days.filter((day) => {
-    const source = daySource(day, epochs);
-    return source?.changed === true && source.since.getTime() !== first;
-  });
+  const changes = epochs.slice(1).map(({ firstSeenAt }) => firstSeenAt);
+  return days.filter((day) =>
+    changes.some(
+      (changedAt) =>
+        changedAt > addDays(day, -pairGapDays) && changedAt < addDays(day, 1),
+    ),
+  );
 }
 
 export function baselineDays(

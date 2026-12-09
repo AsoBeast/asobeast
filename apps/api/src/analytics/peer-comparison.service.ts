@@ -166,6 +166,6 @@ export class PeerComparisonService {
     const epochs = (await this.epochs.history()).filter(
       (epoch) => epoch.store === store,
     );
-    return searchChangeDays(epochs, days).map(toDateKey);
+    return searchChangeDays(epochs, days, PAIR_MAX_GAP_DAYS).map(toDateKey);
   }
 }

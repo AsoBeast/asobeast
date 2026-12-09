@@ -319,7 +319,12 @@ describe('Peer comparison (e2e)', () => {
       ],
     });
     const body = await compare(appId);
-    expect(body.searchChanges).toEqual(['2026-06-25', '2026-06-26']);
+    expect(body.searchChanges).toEqual([
+      '2026-06-25',
+      '2026-06-26',
+      '2026-06-27',
+      '2026-06-28',
+    ]);
   });
 
   it('answers 400 for a competitor', async () => {

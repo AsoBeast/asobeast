@@ -235,6 +235,11 @@ describe('PeerComparisonService.compare', () => {
   it("names the search changes of the app's store only", async () => {
     const { service } = setup();
     const answer = await service.compare('app-1', {});
-    expect(answer.searchChanges).toEqual(['2026-11-25', '2026-11-26']);
+    expect(answer.searchChanges).toEqual([
+      '2026-11-25',
+      '2026-11-26',
+      '2026-11-27',
+      '2026-11-28',
+    ]);
   });
 });
