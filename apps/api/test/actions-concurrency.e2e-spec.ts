@@ -164,8 +164,11 @@ describe('Action transitions under concurrency (e2e)', () => {
     let release!: () => void;
     const inside = new Promise<void>((resolve) => (enter = resolve));
     const released = new Promise<void>((resolve) => (release = resolve));
-    jest.spyOn(generator, 'applySteps').mockImplementationOnce((steps) => {
-      const last = steps[steps.length - 1];
+    let held = false;
+    jest.spyOn(generator, 'applySteps').mockImplementation((steps) => {
+      const last = steps.at(-1);
+      if (held || last === undefined) return applySteps(steps);
+      held = true;
       return applySteps([
         ...steps.slice(0, -1),
         {
