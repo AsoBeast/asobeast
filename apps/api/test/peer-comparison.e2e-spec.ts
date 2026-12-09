@@ -6,6 +6,7 @@ import { PrismaClient, Store } from '@prisma/client';
 import { ApiErrorEnvelope, PeerComparison } from '@asobeast/shared';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
+import { StoreProviderRegistry } from '../src/store-providers/store-provider.registry';
 import { addDays, toDateKey } from '../src/analytics/days';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { testDb } from './helpers/test-db';
@@ -42,7 +43,14 @@ describe('Peer comparison (e2e)', () => {
     });
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(StoreProviderRegistry)
+      .useValue({
+        get: () => {
+          throw new Error('peer comparison must never touch a store');
+        },
+      })
+      .compile();
     app = moduleFixture.createNestApplication();
     useCookies(app);
     await app.init();
