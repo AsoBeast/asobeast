@@ -1,4 +1,5 @@
 import { SerpFlag } from '@asobeast/shared';
+import { SerpLeader } from '../scoring/score-signals';
 import { contentWords } from './brand-words';
 import {
   BrandProfile,
@@ -210,7 +211,12 @@ describe('brandProfileOf', () => {
         developer: null,
         competitorTitles: [null, null],
       }),
-    ).toEqual({ own: [], competitors: [], categories: [] });
+    ).toEqual({
+      own: [],
+      competitors: [],
+      categories: [],
+      identity: { appIds: [], developerWords: [] },
+    });
   });
 });
 
@@ -225,6 +231,7 @@ describe('profileForListing', () => {
       own: forestProfile.own,
       competitors: [new Set(['todoist'])],
       categories: [new Set(['focus', 'timer'])],
+      identity: forestProfile.identity,
     });
   });
 });
@@ -293,5 +300,180 @@ describe('a keyword of stopwords only', () => {
 
   it('stays generic without the flag', () => {
     expect(classOf('the app', { serpRelevance: 0.1 })).toBe('generic');
+  });
+});
+
+describe('competitor brands read from the search leaders', () => {
+  const leader = (
+    title: string,
+    developer: string | null = null,
+    storeAppId: string | null = null,
+  ): SerpLeader => ({ title, developer, storeAppId });
+  const profileOf = (
+    title: string,
+    developer: string,
+    storeAppId: string,
+    competitorTitles: string[] = [],
+  ) => brandProfileOf({ title, developer, storeAppId, competitorTitles });
+  const wordscapes = profileOf(
+    'Wordscapes: Word puzzle game',
+    'PeopleFun',
+    'com.peoplefun.wordcross',
+  );
+  const bbva = profileOf('BBVA México', 'BBVA Bancomer, S.A.', '374824226');
+  const ausweis = profileOf(
+    'AusweisApp Bund',
+    'Governikus Service GmbH',
+    '948660805',
+  );
+  const eDevlet = profileOf('e-Devlet', 'T.C. Cumhurbaşkanlığı', '976505454');
+  const BANCO = 'Banco Santander Mexico SA - Mexico';
+  const SANTANDER = [
+    leader('App Santander', BANCO, '498944221'),
+    leader('Santander Nómina', BANCO, '1447292951'),
+    leader('Nu: Haz más con tu dinero', 'NU PAGAMENTOS', '814456780'),
+  ];
+  const ZYNGA = [
+    leader('Classic Words With Friends', 'Zynga'),
+    leader('Words With Friends Word Game', 'Zynga'),
+    leader('Snap Assist for WWF', 'Firecracker Software LLC'),
+  ];
+  const SCRABBLE = [
+    leader('Scrabble® GO – Fun with Words!', 'Scopely'),
+    leader('Classic Words Solo', 'Lulo Apps'),
+    leader('Easy Words - Word Puzzle Games', 'Easybrain'),
+  ];
+  const ELSTER = [
+    leader('MeinELSTER+', 'Bayerisches Landesamt fuer Steuern'),
+    leader('ElsterSecure', 'Bayerisches Landesamt fuer Steuern'),
+    leader('Elster & Steuererklärung Tax', 'Sanzhar Baibolotov'),
+  ];
+  const TURKIYE = [
+    leader('e-Devlet', 'T.C. Cumhurbaşkanlığı', '976505454'),
+    leader(
+      'Türkiye Sigorta Mobil',
+      'Turkiye Hayat ve Emeklilik Anonim Sirketi',
+    ),
+    leader('Türkiye Yaşam Simülasyonu', 'MUSTAFA YOKUS'),
+  ];
+
+  it.each([
+    ['words with friends', 0.38, ZYNGA, wordscapes],
+    ['scrabble', 0.1, SCRABBLE, wordscapes],
+    ['santander', 0.3, SANTANDER, bbva],
+    ['elster', 0.1, ELSTER, ausweis],
+  ])(
+    'reads %s as a competitor brand',
+    (text, serpRelevance, leaders, profile) => {
+      expect(
+        classOf(text, { serpRelevance, leaders, listingWords: [] }, profile),
+      ).toBe('competitorBrand');
+    },
+  );
+
+  it('reads a word two developers lead with as generic', () => {
+    expect(
+      classOf(
+        'türkiye',
+        { serpRelevance: 0.2, leaders: TURKIYE, listingWords: [] },
+        eDevlet,
+      ),
+    ).toBe('generic');
+  });
+
+  it('lets the relevance overrule the leaders', () => {
+    expect(
+      classOf(
+        'elster',
+        { serpRelevance: 0.9, leaders: ELSTER, listingWords: [] },
+        ausweis,
+      ),
+    ).toBe('generic');
+  });
+
+  it('reads the own name before the leaders', () => {
+    const santander = profileOf('Santander', BANCO, '498944221');
+    expect(
+      classOf(
+        'santander',
+        { serpRelevance: 0.3, leaders: SANTANDER, listingWords: [] },
+        santander,
+      ),
+    ).toBe('ownBrand');
+  });
+
+  it('reads a category name before the leaders', () => {
+    const shared = brandProfileOf({
+      title: null,
+      developer: null,
+      competitorTitles: ['Focus Timer: x', 'Focus Timer: y'],
+    });
+    expect(
+      classOf(
+        'focus timer',
+        {
+          serpRelevance: 0.1,
+          leaders: [leader('Focus Timer Pro', 'Studio A')],
+          listingWords: [],
+        },
+        shared,
+      ),
+    ).toBe('generic');
+  });
+
+  it('answers as before without leaders', () => {
+    expect(classOf('focus timer', { listingWords: [] }, eDevlet)).toBe(
+      'generic',
+    );
+    expect(
+      classOf('focus timer', { leaders: [], listingWords: [] }, eDevlet),
+    ).toBe('generic');
+  });
+
+  it('keeps the brand flag as the last word', () => {
+    expect(
+      classOf(
+        'spotify',
+        {
+          flags: BRAND,
+          serpRelevance: 0.1,
+          leaders: [
+            leader('Spotify: Music', 'Spotify AB'),
+            leader('Spotify Tracker', 'Dev X'),
+          ],
+          listingWords: [],
+        },
+        eDevlet,
+      ),
+    ).toBe('competitorBrand');
+  });
+
+  it('keeps the known misses generic', () => {
+    expect(
+      classOf(
+        'mhrs',
+        {
+          serpRelevance: 0.1,
+          leaders: [leader('CDAS'), leader('e-Nabız'), leader('Instagram')],
+          listingWords: [],
+        },
+        eDevlet,
+      ),
+    ).toBe('generic');
+    expect(
+      classOf(
+        'ptt',
+        {
+          serpRelevance: 0.4,
+          leaders: [
+            leader('Mo PTT', 'Dev A'),
+            leader('nPTT - 沒帳號也可以當鄉民', 'Dev B'),
+            leader('JPTT', 'Dev C'),
+          ],
+          listingWords: [],
+        },
+        eDevlet,
+      ),
+    ).toBe('generic');
   });
 });

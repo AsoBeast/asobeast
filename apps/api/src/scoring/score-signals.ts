@@ -113,3 +113,28 @@ export function readScoreSignals(stats: unknown): ScoreSignals | null {
     ...readOfficialSignals(signals),
   };
 }
+
+export interface SerpLeader {
+  title: string;
+  developer: string | null;
+  storeAppId: string | null;
+}
+
+const NO_LEADER: SerpLeader = { title: '', developer: null, storeAppId: null };
+
+const textOrNull = (value: unknown): string | null =>
+  typeof value === 'string' && value.length > 0 ? value : null;
+
+const leaderOf = (item: unknown): SerpLeader =>
+  isRecord(item)
+    ? {
+        title: typeof item.title === 'string' ? item.title : '',
+        developer: textOrNull(item.developer),
+        storeAppId: textOrNull(item.storeAppId),
+      }
+    : NO_LEADER;
+
+export function serpLeadersOf(stats: unknown): SerpLeader[] {
+  const top10 = isRecord(stats) ? stats.top10 : undefined;
+  return Array.isArray(top10) ? top10.map(leaderOf) : [];
+}

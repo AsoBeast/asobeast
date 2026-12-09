@@ -15,6 +15,7 @@ const prismaWith = (row: unknown) => {
 describe('loadBrandProfile', () => {
   const stored = {
     name: 'Forest: Stay Focused',
+    storeAppId: '1234',
     snapshots: [{ raw: { developer: 'Seekrtech Inc.' } }],
     competitors: [{ name: 'Todoist - To-Do List' }, { name: null }],
   };
@@ -27,6 +28,7 @@ describe('loadBrandProfile', () => {
       where: { id: 'app1' },
       select: {
         name: true,
+        storeAppId: true,
         snapshots: {
           where: HOME_LISTING,
           orderBy: NEWEST_FIRST,
@@ -52,6 +54,7 @@ describe('loadBrandProfile', () => {
         brandProfileOf({
           title: 'Forest: Stay Focused',
           developer: 'Seekrtech Inc.',
+          storeAppId: '1234',
           competitorTitles: ['Todoist - To-Do List', null],
         }),
       );
@@ -66,18 +69,50 @@ describe('loadBrandProfile', () => {
     });
     await expect(
       loadBrandProfile(prisma, { id: 'app1', store: Store.APP_STORE }),
-    ).resolves.toEqual({ own: [], competitors: [], categories: [] });
+    ).resolves.toEqual({
+      own: [],
+      competitors: [],
+      categories: [],
+      identity: { appIds: [], developerWords: [] },
+    });
   });
 
   it('answers an empty profile when the app is gone', async () => {
     const { prisma } = prismaWith(null);
     await expect(
       loadBrandProfile(prisma, { id: 'app1', store: Store.APP_STORE }),
-    ).resolves.toEqual({ own: [], competitors: [], categories: [] });
+    ).resolves.toEqual({
+      own: [],
+      competitors: [],
+      categories: [],
+      identity: { appIds: [], developerWords: [] },
+    });
   });
 });
 
 describe('keywordClassifier', () => {
+  it('reads a competitor brand from the leaders it is handed', () => {
+    const classOf = keywordClassifier(
+      brandProfileOf({ title: null, developer: null, competitorTitles: [] }),
+      { snapshotText: '' },
+    );
+    const santander = {
+      text: 'santander',
+      country: 'mx',
+      flags: [],
+      serpRelevance: 0.3,
+    };
+    const leaders = [
+      {
+        title: 'App Santander',
+        developer: 'Banco Santander Mexico SA - Mexico',
+        storeAppId: '498944221',
+      },
+    ];
+    expect(classOf({ ...santander, leaders })).toBe('competitorBrand');
+    expect(classOf(santander)).toBe('generic');
+  });
+
   const profile = brandProfileOf({
     title: null,
     developer: null,

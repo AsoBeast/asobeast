@@ -887,7 +887,34 @@ describe('keyword class', () => {
       country: 'us',
       flags: ['brand'],
       serpRelevance: 0.3,
+      leaders: [],
     });
+  });
+
+  it('hands the stored search leaders to the classifier', () => {
+    const classOf = jest.fn().mockReturnValue('competitorBrand');
+    const leader = {
+      title: 'App Santander',
+      developer: 'Banco Santander Mexico SA - Mexico',
+      storeAppId: '498944221',
+    };
+    toTrackedKeywordItem(
+      row({
+        keyword: {
+          ...row().keyword,
+          metrics: [
+            {
+              ...row().keyword.metrics[0],
+              stats: { signals, top10: [leader] },
+            },
+          ],
+        },
+      }),
+      { ...facts(''), classOf },
+    );
+    expect(classOf).toHaveBeenCalledWith(
+      expect.objectContaining({ leaders: [leader] }),
+    );
   });
 
   it('hands an unscored keyword no flags and no relevance', () => {
@@ -901,6 +928,7 @@ describe('keyword class', () => {
       country: 'us',
       flags: [],
       serpRelevance: null,
+      leaders: [],
     });
   });
 

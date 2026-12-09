@@ -3,6 +3,8 @@ import {
   brandNameOf,
   contentWords,
   developerNameOf,
+  developerWordsOf,
+  leaderBrandWordsOf,
 } from './brand-words';
 
 const words = (name: ReadonlySet<string> | null) =>
@@ -64,5 +66,36 @@ describe('contentWords', () => {
 
   it('answers nothing for empty text', () => {
     expect(contentWords('')).toEqual([]);
+  });
+});
+
+describe('leaderBrandWordsOf', () => {
+  it.each([
+    ['Scrabble® GO – Fun with Words!', ['scrabble', 'go']],
+    ['Classic Words With Friends', ['classic', 'words', 'friends']],
+    ['Words With Friends Word Game', ['words', 'friends', 'word', 'game']],
+    ['Elster & Steuererklärung Tax', ['elster']],
+    ['MeinELSTER+', ['meinelster']],
+    ['App Santander', ['santander']],
+    ['Santander Nómina', ['santander', 'nomina']],
+    ['Türkiye Sigorta Mobil', ['turkiye', 'sigorta', 'mobil']],
+    ['Yahoo! Mail', ['yahoo', 'mail']],
+    ['', []],
+  ])('reads %j as %j', (title, expected) => {
+    expect(leaderBrandWordsOf(title)).toEqual(expected);
+  });
+});
+
+describe('developerWordsOf', () => {
+  it.each([
+    [
+      'Banco Santander Mexico SA - Mexico',
+      ['banco', 'santander', 'mexico', 'mexico'],
+    ],
+    ['Zynga', ['zynga']],
+    ['Notion Labs, Inc.', ['notion']],
+    [null, []],
+  ])('reads %j as %j', (developer, expected) => {
+    expect(developerWordsOf(developer)).toEqual(expected);
   });
 });

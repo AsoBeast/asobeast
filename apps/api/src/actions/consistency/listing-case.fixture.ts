@@ -6,7 +6,17 @@ import {
   parseKeywordField,
   TrackedKeywordItem,
 } from '@asobeast/shared';
-import { ListingTexts, LocalizedTexts } from '../../apps/listing-texts';
+import {
+  ListingTexts,
+  LocalizedTexts,
+  relevanceText,
+} from '../../apps/listing-texts';
+import { contentWords } from '../../keywords/brand-words';
+import {
+  brandProfileOf,
+  classifyKeyword,
+  profileForListing,
+} from '../../keywords/keyword-class';
 import { ListingDraftTexts, withDraft } from '../../metadata/draft-coverage';
 import { CoverageSources } from '../../metadata/keyword-coverage-judge';
 import { marketPlacements } from '../../metadata/keyword-placements';
@@ -15,6 +25,7 @@ import {
   ListingAuditInputs,
 } from '../../metadata/listing-audit-builder';
 import { fieldPhrases } from '../../metadata/listing-surfaces';
+import { SerpLeader } from '../../scoring/score-signals';
 import { ActionContext, ActionRankingDay } from '../action-context';
 import { ActionMarketMetadata } from '../action-market-metadata';
 import { withDraftedMarket } from '../action-preview';
@@ -26,6 +37,7 @@ import {
 import { VOLATILITY_THRESHOLD } from '../rules/serp-volatility';
 
 export const CASE_APP_ID = 'app_1';
+export const CASE_STORE_APP_ID = 'own-app';
 const DAY_MS = 86_400_000;
 
 export interface CaseKeyword {
@@ -36,6 +48,7 @@ export interface CaseKeyword {
   volume?: number;
   relevance?: number;
   keywordClass?: KeywordClass;
+  search?: { relevance?: number; leaders: SerpLeader[] };
 }
 
 export interface CaseLocalization {
@@ -48,6 +61,7 @@ export interface ListingCase {
   store: Store;
   country: string;
   appName: string;
+  developer?: string;
   title: string;
   subtitle?: string;
   shortDescription?: string;
@@ -113,11 +127,38 @@ const sourcesOf = (listing: ListingCase): CoverageSources => ({
   importedFields: new Set(),
 });
 
+export function derivedClassOf(
+  listing: ListingCase,
+  text: string,
+): KeywordClass | undefined {
+  const keyword = listing.keywords.find((candidate) => candidate.text === text);
+  if (!keyword?.search || keyword.keywordClass) return keyword?.keywordClass;
+  const profile = profileForListing(
+    brandProfileOf({
+      title: listing.appName,
+      developer: listing.developer ?? null,
+      storeAppId: CASE_STORE_APP_ID,
+      competitorTitles: listing.competitorNames ?? [],
+    }),
+    { words: contentWords(relevanceText(textsOf(listing))), titles: [] },
+  );
+  return classifyKeyword(
+    {
+      text,
+      flags: [],
+      serpRelevance: keyword.search.relevance ?? null,
+      leaders: keyword.search.leaders,
+    },
+    profile,
+  );
+}
+
 const trackedOf = (
   listing: ListingCase,
   keyword: CaseKeyword,
-): TrackedKeywordItem =>
-  trackedKeyword({
+): TrackedKeywordItem => {
+  const keywordClass = derivedClassOf(listing, keyword.text);
+  return trackedKeyword({
     keywordId: caseKeywordId(keyword.text),
     text: keyword.text,
     country: listing.country,
@@ -125,8 +166,9 @@ const trackedOf = (
     volume: keyword.volume ?? 40,
     relevance: keyword.relevance ?? 80,
     latestPosition: keyword.position ?? null,
-    ...(keyword.keywordClass ? { keywordClass: keyword.keywordClass } : {}),
+    ...(keywordClass ? { keywordClass } : {}),
   });
+};
 
 const rankingDays = (keyword: CaseKeyword, now: Date): ActionRankingDay[] =>
   Array.from({ length: keyword.daysInBand ?? 7 }, (_, index) => ({
@@ -165,6 +207,7 @@ export function contextOf(listing: ListingCase, now: Date): ActionContext {
   return actionContext([
     contextApp({
       id: CASE_APP_ID,
+      storeAppId: CASE_STORE_APP_ID,
       name: listing.appName,
       store: listing.store,
       country: listing.country,

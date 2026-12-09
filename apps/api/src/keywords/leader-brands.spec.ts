@@ -1,0 +1,193 @@
+import { SerpLeader } from '../scoring/score-signals';
+import {
+  LEADER_BRAND_RANKS,
+  OwnIdentity,
+  isOwnLeader,
+  namedByLeaders,
+} from './leader-brands';
+
+const leader = (
+  title: string,
+  developer: string | null = null,
+  storeAppId: string | null = null,
+): SerpLeader => ({ title, developer, storeAppId });
+
+const OWN: OwnIdentity = { appIds: [], developerWords: [] };
+
+const BANCO = 'Banco Santander Mexico SA - Mexico';
+
+const SANTANDER_LEADERS = [
+  leader('App Santander', BANCO, '498944221'),
+  leader('Santander Nómina', BANCO, '1447292951'),
+  leader(
+    'Nu: Haz más con tu dinero',
+    'NU PAGAMENTOS S/A INSTITUICAO DE PAGAMENTO',
+    '814456780',
+  ),
+];
+
+const FILLER = [
+  leader('Budget Planner', 'Studio A'),
+  leader('Money Manager', 'Studio B'),
+  leader('Expense Tracker', 'Studio C'),
+];
+
+describe('namedByLeaders', () => {
+  it('reads a bank whose own apps lead its name', () => {
+    expect(namedByLeaders(['santander'], SANTANDER_LEADERS, OWN)).toBe(true);
+  });
+
+  it('reads a game whose leader carries a registered mark', () => {
+    expect(
+      namedByLeaders(
+        ['scrabble'],
+        [
+          leader('Scrabble® GO – Fun with Words!', 'Scopely'),
+          leader('Classic Words Solo', 'Lulo Apps'),
+          leader('Easy Words - Word Puzzle Games', 'Easybrain'),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('reads a name the second leader starts with when both come from one developer', () => {
+    expect(
+      namedByLeaders(
+        ['words', 'friends'],
+        [
+          leader('Classic Words With Friends', 'Zynga'),
+          leader('Words With Friends Word Game', 'Zynga'),
+          leader('Snap Assist for WWF', 'Firecracker Software LLC'),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('reads a name only the third leader carries as a word', () => {
+    expect(
+      namedByLeaders(
+        ['elster'],
+        [
+          leader('MeinELSTER+', 'Bayerisches Landesamt fuer Steuern'),
+          leader('ElsterSecure', 'Bayerisches Landesamt fuer Steuern'),
+          leader('Elster & Steuererklärung Tax', 'Sanzhar Baibolotov'),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('reads a word two developers both lead with as no brand', () => {
+    expect(
+      namedByLeaders(
+        ['turkiye'],
+        [
+          leader('e-Devlet', 'T.C. Cumhurbaşkanlığı', '976505454'),
+          leader(
+            'Türkiye Sigorta Mobil',
+            'Turkiye Hayat ve Emeklilik Anonim Sirketi',
+          ),
+          leader('Türkiye Yaşam Simülasyonu', 'MUSTAFA YOKUS'),
+        ],
+        { appIds: ['976505454'], developerWords: [] },
+      ),
+    ).toBe(false);
+  });
+
+  it('reads the first three leaders only', () => {
+    expect(LEADER_BRAND_RANKS).toBe(3);
+    const named = leader('Acme Notes', 'Acme Corp');
+    expect(namedByLeaders(['acme'], [...FILLER, named], OWN)).toBe(false);
+    expect(namedByLeaders(['acme'], [FILLER[0], FILLER[1], named], OWN)).toBe(
+      true,
+    );
+  });
+
+  it('never reads the own app as a competitor', () => {
+    const own = leader('App Santander', BANCO, '498944221');
+    expect(
+      namedByLeaders(['santander'], [own, ...FILLER], {
+        appIds: ['498944221'],
+        developerWords: [],
+      }),
+    ).toBe(false);
+    expect(
+      namedByLeaders(['santander'], [own, ...FILLER], {
+        appIds: [],
+        developerWords: ['banco', 'santander', 'mexico', 'mexico'],
+      }),
+    ).toBe(false);
+    expect(
+      namedByLeaders(['santander'], [own, ...FILLER], {
+        appIds: [],
+        developerWords: ['banco'],
+      }),
+    ).toBe(true);
+  });
+
+  it('reads the developers that carry the name as one family', () => {
+    const family = [
+      leader('App Santander', BANCO),
+      leader('Santander España', 'Banco Santander'),
+      leader('Santander Consumer', 'Santander Consumer USA Inc.'),
+    ];
+    expect(namedByLeaders(['santander'], family, OWN)).toBe(true);
+    expect(
+      namedByLeaders(
+        ['santander'],
+        [family[0], family[1], leader('Santander Tracker', 'Dev X')],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads a developer name only when it holds the words in a row', () => {
+    expect(
+      namedByLeaders(['zynga'], [leader('Classic Words', 'Zynga Inc.')], OWN),
+    ).toBe(true);
+    expect(
+      namedByLeaders(
+        ['banco', 'mexico'],
+        [leader('Classic Words', 'Banco Santander Mexico SA')],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no brand for a keyword of four words or none', () => {
+    const leaders = [leader('One Two Three Four', 'Studio')];
+    expect(namedByLeaders(['one', 'two', 'three', 'four'], leaders, OWN)).toBe(
+      false,
+    );
+    expect(namedByLeaders([], leaders, OWN)).toBe(false);
+  });
+
+  it('reads a leader it cannot read as naming nothing', () => {
+    const blank = leader('');
+    expect(() => namedByLeaders(['acme'], [blank], OWN)).not.toThrow();
+    expect(namedByLeaders(['acme'], [blank], OWN)).toBe(false);
+  });
+
+  it('groups a naming leader with no developer and no id by its title', () => {
+    expect(namedByLeaders(['acme'], [leader('Acme Notes')], OWN)).toBe(true);
+    expect(
+      namedByLeaders(
+        ['acme'],
+        [leader('Acme Notes'), leader('Acme Tasks')],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('isOwnLeader', () => {
+  it('reads the own id or the own developer and nothing else', () => {
+    const own = { appIds: ['1'], developerWords: ['zynga'] };
+    expect(isOwnLeader(leader('A', null, '1'), own)).toBe(true);
+    expect(isOwnLeader(leader('A', 'Zynga Inc.', '2'), own)).toBe(true);
+    expect(isOwnLeader(leader('A', 'Zynga Poker', '2'), own)).toBe(false);
+    expect(isOwnLeader(leader('A'), OWN)).toBe(false);
+  });
+});

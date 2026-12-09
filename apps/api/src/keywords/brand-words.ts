@@ -1,9 +1,11 @@
 import {
   isStopword,
+  isUnsegmented,
   listingSegments,
   searchKey,
   tokenize,
 } from '@asobeast/shared';
+import { sameWord } from '../scoring/plurals';
 import { DEVELOPER_SUFFIXES } from '../scoring/serp-flags';
 
 export const BRAND_NAME_MAX_WORDS = 3;
@@ -18,25 +20,39 @@ export const contentWords = (text: string): string[] =>
     .filter((word) => !isStopword(word))
     .map(searchKey);
 
+export const wordMatches = (word: string, brandWord: string): boolean =>
+  isUnsegmented(brandWord)
+    ? word.includes(brandWord)
+    : sameWord(word, brandWord);
+
 const asName = (words: string[]): BrandName | null =>
   words.length > 0 && words.length <= BRAND_NAME_MAX_WORDS
     ? new Set(words)
     : null;
 
+const leadOf = (title: string): string => title.split(SPACED_DASH)[0] ?? '';
+
+const leadSegments = (title: string): string[] =>
+  listingSegments(leadOf(title).replace(EXCLAMATION_OR_QUESTION, ' '));
+
+export const leaderBrandWordsOf = (title: string): string[] =>
+  contentWords(leadSegments(title)[0] ?? '');
+
 export function brandNameOf(title: string): BrandName | null {
-  const [lead = ''] = title.split(SPACED_DASH);
-  const [first = '', ...rest] = listingSegments(
-    lead.replace(EXCLAMATION_OR_QUESTION, ' '),
-  );
+  const [first = '', ...rest] = leadSegments(title);
   const separated =
-    lead !== title || rest.some((segment) => tokenize(segment).length > 0);
+    leadOf(title) !== title ||
+    rest.some((segment) => tokenize(segment).length > 0);
   const oneWord = tokenize(title).length === 1;
   return separated || oneWord ? asName(contentWords(first)) : null;
 }
 
-export function developerNameOf(developer: string | null): BrandName | null {
+export function developerWordsOf(developer: string | null): string[] {
   const core = tokenize(developer ?? '').filter(
     (word) => !DEVELOPER_SUFFIXES.has(word),
   );
-  return asName(contentWords(core.join(' ')));
+  return contentWords(core.join(' '));
 }
+
+export const developerNameOf = (developer: string | null): BrandName | null =>
+  asName(developerWordsOf(developer));
