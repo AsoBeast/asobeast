@@ -18,14 +18,27 @@ const apostropheFragments = (keyword: string): string[] =>
     lowerCase(ending),
   );
 
+const CONTRACTION_ENDINGS: ReadonlySet<string> = new Set([
+  's',
+  'll',
+  're',
+  've',
+]);
+
+const isSplitContraction = (token: string, previous: string | undefined) =>
+  previous !== undefined &&
+  (CONTRACTION_ENDINGS.has(token) || (token === 't' && previous.endsWith('n')));
+
 export function freeWordsOf(keyword: string): ReadonlySet<string> {
   const fragments = new Set(apostropheFragments(keyword));
+  const tokens = tokenize(keyword);
   return new Set(
-    tokenize(keyword).filter(
-      (token) =>
+    tokens.filter(
+      (token, index) =>
         ENGLISH_FUNCTION_WORDS.has(token) ||
         GENERIC_WORDS.has(token) ||
-        fragments.has(token),
+        fragments.has(token) ||
+        isSplitContraction(token, tokens[index - 1]),
     ),
   );
 }

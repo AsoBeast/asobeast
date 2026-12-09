@@ -118,6 +118,7 @@ describe('wordsSplit', () => {
     ).toBe(true);
     expect(wordsSplit('to do list', title('Grocery List'), [])).toBe(true);
     expect(wordsSplit("kid's planner", title('Kid Planner'), [])).toBe(true);
+    expect(wordsSplit('kid s planner', title('Kid Planner'), [])).toBe(true);
   });
 
   it('still needs a word the listing does not hold', () => {

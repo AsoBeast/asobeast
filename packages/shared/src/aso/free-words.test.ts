@@ -16,6 +16,11 @@ describe('freeWordsOf', () => {
     ["don't stop", ['t']],
     ['loan app', ['app']],
     ['free notes', ['free']],
+    ['kid s planner', ['s']],
+    ['you re welcome', ['you', 're']],
+    ['we ll meet', ['we', 'll']],
+    ['they ve won', ['they', 've']],
+    ['don t stop', ['t']],
   ])('answers the free words of "%s"', (keyword, free) => {
     expect([...freeWordsOf(keyword)].sort()).toEqual([...free].sort());
   });
@@ -27,6 +32,8 @@ describe('freeWordsOf', () => {
     'best notes',
     'new york',
     'get fit',
+    's pen notes',
+    'model t',
   ])('keeps every word of "%s"', (keyword) => {
     expect(freeWordsOf(keyword).size).toBe(0);
   });

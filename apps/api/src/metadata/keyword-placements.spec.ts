@@ -224,6 +224,7 @@ describe('keywordPlacements', () => {
       ['to do list', 'list'],
       ['guess the country', 'guess,country'],
       ["kid's planner", 'kid,planner'],
+      ['kid s planner', 'kid,planner'],
     ])(
       'adds to the keyword field only the content words of "%s"',
       (keyword, words) => {
