@@ -39,6 +39,7 @@ export const QUERY_BOUNDS = {
   changeTimelineDays: { min: 1, max: 365, default: 90 },
   chartDates: { min: 1, max: 365, default: 90 },
   historyDays: { min: 1, max: 365 },
+  peerComparisonDays: { min: 1, max: 90, default: 30 },
   storeFunnelDays: {
     min: 7,
     max: STORE_FUNNEL_MAX_DAYS,
