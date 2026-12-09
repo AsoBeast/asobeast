@@ -10,6 +10,7 @@ import {
   CLOCK_FORMATS,
   ClockFormat,
   isValidTimeZone,
+  TIME_ZONE_MAX_CHARS,
   UpdatePreferencesRequest,
 } from '@asobeast/shared';
 
@@ -28,7 +29,7 @@ export class UpdatePreferencesDto implements UpdatePreferencesRequest {
   @ApiPropertyOptional({
     nullable: true,
     example: 'Europe/Warsaw',
-    maxLength: 64,
+    maxLength: TIME_ZONE_MAX_CHARS,
   })
   @IsOptional()
   @Validate(TimeZoneConstraint)

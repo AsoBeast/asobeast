@@ -1,10 +1,10 @@
-const ZONE_MAX_CHARS = 64;
+export const TIME_ZONE_MAX_CHARS = 64;
 const UNKNOWN_ZONE = 'Etc/Unknown';
 
 export function isValidTimeZone(
   value: string | undefined | null,
 ): value is string {
-  if (!value || value.length > ZONE_MAX_CHARS || value === UNKNOWN_ZONE) {
+  if (!value || value.length > TIME_ZONE_MAX_CHARS || value === UNKNOWN_ZONE) {
     return false;
   }
   if (value !== 'UTC' && !value.includes('/')) return false;
