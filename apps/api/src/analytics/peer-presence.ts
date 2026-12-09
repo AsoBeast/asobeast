@@ -22,16 +22,17 @@ export interface PresenceDay {
   moves: ReadonlyMap<string, AppMoves>;
 }
 
-const shiftDay = (key: string, days: number): string =>
-  toDateKey(addDays(new Date(key), days));
+const gapKeys = (day: string): string[] =>
+  Array.from({ length: PAIR_MAX_GAP_DAYS + 1 }, (_, back) =>
+    toDateKey(addDays(new Date(day), -back)),
+  );
 
 function newestList(
   lists: DayLists,
-  day: string,
-  fromDaysBack: number,
+  keys: readonly string[],
 ): readonly string[] | undefined {
-  for (let back = fromDaysBack; back <= PAIR_MAX_GAP_DAYS; back += 1) {
-    const list = lists.get(shiftDay(day, -back));
+  for (const key of keys) {
+    const list = lists.get(key);
     if (list !== undefined) return list;
   }
   return undefined;
@@ -71,13 +72,15 @@ function presenceOn(
   keywords: ReadonlyMap<string, DayLists>,
   date: string,
 ): PresenceDay {
+  const keys = gapKeys(date);
+  const earlier = keys.slice(1);
   const moves = new Map<string, AppMoves>();
   let live = 0;
   for (const lists of keywords.values()) {
-    if (newestList(lists, date, 0) === undefined) continue;
+    if (newestList(lists, keys) === undefined) continue;
     live += 1;
     const today = lists.get(date);
-    const before = newestList(lists, date, 1);
+    const before = newestList(lists, earlier);
     if (today !== undefined && before !== undefined) {
       addMoves(moves, before, today);
     }
@@ -94,10 +97,11 @@ export function heldOn(
   keywords: ReadonlyMap<string, DayLists>,
   day: string,
 ): { live: number; held: ReadonlyMap<string, number> } {
+  const keys = gapKeys(day);
   const held = new Map<string, number>();
   let live = 0;
   for (const lists of keywords.values()) {
-    const list = newestList(lists, day, 0);
+    const list = newestList(lists, keys);
     if (list === undefined) continue;
     live += 1;
     for (const app of list) held.set(app, (held.get(app) ?? 0) + 1);

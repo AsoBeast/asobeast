@@ -58,7 +58,10 @@ interface Line {
   change: number;
 }
 
-const tenth = (value: number): number => Math.round(value * 10) / 10 || 0;
+const tenth = (value: number): number => {
+  const rounded = Math.round(value * 10) / 10;
+  return rounded === 0 ? 0 : rounded;
+};
 
 const isPooled = (
   peer: PeerCandidate,
