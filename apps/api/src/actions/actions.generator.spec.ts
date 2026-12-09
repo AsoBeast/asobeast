@@ -788,7 +788,9 @@ describe('ActionsGenerator', () => {
       ).generateForWorkspace(budget, NOW);
 
       expect(result.verified).toBe(0);
-      expect(prisma.updated).toEqual([]);
+      expect(prisma.updated.map(({ data }) => data)).toEqual([
+        { lastSeenAt: NOW },
+      ]);
     });
 
     const heldFor = (reason: Record<string, unknown>): DetectedAction => {
@@ -829,7 +831,7 @@ describe('ActionsGenerator', () => {
       },
     );
 
-    it('leaves a done row alone while its keyword waits', async () => {
+    it('keeps a done row unverified while its keyword waits', async () => {
       const fingerprint = await fingerprintOf();
       useDetectors([
         {
@@ -845,6 +847,83 @@ describe('ActionsGenerator', () => {
       ).generateForWorkspace(budget, NOW);
 
       expect(result.verified).toBe(0);
+      expect(prisma.updated.map(({ data }) => data)).toEqual([
+        { lastSeenAt: NOW },
+      ]);
+    });
+
+    it('touches a dismissed row while its keyword waits', async () => {
+      const fingerprint = await fingerprintOf();
+      useDetectors([
+        {
+          rule: 'keyword.add_uncovered',
+          detect: () => [heldFor({ blockedBy: ['policy-term'] })],
+        },
+      ]);
+      const prisma = buildPrisma(
+        storedRow(fingerprint, { status: 'DISMISSED' }),
+      );
+
+      const result = await generatorFor(
+        appContext(),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(prisma.updated).toHaveLength(1);
+      expect(prisma.updated[0].data).toEqual({ lastSeenAt: NOW });
+      expect(prisma.updated[0].where).toMatchObject({ status: 'DISMISSED' });
+      expect(result.touched).toBe(1);
+      expect(prisma.events).toEqual([]);
+    });
+
+    it('touches an unverified done row while its keyword waits', async () => {
+      const fingerprint = await fingerprintOf();
+      useDetectors([
+        {
+          rule: 'keyword.add_uncovered',
+          detect: () => [heldFor({ blockedBy: ['policy-term'] })],
+        },
+      ]);
+      const prisma = buildPrisma(
+        storedRow(fingerprint, {
+          status: 'DONE',
+          verifiedAt: null,
+          closedAt: new Date(NOW.getTime() - DAY_MS),
+        }),
+      );
+
+      const result = await generatorFor(
+        appContext(),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(prisma.updated.map(({ data }) => data)).toEqual([
+        { lastSeenAt: NOW },
+      ]);
+      expect(result.verified).toBe(0);
+    });
+
+    it.each([
+      [
+        'a verified done row',
+        { status: 'DONE', verifiedAt: new Date(NOW.getTime() - DAY_MS) },
+      ],
+      ['a resolved row', { status: 'RESOLVED' }],
+    ])('leaves %s alone while its keyword waits', async (_name, overrides) => {
+      const fingerprint = await fingerprintOf();
+      useDetectors([
+        {
+          rule: 'keyword.add_uncovered',
+          detect: () => [heldFor({ blockedBy: ['policy-term'] })],
+        },
+      ]);
+      const prisma = buildPrisma(storedRow(fingerprint, overrides));
+
+      await generatorFor(appContext(), prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
       expect(prisma.updated).toEqual([]);
     });
 
@@ -1112,7 +1191,9 @@ describe('ActionsGenerator', () => {
       );
 
       expect(result.verified).toBe(0);
-      expect(prisma.updated).toEqual([]);
+      expect(prisma.updated.map(({ data }) => data)).toEqual([
+        { lastSeenAt: NOW },
+      ]);
     });
   });
 
@@ -1215,7 +1296,9 @@ describe('ActionsGenerator', () => {
         ).generateForWorkspace(budget, NOW);
 
         expect(result).toMatchObject({ resolved: 0, verified: 0, opened: 0 });
-        expect(prisma.updated).toEqual([]);
+        expect(prisma.updated.map(({ data }) => data)).toEqual(
+          status === 'DONE' ? [{ lastSeenAt: NOW }] : [],
+        );
       }
     });
 
@@ -1251,7 +1334,9 @@ describe('ActionsGenerator', () => {
         ).generateForWorkspace(budget, NOW);
 
         expect(result).toMatchObject({ resolved: 0, verified: 0, opened: 0 });
-        expect(prisma.updated).toEqual([]);
+        expect(prisma.updated.map(({ data }) => data)).toEqual(
+          status === 'DONE' ? [{ lastSeenAt: NOW }] : [],
+        );
       }
     });
 

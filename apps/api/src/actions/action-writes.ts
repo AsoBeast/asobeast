@@ -153,20 +153,32 @@ export const WAITING_STATUSES: ReadonlySet<ActionStatus> = new Set([
   'SNOOZED',
 ]);
 
+const touchedWhileHeld = (row: ExistingRow): boolean =>
+  row.status === 'DISMISSED' ||
+  (row.status === 'DONE' && row.verifiedAt === null);
+
+function heldData(
+  row: ExistingRow,
+  detection: ScoredDetection,
+  now: Date,
+): Prisma.ActionItemUpdateManyMutationInput | null {
+  if (WAITING_STATUSES.has(row.status)) {
+    return explainsWait(detection.evidence)
+      ? { evidence: detection.evidence as unknown as Prisma.InputJsonValue }
+      : null;
+  }
+  return touchedWhileHeld(row) ? { lastSeenAt: now } : null;
+}
+
 export function heldWrite(
   row: ExistingRow,
   detection: ScoredDetection,
+  now: Date,
 ): PlannedWrite | null {
-  if (!WAITING_STATUSES.has(row.status) || !explainsWait(detection.evidence)) {
-    return null;
-  }
-  return {
-    counter: 'touched',
-    write: (tx) =>
-      updateIfUnchanged(tx, row, {
-        evidence: detection.evidence as unknown as Prisma.InputJsonValue,
-      }),
-  };
+  const data = heldData(row, detection, now);
+  return data
+    ? { counter: 'touched', write: (tx) => updateIfUnchanged(tx, row, data) }
+    : null;
 }
 
 const MISSED_WRITES = {

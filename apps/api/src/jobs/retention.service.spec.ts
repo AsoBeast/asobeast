@@ -604,7 +604,7 @@ describe('RetentionService', () => {
 });
 
 describe('RetentionService action pruning', () => {
-  it('prunes only closed actions by closedAt or resolvedAt', async () => {
+  it('prunes only closed actions that stopped firing before the cutoff, by closedAt or resolvedAt', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-07-13T09:30:00.000Z'));
     const prisma = buildPrisma();
     const service = new RetentionService(
@@ -620,12 +620,14 @@ describe('RetentionService action pruning', () => {
       {
         where: {
           status: { in: string[] };
+          lastSeenAt: unknown;
           OR: Array<Record<string, unknown>>;
         };
       },
     ];
     const cutoff = new Date('2026-01-14T00:00:00.000Z');
     expect(where.status.in).toEqual(['DONE', 'DISMISSED', 'RESOLVED']);
+    expect(where.lastSeenAt).toEqual({ lt: cutoff });
     expect(where.OR).toEqual([
       { closedAt: { lt: cutoff } },
       { closedAt: null, resolvedAt: { lt: cutoff } },

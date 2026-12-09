@@ -84,11 +84,12 @@ export const emptyActionRun = (): ActionGenerationResult => EMPTY_RESULT(0);
 function heldSteps(
   scored: readonly ScoredDetection[],
   existing: ReadonlyMap<string, ExistingRow>,
+  now: Date,
 ): PlannedStep[] {
   return scored.flatMap((detection) => {
     const row = existing.get(detection.fingerprint);
     const planned =
-      row && detection.withheld ? heldWrite(row, detection) : null;
+      row && detection.withheld ? heldWrite(row, detection, now) : null;
     return row && planned
       ? [{ ...planned, actionId: row.id, surfaced: null }]
       : [];
@@ -255,7 +256,7 @@ export class ActionsGenerator {
       if (planned) steps.push(detectionStep(planned, row, detection));
     }
 
-    steps.push(...heldSteps(scored, existing));
+    steps.push(...heldSteps(scored, existing, now));
 
     const loaded = new Set(context.apps.map((app) => app.id));
     for (const row of existing.values()) {
