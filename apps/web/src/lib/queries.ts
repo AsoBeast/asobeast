@@ -88,6 +88,7 @@ import {
   getCompetitorSuggestions,
   getCompetitors,
   getShelfPresence,
+  getCompetitorsSinceYesterday,
   getFirstRun,
   getAppRunStatus,
   getHealth,
@@ -243,6 +244,8 @@ export const appKeys = {
   rankingsCompare: (id: string, days: RangeParams, country?: string) =>
     [...appKeys.rankingsCompareRoot(id), days, ...marketKey(country)] as const,
   competitors: (id: string) => [...appKeys.detail(id), "competitors"] as const,
+  competitorsSinceYesterday: (id: string) =>
+    [...appKeys.competitors(id), "since-yesterday"] as const,
   shelfPresence: (id: string) =>
     [...appKeys.detail(id), "shelf-presence"] as const,
   discoveryRoot: (id: string) => [...appKeys.detail(id), "discovery"] as const,
@@ -1081,6 +1084,12 @@ export const competitorsOptions = (id: string) =>
   queryOptions({
     queryKey: appKeys.competitors(id),
     queryFn: () => getCompetitors(id),
+  });
+
+export const competitorsSinceYesterdayOptions = (id: string) =>
+  queryOptions({
+    queryKey: appKeys.competitorsSinceYesterday(id),
+    queryFn: () => getCompetitorsSinceYesterday(id),
   });
 
 export const shelfPresenceOptions = (id: string) =>

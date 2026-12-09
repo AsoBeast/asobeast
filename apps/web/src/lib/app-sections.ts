@@ -28,6 +28,16 @@ export function sectionHref(appId: string, segment: string): string {
 }
 
 export function sectionLink(
+  appId: string,
+  segment: string,
+  query?: Record<string, string>,
+): string;
+export function sectionLink(
+  appId: string | null,
+  segment: string,
+  query?: Record<string, string>,
+): string | null;
+export function sectionLink(
   appId: string | null,
   segment: string,
   query: Record<string, string> = {},
