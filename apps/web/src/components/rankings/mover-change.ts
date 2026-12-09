@@ -1,5 +1,5 @@
 import type { KeywordMover } from "@asobeast/shared";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 
 const BAR_CAP = 20;
 
@@ -53,6 +53,6 @@ export const LAST_RUN: MoverPeriod = {
 };
 
 export const betweenPeriod = (from: string, to: string): MoverPeriod => {
-  const words = `between ${formatDate(from)} and ${formatDate(to)}`;
+  const words = `between ${formatDay(from)} and ${formatDay(to)}`;
   return { within: words, span: words };
 };

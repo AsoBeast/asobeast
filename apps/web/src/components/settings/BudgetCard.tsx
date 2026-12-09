@@ -6,7 +6,6 @@ import { UtilizationMeter } from "@/components/capacity/UtilizationMeter";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { formatNumber, storeLabel } from "@/lib/format";
 import { budgetOptions } from "@/lib/queries";
-import { useViewerZone } from "@/lib/use-viewer-zone";
 import {
   utilizationLevel,
   utilizationPercent,
@@ -17,6 +16,7 @@ import { BudgetSplit } from "./BudgetSplit";
 import { discoveryNote } from "./discovery-note";
 import { localizationsNote, marketListingsNote } from "./market-listings-note";
 import { PanelSubhead } from "./PanelSubhead";
+import { PhraseText } from "@/components/layout/LocalTime";
 import { PanelBody, SettingsPanel } from "./SettingsPanel";
 import { StateWord } from "./StateWord";
 
@@ -26,12 +26,7 @@ const WARNING_COPY =
 export function BudgetCard() {
   const { data: budget } = useSuspenseQuery(budgetOptions);
   const level = utilizationLevel(budget.utilization);
-  const zone = useViewerZone();
-  const completion = budgetCompletionSentence(
-    budget.completion,
-    budget.total,
-    zone,
-  );
+  const completion = budgetCompletionSentence(budget.completion, budget.total);
   const notes = [
     marketListingsNote(budget.marketListings),
     localizationsNote(budget.localizations),
@@ -47,7 +42,13 @@ export function BudgetCard() {
           {`${utilizationStatus(budget.utilization)} · ${utilizationPercent(budget.utilization)}%`}
         </StateWord>
       }
-      footer={completion ? <p className="numeric">{completion}</p> : null}
+      footer={
+        completion ? (
+          <p className="numeric">
+            <PhraseText phrase={completion} />
+          </p>
+        ) : null
+      }
     >
       <PanelBody>
         <BudgetSplit budget={budget} />

@@ -8,7 +8,7 @@ import type {
   Store,
 } from "@asobeast/shared";
 import { ApiError } from "@/lib/api";
-import { formatDate, storeLabel } from "@/lib/format";
+import { formatDay, storeLabel } from "@/lib/format";
 
 const STORE_DID_NOT_ANSWER = "The store did not answer. Try again in a moment.";
 
@@ -103,7 +103,7 @@ export function noAppsBody(
   chart: Pick<ChartPage["chart"], "store" | "genreName">,
   day: string,
 ): string {
-  return `${storeLabel(chart.store)} listed no apps in ${chart.genreName} on ${formatDate(day)}. A category can have no apps of one kind, such as paid apps.`;
+  return `${storeLabel(chart.store)} listed no apps in ${chart.genreName} on ${formatDay(day)}. A category can have no apps of one kind, such as paid apps.`;
 }
 
 export function noAppsToast(store: Store): string {

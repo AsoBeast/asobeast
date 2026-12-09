@@ -4,7 +4,7 @@ import type {
   ChartEntryItem,
   ChartPage,
 } from "@asobeast/shared";
-import { formatCountry, formatDate, formatDayMonth } from "@/lib/format";
+import { formatCountry, formatDay, formatDayMonth } from "@/lib/format";
 import { COLLECTION_LABELS } from "./chart-params";
 
 export interface MovementCounts {
@@ -153,7 +153,7 @@ function uncapturedLede(pages: readonly SummaryPage[], day: string | null) {
       text:
         dates.length === 0 || !day
           ? `${category} has not been captured yet.`
-          : `${category} has no capture on ${formatDate(day)}.`,
+          : `${category} has no capture on ${formatDay(day)}.`,
     },
   ];
 }

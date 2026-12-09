@@ -13,6 +13,7 @@ import {
 import { pairKey } from './keyword-import';
 import { KeywordTracker } from './keyword-tracker';
 import { KeywordApp } from './keywords.support';
+import { movedKeywordIds } from './moved-keywords';
 import { currentHomeLocalization } from './home-localization-guard';
 import { homeLocalizationOf, readsKeywordField } from './localization-markets';
 import { MarketListingRequests } from './market-listing.requests';
@@ -255,14 +256,42 @@ export class KeywordFieldWriter {
         !held(keyword.country, keyword.text),
     );
     if (untracked.length === 0) return;
+    const moved = await movedKeywordIds(
+      tx,
+      app,
+      localization,
+      untracked.map(({ keywordId, keyword }) => ({ keywordId, ...keyword })),
+    );
+    const ids = untracked.map((row) => row.keywordId);
+    await this.updateFieldKeywords(
+      tx,
+      app,
+      ids.filter((id) => moved.has(id)),
+      { source: 'MANUAL' },
+    );
+    await this.updateFieldKeywords(
+      tx,
+      app,
+      ids.filter((id) => !moved.has(id)),
+      { active: false },
+    );
+  }
+
+  private async updateFieldKeywords(
+    tx: Prisma.TransactionClient,
+    app: KeywordApp,
+    keywordIds: string[],
+    data: Prisma.TrackedKeywordUpdateManyMutationInput,
+  ): Promise<void> {
+    if (keywordIds.length === 0) return;
     await tx.trackedKeyword.updateMany({
       where: {
         appId: app.id,
         active: true,
         source: 'KEYWORD_FIELD',
-        keywordId: { in: untracked.map((row) => row.keywordId) },
+        keywordId: { in: keywordIds },
       },
-      data: { active: false },
+      data,
     });
   }
 }

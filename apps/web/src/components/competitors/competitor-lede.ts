@@ -1,9 +1,5 @@
-import {
-  CHANGE_FIELD_LABELS,
-  utcDayOf,
-  type ChangeEventItem,
-} from "@asobeast/shared";
-import { formatDayMonth } from "@/lib/format";
+import { CHANGE_FIELD_LABELS, type ChangeEventItem } from "@asobeast/shared";
+import { formatMomentDayMonth } from "@/lib/format";
 import { UNNAMED_COMPETITOR } from "./comparison-scores";
 
 export const LEDE_CHANGE_DAYS = 7;
@@ -50,7 +46,7 @@ export function competitorLede(
   }
   const changedApps = new Set(rivalEvents.map((event) => event.appId)).size;
   const field = CHANGE_FIELD_LABELS[latest.field].toLowerCase();
-  const day = formatDayMonth(utcDayOf(new Date(latest.capturedAt)));
+  const day = formatMomentDayMonth(latest.capturedAt, "UTC");
   const others =
     changedApps > 1
       ? ` ${changedApps - 1} more changed ${changedApps === 2 ? "its" : "their"} listing in the last ${LEDE_CHANGE_DAYS} days.`

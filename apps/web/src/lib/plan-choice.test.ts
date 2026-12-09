@@ -35,7 +35,8 @@ import {
   COLLECTION_PAUSED,
   ASK_THE_OWNER,
 } from "./plan-choice";
-import { formatDate } from "./format";
+import { trialStartedToast } from "./checkout-return";
+import { formatMomentDate } from "./format";
 
 const NOW = new Date("2026-10-22T12:00:00.000Z");
 const CLOCK = { now: NOW, timeZone: "UTC" };
@@ -181,16 +182,19 @@ describe("paywallStatusLine", () => {
 
 describe("planStatusLine", () => {
   it("tells a stalled subscription what restarts tracking", () => {
-    expect(planStatusLine(stalled)).toContain("payment method");
+    expect(planStatusLine(stalled, "UTC")).toContain("payment method");
   });
 
   it("keeps the data reassurance for a workspace with no subscription", () => {
-    expect(planStatusLine(lapsedTrial)).toContain("readable and exportable");
+    expect(planStatusLine(lapsedTrial, "UTC")).toContain(
+      "readable and exportable",
+    );
   });
 
   it("reports a cancellation that has not taken effect yet", () => {
     const line = planStatusLine(
       planOf({ cancelAtPeriodEnd: true, renewsAt: "2026-10-01T00:00:00.000Z" }),
+      "UTC",
     );
 
     expect(line).toContain("Cancelled");
@@ -207,41 +211,43 @@ describe("a plan switch scheduled for the end of the period", () => {
   });
 
   it("names the next plan and the day it starts in settings", () => {
-    expect(planStatusLine(scheduled)).toBe(
-      `Switches to Indie on ${formatDate(RENEWS)}.`,
+    expect(planStatusLine(scheduled, "UTC")).toBe(
+      `Switches to Indie on ${formatMomentDate(RENEWS, "UTC")}.`,
     );
   });
 
   it("names the switch on the paywall instead of a renewal", () => {
     expect(paywallStatusLine(scheduled, CLOCK)).toBe(
-      `Your Ultimate plan switches to Indie on ${formatDate(RENEWS)}.`,
+      `Your Ultimate plan switches to Indie on ${formatMomentDate(RENEWS, "UTC")}.`,
     );
   });
 
   it("keeps the renewal line when nothing is scheduled", () => {
-    expect(planStatusLine({ ...scheduled, scheduledPlan: null })).toBe(
-      `Renews on ${formatDate(RENEWS)}.`,
+    expect(planStatusLine({ ...scheduled, scheduledPlan: null }, "UTC")).toBe(
+      `Renews on ${formatMomentDate(RENEWS, "UTC")}.`,
     );
-    expect(planStatusLine({ ...scheduled, scheduledPlan: undefined })).toBe(
-      `Renews on ${formatDate(RENEWS)}.`,
-    );
+    expect(
+      planStatusLine({ ...scheduled, scheduledPlan: undefined }, "UTC"),
+    ).toBe(`Renews on ${formatMomentDate(RENEWS, "UTC")}.`);
   });
 
   it("names no day it does not know", () => {
-    expect(planStatusLine({ ...scheduled, renewsAt: null })).toBe(
+    expect(planStatusLine({ ...scheduled, renewsAt: null }, "UTC")).toBe(
       "Billed monthly until you cancel.",
     );
   });
 
   it("lets a cancellation outrank the switch", () => {
-    expect(planStatusLine({ ...scheduled, cancelAtPeriodEnd: true })).toBe(
-      `Cancelled. Access continues until ${formatDate(RENEWS)}.`,
+    expect(
+      planStatusLine({ ...scheduled, cancelAtPeriodEnd: true }, "UTC"),
+    ).toBe(
+      `Cancelled. Access continues until ${formatMomentDate(RENEWS, "UTC")}.`,
     );
   });
 
   it("lets a stalled subscription outrank the switch", () => {
-    expect(planStatusLine({ ...stalled, scheduledPlan: "indie" })).toBe(
-      planStatusLine(stalled),
+    expect(planStatusLine({ ...stalled, scheduledPlan: "indie" }, "UTC")).toBe(
+      planStatusLine(stalled, "UTC"),
     );
   });
 });
@@ -273,7 +279,7 @@ describe("a first payment still being confirmed", () => {
 
   it("says the payment is confirming on the paywall and in settings", () => {
     expect(paywallStatusLine(pending, CLOCK)).toBe(PAYMENT_CONFIRMING);
-    expect(planStatusLine(pending)).toBe(PAYMENT_CONFIRMING);
+    expect(planStatusLine(pending, "UTC")).toBe(PAYMENT_CONFIRMING);
   });
 
   it("says the payment is confirming ahead of a trial that is still running", () => {
@@ -296,7 +302,7 @@ describe("a trial offered on the wall", () => {
     hasBillingAccount: false,
     trialOffer: { days: 7 },
   });
-  const ENDS_ON = formatDate("2026-10-29T12:00:00.000Z");
+  const ENDS_ON = formatMomentDate("2026-10-29T12:00:00.000Z", "UTC");
 
   it("starts a free trial instead of a checkout", () => {
     expect(planAction(offered, "indie")).toBe("trial");
@@ -349,7 +355,7 @@ describe("a trial offered on the wall", () => {
   });
 
   it("points settings at the wall", () => {
-    expect(planStatusLine(offered)).toBe(
+    expect(planStatusLine(offered, "UTC")).toBe(
       "Start your free trial from the plan page.",
     );
   });
@@ -379,26 +385,26 @@ describe("a card backed trial", () => {
   });
 
   it("says when the trial ends and what it costs then", () => {
-    expect(planStatusLine(TRIALING)).toBe(
-      `Trial until ${formatDate(ENDS)}, then $10 per month.`,
+    expect(planStatusLine(TRIALING, "UTC")).toBe(
+      `Trial until ${formatMomentDate(ENDS, "UTC")}, then $10 per month.`,
     );
     expect(paywallStatusLine(TRIALING, CLOCK)).toBe(
-      `Your trial runs until ${formatDate(ENDS)}, then $10 per month. Change or cancel it in the billing portal.`,
+      `Your trial runs until ${formatMomentDate(ENDS, "UTC")}, then $10 per month. Change or cancel it in the billing portal.`,
     );
     expect(planAction(TRIALING, "ultimate")).toBe("change");
   });
 
   it("invents no price for an unknown interval", () => {
-    expect(planStatusLine({ ...TRIALING, billingInterval: null })).toBe(
-      `Trial until ${formatDate(ENDS)}.`,
+    expect(planStatusLine({ ...TRIALING, billingInterval: null }, "UTC")).toBe(
+      `Trial until ${formatMomentDate(ENDS, "UTC")}.`,
     );
   });
 
   it("says a cancelled trial charges nothing", () => {
     const cancelled = { ...TRIALING, cancelAtPeriodEnd: true };
-    const line = `Cancelled. Your trial ends on ${formatDate(ENDS)} and nothing is charged.`;
+    const line = `Cancelled. Your trial ends on ${formatMomentDate(ENDS, "UTC")} and nothing is charged.`;
 
-    expect(planStatusLine(cancelled)).toBe(line);
+    expect(planStatusLine(cancelled, "UTC")).toBe(line);
     expect(paywallStatusLine(cancelled, CLOCK)).toBe(line);
   });
 
@@ -412,7 +418,7 @@ describe("a card backed trial", () => {
       trialEndsAt: ENDS,
     });
 
-    expect(planStatusLine(declined)).toBe(DECLINED);
+    expect(planStatusLine(declined, "UTC")).toBe(DECLINED);
     expect(paywallStatusLine(declined, CLOCK)).toBe(DECLINED);
   });
 
@@ -445,22 +451,107 @@ describe("a card backed trial", () => {
   });
 
   it("keeps the stalled sentence for a paying customer that once trialed", () => {
-    expect(planStatusLine(stalled)).not.toBe(DECLINED);
+    expect(planStatusLine(stalled, "UTC")).not.toBe(DECLINED);
     expect(paywallStatusLine(stalled, CLOCK)).not.toBe(DECLINED);
   });
 
   it("counts down the banner and names the plan and its price", () => {
-    expect(trialBannerLine(5, TRIALING)).toBe(
+    expect(trialBannerLine(5, TRIALING, "UTC")).toBe(
       "Trial ends in 5 days, then Indie at $10 per month.",
     );
-    expect(trialBannerLine(1, TRIALING)).toBe(
+    expect(trialBannerLine(1, TRIALING, "UTC")).toBe(
       "Trial ends in 1 day, then Indie at $10 per month.",
     );
-    expect(trialBannerLine(5, undefined)).toBe("Trial ends in 5 days.");
-    expect(trialBannerLine(5, { ...TRIALING, cancelAtPeriodEnd: true })).toBe(
-      `Trial ends on ${formatDate(ENDS)}. Nothing will be charged.`,
+    expect(trialBannerLine(5, undefined, "UTC")).toBe("Trial ends in 5 days.");
+    expect(
+      trialBannerLine(5, { ...TRIALING, cancelAtPeriodEnd: true }, "UTC"),
+    ).toBe(
+      `Trial ends on ${formatMomentDate(ENDS, "UTC")}. Nothing will be charged.`,
     );
   });
+});
+
+describe("billing dates in the viewer's zone", () => {
+  const LA = "America/Los_Angeles";
+  const TRIAL_END = "2026-07-11T03:00:00.000Z";
+  const LATE_UTC = "2026-07-10T11:00:00.000Z";
+  const trialing = (endsAt: string) =>
+    planOf({
+      plan: "indie",
+      trialing: true,
+      trialEndsAt: endsAt,
+      renewsAt: endsAt,
+      billingInterval: "month",
+    });
+  const laClock = { now: NOW, timeZone: LA };
+
+  it.each([
+    [TRIAL_END, LA, "Jul 10, 2026"],
+    [TRIAL_END, "UTC", "Jul 11, 2026"],
+    [LATE_UTC, "Pacific/Kiritimati", "Jul 11, 2026"],
+    [LATE_UTC, "UTC", "Jul 10, 2026"],
+  ])("words a trial ending %s in %s as %s", (endsAt, zone, day) => {
+    expect(planStatusLine(trialing(endsAt), zone)).toBe(
+      `Trial until ${day}, then $10 per month.`,
+    );
+  });
+
+  it("words the trial bar of a cancelled trial in the viewer's zone", () => {
+    expect(
+      trialBannerLine(
+        5,
+        { ...trialing(TRIAL_END), cancelAtPeriodEnd: true },
+        LA,
+      ),
+    ).toBe("Trial ends on Jul 10, 2026. Nothing will be charged.");
+  });
+
+  it("words the wall's trial lines in the viewer's zone", () => {
+    expect(paywallStatusLine(trialing(TRIAL_END), laClock)).toBe(
+      "Your trial runs until Jul 10, 2026, then $10 per month. Change or cancel it in the billing portal.",
+    );
+    expect(
+      paywallStatusLine(
+        planOf({ trialEndsAt: TRIAL_END, entitled: false, subscribed: false }),
+        laClock,
+      ),
+    ).toBe("Your trial ended on Jul 10, 2026. Your data is still here.");
+  });
+
+  it("words renewals, cancellations and switches in the viewer's zone", () => {
+    const paid = planOf({ renewsAt: TRIAL_END });
+
+    expect(planStatusLine(paid, LA)).toBe("Renews on Jul 10, 2026.");
+    expect(planStatusLine({ ...paid, cancelAtPeriodEnd: true }, LA)).toBe(
+      "Cancelled. Access continues until Jul 10, 2026.",
+    );
+    expect(
+      paywallStatusLine({ ...paid, scheduledPlan: "ultimate" }, laClock),
+    ).toBe("Your Indie plan switches to Ultimate on Jul 10, 2026.");
+  });
+
+  it.each([
+    "America/Los_Angeles",
+    "Europe/Warsaw",
+    "Asia/Kathmandu",
+    "Pacific/Kiritimati",
+    "UTC",
+  ])(
+    "the wall and the sentences after checkout name the same day in %s",
+    (timeZone) => {
+      const now = new Date("2026-07-04T03:00:00.000Z");
+      const offer = { days: 7 };
+      const promised = trialEndLabel(offer, { now, timeZone });
+      const trialEndsAt = trialEndsOn(offer, now).toISOString();
+
+      expect(planStatusLine(trialing(trialEndsAt), timeZone)).toContain(
+        promised,
+      );
+      expect(trialStartedToast(trialing(trialEndsAt), timeZone)).toContain(
+        promised,
+      );
+    },
+  );
 });
 
 describe("paymentNote", () => {
@@ -569,7 +660,7 @@ describe("confirmEmailParts", () => {
 });
 
 describe("the wall around the checkout", () => {
-  const ENDS_ON = formatDate("2026-10-29T12:00:00.000Z");
+  const ENDS_ON = formatMomentDate("2026-10-29T12:00:00.000Z", "UTC");
 
   it("names the trial end, the free days and how to cancel", () => {
     expect(trustLines({ days: 7 }, CLOCK)).toEqual([

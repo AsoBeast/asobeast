@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatDate } from "./format";
+import { formatMomentDate } from "./format";
 import { summaryFromCatalog } from "./order-summary";
 
 const CLOCK = { now: new Date("2026-10-22T12:00:00.000Z"), timeZone: "UTC" };
-const ENDS_ON = formatDate("2026-10-29T12:00:00.000Z");
+const ENDS_ON = formatMomentDate("2026-10-29T12:00:00.000Z", "UTC");
 
 describe("summaryFromCatalog", () => {
   it("charges nothing today and names the first charge of a trial", () => {

@@ -1,7 +1,7 @@
 import type { AlertEventItem } from "@asobeast/shared";
 import { EVENT_LABELS } from "@/components/settings/alert-event-copy";
 import { isNewSince } from "@/lib/alerts-seen";
-import { formatCountry, formatDate, momentDay } from "@/lib/format";
+import { formatCountry, formatDay, momentDay } from "@/lib/format";
 import { matchesSearch } from "@/lib/search-text";
 import { dayBefore } from "@/lib/utc-day";
 
@@ -14,7 +14,7 @@ export interface DayGroup {
 function dayLabel(day: string, today: string): string {
   if (day === today) return "Today";
   if (day === dayBefore(today, 1)) return "Yesterday";
-  return formatDate(`${day}T00:00:00.000Z`);
+  return formatDay(day);
 }
 
 export function dayGroups(

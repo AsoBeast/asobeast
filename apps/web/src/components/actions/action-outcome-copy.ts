@@ -3,7 +3,7 @@ import {
   type ActionOutcome,
   type ActionOutcomeVerdict,
 } from "@asobeast/shared";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { metricValue, TREND_METRIC_LABEL } from "./action-trend-chart";
 
 export const OUTCOME_VERDICT_LABEL: Record<ActionOutcomeVerdict, string> = {
@@ -33,9 +33,9 @@ export function outcomeSentence(
 ): string {
   if (outcome.verdict === "pending") {
     const from = outcome.beforeDate ?? outcome.afterDate;
-    return `${from ? `Measured from ${formatDate(from)}. ` : ""}AsoBeast needs three days of data after you marked it done.`;
+    return `${from ? `Measured from ${formatDay(from)}. ` : ""}AsoBeast needs three days of data after you marked it done.`;
   }
   const scale = depth ?? RANK_DEPTH;
   const label = TREND_METRIC_LABEL[outcome.metric];
-  return `${label} ${valueOf(outcome, outcome.before, scale)} → ${valueOf(outcome, outcome.after, scale)} between ${formatDate(outcome.beforeDate)} and ${formatDate(outcome.afterDate)}.`;
+  return `${label} ${valueOf(outcome, outcome.before, scale)} → ${valueOf(outcome, outcome.after, scale)} between ${formatDay(outcome.beforeDate)} and ${formatDay(outcome.afterDate)}.`;
 }

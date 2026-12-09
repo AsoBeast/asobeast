@@ -26,6 +26,7 @@ const sources = (
   listings: new Map(listings),
   localized: new Map(localized),
   keywordFields: fieldPhrases(fields),
+  importedFields: new Set(),
 });
 
 describe('judgeKeywordCoverage', () => {
@@ -341,6 +342,18 @@ describe('judgeKeywordCoverage on words split across the App Store fields', () =
         texts({ title: 'Café', subtitle: 'Guide' }),
       ),
     ).toMatchObject({ uncovered: true, wordsSplit: false });
+  });
+
+  it('covers an App Store keyword whose only missing word is a plural of a present one', () => {
+    const tinder = texts({ title: 'Tinder Dating App: Date & Chat' });
+    expect(judge(appStore, 'dating apps', tinder)).toMatchObject({
+      uncovered: false,
+      wordsSplit: true,
+    });
+    expect(judge(play, 'dating apps', tinder)).toMatchObject({
+      uncovered: true,
+      wordsSplit: false,
+    });
   });
 
   it('keeps a Google Play keyword uncovered when its words are split', () => {

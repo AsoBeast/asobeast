@@ -1,6 +1,7 @@
 import {
   LintIssue,
   lintShortDescription,
+  lintTitle,
   MetadataFieldAudit,
   tokenize,
 } from '@asobeast/shared';
@@ -359,5 +360,53 @@ describe('metadata.fix_lint in market listings', () => {
       }),
     );
     expect(new Set(fingerprints).size).toBe(2);
+  });
+});
+
+describe('metadata.fix_lint on a google play policy term', () => {
+  const play = (title: string, summary: string) =>
+    app(
+      [
+        field({
+          value: title,
+          chars: title.length,
+          limit: 30,
+          issues: lintTitle(title, 30, 'GOOGLE_PLAY'),
+        }),
+        field({
+          field: 'shortDescription',
+          value: summary,
+          chars: summary.length,
+          limit: 80,
+          issues: lintShortDescription(
+            summary,
+            { titleWords: tokenize(title) },
+            80,
+          ),
+        }),
+      ],
+      { store: 'GOOGLE_PLAY' },
+    );
+
+  it('opens nothing for a term that makes no claim', () => {
+    expect(
+      detect([
+        play(
+          'Zillow: Homes for Sale & Rent',
+          'Find homes for sale and rent near you',
+        ),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('opens an action for a term that reads as a claim', () => {
+    const [detection] = detect([
+      play('Best Habit Tracker', 'Track habits and streaks every day'),
+    ]);
+
+    expect(detection).toMatchObject({
+      discriminator: 'title',
+      evidence: { issues: [{ rule: 'policy-term', offendingText: 'best' }] },
+    });
   });
 });

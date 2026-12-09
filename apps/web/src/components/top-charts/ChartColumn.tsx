@@ -19,7 +19,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useFocusGroupClaim } from "@/lib/focus-handoff";
-import { useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
 import { CaptureTodayButton } from "./CaptureTodayButton";
 import {
@@ -45,6 +44,7 @@ import {
 import { MovementBar } from "./MovementBar";
 import { compareLabel } from "./movement";
 import { OWN_ROW_BAR, ROW_REVEAL_GROUP, RowActions } from "./RowActions";
+import { PhraseText } from "@/components/layout/LocalTime";
 
 const ROW =
   "grid h-10 grid-cols-[1.5rem_1rem_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-md px-2 text-dense transition-colors duration-150 ease-out hover:bg-muted sm:h-9";
@@ -86,7 +86,6 @@ export function ChartColumn({
   search: Pick<ChartSearch, "compare" | "date">;
 }) {
   const headingId = useId();
-  const zone = useViewerZone();
   const context = useMemo(
     () => rowContextOf({ chart: page.chart, apps: page.apps }, apps),
     [page.chart, page.apps, apps],
@@ -141,7 +140,11 @@ export function ChartColumn({
         )}
       </CardContent>
       <CardFooter className="flex-wrap justify-between gap-x-4 gap-y-2">
-        {page.capture ? <span>{capturedLine(page.capture, zone)}</span> : null}
+        {page.capture ? (
+          <span>
+            <PhraseText phrase={capturedLine(page.capture)} />
+          </span>
+        ) : null}
         <div
           ref={actions}
           className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2"

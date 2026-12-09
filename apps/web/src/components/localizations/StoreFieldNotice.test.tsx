@@ -12,9 +12,15 @@ const render = (at: string | null) =>
 
 describe("StoreFieldNotice", () => {
   it("keeps the last read in its own element a translator can replace", () => {
-    expect(render("2026-07-04T04:00:00.000Z")).toContain(
-      "<span>Imported from App Store Connect · last read Jul 3, 2026, 9:00 PM UTC-7.</span>",
+    const markup = render("2026-07-04T04:00:00.000Z");
+
+    expect(markup).toContain(
+      "<span>Imported from App Store Connect · last read </span>",
     );
+    expect(markup).toContain(
+      '<span aria-hidden="true">Jul 3, 2026, 9:00 PM UTC-7</span>',
+    );
+    expect(markup).toContain("</time><span>.</span>");
   });
 
   it("keeps a field never read in its own element", () => {

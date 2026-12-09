@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
-import { formatDate } from "../src/lib/format";
+import { formatMomentDate } from "../src/lib/format";
 import { THEMES } from "./contrast-check.mts";
 import { utcTimestampDaysAgo } from "./fixtures.mts";
 
@@ -29,7 +29,7 @@ test("the Added column starts hidden and the Columns menu offers it", async ({
   ).not.toBeChecked();
 });
 
-test("shows the UTC day each keyword was added and remembers the choice", async ({
+test("shows the day each keyword was added and remembers the choice", async ({
   page,
 }) => {
   await page.goto(KEYWORDS);
@@ -38,7 +38,7 @@ test("shows the UTC day each keyword was added and remembers the choice", async 
 
   const row = page.getByRole("row", { name: /time blocking/ });
   await expect(row.locator("time")).toHaveText(
-    formatDate(utcTimestampDaysAgo(2)),
+    formatMomentDate(utcTimestampDaysAgo(2), "UTC"),
   );
   await expect(row.locator("time")).toHaveAttribute(
     "datetime",

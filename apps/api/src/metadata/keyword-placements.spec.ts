@@ -17,6 +17,8 @@ const placementsOf = (
   options: {
     appName?: string;
     keywordField?: string[];
+    fieldLocalization?: string;
+    imported?: string[];
     purpose?: PlacementPurpose;
   } = {},
 ): KeywordPlacement[] => {
@@ -25,8 +27,14 @@ const placementsOf = (
     sources: sourcesOf(
       view,
       options.keywordField
-        ? [{ localization: 'en-US', phrases: options.keywordField }]
+        ? [
+            {
+              localization: options.fieldLocalization ?? 'en-US',
+              phrases: options.keywordField,
+            },
+          ]
         : [],
+      options.imported ?? ['en-US'],
     ),
     ...(options.appName ? { appName: options.appName } : {}),
   });
@@ -48,6 +56,70 @@ const inField = (
 };
 
 describe('keywordPlacements', () => {
+  describe('a keyword field asobeast has not seen saved', () => {
+    const listing = texts({
+      title: 'Daily Planner Pro: Notes App',
+      subtitle: 'Agenda, tasks and calendar',
+    });
+    const fieldOf = (options: Parameters<typeof placementsOf>[3]) =>
+      inField(
+        placementsOf(
+          Store.APP_STORE,
+          listing,
+          tracked('habit journal'),
+          options,
+        ),
+        'keywordField',
+      );
+    const unsaved = {
+      room: false,
+      free: 0,
+      after: null,
+      blockedBy: ['keyword-field-unsaved'],
+    };
+
+    it('App Store: an unsaved keyword field takes nothing', () => {
+      expect(fieldOf({ imported: [] })).toMatchObject({
+        ...unsaved,
+        words: 'habit,journal',
+        needs: 13,
+      });
+    });
+
+    it('App Store: a saved keyword field still takes the words', () => {
+      expect(fieldOf({ keywordField: ['widget'], imported: [] })).toMatchObject(
+        {
+          room: true,
+          free: 94,
+          after: 'widget,habit,journal',
+          blockedBy: [],
+        },
+      );
+    });
+
+    it('App Store: the keyword field of another localization does not count as saved', () => {
+      expect(
+        fieldOf({
+          keywordField: ['widget'],
+          fieldLocalization: 'es-MX',
+          imported: [],
+        }),
+      ).toMatchObject(unsaved);
+    });
+
+    it('App Store: an imported empty keyword field takes the words', () => {
+      expect(fieldOf({ imported: ['en-US'] })).toMatchObject({
+        room: true,
+        free: 100,
+        blockedBy: [],
+      });
+    });
+
+    it('App Store: an import that did not serve the localization leaves it unknown', () => {
+      expect(fieldOf({ imported: ['en-GB'] })).toMatchObject(unsaved);
+    });
+  });
+
   it('Play: a policy term blocks the title and the short description', () => {
     const placements = placementsOf(
       Store.GOOGLE_PLAY,
@@ -118,17 +190,73 @@ describe('keywordPlacements', () => {
     expect(subtitle.after).toBe('Retouch and share editor');
   });
 
-  it('App Store: a generic word blocks the keyword field', () => {
+  it('App Store: a generic word stays out of the keyword field', () => {
     const placements = placementsOf(
       Store.APP_STORE,
       texts({ title: 'Snapshot Pro' }),
       tracked('camera app'),
     );
 
-    expect(inField(placements, 'keywordField').blockedBy).toEqual([
-      'contains-generic-word',
-    ]);
-    expect(inField(placements, 'subtitle').blockedBy).toEqual([]);
+    expect(inField(placements, 'keywordField')).toMatchObject({
+      words: 'camera',
+      blockedBy: [],
+    });
+    expect(inField(placements, 'subtitle')).toMatchObject({
+      words: 'camera',
+      blockedBy: [],
+    });
+  });
+
+  describe('App Store: words the store matches anyway', () => {
+    const notably = texts({
+      title: 'Notably',
+      subtitle: 'Write, plan and organize',
+    });
+    const placed = (keyword: string, title?: string) =>
+      placementsOf(
+        Store.APP_STORE,
+        title ? texts({ title }) : notably,
+        tracked(keyword),
+        { keywordField: ['habit'] },
+      );
+
+    it.each([
+      ['to do list', 'list'],
+      ['guess the country', 'guess,country'],
+      ["kid's planner", 'kid,planner'],
+      ['kid s planner', 'kid,planner'],
+    ])(
+      'adds to the keyword field only the content words of "%s"',
+      (keyword, words) => {
+        expect(inField(placed(keyword), 'keywordField')).toMatchObject({
+          words,
+          blockedBy: [],
+        });
+      },
+    );
+
+    it('never advises the word free', () => {
+      const placements = placed('free notes');
+      expect(inField(placements, 'subtitle').words).toBe('notes');
+      expect(
+        placements.every((placement) => !placement.words.includes('free')),
+      ).toBe(true);
+    });
+
+    it('adds the loan of loan app to the keyword field', () => {
+      expect(inField(placed('loan app', 'Kuda'), 'keywordField')).toMatchObject(
+        { words: 'loan', blockedBy: [] },
+      );
+    });
+
+    it.each(['free apps', 'free', 'app'])(
+      'blocks "%s", a keyword made only of free words',
+      (keyword) => {
+        expect(placed(keyword).map((placement) => placement.blockedBy)).toEqual(
+          [['only-free-words'], ['only-free-words'], ['only-free-words']],
+        );
+      },
+    );
   });
 
   it('App Store: the own brand blocks the keyword field', () => {
@@ -280,6 +408,75 @@ describe('keywordPlacements to strengthen a weak keyword', () => {
       'subtitle',
     ]);
     expect(inField(placements, 'subtitle').words).toBe('editor');
+  });
+
+  it('strengthen: App Store moves the words out of the keyword field', () => {
+    const placements = placementsOf(
+      Store.APP_STORE,
+      texts({ title: 'Notably: Notes, Tasks, AI', subtitle: 'Write and plan' }),
+      tracked('habit tracker'),
+      { keywordField: ['habit', 'tracker', 'journal'], purpose: 'strengthen' },
+    );
+
+    expect(inField(placements, 'subtitle')).toMatchObject({
+      words: 'habit tracker',
+      room: true,
+      blockedBy: [],
+      removes: { field: 'keywordField', words: 'habit,tracker' },
+    });
+  });
+
+  it('strengthen: App Store keeps the free words a strong field needs to hold the phrase', () => {
+    const placements = placementsOf(
+      Store.APP_STORE,
+      texts({ title: 'Notably', subtitle: 'Write and plan' }),
+      tracked('to do list'),
+      { keywordField: ['to do list'], purpose: 'strengthen' },
+    );
+
+    expect(inField(placements, 'subtitle')).toMatchObject({
+      words: 'to do list',
+      blockedBy: [],
+      removes: { field: 'keywordField', words: 'to,do,list' },
+    });
+  });
+
+  it('strengthen: a move the keyword field does not hold removes nothing', () => {
+    const placements = placementsOf(
+      Store.APP_STORE,
+      texts({ title: 'Notably', subtitle: 'Write and plan' }),
+      tracked('habit tracker'),
+      {
+        keywordField: ['habit tracker diary', 'journal'],
+        purpose: 'strengthen',
+      },
+    );
+
+    expect(inField(placements, 'subtitle')).toHaveProperty('removes', {
+      field: 'keywordField',
+      words: 'habit,tracker',
+    });
+    expect(
+      placementsOf(
+        Store.APP_STORE,
+        texts({ title: 'Notably', subtitle: 'Write and plan' }),
+        tracked('photo editor'),
+        { keywordField: ['journal'], purpose: 'strengthen' },
+      ).every((placement) => !('removes' in placement)),
+    ).toBe(true);
+  });
+
+  it('cover: a placement never removes words', () => {
+    const placements = placementsOf(
+      Store.APP_STORE,
+      texts({ title: 'Notably' }),
+      tracked('habit tracker'),
+      { keywordField: ['habit', 'journal'] },
+    );
+
+    expect(placements.every((placement) => !('removes' in placement))).toBe(
+      true,
+    );
   });
 
   it('strengthen: Play policy terms leave no strong field', () => {

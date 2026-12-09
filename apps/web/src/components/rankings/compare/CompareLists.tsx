@@ -3,7 +3,7 @@
 import { useQueryState } from "nuqs";
 import type { ComparedKeyword, RankingsComparison } from "@asobeast/shared";
 import { Tabs, TabsList, TabsOption } from "@/components/ui/tabs";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatDay, formatNumber } from "@/lib/format";
 import { COMPARE_LISTS, compareListParser } from "@/lib/search-params";
 import { betweenPeriod } from "../mover-change";
 import { MoverList } from "../MoverList";
@@ -49,7 +49,7 @@ export function CompareLists({
   if (fromDay === toDay) {
     return (
       <p className="text-body text-muted-foreground">
-        {`Both dates read the check of ${formatDate(toDay)}. Pick an earlier From day.`}
+        {`Both dates read the check of ${formatDay(toDay)}. Pick an earlier From day.`}
       </p>
     );
   }

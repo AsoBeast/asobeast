@@ -159,7 +159,8 @@ test.describe("on a phone in Japan", () => {
     const html = (await (await page.goto("/settings"))?.text()) ?? "";
     await page.waitForLoadState("networkidle");
 
-    expect(html).toContain("The next run starts Jul 31, 2026, 12:00 PM UTC+9");
+    expect(html).toContain(">The next run starts <");
+    expect(html).toContain(">Jul 31, 2026, 12:00 PM UTC+9<");
     expect(errors).toEqual([]);
   });
 
@@ -174,8 +175,12 @@ test.describe("on a phone in Japan", () => {
 
     expect(html).toContain("Jul 31, 2026, 5:00 AM UTC+2");
     await expect(
-      page.getByText("The next run starts Jul 31, 2026, 12:00 PM UTC+9"),
-    ).toBeVisible();
+      page
+        .getByRole("main")
+        .locator("p", { hasText: "The next run starts" })
+        .locator("time > [aria-hidden]")
+        .first(),
+    ).toHaveText("Jul 31, 2026, 12:00 PM UTC+9");
     await expect.poll(() => zoneCookie(context)).toBe(TOKYO);
     await page.waitForLoadState("networkidle");
     expect(errors).toEqual([]);

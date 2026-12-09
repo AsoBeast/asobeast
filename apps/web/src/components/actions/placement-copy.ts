@@ -1,8 +1,11 @@
-import type {
-  ActionPlacement,
-  KeywordHoldRule,
-  MetadataField,
-  PlacementBlock,
+import {
+  contentWordsOf,
+  tokenize,
+  type ActionPlacement,
+  type KeywordHoldRule,
+  type MetadataField,
+  type PlacementBlock,
+  type PlacementRemoval,
 } from "@asobeast/shared";
 import { formatList, pluralize } from "@/lib/format";
 import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
@@ -33,18 +36,18 @@ const BLOCK_REASON: Record<string, string> = {
   "too-long": "too long for the field",
   "not-covered": "the store would not match the phrase there",
   "keyword-stuffing": "a repeated word",
+  "only-free-words": "words the App Store ignores",
+  "keyword-field-unsaved": "your keyword field is not saved in AsoBeast",
 };
 
 const quoted = (text: string): string => `"${text}"`;
 
-const wordsOf = (text: string): string[] =>
-  text
-    .toLowerCase()
-    .split(/[\s,]+/)
-    .filter((word) => word.length > 0);
+const wordsOf = (text: string): string[] => tokenize(text);
 
 function alreadyListed(keyword: string, words: readonly string[]): string {
-  const present = wordsOf(keyword).filter((word) => !words.includes(word));
+  const present = contentWordsOf(keyword).filter(
+    (word) => !words.includes(word),
+  );
   if (present.length === 0) return "";
   const verb = present.length === 1 ? "is" : "are";
   return ` (${formatList(present.map(quoted))} ${verb} already in your listing)`;
@@ -55,7 +58,7 @@ export function addsEveryWord(
   placement: ActionPlacement,
 ): boolean {
   const words = wordsOf(placement.words);
-  return wordsOf(keyword).every((word) => words.includes(word));
+  return contentWordsOf(keyword).every((word) => words.includes(word));
 }
 
 export function placementStep(
@@ -67,6 +70,15 @@ export function placementStep(
     .map((placement) => `the ${FIELD_NAME[placement.field]}`)
     .join(", or to ");
   return `Add ${quoted(words.join(" "))} to ${fields}${alreadyListed(keyword, words)}`;
+}
+
+export function removalStep(
+  removes: PlacementRemoval,
+  fields: readonly MetadataField[],
+): string {
+  const words = removes.words.split(",").map(quoted);
+  const repeated = fields.map((field) => `the ${FIELD_NAME[field]}`);
+  return `Then take ${formatList(words)} out of the ${FIELD_NAME[removes.field]}, so it does not repeat ${repeated.join(" or ")}`;
 }
 
 function freeClause(free: number): string {

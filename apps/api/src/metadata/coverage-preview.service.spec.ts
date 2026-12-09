@@ -112,6 +112,7 @@ const build = (options: Options = {}) => {
     keywordField: {
       findMany: jest.fn().mockResolvedValue(options.fields ?? []),
     },
+    keywordFieldSync: { findFirst: jest.fn().mockResolvedValue(null) },
     appLocalization: { findMany: jest.fn().mockResolvedValue([]) },
     listingTarget: {
       findUnique: jest

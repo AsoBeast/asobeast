@@ -2,8 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useMarket } from "@/components/app-detail/use-market";
+import { LocalTime } from "@/components/layout/LocalTime";
 import { LOCALIZATIONS_SECTION_ID } from "@/lib/app-localizations";
-import { formatDate } from "@/lib/format";
 import { queryMarket } from "@/lib/market";
 import { appListingOptions } from "@/lib/queries";
 
@@ -24,7 +24,11 @@ export function FieldsNote({
   return (
     <p className="text-caption text-faint-foreground">
       {capturedAt ? (
-        <span>{`Snapshot of ${formatDate(capturedAt)} · `}</span>
+        <>
+          <span>Snapshot of </span>
+          <LocalTime value={capturedAt} form="date" />
+          <span> · </span>
+        </>
       ) : null}
       <span>A scratch pad: nothing typed here is saved.</span>
       {keywordFields ? (

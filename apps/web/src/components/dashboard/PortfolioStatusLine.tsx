@@ -9,9 +9,10 @@ import type {
   RunState,
   WorkspaceRunStatus,
 } from "@asobeast/shared";
+import { LocalTime } from "@/components/layout/LocalTime";
 import { META_LINE } from "@/components/layout/panel-classes";
 import { Separated } from "@/components/ui/separated";
-import { formatDate, pluralize } from "@/lib/format";
+import { pluralize } from "@/lib/format";
 import {
   budgetOptions,
   portfolioOptions,
@@ -46,10 +47,8 @@ function freshness(
   return [
     run.lastCaptureAt ? (
       <span>
-        Collected{" "}
-        <time dateTime={run.lastCaptureAt}>
-          {formatDate(run.lastCaptureAt)}
-        </time>
+        <span>Collected </span>
+        <LocalTime value={run.lastCaptureAt} form="date" />
       </span>
     ) : null,
     state,

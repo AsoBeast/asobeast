@@ -136,7 +136,7 @@ function withAppStoreDraft(
       parseKeywordField(draft.keywordField).phrases,
     );
   }
-  return { listings, localized, keywordFields };
+  return { ...sources, listings, localized, keywordFields };
 }
 
 export function withDraft(

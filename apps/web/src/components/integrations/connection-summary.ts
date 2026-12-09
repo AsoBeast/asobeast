@@ -4,7 +4,7 @@ import {
   type StoreConnectionState,
 } from "@asobeast/shared";
 import type { StateTone } from "@/components/settings/StateWord";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { needsAdminKey, STORE_CONSOLES } from "@/lib/store-connection-copy";
 
 export interface ConnectionMark {
@@ -76,7 +76,7 @@ export function connectionSummary(
       ? [
           {
             text: "store data through",
-            figure: formatDate(newest),
+            figure: formatDay(newest),
             after: true,
           },
         ]

@@ -35,6 +35,7 @@ import {
   TITLE_PARTIAL_CHARS,
   uniquenessScore,
 } from '../audit-scoring';
+import type { KeywordPlacement } from '../../metadata/keyword-placements';
 import {
   bestTitleMatch,
   titleKeywordAdvice,
@@ -135,11 +136,17 @@ const policyAdvice = (
     return null;
   }
   const term = first.offendingText ?? first.rule;
+  const unclaimed = first.rule === 'policy-term' && first.severity !== 'error';
   const title =
     first.rule === 'keyword-stuffing'
       ? `Say \u201c${term}\u201d once in your ${field}`
-      : `Remove \u201c${term}\u201d from your ${field}`;
-  return { title, fix: fixes[first.rule] ?? first.message };
+      : unclaimed
+        ? `Check \u201c${term}\u201d in your ${field}`
+        : `Remove \u201c${term}\u201d from your ${field}`;
+  return {
+    title,
+    fix: unclaimed ? first.message : (fixes[first.rule] ?? first.message),
+  };
 };
 
 export const titleChecks = (context: AuditContext): RubricCheck[] => {
@@ -215,14 +222,14 @@ export const titleChecks = (context: AuditContext): RubricCheck[] => {
   ];
 };
 
-const cleanWordsIn =
+const cleanPlacementIn =
   (context: AuditContext, field: MetadataField) =>
-  (keyword: AuditKeyword): string[] => {
+  (keyword: AuditKeyword): KeywordPlacement[] => {
     const placement = context.placements
       .get(keyword.id)
       ?.find((candidate) => candidate.field === field);
     return placement && placement.room && placement.blockedBy.length === 0
-      ? [placement.words]
+      ? [placement]
       : [];
   };
 
@@ -230,7 +237,20 @@ const adviceTarget = (
   context: AuditContext,
   field: MetadataField,
   missing: readonly AuditKeyword[],
-): string | null => missing.flatMap(cleanWordsIn(context, field))[0] ?? null;
+): KeywordPlacement | null =>
+  missing.flatMap(cleanPlacementIn(context, field))[0] ?? null;
+
+const quotedWords = (words: readonly string[]): string => {
+  const quoted = words.map((word) => `\u201c${word}\u201d`);
+  return quoted.length < 2
+    ? quoted.join('')
+    : `${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}`;
+};
+
+const removalSentence = (placement: KeywordPlacement): string =>
+  placement.removes
+    ? ` Take ${quotedWords(placement.removes.words.split(','))} out of your keyword field so it does not repeat the subtitle.`
+    : '';
 
 export const SUBTITLE_COVERAGE_SAMPLE = 5;
 
@@ -271,12 +291,12 @@ export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
       unlock: KEYWORDS_UNLOCK,
       advice: target
         ? {
-            title: `Add \u201c${target}\u201d to your subtitle`,
+            title: `Add \u201c${target.words}\u201d to your subtitle`,
             fix: `The subtitle is indexed right after the title. It covers ${
               covered.length === 0
                 ? 'none'
                 : quoteList(covered.map((keyword) => keyword.text))
-            } of your priority keywords; add \u201c${target}\u201d.`,
+            } of your priority keywords; add \u201c${target.words}\u201d.${removalSentence(target)}`,
           }
         : missing.length > 0
           ? null
@@ -662,7 +682,9 @@ export const shortDescriptionChecks = (
   const repetition = issues.filter(
     (issue) => issue.rule === 'repeats-title-word',
   );
-  const policy = issues.filter((issue) => POLICY_RULES.includes(issue.rule));
+  const policy = issues.filter(
+    (issue) => issue.severity === 'error' && POLICY_RULES.includes(issue.rule),
+  );
 
   const checks: RubricCheck[] = [
     check({
@@ -678,8 +700,8 @@ export const shortDescriptionChecks = (
       unlock: KEYWORDS_UNLOCK,
       advice: target
         ? {
-            title: `Add “${target}” to your short description`,
-            fix: `Google Play indexes the ${SHORT_DESCRIPTION_LIMIT} character short description right after the title. Work “${target}” in naturally.`,
+            title: `Add “${target.words}” to your short description`,
+            fix: `Google Play indexes the ${SHORT_DESCRIPTION_LIMIT} character short description right after the title. Work “${target.words}” in naturally.`,
           }
         : null,
     }),

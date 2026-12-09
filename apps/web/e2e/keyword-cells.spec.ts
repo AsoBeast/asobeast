@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { formatDate } from "../src/lib/format";
+import { formatDay } from "../src/lib/format";
 import { contrastViolations, THEMES } from "./contrast-check.mts";
 import { APP_MARKS_KEYWORDS, NO_APPS_COOKIE } from "./fixtures.mts";
 import { seedCookies } from "./routes.mts";
@@ -16,7 +16,7 @@ const rowOf = (page: Page, text: string) =>
 const lastRankedTitle = (text: string) => {
   const keyword = APP_MARKS_KEYWORDS.find((row) => row.text === text);
   if (!keyword?.lastRankedOn) throw new Error(`no last ranked day for ${text}`);
-  return `Last ranked #${keyword.lastRankedPosition} on ${formatDate(keyword.lastRankedOn)}`;
+  return `Last ranked #${keyword.lastRankedPosition} on ${formatDay(keyword.lastRankedOn)}`;
 };
 
 const lostReadout = (page: Page, text: string, position: number) =>

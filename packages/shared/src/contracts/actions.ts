@@ -139,12 +139,18 @@ export interface ActionScope {
 
 export type PlacementBlock = string;
 
+export interface PlacementRemoval {
+  field: MetadataField;
+  words: string;
+}
+
 export interface ActionPlacement {
   field: MetadataField;
   words: string;
   needs: number;
   free: number;
   room: boolean;
+  removes?: PlacementRemoval;
 }
 
 export type KeywordHoldRule = Extract<

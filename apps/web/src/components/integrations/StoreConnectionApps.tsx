@@ -1,6 +1,6 @@
 import type { Store, StoreConnectionApp } from "@asobeast/shared";
 import { PanelSubhead } from "@/components/settings/PanelSubhead";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatDay, formatNumber } from "@/lib/format";
 import {
   appStateLabel,
   historyLine,
@@ -74,7 +74,7 @@ function AppRow({
             {`${formatNumber(span.days)} ${span.days === 1 ? "day" : "days"}`}
           </span>
           <span className="text-caption text-faint-foreground">
-            {`through ${formatDate(app.lastDate)}`}
+            {`through ${formatDay(app.lastDate)}`}
           </span>
         </div>
       ) : (
@@ -127,8 +127,8 @@ export function StoreConnectionApps({
           )}
         >
           <div className="col-start-2 flex justify-between gap-2">
-            <span>{formatDate(scale.from)}</span>
-            <span>{`${endsOnSync(scale, lastSyncedAt) ? "Last sync" : "Newest report"}, ${formatDate(scale.to)}`}</span>
+            <span>{formatDay(scale.from)}</span>
+            <span>{`${endsOnSync(scale, lastSyncedAt) ? "Last sync" : "Newest report"}, ${formatDay(scale.to)}`}</span>
           </div>
         </div>
       ) : null}

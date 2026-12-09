@@ -65,7 +65,7 @@ function RowReason({
       </span>
       {parts.length > 0 ? (
         <span
-          title={briefText(parts)}
+          title={briefText(parts, zone)}
           className="line-clamp-2 min-w-0 flex-[1_1_12rem]"
         >
           <ActionBrief parts={parts} />

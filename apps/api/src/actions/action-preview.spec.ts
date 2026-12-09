@@ -54,6 +54,7 @@ const sourcesOf = (
   listings: new Map(Object.entries(listings)),
   localized: new Map(),
   keywordFields: fieldPhrases([]),
+  importedFields: new Set(),
 });
 
 const marketOf = (

@@ -8,7 +8,7 @@ import {
   urlWithoutCheckout,
 } from "./checkout-return";
 import type { AccountPlan } from "@asobeast/shared";
-import { formatDate } from "./format";
+import { formatMomentDate } from "./format";
 
 describe("searchOf", () => {
   it("reads the query of a requested path", () => {
@@ -109,13 +109,22 @@ describe("trialStartedToast", () => {
     ({ trialing: true, renewsAt: RENEWS, ...over }) as AccountPlan;
 
   it("names the first charge of a trial that started", () => {
-    expect(trialStartedToast(planOf({}))).toBe(
-      `Your free trial has started. The first charge is on ${formatDate(RENEWS)}.`,
+    expect(trialStartedToast(planOf({}), "UTC")).toBe(
+      `Your free trial has started. The first charge is on ${formatMomentDate(RENEWS, "UTC")}.`,
     );
   });
 
+  it("names the first charge in the viewer's zone", () => {
+    expect(
+      trialStartedToast(
+        planOf({ renewsAt: "2026-07-11T03:00:00.000Z" }),
+        "America/Los_Angeles",
+      ),
+    ).toBe("Your free trial has started. The first charge is on Jul 10, 2026.");
+  });
+
   it("says nothing for a purchase or a plan without a renewal", () => {
-    expect(trialStartedToast(planOf({ trialing: false }))).toBeNull();
-    expect(trialStartedToast(planOf({ renewsAt: null }))).toBeNull();
+    expect(trialStartedToast(planOf({ trialing: false }), "UTC")).toBeNull();
+    expect(trialStartedToast(planOf({ renewsAt: null }), "UTC")).toBeNull();
   });
 });

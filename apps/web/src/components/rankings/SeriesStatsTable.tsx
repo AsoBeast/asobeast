@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDate, formatDayMonth } from "@/lib/format";
+import { formatDay, formatDayMonth } from "@/lib/format";
 import { grade } from "@/lib/grade";
 import { rangeLabel, type RangePreset } from "@/lib/ranges";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,7 @@ function PositionCell({ stats }: { stats: SeriesStats }) {
       {stats.staleSince === null ? null : (
         <span
           className="inline-flex items-center gap-1 text-tick text-faint-foreground"
-          title={`Last checked ${formatDate(stats.staleSince)}`}
+          title={`Last checked ${formatDay(stats.staleSince)}`}
         >
           <Clock className="size-3" aria-hidden />
           <span className="sr-only">last checked </span>
