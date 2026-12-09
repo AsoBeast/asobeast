@@ -78,6 +78,19 @@ const live = (apps: ActionContextApp[]) =>
   detect(apps).filter((detection) => !detection.withheld);
 
 describe('keyword.push_to_top10', () => {
+  it('leaves out a keyword whose words sit across the title and subtitle', () => {
+    expect(
+      detect([
+        app({
+          coverage: [
+            { ...coverage('kw_1', ['keywordField']), strongSplit: true },
+          ],
+        }),
+      ]),
+    ).toEqual([]);
+    expect(detect([app()])).toHaveLength(1);
+  });
+
   it('registers for its rule', () => {
     expect(keywordPushToTop10Detector.rule).toBe('keyword.push_to_top10');
   });

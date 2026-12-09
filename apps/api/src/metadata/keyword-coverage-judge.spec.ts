@@ -420,4 +420,57 @@ describe('keywordSurfaces', () => {
       },
     ]);
   });
+
+  describe('judgeKeywordCoverage on words split across the strong fields', () => {
+    const judge = (
+      app: { store: Store; country: string },
+      text: string,
+      listing: ListingTexts,
+      fields: { localization: string; phrases: string[] }[] = [],
+    ) =>
+      judgeKeywordCoverage(
+        app,
+        { text, country: 'us' },
+        sources([['us', listing]], [], fields),
+      );
+
+    it('reads the title and the subtitle together', () => {
+      expect(
+        judge(
+          appStore,
+          'photo editor',
+          texts({ title: 'Photo Lab', subtitle: 'Editor tools' }),
+          [{ localization: 'en-US', phrases: ['photo editor'] }],
+        ),
+      ).toMatchObject({ uncovered: false, strongSplit: true });
+    });
+
+    it('never reads the keyword field as a strong field', () => {
+      expect(
+        judge(appStore, 'photo editor', texts({ title: 'Photo Lab' }), [
+          { localization: 'en-US', phrases: ['editor'] },
+        ]).strongSplit,
+      ).toBe(false);
+    });
+
+    it('needs every content word', () => {
+      expect(
+        judge(
+          appStore,
+          'photo studio',
+          texts({ title: 'Photo Lab', subtitle: 'Editor tools' }),
+        ).strongSplit,
+      ).toBe(false);
+    });
+
+    it('never splits on Google Play', () => {
+      expect(
+        judge(
+          play,
+          'photo editor',
+          texts({ title: 'Photo Lab Editor', summary: 'Editor tools' }),
+        ).strongSplit,
+      ).toBe(false);
+    });
+  });
 });

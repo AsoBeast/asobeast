@@ -20,6 +20,8 @@ import {
 import { JudgedApp } from './keyword-coverage-judge';
 import { KeywordPlacements, marketPlacements } from './keyword-placements';
 import {
+  actionCoverageOf,
+  ActionCoverageRow,
   buildListingAudit,
   BuiltListingAudit,
   ListingAuditInputs,
@@ -32,7 +34,8 @@ import {
   screenshotTextState,
 } from './screenshot-coverage';
 
-export type ActionsMetadataAudit = MetadataAuditResult & {
+export type ActionsMetadataAudit = Omit<MetadataAuditResult, 'coverage'> & {
+  coverage: ActionCoverageRow[];
   placements: KeywordPlacements;
 };
 
@@ -119,7 +122,11 @@ export class MetadataService {
       null,
       draft,
     );
-    return { ...result, placements: marketPlacements(inputs, built) };
+    return {
+      ...result,
+      coverage: actionCoverageOf(built),
+      placements: marketPlacements(inputs, built),
+    };
   }
 
   private async assembled(

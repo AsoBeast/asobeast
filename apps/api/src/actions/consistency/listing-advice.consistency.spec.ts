@@ -11,6 +11,7 @@ import {
 } from './advice-invariants.fixture';
 import { draftFor } from './apply-advice.fixture';
 import {
+  appliedListing,
   caseKeywordId,
   contextOf,
   draftedContextOf,
@@ -334,6 +335,13 @@ const pushCase = (
   keywords,
 });
 
+const G21 = pushCase(
+  'Photo Lab: Collage and Frames',
+  '',
+  'photo editor,retouch',
+  [{ text: 'photo editor', position: 14, daysInBand: 7 }],
+);
+
 const G14 = pushCase(
   'Notably: Notes, Tasks, AI',
   'Write and plan',
@@ -547,6 +555,38 @@ describe('listing advice the next run keeps', () => {
     expect(
       adviceFailures(rankedCase(4), 'keyword.add_uncovered', 'occasion'),
     ).toEqual([]);
+  });
+
+  test('G21: a push strengthens a keyword with the word the other strong field lacks', () => {
+    expect(
+      adviceFailures(G21, 'keyword.push_to_top10', 'photo editor'),
+    ).toEqual([]);
+    expect(
+      evidenceOf(detectedFor(G21, 'keyword.push_to_top10', 'photo editor'))
+        .placements?.[0],
+    ).toMatchObject({
+      field: 'subtitle',
+      words: 'editor',
+      room: true,
+      removes: { field: 'keywordField', words: 'editor' },
+    });
+    expect(
+      detectedFor(
+        appliedListing(G21, { subtitle: 'editor' }),
+        'keyword.push_to_top10',
+        'photo editor',
+      ),
+    ).toBeUndefined();
+    expect(
+      detectedFor(
+        appliedListing(G21, {
+          subtitle: 'editor',
+          keywordField: 'photo,retouch',
+        }),
+        'keyword.push_to_top10',
+        'photo editor',
+      ),
+    ).toBeUndefined();
   });
 
   test('G22: a spaceless word the title holds is not advised again', () => {

@@ -25,6 +25,8 @@ import { keywordFieldOf } from './listing-surfaces';
 
 export type JudgedCoverageRow = KeywordCoverageRow & { listingCountry: string };
 
+export type ActionCoverageRow = KeywordCoverageRow & { strongSplit?: boolean };
+
 export interface ListingAuditInputs {
   app: JudgedApp;
   appName: string | null;
@@ -40,6 +42,7 @@ export interface ListingAuditInputs {
 export interface BuiltListingAudit {
   fields: MetadataFieldAudit[];
   coverage: JudgedCoverageRow[];
+  strongSplit: ReadonlySet<string>;
   keywordFieldSuggestion: KeywordFieldSuggestion | null;
   lintSubject: LintSubject;
 }
@@ -48,21 +51,38 @@ function judgeCoverage(
   app: JudgedApp,
   active: TrackedKeywordItem[],
   sources: CoverageSources,
-): JudgedCoverageRow[] {
-  return active.map((item) => {
-    const { fields, listingCountry, uncovered, wordsSplit } =
-      judgeKeywordCoverage(app, item, sources);
-    return {
-      keywordId: item.keywordId,
-      text: item.text,
-      bucket: item.bucket,
-      fields,
-      uncovered,
-      ...(wordsSplit ? { wordsSplit } : {}),
-      country: item.country,
-      listingCountry,
-    };
-  });
+): Pick<BuiltListingAudit, 'coverage' | 'strongSplit'> {
+  const judged = active.map((item) => ({
+    item,
+    ...judgeKeywordCoverage(app, item, sources),
+  }));
+  return {
+    coverage: judged.map(
+      ({ item, fields, listingCountry, uncovered, wordsSplit }) => ({
+        keywordId: item.keywordId,
+        text: item.text,
+        bucket: item.bucket,
+        fields,
+        uncovered,
+        ...(wordsSplit ? { wordsSplit } : {}),
+        country: item.country,
+        listingCountry,
+      }),
+    ),
+    strongSplit: new Set(
+      judged
+        .filter(({ strongSplit }) => strongSplit)
+        .map(({ item }) => item.keywordId),
+    ),
+  };
+}
+
+export function actionCoverageOf(
+  built: Pick<BuiltListingAudit, 'coverage' | 'strongSplit'>,
+): ActionCoverageRow[] {
+  return built.coverage.map((row) =>
+    built.strongSplit.has(row.keywordId) ? { ...row, strongSplit: true } : row,
+  );
 }
 
 export function auditedTexts(
@@ -99,10 +119,11 @@ export function buildListingAudit(
     texts,
     lintContextOf(texts, lintSubject),
   );
-  const coverage = judgeCoverage(app, active, sources);
+  const { coverage, strongSplit } = judgeCoverage(app, active, sources);
   return {
     fields,
     coverage,
+    strongSplit,
     keywordFieldSuggestion:
       app.store === Store.APP_STORE
         ? suggestKeywordField(

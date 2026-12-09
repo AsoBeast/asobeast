@@ -1,5 +1,5 @@
 import { Store } from '@prisma/client';
-import { buildListingAudit } from './listing-audit-builder';
+import { actionCoverageOf, buildListingAudit } from './listing-audit-builder';
 import { inputs, sourcesOf, texts, tracked } from './listing-audit.fixture';
 
 describe('buildListingAudit', () => {
@@ -130,5 +130,23 @@ describe('buildListingAudit', () => {
     expect(
       policyTerms(buildListingAudit(inputs(Store.GOOGLE_PLAY, view))),
     ).toHaveLength(1);
+  });
+
+  it('keeps the strong split off the public rows and hands it to actions', () => {
+    const split = tracked('photo editor');
+    const other = { ...tracked('collage maker'), keywordId: 'kw_collage' };
+    const built = buildListingAudit(
+      inputs(
+        Store.APP_STORE,
+        texts({ title: 'Photo Lab', subtitle: 'Editor tools' }),
+        { active: [split, other] },
+      ),
+    );
+
+    expect(built.strongSplit).toEqual(new Set([split.keywordId]));
+    expect(built.coverage[0]).not.toHaveProperty('strongSplit');
+    const rows = actionCoverageOf(built);
+    expect(rows[0]).toEqual({ ...built.coverage[0], strongSplit: true });
+    expect(rows[1]).toBe(built.coverage[1]);
   });
 });

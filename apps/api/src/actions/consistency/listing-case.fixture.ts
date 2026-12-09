@@ -11,6 +11,7 @@ import { ListingDraftTexts, withDraft } from '../../metadata/draft-coverage';
 import { CoverageSources } from '../../metadata/keyword-coverage-judge';
 import { marketPlacements } from '../../metadata/keyword-placements';
 import {
+  actionCoverageOf,
   buildListingAudit,
   ListingAuditInputs,
 } from '../../metadata/listing-audit-builder';
@@ -154,7 +155,7 @@ const marketOf = (
   const built = buildListingAudit(inputs);
   return {
     country: listing.country,
-    coverage: built.coverage,
+    coverage: actionCoverageOf(built),
     fields: built.fields,
     placements: marketPlacements(inputs, built),
   };

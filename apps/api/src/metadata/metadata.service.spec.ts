@@ -244,6 +244,22 @@ describe('MetadataService.audit', () => {
     );
   });
 
+  it('hands the strong split to actions only', async () => {
+    const { service } = build(Store.APP_STORE, {
+      listings: { home: listing('snap_us', 'Photo Lab Editor') },
+      tracked: [tracked('photo editor', 'us')],
+    });
+
+    const result = await service.audit('app_1');
+    const forActions = await service.auditForActions('app_1', 'us');
+
+    expect(JSON.stringify(result)).not.toContain('strongSplit');
+    expect(forActions.coverage[0]).toMatchObject({
+      text: 'photo editor',
+      strongSplit: true,
+    });
+  });
+
   it('never reads screenshots for a google play audit', async () => {
     const { service, appSnapshot, snapshotScreenshot } = build(
       Store.GOOGLE_PLAY,

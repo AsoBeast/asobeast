@@ -1,3 +1,4 @@
+import { MetadataField } from '@asobeast/shared';
 import { judgeFields, wordsSplit } from './localized-coverage';
 
 const english = [
@@ -151,6 +152,51 @@ describe('wordsSplit', () => {
         [],
       ),
     ).toBe(false);
+  });
+
+  it('reads only the fields it is given', () => {
+    const strong = new Set<MetadataField>(['title', 'subtitle']);
+    expect(
+      wordsSplit(
+        'photo editor',
+        [
+          { field: 'title' as const, value: 'Photo Lab' },
+          { field: 'subtitle' as const, value: 'Editor tools' },
+        ],
+        [],
+        strong,
+      ),
+    ).toBe(true);
+    const inField = [
+      { field: 'title' as const, value: 'Photo Lab' },
+      { field: 'keywordField' as const, value: 'editor' },
+    ];
+    expect(wordsSplit('photo editor', inField, [], strong)).toBe(false);
+    expect(wordsSplit('photo editor', inField, [])).toBe(true);
+    expect(
+      wordsSplit(
+        'photo editor',
+        [{ field: 'title' as const, value: 'Photo Lab' }],
+        [
+          {
+            localization: 'de-DE',
+            surfaces: [{ field: 'subtitle' as const, value: 'Editor' }],
+          },
+        ],
+        strong,
+      ),
+    ).toBe(false);
+    expect(
+      wordsSplit(
+        '家計簿 貯金',
+        [
+          { field: 'title' as const, value: '家計簿アプリ' },
+          { field: 'subtitle' as const, value: '貯金' },
+        ],
+        [],
+        strong,
+      ),
+    ).toBe(true);
   });
 
   it('never combines the words of two localizations', () => {

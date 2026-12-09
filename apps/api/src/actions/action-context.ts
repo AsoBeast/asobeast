@@ -10,12 +10,12 @@ import {
   ChangeField,
   DailyBudget,
   isChangeField,
-  KeywordCoverageRow,
   MetadataFieldAudit,
   Store,
   TrackedKeywordItem,
   visibility,
 } from '@asobeast/shared';
+import type { ActionCoverageRow } from '../metadata/listing-audit-builder';
 import { AUDIT_FACTOR_LABELS } from '../audit/rubric';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
@@ -99,7 +99,7 @@ export interface ActionReview {
 }
 
 interface DerivedMetadata {
-  coverage: KeywordCoverageRow[];
+  coverage: ActionCoverageRow[];
   fields: MetadataFieldAudit[];
   placements: KeywordPlacements;
   markets: ActionMarketMetadata[];
@@ -115,7 +115,7 @@ export interface ActionContextApp {
   unlistedMarkets: ReadonlySet<string>;
   trackedKeywords: TrackedKeywordItem[];
   keywordsByCountry: Map<string, TrackedKeywordItem[]>;
-  coverage: KeywordCoverageRow[];
+  coverage: ActionCoverageRow[];
   metadataFields: MetadataFieldAudit[];
   placements: KeywordPlacements;
   marketMetadata: ActionMarketMetadata[];

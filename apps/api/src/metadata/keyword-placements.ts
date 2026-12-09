@@ -5,7 +5,6 @@ import {
   countChars,
   freeChars,
   isContainedInPresent,
-  KeywordCoverageRow,
   LintIssue,
   MetadataField,
   MetadataFieldAudit,
@@ -17,6 +16,7 @@ import {
   TrackedKeywordItem,
   wordsToAdd,
 } from '@asobeast/shared';
+import { STRONG_FIELDS } from './strong-fields';
 import {
   draftedListing,
   draftTargetIn,
@@ -26,6 +26,8 @@ import {
 import { judgeKeywordCoverage } from './keyword-coverage-judge';
 import { keywordFieldRemoval, withoutWords } from './keyword-field-move';
 import {
+  actionCoverageOf,
+  ActionCoverageRow,
   auditedTexts,
   BuiltListingAudit,
   ListingAuditInputs,
@@ -36,11 +38,6 @@ import { keywordFieldOf } from './listing-surfaces';
 export const PLACEMENT_FIELDS: Record<Store, readonly MetadataField[]> = {
   GOOGLE_PLAY: ['title', 'shortDescription', 'description'],
   APP_STORE: ['subtitle', 'keywordField', 'title'],
-};
-
-export const STRONG_FIELDS: Record<Store, readonly MetadataField[]> = {
-  APP_STORE: ['title', 'subtitle'],
-  GOOGLE_PLAY: ['title', 'shortDescription'],
 };
 
 export type PlacementPurpose = 'cover' | 'strengthen';
@@ -88,11 +85,11 @@ const fieldValue = (
 ): string => fields.find((entry) => entry.field === field)?.value ?? '';
 
 export function placementPurpose(
-  row: KeywordCoverageRow,
+  row: ActionCoverageRow,
   store: Store,
 ): PlacementPurpose | null {
   if (row.uncovered) return 'cover';
-  if (row.wordsSplit) return null;
+  if (row.wordsSplit || row.strongSplit) return null;
   const strong = STRONG_FIELDS[store];
   return row.fields.some(
     (status) => status.covered && strong.includes(status.field),
@@ -187,7 +184,8 @@ function blocksOf(
   const covered =
     inputs.purpose === 'cover'
       ? !judged.uncovered
-      : judged.fields.some(
+      : judged.strongSplit ||
+        judged.fields.some(
           (status) => status.field === field && status.covered,
         );
   return [...new Set([...added, ...(covered ? [] : ['not-covered'])])].sort();
@@ -284,7 +282,7 @@ export function marketPlacements(
   built: BuiltListingAudit,
 ): KeywordPlacements {
   const purposes = new Map(
-    built.coverage
+    actionCoverageOf(built)
       .filter((row) => row.country === audit.market)
       .map((row) => [row.keywordId, placementPurpose(row, audit.app.store)]),
   );
