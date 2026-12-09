@@ -12,8 +12,10 @@ import {
 import { draftFor } from './apply-advice.fixture';
 import {
   appliedListing,
+  CASE_STORE_APP_ID,
   caseKeywordId,
   contextOf,
+  derivedClassOf,
   draftedContextOf,
   ListingCase,
 } from './listing-case.fixture';
@@ -217,6 +219,100 @@ const K2: ListingCase = {
   keywords: [{ text: 'nordvpn', keywordClass: 'competitorBrand' }],
 };
 
+const ZYNGA = [
+  {
+    title: 'Classic Words With Friends',
+    developer: 'Zynga',
+    storeAppId: 'com.zynga.words',
+  },
+  {
+    title: 'Words With Friends Word Game',
+    developer: 'Zynga',
+    storeAppId: 'com.zynga.words3',
+  },
+  {
+    title: 'Snap Assist for WWF',
+    developer: 'Firecracker Software LLC',
+    storeAppId: 'com.firecracker.snap',
+  },
+];
+
+const SCOPELY = {
+  title: 'Scrabble® GO – Fun with Words!',
+  developer: 'Scopely',
+  storeAppId: 'com.pieyel.scrabble',
+};
+
+const SCRABBLE_LEADERS = [
+  SCOPELY,
+  {
+    title: 'Classic Words Solo',
+    developer: 'Lulo Apps',
+    storeAppId: 'com.lulo.classicwords',
+  },
+  {
+    title: 'Easy Words - Word Puzzle Games',
+    developer: 'Easybrain',
+    storeAppId: 'com.easybrain.words',
+  },
+];
+
+const K3: ListingCase = {
+  store: Store.GOOGLE_PLAY,
+  country: 'us',
+  appName: 'Wordscapes',
+  developer: 'PeopleFun',
+  title: 'Wordscapes: Word puzzle game',
+  shortDescription: 'Train your brain with word puzzles every day',
+  description: 'Wordscapes is a word puzzle game for everyone.',
+  keywords: [
+    { text: 'words with friends', search: { relevance: 0.38, leaders: ZYNGA } },
+    { text: 'scrabble', search: { relevance: 0.1, leaders: SCRABBLE_LEADERS } },
+    {
+      text: 'word scapes',
+      search: {
+        relevance: 0.2,
+        leaders: [
+          {
+            title: 'Wordscapes: Word puzzle game',
+            developer: 'PeopleFun',
+            storeAppId: CASE_STORE_APP_ID,
+          },
+        ],
+      },
+    },
+    {
+      text: 'crossword puzzle',
+      search: {
+        relevance: 0.2,
+        leaders: [
+          {
+            title: 'Crossword Puzzle Daily',
+            developer: 'Studio A',
+            storeAppId: 'com.a.crossword',
+          },
+          {
+            title: 'Crossword Puzzle Pro',
+            developer: 'Studio B',
+            storeAppId: 'com.b.crossword',
+          },
+        ],
+      },
+    },
+  ],
+};
+
+const C4: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'tr',
+  appName: 'Gündem',
+  title: 'Gündem Haber',
+  subtitle: 'Son dakika',
+  keywordField: 'haber,spor',
+  description: 'Gündem haberleri her gün.',
+  keywords: [{ text: 'türkiye' }, { text: 'turkiye' }],
+};
+
 const C1: ListingCase = {
   store: Store.GOOGLE_PLAY,
   country: 'us',
@@ -401,6 +497,39 @@ describe('listing advice the next run keeps', () => {
 
   it('K2: a competitor brand keyword is never advised for the own listing', () => {
     expect(detectedFor(K2, 'keyword.add_uncovered', 'nordvpn')).toBeUndefined();
+  });
+
+  it('K3: a competitor brand read from the search leaders is never advised for the own listing', () => {
+    expect(
+      detectedFor(K3, 'keyword.add_uncovered', 'words with friends'),
+    ).toBeUndefined();
+    expect(
+      detectedFor(K3, 'keyword.add_uncovered', 'scrabble'),
+    ).toBeUndefined();
+    expect(derivedClassOf(K3, 'words with friends')).toBe('competitorBrand');
+    expect(derivedClassOf(K3, 'scrabble')).toBe('competitorBrand');
+    expect(derivedClassOf(K3, 'word scapes')).toBe('ownBrand');
+    expect(derivedClassOf(K3, 'crossword puzzle')).toBe('generic');
+    const crossword = detectedFor(
+      K3,
+      'keyword.add_uncovered',
+      'crossword puzzle',
+    );
+    expect(crossword).toBeDefined();
+    expect(crossword?.withheld).toBeFalsy();
+  });
+
+  it('C4: two spellings of one word are advised once, and applying it leaves no advice for the other', () => {
+    const liveAdds = (listing: ListingCase) =>
+      detectActions(contextOf(listing, NOW), NOW)
+        .filter(
+          (action) =>
+            action.rule === 'keyword.add_uncovered' && !action.withheld,
+        )
+        .map((action) => action.keywordId);
+    expect(liveAdds(C4)).toEqual([caseKeywordId('türkiye')]);
+    expect(adviceFailures(C4, 'keyword.add_uncovered', 'türkiye')).toEqual([]);
+    expect(liveAdds({ ...C4, title: 'Türkiye Haber' })).toEqual([]);
   });
 
   test('G1: the #971 listing advises a field the phrase fits, and the short description gains no title repeat', () => {

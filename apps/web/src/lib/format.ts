@@ -321,7 +321,7 @@ function offsetLabel(minutes: number): string {
 
 export function formatZoneOffset(zone: string, at: Date): string {
   const offset = tzOffset(zone, at);
-  return Number.isFinite(offset) ? offsetLabel(Math.round(offset)) : "UTC";
+  return Number.isFinite(offset) ? offsetLabel(Math.round(offset)) : "";
 }
 
 export function formatMoment(

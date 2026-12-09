@@ -934,3 +934,91 @@ describe('a keyword whose pushed move is not live', () => {
     ).toEqual([]);
   });
 });
+
+describe('keyword.add_uncovered across accent siblings', () => {
+  const marked = (overrides: Partial<TrackedKeywordItem> = {}) =>
+    keyword({ keywordId: 'kw_1', text: 'türkiye', ...overrides });
+  const plain = (overrides: Partial<TrackedKeywordItem> = {}) =>
+    keyword({ keywordId: 'kw_2', text: 'turkiye', ...overrides });
+  const UNCOVERED = { title: false, subtitle: false, keywordField: false };
+  const COVERED = { title: true, subtitle: false, keywordField: false };
+  const detectFor = (
+    trackedKeywords: TrackedKeywordItem[],
+    rows = [coverage(UNCOVERED, 'kw_1'), coverage(UNCOVERED, 'kw_2')],
+  ) =>
+    detectKeywordAddUncovered(
+      context([app({ trackedKeywords, coverage: rows })]),
+      NOW,
+    );
+
+  it.each([
+    ['marked first', () => [marked(), plain()]],
+    ['plain first', () => [plain(), marked()]],
+  ])('advises the marked spelling once, %s', (_name, keywords) => {
+    const detections = detectFor(keywords());
+    expect(detections).toHaveLength(1);
+    expect(detections[0].keywordId).toBe('kw_1');
+  });
+
+  it('advises neither spelling once the listing covers one', () => {
+    expect(
+      detectFor(
+        [marked(), plain()],
+        [coverage(UNCOVERED, 'kw_1'), coverage(COVERED, 'kw_2')],
+      ),
+    ).toHaveLength(0);
+    expect(
+      detectFor(
+        [marked(), plain()],
+        [coverage(COVERED, 'kw_1'), coverage(UNCOVERED, 'kw_2')],
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('never lets the sibling stand in for a competitor brand', () => {
+    expect(
+      detectFor([marked({ keywordClass: 'competitorBrand' }), plain()]),
+    ).toEqual([]);
+  });
+
+  it('never lets the sibling stand in for a weak representative', () => {
+    expect(detectFor([marked({ opportunity: 10 }), plain()])).toEqual([]);
+  });
+
+  it('reads only active spellings as siblings', () => {
+    expect(
+      detectFor([marked(), plain({ active: false })]).map(
+        (detection) => detection.keywordId,
+      ),
+    ).toEqual(['kw_1']);
+    expect(
+      detectFor([marked({ active: false }), plain()]).map(
+        (detection) => detection.keywordId,
+      ),
+    ).toEqual(['kw_2']);
+  });
+
+  it('advises each spelling in its own market', () => {
+    const detections = detectKeywordAddUncovered(
+      context([
+        app({
+          trackedKeywords: [marked(), plain({ country: 'de' })],
+          coverage: [coverage(UNCOVERED, 'kw_1')],
+          marketMetadata: [
+            marketEntry('de', {
+              coverage: [coverage(UNCOVERED, 'kw_2')],
+              fields: APPLE_FIELDS,
+            }),
+          ],
+        }),
+      ]),
+      NOW,
+    );
+    expect(
+      detections.map((detection) => [detection.country, detection.keywordId]),
+    ).toEqual([
+      ['us', 'kw_1'],
+      ['de', 'kw_2'],
+    ]);
+  });
+});

@@ -623,7 +623,7 @@ describe("formatZoneOffset", () => {
     ["America/Los_Angeles", JULY, "UTC-7"],
     ["Europe/Warsaw", JULY, "UTC+2"],
     ["UTC", JULY, "UTC"],
-    ["Mars/Olympus", JULY, "UTC"],
+    ["Mars/Olympus", JULY, ""],
   ])("words %s at %s as %s", (zone, at, expected) => {
     expect(formatZoneOffset(zone, at)).toBe(expected);
   });

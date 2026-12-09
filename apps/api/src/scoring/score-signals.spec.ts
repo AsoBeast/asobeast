@@ -1,4 +1,8 @@
-import { buildScoreSignals, readScoreSignals } from './score-signals';
+import {
+  buildScoreSignals,
+  readScoreSignals,
+  serpLeadersOf,
+} from './score-signals';
 import {
   F10_ABSENT_CAP,
   F14_FLOOR_LISTED,
@@ -153,5 +157,51 @@ describe('readScoreSignals', () => {
     ],
   ])('returns null for %s', (_name, stats) => {
     expect(readScoreSignals(stats)).toBeNull();
+  });
+});
+
+describe('serpLeadersOf', () => {
+  it('reads the stored top ten in order with title, developer and id', () => {
+    expect(
+      serpLeadersOf({
+        top10: [
+          {
+            title: 'App Santander',
+            developer: 'Banco Santander Mexico SA - Mexico',
+            storeAppId: '498944221',
+            ratingCount: 1100316,
+          },
+          { title: 'Nu: Haz más con tu dinero' },
+        ],
+      }),
+    ).toEqual([
+      {
+        title: 'App Santander',
+        developer: 'Banco Santander Mexico SA - Mexico',
+        storeAppId: '498944221',
+      },
+      { title: 'Nu: Haz más con tu dinero', developer: null, storeAppId: null },
+    ]);
+  });
+
+  it.each([
+    ['null', null],
+    ['an empty object', {}],
+    ['a top ten that is not a list', { top10: 'x' }],
+    ['signals only', { signals: { flags: [] } }],
+  ])('answers no leader for %s', (_name, stats) => {
+    expect(serpLeadersOf(stats)).toEqual([]);
+  });
+
+  it('keeps the rank of an entry it cannot read', () => {
+    expect(
+      serpLeadersOf({
+        top10: [null, { title: 5 }, { title: 'Real', developer: '' }],
+      }),
+    ).toEqual([
+      { title: '', developer: null, storeAppId: null },
+      { title: '', developer: null, storeAppId: null },
+      { title: 'Real', developer: null, storeAppId: null },
+    ]);
   });
 });

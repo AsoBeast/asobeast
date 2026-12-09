@@ -741,3 +741,62 @@ describe('keyword.push_to_top10 in other markets', () => {
     ).toEqual([['kw_5', 'de']]);
   });
 });
+
+describe('accent siblings', () => {
+  const marked = (overrides: Partial<TrackedKeywordItem> = {}) =>
+    keyword({ keywordId: 'kw_1', text: 'türkiye', ...overrides });
+  const plain = keyword({ keywordId: 'kw_2', text: 'turkiye' });
+  const siblings = (
+    representative: TrackedKeywordItem,
+    days: ActionRankingDay[] = lastWeek(IN_BAND),
+    overrides: Partial<ActionContextApp> = {},
+  ) =>
+    app({
+      trackedKeywords: [plain, representative],
+      coverage: [
+        coverage('kw_1', ['keywordField']),
+        coverage('kw_2', ['keywordField']),
+      ],
+      rankingDaysByKeyword: new Map([
+        ['kw_1', days],
+        ['kw_2', lastWeek(IN_BAND)],
+      ]),
+      volatilityByKeyword: new Map(),
+      ...overrides,
+    });
+  const ids = (detections: { keywordId: string | null }[]) =>
+    detections.map((detection) => detection.keywordId);
+
+  it('pushes the marked spelling once', () => {
+    expect(ids(live([siblings(marked())]))).toEqual(['kw_1']);
+  });
+
+  it('keeps the sibling push when the representative is out of the band', () => {
+    expect(
+      ids(live([siblings(marked({ latestPosition: 9 }), lastWeek([9]))])),
+    ).toEqual(['kw_2']);
+  });
+
+  it('keeps the sibling push when the representative has too few days', () => {
+    expect(
+      ids(
+        live([
+          siblings(marked(), lastWeek([null, null, null, null, 12, 12, 12])),
+        ]),
+      ),
+    ).toEqual(['kw_2']);
+  });
+
+  it('yields to a representative held for its placements', () => {
+    const detections = detect([
+      siblings(marked(), lastWeek(IN_BAND), {
+        placements: new PlacedEverywhere([
+          ['kw_1', [placement('title', { blockedBy: ['policy-term'] })]],
+        ]),
+      }),
+    ]);
+    expect(
+      detections.map((detection) => [detection.keywordId, detection.withheld]),
+    ).toEqual([['kw_1', true]]);
+  });
+});

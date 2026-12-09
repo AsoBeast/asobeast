@@ -3,9 +3,14 @@ import {
   brandNameOf,
   contentWords,
   developerNameOf,
+  developerWordsOf,
+  holdsJoined,
+  JOINED_NAME_MIN_CHARS,
+  leaderBrandWordsOf,
+  spellsJoined,
 } from './brand-words';
 
-const words = (name: ReadonlySet<string> | null) =>
+const words = (name: readonly string[] | null) =>
   name === null ? null : [...name];
 
 describe('brandNameOf', () => {
@@ -27,6 +32,12 @@ describe('brandNameOf', () => {
     ['¿Quién?: Trivia', ['quien']],
     ['Bank Hapoalim · Pay', ['bank', 'hapoalim']],
     ['Wi-Fi Finder', null],
+    ['e-Devlet', ['e', 'devlet']],
+    ['Wi-Fi', ['wi', 'fi']],
+    ['leboncoin', ['leboncoin']],
+    ['Notion ®', ['notion']],
+    ['Bla Bla Car: Rides', ['bla', 'bla', 'car']],
+    ['Alpha-Beta-Gamma-Delta', null],
     ['微信', ['微信']],
     ['', null],
     ['The', null],
@@ -64,5 +75,71 @@ describe('contentWords', () => {
 
   it('answers nothing for empty text', () => {
     expect(contentWords('')).toEqual([]);
+  });
+});
+
+describe('leaderBrandWordsOf', () => {
+  it.each([
+    ['Scrabble® GO – Fun with Words!', ['scrabble', 'go']],
+    ['Classic Words With Friends', ['classic', 'words', 'friends']],
+    ['Words With Friends Word Game', ['words', 'friends', 'word', 'game']],
+    ['Elster & Steuererklärung Tax', ['elster']],
+    ['MeinELSTER+', ['meinelster']],
+    ['App Santander', ['santander']],
+    ['Santander Nómina', ['santander', 'nomina']],
+    ['Türkiye Sigorta Mobil', ['turkiye', 'sigorta', 'mobil']],
+    ['Yahoo! Mail', ['yahoo', 'mail']],
+    ['', []],
+  ])('reads %j as %j', (title, expected) => {
+    expect(leaderBrandWordsOf(title)).toEqual(expected);
+  });
+});
+
+describe('developerWordsOf', () => {
+  it.each([
+    [
+      'Banco Santander Mexico SA - Mexico',
+      ['banco', 'santander', 'mexico', 'mexico'],
+    ],
+    ['Zynga', ['zynga']],
+    ['Notion Labs, Inc.', ['notion']],
+    [null, []],
+  ])('reads %j as %j', (developer, expected) => {
+    expect(developerWordsOf(developer)).toEqual(expected);
+  });
+});
+
+describe('spellsJoined', () => {
+  it('reads a name of at least four letters', () => {
+    expect(JOINED_NAME_MIN_CHARS).toBe(4);
+  });
+
+  it.each([
+    [['edevlet'], ['e', 'devlet'], true],
+    [['e', 'devlet'], ['edevlet'], true],
+    [['le', 'bon', 'coin'], ['leboncoin'], true],
+    [['wi', 'fi'], ['wifi'], true],
+    [['forest'], ['forest'], false],
+    [['u', 's'], ['us'], false],
+    [['a', 'bc'], ['abc'], false],
+    [['edevlet'], ['e', 'devlet', 'x'], false],
+    [[], [], false],
+  ])('reads %j against %j as %s', (words, name, expected) => {
+    expect(spellsJoined(words, name)).toBe(expected);
+  });
+});
+
+describe('holdsJoined', () => {
+  it.each([
+    [['edevlet', 'giris'], ['e', 'devlet'], true],
+    [['annonces', 'le', 'bon', 'coin'], ['leboncoin'], true],
+    [['wday', 'stormtracker'], ['storm', 'tracker'], true],
+    [['storm', 'tracker'], ['storm', 'tracker'], true],
+    [['forest', 'timer'], ['forest'], false],
+    [['u', 's'], ['us'], false],
+    [['le', 'bonus', 'coin'], ['leboncoin'], false],
+    [[], ['leboncoin'], false],
+  ])('%j holds %j joined or apart: %s', (haystack, name, expected) => {
+    expect(holdsJoined(haystack, name)).toBe(expected);
   });
 });

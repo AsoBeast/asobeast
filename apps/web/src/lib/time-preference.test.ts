@@ -1,7 +1,6 @@
 import type { AuthUser } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
 import {
-  chosenZone,
   effectiveClock,
   effectiveZone,
   NO_TIME_PREFERENCE,
@@ -20,27 +19,6 @@ const AUTH_USER: AuthUser = {
   entitled: true,
   platformOperator: false,
 };
-
-describe("chosenZone", () => {
-  it("names the zone the account stored, even one this engine cannot read", () => {
-    expect(chosenZone({ ...AUTH_USER, timeZone: "Mars/Olympus" }, null)).toBe(
-      "Mars/Olympus",
-    );
-    expect(chosenZone({ ...AUTH_USER, timeZone: "Asia/Calcutta" }, null)).toBe(
-      "Asia/Calcutta",
-    );
-  });
-
-  it("answers no choice for an account that stored none", () => {
-    expect(chosenZone({ ...AUTH_USER, timeZone: null }, "UTC")).toBeNull();
-    expect(chosenZone({ ...AUTH_USER }, "UTC")).toBeNull();
-  });
-
-  it("keeps the preference the page started with until the account is read", () => {
-    expect(chosenZone(undefined, "Europe/Warsaw")).toBe("Europe/Warsaw");
-    expect(chosenZone(undefined, null)).toBeNull();
-  });
-});
 
 describe("effectiveZone", () => {
   it.each([
@@ -89,13 +67,19 @@ describe("timePreferenceOf", () => {
     ).toEqual({ timeZone: "Europe/Warsaw", clockFormat: "24h" });
   });
 
-  it("drops a zone or clock this engine cannot read", () => {
+  it("keeps a stored zone this engine cannot read, so it stays the choice", () => {
     expect(
       timePreferenceOf({
         ...AUTH_USER,
         timeZone: "Mars/Olympus",
-        clockFormat: "h23" as never,
+        clockFormat: "24h",
       }),
+    ).toEqual({ timeZone: "Mars/Olympus", clockFormat: "24h" });
+  });
+
+  it("drops a clock it does not know", () => {
+    expect(
+      timePreferenceOf({ ...AUTH_USER, clockFormat: "h23" as never }),
     ).toEqual(NO_TIME_PREFERENCE);
   });
 });

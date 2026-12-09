@@ -26,6 +26,11 @@ import { keywordActionFingerprint } from '../action-fingerprint';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import { MarketPlan, openPlan } from '../placement-plan';
+import {
+  AccentGroups,
+  accentSiblings,
+  skippedForSibling,
+} from './accent-siblings';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import {
   adviceFrom,
@@ -119,9 +124,28 @@ function qualifyingOpportunity(keyword: TrackedKeywordItem): number | null {
   return keyword.opportunity;
 }
 
+function advisable(
+  keyword: TrackedKeywordItem,
+  country: string,
+  siblings: AccentGroups,
+  coverage: ReadonlyMap<string, KeywordCoverageRow>,
+): boolean {
+  return (
+    keyword.active &&
+    keyword.country === country &&
+    fitsOwnListing(keyword.keywordClass) &&
+    !skippedForSibling(
+      siblings,
+      keyword.keywordId,
+      (id) => coverage.get(id)?.uncovered === false,
+    )
+  );
+}
+
 function detectInMarket(
   app: ActionContextApp,
   market: ActionMarketMetadata,
+  siblings: AccentGroups,
   now: Date,
 ): DetectedAction[] {
   const coverage = new Map<string, KeywordCoverageRow>(
@@ -131,8 +155,7 @@ function detectInMarket(
 
   const detections: DetectedAction[] = [];
   for (const keyword of app.trackedKeywords) {
-    if (!keyword.active || keyword.country !== market.country) continue;
-    if (!fitsOwnListing(keyword.keywordClass)) continue;
+    if (!advisable(keyword, market.country, siblings, coverage)) continue;
     const withheld = keyword.scoreOutdated === true;
     const opportunity = withheld
       ? (keyword.opportunity ?? 0)
@@ -218,11 +241,12 @@ const plannedMarkets = (
   holds: HeldKeywords,
   now: Date,
 ): PlannedMarket[] =>
-  context.apps.flatMap((app) =>
-    appListings(app).map((market) => {
+  context.apps.flatMap((app) => {
+    const siblings = accentSiblings(app.trackedKeywords);
+    return appListings(app).map((market) => {
       const start = openPlan(market.fields);
       const plan = planDetections(
-        detectInMarket(app, market, now).map((detection) =>
+        detectInMarket(app, market, siblings, now).map((detection) =>
           withHold(detection, holds),
         ),
         () => start,
@@ -233,8 +257,8 @@ const plannedMarkets = (
         detections: plan.detections,
         left: plan.left.get(market.country) ?? start,
       };
-    }),
-  );
+    });
+  });
 
 export function detectKeywordAddUncovered(
   context: ActionContext,

@@ -123,6 +123,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "Action Center advice now leaves out only articles and short joining words such as a, the, of, to and with, so every word of do not disturb or all in one is advised instead of being dropped. A keyword that already ranks in the top three is no longer advised, and a keyword whose words already sit across your title and subtitle gets no push. In languages written without spaces, a word your title already holds is no longer advised again. A Google Play title that is your app's own name, such as Free Fire, is no longer marked as a policy error. While a change that moves a keyword's words out of the keyword field is on its way to going live, the advice to add them back waits.",
       },
       {
+        kind: "fixed",
+        title: "Competitor names stay out of keyword advice",
+        text: "Action Center advice no longer asks you to put another app's name into your listing when the search results show whose name it is: a keyword that one of the first three apps in its results is named after now reads as a competitor brand, unless several unrelated apps share the word. A name written joined or apart, such as e-Devlet and edevlet, now counts as your own name, and a word you track with and without accents, such as Türkiye and Turkiye, raises one action instead of two.",
+      },
+      {
         kind: "improved",
         title: "Times in your own time zone",
         text: "Times across the app, such as when the next run starts, when a store last synced and when an alert happened, now read in your own time zone with the difference from UTC beside them, and dates follow your time zone too: when your trial ends or your plan renews, when a token expires, when a review was written and when an app was last updated. Hover any time to see it in UTC. The alerts page groups alerts by your own day. Chart days, check days and change days stay in UTC, as the daily run counts them, and say so where they sit beside a local time.",

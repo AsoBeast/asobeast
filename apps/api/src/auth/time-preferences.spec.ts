@@ -49,9 +49,16 @@ describe('preferenceChanges', () => {
     ['europe/warsaw', 'Europe/Warsaw'],
     ['AMERICA/NEW_YORK', 'America/New_York'],
     ['Europe/Warsaw', 'Europe/Warsaw'],
-    ['Asia/Calcutta', 'Asia/Calcutta'],
+    ['Asia/Calcutta', 'Asia/Kolkata'],
+    ['europe/kiev', 'Europe/Kyiv'],
+    ['America/Buenos_Aires', 'America/Argentina/Buenos_Aires'],
     ['America/Argentina/Buenos_Aires', 'America/Argentina/Buenos_Aires'],
-  ])('stores %s as %s, the zone in its own letter case', (sent, stored) => {
+    ['asia/kolkata', 'Asia/Kolkata'],
+    ['EUROPE/KYIV', 'Europe/Kyiv'],
+    ['america/argentina/buenos_aires', 'America/Argentina/Buenos_Aires'],
+    ['pacific/kanton', 'Pacific/Kanton'],
+    ['etc/gmt+5', 'Etc/GMT+5'],
+  ])('stores %s as %s, the listed spelling of the zone', (sent, stored) => {
     expect(preferenceChanges({ timeZone: sent })).toEqual({
       timeZone: stored,
     });
