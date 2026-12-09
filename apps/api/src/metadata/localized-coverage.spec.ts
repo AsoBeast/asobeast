@@ -116,7 +116,7 @@ describe('wordsSplit', () => {
         [],
       ),
     ).toBe(true);
-    expect(wordsSplit('to do list', title('Grocery List'), [])).toBe(true);
+    expect(wordsSplit('to do list', title('Do List'), [])).toBe(true);
     expect(wordsSplit("kid's planner", title('Kid Planner'), [])).toBe(true);
     expect(wordsSplit('kid s planner', title('Kid Planner'), [])).toBe(true);
   });
@@ -126,6 +126,11 @@ describe('wordsSplit', () => {
     expect(wordsSplit('free apps', title('Free Apps Finder'), [])).toBe(false);
     expect(wordsSplit('vitamin d', title('Vitamin Tracker'), [])).toBe(false);
     expect(wordsSplit('video download', title('Video Editor'), [])).toBe(false);
+    expect(wordsSplit('to do list', title('Grocery List'), [])).toBe(false);
+    expect(wordsSplit('do not disturb', title('Disturb'), [])).toBe(false);
+    expect(wordsSplit('will maker', title('Maker'), [])).toBe(false);
+    expect(wordsSplit('will maker', title('Will Maker'), [])).toBe(true);
+    expect(wordsSplit('design t shirt', title('Design Shirt'), [])).toBe(false);
   });
 
   it('never combines the words of two localizations', () => {

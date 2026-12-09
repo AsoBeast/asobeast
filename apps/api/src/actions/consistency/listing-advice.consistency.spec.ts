@@ -275,6 +275,8 @@ const notablyCase = (keyword: string): ListingCase => ({
 const G10 = notablyCase('to do list');
 const G11 = notablyCase("kid's planner");
 const G12 = notablyCase('free notes');
+const G19 = notablyCase('do not disturb');
+const G19b = notablyCase('will maker');
 
 const G13: ListingCase = {
   store: Store.APP_STORE,
@@ -452,7 +454,7 @@ describe('listing advice the next run keeps', () => {
   });
 
   test.each([
-    ['G10', G10, 'to do list', ['list']],
+    ['G10', G10, 'to do list', ['do', 'list']],
     ['G11', G11, "kid's planner", ['kid', 'planner']],
   ])(
     '%s: function words and apostrophe fragments are left out of the advice',
@@ -465,6 +467,24 @@ describe('listing advice the next run keeps', () => {
       ).toEqual([words]);
     },
   );
+
+  test('G19: the content words of do not disturb are all advised', () => {
+    expect(
+      adviceFailures(G19, 'keyword.add_uncovered', 'do not disturb'),
+    ).toEqual([]);
+    expect(placedWords(G19, 'do not disturb')).toEqual([
+      ['keywordField', 'do,not,disturb'],
+    ]);
+
+    const willMaker = detectedFor(G19b, 'keyword.add_uncovered', 'will maker');
+    expect(willMaker).toBeDefined();
+    expect(willMaker?.withheld).toBeFalsy();
+    expect(
+      placedWords(G19b, 'will maker')?.every(([, words]) =>
+        words.split(/[ ,]/).includes('will'),
+      ),
+    ).toBe(true);
+  });
 
   test('G12: free is never advised', () => {
     expect(adviceFailures(G12, 'keyword.add_uncovered', 'free notes')).toEqual(

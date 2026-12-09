@@ -221,12 +221,15 @@ describe('keywordPlacements', () => {
       );
 
     it.each([
-      ['to do list', 'list'],
+      ['to do list', 'do,list'],
       ['guess the country', 'guess,country'],
       ["kid's planner", 'kid,planner'],
       ['kid s planner', 'kid,planner'],
+      ['do not disturb', 'do,not,disturb'],
+      ['all in one', 'all,one'],
+      ['off road games', 'off,road,games'],
     ])(
-      'adds to the keyword field only the content words of "%s"',
+      'adds to the keyword field the content words of "%s"',
       (keyword, words) => {
         expect(inField(placed(keyword), 'keywordField')).toMatchObject({
           words,
@@ -249,7 +252,16 @@ describe('keywordPlacements', () => {
       );
     });
 
-    it.each(['free apps', 'free', 'app'])(
+    it('advises the will of will maker', () => {
+      expect(inField(placed('will maker'), 'subtitle').words).toBe(
+        'will maker',
+      );
+      expect(inField(placed('will maker'), 'keywordField').words).toBe(
+        'will,maker',
+      );
+    });
+
+    it.each(['free apps', 'free', 'app', 'the', 'to the', 'a an the'])(
       'blocks "%s", a keyword made only of free words',
       (keyword) => {
         expect(placed(keyword).map((placement) => placement.blockedBy)).toEqual(

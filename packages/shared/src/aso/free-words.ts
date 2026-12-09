@@ -1,5 +1,5 @@
 import { APOSTROPHE } from '../listing-segments';
-import { ENGLISH_FUNCTION_WORDS, lowerCase, tokenize } from '../text';
+import { lowerCase, tokenize } from '../text';
 import { isPluralOf } from './plurals';
 
 export const GENERIC_WORDS: ReadonlySet<string> = new Set([
@@ -25,9 +25,45 @@ const CONTRACTION_ENDINGS: ReadonlySet<string> = new Set([
   've',
 ]);
 
+const IGNORED_WORDS: ReadonlySet<string> = new Set([
+  'a',
+  'an',
+  'the',
+  'and',
+  'of',
+  'to',
+  'in',
+  'for',
+  'with',
+  'from',
+]);
+
+const NEGATED_AUXILIARY_STEMS: ReadonlySet<string> = new Set([
+  'don',
+  'doesn',
+  'didn',
+  'isn',
+  'aren',
+  'wasn',
+  'weren',
+  'hasn',
+  'haven',
+  'hadn',
+  'won',
+  'wouldn',
+  'shouldn',
+  'couldn',
+  'can',
+  'ain',
+  'mustn',
+  'needn',
+  'shan',
+]);
+
 const isSplitContraction = (token: string, previous: string | undefined) =>
   previous !== undefined &&
-  (CONTRACTION_ENDINGS.has(token) || (token === 't' && previous.endsWith('n')));
+  (CONTRACTION_ENDINGS.has(token) ||
+    (token === 't' && NEGATED_AUXILIARY_STEMS.has(previous)));
 
 export function freeWordsOf(keyword: string): ReadonlySet<string> {
   const fragments = new Set(apostropheFragments(keyword));
@@ -35,7 +71,7 @@ export function freeWordsOf(keyword: string): ReadonlySet<string> {
   return new Set(
     tokens.filter(
       (token, index) =>
-        ENGLISH_FUNCTION_WORDS.has(token) ||
+        IGNORED_WORDS.has(token) ||
         GENERIC_WORDS.has(token) ||
         fragments.has(token) ||
         isSplitContraction(token, tokens[index - 1]),
