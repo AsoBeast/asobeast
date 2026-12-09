@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { PeerComparison, PeerComparisonDay } from "@asobeast/shared";
-import { peerAxis, peerRows, type PeerRow } from "./peer-series";
+import {
+  peerAxis,
+  peerRows,
+  searchChangeStarts,
+  type PeerRow,
+} from "./peer-series";
 
 function day(
   date: string,
@@ -87,6 +92,25 @@ describe("peerRows", () => {
   });
 });
 
+describe("searchChangeStarts", () => {
+  it("marks only the first day of each run of search change days", () => {
+    const rows = peerRows(
+      comparison(
+        [
+          day("2026-11-01", 64.2, 51),
+          day("2026-11-02", 64.2, 51),
+          day("2026-11-03", 64.2, 51),
+          day("2026-11-04", 64.2, 51),
+          day("2026-11-05", 64.2, 51),
+        ],
+        ["2026-11-01", "2026-11-02", "2026-11-04", "2026-11-05"],
+      ),
+    );
+
+    expect(searchChangeStarts(rows)).toEqual(["2026-11-01", "2026-11-04"]);
+  });
+});
+
 describe("peerAxis", () => {
   it("pads both lines and rounds outward to whole tens", () => {
     expect(peerAxis([rowAt(64.2, 51), rowAt(45.8, 51.4)])).toEqual({
@@ -113,6 +137,13 @@ describe("peerAxis", () => {
     expect(peerAxis([rowAt(16, 74)])).toEqual({
       domain: [0, 80],
       valueTicks: [0, 20, 40, 60, 80],
+    });
+  });
+
+  it("keeps ticks of ten across a span of exactly 60", () => {
+    expect(peerAxis([rowAt(25, 75)])).toEqual({
+      domain: [20, 80],
+      valueTicks: [20, 30, 40, 50, 60, 70, 80],
     });
   });
 

@@ -28,6 +28,14 @@ export function peerRows(data: PeerComparison): PeerRow[] {
   }));
 }
 
+export function searchChangeStarts(rows: readonly PeerRow[]): string[] {
+  return rows
+    .filter(
+      (row, index) => row.searchChanged && !rows[index - 1]?.searchChanged,
+    )
+    .map((row) => row.date);
+}
+
 const floorTo = (value: number, step: number) =>
   Math.floor(value / step) * step;
 const ceilTo = (value: number, step: number) => Math.ceil(value / step) * step;

@@ -37,18 +37,25 @@ import {
   ChartLegend,
   ChartTooltip,
 } from "@/components/ui/chart";
-import { formatDayMonth, formatMeasureFixed } from "@/lib/format";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { formatDayMonth, formatMeasureFixed, formatNumber } from "@/lib/format";
 import { peerComparisonOptions } from "@/lib/queries";
 import { presetToRange, type VisibilityRange } from "@/lib/ranges";
 import { PeerList } from "./PeerList";
-import { peerAxis, peerRows, type PeerRow } from "./peer-series";
-import { peerSentence } from "./peer-sentence";
+import {
+  peerAxis,
+  peerRows,
+  searchChangeStarts,
+  type PeerRow,
+} from "./peer-series";
+import { peerSentence, placesMoved } from "./peer-sentence";
 
 const HEIGHT = CHART_HEIGHT.tall;
 const OWN_LABEL = "Your app";
 const PEERS_LABEL = "Peers";
 const SEARCH_CHANGED =
-  "AsoBeast changed how it reads this store's search that day";
+  "This day's step may compare two ways AsoBeast read this store's search";
 
 const peerConfig = {
   own: { label: OWN_LABEL, color: seriesColor(0) },
@@ -58,11 +65,6 @@ const peerConfig = {
 type SeriesKey = keyof typeof peerConfig;
 
 const formatShare = (value: number) => `${formatMeasureFixed(value)}%`;
-
-export function usePeerCountry(id: string): string {
-  const { country, home } = useKeywordScope(id);
-  return country ?? home;
-}
 
 function PeerTooltip({
   active,
@@ -82,6 +84,7 @@ function PeerTooltip({
     ["own", row.own],
     ["peers", row.peers],
   ];
+  const moved = placesMoved(row.gained, row.lost);
   const items = values.flatMap(([key, value], index) =>
     value === undefined
       ? []
@@ -102,11 +105,7 @@ function PeerTooltip({
       items={items}
       footer={
         <>
-          {row.gained > 0 || row.lost > 0 ? (
-            <p className="text-muted-foreground">
-              {`Lost ${row.lost} and gained ${row.gained} top 10 places`}
-            </p>
-          ) : null}
+          {moved ? <p className="text-muted-foreground">{moved}</p> : null}
           {row.searchChanged ? (
             <p className="max-w-64 text-muted-foreground">{SEARCH_CHANGED}</p>
           ) : null}
@@ -129,7 +128,7 @@ function PeerLines({
   const series: SeriesKey[] = data.pool === null ? ["own"] : ["own", "peers"];
   const labels = {
     own: OWN_LABEL,
-    peers: `${PEERS_LABEL} (${data.pool?.peers ?? 0} apps)`,
+    peers: `${PEERS_LABEL} (${formatNumber(data.pool?.peers ?? 0)} apps)`,
   };
   return (
     <ChartContainer
@@ -147,7 +146,7 @@ function PeerLines({
           ticks={axis.valueTicks}
           tickFormatter={(value: number) => `${value}%`}
         />
-        {data.searchChanges.map((date) => (
+        {searchChangeStarts(rows).map((date) => (
           <ReferenceLine key={date} x={date} {...CHANGE_MARKER_PROPS} />
         ))}
         <ChartTooltip content={<PeerTooltip rows={rows} missed={missed} />} />
@@ -175,9 +174,11 @@ function PeerLines({
 }
 
 function PeerReading({
+  id,
   data,
   missed,
 }: {
+  id: string;
   data: PeerComparison;
   missed: ReadonlySet<string>;
 }) {
@@ -187,6 +188,13 @@ function PeerReading({
         height={HEIGHT}
         title="No keywords tracked in this market"
         body="Track keywords here to compare your top 10 share with the apps beside you."
+        action={
+          <Button asChild size="sm" className="print:hidden">
+            <Link href={`/apps/${id}/keywords?country=${data.country}`}>
+              Go to keywords
+            </Link>
+          </Button>
+        }
       />
     );
   }
@@ -228,9 +236,11 @@ export function PeerComparisonChart({
   id: string;
   range: VisibilityRange;
 }) {
-  const country = usePeerCountry(id);
+  const { country, home } = useKeywordScope(id);
   const span = presetToRange(range);
-  const { data } = useSuspenseQuery(peerComparisonOptions(id, span, country));
+  const { data } = useSuspenseQuery(
+    peerComparisonOptions(id, span, country ?? home),
+  );
   const missed = useMissedDays(span);
-  return <PeerReading data={data} missed={missed} />;
+  return <PeerReading id={id} data={data} missed={missed} />;
 }

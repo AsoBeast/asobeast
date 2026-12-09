@@ -9,6 +9,7 @@ import { utcDaysAgo } from "./fixtures.mts";
 export const PEERS_STATE_COOKIE = "e2e-peers";
 export const PEERS_FALL_DAYS_AGO = 6;
 export const PEERS_SEARCH_CHANGE_DAYS_AGO = 12;
+export const PEERS_SEARCH_CHANGE_SPAN = 4;
 
 export const PEERS_STATES = [
   "fall",
@@ -140,7 +141,10 @@ function readyAnswer(
   const last = days[days.length - 1];
   const peers = peersOf(state);
   const pooled = peers.filter((peer) => peer.pooled).length;
-  const searchChange = utcDaysAgo(PEERS_SEARCH_CHANGE_DAYS_AGO);
+  const searchChanges = Array.from(
+    { length: PEERS_SEARCH_CHANGE_SPAN },
+    (_, offset) => utcDaysAgo(PEERS_SEARCH_CHANGE_DAYS_AGO - offset),
+  );
   return {
     ...base,
     status: "ready",
@@ -159,8 +163,8 @@ function readyAnswer(
     peers,
     days,
     searchChanges:
-      state === "wave" && days.some((day) => day.date === searchChange)
-        ? [searchChange]
+      state === "wave"
+        ? searchChanges.filter((date) => days.some((day) => day.date === date))
         : [],
   };
 }

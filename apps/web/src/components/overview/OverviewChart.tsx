@@ -20,7 +20,7 @@ import {
   visibilityRangeParser,
   type VisibilityView,
 } from "@/lib/search-params";
-import { PeerComparisonChart, usePeerCountry } from "./PeerComparisonChart";
+import { PeerComparisonChart } from "./PeerComparisonChart";
 import { RankBandsChart } from "./RankBandsChart";
 import { RatingTrendChart } from "./RatingTrendChart";
 import { Top10ViewSwitch } from "./Top10ViewSwitch";
@@ -69,8 +69,7 @@ export function OverviewChart({
   id: string;
   view: VisibilityView;
 }) {
-  const { country } = useKeywordScope(id);
-  const peerCountry = usePeerCountry(id);
+  const { country, home } = useKeywordScope(id);
   const [range, setRange] = useQueryState("range", visibilityRangeParser);
   const [top10View] = useQueryState("top10", top10ViewParser);
   const { data: app } = useSuspenseQuery(appDetailOptions(id));
@@ -84,7 +83,7 @@ export function OverviewChart({
     ? PEER_CHART
     : OVERVIEW_CHARTS[shownView];
   const title = overviewTitle(shownView, shownTop10View);
-  const market = peers ? peerCountry : country;
+  const market = peers ? (country ?? home) : country;
   const scope = scoped && market ? ` · ${market.toUpperCase()}` : "";
   const pending =
     shownView !== view ||

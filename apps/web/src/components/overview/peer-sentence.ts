@@ -1,5 +1,5 @@
 import type { PeerComparison } from "@asobeast/shared";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, pluralize } from "@/lib/format";
 
 const pointsFormatter = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 1,
@@ -30,4 +30,13 @@ export function peerSentence(data: PeerComparison): string {
     return `Your top 10 share moved ${own} over these days and your ${n} peers moved ${peers}. ${k} of them fell at least half as far as you.`;
   }
   return `Your top 10 share moved ${own} over these days and your ${n} peers moved ${peers}. ${k} of them fell at least half as far, so the results of this market moved.`;
+}
+
+export function placesMoved(gained: number, lost: number): string | null {
+  if (gained > 0 && lost > 0) {
+    return `Lost ${formatNumber(lost)} and gained ${pluralize(gained, "top 10 place")}`;
+  }
+  if (lost > 0) return `Lost ${pluralize(lost, "top 10 place")}`;
+  if (gained > 0) return `Gained ${pluralize(gained, "top 10 place")}`;
+  return null;
 }

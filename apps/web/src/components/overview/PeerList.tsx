@@ -65,7 +65,10 @@ export function PeerList({ peers }: { peers: PeerComparisonApp[] }) {
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <ul aria-label="Peers" className="divide-y divide-border">
+        <ul
+          aria-label="Peers and the change in their top 10 share"
+          className="divide-y divide-border"
+        >
           {ordered.map((peer) => (
             <PeerRow key={peer.storeAppId} peer={peer} />
           ))}

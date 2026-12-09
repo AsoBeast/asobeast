@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PeerComparison } from "@asobeast/shared";
-import { formatPoints, peerSentence } from "./peer-sentence";
+import { formatPoints, peerSentence, placesMoved } from "./peer-sentence";
 
 function comparison(
   fellLikeYou: number | null,
@@ -70,5 +70,14 @@ describe("peerSentence", () => {
     ).toBe(
       "Your top 10 share moved +0.6 points over these days and your 8 peers moved +1.0 points.",
     );
+  });
+});
+
+describe("placesMoved", () => {
+  it("names only the places that moved", () => {
+    expect(placesMoved(0, 22)).toBe("Lost 22 top 10 places");
+    expect(placesMoved(1, 0)).toBe("Gained 1 top 10 place");
+    expect(placesMoved(3, 1)).toBe("Lost 1 and gained 3 top 10 places");
+    expect(placesMoved(0, 0)).toBeNull();
   });
 });

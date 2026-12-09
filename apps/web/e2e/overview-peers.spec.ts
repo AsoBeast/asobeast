@@ -2,10 +2,11 @@ import type { Page } from "@playwright/test";
 import { boxOf, hoverDaysAgo } from "./chart-hover.mts";
 import { contrastViolations, THEMES } from "./contrast-check.mts";
 import { MISSED_DAYS_AGO } from "./daily-runs.mts";
-import { DAILY_RUNS_COOKIE, utcDaysAgo } from "./fixtures.mts";
+import { APP_RIVAL_ID, DAILY_RUNS_COOKIE, utcDaysAgo } from "./fixtures.mts";
 import { hydrated } from "./hydrated.mts";
 import {
   PEERS_SEARCH_CHANGE_DAYS_AGO,
+  PEERS_SEARCH_CHANGE_SPAN,
   PEERS_STATE_COOKIE,
   type PeersState,
 } from "./peer-comparison.mts";
@@ -88,10 +89,17 @@ test("names a search change and a missed run in the tooltip", async ({
   await seedCookies(page.context(), { [DAILY_RUNS_COOKIE]: "1" });
   await openIn(page, "wave");
 
-  const changed = await tooltipOn(page, PEERS_SEARCH_CHANGE_DAYS_AGO);
-  await expect(changed).toContainText(
-    "AsoBeast changed how it reads this store's search that day",
-  );
+  for (const daysAgo of [
+    PEERS_SEARCH_CHANGE_DAYS_AGO,
+    PEERS_SEARCH_CHANGE_DAYS_AGO - PEERS_SEARCH_CHANGE_SPAN + 1,
+  ]) {
+    const changed = await tooltipOn(page, daysAgo);
+    await expect(changed).toContainText(
+      "This day's step may compare two ways AsoBeast read this store's search",
+    );
+  }
+  const before = await tooltipOn(page, PEERS_SEARCH_CHANGE_DAYS_AGO + 1);
+  await expect(before).not.toContainText("AsoBeast read this store's search");
 
   const missed = await tooltipOn(page, MISSED_DAYS_AGO);
   await expect(missed).toContainText("No daily run that day");
@@ -105,7 +113,7 @@ test("reads the gains and losses of a day in the tooltip", async ({ page }) => {
 
   await expect(tooltip).toContainText(/Your app\s*45\.8%/);
   await expect(tooltip).toContainText(/Peers\s*51\.0%/);
-  await expect(tooltip).toContainText("Lost 22 and gained 0 top 10 places");
+  await expect(tooltip).toContainText("Lost 22 top 10 places");
 });
 
 test("draws only the own line with few peers", async ({ page }) => {
@@ -147,11 +155,18 @@ test("lists the peers", async ({ page }) => {
 
   await toggle.click();
 
-  const list = page.getByRole("list", { name: "Peers" });
+  const list = page.getByRole("list", {
+    name: "Peers and the change in their top 10 share",
+  });
   await expect(list.getByRole("listitem")).toHaveCount(10);
   await expect(list.getByText("Competitor", { exact: true })).toHaveCount(2);
   await expect(
     list.getByText("Same developer, not in the peers' line", { exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    list.getByText("Too few shared keywords for the peers' line", {
+      exact: true,
+    }),
   ).toHaveCount(1);
   await expect(toggle).toHaveText("Hide the peers");
   await expect(toggle).toBeFocused();
@@ -200,6 +215,25 @@ test("keeps the switch mounted while a new range loads", async ({ page }) => {
   expect(await bodyHasFocus(page)).toBe(false);
 });
 
+test("keeps a competitor on its rank bands", async ({ page }) => {
+  const peerReads: string[] = [];
+  page.on("request", (request) => {
+    if (/\/peer-comparison\?/.test(request.url())) {
+      peerReads.push(request.url());
+    }
+  });
+
+  await page.goto(`/apps/${APP_RIVAL_ID}?visView=top10&top10=peers`);
+
+  await expect(
+    page.getByRole("heading", { name: /^Tracked keywords by rank band/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Top 10 chart" })).toHaveCount(
+    0,
+  );
+  expect(peerReads).toEqual([]);
+});
+
 test("server renders the peers chart", async ({ page }) => {
   const clientReads: string[] = [];
   page.on("request", (request) => {
@@ -230,7 +264,11 @@ for (const theme of THEMES) {
             page.getByRole("button", { name: "Show the 10 peers" }),
           )
         ).click();
-        await expect(page.getByRole("list", { name: "Peers" })).toBeVisible();
+        await expect(
+          page.getByRole("list", {
+            name: "Peers and the change in their top 10 share",
+          }),
+        ).toBeVisible();
       },
     );
 
