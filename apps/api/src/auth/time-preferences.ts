@@ -27,7 +27,10 @@ export function preferenceChanges(
   return {
     ...(request.timeZone === undefined
       ? {}
-      : { timeZone: request.timeZone && inItsOwnCase(request.timeZone) }),
+      : {
+          timeZone:
+            request.timeZone === null ? null : inItsOwnCase(request.timeZone),
+        }),
     ...(request.clockFormat === undefined
       ? {}
       : { clockFormat: request.clockFormat }),
