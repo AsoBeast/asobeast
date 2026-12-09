@@ -118,17 +118,73 @@ describe('keywordPlacements', () => {
     expect(subtitle.after).toBe('Retouch and share editor');
   });
 
-  it('App Store: a generic word blocks the keyword field', () => {
+  it('App Store: a generic word stays out of the keyword field', () => {
     const placements = placementsOf(
       Store.APP_STORE,
       texts({ title: 'Snapshot Pro' }),
       tracked('camera app'),
     );
 
-    expect(inField(placements, 'keywordField').blockedBy).toEqual([
-      'contains-generic-word',
-    ]);
-    expect(inField(placements, 'subtitle').blockedBy).toEqual([]);
+    expect(inField(placements, 'keywordField')).toMatchObject({
+      words: 'camera',
+      blockedBy: [],
+    });
+    expect(inField(placements, 'subtitle')).toMatchObject({
+      words: 'camera',
+      blockedBy: [],
+    });
+  });
+
+  describe('App Store: words the store matches anyway', () => {
+    const notably = texts({
+      title: 'Notably',
+      subtitle: 'Write, plan and organize',
+    });
+    const placed = (keyword: string, title?: string) =>
+      placementsOf(
+        Store.APP_STORE,
+        title ? texts({ title }) : notably,
+        tracked(keyword),
+        { keywordField: ['habit'] },
+      );
+
+    it.each([
+      ['to do list', 'list'],
+      ['guess the country', 'guess,country'],
+      ["kid's planner", 'kid,planner'],
+    ])(
+      'adds to the keyword field only the content words of "%s"',
+      (keyword, words) => {
+        expect(inField(placed(keyword), 'keywordField')).toMatchObject({
+          words,
+          blockedBy: [],
+        });
+      },
+    );
+
+    it('never advises the word free', () => {
+      const placements = placed('free notes');
+      expect(inField(placements, 'subtitle').words).toBe('notes');
+      expect(
+        placements.every((placement) => !placement.words.includes('free')),
+      ).toBe(true);
+    });
+
+    it('adds the loan of loan app to the keyword field', () => {
+      expect(inField(placed('loan app', 'Kuda'), 'keywordField')).toMatchObject(
+        { words: 'loan', blockedBy: [] },
+      );
+    });
+
+    it('blocks a keyword made only of free words', () => {
+      expect(
+        placed('free apps').map((placement) => placement.blockedBy),
+      ).toEqual([
+        ['only-free-words'],
+        ['only-free-words'],
+        ['only-free-words'],
+      ]);
+    });
   });
 
   it('App Store: the own brand blocks the keyword field', () => {

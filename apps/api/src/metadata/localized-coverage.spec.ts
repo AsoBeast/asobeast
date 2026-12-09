@@ -101,6 +101,36 @@ describe('wordsSplit', () => {
     expect(wordsSplit('quiz atlas', surfaces, [])).toBe(false);
   });
 
+  it('needs no word the App Store matches anyway', () => {
+    const title = (value: string) => [{ field: 'title' as const, value }];
+    expect(
+      wordsSplit('dating apps', title('Tinder Dating App: Date & Chat'), []),
+    ).toBe(true);
+    expect(wordsSplit('puzzle games', title('Notably: Puzzle Game'), [])).toBe(
+      true,
+    );
+    expect(
+      wordsSplit(
+        'brain teaser',
+        [{ field: 'subtitle' as const, value: 'Brain teasers daily' }],
+        [],
+      ),
+    ).toBe(true);
+    expect(wordsSplit('to do list', title('Grocery List'), [])).toBe(true);
+    expect(wordsSplit("kid's planner", title('Kid Planner'), [])).toBe(true);
+  });
+
+  it('still needs a word the listing does not hold', () => {
+    const title = (value: string) => [{ field: 'title' as const, value }];
+    expect(wordsSplit('free apps', title('Free Apps Finder'), [])).toBe(false);
+    expect(wordsSplit('vitamin d', title('Vitamin Tracker'), [])).toBe(false);
+    expect(wordsSplit('video download', title('Video Editor'), [])).toBe(false);
+  });
+
+  it('never combines the words of two localizations', () => {
+    expect(wordsSplit('geoguess świata', english, [polish])).toBe(false);
+  });
+
   it('never calls a keyword without words split', () => {
     expect(wordsSplit('', surfaces, [])).toBe(false);
     expect(wordsSplit(' · ', surfaces, [])).toBe(false);

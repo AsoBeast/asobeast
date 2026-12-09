@@ -1,6 +1,7 @@
 import { Store } from '../index';
 import { isStopword, normalizeText, tokenize } from '../text';
 import { countChars, KEYWORD_MIN_CHARS } from './limits';
+import { GENERIC_WORDS } from './free-words';
 import { canBePlural } from './plurals';
 
 export type LintSeverity = 'error' | 'warn' | 'info';
@@ -21,7 +22,6 @@ export interface LintContext {
 }
 
 const UNDER_UTILIZED_RATIO = 0.7;
-const GENERIC_WORDS: ReadonlySet<string> = new Set(['app', 'apps', 'free']);
 const CATEGORY_WORD_TITLES = 2;
 const SPECIAL_CHARS = /[™®]/;
 const WEAK_HOOK = /^\s*welcome to\b/i;

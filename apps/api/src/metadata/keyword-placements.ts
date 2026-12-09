@@ -1,6 +1,7 @@
 import { Store } from '@prisma/client';
 import {
   ActionPlacement,
+  contentWordsOf,
   countChars,
   freeChars,
   KeywordCoverageRow,
@@ -12,6 +13,7 @@ import {
   STORE_FIELD_LIMITS,
   tokenize,
   TrackedKeywordItem,
+  wordsToAdd,
 } from '@asobeast/shared';
 import {
   draftedListing,
@@ -92,20 +94,25 @@ export function placementPurpose(
     : 'strengthen';
 }
 
+const ONLY_FREE_WORDS = 'only-free-words';
+
 function missingWords(
   { audit, built, keyword, purpose }: PlacementInputs,
   field: MetadataField,
-): string {
-  const tokens = tokenize(keyword.text);
-  if (audit.app.store === Store.GOOGLE_PLAY || tokens.length < 2) {
+): string | null {
+  if (
+    audit.app.store === Store.GOOGLE_PLAY ||
+    tokenize(keyword.text).length < 2
+  ) {
     return keyword.text;
   }
+  if (contentWordsOf(keyword.text).length === 0) return null;
   const present = new Set(
     WORD_SOURCES[purpose].flatMap((source) =>
       tokenize(fieldValue(built.fields, source)),
     ),
   );
-  const missing = tokens.filter((token) => !present.has(token));
+  const missing = wordsToAdd(keyword.text, present);
   return missing.length === 0 ? keyword.text : missing.join(separatorOf(field));
 }
 
@@ -178,27 +185,39 @@ function blocksOf(
   return [...new Set([...added, ...(covered ? [] : ['not-covered'])])].sort();
 }
 
+const blockedPlacement = (
+  field: MetadataField,
+  words: string,
+  needs: number,
+  free: number,
+  block: PlacementBlock,
+): KeywordPlacement => ({
+  field,
+  words,
+  needs,
+  free,
+  room: false,
+  after: null,
+  blockedBy: [block],
+});
+
 function placementIn(
   inputs: PlacementInputs,
   field: MetadataField,
 ): KeywordPlacement {
   const limit = STORE_FIELD_LIMITS[inputs.audit.app.store][field]!.limit;
-  const words = missingWords(inputs, field);
+  const missing = missingWords(inputs, field);
+  const words = missing ?? inputs.keyword.text;
   const current = fieldValue(inputs.built.fields, field);
   const addition =
     current.length === 0 ? words : `${separatorOf(field)}${words}`;
   const needs = countChars(addition);
   const free = freeChars(limit, countChars(current));
+  if (missing === null) {
+    return blockedPlacement(field, words, needs, free, ONLY_FREE_WORDS);
+  }
   if (countChars(words) > limit) {
-    return {
-      field,
-      words,
-      needs,
-      free,
-      room: false,
-      after: null,
-      blockedBy: ['too-long'],
-    };
+    return blockedPlacement(field, words, needs, free, 'too-long');
   }
   const room = needs <= free;
   const witness = room ? `${current}${addition}` : words;

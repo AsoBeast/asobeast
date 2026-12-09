@@ -343,6 +343,18 @@ describe('judgeKeywordCoverage on words split across the App Store fields', () =
     ).toMatchObject({ uncovered: true, wordsSplit: false });
   });
 
+  it('covers an App Store keyword whose only missing word is a plural of a present one', () => {
+    const tinder = texts({ title: 'Tinder Dating App: Date & Chat' });
+    expect(judge(appStore, 'dating apps', tinder)).toMatchObject({
+      uncovered: false,
+      wordsSplit: true,
+    });
+    expect(judge(play, 'dating apps', tinder)).toMatchObject({
+      uncovered: true,
+      wordsSplit: false,
+    });
+  });
+
   it('keeps a Google Play keyword uncovered when its words are split', () => {
     expect(
       judge(play, 'geoguess quiz', texts({ title: 'GeoGuess Map Quiz' })),

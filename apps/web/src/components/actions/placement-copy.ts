@@ -1,8 +1,10 @@
-import type {
-  ActionPlacement,
-  KeywordHoldRule,
-  MetadataField,
-  PlacementBlock,
+import {
+  freeWordsOf,
+  tokenize,
+  type ActionPlacement,
+  type KeywordHoldRule,
+  type MetadataField,
+  type PlacementBlock,
 } from "@asobeast/shared";
 import { formatList, pluralize } from "@/lib/format";
 import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
@@ -33,18 +35,18 @@ const BLOCK_REASON: Record<string, string> = {
   "too-long": "too long for the field",
   "not-covered": "the store would not match the phrase there",
   "keyword-stuffing": "a repeated word",
+  "only-free-words": "words the App Store ignores",
 };
 
 const quoted = (text: string): string => `"${text}"`;
 
-const wordsOf = (text: string): string[] =>
-  text
-    .toLowerCase()
-    .split(/[\s,]+/)
-    .filter((word) => word.length > 0);
+const wordsOf = (text: string): string[] => tokenize(text);
 
 function alreadyListed(keyword: string, words: readonly string[]): string {
-  const present = wordsOf(keyword).filter((word) => !words.includes(word));
+  const free = freeWordsOf(keyword);
+  const present = wordsOf(keyword).filter(
+    (word) => !words.includes(word) && !free.has(word),
+  );
   if (present.length === 0) return "";
   const verb = present.length === 1 ? "is" : "are";
   return ` (${formatList(present.map(quoted))} ${verb} already in your listing)`;

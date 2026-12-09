@@ -70,11 +70,31 @@ describe("placementStep", () => {
 
   it("names several words already in the listing", () => {
     expect(
+      placementStep("best photo editor maker", [
+        placement({ field: "subtitle", words: "best" }),
+      ]),
+    ).toBe(
+      'Add "best" to the subtitle ("photo", "editor", and "maker" are already in your listing)',
+    );
+  });
+
+  it("never names a word the App Store matches anyway as already listed", () => {
+    expect(
+      placementStep("to do list", [
+        placement({ field: "keywordField", words: "list", needs: 5, free: 40 }),
+      ]),
+    ).toBe('Add "list" to the keyword field');
+    expect(
+      placementStep("kid's planner", [
+        placement({ field: "keywordField", words: "kid,planner" }),
+      ]),
+    ).toBe('Add "kid planner" to the keyword field');
+    expect(
       placementStep("best photo editor app", [
         placement({ field: "subtitle", words: "best" }),
       ]),
     ).toBe(
-      'Add "best" to the subtitle ("photo", "editor", and "app" are already in your listing)',
+      'Add "best" to the subtitle ("photo" and "editor" are already in your listing)',
     );
   });
 });
@@ -124,6 +144,12 @@ describe("roomNote", () => {
 });
 
 describe("blockedStep", () => {
+  it("says a keyword of free words only has nothing to add", () => {
+    expect(blockedStep("free apps", ["only-free-words"])).toBe(
+      'No field takes "free apps" cleanly (words the App Store ignores); keep tracking it as it is or pause it',
+    );
+  });
+
   it("names a store policy term", () => {
     expect(blockedStep("free vpn", ["policy-term"])).toBe(
       'No field takes "free vpn" cleanly (a store policy term); keep tracking it as it is or pause it',
