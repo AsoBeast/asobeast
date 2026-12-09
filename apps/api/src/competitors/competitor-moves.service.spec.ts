@@ -41,6 +41,9 @@ const fakePrisma = ({
 const serviceOf = (prisma: ReturnType<typeof fakePrisma>) =>
   new CompetitorMovesService(prisma as unknown as PrismaService);
 
+const appIdsReadBy = (read: jest.Mock): unknown =>
+  (read.mock.calls[0] as [{ where: { appId: unknown } }])[0].where.appId;
+
 const alpha = {
   id: 'alpha',
   name: 'Alpha',
@@ -134,6 +137,40 @@ describe('CompetitorMovesService', () => {
           to: '2.0',
         },
       ],
+    });
+  });
+
+  it('reads no rows of a delisted competitor and still answers its delisting', async () => {
+    const prisma = fakePrisma({
+      competitors: [
+        alpha,
+        {
+          id: 'delta',
+          name: 'Delta',
+          iconUrl: null,
+          delistedAt: new Date('2026-12-08T04:00:00.000Z'),
+        },
+      ],
+      tracked: [{ keyword: { id: 'k1', text: 'meme maker', country: 'us' } }],
+    });
+
+    const answer = await serviceOf(prisma).sinceYesterday('you', NOW);
+
+    expect(answer.moves).toEqual([
+      {
+        kind: 'delisted',
+        date: '2026-12-08',
+        competitor: { id: 'delta', name: 'Delta', iconUrl: null },
+      },
+    ]);
+    expect(appIdsReadBy(prisma.changeEvent.findMany)).toEqual({
+      in: ['alpha'],
+    });
+    expect(appIdsReadBy(prisma.appSnapshot.findMany)).toEqual({
+      in: ['alpha'],
+    });
+    expect(appIdsReadBy(prisma.keywordRanking.findMany)).toEqual({
+      in: ['you', 'alpha'],
     });
   });
 

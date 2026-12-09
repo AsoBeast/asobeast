@@ -7,14 +7,13 @@ import {
 } from '@asobeast/shared';
 import { HOME_EVENTS, HOME_LISTING } from '../apps/listing';
 import { PrismaService } from '../prisma/prisma.service';
+import { utcDay } from '../rankings/rankings.support';
 import { competitorMoves, MovesKeyword } from './competitor-moves';
 import {
   COMPETITOR_RATING_SPIKE_BASELINE_DAYS,
   dailyRatingCounts,
 } from './competitor-rating-spike';
 import { recentChecks } from './competitor-recent-checks';
-
-const startOfDay = (day: string): Date => new Date(`${day}T00:00:00.000Z`);
 
 const byApp = <T extends { appId: string }>(
   rows: readonly T[],
@@ -45,14 +44,16 @@ export class CompetitorMovesService {
     });
     if (competitors.length === 0) return { appId, since, moves: [] };
 
-    const competitorIds = competitors.map((competitor) => competitor.id);
+    const listedIds = competitors
+      .filter(({ delistedAt }) => delistedAt === null)
+      .map(({ id }) => id);
     const [versions, snapshots, keywords] = await Promise.all([
       this.prisma.changeEvent.findMany({
         where: {
-          appId: { in: competitorIds },
+          appId: { in: listedIds },
           field: 'version',
           ...HOME_EVENTS,
-          capturedAt: { gte: startOfDay(since) },
+          capturedAt: { gte: utcDay(since) },
           after: { not: null },
         },
         orderBy: { capturedAt: 'desc' },
@@ -60,17 +61,17 @@ export class CompetitorMovesService {
       }),
       this.prisma.appSnapshot.findMany({
         where: {
-          appId: { in: competitorIds },
+          appId: { in: listedIds },
           ...HOME_LISTING,
           capturedAt: {
-            gte: startOfDay(
+            gte: utcDay(
               addUtcDays(since, -(COMPETITOR_RATING_SPIKE_BASELINE_DAYS + 1)),
             ),
           },
         },
         select: { appId: true, ratingCount: true, capturedAt: true },
       }),
-      this.trackedKeywords(appId, competitorIds, today),
+      this.trackedKeywords(appId, listedIds, today),
     ]);
 
     const moves = competitorMoves({
@@ -90,7 +91,7 @@ export class CompetitorMovesService {
 
   private async trackedKeywords(
     appId: string,
-    competitorIds: readonly string[],
+    listedIds: readonly string[],
     today: string,
   ): Promise<MovesKeyword[]> {
     const tracked = await this.prisma.trackedKeyword.findMany({
@@ -99,7 +100,7 @@ export class CompetitorMovesService {
     });
     const checks = await recentChecks(
       this.prisma,
-      [appId, ...competitorIds],
+      [appId, ...listedIds],
       tracked.map(({ keyword }) => keyword.id),
       addUtcDays(today, -THREAT_WINDOW_DAYS),
     );

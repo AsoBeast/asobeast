@@ -58,7 +58,7 @@ const SINCE_YESTERDAY_DESCRIPTION = [
   `- overtook: the competitor passed the app on an active tracked keyword where the app ranked within the top ${GAP_TOP}.`,
   `- enteredTopTen and leftTopTen: the competitor entered or left the top ${SERP_DEPTH} on an active tracked keyword; an entry needs the two checks before it outside, unless it was checked only once before, and an exit needs two checks outside.`,
   '',
-  "One rank move per competitor and keyword. A null position is not found within depth, and a resultCount of 0 means the store listed no apps. Moves are ordered by kind, newest first. kind may gain values in later versions; skip one you do not know. A competitor's own id answers no moves.",
+  "One rank move per competitor and keyword. A null position is not found within depth, and a resultCount of 0 means the store listed no apps. Moves are ordered by kind, then newest first, then by the competitor's order (oldest added first), then by keyword text and country. kind may gain values in later versions; skip one you do not know. A competitor's own id answers no moves.",
 ].join('\n');
 
 @ApiTags('competitors')

@@ -198,24 +198,24 @@ describe('competitorMoves', () => {
   it('orders by kind, then newest, then competitor, then keyword', () => {
     const moves = movesOf(
       [
-        competitor('alpha'),
-        competitor('bravo', {
+        competitor('zulu'),
+        competitor('alpha', {
           versions: [version('1.0', '1.1', `${TODAY}T02:00:00Z`)],
         }),
       ],
       [
         keyword('k1', 'gif maker', 'de', {
           you: [check(TODAY, 12), check(YESTERDAY, 9)],
-          alpha: [check(TODAY, 8), check(YESTERDAY, 10)],
+          zulu: [check(TODAY, 8), check(YESTERDAY, 10)],
         }),
         keyword('k2', 'meme maker', 'us', {
-          alpha: enteredYesterday,
-          bravo: enteredToday,
+          zulu: enteredYesterday,
+          alpha: enteredToday,
         }),
-        keyword('k3', 'art maker', 'us', { alpha: enteredYesterday }),
+        keyword('k3', 'art maker', 'us', { zulu: enteredYesterday }),
         keyword('k4', 'meme maker', 'de', {
+          zulu: enteredYesterday,
           alpha: enteredYesterday,
-          bravo: enteredYesterday,
         }),
       ],
     );
@@ -228,13 +228,13 @@ describe('competitorMoves', () => {
         'keyword' in move ? `${move.keyword.text} ${move.keyword.country}` : '',
       ]),
     ).toEqual([
-      ['version', 'bravo', TODAY, ''],
-      ['overtook', 'alpha', TODAY, 'gif maker de'],
-      ['enteredTopTen', 'bravo', TODAY, 'meme maker us'],
-      ['enteredTopTen', 'alpha', YESTERDAY, 'art maker us'],
+      ['version', 'alpha', TODAY, ''],
+      ['overtook', 'zulu', TODAY, 'gif maker de'],
+      ['enteredTopTen', 'alpha', TODAY, 'meme maker us'],
+      ['enteredTopTen', 'zulu', YESTERDAY, 'art maker us'],
+      ['enteredTopTen', 'zulu', YESTERDAY, 'meme maker de'],
+      ['enteredTopTen', 'zulu', YESTERDAY, 'meme maker us'],
       ['enteredTopTen', 'alpha', YESTERDAY, 'meme maker de'],
-      ['enteredTopTen', 'alpha', YESTERDAY, 'meme maker us'],
-      ['enteredTopTen', 'bravo', YESTERDAY, 'meme maker de'],
     ]);
   });
 
