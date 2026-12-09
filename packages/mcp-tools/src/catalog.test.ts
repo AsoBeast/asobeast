@@ -711,6 +711,12 @@ describe("peer_comparison", () => {
     expect(description).toContain("fellLikeYou");
   });
 
+  it("names an older API that lacks the route", () => {
+    expect(toolByName("peer_comparison")?.unavailableOn404).toContain(
+      "newer asobeast API",
+    );
+  });
+
   it("lists peer comparison for a read token", () => {
     expect(toolsFor("read").map(({ name }) => name)).toContain(
       "peer_comparison",

@@ -34,5 +34,7 @@ export const MARKET_SIGNAL_TOOLS: ReadTool[] = [
       path: `/apps/${seg(appId)}/peer-comparison`,
       params: { from, to, country },
     }),
+    unavailableOn404:
+      "Peer comparison is not available on this instance; it needs a newer asobeast API.",
   }),
 ];
