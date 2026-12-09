@@ -1,4 +1,8 @@
-import { type FallenMarketRating, utcDayOf } from '@asobeast/shared';
+import {
+  type FallenMarketRating,
+  type ReleaseDay,
+  utcDayOf,
+} from '@asobeast/shared';
 import {
   rated,
   type RatedSnapshot,
@@ -67,6 +71,11 @@ export function releasesSince(
     )
     .sort((a, b) => b.releasedAt.getTime() - a.releasedAt.getTime());
 }
+
+export const releaseDayOf = (release: Release): ReleaseDay => ({
+  version: release.version,
+  releasedOn: utcDayOf(release.releasedAt),
+});
 
 export function attributedRelease(
   releases: readonly Release[],

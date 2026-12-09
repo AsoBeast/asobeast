@@ -8,6 +8,11 @@ export interface FallenMarketRating {
   ratingCount: number;
 }
 
+export interface ReleaseDay {
+  version: string;
+  releasedOn: string;
+}
+
 export interface RatingDroppedPayload {
   event: 'rating.dropped';
   occurredAt: string;

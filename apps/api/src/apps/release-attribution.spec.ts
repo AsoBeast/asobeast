@@ -4,6 +4,7 @@ import {
   fallenMarkets,
   type MarketCapture,
   releasedOnBeforeDrop,
+  releaseDayOf,
   releasesSince,
   type VersionCapture,
 } from './release-attribution';
@@ -113,6 +114,17 @@ describe('attributedRelease', () => {
 
   it('names nothing without a release', () => {
     expect(attributedRelease([], () => false)).toBeNull();
+  });
+});
+
+describe('releaseDayOf', () => {
+  it('gives the version and the UTC day it shipped', () => {
+    expect(
+      releaseDayOf({
+        version: '3.2',
+        releasedAt: new Date('2026-11-26T23:30:00.000Z'),
+      }),
+    ).toEqual({ version: '3.2', releasedOn: '2026-11-26' });
   });
 });
 
