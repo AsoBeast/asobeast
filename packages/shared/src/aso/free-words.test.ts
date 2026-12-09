@@ -37,6 +37,14 @@ describe('freeWordsOf', () => {
 });
 
 describe('contentWordsOf', () => {
+  it.each([
+    ["you're welcome", ['welcome']],
+    ['we’ll meet', ['meet']],
+    ["they've won", ['won']],
+  ])('leaves out the contraction ending of "%s"', (keyword, content) => {
+    expect(contentWordsOf(keyword)).toEqual(content);
+  });
+
   it('leaves out every free word and repeats', () => {
     expect(contentWordsOf('free apps')).toEqual([]);
     expect(contentWordsOf('to do list')).toEqual(['list']);

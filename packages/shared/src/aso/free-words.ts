@@ -9,13 +9,13 @@ export const GENERIC_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 const APOSTROPHE_FRAGMENT = new RegExp(
-  String.raw`\p{L}${APOSTROPHE}(\p{L})(?![\p{L}\p{N}])`,
-  'gu',
+  String.raw`\p{L}${APOSTROPHE}(ll|re|ve|\p{L})(?![\p{L}\p{N}])`,
+  'giu',
 );
 
 const apostropheFragments = (keyword: string): string[] =>
-  [...keyword.matchAll(APOSTROPHE_FRAGMENT)].map(([, letter]) =>
-    lowerCase(letter),
+  [...keyword.matchAll(APOSTROPHE_FRAGMENT)].map(([, ending]) =>
+    lowerCase(ending),
   );
 
 export function freeWordsOf(keyword: string): ReadonlySet<string> {
