@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { policyClaims, type PolicyField } from './policy-claims';
+
+const claims = (text: string, field: PolicyField) =>
+  Object.fromEntries(
+    policyClaims(text, field).map(({ term, claim }) => [term, claim]),
+  );
+
+describe('policyClaims', () => {
+  it.each<[string, PolicyField, Record<string, boolean>]>([
+    ['Zillow: Homes for Sale & Rent', 'title', { sale: false }],
+    [
+      'Find homes for sale and rent near you',
+      'shortDescription',
+      { sale: false },
+    ],
+    ['Cars for Sale', 'title', { sale: false }],
+    ['CarGurus: Used & New Cars', 'title', { new: false }],
+    ['New York Travel Guide', 'title', { new: false }],
+    ['Habit Sale', 'title', { sale: false }],
+    ['Best Habit Tracker', 'title', { best: true }],
+    ['Free VPN Proxy', 'title', { free: true }],
+    ['Habit Tracker: Best Streaks', 'title', { best: true }],
+    ['Habit Tracker #1', 'title', { '#1': true }],
+    ['#1 Habit Tracker', 'title', { '#1': true }],
+    ['Free Fire', 'title', { free: true }],
+    ['Top Eleven', 'title', { top: true }],
+    ['Free Fire: Battlegrounds', 'title', { free: false }],
+    ['Top Gear: Car Magazine', 'title', { top: false }],
+    ['Hands-Free Calls', 'title', { free: false }],
+    ['Notes 50% off sale', 'shortDescription', { sale: true }],
+    ['Notes 50%-off sale', 'shortDescription', { sale: true }],
+    ['Big sale today', 'shortDescription', { sale: true }],
+    ['Big Sale!', 'shortDescription', { sale: false }],
+    ['Big Sale. Shop deals', 'shortDescription', { sale: false }],
+    ['Top new apps for notes', 'shortDescription', { top: true, new: true }],
+    [
+      'Download now and build habits',
+      'shortDescription',
+      { 'download now': true },
+    ],
+    ['Your number one planner', 'shortDescription', { 'number one': true }],
+    ['The best way to build habits', 'shortDescription', { best: false }],
+    ['Breaking news and top stories', 'shortDescription', { top: false }],
+    ['Top-rated notes for teams', 'shortDescription', { top: false }],
+    ['Save $5 on discount plans', 'shortDescription', { discount: false }],
+    ['Plans at $5 discount', 'shortDescription', { discount: true }],
+  ])('judges "%s" as a %s', (text, field, expected) => {
+    expect(claims(text, field)).toEqual(expected);
+  });
+
+  it('names a term once however often it appears', () => {
+    expect(policyClaims('Best notes, best lists', 'shortDescription')).toEqual([
+      { term: 'best', claim: false },
+    ]);
+  });
+
+  it('reads a term as a claim when any of its uses is one', () => {
+    expect(
+      policyClaims('The best way to plan, best price ever', 'shortDescription'),
+    ).toEqual([{ term: 'best', claim: true }]);
+  });
+
+  it.each(['Bestie Chat', 'Topaz Wallet', 'Freedom Journal', 'Newsroom'])(
+    'finds no term in "%s"',
+    (text) => {
+      expect(policyClaims(text, 'title')).toEqual([]);
+    },
+  );
+});

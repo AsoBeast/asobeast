@@ -676,7 +676,9 @@ export const shortDescriptionChecks = (
   const repetition = issues.filter(
     (issue) => issue.rule === 'repeats-title-word',
   );
-  const policy = issues.filter((issue) => POLICY_RULES.includes(issue.rule));
+  const policy = issues.filter(
+    (issue) => issue.severity === 'error' && POLICY_RULES.includes(issue.rule),
+  );
 
   const checks: RubricCheck[] = [
     check({

@@ -72,7 +72,10 @@ export interface PlacementInputs {
 
 const LIST_SEPARATOR = ',';
 const TEXT_SEPARATOR = ' ';
-const COUNTED_WARNINGS: ReadonlySet<string> = new Set(['keyword-stuffing']);
+const COUNTED_WARNINGS: ReadonlySet<string> = new Set([
+  'keyword-stuffing',
+  'policy-term',
+]);
 
 const separatorOf = (field: MetadataField): string =>
   field === 'keywordField' ? LIST_SEPARATOR : TEXT_SEPARATOR;

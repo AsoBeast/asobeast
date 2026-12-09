@@ -174,6 +174,16 @@ const G8: ListingCase = {
   keywords: [{ text: 'best widgets', position: 14, daysInBand: 7 }],
 };
 
+const G17: ListingCase = {
+  store: Store.GOOGLE_PLAY,
+  country: 'us',
+  appName: 'Zillow',
+  title: 'Zillow: Homes for Sale & Rent',
+  shortDescription: 'Find homes for sale and rent near you',
+  description: 'Zillow helps you find homes for sale and rent.',
+  keywords: [{ text: 'homes for sale', position: 18, daysInBand: 7 }],
+};
+
 const K1: ListingCase = {
   store: Store.GOOGLE_PLAY,
   country: 'us',
@@ -493,6 +503,14 @@ describe('listing advice the next run keeps', () => {
         ),
       ).toEqual([]);
     }
+  });
+
+  test('G17: a Google Play policy term that makes no claim opens no lint action', () => {
+    const actions = detectActions(contextOf(G17, NOW), NOW);
+    expect(
+      actions.filter((action) => action.rule === 'metadata.fix_lint'),
+    ).toEqual([]);
+    expect(adviceSettles(G17, NOW)).toEqual([]);
   });
 
   test('G8: a Google Play policy term phrase is held from the strong fields instead of pushed into them', () => {

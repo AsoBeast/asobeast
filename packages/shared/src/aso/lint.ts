@@ -3,6 +3,9 @@ import { isStopword, normalizeText, tokenize } from '../text';
 import { countChars, KEYWORD_MIN_CHARS } from './limits';
 import { GENERIC_WORDS } from './free-words';
 import { canBePlural } from './plurals';
+import { PLAY_POLICY_TERMS, policyClaims, PolicyField } from './policy-claims';
+
+export { PLAY_POLICY_TERMS };
 
 export type LintSeverity = 'error' | 'warn' | 'info';
 
@@ -29,27 +32,6 @@ const CTA_PATTERN =
   /\b(download|try|get started|sign up|start now|start today|start free|join|subscribe|install|upgrade|get the app)\b/i;
 const SOCIAL_PROOF_PATTERN =
   /(\b(million|users|downloads|awarded?|featured|rated|press|trusted|loved by|reviews?)\b|#1|number one|\d[\d,.]*\+)/i;
-const PLAY_CLAIM_TERMS = [
-  'best',
-  'top',
-  'free',
-  'new',
-  'discount',
-  'sale',
-  'number one',
-] as const;
-const PLAY_CALL_TO_ACTION_TERMS = [
-  'download now',
-  'install now',
-  'play now',
-  'update now',
-  'get it now',
-] as const;
-export const PLAY_POLICY_TERMS = [
-  ...PLAY_CLAIM_TERMS,
-  ...PLAY_CALL_TO_ACTION_TERMS,
-] as const;
-const RANK_CLAIM = /#\s?1(?!\d)/;
 const EMOJI = /(?![©®™])\p{Extended_Pictographic}/u;
 
 const contentTokens = (text: string): string[] =>
@@ -121,22 +103,15 @@ const shortKeywords = (field: string): LintIssue[] =>
       offendingText: part,
     }));
 
-const containsTerm = (text: string, term: string): boolean =>
-  ` ${normalizeText(text)} `.includes(` ${term} `);
-
-const policyTerms = (
-  text: string,
-  terms: readonly string[] = PLAY_POLICY_TERMS,
-): LintIssue[] => {
-  const found = terms.filter((term) => containsTerm(text, term));
-  const rank = RANK_CLAIM.exec(text);
-  return [...found, ...(rank ? [rank[0]] : [])].map((term) => ({
+const policyTerms = (text: string, field: PolicyField): LintIssue[] =>
+  policyClaims(text, field).map(({ term, claim }) => ({
     rule: 'policy-term',
-    severity: 'error' as const,
-    message: `Google Play does not allow "${term}" here.`,
+    severity: claim ? 'error' : 'warn',
+    message: claim
+      ? `Google Play does not allow "${term}" here.`
+      : `"${term}" may read as a claim on Google Play; keep it out of a sentence that sells.`,
     offendingText: term,
   }));
-};
 
 const emoji = (text: string): LintIssue[] => {
   const found = EMOJI.exec(text);
@@ -225,7 +200,7 @@ export function lintTitle(
     ...underUtilized(title, limit),
     ...keywordStuffing(title),
     ...(store === 'GOOGLE_PLAY'
-      ? [...policyTerms(title), ...emoji(title)]
+      ? [...policyTerms(title, 'title'), ...emoji(title)]
       : []),
   ];
   const special = title.match(SPECIAL_CHARS);
@@ -281,7 +256,7 @@ export function lintShortDescription(
       'warn',
     ),
     ...keywordStuffing(text),
-    ...policyTerms(text),
+    ...policyTerms(text, 'shortDescription'),
   ];
 
   if (text.trim().length > 0 && tracked.length > 0) {

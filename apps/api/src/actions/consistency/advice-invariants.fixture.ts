@@ -27,7 +27,10 @@ const KEYWORD_RULES: ReadonlySet<string> = new Set([
 const caseMarkets = (context: ActionContext) =>
   appListings(context.apps.find((app) => app.id === CASE_APP_ID)!);
 
-const COUNTED_WARNINGS: ReadonlySet<string> = new Set(['keyword-stuffing']);
+const COUNTED_WARNINGS: ReadonlySet<string> = new Set([
+  'keyword-stuffing',
+  'policy-term',
+]);
 
 const countedIssues = (context: ActionContext): Set<string> =>
   new Set(

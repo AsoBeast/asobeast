@@ -106,7 +106,7 @@ describe('lintErrorCount', () => {
       lintErrorCount(
         'GOOGLE_PLAY',
         'shortDescription',
-        snapshot({ summary: 'Download now, the best budget planner' }),
+        snapshot({ summary: 'Download now, the #1 budget planner' }),
       ),
     ).toBe(2);
   });

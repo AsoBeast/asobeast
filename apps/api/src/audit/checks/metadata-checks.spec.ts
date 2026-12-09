@@ -137,12 +137,27 @@ describe('shortDescriptionChecks', () => {
   it('fails a short description with a call to action', () => {
     const checks = shortDescriptionChecks(
       playContext({
-        summary: 'Download now, the best geo quiz',
+        summary: 'Download now, the #1 geo quiz',
         keywords: priority,
       }),
     );
 
     expect(checkOf(checks, 'short-description-policy')?.status).toBe('fail');
+  });
+
+  it('passes the policy check for a term that makes no claim', () => {
+    const checks = shortDescriptionChecks(
+      playContext({
+        summary: 'Find homes for sale and rent near you',
+        keywords: priority,
+      }),
+    );
+
+    expect(checkOf(checks, 'short-description-policy')).toMatchObject({
+      score: 10,
+      detail: 'No claims or calls to action found.',
+      advice: null,
+    });
   });
 
   it('scores a short description that covers two priority keywords', () => {
@@ -439,6 +454,18 @@ describe('titleChecks', () => {
     expect(check?.advice?.title).toBe(
       'Remove \u201cbest\u201d from your title',
     );
+  });
+
+  it('weighs a Google Play title term that makes no claim lighter than a claim', () => {
+    const policyOf = (title: string) =>
+      titleChecks(playContext({ title, keywords: titleKeywords })).find(
+        (item) => item.id === 'title-policy',
+      );
+    const sale = policyOf('Zillow: Homes for Sale & Rent');
+    const claim = policyOf('Best Geo Quiz Game');
+
+    expect(sale?.detail).toBe('1 policy or formatting issues found.');
+    expect(sale?.score).toBeGreaterThan(claim?.score ?? 10);
   });
 });
 
