@@ -15,19 +15,29 @@ function doneTag(item: ActionItem): ActionStatusTag {
     : { label: "Verifying", tone: "neutral" };
 }
 
+function snoozeTag(
+  snoozedUntil: string | null,
+  zone: string,
+  now: Date,
+): ActionStatusTag {
+  if (!snoozedUntil) return { label: "Snoozed", tone: "neutral" };
+  return new Date(snoozedUntil).getTime() <= now.getTime()
+    ? { label: "Wakes at the next daily run", tone: "neutral" }
+    : {
+        label: `Snoozed until ${formatMomentDate(snoozedUntil, zone)}`,
+        tone: "neutral",
+      };
+}
+
 export function actionStatusTag(
   item: ActionItem,
   zone: string,
+  now: Date,
 ): ActionStatusTag | null {
   if (item.degraded) return { label: "Evidence unavailable", tone: "warning" };
   switch (item.status) {
     case "SNOOZED":
-      return item.snoozedUntil
-        ? {
-            label: `Snoozed until ${formatMomentDate(item.snoozedUntil, zone)}`,
-            tone: "neutral",
-          }
-        : { label: "Snoozed", tone: "neutral" };
+      return snoozeTag(item.snoozedUntil, zone, now);
     case "DONE":
       return doneTag(item);
     case "RESOLVED":

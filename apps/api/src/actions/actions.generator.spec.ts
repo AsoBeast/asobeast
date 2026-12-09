@@ -64,7 +64,17 @@ interface Row {
 
 type CreatedRow = { fingerprint: string; keywordId: string | null };
 
+interface SnoozedRow {
+  id: string;
+  workspaceId: string;
+  appId: string;
+  priority: string;
+  impact: number;
+  snoozedUntil: Date;
+}
+
 const buildPrisma = (rows: Row[] = [], changedIds: string[] = []) => {
+  const snoozedRows: SnoozedRow[] = [];
   const created: Array<Record<string, unknown>> = [];
   const events: ActionEventInput[] = [];
   const updated: Array<{
@@ -73,18 +83,26 @@ const buildPrisma = (rows: Row[] = [], changedIds: string[] = []) => {
   }> = [];
 
   const actionItem = {
-    findMany: jest.fn((args: { select?: Record<string, boolean> }) => {
-      if (args.select?.firstSeenAt) {
-        return Promise.resolve(
-          created.map((row, index) => ({
-            id: `created_${index}`,
-            fingerprint: row.fingerprint as string,
-            firstSeenAt: NOW,
-          })),
-        );
-      }
-      return Promise.resolve(rows);
-    }),
+    findMany: jest.fn(
+      (args: {
+        select?: Record<string, boolean>;
+        where?: Record<string, unknown>;
+      }) => {
+        if (args.where?.snoozedUntil) {
+          return Promise.resolve(snoozedRows);
+        }
+        if (args.select?.firstSeenAt) {
+          return Promise.resolve(
+            created.map((row, index) => ({
+              id: `created_${index}`,
+              fingerprint: row.fingerprint as string,
+              firstSeenAt: NOW,
+            })),
+          );
+        }
+        return Promise.resolve(rows);
+      },
+    ),
     create: jest.fn((args: { data: Record<string, unknown> }) => {
       created.push(args.data);
       return Promise.resolve({ id: `created-${created.length - 1}` });
@@ -113,6 +131,7 @@ const buildPrisma = (rows: Row[] = [], changedIds: string[] = []) => {
   };
 
   return {
+    snoozedRows,
     created: created as unknown as CreatedRow[],
     updated,
     events,
@@ -1583,6 +1602,158 @@ describe('ActionsGenerator', () => {
 
       expect(prisma.updated).toHaveLength(1);
       expect(result.refreshed).toBe(1);
+    });
+  });
+  describe('an expired snooze', () => {
+    const DUE = new Date(NOW.getTime() - DAY_MS);
+    const expired = (overrides: Partial<SnoozedRow> = {}): SnoozedRow => ({
+      id: 'act_1',
+      workspaceId: 'ws_default',
+      appId: 'app_1',
+      priority: 'high',
+      impact: 70,
+      snoozedUntil: DUE,
+      ...overrides,
+    });
+    const snoozed = (fingerprint: string, appId = 'app_1') =>
+      storedRow(fingerprint, { status: 'SNOOZED', snoozedUntil: DUE, appId });
+    const held = (): DetectedAction => {
+      const base = detectedAction('keyword.add_uncovered', { withheld: true });
+      return {
+        ...base,
+        evidence: { ...base.evidence, heldBy: 'serp.hold_volatile' },
+      };
+    };
+
+    it('wakes a snooze while its rule is held', async () => {
+      const fingerprint = await fingerprintOf();
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [held()] }]);
+      const prisma = buildPrisma(snoozed(fingerprint));
+      prisma.snoozedRows.push(expired());
+
+      await generatorFor(appContext(), prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
+      expect(prisma.updated[0]).toEqual({
+        where: { id: 'act_1', status: 'SNOOZED', snoozedUntil: DUE },
+        data: { status: 'OPEN', snoozedUntil: null },
+      });
+      expect(prisma.events).toEqual([
+        expect.objectContaining({
+          actionId: 'act_1',
+          type: 'woke',
+          status: 'OPEN',
+          actor: 'system',
+          userId: null,
+        }),
+      ]);
+    });
+
+    it('wakes a snooze of an app the run did not load', async () => {
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+      const prisma = buildPrisma(snoozed('abc', 'app_skipped'));
+      prisma.snoozedRows.push(expired({ appId: 'app_skipped' }));
+
+      await generatorFor(appContext(), prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
+      expect(prisma.updated.map(({ data }) => data)).toEqual([
+        { status: 'OPEN', snoozedUntil: null },
+      ]);
+    });
+
+    it('wakes a snooze whose rule threw', async () => {
+      useDetectors([
+        {
+          rule: 'keyword.add_uncovered',
+          detect: () => {
+            throw new Error('broken rule');
+          },
+        },
+      ]);
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const prisma = buildPrisma(snoozed('abc'));
+      prisma.snoozedRows.push(expired());
+
+      await generatorFor(appContext(), prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
+      expect(prisma.updated.map(({ data }) => data)).toEqual([
+        { status: 'OPEN', snoozedUntil: null },
+      ]);
+      jest.restoreAllMocks();
+    });
+
+    it('wakes a snooze before the context loads, and when it fails to load', async () => {
+      const prisma = buildPrisma();
+      prisma.snoozedRows.push(expired());
+      const load = jest.fn(() => Promise.reject(new Error('down')));
+      const generator = new ActionsGenerator(
+        prisma as unknown as PrismaService,
+        buildConfig(20),
+        { load } as unknown as ActionContextLoader,
+        new ActionEventRecorder(),
+      );
+
+      await expect(generator.generateForWorkspace(budget, NOW)).rejects.toThrow(
+        'down',
+      );
+
+      expect(prisma.updated.map(({ data }) => data)).toEqual([
+        { status: 'OPEN', snoozedUntil: null },
+      ]);
+      expect(load.mock.invocationCallOrder[0]).toBeGreaterThan(
+        prisma.actionItem.updateMany.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('asks for every snooze that is due, the wake day included', async () => {
+      const prisma = buildPrisma();
+
+      await generatorFor(appContext(), prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
+      expect(prisma.actionItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { status: 'SNOOZED', snoozedUntil: { lte: NOW } },
+        }),
+      );
+    });
+
+    it('leaves a snooze a person changed meanwhile', async () => {
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+      const prisma = buildPrisma([], ['act_1']);
+      prisma.snoozedRows.push(expired());
+
+      const result = await generatorFor(
+        appContext(),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(prisma.events).toEqual([]);
+      expect(result.touched).toBe(0);
+    });
+
+    it('counts the woken rows as touched and announces none', async () => {
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+      const prisma = buildPrisma();
+      prisma.snoozedRows.push(expired(), expired({ id: 'act_2' }));
+
+      const result = await generatorFor(
+        appContext(),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.touched).toBe(2);
+      expect(result.openedActions).toEqual([]);
     });
   });
 });

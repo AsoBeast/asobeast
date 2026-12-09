@@ -9,6 +9,7 @@ import {
 import { ActionEventInput } from './action-events';
 import { ExistingAction, nextLifecycle } from './action-lifecycle';
 import { DetectedAction } from './action-rule';
+import { priorityOf } from './actions.mapper';
 import { explainsWait } from './rules/placement-advice';
 
 export interface ScoredDetection extends DetectedAction {
@@ -179,6 +180,47 @@ export function heldWrite(
   return data
     ? { counter: 'touched', write: (tx) => updateIfUnchanged(tx, row, data) }
     : null;
+}
+
+export interface WakingRow {
+  id: string;
+  workspaceId: string;
+  appId: string;
+  priority: string;
+  impact: number;
+  snoozedUntil: Date;
+}
+
+export function wakeWrite(row: WakingRow, now: Date): PlannedWrite {
+  return {
+    counter: 'touched',
+    write: async (tx, events) => {
+      const { count } = await tx.actionItem.updateMany({
+        where: {
+          id: row.id,
+          status: 'SNOOZED',
+          snoozedUntil: row.snoozedUntil,
+        },
+        data: { status: 'OPEN', snoozedUntil: null },
+      });
+      if (count !== 1) return false;
+      events.push(
+        systemEvent(
+          row.workspaceId,
+          {
+            actionId: row.id,
+            appId: row.appId,
+            type: 'woke',
+            status: 'OPEN',
+            priority: priorityOf(row.priority),
+            impact: row.impact,
+          },
+          now,
+        ),
+      );
+      return true;
+    },
+  };
 }
 
 const MISSED_WRITES = {

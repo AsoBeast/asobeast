@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Check, RotateCcw, StickyNote } from "lucide-react";
 import type { ActionItem } from "@asobeast/shared";
 import { AppIcon } from "@/components/AppIcon";
@@ -46,7 +47,8 @@ function RowReason({
 }) {
   const zone = useViewerZone();
   const clock = useClockFormat();
-  const tag = actionStatusTag(item, zone);
+  const [now] = useState(() => new Date());
+  const tag = actionStatusTag(item, zone, now);
   const parts = item.evidence ? actionBrief(item.evidence) : [];
 
   return (

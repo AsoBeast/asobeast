@@ -210,7 +210,7 @@ const CORE_WRITE_TOOLS: WriteTool[] = [
     name: "set_action_status",
     title: "Set action status",
     description:
-      "Change the status of one action in the Action Center. OPEN reopens it. SNOOZED defers it until snoozedUntil, a UTC date (YYYY-MM-DD) in the future and within the instance's snooze limit (90 days by default), and it wakes at 00:00 UTC that day. DONE records that the owner acted; it is confirmed fixed once its rule stops firing and reopens if the rule fires again. DISMISSED rejects it, optionally with a reason, and a dismissed action is not recommended again. An action the system resolved on its own can only be reopened. Change an action only when the human asked for it, and use note to say why: it is saved on the action and shown to the team under the token owner's name. Returns the new status.",
+      "Change the status of one action in the Action Center. OPEN reopens it. SNOOZED defers it until snoozedUntil, a UTC date (YYYY-MM-DD) in the future and within the instance's snooze limit (90 days by default), and it wakes in the first daily run on or after that day. DONE records that the owner acted; it is confirmed fixed once its rule stops firing and reopens if the rule fires again. DISMISSED rejects it, optionally with a reason, and a dismissed action is not recommended again. An action the system resolved on its own can only be reopened. Change an action only when the human asked for it, and use note to say why: it is saved on the action and shown to the team under the token owner's name. Returns the new status.",
     inputSchema: z.object({
       actionId: actionIdFrom(recordId),
       status: z.enum(ACTION_UPDATE_STATUSES).describe("The status to set."),

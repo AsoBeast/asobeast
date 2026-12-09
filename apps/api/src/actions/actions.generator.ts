@@ -16,6 +16,7 @@ import {
   ActionWrite,
   ExistingRow,
   heldWrite,
+  wakeWrite,
   lifecycleWrite,
   missedWrite,
   MissedWrite,
@@ -112,6 +113,7 @@ export class ActionsGenerator {
     now = new Date(),
   ): Promise<ActionGenerationResult> {
     const started = Date.now();
+    const woken = await this.wakeExpiredSnoozes(now);
     const context = await this.loader.load(budget, now);
 
     const { detections, evaluated } = runDetectors(
@@ -136,6 +138,7 @@ export class ActionsGenerator {
       evaluated,
       now,
     );
+    result.touched += woken;
     result.durationMs = Date.now() - started;
 
     this.logger.log(
@@ -151,6 +154,33 @@ export class ActionsGenerator {
       })}`,
     );
     return result;
+  }
+
+  private async wakeExpiredSnoozes(now: Date): Promise<number> {
+    const rows = await this.prisma.actionItem.findMany({
+      where: { status: 'SNOOZED', snoozedUntil: { lte: now } },
+      select: {
+        id: true,
+        workspaceId: true,
+        appId: true,
+        priority: true,
+        impact: true,
+        snoozedUntil: true,
+      },
+    });
+    const steps = rows.flatMap(({ snoozedUntil, ...row }) =>
+      snoozedUntil
+        ? [
+            {
+              ...wakeWrite({ ...row, snoozedUntil }, now),
+              actionId: row.id,
+              surfaced: null,
+            },
+          ]
+        : [],
+    );
+    const applied = await this.applySteps(steps);
+    return applied.length;
   }
 
   private async loadExisting(
