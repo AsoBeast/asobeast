@@ -13,6 +13,8 @@ export interface ImpactTerms {
   confidence: number;
 }
 
+export const NO_TERMS: ImpactTerms = { reach: 0, severity: 0, confidence: 0 };
+
 export interface ScoredImpact {
   impact: number;
   priority: ActionPriority;

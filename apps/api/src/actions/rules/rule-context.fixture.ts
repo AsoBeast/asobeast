@@ -114,6 +114,8 @@ export const contextApp = (
   store: 'APP_STORE',
   storeAppId: 'own-app',
   country: 'us',
+  delisted: false,
+  unlistedMarkets: new Set(),
   trackedKeywords: [],
   keywordsByCountry: new Map(),
   coverage: [],

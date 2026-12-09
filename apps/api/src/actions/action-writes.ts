@@ -22,6 +22,7 @@ export type ExistingRow = ExistingAction & {
   fingerprint: string;
   rule: string;
   appId: string;
+  country: string;
   priority: ActionPriority;
   impact: number;
 };

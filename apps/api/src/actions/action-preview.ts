@@ -3,6 +3,7 @@ import { ActionContext, ActionContextApp } from './action-context';
 import { ActionMarketMetadata } from './action-market-metadata';
 import { ScoredDetection } from './action-writes';
 import { runDetectors, scoreDetection } from './detections';
+import { listingLostIn } from './listing-loss';
 
 export interface PreviewedAction {
   rule: ActionRule;
@@ -114,7 +115,9 @@ export function previewActions(
   );
   return {
     resolves: [...before.values()].filter(
-      (action) => !afterByFingerprint.has(action.fingerprint),
+      (action) =>
+        !afterByFingerprint.has(action.fingerprint) &&
+        !listingLostIn(baseline, action),
     ),
     opens: after.filter(
       (action) => !action.withheld && !liveFingerprints.has(action.fingerprint),

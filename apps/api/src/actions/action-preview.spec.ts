@@ -192,6 +192,26 @@ describe('previewActions', () => {
     ).toEqual([['kw_photo editor_us', true]]);
   });
 
+  it('a draft never resolves an action of an app the store no longer lists', () => {
+    const sources = sourcesOf({ us: listing() });
+    const active = [qualifying('photo editor')];
+    const listed = contextOf(sources, active);
+    const baseline = {
+      ...listed,
+      apps: listed.apps.map((app) => ({ ...app, delisted: true })),
+    };
+
+    const preview = previewActions(
+      baseline,
+      drafted(baseline, { sources, active }, 'us', {
+        description: 'Snap Studio is a photo editor for every picture.',
+      }),
+      NOW,
+    );
+
+    expect(preview).toEqual({ resolves: [], opens: [], held: [] });
+  });
+
   it('an unchanged draft changes nothing', () => {
     const sources = sourcesOf({ us: listing() });
     const active = [qualifying('photo editor')];

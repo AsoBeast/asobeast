@@ -1,9 +1,18 @@
 import { ActionRule } from '@asobeast/shared';
 import { ActionContext } from './action-context';
 import { actionFingerprint } from './action-fingerprint';
-import { scoreImpact } from './action-impact';
+import { NO_TERMS, scoreImpact } from './action-impact';
 import { ACTION_DETECTORS, DetectedAction } from './action-rule';
 import { ScoredDetection } from './action-writes';
+import { listingLostIn } from './listing-loss';
+
+const heldWhileListingLost = (
+  context: ActionContext,
+  detection: DetectedAction,
+): DetectedAction =>
+  listingLostIn(context, detection)
+    ? { ...detection, withheld: true, terms: NO_TERMS }
+    : detection;
 
 export function runDetectors(
   context: ActionContext,
@@ -15,7 +24,11 @@ export function runDetectors(
 
   for (const detector of ACTION_DETECTORS) {
     try {
-      detections.push(...detector.detect(context, now));
+      detections.push(
+        ...detector
+          .detect(context, now)
+          .map((detection) => heldWhileListingLost(context, detection)),
+      );
       evaluated.add(detector.rule);
     } catch (error) {
       onRuleError(detector.rule, error);
