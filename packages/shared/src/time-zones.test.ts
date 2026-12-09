@@ -1,6 +1,6 @@
 import { isValidTimeZone } from './time-zone';
 import { describe, expect, it } from 'vitest';
-import { TIME_ZONES } from './time-zones';
+import { FORMER_TIME_ZONE_NAMES, TIME_ZONES } from './time-zones';
 
 describe('TIME_ZONES', () => {
   it('holds only zones this engine reads', () => {
@@ -45,5 +45,12 @@ describe('TIME_ZONES', () => {
     'Europe/Kiev',
   ])('lists the current spelling in place of %s', (zone) => {
     expect(TIME_ZONES).not.toContain(zone);
+  });
+
+  it('names a former spelling only for a listed zone, never a listed one', () => {
+    for (const [zone, former] of Object.entries(FORMER_TIME_ZONE_NAMES)) {
+      expect(TIME_ZONES).toContain(zone);
+      expect(TIME_ZONES).not.toContain(former);
+    }
   });
 });
