@@ -2,6 +2,8 @@ import { TrackedKeywordItem, visibility } from '@asobeast/shared';
 import {
   COMPARABLE_MIN_KEYWORDS,
   comparableVisibility,
+  excludedTrafficShare,
+  STEADY_EDGE_DAYS,
   steadyVisibility,
 } from './comparable-visibility';
 import {
@@ -177,7 +179,14 @@ describe('steadyVisibility', () => {
       'us',
       {
         ...keywordRows('kw', 3, [1, undefined, undefined, undefined, 1, 1]),
-        ...keywordRows('kw_other', 3, [1, 1, 1, 1, 1, undefined]),
+        ...keywordRows('kw_other', 3, [
+          1,
+          1,
+          1,
+          undefined,
+          undefined,
+          undefined,
+        ]),
       },
       FROM,
     );
@@ -213,13 +222,52 @@ describe('steadyVisibility', () => {
     );
   });
 
-  it('leaves a keyword missing the last day out', () => {
+  const withLow = visibility([
+    ...repeat({ traffic: null, position: 1 }, 3),
+    { traffic: null, position: 10 },
+  ]);
+
+  it('reads three dates at each edge', () => {
+    expect(STEADY_EDGE_DAYS).toBe(3);
+  });
+
+  it('keeps a keyword missing only the last date', () => {
     expect(
       steady({
         ...keywordRows('kw', 3, repeat(1, 6)),
         kw_low: [10, 10, 10, 10, 10, undefined],
       }),
+    ).toBe(withLow);
+  });
+
+  it('keeps a keyword missing only the first date', () => {
+    expect(
+      steady({
+        ...keywordRows('kw', 3, repeat(1, 6)),
+        kw_low: [undefined, 10, 10, 10, 10, 10],
+      }),
+    ).toBe(withLow);
+  });
+
+  it('leaves a keyword missing the whole last edge out', () => {
+    expect(
+      steady({
+        ...keywordRows('kw', 3, repeat(1, 6)),
+        kw_low: [10, 10, 10, undefined, undefined, undefined],
+      }),
     ).toBe(100);
+  });
+
+  it('uses every date when there are fewer than three', () => {
+    const series = rankedSeries('us', keywordRows('kw', 3, [1, 1]), FROM);
+
+    expect(
+      steadyVisibility(
+        series.keywordsByCountry.get('us') ?? [],
+        series.rankingDaysByKeyword,
+        DATES.slice(0, 2),
+      ),
+    ).toEqual({ visibility: 100, days: 2 });
   });
 
   it(`answers nothing under ${COMPARABLE_MIN_KEYWORDS} keywords`, () => {
@@ -238,5 +286,58 @@ describe('steadyVisibility', () => {
         [],
       ),
     ).toBeNull();
+  });
+});
+
+describe('excludedTrafficShare', () => {
+  const share = (
+    positions: RankedPositions,
+    keyword?: (keywordId: string) => Partial<TrackedKeywordItem>,
+    dates: readonly string[] = DATES,
+  ) => {
+    const series = rankedSeries('us', positions, FROM, keyword);
+    return excludedTrafficShare(
+      series.keywordsByCountry.get('us') ?? [],
+      series.rankingDaysByKeyword,
+      dates,
+    );
+  };
+  const steadyThree = keywordRows('kw', 3, repeat(1, 6));
+  const gone = [1, 1, 1, undefined, undefined, undefined];
+
+  it('is zero when every keyword is on both edges', () => {
+    expect(share(keywordRows('kw', 4, repeat(1, 6)))).toBe(0);
+  });
+
+  it('counts a keyword that was checked early and not late', () => {
+    expect(
+      share({ ...steadyThree, kw_gone: gone }, (keywordId) => ({
+        traffic: keywordId === 'kw_gone' ? 3 : 1,
+      })),
+    ).toBe(0.5);
+  });
+
+  it('keeps a keyword whose last check fell on the second edge', () => {
+    expect(
+      share({ ...steadyThree, kw_part: [1, 1, 1, 1, undefined, undefined] }),
+    ).toBe(0);
+  });
+
+  it('does not count a keyword tracked inside the window', () => {
+    expect(
+      share({ ...steadyThree, ...keywordRows('kw_new', 3, trackedFrom(6, 4)) }),
+    ).toBe(0);
+  });
+
+  it('does not count a paused keyword', () => {
+    expect(
+      share({ ...steadyThree, kw_off: gone }, (keywordId) =>
+        keywordId === 'kw_off' ? { active: false } : {},
+      ),
+    ).toBe(0);
+  });
+
+  it('answers zero without dates', () => {
+    expect(share({ ...steadyThree, kw_gone: gone }, undefined, [])).toBe(0);
   });
 });

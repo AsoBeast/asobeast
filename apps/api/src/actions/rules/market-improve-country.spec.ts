@@ -5,6 +5,7 @@ import {
 import type { ActionContext, ActionContextApp } from '../action-context';
 import {
   detectMarketImproveCountry,
+  MARKET_MAX_EXCLUDED_TRAFFIC_SHARE,
   MARKET_MIN_GAP,
   MARKET_MIN_KEYWORDS,
   MARKET_MIN_OBSERVED_DAYS,
@@ -310,13 +311,140 @@ describe('market.improve_country', () => {
         'de',
         {
           ...keywordRows('de_panel', MARKET_MIN_KEYWORDS, ends),
-          ...keywordRows('de_gap', 3, [...repeat(50, 6), undefined]),
+          ...keywordRows('de_gap', 3, [
+            ...repeat(50, 4),
+            undefined,
+            undefined,
+            undefined,
+          ]),
         },
         day(MARKET_MIN_OBSERVED_DAYS),
         (keywordId) => keyword(keywordId, 'de'),
       );
 
       expect(withheldCountries(rankedMarkets(HOME, market))).toEqual(['de']);
+    });
+  });
+
+  describe('a panel that lost keyword checks', () => {
+    const LATE_GAP = [9, 9, 9, 9, undefined, undefined, undefined];
+    const series = (
+      country: string,
+      positions: Record<string, readonly (number | null | undefined)[]>,
+      traffic: (keywordId: string) => Partial<TrackedKeywordItem>,
+    ) =>
+      rankedSeries(
+        country,
+        positions,
+        day(MARKET_MIN_OBSERVED_DAYS),
+        (keywordId) => keyword(keywordId, country, traffic(keywordId)),
+      );
+    const detect = (market: RankedSeries, home: RankedSeries = HOME) =>
+      detectMarketImproveCountry(
+        context([app(rankedMarkets(home, market))]),
+        NOW,
+      );
+    const gapOf = (detection: { evidence: unknown }) =>
+      (detection.evidence as MarketImproveCountryEvidence).gap;
+
+    it('does not open an action when the strongest keyword misses the last check', () => {
+      const market = series(
+        'de',
+        {
+          de_heavy: [1, 1, 1, 1, 1, 1, undefined],
+          ...keywordRows('de', 4, repeat(9, 7)),
+        },
+        (keywordId) => ({ traffic: keywordId === 'de_heavy' ? 100 : 5 }),
+      );
+
+      expect(detect(market)).toEqual([]);
+    });
+
+    it('holds the market while keywords that stopped being checked carry most of its traffic', () => {
+      const market = series(
+        'de',
+        {
+          ...keywordRows('de', 3, repeat(9, 7)),
+          ...keywordRows('de_lost', 2, LATE_GAP),
+        },
+        (keywordId) => ({ traffic: keywordId.startsWith('de_lost') ? 20 : 5 }),
+      );
+      const [detection] = detect(market);
+
+      expect(withheldCountries(rankedMarkets(HOME, market))).toEqual(['de']);
+      expect(detection.terms).toEqual({
+        reach: 0,
+        severity: 0,
+        confidence: 0,
+      });
+    });
+
+    it('judges a market up to a quarter of its traffic left out', () => {
+      const market = (gapTraffic: number) =>
+        series(
+          'de',
+          { ...keywordRows('de', 4, repeat(9, 7)), de_gap: LATE_GAP },
+          (keywordId) => ({ traffic: keywordId === 'de_gap' ? gapTraffic : 3 }),
+        );
+      const [atShare] = detect(market(4));
+
+      expect(MARKET_MAX_EXCLUDED_TRAFFIC_SHARE).toBe(0.25);
+      expect(atShare.withheld).toBeUndefined();
+      expect(gapOf(atShare)).toBe(33);
+      expect(withheldCountries(rankedMarkets(HOME, market(5)))).toEqual(['de']);
+    });
+
+    it('does not count a paused keyword as left out', () => {
+      const market = series(
+        'de',
+        { ...keywordRows('de', 5, repeat(9, 7)), de_off: LATE_GAP },
+        (keywordId) =>
+          keywordId === 'de_off'
+            ? { traffic: 50, active: false }
+            : { traffic: 5 },
+      );
+      const [detection] = detect(market);
+
+      expect(detection.withheld).toBeUndefined();
+      expect(gapOf(detection)).toBe(33);
+    });
+
+    it('does not count a keyword tracked inside the window as left out', () => {
+      const market = series(
+        'de',
+        {
+          ...keywordRows('de', 5, repeat(9, 7)),
+          ...keywordRows('de_new', 10, trackedFrom(7, 5)),
+        },
+        () => ({ traffic: 5 }),
+      );
+      const [detection] = detect(market);
+
+      expect(detection.withheld).toBeUndefined();
+      expect(gapOf(detection)).toBe(33);
+    });
+
+    it('holds a market when home lost keyword checks', () => {
+      const home = series(
+        'us',
+        {
+          ...keywordRows('home', 6, repeat(2, 7)),
+          ...keywordRows('home_lost', 2, [
+            2,
+            2,
+            2,
+            2,
+            undefined,
+            undefined,
+            undefined,
+          ]),
+        },
+        (keywordId) => ({
+          traffic: keywordId.startsWith('home_lost') ? 20 : 5,
+        }),
+      );
+
+      expect(withheldCountries(rankedMarkets(home, MARKET))).toEqual(['de']);
     });
   });
 });
