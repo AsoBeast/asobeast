@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { utcDayOf } from "@asobeast/shared";
+import { NO_APPS_SENTENCE, noAppsWords, utcDayOf } from "@asobeast/shared";
 import { AppIcon } from "@/components/AppIcon";
 import { useKeywordScope } from "@/components/app-detail/use-market";
 import {
@@ -43,7 +43,11 @@ const TITLE = "Competitors since yesterday";
 
 function MoveRow({ line, today }: { line: MoveLine; today: string }) {
   return (
-    <Link href={line.href} className={cn(FEED_ROW, FEED_LINK)}>
+    <Link
+      href={line.href}
+      title={line.emptySearch ? NO_APPS_SENTENCE : undefined}
+      className={cn(FEED_ROW, FEED_LINK)}
+    >
       <FeedDay>{feedDayLabel(line.date, today)}</FeedDay>
       <span className="flex min-w-0 items-center gap-2">
         <AppIcon src={line.iconUrl} size={16} />
@@ -57,6 +61,9 @@ function MoveRow({ line, today }: { line: MoveLine; today: string }) {
             </span>
           )}
           <span>{line.tail}</span>
+          {line.emptySearch ? (
+            <span className="sr-only">{`(${noAppsWords})`}</span>
+          ) : null}
         </span>
       </span>
     </Link>

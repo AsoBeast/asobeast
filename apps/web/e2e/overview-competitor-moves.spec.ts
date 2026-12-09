@@ -41,6 +41,14 @@ test("lists what competitors did since yesterday", async ({ page }) => {
   await expect(
     row(page, "shipped version").getByText("Release:", { exact: true }),
   ).toBeAttached();
+  await expect(row(page, "left the top 10")).toHaveAttribute(
+    "title",
+    "The store lists no apps for this search",
+  );
+  await expect(row(page, "left the top 10")).toHaveAccessibleName(
+    /No apps \(the store lists no apps for this search\)$/,
+  );
+  await expect(row(page, "entered the top 10")).not.toHaveAttribute("title");
 });
 
 test("links each move to where it is explained", async ({ page }) => {

@@ -1,5 +1,6 @@
 import {
   formatRankPosition,
+  listsNoApps,
   type CompetitorMove,
   type CompetitorMoveCheck,
   type CompetitorMoveKeyword,
@@ -19,12 +20,13 @@ export interface MoveLine {
   lead: string;
   keyword: string | null;
   tail: string;
+  emptySearch: boolean;
   href: string;
 }
 
 type MoveWords = Pick<
   MoveLine,
-  "kindLabel" | "lead" | "keyword" | "tail" | "href"
+  "kindLabel" | "lead" | "keyword" | "tail" | "emptySearch" | "href"
 >;
 
 const HOME_FACTS: ReadonlySet<CompetitorMoveKind> = new Set([
@@ -35,6 +37,11 @@ const HOME_FACTS: ReadonlySet<CompetitorMoveKind> = new Set([
 
 const positionOf = (check: CompetitorMoveCheck): string =>
   formatRankPosition(check.position, check.depth, check.resultCount);
+
+const listsNoAppsIn = (checks: readonly CompetitorMoveCheck[]): boolean =>
+  checks.some(
+    (check) => check.position === null && listsNoApps(check.resultCount),
+  );
 
 const marketOf = (keyword: CompetitorMoveKeyword): string =>
   ` in ${formatCountry(keyword.country)}`;
@@ -62,6 +69,7 @@ function wordsOf(move: CompetitorMove, appId: string): MoveWords | null {
         lead: " is no longer in the store",
         keyword: null,
         tail: "",
+        emptySearch: false,
         href: sectionLink(competitorId, ""),
       };
     case "version":
@@ -70,6 +78,7 @@ function wordsOf(move: CompetitorMove, appId: string): MoveWords | null {
         lead: ` shipped version ${move.to}`,
         keyword: null,
         tail: "",
+        emptySearch: false,
         href: sectionLink(competitorId, "changes"),
       };
     case "ratingSpike":
@@ -78,6 +87,7 @@ function wordsOf(move: CompetitorMove, appId: string): MoveWords | null {
         lead: ratingLead(move.added, move.usual),
         keyword: null,
         tail: "",
+        emptySearch: false,
         href: sectionLink(competitorId, "", { visView: "rating" }),
       };
     case "overtook":
@@ -86,6 +96,7 @@ function wordsOf(move: CompetitorMove, appId: string): MoveWords | null {
         lead: " passed you for ",
         keyword: move.keyword.text,
         tail: `${marketOf(move.keyword)}, now ${positionOf(move.them)} and you ${positionOf(move.you)}`,
+        emptySearch: listsNoAppsIn([move.them, move.you]),
         href: keywordHref(appId, move.keyword),
       };
     case "enteredTopTen":
@@ -101,6 +112,7 @@ function wordsOf(move: CompetitorMove, appId: string): MoveWords | null {
             : " left the top 10 for ",
         keyword: move.keyword.text,
         tail: `${marketOf(move.keyword)}, ${positionOf(move.from)} → ${positionOf(move.to)}`,
+        emptySearch: listsNoAppsIn([move.from, move.to]),
         href: keywordHref(appId, move.keyword),
       };
     default:

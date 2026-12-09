@@ -163,6 +163,12 @@ describe("moveLine", () => {
     expect(moveLine(LEFT, "app-1")?.kindLabel).toBe("Left the top 10");
   });
 
+  it("explains a search the store listed no apps for", () => {
+    expect(moveLine(LEFT, "app-1")?.emptySearch).toBe(true);
+    expect(moveLine(entered("de"), "app-1")?.emptySearch).toBe(false);
+    expect(moveLine(VERSION, "app-1")?.emptySearch).toBe(false);
+  });
+
   it("links each move to where it is explained", () => {
     expect(moveLine(DELISTED, "app-1")?.href).toBe("/apps/comp-2");
     expect(moveLine(VERSION, "app-1")?.href).toBe("/apps/comp-1/changes");
