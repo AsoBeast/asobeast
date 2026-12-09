@@ -8,8 +8,15 @@ import {
   actionContext,
   dailyBudget,
   contextApp,
+  keywordRows,
+  rankedMarkets,
+  rankedSeries,
   ruleSampleContext,
+  trackedKeyword,
 } from './rules/rule-context.fixture';
+import { actionFingerprint } from './action-fingerprint';
+import { detectKeywordDefend } from './rules/keyword-defend';
+import { detectMarketImproveCountry } from './rules/market-improve-country';
 import { ACTION_REOPEN_AFTER_DAYS } from './action-lifecycle';
 import { ActionDetector, DetectedAction } from './action-rule';
 import { ActionsGenerator } from './actions.generator';
@@ -965,6 +972,115 @@ describe('ActionsGenerator', () => {
       ).generateForWorkspace(budget, NOW);
 
       expect(result.resolved).toBe(1);
+    });
+  });
+
+  describe('a rule short of observed days', () => {
+    const day = (offset: number): string =>
+      new Date(NOW.getTime() - offset * DAY_MS).toISOString().slice(0, 10);
+
+    it('keeps an open defend action while its search has two days', async () => {
+      const context = actionContext(
+        [
+          contextApp({
+            trackedKeywords: [trackedKeyword({ keywordId: 'kw_1' })],
+            serpDaysByKeyword: new Map([
+              [
+                'kw_1',
+                [
+                  { date: day(1), entries: [] },
+                  { date: day(0), entries: [] },
+                ],
+              ],
+            ]),
+          }),
+        ],
+        { workspaceId: 'ws_default' },
+      );
+      useDetectors([
+        {
+          rule: 'keyword.defend',
+          detect: () => detectKeywordDefend(context, NOW),
+        },
+      ]);
+      const prisma = buildPrisma(
+        storedRow(
+          actionFingerprint({
+            rule: 'keyword.defend',
+            appId: 'app_1',
+            store: 'APP_STORE',
+            country: 'us',
+            keywordId: 'kw_1',
+            discriminator: null,
+          }),
+          { rule: 'keyword.defend' },
+        ),
+      );
+
+      const result = await generatorFor(context, prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
+      expect(result.resolved).toBe(0);
+      expect(prisma.updated).toEqual([]);
+    });
+
+    it('confirms nothing for a done market action while home has six days', async () => {
+      const context = actionContext(
+        [
+          contextApp(
+            rankedMarkets(
+              rankedSeries(
+                'us',
+                keywordRows(
+                  'us',
+                  10,
+                  Array.from({ length: 6 }, () => 2),
+                ),
+                day(5),
+              ),
+              rankedSeries(
+                'de',
+                keywordRows(
+                  'de',
+                  5,
+                  Array.from({ length: 6 }, () => 9),
+                ),
+                day(5),
+              ),
+            ),
+          ),
+        ],
+        { workspaceId: 'ws_default' },
+      );
+      useDetectors([
+        {
+          rule: 'market.improve_country',
+          detect: () => detectMarketImproveCountry(context, NOW),
+        },
+      ]);
+      const prisma = buildPrisma(
+        storedRow(
+          actionFingerprint({
+            rule: 'market.improve_country',
+            appId: 'app_1',
+            store: 'APP_STORE',
+            country: 'de',
+            keywordId: null,
+            discriminator: null,
+          }),
+          { rule: 'market.improve_country', country: 'de', status: 'DONE' },
+        ),
+      );
+
+      const result = await generatorFor(context, prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
+      expect(result.verified).toBe(0);
+      expect(prisma.updated).toEqual([]);
     });
   });
 

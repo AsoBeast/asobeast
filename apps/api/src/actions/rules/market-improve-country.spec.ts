@@ -95,6 +95,11 @@ const context = (apps: ActionContextApp[]): ActionContext =>
     budget: dailyBudget({ keywords: 20, total: 22, utilization: 0.22 }),
   });
 
+const withheldCountries = (series: RankedSeries): string[] =>
+  detectMarketImproveCountry(context([app(series)]), NOW)
+    .filter((detection) => detection.withheld)
+    .map((detection) => detection.country);
+
 describe('market.improve_country', () => {
   it('registers for its rule', () => {
     expect(marketImproveCountryDetector.rule).toBe('market.improve_country');
@@ -173,33 +178,12 @@ describe('market.improve_country', () => {
     ).toEqual([]);
   });
 
-  it('needs enough observed days in both markets', () => {
-    const short = { days: MARKET_MIN_OBSERVED_DAYS - 1 };
+  it('holds a market with keywords but no rankings yet', () => {
     expect(
-      detectMarketImproveCountry(
-        context([app(rankedMarkets(HOME, ranked('de', repeat(9, 5), short)))]),
-        NOW,
+      withheldCountries(
+        rankedMarkets(HOME, ranked('de', repeat(9, 5), { days: 0 })),
       ),
-    ).toEqual([]);
-    expect(
-      detectMarketImproveCountry(
-        context([
-          app(rankedMarkets(ranked('us', repeat(2, 10), short), MARKET)),
-        ]),
-        NOW,
-      ),
-    ).toEqual([]);
-  });
-
-  it('stays silent for a market with keywords but no rankings yet', () => {
-    expect(
-      detectMarketImproveCountry(
-        context([
-          app(rankedMarkets(HOME, ranked('de', repeat(9, 5), { days: 0 }))),
-        ]),
-        NOW,
-      ),
-    ).toEqual([]);
+    ).toEqual(['de']);
   });
 
   it('observes no more days than the window holds across daily visibility', () => {
@@ -223,22 +207,17 @@ describe('market.improve_country', () => {
     expect(detections[0].terms.confidence).toBe(1);
   });
 
-  it('ignores visibility older than the window', () => {
+  it('holds a market while all its visibility is older than the window', () => {
     const stale = { endOffset: MARKET_WINDOW_DAYS + 1 };
 
     expect(
-      detectMarketImproveCountry(
-        context([
-          app(
-            rankedMarkets(
-              ranked('us', repeat(2, 10), stale),
-              ranked('de', repeat(9, 5), stale),
-            ),
-          ),
-        ]),
-        NOW,
+      withheldCountries(
+        rankedMarkets(
+          ranked('us', repeat(2, 10), stale),
+          ranked('de', repeat(9, 5), stale),
+        ),
       ),
-    ).toEqual([]);
+    ).toEqual(['de']);
   });
 
   it('reports an inactive-heavy market by its active keywords only', () => {
@@ -288,5 +267,41 @@ describe('market.improve_country', () => {
         NOW,
       ),
     ).toEqual([]);
+  });
+
+  describe('while a market has too few observed days', () => {
+    const short = { days: MARKET_MIN_OBSERVED_DAYS - 1 };
+    const held = (series: RankedSeries) =>
+      detectMarketImproveCountry(context([app(series)]), NOW).map(
+        ({ country, withheld, terms }) => ({ country, withheld, terms }),
+      );
+    const HELD_DE = {
+      country: 'de',
+      withheld: true,
+      terms: { reach: 0, severity: 0, confidence: 0 },
+    };
+
+    it('holds every judged market while home is short', () => {
+      expect(
+        held(rankedMarkets(ranked('us', repeat(2, 10), short), MARKET)),
+      ).toEqual([HELD_DE]);
+    });
+
+    it('holds a market that is short itself', () => {
+      expect(
+        held(rankedMarkets(HOME, ranked('de', repeat(9, 5), short))),
+      ).toEqual([HELD_DE]);
+    });
+
+    it('holds nothing for a market under the keyword minimum', () => {
+      expect(
+        held(
+          rankedMarkets(
+            ranked('us', repeat(2, 10), short),
+            ranked('de', repeat(9, MARKET_MIN_KEYWORDS - 1)),
+          ),
+        ),
+      ).toEqual([]);
+    });
   });
 });

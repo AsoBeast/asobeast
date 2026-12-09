@@ -232,9 +232,9 @@ export function detectKeywordPushToTop10(
   now: Date,
 ): DetectedAction[] {
   const claimed = new Set(
-    detectKeywordDefend(context, now).map(
-      (detection) => `${detection.appId}:${detection.keywordId}`,
-    ),
+    detectKeywordDefend(context, now)
+      .filter((detection) => !detection.withheld)
+      .map((detection) => `${detection.appId}:${detection.keywordId}`),
   );
   const holds = heldKeywords(context, now);
   const plans = plannedUncovered(context, holds);

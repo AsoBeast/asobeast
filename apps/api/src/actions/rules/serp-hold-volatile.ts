@@ -1,5 +1,6 @@
 import { ActionRule, SerpHoldVolatileEvidence } from '@asobeast/shared';
 import type { ActionContext, ActionContextApp } from '../action-context';
+import { NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { detectKeywordDefend } from './keyword-defend';
 import { withinWindow } from './window';
@@ -69,7 +70,9 @@ function collectDamped(
   const damped = new Map<string, DampedKeyword>();
   for (const detect of DAMPABLE_DETECTORS) {
     for (const detection of detect(context, now)) {
-      if (detection.dampenedBy !== 'serp.hold_volatile') continue;
+      if (detection.withheld || detection.dampenedBy !== 'serp.hold_volatile') {
+        continue;
+      }
       const entry: DampedKeyword = {
         rules: [detection.rule],
         reach: detection.terms.reach,
@@ -111,7 +114,7 @@ function detectForApp(
         VOLATILITY_WINDOW_DAYS,
       ).map((day) => day.date),
     ).size;
-    if (observedDays < VOLATILITY_MIN_OBSERVED_DAYS) continue;
+    const thin = observedDays < VOLATILITY_MIN_OBSERVED_DAYS;
 
     const evidence: SerpHoldVolatileEvidence = {
       rule: 'serp.hold_volatile',
@@ -129,12 +132,15 @@ function detectForApp(
       country: keyword.country,
       keywordId: keyword.keywordId,
       discriminator: null,
-      terms: {
-        reach: entry.reach,
-        severity: volatility / 100,
-        confidence: observedDays / VOLATILITY_WINDOW_DAYS,
-      },
+      terms: thin
+        ? NO_TERMS
+        : {
+            reach: entry.reach,
+            severity: volatility / 100,
+            confidence: observedDays / VOLATILITY_WINDOW_DAYS,
+          },
       evidence,
+      ...(thin ? { withheld: true } : {}),
     });
   }
   return detections;

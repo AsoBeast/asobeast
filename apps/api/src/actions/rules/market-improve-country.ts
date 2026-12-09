@@ -4,6 +4,7 @@ import type {
   ActionContextApp,
   ActionVisibilityPoint,
 } from '../action-context';
+import { NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { steadyVisibility } from './comparable-visibility';
 import { withinWindow } from './window';
@@ -38,71 +39,99 @@ function rankedIn(app: ActionContextApp, country: string): number {
   ).length;
 }
 
-function detectForApp(app: ActionContextApp, now: Date): DetectedAction[] {
-  const homeCountry = app.country;
-  const homePoints = withinWindow(
-    app.visibilityByCountry.get(homeCountry) ?? [],
+interface MarketSide {
+  points: readonly ActionVisibilityPoint[];
+  visibility: number | null;
+}
+
+function sideOf(app: ActionContextApp, country: string, now: Date): MarketSide {
+  const points = withinWindow(
+    app.visibilityByCountry.get(country) ?? [],
     now,
     MARKET_WINDOW_DAYS,
   );
-  if (homePoints.length < MARKET_MIN_OBSERVED_DAYS) return [];
+  return { points, visibility: visibilityOver(app, country, points) };
+}
 
-  const homeVisibility = visibilityOver(app, homeCountry, homePoints);
-  if (homeVisibility === null) return [];
+function judged(side: MarketSide): side is MarketSide & { visibility: number } {
+  return (
+    side.points.length >= MARKET_MIN_OBSERVED_DAYS && side.visibility !== null
+  );
+}
+
+function marketDetection(
+  app: ActionContextApp,
+  country: string,
+  home: MarketSide,
+  market: MarketSide,
+  totalTracked: number,
+): DetectedAction | null {
+  const trackedKeywords = activeIn(app, country);
+  const observedDays = Math.min(market.points.length, home.points.length);
+  const held = !judged(home) || !judged(market);
+  const homeVisibility = home.visibility ?? 0;
+  const marketVisibility = market.visibility ?? 0;
+  const gap = held
+    ? 0
+    : Math.round((homeVisibility - marketVisibility) * 10) / 10;
+  if (!held && gap < MARKET_MIN_GAP) return null;
+
+  const evidence: MarketImproveCountryEvidence = {
+    rule: 'market.improve_country',
+    country,
+    homeCountry: app.country,
+    marketVisibility,
+    homeVisibility,
+    gap,
+    trackedKeywords,
+    rankedKeywords: rankedIn(app, country),
+    observedDays,
+    windowDays: MARKET_WINDOW_DAYS,
+  };
+
+  return {
+    rule: 'market.improve_country',
+    appId: app.id,
+    store: app.store,
+    country,
+    keywordId: null,
+    discriminator: null,
+    terms: held
+      ? NO_TERMS
+      : {
+          reach: trackedKeywords / totalTracked,
+          severity: gap / MARKET_TOTAL_SEVERITY_GAP,
+          confidence: observedDays / MARKET_WINDOW_DAYS,
+        },
+    evidence,
+    ...(held ? { withheld: true } : {}),
+  };
+}
+
+function detectForApp(app: ActionContextApp, now: Date): DetectedAction[] {
   const totalTracked = app.trackedKeywords.filter(
     (keyword) => keyword.active,
   ).length;
   if (totalTracked === 0) return [];
 
-  const detections: DetectedAction[] = [];
-  for (const country of [...app.keywordsByCountry.keys()].sort()) {
-    if (country === homeCountry) continue;
-
-    const trackedKeywords = activeIn(app, country);
-    if (trackedKeywords < MARKET_MIN_KEYWORDS) continue;
-
-    const marketPoints = withinWindow(
-      app.visibilityByCountry.get(country) ?? [],
-      now,
-      MARKET_WINDOW_DAYS,
-    );
-    if (marketPoints.length < MARKET_MIN_OBSERVED_DAYS) continue;
-
-    const marketVisibility = visibilityOver(app, country, marketPoints);
-    if (marketVisibility === null) continue;
-    const gap = Math.round((homeVisibility - marketVisibility) * 10) / 10;
-    if (gap < MARKET_MIN_GAP) continue;
-
-    const observedDays = Math.min(marketPoints.length, homePoints.length);
-    const evidence: MarketImproveCountryEvidence = {
-      rule: 'market.improve_country',
-      country,
-      homeCountry,
-      marketVisibility,
-      homeVisibility,
-      gap,
-      trackedKeywords,
-      rankedKeywords: rankedIn(app, country),
-      observedDays,
-      windowDays: MARKET_WINDOW_DAYS,
-    };
-
-    detections.push({
-      rule: 'market.improve_country',
-      appId: app.id,
-      store: app.store,
-      country,
-      keywordId: null,
-      discriminator: null,
-      terms: {
-        reach: trackedKeywords / totalTracked,
-        severity: gap / MARKET_TOTAL_SEVERITY_GAP,
-        confidence: observedDays / MARKET_WINDOW_DAYS,
-      },
-      evidence,
-    });
-  }
-  return detections;
+  const home = sideOf(app, app.country, now);
+  return [...app.keywordsByCountry.keys()]
+    .sort()
+    .filter(
+      (country) =>
+        country !== app.country &&
+        activeIn(app, country) >= MARKET_MIN_KEYWORDS,
+    )
+    .map((country) =>
+      marketDetection(
+        app,
+        country,
+        home,
+        sideOf(app, country, now),
+        totalTracked,
+      ),
+    )
+    .filter((detection): detection is DetectedAction => detection !== null);
 }
 
 export function detectMarketImproveCountry(
