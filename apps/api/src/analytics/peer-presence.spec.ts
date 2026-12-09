@@ -122,6 +122,8 @@ describe('presenceDays', () => {
     const days = presenceDays(keywords, WINDOW);
     expect(days.map(({ live }) => live)).toEqual([20, 20, 20, 20, 20, 20, 20]);
     expect(dayOf(days, 6).moves.size).toBe(0);
+    expect(dayOf(days, 6).checked).toBe(0);
+    expect(dayOf(days, 7).checked).toBe(20);
     expect(dayOf(days, 7).moves.get('own')).toEqual({ gained: 0, lost: 4 });
     expect(levelsOf(keywords, 'own')).toEqual([100, 100, 100, 100, 80, 80, 80]);
   });
@@ -190,11 +192,13 @@ describe('stepOf', () => {
   const moves = new Map([['own', { gained: 1, lost: 3 }]]);
 
   it('is 0 when no keyword is live', () => {
-    expect(stepOf({ date: DAYS[5], live: 0, moves }, ['own'])).toBe(0);
+    expect(stepOf({ date: DAYS[5], live: 0, checked: 0, moves }, ['own'])).toBe(
+      0,
+    );
   });
 
   it('is 0 for no apps', () => {
-    expect(stepOf({ date: DAYS[5], live: 20, moves }, [])).toBe(0);
+    expect(stepOf({ date: DAYS[5], live: 20, checked: 20, moves }, [])).toBe(0);
   });
 
   it('averages the moves of several apps over the live keywords', () => {
@@ -202,9 +206,12 @@ describe('stepOf', () => {
       ['a', { gained: 0, lost: 4 }],
       ['b', { gained: 2, lost: 0 }],
     ]);
-    expect(stepOf({ date: DAYS[5], live: 20, moves: pooled }, ['a', 'b'])).toBe(
-      -5,
-    );
+    expect(
+      stepOf({ date: DAYS[5], live: 20, checked: 20, moves: pooled }, [
+        'a',
+        'b',
+      ]),
+    ).toBe(-5);
   });
 });
 

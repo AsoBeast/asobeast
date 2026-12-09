@@ -19,6 +19,7 @@ export interface AppMoves {
 export interface PresenceDay {
   date: string;
   live: number;
+  checked: number;
   moves: ReadonlyMap<string, AppMoves>;
 }
 
@@ -76,16 +77,18 @@ function presenceOn(
   const earlier = keys.slice(1);
   const moves = new Map<string, AppMoves>();
   let live = 0;
+  let checked = 0;
   for (const lists of keywords.values()) {
     if (newestList(lists, keys) === undefined) continue;
     live += 1;
     const today = lists.get(date);
+    if (today !== undefined) checked += 1;
     const before = newestList(lists, earlier);
     if (today !== undefined && before !== undefined) {
       addMoves(moves, before, today);
     }
   }
-  return { date, live, moves };
+  return { date, live, checked, moves };
 }
 
 export const presenceDays = (

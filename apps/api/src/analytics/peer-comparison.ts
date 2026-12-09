@@ -69,9 +69,13 @@ const isPooled = (
 ): boolean => peer.eligible && !sameDeveloper.has(peer.storeAppId);
 
 function countedDays(days: readonly PresenceDay[]): PresenceDay[] {
-  const counted = days.flatMap(({ live }, index) => (live > 0 ? [index] : []));
-  if (counted.length === 0) return [];
-  return days.slice(counted[0], counted[counted.length - 1] + 1);
+  const first = days.findIndex(({ live }) => live > 0);
+  const checked = days.flatMap((day, index) =>
+    day.checked > 0 ? [index] : [],
+  );
+  const last = checked.at(-1);
+  if (first === -1 || last === undefined) return [];
+  return days.slice(first, last + 1);
 }
 
 function statusOf(

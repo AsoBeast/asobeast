@@ -216,7 +216,7 @@ describe('comparePeers', () => {
     expect(figures.peers[0]).toMatchObject({ share: null, change: null });
   });
 
-  it('anchors on the lists of the day before when the last day has no run', () => {
+  it('ends the lines on the day before when the last day has no run yet', () => {
     const figures = comparePeers(
       input(
         build((keyword, day, list) =>
@@ -227,7 +227,25 @@ describe('comparePeers', () => {
     expect(figures.status).toBe('ready');
     expect(figures.live).toBe(20);
     expect(figures.own).toEqual({ share: 60, change: -40 });
-    expect(figures.days.at(-1)).toMatchObject({ date: DAYS[9], own: 60 });
+    expect(figures.days.at(-1)).toMatchObject({ date: DAYS[8], own: 60 });
+  });
+
+  it('keeps a day without a run between two days with one', () => {
+    const figures = comparePeers(
+      input(
+        build((keyword, day, list) =>
+          day === 8 ? null : fallOf(['own'])(keyword, day, list),
+        ),
+      ),
+    );
+    expect(figures.days.map(({ date }) => date)).toEqual(WINDOW);
+    expect(figures.days[5]).toMatchObject({
+      date: DAYS[8],
+      live: 20,
+      own: 60,
+      gained: 0,
+      lost: 0,
+    });
   });
 
   it('ends the lines on the last day with a run after a long outage', () => {
@@ -243,7 +261,7 @@ describe('comparePeers', () => {
       ),
     );
     expect(figures.status).toBe('ready');
-    expect(figures.days.map(({ date }) => date)).toEqual(DAYS.slice(3, 8));
+    expect(figures.days.map(({ date }) => date)).toEqual(DAYS.slice(3, 5));
     expect(figures.own).toEqual({ share: 80, change: -20 });
   });
 
