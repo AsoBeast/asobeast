@@ -451,6 +451,28 @@ describe('Write isolation', () => {
     ).resolves.toBe(0);
   });
 
+  it('writes a time preference to the caller alone', async () => {
+    await fixture.a.agent
+      .patch('/auth/me/preferences')
+      .send({ timeZone: 'Europe/Warsaw', clockFormat: '24h' })
+      .expect(200);
+
+    await expect(
+      fixture.db.user.findUniqueOrThrow({
+        where: { id: fixture.a.userId },
+        select: { timeZone: true, clockFormat: true },
+      }),
+    ).resolves.toEqual({ timeZone: 'Europe/Warsaw', clockFormat: '24h' });
+    await expect(
+      fixture.db.user.count({
+        where: {
+          workspaceId: fixture.b.id,
+          OR: [{ timeZone: { not: null } }, { clockFormat: { not: null } }],
+        },
+      }),
+    ).resolves.toBe(0);
+  });
+
   it('asks the verified owner of another workspace to confirm like any stranger', async () => {
     const mailer = fixture.app.get(MailerService);
     const spies = [
