@@ -1,6 +1,7 @@
 import {
   type ActionPlacement,
   countChars,
+  freeChars,
   isStopword,
   type MetadataField,
   type MetadataFieldAudit,
@@ -38,7 +39,7 @@ const OWN_WORD_FIELDS: readonly MetadataField[] = ['shortDescription'];
 
 export function budgetOf(fields: readonly MetadataFieldAudit[]): FieldBudget {
   return new Map(
-    fields.map((field) => [field.field, field.limit - field.chars]),
+    fields.map((field) => [field.field, freeChars(field.limit, field.chars)]),
   );
 }
 

@@ -2,6 +2,7 @@ import { Store } from '@prisma/client';
 import {
   ActionPlacement,
   countChars,
+  freeChars,
   KeywordCoverageRow,
   LintIssue,
   MetadataField,
@@ -187,7 +188,7 @@ function placementIn(
   const addition =
     current.length === 0 ? words : `${separatorOf(field)}${words}`;
   const needs = countChars(addition);
-  const free = limit - countChars(current);
+  const free = freeChars(limit, countChars(current));
   if (countChars(words) > limit) {
     return {
       field,

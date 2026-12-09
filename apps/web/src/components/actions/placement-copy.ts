@@ -69,10 +69,14 @@ export function placementStep(
   return `Add ${quoted(words.join(" "))} to ${fields}${alreadyListed(keyword, words)}`;
 }
 
+function freeClause(free: number): string {
+  if (free <= 0) return "none are free";
+  return free === 1 ? "1 is free" : `${free} are free`;
+}
+
 export function roomNote(placement: ActionPlacement): string | null {
   if (placement.room) return null;
-  const verb = placement.free === 1 ? "is" : "are";
-  return `It needs ${pluralize(placement.needs, "character")} and ${placement.free} ${verb} free: replace weaker words`;
+  return `It needs ${pluralize(placement.needs, "character")} and ${freeClause(placement.free)}: replace weaker words`;
 }
 
 export function blockedStep(

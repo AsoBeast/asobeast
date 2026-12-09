@@ -1,4 +1,5 @@
 import {
+  freeChars,
   KeywordAddUncoveredEvidence,
   KEYWORD_FIELD_CHAR_LIMIT,
   KeywordCoverageRow,
@@ -80,7 +81,7 @@ function indexedFields(fields: MetadataFieldAudit[]): MetadataField[] {
 function keywordFieldCharsFree(fields: MetadataFieldAudit[]): number | null {
   const declared = fields.find((field) => field.field === 'keywordField');
   if (declared) {
-    return Math.max(0, declared.limit - declared.chars);
+    return freeChars(declared.limit, declared.chars);
   }
   return fields.some((field) => field.field === 'subtitle')
     ? KEYWORD_FIELD_CHAR_LIMIT

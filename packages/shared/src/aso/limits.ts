@@ -61,4 +61,8 @@ export function truncateChars(text: string, limit: number): string {
   return [...text].slice(0, Math.max(0, limit)).join('');
 }
 
+export function freeChars(limit: number, chars: number): number {
+  return Math.max(0, limit - chars);
+}
+
 export const KEYWORD_MIN_CHARS = 3;

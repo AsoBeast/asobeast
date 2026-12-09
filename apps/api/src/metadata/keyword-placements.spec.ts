@@ -175,6 +175,24 @@ describe('keywordPlacements', () => {
     });
   });
 
+  it('counts no free characters in a field already over its limit', () => {
+    const placements = placementsOf(
+      Store.APP_STORE,
+      texts({
+        title: 'Studio',
+        subtitle: 'Retouch and share your art every single day',
+      }),
+      tracked('film look'),
+    );
+
+    expect(inField(placements, 'subtitle')).toMatchObject({
+      needs: 10,
+      free: 0,
+      room: false,
+      after: null,
+    });
+  });
+
   it('keyword field additions count their commas', () => {
     const placements = placementsOf(
       Store.APP_STORE,
