@@ -444,6 +444,36 @@ describe('competitor brands read from the search leaders', () => {
     ).toBe('generic');
   });
 
+  it('reads a word the own title carries as no rival brand', () => {
+    const focusFlow = profileOf('Focus Flow Timer', 'Own Studio', 'own');
+    expect(
+      classOf(
+        'focus flow',
+        {
+          serpRelevance: 0.2,
+          leaders: [
+            leader('Focus Flow: Study Timer', 'Rival Studio'),
+            leader('Deep Work', 'Studio B'),
+            leader('Pomodoro', 'Studio C'),
+            leader('Focus Flow Timer', 'Own Studio', 'own'),
+          ],
+          listingWords: [],
+        },
+        focusFlow,
+      ),
+    ).toBe('generic');
+  });
+
+  it('keeps a flagged search a competitor brand when no leaders are stored', () => {
+    expect(
+      classOf(
+        'spotify',
+        { flags: BRAND, serpRelevance: 0.1, listingWords: [] },
+        eDevlet,
+      ),
+    ).toBe('competitorBrand');
+  });
+
   it('keeps the brand flag as the last word', () => {
     expect(
       classOf(

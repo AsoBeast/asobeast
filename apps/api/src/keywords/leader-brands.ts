@@ -57,9 +57,24 @@ const holdsInDeveloper = (
   words: readonly string[],
 ): boolean => holdsInARow(developerWordsOf(leader.developer), words);
 
+const leadsTitle = (leader: SerpLeader, words: readonly string[]): boolean =>
+  leadsWith(leaderBrandWordsOf(leader.title), words);
+
+const isDeveloperName = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => {
+  const developerWords = developerWordsOf(leader.developer);
+  return (
+    sameWords(developerWords, words) || spellsJoined(words, developerWords)
+  );
+};
+
 const namesKeyword = (leader: SerpLeader, words: readonly string[]): boolean =>
-  leadsWith(leaderBrandWordsOf(leader.title), words) ||
-  startsWith(developerWordsOf(leader.developer), words, opensWith);
+  leadsTitle(leader, words) || isDeveloperName(leader, words);
+
+const inFamily = (leader: SerpLeader, words: readonly string[]): boolean =>
+  holdsInDeveloper(leader, words) && leadsTitle(leader, words);
 
 const carriesKeyword = (
   leader: SerpLeader,
@@ -99,10 +114,16 @@ export function namedByLeaders(
     .slice(0, LEADER_BRAND_RANKS)
     .some((leader) => rivals.includes(leader) && namesKeyword(leader, words));
   if (!named) return false;
-  const carriers = rivals.filter((leader) => carriesKeyword(leader, words));
-  const family = carriers.filter((leader) => holdsInDeveloper(leader, words));
-  const others = new Set(
-    carriers.filter((leader) => !family.includes(leader)).map(groupKey),
+  const ownCarries = leaders.some(
+    (leader) => !rivals.includes(leader) && carriesKeyword(leader, words),
   );
-  return others.size + Number(family.length > 0) === 1;
+  if (ownCarries) return false;
+  const carriers = rivals.filter((leader) => carriesKeyword(leader, words));
+  const family = new Set(
+    carriers.filter((leader) => inFamily(leader, words)).map(groupKey),
+  );
+  const others = new Set(
+    carriers.map(groupKey).filter((key) => !family.has(key)),
+  );
+  return others.size + Number(family.size > 0) === 1;
 }

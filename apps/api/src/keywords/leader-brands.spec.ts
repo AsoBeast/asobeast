@@ -307,6 +307,95 @@ describe('common words the search leaders share', () => {
     expect(namedByLeaders(['apple'], health, OWN)).toBe(true);
   });
 
+  it('never merges unrelated developers that share a common word into one family', () => {
+    expect(
+      namedByLeaders(
+        ['bank'],
+        [
+          leader('Chase Mobile', 'JPMorgan Chase & Co.'),
+          leader('Bank of America', 'Bank of America'),
+          leader('Wells Fargo', 'Wells Fargo'),
+          leader('Capital One', 'Capital One'),
+          leader('U.S. Bank', 'U.S. Bank'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(
+        ['quiz'],
+        [
+          leader('Millonario', 'Trivia & Quiz Games by Nuomondo'),
+          leader('Brain Test', 'Unico Studio'),
+          leader('Trivia Madera', 'Quiz & Trivia Games by Mno Go Apps'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads a developer as naming only a keyword that is its whole name', () => {
+    expect(
+      namedByLeaders(
+        ['simple'],
+        [leader('Weather Live', 'Simple Design Ltd.')],
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(
+        ['savings'],
+        [leader('SavingsBox App', 'Savings Box Global Impact Ltd')],
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(['spotify'], [leader('Music', 'Spotify AB')], OWN),
+    ).toBe(true);
+  });
+
+  it('reads no rival brand in a word the own app also carries', () => {
+    expect(
+      namedByLeaders(
+        ['acme'],
+        [
+          leader('Acme Notes', 'Own Studio', 'own'),
+          leader('Acme Tools', 'Rival'),
+        ],
+        { appIds: ['own'], developerWords: [] },
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps an app of a family developer in the family when its title says something else', () => {
+    expect(
+      namedByLeaders(
+        ['santander'],
+        [
+          leader('App Santander', BANCO),
+          leader('Santander Nómina', BANCO),
+          leader('Nu: Haz más con tu dinero', 'NU PAGAMENTOS'),
+          leader('Enlace Móvil (BET)', BANCO),
+          leader('Santander España', 'Banco Santander'),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('groups leaders without a stored developer apart', () => {
+    expect(
+      namedByLeaders(
+        ['santander'],
+        [
+          leader('App Santander', null, '498944221'),
+          leader('Santander Nómina', null, '1447292951'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
   it('reads a spaceless word only at the start of a leader name', () => {
     expect(
       namedByLeaders(
