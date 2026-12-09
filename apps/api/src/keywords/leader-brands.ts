@@ -55,7 +55,12 @@ const holdsInARow = (
 const holdsInDeveloper = (
   leader: SerpLeader,
   words: readonly string[],
-): boolean => holdsInARow(developerWordsOf(leader.developer), words);
+): boolean => {
+  const developerWords = developerWordsOf(leader.developer);
+  return (
+    holdsInARow(developerWords, words) || holdsJoined(developerWords, words)
+  );
+};
 
 const leadsTitle = (leader: SerpLeader, words: readonly string[]): boolean =>
   leadsWith(leaderBrandWordsOf(leader.title), words);

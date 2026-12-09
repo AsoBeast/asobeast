@@ -352,6 +352,13 @@ describe('common words the search leaders share', () => {
     expect(
       namedByLeaders(['spotify'], [leader('Music', 'Spotify AB')], OWN),
     ).toBe(true);
+    expect(
+      namedByLeaders(
+        ['super', 'cell'],
+        [leader('Clash Royale', 'Supercell')],
+        OWN,
+      ),
+    ).toBe(true);
   });
 
   it('reads no rival brand in a word the own app also carries', () => {
