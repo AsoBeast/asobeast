@@ -217,10 +217,27 @@ describe('RankingsService.checkKeyword', () => {
         ]
       >()
       .mockReturnValue({ op: 'create' });
+    let transactions = 0;
+    let openTransaction: number | null = null;
     const withTransaction = jest.fn(
-      (callback: (tx: unknown) => Promise<unknown>) =>
-        callback({ serpEntry: { deleteMany, createMany } }),
+      async (callback: (tx: unknown) => Promise<unknown>) => {
+        transactions += 1;
+        openTransaction = transactions;
+        try {
+          return await callback({
+            serpEntry: { deleteMany, createMany },
+            keywordRanking: { upsert, findUnique: rankingFindUnique },
+          });
+        } finally {
+          openTransaction = null;
+        }
+      },
     );
+    const upsertTransactions: (number | null)[] = [];
+    upsert.mockImplementation(() => {
+      upsertTransactions.push(openTransaction);
+      return Promise.resolve();
+    });
     const tracked = options?.tracked ?? [
       {
         app: {
@@ -344,6 +361,7 @@ describe('RankingsService.checkKeyword', () => {
       deleteMany,
       createMany,
       withTransaction,
+      upsertTransactions,
       dispatch,
       trackedFindMany,
       keywordFindUnique,
@@ -417,6 +435,16 @@ describe('RankingsService.checkKeyword', () => {
     expect(positions.get('competitorA')).toBe(31);
     expect(positions.get('competitorB')).toBeNull();
     expect(upsert).toHaveBeenCalledTimes(3);
+  });
+
+  it('writes the positions of the primary and its competitors in one transaction', async () => {
+    const { service, upsertTransactions } = setup();
+
+    await service.checkKeyword('kw1');
+
+    expect(upsertTransactions).toHaveLength(3);
+    expect(upsertTransactions[0]).not.toBeNull();
+    expect(new Set(upsertTransactions).size).toBe(1);
   });
 
   describe('a scheduled check after the day was covered', () => {
@@ -722,13 +750,14 @@ describe('RankingsService.checkKeyword', () => {
       ratingAvg: 4.2,
       ratingCount: 321,
     };
-    const { service, createMany, deleteMany, withTransaction } = setup({
+    const { service, createMany, deleteMany } = setup({
       searchResults: results,
     });
 
     await service.checkKeyword('kw1');
 
-    expect(withTransaction).toHaveBeenCalledTimes(1);
+    expect(deleteMany).toHaveBeenCalledTimes(1);
+    expect(createMany).toHaveBeenCalledTimes(1);
     expect(deleteMany.mock.calls[0][0].where.keywordId).toBe('kw1');
     expect(deleteMany.mock.calls[0][0].where.date).toBeInstanceOf(Date);
     const entries = createMany.mock.calls[0][0].data;
