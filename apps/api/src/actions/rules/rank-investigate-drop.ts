@@ -7,9 +7,9 @@ import type {
   ActionChangeEvent,
   ActionContext,
   ActionContextApp,
-  ActionVisibilityPoint,
 } from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
+import { comparableVisibility, mean } from './comparable-visibility';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
 import { windowStart } from './window';
 
@@ -48,31 +48,6 @@ function indexedChangeDays(
   return [...byDay.entries()]
     .map(([date, fields]) => ({ date, fields: [...fields].sort() }))
     .sort((left, right) => right.date.localeCompare(left.date));
-}
-
-export function mean(values: number[]): number | null {
-  if (values.length === 0) return null;
-  return (
-    Math.round(
-      (values.reduce((sum, value) => sum + value, 0) / values.length) * 10,
-    ) / 10
-  );
-}
-
-function meanBefore(
-  points: ActionVisibilityPoint[],
-  changedAt: string,
-): number | null {
-  const before = points.filter((point) => point.date < changedAt);
-  return mean(
-    before.slice(-REGRESSION_MEAN_DAYS).map((point) => point.visibility),
-  );
-}
-
-function meanAfter(points: ActionVisibilityPoint[]): number | null {
-  return mean(
-    points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.visibility),
-  );
 }
 
 function droppedKeywords(
@@ -140,8 +115,14 @@ function detectForApp(
       continue;
     }
 
-    const visibilityBefore = meanBefore(points, change.date);
-    const visibilityAfter = meanAfter(points);
+    const comparison = comparableVisibility(
+      app.keywordsByCountry.get(country) ?? [],
+      app.rankingDaysByKeyword,
+      before.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
+      points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
+    );
+    const visibilityBefore = comparison?.before ?? null;
+    const visibilityAfter = comparison?.after ?? null;
     const visibilityDelta =
       visibilityBefore === null || visibilityAfter === null
         ? null

@@ -5,6 +5,7 @@ import type {
   ActionVisibilityPoint,
 } from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
+import { steadyVisibility } from './comparable-visibility';
 import { withinWindow } from './window';
 
 export const MARKET_MIN_KEYWORDS = 5;
@@ -13,10 +14,16 @@ export const MARKET_WINDOW_DAYS = 14;
 export const MARKET_MIN_GAP = 15;
 export const MARKET_TOTAL_SEVERITY_GAP = 40;
 
-function meanVisibility(points: ActionVisibilityPoint[]): number {
-  if (points.length === 0) return 0;
-  const total = points.reduce((sum, point) => sum + point.visibility, 0);
-  return Math.round((total / points.length) * 10) / 10;
+function visibilityOver(
+  app: ActionContextApp,
+  country: string,
+  points: readonly ActionVisibilityPoint[],
+): number | null {
+  return steadyVisibility(
+    app.keywordsByCountry.get(country) ?? [],
+    app.rankingDaysByKeyword,
+    points.map((point) => point.date),
+  );
 }
 
 function activeIn(app: ActionContextApp, country: string): number {
@@ -40,7 +47,8 @@ function detectForApp(app: ActionContextApp, now: Date): DetectedAction[] {
   );
   if (homePoints.length < MARKET_MIN_OBSERVED_DAYS) return [];
 
-  const homeVisibility = meanVisibility(homePoints);
+  const homeVisibility = visibilityOver(app, homeCountry, homePoints);
+  if (homeVisibility === null) return [];
   const totalTracked = app.trackedKeywords.filter(
     (keyword) => keyword.active,
   ).length;
@@ -60,7 +68,8 @@ function detectForApp(app: ActionContextApp, now: Date): DetectedAction[] {
     );
     if (marketPoints.length < MARKET_MIN_OBSERVED_DAYS) continue;
 
-    const marketVisibility = meanVisibility(marketPoints);
+    const marketVisibility = visibilityOver(app, country, marketPoints);
+    if (marketVisibility === null) continue;
     const gap = Math.round((homeVisibility - marketVisibility) * 10) / 10;
     if (gap < MARKET_MIN_GAP) continue;
 

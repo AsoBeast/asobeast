@@ -3,15 +3,11 @@ import {
   RankInvestigateUnexplainedDropEvidence,
   TrackedKeywordItem,
 } from '@asobeast/shared';
-import type {
-  ActionContext,
-  ActionContextApp,
-  ActionVisibilityPoint,
-} from '../action-context';
+import type { ActionContext, ActionContextApp } from '../action-context';
 import { clampUnit } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
+import { comparableVisibility } from './comparable-visibility';
 import {
-  mean,
   meanVolatility,
   REGRESSION_INDEXED_FIELDS,
   REGRESSION_MIN_DROPPED_KEYWORDS,
@@ -79,21 +75,30 @@ interface VisibilityShift {
 }
 
 function visibilityShift(
-  series: ActionVisibilityPoint[],
+  app: ActionContextApp,
+  country: string,
   now: Date,
 ): VisibilityShift | null {
   const baselineTo = dateDaysAgo(now, UNEXPLAINED_BASELINE_FROM_DAYS);
-  const points = withinWindow(series, now, UNEXPLAINED_WINDOW_DAYS).sort(
-    (left, right) => left.date.localeCompare(right.date),
-  );
+  const points = withinWindow(
+    app.visibilityByCountry.get(country) ?? [],
+    now,
+    UNEXPLAINED_WINDOW_DAYS,
+  ).sort((left, right) => left.date.localeCompare(right.date));
   const baseline = points.filter((point) => point.date <= baselineTo);
   if (baseline.length < UNEXPLAINED_MIN_BASELINE_POINTS) return null;
-  const before = mean(baseline.map((point) => point.visibility));
-  const after = mean(
-    points.slice(-UNEXPLAINED_RECENT_DAYS).map((point) => point.visibility),
+  const comparison = comparableVisibility(
+    app.keywordsByCountry.get(country) ?? [],
+    app.rankingDaysByKeyword,
+    baseline.map((point) => point.date),
+    points.slice(-UNEXPLAINED_RECENT_DAYS).map((point) => point.date),
   );
-  if (before === null || after === null) return null;
-  return { before, after, points: points.length };
+  if (comparison === null) return null;
+  return {
+    before: comparison.before,
+    after: comparison.after,
+    points: points.length,
+  };
 }
 
 function detectInCountry(
@@ -106,10 +111,7 @@ function detectInCountry(
     (keyword) => keyword.active,
   );
   if (active.length < UNEXPLAINED_MIN_KEYWORDS) return null;
-  const shift = visibilityShift(
-    app.visibilityByCountry.get(country) ?? [],
-    now,
-  );
+  const shift = visibilityShift(app, country, now);
   if (shift === null) return null;
 
   const delta = round1(shift.before - shift.after);

@@ -2,11 +2,7 @@ import {
   MarketImproveCountryEvidence,
   TrackedKeywordItem,
 } from '@asobeast/shared';
-import type {
-  ActionContext,
-  ActionContextApp,
-  ActionVisibilityPoint,
-} from '../action-context';
+import type { ActionContext, ActionContextApp } from '../action-context';
 import {
   detectMarketImproveCountry,
   MARKET_MIN_GAP,
@@ -15,7 +11,16 @@ import {
   MARKET_WINDOW_DAYS,
   marketImproveCountryDetector,
 } from './market-improve-country';
-import { actionContext, contextApp, dailyBudget } from './rule-context.fixture';
+import {
+  actionContext,
+  contextApp,
+  dailyBudget,
+  keywordRows,
+  rankedMarkets,
+  rankedSeries,
+  trackedFrom,
+  type RankedSeries,
+} from './rule-context.fixture';
 
 const NOW = new Date('2026-07-30T03:00:00.000Z');
 
@@ -49,46 +54,41 @@ const keyword = (
   ...overrides,
 });
 
-const marketKeywords = (
+const ranked = (
   country: string,
-  count: number,
-  overrides: Partial<TrackedKeywordItem> = {},
-): TrackedKeywordItem[] =>
-  Array.from({ length: count }, (_, index) =>
-    keyword(`${country}_${index}`, country, overrides),
+  positions: readonly (number | null)[],
+  {
+    days = MARKET_MIN_OBSERVED_DAYS,
+    endOffset = 1,
+    overrides = {},
+  }: {
+    days?: number;
+    endOffset?: number;
+    overrides?: Partial<TrackedKeywordItem>;
+  } = {},
+): RankedSeries =>
+  rankedSeries(
+    country,
+    Object.fromEntries(
+      positions.map((position, index) => [
+        `${country}_${index}`,
+        Array.from({ length: days }, () => position),
+      ]),
+    ),
+    day(endOffset + days - 1),
+    (keywordId) => keyword(keywordId, country, overrides),
   );
 
-const series = (
-  value: number,
-  days = MARKET_MIN_OBSERVED_DAYS,
-): ActionVisibilityPoint[] =>
-  Array.from({ length: days }, (_, index) => ({
-    date: day(days - index),
-    visibility: value,
-  }));
+const repeat = (position: number | null, count: number): (number | null)[] =>
+  Array.from({ length: count }, () => position);
 
-const throughToday = (value: number): ActionVisibilityPoint[] =>
-  Array.from({ length: MARKET_WINDOW_DAYS + 1 }, (_, index) => ({
-    date: day(MARKET_WINDOW_DAYS - index),
-    visibility: value,
-  }));
+const HOME = ranked('us', repeat(2, 10));
+const MARKET = ranked('de', repeat(9, MARKET_MIN_KEYWORDS));
 
-const HOME = marketKeywords('us', 10);
-const MARKET = marketKeywords('de', MARKET_MIN_KEYWORDS);
-
-const app = (overrides: Partial<ActionContextApp> = {}): ActionContextApp =>
-  contextApp({
-    trackedKeywords: [...HOME, ...MARKET],
-    keywordsByCountry: new Map([
-      ['us', HOME],
-      ['de', MARKET],
-    ]),
-    visibilityByCountry: new Map([
-      ['us', series(44.7)],
-      ['de', series(18.2)],
-    ]),
-    ...overrides,
-  });
+const app = (
+  series: RankedSeries = rankedMarkets(HOME, MARKET),
+  overrides: Partial<ActionContextApp> = {},
+): ActionContextApp => contextApp({ ...series, ...overrides });
 
 const context = (apps: ActionContextApp[]): ActionContext =>
   actionContext(apps, {
@@ -120,9 +120,9 @@ describe('market.improve_country', () => {
     ).toMatchObject({
       country: 'de',
       homeCountry: 'us',
-      marketVisibility: 18.2,
-      homeVisibility: 44.7,
-      gap: 26.5,
+      marketVisibility: 30.1,
+      homeVisibility: 63.1,
+      gap: 33,
       trackedKeywords: MARKET_MIN_KEYWORDS,
       rankedKeywords: MARKET_MIN_KEYWORDS,
       windowDays: MARKET_WINDOW_DAYS,
@@ -138,98 +138,53 @@ describe('market.improve_country', () => {
   });
 
   it('never fires for a single-market app', () => {
-    expect(
-      detectMarketImproveCountry(
-        context([
-          app({
-            trackedKeywords: HOME,
-            keywordsByCountry: new Map([['us', HOME]]),
-            visibilityByCountry: new Map([['us', series(44.7)]]),
-          }),
-        ]),
-        NOW,
-      ),
-    ).toEqual([]);
+    expect(detectMarketImproveCountry(context([app(HOME)]), NOW)).toEqual([]);
   });
 
   it('fires at exactly the minimum keyword count and not below', () => {
-    const withCount = (count: number): number => {
-      const market = marketKeywords('de', count);
-      return detectMarketImproveCountry(
-        context([
-          app({
-            trackedKeywords: [...HOME, ...market],
-            keywordsByCountry: new Map([
-              ['us', HOME],
-              ['de', market],
-            ]),
-          }),
-        ]),
+    const withCount = (count: number): number =>
+      detectMarketImproveCountry(
+        context([app(rankedMarkets(HOME, ranked('de', repeat(9, count))))]),
         NOW,
       ).length;
-    };
 
     expect(withCount(MARKET_MIN_KEYWORDS)).toBe(1);
     expect(withCount(MARKET_MIN_KEYWORDS - 1)).toBe(0);
   });
 
   it('fires at exactly the minimum gap and not below', () => {
-    const withGap = (gap: number): number =>
+    const withMarket = (positions: (number | null)[]): number =>
       detectMarketImproveCountry(
-        context([
-          app({
-            visibilityByCountry: new Map([
-              ['us', series(44.7)],
-              ['de', series(Math.round((44.7 - gap) * 10) / 10)],
-            ]),
-          }),
-        ]),
+        context([app(rankedMarkets(HOME, ranked('de', positions)))]),
         NOW,
       ).length;
 
-    expect(withGap(MARKET_MIN_GAP)).toBe(1);
-    expect(withGap(MARKET_MIN_GAP - 0.1)).toBe(0);
+    expect(MARKET_MIN_GAP).toBe(15);
+    expect(withMarket([1, 2, 5, 5, null])).toBe(1);
+    expect(withMarket([1, 2, 9, 10, 40])).toBe(0);
   });
 
   it('never fires when the markets perform equally', () => {
     expect(
       detectMarketImproveCountry(
-        context([
-          app({
-            visibilityByCountry: new Map([
-              ['us', series(30)],
-              ['de', series(30)],
-            ]),
-          }),
-        ]),
+        context([app(rankedMarkets(HOME, ranked('de', repeat(2, 5))))]),
         NOW,
       ),
     ).toEqual([]);
   });
 
   it('needs enough observed days in both markets', () => {
+    const short = { days: MARKET_MIN_OBSERVED_DAYS - 1 };
     expect(
       detectMarketImproveCountry(
-        context([
-          app({
-            visibilityByCountry: new Map([
-              ['us', series(44.7)],
-              ['de', series(18.2, MARKET_MIN_OBSERVED_DAYS - 1)],
-            ]),
-          }),
-        ]),
+        context([app(rankedMarkets(HOME, ranked('de', repeat(9, 5), short)))]),
         NOW,
       ),
     ).toEqual([]);
     expect(
       detectMarketImproveCountry(
         context([
-          app({
-            visibilityByCountry: new Map([
-              ['us', series(44.7, MARKET_MIN_OBSERVED_DAYS - 1)],
-              ['de', series(18.2)],
-            ]),
-          }),
+          app(rankedMarkets(ranked('us', repeat(2, 10), short), MARKET)),
         ]),
         NOW,
       ),
@@ -240,9 +195,7 @@ describe('market.improve_country', () => {
     expect(
       detectMarketImproveCountry(
         context([
-          app({
-            visibilityByCountry: new Map([['us', series(44.7)]]),
-          }),
+          app(rankedMarkets(HOME, ranked('de', repeat(9, 5), { days: 0 }))),
         ]),
         NOW,
       ),
@@ -250,14 +203,15 @@ describe('market.improve_country', () => {
   });
 
   it('observes no more days than the window holds across daily visibility', () => {
+    const throughToday = { days: MARKET_WINDOW_DAYS + 1, endOffset: 0 };
     const detections = detectMarketImproveCountry(
       context([
-        app({
-          visibilityByCountry: new Map([
-            ['us', throughToday(44.7)],
-            ['de', throughToday(18.2)],
-          ]),
-        }),
+        app(
+          rankedMarkets(
+            ranked('us', repeat(2, 10), throughToday),
+            ranked('de', repeat(9, 5), throughToday),
+          ),
+        ),
       ]),
       NOW,
     );
@@ -270,21 +224,17 @@ describe('market.improve_country', () => {
   });
 
   it('ignores visibility older than the window', () => {
-    const stale = (value: number): ActionVisibilityPoint[] =>
-      Array.from({ length: MARKET_MIN_OBSERVED_DAYS }, (_, index) => ({
-        date: day(MARKET_WINDOW_DAYS + 1 + index),
-        visibility: value,
-      }));
+    const stale = { endOffset: MARKET_WINDOW_DAYS + 1 };
 
     expect(
       detectMarketImproveCountry(
         context([
-          app({
-            visibilityByCountry: new Map([
-              ['us', stale(44.7)],
-              ['de', stale(18.2)],
-            ]),
-          }),
+          app(
+            rankedMarkets(
+              ranked('us', repeat(2, 10), stale),
+              ranked('de', repeat(9, 5), stale),
+            ),
+          ),
         ]),
         NOW,
       ),
@@ -292,29 +242,51 @@ describe('market.improve_country', () => {
   });
 
   it('reports an inactive-heavy market by its active keywords only', () => {
-    const market = [
-      ...marketKeywords('de', MARKET_MIN_KEYWORDS),
-      ...marketKeywords('de', 3, { active: false }).map((item, index) => ({
-        ...item,
-        keywordId: `de_inactive_${index}`,
-      })),
-    ];
+    const market = rankedSeries(
+      'de',
+      {
+        ...keywordRows(
+          'de',
+          MARKET_MIN_KEYWORDS,
+          repeat(9, MARKET_MIN_OBSERVED_DAYS),
+        ),
+        ...keywordRows('de_inactive', 3, repeat(9, MARKET_MIN_OBSERVED_DAYS)),
+      },
+      day(MARKET_MIN_OBSERVED_DAYS),
+      (keywordId) =>
+        keyword(keywordId, 'de', {
+          active: !keywordId.startsWith('de_inactive'),
+        }),
+    );
 
     const detections = detectMarketImproveCountry(
-      context([
-        app({
-          trackedKeywords: [...HOME, ...market],
-          keywordsByCountry: new Map([
-            ['us', HOME],
-            ['de', market],
-          ]),
-        }),
-      ]),
+      context([app(rankedMarkets(HOME, market))]),
       NOW,
     );
 
     expect(
       (detections[0].evidence as MarketImproveCountryEvidence).trackedKeywords,
     ).toBe(MARKET_MIN_KEYWORDS);
+  });
+
+  it('does not read keywords a market tracked lately as a gap', () => {
+    const days = MARKET_WINDOW_DAYS;
+    const home = ranked('us', repeat(2, 10), { days, endOffset: 0 });
+    const market = rankedSeries(
+      'de',
+      {
+        ...keywordRows('de', MARKET_MIN_KEYWORDS, repeat(2, days)),
+        ...keywordRows('de_new', 15, trackedFrom(days, days - 5)),
+      },
+      day(days - 1),
+      (keywordId) => keyword(keywordId, 'de'),
+    );
+
+    expect(
+      detectMarketImproveCountry(
+        context([app(rankedMarkets(home, market))]),
+        NOW,
+      ),
+    ).toEqual([]);
   });
 });

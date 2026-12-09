@@ -249,7 +249,7 @@ function groupBy<T, K>(rows: T[], key: (row: T) => K): Map<K, T[]> {
   return grouped;
 }
 
-function visibilitySeries(
+export function visibilitySeries(
   keywords: TrackedKeywordItem[],
   rankings: RankingRow[],
 ): ActionVisibilityPoint[] {
