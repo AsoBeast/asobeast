@@ -1,6 +1,5 @@
 import { PrismaService } from '../prisma/prisma.service';
 import { toDateKey } from '../rankings/rankings.support';
-import { RecentChecks } from './competitor-gap-lists';
 import { Check } from './competitor-threats';
 
 export interface RankingCheckRow {
@@ -8,14 +7,32 @@ export interface RankingCheckRow {
   keywordId: string;
   date: Date;
   position: number | null;
+  depth: number;
+  resultCount: number | null;
 }
 
-export function groupChecks(rows: readonly RankingCheckRow[]): RecentChecks {
-  const byKeyword = new Map<string, Map<string, Check[]>>();
+export interface DepthCheck extends Check {
+  depth: number;
+  resultCount: number | null;
+}
+
+export type DepthChecks = ReadonlyMap<
+  string,
+  ReadonlyMap<string, readonly DepthCheck[]>
+>;
+
+export function groupChecks(rows: readonly RankingCheckRow[]): DepthChecks {
+  const byKeyword = new Map<string, Map<string, DepthCheck[]>>();
   for (const row of rows) {
-    const byApp = byKeyword.get(row.keywordId) ?? new Map<string, Check[]>();
+    const byApp =
+      byKeyword.get(row.keywordId) ?? new Map<string, DepthCheck[]>();
     const checks = byApp.get(row.appId) ?? [];
-    checks.push({ date: toDateKey(row.date), position: row.position });
+    checks.push({
+      date: toDateKey(row.date),
+      position: row.position,
+      depth: row.depth,
+      resultCount: row.resultCount,
+    });
     byApp.set(row.appId, checks);
     byKeyword.set(row.keywordId, byApp);
   }
@@ -27,7 +44,7 @@ export async function recentChecks(
   appIds: readonly string[],
   keywordIds: readonly string[],
   since: string,
-): Promise<RecentChecks> {
+): Promise<DepthChecks> {
   if (keywordIds.length === 0 || appIds.length < 2) return new Map();
   const rows = await prisma.keywordRanking.findMany({
     where: {
@@ -36,7 +53,14 @@ export async function recentChecks(
       date: { gte: new Date(`${since}T00:00:00.000Z`) },
     },
     orderBy: { date: 'desc' },
-    select: { appId: true, keywordId: true, date: true, position: true },
+    select: {
+      appId: true,
+      keywordId: true,
+      date: true,
+      position: true,
+      depth: true,
+      resultCount: true,
+    },
   });
   return groupChecks(rows);
 }

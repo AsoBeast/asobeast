@@ -7,6 +7,8 @@ const fakePrisma = (
     keywordId: string;
     date: Date;
     position: number | null;
+    depth: number;
+    resultCount: number | null;
   }[] = [],
 ) => ({ keywordRanking: { findMany: jest.fn().mockResolvedValue(rows) } });
 
@@ -36,7 +38,14 @@ describe('recentChecks', () => {
         date: { gte: new Date('2026-10-26T00:00:00.000Z') },
       },
       orderBy: { date: 'desc' },
-      select: { appId: true, keywordId: true, date: true, position: true },
+      select: {
+        appId: true,
+        keywordId: true,
+        date: true,
+        position: true,
+        depth: true,
+        resultCount: true,
+      },
     });
   });
 
@@ -47,24 +56,32 @@ describe('recentChecks', () => {
         keywordId: 'k1',
         date: new Date('2026-11-03'),
         position: 4,
+        depth: 200,
+        resultCount: 180,
       },
       {
         appId: 'rival',
         keywordId: 'k1',
         date: new Date('2026-11-03'),
         position: null,
+        depth: 200,
+        resultCount: 0,
       },
       {
         appId: 'you',
         keywordId: 'k1',
         date: new Date('2026-11-02'),
         position: 6,
+        depth: 200,
+        resultCount: 180,
       },
       {
         appId: 'you',
         keywordId: 'k2',
         date: new Date('2026-11-02'),
         position: 9,
+        depth: 150,
+        resultCount: 150,
       },
     ]);
 
@@ -76,14 +93,49 @@ describe('recentChecks', () => {
             [
               'you',
               [
-                { date: '2026-11-03', position: 4 },
-                { date: '2026-11-02', position: 6 },
+                {
+                  date: '2026-11-03',
+                  position: 4,
+                  depth: 200,
+                  resultCount: 180,
+                },
+                {
+                  date: '2026-11-02',
+                  position: 6,
+                  depth: 200,
+                  resultCount: 180,
+                },
               ],
             ],
-            ['rival', [{ date: '2026-11-03', position: null }]],
+            [
+              'rival',
+              [
+                {
+                  date: '2026-11-03',
+                  position: null,
+                  depth: 200,
+                  resultCount: 0,
+                },
+              ],
+            ],
           ]),
         ],
-        ['k2', new Map([['you', [{ date: '2026-11-02', position: 9 }]]])],
+        [
+          'k2',
+          new Map([
+            [
+              'you',
+              [
+                {
+                  date: '2026-11-02',
+                  position: 9,
+                  depth: 150,
+                  resultCount: 150,
+                },
+              ],
+            ],
+          ]),
+        ],
       ]),
     );
   });
