@@ -184,12 +184,16 @@ export function draftMarkets(
   return { judged, waiting };
 }
 
-const verdictOf = (coverage: KeywordCoverage): CoverageVerdict => ({
-  fields: coverage.fields,
-  covered:
-    coverage.wordsSplit || coverage.fields.some((field) => field.covered),
-  wordsSplit: coverage.wordsSplit,
-});
+const verdictOf = (coverage: KeywordCoverage): CoverageVerdict => {
+  const covered =
+    coverage.wordsSplit || coverage.fields.some((field) => field.covered);
+  return {
+    fields: coverage.fields,
+    covered,
+    wordsSplit: coverage.wordsSplit,
+    ...(covered || coverage.uncovered ? {} : { unknown: true }),
+  };
+};
 
 const changeOf = (
   live: CoverageVerdict,
