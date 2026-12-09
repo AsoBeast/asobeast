@@ -183,21 +183,21 @@ describe('newestChecks', () => {
 
   const loadNewest = (
     prisma: ReturnType<typeof rawPrisma>,
-    appIds: string[],
+    rivalIds: string[],
     keywordIds: string[],
   ) =>
-    newestChecks(
-      prisma as unknown as PrismaService,
-      appIds,
+    newestChecks(prisma as unknown as PrismaService, {
+      appId: 'you',
+      rivalIds,
       keywordIds,
-      '2026-11-03',
-      4,
-    );
+      through: '2026-11-03',
+      perSeries: 4,
+    });
 
-  it('reads the newest checks of every app and keyword through a day in one query, however old', async () => {
+  it('reads the newest checks of every app and keyword through a day, and the rival checks on the days of the app, in one query', async () => {
     const prisma = rawPrisma();
 
-    const checks = await loadNewest(prisma, ['you', 'rival'], ['k1', 'k2']);
+    const checks = await loadNewest(prisma, ['rival'], ['k1', 'k2']);
 
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
     expect((prisma.$queryRaw.mock.calls[0] as unknown[]).slice(1)).toEqual([
@@ -205,6 +205,8 @@ describe('newestChecks', () => {
       ['k1', 'k2'],
       '2026-11-03',
       4,
+      'you',
+      ['rival'],
     ]);
     expect(
       checks
@@ -217,8 +219,8 @@ describe('newestChecks', () => {
   it('asks nothing without a keyword or a competitor', async () => {
     const prisma = rawPrisma();
 
-    expect(await loadNewest(prisma, ['you', 'rival'], [])).toEqual(new Map());
-    expect(await loadNewest(prisma, ['you'], ['k1'])).toEqual(new Map());
+    expect(await loadNewest(prisma, ['rival'], [])).toEqual(new Map());
+    expect(await loadNewest(prisma, [], ['k1'])).toEqual(new Map());
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 });

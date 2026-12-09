@@ -246,6 +246,29 @@ describe('GET /apps/:id/competitors/since-yesterday (e2e)', () => {
     expect((await sinceYesterday(primary.id)).moves).toEqual([]);
   });
 
+  it('compares an overtake on the days the app was checked', async () => {
+    const primary = await createApp('Primary');
+    const bravo = await createApp('Bravo', primary.id);
+    const memeMaker = await trackKeyword(primary.id, 'meme maker');
+    await ranks(primary.id, memeMaker, { [-4]: 9, 0: 12 });
+    await ranks(bravo.id, memeMaker, {
+      [-4]: 14,
+      [-3]: 11,
+      [-2]: 11,
+      [-1]: 11,
+      0: 11,
+    });
+
+    expect((await sinceYesterday(primary.id)).moves).toMatchObject([
+      {
+        kind: 'overtook',
+        date: dayKey(0),
+        you: { date: dayKey(0), position: 12 },
+        them: { date: dayKey(0), position: 11 },
+      },
+    ]);
+  });
+
   it('reads no check dated after today', async () => {
     const primary = await createApp('Primary');
     const bravo = await createApp('Bravo', primary.id);

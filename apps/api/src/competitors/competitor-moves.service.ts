@@ -98,13 +98,13 @@ export class CompetitorMovesService {
       where: { appId, active: true },
       select: { keyword: { select: { id: true, text: true, country: true } } },
     });
-    const checks = await newestChecks(
-      this.prisma,
-      [appId, ...listedIds],
-      tracked.map(({ keyword }) => keyword.id),
-      today,
-      RANK_MOVE_SERIES_LENGTH,
-    );
+    const checks = await newestChecks(this.prisma, {
+      appId,
+      rivalIds: listedIds,
+      keywordIds: tracked.map(({ keyword }) => keyword.id),
+      through: today,
+      perSeries: RANK_MOVE_SERIES_LENGTH,
+    });
     return tracked.map(({ keyword }) => ({
       keyword,
       checks: checks.get(keyword.id) ?? new Map(),

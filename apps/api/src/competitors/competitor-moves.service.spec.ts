@@ -101,6 +101,8 @@ describe('CompetitorMovesService', () => {
       ['k1'],
       '2026-12-09',
       RANK_MOVE_SERIES_LENGTH,
+      'you',
+      ['alpha'],
     ]);
     const everyQuery = [
       prisma.app.findFirst,
