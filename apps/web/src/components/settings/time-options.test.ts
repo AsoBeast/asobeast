@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TIME_ZONES } from "@asobeast/shared";
 import {
   clockFromSelectValue,
@@ -58,6 +58,48 @@ describe("zoneOptions", () => {
       options.filter(({ value }) => value === "Europe/Warsaw"),
     ).toHaveLength(1);
     expect(options.filter(({ value }) => value === "UTC")).toHaveLength(1);
+  });
+
+  it("words no offset for a stored zone this browser cannot read", () => {
+    expect(zoneOptions("Mars/Olympus", "UTC", JULY)[2]).toMatchObject({
+      value: "Mars/Olympus",
+      offset: "",
+    });
+  });
+
+  describe("in a browser that cannot read a listed zone", () => {
+    const UNREAD = "America/Coyhaique";
+    const EngineFormat = Intl.DateTimeFormat;
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const withoutUnread = () =>
+      vi
+        .spyOn(Intl, "DateTimeFormat")
+        .mockImplementation((locales, options) => {
+          if (options?.timeZone === UNREAD) {
+            throw new RangeError(`Invalid time zone specified: ${UNREAD}`);
+          }
+          return new EngineFormat(locales, options);
+        });
+
+    it("leaves the zone out", () => {
+      withoutUnread();
+
+      expect(
+        zoneOptions(null, "UTC", JULY).map(({ value }) => value),
+      ).not.toContain(UNREAD);
+    });
+
+    it("keeps the zone once, right after UTC, when it is the choice", () => {
+      withoutUnread();
+      const options = zoneOptions(UNREAD, "UTC", JULY);
+
+      expect(options[2]?.value).toBe(UNREAD);
+      expect(options.filter(({ value }) => value === UNREAD)).toHaveLength(1);
+    });
   });
 
   it("lists UTC once when it is stored", () => {
