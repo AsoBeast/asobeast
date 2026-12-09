@@ -155,7 +155,6 @@ describe('comparePeers', () => {
     );
     expect(figures.peers[0]).toEqual({
       storeAppId: 'p1',
-      competitor: false,
       sameDeveloper: true,
       pooled: false,
       overlap: 20,
@@ -176,7 +175,6 @@ describe('comparePeers', () => {
     );
     expect(figures.peers.at(-1)).toMatchObject({
       storeAppId: 'c1',
-      competitor: true,
       pooled: false,
       share: 0,
       change: 0,

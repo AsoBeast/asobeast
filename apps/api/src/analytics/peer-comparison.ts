@@ -24,7 +24,6 @@ export interface PeerComparisonInput {
 
 export interface PeerFigures {
   storeAppId: string;
-  competitor: boolean;
   sameDeveloper: boolean;
   pooled: boolean;
   overlap: number;
@@ -131,7 +130,6 @@ function peerRow(
 ): PeerFigures {
   return {
     storeAppId: peer.storeAppId,
-    competitor: peer.competitor,
     sameDeveloper: sameDeveloper.has(peer.storeAppId),
     pooled: isPooled(peer, sameDeveloper),
     overlap: peer.overlap,
