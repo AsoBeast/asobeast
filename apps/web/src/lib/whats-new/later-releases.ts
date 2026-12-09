@@ -118,6 +118,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "Action Center advice no longer asks you to add words the App Store already matches for you, such as app, free, to or a plural of a word you have. Raising a keyword from the keyword field into the subtitle now says which words to take out of the keyword field, and the keyword stays on your list when you do. Words like sale or new in a Google Play title are a warning instead of an error unless they sit beside a number or a price word, and no advice counts free room in a keyword field AsoBeast has not seen yet.",
       },
       {
+        kind: "fixed",
+        title: "Actions that close and return for real",
+        text: "An Action Center action now closes only after its rule has stayed quiet on two days in a row, and a closed one comes back only after its rule fires on two days in a row, so one failed check no longer closes an action and reopens it with an alert the next day. Actions about a keyword you paused, a country AsoBeast could not read or an app the store no longer lists wait as they are instead of closing as if they were fixed. A snooze that has run out ends in the next daily run whatever its rule does, a dismissed action is kept while its rule keeps firing, and two pages whose names differ only in capitals no longer stop a workspace's actions from updating.",
+      },
+      {
         kind: "improved",
         title: "Times in your own time zone",
         text: "Times across the app, such as when the next run starts, when a store last synced and when an alert happened, now read in your own time zone with the difference from UTC beside them, and dates follow your time zone too: when your trial ends or your plan renews, when a token expires, when a review was written and when an app was last updated. Hover any time to see it in UTC. The alerts page groups alerts by your own day. Chart days, check days and change days stay in UTC, as the daily run counts them, and say so where they sit beside a local time.",
