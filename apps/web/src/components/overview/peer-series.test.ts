@@ -161,6 +161,20 @@ describe("peerAxis", () => {
     });
   });
 
+  it("stays below zero when both lines do", () => {
+    expect(peerAxis([rowAt(-30, -20)])).toEqual({
+      domain: [-40, -10],
+      valueTicks: [-40, -30, -20, -10],
+    });
+  });
+
+  it("ticks every 50 across a span wider than 120", () => {
+    expect(peerAxis([rowAt(-60, 130)])).toEqual({
+      domain: [-100, 150],
+      valueTicks: [-100, -50, 0, 50, 100, 150],
+    });
+  });
+
   it("draws one band of ten for a flat line at the top", () => {
     expect(peerAxis([rowAt(100, 100)])).toEqual({
       domain: [90, 100],

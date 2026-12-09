@@ -14,7 +14,9 @@ const PADDING = 5;
 const FULL_SHARE = 100;
 const FINE_STEP = 10;
 const COARSE_STEP = 20;
+const COARSER_STEP = 50;
 const MAX_FINE_SPAN = 60;
+const MAX_COARSE_SPAN = 120;
 
 export function peerRows(data: PeerComparison): PeerRow[] {
   const changed = new Set(data.searchChanges);
@@ -40,17 +42,25 @@ const floorTo = (value: number, step: number) =>
   Math.floor(value / step) * step;
 const ceilTo = (value: number, step: number) => Math.ceil(value / step) * step;
 
+function stepFor(span: number): number {
+  if (span > MAX_COARSE_SPAN) return COARSER_STEP;
+  return span > MAX_FINE_SPAN ? COARSE_STEP : FINE_STEP;
+}
+
 export function peerAxis(rows: readonly PeerRow[]): ValueAxis {
   const values = rows.flatMap((row) =>
     row.peers === undefined ? [row.own] : [row.own, row.peers],
   );
   const lowest = Math.min(...values);
   const highest = Math.max(...values);
-  const least = Math.max(Math.min(0, lowest), lowest - PADDING);
-  const most = Math.min(Math.max(FULL_SHARE, highest), highest + PADDING);
+  const least = lowest < 0 ? lowest - PADDING : Math.max(0, lowest - PADDING);
+  const most =
+    highest > FULL_SHARE
+      ? highest + PADDING
+      : Math.min(FULL_SHARE, highest + PADDING);
   const fineHigh = ceilTo(most, FINE_STEP);
   const fineLow = Math.min(floorTo(least, FINE_STEP), fineHigh - FINE_STEP);
-  const step = fineHigh - fineLow > MAX_FINE_SPAN ? COARSE_STEP : FINE_STEP;
+  const step = stepFor(fineHigh - fineLow);
   const low = floorTo(fineLow, step);
   const high = ceilTo(fineHigh, step);
   const valueTicks: number[] = [];
