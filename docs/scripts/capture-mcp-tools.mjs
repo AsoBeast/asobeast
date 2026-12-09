@@ -15,6 +15,7 @@ const {
   INSIGHT_TOOLS,
   INSPECTION_TOOLS,
   KEYWORD_TOOLS,
+  MARKET_SIGNAL_TOOLS,
   MCP_TOOLS,
   MCP_WRITE_TOOLS,
 } = await import(CATALOG).catch(() => {
@@ -67,6 +68,11 @@ const GROUPS = [
     title: "Insights",
     tools: INSIGHT_TOOLS,
     note: "`from` and `to` are inclusive UTC date strings in `YYYY-MM-DD` form. `compare_rankings` reads two single days, each the newest check on or before it. Omit `keywordIds` on `ranking_history` to get every tracked keyword, and omit `date` on `serp_snapshot` to get the most recent one. Omit `country` on `metadata_audit` and `changes_timeline` for the home storefront. `category_ranks` is the home storefront only and defaults to the last 90 days. `alert_events` lists what the daily run detected, newest first, with or without an alert subscription, and pages with `nextCursor`.\n\nOn the App Store, `metadata_audit` returns an optional `screenshotText` summary for the listing of the `country` you pass and, per keyword, which screenshot positions of the listing that judged it contain it. `changes_timeline` events may carry a `detail` object for screenshot and caption changes of the market you pass. Both are optional and absent when there is nothing to report. See [Read screenshot captions](/guides/screenshot-captions).",
+  },
+  {
+    title: "Market signals",
+    tools: MARKET_SIGNAL_TOOLS,
+    note: "`peer_comparison` reads one market at a time, the app's home storefront unless you pass `country`. Its lines are percentages of the app's own tracked keywords, so compare `own` with `pool` rather than with another app's figures. A competitor id is refused; ask with its primary app. See [How do you compare with your peers?](/concepts/visibility#how-do-you-compare-with-your-peers).",
   },
   {
     title: "Actions",
