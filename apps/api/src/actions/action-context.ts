@@ -79,6 +79,7 @@ export interface ActionAuditSnapshot {
 export interface ActionRankingDay {
   date: string;
   position: number | null;
+  depth?: number;
 }
 
 export interface ActionVisibilityPoint {
@@ -178,6 +179,7 @@ interface RankingRow {
   keywordId: string;
   date: Date;
   position: number | null;
+  depth: number;
 }
 
 const dateKey = (date: Date): string => date.toISOString().slice(0, 10);
@@ -351,6 +353,7 @@ export class ActionContextLoader {
           keywordId: true,
           date: true,
           position: true,
+          depth: true,
         },
         orderBy: { date: 'asc' },
       }),
@@ -584,6 +587,7 @@ export class ActionContextLoader {
         (rankingsByKeyword.get(keyword.keywordId) ?? []).map((row) => ({
           date: dateKey(row.date),
           position: row.position,
+          depth: row.depth,
         })),
       );
       const entries = groupBy(

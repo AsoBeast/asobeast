@@ -103,6 +103,38 @@ describe('keyword.prune', () => {
     expect(evidence).not.toHaveProperty('budgetUtilization');
   });
 
+  describe('the depth of the checks', () => {
+    const evidenceOf = (history: ActionRankingDay[]) =>
+      detectKeywordPrune(
+        context([app({ rankingDaysByKeyword: new Map([['kw_1', history]]) })]),
+      )[0].evidence;
+
+    it('reports how deep the checks looked', () => {
+      expect(
+        evidenceOf(
+          days(PRUNE_MIN_OBSERVED_DAYS).map((day) => ({ ...day, depth: 30 })),
+        ),
+      ).toMatchObject({ checkedDepth: 30 });
+    });
+
+    it('reports the shallowest depth among the checks', () => {
+      expect(
+        evidenceOf(
+          days(PRUNE_MIN_OBSERVED_DAYS).map((day, index) => ({
+            ...day,
+            depth: index === 3 ? 30 : 200,
+          })),
+        ),
+      ).toMatchObject({ checkedDepth: 30 });
+    });
+
+    it('reports no depth when no check carries one', () => {
+      expect(evidenceOf(days(PRUNE_MIN_OBSERVED_DAYS))).not.toHaveProperty(
+        'checkedDepth',
+      );
+    });
+  });
+
   describe('thin data', () => {
     const thin = days(PRUNE_MIN_OBSERVED_DAYS - 1);
     const withHistory = (
@@ -117,6 +149,10 @@ describe('keyword.prune', () => {
           }),
         ]),
       );
+
+    it('holds nothing for a thin keyword with no volume', () => {
+      expect(withHistory({ volume: null }, thin)).toEqual([]);
+    });
 
     it('holds a keyword that was checked too few times', () => {
       const detections = withHistory({}, thin);
@@ -294,10 +330,10 @@ describe('keyword.prune', () => {
       );
     });
 
-    it('requires volume strictly below the ceiling', () => {
+    it('requires a known volume strictly below the ceiling', () => {
       expect(fires({ volume: PRUNE_MAX_VOLUME - 1 })).toBe(true);
       expect(fires({ volume: PRUNE_MAX_VOLUME })).toBe(false);
-      expect(fires({ volume: null })).toBe(true);
+      expect(fires({ volume: null })).toBe(false);
     });
 
     it('requires relevance at or below the ceiling and known', () => {

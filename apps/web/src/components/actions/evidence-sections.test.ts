@@ -107,6 +107,19 @@ describe("evidenceSections", () => {
     expect(evidenceSections(evidence).lists).toEqual([]);
   });
 
+  it("names the results the store listed", () => {
+    const evidence = evidenceOf("act-prune");
+    if (evidence.rule !== "keyword.prune") throw new Error(evidence.rule);
+
+    expect(factValues({ ...evidence, checkedDepth: 30 })).toMatchObject({
+      "Results the store listed": "30",
+    });
+    expect(factValues(evidence)).not.toHaveProperty("Results the store listed");
+    expect(factValues({ ...evidence, checkedDepth: 200 })).not.toHaveProperty(
+      "Results the store listed",
+    );
+  });
+
   it("keeps instance utilization out of a pruned keyword's evidence", () => {
     const evidence = evidenceOf("act-prune");
 

@@ -100,6 +100,7 @@ interface PrismaStubData {
     keywordId: string;
     date: Date;
     position: number | null;
+    depth?: number;
   }>;
   changeEvents?: Array<{
     appId: string;
@@ -534,6 +535,46 @@ describe('ActionContextLoader', () => {
     expect(serpArgs.where.date.gte).toEqual(
       new Date(NOW.getTime() - CONTEXT_SERP_WINDOW_DAYS * DAY_MS),
     );
+  });
+
+  it('keeps the depth of every check', async () => {
+    const prisma = buildPrisma({
+      rankings: [
+        {
+          appId: 'app_1',
+          keywordId: 'kw_1',
+          date: new Date('2026-07-27T00:00:00.000Z'),
+          position: null,
+          depth: 30,
+        },
+        {
+          appId: 'app_1',
+          keywordId: 'kw_1',
+          date: new Date('2026-07-28T00:00:00.000Z'),
+          position: 4,
+          depth: 200,
+        },
+      ],
+    });
+
+    const context = await loaderFor(prisma, [keyword('kw_1', 'us')]).load(
+      budget,
+      NOW,
+    );
+
+    expect(context.apps[0].rankingDaysByKeyword.get('kw_1')).toEqual([
+      { date: '2026-07-27', position: null, depth: 30 },
+      { date: '2026-07-28', position: 4, depth: 200 },
+    ]);
+    expect(prisma.keywordRanking.findMany.mock.calls[0][0]).toMatchObject({
+      select: {
+        appId: true,
+        keywordId: true,
+        date: true,
+        position: true,
+        depth: true,
+      },
+    });
   });
 
   it('reads only the top 10 of each SERP day', async () => {

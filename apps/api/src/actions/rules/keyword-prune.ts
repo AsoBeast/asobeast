@@ -24,6 +24,7 @@ interface PruneHistory {
   rankedDays: number;
   bestPosition: number | null;
   rankedLately: boolean;
+  checkedDepth: number | null;
 }
 
 function summarize(days: ActionRankingDay[]): PruneHistory {
@@ -43,13 +44,22 @@ function summarize(days: ActionRankingDay[]): PruneHistory {
     rankedLately: days
       .slice(-PRUNE_RECENT_CHECKS)
       .some((day) => day.position !== null),
+    checkedDepth: shallowestDepth(days),
   };
+}
+
+function shallowestDepth(days: ActionRankingDay[]): number | null {
+  const depths = days.flatMap((day) =>
+    day.depth === undefined ? [] : [day.depth],
+  );
+  return depths.length === 0 ? null : Math.min(...depths);
 }
 
 function eligible(keyword: TrackedKeywordItem): boolean {
   return (
     keyword.active &&
-    (keyword.volume ?? 0) < PRUNE_MAX_VOLUME &&
+    keyword.volume !== null &&
+    keyword.volume < PRUNE_MAX_VOLUME &&
     keyword.relevance !== null &&
     keyword.relevance <= PRUNE_MAX_RELEVANCE
   );
@@ -75,6 +85,9 @@ function pruneEvidence(
     traffic: keyword.traffic,
     relevance: keyword.relevance,
     dailyRequestsSaved: PRUNE_DAILY_REQUESTS_SAVED,
+    ...(history.checkedDepth === null
+      ? {}
+      : { checkedDepth: history.checkedDepth }),
   };
 }
 

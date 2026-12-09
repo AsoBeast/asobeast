@@ -16,7 +16,7 @@ import {
 } from "@/lib/format";
 import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
 import { momentPart, phraseText, type MomentPart } from "@/lib/moment-phrase";
-import { ACTION_RULE_LABEL, percent } from "./action-copy";
+import { ACTION_RULE_LABEL, percent, searchedDepth } from "./action-copy";
 import { changedFields } from "./action-headline";
 
 export type BriefSegment =
@@ -35,6 +35,18 @@ const fieldWords = (fields: readonly MetadataField[]): string =>
 
 function present(parts: Array<BriefPart | null>): BriefPart[] {
   return parts.filter((part): part is BriefPart => part !== null);
+}
+
+function neverRankedPart(checks: number, depth: number | null): BriefPart {
+  return depth === null
+    ? ["Never ranked in ", strong(formatNumber(checks)), " checks"]
+    : [
+        "Never ranked in the top ",
+        strong(formatNumber(depth)),
+        " results the store listed, over ",
+        strong(formatNumber(checks)),
+        " checks",
+      ];
 }
 
 function entrantsPart(entrants: readonly ActionSerpEntrant[]): BriefPart {
@@ -109,11 +121,7 @@ const BRIEFS: {
   "keyword.prune": (evidence) =>
     present([
       evidence.rankedDays === 0
-        ? [
-            "Never ranked in ",
-            strong(formatNumber(evidence.checkedDays)),
-            " checks",
-          ]
+        ? neverRankedPart(evidence.checkedDays, searchedDepth(evidence))
         : [
             "Ranked on ",
             strong(
