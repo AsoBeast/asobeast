@@ -1,8 +1,12 @@
+import { isUnsegmented } from '@asobeast/shared';
+import { sameWord } from '../scoring/plurals';
 import { SerpLeader } from '../scoring/score-signals';
 import {
   BRAND_NAME_MAX_WORDS,
+  contentWords,
   developerWordsOf,
   leaderBrandWordsOf,
+  runsOf,
   spellsJoined,
   wordMatches,
 } from './brand-words';
@@ -18,18 +22,31 @@ const sameWords = (left: readonly string[], right: readonly string[]) =>
   left.length === right.length &&
   left.every((word, index) => word === right[index]);
 
+type WordTest = (leaderWord: string, word: string) => boolean;
+
+const opensWith: WordTest = (leaderWord, word) =>
+  isUnsegmented(word)
+    ? leaderWord.startsWith(word)
+    : sameWord(leaderWord, word);
+
 const startsWith = (
   leaderWords: readonly string[],
   words: readonly string[],
+  matches: WordTest = wordMatches,
 ): boolean =>
   words.length <= leaderWords.length &&
-  words.every((word, index) => wordMatches(leaderWords[index], word));
+  words.every((word, index) => matches(leaderWords[index], word));
+
+const spelledJoinedIn = (
+  haystack: readonly string[],
+  words: readonly string[],
+): boolean => runsOf(haystack).some((run) => spellsJoined(words, run));
 
 const leadsWith = (
   leaderWords: readonly string[],
   words: readonly string[],
 ): boolean =>
-  startsWith(leaderWords, words) ||
+  startsWith(leaderWords, words, opensWith) ||
   leaderWords.some((_, index) =>
     spellsJoined(words, leaderWords.slice(0, index + 1)),
   );
@@ -47,7 +64,19 @@ const holdsInDeveloper = (
 
 const namesKeyword = (leader: SerpLeader, words: readonly string[]): boolean =>
   leadsWith(leaderBrandWordsOf(leader.title), words) ||
-  holdsInDeveloper(leader, words);
+  startsWith(developerWordsOf(leader.developer), words, opensWith);
+
+const carriesKeyword = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => {
+  const titleWords = contentWords(leader.title);
+  return (
+    holdsInARow(titleWords, words) ||
+    spelledJoinedIn(titleWords, words) ||
+    holdsInDeveloper(leader, words)
+  );
+};
 
 const groupKey = (leader: SerpLeader): string =>
   developerWordsOf(leader.developer).join(' ') ||
@@ -70,14 +99,15 @@ export function namedByLeaders(
   own: OwnIdentity,
 ): boolean {
   if (words.length === 0 || words.length > BRAND_NAME_MAX_WORDS) return false;
-  const naming = leaders
+  const rivals = leaders.filter((leader) => !isOwnLeader(leader, own));
+  const named = leaders
     .slice(0, LEADER_BRAND_RANKS)
-    .filter(
-      (leader) => !isOwnLeader(leader, own) && namesKeyword(leader, words),
-    );
-  const family = naming.some((leader) => holdsInDeveloper(leader, words));
+    .some((leader) => rivals.includes(leader) && namesKeyword(leader, words));
+  if (!named) return false;
+  const carriers = rivals.filter((leader) => carriesKeyword(leader, words));
+  const family = carriers.some((leader) => holdsInDeveloper(leader, words));
   const others = new Set(
-    naming.filter((leader) => !holdsInDeveloper(leader, words)).map(groupKey),
+    carriers.filter((leader) => !holdsInDeveloper(leader, words)).map(groupKey),
   );
-  return naming.length > 0 && others.size + Number(family) === 1;
+  return others.size + Number(family) === 1;
 }

@@ -6,6 +6,7 @@ import {
   contentWords,
   developerNameOf,
   developerWordsOf,
+  runsOf,
   spellsJoined,
   wordMatches,
 } from './brand-words';
@@ -31,13 +32,6 @@ export interface ClassifiableKeyword {
   serpRelevance: number | null;
   leaders?: readonly SerpLeader[];
 }
-
-const runsOf = (words: readonly string[]): string[][] =>
-  words.flatMap((_, start) =>
-    words
-      .slice(start)
-      .map((_word, length) => words.slice(start, start + length + 1)),
-  );
 
 const containsName = (words: readonly string[], name: BrandName): boolean =>
   [...name].every((brandWord) =>

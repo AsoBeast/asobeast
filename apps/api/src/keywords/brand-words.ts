@@ -70,3 +70,10 @@ export function spellsJoined(
     (words.length > 1 || name.length > 1)
   );
 }
+
+export const runsOf = (words: readonly string[]): string[][] =>
+  words.flatMap((_, start) =>
+    words
+      .slice(start)
+      .map((_word, length) => words.slice(start, start + length + 1)),
+  );

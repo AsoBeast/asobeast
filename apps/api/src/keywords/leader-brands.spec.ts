@@ -225,6 +225,92 @@ describe('joined and spaced leader names', () => {
   });
 });
 
+describe('common words the search leaders share', () => {
+  it('reads a word other top ten apps carry as no brand', () => {
+    const preguntados = { appIds: ['own'], developerWords: ['etermax'] };
+    expect(
+      namedByLeaders(
+        ['trivia'],
+        [
+          leader('Preguntados: Juegos de Trivia', 'etermax', 'own'),
+          leader('Preguntados Retro Trivia', 'etermax'),
+          leader('TRIVIA 360: Juego de preguntas', 'Smart Owl Apps'),
+          leader(
+            'Millonario: Juego de preguntas',
+            'Trivia & Quiz Games by Nuomondo',
+          ),
+          leader(
+            'Trivia Madera: Trivia Blocks',
+            'Quiz & Trivia Games by Mno Go Apps',
+          ),
+        ],
+        preguntados,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(
+        ['banco'],
+        [
+          leader('Banco del Bienestar Movil', 'Banco del Bienestar'),
+          leader('BBVA México', 'BBVA Bancomer, S.A.'),
+          leader('Nu: Haz más con tu dinero', 'NU PAGAMENTOS'),
+          leader('Banco Azteca', 'Banco Azteca'),
+          leader('Revolut — Banco y más', 'Revolut Ltd'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('counts a lower leader that spells the words joined as another app carrying them', () => {
+    expect(
+      namedByLeaders(
+        ['storm', 'tracker'],
+        [
+          leader('Storm Tracker°', 'Impala Studios'),
+          leader(
+            'Storm Radar: Weather Tracker',
+            'The Weather Channel Interactive',
+          ),
+          leader(
+            'The Weather Channel - Radar',
+            'The Weather Channel Interactive',
+          ),
+          leader('WDAY StormTRACKER', 'Forum Communications Company'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads a developer as naming the words only when its name starts with them', () => {
+    const health = [
+      leader('Apple Health', 'Apple'),
+      leader('e-Nabız', 'T.C. Saglik Bakanligi'),
+      leader('CDAS', 'T.C. Saglik Bakanligi'),
+    ];
+    expect(namedByLeaders(['saglik'], health, OWN)).toBe(false);
+    expect(namedByLeaders(['apple'], health, OWN)).toBe(true);
+  });
+
+  it('reads a spaceless word only at the start of a leader name', () => {
+    expect(
+      namedByLeaders(
+        ['은행'],
+        [
+          leader('KB스타뱅킹', 'Kookmin Bank Co., Ltd.'),
+          leader('하나은행, 새로워진 하나원큐를 경험해 보세요', 'Hana Bank'),
+          leader('케이뱅크', '케이뱅크'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(['하나'], [leader('하나은행', 'Hana Bank')], OWN),
+    ).toBe(true);
+  });
+});
+
 describe('isOwnLeader', () => {
   it('reads the own id or the own developer and nothing else', () => {
     const own = { appIds: ['1'], developerWords: ['zynga'] };
