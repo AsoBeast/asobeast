@@ -6,6 +6,7 @@ import {
   formatDay,
   formatMoment,
   formatMomentClock,
+  formatZoneOffset,
   formatMomentDate,
   formatMomentDayMonth,
   momentDay,
@@ -609,5 +610,21 @@ describe("formatUtcClock", () => {
     ["2026-11-04T12:05:00.000Z", "12:05 PM UTC"],
   ])("writes %s as %s whatever the runner's zone", (value, expected) => {
     expect(formatUtcClock(value)).toBe(expected);
+  });
+});
+
+describe("formatZoneOffset", () => {
+  const JULY = new Date("2026-07-15T12:00:00.000Z");
+  const JANUARY = new Date("2026-01-15T12:00:00.000Z");
+
+  it.each([
+    ["Asia/Kathmandu", JULY, "UTC+5:45"],
+    ["America/Los_Angeles", JANUARY, "UTC-8"],
+    ["America/Los_Angeles", JULY, "UTC-7"],
+    ["Europe/Warsaw", JULY, "UTC+2"],
+    ["UTC", JULY, "UTC"],
+    ["Mars/Olympus", JULY, "UTC"],
+  ])("words %s at %s as %s", (zone, at, expected) => {
+    expect(formatZoneOffset(zone, at)).toBe(expected);
   });
 });

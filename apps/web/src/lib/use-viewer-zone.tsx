@@ -126,6 +126,24 @@ export function useClockFormat(): ClockFormat {
   );
 }
 
+export function useBrowserZone(): string {
+  const { zone } = use(ServerTimeContext);
+  return useSyncExternalStore(
+    browserZone.subscribe,
+    browserZone.snapshot,
+    () => zone,
+  );
+}
+
+export function useBrowserClock(): ClockFormat {
+  const { clock } = use(ServerTimeContext);
+  return useSyncExternalStore(
+    browserClock.subscribe,
+    browserClock.snapshot,
+    () => clock,
+  );
+}
+
 export function useZoneNow(): () => string {
   const { preferred } = use(ServerTimeContext);
   const store = use(StoredTimeContext);

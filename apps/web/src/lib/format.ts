@@ -319,6 +319,11 @@ function offsetLabel(minutes: number): string {
   return `UTC${minutes < 0 ? "-" : "+"}${hours}${rest ? `:${String(rest).padStart(2, "0")}` : ""}`;
 }
 
+export function formatZoneOffset(zone: string, at: Date): string {
+  const offset = tzOffset(zone, at);
+  return Number.isFinite(offset) ? offsetLabel(Math.round(offset)) : "UTC";
+}
+
 export function formatMoment(
   value: string,
   zone: string,

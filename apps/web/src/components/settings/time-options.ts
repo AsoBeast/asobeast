@@ -1,0 +1,77 @@
+import type { ClockFormat } from "@asobeast/shared";
+import { formatZoneOffset, TWELVE_HOUR, TWENTY_FOUR_HOUR } from "@/lib/format";
+import { TIME_ZONES } from "@/lib/time-zones";
+
+export interface ZoneOption {
+  value: string | null;
+  name: string;
+  offset: string;
+  keywords: string[];
+}
+
+export interface ClockOption {
+  value: ClockFormat | null;
+  label: string;
+}
+
+export const AUTOMATIC = "Automatic";
+
+const UTC = "UTC";
+
+const keywordsOf = (zone: string): string[] => [
+  zone,
+  zone.replace(/[_/]/g, " ").toLowerCase(),
+];
+
+const zoneOption = (zone: string, at: Date): ZoneOption => ({
+  value: zone,
+  name: zone,
+  offset: formatZoneOffset(zone, at),
+  keywords: keywordsOf(zone),
+});
+
+export function zoneOptions(
+  stored: string | null,
+  browser: string,
+  at: Date,
+): ZoneOption[] {
+  const unlisted =
+    stored !== null && stored !== UTC && !TIME_ZONES.includes(stored)
+      ? [stored]
+      : [];
+  return [
+    {
+      value: null,
+      name: AUTOMATIC,
+      offset: formatZoneOffset(browser, at),
+      keywords: keywordsOf(browser),
+    },
+    ...[UTC, ...unlisted, ...TIME_ZONES].map((zone) => zoneOption(zone, at)),
+  ];
+}
+
+export function zoneFilter(
+  value: string,
+  search: string,
+  keywords: readonly string[] = [],
+): number {
+  const wanted = search.trim().toLowerCase();
+  return [value, ...keywords].some((text) =>
+    text.toLowerCase().includes(wanted),
+  )
+    ? 1
+    : 0;
+}
+
+const CLOCK_WORDS: Record<ClockFormat, string> = {
+  "12h": "12 hour",
+  "24h": "24 hour",
+};
+
+export function clockOptions(browser: ClockFormat): ClockOption[] {
+  return [
+    { value: null, label: `${AUTOMATIC} (${CLOCK_WORDS[browser]})` },
+    { value: TWELVE_HOUR, label: CLOCK_WORDS[TWELVE_HOUR] },
+    { value: TWENTY_FOUR_HOUR, label: CLOCK_WORDS[TWENTY_FOUR_HOUR] },
+  ];
+}

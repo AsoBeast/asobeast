@@ -12,6 +12,7 @@ import type {
   RegisterRequest,
   RequestPasswordResetRequest,
   ResetPasswordRequest,
+  UpdatePreferencesRequest,
   VerifyEmailRequest,
   WorkspaceInviteCreated,
   WorkspaceTeam,
@@ -57,6 +58,15 @@ export function changePassword(
   return apiFetch<AuthUser>("/auth/password", {
     method: "POST",
     body: JSON.stringify({ current, next } satisfies ChangePasswordRequest),
+  });
+}
+
+export function updateTimePreference(
+  body: UpdatePreferencesRequest,
+): Promise<AuthUser> {
+  return apiFetch<AuthUser>("/auth/me/preferences", {
+    method: "PATCH",
+    body: JSON.stringify(body satisfies UpdatePreferencesRequest),
   });
 }
 
