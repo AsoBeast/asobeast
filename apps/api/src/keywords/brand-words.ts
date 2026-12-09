@@ -9,9 +9,11 @@ import { sameWord } from '../scoring/plurals';
 import { DEVELOPER_SUFFIXES } from '../scoring/serp-flags';
 
 export const BRAND_NAME_MAX_WORDS = 3;
+export const JOINED_NAME_MIN_CHARS = 4;
 
 const SPACED_DASH = /\s[-–—]\s/u;
 const EXCLAMATION_OR_QUESTION = /[!?¡¿！？]/gu;
+const WHITESPACE = /\s/u;
 
 export type BrandName = ReadonlySet<string>;
 
@@ -43,7 +45,7 @@ export function brandNameOf(title: string): BrandName | null {
   const separated =
     leadOf(title) !== title ||
     rest.some((segment) => tokenize(segment).length > 0);
-  const oneWord = tokenize(title).length === 1;
+  const oneWord = !WHITESPACE.test(title.trim());
   return separated || oneWord ? asName(contentWords(first)) : null;
 }
 
@@ -56,3 +58,15 @@ export function developerWordsOf(developer: string | null): string[] {
 
 export const developerNameOf = (developer: string | null): BrandName | null =>
   asName(developerWordsOf(developer));
+
+export function spellsJoined(
+  words: readonly string[],
+  name: readonly string[],
+): boolean {
+  const joined = name.join('');
+  return (
+    joined.length >= JOINED_NAME_MIN_CHARS &&
+    words.join('') === joined &&
+    (words.length > 1 || name.length > 1)
+  );
+}

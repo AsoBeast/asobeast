@@ -3,6 +3,7 @@ import {
   BRAND_NAME_MAX_WORDS,
   developerWordsOf,
   leaderBrandWordsOf,
+  spellsJoined,
   wordMatches,
 } from './brand-words';
 
@@ -24,6 +25,15 @@ const startsWith = (
   words.length <= leaderWords.length &&
   words.every((word, index) => wordMatches(leaderWords[index], word));
 
+const leadsWith = (
+  leaderWords: readonly string[],
+  words: readonly string[],
+): boolean =>
+  startsWith(leaderWords, words) ||
+  leaderWords.some((_, index) =>
+    spellsJoined(words, leaderWords.slice(0, index + 1)),
+  );
+
 const holdsInARow = (
   haystack: readonly string[],
   words: readonly string[],
@@ -36,7 +46,7 @@ const holdsInDeveloper = (
 ): boolean => holdsInARow(developerWordsOf(leader.developer), words);
 
 const namesKeyword = (leader: SerpLeader, words: readonly string[]): boolean =>
-  startsWith(leaderBrandWordsOf(leader.title), words) ||
+  leadsWith(leaderBrandWordsOf(leader.title), words) ||
   holdsInDeveloper(leader, words);
 
 const groupKey = (leader: SerpLeader): string =>

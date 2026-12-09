@@ -182,6 +182,49 @@ describe('namedByLeaders', () => {
   });
 });
 
+describe('joined and spaced leader names', () => {
+  const LEBONCOIN = leader('leboncoin', 'LBC France', '484115113');
+  const EDEVLET = leader(
+    'e-Devlet',
+    'T.C. CUMHURBAŞKANLIĞI SİBER GÜVENLİK BAŞKANLIĞI',
+    '976505454',
+  );
+
+  it('reads a leader whose name the keyword spells spaced or joined', () => {
+    expect(namedByLeaders(['le', 'bon', 'coin'], [LEBONCOIN], OWN)).toBe(true);
+    expect(namedByLeaders(['edevlet'], [EDEVLET], OWN)).toBe(true);
+  });
+
+  it('never reads the own app spelled another way', () => {
+    expect(
+      namedByLeaders(['le', 'bon', 'coin'], [LEBONCOIN], {
+        appIds: ['484115113'],
+        developerWords: [],
+      }),
+    ).toBe(false);
+    expect(
+      namedByLeaders(['edevlet'], [EDEVLET], {
+        appIds: ['976505454'],
+        developerWords: [],
+      }),
+    ).toBe(false);
+  });
+
+  it('reads a spaced name past the first three leaders as nothing', () => {
+    expect(
+      namedByLeaders(
+        ['le', 'bon', 'coin'],
+        [
+          ...FILLER,
+          leader('Other', 'Studio D'),
+          leader('Le bon coin des petite annonce', 'tawfik yassine'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+});
+
 describe('isOwnLeader', () => {
   it('reads the own id or the own developer and nothing else', () => {
     const own = { appIds: ['1'], developerWords: ['zynga'] };

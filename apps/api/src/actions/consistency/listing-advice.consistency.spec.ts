@@ -451,7 +451,7 @@ describe('listing advice the next run keeps', () => {
     ).toBeUndefined();
     expect(derivedClassOf(K3, 'words with friends')).toBe('competitorBrand');
     expect(derivedClassOf(K3, 'scrabble')).toBe('competitorBrand');
-    expect(derivedClassOf(K3, 'word scapes')).toBe('generic');
+    expect(derivedClassOf(K3, 'word scapes')).toBe('ownBrand');
     expect(derivedClassOf(K3, 'crossword puzzle')).toBe('generic');
     const crossword = detectedFor(
       K3,

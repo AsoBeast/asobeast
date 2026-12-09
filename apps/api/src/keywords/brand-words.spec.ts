@@ -4,7 +4,9 @@ import {
   contentWords,
   developerNameOf,
   developerWordsOf,
+  JOINED_NAME_MIN_CHARS,
   leaderBrandWordsOf,
+  spellsJoined,
 } from './brand-words';
 
 const words = (name: ReadonlySet<string> | null) =>
@@ -29,6 +31,10 @@ describe('brandNameOf', () => {
     ['¿Quién?: Trivia', ['quien']],
     ['Bank Hapoalim · Pay', ['bank', 'hapoalim']],
     ['Wi-Fi Finder', null],
+    ['e-Devlet', ['e', 'devlet']],
+    ['Wi-Fi', ['wi', 'fi']],
+    ['leboncoin', ['leboncoin']],
+    ['Alpha-Beta-Gamma-Delta', null],
     ['微信', ['微信']],
     ['', null],
     ['The', null],
@@ -97,5 +103,25 @@ describe('developerWordsOf', () => {
     [null, []],
   ])('reads %j as %j', (developer, expected) => {
     expect(developerWordsOf(developer)).toEqual(expected);
+  });
+});
+
+describe('spellsJoined', () => {
+  it('reads a name of at least four letters', () => {
+    expect(JOINED_NAME_MIN_CHARS).toBe(4);
+  });
+
+  it.each([
+    [['edevlet'], ['e', 'devlet'], true],
+    [['e', 'devlet'], ['edevlet'], true],
+    [['le', 'bon', 'coin'], ['leboncoin'], true],
+    [['wi', 'fi'], ['wifi'], true],
+    [['forest'], ['forest'], false],
+    [['u', 's'], ['us'], false],
+    [['a', 'bc'], ['abc'], false],
+    [['edevlet'], ['e', 'devlet', 'x'], false],
+    [[], [], false],
+  ])('reads %j against %j as %s', (words, name, expected) => {
+    expect(spellsJoined(words, name)).toBe(expected);
   });
 });

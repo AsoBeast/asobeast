@@ -477,3 +477,96 @@ describe('competitor brands read from the search leaders', () => {
     ).toBe('generic');
   });
 });
+
+describe('joined and spaced names', () => {
+  const ownProfile = (title: string | null, storeAppId: string | null = null) =>
+    brandProfileOf({
+      title,
+      developer: null,
+      storeAppId,
+      competitorTitles: [],
+    });
+  const rivalProfile = (...competitorTitles: string[]) =>
+    brandProfileOf({ title: null, developer: null, competitorTitles });
+  const eDevlet = brandProfileOf({
+    title: 'e-Devlet',
+    developer: 'T.C. CUMHURBAŞKANLIĞI SİBER GÜVENLİK BAŞKANLIĞI',
+    competitorTitles: [],
+  });
+  const LEBONCOIN = [
+    { title: 'leboncoin', developer: 'LBC France', storeAppId: '484115113' },
+  ];
+
+  it.each(['edevlet', 'e devlet', 'edevlet giris'])(
+    'reads %s as the own name e-Devlet',
+    (text) => {
+      expect(classOf(text, { listingWords: [] }, eDevlet)).toBe('ownBrand');
+    },
+  );
+
+  it('keeps a single word of the name generic', () => {
+    expect(classOf('devlet', { listingWords: [] }, eDevlet)).toBe('generic');
+  });
+
+  it.each(['le bon coin', 'le bon coin annonces'])(
+    'reads %s as the own name leboncoin',
+    (text) => {
+      expect(classOf(text, { listingWords: [] }, ownProfile('leboncoin'))).toBe(
+        'ownBrand',
+      );
+    },
+  );
+
+  it('reads a flagged search the own app leads as the own brand', () => {
+    const flagged = {
+      flags: BRAND,
+      serpRelevance: 0.1,
+      leaders: LEBONCOIN,
+      listingWords: [],
+    };
+    expect(classOf('le bon coin', flagged, ownProfile(null, '484115113'))).toBe(
+      'ownBrand',
+    );
+    expect(classOf('le bon coin', flagged, ownProfile(null, '999'))).toBe(
+      'competitorBrand',
+    );
+  });
+
+  it('reads a joined keyword as a spaced own name', () => {
+    expect(
+      classOf(
+        'leboncoin',
+        { listingWords: [] },
+        ownProfile('Le Bon Coin: Annonces'),
+      ),
+    ).toBe('ownBrand');
+  });
+
+  it('reads joined and spaced competitor names', () => {
+    expect(
+      classOf('geo guessr', { listingWords: [] }, rivalProfile('GeoGuessr')),
+    ).toBe('competitorBrand');
+    expect(classOf('wifi', { listingWords: [] }, rivalProfile('Wi-Fi'))).toBe(
+      'competitorBrand',
+    );
+  });
+
+  it('reads a joined category name as generic', () => {
+    expect(
+      classOf(
+        'focustimer',
+        { listingWords: [] },
+        rivalProfile('Focus Timer: x', 'Focus Timer - y'),
+      ),
+    ).toBe('generic');
+  });
+
+  it('joins a name of four letters or more only', () => {
+    expect(classOf('wifi', { listingWords: [] }, ownProfile('Wi-Fi'))).toBe(
+      'ownBrand',
+    );
+    expect(classOf('abc', { listingWords: [] }, ownProfile('A-Bc'))).toBe(
+      'generic',
+    );
+  });
+});

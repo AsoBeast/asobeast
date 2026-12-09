@@ -6,9 +6,10 @@ import {
   contentWords,
   developerNameOf,
   developerWordsOf,
+  spellsJoined,
   wordMatches,
 } from './brand-words';
-import { namedByLeaders, OwnIdentity } from './leader-brands';
+import { isOwnLeader, namedByLeaders, OwnIdentity } from './leader-brands';
 
 export const GENERIC_SERP_RELEVANCE = 0.5;
 export const CATEGORY_NAME_COMPETITORS = 2;
@@ -31,10 +32,17 @@ export interface ClassifiableKeyword {
   leaders?: readonly SerpLeader[];
 }
 
+const runsOf = (words: readonly string[]): string[][] =>
+  words.flatMap((_, start) =>
+    words
+      .slice(start)
+      .map((_word, length) => words.slice(start, start + length + 1)),
+  );
+
 const containsName = (words: readonly string[], name: BrandName): boolean =>
   [...name].every((brandWord) =>
     words.some((word) => wordMatches(word, brandWord)),
-  );
+  ) || runsOf(words).some((run) => spellsJoined(run, [...name]));
 
 const sameName = (left: BrandName, right: BrandName): boolean =>
   left.size === right.size &&
@@ -104,5 +112,9 @@ export function classifyKeyword(
   if (namedByLeaders(words, keyword.leaders ?? [], profile.identity)) {
     return 'competitorBrand';
   }
-  return keyword.flags.includes('brand') ? 'competitorBrand' : 'generic';
+  if (!keyword.flags.includes('brand')) return 'generic';
+  const [first] = keyword.leaders ?? [];
+  return first && isOwnLeader(first, profile.identity)
+    ? 'ownBrand'
+    : 'competitorBrand';
 }
