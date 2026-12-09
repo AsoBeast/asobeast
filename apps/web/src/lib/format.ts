@@ -4,6 +4,8 @@ import {
   type PlanLimit,
   type Store,
 } from "@asobeast/shared";
+import { tzOffset } from "@date-fns/tz";
+import { cachedIn } from "./bounded-cache";
 import { COUNTRY_NAMES } from "./country-names";
 
 const numberFormatter = new Intl.NumberFormat("en-US");
@@ -21,22 +23,12 @@ const compactFormatter = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 1,
 });
-const zonedDateFormatters = new Map<string, Intl.DateTimeFormat>();
-
-function dateFormatterIn(timeZone: string): Intl.DateTimeFormat {
-  const cached = zonedDateFormatters.get(timeZone);
-  if (cached) return cached;
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-  zonedDateFormatters.set(timeZone, formatter);
-  return formatter;
-}
-
-const dateFormatter = dateFormatterIn("UTC");
+const dateFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+});
 const dayMonthFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   month: "short",
@@ -228,7 +220,7 @@ export function formatDate(value: string | null): string {
 }
 
 export function formatDateIn(instant: Date, timeZone: string): string {
-  return dateFormatterIn(timeZone).format(instant);
+  return dateFormatter.format(wallClockIn(instant, timeZone).wall);
 }
 
 export function formatDayMonth(value: string): string {
@@ -252,6 +244,55 @@ export function formatUtcClock(value: string): string {
 export function formatUtcDateTime(value: string): string {
   const instant = new Date(value);
   return `${dateFormatter.format(instant)}, ${formatClock(instant)} UTC`;
+}
+
+const MINUTE_MS = 60_000;
+const ZONE_SPELLING_LIMIT = 256;
+const engineZones = new Map<string, string>();
+
+function engineZone(zone: string): string {
+  return cachedIn(engineZones, zone, ZONE_SPELLING_LIMIT, () => {
+    try {
+      return new Intl.DateTimeFormat("en-US", {
+        timeZone: zone,
+      }).resolvedOptions().timeZone;
+    } catch {
+      return "UTC";
+    }
+  });
+}
+
+function wallClockIn(
+  value: string | number | Date,
+  zone: string,
+): { wall: Date; offset: number } {
+  const instant = new Date(value);
+  const offset = tzOffset(engineZone(zone), instant);
+  return {
+    wall: new Date(instant.getTime() + offset * MINUTE_MS),
+    offset: Math.round(offset),
+  };
+}
+
+function offsetLabel(minutes: number): string {
+  if (minutes === 0) return "UTC";
+  const size = Math.abs(minutes);
+  const rest = size % 60;
+  const hours = Math.floor(size / 60);
+  return `UTC${minutes < 0 ? "-" : "+"}${hours}${rest ? `:${String(rest).padStart(2, "0")}` : ""}`;
+}
+
+export function formatMoment(value: string, zone: string): string {
+  const { wall, offset } = wallClockIn(value, zone);
+  return `${dateFormatter.format(wall)}, ${formatClock(wall)} ${offsetLabel(offset)}`;
+}
+
+export function formatMomentClock(value: string, zone: string): string {
+  return formatClock(wallClockIn(value, zone).wall);
+}
+
+export function momentDay(value: string | number, zone: string): string {
+  return wallClockIn(value, zone).wall.toISOString().slice(0, 10);
 }
 
 export function formatRelativeTime(value: string, now: number): string {
