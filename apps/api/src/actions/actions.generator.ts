@@ -258,11 +258,12 @@ export class ActionsGenerator {
       ]),
     );
   }
+
   private async loadEventFacts(): Promise<Map<string, EventFacts>> {
     const rows = await this.prisma.actionItem.findMany({
       where: {
         rule: { in: [...EVENT_FACT_RULES] },
-        status: { in: ['OPEN', 'SNOOZED', 'DONE'] },
+        status: 'DONE',
       },
       select: { fingerprint: true, evidence: true },
     });

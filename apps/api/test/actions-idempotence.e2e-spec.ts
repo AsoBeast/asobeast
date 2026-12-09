@@ -196,6 +196,8 @@ describe('action generation (e2e)', () => {
     const afterMark = await missedSince();
     const resolved = await runAt(D(-2));
 
+    expect(first.opened).toBeGreaterThan(0);
+    expect(afterMark).toHaveLength(first.opened);
     expect(marked).toMatchObject({ resolved: 0, touched: first.opened });
     expect(afterMark).toEqual(
       afterMark.map(() => ({ status: 'OPEN', missedSince: D(-1) })),
