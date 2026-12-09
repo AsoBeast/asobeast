@@ -152,20 +152,24 @@ describe('action generation (e2e)', () => {
       prisma.appSnapshot.updateMany({ data: { title } });
 
     await coverKeyword('Budget Planner Expense Tracker');
-    const verifying = await runAt(D(-1));
-    const quiet = await runAt(D(-2));
+    const marking = await runAt(D(-1));
+    const verifying = await runAt(D(-2));
+    const quiet = await runAt(D(-3));
     const verified = await prisma.actionItem.findMany({
       where: { workspaceId: DEFAULT_WORKSPACE_ID },
       select: { verifiedAt: true },
     });
     await coverKeyword('Budget Planner');
-    const returned = await runAt(D(-3));
+    const firstBack = await runAt(D(-4));
+    const returned = await runAt(D(-5));
 
+    expect(marking).toMatchObject({ verified: 0, touched: first.opened });
     expect(verifying.verified).toBe(first.opened);
     expect(
-      verified.every((row) => row.verifiedAt?.getTime() === D(-1).getTime()),
+      verified.every((row) => row.verifiedAt?.getTime() === D(-2).getTime()),
     ).toBe(true);
     expect(quiet).toMatchObject({ verified: 0, reopened: 0, touched: 0 });
+    expect(firstBack).toMatchObject({ reopened: 0, touched: first.opened });
     expect(returned.reopened).toBe(first.opened);
     const rows = await prisma.actionItem.findMany({
       where: { workspaceId: DEFAULT_WORKSPACE_ID },
@@ -176,9 +180,36 @@ describe('action generation (e2e)', () => {
     );
   });
 
+  it('resolves an action only on the second day its rule is silent', async () => {
+    await seedUncoveredKeyword(prisma);
+    const first = await runAt(D(0));
+    await prisma.appSnapshot.updateMany({
+      data: { title: 'Budget Planner Expense Tracker' },
+    });
+    const missedSince = () =>
+      prisma.actionItem.findMany({
+        where: { workspaceId: DEFAULT_WORKSPACE_ID },
+        select: { status: true, missedSince: true },
+      });
+
+    const marked = await runAt(D(-1));
+    const afterMark = await missedSince();
+    const resolved = await runAt(D(-2));
+
+    expect(marked).toMatchObject({ resolved: 0, touched: first.opened });
+    expect(afterMark).toEqual(
+      afterMark.map(() => ({ status: 'OPEN', missedSince: D(-1) })),
+    );
+    expect(resolved.resolved).toBe(first.opened);
+    expect(await missedSince()).toEqual(
+      afterMark.map(() => ({ status: 'RESOLVED', missedSince: null })),
+    );
+  });
+
   it('keeps an action a person closed while the run was reading it', async () => {
     await seedUncoveredKeyword(prisma);
     await runAt(D(0));
+    await prisma.actionItem.updateMany({ data: { missedSince: D(0) } });
     await prisma.appSnapshot.updateMany({
       data: { title: 'Budget Planner Expense Tracker' },
     });
@@ -218,7 +249,7 @@ describe('action generation (e2e)', () => {
     await seedUncoveredKeyword(prisma);
     await runAt(D(0));
     await prisma.actionItem.updateMany({
-      data: { status: 'DONE', closedAt: D(0) },
+      data: { status: 'DONE', closedAt: D(0), missedSince: D(0) },
     });
     await prisma.appSnapshot.updateMany({
       data: { title: 'Budget Planner Expense Tracker' },

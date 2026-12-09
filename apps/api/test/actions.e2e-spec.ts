@@ -987,10 +987,17 @@ describe('ActionsController (e2e)', () => {
 
     await seedConversionFunnel(10);
     await runActions();
-
-    const row = await prisma.actionItem.findFirstOrThrow({
-      where: { rule: 'conversion.investigate_drop' },
+    const where = { rule: 'conversion.investigate_drop' };
+    const marked = await prisma.actionItem.findFirstOrThrow({ where });
+    await prisma.actionItem.updateMany({
+      where,
+      data: { missedSince: new Date(Date.now() - DAY_MS) },
     });
+    await runActions();
+
+    const row = await prisma.actionItem.findFirstOrThrow({ where });
+    expect(marked.status).toBe('OPEN');
+    expect(marked.missedSince).toBeInstanceOf(Date);
     expect(row.status).toBe('RESOLVED');
   });
 

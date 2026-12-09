@@ -60,6 +60,9 @@ interface Row {
   verifiedAt: Date | null;
   snoozedUntil: Date | null;
   reopenCount: number;
+  keywordId: string | null;
+  resolvedAt: Date | null;
+  missedSince: Date | null;
 }
 
 type CreatedRow = { fingerprint: string; keywordId: string | null };
@@ -92,13 +95,18 @@ const buildPrisma = (rows: Row[] = [], changedIds: string[] = []) => {
           return Promise.resolve(snoozedRows);
         }
         if (args.select?.firstSeenAt) {
-          return Promise.resolve(
-            created.map((row, index) => ({
+          return Promise.resolve([
+            ...created.map((row, index) => ({
               id: `created_${index}`,
               fingerprint: row.fingerprint as string,
               firstSeenAt: NOW,
             })),
-          );
+            ...rows.map((row) => ({
+              id: row.id,
+              fingerprint: row.fingerprint,
+              firstSeenAt: NOW,
+            })),
+          ]);
         }
         return Promise.resolve(rows);
       },
@@ -187,9 +195,15 @@ const storedRow = (fingerprint: string, overrides: Partial<Row>): Row[] => [
     verifiedAt: null,
     snoozedUntil: null,
     reopenCount: 0,
+    keywordId: null,
+    resolvedAt: null,
+    missedSince: null,
     ...overrides,
   },
 ];
+
+const MISSED_YESTERDAY = new Date(NOW.getTime() - DAY_MS);
+const daysBeforeNow = (days: number) => new Date(NOW.getTime() - days * DAY_MS);
 
 describe('ActionsGenerator', () => {
   beforeEach(() => {
@@ -273,7 +287,10 @@ describe('ActionsGenerator', () => {
   it('resolves an open row its rule stopped producing', async () => {
     useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
     const prisma = buildPrisma(
-      storedRow('abc', { lastSeenAt: new Date(NOW.getTime() - DAY_MS) }),
+      storedRow('abc', {
+        lastSeenAt: new Date(NOW.getTime() - DAY_MS),
+        missedSince: MISSED_YESTERDAY,
+      }),
     );
 
     const result = await generatorFor(
@@ -335,6 +352,9 @@ describe('ActionsGenerator', () => {
         verifiedAt: null,
         snoozedUntil: null,
         reopenCount: 0,
+        keywordId: null,
+        resolvedAt: null,
+        missedSince: MISSED_YESTERDAY,
       },
     ]);
 
@@ -414,6 +434,9 @@ describe('ActionsGenerator', () => {
         verifiedAt: null,
         snoozedUntil: null,
         reopenCount: 0,
+        keywordId: null,
+        resolvedAt: null,
+        missedSince: null,
       })),
     );
 
@@ -498,7 +521,11 @@ describe('ActionsGenerator', () => {
     it('clears the ai fields when a resolved row reopens', async () => {
       const fingerprint = await fingerprintOf();
       const prisma = buildPrisma(
-        storedRow(fingerprint, { status: 'RESOLVED' }),
+        storedRow(fingerprint, {
+          status: 'RESOLVED',
+          lastSeenAt: MISSED_YESTERDAY,
+          resolvedAt: daysBeforeNow(3),
+        }),
       );
 
       await generatorFor(appContext(), prisma).generateForWorkspace(
@@ -615,7 +642,9 @@ describe('ActionsGenerator', () => {
 
     it('records a resolved event with the stored priority and impact', async () => {
       useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
-      const prisma = buildPrisma(storedRow('abc', {}));
+      const prisma = buildPrisma(
+        storedRow('abc', { missedSince: MISSED_YESTERDAY }),
+      );
 
       await generatorFor(appContext(), prisma).generateForWorkspace(
         budget,
@@ -669,7 +698,11 @@ describe('ActionsGenerator', () => {
     it('records a reopened event when a resolved row fires again', async () => {
       const fingerprint = await fingerprintOf();
       const prisma = buildPrisma(
-        storedRow(fingerprint, { status: 'RESOLVED' }),
+        storedRow(fingerprint, {
+          status: 'RESOLVED',
+          lastSeenAt: MISSED_YESTERDAY,
+          resolvedAt: daysBeforeNow(3),
+        }),
       );
 
       await generatorFor(appContext(), prisma).generateForWorkspace(
@@ -710,7 +743,9 @@ describe('ActionsGenerator', () => {
   describe('verification', () => {
     it('verifies a done row whose rule was evaluated and did not fire', async () => {
       useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
-      const prisma = buildPrisma(storedRow('abc', { status: 'DONE' }));
+      const prisma = buildPrisma(
+        storedRow('abc', { status: 'DONE', missedSince: MISSED_YESTERDAY }),
+      );
 
       const result = await generatorFor(
         appContext(),
@@ -718,7 +753,10 @@ describe('ActionsGenerator', () => {
       ).generateForWorkspace(budget, NOW);
 
       expect(result).toMatchObject({ verified: 1, resolved: 0 });
-      expect(prisma.updated[0].data).toEqual({ verifiedAt: NOW });
+      expect(prisma.updated[0].data).toEqual({
+        verifiedAt: NOW,
+        missedSince: null,
+      });
       expect(prisma.events).toEqual([
         expect.objectContaining({
           actionId: 'act_1',
@@ -753,8 +791,9 @@ describe('ActionsGenerator', () => {
       const prisma = buildPrisma(
         storedRow(fingerprint, {
           status: 'DONE',
-          closedAt: new Date(NOW.getTime() - 3 * DAY_MS),
-          verifiedAt: new Date(NOW.getTime() - DAY_MS),
+          closedAt: new Date(NOW.getTime() - 5 * DAY_MS),
+          verifiedAt: daysBeforeNow(3),
+          lastSeenAt: MISSED_YESTERDAY,
         }),
       );
 
@@ -1025,7 +1064,10 @@ describe('ActionsGenerator', () => {
     it('still resolves a lint action of a delisted app', async () => {
       useDetectors([{ rule: 'metadata.fix_lint', detect: () => [] }]);
       const prisma = buildPrisma(
-        storedRow('abc', { rule: 'metadata.fix_lint' }),
+        storedRow('abc', {
+          rule: 'metadata.fix_lint',
+          missedSince: MISSED_YESTERDAY,
+        }),
       );
 
       const result = await generatorFor(
@@ -1039,7 +1081,11 @@ describe('ActionsGenerator', () => {
     it('resolves an open defend action of a market the app is still listed in', async () => {
       useDetectors([{ rule: 'keyword.defend', detect: () => [] }]);
       const prisma = buildPrisma(
-        storedRow('abc', { rule: 'keyword.defend', country: 'us' }),
+        storedRow('abc', {
+          rule: 'keyword.defend',
+          country: 'us',
+          missedSince: MISSED_YESTERDAY,
+        }),
       );
 
       const result = await generatorFor(
@@ -1506,6 +1552,7 @@ describe('ActionsGenerator', () => {
             snoozedUntil: null,
             closedAt,
             verifiedAt: null,
+            missedSince: null,
           },
         }),
       );
@@ -1615,13 +1662,16 @@ describe('ActionsGenerator', () => {
       snoozedUntil: DUE,
       ...overrides,
     });
+    const VOLATILE_HOLD: Record<string, unknown> = {
+      heldBy: 'serp.hold_volatile',
+    };
     const snoozed = (fingerprint: string, appId = 'app_1') =>
       storedRow(fingerprint, { status: 'SNOOZED', snoozedUntil: DUE, appId });
     const held = (): DetectedAction => {
       const base = detectedAction('keyword.add_uncovered', { withheld: true });
       return {
         ...base,
-        evidence: { ...base.evidence, heldBy: 'serp.hold_volatile' },
+        evidence: { ...base.evidence, ...VOLATILE_HOLD },
       };
     };
 
@@ -1754,6 +1804,339 @@ describe('ActionsGenerator', () => {
 
       expect(result.touched).toBe(2);
       expect(result.openedActions).toEqual([]);
+    });
+  });
+  describe('two days to close', () => {
+    const silent = () =>
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+    const run = async (rows: Row[], changedIds: string[] = []) => {
+      const prisma = buildPrisma(rows, changedIds);
+      const result = await generatorFor(
+        appContext(),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+      return { prisma, result };
+    };
+
+    it.each([
+      ['an open row', { status: 'OPEN' }],
+      ['a snoozed row', { status: 'SNOOZED', snoozedUntil: daysBeforeNow(-5) }],
+      [
+        'an unverified done row',
+        { status: 'DONE', closedAt: daysBeforeNow(2) },
+      ],
+    ])('only marks %s on the first silent day', async (_name, overrides) => {
+      silent();
+      const { prisma, result } = await run(storedRow('fp', overrides));
+
+      expect(result).toMatchObject({ resolved: 0, verified: 0, touched: 1 });
+      expect(prisma.updated).toHaveLength(1);
+      expect(prisma.updated[0].data).toEqual({ missedSince: NOW });
+      expect(prisma.updated[0].where).toMatchObject({ missedSince: null });
+      expect(prisma.events).toEqual([]);
+    });
+
+    it.each([
+      ['the day before', MISSED_YESTERDAY],
+      ['a day with no run between', daysBeforeNow(3)],
+    ])('resolves an open row missed %s', async (_name, missedSince) => {
+      silent();
+      const { prisma, result } = await run(storedRow('fp', { missedSince }));
+
+      expect(result.resolved).toBe(1);
+      expect(prisma.updated[0].data).toEqual({
+        status: 'RESOLVED',
+        resolvedAt: NOW,
+        snoozedUntil: null,
+        missedSince: null,
+      });
+      expect(prisma.events).toEqual([
+        expect.objectContaining({ type: 'resolved' }),
+      ]);
+    });
+
+    it('resolves a snoozed row on the second silent day', async () => {
+      silent();
+      const { result } = await run(
+        storedRow('fp', {
+          status: 'SNOOZED',
+          snoozedUntil: daysBeforeNow(-5),
+          missedSince: MISSED_YESTERDAY,
+        }),
+      );
+
+      expect(result.resolved).toBe(1);
+    });
+
+    it('verifies an unverified done row on the second silent day', async () => {
+      silent();
+      const { prisma, result } = await run(
+        storedRow('fp', {
+          status: 'DONE',
+          closedAt: daysBeforeNow(2),
+          missedSince: MISSED_YESTERDAY,
+        }),
+      );
+
+      expect(result.verified).toBe(1);
+      expect(prisma.updated[0].data).toEqual({
+        verifiedAt: NOW,
+        missedSince: null,
+      });
+    });
+
+    it.each([
+      ['an open row', { status: 'OPEN' }],
+      ['a snoozed row', { status: 'SNOOZED', snoozedUntil: daysBeforeNow(-5) }],
+      [
+        'an unverified done row',
+        { status: 'DONE', closedAt: daysBeforeNow(2) },
+      ],
+    ])(
+      'leaves %s missed earlier the same UTC day',
+      async (_name, overrides) => {
+        silent();
+        const { prisma, result } = await run(
+          storedRow('fp', {
+            ...overrides,
+            missedSince: new Date('2026-07-30T02:00:00.000Z'),
+          }),
+        );
+
+        expect(result).toMatchObject({ resolved: 0, verified: 0, touched: 0 });
+        expect(prisma.updated).toEqual([]);
+      },
+    );
+
+    it('clears the mark when the rule fires again', async () => {
+      const fingerprint = await fingerprintOf();
+      const { prisma } = await run(
+        storedRow(fingerprint, { missedSince: MISSED_YESTERDAY }),
+      );
+
+      expect(prisma.updated[0].data).toMatchObject({
+        lastSeenAt: NOW,
+        missedSince: null,
+      });
+    });
+
+    it('clears the mark of an unverified done row the rule fires for', async () => {
+      const fingerprint = await fingerprintOf();
+      const { prisma } = await run(
+        storedRow(fingerprint, {
+          status: 'DONE',
+          closedAt: daysBeforeNow(2),
+          missedSince: MISSED_YESTERDAY,
+        }),
+      );
+
+      expect(prisma.updated.map(({ data }) => data)).toEqual([
+        { lastSeenAt: NOW, missedSince: null },
+      ]);
+    });
+
+    it.each([
+      ['a reason to wait', { blockedBy: ['policy-term'] }, true],
+      ['no reason to wait', {}, false],
+    ])(
+      'clears the mark when a held detection carries %s',
+      async (_name, reason, withEvidence) => {
+        const fingerprint = await fingerprintOf();
+        const base = detectedAction('keyword.add_uncovered', {
+          withheld: true,
+        });
+        const held = { ...base, evidence: { ...base.evidence, ...reason } };
+        useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [held] }]);
+        const { prisma } = await run(
+          storedRow(fingerprint, { missedSince: MISSED_YESTERDAY }),
+        );
+
+        expect(prisma.updated.map(({ data }) => data)).toEqual([
+          withEvidence
+            ? { evidence: held.evidence, missedSince: null }
+            : { missedSince: null },
+        ]);
+      },
+    );
+
+    it('leaves the mark of a row the run could not judge', async () => {
+      useDetectors([
+        {
+          rule: 'keyword.add_uncovered',
+          detect: () => {
+            throw new Error('broken rule');
+          },
+        },
+      ]);
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const thrown = await run(
+        storedRow('fp', { missedSince: MISSED_YESTERDAY }),
+      );
+      silent();
+      const skipped = await run(
+        storedRow('fp', {
+          appId: 'app_skipped',
+          missedSince: MISSED_YESTERDAY,
+        }),
+      );
+
+      expect(thrown.prisma.updated).toEqual([]);
+      expect(skipped.prisma.updated).toEqual([]);
+      jest.restoreAllMocks();
+    });
+
+    it('loses the first mark to a person who changed the row', async () => {
+      silent();
+      const { result } = await run(storedRow('fp', {}), ['act_1']);
+
+      expect(result.touched).toBe(0);
+    });
+  });
+
+  describe('two days to return', () => {
+    const run = async (rows: Row[], cap = 20) => {
+      const prisma = buildPrisma(rows);
+      const result = await generatorFor(
+        appContext(),
+        prisma,
+        cap,
+      ).generateForWorkspace(budget, NOW);
+      return { prisma, result };
+    };
+    const closes = [
+      ['a resolved row', { status: 'RESOLVED', resolvedAt: daysBeforeNow(3) }],
+      [
+        'a verified done row',
+        {
+          status: 'DONE',
+          closedAt: daysBeforeNow(5),
+          verifiedAt: daysBeforeNow(3),
+        },
+      ],
+    ] as const;
+
+    it.each(closes)(
+      'only touches %s on its first day back',
+      async (_name, closed) => {
+        const fingerprint = await fingerprintOf();
+        const { prisma, result } = await run(
+          storedRow(fingerprint, { ...closed, lastSeenAt: daysBeforeNow(4) }),
+        );
+
+        expect(result).toMatchObject({ reopened: 0, touched: 1 });
+        expect(prisma.updated.map(({ data }) => data)).toEqual([
+          { lastSeenAt: NOW },
+        ]);
+        expect(prisma.events).toEqual([]);
+        expect(result.openedActions).toEqual([]);
+      },
+    );
+
+    it.each(closes)(
+      'reopens %s on its second day back',
+      async (_name, closed) => {
+        const fingerprint = await fingerprintOf();
+        const { prisma, result } = await run(
+          storedRow(fingerprint, { ...closed, lastSeenAt: MISSED_YESTERDAY }),
+        );
+
+        expect(result.reopened).toBe(1);
+        expect(prisma.updated[0].data).toMatchObject({
+          status: 'OPEN',
+          reopenCount: 1,
+          aiExplanation: null,
+        });
+        expect(prisma.updated[0].data).not.toHaveProperty('missedSince');
+        expect(prisma.events).toEqual([
+          expect.objectContaining({ type: 'reopened' }),
+        ]);
+        expect(result.openedActions).toEqual([
+          expect.objectContaining({ reopened: true }),
+        ]);
+      },
+    );
+
+    it.each([
+      ['after a gap', daysBeforeNow(2)],
+      ['earlier the same day', new Date('2026-07-30T02:00:00.000Z')],
+    ])('only touches a resolved row seen %s', async (_name, lastSeenAt) => {
+      const fingerprint = await fingerprintOf();
+      const { result } = await run(
+        storedRow(fingerprint, {
+          status: 'RESOLVED',
+          resolvedAt: daysBeforeNow(3),
+          lastSeenAt,
+        }),
+      );
+
+      expect(result).toMatchObject({ reopened: 0, touched: 1 });
+    });
+
+    const ranked = (keywordId: string, reach: number) =>
+      detectedAction('keyword.add_uncovered', {
+        keywordId,
+        terms: { reach, severity: 0.5, confidence: 0.5 },
+      });
+    const fingerprintFor = async (detection: DetectedAction) => {
+      useDetectors([
+        { rule: 'keyword.add_uncovered', detect: () => [detection] },
+      ]);
+      const prisma = buildPrisma();
+      await generatorFor(appContext(), prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+      return prisma.created[0].fingerprint;
+    };
+
+    it.each([
+      ['the new action outranks it', 1, 0.2, { opened: 1, reopened: 0 }],
+      ['it outranks the new action', 0.2, 1, { opened: 0, reopened: 1 }],
+    ])(
+      'counts a reopen against the cap when %s',
+      async (_name, freshReach, returningReach, counts) => {
+        const fresh = ranked('kw_new', freshReach);
+        const returning = ranked('kw_old', returningReach);
+        const fingerprint = await fingerprintFor(returning);
+        useDetectors([
+          { rule: 'keyword.add_uncovered', detect: () => [fresh, returning] },
+        ]);
+
+        const { result } = await run(
+          storedRow(fingerprint, {
+            status: 'RESOLVED',
+            resolvedAt: daysBeforeNow(3),
+            lastSeenAt: MISSED_YESTERDAY,
+          }),
+          1,
+        );
+
+        expect(result).toMatchObject({ ...counts, suppressedByCap: 1 });
+      },
+    );
+
+    it('leaves a damped touch out of the cap', async () => {
+      const fresh = ranked('kw_new', 0.2);
+      const returning = ranked('kw_old', 1);
+      const fingerprint = await fingerprintFor(returning);
+      useDetectors([
+        { rule: 'keyword.add_uncovered', detect: () => [fresh, returning] },
+      ]);
+
+      const { result } = await run(
+        storedRow(fingerprint, {
+          status: 'RESOLVED',
+          resolvedAt: daysBeforeNow(3),
+          lastSeenAt: daysBeforeNow(4),
+        }),
+        1,
+      );
+
+      expect(result).toMatchObject({
+        opened: 1,
+        touched: 1,
+        suppressedByCap: 0,
+      });
     });
   });
 });

@@ -260,8 +260,17 @@ describe('Action transitions under concurrency (e2e)', () => {
   });
 
   it('lets a bulk close wait for a run writing the same actions in the opposite order', async () => {
-    const high = await seedAction({ id: 'act_b', fingerprint: 'fp_1' });
-    const low = await seedAction({ id: 'act_a', fingerprint: 'fp_2' });
+    const missedSince = new Date(Date.now() - DAY_MS);
+    const high = await seedAction({
+      id: 'act_b',
+      fingerprint: 'fp_1',
+      missedSince,
+    });
+    const low = await seedAction({
+      id: 'act_a',
+      fingerprint: 'fp_2',
+      missedSince,
+    });
     const held = holdBeforeLastRunWrite();
 
     const run = generateActionsAt(app, new Date());

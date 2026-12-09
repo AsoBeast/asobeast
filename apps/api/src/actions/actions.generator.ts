@@ -23,6 +23,7 @@ import {
   PlannedWrite,
   ScoredDetection,
 } from './action-writes';
+import { firedLifecycle } from './action-damping';
 import { priorityOf } from './actions.mapper';
 import {
   dedupeByFingerprint,
@@ -202,6 +203,8 @@ export class ActionsGenerator {
         verifiedAt: true,
         snoozedUntil: true,
         reopenCount: true,
+        resolvedAt: true,
+        missedSince: true,
       },
     });
     return new Map(
@@ -221,6 +224,8 @@ export class ActionsGenerator {
           verifiedAt: row.verifiedAt,
           snoozedUntil: row.snoozedUntil,
           reopenCount: row.reopenCount,
+          resolvedAt: row.resolvedAt,
+          missedSince: row.missedSince,
         },
       ]),
     );
@@ -229,6 +234,7 @@ export class ActionsGenerator {
   private capNewDetections(
     scored: ScoredDetection[],
     existing: Map<string, ExistingRow>,
+    now: Date,
   ): { kept: ScoredDetection[]; suppressedByCap: number } {
     const cap = this.config.get('ACTIONS_MAX_OPEN_PER_APP', { infer: true });
     const openedPerApp = new Map<string, number>();
@@ -242,7 +248,8 @@ export class ActionsGenerator {
     );
 
     for (const detection of ordered) {
-      if (existing.has(detection.fingerprint)) {
+      const row = existing.get(detection.fingerprint);
+      if (row && firedLifecycle(row, now).kind !== 'reopen') {
         kept.push(detection);
         continue;
       }
@@ -270,7 +277,11 @@ export class ActionsGenerator {
     }
 
     const live = scored.filter((detection) => !detection.withheld);
-    const { kept, suppressedByCap } = this.capNewDetections(live, existing);
+    const { kept, suppressedByCap } = this.capNewDetections(
+      live,
+      existing,
+      now,
+    );
     result.suppressedByCap = suppressedByCap;
 
     const detected = new Set(
