@@ -5,6 +5,7 @@ import {
   HydrationBoundary,
   type QueryClient,
 } from "@tanstack/react-query";
+import type { AppDetail } from "@asobeast/shared";
 import { ActionsSummaryCard } from "@/components/actions/ActionsSummaryCard";
 import { MarketSwitcher } from "@/components/app-detail/MarketSwitcher";
 import { PrintReportButton } from "@/components/app-detail/PrintReportButton";
@@ -54,6 +55,7 @@ import {
   firstRunOptions,
   funnelOptions,
   listingMarketsOptions,
+  peerComparisonOptions,
   rankDistributionHistoryOptions,
   ratingsHistoryOptions,
   screenshotsOptions,
@@ -67,6 +69,8 @@ import { ratesByMarket } from "@/lib/ratings-by-market";
 import {
   marketParser,
   rangeParser,
+  showsPeers,
+  top10ViewParser,
   visibilityRangeParser,
   visibilityViewParser,
   type VisibilityView,
@@ -92,6 +96,21 @@ const CHART_PREFETCH: Record<
     client.prefetchQuery(ratingsHistoryOptions(id, range)),
 };
 
+function prefetchPeers(
+  client: QueryClient,
+  chart: Omit<ChartScope, "country">,
+  scope: Promise<string | undefined>,
+  app: AppDetail,
+): void {
+  void scope.then((country) =>
+    app.isCompetitor
+      ? CHART_PREFETCH.top10(client, { ...chart, country })
+      : client.prefetchQuery(
+          peerComparisonOptions(chart.id, chart.range, country ?? app.country),
+        ),
+  );
+}
+
 export default async function AppOverviewPage({
   params,
   searchParams,
@@ -101,16 +120,22 @@ export default async function AppOverviewPage({
     categoryRange?: string | string[];
     market?: string | string[];
     range?: string | string[];
+    top10?: string | string[];
     visView?: string | string[];
   }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
   const categoryRange = rangeParser.parseServerSide(sp.categoryRange);
-  const chartRange = presetToRange(
-    visibilityRangeParser.parseServerSide(sp.range),
-  );
+  const chart = {
+    id,
+    range: presetToRange(visibilityRangeParser.parseServerSide(sp.range)),
+  };
   const view = visibilityViewParser.parseServerSide(sp.visView);
+  const peersAsked = showsPeers(
+    view,
+    top10ViewParser.parseServerSide(sp.top10),
+  );
   const collapsed = parseCollapsed(
     (await cookies()).get(COLLAPSED_COOKIE_NAME)?.value,
     KNOWN_SECTIONS,
@@ -138,13 +163,15 @@ export default async function AppOverviewPage({
   void scope.then((country) => {
     void queryClient.prefetchQuery(appSummaryOptions(id, country));
     if (country) void queryClient.prefetchQuery(appSummaryOptions(id));
-    void CHART_PREFETCH[view](queryClient, { id, range: chartRange, country });
+    if (!peersAsked)
+      void CHART_PREFETCH[view](queryClient, { ...chart, country });
   });
   const [app, markets] = await Promise.all([
     queryClient.fetchQuery(appDetailOptions(id)),
     listingMarkets,
     queryClient.prefetchQuery(storeConnectionsOptions),
   ]);
+  if (peersAsked) prefetchPeers(queryClient, chart, scope, app);
   const funnel = !app.isCompetitor;
   if (funnel) {
     void scope.then((country) =>

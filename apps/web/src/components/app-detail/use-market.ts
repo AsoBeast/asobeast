@@ -44,13 +44,15 @@ export function useMarket(id: string): SelectedMarket {
 
 export interface KeywordScope {
   country: string | undefined;
+  home: string;
   switchable: boolean;
 }
 
 export function useKeywordScope(id: string): KeywordScope {
-  const { scope, markets } = useMarket(id);
+  const { scope, home, markets } = useMarket(id);
   return {
     country: useDeferredValue(scope),
+    home,
     switchable: offersMarkets(markets),
   };
 }

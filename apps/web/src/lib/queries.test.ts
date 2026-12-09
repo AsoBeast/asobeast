@@ -111,6 +111,7 @@ import {
   portfolioInsightsKey,
   portfolioInsightsOptions,
   portfolioKey,
+  peerComparisonOptions,
   rankDistributionHistoryOptions,
   rankingsOptions,
   ratingsHistogramOptions,
@@ -247,6 +248,11 @@ const APP_SCOPED_OPTIONS = [
     "market rankDistribution",
     rankDistributionHistoryOptions(APP, RANGE, "de"),
     appKeys.rankDistribution(APP, RANGE, "de"),
+  ],
+  [
+    "peerComparison",
+    peerComparisonOptions(APP, RANGE, "us"),
+    appKeys.peerComparison(APP, RANGE, "us"),
   ],
   ["competitors", competitorsOptions(APP), appKeys.competitors(APP)],
   ["discovery", discoveryOptions(APP, 30), appKeys.discovery(APP, 30)],
@@ -389,6 +395,14 @@ const ROOT_TO_LEAF = [
 ] as const;
 
 describe("appKeys", () => {
+  it("keys the peer comparison under the app and its market", () => {
+    const us = peerComparisonOptions(APP, RANGE, "us").queryKey;
+    const de = peerComparisonOptions(APP, RANGE, "de").queryKey;
+
+    expect(isPrefixOf(appKeys.detail(APP), us)).toBe(true);
+    expect(us).not.toEqual(de);
+  });
+
   it("W-QRY-05 keys the reads of each market apart", () => {
     expect(appKeys.marketKeywordFields(APP, "de")).not.toEqual(
       appKeys.marketKeywordFields(APP, "pl"),
