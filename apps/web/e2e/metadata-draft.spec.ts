@@ -292,6 +292,11 @@ test("lists a keyword an unread subtitle could hold apart from the known misses"
   await expect(missing).toContainText("productivity app");
   await expect(missing).toContainText("Live subtitle not read");
   await expect(section(page, "Subtitle not read")).toHaveCount(0);
+
+  await field(page, "Subtitle").fill("");
+
+  await expect(section(page, "Subtitle not read")).toContainText("pomodoro");
+  await expect(section(page, "Still not covered")).toHaveCount(0);
 });
 
 test("lists the open action a draft resolves and links to it", async ({
