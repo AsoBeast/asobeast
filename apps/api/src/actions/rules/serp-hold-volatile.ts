@@ -154,6 +154,7 @@ function detectForKeyword(
   now: Date,
 ): DetectedAction | null {
   const entry = damped.get(`${app.id}~${keyword.keywordId}`);
+  if (!entry && !keyword.active) return null;
   const observedDays = observedDaysOf(app, keyword.keywordId, now);
   if (observedDays < VOLATILITY_MIN_OBSERVED_DAYS) {
     return keyword.active ? heldHold(app, keyword, entry, observedDays) : null;
