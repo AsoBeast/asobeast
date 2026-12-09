@@ -45,7 +45,7 @@ const GOOGLE_FONTS = {
 };
 
 const ZONE_LIBRARY = {
-  name: "@date-fns/tz",
+  group: ["@date-fns/tz", "@date-fns/tz/*"],
   message:
     "Read a zone's offset only in lib/format.ts, which bounds the library's per zone cache; format a moment with formatMoment.",
 };
@@ -85,7 +85,7 @@ const eslintConfig = defineConfig([
       ],
       "no-restricted-imports": [
         "error",
-        { paths: [ZONE_LIBRARY], patterns: [GOOGLE_FONTS] },
+        { patterns: [GOOGLE_FONTS, ZONE_LIBRARY] },
       ],
     },
   },
@@ -98,6 +98,11 @@ const eslintConfig = defineConfig([
         ENGINE_ZONE_WORDS,
         HOST_ZONE_DATES,
       ],
+    },
+  },
+  {
+    files: ["src/lib/format.ts"],
+    rules: {
       "no-restricted-imports": ["error", { patterns: [GOOGLE_FONTS] }],
     },
   },
