@@ -14,6 +14,7 @@ import {
   STORE_CONSOLES,
   needsAdminKey,
   replyAccessLine,
+  verifiedLine,
 } from "./store-connection-copy";
 
 const APP: StoreConnectionApp = {
@@ -105,6 +106,42 @@ describe("connectionStatusLine", () => {
   });
 });
 
+describe("the connection days", () => {
+  it.each([
+    ["2026-10-01T03:00:00.000Z", "America/Los_Angeles", "Sep 30, 2026"],
+    ["2026-10-01T12:00:00.000Z", "Pacific/Kiritimati", "Oct 2, 2026"],
+    ["2026-10-01T03:00:00.000Z", "UTC", "Oct 1, 2026"],
+  ])(
+    "names the day a connection made at %s was made in %s",
+    (createdAt, zone, day) => {
+      for (const store of ["APP_STORE", "GOOGLE_PLAY"] as const) {
+        expect(
+          STORE_CONSOLES[store].facts({ ...ITEM, store, createdAt }, zone),
+        ).toContainEqual(["Connected", day]);
+      }
+    },
+  );
+
+  it.each([
+    [
+      "2026-10-01T03:00:00.000Z",
+      "America/Los_Angeles",
+      "Verified Sep 30, 2026",
+    ],
+    ["2026-10-01T12:00:00.000Z", "Pacific/Kiritimati", "Verified Oct 2, 2026"],
+    ["2026-10-01T03:00:00.000Z", "UTC", "Verified Oct 1, 2026"],
+  ])(
+    "names the day a key verified at %s was checked in %s",
+    (verifiedAt, zone, line) => {
+      expect(verifiedLine({ ...ITEM, verifiedAt }, zone)).toBe(line);
+    },
+  );
+
+  it("has no verified line before the first check", () => {
+    expect(verifiedLine({ ...ITEM, verifiedAt: null }, "UTC")).toBeNull();
+  });
+});
+
 describe("needsAdminKey", () => {
   it("asks for an admin key while an app could not be requested", () => {
     expect(
@@ -179,7 +216,7 @@ describe("google play copy", () => {
   };
 
   it("names the service account, key id and bucket", () => {
-    expect(STORE_CONSOLES.GOOGLE_PLAY.facts(PLAY).slice(0, 3)).toEqual([
+    expect(STORE_CONSOLES.GOOGLE_PLAY.facts(PLAY, "UTC").slice(0, 3)).toEqual([
       ["Service account", "reports@focus-123.iam.gserviceaccount.com"],
       ["Key ID", "a1b2c3d4e5f6"],
       ["Bucket", "pubsite_prod_rev_01234567890987654321"],
@@ -187,12 +224,15 @@ describe("google play copy", () => {
   });
 
   it("names the google account and bucket of a sign in, with no key facts", () => {
-    const facts = STORE_CONSOLES.GOOGLE_PLAY.facts({
-      ...PLAY,
-      credential: "googleAccount",
-      issuerId: "owner@example.com",
-      keyId: "1098765",
-    });
+    const facts = STORE_CONSOLES.GOOGLE_PLAY.facts(
+      {
+        ...PLAY,
+        credential: "googleAccount",
+        issuerId: "owner@example.com",
+        keyId: "1098765",
+      },
+      "UTC",
+    );
 
     expect(facts.map(([term]) => term)).toEqual([
       "Google account",

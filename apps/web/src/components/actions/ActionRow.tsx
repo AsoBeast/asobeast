@@ -6,6 +6,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
 import { actionBrief, briefText } from "./action-brief";
 import { actionHeadline } from "./action-headline";
@@ -43,7 +44,8 @@ function RowReason({
   item: ActionItem;
   iconUrl: string | null | undefined;
 }) {
-  const tag = actionStatusTag(item);
+  const zone = useViewerZone();
+  const tag = actionStatusTag(item, zone);
   const parts = item.evidence ? actionBrief(item.evidence) : [];
 
   return (

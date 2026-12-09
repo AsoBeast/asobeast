@@ -4,7 +4,9 @@ import {
   FIRST_CHECK_POLL_MS,
 } from "../src/lib/keyword-checks";
 import { formatDayMonth } from "../src/lib/format";
+import { VIEWER_ZONE_COOKIE } from "../src/lib/viewer-zone";
 import { expect, test } from "./session.mts";
+import { seedCookies } from "./routes.mts";
 import {
   FAILING_KEYWORD,
   INSPECTED_APPS,
@@ -331,4 +333,31 @@ test("compares a repeat with the seeded inspection and reuses a seeded run", asy
   await page.getByLabel("Keyword", { exact: true }).fill("sleep sounds");
   await page.getByRole("button", { name: "Inspect", exact: true }).click();
   await expect(page).toHaveURL(/[?&]id=seeded-sleep-sounds/);
+});
+
+test.describe("a viewer in Los Angeles", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+
+  test("dates each logged inspection by the viewer's own day", async ({
+    page,
+    context,
+    request,
+  }) => {
+    await seedCookies(context, {
+      [VIEWER_ZONE_COOKIE]: "America%2FLos_Angeles",
+    });
+    await request.get(`${MOCK_API}/__seed-keyword-inspections`);
+    await page.goto("/inspect");
+
+    const row = page
+      .getByRole("region", { name: "All inspections" })
+      .getByRole("listitem")
+      .filter({ hasText: "habit tracker app" });
+    await expect(row.getByText("Nov 13", { exact: true })).toBeVisible();
+    await expect(
+      row.getByRole("button", {
+        name: /from Nov 13, 2026, 11:58 PM UTC-8$/,
+      }),
+    ).toBeVisible();
+  });
 });

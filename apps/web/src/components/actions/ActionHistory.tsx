@@ -15,7 +15,7 @@ export function ActionHistory({ events }: { events: ActionEventItem[] }) {
 
   return (
     <ol className="flex list-none flex-col gap-3 p-0">
-      {historyEntries(events).map((entry) => (
+      {historyEntries(events, zone).map((entry) => (
         <li key={entry.id} className="flex flex-col gap-0.5">
           <span className="text-body font-medium">
             {entry.label}

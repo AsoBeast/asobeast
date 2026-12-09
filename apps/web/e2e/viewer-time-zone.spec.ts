@@ -11,6 +11,7 @@ import {
   ALERT_EVENTS_ZONES,
 } from "./alert-feed-fixtures.mts";
 import { madeByServer, trackClientElements } from "./client-created.mts";
+import { STORE_CONNECTION_COOKIE } from "./store-connections.mts";
 import { formatDayMonth } from "../src/lib/format";
 import { VIEWER_ZONE_COOKIE } from "../src/lib/viewer-zone";
 
@@ -266,6 +267,30 @@ test.describe("a viewer in Los Angeles", () => {
       / UTC-[78]$/,
     );
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe("a viewer in Kiritimati", () => {
+  test.use({ timezoneId: "Pacific/Kiritimati" });
+
+  test("a store connection names its days as the viewer's own", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, {
+      [VIEWER_ZONE_COOKIE]: "Pacific%2FKiritimati",
+      [STORE_CONNECTION_COOKIE]: "active",
+    });
+    await page.goto("/integrations#store-connections");
+
+    const card = page.getByRole("region", { name: "Store connections" });
+    await expect(card).toContainText(
+      "Last synced Oct 15, 2026, 7:31 PM UTC+14",
+    );
+    await expect(
+      card.getByRole("definition").filter({ hasText: "Oct 2, 2026" }),
+    ).toHaveCount(1);
+    await expect(card.getByText("Verified Oct 2, 2026")).toBeVisible();
   });
 });
 

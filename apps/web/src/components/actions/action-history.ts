@@ -4,7 +4,7 @@ import type {
   ActionEventType,
 } from "@asobeast/shared";
 import { PRODUCT_NAME } from "@/lib/brand";
-import { formatDate } from "@/lib/format";
+import { formatMomentDate } from "@/lib/format";
 import { ACTION_PRIORITY_LABEL } from "./action-copy";
 
 export const ACTION_EVENT_LABEL: Record<ActionEventType, string> = {
@@ -33,11 +33,11 @@ export interface HistoryEntry {
   actor: string;
 }
 
-function detailOf(event: ActionEventItem): string | null {
+function detailOf(event: ActionEventItem, zone: string): string | null {
   switch (event.type) {
     case "snoozed":
       return event.snoozedUntil
-        ? `until ${formatDate(event.snoozedUntil)}`
+        ? `until ${formatMomentDate(event.snoozedUntil, zone)}`
         : null;
     case "dismissed":
       return event.reason ? ACTION_DISMISS_REASON_LABEL[event.reason] : null;
@@ -51,12 +51,13 @@ function detailOf(event: ActionEventItem): string | null {
 
 export function historyEntries(
   events: readonly ActionEventItem[],
+  zone: string,
 ): HistoryEntry[] {
   return [...events].reverse().map((event) => ({
     id: event.id,
     date: event.occurredAt,
     label: ACTION_EVENT_LABEL[event.type],
-    detail: detailOf(event),
+    detail: detailOf(event, zone),
     actor:
       event.actor === "system"
         ? PRODUCT_NAME

@@ -1,5 +1,5 @@
 import type { ActionItem } from "@asobeast/shared";
-import { formatDate } from "@/lib/format";
+import { formatMomentDate } from "@/lib/format";
 
 export interface ActionStatusTag {
   label: string;
@@ -15,13 +15,16 @@ function doneTag(item: ActionItem): ActionStatusTag {
     : { label: "Verifying", tone: "neutral" };
 }
 
-export function actionStatusTag(item: ActionItem): ActionStatusTag | null {
+export function actionStatusTag(
+  item: ActionItem,
+  zone: string,
+): ActionStatusTag | null {
   if (item.degraded) return { label: "Evidence unavailable", tone: "warning" };
   switch (item.status) {
     case "SNOOZED":
       return item.snoozedUntil
         ? {
-            label: `Snoozed until ${formatDate(item.snoozedUntil)}`,
+            label: `Snoozed until ${formatMomentDate(item.snoozedUntil, zone)}`,
             tone: "neutral",
           }
         : { label: "Snoozed", tone: "neutral" };

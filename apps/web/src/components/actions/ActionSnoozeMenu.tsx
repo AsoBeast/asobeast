@@ -11,7 +11,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { focusIsLost } from "@/lib/focus-handoff";
-import { formatDate } from "@/lib/format";
+import { formatMomentDate } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { useBusyMenu } from "./use-busy-menu";
 
 export const SNOOZE_PRESET_DAYS = [7, 14, 30] as const;
@@ -54,6 +55,7 @@ export function ActionSnoozeMenu({
   onSnooze: (snoozedUntil: string) => void;
   onWake: () => void;
 }) {
+  const zone = useViewerZone();
   const { arm, claim } = useSwapFocus(busy);
   const menu = useBusyMenu(busy);
   const swap = (update: () => void) => {
@@ -72,7 +74,9 @@ export function ActionSnoozeMenu({
         onClick={() => swap(onWake)}
       >
         <Clock aria-hidden className="size-4" />
-        {snoozedUntil ? `Wakes ${formatDate(snoozedUntil)}` : "Wake now"}
+        {snoozedUntil
+          ? `Wakes ${formatMomentDate(snoozedUntil, zone)}`
+          : "Wake now"}
       </Button>
     );
   }

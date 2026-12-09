@@ -3,7 +3,7 @@ import type {
   ActionItem,
   ActionSummary,
 } from "@asobeast/shared";
-import { formatDate, formatNumber, pluralize } from "@/lib/format";
+import { formatMomentDate, formatNumber, pluralize } from "@/lib/format";
 
 export interface OverviewTile {
   label: string;
@@ -28,12 +28,16 @@ const signed = (value: number): string =>
 const openedOn = (days: ActionActivity["days"]): number =>
   days.reduce((sum, day) => sum + day.opened + day.reopened, 0);
 
-function nextWake(items: readonly ActionItem[], snoozed: number): string {
+function nextWake(
+  items: readonly ActionItem[],
+  snoozed: number,
+  zone: string,
+): string {
   const dates = items
     .map((item) => item.snoozedUntil)
     .filter((date): date is string => date !== null)
     .sort();
-  if (dates.length > 0) return `next wakes ${formatDate(dates[0])}`;
+  if (dates.length > 0) return `next wakes ${formatMomentDate(dates[0], zone)}`;
   return snoozed > 0 ? "waiting for their wake date" : "none";
 }
 
@@ -41,6 +45,7 @@ export function overviewTiles(
   summary: ActionSummary,
   activity: ActionActivity,
   todo: readonly ActionItem[],
+  zone: string,
 ): OverviewTile[] {
   const week = activity.days.slice(-WEEK_DAYS);
   const weekBefore = activity.days.slice(-2 * WEEK_DAYS, -WEEK_DAYS);
@@ -76,6 +81,7 @@ export function overviewTiles(
       note: nextWake(
         todo.filter((item) => item.status === "SNOOZED"),
         summary.snoozed,
+        zone,
       ),
     },
   ];

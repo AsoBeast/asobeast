@@ -9,6 +9,7 @@ import {
   actionsOptions,
   actionSummaryFor,
 } from "@/lib/queries";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { overviewTiles } from "./overview-tiles";
 
 export function ActionOverview({ appId }: { appId?: string }) {
@@ -17,10 +18,11 @@ export function ActionOverview({ appId }: { appId?: string }) {
     actionActivityOptions(actionActivityScope(appId)),
   );
   const { data: todo } = useQuery(actionsOptions(queueFilters(), appId));
+  const zone = useViewerZone();
 
   return (
     <MetricStrip columns={4} label="Queue figures">
-      {overviewTiles(summary, activity, todo?.items ?? []).map((tile) => (
+      {overviewTiles(summary, activity, todo?.items ?? [], zone).map((tile) => (
         <StatTile
           key={tile.label}
           label={tile.label}
