@@ -12,7 +12,10 @@ import {
 import { withPreviewIcons } from './preview-icons';
 import { PREVIEW_ALERT_CONTEXT } from './preview-origin';
 
-const drop = ratingDropped({ version: '2.4' });
+const drop = ratingDropped({
+  version: '2.4',
+  release: { version: '2.4', releasedOn: '2026-10-30' },
+});
 const spike = reviewSpike();
 const delisted = appDelisted();
 const unlisted = appUnlistedMarket();

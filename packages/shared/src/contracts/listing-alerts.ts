@@ -8,6 +8,11 @@ export interface FallenMarketRating {
   ratingCount: number;
 }
 
+export interface ReleaseDay {
+  version: string;
+  releasedOn: string;
+}
+
 export interface RatingDroppedPayload {
   event: 'rating.dropped';
   occurredAt: string;
@@ -21,7 +26,7 @@ export interface RatingDroppedPayload {
   toDate: string;
   dropTenths: number;
   version: string | null;
-  versionReleasedOn?: string;
+  release?: ReleaseDay;
   markets?: FallenMarketRating[];
   actionId: string | null;
 }

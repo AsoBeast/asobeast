@@ -2,7 +2,7 @@ import type { AiStatus } from './ai';
 import type { ScoreProvenance } from './keywords';
 import type { AuditCheckStatus } from './audit';
 import type { ChangeField } from './changes';
-import type { FallenMarketRating } from './listing-alerts';
+import type { FallenMarketRating, ReleaseDay } from './listing-alerts';
 import type { MetadataField } from '../aso/limits';
 import type { Store } from '../index';
 
@@ -343,9 +343,7 @@ export interface CompetitorInvestigateOvertakeEvidence {
   keywords: ActionOvertakenKeyword[];
 }
 
-export interface RatingDeclineRelease {
-  version: string;
-  releasedOn: string;
+export interface RatingDeclineRelease extends ReleaseDay {
   lowShare: number | null;
 }
 

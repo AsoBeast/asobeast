@@ -2,6 +2,7 @@ import {
   formatUtcDate,
   formatUtcDateRange,
   type RatingDroppedPayload,
+  type ReleaseDay,
 } from '@asobeast/shared';
 import type { ReportFact, ReportRow } from './report';
 import { listPhrase, plural } from './report-rows';
@@ -21,12 +22,12 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 }
 
+const releaseLabel = (release: ReleaseDay): string =>
+  `${versionLabel(release.version)} on ${formatUtcDate(release.releasedOn)}`;
+
 function shippedClause(alert: RatingDroppedPayload): string {
-  if (!alert.version) return '';
-  const on = alert.versionReleasedOn
-    ? ` on ${formatUtcDate(alert.versionReleasedOn)}`
-    : '';
-  return `, since ${versionLabel(alert.version)} shipped${on}`;
+  if (!alert.release) return '';
+  return `, since ${versionLabel(alert.release.version)} shipped on ${formatUtcDate(alert.release.releasedOn)}`;
 }
 
 function alsoFellClause(
@@ -71,8 +72,8 @@ export function ratingDropFacts(
     ...(alert.version
       ? [{ label: 'Version', value: versionLabel(alert.version) }]
       : []),
-    ...(alert.version && alert.versionReleasedOn
-      ? [{ label: 'Released', value: formatUtcDate(alert.versionReleasedOn) }]
+    ...(alert.release
+      ? [{ label: 'After release', value: releaseLabel(alert.release) }]
       : []),
     ...(alert.markets?.length
       ? [
@@ -97,6 +98,8 @@ export function ratingDropRow(alert: RatingDroppedPayload): ReportRow {
     label: 'Average rating',
     from: average(alert.from),
     to: average(alert.to),
-    note: alert.version ? `${drop} · ${versionLabel(alert.version)}` : drop,
+    note: alert.release
+      ? `${drop} · ${versionLabel(alert.release.version)}`
+      : drop,
   };
 }

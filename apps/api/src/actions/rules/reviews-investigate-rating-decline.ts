@@ -2,12 +2,12 @@ import {
   type FallenMarketRating,
   type RatingDeclineRelease,
   ReviewsInvestigateRatingDeclineEvidence,
-  utcDayOf,
 } from '@asobeast/shared';
 import {
   attributedRelease,
   fallenMarkets,
   type Release,
+  releaseDayOf,
 } from '../../apps/release-attribution';
 import type {
   ActionContext,
@@ -76,8 +76,7 @@ function releaseOf(
     (review) => review.version === release.version,
   );
   return {
-    version: release.version,
-    releasedOn: utcDayOf(release.releasedAt),
+    ...releaseDayOf(release),
     lowShare:
       onVersion.length < RATING_DECLINE_MIN_REVIEWS
         ? null

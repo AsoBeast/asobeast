@@ -1,9 +1,10 @@
-import type { RatingDrop } from './rating-drop';
+import type { MeasuredDrop, RatingDrop } from './rating-drop';
 import {
   attributedRelease,
+  dropRelease,
   fallenMarkets,
   type MarketCapture,
-  releasedOnBeforeDrop,
+  releaseDayOf,
   releasesSince,
   type VersionCapture,
 } from './release-attribution';
@@ -116,9 +117,20 @@ describe('attributedRelease', () => {
   });
 });
 
-describe('releasedOnBeforeDrop', () => {
+describe('releaseDayOf', () => {
+  it('gives the version and the UTC day it shipped', () => {
+    expect(
+      releaseDayOf({
+        version: '3.2',
+        releasedAt: new Date('2026-11-26T23:30:00.000Z'),
+      }),
+    ).toEqual({ version: '3.2', releasedOn: '2026-11-26' });
+  });
+});
+
+describe('dropRelease', () => {
   const REFERENCE_AT = daysAgo(8);
-  const drop: RatingDrop = {
+  const DROP: RatingDrop = {
     from: 4.6,
     to: 4.3,
     fromCount: 1200,
@@ -128,40 +140,55 @@ describe('releasedOnBeforeDrop', () => {
     dropTenths: 3,
     version: '3.2',
   };
+  const measured = (drop: RatingDrop = DROP): MeasuredDrop => ({
+    drop,
+    reference: {
+      capturedAt: REFERENCE_AT,
+      ratingAvg: 4.6,
+      ratingCount: 1200,
+      version: '3.1',
+    },
+  });
+  const releasedOn = (
+    history: Parameters<typeof dropRelease>[0],
+    drop?: RatingDrop,
+  ) => {
+    const release = dropRelease(history, measured(drop));
+    return release ? releaseDayOf(release) : null;
+  };
+  const HOTFIX: RatingDrop = { ...DROP, version: '3.3' };
 
-  it('gives the release day when the drop shows only after the release', () => {
+  it('names the release when the drop shows only after the release', () => {
     const history = [
       capture(0, '3.2', null, 4.3),
       capture(4, '3.2', null, 4.4),
       capture(6, '3.1', null, 4.6),
       capture(8, '3.1', null, 4.6),
     ];
-    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBe(
-      '2026-11-26',
-    );
+    expect(releasedOn(history)?.releasedOn).toBe('2026-11-26');
   });
 
-  it('gives no day when the rating already fell before the release', () => {
+  it('names no release when the rating already fell before the release', () => {
     const history = [
       capture(0, '3.2', null, 4.3),
       capture(4, '3.2', null, 4.4),
       capture(6, '3.1', null, 4.5),
       capture(8, '3.1', null, 4.6),
     ];
-    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBeNull();
+    expect(releasedOn(history)).toBeNull();
   });
 
-  it('gives no day when the rating fell later on the reference day', () => {
+  it('names no release when the rating fell later on the reference day', () => {
     const history = [
       capture(0, '3.2', null, 4.3),
       capture(4, '3.2', null, 4.4),
       capture(7.6, '3.1', null, 4.5),
       capture(8, '3.1', null, 4.6),
     ];
-    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBeNull();
+    expect(releasedOn(history)).toBeNull();
   });
 
-  it('gives the release day when an earlier dip recovered before the release', () => {
+  it('names the release when an earlier dip recovered before the release', () => {
     const history = [
       capture(0, '3.2', null, 4.3),
       capture(4, '3.2', null, 4.4),
@@ -169,9 +196,7 @@ describe('releasedOnBeforeDrop', () => {
       capture(6, '3.1', null, 4.5),
       capture(8, '3.1', null, 4.6),
     ];
-    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBe(
-      '2026-11-26',
-    );
+    expect(releasedOn(history)?.releasedOn).toBe('2026-11-26');
   });
 
   it('ignores a dip captured before the reference', () => {
@@ -182,9 +207,7 @@ describe('releasedOnBeforeDrop', () => {
       capture(8, '3.1', null, 4.6),
       capture(9, '3.1', null, 4.4),
     ];
-    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBe(
-      '2026-11-22',
-    );
+    expect(releasedOn(history)?.releasedOn).toBe('2026-11-22');
   });
 
   it('ignores an earlier dip measured on fewer than 20 ratings', () => {
@@ -194,27 +217,93 @@ describe('releasedOnBeforeDrop', () => {
       capture(6, '3.1', null, 4.0, 19),
       capture(8, '3.1', null, 4.6),
     ];
-    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBe(
-      '2026-11-26',
-    );
+    expect(releasedOn(history)?.releasedOn).toBe('2026-11-26');
   });
 
-  it('gives no day when the store dates the release before the window', () => {
+  it('names no release when the store dates the release before the window', () => {
     const history = [
       capture(0, '3.2', daysAgo(10), 4.3),
       capture(8, '3.1', null, 4.6),
     ];
-    expect(releasedOnBeforeDrop(history, drop, REFERENCE_AT)).toBeNull();
+    expect(releasedOn(history)).toBeNull();
   });
 
-  it('gives no day without a shipped version', () => {
+  it('names no release without a shipped version', () => {
     expect(
-      releasedOnBeforeDrop(
-        [capture(0, '3.1'), capture(8, '3.1')],
-        { ...drop, version: null },
-        REFERENCE_AT,
-      ),
+      releasedOn([capture(0, '3.1'), capture(8, '3.1')], {
+        ...DROP,
+        version: null,
+      }),
     ).toBeNull();
+  });
+
+  it('names the release the drop followed, not a hotfix after it', () => {
+    const history = [
+      capture(0, '3.3', null, 4.3),
+      capture(2, '3.3', null, 4.35),
+      capture(3, '3.2', null, 4.45),
+      capture(6, '3.1', null, 4.6),
+      capture(8, '3.1', null, 4.6),
+    ];
+    expect(releasedOn(history, HOTFIX)).toEqual({
+      version: '3.2',
+      releasedOn: '2026-11-27',
+    });
+  });
+
+  it('names the hotfix when the drop began only after it', () => {
+    const history = [
+      capture(0, '3.3', null, 4.3),
+      capture(2, '3.3', null, 4.5),
+      capture(3, '3.2', null, 4.6),
+      capture(8, '3.1', null, 4.6),
+    ];
+    expect(releasedOn(history, HOTFIX)).toEqual({
+      version: '3.3',
+      releasedOn: '2026-11-28',
+    });
+  });
+
+  it('names nothing when the drop was visible before every release', () => {
+    const history = [
+      capture(0, '3.3', null, 4.3),
+      capture(2, '3.3', null, 4.4),
+      capture(3, '3.2', null, 4.4),
+      capture(5, '3.1', null, 4.45),
+      capture(8, '3.1', null, 4.6),
+    ];
+    expect(releasedOn(history, HOTFIX)).toBeNull();
+  });
+
+  it('names nothing after a rollback to the reference version', () => {
+    const history = [
+      capture(0, '3.1', null, 4.3),
+      capture(3, '3.2', null, 4.6),
+      capture(8, '3.1', null, 4.6),
+    ];
+    expect(releasedOn(history, { ...DROP, version: null })).toBeNull();
+  });
+
+  it('never names the version the reference already showed', () => {
+    const releasedAt = new Date('2026-11-22T01:00:00.000Z');
+    const history = [
+      capture(0, '3.1', releasedAt, 4.3),
+      capture(8, '3.1', releasedAt, 4.6),
+    ];
+    expect(releasedOn(history, { ...DROP, version: '3.1' })).toBeNull();
+  });
+
+  it('keeps a release the store dates earlier on the reference day', () => {
+    const releasedAt = new Date('2026-11-22T01:00:00.000Z');
+    const history = [
+      capture(0, '3.2', releasedAt, 4.3),
+      capture(4, '3.2', releasedAt, 4.4),
+      capture(8, '3.1', null, 4.6),
+    ];
+    expect(releasedOn(history)).toEqual({
+      version: '3.2',
+      releasedOn: '2026-11-22',
+    });
   });
 });
 

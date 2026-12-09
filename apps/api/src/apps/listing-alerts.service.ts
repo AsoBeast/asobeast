@@ -26,7 +26,11 @@ import {
   RATING_DROP_HISTORY_DAYS,
   type RatingDrop,
 } from './rating-drop';
-import { fallenMarkets, releasedOnBeforeDrop } from './release-attribution';
+import {
+  dropRelease,
+  fallenMarkets,
+  releaseDayOf,
+} from './release-attribution';
 
 const DAY_MS = 86_400_000;
 const RATING_DECLINE_RULE: ActionRule = 'reviews.investigate_rating_decline';
@@ -183,12 +187,8 @@ export class ListingAlerts {
     const history = await ratedHistory(tx, app.id, capturedAt);
     const measured = newMeasuredRatingDrop(history);
     if (!measured) return null;
-    const { drop, reference } = measured;
-    const versionReleasedOn = releasedOnBeforeDrop(
-      history,
-      drop,
-      reference.capturedAt,
-    );
+    const { drop } = measured;
+    const release = dropRelease(history, measured);
     const markets = await marketsBehind(tx, app, drop, capturedAt);
     const action = await tx.actionItem.findFirst({
       where: { appId: app.id, rule: RATING_DECLINE_RULE, status: OPEN_ACTION },
@@ -199,7 +199,7 @@ export class ListingAlerts {
         app,
         {
           ...drop,
-          ...(versionReleasedOn ? { versionReleasedOn } : {}),
+          ...(release ? { release: releaseDayOf(release) } : {}),
           ...(markets.length > 0 ? { markets } : {}),
         },
         action?.id ?? null,

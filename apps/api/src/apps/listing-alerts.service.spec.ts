@@ -167,7 +167,7 @@ describe('ListingAlerts.recordRatingDrop', () => {
     await expect(built()).resolves.toEqual(
       expect.objectContaining({
         version: '1.1',
-        versionReleasedOn: '2026-10-30',
+        release: { version: '1.1', releasedOn: '2026-10-30' },
         markets: [{ country: 'de', from: 4.6, to: 4.3, ratingCount: 300 }],
       }),
     );
@@ -185,6 +185,28 @@ describe('ListingAlerts.recordRatingDrop', () => {
         ratingCount: true,
       },
     });
+  });
+
+  it('names the release the drop followed, not the hotfix after it', async () => {
+    const { service, tx, built } = build([
+      snapshot(0, 4.3, '3.0'),
+      snapshot(1, 4.35, '3.0'),
+      snapshot(2, 4.4, '3.0'),
+      snapshot(3, 4.45, '2.0'),
+      snapshot(4, 4.5, '2.0'),
+      snapshot(6, 4.6, '2.0'),
+      snapshot(7, 4.6),
+      snapshot(8, 4.6),
+    ]);
+
+    await service.recordRatingDrop(tx, APP, CAPTURED);
+
+    await expect(built()).resolves.toEqual(
+      expect.objectContaining({
+        version: '3.0',
+        release: { version: '2.0', releasedOn: '2026-10-28' },
+      }),
+    );
   });
 
   it('compares the markets only from the day the drop starts', async () => {
@@ -220,13 +242,13 @@ describe('ListingAlerts.recordRatingDrop', () => {
     expect(findMany).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves out the release day and the markets when neither applies', async () => {
+  it('leaves out the release and the markets when neither applies', async () => {
     const { service, tx, built } = build([snapshot(0, 4.3), snapshot(8, 4.5)]);
 
     await service.recordRatingDrop(tx, APP, CAPTURED);
 
     const payload = await built();
-    expect(payload).not.toHaveProperty('versionReleasedOn');
+    expect(payload).not.toHaveProperty('release');
     expect(payload).not.toHaveProperty('markets');
   });
 
