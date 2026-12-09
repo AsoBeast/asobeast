@@ -161,41 +161,24 @@ export class RankingsService {
   }
 
   private async recordPositions(input: RecordInput): Promise<void> {
-    const { keyword, date, depth, resultCount, primaryNames } = input;
-    const captures = await this.prisma.withTransaction((tx) =>
-      this.writePositions(tx, input),
-    );
-    for (const [appId, { position, changed }] of captures) {
-      if (primaryNames.has(appId) && changed) {
-        await this.rankingAlerts.dispatchRankAlert(
-          { id: appId, name: primaryNames.get(appId) ?? null },
-          keyword,
-          date,
-          { position, depth, resultCount },
-        );
-      }
-    }
-    await this.dispatchMilestones(input, captures);
-  }
-
-  private async writePositions(
-    tx: Prisma.TransactionClient,
-    input: RecordInput,
-  ): Promise<Map<string, RankCapture>> {
-    const { owned, keyword, date, positionByStoreAppId, depth, resultCount } =
-      input;
+    const {
+      owned,
+      keyword,
+      date,
+      positionByStoreAppId,
+      depth,
+      resultCount,
+      primaryNames,
+    } = input;
     const captures = new Map<string, RankCapture>();
     for (const [appId, { storeAppId, workspaceId }] of owned) {
       const position = positionByStoreAppId.get(storeAppId) ?? null;
-      const where = {
-        appId_keywordId_date: { appId, keywordId: keyword.id, date },
-      };
-      const existing = await tx.keywordRanking.findUnique({
-        where,
+      const existing = await this.prisma.keywordRanking.findUnique({
+        where: { appId_keywordId_date: { appId, keywordId: keyword.id, date } },
         select: { position: true },
       });
-      await tx.keywordRanking.upsert({
-        where,
+      await this.prisma.keywordRanking.upsert({
+        where: { appId_keywordId_date: { appId, keywordId: keyword.id, date } },
         create: {
           appId,
           workspaceId,
@@ -207,12 +190,19 @@ export class RankingsService {
         },
         update: { position, depth, resultCount },
       });
-      captures.set(appId, {
-        position,
-        changed: existing === null || existing.position !== position,
-      });
+
+      const changed = existing === null || existing.position !== position;
+      captures.set(appId, { position, changed });
+      if (primaryNames.has(appId) && changed) {
+        await this.rankingAlerts.dispatchRankAlert(
+          { id: appId, name: primaryNames.get(appId) ?? null },
+          keyword,
+          date,
+          { position, depth, resultCount },
+        );
+      }
     }
-    return captures;
+    await this.dispatchMilestones(input, captures);
   }
 
   private async dispatchMilestones(
