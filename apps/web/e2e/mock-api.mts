@@ -27,6 +27,7 @@ import {
 import {
   METADATA_AUDIT_COOKIE,
   metadataAuditVariant,
+  SUBTITLE_UNREAD_VARIANT,
 } from "./metadata-fixtures.mts";
 import {
   HISTOGRAM_FAILING_COOKIE,
@@ -5048,6 +5049,10 @@ const routes: Route[] = [
                   action.scope.appId === id &&
                   (action.status === "OPEN" || action.status === "SNOOZED"),
               ),
+              subtitleUnread:
+                store === "APP_STORE" &&
+                cookieValue(req, METADATA_AUDIT_COOKIE) ===
+                  SUBTITLE_UNREAD_VARIANT,
             },
           ),
         );

@@ -1,28 +1,40 @@
 "use client";
 
 import { useId } from "react";
-import { Check, Minus } from "lucide-react";
+import { Check, CircleDashed, Minus, type LucideIcon } from "lucide-react";
 import type { CoveragePreviewTarget } from "@asobeast/shared";
 import { LIST_HEAD } from "@/components/layout/panel-classes";
 import { slotLabel } from "@/lib/listing-targets";
 import { cn } from "@/lib/utils";
+import {
+  targetVerdict,
+  type TargetState,
+  type TargetVerdict,
+} from "./verdict-words";
 
-const changeLine = (target: CoveragePreviewTarget): string | null => {
-  if (target.live.covered === target.draft.covered) return null;
-  return target.live.covered ? "Was covered" : "Newly covered";
+const VERDICT_MARKS: Record<TargetState, LucideIcon> = {
+  covered: Check,
+  unknown: CircleDashed,
+  missing: Minus,
 };
 
-function Verdict({ covered }: { covered: boolean }) {
-  const Mark = covered ? Check : Minus;
+const VERDICT_TONES: Record<TargetState, string> = {
+  covered: "text-signal-up",
+  unknown: "text-muted-foreground",
+  missing: "text-signal-down",
+};
+
+function Verdict({ state, word }: Pick<TargetVerdict, "state" | "word">) {
+  const Mark = VERDICT_MARKS[state];
   return (
     <span
       className={cn(
         "inline-flex shrink-0 items-center gap-1 text-caption font-medium",
-        covered ? "text-signal-up" : "text-signal-down",
+        VERDICT_TONES[state],
       )}
     >
       <Mark aria-hidden className="size-3.5" />
-      <span>{covered ? "Covered" : "Not covered"}</span>
+      <span>{word}</span>
     </span>
   );
 }
@@ -41,7 +53,7 @@ export function DraftTargetList({
       </h3>
       <ul aria-labelledby={headingId} className="flex list-none flex-col p-0">
         {targets.map((target) => {
-          const change = changeLine(target);
+          const { state, word, change } = targetVerdict(target);
           return (
             <li
               key={target.position}
@@ -61,7 +73,7 @@ export function DraftTargetList({
                 </span>
               </span>
               <span className="ml-auto flex flex-col items-end">
-                <Verdict covered={target.draft.covered} />
+                <Verdict state={state} word={word} />
                 {change ? (
                   <span className="text-caption text-faint-foreground">
                     {change}

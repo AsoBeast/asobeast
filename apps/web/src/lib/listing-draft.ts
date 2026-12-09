@@ -300,21 +300,28 @@ export function fieldCount(
   };
 }
 
+export type PreviewGroup = CoveragePreviewChange | "unknown";
+
 export interface PreviewGroups {
-  groups: Record<CoveragePreviewChange, CoveragePreviewKeyword[]>;
+  groups: Record<PreviewGroup, CoveragePreviewKeyword[]>;
   showCountry: boolean;
 }
 
 export function previewGroups(
   result: Pick<CoveragePreviewResult, "keywords" | "markets">,
 ): PreviewGroups {
+  const judged = (keyword: CoveragePreviewKeyword) =>
+    keyword.draft.unknown !== true;
   const of = (change: CoveragePreviewChange) =>
-    result.keywords.filter((keyword) => keyword.change === change);
+    result.keywords.filter(
+      (keyword) => keyword.change === change && judged(keyword),
+    );
   return {
     groups: {
       lost: of("lost"),
       gained: of("gained"),
       missing: of("missing"),
+      unknown: result.keywords.filter((keyword) => !judged(keyword)),
       kept: of("kept"),
     },
     showCountry: result.markets.length > 1,

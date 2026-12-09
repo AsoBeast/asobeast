@@ -78,18 +78,38 @@ function liveTexts(audit: MetadataAuditResult): Texts {
   };
 }
 
-function verdict(store: Store, texts: Texts, keyword: string): CoverageVerdict {
+interface JudgedTexts {
+  texts: Texts;
+  subtitleUnread: boolean;
+}
+
+function verdict(
+  store: Store,
+  { texts, subtitleUnread }: JudgedTexts,
+  keyword: string,
+): CoverageVerdict {
   const run = tokenize(keyword);
-  const fields = JUDGED[store].map((field) => ({
-    field,
-    covered: phrasesOf(field, texts[field]).some((words) =>
+  const fields = JUDGED[store].map((field) => {
+    const covered = phrasesOf(field, texts[field]).some((words) =>
       holdsRun(words, run),
-    ),
-  }));
+    );
+    return !covered && subtitleUnread && field === "subtitle"
+      ? { field, covered, unread: true }
+      : { field, covered };
+  });
   const held = fields.some((field) => field.covered);
   const wordsSplit = store === "APP_STORE" && !held && splitAcross(texts, run);
-  return { fields, covered: held || wordsSplit, wordsSplit };
+  const covered = held || wordsSplit;
+  const unread = fields.some((field) => field.unread === true);
+  return {
+    fields,
+    covered,
+    wordsSplit,
+    ...(!covered && unread ? { unknown: true } : {}),
+  };
 }
+
+const known = (texts: Texts): JudgedTexts => ({ texts, subtitleUnread: false });
 
 function changeOf(
   live: CoverageVerdict,
@@ -204,8 +224,8 @@ function draftActions(
   const resolvedKeywords = judged.flatMap((action): DraftPreviewedAction[] => {
     const keyword = action.scope.keywordText;
     if (action.rule !== "keyword.add_uncovered" || !keyword) return [];
-    const before = verdict(store, texts.live, keyword);
-    const after = verdict(store, texts.draft, keyword);
+    const before = verdict(store, known(texts.live), keyword);
+    const after = verdict(store, known(texts.draft), keyword);
     if (before.covered || !after.covered) return [];
     return [
       {
@@ -232,24 +252,36 @@ export function mockCoveragePreview(
     previewMarkets = null,
     targetSlots = [],
     openActions = [],
+    subtitleUnread = false,
   }: {
     previewMarkets?: PreviewMarkets;
     targetSlots?: readonly string[];
     openActions?: readonly ActionItem[];
+    subtitleUnread?: boolean;
   } = {},
 ): CoveragePreviewResult {
   const store = audit.store;
-  const live = liveTexts(audit);
+  const live = {
+    ...liveTexts(audit),
+    ...(subtitleUnread ? { subtitle: "" } : {}),
+  };
   const draft: Texts = { ...live };
   for (const field of LINTED[store]) {
     draft[field] = request[field] ?? live[field];
   }
+  const judged = {
+    live: { texts: live, subtitleUnread },
+    draft: {
+      texts: draft,
+      subtitleUnread: subtitleUnread && (request.subtitle ?? "").trim() === "",
+    },
+  };
   const markets = judgedMarkets(audit, home, previewMarkets);
   const keywords = audit.coverage
     .filter((row) => markets.includes(row.country ?? home))
     .map((row) => {
-      const before = verdict(store, live, row.text);
-      const after = verdict(store, draft, row.text);
+      const before = verdict(store, judged.live, row.text);
+      const after = verdict(store, judged.draft, row.text);
       return {
         keywordId: row.keywordId,
         text: row.text,
@@ -287,7 +319,7 @@ export function mockCoveragePreview(
     wastedWords: repeatedWords(store, draft),
     counts,
     ...(targetSlots.length > 0 && markets.length > 0
-      ? { targets: previewTargets(store, live, draft, targetSlots) }
+      ? { targets: previewTargets(store, judged, targetSlots) }
       : {}),
     actions: draftActions(
       store,
@@ -300,8 +332,7 @@ export function mockCoveragePreview(
 
 function previewTargets(
   store: Store,
-  live: Texts,
-  draft: Texts,
+  { live, draft }: { live: JudgedTexts; draft: JudgedTexts },
   slots: readonly string[],
 ): CoveragePreviewTarget[] {
   return slots.flatMap((text, index) =>

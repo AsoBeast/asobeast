@@ -1,6 +1,10 @@
 import type { Page, Request } from "@playwright/test";
 import { APP_TARGETS_ID } from "./fixtures.mts";
 import { holdRequest } from "./held-request.mts";
+import {
+  METADATA_AUDIT_COOKIE,
+  SUBTITLE_UNREAD_VARIANT,
+} from "./metadata-fixtures.mts";
 import { hydrated } from "./hydrated.mts";
 import {
   TARGETS_FULL_COOKIE,
@@ -411,6 +415,40 @@ test("says the draft covers the title target", async ({ page }) => {
   await expect(targetRows(page).nth(1)).toContainText("Subtitle");
   await expect(targetRows(page).nth(1)).toContainText("Not covered");
   await expect(targetRows(page).nth(1)).toContainText("Was covered");
+});
+
+test("never calls a target an unread subtitle could hold not covered", async ({
+  page,
+}) => {
+  await page.context().addCookies([
+    {
+      name: METADATA_AUDIT_COOKIE,
+      value: SUBTITLE_UNREAD_VARIANT,
+      domain: "localhost",
+      path: "/",
+    },
+  ]);
+  await seed(page, ["focus timer", "pomodoro"]);
+  await page.goto(DRAFT);
+  const draft = page.getByRole("region", { name: "Draft listing" });
+
+  await (
+    await hydrated(draft.getByRole("textbox", { name: "Title", exact: true }))
+  ).fill("Habit Tracker");
+
+  await expect(targetRows(page).nth(0)).toContainText("Subtitle not read");
+  await expect(targetRows(page).nth(0)).toContainText("Was covered");
+  await expect(targetRows(page).nth(1)).toContainText("Subtitle not read");
+  await expect(
+    coverage(page).getByRole("list", { name: "Targets" }),
+  ).not.toContainText("Not covered");
+
+  await draft
+    .getByRole("textbox", { name: "Subtitle", exact: true })
+    .fill("Pomodoro sessions");
+
+  await expect(targetRows(page).nth(1)).toContainText("Covered");
+  await expect(targetRows(page).nth(1)).not.toContainText("Newly covered");
 });
 
 test("updates after saving targets", async ({ page }) => {
