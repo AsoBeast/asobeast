@@ -20,7 +20,7 @@ import {
 import { leadOf, PAIR_MAX_GAP_DAYS } from './peer-presence';
 import { selectPeers } from './peer-selection';
 
-interface Window {
+interface PeerWindow {
   country: string;
   from: Date;
   to: Date;
@@ -28,7 +28,7 @@ interface Window {
 }
 
 interface Context {
-  window: Window;
+  window: PeerWindow;
   listings: ReadonlyMap<string, PeerListing>;
   competitors: ReadonlyMap<string, TrackedCompetitor>;
   searchChanges: string[];
@@ -159,7 +159,7 @@ export class PeerComparisonService {
     });
   }
 
-  private windowOf(query: PeerComparisonQueryDto, home: string): Window {
+  private windowOf(query: PeerComparisonQueryDto, home: string): PeerWindow {
     const to = query.to ? startOfUtcDay(new Date(query.to)) : utcToday();
     const from = query.from
       ? startOfUtcDay(new Date(query.from))
