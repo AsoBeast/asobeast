@@ -14,7 +14,7 @@ export interface ListingAlertApp {
 }
 
 export type AttributedRatingDrop = RatingDrop &
-  Pick<RatingDroppedPayload, 'versionReleasedOn' | 'markets'>;
+  Pick<RatingDroppedPayload, 'release' | 'markets'>;
 
 export function ratingDroppedPayload(
   app: ListingAlertApp,

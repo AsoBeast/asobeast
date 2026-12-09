@@ -1,3 +1,5 @@
+import { newMeasuredRatingDrop } from '../../apps/rating-drop';
+import { dropRelease, releasesSince } from '../../apps/release-attribution';
 import type { ActionContextApp, ActionReview } from '../action-context';
 import { scoreImpact } from '../action-impact';
 import {
@@ -267,6 +269,51 @@ describe('reviews.investigate_rating_decline', () => {
       ]);
       expect(detection.evidence).not.toHaveProperty('markets');
       expect(detection.evidence).toHaveProperty('release');
+    });
+
+    it('names the release the rating drop alert names for the same history', () => {
+      const homeSnapshot = (
+        days: number,
+        version: string,
+        ratingAvg: number,
+      ) => ({
+        capturedAt: daysBefore(days),
+        version,
+        ratingAvg,
+        ratingCount: 1200,
+        storeUpdatedAt: null,
+      });
+      const history = [
+        homeSnapshot(0, '3.0', 4.3),
+        homeSnapshot(1, '3.0', 4.35),
+        homeSnapshot(2, '3.0', 4.4),
+        homeSnapshot(3, '2.0', 4.45),
+        homeSnapshot(4, '2.0', 4.5),
+        homeSnapshot(6, '2.0', 4.6),
+        homeSnapshot(7, '1.0', 4.6),
+        homeSnapshot(8, '1.0', 4.6),
+      ];
+      const measured = newMeasuredRatingDrop(history);
+      expect(measured).not.toBeNull();
+      const alerted = measured ? dropRelease(history, measured) : null;
+      expect(alerted).not.toBeNull();
+
+      const [detection] = detect([
+        contextApp({
+          reviews: [
+            ...reviews([5, 5, 5, 5, 5], 8),
+            ...reviews([2, 1, 2, 1, 2], 3),
+            ...reviews(BASELINE, 20),
+          ],
+          latestVersion: '3.0',
+          releases: releasesSince(history, new Date(0)),
+        }),
+      ]);
+
+      expect(alerted?.version).toBe('2.0');
+      expect(detection.evidence).toMatchObject({
+        release: { version: '2.0' },
+      });
     });
 
     it('keeps the fingerprint whatever the release and markets say', () => {

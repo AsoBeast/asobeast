@@ -26,7 +26,7 @@ export interface RatingDroppedPayload {
   toDate: string;
   dropTenths: number;
   version: string | null;
-  versionReleasedOn?: string;
+  release?: ReleaseDay;
   markets?: FallenMarketRating[];
   actionId: string | null;
 }

@@ -4,9 +4,9 @@ import {
   utcDayOf,
 } from '@asobeast/shared';
 import {
+  type MeasuredDrop,
   rated,
   type RatedSnapshot,
-  type RatingDrop,
   type RatingReading,
   wholeTenths,
 } from './rating-drop';
@@ -84,26 +84,37 @@ export function attributedRelease(
   return releases.find((release) => !visibleBefore(release.releasedAt)) ?? null;
 }
 
-export function releasedOnBeforeDrop(
-  history: readonly (RatedSnapshot & VersionCapture)[],
-  drop: RatingDrop,
+function fellBefore(
+  history: readonly RatedSnapshot[],
+  from: number,
   referenceAt: Date,
-): string | null {
-  if (drop.version === null) return null;
-  const release = releasesSince(history, new Date(0)).find(
-    (candidate) => candidate.version === drop.version,
+): (releasedAt: Date) => boolean {
+  const readings = oldestFirst(history.filter(rated)).filter(
+    (snapshot) => snapshot.capturedAt > referenceAt,
   );
-  if (!release || utcDayOf(release.releasedAt) < drop.fromDate) return null;
-  const shippedOn = oldestFirst(history.filter(rated))
-    .filter(
-      (snapshot) =>
-        snapshot.capturedAt > referenceAt &&
-        snapshot.capturedAt < release.releasedAt,
-    )
-    .at(-1);
-  const visibleBefore =
-    shippedOn !== undefined && wholeTenths(drop.from, shippedOn.ratingAvg) >= 1;
-  return visibleBefore ? null : utcDayOf(release.releasedAt);
+  return (releasedAt) => {
+    const lastBefore = readings
+      .filter((snapshot) => snapshot.capturedAt < releasedAt)
+      .at(-1);
+    return (
+      lastBefore !== undefined && wholeTenths(from, lastBefore.ratingAvg) >= 1
+    );
+  };
+}
+
+export function dropRelease(
+  history: readonly (RatedSnapshot & VersionCapture)[],
+  { drop, reference }: MeasuredDrop,
+): Release | null {
+  if (drop.version === null) return null;
+  const since = new Date(`${drop.fromDate}T00:00:00.000Z`);
+  const releases = releasesSince(history, since).filter(
+    (release) => release.version !== reference.version,
+  );
+  return attributedRelease(
+    releases,
+    fellBefore(history, drop.from, reference.capturedAt),
+  );
 }
 
 function fallenMarket(
