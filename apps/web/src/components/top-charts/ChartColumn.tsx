@@ -19,6 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useFocusGroupClaim } from "@/lib/focus-handoff";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
 import { CaptureTodayButton } from "./CaptureTodayButton";
 import {
@@ -85,6 +86,7 @@ export function ChartColumn({
   search: Pick<ChartSearch, "compare" | "date">;
 }) {
   const headingId = useId();
+  const zone = useViewerZone();
   const context = useMemo(
     () => rowContextOf({ chart: page.chart, apps: page.apps }, apps),
     [page.chart, page.apps, apps],
@@ -139,7 +141,7 @@ export function ChartColumn({
         )}
       </CardContent>
       <CardFooter className="flex-wrap justify-between gap-x-4 gap-y-2">
-        {page.capture ? <span>{capturedLine(page.capture)}</span> : null}
+        {page.capture ? <span>{capturedLine(page.capture, zone)}</span> : null}
         <div
           ref={actions}
           className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2"

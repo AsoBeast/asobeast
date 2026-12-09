@@ -6,6 +6,7 @@ import { UtilizationMeter } from "@/components/capacity/UtilizationMeter";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { formatNumber, storeLabel } from "@/lib/format";
 import { budgetOptions } from "@/lib/queries";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import {
   utilizationLevel,
   utilizationPercent,
@@ -25,7 +26,12 @@ const WARNING_COPY =
 export function BudgetCard() {
   const { data: budget } = useSuspenseQuery(budgetOptions);
   const level = utilizationLevel(budget.utilization);
-  const completion = budgetCompletionSentence(budget.completion, budget.total);
+  const zone = useViewerZone();
+  const completion = budgetCompletionSentence(
+    budget.completion,
+    budget.total,
+    zone,
+  );
   const notes = [
     marketListingsNote(budget.marketListings),
     localizationsNote(budget.localizations),

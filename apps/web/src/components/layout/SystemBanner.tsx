@@ -7,6 +7,7 @@ import {
   storeHealthOptions,
   workspaceDeletionOptions,
 } from "@/lib/queries";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { NOTICE_LINK, NoticeLine } from "./notice-line";
 import { systemNotice } from "./system-notice";
 
@@ -14,7 +15,8 @@ export function SystemBanner() {
   const { data: stores } = useQuery(storeHealthOptions);
   const { data: run } = useQuery(runStatusOptions);
   const { data: deletion } = useQuery(workspaceDeletionOptions);
-  const notice = systemNotice({ stores, run, deletion });
+  const zone = useViewerZone();
+  const notice = systemNotice({ stores, run, deletion, zone });
 
   if (!notice) {
     return null;

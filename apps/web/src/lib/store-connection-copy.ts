@@ -6,7 +6,7 @@ import {
   type StoreConnectionItem,
   type StoreReportState,
 } from "@asobeast/shared";
-import { formatDate, formatUtcDateTime } from "./format";
+import { formatDate, formatMoment } from "./format";
 
 export const STORE_CONNECTIONS_SECTION_ID = "store-connections";
 export const STORE_CONNECTIONS_PATH = `${INTEGRATIONS_PATH}#${STORE_CONNECTIONS_SECTION_ID}`;
@@ -129,7 +129,10 @@ export const STORE_CONSOLES: Record<Store, StoreConsoleCopy> = {
   },
 };
 
-export function connectionStatusLine(item: StoreConnectionItem): StatusLine {
+export function connectionStatusLine(
+  item: StoreConnectionItem,
+  zone: string,
+): StatusLine {
   const copy = STORE_CONSOLES[item.store];
   if (item.status === "rejected") {
     return { tone: "warning", text: item.lastError ?? copy.refused };
@@ -140,7 +143,7 @@ export function connectionStatusLine(item: StoreConnectionItem): StatusLine {
   }
   return {
     tone: "muted",
-    text: `Last synced ${formatUtcDateTime(item.lastSyncedAt)}`,
+    text: `Last synced ${formatMoment(item.lastSyncedAt, zone)}`,
   };
 }
 

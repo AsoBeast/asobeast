@@ -11,6 +11,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { appRunStatusOptions, invalidateRunResults } from "@/lib/queries";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import {
   pillLabel,
   pillText,
@@ -38,6 +39,7 @@ export function RunProgress({ appId }: { appId: string }) {
   const headingId = useId();
   const queryClient = useQueryClient();
   const { data } = useQuery(appRunStatusOptions(appId));
+  const zone = useViewerZone();
   const previous = useRef(data);
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export function RunProgress({ appId }: { appId: string }) {
               The daily run
             </h3>
             <p className="text-caption text-muted-foreground">
-              {startedSentence(data)}
+              {startedSentence(data, zone)}
             </p>
           </div>
           <ul className="flex flex-col gap-3">

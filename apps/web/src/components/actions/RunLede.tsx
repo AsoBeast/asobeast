@@ -3,7 +3,8 @@
 import { Fragment } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { actionActivityScope } from "@/lib/action-filters";
-import { formatUtcDateTime, formatNumber, pluralize } from "@/lib/format";
+import { formatMoment, formatNumber, pluralize } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { actionActivityOptions, actionSummaryFor } from "@/lib/queries";
 import { NOT_GENERATED_LEDE, QUIET_RUN_LEDE, runChanges } from "./run-lede";
 
@@ -41,6 +42,7 @@ export function RunLede({ appId }: { appId?: string }) {
 }
 
 export function RunFacts({ appId }: { appId?: string }) {
+  const zone = useViewerZone();
   const { data: summary } = useSuspenseQuery(actionSummaryFor(appId));
   const withheld =
     appId === undefined && summary.generatedAt !== null
@@ -53,7 +55,7 @@ export function RunFacts({ appId }: { appId?: string }) {
         <span>
           <span>Generated </span>
           <time dateTime={summary.generatedAt}>
-            {formatUtcDateTime(summary.generatedAt)}
+            {formatMoment(summary.generatedAt, zone)}
           </time>
         </span>
       ) : (

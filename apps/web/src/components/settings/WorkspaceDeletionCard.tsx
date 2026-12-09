@@ -36,7 +36,8 @@ import {
   apiErrorMessage,
 } from "@/lib/api";
 import { armFocusHandoff, useFocusClaim } from "@/lib/focus-handoff";
-import { formatUtcDateTime, pluralize } from "@/lib/format";
+import { formatMoment, pluralize } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import {
   invalidateWorkspaceDeletion,
   workspaceDeletionOptions,
@@ -171,15 +172,16 @@ function CancelDeletionButton() {
 }
 
 function ScheduledStatus({ deletion }: { deletion: WorkspaceDeletionStatus }) {
+  const zone = useViewerZone();
   return (
     <p className="text-body">
       {deletion.requestedBy ?? "The owner"} scheduled this workspace for
       deletion
       {deletion.requestedAt
-        ? ` on ${formatUtcDateTime(deletion.requestedAt)}`
+        ? ` on ${formatMoment(deletion.requestedAt, zone)}`
         : ""}
       . It is erased on or after{" "}
-      {deletion.dueAt ? formatUtcDateTime(deletion.dueAt) : "the due date"}.
+      {deletion.dueAt ? formatMoment(deletion.dueAt, zone) : "the due date"}.
     </p>
   );
 }

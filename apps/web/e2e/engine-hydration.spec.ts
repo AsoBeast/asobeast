@@ -1,8 +1,13 @@
-import { expectHydratesCleanly, settled } from "./page-errors.mts";
-import type { Page } from "@playwright/test";
+import {
+  collectPageErrors,
+  expectHydratesCleanly,
+  settled,
+} from "./page-errors.mts";
+import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
 import { SIGNED_IN_ROUTES, TRIAL_ROUTES, seedCookies } from "./routes.mts";
 import { APP_EUR_ID, APP_HUF_ID, APP_JPY_ID } from "./fixtures.mts";
+import { VIEWER_ZONE_COOKIE } from "../src/lib/viewer-zone";
 
 const AFFECTED_ROUTES = [
   ["settings", "/settings"],
@@ -115,6 +120,11 @@ test.describe("on a phone in Japan", () => {
     timezoneId: "Asia/Tokyo",
   });
 
+  const TOKYO = "Asia%2FTokyo";
+  const zoneCookie = async (context: BrowserContext) =>
+    (await context.cookies()).find(({ name }) => name === VIEWER_ZONE_COOKIE)
+      ?.value;
+
   for (const [name, path] of AFFECTED_ROUTES) {
     test(`${name} hydrates without an uncaught error`, async ({ page }) => {
       const errors = await settled(page, path);
@@ -124,6 +134,52 @@ test.describe("on a phone in Japan", () => {
       );
     });
   }
+
+  for (const [name, path] of AFFECTED_ROUTES) {
+    test(`${name} hydrates without an uncaught error with its zone already known`, async ({
+      page,
+      context,
+    }) => {
+      await seedCookies(context, { [VIEWER_ZONE_COOKIE]: TOKYO });
+      const errors = await settled(page, path);
+
+      expect(errors, `${name} (${path}) threw: ${errors.join(", ")}`).toEqual(
+        [],
+      );
+    });
+  }
+
+  test("the settings budget sentence is Tokyo's in the server HTML", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: TOKYO });
+    const errors = collectPageErrors(page);
+
+    const html = (await (await page.goto("/settings"))?.text()) ?? "";
+    await page.waitForLoadState("networkidle");
+
+    expect(html).toContain("The next run starts Jul 31, 2026, 12:00 PM UTC+9");
+    expect(errors).toEqual([]);
+  });
+
+  test("a Warsaw cookie in a Tokyo browser hydrates and is rewritten", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: "Europe%2FWarsaw" });
+    const errors = collectPageErrors(page);
+
+    const html = (await (await page.goto("/settings"))?.text()) ?? "";
+
+    expect(html).toContain("Jul 31, 2026, 5:00 AM UTC+2");
+    await expect(
+      page.getByText("The next run starts Jul 31, 2026, 12:00 PM UTC+9"),
+    ).toBeVisible();
+    await expect.poll(() => zoneCookie(context)).toBe(TOKYO);
+    await page.waitForLoadState("networkidle");
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe("the opportunity map in this engine", () => {

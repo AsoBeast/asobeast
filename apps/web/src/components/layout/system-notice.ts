@@ -3,7 +3,7 @@ import type {
   WorkspaceDeletionStatus,
   WorkspaceRunStatus,
 } from "@asobeast/shared";
-import { formatUtcDateTime, storeLabel } from "@/lib/format";
+import { formatMoment, storeLabel } from "@/lib/format";
 import { runDelayNotice } from "./run-delay-notice";
 
 export const WORKSPACE_DELETION_HREF = "/settings#workspace";
@@ -25,9 +25,10 @@ export function systemNotice(input: {
   stores: StoreHealthReport | undefined;
   run: WorkspaceRunStatus | undefined;
   deletion?: WorkspaceDeletionStatus;
+  zone: string;
 }): SystemNotice | null {
   if (input.deletion?.scheduled && input.deletion.dueAt) {
-    return deletionNotice(input.deletion.dueAt);
+    return deletionNotice(input.deletion.dueAt, input.zone);
   }
 
   const broken = (input.stores?.stores ?? []).filter(
@@ -49,11 +50,11 @@ export function systemNotice(input: {
     : null;
 }
 
-function deletionNotice(dueAt: string): SystemNotice {
+function deletionNotice(dueAt: string, zone: string): SystemNotice {
   return {
     variant: "destructive",
     title: "This workspace is scheduled for deletion",
-    detail: `Every app, keyword and history in it is erased on or after ${formatUtcDateTime(dueAt)}. The owner can cancel it until then.`,
+    detail: `Every app, keyword and history in it is erased on or after ${formatMoment(dueAt, zone)}. The owner can cancel it until then.`,
     href: WORKSPACE_DELETION_HREF,
     linkLabel: "Cancel deletion",
   };

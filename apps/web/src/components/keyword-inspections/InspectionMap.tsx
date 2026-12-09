@@ -41,10 +41,11 @@ import { ChartContainer } from "@/components/ui/chart";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   formatCountry,
-  formatUtcDateTime,
+  formatMoment,
   formatNumber,
   storeLabel,
 } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import {
   DotContext,
@@ -95,6 +96,7 @@ function EmptyMap({ storefront }: { storefront: Storefront }) {
 function mapFooter(
   points: readonly InspectionPoint[],
   storefront: Storefront,
+  zone: string,
 ): string {
   const place = storefrontName(storefront.store, storefront.country);
   const latest = points.reduce<string | null>(
@@ -107,7 +109,7 @@ function mapFooter(
   );
   return latest === null
     ? `${place} · nothing inspected yet`
-    : `${place} · latest ${formatUtcDateTime(latest)}`;
+    : `${place} · latest ${formatMoment(latest, zone)}`;
 }
 
 const isNavigationKey = (key: string): boolean =>
@@ -181,6 +183,7 @@ export function InspectionMap({
   onSelect: (point: InspectionPoint) => void;
   hops?: ReactNode;
 }) {
+  const zone = useViewerZone();
   const { thresholds } = useZoneThresholds();
   const [freshSince] = useState(() => Date.now());
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -293,7 +296,7 @@ export function InspectionMap({
       </CardContent>
       {hops}
       <CardFooter className="flex-wrap justify-between gap-x-4 gap-y-1">
-        <span>{mapFooter(points, storefront)}</span>
+        <span>{mapFooter(points, storefront, zone)}</span>
         {hops ? <span>A suggestion inspects in one click</span> : null}
       </CardFooter>
     </Card>

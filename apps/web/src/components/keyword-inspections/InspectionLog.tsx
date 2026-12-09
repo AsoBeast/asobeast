@@ -18,12 +18,13 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   formatCountry,
-  formatUtcDateTime,
+  formatMoment,
   formatDayMonth,
   formatNumber,
   pluralize,
   storeLabel,
 } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { ZONE_LABELS, zoneOf, type ZoneThresholds } from "@/lib/keyword-zones";
 import { cn } from "@/lib/utils";
 import { DeleteInspectionButton } from "./DeleteInspectionButton";
@@ -74,6 +75,7 @@ function LogRow({
   onSelect: (id: string) => void;
   onDeleted: (id: string) => void;
 }) {
+  const zone = useViewerZone();
   const done = item.status === "DONE";
   const storefront = storefrontCode(item.store, item.country);
   const day = formatDayMonth(item.completedAt ?? item.requestedAt);
@@ -126,7 +128,7 @@ function LogRow({
       <DeleteInspectionButton
         id={item.id}
         keyword={item.keyword}
-        subject={`${item.keyword} in ${storeLabel(item.store)} ${formatCountry(item.country)} from ${formatUtcDateTime(item.requestedAt)}`}
+        subject={`${item.keyword} in ${storeLabel(item.store)} ${formatCountry(item.country)} from ${formatMoment(item.requestedAt, zone)}`}
         onDeleted={onDeleted}
       />
     </li>

@@ -3,7 +3,8 @@
 import { ACTION_RULES } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatUtcDateTime } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { GenerateNowButton } from "./GenerateNowButton";
 import { NumberedSteps } from "./NumberedSteps";
 
@@ -22,6 +23,7 @@ export function ActionEmptyState({
   filtered: boolean;
   onClearFilters: () => void;
 }) {
+  const zone = useViewerZone();
   if (generatedAt === null) {
     return (
       <EmptyState
@@ -57,7 +59,7 @@ export function ActionEmptyState({
     <EmptyState
       className="py-8"
       title="Nothing to do right now"
-      body={`Last generated ${formatUtcDateTime(generatedAt)}.`}
+      body={`Last generated ${formatMoment(generatedAt, zone)}.`}
       action={<GenerateNowButton generatedAt={generatedAt} />}
     />
   );

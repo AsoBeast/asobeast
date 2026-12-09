@@ -15,7 +15,8 @@ import {
   readingStorefrontNames,
   type KeywordFieldDraft,
 } from "@/lib/app-localizations";
-import { formatUtcDateTime, formatList } from "@/lib/format";
+import { formatMoment, formatList } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { seededFieldDraft } from "@/lib/keyword-field-addition";
 import { localizationName } from "@/lib/localizations";
 import { STORE_CONNECTIONS_PATH } from "@/lib/store-connection-copy";
@@ -63,12 +64,13 @@ export function StoreFieldNotice({
 }: {
   sync: AppLocalizationStoreSync | null;
 }) {
+  const zone = useViewerZone();
   return (
     <>
       <p className="text-caption text-muted-foreground">
         Imported from App Store Connect
         {sync?.at ? (
-          <> · last read {formatUtcDateTime(sync.at)}</>
+          <> · last read {formatMoment(sync.at, zone)}</>
         ) : (
           " · waiting for its first read"
         )}

@@ -10,6 +10,7 @@ describe("budgetCompletionSentence", () => {
         hours: 0.02,
       },
       120,
+      "UTC",
     );
 
     expect(sentence).toBe(
@@ -27,6 +28,7 @@ describe("budgetCompletionSentence", () => {
           hours: 12,
         },
         10_800,
+        "UTC",
       ),
     ).toBe(
       "The next run starts Oct 4, 2026, 3:00 AM UTC and is expected to finish around Oct 4, 2026, 3:00 PM UTC, after about 12 hours of collection.",
@@ -42,6 +44,7 @@ describe("budgetCompletionSentence", () => {
           hours: 6,
         },
         5_400,
+        "UTC",
       ),
     ).toBe(
       "The next run starts Oct 4, 2026, 10:00 PM UTC and is expected to finish around Oct 5, 2026, 4:00 AM UTC, after about 6 hours of collection.",
@@ -57,6 +60,7 @@ describe("budgetCompletionSentence", () => {
           hours: 1,
         },
         900,
+        "UTC",
       ),
     ).toContain("after about 1 hour of collection.");
   });
@@ -70,6 +74,7 @@ describe("budgetCompletionSentence", () => {
           hours: null,
         },
         400,
+        "UTC",
       ),
     ).toBe("The next run starts Oct 5, 2026, 3:00 AM UTC.");
   });
@@ -83,6 +88,7 @@ describe("budgetCompletionSentence", () => {
           hours: 0,
         },
         0,
+        "UTC",
       ),
     ).toBe(
       "The next run starts Oct 5, 2026, 3:00 AM UTC and has nothing to collect yet.",
@@ -98,6 +104,7 @@ describe("budgetCompletionSentence", () => {
           hours: 0,
         },
         4,
+        "UTC",
       ),
     ).toBe(
       "The next run starts Oct 5, 2026, 3:00 AM UTC and is expected to finish within a minute.",
@@ -112,6 +119,7 @@ describe("budgetCompletionSentence", () => {
         hours: 0.01,
       },
       13,
+      "UTC",
     );
 
     expect(sentence).toContain("expected to finish within a minute.");
@@ -127,10 +135,27 @@ describe("budgetCompletionSentence", () => {
         hours: 0.02,
       },
       22,
+      "UTC",
     );
 
     expect(sentence).toContain("expected to finish around");
     expect(sentence).not.toContain("within a minute");
+  });
+
+  it("words both moments in the viewer's zone", () => {
+    expect(
+      budgetCompletionSentence(
+        {
+          startsAt: "2026-10-05T03:00:00.000Z",
+          completesAt: "2026-10-05T03:01:00.000Z",
+          hours: 0.02,
+        },
+        120,
+        "America/Los_Angeles",
+      ),
+    ).toBe(
+      "The next run starts Oct 4, 2026, 8:00 PM UTC-7 and is expected to finish around Oct 4, 2026, 8:01 PM UTC-7, after about 0.02 hours of collection.",
+    );
   });
 
   it("says nothing for a schedule that is not once a day", () => {
@@ -142,6 +167,7 @@ describe("budgetCompletionSentence", () => {
           hours: null,
         },
         0,
+        "UTC",
       ),
     ).toBeNull();
   });

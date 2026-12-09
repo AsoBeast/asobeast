@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { formatDate } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 
 function now() {
   return new Date().toISOString();
 }
 
-export function usePrintedDate() {
+export function usePrintedMoment() {
+  const zone = useViewerZone();
   const [printedAt, setPrintedAt] = useState(now);
 
   useEffect(() => {
@@ -17,5 +19,5 @@ export function usePrintedDate() {
     return () => window.removeEventListener("beforeprint", stamp);
   }, []);
 
-  return formatDate(printedAt);
+  return formatMoment(printedAt, zone);
 }

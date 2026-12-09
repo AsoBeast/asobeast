@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { ChartEntryItem, ChartPage } from "@asobeast/shared";
+import type {
+  ChartCaptureSummary,
+  ChartEntryItem,
+  ChartPage,
+} from "@asobeast/shared";
 import {
   capturableToday,
+  capturedLine,
   categoryDates,
   CHART_COLUMN_ROWS,
   columnCount,
@@ -124,6 +129,23 @@ describe("listsNoApps", () => {
   it("captions a capture without rows as no apps", () => {
     expect(columnCount({ ...CAPTURED, entries: [] }, null)).toBe(
       "No apps · Oct 14",
+    );
+  });
+});
+
+describe("capturedLine", () => {
+  const capture: ChartCaptureSummary = {
+    date: "2026-07-31",
+    depth: 100,
+    capturedAt: "2026-07-31T03:00:00.000Z",
+  };
+
+  it("names the capture in the viewer's zone", () => {
+    expect(capturedLine(capture, "Europe/Warsaw")).toBe(
+      "Captured Jul 31, 2026, 5:00 AM UTC+2",
+    );
+    expect(capturedLine(capture, "UTC")).toBe(
+      "Captured Jul 31, 2026, 3:00 AM UTC",
     );
   });
 });

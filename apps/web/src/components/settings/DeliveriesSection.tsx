@@ -7,7 +7,8 @@ import type { AlertDeliveryItem } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { Separated } from "@/components/ui/separated";
 import { getDeliveries } from "@/lib/api";
-import { formatUtcDateTime } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { deliveryKeys } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { EVENT_LABELS } from "./alert-event-copy";
@@ -32,6 +33,7 @@ function DeliveryStatus({ delivery }: { delivery: AlertDeliveryItem }) {
 }
 
 function DeliveryRow({ delivery }: { delivery: AlertDeliveryItem }) {
+  const zone = useViewerZone();
   return (
     <li className="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-t border-border-subtle py-2 text-dense sm:grid-cols-[max-content_minmax(0,1fr)_max-content]">
       <DeliveryStatus delivery={delivery} />
@@ -48,7 +50,7 @@ function DeliveryRow({ delivery }: { delivery: AlertDeliveryItem }) {
         dateTime={delivery.createdAt}
         className="col-span-full text-caption text-faint-foreground sm:col-span-1"
       >
-        {formatUtcDateTime(delivery.createdAt)}
+        {formatMoment(delivery.createdAt, zone)}
       </time>
     </li>
   );

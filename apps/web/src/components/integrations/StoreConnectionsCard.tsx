@@ -36,6 +36,7 @@ import {
   apiErrorMessage,
 } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { armFocusHandoff, useFocusGroupClaim } from "@/lib/focus-handoff";
 import {
   invalidateStoreConnectionMutation,
@@ -191,7 +192,8 @@ function ConnectionDetails({
   item: StoreConnectionItem;
   actions: ReactNode;
 }) {
-  const status = connectionStatusLine(item);
+  const zone = useViewerZone();
+  const status = connectionStatusLine(item, zone);
   const replies = replyAccessLine(item);
   const warned = status.tone === "warning";
 
