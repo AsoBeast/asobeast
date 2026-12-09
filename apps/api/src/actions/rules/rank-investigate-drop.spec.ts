@@ -91,8 +91,10 @@ const history = ({
 const change = (
   offset = CHANGE_OFFSET,
   field: ActionChangeEvent['field'] = 'title',
+  country = 'us',
 ): ActionChangeEvent => ({
   field,
+  country,
   capturedAt: new Date(NOW.getTime() - offset * 86_400_000),
 });
 
@@ -140,6 +142,17 @@ describe('rank.investigate_drop', () => {
       windowDays: REGRESSION_WINDOW_DAYS,
       trackedKeywords: 4,
     });
+  });
+
+  it("ignores a change of another market's listing", () => {
+    expect(
+      detectRankInvestigateDrop(
+        context([
+          app({ changeEvents: [change(CHANGE_OFFSET, 'title', 'de')] }),
+        ]),
+        NOW,
+      ),
+    ).toEqual([]);
   });
 
   it('fires on a cluster of rank drops even when visibility barely moved', () => {

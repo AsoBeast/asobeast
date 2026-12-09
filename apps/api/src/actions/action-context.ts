@@ -9,7 +9,6 @@ import {
   AuditCheckStatus,
   ChangeField,
   DailyBudget,
-  isChangeField,
   KeywordCoverageRow,
   MetadataFieldAudit,
   Store,
@@ -33,7 +32,12 @@ import {
   homeKeywordIds,
   loadCompetitorRows,
 } from './action-competitors';
-import { HOME_EVENTS, HOME_LISTING } from '../apps/listing';
+import { HOME_LISTING } from '../apps/listing';
+import {
+  ChangeEventRow,
+  changeEventsOf,
+  loadChangeEventRows,
+} from './action-change-events';
 import {
   type MarketCapture,
   type Release,
@@ -84,6 +88,7 @@ export interface ActionVisibilityPoint {
 
 export interface ActionChangeEvent {
   field: ChangeField;
+  country: string;
   capturedAt: Date;
 }
 
@@ -349,15 +354,7 @@ export class ActionContextLoader {
         },
         orderBy: { date: 'asc' },
       }),
-      this.prisma.changeEvent.findMany({
-        where: {
-          appId: { in: appIds },
-          ...HOME_EVENTS,
-          capturedAt: { gte: from },
-        },
-        select: { appId: true, field: true, capturedAt: true },
-        orderBy: { capturedAt: 'asc' },
-      }),
+      loadChangeEventRows(this.prisma, appIds, from),
       this.prisma.review.findMany({
         where: {
           appId: { in: appIds },
@@ -534,7 +531,7 @@ export class ActionContextLoader {
     metadata: DerivedMetadata,
     rows: {
       rankings: RankingRow[];
-      changes: Array<{ field: string; capturedAt: Date }>;
+      changes: ChangeEventRow[];
       reviews: ActionReview[];
       audit: {
         date: Date;
@@ -638,12 +635,7 @@ export class ActionContextLoader {
       heldCappedFingerprints: rows.heldCapped,
       declinedKeywordFingerprints: rows.declined,
       audit: toAuditSnapshot(rows.audit),
-      changeEvents: rows.changes
-        .filter((row) => isChangeField(row.field))
-        .map((row) => ({
-          field: row.field as ChangeField,
-          capturedAt: row.capturedAt,
-        })),
+      changeEvents: changeEventsOf(rows.changes, app.country),
       visibilityByCountry,
       rankingDaysByKeyword,
       serpDaysByKeyword,

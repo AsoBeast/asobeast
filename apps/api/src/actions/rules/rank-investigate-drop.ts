@@ -213,7 +213,7 @@ function detectForApp(
   now: Date,
 ): DetectedAction[] {
   const changeDays = indexedChangeDays(
-    app.changeEvents,
+    app.changeEvents.filter((event) => event.country === app.country),
     windowStart(now, REGRESSION_WINDOW_DAYS),
   );
   if (changeDays.length === 0) return [];

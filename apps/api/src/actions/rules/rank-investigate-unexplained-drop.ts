@@ -33,8 +33,9 @@ export const UNEXPLAINED_TOTAL_SEVERITY_DROP = REGRESSION_TOTAL_SEVERITY_DROP;
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
-function lastOwnChange(app: ActionContextApp): string | null {
+function lastOwnChange(app: ActionContextApp, country: string): string | null {
   const dates = app.changeEvents
+    .filter((event) => event.country === country)
     .filter((event) => REGRESSION_INDEXED_FIELDS.includes(event.field))
     .map((event) => event.capturedAt.toISOString().slice(0, 10))
     .sort();
@@ -160,8 +161,7 @@ function detectInCountry(
     return null;
   }
 
-  const home = country === app.country;
-  const lastOwnChangeAt = home ? lastOwnChange(app) : null;
+  const lastOwnChangeAt = lastOwnChange(app, country);
   const explained =
     lastOwnChangeAt !== null &&
     lastOwnChangeAt >= windowStart(now, UNEXPLAINED_WINDOW_DAYS);

@@ -104,6 +104,7 @@ interface PrismaStubData {
   changeEvents?: Array<{
     appId: string;
     field: string;
+    country?: string | null;
     capturedAt: Date;
     after?: string | null;
     app?: { name: string | null };
@@ -1026,6 +1027,41 @@ describe('ActionContextLoader', () => {
     expect(context.apps[0].audit).toBeNull();
   });
 
+  it('reads the change events of every market and keeps the market of each', async () => {
+    const context = await loaderFor(
+      buildPrisma({
+        changeEvents: [
+          { appId: 'app_1', field: 'title', country: null, capturedAt: NOW },
+          { appId: 'app_1', field: 'subtitle', country: 'de', capturedAt: NOW },
+        ],
+      }),
+      [],
+    ).load(budget, NOW);
+
+    expect(context.apps[0].changeEvents).toEqual([
+      { field: 'title', country: 'us', capturedAt: NOW },
+      { field: 'subtitle', country: 'de', capturedAt: NOW },
+    ]);
+  });
+
+  it('reads market events through one scoped query', async () => {
+    const prisma = buildPrisma();
+    await loaderFor(prisma, [keyword('kw_1', 'us')]).load(budget, NOW);
+    const rankingArgs = prisma.keywordRanking.findMany.mock
+      .calls[0][0] as unknown as { where: { date: { gte: Date } } };
+
+    expect(prisma.changeEvent.findMany.mock.calls[0]).toEqual([
+      expect.objectContaining({
+        where: {
+          appId: { in: ['app_1'] },
+          localization: null,
+          capturedAt: { gte: rankingArgs.where.date.gte },
+        },
+        select: { appId: true, field: true, country: true, capturedAt: true },
+      }),
+    ]);
+  });
+
   it('drops change events whose field is not a known change field', async () => {
     const context = await loaderFor(
       buildPrisma({
@@ -1038,7 +1074,7 @@ describe('ActionContextLoader', () => {
     ).load(budget, NOW);
 
     expect(context.apps[0].changeEvents).toEqual([
-      { field: 'title', capturedAt: NOW },
+      { field: 'title', country: 'us', capturedAt: NOW },
     ]);
   });
 
