@@ -7,6 +7,7 @@ import { COMPETITOR_TOOLS } from "./competitors";
 import { INSIGHT_TOOLS } from "./insights";
 import { INSPECTION_TOOLS } from "./inspections";
 import { KEYWORD_TOOLS } from "./keywords";
+import { MARKET_SIGNAL_TOOLS } from "./market-signals";
 import { MCP_WRITE_TOOLS } from "./write-tools";
 import type { McpTool, ReadTool } from "./define";
 
@@ -29,6 +30,7 @@ export { COMPETITOR_TOOLS } from "./competitors";
 export { INSIGHT_TOOLS } from "./insights";
 export { INSPECTION_TOOLS, INSPECTION_WRITE_TOOLS } from "./inspections";
 export { KEYWORD_TOOLS } from "./keywords";
+export { MARKET_SIGNAL_TOOLS } from "./market-signals";
 export { MCP_WRITE_TOOLS, TRACK_KEYWORDS_LIMIT } from "./write-tools";
 
 export const MCP_TOOLS: ReadTool[] = [
@@ -39,6 +41,7 @@ export const MCP_TOOLS: ReadTool[] = [
   ...CHART_TOOLS,
   ...ANNOTATION_TOOLS,
   ...INSIGHT_TOOLS,
+  ...MARKET_SIGNAL_TOOLS,
   ...ACTION_TOOLS,
 ];
 

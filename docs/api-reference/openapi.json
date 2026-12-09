@@ -5594,6 +5594,65 @@
         ]
       }
     },
+    "/apps/{id}/peer-comparison": {
+      "get": {
+        "description": "The share is the percentage of the live keywords whose newest top 10 holds the app: live counts the app's tracked keywords in one market, active or paused, with a list from the app's own check on that day or the three days before. Each line ends on the last day up to to (today by default) on which the app's check ran and is chained back from its share, so a day moves it only when a keyword checked that day and within the three days before gains or loses a top 10 place; adding or pausing keywords never moves it. Peers are every tracked competitor plus up to 10 apps that sit most often in those top 10s on at least 5 of the keywords or 5 percent of them, whichever is more. Apps of the same developer are listed with sameDeveloper and left out of the pooled line, which needs at least 3 pooled peers and is null otherwise. When the app fell by a point or more and there is a pooled line, fellLikeYou counts the pooled peers that fell at least half as far; otherwise it is null. searchChanges names the days whose steps may compare two ways the instance read this store's search: the day it changed and up to three days after. status is thin under 10 live keywords on the last counted day, or with live 0 when no day of the window has a check, and noKeywords when the market tracks none; both answer no days. country defaults to the home storefront, to to today (UTC) and from to 30 days before to. 400 for a competitor (ask for its primary app), a span over 90 days or from after to.",
+        "operationId": "AnalyticsController_comparePeers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "country",
+            "required": false,
+            "in": "query",
+            "description": "Two letter storefront code. Defaults to the home storefront of the app.",
+            "schema": {
+              "pattern": "^[a-z]{2}$",
+              "example": "us",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Compare an app's top 10 share with the apps sharing its results",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/apps/{id}/ratings-history": {
       "get": {
         "operationId": "AnalyticsController_getRatingsHistory",
