@@ -24,15 +24,13 @@ function inItsOwnCase(zone: string): string {
 export function preferenceChanges(
   request: UpdatePreferencesRequest,
 ): Prisma.UserUpdateInput {
-  return {
-    ...(request.timeZone === undefined
-      ? {}
-      : {
-          timeZone:
-            request.timeZone === null ? null : inItsOwnCase(request.timeZone),
-        }),
-    ...(request.clockFormat === undefined
-      ? {}
-      : { clockFormat: request.clockFormat }),
-  };
+  const changes: Prisma.UserUpdateInput = {};
+  if (request.timeZone !== undefined) {
+    changes.timeZone =
+      request.timeZone === null ? null : inItsOwnCase(request.timeZone);
+  }
+  if (request.clockFormat !== undefined) {
+    changes.clockFormat = request.clockFormat;
+  }
+  return changes;
 }
