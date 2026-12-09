@@ -197,6 +197,34 @@ describe("planStatusLine", () => {
   });
 });
 
+describe("paywallStatusLine for a cancelled paid plan", () => {
+  const ENDS = "2026-10-01T00:00:00.000Z";
+  const cancelled = planOf({
+    plan: "indie",
+    displayName: "Indie",
+    cancelAtPeriodEnd: true,
+    renewsAt: ENDS,
+  });
+
+  it("says the plan is cancelled and when access ends, never that it renews", () => {
+    expect(paywallStatusLine(cancelled, CLOCK)).toBe(
+      `Your Indie plan is cancelled. Access continues until ${formatDate(ENDS)}.`,
+    );
+  });
+
+  it("never says access continues once the plan stopped entitling", () => {
+    expect(
+      paywallStatusLine({ ...cancelled, entitled: false }, CLOCK),
+    ).not.toContain("Access continues");
+  });
+
+  it("keeps the renewal for a plan that was not cancelled", () => {
+    expect(
+      paywallStatusLine({ ...cancelled, cancelAtPeriodEnd: false }, CLOCK),
+    ).toBe(`Your Indie plan renews on ${formatDate(ENDS)}.`);
+  });
+});
+
 describe("a plan switch scheduled for the end of the period", () => {
   const RENEWS = "2026-12-01T00:00:00.000Z";
   const scheduled = planOf({
@@ -236,6 +264,14 @@ describe("a plan switch scheduled for the end of the period", () => {
   it("lets a cancellation outrank the switch", () => {
     expect(planStatusLine({ ...scheduled, cancelAtPeriodEnd: true })).toBe(
       `Cancelled. Access continues until ${formatDate(RENEWS)}.`,
+    );
+  });
+
+  it("lets a cancellation outrank the switch on the paywall", () => {
+    expect(
+      paywallStatusLine({ ...scheduled, cancelAtPeriodEnd: true }, CLOCK),
+    ).toBe(
+      `Your Ultimate plan is cancelled. Access continues until ${formatDate(RENEWS)}.`,
     );
   });
 

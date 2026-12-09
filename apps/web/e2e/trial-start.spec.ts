@@ -1290,4 +1290,47 @@ test.describe("a plan switch scheduled in the billing portal", () => {
     ).toBeVisible();
     await expect(page.getByText(/^Renews on/)).toHaveCount(0);
   });
+
+  test("names the next plan and its day on the wall", async ({
+    page,
+    context,
+  }) => {
+    await seedViewer(context, "customer");
+    await seedSession(page);
+    await openBilling(page, SCHEDULED_DOWNGRADE_PLAN);
+
+    await page.goto("/upgrade");
+
+    await expect(
+      page.getByText(
+        `Your Ultimate plan switches to Indie on ${formatDate(SCHEDULED_DOWNGRADE_PLAN.renewsAt)}.`,
+      ),
+    ).toBeVisible();
+  });
+});
+
+test.describe("a paid plan cancelled in the billing portal", () => {
+  test("says on the wall that access ends instead of renewing", async ({
+    page,
+    context,
+  }) => {
+    await seedViewer(context, "customer");
+    await seedSession(page);
+    await openBilling(page, {
+      ...SCHEDULED_DOWNGRADE_PLAN,
+      plan: "indie",
+      displayName: "Indie",
+      scheduledPlan: null,
+      cancelAtPeriodEnd: true,
+    });
+
+    await page.goto("/upgrade");
+
+    await expect(
+      page.getByText(
+        `Your Indie plan is cancelled. Access continues until ${formatDate(SCHEDULED_DOWNGRADE_PLAN.renewsAt)}.`,
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(/plan renews on/)).toHaveCount(0);
+  });
 });
