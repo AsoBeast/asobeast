@@ -1,6 +1,5 @@
-import { SERP_DEPTH } from '@asobeast/shared';
 import { addDays, toDateKey } from '../analytics/days';
-import { PrismaService } from '../prisma/prisma.service';
+import { DayList, KeywordDays } from '../rankings/top-ten';
 import { rankBiasedDistance, topOf } from './rank-biased-overlap';
 import { BaselineDays } from './store-index-calendar';
 import { KeywordPair } from './store-index-day';
@@ -8,48 +7,10 @@ import { MIN_BASELINE_DAYS, MIN_LIST_LENGTH } from './store-index-method';
 
 const HOUR_MS = 3_600_000;
 
-export interface DayList {
-  apps: string[];
-  capturedAt: Date;
-}
-
-export type KeywordDays = Map<string, DayList>;
-
 export interface DayPairs {
   expected: number;
   checked: number;
   pairs: KeywordPair[];
-}
-
-interface TopTenRow {
-  keywordId: string;
-  day: string;
-  apps: string[];
-  capturedAt: Date;
-}
-
-export async function loadTopTens(
-  prisma: PrismaService,
-  keywordIds: readonly string[],
-  from: Date,
-  to: Date,
-): Promise<Map<string, KeywordDays>> {
-  const rows = await prisma.$queryRaw<TopTenRow[]>`
-    SELECT "keywordId", to_char(date, 'YYYY-MM-DD') AS day,
-      array_agg("storeAppId" ORDER BY position) AS apps,
-      max("createdAt") AS "capturedAt"
-    FROM "SerpEntry"
-    WHERE "keywordId" = ANY(${[...keywordIds]})
-      AND date BETWEEN ${toDateKey(from)}::date AND ${toDateKey(to)}::date
-      AND position <= ${SERP_DEPTH}
-    GROUP BY "keywordId", date`;
-  const lists = new Map<string, KeywordDays>();
-  for (const { keywordId, day, apps, capturedAt } of rows) {
-    const days = lists.get(keywordId) ?? new Map<string, DayList>();
-    lists.set(keywordId, days);
-    days.set(day, { apps, capturedAt });
-  }
-  return lists;
 }
 
 const listOn = (days: KeywordDays, day: Date): DayList | undefined =>

@@ -107,7 +107,7 @@ The **Ratings by market** card ignores the switcher's scope and lists every mark
 
 Choosing a market counts only the keywords tracked in it, and the 7 and 30 day changes are measured from that market's own latest check. The metadata coverage card counts every market whichever you choose, because it judges keywords against the home listing.
 
-The API takes the same choice as an optional `country` on `GET /apps/{id}/summary`, `GET /apps/{id}/visibility-history` and `GET /apps/{id}/rank-distribution-history`, and counts every market when it is omitted. The summary's `coverage` block counts every market either way.
+The API takes the same choice as an optional `country` on `GET /apps/{id}/summary`, `GET /apps/{id}/visibility-history` and `GET /apps/{id}/rank-distribution-history`, and counts every market when it is omitted. The summary's `coverage` block counts every market either way. `GET /apps/{id}/peer-comparison` takes one market too, and reads the home storefront when it is omitted, because peers exist per market.
 
 ## How do you add a market?
 
