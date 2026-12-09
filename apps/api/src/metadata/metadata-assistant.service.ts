@@ -61,7 +61,7 @@ export class MetadataAssistantService {
     const app = await this.ensureApp(appId);
     const target = await this.localizationTarget(app, dto.localization);
     const fields = this.resolveFields(app.store, dto.fields);
-    const [audit, tracked, competitors] = await Promise.all([
+    const [audit, tracked, competitors, ownNames] = await Promise.all([
       this.metadata.audit(appId, app.country),
       this.keywords.listTracked(appId, undefined, app.country, {
         brandFacts: true,
@@ -76,6 +76,7 @@ export class MetadataAssistantService {
           },
         },
       }),
+      loadOwnNames(this.prisma, app),
     ]);
 
     const targets = tracked.filter(
@@ -116,7 +117,7 @@ export class MetadataAssistantService {
       brandTokens: tokenize(app.name ?? ''),
       competitorNames,
       trackedKeywords: targets.map((item) => item.text),
-      ownNames: await loadOwnNames(this.prisma, app),
+      ownNames,
     };
 
     const drafts = validateDrafts(output, app.store, fields, base);

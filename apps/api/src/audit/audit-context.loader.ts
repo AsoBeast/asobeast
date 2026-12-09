@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppSnapshot, Prisma, Store } from '@prisma/client';
-import { ownNamesOf, tokenize, TrackedKeywordItem } from '@asobeast/shared';
+import { tokenize, TrackedKeywordItem } from '@asobeast/shared';
+import { storeOwnNames } from '../metadata/own-names';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { Env } from '../config/env';
 import { KeywordFieldService } from '../keywords/keyword-field.service';
@@ -412,10 +413,7 @@ export class AuditContextLoader {
         infer: true,
       }),
       brandTokens: tokenize(app.name ?? ''),
-      ownNames:
-        app.store === Store.GOOGLE_PLAY
-          ? ownNamesOf(facts.developerName, app.storeAppId)
-          : [],
+      ownNames: storeOwnNames(app.store, facts.developerName, app.storeAppId),
       creative,
       screenshotCaptions,
       run: effectiveRun(insight, new Date()),
