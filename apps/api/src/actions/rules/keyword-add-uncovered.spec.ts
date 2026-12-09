@@ -849,6 +849,52 @@ describe('a keyword whose pushed move is not live', () => {
     expect(detection.evidence).toHaveProperty('placements');
   });
 
+  it('holds the keyword of a market outside the home storefront', () => {
+    const german = moved([fingerprintOf('app_1', 'de', 'kw_de')], {
+      trackedKeywords: [keyword({ keywordId: 'kw_de', country: 'de' })],
+      coverage: [],
+      marketMetadata: [
+        marketEntry('de', {
+          coverage: [
+            coverage(
+              { title: false, subtitle: false, keywordField: false },
+              'kw_de',
+            ),
+          ],
+          fields: APPLE_FIELDS,
+        }),
+      ],
+    });
+
+    const [detection] = detectKeywordAddUncovered(context([german]), NOW);
+
+    expect(detection).toMatchObject({ country: 'de', withheld: true });
+  });
+
+  it('reads the keyword field room of no placement while held', () => {
+    const roomy = {
+      metadataFields: APPLE_FIELDS.filter(
+        (field) => field.field !== 'keywordField',
+      ),
+      placements: placementsFor('kw_1', [
+        placement('keywordField', { free: 40 }),
+      ]),
+    };
+    const free = (target: ActionContextApp) =>
+      evidenceOf(detectKeywordAddUncovered(context([target]), NOW))
+        .keywordFieldCharsFree;
+
+    expect(free(moved([MOVED], roomy))).toBe(
+      free(
+        app({
+          metadataFields: roomy.metadataFields,
+          placements: placementsFor('kw_1', []),
+        }),
+      ),
+    );
+    expect(free(moved([MOVED], roomy))).not.toBe(free(app(roomy)));
+  });
+
   it('reserves no room for a held keyword', () => {
     expect(
       plannedUncovered(context([moved([MOVED])]), NOW, new Map()).get(
