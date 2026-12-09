@@ -27,6 +27,17 @@ export function sectionHref(appId: string, segment: string): string {
   return segment ? `/apps/${appId}/${segment}` : `/apps/${appId}`;
 }
 
+export function sectionLink(
+  appId: string | null,
+  segment: string,
+  query: Record<string, string> = {},
+): string | null {
+  if (appId === null) return null;
+  const params = new URLSearchParams(query).toString();
+  const path = sectionHref(appId, segment);
+  return params ? `${path}?${params}` : path;
+}
+
 export function isSectionActive(
   pathname: string,
   appId: string,
