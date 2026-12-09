@@ -283,15 +283,16 @@ describe('Peer comparison (e2e)', () => {
     const keywordIds = await track(appId, 20);
     const withoutOwn = BASE.map((app) => (app === OWN ? 'x0' : app));
     await seedLists(appId, keywordIds, () => withoutOwn, { p2: 'Own Studio' });
-    await prisma.serpEntry.create({
-      data: {
-        keywordId: keywordIds[0],
+    await prisma.serpEntry.createMany({
+      data: [
+        { keywordId: keywordIds[0], position: 40, developer: 'Own Studio' },
+        { keywordId: keywordIds[1], position: 35, developer: null },
+      ].map((row) => ({
+        ...row,
         date: new Date(`${TO}T00:00:00.000Z`),
-        position: 40,
         storeAppId: OWN,
         title: `Title ${OWN}`,
-        developer: 'Own Studio',
-      },
+      })),
     });
     const body = await compare(appId);
     const p2 = body.peers.find(({ storeAppId }) => storeAppId === 'p2');

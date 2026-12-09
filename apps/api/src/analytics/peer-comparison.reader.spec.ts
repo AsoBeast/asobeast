@@ -181,7 +181,7 @@ describe('PeerComparisonReader.developerOf', () => {
     const developer = await readerOf(prisma).developerOf('com.own.app', TO);
     const { sql, values } = sqlOf(prisma.$queryRaw.mock.calls[0] as unknown[]);
     expect(sql).toContain('developer IS NOT NULL');
-    expect(sql).toContain('ORDER BY date DESC');
+    expect(sql).toContain('ORDER BY date DESC, position');
     expect(values).toEqual(['com.own.app', '2026-11-30']);
     expect(developer).toBe('Own Dev');
   });

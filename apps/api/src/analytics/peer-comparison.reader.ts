@@ -136,7 +136,7 @@ export class PeerComparisonReader {
       WHERE "storeAppId" = ${storeAppId}
         AND date <= ${toDateKey(to)}::date
         AND developer IS NOT NULL
-      ORDER BY date DESC
+      ORDER BY date DESC, position
       LIMIT 1`;
     return rows[0]?.developer ?? null;
   }
