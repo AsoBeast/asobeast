@@ -197,6 +197,37 @@ describe('comparePeers', () => {
     expect(figures.peers[0]).toMatchObject({ share: null, change: null });
   });
 
+  it('anchors on the lists of the day before when the last day has no run', () => {
+    const figures = comparePeers(
+      input(
+        build((keyword, day, list) =>
+          day === 9 ? null : fallOf(['own'])(keyword, day, list),
+        ),
+      ),
+    );
+    expect(figures.status).toBe('ready');
+    expect(figures.live).toBe(20);
+    expect(figures.own).toEqual({ share: 60, change: -40 });
+    expect(figures.days.at(-1)).toMatchObject({ date: DAYS[9], own: 60 });
+  });
+
+  it('ends the lines on the last day with a run after a long outage', () => {
+    const figures = comparePeers(
+      input(
+        build((keyword, day, list) =>
+          day >= 5
+            ? null
+            : keyword <= 4 && day >= 4
+              ? swap(list, 'own', 'n1')
+              : list,
+        ),
+      ),
+    );
+    expect(figures.status).toBe('ready');
+    expect(figures.days.map(({ date }) => date)).toEqual(DAYS.slice(3, 8));
+    expect(figures.own).toEqual({ share: 80, change: -20 });
+  });
+
   it('is thin when no day was counted', () => {
     const figures = comparePeers(input(build(() => null)));
     expect(figures.status).toBe('thin');
