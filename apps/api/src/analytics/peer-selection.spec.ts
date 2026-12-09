@@ -48,14 +48,12 @@ describe('selectPeers', () => {
       storeAppId: 'ghost',
       presence: 0,
       overlap: 0,
-      competitor: true,
       eligible: false,
     });
     expect(peers[1]).toEqual({
       storeAppId: 'p1',
       presence: 140,
       overlap: 20,
-      competitor: false,
       eligible: true,
     });
   });
@@ -99,7 +97,6 @@ describe('selectPeers', () => {
         storeAppId: 'rare',
         presence: 35,
         overlap: 5,
-        competitor: false,
         eligible: true,
       },
     ]);
@@ -115,7 +112,6 @@ describe('selectPeers', () => {
         storeAppId: 'rare',
         presence: 28,
         overlap: 4,
-        competitor: true,
         eligible: false,
       },
     ]);

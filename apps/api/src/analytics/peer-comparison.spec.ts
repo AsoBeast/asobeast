@@ -35,7 +35,6 @@ const candidate = (storeAppId: string): PeerCandidate => ({
   storeAppId,
   presence: 140,
   overlap: 20,
-  competitor: false,
   eligible: true,
 });
 
@@ -175,7 +174,7 @@ describe('comparePeers', () => {
       input(build(fallOf(['own'])), {
         peers: [
           ...PEERS.map(candidate),
-          { ...candidate('c1'), competitor: true, eligible: false },
+          { ...candidate('c1'), eligible: false },
         ],
       }),
     );

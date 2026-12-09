@@ -8,7 +8,6 @@ export interface PeerCandidate {
   storeAppId: string;
   presence: number;
   overlap: number;
-  competitor: boolean;
   eligible: boolean;
 }
 
@@ -73,7 +72,6 @@ export function selectPeers(
       storeAppId,
       presence: tally.presence.get(storeAppId) ?? 0,
       overlap,
-      competitor: competitors.has(storeAppId),
       eligible: overlap >= floor,
     };
   };
