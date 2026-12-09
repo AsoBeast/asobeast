@@ -45,7 +45,7 @@ const item: AlertEventItem = {
 describe("AlertEventRow", () => {
   it("shows a bare clock and names the full moment once", () => {
     const markup = renderToStaticMarkup(
-      <ViewerZoneProvider zone="America/Los_Angeles">
+      <ViewerZoneProvider clock="12h" zone="America/Los_Angeles">
         <ul>
           <AlertEventRow item={item} isNew={false} />
         </ul>
@@ -64,7 +64,7 @@ describe("AlertEventRow", () => {
 
   it("shows a dash for a time it cannot read and keeps the row", () => {
     const markup = renderToStaticMarkup(
-      <ViewerZoneProvider zone="America/Los_Angeles">
+      <ViewerZoneProvider clock="12h" zone="America/Los_Angeles">
         <ul>
           <AlertEventRow item={{ ...item, occurredAt: "" }} isNew={false} />
         </ul>

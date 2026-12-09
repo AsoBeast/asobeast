@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
+import { SESSION_COOKIE } from "@asobeast/shared";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { Toaster } from "@/components/ui/sonner";
@@ -12,8 +13,15 @@ import { MessageErrorReporter } from "@/components/i18n/MessageErrorReporter";
 import { STREAMING_SEGMENT_GUARD } from "@/lib/streaming-segment-guard";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { MAIN_CONTENT_ID } from "@/lib/main-content";
-import { ViewerZoneProvider } from "@/lib/use-viewer-zone";
-import { trustedZone, VIEWER_ZONE_COOKIE } from "@/lib/viewer-zone";
+import { NO_TIME_PREFERENCE, timePreferenceOf } from "@/lib/time-preference";
+import { StoredTimeProvider, ViewerZoneProvider } from "@/lib/use-viewer-zone";
+import { viewerWhenAnswered } from "@/lib/viewer";
+import {
+  trustedClock,
+  trustedZone,
+  VIEWER_CLOCK_COOKIE,
+  VIEWER_ZONE_COOKIE,
+} from "@/lib/viewer-zone";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -46,7 +54,12 @@ export default async function RootLayout({
 }>) {
   const locale = await getLocale();
   const { common } = await getMessages();
-  const zone = trustedZone((await cookies()).get(VIEWER_ZONE_COOKIE)?.value);
+  const cookieStore = await cookies();
+  const zone = trustedZone(cookieStore.get(VIEWER_ZONE_COOKIE)?.value);
+  const clock = trustedClock(cookieStore.get(VIEWER_CLOCK_COOKIE)?.value);
+  const preferred = cookieStore.has(SESSION_COOKIE)
+    ? timePreferenceOf(await viewerWhenAnswered())
+    : NO_TIME_PREFERENCE;
 
   return (
     <html lang={locale} suppressHydrationWarning className="h-full antialiased">
@@ -62,12 +75,14 @@ export default async function RootLayout({
         </a>
         <NextIntlClientProvider messages={{ common }}>
           <MessageErrorReporter>
-            <ViewerZoneProvider zone={zone}>
+            <ViewerZoneProvider zone={zone} clock={clock} preferred={preferred}>
               <Providers>
-                <CheckoutReturn />
-                <ViewerZoneCookie />
-                {children}
-                <Toaster />
+                <StoredTimeProvider>
+                  <CheckoutReturn />
+                  <ViewerZoneCookie />
+                  {children}
+                  <Toaster />
+                </StoredTimeProvider>
               </Providers>
             </ViewerZoneProvider>
           </MessageErrorReporter>

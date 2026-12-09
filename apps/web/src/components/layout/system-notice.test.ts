@@ -20,7 +20,9 @@ const noticeIn = ({
   ...input
 }: Parameters<typeof systemNotice>[0] & { zone: string }) => {
   const notice = systemNotice(input);
-  return notice && { ...notice, detail: phraseText(notice.detail, zone) };
+  return (
+    notice && { ...notice, detail: phraseText(notice.detail, zone, "12h") }
+  );
 };
 
 function healthOf(
@@ -156,7 +158,7 @@ describe("systemNotice", () => {
       ).toEqual({
         variant: "destructive",
         title: "This workspace is scheduled for deletion",
-        detail: `Every app, keyword and history in it is erased on or after ${formatUtcDateTime(SCHEDULED.dueAt ?? "")}. The owner can cancel it until then.`,
+        detail: `Every app, keyword and history in it is erased on or after ${formatUtcDateTime(SCHEDULED.dueAt ?? "", "12h")}. The owner can cancel it until then.`,
         href: WORKSPACE_DELETION_HREF,
         linkLabel: "Cancel deletion",
       });
@@ -170,7 +172,7 @@ describe("systemNotice", () => {
           run: ON_TIME,
           deletion: SCHEDULED,
         })?.detail,
-      ).toContain(formatMoment(SCHEDULED.dueAt ?? "", "Asia/Tokyo"));
+      ).toContain(formatMoment(SCHEDULED.dueAt ?? "", "Asia/Tokyo", "12h"));
     });
 
     it("outranks a broken store and a delayed run", () => {

@@ -6,7 +6,7 @@ import {
   type MomentForm,
   type Phrase,
 } from "@/lib/moment-phrase";
-import { useViewerZone } from "@/lib/use-viewer-zone";
+import { useClockFormat, useViewerZone } from "@/lib/use-viewer-zone";
 
 export function LocalTime({
   value,
@@ -18,9 +18,10 @@ export function LocalTime({
   className?: string;
 }) {
   const zone = useViewerZone();
+  const clock = useClockFormat();
   const dash = <span className={className}>{NO_TIME}</span>;
   if (value === null) return dash;
-  const { shown, title, spoken } = momentLabels(value, zone, form);
+  const { shown, title, spoken } = momentLabels(value, zone, form, clock);
   if (shown === NO_TIME) return dash;
   if (title === null) {
     return (

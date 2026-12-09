@@ -20,7 +20,7 @@ import { phraseText } from "./moment-phrase";
 
 const statusIn = (item: StoreConnectionItem, zone: string) => {
   const status = connectionStatusLine(item);
-  return { tone: status.tone, text: phraseText(status.text, zone) };
+  return { tone: status.tone, text: phraseText(status.text, zone, "12h") };
 };
 
 const APP: StoreConnectionApp = {

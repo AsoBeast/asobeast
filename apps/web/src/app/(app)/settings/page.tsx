@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { PlanSection } from "@/components/settings/PlanSection";
 import { TeamCard } from "@/components/settings/TeamCard";
+import { TimeCard } from "@/components/settings/TimeCard";
 import { ChecklistSettingsCard } from "@/components/checklist/ChecklistSettingsCard";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { SettingsIndex } from "@/components/settings/SettingsIndex";
@@ -95,6 +96,14 @@ export default async function SettingsPage({
                   <EmailAlertsCard />
                 </Suspense>
               </div>
+            </SettingsSection>
+
+            <SettingsSection
+              id="time"
+              title="Time zone and clock"
+              headed={false}
+            >
+              <TimeCard />
             </SettingsSection>
 
             <SettingsSection id="team" title="Team" headed={false}>

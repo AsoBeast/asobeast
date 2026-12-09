@@ -10,6 +10,7 @@ export const SETTINGS_SECTIONS = {
   "daily-capacity": "Capacity",
   "getting-started": "Getting started",
   alerts: "Alerts",
+  time: "Time zone and clock",
   team: "Team",
   workspace: "Workspace",
 };

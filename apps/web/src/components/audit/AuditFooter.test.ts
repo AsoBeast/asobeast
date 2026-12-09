@@ -12,6 +12,7 @@ describe("computedLine", () => {
       phraseText(
         computedLine({ generatedAt, rubricVersion: "v2", confidence: 0.82 }),
         zone,
+        "12h",
       ),
     ).toBe(`Computed ${day} · Rubric v2 · 82% measured`);
   });
@@ -25,6 +26,7 @@ describe("computedLine", () => {
           confidence: undefined,
         }),
         "UTC",
+        "12h",
       ),
     ).toBe("Computed Jul 11, 2026");
   });

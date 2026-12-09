@@ -26,7 +26,7 @@ const detail = (over: Partial<AppDetail> = {}): AppDetail => ({
 
 const text = (app: AppDetail, zone = "UTC") =>
   renderToStaticMarkup(
-    <ViewerZoneProvider zone={zone}>
+    <ViewerZoneProvider clock="12h" zone={zone}>
       <DelistedNotice detail={app} since={SINCE} />
     </ViewerZoneProvider>,
   );

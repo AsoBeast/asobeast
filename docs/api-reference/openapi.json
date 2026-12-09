@@ -203,6 +203,38 @@
         ]
       }
     },
+    "/auth/me/preferences": {
+      "patch": {
+        "operationId": "AuthController_updatePreferences",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePreferencesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change your time zone and clock format",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/auth/password/forgot": {
       "post": {
         "operationId": "AuthController_requestPasswordReset",
@@ -8226,6 +8258,25 @@
           "next",
           "current"
         ]
+      },
+      "UpdatePreferencesDto": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "nullable": true,
+            "example": "Europe/Warsaw",
+            "maxLength": 64
+          },
+          "clockFormat": {
+            "nullable": true,
+            "enum": [
+              "12h",
+              "24h"
+            ],
+            "type": "string"
+          }
+        }
       },
       "RequestPasswordResetDto": {
         "type": "object",

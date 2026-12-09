@@ -10,7 +10,7 @@ const evidenceOf = (id: string): ActionEvidence => {
 };
 
 const brief = (id: string): string =>
-  briefText(actionBrief(evidenceOf(id)), "UTC");
+  briefText(actionBrief(evidenceOf(id)), "UTC", "12h");
 
 describe("actionBrief", () => {
   it("says why an uncovered keyword is worth adding and where it fits", () => {
@@ -67,7 +67,7 @@ describe("actionBrief", () => {
     if (evidence.rule !== "listing.ship_update") throw new Error(evidence.rule);
 
     expect(
-      briefText(actionBrief({ ...evidence, storeUpdatedAt }), zone),
+      briefText(actionBrief({ ...evidence, storeUpdatedAt }), zone, "12h"),
     ).toMatch(new RegExp(`^Last update ${day} · `));
   });
 
@@ -83,7 +83,11 @@ describe("actionBrief", () => {
       }
 
       expect(
-        briefText(actionBrief({ ...evidence, oldestUnansweredAt }), zone),
+        briefText(
+          actionBrief({ ...evidence, oldestUnansweredAt }),
+          zone,
+          "12h",
+        ),
       ).toMatch(new RegExp(`oldest from ${day}$`));
     },
   );
@@ -93,7 +97,9 @@ describe("actionBrief", () => {
     for (const action of ACTIONS) {
       if (!action.evidence) continue;
       rules.add(action.rule);
-      expect(briefText(actionBrief(action.evidence), "UTC")).not.toBe("");
+      expect(briefText(actionBrief(action.evidence), "UTC", "12h")).not.toBe(
+        "",
+      );
     }
 
     expect(ACTION_RULES.filter((rule) => !rules.has(rule))).toEqual([]);

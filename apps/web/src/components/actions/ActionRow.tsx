@@ -6,7 +6,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useViewerZone } from "@/lib/use-viewer-zone";
+import { useClockFormat, useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
 import { actionBrief, briefText } from "./action-brief";
 import { actionHeadline } from "./action-headline";
@@ -45,6 +45,7 @@ function RowReason({
   iconUrl: string | null | undefined;
 }) {
   const zone = useViewerZone();
+  const clock = useClockFormat();
   const tag = actionStatusTag(item, zone);
   const parts = item.evidence ? actionBrief(item.evidence) : [];
 
@@ -65,7 +66,7 @@ function RowReason({
       </span>
       {parts.length > 0 ? (
         <span
-          title={briefText(parts, zone)}
+          title={briefText(parts, zone, clock)}
           className="line-clamp-2 min-w-0 flex-[1_1_12rem]"
         >
           <ActionBrief parts={parts} />

@@ -1,3 +1,4 @@
+import type { ClockFormat } from "@asobeast/shared";
 import {
   formatMoment,
   formatMomentClock,
@@ -15,13 +16,15 @@ export interface MomentLabels {
   spoken: string | null;
 }
 
-const FORMATTERS: Record<MomentForm, (value: string, zone: string) => string> =
-  {
-    moment: formatMoment,
-    date: formatMomentDate,
-    dayMonth: formatMomentDayMonth,
-    clock: formatMomentClock,
-  };
+const FORMATTERS: Record<
+  MomentForm,
+  (value: string, zone: string, clock: ClockFormat) => string
+> = {
+  moment: formatMoment,
+  date: formatMomentDate,
+  dayMonth: formatMomentDayMonth,
+  clock: formatMomentClock,
+};
 
 const SPEAKS_TITLE: ReadonlySet<MomentForm> = new Set(["moment", "clock"]);
 
@@ -29,11 +32,12 @@ export function momentLabels(
   value: string,
   zone: string,
   form: MomentForm,
+  clock: ClockFormat,
 ): MomentLabels {
-  const shown = FORMATTERS[form](value, zone);
+  const shown = FORMATTERS[form](value, zone, clock);
   if (shown === NO_TIME) return { shown, title: null, spoken: null };
-  const local = form === "moment" ? shown : formatMoment(value, zone);
-  const utcMoment = formatUtcDateTime(value);
+  const local = form === "moment" ? shown : formatMoment(value, zone, clock);
+  const utcMoment = formatUtcDateTime(value, clock);
   const utc = local === utcMoment ? null : utcMoment;
   if (utc === null) {
     return form === "clock"
@@ -60,12 +64,16 @@ export const momentPart = (
   form: MomentForm = "moment",
 ): MomentPart => ({ moment, form });
 
-export function phraseText(phrase: Phrase, zone: string): string {
+export function phraseText(
+  phrase: Phrase,
+  zone: string,
+  clock: ClockFormat,
+): string {
   return phrase
     .map((part) =>
       typeof part === "string"
         ? part
-        : momentLabels(part.moment, zone, part.form).shown,
+        : momentLabels(part.moment, zone, part.form, clock).shown,
     )
     .join("");
 }

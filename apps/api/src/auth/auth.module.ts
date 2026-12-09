@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import type { Env } from '../config/env';
 import { AccountPlanService } from './account-plan.service';
+import { AccountPreferencesService } from './account-preferences.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { SessionStore } from './session-store';
@@ -44,6 +45,7 @@ import { EntrySteps } from './entry-steps';
     AuthService,
     CredentialResolver,
     AccountPlanService,
+    AccountPreferencesService,
     WorkspaceTeamService,
     EmailVerificationService,
     TrialClaims,
