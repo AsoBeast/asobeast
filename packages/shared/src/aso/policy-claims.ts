@@ -55,7 +55,10 @@ interface Occurrence {
 }
 
 const termPattern = (term: string): RegExp =>
-  new RegExp(String.raw`(?<![\p{L}\p{N}])${term}(?![\p{L}\p{N}])`, 'giu');
+  new RegExp(
+    String.raw`(?<![\p{L}\p{M}\p{N}])${term}(?![\p{L}\p{M}\p{N}])`,
+    'giu',
+  );
 
 const occurrencesIn = (
   segment: string,
@@ -94,7 +97,7 @@ function wordClaim(
 }
 
 function wordClaims(text: string, field: PolicyField): PolicyClaim[] {
-  const segments = listingSegments(text).filter(
+  const segments = listingSegments(text.normalize('NFC')).filter(
     (segment) => tokenize(segment).length > 0,
   );
   const nameSegment = segments.length > 1 ? 0 : null;

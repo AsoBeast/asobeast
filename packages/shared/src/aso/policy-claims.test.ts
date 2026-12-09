@@ -61,10 +61,14 @@ describe('policyClaims', () => {
     ).toEqual([{ term: 'best', claim: true }]);
   });
 
-  it.each(['Bestie Chat', 'Topaz Wallet', 'Freedom Journal', 'Newsroom'])(
-    'finds no term in "%s"',
-    (text) => {
-      expect(policyClaims(text, 'title')).toEqual([]);
-    },
-  );
+  it.each([
+    'Bestie Chat',
+    'Topaz Wallet',
+    'Freedom Journal',
+    'Newsroom',
+    'Sucré Salé',
+    'Sucre\u0301 Sale\u0301',
+  ])('finds no term in "%s"', (text) => {
+    expect(policyClaims(text, 'title')).toEqual([]);
+  });
 });
