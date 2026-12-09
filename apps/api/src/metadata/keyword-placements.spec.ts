@@ -248,15 +248,14 @@ describe('keywordPlacements', () => {
       );
     });
 
-    it('blocks a keyword made only of free words', () => {
-      expect(
-        placed('free apps').map((placement) => placement.blockedBy),
-      ).toEqual([
-        ['only-free-words'],
-        ['only-free-words'],
-        ['only-free-words'],
-      ]);
-    });
+    it.each(['free apps', 'free', 'app'])(
+      'blocks "%s", a keyword made only of free words',
+      (keyword) => {
+        expect(placed(keyword).map((placement) => placement.blockedBy)).toEqual(
+          [['only-free-words'], ['only-free-words'], ['only-free-words']],
+        );
+      },
+    );
   });
 
   it('App Store: the own brand blocks the keyword field', () => {

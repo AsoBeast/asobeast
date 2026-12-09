@@ -107,13 +107,9 @@ function missingWords(
   { audit, built, keyword, purpose }: PlacementInputs,
   field: MetadataField,
 ): string | null {
-  if (
-    audit.app.store === Store.GOOGLE_PLAY ||
-    tokenize(keyword.text).length < 2
-  ) {
-    return keyword.text;
-  }
+  if (audit.app.store === Store.GOOGLE_PLAY) return keyword.text;
   if (contentWordsOf(keyword.text).length === 0) return null;
+  if (tokenize(keyword.text).length < 2) return keyword.text;
   const present = new Set(
     WORD_SOURCES[purpose].flatMap((source) =>
       tokenize(fieldValue(built.fields, source)),
