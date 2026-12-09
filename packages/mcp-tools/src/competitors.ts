@@ -3,6 +3,9 @@ import { defineReadTool, seg, type ReadTool } from "./define";
 
 const appId = z.string().describe("The app id from list_apps.");
 
+const COMPETITORS_SINCE_YESTERDAY_DESCRIPTION =
+  "What each competitor of an app did yesterday or today UTC: versions shipped, a day of far more ratings than usual, keywords where it entered or left the top 10, keywords where it passed the app, and a delisting. Each move carries its date and its competitor; keyword moves carry the keyword and its market and positions with their depth, where a null position is not found within depth and a resultCount of 0 means the store listed no apps. usual on a rating move is the median daily gain and may be 0. Ordered by kind, newest first. kind may gain values; skip one you do not know. Pass the primary app's id; a competitor's id answers no moves. Stored data only; no store request.";
+
 export const COMPETITOR_TOOLS: ReadTool[] = [
   defineReadTool({
     name: "list_competitors",
@@ -48,5 +51,17 @@ export const COMPETITOR_TOOLS: ReadTool[] = [
     }),
     unavailableOn404:
       "Shelf presence is not available on this instance; it needs a newer asobeast API.",
+  }),
+
+  defineReadTool({
+    name: "competitors_since_yesterday",
+    title: "What competitors did since yesterday",
+    description: COMPETITORS_SINCE_YESTERDAY_DESCRIPTION,
+    inputSchema: z.object({ appId }),
+    request: ({ appId }) => ({
+      path: `/apps/${seg(appId)}/competitors/since-yesterday`,
+    }),
+    unavailableOn404:
+      "What competitors did since yesterday is not available on this instance; it needs a newer asobeast API.",
   }),
 ];

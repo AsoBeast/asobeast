@@ -56,6 +56,7 @@ import {
   changeImpactOptions,
   changesOptions,
   competitorsOptions,
+  competitorsSinceYesterdayOptions,
   comparisonOptions,
   competitorAnalysisOptions,
   keywordBreakdownOptions,
@@ -255,6 +256,11 @@ const APP_SCOPED_OPTIONS = [
     appKeys.peerComparison(APP, RANGE, "us"),
   ],
   ["competitors", competitorsOptions(APP), appKeys.competitors(APP)],
+  [
+    "competitors since yesterday",
+    competitorsSinceYesterdayOptions(APP),
+    appKeys.competitorsSinceYesterday(APP),
+  ],
   ["discovery", discoveryOptions(APP, 30), appKeys.discovery(APP, 30)],
   ["changes", changesOptions(APP, 90), appKeys.changes(APP, 90)],
   [
@@ -338,6 +344,11 @@ const ROOT_TO_LEAF = [
     "suggestionsRoot",
     appKeys.suggestionsRoot(APP),
     appKeys.suggestions(APP, "search", "us"),
+  ],
+  [
+    "competitors to since yesterday",
+    appKeys.competitors(APP),
+    appKeys.competitorsSinceYesterday(APP),
   ],
   [
     "compare to breakdown",

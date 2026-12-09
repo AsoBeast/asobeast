@@ -34,6 +34,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "new",
+        title: "What your competitors did since yesterday",
+        text: "The overview of an app lists what its competitors did since yesterday: a version they shipped, a day they gained far more ratings than usual, a keyword where they entered or left the top 10 and a keyword where they passed you. Each line links to the details, and the card stays away on a quiet day.",
+      },
+      {
+        kind: "new",
         title: "Spikes in your store funnel",
         text: "The store funnel and the rankings chart mark the days when far more people than usual found your app or chose to get it.",
       },

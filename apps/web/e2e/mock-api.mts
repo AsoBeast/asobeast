@@ -44,6 +44,10 @@ import {
 } from "./competitors-fixtures.mts";
 import { analysisOf, visibilityComparedFor } from "./gap-mock.mts";
 import {
+  COMPETITOR_MOVES_STATE_COOKIE,
+  competitorMovesOf,
+} from "./competitor-moves.mts";
+import {
   PEERS_STATE_COOKIE,
   peerComparisonFor,
   peersStateOf,
@@ -5288,7 +5292,7 @@ const routes: Route[] = [
   ),
   {
     method: "GET",
-    pattern: /^\/__log\/(discovery|compare|analysis)-requests\/([^/]+)$/,
+    pattern: /^\/__log\/(discovery|compare|analysis|moves)-requests\/([^/]+)$/,
     handler: ([kind, token], _req, res) =>
       json(res, 200, { count: loggedRequests.get(`${kind}:${token}`) ?? 0 }),
   },
@@ -5508,6 +5512,17 @@ const routes: Route[] = [
       json(res, 200, shelfPresenceOf(cookieValue(req, SHELF_STATE_COOKIE)));
     },
   },
+  appRoute(
+    /^\/apps\/([^/]+)\/competitors\/since-yesterday$/,
+    (dataset, _query, req) => {
+      countLoggedRequest("moves", req);
+      return competitorMovesOf(
+        dataset.detail.id,
+        cookieValue(req, COMPETITOR_MOVES_STATE_COOKIE),
+      );
+    },
+    (req) => hasCookie(req, COMPETITOR_MOVES_STATE_COOKIE, "fail"),
+  ),
   peerComparisonRoute,
   withinHistoryRange(
     appRoute(

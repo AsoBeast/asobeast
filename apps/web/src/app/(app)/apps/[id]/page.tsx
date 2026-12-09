@@ -13,6 +13,7 @@ import { TOP_ACTION_LIMIT } from "@/lib/action-filters";
 import { AlertsNudge } from "@/components/onboarding/AlertsNudge";
 import { FirstRunTimeline } from "@/components/onboarding/FirstRunTimeline";
 import { CategoryRankCard } from "@/components/overview/CategoryRankCard";
+import { CompetitorMovesCard } from "@/components/overview/CompetitorMovesCard";
 import { CoverageCard } from "@/components/overview/CoverageCard";
 import { FunnelCard } from "@/components/overview/FunnelCard";
 import { MoversCard } from "@/components/overview/MoversCard";
@@ -52,6 +53,7 @@ import {
   appListingOptions,
   appSummaryOptions,
   categoryRanksOptions,
+  competitorsSinceYesterdayOptions,
   firstRunOptions,
   funnelOptions,
   listingMarketsOptions,
@@ -173,6 +175,9 @@ export default async function AppOverviewPage({
   ]);
   if (peersAsked) prefetchPeers(queryClient, chart, scope, app);
   const funnel = !app.isCompetitor;
+  const competitorMoves = app.isCompetitor
+    ? null
+    : queryClient.prefetchQuery(competitorsSinceYesterdayOptions(id));
   if (funnel) {
     void scope.then((country) =>
       queryClient.prefetchQuery(funnelOptions(id, FUNNEL_SERIES_DAYS, country)),
@@ -188,7 +193,7 @@ export default async function AppOverviewPage({
       ? queryClient.prefetchQuery(screenshotsOptions(id, listingMarket))
       : null,
   ]);
-  await Promise.all([firstRun, ratingChange]);
+  await Promise.all([firstRun, ratingChange, competitorMoves]);
   const byMarket = ratesByMarket(app.store);
 
   return (
@@ -236,6 +241,12 @@ export default async function AppOverviewPage({
             )}
           </div>
         </div>
+
+        {app.isCompetitor ? null : (
+          <Suspense fallback={null}>
+            <CompetitorMovesCard id={id} />
+          </Suspense>
+        )}
 
         <Suspense fallback={<FunnelCardSkeleton store={app.store} />}>
           <FunnelCard id={id} store={app.store} />
