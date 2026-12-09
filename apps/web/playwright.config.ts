@@ -39,7 +39,11 @@ export default defineConfig({
   ],
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [["html", { open: "never" }], ["github"]] : "list",
-  use: { baseURL: "http://localhost:3000", trace: "on-first-retry" },
+  use: {
+    baseURL: "http://localhost:3000",
+    trace: "on-first-retry",
+    timezoneId: "UTC",
+  },
   webServer: [
     {
       command: "node e2e/mock-api.mts",
