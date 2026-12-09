@@ -173,3 +173,24 @@ describe('PeerComparisonReader.listings', () => {
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 });
+
+describe('PeerComparisonReader.developerOf', () => {
+  it("reads the newest developer an app's search rows name by the end of the window", async () => {
+    const prisma = fakePrisma();
+    prisma.$queryRaw.mockResolvedValue([{ developer: 'Own Dev' }]);
+    const developer = await readerOf(prisma).developerOf('com.own.app', TO);
+    const { sql, values } = sqlOf(prisma.$queryRaw.mock.calls[0] as unknown[]);
+    expect(sql).toContain('developer IS NOT NULL');
+    expect(sql).toContain('ORDER BY date DESC');
+    expect(values).toEqual(['com.own.app', '2026-11-30']);
+    expect(developer).toBe('Own Dev');
+  });
+
+  it('answers null when no search row names one', async () => {
+    const prisma = fakePrisma();
+    prisma.$queryRaw.mockResolvedValue([]);
+    await expect(
+      readerOf(prisma).developerOf('com.own.app', TO),
+    ).resolves.toBeNull();
+  });
+});

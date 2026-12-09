@@ -128,4 +128,16 @@ export class PeerComparisonReader {
       ORDER BY "storeAppId", date DESC, position`;
     return new Map(rows.map((row) => [row.storeAppId, row]));
   }
+
+  async developerOf(storeAppId: string, to: Date): Promise<string | null> {
+    const rows = await this.prisma.$queryRaw<{ developer: string }[]>`
+      SELECT developer
+      FROM "SerpEntry"
+      WHERE "storeAppId" = ${storeAppId}
+        AND date <= ${toDateKey(to)}::date
+        AND developer IS NOT NULL
+      ORDER BY date DESC
+      LIMIT 1`;
+    return rows[0]?.developer ?? null;
+  }
 }

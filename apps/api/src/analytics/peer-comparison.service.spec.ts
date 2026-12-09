@@ -66,12 +66,16 @@ const setup = (
   const prisma = { app: { findFirst: jest.fn().mockResolvedValue(app) } };
   const reader = {
     read: jest.fn().mockResolvedValue(inputsFor()),
+    developerOf: jest.fn().mockResolvedValue(null),
     listings: jest
       .fn()
       .mockImplementation((ids: string[]) =>
         Promise.resolve(
           new Map(
-            ids.map((id) => [id, listing(id, developers[id] ?? `Dev ${id}`)]),
+            ids.map((id) => [
+              id,
+              listing(id, id in developers ? developers[id] : `Dev ${id}`),
+            ]),
           ),
         ),
       ),
@@ -205,6 +209,24 @@ describe('PeerComparisonService.compare', () => {
     const p2 = answer.peers.find(({ storeAppId }) => storeAppId === 'p2');
     expect(p2).toMatchObject({ sameDeveloper: true, pooled: false });
     expect(answer.pool).toEqual({ peers: 3, share: 100, change: 0 });
+  });
+
+  it("reads the app's own developer beyond the top 10 when no top 10 names it", async () => {
+    const { service, reader } = setup(APP, { [OWN]: null, p2: 'Own Dev' });
+    reader.developerOf.mockResolvedValue('Own Dev');
+    const answer = await service.compare('app-1', {});
+    expect(reader.developerOf).toHaveBeenCalledWith(
+      OWN,
+      new Date('2026-11-30T00:00:00.000Z'),
+    );
+    const p2 = answer.peers.find(({ storeAppId }) => storeAppId === 'p2');
+    expect(p2).toMatchObject({ sameDeveloper: true, pooled: false });
+  });
+
+  it('asks for no developer beyond the top 10 when a top 10 names it', async () => {
+    const { service, reader } = setup(APP, { [OWN]: 'Own Dev' });
+    await service.compare('app-1', {});
+    expect(reader.developerOf).not.toHaveBeenCalled();
   });
 
   it('flags nobody when the app has no known developer', async () => {

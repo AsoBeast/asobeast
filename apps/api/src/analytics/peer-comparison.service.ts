@@ -78,9 +78,9 @@ function toContract(
 
 function sameDeveloperAs(
   ownStoreAppId: string,
+  developer: string | null,
   listings: ReadonlyMap<string, PeerListing>,
 ): Set<string> {
-  const developer = listings.get(ownStoreAppId)?.developer ?? null;
   if (developer === null) return new Set();
   return new Set(
     [...listings.values()]
@@ -144,7 +144,11 @@ export class PeerComparisonService {
       keywords: inputs.keywords,
       days: keys,
       peers,
-      sameDeveloper: sameDeveloperAs(app.storeAppId, listings),
+      sameDeveloper: sameDeveloperAs(
+        app.storeAppId,
+        await this.ownDeveloper(app.storeAppId, listings, window.to),
+        listings,
+      ),
     });
     return toContract(figures, {
       window,
@@ -167,6 +171,17 @@ export class PeerComparisonService {
       to,
       days: daysBetween(from, to),
     };
+  }
+
+  private async ownDeveloper(
+    storeAppId: string,
+    listings: ReadonlyMap<string, PeerListing>,
+    to: Date,
+  ): Promise<string | null> {
+    return (
+      listings.get(storeAppId)?.developer ??
+      (await this.reader.developerOf(storeAppId, to))
+    );
   }
 
   private async searchChanges(store: Store, days: Date[]): Promise<string[]> {
