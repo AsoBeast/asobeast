@@ -30,7 +30,13 @@ import {
   runDetectors,
   scoreDetection,
 } from './detections';
-import { listingLostIn } from './listing-loss';
+import {
+  EVENT_FACT_RULES,
+  EventFacts,
+  eventFactsOf,
+  NO_EVENT_FACTS,
+} from './action-event-facts';
+import { cannotJudge, subjectRemoved } from './action-scope';
 
 export interface OpenedAction {
   id: string;
@@ -187,26 +193,30 @@ export class ActionsGenerator {
   private async loadExisting(
     workspaceId: string,
   ): Promise<Map<string, ExistingRow>> {
-    const rows = await this.prisma.actionItem.findMany({
-      where: { workspaceId },
-      select: {
-        id: true,
-        fingerprint: true,
-        rule: true,
-        appId: true,
-        country: true,
-        status: true,
-        priority: true,
-        impact: true,
-        lastSeenAt: true,
-        closedAt: true,
-        verifiedAt: true,
-        snoozedUntil: true,
-        reopenCount: true,
-        resolvedAt: true,
-        missedSince: true,
-      },
-    });
+    const [rows, facts] = await Promise.all([
+      this.prisma.actionItem.findMany({
+        where: { workspaceId },
+        select: {
+          id: true,
+          fingerprint: true,
+          rule: true,
+          appId: true,
+          country: true,
+          status: true,
+          priority: true,
+          impact: true,
+          lastSeenAt: true,
+          closedAt: true,
+          verifiedAt: true,
+          snoozedUntil: true,
+          reopenCount: true,
+          resolvedAt: true,
+          missedSince: true,
+          keywordId: true,
+        },
+      }),
+      this.loadEventFacts(),
+    ]);
     return new Map(
       rows.map((row) => [
         row.fingerprint,
@@ -226,8 +236,22 @@ export class ActionsGenerator {
           reopenCount: row.reopenCount,
           resolvedAt: row.resolvedAt,
           missedSince: row.missedSince,
+          keywordId: row.keywordId,
+          facts: facts.get(row.fingerprint) ?? NO_EVENT_FACTS,
         },
       ]),
+    );
+  }
+  private async loadEventFacts(): Promise<Map<string, EventFacts>> {
+    const rows = await this.prisma.actionItem.findMany({
+      where: {
+        rule: { in: [...EVENT_FACT_RULES] },
+        status: { in: ['OPEN', 'SNOOZED', 'DONE'] },
+      },
+      select: { fingerprint: true, evidence: true },
+    });
+    return new Map(
+      rows.map((row) => [row.fingerprint, eventFactsOf(row.evidence)]),
     );
   }
 
@@ -302,7 +326,8 @@ export class ActionsGenerator {
     const loaded = new Set(context.apps.map((app) => app.id));
     for (const row of existing.values()) {
       if (detected.has(row.fingerprint) || !loaded.has(row.appId)) continue;
-      if (listingLostIn(context, row)) continue;
+      if (cannotJudge(context, row)) continue;
+      if (row.status === 'DONE' && subjectRemoved(context, row)) continue;
       const rule = row.rule;
       if (!isActionRule(rule) || !evaluated.has(rule)) continue;
       const planned = missedWrite(context.workspaceId, row, now);

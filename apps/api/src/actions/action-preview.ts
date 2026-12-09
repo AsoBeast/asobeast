@@ -7,7 +7,7 @@ import {
   runDetectors,
   scoreDetection,
 } from './detections';
-import { listingLostIn } from './listing-loss';
+import { cannotJudge } from './action-scope';
 
 export interface PreviewedAction {
   rule: ActionRule;
@@ -122,7 +122,7 @@ export function previewActions(
     resolves: [...before.values()].filter(
       (action) =>
         !afterByFingerprint.has(action.fingerprint) &&
-        !listingLostIn(baseline, action),
+        !cannotJudge(baseline, action),
     ),
     opens: after.filter(
       (action) => !action.withheld && !liveFingerprints.has(action.fingerprint),

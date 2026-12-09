@@ -3,7 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { ACTION_FORMULA_VERSION, ActionRule } from '@asobeast/shared';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
-import { ActionContext, ActionContextLoader } from './action-context';
+import {
+  ActionContext,
+  ActionContextApp,
+  ActionContextLoader,
+} from './action-context';
 import { ActionEventInput, ActionEventRecorder } from './action-events';
 import {
   actionContext,
@@ -15,6 +19,7 @@ import {
   ruleSampleContext,
   trackedKeyword,
   detectedAction,
+  marketEntry,
 } from './rules/rule-context.fixture';
 import { actionFingerprint } from './action-fingerprint';
 import { detectKeywordDefend } from './rules/keyword-defend';
@@ -78,6 +83,7 @@ interface SnoozedRow {
 
 const buildPrisma = (rows: Row[] = [], changedIds: string[] = []) => {
   const snoozedRows: SnoozedRow[] = [];
+  const evidenceRows: Array<{ fingerprint: string; evidence: unknown }> = [];
   const created: Array<Record<string, unknown>> = [];
   const events: ActionEventInput[] = [];
   const updated: Array<{
@@ -107,6 +113,9 @@ const buildPrisma = (rows: Row[] = [], changedIds: string[] = []) => {
               firstSeenAt: NOW,
             })),
           ]);
+        }
+        if (args.select?.evidence) {
+          return Promise.resolve(evidenceRows);
         }
         return Promise.resolve(rows);
       },
@@ -140,6 +149,7 @@ const buildPrisma = (rows: Row[] = [], changedIds: string[] = []) => {
 
   return {
     snoozedRows,
+    evidenceRows,
     created: created as unknown as CreatedRow[],
     updated,
     events,
@@ -2137,6 +2147,151 @@ describe('ActionsGenerator', () => {
         touched: 1,
         suppressedByCap: 0,
       });
+    });
+  });
+  describe('what the run cannot judge', () => {
+    const judged = (overrides: Partial<ActionContextApp> = {}) =>
+      actionContext([contextApp(overrides)], { workspaceId: 'ws_default' });
+    const paused = { trackedKeywords: [trackedKeyword({ active: false })] };
+    const silent = (rule: ActionRule) =>
+      useDetectors([{ rule, detect: () => [] }]);
+    const run = async (
+      context: ActionContext,
+      rule: ActionRule,
+      overrides: Partial<Row> = {},
+      evidence?: unknown,
+    ) => {
+      silent(rule);
+      const prisma = buildPrisma(
+        storedRow('fp', {
+          rule,
+          keywordId: 'kw_1',
+          missedSince: MISSED_YESTERDAY,
+          ...overrides,
+        }),
+      );
+      if (evidence !== undefined) {
+        prisma.evidenceRows.push({ fingerprint: 'fp', evidence });
+      }
+      const result = await generatorFor(context, prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+      return { prisma, result };
+    };
+
+    it.each([
+      ['an open defend', 'keyword.defend', {}],
+      ['a done push', 'keyword.push_to_top10', { status: 'DONE' }],
+      ['an open uncovered', 'keyword.add_uncovered', {}],
+    ] as const)(
+      'keeps %s action of a paused keyword',
+      async (_name, rule, overrides) => {
+        const { prisma, result } = await run(judged(paused), rule, overrides);
+
+        expect(result).toMatchObject({ resolved: 0, verified: 0 });
+        expect(prisma.updated).toEqual([]);
+      },
+    );
+
+    it('resolves a prune action of a paused keyword', async () => {
+      const { result } = await run(judged(paused), 'keyword.prune');
+
+      expect(result.resolved).toBe(1);
+    });
+
+    it('verifies a done prune action of a removed keyword', async () => {
+      const { result } = await run(judged(), 'keyword.prune', {
+        status: 'DONE',
+      });
+
+      expect(result.verified).toBe(1);
+    });
+
+    it('resolves an open action of a deleted keyword once it has been missed two days', async () => {
+      const second = await run(judged(), 'keyword.defend');
+      const first = await run(judged(), 'keyword.defend', {
+        missedSince: null,
+      });
+
+      expect(second.result.resolved).toBe(1);
+      expect(first.result.resolved).toBe(0);
+      expect(first.prisma.updated.map(({ data }) => data)).toEqual([
+        { missedSince: NOW },
+      ]);
+    });
+
+    it('never confirms a done action of a deleted keyword', async () => {
+      const { prisma, result } = await run(judged(), 'keyword.defend', {
+        status: 'DONE',
+      });
+
+      expect(result.verified).toBe(0);
+      expect(prisma.updated).toEqual([]);
+    });
+
+    it.each([
+      'keyword.add_uncovered',
+      'keyword.push_to_top10',
+      'metadata.fix_lint',
+    ] as const)(
+      'keeps %s of a market the run could not audit',
+      async (rule) => {
+        const tracked = {
+          trackedKeywords: [trackedKeyword({ country: 'de' })],
+        };
+        const unaudited = await run(judged(tracked), rule, { country: 'de' });
+        const audited = await run(
+          judged({ ...tracked, marketMetadata: [marketEntry('de')] }),
+          rule,
+          { country: 'de' },
+        );
+
+        expect(unaudited.prisma.updated).toEqual([]);
+        expect(audited.result.resolved).toBe(1);
+      },
+    );
+
+    it('resolves the overtake action of a competitor that is no longer tracked', async () => {
+      const rule = 'competitor.investigate_overtake';
+      const evidence = { competitorAppId: 'cmp_1' };
+      const removed = await run(judged(), rule, { keywordId: null }, evidence);
+      const done = await run(
+        judged(),
+        rule,
+        { keywordId: null, status: 'DONE' },
+        evidence,
+      );
+      const tracked = await run(
+        judged({ competitors: [{ id: 'cmp_1', name: null }] }),
+        rule,
+        { keywordId: null, status: 'DONE' },
+        evidence,
+      );
+
+      expect(removed.result.resolved).toBe(1);
+      expect(done.result.verified).toBe(0);
+      expect(done.prisma.updated).toEqual([]);
+      expect(tracked.result.verified).toBe(1);
+    });
+
+    it('reads the competitor from the stored evidence of the overtake rule only', async () => {
+      const { prisma } = await run(judged(), 'keyword.defend');
+      const calls = prisma.actionItem.findMany.mock.calls.map(([args]) => args);
+      const withEvidence = calls.filter((args) => args.select?.evidence);
+
+      expect(withEvidence).toHaveLength(1);
+      expect(withEvidence[0].where?.rule).toEqual({
+        in: ['competitor.investigate_overtake'],
+      });
+      expect(
+        calls.some(
+          (args) =>
+            args.select?.fingerprint &&
+            !args.select?.evidence &&
+            args.select?.missedSince,
+        ),
+      ).toBe(true);
     });
   });
 });
