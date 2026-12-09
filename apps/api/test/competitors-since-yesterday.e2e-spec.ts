@@ -15,6 +15,8 @@ import { testDb } from './helpers/test-db';
 import { ownerAgent, useCookies } from './helpers/session';
 import { obliterateQueues, pauseQueues } from './obliterate-queues';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
+import { StoreProviderRegistry } from '../src/store-providers/store-provider.registry';
+import { NO_STORE_REGISTRY } from './helpers/no-store-registry';
 
 describe('GET /apps/:id/competitors/since-yesterday (e2e)', () => {
   let app: INestApplication<App>;
@@ -36,7 +38,10 @@ describe('GET /apps/:id/competitors/since-yesterday (e2e)', () => {
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(StoreProviderRegistry)
+      .useValue(NO_STORE_REGISTRY)
+      .compile();
 
     app = moduleFixture.createNestApplication();
     useCookies(app);
