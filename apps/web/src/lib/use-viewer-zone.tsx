@@ -4,6 +4,7 @@ import {
   createContext,
   use,
   useCallback,
+  useMemo,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -83,11 +84,12 @@ export function ViewerZoneProvider({
   preferred?: TimePreference;
   children: ReactNode;
 }) {
-  return (
-    <ServerTimeContext value={{ zone, clock, preferred }}>
-      {children}
-    </ServerTimeContext>
+  const { timeZone, clockFormat } = preferred;
+  const value = useMemo<ServerTime>(
+    () => ({ zone, clock, preferred: { timeZone, clockFormat } }),
+    [zone, clock, timeZone, clockFormat],
   );
+  return <ServerTimeContext value={value}>{children}</ServerTimeContext>;
 }
 
 export function StoredTimeProvider({ children }: { children: ReactNode }) {
