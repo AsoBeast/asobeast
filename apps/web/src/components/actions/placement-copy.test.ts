@@ -109,6 +109,18 @@ describe("roomNote", () => {
       "It needs 4 characters and 1 is free: replace weaker words",
     );
   });
+
+  it("says none are free instead of a negative count", () => {
+    expect(roomNote(placement({ room: false, needs: 10, free: -20 }))).toBe(
+      "It needs 10 characters and none are free: replace weaker words",
+    );
+  });
+
+  it("says none are free when the plan left no characters", () => {
+    expect(roomNote(placement({ room: false, needs: 10, free: 0 }))).toBe(
+      "It needs 10 characters and none are free: replace weaker words",
+    );
+  });
 });
 
 describe("blockedStep", () => {
