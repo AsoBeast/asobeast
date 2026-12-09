@@ -4,9 +4,10 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { useQueryState } from "nuqs";
 import type { AppSummary, ShareOfVoice } from "@asobeast/shared";
 import { useKeywordScope } from "@/components/app-detail/use-market";
-import { appSummaryOptions } from "@/lib/queries";
+import { appDetailOptions, appSummaryOptions } from "@/lib/queries";
 import {
   showsPeers,
+  top10ViewParser,
   visibilityViewParser,
   type Top10View,
   type VisibilityView,
@@ -26,6 +27,16 @@ export function overviewTitle(
   return showsPeers(view, top10View)
     ? "Top 10 share against peers"
     : OVERVIEW_VIEW_TITLES[view];
+}
+
+export function useTop10View(id: string): {
+  comparable: boolean;
+  top10View: Top10View;
+} {
+  const [top10View] = useQueryState("top10", top10ViewParser);
+  const { data: app } = useSuspenseQuery(appDetailOptions(id));
+  const comparable = !app.isCompetitor;
+  return { comparable, top10View: comparable ? top10View : "bands" };
 }
 
 const UNMEASURED_SHARE: ShareOfVoice = {

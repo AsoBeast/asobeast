@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useDeferredValue, type ReactNode } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { useQueryState } from "nuqs";
 import { useKeywordScope } from "@/components/app-detail/use-market";
 import { ChartSkeleton } from "@/components/charts/ChartStates";
@@ -13,10 +12,8 @@ import { PeerComparisonHelp } from "@/components/visibility/PeerComparisonHelp";
 import { ShareOfVoiceHelp } from "@/components/visibility/ShareOfVoiceHelp";
 import { VisibilityHelp } from "@/components/visibility/VisibilityHelp";
 import { VISIBILITY_RANGES, type VisibilityRange } from "@/lib/ranges";
-import { appDetailOptions } from "@/lib/queries";
 import {
   showsPeers,
-  top10ViewParser,
   visibilityRangeParser,
   type VisibilityView,
 } from "@/lib/search-params";
@@ -24,7 +21,7 @@ import { PeerComparisonChart } from "./PeerComparisonChart";
 import { RankBandsChart } from "./RankBandsChart";
 import { RatingTrendChart } from "./RatingTrendChart";
 import { Top10ViewSwitch } from "./Top10ViewSwitch";
-import { overviewTitle } from "./use-overview-view";
+import { overviewTitle, useTop10View } from "./use-overview-view";
 import { ShareOfVoiceChart } from "./ShareOfVoiceChart";
 import { VisibilityAreaChart } from "./VisibilityAreaChart";
 import { VisibilityShare } from "./VisibilityShare";
@@ -71,10 +68,7 @@ export function OverviewChart({
 }) {
   const { country, home } = useKeywordScope(id);
   const [range, setRange] = useQueryState("range", visibilityRangeParser);
-  const [top10View] = useQueryState("top10", top10ViewParser);
-  const { data: app } = useSuspenseQuery(appDetailOptions(id));
-  const comparable = !app.isCompetitor;
-  const requestedTop10View = comparable ? top10View : "bands";
+  const { comparable, top10View: requestedTop10View } = useTop10View(id);
   const shownRange = useDeferredValue(range);
   const shownView = useDeferredValue(view);
   const shownTop10View = useDeferredValue(requestedTop10View);

@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
-import { APP_1_DETAIL } from "./fixtures.mts";
+import { APP_1_DETAIL, APP_RIVAL_ID } from "./fixtures.mts";
 
 const OVERVIEW = `/apps/${APP_1_DETAIL.id}`;
 const APP_NAME = APP_1_DETAIL.name ?? "";
@@ -191,6 +191,27 @@ test("prints an overview report header with the ranges shown", async ({
   }
   await expect(
     page.getByText(/^Printed .+ \(UTC\) from AsoBeast$/),
+  ).toBeVisible();
+});
+
+test("prints the name of the top 10 chart the overview shows", async ({
+  page,
+}) => {
+  const peers = "?visView=top10&top10=peers&range=90d";
+  await open(page, `${OVERVIEW}${peers}`);
+  await printed(page);
+  await expect(
+    page.getByText("Top 10 share against peers: Last 90 days", {
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  await open(page, `/apps/${APP_RIVAL_ID}${peers}`);
+  await printed(page);
+  await expect(
+    page.getByText("Tracked keywords by rank band: Last 90 days", {
+      exact: true,
+    }),
   ).toBeVisible();
 });
 
