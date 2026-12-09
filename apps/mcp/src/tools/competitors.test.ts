@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 describe("competitor tools", () => {
-  it("registers the competitor list, analysis, suggestions and shelf presence as read only tools", () => {
+  it("registers the competitor list, analysis, suggestions, shelf presence and moves since yesterday as read only tools", () => {
     const { server, tools } = createHarness();
     const { client } = stubFetch(() => ({ status: 200, body: [] }));
     registerCatalogTools(server, client, COMPETITOR_TOOLS);
@@ -21,6 +21,7 @@ describe("competitor tools", () => {
       "competitor_analysis",
       "competitor_suggestions",
       "shelf_presence",
+      "competitors_since_yesterday",
     ]) {
       expect(tools.get(name)?.config.annotations?.readOnlyHint).toBe(true);
     }
@@ -35,12 +36,14 @@ describe("competitor tools", () => {
     await tools.get("competitor_analysis")!.handler({ appId: "app-1" });
     await tools.get("competitor_suggestions")!.handler({ appId: "app-1" });
     await tools.get("shelf_presence")!.handler({ appId: "app-1" });
+    await tools.get("competitors_since_yesterday")!.handler({ appId: "app-1" });
 
     expect(calls.map((call) => new URL(call.url).pathname)).toEqual([
       "/apps/app-1/competitors",
       "/apps/app-1/competitors/analysis",
       "/apps/app-1/competitors/suggestions",
       "/apps/app-1/competitors/shelf-presence",
+      "/apps/app-1/competitors/since-yesterday",
     ]);
   });
 });

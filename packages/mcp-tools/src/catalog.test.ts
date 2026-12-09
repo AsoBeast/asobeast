@@ -532,6 +532,7 @@ describe("the competitor, comparison and chart tools", () => {
     "list_competitors",
     "competitor_analysis",
     "shelf_presence",
+    "competitors_since_yesterday",
     "keyword_comparison",
     "category_ranks",
     "top_chart",
@@ -557,6 +558,12 @@ describe("the competitor, comparison and chart tools", () => {
       "shelf_presence",
       { appId: "app-1" },
       "/apps/app-1/competitors/shelf-presence",
+      undefined,
+    ],
+    [
+      "competitors_since_yesterday",
+      { appId: "app-1" },
+      "/apps/app-1/competitors/since-yesterday",
       undefined,
     ],
     [
