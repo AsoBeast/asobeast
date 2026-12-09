@@ -17,6 +17,7 @@ import {
   trialChargeDeclined,
 } from "@/lib/plan-choice";
 import { accountPlanOptions } from "@/lib/queries";
+import { useViewerZone } from "@/lib/use-viewer-zone";
 import { useAuth } from "./use-auth";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -111,8 +112,9 @@ function TrialBanner({
   card: boolean;
 }) {
   const { data: plan } = useQuery({ ...accountPlanOptions, enabled: card });
+  const zone = useViewerZone();
   const days = daysLeft(endsAt);
-  const line = trialBannerLine(days, card ? plan : undefined);
+  const line = trialBannerLine(days, card ? plan : undefined, zone);
 
   return (
     <AccountBar

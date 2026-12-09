@@ -1,4 +1,5 @@
 import type { ActionEvidence } from "@asobeast/shared";
+import { LocalTime } from "@/components/layout/LocalTime";
 import { Badge } from "@/components/ui/badge";
 import { GradedNumber } from "@/components/ui/graded";
 import { grade } from "@/lib/grade";
@@ -10,10 +11,14 @@ import {
 } from "./evidence-sections";
 
 function FactValue({ fact }: { fact: EvidenceFact }) {
-  if (!fact.grade) return <>{fact.value}</>;
+  const { value } = fact;
+  if (typeof value !== "string") {
+    return <LocalTime value={value.moment} form={value.form} />;
+  }
+  if (!fact.grade) return <>{value}</>;
   return (
     <GradedNumber
-      value={fact.value}
+      value={value}
       grade={grade(fact.grade.metric, fact.grade.value)}
       label={fact.label}
     />

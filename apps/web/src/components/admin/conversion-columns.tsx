@@ -11,7 +11,7 @@ import {
   DEPARTURE_REASON_LABELS,
   WORKSPACE_STAGE_LABELS,
 } from "@/lib/admin-stages";
-import { formatDate, formatDayMonth, formatNumber } from "@/lib/format";
+import { formatDay, formatDayMonth, formatNumber } from "@/lib/format";
 
 const cohortHelper = createColumnHelper<DataTableFeatures, AdminCohortWeek>();
 
@@ -52,7 +52,7 @@ const day = (id: "erasedOn" | "createdOn" | "requestedOn", label: string) =>
     meta: { label },
     header: () => label,
     cell: ({ getValue }) => (
-      <span className="whitespace-nowrap">{formatDate(getValue())}</span>
+      <span className="whitespace-nowrap">{formatDay(getValue())}</span>
     ),
   });
 

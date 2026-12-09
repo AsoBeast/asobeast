@@ -1,11 +1,6 @@
 import type { Store } from "@asobeast/shared";
 import { PRODUCT_NAME } from "@/lib/brand";
-import {
-  formatCountry,
-  formatDate,
-  formatList,
-  storeLabel,
-} from "@/lib/format";
+import { formatCountry, formatDay, formatList, storeLabel } from "@/lib/format";
 
 export interface CaptionSeries {
   label: string;
@@ -33,8 +28,8 @@ export interface CaptionSource {
 
 export function dayRangeLabel(from: string, to: string): string {
   return from === to
-    ? `${formatDate(from)} UTC`
-    : `${formatDate(from)} to ${formatDate(to)} UTC`;
+    ? `${formatDay(from)} UTC`
+    : `${formatDay(from)} to ${formatDay(to)} UTC`;
 }
 
 export function buildChartCaption(source: CaptionSource): ChartCaption {

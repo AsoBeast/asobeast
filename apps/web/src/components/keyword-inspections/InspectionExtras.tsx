@@ -4,8 +4,8 @@ import type {
   KeywordInspectionSummary,
 } from "@asobeast/shared";
 import { useZoneThresholds } from "@/components/keywords/use-zone-thresholds";
-import { formatMoment, formatList } from "@/lib/format";
-import { useViewerZone } from "@/lib/use-viewer-zone";
+import { LocalTime } from "@/components/layout/LocalTime";
+import { formatList } from "@/lib/format";
 import { ZONE_LABELS, zoneMeaning, zoneOf } from "@/lib/keyword-zones";
 import {
   autocompleteLine,
@@ -58,7 +58,6 @@ function InspectionDelta({
   inspection: KeywordInspection;
   previous: KeywordInspectionDelta;
 }) {
-  const zone = useViewerZone();
   const moves = [
     { apps: previous.entered, verb: "entered the top 10" },
     { apps: previous.left, verb: "left the top 10" },
@@ -69,7 +68,8 @@ function InspectionDelta({
         Since the previous inspection
       </h3>
       <p>
-        <span>{`Since ${formatMoment(previous.completedAt, zone)}`}</span>
+        <span>Since </span>
+        <LocalTime value={previous.completedAt} />
         {moves.map((move) => (
           <span key={move.verb}>
             <span> · </span>

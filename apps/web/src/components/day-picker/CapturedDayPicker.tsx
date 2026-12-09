@@ -15,7 +15,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   monthLabel,
@@ -159,7 +159,7 @@ function DayGrid({
                     type="button"
                     data-date={date}
                     data-captured={captured.has(date) || undefined}
-                    aria-label={formatDate(date)}
+                    aria-label={formatDay(date)}
                     aria-pressed={date === value}
                     disabled={!captured.has(date)}
                     tabIndex={date === focused ? 0 : -1}
@@ -209,13 +209,13 @@ export function CapturedDayPicker({
           <Button
             variant="outline"
             aria-label={
-              value ? `Captured day, ${formatDate(value)}` : "Captured day"
+              value ? `Captured day, ${formatDay(value)}` : "Captured day"
             }
             disabled={anchor === null}
             className="min-w-36 justify-start"
           >
             <CalendarDays aria-hidden />
-            {value ? formatDate(value) : "No capture yet"}
+            {value ? formatDay(value) : "No capture yet"}
           </Button>
         </PopoverTrigger>
         <PopoverContent

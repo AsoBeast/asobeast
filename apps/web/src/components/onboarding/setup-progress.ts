@@ -8,12 +8,8 @@ import {
   type SetupStepState,
   type Store,
 } from "@asobeast/shared";
-import {
-  formatCountry,
-  formatDayMonth,
-  formatList,
-  pluralize,
-} from "@/lib/format";
+import { formatCountry, formatList, pluralize } from "@/lib/format";
+import { momentPart, type Phrase } from "@/lib/moment-phrase";
 
 export const STEP_TITLES: Record<SetupStep, string> = {
   competitors: "Pick competitors",
@@ -73,15 +69,18 @@ export function completedFacts({
   home: string;
   markets: number;
   completedAt: string | null;
-}): string[] {
-  return [
-    competitors === null ? null : pluralize(competitors, "competitor"),
+}): Phrase[] {
+  const facts: (Phrase | null)[] = [
+    competitors === null ? null : [pluralize(competitors, "competitor")],
     keywords === null
       ? null
-      : `${pluralize(keywords, "keyword")} in ${formatCountry(home)}`,
-    pluralize(markets, "country", "countries"),
-    completedAt === null ? null : `completed ${formatDayMonth(completedAt)}`,
-  ].filter((fact) => fact !== null);
+      : [`${pluralize(keywords, "keyword")} in ${formatCountry(home)}`],
+    [pluralize(markets, "country", "countries")],
+    completedAt === null
+      ? null
+      : ["completed ", momentPart(completedAt, "dayMonth")],
+  ];
+  return facts.filter((fact) => fact !== null);
 }
 
 export const activeKeywordCount = (

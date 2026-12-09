@@ -105,6 +105,23 @@ describe("eventMeta", () => {
     );
   });
 
+  it.each(["2026-11-14", "2026-11-14T15:00:00.000Z"])(
+    "words the utc day of a start stored as %s",
+    (startsAt) => {
+      expect(
+        eventMeta(
+          appEvent({ startsAt, endsAt: null, badge: null, kind: null }),
+        ),
+      ).toBe("From Nov 14");
+    },
+  );
+
+  it("drops an empty start instead of throwing", () => {
+    expect(eventMeta(appEvent({ startsAt: "", badge: null, kind: null }))).toBe(
+      "Until Dec 5",
+    );
+  });
+
   it("reads a range with one side as from or until", () => {
     expect(eventMeta(appEvent({ endsAt: null }))).toBe(
       "Challenge · Live now · From Nov 20",

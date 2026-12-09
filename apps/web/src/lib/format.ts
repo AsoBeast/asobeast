@@ -214,21 +214,49 @@ export function formatPrice(value: number, currency?: string | null): string {
     : bareAmountFormatter.format(value);
 }
 
-export function formatDate(value: string | null): string {
-  if (!value) return "—";
-  return dateFormatter.format(new Date(value));
+export const NO_TIME = "—";
+export const NO_DAY = "";
+
+function instantOf(value: string | number | Date | null): Date | null {
+  if (value === null || value === "") return null;
+  const instant = new Date(value);
+  return Number.isNaN(instant.getTime()) ? null : instant;
 }
 
-export function formatDateIn(instant: Date, timeZone: string): string {
-  return dateFormatter.format(wallClockIn(instant, timeZone).wall);
+function formatInstant(
+  value: string | null,
+  formatter: Intl.DateTimeFormat,
+): string {
+  const instant = instantOf(value);
+  return instant ? formatter.format(instant) : NO_TIME;
 }
 
-export function formatDayMonth(value: string): string {
-  return dayMonthFormatter.format(new Date(value));
+const UTC_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function dayOf(value: string | null): Date | null {
+  if (value === null || !UTC_DAY.test(value)) return null;
+  const midnight = instantOf(`${value}T00:00:00.000Z`);
+  return midnight?.toISOString().startsWith(value) ? midnight : null;
+}
+
+function formatUtcDay(
+  value: string | null,
+  formatter: Intl.DateTimeFormat,
+): string {
+  const day = dayOf(value);
+  return day ? formatter.format(day) : NO_TIME;
+}
+
+export function formatDay(day: string | null): string {
+  return formatUtcDay(day, dateFormatter);
+}
+
+export function formatDayMonth(day: string): string {
+  return formatUtcDay(day, dayMonthFormatter);
 }
 
 export function formatMonth(value: string): string {
-  return monthFormatter.format(new Date(value));
+  return formatInstant(value, monthFormatter);
 }
 
 function formatClock(instant: Date): string {
@@ -254,15 +282,26 @@ function engineZone(zone: string): string {
 }
 
 function wallClockIn(
-  value: string | number | Date,
+  instant: Date,
   zone: string,
 ): { wall: Date; offset: number } {
-  const instant = new Date(value);
   const offset = tzOffset(engineZone(zone), instant);
   return {
     wall: new Date(instant.getTime() + offset * MINUTE_MS),
     offset: Math.round(offset),
   };
+}
+
+function formatMomentWith(
+  value: string | number | Date | null,
+  zone: string,
+  format: (wall: Date, offset: number) => string,
+  unreadable: string = NO_TIME,
+): string {
+  const instant = instantOf(value);
+  if (!instant) return unreadable;
+  const { wall, offset } = wallClockIn(instant, zone);
+  return format(wall, offset);
 }
 
 function offsetLabel(minutes: number): string {
@@ -274,36 +313,56 @@ function offsetLabel(minutes: number): string {
 }
 
 export function formatMoment(value: string, zone: string): string {
-  const { wall, offset } = wallClockIn(value, zone);
-  return `${dateFormatter.format(wall)}, ${formatClock(wall)} ${offsetLabel(offset)}`;
+  return formatMomentWith(
+    value,
+    zone,
+    (wall, offset) =>
+      `${dateFormatter.format(wall)}, ${formatClock(wall)} ${offsetLabel(offset)}`,
+  );
 }
 
-export function formatMomentDate(value: string, zone: string): string {
-  return dateFormatter.format(wallClockIn(value, zone).wall);
+export function formatMomentDate(
+  value: string | Date | null,
+  zone: string,
+): string {
+  return formatMomentWith(value, zone, (wall) => dateFormatter.format(wall));
 }
 
 export function formatMomentDayMonth(value: string, zone: string): string {
-  return dayMonthFormatter.format(wallClockIn(value, zone).wall);
+  return formatMomentWith(value, zone, (wall) =>
+    dayMonthFormatter.format(wall),
+  );
 }
 
 export function formatMomentClock(value: string, zone: string): string {
-  return formatClock(wallClockIn(value, zone).wall);
+  return formatMomentWith(value, zone, formatClock);
 }
 
 export function momentDay(value: string | number, zone: string): string {
-  return wallClockIn(value, zone).wall.toISOString().slice(0, 10);
+  return formatMomentWith(
+    value,
+    zone,
+    (wall) => wall.toISOString().slice(0, 10),
+    NO_DAY,
+  );
 }
 
 export function formatUtcDateTime(value: string): string {
   return formatMoment(value, "UTC");
 }
 
+export function formatUtcMomentDate(value: string | null): string {
+  return formatMomentDate(value, "UTC");
+}
+
 export function formatUtcClock(value: string): string {
-  return `${formatMomentClock(value, "UTC")} UTC`;
+  return formatMomentWith(value, "UTC", (wall) => `${formatClock(wall)} UTC`);
 }
 
 export function formatRelativeTime(value: string, now: number): string {
-  const diff = new Date(value).getTime() - now;
+  const instant = instantOf(value);
+  if (!instant) return NO_TIME;
+  const diff = instant.getTime() - now;
   const magnitude = Math.abs(diff);
   for (const [unit, ms] of RELATIVE_UNITS) {
     if (magnitude >= ms) {

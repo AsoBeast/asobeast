@@ -3,8 +3,7 @@ import {
   formatCategoryPosition,
   formatCompact,
   formatCountry,
-  formatDate,
-  formatDateIn,
+  formatDay,
   formatMoment,
   formatMomentClock,
   formatMomentDate,
@@ -12,7 +11,10 @@ import {
   momentDay,
   formatUtcDateTime,
   formatUtcClock,
+  formatUtcMomentDate,
   formatDayMonth,
+  NO_DAY,
+  NO_TIME,
   formatMonth,
   formatMeasure,
   formatMeasureFixed,
@@ -157,39 +159,46 @@ describe("formatUsd", () => {
   });
 });
 
-describe("formatDate", () => {
+describe("formatDay", () => {
   it.each([
     ["2026-01-01", "Jan 1, 2026"],
     ["2026-12-31", "Dec 31, 2026"],
   ])("renders the utc date %s as %s", (value, expected) => {
-    expect(formatDate(value)).toBe(expected);
+    expect(formatDay(value)).toBe(expected);
   });
 
   it("renders a placeholder for a missing date", () => {
-    expect(formatDate(null)).toBe("—");
+    expect(formatDay(null)).toBe("—");
   });
 
   it("renders a placeholder for an empty date", () => {
-    expect(formatDate("")).toBe("—");
+    expect(formatDay("")).toBe("—");
   });
 
   it("keeps a day on its date in a runner west of UTC", () => {
-    expect(formatDate("2026-07-04")).toBe("Jul 4, 2026");
+    expect(formatDay("2026-07-04")).toBe("Jul 4, 2026");
     expect(formatDayMonth("2026-01-01")).toBe("Jan 1");
+  });
+
+  it.each([
+    "2026-07-04T23:30:00.000Z",
+    "2026-02-30",
+    "2026-7-4",
+    "2026-07",
+    "soon",
+  ])("shows a dash for %s, which is not a utc day", (value) => {
+    expect(formatDay(value)).toBe("—");
+    expect(formatDayMonth(value)).toBe("—");
   });
 });
 
-describe("formatDateIn", () => {
-  it("words the day of the instant in the zone", () => {
-    expect(
-      formatDateIn(new Date("2026-11-06T23:30:00.000Z"), "Europe/Warsaw"),
-    ).toBe("Nov 7, 2026");
+describe("formatUtcMomentDate", () => {
+  it("names the utc day of an instant in a runner west of UTC", () => {
+    expect(formatUtcMomentDate("2026-07-04T23:30:00.000Z")).toBe("Jul 4, 2026");
   });
 
-  it("falls back to UTC for a zone the engine does not know", () => {
-    expect(
-      formatDateIn(new Date("2026-11-06T23:30:00.000Z"), "Mars/Olympus"),
-    ).toBe("Nov 6, 2026");
+  it("shows a dash for a missing instant", () => {
+    expect(formatUtcMomentDate(null)).toBe("—");
   });
 });
 
@@ -279,8 +288,8 @@ describe("formatMoment", () => {
     }
   });
 
-  it("still refuses an instant that does not exist", () => {
-    expect(() => formatMoment("not a date", "UTC")).toThrow(RangeError);
+  it("shows a dash for an instant that does not exist", () => {
+    expect(formatMoment("not a date", "UTC")).toBe(NO_TIME);
   });
 
   it.each(["Europe/Warsaw", LA])(
@@ -316,6 +325,18 @@ describe("formatMomentDate", () => {
     ["2026-07-04T00:30:00.000Z", "Mars/Olympus", "Jul 4, 2026"],
   ])("words %s in %s as %s", (value, zone, expected) => {
     expect(formatMomentDate(value, zone)).toBe(expected);
+  });
+
+  it("words the day of the instant in the zone", () => {
+    expect(
+      formatMomentDate(new Date("2026-11-06T23:30:00.000Z"), "Europe/Warsaw"),
+    ).toBe("Nov 7, 2026");
+  });
+
+  it("falls back to UTC for a zone the engine does not know", () => {
+    expect(
+      formatMomentDate(new Date("2026-11-06T23:30:00.000Z"), "Mars/Olympus"),
+    ).toBe("Nov 6, 2026");
   });
 });
 
@@ -378,8 +399,8 @@ describe("formatUtcDateTime", () => {
     );
   });
 
-  it("still refuses an instant that does not exist", () => {
-    expect(() => formatUtcDateTime("not a date")).toThrow(RangeError);
+  it("shows a dash for an instant that does not exist", () => {
+    expect(formatUtcDateTime("not a date")).toBe(NO_TIME);
   });
 
   it("never joins the date and the time with at", () => {
@@ -399,6 +420,41 @@ describe("formatRelativeTime", () => {
     ["2025-01-10T12:00:00.000Z", "last year"],
   ])("renders %s as %s", (value, expected) => {
     expect(formatRelativeTime(value, now)).toBe(expected);
+  });
+});
+
+describe("an unreadable time", () => {
+  const LA = "America/Los_Angeles";
+
+  it.each(["", "not a time", "2026-13-45T99:00:00Z"])(
+    "shows a dash for %j in every moment formatter",
+    (value) => {
+      expect(formatMoment(value, LA)).toBe(NO_TIME);
+      expect(formatMomentClock(value, LA)).toBe(NO_TIME);
+      expect(formatMomentDate(value, LA)).toBe(NO_TIME);
+      expect(formatMomentDayMonth(value, LA)).toBe(NO_TIME);
+      expect(formatUtcDateTime(value)).toBe(NO_TIME);
+      expect(formatUtcClock(value)).toBe(NO_TIME);
+      expect(momentDay(value, "UTC")).toBe(NO_DAY);
+    },
+  );
+
+  it("gives no day for a number that is not a time", () => {
+    expect(momentDay(Number.NaN, "UTC")).toBe(NO_DAY);
+  });
+
+  it("shows a dash in the day and month formatters", () => {
+    expect(formatDay("not a time")).toBe(NO_TIME);
+    expect(formatDayMonth("not a time")).toBe(NO_TIME);
+    expect(formatMonth("not a time")).toBe(NO_TIME);
+  });
+
+  it("shows a dash for a relative time", () => {
+    expect(formatRelativeTime("not a time", Date.now())).toBe(NO_TIME);
+  });
+
+  it("shows a dash for a bad value in a bad zone", () => {
+    expect(formatMoment("not a time", "Mars/Olympus")).toBe(NO_TIME);
   });
 });
 

@@ -3,15 +3,14 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { META_LINE } from "@/components/layout/panel-classes";
 import { useMarket } from "@/components/app-detail/use-market";
-import {
-  formatCompact,
-  formatCountry,
-  formatDate,
-  formatPrice,
-} from "@/lib/format";
+import { PhraseText } from "@/components/layout/LocalTime";
+import { formatCompact, formatCountry, formatPrice } from "@/lib/format";
 import { queryMarket } from "@/lib/market";
+import { momentPart, type Phrase } from "@/lib/moment-phrase";
 import { appListingOptions } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+
+const fact = (key: string, phrase: Phrase) => ({ key, phrase });
 
 export function SnapshotFacts({ id }: { id: string }) {
   const { market, home } = useMarket(id);
@@ -22,14 +21,20 @@ export function SnapshotFacts({ id }: { id: string }) {
 
   const facts = [
     snapshot?.installs != null
-      ? `${formatCompact(snapshot.installs)} installs`
+      ? fact("installs", [`${formatCompact(snapshot.installs)} installs`])
       : null,
-    snapshot?.version ? `v${snapshot.version}` : null,
+    snapshot?.version ? fact("version", [`v${snapshot.version}`]) : null,
     snapshot?.price != null
-      ? formatPrice(snapshot.price, snapshot.currency)
+      ? fact("price", [formatPrice(snapshot.price, snapshot.currency)])
       : null,
-    snapshot ? `Snapshot ${formatDate(snapshot.capturedAt)}${where}` : null,
-  ].filter((fact) => fact !== null);
+    snapshot
+      ? fact("snapshot", [
+          "Snapshot ",
+          momentPart(snapshot.capturedAt, "date"),
+          where,
+        ])
+      : null,
+  ].filter((item) => item !== null);
 
   if (facts.length === 0) {
     return (
@@ -41,10 +46,12 @@ export function SnapshotFacts({ id }: { id: string }) {
 
   return (
     <ul className={cn(META_LINE, "flex flex-wrap items-center gap-x-2")}>
-      {facts.map((fact, index) => (
-        <li key={fact} className="flex items-center gap-x-2">
+      {facts.map(({ key, phrase }, index) => (
+        <li key={key} className="flex items-center gap-x-2">
           {index > 0 ? <span aria-hidden>·</span> : null}
-          <span>{fact}</span>
+          <span>
+            <PhraseText phrase={phrase} />
+          </span>
         </li>
       ))}
     </ul>

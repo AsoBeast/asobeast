@@ -24,7 +24,7 @@ import {
   rankingsOptions,
 } from "@/lib/queries";
 import { survivingNeighbour, useFocusAfterCommit } from "@/lib/focus-handoff";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import {
   presetDays,
   presetToRange,
@@ -79,7 +79,7 @@ function checkFacts(
   const depths = stats.flatMap((row) => (row.latest ? [row.latest.depth] : []));
   const facts = [
     ...(depths.length > 0 ? [`Checked to depth ${Math.max(...depths)}`] : []),
-    ...(through === null ? [] : [`last check ${formatDate(through)}`]),
+    ...(through === null ? [] : [`last check ${formatDay(through)}`]),
     ...(totalSeries > MAX_SERIES
       ? [`showing ${MAX_SERIES} of ${totalSeries} keywords`]
       : []),

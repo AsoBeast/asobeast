@@ -1,4 +1,4 @@
-import { formatDate } from "../src/lib/format";
+import { formatMomentDate } from "../src/lib/format";
 import { COLLECTION_PAUSED } from "../src/lib/plan-choice";
 import { fulfillJson, seedSession } from "./plan-helpers.mts";
 import { expect, test } from "./reporting.mts";
@@ -99,7 +99,7 @@ test.describe("a checkout that started the trial", () => {
 
     await expect(
       page.getByText(
-        `Your free trial has started. The first charge is on ${formatDate(TRIALING_PLAN.renewsAt)}.`,
+        `Your free trial has started. The first charge is on ${formatMomentDate(TRIALING_PLAN.renewsAt, "UTC")}.`,
       ),
     ).toBeVisible();
     await expect(page).toHaveURL("http://localhost:3000/");

@@ -57,7 +57,9 @@ test("shows the month's ai calls and their renewal on the plan card", async ({
   const plan = page.getByRole("region", { name: "Plan" });
   await expect(plan.getByText("AI calls this month")).toBeVisible();
   await expect(plan.getByText("37 of 200")).toBeVisible();
-  await expect(plan.getByText("Renews Nov 1, 2026")).toBeVisible();
+  await expect(
+    plan.getByText("Renews Nov 1, 2026, 12:00 AM UTC"),
+  ).toBeVisible();
   await expect(plan.locator('[data-slot="meter"]')).toHaveCount(3);
 });
 
@@ -73,7 +75,9 @@ test("promises no renewal on the plan card when no ai calls are included", async
 
   const plan = page.getByRole("region", { name: "Plan" });
   await expect(plan.getByText("AI calls this month")).toBeVisible();
-  await expect(plan.getByText("Renews Nov 1, 2026")).toHaveCount(0);
+  await expect(plan.getByText("Renews Nov 1, 2026, 12:00 AM UTC")).toHaveCount(
+    0,
+  );
 });
 
 test("lists the ai calls of each plan on the upgrade page", async ({
@@ -99,7 +103,7 @@ test("lists the ai calls of each plan on the upgrade page", async ({
 });
 
 const ACTION_TITLE = 'Add "habit tracker" to your metadata';
-const SPENT_HINT = "AI calls used up. Renews Nov 1, 2026";
+const SPENT_HINT = "AI calls used up. Renews Nov 1, 2026, 12:00 AM UTC";
 
 const EXPLANATION: ActionExplanation = {
   explanation: "Your title is missing the keyword.",
@@ -176,7 +180,7 @@ test("explains a refused explanation and offers the plans without leaving the pa
 
   await expect(
     page.getByText(
-      "This workspace has used the 200 AI calls its plan includes this month. Renews Nov 1, 2026.",
+      "This workspace has used the 200 AI calls its plan includes this month. Renews Nov 1, 2026, 12:00 AM UTC.",
     ),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "See plans" })).toBeVisible();

@@ -24,7 +24,12 @@ import {
   feedDayLabel,
 } from "@/components/layout/feed-row";
 import { FeedCardSkeleton } from "@/components/dashboard/skeletons";
-import { PANEL_ACTION, PANEL_HEADER } from "@/components/layout/panel-classes";
+import {
+  PANEL_ACTION,
+  PANEL_HEADER,
+  TITLE_WITH_NOTE,
+} from "@/components/layout/panel-classes";
+import { UtcDaysNote } from "@/components/layout/UtcDaysNote";
 import { Tabs, TabsList, TabsOption } from "@/components/ui/tabs";
 import { focusIsLost } from "@/lib/focus-handoff";
 import { formatDayMonth } from "@/lib/format";
@@ -166,9 +171,12 @@ function RecentChanges({ today }: { today: string }) {
   return (
     <Card className="h-full">
       <CardHeader className={PANEL_HEADER}>
-        <CardTitle asChild>
-          <h2>Listing changes</h2>
-        </CardTitle>
+        <div className={TITLE_WITH_NOTE}>
+          <CardTitle asChild>
+            <h2>Listing changes</h2>
+          </CardTitle>
+          <UtcDaysNote />
+        </div>
         {mixed ? (
           <CardAction className={PANEL_ACTION}>
             <Tabs

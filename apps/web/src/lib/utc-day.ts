@@ -5,3 +5,5 @@ export const utcDayNumber = (date: string): number =>
 
 export const dayBefore = (date: string, days: number): string =>
   new Date((utcDayNumber(date) - days) * DAY_MS).toISOString().slice(0, 10);
+
+export const UTC_DAYS_NOTE = "Days in UTC";

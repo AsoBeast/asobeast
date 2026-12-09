@@ -5,6 +5,7 @@ import { Tabs, TabsList, TabsOption } from "@/components/ui/tabs";
 import { storeLabel } from "@/lib/format";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { CapturedDayPicker } from "@/components/day-picker/CapturedDayPicker";
+import { UtcDaysNote } from "@/components/layout/UtcDaysNote";
 import {
   ChartCompareFilter,
   ChartCountryFilter,
@@ -26,7 +27,7 @@ export function ChartToolbar(
   const isMobile = useIsMobile();
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-start gap-2">
       <Tabs
         value={chart.store}
         onValueChange={(next) => onChange(storeChanged(next as Store, chart))}
@@ -47,23 +48,26 @@ export function ChartToolbar(
           <ChartDeviceFilter {...filters} />
         </>
       )}
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        <CapturedDayPicker
-          dates={dates}
-          value={day}
-          onSelect={(date) => onChange({ date })}
-        />
-        {isMobile ? (
-          <ChartFiltersSheet
-            {...filters}
-            active={activeFilterCount(chart, compare)}
+      <div className="flex flex-1 basis-0 flex-wrap-reverse items-center justify-end gap-2">
+        <UtcDaysNote />
+        <div className="flex items-center gap-2">
+          <CapturedDayPicker
+            dates={dates}
+            value={day}
+            onSelect={(date) => onChange({ date })}
           />
-        ) : (
-          <>
-            <ChartCompareFilter {...filters} />
-            <ChartLayoutFilter {...filters} />
-          </>
-        )}
+          {isMobile ? (
+            <ChartFiltersSheet
+              {...filters}
+              active={activeFilterCount(chart, compare)}
+            />
+          ) : (
+            <>
+              <ChartCompareFilter {...filters} />
+              <ChartLayoutFilter {...filters} />
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

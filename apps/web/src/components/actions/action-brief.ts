@@ -5,7 +5,7 @@ import type {
   MetadataField,
 } from "@asobeast/shared";
 import {
-  formatDate,
+  formatDay,
   formatList,
   formatMeasure,
   formatMeasureFixed,
@@ -14,16 +14,20 @@ import {
   pluralize,
 } from "@/lib/format";
 import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
+import { momentPart, phraseText, type MomentPart } from "@/lib/moment-phrase";
 import { ACTION_RULE_LABEL, percent } from "./action-copy";
 import { changedFields } from "./action-headline";
 
-export type BriefSegment = string | { strong: string };
+export type BriefSegment =
+  string | MomentPart | { strong: string | MomentPart };
 export type BriefPart = BriefSegment[];
 
 const NAMED_ENTRANTS = 2;
 const NAMED_KEYWORDS = 2;
 
-const strong = (value: string): BriefSegment => ({ strong: value });
+const strong = (value: string | MomentPart): BriefSegment => ({
+  strong: value,
+});
 const rank = (position: number): string => `#${formatNumber(position)}`;
 const fieldWords = (fields: readonly MetadataField[]): string =>
   formatList(fields.map((field) => METADATA_FIELD_LABELS[field].toLowerCase()));
@@ -125,7 +129,7 @@ const BRIEFS: {
     present([
       fellPart(evidence.visibilityBefore, evidence.visibilityAfter),
       [
-        `your ${changedFields(evidence.fields)} changed on ${formatDate(evidence.changedAt)}`,
+        `your ${changedFields(evidence.fields)} changed on ${formatDay(evidence.changedAt)}`,
       ],
       [`${pluralize(evidence.droppedKeywords.length, "keyword")} fell`],
     ]),
@@ -249,11 +253,11 @@ const BRIEFS: {
         : [`reply rate ${percent(evidence.replyRate)}`],
       evidence.oldestUnansweredAt === null
         ? null
-        : [`oldest from ${formatDate(evidence.oldestUnansweredAt)}`],
+        : ["oldest from ", momentPart(evidence.oldestUnansweredAt, "date")],
     ]),
   "listing.ship_update": (evidence) =>
     present([
-      ["Last update ", strong(formatDate(evidence.storeUpdatedAt))],
+      ["Last update ", strong(momentPart(evidence.storeUpdatedAt, "date"))],
       evidence.competitorMedianDays === null
         ? null
         : [
@@ -335,14 +339,11 @@ export function actionBrief(evidence: ActionEvidence): BriefPart[] {
   }
 }
 
-export function briefText(parts: readonly BriefPart[]): string {
+const segmentText = (segment: BriefSegment): string | MomentPart =>
+  typeof segment === "object" && "strong" in segment ? segment.strong : segment;
+
+export function briefText(parts: readonly BriefPart[], zone: string): string {
   return parts
-    .map((part) =>
-      part
-        .map((segment) =>
-          typeof segment === "string" ? segment : segment.strong,
-        )
-        .join(""),
-    )
+    .map((part) => phraseText(part.map(segmentText), zone))
     .join(" · ");
 }

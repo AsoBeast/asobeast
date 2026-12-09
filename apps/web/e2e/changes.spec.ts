@@ -11,7 +11,7 @@ import {
   RTL_SUBTITLE,
 } from "./changes-fixtures.mts";
 import { layoutBox } from "./layout-box.mts";
-import { formatDate, formatDayMonth } from "../src/lib/format";
+import { formatDay, formatDayMonth } from "../src/lib/format";
 
 const [RECENT, MEASURED, OLDER, UNANCHORED] = APP_1_CHANGE_IMPACT.items;
 
@@ -22,7 +22,7 @@ const changeRow = (page: Page, changedOn: string) =>
   impactCard(page)
     .getByRole("listitem")
     .filter({
-      has: page.getByRole("heading", { level: 3, name: formatDate(changedOn) }),
+      has: page.getByRole("heading", { level: 3, name: formatDay(changedOn) }),
     });
 
 const windowTile = (page: Page, changedOn: string, days: number) =>
@@ -73,7 +73,7 @@ test("the impact card lists every change newest first above the timeline", async
 
   const card = impactCard(page);
   await expect(card.getByRole("heading", { level: 3 })).toHaveText(
-    APP_1_CHANGE_IMPACT.items.map((item) => formatDate(item.changedOn)),
+    APP_1_CHANGE_IMPACT.items.map((item) => formatDay(item.changedOn)),
   );
   await expect(card).toContainText(
     "4 changes to your listing in the last 90 days",
@@ -92,7 +92,7 @@ test("pending windows say when they become measurable", async ({ page }) => {
 
   for (const impact of RECENT.windows) {
     await expect(windowTile(page, RECENT.changedOn, impact.days)).toContainText(
-      `Measurable on ${formatDate(impact.targetDate)}`,
+      `Measurable on ${formatDay(impact.targetDate)}`,
     );
   }
 });
@@ -104,9 +104,7 @@ test("a measured window shows the visibility and keyword movement", async ({
 
   const [week] = MEASURED.windows;
   const tile = windowTile(page, MEASURED.changedOn, 7);
-  await expect(tile).toContainText(
-    `Measured on ${formatDate(week.measuredOn)}`,
-  );
+  await expect(tile).toContainText(`Measured on ${formatDay(week.measuredOn)}`);
   for (const text of [
     "26.6 → 42.1",
     "2 improved, 1 declined",
@@ -125,7 +123,7 @@ test("a window names the later change that falls inside it", async ({
   await page.goto("/apps/app-1/changes");
 
   await expect(windowTile(page, MEASURED.changedOn, 14)).toContainText(
-    `Another change on ${formatDate(RECENT.changedOn)} falls inside this window.`,
+    `Another change on ${formatDay(RECENT.changedOn)} falls inside this window.`,
   );
 });
 
@@ -134,7 +132,7 @@ test("unmeasured windows and unanchored changes say why", async ({ page }) => {
 
   const [, fortnight] = OLDER.windows;
   await expect(windowTile(page, OLDER.changedOn, 14)).toContainText(
-    `No rank check near ${formatDate(fortnight.targetDate)}`,
+    `No rank check near ${formatDay(fortnight.targetDate)}`,
   );
   const unanchored = changeRow(page, UNANCHORED.changedOn);
   await expect(unanchored).toContainText(
@@ -337,10 +335,10 @@ test("the timeline marks the conversion change beside the day of a change", asyn
 
   await expect(
     timeline(page).getByRole("heading", { level: 2, name: /Conversion \+16%/ }),
-  ).toContainText(formatDate(OLDER.changedOn));
+  ).toContainText(formatDay(OLDER.changedOn));
   await expect(
     timeline(page).getByRole("heading", { level: 2, name: /Conversion -11%/ }),
-  ).toContainText(formatDate(UNANCHORED.changedOn));
+  ).toContainText(formatDay(UNANCHORED.changedOn));
   await expect(
     timeline(page).getByRole("heading", { level: 2, name: /Conversion/ }),
   ).toHaveCount(2);
@@ -415,7 +413,7 @@ test("the activity panel gives each app a lane and a mark opens its day", async 
   await expect(page).not.toHaveURL(/owner=|field=/);
   const day = timeline(page).getByRole("heading", {
     level: 2,
-    name: new RegExp(formatDate(MEASURED.changedOn)),
+    name: new RegExp(formatDay(MEASURED.changedOn)),
   });
   await expect(day).toBeFocused();
   await expect(day).toBeInViewport();
@@ -475,7 +473,7 @@ test("a day you changed the listing links its measured effect", async ({
   await expect(
     impactCard(page).getByRole("heading", {
       level: 3,
-      name: formatDate(MEASURED.changedOn),
+      name: formatDay(MEASURED.changedOn),
     }),
   ).toBeInViewport();
 });

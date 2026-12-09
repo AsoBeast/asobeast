@@ -1480,7 +1480,7 @@ export const APP_1_RATINGS_HISTOGRAM: RatingsHistogram = {
   available: true,
   counts: { 1: 420, 2: 310, 3: 940, 4: 4820, 5: 17230 },
   total: 23720,
-  capturedAt: utcDaysAgo(1),
+  capturedAt: utcTimestampDaysAgo(1),
 };
 
 export const APP_1_COMPETITORS: CompetitorItem[] = [

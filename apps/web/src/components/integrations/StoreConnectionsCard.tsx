@@ -13,6 +13,7 @@ import {
   type StoreConnectionItem,
 } from "@asobeast/shared";
 import { useAuth } from "@/components/auth/use-auth";
+import { PhraseText } from "@/components/layout/LocalTime";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -193,7 +194,7 @@ function ConnectionDetails({
   actions: ReactNode;
 }) {
   const zone = useViewerZone();
-  const status = connectionStatusLine(item, zone);
+  const status = connectionStatusLine(item);
   const replies = replyAccessLine(item);
   const warned = status.tone === "warning";
 
@@ -233,7 +234,7 @@ function ConnectionDetails({
               : "text-caption text-muted-foreground"
           }
         >
-          {status.text}
+          <PhraseText phrase={status.text} />
         </p>
         {actions}
       </PanelBody>

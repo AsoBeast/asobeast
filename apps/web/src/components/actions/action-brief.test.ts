@@ -9,7 +9,8 @@ const evidenceOf = (id: string): ActionEvidence => {
   return evidence;
 };
 
-const brief = (id: string): string => briefText(actionBrief(evidenceOf(id)));
+const brief = (id: string): string =>
+  briefText(actionBrief(evidenceOf(id)), "UTC");
 
 describe("actionBrief", () => {
   it("says why an uncovered keyword is worth adding and where it fits", () => {
@@ -58,12 +59,41 @@ describe("actionBrief", () => {
     expect(first).toEqual(["Never ranked in ", { strong: "40" }, " checks"]);
   });
 
+  it.each([
+    ["America/Los_Angeles", "2026-07-11T03:00:00.000Z", "Jul 10, 2026"],
+    ["Pacific/Kiritimati", "2026-07-10T11:00:00.000Z", "Jul 11, 2026"],
+  ])("dates the last store update in %s", (zone, storeUpdatedAt, day) => {
+    const evidence = evidenceOf("act-stale");
+    if (evidence.rule !== "listing.ship_update") throw new Error(evidence.rule);
+
+    expect(
+      briefText(actionBrief({ ...evidence, storeUpdatedAt }), zone),
+    ).toMatch(new RegExp(`^Last update ${day} · `));
+  });
+
+  it.each([
+    ["America/Los_Angeles", "2026-07-11T03:00:00.000Z", "Jul 10, 2026"],
+    ["Pacific/Kiritimati", "2026-07-10T11:00:00.000Z", "Jul 11, 2026"],
+  ])(
+    "dates the oldest unanswered review in %s",
+    (zone, oldestUnansweredAt, day) => {
+      const evidence = evidenceOf("act-reply");
+      if (evidence.rule !== "reviews.reply_negative") {
+        throw new Error(evidence.rule);
+      }
+
+      expect(
+        briefText(actionBrief({ ...evidence, oldestUnansweredAt }), zone),
+      ).toMatch(new RegExp(`oldest from ${day}$`));
+    },
+  );
+
   it("has a reason for every rule the mock queue holds", () => {
     const rules = new Set<string>();
     for (const action of ACTIONS) {
       if (!action.evidence) continue;
       rules.add(action.rule);
-      expect(briefText(actionBrief(action.evidence))).not.toBe("");
+      expect(briefText(actionBrief(action.evidence), "UTC")).not.toBe("");
     }
 
     expect(ACTION_RULES.filter((rule) => !rules.has(rule))).toEqual([]);

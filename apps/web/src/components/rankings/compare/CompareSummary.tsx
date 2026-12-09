@@ -8,7 +8,7 @@ import { DeltaChip } from "@/components/ui/delta-chip";
 import { GradedNumber } from "@/components/ui/graded";
 import { InfoTip } from "@/components/ui/info-tip";
 import {
-  formatDate,
+  formatDay,
   formatDayMonth,
   formatMeasureFixed,
   formatNumber,
@@ -35,7 +35,7 @@ const figureText = (value: number, digits: number): string =>
 function substitution(side: RankingsComparisonSide): string | null {
   return side.day === null || side.day === side.requested
     ? null
-    : `${formatDate(side.requested)} had no check, so ${formatDate(side.day)} is shown`;
+    : `${formatDay(side.requested)} had no check, so ${formatDay(side.day)} is shown`;
 }
 
 function DayLine({ comparison }: { comparison: RankingsComparison }) {
@@ -48,8 +48,8 @@ function DayLine({ comparison }: { comparison: RankingsComparison }) {
       <div className="flex items-center gap-1.5">
         <p className="text-body font-medium">
           {from.day === null
-            ? `Comparing with ${formatDate(to.day)}`
-            : `Comparing ${formatDate(from.day)} with ${formatDate(to.day)}`}
+            ? `Comparing with ${formatDay(to.day)}`
+            : `Comparing ${formatDay(from.day)} with ${formatDay(to.day)}`}
         </p>
         <InfoTip
           label="How the comparison reads each day"
@@ -104,7 +104,7 @@ function SideBar({
       </span>
       {side.day === null ? (
         <span className="text-caption text-faint-foreground">
-          {`No check on or before ${formatDate(side.requested)}`}
+          {`No check on or before ${formatDay(side.requested)}`}
         </span>
       ) : (
         <div className="flex min-w-0 flex-col">

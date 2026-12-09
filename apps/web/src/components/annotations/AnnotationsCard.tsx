@@ -51,7 +51,7 @@ import {
 } from "@/components/layout/InlineQueryError";
 import { addAnnotation, ApiError, deleteAnnotation } from "@/lib/api";
 import { focusCanMoveTo, survivingNeighbour } from "@/lib/focus-handoff";
-import { formatCountry, formatDate } from "@/lib/format";
+import { formatCountry, formatDay } from "@/lib/format";
 import {
   annotationsOptions,
   invalidateAnnotationMutation,
@@ -81,7 +81,7 @@ function AnnotationRow({
   return (
     <li className="flex min-h-10 items-center gap-3 rounded-md py-1 pr-1 pl-2 text-dense transition-colors duration-150 ease-out hover:bg-muted sm:min-h-9">
       <span className="numeric w-24 shrink-0 text-faint-foreground">
-        {formatDate(annotation.date)}
+        {formatDay(annotation.date)}
       </span>
       <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
         <bdi className="font-medium wrap-anywhere">{annotation.label}</bdi>

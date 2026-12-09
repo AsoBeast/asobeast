@@ -10,6 +10,7 @@ import {
   runRows,
   startedSentence,
 } from "./run-progress";
+import { phraseText } from "./moment-phrase";
 
 const status = (
   state: RunState,
@@ -109,15 +110,15 @@ describe("the run progress pill", () => {
   });
 
   it("W-RUN-05 formats the start time with the pinned clock", () => {
-    expect(startedSentence(status("running"), "UTC")).toBe(
+    expect(phraseText(startedSentence(status("running")), "UTC")).toBe(
       `Started ${formatUtcDateTime("2026-10-15T03:00:00.000Z")}.`,
     );
   });
 
   it("W-RUN-05b words the start in the viewer's zone", () => {
-    expect(startedSentence(status("running"), "America/Los_Angeles")).toBe(
-      "Started Oct 14, 2026, 8:00 PM UTC-7.",
-    );
+    expect(
+      phraseText(startedSentence(status("running")), "America/Los_Angeles"),
+    ).toBe("Started Oct 14, 2026, 8:00 PM UTC-7.");
   });
   it("W-RUN-06 hides the pill of a paused run that has not finished", () => {
     expect(pillText(status("running", undefined, true))).toBeNull();

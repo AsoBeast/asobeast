@@ -15,7 +15,7 @@ import {
 } from "@/components/layout/InlineQueryError";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import {
   appDetailOptions,
   keywordBreakdownOptions,
@@ -113,7 +113,7 @@ export function KeywordSheetResults({
   return (
     <SheetSection
       title="Search results"
-      aside={captured ? `Captured ${formatDate(captured.date)}` : undefined}
+      aside={captured ? `Captured ${formatDay(captured.date)}` : undefined}
     >
       <ResultsBody
         read={serp}
