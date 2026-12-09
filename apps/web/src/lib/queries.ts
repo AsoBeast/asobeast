@@ -110,6 +110,7 @@ import {
   getPortfolio,
   getPortfolioHistory,
   getPortfolioInsights,
+  getPeerComparison,
   getRankDistributionHistory,
   getRankings,
   getRankingsComparison,
@@ -239,6 +240,8 @@ export const appKeys = {
       params,
       ...marketKey(country),
     ] as const,
+  peerComparison: (id: string, params: RangeParams, country: string) =>
+    [...appKeys.detail(id), "peer-comparison", params, country] as const,
   rankingsCompareRoot: (id: string) =>
     [...appKeys.rankingsRoot(id), "compare"] as const,
   rankingsCompare: (id: string, days: RangeParams, country?: string) =>
@@ -1078,6 +1081,16 @@ export const rankDistributionHistoryOptions = (
   queryOptions({
     queryKey: appKeys.rankDistribution(id, params, country),
     queryFn: () => getRankDistributionHistory(id, params, country),
+  });
+
+export const peerComparisonOptions = (
+  id: string,
+  params: RangeParams,
+  country: string,
+) =>
+  queryOptions({
+    queryKey: appKeys.peerComparison(id, params, country),
+    queryFn: () => getPeerComparison(id, params, country),
   });
 
 export const competitorsOptions = (id: string) =>
