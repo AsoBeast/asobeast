@@ -51,9 +51,11 @@ function tallyApps(
   return tally;
 }
 
+const byCodeUnits = (a: string, b: string): number =>
+  Number(a > b) - Number(a < b);
+
 const byPresence = (a: PeerCandidate, b: PeerCandidate): number =>
-  b.presence - a.presence ||
-  (a.storeAppId < b.storeAppId ? -1 : a.storeAppId > b.storeAppId ? 1 : 0);
+  b.presence - a.presence || byCodeUnits(a.storeAppId, b.storeAppId);
 
 export function selectPeers(
   keywords: ReadonlyMap<string, DayLists>,
