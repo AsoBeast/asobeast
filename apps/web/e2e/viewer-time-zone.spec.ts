@@ -19,7 +19,10 @@ import { fulfillJson, seedSession } from "./plan-helpers.mts";
 import { seedViewer } from "./viewer.mts";
 import { formatDayMonth, formatMomentDate } from "../src/lib/format";
 import { UTC_DAYS_NOTE } from "../src/lib/utc-day";
-import { VIEWER_ZONE_COOKIE } from "../src/lib/viewer-zone";
+import {
+  VIEWER_CLOCK_COOKIE,
+  VIEWER_ZONE_COOKIE,
+} from "../src/lib/viewer-zone";
 
 const LOS_ANGELES = "America%2FLos_Angeles";
 const KIRITIMATI = "Pacific%2FKiritimati";
@@ -100,6 +103,66 @@ const alertsHeading = (page: Page) =>
 const zoneCookie = async (context: BrowserContext) =>
   (await context.cookies()).find(({ name }) => name === VIEWER_ZONE_COOKIE)
     ?.value;
+
+const clockCookie = async (context: BrowserContext) =>
+  (await context.cookies()).find(({ name }) => name === VIEWER_CLOCK_COOKIE)
+    ?.value;
+
+test.describe("the browser's clock", () => {
+  test.describe("a browser in Britain", () => {
+    test.use({ locale: "en-GB", timezoneId: "Europe/London" });
+
+    test("reads a 24 hour clock after hydration and keeps it in a cookie", async ({
+      page,
+      context,
+    }) => {
+      const errors = collectPageErrors(page);
+      await page.goto("/settings");
+
+      await expect(budgetTimes(page).first()).toHaveText(
+        "Jul 31, 2026, 04:00 UTC+1",
+      );
+      await expect.poll(() => clockCookie(context)).toBe("24h");
+      await page.waitForLoadState("networkidle");
+      expect(errors).toEqual([]);
+    });
+
+    test("renders the 24 hour clock in the server HTML once the cookie is known", async ({
+      page,
+      context,
+    }) => {
+      await seedCookies(context, {
+        [VIEWER_CLOCK_COOKIE]: "24h",
+        [VIEWER_ZONE_COOKIE]: "Europe%2FLondon",
+      });
+
+      const html = await serverHtml(page, "/settings");
+
+      expect(html).toContain(">Jul 31, 2026, 04:00 UTC+1<");
+      expect(html).not.toMatch(/\d (AM|PM) UTC/);
+    });
+  });
+
+  test("an American browser keeps the 12 hour clock", async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/settings");
+
+    await expect(budgetSentence(page)).toContainText(NEXT_RUN_IN_UTC);
+    await expect.poll(() => clockCookie(context)).toBe("12h");
+  });
+
+  test("a clock cookie it cannot trust renders 12 hour and is rewritten", async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, { [VIEWER_CLOCK_COOKIE]: "h23" });
+
+    expect(await serverText(page, "/settings")).toContain(NEXT_RUN_IN_UTC);
+    await expect.poll(() => clockCookie(context)).toBe("12h");
+  });
+});
 
 test.describe("a viewer in Los Angeles", () => {
   test.use({ timezoneId: "America/Los_Angeles" });

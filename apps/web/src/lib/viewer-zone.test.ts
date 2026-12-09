@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  browserValueStore,
+  clockCookie,
+  clockCookieToWrite,
+  readBrowserClock,
+  trustedClock,
   trustedZone,
   zoneCookie,
   zoneCookieToWrite,
-  zoneStore,
 } from "./viewer-zone";
 
 afterEach(() => {
@@ -48,7 +52,7 @@ describe("zoneCookieToWrite", () => {
   });
 });
 
-describe("zoneStore", () => {
+describe("browserValueStore", () => {
   const stubPage = () => {
     const page = { document: new EventTarget(), window: new EventTarget() };
     vi.stubGlobal("document", page.document);
@@ -58,7 +62,7 @@ describe("zoneStore", () => {
 
   it("reads the browser zone once", () => {
     const read = vi.fn(() => "Europe/Warsaw");
-    const store = zoneStore(read);
+    const store = browserValueStore(read);
 
     expect(store.snapshot()).toBe("Europe/Warsaw");
     expect(store.snapshot()).toBe("Europe/Warsaw");
@@ -68,7 +72,7 @@ describe("zoneStore", () => {
   it("tells every subscriber once when the tab comes back in another zone", () => {
     const page = stubPage();
     const read = vi.fn(() => "Europe/Warsaw");
-    const store = zoneStore(read);
+    const store = browserValueStore(read);
     const first = vi.fn();
     const second = vi.fn();
     store.snapshot();
@@ -87,7 +91,7 @@ describe("zoneStore", () => {
   it("stops listening when the last subscriber leaves", () => {
     const page = stubPage();
     const read = vi.fn(() => "Europe/Warsaw");
-    const store = zoneStore(read);
+    const store = browserValueStore(read);
     const leaveFirst = store.subscribe(vi.fn());
     const leaveSecond = store.subscribe(vi.fn());
     store.snapshot();
@@ -103,7 +107,7 @@ describe("zoneStore", () => {
   it("reads the zone again when a subscriber returns after all had left", () => {
     stubPage();
     const read = vi.fn(() => "Europe/Warsaw");
-    const store = zoneStore(read);
+    const store = browserValueStore(read);
     const leave = store.subscribe(vi.fn());
     store.snapshot();
     leave();
@@ -112,5 +116,69 @@ describe("zoneStore", () => {
     store.subscribe(vi.fn());
 
     expect(store.snapshot()).toBe("Asia/Tokyo");
+  });
+});
+
+describe("trustedClock", () => {
+  it.each(["12h", "24h"] as const)("keeps %s", (clock) => {
+    expect(trustedClock(clock)).toBe(clock);
+  });
+
+  it.each([undefined, "", "h23", "24", "24h; path=/"])(
+    "renders a 12 hour clock for %s, which it does not trust",
+    (value) => {
+      expect(trustedClock(value)).toBe("12h");
+    },
+  );
+});
+
+describe("readBrowserClock", () => {
+  const stubHour12 = (hour12: boolean | undefined) => {
+    vi.stubGlobal("Intl", {
+      ...Intl,
+      DateTimeFormat: vi.fn(function () {
+        return { resolvedOptions: () => ({ hour12 }) };
+      }),
+    });
+  };
+
+  it("reads a 24 hour clock from a browser that does not use 12 hours", () => {
+    stubHour12(false);
+    expect(readBrowserClock()).toBe("24h");
+  });
+
+  it("reads a 12 hour clock from a browser that uses one", () => {
+    stubHour12(true);
+    expect(readBrowserClock()).toBe("12h");
+  });
+
+  it("reads a 12 hour clock when the browser does not say", () => {
+    stubHour12(undefined);
+    expect(readBrowserClock()).toBe("12h");
+  });
+});
+
+describe("clockCookie", () => {
+  it("writes the clock the way the zone is written", () => {
+    expect(clockCookie("24h")).toBe(
+      "asobeast_clock=24h; path=/; max-age=31536000; samesite=lax",
+    );
+  });
+});
+
+describe("clockCookieToWrite", () => {
+  it("writes only when the raw cookie differs from the browser", () => {
+    expect(clockCookieToWrite("", "24h")).toBe(clockCookie("24h"));
+    expect(clockCookieToWrite("a=1; asobeast_clock=24h", "24h")).toBeNull();
+    expect(clockCookieToWrite("asobeast_clock=12h", "24h")).toBe(
+      clockCookie("24h"),
+    );
+  });
+
+  it("stops after one write for a refused value", () => {
+    expect(clockCookieToWrite("asobeast_clock=h23", "12h")).toBe(
+      clockCookie("12h"),
+    );
+    expect(clockCookieToWrite("asobeast_clock=12h", "12h")).toBeNull();
   });
 });

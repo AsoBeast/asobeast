@@ -12,7 +12,7 @@ const render = (
   form?: MomentForm,
 ): string =>
   renderToStaticMarkup(
-    <ViewerZoneProvider zone={zone}>
+    <ViewerZoneProvider clock="12h" zone={zone}>
       <LocalTime value={value} form={form} />
     </ViewerZoneProvider>,
   );

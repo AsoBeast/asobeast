@@ -23,9 +23,8 @@ import {
   formatNumber,
   pluralize,
   storeLabel,
-  TWELVE_HOUR,
 } from "@/lib/format";
-import { useViewerZone } from "@/lib/use-viewer-zone";
+import { useClockFormat, useViewerZone } from "@/lib/use-viewer-zone";
 import { ZONE_LABELS, zoneOf, type ZoneThresholds } from "@/lib/keyword-zones";
 import { cn } from "@/lib/utils";
 import { DeleteInspectionButton } from "./DeleteInspectionButton";
@@ -77,6 +76,7 @@ function LogRow({
   onDeleted: (id: string) => void;
 }) {
   const zone = useViewerZone();
+  const clock = useClockFormat();
   const done = item.status === "DONE";
   const storefront = storefrontCode(item.store, item.country);
   const day = formatMomentDayMonth(item.completedAt ?? item.requestedAt, zone);
@@ -129,7 +129,7 @@ function LogRow({
       <DeleteInspectionButton
         id={item.id}
         keyword={item.keyword}
-        subject={`${item.keyword} in ${storeLabel(item.store)} ${formatCountry(item.country)} from ${formatMoment(item.requestedAt, zone, TWELVE_HOUR)}`}
+        subject={`${item.keyword} in ${storeLabel(item.store)} ${formatCountry(item.country)} from ${formatMoment(item.requestedAt, zone, clock)}`}
         onDeleted={onDeleted}
       />
     </li>

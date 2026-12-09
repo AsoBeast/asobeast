@@ -11,10 +11,9 @@ import {
   aiAllowanceSpent,
   aiCallsLeftText,
 } from "@/lib/ai-allowance";
-import { TWELVE_HOUR } from "@/lib/format";
 import { phraseText } from "@/lib/moment-phrase";
 import { accountPlanOptions } from "@/lib/queries";
-import { useViewerZone } from "@/lib/use-viewer-zone";
+import { useClockFormat, useViewerZone } from "@/lib/use-viewer-zone";
 
 function useAiUsage() {
   return useQuery(accountPlanOptions).data?.usage.aiCalls;
@@ -41,11 +40,12 @@ export function useAiFailureToast(): (
 ) => void {
   const router = useRouter();
   const zone = useViewerZone();
+  const clock = useClockFormat();
   return (error, fallback) => {
     const detail =
       error instanceof ApiError ? error.envelope.aiAllowance : undefined;
     if (detail) {
-      toast.error(phraseText(aiAllowanceRefusal(detail), zone, TWELVE_HOUR), {
+      toast.error(phraseText(aiAllowanceRefusal(detail), zone, clock), {
         action: detail.upgradeTo
           ? { label: "See plans", onClick: () => router.push(UPGRADE_PATH) }
           : undefined,

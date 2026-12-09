@@ -7,7 +7,10 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
 import { SIGNED_IN_ROUTES, TRIAL_ROUTES, seedCookies } from "./routes.mts";
 import { APP_EUR_ID, APP_HUF_ID, APP_JPY_ID } from "./fixtures.mts";
-import { VIEWER_ZONE_COOKIE } from "../src/lib/viewer-zone";
+import {
+  VIEWER_CLOCK_COOKIE,
+  VIEWER_ZONE_COOKIE,
+} from "../src/lib/viewer-zone";
 
 const AFFECTED_ROUTES = [
   ["settings", "/settings"],
@@ -136,7 +139,24 @@ test.describe("on a phone in Japan", () => {
   }
 
   for (const [name, path] of AFFECTED_ROUTES) {
-    test(`${name} hydrates without an uncaught error with its zone already known`, async ({
+    test(`${name} hydrates without an uncaught error with its zone and clock already known`, async ({
+      page,
+      context,
+    }) => {
+      await seedCookies(context, {
+        [VIEWER_ZONE_COOKIE]: TOKYO,
+        [VIEWER_CLOCK_COOKIE]: "24h",
+      });
+      const errors = await settled(page, path);
+
+      expect(errors, `${name} (${path}) threw: ${errors.join(", ")}`).toEqual(
+        [],
+      );
+    });
+  }
+
+  for (const [name, path] of AFFECTED_ROUTES) {
+    test(`${name} hydrates without an uncaught error when only its zone is known`, async ({
       page,
       context,
     }) => {
@@ -153,14 +173,17 @@ test.describe("on a phone in Japan", () => {
     page,
     context,
   }) => {
-    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: TOKYO });
+    await seedCookies(context, {
+      [VIEWER_ZONE_COOKIE]: TOKYO,
+      [VIEWER_CLOCK_COOKIE]: "24h",
+    });
     const errors = collectPageErrors(page);
 
     const html = (await (await page.goto("/settings"))?.text()) ?? "";
     await page.waitForLoadState("networkidle");
 
     expect(html).toContain(">The next run starts <");
-    expect(html).toContain(">Jul 31, 2026, 12:00 PM UTC+9<");
+    expect(html).toContain(">Jul 31, 2026, 12:00 UTC+9<");
     expect(errors).toEqual([]);
   });
 
@@ -168,19 +191,22 @@ test.describe("on a phone in Japan", () => {
     page,
     context,
   }) => {
-    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: "Europe%2FWarsaw" });
+    await seedCookies(context, {
+      [VIEWER_ZONE_COOKIE]: "Europe%2FWarsaw",
+      [VIEWER_CLOCK_COOKIE]: "24h",
+    });
     const errors = collectPageErrors(page);
 
     const html = (await (await page.goto("/settings"))?.text()) ?? "";
 
-    expect(html).toContain("Jul 31, 2026, 5:00 AM UTC+2");
+    expect(html).toContain("Jul 31, 2026, 05:00 UTC+2");
     await expect(
       page
         .getByRole("main")
         .locator("p", { hasText: "The next run starts" })
         .locator("time > [aria-hidden]")
         .first(),
-    ).toHaveText("Jul 31, 2026, 12:00 PM UTC+9");
+    ).toHaveText("Jul 31, 2026, 12:00 UTC+9");
     await expect.poll(() => zoneCookie(context)).toBe(TOKYO);
     await page.waitForLoadState("networkidle");
     expect(errors).toEqual([]);

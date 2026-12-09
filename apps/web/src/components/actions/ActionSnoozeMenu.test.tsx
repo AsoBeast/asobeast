@@ -7,7 +7,7 @@ const SNOOZED_AT = Date.parse("2026-07-04T00:30:00.000Z");
 
 const wakeButton = (zone: string) =>
   renderToStaticMarkup(
-    <ViewerZoneProvider zone={zone}>
+    <ViewerZoneProvider clock="12h" zone={zone}>
       <ActionSnoozeMenu
         status="SNOOZED"
         snoozedUntil={snoozeUntil(7, SNOOZED_AT)}
