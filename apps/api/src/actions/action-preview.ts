@@ -113,7 +113,7 @@ export function previewActions(
     liveBefore.map((action) => action.fingerprint),
   );
   return {
-    resolves: liveBefore.filter(
+    resolves: [...before.values()].filter(
       (action) => !afterByFingerprint.has(action.fingerprint),
     ),
     opens: after.filter(

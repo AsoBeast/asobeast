@@ -174,6 +174,24 @@ describe('previewActions', () => {
     expect(preview.resolves).toEqual([]);
   });
 
+  it('an action held before the draft that the draft covers resolves', () => {
+    const sources = sourcesOf({ us: listing() });
+    const held = { ...qualifying('photo editor'), scoreOutdated: true };
+    const baseline = contextOf(sources, [held]);
+
+    const preview = previewActions(
+      baseline,
+      drafted(baseline, { sources, active: [held] }, 'us', {
+        description: 'Snap Studio is a photo editor for every picture.',
+      }),
+      NOW,
+    );
+
+    expect(
+      preview.resolves.map((action) => [action.keywordId, action.withheld]),
+    ).toEqual([['kw_photo editor_us', true]]);
+  });
+
   it('an unchanged draft changes nothing', () => {
     const sources = sourcesOf({ us: listing() });
     const active = [qualifying('photo editor')];
