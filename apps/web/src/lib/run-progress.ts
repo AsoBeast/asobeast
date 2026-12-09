@@ -60,11 +60,11 @@ export function pillText(status: AppRunStatus): string | null {
 export function pillLabel(status: AppRunStatus): string {
   switch (status.state) {
     case "complete":
-      return "Today's run complete";
+      return "Daily run complete";
     case "delayed":
-      return `Today's run delayed: ${doneCount(status)} checks done`;
+      return `Daily run delayed: ${doneCount(status)} checks done`;
     default:
-      return `Today's run: ${doneCount(status)} checks done`;
+      return `Daily run: ${doneCount(status)} checks done`;
   }
 }
 

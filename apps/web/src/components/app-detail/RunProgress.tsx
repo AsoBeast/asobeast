@@ -77,7 +77,7 @@ export function RunProgress({ appId }: { appId: string }) {
         >
           <div className="flex flex-col gap-0.5">
             <h3 id={headingId} className="text-dense font-medium">
-              Today&rsquo;s run
+              The daily run
             </h3>
             <p className="text-caption text-muted-foreground">
               {startedSentence(data)}

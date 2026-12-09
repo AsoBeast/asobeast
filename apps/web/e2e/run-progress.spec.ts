@@ -19,12 +19,12 @@ test("a running app shows its progress pill and the stages", async ({
   await page.goto("/apps/app-new");
 
   const pill = page.getByRole("button", {
-    name: "Today's run: 6 of 12 checks done",
+    name: "Daily run: 6 of 12 checks done",
   });
   await expect(pill).toContainText("6 of 12");
   await pill.click();
 
-  const run = page.getByRole("dialog", { name: "Today’s run" });
+  const run = page.getByRole("dialog", { name: "The daily run" });
   await expect(run).toBeVisible();
   await expect(run.getByText(/^Started /)).toBeVisible();
   const stages = run.getByRole("listitem");
@@ -47,8 +47,8 @@ test("announces the run on a phone where the count is hidden", async ({
   await page.goto("/apps/app-new");
 
   await expect(
-    page.getByRole("status").filter({ hasText: "Today's run:" }),
-  ).toHaveText("Today's run: 6 of 12 checks done");
+    page.getByRole("status").filter({ hasText: "Daily run:" }),
+  ).toHaveText("Daily run: 6 of 12 checks done");
 });
 
 test("a complete app says so and an idle app shows nothing", async ({
@@ -56,14 +56,12 @@ test("a complete app says so and an idle app shows nothing", async ({
 }) => {
   await page.goto("/apps/app-1");
   await expect(
-    page.getByRole("button", { name: "Today's run complete" }),
+    page.getByRole("button", { name: "Daily run complete" }),
   ).toBeVisible();
 
   await page.goto("/apps/app-2");
   await expect(page.getByRole("button", { name: "Run daily" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Today's run/ })).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole("button", { name: /^Daily run/ })).toHaveCount(0);
 });
 
 test("a delayed run is named", async ({ page, context }) => {
@@ -73,7 +71,7 @@ test("a delayed run is named", async ({ page, context }) => {
 
   await expect(
     page.getByRole("button", {
-      name: "Today's run delayed: 9 of 12 checks done",
+      name: "Daily run delayed: 9 of 12 checks done",
     }),
   ).toContainText("Run delayed");
 });
@@ -87,13 +85,13 @@ test("the pill follows the run and refreshes the keywords", async ({
 
   await page.goto("/apps/app-new/keywords");
   const running = page.getByRole("button", {
-    name: "Today's run: 6 of 12 checks done",
+    name: "Daily run: 6 of 12 checks done",
   });
   await expect(running).toBeVisible();
   const before = keywords();
 
   await expect(
-    page.getByRole("button", { name: "Today's run complete" }),
+    page.getByRole("button", { name: "Daily run complete" }),
   ).toBeVisible({ timeout: RUN_PROGRESS_POLL_MS + 5_000 });
   await expect.poll(keywords).toBeGreaterThan(before);
 });
@@ -102,7 +100,7 @@ test("run daily refreshes the pill at once", async ({ page }) => {
   const runStatus = requestsTo(page, "/api/backend/apps/app-1/run-status");
   await page.goto("/apps/app-1");
   await expect(
-    page.getByRole("button", { name: "Today's run complete" }),
+    page.getByRole("button", { name: "Daily run complete" }),
   ).toBeVisible();
   const before = runStatus();
 
@@ -120,9 +118,7 @@ test("a paused run shows no pill and is not polled", async ({
 
   await page.goto("/apps/app-new");
   await expect(page.getByRole("button", { name: "Run daily" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Today's run/ })).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole("button", { name: /^Daily run/ })).toHaveCount(0);
   await expect.poll(runStatus).toBe(1);
   await page.waitForTimeout(RUN_PROGRESS_POLL_MS + 1_500);
 
@@ -138,6 +134,6 @@ test("a run that completed before the pause keeps its pill", async ({
   await page.goto("/apps/app-1");
 
   await expect(
-    page.getByRole("button", { name: "Today's run complete" }),
+    page.getByRole("button", { name: "Daily run complete" }),
   ).toBeVisible();
 });

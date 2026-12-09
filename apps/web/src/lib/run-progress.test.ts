@@ -43,11 +43,11 @@ describe("the run progress pill", () => {
     expect(pillText(status("delayed"))).toBe("Run delayed");
     expect(pillText(status("idle"))).toBeNull();
     expect(pillLabel(status("running"))).toBe(
-      "Today's run: 12 of 46 checks done",
+      "Daily run: 12 of 46 checks done",
     );
-    expect(pillLabel(status("complete"))).toBe("Today's run complete");
+    expect(pillLabel(status("complete"))).toBe("Daily run complete");
     expect(pillLabel(status("delayed"))).toBe(
-      "Today's run delayed: 12 of 46 checks done",
+      "Daily run delayed: 12 of 46 checks done",
     );
   });
 

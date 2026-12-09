@@ -27,6 +27,11 @@ test.describe("Run daily", () => {
     await page.getByRole("button", { name: "Run daily" }).click();
 
     await expect(page.getByText("Nothing new to queue")).toBeVisible();
+    await expect(
+      page.getByText(
+        "This app's daily checks are already queued, running or done.",
+      ),
+    ).toBeVisible();
     await expect(page.getByText(/^Queued ·/)).toHaveCount(0);
   });
 
