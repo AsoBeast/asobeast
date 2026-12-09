@@ -26,7 +26,7 @@ import type {
 import { formatCheckedPosition, formatRankPosition } from "@asobeast/shared";
 import {
   formatCountry,
-  formatDate,
+  formatDay,
   formatMeasure,
   formatMeasureFixed,
   formatMeasurePair,
@@ -198,7 +198,7 @@ function pruneSections(evidence: KeywordPruneEvidence): Sections {
 function dropSections(evidence: RankInvestigateDropEvidence): Sections {
   return {
     facts: [
-      fact("Changed on", formatDate(evidence.changedAt)),
+      fact("Changed on", formatDay(evidence.changedAt)),
       fact("Visibility before", optionalFixed(evidence.visibilityBefore)),
       fact("Visibility after", optionalFixed(evidence.visibilityAfter)),
       fact("Visibility delta", optionalFixed(evidence.visibilityDelta)),
@@ -233,7 +233,7 @@ function unexplainedSections(
       fact("Mean volatility", optional(evidence.meanVolatility)),
       fact(
         "Your last change",
-        evidence.lastOwnChangeAt ? formatDate(evidence.lastOwnChangeAt) : "—",
+        evidence.lastOwnChangeAt ? formatDay(evidence.lastOwnChangeAt) : "—",
       ),
     ],
     lists: [
@@ -251,7 +251,7 @@ function overtakeSections(
   return {
     facts: [
       fact("Competitor", evidence.competitorName ?? "—"),
-      fact("Changed on", formatDate(evidence.changedAt)),
+      fact("Changed on", formatDay(evidence.changedAt)),
       fact("New title", evidence.newTitle ?? "—"),
       fact("New subtitle", evidence.newSubtitle ?? "—"),
       fact("Keywords passed", formatNumber(evidence.keywords.length)),
@@ -305,7 +305,7 @@ function auditSections(evidence: AuditFixFactorEvidence): Sections {
         "Rubric covered",
         `${evidence.coveredWeight} of ${evidence.totalWeight}`,
       ),
-      fact("Audit date", formatDate(evidence.auditDate)),
+      fact("Audit date", formatDay(evidence.auditDate)),
     ],
     lists: [
       {
@@ -342,7 +342,7 @@ function releaseFacts(
 ): EvidenceFact[] {
   if (!release) return [];
   return [
-    fact("Release", `${release.version} on ${formatDate(release.releasedOn)}`),
+    fact("Release", `${release.version} on ${formatDay(release.releasedOn)}`),
     ...(release.lowShare === null
       ? []
       : [
@@ -410,7 +410,7 @@ function replySections(evidence: ReviewsReplyNegativeEvidence): Sections {
       fact(
         "Oldest unanswered",
         evidence.oldestUnansweredAt
-          ? formatDate(evidence.oldestUnansweredAt)
+          ? formatDay(evidence.oldestUnansweredAt)
           : "—",
       ),
       fact("Window", `${evidence.windowDays} days`),
@@ -422,7 +422,7 @@ function replySections(evidence: ReviewsReplyNegativeEvidence): Sections {
 function staleSections(evidence: ListingShipUpdateEvidence): Sections {
   return {
     facts: [
-      fact("Last store update", formatDate(evidence.storeUpdatedAt)),
+      fact("Last store update", formatDay(evidence.storeUpdatedAt)),
       fact("Days since update", formatNumber(evidence.daysSinceUpdate)),
       fact("Version", evidence.version ?? "—"),
       fact("Competitor median", optionalDays(evidence.competitorMedianDays)),
@@ -457,7 +457,7 @@ function conversionSections(
         "Compared",
         `last ${evidence.windowDays} days against the ${evidence.baselineDays} before`,
       ),
-      fact("Complete through", formatDate(evidence.completeThrough)),
+      fact("Complete through", formatDay(evidence.completeThrough)),
     ],
     lists: [],
   };

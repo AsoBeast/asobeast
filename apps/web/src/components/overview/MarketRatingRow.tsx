@@ -2,7 +2,7 @@ import { GradedNumber } from "@/components/ui/graded";
 import { TableCell, TableRow } from "@/components/ui/table";
 import {
   formatCountry,
-  formatDate,
+  formatDay,
   formatNumber,
   formatRating,
 } from "@/lib/format";
@@ -76,7 +76,7 @@ export function MarketRatingRow({
         {row.capturedAt === null ? (
           <span className="text-muted-foreground">{NOT_CAPTURED}</span>
         ) : (
-          formatDate(row.capturedAt)
+          formatDay(row.capturedAt)
         )}
       </TableCell>
     </TableRow>

@@ -6,7 +6,7 @@ import {
   type StoreConnectionItem,
   type StoreReportState,
 } from "@asobeast/shared";
-import { formatDate, formatMoment, formatMomentDate } from "./format";
+import { formatDay, formatMoment, formatMomentDate } from "./format";
 
 export const STORE_CONNECTIONS_SECTION_ID = "store-connections";
 export const STORE_CONNECTIONS_PATH = `${INTEGRATIONS_PATH}#${STORE_CONNECTIONS_SECTION_ID}`;
@@ -194,5 +194,5 @@ export function appStateLabel(
 
 export function historyLine(app: StoreConnectionApp): string {
   if (!app.firstDate || !app.lastDate) return "No data yet";
-  return `Data from ${formatDate(app.firstDate)} to ${formatDate(app.lastDate)}`;
+  return `Data from ${formatDay(app.firstDate)} to ${formatDay(app.lastDate)}`;
 }

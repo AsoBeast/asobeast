@@ -46,7 +46,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsOption } from "@/components/ui/tabs";
-import { formatDate, formatMoment, formatDayMonth } from "@/lib/format";
+import { formatDay, formatMoment, formatDayMonth } from "@/lib/format";
 import { useViewerZone } from "@/lib/use-viewer-zone";
 import { chartTableParsers, type ChartTableView } from "@/lib/search-params";
 import { numericProps } from "@/lib/table/column-visibility";
@@ -258,7 +258,7 @@ export function ChartTable({
           <CardContent className={cn(PANEL_BLEED, "mt-0 border-t")}>
             <ChartRows
               table={table}
-              caption={`${chartTitle(page.chart)} on ${formatDate(page.capture.date)}`}
+              caption={`${chartTitle(page.chart)} on ${formatDay(page.capture.date)}`}
               isOwn={own}
               onClear={() => void setParams({ q: null })}
             />

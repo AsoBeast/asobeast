@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { accountPlanOptions } from "@/lib/queries";
 import { emptyChartBody } from "./chart-actions";
 
@@ -24,7 +24,7 @@ export function ChartEmpty({
       className={className}
       title={
         captured
-          ? `No capture of this chart on ${formatDate(date)}`
+          ? `No capture of this chart on ${formatDay(date)}`
           : "This chart has not been captured yet"
       }
       body={emptyChartBody(captured, limits)}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ReviewItem, Store } from "@asobeast/shared";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ReplyStateMark } from "./ReplyStateMark";
 import {
@@ -87,7 +87,7 @@ function DeveloperReply({ review }: { review: ReviewItem }) {
     <div className="flex flex-col gap-1 border-l-2 border-border pl-3">
       <p className="text-caption text-muted-foreground">
         Developer reply
-        {review.repliedAt ? ` · ${formatDate(review.repliedAt)}` : null}
+        {review.repliedAt ? ` · ${formatDay(review.repliedAt)}` : null}
       </p>
       <p dir="auto" className="text-body wrap-anywhere whitespace-pre-line">
         {review.replyText}
@@ -98,7 +98,7 @@ function DeveloperReply({ review }: { review: ReviewItem }) {
 
 function reviewFacts(review: ReviewItem): string {
   const version = review.version ? ` · v${review.version}` : "";
-  return ` · ${formatDate(review.reviewedAt)}${version}`;
+  return ` · ${formatDay(review.reviewedAt)}${version}`;
 }
 
 type ReviewTranslationState = ReturnType<typeof useReviewTranslation>;

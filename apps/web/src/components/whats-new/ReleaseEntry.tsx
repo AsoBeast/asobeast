@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { formatDate, pluralize } from "@/lib/format";
+import { formatDay, pluralize } from "@/lib/format";
 import { armFocusHandoff, useFocusClaim } from "@/lib/focus-handoff";
 import { cn } from "@/lib/utils";
 import type { Release } from "@/lib/whats-new/release-notes";
@@ -98,7 +98,7 @@ function FoldedRelease({
         {release.title}
       </span>
       <span className="col-start-2 row-start-1 text-caption text-faint-foreground sm:col-start-3 sm:px-3">
-        <time dateTime={release.date}>{formatDate(release.date)}</time>
+        <time dateTime={release.date}>{formatDay(release.date)}</time>
         <span className="hidden sm:inline">{` · ${pluralize(release.changes.length, "change")}`}</span>
       </span>
       <ChevronRight
@@ -135,7 +135,7 @@ function OpenRelease({
           dateTime={release.date}
           className="text-caption text-muted-foreground"
         >
-          {formatDate(release.date)}
+          {formatDay(release.date)}
         </time>
         {latest ? <Badge variant="brand">Latest</Badge> : null}
       </header>

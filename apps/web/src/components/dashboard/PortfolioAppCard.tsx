@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { TrendChip } from "@/components/ui/delta-chip";
 import {
   formatCountry,
-  formatDate,
+  formatDay,
   formatNumber,
   pluralize,
   storeLabel,
@@ -25,7 +25,7 @@ export function AppStats({ app }: { app: PortfolioApp }) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground">
       <span>{pluralize(app.trackedKeywords, "keyword")}</span>
       <span>{pluralize(app.competitors, "competitor")}</span>
-      <span>Updated {formatDate(app.lastCapturedAt)}</span>
+      <span>Updated {formatDay(app.lastCapturedAt)}</span>
     </div>
   );
 }

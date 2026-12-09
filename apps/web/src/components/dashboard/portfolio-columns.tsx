@@ -22,7 +22,7 @@ import { TrendChip } from "@/components/ui/delta-chip";
 import { GradedNumber } from "@/components/ui/graded";
 import { Separated } from "@/components/ui/separated";
 import {
-  formatDate,
+  formatDay,
   formatNumber,
   formatRating,
   pluralize,
@@ -298,7 +298,7 @@ export const portfolioColumns = columnHelper.columns([
     ),
     cell: ({ row }) => (
       <span className="whitespace-nowrap">
-        {formatDate(row.original.app.lastCapturedAt)}
+        {formatDay(row.original.app.lastCapturedAt)}
       </span>
     ),
   }),

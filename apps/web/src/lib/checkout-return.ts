@@ -4,7 +4,7 @@ import {
   CHECKOUT_SESSION_PARAM,
   type AccountPlan,
 } from "@asobeast/shared";
-import { formatDate } from "./format";
+import { formatDay } from "./format";
 
 export function searchOf(requested: string | null): string {
   if (requested === null) return "";
@@ -40,5 +40,5 @@ export function urlWithoutCheckout(pathname: string, search: string): string {
 
 export function trialStartedToast(plan: AccountPlan): string | null {
   if (!plan.trialing || !plan.renewsAt) return null;
-  return `Your free trial has started. The first charge is on ${formatDate(plan.renewsAt)}.`;
+  return `Your free trial has started. The first charge is on ${formatDay(plan.renewsAt)}.`;
 }

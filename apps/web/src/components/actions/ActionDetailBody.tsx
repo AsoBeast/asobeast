@@ -5,7 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isNotFound } from "@/lib/api";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { workbenchDraftLink } from "./action-links";
 import { ActionEvidencePanel } from "./ActionEvidencePanel";
 import { ActionExplain } from "./ActionExplain";
@@ -133,7 +133,7 @@ export function ActionDetailBody({
       </Section>
       <ActionExplain item={shown} />
       <p className="text-caption text-muted-foreground">
-        Evidence last confirmed {formatDate(shown.lastSeenAt)} · formula{" "}
+        Evidence last confirmed {formatDay(shown.lastSeenAt)} · formula{" "}
         {shown.formulaVersion}
       </p>
     </div>

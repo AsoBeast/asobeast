@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatDay, formatNumber } from "@/lib/format";
 import { RevokeTokenButton } from "./RevokeTokenButton";
 import { SCOPE_LABELS } from "./token-scopes";
 
@@ -19,11 +19,11 @@ function phoneLine(token: ApiTokenItem): string {
   const expiry =
     token.expiresAt === null
       ? "Never expires"
-      : `${token.expired ? "Expired" : "Expires"} ${formatDate(token.expiresAt)}`;
+      : `${token.expired ? "Expired" : "Expires"} ${formatDay(token.expiresAt)}`;
   const used = token.lastUsedAt
-    ? `last used ${formatDate(token.lastUsedAt)}`
+    ? `last used ${formatDay(token.lastUsedAt)}`
     : "never used";
-  return `${expiry} · ${used} · created ${formatDate(token.createdAt)}`;
+  return `${expiry} · ${used} · created ${formatDay(token.createdAt)}`;
 }
 
 function Expiry({ token }: { token: ApiTokenItem }) {
@@ -33,13 +33,13 @@ function Expiry({ token }: { token: ApiTokenItem }) {
   return token.expired ? (
     <Badge variant="destructive">Expired</Badge>
   ) : (
-    <span>{formatDate(token.expiresAt)}</span>
+    <span>{formatDay(token.expiresAt)}</span>
   );
 }
 
 function LastUsed({ token }: { token: ApiTokenItem }) {
   return token.lastUsedAt ? (
-    <span>{formatDate(token.lastUsedAt)}</span>
+    <span>{formatDay(token.lastUsedAt)}</span>
   ) : (
     <span className="text-muted-foreground">Never</span>
   );
@@ -77,7 +77,7 @@ function TokenRow({
       <TableCell className={WIDE_ONLY}>
         <LastUsed token={token} />
         <span className="block text-caption text-faint-foreground">
-          {`created ${formatDate(token.createdAt)}`}
+          {`created ${formatDay(token.createdAt)}`}
         </span>
       </TableCell>
       <TableCell className="numeric text-right">

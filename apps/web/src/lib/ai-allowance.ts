@@ -3,10 +3,10 @@ import {
   type AiAllowanceDetail,
   type AiCallUsage,
 } from "@asobeast/shared";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatDay, formatNumber } from "@/lib/format";
 
 export function aiRenewalText(resetsAt: string): string {
-  return `Renews ${formatDate(resetsAt)}`;
+  return `Renews ${formatDay(resetsAt)}`;
 }
 
 export function aiAllowanceSpent(usage: AiCallUsage | undefined): boolean {

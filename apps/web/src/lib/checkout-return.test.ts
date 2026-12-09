@@ -8,7 +8,7 @@ import {
   urlWithoutCheckout,
 } from "./checkout-return";
 import type { AccountPlan } from "@asobeast/shared";
-import { formatDate } from "./format";
+import { formatDay } from "./format";
 
 describe("searchOf", () => {
   it("reads the query of a requested path", () => {
@@ -110,7 +110,7 @@ describe("trialStartedToast", () => {
 
   it("names the first charge of a trial that started", () => {
     expect(trialStartedToast(planOf({}))).toBe(
-      `Your free trial has started. The first charge is on ${formatDate(RENEWS)}.`,
+      `Your free trial has started. The first charge is on ${formatDay(RENEWS)}.`,
     );
   });
 

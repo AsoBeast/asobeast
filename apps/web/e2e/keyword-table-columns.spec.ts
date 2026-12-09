@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
-import { formatDate } from "../src/lib/format";
+import { formatDay } from "../src/lib/format";
 import { THEMES } from "./contrast-check.mts";
 import { utcTimestampDaysAgo } from "./fixtures.mts";
 
@@ -38,7 +38,7 @@ test("shows the UTC day each keyword was added and remembers the choice", async 
 
   const row = page.getByRole("row", { name: /time blocking/ });
   await expect(row.locator("time")).toHaveText(
-    formatDate(utcTimestampDaysAgo(2)),
+    formatDay(utcTimestampDaysAgo(2)),
   );
   await expect(row.locator("time")).toHaveAttribute(
     "datetime",

@@ -8,7 +8,7 @@ import type { DataTableFeatures } from "@/components/data-table/table-features";
 import { workspaceListHref } from "@/lib/admin-sections";
 import {
   formatCountry,
-  formatDate,
+  formatDay,
   formatNumber,
   storeLabel,
 } from "@/lib/format";
@@ -112,7 +112,7 @@ export const appColumns = columnHelper.columns([
     meta: { label: "Added" },
     header: ({ column }) => <SortableHeader column={column} label="Added" />,
     cell: ({ getValue }) => (
-      <span className="whitespace-nowrap">{formatDate(getValue())}</span>
+      <span className="whitespace-nowrap">{formatDay(getValue())}</span>
     ),
   }),
 ]);

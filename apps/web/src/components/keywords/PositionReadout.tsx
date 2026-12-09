@@ -6,13 +6,13 @@ import {
 } from "@asobeast/shared";
 import { PositionDeltaChip } from "@/components/ui/delta-chip";
 import { GradedNumber } from "@/components/ui/graded";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { grade, type Grade } from "@/lib/grade";
 import type { LostPosition } from "@/lib/keyword-checks";
 import { cn } from "@/lib/utils";
 
 export const lastRankedLine = (position: number, on: string) =>
-  `Last ranked #${position} on ${formatDate(on)}`;
+  `Last ranked #${position} on ${formatDay(on)}`;
 
 const CHIP = "h-6 min-w-9 justify-center rounded-md px-1.5 font-semibold";
 

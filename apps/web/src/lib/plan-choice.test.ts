@@ -35,7 +35,7 @@ import {
   COLLECTION_PAUSED,
   ASK_THE_OWNER,
 } from "./plan-choice";
-import { formatDate } from "./format";
+import { formatDay } from "./format";
 
 const NOW = new Date("2026-10-22T12:00:00.000Z");
 const CLOCK = { now: NOW, timeZone: "UTC" };
@@ -208,22 +208,22 @@ describe("a plan switch scheduled for the end of the period", () => {
 
   it("names the next plan and the day it starts in settings", () => {
     expect(planStatusLine(scheduled)).toBe(
-      `Switches to Indie on ${formatDate(RENEWS)}.`,
+      `Switches to Indie on ${formatDay(RENEWS)}.`,
     );
   });
 
   it("names the switch on the paywall instead of a renewal", () => {
     expect(paywallStatusLine(scheduled, CLOCK)).toBe(
-      `Your Ultimate plan switches to Indie on ${formatDate(RENEWS)}.`,
+      `Your Ultimate plan switches to Indie on ${formatDay(RENEWS)}.`,
     );
   });
 
   it("keeps the renewal line when nothing is scheduled", () => {
     expect(planStatusLine({ ...scheduled, scheduledPlan: null })).toBe(
-      `Renews on ${formatDate(RENEWS)}.`,
+      `Renews on ${formatDay(RENEWS)}.`,
     );
     expect(planStatusLine({ ...scheduled, scheduledPlan: undefined })).toBe(
-      `Renews on ${formatDate(RENEWS)}.`,
+      `Renews on ${formatDay(RENEWS)}.`,
     );
   });
 
@@ -235,7 +235,7 @@ describe("a plan switch scheduled for the end of the period", () => {
 
   it("lets a cancellation outrank the switch", () => {
     expect(planStatusLine({ ...scheduled, cancelAtPeriodEnd: true })).toBe(
-      `Cancelled. Access continues until ${formatDate(RENEWS)}.`,
+      `Cancelled. Access continues until ${formatDay(RENEWS)}.`,
     );
   });
 
@@ -296,7 +296,7 @@ describe("a trial offered on the wall", () => {
     hasBillingAccount: false,
     trialOffer: { days: 7 },
   });
-  const ENDS_ON = formatDate("2026-10-29T12:00:00.000Z");
+  const ENDS_ON = formatDay("2026-10-29T12:00:00.000Z");
 
   it("starts a free trial instead of a checkout", () => {
     expect(planAction(offered, "indie")).toBe("trial");
@@ -380,23 +380,23 @@ describe("a card backed trial", () => {
 
   it("says when the trial ends and what it costs then", () => {
     expect(planStatusLine(TRIALING)).toBe(
-      `Trial until ${formatDate(ENDS)}, then $10 per month.`,
+      `Trial until ${formatDay(ENDS)}, then $10 per month.`,
     );
     expect(paywallStatusLine(TRIALING, CLOCK)).toBe(
-      `Your trial runs until ${formatDate(ENDS)}, then $10 per month. Change or cancel it in the billing portal.`,
+      `Your trial runs until ${formatDay(ENDS)}, then $10 per month. Change or cancel it in the billing portal.`,
     );
     expect(planAction(TRIALING, "ultimate")).toBe("change");
   });
 
   it("invents no price for an unknown interval", () => {
     expect(planStatusLine({ ...TRIALING, billingInterval: null })).toBe(
-      `Trial until ${formatDate(ENDS)}.`,
+      `Trial until ${formatDay(ENDS)}.`,
     );
   });
 
   it("says a cancelled trial charges nothing", () => {
     const cancelled = { ...TRIALING, cancelAtPeriodEnd: true };
-    const line = `Cancelled. Your trial ends on ${formatDate(ENDS)} and nothing is charged.`;
+    const line = `Cancelled. Your trial ends on ${formatDay(ENDS)} and nothing is charged.`;
 
     expect(planStatusLine(cancelled)).toBe(line);
     expect(paywallStatusLine(cancelled, CLOCK)).toBe(line);
@@ -458,7 +458,7 @@ describe("a card backed trial", () => {
     );
     expect(trialBannerLine(5, undefined)).toBe("Trial ends in 5 days.");
     expect(trialBannerLine(5, { ...TRIALING, cancelAtPeriodEnd: true })).toBe(
-      `Trial ends on ${formatDate(ENDS)}. Nothing will be charged.`,
+      `Trial ends on ${formatDay(ENDS)}. Nothing will be charged.`,
     );
   });
 });
@@ -569,7 +569,7 @@ describe("confirmEmailParts", () => {
 });
 
 describe("the wall around the checkout", () => {
-  const ENDS_ON = formatDate("2026-10-29T12:00:00.000Z");
+  const ENDS_ON = formatDay("2026-10-29T12:00:00.000Z");
 
   it("names the trial end, the free days and how to cancel", () => {
     expect(trustLines({ days: 7 }, CLOCK)).toEqual([

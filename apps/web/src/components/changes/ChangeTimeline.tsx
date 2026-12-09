@@ -19,7 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsList, TabsOption } from "@/components/ui/tabs";
 import {
   formatCountry,
-  formatDate,
+  formatDay,
   formatDayMonth,
   MEASURE_DIGITS,
   pluralize,
@@ -215,7 +215,7 @@ function TimelineDays({
             className={DAY_HEADING}
           >
             <span>
-              <span>{formatDate(group.day)}</span>
+              <span>{formatDay(group.day)}</span>
               <span className="font-normal text-faint-foreground">{` · ${pluralize(changesShownOn(group), "change")}`}</span>
             </span>
             {scope ? (

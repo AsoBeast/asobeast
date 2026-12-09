@@ -13,7 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { invalidateMetadataAudit, screenshotsOptions } from "@/lib/queries";
 import {
   CAPTION_STATUS_LABELS,
@@ -106,7 +106,7 @@ export function ScreenshotCaptionsCard({
           <CardFooter className="flex-wrap gap-x-2 gap-y-1">
             <span aria-live="polite">{screenshotSummary(data)}</span>
             {data.capturedAt && !empty ? (
-              <span>{`Captured ${formatDate(data.capturedAt)}.`}</span>
+              <span>{`Captured ${formatDay(data.capturedAt)}.`}</span>
             ) : null}
           </CardFooter>
         )}

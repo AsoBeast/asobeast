@@ -12,7 +12,7 @@ import { listsNoApps, NO_APPS_LABEL } from "@asobeast/shared";
 import { PRODUCT_NAME } from "@/lib/brand";
 import {
   formatCountry,
-  formatDate,
+  formatDay,
   formatList,
   formatNumber,
   formatRating,
@@ -146,7 +146,7 @@ function competitorLine({
 
 function changeLine({ recentChange }: KeywordBreakdownStanding): string | null {
   if (recentChange === null) return null;
-  const day = formatDate(recentChange.date);
+  const day = formatDay(recentChange.date);
   return recentChange.source === "listing"
     ? `Your listing changed on ${day}; ${SETTLING}`
     : `You saved a keyword field this market reads on ${day}; ${SETTLING}`;

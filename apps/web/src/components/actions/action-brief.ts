@@ -5,7 +5,7 @@ import type {
   MetadataField,
 } from "@asobeast/shared";
 import {
-  formatDate,
+  formatDay,
   formatList,
   formatMeasure,
   formatMeasureFixed,
@@ -125,7 +125,7 @@ const BRIEFS: {
     present([
       fellPart(evidence.visibilityBefore, evidence.visibilityAfter),
       [
-        `your ${changedFields(evidence.fields)} changed on ${formatDate(evidence.changedAt)}`,
+        `your ${changedFields(evidence.fields)} changed on ${formatDay(evidence.changedAt)}`,
       ],
       [`${pluralize(evidence.droppedKeywords.length, "keyword")} fell`],
     ]),
@@ -249,11 +249,11 @@ const BRIEFS: {
         : [`reply rate ${percent(evidence.replyRate)}`],
       evidence.oldestUnansweredAt === null
         ? null
-        : [`oldest from ${formatDate(evidence.oldestUnansweredAt)}`],
+        : [`oldest from ${formatDay(evidence.oldestUnansweredAt)}`],
     ]),
   "listing.ship_update": (evidence) =>
     present([
-      ["Last update ", strong(formatDate(evidence.storeUpdatedAt))],
+      ["Last update ", strong(formatDay(evidence.storeUpdatedAt))],
       evidence.competitorMedianDays === null
         ? null
         : [

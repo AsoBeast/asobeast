@@ -3,8 +3,7 @@ import {
   formatCategoryPosition,
   formatCompact,
   formatCountry,
-  formatDate,
-  formatDateIn,
+  formatDay,
   formatMoment,
   formatMomentClock,
   formatMomentDate,
@@ -159,39 +158,25 @@ describe("formatUsd", () => {
   });
 });
 
-describe("formatDate", () => {
+describe("formatDay", () => {
   it.each([
     ["2026-01-01", "Jan 1, 2026"],
     ["2026-12-31", "Dec 31, 2026"],
   ])("renders the utc date %s as %s", (value, expected) => {
-    expect(formatDate(value)).toBe(expected);
+    expect(formatDay(value)).toBe(expected);
   });
 
   it("renders a placeholder for a missing date", () => {
-    expect(formatDate(null)).toBe("—");
+    expect(formatDay(null)).toBe("—");
   });
 
   it("renders a placeholder for an empty date", () => {
-    expect(formatDate("")).toBe("—");
+    expect(formatDay("")).toBe("—");
   });
 
   it("keeps a day on its date in a runner west of UTC", () => {
-    expect(formatDate("2026-07-04")).toBe("Jul 4, 2026");
+    expect(formatDay("2026-07-04")).toBe("Jul 4, 2026");
     expect(formatDayMonth("2026-01-01")).toBe("Jan 1");
-  });
-});
-
-describe("formatDateIn", () => {
-  it("words the day of the instant in the zone", () => {
-    expect(
-      formatDateIn(new Date("2026-11-06T23:30:00.000Z"), "Europe/Warsaw"),
-    ).toBe("Nov 7, 2026");
-  });
-
-  it("falls back to UTC for a zone the engine does not know", () => {
-    expect(
-      formatDateIn(new Date("2026-11-06T23:30:00.000Z"), "Mars/Olympus"),
-    ).toBe("Nov 6, 2026");
   });
 });
 
@@ -319,6 +304,18 @@ describe("formatMomentDate", () => {
   ])("words %s in %s as %s", (value, zone, expected) => {
     expect(formatMomentDate(value, zone)).toBe(expected);
   });
+
+  it("words the day of the instant in the zone", () => {
+    expect(
+      formatMomentDate(new Date("2026-11-06T23:30:00.000Z"), "Europe/Warsaw"),
+    ).toBe("Nov 7, 2026");
+  });
+
+  it("falls back to UTC for a zone the engine does not know", () => {
+    expect(
+      formatMomentDate(new Date("2026-11-06T23:30:00.000Z"), "Mars/Olympus"),
+    ).toBe("Nov 6, 2026");
+  });
 });
 
 describe("formatMomentDayMonth", () => {
@@ -425,7 +422,7 @@ describe("an unreadable time", () => {
   });
 
   it("shows a dash in the day and month formatters", () => {
-    expect(formatDate("not a time")).toBe(NO_TIME);
+    expect(formatDay("not a time")).toBe(NO_TIME);
     expect(formatDayMonth("not a time")).toBe(NO_TIME);
     expect(formatMonth("not a time")).toBe(NO_TIME);
   });

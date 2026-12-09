@@ -6,7 +6,7 @@ import { useMarket } from "@/components/app-detail/use-market";
 import {
   formatCompact,
   formatCountry,
-  formatDate,
+  formatDay,
   formatPrice,
 } from "@/lib/format";
 import { queryMarket } from "@/lib/market";
@@ -28,7 +28,7 @@ export function SnapshotFacts({ id }: { id: string }) {
     snapshot?.price != null
       ? formatPrice(snapshot.price, snapshot.currency)
       : null,
-    snapshot ? `Snapshot ${formatDate(snapshot.capturedAt)}${where}` : null,
+    snapshot ? `Snapshot ${formatDay(snapshot.capturedAt)}${where}` : null,
   ].filter((fact) => fact !== null);
 
   if (facts.length === 0) {

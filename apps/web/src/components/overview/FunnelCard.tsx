@@ -19,7 +19,7 @@ import {
 import { TrendChip } from "@/components/ui/delta-chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MetricStrip, StatTile } from "@/components/ui/stat-tile";
-import { formatDate, formatDayMonth, formatList } from "@/lib/format";
+import { formatDay, formatDayMonth, formatList } from "@/lib/format";
 import {
   FUNNEL_COPY,
   FUNNEL_HEADLINE_DAYS,
@@ -221,7 +221,7 @@ function FunnelTiles({ report }: { report: StoreFunnelReport }) {
           ...(search === null ? [] : [`Search: ${search}% of ${copy.base}.`]),
           ...(browse === null ? [] : [`Browse: ${browse}%.`]),
           headline && settled
-            ? `Last 28 complete days through ${formatDate(headline.to)}, against the 28 before.`
+            ? `Last 28 complete days through ${formatDay(headline.to)}, against the 28 before.`
             : copy.freshness,
         ].join(" ")}
       </CardFooter>

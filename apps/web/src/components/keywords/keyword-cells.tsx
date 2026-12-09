@@ -17,7 +17,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatDate, formatMonth, formatNumber, pluralize } from "@/lib/format";
+import { formatDay, formatMonth, formatNumber, pluralize } from "@/lib/format";
 import { isChecking, lostPosition, staleCheckDay } from "@/lib/keyword-checks";
 import { tagsLabel, visibleTags } from "@/lib/keyword-tags";
 import { NoSearchTermsContext } from "./PlayInstallsTip";
@@ -371,7 +371,7 @@ export function AddedCell({ trackedAt }: { trackedAt: string | null }) {
   }
   return (
     <time dateTime={trackedAt} className="numeric whitespace-nowrap">
-      {formatDate(trackedAt)}
+      {formatDay(trackedAt)}
     </time>
   );
 }

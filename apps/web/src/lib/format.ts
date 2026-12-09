@@ -231,14 +231,8 @@ function formatInstant(
   return instant ? formatter.format(instant) : NO_TIME;
 }
 
-export function formatDate(value: string | null): string {
+export function formatDay(value: string | null): string {
   return formatInstant(value, dateFormatter);
-}
-
-export function formatDateIn(instant: Date, timeZone: string): string {
-  return formatMomentWith(instant, timeZone, (wall) =>
-    dateFormatter.format(wall),
-  );
 }
 
 export function formatDayMonth(value: string): string {
@@ -311,7 +305,7 @@ export function formatMoment(value: string, zone: string): string {
   );
 }
 
-export function formatMomentDate(value: string, zone: string): string {
+export function formatMomentDate(value: string | Date, zone: string): string {
   return formatMomentWith(value, zone, (wall) => dateFormatter.format(wall));
 }
 

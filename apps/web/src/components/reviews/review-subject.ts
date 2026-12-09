@@ -1,5 +1,5 @@
 import type { ReviewItem } from "@asobeast/shared";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 
 type ReviewSubjectFields = Pick<
   ReviewItem,
@@ -16,7 +16,7 @@ export function reviewSubject(
   twin?: ReviewTwin,
 ): string {
   const author = review.userName ?? "Anonymous";
-  const day = review.reviewedAt ? ` on ${formatDate(review.reviewedAt)}` : "";
+  const day = review.reviewedAt ? ` on ${formatDay(review.reviewedAt)}` : "";
   const place = twin ? ` (${twin.rank} of ${twin.of})` : "";
   return `${review.score} star review by ${author}${day}${place}`;
 }

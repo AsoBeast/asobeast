@@ -35,7 +35,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { auditHistoryOptions } from "@/lib/queries";
 import { presetToRange, type VisibilityRange } from "@/lib/ranges";
 import { rubricChanges } from "./rubric-changes";
@@ -107,7 +107,7 @@ export function AuditHealthChart({
     return (
       <ChartStat
         height={HEIGHT}
-        label={`Last daily snapshot · ${formatDate(last.date)}`}
+        label={`Last daily snapshot · ${formatDay(last.date)}`}
         value={String(last.overall)}
         note="A trend needs a few more daily snapshots."
       />

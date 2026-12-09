@@ -1,11 +1,11 @@
 import { ChevronRight } from "lucide-react";
 import type { AppAuditResult } from "@asobeast/shared";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { percent } from "./audit-copy";
 
 function computedLine(audit: AppAuditResult): string {
   return [
-    `Computed ${formatDate(audit.generatedAt)}`,
+    `Computed ${formatDay(audit.generatedAt)}`,
     ...(audit.rubricVersion ? [`Rubric ${audit.rubricVersion}`] : []),
     ...(audit.confidence === undefined
       ? []

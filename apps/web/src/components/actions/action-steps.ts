@@ -10,7 +10,7 @@ import type {
   PlacementBlock,
   Store,
 } from "@asobeast/shared";
-import { formatCountry, formatDate } from "@/lib/format";
+import { formatCountry, formatDay } from "@/lib/format";
 import { changedFields } from "./action-headline";
 import {
   addsEveryWord,
@@ -199,7 +199,7 @@ function ruleSteps(
       ];
     case "rank.investigate_drop":
       return [
-        `Open your listing changes around ${formatDate(evidence.changedAt)}`,
+        `Open your listing changes around ${formatDay(evidence.changedAt)}`,
         "Compare the keywords that fell with the text you changed",
         "Revert or adjust the change if the drop persists",
       ];

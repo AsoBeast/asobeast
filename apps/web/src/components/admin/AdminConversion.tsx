@@ -8,7 +8,7 @@ import { dataTableFeatures } from "@/components/data-table/table-features";
 import { PANEL_BLEED } from "@/components/layout/panel-classes";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CONVERSION_TAB_WINDOW } from "@/lib/admin-conversion";
-import { formatDate, formatNumber, pluralize } from "@/lib/format";
+import { formatDay, formatNumber, pluralize } from "@/lib/format";
 import { adminConversionOptions, adminDeparturesOptions } from "@/lib/queries";
 import { AdminPanel } from "./AdminPanel";
 import { AdminTable } from "./AdminTable";
@@ -81,7 +81,7 @@ function DeparturesListPanel() {
           ? `The newest ${formatNumber(departures.items.length)} of ${formatNumber(departures.total)} erased workspaces.`
           : `${pluralize(departures.total, "erased workspace")}, newest first, with nothing that names them.`,
         since
-          ? `Workspaces erased before ${formatDate(since)} are not in this list.`
+          ? `Workspaces erased before ${formatDay(since)} are not in this list.`
           : null,
       ]
         .filter(Boolean)
@@ -97,7 +97,7 @@ function DeparturesListPanel() {
         <EmptyState
           title={
             since
-              ? `No workspace has been erased since ${formatDate(since)}.`
+              ? `No workspace has been erased since ${formatDay(since)}.`
               : "No workspace has been erased yet."
           }
         />

@@ -11,7 +11,7 @@ import type {
 } from "@asobeast/shared";
 import { META_LINE } from "@/components/layout/panel-classes";
 import { Separated } from "@/components/ui/separated";
-import { formatDate, pluralize } from "@/lib/format";
+import { formatDay, pluralize } from "@/lib/format";
 import {
   budgetOptions,
   portfolioOptions,
@@ -47,9 +47,7 @@ function freshness(
     run.lastCaptureAt ? (
       <span>
         Collected{" "}
-        <time dateTime={run.lastCaptureAt}>
-          {formatDate(run.lastCaptureAt)}
-        </time>
+        <time dateTime={run.lastCaptureAt}>{formatDay(run.lastCaptureAt)}</time>
       </span>
     ) : null,
     state,

@@ -1,12 +1,12 @@
 import { Badge } from "@/components/ui/badge";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 
 export function DelistedBadge({ since }: { since: string }) {
   return (
     <Badge
       variant="warning"
       className="w-fit"
-      title={`Not listed in its store since ${formatDate(since)}`}
+      title={`Not listed in its store since ${formatDay(since)}`}
     >
       Delisted
     </Badge>
