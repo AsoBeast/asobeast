@@ -13,21 +13,21 @@ export const COMPETITOR_MOVES_STATE_COOKIE = "e2e_competitor_moves_state";
 const TODAY = utcDaysAgo(0);
 const YESTERDAY = utcDaysAgo(1);
 
-export const MOVES_RIVAL: CompetitorMoveApp = {
+const RIVAL: CompetitorMoveApp = {
   id: "comp-1",
   name: "Rival Focus",
   iconUrl: null,
 };
 
-export const MOVES_GONE: CompetitorMoveApp = {
+const GONE: CompetitorMoveApp = {
   id: "comp-gone",
   name: "Gone Timer",
   iconUrl: null,
 };
 
-export const MOVES_POMODORO: CompetitorMoveKeyword = {
-  id: "kw-2",
-  text: "pomodoro",
+const DEEP_WORK: CompetitorMoveKeyword = {
+  id: "kw-deep-work",
+  text: "deep work timer",
   country: "us",
 };
 
@@ -37,7 +37,7 @@ const STUDY_TIMER: CompetitorMoveKeyword = {
   country: "us",
 };
 
-export const MOVES_POLISH: CompetitorMoveKeyword = {
+const POLISH: CompetitorMoveKeyword = {
   id: "kw-pl-history",
   text: "minutnik skupienia",
   country: "pl",
@@ -55,41 +55,41 @@ const check = (
 });
 
 const MOVES: CompetitorMove[] = [
-  { kind: "delisted", date: YESTERDAY, competitor: MOVES_GONE },
+  { kind: "delisted", date: YESTERDAY, competitor: GONE },
   {
     kind: "version",
     date: TODAY,
-    competitor: MOVES_RIVAL,
+    competitor: RIVAL,
     from: "2.0.0",
     to: "2.1.0",
   },
   {
     kind: "ratingSpike",
     date: TODAY,
-    competitor: MOVES_RIVAL,
+    competitor: RIVAL,
     added: 160,
     usual: 20,
   },
   {
     kind: "overtook",
     date: TODAY,
-    competitor: MOVES_RIVAL,
-    keyword: MOVES_POMODORO,
+    competitor: RIVAL,
+    keyword: DEEP_WORK,
     you: check(TODAY, 11),
     them: check(TODAY, 8),
   },
   {
     kind: "enteredTopTen",
     date: TODAY,
-    competitor: MOVES_RIVAL,
-    keyword: MOVES_POLISH,
+    competitor: RIVAL,
+    keyword: POLISH,
     from: check(YESTERDAY, null),
     to: check(TODAY, 6),
   },
   {
     kind: "leftTopTen",
     date: TODAY,
-    competitor: MOVES_RIVAL,
+    competitor: RIVAL,
     keyword: STUDY_TIMER,
     from: check(utcDaysAgo(2), 7),
     to: check(TODAY, null, 0),
@@ -102,9 +102,9 @@ const since = (moves: CompetitorMove[]): CompetitorsSinceYesterday => ({
   moves,
 });
 
-export const APP_1_COMPETITOR_MOVES = since(MOVES);
+const APP_1_COMPETITOR_MOVES = since(MOVES);
 
-export function manyMoves(): CompetitorsSinceYesterday {
+function manyMoves(): CompetitorsSinceYesterday {
   return since(
     Array.from({ length: 11 }, (_, index) => ({
       kind: "version",

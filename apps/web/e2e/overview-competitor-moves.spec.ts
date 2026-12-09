@@ -23,7 +23,7 @@ const ALL_ROWS = [
   "Gone Timer is no longer in the store",
   "Rival Focus shipped version 2.1.0",
   "Rival Focus gained 160 ratings in a day, about 8 times its usual 20",
-  "Rival Focus passed you for pomodoro in United States, now 8 and you 11",
+  "Rival Focus passed you for deep work timer in United States, now 8 and you 11",
   "Rival Focus entered the top 10 for minutnik skupienia in Poland, >200 → 6",
   "Rival Focus left the top 10 for study timer in United States, 7 → No apps",
 ];
@@ -60,7 +60,7 @@ test("links each move to where it is explained", async ({ page }) => {
   );
   await expect(row(page, "passed you")).toHaveAttribute(
     "href",
-    "/apps/app-1/competitors?country=us&keyword=kw-2",
+    "/apps/app-1/competitors?country=us&keyword=kw-deep-work",
   );
   await expect(row(page, "entered the top 10")).toHaveAttribute(
     "href",
