@@ -35,7 +35,6 @@ import {
   verifyStore,
   apiErrorMessage,
 } from "@/lib/api";
-import { formatDate } from "@/lib/format";
 import { useViewerZone } from "@/lib/use-viewer-zone";
 import { armFocusHandoff, useFocusGroupClaim } from "@/lib/focus-handoff";
 import {
@@ -51,6 +50,7 @@ import {
   type StoreConsoleCopy,
   needsAdminKey,
   replyAccessLine,
+  verifiedLine,
 } from "@/lib/store-connection-copy";
 import { ConnectAppStoreDialog } from "./ConnectAppStoreDialog";
 import { connectionMark } from "./connection-summary";
@@ -202,11 +202,13 @@ function ConnectionDetails({
       <PanelBody className="gap-4">
         <FactList
           facts={[
-            ...STORE_CONSOLES[item.store].facts(item).map(([term, value]) => ({
-              term,
-              value,
-              identifier: term !== CONNECTED_TERM,
-            })),
+            ...STORE_CONSOLES[item.store]
+              .facts(item, zone)
+              .map(([term, value]) => ({
+                term,
+                value,
+                identifier: term !== CONNECTED_TERM,
+              })),
             {
               term: "Review replies",
               value: (
@@ -251,13 +253,11 @@ function ConnectionFooter({
   item: StoreConnectionItem;
   guide: ReactNode;
 }) {
+  const zone = useViewerZone();
+  const verified = verifiedLine(item, zone);
   return (
     <>
-      {item.verifiedAt ? (
-        <p className="min-w-0 flex-1 basis-64">
-          {`Verified ${formatDate(item.verifiedAt)}`}
-        </p>
-      ) : null}
+      {verified ? <p className="min-w-0 flex-1 basis-64">{verified}</p> : null}
       <span className="ml-auto">{guide}</span>
     </>
   );
