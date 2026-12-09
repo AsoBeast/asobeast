@@ -1,13 +1,13 @@
-import { PlacementRemoval, tokenize } from '@asobeast/shared';
+import { contentWordsOf, PlacementRemoval, tokenize } from '@asobeast/shared';
 
 const PHRASE_SEPARATOR = ',';
 
-const phraseWithout = (phrase: string, moved: ReadonlySet<string>): string => {
-  const tokens = tokenize(phrase);
-  return tokens.some((token) => moved.has(token))
-    ? tokens.filter((token) => !moved.has(token)).join(' ')
+const phraseWithout = (phrase: string, moved: ReadonlySet<string>): string =>
+  tokenize(phrase).some((token) => moved.has(token))
+    ? contentWordsOf(phrase)
+        .filter((word) => !moved.has(word))
+        .join(' ')
     : phrase.trim();
-};
 
 export function withoutWords(field: string, words: readonly string[]): string {
   const moved = new Set(words.flatMap((word) => tokenize(word)));

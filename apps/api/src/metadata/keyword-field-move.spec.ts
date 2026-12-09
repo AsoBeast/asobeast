@@ -31,6 +31,14 @@ describe('withoutWords', () => {
     );
   });
 
+  it('leaves no free word behind in a phrase that loses a word', () => {
+    expect(withoutWords("kid's planner,journal", ['kid', 'planner'])).toBe(
+      'journal',
+    );
+    expect(withoutWords('to do list,journal', ['list'])).toBe('journal');
+    expect(withoutWords('guess the country', ['guess'])).toBe('country');
+  });
+
   it('empties a field every phrase of which moves', () => {
     expect(withoutWords('habit,tracker', ['habit', 'tracker'])).toBe('');
     expect(withoutWords('', ['x'])).toBe('');
