@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { Toaster } from "@/components/ui/sonner";
@@ -6,10 +7,13 @@ import { Providers } from "./providers";
 import "@fontsource-variable/geist/wght.css";
 import "./globals.css";
 import { CheckoutReturn } from "@/components/billing/CheckoutReturn";
+import { ViewerZoneCookie } from "@/components/layout/ViewerZoneCookie";
 import { MessageErrorReporter } from "@/components/i18n/MessageErrorReporter";
 import { STREAMING_SEGMENT_GUARD } from "@/lib/streaming-segment-guard";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { MAIN_CONTENT_ID } from "@/lib/main-content";
+import { ViewerZoneProvider } from "@/lib/use-viewer-zone";
+import { trustedZone, VIEWER_ZONE_COOKIE } from "@/lib/viewer-zone";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -42,6 +46,7 @@ export default async function RootLayout({
 }>) {
   const locale = await getLocale();
   const { common } = await getMessages();
+  const zone = trustedZone((await cookies()).get(VIEWER_ZONE_COOKIE)?.value);
 
   return (
     <html lang={locale} suppressHydrationWarning className="h-full antialiased">
@@ -57,11 +62,14 @@ export default async function RootLayout({
         </a>
         <NextIntlClientProvider messages={{ common }}>
           <MessageErrorReporter>
-            <Providers>
-              <CheckoutReturn />
-              {children}
-              <Toaster />
-            </Providers>
+            <ViewerZoneProvider zone={zone}>
+              <Providers>
+                <CheckoutReturn />
+                <ViewerZoneCookie />
+                {children}
+                <Toaster />
+              </Providers>
+            </ViewerZoneProvider>
           </MessageErrorReporter>
         </NextIntlClientProvider>
       </body>

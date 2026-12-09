@@ -5,6 +5,7 @@ const WEBKIT_SPECS = [
   "**/engine-hydration.spec.ts",
   "**/chart-image-engine.spec.ts",
   "**/share-card-engine.spec.ts",
+  "**/viewer-time-zone.spec.ts",
 ];
 const ACTION_STATE_SPECS = [
   "actions",
