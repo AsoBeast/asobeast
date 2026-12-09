@@ -62,10 +62,10 @@ const PEER_CHART: ChartView = {
 function chartScope(
   scoped: boolean,
   market: string | undefined,
-  home: boolean,
+  readsHome: boolean,
 ): string {
   if (!scoped || !market) return "";
-  return home
+  return readsHome
     ? ` · ${market.toUpperCase()}, home market`
     : ` · ${market.toUpperCase()}`;
 }
