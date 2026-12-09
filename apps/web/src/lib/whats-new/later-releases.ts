@@ -15,7 +15,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "Your top 10 share against your peers",
-        text: "Under the Top 10 figure on the overview, Against peers draws the share of your keywords where you hold a top 10 place next to the same share for the apps that most often sit beside you in those results. When your line falls and theirs holds, the fall looks like your own; when most of your peers fall with you, the search results of the market moved. A sentence under the chart says which, and you can see the peers it compares with.",
+        text: "Under the Top 10 figure on the overview, Against peers draws the share of your keywords where you hold a top 10 place next to the same share for the apps that most often sit beside you in those results. When your line falls and theirs holds, the fall looks like your own; when most of your peers fall at least half as far as you, the search results of the market moved. A sentence under the chart says which, and you can see the peers it compares with.",
       },
       {
         kind: "new",
