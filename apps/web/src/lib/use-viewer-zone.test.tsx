@@ -76,6 +76,15 @@ describe("a stored time zone and clock", () => {
     ).toBe("<span>Europe/Warsaw</span><span>24h</span>");
   });
 
+  it("leaves the cookie zone for a stored zone this engine cannot read", () => {
+    expect(
+      renderSignedIn(
+        { timeZone: "Mars/Olympus", clockFormat: null },
+        <Probe />,
+      ),
+    ).toBe("<span>America/Los_Angeles</span>");
+  });
+
   it("leaves the cookie zone and clock without a stored choice", () => {
     expect(
       renderSignedIn(
@@ -103,6 +112,20 @@ describe("PreferredTimeProvider", () => {
         </ViewerZoneProvider>,
       ),
     ).toBe("<span>Europe/Warsaw</span><span>24h</span>");
+  });
+
+  it("leaves the cookie's zone for a stored zone this engine cannot read", () => {
+    expect(
+      renderToStaticMarkup(
+        <ViewerZoneProvider zone="America/Los_Angeles" clock="12h">
+          <PreferredTimeProvider
+            preferred={{ timeZone: "Mars/Olympus", clockFormat: null }}
+          >
+            <Probe />
+          </PreferredTimeProvider>
+        </ViewerZoneProvider>,
+      ),
+    ).toBe("<span>America/Los_Angeles</span>");
   });
 
   it("leaves the cookie's zone without a stored choice", () => {
