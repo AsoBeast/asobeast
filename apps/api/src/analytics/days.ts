@@ -27,6 +27,20 @@ export const utcToday = (): Date => startOfUtcDay(new Date());
 export const toDateKey = (date: Date): string =>
   date.toISOString().slice(0, 10);
 
+export function newestPerDay<T extends { capturedAt: Date }>(
+  rows: readonly T[],
+): [string, T][] {
+  const byDay = new Map<string, T>();
+  for (const row of rows) {
+    const key = toDateKey(row.capturedAt);
+    const existing = byDay.get(key);
+    if (!existing || row.capturedAt.getTime() > existing.capturedAt.getTime()) {
+      byDay.set(key, row);
+    }
+  }
+  return [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b));
+}
+
 export const isSameDay = (a: Date, b: Date): boolean =>
   a.getTime() === b.getTime();
 

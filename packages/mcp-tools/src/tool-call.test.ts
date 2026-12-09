@@ -119,6 +119,18 @@ describe("requestOf", () => {
     expect(tool.inputSchema.safeParse({}).success).toBe(false);
   });
 
+  it("reads what competitors did since yesterday as a read only call", () => {
+    const tool = toolByName("competitors_since_yesterday")!;
+
+    expect(requestOf(tool, { appId: "app_1" })).toEqual({
+      method: "GET",
+      path: "/apps/app_1/competitors/since-yesterday",
+    });
+    expect(annotationsOf(tool)).toMatchObject({ readOnlyHint: true });
+    expect(tool.inputSchema.safeParse({ appId: 42 }).success).toBe(false);
+    expect(tool.inputSchema.safeParse({}).success).toBe(false);
+  });
+
   it("suggests markets as a read only call", () => {
     const tool = toolByName("market_suggestions")!;
 

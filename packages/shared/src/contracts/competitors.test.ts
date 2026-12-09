@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COMPETITOR_MOVE_KINDS,
   COMPETITOR_THREAT_KINDS,
   CompetitorGapKeyword,
   CompetitorGaps,
@@ -68,5 +69,18 @@ describe('gap thresholds', () => {
   it('names the two kinds of threat', () => {
     expect(COMPETITOR_THREAT_KINDS).toEqual(['closing', 'overtook']);
     expect(gaps.threats[0]?.threat).toBe('closing');
+  });
+});
+
+describe('competitor moves', () => {
+  it('lists the kinds of move in display order', () => {
+    expect(COMPETITOR_MOVE_KINDS).toEqual([
+      'delisted',
+      'version',
+      'ratingSpike',
+      'overtook',
+      'enteredTopTen',
+      'leftTopTen',
+    ]);
   });
 });

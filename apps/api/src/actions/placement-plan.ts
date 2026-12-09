@@ -137,9 +137,7 @@ function plannedFor(
   placements: readonly ActionPlacement[],
   plan: FieldPlan,
 ): ActionPlacement[] {
-  const shaped = placements.map((placement) =>
-    placement.room ? fitted(placement, plan) : placement,
-  );
+  const shaped = placements.map((placement) => fitted(placement, plan));
   const reserved = shaped.find((placement) => placement.room);
   if (!reserved) return shaped;
   plan.spend(reserved);

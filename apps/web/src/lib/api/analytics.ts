@@ -1,6 +1,7 @@
 import type {
   AppSummary,
   FunnelSpikeReport,
+  PeerComparison,
   PortfolioHistory,
   PortfolioHistoryDays,
   PortfolioHistoryScope,
@@ -69,6 +70,20 @@ export function getRankDistributionHistory(
   if (country) params.set("country", country);
   return apiFetch<RankDistributionHistory>(
     withQuery(`/apps/${appId}/rank-distribution-history`, params),
+  );
+}
+
+export function getPeerComparison(
+  appId: string,
+  { from, to }: RangeParams,
+  country: string,
+): Promise<PeerComparison> {
+  const params = new URLSearchParams();
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  params.set("country", country);
+  return apiFetch<PeerComparison>(
+    withQuery(`/apps/${appId}/peer-comparison`, params),
   );
 }
 

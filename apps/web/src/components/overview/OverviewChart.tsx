@@ -8,16 +8,20 @@ import { CompetitorReleasesToggle } from "@/components/charts/CompetitorReleases
 import { CHART_HEIGHT } from "@/components/charts/theme";
 import { CardContent } from "@/components/ui/card";
 import { RangePicker } from "@/components/rankings/RangePicker";
+import { PeerComparisonHelp } from "@/components/visibility/PeerComparisonHelp";
 import { ShareOfVoiceHelp } from "@/components/visibility/ShareOfVoiceHelp";
 import { VisibilityHelp } from "@/components/visibility/VisibilityHelp";
 import { VISIBILITY_RANGES, type VisibilityRange } from "@/lib/ranges";
 import {
+  showsPeers,
   visibilityRangeParser,
   type VisibilityView,
 } from "@/lib/search-params";
+import { PeerComparisonChart } from "./PeerComparisonChart";
 import { RankBandsChart } from "./RankBandsChart";
 import { RatingTrendChart } from "./RatingTrendChart";
-import { OVERVIEW_VIEW_TITLES } from "./use-overview-view";
+import { Top10ViewSwitch } from "./Top10ViewSwitch";
+import { overviewTitle, useTop10View } from "./use-overview-view";
 import { ShareOfVoiceChart } from "./ShareOfVoiceChart";
 import { VisibilityAreaChart } from "./VisibilityAreaChart";
 import { VisibilityShare } from "./VisibilityShare";
@@ -49,6 +53,23 @@ const OVERVIEW_CHARTS: Record<VisibilityView, ChartView> = {
   },
 };
 
+const PEER_CHART: ChartView = {
+  help: <PeerComparisonHelp />,
+  scoped: true,
+  Chart: PeerComparisonChart,
+};
+
+function chartScope(
+  scoped: boolean,
+  market: string | undefined,
+  readsHome: boolean,
+): string {
+  if (!scoped || !market) return "";
+  return readsHome
+    ? ` · ${market.toUpperCase()}, home market`
+    : ` · ${market.toUpperCase()}`;
+}
+
 export function OverviewChart({
   id,
   view,
@@ -56,17 +77,27 @@ export function OverviewChart({
   id: string;
   view: VisibilityView;
 }) {
-  const { country } = useKeywordScope(id);
+  const { country, home } = useKeywordScope(id);
   const [range, setRange] = useQueryState("range", visibilityRangeParser);
+  const { comparable, top10View: requestedTop10View } = useTop10View(id);
   const shownRange = useDeferredValue(range);
   const shownView = useDeferredValue(view);
-  const { help, scoped, Chart } = OVERVIEW_CHARTS[shownView];
-  const title = OVERVIEW_VIEW_TITLES[shownView];
-  const scope = scoped && country ? ` · ${country.toUpperCase()}` : "";
+  const shownTop10View = useDeferredValue(requestedTop10View);
+  const peers = showsPeers(shownView, shownTop10View);
+  const { help, scoped, Chart } = peers
+    ? PEER_CHART
+    : OVERVIEW_CHARTS[shownView];
+  const title = overviewTitle(shownView, shownTop10View);
+  const readsHome = peers && !country;
+  const scope = chartScope(scoped, readsHome ? home : country, readsHome);
+  const pending =
+    shownView !== view ||
+    shownRange !== range ||
+    shownTop10View !== requestedTop10View;
 
   return (
     <CardContent
-      aria-busy={shownView !== view || shownRange !== range || undefined}
+      aria-busy={pending || undefined}
       className="flex flex-col gap-2 border-t border-border pt-3 pb-4"
     >
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -81,6 +112,7 @@ export function OverviewChart({
               <CompetitorReleasesToggle id={id} />
             </>
           ) : null}
+          {comparable && shownView === "top10" ? <Top10ViewSwitch /> : null}
           <RangePicker
             presets={VISIBILITY_RANGES}
             value={range}

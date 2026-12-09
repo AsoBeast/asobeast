@@ -811,6 +811,15 @@ export type VisibilityView = (typeof VISIBILITY_VIEWS)[number];
 export const visibilityViewParser =
   parseAsStringLiteral(VISIBILITY_VIEWS).withDefault("visibility");
 
+export const TOP10_VIEWS = ["bands", "peers"] as const;
+export type Top10View = (typeof TOP10_VIEWS)[number];
+
+export const top10ViewParser =
+  parseAsStringLiteral(TOP10_VIEWS).withDefault("bands");
+
+export const showsPeers = (view: VisibilityView, top10View: Top10View) =>
+  view === "top10" && top10View === "peers";
+
 const inspectionIdParser = createParser({
   parse: (value) => (value.trim().length > 0 ? value : null),
   serialize: (value: string) => value,

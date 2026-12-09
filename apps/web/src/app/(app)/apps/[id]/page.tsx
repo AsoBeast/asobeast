@@ -5,6 +5,7 @@ import {
   HydrationBoundary,
   type QueryClient,
 } from "@tanstack/react-query";
+import type { AppDetail } from "@asobeast/shared";
 import { ActionsSummaryCard } from "@/components/actions/ActionsSummaryCard";
 import { MarketSwitcher } from "@/components/app-detail/MarketSwitcher";
 import { PrintReportButton } from "@/components/app-detail/PrintReportButton";
@@ -12,6 +13,7 @@ import { TOP_ACTION_LIMIT } from "@/lib/action-filters";
 import { AlertsNudge } from "@/components/onboarding/AlertsNudge";
 import { FirstRunTimeline } from "@/components/onboarding/FirstRunTimeline";
 import { CategoryRankCard } from "@/components/overview/CategoryRankCard";
+import { CompetitorMovesCard } from "@/components/overview/CompetitorMovesCard";
 import { CoverageCard } from "@/components/overview/CoverageCard";
 import { FunnelCard } from "@/components/overview/FunnelCard";
 import { MoversCard } from "@/components/overview/MoversCard";
@@ -51,9 +53,11 @@ import {
   appListingOptions,
   appSummaryOptions,
   categoryRanksOptions,
+  competitorsSinceYesterdayOptions,
   firstRunOptions,
   funnelOptions,
   listingMarketsOptions,
+  peerComparisonOptions,
   rankDistributionHistoryOptions,
   ratingsHistoryOptions,
   screenshotsOptions,
@@ -67,6 +71,8 @@ import { ratesByMarket } from "@/lib/ratings-by-market";
 import {
   marketParser,
   rangeParser,
+  showsPeers,
+  top10ViewParser,
   visibilityRangeParser,
   visibilityViewParser,
   type VisibilityView,
@@ -92,6 +98,21 @@ const CHART_PREFETCH: Record<
     client.prefetchQuery(ratingsHistoryOptions(id, range)),
 };
 
+function prefetchPeers(
+  client: QueryClient,
+  chart: Omit<ChartScope, "country">,
+  scope: Promise<string | undefined>,
+  app: AppDetail,
+): void {
+  void scope.then((country) =>
+    app.isCompetitor
+      ? CHART_PREFETCH.top10(client, { ...chart, country })
+      : client.prefetchQuery(
+          peerComparisonOptions(chart.id, chart.range, country ?? app.country),
+        ),
+  );
+}
+
 export default async function AppOverviewPage({
   params,
   searchParams,
@@ -101,16 +122,22 @@ export default async function AppOverviewPage({
     categoryRange?: string | string[];
     market?: string | string[];
     range?: string | string[];
+    top10?: string | string[];
     visView?: string | string[];
   }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
   const categoryRange = rangeParser.parseServerSide(sp.categoryRange);
-  const chartRange = presetToRange(
-    visibilityRangeParser.parseServerSide(sp.range),
-  );
+  const chart = {
+    id,
+    range: presetToRange(visibilityRangeParser.parseServerSide(sp.range)),
+  };
   const view = visibilityViewParser.parseServerSide(sp.visView);
+  const peersAsked = showsPeers(
+    view,
+    top10ViewParser.parseServerSide(sp.top10),
+  );
   const collapsed = parseCollapsed(
     (await cookies()).get(COLLAPSED_COOKIE_NAME)?.value,
     KNOWN_SECTIONS,
@@ -138,14 +165,19 @@ export default async function AppOverviewPage({
   void scope.then((country) => {
     void queryClient.prefetchQuery(appSummaryOptions(id, country));
     if (country) void queryClient.prefetchQuery(appSummaryOptions(id));
-    void CHART_PREFETCH[view](queryClient, { id, range: chartRange, country });
+    if (!peersAsked)
+      void CHART_PREFETCH[view](queryClient, { ...chart, country });
   });
   const [app, markets] = await Promise.all([
     queryClient.fetchQuery(appDetailOptions(id)),
     listingMarkets,
     queryClient.prefetchQuery(storeConnectionsOptions),
   ]);
+  if (peersAsked) prefetchPeers(queryClient, chart, scope, app);
   const funnel = !app.isCompetitor;
+  const competitorMoves = app.isCompetitor
+    ? null
+    : queryClient.prefetchQuery(competitorsSinceYesterdayOptions(id));
   if (funnel) {
     void scope.then((country) =>
       queryClient.prefetchQuery(funnelOptions(id, FUNNEL_SERIES_DAYS, country)),
@@ -161,7 +193,7 @@ export default async function AppOverviewPage({
       ? queryClient.prefetchQuery(screenshotsOptions(id, listingMarket))
       : null,
   ]);
-  await Promise.all([firstRun, ratingChange]);
+  await Promise.all([firstRun, ratingChange, competitorMoves]);
   const byMarket = ratesByMarket(app.store);
 
   return (
@@ -209,6 +241,12 @@ export default async function AppOverviewPage({
             )}
           </div>
         </div>
+
+        {app.isCompetitor ? null : (
+          <Suspense fallback={null}>
+            <CompetitorMovesCard id={id} />
+          </Suspense>
+        )}
 
         <Suspense fallback={<FunnelCardSkeleton store={app.store} />}>
           <FunnelCard id={id} store={app.store} />

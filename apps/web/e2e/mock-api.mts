@@ -45,6 +45,15 @@ import {
 } from "./competitors-fixtures.mts";
 import { analysisOf, visibilityComparedFor } from "./gap-mock.mts";
 import {
+  COMPETITOR_MOVES_STATE_COOKIE,
+  competitorMovesOf,
+} from "./competitor-moves.mts";
+import {
+  PEERS_STATE_COOKIE,
+  peerComparisonFor,
+  peersStateOf,
+} from "./peer-comparison.mts";
+import {
   SERP_HISTORY,
   SERP_STALE_HISTORY,
   serpOnDay,
@@ -1297,6 +1306,62 @@ function comparisonRefusal(query: URLSearchParams): string | null {
     ? `Range must not exceed ${maxDays} days`
     : null;
 }
+
+const PEER_COMPARISON_OF_COMPETITOR =
+  "Peer comparison reads a primary app: ask for its primary app, which lists this competitor among its peers";
+
+const isIsoDay = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+
+function peerWindowRefusal(query: URLSearchParams): string | null {
+  for (const name of ["from", "to"]) {
+    const value = query.get(name);
+    if (value !== null && !isIsoDay(value)) {
+      return `${name} must be a valid ISO 8601 date string`;
+    }
+  }
+  const to = query.get("to") ?? new Date().toISOString().slice(0, 10);
+  const from = query.get("from");
+  if (!from) return null;
+  if (from > to) return "from must not be after to";
+  const maxDays = QUERY_BOUNDS.peerComparisonDays.max;
+  return Date.parse(to) - Date.parse(from) > maxDays * DAY_MS
+    ? `Range must not exceed ${maxDays} days`
+    : null;
+}
+
+const peerComparisonRoute: Route = {
+  method: "GET",
+  pattern: /^\/apps\/([^/]+)\/peer-comparison$/,
+  handler: (params, req, res) => {
+    const [id] = params;
+    const path = req.url ?? "/";
+    const query = new URL(path, "http://localhost").searchParams;
+    const country = query.get("country");
+    if (country !== null && !COUNTRY_PATTERN.test(country)) {
+      const message = `country must match ${COUNTRY_PATTERN} regular expression`;
+      return json(res, 400, errorEnvelope(400, path, message));
+    }
+    if (id === ERROR_ID || hasCookie(req, "e2e-fail-app", "1")) {
+      return json(res, 500, errorEnvelope(500, path));
+    }
+    const dataset = DATASETS[id];
+    if (!dataset) return json(res, 404, errorEnvelope(404, path));
+    const refusal = dataset.detail.isCompetitor
+      ? PEER_COMPARISON_OF_COMPETITOR
+      : peerWindowRefusal(query);
+    if (refusal) return json(res, 400, errorEnvelope(400, path, refusal));
+    json(
+      res,
+      200,
+      peerComparisonFor(
+        query,
+        dataset.detail.country,
+        peersStateOf(cookieValue(req, PEERS_STATE_COOKIE)),
+      ),
+    );
+  },
+};
 
 function rankingsComparisonIn(
   comparison: RankingsComparison,
@@ -5232,7 +5297,7 @@ const routes: Route[] = [
   ),
   {
     method: "GET",
-    pattern: /^\/__log\/(discovery|compare|analysis)-requests\/([^/]+)$/,
+    pattern: /^\/__log\/(discovery|compare|analysis|moves)-requests\/([^/]+)$/,
     handler: ([kind, token], _req, res) =>
       json(res, 200, { count: loggedRequests.get(`${kind}:${token}`) ?? 0 }),
   },
@@ -5452,6 +5517,18 @@ const routes: Route[] = [
       json(res, 200, shelfPresenceOf(cookieValue(req, SHELF_STATE_COOKIE)));
     },
   },
+  appRoute(
+    /^\/apps\/([^/]+)\/competitors\/since-yesterday$/,
+    (dataset, _query, req) => {
+      countLoggedRequest("moves", req);
+      return competitorMovesOf(
+        dataset.detail.id,
+        cookieValue(req, COMPETITOR_MOVES_STATE_COOKIE),
+      );
+    },
+    (req) => hasCookie(req, COMPETITOR_MOVES_STATE_COOKIE, "fail"),
+  ),
+  peerComparisonRoute,
   withinHistoryRange(
     appRoute(
       /^\/apps\/([^/]+)\/rank-distribution-history$/,

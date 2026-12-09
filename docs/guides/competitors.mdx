@@ -67,6 +67,23 @@ The list is on the App Store product page the daily capture of a competitor alre
 
 The card says **Nothing to read yet** when you track no App Store competitor, and **No page is read on its latest capture** when the latest capture of every page stored no read, for example right after you add one. `GET /apps/{id}/competitors/shelf-presence` answers the same data, and so does the `shelf_presence` MCP tool. The card reads stored data only and makes no store request.
 
+## See what competitors did since yesterday
+
+The app overview has a **Competitors since yesterday** card under the row of Keyword movers and Do next. It lists one line per move, dated Today or Yesterday, and each line opens the details:
+
+- a version a competitor shipped, which opens the competitor's changes;
+- a day it gained far more ratings than usual, which opens its rating chart;
+- a keyword where it entered or left the top 10, which opens the keyword on your competitors tab;
+- a keyword where it passed your app, which opens the keyword the same way.
+
+A delisted competitor shows only that it left the store. The card shows eight lines, and **Show all** opens the rest in place. It is absent when nothing happened, and absent on a competitor's own overview.
+
+A rating day counts when the competitor gained at least 20 new ratings, three times its median daily gain over the 28 days before, and more than on any of those days, and only once at least 14 of those days, each with the day before it, have a count. A competitor you added this week therefore shows versions and rank moves, but no rating jumps yet. A top 10 exit needs two daily checks outside the top 10 in a row, so a competitor that misses one search does not leave and come back. A pass counts only where your app ranked in the top 30 before it.
+
+Under a market, the card keeps versions, rating jumps and delistings, which come from the home listing, and the keyword moves of that market. With every market chosen it lists them all.
+
+Rank alerts compare each check with the one before it, so after a missed daily check an alert can name a move the card leaves out. `GET /apps/{id}/competitors/since-yesterday` answers the same moves, and so does the `competitors_since_yesterday` MCP tool. A move's `kind` may gain values in a later version, so a reader skips a kind it does not know. Both read stored data only and make no store request.
+
 ## Read the comparison matrix
 
 The matrix lists every tracked keyword with your position and each competitor's. Click any header to sort by it, your own column and each competitor included, and click again to reverse. Search narrows the keywords by text, and the result filter keeps the rows where you are **winning** (you rank best, or alone), **losing** (a competitor ranks better, or ranks where you do not) or **tied**. The only gaps switch still asks the server for gap rows alone. The last row counts the rows on screen: how many of your keywords rank in the top 10 and, under each competitor, on how many you lead and trail. A keyword neither of you ranks for, a tie and a keyword not checked yet count for neither side.
@@ -152,7 +169,7 @@ Your own card says how many competitors rank above you, which words none of your
 
 ## Watch competitor metadata changes
 
-Competitor listings are snapshotted on the same schedule as your own, and a field level change appears in the changes feed marked as a competitor change. Alerts can carry them in a separate competitor report. See [Watch listing changes](/guides/listing-changes).
+Competitor listings are snapshotted on the same schedule as your own, and a field level change appears in the changes feed marked as a competitor change. Alerts can carry them in a separate competitor report. A new version also shows on the overview in [Competitors since yesterday](#see-what-competitors-did-since-yesterday). See [Watch listing changes](/guides/listing-changes).
 
 ## Troubleshooting
 

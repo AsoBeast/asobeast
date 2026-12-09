@@ -91,6 +91,34 @@ describe('planPlacements', () => {
     expect(rooms(plan.get('kw_b'))).toEqual([['subtitle', true, 12]]);
   });
 
+  it('reports a placement without room against what the plan left in its field', () => {
+    const { planned: plan } = planPlacements(
+      [
+        planned('kw_a', 80, [placement('keywordField', 8, 10)]),
+        planned('kw_b', 60, [placement('keywordField', 12, 10)]),
+      ],
+      start([['keywordField', 10]]),
+    );
+
+    expect(rooms(plan.get('kw_b'))).toEqual([['keywordField', false, 2]]);
+  });
+
+  it('counts the separator a placement without room needs after an earlier addition', () => {
+    const { planned: plan } = planPlacements(
+      [
+        planned('kw_a', 80, [worded('subtitle', 'photo editor', 12, 30)]),
+        planned('kw_b', 60, [
+          worded('subtitle', 'drawing tools for every artists', 31, 30),
+        ]),
+      ],
+      start([['subtitle', 30]]),
+    );
+
+    expect(plan.get('kw_b')).toEqual([
+      worded('subtitle', 'drawing tools for every artists', 32, 18),
+    ]);
+  });
+
   it('breaks ties by keyword id', () => {
     const { planned: plan } = planPlacements(
       [
