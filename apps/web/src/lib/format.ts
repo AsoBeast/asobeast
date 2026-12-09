@@ -237,15 +237,6 @@ function formatClock(instant: Date): string {
   return `${hours % 12 || 12}:${minutes} ${hours < 12 ? "AM" : "PM"}`;
 }
 
-export function formatUtcClock(value: string): string {
-  return `${formatClock(new Date(value))} UTC`;
-}
-
-export function formatUtcDateTime(value: string): string {
-  const instant = new Date(value);
-  return `${dateFormatter.format(instant)}, ${formatClock(instant)} UTC`;
-}
-
 const MINUTE_MS = 60_000;
 const ZONE_SPELLING_LIMIT = 256;
 const engineZones = new Map<string, string>();
@@ -293,6 +284,14 @@ export function formatMomentClock(value: string, zone: string): string {
 
 export function momentDay(value: string | number, zone: string): string {
   return wallClockIn(value, zone).wall.toISOString().slice(0, 10);
+}
+
+export function formatUtcDateTime(value: string): string {
+  return formatMoment(value, "UTC");
+}
+
+export function formatUtcClock(value: string): string {
+  return `${formatMomentClock(value, "UTC")} UTC`;
 }
 
 export function formatRelativeTime(value: string, now: number): string {
