@@ -74,10 +74,11 @@ export function placementStep(
 
 export function removalStep(
   removes: PlacementRemoval,
-  field: MetadataField,
+  fields: readonly MetadataField[],
 ): string {
   const words = removes.words.split(",").map(quoted);
-  return `Then take ${formatList(words)} out of the ${FIELD_NAME[removes.field]}, so it does not repeat the ${FIELD_NAME[field]}`;
+  const repeated = fields.map((field) => `the ${FIELD_NAME[field]}`);
+  return `Then take ${formatList(words)} out of the ${FIELD_NAME[removes.field]}, so it does not repeat ${repeated.join(" or ")}`;
 }
 
 function freeClause(free: number): string {

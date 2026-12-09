@@ -232,10 +232,9 @@ describe("heldStep", () => {
 describe("removalStep", () => {
   it("names the words to take out of the keyword field", () => {
     expect(
-      removalStep(
-        { field: "keywordField", words: "habit,tracker" },
+      removalStep({ field: "keywordField", words: "habit,tracker" }, [
         "subtitle",
-      ),
+      ]),
     ).toBe(
       'Then take "habit" and "tracker" out of the keyword field, so it does not repeat the subtitle',
     );
@@ -243,7 +242,7 @@ describe("removalStep", () => {
 
   it("names one word alone", () => {
     expect(
-      removalStep({ field: "keywordField", words: "budget" }, "title"),
+      removalStep({ field: "keywordField", words: "budget" }, ["title"]),
     ).toBe(
       'Then take "budget" out of the keyword field, so it does not repeat the title',
     );

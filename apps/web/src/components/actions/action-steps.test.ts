@@ -249,6 +249,27 @@ describe("actionSteps", () => {
       ]);
     });
 
+    it("names every field it offers when it takes the moved words out", () => {
+      const removes = { field: "keywordField" as const, words: "habit" };
+      const full = { needs: 6, free: 0, room: false };
+      expect(
+        actionSteps({
+          ...push,
+          scope: { ...push.scope, keywordText: "habit tracker" },
+          evidence: {
+            ...pushEvidence,
+            placements: [
+              { field: "subtitle", words: "habit", ...full, removes },
+              { field: "title", words: "habit", ...full, removes },
+            ],
+          },
+        }).slice(0, 2),
+      ).toEqual([
+        'Add "habit" to the subtitle, or to the title ("tracker" is already in your listing)',
+        'Then take "habit" out of the keyword field, so it does not repeat the subtitle or the title',
+      ]);
+    });
+
     it("moves a keyword near the top 10 into the field the action chose", () => {
       expect(
         actionSteps({
