@@ -1,6 +1,5 @@
-import { isClockFormat, type ClockFormat } from "@asobeast/shared";
+import { isClockFormat, TIME_ZONES, type ClockFormat } from "@asobeast/shared";
 import { formatZoneOffset, TWELVE_HOUR, TWENTY_FOUR_HOUR } from "@/lib/format";
-import { TIME_ZONES } from "@/lib/time-zones";
 
 export interface ZoneOption {
   value: string | null;

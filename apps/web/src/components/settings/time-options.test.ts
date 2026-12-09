@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TIME_ZONES } from "@/lib/time-zones";
+import { TIME_ZONES } from "@asobeast/shared";
 import {
   clockFromSelectValue,
   clockOptions,
