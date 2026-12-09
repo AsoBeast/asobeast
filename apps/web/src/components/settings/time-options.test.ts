@@ -78,19 +78,21 @@ describe("zoneOptions", () => {
     const withoutUnread = () =>
       vi
         .spyOn(Intl, "DateTimeFormat")
-        .mockImplementation((locales, options) => {
+        .mockImplementation(function (locales, options) {
           if (options?.timeZone === UNREAD) {
             throw new RangeError(`Invalid time zone specified: ${UNREAD}`);
           }
           return new EngineFormat(locales, options);
         });
 
-    it("leaves the zone out", () => {
+    it("leaves the zone out and keeps every zone it reads", () => {
       withoutUnread();
+      const listed = zoneOptions(null, "UTC", JULY)
+        .slice(2)
+        .map(({ value }) => value);
 
-      expect(
-        zoneOptions(null, "UTC", JULY).map(({ value }) => value),
-      ).not.toContain(UNREAD);
+      expect(listed).not.toContain(UNREAD);
+      expect(listed).toEqual(TIME_ZONES.filter((zone) => zone !== UNREAD));
     });
 
     it("keeps the zone once, right after UTC, when it is the choice", () => {
