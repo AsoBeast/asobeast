@@ -30,6 +30,7 @@ import {
   ListingAuditInputs,
 } from './listing-audit-builder';
 import { lintContextOf, listingFieldAudits } from './listing-field-audits';
+import { keywordFieldOf } from './listing-surfaces';
 
 export const PLACEMENT_FIELDS: Record<Store, readonly MetadataField[]> = {
   GOOGLE_PLAY: ['title', 'shortDescription', 'description'],
@@ -100,6 +101,7 @@ export function placementPurpose(
 }
 
 const ONLY_FREE_WORDS = 'only-free-words';
+export const KEYWORD_FIELD_UNSAVED = 'keyword-field-unsaved';
 
 function missingWords(
   { audit, built, keyword, purpose }: PlacementInputs,
@@ -221,6 +223,20 @@ const blockedPlacement = (
   blockedBy: [block],
 });
 
+const keywordFieldKnown = ({ audit }: PlacementInputs): boolean => {
+  const target = draftTargetIn(audit.app, audit.market, audit.localization);
+  if (target.store !== Store.APP_STORE) return true;
+  return (
+    keywordFieldOf(audit.sources.keywordFields, target.localization) !== '' ||
+    audit.sources.importedFields.has(target.localization)
+  );
+};
+
+const unsavedKeywordField = (measure: PlacementMeasure): KeywordPlacement => ({
+  ...blockedPlacement(measure, KEYWORD_FIELD_UNSAVED),
+  free: 0,
+});
+
 function placementIn(
   inputs: PlacementInputs,
   field: MetadataField,
@@ -235,6 +251,9 @@ function placementIn(
   const free = freeChars(limit, countChars(current));
   const measure = { field, words, needs, free };
   if (missing === null) return blockedPlacement(measure, ONLY_FREE_WORDS);
+  if (field === 'keywordField' && !keywordFieldKnown(inputs)) {
+    return unsavedKeywordField(measure);
+  }
   if (countChars(words) > limit) return blockedPlacement(measure, 'too-long');
   const room = needs <= free;
   const witness = room ? `${current}${addition}` : words;

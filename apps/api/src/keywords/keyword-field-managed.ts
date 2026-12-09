@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import { Store } from '@prisma/client';
+import { Prisma, Store } from '@prisma/client';
 import type { StoreImportState } from '@asobeast/shared';
 import type { SecretBox } from '../common/crypto/secret-box';
 import { PrismaService } from '../prisma/prisma.service';
@@ -17,6 +17,7 @@ export interface StoredFieldSync {
   syncedAt: Date | null;
   version: string | null;
   lastError: string | null;
+  descriptionFingerprints: Prisma.JsonValue | null;
 }
 
 export const fieldSyncOf = (
@@ -25,7 +26,12 @@ export const fieldSyncOf = (
 ): Promise<StoredFieldSync | null> =>
   prisma.keywordFieldSync.findFirst({
     where: { appId },
-    select: { syncedAt: true, version: true, lastError: true },
+    select: {
+      syncedAt: true,
+      version: true,
+      lastError: true,
+      descriptionFingerprints: true,
+    },
   });
 
 const activeAppStoreConnection = (prisma: PrismaService) =>

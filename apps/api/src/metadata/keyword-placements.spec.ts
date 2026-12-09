@@ -17,6 +17,8 @@ const placementsOf = (
   options: {
     appName?: string;
     keywordField?: string[];
+    fieldLocalization?: string;
+    imported?: string[];
     purpose?: PlacementPurpose;
   } = {},
 ): KeywordPlacement[] => {
@@ -25,8 +27,14 @@ const placementsOf = (
     sources: sourcesOf(
       view,
       options.keywordField
-        ? [{ localization: 'en-US', phrases: options.keywordField }]
+        ? [
+            {
+              localization: options.fieldLocalization ?? 'en-US',
+              phrases: options.keywordField,
+            },
+          ]
         : [],
+      options.imported ?? ['en-US'],
     ),
     ...(options.appName ? { appName: options.appName } : {}),
   });
@@ -48,6 +56,70 @@ const inField = (
 };
 
 describe('keywordPlacements', () => {
+  describe('a keyword field asobeast has not seen saved', () => {
+    const listing = texts({
+      title: 'Daily Planner Pro: Notes App',
+      subtitle: 'Agenda, tasks and calendar',
+    });
+    const fieldOf = (options: Parameters<typeof placementsOf>[3]) =>
+      inField(
+        placementsOf(
+          Store.APP_STORE,
+          listing,
+          tracked('habit journal'),
+          options,
+        ),
+        'keywordField',
+      );
+    const unsaved = {
+      room: false,
+      free: 0,
+      after: null,
+      blockedBy: ['keyword-field-unsaved'],
+    };
+
+    it('App Store: an unsaved keyword field takes nothing', () => {
+      expect(fieldOf({ imported: [] })).toMatchObject({
+        ...unsaved,
+        words: 'habit,journal',
+        needs: 13,
+      });
+    });
+
+    it('App Store: a saved keyword field still takes the words', () => {
+      expect(fieldOf({ keywordField: ['widget'], imported: [] })).toMatchObject(
+        {
+          room: true,
+          free: 94,
+          after: 'widget,habit,journal',
+          blockedBy: [],
+        },
+      );
+    });
+
+    it('App Store: the keyword field of another localization does not count as saved', () => {
+      expect(
+        fieldOf({
+          keywordField: ['widget'],
+          fieldLocalization: 'es-MX',
+          imported: [],
+        }),
+      ).toMatchObject(unsaved);
+    });
+
+    it('App Store: an imported empty keyword field takes the words', () => {
+      expect(fieldOf({ imported: ['en-US'] })).toMatchObject({
+        room: true,
+        free: 100,
+        blockedBy: [],
+      });
+    });
+
+    it('App Store: an import that did not serve the localization leaves it unknown', () => {
+      expect(fieldOf({ imported: ['en-GB'] })).toMatchObject(unsaved);
+    });
+  });
+
   it('Play: a policy term blocks the title and the short description', () => {
     const placements = placementsOf(
       Store.GOOGLE_PLAY,

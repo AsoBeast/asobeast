@@ -12,6 +12,7 @@ export interface CoverageSources {
   listings: ReadonlyMap<string, ListingTexts>;
   localized: ReadonlyMap<string, readonly LocalizedTexts[]>;
   keywordFields: FieldPhrases;
+  importedFields: ReadonlySet<string>;
 }
 
 export interface KeywordCoverage {

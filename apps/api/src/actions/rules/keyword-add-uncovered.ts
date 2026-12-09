@@ -1,7 +1,6 @@
 import {
   freeChars,
   KeywordAddUncoveredEvidence,
-  KEYWORD_FIELD_CHAR_LIMIT,
   KeywordCoverageRow,
   MetadataField,
   MetadataFieldAudit,
@@ -14,7 +13,10 @@ import {
   OPPORTUNITY_MIN_RELEVANCE,
 } from '../../scoring/opportunity';
 import { fitsOwnListing } from '../../keywords/keyword-class';
-import type { KeywordPlacement } from '../../metadata/keyword-placements';
+import {
+  KEYWORD_FIELD_UNSAVED,
+  type KeywordPlacement,
+} from '../../metadata/keyword-placements';
 import type { ActionContext, ActionContextApp } from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
@@ -78,13 +80,19 @@ function indexedFields(fields: MetadataFieldAudit[]): MetadataField[] {
   return fields.filter((field) => field.indexed).map((field) => field.field);
 }
 
-function keywordFieldCharsFree(fields: MetadataFieldAudit[]): number | null {
+function keywordFieldCharsFree(
+  store: Store,
+  fields: MetadataFieldAudit[],
+  placements: readonly KeywordPlacement[],
+): number | null {
+  if (store !== 'APP_STORE') return null;
   const declared = fields.find((field) => field.field === 'keywordField');
-  if (declared) {
-    return freeChars(declared.limit, declared.chars);
-  }
-  return fields.some((field) => field.field === 'subtitle')
-    ? KEYWORD_FIELD_CHAR_LIMIT
+  if (declared) return freeChars(declared.limit, declared.chars);
+  const placed = placements.find(
+    (placement) => placement.field === 'keywordField',
+  );
+  return placed && !placed.blockedBy.includes(KEYWORD_FIELD_UNSAVED)
+    ? placed.free
     : null;
 }
 
@@ -105,7 +113,6 @@ function detectInMarket(
     market.coverage.map((row) => [row.keywordId, row]),
   );
   const indexed = indexedFields(market.fields);
-  const charsFree = keywordFieldCharsFree(market.fields);
 
   const detections: DetectedAction[] = [];
   for (const keyword of app.trackedKeywords) {
@@ -118,10 +125,8 @@ function detectInMarket(
     if (opportunity === null) continue;
     const row = coverage.get(keyword.keywordId);
     if (!row || !row.uncovered) continue;
-    const advice = placementAdvice(
-      app.store,
-      market.placements.get(keyword.keywordId) ?? [],
-    );
+    const placements = market.placements.get(keyword.keywordId) ?? [];
+    const advice = placementAdvice(app.store, placements);
     const held = withheld || isBlocked(advice);
 
     const evidence: KeywordAddUncoveredEvidence = {
@@ -137,7 +142,11 @@ function detectInMarket(
       uncoveredFields: row.fields
         .filter((field) => !field.covered)
         .map((field) => field.field),
-      keywordFieldCharsFree: charsFree,
+      keywordFieldCharsFree: keywordFieldCharsFree(
+        app.store,
+        market.fields,
+        placements,
+      ),
       scoreProvenance: keyword.scoreProvenance,
       ...advice,
     };

@@ -127,6 +127,7 @@ const G5_APP_STORE: ListingCase = {
   appName: 'Lingo',
   title: 'Lingo',
   subtitle: '',
+  keywordField: 'widget',
   description: 'Lingo makes daily practice easy.',
   keywords: [{ text: G5_APP_STORE_TEXT }],
 };
@@ -184,6 +185,16 @@ const G17: ListingCase = {
   keywords: [{ text: 'homes for sale', position: 18, daysInBand: 7 }],
 };
 
+const G18: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'ru',
+  appName: 'Gosuslugi',
+  title: 'Gosuslugi — государство рядом',
+  subtitle: 'Госуслуги: для всех граждан РФ',
+  description: 'Gosuslugi',
+  keywords: [{ text: 'паспорт онлайн', position: 10 }],
+};
+
 const K1: ListingCase = {
   store: Store.GOOGLE_PLAY,
   country: 'us',
@@ -221,7 +232,7 @@ const C2: ListingCase = {
   appName: 'Coins',
   title: 'Coins',
   subtitle: '',
-  keywordField: '',
+  keywordField: 'widget',
   description: 'Coins keeps your money in order.',
   keywords: [{ text: 'budget planner' }, { text: 'budget tracker tools' }],
 };
@@ -511,6 +522,18 @@ describe('listing advice the next run keeps', () => {
       actions.filter((action) => action.rule === 'metadata.fix_lint'),
     ).toEqual([]);
     expect(adviceSettles(G17, NOW)).toEqual([]);
+  });
+
+  test('G18: a keyword field asobeast has not seen saved takes no advice', () => {
+    const action = detectedFor(G18, 'keyword.add_uncovered', 'паспорт онлайн');
+    expect(
+      (evidenceOf(action).placements ?? []).map((placement) => placement.field),
+    ).toEqual(['subtitle']);
+    expect(
+      (action?.evidence as { keywordFieldCharsFree?: number | null })
+        .keywordFieldCharsFree,
+    ).toBeNull();
+    expect(adviceSettles(G18, NOW)).toEqual([]);
   });
 
   test('G8: a Google Play policy term phrase is held from the strong fields instead of pushed into them', () => {

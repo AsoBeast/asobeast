@@ -151,6 +151,12 @@ describe("blockedStep", () => {
     );
   });
 
+  it("says the keyword field is not saved in AsoBeast", () => {
+    expect(blockedStep("habit journal", ["keyword-field-unsaved"])).toBe(
+      'No field takes "habit journal" cleanly (your keyword field is not saved in AsoBeast); keep tracking it as it is or pause it',
+    );
+  });
+
   it("names a store policy term", () => {
     expect(blockedStep("free vpn", ["policy-term"])).toBe(
       'No field takes "free vpn" cleanly (a store policy term); keep tracking it as it is or pause it',

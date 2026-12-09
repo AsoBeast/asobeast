@@ -68,7 +68,12 @@ export async function listingFacts(
   if (!options.coverage && !options.marks) {
     return facts;
   }
-  const sources = { listings, localized, keywordFields: fieldPhrases(stored) };
+  const sources = {
+    listings,
+    localized,
+    keywordFields: fieldPhrases(stored),
+    importedFields: new Set<string>(),
+  };
   return {
     ...facts,
     ...(options.coverage

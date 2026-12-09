@@ -110,6 +110,7 @@ const sourcesOf = (listing: ListingCase): CoverageSources => ({
         ]
       : [],
   ),
+  importedFields: new Set(),
 });
 
 const trackedOf = (

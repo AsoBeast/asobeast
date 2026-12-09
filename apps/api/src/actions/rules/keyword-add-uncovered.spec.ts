@@ -197,15 +197,38 @@ describe('keyword.add_uncovered', () => {
     expect(evidence).toMatchObject(latest);
   });
 
-  it('reports the full keyword field as free when the app has none yet', () => {
+  it.each([
+    [
+      'reports no free keyword field characters when the field is not saved',
+      placement('keywordField', {
+        free: 0,
+        room: false,
+        after: null,
+        blockedBy: ['keyword-field-unsaved'],
+      }),
+      null,
+    ],
+    [
+      'reports the full keyword field as free when the import served it empty',
+      placement('keywordField', { free: 100 }),
+      100,
+    ],
+  ])('%s', (_name, keywordField, free) => {
     const fields = APPLE_FIELDS.filter(
       (field) => field.field !== 'keywordField',
     );
     const evidence = evidenceOf(
-      detectKeywordAddUncovered(context([app({ metadataFields: fields })])),
+      detectKeywordAddUncovered(
+        context([
+          app({
+            metadataFields: fields,
+            placements: placementsFor('kw_1', [keywordField]),
+          }),
+        ]),
+      ),
     );
 
-    expect(evidence.keywordFieldCharsFree).toBe(100);
+    expect(evidence.keywordFieldCharsFree).toBe(free);
   });
 
   it('never reports keyword-field headroom on Google Play', () => {

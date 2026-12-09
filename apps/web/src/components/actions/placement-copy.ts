@@ -37,6 +37,7 @@ const BLOCK_REASON: Record<string, string> = {
   "not-covered": "the store would not match the phrase there",
   "keyword-stuffing": "a repeated word",
   "only-free-words": "words the App Store ignores",
+  "keyword-field-unsaved": "your keyword field is not saved in AsoBeast",
 };
 
 const quoted = (text: string): string => `"${text}"`;

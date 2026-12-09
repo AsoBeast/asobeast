@@ -112,6 +112,7 @@ const build = (
     appSnapshot,
     snapshotScreenshot,
     keywordField: { findMany: jest.fn().mockResolvedValue([]) },
+    keywordFieldSync: { findFirst: jest.fn().mockResolvedValue(null) },
     appLocalization: { findMany: jest.fn().mockResolvedValue([]) },
   } as unknown as PrismaService;
   const keywords = {
