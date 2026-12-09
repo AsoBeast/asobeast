@@ -68,6 +68,12 @@ import { planMockImport } from "./keyword-import.mts";
 import { summarizeActions } from "./actions-summary.mts";
 import { echoRequest } from "./echo-request.mts";
 import {
+  storedTimeOf,
+  TIME_PREFERENCE_COOKIE,
+  TIME_PREFERENCE_FAIL_COOKIE,
+  updatedTimePreference,
+} from "./time-preference.mts";
+import {
   discoveriesFor,
   DISCOVERY_COMPETITOR_REFUSAL,
   DISCOVERY_FAIL_WRITE_COOKIE,
@@ -1019,7 +1025,10 @@ function viewerOf(req: IncomingMessage): AuthUser {
   const viewer = ALL_VIEWERS.find(
     (candidate) => candidate === cookieValue(req, VIEWER_COOKIE),
   );
-  return viewer ? { ...AUTH_USER, ...VIEWER_USERS[viewer] } : AUTH_USER;
+  const stored = storedTimeOf(cookieValue(req, TIME_PREFERENCE_COOKIE));
+  return viewer
+    ? { ...AUTH_USER, ...VIEWER_USERS[viewer], ...stored }
+    : { ...AUTH_USER, ...stored };
 }
 
 async function delayFromCookie(
@@ -3593,10 +3602,35 @@ const routes: Route[] = [
       if (hasCookie(req, ACCOUNT_DOWN_COOKIE, "1")) {
         return json(res, 503, errorEnvelope(503, req.url ?? "/auth/me"));
       }
+      countLoggedRequest("auth-me", req);
       if (!signedIn(req)) {
         return json(res, 401, errorEnvelope(401, req.url ?? "/auth/me"));
       }
       json(res, 200, viewerOf(req));
+    },
+  },
+  {
+    method: "PATCH",
+    pattern: /^\/auth\/me\/preferences$/,
+    handler: (_p, req, res) => {
+      const path = "/auth/me/preferences";
+      if (!signedIn(req)) return json(res, 401, errorEnvelope(401, path));
+      if (hasCookie(req, TIME_PREFERENCE_FAIL_COOKIE, "1")) {
+        return json(res, 500, errorEnvelope(500, path));
+      }
+      withBody<unknown>(req, res, (body) => {
+        const current = storedTimeOf(cookieValue(req, TIME_PREFERENCE_COOKIE));
+        const update = updatedTimePreference(current, body);
+        if ("refusal" in update) {
+          return json(res, 400, errorEnvelope(400, path, update.refusal));
+        }
+        json(
+          res,
+          200,
+          { ...viewerOf(req), ...update.stored },
+          { "set-cookie": update.cookie },
+        );
+      });
     },
   },
   {
@@ -5313,7 +5347,8 @@ const routes: Route[] = [
   ),
   {
     method: "GET",
-    pattern: /^\/__log\/(discovery|compare|analysis|moves)-requests\/([^/]+)$/,
+    pattern:
+      /^\/__log\/(discovery|compare|analysis|moves|auth-me)-requests\/([^/]+)$/,
     handler: ([kind, token], _req, res) =>
       json(res, 200, { count: loggedRequests.get(`${kind}:${token}`) ?? 0 }),
   },

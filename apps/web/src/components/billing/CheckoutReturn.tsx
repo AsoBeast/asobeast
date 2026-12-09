@@ -17,7 +17,7 @@ import {
   invalidateAuth,
   refetchAuth,
 } from "@/lib/queries";
-import { browserZone } from "@/lib/use-viewer-zone";
+import { useZoneNow } from "@/lib/use-viewer-zone";
 
 const SETTLED_REFUSALS: ReadonlySet<number> = new Set([400, 401, 403, 404]);
 
@@ -48,6 +48,7 @@ function leaveForTheOwedStep(client: QueryClient): void {
 
 export function CheckoutReturn() {
   const client = useQueryClient();
+  const zoneNow = useZoneNow();
   const settled = useRef(false);
 
   useEffect(() => {
@@ -61,7 +62,7 @@ export function CheckoutReturn() {
             ...accountPlanOptions,
             staleTime: 0,
           });
-          const welcome = trialStartedToast(plan, browserZone.snapshot());
+          const welcome = trialStartedToast(plan, zoneNow());
           if (welcome) toast.success(welcome);
           await refetchAuth(client);
           forgetCheckout();
@@ -78,7 +79,7 @@ export function CheckoutReturn() {
         },
       )
       .catch(() => invalidateAuth(client));
-  }, [client]);
+  }, [client, zoneNow]);
 
   return null;
 }

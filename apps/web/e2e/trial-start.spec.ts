@@ -16,6 +16,7 @@ import {
   openRegistration,
 } from "./trial-plans.mts";
 import { seedViewer } from "./viewer.mts";
+import { seedTimePreference } from "./time-preference.mts";
 import { summaryFromCatalog } from "../src/lib/order-summary";
 import { paywallFaq } from "../src/lib/paywall-faq";
 import { trialBarParts, trustLines } from "../src/lib/plan-choice";
@@ -1131,6 +1132,69 @@ test.describe("the trial end in a time zone ahead of UTC", () => {
       .click();
     await expect(questions).toContainText("From Nov 14, 2026: $10 per month");
     await expect(page.getByText(/Nov 13, 2026/)).toHaveCount(0);
+  });
+});
+
+test.describe("a stored zone in a browser elsewhere", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+
+  const TRIAL_IN_JULY = {
+    ...TRIALING_PLAN,
+    trialEndsAt: "2026-07-11T03:00:00.000Z",
+    renewsAt: "2026-07-11T03:00:00.000Z",
+  };
+
+  test.beforeEach(async ({ page, context }) => {
+    await seedTimePreference(context, { timeZone: "Europe/Warsaw" });
+    await seedViewer(context, "trialing");
+    await seedSession(page);
+  });
+
+  test("the wall, the plan panel, the trial bar and the toast name the stored zone's day", async ({
+    page,
+  }) => {
+    await openBilling(page, TRIAL_IN_JULY);
+
+    await page.goto("/settings");
+    await expect(
+      page.getByText("Trial until Jul 11, 2026, then $10 per month."),
+    ).toBeVisible();
+    await expect(page.getByText(/Jul 10/)).toHaveCount(0);
+
+    await page.goto("/upgrade");
+    await expect(
+      page.getByText("Your trial runs until Jul 11, 2026", { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByText(/Jul 10/)).toHaveCount(0);
+
+    await seedPlan(page, { ...TRIAL_IN_JULY, cancelAtPeriodEnd: true });
+    await page.goto("/");
+    await expect(
+      page.getByText("Trial ends on Jul 11, 2026. Nothing will be charged."),
+    ).toBeVisible();
+  });
+
+  test("the checkout toast names the stored zone's day", async ({ page }) => {
+    await openBilling(page, TRIAL_IN_JULY);
+    await page.route("**/api/backend/billing/reconcile", (route) =>
+      route.fulfill(
+        fulfillJson(200, {
+          checked: 1,
+          corrected: 1,
+          orphanSubscriptions: [],
+          unreconciled: [],
+        }),
+      ),
+    );
+
+    await page.goto("/?checkout=complete&session_id=cs_e2e");
+
+    await expect(
+      page.getByText(
+        "Your free trial has started. The first charge is on Jul 11, 2026.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(/Jul 10/)).toHaveCount(0);
   });
 });
 

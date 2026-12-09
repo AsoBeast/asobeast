@@ -3,54 +3,138 @@
 import {
   createContext,
   use,
+  useCallback,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import type { ClockFormat } from "@asobeast/shared";
+import {
+  hashKey,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+import type { AuthUser, ClockFormat } from "@asobeast/shared";
 import { TWELVE_HOUR } from "./format";
+import { authMeKey } from "./queries";
+import {
+  effectiveClock,
+  effectiveZone,
+  NO_TIME_PREFERENCE,
+  timePreferenceOf,
+  type TimePreference,
+} from "./time-preference";
 import {
   browserValueStore,
   readBrowserClock,
   readBrowserZone,
 } from "./viewer-zone";
 
-interface CookieTime {
+interface ServerTime {
   zone: string;
   clock: ClockFormat;
+  preferred: TimePreference;
 }
 
-const CookieTimeContext = createContext<CookieTime>({
+interface StoredTimeStore {
+  subscribe: (listener: () => void) => () => void;
+  snapshot: () => TimePreference | null;
+}
+
+const ServerTimeContext = createContext<ServerTime>({
   zone: "UTC",
   clock: TWELVE_HOUR,
+  preferred: NO_TIME_PREFERENCE,
 });
+
+const StoredTimeContext = createContext<StoredTimeStore | null>(null);
+
+const AUTH_ME_HASH = hashKey(authMeKey);
+
+const subscribeToNothing = () => () => {};
 
 export const browserZone = browserValueStore(readBrowserZone);
 export const browserClock = browserValueStore(readBrowserClock);
 
+function storedTimeStore(client: QueryClient): StoredTimeStore {
+  let user: AuthUser | undefined;
+  let preference: TimePreference | null = null;
+  return {
+    subscribe: (listener) =>
+      client.getQueryCache().subscribe(({ query }) => {
+        if (query.queryHash === AUTH_ME_HASH) listener();
+      }),
+    snapshot: () => {
+      const cached = client.getQueryData<AuthUser>(authMeKey);
+      if (cached !== user) {
+        user = cached;
+        preference = cached ? timePreferenceOf(cached) : null;
+      }
+      return preference;
+    },
+  };
+}
+
 export function ViewerZoneProvider({
   zone,
   clock,
+  preferred = NO_TIME_PREFERENCE,
   children,
-}: CookieTime & { children: ReactNode }) {
+}: Omit<ServerTime, "preferred"> & {
+  preferred?: TimePreference;
+  children: ReactNode;
+}) {
   return (
-    <CookieTimeContext value={{ zone, clock }}>{children}</CookieTimeContext>
+    <ServerTimeContext value={{ zone, clock, preferred }}>
+      {children}
+    </ServerTimeContext>
+  );
+}
+
+export function StoredTimeProvider({ children }: { children: ReactNode }) {
+  const client = useQueryClient();
+  const [store] = useState(() => storedTimeStore(client));
+  return <StoredTimeContext value={store}>{children}</StoredTimeContext>;
+}
+
+export function useStoredTime(): TimePreference {
+  const { preferred } = use(ServerTimeContext);
+  const store = use(StoredTimeContext);
+  return useSyncExternalStore(
+    store?.subscribe ?? subscribeToNothing,
+    () => store?.snapshot() ?? preferred,
+    () => preferred,
   );
 }
 
 export function useViewerZone(): string {
-  const { zone } = use(CookieTimeContext);
+  const { zone, preferred } = use(ServerTimeContext);
+  const stored = useStoredTime();
   return useSyncExternalStore(
     browserZone.subscribe,
-    browserZone.snapshot,
-    () => zone,
+    () => effectiveZone(stored.timeZone, browserZone.snapshot()),
+    () => preferred.timeZone ?? zone,
   );
 }
 
 export function useClockFormat(): ClockFormat {
-  const { clock } = use(CookieTimeContext);
+  const { clock, preferred } = use(ServerTimeContext);
+  const stored = useStoredTime();
   return useSyncExternalStore(
     browserClock.subscribe,
-    browserClock.snapshot,
-    () => clock,
+    () => effectiveClock(stored.clockFormat, browserClock.snapshot()),
+    () => preferred.clockFormat ?? clock,
+  );
+}
+
+export function useZoneNow(): () => string {
+  const { preferred } = use(ServerTimeContext);
+  const store = use(StoredTimeContext);
+  return useCallback(
+    () =>
+      effectiveZone(
+        (store?.snapshot() ?? preferred).timeZone,
+        browserZone.snapshot(),
+      ),
+    [store, preferred],
   );
 }

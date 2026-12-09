@@ -17,6 +17,9 @@ import { API_TOKENS_COOKIE } from "./settings-fixtures.mts";
 import { OFFERED_PLAN, openBilling, TRIALING_PLAN } from "./trial-plans.mts";
 import { fulfillJson, seedSession } from "./plan-helpers.mts";
 import { seedViewer } from "./viewer.mts";
+import { seedTimePreference } from "./time-preference.mts";
+import { hydrated } from "./hydrated.mts";
+import { MOCK_API_URL } from "./localizations.mts";
 import { formatDayMonth, formatMomentDate } from "../src/lib/format";
 import { UTC_DAYS_NOTE } from "../src/lib/utc-day";
 import {
@@ -687,5 +690,140 @@ test.describe("a viewer in UTC", () => {
       "Today · 1",
       "Jul 4, 2026 · 2",
     ]);
+  });
+});
+
+const authMeReads = async (page: Page, token: string): Promise<number> => {
+  const response = await page.request.get(
+    `${MOCK_API_URL}/__log/auth-me-requests/${token}`,
+    { failOnStatusCode: true },
+  );
+  return ((await response.json()) as { count: number }).count;
+};
+
+test.describe("a stored time zone and clock", () => {
+  test.describe("in a browser in Los Angeles", () => {
+    test.use({ timezoneId: "America/Los_Angeles" });
+
+    test("a stored zone wins over the browser", async ({ page, context }) => {
+      await seedTimePreference(context, { timeZone: "Europe/Warsaw" });
+      await seedCookies(context, { [ALERT_EVENTS_COOKIE]: ALERT_EVENTS_ZONES });
+      const errors = collectPageErrors(page);
+
+      expect(await serverText(page, "/settings")).toContain(
+        "Jul 31, 2026, 5:00 AM UTC+2",
+      );
+      await expect(budgetTimes(page).first()).toHaveText(
+        "Jul 31, 2026, 5:00 AM UTC+2",
+      );
+      await page.waitForLoadState("networkidle");
+      expect(errors).toEqual([]);
+
+      await page.goto("/alerts");
+      await expect(feedRow(page, "zone evening")).toContainText("6:00 AM");
+    });
+
+    test("a stored zone this browser rejects reads the browser's zone", async ({
+      page,
+      context,
+    }) => {
+      const errors = collectPageErrors(page);
+      await seedTimePreference(context, { timeZone: "Mars/Olympus" });
+
+      await page.goto("/settings");
+
+      await expect(budgetTimes(page)).toHaveText(NEXT_RUN_TIMES_IN_LOS_ANGELES);
+      await page.waitForLoadState("networkidle");
+      expect(errors).toEqual([]);
+    });
+
+    test("signed out pages make no preference call", async ({
+      page,
+      context,
+    }) => {
+      const token = randomUUID();
+      await seedCookies(context, { e2e_request_log: token });
+      await seedTimePreference(context, { timeZone: "Europe/Warsaw" });
+      await context.clearCookies({ name: SESSION_COOKIE });
+
+      const response = await page.goto("/login");
+      expect(response?.status()).toBe(200);
+      await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      expect(await authMeReads(page, token)).toBe(0);
+
+      await seedSession(page);
+      await page.goto("/settings");
+      await expect(budgetTimes(page).first()).toHaveText(
+        "Jul 31, 2026, 5:00 AM UTC+2",
+      );
+    });
+  });
+
+  test.describe("in a browser in Kiritimati", () => {
+    test.use({ timezoneId: "Pacific/Kiritimati" });
+
+    test("UTC on purpose names every moment in UTC", async ({
+      page,
+      context,
+    }) => {
+      await seedTimePreference(context, { timeZone: "UTC" });
+      await seedCookies(context, { [ALERT_EVENTS_COOKIE]: ALERT_EVENTS_ZONES });
+
+      await page.goto("/settings");
+      await expect(budgetSentence(page)).toContainText(NEXT_RUN_IN_UTC);
+      for (const time of await budgetTimes(page).all()) {
+        await expect(time).toHaveText(/ UTC$/);
+      }
+      await expect(
+        budgetSentence(page).locator("time").first(),
+      ).not.toHaveAttribute("title");
+
+      await page.goto("/alerts");
+      await expect(dayHeadings(page)).toHaveText([
+        "Today · 1",
+        "Jul 4, 2026 · 2",
+      ]);
+      await expect(
+        feedRow(page, "zone evening").locator("time"),
+      ).toHaveAttribute("title", "Jul 4, 2026, 4:00 AM UTC");
+    });
+  });
+
+  test.describe("in a British browser", () => {
+    test.use({ locale: "en-GB" });
+
+    test("a stored 12 hour clock wins over the browser's", async ({
+      page,
+      context,
+    }) => {
+      await seedTimePreference(context, { clockFormat: "12h" });
+
+      expect(await serverText(page, "/settings")).toContain(NEXT_RUN_IN_UTC);
+      await hydrated(budgetSentence(page));
+      await expect.poll(() => clockCookie(context)).toBe("24h");
+      await page.waitForLoadState("networkidle");
+      await expect(budgetSentence(page)).toContainText(NEXT_RUN_IN_UTC);
+    });
+  });
+
+  test("a stored 24 hour clock in an American browser", async ({
+    page,
+    context,
+  }) => {
+    await seedTimePreference(context, { clockFormat: "24h" });
+    await seedCookies(context, { [ALERT_EVENTS_COOKIE]: ALERT_EVENTS_ZONES });
+
+    expect(await serverText(page, "/settings")).toContain(
+      "Jul 31, 2026, 03:00 UTC",
+    );
+    await expect(budgetSentence(page)).toContainText("Jul 31, 2026, 03:00 UTC");
+    await expect(budgetSentence(page)).not.toContainText(/\b(AM|PM)\b/);
+
+    await page.goto("/alerts");
+    await expect(feedRow(page, "zone evening").locator("time")).toHaveAttribute(
+      "title",
+      "Jul 4, 2026, 04:00 UTC",
+    );
   });
 });

@@ -1,6 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
+import { NO_TIME_PREFERENCE, type TimePreference } from "./time-preference";
 import {
+  StoredTimeProvider,
   useClockFormat,
   useViewerZone,
   ViewerZoneProvider,
@@ -41,5 +45,45 @@ describe("useViewerZone", () => {
 
   it("answers a 12 hour clock outside any provider", () => {
     expect(renderToStaticMarkup(<ClockProbe />)).toBe("<span>12h</span>");
+  });
+});
+
+function renderSignedIn(preferred: TimePreference, children: ReactNode) {
+  return renderToStaticMarkup(
+    <ViewerZoneProvider
+      zone="America/Los_Angeles"
+      clock="12h"
+      preferred={preferred}
+    >
+      <QueryClientProvider client={new QueryClient()}>
+        <StoredTimeProvider>{children}</StoredTimeProvider>
+      </QueryClientProvider>
+    </ViewerZoneProvider>,
+  );
+}
+
+describe("a stored time zone and clock", () => {
+  it("wins over the cookie on the server", () => {
+    expect(
+      renderSignedIn(
+        { timeZone: "Europe/Warsaw", clockFormat: "24h" },
+        <>
+          <Probe />
+          <ClockProbe />
+        </>,
+      ),
+    ).toBe("<span>Europe/Warsaw</span><span>24h</span>");
+  });
+
+  it("leaves the cookie zone and clock without a stored choice", () => {
+    expect(
+      renderSignedIn(
+        NO_TIME_PREFERENCE,
+        <>
+          <Probe />
+          <ClockProbe />
+        </>,
+      ),
+    ).toBe("<span>America/Los_Angeles</span><span>12h</span>");
   });
 });

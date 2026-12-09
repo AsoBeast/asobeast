@@ -7,6 +7,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
 import { SIGNED_IN_ROUTES, TRIAL_ROUTES, seedCookies } from "./routes.mts";
 import { APP_EUR_ID, APP_HUF_ID, APP_JPY_ID } from "./fixtures.mts";
+import { seedTimePreference } from "./time-preference.mts";
 import {
   VIEWER_CLOCK_COOKIE,
   VIEWER_ZONE_COOKIE,
@@ -321,4 +322,42 @@ test.describe("the opportunity map in this engine", () => {
     await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.125);
     await expect(page).toHaveURL(/zone=quickWins/);
   });
+});
+
+test.describe("a stored zone and 24 hour clock", () => {
+  const TWELVE_HOUR_TIME = /\b\d{1,2}:\d{2} (AM|PM)\b/;
+
+  const twelveHourTimes = (page: Page) =>
+    page.evaluate((pattern) => {
+      const clock = new RegExp(pattern);
+      const main = document.querySelector("main")?.textContent ?? "";
+      const titles = [...document.querySelectorAll("[title]")].map(
+        (element) => element.getAttribute("title") ?? "",
+      );
+      return [main, ...titles].filter((text) => clock.test(text));
+    }, TWELVE_HOUR_TIME.source);
+
+  test.beforeEach(async ({ context }) => {
+    await seedTimePreference(context, {
+      timeZone: "Asia/Kathmandu",
+      clockFormat: "24h",
+    });
+  });
+
+  for (const [name, path] of SIGNED_IN_ROUTES) {
+    test(`${name} hydrates with no 12 hour time`, async ({ page }) => {
+      await expectHydratesCleanly(page, name, path);
+      if (!path.startsWith("/admin")) {
+        expect(await twelveHourTimes(page)).toEqual([]);
+      }
+    });
+  }
+
+  for (const [name, path, cookies] of TRIAL_ROUTES) {
+    test(`${name} hydrates with no 12 hour time`, async ({ page, context }) => {
+      await seedCookies(context, cookies);
+      await expectHydratesCleanly(page, name, path);
+      expect(await twelveHourTimes(page)).toEqual([]);
+    });
+  }
 });
