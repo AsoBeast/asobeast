@@ -1,4 +1,4 @@
-import { visibility } from '@asobeast/shared';
+import { TrackedKeywordItem, visibility } from '@asobeast/shared';
 import {
   COMPARABLE_MIN_KEYWORDS,
   comparableVisibility,
@@ -24,8 +24,11 @@ const repeat = <T>(value: T, count: number): T[] =>
 const STEADY = keywordRows('kw_old', 10, repeat(1, 6));
 const NEW_UNRANKED = keywordRows('kw_new', 10, trackedFrom(6, 3));
 
-const compare = (positions: RankedPositions) => {
-  const series = rankedSeries('us', positions, FROM);
+const compare = (
+  positions: RankedPositions,
+  keyword?: (keywordId: string) => Partial<TrackedKeywordItem>,
+) => {
+  const series = rankedSeries('us', positions, FROM, keyword);
   return comparableVisibility(
     series.keywordsByCountry.get('us') ?? [],
     series.rankingDaysByKeyword,
@@ -71,6 +74,72 @@ describe('comparableVisibility', () => {
     expect(comparison).toEqual({ before: 100, after: 100, keywords: 3 });
   });
 
+  it('reads a heavy keyword missing recent checks as unchanged', () => {
+    const comparison = compare(
+      {
+        kw_heavy: [1, 1, 1, 1, undefined, undefined],
+        ...keywordRows('kw_light', 4, repeat(null, 6)),
+      },
+      (keywordId) => ({ traffic: keywordId === 'kw_heavy' ? 60 : 10 }),
+    );
+
+    expect(comparison).toEqual({ before: 60, after: 60, keywords: 5 });
+  });
+
+  it('reads keywords tracked inside the first side as no fall', () => {
+    const comparison = compare({
+      ...STEADY,
+      ...keywordRows('kw_new', 10, trackedFrom(6, 2)),
+    });
+
+    expect(comparison).toEqual({ before: 50, after: 50, keywords: 20 });
+  });
+
+  it('reads a keyword paused inside a side as no gain', () => {
+    const comparison = compare({
+      ...keywordRows('kw', 3, repeat(1, 6)),
+      kw_paused: [10, 10, 10, 10, undefined, undefined],
+    });
+
+    expect(comparison?.after).toBe(comparison?.before);
+  });
+
+  it('still reports a real fall on a keyword with a missing check', () => {
+    const comparison = compare({
+      ...keywordRows('kw', 3, repeat(1, 6)),
+      kw_fall: [1, 1, 1, 10, undefined, 10],
+    });
+
+    expect(comparison?.before).toBe(100);
+    expect(comparison?.after).toBe(
+      visibility([
+        ...repeat({ traffic: null, position: 1 }, 3),
+        { traffic: null, position: 10 },
+      ]),
+    );
+  });
+
+  it('weighs an unscored keyword as unscored traffic and answers 0 without traffic', () => {
+    expect(
+      compare(
+        {
+          ...keywordRows('kw', 2, repeat(1, 6)),
+          kw_unscored: repeat(null, 6),
+        },
+        (keywordId) => ({ traffic: keywordId === 'kw_unscored' ? null : 1 }),
+      ),
+    ).toEqual({ before: 66.7, after: 66.7, keywords: 3 });
+    expect(
+      compare(keywordRows('kw', 3, repeat(1, 6)), () => ({ traffic: 0 })),
+    ).toEqual({ before: 0, after: 0, keywords: 3 });
+  });
+
+  it(`compares exactly ${COMPARABLE_MIN_KEYWORDS} keywords`, () => {
+    expect(
+      compare(keywordRows('kw', COMPARABLE_MIN_KEYWORDS, repeat(1, 6))),
+    ).toEqual({ before: 100, after: 100, keywords: COMPARABLE_MIN_KEYWORDS });
+  });
+
   it(`compares nothing under ${COMPARABLE_MIN_KEYWORDS} keywords`, () => {
     expect(
       compare(keywordRows('kw', COMPARABLE_MIN_KEYWORDS - 1, repeat(1, 6))),
@@ -107,6 +176,29 @@ describe('steadyVisibility', () => {
 
   it('averages each day over the panel', () => {
     expect(steady(keywordRows('kw', 4, [1, 1, 1, null, null, null]))).toBe(50);
+  });
+
+  it('reads a keyword missing days inside the window as its own average', () => {
+    expect(
+      steady({
+        ...keywordRows('kw', 3, repeat(1, 6)),
+        kw_low: [10, undefined, undefined, undefined, undefined, 10],
+      }),
+    ).toBe(
+      visibility([
+        ...repeat({ traffic: null, position: 1 }, 3),
+        { traffic: null, position: 10 },
+      ]),
+    );
+  });
+
+  it('leaves a keyword missing the last day out', () => {
+    expect(
+      steady({
+        ...keywordRows('kw', 3, repeat(1, 6)),
+        kw_low: [10, 10, 10, 10, 10, undefined],
+      }),
+    ).toBe(100);
   });
 
   it(`answers nothing under ${COMPARABLE_MIN_KEYWORDS} keywords`, () => {

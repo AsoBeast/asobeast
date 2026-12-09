@@ -250,6 +250,22 @@ describe('rank.investigate_unexplained_drop', () => {
     ).toEqual([]);
   });
 
+  it('does not read keywords tracked inside the baseline as a drop', () => {
+    const days = 14;
+    const positions = {
+      ...keywordRows(
+        'kw_old',
+        10,
+        Array.from({ length: days }, () => 2),
+      ),
+      ...keywordRows('kw_new', 10, trackedFrom(days, 4)),
+    };
+
+    expect(
+      detect([contextApp(rankedSeries('us', positions, day(days - 1)))]),
+    ).toEqual([]);
+  });
+
   it('stays silent in a market with four keywords', () => {
     expect(detect([app([{ country: 'us', count: 4 }])])).toEqual([]);
   });

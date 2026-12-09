@@ -1,4 +1,8 @@
-import { TrackedKeywordItem, visibility } from '@asobeast/shared';
+import {
+  positionWeight,
+  TrackedKeywordItem,
+  UNSCORED_TRAFFIC,
+} from '@asobeast/shared';
 import type { ActionRankingDay } from '../action-context';
 
 export const COMPARABLE_MIN_KEYWORDS = 3;
@@ -45,21 +49,28 @@ function panelOf(
     );
 }
 
-function meanOver(
+function averageWeight(
+  keyword: PanelKeyword,
+  dates: readonly string[],
+): number {
+  const weights = dates
+    .filter((date) => keyword.positions.has(date))
+    .map((date) => positionWeight(keyword.positions.get(date) ?? null));
+  return weights.reduce((sum, weight) => sum + weight, 0) / weights.length;
+}
+
+function sideVisibility(
   panel: readonly PanelKeyword[],
   dates: readonly string[],
-): number | null {
-  return mean(
-    dates.flatMap((date) => {
-      const rows = panel
-        .filter((keyword) => keyword.positions.has(date))
-        .map((keyword) => ({
-          traffic: keyword.traffic,
-          position: keyword.positions.get(date) ?? null,
-        }));
-      return rows.length === 0 ? [] : [visibility(rows)];
-    }),
-  );
+): number {
+  let weighted = 0;
+  let total = 0;
+  for (const keyword of panel) {
+    const traffic = keyword.traffic ?? UNSCORED_TRAFFIC;
+    weighted += traffic * averageWeight(keyword, dates);
+    total += traffic;
+  }
+  return total === 0 ? 0 : Math.round((weighted / total) * 1000) / 10;
 }
 
 export function comparableVisibility(
@@ -70,12 +81,9 @@ export function comparableVisibility(
 ): VisibilityComparison | null {
   const panel = panelOf(keywords, days, [before, after]);
   if (panel.length < COMPARABLE_MIN_KEYWORDS) return null;
-  const visibilityBefore = meanOver(panel, before);
-  const visibilityAfter = meanOver(panel, after);
-  if (visibilityBefore === null || visibilityAfter === null) return null;
   return {
-    before: visibilityBefore,
-    after: visibilityAfter,
+    before: sideVisibility(panel, before),
+    after: sideVisibility(panel, after),
     keywords: panel.length,
   };
 }
@@ -90,5 +98,5 @@ export function steadyVisibility(
   if (first === undefined || last === undefined) return null;
   const panel = panelOf(keywords, days, [[first], [last]]);
   if (panel.length < COMPARABLE_MIN_KEYWORDS) return null;
-  return meanOver(panel, dates);
+  return sideVisibility(panel, dates);
 }

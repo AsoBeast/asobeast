@@ -197,6 +197,30 @@ describe('rank.investigate_drop', () => {
     ).toEqual([]);
   });
 
+  it('does not blame a listing change for keywords tracked just before it', () => {
+    const days = 14;
+    const positions = {
+      ...keywordRows(
+        'kw_old',
+        10,
+        Array.from({ length: days }, () => 2),
+      ),
+      ...keywordRows('kw_new', 10, trackedFrom(days, days - 2 - CHANGE_OFFSET)),
+    };
+
+    expect(
+      detectRankInvestigateDrop(
+        context([
+          contextApp({
+            ...rankedSeries('us', positions, day(days - 1)),
+            changeEvents: [change(CHANGE_OFFSET, 'subtitle')],
+          }),
+        ]),
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+
   it('stays silent when there was no indexed change at all', () => {
     expect(
       detectRankInvestigateDrop(context([app({ changeEvents: [] })]), NOW),
