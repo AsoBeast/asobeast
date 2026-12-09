@@ -15,3 +15,10 @@ export function isValidTimeZone(
     return false;
   }
 }
+
+export const CLOCK_FORMATS = ['12h', '24h'] as const;
+export type ClockFormat = (typeof CLOCK_FORMATS)[number];
+
+export function isClockFormat(value: unknown): value is ClockFormat {
+  return CLOCK_FORMATS.some((format) => format === value);
+}

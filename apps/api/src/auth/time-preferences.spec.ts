@@ -1,0 +1,51 @@
+import {
+  preferenceChanges,
+  storedClockFormat,
+  storedTimeZone,
+} from './time-preferences';
+
+describe('storedTimeZone', () => {
+  it.each([
+    ['Europe/Warsaw', 'Europe/Warsaw'],
+    ['Asia/Calcutta', 'Asia/Calcutta'],
+    ['UTC', 'UTC'],
+    ['Mars/Olympus', null],
+    [null, null],
+  ])('answers %s as %s', (value, expected) => {
+    expect(storedTimeZone(value)).toBe(expected);
+  });
+});
+
+describe('storedClockFormat', () => {
+  it.each([
+    ['24h', '24h'],
+    ['12h', '12h'],
+    ['h23', null],
+    [null, null],
+  ])('answers %s as %s', (value, expected) => {
+    expect(storedClockFormat(value)).toBe(expected);
+  });
+});
+
+describe('preferenceChanges', () => {
+  it('changes nothing for an empty request', () => {
+    expect(preferenceChanges({})).toEqual({});
+  });
+
+  it('copies only the keys the request carries', () => {
+    expect(preferenceChanges({ timeZone: 'UTC' })).toEqual({
+      timeZone: 'UTC',
+    });
+  });
+
+  it('keeps null, which clears a choice', () => {
+    expect(preferenceChanges({ timeZone: null, clockFormat: '24h' })).toEqual({
+      timeZone: null,
+      clockFormat: '24h',
+    });
+  });
+
+  it('leaves out a key that is present but undefined', () => {
+    expect(preferenceChanges({ clockFormat: undefined })).toEqual({});
+  });
+});

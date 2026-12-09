@@ -346,6 +346,194 @@ describe('Auth (enabled, self-hosted)', () => {
     expect((byToken.body as AuthUser).locale).toBe('en-XA');
   });
 
+  describe('time preferences', () => {
+    const signUp = async (): Promise<string> => {
+      const registered = await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({ email: 'owner@example.com', password: 'supersecret1' })
+        .expect(201);
+      return sessionCookie(registered);
+    };
+
+    const patch = (cookie: string, body: object) =>
+      request(app.getHttpServer())
+        .patch('/auth/me/preferences')
+        .set('Cookie', cookie)
+        .send(body);
+
+    const me = async (cookie: string): Promise<AuthUser> =>
+      (
+        await request(app.getHttpServer())
+          .get('/auth/me')
+          .set('Cookie', cookie)
+          .expect(200)
+      ).body as AuthUser;
+
+    const stored = () =>
+      prisma.user.findUniqueOrThrow({
+        where: { email: 'owner@example.com' },
+        select: { timeZone: true, clockFormat: true },
+      });
+
+    it('starts on automatic for a new account', async () => {
+      const cookie = await signUp();
+
+      expect(await me(cookie)).toMatchObject({
+        timeZone: null,
+        clockFormat: null,
+      });
+    });
+
+    it('stores, keeps and clears each choice on its own', async () => {
+      const cookie = await signUp();
+
+      const both = await patch(cookie, {
+        timeZone: 'Europe/Warsaw',
+        clockFormat: '24h',
+      }).expect(200);
+      expect(both.body as AuthUser).toMatchObject({
+        timeZone: 'Europe/Warsaw',
+        clockFormat: '24h',
+      });
+      expect(await me(cookie)).toMatchObject({
+        timeZone: 'Europe/Warsaw',
+        clockFormat: '24h',
+      });
+
+      await patch(cookie, { clockFormat: '12h' }).expect(200);
+      expect(await me(cookie)).toMatchObject({
+        timeZone: 'Europe/Warsaw',
+        clockFormat: '12h',
+      });
+
+      await patch(cookie, { timeZone: null }).expect(200);
+      expect(await me(cookie)).toMatchObject({
+        timeZone: null,
+        clockFormat: '12h',
+      });
+    });
+
+    it.each(['UTC', 'Asia/Calcutta'])(
+      'stores %s as it was sent',
+      async (timeZone) => {
+        const cookie = await signUp();
+
+        await patch(cookie, { timeZone }).expect(200);
+
+        await expect(stored()).resolves.toMatchObject({ timeZone });
+        expect((await me(cookie)).timeZone).toBe(timeZone);
+      },
+    );
+
+    it('answers the unchanged account to an empty request', async () => {
+      const cookie = await signUp();
+      await patch(cookie, { timeZone: 'UTC' }).expect(200);
+
+      const answer = await patch(cookie, {}).expect(200);
+
+      expect(answer.body as AuthUser).toEqual(await me(cookie));
+    });
+
+    it.each<[string, object]>([
+      ['an unknown zone', { timeZone: 'Mars/Olympus' }],
+      ['an abbreviation', { timeZone: 'EST' }],
+      ['an empty zone', { timeZone: '' }],
+      ['a number', { timeZone: 42 }],
+      ['an overlong zone', { timeZone: `Europe/${'x'.repeat(58)}` }],
+      ['a clock without its unit', { clockFormat: '24' }],
+      ['an engine hour cycle', { clockFormat: 'h23' }],
+      ['the interface language', { locale: 'en' }],
+      ['a key the route does not know', { theme: 'dark' }],
+    ])('refuses %s and stores nothing', async (_case, body) => {
+      const cookie = await signUp();
+
+      await patch(cookie, body).expect(400);
+
+      await expect(stored()).resolves.toEqual({
+        timeZone: null,
+        clockFormat: null,
+      });
+    });
+
+    it('lets only a session change them, and a token read them', async () => {
+      const cookie = await signUp();
+      const created = await request(app.getHttpServer())
+        .post('/auth/tokens')
+        .set('Cookie', cookie)
+        .send({ name: 'ci' })
+        .expect(201);
+      const bearer = `Bearer ${(created.body as ApiTokenCreated).token}`;
+
+      await request(app.getHttpServer())
+        .patch('/auth/me/preferences')
+        .set('Authorization', bearer)
+        .send({ timeZone: 'UTC' })
+        .expect(403);
+      await request(app.getHttpServer())
+        .patch('/auth/me/preferences')
+        .send({ timeZone: 'UTC' })
+        .expect(401);
+      await expect(stored()).resolves.toMatchObject({ timeZone: null });
+
+      await patch(cookie, {
+        timeZone: 'Europe/Warsaw',
+        clockFormat: '24h',
+      }).expect(200);
+      const byToken = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', bearer)
+        .expect(200);
+      expect(byToken.body as AuthUser).toMatchObject({
+        timeZone: 'Europe/Warsaw',
+        clockFormat: '24h',
+      });
+    });
+
+    it('keeps the session that changed them', async () => {
+      const cookie = await signUp();
+
+      const answer = await patch(cookie, { timeZone: 'UTC' }).expect(200);
+
+      expect(answer.headers['set-cookie']).toBeUndefined();
+      expect((await me(cookie)).timeZone).toBe('UTC');
+    });
+
+    it('answers them from every sign in path', async () => {
+      const cookie = await signUp();
+      await patch(cookie, {
+        timeZone: 'Europe/Warsaw',
+        clockFormat: '24h',
+      }).expect(200);
+      const choice = { timeZone: 'Europe/Warsaw', clockFormat: '24h' };
+
+      const login = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: 'owner@example.com', password: 'supersecret1' })
+        .expect(200);
+      expect(login.body as AuthUser).toMatchObject(choice);
+
+      const changed = await request(app.getHttpServer())
+        .post('/auth/password')
+        .set('Cookie', sessionCookie(login))
+        .send({ current: 'supersecret1', next: 'supersecret2' })
+        .expect(200);
+      expect(changed.body as AuthUser).toMatchObject(choice);
+    });
+
+    it('reads a stored zone this runtime no longer knows as automatic', async () => {
+      const cookie = await signUp();
+      await prisma.user.update({
+        where: { email: 'owner@example.com' },
+        data: { timeZone: 'Mars/Olympus', clockFormat: 'h23' },
+      });
+
+      expect(await me(cookie)).toMatchObject({
+        timeZone: null,
+        clockFormat: null,
+      });
+    });
+  });
+
   it.each<[string, Record<string, string>]>([
     ['nobody asks for one', {}],
     ['only the browser names one', { 'Accept-Language': 'zh-CN,zh;q=0.9' }],

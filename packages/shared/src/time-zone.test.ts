@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidTimeZone } from './time-zone';
+import { CLOCK_FORMATS, isClockFormat, isValidTimeZone } from './time-zone';
 
 describe('isValidTimeZone', () => {
   it.each([
@@ -25,4 +25,23 @@ describe('isValidTimeZone', () => {
   ])('refuses %s, which is not an IANA zone', (value) => {
     expect(isValidTimeZone(value)).toBe(false);
   });
+});
+
+describe('CLOCK_FORMATS', () => {
+  it('offers a 12 and a 24 hour clock', () => {
+    expect(CLOCK_FORMATS).toEqual(['12h', '24h']);
+  });
+});
+
+describe('isClockFormat', () => {
+  it.each(['12h', '24h'])('accepts %s', (value) => {
+    expect(isClockFormat(value)).toBe(true);
+  });
+
+  it.each(['12', '24', 'h23', '', null, undefined, 24])(
+    'refuses %s',
+    (value) => {
+      expect(isClockFormat(value)).toBe(false);
+    },
+  );
 });

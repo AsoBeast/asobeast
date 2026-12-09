@@ -129,6 +129,8 @@ model User {
   termsAcceptedAt       DateTime?
   termsVersion          String?
   locale                String?
+  timeZone              String?
+  clockFormat           String?
   tokens                ApiToken[]
   sessions              Session[]
   actionEvents          ActionEvent[]

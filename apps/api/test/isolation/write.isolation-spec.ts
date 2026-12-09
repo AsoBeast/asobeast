@@ -433,11 +433,22 @@ describe('Write isolation', () => {
       .send({ current: 'supersecret1', next: 'supersecret2' })
       .expect(200);
 
+    await fixture.a.agent
+      .patch('/auth/me/preferences')
+      .send({ timeZone: 'UTC', workspaceId: fixture.b.id })
+      .expect(400);
+
     const user = await fixture.db.user.findUniqueOrThrow({
       where: { id: fixture.a.userId },
-      select: { workspaceId: true },
+      select: { workspaceId: true, timeZone: true },
     });
     expect(user.workspaceId).toBe(fixture.a.id);
+    expect(user.timeZone).toBeNull();
+    await expect(
+      fixture.db.user.count({
+        where: { workspaceId: fixture.b.id, timeZone: { not: null } },
+      }),
+    ).resolves.toBe(0);
   });
 
   it('asks the verified owner of another workspace to confirm like any stranger', async () => {

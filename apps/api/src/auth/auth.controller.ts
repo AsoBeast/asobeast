@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   Req,
   Res,
@@ -26,6 +27,7 @@ import {
 } from '@asobeast/shared';
 import { SignUpLocale } from '../i18n/request-locale.decorator';
 import { AccountPlanService } from './account-plan.service';
+import { AccountPreferencesService } from './account-preferences.service';
 import { AuthService } from './auth.service';
 import type { AccountUser } from './auth.types';
 import { EmailVerificationService } from './email-verification.service';
@@ -42,6 +44,7 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { RequestPasswordResetDto } from './dto/request-password-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { RetryAfterThrottlerGuard } from './rate-limit/retry-after-throttler.guard';
 import { TrialOffers } from './trial-offers';
@@ -55,6 +58,7 @@ export class AuthController {
     private readonly verification: EmailVerificationService,
     private readonly reset: PasswordResetService,
     private readonly trialOffers: TrialOffers,
+    private readonly preferences: AccountPreferencesService,
   ) {}
 
   @Post('register')
@@ -169,6 +173,20 @@ export class AuthController {
     const { user: updated, token } = await this.auth.changePassword(user, dto);
     res.cookie(SESSION_COOKIE, token, this.auth.cookieOptions());
     return this.auth.toAuthUser(updated);
+  }
+
+  @Patch('me/preferences')
+  @AllowUnentitled()
+  @SessionOnly()
+  @HttpCode(200)
+  @UseGuards(RetryAfterThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Change your time zone and clock format' })
+  async updatePreferences(
+    @CurrentUser() user: AccountUser,
+    @Body() dto: UpdatePreferencesDto,
+  ): Promise<AuthUser> {
+    return this.auth.toAuthUser(await this.preferences.update(user, dto));
   }
 
   @Post('password/forgot')
