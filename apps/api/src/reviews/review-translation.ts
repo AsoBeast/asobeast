@@ -2,11 +2,10 @@ import { Review } from '@prisma/client';
 import { ReviewTranslation, UNKNOWN_LANGUAGE } from '@asobeast/shared';
 import {
   END_OF_REFERENCE,
-  isRecord,
-  languageTagOf,
   UNTRUSTED_HEADER,
   untrustedReference,
-} from './review-reply-drafts';
+} from '../ai/untrusted-reference';
+import { isRecord, languageTagOf } from './review-reply-drafts';
 
 export const TRANSLATION_SYSTEM_PROMPT = [
   'You translate one app store review for the app owner, who does not read the language it is written in.',
