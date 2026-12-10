@@ -1187,10 +1187,10 @@ describe('ActionsGenerator', () => {
     });
 
     describe('a lint problem that moved to a listed market', () => {
-      const lintEvidence = (offendingText: string) => ({
+      const lintEvidence = (offendingText: string | null, chars = 40) => ({
         rule: 'metadata.fix_lint',
         field: 'subtitle',
-        chars: 40,
+        chars,
         limit: 30,
         issues: [
           { rule: 'policy-term', message: 'Policy term', offendingText },
@@ -1269,6 +1269,19 @@ describe('ActionsGenerator', () => {
           lostContext({ unlistedMarkets: new Set(['au', 'nz']) }),
           buildPrisma([nz]),
         ).generateForWorkspace(budget, NOW);
+
+        expect(result.resolved).toBe(0);
+      });
+
+      it('keeps holding it while the listed market shows a text of another length', async () => {
+        const [row] = strandedRow();
+        const result = await run(
+          [{ ...row, evidence: lintEvidence(null, 31) }],
+          {
+            ...lintIn('gb'),
+            evidence: lintEvidence(null, 32) as never,
+          },
+        );
 
         expect(result.resolved).toBe(0);
       });

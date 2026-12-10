@@ -83,11 +83,18 @@ export function lintProblemOf(evidence: unknown): string | null {
     !isRecord(evidence) ||
     evidence.rule !== 'metadata.fix_lint' ||
     typeof evidence.field !== 'string' ||
+    typeof evidence.chars !== 'number' ||
+    typeof evidence.limit !== 'number' ||
     !Array.isArray(evidence.issues)
   ) {
     return null;
   }
-  return [evidence.field, ...evidence.issues.map(issueKey)].join('~');
+  return [
+    evidence.field,
+    evidence.chars,
+    evidence.limit,
+    ...evidence.issues.map(issueKey),
+  ].join('~');
 }
 
 function problemKey(audit: MetadataFieldAudit): string {
