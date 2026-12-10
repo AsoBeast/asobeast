@@ -23,7 +23,11 @@ export interface MarketGrouping {
   home: string;
 }
 
-const SHOWN_FIELDS: readonly MetadataField[] = ['title', 'subtitle'];
+const SHOWN_FIELDS: readonly MetadataField[] = [
+  'title',
+  'subtitle',
+  'description',
+];
 
 const shownValue = (
   fields: readonly MetadataFieldAudit[],

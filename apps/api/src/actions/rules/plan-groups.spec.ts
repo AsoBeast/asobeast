@@ -82,6 +82,22 @@ describe('planGroupOf', () => {
     expect(planGroupOf(appStore([['de', GERMAN]]), 'de')).toBe('de');
   });
 
+  it('keeps a translated market apart when only its title and subtitle match home', () => {
+    const translated = [
+      ...listing('Lumen', ''),
+      field('description', 'Ein Fotoeditor für jeden Tag', 4000),
+    ];
+    const app = contextApp({
+      metadataFields: [
+        ...listing('Lumen', ''),
+        field('description', 'A photo editor for every day', 4000),
+      ],
+      marketMetadata: [marketEntry('de', { fields: translated })],
+    });
+
+    expect(planGroupOf(app, 'de')).toBe('de');
+  });
+
   it('never groups a market with home when the home title is unknown', () => {
     const app = contextApp({ marketMetadata: [marketEntry('de')] });
 
