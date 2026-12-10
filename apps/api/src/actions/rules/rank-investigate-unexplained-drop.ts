@@ -297,7 +297,7 @@ function freshFallExplained(market: Market, since: string): boolean {
   const shift = visibilityShift(market.app, market.country, market.now);
   if (shift === null) return false;
   const onset = onsetIn(market, shift);
-  if (onset === null || onset <= since) return false;
+  if (onset === null) return false;
   const change = explainingChange(
     ownChangeDays(market.app, market.country),
     onset,

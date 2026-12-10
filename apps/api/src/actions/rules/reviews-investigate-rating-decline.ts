@@ -193,12 +193,11 @@ function declineDetection(
 
 function storedBaseline(evidence: unknown): Baseline | null {
   if (typeof evidence !== 'object' || evidence === null) return null;
-  const { baselineAverage, baselineReviews, drop } = evidence as Record<
+  const { baselineAverage, baselineReviews } = evidence as Record<
     string,
     unknown
   >;
-  if (typeof baselineAverage !== 'number' || baselineAverage <= 0) return null;
-  if (typeof drop !== 'number' || drop <= 0) return null;
+  if (typeof baselineAverage !== 'number') return null;
   return {
     average: baselineAverage,
     reviews: typeof baselineReviews === 'number' ? baselineReviews : 0,
