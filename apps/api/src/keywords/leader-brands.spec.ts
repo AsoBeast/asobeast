@@ -758,6 +758,30 @@ describe('a cyrillic keyword', () => {
     ).toBe(false);
   });
 
+  it('reads a latin exact name with an imitator in cyrillic', () => {
+    expect(
+      namedByLeaders(
+        ['каспи'],
+        [
+          leader('Kaspi', 'Studio A'),
+          leader('Каспи Guide', 'Studio B'),
+          ...FILLER,
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('counts one name in both alphabets as two carriers, not an imitator', () => {
+    expect(
+      namedByLeaders(
+        ['каспи'],
+        [leader('Каспи', 'Studio A'), leader('Kaspi', 'Studio B'), ...FILLER],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
   it('still matches a cyrillic keyword against a cyrillic name', () => {
     expect(
       namedByLeaders(

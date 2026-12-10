@@ -182,15 +182,23 @@ function carrierGroups(
   return groups;
 }
 
-const isExactName = (leader: SerpLeader, words: readonly string[]) =>
-  sameWords(leaderBrandWordsOf(leader.title), words);
+const spellingsOf = (words: readonly string[]): readonly string[][] => {
+  const latin = words.map((word) => latinSpellingOf(word) ?? word);
+  return sameWords(latin, words) ? [[...words]] : [[...words], latin];
+};
+
+const isExactName = (leader: SerpLeader, words: readonly string[]) => {
+  const name = leaderBrandWordsOf(leader.title);
+  return spellingsOf(words).some((spelling) => sameWords(name, spelling));
+};
 
 const namesInAnyForm = (leader: SerpLeader, words: readonly string[]) => {
   const name = leaderBrandWordsOf(leader.title);
-  return (
-    (name.length === words.length &&
-      name.every((word, index) => sameWord(word, words[index]))) ||
-    spellsJoined(words, name)
+  return spellingsOf(words).some(
+    (spelling) =>
+      (name.length === spelling.length &&
+        name.every((word, index) => sameWord(word, spelling[index]))) ||
+      spellsJoined(spelling, name),
   );
 };
 
