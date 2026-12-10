@@ -201,6 +201,15 @@ describe('listing.cpp_underperforms', () => {
     );
   });
 
+  it('lets go of a page within chance from five hundred views', () => {
+    expect(detectAll([TENTH_DEFAULT, pageDay('Summer sale', 500, 35)])).toEqual(
+      [],
+    );
+    expect(withheld([TENTH_DEFAULT, pageDay('Summer sale', 499, 35)])).toEqual([
+      'Summer sale',
+    ]);
+  });
+
   it('resolves a page that now converts like the default', () => {
     expect(detectAll([DEFAULT, pageDay('Summer sale', 1000, 40)])).toEqual([]);
   });

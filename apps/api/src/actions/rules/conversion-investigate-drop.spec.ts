@@ -121,6 +121,14 @@ describe('conversion.investigate_drop', () => {
     ).toEqual([]);
   });
 
+  it('stays silent when traffic rose and taps a day held', () => {
+    expect(
+      detectAll(
+        series({ pageViews: 1000, gets: 100 }, { pageViews: 1500, gets: 100 }),
+      ),
+    ).toEqual([]);
+  });
+
   it('holds while product page views fell', () => {
     expect(
       withheld(
