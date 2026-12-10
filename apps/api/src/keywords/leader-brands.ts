@@ -169,7 +169,7 @@ const FAMILY_GROUP = Symbol('family');
 function carrierGroups(
   carriers: readonly SerpLeader[],
   words: readonly string[],
-): SerpLeader[][] {
+): Map<symbol | string, SerpLeader[]> {
   const family = new Set(
     carriers.filter((leader) => inFamily(leader, words)).map(groupKey),
   );
@@ -179,7 +179,7 @@ function carrierGroups(
     const group = family.has(key) ? FAMILY_GROUP : key;
     groups.set(group, [...(groups.get(group) ?? []), carrier]);
   }
-  return [...groups.values()];
+  return groups;
 }
 
 const isExactName = (leader: SerpLeader, words: readonly string[]) =>
@@ -202,7 +202,8 @@ function oneBrand(
   bestRank: number,
   words: readonly string[],
 ): boolean {
-  const [bestGroup = [], ...others] = carrierGroups(carriers, words);
+  const groups = carrierGroups(carriers, words);
+  const [bestGroup = [], ...others] = groups.values();
   if (bestGroup.length === 0) return false;
   if (others.length === 0) return true;
   const otherCarriers = others.flat();
@@ -211,9 +212,11 @@ function oneBrand(
     isExactName(carriers[0], words) &&
     others.length <= LEADER_IMITATOR_GROUPS &&
     otherCarriers.every((leader) => imitates(leader, words));
-  const dominant =
-    bestGroup.length >= LEADER_FAMILY_MIN_CARRIERS &&
-    bestGroup.length >= LEADER_FAMILY_LEAD_FACTOR * otherCarriers.length;
+  const leads = (group: readonly SerpLeader[]) =>
+    group.length >= LEADER_FAMILY_MIN_CARRIERS &&
+    group.length >=
+      LEADER_FAMILY_LEAD_FACTOR * (carriers.length - group.length);
+  const dominant = leads(bestGroup) || leads(groups.get(FAMILY_GROUP) ?? []);
   return imitated || dominant;
 }
 

@@ -395,6 +395,22 @@ describe('a brand other apps also carry', () => {
     expect(namedByLeaders(['zeta'], family(3, 3), OWN)).toBe(false);
   });
 
+  it('reads a family that ranks below another carrier', () => {
+    expect(
+      namedByLeaders(
+        ['zeta'],
+        [
+          leader('Zeta Guide', 'Fan'),
+          ...FILLER,
+          leader('Zeta 1', 'Zeta Games'),
+          leader('Zeta 2', 'Zeta Games'),
+          leader('Zeta 3', 'Zeta Games'),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
   it('reads a word one other developer names an app with in another form as no brand', () => {
     expect(
       namedByLeaders(
