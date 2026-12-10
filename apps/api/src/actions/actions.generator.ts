@@ -14,19 +14,22 @@ import { ActionEventInput, ActionEventRecorder } from './action-events';
 import { lockActions } from './action-locks';
 import { ExistingAction } from './action-lifecycle';
 import {
-  ActionWrite,
   ExistingRow,
-  heldWrite,
-  touchWrite,
   wakeWrite,
   lifecycleWrite,
   missedWrite,
-  MissedWrite,
-  PlannedWrite,
   ScoredDetection,
   WAITING_STATUSES,
 } from './action-writes';
 import { firedLifecycle } from './action-damping';
+import {
+  cappedSteps,
+  detectionStep,
+  heldSteps,
+  PlannedStep,
+  stepsByApp,
+  SurfacedDetection,
+} from './action-steps';
 import { priorityOf } from './actions.mapper';
 import {
   dedupeByFingerprint,
@@ -67,19 +70,6 @@ export interface OpenedAction {
   reopened: boolean;
 }
 
-interface SurfacedDetection {
-  detection: ScoredDetection;
-  reopened: boolean;
-}
-
-interface PlannedStep {
-  appId: string;
-  actionId: string | null;
-  write: ActionWrite;
-  counter: PlannedWrite['counter'] | MissedWrite['counter'];
-  surfaced: SurfacedDetection | null;
-}
-
 export interface ActionGenerationResult {
   opened: number;
   refreshed: number;
@@ -105,51 +95,6 @@ const EMPTY_RESULT = (durationMs: number): ActionGenerationResult => ({
 });
 
 export const emptyActionRun = (): ActionGenerationResult => EMPTY_RESULT(0);
-
-function heldSteps(
-  scored: readonly ScoredDetection[],
-  existing: ReadonlyMap<string, ExistingRow>,
-  now: Date,
-): PlannedStep[] {
-  return scored.flatMap((detection) => {
-    const row = existing.get(detection.fingerprint);
-    const planned =
-      row && detection.withheld ? heldWrite(row, detection, now) : null;
-    return row && planned
-      ? [{ ...planned, appId: row.appId, actionId: row.id, surfaced: null }]
-      : [];
-  });
-}
-
-function stepsByApp(steps: readonly PlannedStep[]): Map<string, PlannedStep[]> {
-  const groups = new Map<string, PlannedStep[]>();
-  for (const step of steps) {
-    groups.set(step.appId, [...(groups.get(step.appId) ?? []), step]);
-  }
-  return groups;
-}
-
-function cappedSteps(
-  live: readonly ScoredDetection[],
-  kept: readonly ScoredDetection[],
-  existing: ReadonlyMap<string, ExistingRow>,
-  now: Date,
-): PlannedStep[] {
-  const passed = new Set(kept.map((detection) => detection.fingerprint));
-  return live.flatMap((detection) => {
-    const row = existing.get(detection.fingerprint);
-    return row && !passed.has(detection.fingerprint)
-      ? [
-          {
-            ...touchWrite(row, now),
-            appId: row.appId,
-            actionId: row.id,
-            surfaced: null,
-          },
-        ]
-      : [];
-  });
-}
 
 @Injectable()
 export class ActionsGenerator {
@@ -463,23 +408,6 @@ export class ActionsGenerator {
       ];
     });
   }
-}
-
-function detectionStep(
-  planned: PlannedWrite,
-  row: ExistingRow | null,
-  detection: ScoredDetection,
-): PlannedStep {
-  const surfaced =
-    planned.counter === 'opened' || planned.counter === 'reopened';
-  return {
-    ...planned,
-    appId: detection.appId,
-    actionId: row?.id ?? null,
-    surfaced: surfaced
-      ? { detection, reopened: planned.counter === 'reopened' }
-      : null,
-  };
 }
 
 export function mergeActionRuns(
