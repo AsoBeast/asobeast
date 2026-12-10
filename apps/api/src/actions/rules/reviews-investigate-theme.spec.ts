@@ -315,6 +315,17 @@ describe('reviews.investigate_theme', () => {
     ).toEqual([]);
   });
 
+  it('fires at a rise of exactly a tenth of the reviews', () => {
+    const reviews = [
+      ...versionReviews(PREVIOUS, 'crashes on launch', 1, 20),
+      ...versionReviews(CURRENT, 'crashes on launch', 3, 20),
+    ];
+
+    expect(
+      themes(detectReviewsInvestigateTheme(context([app({ reviews })]), NOW)),
+    ).toEqual(['crashes on launch']);
+  });
+
   it('reports a large theme though its share is small', () => {
     const reviews = [
       ...versionReviews(PREVIOUS, 'crashes on launch', 2, 400),

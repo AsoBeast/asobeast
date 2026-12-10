@@ -52,11 +52,12 @@ function reviewIdsByPhrase(
 }
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
+const round4 = (value: number): number => Math.round(value * 10_000) / 10_000;
 
 const grew = ({ reviewIds, share, previousShare }: ThemeGrowth): boolean =>
   reviewIds.length >= REVIEW_THEME_MIN_MENTIONS &&
-  share >= REVIEW_THEME_GROWTH_FACTOR * previousShare &&
-  (share - previousShare >= REVIEW_THEME_MIN_SHARE_RISE ||
+  round4(share) >= round4(REVIEW_THEME_GROWTH_FACTOR * previousShare) &&
+  (round4(share - previousShare) >= REVIEW_THEME_MIN_SHARE_RISE ||
     reviewIds.length >= REVIEW_THEME_MANY_MENTIONS);
 
 function averageScore(reviews: ActionReview[]): number | null {
