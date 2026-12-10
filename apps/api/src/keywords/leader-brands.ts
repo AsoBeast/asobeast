@@ -192,12 +192,12 @@ function leadingPublisher(
   leaders: readonly SerpLeader[],
   own: OwnIdentity,
 ): SerpLeader[] {
-  const byGroup = new Map<string, SerpLeader[]>();
-  for (const leader of leaders.slice(0, LEADER_PUBLISHER_RANKS)) {
-    if (isOwnLeader(leader, own)) continue;
-    const key = groupKey(leader);
-    byGroup.set(key, [...(byGroup.get(key) ?? []), leader]);
-  }
+  const byGroup = groupedBy(
+    leaders
+      .slice(0, LEADER_PUBLISHER_RANKS)
+      .filter((leader) => !isOwnLeader(leader, own)),
+    groupKey,
+  );
   return (
     [...byGroup.values()].find(
       (titles) => titles.length >= LEADER_PUBLISHER_MIN,
