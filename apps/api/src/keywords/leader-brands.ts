@@ -7,6 +7,7 @@ import {
   leaderBrandWordsOf,
   spellsJoined,
 } from './brand-words';
+import { describedByOthers } from './descriptive-phrase';
 import { latinSpellingOf } from './latin-spelling';
 import {
   carriesKeyword,
@@ -107,6 +108,13 @@ function rivalsAlone(
   );
   if (ownCarries) return false;
   const carriers = rivals.filter((leader) => carriesKeyword(leader, words));
+  const [carrier] = carriers;
+  if (
+    carriers.length === 1 &&
+    describedByOthers(words, rivals, groupKey(carrier))
+  ) {
+    return false;
+  }
   return oneBrand(
     grouping(carriers, words),
     carriers,

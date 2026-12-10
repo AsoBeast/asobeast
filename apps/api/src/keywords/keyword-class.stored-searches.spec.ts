@@ -79,6 +79,13 @@ describe('keyword classes of stored searches', () => {
     ['card games', 'CARD_GAMES_FOR_UNO_GP_US'],
     ['pay bills', 'PAY_BILLS_FOR_GCASH_GP_PH'],
     ['watch tv', 'WATCH_TV_FOR_CRAVE_AS_CA'],
+    ['preschool games', 'PRESCHOOL_GAMES_FOR_KHAN_AS_CA'],
+    ['text stickers', 'TEXT_STICKERS_FOR_STICKERS_AS_US'],
+    ['kids games', 'KIDS_GAMES_FOR_TOCA_GP_NZ'],
+    ['美妝相機', 'BEAUTY_CAMERA_FOR_YOUCAM_GP_TW'],
+    ['battle league', 'BATTLE_LEAGUE_FOR_POKEMON_GP_MX'],
+    ['go battle', 'GO_BATTLE_FOR_POKEMON_GP_MX'],
+    ['dragon sword', 'DRAGON_SWORD_FOR_DRAGONSWORD_GP_KR'],
   ])('keeps %s generic', (_, name) => {
     expect(classOf(name)).toBe('generic');
   });

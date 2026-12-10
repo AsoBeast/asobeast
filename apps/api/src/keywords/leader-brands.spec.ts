@@ -1296,3 +1296,63 @@ describe('a name no leader title writes', () => {
     ).toBe(false);
   });
 });
+
+describe('a phrase other publishers describe their apps with', () => {
+  const games = (...others: SerpLeader[]) => [
+    leader('Kids Games: Toddler Fun', 'Joy Studio'),
+    leader('Toddler Games for Kids', 'Play Studio'),
+    leader('Learning Games for Kids', 'Smart Studio'),
+    leader('Baby Games', 'Baby Studio'),
+    ...others,
+  ];
+
+  it('reads a phrase one app opens with as generic when three other publishers use its words', () => {
+    expect(namedByLeaders(['kids', 'games'], games(), OWN)).toBe(false);
+  });
+
+  it('needs three other publishers to use its words', () => {
+    expect(namedByLeaders(['kids', 'games'], games().slice(0, 3), OWN)).toBe(
+      true,
+    );
+  });
+
+  it('needs every word of the phrase used by another publisher', () => {
+    expect(
+      namedByLeaders(
+        ['kids', 'arcade'],
+        [
+          leader('Kids Arcade', 'Joy Studio'),
+          leader('Toddler Games for Kids', 'Play Studio'),
+          leader('Learning Games for Kids', 'Smart Studio'),
+          leader('Baby Kids', 'Baby Studio'),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps a phrase several apps of one publisher carry a brand', () => {
+    expect(
+      namedByLeaders(
+        ['kids', 'games'],
+        games(leader('Kids Games 2', 'Joy Studio')),
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('splits a spaceless keyword into its words', () => {
+    expect(
+      namedByLeaders(
+        ['美妝相機'],
+        [
+          leader('美妝相機 Pro', '美圖'),
+          leader('美妝 教學', 'Studio A'),
+          leader('相機 濾鏡', 'Studio B'),
+          leader('自拍相機', 'Studio C'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+});
