@@ -204,12 +204,64 @@ describe('cannotJudge', () => {
     'metadata.fix_lint',
   ] as const)('holds %s of a market the run did not audit', (rule) => {
     const de = subject(rule, { country: 'de', keywordId: null });
+    const trackedKeywords = [
+      trackedKeyword({ country: 'de', keywordId: 'kw_9' }),
+    ];
 
-    expect(cannotJudge(contextOf(), de, NOW)).toBe(true);
+    expect(cannotJudge(contextOf({ trackedKeywords }), de, NOW)).toBe(true);
     expect(
-      cannotJudge(contextOf({ marketMetadata: [marketEntry('de')] }), de, NOW),
+      cannotJudge(
+        contextOf({ trackedKeywords, marketMetadata: [marketEntry('de')] }),
+        de,
+        NOW,
+      ),
     ).toBe(false);
-    expect(cannotJudge(contextOf(), { ...de, country: 'us' }, NOW)).toBe(false);
+    expect(
+      cannotJudge(
+        contextOf({ trackedKeywords }),
+        { ...de, country: 'us' },
+        NOW,
+      ),
+    ).toBe(false);
+  });
+
+  it.each([
+    ['with no keyword', []],
+    [
+      'whose only keywords are paused',
+      [trackedKeyword({ country: 'de', keywordId: 'kw_9', active: false })],
+    ],
+  ])('reads a lint row of a market %s as removed', (_name, trackedKeywords) => {
+    const context = contextOf({ trackedKeywords });
+    const de = subject('metadata.fix_lint', { country: 'de', keywordId: null });
+
+    expect(cannotJudge(context, de, NOW)).toBe(false);
+    expect(subjectRemoved(context, de)).toBe(true);
+    expect(cannotConfirm(context, de, NOW)).toBe(true);
+  });
+
+  it('never reads a home lint row as removed', () => {
+    expect(
+      subjectRemoved(
+        contextOf({ trackedKeywords: [] }),
+        subject('metadata.fix_lint', { keywordId: null }),
+      ),
+    ).toBe(false);
+  });
+
+  it("keeps holding listing advice of a paused keyword's market", () => {
+    const context = contextOf({
+      trackedKeywords: [
+        trackedKeyword({ country: 'de', keywordId: 'kw_9', active: false }),
+      ],
+    });
+    const de = subject('keyword.add_uncovered', {
+      country: 'de',
+      keywordId: 'kw_9',
+    });
+
+    expect(cannotJudge(context, de, NOW)).toBe(true);
+    expect(subjectRemoved(context, de)).toBe(false);
   });
 
   it('judges a listing action of a deleted keyword in a market no longer read', () => {

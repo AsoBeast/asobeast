@@ -60,6 +60,13 @@ const keywordGone = (app: ActionContextApp, subject: ScopedSubject) =>
     (keyword) => keyword.keywordId === subject.keywordId,
   );
 
+const marketGone = (app: ActionContextApp, subject: ScopedSubject) =>
+  subject.rule === 'metadata.fix_lint' &&
+  subject.country !== app.country &&
+  !app.trackedKeywords.some(
+    (keyword) => keyword.active && keyword.country === subject.country,
+  );
+
 export function cannotJudge(
   context: ActionContext,
   subject: ScopedSubject,
@@ -70,7 +77,9 @@ export function cannotJudge(
     app !== undefined &&
     (listingLost(app, subject.rule, subject.country) ||
       pausedKeyword(app, subject) ||
-      (unauditedMarket(app, subject) && !keywordGone(app, subject)) ||
+      (unauditedMarket(app, subject) &&
+        !keywordGone(app, subject) &&
+        !marketGone(app, subject)) ||
       (searchChangeInWindow(context, subject, now) &&
         !subjectRemoved(context, subject) &&
         !eventAgedOut(context, subject, now)))
@@ -93,7 +102,9 @@ export function subjectRemoved(
   const app = appOf(context, subject);
   return (
     app !== undefined &&
-    (keywordGone(app, subject) || competitorGone(app, subject))
+    (keywordGone(app, subject) ||
+      competitorGone(app, subject) ||
+      marketGone(app, subject))
   );
 }
 

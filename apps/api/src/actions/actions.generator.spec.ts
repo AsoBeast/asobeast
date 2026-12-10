@@ -3162,6 +3162,32 @@ describe('ActionsGenerator', () => {
       ]);
     });
 
+    it('resolves a lint action of a market no longer tracked on the second day', async () => {
+      const lintOfDe = { country: 'de', keywordId: null };
+      const second = await run(judged(), 'metadata.fix_lint', lintOfDe);
+      const first = await run(judged(), 'metadata.fix_lint', {
+        ...lintOfDe,
+        missedSince: null,
+      });
+
+      expect(second.result.resolved).toBe(1);
+      expect(first.result.resolved).toBe(0);
+      expect(first.prisma.updated.map(({ data }) => data)).toEqual([
+        { missedSince: NOW },
+      ]);
+    });
+
+    it('never confirms a done lint action of a market no longer tracked', async () => {
+      const { prisma, result } = await run(judged(), 'metadata.fix_lint', {
+        country: 'de',
+        keywordId: null,
+        status: 'DONE',
+      });
+
+      expect(result.verified).toBe(0);
+      expectClearedMark(prisma.updated);
+    });
+
     it('resolves an action of a deleted keyword in a market no longer read', async () => {
       const { result } = await run(judged(), 'keyword.add_uncovered', {
         country: 'de',
