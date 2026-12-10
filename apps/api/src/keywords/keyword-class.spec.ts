@@ -401,17 +401,17 @@ describe('competitor brands read from the search leaders', () => {
     ).toBe('generic');
   });
 
-  it('lets the relevance overrule the leaders', () => {
+  it('keeps a name one developer holds a brand however relevant the search reads', () => {
     expect(
       classOf(
         'elster',
         { serpRelevance: 0.9, leaders: ELSTER, listingWords: [] },
         ausweis,
       ),
-    ).toBe('generic');
+    ).toBe('competitorBrand');
   });
 
-  it('lets the relevance overrule an exact name', () => {
+  it('keeps an exact name one other developer imitates a brand however relevant', () => {
     const kuaishou = [
       leader('快手', 'Beijing Kwai Technology Co., Ltd.'),
       leader('快手极速版', '华艺汇龙'),
@@ -421,15 +421,30 @@ describe('competitor brands read from the search leaders', () => {
     expect(
       classOf(
         '快手',
-        { serpRelevance: 0.2, leaders: kuaishou, listingWords: [] },
+        { serpRelevance: 0.6, leaders: kuaishou, listingWords: [] },
         profile,
+      ),
+    ).toBe('competitorBrand');
+  });
+
+  it('lets the relevance overrule a name several developers share as a family', () => {
+    const family = [
+      leader('App Santander', 'Banco Santander Mexico SA'),
+      leader('Santander España', 'Banco Santander'),
+      leader('Santander Consumer', 'Santander Consumer USA Inc.'),
+    ];
+    expect(
+      classOf(
+        'santander',
+        { serpRelevance: 0.2, leaders: family, listingWords: [] },
+        ausweis,
       ),
     ).toBe('competitorBrand');
     expect(
       classOf(
-        '快手',
-        { serpRelevance: 0.6, leaders: kuaishou, listingWords: [] },
-        profile,
+        'santander',
+        { serpRelevance: 0.9, leaders: family, listingWords: [] },
+        ausweis,
       ),
     ).toBe('generic');
   });

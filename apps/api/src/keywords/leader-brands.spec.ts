@@ -8,6 +8,7 @@ import {
   LEADER_PUBLISHER_MIN,
   LEADER_PUBLISHER_RANKS,
   namedByLeaders,
+  namedByOneDeveloper,
   namedByOwnLeaders,
 } from './leader-brands';
 import { isOwnLeader, OwnIdentity } from './leader-words';
@@ -1104,5 +1105,194 @@ describe('isOwnLeader', () => {
     expect(isOwnLeader(leader('A', 'Zynga Inc.', '2'), own)).toBe(true);
     expect(isOwnLeader(leader('A', 'Zynga Poker', '2'), own)).toBe(false);
     expect(isOwnLeader(leader('A'), OWN)).toBe(false);
+  });
+});
+
+describe('a family below another carrier', () => {
+  it('reads a family three times as large as the rest as one brand', () => {
+    const leaders = [
+      leader('Dash Runner', 'Indie One'),
+      leader('Dash Rivals', 'Indie Two'),
+      leader('Geometry Dash', 'RobTop Games AB'),
+      leader('Geometry Dash Lite', 'RobTop Games AB'),
+      leader('Geometry Dash Meltdown', 'RobTop Games AB'),
+      leader('Geometry Dash World', 'RobTop Games AB'),
+    ];
+    expect(namedByLeaders(['geometry', 'dash'], leaders, OWN)).toBe(true);
+    expect(
+      namedByLeaders(
+        ['geometry', 'dash'],
+        [...leaders.slice(0, 4), leader('Geometry Dash Clone', 'Indie Three')],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('namedByOneDeveloper', () => {
+  const family = [
+    leader('App Santander', BANCO),
+    leader('Santander España', 'Banco Santander'),
+    leader('Santander Consumer', 'Santander Consumer USA Inc.'),
+  ];
+
+  it('reads a name only one developer carries', () => {
+    expect(namedByOneDeveloper(['santander'], [family[0]], OWN)).toBe(true);
+  });
+
+  it('never merges developers into a family', () => {
+    expect(namedByLeaders(['santander'], family, OWN)).toBe(true);
+    expect(namedByOneDeveloper(['santander'], family, OWN)).toBe(false);
+  });
+});
+
+describe("a phrase that holds a rival's own name", () => {
+  const stickers = (...others: SerpLeader[]) => [
+    leader('Sticker Maker', 'Studio One'),
+    leader('Sticker Packs', 'Studio Two'),
+    leader('Sticker Studio', 'Studio Five'),
+    leader('WhatsApp', 'WhatsApp Inc.'),
+    ...others,
+  ];
+
+  it('reads the phrase as a brand when the rival publishes under that name', () => {
+    expect(
+      namedByLeaders(
+        ['whatsapp', 'stickers'],
+        stickers(leader('Memes Stickers For WhatsApp', 'Studio Three')),
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('reads no brand while another developer leads a title with the name', () => {
+    expect(
+      namedByLeaders(
+        ['whatsapp', 'stickers'],
+        stickers(leader('WhatsApp Stickers Pro', 'Studio Three')),
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no brand when two other developers carry the name', () => {
+    expect(
+      namedByLeaders(
+        ['whatsapp', 'stickers'],
+        stickers(
+          leader('Memes Stickers For WhatsApp', 'Studio Three'),
+          leader('Love Stickers for WhatsApp', 'Studio Four'),
+        ),
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no brand from a name its developer does not open with', () => {
+    expect(
+      namedByLeaders(
+        ['watch', 'tv'],
+        [
+          leader('Watch Party', 'Streaming Friends'),
+          leader('TV Guide', 'Guides'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('a package that names the publisher', () => {
+  it('reads a keyword a leader publishes under as a brand', () => {
+    expect(
+      namedByLeaders(
+        ['paymaya'],
+        [
+          leader(
+            'Maya - savings, loans, cards',
+            'Maya Philippines',
+            'com.paymaya',
+          ),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('reads only the first two package segments', () => {
+    expect(
+      namedByLeaders(
+        ['tasks'],
+        [leader('Planner Pro', 'Planner Studio', 'com.planner.tasks')],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('needs a package and a name of at least four letters', () => {
+    expect(
+      namedByLeaders(
+        ['cib'],
+        [leader('Mobile', 'Bank', 'com.cib.mobile')],
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(['cibeg'], [leader('Mobile', 'Bank', 'cibeg')], OWN),
+    ).toBe(false);
+  });
+});
+
+describe('a name no leader title writes', () => {
+  const vodafone = [
+    leader('Ana Vodafone', 'Vodafone International Services'),
+    leader('Vodafone Business', 'Vodafone Egypt Telecommunications S.A.E'),
+    leader('WhatsApp', 'WhatsApp Inc.'),
+    leader('Vodafone Yanımda', 'Vodafone Holding'),
+  ];
+
+  it('reads a search the first two results of one publisher answer as a brand', () => {
+    expect(namedByLeaders(['فودافون', 'كاش'], vodafone, OWN)).toBe(true);
+  });
+
+  it('needs three titles of that publisher', () => {
+    expect(namedByLeaders(['فودافون', 'كاش'], vodafone.slice(0, 3), OWN)).toBe(
+      false,
+    );
+  });
+
+  it('needs both of the first two results from that publisher', () => {
+    expect(
+      namedByLeaders(
+        ['فودافون', 'كاش'],
+        [vodafone[0], vodafone[2], vodafone[1], vodafone[3]],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no brand when a title writes a word of the keyword', () => {
+    expect(
+      namedByLeaders(
+        ['فودافون', 'كاش'],
+        [...vodafone, leader('كاش موبايل', 'Pay Studio')],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no brand from a keyword in latin letters', () => {
+    expect(namedByLeaders(['vodafone', 'cash'], vodafone, OWN)).toBe(false);
+  });
+
+  it('reads no brand when the publisher is the own app', () => {
+    const own = { appIds: [], developerWords: ['vodafone', 'holding'] };
+    expect(
+      namedByLeaders(
+        ['فودافون', 'كاش'],
+        [vodafone[3], vodafone[0], vodafone[1]],
+        own,
+      ),
+    ).toBe(false);
   });
 });
