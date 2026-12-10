@@ -344,6 +344,21 @@ describe('keywordPlacements', () => {
       expect(placement).not.toHaveProperty('forms');
     });
 
+    it('strengthens with every word the strong fields lack exactly', () => {
+      const placement = inField(
+        placementsOf(
+          Store.APP_STORE,
+          texts({ title: 'Lumen Editor' }),
+          tracked('photo editors'),
+          { keywordField: ['photo editors'], purpose: 'strengthen' },
+        ),
+        'subtitle',
+      );
+
+      expect(placement.words).toBe('photo editors');
+      expect(placement).not.toHaveProperty('forms');
+    });
+
     it('names the token a spaceless word sits in', () => {
       const placement = inField(
         placementsOf(
