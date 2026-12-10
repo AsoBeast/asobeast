@@ -73,21 +73,18 @@ function panelOf(
     }));
 }
 
-function currentCheckOf(keyword: PanelKeyword, date: string): PanelKeyword[] {
-  const checkedOn = [...keyword.positions.keys()]
-    .filter((day) => day <= date)
-    .sort()
-    .at(-1);
-  return checkedOn === undefined
-    ? []
-    : [
-        {
-          traffic: keyword.traffic,
-          positions: new Map([
-            [date, keyword.positions.get(checkedOn) ?? null],
-          ]),
-        },
-      ];
+function lastOnOrBefore(
+  sorted: readonly string[],
+  date: string,
+): string | undefined {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (sorted[middle] <= date) low = middle + 1;
+    else high = middle;
+  }
+  return sorted[low - 1];
 }
 
 function averageWeight(
@@ -174,9 +171,24 @@ export function panelVisibilityPoints(
   days: RankingDays,
   dates: readonly string[],
 ): ActionVisibilityPoint[] {
-  const panel = panelOf(keywords, days, edgesOf(dates));
+  const panel = panelOf(keywords, days, edgesOf(dates)).map((keyword) => ({
+    keyword,
+    checkDates: [...keyword.positions.keys()].sort(),
+  }));
   return dates.flatMap((date) => {
-    const current = panel.flatMap((keyword) => currentCheckOf(keyword, date));
+    const current = panel.flatMap(({ keyword, checkDates }) => {
+      const lastCheck = lastOnOrBefore(checkDates, date);
+      return lastCheck === undefined
+        ? []
+        : [
+            {
+              traffic: keyword.traffic,
+              positions: new Map([
+                [date, keyword.positions.get(lastCheck) ?? null],
+              ]),
+            },
+          ];
+    });
     return current.length === 0
       ? []
       : [{ date, visibility: sideVisibility(current, [date]) }];
