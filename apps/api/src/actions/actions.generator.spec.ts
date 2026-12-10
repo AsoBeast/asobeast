@@ -2278,6 +2278,35 @@ describe('ActionsGenerator', () => {
       expect(result.opened).toBe(0);
     });
 
+    it('announces the opened actions of the apps whose read succeeded', async () => {
+      onePerApp();
+      const prisma = buildPrisma();
+      const fingerprintsOf = (args: { where?: Record<string, unknown> }) =>
+        (args.where?.fingerprint as { in?: string[] } | undefined)?.in ?? [];
+      const read = prisma.actionItem.findMany.getMockImplementation()!;
+      prisma.actionItem.findMany.mockImplementation(((
+        args: Parameters<typeof read>[0],
+      ) => {
+        const app2 = prisma.created.find((row) => row.appId === 'app_2');
+        return args.select?.firstSeenAt &&
+          app2 &&
+          fingerprintsOf(args).includes(app2.fingerprint)
+          ? Promise.reject(new Error('read failed'))
+          : read(args);
+      }) as typeof read);
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const result = await generatorFor(
+        twoAppContext(),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.openedActions.map((action) => action.appId)).toEqual([
+        'app_1',
+      ]);
+      expect(result.opened).toBe(1);
+    });
+
     it('logs the app that could not be saved by its id', async () => {
       onePerApp();
       const error = jest
