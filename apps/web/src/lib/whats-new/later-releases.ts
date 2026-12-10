@@ -150,7 +150,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "Drops that last stay on your list",
-        text: "A rank, conversion or rating drop that does not recover now stays in the Action Center until the number is back, instead of resolving after about two weeks. A drop is blamed on a change of yours only when it began right after that change.",
+        text: "A rank, conversion or rating drop that does not recover now stays in the Action Center for up to four weeks for rankings and six for conversion and ratings, instead of resolving after about two weeks. A drop is blamed on a change of yours only when it began right after that change.",
       },
       {
         kind: "improved",
