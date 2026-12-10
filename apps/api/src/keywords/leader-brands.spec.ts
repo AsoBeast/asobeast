@@ -3,6 +3,8 @@ import {
   LEADER_BRAND_RANKS,
   LEADER_FAMILY_MIN_CARRIERS,
   LEADER_IMITATOR_GROUPS,
+  LEADER_PUBLISHER_MIN,
+  LEADER_PUBLISHER_RANKS,
   OwnIdentity,
   isOwnLeader,
   namedByLeaders,
@@ -329,6 +331,145 @@ describe('a brand other apps also carry', () => {
     expect(namedByLeaders(['zeta'], family(3, 2), OWN)).toBe(true);
     expect(namedByLeaders(['zeta'], family(2, 1), OWN)).toBe(false);
     expect(namedByLeaders(['zeta'], family(3, 3), OWN)).toBe(false);
+  });
+});
+
+const JAGRAN = 'Jagran Prakashan Limited';
+
+const JAGRAN_LEADERS = [
+  leader('Jagran Hindi News & Epaper App', JAGRAN),
+  leader('The Daily Jagran', JAGRAN),
+  leader('Jagran Local', JAGRAN),
+  leader('Jagran Josh: Govt Jobs & Exams', JAGRAN),
+  leader('Jagran TV', JAGRAN),
+  leader('Amar Ujala Hindi News', 'Amar Ujala Limited'),
+  leader('Dainik Bhaskar Hindi News', 'Dainik Bhaskar'),
+];
+
+const LEUMI_LEADERS = [
+  leader('לאומי', 'Bank Leumi Le Israel'),
+  leader('בנק מסד', 'הבנק הבינלאומי'),
+  leader('לאומי עסקים', 'Bank Leumi Le Israel'),
+  leader('הבנק הבינלאומי', 'הבנק הבינלאומי'),
+  leader('לאומי טרייד Leumi Trade', 'Bank Leumi Le Israel'),
+  leader('PEPPER – Mobile Banking', 'Bank Leumi Le Israel'),
+];
+
+describe('a publisher that fills the top of a search', () => {
+  it("reads the publisher's name inside a keyword as its brand", () => {
+    expect(namedByLeaders(['dainik', 'jagran'], JAGRAN_LEADERS, OWN)).toBe(
+      true,
+    );
+  });
+
+  it("reads a developer's name inside a keyword though its titles are in another script", () => {
+    expect(
+      namedByLeaders(['google', 'photos'], GOOGLE_PHOTOS_LEADERS, OWN),
+    ).toBe(true);
+  });
+
+  it('reads no brand from words the publisher name does not hold', () => {
+    expect(namedByLeaders(['hindi', 'news'], JAGRAN_LEADERS, OWN)).toBe(false);
+  });
+
+  it('reads no brand from a word only the titles hold', () => {
+    expect(
+      namedByLeaders(
+        ['pro', 'camera'],
+        [
+          leader('Night Camera', 'Lumen Studio'),
+          leader('Camera Pro X', 'Lumen Studio'),
+          leader('Snap Editor', 'Other Studio'),
+          leader('Pro Camera', 'Lumen Studio'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no brand from a word another developer also titles with', () => {
+    expect(
+      namedByLeaders(
+        ['camera'],
+        [
+          leader('Night Camera', 'Camera Vision Inc'),
+          leader('Snap Editor', 'Other Studio'),
+          leader('Selfie Camera', 'Camera Vision Inc'),
+          leader('Pro Shot Camera', 'Camera Vision Inc'),
+          leader('Open Camera', 'Mark Harman'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no brand from a developer word no title leads with', () => {
+    expect(
+      namedByLeaders(
+        ['mobile', 'shopping'],
+        [
+          leader('Amazon Shopping', 'Amazon Mobile LLC'),
+          leader('Amazon Prime Video', 'Amazon Mobile LLC'),
+          leader('Amazon Music', 'Amazon Mobile LLC'),
+          leader('Shopping List', 'List Studio'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+    expect(namedByLeaders(['bank', 'transfer'], LEUMI_LEADERS, OWN)).toBe(
+      false,
+    );
+  });
+
+  it('needs three of the first four results by one publisher', () => {
+    expect(LEADER_PUBLISHER_RANKS).toBe(4);
+    expect(LEADER_PUBLISHER_MIN).toBe(3);
+    const other = (title: string) => leader(title, 'Other Studio');
+    const jagran = (title: string) => leader(title, JAGRAN);
+    expect(
+      namedByLeaders(
+        ['dainik', 'jagran'],
+        [
+          other('Hindi Samachar'),
+          jagran('The Daily Jagran'),
+          other('Khabar Live'),
+          jagran('Jagran TV'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(
+        ['dainik', 'jagran'],
+        [
+          jagran('The Daily Jagran'),
+          other('Hindi Samachar'),
+          other('Khabar Live'),
+          jagran('Jagran TV'),
+          jagran('Jagran Local'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('never reads the own publisher as a rival brand', () => {
+    expect(
+      namedByLeaders(['dainik', 'jagran'], JAGRAN_LEADERS, {
+        appIds: [],
+        developerWords: ['jagran', 'prakashan'],
+      }),
+    ).toBe(false);
+  });
+
+  it('still needs a keyword of one to three words', () => {
+    expect(
+      namedByLeaders(
+        ['dainik', 'jagran', 'hindi', 'epaper'],
+        JAGRAN_LEADERS,
+        OWN,
+      ),
+    ).toBe(false);
   });
 });
 

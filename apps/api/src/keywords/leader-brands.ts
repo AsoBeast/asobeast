@@ -14,6 +14,8 @@ import {
 export const LEADER_BRAND_RANKS = 3;
 export const LEADER_IMITATOR_GROUPS = 1;
 export const LEADER_FAMILY_MIN_CARRIERS = 3;
+export const LEADER_PUBLISHER_RANKS = 4;
+export const LEADER_PUBLISHER_MIN = 3;
 
 export interface OwnIdentity {
   appIds: readonly string[];
@@ -118,6 +120,16 @@ export function namedByLeaders(
   own: OwnIdentity,
 ): boolean {
   if (words.length === 0 || words.length > BRAND_NAME_MAX_WORDS) return false;
+  return (
+    namedByTitles(words, leaders, own) || publisherOwns(words, leaders, own)
+  );
+}
+
+function namedByTitles(
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): boolean {
   const rivals = leaders.filter((leader) => !isOwnLeader(leader, own));
   const named = leaders
     .slice(0, LEADER_BRAND_RANKS)
@@ -167,4 +179,46 @@ function oneBrand(
     bestGroup.length >= LEADER_FAMILY_MIN_CARRIERS &&
     bestGroup.length > otherCarriers.length;
   return imitated || dominant;
+}
+
+const holdsWord = (candidates: readonly string[], word: string): boolean =>
+  candidates.some((candidate) => wordMatches(candidate, word));
+
+function leadingPublisher(
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): SerpLeader[] {
+  const byGroup = new Map<string, SerpLeader[]>();
+  for (const leader of leaders.slice(0, LEADER_PUBLISHER_RANKS)) {
+    if (isOwnLeader(leader, own)) continue;
+    const key = groupKey(leader);
+    byGroup.set(key, [...(byGroup.get(key) ?? []), leader]);
+  }
+  return (
+    [...byGroup.values()].find(
+      (titles) => titles.length >= LEADER_PUBLISHER_MIN,
+    ) ?? []
+  );
+}
+
+function publisherOwns(
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): boolean {
+  const titles = leadingPublisher(leaders, own);
+  if (titles.length === 0) return false;
+  const publisher = groupKey(titles[0]);
+  const developerWords = developerWordsOf(titles[0].developer);
+  const otherTitles = leaders
+    .filter((leader) => groupKey(leader) !== publisher)
+    .map((leader) => titleWordsOf(leader.title));
+  return words.some(
+    (word) =>
+      holdsWord(developerWords, word) &&
+      titles.some((title) =>
+        holdsWord(leaderBrandWordsOf(title.title), word),
+      ) &&
+      !otherTitles.some((titleWords) => holdsWord(titleWords, word)),
+  );
 }
