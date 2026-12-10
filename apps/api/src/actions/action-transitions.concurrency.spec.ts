@@ -83,6 +83,9 @@ function apply(row: StoredAction, data: Data): void {
   }
 }
 
+const newestId = (left: { id: string }, right: { id: string }): number =>
+  right.id.localeCompare(left.id, undefined, { numeric: true });
+
 class ConcurrentActionDb {
   readonly events: StoredEvent[] = [];
   private readonly rows = new Map<string, StoredAction>();
@@ -167,7 +170,8 @@ class ConcurrentActionDb {
               )
               .sort(
                 (left, right) =>
-                  right.occurredAt.getTime() - left.occurredAt.getTime(),
+                  right.occurredAt.getTime() - left.occurredAt.getTime() ||
+                  newestId(left, right),
               )[0] ?? null
           );
         },
@@ -180,7 +184,8 @@ class ConcurrentActionDb {
             .filter((event) => event.actionId === args.where.actionId)
             .sort(
               (left, right) =>
-                right.occurredAt.getTime() - left.occurredAt.getTime(),
+                right.occurredAt.getTime() - left.occurredAt.getTime() ||
+                newestId(left, right),
             )
             .slice(0, args.take);
         },
@@ -431,6 +436,45 @@ describe('ActionsService concurrent transitions', () => {
       USER,
     );
 
+    expect(db.row().closedAt).toEqual(dismissedOn);
+    expect(db.events.map((event) => event.reason)).toEqual([
+      'not_relevant',
+      'handled_elsewhere',
+    ]);
+  });
+  it('keeps the day an action was dismissed when a reason change is undone', async () => {
+    const dismissedOn = new Date(Date.now() - 3 * 86_400_000);
+    const db = new ConcurrentActionDb();
+    db.seed({ status: 'DISMISSED', closedAt: dismissedOn });
+    db.events.push({
+      id: 'ev_dismissed',
+      actionId: 'act_1',
+      type: 'dismissed',
+      actor: 'user',
+      userId: USER,
+      status: 'DISMISSED',
+      reason: 'not_relevant',
+      occurredAt: dismissedOn,
+    });
+    const service = serviceFor(db);
+
+    await service.update(
+      'act_1',
+      update({ status: 'DISMISSED', reason: 'handled_elsewhere' }),
+      USER,
+    );
+    await service.update(
+      'act_1',
+      update({ status: 'DISMISSED', reason: 'duplicate' }),
+      USER,
+    );
+    await service.update(
+      'act_1',
+      update({ status: 'DISMISSED', revert: true }),
+      USER,
+    );
+
+    expect(db.row().status).toBe('DISMISSED');
     expect(db.row().closedAt).toEqual(dismissedOn);
     expect(db.events.map((event) => event.reason)).toEqual([
       'not_relevant',

@@ -211,6 +211,9 @@ export class ActionTransitions {
       data: {
         status: body.status,
         ...restoredState(body.status, earlier),
+        ...(current.status === 'DISMISSED' && body.status === 'DISMISSED'
+          ? { closedAt: current.closedAt }
+          : {}),
         ...(latest.type === 'reopened'
           ? { reopenCount: { decrement: 1 } }
           : {}),
