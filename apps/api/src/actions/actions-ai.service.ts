@@ -135,6 +135,7 @@ export class ActionsAiService {
       where: { id: actionId },
       select: {
         id: true,
+        updatedAt: true,
         rule: true,
         priority: true,
         impact: true,
@@ -186,8 +187,8 @@ export class ActionsAiService {
 
     const generatedAt = new Date();
     const explanation = output.explanation.trim();
-    await this.prisma.actionItem.update({
-      where: { id: actionId },
+    await this.prisma.actionItem.updateMany({
+      where: { id: actionId, updatedAt: row.updatedAt },
       data: {
         aiExplanation: explanation,
         aiModel: model,

@@ -21,8 +21,11 @@ const EVIDENCE = {
   uncoveredFields: ['title'],
 };
 
+const UPDATED_AT = new Date('2026-12-09T03:00:00.000Z');
+
 const ACTION_ROW = {
   id: 'act_1',
+  updatedAt: UPDATED_AT,
   rule: 'keyword.add_uncovered',
   priority: 'high',
   impact: 71,
@@ -35,9 +38,12 @@ const ACTION_ROW = {
 const buildPrisma = (row: Record<string, unknown> | null = ACTION_ROW) => ({
   actionItem: {
     findFirst: jest.fn(() => Promise.resolve(row)),
-    update: jest.fn((args: { data: Record<string, unknown> }) =>
-      Promise.resolve(args.data),
-    ),
+    updateMany: jest
+      .fn<
+        Promise<{ count: number }>,
+        [{ where: Record<string, unknown>; data: Record<string, unknown> }]
+      >()
+      .mockResolvedValue({ count: 1 }),
   },
 });
 
@@ -92,7 +98,7 @@ describe('ActionsAiService.explain', () => {
       explanation: 'Your title is missing it.',
       model: 'gpt-4o',
     });
-    expect(prisma.actionItem.update.mock.calls[0][0].data).toMatchObject({
+    expect(prisma.actionItem.updateMany.mock.calls[0][0].data).toMatchObject({
       aiExplanation: 'Your title is missing it.',
       aiModel: 'gpt-4o',
     });
@@ -353,7 +359,7 @@ describe('ActionsAiService.explain', () => {
     await expect(
       serviceFor(prisma).explain('act_1', 'usr_1'),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(prisma.actionItem.update).not.toHaveBeenCalled();
+    expect(prisma.actionItem.updateMany).not.toHaveBeenCalled();
   });
 
   it('never persists a malformed or empty model response', async () => {
@@ -364,7 +370,7 @@ describe('ActionsAiService.explain', () => {
       await expect(
         serviceFor(prisma, ai).explain('act_1', 'usr_1'),
       ).rejects.toBeInstanceOf(BadGatewayException);
-      expect(prisma.actionItem.update).not.toHaveBeenCalled();
+      expect(prisma.actionItem.updateMany).not.toHaveBeenCalled();
     }
   });
 
@@ -377,7 +383,7 @@ describe('ActionsAiService.explain', () => {
     await expect(
       serviceFor(prisma, ai).explain('act_1', 'usr_1'),
     ).rejects.toBeInstanceOf(BadGatewayException);
-    expect(prisma.actionItem.update).not.toHaveBeenCalled();
+    expect(prisma.actionItem.updateMany).not.toHaveBeenCalled();
   });
 
   it('regenerates over a previous explanation', async () => {
@@ -392,7 +398,7 @@ describe('ActionsAiService.explain', () => {
     await service.explain('act_1', 'usr_1');
     await service.explain('act_1', 'usr_1');
 
-    expect(prisma.actionItem.update).toHaveBeenCalledTimes(2);
+    expect(prisma.actionItem.updateMany).toHaveBeenCalledTimes(2);
   });
 
   it('explains through the gateway on behalf of the requesting user', async () => {
@@ -421,13 +427,34 @@ describe('ActionsAiService.explain', () => {
       serviceFor(prisma, ai).explain('act_1', 'usr_1'),
     ).rejects.toBeInstanceOf(BadGatewayException);
     expect(ai.spend).toHaveBeenCalledTimes(1);
-    expect(prisma.actionItem.update).not.toHaveBeenCalled();
+    expect(prisma.actionItem.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('stores the explanation only on the action as it was read', async () => {
+    const prisma = buildPrisma();
+
+    await serviceFor(prisma).explain('act_1', 'usr_1');
+
+    expect(prisma.actionItem.updateMany.mock.calls[0][0].where).toEqual({
+      id: 'act_1',
+      updatedAt: UPDATED_AT,
+    });
+  });
+
+  it('answers without storing when a run changed the action meanwhile', async () => {
+    const prisma = buildPrisma();
+    prisma.actionItem.updateMany.mockResolvedValue({ count: 0 });
+
+    const result = await serviceFor(prisma).explain('act_1', 'usr_1');
+
+    expect(result.explanation).toBe('Your title is missing it.');
+    expect(prisma.actionItem.updateMany).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the call counted when storing the explanation fails', async () => {
     const prisma = buildPrisma();
     const stored = new Error('database down');
-    prisma.actionItem.update.mockRejectedValue(stored);
+    prisma.actionItem.updateMany.mockRejectedValue(stored);
     const ai = buildAi();
 
     await expect(serviceFor(prisma, ai).explain('act_1', 'usr_1')).rejects.toBe(
