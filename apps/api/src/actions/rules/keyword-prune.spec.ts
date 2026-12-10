@@ -173,6 +173,12 @@ describe('keyword.prune', () => {
       );
     });
 
+    it('holds nothing for a thin keyword that ranked in its last checks', () => {
+      expect(
+        withHistory({}, rankedAt(PRUNE_MIN_OBSERVED_DAYS - 1, 0, 3)),
+      ).toEqual([]);
+    });
+
     it('holds nothing for a thin keyword the rule would not judge', () => {
       expect(withHistory({ volume: PRUNE_MAX_VOLUME }, thin)).toEqual([]);
       expect(withHistory({ relevance: null }, thin)).toEqual([]);

@@ -116,6 +116,7 @@ function detectForApp(
     const history = summarize(
       app.rankingDaysByKeyword.get(keyword.keywordId) ?? [],
     );
+    if (history.rankedLately) continue;
     if (history.checkedDays < PRUNE_MIN_OBSERVED_DAYS) {
       thin.push({
         ...pruneSubject(app, keyword),
@@ -125,7 +126,6 @@ function detectForApp(
       });
       continue;
     }
-    if (history.rankedLately) continue;
     if (history.rankedDays / history.checkedDays > PRUNE_MAX_RANKED_RATIO)
       continue;
 
