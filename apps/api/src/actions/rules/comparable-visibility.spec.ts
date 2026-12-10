@@ -405,6 +405,27 @@ describe('panelVisibilityPoints', () => {
     expect(answered.map((point) => point.visibility)).toEqual(repeat(mixed, 6));
   });
 
+  it('leaves a date out until every panel keyword was checked', () => {
+    const answered = points(
+      {
+        kw_top: repeat(1, 6),
+        kw_late: [undefined, undefined, 50, 50, 50, 50],
+      },
+      DATES,
+      () => ({ traffic: 100 }),
+    );
+
+    expect(answered).toEqual(
+      DATES.slice(2).map((date) => ({
+        date,
+        visibility: visibility([
+          { traffic: 100, position: 1 },
+          { traffic: 100, position: 50 },
+        ]),
+      })),
+    );
+  });
+
   it('leaves a date out before any panel keyword was checked', () => {
     const answered = points(keywordRows('kw', 3, [undefined, 1, 1, 1, 1, 1]));
 

@@ -189,7 +189,7 @@ export function panelVisibilityPoints(
             },
           ];
     });
-    return current.length === 0
+    return current.length === 0 || current.length < panel.length
       ? []
       : [{ date, visibility: sideVisibility(current, [date]) }];
   });
