@@ -10,7 +10,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "A Snoozed tab in the Action Center",
-        text: "The Action Center has a Snoozed tab beside To do, so you can review the actions you put off, change when they wake, or reopen them early.",
+        text: "The Action Center has a Snoozed tab beside To do, so you can review the actions you put off and reopen them early.",
       },
       {
         kind: "new",
