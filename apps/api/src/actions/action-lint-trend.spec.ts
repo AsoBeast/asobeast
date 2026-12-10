@@ -195,8 +195,7 @@ describe('lintErrorCount against the audit', () => {
 describe('lintErrorPoints', () => {
   it('draws one point per captured day from the last capture of that day', () => {
     const points = lintErrorPoints(
-      'APP_STORE',
-      'title',
+      { store: 'APP_STORE', field: 'title', ownNames: [] },
       [
         snapshot({
           capturedAt: day(2),
@@ -209,7 +208,6 @@ describe('lintErrorPoints', () => {
         }),
       ],
       { from: day(3), to: TODAY },
-      [],
     );
 
     expect(points).toEqual([
@@ -222,14 +220,12 @@ describe('lintErrorPoints', () => {
 
   it('draws nothing checked for a field the store does not have', () => {
     const points = lintErrorPoints(
-      'GOOGLE_PLAY',
-      'subtitle',
+      { store: 'GOOGLE_PLAY', field: 'subtitle', ownNames: [] },
       [snapshot()],
       {
         from: day(1),
         to: TODAY,
       },
-      [],
     );
 
     expect(points.every((point) => !point.checked)).toBe(true);

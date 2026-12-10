@@ -55,12 +55,16 @@ export function lintErrorCount(
     : null;
 }
 
+export interface LintTrendSubject {
+  store: Store;
+  field: MetadataField;
+  ownNames: readonly string[];
+}
+
 export function lintErrorPoints(
-  store: Store,
-  field: MetadataField,
+  { store, field, ownNames }: LintTrendSubject,
   snapshots: readonly LintSnapshot[],
   { from, to }: TrendWindow,
-  ownNames: readonly string[],
 ): ActionTrendPoint[] {
   return dailyPoints(
     snapshots.flatMap((snapshot) => {

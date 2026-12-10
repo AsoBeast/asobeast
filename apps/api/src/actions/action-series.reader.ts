@@ -284,7 +284,7 @@ export class ActionSeriesReader {
     });
     return {
       depth: null,
-      points: lintErrorPoints(store, field, rows, window, ownNames),
+      points: lintErrorPoints({ store, field, ownNames }, rows, window),
     };
   }
 }
