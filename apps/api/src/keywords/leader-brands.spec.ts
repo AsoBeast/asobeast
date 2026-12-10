@@ -591,6 +591,63 @@ describe("a keyword that holds the first leader's name", () => {
   });
 });
 
+describe('a cyrillic keyword', () => {
+  it('reads a cyrillic keyword a latin leader name spells', () => {
+    expect(
+      namedByLeaders(
+        ['приват24'],
+        [
+          leader('Privat24 – mobile bank', 'PrivatBank'),
+          leader('Дія', 'Ministry of Digital Transformation of Ukraine'),
+          leader('Telegram Messenger', 'Telegram FZ-LLC'),
+          leader('TikTok - Videos, Music & LIVE', 'TikTok Ltd.'),
+          leader('monobank — digital mobile bank', 'UNIVERSAL BANK, PRAT'),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps a cyrillic generic word generic', () => {
+    expect(
+      namedByLeaders(
+        ['банк'],
+        [
+          leader('Bank of America', 'Bank of America'),
+          leader('Bank Mobile', 'Studio B'),
+          ...FILLER,
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('counts carriers in both spellings', () => {
+    expect(
+      namedByLeaders(
+        ['радио'],
+        [
+          leader('Погода', 'Studio W'),
+          leader('Radio Garden', 'Studio A'),
+          leader('Радио Рекорд', 'Studio B'),
+          leader('Радио Онлайн', 'Studio C'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('still matches a cyrillic keyword against a cyrillic name', () => {
+    expect(
+      namedByLeaders(
+        ['каспи'],
+        [leader('Каспи', 'Kaspi Bank'), ...FILLER],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+});
+
 describe('joined and spaced leader names', () => {
   const LEBONCOIN = leader('leboncoin', 'LBC France', '484115113');
   const EDEVLET = leader(

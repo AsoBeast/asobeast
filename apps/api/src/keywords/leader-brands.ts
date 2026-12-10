@@ -10,6 +10,7 @@ import {
   spellsJoined,
   wordMatches,
 } from './brand-words';
+import { latinSpellingOf } from './latin-spelling';
 
 export const LEADER_BRAND_RANKS = 3;
 export const LEADER_IMITATOR_GROUPS = 1;
@@ -29,15 +30,27 @@ const sameWords = (left: readonly string[], right: readonly string[]) =>
 
 type WordTest = (leaderWord: string, word: string) => boolean;
 
-const opensWith: WordTest = (leaderWord, word) =>
+const eitherSpelling =
+  (test: WordTest): WordTest =>
+  (leaderWord, word) => {
+    const latin = latinSpellingOf(word);
+    return (
+      test(leaderWord, word) || (latin !== null && test(leaderWord, latin))
+    );
+  };
+
+const matchesEither = eitherSpelling(wordMatches);
+
+const opensWith: WordTest = eitherSpelling((leaderWord, word) =>
   isUnsegmented(word)
     ? leaderWord.startsWith(word)
-    : sameWord(leaderWord, word);
+    : sameWord(leaderWord, word),
+);
 
 const startsWith = (
   leaderWords: readonly string[],
   words: readonly string[],
-  matches: WordTest = wordMatches,
+  matches: WordTest = matchesEither,
 ): boolean =>
   words.length <= leaderWords.length &&
   words.every((word, index) => matches(leaderWords[index], word));
@@ -181,7 +194,7 @@ function oneBrand(
 }
 
 const holdsWord = (candidates: readonly string[], word: string): boolean =>
-  candidates.some((candidate) => wordMatches(candidate, word));
+  candidates.some((candidate) => matchesEither(candidate, word));
 
 function leadingPublisher(
   leaders: readonly SerpLeader[],
