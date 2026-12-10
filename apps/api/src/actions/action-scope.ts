@@ -6,6 +6,7 @@ import { ListingSubject, listingLost } from './listing-loss';
 import { OVERTAKE_WINDOW_DAYS } from './rules/competitor-investigate-overtake';
 import { REGRESSION_WINDOW_DAYS } from './rules/rank-investigate-drop';
 import { windowStart } from './rules/window';
+import { searchChangeInWindow } from './search-change-hold';
 
 export const KEYWORD_RULES: ReadonlySet<ActionRule> = new Set<ActionRule>([
   'keyword.add_uncovered',
@@ -62,13 +63,15 @@ const keywordGone = (app: ActionContextApp, subject: ScopedSubject) =>
 export function cannotJudge(
   context: ActionContext,
   subject: ScopedSubject,
+  now: Date,
 ): boolean {
   const app = appOf(context, subject);
   return (
     app !== undefined &&
     (listingLost(app, subject.rule, subject.country) ||
       pausedKeyword(app, subject) ||
-      (unauditedMarket(app, subject) && !keywordGone(app, subject)))
+      (unauditedMarket(app, subject) && !keywordGone(app, subject)) ||
+      searchChangeInWindow(context, subject, now))
   );
 }
 

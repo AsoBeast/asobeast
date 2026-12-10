@@ -9,12 +9,16 @@ import {
   subjectRemoved,
 } from './action-scope';
 import { LISTING_LOSS_RULES } from './listing-loss';
+import { DEFEND_WINDOW_DAYS } from './rules/keyword-defend';
+import { dateDaysAgo, windowStart } from './rules/window';
 import {
   actionContext,
   contextApp,
   marketEntry,
   trackedKeyword,
 } from './rules/rule-context.fixture';
+
+const NOW = new Date('2026-07-30T03:00:00.000Z');
 
 const subject = (
   rule: ActionRule,
@@ -45,13 +49,57 @@ describe('cannotJudge', () => {
       cannotJudge(
         contextOf({ delisted: true, trackedKeywords: [trackedKeyword()] }),
         subject(rule),
+        NOW,
       ),
     ).toBe(true);
   });
 
+  describe('a store search change', () => {
+    const changedOn = (date: string) =>
+      actionContext([contextApp()], {
+        searchRevisionChanges: new Map([
+          ['APP_STORE', [new Date(`${date}T00:00:00Z`)]],
+        ]),
+      });
+
+    it('holds a defend row with a change inside its window', () => {
+      expect(
+        cannotJudge(
+          changedOn(windowStart(NOW, DEFEND_WINDOW_DAYS)),
+          subject('keyword.defend'),
+          NOW,
+        ),
+      ).toBe(true);
+    });
+
+    it('judges a defend row with the change a day before its window', () => {
+      expect(
+        cannotJudge(
+          changedOn(dateDaysAgo(NOW, DEFEND_WINDOW_DAYS)),
+          subject('keyword.defend'),
+          NOW,
+        ),
+      ).toBe(false);
+    });
+
+    it('judges an add row whatever the search did', () => {
+      expect(
+        cannotJudge(
+          changedOn(windowStart(NOW, 1)),
+          subject('keyword.add_uncovered'),
+          NOW,
+        ),
+      ).toBe(false);
+    });
+  });
+
   it('holds a lint action of a delisted app', () => {
     expect(
-      cannotJudge(contextOf({ delisted: true }), subject('metadata.fix_lint')),
+      cannotJudge(
+        contextOf({ delisted: true }),
+        subject('metadata.fix_lint'),
+        NOW,
+      ),
     ).toBe(true);
   });
 
@@ -65,26 +113,28 @@ describe('cannotJudge', () => {
       cannotJudge(
         unlisted,
         subject('metadata.fix_lint', { country: 'de', keywordId: null }),
+        NOW,
       ),
     ).toBe(true);
     expect(
       cannotJudge(
         unlisted,
         subject('metadata.fix_lint', { country: 'us', keywordId: null }),
+        NOW,
       ),
     ).toBe(false);
   });
 
   it.each([...KEYWORD_RULES])('judges %s of an active keyword', (rule) => {
-    expect(cannotJudge(withKeyword(true), subject(rule))).toBe(false);
+    expect(cannotJudge(withKeyword(true), subject(rule), NOW)).toBe(false);
   });
 
   it.each(JUDGED_KEYWORD_RULES)('holds %s of a paused keyword', (rule) => {
-    expect(cannotJudge(withKeyword(false), subject(rule))).toBe(true);
+    expect(cannotJudge(withKeyword(false), subject(rule), NOW)).toBe(true);
   });
 
   it('judges a prune action of a paused keyword', () => {
-    expect(cannotJudge(withKeyword(false), subject('keyword.prune'))).toBe(
+    expect(cannotJudge(withKeyword(false), subject('keyword.prune'), NOW)).toBe(
       false,
     );
   });
@@ -94,6 +144,7 @@ describe('cannotJudge', () => {
       cannotJudge(
         withKeyword(false),
         subject('rank.investigate_unexplained_drop'),
+        NOW,
       ),
     ).toBe(false);
   });
@@ -105,11 +156,11 @@ describe('cannotJudge', () => {
   ] as const)('holds %s of a market the run did not audit', (rule) => {
     const de = subject(rule, { country: 'de', keywordId: null });
 
-    expect(cannotJudge(contextOf(), de)).toBe(true);
+    expect(cannotJudge(contextOf(), de, NOW)).toBe(true);
     expect(
-      cannotJudge(contextOf({ marketMetadata: [marketEntry('de')] }), de),
+      cannotJudge(contextOf({ marketMetadata: [marketEntry('de')] }), de, NOW),
     ).toBe(false);
-    expect(cannotJudge(contextOf(), { ...de, country: 'us' })).toBe(false);
+    expect(cannotJudge(contextOf(), { ...de, country: 'us' }, NOW)).toBe(false);
   });
 
   it('judges a listing action of a deleted keyword in a market no longer read', () => {
@@ -117,6 +168,7 @@ describe('cannotJudge', () => {
       cannotJudge(
         contextOf(),
         subject('keyword.add_uncovered', { country: 'de' }),
+        NOW,
       ),
     ).toBe(false);
   });
@@ -126,6 +178,7 @@ describe('cannotJudge', () => {
       cannotJudge(
         contextOf(),
         subject('keyword.defend', { country: 'de', keywordId: null }),
+        NOW,
       ),
     ).toBe(false);
   });
@@ -135,6 +188,7 @@ describe('cannotJudge', () => {
       cannotJudge(
         withKeyword(false),
         subject('keyword.defend', { appId: 'app_2' }),
+        NOW,
       ),
     ).toBe(false);
   });
@@ -191,7 +245,6 @@ describe('subjectRemoved', () => {
 });
 
 describe('eventAgedOut', () => {
-  const NOW = new Date('2026-07-30T03:00:00.000Z');
   const dated = (rule: ActionRule, changedAt: string) =>
     subject(rule, {
       keywordId: null,

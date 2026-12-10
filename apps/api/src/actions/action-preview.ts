@@ -122,7 +122,7 @@ export function previewActions(
     resolves: [...before.values()].filter(
       (action) =>
         !afterByFingerprint.has(action.fingerprint) &&
-        !cannotJudge(baseline, action),
+        !cannotJudge(baseline, action, now),
     ),
     opens: after.filter(
       (action) => !action.withheld && !liveFingerprints.has(action.fingerprint),

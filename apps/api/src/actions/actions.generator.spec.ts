@@ -26,6 +26,8 @@ import { detectKeywordDefend } from './rules/keyword-defend';
 import { detectMarketImproveCountry } from './rules/market-improve-country';
 import { detectRankInvestigateUnexplainedDrop } from './rules/rank-investigate-unexplained-drop';
 import { ACTION_REOPEN_AFTER_DAYS } from './action-lifecycle';
+import { DEFEND_WINDOW_DAYS } from './rules/keyword-defend';
+import { dateDaysAgo } from './rules/window';
 import { ActionDetector, DetectedAction } from './action-rule';
 import { ActionsGenerator } from './actions.generator';
 
@@ -1764,6 +1766,93 @@ describe('ActionsGenerator', () => {
     expect(prisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
       prisma.actionItem.updateMany.mock.invocationCallOrder[0],
     );
+  });
+
+  describe('a store search change', () => {
+    const CHANGED = new Date(NOW.getTime() - DAY_MS);
+    const searchContext = (changedAt: Date): ActionContext =>
+      actionContext([contextApp()], {
+        workspaceId: 'ws_default',
+        searchRevisionChanges: new Map([['APP_STORE', [changedAt]]]),
+      });
+    const defendDetector = (fires: boolean) =>
+      useDetectors([
+        {
+          rule: 'keyword.defend',
+          detect: () => (fires ? [detectedAction('keyword.defend')] : []),
+        },
+      ]);
+    const silentRow = (rule: ActionRule, overrides: Partial<Row> = {}) =>
+      storedRow('abc', { rule, missedSince: MISSED_YESTERDAY, ...overrides });
+
+    it('holds a defend detection instead of opening it', async () => {
+      defendDetector(true);
+      const prisma = buildPrisma();
+
+      const result = await generatorFor(
+        searchContext(CHANGED),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.opened).toBe(0);
+      expect(prisma.created).toEqual([]);
+    });
+
+    it('keeps an open defend action when its rule stops firing', async () => {
+      defendDetector(false);
+      const prisma = buildPrisma(silentRow('keyword.defend'));
+
+      const result = await generatorFor(
+        searchContext(CHANGED),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.resolved).toBe(0);
+      expect(prisma.updated).toEqual([]);
+    });
+
+    it('confirms nothing for a done overtake action', async () => {
+      useDetectors([
+        { rule: 'competitor.investigate_overtake', detect: () => [] },
+      ]);
+
+      const result = await generatorFor(
+        searchContext(CHANGED),
+        buildPrisma(
+          silentRow('competitor.investigate_overtake', { status: 'DONE' }),
+        ),
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.verified).toBe(0);
+    });
+
+    it('resolves again once the change is older than the window', async () => {
+      const outside = new Date(
+        `${dateDaysAgo(NOW, DEFEND_WINDOW_DAYS)}T00:00:00Z`,
+      );
+      defendDetector(false);
+      const silent = await generatorFor(
+        searchContext(outside),
+        buildPrisma(silentRow('keyword.defend')),
+      ).generateForWorkspace(budget, NOW);
+      defendDetector(true);
+      const firing = await generatorFor(
+        searchContext(outside),
+        buildPrisma(),
+      ).generateForWorkspace(budget, NOW);
+
+      expect(silent.resolved).toBe(1);
+      expect(firing.opened).toBe(1);
+    });
+
+    it('never holds an add action', async () => {
+      const result = await generatorFor(
+        searchContext(CHANGED),
+        buildPrisma(),
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.opened).toBe(1);
+    });
   });
 
   describe('one transaction per app', () => {

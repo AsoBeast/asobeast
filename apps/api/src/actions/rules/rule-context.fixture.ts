@@ -162,6 +162,7 @@ export const actionContext = (
   budget: dailyBudget(),
   reviewScoreMax: 2,
   rankDropThreshold: 5,
+  searchRevisionChanges: new Map(),
   ...overrides,
 });
 

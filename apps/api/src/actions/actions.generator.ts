@@ -317,7 +317,7 @@ export class ActionsGenerator {
     const loaded = new Set(context.apps.map((app) => app.id));
     for (const row of existing.values()) {
       if (detected.has(row.fingerprint) || !loaded.has(row.appId)) continue;
-      if (cannotJudge(context, row)) continue;
+      if (cannotJudge(context, row, now)) continue;
       if (row.status === 'DONE' && cannotConfirm(context, row, now)) continue;
       const rule = row.rule;
       if (!isActionRule(rule) || !evaluated.has(rule)) continue;

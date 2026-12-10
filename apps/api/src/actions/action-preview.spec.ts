@@ -15,6 +15,7 @@ import { previewActions, withDraftedMarket } from './action-preview';
 import {
   actionContext,
   contextApp,
+  ruleSampleContext,
   trackedKeyword,
 } from './rules/rule-context.fixture';
 
@@ -265,6 +266,39 @@ describe('previewActions', () => {
     expect(next.apps[0].trackedKeywords).toBe(baseline.apps[0].trackedKeywords);
     expect(next.apps[0].metadataFields).not.toBe(
       baseline.apps[0].metadataFields,
+    );
+  });
+
+  it('a draft never resolves an action a search change holds', () => {
+    const SAMPLE_DATE = new Date('2026-07-30T03:00:00.000Z');
+    const withChange = (context: ActionContext): ActionContext => ({
+      ...context,
+      searchRevisionChanges: new Map([
+        ['APP_STORE', [new Date('2026-07-28T00:00:00.000Z')]],
+      ]),
+    });
+    const withoutPush = (context: ActionContext): ActionContext => ({
+      ...context,
+      apps: context.apps.map((sample) => ({
+        ...sample,
+        trackedKeywords: sample.trackedKeywords.filter(
+          (keyword) => keyword.keywordId !== 'kw_push',
+        ),
+        rankingDaysByKeyword: new Map(
+          [...sample.rankingDaysByKeyword].filter(([id]) => id !== 'kw_push'),
+        ),
+      })),
+    });
+    const resolvedRules = (baseline: ActionContext) =>
+      previewActions(baseline, withoutPush(baseline), SAMPLE_DATE).resolves.map(
+        (action) => action.rule,
+      );
+
+    expect(resolvedRules(ruleSampleContext())).toContain(
+      'keyword.push_to_top10',
+    );
+    expect(resolvedRules(withChange(ruleSampleContext()))).not.toContain(
+      'keyword.push_to_top10',
     );
   });
 });
