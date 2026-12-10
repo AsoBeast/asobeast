@@ -314,6 +314,19 @@ const C4: ListingCase = {
   keywords: [{ text: 'türkiye' }, { text: 'turkiye' }],
 };
 
+const K4: ListingCase = {
+  store: Store.GOOGLE_PLAY,
+  country: 'vn',
+  appName: 'MoMo',
+  title: 'MoMo: Chuyển tiền & Thanh toán',
+  shortDescription: 'Chuyển tiền nhanh, thanh toán hóa đơn mọi lúc.',
+  description: 'MoMo giúp bạn chuyển tiền và thanh toán hóa đơn.',
+  keywords: [
+    { text: 'ví điện tử', position: 1 },
+    { text: 'vi dien tu', position: 5 },
+  ],
+};
+
 const C1: ListingCase = {
   store: Store.GOOGLE_PLAY,
   country: 'us',
@@ -563,6 +576,14 @@ describe('listing advice the next run keeps', () => {
     );
     expect(crossword).toBeDefined();
     expect(crossword?.withheld).toBeFalsy();
+  });
+
+  it('K4: no spelling of a keyword is advised while its accented spelling ranks first', () => {
+    const adds = detectActions(contextOf(K4, NOW), NOW).filter(
+      (action) => action.rule === 'keyword.add_uncovered',
+    );
+    expect(adds).toEqual([]);
+    expect(detectionIsStable(contextOf(K4, NOW), NOW)).toEqual([]);
   });
 
   it('C4: two spellings of one word are advised once, and applying it leaves no advice for the other', () => {
