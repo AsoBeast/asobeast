@@ -17,18 +17,28 @@ const within = (
   outer: ReadonlySet<string>,
 ): boolean => [...inner].every((id) => outer.has(id));
 
-const nested = (
-  left: ReadonlySet<string>,
-  right: ReadonlySet<string>,
-): boolean => within(left, right) || within(right, left);
-
-const rephrases = (left: string, right: string): boolean =>
-  nested(wordsOf(left), wordsOf(right));
+const sharesWord = (left: string, right: string): boolean => {
+  const words = wordsOf(right);
+  return [...wordsOf(left)].some((word) => words.has(word));
+};
 
 interface Group<T> {
   lead: T;
   ids: ReadonlySet<string>;
   stored: T | null;
+}
+
+function joins<T extends ThemeCandidate>(
+  candidate: T,
+  ids: ReadonlySet<string>,
+  group: Group<T>,
+): boolean {
+  const inner = within(ids, group.ids);
+  const outer = within(group.ids, ids);
+  return (
+    (inner && outer) ||
+    ((inner || outer) && sharesWord(candidate.theme, group.lead.theme))
+  );
 }
 
 export function collapseThemes<T extends ThemeCandidate>(
@@ -37,14 +47,10 @@ export function collapseThemes<T extends ThemeCandidate>(
   const groups: Group<T>[] = [];
   for (const candidate of [...candidates].sort(byStrength)) {
     const ids = new Set(candidate.reviewIds);
-    const group = groups.find((entry) => nested(ids, entry.ids));
+    const group = groups.find((entry) => joins(candidate, ids, entry));
     if (!group) {
       groups.push({ lead: candidate, ids, stored: null });
-    } else if (
-      candidate.held &&
-      group.stored === null &&
-      rephrases(candidate.theme, group.lead.theme)
-    ) {
+    } else if (candidate.held && group.stored === null) {
       group.stored = candidate;
     }
   }

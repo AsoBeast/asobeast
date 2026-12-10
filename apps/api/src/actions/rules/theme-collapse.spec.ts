@@ -48,16 +48,41 @@ describe('collapseThemes', () => {
     ).toEqual(['crashes']);
   });
 
-  it('never lets a stored theme stand for a different complaint', () => {
+  describe('a complaint inside the reviews of a different one', () => {
     const both = ['r1', 'r2', 'r3', 'r4', 'r5'];
     const loginOnly = ['r6', 'r7', 'r8', 'r9', 'r10'];
 
+    it.each([
+      ['crashes', false],
+      ['crashes', true],
+      ['crashes on launch', false],
+      ['crashes on launch', true],
+    ])('keeps %s apart from login broken (stored: %s)', (crash, stored) => {
+      expect(
+        themesOf([
+          candidate(crash, both, stored),
+          candidate('login broken', [...both, ...loginOnly]),
+        ]).sort(),
+      ).toEqual([crash, 'login broken'].sort());
+    });
+  });
+
+  it('reads phrases of exactly the same reviews as one complaint', () => {
     expect(
       themesOf([
-        candidate('crashes', both, true),
-        candidate('login broken', [...both, ...loginOnly]),
+        candidate('crashes on launch', ['r1', 'r2', 'r3']),
+        candidate('lost data', ['r1', 'r2', 'r3']),
       ]),
-    ).toEqual(['login broken']);
+    ).toEqual(['crashes on launch']);
+  });
+
+  it('keeps the wording of a stored rephrasing that shares a word', () => {
+    expect(
+      themesOf([
+        candidate('crashes on launch', ['r1', 'r2', 'r3']),
+        candidate('app crashes', ['r1', 'r2', 'r3', 'r4'], true),
+      ]),
+    ).toEqual(['app crashes']);
   });
 
   it('keeps two themes whose reviews only overlap', () => {
