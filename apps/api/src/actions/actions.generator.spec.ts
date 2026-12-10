@@ -1841,7 +1841,9 @@ describe('ActionsGenerator', () => {
               ...scored([1, 1, 2], 1, '4.2.0', 'crashes on launch every time'),
               ...scored([5, 4, 4, 4, 4], 2, '4.2.0'),
               ...scored([1], 20, '4.1.0', 'too many adverts'),
-              ...scored([5, 5, 5, 5, 5], 21, '4.1.0'),
+              ...[21, 23, 25, 27, 28].flatMap((daysAgo) =>
+                scored([5], daysAgo, '4.1.0'),
+              ),
             ],
           }),
         ]);

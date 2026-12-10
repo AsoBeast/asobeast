@@ -17,6 +17,7 @@ import type {
 import { ANCHOR_MAX_DAYS, anchorOf, utcDayOf } from '../action-anchors';
 import { clampUnit, NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
+import { daysBetween } from './drop-onset';
 import { detectReviewsInvestigateTheme } from './reviews-investigate-theme';
 
 export const RATING_DECLINE_RECENT_DAYS = 14;
@@ -26,6 +27,7 @@ export const RATING_DECLINE_MIN_DROP = 0.5;
 export const RATING_DECLINE_SEVERITY_DROP = 1.5;
 export const RATING_DECLINE_CONFIDENCE_REVIEWS = 20;
 export const RATING_DECLINE_MAX_SAMPLES = 5;
+export const RATING_DECLINE_MIN_BASELINE_SPAN_DAYS = 7;
 
 type DatedReview = ActionReview & { reviewedAt: Date };
 
@@ -215,6 +217,19 @@ function anchoredBaseline(
     : { baseline, since: anchor.since };
 }
 
+function spanDays(reviews: readonly DatedReview[]): number {
+  if (reviews.length === 0) return 0;
+  const times = reviews.map((review) => review.reviewedAt.getTime());
+  return daysBetween(
+    utcDayOf(new Date(Math.min(...times))),
+    utcDayOf(new Date(Math.max(...times))),
+  );
+}
+
+const thinBaseline = (baseline: readonly DatedReview[]): boolean =>
+  baseline.length < RATING_DECLINE_MIN_REVIEWS ||
+  spanDays(baseline) < RATING_DECLINE_MIN_BASELINE_SPAN_DAYS;
+
 const declined = (baseline: Baseline, recent: DatedReview[]): boolean =>
   round2(baseline.average - average(recent)) >= RATING_DECLINE_MIN_DROP;
 
@@ -229,7 +244,7 @@ function detectForApp(
     return heldRatingDecline(app, recent.length, baseline.length);
   }
   const anchored = anchoredBaseline(app, now);
-  if (anchored === null && baseline.length < RATING_DECLINE_MIN_REVIEWS) {
+  if (anchored === null && thinBaseline(baseline)) {
     return heldRatingDecline(app, recent.length, baseline.length);
   }
   const judged: Judged = anchored
