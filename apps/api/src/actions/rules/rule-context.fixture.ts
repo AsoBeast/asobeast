@@ -132,6 +132,8 @@ export const contextApp = (
   movedKeywordFingerprints: new Set(),
   audit: null,
   changeEvents: [],
+  keywordFieldSaves: [],
+  anchors: new Map(),
   visibilityByCountry: new Map(),
   rankingDaysByKeyword: new Map(),
   serpDaysByKeyword: new Map(),

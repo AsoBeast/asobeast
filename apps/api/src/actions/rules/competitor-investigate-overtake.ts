@@ -85,6 +85,9 @@ const qualifies = (keyword: TrackedKeywordItem, home: string): boolean =>
   keyword.relevance !== null &&
   keyword.relevance >= OVERTAKE_MIN_RELEVANCE;
 
+const rose = (before: number | null, latest: number | null): boolean =>
+  latest !== null && (before === null || latest < before);
+
 function overtakeOn(
   app: ActionContextApp,
   day: CompetitorChangeDay,
@@ -122,6 +125,7 @@ function overtakeOn(
   }
 
   const latest = pairOn(after[after.length - 1]);
+  if (!rose(before.competitor, latest.competitor)) return null;
   return {
     keyword: {
       keywordId: keyword.keywordId,

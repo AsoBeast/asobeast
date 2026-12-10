@@ -39,6 +39,7 @@ import {
   ACTION_RULE_LABEL,
   percent,
   searchedDepth,
+  reportedSince,
   summarizeEvidence,
 } from "./action-copy";
 import { CHANGE_FIELD_WORD } from "./action-headline";
@@ -444,6 +445,7 @@ function staleSections(evidence: ListingShipUpdateEvidence): Sections {
 
 function conversionSections(
   evidence: ConversionInvestigateDropEvidence,
+  since: string | null,
 ): Sections {
   return {
     facts: [
@@ -465,7 +467,9 @@ function conversionSections(
       ),
       fact(
         "Compared",
-        `last ${evidence.windowDays} days against the ${evidence.baselineDays} before`,
+        since
+          ? `last ${evidence.windowDays} days against the recorded ${evidence.baselineDays} day baseline`
+          : `last ${evidence.windowDays} days against the ${evidence.baselineDays} before`,
       ),
       fact("Complete through", formatDay(evidence.completeThrough)),
     ],
@@ -566,7 +570,7 @@ function lintSections(evidence: MetadataFixLintEvidence): Sections {
   };
 }
 
-function sections(evidence: ActionEvidence): Sections {
+function sections(evidence: ActionEvidence, since: string | null): Sections {
   switch (evidence.rule) {
     case "keyword.add_uncovered":
       return uncoveredSections(evidence);
@@ -597,7 +601,7 @@ function sections(evidence: ActionEvidence): Sections {
     case "listing.ship_update":
       return staleSections(evidence);
     case "conversion.investigate_drop":
-      return conversionSections(evidence);
+      return conversionSections(evidence, since);
     case "listing.cpp_underperforms":
       return productPageSections(evidence);
     case "metadata.fix_lint":
@@ -609,11 +613,15 @@ function sections(evidence: ActionEvidence): Sections {
   }
 }
 
-export function evidenceSections(evidence: ActionEvidence): EvidenceSections {
-  const { facts, lists } = sections(evidence);
+export function evidenceSections(
+  evidence: ActionEvidence,
+  seenAt?: string,
+): EvidenceSections {
+  const since = reportedSince(evidence, seenAt);
+  const { facts, lists } = sections(evidence, since);
   return {
-    facts,
+    facts: since ? [...facts, fact("Reported since", formatDay(since))] : facts,
     lists: lists.filter((list) => list.items.length > 0),
-    summary: summarizeEvidence(evidence),
+    summary: summarizeEvidence(evidence, seenAt),
   };
 }

@@ -3306,4 +3306,105 @@ describe('ActionsGenerator', () => {
       expect(result.verified).toBe(1);
     });
   });
+
+  describe('a drop that lasts', () => {
+    const subject = {
+      rule: 'rank.investigate_unexplained_drop' as const,
+      appId: 'app_1',
+      store: 'APP_STORE' as const,
+      country: 'us',
+      keywordId: null,
+      discriminator: null,
+    };
+    const fingerprint = actionFingerprint(subject);
+    const drop: DetectedAction = {
+      ...subject,
+      terms: { reach: 1, severity: 1, confidence: 0.9 },
+      evidence: {
+        rule: 'rank.investigate_unexplained_drop',
+        country: 'us',
+        visibilityBefore: 63.1,
+        visibilityAfter: 20.2,
+        visibilityDelta: 42.9,
+        windowDays: 14,
+        trackedKeywords: 5,
+        droppedKeywords: [],
+        meanVolatility: null,
+        lastOwnChangeAt: null,
+        since: '2026-07-10',
+      },
+    };
+    const run = async (
+      row: Partial<Row>,
+      detections: DetectedAction[],
+      app: Partial<ActionContextApp> = {},
+    ) => {
+      useDetectors([
+        { rule: 'rank.investigate_unexplained_drop', detect: () => detections },
+      ]);
+      const prisma = buildPrisma(
+        storedRow(fingerprint, {
+          rule: 'rank.investigate_unexplained_drop',
+          lastSeenAt: daysBeforeNow(1),
+          ...row,
+        }),
+      );
+      const result = await generatorFor(
+        actionContext([contextApp(app)], { workspaceId: 'ws_default' }),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+      return { prisma, result };
+    };
+
+    it('keeps an open drop open while its rule still fires from the anchor', async () => {
+      const { prisma, result } = await run({ missedSince: MISSED_YESTERDAY }, [
+        drop,
+      ]);
+
+      expect(result).toMatchObject({ resolved: 0, refreshed: 1 });
+      expect(prisma.updated[0].data).toMatchObject({
+        evidence: drop.evidence,
+        missedSince: null,
+      });
+    });
+
+    it('never confirms a done drop that still fires', async () => {
+      const recent = await run({ status: 'DONE', closedAt: daysBeforeNow(3) }, [
+        drop,
+      ]);
+      const old = await run(
+        {
+          status: 'DONE',
+          closedAt: daysBeforeNow(ACTION_REOPEN_AFTER_DAYS),
+        },
+        [drop],
+      );
+
+      expect(recent.result).toMatchObject({ touched: 1, verified: 0 });
+      expect(old.result).toMatchObject({ reopened: 1, verified: 0 });
+    });
+
+    it('never confirms a done drop whose anchor ran out while it was down', async () => {
+      const anchoredSince = (days: number) => ({
+        anchors: new Map([
+          [
+            fingerprint,
+            { since: dateDaysAgo(NOW, days), evidence: drop.evidence },
+          ],
+        ]),
+      });
+      const done = {
+        status: 'DONE',
+        closedAt: daysBeforeNow(20),
+        missedSince: MISSED_YESTERDAY,
+      };
+
+      const expired = await run(done, [], anchoredSince(28));
+      const held = await run(done, [], anchoredSince(10));
+
+      expect(expired.result.verified).toBe(0);
+      expect(expired.prisma.updated).toEqual([]);
+      expect(held.result.verified).toBe(1);
+    });
+  });
 });
