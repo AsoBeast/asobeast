@@ -41,7 +41,7 @@ export function lintErrorCount(
   store: Store,
   field: MetadataField,
   snapshot: LintSnapshot,
-  ownNames: readonly string[] = [],
+  ownNames: readonly string[],
 ): number | null {
   const texts = listingFieldTexts(snapshot, '');
   const audit = listingFieldAudits(
@@ -60,7 +60,7 @@ export function lintErrorPoints(
   field: MetadataField,
   snapshots: readonly LintSnapshot[],
   { from, to }: TrendWindow,
-  ownNames: readonly string[] = [],
+  ownNames: readonly string[],
 ): ActionTrendPoint[] {
   return dailyPoints(
     snapshots.flatMap((snapshot) => {

@@ -61,7 +61,7 @@ describe('snapshotLintField', () => {
 describe('lintErrorCount', () => {
   it('counts no problem on a listing within every rule', () => {
     for (const field of ['title', 'subtitle', 'description'] as const) {
-      expect(lintErrorCount('APP_STORE', field, snapshot())).toBe(0);
+      expect(lintErrorCount('APP_STORE', field, snapshot(), [])).toBe(0);
     }
   });
 
@@ -71,6 +71,7 @@ describe('lintErrorCount', () => {
         'APP_STORE',
         'title',
         snapshot({ title: 'Budget Planner Money Tracker Pro' }),
+        [],
       ),
     ).toBe(1);
   });
@@ -81,13 +82,14 @@ describe('lintErrorCount', () => {
         'APP_STORE',
         'subtitle',
         snapshot({ subtitle: 'Money budget for families' }),
+        [],
       ),
     ).toBe(2);
   });
 
   it('leaves warnings out of the count', () => {
     expect(
-      lintErrorCount('APP_STORE', 'title', snapshot({ title: 'Budget™' })),
+      lintErrorCount('APP_STORE', 'title', snapshot({ title: 'Budget™' }), []),
     ).toBe(0);
   });
 
@@ -97,6 +99,7 @@ describe('lintErrorCount', () => {
         'GOOGLE_PLAY',
         'title',
         snapshot({ title: 'Best Budget Planner 💰' }),
+        [],
       ),
     ).toBe(2);
   });
@@ -118,6 +121,7 @@ describe('lintErrorCount', () => {
         'GOOGLE_PLAY',
         'shortDescription',
         snapshot({ summary: 'Download now, the #1 budget planner' }),
+        [],
       ),
     ).toBe(2);
   });
@@ -128,6 +132,7 @@ describe('lintErrorCount', () => {
         'GOOGLE_PLAY',
         'shortDescription',
         snapshot({ summary: null }),
+        [],
       ),
     ).toBe(0);
   });
@@ -138,12 +143,15 @@ describe('lintErrorCount', () => {
         'APP_STORE',
         'description',
         snapshot({ description: 'a'.repeat(4001) }),
+        [],
       ),
     ).toBe(1);
   });
 
   it('answers nothing for a field the store does not have', () => {
-    expect(lintErrorCount('GOOGLE_PLAY', 'subtitle', snapshot())).toBeNull();
+    expect(
+      lintErrorCount('GOOGLE_PLAY', 'subtitle', snapshot(), []),
+    ).toBeNull();
   });
 });
 
@@ -173,7 +181,7 @@ describe('lintErrorCount against the audit', () => {
   )(
     'counts on %s %s the errors the audit counts with the app, its competitors and its keywords',
     (store, field) => {
-      expect(lintErrorCount(store, field, branded) ?? undefined).toBe(
+      expect(lintErrorCount(store, field, branded, []) ?? undefined).toBe(
         auditErrors(store, field),
       );
     },
@@ -201,6 +209,7 @@ describe('lintErrorPoints', () => {
         }),
       ],
       { from: day(3), to: TODAY },
+      [],
     );
 
     expect(points).toEqual([
@@ -212,10 +221,16 @@ describe('lintErrorPoints', () => {
   });
 
   it('draws nothing checked for a field the store does not have', () => {
-    const points = lintErrorPoints('GOOGLE_PLAY', 'subtitle', [snapshot()], {
-      from: day(1),
-      to: TODAY,
-    });
+    const points = lintErrorPoints(
+      'GOOGLE_PLAY',
+      'subtitle',
+      [snapshot()],
+      {
+        from: day(1),
+        to: TODAY,
+      },
+      [],
+    );
 
     expect(points.every((point) => !point.checked)).toBe(true);
   });
