@@ -19,12 +19,20 @@ describe('listingLost', () => {
     expect(listingLost(unlistedInDe, 'keyword.defend', 'us')).toBe(false);
   });
 
-  it('never holds a lint or conversion action', () => {
-    expect(listingLost(delisted, 'metadata.fix_lint', 'us')).toBe(false);
+  it('never holds a conversion action', () => {
     expect(listingLost(delisted, 'conversion.investigate_drop', 'us')).toBe(
       false,
     );
-    expect(listingLost(unlistedInDe, 'metadata.fix_lint', 'de')).toBe(false);
+  });
+
+  it('holds a lint action of a delisted app in any market', () => {
+    expect(listingLost(delisted, 'metadata.fix_lint', 'us')).toBe(true);
+    expect(listingLost(delisted, 'metadata.fix_lint', 'jp')).toBe(true);
+  });
+
+  it('holds a lint action only in an unlisted market', () => {
+    expect(listingLost(unlistedInDe, 'metadata.fix_lint', 'de')).toBe(true);
+    expect(listingLost(unlistedInDe, 'metadata.fix_lint', 'us')).toBe(false);
   });
 
   it('holds nothing of a listed app', () => {

@@ -1199,18 +1199,69 @@ describe('ActionsGenerator', () => {
       expect(prisma.updated).toEqual([]);
     });
 
-    it('still resolves a lint action of a delisted app', async () => {
+    const lintRow = (overrides: Partial<Row> = {}): Row[] =>
+      storedRow('abc', {
+        rule: 'metadata.fix_lint',
+        missedSince: MISSED_YESTERDAY,
+        ...overrides,
+      });
+
+    it('keeps an open lint action of a delisted app when its rule stops firing', async () => {
       useDetectors([{ rule: 'metadata.fix_lint', detect: () => [] }]);
-      const prisma = buildPrisma(
-        storedRow('abc', {
-          rule: 'metadata.fix_lint',
-          missedSince: MISSED_YESTERDAY,
-        }),
-      );
+      const prisma = buildPrisma(lintRow());
 
       const result = await generatorFor(
         lostContext({ delisted: true }),
         prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.resolved).toBe(0);
+      expect(prisma.updated).toEqual([]);
+    });
+
+    it('holds a lint detection of an unlisted market instead of opening it', async () => {
+      const lintIn = async (country: string) => {
+        useDetectors([
+          {
+            rule: 'metadata.fix_lint',
+            detect: () => [
+              detectedAction('metadata.fix_lint', { country, keywordId: null }),
+            ],
+          },
+        ]);
+        const prisma = buildPrisma();
+        const result = await generatorFor(
+          lostContext({ unlistedMarkets: new Set(['de']) }),
+          prisma,
+        ).generateForWorkspace(budget, NOW);
+        return { result, prisma };
+      };
+
+      const de = await lintIn('de');
+      const us = await lintIn('us');
+
+      expect(de.result.opened).toBe(0);
+      expect(de.prisma.created).toEqual([]);
+      expect(us.result.opened).toBe(1);
+    });
+
+    it('confirms nothing for a done lint action of a delisted app', async () => {
+      useDetectors([{ rule: 'metadata.fix_lint', detect: () => [] }]);
+
+      const result = await generatorFor(
+        lostContext({ delisted: true }),
+        buildPrisma(lintRow({ status: 'DONE' })),
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.verified).toBe(0);
+    });
+
+    it('still resolves a lint action of a listed app', async () => {
+      useDetectors([{ rule: 'metadata.fix_lint', detect: () => [] }]);
+
+      const result = await generatorFor(
+        lostContext({}),
+        buildPrisma(lintRow()),
       ).generateForWorkspace(budget, NOW);
 
       expect(result.resolved).toBe(1);

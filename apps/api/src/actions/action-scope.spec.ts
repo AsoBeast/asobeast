@@ -49,9 +49,29 @@ describe('cannotJudge', () => {
     ).toBe(true);
   });
 
-  it('judges a lint action of a delisted app', () => {
+  it('holds a lint action of a delisted app', () => {
     expect(
       cannotJudge(contextOf({ delisted: true }), subject('metadata.fix_lint')),
+    ).toBe(true);
+  });
+
+  it('holds a lint action only in the market the store stopped listing', () => {
+    const unlisted = contextOf({
+      unlistedMarkets: new Set(['de']),
+      marketMetadata: [marketEntry('de')],
+    });
+
+    expect(
+      cannotJudge(
+        unlisted,
+        subject('metadata.fix_lint', { country: 'de', keywordId: null }),
+      ),
+    ).toBe(true);
+    expect(
+      cannotJudge(
+        unlisted,
+        subject('metadata.fix_lint', { country: 'us', keywordId: null }),
+      ),
     ).toBe(false);
   });
 
