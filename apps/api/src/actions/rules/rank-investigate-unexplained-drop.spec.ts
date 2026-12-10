@@ -248,6 +248,45 @@ describe('rank.investigate_unexplained_drop', () => {
     });
   });
 
+  describe('a release with a keyword field edit', () => {
+    const release = (
+      keywordFieldSaves: ActionContextApp['keywordFieldSaves'],
+    ) =>
+      detect([
+        app([{ country: 'us' }], {
+          changeEvents: [
+            {
+              field: 'version',
+              country: 'us',
+              capturedAt: new Date(`${day(5)}T03:00:00.000Z`),
+            },
+          ],
+          keywordFieldSaves,
+        }),
+      ]);
+
+    it('withholds a drop that followed a release with a keyword field edit', () => {
+      const [detection] = release([
+        {
+          localization: 'en-US',
+          savedAt: new Date(`${day(8)}T10:00:00.000Z`),
+        },
+      ]);
+
+      expect(detection).toMatchObject({
+        withheld: true,
+        evidence: { lastOwnChangeAt: day(5) },
+      });
+    });
+
+    it('reports a drop after a release with no keyword field edit', () => {
+      const [detection] = release([]);
+
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).toMatchObject({ lastOwnChangeAt: null });
+    });
+  });
+
   it('keeps firing when your last change is older than the window', () => {
     const [detection] = detect([
       app([{ country: 'us' }], { changeEvents: [titleChange(20)] }),

@@ -11,9 +11,9 @@ import {
   VisibilityComparison,
 } from './comparable-visibility';
 import { daysBetween, dropOnset } from './drop-onset';
+import { indexedChangesOf } from './indexed-changes';
 import {
   meanVolatility,
-  REGRESSION_INDEXED_FIELDS,
   REGRESSION_MIN_DROPPED_KEYWORDS,
   REGRESSION_MIN_VISIBILITY_DROP,
   REGRESSION_ONSET_MAX_DAYS,
@@ -36,9 +36,7 @@ export const UNEXPLAINED_TOTAL_SEVERITY_DROP = REGRESSION_TOTAL_SEVERITY_DROP;
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
 function ownChangeDays(app: ActionContextApp, country: string): string[] {
-  return app.changeEvents
-    .filter((event) => event.country === country)
-    .filter((event) => REGRESSION_INDEXED_FIELDS.includes(event.field))
+  return indexedChangesOf(app, country)
     .map((event) => event.capturedAt.toISOString().slice(0, 10))
     .sort();
 }

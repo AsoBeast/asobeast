@@ -19,15 +19,11 @@ import {
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
 import { searchChangedSince } from '../search-change-window';
 import { daysBetween, dropOnset, keywordsOnset } from './drop-onset';
+import { indexedChangesOf, REGRESSION_INDEXED_FIELDS } from './indexed-changes';
 import { windowStart } from './window';
 
 export const REGRESSION_WINDOW_DAYS = 14;
-export const REGRESSION_INDEXED_FIELDS: readonly ChangeField[] = [
-  'title',
-  'subtitle',
-  'summary',
-  'description',
-];
+export { REGRESSION_INDEXED_FIELDS };
 export const REGRESSION_MIN_VISIBILITY_DROP = 5;
 export const REGRESSION_MIN_DROPPED_KEYWORDS = 3;
 export const REGRESSION_RECOVERY_TOLERANCE = 2;
@@ -47,7 +43,6 @@ function indexedChangeDays(
 ): ChangeDay[] {
   const byDay = new Map<string, Set<ChangeField>>();
   for (const event of events) {
-    if (!REGRESSION_INDEXED_FIELDS.includes(event.field)) continue;
     const date = event.capturedAt.toISOString().slice(0, 10);
     if (date < start) continue;
     const fields = byDay.get(date) ?? new Set<ChangeField>();
@@ -305,7 +300,7 @@ function attributed(
 function detectInCountry(market: Market): DetectedAction[] {
   const { app, country, now } = market;
   const changeDays = indexedChangeDays(
-    app.changeEvents.filter((event) => event.country === country),
+    indexedChangesOf(app, country),
     windowStart(now, REGRESSION_WINDOW_DAYS),
   );
   if (changeDays.length === 0) return [];

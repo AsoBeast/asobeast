@@ -28,6 +28,7 @@ import {
   CONTEXT_WINDOW_DAYS,
 } from './action-context';
 import { RATING_DECLINE_RECENT_DAYS } from './rules/reviews-investigate-rating-decline';
+import { KEYWORD_FIELD_RELEASE_DAYS } from './rules/indexed-changes';
 import { keywordActionFingerprint } from './action-fingerprint';
 
 const NOW = new Date('2026-07-30T03:00:00.000Z');
@@ -79,6 +80,7 @@ const APP = {
   country: 'us',
   delistedAt: null as Date | null,
   unlistedMarkets: [] as string[],
+  defaultLocalization: null as string | null,
   competitors: [{ id: 'comp_1', storeAppId: '2000', name: 'Rival' }],
 };
 
@@ -128,6 +130,11 @@ interface PrismaStubData {
     title: string;
   }>;
   heldActions?: HeldActionRow[];
+  keywordFields?: Array<{
+    appId: string;
+    localization: string;
+    updatedAt: Date;
+  }>;
   marketSnapshots?: unknown[];
   searchEpochs?: Array<{ store: Store; source: string; firstSeenAt: Date }>;
 }
@@ -220,6 +227,9 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
   },
   searchSourceEpoch: {
     findMany: jest.fn(() => Promise.resolve(data.searchEpochs ?? [])),
+  },
+  keywordField: {
+    findMany: jest.fn(() => Promise.resolve(data.keywordFields ?? [])),
   },
 });
 
@@ -1293,6 +1303,39 @@ describe('ActionContextLoader', () => {
 
     expect(context.apps[0].changeEvents).toEqual([
       { field: 'title', country: 'us', capturedAt: NOW },
+    ]);
+  });
+
+  it('reads the keyword field saves a release in the window may carry', async () => {
+    const savedAt = new Date(NOW.getTime() - 40 * DAY_MS);
+    const prisma = buildPrisma({
+      apps: [{ ...APP, defaultLocalization: 'es-MX' }],
+      keywordFields: [
+        { appId: 'app_1', localization: 'en-US', updatedAt: savedAt },
+      ],
+    });
+
+    const context = await loaderFor(prisma, []).load(budget, NOW);
+
+    expect(prisma.keywordField.findMany).toHaveBeenCalledWith({
+      where: {
+        appId: { in: ['app_1'] },
+        updatedAt: {
+          gte: new Date(
+            NOW.getTime() -
+              (CONTEXT_WINDOW_DAYS + KEYWORD_FIELD_RELEASE_DAYS) * DAY_MS,
+          ),
+        },
+      },
+      select: { appId: true, localization: true, updatedAt: true },
+    });
+    const appArgs = prisma.app.findMany.mock.calls[0][0] as unknown as {
+      select: Record<string, unknown>;
+    };
+    expect(appArgs.select.defaultLocalization).toBe(true);
+    expect(context.apps[0].defaultLocalization).toBe('es-MX');
+    expect(context.apps[0].keywordFieldSaves).toEqual([
+      { localization: 'en-US', savedAt },
     ]);
   });
 

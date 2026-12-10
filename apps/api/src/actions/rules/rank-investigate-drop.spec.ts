@@ -500,6 +500,28 @@ describe('rank.investigate_drop', () => {
       expect(evidenceOf(detections).droppedKeywords).toHaveLength(3);
     });
 
+    it('blames a release that carried a keyword field edit', () => {
+      const detections = detectRankInvestigateDrop(
+        context([
+          app({
+            ...fallFrom(4),
+            changeEvents: [change(5, 'version')],
+            keywordFieldSaves: [
+              {
+                localization: 'en-US',
+                savedAt: new Date(NOW.getTime() - 8 * 86_400_000),
+              },
+            ],
+          }),
+        ]),
+        NOW,
+      );
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0].discriminator).toBe(day(5));
+      expect(evidenceOf(detections).fields).toEqual(['version']);
+    });
+
     it('ignores a dip that recovered before today', () => {
       expect(
         detectRankInvestigateDrop(
