@@ -212,6 +212,16 @@ describe("summarizeEvidence for a conversion drop", () => {
     );
   });
 
+  it("leaves the traffic sentence out when views rose under a tenth", () => {
+    expect(
+      summarizeEvidence(
+        withEvidence("act-conversion", { ...RATES, pageViewsAfter: 440 }),
+      ),
+    ).toBe(
+      "Get taps per product page view fell from 14.9% to 10.9% over the last 7 days.",
+    );
+  });
+
   it("keeps the stored sentence for evidence without a rate", () => {
     expect(summarizeEvidence(evidenceOf("act-conversion"))).toBe(
       "Get taps averaged 44 a day over the last 7 complete days against 61 before, while product page views held at 402 against 410.",
