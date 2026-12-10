@@ -125,8 +125,9 @@ export function lifecycleWrite(
     return {
       counter: 'opened',
       write: async (tx, events) => {
-        const { id } = await createWrite(tx, workspaceId, detection, now);
-        events.push(event(id, 'opened'));
+        const created = await createWrite(tx, workspaceId, detection, now);
+        if (!created) return false;
+        events.push(event(created.id, 'opened'));
         return true;
       },
     };
@@ -343,32 +344,36 @@ export function missedWrite(
   };
 }
 
-function createWrite(
+async function createWrite(
   tx: Prisma.TransactionClient,
   workspaceId: string,
   detection: ScoredDetection,
   now: Date,
-): Promise<{ id: string }> {
-  return tx.actionItem.create({
-    data: {
-      workspaceId,
-      appId: detection.appId,
-      keywordId: detection.keywordId,
-      rule: detection.rule,
-      category: ACTION_RULE_CATEGORY[detection.rule],
-      store: detection.store,
-      country: detection.country,
-      fingerprint: detection.fingerprint,
-      status: 'OPEN',
-      priority: detection.priority,
-      impact: detection.impact,
-      formulaVersion: ACTION_FORMULA_VERSION,
-      evidence: detection.evidence as unknown as Prisma.InputJsonValue,
-      firstSeenAt: now,
-      lastSeenAt: now,
-    },
+): Promise<{ id: string } | undefined> {
+  const [created] = await tx.actionItem.createManyAndReturn({
+    data: [
+      {
+        workspaceId,
+        appId: detection.appId,
+        keywordId: detection.keywordId,
+        rule: detection.rule,
+        category: ACTION_RULE_CATEGORY[detection.rule],
+        store: detection.store,
+        country: detection.country,
+        fingerprint: detection.fingerprint,
+        status: 'OPEN',
+        priority: detection.priority,
+        impact: detection.impact,
+        formulaVersion: ACTION_FORMULA_VERSION,
+        evidence: detection.evidence as unknown as Prisma.InputJsonValue,
+        firstSeenAt: now,
+        lastSeenAt: now,
+      },
+    ],
+    skipDuplicates: true,
     select: { id: true },
   });
+  return created;
 }
 
 function updateWrite(

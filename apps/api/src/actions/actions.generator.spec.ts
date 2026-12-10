@@ -101,6 +101,7 @@ const buildPrisma = (
   rows: Row[] = [],
   changedIds: string[] = [],
   failingAppIds: string[] = [],
+  takenFingerprints: string[] = [],
 ) => {
   const snoozedRows: SnoozedRow[] = [];
   const evidenceRows: Array<{ fingerprint: string; evidence: unknown }> = [];
@@ -146,13 +147,19 @@ const buildPrisma = (
         return Promise.resolve(rows);
       },
     ),
-    create: jest.fn((args: { data: Record<string, unknown> }) => {
-      if (failingAppIds.includes(args.data.appId as string)) {
-        return Promise.reject(new Error('duplicate fingerprint'));
-      }
-      created.push(args.data);
-      return Promise.resolve({ id: `created-${created.length - 1}` });
-    }),
+    createManyAndReturn: jest.fn(
+      (args: { data: Array<Record<string, unknown>> }) => {
+        const [row] = args.data;
+        if (failingAppIds.includes(row.appId as string)) {
+          return Promise.reject(new Error('duplicate fingerprint'));
+        }
+        if (takenFingerprints.includes(row.fingerprint as string)) {
+          return Promise.resolve([]);
+        }
+        created.push(row);
+        return Promise.resolve([{ id: `created-${created.length - 1}` }]);
+      },
+    ),
     updateMany: jest.fn(
       (args: { where: { id: string }; data: Record<string, unknown> }) => {
         if (changedIds.includes(args.where.id)) {
@@ -2891,6 +2898,34 @@ describe('ActionsGenerator', () => {
 
       expect(result.touched).toBe(0);
     });
+  });
+
+  it('opens nothing for an action another run already created', async () => {
+    useDetectors([
+      {
+        rule: 'keyword.add_uncovered',
+        detect: () => [detectedAction('keyword.add_uncovered')],
+      },
+      { rule: 'serp.hold_volatile', detect: () => [] },
+    ]);
+    const fingerprint = await fingerprintOf();
+    const prisma = buildPrisma(
+      storedRow('fp_gone', {
+        rule: 'serp.hold_volatile',
+        missedSince: MISSED_YESTERDAY,
+      }),
+      [],
+      [],
+      [fingerprint],
+    );
+
+    const result = await generatorFor(
+      appContext(),
+      prisma,
+    ).generateForWorkspace(budget, NOW);
+
+    expect(result).toMatchObject({ opened: 0, resolved: 1, openedActions: [] });
+    expect(prisma.events.map(({ type }) => type)).toEqual(['resolved']);
   });
 
   describe('two days to return', () => {
