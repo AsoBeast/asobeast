@@ -15,6 +15,10 @@ describe('wilsonUpperBound', () => {
     expect(wilsonUpperBound(0, 0)).toBe(1);
   });
 
+  it('answers one when successes outnumber trials', () => {
+    expect(wilsonUpperBound(120, 100)).toBeCloseTo(1, 10);
+  });
+
   it('never passes one', () => {
     expect(wilsonUpperBound(100, 100)).toBeLessThanOrEqual(1);
   });

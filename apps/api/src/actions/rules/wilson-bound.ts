@@ -6,7 +6,7 @@ export function wilsonUpperBound(
   z = WILSON_Z_95,
 ): number {
   if (trials <= 0) return 1;
-  const rate = successes / trials;
+  const rate = Math.min(1, successes / trials);
   const zz = z * z;
   const centre = rate + zz / (2 * trials);
   const margin =
