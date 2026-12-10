@@ -4,7 +4,7 @@
 
 **asobeast** is an open source, self hosted ASO (App Store Optimization) toolkit: it imports an app from a store URL, snapshots its metadata, tracks keywords and their daily rankings per market, scores keywords (traffic, difficulty, opportunity) and serves it all through a Next.js frontend, a NestJS API and an MCP server. Both stores are live (App Store and Google Play), and every store request runs on the host. An app is one tracking entity with a home storefront (`app.country`); each tracked keyword carries its own country.
 
-**The compatibility promise constrains every change.** The HTTP contract, the `@asobeast/shared` contract types and the MCP tool surface stay compatible for the whole `1.x` line. Adding is fine (an endpoint, an optional field, a tool, a value of a response enum, which a client skips when it does not know it); removing, renaming or narrowing what a request accepts or a response guarantees needs `2.0.0`. Environment variables, the database schema and internal modules are outside the promise; schema changes ship as forward Prisma migrations.
+**The compatibility promise constrains every change.** The HTTP contract, the `@asobeast/shared` contract types and the MCP tool surface stay compatible throughout a major version. Adding is fine (an endpoint, an optional field, a tool, a value of a response enum, which a client skips when it does not know it); removing, renaming or narrowing what a request accepts or a response guarantees needs the next major version. Environment variables, the database schema and internal modules are outside the promise; schema changes ship as forward Prisma migrations.
 
 ## Where the rules live
 
@@ -135,7 +135,7 @@ pnpm format:check               # prettier; the pre-commit hook formats staged f
 
 ### Release policy
 
-- `1.x` takes normal feature work: a `feat` bumps the minor, a `fix` the patch.
+- A major version line takes normal feature work: a `feat` bumps the minor, a `fix` the patch.
 - Every `fix` includes a regression test written from the reported symptom, observed failing for that reason before the fix: a unit spec for logic, API e2e for a contract or guard, Playwright for a user visible flow.
 - Every release a person notices gets a plain language entry in `apps/web/src/lib/whats-new/` (no code, paths, variables, issue numbers or internal names; `release-notes.test.ts` enforces it). A `feat` the interface shows adds its line under the next version in the same pull request; an entry newer than the running version stays hidden until Release Please bumps it, and the release pull request corrects its date. `CHANGELOG.md` stays the technical record.
 - Release Please owns tags, versions and `CHANGELOG.md`; never cut a release by hand while the pipeline is healthy. A forced manual release bumps the seven manifests and `.release-please-manifest.json` together and pushes the matching `v` tag; `.github/scripts/verify-release-state.sh` fails the Release workflow otherwise (`docs/operations/release-recovery.mdx`).
@@ -187,7 +187,7 @@ Decompose by responsibility, not by syntactic kind: the target is fewer concepts
 
 ## What NOT to do
 
-- No breaking change to the HTTP contract, the `@asobeast/shared` contract types or the MCP tool surface inside `1.x`; add alongside instead.
+- No breaking change to the HTTP contract, the `@asobeast/shared` contract types or the MCP tool surface inside a major version; add alongside instead.
 - No hand cut release while the pipeline is healthy; no `fix` without a regression test observed failing first.
 - No store calls in tests; providers are mocked in unit and e2e tests.
 - No manual SQL migrations; always `prisma migrate dev`.
