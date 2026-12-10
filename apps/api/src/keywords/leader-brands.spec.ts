@@ -616,6 +616,16 @@ describe("a keyword that holds the first leader's name", () => {
     ).toBe(false);
   });
 
+  it('reads no brand from a first name an app of your own carries', () => {
+    expect(
+      namedByLeaders(
+        ['בנק', 'לאומי'],
+        [...LEUMI_LEADERS, leader('לאומי קארד', 'Hapoalim Cards', 'own-app')],
+        { appIds: ['own-app'], developerWords: [] },
+      ),
+    ).toBe(false);
+  });
+
   it('reads the first leader only', () => {
     expect(
       namedByLeaders(

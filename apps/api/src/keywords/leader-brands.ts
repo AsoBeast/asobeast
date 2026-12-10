@@ -148,6 +148,14 @@ function namedByTitles(
     .slice(0, LEADER_BRAND_RANKS)
     .some((leader) => rivals.includes(leader) && namesKeyword(leader, words));
   if (!named) return false;
+  return rivalsAlone(words, leaders, rivals);
+}
+
+function rivalsAlone(
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+  rivals: readonly SerpLeader[],
+): boolean {
   const ownCarries = leaders.some(
     (leader) => !rivals.includes(leader) && carriesKeyword(leader, words),
   );
@@ -268,9 +276,7 @@ function holdsFirstLeaderName(
   if (rivals.length < LEADER_NAME_MIN_LEADERS) return false;
   const name = leaderBrandWordsOf(rivals[0].title);
   if (name.length === 0 || name.length >= words.length) return false;
-  if (!holdsInARow(words, name)) return false;
-  const carriers = rivals.filter((leader) => carriesKeyword(leader, name));
-  return oneBrand(carriers, rivals.indexOf(carriers[0]), name);
+  return holdsInARow(words, name) && rivalsAlone(name, leaders, rivals);
 }
 
 type LeaderWay = (
