@@ -31,10 +31,10 @@ describe("the write tools", () => {
     ]);
   });
 
-  it("says a snooze wakes in the first daily run on or after its day", () => {
+  it("says a snooze wakes in the first action run on or after its day", () => {
     const { description } = writeTool("set_action_status");
     expect(description).toContain(
-      "wakes in the first daily run on or after that day",
+      "wakes in the first action run on or after that day, the daily run or one started on demand",
     );
     expect(description).not.toContain("00:00 UTC");
   });
