@@ -119,9 +119,12 @@ function detectForApp(
   );
 }
 
-export function detectKeywordPrune(context: ActionContext): DetectedAction[] {
+export function detectKeywordPrune(
+  context: ActionContext,
+  now: Date,
+): DetectedAction[] {
   const claimed = new Set(
-    detectKeywordAddUncovered(context)
+    detectKeywordAddUncovered(context, now)
       .filter(
         (detection) => !detection.withheld && detection.keywordId !== null,
       )
@@ -133,5 +136,5 @@ export function detectKeywordPrune(context: ActionContext): DetectedAction[] {
 
 export const keywordPruneDetector: ActionDetector = {
   rule: 'keyword.prune',
-  detect: (context) => detectKeywordPrune(context),
+  detect: (context, now) => detectKeywordPrune(context, now),
 };

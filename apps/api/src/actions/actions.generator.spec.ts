@@ -904,6 +904,8 @@ describe('ActionsGenerator', () => {
     it.each([
       ['OPEN', { blockedBy: ['policy-term'] }],
       ['SNOOZED', { heldBy: 'serp.hold_volatile' }],
+      ['OPEN', { blockedBy: ['move-unreleased'] }],
+      ['SNOOZED', { blockedBy: ['move-unreleased'] }],
     ])(
       'tells a %s row why its keyword waits, keeping its state and dropping its explanation',
       async (status, reason) => {

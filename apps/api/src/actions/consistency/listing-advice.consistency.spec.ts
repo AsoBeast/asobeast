@@ -11,6 +11,7 @@ import {
 } from './advice-invariants.fixture';
 import { draftFor } from './apply-advice.fixture';
 import {
+  appliedListing,
   CASE_STORE_APP_ID,
   caseKeywordId,
   contextOf,
@@ -371,6 +372,37 @@ const notablyCase = (keyword: string): ListingCase => ({
 const G10 = notablyCase('to do list');
 const G11 = notablyCase("kid's planner");
 const G12 = notablyCase('free notes');
+const G19 = notablyCase('do not disturb');
+
+const G20: ListingCase = {
+  store: Store.GOOGLE_PLAY,
+  country: 'us',
+  appName: 'Free Fire',
+  title: 'Free Fire',
+  shortDescription: 'Battle royale on mobile with friends.',
+  description: 'Free Fire is a battle royale game.',
+  ownNames: ['Garena', 'com', 'dts', 'freefireth'],
+  keywords: [{ text: 'battle royale' }],
+};
+
+const rankedCase = (position: number): ListingCase => ({
+  ...notablyCase('occasion'),
+  keywords: [{ text: 'occasion', position, daysInBand: 7 }],
+});
+
+const G23 = rankedCase(1);
+
+const G22: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'jp',
+  appName: 'Kakeibo',
+  title: '家計簿アプリ',
+  subtitle: '',
+  keywordField: 'widget',
+  description: 'Kakeibo keeps your money in order.',
+  keywords: [{ text: '家計簿 貯金' }],
+};
+const G19b = notablyCase('will maker');
 
 const G13: ListingCase = {
   store: Store.APP_STORE,
@@ -398,6 +430,20 @@ const pushCase = (
   description: 'Plan your days and keep your notes in one place.',
   keywords,
 });
+
+const G21 = pushCase(
+  'Photo Lab: Collage and Frames',
+  '',
+  'photo editor,retouch',
+  [{ text: 'photo editor', position: 14, daysInBand: 7 }],
+);
+
+const G24: ListingCase = {
+  ...pushCase('Notably: Notes, Tasks, AI', 'Write and plan', 'journal', [
+    { text: 'habit tracker', position: 14, daysInBand: 7 },
+  ]),
+  moved: ['habit tracker'],
+};
 
 const G14 = pushCase(
   'Notably: Notes, Tasks, AI',
@@ -581,7 +627,7 @@ describe('listing advice the next run keeps', () => {
   });
 
   test.each([
-    ['G10', G10, 'to do list', ['list']],
+    ['G10', G10, 'to do list', ['do', 'list']],
     ['G11', G11, "kid's planner", ['kid', 'planner']],
   ])(
     '%s: function words and apostrophe fragments are left out of the advice',
@@ -594,6 +640,114 @@ describe('listing advice the next run keeps', () => {
       ).toEqual([words]);
     },
   );
+
+  test('G19: the content words of do not disturb are all advised', () => {
+    expect(
+      adviceFailures(G19, 'keyword.add_uncovered', 'do not disturb'),
+    ).toEqual([]);
+    expect(placedWords(G19, 'do not disturb')).toEqual([
+      ['keywordField', 'do,not,disturb'],
+    ]);
+
+    const willMaker = detectedFor(G19b, 'keyword.add_uncovered', 'will maker');
+    expect(willMaker).toBeDefined();
+    expect(willMaker?.withheld).toBeFalsy();
+    expect(
+      placedWords(G19b, 'will maker')?.every(([, words]) =>
+        words.split(/[ ,]/).includes('will'),
+      ),
+    ).toBe(true);
+  });
+
+  test('G20: a Google Play title that is the name of the app opens no lint action', () => {
+    const lintActions = (listing: ListingCase) =>
+      detectActions(contextOf(listing, NOW), NOW).filter(
+        (action) => action.rule === 'metadata.fix_lint',
+      );
+
+    expect(lintActions(G20)).toEqual([]);
+    expect(adviceSettles(G20, NOW)).toEqual([]);
+    expect(
+      lintActions({ ...G20, ownNames: undefined }).map(
+        (action) => action.discriminator,
+      ),
+    ).toEqual(['title']);
+  });
+
+  test('G23: a keyword that ranks in the top three is not advised', () => {
+    expect(
+      detectedFor(G23, 'keyword.add_uncovered', 'occasion'),
+    ).toBeUndefined();
+    expect(
+      detectedFor(rankedCase(3), 'keyword.add_uncovered', 'occasion'),
+    ).toBeUndefined();
+    const fourth = detectedFor(
+      rankedCase(4),
+      'keyword.add_uncovered',
+      'occasion',
+    );
+    expect(fourth).toBeDefined();
+    expect(fourth?.withheld).toBeFalsy();
+    expect(
+      adviceFailures(rankedCase(4), 'keyword.add_uncovered', 'occasion'),
+    ).toEqual([]);
+  });
+
+  test('G21: a push strengthens a keyword with the word the other strong field lacks', () => {
+    expect(
+      adviceFailures(G21, 'keyword.push_to_top10', 'photo editor'),
+    ).toEqual([]);
+    expect(
+      evidenceOf(detectedFor(G21, 'keyword.push_to_top10', 'photo editor'))
+        .placements?.[0],
+    ).toMatchObject({
+      field: 'subtitle',
+      words: 'editor',
+      room: true,
+      removes: { field: 'keywordField', words: 'editor' },
+    });
+    expect(
+      detectedFor(
+        appliedListing(G21, { subtitle: 'editor' }),
+        'keyword.push_to_top10',
+        'photo editor',
+      ),
+    ).toBeUndefined();
+    expect(
+      detectedFor(
+        appliedListing(G21, {
+          subtitle: 'editor',
+          keywordField: 'photo,retouch',
+        }),
+        'keyword.push_to_top10',
+        'photo editor',
+      ),
+    ).toBeUndefined();
+  });
+
+  test('G24: a keyword whose push move is unreleased is held, not advised back', () => {
+    const held = detectedFor(G24, 'keyword.add_uncovered', 'habit tracker');
+    expect(held?.withheld).toBe(true);
+    expect(evidenceOf(held).blockedBy).toEqual(['move-unreleased']);
+    expect(evidenceOf(held).placements).toBeUndefined();
+    expect(
+      everyKeywordActionPlaced(detectActions(contextOf(G24, NOW), NOW)),
+    ).toEqual([]);
+    const live = detectedFor(
+      { ...G24, moved: undefined },
+      'keyword.add_uncovered',
+      'habit tracker',
+    );
+    expect(live?.withheld).toBeFalsy();
+    expect(evidenceOf(live).placements?.length).toBeGreaterThan(0);
+  });
+
+  test('G22: a spaceless word the title holds is not advised again', () => {
+    expect(adviceFailures(G22, 'keyword.add_uncovered', '家計簿 貯金')).toEqual(
+      [],
+    );
+    expect(placedWords(G22, '家計簿 貯金')).toEqual([['subtitle', '貯金']]);
+  });
 
   test('G12: free is never advised', () => {
     expect(adviceFailures(G12, 'keyword.add_uncovered', 'free notes')).toEqual(

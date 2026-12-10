@@ -35,7 +35,7 @@ describe('withoutWords', () => {
     expect(withoutWords("kid's planner,journal", ['kid', 'planner'])).toBe(
       'journal',
     );
-    expect(withoutWords('to do list,journal', ['list'])).toBe('journal');
+    expect(withoutWords('to do list,journal', ['list'])).toBe('do,journal');
     expect(withoutWords('guess the country', ['guess'])).toBe('country');
   });
 

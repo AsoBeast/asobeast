@@ -58,6 +58,7 @@ export const inputs = (
   localization: null,
   active: [],
   competitorNames: [],
+  ownNames: [],
   sources: sourcesOf(view),
   view,
   ...overrides,

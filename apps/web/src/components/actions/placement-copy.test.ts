@@ -82,9 +82,21 @@ describe("placementStep", () => {
   it("never names a word the App Store matches anyway as already listed", () => {
     expect(
       placementStep("to do list", [
-        placement({ field: "keywordField", words: "list", needs: 5, free: 40 }),
+        placement({
+          field: "keywordField",
+          words: "do,list",
+          needs: 8,
+          free: 40,
+        }),
       ]),
-    ).toBe('Add "list" to the keyword field');
+    ).toBe('Add "do list" to the keyword field');
+    expect(
+      placementStep("do not disturb", [
+        placement({ field: "subtitle", words: "disturb" }),
+      ]),
+    ).toBe(
+      'Add "disturb" to the subtitle ("do" and "not" are already in your listing)',
+    );
     expect(
       placementStep("kid's planner", [
         placement({ field: "keywordField", words: "kid,planner" }),
@@ -116,8 +128,8 @@ describe("addsEveryWord", () => {
   it("needs no word the App Store matches anyway", () => {
     expect(
       addsEveryWord(
-        "photo editor for you",
-        placement({ words: "photo editor" }),
+        "the photo editor for a phone",
+        placement({ words: "photo editor phone" }),
       ),
     ).toBe(true);
     expect(
@@ -157,6 +169,12 @@ describe("roomNote", () => {
 });
 
 describe("blockedStep", () => {
+  it("asks to wait for a move that is not live yet", () => {
+    expect(blockedStep("habit tracker", ["move-unreleased"])).toBe(
+      'Wait for the listing change that moves "habit tracker" out of the keyword field to go live; AsoBeast can advise it again if the change never goes out and the keyword still needs it',
+    );
+  });
+
   it("says a keyword of free words only has nothing to add", () => {
     expect(blockedStep("free apps", ["only-free-words"])).toBe(
       'No field takes "free apps" cleanly (words the App Store ignores); keep tracking it as it is or pause it',

@@ -1,23 +1,23 @@
 import {
-  KeywordCoverageRow,
   MetadataFieldAudit,
   TrackedKeywordItem,
   UnknownStorefrontError,
 } from '@asobeast/shared';
+import type { ActionCoverageRow } from '../metadata/listing-audit-builder';
 import { MissingListingError } from '../apps/missing-listing';
 import { KeywordPlacements } from '../metadata/keyword-placements';
 import type { ActionsMetadataAudit } from '../metadata/metadata.service';
 
 export interface ActionMarketMetadata {
   country: string;
-  coverage: KeywordCoverageRow[];
+  coverage: ActionCoverageRow[];
   fields: MetadataFieldAudit[];
   placements: KeywordPlacements;
 }
 
 export interface ActionListings {
   country: string;
-  coverage: KeywordCoverageRow[];
+  coverage: ActionCoverageRow[];
   metadataFields: MetadataFieldAudit[];
   placements: KeywordPlacements;
   marketMetadata: ActionMarketMetadata[];

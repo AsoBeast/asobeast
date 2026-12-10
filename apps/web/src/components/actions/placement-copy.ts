@@ -25,6 +25,7 @@ export const FIELD_NAME: Record<MetadataField, string> = {
 
 const LISTING_CHECK = "a listing check";
 const PLANNED_WORDS = "repeats-planned-words";
+const MOVE_UNRELEASED = "move-unreleased";
 
 const BLOCK_REASON: Record<string, string> = {
   "policy-term": "a store policy term",
@@ -95,6 +96,9 @@ export function blockedStep(
   keyword: string,
   reasons: readonly PlacementBlock[],
 ): string {
+  if (reasons.includes(MOVE_UNRELEASED)) {
+    return `Wait for the listing change that moves ${quoted(keyword)} out of the keyword field to go live; AsoBeast can advise it again if the change never goes out and the keyword still needs it`;
+  }
   if (
     reasons.length > 0 &&
     reasons.every((reason) => reason === PLANNED_WORDS)

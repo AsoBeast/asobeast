@@ -7,6 +7,7 @@ import {
   KeywordPlacement,
   keywordPlacements,
   marketPlacements,
+  placementPurpose,
   PlacementPurpose,
 } from './keyword-placements';
 
@@ -221,12 +222,15 @@ describe('keywordPlacements', () => {
       );
 
     it.each([
-      ['to do list', 'list'],
+      ['to do list', 'do,list'],
       ['guess the country', 'guess,country'],
       ["kid's planner", 'kid,planner'],
       ['kid s planner', 'kid,planner'],
+      ['do not disturb', 'do,not,disturb'],
+      ['all in one', 'all,one'],
+      ['off road games', 'off,road,games'],
     ])(
-      'adds to the keyword field only the content words of "%s"',
+      'adds to the keyword field the content words of "%s"',
       (keyword, words) => {
         expect(inField(placed(keyword), 'keywordField')).toMatchObject({
           words,
@@ -249,7 +253,16 @@ describe('keywordPlacements', () => {
       );
     });
 
-    it.each(['free apps', 'free', 'app'])(
+    it('advises the will of will maker', () => {
+      expect(inField(placed('will maker'), 'subtitle').words).toBe(
+        'will maker',
+      );
+      expect(inField(placed('will maker'), 'keywordField').words).toBe(
+        'will,maker',
+      );
+    });
+
+    it.each(['free apps', 'free', 'app', 'the', 'to the', 'a an the'])(
       'blocks "%s", a keyword made only of free words',
       (keyword) => {
         expect(placed(keyword).map((placement) => placement.blockedBy)).toEqual(
@@ -257,6 +270,49 @@ describe('keywordPlacements', () => {
         );
       },
     );
+  });
+
+  describe('App Store: a spaceless word the listing holds', () => {
+    it('adds only the word the title does not hold', () => {
+      const placements = placementsOf(
+        Store.APP_STORE,
+        texts({ title: '家計簿アプリ' }),
+        tracked('家計簿 貯金'),
+      );
+      expect(placements.map((placement) => placement.words)).toEqual([
+        '貯金',
+        '貯金',
+        '貯金',
+      ]);
+    });
+
+    it('reads a Korean particle form as the word', () => {
+      const placements = placementsOf(
+        Store.APP_STORE,
+        texts({ title: '계좌이체를 확인' }),
+        tracked('계좌이체 한도'),
+      );
+      expect(inField(placements, 'subtitle').words).toBe('한도');
+    });
+
+    it('strengthens with only the word the title does not hold', () => {
+      const placements = placementsOf(
+        Store.APP_STORE,
+        texts({ title: '家計簿アプリ' }),
+        tracked('家計簿 貯金'),
+        { keywordField: ['家計簿 貯金'], purpose: 'strengthen' },
+      );
+      expect(inField(placements, 'subtitle').words).toBe('貯金');
+    });
+
+    it('never reads a spaced word inside a longer one', () => {
+      const placements = placementsOf(
+        Store.APP_STORE,
+        texts({ title: 'Photolab' }),
+        tracked('lab tools'),
+      );
+      expect(inField(placements, 'subtitle').words).toBe('lab tools');
+    });
   });
 
   it('App Store: the own brand blocks the keyword field', () => {
@@ -501,7 +557,7 @@ describe('keywordPlacements to strengthen a weak keyword', () => {
     ]);
   });
 
-  it('strengthen: the drafted field must cover the keyword', () => {
+  it('strengthen: a word the other strong field holds covers the keyword', () => {
     const placements = placementsOf(
       Store.APP_STORE,
       texts({ title: 'Photo Lab' }),
@@ -509,9 +565,69 @@ describe('keywordPlacements to strengthen a weak keyword', () => {
       { keywordField: ['photo editor'], purpose: 'strengthen' },
     );
 
-    const subtitle = inField(placements, 'subtitle');
-    expect(subtitle.words).toBe('editor');
-    expect(subtitle.blockedBy).toContain('not-covered');
+    expect(inField(placements, 'subtitle')).toMatchObject({
+      words: 'editor',
+      blockedBy: [],
+      room: true,
+      removes: { field: 'keywordField', words: 'editor' },
+    });
+    expect(inField(placements, 'title')).toMatchObject({
+      words: 'editor',
+      blockedBy: [],
+    });
+  });
+
+  it('strengthen: Google Play never reads split words as strong', () => {
+    const keyword = tracked('photo editor');
+    const audit = inputs(
+      Store.GOOGLE_PLAY,
+      texts({ title: 'Photo Lab Editor', summary: 'Home screen tools' }),
+      { active: [keyword] },
+    );
+    const built = buildListingAudit(audit);
+
+    expect(built.strongSplit.size).toBe(0);
+    expect([...marketPlacements(audit, built).keys()]).toEqual([
+      keyword.keywordId,
+    ]);
+  });
+
+  it('placementPurpose: nothing to strengthen once the strong fields hold every word', () => {
+    const row = {
+      keywordId: 'k',
+      text: 'photo editor',
+      bucket: null,
+      uncovered: false,
+      fields: [{ field: 'keywordField' as const, covered: true }],
+    };
+
+    expect(placementPurpose(row, Store.APP_STORE)).toBe('strengthen');
+    expect(
+      placementPurpose({ ...row, strongSplit: true }, Store.APP_STORE),
+    ).toBeNull();
+  });
+
+  it('marketPlacements: leaves out a keyword the title and subtitle hold', () => {
+    const keyword = tracked('photo editor');
+    const placedFor = (subtitle: string) => {
+      const view = texts({ title: 'Photo Lab', subtitle });
+      const audit = inputs(Store.APP_STORE, view, {
+        active: [keyword],
+        sources: sourcesOf(
+          view,
+          [{ localization: 'en-US', phrases: ['photo editor'] }],
+          ['en-US'],
+        ),
+      });
+      return marketPlacements(audit, buildListingAudit(audit));
+    };
+
+    expect([...placedFor('Editor tools').keys()]).toEqual([]);
+    const placed = placedFor('Tools');
+    expect([...placed.keys()]).toEqual([keyword.keywordId]);
+    expect(
+      placed.get(keyword.keywordId)?.map((placement) => placement.field),
+    ).toEqual(['title', 'subtitle']);
   });
 
   it('strengthen: a whole phrase in a strong field is clean', () => {

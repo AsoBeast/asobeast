@@ -22,6 +22,7 @@ export interface LintContext {
   brandTokens?: string[];
   competitorNames?: string[];
   trackedKeywords?: string[];
+  ownNames?: string[];
 }
 
 const UNDER_UTILIZED_RATIO = 0.7;
@@ -103,8 +104,12 @@ const shortKeywords = (field: string): LintIssue[] =>
       offendingText: part,
     }));
 
-const policyTerms = (text: string, field: PolicyField): LintIssue[] =>
-  policyClaims(text, field).map(({ term, claim }) => ({
+const policyTerms = (
+  text: string,
+  field: PolicyField,
+  ownNames: readonly string[] = [],
+): LintIssue[] =>
+  policyClaims(text, field, ownNames).map(({ term, claim }) => ({
     rule: 'policy-term',
     severity: claim ? 'error' : 'warn',
     message: claim
@@ -194,13 +199,14 @@ export function lintTitle(
   title: string,
   limit = 30,
   store: Store = 'APP_STORE',
+  context: LintContext = {},
 ): LintIssue[] {
   const issues: LintIssue[] = [
     ...overLimit(title, limit),
     ...underUtilized(title, limit),
     ...keywordStuffing(title),
     ...(store === 'GOOGLE_PLAY'
-      ? [...policyTerms(title, 'title'), ...emoji(title)]
+      ? [...policyTerms(title, 'title', context.ownNames), ...emoji(title)]
       : []),
   ];
   const special = title.match(SPECIAL_CHARS);

@@ -3,13 +3,14 @@ import {
   contentWordsOf,
   freeWordsOf,
   GENERIC_WORDS,
+  isContainedInPresent,
   isFormOfPresent,
   wordsToAdd,
 } from './free-words';
 
 describe('freeWordsOf', () => {
   it.each([
-    ['to do list', ['to', 'do']],
+    ['to do list', ['to']],
     ['guess the country', ['the']],
     ["kid's planner", ['s']],
     ['kid’s planner', ['s']],
@@ -17,10 +18,19 @@ describe('freeWordsOf', () => {
     ['loan app', ['app']],
     ['free notes', ['free']],
     ['kid s planner', ['s']],
-    ['you re welcome', ['you', 're']],
-    ['we ll meet', ['we', 'll']],
-    ['they ve won', ['they', 've']],
+    ['you re welcome', ['re']],
+    ['we ll meet', ['ll']],
+    ['they ve won', ['ve']],
     ['don t stop', ['t']],
+    ['can t stop', ['t']],
+    ['won t stop', ['t']],
+    ['galaxy s pen', ['s']],
+    ['all in one', ['in']],
+    ['the best of the west', ['of', 'the']],
+    ['salt and pepper', ['and']],
+    ['fish with chips from home', ['from', 'with']],
+    ['on the go', ['the']],
+    ['by the sea', ['the']],
   ])('answers the free words of "%s"', (keyword, free) => {
     expect([...freeWordsOf(keyword)].sort()).toEqual([...free].sort());
   });
@@ -34,6 +44,21 @@ describe('freeWordsOf', () => {
     'get fit',
     's pen notes',
     'model t',
+    'do not disturb',
+    'will maker',
+    'over 50 dating',
+    'off road games',
+    'design t shirt',
+    'or',
+    'rock or paper',
+    'at home',
+    'no limit',
+    'can opener',
+    'on dakika',
+    'at yarışı',
+    'or massif',
+    'on y va',
+    'no hay',
   ])('keeps every word of "%s"', (keyword) => {
     expect(freeWordsOf(keyword).size).toBe(0);
   });
@@ -45,17 +70,33 @@ describe('freeWordsOf', () => {
 
 describe('contentWordsOf', () => {
   it.each([
-    ["you're welcome", ['welcome']],
-    ['we’ll meet', ['meet']],
-    ["they've won", ['won']],
+    ["you're welcome", ['you', 'welcome']],
+    ['we’ll meet', ['we', 'meet']],
+    ["they've won", ['they', 'won']],
   ])('leaves out the contraction ending of "%s"', (keyword, content) => {
     expect(contentWordsOf(keyword)).toEqual(content);
   });
 
   it('leaves out every free word and repeats', () => {
     expect(contentWordsOf('free apps')).toEqual([]);
-    expect(contentWordsOf('to do list')).toEqual(['list']);
+    expect(contentWordsOf('to do list')).toEqual(['do', 'list']);
     expect(contentWordsOf('list of list')).toEqual(['list']);
+  });
+
+  it('judges a contraction ending by each place it stands', () => {
+    expect(contentWordsOf('t shirt can t')).toEqual(['t', 'shirt', 'can']);
+    expect(contentWordsOf("t shirt can't")).toEqual(['t', 'shirt', 'can']);
+    expect(contentWordsOf("s kid's")).toEqual(['s', 'kid']);
+    expect(contentWordsOf('we d love we’d')).toEqual(['we', 'd', 'love']);
+    expect(contentWordsOf("WE'LL meet")).toEqual(['we', 'meet']);
+    expect(contentWordsOf('kidʼs games')).toEqual(['kidʼs', 'games']);
+    expect(contentWordsOf('donʼt starve')).toEqual(['donʼt', 'starve']);
+  });
+
+  it('keeps the content words a function word list used to drop', () => {
+    expect(contentWordsOf('do not disturb')).toEqual(['do', 'not', 'disturb']);
+    expect(contentWordsOf('all in one')).toEqual(['all', 'one']);
+    expect(contentWordsOf('off road games')).toEqual(['off', 'road', 'games']);
   });
 });
 
@@ -69,6 +110,23 @@ describe('isFormOfPresent', () => {
   it('never reads a word that only ends in s as a plural', () => {
     expect(isFormOfPresent('news', new Set(['new']))).toBe(false);
   });
+
+  it('reads a spaceless word inside a listing word', () => {
+    expect(isFormOfPresent('家計簿', new Set(['家計簿アプリ']))).toBe(true);
+  });
+});
+
+describe('isContainedInPresent', () => {
+  it.each([
+    ['家計簿', '家計簿アプリ', true],
+    ['貯金', '家計簿アプリ', false],
+    ['อาหาร', 'สูตรอาหารไทย', true],
+    ['계좌이체', '계좌이체를', true],
+    ['계좌', '계좌이체를', false],
+    ['lab', 'photolab', false],
+  ])('reads "%s" inside "%s" as %s', (word, token, contained) => {
+    expect(isContainedInPresent(word, new Set([token]))).toBe(contained);
+  });
 });
 
 describe('wordsToAdd', () => {
@@ -79,6 +137,12 @@ describe('wordsToAdd', () => {
     ['guess the country', [], ['guess', 'country']],
     ["kid's planner", [], ['kid', 'planner']],
     ['habit tracker', ['habit'], ['tracker']],
+    ['to do list', [], ['do', 'list']],
+    ['do not disturb', ['disturb'], ['do', 'not']],
+    ['over 50 dating', ['dating'], ['over', '50']],
+    ['家計簿 貯金', ['家計簿アプリ'], ['貯金']],
+    ['家計簿 貯金', ['家計簿アプリ', '貯金'], []],
+    ['계좌이체 한도', ['계좌이체를'], ['한도']],
   ])('adds to "%s" only what the listing lacks', (keyword, present, added) => {
     expect(wordsToAdd(keyword, new Set(present))).toEqual(added);
   });

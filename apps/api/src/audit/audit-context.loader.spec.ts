@@ -99,6 +99,7 @@ const buildLoader = (options: LoaderOptions = {}) => {
         store: options.store ?? 'APP_STORE',
         country: 'us',
         name: 'Habit Tracker',
+        storeAppId: 'com.dts.freefireth',
       }),
       findMany: jest.fn().mockResolvedValue([
         {
@@ -610,5 +611,33 @@ describe('AuditContextLoader screenshot captions', () => {
 
     expect(forApp).not.toHaveBeenCalled();
     expect(context.screenshotCaptions).toBeNull();
+  });
+
+  it('reads the names of a Google Play app from the snapshot it already loads', async () => {
+    const findFirst = jest.fn().mockResolvedValue({
+      capturedAt: D0,
+      title: 'Free Fire',
+      summary: null,
+      description: 'Battle royale.',
+      ratingAvg: 4.6,
+      ratingCount: 5000,
+      storeUpdatedAt: D0,
+      raw: { developer: 'Garena' },
+    });
+    const { loader } = buildLoader({
+      store: 'GOOGLE_PLAY',
+      snapshotFindFirst: findFirst,
+    });
+    const context = await loader.load('app-1');
+
+    expect(context.ownNames).toEqual(['Garena', 'com', 'dts', 'freefireth']);
+    expect(findFirst).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads no names for an App Store app', async () => {
+    const { loader } = buildLoader({});
+    const context = await loader.load('app-1');
+
+    expect(context.ownNames).toEqual([]);
   });
 });

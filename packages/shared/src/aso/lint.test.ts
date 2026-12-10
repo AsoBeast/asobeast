@@ -210,6 +210,30 @@ describe('store policy terms', () => {
     },
   );
 
+  it('reads no policy term in a Google Play title that is the name of the app', () => {
+    expect(
+      rules(
+        lintTitle('Free Fire', 30, 'GOOGLE_PLAY', {
+          ownNames: ['Garena', 'com', 'dts', 'freefireth'],
+        }),
+      ),
+    ).not.toContain('policy-term');
+    expect(
+      lintTitle('Free Fire', 30, 'GOOGLE_PLAY').filter(
+        (issue) => issue.rule === 'policy-term',
+      ),
+    ).toEqual([
+      expect.objectContaining({ severity: 'error', offendingText: 'free' }),
+    ]);
+    expect(
+      rules(
+        lintTitle('Best Habit Tracker', 30, 'GOOGLE_PLAY', {
+          ownNames: ['com', 'habit'],
+        }),
+      ),
+    ).toContain('policy-term');
+  });
+
   it('flags emoji in a Google Play title', () => {
     expect(rules(lintTitle('Habit Tracker 🎯', 30, 'GOOGLE_PLAY'))).toContain(
       'emoji',
