@@ -148,6 +148,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "Each app is now saved on its own, so one app that cannot be saved no longer holds back the others, and the alert for a new action goes out before the run records its time, so a failure there cannot swallow it. Actions about listing text wait while the store no longer lists the app, as the other actions already did, and actions that compare rankings between days wait while the store changes how it searches, instead of reading that shift as your doing. An explanation is dropped when its action starts or stops waiting, and text written by other developers can no longer steer it.",
       },
       {
+        kind: "fixed",
+        title: "Listing advice that fits when markets share a listing",
+        text: "When several App Store markets read the same listing, the Action Center now plans their keyword advice together, so two actions no longer ask for the same free characters. On Google Play it offers the long description when the short one is already spoken for.",
+      },
+      {
         kind: "improved",
         title: "Times in your own time zone",
         text: "Times across the app, such as when the next run starts, when a store last synced and when an alert happened, now read in your own time zone with the difference from UTC beside them, and dates follow your time zone too: when your trial ends or your plan renews, when a token expires, when a review was written and when an app was last updated. Hover any time to see it in UTC. The alerts page groups alerts by your own day. Chart days, check days and change days stay in UTC, as the daily run counts them, and say so where they sit beside a local time.",
