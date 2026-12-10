@@ -25,7 +25,7 @@ import type {
 import { keywordActionFingerprint } from '../action-fingerprint';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
-import { MarketPlan, openPlan } from '../placement-plan';
+import { MarketPlan } from '../placement-plan';
 import {
   AccentGroups,
   accentSiblings,
@@ -41,6 +41,7 @@ import {
   PlacementAdvice,
   planDetections,
 } from './placement-advice';
+import { groupStartOf, planGrouping } from './plan-groups';
 import { withinWindow } from './window';
 
 export const UNCOVERED_MIN_RELEVANCE = OPPORTUNITY_MIN_RELEVANCE;
@@ -219,39 +220,33 @@ function detectInMarket(
   return detections;
 }
 
-export const marketKey = (appId: string, country: string): string =>
-  `${appId}:${country}`;
+export const planKey = (appId: string, group: string): string =>
+  `${appId}:${group}`;
 
-interface PlannedMarket {
-  key: string;
+interface PlannedApp {
+  appId: string;
   detections: DetectedAction[];
-  left: MarketPlan;
+  left: ReadonlyMap<string, MarketPlan>;
 }
 
 const NO_HOLDS: HeldKeywords = new Map();
 
-const plannedMarkets = (
+const plannedApps = (
   context: ActionContext,
   holds: HeldKeywords,
   now: Date,
-): PlannedMarket[] =>
-  context.apps.flatMap((app) => {
+): PlannedApp[] =>
+  context.apps.map((app) => {
     const siblings = accentSiblings(app.trackedKeywords);
-    return appListings(app).map((market) => {
-      const start = openPlan(market.fields);
-      const plan = planDetections(
-        detectInMarket(app, market, siblings, now).map((detection) =>
-          withHold(detection, holds),
-        ),
-        () => start,
-        app.declinedKeywordFingerprints,
-      );
-      return {
-        key: marketKey(app.id, market.country),
-        detections: plan.detections,
-        left: plan.left.get(market.country) ?? start,
-      };
-    });
+    const plan = planDetections(
+      appListings(app)
+        .flatMap((market) => detectInMarket(app, market, siblings, now))
+        .map((detection) => withHold(detection, holds)),
+      (group) => groupStartOf(app, group),
+      app.declinedKeywordFingerprints,
+      planGrouping(app),
+    );
+    return { appId: app.id, ...plan };
   });
 
 export function detectKeywordAddUncovered(
@@ -259,9 +254,7 @@ export function detectKeywordAddUncovered(
   now: Date,
   holds: HeldKeywords = NO_HOLDS,
 ): DetectedAction[] {
-  return plannedMarkets(context, holds, now).flatMap(
-    (market) => market.detections,
-  );
+  return plannedApps(context, holds, now).flatMap((app) => app.detections);
 }
 
 export function plannedUncovered(
@@ -270,10 +263,12 @@ export function plannedUncovered(
   holds: HeldKeywords,
 ): ReadonlyMap<string, MarketPlan> {
   return new Map(
-    plannedMarkets(context, holds, now).map((market) => [
-      market.key,
-      market.left,
-    ]),
+    plannedApps(context, holds, now).flatMap((app) =>
+      [...app.left].map(([group, left]): [string, MarketPlan] => [
+        planKey(app.appId, group),
+        left,
+      ]),
+    ),
   );
 }
 

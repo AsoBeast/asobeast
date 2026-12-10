@@ -12,6 +12,7 @@ import {
 export interface PlannedKeyword {
   keywordId: string;
   impact: number;
+  marketOrder?: string;
   placements: readonly ActionPlacement[];
 }
 
@@ -52,7 +53,9 @@ export const openPlan = (
 });
 
 const byImpact = (left: PlannedKeyword, right: PlannedKeyword): number =>
-  right.impact - left.impact || left.keywordId.localeCompare(right.keywordId);
+  right.impact - left.impact ||
+  (left.marketOrder ?? '').localeCompare(right.marketOrder ?? '') ||
+  left.keywordId.localeCompare(right.keywordId);
 
 export const roomFirst = <T extends { room: boolean }>(
   placements: readonly T[],

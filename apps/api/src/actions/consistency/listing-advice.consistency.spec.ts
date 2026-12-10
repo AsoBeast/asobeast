@@ -429,6 +429,19 @@ const G26: ListingCase = {
   ],
 };
 
+const C5: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'de',
+  appName: 'Lumio',
+  title: 'Lumio Foto Editor und Kamera',
+  subtitle: 'Bilder schneiden und teilen',
+  keywordField:
+    'kamera,foto,bild,filter,effekt,collage,rahmen,sticker,text,schrift,farbe,licht,kontrast,glanz',
+  description: 'Lumio bearbeitet deine Fotos.',
+  keywords: [{ text: 'zoom' }],
+  market: { country: 'at', keywords: [{ text: 'blur' }] },
+};
+
 const G13: ListingCase = {
   store: Store.APP_STORE,
   country: 'us',
@@ -519,6 +532,14 @@ describe('listing advice the next run keeps', () => {
       expect(adviceSettles(listing, NOW)).toEqual([]);
     },
   );
+
+  it('C5: two markets reading one localization spend its keyword field once', () => {
+    const { listing } = applyAll(C5, detectActions(contextOf(C5, NOW), NOW));
+
+    expect((listing.keywordField ?? '').length).toBeLessThanOrEqual(100);
+    expect(allAtOnceHolds(C5, NOW)).toEqual([]);
+    expect(adviceSettles(C5, NOW)).toEqual([]);
+  });
 
   it('K2: a competitor brand keyword is never advised for the own listing', () => {
     expect(detectedFor(K2, 'keyword.add_uncovered', 'nordvpn')).toBeUndefined();

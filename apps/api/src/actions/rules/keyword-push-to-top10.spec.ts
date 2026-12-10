@@ -595,6 +595,46 @@ describe('where it moves the keyword', () => {
     ]);
   });
 
+  it("starts a market's push from the plan its localization's add advice left", () => {
+    const subtitle = (words: string) => [
+      placement('subtitle', { words, after: words, needs: 15, free: 20 }),
+    ];
+    const [detection] = live([
+      app({
+        trackedKeywords: [
+          keyword({ keywordId: 'kw_at', country: 'at' }),
+          keyword({
+            keywordId: 'kw_de',
+            country: 'de',
+            text: 'focus timer',
+            latestPosition: null,
+            volume: 80,
+            relevance: 90,
+            opportunity: 90,
+          }),
+        ],
+        coverage: [],
+        rankingDaysByKeyword: new Map([['kw_at', lastWeek(IN_BAND)]]),
+        volatilityByKeyword: new Map([['kw_at', 12]]),
+        marketMetadata: [
+          marketEntry('at', {
+            coverage: [coverage('kw_at', ['keywordField'])],
+            placements: placementsFor('kw_at', subtitle('habit tracker')),
+          }),
+          marketEntry('de', {
+            coverage: [coverage('kw_de', [])],
+            placements: placementsFor('kw_de', subtitle('focus timer')),
+          }),
+        ],
+      }),
+    ]);
+
+    expect(detection.country).toBe('at');
+    expect(evidenceOf(detection).placements).toEqual([
+      expect.objectContaining({ field: 'subtitle', free: 5, room: false }),
+    ]);
+  });
+
   it('leaves a dismissed uncovered keyword no room or words to hold', () => {
     const subtitleOnly = [placement('subtitle', { needs: 15, free: 20 })];
     const uncovered = keyword({
