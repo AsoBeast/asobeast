@@ -8,7 +8,7 @@ import {
 } from '@asobeast/shared';
 import { ActionEventInput } from './action-events';
 import { firedLifecycle, missedOnEarlierDay } from './action-damping';
-import { EventFacts } from './action-event-facts';
+import type { EventFacts } from './action-event-facts';
 import { ExistingAction, nextLifecycle } from './action-lifecycle';
 import { DetectedAction } from './action-rule';
 import { priorityOf } from './actions.mapper';
@@ -32,6 +32,7 @@ export type ExistingRow = ExistingAction & {
   missedSince: Date | null;
   keywordId: string | null;
   waitKey: string | null;
+  lintProblem: string | null;
   facts: EventFacts;
 };
 

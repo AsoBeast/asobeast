@@ -1,4 +1,5 @@
-import type { ActionRule } from '@asobeast/shared';
+import type { ActionRule, ActionStatus } from '@asobeast/shared';
+import { WAITING_STATUSES } from './action-writes';
 
 export interface EventFacts {
   competitorAppId: string | null;
@@ -37,3 +38,19 @@ export function eventFactsOf(evidence: unknown): EventFacts {
     version: nonEmptyString(evidence.version),
   };
 }
+
+export interface StoredStatus {
+  id: string;
+  rule: string;
+  status: string;
+}
+
+const waits = (row: StoredStatus): boolean =>
+  WAITING_STATUSES.has(row.status as ActionStatus);
+
+export const keepsEventFacts = (row: StoredStatus): boolean =>
+  (row.status === 'DONE' || waits(row)) &&
+  (EVENT_FACT_RULES as readonly string[]).includes(row.rule);
+
+export const readsStoredEvidence = (row: StoredStatus): boolean =>
+  waits(row) || keepsEventFacts(row);

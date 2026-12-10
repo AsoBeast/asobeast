@@ -69,6 +69,27 @@ function detectField(
   };
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const textOf = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
+
+const issueKey = (issue: unknown): string =>
+  isRecord(issue) ? `${textOf(issue.rule)}~${textOf(issue.offendingText)}` : '';
+
+export function lintProblemOf(evidence: unknown): string | null {
+  if (
+    !isRecord(evidence) ||
+    evidence.rule !== 'metadata.fix_lint' ||
+    typeof evidence.field !== 'string' ||
+    !Array.isArray(evidence.issues)
+  ) {
+    return null;
+  }
+  return [evidence.field, ...evidence.issues.map(issueKey)].join('~');
+}
+
 function problemKey(audit: MetadataFieldAudit): string {
   const issues = actionIssues(audit).map(
     (issue) => `${issue.rule}~${issue.offendingText ?? ''}`,

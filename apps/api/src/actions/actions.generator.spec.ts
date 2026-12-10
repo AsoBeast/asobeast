@@ -1183,6 +1183,54 @@ describe('ActionsGenerator', () => {
       expect(prisma.updated).toEqual([]);
     });
 
+    describe('a lint problem that moved to a listed market', () => {
+      const lintEvidence = (offendingText: string) => ({
+        rule: 'metadata.fix_lint',
+        field: 'subtitle',
+        chars: 40,
+        limit: 30,
+        issues: [
+          { rule: 'policy-term', message: 'Policy term', offendingText },
+        ],
+      });
+      const lintIn = (country: string, offendingText = 'free') =>
+        detectedAction('metadata.fix_lint', {
+          country,
+          keywordId: null,
+          discriminator: 'subtitle',
+          evidence: lintEvidence(offendingText) as never,
+        });
+      const strandedRow = (offendingText = 'free') =>
+        storedRow('stranded', {
+          rule: 'metadata.fix_lint',
+          country: 'au',
+          missedSince: MISSED_YESTERDAY,
+          evidence: lintEvidence(offendingText),
+        });
+      const run = (row: Row[], detection: DetectedAction) => {
+        useDetectors([
+          { rule: 'metadata.fix_lint', detect: () => [detection] },
+        ]);
+        return generatorFor(
+          lostContext({ unlistedMarkets: new Set(['au']) }),
+          buildPrisma(row),
+        ).generateForWorkspace(budget, NOW);
+      };
+
+      it('resolves the action left in the unlisted market', async () => {
+        const result = await run(strandedRow(), lintIn('gb'));
+
+        expect(result.resolved).toBe(1);
+        expect(result.opened).toBe(1);
+      });
+
+      it('keeps holding it while the listed market shows another problem', async () => {
+        const result = await run(strandedRow(), lintIn('gb', 'best'));
+
+        expect(result.resolved).toBe(0);
+      });
+    });
+
     it('confirms nothing for a done action of a delisted app', async () => {
       useDetectors([
         { rule: 'rank.investigate_unexplained_drop', detect: () => [] },

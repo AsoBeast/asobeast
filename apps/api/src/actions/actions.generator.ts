@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import {
   ActionPriority,
   ActionRule,
-  ActionStatus,
   DailyBudget,
   isActionRule,
 } from '@asobeast/shared';
@@ -19,7 +18,6 @@ import {
   lifecycleWrite,
   missedWrite,
   ScoredDetection,
-  WAITING_STATUSES,
 } from './action-writes';
 import { firedLifecycle } from './action-damping';
 import {
@@ -37,28 +35,16 @@ import {
   scoreDetection,
 } from './detections';
 import {
-  EVENT_FACT_RULES,
   eventFactsOf,
+  keepsEventFacts,
   NO_EVENT_FACTS,
+  readsStoredEvidence,
+  StoredStatus,
 } from './action-event-facts';
-import { cannotConfirm, cannotJudge } from './action-scope';
+import { cannotConfirm } from './action-scope';
+import { reportedLintProblems, waitsUnjudged } from './lint-moves';
+import { lintProblemOf } from './rules/metadata-fix-lint';
 import { waitKeyOf } from './rules/placement-advice';
-
-interface StoredStatus {
-  id: string;
-  rule: string;
-  status: string;
-}
-
-const waits = (row: StoredStatus): boolean =>
-  WAITING_STATUSES.has(row.status as ActionStatus);
-
-const keepsEventFacts = (row: StoredStatus): boolean =>
-  (row.status === 'DONE' || waits(row)) &&
-  (EVENT_FACT_RULES as readonly string[]).includes(row.rule);
-
-const readsStoredEvidence = (row: StoredStatus): boolean =>
-  waits(row) || keepsEventFacts(row);
 
 export interface OpenedAction {
   id: string;
@@ -232,6 +218,7 @@ export class ActionsGenerator {
           missedSince: row.missedSince,
           keywordId: row.keywordId,
           waitKey: waitKeyOf(evidence.get(row.fingerprint)),
+          lintProblem: lintProblemOf(evidence.get(row.fingerprint)),
           facts: keepsEventFacts(row)
             ? eventFactsOf(evidence.get(row.fingerprint))
             : NO_EVENT_FACTS,
@@ -318,9 +305,10 @@ export class ActionsGenerator {
     steps.push(...cappedSteps(live, kept, existing, now));
 
     const loaded = new Set(context.apps.map((app) => app.id));
+    const reported = reportedLintProblems(kept);
     for (const row of existing.values()) {
       if (detected.has(row.fingerprint) || !loaded.has(row.appId)) continue;
-      if (cannotJudge(context, row, now)) continue;
+      if (waitsUnjudged(context, row, now, reported)) continue;
       if (row.status === 'DONE' && cannotConfirm(context, row, now)) continue;
       const rule = row.rule;
       if (!isActionRule(rule) || !evaluated.has(rule)) continue;
