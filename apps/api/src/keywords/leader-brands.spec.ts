@@ -1307,6 +1307,42 @@ describe('a name no leader title writes', () => {
     expect(namedByLeaders(['ألعاب', 'أطفال'], beijing, OWN)).toBe(false);
   });
 
+  it('never counts a developer that shares only a first word', () => {
+    const beijing = [
+      leader('Kids Puzzle', 'Beijing Sunrise Technology'),
+      leader('Learn ABC', 'Beijing Sunrise Technology'),
+      leader('WhatsApp', 'WhatsApp Inc.'),
+      leader('Instagram', 'Instagram, Inc.'),
+      leader('Baby Games', 'Beijing River Software'),
+    ];
+    expect(namedByLeaders(['ألعاب', 'أطفال'], beijing, OWN)).toBe(false);
+    expect(
+      namedByLeaders(
+        ['ألعاب', 'أطفال'],
+        [
+          ...beijing.slice(0, 4),
+          leader('Math Kids', 'Beijing Sunrise Technology'),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('counts a developer whose name opens with the first developer name', () => {
+    expect(
+      namedByLeaders(
+        ['百佳'],
+        [
+          leader('PNS 網購', 'AS Watson & Company, Limited'),
+          leader('MoneyBack', 'AS Watson & Company, Limited'),
+          leader('WhatsApp', 'WhatsApp Inc.'),
+          leader('屈臣氏香港', "Watson's The Chemist"),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
   it('reads no brand when a title writes a word of the keyword', () => {
     expect(
       namedByLeaders(

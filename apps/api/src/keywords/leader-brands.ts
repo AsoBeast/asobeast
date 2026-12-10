@@ -294,7 +294,10 @@ const namesItsPublisher = (leader: SerpLeader): boolean => {
 };
 
 const sameHouse = (first: SerpLeader, leader: SerpLeader): boolean =>
-  groupKey(leader) === groupKey(first) ||
+  startsWith(
+    developerWordsOf(leader.developer),
+    developerWordsOf(first.developer),
+  ) ||
   (publisherWordOf(leader) === publisherWordOf(first) &&
     namesItsPublisher(first) &&
     namesItsPublisher(leader));
@@ -310,12 +313,10 @@ function answeredByOnePublisher(
   }
   const publisher = publisherWordOf(first);
   const titles = leaders.filter(
-    (leader) =>
-      !isOwnLeader(leader, own) && publisherWordOf(leader) === publisher,
+    (leader) => !isOwnLeader(leader, own) && sameHouse(first, leader),
   );
   return (
     publisher !== undefined &&
-    sameHouse(first, second) &&
     titles.includes(first) &&
     titles.includes(second) &&
     titles.length >= UNWRITTEN_NAME_MIN_TITLES &&
