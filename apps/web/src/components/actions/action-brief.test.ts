@@ -59,6 +59,29 @@ describe("actionBrief", () => {
     expect(first).toEqual(["Never ranked in ", { strong: "40" }, " checks"]);
   });
 
+  it("names how deep the checks looked", () => {
+    const evidence = evidenceOf("act-prune");
+    if (evidence.rule !== "keyword.prune") throw new Error(evidence.rule);
+    const unchanged = ["Never ranked in ", { strong: "40" }, " checks"];
+
+    expect(actionBrief({ ...evidence, checkedDepth: 30 })[0]).toEqual([
+      "Never ranked in the top ",
+      { strong: "30" },
+      " results the store listed, over ",
+      { strong: "40" },
+      " checks",
+    ]);
+    expect(actionBrief({ ...evidence, checkedDepth: 200 })[0]).toEqual(
+      unchanged,
+    );
+    expect(actionBrief({ ...evidence, checkedDepth: null })[0]).toEqual(
+      unchanged,
+    );
+    expect(
+      actionBrief({ ...evidence, rankedDays: 3, checkedDepth: 30 })[0],
+    ).toEqual(["Ranked on ", { strong: "3 of 40" }, " checks"]);
+  });
+
   it.each([
     ["America/Los_Angeles", "2026-07-11T03:00:00.000Z", "Jul 10, 2026"],
     ["Pacific/Kiritimati", "2026-07-10T11:00:00.000Z", "Jul 11, 2026"],

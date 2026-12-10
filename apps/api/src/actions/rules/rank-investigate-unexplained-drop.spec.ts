@@ -1,9 +1,12 @@
 import type { ActionChangeEvent, ActionContextApp } from '../action-context';
 import { scoreImpact } from '../action-impact';
+import { actionFingerprint } from '../action-fingerprint';
 import { detectRankInvestigateDrop } from './rank-investigate-drop';
 import {
   detectRankInvestigateUnexplainedDrop,
   rankInvestigateUnexplainedDropDetector,
+  UNEXPLAINED_BASELINE_FROM_DAYS,
+  UNEXPLAINED_MIN_BASELINE_POINTS,
   UNEXPLAINED_WINDOW_DAYS,
 } from './rank-investigate-unexplained-drop';
 import {
@@ -85,8 +88,9 @@ const app = (
   });
 };
 
-const titleChange = (offset: number): ActionChangeEvent => ({
+const titleChange = (offset: number, country = 'us'): ActionChangeEvent => ({
   field: 'title',
+  country,
   capturedAt: new Date(`${day(offset)}T03:00:00.000Z`),
 });
 
@@ -304,8 +308,101 @@ describe('rank.investigate_unexplained_drop', () => {
     expect(detect([app([{ country: 'us', count: 4 }])])).toEqual([]);
   });
 
-  it('stays silent without three baseline points', () => {
-    expect(detect([app([{ country: 'us', days: 10 }])])).toEqual([]);
+  it('stays silent in a thin market with four keywords', () => {
+    expect(detect([app([{ country: 'us', count: 4, days: 5 }])])).toEqual([]);
+  });
+
+  describe('a baseline short of points', () => {
+    const thinDays =
+      UNEXPLAINED_BASELINE_FROM_DAYS + UNEXPLAINED_MIN_BASELINE_POINTS - 1;
+
+    it('holds the action without three baseline points', () => {
+      const detections = detect([app([{ country: 'us', days: thinDays }])]);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0]).toMatchObject({
+        withheld: true,
+        terms: { reach: 0, severity: 0, confidence: 0 },
+        country: 'us',
+        keywordId: null,
+        discriminator: null,
+      });
+      expect(detections[0].evidence).toMatchObject({
+        visibilityBefore: 0,
+        visibilityAfter: 0,
+        trackedKeywords: 5,
+      });
+    });
+
+    it('judges the drop once the baseline holds three points', () => {
+      const [detection] = detect([
+        app([{ country: 'us', days: thinDays + 1 }]),
+      ]);
+
+      expect(detection.withheld).toBeUndefined();
+    });
+
+    it('holds under the fingerprint of the live action', () => {
+      const [held] = detect([app([{ country: 'us', days: thinDays }])]);
+      const [live] = detect([app([{ country: 'us', days: thinDays + 1 }])]);
+
+      expect(actionFingerprint(held)).toBe(actionFingerprint(live));
+    });
+  });
+
+  describe('a change of a market listing', () => {
+    const markets = (changeEvents: ActionChangeEvent[]) =>
+      detect([
+        app(
+          [
+            { country: 'us', recent: 2 },
+            { country: 'de', count: 5 },
+          ],
+          { changeEvents },
+        ),
+      ]);
+
+    it('withholds a market drop that a change of that market explains', () => {
+      const detections = markets([titleChange(10, 'de')]);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0]).toMatchObject({ country: 'de', withheld: true });
+      expect(detections[0].evidence).toMatchObject({
+        country: 'de',
+        lastOwnChangeAt: day(10),
+      });
+    });
+
+    it('keeps firing at home when only a market changed', () => {
+      const [detection] = detect([
+        app([{ country: 'us' }, { country: 'de', recent: 2 }], {
+          changeEvents: [titleChange(10, 'de')],
+        }),
+      ]);
+
+      expect(detection).toMatchObject({
+        country: 'us',
+        evidence: { lastOwnChangeAt: null },
+      });
+      expect(detection.withheld).toBeUndefined();
+    });
+
+    it('reads a market change inside the window only', () => {
+      const [outside] = markets([titleChange(UNEXPLAINED_WINDOW_DAYS, 'de')]);
+      const [inside] = markets([
+        titleChange(UNEXPLAINED_WINDOW_DAYS - 1, 'de'),
+      ]);
+
+      expect(outside.withheld).toBeUndefined();
+      expect(inside.withheld).toBe(true);
+    });
+
+    it('holds the market drop under the fingerprint of the live action', () => {
+      const [held] = markets([titleChange(10, 'de')]);
+      const [live] = markets([]);
+
+      expect(actionFingerprint(held)).toBe(actionFingerprint(live));
+    });
   });
 
   it('fires in another market whatever changed at home', () => {

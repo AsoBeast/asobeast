@@ -4,6 +4,7 @@ import type {
   MetadataField,
   TrackedKeywordItem,
 } from '@asobeast/shared';
+import { RANK_DEPTH } from '@asobeast/shared';
 import type { KeywordPlacement } from '../../metadata/keyword-placements';
 import {
   visibilitySeries,
@@ -316,6 +317,7 @@ export const rankedSeries = (
       keywordId,
       date: new Date(`${day.date}T00:00:00.000Z`),
       position: day.position,
+      depth: day.depth ?? RANK_DEPTH,
     })),
   );
   return {

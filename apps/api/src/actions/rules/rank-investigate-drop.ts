@@ -107,8 +107,13 @@ function deltaOf(comparison: VisibilityComparison | null): number | null {
     : Math.round((comparison.before - comparison.after) * 10) / 10;
 }
 
+interface Market {
+  app: ActionContextApp;
+  country: string;
+}
+
 function dropEvidence(
-  app: ActionContextApp,
+  { app, country }: Market,
   change: ChangeDay,
   comparison: VisibilityComparison | null,
   dropped: ActionDroppedKeyword[],
@@ -122,10 +127,10 @@ function dropEvidence(
     visibilityDelta: deltaOf(comparison),
     windowDays: REGRESSION_WINDOW_DAYS,
     trackedKeywords: app.trackedKeywords.filter(
-      (keyword) => keyword.country === app.country && keyword.active,
+      (keyword) => keyword.country === country && keyword.active,
     ).length,
     droppedKeywords: dropped,
-    meanVolatility: meanVolatility(app, app.country),
+    meanVolatility: meanVolatility(app, country),
   };
 }
 
@@ -155,37 +160,32 @@ function liveDetection(
 }
 
 function detectForChange(
-  app: ActionContextApp,
+  market: Market,
   points: readonly ActionVisibilityPoint[],
   change: ChangeDay,
   rankDropThreshold: number,
 ): DetectedAction | null {
+  const { app, country } = market;
   const before = points.filter((point) => point.date < change.date);
   const after = points.filter((point) => point.date >= change.date);
-  if (
+  const thin =
     before.length < REGRESSION_MIN_OBSERVED_DAYS ||
-    after.length < REGRESSION_MIN_OBSERVED_DAYS
-  ) {
-    return null;
-  }
+    after.length < REGRESSION_MIN_OBSERVED_DAYS;
 
-  const comparison = comparableVisibility(
-    app.keywordsByCountry.get(app.country) ?? [],
-    app.rankingDaysByKeyword,
-    before.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
-    points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
-  );
-  const dropped = droppedKeywords(
-    app,
-    app.country,
-    change.date,
-    rankDropThreshold,
-  );
+  const comparison = thin
+    ? null
+    : comparableVisibility(
+        app.keywordsByCountry.get(country) ?? [],
+        app.rankingDaysByKeyword,
+        before.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
+        points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
+      );
+  const dropped = droppedKeywords(app, country, change.date, rankDropThreshold);
   const delta = deltaOf(comparison);
   const visibilityFell =
     delta !== null && delta >= REGRESSION_MIN_VISIBILITY_DROP;
   const keywordsFell = dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS;
-  const held = comparison === null && !keywordsFell;
+  const held = thin || (comparison === null && !keywordsFell);
   if (!held && !visibilityFell && !keywordsFell) return null;
   if (
     comparison !== null &&
@@ -198,32 +198,46 @@ function detectForChange(
     rule: 'rank.investigate_drop',
     appId: app.id,
     store: app.store,
-    country: app.country,
+    country,
     keywordId: null,
     discriminator: change.date,
-    evidence: dropEvidence(app, change, comparison, dropped),
+    evidence: dropEvidence(market, change, comparison, dropped),
   };
   if (held) return { ...subject, terms: NO_TERMS, withheld: true };
   return liveDetection(subject, Math.min(before.length, after.length));
 }
 
-function detectForApp(
+function detectInCountry(
   app: ActionContextApp,
+  country: string,
   rankDropThreshold: number,
   now: Date,
 ): DetectedAction[] {
   const changeDays = indexedChangeDays(
-    app.changeEvents,
+    app.changeEvents.filter((event) => event.country === country),
     windowStart(now, REGRESSION_WINDOW_DAYS),
   );
   if (changeDays.length === 0) return [];
-  const points = (app.visibilityByCountry.get(app.country) ?? [])
+  const points = (app.visibilityByCountry.get(country) ?? [])
     .slice()
     .sort((left, right) => left.date.localeCompare(right.date));
   return changeDays
-    .map((change) => detectForChange(app, points, change, rankDropThreshold))
+    .map((change) =>
+      detectForChange({ app, country }, points, change, rankDropThreshold),
+    )
     .filter((detection): detection is DetectedAction => detection !== null);
 }
+
+const detectForApp = (
+  app: ActionContextApp,
+  rankDropThreshold: number,
+  now: Date,
+): DetectedAction[] =>
+  [...app.visibilityByCountry.keys()]
+    .sort()
+    .flatMap((country) =>
+      detectInCountry(app, country, rankDropThreshold, now),
+    );
 
 export function detectRankInvestigateDrop(
   context: ActionContext,

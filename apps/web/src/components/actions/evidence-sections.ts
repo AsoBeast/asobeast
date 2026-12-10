@@ -35,7 +35,12 @@ import {
 import type { GradeMetric } from "@/lib/grade";
 import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
 import { momentPart, type MomentPart } from "@/lib/moment-phrase";
-import { ACTION_RULE_LABEL, percent, summarizeEvidence } from "./action-copy";
+import {
+  ACTION_RULE_LABEL,
+  percent,
+  searchedDepth,
+  summarizeEvidence,
+} from "./action-copy";
 import { CHANGE_FIELD_WORD } from "./action-headline";
 
 export interface EvidenceFact {
@@ -181,15 +186,16 @@ function defendSections(evidence: KeywordDefendEvidence): Sections {
 }
 
 function pruneSections(evidence: KeywordPruneEvidence): Sections {
+  const depth = searchedDepth(evidence);
   return {
     facts: [
       fact("Checked days", formatNumber(evidence.checkedDays)),
+      ...(depth === null
+        ? []
+        : [fact("Results the store listed", formatNumber(depth))]),
       fact("Ranked days", formatNumber(evidence.rankedDays)),
-      graded(
-        "Best position",
-        evidence.bestPosition,
-        "position",
-        formatRankPosition,
+      graded("Best position", evidence.bestPosition, "position", (position) =>
+        formatRankPosition(position, depth ?? undefined),
       ),
       graded("Volume", evidence.volume, "popularity"),
       fact("Relevance", optional(evidence.relevance)),

@@ -3,9 +3,13 @@ import {
   TrackedKeywordItem,
   UNSCORED_TRAFFIC,
 } from '@asobeast/shared';
-import type { ActionRankingDay } from '../action-context';
+import type {
+  ActionRankingDay,
+  ActionVisibilityPoint,
+} from '../action-context';
 
 export const COMPARABLE_MIN_KEYWORDS = 3;
+export const STEADY_EDGE_DAYS = 3;
 
 export interface VisibilityComparison {
   before: number;
@@ -14,6 +18,8 @@ export interface VisibilityComparison {
 }
 
 type RankingDays = ReadonlyMap<string, readonly ActionRankingDay[]>;
+
+export type PanelSubject = Pick<TrackedKeywordItem, 'keywordId' | 'traffic'>;
 
 interface PanelKeyword {
   traffic: number | null;
@@ -29,12 +35,33 @@ export function mean(values: number[]): number | null {
   );
 }
 
+const checkedOn = (
+  days: RankingDays,
+  keywordId: string,
+  dates: readonly string[],
+): boolean =>
+  (days.get(keywordId) ?? []).some((day) => dates.includes(day.date));
+
+const edgesOf = (dates: readonly string[]): readonly (readonly string[])[] => [
+  dates.slice(0, STEADY_EDGE_DAYS),
+  dates.slice(-STEADY_EDGE_DAYS),
+];
+
+const trafficSum = (keywords: readonly { traffic: number | null }[]): number =>
+  keywords.reduce(
+    (sum, keyword) => sum + (keyword.traffic ?? UNSCORED_TRAFFIC),
+    0,
+  );
+
 function panelOf(
-  keywords: readonly TrackedKeywordItem[],
+  keywords: readonly PanelSubject[],
   days: RankingDays,
   sides: readonly (readonly string[])[],
 ): PanelKeyword[] {
   return keywords
+    .filter((keyword) =>
+      sides.every((dates) => checkedOn(days, keyword.keywordId, dates)),
+    )
     .map((keyword) => ({
       traffic: keyword.traffic,
       positions: new Map(
@@ -43,10 +70,21 @@ function panelOf(
           day.position,
         ]),
       ),
-    }))
-    .filter((keyword) =>
-      sides.every((dates) => dates.some((date) => keyword.positions.has(date))),
-    );
+    }));
+}
+
+function lastOnOrBefore(
+  sorted: readonly string[],
+  date: string,
+): string | undefined {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (sorted[middle] <= date) low = middle + 1;
+    else high = middle;
+  }
+  return sorted[low - 1];
 }
 
 function averageWeight(
@@ -98,10 +136,8 @@ export function steadyVisibility(
   days: RankingDays,
   dates: readonly string[],
 ): SteadyVisibility | null {
-  const first = dates.at(0);
-  const last = dates.at(-1);
-  if (first === undefined || last === undefined) return null;
-  const panel = panelOf(keywords, days, [[first], [last]]);
+  if (dates.length === 0) return null;
+  const panel = panelOf(keywords, days, edgesOf(dates));
   if (panel.length < COMPARABLE_MIN_KEYWORDS) return null;
   return {
     visibility: sideVisibility(panel, dates),
@@ -109,4 +145,52 @@ export function steadyVisibility(
       panel.some((keyword) => keyword.positions.has(date)),
     ).length,
   };
+}
+
+export function excludedTrafficShare(
+  keywords: readonly TrackedKeywordItem[],
+  days: RankingDays,
+  dates: readonly string[],
+): number {
+  const edges = edgesOf(dates);
+  const [head, tail] = edges;
+  const kept = trafficSum(panelOf(keywords, days, edges));
+  const lost = trafficSum(
+    keywords.filter(
+      (keyword) =>
+        keyword.active &&
+        checkedOn(days, keyword.keywordId, head) &&
+        !checkedOn(days, keyword.keywordId, tail),
+    ),
+  );
+  return kept + lost === 0 ? 0 : lost / (kept + lost);
+}
+
+export function panelVisibilityPoints(
+  keywords: readonly PanelSubject[],
+  days: RankingDays,
+  dates: readonly string[],
+): ActionVisibilityPoint[] {
+  const panel = panelOf(keywords, days, edgesOf(dates)).map((keyword) => ({
+    keyword,
+    checkDates: [...keyword.positions.keys()].sort(),
+  }));
+  return dates.flatMap((date) => {
+    const current = panel.flatMap(({ keyword, checkDates }) => {
+      const lastCheck = lastOnOrBefore(checkDates, date);
+      return lastCheck === undefined
+        ? []
+        : [
+            {
+              traffic: keyword.traffic,
+              positions: new Map([
+                [date, keyword.positions.get(lastCheck) ?? null],
+              ]),
+            },
+          ];
+    });
+    return current.length === 0 || current.length < panel.length
+      ? []
+      : [{ date, visibility: sideVisibility(current, [date]) }];
+  });
 }

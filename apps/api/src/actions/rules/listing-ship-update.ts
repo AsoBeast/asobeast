@@ -1,7 +1,7 @@
 import { ListingShipUpdateEvidence } from '@asobeast/shared';
 import { DAY_MS, startOfUtcDay } from '../../analytics/analytics.support';
 import type { ActionContext, ActionContextApp } from '../action-context';
-import { clampUnit } from '../action-impact';
+import { clampUnit, NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 
 export const STALE_MIN_DAYS = 90;
@@ -25,8 +25,31 @@ function median(values: number[]): number | null {
     : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+const NO_STORE_UPDATE = new Date(0).toISOString();
+
+function heldShipUpdate(app: ActionContextApp): DetectedAction {
+  return {
+    rule: 'listing.ship_update',
+    appId: app.id,
+    store: app.store,
+    country: app.country,
+    keywordId: null,
+    discriminator: null,
+    terms: NO_TERMS,
+    evidence: {
+      rule: 'listing.ship_update',
+      storeUpdatedAt: NO_STORE_UPDATE,
+      daysSinceUpdate: 0,
+      version: app.latestVersion,
+      competitorMedianDays: null,
+      competitorsCompared: 0,
+    },
+    withheld: true,
+  };
+}
+
 function detectForApp(app: ActionContextApp, now: Date): DetectedAction | null {
-  if (app.latestStoreUpdatedAt === null) return null;
+  if (app.latestStoreUpdatedAt === null) return heldShipUpdate(app);
   const daysSinceUpdate = daysBetween(app.latestStoreUpdatedAt, now);
   if (daysSinceUpdate < STALE_MIN_DAYS) return null;
 

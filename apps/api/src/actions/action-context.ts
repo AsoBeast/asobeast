@@ -9,7 +9,6 @@ import {
   AuditCheckStatus,
   ChangeField,
   DailyBudget,
-  isChangeField,
   MetadataFieldAudit,
   Store,
   TrackedKeywordItem,
@@ -33,7 +32,12 @@ import {
   homeKeywordIds,
   loadCompetitorRows,
 } from './action-competitors';
-import { HOME_EVENTS, HOME_LISTING } from '../apps/listing';
+import { HOME_LISTING } from '../apps/listing';
+import {
+  ChangeEventRow,
+  changeEventsOf,
+  loadChangeEventRows,
+} from './action-change-events';
 import {
   type MarketCapture,
   type Release,
@@ -75,6 +79,7 @@ export interface ActionAuditSnapshot {
 export interface ActionRankingDay {
   date: string;
   position: number | null;
+  depth?: number;
 }
 
 export interface ActionVisibilityPoint {
@@ -84,6 +89,7 @@ export interface ActionVisibilityPoint {
 
 export interface ActionChangeEvent {
   field: ChangeField;
+  country: string;
   capturedAt: Date;
 }
 
@@ -174,6 +180,7 @@ interface RankingRow {
   keywordId: string;
   date: Date;
   position: number | null;
+  depth: number;
 }
 
 const dateKey = (date: Date): string => date.toISOString().slice(0, 10);
@@ -347,18 +354,11 @@ export class ActionContextLoader {
           keywordId: true,
           date: true,
           position: true,
+          depth: true,
         },
         orderBy: { date: 'asc' },
       }),
-      this.prisma.changeEvent.findMany({
-        where: {
-          appId: { in: appIds },
-          ...HOME_EVENTS,
-          capturedAt: { gte: from },
-        },
-        select: { appId: true, field: true, capturedAt: true },
-        orderBy: { capturedAt: 'asc' },
-      }),
+      loadChangeEventRows(this.prisma, appIds, from),
       this.prisma.review.findMany({
         where: {
           appId: { in: appIds },
@@ -536,7 +536,7 @@ export class ActionContextLoader {
     metadata: DerivedMetadata,
     rows: {
       rankings: RankingRow[];
-      changes: Array<{ field: string; capturedAt: Date }>;
+      changes: ChangeEventRow[];
       reviews: ActionReview[];
       audit: {
         date: Date;
@@ -590,6 +590,7 @@ export class ActionContextLoader {
         (rankingsByKeyword.get(keyword.keywordId) ?? []).map((row) => ({
           date: dateKey(row.date),
           position: row.position,
+          depth: row.depth,
         })),
       );
       const entries = groupBy(
@@ -642,12 +643,7 @@ export class ActionContextLoader {
       declinedKeywordFingerprints: rows.declined,
       movedKeywordFingerprints: rows.moved,
       audit: toAuditSnapshot(rows.audit),
-      changeEvents: rows.changes
-        .filter((row) => isChangeField(row.field))
-        .map((row) => ({
-          field: row.field as ChangeField,
-          capturedAt: row.capturedAt,
-        })),
+      changeEvents: changeEventsOf(rows.changes, app.country),
       visibilityByCountry,
       rankingDaysByKeyword,
       serpDaysByKeyword,

@@ -1,4 +1,5 @@
 import type { ActionContextApp } from '../action-context';
+import { actionFingerprint } from '../action-fingerprint';
 import { scoreImpact } from '../action-impact';
 import {
   detectListingShipUpdate,
@@ -69,8 +70,24 @@ describe('listing.ship_update', () => {
     });
   });
 
-  it('stays silent without a known store update date', () => {
-    expect(detect([app(null)])).toEqual([]);
+  it('holds the action without a known store update date', () => {
+    const detections = detect([app(null)]);
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      withheld: true,
+      terms: { reach: 0, severity: 0, confidence: 0 },
+      country: 'us',
+    });
+    expect(detections[0].evidence).toMatchObject({
+      daysSinceUpdate: 0,
+      competitorMedianDays: null,
+      competitorsCompared: 0,
+      version: '3.1.0',
+    });
+    expect(actionFingerprint(detections[0])).toBe(
+      actionFingerprint(detect([app(90)])[0]),
+    );
   });
 
   it('takes the median of the known competitor update ages', () => {

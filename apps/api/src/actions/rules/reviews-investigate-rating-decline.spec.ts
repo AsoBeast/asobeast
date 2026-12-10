@@ -103,12 +103,48 @@ describe('reviews.investigate_rating_decline', () => {
     );
   });
 
-  it('stays silent with four recent reviews', () => {
-    expect(detect([app([2, 2, 1, 1])])).toEqual([]);
+  it('holds the decline with four recent reviews', () => {
+    const detections = detect([app([2, 2, 1, 1])]);
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      withheld: true,
+      terms: { reach: 0, severity: 0, confidence: 0 },
+    });
+    expect(detections[0].evidence).toMatchObject({
+      recentReviews: 4,
+      baselineReviews: 6,
+      sampleReviewIds: [],
+      latestVersion: '4.2.0',
+    });
   });
 
-  it('stays silent with four baseline reviews', () => {
-    expect(detect([app(RECENT, [5, 5, 5, 5])])).toEqual([]);
+  it('holds the decline with four baseline reviews', () => {
+    const detections = detect([app(RECENT, [5, 5, 5, 5])]);
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0].withheld).toBe(true);
+    expect(detections[0].evidence).toMatchObject({ baselineReviews: 4 });
+  });
+
+  it('holds the decline of an app with no reviews at all', () => {
+    const detections = detect([contextApp()]);
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0].withheld).toBe(true);
+    expect(detections[0].evidence).toMatchObject({
+      recentReviews: 0,
+      baselineReviews: 0,
+    });
+  });
+
+  it('judges the decline with five reviews on each side', () => {
+    const [live] = detect([app([3, 3, 3, 3, 3], [5, 5, 5, 5, 5])]);
+    const [held] = detect([app([2, 2, 1, 1])]);
+
+    expect(live.withheld).toBeUndefined();
+    expect(live.evidence).toMatchObject({ drop: 2 });
+    expect(actionFingerprint(held)).toBe(actionFingerprint(live));
   });
 
   it('keeps the five most recent negative reviews as samples', () => {

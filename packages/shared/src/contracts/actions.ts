@@ -207,6 +207,7 @@ export interface KeywordPruneEvidence {
   traffic: number | null;
   relevance: number | null;
   dailyRequestsSaved: number;
+  checkedDepth?: number | null;
 }
 
 export interface ActionDroppedKeyword {

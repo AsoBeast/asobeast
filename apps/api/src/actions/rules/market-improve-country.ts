@@ -2,7 +2,11 @@ import { MarketImproveCountryEvidence } from '@asobeast/shared';
 import type { ActionContext, ActionContextApp } from '../action-context';
 import { NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
-import { SteadyVisibility, steadyVisibility } from './comparable-visibility';
+import {
+  excludedTrafficShare,
+  SteadyVisibility,
+  steadyVisibility,
+} from './comparable-visibility';
 import { withinWindow } from './window';
 
 export const MARKET_MIN_KEYWORDS = 5;
@@ -10,6 +14,12 @@ export const MARKET_MIN_OBSERVED_DAYS = 7;
 export const MARKET_WINDOW_DAYS = 14;
 export const MARKET_MIN_GAP = 15;
 export const MARKET_TOTAL_SEVERITY_GAP = 40;
+export const MARKET_MAX_EXCLUDED_TRAFFIC_SHARE = 0.25;
+
+interface MarketSide {
+  steady: SteadyVisibility | null;
+  excludedShare: number;
+}
 
 function activeIn(app: ActionContextApp, country: string): number {
   return (app.keywordsByCountry.get(country) ?? []).filter(
@@ -23,38 +33,46 @@ function rankedIn(app: ActionContextApp, country: string): number {
   ).length;
 }
 
-function sideOf(
-  app: ActionContextApp,
-  country: string,
-  now: Date,
-): SteadyVisibility | null {
-  return steadyVisibility(
-    app.keywordsByCountry.get(country) ?? [],
-    app.rankingDaysByKeyword,
-    withinWindow(
-      app.visibilityByCountry.get(country) ?? [],
-      now,
-      MARKET_WINDOW_DAYS,
-    ).map((point) => point.date),
-  );
+function sideOf(app: ActionContextApp, country: string, now: Date): MarketSide {
+  const keywords = app.keywordsByCountry.get(country) ?? [];
+  const dates = withinWindow(
+    app.visibilityByCountry.get(country) ?? [],
+    now,
+    MARKET_WINDOW_DAYS,
+  ).map((point) => point.date);
+  return {
+    steady: steadyVisibility(keywords, app.rankingDaysByKeyword, dates),
+    excludedShare: excludedTrafficShare(
+      keywords,
+      app.rankingDaysByKeyword,
+      dates,
+    ),
+  };
 }
 
-function judged(side: SteadyVisibility | null): side is SteadyVisibility {
-  return side !== null && side.days >= MARKET_MIN_OBSERVED_DAYS;
+function judged(side: MarketSide): boolean {
+  return (
+    side.steady !== null &&
+    side.steady.days >= MARKET_MIN_OBSERVED_DAYS &&
+    side.excludedShare <= MARKET_MAX_EXCLUDED_TRAFFIC_SHARE
+  );
 }
 
 function marketDetection(
   app: ActionContextApp,
   country: string,
-  home: SteadyVisibility | null,
-  market: SteadyVisibility | null,
+  home: MarketSide,
+  market: MarketSide,
   totalTracked: number,
 ): DetectedAction | null {
   const trackedKeywords = activeIn(app, country);
-  const observedDays = Math.min(market?.days ?? 0, home?.days ?? 0);
+  const observedDays = Math.min(
+    market.steady?.days ?? 0,
+    home.steady?.days ?? 0,
+  );
   const held = !judged(home) || !judged(market);
-  const homeVisibility = home?.visibility ?? 0;
-  const marketVisibility = market?.visibility ?? 0;
+  const homeVisibility = home.steady?.visibility ?? 0;
+  const marketVisibility = market.steady?.visibility ?? 0;
   const gap = held
     ? 0
     : Math.round((homeVisibility - marketVisibility) * 10) / 10;
