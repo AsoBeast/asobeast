@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ActionRule, DailyBudget, isActionRule } from '@asobeast/shared';
+import { DailyBudget, isActionRule } from '@asobeast/shared';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActionContext, ActionContextLoader } from './action-context';
@@ -32,7 +32,9 @@ export type { OpenedAction } from './action-steps';
 import { priorityOf } from './actions.mapper';
 import {
   dedupeByFingerprint,
+  EvaluatedRules,
   runDetectors,
+  wasEvaluated,
   scoreDetection,
 } from './detections';
 import {
@@ -106,10 +108,12 @@ function judgedMiss(
   workspaceId: string,
   row: ExistingRow,
   now: Date,
-  evaluated: ReadonlySet<ActionRule>,
+  evaluated: EvaluatedRules,
 ): PlannedWrite | MissedWrite | null {
   const rule = row.rule;
-  if (!isActionRule(rule) || !evaluated.has(rule)) return null;
+  if (!isActionRule(rule) || !wasEvaluated(evaluated, rule, row.appId)) {
+    return null;
+  }
   return missedWrite(workspaceId, row, now);
 }
 
@@ -135,7 +139,11 @@ export class ActionsGenerator {
     const { detections, evaluated } = runDetectors(
       context,
       now,
-      (rule, error) => this.logger.error(`actions rule ${rule} failed`, error),
+      (rule, error, appId) =>
+        this.logger.error(
+          `actions rule ${rule} failed for app ${appId}`,
+          error,
+        ),
     );
     const { kept: scored, dropped } = dedupeByFingerprint(
       detections.map(scoreDetection),
@@ -304,7 +312,7 @@ export class ActionsGenerator {
     context: ActionContext,
     scored: ScoredDetection[],
     existing: Map<string, ExistingRow>,
-    evaluated: Set<ActionRule>,
+    evaluated: EvaluatedRules,
     now: Date,
   ): Promise<{ result: ActionGenerationResult; saved: AppliedSteps }> {
     const result = EMPTY_RESULT(0);

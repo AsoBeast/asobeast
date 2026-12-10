@@ -51,7 +51,10 @@ const appContext = (): ActionContext =>
   actionContext([contextApp()], { workspaceId: 'ws_default' });
 
 const useDetectors = (
-  entries: Array<{ rule: ActionRule; detect: () => DetectedAction[] }>,
+  entries: Array<{
+    rule: ActionRule;
+    detect: (context: ActionContext) => DetectedAction[];
+  }>,
 ): void => {
   mockDetectors.splice(0, mockDetectors.length, ...entries);
 };
@@ -2843,6 +2846,42 @@ describe('ActionsGenerator', () => {
 
       expect(thrown.prisma.updated).toEqual([]);
       expect(skipped.prisma.updated).toEqual([]);
+      jest.restoreAllMocks();
+    });
+
+    it("resolves the other app's row when a rule throws for one app", async () => {
+      const rule = 'serp.hold_volatile';
+      useDetectors([
+        {
+          rule,
+          detect: (context) => {
+            if (context.apps.some((app) => app.id === 'app_2')) {
+              throw new Error('broken rule');
+            }
+            return [];
+          },
+        },
+      ]);
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const prisma = buildPrisma([
+        ...storedRow('fp_1', { rule, missedSince: MISSED_YESTERDAY }),
+        ...storedRow('fp_2', {
+          id: 'act_2',
+          appId: 'app_2',
+          rule,
+          missedSince: MISSED_YESTERDAY,
+        }),
+      ]);
+
+      const result = await generatorFor(
+        actionContext([contextApp(), contextApp({ id: 'app_2' })], {
+          workspaceId: 'ws_default',
+        }),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.resolved).toBe(1);
+      expect(prisma.updated.map(({ where }) => where.id)).toEqual(['act_1']);
       jest.restoreAllMocks();
     });
 
