@@ -1,9 +1,4 @@
-import {
-  foldAccents,
-  normalizeText,
-  searchKey,
-  TrackedKeywordItem,
-} from '@asobeast/shared';
+import { normalizeText, searchKey, TrackedKeywordItem } from '@asobeast/shared';
 
 type Sibling = Pick<
   TrackedKeywordItem,
@@ -17,10 +12,30 @@ export interface AccentGroup {
 
 export type AccentGroups = ReadonlyMap<string, AccentGroup>;
 
-const hasMarks = (text: string): boolean => {
-  const normalized = normalizeText(text);
-  return normalized !== foldAccents(normalized);
-};
+export interface SiblingFacts {
+  settles(keywordId: string): boolean;
+  qualifies(keywordId: string): boolean;
+}
+
+const STROKE_LETTERS: ReadonlyMap<string, string> = new Map([
+  ['đ', 'd'],
+  ['ł', 'l'],
+  ['ø', 'o'],
+  ['ð', 'd'],
+  ['ħ', 'h'],
+  ['ı', 'i'],
+  ['ß', 'ss'],
+  ['æ', 'ae'],
+  ['œ', 'oe'],
+]);
+
+const siblingKey = (text: string): string =>
+  [...searchKey(text)]
+    .map((letter) => STROKE_LETTERS.get(letter) ?? letter)
+    .join('');
+
+const hasMarks = (text: string): boolean =>
+  normalizeText(text) !== siblingKey(text);
 
 const byPreference = (left: Sibling, right: Sibling): number =>
   Number(hasMarks(right.text)) - Number(hasMarks(left.text)) ||
@@ -29,7 +44,7 @@ const byPreference = (left: Sibling, right: Sibling): number =>
 const bucketsOf = (keywords: readonly Sibling[]): Sibling[][] => {
   const buckets = new Map<string, Sibling[]>();
   for (const keyword of keywords.filter(({ active }) => active)) {
-    const key = `${keyword.country}:${searchKey(keyword.text)}`;
+    const key = `${keyword.country}:${siblingKey(keyword.text)}`;
     buckets.set(key, [...(buckets.get(key) ?? []), keyword]);
   }
   return [...buckets.values()].filter(
@@ -40,9 +55,12 @@ const bucketsOf = (keywords: readonly Sibling[]): Sibling[][] => {
 export function accentSiblings(keywords: readonly Sibling[]): AccentGroups {
   return new Map(
     bucketsOf(keywords).flatMap((members) => {
+      const memberIds = [...members]
+        .sort(byPreference)
+        .map((member) => member.keywordId);
       const group: AccentGroup = {
-        representativeId: [...members].sort(byPreference)[0].keywordId,
-        memberIds: members.map((member) => member.keywordId),
+        representativeId: memberIds[0],
+        memberIds,
       };
       return members.map((member): [string, AccentGroup] => [
         member.keywordId,
@@ -55,13 +73,14 @@ export function accentSiblings(keywords: readonly Sibling[]): AccentGroups {
 export function skippedForSibling(
   groups: AccentGroups,
   keywordId: string,
-  isCovered: (keywordId: string) => boolean,
+  facts: SiblingFacts,
 ): boolean {
   const group = groups.get(keywordId);
-  return (
-    group !== undefined &&
-    (group.representativeId !== keywordId || group.memberIds.some(isCovered))
-  );
+  if (group === undefined) return false;
+  if (group.memberIds.some((id) => facts.settles(id))) return true;
+  const advised =
+    group.memberIds.find((id) => facts.qualifies(id)) ?? group.representativeId;
+  return advised !== keywordId;
 }
 
 export function yieldsToRepresentative(

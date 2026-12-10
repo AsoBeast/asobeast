@@ -1,10 +1,18 @@
 import { SerpLeader } from '../scoring/score-signals';
 import {
   LEADER_BRAND_RANKS,
+  LEADER_FAMILY_LEAD_FACTOR,
+  LEADER_FAMILY_MIN_CARRIERS,
+  LEADER_IMITATOR_GROUPS,
+  LEADER_NAME_MIN_LEADERS,
+  LEADER_PUBLISHER_MIN,
+  LEADER_PUBLISHER_RANKS,
   OwnIdentity,
   isOwnLeader,
   namedByLeaders,
+  namedByOwnLeaders,
 } from './leader-brands';
+import { developerWordsOf } from './brand-words';
 
 const leader = (
   title: string,
@@ -151,7 +159,7 @@ describe('namedByLeaders', () => {
     expect(
       namedByLeaders(
         ['santander'],
-        [family[0], family[1], leader('Santander Tracker', 'Dev X')],
+        [family[0], family[1], leader('Bank Tracker for Santander', 'Dev X')],
         OWN,
       ),
     ).toBe(false);
@@ -191,6 +199,650 @@ describe('namedByLeaders', () => {
         ['acme'],
         [leader('Acme Notes'), leader('Acme Tasks')],
         OWN,
+      ),
+    ).toBe(false);
+  });
+});
+
+const KUAISHOU_LEADERS = [
+  leader('快手', 'Beijing Kwai Technology Co., Ltd.'),
+  leader('快手极速版', '华艺汇龙'),
+  leader('抖音', 'Beijing Douyin Technology Co., Ltd.'),
+  leader('小红书 - 你的生活兴趣社区', 'Xingin'),
+  leader('抖音极速版', 'Beijing Douyin Technology Co., Ltd.'),
+  leader('汽水音乐 - 随时听好歌', 'Beijing Douyin Technology Co., Ltd.'),
+  leader(
+    '快影-快手官方AI视频剪辑创作工具',
+    'Beijing Kwai Technology Co., Ltd.',
+  ),
+  leader(
+    '红果短剧 - 好内容多品类随心看',
+    'Beijing Bimo Liuxiang Technology Co., Ltd.',
+  ),
+  leader('QQ', 'Tencent Technology (Shenzhen) Company Limited'),
+  leader('微信', 'WeChat'),
+];
+
+const LINEAGE_LEADERS = [
+  leader('리니지M', 'NC Corporation'),
+  leader('리니지W', 'NC Corporation'),
+  leader('리니지2M', 'NC Corporation'),
+  leader('리니지M(12)', 'NC Corporation'),
+  leader('리니지2 레볼루션', 'Netmarble'),
+  leader('리니지2M(12)', 'NC Corporation'),
+  leader('리니지 클래식 가이드', 'Ain Studio'),
+  leader('퍼플: 게임 플레이와 채팅을 한 곳에서', 'NC Corporation'),
+  leader('AION2', 'NC Corporation'),
+  leader('린M:잊혀진 유산', 'Ujoy Games'),
+];
+
+const GOOGLE_PHOTOS_LEADERS = [
+  leader('Google フォト', 'Google LLC'),
+  leader('Gallery', 'Google LLC'),
+  leader('フォトスキャン by Google フォト', 'Google LLC'),
+  leader('Amazon Photos', 'Amazon Mobile LLC'),
+  leader('F-Stop Gallery', 'Seelye Engineering'),
+  leader('家族アルバム みてね - 子供の写真や動画を共有、整理', 'MIXI, Inc.'),
+  leader(
+    'ギャラリー - フォトビューア フォトギャラリ アルバム',
+    'PhotoZen Studio',
+  ),
+  leader('Synology Photos', 'Synology Inc.'),
+  leader('ギャラリー - アルバム & 写真、編集アプリ 画像', 'InShot Inc.'),
+  leader('ギャラリー - フォトギャラリー & アルバム', 'Mobile_V5'),
+];
+
+const ZERO_LEADERS = [
+  leader('Zero : AI Detector & Humanizer', 'jahanzaib Hameed'),
+  leader('Humanize AI: ZeroAI', 'Pablo Paciello'),
+  leader('GPTZero- AI Detector Humanizer', 'Shahzaib Ali'),
+  leader('Humanize AI: Paraphrase Tools', 'LACIO BILISIM VE DIJITAL HIZMETLER'),
+  leader('Zero: Fasting & Food Tracker', 'Zero Longevity Science, Inc.'),
+  leader('BypassGPT - AI Detector Check', 'Warrance Tougas'),
+  leader('AI-0: AI Media Generator', 'SEVENSOFT TECHNOLOGIES INC.'),
+  leader('AIZero - AI Detector', 'BRIDGES HULL LTD'),
+  leader('GPTZero: AI Detector Humanizer', 'Appzone Dijital Hizmetler'),
+  leader('ScamZero: AI Scam Check', 'Miguel Palma'),
+];
+
+const ENGLISH_TO_HINDI = [
+  leader('Google Translate', 'Google'),
+  leader('Hindi-English Translator', 'Md Robi Ullah'),
+  leader('English to Hindi', 'margaret kovatch'),
+  leader('Desh Hindi Keyboard', 'ClusterDev Technologies Private Limited'),
+  leader('Hindi to English Translate', 'Bhuvan Gupta'),
+  leader('Hindi Dictionary & Translator', 'Puju Dekivadiya'),
+  leader('English to Hindi & Hindi to English Dictionary', 'Nasreen Zulfiqar'),
+  leader('Hindi Dictionary Offline', 'Piyush Parsaniya'),
+  leader('Google - More ways to search', 'Google'),
+  leader('Translate Voice Translator App', 'Nayer AbuAlSoud'),
+];
+
+const SURVIVAL_CRAFT = [
+  leader('Survivalcraft 2', 'Candy Rufus Games'),
+  leader('Survivalcraft', 'Candy Rufus Games'),
+  leader('Survivalcraft Demo', 'Candy Rufus Games'),
+  leader('Survivalcraft 2 Day One', 'Candy Rufus Games'),
+  leader(
+    'Survival Craft Quest',
+    'Wooden Toys: slime games, antistress simulators',
+  ),
+  leader('MainOraft | 2D-Survival Craft', 'BUG-Studio'),
+  leader('Survival & Craft: Multiplayer', 'Megame, LLC'),
+  leader('Survivor Craft', 'Yso Corp'),
+  leader('WinterCraft Survival Simulator', 'Go Dreams'),
+  leader('Beardie Craft Survival', 'STELLAR FORGE'),
+];
+
+describe('a brand other apps also carry', () => {
+  it('reads the exact name of the first leader as a brand though one other developer carries it', () => {
+    expect(namedByLeaders(['快手'], KUAISHOU_LEADERS, OWN)).toBe(true);
+  });
+
+  it('reads a name most of whose carriers are one developer as a brand', () => {
+    expect(namedByLeaders(['리니지'], LINEAGE_LEADERS, OWN)).toBe(true);
+  });
+
+  it('reads an exact name two other developers carry as no brand', () => {
+    expect(
+      namedByLeaders(
+        ['calculator'],
+        [
+          leader('Calculator', 'Studio A'),
+          leader('Calculator Plus', 'Studio B'),
+          leader('Calculator', 'Studio C'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads a word three developers open their names with as no brand', () => {
+    expect(
+      namedByLeaders(
+        ['weather'],
+        [
+          leader('Weather', 'Studio A'),
+          leader('Weather Live', 'Studio B'),
+          leader('Weather Radar', 'Studio C'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('allows one other developer only beside an exact name', () => {
+    expect(LEADER_IMITATOR_GROUPS).toBe(1);
+    const exact = leader('Acme', 'Acme Corp');
+    expect(
+      namedByLeaders(['acme'], [exact, leader('Acme Lite', 'Clone A')], OWN),
+    ).toBe(true);
+    expect(
+      namedByLeaders(
+        ['acme'],
+        [exact, leader('Acme Lite', 'Clone A'), leader('Acme Pro', 'Clone B')],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('tolerates the other developer only beside the first result', () => {
+    expect(
+      namedByLeaders(
+        ['acme'],
+        [
+          FILLER[0],
+          leader('Acme', 'Acme Corp'),
+          leader('Acme Lite', 'Clone A'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(['english', 'to', 'hindi'], ENGLISH_TO_HINDI, OWN),
+    ).toBe(false);
+  });
+
+  it('reads two apps of one exact name as a shared word', () => {
+    expect(namedByLeaders(['zero', 'ai'], ZERO_LEADERS, OWN)).toBe(false);
+    expect(
+      namedByLeaders(
+        ['acme'],
+        [leader('Acme', 'Studio A'), leader('Acme', 'Studio B')],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('never tolerates another developer whose title only contains the name', () => {
+    expect(namedByLeaders(['gallery'], GOOGLE_PHOTOS_LEADERS, OWN)).toBe(false);
+  });
+
+  it('needs three carriers of one developer, twice the rest, to read a family', () => {
+    expect(LEADER_FAMILY_MIN_CARRIERS).toBe(3);
+    expect(LEADER_FAMILY_LEAD_FACTOR).toBe(2);
+    const family = (carriers: number, others: number) => [
+      ...Array.from({ length: carriers }, (_, index) =>
+        leader(`Zeta ${index + 1}`, 'Zeta Games'),
+      ),
+      ...Array.from({ length: others }, (_, index) =>
+        leader(`Zeta Guide ${index + 1}`, `Fan ${index + 1}`),
+      ),
+    ];
+    expect(namedByLeaders(['zeta'], family(4, 2), OWN)).toBe(true);
+    expect(namedByLeaders(['zeta'], family(3, 2), OWN)).toBe(false);
+    expect(namedByLeaders(['zeta'], family(2, 1), OWN)).toBe(false);
+    expect(namedByLeaders(['zeta'], family(3, 3), OWN)).toBe(false);
+  });
+
+  it('reads a family that ranks below another carrier', () => {
+    expect(
+      namedByLeaders(
+        ['zeta'],
+        [
+          leader('Zeta Guide', 'Fan'),
+          ...FILLER,
+          leader('Zeta 1', 'Zeta Games'),
+          leader('Zeta 2', 'Zeta Games'),
+          leader('Zeta 3', 'Zeta Games'),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('reads a word one other developer names an app with in another form as no brand', () => {
+    expect(
+      namedByLeaders(
+        ['calculators'],
+        [leader('Calculators', 'Studio A'), leader('Calculator', 'Studio B')],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads a phrase a series is named after and others use as a shared phrase', () => {
+    expect(namedByLeaders(['survival', 'craft'], SURVIVAL_CRAFT, OWN)).toBe(
+      false,
+    );
+  });
+});
+
+const JAGRAN = 'Jagran Prakashan Limited';
+
+const JAGRAN_LEADERS = [
+  leader('Jagran Hindi News & Epaper App', JAGRAN),
+  leader('The Daily Jagran', JAGRAN),
+  leader('Jagran Local', JAGRAN),
+  leader('Jagran Josh: Govt Jobs & Exams', JAGRAN),
+  leader('Jagran TV', JAGRAN),
+  leader('Amar Ujala Hindi News', 'Amar Ujala Limited'),
+  leader('Dainik Bhaskar Hindi News', 'Dainik Bhaskar'),
+];
+
+const LEUMI_LEADERS = [
+  leader('לאומי', 'Bank Leumi Le Israel'),
+  leader('בנק מסד', 'הבנק הבינלאומי'),
+  leader('לאומי עסקים', 'Bank Leumi Le Israel'),
+  leader('הבנק הבינלאומי', 'הבנק הבינלאומי'),
+  leader('לאומי טרייד Leumi Trade', 'Bank Leumi Le Israel'),
+  leader('PEPPER – Mobile Banking', 'Bank Leumi Le Israel'),
+  leader('bit ביט', 'BankHapoalim'),
+  leader('בנק הפועלים - ניהול החשבון', 'BankHapoalim'),
+  leader('בנק דיסקונט', 'Israel Discount Bank ltd.'),
+  leader('Klarna: Smarter everyday money', 'Klarna Bank AB (publ)'),
+];
+
+describe('a publisher that fills the top of a search', () => {
+  it("reads the publisher's name inside a keyword as its brand", () => {
+    expect(namedByLeaders(['dainik', 'jagran'], JAGRAN_LEADERS, OWN)).toBe(
+      true,
+    );
+  });
+
+  it("reads a developer's name inside a keyword though its titles are in another script", () => {
+    expect(
+      namedByLeaders(['google', 'photos'], GOOGLE_PHOTOS_LEADERS, OWN),
+    ).toBe(true);
+  });
+
+  it('reads no brand from words the publisher name does not hold', () => {
+    expect(namedByLeaders(['hindi', 'news'], JAGRAN_LEADERS, OWN)).toBe(false);
+  });
+
+  it('reads no brand from a word only the titles hold', () => {
+    expect(
+      namedByLeaders(
+        ['pro', 'camera'],
+        [
+          leader('Night Camera', 'Lumen Studio'),
+          leader('Camera Pro X', 'Lumen Studio'),
+          leader('Snap Editor', 'Other Studio'),
+          leader('Pro Camera', 'Lumen Studio'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no brand from a word another developer also titles with', () => {
+    expect(
+      namedByLeaders(
+        ['camera'],
+        [
+          leader('Night Camera', 'Camera Vision Inc'),
+          leader('Snap Editor', 'Other Studio'),
+          leader('Selfie Camera', 'Camera Vision Inc'),
+          leader('Pro Shot Camera', 'Camera Vision Inc'),
+          leader('Open Camera', 'Mark Harman'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no brand from a developer word no title leads with', () => {
+    expect(
+      namedByLeaders(
+        ['mobile', 'shopping'],
+        [
+          leader('Amazon Shopping', 'Amazon Mobile LLC'),
+          leader('Amazon Prime Video', 'Amazon Mobile LLC'),
+          leader('Amazon Music', 'Amazon Mobile LLC'),
+          leader('Shopping List', 'List Studio'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+    expect(namedByLeaders(['bank', 'transfer'], LEUMI_LEADERS, OWN)).toBe(
+      false,
+    );
+  });
+
+  it('needs three of the first four results by one publisher', () => {
+    expect(LEADER_PUBLISHER_RANKS).toBe(4);
+    expect(LEADER_PUBLISHER_MIN).toBe(3);
+    const other = (title: string) => leader(title, 'Other Studio');
+    const jagran = (title: string) => leader(title, JAGRAN);
+    expect(
+      namedByLeaders(
+        ['dainik', 'jagran'],
+        [
+          other('Hindi Samachar'),
+          jagran('The Daily Jagran'),
+          other('Khabar Live'),
+          jagran('Jagran TV'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(
+        ['dainik', 'jagran'],
+        [
+          jagran('The Daily Jagran'),
+          other('Hindi Samachar'),
+          other('Khabar Live'),
+          jagran('Jagran TV'),
+          jagran('Jagran Local'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('never reads the own publisher as a rival brand', () => {
+    expect(
+      namedByLeaders(['dainik', 'jagran'], JAGRAN_LEADERS, {
+        appIds: [],
+        developerWords: ['jagran', 'prakashan'],
+      }),
+    ).toBe(false);
+  });
+
+  it('still needs a keyword of one to three words', () => {
+    expect(
+      namedByLeaders(
+        ['dainik', 'jagran', 'hindi', 'epaper'],
+        JAGRAN_LEADERS,
+        OWN,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("a keyword that holds the first leader's name", () => {
+  const led = (first: SerpLeader, ...rest: SerpLeader[]) => [
+    first,
+    ...rest,
+    ...FILLER,
+  ];
+
+  it("reads a keyword made of a common word and the first leader's name", () => {
+    expect(namedByLeaders(['בנק', 'לאומי'], LEUMI_LEADERS, OWN)).toBe(true);
+  });
+
+  it("accepts one imitator of the first leader's name", () => {
+    expect(
+      namedByLeaders(
+        ['בנק', 'לאומי'],
+        [...LEUMI_LEADERS, leader('לאומי פלוס', 'Fan Studio')],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('reads no brand from a first name other developers carry', () => {
+    expect(
+      namedByLeaders(
+        ['pro', 'camera'],
+        led(
+          leader('Camera', 'Studio A'),
+          leader('Camera+', 'Studio B'),
+          leader('Open Camera', 'Studio C'),
+        ),
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(
+        ['hindi', 'news'],
+        led(
+          leader('News', 'Studio A'),
+          leader('News Hindi Live', 'Studio B'),
+          leader('Daily News', 'Studio C'),
+        ),
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(
+        ['scientific', 'calculator'],
+        led(
+          leader('Calculator', 'Google LLC'),
+          leader('Calculator Plus', 'Studio B'),
+          leader('Calculator Pro', 'Studio C'),
+          leader('Smart Calculator', 'Studio D'),
+        ),
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no brand when another developer only holds the name in its title', () => {
+    expect(
+      namedByLeaders(
+        ['photo', 'gallery'],
+        led(
+          leader('Gallery', 'Google LLC'),
+          leader('F-Stop Gallery', 'Seelye Engineering'),
+        ),
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no brand from a first name an app of your own carries', () => {
+    expect(
+      namedByLeaders(
+        ['בנק', 'לאומי'],
+        [...LEUMI_LEADERS, leader('לאומי קארד', 'Hapoalim Cards', 'own-app')],
+        { appIds: ['own-app'], developerWords: [] },
+      ),
+    ).toBe(false);
+  });
+
+  it('leaves a name equal to the keyword to the first three leaders', () => {
+    const own = (title: string, id: string) => leader(title, 'Own Studio', id);
+    expect(
+      namedByLeaders(
+        ['acme'],
+        [
+          own('Notes Plus', 'own-1'),
+          own('Paint Plus', 'own-2'),
+          own('Clock Plus', 'own-3'),
+          leader('Acme', 'Acme Corp'),
+          ...FILLER,
+          leader('Notes', 'Studio D'),
+        ],
+        { appIds: ['own-1', 'own-2', 'own-3'], developerWords: [] },
+      ),
+    ).toBe(false);
+  });
+
+  it('reads the first leader only', () => {
+    expect(
+      namedByLeaders(
+        ['בנק', 'לאומי'],
+        [leader('בנק דיסקונט', 'Israel Discount Bank ltd.'), ...LEUMI_LEADERS],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('needs five stored leaders', () => {
+    expect(LEADER_NAME_MIN_LEADERS).toBe(5);
+    const thin = [leader('לאומי', 'Bank Leumi Le Israel'), ...FILLER];
+    expect(namedByLeaders(['בנק', 'לאומי'], thin, OWN)).toBe(false);
+    expect(
+      namedByLeaders(
+        ['בנק', 'לאומי'],
+        [...thin, leader('Notes', 'Studio D')],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('needs the name in a row inside a longer keyword', () => {
+    const leumi = leader('לאומי טרייד', 'Bank Leumi Le Israel');
+    expect(
+      namedByLeaders(
+        ['לאומי', 'בנק', 'טרייד'],
+        led(leumi, leader('Notes', 'Studio D')),
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(
+        ['בנק', 'לאומי', 'טרייד'],
+        led(leumi, leader('Notes', 'Studio D')),
+        OWN,
+      ),
+    ).toBe(true);
+  });
+});
+
+describe('a cyrillic keyword', () => {
+  it('reads a cyrillic keyword a latin leader name spells', () => {
+    expect(
+      namedByLeaders(
+        ['приват24'],
+        [
+          leader('Privat24 – mobile bank', 'PrivatBank'),
+          leader('Дія', 'Ministry of Digital Transformation of Ukraine'),
+          leader('Telegram Messenger', 'Telegram FZ-LLC'),
+          leader('TikTok - Videos, Music & LIVE', 'TikTok Ltd.'),
+          leader('monobank — digital mobile bank', 'UNIVERSAL BANK, PRAT'),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps a cyrillic generic word generic', () => {
+    expect(
+      namedByLeaders(
+        ['банк'],
+        [
+          leader('Bank of America', 'Bank of America'),
+          leader('Bank Mobile', 'Studio B'),
+          ...FILLER,
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('counts carriers in both spellings', () => {
+    expect(
+      namedByLeaders(
+        ['радио'],
+        [
+          leader('Погода', 'Studio W'),
+          leader('Radio Garden', 'Studio A'),
+          leader('Радио Рекорд', 'Studio B'),
+          leader('Радио Онлайн', 'Studio C'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads a latin exact name with an imitator in cyrillic', () => {
+    expect(
+      namedByLeaders(
+        ['каспи'],
+        [
+          leader('Kaspi', 'Studio A'),
+          leader('Каспи Guide', 'Studio B'),
+          ...FILLER,
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('counts one name in both alphabets as two carriers, not an imitator', () => {
+    expect(
+      namedByLeaders(
+        ['каспи'],
+        [leader('Каспи', 'Studio A'), leader('Kaspi', 'Studio B'), ...FILLER],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('still matches a cyrillic keyword against a cyrillic name', () => {
+    expect(
+      namedByLeaders(
+        ['каспи'],
+        [leader('Каспи', 'Kaspi Bank'), ...FILLER],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+});
+
+const VIPPS = 'Vipps MobilePay AS';
+
+const MOBILEPAY_LEADERS = [
+  leader('MobilePay', VIPPS),
+  leader('Get paid - by Vipps MobilePay', VIPPS),
+  leader('Vipps', VIPPS),
+  leader('Mobily Pay', 'Etihad Digital Financial Company'),
+  leader('PayPal - Send, Manage, Pay', 'PayPal, Inc.'),
+  leader('Mobile Point-of-sale', VIPPS),
+  leader('ChatGPT', 'OpenAI OpCo, LLC'),
+];
+
+const VIPPS_IDENTITY: OwnIdentity = {
+  appIds: [],
+  developerWords: developerWordsOf(VIPPS),
+};
+
+describe('namedByOwnLeaders', () => {
+  it('reads a name an own leader leads with', () => {
+    expect(
+      namedByOwnLeaders(['mobilepay'], MOBILEPAY_LEADERS, VIPPS_IDENTITY),
+    ).toBe(true);
+  });
+
+  it('reads no own name a rival also carries', () => {
+    expect(
+      namedByOwnLeaders(
+        ['mobilepay'],
+        [...MOBILEPAY_LEADERS, leader('Mobilepay Wallet', 'Other Dev')],
+        VIPPS_IDENTITY,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads the first three leaders only', () => {
+    expect(
+      namedByOwnLeaders(
+        ['mobilepay'],
+        [...FILLER, leader('MobilePay', VIPPS)],
+        VIPPS_IDENTITY,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no own name from a word an own title holds later', () => {
+    expect(
+      namedByOwnLeaders(
+        ['wallet'],
+        [leader('Pay Wallet', VIPPS), ...FILLER],
+        VIPPS_IDENTITY,
       ),
     ).toBe(false);
   });
@@ -421,6 +1073,7 @@ describe('common words the search leaders share', () => {
         [
           leader('App Santander', null, '498944221'),
           leader('Santander Nómina', null, '1447292951'),
+          leader('Santander Empresas', null, '1061513591'),
         ],
         OWN,
       ),
