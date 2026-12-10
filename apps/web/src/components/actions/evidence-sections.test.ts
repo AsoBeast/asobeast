@@ -48,6 +48,20 @@ describe("evidenceSections", () => {
     }
   });
 
+  it("compares a lasting conversion drop with its recorded baseline", () => {
+    const evidence = evidenceOf("act-conversion");
+    const comparedOf = (at?: string) =>
+      evidenceSections(
+        Object.assign({}, evidence, { since: "2026-10-06" }),
+        at,
+      ).facts.find((fact) => fact.label === "Compared")?.value;
+
+    expect(comparedOf("2026-10-14T03:00:00.000Z")).toMatch(
+      /^last \d+ days against the recorded \d+ day baseline$/,
+    );
+    expect(comparedOf()).toMatch(/^last \d+ days against the \d+ before$/);
+  });
+
   it("shows the product page views a page action was judged on", () => {
     const evidence: ActionEvidence = {
       rule: "listing.cpp_underperforms",

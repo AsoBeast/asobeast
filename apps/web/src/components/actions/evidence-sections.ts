@@ -445,6 +445,7 @@ function staleSections(evidence: ListingShipUpdateEvidence): Sections {
 
 function conversionSections(
   evidence: ConversionInvestigateDropEvidence,
+  since: string | null,
 ): Sections {
   return {
     facts: [
@@ -466,7 +467,9 @@ function conversionSections(
       ),
       fact(
         "Compared",
-        `last ${evidence.windowDays} days against the ${evidence.baselineDays} before`,
+        since
+          ? `last ${evidence.windowDays} days against the recorded ${evidence.baselineDays} day baseline`
+          : `last ${evidence.windowDays} days against the ${evidence.baselineDays} before`,
       ),
       fact("Complete through", formatDay(evidence.completeThrough)),
     ],
@@ -567,7 +570,7 @@ function lintSections(evidence: MetadataFixLintEvidence): Sections {
   };
 }
 
-function sections(evidence: ActionEvidence): Sections {
+function sections(evidence: ActionEvidence, since: string | null): Sections {
   switch (evidence.rule) {
     case "keyword.add_uncovered":
       return uncoveredSections(evidence);
@@ -598,7 +601,7 @@ function sections(evidence: ActionEvidence): Sections {
     case "listing.ship_update":
       return staleSections(evidence);
     case "conversion.investigate_drop":
-      return conversionSections(evidence);
+      return conversionSections(evidence, since);
     case "listing.cpp_underperforms":
       return productPageSections(evidence);
     case "metadata.fix_lint":
@@ -614,8 +617,8 @@ export function evidenceSections(
   evidence: ActionEvidence,
   seenAt?: string,
 ): EvidenceSections {
-  const { facts, lists } = sections(evidence);
   const since = reportedSince(evidence, seenAt);
+  const { facts, lists } = sections(evidence, since);
   return {
     facts: since ? [...facts, fact("Reported since", formatDay(since))] : facts,
     lists: lists.filter((list) => list.items.length > 0),

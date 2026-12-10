@@ -64,7 +64,7 @@ describe("summarizeEvidence for a drop that lasts", () => {
     expect(
       summarizeEvidence(lasting("act-slide", EIGHT_DAYS_EARLIER), SEEN_AT),
     ).toBe(
-      "Visibility in United States has stayed down since Oct 6, 2026: 40 then, 32.5 now.",
+      "Visibility in United States has stayed down since Oct 6, 2026: 40 before the drop, 32.5 now.",
     );
   });
 
@@ -72,7 +72,7 @@ describe("summarizeEvidence for a drop that lasts", () => {
     expect(
       summarizeEvidence(lasting("act-conversion", EIGHT_DAYS_EARLIER), SEEN_AT),
     ).toBe(
-      "Get taps have stayed down since Oct 6, 2026: 61 a day then, 44 a day now.",
+      "Get taps have stayed down since Oct 6, 2026: 61 a day before the drop, 44 a day over the last 7 days.",
     );
   });
 
@@ -80,7 +80,7 @@ describe("summarizeEvidence for a drop that lasts", () => {
     expect(
       summarizeEvidence(lasting("act-decline", EIGHT_DAYS_EARLIER), SEEN_AT),
     ).toBe(
-      "Your rating has stayed down since Oct 6, 2026: 4.5 then, 3.5 over the last 14 days.",
+      "Your rating has stayed down since Oct 6, 2026: 4.5 before the drop, 3.5 over the last 14 days.",
     );
   });
 
