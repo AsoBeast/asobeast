@@ -20,6 +20,7 @@ import {
 } from './comparable-visibility';
 import { daysBetween, dropOnset } from './drop-onset';
 import { indexedChangesOf } from './indexed-changes';
+import { listedDays } from './listed-days';
 import {
   meanVolatility,
   REGRESSION_MIN_DROPPED_KEYWORDS,
@@ -71,9 +72,9 @@ function droppedSince(
   threshold: number,
 ): ActionDroppedKeyword[] {
   return keywords.flatMap((keyword) => {
-    const days = (app.rankingDaysByKeyword.get(keyword.keywordId) ?? [])
-      .slice()
-      .sort((left, right) => left.date.localeCompare(right.date));
+    const days = listedDays(
+      app.rankingDaysByKeyword.get(keyword.keywordId) ?? [],
+    ).sort((left, right) => left.date.localeCompare(right.date));
     const before = days.filter((day) => day.date <= since).at(-1);
     const latest = days.at(-1);
     if (!before || !latest || latest.date <= before.date) return [];

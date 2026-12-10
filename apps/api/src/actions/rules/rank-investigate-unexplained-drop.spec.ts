@@ -348,6 +348,26 @@ describe('rank.investigate_unexplained_drop', () => {
     });
   });
 
+  it('leaves a keyword whose latest search was empty out of the fallen list', () => {
+    const base = app([
+      { country: 'us', fallen: 3, recentOf: { kw_us_4: null } },
+    ]);
+    base.rankingDaysByKeyword.set(
+      'kw_us_4',
+      (base.rankingDaysByKeyword.get('kw_us_4') ?? []).map((entry) =>
+        entry.position === null ? { ...entry, resultCount: 0 } : entry,
+      ),
+    );
+
+    const [detection] = detect([base]);
+
+    expect(
+      (
+        detection.evidence as { droppedKeywords: { keywordId: string }[] }
+      ).droppedKeywords.map((keyword) => keyword.keywordId),
+    ).toEqual(['kw_us_1', 'kw_us_2', 'kw_us_3']);
+  });
+
   describe('a drop that lasts', () => {
     it('keeps firing on day twenty against the stored level', () => {
       const [detection] = detect([anchored(lasting(fellAt(20)), day(20))]);

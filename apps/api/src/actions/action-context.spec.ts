@@ -105,6 +105,7 @@ interface PrismaStubData {
     date: Date;
     position: number | null;
     depth?: number;
+    resultCount?: number | null;
   }>;
   changeEvents?: Array<{
     appId: string;
@@ -680,6 +681,33 @@ describe('ActionContextLoader', () => {
         position: true,
         depth: true,
       },
+    });
+  });
+
+  it('carries whether a check found the search empty', async () => {
+    const prisma = buildPrisma({
+      rankings: [
+        {
+          appId: 'app_1',
+          keywordId: 'kw_1',
+          date: new Date('2026-07-28T00:00:00.000Z'),
+          position: null,
+          depth: 200,
+          resultCount: 0,
+        },
+      ],
+    });
+
+    const context = await loaderFor(prisma, [keyword('kw_1', 'us')]).load(
+      budget,
+      NOW,
+    );
+
+    expect(context.apps[0].rankingDaysByKeyword.get('kw_1')).toEqual([
+      { date: '2026-07-28', position: null, depth: 200, resultCount: 0 },
+    ]);
+    expect(prisma.keywordRanking.findMany.mock.calls[0][0]).toMatchObject({
+      select: { resultCount: true },
     });
   });
 

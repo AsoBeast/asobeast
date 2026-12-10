@@ -19,6 +19,7 @@ import {
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
 import { searchChangedSince } from '../search-change-window';
 import { daysBetween, dropOnset, keywordsOnset } from './drop-onset';
+import { listedDays } from './listed-days';
 import { indexedChangesOf, REGRESSION_INDEXED_FIELDS } from './indexed-changes';
 import { windowStart } from './window';
 
@@ -69,9 +70,9 @@ function droppedKeywords(
   const dropped: ActionDroppedKeyword[] = [];
   for (const keyword of app.trackedKeywords) {
     if (keyword.country !== country || !keyword.active) continue;
-    const days = (app.rankingDaysByKeyword.get(keyword.keywordId) ?? [])
-      .slice()
-      .sort((left, right) => left.date.localeCompare(right.date));
+    const days = listedDays(
+      app.rankingDaysByKeyword.get(keyword.keywordId) ?? [],
+    ).sort((left, right) => left.date.localeCompare(right.date));
     const before = days.filter((day) => day.date < changedAt).at(-1);
     const after = days.at(-1);
     if (!before || !after || before === after) continue;

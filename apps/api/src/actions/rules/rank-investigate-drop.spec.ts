@@ -404,6 +404,64 @@ describe('rank.investigate_drop', () => {
     ]);
   });
 
+  describe('a search that listed no apps', () => {
+    const emptied = (
+      base: ActionContextApp,
+      keywordIds: readonly string[],
+    ): ActionContextApp => {
+      for (const keywordId of keywordIds) {
+        base.rankingDaysByKeyword.set(
+          keywordId,
+          (base.rankingDaysByKeyword.get(keywordId) ?? []).map((entry) =>
+            entry.position === null ? { ...entry, resultCount: 0 } : entry,
+          ),
+        );
+      }
+      return base;
+    };
+
+    it('leaves a keyword whose latest search was empty out of the fallen list', () => {
+      const detections = detectRankInvestigateDrop(
+        context([
+          emptied(app(history({ before: 2, after: [30, 30, 30, null] })), [
+            'kw_4',
+          ]),
+        ]),
+        NOW,
+      );
+
+      expect(
+        evidenceOf(detections).droppedKeywords.map((item) => item.keywordId),
+      ).toEqual(['kw_1', 'kw_2', 'kw_3']);
+    });
+
+    it('does not fire on empty searches alone', () => {
+      const ids = Array.from({ length: 10 }, (_, index) => `kw_${index + 1}`);
+      const base = contextApp({
+        ...rankedSeries(
+          'us',
+          Object.fromEntries(
+            ids.map((keywordId, index) => [
+              keywordId,
+              Array.from({ length: 12 }, (_, offset) =>
+                index < 3 && offset >= 12 - CHANGE_OFFSET ? null : 100,
+              ),
+            ]),
+          ),
+          day(CHANGE_OFFSET + 6),
+        ),
+        changeEvents: [change()],
+      });
+
+      expect(
+        detectRankInvestigateDrop(
+          context([emptied(base, ids.slice(0, 3))]),
+          NOW,
+        ),
+      ).toEqual([]);
+    });
+  });
+
   describe('when the drop began', () => {
     const fallFrom = (dropOffset: number) =>
       series(17, (offset) => (offset <= dropOffset ? 30 : 2));

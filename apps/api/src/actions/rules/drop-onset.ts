@@ -1,6 +1,7 @@
 import type { TrackedKeywordItem } from '@asobeast/shared';
 import type { ActionContextApp } from '../action-context';
 import { comparableVisibility } from './comparable-visibility';
+import { listedDays } from './listed-days';
 
 type RankingDays = ActionContextApp['rankingDaysByKeyword'];
 type DayState = 'low' | 'recovered' | null;
@@ -90,7 +91,10 @@ export function keywordsOnset({
     const before = positionBefore(rankingDays, keywordId, lastBeforeDate);
     if (before === undefined || before === null) return [];
     const days = new Map(
-      (rankingDays.get(keywordId) ?? []).map((day) => [day.date, day]),
+      listedDays(rankingDays.get(keywordId) ?? []).map((day) => [
+        day.date,
+        day,
+      ]),
     );
     return [{ before, days }];
   });
