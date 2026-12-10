@@ -286,6 +286,19 @@ const LATIN_LETTER = /\p{Script=Latin}/u;
 const publisherWordOf = (leader: SerpLeader): string | undefined =>
   developerWordsOf(leader.developer)[0];
 
+const namesItsPublisher = (leader: SerpLeader): boolean => {
+  const publisher = publisherWordOf(leader);
+  return (
+    publisher !== undefined && holdsWord(titleWordsOf(leader.title), publisher)
+  );
+};
+
+const sameHouse = (first: SerpLeader, leader: SerpLeader): boolean =>
+  groupKey(leader) === groupKey(first) ||
+  (publisherWordOf(leader) === publisherWordOf(first) &&
+    namesItsPublisher(first) &&
+    namesItsPublisher(leader));
+
 function answeredByOnePublisher(
   words: readonly string[],
   leaders: readonly SerpLeader[],
@@ -302,6 +315,7 @@ function answeredByOnePublisher(
   );
   return (
     publisher !== undefined &&
+    sameHouse(first, second) &&
     titles.includes(first) &&
     titles.includes(second) &&
     titles.length >= UNWRITTEN_NAME_MIN_TITLES &&

@@ -1229,6 +1229,22 @@ describe('a package that names the publisher', () => {
     ).toBe(false);
   });
 
+  it('needs the publisher to write the package name', () => {
+    expect(
+      namedByLeaders(
+        ['photo'],
+        [
+          leader(
+            'Beauty Lens',
+            'Lens Studio',
+            'photo.camera.beauty.makeup.camera',
+          ),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
   it('needs a package and a name of at least four letters', () => {
     expect(
       namedByLeaders(
@@ -1269,6 +1285,26 @@ describe('a name no leader title writes', () => {
         OWN,
       ),
     ).toBe(false);
+  });
+
+  it('keeps one developer whose titles leave out its name', () => {
+    const banque = [
+      leader('BM Online', 'Banque Misr S.A.E'),
+      leader('BM Soft Token', 'Banque Misr S.A.E'),
+      leader('WhatsApp', 'WhatsApp Inc.'),
+      leader('BM Business', 'Banque Misr S.A.E'),
+    ];
+    expect(namedByLeaders(['بنك', 'مصر'], banque, OWN)).toBe(true);
+  });
+
+  it('never joins developers that share only a first word', () => {
+    const beijing = [
+      leader('Kids Puzzle', 'Beijing Sunrise Technology'),
+      leader('Learn ABC', 'Beijing River Software'),
+      leader('Baby Games', 'Beijing Mountain Network'),
+      leader('WhatsApp', 'WhatsApp Inc.'),
+    ];
+    expect(namedByLeaders(['ألعاب', 'أطفال'], beijing, OWN)).toBe(false);
   });
 
   it('reads no brand when a title writes a word of the keyword', () => {

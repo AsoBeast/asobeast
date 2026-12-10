@@ -92,13 +92,22 @@ const isDeveloperName = (
 
 export const PACKAGE_PUBLISHER_SEGMENTS = 2;
 
+const writesPublisher = (leader: SerpLeader, segment: string): boolean =>
+  developerWordsOf(leader.developer).some(
+    (word) => word.length >= JOINED_NAME_MIN_CHARS && segment.includes(word),
+  );
+
 const publishesAs = (leader: SerpLeader, words: readonly string[]): boolean => {
   const joined = words.join('');
   const packageName = (leader.storeAppId ?? '').toLowerCase();
   return (
     joined.length >= JOINED_NAME_MIN_CHARS &&
     packageName.includes('.') &&
-    packageName.split('.').slice(0, PACKAGE_PUBLISHER_SEGMENTS).includes(joined)
+    packageName
+      .split('.')
+      .slice(0, PACKAGE_PUBLISHER_SEGMENTS)
+      .includes(joined) &&
+    writesPublisher(leader, joined)
   );
 };
 
