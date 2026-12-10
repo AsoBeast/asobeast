@@ -270,6 +270,8 @@ export interface ReviewsInvestigateThemeEvidence {
   totalReviews: number;
   ratingAvgDelta: number | null;
   sampleReviewIds: string[];
+  share?: number;
+  previousShare?: number;
 }
 
 export interface MarketImproveCountryEvidence {
