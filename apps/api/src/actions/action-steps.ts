@@ -41,7 +41,9 @@ export function stepsByApp(
 ): Map<string, PlannedStep[]> {
   const groups = new Map<string, PlannedStep[]>();
   for (const step of steps) {
-    groups.set(step.appId, [...(groups.get(step.appId) ?? []), step]);
+    const group = groups.get(step.appId);
+    if (group) group.push(step);
+    else groups.set(step.appId, [step]);
   }
   return groups;
 }
