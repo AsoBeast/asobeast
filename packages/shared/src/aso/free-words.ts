@@ -10,13 +10,18 @@ export const GENERIC_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 const APOSTROPHE_FRAGMENT = new RegExp(
-  String.raw`\p{L}${APOSTROPHE}(ll|re|ve|\p{L})(?![\p{L}\p{N}])`,
+  String.raw`(\p{L}+)${APOSTROPHE}(ll|re|ve|\p{L})(?![\p{L}\p{N}])`,
   'giu',
 );
 
-const apostropheFragments = (keyword: string): string[] =>
-  [...keyword.matchAll(APOSTROPHE_FRAGMENT)].map(([, ending]) =>
-    lowerCase(ending),
+const joined = (stem: string | undefined, ending: string): string =>
+  `${stem ?? ''} ${ending}`;
+
+const apostropheFragments = (keyword: string): ReadonlySet<string> =>
+  new Set(
+    [...keyword.matchAll(APOSTROPHE_FRAGMENT)].map(([, stem, ending]) =>
+      joined(tokenize(stem).at(-1), lowerCase(ending)),
+    ),
   );
 
 const CONTRACTION_ENDINGS: ReadonlySet<string> = new Set([
@@ -67,14 +72,14 @@ const isSplitContraction = (token: string, previous: string | undefined) =>
     (token === 't' && NEGATED_AUXILIARY_STEMS.has(previous)));
 
 function freePlaces(keyword: string): { token: string; free: boolean }[] {
-  const fragments = new Set(apostropheFragments(keyword));
+  const fragments = apostropheFragments(keyword);
   const tokens = tokenize(keyword);
   return tokens.map((token, index) => ({
     token,
     free:
       IGNORED_WORDS.has(token) ||
       GENERIC_WORDS.has(token) ||
-      fragments.has(token) ||
+      fragments.has(joined(tokens[index - 1], token)) ||
       isSplitContraction(token, tokens[index - 1]),
   }));
 }

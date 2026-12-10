@@ -85,6 +85,8 @@ describe('contentWordsOf', () => {
 
   it('judges a contraction ending by each place it stands', () => {
     expect(contentWordsOf('t shirt can t')).toEqual(['t', 'shirt', 'can']);
+    expect(contentWordsOf("t shirt can't")).toEqual(['t', 'shirt', 'can']);
+    expect(contentWordsOf("s kid's")).toEqual(['s', 'kid']);
   });
 
   it('keeps the content words a function word list used to drop', () => {
