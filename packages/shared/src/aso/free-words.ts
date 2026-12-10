@@ -66,23 +66,35 @@ const isSplitContraction = (token: string, previous: string | undefined) =>
   (CONTRACTION_ENDINGS.has(token) ||
     (token === 't' && NEGATED_AUXILIARY_STEMS.has(previous)));
 
-export function freeWordsOf(keyword: string): ReadonlySet<string> {
+function freePlaces(keyword: string): { token: string; free: boolean }[] {
   const fragments = new Set(apostropheFragments(keyword));
   const tokens = tokenize(keyword);
+  return tokens.map((token, index) => ({
+    token,
+    free:
+      IGNORED_WORDS.has(token) ||
+      GENERIC_WORDS.has(token) ||
+      fragments.has(token) ||
+      isSplitContraction(token, tokens[index - 1]),
+  }));
+}
+
+export function freeWordsOf(keyword: string): ReadonlySet<string> {
   return new Set(
-    tokens.filter(
-      (token, index) =>
-        IGNORED_WORDS.has(token) ||
-        GENERIC_WORDS.has(token) ||
-        fragments.has(token) ||
-        isSplitContraction(token, tokens[index - 1]),
-    ),
+    freePlaces(keyword)
+      .filter((place) => place.free)
+      .map((place) => place.token),
   );
 }
 
 export function contentWordsOf(keyword: string): string[] {
-  const free = freeWordsOf(keyword);
-  return [...new Set(tokenize(keyword))].filter((token) => !free.has(token));
+  return [
+    ...new Set(
+      freePlaces(keyword)
+        .filter((place) => !place.free)
+        .map((place) => place.token),
+    ),
+  ];
 }
 
 export const isContainedInPresent = (

@@ -83,6 +83,10 @@ describe('contentWordsOf', () => {
     expect(contentWordsOf('list of list')).toEqual(['list']);
   });
 
+  it('judges a contraction ending by each place it stands', () => {
+    expect(contentWordsOf('t shirt can t')).toEqual(['t', 'shirt', 'can']);
+  });
+
   it('keeps the content words a function word list used to drop', () => {
     expect(contentWordsOf('do not disturb')).toEqual(['do', 'not', 'disturb']);
     expect(contentWordsOf('all in one')).toEqual(['all', 'one']);
