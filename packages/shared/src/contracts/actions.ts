@@ -419,6 +419,7 @@ export interface ListingCppUnderperformsEvidence {
   pageConversion: number;
   defaultConversion: number;
   ratio: number;
+  pageConversionUpper?: number;
 }
 
 export type ActionEvidence =
