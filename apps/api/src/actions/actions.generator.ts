@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   ActionPriority,
   ActionRule,
+  ActionStatus,
   DailyBudget,
   isActionRule,
 } from '@asobeast/shared';
@@ -23,6 +24,7 @@ import {
   MissedWrite,
   PlannedWrite,
   ScoredDetection,
+  WAITING_STATUSES,
 } from './action-writes';
 import { firedLifecycle } from './action-damping';
 import { priorityOf } from './actions.mapper';
@@ -33,11 +35,24 @@ import {
 } from './detections';
 import {
   EVENT_FACT_RULES,
-  EventFacts,
   eventFactsOf,
   NO_EVENT_FACTS,
 } from './action-event-facts';
 import { cannotConfirm, cannotJudge } from './action-scope';
+import { waitKeyOf } from './rules/placement-advice';
+
+interface StoredStatus {
+  id: string;
+  rule: string;
+  status: string;
+}
+
+const keepsEventFacts = (row: StoredStatus): boolean =>
+  row.status === 'DONE' &&
+  (EVENT_FACT_RULES as readonly string[]).includes(row.rule);
+
+const readsStoredEvidence = (row: StoredStatus): boolean =>
+  WAITING_STATUSES.has(row.status as ActionStatus) || keepsEventFacts(row);
 
 export interface OpenedAction {
   id: string;
@@ -230,7 +245,7 @@ export class ActionsGenerator {
         keywordId: true,
       },
     });
-    const facts = await this.loadEventFacts(rows);
+    const evidence = await this.loadStoredEvidence(rows);
     return new Map(
       rows.map((row) => [
         row.fingerprint,
@@ -251,30 +266,25 @@ export class ActionsGenerator {
           resolvedAt: row.resolvedAt,
           missedSince: row.missedSince,
           keywordId: row.keywordId,
-          facts: facts.get(row.fingerprint) ?? NO_EVENT_FACTS,
+          waitKey: waitKeyOf(evidence.get(row.fingerprint)),
+          facts: keepsEventFacts(row)
+            ? eventFactsOf(evidence.get(row.fingerprint))
+            : NO_EVENT_FACTS,
         },
       ]),
     );
   }
 
-  private async loadEventFacts(
-    stored: readonly { id: string; rule: string; status: string }[],
-  ): Promise<Map<string, EventFacts>> {
-    const ids = stored
-      .filter(
-        (row) =>
-          row.status === 'DONE' &&
-          (EVENT_FACT_RULES as readonly string[]).includes(row.rule),
-      )
-      .map((row) => row.id);
+  private async loadStoredEvidence(
+    stored: readonly StoredStatus[],
+  ): Promise<Map<string, unknown>> {
+    const ids = stored.filter(readsStoredEvidence).map((row) => row.id);
     if (ids.length === 0) return new Map();
     const rows = await this.prisma.actionItem.findMany({
       where: { id: { in: ids } },
       select: { fingerprint: true, evidence: true },
     });
-    return new Map(
-      rows.map((row) => [row.fingerprint, eventFactsOf(row.evidence)]),
-    );
+    return new Map(rows.map((row) => [row.fingerprint, row.evidence]));
   }
 
   private capNewDetections(

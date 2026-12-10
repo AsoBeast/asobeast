@@ -68,6 +68,10 @@ interface Row {
   keywordId: string | null;
   resolvedAt: Date | null;
   missedSince: Date | null;
+  evidence?: unknown;
+  aiExplanation?: string | null;
+  aiModel?: string | null;
+  aiGeneratedAt?: Date | null;
 }
 
 type CreatedRow = { fingerprint: string; keywordId: string | null };
@@ -115,7 +119,13 @@ const buildPrisma = (rows: Row[] = [], changedIds: string[] = []) => {
           ]);
         }
         if (args.select?.evidence) {
-          return Promise.resolve(evidenceRows);
+          const ids = (args.where?.id as { in: string[] }).in;
+          return Promise.resolve([
+            ...rows
+              .filter((row) => ids.includes(row.id))
+              .map(({ fingerprint, evidence }) => ({ fingerprint, evidence })),
+            ...evidenceRows,
+          ]);
         }
         return Promise.resolve(rows);
       },
@@ -208,9 +218,22 @@ const storedRow = (fingerprint: string, overrides: Partial<Row>): Row[] => [
     keywordId: null,
     resolvedAt: null,
     missedSince: null,
+    evidence: {},
     ...overrides,
   },
 ];
+
+const CLEARED_EXPLANATION = {
+  aiExplanation: null,
+  aiModel: null,
+  aiGeneratedAt: null,
+};
+
+const EXPLAINED = {
+  aiExplanation: 'Add it.',
+  aiModel: 'gpt-x',
+  aiGeneratedAt: NOW,
+};
 
 const MISSED_YESTERDAY = new Date(NOW.getTime() - DAY_MS);
 const daysBeforeNow = (days: number) => new Date(NOW.getTime() - days * DAY_MS);
@@ -522,11 +545,7 @@ describe('ActionsGenerator', () => {
   });
 
   describe('reopening drops the previous episode ai summary', () => {
-    const cleared = {
-      aiExplanation: null,
-      aiModel: null,
-      aiGeneratedAt: null,
-    };
+    const cleared = CLEARED_EXPLANATION;
 
     it('clears the ai fields when a resolved row reopens', async () => {
       const fingerprint = await fingerprintOf();
@@ -873,7 +892,7 @@ describe('ActionsGenerator', () => {
       ['OPEN', { blockedBy: ['policy-term'] }],
       ['SNOOZED', { heldBy: 'serp.hold_volatile' }],
     ])(
-      'tells a %s row why its keyword waits, keeping its state',
+      'tells a %s row why its keyword waits, keeping its state and dropping its explanation',
       async (status, reason) => {
         const fingerprint = await fingerprintOf();
         const held = heldFor(reason);
@@ -894,10 +913,108 @@ describe('ActionsGenerator', () => {
         expect(result).toMatchObject({ resolved: 0, refreshed: 0, opened: 0 });
         expect(prisma.updated).toHaveLength(1);
         expect(prisma.updated[0].where).toMatchObject({ id: 'act_1', status });
-        expect(prisma.updated[0].data).toEqual({ evidence: held.evidence });
+        expect(prisma.updated[0].data).toEqual({
+          evidence: held.evidence,
+          ...CLEARED_EXPLANATION,
+        });
         expect(prisma.events).toEqual([]);
       },
     );
+
+    describe('the stored explanation follows its evidence', () => {
+      const run = async (
+        stored: Partial<Row>,
+        detected: DetectedAction,
+      ): Promise<ReturnType<typeof buildPrisma>> => {
+        const fingerprint = await fingerprintOf();
+        useDetectors([
+          { rule: 'keyword.add_uncovered', detect: () => [detected] },
+        ]);
+        const prisma = buildPrisma(
+          storedRow(fingerprint, { ...EXPLAINED, ...stored }),
+        );
+        await generatorFor(appContext(), prisma).generateForWorkspace(
+          budget,
+          NOW,
+        );
+        return prisma;
+      };
+      const live = (): DetectedAction =>
+        detectedAction('keyword.add_uncovered');
+
+      it('clears the explanation when a live action starts to wait', async () => {
+        const held = heldFor({ blockedBy: ['policy-term'] });
+
+        const prisma = await run({}, held);
+
+        expect(prisma.updated[0].data).toEqual({
+          evidence: held.evidence,
+          ...CLEARED_EXPLANATION,
+        });
+      });
+
+      it('clears the explanation when the reason it waits changes', async () => {
+        const held = heldFor({ blockedBy: ['repeats-title-word'] });
+
+        const prisma = await run(
+          { evidence: { blockedBy: ['policy-term'] } },
+          held,
+        );
+
+        expect(prisma.updated[0].data).toEqual({
+          evidence: held.evidence,
+          ...CLEARED_EXPLANATION,
+        });
+      });
+
+      it('keeps the explanation while the same reason holds', async () => {
+        const held = heldFor({ blockedBy: ['policy-term'] });
+
+        const prisma = await run(
+          { evidence: { blockedBy: ['policy-term'] } },
+          held,
+        );
+
+        expect(prisma.updated[0].data).toEqual({ evidence: held.evidence });
+      });
+
+      it('clears the explanation of a snoozed row whose wait began', async () => {
+        const held = heldFor({ heldBy: 'serp.hold_volatile' });
+
+        const prisma = await run(
+          {
+            status: 'SNOOZED',
+            snoozedUntil: new Date(NOW.getTime() + DAY_MS),
+          },
+          held,
+        );
+
+        expect(prisma.updated[0].data).toEqual({
+          evidence: held.evidence,
+          ...CLEARED_EXPLANATION,
+        });
+      });
+
+      it('clears the explanation when a waiting action turns live again', async () => {
+        const prisma = await run(
+          { evidence: { blockedBy: ['policy-term'] } },
+          live(),
+        );
+
+        expect(prisma.updated[0].data).toMatchObject({
+          status: 'OPEN',
+          ...CLEARED_EXPLANATION,
+        });
+      });
+
+      it('keeps the explanation across an ordinary refresh', async () => {
+        const prisma = await run({}, live());
+
+        expect(prisma.updated[0].data).not.toHaveProperty('aiExplanation');
+        expect(prisma.updated[0].data).not.toHaveProperty('aiModel');
+        expect(prisma.updated[0].data).not.toHaveProperty('aiGeneratedAt');
+      });
+    });
 
     it('keeps a done row unverified while its keyword waits', async () => {
       const fingerprint = await fingerprintOf();
@@ -1963,7 +2080,11 @@ describe('ActionsGenerator', () => {
 
         expect(prisma.updated.map(({ data }) => data)).toEqual([
           withEvidence
-            ? { evidence: held.evidence, missedSince: null }
+            ? {
+                evidence: held.evidence,
+                ...CLEARED_EXPLANATION,
+                missedSince: null,
+              }
             : { missedSince: null },
         ]);
       },
@@ -2316,7 +2437,7 @@ describe('ActionsGenerator', () => {
       expect(tracked.result.verified).toBe(1);
     });
 
-    it('reads the stored evidence of the done rows the run read, and no other', async () => {
+    it('reads the stored evidence of the waiting rows and the done rows that keep facts, and no other', async () => {
       const evidenceCalls = (prisma: { actionItem: { findMany: jest.Mock } }) =>
         (
           prisma.actionItem.findMany.mock.calls as Array<
@@ -2334,11 +2455,18 @@ describe('ActionsGenerator', () => {
       const open = await run(judged(), 'competitor.investigate_overtake', {
         keywordId: null,
       });
+      const dismissed = await run(judged(), 'competitor.investigate_overtake', {
+        keywordId: null,
+        status: 'DISMISSED',
+      });
 
       expect(evidenceCalls(done.prisma).map((args) => args.where)).toEqual([
         { id: { in: ['act_1'] } },
       ]);
-      expect(evidenceCalls(open.prisma)).toEqual([]);
+      expect(evidenceCalls(open.prisma).map((args) => args.where)).toEqual([
+        { id: { in: ['act_1'] } },
+      ]);
+      expect(evidenceCalls(dismissed.prisma)).toEqual([]);
     });
 
     it('reads no stored evidence for a rule whose facts are not kept', async () => {

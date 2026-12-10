@@ -12,7 +12,7 @@ import { EventFacts } from './action-event-facts';
 import { ExistingAction, nextLifecycle } from './action-lifecycle';
 import { DetectedAction } from './action-rule';
 import { priorityOf } from './actions.mapper';
-import { explainsWait } from './rules/placement-advice';
+import { explainsWait, waitKeyOf } from './rules/placement-advice';
 
 export interface ScoredDetection extends DetectedAction {
   fingerprint: string;
@@ -31,8 +31,21 @@ export type ExistingRow = ExistingAction & {
   resolvedAt: Date | null;
   missedSince: Date | null;
   keywordId: string | null;
+  waitKey: string | null;
   facts: EventFacts;
 };
+
+const CLEARED_EXPLANATION = {
+  aiExplanation: null,
+  aiModel: null,
+  aiGeneratedAt: null,
+} as const;
+
+const explanationAfter = (
+  row: ExistingRow,
+  detection: ScoredDetection,
+): Prisma.ActionItemUpdateManyMutationInput =>
+  row.waitKey === waitKeyOf(detection.evidence) ? {} : CLEARED_EXPLANATION;
 
 export type ActionWrite = (
   tx: Prisma.TransactionClient,
@@ -130,9 +143,7 @@ export function lifecycleWrite(
           verifiedAt: null,
           resolvedAt: null,
           snoozedUntil: null,
-          aiExplanation: null,
-          aiModel: null,
-          aiGeneratedAt: null,
+          ...CLEARED_EXPLANATION,
         });
         if (applied) events.push(event(row.id, 'reopened'));
         return applied;
@@ -148,6 +159,7 @@ export function lifecycleWrite(
           status: outcome.status,
           resolvedAt: null,
           ...(outcome.status === 'OPEN' ? { snoozedUntil: null } : {}),
+          ...explanationAfter(row, detection),
         });
         if (applied && woke) events.push(event(row.id, 'woke'));
         return applied;
@@ -188,6 +200,7 @@ function heldData(
     return explainsWait(detection.evidence)
       ? {
           evidence: detection.evidence as unknown as Prisma.InputJsonValue,
+          ...explanationAfter(row, detection),
           ...cleared,
         }
       : orNull(cleared);
