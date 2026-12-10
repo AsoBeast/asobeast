@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { ActionItem, ActionTrend, ActionTrendMetric } from '@asobeast/shared';
 import {
   addDays,
@@ -8,6 +9,7 @@ import {
 } from '../analytics/analytics.support';
 import { PrismaService } from '../prisma/prisma.service';
 import { loadOwnNames } from '../metadata/own-names';
+import { normalizeDiscriminator } from './action-fingerprint';
 import {
   ACTION_TREND_RATING_DAYS,
   dailyPoints,
@@ -24,6 +26,11 @@ import {
 import { lintErrorPoints, snapshotLintField } from './action-lint-trend';
 import { HOME_LISTING, listingIn } from '../apps/listing';
 import { finalThrough, marketFunnelScope } from '../store-connect/store-funnel';
+
+interface FunnelDaySum {
+  date: Date;
+  _sum: { gets: number; uniqueImpressions: number; pageViews: number };
+}
 
 interface SeriesBody {
   depth: number | null;
@@ -213,11 +220,7 @@ export class ActionSeriesReader {
         : null;
     const rows =
       pageTitle !== null
-        ? await this.prisma.storeFunnelPageDay.groupBy({
-            by: ['date'],
-            where: { ...where, pageTitle },
-            _sum: { gets: true, uniqueImpressions: true, pageViews: true },
-          })
+        ? await this.pageDaySums(where, pageTitle)
         : await this.prisma.storeFunnelDay.groupBy({
             by: ['date'],
             where,
@@ -237,6 +240,31 @@ export class ActionSeriesReader {
         to,
       ),
     };
+  }
+
+  private async pageDaySums(
+    where: Prisma.StoreFunnelPageDayWhereInput,
+    pageTitle: string,
+  ): Promise<FunnelDaySum[]> {
+    const page = normalizeDiscriminator(pageTitle);
+    const rows = await this.prisma.storeFunnelPageDay.groupBy({
+      by: ['date', 'pageTitle'],
+      where,
+      _sum: { gets: true, uniqueImpressions: true, pageViews: true },
+    });
+    const byDate = new Map<number, FunnelDaySum>();
+    for (const row of rows) {
+      if (normalizeDiscriminator(row.pageTitle) !== page) continue;
+      const day = byDate.get(row.date.getTime()) ?? {
+        date: row.date,
+        _sum: { gets: 0, uniqueImpressions: 0, pageViews: 0 },
+      };
+      day._sum.gets += row._sum.gets ?? 0;
+      day._sum.uniqueImpressions += row._sum.uniqueImpressions ?? 0;
+      day._sum.pageViews += row._sum.pageViews ?? 0;
+      byDate.set(row.date.getTime(), day);
+    }
+    return [...byDate.values()];
   }
 
   private async updateAge(

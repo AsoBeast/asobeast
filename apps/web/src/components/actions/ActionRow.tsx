@@ -6,6 +6,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useMomentPassed } from "@/lib/use-moment-passed";
 import { useClockFormat, useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
 import { actionBrief, briefText } from "./action-brief";
@@ -46,7 +47,10 @@ function RowReason({
 }) {
   const zone = useViewerZone();
   const clock = useClockFormat();
-  const tag = actionStatusTag(item, zone);
+  const snoozeOver = useMomentPassed(
+    item.status === "SNOOZED" ? item.snoozedUntil : null,
+  );
+  const tag = actionStatusTag(item, zone, snoozeOver);
   const parts = item.evidence ? actionBrief(item.evidence) : [];
 
   return (

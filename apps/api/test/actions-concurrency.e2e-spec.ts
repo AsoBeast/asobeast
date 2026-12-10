@@ -164,8 +164,11 @@ describe('Action transitions under concurrency (e2e)', () => {
     let release!: () => void;
     const inside = new Promise<void>((resolve) => (enter = resolve));
     const released = new Promise<void>((resolve) => (release = resolve));
-    jest.spyOn(generator, 'applySteps').mockImplementationOnce((steps) => {
-      const last = steps[steps.length - 1];
+    let held = false;
+    jest.spyOn(generator, 'applySteps').mockImplementation((steps) => {
+      const last = steps.at(-1);
+      if (held || last === undefined) return applySteps(steps);
+      held = true;
       return applySteps([
         ...steps.slice(0, -1),
         {
@@ -260,8 +263,17 @@ describe('Action transitions under concurrency (e2e)', () => {
   });
 
   it('lets a bulk close wait for a run writing the same actions in the opposite order', async () => {
-    const high = await seedAction({ id: 'act_b', fingerprint: 'fp_1' });
-    const low = await seedAction({ id: 'act_a', fingerprint: 'fp_2' });
+    const missedSince = new Date(Date.now() - DAY_MS);
+    const high = await seedAction({
+      id: 'act_b',
+      fingerprint: 'fp_1',
+      missedSince,
+    });
+    const low = await seedAction({
+      id: 'act_a',
+      fingerprint: 'fp_2',
+      missedSince,
+    });
     const held = holdBeforeLastRunWrite();
 
     const run = generateActionsAt(app, new Date());

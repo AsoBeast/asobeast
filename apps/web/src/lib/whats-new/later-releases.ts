@@ -119,6 +119,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "fixed",
+        title: "Actions that close and return for real",
+        text: "An Action Center action now closes only after its rule has stayed quiet on two separate days, and an action that closed on its own or was confirmed fixed comes back only after its rule fires on two days in a row, so one failed check no longer closes an action and reopens it with an alert the next day. Actions about a keyword you paused, a country AsoBeast could not read or an app the store no longer lists wait as they are instead of closing as if they were fixed. A snooze that has run out ends in the next action run whatever its rule does, a dismissed action is kept while its rule keeps firing, and two pages whose names differ only in capitals no longer stop a workspace's actions from updating.",
+      },
+      {
+        kind: "fixed",
         title: "Advice that keeps the words your keywords need",
         text: "Action Center advice now leaves out only articles and short joining words such as a, the, of, to and with, so every word of do not disturb or off road is advised instead of being dropped. A keyword that already ranks in the top three is no longer advised, and a keyword whose words already sit across the title and subtitle of one localization gets no push. In languages written without spaces, a word your title already holds is no longer advised again. A Google Play title that is your app's own name, such as Free Fire, is no longer marked as a policy error. For up to two weeks after AsoBeast last advised moving a keyword's words out of the keyword field, the advice to add them back waits for that change to go live.",
       },

@@ -31,6 +31,14 @@ describe("the write tools", () => {
     ]);
   });
 
+  it("says a snooze wakes in the first action run on or after its day", () => {
+    const { description } = writeTool("set_action_status");
+    expect(description).toContain(
+      "wakes in the first action run on or after that day, the daily run or one started on demand",
+    );
+    expect(description).not.toContain("00:00 UTC");
+  });
+
   it("never share a name with a read tool", () => {
     const names = [...MCP_TOOLS, ...MCP_WRITE_TOOLS].map((tool) => tool.name);
 

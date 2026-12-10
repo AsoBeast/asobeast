@@ -1,0 +1,251 @@
+import type { ActionRule } from '@asobeast/shared';
+import type { ActionContextApp } from './action-context';
+import {
+  cannotConfirm,
+  cannotJudge,
+  eventAgedOut,
+  KEYWORD_RULES,
+  ScopedSubject,
+  subjectRemoved,
+} from './action-scope';
+import { LISTING_LOSS_RULES } from './listing-loss';
+import {
+  actionContext,
+  contextApp,
+  marketEntry,
+  trackedKeyword,
+} from './rules/rule-context.fixture';
+
+const subject = (
+  rule: ActionRule,
+  overrides: Partial<ScopedSubject> = {},
+): ScopedSubject => ({
+  appId: 'app_1',
+  rule,
+  country: 'us',
+  keywordId: 'kw_1',
+  ...overrides,
+});
+
+const contextOf = (overrides: Partial<ActionContextApp> = {}) =>
+  actionContext([contextApp(overrides)]);
+
+const withKeyword = (active: boolean) =>
+  contextOf({
+    trackedKeywords: [trackedKeyword({ keywordId: 'kw_1', active })],
+  });
+
+const JUDGED_KEYWORD_RULES = [...KEYWORD_RULES].filter(
+  (rule) => rule !== 'keyword.prune',
+);
+
+describe('cannotJudge', () => {
+  it.each([...LISTING_LOSS_RULES])('holds %s of a delisted app', (rule) => {
+    expect(
+      cannotJudge(
+        contextOf({ delisted: true, trackedKeywords: [trackedKeyword()] }),
+        subject(rule),
+      ),
+    ).toBe(true);
+  });
+
+  it('judges a lint action of a delisted app', () => {
+    expect(
+      cannotJudge(contextOf({ delisted: true }), subject('metadata.fix_lint')),
+    ).toBe(false);
+  });
+
+  it.each([...KEYWORD_RULES])('judges %s of an active keyword', (rule) => {
+    expect(cannotJudge(withKeyword(true), subject(rule))).toBe(false);
+  });
+
+  it.each(JUDGED_KEYWORD_RULES)('holds %s of a paused keyword', (rule) => {
+    expect(cannotJudge(withKeyword(false), subject(rule))).toBe(true);
+  });
+
+  it('judges a prune action of a paused keyword', () => {
+    expect(cannotJudge(withKeyword(false), subject('keyword.prune'))).toBe(
+      false,
+    );
+  });
+
+  it('never holds a rule outside the keyword rules for a paused keyword', () => {
+    expect(
+      cannotJudge(
+        withKeyword(false),
+        subject('rank.investigate_unexplained_drop'),
+      ),
+    ).toBe(false);
+  });
+
+  it.each([
+    'keyword.add_uncovered',
+    'keyword.push_to_top10',
+    'metadata.fix_lint',
+  ] as const)('holds %s of a market the run did not audit', (rule) => {
+    const de = subject(rule, { country: 'de', keywordId: null });
+
+    expect(cannotJudge(contextOf(), de)).toBe(true);
+    expect(
+      cannotJudge(contextOf({ marketMetadata: [marketEntry('de')] }), de),
+    ).toBe(false);
+    expect(cannotJudge(contextOf(), { ...de, country: 'us' })).toBe(false);
+  });
+
+  it('judges a listing action of a deleted keyword in a market no longer read', () => {
+    expect(
+      cannotJudge(
+        contextOf(),
+        subject('keyword.add_uncovered', { country: 'de' }),
+      ),
+    ).toBe(false);
+  });
+
+  it('judges a defend action of a market without a listing entry', () => {
+    expect(
+      cannotJudge(
+        contextOf(),
+        subject('keyword.defend', { country: 'de', keywordId: null }),
+      ),
+    ).toBe(false);
+  });
+
+  it('judges nothing of an app the run did not load', () => {
+    expect(
+      cannotJudge(
+        withKeyword(false),
+        subject('keyword.defend', { appId: 'app_2' }),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('subjectRemoved', () => {
+  it.each(JUDGED_KEYWORD_RULES)(
+    'reads %s of a deleted keyword as removed',
+    (rule) => {
+      expect(subjectRemoved(contextOf(), subject(rule))).toBe(true);
+      expect(subjectRemoved(withKeyword(false), subject(rule))).toBe(false);
+    },
+  );
+
+  it('never reads a prune action as removed', () => {
+    expect(subjectRemoved(contextOf(), subject('keyword.prune'))).toBe(false);
+  });
+
+  it('never reads a row without a keyword as removed', () => {
+    expect(
+      subjectRemoved(
+        contextOf(),
+        subject('keyword.defend', { keywordId: null }),
+      ),
+    ).toBe(false);
+  });
+
+  it('reads an overtake action of a competitor no longer tracked as removed', () => {
+    const overtake = subject('competitor.investigate_overtake', {
+      keywordId: null,
+      facts: { competitorAppId: 'cmp_1', changedAt: null, version: null },
+    });
+
+    expect(subjectRemoved(contextOf(), overtake)).toBe(true);
+    expect(
+      subjectRemoved(
+        contextOf({ competitors: [{ id: 'cmp_1', name: null }] }),
+        overtake,
+      ),
+    ).toBe(false);
+    expect(subjectRemoved(contextOf(), { ...overtake, facts: undefined })).toBe(
+      false,
+    );
+  });
+
+  it('reads nothing of an app the run did not load as removed', () => {
+    expect(
+      subjectRemoved(
+        contextOf(),
+        subject('keyword.defend', { appId: 'app_2' }),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('eventAgedOut', () => {
+  const NOW = new Date('2026-07-30T03:00:00.000Z');
+  const dated = (rule: ActionRule, changedAt: string) =>
+    subject(rule, {
+      keywordId: null,
+      facts: { competitorAppId: null, changedAt, version: null },
+    });
+  const themed = (version: string | null) =>
+    subject('reviews.investigate_theme', {
+      keywordId: null,
+      facts: { competitorAppId: null, changedAt: null, version },
+    });
+
+  it.each([
+    'rank.investigate_drop',
+    'competitor.investigate_overtake',
+  ] as const)('ages out %s once its change leaves the window', (rule) => {
+    expect(eventAgedOut(contextOf(), dated(rule, '2026-07-16'), NOW)).toBe(
+      true,
+    );
+    expect(eventAgedOut(contextOf(), dated(rule, '2026-07-17'), NOW)).toBe(
+      false,
+    );
+    expect(eventAgedOut(contextOf(), dated(rule, '2026-07-30'), NOW)).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ['an older version', '2.0', '2.1', true],
+    ['the same version', '2.0', '2.0', false],
+    ['an app without a version', '2.0', null, true],
+    ['a theme without a version', null, '2.1', false],
+  ])('reads a theme of %s', (_name, version, latestVersion, expected) => {
+    expect(
+      eventAgedOut(contextOf({ latestVersion }), themed(version), NOW),
+    ).toBe(expected);
+  });
+
+  it('never ages out another rule, a row without facts or an unloaded app', () => {
+    expect(
+      eventAgedOut(contextOf(), dated('keyword.defend', '2026-07-01'), NOW),
+    ).toBe(false);
+    expect(
+      eventAgedOut(
+        contextOf(),
+        subject('rank.investigate_drop', { keywordId: null }),
+        NOW,
+      ),
+    ).toBe(false);
+    expect(
+      eventAgedOut(
+        contextOf(),
+        { ...dated('rank.investigate_drop', '2026-07-01'), appId: 'app_2' },
+        NOW,
+      ),
+    ).toBe(false);
+  });
+
+  it('cannot confirm a removed subject or an aged out event', () => {
+    expect(cannotConfirm(contextOf(), subject('keyword.defend'), NOW)).toBe(
+      true,
+    );
+    expect(
+      cannotConfirm(
+        contextOf(),
+        dated('rank.investigate_drop', '2026-07-01'),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      cannotConfirm(
+        contextOf(),
+        dated('rank.investigate_drop', '2026-07-20'),
+        NOW,
+      ),
+    ).toBe(false);
+  });
+});

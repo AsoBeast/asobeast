@@ -43,9 +43,9 @@ test.describe("a viewer in Los Angeles", () => {
     await page.goto("/actions");
 
     await expect(
-      page.locator(card("act-snoozed")).getByText("Snoozed until Aug 14, 2026"),
+      page.locator(card("act-snoozed")).getByText("Snoozed until Aug 14, 2036"),
     ).toBeVisible();
-    await expect(page.getByText("next wakes Aug 14, 2026")).toBeVisible();
+    await expect(page.getByText("next wakes Aug 14, 2036")).toBeVisible();
   });
 });
 
