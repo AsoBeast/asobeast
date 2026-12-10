@@ -26,7 +26,7 @@ const DAY_MS = 86_400_000;
 type StepWrite = (tx: unknown, events: unknown[]) => Promise<boolean>;
 
 interface RunWriter {
-  applySteps: (steps: Array<{ write: StepWrite }>) => Promise<unknown>;
+  applyEachApp: (steps: Array<{ write: StepWrite }>) => Promise<unknown>;
 }
 
 const pause = (ms: number) =>
@@ -159,17 +159,17 @@ describe('Action transitions under concurrency (e2e)', () => {
 
   const holdBeforeLastRunWrite = () => {
     const generator = app.get<ActionsGenerator, RunWriter>(ActionsGenerator);
-    const applySteps = generator.applySteps.bind(generator);
+    const applyEachApp = generator.applyEachApp.bind(generator);
     let enter!: () => void;
     let release!: () => void;
     const inside = new Promise<void>((resolve) => (enter = resolve));
     const released = new Promise<void>((resolve) => (release = resolve));
     let held = false;
-    jest.spyOn(generator, 'applySteps').mockImplementation((steps) => {
+    jest.spyOn(generator, 'applyEachApp').mockImplementation((steps) => {
       const last = steps.at(-1);
-      if (held || last === undefined) return applySteps(steps);
+      if (held || last === undefined) return applyEachApp(steps);
       held = true;
-      return applySteps([
+      return applyEachApp([
         ...steps.slice(0, -1),
         {
           ...last,
