@@ -13,7 +13,7 @@ const QUERY_OBJECT = /\b(?:include|select)\s*:\s*$/;
 const QUERY_ARGS =
   /^\s*(?:true\b|\{[\s\S]*(?:\b(?:where|orderBy|take|select|distinct)\s*:|\.\.\.))/;
 const SCOPE_PATTERN =
-  /HOME_LISTING|HOME_EVENTS|EVERY_LISTING|OTHER_MARKET_LISTINGS|listingIn\(|eventsIn\(|eventsOfMarket\(|latestListingIn\(/;
+  /HOME_LISTING|HOME_EVENTS|MARKET_EVENTS|EVERY_LISTING|OTHER_MARKET_LISTINGS|listingIn\(|eventsIn\(|eventsOfMarket\(|latestListingIn\(/;
 const OWNERS = new Set([
   'account/export-tables.ts',
   'apps/listing.ts',
@@ -156,6 +156,14 @@ describe('listing reads', () => {
     ].join('\n');
 
     expect(unscopedReadsIn(source)).toEqual([]);
+  });
+
+  it('accepts a read of the events of every market', () => {
+    expect(
+      unscopedReadsIn(
+        'prisma.changeEvent.findMany({ where: { appId, ...MARKET_EVENTS } })',
+      ),
+    ).toEqual([]);
   });
 
   it('names a relation load built outside a query object', () => {

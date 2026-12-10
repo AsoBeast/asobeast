@@ -14,3 +14,9 @@ export function withinWindow<T extends { date: string }>(
   const start = windowStart(now, days);
   return rows.filter((row) => row.date >= start);
 }
+
+export function dateBefore(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00.000Z`) - days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}

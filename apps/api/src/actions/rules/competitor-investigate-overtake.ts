@@ -18,9 +18,10 @@ import type {
 } from '../action-context';
 import { clampUnit } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
-import { windowStart } from './window';
+import { dateBefore, windowStart } from './window';
 
 export const OVERTAKE_WINDOW_DAYS = 14;
+export const OVERTAKE_MAX_BEFORE_AGE_DAYS = 7;
 export const OVERTAKE_MIN_DAYS_AFTER = 2;
 export const OVERTAKE_MIN_VOLUME = 20;
 export const OVERTAKE_MIN_RELEVANCE = OPPORTUNITY_MIN_RELEVANCE;
@@ -105,15 +106,17 @@ function overtakeOn(
     competitor: theirs.get(capture.date) ?? null,
   });
 
-  const beforeCapture = yours
-    .filter((capture) => capture.date < day.date && capture.position !== null)
-    .at(-1);
+  const checked = yours.filter((capture) => capture.date < day.date).at(-1);
   const after = yours.filter((capture) => capture.date >= day.date);
-  if (!beforeCapture || after.length < OVERTAKE_MIN_DAYS_AFTER) return null;
-  const before = pairOn(beforeCapture);
-  if (before.app === null || before.app > OVERTAKE_YOUR_POSITION_MAX) {
+  if (!checked || checked.position === null) return null;
+  if (checked.date < dateBefore(day.date, OVERTAKE_MAX_BEFORE_AGE_DAYS)) {
     return null;
   }
+  if (!theirs.has(checked.date) || after.length < OVERTAKE_MIN_DAYS_AFTER) {
+    return null;
+  }
+  if (checked.position > OVERTAKE_YOUR_POSITION_MAX) return null;
+  const before = pairOn(checked);
   if (!after.every((capture) => overtaken(before, pairOn(capture)))) {
     return null;
   }

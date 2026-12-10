@@ -15,6 +15,7 @@ import {
   REGRESSION_WINDOW_DAYS,
 } from './rank-investigate-drop';
 import { NO_TERMS } from '../action-impact';
+import { runDetectors, scoreDetection } from '../detections';
 import { VOLATILITY_THRESHOLD } from './serp-volatility';
 import {
   actionContext,
@@ -66,6 +67,7 @@ interface History {
   after?: (number | null)[];
   beforeDays?: number;
   afterDays?: number;
+  country?: string;
 }
 
 const history = ({
@@ -73,9 +75,10 @@ const history = ({
   after = [4, 4, 4, 4],
   beforeDays = REGRESSION_MIN_OBSERVED_DAYS,
   afterDays = REGRESSION_MIN_OBSERVED_DAYS,
+  country = 'us',
 }: History = {}) =>
   rankedSeries(
-    'us',
+    country,
     Object.fromEntries(
       KEYWORDS.map((item, index) => [
         item.keywordId,
@@ -86,14 +89,16 @@ const history = ({
       ]),
     ),
     day(CHANGE_OFFSET + beforeDays),
-    (keywordId) => KEYWORD_BY_ID.get(keywordId) ?? {},
+    (keywordId) => ({ ...KEYWORD_BY_ID.get(keywordId), country }),
   );
 
 const change = (
   offset = CHANGE_OFFSET,
   field: ActionChangeEvent['field'] = 'title',
+  country = 'us',
 ): ActionChangeEvent => ({
   field,
+  country,
   capturedAt: new Date(NOW.getTime() - offset * 86_400_000),
 });
 
@@ -141,6 +146,49 @@ describe('rank.investigate_drop', () => {
       windowDays: REGRESSION_WINDOW_DAYS,
       trackedKeywords: 4,
     });
+  });
+
+  it("ignores a change of another market's listing", () => {
+    expect(
+      detectRankInvestigateDrop(
+        context([
+          app({ changeEvents: [change(CHANGE_OFFSET, 'title', 'de')] }),
+        ]),
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+
+  it("fires in a market after that market's own change", () => {
+    const detections = detectRankInvestigateDrop(
+      context([
+        app({
+          ...history({ country: 'de' }),
+          changeEvents: [change(CHANGE_OFFSET, 'title', 'de')],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      rule: 'rank.investigate_drop',
+      country: 'de',
+      discriminator: CHANGED_AT,
+    });
+    expect(evidenceOf(detections)).toMatchObject({
+      visibilityDelta: 20,
+      trackedKeywords: 4,
+    });
+  });
+
+  it("does not blame a market's drop on a change of the home listing", () => {
+    expect(
+      detectRankInvestigateDrop(
+        context([app({ ...history({ country: 'de' }) })]),
+        NOW,
+      ),
+    ).toEqual([]);
   });
 
   it('fires on a cluster of rank drops even when visibility barely moved', () => {
@@ -336,29 +384,71 @@ describe('rank.investigate_drop', () => {
     ]);
   });
 
-  it('needs enough observed days on both sides of the change', () => {
-    expect(
-      detectRankInvestigateDrop(
-        context([
-          app(
-            history({
-              beforeDays: REGRESSION_MIN_OBSERVED_DAYS - 1,
-              afterDays: REGRESSION_MIN_OBSERVED_DAYS - 1,
-            }),
-          ),
-        ]),
-        NOW,
-      ),
-    ).toEqual([]);
+  it('holds the action while either side has too few observed days', () => {
+    const detections = detectRankInvestigateDrop(
+      context([
+        app(
+          history({
+            beforeDays: REGRESSION_MIN_OBSERVED_DAYS - 1,
+            afterDays: REGRESSION_MIN_OBSERVED_DAYS - 1,
+          }),
+        ),
+      ]),
+      NOW,
+    );
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      rule: 'rank.investigate_drop',
+      country: 'us',
+      discriminator: CHANGED_AT,
+      withheld: true,
+      terms: NO_TERMS,
+    });
   });
 
-  it('stays silent when there is no visibility history at all', () => {
-    expect(
-      detectRankInvestigateDrop(
-        context([app(history({ beforeDays: 0, afterDays: 0 }))]),
-        NOW,
-      ),
-    ).toEqual([]);
+  it('holds a market action whose history before the change thinned out', () => {
+    const live = detectRankInvestigateDrop(
+      context([
+        app({
+          ...history({ country: 'de' }),
+          changeEvents: [change(CHANGE_OFFSET, 'title', 'de')],
+        }),
+      ]),
+      NOW,
+    );
+    const thinned = detectRankInvestigateDrop(
+      context([
+        app({
+          ...history({
+            country: 'de',
+            beforeDays: REGRESSION_MIN_OBSERVED_DAYS - 1,
+          }),
+          changeEvents: [change(CHANGE_OFFSET, 'title', 'de')],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(thinned).toHaveLength(1);
+    expect(thinned[0].withheld).toBe(true);
+    expect(scoreDetection(thinned[0]).fingerprint).toBe(
+      scoreDetection(live[0]).fingerprint,
+    );
+  });
+
+  it('holds a market action whose keywords have no checks at all', () => {
+    const live = detectRankInvestigateDrop(context([app()]), NOW);
+    const unchecked = detectRankInvestigateDrop(
+      context([app(history({ beforeDays: 0, afterDays: 0 }))]),
+      NOW,
+    );
+
+    expect(unchecked).toHaveLength(1);
+    expect(unchecked[0]).toMatchObject({ withheld: true, terms: NO_TERMS });
+    expect(scoreDetection(unchecked[0]).fingerprint).toBe(
+      scoreDetection(live[0]).fingerprint,
+    );
   });
 
   describe('across a store search change', () => {
@@ -411,6 +501,17 @@ describe('rank.investigate_drop', () => {
       expect(live[0].withheld).toBeUndefined();
       expect(revised).toHaveLength(1);
       expect(revised[0].withheld).toBe(true);
+    });
+
+    it('stays live through runDetectors after a recent change it does not cross', () => {
+      const { detections } = runDetectors(revisedOn(10), NOW, () => undefined);
+      const drops = detections.filter(
+        (detection) => detection.rule === 'rank.investigate_drop',
+      );
+
+      expect(drops).toHaveLength(1);
+      expect(drops[0].withheld).toBeUndefined();
+      expect(drops[0].terms).not.toEqual(NO_TERMS);
     });
 
     it('keeps a comparison made wholly after the change live', () => {

@@ -202,6 +202,113 @@ describe('ActionSeriesReader', () => {
     expect(trend?.points[0]?.date).toBe('2026-06-25');
   });
 
+  describe('the visibility panel', () => {
+    const tracked = (
+      keywordId: string,
+      positions: readonly string[],
+      position: number | null,
+      metrics: ReadonlyArray<readonly [string, number | null]> = [
+        ['2026-07-01', 10],
+      ],
+    ) => ({
+      keywordId,
+      source: 'MANUAL',
+      relevance: null,
+      keyword: {
+        text: keywordId,
+        country: 'de',
+        metrics: metrics.map(([date, traffic]) => ({
+          traffic,
+          difficulty: null,
+          date: new Date(`${date}T00:00:00.000Z`),
+          formulaVersion: null,
+        })),
+        rankings: positions.map((date) => ({
+          date: new Date(`${date}T00:00:00.000Z`),
+          position,
+          depth: 200,
+          resultCount: null,
+        })),
+      },
+    });
+    const run = (from: number, to: number): string[] =>
+      Array.from(
+        { length: to - from + 1 },
+        (_, index) => `2026-07-${String(from + index).padStart(2, '0')}`,
+      );
+    const pointsOf = async (rows: ReturnType<typeof tracked>[]) => {
+      const prisma = buildPrisma();
+      prisma.trackedKeyword.findMany.mockResolvedValueOnce(rows as never);
+      const { trend } = await read(item('market.improve_country'), prisma);
+      return trend?.points ?? [];
+    };
+    const on = (
+      points: Awaited<ReturnType<typeof pointsOf>>,
+      dates: readonly string[],
+    ) => points.filter((point) => dates.includes(point.date));
+
+    it('does not read a missed check as a fall', async () => {
+      const points = await pointsOf([
+        tracked('kw_a', run(20, 29), 1),
+        tracked('kw_b', run(20, 29), 1),
+        tracked('kw_c', run(20, 29), 1),
+        tracked('kw_heavy', run(20, 28), 1, [['2026-07-01', 100]]),
+      ]);
+
+      expect(on(points, run(20, 29))).toEqual(
+        run(20, 29).map((date) => ({ date, checked: true, value: 100 })),
+      );
+    });
+
+    it('weighs a keyword by its current traffic', async () => {
+      const points = await pointsOf([
+        tracked('kw_hi', run(20, 29), 1, [
+          ['2026-07-29', 90],
+          ['2026-07-01', 10],
+        ]),
+        tracked('kw_lo', run(20, 29), null),
+      ]);
+
+      expect(on(points, run(20, 29)).map((point) => point.value)).toEqual(
+        run(20, 29).map(() => 90),
+      );
+    });
+
+    it('leaves a keyword tracked after the window began out of every point', async () => {
+      const points = await pointsOf([
+        tracked('kw_old', run(1, 29), 1),
+        tracked('kw_old_2', run(1, 29), 1),
+        tracked('kw_new', run(25, 29), 10),
+      ]);
+
+      expect(on(points, run(1, 29)).map((point) => point.value)).toEqual(
+        run(1, 29).map(() => 100),
+      );
+    });
+
+    it('has no point on a day no panel keyword was checked', async () => {
+      const dates = [...run(20, 24), ...run(26, 29)];
+      const points = await pointsOf([
+        tracked('kw_a', dates, 1),
+        tracked('kw_b', dates, 1),
+      ]);
+
+      expect(on(points, ['2026-07-25'])).toEqual([
+        { date: '2026-07-25', checked: false, value: null },
+      ]);
+      expect(on(points, dates).every((point) => point.checked)).toBe(true);
+    });
+
+    it('answers a series of unchecked days when no keyword was on both edges', async () => {
+      const points = await pointsOf([
+        tracked('kw_early', run(20, 22), 1),
+        tracked('kw_late', run(27, 29), 1),
+      ]);
+
+      expect(points.every((point) => !point.checked)).toBe(true);
+    });
+  });
+
   it('reads the stored audit overall for an audit rule', async () => {
     const { prisma, trend } = await read(item('audit.fix_factor', null));
 

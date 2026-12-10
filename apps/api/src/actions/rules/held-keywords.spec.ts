@@ -41,6 +41,7 @@ const dropApp = (overrides: Partial<ActionContextApp> = {}): ActionContextApp =>
 
 const titleChange: ActionChangeEvent = {
   field: 'title',
+  country: 'us',
   capturedAt: new Date(`${day(4)}T03:00:00.000Z`),
 };
 
