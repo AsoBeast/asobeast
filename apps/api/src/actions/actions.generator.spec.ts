@@ -74,7 +74,11 @@ interface Row {
   aiGeneratedAt?: Date | null;
 }
 
-type CreatedRow = { fingerprint: string; keywordId: string | null };
+type CreatedRow = {
+  fingerprint: string;
+  keywordId: string | null;
+  appId: string;
+};
 
 interface SnoozedRow {
   id: string;
@@ -85,7 +89,11 @@ interface SnoozedRow {
   snoozedUntil: Date;
 }
 
-const buildPrisma = (rows: Row[] = [], changedIds: string[] = []) => {
+const buildPrisma = (
+  rows: Row[] = [],
+  changedIds: string[] = [],
+  failingAppIds: string[] = [],
+) => {
   const snoozedRows: SnoozedRow[] = [];
   const evidenceRows: Array<{ fingerprint: string; evidence: unknown }> = [];
   const created: Array<Record<string, unknown>> = [];
@@ -131,6 +139,9 @@ const buildPrisma = (rows: Row[] = [], changedIds: string[] = []) => {
       },
     ),
     create: jest.fn((args: { data: Record<string, unknown> }) => {
+      if (failingAppIds.includes(args.data.appId as string)) {
+        return Promise.reject(new Error('duplicate fingerprint'));
+      }
       created.push(args.data);
       return Promise.resolve({ id: `created-${created.length - 1}` });
     }),
@@ -1702,6 +1713,131 @@ describe('ActionsGenerator', () => {
     expect(prisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
       prisma.actionItem.updateMany.mock.invocationCallOrder[0],
     );
+  });
+
+  describe('one transaction per app', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    const twoAppContext = (): ActionContext =>
+      actionContext(
+        [contextApp({ id: 'app_1' }), contextApp({ id: 'app_2' })],
+        {
+          workspaceId: 'ws_default',
+        },
+      );
+    const detectionFor = (appId: string, keywordId: string) =>
+      detectedAction('keyword.add_uncovered', { appId, keywordId });
+    const onePerApp = (): void =>
+      useDetectors([
+        {
+          rule: 'keyword.add_uncovered',
+          detect: () => [
+            detectionFor('app_1', 'kw_1'),
+            detectionFor('app_2', 'kw_2'),
+          ],
+        },
+      ]);
+    const goneRow = (id: string, appId: string): Row[] =>
+      storedRow(`gone-${id}`, { id, appId, missedSince: MISSED_YESTERDAY });
+
+    it('commits the apps that can be saved when one app fails', async () => {
+      onePerApp();
+      const prisma = buildPrisma([], [], ['app_2']);
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const result = await generatorFor(
+        twoAppContext(),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.opened).toBe(1);
+      expect(prisma.created.map((row) => row.appId)).toEqual(['app_1']);
+      expect(result.openedActions.map((action) => action.appId)).toEqual([
+        'app_1',
+      ]);
+      expect(prisma.withTransaction).toHaveBeenCalledTimes(2);
+    });
+
+    it('logs the app that could not be saved by its id', async () => {
+      onePerApp();
+      const error = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      await generatorFor(
+        twoAppContext(),
+        buildPrisma([], [], ['app_2']),
+      ).generateForWorkspace(budget, NOW);
+
+      expect(error).toHaveBeenCalledTimes(1);
+      const [message] = error.mock.calls[0] as [string];
+      expect(message).toContain('app_2');
+      expect(message).not.toContain('app_1');
+    });
+
+    it('locks the actions of each app inside its own transaction', async () => {
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+      const prisma = buildPrisma([
+        ...goneRow('act_1', 'app_1'),
+        ...goneRow('act_2', 'app_2'),
+      ]);
+
+      await generatorFor(twoAppContext(), prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
+      expect(prisma.withTransaction).toHaveBeenCalledTimes(2);
+      expect(prisma.$queryRaw.mock.calls.map(([, ids]) => ids)).toEqual([
+        ['act_1'],
+        ['act_2'],
+      ]);
+    });
+
+    it('records the events of each app with its own transaction', async () => {
+      onePerApp();
+      const prisma = buildPrisma([], [], ['app_2']);
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      await generatorFor(twoAppContext(), prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
+      expect(prisma.events.map((event) => event.appId)).toEqual(['app_1']);
+    });
+
+    it('still fails the run when every app fails', async () => {
+      onePerApp();
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      await expect(
+        generatorFor(
+          twoAppContext(),
+          buildPrisma([], [], ['app_1', 'app_2']),
+        ).generateForWorkspace(budget, NOW),
+      ).rejects.toThrow('duplicate fingerprint');
+    });
+
+    it('does not count what a failed app never saved', async () => {
+      useDetectors([
+        {
+          rule: 'keyword.add_uncovered',
+          detect: () => [detectionFor('app_2', 'kw_2')],
+        },
+      ]);
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const result = await generatorFor(
+        twoAppContext(),
+        buildPrisma(goneRow('act_1', 'app_1'), [], ['app_2']),
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.resolved).toBe(1);
+      expect(result.opened).toBe(0);
+    });
   });
 
   it('records how long the run took', async () => {

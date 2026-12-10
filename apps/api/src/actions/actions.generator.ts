@@ -73,6 +73,7 @@ interface SurfacedDetection {
 }
 
 interface PlannedStep {
+  appId: string;
   actionId: string | null;
   write: ActionWrite;
   counter: PlannedWrite['counter'] | MissedWrite['counter'];
@@ -115,9 +116,17 @@ function heldSteps(
     const planned =
       row && detection.withheld ? heldWrite(row, detection, now) : null;
     return row && planned
-      ? [{ ...planned, actionId: row.id, surfaced: null }]
+      ? [{ ...planned, appId: row.appId, actionId: row.id, surfaced: null }]
       : [];
   });
+}
+
+function stepsByApp(steps: readonly PlannedStep[]): Map<string, PlannedStep[]> {
+  const groups = new Map<string, PlannedStep[]>();
+  for (const step of steps) {
+    groups.set(step.appId, [...(groups.get(step.appId) ?? []), step]);
+  }
+  return groups;
 }
 
 function cappedSteps(
@@ -130,7 +139,14 @@ function cappedSteps(
   return live.flatMap((detection) => {
     const row = existing.get(detection.fingerprint);
     return row && !passed.has(detection.fingerprint)
-      ? [{ ...touchWrite(row, now), actionId: row.id, surfaced: null }]
+      ? [
+          {
+            ...touchWrite(row, now),
+            appId: row.appId,
+            actionId: row.id,
+            surfaced: null,
+          },
+        ]
       : [];
   });
 }
@@ -211,6 +227,7 @@ export class ActionsGenerator {
         ? [
             {
               ...wakeWrite({ ...row, snoozedUntil }, now),
+              appId: row.appId,
               actionId: row.id,
               surfaced: null,
             },
@@ -361,7 +378,12 @@ export class ActionsGenerator {
       if (!isActionRule(rule) || !evaluated.has(rule)) continue;
       const planned = missedWrite(context.workspaceId, row, now);
       if (!planned) continue;
-      steps.push({ ...planned, actionId: row.id, surfaced: null });
+      steps.push({
+        ...planned,
+        appId: row.appId,
+        actionId: row.id,
+        surfaced: null,
+      });
     }
 
     const applied = await this.applySteps(steps);
@@ -375,6 +397,22 @@ export class ActionsGenerator {
 
   private async applySteps(steps: PlannedStep[]): Promise<PlannedStep[]> {
     if (steps.length === 0) return [];
+    const groups = stepsByApp(steps);
+    const applied: PlannedStep[] = [];
+    const failures: unknown[] = [];
+    for (const [appId, appSteps] of groups) {
+      try {
+        applied.push(...(await this.applyAppSteps(appSteps)));
+      } catch (error) {
+        failures.push(error);
+        this.logger.error(`actions run could not save app ${appId}`, error);
+      }
+    }
+    if (failures.length === groups.size) throw failures[0];
+    return applied;
+  }
+
+  private applyAppSteps(steps: PlannedStep[]): Promise<PlannedStep[]> {
     return this.prisma.withTransaction(async (tx) => {
       await lockActions(
         tx,
@@ -436,6 +474,7 @@ function detectionStep(
     planned.counter === 'opened' || planned.counter === 'reopened';
   return {
     ...planned,
+    appId: detection.appId,
     actionId: row?.id ?? null,
     surfaced: surfaced
       ? { detection, reopened: planned.counter === 'reopened' }
