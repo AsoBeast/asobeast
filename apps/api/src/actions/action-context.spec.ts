@@ -27,6 +27,7 @@ import {
   CONTEXT_WINDOW_DAYS,
 } from './action-context';
 import { RATING_DECLINE_RECENT_DAYS } from './rules/reviews-investigate-rating-decline';
+import { keywordActionFingerprint } from './action-fingerprint';
 
 const NOW = new Date('2026-07-30T03:00:00.000Z');
 const DAY_MS = 86_400_000;
@@ -132,9 +133,22 @@ interface HeldActionRow {
   fingerprint: string;
   rule?: string;
   status?: string;
+  store?: string;
+  country?: string;
+  keywordId?: string | null;
+  evidence?: unknown;
+  lastSeenAt?: Date;
 }
 
 type Filter = string | { in: string[] } | { not: string };
+
+interface HeldWhere {
+  appId?: { in: string[] };
+  rule: Filter;
+  status: Filter;
+  keywordId?: { not: null };
+  lastSeenAt?: { gte: Date };
+}
 
 const passes = (filter: Filter, value: string): boolean => {
   if (typeof filter === 'string') return filter === value;
@@ -142,16 +156,33 @@ const passes = (filter: Filter, value: string): boolean => {
   return filter.not !== value;
 };
 
-const heldRows = (
-  rows: readonly HeldActionRow[],
-  where: { rule: Filter; status: Filter },
-) =>
+const heldRows = (rows: readonly HeldActionRow[], where: HeldWhere) =>
   rows
     .filter(
-      ({ rule = 'metadata.fix_lint', status = 'OPEN' }) =>
-        passes(where.rule, rule) && passes(where.status, status),
+      ({
+        appId,
+        rule = 'metadata.fix_lint',
+        status = 'OPEN',
+        keywordId = null,
+        lastSeenAt = NOW,
+      }) =>
+        (where.appId === undefined || where.appId.in.includes(appId)) &&
+        passes(where.rule, rule) &&
+        passes(where.status, status) &&
+        (where.keywordId === undefined || keywordId !== null) &&
+        (where.lastSeenAt === undefined ||
+          lastSeenAt.getTime() >= where.lastSeenAt.gte.getTime()),
     )
-    .map(({ appId, fingerprint }) => ({ appId, fingerprint }));
+    .map(
+      ({
+        appId,
+        fingerprint,
+        store = 'APP_STORE',
+        country = 'us',
+        keywordId = null,
+        evidence = {},
+      }) => ({ appId, fingerprint, store, country, keywordId, evidence }),
+    );
 
 const buildPrisma = (data: PrismaStubData = {}) => ({
   app: { findMany: jest.fn(() => Promise.resolve(data.apps ?? [APP])) },
@@ -179,7 +210,7 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
     findFirst: jest.fn(() => Promise.resolve(null)),
   },
   actionItem: {
-    findMany: jest.fn((args: { where: { rule: Filter; status: Filter } }) =>
+    findMany: jest.fn((args: { where: HeldWhere }) =>
       Promise.resolve(heldRows(data.heldActions ?? [], args.where)),
     ),
   },
@@ -806,6 +837,106 @@ describe('ActionContextLoader', () => {
         'fp_add',
         'fp_push',
       ]);
+    });
+
+    describe('a pushed move that may not be live', () => {
+      const DAY = 86_400_000;
+      const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
+      const moving = {
+        placements: [
+          {
+            field: 'subtitle',
+            words: 'habit tracker',
+            needs: 13,
+            free: 20,
+            room: true,
+            removes: { field: 'keywordField', words: 'habit,tracker' },
+          },
+        ],
+      };
+      const push = (
+        keywordId: string,
+        overrides: Partial<HeldActionRow> = {},
+      ): HeldActionRow => ({
+        appId: 'app_1',
+        fingerprint: `fp_${keywordId}`,
+        rule: 'keyword.push_to_top10',
+        status: 'OPEN',
+        keywordId,
+        evidence: moving,
+        lastSeenAt: daysAgo(1),
+        ...overrides,
+      });
+      const addFingerprint = (keywordId: string) =>
+        keywordActionFingerprint('keyword.add_uncovered', {
+          appId: 'app_1',
+          store: 'APP_STORE',
+          country: 'us',
+          keywordId,
+        });
+      const load = (prisma: ReturnType<typeof buildPrisma>) =>
+        marketLoader(
+          (_appId, country) => Promise.resolve(titleAudit(country)),
+          prisma,
+        ).load(budget, NOW);
+
+      it('carries the add fingerprints of keywords whose pushed move may not be live', async () => {
+        const prisma = buildPrisma({
+          heldActions: [
+            push('kw_1'),
+            push('kw_2', { status: 'RESOLVED', lastSeenAt: daysAgo(2) }),
+            push('kw_3', { status: 'DONE', lastSeenAt: daysAgo(13) }),
+            push('kw_4', { status: 'DISMISSED' }),
+            push('kw_5', {
+              evidence: {
+                placements: [
+                  {
+                    field: 'subtitle',
+                    words: 'habit',
+                    needs: 5,
+                    free: 20,
+                    room: true,
+                  },
+                ],
+              },
+            }),
+            push('kw_6', { lastSeenAt: daysAgo(15) }),
+            push('kw_10', { evidence: { blockedBy: ['no-room'] } }),
+            push('kw_7', { rule: 'keyword.add_uncovered' }),
+            push('kw_8', { rule: 'keyword.prune' }),
+            push('kw_9', { appId: 'app_other' }),
+          ],
+        });
+
+        const context = await load(prisma);
+
+        expect([...context.apps[0].movedKeywordFingerprints].sort()).toEqual(
+          ['kw_1', 'kw_2', 'kw_3'].map(addFingerprint).sort(),
+        );
+      });
+
+      it('reads push rows only for the moved words', async () => {
+        const prisma = buildPrisma();
+
+        await load(prisma);
+
+        expect(prisma.actionItem.findMany).toHaveBeenCalledWith({
+          where: {
+            appId: { in: ['app_1'] },
+            rule: 'keyword.push_to_top10',
+            status: { not: 'DISMISSED' },
+            keywordId: { not: null },
+            lastSeenAt: { gte: new Date('2026-07-16T03:00:00.000Z') },
+          },
+          select: {
+            appId: true,
+            store: true,
+            country: true,
+            keywordId: true,
+            evidence: true,
+          },
+        });
+      });
     });
   });
 

@@ -3,6 +3,7 @@ import {
   actionFingerprint,
   FINGERPRINT_LENGTH,
   FingerprintInput,
+  keywordActionFingerprint,
   normalizeDiscriminator,
 } from './action-fingerprint';
 
@@ -109,5 +110,43 @@ describe('actionFingerprint', () => {
     const inWorkspaceB = actionFingerprint({ ...base, appId: 'app_ws_b' });
 
     expect(inWorkspaceA).not.toBe(inWorkspaceB);
+  });
+});
+
+describe('keywordActionFingerprint', () => {
+  const subject = {
+    appId: 'app_1',
+    store: 'APP_STORE' as const,
+    country: 'us',
+    keywordId: 'kw_1',
+  };
+
+  it('is the fingerprint of the keyword rule without a discriminator', () => {
+    expect(keywordActionFingerprint('keyword.add_uncovered', subject)).toBe(
+      actionFingerprint({
+        rule: 'keyword.add_uncovered',
+        ...subject,
+        discriminator: null,
+      }),
+    );
+  });
+
+  it('differs by rule, country and keyword', () => {
+    const add = keywordActionFingerprint('keyword.add_uncovered', subject);
+    expect(keywordActionFingerprint('keyword.push_to_top10', subject)).not.toBe(
+      add,
+    );
+    expect(
+      keywordActionFingerprint('keyword.add_uncovered', {
+        ...subject,
+        country: 'de',
+      }),
+    ).not.toBe(add);
+    expect(
+      keywordActionFingerprint('keyword.add_uncovered', {
+        ...subject,
+        keywordId: 'kw_2',
+      }),
+    ).not.toBe(add);
   });
 });

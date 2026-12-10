@@ -10,12 +10,12 @@ import {
   ChangeField,
   DailyBudget,
   isChangeField,
-  KeywordCoverageRow,
   MetadataFieldAudit,
   Store,
   TrackedKeywordItem,
   visibility,
 } from '@asobeast/shared';
+import type { ActionCoverageRow } from '../metadata/listing-audit-builder';
 import { AUDIT_FACTOR_LABELS } from '../audit/rubric';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
@@ -99,7 +99,7 @@ export interface ActionReview {
 }
 
 interface DerivedMetadata {
-  coverage: KeywordCoverageRow[];
+  coverage: ActionCoverageRow[];
   fields: MetadataFieldAudit[];
   placements: KeywordPlacements;
   markets: ActionMarketMetadata[];
@@ -115,13 +115,14 @@ export interface ActionContextApp {
   unlistedMarkets: ReadonlySet<string>;
   trackedKeywords: TrackedKeywordItem[];
   keywordsByCountry: Map<string, TrackedKeywordItem[]>;
-  coverage: KeywordCoverageRow[];
+  coverage: ActionCoverageRow[];
   metadataFields: MetadataFieldAudit[];
   placements: KeywordPlacements;
   marketMetadata: ActionMarketMetadata[];
   heldLintFingerprints: ReadonlySet<string>;
   heldCappedFingerprints: ReadonlySet<string>;
   declinedKeywordFingerprints: ReadonlySet<string>;
+  movedKeywordFingerprints: ReadonlySet<string>;
   audit: ActionAuditSnapshot | null;
   changeEvents: ActionChangeEvent[];
   visibilityByCountry: Map<string, ActionVisibilityPoint[]>;
@@ -399,7 +400,7 @@ export class ActionContextLoader {
         orderBy: { capturedAt: 'desc' },
       }),
       loadMarketRatings(this.prisma, apps, now),
-      loadHeldFingerprints(this.prisma, appIds),
+      loadHeldFingerprints(this.prisma, appIds, now),
     ]);
 
     const rankingsByApp = groupBy(rankings, (row) => row.appId);
@@ -470,6 +471,7 @@ export class ActionContextLoader {
             heldLint: held.lint.get(app.id) ?? new Set(),
             heldCapped: held.capped.get(app.id) ?? new Set(),
             declined: held.declined.get(app.id) ?? new Set(),
+            moved: held.moved.get(app.id) ?? new Set(),
           },
           serpByKeyword,
           volatility,
@@ -555,6 +557,7 @@ export class ActionContextLoader {
       heldLint: ReadonlySet<string>;
       heldCapped: ReadonlySet<string>;
       declined: ReadonlySet<string>;
+      moved: ReadonlySet<string>;
     },
     serpByKeyword: Map<
       string,
@@ -637,6 +640,7 @@ export class ActionContextLoader {
       heldLintFingerprints: rows.heldLint,
       heldCappedFingerprints: rows.heldCapped,
       declinedKeywordFingerprints: rows.declined,
+      movedKeywordFingerprints: rows.moved,
       audit: toAuditSnapshot(rows.audit),
       changeEvents: rows.changes
         .filter((row) => isChangeField(row.field))

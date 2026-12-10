@@ -1,5 +1,5 @@
 import { Store } from '@prisma/client';
-import { buildListingAudit } from './listing-audit-builder';
+import { actionCoverageOf, buildListingAudit } from './listing-audit-builder';
 import { inputs, sourcesOf, texts, tracked } from './listing-audit.fixture';
 
 describe('buildListingAudit', () => {
@@ -110,6 +110,43 @@ describe('buildListingAudit', () => {
       appName: 'Photo Lab',
       competitorNames: ['Snapseed'],
       trackedKeywords: ['photo editor', 'collage maker'],
+      ownNames: [],
     });
+  });
+
+  it('judges a Google Play title with the names of the app', () => {
+    const view = texts({ title: 'Free Fire', summary: 'Battle with friends' });
+    const ownNames = ['Garena', 'com', 'dts', 'freefireth'];
+    const policyTerms = (built: ReturnType<typeof buildListingAudit>) =>
+      built.fields
+        .find((field) => field.field === 'title')
+        ?.issues.filter((issue) => issue.rule === 'policy-term');
+
+    const named = buildListingAudit(
+      inputs(Store.GOOGLE_PLAY, view, { ownNames }),
+    );
+    expect(policyTerms(named)).toEqual([]);
+    expect(named.lintSubject.ownNames).toEqual(ownNames);
+    expect(
+      policyTerms(buildListingAudit(inputs(Store.GOOGLE_PLAY, view))),
+    ).toHaveLength(1);
+  });
+
+  it('keeps the strong split off the public rows and hands it to actions', () => {
+    const split = tracked('photo editor');
+    const other = { ...tracked('collage maker'), keywordId: 'kw_collage' };
+    const built = buildListingAudit(
+      inputs(
+        Store.APP_STORE,
+        texts({ title: 'Photo Lab', subtitle: 'Editor tools' }),
+        { active: [split, other] },
+      ),
+    );
+
+    expect(built.strongSplit).toEqual(new Set([split.keywordId]));
+    expect(built.coverage[0]).not.toHaveProperty('strongSplit');
+    const rows = actionCoverageOf(built);
+    expect(rows[0]).toEqual({ ...built.coverage[0], strongSplit: true });
+    expect(rows[1]).toBe(built.coverage[1]);
   });
 });

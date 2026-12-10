@@ -5,6 +5,7 @@ export * from './word-density';
 export * from './annotations';
 export * from './free-words';
 export * from './lint';
+export * from './own-names';
 export * from './plurals';
 export * from './scores';
 export * from './seasonal';

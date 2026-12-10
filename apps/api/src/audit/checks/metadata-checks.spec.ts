@@ -456,6 +456,26 @@ describe('titleChecks', () => {
     );
   });
 
+  it('reads no claim in a Google Play title that is the name of the app', () => {
+    const policyOf = (ownNames?: string[]) =>
+      titleChecks(
+        playContext({
+          title: 'Free Fire',
+          keywords: titleKeywords,
+          ...(ownNames ? { ownNames } : {}),
+        }),
+      ).find((item) => item.id === 'title-policy');
+
+    const named = policyOf(['Garena', 'com', 'dts', 'freefireth']);
+    expect(named?.status).toBe('pass');
+    expect(named?.advice).toBeNull();
+    const unnamed = policyOf();
+    expect(unnamed?.status).toBe('warn');
+    expect(unnamed?.advice?.title).toBe(
+      'Remove \u201cfree\u201d from your title',
+    );
+  });
+
   it('weighs a Google Play title term that makes no claim lighter than a claim', () => {
     const policyOf = (title: string) =>
       titleChecks(playContext({ title, keywords: titleKeywords })).find(

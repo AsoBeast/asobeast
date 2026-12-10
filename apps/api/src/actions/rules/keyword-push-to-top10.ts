@@ -1,5 +1,4 @@
 import {
-  KeywordCoverageRow,
   KeywordPushToTop10Evidence,
   MetadataField,
   Store,
@@ -9,8 +8,9 @@ import { fitsOwnListing } from '../../keywords/keyword-class';
 import {
   KeywordPlacement,
   placementPurpose,
-  STRONG_FIELDS,
 } from '../../metadata/keyword-placements';
+import type { ActionCoverageRow } from '../../metadata/listing-audit-builder';
+import { STRONG_FIELDS } from '../../metadata/strong-fields';
 import { median } from '../../scoring/curves';
 import { OPPORTUNITY_MIN_RELEVANCE } from '../../scoring/opportunity';
 import type {
@@ -93,7 +93,7 @@ function qualifies(
 }
 
 function weaklyCovered(
-  row: KeywordCoverageRow | undefined,
+  row: ActionCoverageRow | undefined,
   store: Store,
 ): MetadataField[] | null {
   if (!row || placementPurpose(row, store) !== 'strengthen') return null;
@@ -258,7 +258,7 @@ export function detectKeywordPushToTop10(
       .map((detection) => `${detection.appId}:${detection.keywordId}`),
   );
   const holds = heldKeywords(context, now);
-  const plans = plannedUncovered(context, holds);
+  const plans = plannedUncovered(context, now, holds);
   return context.apps.flatMap((app) =>
     detectForApp(app, { claimed, holds, plans }, now),
   );
