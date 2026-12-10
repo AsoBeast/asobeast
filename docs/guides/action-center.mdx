@@ -89,13 +89,14 @@ Some actions describe something the run cannot see today, and a rule that finds 
 
 A keyword you removed, or a competitor you stopped tracking, is different: its open or snoozed action resolves after two days, and its done action is never confirmed, because nothing measured the fix. A suggestion to stop tracking a keyword is the exception: removing or pausing that keyword is the fix, so it closes as usual. It stays marked as verifying until it is pruned. The same holds for a done action about an event that has left its window: an investigation of a drop after your metadata change, of a competitor that moved ahead or of a new review theme stays verifying once the change is older than 14 days or a newer version replaced the one the theme was about, because the rule can no longer tell whether the numbers recovered. An open one resolves.
 
-When a store changes how its search works, positions can move on one night for a reason that is not yours. AsoBeast records each change and, for as many days as a rule looks back, holds the rules that compare positions between days. An open or snoozed action of those rules stays as it is, a done one is not confirmed and no new one opens. An action about a keyword or competitor you stopped tracking, or about an event that left its window, still closes as described above. Once the change is older than the rule's window, the rule judges again. A change of the proxy AsoBeast reaches the store through does not count, because it changes where a request comes from and not what the search answers.
+When a store changes how its search works, positions can move on one night for a reason that is not yours. AsoBeast records each change and, for as many days as a rule looks back, holds the rules that compare positions between days. An open or snoozed action of those rules stays as it is, a done one is not confirmed and no new one opens. An action about a keyword or competitor you stopped tracking, or about an event that left its window, still closes as described above. A drop or volatile result that a search change holds does not hold the listing advice for its keywords either. Once the change is older than the rule's window, the rule judges again. A change of the proxy AsoBeast reaches the store through does not count, because it changes where a request comes from and not what the search answers.
 
 | Rule | Held for |
 | --- | --- |
 | `keyword.defend`, `keyword.push_to_top10` | 7 days after a search change |
 | `serp.hold_volatile` | 8 days |
-| `rank.investigate_drop`, `rank.investigate_unexplained_drop`, `market.improve_country` | 14 days |
+| `rank.investigate_unexplained_drop`, `market.improve_country` | 14 days |
+| `rank.investigate_drop` | 17 days, its 14 day window and the 3 days before a change it compares with |
 | `competitor.investigate_overtake` | 21 days |
 
 ## How are duplicate actions prevented?

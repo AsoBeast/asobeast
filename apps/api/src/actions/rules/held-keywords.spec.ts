@@ -82,6 +82,36 @@ describe('heldKeywords', () => {
     expect(heldKeywords(actionContext([app]), NOW).size).toBe(0);
   });
 
+  describe('across a store search change', () => {
+    const changed = (app: ActionContextApp) =>
+      actionContext([app], {
+        searchRevisionChanges: new Map([['APP_STORE', [NOW]]]),
+      });
+
+    it('holds nothing for an unexplained drop the search change holds', () => {
+      expect(heldKeywords(changed(dropApp()), NOW).size).toBe(0);
+    });
+
+    it('holds nothing for a volatility the search change holds', () => {
+      const app = contextApp({
+        trackedKeywords: [trackedKeyword({ keywordId: 'kw_1' })],
+        volatilityByKeyword: new Map([['kw_1', 60]]),
+      });
+
+      expect(heldKeywords(changed(app), NOW).size).toBe(0);
+    });
+
+    it('still holds a keyword of the other store', () => {
+      const app = contextApp({
+        store: 'GOOGLE_PLAY',
+        trackedKeywords: [trackedKeyword({ keywordId: 'kw_1' })],
+        volatilityByKeyword: new Map([['kw_1', 60]]),
+      });
+
+      expect(heldKeywords(changed(app), NOW).size).toBe(1);
+    });
+  });
+
   it('names the volatile hold when both apply', () => {
     const app = dropApp({
       volatilityByKeyword: new Map([['kw_us_1', 60]]),

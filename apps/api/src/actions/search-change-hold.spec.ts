@@ -5,7 +5,10 @@ import { MARKET_WINDOW_DAYS } from './rules/market-improve-country';
 import { OVERTAKE_WINDOW_DAYS } from './rules/competitor-investigate-overtake';
 import { DEFEND_WINDOW_DAYS } from './rules/keyword-defend';
 import { PUSH_WINDOW_DAYS } from './rules/keyword-push-to-top10';
-import { REGRESSION_WINDOW_DAYS } from './rules/rank-investigate-drop';
+import {
+  REGRESSION_MEAN_DAYS,
+  REGRESSION_WINDOW_DAYS,
+} from './rules/rank-investigate-drop';
 import { UNEXPLAINED_WINDOW_DAYS } from './rules/rank-investigate-unexplained-drop';
 import { actionContext, contextApp } from './rules/rule-context.fixture';
 import { VOLATILITY_WINDOW_DAYS } from './rules/serp-volatility';
@@ -70,7 +73,7 @@ describe('searchChangeInWindow', () => {
 
   it('ties each window to its rule constant', () => {
     expect(SEARCH_CHANGE_WINDOWS).toEqual({
-      'rank.investigate_drop': REGRESSION_WINDOW_DAYS,
+      'rank.investigate_drop': REGRESSION_WINDOW_DAYS + REGRESSION_MEAN_DAYS,
       'rank.investigate_unexplained_drop': UNEXPLAINED_WINDOW_DAYS,
       'keyword.defend': DEFEND_WINDOW_DAYS,
       'keyword.push_to_top10': PUSH_WINDOW_DAYS,
