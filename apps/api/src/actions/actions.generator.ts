@@ -65,6 +65,14 @@ interface AppliedSteps {
   apps: number;
 }
 
+const NOTHING_APPLIED: AppliedSteps = { applied: [], failures: [], apps: 0 };
+
+function throwWhenNothingSaved(phases: readonly AppliedSteps[]): void {
+  const failures = phases.flatMap((phase) => phase.failures);
+  const apps = phases.reduce((sum, phase) => sum + phase.apps, 0);
+  if (failures.length > 0 && failures.length === apps) throw failures[0];
+}
+
 export interface ActionGenerationResult {
   opened: number;
   refreshed: number;
@@ -107,7 +115,7 @@ export class ActionsGenerator {
     now = new Date(),
   ): Promise<ActionGenerationResult> {
     const started = Date.now();
-    const woken = await this.wakeExpiredSnoozes(now);
+    const wake = await this.wakeExpiredSnoozes(now);
     const context = await this.loader.load(budget, now);
 
     const { detections, evaluated } = runDetectors(
@@ -125,14 +133,15 @@ export class ActionsGenerator {
     }
     const existing = await this.loadExisting(context.workspaceId);
 
-    const result = await this.reconcile(
+    const { result, saved } = await this.reconcile(
       context,
       scored,
       existing,
       evaluated,
       now,
     );
-    result.touched += woken;
+    throwWhenNothingSaved([wake, saved]);
+    result.touched += wake.applied.length;
     result.durationMs = Date.now() - started;
 
     this.logger.log(
@@ -150,7 +159,7 @@ export class ActionsGenerator {
     return result;
   }
 
-  private async wakeExpiredSnoozes(now: Date): Promise<number> {
+  private async wakeExpiredSnoozes(now: Date): Promise<AppliedSteps> {
     const rows = await this.prisma.actionItem.findMany({
       where: { status: 'SNOOZED', snoozedUntil: { lte: now } },
       select: {
@@ -174,8 +183,7 @@ export class ActionsGenerator {
           ]
         : [],
     );
-    const { applied } = await this.applyEachApp(steps);
-    return applied.length;
+    return this.applyEachApp(steps);
   }
 
   private async loadExisting(
@@ -284,10 +292,10 @@ export class ActionsGenerator {
     existing: Map<string, ExistingRow>,
     evaluated: Set<ActionRule>,
     now: Date,
-  ): Promise<ActionGenerationResult> {
+  ): Promise<{ result: ActionGenerationResult; saved: AppliedSteps }> {
     const result = EMPTY_RESULT(0);
     if (scored.length === 0 && existing.size === 0) {
-      return result;
+      return { result, saved: NOTHING_APPLIED };
     }
 
     const live = scored.filter((detection) => !detection.withheld);
@@ -328,19 +336,13 @@ export class ActionsGenerator {
       });
     }
 
-    const applied = await this.applySteps(steps);
-    for (const step of applied) result[step.counter] += 1;
+    const saved = await this.applyEachApp(steps);
+    for (const step of saved.applied) result[step.counter] += 1;
     result.openedActions = await this.resolveOpened(
       context.workspaceId,
-      applied.flatMap((step) => (step.surfaced ? [step.surfaced] : [])),
+      saved.applied.flatMap((step) => (step.surfaced ? [step.surfaced] : [])),
     );
-    return result;
-  }
-
-  private async applySteps(steps: PlannedStep[]): Promise<PlannedStep[]> {
-    const { applied, failures, apps } = await this.applyEachApp(steps);
-    if (apps > 0 && failures.length === apps) throw failures[0];
-    return applied;
+    return { result, saved };
   }
 
   private async applyEachApp(steps: PlannedStep[]): Promise<AppliedSteps> {

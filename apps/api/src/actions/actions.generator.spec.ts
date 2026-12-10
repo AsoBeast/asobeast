@@ -2049,6 +2049,44 @@ describe('ActionsGenerator', () => {
       expect(result.touched).toBe(0);
     });
 
+    const dueSnooze = (appId: string) => ({
+      id: `act_woken_${appId}`,
+      workspaceId: 'ws_default',
+      appId,
+      priority: 'high' as const,
+      impact: 70,
+      snoozedUntil: new Date(NOW.getTime() - DAY_MS),
+    });
+
+    it('fails the run when its only write, a wake, fails', async () => {
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+      const prisma = buildPrisma();
+      prisma.snoozedRows.push(dueSnooze('app_1'));
+      prisma.actionItem.updateMany.mockImplementationOnce(() =>
+        Promise.reject(new Error('lock timeout')),
+      );
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      await expect(
+        generatorFor(twoAppContext(), prisma).generateForWorkspace(budget, NOW),
+      ).rejects.toThrow('lock timeout');
+    });
+
+    it('completes the run when a wake saved and every later app failed', async () => {
+      onePerApp();
+      const prisma = buildPrisma([], [], ['app_1', 'app_2']);
+      prisma.snoozedRows.push(dueSnooze('app_1'));
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const result = await generatorFor(
+        twoAppContext(),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.touched).toBe(1);
+      expect(result.opened).toBe(0);
+    });
+
     it('logs the app that could not be saved by its id', async () => {
       onePerApp();
       const error = jest
