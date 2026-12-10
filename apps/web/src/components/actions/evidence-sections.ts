@@ -39,6 +39,7 @@ import {
   ACTION_RULE_LABEL,
   percent,
   searchedDepth,
+  reportedSince,
   summarizeEvidence,
 } from "./action-copy";
 import { CHANGE_FIELD_WORD } from "./action-headline";
@@ -609,11 +610,15 @@ function sections(evidence: ActionEvidence): Sections {
   }
 }
 
-export function evidenceSections(evidence: ActionEvidence): EvidenceSections {
+export function evidenceSections(
+  evidence: ActionEvidence,
+  seenAt?: string,
+): EvidenceSections {
   const { facts, lists } = sections(evidence);
+  const since = reportedSince(evidence, seenAt);
   return {
-    facts,
+    facts: since ? [...facts, fact("Reported since", formatDay(since))] : facts,
     lists: lists.filter((list) => list.items.length > 0),
-    summary: summarizeEvidence(evidence),
+    summary: summarizeEvidence(evidence, seenAt),
   };
 }

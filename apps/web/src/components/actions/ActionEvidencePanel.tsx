@@ -49,8 +49,10 @@ function EvidenceLists({ lists }: { lists: EvidenceList[] }) {
 
 export function ActionEvidencePanel({
   evidence,
+  seenAt,
 }: {
   evidence: ActionEvidence | null;
+  seenAt?: string;
 }) {
   if (!evidence) {
     return (
@@ -60,7 +62,7 @@ export function ActionEvidencePanel({
     );
   }
 
-  const { facts, lists, summary } = evidenceSections(evidence);
+  const { facts, lists, summary } = evidenceSections(evidence, seenAt);
 
   return (
     <div className="flex flex-col gap-3">

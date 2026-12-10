@@ -29,6 +29,25 @@ const lists = (evidence: ActionEvidence) =>
   );
 
 describe("evidenceSections", () => {
+  it("adds when a lasting drop was first reported", () => {
+    const seenAt = "2026-10-14T03:00:00.000Z";
+    for (const id of ["act-slide", "act-conversion", "act-decline"]) {
+      const evidence = evidenceOf(id);
+      const lasting = Object.assign({}, evidence, { since: "2026-10-06" });
+      const sinceOf = (shown: ActionEvidence, at?: string) =>
+        evidenceSections(shown, at).facts.find(
+          (fact) => fact.label === "Reported since",
+        )?.value;
+
+      expect(sinceOf(lasting, seenAt)).toBe("Oct 6, 2026");
+      expect(
+        sinceOf(Object.assign({}, evidence, { since: "2026-10-14" }), seenAt),
+      ).toBe(undefined);
+      expect(sinceOf(evidence, seenAt)).toBe(undefined);
+      expect(sinceOf(lasting)).toBe(undefined);
+    }
+  });
+
   it("shows the product page views a page action was judged on", () => {
     const evidence: ActionEvidence = {
       rule: "listing.cpp_underperforms",
