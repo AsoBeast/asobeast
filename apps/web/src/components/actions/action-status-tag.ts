@@ -18,10 +18,10 @@ function doneTag(item: ActionItem): ActionStatusTag {
 function snoozeTag(
   snoozedUntil: string | null,
   zone: string,
-  now: Date,
+  snoozeOver: boolean,
 ): ActionStatusTag {
   if (!snoozedUntil) return { label: "Snoozed", tone: "neutral" };
-  return new Date(snoozedUntil).getTime() <= now.getTime()
+  return snoozeOver
     ? { label: "Wakes at the next daily run", tone: "neutral" }
     : {
         label: `Snoozed until ${formatMomentDate(snoozedUntil, zone)}`,
@@ -32,12 +32,12 @@ function snoozeTag(
 export function actionStatusTag(
   item: ActionItem,
   zone: string,
-  now: Date,
+  snoozeOver: boolean,
 ): ActionStatusTag | null {
   if (item.degraded) return { label: "Evidence unavailable", tone: "warning" };
   switch (item.status) {
     case "SNOOZED":
-      return snoozeTag(item.snoozedUntil, zone, now);
+      return snoozeTag(item.snoozedUntil, zone, snoozeOver);
     case "DONE":
       return doneTag(item);
     case "RESOLVED":

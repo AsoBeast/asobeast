@@ -3,7 +3,6 @@ import { actionStatusTag } from "./action-status-tag";
 import { actionItem } from "./action-test-item";
 
 const healthy = { degraded: false } as const;
-const NOW = new Date("2026-07-01T00:00:00.000Z");
 
 describe("actionStatusTag", () => {
   it("names a snooze with its wake date", () => {
@@ -15,7 +14,7 @@ describe("actionStatusTag", () => {
           snoozedUntil: "2026-08-15T00:00:00.000Z",
         }),
         "UTC",
-        NOW,
+        false,
       ),
     ).toEqual({ label: "Snoozed until Aug 15, 2026", tone: "neutral" });
   });
@@ -33,23 +32,21 @@ describe("actionStatusTag", () => {
           snoozedUntil: "2026-07-11T00:30:00.000Z",
         }),
         zone,
-        NOW,
+        false,
       )?.label,
     ).toBe(label);
   });
 
-  it.each([
-    [
-      "says a snooze whose day passed wakes at the next daily run",
-      "2026-06-30T00:00:00.000Z",
-    ],
-    ["treats the wake instant itself as passed", "2026-07-01T00:00:00.000Z"],
-  ])("%s", (_name, snoozedUntil) => {
+  it("says a snooze whose wake passed wakes at the next daily run", () => {
     expect(
       actionStatusTag(
-        actionItem({ ...healthy, status: "SNOOZED", snoozedUntil }),
+        actionItem({
+          ...healthy,
+          status: "SNOOZED",
+          snoozedUntil: "2026-06-30T00:00:00.000Z",
+        }),
         "UTC",
-        NOW,
+        true,
       ),
     ).toEqual({ label: "Wakes at the next daily run", tone: "neutral" });
   });
@@ -63,7 +60,7 @@ describe("actionStatusTag", () => {
           snoozedUntil: "2026-07-01T00:00:01.000Z",
         }),
         "UTC",
-        NOW,
+        false,
       )?.label,
     ).toBe("Snoozed until Jul 1, 2026");
   });
@@ -79,42 +76,42 @@ describe("actionStatusTag", () => {
       actionStatusTag(
         actionItem({ ...done, lastSeenAt: "2026-07-28T03:00:00.000Z" }),
         "UTC",
-        NOW,
+        false,
       )?.label,
     ).toBe("Verifying");
     expect(
       actionStatusTag(
         actionItem({ ...done, lastSeenAt: "2026-07-30T03:00:00.000Z" }),
         "UTC",
-        NOW,
+        false,
       )?.label,
     ).toBe("Still detected");
     expect(
       actionStatusTag(
         actionItem({ ...done, verifiedAt: "2026-07-30T03:00:00.000Z" }),
         "UTC",
-        NOW,
+        false,
       ),
     ).toEqual({ label: "Confirmed fixed", tone: "success" });
   });
 
   it("counts reopenings, and says when a rule stopped on its own", () => {
     expect(
-      actionStatusTag(actionItem({ ...healthy, reopenCount: 2 }), "UTC", NOW)
+      actionStatusTag(actionItem({ ...healthy, reopenCount: 2 }), "UTC", false)
         ?.label,
     ).toBe("Reopened 2×");
     expect(
       actionStatusTag(
         actionItem({ ...healthy, status: "RESOLVED" }),
         "UTC",
-        NOW,
+        false,
       )?.label,
     ).toBe("Resolved on its own");
-    expect(actionStatusTag(actionItem(healthy), "UTC", NOW)).toBeNull();
+    expect(actionStatusTag(actionItem(healthy), "UTC", false)).toBeNull();
   });
 
   it("flags evidence that can no longer be read", () => {
-    expect(actionStatusTag(actionItem(), "UTC", NOW)?.label).toBe(
+    expect(actionStatusTag(actionItem(), "UTC", false)?.label).toBe(
       "Evidence unavailable",
     );
   });
