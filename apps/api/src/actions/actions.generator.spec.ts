@@ -1419,7 +1419,9 @@ describe('ActionsGenerator', () => {
       );
 
       expect(result.verified).toBe(0);
-      expect(prisma.updated).toEqual([]);
+      expect(prisma.updated.map((write) => write.data)).toEqual([
+        { lastSeenAt: NOW },
+      ]);
     });
 
     it('still resolves the action once the data is judged and the rule no longer fires', async () => {
@@ -1434,11 +1436,30 @@ describe('ActionsGenerator', () => {
         context,
         'keyword.prune',
         () => detectKeywordPrune(context),
-        {},
+        { missedSince: new Date(NOW.getTime() - DAY_MS) },
         'kw_1',
       );
 
       expect(result.resolved).toBe(1);
+    });
+
+    it('does not resolve on the first miss of a judged rule', async () => {
+      const context = pruneContext([
+        ...Array.from({ length: 27 }, () => null),
+        12,
+        12,
+        12,
+      ]);
+
+      const { result } = await run(
+        context,
+        'keyword.prune',
+        () => detectKeywordPrune(context),
+        { missedSince: null },
+        'kw_1',
+      );
+
+      expect(result.resolved).toBe(0);
     });
   });
 
