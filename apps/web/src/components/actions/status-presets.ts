@@ -3,6 +3,7 @@ import { ACTION_DEFAULT_STATUSES } from "@/lib/search-params";
 
 export const STATUS_PRESETS = [
   { key: "todo", label: "To do", statuses: ACTION_DEFAULT_STATUSES },
+  { key: "SNOOZED", label: "Snoozed", statuses: ["SNOOZED"] },
   { key: "DONE", label: "Done", statuses: ["DONE"] },
   { key: "DISMISSED", label: "Dismissed", statuses: ["DISMISSED"] },
   { key: "RESOLVED", label: "Resolved", statuses: ["RESOLVED"] },
