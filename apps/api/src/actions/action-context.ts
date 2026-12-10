@@ -126,6 +126,7 @@ export interface ActionContextApp {
   storeAppId: string;
   country: string;
   defaultLocalization: string | null;
+  recordedLocalizations: ReadonlySet<string>;
   delisted: boolean;
   unlistedMarkets: ReadonlySet<string>;
   trackedKeywords: TrackedKeywordItem[];
@@ -330,6 +331,7 @@ export class ActionContextLoader {
         delistedAt: true,
         unlistedMarkets: true,
         defaultLocalization: true,
+        appLocalizations: { select: { localization: true } },
         competitors: { select: { id: true, storeAppId: true, name: true } },
       },
       orderBy: { createdAt: 'asc' },
@@ -556,6 +558,7 @@ export class ActionContextLoader {
       delistedAt: Date | null;
       unlistedMarkets: string[];
       defaultLocalization: string | null;
+      appLocalizations: Array<{ localization: string }>;
       competitors: Array<{
         id: string;
         storeAppId: string;
@@ -664,6 +667,9 @@ export class ActionContextLoader {
       storeAppId: app.storeAppId,
       country: app.country,
       defaultLocalization: app.defaultLocalization,
+      recordedLocalizations: new Set(
+        app.appLocalizations.map((row) => row.localization),
+      ),
       delisted: app.delistedAt !== null,
       unlistedMarkets: new Set(app.unlistedMarkets),
       trackedKeywords,

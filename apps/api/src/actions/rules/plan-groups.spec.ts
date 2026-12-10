@@ -98,6 +98,16 @@ describe('planGroupOf', () => {
     expect(planGroupOf(app, 'de')).toBe('de');
   });
 
+  it('keeps a recorded localization apart though its text equals home', () => {
+    const app = contextApp({
+      metadataFields: HOME,
+      recordedLocalizations: new Set(['en-US', 'de']),
+      marketMetadata: [marketEntry('de', { fields: HOME })],
+    });
+
+    expect(planGroupOf(app, 'de')).toBe('de');
+  });
+
   it('never groups a market with home when the home title is unknown', () => {
     const app = contextApp({ marketMetadata: [marketEntry('de')] });
 

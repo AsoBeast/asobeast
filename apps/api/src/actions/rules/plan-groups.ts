@@ -12,6 +12,7 @@ export type PlanGroupApp = Pick<
   | 'store'
   | 'country'
   | 'defaultLocalization'
+  | 'recordedLocalizations'
   | 'coverage'
   | 'metadataFields'
   | 'placements'
@@ -48,10 +49,13 @@ export function planGroupOf(app: PlanGroupApp, country: string): string {
   if (app.store === 'GOOGLE_PLAY') return country;
   const home = defaultLocalizationIn(app, app.country);
   if (country === app.country) return home;
+  const own = defaultLocalizationIn(app, country);
   const market = app.marketMetadata.find((entry) => entry.country === country);
-  return market && showsHomeText(app.metadataFields, market.fields)
+  return !app.recordedLocalizations.has(own) &&
+    market &&
+    showsHomeText(app.metadataFields, market.fields)
     ? home
-    : defaultLocalizationIn(app, country);
+    : own;
 }
 
 export function groupStart(
