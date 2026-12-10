@@ -168,7 +168,6 @@ function detectForChange(
   const { app, country } = market;
   const before = points.filter((point) => point.date < change.date);
   const after = points.filter((point) => point.date >= change.date);
-  if (points.length === 0) return null;
   const thin =
     before.length < REGRESSION_MIN_OBSERVED_DAYS ||
     after.length < REGRESSION_MIN_OBSERVED_DAYS;

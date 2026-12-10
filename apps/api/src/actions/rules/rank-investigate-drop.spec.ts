@@ -437,13 +437,18 @@ describe('rank.investigate_drop', () => {
     );
   });
 
-  it('stays silent when there is no visibility history at all', () => {
-    expect(
-      detectRankInvestigateDrop(
-        context([app(history({ beforeDays: 0, afterDays: 0 }))]),
-        NOW,
-      ),
-    ).toEqual([]);
+  it('holds a market action whose keywords have no checks at all', () => {
+    const live = detectRankInvestigateDrop(context([app()]), NOW);
+    const unchecked = detectRankInvestigateDrop(
+      context([app(history({ beforeDays: 0, afterDays: 0 }))]),
+      NOW,
+    );
+
+    expect(unchecked).toHaveLength(1);
+    expect(unchecked[0]).toMatchObject({ withheld: true, terms: NO_TERMS });
+    expect(scoreDetection(unchecked[0]).fingerprint).toBe(
+      scoreDetection(live[0]).fingerprint,
+    );
   });
 
   it('treats recovery within tolerance as resolved', () => {
