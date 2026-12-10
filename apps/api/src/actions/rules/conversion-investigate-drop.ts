@@ -98,7 +98,7 @@ type Judgement = DetectedAction['terms'] | 'hold' | null;
 
 function judge(before: Side, after: Side): Judgement {
   const traffic = relativeChange(after.pageViews, before.pageViews);
-  if (traffic < -CONVERSION_PAGE_VIEW_TOLERANCE || after.pageViews === 0) {
+  if (traffic < -CONVERSION_PAGE_VIEW_TOLERANCE) {
     return 'hold';
   }
   const rateBefore = before.gets / before.pageViews;
