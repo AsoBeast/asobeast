@@ -9,7 +9,9 @@ import {
   OwnIdentity,
   isOwnLeader,
   namedByLeaders,
+  namedByOwnLeaders,
 } from './leader-brands';
+import { developerWordsOf } from './brand-words';
 
 const leader = (
   title: string,
@@ -645,6 +647,61 @@ describe('a cyrillic keyword', () => {
         OWN,
       ),
     ).toBe(true);
+  });
+});
+
+const VIPPS = 'Vipps MobilePay AS';
+
+const MOBILEPAY_LEADERS = [
+  leader('MobilePay', VIPPS),
+  leader('Get paid - by Vipps MobilePay', VIPPS),
+  leader('Vipps', VIPPS),
+  leader('Mobily Pay', 'Etihad Digital Financial Company'),
+  leader('PayPal - Send, Manage, Pay', 'PayPal, Inc.'),
+  leader('Mobile Point-of-sale', VIPPS),
+  leader('ChatGPT', 'OpenAI OpCo, LLC'),
+];
+
+const VIPPS_IDENTITY: OwnIdentity = {
+  appIds: [],
+  developerWords: developerWordsOf(VIPPS),
+};
+
+describe('namedByOwnLeaders', () => {
+  it('reads a name an own leader leads with', () => {
+    expect(
+      namedByOwnLeaders(['mobilepay'], MOBILEPAY_LEADERS, VIPPS_IDENTITY),
+    ).toBe(true);
+  });
+
+  it('reads no own name a rival also carries', () => {
+    expect(
+      namedByOwnLeaders(
+        ['mobilepay'],
+        [...MOBILEPAY_LEADERS, leader('Mobilepay Wallet', 'Other Dev')],
+        VIPPS_IDENTITY,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads the first three leaders only', () => {
+    expect(
+      namedByOwnLeaders(
+        ['mobilepay'],
+        [...FILLER, leader('MobilePay', VIPPS)],
+        VIPPS_IDENTITY,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no own name from a word an own title holds later', () => {
+    expect(
+      namedByOwnLeaders(
+        ['wallet'],
+        [leader('Pay Wallet', VIPPS), ...FILLER],
+        VIPPS_IDENTITY,
+      ),
+    ).toBe(false);
   });
 });
 

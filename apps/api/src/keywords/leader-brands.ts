@@ -193,6 +193,23 @@ function oneBrand(
   return imitated || dominant;
 }
 
+export function namedByOwnLeaders(
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): boolean {
+  if (words.length === 0 || words.length > BRAND_NAME_MAX_WORDS) return false;
+  const ownLeads = leaders
+    .slice(0, LEADER_BRAND_RANKS)
+    .some((leader) => isOwnLeader(leader, own) && leadsTitle(leader, words));
+  return (
+    ownLeads &&
+    !leaders.some(
+      (leader) => !isOwnLeader(leader, own) && carriesKeyword(leader, words),
+    )
+  );
+}
+
 const holdsWord = (candidates: readonly string[], word: string): boolean =>
   candidates.some((candidate) => matchesEither(candidate, word));
 

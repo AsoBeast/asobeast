@@ -434,6 +434,37 @@ describe('competitor brands read from the search leaders', () => {
     ).toBe('generic');
   });
 
+  it("classes a sister app's name as an own brand", () => {
+    const vipps = profileOf('Vipps', 'Vipps MobilePay AS', '984380185');
+    const leaders = [
+      leader('MobilePay', 'Vipps MobilePay AS'),
+      leader('Get paid - by Vipps MobilePay', 'Vipps MobilePay AS'),
+      leader('Vipps', 'Vipps MobilePay AS', '984380185'),
+      leader('Mobily Pay', 'Etihad Digital Financial Company'),
+    ];
+    expect(
+      classOf(
+        'mobilepay',
+        { serpRelevance: 0.2, leaders, listingWords: [] },
+        vipps,
+      ),
+    ).toBe('ownBrand');
+    expect(
+      classOf(
+        'mobilepay',
+        { serpRelevance: 0.6, leaders, listingWords: [] },
+        vipps,
+      ),
+    ).toBe('generic');
+    expect(
+      classOf(
+        'vipps',
+        { serpRelevance: 0.2, leaders, listingWords: [] },
+        vipps,
+      ),
+    ).toBe('ownBrand');
+  });
+
   it('reads the own name before the leaders', () => {
     const santander = profileOf('Santander', BANCO, '498944221');
     expect(
