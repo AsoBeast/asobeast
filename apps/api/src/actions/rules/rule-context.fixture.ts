@@ -1,11 +1,19 @@
 import type {
+  ActionRule,
   DailyBudget,
   MetadataField,
   TrackedKeywordItem,
 } from '@asobeast/shared';
+import { RANK_DEPTH } from '@asobeast/shared';
 import type { KeywordPlacement } from '../../metadata/keyword-placements';
-import type { ActionContext, ActionContextApp } from '../action-context';
+import {
+  visibilitySeries,
+  type ActionContext,
+  type ActionContextApp,
+  type ActionRankingDay,
+} from '../action-context';
 import type { ActionMarketMetadata } from '../action-market-metadata';
+import type { DetectedAction } from '../action-rule';
 
 export const dailyBudget = (
   overrides: Partial<DailyBudget> = {},
@@ -109,6 +117,8 @@ export const contextApp = (
   store: 'APP_STORE',
   storeAppId: 'own-app',
   country: 'us',
+  delisted: false,
+  unlistedMarkets: new Set(),
   trackedKeywords: [],
   keywordsByCountry: new Map(),
   coverage: [],
@@ -118,6 +128,7 @@ export const contextApp = (
   heldLintFingerprints: new Set(),
   heldCappedFingerprints: new Set(),
   declinedKeywordFingerprints: new Set(),
+  movedKeywordFingerprints: new Set(),
   audit: null,
   changeEvents: [],
   visibilityByCountry: new Map(),
@@ -153,6 +164,7 @@ export const actionContext = (
   budget: dailyBudget(),
   reviewScoreMax: 2,
   rankDropThreshold: 5,
+  searchRevisionChanges: new Map(),
   ...overrides,
 });
 
@@ -237,3 +249,122 @@ export const ruleSampleContext = (): ActionContext =>
       ]),
     }),
   ]);
+
+export type RankedSeries = Pick<
+  ActionContextApp,
+  | 'trackedKeywords'
+  | 'keywordsByCountry'
+  | 'rankingDaysByKeyword'
+  | 'visibilityByCountry'
+>;
+
+const dayAfter = (from: string, days: number): string =>
+  new Date(Date.parse(`${from}T00:00:00.000Z`) + days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+
+export type RankedPositions = Record<
+  string,
+  readonly (number | null | undefined)[]
+>;
+
+export const keywordRows = (
+  prefix: string,
+  count: number,
+  positions: readonly (number | null | undefined)[],
+): RankedPositions =>
+  Object.fromEntries(
+    Array.from({ length: count }, (_, index) => [
+      `${prefix}_${index + 1}`,
+      positions,
+    ]),
+  );
+
+export const trackedFrom = (
+  days: number,
+  firstDay: number,
+): (null | undefined)[] =>
+  Array.from({ length: days }, (_, index) =>
+    index < firstDay ? undefined : null,
+  );
+
+export const rankedSeries = (
+  country: string,
+  positions: RankedPositions,
+  from: string,
+  keyword: (keywordId: string) => Partial<TrackedKeywordItem> = () => ({}),
+): RankedSeries => {
+  const keywords = Object.keys(positions).map((keywordId) =>
+    trackedKeyword({
+      keywordId,
+      text: keywordId,
+      country,
+      ...keyword(keywordId),
+    }),
+  );
+  const rankingDaysByKeyword = new Map<string, ActionRankingDay[]>(
+    Object.entries(positions).map(([keywordId, row]) => [
+      keywordId,
+      row.flatMap((position, index) =>
+        position === undefined
+          ? []
+          : [{ date: dayAfter(from, index), position }],
+      ),
+    ]),
+  );
+  const rows = [...rankingDaysByKeyword].flatMap(([keywordId, days]) =>
+    days.map((day) => ({
+      appId: 'app_1',
+      keywordId,
+      date: new Date(`${day.date}T00:00:00.000Z`),
+      position: day.position,
+      depth: day.depth ?? RANK_DEPTH,
+    })),
+  );
+  return {
+    trackedKeywords: keywords,
+    keywordsByCountry: new Map([[country, keywords]]),
+    rankingDaysByKeyword,
+    visibilityByCountry: new Map([[country, visibilitySeries(keywords, rows)]]),
+  };
+};
+
+export const rankedMarkets = (...markets: RankedSeries[]): RankedSeries => ({
+  trackedKeywords: markets.flatMap((market) => market.trackedKeywords),
+  keywordsByCountry: new Map(
+    markets.flatMap((market) => [...market.keywordsByCountry]),
+  ),
+  rankingDaysByKeyword: new Map(
+    markets.flatMap((market) => [...market.rankingDaysByKeyword]),
+  ),
+  visibilityByCountry: new Map(
+    markets.flatMap((market) => [...market.visibilityByCountry]),
+  ),
+});
+
+export const detectedAction = (
+  rule: ActionRule,
+  overrides: Partial<DetectedAction> = {},
+): DetectedAction => ({
+  rule,
+  appId: 'app_1',
+  store: 'APP_STORE',
+  country: 'us',
+  keywordId: 'kw_1',
+  discriminator: null,
+  terms: { reach: 0.8, severity: 0.8, confidence: 0.8 },
+  evidence: {
+    rule: 'keyword.add_uncovered',
+    opportunity: 80,
+    traffic: null,
+    difficulty: null,
+    volume: 80,
+    relevance: 80,
+    latestPosition: null,
+    indexedFields: ['title'],
+    uncoveredFields: ['title'],
+    keywordFieldCharsFree: null,
+    scoreProvenance: null,
+  },
+  ...overrides,
+});

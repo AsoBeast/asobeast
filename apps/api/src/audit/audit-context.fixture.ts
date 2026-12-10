@@ -204,6 +204,7 @@ const contextFor = (
     reviews: [],
     reviewScoreMax: 2,
     brandTokens: [],
+    ownNames: [],
     creative: emptyCreative(store, facts),
     aiStatus: { configured: false, model: null, generatedAt: null },
     run: null,

@@ -139,12 +139,18 @@ export interface ActionScope {
 
 export type PlacementBlock = string;
 
+export interface PlacementRemoval {
+  field: MetadataField;
+  words: string;
+}
+
 export interface ActionPlacement {
   field: MetadataField;
   words: string;
   needs: number;
   free: number;
   room: boolean;
+  removes?: PlacementRemoval;
 }
 
 export type KeywordHoldRule = Extract<
@@ -201,6 +207,7 @@ export interface KeywordPruneEvidence {
   traffic: number | null;
   relevance: number | null;
   dailyRequestsSaved: number;
+  checkedDepth?: number | null;
 }
 
 export interface ActionDroppedKeyword {
@@ -664,6 +671,7 @@ export interface ActionOpenedPayload {
     impact: number;
     firstSeenAt: string;
     reopened: boolean;
+    country?: string;
   };
   keyword: { id: string; text: string } | null;
   evidence: ActionEvidence;

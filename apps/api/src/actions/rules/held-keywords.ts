@@ -5,7 +5,11 @@ import type {
 } from '@asobeast/shared';
 import type { ActionContext } from '../action-context';
 import type { DetectedAction } from '../action-rule';
-import { detectRankInvestigateUnexplainedDrop } from './rank-investigate-unexplained-drop';
+import { searchChangeWithin } from '../search-change-window';
+import {
+  detectRankInvestigateUnexplainedDrop,
+  UNEXPLAINED_WINDOW_DAYS,
+} from './rank-investigate-unexplained-drop';
 import { isVolatile } from './serp-volatility';
 
 export type HeldKeywords = ReadonlyMap<string, KeywordHoldRule>;
@@ -18,7 +22,16 @@ export const heldKey = (
 
 function droppedKeys(context: ActionContext, now: Date): string[] {
   return detectRankInvestigateUnexplainedDrop(context, now)
-    .filter((detection) => !detection.withheld)
+    .filter(
+      (detection) =>
+        !detection.withheld &&
+        !searchChangeWithin(
+          context,
+          detection.appId,
+          UNEXPLAINED_WINDOW_DAYS,
+          now,
+        ),
+    )
     .flatMap((detection) =>
       (
         detection.evidence as RankInvestigateUnexplainedDropEvidence

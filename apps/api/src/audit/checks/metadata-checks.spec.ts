@@ -137,12 +137,27 @@ describe('shortDescriptionChecks', () => {
   it('fails a short description with a call to action', () => {
     const checks = shortDescriptionChecks(
       playContext({
-        summary: 'Download now, the best geo quiz',
+        summary: 'Download now, the #1 geo quiz',
         keywords: priority,
       }),
     );
 
     expect(checkOf(checks, 'short-description-policy')?.status).toBe('fail');
+  });
+
+  it('passes the policy check for a term that makes no claim', () => {
+    const checks = shortDescriptionChecks(
+      playContext({
+        summary: 'Find homes for sale and rent near you',
+        keywords: priority,
+      }),
+    );
+
+    expect(checkOf(checks, 'short-description-policy')).toMatchObject({
+      score: 10,
+      detail: 'No claims or calls to action found.',
+      advice: null,
+    });
   });
 
   it('scores a short description that covers two priority keywords', () => {
@@ -440,6 +455,49 @@ describe('titleChecks', () => {
       'Remove \u201cbest\u201d from your title',
     );
   });
+
+  it('reads no claim in a Google Play title that is the name of the app', () => {
+    const policyOf = (ownNames?: string[]) =>
+      titleChecks(
+        playContext({
+          title: 'Free Fire',
+          keywords: titleKeywords,
+          ...(ownNames ? { ownNames } : {}),
+        }),
+      ).find((item) => item.id === 'title-policy');
+
+    const named = policyOf(['Garena', 'com', 'dts', 'freefireth']);
+    expect(named?.status).toBe('pass');
+    expect(named?.advice).toBeNull();
+    const unnamed = policyOf();
+    expect(unnamed?.status).toBe('warn');
+    expect(unnamed?.advice?.title).toBe(
+      'Remove \u201cfree\u201d from your title',
+    );
+  });
+
+  it('weighs a Google Play title term that makes no claim lighter than a claim', () => {
+    const policyOf = (title: string) =>
+      titleChecks(playContext({ title, keywords: titleKeywords })).find(
+        (item) => item.id === 'title-policy',
+      );
+    const sale = policyOf('Zillow: Homes for Sale & Rent');
+    const claim = policyOf('Best Geo Quiz Game');
+
+    expect(sale?.detail).toBe('1 policy or formatting issues found.');
+    expect(sale?.score).toBeGreaterThan(claim?.score ?? 10);
+  });
+
+  it('asks to check a Google Play title term that makes no claim', () => {
+    const check = titleChecks(
+      playContext({ title: 'New Homes for Sale', keywords: titleKeywords }),
+    ).find((item) => item.id === 'title-policy');
+
+    expect(check?.advice).toEqual({
+      title: 'Check \u201cnew\u201d in your title',
+      fix: '"new" may read as a claim on Google Play; keep it out of a sentence that sells.',
+    });
+  });
 });
 
 describe('subtitleChecks', () => {
@@ -489,6 +547,37 @@ describe('subtitleChecks', () => {
     expect(
       checks.find((item) => item.id === 'subtitle-keyword')?.advice?.title,
     ).toBe('Add \u201ceditor\u201d to your subtitle');
+  });
+
+  it('subtitle advice says which words to take out of the keyword field', () => {
+    const checks = subtitleChecks(
+      appStoreContext({
+        title: 'Notably',
+        subtitle: 'Write and plan',
+        keywords: [keyword('habit tracker', 'primary', 80)],
+        placements: new Map([
+          [
+            'habit tracker',
+            [
+              {
+                ...placed('subtitle', 'habit tracker'),
+                removes: { field: 'keywordField', words: 'habit,tracker' },
+              },
+            ],
+          ],
+        ]),
+      }),
+    );
+
+    const advice = checks.find(
+      (item) => item.id === 'subtitle-keyword',
+    )?.advice;
+    expect(advice?.title).toBe(
+      'Add \u201chabit tracker\u201d to your subtitle',
+    );
+    expect(advice?.fix).toMatch(
+      /Take \u201chabit\u201d and \u201ctracker\u201d out of your keyword field so it does not repeat the subtitle\.$/,
+    );
   });
 
   it('subtitle advice skips a keyword the subtitle cannot take', () => {

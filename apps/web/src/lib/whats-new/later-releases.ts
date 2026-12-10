@@ -9,6 +9,11 @@ export const LATER_RELEASES: readonly Release[] = [
     changes: [
       {
         kind: "new",
+        title: "A Snoozed tab in the Action Center",
+        text: "The Action Center has a Snoozed tab beside To do, so you can review the actions you put off and reopen them early.",
+      },
+      {
+        kind: "new",
         title: "Compare your rankings between two days",
         text: "Pick two days on the rankings page and see your keywords side by side: the rank bands of each day, how many keywords rank and sit in the top 10, your visibility and average position, and which keywords entered or left the top 10 or started or stopped ranking. The changes you made to your listing and your notes between the two days sit beside them. One button compares the day before your last listing update with today, and the comparison exports as CSV.",
       },
@@ -108,9 +113,49 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "The App Store shows its English (Australia) page in Australia and New Zealand when asked for English (U.K.), so the U.K. listing there held the Australian subtitle. It now takes the subtitle of your U.K. listing, read since the day before, and where there is none the subtitle stays unknown, so a keyword it could hold is not called uncovered. The Traditional Chinese listing in the United States now reads its own subtitle too.",
       },
       {
+        kind: "fixed",
+        title: "Steadier Action Center advice",
+        text: "Tracking new keywords no longer reads as a visibility drop, a keyword that ranked in its last few checks is never suggested for removal, and alerts name the country the action is about. When the store stops listing your app or a country, or a store outage leaves too few days to judge, actions wait as they are instead of closing and coming back. The draft preview on the metadata page now counts actions that are open but waiting.",
+      },
+      {
+        kind: "fixed",
+        title: "Keyword advice that fits your listing",
+        text: "Action Center advice no longer asks you to add words the App Store already matches for you, such as app, free, to or a plural of a word you have. Raising a keyword from the keyword field into the subtitle now says which words to take out of the keyword field, and the keyword stays on your list when you do. Words like sale or new in a Google Play title are a warning instead of an error unless they sit beside a number or a price word, and no advice counts free room in a keyword field AsoBeast has not seen yet.",
+      },
+      {
+        kind: "fixed",
+        title: "Actions that close and return for real",
+        text: "An Action Center action now closes only after its rule has stayed quiet on two separate days, and an action that closed on its own or was confirmed fixed comes back only after its rule fires on two days in a row, so one failed check no longer closes an action and reopens it with an alert the next day. Actions about a keyword you paused, a country AsoBeast could not read or an app the store no longer lists wait as they are instead of closing as if they were fixed. A snooze that has run out ends in the next action run whatever its rule does, a dismissed action is kept while its rule keeps firing, and two pages whose names differ only in capitals no longer stop a workspace's actions from updating.",
+      },
+      {
+        kind: "fixed",
+        title: "Advice that keeps the words your keywords need",
+        text: "Action Center advice now leaves out only articles and short joining words such as a, the, of, to and with, so every word of do not disturb or off road is advised instead of being dropped. A keyword that already ranks in the top three is no longer advised, and a keyword whose words already sit across the title and subtitle of one localization gets no push. In languages written without spaces, a word your title already holds is no longer advised again. A Google Play title that is your app's own name, such as Free Fire, is no longer marked as a policy error. For up to two weeks after AsoBeast last advised moving a keyword's words out of the keyword field, the advice to add them back waits for that change to go live.",
+      },
+      {
+        kind: "fixed",
+        title: "Action Center rules that judge on what they know",
+        text: "A drop in a market after you changed that market's own listing now opens the action that ties the drop to your change, instead of calling it unexplained. A market no longer looks behind because one check was missed, and a competitor overtake is judged from the last positions that were really checked. When a rule has too little data to judge, such as a keyword to retire that has fewer than 30 checks and has not ranked lately, or an app with too few reviews, its action waits as it is instead of closing and coming back. The result of a finished action no longer reads a missed check as a fall. When the store listed fewer results than usual for a keyword to retire, its action now says how far the checks could look, and a keyword with no score yet is no longer called low volume.",
+      },
+      {
+        kind: "fixed",
+        title: "Competitor names stay out of keyword advice",
+        text: "Action Center advice no longer asks you to put another app's name into your listing when the search results show whose name it is: a keyword that one of the first three apps in its results is named after now reads as a competitor brand, unless several unrelated apps share the word. A name written joined or apart, such as e-Devlet and edevlet, now counts as your own name, and a word you track with and without accents, such as Türkiye and Turkiye, raises one action instead of two.",
+      },
+      {
+        kind: "fixed",
+        title: "A sturdier Action Center run",
+        text: "Each app is now saved on its own, so one app that cannot be saved no longer holds back the others, and the alert for a new action goes out before the run records its time, so a failure there cannot swallow it. Actions about listing text wait while the store no longer lists the app, as the other actions already did, and actions that compare rankings between days wait while the store changes how it searches, instead of reading that shift as your doing. An explanation is dropped when its action starts or stops waiting, and text written by other developers can no longer steer it.",
+      },
+      {
         kind: "improved",
         title: "Times in your own time zone",
         text: "Times across the app, such as when the next run starts, when a store last synced and when an alert happened, now read in your own time zone with the difference from UTC beside them, and dates follow your time zone too: when your trial ends or your plan renews, when a token expires, when a review was written and when an app was last updated. Hover any time to see it in UTC. The alerts page groups alerts by your own day. Chart days, check days and change days stay in UTC, as the daily run counts them, and say so where they sit beside a local time.",
+      },
+      {
+        kind: "new",
+        title: "Choose your time zone and clock",
+        text: "Settings has a new Time zone and clock section. Keep the time zone of your browser, read every time in UTC so your whole team sees the same clock, or pick any time zone you think in. Choose a 12 or 24 hour clock too: if your browser uses a 24 hour clock, times now read that way on their own. Your choice is saved with your account and follows you to every browser. Days, emails and exports stay in UTC.",
       },
     ],
   },

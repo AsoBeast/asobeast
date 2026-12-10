@@ -1,9 +1,11 @@
-import type {
-  ActionCategory,
-  ActionEvidence,
-  ActionPriority,
-  ActionRule,
-  ActionStatus,
+import {
+  RANK_DEPTH,
+  type ActionCategory,
+  type ActionEvidence,
+  type ActionPriority,
+  type ActionRule,
+  type ActionStatus,
+  type KeywordPruneEvidence,
 } from "@asobeast/shared";
 import { formatDay, formatMeasure, pluralize } from "@/lib/format";
 import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
@@ -107,6 +109,11 @@ export function summarizeEvidence(evidence: ActionEvidence): string {
       return never;
     }
   }
+}
+
+export function searchedDepth(evidence: KeywordPruneEvidence): number | null {
+  const depth = evidence.checkedDepth;
+  return typeof depth === "number" && depth < RANK_DEPTH ? depth : null;
 }
 
 export const ACTION_EVIDENCE_UNAVAILABLE =

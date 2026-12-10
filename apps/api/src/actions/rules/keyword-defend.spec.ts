@@ -284,15 +284,37 @@ describe('keyword.defend', () => {
     ).toEqual([]);
   });
 
-  it('needs at least the minimum observed days', () => {
+  it('holds a keyword below the minimum observed days instead of dropping it', () => {
     const thin = DEFAULT_SNAPSHOTS.slice(-(DEFEND_MIN_OBSERVED_DAYS - 1));
 
-    expect(
-      detectKeywordDefend(
-        context([app({ serpDaysByKeyword: new Map([['kw_1', thin]]) })]),
-        NOW,
-      ),
-    ).toEqual([]);
+    const detections = detectKeywordDefend(
+      context([app({ serpDaysByKeyword: new Map([['kw_1', thin]]) })]),
+      NOW,
+    );
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      rule: 'keyword.defend',
+      appId: 'app_1',
+      country: 'us',
+      keywordId: 'kw_1',
+      discriminator: null,
+      withheld: true,
+      terms: { reach: 0, severity: 0, confidence: 0 },
+    });
+    expect(evidenceOf(detections)).toMatchObject({
+      observedDays: DEFEND_MIN_OBSERVED_DAYS - 1,
+      yourPosition: 6,
+      entrants: [],
+      entrantsAtOrAbove: 0,
+    });
+  });
+
+  it('judges a keyword again once it has the minimum observed days', () => {
+    const [detection] = detectKeywordDefend(context([app()]), NOW);
+
+    expect(detection.withheld).toBeUndefined();
+    expect(evidenceOf([detection]).observedDays).toBe(DEFEND_MIN_OBSERVED_DAYS);
   });
 
   it('ignores entrants that all sit below you', () => {
@@ -378,19 +400,20 @@ describe('keyword.defend', () => {
     ).toEqual([]);
   });
 
-  it('skips an inactive keyword and a keyword with no SERP history', () => {
+  it('skips an inactive keyword and holds a keyword with no SERP history', () => {
     expect(
       detectKeywordDefend(
         context([app({ trackedKeywords: [keyword({ active: false })] })]),
         NOW,
       ),
     ).toEqual([]);
-    expect(
-      detectKeywordDefend(
-        context([app({ serpDaysByKeyword: new Map() })]),
-        NOW,
-      ),
-    ).toEqual([]);
+    const unseen = detectKeywordDefend(
+      context([app({ serpDaysByKeyword: new Map() })]),
+      NOW,
+    );
+    expect(unseen).toHaveLength(1);
+    expect(unseen[0].withheld).toBe(true);
+    expect(evidenceOf(unseen).observedDays).toBe(0);
   });
 
   it('tolerates a gap in the middle of the window', () => {
@@ -465,18 +488,20 @@ describe('keyword.defend', () => {
     ).toEqual(['new1', 'new2']);
   });
 
-  it('ignores snapshots older than the window', () => {
+  it('holds a keyword whose snapshots are all older than the window', () => {
     const stale = DEFAULT_SNAPSHOTS.map((snap, index) => ({
       ...snap,
       date: day(DEFEND_WINDOW_DAYS + 4 - index),
     }));
 
-    expect(
-      detectKeywordDefend(
-        context([app({ serpDaysByKeyword: new Map([['kw_1', stale]]) })]),
-        NOW,
-      ),
-    ).toEqual([]);
+    const detections = detectKeywordDefend(
+      context([app({ serpDaysByKeyword: new Map([['kw_1', stale]]) })]),
+      NOW,
+    );
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0].withheld).toBe(true);
+    expect(evidenceOf(detections).observedDays).toBe(0);
   });
 
   it('uses a neutral reach for an unscored keyword', () => {

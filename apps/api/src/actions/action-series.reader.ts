@@ -1,12 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { ActionItem, ActionTrend, ActionTrendMetric } from '@asobeast/shared';
 import {
   addDays,
-  referenceDate,
+  toDateKey,
   trackedRows,
-  visibilityPoints,
+  TrackedRow,
 } from '../analytics/analytics.support';
 import { PrismaService } from '../prisma/prisma.service';
+import { loadOwnNames } from '../metadata/own-names';
+import { normalizeDiscriminator } from './action-fingerprint';
 import {
   ACTION_TREND_RATING_DAYS,
   dailyPoints,
@@ -21,8 +24,35 @@ import {
   conversionPercent,
 } from './action-trend';
 import { lintErrorPoints, snapshotLintField } from './action-lint-trend';
+import { panelVisibilityPoints } from './rules/comparable-visibility';
+import type { ActionRankingDay, ActionVisibilityPoint } from './action-context';
 import { HOME_LISTING, listingIn } from '../apps/listing';
 import { finalThrough, marketFunnelScope } from '../store-connect/store-funnel';
+
+function panelPointsOf(rows: readonly TrackedRow[]): ActionVisibilityPoint[] {
+  const days = new Map<string, ActionRankingDay[]>(
+    rows.map((row) => [
+      row.keywordId,
+      row.keyword.rankings.map((ranking) => ({
+        date: toDateKey(ranking.date),
+        position: ranking.position,
+      })),
+    ]),
+  );
+  const keywords = rows.map((row) => ({
+    keywordId: row.keywordId,
+    traffic: row.keyword.metrics.at(0)?.traffic ?? null,
+  }));
+  const dates = [
+    ...new Set([...days.values()].flat().map((day) => day.date)),
+  ].sort();
+  return panelVisibilityPoints(keywords, days, dates);
+}
+
+interface FunnelDaySum {
+  date: Date;
+  _sum: { gets: number; uniqueImpressions: number; pageViews: number };
+}
 
 interface SeriesBody {
   depth: number | null;
@@ -32,6 +62,7 @@ interface SeriesBody {
 interface TrendSubject {
   metric: ActionTrendMetric;
   home: string | null;
+  storeAppId: string | null;
 }
 
 function trendKeywordId(item: ActionItem): string | null {
@@ -60,21 +91,22 @@ export class ActionSeriesReader {
 
   private async subjectOf(item: ActionItem): Promise<TrendSubject | null> {
     if (MARKET_TREND_METRIC[item.rule] === undefined) {
-      return { metric: TREND_METRIC[item.rule], home: null };
+      return { metric: TREND_METRIC[item.rule], home: null, storeAppId: null };
     }
     const app = await this.prisma.app.findFirst({
       where: { id: item.scope.appId },
-      select: { country: true },
+      select: { country: true, storeAppId: true },
     });
     if (!app) return null;
     return {
       metric: trendMetricOf(item.rule, item.scope.country, app.country),
       home: app.country,
+      storeAppId: app.storeAppId,
     };
   }
 
   private series(
-    { metric, home }: TrendSubject,
+    { metric, home, storeAppId }: TrendSubject,
     item: ActionItem,
     window: TrendWindow,
   ): Promise<SeriesBody | null> {
@@ -92,7 +124,7 @@ export class ActionSeriesReader {
       case 'conversion':
         return this.conversion(item, window);
       case 'lintErrors':
-        return this.lintErrors(item, window, home);
+        return this.lintErrors(item, window, home, storeAppId);
     }
   }
 
@@ -122,14 +154,11 @@ export class ActionSeriesReader {
     { from, to }: TrendWindow,
   ): Promise<SeriesBody> {
     const scope = { appId: item.scope.appId, country: item.scope.country };
-    const [rows, reference] = await Promise.all([
-      trackedRows(this.prisma, scope, addDays(from, -1), to),
-      referenceDate(this.prisma, scope),
-    ]);
+    const rows = await trackedRows(this.prisma, scope, addDays(from, -1), to);
     return {
       depth: null,
       points: dailyPoints(
-        visibilityPoints(rows, reference).map((point) => ({
+        panelPointsOf(rows).map((point) => ({
           date: new Date(point.date),
           value: point.visibility,
         })),
@@ -210,11 +239,7 @@ export class ActionSeriesReader {
         : null;
     const rows =
       pageTitle !== null
-        ? await this.prisma.storeFunnelPageDay.groupBy({
-            by: ['date'],
-            where: { ...where, pageTitle },
-            _sum: { gets: true, uniqueImpressions: true, pageViews: true },
-          })
+        ? await this.pageDaySums(where, pageTitle)
         : await this.prisma.storeFunnelDay.groupBy({
             by: ['date'],
             where,
@@ -236,6 +261,31 @@ export class ActionSeriesReader {
     };
   }
 
+  private async pageDaySums(
+    where: Prisma.StoreFunnelPageDayWhereInput,
+    pageTitle: string,
+  ): Promise<FunnelDaySum[]> {
+    const page = normalizeDiscriminator(pageTitle);
+    const rows = await this.prisma.storeFunnelPageDay.groupBy({
+      by: ['date', 'pageTitle'],
+      where,
+      _sum: { gets: true, uniqueImpressions: true, pageViews: true },
+    });
+    const byDate = new Map<number, FunnelDaySum>();
+    for (const row of rows) {
+      if (normalizeDiscriminator(row.pageTitle) !== page) continue;
+      const day = byDate.get(row.date.getTime()) ?? {
+        date: row.date,
+        _sum: { gets: 0, uniqueImpressions: 0, pageViews: 0 },
+      };
+      day._sum.gets += row._sum.gets ?? 0;
+      day._sum.uniqueImpressions += row._sum.uniqueImpressions ?? 0;
+      day._sum.pageViews += row._sum.pageViews ?? 0;
+      byDate.set(row.date.getTime(), day);
+    }
+    return [...byDate.values()];
+  }
+
   private async updateAge(
     item: ActionItem,
     { from, to }: TrendWindow,
@@ -255,9 +305,16 @@ export class ActionSeriesReader {
     item: ActionItem,
     window: TrendWindow,
     home: string | null,
+    storeAppId: string | null,
   ): Promise<SeriesBody | null> {
     const field = snapshotLintField(item);
-    if (field === null || home === null) return null;
+    if (field === null || home === null || storeAppId === null) return null;
+    const { appId, store } = item.scope;
+    const ownNames = await loadOwnNames(this.prisma, {
+      id: appId,
+      store,
+      storeAppId,
+    });
     const rows = await this.prisma.appSnapshot.findMany({
       where: {
         appId: item.scope.appId,
@@ -274,7 +331,7 @@ export class ActionSeriesReader {
     });
     return {
       depth: null,
-      points: lintErrorPoints(item.scope.store, field, rows, window),
+      points: lintErrorPoints({ store, field, ownNames }, rows, window),
     };
   }
 }

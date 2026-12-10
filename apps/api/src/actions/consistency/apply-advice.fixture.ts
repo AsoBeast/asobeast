@@ -1,5 +1,6 @@
-import { MetadataField } from '@asobeast/shared';
+import { MetadataField, PlacementRemoval } from '@asobeast/shared';
 import { ListingDraftTexts } from '../../metadata/draft-coverage';
+import { withoutWords } from '../../metadata/keyword-field-move';
 import { PreviewedAction } from '../action-preview';
 import { ListingCase } from './listing-case.fixture';
 
@@ -10,6 +11,7 @@ interface Advice {
 
 interface Placement extends Advice {
   room: boolean;
+  removes?: PlacementRemoval;
 }
 
 const LISTING_ADVICE_RULES = new Set([
@@ -28,12 +30,12 @@ const fieldText = (listing: ListingCase, field: MetadataField): string => {
 const separatorOf = (field: MetadataField): string =>
   field === 'keywordField' ? ',' : ' ';
 
-const advisedPlacement = (action: PreviewedAction): Advice | undefined =>
+const advisedPlacement = (action: PreviewedAction): Placement | undefined =>
   (action.evidence as { placements?: Placement[] }).placements?.find(
     (placement) => placement.room,
   );
 
-function adviceOf(action: PreviewedAction): Advice | null {
+function adviceOf(action: PreviewedAction): Placement | null {
   if (!LISTING_ADVICE_RULES.has(action.rule) || action.withheld) return null;
   return advisedPlacement(action) ?? null;
 }
@@ -50,5 +52,13 @@ export function draftFor(
       current.length === 0
         ? advice.words
         : `${current}${separatorOf(advice.field)}${advice.words}`,
+    ...(advice.removes
+      ? {
+          keywordField: withoutWords(
+            listing.keywordField ?? '',
+            advice.removes.words.split(','),
+          ),
+        }
+      : {}),
   };
 }

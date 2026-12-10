@@ -13,7 +13,7 @@ import {
   type RankOvertakenPayload,
   type RankFirstPayload,
 } from '@asobeast/shared';
-import { summarizeActionEvidence } from '../action-lines';
+import { actionMarketOf, summarizeActionEvidence } from '../action-lines';
 import type { ReportFact, ReportRow } from './report';
 import { chartLabel } from './report-chart-moves';
 import { availabilityFacts } from './report-availability';
@@ -250,7 +250,7 @@ export function factsOf(
                 'Keyword',
                 keywordLabel({
                   text: payload.keyword.text,
-                  country: payload.app.country,
+                  country: actionMarketOf(payload),
                 }),
               ),
             ]

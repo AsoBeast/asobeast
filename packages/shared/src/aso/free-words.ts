@@ -1,0 +1,133 @@
+import { APOSTROPHE } from '../listing-segments';
+import { tokenize } from '../text';
+import { containsTerm, isUnsegmented } from '../text-scripts';
+import { isPluralOf } from './plurals';
+
+export const GENERIC_WORDS: ReadonlySet<string> = new Set([
+  'app',
+  'apps',
+  'free',
+]);
+
+const APOSTROPHE_FRAGMENT = new RegExp(
+  String.raw`\p{L}${APOSTROPHE}(ll|re|ve|\p{L})(?![\p{L}\p{N}])`,
+  'giu',
+);
+
+const fragmentPlace = (
+  keyword: string,
+  { 0: match, 1: ending, index }: RegExpMatchArray,
+): number | null => {
+  const tokens = tokenize(keyword.slice(0, (index ?? 0) + match.length));
+  return tokens.at(-1) === tokenize(ending ?? '')[0] ? tokens.length - 1 : null;
+};
+
+const apostropheFragmentPlaces = (keyword: string): ReadonlySet<number> =>
+  new Set(
+    [...keyword.matchAll(APOSTROPHE_FRAGMENT)]
+      .map((match) => fragmentPlace(keyword, match))
+      .filter((place): place is number => place !== null),
+  );
+
+const CONTRACTION_ENDINGS: ReadonlySet<string> = new Set([
+  's',
+  'll',
+  're',
+  've',
+]);
+
+const IGNORED_WORDS: ReadonlySet<string> = new Set([
+  'a',
+  'an',
+  'the',
+  'and',
+  'of',
+  'to',
+  'in',
+  'for',
+  'with',
+  'from',
+]);
+
+const NEGATED_AUXILIARY_STEMS: ReadonlySet<string> = new Set([
+  'don',
+  'doesn',
+  'didn',
+  'isn',
+  'aren',
+  'wasn',
+  'weren',
+  'hasn',
+  'haven',
+  'hadn',
+  'won',
+  'wouldn',
+  'shouldn',
+  'couldn',
+  'can',
+  'ain',
+  'mustn',
+  'needn',
+  'shan',
+]);
+
+const isSplitContraction = (token: string, previous: string | undefined) =>
+  previous !== undefined &&
+  (CONTRACTION_ENDINGS.has(token) ||
+    (token === 't' && NEGATED_AUXILIARY_STEMS.has(previous)));
+
+function freePlaces(keyword: string): { token: string; free: boolean }[] {
+  const fragments = apostropheFragmentPlaces(keyword);
+  const tokens = tokenize(keyword);
+  return tokens.map((token, index) => ({
+    token,
+    free:
+      IGNORED_WORDS.has(token) ||
+      GENERIC_WORDS.has(token) ||
+      fragments.has(index) ||
+      isSplitContraction(token, tokens[index - 1]),
+  }));
+}
+
+export function freeWordsOf(keyword: string): ReadonlySet<string> {
+  return new Set(
+    freePlaces(keyword)
+      .filter((place) => place.free)
+      .map((place) => place.token),
+  );
+}
+
+export function contentWordsOf(keyword: string): string[] {
+  return [
+    ...new Set(
+      freePlaces(keyword)
+        .filter((place) => !place.free)
+        .map((place) => place.token),
+    ),
+  ];
+}
+
+export const isContainedInPresent = (
+  word: string,
+  present: ReadonlySet<string>,
+): boolean =>
+  isUnsegmented(word) &&
+  [...present].some((token) => containsTerm(token, word));
+
+export const isFormOfPresent = (
+  word: string,
+  present: ReadonlySet<string>,
+): boolean =>
+  isContainedInPresent(word, present) ||
+  [...present].some(
+    (other) => isPluralOf(word, other) || isPluralOf(other, word),
+  );
+
+export function wordsToAdd(
+  keyword: string,
+  present: ReadonlySet<string>,
+): string[] {
+  return contentWordsOf(keyword).filter(
+    (word) => !present.has(word) && !isFormOfPresent(word, present),
+  );
+}

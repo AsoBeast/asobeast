@@ -19,6 +19,7 @@ export async function loadBrandProfile(
     where: { id: app.id },
     select: {
       name: true,
+      storeAppId: true,
       snapshots: { ...LATEST_HOME_LISTING, select: { raw: true } },
       competitors: {
         where: { isCompetitor: true },
@@ -31,6 +32,7 @@ export async function loadBrandProfile(
     title: row?.name ?? null,
     developer: extractRawFacts(app.store, row?.snapshots[0]?.raw ?? null)
       .developerName,
+    storeAppId: row?.storeAppId ?? null,
     competitorTitles: row?.competitors.map((rival) => rival.name) ?? [],
   });
 }
@@ -56,6 +58,9 @@ export function keywordClassifier(
     profiles.set(country, market);
     return market;
   };
-  return ({ text, country, flags, serpRelevance }) =>
-    classifyKeyword({ text, flags, serpRelevance }, profileOf(country));
+  return ({ text, country, flags, serpRelevance, leaders }) =>
+    classifyKeyword(
+      { text, flags, serpRelevance, leaders },
+      profileOf(country),
+    );
 }

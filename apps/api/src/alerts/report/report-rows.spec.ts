@@ -323,6 +323,21 @@ describe('actionRow', () => {
     );
   });
 
+  it('prints the market of the action, not the home market of the app', () => {
+    const row = actionRow({
+      ...actionOpened,
+      action: { ...actionOpened.action, country: 'de' },
+    });
+
+    expect(row.kind === 'text' && row.detail).toMatch(/^DE · App Store · /);
+  });
+
+  it('falls back to the home market for a payload stored before the field', () => {
+    const row = actionRow(actionOpened);
+
+    expect(row.kind === 'text' && row.detail).toMatch(/^US · App Store · /);
+  });
+
   it('says when an action reopened', () => {
     expect(
       actionRow({

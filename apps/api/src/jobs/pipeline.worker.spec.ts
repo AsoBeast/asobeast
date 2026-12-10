@@ -981,6 +981,77 @@ describe('PipelineWorker', () => {
     );
   });
 
+  describe('announcing opened actions before the redis writes', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('announces opened actions before it records the run in redis', async () => {
+      const { worker, actionsNotifier, client } = build();
+
+      await worker.process(job(JOBS.DAILY_COMPLETE, payload));
+
+      expect(actionsNotifier.notify.mock.invocationCallOrder[0]).toBeLessThan(
+        client.set.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('announces opened actions when redis refuses the run keys', async () => {
+      const { worker, actionsNotifier, client, dailyRunner } = build();
+      client.set.mockRejectedValue(new Error('redis down'));
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const log = jest
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => undefined);
+
+      await expect(
+        worker.process(job(JOBS.DAILY_COMPLETE, payload)),
+      ).resolves.toBeUndefined();
+
+      expect(actionsNotifier.notify).toHaveBeenCalledTimes(WORKSPACES.length);
+      for (const workspaceId of WORKSPACES) {
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining(workspaceId));
+      }
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining('"actionsOpened":4'),
+      );
+      expect(completions(dailyRunner)).toBe(1);
+    });
+
+    it('announces opened actions when the redis client cannot be reached', async () => {
+      const { worker, actionsNotifier, pipelineQueue } = build();
+      pipelineQueue.getBackend = () => ({
+        client: Promise.reject(new Error('redis down')),
+      });
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      await worker.process(job(JOBS.ACTIONS, { workspaceId: 'ws_two' }));
+
+      expect(actionsNotifier.notify).toHaveBeenCalledTimes(1);
+    });
+
+    it('records the run keys even when the notifier fails', async () => {
+      const { worker, actionsNotifier, client } = build();
+      actionsNotifier.notify.mockRejectedValueOnce(new Error('no webhooks'));
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      await expect(
+        worker.process(job(JOBS.DAILY_COMPLETE, payload)),
+      ).resolves.toBeUndefined();
+
+      expect(client.set).toHaveBeenCalledWith(
+        actionsGeneratedKey('ws_one'),
+        expect.any(String),
+      );
+      expect(client.set).toHaveBeenCalledWith(
+        actionsSuppressedKey('ws_one'),
+        expect.any(String),
+      );
+    });
+  });
+
   it('never lets a failing notifier hold alert delivery hostage', async () => {
     const { worker, actionsNotifier, alertFlush, dailyRunner } = build();
     actionsNotifier.notify.mockRejectedValueOnce(new Error('no webhooks'));

@@ -10,7 +10,7 @@ const evidenceOf = (id: string): ActionEvidence => {
 };
 
 const brief = (id: string): string =>
-  briefText(actionBrief(evidenceOf(id)), "UTC");
+  briefText(actionBrief(evidenceOf(id)), "UTC", "12h");
 
 describe("actionBrief", () => {
   it("says why an uncovered keyword is worth adding and where it fits", () => {
@@ -59,6 +59,29 @@ describe("actionBrief", () => {
     expect(first).toEqual(["Never ranked in ", { strong: "40" }, " checks"]);
   });
 
+  it("names how deep the checks looked", () => {
+    const evidence = evidenceOf("act-prune");
+    if (evidence.rule !== "keyword.prune") throw new Error(evidence.rule);
+    const unchanged = ["Never ranked in ", { strong: "40" }, " checks"];
+
+    expect(actionBrief({ ...evidence, checkedDepth: 30 })[0]).toEqual([
+      "Never ranked in the top ",
+      { strong: "30" },
+      " results the store listed, over ",
+      { strong: "40" },
+      " checks",
+    ]);
+    expect(actionBrief({ ...evidence, checkedDepth: 200 })[0]).toEqual(
+      unchanged,
+    );
+    expect(actionBrief({ ...evidence, checkedDepth: null })[0]).toEqual(
+      unchanged,
+    );
+    expect(
+      actionBrief({ ...evidence, rankedDays: 3, checkedDepth: 30 })[0],
+    ).toEqual(["Ranked on ", { strong: "3 of 40" }, " checks"]);
+  });
+
   it.each([
     ["America/Los_Angeles", "2026-07-11T03:00:00.000Z", "Jul 10, 2026"],
     ["Pacific/Kiritimati", "2026-07-10T11:00:00.000Z", "Jul 11, 2026"],
@@ -67,7 +90,7 @@ describe("actionBrief", () => {
     if (evidence.rule !== "listing.ship_update") throw new Error(evidence.rule);
 
     expect(
-      briefText(actionBrief({ ...evidence, storeUpdatedAt }), zone),
+      briefText(actionBrief({ ...evidence, storeUpdatedAt }), zone, "12h"),
     ).toMatch(new RegExp(`^Last update ${day} · `));
   });
 
@@ -83,7 +106,11 @@ describe("actionBrief", () => {
       }
 
       expect(
-        briefText(actionBrief({ ...evidence, oldestUnansweredAt }), zone),
+        briefText(
+          actionBrief({ ...evidence, oldestUnansweredAt }),
+          zone,
+          "12h",
+        ),
       ).toMatch(new RegExp(`oldest from ${day}$`));
     },
   );
@@ -93,7 +120,9 @@ describe("actionBrief", () => {
     for (const action of ACTIONS) {
       if (!action.evidence) continue;
       rules.add(action.rule);
-      expect(briefText(actionBrief(action.evidence), "UTC")).not.toBe("");
+      expect(briefText(actionBrief(action.evidence), "UTC", "12h")).not.toBe(
+        "",
+      );
     }
 
     expect(ACTION_RULES.filter((rule) => !rules.has(rule))).toEqual([]);

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addsEveryWord,
   blockedStep,
+  removalStep,
   FIELD_NAME,
   heldStep,
   placementStep,
@@ -70,11 +71,43 @@ describe("placementStep", () => {
 
   it("names several words already in the listing", () => {
     expect(
+      placementStep("best photo editor maker", [
+        placement({ field: "subtitle", words: "best" }),
+      ]),
+    ).toBe(
+      'Add "best" to the subtitle ("photo", "editor", and "maker" are already in your listing)',
+    );
+  });
+
+  it("never names a word the App Store matches anyway as already listed", () => {
+    expect(
+      placementStep("to do list", [
+        placement({
+          field: "keywordField",
+          words: "do,list",
+          needs: 8,
+          free: 40,
+        }),
+      ]),
+    ).toBe('Add "do list" to the keyword field');
+    expect(
+      placementStep("do not disturb", [
+        placement({ field: "subtitle", words: "disturb" }),
+      ]),
+    ).toBe(
+      'Add "disturb" to the subtitle ("do" and "not" are already in your listing)',
+    );
+    expect(
+      placementStep("kid's planner", [
+        placement({ field: "keywordField", words: "kid,planner" }),
+      ]),
+    ).toBe('Add "kid planner" to the keyword field');
+    expect(
       placementStep("best photo editor app", [
         placement({ field: "subtitle", words: "best" }),
       ]),
     ).toBe(
-      'Add "best" to the subtitle ("photo", "editor", and "app" are already in your listing)',
+      'Add "best" to the subtitle ("photo" and "editor" are already in your listing)',
     );
   });
 });
@@ -89,6 +122,18 @@ describe("addsEveryWord", () => {
     );
     expect(
       addsEveryWord("photo editor", placement({ words: "editor,photo" })),
+    ).toBe(true);
+  });
+
+  it("needs no word the App Store matches anyway", () => {
+    expect(
+      addsEveryWord(
+        "the photo editor for a phone",
+        placement({ words: "photo editor phone" }),
+      ),
+    ).toBe(true);
+    expect(
+      addsEveryWord("kid's planner", placement({ words: "kid planner" })),
     ).toBe(true);
   });
 });
@@ -124,6 +169,24 @@ describe("roomNote", () => {
 });
 
 describe("blockedStep", () => {
+  it("asks to wait for a move that is not live yet", () => {
+    expect(blockedStep("habit tracker", ["move-unreleased"])).toBe(
+      'Wait for the listing change that moves "habit tracker" out of the keyword field to go live; AsoBeast can advise it again if the change never goes out and the keyword still needs it',
+    );
+  });
+
+  it("says a keyword of free words only has nothing to add", () => {
+    expect(blockedStep("free apps", ["only-free-words"])).toBe(
+      'No field takes "free apps" cleanly (words the App Store ignores); keep tracking it as it is or pause it',
+    );
+  });
+
+  it("says the keyword field is not saved in AsoBeast", () => {
+    expect(blockedStep("habit journal", ["keyword-field-unsaved"])).toBe(
+      'No field takes "habit journal" cleanly (your keyword field is not saved in AsoBeast); keep tracking it as it is or pause it',
+    );
+  });
+
   it("names a store policy term", () => {
     expect(blockedStep("free vpn", ["policy-term"])).toBe(
       'No field takes "free vpn" cleanly (a store policy term); keep tracking it as it is or pause it',
@@ -180,6 +243,26 @@ describe("heldStep", () => {
   it("waits for an unexplained drop to be explained", () => {
     expect(heldStep("free vpn", "rank.investigate_unexplained_drop")).toBe(
       'Wait until the drop in "free vpn" is explained before changing your listing',
+    );
+  });
+});
+
+describe("removalStep", () => {
+  it("names the words to take out of the keyword field", () => {
+    expect(
+      removalStep({ field: "keywordField", words: "habit,tracker" }, [
+        "subtitle",
+      ]),
+    ).toBe(
+      'Then take "habit" and "tracker" out of the keyword field, so it does not repeat the subtitle',
+    );
+  });
+
+  it("names one word alone", () => {
+    expect(
+      removalStep({ field: "keywordField", words: "budget" }, ["title"]),
+    ).toBe(
+      'Then take "budget" out of the keyword field, so it does not repeat the title',
     );
   });
 });

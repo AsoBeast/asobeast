@@ -9,13 +9,12 @@ import {
   AuditCheckStatus,
   ChangeField,
   DailyBudget,
-  isChangeField,
-  KeywordCoverageRow,
   MetadataFieldAudit,
   Store,
   TrackedKeywordItem,
   visibility,
 } from '@asobeast/shared';
+import type { ActionCoverageRow } from '../metadata/listing-audit-builder';
 import { AUDIT_FACTOR_LABELS } from '../audit/rubric';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
@@ -33,7 +32,12 @@ import {
   homeKeywordIds,
   loadCompetitorRows,
 } from './action-competitors';
-import { HOME_EVENTS, HOME_LISTING } from '../apps/listing';
+import { HOME_LISTING } from '../apps/listing';
+import {
+  ChangeEventRow,
+  changeEventsOf,
+  loadChangeEventRows,
+} from './action-change-events';
 import {
   type MarketCapture,
   type Release,
@@ -46,6 +50,7 @@ import {
   metadataMarkets,
 } from './action-market-metadata';
 import { loadHeldFingerprints } from './held-fingerprints';
+import { loadRevisionChanges } from './action-search-changes';
 import { loadMarketRatings } from './action-market-ratings';
 
 export interface ActionAuditCheck {
@@ -75,6 +80,7 @@ export interface ActionAuditSnapshot {
 export interface ActionRankingDay {
   date: string;
   position: number | null;
+  depth?: number;
 }
 
 export interface ActionVisibilityPoint {
@@ -84,6 +90,7 @@ export interface ActionVisibilityPoint {
 
 export interface ActionChangeEvent {
   field: ChangeField;
+  country: string;
   capturedAt: Date;
 }
 
@@ -99,7 +106,7 @@ export interface ActionReview {
 }
 
 interface DerivedMetadata {
-  coverage: KeywordCoverageRow[];
+  coverage: ActionCoverageRow[];
   fields: MetadataFieldAudit[];
   placements: KeywordPlacements;
   markets: ActionMarketMetadata[];
@@ -111,15 +118,18 @@ export interface ActionContextApp {
   store: Store;
   storeAppId: string;
   country: string;
+  delisted: boolean;
+  unlistedMarkets: ReadonlySet<string>;
   trackedKeywords: TrackedKeywordItem[];
   keywordsByCountry: Map<string, TrackedKeywordItem[]>;
-  coverage: KeywordCoverageRow[];
+  coverage: ActionCoverageRow[];
   metadataFields: MetadataFieldAudit[];
   placements: KeywordPlacements;
   marketMetadata: ActionMarketMetadata[];
   heldLintFingerprints: ReadonlySet<string>;
   heldCappedFingerprints: ReadonlySet<string>;
   declinedKeywordFingerprints: ReadonlySet<string>;
+  movedKeywordFingerprints: ReadonlySet<string>;
   audit: ActionAuditSnapshot | null;
   changeEvents: ActionChangeEvent[];
   visibilityByCountry: Map<string, ActionVisibilityPoint[]>;
@@ -146,6 +156,7 @@ export interface ActionContext {
   budget: DailyBudget;
   reviewScoreMax: number;
   rankDropThreshold: number;
+  searchRevisionChanges: ReadonlyMap<Store, readonly Date[]>;
 }
 
 export const CONTEXT_WINDOW_DAYS = 35;
@@ -171,6 +182,7 @@ interface RankingRow {
   keywordId: string;
   date: Date;
   position: number | null;
+  depth: number;
 }
 
 const dateKey = (date: Date): string => date.toISOString().slice(0, 10);
@@ -249,7 +261,7 @@ function groupBy<T, K>(rows: T[], key: (row: T) => K): Map<K, T[]> {
   return grouped;
 }
 
-function visibilitySeries(
+export function visibilitySeries(
   keywords: TrackedKeywordItem[],
   rankings: RankingRow[],
 ): ActionVisibilityPoint[] {
@@ -304,6 +316,8 @@ export class ActionContextLoader {
         store: true,
         storeAppId: true,
         country: true,
+        delistedAt: true,
+        unlistedMarkets: true,
         competitors: { select: { id: true, storeAppId: true, name: true } },
       },
       orderBy: { createdAt: 'asc' },
@@ -319,6 +333,7 @@ export class ActionContextLoader {
       rankDropThreshold: this.config.get('ALERT_RANK_DROP_THRESHOLD', {
         infer: true,
       }),
+      searchRevisionChanges: new Map(),
     };
     if (apps.length === 0) return base;
 
@@ -334,6 +349,7 @@ export class ActionContextLoader {
       snapshots,
       marketsByApp,
       held,
+      searchRevisionChanges,
     ] = await Promise.all([
       this.prisma.keywordRanking.findMany({
         where: { appId: { in: appIds }, date: { gte: from } },
@@ -342,18 +358,11 @@ export class ActionContextLoader {
           keywordId: true,
           date: true,
           position: true,
+          depth: true,
         },
         orderBy: { date: 'asc' },
       }),
-      this.prisma.changeEvent.findMany({
-        where: {
-          appId: { in: appIds },
-          ...HOME_EVENTS,
-          capturedAt: { gte: from },
-        },
-        select: { appId: true, field: true, capturedAt: true },
-        orderBy: { capturedAt: 'asc' },
-      }),
+      loadChangeEventRows(this.prisma, appIds, from),
       this.prisma.review.findMany({
         where: {
           appId: { in: appIds },
@@ -395,7 +404,8 @@ export class ActionContextLoader {
         orderBy: { capturedAt: 'desc' },
       }),
       loadMarketRatings(this.prisma, apps, now),
-      loadHeldFingerprints(this.prisma, appIds),
+      loadHeldFingerprints(this.prisma, appIds, now),
+      loadRevisionChanges(this.prisma),
     ]);
 
     const rankingsByApp = groupBy(rankings, (row) => row.appId);
@@ -448,6 +458,7 @@ export class ActionContextLoader {
 
     return {
       ...base,
+      searchRevisionChanges,
       apps: live.map(({ app, tracked, metadata }) =>
         this.buildApp(
           app,
@@ -466,6 +477,7 @@ export class ActionContextLoader {
             heldLint: held.lint.get(app.id) ?? new Set(),
             heldCapped: held.capped.get(app.id) ?? new Set(),
             declined: held.declined.get(app.id) ?? new Set(),
+            moved: held.moved.get(app.id) ?? new Set(),
           },
           serpByKeyword,
           volatility,
@@ -518,6 +530,8 @@ export class ActionContextLoader {
       store: Store;
       storeAppId: string;
       country: string;
+      delistedAt: Date | null;
+      unlistedMarkets: string[];
       competitors: Array<{
         id: string;
         storeAppId: string;
@@ -528,7 +542,7 @@ export class ActionContextLoader {
     metadata: DerivedMetadata,
     rows: {
       rankings: RankingRow[];
-      changes: Array<{ field: string; capturedAt: Date }>;
+      changes: ChangeEventRow[];
       reviews: ActionReview[];
       audit: {
         date: Date;
@@ -549,6 +563,7 @@ export class ActionContextLoader {
       heldLint: ReadonlySet<string>;
       heldCapped: ReadonlySet<string>;
       declined: ReadonlySet<string>;
+      moved: ReadonlySet<string>;
     },
     serpByKeyword: Map<
       string,
@@ -581,6 +596,7 @@ export class ActionContextLoader {
         (rankingsByKeyword.get(keyword.keywordId) ?? []).map((row) => ({
           date: dateKey(row.date),
           position: row.position,
+          depth: row.depth,
         })),
       );
       const entries = groupBy(
@@ -620,6 +636,8 @@ export class ActionContextLoader {
       store: app.store,
       storeAppId: app.storeAppId,
       country: app.country,
+      delisted: app.delistedAt !== null,
+      unlistedMarkets: new Set(app.unlistedMarkets),
       trackedKeywords,
       keywordsByCountry,
       coverage: metadata.coverage,
@@ -629,13 +647,9 @@ export class ActionContextLoader {
       heldLintFingerprints: rows.heldLint,
       heldCappedFingerprints: rows.heldCapped,
       declinedKeywordFingerprints: rows.declined,
+      movedKeywordFingerprints: rows.moved,
       audit: toAuditSnapshot(rows.audit),
-      changeEvents: rows.changes
-        .filter((row) => isChangeField(row.field))
-        .map((row) => ({
-          field: row.field as ChangeField,
-          capturedAt: row.capturedAt,
-        })),
+      changeEvents: changeEventsOf(rows.changes, app.country),
       visibilityByCountry,
       rankingDaysByKeyword,
       serpDaysByKeyword,

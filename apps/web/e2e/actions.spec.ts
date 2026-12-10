@@ -250,6 +250,12 @@ test.describe("the queue toolbar", () => {
     page,
   }) => {
     await page.goto("/actions");
+    await page.getByRole("tab", { name: "Snoozed" }).click();
+
+    await expect(page).toHaveURL(/status=SNOOZED/);
+    await expect(page.locator(card("act-snoozed"))).toBeVisible();
+    await expect(page.locator(card("act-uncovered"))).toHaveCount(0);
+
     await page.getByRole("tab", { name: "Dismissed" }).click();
 
     await expect(page).toHaveURL(/status=DISMISSED/);

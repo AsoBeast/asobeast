@@ -6,20 +6,24 @@ import type {
   ActionChangeEvent,
   ActionContext,
   ActionContextApp,
-  ActionRankingDay,
-  ActionVisibilityPoint,
 } from '../action-context';
 import {
   detectRankInvestigateDrop,
   rankInvestigateDropDetector,
   REGRESSION_MIN_DROPPED_KEYWORDS,
   REGRESSION_MIN_OBSERVED_DAYS,
-  REGRESSION_MIN_VISIBILITY_DROP,
-  REGRESSION_RECOVERY_TOLERANCE,
   REGRESSION_WINDOW_DAYS,
 } from './rank-investigate-drop';
+import { NO_TERMS } from '../action-impact';
+import { runDetectors, scoreDetection } from '../detections';
 import { VOLATILITY_THRESHOLD } from './serp-volatility';
-import { actionContext, contextApp } from './rule-context.fixture';
+import {
+  actionContext,
+  contextApp,
+  keywordRows,
+  rankedSeries,
+  trackedFrom,
+} from './rule-context.fixture';
 
 const NOW = new Date('2026-07-30T03:00:00.000Z');
 
@@ -56,50 +60,52 @@ const keyword = (
 });
 
 const KEYWORDS = ['kw_1', 'kw_2', 'kw_3', 'kw_4'].map((id) => keyword(id));
+const KEYWORD_BY_ID = new Map(KEYWORDS.map((item) => [item.keywordId, item]));
 
-const rankingDays = (from: number, to: number | null): ActionRankingDay[] => [
-  { date: day(CHANGE_OFFSET + 2), position: from },
-  { date: day(CHANGE_OFFSET + 1), position: from },
-  { date: day(1), position: to },
-];
+interface History {
+  before?: number;
+  after?: (number | null)[];
+  beforeDays?: number;
+  afterDays?: number;
+  country?: string;
+}
 
-const droppedHistory = (dropped: number): Map<string, ActionRankingDay[]> =>
-  new Map(
-    KEYWORDS.map((item, index) => [
-      item.keywordId,
-      rankingDays(4, index < dropped ? 30 : 4),
-    ]),
+const history = ({
+  before = 2,
+  after = [4, 4, 4, 4],
+  beforeDays = REGRESSION_MIN_OBSERVED_DAYS,
+  afterDays = REGRESSION_MIN_OBSERVED_DAYS,
+  country = 'us',
+}: History = {}) =>
+  rankedSeries(
+    country,
+    Object.fromEntries(
+      KEYWORDS.map((item, index) => [
+        item.keywordId,
+        [
+          ...Array.from({ length: beforeDays }, () => before),
+          ...Array.from({ length: afterDays }, () => after[index]),
+        ],
+      ]),
+    ),
+    day(CHANGE_OFFSET + beforeDays),
+    (keywordId) => ({ ...KEYWORD_BY_ID.get(keywordId), country }),
   );
-
-const visibility = (
-  beforeValue: number,
-  afterValue: number,
-  days = REGRESSION_MIN_OBSERVED_DAYS,
-): ActionVisibilityPoint[] => [
-  ...Array.from({ length: days }, (_, index) => ({
-    date: day(CHANGE_OFFSET + days - index),
-    visibility: beforeValue,
-  })),
-  ...Array.from({ length: days }, (_, index) => ({
-    date: day(Math.max(CHANGE_OFFSET - index, 0)),
-    visibility: afterValue,
-  })),
-];
 
 const change = (
   offset = CHANGE_OFFSET,
   field: ActionChangeEvent['field'] = 'title',
+  country = 'us',
 ): ActionChangeEvent => ({
   field,
+  country,
   capturedAt: new Date(NOW.getTime() - offset * 86_400_000),
 });
 
 const app = (overrides: Partial<ActionContextApp> = {}): ActionContextApp =>
   contextApp({
-    trackedKeywords: KEYWORDS,
+    ...history(),
     changeEvents: [change()],
-    visibilityByCountry: new Map([['us', visibility(42, 30)]]),
-    rankingDaysByKeyword: droppedHistory(0),
     ...overrides,
   });
 
@@ -134,22 +140,60 @@ describe('rank.investigate_drop', () => {
     expect(evidenceOf(detections)).toMatchObject({
       changedAt: CHANGED_AT,
       fields: ['title'],
-      visibilityBefore: 42,
-      visibilityAfter: 30,
-      visibilityDelta: 12,
+      visibilityBefore: 63.1,
+      visibilityAfter: 43.1,
+      visibilityDelta: 20,
       windowDays: REGRESSION_WINDOW_DAYS,
       trackedKeywords: 4,
     });
   });
 
-  it('fires on a cluster of rank drops even when visibility barely moved', () => {
+  it("ignores a change of another market's listing", () => {
+    expect(
+      detectRankInvestigateDrop(
+        context([
+          app({ changeEvents: [change(CHANGE_OFFSET, 'title', 'de')] }),
+        ]),
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+
+  it("fires in a market after that market's own change", () => {
     const detections = detectRankInvestigateDrop(
       context([
         app({
-          visibilityByCountry: new Map([['us', visibility(42, 38)]]),
-          rankingDaysByKeyword: droppedHistory(REGRESSION_MIN_DROPPED_KEYWORDS),
+          ...history({ country: 'de' }),
+          changeEvents: [change(CHANGE_OFFSET, 'title', 'de')],
         }),
       ]),
+      NOW,
+    );
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      rule: 'rank.investigate_drop',
+      country: 'de',
+      discriminator: CHANGED_AT,
+    });
+    expect(evidenceOf(detections)).toMatchObject({
+      visibilityDelta: 20,
+      trackedKeywords: 4,
+    });
+  });
+
+  it("does not blame a market's drop on a change of the home listing", () => {
+    expect(
+      detectRankInvestigateDrop(
+        context([app({ ...history({ country: 'de' }) })]),
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+
+  it('fires on a cluster of rank drops even when visibility barely moved', () => {
+    const detections = detectRankInvestigateDrop(
+      context([app(history({ before: 9, after: [9, 14, 14, 14] }))]),
       NOW,
     );
 
@@ -163,16 +207,7 @@ describe('rank.investigate_drop', () => {
   it('stays silent below both the visibility and keyword thresholds', () => {
     expect(
       detectRankInvestigateDrop(
-        context([
-          app({
-            visibilityByCountry: new Map([
-              ['us', visibility(42, 42 - (REGRESSION_MIN_VISIBILITY_DROP - 1))],
-            ]),
-            rankingDaysByKeyword: droppedHistory(
-              REGRESSION_MIN_DROPPED_KEYWORDS - 1,
-            ),
-          }),
-        ]),
+        context([app(history({ before: 9, after: [9, 9, 14, 14] }))]),
         NOW,
       ),
     ).toEqual([]);
@@ -181,16 +216,94 @@ describe('rank.investigate_drop', () => {
   it('fires at exactly the visibility drop threshold', () => {
     expect(
       detectRankInvestigateDrop(
+        context([app(history({ before: 2, after: [2, 2, 2, 4] }))]),
+        NOW,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('does not blame a listing change for keywords tracked the same day', () => {
+    const days = 14;
+    const positions = {
+      ...keywordRows(
+        'kw_old',
+        10,
+        Array.from({ length: days }, () => 2),
+      ),
+      ...keywordRows('kw_new', 10, trackedFrom(days, days - 1 - CHANGE_OFFSET)),
+    };
+
+    expect(
+      detectRankInvestigateDrop(
         context([
-          app({
-            visibilityByCountry: new Map([
-              ['us', visibility(42, 42 - REGRESSION_MIN_VISIBILITY_DROP)],
-            ]),
+          contextApp({
+            ...rankedSeries('us', positions, day(days - 1)),
+            changeEvents: [change(CHANGE_OFFSET, 'subtitle')],
           }),
         ]),
         NOW,
       ),
-    ).toHaveLength(1);
+    ).toEqual([]);
+  });
+
+  it('does not blame a listing change for keywords tracked just before it', () => {
+    const days = 14;
+    const positions = {
+      ...keywordRows(
+        'kw_old',
+        10,
+        Array.from({ length: days }, () => 2),
+      ),
+      ...keywordRows('kw_new', 10, trackedFrom(days, days - 2 - CHANGE_OFFSET)),
+    };
+
+    expect(
+      detectRankInvestigateDrop(
+        context([
+          contextApp({
+            ...rankedSeries('us', positions, day(days - 1)),
+            changeEvents: [change(CHANGE_OFFSET, 'subtitle')],
+          }),
+        ]),
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+
+  it('holds the action while too few keywords were checked on both sides', () => {
+    const days = 14;
+    const positions = {
+      ...keywordRows(
+        'kw_kept',
+        2,
+        Array.from({ length: days }, () => 2),
+      ),
+      ...keywordRows('kw_missed', 3, [
+        ...Array.from({ length: days - 3 }, () => 2),
+        undefined,
+        undefined,
+        undefined,
+      ]),
+    };
+
+    const detections = detectRankInvestigateDrop(
+      context([
+        contextApp({
+          ...rankedSeries('us', positions, day(days - 1)),
+          changeEvents: [change(CHANGE_OFFSET, 'subtitle')],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      rule: 'rank.investigate_drop',
+      discriminator: CHANGED_AT,
+      withheld: true,
+      terms: { reach: 0, severity: 0, confidence: 0 },
+    });
+    expect(detections[0]).not.toHaveProperty('dampenedBy');
   });
 
   it('stays silent when there was no indexed change at all', () => {
@@ -258,8 +371,8 @@ describe('rank.investigate_drop', () => {
     const detections = detectRankInvestigateDrop(
       context([
         app({
+          ...history({ beforeDays: 8, afterDays: 7 }),
           changeEvents: [change(CHANGE_OFFSET), change(CHANGE_OFFSET + 3)],
-          visibilityByCountry: new Map([['us', visibility(42, 30, 8)]]),
         }),
       ]),
       NOW,
@@ -271,40 +384,147 @@ describe('rank.investigate_drop', () => {
     ]);
   });
 
-  it('needs enough observed days on both sides of the change', () => {
-    expect(
-      detectRankInvestigateDrop(
-        context([
-          app({
-            visibilityByCountry: new Map([
-              ['us', visibility(42, 30, REGRESSION_MIN_OBSERVED_DAYS - 1)],
-            ]),
+  it('holds the action while either side has too few observed days', () => {
+    const detections = detectRankInvestigateDrop(
+      context([
+        app(
+          history({
+            beforeDays: REGRESSION_MIN_OBSERVED_DAYS - 1,
+            afterDays: REGRESSION_MIN_OBSERVED_DAYS - 1,
           }),
-        ]),
-        NOW,
-      ),
-    ).toEqual([]);
+        ),
+      ]),
+      NOW,
+    );
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      rule: 'rank.investigate_drop',
+      country: 'us',
+      discriminator: CHANGED_AT,
+      withheld: true,
+      terms: NO_TERMS,
+    });
   });
 
-  it('stays silent when there is no visibility history at all', () => {
-    expect(
-      detectRankInvestigateDrop(
-        context([app({ visibilityByCountry: new Map() })]),
+  it('holds a market action whose history before the change thinned out', () => {
+    const live = detectRankInvestigateDrop(
+      context([
+        app({
+          ...history({ country: 'de' }),
+          changeEvents: [change(CHANGE_OFFSET, 'title', 'de')],
+        }),
+      ]),
+      NOW,
+    );
+    const thinned = detectRankInvestigateDrop(
+      context([
+        app({
+          ...history({
+            country: 'de',
+            beforeDays: REGRESSION_MIN_OBSERVED_DAYS - 1,
+          }),
+          changeEvents: [change(CHANGE_OFFSET, 'title', 'de')],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(thinned).toHaveLength(1);
+    expect(thinned[0].withheld).toBe(true);
+    expect(scoreDetection(thinned[0]).fingerprint).toBe(
+      scoreDetection(live[0]).fingerprint,
+    );
+  });
+
+  it('holds a market action whose keywords have no checks at all', () => {
+    const live = detectRankInvestigateDrop(context([app()]), NOW);
+    const unchecked = detectRankInvestigateDrop(
+      context([app(history({ beforeDays: 0, afterDays: 0 }))]),
+      NOW,
+    );
+
+    expect(unchecked).toHaveLength(1);
+    expect(unchecked[0]).toMatchObject({ withheld: true, terms: NO_TERMS });
+    expect(scoreDetection(unchecked[0]).fingerprint).toBe(
+      scoreDetection(live[0]).fingerprint,
+    );
+  });
+
+  describe('across a store search change', () => {
+    const revisedOn = (offset: number): ActionContext =>
+      actionContext([app()], {
+        searchRevisionChanges: new Map([
+          ['APP_STORE', [new Date(`${day(offset)}T05:00:00.000Z`)]],
+        ]),
+      });
+
+    it('holds a comparison whose days straddle the change', () => {
+      const detections = detectRankInvestigateDrop(revisedOn(8), NOW);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0]).toMatchObject({
+        withheld: true,
+        terms: NO_TERMS,
+        evidence: { visibilityBefore: null, visibilityAfter: null },
+      });
+    });
+
+    it('leaves out a keyword whose earlier check predates the change', () => {
+      const unchecked = Array.from({ length: 5 }, () => undefined);
+      const positions = {
+        kw_steady: Array.from({ length: 14 }, () => 2),
+        ...keywordRows('kw_fallen', 3, [
+          2,
+          2,
+          ...unchecked,
+          ...Array.from({ length: 7 }, () => 30),
+        ]),
+      };
+      const contextAt = (changes: Date[]) =>
+        actionContext(
+          [
+            contextApp({
+              ...rankedSeries('us', positions, day(13)),
+              changeEvents: [change()],
+            }),
+          ],
+          { searchRevisionChanges: new Map([['APP_STORE', changes]]) },
+        );
+
+      const live = detectRankInvestigateDrop(contextAt([]), NOW);
+      const revised = detectRankInvestigateDrop(
+        contextAt([new Date(`${day(10)}T05:00:00.000Z`)]),
         NOW,
-      ),
-    ).toEqual([]);
+      );
+
+      expect(live[0].withheld).toBeUndefined();
+      expect(revised).toHaveLength(1);
+      expect(revised[0].withheld).toBe(true);
+    });
+
+    it('stays live through runDetectors after a recent change it does not cross', () => {
+      const { detections } = runDetectors(revisedOn(10), NOW, () => undefined);
+      const drops = detections.filter(
+        (detection) => detection.rule === 'rank.investigate_drop',
+      );
+
+      expect(drops).toHaveLength(1);
+      expect(drops[0].withheld).toBeUndefined();
+      expect(drops[0].terms).not.toEqual(NO_TERMS);
+    });
+
+    it('keeps a comparison made wholly after the change live', () => {
+      const detections = detectRankInvestigateDrop(revisedOn(30), NOW);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0].withheld).toBeUndefined();
+    });
   });
 
   it('treats recovery within tolerance as resolved', () => {
     const recovered = detectRankInvestigateDrop(
-      context([
-        app({
-          visibilityByCountry: new Map([
-            ['us', visibility(42, 42 - REGRESSION_RECOVERY_TOLERANCE)],
-          ]),
-          rankingDaysByKeyword: droppedHistory(4),
-        }),
-      ]),
+      context([app(history({ before: 20, after: [25, 25, 25, 25] }))]),
       NOW,
     );
 

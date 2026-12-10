@@ -1,18 +1,22 @@
 import { Store } from '@prisma/client';
 import {
   ActionPlacement,
+  contentWordsOf,
   countChars,
   freeChars,
-  KeywordCoverageRow,
+  isContainedInPresent,
   LintIssue,
   MetadataField,
   MetadataFieldAudit,
   normalizeText,
   PlacementBlock,
+  PlacementRemoval,
   STORE_FIELD_LIMITS,
   tokenize,
   TrackedKeywordItem,
+  wordsToAdd,
 } from '@asobeast/shared';
+import { STRONG_FIELDS } from './strong-fields';
 import {
   draftedListing,
   draftTargetIn,
@@ -20,21 +24,20 @@ import {
   withDraft,
 } from './draft-coverage';
 import { judgeKeywordCoverage } from './keyword-coverage-judge';
+import { keywordFieldRemoval, withoutWords } from './keyword-field-move';
 import {
+  actionCoverageOf,
+  ActionCoverageRow,
   auditedTexts,
   BuiltListingAudit,
   ListingAuditInputs,
 } from './listing-audit-builder';
 import { lintContextOf, listingFieldAudits } from './listing-field-audits';
+import { keywordFieldOf } from './listing-surfaces';
 
 export const PLACEMENT_FIELDS: Record<Store, readonly MetadataField[]> = {
   GOOGLE_PLAY: ['title', 'shortDescription', 'description'],
   APP_STORE: ['subtitle', 'keywordField', 'title'],
-};
-
-export const STRONG_FIELDS: Record<Store, readonly MetadataField[]> = {
-  APP_STORE: ['title', 'subtitle'],
-  GOOGLE_PLAY: ['title', 'shortDescription'],
 };
 
 export type PlacementPurpose = 'cover' | 'strengthen';
@@ -68,7 +71,10 @@ export interface PlacementInputs {
 
 const LIST_SEPARATOR = ',';
 const TEXT_SEPARATOR = ' ';
-const COUNTED_WARNINGS: ReadonlySet<string> = new Set(['keyword-stuffing']);
+const COUNTED_WARNINGS: ReadonlySet<string> = new Set([
+  'keyword-stuffing',
+  'policy-term',
+]);
 
 const separatorOf = (field: MetadataField): string =>
   field === 'keywordField' ? LIST_SEPARATOR : TEXT_SEPARATOR;
@@ -79,11 +85,11 @@ const fieldValue = (
 ): string => fields.find((entry) => entry.field === field)?.value ?? '';
 
 export function placementPurpose(
-  row: KeywordCoverageRow,
+  row: ActionCoverageRow,
   store: Store,
 ): PlacementPurpose | null {
   if (row.uncovered) return 'cover';
-  if (row.wordsSplit) return null;
+  if (row.wordsSplit || row.strongSplit) return null;
   const strong = STRONG_FIELDS[store];
   return row.fields.some(
     (status) => status.covered && strong.includes(status.field),
@@ -92,20 +98,27 @@ export function placementPurpose(
     : 'strengthen';
 }
 
+const ONLY_FREE_WORDS = 'only-free-words';
+export const KEYWORD_FIELD_UNSAVED = 'keyword-field-unsaved';
+
 function missingWords(
   { audit, built, keyword, purpose }: PlacementInputs,
   field: MetadataField,
-): string {
-  const tokens = tokenize(keyword.text);
-  if (audit.app.store === Store.GOOGLE_PLAY || tokens.length < 2) {
-    return keyword.text;
-  }
+): string | null {
+  if (audit.app.store === Store.GOOGLE_PLAY) return keyword.text;
+  if (contentWordsOf(keyword.text).length === 0) return null;
+  if (tokenize(keyword.text).length < 2) return keyword.text;
   const present = new Set(
     WORD_SOURCES[purpose].flatMap((source) =>
       tokenize(fieldValue(built.fields, source)),
     ),
   );
-  const missing = tokens.filter((token) => !present.has(token));
+  const missing =
+    purpose === 'cover'
+      ? wordsToAdd(keyword.text, present)
+      : tokenize(keyword.text).filter(
+          (word) => !present.has(word) && !isContainedInPresent(word, present),
+        );
   return missing.length === 0 ? keyword.text : missing.join(separatorOf(field));
 }
 
@@ -146,12 +159,11 @@ const writtenIssues = (
 function blocksOf(
   inputs: PlacementInputs,
   field: MetadataField,
-  witness: string,
+  draft: ListingDraftTexts,
   words: string,
 ): PlacementBlock[] {
   const { audit, built, keyword } = inputs;
   const target = draftTargetIn(audit.app, audit.market, audit.localization);
-  const draft: ListingDraftTexts = { [field]: witness };
   const sources = withDraft(audit.sources, audit.app, target, draft);
   const view =
     draftedListing(audit.app, sources, target, audit.market) ?? audit.view;
@@ -172,44 +184,90 @@ function blocksOf(
   const covered =
     inputs.purpose === 'cover'
       ? !judged.uncovered
-      : judged.fields.some(
+      : judged.strongSplit ||
+        judged.fields.some(
           (status) => status.field === field && status.covered,
         );
   return [...new Set([...added, ...(covered ? [] : ['not-covered'])])].sort();
 }
+
+const keywordFieldMove = (
+  { audit, built, purpose }: PlacementInputs,
+  words: string,
+): PlacementRemoval | null =>
+  audit.app.store === Store.APP_STORE && purpose === 'strengthen'
+    ? keywordFieldRemoval(fieldValue(built.fields, 'keywordField'), words)
+    : null;
+
+const keywordFieldAfter = (
+  { built }: PlacementInputs,
+  removes: PlacementRemoval,
+): string =>
+  withoutWords(
+    fieldValue(built.fields, 'keywordField'),
+    removes.words.split(LIST_SEPARATOR),
+  );
+
+type PlacementMeasure = Pick<
+  KeywordPlacement,
+  'field' | 'words' | 'needs' | 'free'
+>;
+
+const blockedPlacement = (
+  measure: PlacementMeasure,
+  block: PlacementBlock,
+): KeywordPlacement => ({
+  ...measure,
+  room: false,
+  after: null,
+  blockedBy: [block],
+});
+
+const keywordFieldKnown = ({ audit }: PlacementInputs): boolean => {
+  const target = draftTargetIn(audit.app, audit.market, audit.localization);
+  if (target.store !== Store.APP_STORE) return true;
+  return (
+    keywordFieldOf(audit.sources.keywordFields, target.localization) !== '' ||
+    audit.sources.importedFields.has(target.localization)
+  );
+};
+
+const unsavedKeywordField = (measure: PlacementMeasure): KeywordPlacement => ({
+  ...blockedPlacement(measure, KEYWORD_FIELD_UNSAVED),
+  free: 0,
+});
 
 function placementIn(
   inputs: PlacementInputs,
   field: MetadataField,
 ): KeywordPlacement {
   const limit = STORE_FIELD_LIMITS[inputs.audit.app.store][field]!.limit;
-  const words = missingWords(inputs, field);
+  const missing = missingWords(inputs, field);
+  const words = missing ?? inputs.keyword.text;
   const current = fieldValue(inputs.built.fields, field);
   const addition =
     current.length === 0 ? words : `${separatorOf(field)}${words}`;
   const needs = countChars(addition);
   const free = freeChars(limit, countChars(current));
-  if (countChars(words) > limit) {
-    return {
-      field,
-      words,
-      needs,
-      free,
-      room: false,
-      after: null,
-      blockedBy: ['too-long'],
-    };
+  const measure = { field, words, needs, free };
+  if (missing === null) return blockedPlacement(measure, ONLY_FREE_WORDS);
+  if (field === 'keywordField' && !keywordFieldKnown(inputs)) {
+    return unsavedKeywordField(measure);
   }
+  if (countChars(words) > limit) return blockedPlacement(measure, 'too-long');
   const room = needs <= free;
   const witness = room ? `${current}${addition}` : words;
+  const removes = keywordFieldMove(inputs, words);
+  const draft: ListingDraftTexts = {
+    [field]: witness,
+    ...(removes ? { keywordField: keywordFieldAfter(inputs, removes) } : {}),
+  };
   return {
-    field,
-    words,
-    needs,
-    free,
+    ...measure,
     room,
     after: room ? witness : null,
-    blockedBy: blocksOf(inputs, field, witness, words),
+    blockedBy: blocksOf(inputs, field, draft, words),
+    ...(removes ? { removes } : {}),
   };
 }
 
@@ -224,7 +282,7 @@ export function marketPlacements(
   built: BuiltListingAudit,
 ): KeywordPlacements {
   const purposes = new Map(
-    built.coverage
+    actionCoverageOf(built)
       .filter((row) => row.country === audit.market)
       .map((row) => [row.keywordId, placementPurpose(row, audit.app.store)]),
   );

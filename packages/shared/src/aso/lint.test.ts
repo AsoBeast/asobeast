@@ -210,6 +210,30 @@ describe('store policy terms', () => {
     },
   );
 
+  it('reads no policy term in a Google Play title that is the name of the app', () => {
+    expect(
+      rules(
+        lintTitle('Free Fire', 30, 'GOOGLE_PLAY', {
+          ownNames: ['Garena', 'com', 'dts', 'freefireth'],
+        }),
+      ),
+    ).not.toContain('policy-term');
+    expect(
+      lintTitle('Free Fire', 30, 'GOOGLE_PLAY').filter(
+        (issue) => issue.rule === 'policy-term',
+      ),
+    ).toEqual([
+      expect.objectContaining({ severity: 'error', offendingText: 'free' }),
+    ]);
+    expect(
+      rules(
+        lintTitle('Best Habit Tracker', 30, 'GOOGLE_PLAY', {
+          ownNames: ['com', 'habit'],
+        }),
+      ),
+    ).toContain('policy-term');
+  });
+
   it('flags emoji in a Google Play title', () => {
     expect(rules(lintTitle('Habit Tracker 🎯', 30, 'GOOGLE_PLAY'))).toContain(
       'emoji',
@@ -238,6 +262,49 @@ describe('store policy terms', () => {
     'The best way to build habits',
   ])('flags "%s" as a short description', (text) => {
     expect(rules(lintShortDescription(text, {}, 80))).toContain('policy-term');
+  });
+
+  const policySeverity = (issues: LintIssue[]) =>
+    issues.find((issue) => issue.rule === 'policy-term')?.severity;
+
+  it.each([
+    ['Best Habit Tracker', 'error'],
+    ['Habit Tracker #1', 'error'],
+    ['Top Habits', 'error'],
+    ['Free Habit App', 'error'],
+    ['New Habit Coach', 'warn'],
+    ['Habit Sale', 'warn'],
+    ['Zillow: Homes for Sale & Rent', 'warn'],
+    ['Top Gear: Car Magazine', 'warn'],
+  ])('rates "%s" on Google Play as %s', (title, severity) => {
+    expect(policySeverity(lintTitle(title, 30, 'GOOGLE_PLAY'))).toBe(severity);
+  });
+
+  it.each([
+    ['Download now and build habits', 'error'],
+    ['The #1 habit tracker', 'error'],
+    ['Install now for streaks', 'error'],
+    ['The best way to build habits', 'warn'],
+    ['Find homes for sale and rent near you', 'warn'],
+    ['Notes 50% off sale', 'error'],
+  ])('rates the short description "%s" as %s', (text, severity) => {
+    expect(policySeverity(lintShortDescription(text, {}, 80))).toBe(severity);
+  });
+
+  it('words a warning as advice and keeps the term as the offending text', () => {
+    expect(
+      lintShortDescription(
+        'Find homes for sale and rent near you',
+        {},
+        80,
+      ).find((issue) => issue.rule === 'policy-term'),
+    ).toEqual({
+      rule: 'policy-term',
+      severity: 'warn',
+      message:
+        '"sale" may read as a claim on Google Play; keep it out of a sentence that sells.',
+      offendingText: 'sale',
+    });
   });
 });
 

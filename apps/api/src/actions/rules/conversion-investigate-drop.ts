@@ -5,7 +5,7 @@ import {
 import { shiftDate } from '../../store-connect/store-funnel';
 import type { ActionContext, ActionContextApp } from '../action-context';
 import type { ActionFunnelDay } from '../action-funnel';
-import { clampUnit } from '../action-impact';
+import { clampUnit, NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 
 export const CONVERSION_WINDOW_DAYS = 7;
@@ -102,8 +102,6 @@ function detection(
     ...(withheld ? { withheld: true as const } : {}),
   };
 }
-
-const NO_TERMS = { reach: 0, severity: 0, confidence: 0 };
 
 function detectForApp(app: ActionContextApp): DetectedAction | null {
   const days = app.funnel.reporting ? calendarDays(app) : null;

@@ -1,6 +1,7 @@
 import { ChangeField, TrackedKeywordItem } from '@asobeast/shared';
 import {
   ActionCompetitorChange,
+  COMPETITOR_RANKING_WINDOW_DAYS,
   competitorRankingKey,
 } from '../action-competitors';
 import type { ActionContextApp, ActionRankingDay } from '../action-context';
@@ -9,6 +10,7 @@ import { scoreImpact } from '../action-impact';
 import {
   competitorInvestigateOvertakeDetector,
   detectCompetitorInvestigateOvertake,
+  OVERTAKE_MAX_BEFORE_AGE_DAYS,
   OVERTAKE_MAX_KEYWORDS,
   OVERTAKE_WINDOW_DAYS,
 } from './competitor-investigate-overtake';
@@ -56,13 +58,19 @@ interface Race {
   keyword: TrackedKeywordItem;
   yours: Array<number | null>;
   theirs: Array<number | null>;
+  yourOffsets?: number[];
+  theirOffsets?: number[];
 }
 
 const race = (
   item: TrackedKeywordItem,
   theirs: Array<number | null> = [14, 14, 4, 4, 4],
   yours: Array<number | null> = [6, 6, 9, 9, 9],
-): Race => ({ keyword: item, yours, theirs });
+  offsets: Pick<Race, 'yourOffsets' | 'theirOffsets'> = {},
+): Race => ({ keyword: item, yours, theirs, ...offsets });
+
+const countdown = (from: number, to = 1): number[] =>
+  Array.from({ length: from - to + 1 }, (_, index) => from - index);
 
 const app = (
   races: Race[],
@@ -73,17 +81,17 @@ const app = (
   contextApp({
     trackedKeywords: races.map(({ keyword: item }) => item),
     rankingDaysByKeyword: new Map(
-      races.map(({ keyword: item, yours }) => [
+      races.map(({ keyword: item, yours, yourOffsets }) => [
         item.keywordId,
-        captures(yours),
+        captures(yours, yourOffsets),
       ]),
     ),
     competitors: [{ id: 'comp_1', name: 'Tomato Focus' }],
     competitorChanges: changes,
     competitorRankingDays: new Map(
-      races.map(({ keyword: item, theirs }) => [
+      races.map(({ keyword: item, theirs, theirOffsets }) => [
         competitorRankingKey('comp_1', item.keywordId),
-        captures(theirs).filter((capture) => capture.position !== null),
+        captures(theirs, theirOffsets),
       ]),
     ),
   });
@@ -281,5 +289,68 @@ describe('competitor.investigate_overtake', () => {
     expect(
       detect([app([race(HABIT)], [change('title', 'Tomato Focus', 15)])]),
     ).toEqual([]);
+  });
+
+  describe('the positions before the change', () => {
+    const titleOn = (offset: number) => [
+      change('title', 'Tomato Focus', offset),
+    ];
+
+    it('stays silent when you were already unranked before the change', () => {
+      const late = race(
+        HABIT,
+        Array<number>(21).fill(5),
+        [8, ...Array<null>(24).fill(null)],
+        { yourOffsets: countdown(25), theirOffsets: countdown(21) },
+      );
+
+      expect(detect([app([late], titleOn(10))])).toEqual([]);
+    });
+
+    const aged = (beforeOffset: number) =>
+      race(HABIT, [14, 4, 4, 4, 4, 4], [6, 9, 9, 9, 9, 9], {
+        yourOffsets: [beforeOffset, ...countdown(5)],
+        theirOffsets: [beforeOffset, ...countdown(5)],
+      });
+
+    it('stays silent when the before capture is older than a week', () => {
+      expect(detect([app([aged(18)], titleOn(10))])).toEqual([]);
+    });
+
+    it('fires when the before capture is exactly seven days old', () => {
+      const [detection] = detect([app([aged(17)], titleOn(10))]);
+
+      expect(detection.evidence).toMatchObject({
+        keywords: [expect.objectContaining({ yourBefore: 6, theirBefore: 14 })],
+      });
+    });
+
+    it('stays silent when the competitor has no row on the before date', () => {
+      expect(
+        detect([
+          app([race(HABIT, [4, 4, 4], undefined, { theirOffsets: [3, 2, 1] })]),
+        ]),
+      ).toEqual([]);
+    });
+
+    it('stays silent when your last capture before the change was unranked', () => {
+      expect(
+        detect([app([race(HABIT, [14, 14, 4, 4, 4], [6, null, 9, 9, 9])])]),
+      ).toEqual([]);
+    });
+
+    it('reads a missing competitor row after the change as unranked', () => {
+      expect(
+        detect([
+          app([race(HABIT, [14, 14], undefined, { theirOffsets: [5, 4] })]),
+        ]),
+      ).toEqual([]);
+    });
+
+    it('loads competitor rankings far enough back for the oldest before capture', () => {
+      expect(COMPETITOR_RANKING_WINDOW_DAYS).toBeGreaterThanOrEqual(
+        OVERTAKE_WINDOW_DAYS + OVERTAKE_MAX_BEFORE_AGE_DAYS,
+      );
+    });
   });
 });

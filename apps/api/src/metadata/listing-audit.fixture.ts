@@ -39,10 +39,12 @@ export const texts = (overrides: Partial<ListingTexts> = {}): ListingTexts => ({
 export const sourcesOf = (
   view: ListingTexts,
   keywordFields: { localization: string; phrases: string[] }[] = [],
+  importedFields: string[] = [],
 ): CoverageSources => ({
   listings: new Map([['us', view]]),
   localized: new Map(),
   keywordFields: fieldPhrases(keywordFields),
+  importedFields: new Set(importedFields),
 });
 
 export const inputs = (
@@ -56,6 +58,7 @@ export const inputs = (
   localization: null,
   active: [],
   competitorNames: [],
+  ownNames: [],
   sources: sourcesOf(view),
   view,
   ...overrides,

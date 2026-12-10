@@ -34,7 +34,7 @@ const pending: KeywordInspectionSummary = {
 const render = (zone: string, items: KeywordInspectionSummary[]) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <ViewerZoneProvider zone={zone}>
+      <ViewerZoneProvider clock="12h" zone={zone}>
         <InspectionLog
           items={items}
           selected={null}

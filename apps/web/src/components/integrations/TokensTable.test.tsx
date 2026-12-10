@@ -46,7 +46,7 @@ describe("TokensTable", () => {
   it("dates the expiry, the last use and the creation in the viewer's zone", () => {
     const markup = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
-        <ViewerZoneProvider zone="America/Los_Angeles">
+        <ViewerZoneProvider clock="12h" zone="America/Los_Angeles">
           <TokensTable tokens={[TOKEN]} />
         </ViewerZoneProvider>
       </QueryClientProvider>,

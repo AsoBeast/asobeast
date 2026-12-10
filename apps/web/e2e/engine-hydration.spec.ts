@@ -7,7 +7,11 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
 import { SIGNED_IN_ROUTES, TRIAL_ROUTES, seedCookies } from "./routes.mts";
 import { APP_EUR_ID, APP_HUF_ID, APP_JPY_ID } from "./fixtures.mts";
-import { VIEWER_ZONE_COOKIE } from "../src/lib/viewer-zone";
+import { seedTimePreference } from "./time-preference.mts";
+import {
+  VIEWER_CLOCK_COOKIE,
+  VIEWER_ZONE_COOKIE,
+} from "../src/lib/viewer-zone";
 
 const AFFECTED_ROUTES = [
   ["settings", "/settings"],
@@ -136,7 +140,24 @@ test.describe("on a phone in Japan", () => {
   }
 
   for (const [name, path] of AFFECTED_ROUTES) {
-    test(`${name} hydrates without an uncaught error with its zone already known`, async ({
+    test(`${name} hydrates without an uncaught error with its zone and clock already known`, async ({
+      page,
+      context,
+    }) => {
+      await seedCookies(context, {
+        [VIEWER_ZONE_COOKIE]: TOKYO,
+        [VIEWER_CLOCK_COOKIE]: "24h",
+      });
+      const errors = await settled(page, path);
+
+      expect(errors, `${name} (${path}) threw: ${errors.join(", ")}`).toEqual(
+        [],
+      );
+    });
+  }
+
+  for (const [name, path] of AFFECTED_ROUTES) {
+    test(`${name} hydrates without an uncaught error when only its zone is known`, async ({
       page,
       context,
     }) => {
@@ -153,14 +174,17 @@ test.describe("on a phone in Japan", () => {
     page,
     context,
   }) => {
-    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: TOKYO });
+    await seedCookies(context, {
+      [VIEWER_ZONE_COOKIE]: TOKYO,
+      [VIEWER_CLOCK_COOKIE]: "24h",
+    });
     const errors = collectPageErrors(page);
 
     const html = (await (await page.goto("/settings"))?.text()) ?? "";
     await page.waitForLoadState("networkidle");
 
     expect(html).toContain(">The next run starts <");
-    expect(html).toContain(">Jul 31, 2026, 12:00 PM UTC+9<");
+    expect(html).toContain(">Jul 31, 2026, 12:00 UTC+9<");
     expect(errors).toEqual([]);
   });
 
@@ -168,19 +192,22 @@ test.describe("on a phone in Japan", () => {
     page,
     context,
   }) => {
-    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: "Europe%2FWarsaw" });
+    await seedCookies(context, {
+      [VIEWER_ZONE_COOKIE]: "Europe%2FWarsaw",
+      [VIEWER_CLOCK_COOKIE]: "24h",
+    });
     const errors = collectPageErrors(page);
 
     const html = (await (await page.goto("/settings"))?.text()) ?? "";
 
-    expect(html).toContain("Jul 31, 2026, 5:00 AM UTC+2");
+    expect(html).toContain("Jul 31, 2026, 05:00 UTC+2");
     await expect(
       page
         .getByRole("main")
         .locator("p", { hasText: "The next run starts" })
         .locator("time > [aria-hidden]")
         .first(),
-    ).toHaveText("Jul 31, 2026, 12:00 PM UTC+9");
+    ).toHaveText("Jul 31, 2026, 12:00 UTC+9");
     await expect.poll(() => zoneCookie(context)).toBe(TOKYO);
     await page.waitForLoadState("networkidle");
     expect(errors).toEqual([]);
@@ -295,4 +322,42 @@ test.describe("the opportunity map in this engine", () => {
     await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.125);
     await expect(page).toHaveURL(/zone=quickWins/);
   });
+});
+
+test.describe("a stored zone and 24 hour clock", () => {
+  const TWELVE_HOUR_TIME = /\b\d{1,2}:\d{2} (AM|PM)\b/;
+
+  const twelveHourTimes = (page: Page) =>
+    page.evaluate((pattern) => {
+      const clock = new RegExp(pattern);
+      const main = document.querySelector("main")?.textContent ?? "";
+      const titles = [...document.querySelectorAll("[title]")].map(
+        (element) => element.getAttribute("title") ?? "",
+      );
+      return [main, ...titles].filter((text) => clock.test(text));
+    }, TWELVE_HOUR_TIME.source);
+
+  test.beforeEach(async ({ context }) => {
+    await seedTimePreference(context, {
+      timeZone: "Asia/Kathmandu",
+      clockFormat: "24h",
+    });
+  });
+
+  for (const [name, path] of SIGNED_IN_ROUTES) {
+    test(`${name} hydrates with no 12 hour time`, async ({ page }) => {
+      await expectHydratesCleanly(page, name, path);
+      if (!path.startsWith("/admin")) {
+        expect(await twelveHourTimes(page)).toEqual([]);
+      }
+    });
+  }
+
+  for (const [name, path, cookies] of TRIAL_ROUTES) {
+    test(`${name} hydrates with no 12 hour time`, async ({ page, context }) => {
+      await seedCookies(context, cookies);
+      await expectHydratesCleanly(page, name, path);
+      expect(await twelveHourTimes(page)).toEqual([]);
+    });
+  }
 });

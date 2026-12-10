@@ -77,6 +77,7 @@ export class ActionsNotifier {
         id: true,
         rule: true,
         evidence: true,
+        country: true,
         app: {
           select: { id: true, name: true, store: true, country: true },
         },
@@ -115,6 +116,7 @@ export class ActionsNotifier {
             impact: action.impact,
             firstSeenAt: action.firstSeenAt.toISOString(),
             reopened: action.reopened,
+            country: row.country,
           },
           keyword: row.keyword
             ? { id: row.keyword.id, text: row.keyword.text }

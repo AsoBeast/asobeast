@@ -1,3 +1,4 @@
+import { Store } from '@prisma/client';
 import { isDeepStrictEqual } from 'node:util';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -27,6 +28,7 @@ import {
   CONTEXT_WINDOW_DAYS,
 } from './action-context';
 import { RATING_DECLINE_RECENT_DAYS } from './rules/reviews-investigate-rating-decline';
+import { keywordActionFingerprint } from './action-fingerprint';
 
 const NOW = new Date('2026-07-30T03:00:00.000Z');
 const DAY_MS = 86_400_000;
@@ -75,6 +77,8 @@ const APP = {
   store: 'APP_STORE' as const,
   storeAppId: '1000',
   country: 'us',
+  delistedAt: null as Date | null,
+  unlistedMarkets: [] as string[],
   competitors: [{ id: 'comp_1', storeAppId: '2000', name: 'Rival' }],
 };
 
@@ -98,10 +102,12 @@ interface PrismaStubData {
     keywordId: string;
     date: Date;
     position: number | null;
+    depth?: number;
   }>;
   changeEvents?: Array<{
     appId: string;
     field: string;
+    country?: string | null;
     capturedAt: Date;
     after?: string | null;
     app?: { name: string | null };
@@ -123,6 +129,7 @@ interface PrismaStubData {
   }>;
   heldActions?: HeldActionRow[];
   marketSnapshots?: unknown[];
+  searchEpochs?: Array<{ store: Store; source: string; firstSeenAt: Date }>;
 }
 
 interface HeldActionRow {
@@ -130,9 +137,22 @@ interface HeldActionRow {
   fingerprint: string;
   rule?: string;
   status?: string;
+  store?: string;
+  country?: string;
+  keywordId?: string | null;
+  evidence?: unknown;
+  lastSeenAt?: Date;
 }
 
 type Filter = string | { in: string[] } | { not: string };
+
+interface HeldWhere {
+  appId?: { in: string[] };
+  rule: Filter;
+  status: Filter;
+  keywordId?: { not: null };
+  lastSeenAt?: { gte: Date };
+}
 
 const passes = (filter: Filter, value: string): boolean => {
   if (typeof filter === 'string') return filter === value;
@@ -140,16 +160,33 @@ const passes = (filter: Filter, value: string): boolean => {
   return filter.not !== value;
 };
 
-const heldRows = (
-  rows: readonly HeldActionRow[],
-  where: { rule: Filter; status: Filter },
-) =>
+const heldRows = (rows: readonly HeldActionRow[], where: HeldWhere) =>
   rows
     .filter(
-      ({ rule = 'metadata.fix_lint', status = 'OPEN' }) =>
-        passes(where.rule, rule) && passes(where.status, status),
+      ({
+        appId,
+        rule = 'metadata.fix_lint',
+        status = 'OPEN',
+        keywordId = null,
+        lastSeenAt = NOW,
+      }) =>
+        (where.appId === undefined || where.appId.in.includes(appId)) &&
+        passes(where.rule, rule) &&
+        passes(where.status, status) &&
+        (where.keywordId === undefined || keywordId !== null) &&
+        (where.lastSeenAt === undefined ||
+          lastSeenAt.getTime() >= where.lastSeenAt.gte.getTime()),
     )
-    .map(({ appId, fingerprint }) => ({ appId, fingerprint }));
+    .map(
+      ({
+        appId,
+        fingerprint,
+        store = 'APP_STORE',
+        country = 'us',
+        keywordId = null,
+        evidence = {},
+      }) => ({ appId, fingerprint, store, country, keywordId, evidence }),
+    );
 
 const buildPrisma = (data: PrismaStubData = {}) => ({
   app: { findMany: jest.fn(() => Promise.resolve(data.apps ?? [APP])) },
@@ -177,9 +214,12 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
     findFirst: jest.fn(() => Promise.resolve(null)),
   },
   actionItem: {
-    findMany: jest.fn((args: { where: { rule: Filter; status: Filter } }) =>
+    findMany: jest.fn((args: { where: HeldWhere }) =>
       Promise.resolve(heldRows(data.heldActions ?? [], args.where)),
     ),
+  },
+  searchSourceEpoch: {
+    findMany: jest.fn(() => Promise.resolve(data.searchEpochs ?? [])),
   },
 });
 
@@ -247,6 +287,47 @@ describe('ActionContextLoader', () => {
     expect(prisma.keywordRanking.findMany).not.toHaveBeenCalled();
   });
 
+  describe('store search changes', () => {
+    const FIRST = new Date('2026-07-01T00:00:00.000Z');
+    const SECOND = new Date('2026-07-25T00:00:00.000Z');
+
+    it('carries the revision changes of each store', async () => {
+      const context = await loaderFor(
+        buildPrisma({
+          searchEpochs: [
+            {
+              store: 'APP_STORE',
+              source: 'app_store:1:direct',
+              firstSeenAt: FIRST,
+            },
+            {
+              store: 'APP_STORE',
+              source: 'app_store:2:direct',
+              firstSeenAt: SECOND,
+            },
+          ],
+        }),
+      ).load(budget, NOW);
+
+      expect(context.searchRevisionChanges.get('APP_STORE')).toEqual([SECOND]);
+    });
+
+    it('carries no change without epochs', async () => {
+      const context = await loaderFor(buildPrisma()).load(budget, NOW);
+
+      expect(context.searchRevisionChanges.size).toBe(0);
+    });
+
+    it('reads no epoch for an empty workspace', async () => {
+      const prisma = buildPrisma({ apps: [] });
+
+      const context = await loaderFor(prisma).load(budget, NOW);
+
+      expect(context.searchRevisionChanges.size).toBe(0);
+      expect(prisma.searchSourceEpoch.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   it('carries the class of every tracked keyword into the context', async () => {
     const context = await loaderFor(buildPrisma(), [
       keyword('kw_1', 'us', { keywordClass: 'competitorBrand' }),
@@ -274,6 +355,37 @@ describe('ActionContextLoader', () => {
       'comp_1',
     );
     expect(context.apps[0].storeAppId).toBe('1000');
+  });
+
+  it('reads whether the store still lists the app and in which markets', async () => {
+    const prisma = buildPrisma({
+      apps: [
+        APP,
+        {
+          ...APP,
+          id: 'app_2',
+          storeAppId: '2000',
+          delistedAt: new Date('2026-07-28T00:00:00.000Z'),
+          unlistedMarkets: ['de'],
+        },
+      ],
+    });
+
+    const context = await loaderFor(prisma, [keyword('kw_1', 'us')]).load(
+      budget,
+      NOW,
+    );
+
+    expect(
+      context.apps.map((app) => [
+        app.id,
+        app.delisted,
+        [...app.unlistedMarkets],
+      ]),
+    ).toEqual([
+      ['app_1', false, []],
+      ['app_2', true, ['de']],
+    ]);
   });
 
   it('issues one bulk query per concern, never one per keyword', async () => {
@@ -500,6 +612,46 @@ describe('ActionContextLoader', () => {
     expect(serpArgs.where.date.gte).toEqual(
       new Date(NOW.getTime() - CONTEXT_SERP_WINDOW_DAYS * DAY_MS),
     );
+  });
+
+  it('keeps the depth of every check', async () => {
+    const prisma = buildPrisma({
+      rankings: [
+        {
+          appId: 'app_1',
+          keywordId: 'kw_1',
+          date: new Date('2026-07-27T00:00:00.000Z'),
+          position: null,
+          depth: 30,
+        },
+        {
+          appId: 'app_1',
+          keywordId: 'kw_1',
+          date: new Date('2026-07-28T00:00:00.000Z'),
+          position: 4,
+          depth: 200,
+        },
+      ],
+    });
+
+    const context = await loaderFor(prisma, [keyword('kw_1', 'us')]).load(
+      budget,
+      NOW,
+    );
+
+    expect(context.apps[0].rankingDaysByKeyword.get('kw_1')).toEqual([
+      { date: '2026-07-27', position: null, depth: 30 },
+      { date: '2026-07-28', position: 4, depth: 200 },
+    ]);
+    expect(prisma.keywordRanking.findMany.mock.calls[0][0]).toMatchObject({
+      select: {
+        appId: true,
+        keywordId: true,
+        date: true,
+        position: true,
+        depth: true,
+      },
+    });
   });
 
   it('reads only the top 10 of each SERP day', async () => {
@@ -774,6 +926,106 @@ describe('ActionContextLoader', () => {
         'fp_push',
       ]);
     });
+
+    describe('a pushed move that may not be live', () => {
+      const DAY = 86_400_000;
+      const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
+      const moving = {
+        placements: [
+          {
+            field: 'subtitle',
+            words: 'habit tracker',
+            needs: 13,
+            free: 20,
+            room: true,
+            removes: { field: 'keywordField', words: 'habit,tracker' },
+          },
+        ],
+      };
+      const push = (
+        keywordId: string,
+        overrides: Partial<HeldActionRow> = {},
+      ): HeldActionRow => ({
+        appId: 'app_1',
+        fingerprint: `fp_${keywordId}`,
+        rule: 'keyword.push_to_top10',
+        status: 'OPEN',
+        keywordId,
+        evidence: moving,
+        lastSeenAt: daysAgo(1),
+        ...overrides,
+      });
+      const addFingerprint = (keywordId: string) =>
+        keywordActionFingerprint('keyword.add_uncovered', {
+          appId: 'app_1',
+          store: 'APP_STORE',
+          country: 'us',
+          keywordId,
+        });
+      const load = (prisma: ReturnType<typeof buildPrisma>) =>
+        marketLoader(
+          (_appId, country) => Promise.resolve(titleAudit(country)),
+          prisma,
+        ).load(budget, NOW);
+
+      it('carries the add fingerprints of keywords whose pushed move may not be live', async () => {
+        const prisma = buildPrisma({
+          heldActions: [
+            push('kw_1'),
+            push('kw_2', { status: 'RESOLVED', lastSeenAt: daysAgo(2) }),
+            push('kw_3', { status: 'DONE', lastSeenAt: daysAgo(13) }),
+            push('kw_4', { status: 'DISMISSED' }),
+            push('kw_5', {
+              evidence: {
+                placements: [
+                  {
+                    field: 'subtitle',
+                    words: 'habit',
+                    needs: 5,
+                    free: 20,
+                    room: true,
+                  },
+                ],
+              },
+            }),
+            push('kw_6', { lastSeenAt: daysAgo(15) }),
+            push('kw_10', { evidence: { blockedBy: ['no-room'] } }),
+            push('kw_7', { rule: 'keyword.add_uncovered' }),
+            push('kw_8', { rule: 'keyword.prune' }),
+            push('kw_9', { appId: 'app_other' }),
+          ],
+        });
+
+        const context = await load(prisma);
+
+        expect([...context.apps[0].movedKeywordFingerprints].sort()).toEqual(
+          ['kw_1', 'kw_2', 'kw_3'].map(addFingerprint).sort(),
+        );
+      });
+
+      it('reads push rows only for the moved words', async () => {
+        const prisma = buildPrisma();
+
+        await load(prisma);
+
+        expect(prisma.actionItem.findMany).toHaveBeenCalledWith({
+          where: {
+            appId: { in: ['app_1'] },
+            rule: 'keyword.push_to_top10',
+            status: { not: 'DISMISSED' },
+            keywordId: { not: null },
+            lastSeenAt: { gte: new Date('2026-07-16T03:00:00.000Z') },
+          },
+          select: {
+            appId: true,
+            store: true,
+            country: true,
+            keywordId: true,
+            evidence: true,
+          },
+        });
+      });
+    });
   });
 
   it('builds a per-market visibility series from the stored rankings', async () => {
@@ -993,6 +1245,41 @@ describe('ActionContextLoader', () => {
     expect(context.apps[0].audit).toBeNull();
   });
 
+  it('reads the change events of every market and keeps the market of each', async () => {
+    const context = await loaderFor(
+      buildPrisma({
+        changeEvents: [
+          { appId: 'app_1', field: 'title', country: null, capturedAt: NOW },
+          { appId: 'app_1', field: 'subtitle', country: 'de', capturedAt: NOW },
+        ],
+      }),
+      [],
+    ).load(budget, NOW);
+
+    expect(context.apps[0].changeEvents).toEqual([
+      { field: 'title', country: 'us', capturedAt: NOW },
+      { field: 'subtitle', country: 'de', capturedAt: NOW },
+    ]);
+  });
+
+  it('reads market events through one scoped query', async () => {
+    const prisma = buildPrisma();
+    await loaderFor(prisma, [keyword('kw_1', 'us')]).load(budget, NOW);
+    const rankingArgs = prisma.keywordRanking.findMany.mock
+      .calls[0][0] as unknown as { where: { date: { gte: Date } } };
+
+    expect(prisma.changeEvent.findMany.mock.calls[0]).toEqual([
+      expect.objectContaining({
+        where: {
+          appId: { in: ['app_1'] },
+          localization: null,
+          capturedAt: { gte: rankingArgs.where.date.gte },
+        },
+        select: { appId: true, field: true, country: true, capturedAt: true },
+      }),
+    ]);
+  });
+
   it('drops change events whose field is not a known change field', async () => {
     const context = await loaderFor(
       buildPrisma({
@@ -1005,7 +1292,7 @@ describe('ActionContextLoader', () => {
     ).load(budget, NOW);
 
     expect(context.apps[0].changeEvents).toEqual([
-      { field: 'title', capturedAt: NOW },
+      { field: 'title', country: 'us', capturedAt: NOW },
     ]);
   });
 

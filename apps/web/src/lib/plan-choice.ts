@@ -115,6 +115,10 @@ export function trialPriceLabel(plan: AccountPlan): string | null {
     : null;
 }
 
+function accessContinues(endsAt: string, zone: string): string {
+  return `Access continues until ${formatMomentDate(endsAt, zone)}.`;
+}
+
 function nothingCharged(endsAt: string, zone: string): string {
   return `Cancelled. Your trial ends on ${formatMomentDate(endsAt, zone)} and nothing is charged.`;
 }
@@ -374,6 +378,9 @@ export function paywallStatusLine(
   if (plan.trialEndsAt && !plan.entitled) {
     return `Your trial ended on ${formatMomentDate(plan.trialEndsAt, clock.timeZone)}. Your data is still here.`;
   }
+  if (plan.entitled && plan.cancelAtPeriodEnd && plan.renewsAt) {
+    return `Your ${PLANS[plan.plan].displayName} plan is cancelled. ${accessContinues(plan.renewsAt, clock.timeZone)}`;
+  }
   const switchTo = scheduledSwitch(plan, clock.timeZone);
   if (switchTo) {
     return `Your ${PLANS[plan.plan].displayName} plan switches to ${switchTo}.`;
@@ -395,7 +402,7 @@ export function planStatusLine(plan: AccountPlan, zone: string): string {
   const trial = settingsTrialLine(plan, zone);
   if (trial) return trial;
   if (plan.cancelAtPeriodEnd && plan.renewsAt) {
-    return `Cancelled. Access continues until ${formatMomentDate(plan.renewsAt, zone)}.`;
+    return `Cancelled. ${accessContinues(plan.renewsAt, zone)}`;
   }
   const switchTo = scheduledSwitch(plan, zone);
   if (switchTo) return `Switches to ${switchTo}.`;

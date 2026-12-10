@@ -79,24 +79,63 @@ describe("momentLabels", () => {
     ],
     ["an unreadable time", "", "America/Los_Angeles", "date", "—", null, null],
   ])("labels %s", (_case, value, zone, form, shown, title, spoken) => {
-    expect(momentLabels(value, zone, form)).toEqual({ shown, title, spoken });
+    expect(momentLabels(value, zone, form, "12h")).toEqual({
+      shown,
+      title,
+      spoken,
+    });
+  });
+});
+
+describe("momentLabels on a 24 hour clock", () => {
+  const LA = "America/Los_Angeles";
+  const T = "2026-07-11T03:05:00.000Z";
+
+  it("words the local and the UTC halves on the same clock", () => {
+    expect(momentLabels(T, LA, "moment", "24h")).toEqual({
+      shown: "Jul 10, 2026, 20:05 UTC-7",
+      title: "Jul 10, 2026, 20:05 UTC-7 (Jul 11, 2026, 03:05 UTC)",
+      spoken: "Jul 10, 2026, 20:05 UTC-7 (Jul 11, 2026, 03:05 UTC)",
+    });
+  });
+
+  it("titles a UTC clock with its full moment", () => {
+    expect(momentLabels(T, "UTC", "clock", "24h").title).toBe(
+      "Jul 11, 2026, 03:05 UTC",
+    );
+  });
+
+  it("words a clock part in a phrase", () => {
+    expect(phraseText(["Started ", momentPart(T, "clock")], LA, "24h")).toBe(
+      "Started 20:05",
+    );
   });
 });
 
 describe("phraseText", () => {
   it("words each moment in the zone and keeps the words between", () => {
     expect(
-      phraseText(["Started ", momentPart(T1), "."], "America/Los_Angeles"),
+      phraseText(
+        ["Started ", momentPart(T1), "."],
+        "America/Los_Angeles",
+        "12h",
+      ),
     ).toBe("Started Jul 10, 2026, 8:00 PM UTC-7.");
   });
 
   it("words a date part as the day in the zone", () => {
     expect(
-      phraseText(["Since ", momentPart(T2, "date")], "Pacific/Kiritimati"),
+      phraseText(
+        ["Since ", momentPart(T2, "date")],
+        "Pacific/Kiritimati",
+        "12h",
+      ),
     ).toBe("Since Jul 11, 2026");
   });
 
   it("words an unreadable part as a dash", () => {
-    expect(phraseText(["Captured ", momentPart("")], "UTC")).toBe("Captured —");
+    expect(phraseText(["Captured ", momentPart("")], "UTC", "12h")).toBe(
+      "Captured —",
+    );
   });
 });

@@ -12,8 +12,13 @@ import { MessageErrorReporter } from "@/components/i18n/MessageErrorReporter";
 import { STREAMING_SEGMENT_GUARD } from "@/lib/streaming-segment-guard";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { MAIN_CONTENT_ID } from "@/lib/main-content";
-import { ViewerZoneProvider } from "@/lib/use-viewer-zone";
-import { trustedZone, VIEWER_ZONE_COOKIE } from "@/lib/viewer-zone";
+import { StoredTimeProvider, ViewerZoneProvider } from "@/lib/use-viewer-zone";
+import {
+  trustedClock,
+  trustedZone,
+  VIEWER_CLOCK_COOKIE,
+  VIEWER_ZONE_COOKIE,
+} from "@/lib/viewer-zone";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -46,7 +51,9 @@ export default async function RootLayout({
 }>) {
   const locale = await getLocale();
   const { common } = await getMessages();
-  const zone = trustedZone((await cookies()).get(VIEWER_ZONE_COOKIE)?.value);
+  const cookieStore = await cookies();
+  const zone = trustedZone(cookieStore.get(VIEWER_ZONE_COOKIE)?.value);
+  const clock = trustedClock(cookieStore.get(VIEWER_CLOCK_COOKIE)?.value);
 
   return (
     <html lang={locale} suppressHydrationWarning className="h-full antialiased">
@@ -62,12 +69,14 @@ export default async function RootLayout({
         </a>
         <NextIntlClientProvider messages={{ common }}>
           <MessageErrorReporter>
-            <ViewerZoneProvider zone={zone}>
+            <ViewerZoneProvider zone={zone} clock={clock}>
               <Providers>
-                <CheckoutReturn />
-                <ViewerZoneCookie />
-                {children}
-                <Toaster />
+                <StoredTimeProvider>
+                  <CheckoutReturn />
+                  <ViewerZoneCookie />
+                  {children}
+                  <Toaster />
+                </StoredTimeProvider>
               </Providers>
             </ViewerZoneProvider>
           </MessageErrorReporter>

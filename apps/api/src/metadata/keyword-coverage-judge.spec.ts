@@ -26,6 +26,7 @@ const sources = (
   listings: new Map(listings),
   localized: new Map(localized),
   keywordFields: fieldPhrases(fields),
+  importedFields: new Set(),
 });
 
 describe('judgeKeywordCoverage', () => {
@@ -343,6 +344,18 @@ describe('judgeKeywordCoverage on words split across the App Store fields', () =
     ).toMatchObject({ uncovered: true, wordsSplit: false });
   });
 
+  it('covers an App Store keyword whose only missing word is a plural of a present one', () => {
+    const tinder = texts({ title: 'Tinder Dating App: Date & Chat' });
+    expect(judge(appStore, 'dating apps', tinder)).toMatchObject({
+      uncovered: false,
+      wordsSplit: true,
+    });
+    expect(judge(play, 'dating apps', tinder)).toMatchObject({
+      uncovered: true,
+      wordsSplit: false,
+    });
+  });
+
   it('keeps a Google Play keyword uncovered when its words are split', () => {
     expect(
       judge(play, 'geoguess quiz', texts({ title: 'GeoGuess Map Quiz' })),
@@ -406,5 +419,58 @@ describe('keywordSurfaces', () => {
         ],
       },
     ]);
+  });
+
+  describe('judgeKeywordCoverage on words split across the strong fields', () => {
+    const judge = (
+      app: { store: Store; country: string },
+      text: string,
+      listing: ListingTexts,
+      fields: { localization: string; phrases: string[] }[] = [],
+    ) =>
+      judgeKeywordCoverage(
+        app,
+        { text, country: 'us' },
+        sources([['us', listing]], [], fields),
+      );
+
+    it('reads the title and the subtitle together', () => {
+      expect(
+        judge(
+          appStore,
+          'photo editor',
+          texts({ title: 'Photo Lab', subtitle: 'Editor tools' }),
+          [{ localization: 'en-US', phrases: ['photo editor'] }],
+        ),
+      ).toMatchObject({ uncovered: false, strongSplit: true });
+    });
+
+    it('never reads the keyword field as a strong field', () => {
+      expect(
+        judge(appStore, 'photo editor', texts({ title: 'Photo Lab' }), [
+          { localization: 'en-US', phrases: ['editor'] },
+        ]).strongSplit,
+      ).toBe(false);
+    });
+
+    it('needs every content word', () => {
+      expect(
+        judge(
+          appStore,
+          'photo studio',
+          texts({ title: 'Photo Lab', subtitle: 'Editor tools' }),
+        ).strongSplit,
+      ).toBe(false);
+    });
+
+    it('never splits on Google Play', () => {
+      expect(
+        judge(
+          play,
+          'photo editor',
+          texts({ title: 'Photo Lab Editor', summary: 'Editor tools' }),
+        ).strongSplit,
+      ).toBe(false);
+    });
   });
 });

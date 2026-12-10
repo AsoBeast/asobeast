@@ -51,6 +51,7 @@ import {
   authMeOptions,
   authStatusKey,
   refetchAuth,
+  seedAuthUser,
   budgetKey,
   categoryRanksOptions,
   changeImpactOptions,
@@ -1711,5 +1712,23 @@ describe("refetching the account after a change", () => {
     expect(queryFn).toHaveBeenCalledTimes(2);
     expect(client.getQueryData(authMeKey)).toEqual(after);
     unsubscribe();
+  });
+  it("keeps a saved preference when a read sent before the save answers later", async () => {
+    const client = new QueryClient();
+    const before = userOf({ timeZone: null });
+    const saved = userOf({ timeZone: "Europe/Warsaw" });
+    let answerFirst: (user: AuthUser) => void = () => undefined;
+    client.setQueryData(authMeKey, before);
+    const pending = client.fetchQuery({
+      ...authMeOptions,
+      queryFn: () =>
+        new Promise<AuthUser>((resolve) => (answerFirst = resolve)),
+    });
+
+    await seedAuthUser(client, saved);
+    answerFirst(before);
+    await pending.catch(() => undefined);
+
+    expect(client.getQueryData(authMeKey)).toEqual(saved);
   });
 });

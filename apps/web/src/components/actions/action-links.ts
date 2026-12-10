@@ -14,7 +14,7 @@ export function actionHref(item: ActionItem): string {
     case "keyword.prune":
       return `/apps/${appId}/keywords?country=${country}&sort=position`;
     case "rank.investigate_drop":
-      return `/apps/${appId}/changes`;
+      return `/apps/${appId}/changes?market=${country}&country=${country}`;
     case "serp.hold_volatile":
       return `/apps/${appId}/keywords?country=${country}&sort=volatility`;
     case "metadata.fix_lint":

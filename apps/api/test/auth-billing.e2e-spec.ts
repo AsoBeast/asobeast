@@ -518,6 +518,25 @@ describe('Auth (billing mode)', () => {
     });
   });
 
+  it('lets a lapsed trial still choose its time zone and clock', async () => {
+    const { cookie, workspaceId } = await registerOwner();
+    await setEntitlement(workspaceId, {
+      trialEndsAt: new Date(Date.now() - DAY_MS),
+    });
+
+    const response = await request(app.getHttpServer())
+      .patch('/auth/me/preferences')
+      .set('Cookie', cookie)
+      .send({ timeZone: 'Europe/Warsaw', clockFormat: '24h' })
+      .expect(200);
+
+    expect(response.body as AuthUser).toMatchObject({
+      entitled: false,
+      timeZone: 'Europe/Warsaw',
+      clockFormat: '24h',
+    });
+  });
+
   it('drops a lapsed workspace from the daily run without touching its data', async () => {
     const { workspaceId } = await registerOwner();
     const created = await prisma.app.create({

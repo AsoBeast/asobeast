@@ -4,7 +4,11 @@ import {
 } from "@asobeast/shared";
 import { heldPlanLabel, stageLabel } from "@/lib/admin-stages";
 import type { LabelledValue } from "@/lib/admin-support";
-import { formatUtcDateTime, formatUtcMomentDate } from "@/lib/format";
+import {
+  formatUtcDateTime,
+  formatUtcMomentDate,
+  TWELVE_HOUR,
+} from "@/lib/format";
 
 export function standingOf(workspace: SupportWorkspaceSummary): string {
   const stage = stageLabel(workspace.stage, workspace.plan);
@@ -66,7 +70,8 @@ export function workspaceFacts(
     ),
     ...fact(
       "Suspended since",
-      workspace.suspendedAt && formatUtcDateTime(workspace.suspendedAt),
+      workspace.suspendedAt &&
+        formatUtcDateTime(workspace.suspendedAt, TWELVE_HOUR),
     ),
     ...fact(
       "Deletes on",

@@ -1,8 +1,8 @@
 import { Store } from '@prisma/client';
 import { countChars } from '@asobeast/shared';
+import { END_OF_REFERENCE } from '../ai/untrusted-reference';
 import {
   buildReplyContext,
-  END_OF_REFERENCE,
   fitReply,
   foreignContacts,
   parseReplyOutput,

@@ -15,6 +15,7 @@ import { previewActions, withDraftedMarket } from './action-preview';
 import {
   actionContext,
   contextApp,
+  ruleSampleContext,
   trackedKeyword,
 } from './rules/rule-context.fixture';
 
@@ -54,6 +55,7 @@ const sourcesOf = (
   listings: new Map(Object.entries(listings)),
   localized: new Map(),
   keywordFields: fieldPhrases([]),
+  importedFields: new Set(),
 });
 
 const marketOf = (
@@ -68,6 +70,7 @@ const marketOf = (
     localization: null,
     active: active.filter((item) => item.country === country),
     competitorNames: [],
+    ownNames: [],
     sources,
     view: sources.listings.get(country),
   };
@@ -174,6 +177,44 @@ describe('previewActions', () => {
     expect(preview.resolves).toEqual([]);
   });
 
+  it('an action held before the draft that the draft covers resolves', () => {
+    const sources = sourcesOf({ us: listing() });
+    const held = { ...qualifying('photo editor'), scoreOutdated: true };
+    const baseline = contextOf(sources, [held]);
+
+    const preview = previewActions(
+      baseline,
+      drafted(baseline, { sources, active: [held] }, 'us', {
+        description: 'Snap Studio is a photo editor for every picture.',
+      }),
+      NOW,
+    );
+
+    expect(
+      preview.resolves.map((action) => [action.keywordId, action.withheld]),
+    ).toEqual([['kw_photo editor_us', true]]);
+  });
+
+  it('a draft never resolves an action of an app the store no longer lists', () => {
+    const sources = sourcesOf({ us: listing() });
+    const active = [qualifying('photo editor')];
+    const listed = contextOf(sources, active);
+    const baseline = {
+      ...listed,
+      apps: listed.apps.map((app) => ({ ...app, delisted: true })),
+    };
+
+    const preview = previewActions(
+      baseline,
+      drafted(baseline, { sources, active }, 'us', {
+        description: 'Snap Studio is a photo editor for every picture.',
+      }),
+      NOW,
+    );
+
+    expect(preview).toEqual({ resolves: [], opens: [], held: [] });
+  });
+
   it('an unchanged draft changes nothing', () => {
     const sources = sourcesOf({ us: listing() });
     const active = [qualifying('photo editor')];
@@ -226,6 +267,39 @@ describe('previewActions', () => {
     expect(next.apps[0].trackedKeywords).toBe(baseline.apps[0].trackedKeywords);
     expect(next.apps[0].metadataFields).not.toBe(
       baseline.apps[0].metadataFields,
+    );
+  });
+
+  it('a draft never resolves an action a search change holds', () => {
+    const SAMPLE_DATE = new Date('2026-07-30T03:00:00.000Z');
+    const withChange = (context: ActionContext): ActionContext => ({
+      ...context,
+      searchRevisionChanges: new Map([
+        ['APP_STORE', [new Date('2026-07-28T00:00:00.000Z')]],
+      ]),
+    });
+    const withoutPush = (context: ActionContext): ActionContext => ({
+      ...context,
+      apps: context.apps.map((sample) => ({
+        ...sample,
+        trackedKeywords: sample.trackedKeywords.filter(
+          (keyword) => keyword.keywordId !== 'kw_push',
+        ),
+        rankingDaysByKeyword: new Map(
+          [...sample.rankingDaysByKeyword].filter(([id]) => id !== 'kw_push'),
+        ),
+      })),
+    });
+    const resolvedRules = (baseline: ActionContext) =>
+      previewActions(baseline, withoutPush(baseline), SAMPLE_DATE).resolves.map(
+        (action) => action.rule,
+      );
+
+    expect(resolvedRules(ruleSampleContext())).toContain(
+      'keyword.push_to_top10',
+    );
+    expect(resolvedRules(withChange(ruleSampleContext()))).not.toContain(
+      'keyword.push_to_top10',
     );
   });
 });

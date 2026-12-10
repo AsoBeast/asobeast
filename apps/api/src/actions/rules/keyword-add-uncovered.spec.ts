@@ -5,14 +5,27 @@ import {
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import { OPPORTUNITY_HIGH } from '../../scoring/opportunity';
-import { actionFingerprint } from '../action-fingerprint';
-import { ActionContext, ActionContextApp } from '../action-context';
+import {
+  actionFingerprint,
+  keywordActionFingerprint,
+} from '../action-fingerprint';
+import { MOVE_UNRELEASED_BLOCK } from './placement-advice';
+import {
+  ActionContext,
+  ActionContextApp,
+  ActionRankingDay,
+} from '../action-context';
 import { ActionMarketMetadata } from '../action-market-metadata';
+import { openPlan } from '../placement-plan';
 import {
   detectKeywordAddUncovered,
   keywordAddUncoveredDetector,
+  marketKey,
+  plannedUncovered,
   UNCOVERED_MIN_RELEVANCE,
   UNCOVERED_MIN_VOLUME,
+  UNCOVERED_RANKS_WELL_MAX,
+  UNCOVERED_WINDOW_DAYS,
 } from './keyword-add-uncovered';
 import {
   actionContext,
@@ -22,6 +35,17 @@ import {
   placementsFor,
   trackedKeyword,
 } from './rule-context.fixture';
+
+const NOW = new Date('2026-07-30T03:00:00.000Z');
+
+const day = (offset: number): string =>
+  new Date(NOW.getTime() - offset * 86_400_000).toISOString().slice(0, 10);
+
+const checks = (positions: Array<number | null>): ActionRankingDay[] =>
+  positions.map((position, index) => ({
+    date: day(positions.length - 1 - index),
+    position,
+  }));
 
 const keyword = (
   overrides: Partial<TrackedKeywordItem> = {},
@@ -150,11 +174,11 @@ describe('keyword.add_uncovered', () => {
   });
 
   it('returns nothing for an empty context', () => {
-    expect(detectKeywordAddUncovered(context([]))).toEqual([]);
+    expect(detectKeywordAddUncovered(context([]), NOW)).toEqual([]);
   });
 
   it('fires on the worked example and scores it high', () => {
-    const detections = detectKeywordAddUncovered(context([app()]));
+    const detections = detectKeywordAddUncovered(context([app()]), NOW);
 
     expect(detections).toHaveLength(1);
     expect(detections[0]).toMatchObject({
@@ -168,7 +192,9 @@ describe('keyword.add_uncovered', () => {
   });
 
   it('reports the indexed and uncovered fields plus keyword-field headroom', () => {
-    const evidence = evidenceOf(detectKeywordAddUncovered(context([app()])));
+    const evidence = evidenceOf(
+      detectKeywordAddUncovered(context([app()]), NOW),
+    );
 
     expect(evidence.indexedFields).toEqual([
       'title',
@@ -191,21 +217,46 @@ describe('keyword.add_uncovered', () => {
     const evidence = evidenceOf(
       detectKeywordAddUncovered(
         context([app({ trackedKeywords: [keyword(latest)] })]),
+        NOW,
       ),
     );
 
     expect(evidence).toMatchObject(latest);
   });
 
-  it('reports the full keyword field as free when the app has none yet', () => {
+  it.each([
+    [
+      'reports no free keyword field characters when the field is not saved',
+      placement('keywordField', {
+        free: 0,
+        room: false,
+        after: null,
+        blockedBy: ['keyword-field-unsaved'],
+      }),
+      null,
+    ],
+    [
+      'reports the full keyword field as free when the import served it empty',
+      placement('keywordField', { free: 100 }),
+      100,
+    ],
+  ])('%s', (_name, keywordField, free) => {
     const fields = APPLE_FIELDS.filter(
       (field) => field.field !== 'keywordField',
     );
     const evidence = evidenceOf(
-      detectKeywordAddUncovered(context([app({ metadataFields: fields })])),
+      detectKeywordAddUncovered(
+        context([
+          app({
+            metadataFields: fields,
+            placements: placementsFor('kw_1', [keywordField]),
+          }),
+        ]),
+        NOW,
+      ),
     );
 
-    expect(evidence.keywordFieldCharsFree).toBe(100);
+    expect(evidence.keywordFieldCharsFree).toBe(free);
   });
 
   it('never reports keyword-field headroom on Google Play', () => {
@@ -216,7 +267,9 @@ describe('keyword.add_uncovered', () => {
         coverage({ title: false, shortDescription: false, description: false }),
       ],
     });
-    const evidence = evidenceOf(detectKeywordAddUncovered(context([play])));
+    const evidence = evidenceOf(
+      detectKeywordAddUncovered(context([play]), NOW),
+    );
 
     expect(evidence.keywordFieldCharsFree).toBeNull();
     expect(evidence.indexedFields).toEqual([
@@ -235,7 +288,7 @@ describe('keyword.add_uncovered', () => {
       ],
     });
 
-    expect(detectKeywordAddUncovered(context([play]))).toEqual([]);
+    expect(detectKeywordAddUncovered(context([play]), NOW)).toEqual([]);
   });
 
   it('does not fire when the title already covers the keyword', () => {
@@ -245,13 +298,14 @@ describe('keyword.add_uncovered', () => {
       ],
     });
 
-    expect(detectKeywordAddUncovered(context([covered]))).toEqual([]);
+    expect(detectKeywordAddUncovered(context([covered]), NOW)).toEqual([]);
   });
 
   describe('thresholds', () => {
     const fires = (overrides: Partial<TrackedKeywordItem>): boolean =>
       detectKeywordAddUncovered(
         context([app({ trackedKeywords: [keyword(overrides)] })]),
+        NOW,
       ).length > 0;
 
     it('fires at exactly the opportunity threshold and not below', () => {
@@ -286,7 +340,7 @@ describe('keyword.add_uncovered', () => {
       trackedKeywords: [keyword({ country: 'de' })],
     });
 
-    expect(detectKeywordAddUncovered(context([foreign]))).toEqual([]);
+    expect(detectKeywordAddUncovered(context([foreign]), NOW)).toEqual([]);
   });
 
   describe('market listings', () => {
@@ -313,6 +367,7 @@ describe('keyword.add_uncovered', () => {
             marketMetadata: [german()],
           }),
         ]),
+        NOW,
       );
 
       expect(detections).toHaveLength(1);
@@ -333,6 +388,7 @@ describe('keyword.add_uncovered', () => {
             marketMetadata: [german()],
           }),
         ]),
+        NOW,
       );
 
       expect(
@@ -356,6 +412,7 @@ describe('keyword.add_uncovered', () => {
             marketMetadata: [german({ fields: full })],
           }),
         ]),
+        NOW,
       );
 
       expect(evidenceOf(detections).keywordFieldCharsFree).toBe(0);
@@ -373,6 +430,7 @@ describe('keyword.add_uncovered', () => {
             ],
           }),
         ]),
+        NOW,
       );
 
       expect(detections).toEqual([]);
@@ -405,6 +463,7 @@ describe('keyword.add_uncovered', () => {
               ]),
             }),
           ]),
+          NOW,
         ),
       );
 
@@ -430,6 +489,7 @@ describe('keyword.add_uncovered', () => {
               placement('description'),
             ]),
           ]),
+          NOW,
         ),
       );
 
@@ -448,6 +508,7 @@ describe('keyword.add_uncovered', () => {
               placement('description'),
             ]),
           ]),
+          NOW,
         ),
       );
 
@@ -469,6 +530,7 @@ describe('keyword.add_uncovered', () => {
             ]),
           }),
         ]),
+        NOW,
       );
 
       expect(detections).toHaveLength(1);
@@ -482,7 +544,7 @@ describe('keyword.add_uncovered', () => {
     });
 
     it('keeps the fingerprint of an existing action', () => {
-      const [detection] = detectKeywordAddUncovered(context([app()]));
+      const [detection] = detectKeywordAddUncovered(context([app()]), NOW);
 
       expect(actionFingerprint(detection)).toBe(
         actionFingerprint({
@@ -501,7 +563,7 @@ describe('keyword.add_uncovered', () => {
     const volatile = app({ volatilityByKeyword: new Map([['kw_1', 60]]) });
     const [detection] = keywordAddUncoveredDetector.detect(
       context([volatile]),
-      new Date('2026-07-30T03:00:00.000Z'),
+      NOW,
     );
 
     expect(detection.withheld).toBe(true);
@@ -512,7 +574,7 @@ describe('keyword.add_uncovered', () => {
     const settled = app({ volatilityByKeyword: new Map([['kw_1', 12]]) });
     const [detection] = keywordAddUncoveredDetector.detect(
       context([settled]),
-      new Date('2026-07-30T03:00:00.000Z'),
+      NOW,
     );
 
     expect(detection.withheld).toBeUndefined();
@@ -526,7 +588,7 @@ describe('keyword.add_uncovered', () => {
       ],
     });
 
-    const detections = detectKeywordAddUncovered(context([outdated]));
+    const detections = detectKeywordAddUncovered(context([outdated]), NOW);
 
     expect(detections).toHaveLength(1);
     expect(detections[0]).toMatchObject({
@@ -544,11 +606,13 @@ describe('keyword.add_uncovered', () => {
       trackedKeywords: [keyword({ scoreOutdated: true, active: false })],
     });
 
-    expect(detectKeywordAddUncovered(context([covered, paused]))).toEqual([]);
+    expect(detectKeywordAddUncovered(context([covered, paused]), NOW)).toEqual(
+      [],
+    );
   });
 
   it('never withholds a keyword whose score is current', () => {
-    const detections = detectKeywordAddUncovered(context([app()]));
+    const detections = detectKeywordAddUncovered(context([app()]), NOW);
 
     expect(detections[0]).not.toHaveProperty('withheld');
   });
@@ -562,6 +626,7 @@ describe('keyword.add_uncovered', () => {
               trackedKeywords: [keyword({ keywordClass: 'competitorBrand' })],
             }),
           ]),
+          NOW,
         ),
       ).toEqual([]);
     });
@@ -579,6 +644,7 @@ describe('keyword.add_uncovered', () => {
               ],
             }),
           ]),
+          NOW,
         ),
       ).toEqual([]);
     });
@@ -599,6 +665,7 @@ describe('keyword.add_uncovered', () => {
                 ],
               }),
             ]),
+            NOW,
           ),
         ).toHaveLength(1);
       },
@@ -627,6 +694,7 @@ describe('keyword.add_uncovered', () => {
             ],
           }),
         ]),
+        NOW,
       )[0].terms.confidence;
 
     expect(confidenceOf('HIGH')).toBe(1);
@@ -636,14 +704,321 @@ describe('keyword.add_uncovered', () => {
   });
 
   it('skips a keyword with no coverage row at all', () => {
-    expect(detectKeywordAddUncovered(context([app({ coverage: [] })]))).toEqual(
-      [],
-    );
+    expect(
+      detectKeywordAddUncovered(context([app({ coverage: [] })]), NOW),
+    ).toEqual([]);
   });
 
   it('handles an app tracking no keywords', () => {
     expect(
-      detectKeywordAddUncovered(context([app({ trackedKeywords: [] })])),
+      detectKeywordAddUncovered(context([app({ trackedKeywords: [] })]), NOW),
     ).toEqual([]);
+  });
+});
+
+describe('a keyword that already ranks well', () => {
+  const ranked = (history: ActionRankingDay[]) =>
+    app({ rankingDaysByKeyword: new Map([['kw_1', history]]) });
+  const repeat = (position: number | null) =>
+    checks(Array.from({ length: 7 }, () => position));
+
+  it('reads seven days and the top three', () => {
+    expect(UNCOVERED_WINDOW_DAYS).toBe(7);
+    expect(UNCOVERED_RANKS_WELL_MAX).toBe(3);
+  });
+
+  it('opens nothing for a keyword at position 1', () => {
+    expect(
+      detectKeywordAddUncovered(context([ranked(repeat(1))]), NOW),
+    ).toEqual([]);
+  });
+
+  it.each([
+    [1, false],
+    [2, false],
+    [3, false],
+    [4, true],
+    [10, true],
+  ])('at position %i fires: %s', (position, fires) => {
+    expect(
+      detectKeywordAddUncovered(context([ranked(repeat(position))]), NOW),
+    ).toHaveLength(fires ? 1 : 0);
+  });
+
+  it('counts the best check of the window', () => {
+    expect(
+      detectKeywordAddUncovered(
+        context([ranked(checks([9, 9, 9, 9, 9, 9, 2]))]),
+        NOW,
+      ),
+    ).toEqual([]);
+    expect(
+      detectKeywordAddUncovered(
+        context([ranked(checks([2, 9, 9, 9, 9, 9, 9]))]),
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+
+  it('forgets a check older than the window', () => {
+    expect(
+      detectKeywordAddUncovered(
+        context([ranked(checks([2, 9, 9, 9, 9, 9, 9, 9]))]),
+        NOW,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('never reads a check that found nothing as a rank', () => {
+    expect(
+      detectKeywordAddUncovered(context([ranked(repeat(null))]), NOW),
+    ).toHaveLength(1);
+    expect(
+      detectKeywordAddUncovered(
+        context([ranked(checks([null, null, null, null, null, null, 2]))]),
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+
+  it('still fires for a keyword never checked', () => {
+    expect(detectKeywordAddUncovered(context([ranked([])]), NOW)).toHaveLength(
+      1,
+    );
+  });
+
+  it('reserves no room for a keyword that ranks well', () => {
+    const left = (position: number) =>
+      plannedUncovered(context([ranked(repeat(position))]), NOW, new Map()).get(
+        marketKey('app_1', 'us'),
+      );
+
+    expect(left(1)).toEqual(openPlan(APPLE_FIELDS));
+    expect(left(12)).not.toEqual(openPlan(APPLE_FIELDS));
+  });
+
+  it('drops a held keyword that ranks well instead of holding it', () => {
+    const volatile = app({
+      volatilityByKeyword: new Map([['kw_1', 60]]),
+      rankingDaysByKeyword: new Map([['kw_1', repeat(1)]]),
+    });
+
+    expect(
+      keywordAddUncoveredDetector.detect(context([volatile]), NOW),
+    ).toEqual([]);
+  });
+});
+
+describe('a keyword whose pushed move is not live', () => {
+  const fingerprintOf = (appId: string, country: string, keywordId: string) =>
+    keywordActionFingerprint('keyword.add_uncovered', {
+      appId,
+      store: 'APP_STORE',
+      country,
+      keywordId,
+    });
+  const MOVED = fingerprintOf('app_1', 'us', 'kw_1');
+  const moved = (fingerprints: string[], overrides = {}) =>
+    app({ movedKeywordFingerprints: new Set(fingerprints), ...overrides });
+
+  it('names the block move-unreleased', () => {
+    expect(MOVE_UNRELEASED_BLOCK).toBe('move-unreleased');
+  });
+
+  it('holds the keyword with the fingerprint of its live advice', () => {
+    const [held] = detectKeywordAddUncovered(context([moved([MOVED])]), NOW);
+    const [live] = detectKeywordAddUncovered(context([app()]), NOW);
+
+    expect(held.withheld).toBe(true);
+    expect(held.evidence).toMatchObject({ blockedBy: ['move-unreleased'] });
+    expect(held.evidence).not.toHaveProperty('placements');
+    expect(actionFingerprint(held)).toBe(actionFingerprint(live));
+  });
+
+  it.each([
+    ['another keyword', fingerprintOf('app_1', 'us', 'kw_2')],
+    ['another country', fingerprintOf('app_1', 'de', 'kw_1')],
+    ['another app', fingerprintOf('app_2', 'us', 'kw_1')],
+  ])('holds nothing for %s', (_name, fingerprint) => {
+    const [detection] = detectKeywordAddUncovered(
+      context([moved([fingerprint])]),
+      NOW,
+    );
+
+    expect(detection.withheld).toBeUndefined();
+    expect(detection.evidence).toHaveProperty('placements');
+  });
+
+  it('holds the keyword of a market outside the home storefront', () => {
+    const german = moved([fingerprintOf('app_1', 'de', 'kw_de')], {
+      trackedKeywords: [keyword({ keywordId: 'kw_de', country: 'de' })],
+      coverage: [],
+      marketMetadata: [
+        marketEntry('de', {
+          coverage: [
+            coverage(
+              { title: false, subtitle: false, keywordField: false },
+              'kw_de',
+            ),
+          ],
+          fields: APPLE_FIELDS,
+        }),
+      ],
+    });
+
+    const [detection] = detectKeywordAddUncovered(context([german]), NOW);
+
+    expect(detection).toMatchObject({ country: 'de', withheld: true });
+  });
+
+  it('reads the keyword field room of no placement while held', () => {
+    const roomy = {
+      metadataFields: APPLE_FIELDS.filter(
+        (field) => field.field !== 'keywordField',
+      ),
+      placements: placementsFor('kw_1', [
+        placement('keywordField', { free: 40 }),
+      ]),
+    };
+    const free = (target: ActionContextApp) =>
+      evidenceOf(detectKeywordAddUncovered(context([target]), NOW))
+        .keywordFieldCharsFree;
+
+    expect(free(moved([MOVED], roomy))).toBe(
+      free(
+        app({
+          metadataFields: roomy.metadataFields,
+          placements: placementsFor('kw_1', []),
+        }),
+      ),
+    );
+    expect(free(moved([MOVED], roomy))).not.toBe(free(app(roomy)));
+  });
+
+  it('reserves no room for a held keyword', () => {
+    expect(
+      plannedUncovered(context([moved([MOVED])]), NOW, new Map()).get(
+        marketKey('app_1', 'us'),
+      ),
+    ).toEqual(openPlan(APPLE_FIELDS));
+  });
+
+  it('invents no hold for a covered or well ranked keyword', () => {
+    expect(
+      detectKeywordAddUncovered(
+        context([
+          moved([MOVED], {
+            coverage: [
+              {
+                keywordId: 'kw_1',
+                text: 'habit tracker',
+                bucket: null,
+                uncovered: false,
+                fields: [{ field: 'subtitle', covered: true }],
+              },
+            ],
+          }),
+        ]),
+        NOW,
+      ),
+    ).toEqual([]);
+    expect(
+      detectKeywordAddUncovered(
+        context([
+          moved([MOVED], {
+            rankingDaysByKeyword: new Map([['kw_1', checks([1])]]),
+          }),
+        ]),
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('keyword.add_uncovered across accent siblings', () => {
+  const marked = (overrides: Partial<TrackedKeywordItem> = {}) =>
+    keyword({ keywordId: 'kw_1', text: 'türkiye', ...overrides });
+  const plain = (overrides: Partial<TrackedKeywordItem> = {}) =>
+    keyword({ keywordId: 'kw_2', text: 'turkiye', ...overrides });
+  const UNCOVERED = { title: false, subtitle: false, keywordField: false };
+  const COVERED = { title: true, subtitle: false, keywordField: false };
+  const detectFor = (
+    trackedKeywords: TrackedKeywordItem[],
+    rows = [coverage(UNCOVERED, 'kw_1'), coverage(UNCOVERED, 'kw_2')],
+  ) =>
+    detectKeywordAddUncovered(
+      context([app({ trackedKeywords, coverage: rows })]),
+      NOW,
+    );
+
+  it.each([
+    ['marked first', () => [marked(), plain()]],
+    ['plain first', () => [plain(), marked()]],
+  ])('advises the marked spelling once, %s', (_name, keywords) => {
+    const detections = detectFor(keywords());
+    expect(detections).toHaveLength(1);
+    expect(detections[0].keywordId).toBe('kw_1');
+  });
+
+  it('advises neither spelling once the listing covers one', () => {
+    expect(
+      detectFor(
+        [marked(), plain()],
+        [coverage(UNCOVERED, 'kw_1'), coverage(COVERED, 'kw_2')],
+      ),
+    ).toHaveLength(0);
+    expect(
+      detectFor(
+        [marked(), plain()],
+        [coverage(COVERED, 'kw_1'), coverage(UNCOVERED, 'kw_2')],
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('never lets the sibling stand in for a competitor brand', () => {
+    expect(
+      detectFor([marked({ keywordClass: 'competitorBrand' }), plain()]),
+    ).toEqual([]);
+  });
+
+  it('never lets the sibling stand in for a weak representative', () => {
+    expect(detectFor([marked({ opportunity: 10 }), plain()])).toEqual([]);
+  });
+
+  it('reads only active spellings as siblings', () => {
+    expect(
+      detectFor([marked(), plain({ active: false })]).map(
+        (detection) => detection.keywordId,
+      ),
+    ).toEqual(['kw_1']);
+    expect(
+      detectFor([marked({ active: false }), plain()]).map(
+        (detection) => detection.keywordId,
+      ),
+    ).toEqual(['kw_2']);
+  });
+
+  it('advises each spelling in its own market', () => {
+    const detections = detectKeywordAddUncovered(
+      context([
+        app({
+          trackedKeywords: [marked(), plain({ country: 'de' })],
+          coverage: [coverage(UNCOVERED, 'kw_1')],
+          marketMetadata: [
+            marketEntry('de', {
+              coverage: [coverage(UNCOVERED, 'kw_2')],
+              fields: APPLE_FIELDS,
+            }),
+          ],
+        }),
+      ]),
+      NOW,
+    );
+    expect(
+      detections.map((detection) => [detection.country, detection.keywordId]),
+    ).toEqual([
+      ['us', 'kw_1'],
+      ['de', 'kw_2'],
+    ]);
   });
 });

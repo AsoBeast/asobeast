@@ -1,4 +1,4 @@
-import { END_OF_REFERENCE } from './review-reply-drafts';
+import { END_OF_REFERENCE } from '../ai/untrusted-reference';
 import {
   buildTranslationContext,
   hasWords,

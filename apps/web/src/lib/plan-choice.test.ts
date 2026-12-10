@@ -201,6 +201,44 @@ describe("planStatusLine", () => {
   });
 });
 
+describe("paywallStatusLine for a cancelled paid plan", () => {
+  const ENDS = "2026-10-01T00:00:00.000Z";
+  const cancelled = planOf({
+    plan: "indie",
+    displayName: "Indie",
+    cancelAtPeriodEnd: true,
+    renewsAt: ENDS,
+  });
+
+  it("says the plan is cancelled and when access ends, never that it renews", () => {
+    expect(paywallStatusLine(cancelled, CLOCK)).toBe(
+      `Your Indie plan is cancelled. Access continues until ${formatMomentDate(ENDS, "UTC")}.`,
+    );
+  });
+
+  it("names the day access ends in the viewer's own zone", () => {
+    const zone = "America/Los_Angeles";
+    expect(paywallStatusLine(cancelled, { now: NOW, timeZone: zone })).toBe(
+      `Your Indie plan is cancelled. Access continues until ${formatMomentDate(ENDS, zone)}.`,
+    );
+    expect(formatMomentDate(ENDS, zone)).not.toBe(
+      formatMomentDate(ENDS, "UTC"),
+    );
+  });
+
+  it("never says access continues once the plan stopped entitling", () => {
+    expect(
+      paywallStatusLine({ ...cancelled, entitled: false }, CLOCK),
+    ).not.toContain("Access continues");
+  });
+
+  it("keeps the renewal for a plan that was not cancelled", () => {
+    expect(
+      paywallStatusLine({ ...cancelled, cancelAtPeriodEnd: false }, CLOCK),
+    ).toBe(`Your Indie plan renews on ${formatMomentDate(ENDS, "UTC")}.`);
+  });
+});
+
 describe("a plan switch scheduled for the end of the period", () => {
   const RENEWS = "2026-12-01T00:00:00.000Z";
   const scheduled = planOf({
@@ -242,6 +280,14 @@ describe("a plan switch scheduled for the end of the period", () => {
       planStatusLine({ ...scheduled, cancelAtPeriodEnd: true }, "UTC"),
     ).toBe(
       `Cancelled. Access continues until ${formatMomentDate(RENEWS, "UTC")}.`,
+    );
+  });
+
+  it("lets a cancellation outrank the switch on the paywall", () => {
+    expect(
+      paywallStatusLine({ ...scheduled, cancelAtPeriodEnd: true }, CLOCK),
+    ).toBe(
+      `Your Ultimate plan is cancelled. Access continues until ${formatMomentDate(RENEWS, "UTC")}.`,
     );
   });
 

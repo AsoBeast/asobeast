@@ -50,7 +50,7 @@ Alerts are not part of the guided setup, because nothing can move before positio
 
 ## See what the run detected
 
-**Alerts** in the sidebar lists every event the daily run recorded for your workspace in the last 30 days, newest first and grouped by the days of [your own time zone](/concepts/data-model). It works whether or not you have set up a webhook or an email alert, because the run records what it detects before any subscription is consulted. Each row shows the event, the app and its market, one plain sentence and the time it happened in your time zone, with the full date and its offset from UTC when you point at it. The sentence links to where the event happened: a rank event opens the keywords table filtered to that keyword in its market, an overtake opens the keyword breakdown, a search result entrant opens the search results, a metadata change opens the changes timeline, a negative review opens the reviews with its stars, an action opens it in the Action Center and a chart move opens the chart table of that day.
+**Alerts** in the sidebar lists every event the daily run recorded for your workspace in the last 30 days, newest first and grouped by the days of [your own time zone](/concepts/data-model). It works whether or not you have set up a webhook or an email alert, because the run records what it detects before any subscription is consulted. Each row shows the event, the app and its market, one plain sentence and the time it happened in your time zone, or the one you chose in settings, with the full date and its offset from UTC when you point at it. The sentence links to where the event happened: a rank event opens the keywords table filtered to that keyword in its market, an overtake opens the keyword breakdown, a search result entrant opens the search results, a metadata change opens the changes timeline, a negative review opens the reviews with its stars, an action opens it in the Action Center and a chart move opens the chart table of that day.
 
 Filter the list by **App**, which includes that app's competitors and the search result entrants of its keywords, and by **Event type**. **Search alerts** looks through the sentences, the app names, the event names and the market names of the events already loaded, so press **Load more** to search further back. The filters live in the address, so a link opens the same view.
 
@@ -260,7 +260,8 @@ A granular event looks like this.
     "priority": "high",
     "impact": 71,
     "firstSeenAt": "2026-07-30T03:10:00.000Z",
-    "reopened": false
+    "reopened": false,
+    "country": "us"
   },
   "keyword": { "id": "cl…", "text": "budget planner" },
   "evidence": {
@@ -275,6 +276,8 @@ A granular event looks like this.
   "link": "https://aso.example.com/actions?action=cl…"
 }
 ```
+
+`action.country` is the market the action is about, which can differ from the app's home market in `app.country`. An event stored before it existed leaves it out; read `app.country` then.
 
 A milestone and an overtake look like this. `rank.first` carries `position` and `depth` instead of the move. `fromDepth` and `toDepth` are the depths those two checks reached, usually about 30 on Google Play. `resultCount` fields carry meaning only at 0, which says the store lists no apps for the search on that side: a drop carries `toResultCount`, an improvement carries `fromResultCount`, a milestone can carry both, and an overtake carries none because both apps sat in the same search. `rank.dropped`, `rank.improved`, `rank.milestone` and `rank.overtaken` also carry `fromDate`, the UTC day of the check they compare with, only when that check is older than the day before. Confirmed alerts never carry it.
 
@@ -497,7 +500,7 @@ The button, the logo, the settings link and the unsubscribe link are built from 
 
 A daily update lists the five biggest rank moves of each group and up to 20 rows in every other section. A longer section ends with a link to the page that lists every row, `See all 32`, or with the count of the rows left out when `WEB_PUBLIC_URL` is unset. When the report would grow past what Gmail shows before clipping, the HTML part shows fewer rows per section and fewer competitors per app, while the plain text part keeps its rows. Listing changes name each field the way App Store Connect and the Play Console do, and an icon change reads `Icon changed` instead of printing the image address.
 
-Each card opens with the app icon, the app name linking to its page in AsoBeast, and its store and storefront, so a competitor card reads `Competitor · App Store · US`. A rank move lines up as the keyword, the move and what it crossed. An icon change shows the previous and the new icon side by side, and the plain text part reads `Icon changed`. Dates read like `24 Oct 2026` in UTC, and an instant alert adds the minute, `24 Oct 2026, 03:10 UTC`.
+Each card opens with the app icon, the app name linking to its page in AsoBeast, and its store and storefront, so a competitor card reads `Competitor · App Store · US`. A rank move lines up as the keyword, the move and what it crossed. An icon change shows the previous and the new icon side by side, and the plain text part reads `Icon changed`. Dates read like `24 Oct 2026` in UTC, and an instant alert adds the minute, `24 Oct 2026, 03:10 UTC`. Alert and digest emails state times in UTC, whatever time zone you chose.
 
 ### Report order
 

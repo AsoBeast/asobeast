@@ -36,6 +36,8 @@ const listing = (id: string, title: string) => ({
   description: '',
 });
 
+type StoredListing = ReturnType<typeof listing> & { raw?: unknown };
+
 const shot = (snapshotId: string, position: number, caption: string) => ({
   snapshotId,
   workspaceId: 'ws_1',
@@ -51,13 +53,13 @@ const shot = (snapshotId: string, position: number, caption: string) => ({
 const build = (
   store: Store,
   options: {
-    listings?: Record<string, ReturnType<typeof listing>>;
+    listings?: Record<string, StoredListing>;
     tracked?: TrackedKeywordItem[];
     country?: string;
     defaultLocalization?: string | null;
   } = {},
 ) => {
-  const listings = options.listings ?? {
+  const listings: Record<string, StoredListing> = options.listings ?? {
     home: listing('snap_us', 'Focus Timer'),
     de: listing('snap_de', 'Fokus Timer'),
   };
@@ -106,12 +108,14 @@ const build = (
         name: 'Focus Timer',
         country: options.country ?? 'us',
         defaultLocalization: options.defaultLocalization ?? null,
+        storeAppId: 'com.focus.timer',
       }),
       findMany: jest.fn().mockResolvedValue([]),
     },
     appSnapshot,
     snapshotScreenshot,
     keywordField: { findMany: jest.fn().mockResolvedValue([]) },
+    keywordFieldSync: { findFirst: jest.fn().mockResolvedValue(null) },
     appLocalization: { findMany: jest.fn().mockResolvedValue([]) },
   } as unknown as PrismaService;
   const keywords = {
@@ -242,6 +246,42 @@ describe('MetadataService.audit', () => {
     );
   });
 
+  it('hands the strong split to actions only', async () => {
+    const { service } = build(Store.APP_STORE, {
+      listings: { home: listing('snap_us', 'Photo Lab Editor') },
+      tracked: [tracked('photo editor', 'us')],
+    });
+
+    const result = await service.audit('app_1');
+    const forActions = await service.auditForActions('app_1', 'us');
+
+    expect(JSON.stringify(result)).not.toContain('strongSplit');
+    expect(forActions.coverage[0]).toMatchObject({
+      text: 'photo editor',
+      strongSplit: true,
+    });
+  });
+
+  it('reads a google play title its developer spells as the name of the app', async () => {
+    const { service } = build(Store.GOOGLE_PLAY, {
+      listings: {
+        home: {
+          ...listing('snap_us', 'Best Buy'),
+          raw: { developer: 'Best Buy' },
+        },
+      },
+      tracked: [],
+    });
+
+    const result = await service.audit('app_1');
+
+    expect(
+      result.fields
+        .find((field) => field.field === 'title')
+        ?.issues.map((issue) => issue.rule),
+    ).not.toContain('policy-term');
+  });
+
   it('never reads screenshots for a google play audit', async () => {
     const { service, appSnapshot, snapshotScreenshot } = build(
       Store.GOOGLE_PLAY,
@@ -249,7 +289,7 @@ describe('MetadataService.audit', () => {
 
     const result = await service.audit('app_1');
 
-    expect(appSnapshot.findFirst).toHaveBeenCalledTimes(2);
+    expect(appSnapshot.findFirst).toHaveBeenCalledTimes(3);
     expect(snapshotScreenshot.findMany).not.toHaveBeenCalled();
     expect('screenshotText' in result).toBe(false);
   });

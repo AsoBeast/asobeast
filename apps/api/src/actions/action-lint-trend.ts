@@ -17,11 +17,12 @@ export interface LintSnapshot {
   description: string;
 }
 
-const LISTING_ONLY: LintSubject = {
+const listingOnly = (ownNames: readonly string[]): LintSubject => ({
   appName: null,
   competitorNames: [],
   trackedKeywords: [],
-};
+  ownNames,
+});
 
 export const SNAPSHOT_LINT_FIELDS: ReadonlySet<MetadataField> = new Set([
   'title',
@@ -40,12 +41,13 @@ export function lintErrorCount(
   store: Store,
   field: MetadataField,
   snapshot: LintSnapshot,
+  ownNames: readonly string[],
 ): number | null {
   const texts = listingFieldTexts(snapshot, '');
   const audit = listingFieldAudits(
     store,
     texts,
-    lintContextOf(texts, LISTING_ONLY),
+    lintContextOf(texts, listingOnly(ownNames)),
   ).find((candidate) => candidate.field === field);
   return audit
     ? audit.issues.filter((issue) => issue.severity === LINT_ACTION_SEVERITY)
@@ -53,15 +55,20 @@ export function lintErrorCount(
     : null;
 }
 
+export interface LintTrendSubject {
+  store: Store;
+  field: MetadataField;
+  ownNames: readonly string[];
+}
+
 export function lintErrorPoints(
-  store: Store,
-  field: MetadataField,
+  { store, field, ownNames }: LintTrendSubject,
   snapshots: readonly LintSnapshot[],
   { from, to }: TrendWindow,
 ): ActionTrendPoint[] {
   return dailyPoints(
     snapshots.flatMap((snapshot) => {
-      const value = lintErrorCount(store, field, snapshot);
+      const value = lintErrorCount(store, field, snapshot, ownNames);
       return value === null ? [] : [{ date: snapshot.capturedAt, value }];
     }),
     from,

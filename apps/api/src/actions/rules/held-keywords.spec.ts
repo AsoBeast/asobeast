@@ -1,14 +1,10 @@
-import { TrackedKeywordItem } from '@asobeast/shared';
-import type {
-  ActionChangeEvent,
-  ActionContextApp,
-  ActionRankingDay,
-  ActionVisibilityPoint,
-} from '../action-context';
+import type { ActionChangeEvent, ActionContextApp } from '../action-context';
 import { heldKey, heldKeywords } from './held-keywords';
 import {
   actionContext,
   contextApp,
+  rankedMarkets,
+  rankedSeries,
   trackedKeyword,
 } from './rule-context.fixture';
 
@@ -17,57 +13,35 @@ const NOW = new Date('2026-07-30T03:00:00.000Z');
 const day = (offset: number): string =>
   new Date(NOW.getTime() - offset * 86_400_000).toISOString().slice(0, 10);
 
-const keywords = (country: string): TrackedKeywordItem[] =>
-  Array.from({ length: 5 }, (_, index) =>
-    trackedKeyword({
-      keywordId: `kw_${country}_${index + 1}`,
-      text: `phrase ${index + 1}`,
-      country,
-    }),
-  );
-
-const visibility: ActionVisibilityPoint[] = Array.from(
-  { length: 21 },
-  (_, index) => {
-    const offset = 20 - index;
-    return { date: day(offset), visibility: offset >= 3 ? 40 : 37 };
-  },
-);
-
-const ranking = (to: number): ActionRankingDay[] => [
-  { date: day(9), position: 10 },
-  { date: day(7), position: 10 },
-  { date: day(0), position: to },
-];
-
 const fallen = new Set(['kw_us_1', 'kw_us_2', 'kw_us_3']);
 
-const dropApp = (
-  overrides: Partial<ActionContextApp> = {},
-): ActionContextApp => {
-  const tracked = [...keywords('us'), ...keywords('de')];
-  return contextApp({
-    trackedKeywords: tracked,
-    keywordsByCountry: new Map([
-      ['us', keywords('us')],
-      ['de', keywords('de')],
-    ]),
-    visibilityByCountry: new Map([
-      ['us', visibility],
-      ['de', visibility.map((point) => ({ ...point, visibility: 40 }))],
-    ]),
-    rankingDaysByKeyword: new Map(
-      tracked.map((keyword) => [
-        keyword.keywordId,
-        ranking(fallen.has(keyword.keywordId) ? 20 : 11),
-      ]),
+const marketSeries = (country: string) =>
+  rankedSeries(
+    country,
+    Object.fromEntries(
+      Array.from({ length: 5 }, (_, index) => {
+        const keywordId = `kw_${country}_${index + 1}`;
+        return [
+          keywordId,
+          Array.from({ length: 21 }, (_, position) =>
+            20 - position < 3 && fallen.has(keywordId) ? 20 : 10,
+          ),
+        ];
+      }),
     ),
+    day(20),
+    (keywordId) => ({ text: `phrase ${keywordId.split('_').at(-1)}` }),
+  );
+
+const dropApp = (overrides: Partial<ActionContextApp> = {}): ActionContextApp =>
+  contextApp({
+    ...rankedMarkets(marketSeries('us'), marketSeries('de')),
     ...overrides,
   });
-};
 
 const titleChange: ActionChangeEvent = {
   field: 'title',
+  country: 'us',
   capturedAt: new Date(`${day(4)}T03:00:00.000Z`),
 };
 
@@ -107,6 +81,34 @@ describe('heldKeywords', () => {
     const app = dropApp({ changeEvents: [titleChange] });
 
     expect(heldKeywords(actionContext([app]), NOW).size).toBe(0);
+  });
+
+  describe('across a store search change', () => {
+    const changed = (app: ActionContextApp) =>
+      actionContext([app], {
+        searchRevisionChanges: new Map([['APP_STORE', [NOW]]]),
+      });
+
+    it('holds nothing for an unexplained drop the search change holds', () => {
+      expect(heldKeywords(changed(dropApp()), NOW).size).toBe(0);
+    });
+
+    it('still holds an unexplained drop of the other store', () => {
+      expect(
+        heldKeywords(changed(dropApp({ store: 'GOOGLE_PLAY' })), NOW).size,
+      ).toBe(fallen.size);
+    });
+
+    it('keeps holding a volatile keyword, the safe side of a search change', () => {
+      const app = contextApp({
+        trackedKeywords: [trackedKeyword({ keywordId: 'kw_1' })],
+        volatilityByKeyword: new Map([['kw_1', 60]]),
+      });
+
+      expect(heldKeywords(changed(app), NOW)).toEqual(
+        new Map([[heldKey('app_1', 'us', 'kw_1'), 'serp.hold_volatile']]),
+      );
+    });
   });
 
   it('names the volatile hold when both apply', () => {

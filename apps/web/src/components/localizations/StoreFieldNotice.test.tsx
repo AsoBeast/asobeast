@@ -5,7 +5,7 @@ import { StoreFieldNotice } from "./KeywordFieldEditor";
 
 const render = (at: string | null) =>
   renderToStaticMarkup(
-    <ViewerZoneProvider zone="America/Los_Angeles">
+    <ViewerZoneProvider clock="12h" zone="America/Los_Angeles">
       <StoreFieldNotice sync={{ at, version: null, error: null }} />
     </ViewerZoneProvider>,
   );

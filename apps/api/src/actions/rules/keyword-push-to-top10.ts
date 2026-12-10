@@ -1,5 +1,4 @@
 import {
-  KeywordCoverageRow,
   KeywordPushToTop10Evidence,
   MetadataField,
   Store,
@@ -9,8 +8,9 @@ import { fitsOwnListing } from '../../keywords/keyword-class';
 import {
   KeywordPlacement,
   placementPurpose,
-  STRONG_FIELDS,
 } from '../../metadata/keyword-placements';
+import type { ActionCoverageRow } from '../../metadata/listing-audit-builder';
+import { STRONG_FIELDS } from '../../metadata/strong-fields';
 import { median } from '../../scoring/curves';
 import { OPPORTUNITY_MIN_RELEVANCE } from '../../scoring/opportunity';
 import type {
@@ -24,6 +24,7 @@ import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { MarketPlan, openPlan } from '../placement-plan';
 import { heldFirstWithin } from './held-first-within';
+import { accentSiblings, yieldsToRepresentative } from './accent-siblings';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import { marketKey, plannedUncovered } from './keyword-add-uncovered';
 import { detectKeywordDefend } from './keyword-defend';
@@ -92,7 +93,7 @@ function qualifies(
 }
 
 function weaklyCovered(
-  row: KeywordCoverageRow | undefined,
+  row: ActionCoverageRow | undefined,
   store: Store,
 ): MetadataField[] | null {
   if (!row || placementPurpose(row, store) !== 'strengthen') return null;
@@ -179,16 +180,36 @@ interface PushClaims {
   plans: ReadonlyMap<string, MarketPlan>;
 }
 
+function withoutSiblings(
+  app: ActionContextApp,
+  candidates: readonly DetectedAction[],
+): DetectedAction[] {
+  const siblings = accentSiblings(app.trackedKeywords);
+  const candidateIds = new Set(
+    candidates.flatMap(({ keywordId }) => (keywordId ? [keywordId] : [])),
+  );
+  return candidates.filter(
+    ({ keywordId }) =>
+      !keywordId ||
+      !yieldsToRepresentative(siblings, keywordId, (id) =>
+        candidateIds.has(id),
+      ),
+  );
+}
+
 function detectForApp(
   app: ActionContextApp,
   { claimed, holds, plans }: PushClaims,
   now: Date,
 ): DetectedAction[] {
-  const candidates = appListings(app).flatMap((market) =>
-    app.trackedKeywords
-      .map((keyword) => candidate(app, market, keyword, now))
-      .filter((detection): detection is DetectedAction => detection !== null)
-      .map((detection) => withHold(detection, holds)),
+  const candidates = withoutSiblings(
+    app,
+    appListings(app).flatMap((market) =>
+      app.trackedKeywords
+        .map((keyword) => candidate(app, market, keyword, now))
+        .filter((detection): detection is DetectedAction => detection !== null)
+        .map((detection) => withHold(detection, holds)),
+    ),
   );
   const blocked = (detection: DetectedAction): boolean =>
     detection.withheld === true ||
@@ -232,12 +253,12 @@ export function detectKeywordPushToTop10(
   now: Date,
 ): DetectedAction[] {
   const claimed = new Set(
-    detectKeywordDefend(context, now).map(
-      (detection) => `${detection.appId}:${detection.keywordId}`,
-    ),
+    detectKeywordDefend(context, now)
+      .filter((detection) => !detection.withheld)
+      .map((detection) => `${detection.appId}:${detection.keywordId}`),
   );
   const holds = heldKeywords(context, now);
-  const plans = plannedUncovered(context, holds);
+  const plans = plannedUncovered(context, now, holds);
   return context.apps.flatMap((app) =>
     detectForApp(app, { claimed, holds, plans }, now),
   );

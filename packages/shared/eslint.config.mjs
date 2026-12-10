@@ -16,7 +16,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["**/*.test.ts"],
+    files: ["**/*.test.ts", "src/time-zones.ts"],
     rules: { "max-lines": "off" },
   },
 );

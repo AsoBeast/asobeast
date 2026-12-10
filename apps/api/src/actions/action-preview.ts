@@ -2,7 +2,12 @@ import { ActionEvidence, ActionRule } from '@asobeast/shared';
 import { ActionContext, ActionContextApp } from './action-context';
 import { ActionMarketMetadata } from './action-market-metadata';
 import { ScoredDetection } from './action-writes';
-import { runDetectors, scoreDetection } from './detections';
+import {
+  dedupeByFingerprint,
+  runDetectors,
+  scoreDetection,
+} from './detections';
+import { cannotJudge } from './action-scope';
 
 export interface PreviewedAction {
   rule: ActionRule;
@@ -57,9 +62,10 @@ export function detectActions(
   context: ActionContext,
   now: Date,
 ): PreviewedAction[] {
-  return runDetectors(context, now, throwRuleError)
-    .detections.map(scoreDetection)
-    .map(previewedAction)
+  return dedupeByFingerprint(
+    runDetectors(context, now, throwRuleError).detections.map(scoreDetection),
+  )
+    .kept.map(previewedAction)
     .sort(byRuleThenFingerprint);
 }
 
@@ -113,8 +119,10 @@ export function previewActions(
     liveBefore.map((action) => action.fingerprint),
   );
   return {
-    resolves: liveBefore.filter(
-      (action) => !afterByFingerprint.has(action.fingerprint),
+    resolves: [...before.values()].filter(
+      (action) =>
+        !afterByFingerprint.has(action.fingerprint) &&
+        !cannotJudge(baseline, action, now),
     ),
     opens: after.filter(
       (action) => !action.withheld && !liveFingerprints.has(action.fingerprint),

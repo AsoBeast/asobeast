@@ -1,4 +1,5 @@
 import type {
+  AuthUser,
   ChangeTimelineFilter,
   AdminConversionWindow,
   KeywordInspection,
@@ -542,6 +543,14 @@ export const apiTokensOptions = queryOptions({
   queryKey: apiTokenKeys.all,
   queryFn: getApiTokens,
 });
+
+export async function seedAuthUser(
+  client: QueryClient,
+  user: AuthUser,
+): Promise<void> {
+  await client.cancelQueries({ queryKey: authMeKey });
+  client.setQueryData(authMeKey, user);
+}
 
 export async function refetchAuth(client: QueryClient): Promise<void> {
   await client.cancelQueries({ queryKey: authMeKey });

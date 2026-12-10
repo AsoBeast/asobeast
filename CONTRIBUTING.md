@@ -20,7 +20,7 @@ You may use AI tools, but you must understand, run and test every line you submi
 - **Branch**: `type/kebab-case-slug`, such as `fix/keyword-import-limit`. One issue, one pull request, one logical change.
 - **Fixes** add a regression test written from the reported symptom that fails for that reason before the fix: a unit spec for logic, an API e2e spec for a contract or guard, a Playwright spec for a user flow.
 - **Visible features** add a line to What's New (see [Versions and What's New](#versions-and-whats-new)).
-- **Compatibility**: inside a major version, never remove, rename or narrow the HTTP contract, the `@asobeast/shared` contract types or the MCP tools. Adding is fine. Schema changes ship as forward Prisma migrations.
+- **Compatibility**: inside a major version, never remove, rename or narrow the HTTP contract, the `@asobeast/shared` contract types or the MCP tools. Adding is fine, a new value of a response enum included, since a client skips a value it does not know. Schema changes ship as forward Prisma migrations.
 - **Code**: no comments anywhere. No `any` outside `apps/api/src/store-providers/`. Request and response shapes live in `@asobeast/shared`, and Prisma types never leave `apps/api`. Every store request goes through `StoreProvider`, and tests never call a store.
 
 ## Setup

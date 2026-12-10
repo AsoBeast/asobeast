@@ -15,6 +15,10 @@ export const HOME_EVENTS = {
   localization: null,
 } satisfies Prisma.ChangeEventWhereInput;
 
+export const MARKET_EVENTS = {
+  localization: null,
+} satisfies Prisma.ChangeEventWhereInput;
+
 export const EVERY_LISTING = {} satisfies Prisma.AppSnapshotWhereInput;
 
 export const OTHER_MARKET_LISTINGS = {

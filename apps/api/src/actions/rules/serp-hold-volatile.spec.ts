@@ -178,14 +178,49 @@ describe('serp.hold_volatile', () => {
     expect(detectSerpHoldVolatile(context([borderline]), NOW)).toHaveLength(1);
   });
 
-  it('stays silent below the minimum observed days', () => {
+  it('holds a damped volatile keyword below the minimum observed days', () => {
     const thin = app({
       serpDaysByKeyword: new Map([
         ['kw_1', CHURNING.slice(-(VOLATILITY_MIN_OBSERVED_DAYS - 1))],
       ]),
     });
 
-    expect(detectSerpHoldVolatile(context([thin]), NOW)).toEqual([]);
+    const detections = detectSerpHoldVolatile(context([thin]), NOW);
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      keywordId: 'kw_1',
+      country: 'us',
+      discriminator: null,
+      withheld: true,
+      terms: { reach: 0, severity: 0, confidence: 0 },
+      evidence: { observedDays: VOLATILITY_MIN_OBSERVED_DAYS - 1 },
+    });
+  });
+
+  it('holds a keyword through an outage that left defend unable to judge it', () => {
+    const outage = app({
+      serpDaysByKeyword: new Map([['kw_1', CHURNING.slice(-2)]]),
+    });
+
+    const detections = detectSerpHoldVolatile(context([outage]), NOW);
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      keywordId: 'kw_1',
+      withheld: true,
+      terms: { reach: 0, severity: 0, confidence: 0 },
+      evidence: { observedDays: 2, dampenedRules: [] },
+    });
+  });
+
+  it('holds nothing for a paused keyword with too few days', () => {
+    const paused = app({
+      trackedKeywords: [keyword({ active: false })],
+      serpDaysByKeyword: new Map([['kw_1', CHURNING.slice(-2)]]),
+    });
+
+    expect(detectSerpHoldVolatile(context([paused]), NOW)).toEqual([]);
   });
 
   it('stays silent when volatility was never measured', () => {

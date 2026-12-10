@@ -36,6 +36,7 @@ import { endSessions, SessionStore } from './session-store';
 import { DEFAULT_WORKSPACE_ID } from '../common/tenancy/default-workspace';
 import type { Env } from '../config/env';
 import { chosenLocale } from '../i18n/interface-locale';
+import { storedClockFormat, storedTimeZone } from './time-preferences';
 import { PrismaService } from '../prisma/prisma.service';
 import { apiToken } from './bearer-token';
 import { isEntitled } from './entitlement';
@@ -346,6 +347,8 @@ export class AuthService {
       name: user.name,
       role: user.role,
       locale: chosenLocale(user.locale),
+      timeZone: storedTimeZone(user.timeZone),
+      clockFormat: storedClockFormat(user.clockFormat),
       plan: user.workspace.plan,
       trialEndsAt: user.workspace.trialEndsAt?.toISOString() ?? null,
       planExpiresAt: user.workspace.planExpiresAt?.toISOString() ?? null,

@@ -15,7 +15,12 @@ import {
   openBilling,
   openRegistration,
 } from "./trial-plans.mts";
+import { MOCK_API_URL } from "./localizations.mts";
 import { seedViewer } from "./viewer.mts";
+import {
+  AUTH_ME_LATENCY_COOKIE,
+  seedTimePreference,
+} from "./time-preference.mts";
 import { summaryFromCatalog } from "../src/lib/order-summary";
 import { paywallFaq } from "../src/lib/paywall-faq";
 import { trialBarParts, trustLines } from "../src/lib/plan-choice";
@@ -1134,6 +1139,132 @@ test.describe("the trial end in a time zone ahead of UTC", () => {
   });
 });
 
+test.describe("a stored zone in a browser elsewhere", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+
+  const TRIAL_IN_JULY = {
+    ...TRIALING_PLAN,
+    trialEndsAt: "2026-07-11T03:00:00.000Z",
+    renewsAt: "2026-07-11T03:00:00.000Z",
+  };
+
+  test.beforeEach(async ({ page, context }) => {
+    await seedTimePreference(context, { timeZone: "Europe/Warsaw" });
+    await seedViewer(context, "trialing");
+    await seedSession(page);
+  });
+
+  test("the wall, the plan panel, the trial bar and the toast name the stored zone's day", async ({
+    page,
+  }) => {
+    await openBilling(page, TRIAL_IN_JULY);
+
+    await page.goto("/settings");
+    await expect(
+      page.getByText("Trial until Jul 11, 2026, then $10 per month."),
+    ).toBeVisible();
+    await expect(page.getByText(/Jul 10/)).toHaveCount(0);
+
+    await page.goto("/upgrade");
+    await expect(
+      page.getByText("Your trial runs until Jul 11, 2026", { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByText(/Jul 10/)).toHaveCount(0);
+
+    await seedPlan(page, { ...TRIAL_IN_JULY, cancelAtPeriodEnd: true });
+    await page.goto("/");
+    await expect(
+      page.getByText("Trial ends on Jul 11, 2026. Nothing will be charged."),
+    ).toBeVisible();
+  });
+
+  test("the checkout toast names the stored zone's day", async ({ page }) => {
+    await openBilling(page, TRIAL_IN_JULY);
+    await page.route("**/api/backend/billing/reconcile", (route) =>
+      route.fulfill(
+        fulfillJson(200, {
+          checked: 1,
+          corrected: 1,
+          orphanSubscriptions: [],
+          unreconciled: [],
+        }),
+      ),
+    );
+
+    await page.goto("/?checkout=complete&session_id=cs_e2e");
+
+    await expect(
+      page.getByText(
+        "Your free trial has started. The first charge is on Jul 11, 2026.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(/Jul 10/)).toHaveCount(0);
+  });
+
+  test("the checkout toast waits for the stored zone the server could not read", async ({
+    page,
+    context,
+  }) => {
+    await openBilling(page, TRIAL_IN_JULY);
+    await context.addCookies([
+      {
+        name: AUTH_ME_LATENCY_COOKIE,
+        value: "3500",
+        domain: "localhost",
+        path: "/",
+      },
+    ]);
+    let reconciled = false;
+    await page.route("**/api/backend/billing/reconcile", (route) => {
+      reconciled = true;
+      return route.fulfill(
+        fulfillJson(200, {
+          checked: 1,
+          corrected: 1,
+          orphanSubscriptions: [],
+          unreconciled: [],
+        }),
+      );
+    });
+    const held = await holdRequest(
+      page,
+      /\/api\/backend\/auth\/me$/,
+      "GET",
+      async (route) => {
+        const cookies = await context.cookies();
+        const cookie = cookies
+          .filter(({ name }) => name !== AUTH_ME_LATENCY_COOKIE)
+          .map(({ name, value }) => `${name}=${value}`)
+          .join("; ");
+        const response = await route.fetch({
+          url: `${MOCK_API_URL}/auth/me`,
+          headers: { cookie },
+        });
+        await route.fulfill({ response }).catch(() => undefined);
+      },
+    );
+    const planAfterReconcile = page.waitForResponse(
+      (response) =>
+        reconciled && response.url().endsWith("/api/backend/auth/plan"),
+    );
+
+    await page.goto("/?checkout=complete&session_id=cs_e2e");
+    await planAfterReconcile;
+    await page
+      .getByText(/Your free trial has started/)
+      .waitFor({ timeout: 1000 })
+      .catch(() => undefined);
+    held.release();
+
+    await expect(
+      page.getByText(
+        "Your free trial has started. The first charge is on Jul 11, 2026.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(/Jul 10/)).toHaveCount(0);
+  });
+});
+
 test.describe("a card backed trial", () => {
   test.beforeEach(async ({ page, context }) => {
     await seedViewer(context, "trialing");
@@ -1292,5 +1423,48 @@ test.describe("a plan switch scheduled in the billing portal", () => {
       ),
     ).toBeVisible();
     await expect(page.getByText(/^Renews on/)).toHaveCount(0);
+  });
+
+  test("names the next plan and its day on the wall", async ({
+    page,
+    context,
+  }) => {
+    await seedViewer(context, "customer");
+    await seedSession(page);
+    await openBilling(page, SCHEDULED_DOWNGRADE_PLAN);
+
+    await page.goto("/upgrade");
+
+    await expect(
+      page.getByText(
+        `Your Ultimate plan switches to Indie on ${formatMomentDate(SCHEDULED_DOWNGRADE_PLAN.renewsAt, "UTC")}.`,
+      ),
+    ).toBeVisible();
+  });
+});
+
+test.describe("a paid plan cancelled in the billing portal", () => {
+  test("says on the wall that access ends instead of renewing", async ({
+    page,
+    context,
+  }) => {
+    await seedViewer(context, "customer");
+    await seedSession(page);
+    await openBilling(page, {
+      ...SCHEDULED_DOWNGRADE_PLAN,
+      plan: "indie",
+      displayName: "Indie",
+      scheduledPlan: null,
+      cancelAtPeriodEnd: true,
+    });
+
+    await page.goto("/upgrade");
+
+    await expect(
+      page.getByText(
+        `Your Indie plan is cancelled. Access continues until ${formatMomentDate(SCHEDULED_DOWNGRADE_PLAN.renewsAt, "UTC")}.`,
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(/plan renews on/)).toHaveCount(0);
   });
 });

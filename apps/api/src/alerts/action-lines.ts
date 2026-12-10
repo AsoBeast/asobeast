@@ -18,10 +18,12 @@ const PLACEMENT_FIELD_NAMES: Record<MetadataField, string> = {
   shortDescription: 'short description',
 };
 
-const placementLine = (placements: ActionPlacement[] | undefined): string =>
-  placements?.[0]
-    ? `, add to the ${PLACEMENT_FIELD_NAMES[placements[0].field]}`
-    : '';
+const placementLine = (placements: ActionPlacement[] | undefined): string => {
+  const first = placements?.[0];
+  if (!first) return '';
+  const verb = first.removes ? 'move' : 'add';
+  return `, ${verb} to the ${PLACEMENT_FIELD_NAMES[first.field]}`;
+};
 
 const RULE_SUMMARY = (evidence: ActionEvidence): string => {
   switch (evidence.rule) {
@@ -72,6 +74,9 @@ export function summarizeActionEvidence(evidence: ActionEvidence): string {
   return RULE_SUMMARY(evidence);
 }
 
+export const actionMarketOf = (payload: ActionOpenedPayload): string =>
+  payload.action.country ?? payload.app.country;
+
 export function actionScopeLine(payload: ActionOpenedPayload): string {
-  return `${payload.app.country.toUpperCase()} · ${storeName(payload.app.store)} · ${summarizeActionEvidence(payload.evidence)}`;
+  return `${actionMarketOf(payload).toUpperCase()} · ${storeName(payload.app.store)} · ${summarizeActionEvidence(payload.evidence)}`;
 }

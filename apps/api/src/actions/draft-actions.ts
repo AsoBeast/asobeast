@@ -37,7 +37,7 @@ function opensWhenFired(
     case 'reopen':
       return true;
     case 'refresh':
-      return outcome.status === 'OPEN';
+      return stored?.status !== 'OPEN' && outcome.status === 'OPEN';
     default:
       return false;
   }
@@ -104,9 +104,12 @@ export const previewedKeywordIds = (preview: ActionPreview): string[] => [
 
 const resolvesWhenMissed = (
   stored: ExistingAction | undefined,
+  withheld: boolean,
   now: Date,
 ): boolean =>
-  stored === undefined || nextLifecycle(stored, false, now).kind !== 'noop';
+  stored === undefined
+    ? !withheld
+    : nextLifecycle(stored, false, now).kind !== 'noop';
 
 const waits = (stored: ExistingAction | undefined): boolean =>
   stored === undefined || WAITING_STATUSES.has(stored.status);
@@ -126,7 +129,9 @@ export function draftActionPreview(
   const stored = (action: PreviewedAction) => actions.get(action.fingerprint);
   return {
     resolves: preview.resolves
-      .filter((action) => resolvesWhenMissed(stored(action), now))
+      .filter((action) =>
+        resolvesWhenMissed(stored(action), action.withheld, now),
+      )
       .map(named),
     opens: preview.opens
       .filter((action) => opensWhenFired(stored(action), now))

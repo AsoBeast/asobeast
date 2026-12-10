@@ -16,6 +16,7 @@ import {
 } from '../placement-plan';
 
 export const PLANNED_WORDS_BLOCK: PlacementBlock = 'repeats-planned-words';
+export const MOVE_UNRELEASED_BLOCK: PlacementBlock = 'move-unreleased';
 
 export type PlacementAdvice =
   { placements: ActionPlacement[] } | { blockedBy: PlacementBlock[] };
@@ -32,8 +33,21 @@ export const isBlocked = (
   advice: PlacementAdvice,
 ): advice is { blockedBy: PlacementBlock[] } => 'blockedBy' in advice;
 
+export function waitKeyOf(evidence: unknown): string | null {
+  if (typeof evidence !== 'object' || evidence === null) return null;
+  const { blockedBy, heldBy } = evidence as {
+    blockedBy?: unknown;
+    heldBy?: unknown;
+  };
+  if (blockedBy === undefined && heldBy === undefined) return null;
+  return JSON.stringify({
+    blockedBy: blockedBy ?? null,
+    heldBy: heldBy ?? null,
+  });
+}
+
 export const explainsWait = (evidence: ActionEvidence): boolean =>
-  'blockedBy' in evidence || 'heldBy' in evidence;
+  waitKeyOf(evidence) !== null;
 
 const toActionPlacement = ({
   field,
@@ -41,7 +55,15 @@ const toActionPlacement = ({
   needs,
   free,
   room,
-}: KeywordPlacement): ActionPlacement => ({ field, words, needs, free, room });
+  removes,
+}: KeywordPlacement): ActionPlacement => ({
+  field,
+  words,
+  needs,
+  free,
+  room,
+  ...(removes ? { removes } : {}),
+});
 
 export function adviceFrom(
   considered: readonly KeywordPlacement[],

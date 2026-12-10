@@ -1,6 +1,7 @@
 import { ActionItem, ActionRule, MetadataField } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActionSeriesReader } from './action-series.reader';
+import { conversionPercent } from './action-trend';
 
 const TODAY = new Date('2026-07-30T00:00:00.000Z');
 
@@ -46,10 +47,15 @@ const buildPrisma = () => {
     trackedKeyword: { findMany: jest.fn(empty) },
     auditScore: { findMany: jest.fn(empty) },
     review: { findMany: jest.fn(empty) },
-    appSnapshot: { findMany: jest.fn(empty) },
+    appSnapshot: {
+      findMany: jest.fn(empty),
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
     app: {
       findMany: jest.fn(empty),
-      findFirst: jest.fn().mockResolvedValue({ country: 'us' }),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ country: 'us', storeAppId: 'com.garena.free' }),
     },
   };
 };
@@ -196,6 +202,113 @@ describe('ActionSeriesReader', () => {
     expect(trend?.points[0]?.date).toBe('2026-06-25');
   });
 
+  describe('the visibility panel', () => {
+    const tracked = (
+      keywordId: string,
+      positions: readonly string[],
+      position: number | null,
+      metrics: ReadonlyArray<readonly [string, number | null]> = [
+        ['2026-07-01', 10],
+      ],
+    ) => ({
+      keywordId,
+      source: 'MANUAL',
+      relevance: null,
+      keyword: {
+        text: keywordId,
+        country: 'de',
+        metrics: metrics.map(([date, traffic]) => ({
+          traffic,
+          difficulty: null,
+          date: new Date(`${date}T00:00:00.000Z`),
+          formulaVersion: null,
+        })),
+        rankings: positions.map((date) => ({
+          date: new Date(`${date}T00:00:00.000Z`),
+          position,
+          depth: 200,
+          resultCount: null,
+        })),
+      },
+    });
+    const run = (from: number, to: number): string[] =>
+      Array.from(
+        { length: to - from + 1 },
+        (_, index) => `2026-07-${String(from + index).padStart(2, '0')}`,
+      );
+    const pointsOf = async (rows: ReturnType<typeof tracked>[]) => {
+      const prisma = buildPrisma();
+      prisma.trackedKeyword.findMany.mockResolvedValueOnce(rows as never);
+      const { trend } = await read(item('market.improve_country'), prisma);
+      return trend?.points ?? [];
+    };
+    const on = (
+      points: Awaited<ReturnType<typeof pointsOf>>,
+      dates: readonly string[],
+    ) => points.filter((point) => dates.includes(point.date));
+
+    it('does not read a missed check as a fall', async () => {
+      const points = await pointsOf([
+        tracked('kw_a', run(20, 29), 1),
+        tracked('kw_b', run(20, 29), 1),
+        tracked('kw_c', run(20, 29), 1),
+        tracked('kw_heavy', run(20, 28), 1, [['2026-07-01', 100]]),
+      ]);
+
+      expect(on(points, run(20, 29))).toEqual(
+        run(20, 29).map((date) => ({ date, checked: true, value: 100 })),
+      );
+    });
+
+    it('weighs a keyword by its current traffic', async () => {
+      const points = await pointsOf([
+        tracked('kw_hi', run(20, 29), 1, [
+          ['2026-07-29', 90],
+          ['2026-07-01', 10],
+        ]),
+        tracked('kw_lo', run(20, 29), null),
+      ]);
+
+      expect(on(points, run(20, 29)).map((point) => point.value)).toEqual(
+        run(20, 29).map(() => 90),
+      );
+    });
+
+    it('leaves a keyword tracked after the window began out of every point', async () => {
+      const points = await pointsOf([
+        tracked('kw_old', run(1, 29), 1),
+        tracked('kw_old_2', run(1, 29), 1),
+        tracked('kw_new', run(25, 29), 10),
+      ]);
+
+      expect(on(points, run(1, 29)).map((point) => point.value)).toEqual(
+        run(1, 29).map(() => 100),
+      );
+    });
+
+    it('has no point on a day no panel keyword was checked', async () => {
+      const dates = [...run(20, 24), ...run(26, 29)];
+      const points = await pointsOf([
+        tracked('kw_a', dates, 1),
+        tracked('kw_b', dates, 1),
+      ]);
+
+      expect(on(points, ['2026-07-25'])).toEqual([
+        { date: '2026-07-25', checked: false, value: null },
+      ]);
+      expect(on(points, dates).every((point) => point.checked)).toBe(true);
+    });
+
+    it('answers a series of unchecked days when no keyword was on both edges', async () => {
+      const points = await pointsOf([
+        tracked('kw_early', run(20, 22), 1),
+        tracked('kw_late', run(27, 29), 1),
+      ]);
+
+      expect(points.every((point) => !point.checked)).toBe(true);
+    });
+  });
+
   it('reads the stored audit overall for an audit rule', async () => {
     const { prisma, trend } = await read(item('audit.fix_factor', null));
 
@@ -276,7 +389,7 @@ describe('ActionSeriesReader store rule problems', () => {
 
     expect(prisma.app.findFirst).toHaveBeenCalledWith({
       where: { id: 'app_1' },
-      select: { country: true },
+      select: { country: true, storeAppId: true },
     });
     expect(prisma.appSnapshot.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -299,6 +412,34 @@ describe('ActionSeriesReader store rule problems', () => {
       { date: '2026-07-29', checked: true, value: 0 },
       { date: '2026-07-30', checked: false, value: null },
     ]);
+  });
+
+  it('counts no claim in a google play title its developer spells', async () => {
+    const prisma = buildPrisma();
+    prisma.appSnapshot.findFirst.mockResolvedValueOnce({
+      raw: { developer: 'Free Fire Studio' },
+    });
+    prisma.appSnapshot.findMany.mockResolvedValueOnce([
+      {
+        capturedAt: new Date('2026-07-29T05:00:00.000Z'),
+        title: 'Free Fire',
+        subtitle: null,
+        summary: null,
+        description: '',
+      },
+    ] as never);
+    const play = lint('tr');
+
+    const { trend } = await read(
+      { ...play, scope: { ...play.scope, store: 'GOOGLE_PLAY' } },
+      prisma,
+    );
+
+    expect(trend?.points.at(-2)).toEqual({
+      date: '2026-07-29',
+      checked: true,
+      value: 0,
+    });
   });
 
   it('has no trend for a market keyword field, whose history is not stored', async () => {
@@ -334,7 +475,9 @@ describe('ActionSeriesReader conversion', () => {
     },
   ];
 
-  const conversionReader = (pageSums = sums) => {
+  const pageDays = sums.map((sum) => ({ ...sum, pageTitle: 'Summer sale' }));
+
+  const conversionReader = (pageSums: readonly object[] = pageDays) => {
     const prisma = {
       storeFunnelDay: { groupBy: jest.fn(() => Promise.resolve(sums)) },
       storeFunnelPageDay: {
@@ -420,17 +563,60 @@ describe('ActionSeriesReader conversion', () => {
     );
 
     expect(prisma.storeFunnelPageDay.groupBy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ pageTitle: 'Summer sale' }) as unknown,
-      }),
+      expect.objectContaining({ by: ['date', 'pageTitle'] }),
     );
     expect(prisma.storeFunnelDay.groupBy).not.toHaveBeenCalled();
+  });
+
+  it('reads every spelling of the page the action names as one page', async () => {
+    const date = new Date('2026-07-20T00:00:00.000Z');
+    const { reader } = conversionReader([
+      {
+        date,
+        pageTitle: 'Summer Sale',
+        _sum: { gets: 2, uniqueImpressions: 0, pageViews: 150 },
+      },
+      {
+        date,
+        pageTitle: 'summer  sale',
+        _sum: { gets: 1, uniqueImpressions: 0, pageViews: 60 },
+      },
+      {
+        date,
+        pageTitle: 'Winter sale',
+        _sum: { gets: 90, uniqueImpressions: 0, pageViews: 100 },
+      },
+    ] as never);
+
+    const trend = await reader.read(
+      {
+        ...item('listing.cpp_underperforms', null),
+        degraded: false,
+        evidence: {
+          rule: 'listing.cpp_underperforms',
+          country: 'de',
+          pageTitle: 'Summer Sale',
+          windowDays: 14,
+          pageUniqueImpressions: 0,
+          pageViews: 210,
+          pageConversion: 3 / 210,
+          defaultConversion: 0.1,
+          ratio: 0.14,
+        },
+      },
+      TODAY,
+    );
+
+    expect(
+      trend?.points.find((point) => point.date === '2026-07-20')?.value,
+    ).toBe(conversionPercent(3, 210));
   });
 
   it('reads a product page conversion from its page views, since Apple counts no impression against a page', async () => {
     const { reader } = conversionReader([
       {
         date: new Date('2026-07-20T00:00:00.000Z'),
+        pageTitle: 'Summer sale',
         _sum: { gets: 30, uniqueImpressions: 0, pageViews: 600 },
       },
     ]);
