@@ -10,7 +10,7 @@ import {
   detectRankInvestigateUnexplainedDrop,
   UNEXPLAINED_WINDOW_DAYS,
 } from './rank-investigate-unexplained-drop';
-import { isVolatile, VOLATILITY_WINDOW_DAYS } from './serp-volatility';
+import { isVolatile } from './serp-volatility';
 
 export type HeldKeywords = ReadonlyMap<string, KeywordHoldRule>;
 
@@ -41,19 +41,14 @@ function droppedKeys(context: ActionContext, now: Date): string[] {
     );
 }
 
-function volatileKeys(context: ActionContext, now: Date): string[] {
-  return context.apps
-    .filter(
-      (app) =>
-        !searchChangeWithin(context, app.id, VOLATILITY_WINDOW_DAYS, now),
-    )
-    .flatMap((app) =>
-      app.trackedKeywords
-        .filter((keyword) =>
-          isVolatile(app.volatilityByKeyword.get(keyword.keywordId) ?? null),
-        )
-        .map((keyword) => heldKey(app.id, keyword.country, keyword.keywordId)),
-    );
+function volatileKeys(context: ActionContext): string[] {
+  return context.apps.flatMap((app) =>
+    app.trackedKeywords
+      .filter((keyword) =>
+        isVolatile(app.volatilityByKeyword.get(keyword.keywordId) ?? null),
+      )
+      .map((keyword) => heldKey(app.id, keyword.country, keyword.keywordId)),
+  );
 }
 
 export function heldKeywords(context: ActionContext, now: Date): HeldKeywords {
@@ -61,9 +56,7 @@ export function heldKeywords(context: ActionContext, now: Date): HeldKeywords {
     ...droppedKeys(context, now).map(
       (key) => [key, 'rank.investigate_unexplained_drop'] as const,
     ),
-    ...volatileKeys(context, now).map(
-      (key) => [key, 'serp.hold_volatile'] as const,
-    ),
+    ...volatileKeys(context).map((key) => [key, 'serp.hold_volatile'] as const),
   ]);
 }
 

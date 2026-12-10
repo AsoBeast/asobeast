@@ -92,23 +92,21 @@ describe('heldKeywords', () => {
       expect(heldKeywords(changed(dropApp()), NOW).size).toBe(0);
     });
 
-    it('holds nothing for a volatility the search change holds', () => {
-      const app = contextApp({
-        trackedKeywords: [trackedKeyword({ keywordId: 'kw_1' })],
-        volatilityByKeyword: new Map([['kw_1', 60]]),
-      });
-
-      expect(heldKeywords(changed(app), NOW).size).toBe(0);
+    it('still holds an unexplained drop of the other store', () => {
+      expect(
+        heldKeywords(changed(dropApp({ store: 'GOOGLE_PLAY' })), NOW).size,
+      ).toBe(fallen.size);
     });
 
-    it('still holds a keyword of the other store', () => {
+    it('keeps holding a volatile keyword, the safe side of a search change', () => {
       const app = contextApp({
-        store: 'GOOGLE_PLAY',
         trackedKeywords: [trackedKeyword({ keywordId: 'kw_1' })],
         volatilityByKeyword: new Map([['kw_1', 60]]),
       });
 
-      expect(heldKeywords(changed(app), NOW).size).toBe(1);
+      expect(heldKeywords(changed(app), NOW)).toEqual(
+        new Map([[heldKey('app_1', 'us', 'kw_1'), 'serp.hold_volatile']]),
+      );
     });
   });
 
