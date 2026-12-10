@@ -1,4 +1,7 @@
-import type { TrackedKeywordItem } from '@asobeast/shared';
+import type {
+  RankInvestigateUnexplainedDropEvidence,
+  TrackedKeywordItem,
+} from '@asobeast/shared';
 import type { ActionChangeEvent, ActionContextApp } from '../action-context';
 import { scoreImpact } from '../action-impact';
 import { actionFingerprint } from '../action-fingerprint';
@@ -437,16 +440,70 @@ describe('rank.investigate_unexplained_drop', () => {
       );
       const storedOnSix = { ...STORED, since: day(20), trackedKeywords: 6 };
 
-      it('judges by the sliding window once a keyword is paused', () => {
-        expect(detect([anchored(paused, day(20), storedOnSix)])).toEqual(
-          detect([paused]),
+      const falling = (positionAt: PositionAt, days = 35) =>
+        withKeywords(lasting(positionAt, days, SIX), (keywords) =>
+          keywords.map((keyword) =>
+            leader(keyword) ? { ...keyword, active: false } : keyword,
+          ),
+        );
+      const held = (detections: ReturnType<typeof detect>) =>
+        detections.map((detection) => detection.withheld);
+
+      it('measures a lasting drop again on the keywords that stayed', () => {
+        const app = falling(fellAt(20));
+        expect(detect([app])).toEqual([]);
+
+        const [detection] = detect([anchored(app, day(20), storedOnSix)]);
+
+        expect(detection.withheld).toBeUndefined();
+        expect(detection.evidence).toMatchObject({
+          since: day(20),
+          trackedKeywords: 5,
+        });
+        const { visibilityBefore, visibilityAfter } =
+          detection.evidence as RankInvestigateUnexplainedDropEvidence;
+        expect(visibilityBefore - visibilityAfter).toBeGreaterThanOrEqual(
+          UNEXPLAINED_MIN_VISIBILITY_DROP,
         );
       });
 
-      it('judges by the sliding window once a keyword is untracked', () => {
-        expect(detect([anchored(removed, day(20), storedOnSix)])).toEqual(
-          detect([removed]),
+      it('lets the drop go once the keywords that stayed are back', () => {
+        const recovered = falling((offset) =>
+          offset > 20 || offset <= 2 ? 2 : 30,
         );
+
+        expect(detect([anchored(recovered, day(20), storedOnSix)])).toEqual([]);
+      });
+
+      it('holds a drop the keywords that stayed never showed', () => {
+        expect(held(detect([anchored(paused, day(20), storedOnSix)]))).toEqual([
+          true,
+        ]);
+        expect(held(detect([anchored(removed, day(20), storedOnSix)]))).toEqual(
+          [true],
+        );
+      });
+
+      it("holds the drop once the anchor's baseline days left the stored checks", () => {
+        expect(
+          held(
+            detect([
+              anchored(falling(fellAt(22), 30), day(22), {
+                ...storedOnSix,
+                since: day(22),
+              }),
+            ]),
+          ),
+        ).toEqual([true]);
+      });
+
+      it('holds a market that fell under the keyword minimum while its drop is anchored', () => {
+        const few = withKeywords(steady, (keywords) => keywords.slice(2));
+
+        expect(detect([few])).toEqual([]);
+        expect(held(detect([anchored(few, day(20), storedOnSix)]))).toEqual([
+          true,
+        ]);
       });
 
       it('keeps the stored level while every keyword stays', () => {

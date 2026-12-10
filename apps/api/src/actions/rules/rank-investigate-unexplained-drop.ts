@@ -8,7 +8,11 @@ import {
   utcDayOf,
 } from '../action-anchors';
 import { searchChangedSince } from '../search-change-window';
-import { steadyVisibility } from './comparable-visibility';
+import {
+  comparableVisibility,
+  steadyVisibility,
+  VisibilityComparison,
+} from './comparable-visibility';
 import { REGRESSION_RECOVERY_TOLERANCE } from './rank-investigate-drop';
 import {
   droppedSince,
@@ -134,28 +138,85 @@ function freshFallExplained(market: Market, since: string): boolean {
   return change !== null && change > since;
 }
 
+function windowPoints(market: Market) {
+  return withinWindow(
+    market.app.visibilityByCountry.get(market.country) ?? [],
+    market.now,
+    UNEXPLAINED_WINDOW_DAYS,
+  ).sort((left, right) => left.date.localeCompare(right.date));
+}
+
+function anchorDates(market: Market, since: string) {
+  const dates = (market.app.visibilityByCountry.get(market.country) ?? [])
+    .map((point) => point.date)
+    .sort();
+  const baselineFrom = dateBefore(since, UNEXPLAINED_WINDOW_DAYS - 1);
+  const baselineTo = dateBefore(since, UNEXPLAINED_BASELINE_FROM_DAYS);
+  return {
+    baseline: dates.filter(
+      (date) => date >= baselineFrom && date <= baselineTo,
+    ),
+    fall: dates
+      .filter((date) => date >= since)
+      .slice(0, UNEXPLAINED_RECENT_DAYS),
+    recent: windowPoints(market)
+      .slice(-UNEXPLAINED_RECENT_DAYS)
+      .map((point) => point.date),
+  };
+}
+
+const droppedBy = (comparison: VisibilityComparison | null): boolean =>
+  comparison !== null &&
+  round1(comparison.before - comparison.after) >=
+    UNEXPLAINED_MIN_VISIBILITY_DROP;
+
+function remeasuredJudgement(
+  market: Market,
+  anchor: ActionAnchor,
+): DetectedAction | null {
+  const panel = anchoredPanel(market, anchor.since);
+  const days = market.app.rankingDaysByKeyword;
+  const dates = anchorDates(market, anchor.since);
+  const current = comparableVisibility(
+    panel,
+    days,
+    dates.baseline,
+    dates.recent,
+  );
+  if (current !== null && droppedBy(current)) {
+    return judgedDetection(market, {
+      before: current.before,
+      after: current.after,
+      points: windowPoints(market).length,
+      since: anchor.since,
+      withheld: false,
+    });
+  }
+  const fell = comparableVisibility(panel, days, dates.baseline, dates.fall);
+  return current !== null && droppedBy(fell) ? null : heldUnexplained(market);
+}
+
 function anchoredJudgement(
   market: Market,
   anchor: ActionAnchor,
 ): DetectedAction | null | undefined {
-  const { app, country, searchChanges, now } = market;
+  const { app, searchChanges, now } = market;
   if (searchChangedSince(searchChanges, anchor.since, now)) {
     return heldUnexplained(market);
   }
   const before = storedVisibilityBefore(anchor.evidence);
-  if (before === null || storedPanelLeft(market, anchor)) return undefined;
-  const points = withinWindow(
-    app.visibilityByCountry.get(country) ?? [],
-    now,
-    UNEXPLAINED_WINDOW_DAYS,
-  ).sort((left, right) => left.date.localeCompare(right.date));
+  if (before === null) return undefined;
+  if (freshFallExplained(market, anchor.since)) return heldUnexplained(market);
+  if (storedPanelLeft(market, anchor)) {
+    return remeasuredJudgement(market, anchor);
+  }
+  const points = windowPoints(market);
   const current = steadyVisibility(
     anchoredPanel(market, anchor.since),
     app.rankingDaysByKeyword,
     points.slice(-UNEXPLAINED_RECENT_DAYS).map((point) => point.date),
   );
   if (current === null) return heldUnexplained(market);
-  if (freshFallExplained(market, anchor.since)) return heldUnexplained(market);
   if (round1(before - current.visibility) < UNEXPLAINED_MIN_VISIBILITY_DROP) {
     return null;
   }
@@ -169,13 +230,15 @@ function anchoredJudgement(
 }
 
 function detectInCountry(market: Market): DetectedAction | null {
-  if (market.active.length < UNEXPLAINED_MIN_KEYWORDS) return null;
   const anchor = anchorOf(
     market.app,
     subjectOf(market),
     market.now,
     RANK_ANCHOR_MAX_DAYS,
   );
+  if (market.active.length < UNEXPLAINED_MIN_KEYWORDS) {
+    return anchor === null ? null : heldUnexplained(market);
+  }
   const anchored =
     anchor === null ? undefined : anchoredJudgement(market, anchor);
   return anchored === undefined ? slidingJudgement(market) : anchored;
