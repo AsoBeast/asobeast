@@ -146,6 +146,8 @@ export const INSIGHT_TOOLS: ReadTool[] = [
       path: `/apps/${seg(appId)}/rankings/compare`,
       params: { from, to, country },
     }),
+    unavailableOn404:
+      "Comparing rankings is not available on this instance; it needs a newer asobeast API.",
   }),
 
   defineReadTool({
@@ -399,5 +401,7 @@ export const INSIGHT_TOOLS: ReadTool[] = [
       path: `/apps/${seg(appId)}/funnel/spikes`,
       params: { days, country },
     }),
+    unavailableOn404:
+      "Store funnel spikes are not available on this instance; it needs a newer asobeast API.",
   }),
 ];

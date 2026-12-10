@@ -102,6 +102,6 @@ Every major version promises compatibility for three surfaces throughout its lin
 | The database schema | No, changes ship as forward migrations |
 | Internal modules | No |
 
-The promise started at `1.0.0`. Additive change is allowed inside a line, so a new endpoint, a new optional response field or a new MCP tool can arrive in a minor release. Removal, renaming and narrowing cannot.
+The promise started at `1.0.0`. Additive change is allowed inside a line, so a new endpoint, a new optional response field or a new MCP tool can arrive in a minor release. A response field that holds one of a fixed set of values, such as an event, a kind or a status, can gain a value the same way, so a client skips a value it does not know. Removal, renaming and narrowing cannot.
 
 Release Please owns tags, versions and `CHANGELOG.md`. Read the [release notes](https://github.com/AsoBeast/asobeast/releases) before every upgrade, because an operator facing change appears in a commit subject or a breaking change footer.
