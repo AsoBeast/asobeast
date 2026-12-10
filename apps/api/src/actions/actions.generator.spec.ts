@@ -2528,7 +2528,7 @@ describe('ActionsGenerator', () => {
 
       expect(prisma.updated[0]).toEqual({
         where: { id: 'act_1', status: 'SNOOZED', snoozedUntil: DUE },
-        data: { status: 'OPEN', snoozedUntil: null },
+        data: { status: 'OPEN', snoozedUntil: null, missedSince: null },
       });
       expect(prisma.events).toEqual([
         expect.objectContaining({
@@ -2539,6 +2539,23 @@ describe('ActionsGenerator', () => {
           userId: null,
         }),
       ]);
+    });
+
+    it('forgets a miss when a snooze wakes', async () => {
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+      const prisma = buildPrisma();
+      prisma.snoozedRows.push(expired());
+
+      await generatorFor(appContext(), prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
+      expect(prisma.updated[0].data).toEqual({
+        status: 'OPEN',
+        snoozedUntil: null,
+        missedSince: null,
+      });
     });
 
     it('wakes a snooze of an app the run did not load', async () => {
@@ -2552,7 +2569,7 @@ describe('ActionsGenerator', () => {
       );
 
       expect(prisma.updated.map(({ data }) => data)).toEqual([
-        { status: 'OPEN', snoozedUntil: null },
+        { status: 'OPEN', snoozedUntil: null, missedSince: null },
       ]);
     });
 
@@ -2575,7 +2592,7 @@ describe('ActionsGenerator', () => {
       );
 
       expect(prisma.updated.map(({ data }) => data)).toEqual([
-        { status: 'OPEN', snoozedUntil: null },
+        { status: 'OPEN', snoozedUntil: null, missedSince: null },
       ]);
       jest.restoreAllMocks();
     });
@@ -2596,7 +2613,7 @@ describe('ActionsGenerator', () => {
       );
 
       expect(prisma.updated.map(({ data }) => data)).toEqual([
-        { status: 'OPEN', snoozedUntil: null },
+        { status: 'OPEN', snoozedUntil: null, missedSince: null },
       ]);
       expect(load.mock.invocationCallOrder[0]).toBeGreaterThan(
         prisma.actionItem.updateMany.mock.invocationCallOrder[0],

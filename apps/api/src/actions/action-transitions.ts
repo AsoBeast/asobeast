@@ -295,6 +295,14 @@ function sideEffects(
   snoozedUntil: Date | null,
   now: Date,
 ): Prisma.ActionItemUpdateInput {
+  return { ...statusFields(target, snoozedUntil, now), missedSince: null };
+}
+
+function statusFields(
+  target: ActionUpdateStatus,
+  snoozedUntil: Date | null,
+  now: Date,
+): Prisma.ActionItemUpdateInput {
   switch (target) {
     case 'DONE':
       return {
@@ -302,7 +310,6 @@ function sideEffects(
         verifiedAt: null,
         resolvedAt: null,
         snoozedUntil: null,
-        missedSince: null,
       };
     case 'DISMISSED':
       return { closedAt: now, verifiedAt: null, snoozedUntil: null };
@@ -332,6 +339,7 @@ function restoredState(
     verifiedAt: null,
     resolvedAt: null,
     snoozedUntil: null,
+    missedSince: null,
   };
   if (target === 'SNOOZED') {
     return { ...cleared, snoozedUntil: before?.snoozedUntil ?? null };

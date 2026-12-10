@@ -247,7 +247,7 @@ export function wakeWrite(row: WakingRow, now: Date): PlannedWrite {
           status: 'SNOOZED',
           snoozedUntil: row.snoozedUntil,
         },
-        data: { status: 'OPEN', snoozedUntil: null },
+        data: { status: 'OPEN', snoozedUntil: null, missedSince: null },
       });
       if (count !== 1) return false;
       events.push(
