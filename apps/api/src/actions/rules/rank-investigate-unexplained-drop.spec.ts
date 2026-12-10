@@ -404,6 +404,57 @@ describe('rank.investigate_unexplained_drop', () => {
       ).toEqual([]);
     });
 
+    describe('a stored level measured on keywords that left', () => {
+      const SIX = [...ORIGINAL, 'kw_us_6'];
+      const steady = lasting(
+        (offset, keywordId) => (keywordId === SIX[0] ? 1 : 15),
+        35,
+        SIX,
+      );
+      const withKeywords = (
+        base: ActionContextApp,
+        change: (keywords: TrackedKeywordItem[]) => TrackedKeywordItem[],
+      ): ActionContextApp => ({
+        ...base,
+        trackedKeywords: change(base.trackedKeywords),
+        keywordsByCountry: new Map(
+          [...base.keywordsByCountry].map(([country, keywords]) => [
+            country,
+            change(keywords),
+          ]),
+        ),
+      });
+      const leader = (keyword: TrackedKeywordItem) =>
+        keyword.keywordId === SIX[0];
+      const paused = withKeywords(steady, (keywords) =>
+        keywords.map((keyword) =>
+          leader(keyword) ? { ...keyword, active: false } : keyword,
+        ),
+      );
+      const removed = withKeywords(steady, (keywords) =>
+        keywords.filter((keyword) => !leader(keyword)),
+      );
+      const storedOnSix = { ...STORED, since: day(20), trackedKeywords: 6 };
+
+      it('judges by the sliding window once a keyword is paused', () => {
+        expect(detect([anchored(paused, day(20), storedOnSix)])).toEqual(
+          detect([paused]),
+        );
+      });
+
+      it('judges by the sliding window once a keyword is untracked', () => {
+        expect(detect([anchored(removed, day(20), storedOnSix)])).toEqual(
+          detect([removed]),
+        );
+      });
+
+      it('keeps the stored level while every keyword stays', () => {
+        expect(detect([anchored(steady, day(20), storedOnSix)])).toHaveLength(
+          1,
+        );
+      });
+    });
+
     it('fires at exactly the minimum drop under the stored level', () => {
       const stored = (visibilityBefore: number) =>
         detect([

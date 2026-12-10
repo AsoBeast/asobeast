@@ -284,12 +284,30 @@ function storedVisibilityBefore(evidence: unknown): number | null {
     : null;
 }
 
-function anchoredPanel(market: Market, since: string): TrackedKeywordItem[] {
-  const measuredBy = dateBefore(since, UNEXPLAINED_BASELINE_FROM_DAYS);
-  return market.active.filter((keyword) =>
+function measuredBy(
+  market: Market,
+  since: string,
+): (keyword: TrackedKeywordItem) => boolean {
+  const lastDay = dateBefore(since, UNEXPLAINED_BASELINE_FROM_DAYS);
+  return (keyword) =>
     (market.app.rankingDaysByKeyword.get(keyword.keywordId) ?? []).some(
-      (day) => day.date <= measuredBy,
-    ),
+      (day) => day.date <= lastDay,
+    );
+}
+
+function anchoredPanel(market: Market, since: string): TrackedKeywordItem[] {
+  return market.active.filter(measuredBy(market, since));
+}
+
+function storedPanelLeft(market: Market, anchor: ActionAnchor): boolean {
+  const tracked = market.app.keywordsByCountry.get(market.country) ?? [];
+  const { trackedKeywords } = anchor.evidence as Partial<
+    Record<string, unknown>
+  >;
+  const measured = measuredBy(market, anchor.since);
+  return (
+    tracked.some((keyword) => !keyword.active && measured(keyword)) ||
+    (typeof trackedKeywords === 'number' && tracked.length < trackedKeywords)
   );
 }
 
@@ -315,7 +333,7 @@ function anchoredJudgement(
     return heldUnexplained(market);
   }
   const before = storedVisibilityBefore(anchor.evidence);
-  if (before === null) return undefined;
+  if (before === null || storedPanelLeft(market, anchor)) return undefined;
   const points = withinWindow(
     app.visibilityByCountry.get(country) ?? [],
     now,
