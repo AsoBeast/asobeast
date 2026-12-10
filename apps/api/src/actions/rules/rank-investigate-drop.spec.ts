@@ -380,6 +380,39 @@ describe('rank.investigate_drop', () => {
       });
     });
 
+    it('leaves out a keyword whose earlier check predates the change', () => {
+      const unchecked = Array.from({ length: 5 }, () => undefined);
+      const positions = {
+        kw_steady: Array.from({ length: 14 }, () => 2),
+        ...keywordRows('kw_fallen', 3, [
+          2,
+          2,
+          ...unchecked,
+          ...Array.from({ length: 7 }, () => 30),
+        ]),
+      };
+      const contextAt = (changes: Date[]) =>
+        actionContext(
+          [
+            contextApp({
+              ...rankedSeries('us', positions, day(13)),
+              changeEvents: [change()],
+            }),
+          ],
+          { searchRevisionChanges: new Map([['APP_STORE', changes]]) },
+        );
+
+      const live = detectRankInvestigateDrop(contextAt([]), NOW);
+      const revised = detectRankInvestigateDrop(
+        contextAt([new Date(`${day(10)}T05:00:00.000Z`)]),
+        NOW,
+      );
+
+      expect(live[0].withheld).toBeUndefined();
+      expect(revised).toHaveLength(1);
+      expect(revised[0].withheld).toBe(true);
+    });
+
     it('keeps a comparison made wholly after the change live', () => {
       const detections = detectRankInvestigateDrop(revisedOn(30), NOW);
 

@@ -63,14 +63,13 @@ describe('runDetectors across a store search change', () => {
     expect(run(contextOf(outside), defend).withheld).toBeUndefined();
   });
 
-  it.each(['keyword.add_uncovered', 'metadata.fix_lint'] as const)(
-    'keeps %s live with a change today',
-    (rule) => {
-      expect(
-        run(contextOf(NOW), detectedAction(rule)).withheld,
-      ).toBeUndefined();
-    },
-  );
+  it.each([
+    'keyword.add_uncovered',
+    'metadata.fix_lint',
+    'rank.investigate_drop',
+  ] as const)('keeps %s live with a change today', (rule) => {
+    expect(run(contextOf(NOW), detectedAction(rule)).withheld).toBeUndefined();
+  });
 
   it('still holds a detection of a delisted app', () => {
     expect(

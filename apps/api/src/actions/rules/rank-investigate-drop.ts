@@ -57,11 +57,17 @@ function indexedChangeDays(
     .sort((left, right) => right.date.localeCompare(left.date));
 }
 
+interface DropScope {
+  app: ActionContextApp;
+  rankDropThreshold: number;
+  searchChanges: readonly Date[];
+  now: Date;
+}
+
 function droppedKeywords(
-  app: ActionContextApp,
+  { app, rankDropThreshold: threshold, searchChanges, now }: DropScope,
   country: string,
   changedAt: string,
-  threshold: number,
 ): ActionDroppedKeyword[] {
   const dropped: ActionDroppedKeyword[] = [];
   for (const keyword of app.trackedKeywords) {
@@ -73,6 +79,7 @@ function droppedKeywords(
     const after = days.at(-1);
     if (!before || !after || before === after) continue;
     if (before.position === null) continue;
+    if (searchChangedSince(searchChanges, before.date, now)) continue;
     const to = after.position;
     const fall = to === null ? Number.POSITIVE_INFINITY : to - before.position;
     if (fall < threshold) continue;
@@ -155,18 +162,12 @@ function liveDetection(
   };
 }
 
-interface DropScope {
-  app: ActionContextApp;
-  rankDropThreshold: number;
-  searchChanges: readonly Date[];
-  now: Date;
-}
-
 function detectForChange(
-  { app, rankDropThreshold, searchChanges, now }: DropScope,
+  scope: DropScope,
   points: readonly ActionVisibilityPoint[],
   change: ChangeDay,
 ): DetectedAction | null {
+  const { app, searchChanges, now } = scope;
   const before = points.filter((point) => point.date < change.date);
   const after = points.filter((point) => point.date >= change.date);
   if (
@@ -188,12 +189,7 @@ function detectForChange(
         beforeDates,
         points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
       );
-  const dropped = droppedKeywords(
-    app,
-    app.country,
-    change.date,
-    rankDropThreshold,
-  );
+  const dropped = droppedKeywords(scope, app.country, change.date);
   const delta = deltaOf(comparison);
   const visibilityFell =
     delta !== null && delta >= REGRESSION_MIN_VISIBILITY_DROP;
