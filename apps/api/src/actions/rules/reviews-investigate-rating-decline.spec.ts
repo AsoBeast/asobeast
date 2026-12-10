@@ -231,6 +231,30 @@ describe('reviews.investigate_rating_decline', () => {
     });
   });
 
+  it('opens nothing when the spread of thin samples explains the drop', () => {
+    expect(
+      detect([
+        app([5, 1, 1, 1, 1, 4, 1, 1], [5, 1, 1, 5, 1, 1, 5, 1, 1, 5, 1, 3]),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('holds the decline while the baseline was not read as densely as the recent window', () => {
+    const recent = Array.from({ length: 450 }, (_, index) =>
+      review(index % 2 === 0 ? 2 : 3, 13 * (index / 450)),
+    );
+    const [detection] = detect([
+      contextApp({
+        reviews: [...recent, ...spread([3, 3, 3, 3, 3, 3, 3, 3], 34, 15)],
+      }),
+    ]);
+
+    expect(detection).toMatchObject({
+      withheld: true,
+      evidence: { recentReviews: 450, baselineReviews: 8 },
+    });
+  });
+
   it('withholds the decline while a review theme explains it', () => {
     const crash = { text: 'crashes on launch every time' };
     const themed = app(RECENT, BASELINE, {
@@ -239,7 +263,7 @@ describe('reviews.investigate_rating_decline', () => {
         review(1, 1, crash),
         review(1, 1.1, crash),
         review(2, 1.2, crash),
-        ...reviews([5, 4, 4, 4, 4], 2),
+        ...reviews([4, 3, 3, 3, 3], 2),
         review(1, 29, { version: '4.1.0', text: 'too many adverts' }),
         ...spread([5, 5, 5, 5, 5], 28, 15).map((item) => ({
           ...item,
@@ -340,25 +364,28 @@ describe('reviews.investigate_rating_decline', () => {
       expect(detection.evidence).not.toHaveProperty('release');
     });
 
-    it('falls back to an older release when the newest cannot be judged', () => {
+    it('names no older release when the newest cannot be judged', () => {
       const [detection] = detect([
         contextApp({
           reviews: [
-            ...lowAfter('1.5', [12, 11, 10]),
-            ...lowAfter('2.0', [5, 4, 3, 2]),
+            ...[12, 11, 10].map((daysAgo) =>
+              review(5, daysAgo, { version: '2.0' }),
+            ),
+            ...[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5].map((daysAgo, index) =>
+              review(index % 2 === 0 ? 1 : 2, daysAgo, { version: '3.0' }),
+            ),
             ...spread(BASELINE, 34, 15),
           ],
-          latestVersion: '2.0',
+          latestVersion: '3.0',
           releases: [
-            { version: '2.0', releasedAt: daysBefore(6) },
-            { version: '1.5', releasedAt: daysBefore(13) },
+            { version: '3.0', releasedAt: daysBefore(6) },
+            { version: '2.0', releasedAt: daysBefore(13) },
           ],
         }),
       ]);
 
-      expect(detection.evidence).toMatchObject({
-        release: { version: '1.5' },
-      });
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).not.toHaveProperty('release');
     });
 
     it('names no release without one', () => {
