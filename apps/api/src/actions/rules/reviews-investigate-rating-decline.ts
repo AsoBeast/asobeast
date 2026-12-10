@@ -273,9 +273,9 @@ export function detectReviewsInvestigateRatingDecline(
   now: Date,
 ): DetectedAction[] {
   const themed = new Set(
-    detectReviewsInvestigateTheme(context, now).map(
-      (detection) => detection.appId,
-    ),
+    detectReviewsInvestigateTheme(context, now)
+      .filter((detection) => !detection.withheld)
+      .map((detection) => detection.appId),
   );
   return context.apps
     .map((app) => detectForApp(app, context.reviewScoreMax, themed, now))

@@ -254,6 +254,23 @@ describe('reviews.investigate_rating_decline', () => {
     expect(detection.withheld).toBe(true);
   });
 
+  it('keeps the decline live while a stored theme is only held', () => {
+    const context = actionContext([
+      app(RECENT, BASELINE, {
+        previousVersion: '4.1.0',
+        storedThemes: new Set(['crashes~4.2.0']),
+      }),
+    ]);
+
+    expect(
+      detectReviewsInvestigateTheme(context, NOW).map(
+        (theme) => theme.withheld,
+      ),
+    ).toEqual([true]);
+    const [detection] = detectReviewsInvestigateRatingDecline(context, NOW);
+    expect(detection.withheld).toBeUndefined();
+  });
+
   describe('release and markets', () => {
     const daysBefore = (days: number): Date =>
       new Date(NOW.getTime() - days * DAY_MS);
