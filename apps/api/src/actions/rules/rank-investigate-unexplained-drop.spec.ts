@@ -535,6 +535,40 @@ describe('rank.investigate_unexplained_drop', () => {
         ).toEqual([true]);
       });
 
+      it('measures again only while the anchor leaves enough baseline days', () => {
+        const sinceFor = (baselinePoints: number) =>
+          35 - UNEXPLAINED_BASELINE_FROM_DAYS - baselinePoints;
+        const anchoredAt = (offset: number) =>
+          held(
+            detect([
+              anchored(falling(fellAt(offset)), day(offset), {
+                ...storedOnSix,
+                since: day(offset),
+              }),
+            ]),
+          );
+
+        expect(
+          anchoredAt(sinceFor(UNEXPLAINED_MIN_BASELINE_POINTS - 1)),
+        ).toEqual([true]);
+        expect(anchoredAt(sinceFor(UNEXPLAINED_MIN_BASELINE_POINTS))).toEqual([
+          undefined,
+        ]);
+      });
+
+      it('holds a recovery the keywords that fell were not checked through', () => {
+        const unchecked = new Set(['kw_us_2', 'kw_us_3']);
+        const app = falling((offset, keywordId) => {
+          if (!unchecked.has(keywordId)) return 2;
+          if (offset <= 2) return undefined;
+          return offset > 20 ? 2 : 30;
+        });
+
+        expect(held(detect([anchored(app, day(20), storedOnSix)]))).toEqual([
+          true,
+        ]);
+      });
+
       it('holds a market that fell under the keyword minimum while its drop is anchored', () => {
         const few = withKeywords(steady, (keywords) => keywords.slice(2));
 

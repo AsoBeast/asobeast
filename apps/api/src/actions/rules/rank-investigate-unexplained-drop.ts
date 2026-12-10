@@ -9,6 +9,7 @@ import {
 } from '../action-anchors';
 import { searchChangedSince } from '../search-change-window';
 import {
+  checkedThrough,
   comparableVisibility,
   steadyVisibility,
   VisibilityComparison,
@@ -29,6 +30,7 @@ import {
   subjectOf,
   UNEXPLAINED_BASELINE_FROM_DAYS,
   UNEXPLAINED_KEYWORD_LOOKBACK_DAYS,
+  UNEXPLAINED_MIN_BASELINE_POINTS,
   UNEXPLAINED_MIN_DROPPED_KEYWORDS,
   UNEXPLAINED_MIN_KEYWORDS,
   UNEXPLAINED_MIN_VISIBILITY_DROP,
@@ -179,6 +181,9 @@ function remeasuredJudgement(
   const panel = anchoredPanel(market, anchor.since);
   const days = market.app.rankingDaysByKeyword;
   const dates = anchorDates(market, anchor.since);
+  if (dates.baseline.length < UNEXPLAINED_MIN_BASELINE_POINTS) {
+    return heldUnexplained(market);
+  }
   const current = comparableVisibility(
     panel,
     days,
@@ -194,8 +199,26 @@ function remeasuredJudgement(
       withheld: false,
     });
   }
-  const fell = comparableVisibility(panel, days, dates.baseline, dates.fall);
-  return current !== null && droppedBy(fell) ? null : heldUnexplained(market);
+  const throughout = checkedThrough(panel, days, [
+    dates.baseline,
+    dates.fall,
+    dates.recent,
+  ]);
+  const fell = comparableVisibility(
+    throughout,
+    days,
+    dates.baseline,
+    dates.fall,
+  );
+  const now = comparableVisibility(
+    throughout,
+    days,
+    dates.baseline,
+    dates.recent,
+  );
+  return droppedBy(fell) && now !== null && !droppedBy(now)
+    ? null
+    : heldUnexplained(market);
 }
 
 function anchoredJudgement(
