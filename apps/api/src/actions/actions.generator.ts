@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ActionRule, DailyBudget, isActionRule } from '@asobeast/shared';
+import { DailyBudget, isActionRule } from '@asobeast/shared';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActionContext, ActionContextLoader } from './action-context';
@@ -8,10 +8,13 @@ import { ActionEventInput, ActionEventRecorder } from './action-events';
 import { lockActions } from './action-locks';
 import { ExistingAction } from './action-lifecycle';
 import {
+  clearMissedWrite,
   ExistingRow,
   wakeWrite,
   lifecycleWrite,
+  MissedWrite,
   missedWrite,
+  PlannedWrite,
   ScoredDetection,
 } from './action-writes';
 import { firedLifecycle } from './action-damping';
@@ -29,7 +32,9 @@ export type { OpenedAction } from './action-steps';
 import { priorityOf } from './actions.mapper';
 import {
   dedupeByFingerprint,
+  EvaluatedRules,
   runDetectors,
+  wasEvaluated,
   scoreDetection,
 } from './detections';
 import {
@@ -90,6 +95,28 @@ const EMPTY_RESULT = (durationMs: number): ActionGenerationResult => ({
 
 export const emptyActionRun = (): ActionGenerationResult => EMPTY_RESULT(0);
 
+const unjudged = (
+  context: ActionContext,
+  row: ExistingRow,
+  now: Date,
+  reported: ReadonlySet<string>,
+): boolean =>
+  waitsUnjudged(context, row, now, reported) ||
+  (row.status === 'DONE' && cannotConfirm(context, row, now));
+
+function judgedMiss(
+  workspaceId: string,
+  row: ExistingRow,
+  now: Date,
+  evaluated: EvaluatedRules,
+): PlannedWrite | MissedWrite | null {
+  const rule = row.rule;
+  if (!isActionRule(rule) || !wasEvaluated(evaluated, rule, row.appId)) {
+    return null;
+  }
+  return missedWrite(workspaceId, row, now);
+}
+
 @Injectable()
 export class ActionsGenerator {
   private readonly logger = new Logger(ActionsGenerator.name);
@@ -112,7 +139,11 @@ export class ActionsGenerator {
     const { detections, evaluated } = runDetectors(
       context,
       now,
-      (rule, error) => this.logger.error(`actions rule ${rule} failed`, error),
+      (rule, error, appId) =>
+        this.logger.error(
+          `actions rule ${rule} failed for app ${appId}`,
+          error,
+        ),
     );
     const { kept: scored, dropped } = dedupeByFingerprint(
       detections.map(scoreDetection),
@@ -122,7 +153,7 @@ export class ActionsGenerator {
         `actions run dropped ${dropped} duplicate detection${dropped === 1 ? '' : 's'}`,
       );
     }
-    const existing = await this.loadExisting(context.workspaceId);
+    const existing = await this.loadExisting();
 
     const { result, saved } = await this.reconcile(
       context,
@@ -177,11 +208,8 @@ export class ActionsGenerator {
     return this.applyEachApp(steps);
   }
 
-  private async loadExisting(
-    workspaceId: string,
-  ): Promise<Map<string, ExistingRow>> {
+  private async loadExisting(): Promise<Map<string, ExistingRow>> {
     const rows = await this.prisma.actionItem.findMany({
-      where: { workspaceId },
       select: {
         id: true,
         fingerprint: true,
@@ -281,7 +309,7 @@ export class ActionsGenerator {
     context: ActionContext,
     scored: ScoredDetection[],
     existing: Map<string, ExistingRow>,
-    evaluated: Set<ActionRule>,
+    evaluated: EvaluatedRules,
     now: Date,
   ): Promise<{ result: ActionGenerationResult; saved: AppliedSteps }> {
     const result = EMPTY_RESULT(0);
@@ -315,11 +343,9 @@ export class ActionsGenerator {
     const reported = reportedLintProblems(kept);
     for (const row of existing.values()) {
       if (detected.has(row.fingerprint) || !loaded.has(row.appId)) continue;
-      if (waitsUnjudged(context, row, now, reported)) continue;
-      if (row.status === 'DONE' && cannotConfirm(context, row, now)) continue;
-      const rule = row.rule;
-      if (!isActionRule(rule) || !evaluated.has(rule)) continue;
-      const planned = missedWrite(context.workspaceId, row, now);
+      const planned = unjudged(context, row, now, reported)
+        ? clearMissedWrite(row)
+        : judgedMiss(context.workspaceId, row, now, evaluated);
       if (!planned) continue;
       steps.push({
         ...planned,

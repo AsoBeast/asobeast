@@ -149,6 +149,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "fixed",
+        title: "Actions close only when they should",
+        text: "An action no longer resolves on a single check after it was paused, snoozed or reopened, and an action about a market you stopped tracking now clears on its own instead of staying open.",
+      },
+      {
+        kind: "fixed",
         title: "Fewer competitor names in listing advice",
         text: "The Action Center recognizes more competitor brands on its own, such as a publisher that fills the top of a search or a brand typed in another alphabet, and no longer advises adding them to your listing. Spellings of one keyword that differ only by accents are judged together.",
       },
