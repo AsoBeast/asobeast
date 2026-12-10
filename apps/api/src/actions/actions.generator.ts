@@ -209,30 +209,28 @@ export class ActionsGenerator {
   private async loadExisting(
     workspaceId: string,
   ): Promise<Map<string, ExistingRow>> {
-    const [rows, facts] = await Promise.all([
-      this.prisma.actionItem.findMany({
-        where: { workspaceId },
-        select: {
-          id: true,
-          fingerprint: true,
-          rule: true,
-          appId: true,
-          country: true,
-          status: true,
-          priority: true,
-          impact: true,
-          lastSeenAt: true,
-          closedAt: true,
-          verifiedAt: true,
-          snoozedUntil: true,
-          reopenCount: true,
-          resolvedAt: true,
-          missedSince: true,
-          keywordId: true,
-        },
-      }),
-      this.loadEventFacts(),
-    ]);
+    const rows = await this.prisma.actionItem.findMany({
+      where: { workspaceId },
+      select: {
+        id: true,
+        fingerprint: true,
+        rule: true,
+        appId: true,
+        country: true,
+        status: true,
+        priority: true,
+        impact: true,
+        lastSeenAt: true,
+        closedAt: true,
+        verifiedAt: true,
+        snoozedUntil: true,
+        reopenCount: true,
+        resolvedAt: true,
+        missedSince: true,
+        keywordId: true,
+      },
+    });
+    const facts = await this.loadEventFacts(rows);
     return new Map(
       rows.map((row) => [
         row.fingerprint,
@@ -259,12 +257,19 @@ export class ActionsGenerator {
     );
   }
 
-  private async loadEventFacts(): Promise<Map<string, EventFacts>> {
+  private async loadEventFacts(
+    stored: readonly { id: string; rule: string; status: string }[],
+  ): Promise<Map<string, EventFacts>> {
+    const ids = stored
+      .filter(
+        (row) =>
+          row.status === 'DONE' &&
+          (EVENT_FACT_RULES as readonly string[]).includes(row.rule),
+      )
+      .map((row) => row.id);
+    if (ids.length === 0) return new Map();
     const rows = await this.prisma.actionItem.findMany({
-      where: {
-        rule: { in: [...EVENT_FACT_RULES] },
-        status: 'DONE',
-      },
+      where: { id: { in: ids } },
       select: { fingerprint: true, evidence: true },
     });
     return new Map(

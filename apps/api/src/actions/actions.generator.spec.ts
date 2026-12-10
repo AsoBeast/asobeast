@@ -2316,20 +2316,38 @@ describe('ActionsGenerator', () => {
       expect(tracked.result.verified).toBe(1);
     });
 
-    it('reads the competitor from the stored evidence of the overtake rule only', async () => {
-      const { prisma } = await run(judged(), 'keyword.defend');
-      const calls = prisma.actionItem.findMany.mock.calls.map(([args]) => args);
-      const withEvidence = calls.filter((args) => args.select?.evidence);
-
-      expect(withEvidence).toHaveLength(1);
-      expect(withEvidence[0].where?.rule).toEqual({
-        in: [
-          'competitor.investigate_overtake',
-          'rank.investigate_drop',
-          'reviews.investigate_theme',
-        ],
+    it('reads the stored evidence of the done rows the run read, and no other', async () => {
+      const evidenceCalls = (prisma: { actionItem: { findMany: jest.Mock } }) =>
+        (
+          prisma.actionItem.findMany.mock.calls as Array<
+            [{ select?: Record<string, boolean>; where?: unknown }]
+          >
+        )
+          .map(([args]) => args)
+          .filter((args) => args.select?.evidence);
+      const done = await run(
+        judged(),
+        'competitor.investigate_overtake',
+        { keywordId: null, status: 'DONE' },
+        { competitorAppId: 'cmp_1' },
+      );
+      const open = await run(judged(), 'competitor.investigate_overtake', {
+        keywordId: null,
       });
-      expect(withEvidence[0].where?.status).toBe('DONE');
+
+      expect(evidenceCalls(done.prisma).map((args) => args.where)).toEqual([
+        { id: { in: ['act_1'] } },
+      ]);
+      expect(evidenceCalls(open.prisma)).toEqual([]);
+    });
+
+    it('reads no stored evidence for a rule whose facts are not kept', async () => {
+      const { prisma } = await run(judged(), 'keyword.defend', {
+        status: 'DONE',
+      });
+      const calls = prisma.actionItem.findMany.mock.calls.map(([args]) => args);
+
+      expect(calls.filter((args) => args.select?.evidence)).toEqual([]);
       expect(
         calls.some(
           (args) =>
