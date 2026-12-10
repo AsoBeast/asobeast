@@ -65,6 +65,7 @@ interface History {
   after?: (number | null)[];
   beforeDays?: number;
   afterDays?: number;
+  country?: string;
 }
 
 const history = ({
@@ -72,9 +73,10 @@ const history = ({
   after = [4, 4, 4, 4],
   beforeDays = REGRESSION_MIN_OBSERVED_DAYS,
   afterDays = REGRESSION_MIN_OBSERVED_DAYS,
+  country = 'us',
 }: History = {}) =>
   rankedSeries(
-    'us',
+    country,
     Object.fromEntries(
       KEYWORDS.map((item, index) => [
         item.keywordId,
@@ -85,7 +87,7 @@ const history = ({
       ]),
     ),
     day(CHANGE_OFFSET + beforeDays),
-    (keywordId) => KEYWORD_BY_ID.get(keywordId) ?? {},
+    (keywordId) => ({ ...KEYWORD_BY_ID.get(keywordId), country }),
   );
 
 const change = (
@@ -150,6 +152,38 @@ describe('rank.investigate_drop', () => {
         context([
           app({ changeEvents: [change(CHANGE_OFFSET, 'title', 'de')] }),
         ]),
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+
+  it("fires in a market after that market's own change", () => {
+    const detections = detectRankInvestigateDrop(
+      context([
+        app({
+          ...history({ country: 'de' }),
+          changeEvents: [change(CHANGE_OFFSET, 'title', 'de')],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      rule: 'rank.investigate_drop',
+      country: 'de',
+      discriminator: CHANGED_AT,
+    });
+    expect(evidenceOf(detections)).toMatchObject({
+      visibilityDelta: 20,
+      trackedKeywords: 4,
+    });
+  });
+
+  it("does not blame a market's drop on a change of the home listing", () => {
+    expect(
+      detectRankInvestigateDrop(
+        context([app({ ...history({ country: 'de' }) })]),
         NOW,
       ),
     ).toEqual([]);
