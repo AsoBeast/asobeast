@@ -14,6 +14,7 @@ import type {
   ActionContextApp,
   ActionReview,
 } from '../action-context';
+import { ANCHOR_MAX_DAYS, anchorOf, utcDayOf } from '../action-anchors';
 import { clampUnit, NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { detectReviewsInvestigateTheme } from './reviews-investigate-theme';
@@ -92,18 +93,22 @@ function marketsOf(app: ActionContextApp, now: Date): FallenMarketRating[] {
   return fallenMarkets(app.marketRatings, { since: recentStart(now), now });
 }
 
+const subjectOf = (app: ActionContextApp) => ({
+  rule: 'reviews.investigate_rating_decline' as const,
+  appId: app.id,
+  store: app.store,
+  country: app.country,
+  keywordId: null,
+  discriminator: null,
+});
+
 function heldRatingDecline(
   app: ActionContextApp,
   recentReviews: number,
   baselineReviews: number,
 ): DetectedAction {
   return {
-    rule: 'reviews.investigate_rating_decline',
-    appId: app.id,
-    store: app.store,
-    country: app.country,
-    keywordId: null,
-    discriminator: null,
+    ...subjectOf(app),
     terms: NO_TERMS,
     evidence: {
       rule: 'reviews.investigate_rating_decline',
@@ -122,24 +127,25 @@ function heldRatingDecline(
   };
 }
 
-function detectForApp(
+interface Baseline {
+  average: number;
+  reviews: number;
+}
+
+interface Judged {
+  recent: DatedReview[];
+  baseline: Baseline;
+  since: string;
+}
+
+function declineDetection(
   app: ActionContextApp,
   reviewScoreMax: number,
-  themed: ReadonlySet<string>,
+  { recent, baseline, since }: Judged,
   now: Date,
-): DetectedAction | null {
-  const { recent, baseline } = split(app.reviews, now);
-  if (
-    recent.length < RATING_DECLINE_MIN_REVIEWS ||
-    baseline.length < RATING_DECLINE_MIN_REVIEWS
-  ) {
-    return heldRatingDecline(app, recent.length, baseline.length);
-  }
+): DetectedAction {
   const recentAverage = average(recent);
-  const baselineAverage = average(baseline);
-  const drop = round2(baselineAverage - recentAverage);
-  if (drop < RATING_DECLINE_MIN_DROP) return null;
-
+  const drop = round2(baseline.average - recentAverage);
   const negative = recent
     .filter((review) => review.score <= reviewScoreMax)
     .sort(
@@ -148,10 +154,10 @@ function detectForApp(
   const evidence: ReviewsInvestigateRatingDeclineEvidence = {
     rule: 'reviews.investigate_rating_decline',
     recentAverage,
-    baselineAverage,
+    baselineAverage: baseline.average,
     drop,
     recentReviews: recent.length,
-    baselineReviews: baseline.length,
+    baselineReviews: baseline.reviews,
     recentDays: RATING_DECLINE_RECENT_DAYS,
     baselineDays: RATING_DECLINE_BASELINE_DAYS,
     latestVersion: app.latestVersion,
@@ -164,30 +170,82 @@ function detectForApp(
   const release = releaseOf(
     app.releases.filter((candidate) => candidate.releasedAt >= recentFrom),
     recent,
-    baselineAverage,
+    baseline.average,
     reviewScoreMax,
   );
   if (release) evidence.release = release;
   const markets = marketsOf(app, now);
   if (markets.length > 0) evidence.markets = markets;
+  evidence.since = since;
   return {
-    rule: 'reviews.investigate_rating_decline',
-    appId: app.id,
-    store: app.store,
-    country: app.country,
-    keywordId: null,
-    discriminator: null,
+    ...subjectOf(app),
     terms: {
       reach: clampUnit(recent.length / RATING_DECLINE_CONFIDENCE_REVIEWS),
       severity: clampUnit(drop / RATING_DECLINE_SEVERITY_DROP),
       confidence: clampUnit(
-        Math.min(recent.length, baseline.length) /
+        Math.min(recent.length, baseline.reviews) /
           RATING_DECLINE_CONFIDENCE_REVIEWS,
       ),
     },
     evidence,
-    ...(themed.has(app.id) ? { withheld: true as const } : {}),
   };
+}
+
+function storedBaseline(evidence: unknown): Baseline | null {
+  if (typeof evidence !== 'object' || evidence === null) return null;
+  const { baselineAverage, baselineReviews, drop } = evidence as Record<
+    string,
+    unknown
+  >;
+  if (typeof baselineAverage !== 'number' || baselineAverage <= 0) return null;
+  if (typeof drop !== 'number' || drop <= 0) return null;
+  return {
+    average: baselineAverage,
+    reviews: typeof baselineReviews === 'number' ? baselineReviews : 0,
+  };
+}
+
+function anchoredBaseline(
+  app: ActionContextApp,
+  now: Date,
+): { baseline: Baseline; since: string } | null {
+  const anchor = anchorOf(app, subjectOf(app), now, ANCHOR_MAX_DAYS);
+  const baseline = anchor === null ? null : storedBaseline(anchor.evidence);
+  return anchor === null || baseline === null
+    ? null
+    : { baseline, since: anchor.since };
+}
+
+const declined = (baseline: Baseline, recent: DatedReview[]): boolean =>
+  round2(baseline.average - average(recent)) >= RATING_DECLINE_MIN_DROP;
+
+function detectForApp(
+  app: ActionContextApp,
+  reviewScoreMax: number,
+  themed: ReadonlySet<string>,
+  now: Date,
+): DetectedAction | null {
+  const { recent, baseline } = split(app.reviews, now);
+  if (recent.length < RATING_DECLINE_MIN_REVIEWS) {
+    return heldRatingDecline(app, recent.length, baseline.length);
+  }
+  const anchored = anchoredBaseline(app, now);
+  const judged: Judged | null =
+    anchored !== null && declined(anchored.baseline, recent)
+      ? { recent, ...anchored }
+      : null;
+  if (judged === null && baseline.length < RATING_DECLINE_MIN_REVIEWS) {
+    return heldRatingDecline(app, recent.length, baseline.length);
+  }
+  const sliding = { average: average(baseline), reviews: baseline.length };
+  if (judged === null && !declined(sliding, recent)) return null;
+  const detection = declineDetection(
+    app,
+    reviewScoreMax,
+    judged ?? { recent, baseline: sliding, since: utcDayOf(now) },
+    now,
+  );
+  return themed.has(app.id) ? { ...detection, withheld: true } : detection;
 }
 
 export function detectReviewsInvestigateRatingDecline(

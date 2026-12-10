@@ -369,6 +369,7 @@ export interface ReviewsInvestigateRatingDeclineEvidence {
   sampleReviewIds: string[];
   release?: RatingDeclineRelease;
   markets?: FallenMarketRating[];
+  since?: string;
 }
 
 export interface ReviewsReplyNegativeEvidence {
@@ -403,6 +404,7 @@ export interface ConversionInvestigateDropEvidence {
   getsAfter: number;
   conversionBefore: number | null;
   conversionAfter: number | null;
+  since?: string;
 }
 
 export interface ListingCppUnderperformsEvidence {

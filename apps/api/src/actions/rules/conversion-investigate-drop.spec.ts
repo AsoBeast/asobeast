@@ -2,6 +2,7 @@ import { ACTION_ADVISORY_MAX_IMPACT } from '@asobeast/shared';
 import type { ActionFunnelDay } from '../action-funnel';
 import { actionFingerprint } from '../action-fingerprint';
 import { scoreImpact } from '../action-impact';
+import { ANCHOR_MAX_DAYS } from '../action-anchors';
 import { actionContext, contextApp } from './rule-context.fixture';
 import {
   CONVERSION_BASELINE_DAYS,
@@ -31,10 +32,28 @@ const series = (
     };
   });
 
+const NOW = new Date('2026-10-14T03:00:00.000Z');
+
+const SUBJECT = {
+  rule: 'conversion.investigate_drop' as const,
+  appId: 'app_1',
+  store: 'APP_STORE' as const,
+  country: 'us',
+  keywordId: null,
+  discriminator: null,
+};
+
+const daysBeforeNow = (days: number): string =>
+  new Date(NOW.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+
+const anchoredOn = (since: string, evidence: Record<string, unknown>) =>
+  new Map([[actionFingerprint(SUBJECT), { since, evidence }]]);
+
 const detectAll = (
   days: ActionFunnelDay[],
   extra: ActionFunnelDay[] = [],
   reporting = true,
+  anchors: ReturnType<typeof anchoredOn> = new Map(),
 ) =>
   detectConversionInvestigateDrop(
     actionContext([
@@ -45,8 +64,10 @@ const detectAll = (
           days: [...days, ...extra],
           pages: [],
         },
+        anchors,
       }),
     ]),
+    NOW,
   );
 
 const detect = (days: ActionFunnelDay[], extra: ActionFunnelDay[] = []) =>
@@ -159,5 +180,76 @@ describe('conversion.investigate_drop', () => {
     const [held] = withheld([], false);
 
     expect(actionFingerprint(held)).toBe(actionFingerprint(open));
+  });
+
+  describe('a fall that lasts', () => {
+    const STORED = {
+      rule: 'conversion.investigate_drop',
+      pageViewsBefore: 1000,
+      getsBefore: 100,
+      conversionBefore: 0.05,
+    };
+    const low = (overrides: Partial<ActionFunnelDay> = {}, count = 30) =>
+      series(
+        { pageViews: 1000, gets: 60 },
+        { pageViews: 1000, gets: 60, ...overrides },
+        count,
+      );
+    const anchoredFor = (
+      days: ActionFunnelDay[],
+      since = daysBeforeNow(18),
+      reporting = true,
+    ) => detectAll(days, [], reporting, anchoredOn(since, STORED));
+
+    it('keeps firing once the baseline is made of low days', () => {
+      const [action] = anchoredFor(low());
+
+      expect(action.withheld).toBeUndefined();
+      expect(action.evidence).toMatchObject({
+        getsBefore: 100,
+        pageViewsBefore: 1000,
+        conversionBefore: 0.05,
+        getsAfter: 60,
+        since: daysBeforeNow(18),
+      });
+    });
+
+    it('stops once taps are back', () => {
+      expect(anchoredFor(low({ gets: 85 }))).toEqual([]);
+    });
+
+    it('still holds while page views moved against the stored level', () => {
+      const [action] = anchoredFor(low({ pageViews: 1200 }));
+
+      expect(action.withheld).toBe(true);
+    });
+
+    it('still holds without a connection', () => {
+      const [action] = anchoredFor(low(), daysBeforeNow(18), false);
+
+      expect(action.withheld).toBe(true);
+    });
+
+    it('lets the anchor go after six weeks', () => {
+      expect(anchoredFor(low(), daysBeforeNow(ANCHOR_MAX_DAYS + 1))).toEqual(
+        [],
+      );
+      expect(anchoredFor(low(), daysBeforeNow(ANCHOR_MAX_DAYS))).toHaveLength(
+        1,
+      );
+    });
+
+    it('fires from seven recent days when the older days are missing', () => {
+      const [action] = anchoredFor(low({}, CONVERSION_WINDOW_DAYS));
+
+      expect(action.withheld).toBeUndefined();
+      expect(action.evidence).toMatchObject({ getsBefore: 100, getsAfter: 60 });
+    });
+
+    it('stamps the first day on a new fall', () => {
+      const [action] = detect(series({}, { gets: 6 }));
+
+      expect(action.evidence).toMatchObject({ since: daysBeforeNow(0) });
+    });
   });
 });

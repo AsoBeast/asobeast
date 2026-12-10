@@ -9,6 +9,7 @@ import {
 import { detectReviewsInvestigateTheme } from './reviews-investigate-theme';
 import { actionContext, contextApp } from './rule-context.fixture';
 import { actionFingerprint } from '../action-fingerprint';
+import { ANCHOR_MAX_DAYS } from '../action-anchors';
 
 const NOW = new Date('2026-07-30T03:00:00.000Z');
 const DAY_MS = 86_400_000;
@@ -80,6 +81,7 @@ describe('reviews.investigate_rating_decline', () => {
         latestVersion: '4.2.0',
         negativeShare: 0.25,
         sampleReviewIds: ['rev_7', 'rev_8'],
+        since: '2026-07-30',
       },
     });
     expect(scoreImpact(detection.rule, detection.terms)).toEqual({
@@ -360,6 +362,88 @@ describe('reviews.investigate_rating_decline', () => {
         }),
       ]);
       expect(actionFingerprint(attributed)).toBe(actionFingerprint(plain));
+    });
+  });
+
+  describe('a decline that lasts', () => {
+    const SUBJECT = {
+      rule: 'reviews.investigate_rating_decline' as const,
+      appId: 'app_1',
+      store: 'APP_STORE' as const,
+      country: 'us',
+      keywordId: null,
+      discriminator: null,
+    };
+    const STORED = {
+      rule: 'reviews.investigate_rating_decline',
+      baselineAverage: 4.3,
+      baselineReviews: 12,
+      drop: 1.4,
+    };
+    const daily = (score: (daysAgo: number) => number, days = 35) =>
+      Array.from({ length: days }, (_, index) =>
+        review(score(index + 0.5), index + 0.5),
+      );
+    const low = (daysAgo: number) => (Math.floor(daysAgo) % 10 === 0 ? 2 : 3);
+    const since = (days: number) =>
+      new Date(NOW.getTime() - days * DAY_MS).toISOString().slice(0, 10);
+    const anchoredFor = (
+      appReviews: ActionReview[],
+      sinceDay = since(20),
+      evidence: Record<string, unknown> = STORED,
+    ) =>
+      detect([
+        contextApp({
+          reviews: appReviews,
+          latestVersion: '4.2.0',
+          anchors: new Map([
+            [actionFingerprint(SUBJECT), { since: sinceDay, evidence }],
+          ]),
+        }),
+      ]);
+
+    it('keeps firing once the baseline holds the low reviews', () => {
+      const [detection] = anchoredFor(daily(low));
+
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).toMatchObject({
+        baselineAverage: 4.3,
+        baselineReviews: 12,
+        recentReviews: 14,
+        since: since(20),
+      });
+    });
+
+    it('stops once the average is back within half a star', () => {
+      expect(anchoredFor(daily(() => 4))).toEqual([]);
+    });
+
+    it('holds with fewer than five recent reviews', () => {
+      const thin = daily(low).filter((item, index) => index >= 14 || index < 4);
+      const [detection] = anchoredFor(thin);
+
+      expect(detection.withheld).toBe(true);
+    });
+
+    it('lets the anchor go after six weeks', () => {
+      expect(anchoredFor(daily(low), since(ANCHOR_MAX_DAYS + 1))).toEqual([]);
+      expect(anchoredFor(daily(low), since(ANCHOR_MAX_DAYS))).toHaveLength(1);
+    });
+
+    it("reads nothing from a held row's placeholder", () => {
+      expect(
+        anchoredFor(daily(low), since(20), {
+          ...STORED,
+          baselineAverage: 0,
+          drop: 0,
+        }),
+      ).toEqual([]);
+    });
+
+    it('stamps the first day on a new decline', () => {
+      const [detection] = detect([app()]);
+
+      expect(detection.evidence).toMatchObject({ since: since(0) });
     });
   });
 });
