@@ -55,16 +55,18 @@ describe('adviceFrom', () => {
   it('keeps the forms a placement names', () => {
     const named = { ...placement, forms: { editors: 'editor' } };
 
-    expect(adviceFrom([named], [named]).placements).toEqual([
-      {
-        field: 'subtitle',
-        words: 'photo',
-        needs: 6,
-        free: 10,
-        room: true,
-        forms: { editors: 'editor' },
-      },
-    ]);
+    expect(adviceFrom([named], [named])).toEqual({
+      placements: [
+        {
+          field: 'subtitle',
+          words: 'photo',
+          needs: 6,
+          free: 10,
+          room: true,
+          forms: { editors: 'editor' },
+        },
+      ],
+    });
   });
 
   it('leaves forms out when a placement names none', () => {

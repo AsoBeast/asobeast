@@ -1,3 +1,4 @@
+import { countChars } from '@asobeast/shared';
 import { Store } from '@prisma/client';
 import { detectActions, PreviewedAction } from '../action-preview';
 import {
@@ -549,7 +550,7 @@ describe('listing advice the next run keeps', () => {
   it('C5: two markets reading one localization spend its keyword field once', () => {
     const { listing } = applyAll(C5, detectActions(contextOf(C5, NOW), NOW));
 
-    expect((listing.keywordField ?? '').length).toBeLessThanOrEqual(100);
+    expect(countChars(listing.keywordField ?? '')).toBeLessThanOrEqual(100);
     expect(allAtOnceHolds(C5, NOW)).toEqual([]);
     expect(adviceSettles(C5, NOW)).toEqual([]);
   });
