@@ -2024,6 +2024,31 @@ describe('ActionsGenerator', () => {
       expect(prisma.withTransaction).toHaveBeenCalledTimes(2);
     });
 
+    it('saves the other apps when waking one app fails', async () => {
+      onePerApp();
+      const prisma = buildPrisma();
+      prisma.snoozedRows.push({
+        id: 'act_woken',
+        workspaceId: 'ws_default',
+        appId: 'app_2',
+        priority: 'high',
+        impact: 70,
+        snoozedUntil: new Date(NOW.getTime() - DAY_MS),
+      });
+      prisma.actionItem.updateMany.mockImplementationOnce(() =>
+        Promise.reject(new Error('lock timeout')),
+      );
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const result = await generatorFor(
+        twoAppContext(),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.opened).toBe(2);
+      expect(result.touched).toBe(0);
+    });
+
     it('logs the app that could not be saved by its id', async () => {
       onePerApp();
       const error = jest

@@ -59,6 +59,12 @@ export interface OpenedAction {
   reopened: boolean;
 }
 
+interface AppliedSteps {
+  applied: PlannedStep[];
+  failures: unknown[];
+  apps: number;
+}
+
 export interface ActionGenerationResult {
   opened: number;
   refreshed: number;
@@ -168,7 +174,7 @@ export class ActionsGenerator {
           ]
         : [],
     );
-    const applied = await this.applySteps(steps);
+    const { applied } = await this.applyEachApp(steps);
     return applied.length;
   }
 
@@ -332,7 +338,12 @@ export class ActionsGenerator {
   }
 
   private async applySteps(steps: PlannedStep[]): Promise<PlannedStep[]> {
-    if (steps.length === 0) return [];
+    const { applied, failures, apps } = await this.applyEachApp(steps);
+    if (apps > 0 && failures.length === apps) throw failures[0];
+    return applied;
+  }
+
+  private async applyEachApp(steps: PlannedStep[]): Promise<AppliedSteps> {
     const groups = stepsByApp(steps);
     const applied: PlannedStep[] = [];
     const failures: unknown[] = [];
@@ -344,8 +355,7 @@ export class ActionsGenerator {
         this.logger.error(`actions run could not save app ${appId}`, error);
       }
     }
-    if (failures.length === groups.size) throw failures[0];
-    return applied;
+    return { applied, failures, apps: groups.size };
   }
 
   private applyAppSteps(steps: PlannedStep[]): Promise<PlannedStep[]> {
