@@ -12,6 +12,7 @@ import {
   emptyActionRun,
   mergeActionRuns,
 } from '../actions/actions.generator';
+import { messageOf } from '../actions/action-context';
 import { ActionsNotifier } from '../actions/actions.notifier';
 import { AlertFlushService } from '../alerts/alert-flush.service';
 import { AuditService } from '../audit/audit.service';
@@ -244,17 +245,33 @@ export class PipelineWorker
     const workspaceId = this.workspace.require('an action run');
     const budget = await this.budget.estimate();
     const result = await this.actions.generateForWorkspace(budget);
-    const client = await this.pipelineQueue.getBackend().client;
-    await client.set(
-      actionsSuppressedKey(workspaceId),
-      String(result.suppressedByCap),
-    );
-    await client.set(
-      actionsGeneratedKey(workspaceId),
-      new Date().toISOString(),
-    );
-    await this.actionsNotifier.notify(result.openedActions);
+    try {
+      await this.actionsNotifier.notify(result.openedActions);
+    } finally {
+      await this.recordActionRun(workspaceId, result);
+    }
     return result;
+  }
+
+  private async recordActionRun(
+    workspaceId: string,
+    result: ActionGenerationResult,
+  ): Promise<void> {
+    try {
+      const client = await this.pipelineQueue.getBackend().client;
+      await client.set(
+        actionsSuppressedKey(workspaceId),
+        String(result.suppressedByCap),
+      );
+      await client.set(
+        actionsGeneratedKey(workspaceId),
+        new Date().toISOString(),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `could not record the action run of ${workspaceId}: ${messageOf(error)}`,
+      );
+    }
   }
 
   private async createDefaultAlerts(
