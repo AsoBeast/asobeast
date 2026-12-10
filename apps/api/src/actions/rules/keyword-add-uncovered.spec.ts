@@ -1305,6 +1305,30 @@ describe('markets that read one localization', () => {
     ]);
   });
 
+  it('leaves the shared words to a listed market when the other is unlisted', () => {
+    const detections = detectKeywordAddUncovered(
+      context([
+        app({
+          unlistedMarkets: new Set(['at']),
+          trackedKeywords: tracked([
+            ['kw_a', 'de'],
+            ['kw_b', 'at'],
+          ]),
+          marketMetadata: [
+            market('at', 'kw_b', 'geld,sparen'),
+            market('de', 'kw_a', 'geld,sparen'),
+          ],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(byCountry(detections)).toEqual([
+      ['at', true, []],
+      ['de', false, []],
+    ]);
+  });
+
   it('shares the plan of a market that shows the home listing', () => {
     const detections = detectKeywordAddUncovered(
       context([

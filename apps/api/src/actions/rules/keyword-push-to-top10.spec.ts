@@ -780,6 +780,36 @@ describe('keyword.push_to_top10 in other markets', () => {
       detections.filter((d) => d.withheld).map((d) => [d.keywordId, d.country]),
     ).toEqual([['kw_5', 'de']]);
   });
+
+  it('gives no slot to a market the store no longer lists', () => {
+    const german = ['kw_0', 'kw_1', 'kw_2'];
+    const home = ['kw_3', 'kw_4', 'kw_5'];
+    const ids = [...german, ...home];
+    const detections = detect([
+      app({
+        unlistedMarkets: new Set(['de']),
+        trackedKeywords: ids.map((keywordId, index) =>
+          keyword({
+            keywordId,
+            country: german.includes(keywordId) ? 'de' : 'us',
+            volume: 90 - index * 5,
+          }),
+        ),
+        coverage: home.map((id) => coverage(id, ['keywordField'])),
+        marketMetadata: [
+          market(
+            'de',
+            german.map((id) => coverage(id, ['keywordField'])),
+          ),
+        ],
+        rankingDaysByKeyword: new Map(ids.map((id) => [id, lastWeek(IN_BAND)])),
+      }),
+    ]);
+
+    expect(
+      detections.filter((d) => !d.withheld).map((d) => d.keywordId),
+    ).toEqual(home);
+  });
 });
 
 describe('accent siblings', () => {

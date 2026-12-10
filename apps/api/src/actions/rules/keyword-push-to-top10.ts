@@ -25,6 +25,7 @@ import type { ActionDetector, DetectedAction } from '../action-rule';
 import { MarketPlan } from '../placement-plan';
 import { heldFirstWithin } from './held-first-within';
 import { accentSiblings, yieldsToRepresentative } from './accent-siblings';
+import { heldWhileLost } from '../listing-loss';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import { plannedUncovered, planKey } from './keyword-add-uncovered';
 import { detectKeywordDefend } from './keyword-defend';
@@ -209,7 +210,7 @@ function detectForApp(
       app.trackedKeywords
         .map((keyword) => candidate(app, market, keyword, now))
         .filter((detection): detection is DetectedAction => detection !== null)
-        .map((detection) => withHold(detection, holds)),
+        .map((detection) => heldWhileLost(app, withHold(detection, holds))),
     ),
   );
   const blocked = (detection: DetectedAction): boolean =>

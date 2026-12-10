@@ -32,6 +32,7 @@ import {
   SiblingFacts,
   skippedForSibling,
 } from './accent-siblings';
+import { heldWhileLost } from '../listing-loss';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import {
   adviceFrom,
@@ -288,7 +289,7 @@ const plannedApps = (
     const plan = planDetections(
       appListings(app)
         .flatMap((market) => detectInMarket(app, market, siblings, now))
-        .map((detection) => withHold(detection, holds)),
+        .map((detection) => heldWhileLost(app, withHold(detection, holds))),
       (group) => groupStartOf(app, group),
       app.declinedKeywordFingerprints,
       planGrouping(app),
