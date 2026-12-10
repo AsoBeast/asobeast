@@ -69,6 +69,9 @@ const sideOf = (period: Period, days: number): Side => ({
   conversion: funnelConversion(period.gets, period.uniqueImpressions),
 });
 
+const pageViewConversion = (side: Side): number | null =>
+  funnelConversion(side.gets, side.pageViews);
+
 function evidenceOf(
   app: ActionContextApp,
   before: Side,
@@ -86,21 +89,28 @@ function evidenceOf(
     getsAfter: round1(after.gets),
     conversionBefore: before.conversion,
     conversionAfter: after.conversion,
+    pageViewConversionBefore: pageViewConversion(before),
+    pageViewConversionAfter: pageViewConversion(after),
   };
 }
 
 type Judgement = DetectedAction['terms'] | 'hold' | null;
 
 function judge(before: Side, after: Side): Judgement {
-  if (
-    Math.abs(relativeChange(after.pageViews, before.pageViews)) >
-    CONVERSION_PAGE_VIEW_TOLERANCE
-  ) {
+  const traffic = relativeChange(after.pageViews, before.pageViews);
+  if (traffic < -CONVERSION_PAGE_VIEW_TOLERANCE || after.pageViews === 0) {
     return 'hold';
   }
-  const drop = -relativeChange(after.gets, before.gets);
-  const lost = (before.gets - after.gets) * CONVERSION_WINDOW_DAYS;
+  const rateBefore = before.gets / before.pageViews;
+  const rateAfter = after.gets / after.pageViews;
+  const drop = round(1 - rateAfter / rateBefore);
+  const lost = round(
+    after.pageViews * CONVERSION_WINDOW_DAYS * (rateBefore - rateAfter),
+  );
   if (drop < CONVERSION_MIN_DROP || lost < CONVERSION_MIN_GETS) return null;
+  if (traffic > CONVERSION_PAGE_VIEW_TOLERANCE && after.gets >= before.gets) {
+    return null;
+  }
   return {
     reach: clampUnit(drop),
     severity: clampUnit(drop / CONVERSION_SEVERE_DROP),

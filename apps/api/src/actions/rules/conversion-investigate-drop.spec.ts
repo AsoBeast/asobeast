@@ -89,8 +89,70 @@ describe('conversion.investigate_drop', () => {
   it('holds an open action while page views move, so a traffic shift never confirms a fix', () => {
     expect(detect(series({}, { gets: 5, pageViews: 85 }))).toHaveLength(0);
     expect(withheld(series({}, { gets: 5, pageViews: 85 }))).toHaveLength(1);
-    expect(withheld(series({}, { gets: 10, pageViews: 120 }))).toHaveLength(1);
+    expect(withheld(series({}, { gets: 10, pageViews: 80 }))).toHaveLength(1);
     expect(detect(series({}, { gets: 5, pageViews: 90 }))).toHaveLength(1);
+  });
+
+  it('reports a fall in the rate while traffic rises', () => {
+    const [action] = detectAll(
+      series({ pageViews: 1000, gets: 100 }, { pageViews: 1500, gets: 90 }),
+    );
+
+    expect(action.withheld).toBeUndefined();
+    expect(action.evidence).toMatchObject({
+      pageViewConversionBefore: 0.1,
+      pageViewConversionAfter: 0.06,
+    });
+  });
+
+  it('stays silent when traffic rose and the rate held', () => {
+    expect(
+      detectAll(
+        series({ pageViews: 1000, gets: 100 }, { pageViews: 1500, gets: 150 }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('stays silent when traffic doubled and taps rose', () => {
+    expect(
+      detectAll(
+        series({ pageViews: 1000, gets: 100 }, { pageViews: 2000, gets: 130 }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('holds while product page views fell', () => {
+    expect(
+      withheld(
+        series({ pageViews: 1000, gets: 100 }, { pageViews: 800, gets: 50 }),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('holds when the recent days had no product page view', () => {
+    expect(
+      withheld(series({}, { pageViews: 0, gets: 0, uniqueImpressions: 0 })),
+    ).toHaveLength(1);
+  });
+
+  it('fires at a rate drop of exactly a fifth', () => {
+    const at = (gets: number) =>
+      detect(series({ pageViews: 1000, gets: 100 }, { pageViews: 1000, gets }));
+
+    expect(at(80)).toHaveLength(1);
+    expect(at(81)).toHaveLength(0);
+  });
+
+  it('fires at exactly twenty lost taps', () => {
+    const lostAt = (lastDayGets: number) =>
+      detect(
+        series({}, { gets: 7 }).map((day) =>
+          day.date === THROUGH ? { ...day, gets: lastDayGets } : day,
+        ),
+      );
+
+    expect(lostAt(8)).toHaveLength(1);
+    expect(lostAt(9)).toHaveLength(0);
   });
 
   it('holds an open action while the console stops reporting', () => {
@@ -227,7 +289,7 @@ describe('conversion.investigate_drop', () => {
     });
 
     it('still holds while page views moved against the stored level', () => {
-      const [action] = anchoredFor(low({ pageViews: 1200 }));
+      const [action] = anchoredFor(low({ pageViews: 800 }));
 
       expect(action.withheld).toBe(true);
     });

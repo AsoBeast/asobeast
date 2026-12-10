@@ -406,6 +406,8 @@ export interface ConversionInvestigateDropEvidence {
   getsAfter: number;
   conversionBefore: number | null;
   conversionAfter: number | null;
+  pageViewConversionBefore?: number | null;
+  pageViewConversionAfter?: number | null;
   since?: string;
 }
 
