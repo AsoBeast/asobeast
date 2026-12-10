@@ -39,6 +39,8 @@ const withheld = (pages: ActionPageDay[], reporting = true) =>
     .map((action) => action.discriminator);
 
 const DEFAULT = pageDay('default product page', 10_000, 400);
+const STRONG_DEFAULT = pageDay('default product page', 10_000, 2_000);
+const TENTH_DEFAULT = pageDay('default product page', 10_000, 1_000);
 
 describe('listing.cpp_underperforms', () => {
   it('judges pages by Get taps over product page views, since Apple counts no impression against a page', () => {
@@ -59,7 +61,7 @@ describe('listing.cpp_underperforms', () => {
 
   it('one fingerprint for pages whose titles differ in case or spacing', () => {
     const actions = detect([
-      DEFAULT,
+      STRONG_DEFAULT,
       pageDay('Summer Sale', 150, 2),
       pageDay('summer  sale', 60, 1),
     ]);
@@ -76,7 +78,7 @@ describe('listing.cpp_underperforms', () => {
 
   it('names a page by the same spelling inside and outside the window when views tie', () => {
     const inside = detect([
-      DEFAULT,
+      STRONG_DEFAULT,
       pageDay('summer sale', 100, 1),
       pageDay('Summer Sale', 100, 1),
     ]);
@@ -95,7 +97,7 @@ describe('listing.cpp_underperforms', () => {
 
   it('the default page is read through the same folding', () => {
     const actions = detectAll([
-      pageDay('Default  Product Page', 10_000, 400),
+      pageDay('Default  Product Page', 10_000, 2_000),
       pageDay('Summer Sale', 150, 2),
     ]);
     expect(actions.map((action) => action.discriminator)).toEqual([
@@ -105,15 +107,18 @@ describe('listing.cpp_underperforms', () => {
 
   it('opens for a page under four fifths of the default, never at the boundary', () => {
     expect(detect([DEFAULT, pageDay('Summer sale', 1000, 32)])).toHaveLength(0);
-    expect(detect([DEFAULT, pageDay('Summer sale', 1000, 31)])).toHaveLength(1);
+    expect(detect([DEFAULT, pageDay('Summer sale', 1000, 20)])).toHaveLength(1);
   });
 
   it('needs a hundred product page views on the page', () => {
     expect(
-      detect([DEFAULT, pageDay('Summer sale', CPP_MIN_PAGE_VIEWS - 1, 0)]),
+      detect([
+        STRONG_DEFAULT,
+        pageDay('Summer sale', CPP_MIN_PAGE_VIEWS - 1, 0),
+      ]),
     ).toHaveLength(0);
     expect(
-      detect([DEFAULT, pageDay('Summer sale', CPP_MIN_PAGE_VIEWS, 0)]),
+      detect([STRONG_DEFAULT, pageDay('Summer sale', CPP_MIN_PAGE_VIEWS, 0)]),
     ).toHaveLength(1);
   });
 
@@ -162,6 +167,49 @@ describe('listing.cpp_underperforms', () => {
     ).toEqual(['Summer sale']);
   });
 
+  it('holds a page whose shortfall is within chance', () => {
+    const [held] = detectAll([TENTH_DEFAULT, pageDay('Summer sale', 100, 7)]);
+    const [live] = detectAll([TENTH_DEFAULT, pageDay('Summer sale', 1000, 50)]);
+
+    expect(held.withheld).toBe(true);
+    expect(held.discriminator).toBe('Summer sale');
+    expect(actionFingerprint(held)).toBe(actionFingerprint(live));
+  });
+
+  it('opens for a page clearly under four fifths', () => {
+    const [action] = detectAll([
+      TENTH_DEFAULT,
+      pageDay('Summer sale', 1000, 50),
+    ]);
+
+    expect(action.withheld).toBeUndefined();
+    expect(action.evidence).toMatchObject({
+      ratio: 0.5,
+      pageConversionUpper: 0.0653,
+    });
+  });
+
+  it('still resolves a page back at four fifths', () => {
+    expect(
+      detectAll([TENTH_DEFAULT, pageDay('Summer sale', 1000, 80)]),
+    ).toEqual([]);
+  });
+
+  it('lets go of a busy page whose shortfall is within chance', () => {
+    expect(detectAll([TENTH_DEFAULT, pageDay('Summer sale', 600, 45)])).toEqual(
+      [],
+    );
+  });
+
+  it('lets go of a page within chance from five hundred views', () => {
+    expect(detectAll([TENTH_DEFAULT, pageDay('Summer sale', 500, 35)])).toEqual(
+      [],
+    );
+    expect(withheld([TENTH_DEFAULT, pageDay('Summer sale', 499, 35)])).toEqual([
+      'Summer sale',
+    ]);
+  });
+
   it('resolves a page that now converts like the default', () => {
     expect(detectAll([DEFAULT, pageDay('Summer sale', 1000, 40)])).toEqual([]);
   });
@@ -200,6 +248,7 @@ describe('listing.cpp_underperforms', () => {
       pageConversion: 0.02,
       defaultConversion: 0.04,
       ratio: 0.5,
+      pageConversionUpper: 0.0307,
     });
     expect(action.terms).toEqual({
       reach: 0.0909,

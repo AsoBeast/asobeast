@@ -36,6 +36,21 @@ const review = (
 const reviews = (scores: number[], daysAgo: number): ActionReview[] =>
   scores.map((score, index) => review(score, daysAgo + index * 0.1));
 
+const spread = (
+  scores: number[],
+  fromDaysAgo: number,
+  toDaysAgo: number,
+): ActionReview[] =>
+  scores.map((score, index) =>
+    review(
+      score,
+      scores.length === 1
+        ? fromDaysAgo
+        : fromDaysAgo -
+            ((fromDaysAgo - toDaysAgo) * index) / (scores.length - 1),
+    ),
+  );
+
 const BASELINE = [5, 5, 5, 4, 4, 4];
 const RECENT = [5, 4, 4, 4, 4, 4, 2, 1];
 
@@ -45,7 +60,7 @@ const app = (
   overrides: Partial<ActionContextApp> = {},
 ): ActionContextApp =>
   contextApp({
-    reviews: [...reviews(recent, 1), ...reviews(baseline, 20)],
+    reviews: [...reviews(recent, 1), ...spread(baseline, 34, 15)],
     latestVersion: '4.2.0',
     ...overrides,
   });
@@ -140,6 +155,52 @@ describe('reviews.investigate_rating_decline', () => {
     });
   });
 
+  it('holds a decline whose baseline reviews cover three days', () => {
+    const imported = contextApp({
+      reviews: [
+        ...spread(
+          Array.from({ length: 319 }, (_, index) => (index % 9 < 8 ? 3 : 2)),
+          13.9,
+          0.1,
+        ),
+        ...spread(
+          Array.from({ length: 131 }, (_, index) => (index % 4 === 0 ? 5 : 4)),
+          16,
+          14.1,
+        ),
+      ],
+      latestVersion: '4.2.0',
+    });
+    const [held] = detect([imported]);
+    const [live] = detect([app()]);
+
+    expect(held.withheld).toBe(true);
+    expect(held.evidence).toMatchObject({ baselineReviews: 131 });
+    expect(actionFingerprint(held)).toBe(actionFingerprint(live));
+  });
+
+  it('judges a baseline that spans exactly seven days', () => {
+    const [detection] = detect([
+      contextApp({
+        reviews: [...reviews(RECENT, 1), ...spread(BASELINE, 21.5, 14.5)],
+        latestVersion: '4.2.0',
+      }),
+    ]);
+
+    expect(detection.withheld).toBeUndefined();
+  });
+
+  it('holds a baseline that spans six days', () => {
+    const [detection] = detect([
+      contextApp({
+        reviews: [...reviews(RECENT, 1), ...spread(BASELINE, 20.5, 14.5)],
+        latestVersion: '4.2.0',
+      }),
+    ]);
+
+    expect(detection.withheld).toBe(true);
+  });
+
   it('judges the decline with five reviews on each side', () => {
     const [live] = detect([app([3, 3, 3, 3, 3], [5, 5, 5, 5, 5])]);
     const [held] = detect([app([2, 2, 1, 1])]);
@@ -179,8 +240,8 @@ describe('reviews.investigate_rating_decline', () => {
         review(1, 1.1, crash),
         review(2, 1.2, crash),
         ...reviews([5, 4, 4, 4, 4], 2),
-        review(1, 20, { version: '4.1.0', text: 'too many adverts' }),
-        ...reviews([5, 5, 5, 5, 5], 20).map((item) => ({
+        review(1, 29, { version: '4.1.0', text: 'too many adverts' }),
+        ...spread([5, 5, 5, 5, 5], 28, 15).map((item) => ({
           ...item,
           version: '4.1.0',
         })),
@@ -239,6 +300,47 @@ describe('reviews.investigate_rating_decline', () => {
       ]);
       expect(detection.evidence).toMatchObject({
         release: { version: '4.2.0', releasedOn: '2026-07-20' },
+      });
+    });
+
+    const lowAfter = (version: string, days: number[]) =>
+      days.map((daysAgo) => review(1, daysAgo, { version }));
+
+    it('names no release when a few low reviews came before it', () => {
+      const [detection] = detect([
+        contextApp({
+          reviews: [
+            ...lowAfter('1.0', [13, 12, 11, 10]),
+            ...lowAfter('2.0', [5, 3, 1]),
+            ...spread(BASELINE, 34, 15),
+          ],
+          latestVersion: '2.0',
+          releases: [{ version: '2.0', releasedAt: daysBefore(6) }],
+        }),
+      ]);
+
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).not.toHaveProperty('release');
+    });
+
+    it('falls back to an older release when the newest cannot be judged', () => {
+      const [detection] = detect([
+        contextApp({
+          reviews: [
+            ...lowAfter('1.5', [12, 11, 10]),
+            ...lowAfter('2.0', [5, 4, 3, 2]),
+            ...spread(BASELINE, 34, 15),
+          ],
+          latestVersion: '2.0',
+          releases: [
+            { version: '2.0', releasedAt: daysBefore(6) },
+            { version: '1.5', releasedAt: daysBefore(13) },
+          ],
+        }),
+      ]);
+
+      expect(detection.evidence).toMatchObject({
+        release: { version: '1.5' },
       });
     });
 
@@ -341,7 +443,7 @@ describe('reviews.investigate_rating_decline', () => {
           reviews: [
             ...reviews([5, 5, 5, 5, 5], 8),
             ...reviews([2, 1, 2, 1, 2], 3),
-            ...reviews(BASELINE, 20),
+            ...spread(BASELINE, 34, 15),
           ],
           latestVersion: '3.0',
           releases: releasesSince(history, new Date(0)),
@@ -453,6 +555,23 @@ describe('reviews.investigate_rating_decline', () => {
           drop: 0,
         }),
       ).toHaveLength(1);
+    });
+
+    it('holds a stored level while the earlier reviews span under a week', () => {
+      const short = daily(low).filter((item, index) => index < 17);
+      const [detection] = anchoredFor(short);
+
+      expect(detection.withheld).toBe(true);
+    });
+
+    it('still judges from the stored level with few earlier reviews over a week', () => {
+      const sparse = daily(low).filter(
+        (item, index) => index < 14 || index === 15 || index === 24,
+      );
+      const [detection] = anchoredFor(sparse);
+
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).toMatchObject({ baselineAverage: 4.3 });
     });
 
     it('holds with fewer than five recent reviews', () => {

@@ -944,6 +944,37 @@ describe('ActionContextLoader', () => {
       ]);
     });
 
+    it('carries the theme and version of every stored theme action of each app', async () => {
+      const theme = (status: string, evidence: unknown) => ({
+        appId: 'app_1',
+        fingerprint: `fp_${status}`,
+        rule: 'reviews.investigate_theme',
+        status,
+        evidence,
+      });
+      const prisma = buildPrisma({
+        heldActions: [
+          theme('DONE', { theme: 'crashes', version: '4.2.0' }),
+          theme('DISMISSED', { theme: 'login broken', version: '4.1.0' }),
+          theme('RESOLVED', { theme: 'slow sync' }),
+        ],
+      });
+
+      const context = await marketLoader(
+        (_appId, country) => Promise.resolve(titleAudit(country)),
+        prisma,
+      ).load(budget, NOW);
+
+      expect(prisma.actionItem.findMany).toHaveBeenCalledWith({
+        where: { appId: { in: ['app_1'] }, rule: 'reviews.investigate_theme' },
+        select: { appId: true, evidence: true },
+      });
+      expect([...context.apps[0].storedThemes].sort()).toEqual([
+        'crashes~4.2.0',
+        'login broken~4.1.0',
+      ]);
+    });
+
     it('carries the fingerprints of the dismissed keyword actions of each app', async () => {
       const prisma = buildPrisma({
         heldActions: [

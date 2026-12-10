@@ -269,8 +269,11 @@ export interface ReviewsInvestigateThemeEvidence {
   previousMentions: number;
   negativeReviews: number;
   totalReviews: number;
+  previousTotalReviews?: number;
   ratingAvgDelta: number | null;
   sampleReviewIds: string[];
+  share?: number;
+  previousShare?: number;
 }
 
 export interface MarketImproveCountryEvidence {
@@ -405,6 +408,10 @@ export interface ConversionInvestigateDropEvidence {
   getsAfter: number;
   conversionBefore: number | null;
   conversionAfter: number | null;
+  pageViewConversionBefore?: number | null;
+  pageViewConversionAfter?: number | null;
+  baselinePageViews?: number;
+  baselineGets?: number;
   since?: string;
 }
 
@@ -418,6 +425,7 @@ export interface ListingCppUnderperformsEvidence {
   pageConversion: number;
   defaultConversion: number;
   ratio: number;
+  pageConversionUpper?: number;
 }
 
 export type ActionEvidence =

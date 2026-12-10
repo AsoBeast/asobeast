@@ -10,6 +10,7 @@ import type { ActionContext, ActionContextApp } from '../action-context';
 import { normalizeDiscriminator } from '../action-fingerprint';
 import { clampUnit } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
+import { wilsonUpperBound } from './wilson-bound';
 
 export const CPP_WINDOW_DAYS = 14;
 export const CPP_MIN_PAGE_VIEWS = 100;
@@ -83,8 +84,9 @@ function detection(
   app: ActionContextApp,
   page: PageTotals,
   shares: { defaultConversion: number; pageViews: number },
-  withheld: boolean,
+  pageConversionUpper: number | null,
 ): DetectedAction {
+  const withheld = pageConversionUpper === null;
   const pageConversion = conversionOf(page) ?? 0;
   const ratio =
     shares.defaultConversion > 0
@@ -100,6 +102,7 @@ function detection(
     pageConversion,
     defaultConversion: shares.defaultConversion,
     ratio: round(ratio),
+    ...(withheld ? {} : { pageConversionUpper: round(pageConversionUpper) }),
   };
   return {
     rule: 'listing.cpp_underperforms',
@@ -156,11 +159,16 @@ function detectForApp(app: ActionContextApp): DetectedAction[] {
       !defaultConversion ||
       page.pageViews < CPP_MIN_PAGE_VIEWS
     ) {
-      return [detection(app, page, shares, true)];
+      return [detection(app, page, shares, null)];
     }
     const pageConversion = conversionOf(page) ?? 0;
     if (pageConversion / defaultConversion >= CPP_MAX_RATIO) return [];
-    return [detection(app, page, shares, false)];
+    const upper = wilsonUpperBound(page.gets, page.pageViews);
+    if (upper < defaultConversion * CPP_MAX_RATIO)
+      return [detection(app, page, shares, upper)];
+    return page.pageViews < CPP_CONFIDENCE_PAGE_VIEWS
+      ? [detection(app, page, shares, null)]
+      : [];
   });
 }
 

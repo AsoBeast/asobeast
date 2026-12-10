@@ -137,6 +137,7 @@ export interface ActionContextApp {
   marketMetadata: ActionMarketMetadata[];
   heldLintFingerprints: ReadonlySet<string>;
   heldCappedFingerprints: ReadonlySet<string>;
+  storedThemes: ReadonlySet<string>;
   declinedKeywordFingerprints: ReadonlySet<string>;
   movedKeywordFingerprints: ReadonlySet<string>;
   anchors: AnchorsByFingerprint;
@@ -501,6 +502,7 @@ export class ActionContextLoader {
             heldCapped: held.capped.get(app.id) ?? new Set(),
             declined: held.declined.get(app.id) ?? new Set(),
             moved: held.moved.get(app.id) ?? new Set(),
+            themes: held.themes.get(app.id) ?? new Set(),
             keywordFieldSaves: keywordFieldSaves.get(app.id) ?? [],
             anchors: anchors.get(app.id) ?? new Map(),
           },
@@ -591,6 +593,7 @@ export class ActionContextLoader {
       heldCapped: ReadonlySet<string>;
       declined: ReadonlySet<string>;
       moved: ReadonlySet<string>;
+      themes: ReadonlySet<string>;
       keywordFieldSaves: readonly KeywordFieldSave[];
       anchors: AnchorsByFingerprint;
     },
@@ -680,6 +683,7 @@ export class ActionContextLoader {
       marketMetadata: metadata.markets,
       heldLintFingerprints: rows.heldLint,
       heldCappedFingerprints: rows.heldCapped,
+      storedThemes: rows.themes,
       declinedKeywordFingerprints: rows.declined,
       movedKeywordFingerprints: rows.moved,
       anchors: rows.anchors,
