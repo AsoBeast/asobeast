@@ -10,11 +10,13 @@ import {
   comparableVisibility,
   VisibilityComparison,
 } from './comparable-visibility';
+import { daysBetween, dropOnset } from './drop-onset';
 import {
   meanVolatility,
   REGRESSION_INDEXED_FIELDS,
   REGRESSION_MIN_DROPPED_KEYWORDS,
   REGRESSION_MIN_VISIBILITY_DROP,
+  REGRESSION_ONSET_MAX_DAYS,
   REGRESSION_RECOVERY_TOLERANCE,
   REGRESSION_TOTAL_SEVERITY_DROP,
 } from './rank-investigate-drop';
@@ -33,13 +35,27 @@ export const UNEXPLAINED_TOTAL_SEVERITY_DROP = REGRESSION_TOTAL_SEVERITY_DROP;
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
-function lastOwnChange(app: ActionContextApp, country: string): string | null {
-  const dates = app.changeEvents
+function ownChangeDays(app: ActionContextApp, country: string): string[] {
+  return app.changeEvents
     .filter((event) => event.country === country)
     .filter((event) => REGRESSION_INDEXED_FIELDS.includes(event.field))
     .map((event) => event.capturedAt.toISOString().slice(0, 10))
     .sort();
-  return dates.at(-1) ?? null;
+}
+
+function explainingChange(
+  changeDays: readonly string[],
+  onset: string | null,
+  now: Date,
+): string | null {
+  const explaining = changeDays.filter(
+    (date) =>
+      date >= windowStart(now, UNEXPLAINED_WINDOW_DAYS) &&
+      (onset === null ||
+        (date <= onset &&
+          daysBetween(date, onset) <= REGRESSION_ONSET_MAX_DAYS)),
+  );
+  return explaining.at(-1) ?? null;
 }
 
 function droppedSince(
@@ -75,6 +91,8 @@ function droppedSince(
 interface VisibilityShift {
   comparison: VisibilityComparison | null;
   points: number;
+  baselineDates: string[];
+  laterDates: string[];
 }
 
 function visibilityShift(
@@ -90,13 +108,21 @@ function visibilityShift(
   ).sort((left, right) => left.date.localeCompare(right.date));
   const baseline = points.filter((point) => point.date <= baselineTo);
   if (baseline.length < UNEXPLAINED_MIN_BASELINE_POINTS) return null;
+  const baselineDates = baseline.map((point) => point.date);
   const comparison = comparableVisibility(
     app.keywordsByCountry.get(country) ?? [],
     app.rankingDaysByKeyword,
-    baseline.map((point) => point.date),
+    baselineDates,
     points.slice(-UNEXPLAINED_RECENT_DAYS).map((point) => point.date),
   );
-  return { comparison, points: points.length };
+  return {
+    comparison,
+    points: points.length,
+    baselineDates,
+    laterDates: points
+      .filter((point) => point.date > baselineTo)
+      .map((point) => point.date),
+  };
 }
 
 function heldUnexplained(
@@ -161,10 +187,17 @@ function detectInCountry(
     return null;
   }
 
-  const lastOwnChangeAt = lastOwnChange(app, country);
-  const explained =
-    lastOwnChangeAt !== null &&
-    lastOwnChangeAt >= windowStart(now, UNEXPLAINED_WINDOW_DAYS);
+  const changeDays = ownChangeDays(app, country);
+  const lastOwnChangeAt = changeDays.at(-1) ?? null;
+  const onset = dropOnset({
+    keywords: app.keywordsByCountry.get(country) ?? [],
+    rankingDays: app.rankingDaysByKeyword,
+    beforeDates: shift.baselineDates,
+    laterDates: shift.laterDates,
+    minDrop: UNEXPLAINED_MIN_VISIBILITY_DROP,
+    recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
+  });
+  const explained = explainingChange(changeDays, onset, now) !== null;
   const volatility = meanVolatility(app, country);
   const baseConfidence =
     clampUnit(shift.points / UNEXPLAINED_WINDOW_DAYS) *

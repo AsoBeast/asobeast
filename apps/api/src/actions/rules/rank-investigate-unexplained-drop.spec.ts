@@ -32,6 +32,7 @@ interface Market {
   days?: number;
   missing?: number[];
   recentOf?: Record<string, number | null>;
+  fallsAt?: number;
 }
 
 const positionsOf = ({
@@ -43,6 +44,7 @@ const positionsOf = ({
   days = 21,
   missing = [],
   recentOf = {},
+  fallsAt = 2,
 }: Market): Record<string, (number | null | undefined)[]> =>
   Object.fromEntries(
     Array.from({ length: count }, (_, index) => {
@@ -58,7 +60,7 @@ const positionsOf = ({
         Array.from({ length: days }, (_, position) => {
           const offset = days - 1 - position;
           if (missing.includes(offset)) return undefined;
-          return offset >= 3 ? base : latest;
+          return offset > fallsAt ? base : latest;
         }),
       ];
     }),
@@ -198,6 +200,54 @@ describe('rank.investigate_unexplained_drop', () => {
     expect(explained[0]).toMatchObject({ appId: 'app_1', country: 'us' });
   });
 
+  describe('when the drop began', () => {
+    it('reports a drop your later edit cannot explain', () => {
+      const [detection] = detect([
+        app([{ country: 'us', fallsAt: 6 }], {
+          changeEvents: [titleChange(2)],
+        }),
+      ]);
+
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).toMatchObject({ lastOwnChangeAt: day(2) });
+    });
+
+    it('withholds a drop that followed your change within a week', () => {
+      const [detection] = detect([
+        app([{ country: 'us' }], { changeEvents: [titleChange(5)] }),
+      ]);
+
+      expect(detection.withheld).toBe(true);
+    });
+
+    it('reports a drop that began more than a week after your change', () => {
+      const [detection] = detect([
+        app([{ country: 'us' }], { changeEvents: [titleChange(12)] }),
+      ]);
+
+      expect(detection.withheld).toBeUndefined();
+    });
+
+    it("keeps today's rule when the fall has no clear first day", () => {
+      const [detection] = detect([
+        app(
+          [
+            {
+              country: 'us',
+              base: 10,
+              recent: 10,
+              recentOf: { kw_us_1: 20, kw_us_2: 20, kw_us_3: 20 },
+            },
+          ],
+          { changeEvents: [titleChange(10)] },
+        ),
+      ]);
+
+      expect(detection.evidence).toMatchObject({ visibilityDelta: 3.7 });
+      expect(detection.withheld).toBe(true);
+    });
+  });
+
   it('keeps firing when your last change is older than the window', () => {
     const [detection] = detect([
       app([{ country: 'us' }], { changeEvents: [titleChange(20)] }),
@@ -209,12 +259,12 @@ describe('rank.investigate_unexplained_drop', () => {
 
   it('treats a change on the cutoff day as outside the window', () => {
     const [onCutoff] = detect([
-      app([{ country: 'us' }], {
+      app([{ country: 'us', fallsAt: 7 }], {
         changeEvents: [titleChange(UNEXPLAINED_WINDOW_DAYS)],
       }),
     ]);
     const [inside] = detect([
-      app([{ country: 'us' }], {
+      app([{ country: 'us', fallsAt: 7 }], {
         changeEvents: [titleChange(UNEXPLAINED_WINDOW_DAYS - 1)],
       }),
     ]);
@@ -351,26 +401,45 @@ describe('rank.investigate_unexplained_drop', () => {
   });
 
   describe('a change of a market listing', () => {
-    const markets = (changeEvents: ActionChangeEvent[]) =>
+    const markets = (changeEvents: ActionChangeEvent[], fallsAt = 2) =>
       detect([
         app(
           [
             { country: 'us', recent: 2 },
-            { country: 'de', count: 5 },
+            { country: 'de', count: 5, fallsAt },
           ],
           { changeEvents },
         ),
       ]);
 
     it('withholds a market drop that a change of that market explains', () => {
-      const detections = markets([titleChange(10, 'de')]);
+      const detections = markets([titleChange(6, 'de')]);
 
       expect(detections).toHaveLength(1);
       expect(detections[0]).toMatchObject({ country: 'de', withheld: true });
       expect(detections[0].evidence).toMatchObject({
         country: 'de',
-        lastOwnChangeAt: day(10),
+        lastOwnChangeAt: day(6),
       });
+    });
+
+    it('reports a market drop a later edit of that market cannot explain', () => {
+      const [detection] = markets([titleChange(2, 'de')], 6);
+
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).toMatchObject({ lastOwnChangeAt: day(2) });
+    });
+
+    it('withholds a market drop that followed its change within a week', () => {
+      const [detection] = markets([titleChange(5, 'de')]);
+
+      expect(detection.withheld).toBe(true);
+    });
+
+    it('reports a market drop that began more than a week after its change', () => {
+      const [detection] = markets([titleChange(12, 'de')]);
+
+      expect(detection.withheld).toBeUndefined();
     });
 
     it('keeps firing at home when only a market changed', () => {
@@ -388,17 +457,21 @@ describe('rank.investigate_unexplained_drop', () => {
     });
 
     it('reads a market change inside the window only', () => {
-      const [outside] = markets([titleChange(UNEXPLAINED_WINDOW_DAYS, 'de')]);
-      const [inside] = markets([
-        titleChange(UNEXPLAINED_WINDOW_DAYS - 1, 'de'),
-      ]);
+      const [outside] = markets(
+        [titleChange(UNEXPLAINED_WINDOW_DAYS, 'de')],
+        6,
+      );
+      const [inside] = markets(
+        [titleChange(UNEXPLAINED_WINDOW_DAYS - 1, 'de')],
+        6,
+      );
 
       expect(outside.withheld).toBeUndefined();
       expect(inside.withheld).toBe(true);
     });
 
     it('holds the market drop under the fingerprint of the live action', () => {
-      const [held] = markets([titleChange(10, 'de')]);
+      const [held] = markets([titleChange(6, 'de')]);
       const [live] = markets([]);
 
       expect(actionFingerprint(held)).toBe(actionFingerprint(live));
