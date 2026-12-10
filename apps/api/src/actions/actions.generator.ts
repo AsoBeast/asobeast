@@ -8,10 +8,13 @@ import { ActionEventInput, ActionEventRecorder } from './action-events';
 import { lockActions } from './action-locks';
 import { ExistingAction } from './action-lifecycle';
 import {
+  clearMissedWrite,
   ExistingRow,
   wakeWrite,
   lifecycleWrite,
+  MissedWrite,
   missedWrite,
+  PlannedWrite,
   ScoredDetection,
 } from './action-writes';
 import { firedLifecycle } from './action-damping';
@@ -89,6 +92,26 @@ const EMPTY_RESULT = (durationMs: number): ActionGenerationResult => ({
 });
 
 export const emptyActionRun = (): ActionGenerationResult => EMPTY_RESULT(0);
+
+const unjudged = (
+  context: ActionContext,
+  row: ExistingRow,
+  now: Date,
+  reported: ReadonlySet<string>,
+): boolean =>
+  waitsUnjudged(context, row, now, reported) ||
+  (row.status === 'DONE' && cannotConfirm(context, row, now));
+
+function judgedMiss(
+  workspaceId: string,
+  row: ExistingRow,
+  now: Date,
+  evaluated: ReadonlySet<ActionRule>,
+): PlannedWrite | MissedWrite | null {
+  const rule = row.rule;
+  if (!isActionRule(rule) || !evaluated.has(rule)) return null;
+  return missedWrite(workspaceId, row, now);
+}
 
 @Injectable()
 export class ActionsGenerator {
@@ -315,11 +338,9 @@ export class ActionsGenerator {
     const reported = reportedLintProblems(kept);
     for (const row of existing.values()) {
       if (detected.has(row.fingerprint) || !loaded.has(row.appId)) continue;
-      if (waitsUnjudged(context, row, now, reported)) continue;
-      if (row.status === 'DONE' && cannotConfirm(context, row, now)) continue;
-      const rule = row.rule;
-      if (!isActionRule(rule) || !evaluated.has(rule)) continue;
-      const planned = missedWrite(context.workspaceId, row, now);
+      const planned = unjudged(context, row, now, reported)
+        ? clearMissedWrite(row)
+        : judgedMiss(context.workspaceId, row, now, evaluated);
       if (!planned) continue;
       steps.push({
         ...planned,

@@ -1343,7 +1343,9 @@ describe('ActionsGenerator', () => {
       ).generateForWorkspace(budget, NOW);
 
       expect(result.resolved).toBe(0);
-      expect(prisma.updated).toEqual([]);
+      expect(prisma.updated.map(({ data }) => data)).toEqual([
+        { missedSince: null },
+      ]);
     });
 
     it('holds a lint detection of an unlisted market instead of opening it', async () => {
@@ -2121,7 +2123,9 @@ describe('ActionsGenerator', () => {
       ).generateForWorkspace(budget, NOW);
 
       expect(result.resolved).toBe(0);
-      expect(prisma.updated).toEqual([]);
+      expect(prisma.updated.map(({ data }) => data)).toEqual([
+        { missedSince: null },
+      ]);
     });
 
     it('confirms nothing for a done overtake action', async () => {
@@ -3050,12 +3054,69 @@ describe('ActionsGenerator', () => {
     ] as const)(
       'keeps %s action of a paused keyword',
       async (_name, rule, overrides) => {
-        const { prisma, result } = await run(judged(paused), rule, overrides);
+        const { prisma, result } = await run(judged(paused), rule, {
+          missedSince: null,
+          ...overrides,
+        });
 
         expect(result).toMatchObject({ resolved: 0, verified: 0 });
         expect(prisma.updated).toEqual([]);
       },
     );
+
+    const expectClearedMark = (
+      updated: Array<{ where: object; data: Record<string, unknown> }>,
+    ) => {
+      expect(updated.map(({ data }) => data)).toEqual([{ missedSince: null }]);
+      expect(updated[0].where).toMatchObject({ missedSince: MISSED_YESTERDAY });
+    };
+
+    it("forgets an earlier miss of a paused keyword's action", async () => {
+      const { prisma, result } = await run(judged(paused), 'keyword.defend');
+
+      expectClearedMark(prisma.updated);
+      expect(result).toMatchObject({ touched: 1, resolved: 0 });
+      expect(prisma.events).toEqual([]);
+    });
+
+    it('forgets an earlier miss of an action held by a search change', async () => {
+      const { prisma, result } = await run(
+        actionContext([contextApp({ trackedKeywords: [trackedKeyword()] })], {
+          workspaceId: 'ws_default',
+          searchRevisionChanges: new Map([
+            ['APP_STORE', [new Date(NOW.getTime() - DAY_MS)]],
+          ]),
+        }),
+        'keyword.defend',
+      );
+
+      expectClearedMark(prisma.updated);
+      expect(result.resolved).toBe(0);
+    });
+
+    it('writes nothing for an unjudged row with no mark', async () => {
+      const { prisma } = await run(judged(paused), 'keyword.defend', {
+        missedSince: null,
+      });
+
+      expect(prisma.updated).toEqual([]);
+    });
+
+    it('closes on two fresh days after the hold ends', async () => {
+      const resumed = judged({ trackedKeywords: [trackedKeyword()] });
+      const held = await run(judged(paused), 'keyword.defend');
+      const firstDay = await run(resumed, 'keyword.defend', {
+        missedSince: null,
+      });
+      const secondDay = await run(resumed, 'keyword.defend');
+
+      expect(held.result.resolved).toBe(0);
+      expect(firstDay.prisma.updated.map(({ data }) => data)).toEqual([
+        { missedSince: NOW },
+      ]);
+      expect(firstDay.result.resolved).toBe(0);
+      expect(secondDay.result.resolved).toBe(1);
+    });
 
     it('resolves a prune action of a paused keyword', async () => {
       const { result } = await run(judged(paused), 'keyword.prune');
@@ -3092,13 +3153,13 @@ describe('ActionsGenerator', () => {
       expect(result.resolved).toBe(1);
     });
 
-    it('never confirms a done action of a deleted keyword', async () => {
+    it('never confirms a done action of a deleted keyword and forgets its miss', async () => {
       const { prisma, result } = await run(judged(), 'keyword.defend', {
         status: 'DONE',
       });
 
       expect(result.verified).toBe(0);
-      expect(prisma.updated).toEqual([]);
+      expectClearedMark(prisma.updated);
     });
 
     it.each([
@@ -3106,7 +3167,7 @@ describe('ActionsGenerator', () => {
       'keyword.push_to_top10',
       'metadata.fix_lint',
     ] as const)(
-      'keeps %s of a market the run could not audit',
+      'keeps %s of a market the run could not audit and forgets its miss',
       async (rule) => {
         const tracked = {
           trackedKeywords: [trackedKeyword({ country: 'de' })],
@@ -3118,7 +3179,7 @@ describe('ActionsGenerator', () => {
           { country: 'de' },
         );
 
-        expect(unaudited.prisma.updated).toEqual([]);
+        expectClearedMark(unaudited.prisma.updated);
         expect(audited.result.resolved).toBe(1);
       },
     );
@@ -3142,7 +3203,7 @@ describe('ActionsGenerator', () => {
 
       expect(removed.result.resolved).toBe(1);
       expect(done.result.verified).toBe(0);
-      expect(done.prisma.updated).toEqual([]);
+      expectClearedMark(done.prisma.updated);
       expect(tracked.result.verified).toBe(1);
     });
 
@@ -3245,7 +3306,9 @@ describe('ActionsGenerator', () => {
         );
 
         expect(aged.result.verified).toBe(0);
-        expect(aged.prisma.updated).toEqual([]);
+        expect(aged.prisma.updated.map(({ data }) => data)).toEqual([
+          { missedSince: null },
+        ]);
         expect(inside.result.verified).toBe(1);
         expect(inside.prisma.updated[0].data).toEqual({
           verifiedAt: NOW,

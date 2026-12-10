@@ -220,6 +220,14 @@ export function heldWrite(
     : null;
 }
 
+export function clearMissedWrite(row: ExistingRow): PlannedWrite | null {
+  if (row.missedSince === null) return null;
+  return {
+    counter: 'touched',
+    write: (tx) => updateIfUnchanged(tx, row, clearMissed(row)),
+  };
+}
+
 export interface WakingRow {
   id: string;
   workspaceId: string;
