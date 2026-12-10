@@ -1133,6 +1133,7 @@ describe('ActionsController (e2e)', () => {
       pageUniqueImpressions: 0,
       pageViews: 7000,
       pageConversion: 0.01,
+      pageConversionUpper: 0.0126,
       defaultConversion: 0.04,
       ratio: 0.25,
     });
