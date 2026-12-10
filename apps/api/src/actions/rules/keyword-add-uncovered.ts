@@ -82,17 +82,11 @@ function placementAdvice(
   store: Store,
   placements: readonly KeywordPlacement[],
 ): PlacementAdvice {
-  const advised = placements.filter(inFields(UNCOVERED_ADVISED_FIELDS[store]));
-  const fallback = placements.filter(
-    inFields(UNCOVERED_FALLBACK_FIELDS[store]),
-  );
-  const clean = advised.filter(isClean);
-  return adviceFrom(
-    [...advised, ...fallback],
-    clean.some((placement) => placement.room)
-      ? clean
-      : [...clean, ...fallback.filter(isClean)],
-  );
+  const considered = [
+    ...placements.filter(inFields(UNCOVERED_ADVISED_FIELDS[store])),
+    ...placements.filter(inFields(UNCOVERED_FALLBACK_FIELDS[store])),
+  ];
+  return adviceFrom(considered, considered.filter(isClean));
 }
 
 function indexedFields(fields: MetadataFieldAudit[]): MetadataField[] {

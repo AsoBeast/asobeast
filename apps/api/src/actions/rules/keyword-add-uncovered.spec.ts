@@ -9,7 +9,7 @@ import {
   actionFingerprint,
   keywordActionFingerprint,
 } from '../action-fingerprint';
-import { MOVE_UNRELEASED_BLOCK } from './placement-advice';
+import { MOVE_UNRELEASED_BLOCK, PLANNED_WORDS_BLOCK } from './placement-advice';
 import {
   ActionContext,
   ActionContextApp,
@@ -31,6 +31,7 @@ import {
   actionContext,
   contextApp,
   marketEntry,
+  PlacedEverywhere,
   placement,
   placementsFor,
   trackedKeyword,
@@ -515,6 +516,121 @@ describe('keyword.add_uncovered', () => {
       expect(
         evidence.placements?.map(({ field, room }) => [field, room]),
       ).toEqual([['description', true]]);
+    });
+
+    const VIDEO_KEYWORDS = [
+      keyword({
+        keywordId: 'kw_editor',
+        text: 'video editor',
+        volume: 90,
+        opportunity: 90,
+      }),
+      keyword({
+        keywordId: 'kw_maker',
+        text: 'video maker',
+        volume: 50,
+        opportunity: 50,
+      }),
+    ];
+    const videoPlacements = (
+      fields: Array<[ReturnType<typeof placement>['field'], boolean]>,
+    ) =>
+      new PlacedEverywhere(
+        VIDEO_KEYWORDS.map(({ keywordId, text }) => [
+          keywordId,
+          fields.map(([field, room]) =>
+            placement(field, {
+              words: text,
+              after: text,
+              room,
+              needs: text.length,
+              free: room ? 60 : 0,
+            }),
+          ),
+        ]),
+      );
+    const videoApp = (
+      store: 'APP_STORE' | 'GOOGLE_PLAY',
+      fields: Array<[ReturnType<typeof placement>['field'], boolean]>,
+    ) =>
+      app({
+        store,
+        trackedKeywords: VIDEO_KEYWORDS,
+        coverage: VIDEO_KEYWORDS.map(({ keywordId }) =>
+          coverage(
+            store === 'GOOGLE_PLAY'
+              ? { title: false, shortDescription: false, description: false }
+              : { title: false, subtitle: false, keywordField: false },
+            keywordId,
+          ),
+        ),
+        metadataFields: store === 'GOOGLE_PLAY' ? PLAY_FIELDS : APPLE_FIELDS,
+        placements: videoPlacements(fields),
+      });
+    const placedOf = (
+      detections: ReturnType<typeof detectKeywordAddUncovered>,
+      keywordId: string,
+    ) =>
+      (
+        detections.find((detection) => detection.keywordId === keywordId)
+          ?.evidence as KeywordAddUncoveredEvidence | undefined
+      )?.placements?.map(({ field, room }) => [field, room]);
+
+    it("Play: offers the description when the plan takes the short description's word", () => {
+      const detections = detectKeywordAddUncovered(
+        context([
+          videoApp('GOOGLE_PLAY', [
+            ['title', false],
+            ['shortDescription', true],
+            ['description', true],
+          ]),
+        ]),
+        NOW,
+      );
+
+      expect(placedOf(detections, 'kw_editor')).toEqual([
+        ['shortDescription', true],
+      ]);
+      expect(placedOf(detections, 'kw_maker')).toEqual([['description', true]]);
+    });
+
+    it('Play: keeps the short description for a keyword the plan leaves alone', () => {
+      const evidence = evidenceOf(
+        detectKeywordAddUncovered(
+          context([
+            play([
+              placement('title', { room: false, after: null }),
+              placement('shortDescription'),
+              placement('description'),
+            ]),
+          ]),
+          NOW,
+        ),
+      );
+
+      expect(
+        evidence.placements?.map(({ field, room }) => [field, room]),
+      ).toEqual([['shortDescription', true]]);
+    });
+
+    it('App Store: offers nothing new when the plan takes the only field', () => {
+      const detections = detectKeywordAddUncovered(
+        context([
+          videoApp('APP_STORE', [
+            ['title', false],
+            ['subtitle', true],
+          ]),
+        ]),
+        NOW,
+      );
+      const maker = detections.find(
+        (detection) => detection.keywordId === 'kw_maker',
+      );
+
+      expect(maker?.withheld).toBe(true);
+      expect(
+        (maker?.evidence as KeywordAddUncoveredEvidence).blockedBy,
+      ).toEqual([PLANNED_WORDS_BLOCK]);
     });
 
     it('App Store: holds the keyword when no field is clean', () => {

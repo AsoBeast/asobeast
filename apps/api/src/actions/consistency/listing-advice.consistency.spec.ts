@@ -416,6 +416,19 @@ const G25: ListingCase = {
   keywords: [{ text: 'best photo' }, { text: 'best video' }],
 };
 
+const G26: ListingCase = {
+  store: Store.GOOGLE_PLAY,
+  country: 'us',
+  appName: 'Clipster',
+  title: 'Clipster Studio Edit and Share',
+  shortDescription: 'Cut, trim and share your clips.',
+  description: 'Clipster puts your clips together.',
+  keywords: [
+    { text: 'video editor', opportunity: 90, volume: 90 },
+    { text: 'video maker', opportunity: 50, volume: 50 },
+  ],
+};
+
 const G13: ListingCase = {
   store: Store.APP_STORE,
   country: 'us',
@@ -760,6 +773,15 @@ describe('listing advice the next run keeps', () => {
 
     expect(subtitleWords.filter((word) => word === 'best')).toHaveLength(1);
     expect(allAtOnceHolds(G25, NOW)).toEqual([]);
+  });
+
+  test('G26: a play keyword the plan moves off the short description goes to the description', () => {
+    const { listing } = applyAll(G26, detectActions(contextOf(G26, NOW), NOW));
+    const [app] = contextOf(listing, NOW).apps;
+
+    expect(listing.title).toBe(G26.title);
+    expect(app.coverage.filter((row) => row.uncovered)).toEqual([]);
+    expect(allAtOnceHolds(G26, NOW)).toEqual([]);
   });
 
   test('G22: a spaceless word the title holds is not advised again', () => {
