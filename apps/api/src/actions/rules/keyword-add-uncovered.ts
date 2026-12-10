@@ -29,6 +29,7 @@ import { MarketPlan, openPlan } from '../placement-plan';
 import {
   AccentGroups,
   accentSiblings,
+  SiblingFacts,
   skippedForSibling,
 } from './accent-siblings';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
@@ -124,21 +125,53 @@ function qualifyingOpportunity(keyword: TrackedKeywordItem): number | null {
   return keyword.opportunity;
 }
 
+const settledFor = (
+  keyword: TrackedKeywordItem,
+  app: ActionContextApp,
+  coverage: ReadonlyMap<string, KeywordCoverageRow>,
+  now: Date,
+): boolean =>
+  coverage.get(keyword.keywordId)?.uncovered === false ||
+  !fitsOwnListing(keyword.keywordClass) ||
+  ranksWell(app.rankingDaysByKeyword.get(keyword.keywordId) ?? [], now);
+
+const qualifiesFor = (keyword: TrackedKeywordItem): boolean =>
+  keyword.scoreOutdated === true || qualifyingOpportunity(keyword) !== null;
+
+function siblingFacts(
+  app: ActionContextApp,
+  coverage: ReadonlyMap<string, KeywordCoverageRow>,
+  siblings: AccentGroups,
+  now: Date,
+): SiblingFacts {
+  const grouped = app.trackedKeywords.filter((keyword) =>
+    siblings.has(keyword.keywordId),
+  );
+  const settled = new Set(
+    grouped
+      .filter((keyword) => settledFor(keyword, app, coverage, now))
+      .map((keyword) => keyword.keywordId),
+  );
+  const qualifying = new Set(
+    grouped.filter(qualifiesFor).map((keyword) => keyword.keywordId),
+  );
+  return {
+    settles: (keywordId) => settled.has(keywordId),
+    qualifies: (keywordId) => qualifying.has(keywordId),
+  };
+}
+
 function advisable(
   keyword: TrackedKeywordItem,
   country: string,
   siblings: AccentGroups,
-  coverage: ReadonlyMap<string, KeywordCoverageRow>,
+  facts: SiblingFacts,
 ): boolean {
   return (
     keyword.active &&
     keyword.country === country &&
     fitsOwnListing(keyword.keywordClass) &&
-    !skippedForSibling(
-      siblings,
-      keyword.keywordId,
-      (id) => coverage.get(id)?.uncovered === false,
-    )
+    !skippedForSibling(siblings, keyword.keywordId, facts)
   );
 }
 
@@ -152,10 +185,11 @@ function detectInMarket(
     market.coverage.map((row) => [row.keywordId, row]),
   );
   const indexed = indexedFields(market.fields);
+  const facts = siblingFacts(app, coverage, siblings, now);
 
   const detections: DetectedAction[] = [];
   for (const keyword of app.trackedKeywords) {
-    if (!advisable(keyword, market.country, siblings, coverage)) continue;
+    if (!advisable(keyword, market.country, siblings, facts)) continue;
     const withheld = keyword.scoreOutdated === true;
     const opportunity = withheld
       ? (keyword.opportunity ?? 0)

@@ -981,8 +981,31 @@ describe('keyword.add_uncovered across accent siblings', () => {
     ).toEqual([]);
   });
 
-  it('never lets the sibling stand in for a weak representative', () => {
-    expect(detectFor([marked({ opportunity: 10 }), plain()])).toEqual([]);
+  it('advises the unaccented spelling when only it qualifies', () => {
+    expect(
+      detectFor([marked({ opportunity: 10 }), plain()]).map(
+        (detection) => detection.keywordId,
+      ),
+    ).toEqual(['kw_2']);
+  });
+
+  it('advises no spelling of a keyword whose accented spelling ranks first', () => {
+    const vn = (keywordId: string, text: string) =>
+      keyword({ keywordId, text });
+    const detections = detectKeywordAddUncovered(
+      context([
+        app({
+          trackedKeywords: [vn('kw_1', 'ví điện tử'), vn('kw_2', 'vi dien tu')],
+          coverage: [coverage(UNCOVERED, 'kw_1'), coverage(UNCOVERED, 'kw_2')],
+          rankingDaysByKeyword: new Map([
+            ['kw_1', checks([1, 1, 1, 1, 1, 1, 1])],
+            ['kw_2', checks([5, 5, 5, 5, 5, 5, 5])],
+          ]),
+        }),
+      ]),
+      NOW,
+    );
+    expect(detections).toEqual([]);
   });
 
   it('reads only active spellings as siblings', () => {
