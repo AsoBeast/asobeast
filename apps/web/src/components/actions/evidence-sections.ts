@@ -194,11 +194,8 @@ function pruneSections(evidence: KeywordPruneEvidence): Sections {
         ? []
         : [fact("Results the store listed", formatNumber(depth))]),
       fact("Ranked days", formatNumber(evidence.rankedDays)),
-      graded(
-        "Best position",
-        evidence.bestPosition,
-        "position",
-        formatRankPosition,
+      graded("Best position", evidence.bestPosition, "position", (position) =>
+        formatRankPosition(position, depth ?? undefined),
       ),
       graded("Volume", evidence.volume, "popularity"),
       fact("Relevance", optional(evidence.relevance)),
