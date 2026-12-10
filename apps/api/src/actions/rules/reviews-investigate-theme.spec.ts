@@ -14,6 +14,7 @@ import {
   reviewsInvestigateThemeDetector,
 } from './reviews-investigate-theme';
 import { actionFingerprint } from '../action-fingerprint';
+import { NO_TERMS } from '../action-impact';
 import { actionContext, contextApp } from './rule-context.fixture';
 
 const NOW = new Date('2026-07-30T03:00:00.000Z');
@@ -379,12 +380,65 @@ describe('reviews.investigate_theme', () => {
             app({
               reviews,
               heldCappedFingerprints: new Set([actionFingerprint(crashes)]),
+              storedThemes: new Set([`crashes~${CURRENT}`]),
             }),
           ]),
           NOW,
         ),
       ),
     ).toEqual(['crashes']);
+  });
+
+  it('keeps the theme a done action names once its slot is free', () => {
+    expect(
+      themes(
+        detectReviewsInvestigateTheme(
+          context([
+            app({
+              reviews: oneComplaint(),
+              storedThemes: new Set([`crashes~${CURRENT}`]),
+            }),
+          ]),
+          NOW,
+        ),
+      ),
+    ).toEqual(['crashes']);
+  });
+
+  it('holds the stored themes of the version while a sample is short', () => {
+    const shortSamples = [
+      [
+        ...versionReviews(PREVIOUS, 'too many adverts', 1, 4),
+        ...versionReviews(CURRENT, 'crashes on launch', 6, 20),
+      ],
+      [
+        ...versionReviews(PREVIOUS, 'too many adverts', 1, 6),
+        ...versionReviews(CURRENT, 'crashes on launch', 4, 4),
+      ],
+    ];
+
+    for (const reviews of shortSamples) {
+      const detections = detectReviewsInvestigateTheme(
+        context([
+          app({
+            reviews,
+            storedThemes: new Set([
+              `crashes on launch~${CURRENT}`,
+              `too many adverts~${PREVIOUS}`,
+            ]),
+          }),
+        ]),
+        NOW,
+      );
+
+      expect(
+        detections.map((detection) => [
+          detection.discriminator,
+          detection.withheld,
+          detection.terms,
+        ]),
+      ).toEqual([[`crashes on launch~${CURRENT}`, true, NO_TERMS]]);
+    }
   });
 
   it('still reports two complaints in different reviews', () => {

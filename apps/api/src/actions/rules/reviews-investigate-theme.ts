@@ -9,7 +9,7 @@ import type {
   ActionContextApp,
   ActionReview,
 } from '../action-context';
-import { actionFingerprint } from '../action-fingerprint';
+import { NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { heldFirstWithin } from './held-first-within';
 import { collapseThemes, ThemeCandidate } from './theme-collapse';
@@ -96,6 +96,48 @@ interface ThemeGrowth extends ThemeCandidate {
   previousShare: number;
 }
 
+export const themeKey = (theme: string, version: string): string =>
+  `${theme}~${version}`;
+
+const subjectOf = (app: ActionContextApp, theme: string, version: string) => ({
+  rule: 'reviews.investigate_theme' as const,
+  appId: app.id,
+  store: app.store,
+  country: app.country,
+  keywordId: null,
+  discriminator: themeKey(theme, version),
+});
+
+function heldThemes(
+  app: ActionContextApp,
+  version: string,
+  previousVersion: string,
+  totalReviews: number,
+): DetectedAction[] {
+  const suffix = themeKey('', version);
+  return [...app.storedThemes]
+    .filter((key) => key.endsWith(suffix))
+    .map((key) => key.slice(0, -suffix.length))
+    .sort()
+    .map((theme) => ({
+      ...subjectOf(app, theme, version),
+      terms: NO_TERMS,
+      evidence: {
+        rule: 'reviews.investigate_theme',
+        theme,
+        version,
+        previousVersion,
+        mentions: 0,
+        previousMentions: 0,
+        negativeReviews: 0,
+        totalReviews,
+        ratingAvgDelta: null,
+        sampleReviewIds: [],
+      } satisfies ReviewsInvestigateThemeEvidence,
+      withheld: true,
+    }));
+}
+
 function themeDetection(
   app: ActionContextApp,
   reviews: VersionReviews,
@@ -122,12 +164,7 @@ function themeDetection(
     -(ratingAvgDelta ?? 0) / REVIEW_THEME_RATING_DROP_SCALE,
   );
   return {
-    rule: 'reviews.investigate_theme',
-    appId: app.id,
-    store: app.store,
-    country: app.country,
-    keywordId: null,
-    discriminator: `${growth.theme}~${version}`,
+    ...subjectOf(app, growth.theme, version),
     terms: {
       reach: mentions / Math.max(negative.length, 1),
       severity:
@@ -139,20 +176,6 @@ function themeDetection(
     evidence,
   };
 }
-
-const heldTheme =
-  (app: ActionContextApp, version: string) =>
-  (theme: string): boolean =>
-    app.heldCappedFingerprints.has(
-      actionFingerprint({
-        rule: 'reviews.investigate_theme',
-        appId: app.id,
-        store: app.store,
-        country: app.country,
-        keywordId: null,
-        discriminator: `${theme}~${version}`,
-      }),
-    );
 
 function detectForApp(
   app: ActionContextApp,
@@ -172,7 +195,7 @@ function detectForApp(
     forVersion.length < REVIEW_THEME_MIN_VERSION_REVIEWS ||
     forPrevious.length < REVIEW_THEME_MIN_VERSION_REVIEWS
   ) {
-    return [];
+    return heldThemes(app, version, previousVersion, forVersion.length);
   }
   const negativeOf = (reviews: ActionReview[]) =>
     reviews.filter((review) => review.score <= reviewScoreMax);
@@ -181,14 +204,13 @@ function detectForApp(
   if (negative.length === 0 || previousNegative.length === 0) return [];
 
   const previous = reviewIdsByPhrase(previousNegative, app);
-  const isHeld = heldTheme(app, version);
   const grown = [...reviewIdsByPhrase(negative, app)]
     .map(([theme, reviewIds]): ThemeGrowth => {
       const previousMentions = previous.get(theme)?.length ?? 0;
       return {
         theme,
         reviewIds,
-        held: isHeld(theme),
+        held: app.storedThemes.has(themeKey(theme, version)),
         previousMentions,
         share: reviewIds.length / forVersion.length,
         previousShare: previousMentions / forPrevious.length,

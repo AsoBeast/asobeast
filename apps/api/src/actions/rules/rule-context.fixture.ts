@@ -129,6 +129,7 @@ export const contextApp = (
   marketMetadata: [],
   heldLintFingerprints: new Set(),
   heldCappedFingerprints: new Set(),
+  storedThemes: new Set(),
   declinedKeywordFingerprints: new Set(),
   movedKeywordFingerprints: new Set(),
   audit: null,
