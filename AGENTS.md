@@ -4,7 +4,7 @@
 
 **asobeast** is an open source, self hosted ASO (App Store Optimization) toolkit: it imports an app from a store URL, snapshots its metadata, tracks keywords and their daily rankings per market, scores keywords (traffic, difficulty, opportunity) and serves it all through a Next.js frontend, a NestJS API and an MCP server. Both stores are live (App Store and Google Play), and every store request runs on the host. An app is one tracking entity with a home storefront (`app.country`); each tracked keyword carries its own country.
 
-**The compatibility promise constrains every change.** The HTTP contract, the `@asobeast/shared` contract types and the MCP tool surface stay compatible for the whole `1.x` line. Adding is fine (an endpoint, an optional field, a tool); removing, renaming or narrowing what a request accepts or a response guarantees needs `2.0.0`. Environment variables, the database schema and internal modules are outside the promise; schema changes ship as forward Prisma migrations.
+**The compatibility promise constrains every change.** The HTTP contract, the `@asobeast/shared` contract types and the MCP tool surface stay compatible for the whole `1.x` line. Adding is fine (an endpoint, an optional field, a tool, a value of a response enum); removing, renaming or narrowing what a request accepts or a response guarantees needs `2.0.0`. Environment variables, the database schema and internal modules are outside the promise; schema changes ship as forward Prisma migrations.
 
 ## Where the rules live
 
