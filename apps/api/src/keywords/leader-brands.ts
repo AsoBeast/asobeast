@@ -16,6 +16,7 @@ export const LEADER_IMITATOR_GROUPS = 1;
 export const LEADER_FAMILY_MIN_CARRIERS = 3;
 export const LEADER_PUBLISHER_RANKS = 4;
 export const LEADER_PUBLISHER_MIN = 3;
+export const LEADER_NAME_MIN_LEADERS = 5;
 
 export interface OwnIdentity {
   appIds: readonly string[];
@@ -120,9 +121,7 @@ export function namedByLeaders(
   own: OwnIdentity,
 ): boolean {
   if (words.length === 0 || words.length > BRAND_NAME_MAX_WORDS) return false;
-  return (
-    namedByTitles(words, leaders, own) || publisherOwns(words, leaders, own)
-  );
+  return WAYS.some((way) => way(words, leaders, own));
 }
 
 function namedByTitles(
@@ -222,3 +221,29 @@ function publisherOwns(
       !otherTitles.some((titleWords) => holdsWord(titleWords, word)),
   );
 }
+
+function holdsFirstLeaderName(
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): boolean {
+  const rivals = leaders.filter((leader) => !isOwnLeader(leader, own));
+  if (rivals.length < LEADER_NAME_MIN_LEADERS) return false;
+  const name = leaderBrandWordsOf(rivals[0].title);
+  if (name.length === 0 || name.length >= words.length) return false;
+  if (!holdsInARow(words, name)) return false;
+  const carriers = rivals.filter((leader) => carriesKeyword(leader, name));
+  return oneBrand(carriers, leaders.indexOf(carriers[0]), name);
+}
+
+type LeaderWay = (
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+) => boolean;
+
+const WAYS: readonly LeaderWay[] = [
+  namedByTitles,
+  publisherOwns,
+  holdsFirstLeaderName,
+];

@@ -3,6 +3,7 @@ import {
   LEADER_BRAND_RANKS,
   LEADER_FAMILY_MIN_CARRIERS,
   LEADER_IMITATOR_GROUPS,
+  LEADER_NAME_MIN_LEADERS,
   LEADER_PUBLISHER_MIN,
   LEADER_PUBLISHER_RANKS,
   OwnIdentity,
@@ -353,6 +354,10 @@ const LEUMI_LEADERS = [
   leader('הבנק הבינלאומי', 'הבנק הבינלאומי'),
   leader('לאומי טרייד Leumi Trade', 'Bank Leumi Le Israel'),
   leader('PEPPER – Mobile Banking', 'Bank Leumi Le Israel'),
+  leader('bit ביט', 'BankHapoalim'),
+  leader('בנק הפועלים - ניהול החשבון', 'BankHapoalim'),
+  leader('בנק דיסקונט', 'Israel Discount Bank ltd.'),
+  leader('Klarna: Smarter everyday money', 'Klarna Bank AB (publ)'),
 ];
 
 describe('a publisher that fills the top of a search', () => {
@@ -470,6 +475,119 @@ describe('a publisher that fills the top of a search', () => {
         OWN,
       ),
     ).toBe(false);
+  });
+});
+
+describe("a keyword that holds the first leader's name", () => {
+  const led = (first: SerpLeader, ...rest: SerpLeader[]) => [
+    first,
+    ...rest,
+    ...FILLER,
+  ];
+
+  it("reads a keyword made of a common word and the first leader's name", () => {
+    expect(namedByLeaders(['בנק', 'לאומי'], LEUMI_LEADERS, OWN)).toBe(true);
+  });
+
+  it("accepts one imitator of the first leader's name", () => {
+    expect(
+      namedByLeaders(
+        ['בנק', 'לאומי'],
+        [...LEUMI_LEADERS, leader('לאומי פלוס', 'Fan Studio')],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('reads no brand from a first name other developers carry', () => {
+    expect(
+      namedByLeaders(
+        ['pro', 'camera'],
+        led(
+          leader('Camera', 'Studio A'),
+          leader('Camera+', 'Studio B'),
+          leader('Open Camera', 'Studio C'),
+        ),
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(
+        ['hindi', 'news'],
+        led(
+          leader('News', 'Studio A'),
+          leader('News Hindi Live', 'Studio B'),
+          leader('Daily News', 'Studio C'),
+        ),
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(
+        ['scientific', 'calculator'],
+        led(
+          leader('Calculator', 'Google LLC'),
+          leader('Calculator Plus', 'Studio B'),
+          leader('Calculator Pro', 'Studio C'),
+          leader('Smart Calculator', 'Studio D'),
+        ),
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no brand when another developer only holds the name in its title', () => {
+    expect(
+      namedByLeaders(
+        ['photo', 'gallery'],
+        led(
+          leader('Gallery', 'Google LLC'),
+          leader('F-Stop Gallery', 'Seelye Engineering'),
+        ),
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads the first leader only', () => {
+    expect(
+      namedByLeaders(
+        ['בנק', 'לאומי'],
+        [leader('בנק דיסקונט', 'Israel Discount Bank ltd.'), ...LEUMI_LEADERS],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('needs five stored leaders', () => {
+    expect(LEADER_NAME_MIN_LEADERS).toBe(5);
+    const thin = [leader('לאומי', 'Bank Leumi Le Israel'), ...FILLER];
+    expect(namedByLeaders(['בנק', 'לאומי'], thin, OWN)).toBe(false);
+    expect(
+      namedByLeaders(
+        ['בנק', 'לאומי'],
+        [...thin, leader('Notes', 'Studio D')],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('needs the name in a row inside a longer keyword', () => {
+    const leumi = leader('לאומי טרייד', 'Bank Leumi Le Israel');
+    expect(
+      namedByLeaders(
+        ['לאומי', 'בנק', 'טרייד'],
+        led(leumi, leader('Notes', 'Studio D')),
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(
+        ['בנק', 'לאומי', 'טרייד'],
+        led(leumi, leader('Notes', 'Studio D')),
+        OWN,
+      ),
+    ).toBe(true);
   });
 });
 
