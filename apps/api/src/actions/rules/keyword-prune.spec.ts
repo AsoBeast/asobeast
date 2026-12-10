@@ -28,6 +28,8 @@ import {
   trackedKeyword,
 } from './rule-context.fixture';
 
+const NOW = new Date('2026-07-30T03:00:00.000Z');
+
 const keyword = (
   overrides: Partial<TrackedKeywordItem> = {},
 ): TrackedKeywordItem =>
@@ -78,11 +80,11 @@ describe('keyword.prune', () => {
   });
 
   it('returns nothing for an empty context', () => {
-    expect(detectKeywordPrune(context([]))).toEqual([]);
+    expect(detectKeywordPrune(context([]), NOW)).toEqual([]);
   });
 
   it('fires on a never-ranked, low-value keyword under budget pressure', () => {
-    const detections = detectKeywordPrune(context([app()]));
+    const detections = detectKeywordPrune(context([app()]), NOW);
 
     expect(detections).toHaveLength(1);
     expect(detections[0]).toMatchObject({
@@ -107,6 +109,7 @@ describe('keyword.prune', () => {
     const evidenceOf = (history: ActionRankingDay[]) =>
       detectKeywordPrune(
         context([app({ rankingDaysByKeyword: new Map([['kw_1', history]]) })]),
+        NOW,
       )[0].evidence;
 
     it('reports how deep the checks looked', () => {
@@ -148,6 +151,7 @@ describe('keyword.prune', () => {
             rankingDaysByKeyword: new Map([['kw_1', history]]),
           }),
         ]),
+        NOW,
       );
 
     it('holds nothing for a thin keyword with no volume', () => {
@@ -219,6 +223,7 @@ describe('keyword.prune', () => {
             ],
           }),
         ]),
+        NOW,
       );
 
       expect(detections).toEqual([]);
@@ -243,6 +248,7 @@ describe('keyword.prune', () => {
             heldCappedFingerprints: held,
           }),
         ]),
+        NOW,
       );
     };
     const live = (detections: ReturnType<typeof detectKeywordPrune>) =>
@@ -291,6 +297,7 @@ describe('keyword.prune', () => {
           ],
           utilization,
         ),
+        NOW,
       ).filter((detection) => !detection.withheld).length > 0;
 
     it('leaves out a keyword that ranks on its latest check', () => {
@@ -379,6 +386,7 @@ describe('keyword.prune', () => {
         [app({ trackedKeywords: many, rankingDaysByKeyword: history })],
         0.05,
       ),
+      NOW,
     );
 
     expect(detections.filter((detection) => !detection.withheld)).toHaveLength(
@@ -400,6 +408,7 @@ describe('keyword.prune', () => {
           [app({ trackedKeywords: few, rankingDaysByKeyword: history })],
           0.05,
         ),
+        NOW,
       ),
     ).toEqual([]);
   });
@@ -424,6 +433,7 @@ describe('keyword.prune', () => {
 
     const detections = detectKeywordPrune(
       context([app({ trackedKeywords: items, rankingDaysByKeyword: history })]),
+      NOW,
     );
 
     const reported = detections.filter((detection) => !detection.withheld);
@@ -455,13 +465,14 @@ describe('keyword.prune', () => {
         rankingDaysByKeyword: history,
         heldCappedFingerprints: held,
       });
-    const weakest = detectKeywordPrune(context([crowded(new Set())])).find(
+    const weakest = detectKeywordPrune(context([crowded(new Set())]), NOW).find(
       (detection) => detection.keywordId === 'kw_a',
     );
     if (!weakest) throw new Error('the weakest keyword qualifies');
 
     const detections = detectKeywordPrune(
       context([crowded(new Set([actionFingerprint(weakest)]))]),
+      NOW,
     );
 
     expect(
@@ -482,6 +493,7 @@ describe('keyword.prune', () => {
 
     const detections = detectKeywordPrune(
       context([app({ trackedKeywords: items, rankingDaysByKeyword: history })]),
+      NOW,
     );
 
     expect(detections).toHaveLength(items.length);
@@ -524,6 +536,7 @@ describe('keyword.prune', () => {
           ],
         }),
       ]),
+      NOW,
     );
 
     expect(detections).toEqual([]);
@@ -548,6 +561,7 @@ describe('keyword.prune', () => {
     expect(
       detectKeywordPrune(
         context([app({ trackedKeywords: [rival], coverage: [coverage] })]),
+        NOW,
       ).map((detection) => detection.keywordId),
     ).toEqual(['kw_1']);
   });
@@ -568,6 +582,7 @@ describe('keyword.prune', () => {
           ],
         }),
       ]),
+      NOW,
     );
 
     expect(detections.map((detection) => detection.keywordId)).toEqual([
@@ -581,6 +596,7 @@ describe('keyword.prune', () => {
 
     const detections = detectKeywordPrune(
       context([app({ rankingDaysByKeyword: new Map([['kw_1', history]]) })]),
+      NOW,
     );
 
     expect((detections[0].evidence as KeywordPruneEvidence).bestPosition).toBe(
@@ -591,6 +607,7 @@ describe('keyword.prune', () => {
   it('holds a keyword with no ranking history at all', () => {
     const detections = detectKeywordPrune(
       context([app({ rankingDaysByKeyword: new Map() })]),
+      NOW,
     );
 
     expect(detections).toHaveLength(1);

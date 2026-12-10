@@ -157,7 +157,9 @@ export const titleChecks = (context: AuditContext): RubricCheck[] => {
   const tier = brandTier(context.ratingCount);
   const chars = countChars(context.title);
   const titleLint = policyIssues(
-    lintTitle(context.title, TITLE_LIMIT, context.store),
+    lintTitle(context.title, TITLE_LIMIT, context.store, {
+      ownNames: context.ownNames,
+    }),
   );
   const titles = competitorTitles(context);
   const overlap = mostSimilarTitle(context.title, titles);

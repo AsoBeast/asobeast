@@ -74,12 +74,15 @@ export function wordsSplit(
   text: string,
   surfaces: readonly Surface[],
   localized: readonly LocalizedSurfaces[],
+  fields?: ReadonlySet<MetadataField>,
 ): boolean {
   const words = contentWordsOf(text);
+  const within = (group: readonly Surface[]): readonly Surface[] =>
+    fields ? group.filter(({ field }) => fields.has(field)) : group;
   return (
     words.length > 0 &&
     [surfaces, ...localized.map((listing) => listing.surfaces)].some((group) =>
-      holdsWordsOf(group, words),
+      holdsWordsOf(within(group), words),
     )
   );
 }

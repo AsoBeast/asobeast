@@ -47,10 +47,15 @@ const buildPrisma = () => {
     trackedKeyword: { findMany: jest.fn(empty) },
     auditScore: { findMany: jest.fn(empty) },
     review: { findMany: jest.fn(empty) },
-    appSnapshot: { findMany: jest.fn(empty) },
+    appSnapshot: {
+      findMany: jest.fn(empty),
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
     app: {
       findMany: jest.fn(empty),
-      findFirst: jest.fn().mockResolvedValue({ country: 'us' }),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ country: 'us', storeAppId: 'com.garena.free' }),
     },
   };
 };
@@ -384,7 +389,7 @@ describe('ActionSeriesReader store rule problems', () => {
 
     expect(prisma.app.findFirst).toHaveBeenCalledWith({
       where: { id: 'app_1' },
-      select: { country: true },
+      select: { country: true, storeAppId: true },
     });
     expect(prisma.appSnapshot.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -407,6 +412,34 @@ describe('ActionSeriesReader store rule problems', () => {
       { date: '2026-07-29', checked: true, value: 0 },
       { date: '2026-07-30', checked: false, value: null },
     ]);
+  });
+
+  it('counts no claim in a google play title its developer spells', async () => {
+    const prisma = buildPrisma();
+    prisma.appSnapshot.findFirst.mockResolvedValueOnce({
+      raw: { developer: 'Free Fire Studio' },
+    });
+    prisma.appSnapshot.findMany.mockResolvedValueOnce([
+      {
+        capturedAt: new Date('2026-07-29T05:00:00.000Z'),
+        title: 'Free Fire',
+        subtitle: null,
+        summary: null,
+        description: '',
+      },
+    ] as never);
+    const play = lint('tr');
+
+    const { trend } = await read(
+      { ...play, scope: { ...play.scope, store: 'GOOGLE_PLAY' } },
+      prisma,
+    );
+
+    expect(trend?.points.at(-2)).toEqual({
+      date: '2026-07-29',
+      checked: true,
+      value: 0,
+    });
   });
 
   it('has no trend for a market keyword field, whose history is not stored', async () => {

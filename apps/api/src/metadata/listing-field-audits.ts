@@ -37,6 +37,7 @@ export interface LintSubject {
   appName: string | null;
   competitorNames: readonly string[];
   trackedKeywords: readonly string[];
+  ownNames?: readonly string[];
 }
 
 export const lintContextOf = (
@@ -48,6 +49,7 @@ export const lintContextOf = (
   brandTokens: tokenize(subject.appName ?? ''),
   competitorNames: [...subject.competitorNames],
   trackedKeywords: [...subject.trackedKeywords],
+  ownNames: [...(subject.ownNames ?? [])],
 });
 
 export const listingFieldAudits = (
@@ -66,7 +68,12 @@ function playFieldAudits(
   const store = Store.GOOGLE_PLAY;
   const summary = texts.summary ?? '';
   return [
-    fieldAudit(store, 'title', texts.title, lintTitle(texts.title, 30, store)),
+    fieldAudit(
+      store,
+      'title',
+      texts.title,
+      lintTitle(texts.title, 30, store, context),
+    ),
     fieldAudit(
       store,
       'shortDescription',
@@ -107,7 +114,12 @@ function appStoreFieldAudits(
         ]
       : [];
   return [
-    fieldAudit(store, 'title', texts.title, lintTitle(texts.title, 30, store)),
+    fieldAudit(
+      store,
+      'title',
+      texts.title,
+      lintTitle(texts.title, 30, store, context),
+    ),
     fieldAudit(
       store,
       'subtitle',

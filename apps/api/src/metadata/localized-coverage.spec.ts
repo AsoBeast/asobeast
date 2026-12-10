@@ -1,3 +1,4 @@
+import { MetadataField } from '@asobeast/shared';
 import { judgeFields, wordsSplit } from './localized-coverage';
 
 const english = [
@@ -116,7 +117,7 @@ describe('wordsSplit', () => {
         [],
       ),
     ).toBe(true);
-    expect(wordsSplit('to do list', title('Grocery List'), [])).toBe(true);
+    expect(wordsSplit('to do list', title('Do List'), [])).toBe(true);
     expect(wordsSplit("kid's planner", title('Kid Planner'), [])).toBe(true);
     expect(wordsSplit('kid s planner', title('Kid Planner'), [])).toBe(true);
   });
@@ -126,6 +127,76 @@ describe('wordsSplit', () => {
     expect(wordsSplit('free apps', title('Free Apps Finder'), [])).toBe(false);
     expect(wordsSplit('vitamin d', title('Vitamin Tracker'), [])).toBe(false);
     expect(wordsSplit('video download', title('Video Editor'), [])).toBe(false);
+    expect(wordsSplit('to do list', title('Grocery List'), [])).toBe(false);
+    expect(wordsSplit('do not disturb', title('Disturb'), [])).toBe(false);
+    expect(wordsSplit('will maker', title('Maker'), [])).toBe(false);
+    expect(wordsSplit('will maker', title('Will Maker'), [])).toBe(true);
+    expect(wordsSplit('design t shirt', title('Design Shirt'), [])).toBe(false);
+  });
+
+  it('reads a spaceless word inside a listing word as coverage does', () => {
+    expect(
+      wordsSplit(
+        '家計簿 貯金',
+        [
+          { field: 'title' as const, value: '家計簿アプリ' },
+          { field: 'subtitle' as const, value: '貯金' },
+        ],
+        [],
+      ),
+    ).toBe(true);
+    expect(
+      wordsSplit(
+        '家計簿 貯金',
+        [{ field: 'title' as const, value: '家計簿アプリ' }],
+        [],
+      ),
+    ).toBe(false);
+  });
+
+  it('reads only the fields it is given', () => {
+    const strong = new Set<MetadataField>(['title', 'subtitle']);
+    expect(
+      wordsSplit(
+        'photo editor',
+        [
+          { field: 'title' as const, value: 'Photo Lab' },
+          { field: 'subtitle' as const, value: 'Editor tools' },
+        ],
+        [],
+        strong,
+      ),
+    ).toBe(true);
+    const inField = [
+      { field: 'title' as const, value: 'Photo Lab' },
+      { field: 'keywordField' as const, value: 'editor' },
+    ];
+    expect(wordsSplit('photo editor', inField, [], strong)).toBe(false);
+    expect(wordsSplit('photo editor', inField, [])).toBe(true);
+    expect(
+      wordsSplit(
+        'photo editor',
+        [{ field: 'title' as const, value: 'Photo Lab' }],
+        [
+          {
+            localization: 'de-DE',
+            surfaces: [{ field: 'subtitle' as const, value: 'Editor' }],
+          },
+        ],
+        strong,
+      ),
+    ).toBe(false);
+    expect(
+      wordsSplit(
+        '家計簿 貯金',
+        [
+          { field: 'title' as const, value: '家計簿アプリ' },
+          { field: 'subtitle' as const, value: '貯金' },
+        ],
+        [],
+        strong,
+      ),
+    ).toBe(true);
   });
 
   it('never combines the words of two localizations', () => {

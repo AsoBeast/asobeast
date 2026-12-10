@@ -6,6 +6,7 @@ import {
   parseKeywordField,
   TrackedKeywordItem,
 } from '@asobeast/shared';
+import { keywordActionFingerprint } from '../action-fingerprint';
 import {
   ListingTexts,
   LocalizedTexts,
@@ -21,6 +22,7 @@ import { ListingDraftTexts, withDraft } from '../../metadata/draft-coverage';
 import { CoverageSources } from '../../metadata/keyword-coverage-judge';
 import { marketPlacements } from '../../metadata/keyword-placements';
 import {
+  actionCoverageOf,
   buildListingAudit,
   ListingAuditInputs,
 } from '../../metadata/listing-audit-builder';
@@ -69,7 +71,9 @@ export interface ListingCase {
   keywordField?: string;
   keywords: CaseKeyword[];
   competitorNames?: string[];
+  ownNames?: string[];
   volatileKeywords?: string[];
+  moved?: string[];
   localized?: CaseLocalization;
 }
 
@@ -188,13 +192,14 @@ const marketOf = (
     localization: null,
     active,
     competitorNames: listing.competitorNames ?? [],
+    ownNames: listing.ownNames ?? [],
     sources,
     view: sources.listings.get(listing.country),
   };
   const built = buildListingAudit(inputs);
   return {
     country: listing.country,
-    coverage: built.coverage,
+    coverage: actionCoverageOf(built),
     fields: built.fields,
     placements: marketPlacements(inputs, built),
   };
@@ -204,6 +209,14 @@ export function contextOf(listing: ListingCase, now: Date): ActionContext {
   const active = listing.keywords.map((keyword) => trackedOf(listing, keyword));
   const market = marketOf(listing, sourcesOf(listing), active);
   const volatile = new Set(listing.volatileKeywords ?? []);
+  const moved = (listing.moved ?? []).map((text) =>
+    keywordActionFingerprint('keyword.add_uncovered', {
+      appId: CASE_APP_ID,
+      store: listing.store,
+      country: listing.country,
+      keywordId: caseKeywordId(text),
+    }),
+  );
   return actionContext([
     contextApp({
       id: CASE_APP_ID,
@@ -224,6 +237,7 @@ export function contextOf(listing: ListingCase, now: Date): ActionContext {
             rankingDays(keyword, now),
           ]),
       ),
+      movedKeywordFingerprints: new Set(moved),
       volatilityByKeyword: new Map(
         listing.keywords.map((keyword) => [
           caseKeywordId(keyword.text),

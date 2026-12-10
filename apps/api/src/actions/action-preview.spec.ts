@@ -69,6 +69,7 @@ const marketOf = (
     localization: null,
     active: active.filter((item) => item.country === country),
     competitorNames: [],
+    ownNames: [],
     sources,
     view: sources.listings.get(country),
   };

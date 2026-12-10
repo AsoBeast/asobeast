@@ -8,6 +8,7 @@ import {
   TrackedRow,
 } from '../analytics/analytics.support';
 import { PrismaService } from '../prisma/prisma.service';
+import { loadOwnNames } from '../metadata/own-names';
 import { normalizeDiscriminator } from './action-fingerprint';
 import {
   ACTION_TREND_RATING_DAYS,
@@ -61,6 +62,7 @@ interface SeriesBody {
 interface TrendSubject {
   metric: ActionTrendMetric;
   home: string | null;
+  storeAppId: string | null;
 }
 
 function trendKeywordId(item: ActionItem): string | null {
@@ -89,21 +91,22 @@ export class ActionSeriesReader {
 
   private async subjectOf(item: ActionItem): Promise<TrendSubject | null> {
     if (MARKET_TREND_METRIC[item.rule] === undefined) {
-      return { metric: TREND_METRIC[item.rule], home: null };
+      return { metric: TREND_METRIC[item.rule], home: null, storeAppId: null };
     }
     const app = await this.prisma.app.findFirst({
       where: { id: item.scope.appId },
-      select: { country: true },
+      select: { country: true, storeAppId: true },
     });
     if (!app) return null;
     return {
       metric: trendMetricOf(item.rule, item.scope.country, app.country),
       home: app.country,
+      storeAppId: app.storeAppId,
     };
   }
 
   private series(
-    { metric, home }: TrendSubject,
+    { metric, home, storeAppId }: TrendSubject,
     item: ActionItem,
     window: TrendWindow,
   ): Promise<SeriesBody | null> {
@@ -121,7 +124,7 @@ export class ActionSeriesReader {
       case 'conversion':
         return this.conversion(item, window);
       case 'lintErrors':
-        return this.lintErrors(item, window, home);
+        return this.lintErrors(item, window, home, storeAppId);
     }
   }
 
@@ -302,9 +305,16 @@ export class ActionSeriesReader {
     item: ActionItem,
     window: TrendWindow,
     home: string | null,
+    storeAppId: string | null,
   ): Promise<SeriesBody | null> {
     const field = snapshotLintField(item);
-    if (field === null || home === null) return null;
+    if (field === null || home === null || storeAppId === null) return null;
+    const { appId, store } = item.scope;
+    const ownNames = await loadOwnNames(this.prisma, {
+      id: appId,
+      store,
+      storeAppId,
+    });
     const rows = await this.prisma.appSnapshot.findMany({
       where: {
         appId: item.scope.appId,
@@ -321,7 +331,7 @@ export class ActionSeriesReader {
     });
     return {
       depth: null,
-      points: lintErrorPoints(item.scope.store, field, rows, window),
+      points: lintErrorPoints({ store, field, ownNames }, rows, window),
     };
   }
 }

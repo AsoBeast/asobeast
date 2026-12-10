@@ -1,5 +1,5 @@
 import { Store } from '@prisma/client';
-import { CoverageFieldStatus } from '@asobeast/shared';
+import { CoverageFieldStatus, MetadataField } from '@asobeast/shared';
 import { ListingTexts, LocalizedTexts } from '../apps/listing-texts';
 import {
   FieldPhrases,
@@ -7,6 +7,11 @@ import {
   judgingSurfaces,
 } from './listing-surfaces';
 import { judgeFields, wordsSplit } from './localized-coverage';
+import { STRONG_FIELDS } from './strong-fields';
+
+const STRONG_SPLIT_FIELDS: ReadonlySet<MetadataField> = new Set(
+  STRONG_FIELDS.APP_STORE,
+);
 
 export interface CoverageSources {
   listings: ReadonlyMap<string, ListingTexts>;
@@ -20,6 +25,7 @@ export interface KeywordCoverage {
   listingCountry: string;
   uncovered: boolean;
   wordsSplit: boolean;
+  strongSplit: boolean;
 }
 
 export interface JudgedApp {
@@ -76,5 +82,8 @@ export function judgeKeywordCoverage(
     uncovered:
       missing && !split && fields.every((field) => field.unread !== true),
     wordsSplit: split,
+    strongSplit:
+      app.store === Store.APP_STORE &&
+      wordsSplit(keyword.text, surfaces, localized, STRONG_SPLIT_FIELDS),
   };
 }

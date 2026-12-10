@@ -875,6 +875,8 @@ describe('ActionsGenerator', () => {
     it.each([
       ['OPEN', { blockedBy: ['policy-term'] }],
       ['SNOOZED', { heldBy: 'serp.hold_volatile' }],
+      ['OPEN', { blockedBy: ['move-unreleased'] }],
+      ['SNOOZED', { blockedBy: ['move-unreleased'] }],
     ])(
       'tells a %s row why its keyword waits, keeping its state',
       async (status, reason) => {
@@ -1342,7 +1344,7 @@ describe('ActionsGenerator', () => {
       const { result, prisma } = await run(
         context,
         'keyword.prune',
-        () => detectKeywordPrune(context),
+        () => detectKeywordPrune(context, NOW),
         {},
         'kw_1',
       );
@@ -1435,7 +1437,7 @@ describe('ActionsGenerator', () => {
       const { result } = await run(
         context,
         'keyword.prune',
-        () => detectKeywordPrune(context),
+        () => detectKeywordPrune(context, NOW),
         { missedSince: new Date(NOW.getTime() - DAY_MS) },
         'kw_1',
       );
@@ -1454,7 +1456,7 @@ describe('ActionsGenerator', () => {
       const { result } = await run(
         context,
         'keyword.prune',
-        () => detectKeywordPrune(context),
+        () => detectKeywordPrune(context, NOW),
         { missedSince: null },
         'kw_1',
       );

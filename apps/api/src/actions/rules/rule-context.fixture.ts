@@ -4,6 +4,7 @@ import type {
   MetadataField,
   TrackedKeywordItem,
 } from '@asobeast/shared';
+import { RANK_DEPTH } from '@asobeast/shared';
 import type { KeywordPlacement } from '../../metadata/keyword-placements';
 import {
   visibilitySeries,
@@ -127,6 +128,7 @@ export const contextApp = (
   heldLintFingerprints: new Set(),
   heldCappedFingerprints: new Set(),
   declinedKeywordFingerprints: new Set(),
+  movedKeywordFingerprints: new Set(),
   audit: null,
   changeEvents: [],
   visibilityByCountry: new Map(),
@@ -315,6 +317,7 @@ export const rankedSeries = (
       keywordId,
       date: new Date(`${day.date}T00:00:00.000Z`),
       position: day.position,
+      depth: day.depth ?? RANK_DEPTH,
     })),
   );
   return {

@@ -365,6 +365,19 @@ describe('store rules', () => {
       expect.objectContaining({ rule: 'policy-term', severity: 'error' }),
     );
   });
+
+  it('a title the own names spell is read as the name of the app', () => {
+    const [title] = validateDrafts(
+      { drafts: [{ field: 'title', value: 'Free Fire', rationale: 'r' }] },
+      Store.GOOGLE_PLAY,
+      ['title'],
+      { ...EMPTY_CONTEXT, ownNames: ['Garena', 'com', 'dts', 'freefireth'] },
+    );
+
+    expect(title.issues.map((issue) => issue.rule)).not.toContain(
+      'policy-term',
+    );
+  });
 });
 
 describe('SYSTEM_PROMPT', () => {

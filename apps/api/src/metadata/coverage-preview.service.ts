@@ -14,6 +14,7 @@ import { ensurePrimaryApp, KeywordApp } from '../keywords/keywords.support';
 import { homeLocalizationOf } from '../keywords/localization-markets';
 import { PrismaService } from '../prisma/prisma.service';
 import { competitorNames } from './competitor-names';
+import { loadOwnNames } from './own-names';
 import { loadCoverageSources } from './coverage-sources';
 import {
   changeCounts,
@@ -94,6 +95,7 @@ interface DraftInputs {
   markets: string[];
   tracked: TrackedKeywordItem[];
   competitors: string[];
+  ownNames: string[];
   sources: CoverageSources;
   targetSlots: string[] | null;
 }
@@ -116,6 +118,7 @@ export class CoveragePreviewService {
       markets,
       tracked,
       competitors,
+      ownNames,
       sources,
       targetSlots,
     } = await this.load(appId, request);
@@ -161,6 +164,7 @@ export class CoveragePreviewService {
           appName,
           competitorNames: competitors,
           trackedKeywords: trackedTexts,
+          ownNames,
         }),
       ),
       keywords,
@@ -190,7 +194,7 @@ export class CoveragePreviewService {
       app.store === Store.GOOGLE_PLAY
         ? playTarget(app, request, markets)
         : appStoreTarget(app, request);
-    const [tracked, competitors, named, { sources }, targetSlots] =
+    const [tracked, competitors, named, { sources }, targetSlots, ownNames] =
       await Promise.all([
         this.keywords.listTracked(appId, undefined, undefined, {
           brandFacts: app.store === Store.APP_STORE,
@@ -205,6 +209,7 @@ export class CoveragePreviewService {
           localization: null,
         }),
         this.targetSlots(appId, target),
+        loadOwnNames(this.prisma, app),
       ]);
     return {
       app,
@@ -213,6 +218,7 @@ export class CoveragePreviewService {
       markets,
       tracked,
       competitors,
+      ownNames,
       sources,
       targetSlots,
     };
