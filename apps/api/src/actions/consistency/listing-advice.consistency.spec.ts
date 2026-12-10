@@ -3,6 +3,7 @@ import { detectActions, PreviewedAction } from '../action-preview';
 import {
   adviceSettles,
   allAtOnceHolds,
+  applyAll,
   appliedActionResolves,
   detectionIsStable,
   everyKeywordActionPlaced,
@@ -404,6 +405,17 @@ const G22: ListingCase = {
 };
 const G19b = notablyCase('will maker');
 
+const G25: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'us',
+  appName: 'Lumen',
+  title: 'Lumen',
+  subtitle: '',
+  keywordField: '',
+  description: 'Lumen edits your photos and videos.',
+  keywords: [{ text: 'best photo' }, { text: 'best video' }],
+};
+
 const G13: ListingCase = {
   store: Store.APP_STORE,
   country: 'us',
@@ -740,6 +752,14 @@ describe('listing advice the next run keeps', () => {
     );
     expect(live?.withheld).toBeFalsy();
     expect(evidenceOf(live).placements?.length).toBeGreaterThan(0);
+  });
+
+  test('G25: a store word two keywords share is planned once', () => {
+    const { listing } = applyAll(G25, detectActions(contextOf(G25, NOW), NOW));
+    const subtitleWords = (listing.subtitle ?? '').split(/\s+/);
+
+    expect(subtitleWords.filter((word) => word === 'best')).toHaveLength(1);
+    expect(allAtOnceHolds(G25, NOW)).toEqual([]);
   });
 
   test('G22: a spaceless word the title holds is not advised again', () => {

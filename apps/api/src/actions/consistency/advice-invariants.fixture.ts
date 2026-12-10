@@ -116,7 +116,7 @@ export function noLostCoverage(
     .map((keyword) => `I3 lost coverage of ${keyword}`);
 }
 
-function applyAll(
+export function applyAll(
   listing: ListingCase,
   actions: PreviewedAction[],
 ): { listing: ListingCase; applied: number } {
