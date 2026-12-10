@@ -130,7 +130,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "Action Center rules that judge on what they know",
-        text: "A drop in a market after you changed that market's own listing now opens the action that ties the drop to your change, instead of calling it unexplained. A market no longer looks behind because one check was missed, and a competitor overtake is judged from the last positions that were really checked. When a rule has too little data to judge, such as a keyword with fewer than 30 checks or an app with too few reviews, its action waits as it is instead of closing and coming back. The result of a finished action no longer reads a missed check as a fall. Pruning a keyword now says how many results the store listed, and a keyword with no score yet is no longer called low volume.",
+        text: "A drop in a market after you changed that market's own listing now opens the action that ties the drop to your change, instead of calling it unexplained. A market no longer looks behind because one check was missed, and a competitor overtake is judged from the last positions that were really checked. When a rule has too little data to judge, such as a keyword to retire that has fewer than 30 checks and has not ranked lately, or an app with too few reviews, its action waits as it is instead of closing and coming back. The result of a finished action no longer reads a missed check as a fall. When the store listed fewer results than usual for a keyword to retire, its action now says how far the checks could look, and a keyword with no score yet is no longer called low volume.",
       },
       {
         kind: "fixed",
