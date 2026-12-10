@@ -144,11 +144,14 @@ function siblingFacts(
   siblings: AccentGroups,
   now: Date,
 ): SiblingFacts {
-  const covered = new Set(
-    market.coverage
-      .filter((row) => row.uncovered === false)
-      .map((row) => row.keywordId),
-  );
+  const judged = (uncovered: boolean) =>
+    new Set(
+      market.coverage
+        .filter((row) => row.uncovered === uncovered)
+        .map((row) => row.keywordId),
+    );
+  const covered = judged(false);
+  const uncovered = judged(true);
   const grouped = app.trackedKeywords.filter(
     (keyword) =>
       keyword.country === market.country && siblings.has(keyword.keywordId),
@@ -159,7 +162,11 @@ function siblingFacts(
       .map((keyword) => keyword.keywordId),
   );
   const qualifying = new Set(
-    grouped.filter(qualifiesFor).map((keyword) => keyword.keywordId),
+    grouped
+      .filter(
+        (keyword) => uncovered.has(keyword.keywordId) && qualifiesFor(keyword),
+      )
+      .map((keyword) => keyword.keywordId),
   );
   return {
     settles: (keywordId) => settled.has(keywordId),

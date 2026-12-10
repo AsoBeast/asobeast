@@ -989,6 +989,14 @@ describe('keyword.add_uncovered across accent siblings', () => {
     ).toEqual(['kw_2']);
   });
 
+  it('advises the unaccented spelling while the marked one has no coverage row', () => {
+    expect(
+      detectFor([marked(), plain()], [coverage(UNCOVERED, 'kw_2')]).map(
+        (detection) => detection.keywordId,
+      ),
+    ).toEqual(['kw_2']);
+  });
+
   it('advises no spelling while a weak spelling ranks in the top three', () => {
     const detections = detectKeywordAddUncovered(
       context([
