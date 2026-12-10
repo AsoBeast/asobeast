@@ -33,8 +33,21 @@ export const isBlocked = (
   advice: PlacementAdvice,
 ): advice is { blockedBy: PlacementBlock[] } => 'blockedBy' in advice;
 
+export function waitKeyOf(evidence: unknown): string | null {
+  if (typeof evidence !== 'object' || evidence === null) return null;
+  const { blockedBy, heldBy } = evidence as {
+    blockedBy?: unknown;
+    heldBy?: unknown;
+  };
+  if (blockedBy === undefined && heldBy === undefined) return null;
+  return JSON.stringify({
+    blockedBy: blockedBy ?? null,
+    heldBy: heldBy ?? null,
+  });
+}
+
 export const explainsWait = (evidence: ActionEvidence): boolean =>
-  'blockedBy' in evidence || 'heldBy' in evidence;
+  waitKeyOf(evidence) !== null;
 
 const toActionPlacement = ({
   field,

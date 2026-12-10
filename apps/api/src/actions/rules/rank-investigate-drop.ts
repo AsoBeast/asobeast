@@ -17,6 +17,7 @@ import {
   VisibilityComparison,
 } from './comparable-visibility';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
+import { searchChangedSince } from '../search-change-window';
 import { windowStart } from './window';
 
 export const REGRESSION_WINDOW_DAYS = 14;
@@ -56,11 +57,17 @@ function indexedChangeDays(
     .sort((left, right) => right.date.localeCompare(left.date));
 }
 
+interface Market {
+  app: ActionContextApp;
+  country: string;
+  rankDropThreshold: number;
+  searchChanges: readonly Date[];
+  now: Date;
+}
+
 function droppedKeywords(
-  app: ActionContextApp,
-  country: string,
+  { app, country, rankDropThreshold, searchChanges, now }: Market,
   changedAt: string,
-  threshold: number,
 ): ActionDroppedKeyword[] {
   const dropped: ActionDroppedKeyword[] = [];
   for (const keyword of app.trackedKeywords) {
@@ -72,9 +79,10 @@ function droppedKeywords(
     const after = days.at(-1);
     if (!before || !after || before === after) continue;
     if (before.position === null) continue;
+    if (searchChangedSince(searchChanges, before.date, now)) continue;
     const to = after.position;
     const fall = to === null ? Number.POSITIVE_INFINITY : to - before.position;
-    if (fall < threshold) continue;
+    if (fall < rankDropThreshold) continue;
     dropped.push({
       keywordId: keyword.keywordId,
       text: keyword.text,
@@ -105,11 +113,6 @@ function deltaOf(comparison: VisibilityComparison | null): number | null {
   return comparison === null
     ? null
     : Math.round((comparison.before - comparison.after) * 10) / 10;
-}
-
-interface Market {
-  app: ActionContextApp;
-  country: string;
 }
 
 function dropEvidence(
@@ -163,29 +166,34 @@ function detectForChange(
   market: Market,
   points: readonly ActionVisibilityPoint[],
   change: ChangeDay,
-  rankDropThreshold: number,
 ): DetectedAction | null {
-  const { app, country } = market;
+  const { app, country, searchChanges, now } = market;
   const before = points.filter((point) => point.date < change.date);
   const after = points.filter((point) => point.date >= change.date);
   const thin =
     before.length < REGRESSION_MIN_OBSERVED_DAYS ||
     after.length < REGRESSION_MIN_OBSERVED_DAYS;
+  const beforeDates = before
+    .slice(-REGRESSION_MEAN_DAYS)
+    .map((point) => point.date);
+  const crossed =
+    !thin && searchChangedSince(searchChanges, beforeDates[0], now);
 
-  const comparison = thin
-    ? null
-    : comparableVisibility(
-        app.keywordsByCountry.get(country) ?? [],
-        app.rankingDaysByKeyword,
-        before.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
-        points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
-      );
-  const dropped = droppedKeywords(app, country, change.date, rankDropThreshold);
+  const comparison =
+    thin || crossed
+      ? null
+      : comparableVisibility(
+          app.keywordsByCountry.get(country) ?? [],
+          app.rankingDaysByKeyword,
+          beforeDates,
+          points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
+        );
+  const dropped = droppedKeywords(market, change.date);
   const delta = deltaOf(comparison);
   const visibilityFell =
     delta !== null && delta >= REGRESSION_MIN_VISIBILITY_DROP;
   const keywordsFell = dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS;
-  const held = thin || (comparison === null && !keywordsFell);
+  const held = thin || crossed || (comparison === null && !keywordsFell);
   if (!held && !visibilityFell && !keywordsFell) return null;
   if (
     comparison !== null &&
@@ -207,12 +215,8 @@ function detectForChange(
   return liveDetection(subject, Math.min(before.length, after.length));
 }
 
-function detectInCountry(
-  app: ActionContextApp,
-  country: string,
-  rankDropThreshold: number,
-  now: Date,
-): DetectedAction[] {
+function detectInCountry(market: Market): DetectedAction[] {
+  const { app, country, now } = market;
   const changeDays = indexedChangeDays(
     app.changeEvents.filter((event) => event.country === country),
     windowStart(now, REGRESSION_WINDOW_DAYS),
@@ -222,29 +226,24 @@ function detectInCountry(
     .slice()
     .sort((left, right) => left.date.localeCompare(right.date));
   return changeDays
-    .map((change) =>
-      detectForChange({ app, country }, points, change, rankDropThreshold),
-    )
+    .map((change) => detectForChange(market, points, change))
     .filter((detection): detection is DetectedAction => detection !== null);
 }
-
-const detectForApp = (
-  app: ActionContextApp,
-  rankDropThreshold: number,
-  now: Date,
-): DetectedAction[] =>
-  [...app.visibilityByCountry.keys()]
-    .sort()
-    .flatMap((country) =>
-      detectInCountry(app, country, rankDropThreshold, now),
-    );
 
 export function detectRankInvestigateDrop(
   context: ActionContext,
   now: Date,
 ): DetectedAction[] {
   return context.apps.flatMap((app) =>
-    detectForApp(app, context.rankDropThreshold, now),
+    [...app.visibilityByCountry.keys()].sort().flatMap((country) =>
+      detectInCountry({
+        app,
+        country,
+        rankDropThreshold: context.rankDropThreshold,
+        searchChanges: context.searchRevisionChanges.get(app.store) ?? [],
+        now,
+      }),
+    ),
   );
 }
 

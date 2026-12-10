@@ -1,7 +1,83 @@
 import { ActionRule } from '@asobeast/shared';
-import { DetectedAction } from './action-rule';
-import { dedupeByFingerprint, scoreDetection } from './detections';
-import { detectedAction } from './rules/rule-context.fixture';
+import { Store } from '@prisma/client';
+import { ActionContext } from './action-context';
+import { NO_TERMS } from './action-impact';
+import { ActionDetector, DetectedAction } from './action-rule';
+import {
+  dedupeByFingerprint,
+  runDetectors,
+  scoreDetection,
+} from './detections';
+import { DEFEND_WINDOW_DAYS } from './rules/keyword-defend';
+import {
+  actionContext,
+  contextApp,
+  detectedAction,
+} from './rules/rule-context.fixture';
+import { dateDaysAgo } from './rules/window';
+
+const mockDetectors: ActionDetector[] = [];
+
+jest.mock('./action-rule', () => ({
+  get ACTION_DETECTORS() {
+    return mockDetectors;
+  },
+}));
+
+const NOW = new Date('2026-12-09T12:00:00.000Z');
+
+const contextOf = (changedAt: Date | null, delisted = false): ActionContext =>
+  actionContext([contextApp({ delisted })], {
+    searchRevisionChanges: new Map<Store, Date[]>(
+      changedAt ? [['APP_STORE', [changedAt]]] : [],
+    ),
+  });
+
+const run = (context: ActionContext, detection: DetectedAction) => {
+  mockDetectors.splice(0, mockDetectors.length, {
+    rule: detection.rule,
+    detect: () => [detection],
+  });
+  return runDetectors(context, NOW, () => undefined).detections[0];
+};
+
+describe('runDetectors across a store search change', () => {
+  const defend = detectedAction('keyword.defend');
+
+  it('holds a defend detection with a change inside its window', () => {
+    const held = run(contextOf(NOW), defend);
+    const live = run(contextOf(null), defend);
+
+    expect(held.withheld).toBe(true);
+    expect(held.terms).toEqual(NO_TERMS);
+    expect(scoreDetection(held).fingerprint).toBe(
+      scoreDetection(live).fingerprint,
+    );
+  });
+
+  it('keeps a defend detection live with the change outside its window', () => {
+    const outside = new Date(
+      `${dateDaysAgo(NOW, DEFEND_WINDOW_DAYS)}T00:00:00Z`,
+    );
+
+    expect(run(contextOf(outside), defend).withheld).toBeUndefined();
+  });
+
+  it.each([
+    'keyword.add_uncovered',
+    'metadata.fix_lint',
+    'rank.investigate_drop',
+  ] as const)('keeps %s live with a change today', (rule) => {
+    expect(run(contextOf(NOW), detectedAction(rule)).withheld).toBeUndefined();
+  });
+
+  it('still holds a detection of a delisted app', () => {
+    expect(
+      run(contextOf(null, true), detectedAction('keyword.add_uncovered'))
+        .withheld,
+    ).toBe(true);
+  });
+});
 
 const RULE: ActionRule = 'keyword.add_uncovered';
 

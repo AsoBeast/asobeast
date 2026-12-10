@@ -85,8 +85,19 @@ Some actions describe something the run cannot see today, and a rule that finds 
 - An app the store no longer lists, or a market it left, as described under the rules.
 - A keyword you paused, for every keyword action except retire a keyword that never ranks, which asks you to pause it.
 - A market whose listing AsoBeast could not read in this run, for the actions that advise listing text and for store rule problems. A market with no active keyword is not read at all, so its listing actions wait until a keyword in it is active again or you dismiss them.
+- A rule that compares positions between days, while a change of the store's search lies inside its window, as described below.
 
 A keyword you removed, or a competitor you stopped tracking, is different: its open or snoozed action resolves after two days, and its done action is never confirmed, because nothing measured the fix. A suggestion to stop tracking a keyword is the exception: removing or pausing that keyword is the fix, so it closes as usual. It stays marked as verifying until it is pruned. The same holds for a done action about an event that has left its window: an investigation of a drop after your metadata change, of a competitor that moved ahead or of a new review theme stays verifying once the change is older than 14 days or a newer version replaced the one the theme was about, because the rule can no longer tell whether the numbers recovered. An open one resolves.
+
+When a store changes how its search works, positions can move on one night for a reason that is not yours. AsoBeast records each change and, for as many days as a rule looks back, holds the rules that compare positions between days. An open or snoozed action of those rules stays as it is, a done one is not confirmed and no new one opens. An action about a keyword or competitor you stopped tracking, or about an event that left its window, is judged as described above: an open one resolves and a done one stays verifying. An unexplained drop that a search change holds does not hold the listing advice for its keywords, while a volatile result still does. Once the change is older than the rule's window, the rule judges again. A change of the proxy AsoBeast reaches the store through does not count, because it changes where a request comes from and not what the search answers.
+
+| Rule | Held for |
+| --- | --- |
+| `keyword.defend`, `keyword.push_to_top10` | 7 days after a search change |
+| `serp.hold_volatile` | 8 days |
+| `rank.investigate_unexplained_drop`, `market.improve_country` | 14 days |
+| `rank.investigate_drop` | While the days it compares, or a fallen keyword's check before your change, reach back to the search change; a comparison made wholly after it is judged |
+| `competitor.investigate_overtake` | 21 days |
 
 ## How are duplicate actions prevented?
 
@@ -178,7 +189,7 @@ The two conversion rules read the [store funnel](/guides/store-funnel): they nee
 
 A rule that lacks the data to judge holds its action instead of closing it, as the last column says. Two limits last as long as the data does: a review feed that stays empty holds `reviews.investigate_rating_decline` for as long as it is empty, and a keyword whose checks keep failing holds `market.improve_country` for its market until the failed days leave the 14 day window. A drop in a market is explained by a change of that market's own listing, not only by one of the home listing. A Google Play search lists about 30 apps, so the evidence of `keyword.prune` says how many results the store listed when that is fewer than 200, and a keyword with no score yet is never pruned for low volume.
 
-The visibility an action quotes can differ from the visibility chart, because the chart averages every keyword checked each day and the action compares only keywords checked on both sides, each averaged over its own checked days, so a missed check is never read as a fall. An app the store no longer lists, or a market it left, gets no new ranking, keyword or market action, and its open ones wait as they are until it is listed again; a lint action still opens and resolves.
+The visibility an action quotes can differ from the visibility chart, because the chart averages every keyword checked each day and the action compares only keywords checked on both sides, each averaged over its own checked days, so a missed check is never read as a fall. An app the store no longer lists, or a market it left, gets no new ranking, keyword, market or listing text action, and its open ones wait as they are until it is listed again; only the conversion actions, which read the store console, still open and resolve.
 
 An entrant counts toward `keyword.defend` only when it is plausibly in your niche: a tracked competitor, an app that also appeared in the top 10 of another of your active keywords in the same storefront during the window, or an app whose title shares a word with the keyword. The test is where the app appears, not what kind of app it is. A popular app that a store uses to pad the result pages of two or more of your keywords, such as a social network or a maps app, therefore counts, while one that pads a single keyword and shares no word with it does not. A paused keyword and a keyword in another storefront add no evidence. On a [competitor brand](/concepts/keyword-types#competitor-brands-stay-out-of-advice) the action still says who entered, and its steps stop at watching them.
 
@@ -249,6 +260,8 @@ Generation runs automatically inside the daily pipeline completion barrier, befo
 
 `POST /actions/run` queues an extra run and returns `202`. **Generate now** on the Action Center calls it, and you can press it again at any time: a request joins a run that is still waiting or running, and starts a new one once the last run finished. It reads stored data only, so it costs no store requests, and the page updates when the run finishes. A run that opens nothing still records when it ran, so the page shows when the queue was last generated. A failing generation is logged and never blocks alert delivery.
 
+A run saves one app at a time. When one app's actions cannot be saved, that app keeps its previous state until the next run, the others are saved and the log names the app. A run in which no app can be saved fails and is reported.
+
 On a self hosted instance, `pnpm --filter api actions:dry-run` prints what a run would open, keep, hold and resolve for one workspace, and writes nothing. With a listing draft it previews which actions the draft would resolve and which it would open:
 
 ```bash
@@ -259,11 +272,13 @@ pnpm --filter api actions:dry-run --workspace <workspace id> --app <app id> --dr
 
 With `OPENAI_API_KEY` set, an action gains an explain button that turns its typed evidence into two to four plain sentences.
 
+The explanation is stored with the action. It is dropped when the action starts or stops waiting, when the reason it waits changes and when the action reopens, so the sheet never shows a summary of evidence it no longer holds. Ask for a new one when you want it.
+
 AI may only summarize an action that already exists. It can never create, rank, re order or suppress one, and the entire feature works with the key unset, which is the default. See [Enable the optional AI features](/guides/ai-features).
 
 ## Get notified about new actions
 
-`ALERT_ACTIONS_MIN_PRIORITY` sets the lowest priority that fires an `action.opened` event, and defaults to `high`. Refreshed, touched and resolved actions never fire.
+`ALERT_ACTIONS_MIN_PRIORITY` sets the lowest priority that fires an `action.opened` event, and defaults to `high`. Refreshed, touched and resolved actions never fire. AsoBeast sends the alert for a newly opened action before it records when the run finished, so a failure to record that time never costs you the alert.
 
 Existing alert subscribers are unaffected until they opt into the event. See [Send alerts](/guides/alerts).
 

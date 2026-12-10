@@ -1,3 +1,4 @@
+import { Store } from '@prisma/client';
 import { isDeepStrictEqual } from 'node:util';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -128,6 +129,7 @@ interface PrismaStubData {
   }>;
   heldActions?: HeldActionRow[];
   marketSnapshots?: unknown[];
+  searchEpochs?: Array<{ store: Store; source: string; firstSeenAt: Date }>;
 }
 
 interface HeldActionRow {
@@ -216,6 +218,9 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
       Promise.resolve(heldRows(data.heldActions ?? [], args.where)),
     ),
   },
+  searchSourceEpoch: {
+    findMany: jest.fn(() => Promise.resolve(data.searchEpochs ?? [])),
+  },
 });
 
 const workspaceScope = {
@@ -280,6 +285,47 @@ describe('ActionContextLoader', () => {
       rankDropThreshold: 5,
     });
     expect(prisma.keywordRanking.findMany).not.toHaveBeenCalled();
+  });
+
+  describe('store search changes', () => {
+    const FIRST = new Date('2026-07-01T00:00:00.000Z');
+    const SECOND = new Date('2026-07-25T00:00:00.000Z');
+
+    it('carries the revision changes of each store', async () => {
+      const context = await loaderFor(
+        buildPrisma({
+          searchEpochs: [
+            {
+              store: 'APP_STORE',
+              source: 'app_store:1:direct',
+              firstSeenAt: FIRST,
+            },
+            {
+              store: 'APP_STORE',
+              source: 'app_store:2:direct',
+              firstSeenAt: SECOND,
+            },
+          ],
+        }),
+      ).load(budget, NOW);
+
+      expect(context.searchRevisionChanges.get('APP_STORE')).toEqual([SECOND]);
+    });
+
+    it('carries no change without epochs', async () => {
+      const context = await loaderFor(buildPrisma()).load(budget, NOW);
+
+      expect(context.searchRevisionChanges.size).toBe(0);
+    });
+
+    it('reads no epoch for an empty workspace', async () => {
+      const prisma = buildPrisma({ apps: [] });
+
+      const context = await loaderFor(prisma).load(budget, NOW);
+
+      expect(context.searchRevisionChanges.size).toBe(0);
+      expect(prisma.searchSourceEpoch.findMany).not.toHaveBeenCalled();
+    });
   });
 
   it('carries the class of every tracked keyword into the context', async () => {

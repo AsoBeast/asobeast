@@ -9,6 +9,7 @@ import { clampUnit } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { actionFingerprint } from '../action-fingerprint';
 import { appListings } from '../action-market-metadata';
+import { listingLost } from '../listing-loss';
 
 export const LINT_ACTION_SEVERITY: LintSeverity = 'error';
 export const LINT_FIELD_REACH: Record<MetadataField, number> = {
@@ -68,6 +69,31 @@ function detectField(
   };
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const textOf = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
+
+const issueKey = (issue: unknown): string | null =>
+  isRecord(issue) && textOf(issue.offendingText) !== ''
+    ? `${textOf(issue.rule)}~${textOf(issue.offendingText)}`
+    : null;
+
+export function lintProblemOf(evidence: unknown): string | null {
+  if (
+    !isRecord(evidence) ||
+    evidence.rule !== 'metadata.fix_lint' ||
+    typeof evidence.field !== 'string' ||
+    !Array.isArray(evidence.issues)
+  ) {
+    return null;
+  }
+  const issues = evidence.issues.map(issueKey);
+  if (issues.some((issue) => issue === null)) return null;
+  return [evidence.field, ...issues].join('~');
+}
+
 function problemKey(audit: MetadataFieldAudit): string {
   const issues = actionIssues(audit).map(
     (issue) => `${issue.rule}~${issue.offendingText ?? ''}`,
@@ -79,10 +105,14 @@ function reportingMarket(
   app: ActionContextApp,
   shown: readonly DetectedAction[],
 ): DetectedAction {
+  const listed = shown.filter(
+    (detection) => !listingLost(app, detection.rule, detection.country),
+  );
+  const candidates = listed.length > 0 ? listed : shown;
   return (
-    shown.find((detection) =>
+    candidates.find((detection) =>
       app.heldLintFingerprints.has(actionFingerprint(detection)),
-    ) ?? shown[0]
+    ) ?? candidates[0]
   );
 }
 

@@ -50,6 +50,7 @@ import {
   metadataMarkets,
 } from './action-market-metadata';
 import { loadHeldFingerprints } from './held-fingerprints';
+import { loadRevisionChanges } from './action-search-changes';
 import { loadMarketRatings } from './action-market-ratings';
 
 export interface ActionAuditCheck {
@@ -155,6 +156,7 @@ export interface ActionContext {
   budget: DailyBudget;
   reviewScoreMax: number;
   rankDropThreshold: number;
+  searchRevisionChanges: ReadonlyMap<Store, readonly Date[]>;
 }
 
 export const CONTEXT_WINDOW_DAYS = 35;
@@ -331,6 +333,7 @@ export class ActionContextLoader {
       rankDropThreshold: this.config.get('ALERT_RANK_DROP_THRESHOLD', {
         infer: true,
       }),
+      searchRevisionChanges: new Map(),
     };
     if (apps.length === 0) return base;
 
@@ -346,6 +349,7 @@ export class ActionContextLoader {
       snapshots,
       marketsByApp,
       held,
+      searchRevisionChanges,
     ] = await Promise.all([
       this.prisma.keywordRanking.findMany({
         where: { appId: { in: appIds }, date: { gte: from } },
@@ -401,6 +405,7 @@ export class ActionContextLoader {
       }),
       loadMarketRatings(this.prisma, apps, now),
       loadHeldFingerprints(this.prisma, appIds, now),
+      loadRevisionChanges(this.prisma),
     ]);
 
     const rankingsByApp = groupBy(rankings, (row) => row.appId);
@@ -453,6 +458,7 @@ export class ActionContextLoader {
 
     return {
       ...base,
+      searchRevisionChanges,
       apps: live.map(({ app, tracked, metadata }) =>
         this.buildApp(
           app,

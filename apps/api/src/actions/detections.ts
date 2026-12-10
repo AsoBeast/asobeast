@@ -5,12 +5,15 @@ import { NO_TERMS, scoreImpact } from './action-impact';
 import { ACTION_DETECTORS, DetectedAction } from './action-rule';
 import { ScoredDetection } from './action-writes';
 import { listingLostIn } from './listing-loss';
+import { searchChangeInWindow } from './search-change-hold';
 
-const heldWhileListingLost = (
+const heldWhileUnjudged = (
   context: ActionContext,
   detection: DetectedAction,
+  now: Date,
 ): DetectedAction =>
-  listingLostIn(context, detection)
+  listingLostIn(context, detection) ||
+  searchChangeInWindow(context, detection, now)
     ? { ...detection, withheld: true, terms: NO_TERMS }
     : detection;
 
@@ -27,7 +30,7 @@ export function runDetectors(
       detections.push(
         ...detector
           .detect(context, now)
-          .map((detection) => heldWhileListingLost(context, detection)),
+          .map((detection) => heldWhileUnjudged(context, detection, now)),
       );
       evaluated.add(detector.rule);
     } catch (error) {

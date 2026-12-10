@@ -152,7 +152,7 @@ The creative analysis sends the least data that answers its checks.
 
 AsoBeast downloads each image from the App Store or Google Play image host as the listing shows it, up to 3 MB each, and embeds it in the request, so the provider never has to reach a store CDN. An image on any other host is sent by its address and the provider downloads it. Every image is a public store asset.
 
-The action explanation prompt receives the app's store, country and title, the rule, the priority, the impact and the evidence object, and nothing else.
+The action explanation prompt receives the app's store, country and title, the rule, the priority, the impact and the evidence object, and nothing else. The evidence goes in a block marked as untrusted reference data, because it can carry the titles and names of other developers, and the prompt tells the model never to follow an instruction inside it.
 
 The metadata draft prompt receives the store, the listing's current metadata, up to 25 tracked keywords of the home market with their scores and coverage, competitor titles and your instructions. A draft for an additional language also sends the language and the codes of your markets that read it.
 

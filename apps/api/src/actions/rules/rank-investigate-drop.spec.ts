@@ -15,7 +15,7 @@ import {
   REGRESSION_WINDOW_DAYS,
 } from './rank-investigate-drop';
 import { NO_TERMS } from '../action-impact';
-import { scoreDetection } from '../detections';
+import { runDetectors, scoreDetection } from '../detections';
 import { VOLATILITY_THRESHOLD } from './serp-volatility';
 import {
   actionContext,
@@ -449,6 +449,77 @@ describe('rank.investigate_drop', () => {
     expect(scoreDetection(unchecked[0]).fingerprint).toBe(
       scoreDetection(live[0]).fingerprint,
     );
+  });
+
+  describe('across a store search change', () => {
+    const revisedOn = (offset: number): ActionContext =>
+      actionContext([app()], {
+        searchRevisionChanges: new Map([
+          ['APP_STORE', [new Date(`${day(offset)}T05:00:00.000Z`)]],
+        ]),
+      });
+
+    it('holds a comparison whose days straddle the change', () => {
+      const detections = detectRankInvestigateDrop(revisedOn(8), NOW);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0]).toMatchObject({
+        withheld: true,
+        terms: NO_TERMS,
+        evidence: { visibilityBefore: null, visibilityAfter: null },
+      });
+    });
+
+    it('leaves out a keyword whose earlier check predates the change', () => {
+      const unchecked = Array.from({ length: 5 }, () => undefined);
+      const positions = {
+        kw_steady: Array.from({ length: 14 }, () => 2),
+        ...keywordRows('kw_fallen', 3, [
+          2,
+          2,
+          ...unchecked,
+          ...Array.from({ length: 7 }, () => 30),
+        ]),
+      };
+      const contextAt = (changes: Date[]) =>
+        actionContext(
+          [
+            contextApp({
+              ...rankedSeries('us', positions, day(13)),
+              changeEvents: [change()],
+            }),
+          ],
+          { searchRevisionChanges: new Map([['APP_STORE', changes]]) },
+        );
+
+      const live = detectRankInvestigateDrop(contextAt([]), NOW);
+      const revised = detectRankInvestigateDrop(
+        contextAt([new Date(`${day(10)}T05:00:00.000Z`)]),
+        NOW,
+      );
+
+      expect(live[0].withheld).toBeUndefined();
+      expect(revised).toHaveLength(1);
+      expect(revised[0].withheld).toBe(true);
+    });
+
+    it('stays live through runDetectors after a recent change it does not cross', () => {
+      const { detections } = runDetectors(revisedOn(10), NOW, () => undefined);
+      const drops = detections.filter(
+        (detection) => detection.rule === 'rank.investigate_drop',
+      );
+
+      expect(drops).toHaveLength(1);
+      expect(drops[0].withheld).toBeUndefined();
+      expect(drops[0].terms).not.toEqual(NO_TERMS);
+    });
+
+    it('keeps a comparison made wholly after the change live', () => {
+      const detections = detectRankInvestigateDrop(revisedOn(30), NOW);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0].withheld).toBeUndefined();
+    });
   });
 
   it('treats recovery within tolerance as resolved', () => {

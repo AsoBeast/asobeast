@@ -10,6 +10,7 @@ export const LISTING_LOSS_RULES: ReadonlySet<ActionRule> = new Set<ActionRule>([
   'keyword.add_uncovered',
   'market.improve_country',
   'serp.hold_volatile',
+  'metadata.fix_lint',
   'competitor.investigate_overtake',
 ]);
 
