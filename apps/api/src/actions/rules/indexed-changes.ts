@@ -18,7 +18,7 @@ function carriedKeywordField(
   release: ActionChangeEvent,
 ): boolean {
   if (app.store !== 'APP_STORE') return false;
-  const reads = new Set(
+  const reads = new Set<string>(
     storefrontReads(app, country).map((read) => read.localization),
   );
   const releasedAt = release.capturedAt.getTime();

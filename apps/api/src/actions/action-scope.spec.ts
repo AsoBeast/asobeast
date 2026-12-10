@@ -9,6 +9,7 @@ import {
   subjectRemoved,
 } from './action-scope';
 import { NO_EVENT_FACTS } from './action-event-facts';
+import { ANCHOR_MAX_DAYS, RANK_ANCHOR_MAX_DAYS } from './action-anchors';
 import { LISTING_LOSS_RULES } from './listing-loss';
 import { REGRESSION_WINDOW_DAYS } from './rules/rank-investigate-drop';
 import { DEFEND_WINDOW_DAYS } from './rules/keyword-defend';
@@ -368,6 +369,46 @@ describe('eventAgedOut', () => {
         dated('rank.investigate_drop', '2026-07-20'),
         NOW,
       ),
+    ).toBe(false);
+  });
+});
+
+describe('a done drop whose anchor ran out', () => {
+  const anchoredSince = (days: number) =>
+    contextOf({
+      anchors: new Map([
+        ['fp_drop', { since: dateDaysAgo(NOW, days), evidence: {} }],
+      ]),
+    });
+  const drop = subject('rank.investigate_unexplained_drop', {
+    keywordId: null,
+    fingerprint: 'fp_drop',
+  });
+
+  it('never confirms a done drop whose anchor ran out', () => {
+    expect(
+      cannotConfirm(anchoredSince(RANK_ANCHOR_MAX_DAYS + 1), drop, NOW),
+    ).toBe(true);
+    expect(cannotConfirm(anchoredSince(10), drop, NOW)).toBe(false);
+  });
+
+  it('reads the limit of each anchored rule', () => {
+    const conversion = {
+      ...drop,
+      rule: 'conversion.investigate_drop' as const,
+    };
+
+    expect(cannotConfirm(anchoredSince(ANCHOR_MAX_DAYS), conversion, NOW)).toBe(
+      false,
+    );
+    expect(
+      cannotConfirm(anchoredSince(ANCHOR_MAX_DAYS + 1), conversion, NOW),
+    ).toBe(true);
+  });
+
+  it('confirms a row it holds no anchor for', () => {
+    expect(
+      cannotConfirm(anchoredSince(60), { ...drop, fingerprint: 'other' }, NOW),
     ).toBe(false);
   });
 });

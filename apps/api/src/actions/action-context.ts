@@ -55,6 +55,7 @@ import {
   loadKeywordFieldSaves,
 } from './action-keyword-field-saves';
 import { KEYWORD_FIELD_RELEASE_DAYS } from './rules/indexed-changes';
+import { AnchorsByFingerprint, loadAnchors } from './action-anchors';
 import { loadRevisionChanges } from './action-search-changes';
 import { loadMarketRatings } from './action-market-ratings';
 
@@ -136,6 +137,7 @@ export interface ActionContextApp {
   heldCappedFingerprints: ReadonlySet<string>;
   declinedKeywordFingerprints: ReadonlySet<string>;
   movedKeywordFingerprints: ReadonlySet<string>;
+  anchors: AnchorsByFingerprint;
   audit: ActionAuditSnapshot | null;
   changeEvents: ActionChangeEvent[];
   keywordFieldSaves: readonly KeywordFieldSave[];
@@ -359,6 +361,7 @@ export class ActionContextLoader {
       held,
       searchRevisionChanges,
       keywordFieldSaves,
+      anchors,
     ] = await Promise.all([
       this.prisma.keywordRanking.findMany({
         where: { appId: { in: appIds }, date: { gte: from } },
@@ -420,6 +423,7 @@ export class ActionContextLoader {
         appIds,
         daysAgo(now, CONTEXT_WINDOW_DAYS + KEYWORD_FIELD_RELEASE_DAYS),
       ),
+      loadAnchors(this.prisma, appIds),
     ]);
 
     const rankingsByApp = groupBy(rankings, (row) => row.appId);
@@ -493,6 +497,7 @@ export class ActionContextLoader {
             declined: held.declined.get(app.id) ?? new Set(),
             moved: held.moved.get(app.id) ?? new Set(),
             keywordFieldSaves: keywordFieldSaves.get(app.id) ?? [],
+            anchors: anchors.get(app.id) ?? new Map(),
           },
           serpByKeyword,
           volatility,
@@ -581,6 +586,7 @@ export class ActionContextLoader {
       declined: ReadonlySet<string>;
       moved: ReadonlySet<string>;
       keywordFieldSaves: readonly KeywordFieldSave[];
+      anchors: AnchorsByFingerprint;
     },
     serpByKeyword: Map<
       string,
@@ -666,6 +672,7 @@ export class ActionContextLoader {
       heldCappedFingerprints: rows.heldCapped,
       declinedKeywordFingerprints: rows.declined,
       movedKeywordFingerprints: rows.moved,
+      anchors: rows.anchors,
       audit: toAuditSnapshot(rows.audit),
       changeEvents: changeEventsOf(rows.changes, app.country),
       keywordFieldSaves: rows.keywordFieldSaves,

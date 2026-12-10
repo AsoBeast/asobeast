@@ -149,6 +149,8 @@ interface HeldActionRow {
   keywordId?: string | null;
   evidence?: unknown;
   lastSeenAt?: Date;
+  verifiedAt?: Date | null;
+  firstSeenAt?: Date;
 }
 
 type Filter = string | { in: string[] } | { not: string };
@@ -156,7 +158,8 @@ type Filter = string | { in: string[] } | { not: string };
 interface HeldWhere {
   appId?: { in: string[] };
   rule: Filter;
-  status: Filter;
+  status?: Filter;
+  OR?: Array<{ status: Filter; verifiedAt?: null }>;
   keywordId?: { not: null };
   lastSeenAt?: { gte: Date };
 }
@@ -176,10 +179,17 @@ const heldRows = (rows: readonly HeldActionRow[], where: HeldWhere) =>
         status = 'OPEN',
         keywordId = null,
         lastSeenAt = NOW,
+        verifiedAt = null,
       }) =>
         (where.appId === undefined || where.appId.in.includes(appId)) &&
         passes(where.rule, rule) &&
-        passes(where.status, status) &&
+        (where.status === undefined || passes(where.status, status)) &&
+        (where.OR === undefined ||
+          where.OR.some(
+            (branch) =>
+              passes(branch.status, status) &&
+              (branch.verifiedAt === undefined || verifiedAt === null),
+          )) &&
         (where.keywordId === undefined || keywordId !== null) &&
         (where.lastSeenAt === undefined ||
           lastSeenAt.getTime() >= where.lastSeenAt.gte.getTime()),
@@ -192,7 +202,16 @@ const heldRows = (rows: readonly HeldActionRow[], where: HeldWhere) =>
         country = 'us',
         keywordId = null,
         evidence = {},
-      }) => ({ appId, fingerprint, store, country, keywordId, evidence }),
+        firstSeenAt = NOW,
+      }) => ({
+        appId,
+        fingerprint,
+        store,
+        country,
+        keywordId,
+        evidence,
+        firstSeenAt,
+      }),
     );
 
 const buildPrisma = (data: PrismaStubData = {}) => ({
@@ -1336,6 +1355,45 @@ describe('ActionContextLoader', () => {
     expect(context.apps[0].defaultLocalization).toBe('es-MX');
     expect(context.apps[0].keywordFieldSaves).toEqual([
       { localization: 'en-US', savedAt },
+    ]);
+  });
+
+  it('anchors each app on its held rows of the anchored rules', async () => {
+    const context = await loaderFor(
+      buildPrisma({
+        heldActions: [
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_open',
+            rule: 'rank.investigate_unexplained_drop',
+            evidence: { since: '2026-07-10', visibilityBefore: 63.1 },
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_verified',
+            rule: 'conversion.investigate_drop',
+            status: 'DONE',
+            verifiedAt: NOW,
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_resolved',
+            rule: 'reviews.investigate_rating_decline',
+            status: 'RESOLVED',
+          },
+        ],
+      }),
+      [],
+    ).load(budget, NOW);
+
+    expect([...context.apps[0].anchors.entries()]).toEqual([
+      [
+        'fp_open',
+        {
+          since: '2026-07-10',
+          evidence: { since: '2026-07-10', visibilityBefore: 63.1 },
+        },
+      ],
     ]);
   });
 

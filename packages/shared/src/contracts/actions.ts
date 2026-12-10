@@ -326,6 +326,7 @@ export interface RankInvestigateUnexplainedDropEvidence {
   droppedKeywords: ActionDroppedKeyword[];
   meanVolatility: number | null;
   lastOwnChangeAt: string | null;
+  since?: string;
 }
 
 export interface ActionOvertakenKeyword {

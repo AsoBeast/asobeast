@@ -7,8 +7,10 @@ import {
   rankInvestigateUnexplainedDropDetector,
   UNEXPLAINED_BASELINE_FROM_DAYS,
   UNEXPLAINED_MIN_BASELINE_POINTS,
+  UNEXPLAINED_MIN_VISIBILITY_DROP,
   UNEXPLAINED_WINDOW_DAYS,
 } from './rank-investigate-unexplained-drop';
+import { RANK_ANCHOR_MAX_DAYS } from '../action-anchors';
 import {
   actionContext,
   contextApp,
@@ -99,6 +101,64 @@ const titleChange = (offset: number, country = 'us'): ActionChangeEvent => ({
 const detect = (apps: ActionContextApp[]) =>
   detectRankInvestigateUnexplainedDrop(actionContext(apps), NOW);
 
+type PositionAt = (
+  offset: number,
+  keywordId: string,
+) => number | null | undefined;
+
+const ORIGINAL = Array.from({ length: 5 }, (_, index) => `kw_us_${index + 1}`);
+
+const lasting = (
+  positionAt: PositionAt,
+  days = 35,
+  keywordIds: readonly string[] = ORIGINAL,
+): ActionContextApp =>
+  contextApp(
+    rankedSeries(
+      'us',
+      Object.fromEntries(
+        keywordIds.map((keywordId) => [
+          keywordId,
+          Array.from({ length: days }, (_, index) =>
+            positionAt(days - 1 - index, keywordId),
+          ),
+        ]),
+      ),
+      day(days - 1),
+      (keywordId) => ({ text: `phrase ${keywordId.split('_').at(-1)}` }),
+    ),
+  );
+
+const fellAt =
+  (fallOffset: number, fallen = 30): PositionAt =>
+  (offset) =>
+    offset > fallOffset ? 2 : fallen;
+
+const LIVE_SUBJECT = {
+  rule: 'rank.investigate_unexplained_drop' as const,
+  appId: 'app_1',
+  store: 'APP_STORE' as const,
+  country: 'us',
+  keywordId: null,
+  discriminator: null,
+};
+
+const STORED = {
+  rule: 'rank.investigate_unexplained_drop',
+  visibilityBefore: 63.1,
+  visibilityAfter: 20.2,
+  visibilityDelta: 42.9,
+};
+
+const anchored = (
+  base: ActionContextApp,
+  since: string,
+  evidence: unknown = { ...STORED, since },
+): ActionContextApp => ({
+  ...base,
+  anchors: new Map([[actionFingerprint(LIVE_SUBJECT), { since, evidence }]]),
+});
+
 describe('rank.investigate_unexplained_drop', () => {
   it('fires on a home drop that followed no change of yours', () => {
     const context = actionContext([app([{ country: 'us' }])]);
@@ -123,6 +183,7 @@ describe('rank.investigate_unexplained_drop', () => {
         droppedKeywords: [],
         meanVolatility: 10,
         lastOwnChangeAt: null,
+        since: day(0),
       },
     });
     expect(scoreImpact(detection.rule, detection.terms)).toEqual({
@@ -284,6 +345,143 @@ describe('rank.investigate_unexplained_drop', () => {
 
       expect(detection.withheld).toBeUndefined();
       expect(detection.evidence).toMatchObject({ lastOwnChangeAt: null });
+    });
+  });
+
+  describe('a drop that lasts', () => {
+    it('keeps firing on day twenty against the stored level', () => {
+      const [detection] = detect([anchored(lasting(fellAt(20)), day(20))]);
+
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).toMatchObject({
+        visibilityBefore: 63.1,
+        visibilityAfter: 20.2,
+        visibilityDelta: 42.9,
+        since: day(20),
+      });
+    });
+
+    it('stops once visibility is back within the minimum drop', () => {
+      expect(
+        detect([
+          anchored(
+            lasting((offset) => (offset > 20 || offset <= 2 ? 2 : 30)),
+            day(20),
+          ),
+        ]),
+      ).toEqual([]);
+    });
+
+    it('fires at exactly the minimum drop under the stored level', () => {
+      const stored = (visibilityBefore: number) =>
+        detect([
+          anchored(lasting(fellAt(20)), day(20), {
+            ...STORED,
+            visibilityBefore,
+          }),
+        ]);
+
+      expect(stored(20.2 + UNEXPLAINED_MIN_VISIBILITY_DROP)).toHaveLength(1);
+      expect(stored(20.1 + UNEXPLAINED_MIN_VISIBILITY_DROP)).toEqual([]);
+    });
+
+    it('keeps the stored level while the sliding baseline is lower', () => {
+      const sliding = detect([lasting(fellAt(10))]);
+      const [detection] = detect([anchored(lasting(fellAt(10)), day(10))]);
+
+      expect(sliding[0].evidence).toMatchObject({ visibilityBefore: 41.6 });
+      expect(detection.evidence).toMatchObject({
+        visibilityBefore: 63.1,
+        visibilityAfter: 20.2,
+      });
+    });
+
+    it('lets the anchor go after 27 days', () => {
+      const since = (offset: number) =>
+        detect([anchored(lasting(fellAt(offset), 40), day(offset))]);
+
+      expect(since(RANK_ANCHOR_MAX_DAYS + 1)).toEqual([]);
+      expect(since(RANK_ANCHOR_MAX_DAYS)).toHaveLength(1);
+    });
+
+    it('holds a fresh fall your later change explains', () => {
+      const base = anchored(
+        lasting((offset) => (offset > 20 ? 2 : offset > 4 ? 10 : 30)),
+        day(20),
+      );
+      const detections = detect([{ ...base, changeEvents: [titleChange(5)] }]);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0].withheld).toBe(true);
+      expect(actionFingerprint(detections[0])).toBe(
+        actionFingerprint(LIVE_SUBJECT),
+      );
+    });
+
+    it('holds across a search change after the anchor day', () => {
+      const detections = detectRankInvestigateUnexplainedDrop(
+        actionContext([anchored(lasting(fellAt(20)), day(20))], {
+          searchRevisionChanges: new Map([
+            ['APP_STORE', [new Date(`${day(5)}T06:00:00.000Z`)]],
+          ]),
+        }),
+        NOW,
+      );
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0].withheld).toBe(true);
+      expect(actionFingerprint(detections[0])).toBe(
+        actionFingerprint(LIVE_SUBJECT),
+      );
+    });
+
+    it('leaves keywords added after the baseline out of the current level', () => {
+      const added = ['kw_us_6', 'kw_us_7', 'kw_us_8'];
+      const later = ['kw_us_9', 'kw_us_10', 'kw_us_11'];
+      const firstDay = (keywordId: string) =>
+        added.includes(keywordId) ? 25 : 15;
+      const withAdded = (original: PositionAt) =>
+        anchored(
+          lasting(
+            (offset, keywordId) =>
+              ORIGINAL.includes(keywordId)
+                ? original(offset, keywordId)
+                : offset <= firstDay(keywordId)
+                  ? null
+                  : undefined,
+            35,
+            [...ORIGINAL, ...added, ...later],
+          ),
+          day(20),
+        );
+
+      const [detection] = detect([withAdded(fellAt(20))]);
+      expect(detection.evidence).toMatchObject({
+        visibilityBefore: 63.1,
+        visibilityAfter: 20.2,
+      });
+      expect(
+        detect([withAdded((offset) => (offset > 20 || offset <= 2 ? 2 : 30))]),
+      ).toEqual([]);
+    });
+
+    it("reads nothing from a held row's placeholder", () => {
+      const placeholder = {
+        ...STORED,
+        visibilityBefore: 0,
+        visibilityAfter: 0,
+        visibilityDelta: 0,
+      };
+
+      expect(
+        detect([anchored(lasting(fellAt(20)), day(20), placeholder)]),
+      ).toEqual(detect([lasting(fellAt(20))]));
+    });
+
+    it('stamps the first day on a new drop', () => {
+      const [detection] = detect([app([{ country: 'us' }])]);
+
+      expect(detection.evidence).toMatchObject({ since: day(0) });
     });
   });
 

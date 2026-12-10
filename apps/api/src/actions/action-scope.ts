@@ -1,4 +1,9 @@
 import { ActionRule, isActionRule } from '@asobeast/shared';
+import {
+  ANCHOR_MAX_DAYS_BY_RULE,
+  anchorExpired,
+  isAnchoredRule,
+} from './action-anchors';
 import type { ActionContext, ActionContextApp } from './action-context';
 import type { EventFacts } from './action-event-facts';
 import { appListings } from './action-market-metadata';
@@ -28,6 +33,7 @@ export const MARKET_LISTING_RULES: ReadonlySet<ActionRule> =
 
 export interface ScopedSubject extends ListingSubject {
   keywordId: string | null;
+  fingerprint?: string;
   facts?: EventFacts;
 }
 
@@ -136,9 +142,26 @@ export function eventAgedOut(
   );
 }
 
+function anchorRanOut(
+  context: ActionContext,
+  subject: ScopedSubject,
+  now: Date,
+): boolean {
+  const app = appOf(context, subject);
+  if (app === undefined || subject.fingerprint === undefined) return false;
+  if (!isAnchoredRule(subject.rule)) return false;
+  const anchor = app.anchors.get(subject.fingerprint);
+  return (
+    anchor !== undefined &&
+    anchorExpired(anchor, now, ANCHOR_MAX_DAYS_BY_RULE[subject.rule])
+  );
+}
+
 export const cannotConfirm = (
   context: ActionContext,
   subject: ScopedSubject,
   now: Date,
 ): boolean =>
-  subjectRemoved(context, subject) || eventAgedOut(context, subject, now);
+  subjectRemoved(context, subject) ||
+  eventAgedOut(context, subject, now) ||
+  anchorRanOut(context, subject, now);
