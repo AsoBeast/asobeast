@@ -1,6 +1,10 @@
 import type { ActionContext } from './action-context';
 import { cannotJudge } from './action-scope';
-import type { ExistingRow, ScoredDetection } from './action-writes';
+import {
+  ExistingRow,
+  ScoredDetection,
+  WAITING_STATUSES,
+} from './action-writes';
 import { lintProblemOf } from './rules/metadata-fix-lint';
 
 const lintKey = (appId: string, problem: string): string =>
@@ -12,14 +16,14 @@ export const reportedLintProblems = (
   new Set(
     kept.flatMap((detection) => {
       const problem = lintProblemOf(detection.evidence);
-      return detection.withheld === true || problem === null
-        ? []
-        : [lintKey(detection.appId, problem)];
+      return problem === null ? [] : [lintKey(detection.appId, problem)];
     }),
   );
 
 const lintMoved = (row: ExistingRow, reported: ReadonlySet<string>): boolean =>
-  row.lintProblem !== null && reported.has(lintKey(row.appId, row.lintProblem));
+  WAITING_STATUSES.has(row.status) &&
+  row.lintProblem !== null &&
+  reported.has(lintKey(row.appId, row.lintProblem));
 
 export const waitsUnjudged = (
   context: ActionContext,

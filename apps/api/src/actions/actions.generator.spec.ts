@@ -1224,6 +1224,52 @@ describe('ActionsGenerator', () => {
         expect(result.opened).toBe(1);
       });
 
+      it('resolves a snoozed action left in the unlisted market', async () => {
+        const [row] = strandedRow();
+        const result = await run(
+          [
+            {
+              ...row,
+              status: 'SNOOZED',
+              snoozedUntil: new Date(NOW.getTime() + DAY_MS),
+            },
+          ],
+          lintIn('gb'),
+        );
+
+        expect(result.resolved).toBe(1);
+      });
+
+      it('confirms nothing for a done action left in the unlisted market', async () => {
+        const [row] = strandedRow();
+        const result = await run([{ ...row, status: 'DONE' }], lintIn('gb'));
+
+        expect(result.verified).toBe(0);
+      });
+
+      it('keeps every action held while only unlisted markets show the problem', async () => {
+        const [row] = strandedRow();
+        const nz = {
+          ...row,
+          id: 'act_nz',
+          fingerprint: 'stranded_nz',
+          country: 'nz',
+        };
+        useDetectors([
+          {
+            rule: 'metadata.fix_lint',
+            detect: () => [{ ...lintIn('au'), withheld: true }],
+          },
+        ]);
+
+        const result = await generatorFor(
+          lostContext({ unlistedMarkets: new Set(['au', 'nz']) }),
+          buildPrisma([nz]),
+        ).generateForWorkspace(budget, NOW);
+
+        expect(result.resolved).toBe(0);
+      });
+
       it('keeps holding it while the listed market shows another problem', async () => {
         const result = await run(strandedRow(), lintIn('gb', 'best'));
 
