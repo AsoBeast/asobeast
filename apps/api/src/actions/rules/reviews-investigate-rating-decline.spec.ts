@@ -303,6 +303,47 @@ describe('reviews.investigate_rating_decline', () => {
       });
     });
 
+    const lowAfter = (version: string, days: number[]) =>
+      days.map((daysAgo) => review(1, daysAgo, { version }));
+
+    it('names no release when a few low reviews came before it', () => {
+      const [detection] = detect([
+        contextApp({
+          reviews: [
+            ...lowAfter('1.0', [13, 12, 11, 10]),
+            ...lowAfter('2.0', [5, 3, 1]),
+            ...spread(BASELINE, 34, 15),
+          ],
+          latestVersion: '2.0',
+          releases: [{ version: '2.0', releasedAt: daysBefore(6) }],
+        }),
+      ]);
+
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).not.toHaveProperty('release');
+    });
+
+    it('falls back to an older release when the newest cannot be judged', () => {
+      const [detection] = detect([
+        contextApp({
+          reviews: [
+            ...lowAfter('1.5', [12, 11, 10]),
+            ...lowAfter('2.0', [5, 4, 3, 2]),
+            ...spread(BASELINE, 34, 15),
+          ],
+          latestVersion: '2.0',
+          releases: [
+            { version: '2.0', releasedAt: daysBefore(6) },
+            { version: '1.5', releasedAt: daysBefore(13) },
+          ],
+        }),
+      ]);
+
+      expect(detection.evidence).toMatchObject({
+        release: { version: '1.5' },
+      });
+    });
+
     it('names no release without one', () => {
       const [detection] = detect([app()]);
       expect(detection.evidence).not.toHaveProperty('release');

@@ -66,14 +66,20 @@ function releaseOf(
   baselineAverage: number,
   reviewScoreMax: number,
 ): RatingDeclineRelease | null {
+  const before = (releasedAt: Date): DatedReview[] =>
+    recent.filter((review) => review.reviewedAt < releasedAt);
+  const judgeable = ({ releasedAt }: Release): boolean => {
+    const count = before(releasedAt).length;
+    return count === 0 || count >= RATING_DECLINE_MIN_REVIEWS;
+  };
   const visibleBefore = (releasedAt: Date): boolean => {
-    const before = recent.filter((review) => review.reviewedAt < releasedAt);
+    const earlier = before(releasedAt);
     return (
-      before.length >= RATING_DECLINE_MIN_REVIEWS &&
-      round2(baselineAverage - average(before)) >= RATING_DECLINE_MIN_DROP
+      earlier.length >= RATING_DECLINE_MIN_REVIEWS &&
+      round2(baselineAverage - average(earlier)) >= RATING_DECLINE_MIN_DROP
     );
   };
-  const release = attributedRelease(releases, visibleBefore);
+  const release = attributedRelease(releases.filter(judgeable), visibleBefore);
   if (!release) return null;
   const onVersion = recent.filter(
     (review) => review.version === release.version,
