@@ -29,7 +29,7 @@ const STROKE_LETTERS: ReadonlyMap<string, string> = new Map([
   ['œ', 'oe'],
 ]);
 
-export const siblingKey = (text: string): string =>
+const siblingKey = (text: string): string =>
   [...searchKey(text)]
     .map((letter) => STROKE_LETTERS.get(letter) ?? letter)
     .join('');
