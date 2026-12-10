@@ -168,25 +168,25 @@ function detectForChange(
   const { app, country } = market;
   const before = points.filter((point) => point.date < change.date);
   const after = points.filter((point) => point.date >= change.date);
-  if (
+  if (points.length === 0) return null;
+  const thin =
     before.length < REGRESSION_MIN_OBSERVED_DAYS ||
-    after.length < REGRESSION_MIN_OBSERVED_DAYS
-  ) {
-    return null;
-  }
+    after.length < REGRESSION_MIN_OBSERVED_DAYS;
 
-  const comparison = comparableVisibility(
-    app.keywordsByCountry.get(country) ?? [],
-    app.rankingDaysByKeyword,
-    before.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
-    points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
-  );
+  const comparison = thin
+    ? null
+    : comparableVisibility(
+        app.keywordsByCountry.get(country) ?? [],
+        app.rankingDaysByKeyword,
+        before.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
+        points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
+      );
   const dropped = droppedKeywords(app, country, change.date, rankDropThreshold);
   const delta = deltaOf(comparison);
   const visibilityFell =
     delta !== null && delta >= REGRESSION_MIN_VISIBILITY_DROP;
   const keywordsFell = dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS;
-  const held = comparison === null && !keywordsFell;
+  const held = thin || (comparison === null && !keywordsFell);
   if (!held && !visibilityFell && !keywordsFell) return null;
   if (
     comparison !== null &&

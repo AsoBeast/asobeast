@@ -14,6 +14,8 @@ import {
   REGRESSION_MIN_OBSERVED_DAYS,
   REGRESSION_WINDOW_DAYS,
 } from './rank-investigate-drop';
+import { NO_TERMS } from '../action-impact';
+import { scoreDetection } from '../detections';
 import { VOLATILITY_THRESHOLD } from './serp-volatility';
 import {
   actionContext,
@@ -382,20 +384,57 @@ describe('rank.investigate_drop', () => {
     ]);
   });
 
-  it('needs enough observed days on both sides of the change', () => {
-    expect(
-      detectRankInvestigateDrop(
-        context([
-          app(
-            history({
-              beforeDays: REGRESSION_MIN_OBSERVED_DAYS - 1,
-              afterDays: REGRESSION_MIN_OBSERVED_DAYS - 1,
-            }),
-          ),
-        ]),
-        NOW,
-      ),
-    ).toEqual([]);
+  it('holds the action while either side has too few observed days', () => {
+    const detections = detectRankInvestigateDrop(
+      context([
+        app(
+          history({
+            beforeDays: REGRESSION_MIN_OBSERVED_DAYS - 1,
+            afterDays: REGRESSION_MIN_OBSERVED_DAYS - 1,
+          }),
+        ),
+      ]),
+      NOW,
+    );
+
+    expect(detections).toHaveLength(1);
+    expect(detections[0]).toMatchObject({
+      rule: 'rank.investigate_drop',
+      country: 'us',
+      discriminator: CHANGED_AT,
+      withheld: true,
+      terms: NO_TERMS,
+    });
+  });
+
+  it('holds a market action whose history before the change thinned out', () => {
+    const live = detectRankInvestigateDrop(
+      context([
+        app({
+          ...history({ country: 'de' }),
+          changeEvents: [change(CHANGE_OFFSET, 'title', 'de')],
+        }),
+      ]),
+      NOW,
+    );
+    const thinned = detectRankInvestigateDrop(
+      context([
+        app({
+          ...history({
+            country: 'de',
+            beforeDays: REGRESSION_MIN_OBSERVED_DAYS - 1,
+          }),
+          changeEvents: [change(CHANGE_OFFSET, 'title', 'de')],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(thinned).toHaveLength(1);
+    expect(thinned[0].withheld).toBe(true);
+    expect(scoreDetection(thinned[0]).fingerprint).toBe(
+      scoreDetection(live[0]).fingerprint,
+    );
   });
 
   it('stays silent when there is no visibility history at all', () => {
