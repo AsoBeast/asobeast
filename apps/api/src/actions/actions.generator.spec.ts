@@ -3583,7 +3583,9 @@ describe('ActionsGenerator', () => {
       const held = await run(done, [], anchoredSince(10));
 
       expect(expired.result.verified).toBe(0);
-      expect(expired.prisma.updated).toEqual([]);
+      expect(expired.prisma.updated.map(({ data }) => data)).toEqual([
+        { missedSince: null },
+      ]);
       expect(held.result.verified).toBe(1);
     });
   });
