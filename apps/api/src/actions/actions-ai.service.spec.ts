@@ -1,6 +1,7 @@
 import {
   BadGatewayException,
   ConflictException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { AiGateway } from '../ai/ai-gateway.service';
@@ -449,6 +450,19 @@ describe('ActionsAiService.explain', () => {
 
     expect(result.explanation).toBe('Your title is missing it.');
     expect(prisma.actionItem.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs an explanation it answered without storing', async () => {
+    const prisma = buildPrisma();
+    prisma.actionItem.updateMany.mockResolvedValue({ count: 0 });
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+
+    await serviceFor(prisma).explain('act_1', 'usr_1');
+
+    expect(log).toHaveBeenCalledWith(
+      'explanation of act_1 not stored: the action changed while it was written',
+    );
+    log.mockRestore();
   });
 
   it('keeps the call counted when storing the explanation fails', async () => {

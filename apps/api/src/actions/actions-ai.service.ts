@@ -2,6 +2,7 @@ import {
   BadGatewayException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -100,6 +101,7 @@ function isExplanation(value: unknown): value is ExplanationOutput {
 
 @Injectable()
 export class ActionsAiService {
+  private readonly logger = new Logger(ActionsAiService.name);
   private readonly inFlight = new Map<string, Promise<ActionExplanation>>();
 
   constructor(
@@ -187,7 +189,7 @@ export class ActionsAiService {
 
     const generatedAt = new Date();
     const explanation = output.explanation.trim();
-    await this.prisma.actionItem.updateMany({
+    const { count } = await this.prisma.actionItem.updateMany({
       where: { id: actionId, updatedAt: row.updatedAt },
       data: {
         aiExplanation: explanation,
@@ -195,6 +197,11 @@ export class ActionsAiService {
         aiGeneratedAt: generatedAt,
       },
     });
+    if (count === 0) {
+      this.logger.log(
+        `explanation of ${actionId} not stored: the action changed while it was written`,
+      );
+    }
 
     return {
       explanation,
