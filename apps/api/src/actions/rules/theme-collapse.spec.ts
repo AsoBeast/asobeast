@@ -39,6 +39,16 @@ describe('collapseThemes', () => {
     ).toEqual(['update broke login', 'update drains battery']);
   });
 
+  it('never lets a stored broad word stand for two complaints', () => {
+    expect(
+      themesOf([
+        candidate('update', ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'], true),
+        candidate('update broke login', ['r1', 'r2', 'r3']),
+        candidate('update drains battery', ['r4', 'r5', 'r6']),
+      ]),
+    ).toEqual(['update broke login', 'update drains battery']);
+  });
+
   it('keeps the theme an open action names over a longer one', () => {
     expect(
       themesOf([

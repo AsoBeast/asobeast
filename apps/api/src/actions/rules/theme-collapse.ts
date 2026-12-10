@@ -25,7 +25,6 @@ const sharesWord = (left: string, right: string): boolean => {
 interface Group<T> {
   lead: T;
   ids: ReadonlySet<string>;
-  stored: T | null;
 }
 
 function joins<T extends ThemeCandidate>(
@@ -45,16 +44,23 @@ export function collapseThemes<T extends ThemeCandidate>(
   candidates: readonly T[],
 ): T[] {
   const groups: Group<T>[] = [];
+  const stored: Group<T>[] = [];
   for (const candidate of [...candidates].sort(byStrength)) {
     const ids = new Set(candidate.reviewIds);
-    const group = groups.find((entry) => joins(candidate, ids, entry));
-    if (!group) {
-      groups.push({ lead: candidate, ids, stored: null });
-    } else if (candidate.held && group.stored === null) {
-      group.stored = candidate;
+    if (!groups.some((group) => joins(candidate, ids, group))) {
+      groups.push({ lead: candidate, ids });
+    } else if (candidate.held) {
+      stored.push({ lead: candidate, ids });
     }
   }
-  return groups.map(({ lead, stored }) =>
-    lead.held ? lead : (stored ?? lead),
-  );
+  const joinedBy = ({ lead, ids }: Group<T>) =>
+    groups.filter((group) => joins(lead, ids, group));
+  const nameOf = (group: Group<T>): T =>
+    group.lead.held
+      ? group.lead
+      : (stored.find((entry) => {
+          const joined = joinedBy(entry);
+          return joined.length === 1 && joined[0] === group;
+        })?.lead ?? group.lead);
+  return groups.map(nameOf);
 }
