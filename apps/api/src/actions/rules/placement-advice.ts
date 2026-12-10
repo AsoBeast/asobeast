@@ -57,6 +57,7 @@ const toActionPlacement = ({
   free,
   room,
   removes,
+  forms,
 }: KeywordPlacement): ActionPlacement => ({
   field,
   words,
@@ -64,6 +65,7 @@ const toActionPlacement = ({
   free,
   room,
   ...(removes ? { removes } : {}),
+  ...(forms ? { forms } : {}),
 });
 
 export function adviceFrom(

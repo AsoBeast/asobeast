@@ -107,21 +107,33 @@ export function contentWordsOf(keyword: string): string[] {
   ];
 }
 
+export const containingToken = (
+  word: string,
+  present: ReadonlySet<string>,
+): string | undefined =>
+  isUnsegmented(word)
+    ? [...present].find((token) => containsTerm(token, word))
+    : undefined;
+
 export const isContainedInPresent = (
   word: string,
   present: ReadonlySet<string>,
-): boolean =>
-  isUnsegmented(word) &&
-  [...present].some((token) => containsTerm(token, word));
+): boolean => containingToken(word, present) !== undefined;
+
+export const listedFormOf = (
+  word: string,
+  present: ReadonlySet<string>,
+): string | null =>
+  containingToken(word, present) ??
+  [...present].find(
+    (other) => isPluralOf(word, other) || isPluralOf(other, word),
+  ) ??
+  null;
 
 export const isFormOfPresent = (
   word: string,
   present: ReadonlySet<string>,
-): boolean =>
-  isContainedInPresent(word, present) ||
-  [...present].some(
-    (other) => isPluralOf(word, other) || isPluralOf(other, word),
-  );
+): boolean => listedFormOf(word, present) !== null;
 
 export function wordsToAdd(
   keyword: string,

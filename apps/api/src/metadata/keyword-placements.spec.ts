@@ -315,6 +315,50 @@ describe('keywordPlacements', () => {
     });
   });
 
+  describe('App Store: the form of a word the listing holds', () => {
+    it('names the listed form of a word it leaves out', () => {
+      const placement = inField(
+        placementsOf(
+          Store.APP_STORE,
+          texts({ title: 'Lumen Editor' }),
+          tracked('photo editors'),
+        ),
+        'subtitle',
+      );
+
+      expect(placement.words).toBe('photo');
+      expect(placement.forms).toEqual({ editors: 'editor' });
+    });
+
+    it('leaves forms out when the listing holds the exact word', () => {
+      const placement = inField(
+        placementsOf(
+          Store.APP_STORE,
+          texts({ title: 'Lumen Editor' }),
+          tracked('photo editor'),
+        ),
+        'subtitle',
+      );
+
+      expect(placement.words).toBe('photo');
+      expect(placement).not.toHaveProperty('forms');
+    });
+
+    it('names the token a spaceless word sits in', () => {
+      const placement = inField(
+        placementsOf(
+          Store.APP_STORE,
+          texts({ title: '写真加工' }),
+          tracked('写真 フィルター'),
+        ),
+        'subtitle',
+      );
+
+      expect(placement.words).toBe('フィルター');
+      expect(placement.forms).toEqual({ 写真: '写真加工' });
+    });
+  });
+
   it('App Store: the own brand blocks the keyword field', () => {
     const placements = placementsOf(
       Store.APP_STORE,
