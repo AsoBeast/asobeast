@@ -9,7 +9,12 @@ import {
   holdsJoined,
   wordMatches,
 } from './brand-words';
-import { isOwnLeader, namedByLeaders, OwnIdentity } from './leader-brands';
+import {
+  isOwnLeader,
+  namedByLeaders,
+  namedByOwnLeaders,
+  OwnIdentity,
+} from './leader-brands';
 
 export const GENERIC_SERP_RELEVANCE = 0.5;
 export const CATEGORY_NAME_COMPETITORS = 2;
@@ -102,11 +107,13 @@ export function classifyKeyword(
   if (profile.own.some(holds)) return 'ownBrand';
   if (profile.competitors.some(holds)) return 'competitorBrand';
   if (profile.categories.some(holds)) return 'generic';
-  if (namedByLeaders(words, keyword.leaders ?? [], profile.identity)) {
+  const leaders = keyword.leaders ?? [];
+  if (namedByLeaders(words, leaders, profile.identity)) {
     return 'competitorBrand';
   }
+  if (namedByOwnLeaders(words, leaders, profile.identity)) return 'ownBrand';
   if (!keyword.flags.includes('brand')) return 'generic';
-  const [first] = keyword.leaders ?? [];
+  const [first] = leaders;
   return first && isOwnLeader(first, profile.identity)
     ? 'ownBrand'
     : 'competitorBrand';

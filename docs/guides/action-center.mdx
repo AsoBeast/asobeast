@@ -17,7 +17,7 @@ It reads only the database. Generation makes zero store requests and consumes no
   ![The Action Center at desktop width: the header with what the last run changed, four figures, the Start here panel, the toolbar, the queue grouped by priority and the progress rail beside it](/images/action-center/queue-light.png)
 </Frame>
 
-The header says what the day of the last run opened and closed, when the queue was last generated and how many new actions the per app cap withheld. **Generate now** queues an extra run.
+The header says what the day of the last run opened and closed, when the queue was last generated and how many new actions the per app cap withheld. The withheld count covers the whole workspace, also when the page is filtered to one app, store or market. **Generate now** queues an extra run.
 
 Four figures sit under it:
 
@@ -86,7 +86,7 @@ A change in how the store's search works after that day holds the rank rule inst
 
 ### Closing and returning on two days
 
-A run can miss a check, read a thin window or meet a store outage, so one day is never enough to close or reopen an action. A rule has to stay quiet on two UTC days, each seen by a run, before an open or snoozed action resolves or a done action is confirmed. A resolved or confirmed action reopens only after its rule fires on two UTC days running; the first day only records that it was seen. A reopened action counts against `ACTIONS_MAX_OPEN_PER_APP` like a new one, so a flood of returning actions cannot pass the cap. A run that does not happen, such as a day the server was off, neither closes nor reopens anything.
+A run can miss a check, read a thin window or meet a store outage, so one day is never enough to close or reopen an action. A rule has to stay quiet on two UTC days, each seen by a run, before an open or snoozed action resolves or a done action is confirmed. Those two runs must also be at least 12 hours apart, so a run just before midnight and another just after count as one. The count starts again when a run could not judge the action in between (a paused keyword, a lost listing, a market it could not read, a store search change) and when you snooze, dismiss, reopen or undo a change to it. A resolved or confirmed action reopens only after its rule fires on two UTC days running; the first day only records that it was seen. A reopened action counts against `ACTIONS_MAX_OPEN_PER_APP` like a new one, so a flood of returning actions cannot pass the cap. A run that does not happen, such as a day the server was off, neither closes nor reopens anything.
 
 ### What a run cannot judge
 
@@ -94,12 +94,12 @@ Some actions describe something the run cannot see today, and a rule that finds 
 
 - An app the store no longer lists, or a market it left, as described under the rules.
 - A keyword you paused, for every keyword action except retire a keyword that never ranks, which asks you to pause it.
-- A market whose listing AsoBeast could not read in this run, for the actions that advise listing text and for store rule problems. A market with no active keyword is not read at all, so its listing actions wait until a keyword in it is active again or you dismiss them.
+- A market whose listing AsoBeast could not read in this run, for the actions that advise listing text and for store rule problems. A market with no active keyword is not read at all, so listing advice for a paused keyword waits until the keyword is active again or you dismiss it.
 - A rule that compares positions between days, while a change of the store's search lies inside its window, as described below.
 
 A search for which the store listed no apps is not counted as a fallen keyword by the two rank drop rules; visibility still counts it as not found.
 
-A keyword you removed, or a competitor you stopped tracking, is different: its open or snoozed action resolves after two days, and its done action is never confirmed, because nothing measured the fix. A suggestion to stop tracking a keyword is the exception: removing or pausing that keyword is the fix, so it closes as usual. It stays marked as verifying until it is pruned. The same holds for a done action about an event that has left its window: an investigation of a drop after your metadata change, of a competitor that moved ahead or of a new review theme stays verifying once the change is older than 14 days or a newer version replaced the one the theme was about, because the rule can no longer tell whether the numbers recovered. An open one resolves.
+A keyword you removed, or a competitor you stopped tracking, is different: its open or snoozed action resolves after two days, and its done action is never confirmed, because nothing measured the fix. So is an action about listing text that breaks a store rule in a market other than your home market once that market has no active keyword left: the action belongs to its market, so an open one resolves after two days and one you marked done is not confirmed. A suggestion to stop tracking a keyword is the exception: removing or pausing that keyword is the fix, so it closes as usual. It stays marked as verifying until it is pruned. The same holds for a done action about an event that has left its window: an investigation of a drop after your metadata change, of a competitor that moved ahead or of a new review theme stays verifying once the change is older than 14 days or a newer version replaced the one the theme was about, because the rule can no longer tell whether the numbers recovered. An open one resolves.
 
 When a store changes how its search works, positions can move on one night for a reason that is not yours. AsoBeast records each change and, for as many days as a rule looks back, holds the rules that compare positions between days. An open or snoozed action of those rules stays as it is, a done one is not confirmed and no new one opens. An action about a keyword or competitor you stopped tracking, or about an event that left its window, is judged as described above: an open one resolves and a done one stays verifying. An unexplained drop that a search change holds does not hold the listing advice for its keywords, while a volatile result still does. Once the change is older than the rule's window, the rule judges again. A change of the proxy AsoBeast reaches the store through does not count, because it changes where a request comes from and not what the search answers.
 
@@ -145,7 +145,7 @@ An outcome is a measured value, not proof that your change caused it: a store al
 
 Every transition is recorded as an event on the action: opened, reopened, snoozed, woke, done, dismissed, resolved and verified. Each event records whether the system or a person caused it, the name of the person, the status, priority and impact at that moment, the snooze date and, for a dismissal, the reason.
 
-Sending the same change twice, or at the same moment, records it once. The second request finds the action already in that state and records nothing. Two different changes sent together are both recorded, one after the other.
+Changing the reason of a dismissed action records a second dismissal, so it counts as a dismissal again in the activity, while the action keeps the day it was first dismissed. Sending the same change twice, or at the same moment, records it once. The second request finds the action already in that state and records nothing. Two different changes sent together are both recorded, one after the other.
 
 History is kept with its action and pruned with it after `RETENTION_ACTIONS_DAYS`. Actions that existed before this history was recorded carry a minimal backfilled history: when they opened and, if they are closed, when and how.
 
@@ -252,7 +252,7 @@ Several rules are worded carefully because of what AsoBeast can and cannot see.
 - A keyword that ranks 1 to 3 in any check of the last 7 days gets no add advice. It works already, and following the advice would trade a working word for no gain. An open action for it resolves like any action whose rule stops firing.
 - While an action asks you to move the words of a keyword out of your keyword field and into the title or the subtitle, and for 14 days after AsoBeast last saw that action, the add advice for the same keyword waits, held. Nothing in AsoBeast knows that a version is in review, so the two actions would otherwise ask for opposite changes while your new listing waits. If the change never goes out, the advice returns.
 - When the words need more characters than the field has free, the action says how many they need and how many are free, or that none are.
-- Two spellings of one word that differ only by accents, such as Türkiye and Turkiye in one market, count as one keyword for these two actions. When your listing holds either spelling, `keyword.add_uncovered` opens nothing for the pair. Otherwise it advises the spelling with the accent. `keyword.push_to_top10` skips a spelling only when the one with the accent has an action of its own, so a spelling that sits at 11 to 20 while the other does not keeps its action.
+- Spellings of one word that differ only by accents or by a letter with a stroke (`đ`, `ł`, `ø`, `ı`, `ß`), such as Türkiye and Turkiye or ví điện tử and vi dien tu in one market, count as one keyword for these two actions. When your listing holds any spelling, or any spelling ranks in the top three, `keyword.add_uncovered` opens nothing for the group. Otherwise it advises the best spelling that qualifies, the one with its marks first. `keyword.push_to_top10` skips a spelling only when the one with the accent has an action of its own, so a spelling that sits at 11 to 20 while the other does not keeps its action.
 
 A keyword that no field takes cleanly is held, and its action says why: a policy term, words the listing repeats, a brand, its length, a keyword field AsoBeast has not seen, or a move of its words that is not live yet. A keyword also waits, held, while its rankings are volatile or while an unexplained drop names it. A held keyword opens no action. An open or snoozed one stays as it is and its steps change to say why it waits, so nothing is resolved or confirmed until the hold ends.
 
@@ -272,7 +272,7 @@ Generation runs automatically inside the daily pipeline completion barrier, befo
 
 `POST /actions/run` queues an extra run and returns `202`. **Generate now** on the Action Center calls it, and you can press it again at any time: a request joins a run that is still waiting or running, and starts a new one once the last run finished. It reads stored data only, so it costs no store requests, and the page updates when the run finishes. A run that opens nothing still records when it ran, so the page shows when the queue was last generated. A failing generation is logged and never blocks alert delivery.
 
-A run saves one app at a time. When one app's actions cannot be saved, that app keeps its previous state until the next run, the others are saved and the log names the app. A run in which no app can be saved fails and is reported.
+A run saves one app at a time. When one app's actions cannot be saved, that app keeps its previous state until the next run, the others are saved and the log names the app. A run in which no app can be saved fails and is reported. A rule that fails on one app's data is skipped for that app only, and the other apps are judged. When two runs overlap, an action one of them already created is not created twice, and neither run fails.
 
 On a self hosted instance, `pnpm --filter api actions:dry-run` prints what a run would open, keep, hold and resolve for one workspace, and writes nothing. With a listing draft it previews which actions the draft would resolve and which it would open:
 
@@ -300,7 +300,7 @@ Existing alert subscribers are unaffected until they opt into the event. See [Se
 - **Fewer actions than you expected.** `ACTIONS_MAX_OPEN_PER_APP` caps new actions per run. The run reports how many it withheld.
 - **A rule never fires.** Most rules need a minimum number of observed days. A recently added keyword or market has not accumulated them yet.
 - **An action says still detected.** You marked it done and the rule still fires. A listing change takes time to reach the store and move rankings, so give it a few days: the action is confirmed fixed once the rule has stopped firing on two days running, and reopens if it keeps firing for 14 days.
-- **A done action stays verifying.** Its rule can no longer be judged: the keyword or competitor was removed, or the event it investigates is older than its window. It is kept until it is pruned.
+- **A done action stays verifying.** Its rule can no longer be judged: the keyword or competitor was removed, the store rule problem is in a market with no tracked keyword left, or the event it investigates is older than its window. It is kept until it is pruned.
 - **An outcome says measuring.** AsoBeast needs three days of data after you marked the action done, and at least one measurement on each side of that day.
 
 ## Related

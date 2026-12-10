@@ -149,6 +149,16 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "fixed",
+        title: "Actions close only when they should",
+        text: "An action no longer resolves on a single check after it was paused, snoozed or reopened, and an action about a market you stopped tracking now clears on its own instead of staying open.",
+      },
+      {
+        kind: "fixed",
+        title: "Fewer competitor names in listing advice",
+        text: "The Action Center recognizes more competitor brands on its own, such as a publisher that fills the top of a search or a brand typed in another alphabet, and no longer advises adding them to your listing. Spellings of one keyword that differ only by accents are judged together.",
+      },
+      {
+        kind: "fixed",
         title: "Drops that last stay on your list",
         text: "A rank, conversion or rating drop that does not recover now stays in the Action Center for up to four weeks for rankings and six for conversion and ratings, instead of resolving after about two weeks. A drop is blamed on a change of yours only when it began right after that change.",
       },

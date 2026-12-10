@@ -130,7 +130,7 @@ export class ActionTransitions {
       data: {
         status: body.status,
         ...note,
-        ...sideEffects(body.status, snoozedUntil, now),
+        ...sideEffects(body.status, snoozedUntil, now, current.status),
         ...(countsAsReopen(current.status, body.status)
           ? { reopenCount: { increment: 1 } }
           : {}),
@@ -211,6 +211,9 @@ export class ActionTransitions {
       data: {
         status: body.status,
         ...restoredState(body.status, earlier),
+        ...(current.status === 'DISMISSED' && body.status === 'DISMISSED'
+          ? { closedAt: current.closedAt }
+          : {}),
         ...(latest.type === 'reopened'
           ? { reopenCount: { decrement: 1 } }
           : {}),
@@ -294,6 +297,19 @@ function sideEffects(
   target: ActionUpdateStatus,
   snoozedUntil: Date | null,
   now: Date,
+  previous: string,
+): Prisma.ActionItemUpdateInput {
+  return {
+    ...statusFields(target, snoozedUntil, now, previous),
+    missedSince: null,
+  };
+}
+
+function statusFields(
+  target: ActionUpdateStatus,
+  snoozedUntil: Date | null,
+  now: Date,
+  previous: string,
 ): Prisma.ActionItemUpdateInput {
   switch (target) {
     case 'DONE':
@@ -302,10 +318,13 @@ function sideEffects(
         verifiedAt: null,
         resolvedAt: null,
         snoozedUntil: null,
-        missedSince: null,
       };
     case 'DISMISSED':
-      return { closedAt: now, verifiedAt: null, snoozedUntil: null };
+      return {
+        ...(previous === 'DISMISSED' ? {} : { closedAt: now }),
+        verifiedAt: null,
+        snoozedUntil: null,
+      };
     case 'SNOOZED':
       return {
         snoozedUntil,
@@ -332,6 +351,7 @@ function restoredState(
     verifiedAt: null,
     resolvedAt: null,
     snoozedUntil: null,
+    missedSince: null,
   };
   if (target === 'SNOOZED') {
     return { ...cleared, snoozedUntil: before?.snoozedUntil ?? null };

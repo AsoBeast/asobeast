@@ -17,25 +17,37 @@ const heldWhileUnjudged = (
     ? { ...detection, withheld: true, terms: NO_TERMS }
     : detection;
 
+export type EvaluatedRules = ReadonlyMap<ActionRule, ReadonlySet<string>>;
+
+export const wasEvaluated = (
+  evaluated: EvaluatedRules,
+  rule: ActionRule,
+  appId: string,
+): boolean => evaluated.get(rule)?.has(appId) ?? false;
+
 export function runDetectors(
   context: ActionContext,
   now: Date,
-  onRuleError: (rule: ActionRule, error: unknown) => void,
-): { detections: DetectedAction[]; evaluated: Set<ActionRule> } {
+  onRuleError: (rule: ActionRule, error: unknown, appId: string) => void,
+): { detections: DetectedAction[]; evaluated: EvaluatedRules } {
   const detections: DetectedAction[] = [];
-  const evaluated = new Set<ActionRule>();
+  const evaluated = new Map<ActionRule, Set<string>>();
 
   for (const detector of ACTION_DETECTORS) {
-    try {
-      detections.push(
-        ...detector
-          .detect(context, now)
-          .map((detection) => heldWhileUnjudged(context, detection, now)),
-      );
-      evaluated.add(detector.rule);
-    } catch (error) {
-      onRuleError(detector.rule, error);
+    const appIds = new Set<string>();
+    for (const app of context.apps) {
+      try {
+        detections.push(
+          ...detector
+            .detect({ ...context, apps: [app] }, now)
+            .map((detection) => heldWhileUnjudged(context, detection, now)),
+        );
+        appIds.add(app.id);
+      } catch (error) {
+        onRuleError(detector.rule, error, app.id);
+      }
     }
+    evaluated.set(detector.rule, appIds);
   }
   return { detections, evaluated };
 }

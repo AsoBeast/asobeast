@@ -14,7 +14,11 @@ import { ActionEventRecorder } from '../src/actions/action-events';
 import { ActionsGenerator } from '../src/actions/actions.generator';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { StoreProviderRegistry } from '../src/store-providers/store-provider.registry';
-import { generateActionsAt } from './helpers/action-seed';
+import {
+  ACTION_DAY,
+  generateActionsAt,
+  seedUncoveredKeyword,
+} from './helpers/action-seed';
 import { ownerAgent, useCookies } from './helpers/session';
 import { testDb } from './helpers/test-db';
 import { obliterateQueues, settleBootRegistration } from './obliterate-queues';
@@ -285,6 +289,30 @@ describe('Action transitions under concurrency (e2e)', () => {
 
     expect(runResult.resolved).toBe(2);
     expect(bulkRes.status).toBe(200);
+  });
+
+  it('lets two runs create one action between them', async () => {
+    await seedUncoveredKeyword(prisma);
+    const held = holdBeforeLastRunWrite();
+
+    const first = generateActionsAt(app, ACTION_DAY(0));
+    await held.inside;
+    const second = generateActionsAt(app, ACTION_DAY(0));
+    await pause(LOCK_WAIT_MS);
+    held.release();
+    const results = await Promise.all([first, second]);
+
+    const rows = await prisma.actionItem.findMany({
+      where: { workspaceId: DEFAULT_WORKSPACE_ID },
+      select: { id: true, fingerprint: true },
+    });
+    const opened = await prisma.actionEvent.count({
+      where: { type: 'opened' },
+    });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(new Set(rows.map((row) => row.fingerprint)).size).toBe(rows.length);
+    expect(opened).toBe(rows.length);
+    expect(results[0].opened + results[1].opened).toBe(rows.length);
   });
 
   it('undoes once when undo arrives twice and refuses the second', async () => {
