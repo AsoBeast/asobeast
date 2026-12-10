@@ -218,6 +218,14 @@ describe('conversion.investigate_drop', () => {
       expect(anchoredFor(low({ gets: 85 }))).toEqual([]);
     });
 
+    it('stays quiet once taps are back though the sliding days were higher', () => {
+      expect(
+        anchoredFor(
+          series({ pageViews: 1000, gets: 120 }, { pageViews: 1000, gets: 85 }),
+        ),
+      ).toEqual([]);
+    });
+
     it('still holds while page views moved against the stored level', () => {
       const [action] = anchoredFor(low({ pageViews: 1200 }));
 

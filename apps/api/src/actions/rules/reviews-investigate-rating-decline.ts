@@ -197,7 +197,7 @@ function storedBaseline(evidence: unknown): Baseline | null {
     string,
     unknown
   >;
-  if (typeof baselineAverage !== 'number') return null;
+  if (typeof baselineAverage !== 'number' || baselineAverage <= 0) return null;
   return {
     average: baselineAverage,
     reviews: typeof baselineReviews === 'number' ? baselineReviews : 0,
@@ -229,21 +229,18 @@ function detectForApp(
     return heldRatingDecline(app, recent.length, baseline.length);
   }
   const anchored = anchoredBaseline(app, now);
-  const judged: Judged | null =
-    anchored !== null && declined(anchored.baseline, recent)
-      ? { recent, ...anchored }
-      : null;
-  if (judged === null && baseline.length < RATING_DECLINE_MIN_REVIEWS) {
+  if (anchored === null && baseline.length < RATING_DECLINE_MIN_REVIEWS) {
     return heldRatingDecline(app, recent.length, baseline.length);
   }
-  const sliding = { average: average(baseline), reviews: baseline.length };
-  if (judged === null && !declined(sliding, recent)) return null;
-  const detection = declineDetection(
-    app,
-    reviewScoreMax,
-    judged ?? { recent, baseline: sliding, since: utcDayOf(now) },
-    now,
-  );
+  const judged: Judged = anchored
+    ? { recent, ...anchored }
+    : {
+        recent,
+        baseline: { average: average(baseline), reviews: baseline.length },
+        since: utcDayOf(now),
+      };
+  if (!declined(judged.baseline, recent)) return null;
+  const detection = declineDetection(app, reviewScoreMax, judged, now);
   return themed.has(app.id) ? { ...detection, withheld: true } : detection;
 }
 

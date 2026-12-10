@@ -392,6 +392,18 @@ describe('rank.investigate_unexplained_drop', () => {
       ).toEqual([]);
     });
 
+    it('stays quiet at the stored level though the sliding baseline is higher', () => {
+      expect(detect([lasting(fellAt(5))])).toHaveLength(1);
+      expect(
+        detect([
+          anchored(lasting(fellAt(5)), day(5), {
+            ...STORED,
+            visibilityBefore: 25,
+          }),
+        ]),
+      ).toEqual([]);
+    });
+
     it('fires at exactly the minimum drop under the stored level', () => {
       const stored = (visibilityBefore: number) =>
         detect([

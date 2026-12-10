@@ -428,6 +428,33 @@ describe('reviews.investigate_rating_decline', () => {
       expect(anchoredFor(daily(() => 4))).toEqual([]);
     });
 
+    it('stays quiet once the average is back though the sliding reviews were higher', () => {
+      const recovered = (daysAgo: number) => {
+        const slot = Math.floor(daysAgo) % 5;
+        if (daysAgo < 14) return slot < 3 ? 4 : 3;
+        return slot === 0 ? 4 : 5;
+      };
+
+      expect(
+        anchoredFor(daily(recovered), since(20), {
+          ...STORED,
+          baselineAverage: 4,
+        }),
+      ).toEqual([]);
+    });
+
+    it('judges by the sliding reviews when the stored level is a placeholder', () => {
+      const fell = (daysAgo: number) => (daysAgo < 14 ? 3 : 5);
+
+      expect(
+        anchoredFor(daily(fell), since(20), {
+          ...STORED,
+          baselineAverage: 0,
+          drop: 0,
+        }),
+      ).toHaveLength(1);
+    });
+
     it('holds with fewer than five recent reviews', () => {
       const thin = daily(low).filter((item, index) => index >= 14 || index < 4);
       const [detection] = anchoredFor(thin);
@@ -438,16 +465,6 @@ describe('reviews.investigate_rating_decline', () => {
     it('lets the anchor go after six weeks', () => {
       expect(anchoredFor(daily(low), since(ANCHOR_MAX_DAYS + 1))).toEqual([]);
       expect(anchoredFor(daily(low), since(ANCHOR_MAX_DAYS))).toHaveLength(1);
-    });
-
-    it("reads nothing from a held row's placeholder", () => {
-      expect(
-        anchoredFor(daily(low), since(20), {
-          ...STORED,
-          baselineAverage: 0,
-          drop: 0,
-        }),
-      ).toEqual([]);
     });
 
     it('stamps the first day on a new decline', () => {

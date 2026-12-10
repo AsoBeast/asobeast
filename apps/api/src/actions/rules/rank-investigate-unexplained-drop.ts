@@ -329,7 +329,7 @@ function anchoredJudgement(
   if (current === null) return heldUnexplained(market);
   if (freshFallExplained(market, anchor.since)) return heldUnexplained(market);
   if (round1(before - current.visibility) < UNEXPLAINED_MIN_VISIBILITY_DROP) {
-    return undefined;
+    return null;
   }
   return judgedDetection(market, {
     before,

@@ -148,12 +148,12 @@ function storedSide(evidence: unknown): Side | null {
 function anchoredJudgement(
   app: ActionContextApp,
   now: Date,
-): DetectedAction | null {
-  if (!app.funnel.reporting) return null;
+): DetectedAction | null | undefined {
+  if (!app.funnel.reporting) return undefined;
   const anchor = anchorOf(app, subjectOf(app), now, ANCHOR_MAX_DAYS);
   const before = anchor === null ? null : storedSide(anchor.evidence);
   const days = calendarDays(app, CONVERSION_WINDOW_DAYS);
-  if (anchor === null || before === null || days === null) return null;
+  if (anchor === null || before === null || days === null) return undefined;
   const after = sideOf(periodOf(days), CONVERSION_WINDOW_DAYS);
   const judgement = judge(before, after);
   return judgement === null
@@ -180,8 +180,10 @@ function slidingJudgement(
     : detection(app, evidence, judgement, utcDayOf(now));
 }
 
-const detectForApp = (app: ActionContextApp, now: Date) =>
-  anchoredJudgement(app, now) ?? slidingJudgement(app, now);
+function detectForApp(app: ActionContextApp, now: Date) {
+  const anchored = anchoredJudgement(app, now);
+  return anchored === undefined ? slidingJudgement(app, now) : anchored;
+}
 
 export function detectConversionInvestigateDrop(
   context: ActionContext,
