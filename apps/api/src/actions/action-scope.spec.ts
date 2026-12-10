@@ -8,7 +8,9 @@ import {
   ScopedSubject,
   subjectRemoved,
 } from './action-scope';
+import { NO_EVENT_FACTS } from './action-event-facts';
 import { LISTING_LOSS_RULES } from './listing-loss';
+import { REGRESSION_WINDOW_DAYS } from './rules/rank-investigate-drop';
 import { DEFEND_WINDOW_DAYS } from './rules/keyword-defend';
 import { dateDaysAgo, windowStart } from './rules/window';
 import {
@@ -56,11 +58,58 @@ describe('cannotJudge', () => {
 
   describe('a store search change', () => {
     const changedOn = (date: string) =>
-      actionContext([contextApp()], {
-        searchRevisionChanges: new Map([
-          ['APP_STORE', [new Date(`${date}T00:00:00Z`)]],
-        ]),
-      });
+      actionContext(
+        [
+          contextApp({
+            trackedKeywords: [trackedKeyword({ keywordId: 'kw_1' })],
+          }),
+        ],
+        {
+          searchRevisionChanges: new Map([
+            ['APP_STORE', [new Date(`${date}T00:00:00Z`)]],
+          ]),
+        },
+      );
+    const today = windowStart(NOW, 1);
+
+    it('judges a defend row of a keyword the app no longer tracks', () => {
+      expect(
+        cannotJudge(
+          changedOn(today),
+          subject('keyword.defend', { keywordId: 'kw_gone' }),
+          NOW,
+        ),
+      ).toBe(false);
+    });
+
+    it('judges an overtake row of a competitor no longer tracked', () => {
+      expect(
+        cannotJudge(
+          changedOn(today),
+          subject('competitor.investigate_overtake', {
+            keywordId: null,
+            facts: { ...NO_EVENT_FACTS, competitorAppId: 'comp_gone' },
+          }),
+          NOW,
+        ),
+      ).toBe(false);
+    });
+
+    it('judges a drop row whose change left its window', () => {
+      expect(
+        cannotJudge(
+          changedOn(today),
+          subject('rank.investigate_drop', {
+            keywordId: null,
+            facts: {
+              ...NO_EVENT_FACTS,
+              changedAt: dateDaysAgo(NOW, REGRESSION_WINDOW_DAYS),
+            },
+          }),
+          NOW,
+        ),
+      ).toBe(false);
+    });
 
     it('holds a defend row with a change inside its window', () => {
       expect(

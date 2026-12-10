@@ -71,7 +71,9 @@ export function cannotJudge(
     (listingLost(app, subject.rule, subject.country) ||
       pausedKeyword(app, subject) ||
       (unauditedMarket(app, subject) && !keywordGone(app, subject)) ||
-      searchChangeInWindow(context, subject, now))
+      (searchChangeInWindow(context, subject, now) &&
+        !subjectRemoved(context, subject) &&
+        !eventAgedOut(context, subject, now)))
   );
 }
 

@@ -1847,6 +1847,34 @@ describe('ActionsGenerator', () => {
       expect(firing.opened).toBe(1);
     });
 
+    it('resolves an open defend action of a keyword no longer tracked', async () => {
+      defendDetector(false);
+
+      const result = await generatorFor(
+        searchContext(CHANGED),
+        buildPrisma(silentRow('keyword.defend', { keywordId: 'kw_gone' })),
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.resolved).toBe(1);
+    });
+
+    it('resolves an open overtake action whose competitor is gone', async () => {
+      useDetectors([
+        { rule: 'competitor.investigate_overtake', detect: () => [] },
+      ]);
+
+      const result = await generatorFor(
+        searchContext(CHANGED),
+        buildPrisma(
+          silentRow('competitor.investigate_overtake', {
+            evidence: { competitorAppId: 'comp_gone' },
+          }),
+        ),
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.resolved).toBe(1);
+    });
+
     it('never holds an add action', async () => {
       const result = await generatorFor(
         searchContext(CHANGED),

@@ -50,12 +50,15 @@ interface StoredStatus {
   status: string;
 }
 
+const waits = (row: StoredStatus): boolean =>
+  WAITING_STATUSES.has(row.status as ActionStatus);
+
 const keepsEventFacts = (row: StoredStatus): boolean =>
-  row.status === 'DONE' &&
+  (row.status === 'DONE' || waits(row)) &&
   (EVENT_FACT_RULES as readonly string[]).includes(row.rule);
 
 const readsStoredEvidence = (row: StoredStatus): boolean =>
-  WAITING_STATUSES.has(row.status as ActionStatus) || keepsEventFacts(row);
+  waits(row) || keepsEventFacts(row);
 
 export interface OpenedAction {
   id: string;
