@@ -1,6 +1,10 @@
 import { daysBetween, dropOnset, keywordsOnset } from './drop-onset';
 import { REGRESSION_RECOVERY_TOLERANCE } from './rank-investigate-drop';
-import { rankedSeries, RankedPositions } from './rule-context.fixture';
+import {
+  rankedSeries,
+  RankedPositions,
+  RankedSeries,
+} from './rule-context.fixture';
 
 const FROM = '2026-07-15';
 const DAYS = 14;
@@ -62,6 +66,15 @@ describe('dropOnset', () => {
     expect(onsetOf(four(positions))).toBe(dateAt(8));
   });
 
+  it('keeps the run through a day a fallen keyword was not checked', () => {
+    const fallen = row(fromIndex(8));
+    fallen[10] = undefined;
+    const steady = row([]);
+    expect(
+      onsetOf({ kw_1: fallen, kw_2: steady, kw_3: steady, kw_4: steady }),
+    ).toBe(dateAt(8));
+  });
+
   it('gives the latest date for a fall on the latest date only', () => {
     expect(onsetOf(four(row([DAYS - 1])))).toBe(dateAt(DAYS - 1));
   });
@@ -115,6 +128,53 @@ describe('keywordsOnset', () => {
 
   it('gives nothing for two keywords', () => {
     expect(onsetFor(2)).toBeNull();
+  });
+
+  const onsetOver = (
+    positions: RankedPositions,
+    edit?: (series: RankedSeries) => void,
+  ) => {
+    const series = rankedSeries('us', positions, FROM);
+    edit?.(series);
+    return keywordsOnset({
+      keywords: series.trackedKeywords,
+      rankingDays: series.rankingDaysByKeyword,
+      beforeDates: BEFORE,
+      laterDates: LATER,
+      threshold: 5,
+      minKeywords: 3,
+    });
+  };
+  const fell = () => row(fromIndex(10), 20, 35);
+
+  it('keeps the run through a day a fallen keyword was not checked', () => {
+    const missed = fell();
+    missed[12] = undefined;
+    expect(
+      onsetOver({
+        kw_1: fell(),
+        kw_2: fell(),
+        kw_3: missed,
+        kw_4: ALL_DATES.map(() => 20),
+      }),
+    ).toBe(dateAt(10));
+  });
+
+  it('reads the position before past a day the store listed no apps', () => {
+    const emptied = fell();
+    emptied[BEFORE.length - 1] = null;
+    const listedNone = (series: RankedSeries) => {
+      const days = series.rankingDaysByKeyword.get('kw_3') ?? [];
+      series.rankingDaysByKeyword.set(
+        'kw_3',
+        days.map((day) =>
+          day.position === null ? { ...day, resultCount: 0 } : day,
+        ),
+      );
+    };
+    expect(
+      onsetOver({ kw_1: fell(), kw_2: fell(), kw_3: emptied }, listedNone),
+    ).toBe(dateAt(10));
   });
 });
 

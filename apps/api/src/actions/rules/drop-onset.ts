@@ -51,6 +51,11 @@ export function dropOnset({
   minDrop,
   recoveryTolerance,
 }: OnsetInput): string | null {
+  const measured = keywords.filter((keyword) =>
+    (rankingDays.get(keyword.keywordId) ?? []).some((day) =>
+      beforeDates.includes(day.date),
+    ),
+  ).length;
   return lastRunStart(laterDates, (date) => {
     const comparison = comparableVisibility(
       keywords,
@@ -58,7 +63,7 @@ export function dropOnset({
       beforeDates,
       [date],
     );
-    if (comparison === null) return null;
+    if (comparison === null || comparison.keywords < measured) return null;
     if (comparison.after >= comparison.before - recoveryTolerance) {
       return 'recovered';
     }
@@ -72,7 +77,7 @@ function positionBefore(
   lastBeforeDate: string | undefined,
 ): number | null | undefined {
   if (lastBeforeDate === undefined) return undefined;
-  return (rankingDays.get(keywordId) ?? [])
+  return listedDays(rankingDays.get(keywordId) ?? [])
     .filter((day) => day.date <= lastBeforeDate)
     .sort((left, right) => left.date.localeCompare(right.date))
     .at(-1)?.position;
@@ -108,6 +113,7 @@ export function keywordsOnset({
       ({ before, position }) =>
         position === null || position - before >= threshold,
     ).length;
-    return below >= minKeywords ? 'low' : 'recovered';
+    if (below >= minKeywords) return 'low';
+    return checked.length < judged.length ? null : 'recovered';
   });
 }
