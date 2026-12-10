@@ -172,6 +172,7 @@ describe('reviews.investigate_theme', () => {
       previousMentions: 0,
       negativeReviews: 3,
       totalReviews: 5,
+      previousTotalReviews: 5,
     });
     expect(evidence.sampleReviewIds.length).toBeLessThanOrEqual(
       REVIEW_THEME_MAX_SAMPLES,
@@ -406,18 +407,24 @@ describe('reviews.investigate_theme', () => {
   });
 
   it('holds the stored themes of the version while a sample is short', () => {
-    const shortSamples = [
+    const shortSamples: Array<[ActionReview[], [number, number]]> = [
       [
-        ...versionReviews(PREVIOUS, 'too many adverts', 1, 4),
-        ...versionReviews(CURRENT, 'crashes on launch', 6, 20),
+        [
+          ...versionReviews(PREVIOUS, 'too many adverts', 1, 4),
+          ...versionReviews(CURRENT, 'crashes on launch', 6, 20),
+        ],
+        [20, 4],
       ],
       [
-        ...versionReviews(PREVIOUS, 'too many adverts', 1, 6),
-        ...versionReviews(CURRENT, 'crashes on launch', 4, 4),
+        [
+          ...versionReviews(PREVIOUS, 'too many adverts', 1, 6),
+          ...versionReviews(CURRENT, 'crashes on launch', 4, 4),
+        ],
+        [4, 6],
       ],
     ];
 
-    for (const reviews of shortSamples) {
+    for (const [reviews, samples] of shortSamples) {
       const detections = detectReviewsInvestigateTheme(
         context([
           app({
@@ -438,6 +445,11 @@ describe('reviews.investigate_theme', () => {
           detection.terms,
         ]),
       ).toEqual([[`crashes on launch~${CURRENT}`, true, NO_TERMS]]);
+      const evidence = detections[0]
+        .evidence as ReviewsInvestigateThemeEvidence;
+      expect([evidence.totalReviews, evidence.previousTotalReviews]).toEqual(
+        samples,
+      );
     }
   });
 

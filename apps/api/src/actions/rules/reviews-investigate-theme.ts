@@ -86,6 +86,7 @@ interface VersionReviews {
   version: string;
   previousVersion: string;
   forVersion: ActionReview[];
+  forPrevious: ActionReview[];
   negative: ActionReview[];
   ratingAvgDelta: number | null;
 }
@@ -112,7 +113,7 @@ function heldThemes(
   app: ActionContextApp,
   version: string,
   previousVersion: string,
-  totalReviews: number,
+  [totalReviews, previousTotalReviews]: [number, number],
 ): DetectedAction[] {
   const suffix = themeKey('', version);
   return [...app.storedThemes]
@@ -131,6 +132,7 @@ function heldThemes(
         previousMentions: 0,
         negativeReviews: 0,
         totalReviews,
+        previousTotalReviews,
         ratingAvgDelta: null,
         sampleReviewIds: [],
       } satisfies ReviewsInvestigateThemeEvidence,
@@ -143,8 +145,14 @@ function themeDetection(
   reviews: VersionReviews,
   growth: ThemeGrowth,
 ): DetectedAction {
-  const { version, previousVersion, forVersion, negative, ratingAvgDelta } =
-    reviews;
+  const {
+    version,
+    previousVersion,
+    forVersion,
+    forPrevious,
+    negative,
+    ratingAvgDelta,
+  } = reviews;
   const mentions = growth.reviewIds.length;
   const evidence: ReviewsInvestigateThemeEvidence = {
     rule: 'reviews.investigate_theme',
@@ -155,6 +163,7 @@ function themeDetection(
     previousMentions: growth.previousMentions,
     negativeReviews: negative.length,
     totalReviews: forVersion.length,
+    previousTotalReviews: forPrevious.length,
     ratingAvgDelta,
     sampleReviewIds: growth.reviewIds.slice(0, REVIEW_THEME_MAX_SAMPLES),
     share: round2(growth.share),
@@ -195,7 +204,10 @@ function detectForApp(
     forVersion.length < REVIEW_THEME_MIN_VERSION_REVIEWS ||
     forPrevious.length < REVIEW_THEME_MIN_VERSION_REVIEWS
   ) {
-    return heldThemes(app, version, previousVersion, forVersion.length);
+    return heldThemes(app, version, previousVersion, [
+      forVersion.length,
+      forPrevious.length,
+    ]);
   }
   const negativeOf = (reviews: ActionReview[]) =>
     reviews.filter((review) => review.score <= reviewScoreMax);
@@ -221,6 +233,7 @@ function detectForApp(
     version,
     previousVersion,
     forVersion,
+    forPrevious,
     negative,
     ratingAvgDelta: scoreDelta(forVersion, forPrevious),
   };

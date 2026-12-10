@@ -269,6 +269,7 @@ export interface ReviewsInvestigateThemeEvidence {
   previousMentions: number;
   negativeReviews: number;
   totalReviews: number;
+  previousTotalReviews?: number;
   ratingAvgDelta: number | null;
   sampleReviewIds: string[];
   share?: number;
