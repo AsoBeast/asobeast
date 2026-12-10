@@ -91,7 +91,6 @@ jobs:
           set -euo pipefail
           issues_api="repos/$GH_REPO/issues"
           encoded() { jq -rn --arg v "$1" '$v|@uri'; }
-          has_label() { gh api "$issues_api/$1/labels" --jq '.[].name' | grep -qxF "$2"; }
 
           references=$(gh pr view "$PR" --json closingIssuesReferences)
           linked=$(jq -r --arg repo "$GH_REPO" '.closingIssuesReferences[] | select("\(.repository.owner.login)/\(.repository.name)" == $repo) | .number' <<<"$references")
@@ -109,16 +108,17 @@ jobs:
             OWNER|MEMBER|COLLABORATOR) exit 0 ;;
           esac
 
-          gh api "$issues_api/$PR/labels" -f "labels[]=$COMMUNITY_LABEL" >/dev/null
+          pr_labels=$(gh api "$issues_api/$PR/labels" -f "labels[]=$COMMUNITY_LABEL" --jq '.[].name')
+          has_label() { grep -qxF "$1" <<<"$pr_labels"; }
 
-          if [ "$claimed" = "true" ] || has_label "$PR" "$EXEMPT_LABEL"; then
-            if has_label "$PR" "$FLAG_LABEL"; then
+          if [ "$claimed" = "true" ] || has_label "$EXEMPT_LABEL"; then
+            if has_label "$FLAG_LABEL"; then
               gh api -X DELETE "$issues_api/$PR/labels/$(encoded "$FLAG_LABEL")" >/dev/null
             fi
             exit 0
           fi
 
-          if ! has_label "$PR" "$FLAG_LABEL"; then
+          if ! has_label "$FLAG_LABEL"; then
             gh api "$issues_api/$PR/labels" -f "labels[]=$FLAG_LABEL" >/dev/null
             gh pr comment "$PR" --body "Thanks for the pull request. It does not close an issue assigned to you, so it is labelled \`unclaimed\` and is not reviewed yet. Claim an accepted issue with \`/take\`, add \`Closes #123\` here, then push or edit this description to check again. See [the workflow](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow). A maintainer labels typo and broken link fixes \`no issue needed\` instead."
           fi
@@ -143,21 +143,30 @@ jobs:
           stale-pr-message: This pull request has been idle for 14 days. It closes in 7 days unless someone pushes or comments.
           close-pr-message: Closed after 21 idle days. Reopen it whenever you pick it up again.
 
-      - name: Release pins without an open pull request
+      - name: Match pins to open claimant pull requests
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PIN_LABEL: in progress
+          CLAIM_LABEL: claimed
         run: |
           set -euo pipefail
           owner="${GH_REPO%/*}"
           name="${GH_REPO#*/}"
           pin=$(jq -rn --arg v "$PIN_LABEL" '$v|@uri')
-          query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){closedByPullRequestsReferences(first:20,includeClosedPrs:false){nodes{state}}}}}'
-          for issue in $(gh issue list --state open --label "$PIN_LABEL" --limit 200 --json number --jq '.[].number'); do
-            open=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$issue" \
-              --jq '[.data.repository.issue.closedByPullRequestsReferences.nodes[] | select(.state == "OPEN")] | length')
-            if [ "$open" = "0" ]; then
-              gh api -X DELETE "repos/$GH_REPO/issues/$issue/labels/$pin" >/dev/null
-            fi
+          query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){labels(first:50){nodes{name}} assignees(first:10){nodes{login}} closedByPullRequestsReferences(first:20,includeClosedPrs:false){nodes{state author{login}}}}}}'
+          claimed=$(gh issue list --state open --label "$CLAIM_LABEL" --limit 500 --json number --jq '.[].number')
+          pinned=$(gh issue list --state open --label "$PIN_LABEL" --limit 500 --json number --jq '.[].number')
+          for issue in $(printf '%s\n%s\n' "$claimed" "$pinned" | sort -un); do
+            issue_state=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$issue" --jq '.data.repository.issue')
+            verdict=$(jq -r --arg pin "$PIN_LABEL" '
+              ([.assignees.nodes[].login]) as $assignees
+              | ([.closedByPullRequestsReferences.nodes[] | select(.state == "OPEN" and ((.author.login // "") as $a | $assignees | index($a)))] | length > 0) as $covered
+              | ([.labels.nodes[].name] | index($pin) != null) as $has_pin
+              | if $covered and ($has_pin | not) then "add" elif ($covered | not) and $has_pin then "remove" else "keep" end
+            ' <<<"$issue_state")
+            case "$verdict" in
+              add) gh api "repos/$GH_REPO/issues/$issue/labels" -f "labels[]=$PIN_LABEL" >/dev/null ;;
+              remove) gh api -X DELETE "repos/$GH_REPO/issues/$issue/labels/$pin" >/dev/null ;;
+            esac
           done
