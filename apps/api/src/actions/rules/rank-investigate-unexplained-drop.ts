@@ -13,7 +13,10 @@ import {
   steadyVisibility,
   VisibilityComparison,
 } from './comparable-visibility';
-import { REGRESSION_RECOVERY_TOLERANCE } from './rank-investigate-drop';
+import {
+  blamedChangeDay,
+  REGRESSION_RECOVERY_TOLERANCE,
+} from './rank-investigate-drop';
 import {
   droppedSince,
   explainingChange,
@@ -71,12 +74,11 @@ function slidingJudgement(market: Market): DetectedAction | null {
   if (comparison.after >= comparison.before - REGRESSION_RECOVERY_TOLERANCE) {
     return null;
   }
+  const onset = onsetIn(market, shift);
+  const underWay = onset === null || onset === shift.laterDates[0];
   const explained =
-    explainingChange(
-      ownChangeDays(app, country),
-      onsetIn(market, shift),
-      now,
-    ) !== null;
+    explainingChange(ownChangeDays(app, country), onset, now) !== null ||
+    (underWay && blamedChangeDay(market) !== null);
   return judgedDetection(market, {
     before: comparison.before,
     after: comparison.after,

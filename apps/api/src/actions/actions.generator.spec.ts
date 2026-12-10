@@ -30,6 +30,8 @@ import { detectReviewsInvestigateRatingDecline } from './rules/reviews-investiga
 import { detectListingShipUpdate } from './rules/listing-ship-update';
 import { ACTION_REOPEN_AFTER_DAYS } from './action-lifecycle';
 import { DEFEND_WINDOW_DAYS } from './rules/keyword-defend';
+import { OVERTAKE_WINDOW_DAYS } from './rules/competitor-investigate-overtake';
+import { REGRESSION_WINDOW_DAYS } from './rules/rank-investigate-drop';
 import { dateDaysAgo } from './rules/window';
 import { ActionDetector, DetectedAction } from './action-rule';
 import { ActionsGenerator } from './actions.generator';
@@ -3402,24 +3404,25 @@ describe('ActionsGenerator', () => {
     const tracked = { competitors: [{ id: 'cmp_1', name: null }] };
 
     it.each([
-      ['rank.investigate_drop', {}, {}],
+      ['rank.investigate_drop', {}, {}, REGRESSION_WINDOW_DAYS],
       [
         'competitor.investigate_overtake',
         { competitorAppId: 'cmp_1' },
         tracked,
+        OVERTAKE_WINDOW_DAYS,
       ],
     ] as const)(
       'confirms %s only while its change is inside the window',
-      async (rule, extra, app) => {
+      async (rule, extra, app, windowDays) => {
         const aged = await run(
           rule,
-          { ...extra, changedAt: '2026-07-16' },
+          { ...extra, changedAt: dateDaysAgo(NOW, windowDays) },
           {},
           app,
         );
         const inside = await run(
           rule,
-          { ...extra, changedAt: '2026-07-17' },
+          { ...extra, changedAt: dateDaysAgo(NOW, windowDays - 1) },
           {},
           app,
         );

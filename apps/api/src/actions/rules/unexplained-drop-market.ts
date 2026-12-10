@@ -20,6 +20,7 @@ import {
   REGRESSION_ONSET_MAX_DAYS,
   REGRESSION_RECOVERY_TOLERANCE,
   REGRESSION_TOTAL_SEVERITY_DROP,
+  REGRESSION_WINDOW_DAYS,
 } from './rank-investigate-drop';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
 import { dateDaysAgo, windowStart, withinWindow } from './window';
@@ -50,12 +51,12 @@ export function explainingChange(
   onset: string | null,
   now: Date,
 ): string | null {
-  const explaining = changeDays.filter(
-    (date) =>
-      date >= windowStart(now, UNEXPLAINED_WINDOW_DAYS) &&
-      (onset === null ||
-        (date <= onset &&
-          daysBetween(date, onset) <= REGRESSION_ONSET_MAX_DAYS)),
+  const explaining = changeDays.filter((date) =>
+    onset === null
+      ? date >= windowStart(now, UNEXPLAINED_WINDOW_DAYS)
+      : date >= windowStart(now, REGRESSION_WINDOW_DAYS) &&
+        date <= onset &&
+        daysBetween(date, onset) <= REGRESSION_ONSET_MAX_DAYS,
   );
   return explaining.at(-1) ?? null;
 }

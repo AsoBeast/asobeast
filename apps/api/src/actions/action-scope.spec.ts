@@ -11,6 +11,7 @@ import {
 import { NO_EVENT_FACTS } from './action-event-facts';
 import { ANCHOR_MAX_DAYS, RANK_ANCHOR_MAX_DAYS } from './action-anchors';
 import { LISTING_LOSS_RULES } from './listing-loss';
+import { OVERTAKE_WINDOW_DAYS } from './rules/competitor-investigate-overtake';
 import { REGRESSION_WINDOW_DAYS } from './rules/rank-investigate-drop';
 import { DEFEND_WINDOW_DAYS } from './rules/keyword-defend';
 import { dateDaysAgo, windowStart } from './rules/window';
@@ -359,19 +360,21 @@ describe('eventAgedOut', () => {
     });
 
   it.each([
-    'rank.investigate_drop',
-    'competitor.investigate_overtake',
-  ] as const)('ages out %s once its change leaves the window', (rule) => {
-    expect(eventAgedOut(contextOf(), dated(rule, '2026-07-16'), NOW)).toBe(
-      true,
-    );
-    expect(eventAgedOut(contextOf(), dated(rule, '2026-07-17'), NOW)).toBe(
-      false,
-    );
-    expect(eventAgedOut(contextOf(), dated(rule, '2026-07-30'), NOW)).toBe(
-      false,
-    );
-  });
+    ['rank.investigate_drop', REGRESSION_WINDOW_DAYS],
+    ['competitor.investigate_overtake', OVERTAKE_WINDOW_DAYS],
+  ] as const)(
+    'ages out %s once its change leaves its window',
+    (rule, windowDays) => {
+      const changedOn = (days: number) => dated(rule, dateDaysAgo(NOW, days));
+      expect(eventAgedOut(contextOf(), changedOn(windowDays), NOW)).toBe(true);
+      expect(eventAgedOut(contextOf(), changedOn(windowDays - 1), NOW)).toBe(
+        false,
+      );
+      expect(eventAgedOut(contextOf(), dated(rule, '2026-07-30'), NOW)).toBe(
+        false,
+      );
+    },
+  );
 
   it.each([
     ['an older version', '2.0', '2.1', true],

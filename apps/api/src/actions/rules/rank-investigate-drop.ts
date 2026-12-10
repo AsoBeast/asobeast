@@ -23,7 +23,7 @@ import { listedDays } from './listed-days';
 import { indexedChangesOf, REGRESSION_INDEXED_FIELDS } from './indexed-changes';
 import { windowStart } from './window';
 
-export const REGRESSION_WINDOW_DAYS = 14;
+export const REGRESSION_WINDOW_DAYS = 27;
 export { REGRESSION_INDEXED_FIELDS };
 export const REGRESSION_MIN_VISIBILITY_DROP = 5;
 export const REGRESSION_MIN_DROPPED_KEYWORDS = 3;
@@ -55,7 +55,7 @@ function indexedChangeDays(
     .sort((left, right) => right.date.localeCompare(left.date));
 }
 
-interface Market {
+export interface Market {
   app: ActionContextApp;
   country: string;
   rankDropThreshold: number;
@@ -317,6 +317,15 @@ function detectInCountry(market: Market): DetectedAction[] {
     blamed = true;
     return [detection];
   });
+}
+
+export function blamedChangeDay(market: Market): string | null {
+  const blamed = detectInCountry(market).find(
+    (detection) => detection.withheld !== true,
+  );
+  return blamed === undefined
+    ? null
+    : (blamed.evidence as RankInvestigateDropEvidence).changedAt;
 }
 
 export function detectRankInvestigateDrop(

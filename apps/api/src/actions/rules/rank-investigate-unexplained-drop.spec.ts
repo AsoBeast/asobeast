@@ -293,6 +293,44 @@ describe('rank.investigate_unexplained_drop', () => {
       expect(detection.withheld).toBeUndefined();
     });
 
+    it.each([14, 16])(
+      'holds a drop that followed your change within a week once the change is %i days old',
+      (changedDaysAgo) => {
+        const [detection] = detect([
+          app(
+            [
+              {
+                country: 'us',
+                recent: 30,
+                fallsAt: changedDaysAgo - 6,
+                days: 35,
+              },
+            ],
+            {
+              changeEvents: [titleChange(changedDaysAgo)],
+            },
+          ),
+        ]);
+
+        expect(detection.withheld).toBe(true);
+      },
+    );
+
+    it('reports a fresh fall that began long after a change your earlier drop is blamed on', () => {
+      const twice = {
+        ...lasting((offset) => (offset > 14 ? 2 : offset > 4 ? 6 : 30)),
+        changeEvents: [titleChange(20)],
+      };
+
+      expect(
+        detectRankInvestigateDrop(actionContext([twice]), NOW).map(
+          (detection) => detection.withheld,
+        ),
+      ).toEqual([undefined]);
+      const [detection] = detect([twice]);
+      expect(detection.withheld).toBeUndefined();
+    });
+
     it("keeps today's rule when the fall has no clear first day", () => {
       const [detection] = detect([
         app(
@@ -648,17 +686,23 @@ describe('rank.investigate_unexplained_drop', () => {
     expect(detection.evidence).toMatchObject({ lastOwnChangeAt: day(20) });
   });
 
-  it('treats a change on the cutoff day as outside the window', () => {
-    const [onCutoff] = detect([
-      app([{ country: 'us', fallsAt: 7 }], {
-        changeEvents: [titleChange(UNEXPLAINED_WINDOW_DAYS)],
-      }),
-    ]);
-    const [inside] = detect([
-      app([{ country: 'us', fallsAt: 7 }], {
-        changeEvents: [titleChange(UNEXPLAINED_WINDOW_DAYS - 1)],
-      }),
-    ]);
+  it('treats a change on the cutoff day as outside the window when the fall has no clear first day', () => {
+    const unclear = (changedDaysAgo: number) =>
+      detect([
+        app(
+          [
+            {
+              country: 'us',
+              base: 10,
+              recent: 10,
+              recentOf: { kw_us_1: 20, kw_us_2: 20, kw_us_3: 20 },
+            },
+          ],
+          { changeEvents: [titleChange(changedDaysAgo)] },
+        ),
+      ]);
+    const [onCutoff] = unclear(UNEXPLAINED_WINDOW_DAYS);
+    const [inside] = unclear(UNEXPLAINED_WINDOW_DAYS - 1);
 
     expect(onCutoff.withheld).toBeUndefined();
     expect(inside.withheld).toBe(true);
