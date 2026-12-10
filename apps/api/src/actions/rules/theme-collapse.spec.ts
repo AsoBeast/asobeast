@@ -48,6 +48,18 @@ describe('collapseThemes', () => {
     ).toEqual(['crashes']);
   });
 
+  it('never lets a stored theme stand for a different complaint', () => {
+    const both = ['r1', 'r2', 'r3', 'r4', 'r5'];
+    const loginOnly = ['r6', 'r7', 'r8', 'r9', 'r10'];
+
+    expect(
+      themesOf([
+        candidate('crashes', both, true),
+        candidate('login broken', [...both, ...loginOnly]),
+      ]),
+    ).toEqual(['login broken']);
+  });
+
   it('keeps two themes whose reviews only overlap', () => {
     expect(
       themesOf([

@@ -4,11 +4,11 @@ export interface ThemeCandidate {
   held: boolean;
 }
 
-const wordCount = (theme: string): number => theme.split(' ').length;
+const wordsOf = (theme: string): ReadonlySet<string> =>
+  new Set(theme.split(' '));
 
 const byStrength = (left: ThemeCandidate, right: ThemeCandidate): number =>
-  Number(right.held) - Number(left.held) ||
-  wordCount(right.theme) - wordCount(left.theme) ||
+  wordsOf(right.theme).size - wordsOf(left.theme).size ||
   right.reviewIds.length - left.reviewIds.length ||
   left.theme.localeCompare(right.theme);
 
@@ -22,14 +22,33 @@ const nested = (
   right: ReadonlySet<string>,
 ): boolean => within(left, right) || within(right, left);
 
+const rephrases = (left: string, right: string): boolean =>
+  nested(wordsOf(left), wordsOf(right));
+
+interface Group<T> {
+  lead: T;
+  ids: ReadonlySet<string>;
+  stored: T | null;
+}
+
 export function collapseThemes<T extends ThemeCandidate>(
   candidates: readonly T[],
 ): T[] {
-  const kept: { candidate: T; ids: ReadonlySet<string> }[] = [];
+  const groups: Group<T>[] = [];
   for (const candidate of [...candidates].sort(byStrength)) {
     const ids = new Set(candidate.reviewIds);
-    if (kept.some((entry) => nested(ids, entry.ids))) continue;
-    kept.push({ candidate, ids });
+    const group = groups.find((entry) => nested(ids, entry.ids));
+    if (!group) {
+      groups.push({ lead: candidate, ids, stored: null });
+    } else if (
+      candidate.held &&
+      group.stored === null &&
+      rephrases(candidate.theme, group.lead.theme)
+    ) {
+      group.stored = candidate;
+    }
   }
-  return kept.map((entry) => entry.candidate);
+  return groups.map(({ lead, stored }) =>
+    lead.held ? lead : (stored ?? lead),
+  );
 }
