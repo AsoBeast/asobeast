@@ -125,6 +125,13 @@ describe('Retention against an upgraded baseline database', () => {
     await prisma.actionItem.createMany({
       data: [...OPEN_STATUSES, ...CLOSED_STATUSES].map(actionFor),
     });
+    await prisma.actionItem.create({
+      data: {
+        ...actionFor('DISMISSED'),
+        fingerprint: 'drill-dismissed-firing',
+        lastSeenAt: daysBefore(1),
+      },
+    });
 
     await prisma.appSnapshot.createMany({
       data: ['snap_market_old', 'snap_market_new'].map((id, index) => ({
@@ -243,13 +250,17 @@ describe('Retention against an upgraded baseline database', () => {
     ]);
   });
 
-  it('prunes closed actions and never prunes open or snoozed ones by age', async () => {
+  it('prunes closed actions that stopped firing and never prunes open, snoozed or still firing ones', async () => {
     expect(deleted.actionItem).toBe(CLOSED_STATUSES.length);
     const remaining = await prisma.actionItem.findMany({
-      select: { status: true },
+      select: { status: true, fingerprint: true },
       orderBy: { status: 'asc' },
     });
-    expect(remaining.map((row) => row.status)).toEqual([...OPEN_STATUSES]);
+    expect(remaining.map((row) => row.status)).toEqual([
+      'DISMISSED',
+      ...OPEN_STATUSES,
+    ]);
+    expect(remaining[0].fingerprint).toBe('drill-dismissed-firing');
   });
 
   it('leaves the tracking entities the upgrade carried forward untouched', async () => {

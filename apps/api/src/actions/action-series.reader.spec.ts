@@ -1,6 +1,7 @@
 import { ActionItem, ActionRule, MetadataField } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActionSeriesReader } from './action-series.reader';
+import { conversionPercent } from './action-trend';
 
 const TODAY = new Date('2026-07-30T00:00:00.000Z');
 
@@ -441,7 +442,9 @@ describe('ActionSeriesReader conversion', () => {
     },
   ];
 
-  const conversionReader = (pageSums = sums) => {
+  const pageDays = sums.map((sum) => ({ ...sum, pageTitle: 'Summer sale' }));
+
+  const conversionReader = (pageSums: readonly object[] = pageDays) => {
     const prisma = {
       storeFunnelDay: { groupBy: jest.fn(() => Promise.resolve(sums)) },
       storeFunnelPageDay: {
@@ -527,17 +530,60 @@ describe('ActionSeriesReader conversion', () => {
     );
 
     expect(prisma.storeFunnelPageDay.groupBy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ pageTitle: 'Summer sale' }) as unknown,
-      }),
+      expect.objectContaining({ by: ['date', 'pageTitle'] }),
     );
     expect(prisma.storeFunnelDay.groupBy).not.toHaveBeenCalled();
+  });
+
+  it('reads every spelling of the page the action names as one page', async () => {
+    const date = new Date('2026-07-20T00:00:00.000Z');
+    const { reader } = conversionReader([
+      {
+        date,
+        pageTitle: 'Summer Sale',
+        _sum: { gets: 2, uniqueImpressions: 0, pageViews: 150 },
+      },
+      {
+        date,
+        pageTitle: 'summer  sale',
+        _sum: { gets: 1, uniqueImpressions: 0, pageViews: 60 },
+      },
+      {
+        date,
+        pageTitle: 'Winter sale',
+        _sum: { gets: 90, uniqueImpressions: 0, pageViews: 100 },
+      },
+    ] as never);
+
+    const trend = await reader.read(
+      {
+        ...item('listing.cpp_underperforms', null),
+        degraded: false,
+        evidence: {
+          rule: 'listing.cpp_underperforms',
+          country: 'de',
+          pageTitle: 'Summer Sale',
+          windowDays: 14,
+          pageUniqueImpressions: 0,
+          pageViews: 210,
+          pageConversion: 3 / 210,
+          defaultConversion: 0.1,
+          ratio: 0.14,
+        },
+      },
+      TODAY,
+    );
+
+    expect(
+      trend?.points.find((point) => point.date === '2026-07-20')?.value,
+    ).toBe(conversionPercent(3, 210));
   });
 
   it('reads a product page conversion from its page views, since Apple counts no impression against a page', async () => {
     const { reader } = conversionReader([
       {
         date: new Date('2026-07-20T00:00:00.000Z'),
+        pageTitle: 'Summer sale',
         _sum: { gets: 30, uniqueImpressions: 0, pageViews: 600 },
       },
     ]);

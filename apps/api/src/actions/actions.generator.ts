@@ -16,15 +16,28 @@ import {
   ActionWrite,
   ExistingRow,
   heldWrite,
+  touchWrite,
+  wakeWrite,
   lifecycleWrite,
   missedWrite,
   MissedWrite,
   PlannedWrite,
   ScoredDetection,
 } from './action-writes';
+import { firedLifecycle } from './action-damping';
 import { priorityOf } from './actions.mapper';
-import { runDetectors, scoreDetection } from './detections';
-import { listingLostIn } from './listing-loss';
+import {
+  dedupeByFingerprint,
+  runDetectors,
+  scoreDetection,
+} from './detections';
+import {
+  EVENT_FACT_RULES,
+  EventFacts,
+  eventFactsOf,
+  NO_EVENT_FACTS,
+} from './action-event-facts';
+import { cannotConfirm, cannotJudge } from './action-scope';
 
 export interface OpenedAction {
   id: string;
@@ -80,13 +93,29 @@ export const emptyActionRun = (): ActionGenerationResult => EMPTY_RESULT(0);
 function heldSteps(
   scored: readonly ScoredDetection[],
   existing: ReadonlyMap<string, ExistingRow>,
+  now: Date,
 ): PlannedStep[] {
   return scored.flatMap((detection) => {
     const row = existing.get(detection.fingerprint);
     const planned =
-      row && detection.withheld ? heldWrite(row, detection) : null;
+      row && detection.withheld ? heldWrite(row, detection, now) : null;
     return row && planned
       ? [{ ...planned, actionId: row.id, surfaced: null }]
+      : [];
+  });
+}
+
+function cappedSteps(
+  live: readonly ScoredDetection[],
+  kept: readonly ScoredDetection[],
+  existing: ReadonlyMap<string, ExistingRow>,
+  now: Date,
+): PlannedStep[] {
+  const passed = new Set(kept.map((detection) => detection.fingerprint));
+  return live.flatMap((detection) => {
+    const row = existing.get(detection.fingerprint);
+    return row && !passed.has(detection.fingerprint)
+      ? [{ ...touchWrite(row, now), actionId: row.id, surfaced: null }]
       : [];
   });
 }
@@ -107,6 +136,7 @@ export class ActionsGenerator {
     now = new Date(),
   ): Promise<ActionGenerationResult> {
     const started = Date.now();
+    const woken = await this.wakeExpiredSnoozes(now);
     const context = await this.loader.load(budget, now);
 
     const { detections, evaluated } = runDetectors(
@@ -114,7 +144,14 @@ export class ActionsGenerator {
       now,
       (rule, error) => this.logger.error(`actions rule ${rule} failed`, error),
     );
-    const scored = detections.map(scoreDetection);
+    const { kept: scored, dropped } = dedupeByFingerprint(
+      detections.map(scoreDetection),
+    );
+    if (dropped > 0) {
+      this.logger.warn(
+        `actions run dropped ${dropped} duplicate detection${dropped === 1 ? '' : 's'}`,
+      );
+    }
     const existing = await this.loadExisting(context.workspaceId);
 
     const result = await this.reconcile(
@@ -124,6 +161,7 @@ export class ActionsGenerator {
       evaluated,
       now,
     );
+    result.touched += woken;
     result.durationMs = Date.now() - started;
 
     this.logger.log(
@@ -139,6 +177,33 @@ export class ActionsGenerator {
       })}`,
     );
     return result;
+  }
+
+  private async wakeExpiredSnoozes(now: Date): Promise<number> {
+    const rows = await this.prisma.actionItem.findMany({
+      where: { status: 'SNOOZED', snoozedUntil: { lte: now } },
+      select: {
+        id: true,
+        workspaceId: true,
+        appId: true,
+        priority: true,
+        impact: true,
+        snoozedUntil: true,
+      },
+    });
+    const steps = rows.flatMap(({ snoozedUntil, ...row }) =>
+      snoozedUntil
+        ? [
+            {
+              ...wakeWrite({ ...row, snoozedUntil }, now),
+              actionId: row.id,
+              surfaced: null,
+            },
+          ]
+        : [],
+    );
+    const applied = await this.applySteps(steps);
+    return applied.length;
   }
 
   private async loadExisting(
@@ -160,8 +225,12 @@ export class ActionsGenerator {
         verifiedAt: true,
         snoozedUntil: true,
         reopenCount: true,
+        resolvedAt: true,
+        missedSince: true,
+        keywordId: true,
       },
     });
+    const facts = await this.loadEventFacts(rows);
     return new Map(
       rows.map((row) => [
         row.fingerprint,
@@ -179,14 +248,39 @@ export class ActionsGenerator {
           verifiedAt: row.verifiedAt,
           snoozedUntil: row.snoozedUntil,
           reopenCount: row.reopenCount,
+          resolvedAt: row.resolvedAt,
+          missedSince: row.missedSince,
+          keywordId: row.keywordId,
+          facts: facts.get(row.fingerprint) ?? NO_EVENT_FACTS,
         },
       ]),
+    );
+  }
+
+  private async loadEventFacts(
+    stored: readonly { id: string; rule: string; status: string }[],
+  ): Promise<Map<string, EventFacts>> {
+    const ids = stored
+      .filter(
+        (row) =>
+          row.status === 'DONE' &&
+          (EVENT_FACT_RULES as readonly string[]).includes(row.rule),
+      )
+      .map((row) => row.id);
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.actionItem.findMany({
+      where: { id: { in: ids } },
+      select: { fingerprint: true, evidence: true },
+    });
+    return new Map(
+      rows.map((row) => [row.fingerprint, eventFactsOf(row.evidence)]),
     );
   }
 
   private capNewDetections(
     scored: ScoredDetection[],
     existing: Map<string, ExistingRow>,
+    now: Date,
   ): { kept: ScoredDetection[]; suppressedByCap: number } {
     const cap = this.config.get('ACTIONS_MAX_OPEN_PER_APP', { infer: true });
     const openedPerApp = new Map<string, number>();
@@ -200,7 +294,8 @@ export class ActionsGenerator {
     );
 
     for (const detection of ordered) {
-      if (existing.has(detection.fingerprint)) {
+      const row = existing.get(detection.fingerprint);
+      if (row && firedLifecycle(row, now).kind !== 'reopen') {
         kept.push(detection);
         continue;
       }
@@ -228,14 +323,14 @@ export class ActionsGenerator {
     }
 
     const live = scored.filter((detection) => !detection.withheld);
-    const { kept, suppressedByCap } = this.capNewDetections(live, existing);
+    const { kept, suppressedByCap } = this.capNewDetections(
+      live,
+      existing,
+      now,
+    );
     result.suppressedByCap = suppressedByCap;
 
-    const detected = new Set(
-      [...kept, ...scored.filter((detection) => detection.withheld)].map(
-        (detection) => detection.fingerprint,
-      ),
-    );
+    const detected = new Set(scored.map((detection) => detection.fingerprint));
     const steps: PlannedStep[] = [];
 
     for (const detection of kept) {
@@ -244,12 +339,14 @@ export class ActionsGenerator {
       if (planned) steps.push(detectionStep(planned, row, detection));
     }
 
-    steps.push(...heldSteps(scored, existing));
+    steps.push(...heldSteps(scored, existing, now));
+    steps.push(...cappedSteps(live, kept, existing, now));
 
     const loaded = new Set(context.apps.map((app) => app.id));
     for (const row of existing.values()) {
       if (detected.has(row.fingerprint) || !loaded.has(row.appId)) continue;
-      if (listingLostIn(context, row)) continue;
+      if (cannotJudge(context, row)) continue;
+      if (row.status === 'DONE' && cannotConfirm(context, row, now)) continue;
       const rule = row.rule;
       if (!isActionRule(rule) || !evaluated.has(rule)) continue;
       const planned = missedWrite(context.workspaceId, row, now);

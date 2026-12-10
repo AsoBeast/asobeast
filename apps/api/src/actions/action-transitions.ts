@@ -302,6 +302,7 @@ function sideEffects(
         verifiedAt: null,
         resolvedAt: null,
         snoozedUntil: null,
+        missedSince: null,
       };
     case 'DISMISSED':
       return { closedAt: now, verifiedAt: null, snoozedUntil: null };

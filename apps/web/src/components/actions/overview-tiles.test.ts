@@ -50,7 +50,7 @@ describe("overviewTiles", () => {
   it("names the earliest wake date of the snoozed actions", () => {
     expect(tiles().Snoozed).toMatchObject({
       value: "1",
-      note: "next wakes Aug 15, 2026",
+      note: "next wakes Aug 15, 2036",
     });
   });
 

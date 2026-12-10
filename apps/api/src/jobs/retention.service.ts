@@ -310,6 +310,7 @@ export class RetentionService {
     const { count } = await this.prisma.actionItem.deleteMany({
       where: {
         status: { in: ['DONE', 'DISMISSED', 'RESOLVED'] },
+        lastSeenAt: { lt: cutoff },
         OR: [
           { closedAt: { lt: cutoff } },
           { closedAt: null, resolvedAt: { lt: cutoff } },

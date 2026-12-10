@@ -119,6 +119,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "fixed",
+        title: "Actions that close and return for real",
+        text: "An Action Center action now closes only after its rule has stayed quiet on two separate days, and an action that closed on its own or was confirmed fixed comes back only after its rule fires on two days in a row, so one failed check no longer closes an action and reopens it with an alert the next day. Actions about a keyword you paused, a country AsoBeast could not read or an app the store no longer lists wait as they are instead of closing as if they were fixed. A snooze that has run out ends in the next action run whatever its rule does, a dismissed action is kept while its rule keeps firing, and two pages whose names differ only in capitals no longer stop a workspace's actions from updating.",
+      },
+      {
+        kind: "fixed",
         title: "Action Center rules that judge on what they know",
         text: "A drop in a market after you changed that market's own listing now opens the action that ties the drop to your change, instead of calling it unexplained. A market no longer looks behind because one check was missed, and a competitor overtake is judged from the last positions that were really checked. When a rule has too little data to judge, such as a keyword with fewer than 30 checks or an app with too few reviews, its action waits as it is instead of closing and coming back. The result of a finished action no longer reads a missed check as a fall. Pruning a keyword now says how many results the store listed, and a keyword with no score yet is no longer called low volume.",
       },
