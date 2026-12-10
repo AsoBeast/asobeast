@@ -411,6 +411,29 @@ describe('competitor brands read from the search leaders', () => {
     ).toBe('generic');
   });
 
+  it('lets the relevance overrule an exact name', () => {
+    const kuaishou = [
+      leader('快手', 'Beijing Kwai Technology Co., Ltd.'),
+      leader('快手极速版', '华艺汇龙'),
+      leader('抖音', 'Beijing Douyin Technology Co., Ltd.'),
+    ];
+    const profile = profileOf('QQ', 'Tencent', '444934666');
+    expect(
+      classOf(
+        '快手',
+        { serpRelevance: 0.2, leaders: kuaishou, listingWords: [] },
+        profile,
+      ),
+    ).toBe('competitorBrand');
+    expect(
+      classOf(
+        '快手',
+        { serpRelevance: 0.6, leaders: kuaishou, listingWords: [] },
+        profile,
+      ),
+    ).toBe('generic');
+  });
+
   it('reads the own name before the leaders', () => {
     const santander = profileOf('Santander', BANCO, '498944221');
     expect(

@@ -12,6 +12,8 @@ import {
 } from './brand-words';
 
 export const LEADER_BRAND_RANKS = 3;
+export const LEADER_IMITATOR_GROUPS = 1;
+export const LEADER_FAMILY_MIN_CARRIERS = 3;
 
 export interface OwnIdentity {
   appIds: readonly string[];
@@ -126,11 +128,43 @@ export function namedByLeaders(
   );
   if (ownCarries) return false;
   const carriers = rivals.filter((leader) => carriesKeyword(leader, words));
+  return oneBrand(carriers, leaders.indexOf(carriers[0]), words);
+}
+
+const FAMILY_GROUP = Symbol('family');
+
+function carrierGroups(
+  carriers: readonly SerpLeader[],
+  words: readonly string[],
+): SerpLeader[][] {
   const family = new Set(
     carriers.filter((leader) => inFamily(leader, words)).map(groupKey),
   );
-  const others = new Set(
-    carriers.map(groupKey).filter((key) => !family.has(key)),
-  );
-  return others.size + Number(family.size > 0) === 1;
+  const groups = new Map<symbol | string, SerpLeader[]>();
+  for (const carrier of carriers) {
+    const key = groupKey(carrier);
+    const group = family.has(key) ? FAMILY_GROUP : key;
+    groups.set(group, [...(groups.get(group) ?? []), carrier]);
+  }
+  return [...groups.values()];
+}
+
+function oneBrand(
+  carriers: readonly SerpLeader[],
+  bestRank: number,
+  words: readonly string[],
+): boolean {
+  const [bestGroup = [], ...others] = carrierGroups(carriers, words);
+  if (bestGroup.length === 0) return false;
+  if (others.length === 0) return true;
+  const otherCarriers = others.flat();
+  const imitated =
+    bestRank < LEADER_BRAND_RANKS &&
+    sameWords(leaderBrandWordsOf(carriers[0].title), words) &&
+    others.length <= LEADER_IMITATOR_GROUPS &&
+    otherCarriers.every((leader) => leadsTitle(leader, words));
+  const dominant =
+    bestGroup.length >= LEADER_FAMILY_MIN_CARRIERS &&
+    bestGroup.length > otherCarriers.length;
+  return imitated || dominant;
 }

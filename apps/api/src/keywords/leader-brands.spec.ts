@@ -1,6 +1,8 @@
 import { SerpLeader } from '../scoring/score-signals';
 import {
   LEADER_BRAND_RANKS,
+  LEADER_FAMILY_MIN_CARRIERS,
+  LEADER_IMITATOR_GROUPS,
   OwnIdentity,
   isOwnLeader,
   namedByLeaders,
@@ -151,7 +153,7 @@ describe('namedByLeaders', () => {
     expect(
       namedByLeaders(
         ['santander'],
-        [family[0], family[1], leader('Santander Tracker', 'Dev X')],
+        [family[0], family[1], leader('Bank Tracker for Santander', 'Dev X')],
         OWN,
       ),
     ).toBe(false);
@@ -193,6 +195,140 @@ describe('namedByLeaders', () => {
         OWN,
       ),
     ).toBe(false);
+  });
+});
+
+const KUAISHOU_LEADERS = [
+  leader('快手', 'Beijing Kwai Technology Co., Ltd.'),
+  leader('快手极速版', '华艺汇龙'),
+  leader('抖音', 'Beijing Douyin Technology Co., Ltd.'),
+  leader('小红书 - 你的生活兴趣社区', 'Xingin'),
+  leader('抖音极速版', 'Beijing Douyin Technology Co., Ltd.'),
+  leader('汽水音乐 - 随时听好歌', 'Beijing Douyin Technology Co., Ltd.'),
+  leader(
+    '快影-快手官方AI视频剪辑创作工具',
+    'Beijing Kwai Technology Co., Ltd.',
+  ),
+  leader(
+    '红果短剧 - 好内容多品类随心看',
+    'Beijing Bimo Liuxiang Technology Co., Ltd.',
+  ),
+  leader('QQ', 'Tencent Technology (Shenzhen) Company Limited'),
+  leader('微信', 'WeChat'),
+];
+
+const LINEAGE_LEADERS = [
+  leader('리니지M', 'NC Corporation'),
+  leader('리니지W', 'NC Corporation'),
+  leader('리니지2M', 'NC Corporation'),
+  leader('리니지M(12)', 'NC Corporation'),
+  leader('리니지2 레볼루션', 'Netmarble'),
+  leader('리니지2M(12)', 'NC Corporation'),
+  leader('리니지 클래식 가이드', 'Ain Studio'),
+  leader('퍼플: 게임 플레이와 채팅을 한 곳에서', 'NC Corporation'),
+  leader('AION2', 'NC Corporation'),
+  leader('린M:잊혀진 유산', 'Ujoy Games'),
+];
+
+const GOOGLE_PHOTOS_LEADERS = [
+  leader('Google フォト', 'Google LLC'),
+  leader('Gallery', 'Google LLC'),
+  leader('フォトスキャン by Google フォト', 'Google LLC'),
+  leader('Amazon Photos', 'Amazon Mobile LLC'),
+  leader('F-Stop Gallery', 'Seelye Engineering'),
+  leader('家族アルバム みてね - 子供の写真や動画を共有、整理', 'MIXI, Inc.'),
+  leader(
+    'ギャラリー - フォトビューア フォトギャラリ アルバム',
+    'PhotoZen Studio',
+  ),
+  leader('Synology Photos', 'Synology Inc.'),
+  leader('ギャラリー - アルバム & 写真、編集アプリ 画像', 'InShot Inc.'),
+  leader('ギャラリー - フォトギャラリー & アルバム', 'Mobile_V5'),
+];
+
+describe('a brand other apps also carry', () => {
+  it('reads the exact name of the first leader as a brand though one other developer carries it', () => {
+    expect(namedByLeaders(['快手'], KUAISHOU_LEADERS, OWN)).toBe(true);
+  });
+
+  it('reads a name most of whose carriers are one developer as a brand', () => {
+    expect(namedByLeaders(['리니지'], LINEAGE_LEADERS, OWN)).toBe(true);
+  });
+
+  it('reads an exact name two other developers carry as no brand', () => {
+    expect(
+      namedByLeaders(
+        ['calculator'],
+        [
+          leader('Calculator', 'Studio A'),
+          leader('Calculator Plus', 'Studio B'),
+          leader('Calculator', 'Studio C'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads a word three developers open their names with as no brand', () => {
+    expect(
+      namedByLeaders(
+        ['weather'],
+        [
+          leader('Weather', 'Studio A'),
+          leader('Weather Live', 'Studio B'),
+          leader('Weather Radar', 'Studio C'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('allows one other developer only beside an exact name', () => {
+    expect(LEADER_IMITATOR_GROUPS).toBe(1);
+    const exact = leader('Acme', 'Acme Corp');
+    expect(
+      namedByLeaders(['acme'], [exact, leader('Acme Lite', 'Clone A')], OWN),
+    ).toBe(true);
+    expect(
+      namedByLeaders(
+        ['acme'],
+        [exact, leader('Acme Lite', 'Clone A'), leader('Acme Pro', 'Clone B')],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads the exact name only within the first three leaders', () => {
+    expect(
+      namedByLeaders(
+        ['acme'],
+        [
+          ...FILLER,
+          leader('Acme', 'Acme Corp'),
+          leader('Acme Lite', 'Clone A'),
+        ],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('never tolerates another developer whose title only contains the name', () => {
+    expect(namedByLeaders(['gallery'], GOOGLE_PHOTOS_LEADERS, OWN)).toBe(false);
+  });
+
+  it('needs three carriers of one developer, more than the rest, to read a family', () => {
+    expect(LEADER_FAMILY_MIN_CARRIERS).toBe(3);
+    const family = (carriers: number, others: number) => [
+      ...Array.from({ length: carriers }, (_, index) =>
+        leader(`Zeta ${index + 1}`, 'Zeta Games'),
+      ),
+      ...Array.from({ length: others }, (_, index) =>
+        leader(`Zeta Guide ${index + 1}`, `Fan ${index + 1}`),
+      ),
+    ];
+    expect(namedByLeaders(['zeta'], family(3, 2), OWN)).toBe(true);
+    expect(namedByLeaders(['zeta'], family(2, 1), OWN)).toBe(false);
+    expect(namedByLeaders(['zeta'], family(3, 3), OWN)).toBe(false);
   });
 });
 
@@ -421,6 +557,7 @@ describe('common words the search leaders share', () => {
         [
           leader('App Santander', null, '498944221'),
           leader('Santander Nómina', null, '1447292951'),
+          leader('Santander Empresas', null, '1061513591'),
         ],
         OWN,
       ),
