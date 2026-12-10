@@ -139,7 +139,7 @@ See [Work the Action Center](/guides/action-center).
 
 | Variable | Default | Required | Effect |
 | --- | --- | --- | --- |
-| `ACTIONS_MAX_OPEN_PER_APP` | `20` | No | New actions one generation run may open per app, highest impact first. Existing open and snoozed actions always refresh |
+| `ACTIONS_MAX_OPEN_PER_APP` | `20` | No | New and returning actions one generation run may open per app, highest impact first. Existing open and snoozed actions always refresh |
 | `ACTIONS_SNOOZE_MAX_DAYS` | `90` | No | Furthest a snooze may be set into the future |
 
 ## Screenshot captions
@@ -168,7 +168,7 @@ See [Read screenshot captions](/guides/screenshot-captions).
 | `RETENTION_DELIVERIES_DAYS` | `30` | No | Prunes alert delivery log rows older than N days |
 | `RETENTION_ALERT_EVENTS_DAYS` | `30` | No | Prunes completed alert claims older than N days. Unfinished claims are always retained |
 | `RETENTION_AUDIT_SCORES_DAYS` | `0` | No | Prunes audit score history older than N days |
-| `RETENTION_ACTIONS_DAYS` | `180` | No | Prunes closed action items only. Open and snoozed actions are never pruned by age |
+| `RETENTION_ACTIONS_DAYS` | `180` | No | Prunes closed action items only, and only when their rule has not fired for that long. Open and snoozed actions are never pruned by age |
 | `RETENTION_AI_CALLS_DAYS` | `400` | No | Days the AI call ledger is kept. Never prunes the current month, which the monthly AI allowance still counts. `0` keeps forever |
 | `RETENTION_STORE_REPORTS_DAYS` | `35` | No | Days a downloaded store console report file is kept so it can be read again after a parser change. The funnel rows built from it are never pruned by age. `0` keeps forever, which is not recommended because the files grow with every app and day |
 | `RETENTION_BILLING_EVENTS_DAYS` | `90` | No | Days to keep stored Stripe webhook payloads, which carry customer billing details. `0` keeps them forever |

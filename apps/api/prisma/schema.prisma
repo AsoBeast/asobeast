@@ -1037,6 +1037,7 @@ model ActionItem {
   snoozedUntil   DateTime?
   closedAt       DateTime?
   verifiedAt     DateTime?
+  missedSince    DateTime?
   reopenCount    Int           @default(0)
   note           String?
   aiExplanation  String?

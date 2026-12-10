@@ -987,10 +987,17 @@ describe('ActionsController (e2e)', () => {
 
     await seedConversionFunnel(10);
     await runActions();
-
-    const row = await prisma.actionItem.findFirstOrThrow({
-      where: { rule: 'conversion.investigate_drop' },
+    const where = { rule: 'conversion.investigate_drop' };
+    const marked = await prisma.actionItem.findFirstOrThrow({ where });
+    await prisma.actionItem.updateMany({
+      where,
+      data: { missedSince: new Date(Date.now() - DAY_MS) },
     });
+    await runActions();
+
+    const row = await prisma.actionItem.findFirstOrThrow({ where });
+    expect(marked.status).toBe('OPEN');
+    expect(marked.missedSince).toBeInstanceOf(Date);
     expect(row.status).toBe('RESOLVED');
   });
 
@@ -1133,16 +1140,30 @@ describe('ActionsController (e2e)', () => {
     await seedPages('Summer deal');
     await runActions();
 
-    const rows = await prisma.actionItem.findMany({
-      where: { rule: 'listing.cpp_underperforms' },
-      orderBy: { firstSeenAt: 'asc' },
+    const pages = async () =>
+      (
+        await prisma.actionItem.findMany({
+          where: { rule: 'listing.cpp_underperforms' },
+          orderBy: { firstSeenAt: 'asc' },
+        })
+      ).map((row) => ({
+        id: row.id,
+        page: (row.evidence as { pageTitle: string }).pageTitle,
+        status: row.status,
+      }));
+    const afterRename = await pages();
+    expect(afterRename.map(({ page, status }) => [page, status])).toEqual([
+      ['Summer sale', 'OPEN'],
+      ['Summer deal', 'OPEN'],
+    ]);
+
+    await prisma.actionItem.update({
+      where: { id: afterRename[0].id },
+      data: { missedSince: new Date(Date.now() - DAY_MS) },
     });
-    expect(
-      rows.map((row) => [
-        (row.evidence as { pageTitle: string }).pageTitle,
-        row.status,
-      ]),
-    ).toEqual([
+    await runActions();
+
+    expect((await pages()).map(({ page, status }) => [page, status])).toEqual([
       ['Summer sale', 'RESOLVED'],
       ['Summer deal', 'OPEN'],
     ]);

@@ -1,4 +1,5 @@
 import type {
+  ActionRule,
   DailyBudget,
   MetadataField,
   TrackedKeywordItem,
@@ -11,6 +12,7 @@ import {
   type ActionRankingDay,
 } from '../action-context';
 import type { ActionMarketMetadata } from '../action-market-metadata';
+import type { DetectedAction } from '../action-rule';
 
 export const dailyBudget = (
   overrides: Partial<DailyBudget> = {},
@@ -334,4 +336,31 @@ export const rankedMarkets = (...markets: RankedSeries[]): RankedSeries => ({
   visibilityByCountry: new Map(
     markets.flatMap((market) => [...market.visibilityByCountry]),
   ),
+});
+
+export const detectedAction = (
+  rule: ActionRule,
+  overrides: Partial<DetectedAction> = {},
+): DetectedAction => ({
+  rule,
+  appId: 'app_1',
+  store: 'APP_STORE',
+  country: 'us',
+  keywordId: 'kw_1',
+  discriminator: null,
+  terms: { reach: 0.8, severity: 0.8, confidence: 0.8 },
+  evidence: {
+    rule: 'keyword.add_uncovered',
+    opportunity: 80,
+    traffic: null,
+    difficulty: null,
+    volume: 80,
+    relevance: 80,
+    latestPosition: null,
+    indexedFields: ['title'],
+    uncoveredFields: ['title'],
+    keywordFieldCharsFree: null,
+    scoreProvenance: null,
+  },
+  ...overrides,
 });

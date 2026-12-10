@@ -5661,7 +5661,7 @@ export const ACTIONS: ActionItem[] = [
     status: "SNOOZED",
     priority: "high",
     impact: 60,
-    snoozedUntil: "2026-08-15T00:00:00.000Z",
+    snoozedUntil: "2036-08-15T00:00:00.000Z",
     scope: { ...APP_SCOPE, keywordId: "kw-2", keywordText: "streak counter" },
     evidence: {
       rule: "keyword.defend",
