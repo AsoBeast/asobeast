@@ -1286,6 +1286,19 @@ describe('ActionsGenerator', () => {
         expect(result.resolved).toBe(0);
       });
 
+      it('keeps holding a problem without offending text, which only its text could match', async () => {
+        const [row] = strandedRow();
+        const result = await run(
+          [{ ...row, evidence: lintEvidence(null, 31) }],
+          {
+            ...lintIn('gb'),
+            evidence: lintEvidence(null, 31) as never,
+          },
+        );
+
+        expect(result.resolved).toBe(0);
+      });
+
       it('keeps holding it while the listed market shows another problem', async () => {
         const result = await run(strandedRow(), lintIn('gb', 'best'));
 

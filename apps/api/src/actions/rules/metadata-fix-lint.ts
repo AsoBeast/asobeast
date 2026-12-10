@@ -75,26 +75,23 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const textOf = (value: unknown): string =>
   typeof value === 'string' ? value : '';
 
-const issueKey = (issue: unknown): string =>
-  isRecord(issue) ? `${textOf(issue.rule)}~${textOf(issue.offendingText)}` : '';
+const issueKey = (issue: unknown): string | null =>
+  isRecord(issue) && textOf(issue.offendingText) !== ''
+    ? `${textOf(issue.rule)}~${textOf(issue.offendingText)}`
+    : null;
 
 export function lintProblemOf(evidence: unknown): string | null {
   if (
     !isRecord(evidence) ||
     evidence.rule !== 'metadata.fix_lint' ||
     typeof evidence.field !== 'string' ||
-    typeof evidence.chars !== 'number' ||
-    typeof evidence.limit !== 'number' ||
     !Array.isArray(evidence.issues)
   ) {
     return null;
   }
-  return [
-    evidence.field,
-    evidence.chars,
-    evidence.limit,
-    ...evidence.issues.map(issueKey),
-  ].join('~');
+  const issues = evidence.issues.map(issueKey);
+  if (issues.some((issue) => issue === null)) return null;
+  return [evidence.field, ...issues].join('~');
 }
 
 function problemKey(audit: MetadataFieldAudit): string {
