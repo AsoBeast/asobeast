@@ -586,6 +586,7 @@ describe('keywordPlacements to strengthen a weak keyword', () => {
     expect(inField(placements, 'subtitle')).toMatchObject({
       words: 'editor',
       forms: { photo: 'photos' },
+      blockedBy: [],
     });
   });
 
