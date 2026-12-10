@@ -557,9 +557,18 @@ describe('reviews.investigate_rating_decline', () => {
       ).toHaveLength(1);
     });
 
-    it('still judges from the stored level while the baseline is short', () => {
+    it('holds a stored level while the earlier reviews span under a week', () => {
       const short = daily(low).filter((item, index) => index < 17);
       const [detection] = anchoredFor(short);
+
+      expect(detection.withheld).toBe(true);
+    });
+
+    it('still judges from the stored level with few earlier reviews over a week', () => {
+      const sparse = daily(low).filter(
+        (item, index) => index < 14 || index === 15 || index === 24,
+      );
+      const [detection] = anchoredFor(sparse);
 
       expect(detection.withheld).toBeUndefined();
       expect(detection.evidence).toMatchObject({ baselineAverage: 4.3 });

@@ -232,8 +232,7 @@ function spanDays(reviews: readonly DatedReview[]): number {
   );
 }
 
-const thinBaseline = (baseline: readonly DatedReview[]): boolean =>
-  baseline.length < RATING_DECLINE_MIN_REVIEWS ||
+const shortSpan = (baseline: readonly DatedReview[]): boolean =>
   spanDays(baseline) < RATING_DECLINE_MIN_BASELINE_SPAN_DAYS;
 
 const declined = (baseline: Baseline, recent: DatedReview[]): boolean =>
@@ -250,7 +249,10 @@ function detectForApp(
     return heldRatingDecline(app, recent.length, baseline.length);
   }
   const anchored = anchoredBaseline(app, now);
-  if (anchored === null && thinBaseline(baseline)) {
+  if (
+    shortSpan(baseline) ||
+    (anchored === null && baseline.length < RATING_DECLINE_MIN_REVIEWS)
+  ) {
     return heldRatingDecline(app, recent.length, baseline.length);
   }
   const judged: Judged = anchored
