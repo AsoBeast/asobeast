@@ -324,6 +324,41 @@ describe('conversion.investigate_drop', () => {
       expect(action.evidence).toMatchObject({ getsBefore: 100, getsAfter: 60 });
     });
 
+    it('judges a stored fall on the exact level it was found at', () => {
+      const day = (
+        back: number,
+        pageViews: number,
+        gets: number,
+      ): ActionFunnelDay => ({
+        date: dateBack(back),
+        pageViews,
+        gets,
+        uniqueImpressions: 500,
+      });
+      const span = CONVERSION_WINDOW_DAYS + CONVERSION_BASELINE_DAYS;
+      const baseline = Array.from(
+        { length: CONVERSION_BASELINE_DAYS },
+        (_, i) => day(span - 1 - i, i < 4 ? 4 : 3, 3),
+      );
+      const recent = Array.from({ length: CONVERSION_WINDOW_DAYS }, (_, i) =>
+        day(CONVERSION_WINDOW_DAYS - 1 - i, i < 2 ? 4 : 3, i === 0 ? 1 : 0),
+      );
+      const [found] = detect([...baseline, ...recent]);
+
+      const anchored = detectAll(
+        recent,
+        [],
+        true,
+        anchoredOn(
+          daysBeforeNow(18),
+          found.evidence as Record<string, unknown>,
+        ),
+      );
+
+      expect(anchored).toHaveLength(1);
+      expect(anchored[0].withheld).toBeUndefined();
+    });
+
     it('reads no stored level without page views before', () => {
       expect(
         detectAll(

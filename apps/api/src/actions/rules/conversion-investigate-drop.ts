@@ -61,13 +61,26 @@ interface Side {
   pageViews: number;
   gets: number;
   conversion: number | null;
+  totals: { pageViews: number; gets: number };
 }
 
-const sideOf = (period: Period, days: number): Side => ({
-  pageViews: period.pageViews / days,
-  gets: period.gets / days,
-  conversion: funnelConversion(period.gets, period.uniqueImpressions),
+const sideFrom = (
+  totals: Side['totals'],
+  days: number,
+  conversion: number | null,
+): Side => ({
+  pageViews: totals.pageViews / days,
+  gets: totals.gets / days,
+  conversion,
+  totals,
 });
+
+const sideOf = (period: Period, days: number): Side =>
+  sideFrom(
+    period,
+    days,
+    funnelConversion(period.gets, period.uniqueImpressions),
+  );
 
 const pageViewConversion = (side: Side): number | null =>
   funnelConversion(side.gets, side.pageViews);
@@ -91,6 +104,8 @@ function evidenceOf(
     conversionAfter: after.conversion,
     pageViewConversionBefore: pageViewConversion(before),
     pageViewConversionAfter: pageViewConversion(after),
+    baselinePageViews: before.totals.pageViews,
+    baselineGets: before.totals.gets,
   };
 }
 
@@ -140,19 +155,36 @@ function detection(
     : { ...subjectOf(app), terms: judgement, evidence: { ...evidence, since } };
 }
 
+const positive = (value: unknown): value is number =>
+  typeof value === 'number' && value > 0;
+
 function storedSide(evidence: unknown): Side | null {
   if (typeof evidence !== 'object' || evidence === null) return null;
-  const { pageViewsBefore, getsBefore, conversionBefore } = evidence as Record<
-    string,
-    unknown
-  >;
-  if (typeof pageViewsBefore !== 'number' || pageViewsBefore <= 0) return null;
-  if (typeof getsBefore !== 'number' || getsBefore <= 0) return null;
-  return {
-    pageViews: pageViewsBefore,
-    gets: getsBefore,
-    conversion: typeof conversionBefore === 'number' ? conversionBefore : null,
-  };
+  const {
+    pageViewsBefore,
+    getsBefore,
+    conversionBefore,
+    baselinePageViews,
+    baselineGets,
+  } = evidence as Record<string, unknown>;
+  const conversion =
+    typeof conversionBefore === 'number' ? conversionBefore : null;
+  if (positive(baselinePageViews) && positive(baselineGets)) {
+    return sideFrom(
+      { pageViews: baselinePageViews, gets: baselineGets },
+      CONVERSION_BASELINE_DAYS,
+      conversion,
+    );
+  }
+  if (!positive(pageViewsBefore) || !positive(getsBefore)) return null;
+  return sideFrom(
+    {
+      pageViews: pageViewsBefore * CONVERSION_BASELINE_DAYS,
+      gets: getsBefore * CONVERSION_BASELINE_DAYS,
+    },
+    CONVERSION_BASELINE_DAYS,
+    conversion,
+  );
 }
 
 function anchoredJudgement(
