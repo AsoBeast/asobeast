@@ -1,0 +1,125 @@
+import { daysBetween, dropOnset, keywordsOnset } from './drop-onset';
+import { REGRESSION_RECOVERY_TOLERANCE } from './rank-investigate-drop';
+import { rankedSeries, RankedPositions } from './rule-context.fixture';
+
+const FROM = '2026-07-15';
+const DAYS = 14;
+
+const dateAt = (index: number): string =>
+  new Date(Date.parse(`${FROM}T00:00:00.000Z`) + index * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+
+const ALL_DATES = Array.from({ length: DAYS }, (_, index) => dateAt(index));
+const BEFORE = ALL_DATES.slice(0, 3);
+const LATER = ALL_DATES.slice(3);
+
+const row = (
+  low: readonly number[],
+  high = 2,
+  fallen = 30,
+): (number | undefined)[] =>
+  ALL_DATES.map((_, index) => (low.includes(index) ? fallen : high));
+
+const fromIndex = (index: number): number[] =>
+  Array.from({ length: DAYS - index }, (_, offset) => index + offset);
+
+const onsetOf = (positions: RankedPositions, minDrop = 5): string | null => {
+  const series = rankedSeries('us', positions, FROM);
+  return dropOnset({
+    keywords: series.trackedKeywords,
+    rankingDays: series.rankingDaysByKeyword,
+    beforeDates: BEFORE,
+    laterDates: LATER,
+    minDrop,
+    recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
+  });
+};
+
+const four = (positions: readonly (number | undefined)[]): RankedPositions => ({
+  kw_1: positions,
+  kw_2: positions,
+  kw_3: positions,
+  kw_4: positions,
+});
+
+describe('dropOnset', () => {
+  it('gives the first day of a fall that lasts', () => {
+    expect(onsetOf(four(row(fromIndex(10))))).toBe(dateAt(10));
+  });
+
+  it('gives nothing for a dip that recovered', () => {
+    expect(onsetOf(four(row([4, 5])))).toBeNull();
+  });
+
+  it('gives the later fall after a dip that recovered', () => {
+    expect(onsetOf(four(row([4, 5, ...fromIndex(9)])))).toBe(dateAt(9));
+  });
+
+  it('keeps the run through a day with no check', () => {
+    const positions = row(fromIndex(8));
+    positions[10] = undefined;
+    expect(onsetOf(four(positions))).toBe(dateAt(8));
+  });
+
+  it('gives the latest date for a fall on the latest date only', () => {
+    expect(onsetOf(four(row([DAYS - 1])))).toBe(dateAt(DAYS - 1));
+  });
+
+  it('gives nothing for a fall smaller than the minimum drop', () => {
+    expect(onsetOf(four(row(fromIndex(8), 2, 3)), 15)).toBeNull();
+  });
+
+  it('keeps the first day of a drop through a day just under the minimum', () => {
+    const fallen = row(fromIndex(8), 2, 3);
+    const shallow = ALL_DATES.map((_, index) =>
+      index === 10 ? 2 : fallen[index],
+    );
+    const steady = row([]);
+    expect(
+      onsetOf({ kw_1: fallen, kw_2: shallow, kw_3: steady, kw_4: steady }, 6),
+    ).toBe(dateAt(8));
+  });
+
+  it('gives nothing when the latest date is back within the tolerance', () => {
+    const positions = row(fromIndex(8));
+    positions[DAYS - 1] = 2;
+    expect(onsetOf(four(positions))).toBeNull();
+  });
+});
+
+describe('keywordsOnset', () => {
+  const onsetFor = (count: number): string | null => {
+    const fallen = row(fromIndex(10), 20, 35);
+    const steady = ALL_DATES.map(() => 20);
+    const positions: RankedPositions = Object.fromEntries(
+      Array.from({ length: 6 }, (_, index) => [
+        `kw_${index + 1}`,
+        index < count ? fallen : steady,
+      ]),
+    );
+    const series = rankedSeries('us', positions, FROM);
+    return keywordsOnset({
+      keywords: series.trackedKeywords.slice(0, count),
+      rankingDays: series.rankingDaysByKeyword,
+      beforeDates: BEFORE,
+      laterDates: LATER,
+      threshold: 5,
+      minKeywords: 3,
+    });
+  };
+
+  it('finds the first day three keywords fell though visibility barely moved', () => {
+    expect(onsetFor(3)).toBe(dateAt(10));
+  });
+
+  it('gives nothing for two keywords', () => {
+    expect(onsetFor(2)).toBeNull();
+  });
+});
+
+describe('daysBetween', () => {
+  it('counts calendar days between two dates', () => {
+    expect(daysBetween('2026-07-18', '2026-07-28')).toBe(10);
+  });
+});

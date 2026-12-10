@@ -184,7 +184,7 @@ describe('rank.investigate_unexplained_drop', () => {
 
   it('withholds a drop that your own title change explains', () => {
     const context = actionContext([
-      app([{ country: 'us' }], { changeEvents: [titleChange(10)] }),
+      app([{ country: 'us' }], { changeEvents: [titleChange(6)] }),
     ]);
 
     const [detection] = detectRankInvestigateUnexplainedDrop(context, NOW);
@@ -192,7 +192,7 @@ describe('rank.investigate_unexplained_drop', () => {
 
     expect(detection).toMatchObject({
       withheld: true,
-      evidence: { lastOwnChangeAt: day(10) },
+      evidence: { lastOwnChangeAt: day(6) },
     });
     expect(explained).toHaveLength(1);
     expect(explained[0]).toMatchObject({ appId: 'app_1', country: 'us' });
