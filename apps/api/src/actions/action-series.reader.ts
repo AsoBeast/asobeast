@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { ActionItem, ActionTrend, ActionTrendMetric } from '@asobeast/shared';
 import {
   addDays,
-  referenceDate,
+  toDateKey,
   trackedRows,
-  visibilityPoints,
+  TrackedRow,
 } from '../analytics/analytics.support';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -21,8 +21,30 @@ import {
   conversionPercent,
 } from './action-trend';
 import { lintErrorPoints, snapshotLintField } from './action-lint-trend';
+import { panelVisibilityPoints } from './rules/comparable-visibility';
+import type { ActionRankingDay, ActionVisibilityPoint } from './action-context';
 import { HOME_LISTING, listingIn } from '../apps/listing';
 import { finalThrough, marketFunnelScope } from '../store-connect/store-funnel';
+
+function panelPointsOf(rows: readonly TrackedRow[]): ActionVisibilityPoint[] {
+  const days = new Map<string, ActionRankingDay[]>(
+    rows.map((row) => [
+      row.keywordId,
+      row.keyword.rankings.map((ranking) => ({
+        date: toDateKey(ranking.date),
+        position: ranking.position,
+      })),
+    ]),
+  );
+  const keywords = rows.map((row) => ({
+    keywordId: row.keywordId,
+    traffic: row.keyword.metrics.at(0)?.traffic ?? null,
+  }));
+  const dates = [
+    ...new Set([...days.values()].flat().map((day) => day.date)),
+  ].sort();
+  return panelVisibilityPoints(keywords, days, dates);
+}
 
 interface SeriesBody {
   depth: number | null;
@@ -122,14 +144,11 @@ export class ActionSeriesReader {
     { from, to }: TrendWindow,
   ): Promise<SeriesBody> {
     const scope = { appId: item.scope.appId, country: item.scope.country };
-    const [rows, reference] = await Promise.all([
-      trackedRows(this.prisma, scope, addDays(from, -1), to),
-      referenceDate(this.prisma, scope),
-    ]);
+    const rows = await trackedRows(this.prisma, scope, addDays(from, -1), to);
     return {
       depth: null,
       points: dailyPoints(
-        visibilityPoints(rows, reference).map((point) => ({
+        panelPointsOf(rows).map((point) => ({
           date: new Date(point.date),
           value: point.visibility,
         })),

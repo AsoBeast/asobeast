@@ -3,6 +3,7 @@ import {
   COMPARABLE_MIN_KEYWORDS,
   comparableVisibility,
   excludedTrafficShare,
+  panelVisibilityPoints,
   STEADY_EDGE_DAYS,
   steadyVisibility,
 } from './comparable-visibility';
@@ -339,5 +340,63 @@ describe('excludedTrafficShare', () => {
 
   it('answers zero without dates', () => {
     expect(share({ ...steadyThree, kw_gone: gone }, undefined, [])).toBe(0);
+  });
+});
+
+describe('panelVisibilityPoints', () => {
+  const points = (positions: RankedPositions, dates = DATES) => {
+    const series = rankedSeries('us', positions, FROM);
+    return panelVisibilityPoints(
+      series.keywordsByCountry.get('us') ?? [],
+      series.rankingDaysByKeyword,
+      dates,
+    );
+  };
+
+  it('averages each date over the panel keywords checked that date', () => {
+    const answered = points({
+      ...keywordRows('kw', 3, repeat(1, 6)),
+      kw_miss: [10, 10, 10, 10, 10, undefined],
+    });
+
+    expect(answered[5]).toEqual({ date: DATES[5], visibility: 100 });
+    expect(answered[4]).toEqual({
+      date: DATES[4],
+      visibility: visibility([
+        ...repeat({ traffic: null, position: 1 }, 3),
+        { traffic: null, position: 10 },
+      ]),
+    });
+  });
+
+  it('leaves a date without a panel check out', () => {
+    const answered = points(keywordRows('kw', 3, [1, 1, undefined, 1, 1, 1]));
+
+    expect(answered).toHaveLength(5);
+    expect(answered.map((point) => point.date)).not.toContain(DATES[2]);
+  });
+
+  it('uses the edge tolerance', () => {
+    expect(
+      points({ kw_edge: [10, 10, 10, 10, 10, undefined] }).map(
+        (point) => point.visibility,
+      ),
+    ).toEqual(repeat(visibility([{ traffic: null, position: 10 }]), 5));
+    expect(
+      points({
+        kw_steady: repeat(1, 6),
+        kw_gone: [10, 10, 10, undefined, undefined, undefined],
+      }).map((point) => point.visibility),
+    ).toEqual(repeat(100, 6));
+  });
+
+  it('answers nothing without dates', () => {
+    expect(points(keywordRows('kw', 3, repeat(1, 6)), [])).toEqual([]);
+  });
+
+  it('answers a panel of one keyword', () => {
+    expect(points({ kw_one: repeat(1, 6) })).toEqual(
+      DATES.map((date) => ({ date, visibility: 100 })),
+    );
   });
 });

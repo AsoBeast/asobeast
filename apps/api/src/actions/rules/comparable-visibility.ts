@@ -3,7 +3,10 @@ import {
   TrackedKeywordItem,
   UNSCORED_TRAFFIC,
 } from '@asobeast/shared';
-import type { ActionRankingDay } from '../action-context';
+import type {
+  ActionRankingDay,
+  ActionVisibilityPoint,
+} from '../action-context';
 
 export const COMPARABLE_MIN_KEYWORDS = 3;
 export const STEADY_EDGE_DAYS = 3;
@@ -15,6 +18,8 @@ export interface VisibilityComparison {
 }
 
 type RankingDays = ReadonlyMap<string, readonly ActionRankingDay[]>;
+
+export type PanelSubject = Pick<TrackedKeywordItem, 'keywordId' | 'traffic'>;
 
 interface PanelKeyword {
   traffic: number | null;
@@ -49,7 +54,7 @@ const trafficSum = (keywords: readonly { traffic: number | null }[]): number =>
   );
 
 function panelOf(
-  keywords: readonly TrackedKeywordItem[],
+  keywords: readonly PanelSubject[],
   days: RankingDays,
   sides: readonly (readonly string[])[],
 ): PanelKeyword[] {
@@ -145,4 +150,18 @@ export function excludedTrafficShare(
     ),
   );
   return kept + lost === 0 ? 0 : lost / (kept + lost);
+}
+
+export function panelVisibilityPoints(
+  keywords: readonly PanelSubject[],
+  days: RankingDays,
+  dates: readonly string[],
+): ActionVisibilityPoint[] {
+  const panel = panelOf(keywords, days, edgesOf(dates));
+  return dates.flatMap((date) => {
+    const checked = panel.filter((keyword) => keyword.positions.has(date));
+    return checked.length === 0
+      ? []
+      : [{ date, visibility: sideVisibility(checked, [date]) }];
+  });
 }
