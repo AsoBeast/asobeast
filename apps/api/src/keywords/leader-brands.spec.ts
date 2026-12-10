@@ -626,6 +626,24 @@ describe("a keyword that holds the first leader's name", () => {
     ).toBe(false);
   });
 
+  it('leaves a name equal to the keyword to the first three leaders', () => {
+    const own = (title: string, id: string) => leader(title, 'Own Studio', id);
+    expect(
+      namedByLeaders(
+        ['acme'],
+        [
+          own('Notes Plus', 'own-1'),
+          own('Paint Plus', 'own-2'),
+          own('Clock Plus', 'own-3'),
+          leader('Acme', 'Acme Corp'),
+          ...FILLER,
+          leader('Notes', 'Studio D'),
+        ],
+        { appIds: ['own-1', 'own-2', 'own-3'], developerWords: [] },
+      ),
+    ).toBe(false);
+  });
+
   it('reads the first leader only', () => {
     expect(
       namedByLeaders(

@@ -989,6 +989,39 @@ describe('keyword.add_uncovered across accent siblings', () => {
     ).toEqual(['kw_2']);
   });
 
+  it('advises no spelling while a weak spelling ranks in the top three', () => {
+    const detections = detectKeywordAddUncovered(
+      context([
+        app({
+          trackedKeywords: [marked({ opportunity: 10 }), plain()],
+          coverage: [coverage(UNCOVERED, 'kw_1'), coverage(UNCOVERED, 'kw_2')],
+          rankingDaysByKeyword: new Map([['kw_1', checks([2])]]),
+        }),
+      ]),
+      NOW,
+    );
+    expect(detections).toEqual([]);
+  });
+
+  it('never lets a qualifying spelling stand in for a weak competitor brand', () => {
+    expect(
+      detectFor([
+        marked({ opportunity: 10, keywordClass: 'competitorBrand' }),
+        plain(),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('holds the marked spelling while its score is outdated', () => {
+    const detections = detectFor([
+      marked({ opportunity: 10, scoreOutdated: true }),
+      plain(),
+    ]);
+    expect(
+      detections.map(({ keywordId, withheld }) => [keywordId, withheld]),
+    ).toEqual([['kw_1', true]]);
+  });
+
   it('advises no spelling of a keyword whose accented spelling ranks first', () => {
     const vn = (keywordId: string, text: string) =>
       keyword({ keywordId, text });
