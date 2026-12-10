@@ -438,6 +438,19 @@ describe('rank.investigate_unexplained_drop', () => {
       );
     });
 
+    it('keeps firing when the change before a fresh fall predates the anchor day', () => {
+      const base = anchored(
+        lasting((offset) => (offset > 10 ? 2 : offset > 4 ? 10 : 30)),
+        day(10),
+      );
+      const [detection] = detect([
+        { ...base, changeEvents: [titleChange(11)] },
+      ]);
+
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).toMatchObject({ since: day(10) });
+    });
+
     it('holds across a search change after the anchor day', () => {
       const detections = detectRankInvestigateUnexplainedDrop(
         actionContext([anchored(lasting(fellAt(20)), day(20))], {

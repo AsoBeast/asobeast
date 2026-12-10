@@ -246,6 +246,17 @@ describe('conversion.investigate_drop', () => {
       expect(action.evidence).toMatchObject({ getsBefore: 100, getsAfter: 60 });
     });
 
+    it('reads no stored level without page views before', () => {
+      expect(
+        detectAll(
+          low(),
+          [],
+          true,
+          anchoredOn(daysBeforeNow(18), { ...STORED, pageViewsBefore: 0 }),
+        ),
+      ).toEqual([]);
+    });
+
     it('stamps the first day on a new fall', () => {
       const [action] = detect(series({}, { gets: 6 }));
 

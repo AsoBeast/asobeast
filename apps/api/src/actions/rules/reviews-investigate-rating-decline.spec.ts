@@ -414,6 +414,16 @@ describe('reviews.investigate_rating_decline', () => {
       });
     });
 
+    it("reads nothing from a held row's placeholder", () => {
+      expect(
+        anchoredFor(daily(low), since(20), {
+          ...STORED,
+          baselineAverage: 0,
+          drop: 0,
+        }),
+      ).toEqual([]);
+    });
+
     it('stops once the average is back within half a star', () => {
       expect(anchoredFor(daily(() => 4))).toEqual([]);
     });
