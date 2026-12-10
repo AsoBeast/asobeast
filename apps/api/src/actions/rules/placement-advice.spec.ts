@@ -1,5 +1,6 @@
 import type { ActionEvidence } from '@asobeast/shared';
-import { explainsWait, waitKeyOf } from './placement-advice';
+import type { KeywordPlacement } from '../../metadata/keyword-placements';
+import { adviceFrom, explainsWait, waitKeyOf } from './placement-advice';
 
 describe('waitKeyOf', () => {
   const blocked = { blockedBy: ['policy-term'] };
@@ -37,5 +38,42 @@ describe('waitKeyOf', () => {
         rule: 'keyword.add_uncovered',
       } as unknown as ActionEvidence),
     ).toBe(false);
+  });
+});
+
+describe('adviceFrom', () => {
+  const placement: KeywordPlacement = {
+    field: 'subtitle',
+    words: 'photo',
+    needs: 6,
+    free: 10,
+    room: true,
+    after: 'Lumen photo',
+    blockedBy: [],
+  };
+
+  it('keeps the forms a placement names', () => {
+    const named = { ...placement, forms: { editors: 'editor' } };
+
+    expect(adviceFrom([named], [named])).toEqual({
+      placements: [
+        {
+          field: 'subtitle',
+          words: 'photo',
+          needs: 6,
+          free: 10,
+          room: true,
+          forms: { editors: 'editor' },
+        },
+      ],
+    });
+  });
+
+  it('leaves forms out when a placement names none', () => {
+    expect(adviceFrom([placement], [placement])).toEqual({
+      placements: [
+        { field: 'subtitle', words: 'photo', needs: 6, free: 10, room: true },
+      ],
+    });
   });
 });

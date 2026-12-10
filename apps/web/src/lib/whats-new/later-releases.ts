@@ -149,6 +149,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "fixed",
+        title: "Listing advice that fits when markets share a listing",
+        text: "When several App Store markets read the same listing, the Action Center now plans their keyword advice together, so two actions no longer ask for the same free characters. On Google Play it offers the long description when the short one is already spoken for.",
+      },
+      {
+        kind: "fixed",
         title: "Actions close only when they should",
         text: "An action no longer resolves on a single check after it was paused, snoozed or reopened, and an action about a market you stopped tracking now clears on its own instead of staying open.",
       },

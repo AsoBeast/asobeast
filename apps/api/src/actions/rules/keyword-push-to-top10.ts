@@ -22,11 +22,12 @@ import { actionFingerprint } from '../action-fingerprint';
 import { clampUnit, scoreImpact } from '../action-impact';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import type { ActionDetector, DetectedAction } from '../action-rule';
-import { MarketPlan, openPlan } from '../placement-plan';
+import { MarketPlan } from '../placement-plan';
 import { heldFirstWithin } from './held-first-within';
 import { accentSiblings, yieldsToRepresentative } from './accent-siblings';
+import { heldWhileLost } from '../listing-loss';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
-import { marketKey, plannedUncovered } from './keyword-add-uncovered';
+import { plannedUncovered, planKey } from './keyword-add-uncovered';
 import { detectKeywordDefend } from './keyword-defend';
 import {
   adviceFrom,
@@ -36,6 +37,7 @@ import {
   PlacementAdvice,
   planDetections,
 } from './placement-advice';
+import { groupStartOf, planGrouping } from './plan-groups';
 import { withinWindow } from './window';
 
 export const PUSH_MIN_POSITION = 11;
@@ -208,7 +210,7 @@ function detectForApp(
       app.trackedKeywords
         .map((keyword) => candidate(app, market, keyword, now))
         .filter((detection): detection is DetectedAction => detection !== null)
-        .map((detection) => withHold(detection, holds)),
+        .map((detection) => heldWhileLost(app, withHold(detection, holds))),
     ),
   );
   const blocked = (detection: DetectedAction): boolean =>
@@ -227,9 +229,6 @@ function detectForApp(
         impactOf(right) - impactOf(left) ||
         (left.keywordId ?? '').localeCompare(right.keywordId ?? ''),
     );
-  const markets = new Map(
-    appListings(app).map((market) => [market.country, market]),
-  );
   return planDetections(
     [
       ...heldFirstWithin(
@@ -241,10 +240,9 @@ function detectForApp(
         .filter(blocked)
         .map((detection) => ({ ...detection, withheld: true as const })),
     ],
-    (country) =>
-      plans.get(marketKey(app.id, country)) ??
-      openPlan(markets.get(country)?.fields ?? []),
+    (group) => plans.get(planKey(app.id, group)) ?? groupStartOf(app, group),
     app.declinedKeywordFingerprints,
+    planGrouping(app),
   ).detections;
 }
 

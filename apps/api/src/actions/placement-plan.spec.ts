@@ -301,6 +301,71 @@ describe('planPlacements', () => {
     expect(left.chars.get('subtitle')).toBe(18);
   });
 
+  it('plans a store word once for two keywords of one field', () => {
+    const { planned: plan } = planPlacements(
+      [
+        planned('kw_a', 80, [worded('subtitle', 'best photo', 10, 30)]),
+        planned('kw_b', 60, [worded('subtitle', 'best video', 10, 30)]),
+      ],
+      start([['subtitle', 30]]),
+    );
+
+    expect(plan.get('kw_a')).toEqual([
+      worded('subtitle', 'best photo', 10, 30),
+    ]);
+    expect(plan.get('kw_b')).toEqual([]);
+  });
+
+  it('leaves a planned store word out of a keyword field addition', () => {
+    const { planned: plan } = planPlacements(
+      [
+        planned('kw_a', 80, [worded('keywordField', 'best,photo', 10, 100)]),
+        planned('kw_b', 60, [worded('keywordField', 'best,video', 10, 100)]),
+      ],
+      start([['keywordField', 100]]),
+    );
+
+    expect(plan.get('kw_b')).toEqual([worded('keywordField', 'video', 6, 90)]);
+  });
+
+  it('treats a plural of a planned word as planned', () => {
+    const { planned: plan } = planPlacements(
+      [
+        planned('kw_a', 80, [worded('keywordField', 'photo,editors', 13, 100)]),
+        planned('kw_b', 60, [worded('keywordField', 'photo,editor', 12, 100)]),
+      ],
+      start([['keywordField', 100]]),
+    );
+
+    expect(plan.get('kw_b')).toEqual([]);
+  });
+
+  it('treats a spaceless word inside a planned word as planned', () => {
+    const { planned: plan } = planPlacements(
+      [
+        planned('kw_a', 80, [worded('keywordField', '写真加工', 4, 100)]),
+        planned('kw_b', 60, [worded('keywordField', '写真', 2, 100)]),
+      ],
+      start([['keywordField', 100]]),
+    );
+
+    expect(plan.get('kw_b')).toEqual([]);
+  });
+
+  it('does not block the longer word after the shorter one', () => {
+    const { planned: plan } = planPlacements(
+      [
+        planned('kw_a', 80, [worded('keywordField', '写真', 2, 100)]),
+        planned('kw_b', 60, [worded('keywordField', '写真加工', 4, 100)]),
+      ],
+      start([['keywordField', 100]]),
+    );
+
+    expect(plan.get('kw_b')).toEqual([
+      worded('keywordField', '写真加工', 5, 98),
+    ]);
+  });
+
   it('takes the free characters of a field the budget does not list from its placement', () => {
     const { left } = planPlacements(
       [planned('kw_a', 80, [placement('keywordField', 7, 100)])],
