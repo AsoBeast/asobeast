@@ -395,6 +395,16 @@ describe('a brand other apps also carry', () => {
     expect(namedByLeaders(['zeta'], family(3, 3), OWN)).toBe(false);
   });
 
+  it('reads a word one other developer names an app with in another form as no brand', () => {
+    expect(
+      namedByLeaders(
+        ['calculators'],
+        [leader('Calculators', 'Studio A'), leader('Calculator', 'Studio B')],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
   it('reads a phrase a series is named after and others use as a shared phrase', () => {
     expect(namedByLeaders(['survival', 'craft'], SURVIVAL_CRAFT, OWN)).toBe(
       false,

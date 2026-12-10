@@ -185,8 +185,17 @@ function carrierGroups(
 const isExactName = (leader: SerpLeader, words: readonly string[]) =>
   sameWords(leaderBrandWordsOf(leader.title), words);
 
+const namesInAnyForm = (leader: SerpLeader, words: readonly string[]) => {
+  const name = leaderBrandWordsOf(leader.title);
+  return (
+    (name.length === words.length &&
+      name.every((word, index) => sameWord(word, words[index]))) ||
+    spellsJoined(words, name)
+  );
+};
+
 const imitates = (leader: SerpLeader, words: readonly string[]) =>
-  leadsTitle(leader, words) && !isExactName(leader, words);
+  leadsTitle(leader, words) && !namesInAnyForm(leader, words);
 
 function oneBrand(
   carriers: readonly SerpLeader[],
