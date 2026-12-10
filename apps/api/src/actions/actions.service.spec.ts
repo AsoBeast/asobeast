@@ -479,6 +479,23 @@ describe('ActionsService transitions', () => {
     });
   });
 
+  it.each([
+    ['dismissed', { status: 'DISMISSED' }, {}],
+    ['snoozed', { status: 'SNOOZED', snoozedUntil: future(7) }, {}],
+    ['reopened', { status: 'OPEN' }, { status: 'DISMISSED' }],
+  ] as const)(
+    'forgets a miss when the action is %s',
+    async (_name, body, current) => {
+      const prisma = buildPrisma(current);
+
+      await serviceFor(prisma).update('act_1', update(body), USER);
+
+      expect(prisma.actionItem.update.mock.calls[0][0].data).toMatchObject({
+        missedSince: null,
+      });
+    },
+  );
+
   it('stores a trimmed note', async () => {
     const prisma = buildPrisma();
 
@@ -875,6 +892,20 @@ describe('ActionsService undo', () => {
       where: { id: 'ev_done' },
     });
     expect(prisma.events).toEqual([]);
+  });
+
+  it('forgets a miss when a change is undone', async () => {
+    const prisma = buildPrisma({ status: 'DONE' }, [opened, done()]);
+
+    await serviceFor(prisma).update(
+      'act_1',
+      update({ status: 'OPEN', revert: true }),
+      USER,
+    );
+
+    expect(prisma.actionItem.update.mock.calls[0][0].data).toMatchObject({
+      missedSince: null,
+    });
   });
 
   it('restores a snooze with its wake date when a dismiss is undone', async () => {

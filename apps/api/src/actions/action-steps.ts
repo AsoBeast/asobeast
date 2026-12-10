@@ -112,7 +112,6 @@ export async function openedActionsOf(
   if (opened.length === 0) return [];
   const rows = await tx.actionItem.findMany({
     where: {
-      workspaceId: opened[0].workspaceId,
       fingerprint: { in: opened.map(({ detection }) => detection.fingerprint) },
     },
     select: { id: true, fingerprint: true, firstSeenAt: true },
