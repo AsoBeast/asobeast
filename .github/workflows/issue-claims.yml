@@ -155,8 +155,9 @@ jobs:
           name="${GH_REPO#*/}"
           pin=$(jq -rn --arg v "$PIN_LABEL" '$v|@uri')
           query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){labels(first:50){nodes{name}} assignees(first:10){nodes{login}} closedByPullRequestsReferences(first:20,includeClosedPrs:false){nodes{state author{login}}}}}}'
-          claimed=$(gh issue list --state open --label "$CLAIM_LABEL" --limit 500 --json number --jq '.[].number')
-          pinned=$(gh issue list --state open --label "$PIN_LABEL" --limit 500 --json number --jq '.[].number')
+          open_issues() { gh api -X GET --paginate "repos/$GH_REPO/issues" -f state=open -f labels="$1" -f per_page=100 --jq '.[] | select(.pull_request | not) | .number'; }
+          claimed=$(open_issues "$CLAIM_LABEL")
+          pinned=$(open_issues "$PIN_LABEL")
           for issue in $(printf '%s\n%s\n' "$claimed" "$pinned" | sort -un); do
             issue_state=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$issue" --jq '.data.repository.issue')
             verdict=$(jq -r --arg pin "$PIN_LABEL" '
