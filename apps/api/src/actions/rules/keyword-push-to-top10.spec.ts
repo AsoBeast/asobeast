@@ -810,6 +810,40 @@ describe('keyword.push_to_top10 in other markets', () => {
       detections.filter((d) => !d.withheld).map((d) => d.keywordId),
     ).toEqual(home);
   });
+
+  it('keeps the slot of an action already open in a market the store no longer lists', () => {
+    const home = ['kw_1', 'kw_2', 'kw_3', 'kw_4', 'kw_5'];
+    const ids = ['kw_0', ...home];
+    const detections = detect([
+      app({
+        unlistedMarkets: new Set(['de']),
+        heldCappedFingerprints: new Set([
+          actionFingerprint({
+            rule: 'keyword.push_to_top10',
+            appId: 'app_1',
+            store: 'APP_STORE',
+            country: 'de',
+            keywordId: 'kw_0',
+            discriminator: null,
+          }),
+        ]),
+        trackedKeywords: ids.map((keywordId, index) =>
+          keyword({
+            keywordId,
+            country: keywordId === 'kw_0' ? 'de' : 'us',
+            volume: 90 - index * 5,
+          }),
+        ),
+        coverage: home.map((id) => coverage(id, ['keywordField'])),
+        marketMetadata: [market('de', [coverage('kw_0', ['keywordField'])])],
+        rankingDaysByKeyword: new Map(ids.map((id) => [id, lastWeek(IN_BAND)])),
+      }),
+    ]);
+
+    expect(
+      detections.filter((d) => !d.withheld).map((d) => d.keywordId),
+    ).toEqual(home.slice(0, PUSH_MAX_PER_APP - 1));
+  });
 });
 
 describe('accent siblings', () => {
