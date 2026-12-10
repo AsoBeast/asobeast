@@ -1,8 +1,9 @@
 import {
   type ActionPlacement,
   countChars,
+  contentWordsOf,
   freeChars,
-  isStopword,
+  isFormOfPresent,
   type MetadataField,
   type MetadataFieldAudit,
   tokenize,
@@ -11,6 +12,7 @@ import {
 export interface PlannedKeyword {
   keywordId: string;
   impact: number;
+  marketOrder?: string;
   placements: readonly ActionPlacement[];
 }
 
@@ -51,7 +53,9 @@ export const openPlan = (
 });
 
 const byImpact = (left: PlannedKeyword, right: PlannedKeyword): number =>
-  right.impact - left.impact || left.keywordId.localeCompare(right.keywordId);
+  right.impact - left.impact ||
+  (left.marketOrder ?? '').localeCompare(right.marketOrder ?? '') ||
+  left.keywordId.localeCompare(right.keywordId);
 
 export const roomFirst = <T extends { room: boolean }>(
   placements: readonly T[],
@@ -60,8 +64,8 @@ export const roomFirst = <T extends { room: boolean }>(
   ...placements.filter((placement) => !placement.room),
 ];
 
-const contentWords = (text: string): string[] =>
-  tokenize(text).filter((token) => !isStopword(token));
+const isPlanned = (word: string, planned: ReadonlySet<string>): boolean =>
+  planned.has(word) || isFormOfPresent(word, planned);
 
 const repeatFields = (field: MetadataField): readonly MetadataField[] => {
   if (SHARED_WORD_FIELDS.includes(field)) return SHARED_WORD_FIELDS;
@@ -106,7 +110,7 @@ class FieldPlan {
   spend(placement: ActionPlacement): void {
     this.left.set(placement.field, placement.free - placement.needs);
     const words = this.words.get(placement.field) ?? new Set<string>();
-    contentWords(placement.words).forEach((word) => words.add(word));
+    contentWordsOf(placement.words).forEach((word) => words.add(word));
     this.words.set(placement.field, words);
   }
 }
@@ -117,11 +121,18 @@ function withoutPlannedWords(
 ): ActionPlacement | null {
   const planned = plan.plannedNear(placement.field);
   const tokens = tokenize(placement.words);
-  if (!contentWords(placement.words).some((token) => planned.has(token))) {
+  if (
+    !contentWordsOf(placement.words).some((word) => isPlanned(word, planned))
+  ) {
     return placement;
   }
-  const fresh = tokens.filter((token) => !planned.has(token));
-  if (placement.field !== LIST_FIELD || fresh.every(isStopword)) return null;
+  const fresh = tokens.filter((token) => !isPlanned(token, planned));
+  if (
+    placement.field !== LIST_FIELD ||
+    contentWordsOf(fresh.join(' ')).length === 0
+  ) {
+    return null;
+  }
   const words = fresh.join(',');
   const separator = joinsText(placement) ? SEPARATOR_CHARS : 0;
   const needs = countChars(words) + separator;

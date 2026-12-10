@@ -14,6 +14,7 @@ import {
   PlannedKeyword,
   roomFirst,
 } from '../placement-plan';
+import type { MarketGrouping } from './plan-groups';
 
 export const PLANNED_WORDS_BLOCK: PlacementBlock = 'repeats-planned-words';
 export const MOVE_UNRELEASED_BLOCK: PlacementBlock = 'move-unreleased';
@@ -56,6 +57,7 @@ const toActionPlacement = ({
   free,
   room,
   removes,
+  forms,
 }: KeywordPlacement): ActionPlacement => ({
   field,
   words,
@@ -63,6 +65,7 @@ const toActionPlacement = ({
   free,
   room,
   ...(removes ? { removes } : {}),
+  ...(forms ? { forms } : {}),
 });
 
 export function adviceFrom(
@@ -103,40 +106,46 @@ interface PlannedDetections {
   left: ReadonlyMap<string, MarketPlan>;
 }
 
-const plannedKeyword = (detection: DetectedAction): PlannedKeyword[] => {
-  const placements = placementsOf(detection);
-  return !detection.withheld && placements && detection.keywordId
-    ? [
-        {
-          keywordId: detection.keywordId,
-          impact: scoreImpact(detection.rule, detection.terms).impact,
-          placements,
-        },
-      ]
-    : [];
-};
+const plannedKeyword =
+  (home: string) =>
+  (detection: DetectedAction): PlannedKeyword[] => {
+    const placements = placementsOf(detection);
+    return !detection.withheld && placements && detection.keywordId
+      ? [
+          {
+            keywordId: detection.keywordId,
+            impact: scoreImpact(detection.rule, detection.terms).impact,
+            marketOrder: detection.country === home ? '' : detection.country,
+            placements,
+          },
+        ]
+      : [];
+  };
 
 export function planDetections(
   detections: readonly DetectedAction[],
-  startFor: (country: string) => MarketPlan,
+  startFor: (group: string) => MarketPlan,
   declined: ReadonlySet<string>,
+  grouping: MarketGrouping,
 ): PlannedDetections {
   const plannable = detections.filter(
     (detection) => !declined.has(actionFingerprint(detection)),
   );
   const planned = new Map<string, ActionPlacement[]>();
   const left = new Map<string, MarketPlan>();
-  for (const country of new Set(plannable.map((entry) => entry.country))) {
+  const groupOf = (detection: DetectedAction) =>
+    grouping.groupOf(detection.country);
+  for (const group of new Set(plannable.map(groupOf))) {
     const plan = planPlacements(
       plannable
-        .filter((detection) => detection.country === country)
-        .flatMap(plannedKeyword),
-      startFor(country),
+        .filter((detection) => groupOf(detection) === group)
+        .flatMap(plannedKeyword(grouping.home)),
+      startFor(group),
     );
     plan.planned.forEach((placements, keywordId) =>
       planned.set(keywordId, placements),
     );
-    left.set(country, plan.left);
+    left.set(group, plan.left);
   }
   return {
     detections: detections.map((detection) => {

@@ -81,6 +81,7 @@ const APP = {
   delistedAt: null as Date | null,
   unlistedMarkets: [] as string[],
   defaultLocalization: null as string | null,
+  appLocalizations: [] as Array<{ localization: string }>,
   competitors: [{ id: 'comp_1', storeAppId: '2000', name: 'Rival' }],
 };
 
@@ -1384,6 +1385,29 @@ describe('ActionContextLoader', () => {
     expect(context.apps[0].keywordFieldSaves).toEqual([
       { localization: 'en-US', savedAt },
     ]);
+  });
+
+  it('reads the localizations recorded for each app', async () => {
+    const prisma = buildPrisma({
+      apps: [
+        {
+          ...APP,
+          appLocalizations: [{ localization: 'en-US' }, { localization: 'de' }],
+        },
+      ],
+    });
+
+    const context = await loaderFor(prisma, []).load(budget, NOW);
+
+    const appArgs = prisma.app.findMany.mock.calls[0][0] as unknown as {
+      select: Record<string, unknown>;
+    };
+    expect(appArgs.select.appLocalizations).toEqual({
+      select: { localization: true },
+    });
+    expect(context.apps[0].recordedLocalizations).toEqual(
+      new Set(['en-US', 'de']),
+    );
   });
 
   it('anchors each app on its held rows of the anchored rules', async () => {

@@ -725,6 +725,16 @@ describe('keywordFieldChecks', () => {
     expect(fix).not.toContain('budget planner');
   });
 
+  it('says Apple may ignore a short keyword', () => {
+    const checks = keywordFieldChecks(
+      appStoreContext({ keywordField: 'tv,go,ab,habit' }),
+    );
+
+    expect(
+      checks.find((item) => item.id === 'keyword-field-hygiene')?.advice?.fix,
+    ).toContain('Apple may ignore keywords of two characters or fewer.');
+  });
+
   it('waits for a saved keyword field', () => {
     expect(
       keywordFieldChecks(appStoreContext()).map((item) => item.id),

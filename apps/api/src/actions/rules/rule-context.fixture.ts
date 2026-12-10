@@ -118,6 +118,7 @@ export const contextApp = (
   storeAppId: 'own-app',
   country: 'us',
   defaultLocalization: null,
+  recordedLocalizations: new Set(),
   delisted: false,
   unlistedMarkets: new Set(),
   trackedKeywords: [],

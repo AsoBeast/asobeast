@@ -768,6 +768,26 @@ describe('ActionsController (e2e)', () => {
     await api.patch(`/actions/${id}`).send({}).expect(400);
   });
 
+  it('answers the listed form of a word a placement leaves out', async () => {
+    const placement = {
+      field: 'subtitle',
+      words: 'photo',
+      needs: 6,
+      free: 20,
+      room: true,
+      forms: { editors: 'editor' },
+    };
+    const id = await seedAction({
+      evidence: { ...EVIDENCE, placements: [placement] },
+    });
+
+    const res = await api.get(`/actions/${id}`).expect(200);
+
+    expect(res.body).toMatchObject({
+      evidence: { placements: [placement] },
+    });
+  });
+
   it('returns a degraded row instead of failing the list', async () => {
     await seedAction({ evidence: { rule: 'wrong' } });
 

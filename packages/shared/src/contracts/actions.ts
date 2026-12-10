@@ -151,6 +151,7 @@ export interface ActionPlacement {
   free: number;
   room: boolean;
   removes?: PlacementRemoval;
+  forms?: Record<string, string>;
 }
 
 export type KeywordHoldRule = Extract<

@@ -45,14 +45,28 @@ const quoted = (text: string): string => `"${text}"`;
 
 const wordsOf = (text: string): string[] => tokenize(text);
 
-function alreadyListed(keyword: string, words: readonly string[]): string {
+type ListedForms = NonNullable<ActionPlacement["forms"]>;
+
+function alreadyListed(
+  keyword: string,
+  words: readonly string[],
+  forms: ListedForms,
+): string {
   const present = contentWordsOf(keyword).filter(
-    (word) => !words.includes(word),
+    (word) => !words.includes(word) && !Object.hasOwn(forms, word),
   );
   if (present.length === 0) return "";
   const verb = present.length === 1 ? "is" : "are";
   return ` (${formatList(present.map(quoted))} ${verb} already in your listing)`;
 }
+
+const formSentences = (forms: ListedForms): string =>
+  Object.entries(forms)
+    .map(
+      ([word, form]) =>
+        `. Your listing holds ${quoted(form)}, which counts for ${quoted(word)}`,
+    )
+    .join("");
 
 export function addsEveryWord(
   keyword: string,
@@ -67,10 +81,11 @@ export function placementStep(
   placements: readonly ActionPlacement[],
 ): string {
   const words = wordsOf(placements[0]?.words ?? keyword);
+  const forms = placements[0]?.forms ?? {};
   const fields = placements
     .map((placement) => `the ${FIELD_NAME[placement.field]}`)
     .join(", or to ");
-  return `Add ${quoted(words.join(" "))} to ${fields}${alreadyListed(keyword, words)}`;
+  return `Add ${quoted(words.join(" "))} to ${fields}${alreadyListed(keyword, words, forms)}${formSentences(forms)}`;
 }
 
 export function removalStep(

@@ -595,6 +595,46 @@ describe('where it moves the keyword', () => {
     ]);
   });
 
+  it("starts a market's push from the plan its localization's add advice left", () => {
+    const subtitle = (words: string) => [
+      placement('subtitle', { words, after: words, needs: 15, free: 20 }),
+    ];
+    const [detection] = live([
+      app({
+        trackedKeywords: [
+          keyword({ keywordId: 'kw_at', country: 'at' }),
+          keyword({
+            keywordId: 'kw_de',
+            country: 'de',
+            text: 'focus timer',
+            latestPosition: null,
+            volume: 80,
+            relevance: 90,
+            opportunity: 90,
+          }),
+        ],
+        coverage: [],
+        rankingDaysByKeyword: new Map([['kw_at', lastWeek(IN_BAND)]]),
+        volatilityByKeyword: new Map([['kw_at', 12]]),
+        marketMetadata: [
+          marketEntry('at', {
+            coverage: [coverage('kw_at', ['keywordField'])],
+            placements: placementsFor('kw_at', subtitle('habit tracker')),
+          }),
+          marketEntry('de', {
+            coverage: [coverage('kw_de', [])],
+            placements: placementsFor('kw_de', subtitle('focus timer')),
+          }),
+        ],
+      }),
+    ]);
+
+    expect(detection.country).toBe('at');
+    expect(evidenceOf(detection).placements).toEqual([
+      expect.objectContaining({ field: 'subtitle', free: 5, room: false }),
+    ]);
+  });
+
   it('leaves a dismissed uncovered keyword no room or words to hold', () => {
     const subtitleOnly = [placement('subtitle', { needs: 15, free: 20 })];
     const uncovered = keyword({
@@ -739,6 +779,70 @@ describe('keyword.push_to_top10 in other markets', () => {
     expect(
       detections.filter((d) => d.withheld).map((d) => [d.keywordId, d.country]),
     ).toEqual([['kw_5', 'de']]);
+  });
+
+  it('gives no slot to a market the store no longer lists', () => {
+    const german = ['kw_0', 'kw_1', 'kw_2'];
+    const home = ['kw_3', 'kw_4', 'kw_5'];
+    const ids = [...german, ...home];
+    const detections = detect([
+      app({
+        unlistedMarkets: new Set(['de']),
+        trackedKeywords: ids.map((keywordId, index) =>
+          keyword({
+            keywordId,
+            country: german.includes(keywordId) ? 'de' : 'us',
+            volume: 90 - index * 5,
+          }),
+        ),
+        coverage: home.map((id) => coverage(id, ['keywordField'])),
+        marketMetadata: [
+          market(
+            'de',
+            german.map((id) => coverage(id, ['keywordField'])),
+          ),
+        ],
+        rankingDaysByKeyword: new Map(ids.map((id) => [id, lastWeek(IN_BAND)])),
+      }),
+    ]);
+
+    expect(
+      detections.filter((d) => !d.withheld).map((d) => d.keywordId),
+    ).toEqual(home);
+  });
+
+  it('keeps the slot of an action already open in a market the store no longer lists', () => {
+    const home = ['kw_1', 'kw_2', 'kw_3', 'kw_4', 'kw_5'];
+    const ids = ['kw_0', ...home];
+    const detections = detect([
+      app({
+        unlistedMarkets: new Set(['de']),
+        heldCappedFingerprints: new Set([
+          actionFingerprint({
+            rule: 'keyword.push_to_top10',
+            appId: 'app_1',
+            store: 'APP_STORE',
+            country: 'de',
+            keywordId: 'kw_0',
+            discriminator: null,
+          }),
+        ]),
+        trackedKeywords: ids.map((keywordId, index) =>
+          keyword({
+            keywordId,
+            country: keywordId === 'kw_0' ? 'de' : 'us',
+            volume: 90 - index * 5,
+          }),
+        ),
+        coverage: home.map((id) => coverage(id, ['keywordField'])),
+        marketMetadata: [market('de', [coverage('kw_0', ['keywordField'])])],
+        rankingDaysByKeyword: new Map(ids.map((id) => [id, lastWeek(IN_BAND)])),
+      }),
+    ]);
+
+    expect(
+      detections.filter((d) => !d.withheld).map((d) => d.keywordId),
+    ).toEqual(home.slice(0, PUSH_MAX_PER_APP - 1));
   });
 });
 

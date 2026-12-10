@@ -59,6 +59,11 @@ export interface CaseLocalization {
   subtitle: string;
 }
 
+export interface CaseMarket {
+  country: string;
+  keywords: CaseKeyword[];
+}
+
 export interface ListingCase {
   store: Store;
   country: string;
@@ -75,9 +80,13 @@ export interface ListingCase {
   volatileKeywords?: string[];
   moved?: string[];
   localized?: CaseLocalization;
+  market?: CaseMarket;
 }
 
 export const caseKeywordId = (text: string): string => `kw_${text}`;
+
+export const marketKeywordId = (country: string, text: string): string =>
+  `kw_${country}_${text}`;
 
 const judgedApp = (listing: ListingCase) => ({
   store: listing.store,
@@ -112,7 +121,11 @@ const localizedOf = ({
 });
 
 const sourcesOf = (listing: ListingCase): CoverageSources => ({
-  listings: new Map([[listing.country, textsOf(listing)]]),
+  listings: new Map(
+    [listing.country, listing.market?.country]
+      .filter((country): country is string => country !== undefined)
+      .map((country) => [country, textsOf(listing)]),
+  ),
   localized: new Map(
     listing.localized
       ? [[listing.country, [localizedOf(listing.localized)]]]
@@ -157,22 +170,33 @@ export function derivedClassOf(
   );
 }
 
-const trackedOf = (
-  listing: ListingCase,
+const caseTracked = (
   keyword: CaseKeyword,
-): TrackedKeywordItem => {
-  const keywordClass = derivedClassOf(listing, keyword.text);
-  return trackedKeyword({
-    keywordId: caseKeywordId(keyword.text),
+  keywordId: string,
+  country: string,
+  keywordClass: KeywordClass | undefined,
+): TrackedKeywordItem =>
+  trackedKeyword({
+    keywordId,
     text: keyword.text,
-    country: listing.country,
+    country,
     opportunity: keyword.opportunity ?? 60,
     volume: keyword.volume ?? 40,
     relevance: keyword.relevance ?? 80,
     latestPosition: keyword.position ?? null,
     ...(keywordClass ? { keywordClass } : {}),
   });
-};
+
+const trackedOf = (
+  listing: ListingCase,
+  keyword: CaseKeyword,
+): TrackedKeywordItem =>
+  caseTracked(
+    keyword,
+    caseKeywordId(keyword.text),
+    listing.country,
+    derivedClassOf(listing, keyword.text),
+  );
 
 const rankingDays = (keyword: CaseKeyword, now: Date): ActionRankingDay[] =>
   Array.from({ length: keyword.daysInBand ?? 7 }, (_, index) => ({
@@ -180,34 +204,58 @@ const rankingDays = (keyword: CaseKeyword, now: Date): ActionRankingDay[] =>
     position: keyword.position ?? null,
   })).reverse();
 
+const marketTracked = ({ market }: ListingCase): TrackedKeywordItem[] =>
+  market
+    ? market.keywords.map((keyword) =>
+        caseTracked(
+          keyword,
+          marketKeywordId(market.country, keyword.text),
+          market.country,
+          keyword.keywordClass,
+        ),
+      )
+    : [];
+
 const marketOf = (
   listing: ListingCase,
   sources: CoverageSources,
   active: TrackedKeywordItem[],
+  country = listing.country,
 ): ActionMarketMetadata => {
   const inputs: ListingAuditInputs = {
     app: judgedApp(listing),
     appName: listing.appName,
-    market: listing.country,
+    market: country,
     localization: null,
     active,
     competitorNames: listing.competitorNames ?? [],
     ownNames: listing.ownNames ?? [],
     sources,
-    view: sources.listings.get(listing.country),
+    view: sources.listings.get(country),
   };
   const built = buildListingAudit(inputs);
   return {
-    country: listing.country,
+    country,
     coverage: actionCoverageOf(built),
     fields: built.fields,
     placements: marketPlacements(inputs, built),
   };
 };
 
+const rankedDays = (
+  keywords: CaseKeyword[],
+  idOf: (text: string) => string,
+  now: Date,
+): [string, ActionRankingDay[]][] =>
+  keywords
+    .filter((keyword) => keyword.position !== undefined)
+    .map((keyword) => [idOf(keyword.text), rankingDays(keyword, now)]);
+
 export function contextOf(listing: ListingCase, now: Date): ActionContext {
   const active = listing.keywords.map((keyword) => trackedOf(listing, keyword));
-  const market = marketOf(listing, sourcesOf(listing), active);
+  const elsewhere = marketTracked(listing);
+  const sources = sourcesOf(listing);
+  const market = marketOf(listing, sources, active);
   const volatile = new Set(listing.volatileKeywords ?? []);
   const moved = (listing.moved ?? []).map((text) =>
     keywordActionFingerprint('keyword.add_uncovered', {
@@ -224,19 +272,27 @@ export function contextOf(listing: ListingCase, now: Date): ActionContext {
       name: listing.appName,
       store: listing.store,
       country: listing.country,
-      trackedKeywords: active,
-      keywordsByCountry: new Map([[listing.country, active]]),
+      trackedKeywords: [...active, ...elsewhere],
+      keywordsByCountry: new Map([
+        [listing.country, active],
+        ...(listing.market
+          ? [[listing.market.country, elsewhere] as const]
+          : []),
+      ]),
       coverage: market.coverage,
       metadataFields: market.fields,
       placements: market.placements,
-      rankingDaysByKeyword: new Map(
-        listing.keywords
-          .filter((keyword) => keyword.position !== undefined)
-          .map((keyword) => [
-            caseKeywordId(keyword.text),
-            rankingDays(keyword, now),
-          ]),
-      ),
+      marketMetadata: listing.market
+        ? [marketOf(listing, sources, elsewhere, listing.market.country)]
+        : [],
+      rankingDaysByKeyword: new Map([
+        ...rankedDays(listing.keywords, caseKeywordId, now),
+        ...rankedDays(
+          listing.market?.keywords ?? [],
+          (text) => marketKeywordId(listing.market?.country ?? '', text),
+          now,
+        ),
+      ]),
       movedKeywordFingerprints: new Set(moved),
       volatilityByKeyword: new Map(
         listing.keywords.map((keyword) => [
@@ -269,11 +325,28 @@ export function draftedContextOf(
     draftTarget(listing),
     draft,
   );
-  return withDraftedMarket(
+  const home = withDraftedMarket(
     context,
     CASE_APP_ID,
-    marketOf(listing, sources, app.trackedKeywords),
+    marketOf(
+      listing,
+      sources,
+      app.keywordsByCountry.get(listing.country) ?? [],
+    ),
   );
+  const { market } = listing;
+  return market
+    ? withDraftedMarket(
+        home,
+        CASE_APP_ID,
+        marketOf(
+          listing,
+          sources,
+          app.keywordsByCountry.get(market.country) ?? [],
+          market.country,
+        ),
+      )
+    : home;
 }
 
 export const appliedListing = (

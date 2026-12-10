@@ -9,7 +9,7 @@ import {
   actionFingerprint,
   keywordActionFingerprint,
 } from '../action-fingerprint';
-import { MOVE_UNRELEASED_BLOCK } from './placement-advice';
+import { MOVE_UNRELEASED_BLOCK, PLANNED_WORDS_BLOCK } from './placement-advice';
 import {
   ActionContext,
   ActionContextApp,
@@ -20,8 +20,8 @@ import { openPlan } from '../placement-plan';
 import {
   detectKeywordAddUncovered,
   keywordAddUncoveredDetector,
-  marketKey,
   plannedUncovered,
+  planKey,
   UNCOVERED_MIN_RELEVANCE,
   UNCOVERED_MIN_VOLUME,
   UNCOVERED_RANKS_WELL_MAX,
@@ -31,6 +31,7 @@ import {
   actionContext,
   contextApp,
   marketEntry,
+  PlacedEverywhere,
   placement,
   placementsFor,
   trackedKeyword,
@@ -517,6 +518,121 @@ describe('keyword.add_uncovered', () => {
       ).toEqual([['description', true]]);
     });
 
+    const VIDEO_KEYWORDS = [
+      keyword({
+        keywordId: 'kw_editor',
+        text: 'video editor',
+        volume: 90,
+        opportunity: 90,
+      }),
+      keyword({
+        keywordId: 'kw_maker',
+        text: 'video maker',
+        volume: 50,
+        opportunity: 50,
+      }),
+    ];
+    const videoPlacements = (
+      fields: Array<[ReturnType<typeof placement>['field'], boolean]>,
+    ) =>
+      new PlacedEverywhere(
+        VIDEO_KEYWORDS.map(({ keywordId, text }) => [
+          keywordId,
+          fields.map(([field, room]) =>
+            placement(field, {
+              words: text,
+              after: text,
+              room,
+              needs: text.length,
+              free: room ? 60 : 0,
+            }),
+          ),
+        ]),
+      );
+    const videoApp = (
+      store: 'APP_STORE' | 'GOOGLE_PLAY',
+      fields: Array<[ReturnType<typeof placement>['field'], boolean]>,
+    ) =>
+      app({
+        store,
+        trackedKeywords: VIDEO_KEYWORDS,
+        coverage: VIDEO_KEYWORDS.map(({ keywordId }) =>
+          coverage(
+            store === 'GOOGLE_PLAY'
+              ? { title: false, shortDescription: false, description: false }
+              : { title: false, subtitle: false, keywordField: false },
+            keywordId,
+          ),
+        ),
+        metadataFields: store === 'GOOGLE_PLAY' ? PLAY_FIELDS : APPLE_FIELDS,
+        placements: videoPlacements(fields),
+      });
+    const placedOf = (
+      detections: ReturnType<typeof detectKeywordAddUncovered>,
+      keywordId: string,
+    ) =>
+      (
+        detections.find((detection) => detection.keywordId === keywordId)
+          ?.evidence as KeywordAddUncoveredEvidence | undefined
+      )?.placements?.map(({ field, room }) => [field, room]);
+
+    it("Play: offers the description when the plan takes the short description's word", () => {
+      const detections = detectKeywordAddUncovered(
+        context([
+          videoApp('GOOGLE_PLAY', [
+            ['title', false],
+            ['shortDescription', true],
+            ['description', true],
+          ]),
+        ]),
+        NOW,
+      );
+
+      expect(placedOf(detections, 'kw_editor')).toEqual([
+        ['shortDescription', true],
+      ]);
+      expect(placedOf(detections, 'kw_maker')).toEqual([['description', true]]);
+    });
+
+    it('Play: keeps the short description for a keyword the plan leaves alone', () => {
+      const evidence = evidenceOf(
+        detectKeywordAddUncovered(
+          context([
+            play([
+              placement('title', { room: false, after: null }),
+              placement('shortDescription'),
+              placement('description'),
+            ]),
+          ]),
+          NOW,
+        ),
+      );
+
+      expect(
+        evidence.placements?.map(({ field, room }) => [field, room]),
+      ).toEqual([['shortDescription', true]]);
+    });
+
+    it('App Store: offers nothing new when the plan takes the only field', () => {
+      const detections = detectKeywordAddUncovered(
+        context([
+          videoApp('APP_STORE', [
+            ['title', false],
+            ['subtitle', true],
+          ]),
+        ]),
+        NOW,
+      );
+      const maker = detections.find(
+        (detection) => detection.keywordId === 'kw_maker',
+      );
+
+      expect(maker?.withheld).toBe(true);
+      expect(
+        (maker?.evidence as KeywordAddUncoveredEvidence).blockedBy,
+      ).toEqual([PLANNED_WORDS_BLOCK]);
+    });
+
     it('App Store: holds the keyword when no field is clean', () => {
       const detections = detectKeywordAddUncovered(
         context([
@@ -790,10 +906,10 @@ describe('a keyword that already ranks well', () => {
   it('reserves no room for a keyword that ranks well', () => {
     const left = (position: number) =>
       plannedUncovered(context([ranked(repeat(position))]), NOW, new Map()).get(
-        marketKey('app_1', 'us'),
+        planKey('app_1', 'en-US'),
       );
 
-    expect(left(1)).toEqual(openPlan(APPLE_FIELDS));
+    expect(left(1)).toBeUndefined();
     expect(left(12)).not.toEqual(openPlan(APPLE_FIELDS));
   });
 
@@ -898,7 +1014,7 @@ describe('a keyword whose pushed move is not live', () => {
   it('reserves no room for a held keyword', () => {
     expect(
       plannedUncovered(context([moved([MOVED])]), NOW, new Map()).get(
-        marketKey('app_1', 'us'),
+        planKey('app_1', 'en-US'),
       ),
     ).toEqual(openPlan(APPLE_FIELDS));
   });
@@ -1083,6 +1199,247 @@ describe('keyword.add_uncovered across accent siblings', () => {
     ).toEqual([
       ['us', 'kw_1'],
       ['de', 'kw_2'],
+    ]);
+  });
+});
+
+describe('markets that read one localization', () => {
+  const localFields = (subtitle: string): MetadataFieldAudit[] => [
+    {
+      field: 'title',
+      value: 'Budget',
+      chars: 6,
+      limit: 30,
+      indexed: true,
+      issues: [],
+    },
+    {
+      field: 'subtitle',
+      value: subtitle,
+      chars: subtitle.length,
+      limit: 30,
+      indexed: true,
+      issues: [],
+    },
+    {
+      field: 'keywordField',
+      value: 'x'.repeat(90),
+      chars: 90,
+      limit: 100,
+      indexed: true,
+      issues: [],
+    },
+  ];
+  const UNCOVERED = { title: false, subtitle: false, keywordField: false };
+  const fieldPlacement = (words: string, free = 10) =>
+    placement('keywordField', { words, after: words, needs: 8, free });
+  const market = (
+    country: string,
+    keywordId: string,
+    words: string,
+    fields = localFields('Plane'),
+  ): ActionMarketMetadata =>
+    marketEntry(country, {
+      coverage: [coverage(UNCOVERED, keywordId)],
+      fields,
+      placements: placementsFor(keywordId, [fieldPlacement(words)]),
+    });
+  const tracked = (entries: Array<[string, string]>) =>
+    entries.map(([keywordId, country]) => keyword({ keywordId, country }));
+  const byCountry = (
+    detections: ReturnType<typeof detectKeywordAddUncovered>,
+  ) =>
+    detections.map((detection) => [
+      detection.country,
+      detection.withheld === true,
+      (detection.evidence as KeywordAddUncoveredEvidence).blockedBy ?? [],
+    ]);
+
+  it('spends a shared keyword field once across two markets', () => {
+    const detections = detectKeywordAddUncovered(
+      context([
+        app({
+          trackedKeywords: tracked([
+            ['kw_de', 'de'],
+            ['kw_at', 'at'],
+          ]),
+          marketMetadata: [
+            market('at', 'kw_at', 'konto,ab'),
+            market('de', 'kw_de', 'geld,neu'),
+          ],
+        }),
+      ]),
+      NOW,
+    );
+    const roomy = detections.flatMap(
+      (detection) =>
+        (detection.evidence as KeywordAddUncoveredEvidence).placements?.filter(
+          (entry) => entry.room,
+        ) ?? [],
+    );
+
+    expect(roomy.reduce((sum, entry) => sum + entry.needs, 0)).toBeLessThan(11);
+    expect(roomy).toHaveLength(1);
+  });
+
+  it('opens one action for a phrase tracked in two markets of one localization', () => {
+    const detections = detectKeywordAddUncovered(
+      context([
+        app({
+          trackedKeywords: tracked([
+            ['kw_a', 'de'],
+            ['kw_b', 'at'],
+          ]),
+          marketMetadata: [
+            market('at', 'kw_b', 'geld,sparen'),
+            market('de', 'kw_a', 'geld,sparen'),
+          ],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(byCountry(detections)).toEqual([
+      ['at', false, []],
+      ['de', true, [PLANNED_WORDS_BLOCK]],
+    ]);
+  });
+
+  it('leaves the shared words to a listed market when the other is unlisted', () => {
+    const detections = detectKeywordAddUncovered(
+      context([
+        app({
+          unlistedMarkets: new Set(['at']),
+          trackedKeywords: tracked([
+            ['kw_a', 'de'],
+            ['kw_b', 'at'],
+          ]),
+          marketMetadata: [
+            market('at', 'kw_b', 'geld,sparen'),
+            market('de', 'kw_a', 'geld,sparen'),
+          ],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(byCountry(detections)).toEqual([
+      ['at', true, []],
+      ['de', false, []],
+    ]);
+  });
+
+  it('shares the plan of a market that shows the home listing', () => {
+    const detections = detectKeywordAddUncovered(
+      context([
+        app({
+          trackedKeywords: tracked([
+            ['kw_z', 'us'],
+            ['kw_a', 'de'],
+          ]),
+          coverage: [coverage(UNCOVERED, 'kw_z')],
+          placements: placementsFor('kw_z', [
+            fieldPlacement('geld,sparen', 90),
+          ]),
+          marketMetadata: [market('de', 'kw_a', 'geld,sparen', APPLE_FIELDS)],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(byCountry(detections)).toEqual([
+      ['us', false, []],
+      ['de', true, [PLANNED_WORDS_BLOCK]],
+    ]);
+  });
+
+  it('keeps two markets of different localizations apart', () => {
+    const detections = detectKeywordAddUncovered(
+      context([
+        app({
+          trackedKeywords: tracked([
+            ['kw_z', 'us'],
+            ['kw_a', 'de'],
+          ]),
+          coverage: [coverage(UNCOVERED, 'kw_z')],
+          placements: placementsFor('kw_z', [
+            fieldPlacement('geld,sparen', 90),
+          ]),
+          marketMetadata: [market('de', 'kw_a', 'geld,sparen')],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(byCountry(detections)).toEqual([
+      ['us', false, []],
+      ['de', false, []],
+    ]);
+  });
+
+  it('picks the same market on every run', () => {
+    const live = (markets: ActionMarketMetadata[], order: string[]) =>
+      detectKeywordAddUncovered(
+        context([
+          app({
+            trackedKeywords: tracked(
+              order.map((id) => [id, id === 'kw_a' ? 'de' : 'at']),
+            ),
+            marketMetadata: markets,
+          }),
+        ]),
+        NOW,
+      )
+        .filter((detection) => !detection.withheld)
+        .map((detection) => detection.country);
+    const at = market('at', 'kw_b', 'geld,sparen');
+    const de = market('de', 'kw_a', 'geld,sparen');
+
+    expect(live([at, de], ['kw_a', 'kw_b'])).toEqual(['at']);
+    expect(live([de, at], ['kw_b', 'kw_a'])).toEqual(['at']);
+  });
+
+  it('keeps Google Play markets apart', () => {
+    const playFields = localFields('Plane').filter(
+      (entry) => entry.field === 'title',
+    );
+    const playMarket = (country: string, keywordId: string) =>
+      marketEntry(country, {
+        coverage: [
+          coverage(
+            { title: false, shortDescription: false, description: false },
+            keywordId,
+          ),
+        ],
+        fields: playFields,
+        placements: placementsFor(keywordId, [
+          placement('shortDescription', {
+            words: 'budget planner',
+            after: 'budget planner',
+          }),
+        ]),
+      });
+    const detections = detectKeywordAddUncovered(
+      context([
+        app({
+          store: 'GOOGLE_PLAY',
+          metadataFields: playFields,
+          trackedKeywords: tracked([
+            ['kw_gb', 'gb'],
+            ['kw_ie', 'ie'],
+          ]),
+          marketMetadata: [
+            playMarket('gb', 'kw_gb'),
+            playMarket('ie', 'kw_ie'),
+          ],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(byCountry(detections)).toEqual([
+      ['gb', false, []],
+      ['ie', false, []],
     ]);
   });
 });
