@@ -17,7 +17,7 @@ const HREF: Record<ActionRule, string> = {
   "keyword.add_uncovered": "/apps/app-1/metadata?market=us&keyword=kw-1",
   "keyword.defend": "/apps/app-1/keywords?country=us&serp=kw-1",
   "keyword.prune": "/apps/app-1/keywords?country=us&sort=position",
-  "rank.investigate_drop": "/apps/app-1/changes",
+  "rank.investigate_drop": "/apps/app-1/changes?market=us&country=us",
   "serp.hold_volatile": "/apps/app-1/keywords?country=us&sort=volatility",
   "audit.fix_factor": "/apps/app-1/audit",
   "reviews.investigate_theme": "/apps/app-1/reviews?score=1",
