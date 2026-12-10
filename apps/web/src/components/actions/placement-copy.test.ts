@@ -59,6 +59,44 @@ describe("placementStep", () => {
     );
   });
 
+  it("names the form of a word the listing holds", () => {
+    expect(
+      placementStep("photo editors", [
+        placement({
+          field: "subtitle",
+          words: "photo",
+          forms: { editors: "editor" },
+        }),
+      ]),
+    ).toBe(
+      'Add "photo" to the subtitle. Your listing holds "editor", which counts for "editors"',
+    );
+  });
+
+  it("reads a word named like an object key as listed", () => {
+    expect(
+      placementStep("app constructor", [
+        placement({ field: "subtitle", words: "app" }),
+      ]),
+    ).toBe(
+      'Add "app" to the subtitle ("constructor" is already in your listing)',
+    );
+  });
+
+  it("says apart which words are listed and which forms are", () => {
+    expect(
+      placementStep("best photo editors", [
+        placement({
+          field: "subtitle",
+          words: "best",
+          forms: { editors: "editor" },
+        }),
+      ]),
+    ).toBe(
+      'Add "best" to the subtitle ("photo" is already in your listing). Your listing holds "editor", which counts for "editors"',
+    );
+  });
+
   it("reads the comma separated words of the keyword field", () => {
     expect(
       placementStep("best photo editor", [
