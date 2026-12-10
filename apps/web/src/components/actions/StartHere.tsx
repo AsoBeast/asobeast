@@ -142,7 +142,7 @@ export function StartHere({
                   </span>
                   <span>
                     {top.evidence
-                      ? summarizeEvidence(top.evidence)
+                      ? summarizeEvidence(top.evidence, top.lastSeenAt)
                       : ACTION_EVIDENCE_UNAVAILABLE}
                   </span>
                 </div>

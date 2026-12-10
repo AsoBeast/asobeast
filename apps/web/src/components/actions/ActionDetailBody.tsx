@@ -103,7 +103,10 @@ export function ActionDetailBody({
     <div className="@container/sheet flex flex-col gap-6 p-4">
       <ActionImpactMeter impact={shown.impact} />
       <Section title="Why this">
-        <ActionEvidencePanel evidence={shown.evidence} />
+        <ActionEvidencePanel
+          evidence={shown.evidence}
+          seenAt={shown.lastSeenAt}
+        />
         <SampleReviews item={shown} />
       </Section>
       <Section title="How to fix">
