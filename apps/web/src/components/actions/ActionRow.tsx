@@ -51,7 +51,9 @@ function RowReason({
     item.status === "SNOOZED" ? item.snoozedUntil : null,
   );
   const tag = actionStatusTag(item, zone, snoozeOver);
-  const parts = item.evidence ? actionBrief(item.evidence) : [];
+  const parts = item.evidence
+    ? actionBrief(item.evidence, item.lastSeenAt)
+    : [];
 
   return (
     <div className="col-span-3 col-start-2 row-start-3 flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1 pr-2 text-caption text-muted-foreground @2xl/queue:pr-0">

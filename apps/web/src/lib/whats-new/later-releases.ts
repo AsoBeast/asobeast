@@ -153,6 +153,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "The Action Center recognizes more competitor brands on its own, such as a publisher that fills the top of a search or a brand typed in another alphabet, and no longer advises adding them to your listing. Spellings of one keyword that differ only by accents are judged together.",
       },
       {
+        kind: "fixed",
+        title: "Drops that last stay on your list",
+        text: "A rank, conversion or rating drop that does not recover now stays in the Action Center for up to four weeks for rankings and six for conversion and ratings, instead of resolving after about two weeks. A drop is blamed on a change of yours only when it began right after that change.",
+      },
+      {
         kind: "improved",
         title: "Times in your own time zone",
         text: "Times across the app, such as when the next run starts, when a store last synced and when an alert happened, now read in your own time zone with the difference from UTC beside them, and dates follow your time zone too: when your trial ends or your plan renews, when a token expires, when a review was written and when an app was last updated. Hover any time to see it in UTC. The alerts page groups alerts by your own day. Chart days, check days and change days stay in UTC, as the daily run counts them, and say so where they sit beside a local time.",

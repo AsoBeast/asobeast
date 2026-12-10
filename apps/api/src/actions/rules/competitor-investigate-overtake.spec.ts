@@ -186,6 +186,38 @@ describe('competitor.investigate_overtake', () => {
     });
   });
 
+  it('stays silent when you fell past a competitor that did not move', () => {
+    expect(
+      detect([
+        app(
+          [
+            race(HABIT, [5, 5, 5, 5, 5], [3, 3, 9, 9, 9]),
+            race(FOCUS, [5, 5, 5, 5, 5], [3, 3, 9, 9, 9]),
+          ],
+          [change('description', '4000')],
+        ),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('stays silent when the competitor fell less than you did', () => {
+    expect(
+      detect([app([race(HABIT, [5, 5, 6, 6, 6], [3, 3, 9, 9, 9])])]),
+    ).toEqual([]);
+  });
+
+  it('fires when the competitor rose by one place past you', () => {
+    const [detection] = detect([
+      app([race(HABIT, [5, 5, 4, 4, 4], [4, 4, 5, 5, 5])]),
+    ]);
+
+    expect(detection.evidence).toMatchObject({
+      keywords: [
+        { theirBefore: 5, theirAfter: 4, yourBefore: 4, yourAfter: 5 },
+      ],
+    });
+  });
+
   it('counts a description change without a mention', () => {
     const [detection] = detect([
       app([race(HABIT)], [change('description', '4000')]),
