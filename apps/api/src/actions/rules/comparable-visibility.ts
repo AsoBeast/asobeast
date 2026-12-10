@@ -73,6 +73,23 @@ function panelOf(
     }));
 }
 
+function currentCheckOf(keyword: PanelKeyword, date: string): PanelKeyword[] {
+  const checkedOn = [...keyword.positions.keys()]
+    .filter((day) => day <= date)
+    .sort()
+    .at(-1);
+  return checkedOn === undefined
+    ? []
+    : [
+        {
+          traffic: keyword.traffic,
+          positions: new Map([
+            [date, keyword.positions.get(checkedOn) ?? null],
+          ]),
+        },
+      ];
+}
+
 function averageWeight(
   keyword: PanelKeyword,
   dates: readonly string[],
@@ -159,9 +176,9 @@ export function panelVisibilityPoints(
 ): ActionVisibilityPoint[] {
   const panel = panelOf(keywords, days, edgesOf(dates));
   return dates.flatMap((date) => {
-    const checked = panel.filter((keyword) => keyword.positions.has(date));
-    return checked.length === 0
+    const current = panel.flatMap((keyword) => currentCheckOf(keyword, date));
+    return current.length === 0
       ? []
-      : [{ date, visibility: sideVisibility(checked, [date]) }];
+      : [{ date, visibility: sideVisibility(current, [date]) }];
   });
 }

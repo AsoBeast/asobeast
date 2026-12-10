@@ -344,8 +344,12 @@ describe('excludedTrafficShare', () => {
 });
 
 describe('panelVisibilityPoints', () => {
-  const points = (positions: RankedPositions, dates = DATES) => {
-    const series = rankedSeries('us', positions, FROM);
+  const points = (
+    positions: RankedPositions,
+    dates = DATES,
+    keyword?: (keywordId: string) => Partial<TrackedKeywordItem>,
+  ) => {
+    const series = rankedSeries('us', positions, FROM, keyword);
     return panelVisibilityPoints(
       series.keywordsByCountry.get('us') ?? [],
       series.rankingDaysByKeyword,
@@ -356,10 +360,10 @@ describe('panelVisibilityPoints', () => {
   it('averages each date over the panel keywords checked that date', () => {
     const answered = points({
       ...keywordRows('kw', 3, repeat(1, 6)),
-      kw_miss: [10, 10, 10, 10, 10, undefined],
+      kw_late: [10, 10, 10, 1, 10, 10],
     });
 
-    expect(answered[5]).toEqual({ date: DATES[5], visibility: 100 });
+    expect(answered[3]).toEqual({ date: DATES[3], visibility: 100 });
     expect(answered[4]).toEqual({
       date: DATES[4],
       visibility: visibility([
@@ -369,11 +373,42 @@ describe('panelVisibilityPoints', () => {
     });
   });
 
-  it('leaves a date without a panel check out', () => {
-    const answered = points(keywordRows('kw', 3, [1, 1, undefined, 1, 1, 1]));
+  it('reads the last check for a panel keyword that missed a date', () => {
+    const answered = points({
+      ...keywordRows('kw', 3, repeat(1, 6)),
+      kw_miss: [10, 10, 10, 10, undefined, 10],
+    });
 
-    expect(answered).toHaveLength(5);
-    expect(answered.map((point) => point.date)).not.toContain(DATES[2]);
+    expect(answered[4]).toEqual({
+      date: DATES[4],
+      visibility: visibility([
+        ...repeat({ traffic: null, position: 1 }, 3),
+        { traffic: null, position: 10 },
+      ]),
+    });
+  });
+
+  it('reads every panel keyword on every date after its first check', () => {
+    const mixed = visibility([
+      { traffic: 100, position: 1 },
+      { traffic: 100, position: 50 },
+    ]);
+    const answered = points(
+      {
+        kw_top: [1, 1, undefined, undefined, 1, 1],
+        kw_low: repeat(50, 6),
+      },
+      DATES,
+      () => ({ traffic: 100 }),
+    );
+
+    expect(answered.map((point) => point.visibility)).toEqual(repeat(mixed, 6));
+  });
+
+  it('leaves a date out before any panel keyword was checked', () => {
+    const answered = points(keywordRows('kw', 3, [undefined, 1, 1, 1, 1, 1]));
+
+    expect(answered.map((point) => point.date)).toEqual(DATES.slice(1));
   });
 
   it('uses the edge tolerance', () => {
@@ -381,7 +416,7 @@ describe('panelVisibilityPoints', () => {
       points({ kw_edge: [10, 10, 10, 10, 10, undefined] }).map(
         (point) => point.visibility,
       ),
-    ).toEqual(repeat(visibility([{ traffic: null, position: 10 }]), 5));
+    ).toEqual(repeat(visibility([{ traffic: null, position: 10 }]), 6));
     expect(
       points({
         kw_steady: repeat(1, 6),
