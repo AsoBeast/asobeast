@@ -153,7 +153,7 @@ export class ActionsGenerator {
         `actions run dropped ${dropped} duplicate detection${dropped === 1 ? '' : 's'}`,
       );
     }
-    const existing = await this.loadExisting(context.workspaceId);
+    const existing = await this.loadExisting();
 
     const { result, saved } = await this.reconcile(
       context,
@@ -208,11 +208,8 @@ export class ActionsGenerator {
     return this.applyEachApp(steps);
   }
 
-  private async loadExisting(
-    workspaceId: string,
-  ): Promise<Map<string, ExistingRow>> {
+  private async loadExisting(): Promise<Map<string, ExistingRow>> {
     const rows = await this.prisma.actionItem.findMany({
-      where: { workspaceId },
       select: {
         id: true,
         fingerprint: true,
