@@ -28,6 +28,7 @@ import {
   CONTEXT_WINDOW_DAYS,
 } from './action-context';
 import { RATING_DECLINE_RECENT_DAYS } from './rules/reviews-investigate-rating-decline';
+import { KEYWORD_FIELD_RELEASE_DAYS } from './rules/indexed-changes';
 import { keywordActionFingerprint } from './action-fingerprint';
 
 const NOW = new Date('2026-07-30T03:00:00.000Z');
@@ -79,6 +80,7 @@ const APP = {
   country: 'us',
   delistedAt: null as Date | null,
   unlistedMarkets: [] as string[],
+  defaultLocalization: null as string | null,
   competitors: [{ id: 'comp_1', storeAppId: '2000', name: 'Rival' }],
 };
 
@@ -103,6 +105,7 @@ interface PrismaStubData {
     date: Date;
     position: number | null;
     depth?: number;
+    resultCount?: number | null;
   }>;
   changeEvents?: Array<{
     appId: string;
@@ -128,6 +131,11 @@ interface PrismaStubData {
     title: string;
   }>;
   heldActions?: HeldActionRow[];
+  keywordFields?: Array<{
+    appId: string;
+    localization: string;
+    updatedAt: Date;
+  }>;
   marketSnapshots?: unknown[];
   searchEpochs?: Array<{ store: Store; source: string; firstSeenAt: Date }>;
 }
@@ -142,6 +150,8 @@ interface HeldActionRow {
   keywordId?: string | null;
   evidence?: unknown;
   lastSeenAt?: Date;
+  verifiedAt?: Date | null;
+  firstSeenAt?: Date;
 }
 
 type Filter = string | { in: string[] } | { not: string };
@@ -149,7 +159,8 @@ type Filter = string | { in: string[] } | { not: string };
 interface HeldWhere {
   appId?: { in: string[] };
   rule: Filter;
-  status: Filter;
+  status?: Filter;
+  OR?: Array<{ status: Filter; verifiedAt?: null }>;
   keywordId?: { not: null };
   lastSeenAt?: { gte: Date };
 }
@@ -169,10 +180,17 @@ const heldRows = (rows: readonly HeldActionRow[], where: HeldWhere) =>
         status = 'OPEN',
         keywordId = null,
         lastSeenAt = NOW,
+        verifiedAt = null,
       }) =>
         (where.appId === undefined || where.appId.in.includes(appId)) &&
         passes(where.rule, rule) &&
-        passes(where.status, status) &&
+        (where.status === undefined || passes(where.status, status)) &&
+        (where.OR === undefined ||
+          where.OR.some(
+            (branch) =>
+              passes(branch.status, status) &&
+              (branch.verifiedAt === undefined || verifiedAt === null),
+          )) &&
         (where.keywordId === undefined || keywordId !== null) &&
         (where.lastSeenAt === undefined ||
           lastSeenAt.getTime() >= where.lastSeenAt.gte.getTime()),
@@ -185,7 +203,16 @@ const heldRows = (rows: readonly HeldActionRow[], where: HeldWhere) =>
         country = 'us',
         keywordId = null,
         evidence = {},
-      }) => ({ appId, fingerprint, store, country, keywordId, evidence }),
+        firstSeenAt = NOW,
+      }) => ({
+        appId,
+        fingerprint,
+        store,
+        country,
+        keywordId,
+        evidence,
+        firstSeenAt,
+      }),
     );
 
 const buildPrisma = (data: PrismaStubData = {}) => ({
@@ -220,6 +247,9 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
   },
   searchSourceEpoch: {
     findMany: jest.fn(() => Promise.resolve(data.searchEpochs ?? [])),
+  },
+  keywordField: {
+    findMany: jest.fn(() => Promise.resolve(data.keywordFields ?? [])),
   },
 });
 
@@ -651,6 +681,33 @@ describe('ActionContextLoader', () => {
         position: true,
         depth: true,
       },
+    });
+  });
+
+  it('carries whether a check found the search empty', async () => {
+    const prisma = buildPrisma({
+      rankings: [
+        {
+          appId: 'app_1',
+          keywordId: 'kw_1',
+          date: new Date('2026-07-28T00:00:00.000Z'),
+          position: null,
+          depth: 200,
+          resultCount: 0,
+        },
+      ],
+    });
+
+    const context = await loaderFor(prisma, [keyword('kw_1', 'us')]).load(
+      budget,
+      NOW,
+    );
+
+    expect(context.apps[0].rankingDaysByKeyword.get('kw_1')).toEqual([
+      { date: '2026-07-28', position: null, depth: 200, resultCount: 0 },
+    ]);
+    expect(prisma.keywordRanking.findMany.mock.calls[0][0]).toMatchObject({
+      select: { resultCount: true },
     });
   });
 
@@ -1293,6 +1350,78 @@ describe('ActionContextLoader', () => {
 
     expect(context.apps[0].changeEvents).toEqual([
       { field: 'title', country: 'us', capturedAt: NOW },
+    ]);
+  });
+
+  it('reads the keyword field saves a release in the window may carry', async () => {
+    const savedAt = new Date(NOW.getTime() - 40 * DAY_MS);
+    const prisma = buildPrisma({
+      apps: [{ ...APP, defaultLocalization: 'es-MX' }],
+      keywordFields: [
+        { appId: 'app_1', localization: 'en-US', updatedAt: savedAt },
+      ],
+    });
+
+    const context = await loaderFor(prisma, []).load(budget, NOW);
+
+    expect(prisma.keywordField.findMany).toHaveBeenCalledWith({
+      where: {
+        appId: { in: ['app_1'] },
+        updatedAt: {
+          gte: new Date(
+            NOW.getTime() -
+              (CONTEXT_WINDOW_DAYS + KEYWORD_FIELD_RELEASE_DAYS) * DAY_MS,
+          ),
+        },
+      },
+      select: { appId: true, localization: true, updatedAt: true },
+    });
+    const appArgs = prisma.app.findMany.mock.calls[0][0] as unknown as {
+      select: Record<string, unknown>;
+    };
+    expect(appArgs.select.defaultLocalization).toBe(true);
+    expect(context.apps[0].defaultLocalization).toBe('es-MX');
+    expect(context.apps[0].keywordFieldSaves).toEqual([
+      { localization: 'en-US', savedAt },
+    ]);
+  });
+
+  it('anchors each app on its held rows of the anchored rules', async () => {
+    const context = await loaderFor(
+      buildPrisma({
+        heldActions: [
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_open',
+            rule: 'rank.investigate_unexplained_drop',
+            evidence: { since: '2026-07-10', visibilityBefore: 63.1 },
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_verified',
+            rule: 'conversion.investigate_drop',
+            status: 'DONE',
+            verifiedAt: NOW,
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_resolved',
+            rule: 'reviews.investigate_rating_decline',
+            status: 'RESOLVED',
+          },
+        ],
+      }),
+      [],
+    ).load(budget, NOW);
+
+    expect([...context.apps[0].anchors.entries()]).toEqual([
+      [
+        'fp_open',
+        {
+          since: '2026-07-10',
+          evidence: { since: '2026-07-10', visibilityBefore: 63.1 },
+        },
+      ],
     ]);
   });
 

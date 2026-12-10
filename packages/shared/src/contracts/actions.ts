@@ -326,6 +326,7 @@ export interface RankInvestigateUnexplainedDropEvidence {
   droppedKeywords: ActionDroppedKeyword[];
   meanVolatility: number | null;
   lastOwnChangeAt: string | null;
+  since?: string;
 }
 
 export interface ActionOvertakenKeyword {
@@ -368,6 +369,7 @@ export interface ReviewsInvestigateRatingDeclineEvidence {
   sampleReviewIds: string[];
   release?: RatingDeclineRelease;
   markets?: FallenMarketRating[];
+  since?: string;
 }
 
 export interface ReviewsReplyNegativeEvidence {
@@ -402,6 +404,7 @@ export interface ConversionInvestigateDropEvidence {
   getsAfter: number;
   conversionBefore: number | null;
   conversionAfter: number | null;
+  since?: string;
 }
 
 export interface ListingCppUnderperformsEvidence {
