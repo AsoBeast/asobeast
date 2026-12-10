@@ -469,6 +469,16 @@ describe('ActionsService transitions', () => {
     expect(data.closedAt).toBeInstanceOf(Date);
   });
 
+  it('forgets a miss seen before the action was marked done', async () => {
+    const prisma = buildPrisma();
+
+    await serviceFor(prisma).update('act_1', update({ status: 'DONE' }), USER);
+
+    expect(prisma.actionItem.update.mock.calls[0][0].data).toMatchObject({
+      missedSince: null,
+    });
+  });
+
   it('stores a trimmed note', async () => {
     const prisma = buildPrisma();
 
