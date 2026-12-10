@@ -14,6 +14,7 @@ import {
   REGRESSION_MIN_OBSERVED_DAYS,
   REGRESSION_WINDOW_DAYS,
 } from './rank-investigate-drop';
+import { NO_TERMS } from '../action-impact';
 import { VOLATILITY_THRESHOLD } from './serp-volatility';
 import {
   actionContext,
@@ -358,6 +359,33 @@ describe('rank.investigate_drop', () => {
         NOW,
       ),
     ).toEqual([]);
+  });
+
+  describe('across a store search change', () => {
+    const revisedOn = (offset: number): ActionContext =>
+      actionContext([app()], {
+        searchRevisionChanges: new Map([
+          ['APP_STORE', [new Date(`${day(offset)}T05:00:00.000Z`)]],
+        ]),
+      });
+
+    it('holds a comparison whose days straddle the change', () => {
+      const detections = detectRankInvestigateDrop(revisedOn(8), NOW);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0]).toMatchObject({
+        withheld: true,
+        terms: NO_TERMS,
+        evidence: { visibilityBefore: null, visibilityAfter: null },
+      });
+    });
+
+    it('keeps a comparison made wholly after the change live', () => {
+      const detections = detectRankInvestigateDrop(revisedOn(30), NOW);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0].withheld).toBeUndefined();
+    });
   });
 
   it('treats recovery within tolerance as resolved', () => {

@@ -17,6 +17,7 @@ import {
   VisibilityComparison,
 } from './comparable-visibility';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
+import { searchChangedSince } from '../search-change-window';
 import { windowStart } from './window';
 
 export const REGRESSION_WINDOW_DAYS = 14;
@@ -154,11 +155,17 @@ function liveDetection(
   };
 }
 
+interface DropScope {
+  app: ActionContextApp;
+  rankDropThreshold: number;
+  searchChanges: readonly Date[];
+  now: Date;
+}
+
 function detectForChange(
-  app: ActionContextApp,
+  { app, rankDropThreshold, searchChanges, now }: DropScope,
   points: readonly ActionVisibilityPoint[],
   change: ChangeDay,
-  rankDropThreshold: number,
 ): DetectedAction | null {
   const before = points.filter((point) => point.date < change.date);
   const after = points.filter((point) => point.date >= change.date);
@@ -169,12 +176,18 @@ function detectForChange(
     return null;
   }
 
-  const comparison = comparableVisibility(
-    app.keywordsByCountry.get(app.country) ?? [],
-    app.rankingDaysByKeyword,
-    before.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
-    points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
-  );
+  const beforeDates = before
+    .slice(-REGRESSION_MEAN_DAYS)
+    .map((point) => point.date);
+  const crossed = searchChangedSince(searchChanges, beforeDates[0], now);
+  const comparison = crossed
+    ? null
+    : comparableVisibility(
+        app.keywordsByCountry.get(app.country) ?? [],
+        app.rankingDaysByKeyword,
+        beforeDates,
+        points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
+      );
   const dropped = droppedKeywords(
     app,
     app.country,
@@ -185,7 +198,7 @@ function detectForChange(
   const visibilityFell =
     delta !== null && delta >= REGRESSION_MIN_VISIBILITY_DROP;
   const keywordsFell = dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS;
-  const held = comparison === null && !keywordsFell;
+  const held = crossed || (comparison === null && !keywordsFell);
   if (!held && !visibilityFell && !keywordsFell) return null;
   if (
     comparison !== null &&
@@ -207,11 +220,8 @@ function detectForChange(
   return liveDetection(subject, Math.min(before.length, after.length));
 }
 
-function detectForApp(
-  app: ActionContextApp,
-  rankDropThreshold: number,
-  now: Date,
-): DetectedAction[] {
+function detectForApp(scope: DropScope): DetectedAction[] {
+  const { app, now } = scope;
   const changeDays = indexedChangeDays(
     app.changeEvents,
     windowStart(now, REGRESSION_WINDOW_DAYS),
@@ -221,7 +231,7 @@ function detectForApp(
     .slice()
     .sort((left, right) => left.date.localeCompare(right.date));
   return changeDays
-    .map((change) => detectForChange(app, points, change, rankDropThreshold))
+    .map((change) => detectForChange(scope, points, change))
     .filter((detection): detection is DetectedAction => detection !== null);
 }
 
@@ -230,7 +240,12 @@ export function detectRankInvestigateDrop(
   now: Date,
 ): DetectedAction[] {
   return context.apps.flatMap((app) =>
-    detectForApp(app, context.rankDropThreshold, now),
+    detectForApp({
+      app,
+      rankDropThreshold: context.rankDropThreshold,
+      searchChanges: context.searchRevisionChanges.get(app.store) ?? [],
+      now,
+    }),
   );
 }
 

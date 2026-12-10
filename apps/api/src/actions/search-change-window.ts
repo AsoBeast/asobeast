@@ -3,6 +3,17 @@ import { windowStart } from './rules/window';
 
 const utcDate = (date: Date): string => date.toISOString().slice(0, 10);
 
+export const searchChangedSince = (
+  changes: readonly Date[],
+  from: string,
+  now: Date,
+): boolean => {
+  const today = utcDate(now);
+  return changes.some(
+    (changedAt) => utcDate(changedAt) >= from && utcDate(changedAt) <= today,
+  );
+};
+
 export function searchChangeWithin(
   context: ActionContext,
   appId: string,
@@ -11,9 +22,9 @@ export function searchChangeWithin(
 ): boolean {
   const app = context.apps.find(({ id }) => id === appId);
   if (app === undefined) return false;
-  const start = windowStart(now, days);
-  const today = utcDate(now);
-  return (context.searchRevisionChanges.get(app.store) ?? []).some(
-    (changedAt) => utcDate(changedAt) >= start && utcDate(changedAt) <= today,
+  return searchChangedSince(
+    context.searchRevisionChanges.get(app.store) ?? [],
+    windowStart(now, days),
+    now,
   );
 }
