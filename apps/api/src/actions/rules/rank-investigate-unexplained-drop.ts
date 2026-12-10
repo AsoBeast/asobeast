@@ -210,13 +210,13 @@ function remeasuredJudgement(
     dates.baseline,
     dates.fall,
   );
-  const now = comparableVisibility(
+  const latest = comparableVisibility(
     throughout,
     days,
     dates.baseline,
     dates.recent,
   );
-  return droppedBy(fell) && now !== null && !droppedBy(now)
+  return droppedBy(fell) && latest !== null && !droppedBy(latest)
     ? null
     : heldUnexplained(market);
 }
