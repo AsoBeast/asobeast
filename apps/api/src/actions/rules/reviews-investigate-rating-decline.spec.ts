@@ -239,19 +239,53 @@ describe('reviews.investigate_rating_decline', () => {
     ).toEqual([]);
   });
 
-  it('holds the decline while the baseline was not read as densely as the recent window', () => {
-    const recent = Array.from({ length: 450 }, (_, index) =>
-      review(index % 2 === 0 ? 2 : 3, 13 * (index / 450)),
-    );
-    const [detection] = detect([
+  describe('a recent window read more densely than the baseline', () => {
+    const flood = (capturedDaysAgo: number) =>
       contextApp({
-        reviews: [...recent, ...spread([3, 3, 3, 3, 3, 3, 3, 3], 34, 15)],
-      }),
-    ]);
+        reviews: [
+          ...Array.from({ length: 450 }, (_, index) =>
+            review(index % 2 === 0 ? 2 : 3, 13 * (index / 450)),
+          ),
+          ...spread([3, 4, 3, 4, 3, 4, 3, 4], 34, 15),
+        ],
+        reviewsCapturedSince: new Date(
+          NOW.getTime() - capturedDaysAgo * DAY_MS,
+        ),
+      });
 
-    expect(detection).toMatchObject({
-      withheld: true,
-      evidence: { recentReviews: 450, baselineReviews: 8 },
+    it('holds the decline while reviews were captured for less than both windows', () => {
+      const [detection] = detect([flood(34)]);
+
+      expect(detection).toMatchObject({
+        withheld: true,
+        evidence: { recentReviews: 450, baselineReviews: 8 },
+      });
+    });
+
+    it('opens the decline once reviews were captured through both windows', () => {
+      const [detection] = detect([flood(35)]);
+
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).toMatchObject({
+        recentReviews: 450,
+        baselineReviews: 8,
+      });
+    });
+
+    it('opens the decline while the recent window is at most eight times as dense', () => {
+      const [detection] = detect([
+        contextApp({
+          reviews: [
+            ...Array.from({ length: 40 }, (_, index) =>
+              review(index % 2 === 0 ? 2 : 3, 13 * (index / 40)),
+            ),
+            ...spread([3, 4, 3, 4, 3, 4, 3, 4], 34, 15),
+          ],
+          reviewsCapturedSince: new Date(NOW.getTime() - 34 * DAY_MS),
+        }),
+      ]);
+
+      expect(detection.withheld).toBeUndefined();
     });
   });
 

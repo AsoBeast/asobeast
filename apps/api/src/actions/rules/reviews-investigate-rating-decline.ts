@@ -261,6 +261,18 @@ const readAlike = (
   (recent.length / RATING_DECLINE_RECENT_DAYS) * RATING_DECLINE_BASELINE_DAYS <=
   RATING_DECLINE_MAX_RATE_RATIO * baseline.length;
 
+const capturedLately = (app: ActionContextApp, now: Date): boolean =>
+  app.reviewsCapturedSince !== null &&
+  now.getTime() - app.reviewsCapturedSince.getTime() <
+    (RATING_DECLINE_RECENT_DAYS + RATING_DECLINE_BASELINE_DAYS) * 86_400_000;
+
+const unevenlyRead = (
+  app: ActionContextApp,
+  baseline: readonly DatedReview[],
+  recent: readonly DatedReview[],
+  now: Date,
+): boolean => capturedLately(app, now) && !readAlike(baseline, recent);
+
 function detectForApp(
   app: ActionContextApp,
   reviewScoreMax: number,
@@ -276,7 +288,7 @@ function detectForApp(
     shortSpan(baseline) ||
     (anchored === null &&
       (baseline.length < RATING_DECLINE_MIN_REVIEWS ||
-        !readAlike(baseline, recent)))
+        unevenlyRead(app, baseline, recent, now)))
   ) {
     return heldRatingDecline(app, recent.length, baseline.length);
   }
