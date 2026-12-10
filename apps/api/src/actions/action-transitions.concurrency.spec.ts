@@ -409,4 +409,32 @@ describe('ActionsService concurrent transitions', () => {
       'handled_elsewhere',
     ]);
   });
+
+  it('keeps the day an action was dismissed when only its reason changes', async () => {
+    const dismissedOn = new Date(Date.now() - 3 * 86_400_000);
+    const db = new ConcurrentActionDb();
+    db.seed({ status: 'DISMISSED', closedAt: dismissedOn });
+    db.events.push({
+      id: 'ev_dismissed',
+      actionId: 'act_1',
+      type: 'dismissed',
+      actor: 'user',
+      userId: USER,
+      status: 'DISMISSED',
+      reason: 'not_relevant',
+      occurredAt: dismissedOn,
+    });
+
+    await serviceFor(db).update(
+      'act_1',
+      update({ status: 'DISMISSED', reason: 'handled_elsewhere' }),
+      USER,
+    );
+
+    expect(db.row().closedAt).toEqual(dismissedOn);
+    expect(db.events.map((event) => event.reason)).toEqual([
+      'not_relevant',
+      'handled_elsewhere',
+    ]);
+  });
 });

@@ -130,7 +130,7 @@ export class ActionTransitions {
       data: {
         status: body.status,
         ...note,
-        ...sideEffects(body.status, snoozedUntil, now),
+        ...sideEffects(body.status, snoozedUntil, now, current.status),
         ...(countsAsReopen(current.status, body.status)
           ? { reopenCount: { increment: 1 } }
           : {}),
@@ -294,14 +294,19 @@ function sideEffects(
   target: ActionUpdateStatus,
   snoozedUntil: Date | null,
   now: Date,
+  previous: string,
 ): Prisma.ActionItemUpdateInput {
-  return { ...statusFields(target, snoozedUntil, now), missedSince: null };
+  return {
+    ...statusFields(target, snoozedUntil, now, previous),
+    missedSince: null,
+  };
 }
 
 function statusFields(
   target: ActionUpdateStatus,
   snoozedUntil: Date | null,
   now: Date,
+  previous: string,
 ): Prisma.ActionItemUpdateInput {
   switch (target) {
     case 'DONE':
@@ -312,7 +317,11 @@ function statusFields(
         snoozedUntil: null,
       };
     case 'DISMISSED':
-      return { closedAt: now, verifiedAt: null, snoozedUntil: null };
+      return {
+        ...(previous === 'DISMISSED' ? {} : { closedAt: now }),
+        verifiedAt: null,
+        snoozedUntil: null,
+      };
     case 'SNOOZED':
       return {
         snoozedUntil,
