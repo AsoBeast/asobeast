@@ -71,7 +71,7 @@ This file holds what applies everywhere. The detailed rules live in `.claude/rul
 25. A keyword's class comes from one matcher, `classifyKeyword`; only the owner overrides it; a competitor brand is never proposed for the own listing.
 26. Keyword discovery never scores, never writes a position history and never spends keyword room.
 27. The workspace checklist is derived on read; the workspace stores only a goal and a dismissal.
-28. The store index is scored once a night from stored search results and never across a search source change; a search change bumps `SEARCH_REVISION`, and nothing shows the index yet.
+28. The store index is scored once a night from stored search results and never across a search source change; a search change bumps `SEARCH_REVISION`, which also holds the Action Center's position rules for their windows, and nothing shows the index yet.
 29. A You Might Also Like row is written only by `ShelfRecorder` from the page its capture already read, never by an extra store request; the read covers tracked pages only.
 
 ## Tech stack

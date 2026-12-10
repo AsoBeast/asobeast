@@ -31,4 +31,4 @@ The schedule:
 
 Search sources:
 
-- Any change to what a store search answers or the order it answers in bumps that store's `SEARCH_REVISION` (`store-providers/search-source.ts`) in the same commit: the provider's `search`, `SerpCapture.search` and its recheck, the scraper version, a switch of the App Store search source, Google Play paging. Forgetting it lets one night compare two different searches as if the store had moved.
+- Any change to what a store search answers or the order it answers in bumps that store's `SEARCH_REVISION` (`store-providers/search-source.ts`) in the same commit: the provider's `search`, `SerpCapture.search` and its recheck, the scraper version, a switch of the App Store search source, Google Play paging. Forgetting it lets one night compare two different searches as if the store had moved. A bump also holds the Action Center's position comparing rules for each rule's own window (`SEARCH_CHANGE_WINDOWS`, domain rule 12); an egress change never counts.
