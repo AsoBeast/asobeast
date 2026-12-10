@@ -140,12 +140,14 @@ const qualifiesFor = (keyword: TrackedKeywordItem): boolean =>
 
 function siblingFacts(
   app: ActionContextApp,
+  market: ActionMarketMetadata,
   coverage: ReadonlyMap<string, KeywordCoverageRow>,
   siblings: AccentGroups,
   now: Date,
 ): SiblingFacts {
-  const grouped = app.trackedKeywords.filter((keyword) =>
-    siblings.has(keyword.keywordId),
+  const grouped = app.trackedKeywords.filter(
+    (keyword) =>
+      keyword.country === market.country && siblings.has(keyword.keywordId),
   );
   const settled = new Set(
     grouped
@@ -185,7 +187,7 @@ function detectInMarket(
     market.coverage.map((row) => [row.keywordId, row]),
   );
   const indexed = indexedFields(market.fields);
-  const facts = siblingFacts(app, coverage, siblings, now);
+  const facts = siblingFacts(app, market, coverage, siblings, now);
 
   const detections: DetectedAction[] = [];
   for (const keyword of app.trackedKeywords) {
