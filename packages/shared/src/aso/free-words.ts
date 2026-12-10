@@ -1,5 +1,5 @@
 import { APOSTROPHE } from '../listing-segments';
-import { lowerCase, tokenize } from '../text';
+import { tokenize } from '../text';
 import { containsTerm, isUnsegmented } from '../text-scripts';
 import { isPluralOf } from './plurals';
 
@@ -10,17 +10,15 @@ export const GENERIC_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 const APOSTROPHE_FRAGMENT = new RegExp(
-  String.raw`(\p{L}+)${APOSTROPHE}(ll|re|ve|\p{L})(?![\p{L}\p{N}])`,
+  String.raw`\p{L}${APOSTROPHE}(?:ll|re|ve|\p{L})(?![\p{L}\p{N}])`,
   'giu',
 );
 
-const joined = (stem: string | undefined, ending: string): string =>
-  `${stem ?? ''} ${ending}`;
-
-const apostropheFragments = (keyword: string): ReadonlySet<string> =>
+const apostropheFragmentPlaces = (keyword: string): ReadonlySet<number> =>
   new Set(
-    [...keyword.matchAll(APOSTROPHE_FRAGMENT)].map(([, stem, ending]) =>
-      joined(tokenize(stem).at(-1), lowerCase(ending)),
+    [...keyword.matchAll(APOSTROPHE_FRAGMENT)].map(
+      ({ 0: match, index }) =>
+        tokenize(keyword.slice(0, index + match.length)).length - 1,
     ),
   );
 
@@ -72,14 +70,14 @@ const isSplitContraction = (token: string, previous: string | undefined) =>
     (token === 't' && NEGATED_AUXILIARY_STEMS.has(previous)));
 
 function freePlaces(keyword: string): { token: string; free: boolean }[] {
-  const fragments = apostropheFragments(keyword);
+  const fragments = apostropheFragmentPlaces(keyword);
   const tokens = tokenize(keyword);
   return tokens.map((token, index) => ({
     token,
     free:
       IGNORED_WORDS.has(token) ||
       GENERIC_WORDS.has(token) ||
-      fragments.has(joined(tokens[index - 1], token)) ||
+      fragments.has(index) ||
       isSplitContraction(token, tokens[index - 1]),
   }));
 }
