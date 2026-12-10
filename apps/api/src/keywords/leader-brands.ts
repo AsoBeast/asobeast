@@ -15,6 +15,7 @@ import { latinSpellingOf } from './latin-spelling';
 export const LEADER_BRAND_RANKS = 3;
 export const LEADER_IMITATOR_GROUPS = 1;
 export const LEADER_FAMILY_MIN_CARRIERS = 3;
+export const LEADER_FAMILY_LEAD_FACTOR = 2;
 export const LEADER_PUBLISHER_RANKS = 4;
 export const LEADER_PUBLISHER_MIN = 3;
 export const LEADER_NAME_MIN_LEADERS = 5;
@@ -152,7 +153,7 @@ function namedByTitles(
   );
   if (ownCarries) return false;
   const carriers = rivals.filter((leader) => carriesKeyword(leader, words));
-  return oneBrand(carriers, leaders.indexOf(carriers[0]), words);
+  return oneBrand(carriers, rivals.indexOf(carriers[0]), words);
 }
 
 const FAMILY_GROUP = Symbol('family');
@@ -173,6 +174,12 @@ function carrierGroups(
   return [...groups.values()];
 }
 
+const isExactName = (leader: SerpLeader, words: readonly string[]) =>
+  sameWords(leaderBrandWordsOf(leader.title), words);
+
+const imitates = (leader: SerpLeader, words: readonly string[]) =>
+  leadsTitle(leader, words) && !isExactName(leader, words);
+
 function oneBrand(
   carriers: readonly SerpLeader[],
   bestRank: number,
@@ -183,13 +190,13 @@ function oneBrand(
   if (others.length === 0) return true;
   const otherCarriers = others.flat();
   const imitated =
-    bestRank < LEADER_BRAND_RANKS &&
-    sameWords(leaderBrandWordsOf(carriers[0].title), words) &&
+    bestRank === 0 &&
+    isExactName(carriers[0], words) &&
     others.length <= LEADER_IMITATOR_GROUPS &&
-    otherCarriers.every((leader) => leadsTitle(leader, words));
+    otherCarriers.every((leader) => imitates(leader, words));
   const dominant =
     bestGroup.length >= LEADER_FAMILY_MIN_CARRIERS &&
-    bestGroup.length > otherCarriers.length;
+    bestGroup.length >= LEADER_FAMILY_LEAD_FACTOR * otherCarriers.length;
   return imitated || dominant;
 }
 
@@ -263,7 +270,7 @@ function holdsFirstLeaderName(
   if (name.length === 0 || name.length >= words.length) return false;
   if (!holdsInARow(words, name)) return false;
   const carriers = rivals.filter((leader) => carriesKeyword(leader, name));
-  return oneBrand(carriers, leaders.indexOf(carriers[0]), name);
+  return oneBrand(carriers, rivals.indexOf(carriers[0]), name);
 }
 
 type LeaderWay = (

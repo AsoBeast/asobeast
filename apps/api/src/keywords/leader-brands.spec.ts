@@ -1,6 +1,7 @@
 import { SerpLeader } from '../scoring/score-signals';
 import {
   LEADER_BRAND_RANKS,
+  LEADER_FAMILY_LEAD_FACTOR,
   LEADER_FAMILY_MIN_CARRIERS,
   LEADER_IMITATOR_GROUPS,
   LEADER_NAME_MIN_LEADERS,
@@ -251,6 +252,48 @@ const GOOGLE_PHOTOS_LEADERS = [
   leader('ギャラリー - フォトギャラリー & アルバム', 'Mobile_V5'),
 ];
 
+const ZERO_LEADERS = [
+  leader('Zero : AI Detector & Humanizer', 'jahanzaib Hameed'),
+  leader('Humanize AI: ZeroAI', 'Pablo Paciello'),
+  leader('GPTZero- AI Detector Humanizer', 'Shahzaib Ali'),
+  leader('Humanize AI: Paraphrase Tools', 'LACIO BILISIM VE DIJITAL HIZMETLER'),
+  leader('Zero: Fasting & Food Tracker', 'Zero Longevity Science, Inc.'),
+  leader('BypassGPT - AI Detector Check', 'Warrance Tougas'),
+  leader('AI-0: AI Media Generator', 'SEVENSOFT TECHNOLOGIES INC.'),
+  leader('AIZero - AI Detector', 'BRIDGES HULL LTD'),
+  leader('GPTZero: AI Detector Humanizer', 'Appzone Dijital Hizmetler'),
+  leader('ScamZero: AI Scam Check', 'Miguel Palma'),
+];
+
+const ENGLISH_TO_HINDI = [
+  leader('Google Translate', 'Google'),
+  leader('Hindi-English Translator', 'Md Robi Ullah'),
+  leader('English to Hindi', 'margaret kovatch'),
+  leader('Desh Hindi Keyboard', 'ClusterDev Technologies Private Limited'),
+  leader('Hindi to English Translate', 'Bhuvan Gupta'),
+  leader('Hindi Dictionary & Translator', 'Puju Dekivadiya'),
+  leader('English to Hindi & Hindi to English Dictionary', 'Nasreen Zulfiqar'),
+  leader('Hindi Dictionary Offline', 'Piyush Parsaniya'),
+  leader('Google - More ways to search', 'Google'),
+  leader('Translate Voice Translator App', 'Nayer AbuAlSoud'),
+];
+
+const SURVIVAL_CRAFT = [
+  leader('Survivalcraft 2', 'Candy Rufus Games'),
+  leader('Survivalcraft', 'Candy Rufus Games'),
+  leader('Survivalcraft Demo', 'Candy Rufus Games'),
+  leader('Survivalcraft 2 Day One', 'Candy Rufus Games'),
+  leader(
+    'Survival Craft Quest',
+    'Wooden Toys: slime games, antistress simulators',
+  ),
+  leader('MainOraft | 2D-Survival Craft', 'BUG-Studio'),
+  leader('Survival & Craft: Multiplayer', 'Megame, LLC'),
+  leader('Survivor Craft', 'Yso Corp'),
+  leader('WinterCraft Survival Simulator', 'Go Dreams'),
+  leader('Beardie Craft Survival', 'STELLAR FORGE'),
+];
+
 describe('a brand other apps also carry', () => {
   it('reads the exact name of the first leader as a brand though one other developer carries it', () => {
     expect(namedByLeaders(['快手'], KUAISHOU_LEADERS, OWN)).toBe(true);
@@ -303,15 +346,29 @@ describe('a brand other apps also carry', () => {
     ).toBe(false);
   });
 
-  it('reads the exact name only within the first three leaders', () => {
+  it('tolerates the other developer only beside the first result', () => {
     expect(
       namedByLeaders(
         ['acme'],
         [
-          ...FILLER,
+          FILLER[0],
           leader('Acme', 'Acme Corp'),
           leader('Acme Lite', 'Clone A'),
         ],
+        OWN,
+      ),
+    ).toBe(false);
+    expect(
+      namedByLeaders(['english', 'to', 'hindi'], ENGLISH_TO_HINDI, OWN),
+    ).toBe(false);
+  });
+
+  it('reads two apps of one exact name as a shared word', () => {
+    expect(namedByLeaders(['zero', 'ai'], ZERO_LEADERS, OWN)).toBe(false);
+    expect(
+      namedByLeaders(
+        ['acme'],
+        [leader('Acme', 'Studio A'), leader('Acme', 'Studio B')],
         OWN,
       ),
     ).toBe(false);
@@ -321,8 +378,9 @@ describe('a brand other apps also carry', () => {
     expect(namedByLeaders(['gallery'], GOOGLE_PHOTOS_LEADERS, OWN)).toBe(false);
   });
 
-  it('needs three carriers of one developer, more than the rest, to read a family', () => {
+  it('needs three carriers of one developer, twice the rest, to read a family', () => {
     expect(LEADER_FAMILY_MIN_CARRIERS).toBe(3);
+    expect(LEADER_FAMILY_LEAD_FACTOR).toBe(2);
     const family = (carriers: number, others: number) => [
       ...Array.from({ length: carriers }, (_, index) =>
         leader(`Zeta ${index + 1}`, 'Zeta Games'),
@@ -331,9 +389,16 @@ describe('a brand other apps also carry', () => {
         leader(`Zeta Guide ${index + 1}`, `Fan ${index + 1}`),
       ),
     ];
-    expect(namedByLeaders(['zeta'], family(3, 2), OWN)).toBe(true);
+    expect(namedByLeaders(['zeta'], family(4, 2), OWN)).toBe(true);
+    expect(namedByLeaders(['zeta'], family(3, 2), OWN)).toBe(false);
     expect(namedByLeaders(['zeta'], family(2, 1), OWN)).toBe(false);
     expect(namedByLeaders(['zeta'], family(3, 3), OWN)).toBe(false);
+  });
+
+  it('reads a phrase a series is named after and others use as a shared phrase', () => {
+    expect(namedByLeaders(['survival', 'craft'], SURVIVAL_CRAFT, OWN)).toBe(
+      false,
+    );
   });
 });
 
