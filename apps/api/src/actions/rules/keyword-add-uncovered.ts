@@ -128,10 +128,10 @@ function qualifyingOpportunity(keyword: TrackedKeywordItem): number | null {
 const settledFor = (
   keyword: TrackedKeywordItem,
   app: ActionContextApp,
-  coverage: ReadonlyMap<string, KeywordCoverageRow>,
+  covered: ReadonlySet<string>,
   now: Date,
 ): boolean =>
-  coverage.get(keyword.keywordId)?.uncovered === false ||
+  covered.has(keyword.keywordId) ||
   !fitsOwnListing(keyword.keywordClass) ||
   ranksWell(app.rankingDaysByKeyword.get(keyword.keywordId) ?? [], now);
 
@@ -141,17 +141,21 @@ const qualifiesFor = (keyword: TrackedKeywordItem): boolean =>
 function siblingFacts(
   app: ActionContextApp,
   market: ActionMarketMetadata,
-  coverage: ReadonlyMap<string, KeywordCoverageRow>,
   siblings: AccentGroups,
   now: Date,
 ): SiblingFacts {
+  const covered = new Set(
+    market.coverage
+      .filter((row) => row.uncovered === false)
+      .map((row) => row.keywordId),
+  );
   const grouped = app.trackedKeywords.filter(
     (keyword) =>
       keyword.country === market.country && siblings.has(keyword.keywordId),
   );
   const settled = new Set(
     grouped
-      .filter((keyword) => settledFor(keyword, app, coverage, now))
+      .filter((keyword) => settledFor(keyword, app, covered, now))
       .map((keyword) => keyword.keywordId),
   );
   const qualifying = new Set(
@@ -187,7 +191,7 @@ function detectInMarket(
     market.coverage.map((row) => [row.keywordId, row]),
   );
   const indexed = indexedFields(market.fields);
-  const facts = siblingFacts(app, market, coverage, siblings, now);
+  const facts = siblingFacts(app, market, siblings, now);
 
   const detections: DetectedAction[] = [];
   for (const keyword of app.trackedKeywords) {
