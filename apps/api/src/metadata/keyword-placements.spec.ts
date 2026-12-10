@@ -344,7 +344,7 @@ describe('keywordPlacements', () => {
       expect(placement).not.toHaveProperty('forms');
     });
 
-    it('strengthens with every word the strong fields lack exactly', () => {
+    it('strengthens with the words the strong fields lack in any number form', () => {
       const placement = inField(
         placementsOf(
           Store.APP_STORE,
@@ -355,8 +355,8 @@ describe('keywordPlacements', () => {
         'subtitle',
       );
 
-      expect(placement.words).toBe('photo editors');
-      expect(placement).not.toHaveProperty('forms');
+      expect(placement.words).toBe('photo');
+      expect(placement.forms).toEqual({ editors: 'editor' });
     });
 
     it('names the token a spaceless word sits in', () => {
@@ -541,7 +541,7 @@ describe('keywordPlacements to strengthen a weak keyword', () => {
     });
   });
 
-  it('strengthen: App Store keeps the free words a strong field needs to hold the phrase', () => {
+  it('strengthen: App Store names only the content words of the phrase', () => {
     const placements = placementsOf(
       Store.APP_STORE,
       texts({ title: 'Notably', subtitle: 'Write and plan' }),
@@ -550,9 +550,42 @@ describe('keywordPlacements to strengthen a weak keyword', () => {
     );
 
     expect(inField(placements, 'subtitle')).toMatchObject({
-      words: 'to do list',
+      words: 'do list',
       blockedBy: [],
-      removes: { field: 'keywordField', words: 'to,do,list' },
+      removes: { field: 'keywordField', words: 'do,list' },
+    });
+  });
+
+  it.each([
+    ['kid s games', 'kid games'],
+    ['photo editor app', 'photo editor'],
+    ['learn the spanish', 'learn spanish'],
+  ])(
+    'strengthen: App Store leaves the free words of %s out',
+    (keyword, words) => {
+      const placements = placementsOf(
+        Store.APP_STORE,
+        texts({ title: 'Notably', subtitle: 'Write and plan' }),
+        tracked(keyword),
+        { keywordField: [keyword], purpose: 'strengthen' },
+      );
+
+      expect(inField(placements, 'title').words).toBe(words);
+      expect(inField(placements, 'subtitle').words).toBe(words);
+    },
+  );
+
+  it('strengthen: App Store counts another number form of a word as listed', () => {
+    const placements = placementsOf(
+      Store.APP_STORE,
+      texts({ title: 'Snap Photos', subtitle: 'Write and plan' }),
+      tracked('photo editor'),
+      { keywordField: ['photo editor'], purpose: 'strengthen' },
+    );
+
+    expect(inField(placements, 'subtitle')).toMatchObject({
+      words: 'editor',
+      forms: { photo: 'photos' },
     });
   });
 

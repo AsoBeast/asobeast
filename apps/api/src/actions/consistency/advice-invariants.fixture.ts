@@ -1,3 +1,10 @@
+import { Store } from '@prisma/client';
+import {
+  ActionPlacement,
+  contentWordsOf,
+  listedFormOf,
+  tokenize,
+} from '@asobeast/shared';
 import { ActionContext } from '../action-context';
 import { appListings } from '../action-market-metadata';
 import { detectActions, PreviewedAction } from '../action-preview';
@@ -6,6 +13,7 @@ import { draftFor } from './apply-advice.fixture';
 import {
   appliedListing,
   CASE_APP_ID,
+  caseKeywordId,
   contextOf,
   draftedContextOf,
   ListingCase,
@@ -192,6 +200,56 @@ export function everyKeywordActionPlaced(actions: PreviewedAction[]): string[] {
     });
 }
 
+const PLACED_WORD_SEPARATOR = /[ ,]/;
+
+const strongWords = (listing: ListingCase): ReadonlySet<string> =>
+  new Set(tokenize(`${listing.title} ${listing.subtitle ?? ''}`));
+
+const keywordTextOf = (
+  listing: ListingCase,
+  action: PreviewedAction,
+): string | undefined =>
+  listing.keywords.find(
+    (keyword) => caseKeywordId(keyword.text) === action.keywordId,
+  )?.text;
+
+function strayWords(
+  placement: ActionPlacement,
+  text: string,
+  listed: ReadonlySet<string>,
+): string[] {
+  const content = new Set(contentWordsOf(text));
+  return placement.words
+    .split(PLACED_WORD_SEPARATOR)
+    .filter(
+      (word) =>
+        word.length > 0 &&
+        (!content.has(word) || listedFormOf(word, listed) !== null),
+    );
+}
+
+export function placedWordsAreContent(
+  listing: ListingCase,
+  actions: PreviewedAction[],
+): string[] {
+  if (listing.store !== Store.APP_STORE) return [];
+  const listed = strongWords(listing);
+  return actions
+    .filter((action) => KEYWORD_RULES.has(action.rule) && !action.withheld)
+    .flatMap((action) => {
+      const text = keywordTextOf(listing, action);
+      const placements = evidenceField(action, 'placements') as
+        ActionPlacement[] | undefined;
+      if (text === undefined || placements === undefined) return [];
+      return placements.flatMap((placement) =>
+        strayWords(placement, text, listed).map(
+          (word) =>
+            `I8 ${action.rule} ${action.keywordId} advises ${word} in ${placement.field}`,
+        ),
+      );
+    });
+}
+
 export function detectionIsStable(context: ActionContext, now: Date): string[] {
   const first = detectActions(context, now).map((action) => action.fingerprint);
   const second = detectActions(context, now).map(
@@ -226,6 +284,7 @@ export function invariantFailures(listing: ListingCase, now: Date): string[] {
     ...adviceSettles(listing, now),
     ...allAtOnceHolds(listing, now),
     ...everyKeywordActionPlaced(actions),
+    ...placedWordsAreContent(listing, actions),
     ...detectionIsStable(context, now),
   ];
 }
