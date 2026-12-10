@@ -1,0 +1,127 @@
+import { isUnsegmented } from '@asobeast/shared';
+import { sameWord } from '../scoring/plurals';
+import { SerpLeader } from '../scoring/score-signals';
+import {
+  developerWordsOf,
+  holdsJoined,
+  leaderBrandWordsOf,
+  spellsJoined,
+  titleWordsOf,
+  wordMatches,
+} from './brand-words';
+import { latinSpellingOf } from './latin-spelling';
+
+export interface OwnIdentity {
+  appIds: readonly string[];
+  developerWords: readonly string[];
+}
+
+export const sameWords = (left: readonly string[], right: readonly string[]) =>
+  left.length === right.length &&
+  left.every((word, index) => word === right[index]);
+
+type WordTest = (leaderWord: string, word: string) => boolean;
+
+const eitherSpelling =
+  (test: WordTest): WordTest =>
+  (leaderWord, word) => {
+    const latin = latinSpellingOf(word);
+    return (
+      test(leaderWord, word) || (latin !== null && test(leaderWord, latin))
+    );
+  };
+
+export const matchesEither = eitherSpelling(wordMatches);
+
+const opensWith: WordTest = eitherSpelling((leaderWord, word) =>
+  isUnsegmented(word)
+    ? leaderWord.startsWith(word)
+    : sameWord(leaderWord, word),
+);
+
+export const startsWith = (
+  leaderWords: readonly string[],
+  words: readonly string[],
+  matches: WordTest = matchesEither,
+): boolean =>
+  words.length <= leaderWords.length &&
+  words.every((word, index) => matches(leaderWords[index], word));
+
+const leadsWith = (
+  leaderWords: readonly string[],
+  words: readonly string[],
+): boolean =>
+  startsWith(leaderWords, words, opensWith) ||
+  leaderWords.some((_, index) =>
+    spellsJoined(words, leaderWords.slice(0, index + 1)),
+  );
+
+export const holdsInARow = (
+  haystack: readonly string[],
+  words: readonly string[],
+): boolean =>
+  haystack.some((_, start) => startsWith(haystack.slice(start), words));
+
+export const holdsInDeveloper = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => holdsInARow(developerWordsOf(leader.developer), words);
+
+const carriesInDeveloper = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean =>
+  holdsInDeveloper(leader, words) ||
+  holdsJoined(developerWordsOf(leader.developer), words);
+
+export const leadsTitle = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => leadsWith(leaderBrandWordsOf(leader.title), words);
+
+const isDeveloperName = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => {
+  const developerWords = developerWordsOf(leader.developer);
+  return (
+    sameWords(developerWords, words) || spellsJoined(words, developerWords)
+  );
+};
+
+export const namesKeyword = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => leadsTitle(leader, words) || isDeveloperName(leader, words);
+
+export const inFamily = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => holdsInDeveloper(leader, words) && leadsTitle(leader, words);
+
+export const carriesKeyword = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => {
+  const titleWords = titleWordsOf(leader.title);
+  return (
+    holdsInARow(titleWords, words) ||
+    holdsJoined(titleWords, words) ||
+    carriesInDeveloper(leader, words)
+  );
+};
+
+export const groupKey = (leader: SerpLeader): string =>
+  developerWordsOf(leader.developer).join(' ') ||
+  leader.storeAppId ||
+  leader.title;
+
+export function isOwnLeader(leader: SerpLeader, own: OwnIdentity): boolean {
+  if (leader.storeAppId !== null && own.appIds.includes(leader.storeAppId)) {
+    return true;
+  }
+  const developerWords = developerWordsOf(leader.developer);
+  return (
+    developerWords.length > 0 && sameWords(developerWords, own.developerWords)
+  );
+}

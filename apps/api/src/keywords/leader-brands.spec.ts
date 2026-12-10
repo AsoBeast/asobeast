@@ -7,11 +7,10 @@ import {
   LEADER_NAME_MIN_LEADERS,
   LEADER_PUBLISHER_MIN,
   LEADER_PUBLISHER_RANKS,
-  OwnIdentity,
-  isOwnLeader,
   namedByLeaders,
   namedByOwnLeaders,
 } from './leader-brands';
+import { isOwnLeader, OwnIdentity } from './leader-words';
 import { developerWordsOf } from './brand-words';
 
 const leader = (

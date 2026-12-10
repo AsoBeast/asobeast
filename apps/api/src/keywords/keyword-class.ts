@@ -9,12 +9,8 @@ import {
   holdsJoined,
   wordMatches,
 } from './brand-words';
-import {
-  isOwnLeader,
-  namedByLeaders,
-  namedByOwnLeaders,
-  OwnIdentity,
-} from './leader-brands';
+import { namedByLeaders, namedByOwnLeaders } from './leader-brands';
+import { isOwnLeader, OwnIdentity } from './leader-words';
 
 export const GENERIC_SERP_RELEVANCE = 0.5;
 export const CATEGORY_NAME_COMPETITORS = 2;
