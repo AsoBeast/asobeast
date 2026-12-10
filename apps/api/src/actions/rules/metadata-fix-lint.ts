@@ -9,6 +9,7 @@ import { clampUnit } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { actionFingerprint } from '../action-fingerprint';
 import { appListings } from '../action-market-metadata';
+import { listingLost } from '../listing-loss';
 
 export const LINT_ACTION_SEVERITY: LintSeverity = 'error';
 export const LINT_FIELD_REACH: Record<MetadataField, number> = {
@@ -79,10 +80,14 @@ function reportingMarket(
   app: ActionContextApp,
   shown: readonly DetectedAction[],
 ): DetectedAction {
+  const listed = shown.filter(
+    (detection) => !listingLost(app, detection.rule, detection.country),
+  );
+  const candidates = listed.length > 0 ? listed : shown;
   return (
-    shown.find((detection) =>
+    candidates.find((detection) =>
       app.heldLintFingerprints.has(actionFingerprint(detection)),
-    ) ?? shown[0]
+    ) ?? candidates[0]
   );
 }
 

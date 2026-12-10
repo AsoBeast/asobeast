@@ -297,6 +297,35 @@ describe('metadata.fix_lint in market listings', () => {
     ).toEqual(['au']);
   });
 
+  it('moves a shared problem out of a market the store no longer lists', () => {
+    const detections = detect([
+      {
+        ...withMarkets(
+          [],
+          [
+            ['au', [shared]],
+            ['gb', [shared]],
+          ],
+          ['au'],
+        ),
+        unlistedMarkets: new Set(['au']),
+      },
+    ]);
+
+    expect(detections.map((detection) => detection.country)).toEqual(['gb']);
+  });
+
+  it('keeps a problem in an unlisted market when every market showing it is unlisted', () => {
+    const detections = detect([
+      {
+        ...withMarkets([], [['au', [shared]]]),
+        unlistedMarkets: new Set(['au']),
+      },
+    ]);
+
+    expect(detections.map((detection) => detection.country)).toEqual(['au']);
+  });
+
   it('keeps a home problem in the market that already holds its action', () => {
     const detections = detect([
       withMarkets([shared], [['gb', [shared]]], ['gb']),
