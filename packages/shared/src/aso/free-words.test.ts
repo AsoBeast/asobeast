@@ -89,6 +89,8 @@ describe('contentWordsOf', () => {
     expect(contentWordsOf("s kid's")).toEqual(['s', 'kid']);
     expect(contentWordsOf('we d love we’d')).toEqual(['we', 'd', 'love']);
     expect(contentWordsOf("WE'LL meet")).toEqual(['we', 'meet']);
+    expect(contentWordsOf('kidʼs games')).toEqual(['kidʼs', 'games']);
+    expect(contentWordsOf('donʼt starve')).toEqual(['donʼt', 'starve']);
   });
 
   it('keeps the content words a function word list used to drop', () => {

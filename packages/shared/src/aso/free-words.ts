@@ -10,16 +10,23 @@ export const GENERIC_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 const APOSTROPHE_FRAGMENT = new RegExp(
-  String.raw`\p{L}${APOSTROPHE}(?:ll|re|ve|\p{L})(?![\p{L}\p{N}])`,
+  String.raw`\p{L}${APOSTROPHE}(ll|re|ve|\p{L})(?![\p{L}\p{N}])`,
   'giu',
 );
 
+const fragmentPlace = (
+  keyword: string,
+  { 0: match, 1: ending, index }: RegExpMatchArray,
+): number | null => {
+  const tokens = tokenize(keyword.slice(0, (index ?? 0) + match.length));
+  return tokens.at(-1) === tokenize(ending ?? '')[0] ? tokens.length - 1 : null;
+};
+
 const apostropheFragmentPlaces = (keyword: string): ReadonlySet<number> =>
   new Set(
-    [...keyword.matchAll(APOSTROPHE_FRAGMENT)].map(
-      ({ 0: match, index }) =>
-        tokenize(keyword.slice(0, index + match.length)).length - 1,
-    ),
+    [...keyword.matchAll(APOSTROPHE_FRAGMENT)]
+      .map((match) => fragmentPlace(keyword, match))
+      .filter((place): place is number => place !== null),
   );
 
 const CONTRACTION_ENDINGS: ReadonlySet<string> = new Set([
