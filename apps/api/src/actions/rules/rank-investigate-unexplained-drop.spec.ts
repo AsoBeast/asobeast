@@ -1,3 +1,4 @@
+import type { TrackedKeywordItem } from '@asobeast/shared';
 import type { ActionChangeEvent, ActionContextApp } from '../action-context';
 import { scoreImpact } from '../action-impact';
 import { actionFingerprint } from '../action-fingerprint';
