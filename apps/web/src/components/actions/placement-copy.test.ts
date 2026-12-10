@@ -171,7 +171,7 @@ describe("roomNote", () => {
 describe("blockedStep", () => {
   it("asks to wait for a move that is not live yet", () => {
     expect(blockedStep("habit tracker", ["move-unreleased"])).toBe(
-      'Wait for the listing change that moves "habit tracker" out of the keyword field to go live; AsoBeast advises it again if the change never goes out',
+      'Wait for the listing change that moves "habit tracker" out of the keyword field to go live; AsoBeast can advise it again if the change never goes out and the keyword still needs it',
     );
   });
 

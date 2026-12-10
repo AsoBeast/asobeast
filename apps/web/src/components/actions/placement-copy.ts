@@ -97,7 +97,7 @@ export function blockedStep(
   reasons: readonly PlacementBlock[],
 ): string {
   if (reasons.includes(MOVE_UNRELEASED)) {
-    return `Wait for the listing change that moves ${quoted(keyword)} out of the keyword field to go live; AsoBeast advises it again if the change never goes out`;
+    return `Wait for the listing change that moves ${quoted(keyword)} out of the keyword field to go live; AsoBeast can advise it again if the change never goes out and the keyword still needs it`;
   }
   if (
     reasons.length > 0 &&

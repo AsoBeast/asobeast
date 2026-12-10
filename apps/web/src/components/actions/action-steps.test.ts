@@ -211,7 +211,7 @@ describe("actionSteps", () => {
           evidence: { ...evidence, blockedBy: ["move-unreleased"] },
         }),
       ).toEqual([
-        'Wait for the listing change that moves "habit tracker" out of the keyword field to go live; AsoBeast advises it again if the change never goes out',
+        'Wait for the listing change that moves "habit tracker" out of the keyword field to go live; AsoBeast can advise it again if the change never goes out and the keyword still needs it',
         CONFIRMATION_STEP,
       ]);
     });
