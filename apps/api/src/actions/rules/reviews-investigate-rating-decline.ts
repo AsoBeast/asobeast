@@ -226,10 +226,11 @@ function anchoredBaseline(
 function spanDays(reviews: readonly DatedReview[]): number {
   if (reviews.length === 0) return 0;
   const times = reviews.map((review) => review.reviewedAt.getTime());
-  return daysBetween(
-    utcDayOf(new Date(Math.min(...times))),
-    utcDayOf(new Date(Math.max(...times))),
+  const [oldest, newest] = times.reduce(
+    ([low, high], time) => [Math.min(low, time), Math.max(high, time)],
+    [times[0], times[0]],
   );
+  return daysBetween(utcDayOf(new Date(oldest)), utcDayOf(new Date(newest)));
 }
 
 const shortSpan = (baseline: readonly DatedReview[]): boolean =>
