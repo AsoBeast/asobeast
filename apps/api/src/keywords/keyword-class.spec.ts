@@ -689,3 +689,36 @@ describe('joined and spaced names', () => {
     );
   });
 });
+
+describe('developer names with a dotted legal suffix', () => {
+  const ioProfile = brandProfileOf({
+    title: 'IO',
+    developer: 'PagoPA S.p.A.',
+    storeAppId: 'it.pagopa.io.app',
+    competitorTitles: [],
+  });
+  const leader = (title: string, developer: string): SerpLeader => ({
+    title,
+    developer,
+    storeAppId: null,
+  });
+
+  it('reads the developer name of the app as its own brand', () => {
+    expect(classOf('pagopa', { listingWords: [] }, ioProfile)).toBe('ownBrand');
+  });
+
+  it('reads a rival developer name of several words as a competitor brand', () => {
+    const leaders = [
+      leader('BancoPosta', 'Poste Italiane S.p.A.'),
+      leader('Satispay', 'Satispay Europe S.A.'),
+      leader('Weather', 'Meteo S.r.l.'),
+    ];
+    expect(
+      classOf(
+        'poste italiane',
+        { serpRelevance: 0.1, leaders, listingWords: [] },
+        ioProfile,
+      ),
+    ).toBe('competitorBrand');
+  });
+});

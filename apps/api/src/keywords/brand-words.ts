@@ -6,7 +6,7 @@ import {
   tokenize,
 } from '@asobeast/shared';
 import { sameWord } from '../scoring/plurals';
-import { DEVELOPER_SUFFIXES } from '../scoring/serp-flags';
+import { DEVELOPER_SUFFIXES, joinInitialisms } from '../scoring/serp-flags';
 
 export const BRAND_NAME_MAX_WORDS = 3;
 export const JOINED_NAME_MIN_CHARS = 4;
@@ -52,7 +52,7 @@ export function brandNameOf(title: string): BrandName | null {
 }
 
 export function developerWordsOf(developer: string | null): string[] {
-  const core = tokenize(developer ?? '').filter(
+  const core = tokenize(joinInitialisms(developer ?? '')).filter(
     (word) => !DEVELOPER_SUFFIXES.has(word),
   );
   return contentWords(core.join(' '));

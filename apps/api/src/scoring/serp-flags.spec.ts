@@ -96,6 +96,21 @@ describe('serpFlags', () => {
     expect(serpFlags(page(topTen, 'spotify'))).toContain('brand');
   });
 
+  it('accepts a developer name written with a dotted legal suffix', () => {
+    const topTen = [
+      {
+        title: 'Pay public services',
+        developer: 'PagoPA S.p.A.',
+        ratingCount: 300_000,
+      },
+      ...Array.from({ length: 9 }, (_, index) => ({
+        title: `Wallet ${index}`,
+        ratingCount: 2_000,
+      })),
+    ];
+    expect(serpFlags(page(topTen, 'pagopa'))).toContain('brand');
+  });
+
   it.each([
     [0, true],
     [1, true],
