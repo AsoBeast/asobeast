@@ -4,11 +4,18 @@ import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Env } from '../config/env';
 import { DailyRunLedger, type EarlierRun } from './daily-run-ledger';
-import { dueDailyRunDate } from './daily-schedule';
+import { dueDailyRunDate, firstDueSlot } from './daily-schedule';
 import { enqueueReplacingFailed } from './enqueue-replacing-failed';
 import { JOB_OPTIONS } from './job-options';
-import { dailyCompleteJobId, dailyRunJobId, JOBS, QUEUES } from './jobs.types';
+import {
+  dailyCompleteJobId,
+  dailyRunJobId,
+  JOBS,
+  QUEUES,
+  utcDateKey,
+} from './jobs.types';
 import { PipelineService } from './pipeline.service';
+import { PreLedgerRun } from './pre-ledger-run';
 
 @Injectable()
 export class DailyRunner {
@@ -18,6 +25,7 @@ export class DailyRunner {
     private readonly config: ConfigService<Env, true>,
     private readonly ledger: DailyRunLedger,
     private readonly pipeline: PipelineService,
+    private readonly preLedgerRun: PreLedgerRun,
     @InjectQueue(QUEUES.PIPELINE) private readonly pipelineQueue: Queue,
   ) {}
 
@@ -33,8 +41,10 @@ export class DailyRunner {
   }
 
   async catchUp(now = new Date()): Promise<boolean> {
-    const date = this.dueDate(now);
-    if (date === null || (await this.adoptedEarlierRun(date))) return false;
+    const slot = firstDueSlot(this.cron(), now);
+    if (slot === null) return false;
+    const date = utcDateKey(slot);
+    if (await this.adoptedEarlierRun(date, slot)) return false;
     if (!(await this.ledger.isOpen(date, now))) return false;
     const queued = await enqueueReplacingFailed(
       this.pipelineQueue,
@@ -53,12 +63,18 @@ export class DailyRunner {
     await this.ledger.markCompleted(date, new Date());
   }
 
-  private async adoptedEarlierRun(date: string): Promise<boolean> {
+  private async adoptedEarlierRun(date: string, slot: Date): Promise<boolean> {
     const flow = await this.pipelineQueue.getJob(dailyCompleteJobId(date));
-    return flow !== undefined && (await this.ledger.adopt(date, flow));
+    if (flow !== undefined) return this.ledger.adopt(date, flow);
+    if (!(await this.preLedgerRun.ranOn(date, slot))) return false;
+    return this.ledger.adopt(date, { timestamp: slot.getTime() });
   }
 
   private dueDate(now: Date): string | null {
-    return dueDailyRunDate(this.config.get('CRON_DAILY', { infer: true }), now);
+    return dueDailyRunDate(this.cron(), now);
+  }
+
+  private cron(): string {
+    return this.config.get('CRON_DAILY', { infer: true });
   }
 }
