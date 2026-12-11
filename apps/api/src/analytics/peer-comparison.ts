@@ -1,5 +1,6 @@
 import { PeerComparisonStatus } from '@asobeast/shared';
 import {
+  anchoredOn,
   chainBackwards,
   DayLists,
   heldOn,
@@ -90,10 +91,11 @@ function lineOf(
   days: readonly PresenceDay[],
   apps: readonly string[],
   anchor: number,
+  live: number,
 ): Line {
   const levels = chainBackwards(
     anchor,
-    days.map((day) => stepOf(day, apps)),
+    days.map((day) => stepOf(day, apps, live)),
   );
   return {
     levels,
@@ -106,12 +108,13 @@ function poolOf(
   days: readonly PresenceDay[],
   pool: readonly string[],
   shareOf: (storeAppId: string) => number,
+  live: number,
 ): Line | null {
   if (pool.length < MIN_PEERS) return null;
   const anchor =
     pool.reduce((sum, storeAppId) => sum + shareOf(storeAppId), 0) /
     pool.length;
-  return lineOf(days, pool, anchor);
+  return lineOf(days, pool, anchor, live);
 }
 
 function fellAlike(
@@ -179,17 +182,22 @@ function dayRows(
 export function comparePeers(
   input: PeerComparisonInput,
 ): PeerComparisonFigures {
-  const days = countedDays(presenceDays(input.keywords, input.days));
-  const status = statusOf(input.tracked, days);
-  const last = days.at(-1);
+  const counted = countedDays(presenceDays(input.keywords, input.days));
+  const status = statusOf(input.tracked, counted);
+  const last = counted.at(-1);
   if (status !== 'ready' || last === undefined) {
     return notReady(input, status, last?.live ?? 0);
   }
-  const { live, held } = heldOn(input.keywords, last.date);
+  const keywords = anchoredOn(input.keywords, last.date);
+  const days = presenceDays(
+    keywords,
+    counted.map(({ date }) => date),
+  );
+  const { live, held } = heldOn(keywords, last.date);
   const shareOf = (storeAppId: string): number =>
     ((held.get(storeAppId) ?? 0) / live) * 100;
   const lineFor = (storeAppId: string): Line =>
-    lineOf(days, [storeAppId], shareOf(storeAppId));
+    lineOf(days, [storeAppId], shareOf(storeAppId), live);
   const own = lineFor(input.ownStoreAppId);
   const peerLines = input.peers.map((peer) => lineFor(peer.storeAppId));
   const pooled = input.peers.flatMap((peer, index) =>
@@ -201,6 +209,7 @@ export function comparePeers(
     days,
     pooled.map(({ storeAppId }) => storeAppId),
     shareOf,
+    live,
   );
   return {
     status,
