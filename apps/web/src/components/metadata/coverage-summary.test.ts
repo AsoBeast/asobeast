@@ -2,9 +2,11 @@ import type { KeywordCoverageRow } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
 import {
   coverageByField,
+  coveredRows,
   presentFields,
   screenshotTextCovered,
   uncoveredRows,
+  unreadRows,
 } from "./coverage-summary";
 
 const row = (
@@ -80,5 +82,37 @@ describe("uncoveredRows", () => {
     expect(uncoveredRows(ROWS).map((entry) => entry.text)).toEqual([
       "productivity app",
     ]);
+  });
+});
+
+describe("coveredRows", () => {
+  const unread = row(
+    "focus app",
+    [
+      { field: "title", covered: false },
+      { field: "subtitle", covered: false, unread: true },
+    ],
+    { uncovered: false },
+  );
+  const split = row(
+    "study focus",
+    [
+      { field: "title", covered: false },
+      { field: "subtitle", covered: false },
+    ],
+    { uncovered: false, wordsSplit: true },
+  );
+
+  it("counts a row a field holds or whose words are split", () => {
+    expect(coveredRows([...ROWS, split]).map((entry) => entry.text)).toEqual([
+      "focus timer",
+      "pomodoro",
+      "study focus",
+    ]);
+  });
+
+  it("never counts a row an unread field could hold as covered", () => {
+    expect(coveredRows([unread])).toEqual([]);
+    expect(unreadRows([...ROWS, unread, split])).toEqual([unread]);
   });
 });

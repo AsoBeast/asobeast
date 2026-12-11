@@ -22,7 +22,9 @@ import {
   coverageByField,
   screenshotTextCovered,
   uncoveredRows,
+  unreadRows,
 } from "./coverage-summary";
+import { notReadLabel } from "./draft/verdict-words";
 import { ShareTrack } from "./ShareTrack";
 import { useShowUncovered } from "./use-show-uncovered";
 
@@ -62,7 +64,13 @@ function FieldRow({
   );
 }
 
-function MissingKeywords({ rows }: { rows: KeywordCoverageRow[] }) {
+function MissingKeywords({
+  rows,
+  unread,
+}: {
+  rows: KeywordCoverageRow[];
+  unread: KeywordCoverageRow[];
+}) {
   const headingId = useId();
   const hidden = rows.length - MISSING_SHOWN;
   return (
@@ -72,9 +80,11 @@ function MissingKeywords({ rows }: { rows: KeywordCoverageRow[] }) {
         <span className="numeric font-normal">{formatNumber(rows.length)}</span>
       </h3>
       {rows.length === 0 ? (
-        <p className="text-dense text-muted-foreground">
-          Every tracked keyword is in this listing.
-        </p>
+        unread.length === 0 ? (
+          <p className="text-dense text-muted-foreground">
+            Every tracked keyword is in this listing.
+          </p>
+        ) : null
       ) : (
         <ul aria-labelledby={headingId} className="flex list-none flex-col p-0">
           {rows.slice(0, MISSING_SHOWN).map((row) => (
@@ -102,6 +112,11 @@ function MissingKeywords({ rows }: { rows: KeywordCoverageRow[] }) {
       {hidden > 0 ? (
         <p className="text-caption text-faint-foreground">
           {`${formatNumber(hidden)} more in the table`}
+        </p>
+      ) : null}
+      {unread.length > 0 ? (
+        <p className="text-dense text-muted-foreground">
+          {`${notReadLabel(unread)}, so ${pluralize(unread.length, "keyword")} may be missing.`}
         </p>
       ) : null}
     </div>
@@ -151,7 +166,7 @@ export function CoverageByField({
               />
             ) : null}
           </dl>
-          <MissingKeywords rows={missing} />
+          <MissingKeywords rows={missing} unread={unreadRows(rows)} />
         </CardContent>
         <CardFooter className="flex-wrap justify-between gap-y-1">
           <span>{pluralize(rows.length, "tracked keyword")}</span>
