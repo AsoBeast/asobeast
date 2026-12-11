@@ -1468,3 +1468,27 @@ test.describe("a paid plan cancelled in the billing portal", () => {
     await expect(page.getByText(/plan renews on/)).toHaveCount(0);
   });
 });
+
+test.describe("a cancelled plan whose paid period ended", () => {
+  test("says on the wall that the plan ended, never that it renews", async ({
+    page,
+    context,
+  }) => {
+    await seedViewer(context, "customer");
+    await seedSession(page);
+    await openBilling(page, {
+      ...OFFERED_PLAN,
+      hasBillingAccount: true,
+      trialOffer: null,
+      cancelAtPeriodEnd: true,
+      renewsAt: SCHEDULED_DOWNGRADE_PLAN.renewsAt,
+    });
+
+    await page.goto("/upgrade");
+
+    await expect(
+      page.getByText("Your plan has ended. Your data is still here."),
+    ).toBeVisible();
+    await expect(page.getByText(/plan renews on/)).toHaveCount(0);
+  });
+});

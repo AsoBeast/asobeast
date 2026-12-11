@@ -52,6 +52,8 @@ export const ASK_THE_OWNER = "Ask your workspace owner to choose a plan.";
 
 const CHOOSE_A_PLAN = "Choose a plan to unlock AsoBeast.";
 
+const PLAN_ENDED = "Your plan has ended. Your data is still here.";
+
 const START_ON_THE_PLAN_PAGE = "Start your free trial from the plan page.";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -378,7 +380,8 @@ export function paywallStatusLine(
   if (plan.trialEndsAt && !plan.entitled) {
     return `Your trial ended on ${formatMomentDate(plan.trialEndsAt, clock.timeZone)}. Your data is still here.`;
   }
-  if (plan.entitled && plan.cancelAtPeriodEnd && plan.renewsAt) {
+  if (!plan.entitled && plan.renewsAt) return PLAN_ENDED;
+  if (plan.cancelAtPeriodEnd && plan.renewsAt) {
     return `Your ${PLANS[plan.plan].displayName} plan is cancelled. ${accessContinues(plan.renewsAt, clock.timeZone)}`;
   }
   const switchTo = scheduledSwitch(plan, clock.timeZone);
