@@ -48,27 +48,15 @@ export function nextWeeklyRun(cron: string, now: Date): Date | null {
   );
 }
 
-function cronStep(
-  cron: string,
-  from: Date,
-  step: 'next' | 'prev',
-): Date | null {
+export function nextRun(cron: string, now: Date): Date | null {
   if (cron.trim() === '') return null;
   try {
-    return CronExpressionParser.parse(cron, { currentDate: from, tz: 'UTC' })
-      [step]()
+    return CronExpressionParser.parse(cron, { currentDate: now, tz: 'UTC' })
+      .next()
       .toDate();
   } catch {
     return null;
   }
-}
-
-export function nextRun(cron: string, now: Date): Date | null {
-  return cronStep(cron, now, 'next');
-}
-
-export function previousRun(cron: string, now: Date): Date | null {
-  return cronStep(cron, new Date(now.getTime() + 1), 'prev');
 }
 
 export function firstDueSlot(cron: string, now: Date): Date | null {

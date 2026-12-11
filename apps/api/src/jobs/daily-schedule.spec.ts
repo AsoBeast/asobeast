@@ -5,7 +5,6 @@ import {
   nextDailyRun,
   nextRun,
   nextWeeklyRun,
-  previousRun,
 } from './daily-schedule';
 
 describe('nextDailyRun', () => {
@@ -156,26 +155,6 @@ describe('nextRun', () => {
     expect(nextRun('  ', now)).toBeNull();
     expect(nextRun('not a cron', now)).toBeNull();
     expect(nextRun('60 4 * * 0', now)).toBeNull();
-  });
-});
-
-describe('previousRun', () => {
-  it('counts the slot itself', () => {
-    expect(
-      previousRun('0 3 * * *', new Date('2026-12-07T03:00:00.000Z')),
-    ).toEqual(new Date('2026-12-07T03:00:00.000Z'));
-  });
-
-  it('answers the day before until the slot is reached', () => {
-    expect(
-      previousRun('0 3 * * *', new Date('2026-12-07T02:59:59.999Z')),
-    ).toEqual(new Date('2026-12-06T03:00:00.000Z'));
-  });
-
-  it('reports nothing for a pattern that is not cron', () => {
-    const now = new Date('2026-12-07T05:00:00Z');
-    expect(previousRun('', now)).toBeNull();
-    expect(previousRun('not a cron', now)).toBeNull();
   });
 });
 
