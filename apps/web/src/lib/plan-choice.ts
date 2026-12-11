@@ -380,7 +380,11 @@ export function paywallStatusLine(
   if (plan.trialEndsAt && !plan.entitled) {
     return `Your trial ended on ${formatMomentDate(plan.trialEndsAt, clock.timeZone)}. Your data is still here.`;
   }
-  if (!plan.entitled && plan.renewsAt) return PLAN_ENDED;
+  if (!plan.entitled && plan.renewsAt) {
+    return plan.subscribed && !plan.cancelAtPeriodEnd
+      ? CHOOSE_A_PLAN
+      : PLAN_ENDED;
+  }
   if (plan.cancelAtPeriodEnd && plan.renewsAt) {
     return `Your ${PLANS[plan.plan].displayName} plan is cancelled. ${accessContinues(plan.renewsAt, clock.timeZone)}`;
   }

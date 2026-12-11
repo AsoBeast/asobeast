@@ -260,6 +260,21 @@ describe("paywallStatusLine for a paid plan that lapsed", () => {
     ).toBe(ENDED);
   });
 
+  it("never says a live subscription ended while its renewal is not recorded yet", () => {
+    expect(
+      paywallStatusLine(
+        { ...lapsed, subscribed: true, cancelAtPeriodEnd: false },
+        CLOCK,
+      ),
+    ).toBe("Choose a plan to unlock AsoBeast.");
+  });
+
+  it("says a cancelled subscription ended before its deletion is recorded", () => {
+    expect(paywallStatusLine({ ...lapsed, subscribed: true }, CLOCK)).toBe(
+      ENDED,
+    );
+  });
+
   it("asks for a plan when nothing was ever paid for", () => {
     expect(paywallStatusLine({ ...lapsed, renewsAt: null }, CLOCK)).toBe(
       "Choose a plan to unlock AsoBeast.",

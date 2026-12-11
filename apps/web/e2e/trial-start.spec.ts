@@ -1470,6 +1470,8 @@ test.describe("a paid plan cancelled in the billing portal", () => {
 });
 
 test.describe("a cancelled plan whose paid period ended", () => {
+  const PERIOD_ENDED_ON = "2026-12-01T00:00:00.000Z";
+
   test("says on the wall that the plan ended, never that it renews", async ({
     page,
     context,
@@ -1481,7 +1483,7 @@ test.describe("a cancelled plan whose paid period ended", () => {
       hasBillingAccount: true,
       trialOffer: null,
       cancelAtPeriodEnd: true,
-      renewsAt: SCHEDULED_DOWNGRADE_PLAN.renewsAt,
+      renewsAt: PERIOD_ENDED_ON,
     });
 
     await page.goto("/upgrade");
