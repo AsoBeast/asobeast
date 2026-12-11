@@ -1,5 +1,6 @@
 import {
   formatUtcDate,
+  spikeHeadline,
   type FunnelSpikeEvidence,
   type FunnelSpikeLevel,
   type FunnelSpikeMarket,
@@ -29,13 +30,6 @@ const SEPARATOR = ' · ';
 const count = (value: number): string =>
   Math.round(value).toLocaleString('en-US');
 
-function headlineLevel({
-  total,
-  markets,
-}: FunnelSpikePayload): FunnelSpikeLevel & { country?: string } {
-  return total && markets.length !== 1 ? total : markets[0];
-}
-
 export function funnelSpikeSentence(
   alert: FunnelSpikePayload,
   withFlag: boolean,
@@ -55,9 +49,9 @@ export function funnelSpikeSentence(
       value: count(alert.markets.reduce((sum, { value }) => sum + value, 0)),
     });
   }
-  const { value, usual, country } = headlineLevel(alert);
+  const { value, usual, country } = spikeHeadline(alert);
   const jump = { app, date, metric: JUMP_METRICS[alert.event][store] };
-  const market = storefrontLabel(country ?? null, withFlag);
+  const market = storefrontLabel(country, withFlag);
   if (usual < 1) {
     const fromNone = { ...jump, value: count(value) };
     return market
