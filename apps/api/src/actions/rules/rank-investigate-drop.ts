@@ -203,6 +203,11 @@ const followsWithin = (changeDate: string, onset: string): boolean =>
   onset >= changeDate &&
   daysBetween(changeDate, onset) <= REGRESSION_ONSET_MAX_DAYS;
 
+const latestChangeBy = (
+  changeDays: readonly ChangeDay[],
+  onset: string,
+): string | undefined => changeDays.find((day) => day.date <= onset)?.date;
+
 function fieldsBefore(
   changeDays: readonly ChangeDay[],
   onset: string,
@@ -283,7 +288,12 @@ function attributed(
   comparison: Comparison,
 ): DetectedAction | null {
   const onset = onsetOf(market, comparison);
-  if (onset === null || !followsWithin(subject.evidence.changedAt, onset)) {
+  const { changedAt } = subject.evidence;
+  if (
+    onset === null ||
+    !followsWithin(changedAt, onset) ||
+    latestChangeBy(comparison.changeDays, onset) !== changedAt
+  ) {
     return null;
   }
   return liveDetection(

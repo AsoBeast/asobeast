@@ -9,6 +9,7 @@ import {
   CONTEXT_WINDOW_DAYS,
 } from '../action-context';
 import {
+  blamedChangeDay,
   detectRankInvestigateDrop,
   rankInvestigateDropDetector,
   REGRESSION_MEAN_DAYS,
@@ -554,6 +555,47 @@ describe('rank.investigate_drop', () => {
 
       expect(detections.map((detection) => detection.discriminator)).toEqual([
         day(6),
+      ]);
+    });
+
+    it('blames no older change while the latest one before the drop is too fresh to judge', () => {
+      const market = app({
+        ...fallFrom(2),
+        changeEvents: [change(6, 'subtitle'), change(3, 'title')],
+      });
+
+      expect(
+        detectRankInvestigateDrop(context([market]), NOW).map(
+          ({ discriminator, withheld }) => ({ discriminator, withheld }),
+        ),
+      ).toEqual([{ discriminator: day(3), withheld: true }]);
+      expect(
+        blamedChangeDay({
+          app: market,
+          country: 'us',
+          rankDropThreshold: 5,
+          searchChanges: [],
+          now: NOW,
+        }),
+      ).toBeNull();
+    });
+
+    it('keeps blaming the change before the drop while a later change is too fresh to judge', () => {
+      const detections = detectRankInvestigateDrop(
+        context([
+          app({ ...fallFrom(4), changeEvents: [change(9), change(2)] }),
+        ]),
+        NOW,
+      );
+
+      expect(
+        detections.map(({ discriminator, withheld }) => ({
+          discriminator,
+          withheld,
+        })),
+      ).toEqual([
+        { discriminator: day(2), withheld: true },
+        { discriminator: day(9), withheld: undefined },
       ]);
     });
 
