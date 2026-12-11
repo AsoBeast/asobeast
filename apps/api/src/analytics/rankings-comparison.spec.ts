@@ -182,6 +182,21 @@ describe('compareRankings', () => {
     expect(ids(result.newlyRanked)).toEqual(['fresh']);
   });
 
+  it('labels a keyword first checked the day after from as new', () => {
+    const result = compare(
+      [row('late', [check(TO, 6), check(shift(FROM, 1), 7)])],
+      {
+        trackedSince: new Map([['late', shift(FROM, 1)]]),
+      },
+    );
+
+    expect(result.newKeywords).toBe(1);
+    expect(result.from.keywords).toBe(0);
+    expect(result.enteredTopTen).toEqual([
+      expect.objectContaining({ keywordId: 'late', from: null, isNew: true }),
+    ]);
+  });
+
   it('leaves a new keyword out of the from side visibility', () => {
     const metrics: Metric[] = [{ traffic: 30, difficulty: 10, date: FROM }];
     const rows = [

@@ -177,10 +177,11 @@ export function compareRankings(input: ComparisonInput): RankingsPositions {
     pickOn(CURRENT_READ, toDay),
   ).map((pair) => {
     const since = trackedSince.get(pair.row.keywordId);
-    return {
-      ...pair,
-      isNew: pair.from === null && since !== undefined && since >= newAfter,
-    };
+    const isNew =
+      since !== undefined &&
+      since >= newAfter &&
+      (pair.from === null || toDateKey(pair.from.date) >= toDateKey(since));
+    return { ...pair, from: isNew ? null : pair.from, isNew };
   });
   const fromSide = pairs.filter((pair) => !pair.isNew);
 
