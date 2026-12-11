@@ -1,4 +1,4 @@
-import type { AlertEventItem } from "@asobeast/shared";
+import { spikeHeadline, type AlertEventItem } from "@asobeast/shared";
 import { exactKeywordSearch } from "@/components/keywords/keyword-search";
 import { tableHref } from "@/components/top-charts/chart-params";
 import { sectionLink } from "@/lib/app-sections";
@@ -35,10 +35,13 @@ export function alertEventHref(item: AlertEventItem): string | null {
     case "review.spike":
       return sectionLink(primaryAppId, "reviews");
     case "app.delisted":
+      return sectionLink(primaryAppId, "");
     case "funnel.browse_spike":
     case "funnel.install_spike":
-    case "funnel.new_market":
-      return sectionLink(primaryAppId, "");
+    case "funnel.new_market": {
+      const { country } = spikeHeadline(payload);
+      return sectionLink(primaryAppId, "", country ? { market: country } : {});
+    }
     case "app.unlisted_market":
       return sectionLink(primaryAppId, "keywords", { country: payload.market });
     case "action.opened":

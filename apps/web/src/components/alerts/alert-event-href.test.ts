@@ -342,19 +342,51 @@ describe("alertEventHref", () => {
     expect(alertEventHref(item)).toBe(href);
   });
 
-  it.each(FUNNEL_SPIKE_EVENTS)("links a %s to the overview", (event) => {
-    const item = itemOf({
+  const spikeOf = (
+    event: (typeof FUNNEL_SPIKE_EVENTS)[number],
+    total: { value: number; usual: number } | null,
+    countries: readonly string[],
+  ) =>
+    itemOf({
       event,
       occurredAt,
       app: { ...app, store: "APP_STORE" },
       date: "2026-10-30",
-      total: { value: 1658, usual: 2 },
-      markets: [],
+      total,
+      markets: countries.map((country, rank) => ({
+        country,
+        value: 500 - rank,
+        usual: 2,
+      })),
       evidence: null,
     });
 
-    expect(alertEventHref(item)).toBe("/apps/app-1");
-  });
+  it.each(FUNNEL_SPIKE_EVENTS)(
+    "links a %s of every market to the overview",
+    (event) => {
+      expect(
+        alertEventHref(spikeOf(event, { value: 1658, usual: 2 }, [])),
+      ).toBe("/apps/app-1");
+      expect(
+        alertEventHref(spikeOf(event, { value: 1658, usual: 2 }, ["de", "fr"])),
+      ).toBe("/apps/app-1");
+    },
+  );
+
+  it.each([
+    ["funnel.browse_spike", null, ["de"], "de"],
+    ["funnel.install_spike", { value: 36, usual: 15 }, ["us"], "us"],
+    ["funnel.browse_spike", null, ["jp", "kr"], "jp"],
+    ["funnel.new_market", null, ["br"], "br"],
+    ["funnel.new_market", null, ["br", "pt"], "br"],
+  ] as const)(
+    "links a %s the sentence names in one country to that market",
+    (event, total, countries, market) => {
+      expect(alertEventHref(spikeOf(event, total, countries))).toBe(
+        `/apps/app-1?market=${market}`,
+      );
+    },
+  );
 
   it("links nothing for an app event without a primary app", () => {
     expect(alertEventHref({ ...rankRows[0], primaryAppId: null })).toBeNull();
