@@ -214,9 +214,32 @@ const RELEASES: ChangeTimeline = {
   ],
 };
 
+const CHANGES_PAGE_LIMIT = 200;
+
+export const RIVAL_FLOOD_OWN_DAYS_AGO = 6;
+
+const RIVAL_FLOOD: ChangeTimeline = {
+  events: [
+    ...Array.from({ length: CHANGES_PAGE_LIMIT }, (_, index) =>
+      change(1, {
+        ...rival("Rival Focus", "comp-1"),
+        field: "description",
+        before: String(1000 + index),
+        after: String(1001 + index),
+      }),
+    ),
+    change(RIVAL_FLOOD_OWN_DAYS_AGO, {
+      field: "version",
+      before: "2.4.0",
+      after: "2.5.0",
+    }),
+  ],
+};
+
 const STATES: Record<string, ChangeTimeline> = {
   busy: BUSY,
   competitors: COMPETITORS_ONLY,
+  rivalFlood: RIVAL_FLOOD,
   play: PLAY,
   releases: RELEASES,
   store: STORE,
@@ -229,11 +252,14 @@ export function filteredChanges(
   const owner = query.get("owner") ?? "all";
   const fields = query.get("fields")?.split(",") ?? [];
   return {
-    events: events.filter(
-      (event) =>
-        (owner === "all" || event.isCompetitor === (owner === "competitors")) &&
-        (fields.length === 0 || fields.includes(event.field)),
-    ),
+    events: events
+      .filter(
+        (event) =>
+          (owner === "all" ||
+            event.isCompetitor === (owner === "competitors")) &&
+          (fields.length === 0 || fields.includes(event.field)),
+      )
+      .slice(0, CHANGES_PAGE_LIMIT),
   };
 }
 
