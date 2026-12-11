@@ -36,7 +36,10 @@ const listing = (id: string, title: string) => ({
   description: '',
 });
 
-type StoredListing = ReturnType<typeof listing> & { raw?: unknown };
+type StoredListing = ReturnType<typeof listing> & {
+  raw?: unknown;
+  subtitleUnread?: boolean;
+};
 
 const shot = (snapshotId: string, position: number, caption: string) => ({
   snapshotId,
@@ -244,6 +247,27 @@ describe('MetadataService.audit', () => {
     expect(result.fields.find((field) => field.field === 'title')?.value).toBe(
       'Where Am I? GeoGuess Map Quiz',
     );
+  });
+
+  it('tells actions when the market listing could not read its subtitle', async () => {
+    const homeListing = (subtitleUnread: boolean) =>
+      build(Store.APP_STORE, {
+        listings: {
+          home: { ...listing('snap_us', 'Focus Timer'), subtitleUnread },
+        },
+        tracked: [tracked('habit', 'us')],
+      }).service;
+
+    const unread = await homeListing(true).auditForActions('app_1', 'us');
+    const read = await homeListing(false).auditForActions('app_1', 'us');
+    const filled = await homeListing(true).auditForActions('app_1', 'us', {
+      texts: { subtitle: 'Habit tracker' },
+      localization: null,
+    });
+
+    expect(unread.subtitleUnread).toBe(true);
+    expect(read.subtitleUnread).toBe(false);
+    expect(filled.subtitleUnread).toBe(false);
   });
 
   it('hands the strong split to actions only', async () => {

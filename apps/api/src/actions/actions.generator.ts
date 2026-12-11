@@ -46,7 +46,7 @@ import {
 } from './action-event-facts';
 import { cannotConfirm } from './action-scope';
 import { reportedLintProblems, waitsUnjudged } from './lint-moves';
-import { lintProblemOf } from './rules/metadata-fix-lint';
+import { lintFieldOf, lintProblemOf } from './rules/metadata-fix-lint';
 import { waitKeyOf } from './rules/placement-advice';
 
 interface AppliedSteps {
@@ -252,6 +252,7 @@ export class ActionsGenerator {
           keywordId: row.keywordId,
           waitKey: waitKeyOf(evidence.get(row.fingerprint)),
           lintProblem: lintProblemOf(evidence.get(row.fingerprint)),
+          lintField: lintFieldOf(evidence.get(row.fingerprint)),
           facts: keepsEventFacts(row)
             ? eventFactsOf(evidence.get(row.fingerprint))
             : NO_EVENT_FACTS,

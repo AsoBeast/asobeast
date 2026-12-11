@@ -26,6 +26,7 @@ const audit: ActionsMetadataAudit = {
   keywordFieldSuggestion: null,
   country: 'us',
   placements: new Map(),
+  subtitleUnread: false,
 };
 
 const build = (

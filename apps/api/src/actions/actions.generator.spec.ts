@@ -1,6 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ACTION_FORMULA_VERSION, ActionRule } from '@asobeast/shared';
+import {
+  ACTION_FORMULA_VERSION,
+  ActionRule,
+  MetadataField,
+  MetadataFixLintEvidence,
+} from '@asobeast/shared';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -1421,6 +1426,174 @@ describe('ActionsGenerator', () => {
       const result = await generatorFor(
         lostContext({ unlistedMarkets: new Set(['de']) }),
         prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.resolved).toBe(1);
+    });
+  });
+
+  describe('a listing whose subtitle was not read', () => {
+    const unreadContext = (
+      coverage: ActionContextApp['coverage'],
+    ): ActionContext =>
+      actionContext(
+        [
+          contextApp({
+            trackedKeywords: [trackedKeyword({ keywordId: 'kw_1' })],
+            coverage,
+            subtitleUnread: true,
+          }),
+        ],
+        { workspaceId: 'ws_default' },
+      );
+    const couldHold = unreadContext([
+      {
+        keywordId: 'kw_1',
+        text: 'photo editor',
+        bucket: null,
+        uncovered: false,
+        fields: [
+          { field: 'title', covered: false },
+          { field: 'subtitle', covered: false, unread: true },
+        ],
+      },
+    ]);
+    const lintEvidence = (field: MetadataField): MetadataFixLintEvidence => ({
+      rule: 'metadata.fix_lint',
+      field,
+      chars: 10,
+      limit: 30,
+      issues: [],
+    });
+    const missedRow = (rule: ActionRule, overrides: Partial<Row> = {}) =>
+      storedRow('abc', {
+        rule,
+        keywordId: 'kw_1',
+        missedSince: MISSED_YESTERDAY,
+        ...overrides,
+      });
+
+    it.each([
+      'keyword.add_uncovered',
+      'keyword.push_to_top10',
+      'metadata.fix_lint',
+    ] as const)(
+      'keeps an open %s action open while the subtitle is not read',
+      async (rule) => {
+        useDetectors([{ rule, detect: () => [] }]);
+        const prisma = buildPrisma(
+          missedRow(rule, { evidence: { rule, field: 'keywordField' } }),
+        );
+
+        const result = await generatorFor(
+          couldHold,
+          prisma,
+        ).generateForWorkspace(budget, NOW);
+
+        expect(result.resolved).toBe(0);
+        expect(prisma.updated.map(({ data }) => data)).toEqual([
+          { missedSince: null },
+        ]);
+      },
+    );
+
+    it('holds a lint detection of a market whose subtitle was not read instead of opening it', async () => {
+      useDetectors([
+        {
+          rule: 'metadata.fix_lint',
+          detect: () => [
+            detectedAction('metadata.fix_lint', {
+              keywordId: null,
+              discriminator: 'keywordField',
+              evidence: lintEvidence('keywordField'),
+            }),
+          ],
+        },
+      ]);
+      const prisma = buildPrisma();
+
+      const result = await generatorFor(couldHold, prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
+      expect(result.opened).toBe(0);
+      expect(prisma.created).toEqual([]);
+    });
+
+    it.each([
+      ['keywordField', 0],
+      ['title', 1],
+    ] as const)(
+      'confirms a done %s lint action only when the field never reads the subtitle',
+      async (field, verified) => {
+        useDetectors([{ rule: 'metadata.fix_lint', detect: () => [] }]);
+
+        const result = await generatorFor(
+          couldHold,
+          buildPrisma(
+            missedRow('metadata.fix_lint', {
+              status: 'DONE',
+              keywordId: null,
+              evidence: lintEvidence(field),
+            }),
+          ),
+        ).generateForWorkspace(budget, NOW);
+
+        expect(result.verified).toBe(verified);
+      },
+    );
+
+    it('opens a title lint detection of a market whose subtitle was not read', async () => {
+      useDetectors([
+        {
+          rule: 'metadata.fix_lint',
+          detect: () => [
+            detectedAction('metadata.fix_lint', {
+              keywordId: null,
+              discriminator: 'title',
+              evidence: lintEvidence('title'),
+            }),
+          ],
+        },
+      ]);
+
+      const result = await generatorFor(
+        couldHold,
+        buildPrisma(),
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.opened).toBe(1);
+    });
+
+    it('confirms nothing for a done add action while the subtitle is not read', async () => {
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+
+      const result = await generatorFor(
+        couldHold,
+        buildPrisma(missedRow('keyword.add_uncovered', { status: 'DONE' })),
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.verified).toBe(0);
+    });
+
+    it('still resolves an add action whose keyword the title now holds', async () => {
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+
+      const result = await generatorFor(
+        unreadContext([
+          {
+            keywordId: 'kw_1',
+            text: 'photo editor',
+            bucket: null,
+            uncovered: false,
+            fields: [
+              { field: 'title', covered: true },
+              { field: 'subtitle', covered: false, unread: true },
+            ],
+          },
+        ]),
+        buildPrisma(missedRow('keyword.add_uncovered')),
       ).generateForWorkspace(budget, NOW);
 
       expect(result.resolved).toBe(1);

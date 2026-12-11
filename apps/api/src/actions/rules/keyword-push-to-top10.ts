@@ -9,6 +9,7 @@ import {
   KeywordPlacement,
   placementPurpose,
 } from '../../metadata/keyword-placements';
+import { unreadCouldHold } from '../../metadata/keyword-coverage-judge';
 import type { ActionCoverageRow } from '../../metadata/listing-audit-builder';
 import { STRONG_FIELDS } from '../../metadata/strong-fields';
 import { median } from '../../scoring/curves';
@@ -99,14 +100,12 @@ function weaklyCovered(
   store: Store,
 ): MetadataField[] | null {
   if (!row || placementPurpose(row, store) !== 'strengthen') return null;
-  const strong = STRONG_FIELDS[store];
-  const strongUnread = row.fields.some(
-    (field) => strong.includes(field.field) && field.unread === true,
-  );
   const covered = row.fields
     .filter((field) => field.covered)
     .map((field) => field.field);
-  return strongUnread || covered.length === 0 ? null : covered;
+  return unreadCouldHold(row, STRONG_FIELDS[store]) || covered.length === 0
+    ? null
+    : covered;
 }
 
 function strongAdvice(

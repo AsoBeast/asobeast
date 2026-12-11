@@ -117,6 +117,7 @@ interface DerivedMetadata {
   coverage: ActionCoverageRow[];
   fields: MetadataFieldAudit[];
   placements: KeywordPlacements;
+  subtitleUnread: boolean;
   markets: ActionMarketMetadata[];
 }
 
@@ -135,6 +136,7 @@ export interface ActionContextApp {
   coverage: ActionCoverageRow[];
   metadataFields: MetadataFieldAudit[];
   placements: KeywordPlacements;
+  subtitleUnread: boolean;
   marketMetadata: ActionMarketMetadata[];
   heldLintFingerprints: ReadonlySet<string>;
   heldCappedFingerprints: ReadonlySet<string>;
@@ -544,6 +546,7 @@ export class ActionContextLoader {
           coverage: home.coverage,
           fields: home.fields,
           placements: home.placements,
+          subtitleUnread: home.subtitleUnread,
           markets,
         },
       };
@@ -686,6 +689,7 @@ export class ActionContextLoader {
       coverage: metadata.coverage,
       metadataFields: metadata.fields,
       placements: metadata.placements,
+      subtitleUnread: metadata.subtitleUnread,
       marketMetadata: metadata.markets,
       heldLintFingerprints: rows.heldLint,
       heldCappedFingerprints: rows.heldCapped,

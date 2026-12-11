@@ -79,6 +79,7 @@ function draftedApp(
       coverage: market.coverage,
       metadataFields: market.fields,
       placements: market.placements,
+      subtitleUnread: market.subtitleUnread,
     };
   }
   return {
@@ -122,7 +123,7 @@ export function previewActions(
     resolves: [...before.values()].filter(
       (action) =>
         !afterByFingerprint.has(action.fingerprint) &&
-        !cannotJudge(baseline, action, now),
+        !cannotJudge(drafted, action, now),
     ),
     opens: after.filter(
       (action) => !action.withheld && !liveFingerprints.has(action.fingerprint),
