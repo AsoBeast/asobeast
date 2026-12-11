@@ -373,6 +373,13 @@ describe("alertEventHref", () => {
     },
   );
 
+  it.each(FUNNEL_SPIKE_EVENTS)(
+    "links a %s that names no level to the overview",
+    (event) => {
+      expect(alertEventHref(spikeOf(event, null, []))).toBe("/apps/app-1");
+    },
+  );
+
   it.each([
     ["funnel.browse_spike", null, ["de"], "de"],
     ["funnel.install_spike", { value: 36, usual: 15 }, ["us"], "us"],

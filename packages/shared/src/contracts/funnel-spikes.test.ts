@@ -25,4 +25,8 @@ describe('spikeHeadline', () => {
   it('names the largest country when only countries jumped', () => {
     expect(spikeHeadline({ total: null, markets: [de, fr] })).toEqual(de);
   });
+
+  it('names nothing when nothing jumped', () => {
+    expect(spikeHeadline({ total: null, markets: [] })).toBeNull();
+  });
 });

@@ -49,7 +49,9 @@ export function funnelSpikeSentence(
       value: count(alert.markets.reduce((sum, { value }) => sum + value, 0)),
     });
   }
-  const { value, usual, country } = spikeHeadline(alert);
+  const headline = spikeHeadline(alert);
+  if (!headline) throw new Error(`${alert.event} names no level`);
+  const { value, usual, country } = headline;
   const jump = { app, date, metric: JUMP_METRICS[alert.event][store] };
   const market = storefrontLabel(country, withFlag);
   if (usual < 1) {

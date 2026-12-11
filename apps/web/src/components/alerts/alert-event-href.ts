@@ -1,7 +1,19 @@
-import { spikeHeadline, type AlertEventItem } from "@asobeast/shared";
+import {
+  spikeHeadline,
+  type AlertEventItem,
+  type FunnelSpikePayload,
+} from "@asobeast/shared";
 import { exactKeywordSearch } from "@/components/keywords/keyword-search";
 import { tableHref } from "@/components/top-charts/chart-params";
 import { sectionLink } from "@/lib/app-sections";
+
+function funnelSpikeHref(
+  payload: FunnelSpikePayload,
+  primaryAppId: string | null,
+): string | null {
+  const country = spikeHeadline(payload)?.country;
+  return sectionLink(primaryAppId, "", country ? { market: country } : {});
+}
 
 export function alertEventHref(item: AlertEventItem): string | null {
   const { payload, primaryAppId } = item;
@@ -38,10 +50,8 @@ export function alertEventHref(item: AlertEventItem): string | null {
       return sectionLink(primaryAppId, "");
     case "funnel.browse_spike":
     case "funnel.install_spike":
-    case "funnel.new_market": {
-      const { country } = spikeHeadline(payload);
-      return sectionLink(primaryAppId, "", country ? { market: country } : {});
-    }
+    case "funnel.new_market":
+      return funnelSpikeHref(payload, primaryAppId);
     case "app.unlisted_market":
       return sectionLink(primaryAppId, "keywords", { country: payload.market });
     case "action.opened":

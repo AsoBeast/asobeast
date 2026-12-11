@@ -60,7 +60,8 @@ export type FunnelSpikeHeadline = FunnelSpikeLevel & { country: string | null };
 export function spikeHeadline({
   total,
   markets,
-}: Pick<FunnelSpikePayload, 'total' | 'markets'>): FunnelSpikeHeadline {
-  const [largest] = markets;
-  return total && markets.length !== 1 ? { ...total, country: null } : largest;
+}: Pick<FunnelSpikePayload, 'total' | 'markets'>): FunnelSpikeHeadline | null {
+  return total && markets.length !== 1
+    ? { ...total, country: null }
+    : (markets.at(0) ?? null);
 }
