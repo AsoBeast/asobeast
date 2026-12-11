@@ -36,6 +36,7 @@ A position is recorded on the UTC day its check runs, because a search result ca
 | For the whole UTC day | That day has no checks. Nothing fills it in later. The tooltips of the rankings chart, the keyword charts, a keyword's position history, an app's visibility chart and the portfolio's visibility, top 10 and moved charts add the line **No daily run that day** |
 | Asleep at the trigger and awake after midnight UTC | Nothing runs until the next `CRON_DAILY` time, so the new day is not checked twice |
 | Redis lost its data | The API puts every schedule back within 10 minutes and starts the day's run if it is due |
+| Upgraded from a version before 2.2.0 on a day it already ran, with Redis started empty | The day counts as run once a check was recorded after its `CRON_DAILY` time, so it is not run again |
 
 Days before the first daily run after the update are not marked, because AsoBeast did not record whether a run happened then.
 
