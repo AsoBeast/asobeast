@@ -1,4 +1,4 @@
-import { KeywordClass, SerpFlag } from '@asobeast/shared';
+import { KeywordClass, KeywordClassSource, SerpFlag } from '@asobeast/shared';
 import { SerpLeader } from '../scoring/score-signals';
 import {
   BrandName,
@@ -123,4 +123,33 @@ export function classifyKeyword(
   return first && isOwnLeader(first, profile.identity)
     ? 'ownBrand'
     : 'competitorBrand';
+}
+
+export interface ClassedKeyword {
+  text: string;
+  country: string;
+  keywordClass?: KeywordClass;
+  keywordClassSource?: KeywordClassSource;
+}
+
+export function withTrackedRivalNames<T extends ClassedKeyword>(
+  keywords: readonly T[],
+): T[] {
+  const rivalNames = keywords
+    .filter((keyword) => keyword.keywordClass === 'competitorBrand')
+    .map(({ country, text }) => ({ country, name: contentWords(text) }))
+    .filter(({ name }) => name.length > 0);
+  const holdsRivalName = ({ country, text }: T): boolean => {
+    const words = contentWords(text);
+    return rivalNames.some(
+      (rival) => rival.country === country && containsName(words, rival.name),
+    );
+  };
+  return keywords.map((keyword) =>
+    keyword.keywordClassSource === 'detected' &&
+    keyword.keywordClass === 'generic' &&
+    holdsRivalName(keyword)
+      ? { ...keyword, keywordClass: 'competitorBrand' }
+      : keyword,
+  );
 }
