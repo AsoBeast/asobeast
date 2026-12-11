@@ -10,11 +10,11 @@ import {
   wordMatches,
 } from './brand-words';
 import {
-  isOwnLeader,
   namedByLeaders,
+  namedByOneDeveloper,
   namedByOwnLeaders,
-  OwnIdentity,
 } from './leader-brands';
+import { isOwnLeader, OwnIdentity } from './leader-words';
 
 export const GENERIC_SERP_RELEVANCE = 0.5;
 export const CATEGORY_NAME_COMPETITORS = 2;
@@ -102,12 +102,18 @@ export function classifyKeyword(
   profile: BrandProfile,
 ): KeywordClass {
   const words = contentWords(keyword.text);
-  if (overruledBySerp(keyword)) return 'generic';
   const holds = (name: BrandName) => containsName(words, name);
+  const leaders = keyword.leaders ?? [];
+  if (overruledBySerp(keyword)) {
+    const sharedName =
+      profile.own.some(holds) || profile.categories.some(holds);
+    return !sharedName && namedByOneDeveloper(words, leaders, profile.identity)
+      ? 'competitorBrand'
+      : 'generic';
+  }
   if (profile.own.some(holds)) return 'ownBrand';
   if (profile.competitors.some(holds)) return 'competitorBrand';
   if (profile.categories.some(holds)) return 'generic';
-  const leaders = keyword.leaders ?? [];
   if (namedByLeaders(words, leaders, profile.identity)) {
     return 'competitorBrand';
   }

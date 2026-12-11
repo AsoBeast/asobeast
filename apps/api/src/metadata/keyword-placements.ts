@@ -4,7 +4,6 @@ import {
   contentWordsOf,
   countChars,
   freeChars,
-  containingToken,
   LintIssue,
   listedFormOf,
   MetadataField,
@@ -106,15 +105,6 @@ interface MissingWords {
   forms?: Record<string, string>;
 }
 
-const listedForm = (
-  purpose: PlacementPurpose,
-  word: string,
-  present: ReadonlySet<string>,
-): string | null =>
-  purpose === 'cover'
-    ? listedFormOf(word, present)
-    : (containingToken(word, present) ?? null);
-
 function missingWords(
   { audit, built, keyword, purpose }: PlacementInputs,
   field: MetadataField,
@@ -128,12 +118,12 @@ function missingWords(
       tokenize(fieldValue(built.fields, source)),
     ),
   );
-  const candidates =
-    purpose === 'cover' ? contentWordsOf(keyword.text) : tokenize(keyword.text);
-  const absent = candidates.filter((word) => !present.has(word));
+  const absent = contentWordsOf(keyword.text).filter(
+    (word) => !present.has(word),
+  );
   const forms = new Map(
     absent.flatMap((word) => {
-      const form = listedForm(purpose, word, present);
+      const form = listedFormOf(word, present);
       return form === null ? [] : [[word, form] as const];
     }),
   );

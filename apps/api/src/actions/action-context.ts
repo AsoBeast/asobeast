@@ -56,6 +56,7 @@ import {
 } from './action-keyword-field-saves';
 import { KEYWORD_FIELD_RELEASE_DAYS } from './rules/indexed-changes';
 import { AnchorsByFingerprint, loadAnchors } from './action-anchors';
+import { loadReviewCaptureStarts } from './action-review-capture';
 import { loadRevisionChanges } from './action-search-changes';
 import { loadMarketRatings } from './action-market-ratings';
 
@@ -153,6 +154,7 @@ export interface ActionContextApp {
   competitorChanges: ActionCompetitorChange[];
   competitorRankingDays: Map<string, ActionRankingDay[]>;
   reviews: ActionReview[];
+  reviewsCapturedSince: Date | null;
   latestVersion: string | null;
   previousVersion: string | null;
   latestStoreUpdatedAt: Date | null;
@@ -367,6 +369,7 @@ export class ActionContextLoader {
       searchRevisionChanges,
       keywordFieldSaves,
       anchors,
+      reviewCaptureStarts,
     ] = await Promise.all([
       this.prisma.keywordRanking.findMany({
         where: { appId: { in: appIds }, date: { gte: from } },
@@ -430,6 +433,7 @@ export class ActionContextLoader {
         daysAgo(now, CONTEXT_WINDOW_DAYS + KEYWORD_FIELD_RELEASE_DAYS),
       ),
       loadAnchors(this.prisma, appIds),
+      loadReviewCaptureStarts(this.prisma, appIds),
     ]);
 
     const rankingsByApp = groupBy(rankings, (row) => row.appId);
@@ -492,6 +496,7 @@ export class ActionContextLoader {
             rankings: rankingsByApp.get(app.id) ?? [],
             changes: changesByApp.get(app.id) ?? [],
             reviews: reviewsByApp.get(app.id) ?? [],
+            reviewsCapturedSince: reviewCaptureStarts.get(app.id) ?? null,
             audit: auditByApp.get(app.id) ?? null,
             versions: versionsByApp.get(app.id) ?? [],
             marketRatings: marketsByApp.get(app.id) ?? [],
@@ -573,6 +578,7 @@ export class ActionContextLoader {
       rankings: RankingRow[];
       changes: ChangeEventRow[];
       reviews: ActionReview[];
+      reviewsCapturedSince: Date | null;
       audit: {
         date: Date;
         overall: number | null;
@@ -706,6 +712,7 @@ export class ActionContextLoader {
         rows.competitors,
       ),
       reviews: rows.reviews,
+      reviewsCapturedSince: rows.reviewsCapturedSince,
       latestVersion: distinctVersions[0] ?? null,
       previousVersion: distinctVersions[1] ?? null,
       latestStoreUpdatedAt:

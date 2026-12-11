@@ -2,14 +2,16 @@ import {
   RankInvestigateDropEvidence,
   TrackedKeywordItem,
 } from '@asobeast/shared';
-import type {
-  ActionChangeEvent,
-  ActionContext,
-  ActionContextApp,
+import {
+  type ActionChangeEvent,
+  type ActionContext,
+  type ActionContextApp,
+  CONTEXT_WINDOW_DAYS,
 } from '../action-context';
 import {
   detectRankInvestigateDrop,
   rankInvestigateDropDetector,
+  REGRESSION_MEAN_DAYS,
   REGRESSION_MIN_DROPPED_KEYWORDS,
   REGRESSION_MIN_OBSERVED_DAYS,
   REGRESSION_ONSET_MAX_DAYS,
@@ -69,6 +71,7 @@ interface History {
   beforeDays?: number;
   afterDays?: number;
   country?: string;
+  changeOffset?: number;
 }
 
 const history = ({
@@ -77,6 +80,7 @@ const history = ({
   beforeDays = REGRESSION_MIN_OBSERVED_DAYS,
   afterDays = REGRESSION_MIN_OBSERVED_DAYS,
   country = 'us',
+  changeOffset = CHANGE_OFFSET,
 }: History = {}) =>
   rankedSeries(
     country,
@@ -89,7 +93,7 @@ const history = ({
         ],
       ]),
     ),
-    day(CHANGE_OFFSET + beforeDays),
+    day(changeOffset + beforeDays),
     (keywordId) => ({ ...KEYWORD_BY_ID.get(keywordId), country }),
   );
 
@@ -340,6 +344,35 @@ describe('rank.investigate_drop', () => {
         ),
       ).toEqual([]);
     }
+  });
+
+  it.each([14, 20, 26])(
+    'keeps blaming a change %i days old while its drop lasts',
+    (changeOffset) => {
+      const [detection] = detectRankInvestigateDrop(
+        context([
+          app({
+            ...history({ changeOffset, afterDays: changeOffset + 1 }),
+            changeEvents: [change(changeOffset)],
+          }),
+        ]),
+        NOW,
+      );
+
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).toMatchObject({
+        changedAt: day(changeOffset),
+        windowDays: REGRESSION_WINDOW_DAYS,
+      });
+    },
+  );
+
+  it('reads change days as far back as the context leaves room to compare before them', () => {
+    expect(
+      REGRESSION_WINDOW_DAYS +
+        REGRESSION_MIN_OBSERVED_DAYS +
+        REGRESSION_MEAN_DAYS,
+    ).toBe(CONTEXT_WINDOW_DAYS);
   });
 
   it('ignores a change older than the window', () => {

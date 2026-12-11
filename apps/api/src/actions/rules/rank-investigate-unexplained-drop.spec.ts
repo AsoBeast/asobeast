@@ -1,4 +1,7 @@
-import type { TrackedKeywordItem } from '@asobeast/shared';
+import type {
+  RankInvestigateUnexplainedDropEvidence,
+  TrackedKeywordItem,
+} from '@asobeast/shared';
 import type { ActionChangeEvent, ActionContextApp } from '../action-context';
 import { scoreImpact } from '../action-impact';
 import { actionFingerprint } from '../action-fingerprint';
@@ -290,6 +293,44 @@ describe('rank.investigate_unexplained_drop', () => {
       expect(detection.withheld).toBeUndefined();
     });
 
+    it.each([14, 16])(
+      'holds a drop that followed your change within a week once the change is %i days old',
+      (changedDaysAgo) => {
+        const [detection] = detect([
+          app(
+            [
+              {
+                country: 'us',
+                recent: 30,
+                fallsAt: changedDaysAgo - 6,
+                days: 35,
+              },
+            ],
+            {
+              changeEvents: [titleChange(changedDaysAgo)],
+            },
+          ),
+        ]);
+
+        expect(detection.withheld).toBe(true);
+      },
+    );
+
+    it('reports a fresh fall that began long after a change your earlier drop is blamed on', () => {
+      const twice = {
+        ...lasting((offset) => (offset > 14 ? 2 : offset > 4 ? 6 : 30)),
+        changeEvents: [titleChange(20)],
+      };
+
+      expect(
+        detectRankInvestigateDrop(actionContext([twice]), NOW).map(
+          (detection) => detection.withheld,
+        ),
+      ).toEqual([undefined]);
+      const [detection] = detect([twice]);
+      expect(detection.withheld).toBeUndefined();
+    });
+
     it("keeps today's rule when the fall has no clear first day", () => {
       const [detection] = detect([
         app(
@@ -437,16 +478,104 @@ describe('rank.investigate_unexplained_drop', () => {
       );
       const storedOnSix = { ...STORED, since: day(20), trackedKeywords: 6 };
 
-      it('judges by the sliding window once a keyword is paused', () => {
-        expect(detect([anchored(paused, day(20), storedOnSix)])).toEqual(
-          detect([paused]),
+      const falling = (positionAt: PositionAt, days = 35) =>
+        withKeywords(lasting(positionAt, days, SIX), (keywords) =>
+          keywords.map((keyword) =>
+            leader(keyword) ? { ...keyword, active: false } : keyword,
+          ),
+        );
+      const held = (detections: ReturnType<typeof detect>) =>
+        detections.map((detection) => detection.withheld);
+
+      it('measures a lasting drop again on the keywords that stayed', () => {
+        const app = falling(fellAt(20));
+        expect(detect([app])).toEqual([]);
+
+        const [detection] = detect([anchored(app, day(20), storedOnSix)]);
+
+        expect(detection.withheld).toBeUndefined();
+        expect(detection.evidence).toMatchObject({
+          since: day(20),
+          trackedKeywords: 5,
+        });
+        const { visibilityBefore, visibilityAfter } =
+          detection.evidence as RankInvestigateUnexplainedDropEvidence;
+        expect(visibilityBefore - visibilityAfter).toBeGreaterThanOrEqual(
+          UNEXPLAINED_MIN_VISIBILITY_DROP,
         );
       });
 
-      it('judges by the sliding window once a keyword is untracked', () => {
-        expect(detect([anchored(removed, day(20), storedOnSix)])).toEqual(
-          detect([removed]),
+      it('lets the drop go once the keywords that stayed are back', () => {
+        const recovered = falling((offset) =>
+          offset > 20 || offset <= 2 ? 2 : 30,
         );
+
+        expect(detect([anchored(recovered, day(20), storedOnSix)])).toEqual([]);
+      });
+
+      it('holds a drop the keywords that stayed never showed', () => {
+        expect(held(detect([anchored(paused, day(20), storedOnSix)]))).toEqual([
+          true,
+        ]);
+        expect(held(detect([anchored(removed, day(20), storedOnSix)]))).toEqual(
+          [true],
+        );
+      });
+
+      it("holds the drop once the anchor's baseline days left the stored checks", () => {
+        expect(
+          held(
+            detect([
+              anchored(falling(fellAt(22), 30), day(22), {
+                ...storedOnSix,
+                since: day(22),
+              }),
+            ]),
+          ),
+        ).toEqual([true]);
+      });
+
+      it('measures again only while the anchor leaves enough baseline days', () => {
+        const sinceFor = (baselinePoints: number) =>
+          35 - UNEXPLAINED_BASELINE_FROM_DAYS - baselinePoints;
+        const anchoredAt = (offset: number) =>
+          held(
+            detect([
+              anchored(falling(fellAt(offset)), day(offset), {
+                ...storedOnSix,
+                since: day(offset),
+              }),
+            ]),
+          );
+
+        expect(
+          anchoredAt(sinceFor(UNEXPLAINED_MIN_BASELINE_POINTS - 1)),
+        ).toEqual([true]);
+        expect(anchoredAt(sinceFor(UNEXPLAINED_MIN_BASELINE_POINTS))).toEqual([
+          undefined,
+        ]);
+      });
+
+      it('holds a recovery the keywords that fell were not checked through', () => {
+        const unchecked = new Set(['kw_us_2', 'kw_us_3']);
+        const app = falling((offset, keywordId) => {
+          if (!unchecked.has(keywordId)) return 2;
+          if (offset <= 2) return undefined;
+          return offset > 20 ? 2 : 30;
+        });
+
+        expect(held(detect([anchored(app, day(20), storedOnSix)]))).toEqual([
+          true,
+        ]);
+      });
+
+      it('holds a market that fell under the keyword minimum while its drop is anchored', () => {
+        const few = withKeywords(steady, (keywords) => keywords.slice(2));
+
+        expect(detect([few])).toEqual([]);
+        expect(held(detect([anchored(few, day(20), storedOnSix)]))).toEqual([
+          true,
+        ]);
       });
 
       it('keeps the stored level while every keyword stays', () => {
@@ -591,17 +720,23 @@ describe('rank.investigate_unexplained_drop', () => {
     expect(detection.evidence).toMatchObject({ lastOwnChangeAt: day(20) });
   });
 
-  it('treats a change on the cutoff day as outside the window', () => {
-    const [onCutoff] = detect([
-      app([{ country: 'us', fallsAt: 7 }], {
-        changeEvents: [titleChange(UNEXPLAINED_WINDOW_DAYS)],
-      }),
-    ]);
-    const [inside] = detect([
-      app([{ country: 'us', fallsAt: 7 }], {
-        changeEvents: [titleChange(UNEXPLAINED_WINDOW_DAYS - 1)],
-      }),
-    ]);
+  it('treats a change on the cutoff day as outside the window when the fall has no clear first day', () => {
+    const unclear = (changedDaysAgo: number) =>
+      detect([
+        app(
+          [
+            {
+              country: 'us',
+              base: 10,
+              recent: 10,
+              recentOf: { kw_us_1: 20, kw_us_2: 20, kw_us_3: 20 },
+            },
+          ],
+          { changeEvents: [titleChange(changedDaysAgo)] },
+        ),
+      ]);
+    const [onCutoff] = unclear(UNEXPLAINED_WINDOW_DAYS);
+    const [inside] = unclear(UNEXPLAINED_WINDOW_DAYS - 1);
 
     expect(onCutoff.withheld).toBeUndefined();
     expect(inside.withheld).toBe(true);

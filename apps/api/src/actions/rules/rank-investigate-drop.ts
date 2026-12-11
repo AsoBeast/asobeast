@@ -23,7 +23,7 @@ import { listedDays } from './listed-days';
 import { indexedChangesOf, REGRESSION_INDEXED_FIELDS } from './indexed-changes';
 import { windowStart } from './window';
 
-export const REGRESSION_WINDOW_DAYS = 14;
+export const REGRESSION_WINDOW_DAYS = 27;
 export { REGRESSION_INDEXED_FIELDS };
 export const REGRESSION_MIN_VISIBILITY_DROP = 5;
 export const REGRESSION_MIN_DROPPED_KEYWORDS = 3;
@@ -55,7 +55,7 @@ function indexedChangeDays(
     .sort((left, right) => right.date.localeCompare(left.date));
 }
 
-interface Market {
+export interface ChangeMarket {
   app: ActionContextApp;
   country: string;
   rankDropThreshold: number;
@@ -64,7 +64,7 @@ interface Market {
 }
 
 function droppedKeywords(
-  { app, country, rankDropThreshold, searchChanges, now }: Market,
+  { app, country, rankDropThreshold, searchChanges, now }: ChangeMarket,
   changedAt: string,
 ): ActionDroppedKeyword[] {
   const dropped: ActionDroppedKeyword[] = [];
@@ -114,7 +114,7 @@ function deltaOf(comparison: VisibilityComparison | null): number | null {
 }
 
 function dropEvidence(
-  { app, country }: Market,
+  { app, country }: ChangeMarket,
   change: ChangeDay,
   comparison: VisibilityComparison | null,
   dropped: ActionDroppedKeyword[],
@@ -170,7 +170,7 @@ interface Comparison {
 }
 
 function onsetOf(
-  { app, country, rankDropThreshold }: Market,
+  { app, country, rankDropThreshold }: ChangeMarket,
   { beforeDates, laterDates, visibilityFell, dropped }: Comparison,
 ): string | null {
   const shared = {
@@ -217,7 +217,7 @@ function fieldsBefore(
 }
 
 function detectForChange(
-  market: Market,
+  market: ChangeMarket,
   points: readonly ActionVisibilityPoint[],
   change: ChangeDay,
   changeDays: readonly ChangeDay[],
@@ -278,7 +278,7 @@ function detectForChange(
 }
 
 function attributed(
-  market: Market,
+  market: ChangeMarket,
   subject: ChangeSubject,
   comparison: Comparison,
 ): DetectedAction | null {
@@ -298,7 +298,7 @@ function attributed(
   );
 }
 
-function detectInCountry(market: Market): DetectedAction[] {
+function detectInCountry(market: ChangeMarket): DetectedAction[] {
   const { app, country, now } = market;
   const changeDays = indexedChangeDays(
     indexedChangesOf(app, country),
@@ -317,6 +317,15 @@ function detectInCountry(market: Market): DetectedAction[] {
     blamed = true;
     return [detection];
   });
+}
+
+export function blamedChangeDay(market: ChangeMarket): string | null {
+  const blamed = detectInCountry(market).find(
+    (detection) => detection.withheld !== true,
+  );
+  return blamed === undefined
+    ? null
+    : (blamed.evidence as RankInvestigateDropEvidence).changedAt;
 }
 
 export function detectRankInvestigateDrop(

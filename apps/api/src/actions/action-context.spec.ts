@@ -117,6 +117,10 @@ interface PrismaStubData {
     app?: { name: string | null };
   }>;
   reviews?: Array<Record<string, unknown>>;
+  reviewCaptureStarts?: Array<{
+    appId: string;
+    _min: { createdAt: Date | null };
+  }>;
   auditScores?: Array<typeof AUDIT_ROW>;
   snapshots?: Array<{
     appId: string;
@@ -224,7 +228,10 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
   changeEvent: {
     findMany: jest.fn(() => Promise.resolve(data.changeEvents ?? [])),
   },
-  review: { findMany: jest.fn(() => Promise.resolve(data.reviews ?? [])) },
+  review: {
+    findMany: jest.fn(() => Promise.resolve(data.reviews ?? [])),
+    groupBy: jest.fn(() => Promise.resolve(data.reviewCaptureStarts ?? [])),
+  },
   auditScore: {
     findMany: jest.fn(() => Promise.resolve(data.auditScores ?? [])),
   },
@@ -546,6 +553,31 @@ describe('ActionContextLoader', () => {
       repliedAt,
       replyCheckedAt,
     });
+  });
+
+  it('reads since when the reviews of each app are captured', async () => {
+    const capturedAt = new Date('2026-06-01T08:00:00.000Z');
+    const prisma = buildPrisma({
+      reviewCaptureStarts: [
+        { appId: 'app_1', _min: { createdAt: capturedAt } },
+      ],
+    });
+
+    const context = await loaderFor(prisma).load(budget, NOW);
+
+    expect(prisma.review.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        by: ['appId'],
+        _min: { createdAt: true },
+      }),
+    );
+    expect(context.apps[0].reviewsCapturedSince).toEqual(capturedAt);
+  });
+
+  it('reads no capture start for an app without stored reviews', async () => {
+    const context = await loaderFor(buildPrisma({})).load(budget, NOW);
+
+    expect(context.apps[0].reviewsCapturedSince).toBeNull();
   });
 
   it('reads your newest store update and each competitor newest one', async () => {

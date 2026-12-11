@@ -231,6 +231,64 @@ describe('reviews.investigate_rating_decline', () => {
     });
   });
 
+  it('opens nothing when the spread of thin samples explains the drop', () => {
+    expect(
+      detect([
+        app([5, 1, 1, 1, 1, 4, 1, 1], [5, 1, 1, 5, 1, 1, 5, 1, 1, 5, 1, 3]),
+      ]),
+    ).toEqual([]);
+  });
+
+  describe('a recent window read more densely than the baseline', () => {
+    const flood = (capturedDaysAgo: number) =>
+      contextApp({
+        reviews: [
+          ...Array.from({ length: 450 }, (_, index) =>
+            review(index % 2 === 0 ? 2 : 3, 13 * (index / 450)),
+          ),
+          ...spread([3, 4, 3, 4, 3, 4, 3, 4], 34, 15),
+        ],
+        reviewsCapturedSince: new Date(
+          NOW.getTime() - capturedDaysAgo * DAY_MS,
+        ),
+      });
+
+    it('holds the decline while reviews were captured for less than both windows', () => {
+      const [detection] = detect([flood(34)]);
+
+      expect(detection).toMatchObject({
+        withheld: true,
+        evidence: { recentReviews: 450, baselineReviews: 8 },
+      });
+    });
+
+    it('opens the decline once reviews were captured through both windows', () => {
+      const [detection] = detect([flood(35)]);
+
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).toMatchObject({
+        recentReviews: 450,
+        baselineReviews: 8,
+      });
+    });
+
+    it('opens the decline while the recent window is at most eight times as dense', () => {
+      const [detection] = detect([
+        contextApp({
+          reviews: [
+            ...Array.from({ length: 40 }, (_, index) =>
+              review(index % 2 === 0 ? 2 : 3, 13 * (index / 40)),
+            ),
+            ...spread([3, 4, 3, 4, 3, 4, 3, 4], 34, 15),
+          ],
+          reviewsCapturedSince: new Date(NOW.getTime() - 34 * DAY_MS),
+        }),
+      ]);
+
+      expect(detection.withheld).toBeUndefined();
+    });
+  });
+
   it('withholds the decline while a review theme explains it', () => {
     const crash = { text: 'crashes on launch every time' };
     const themed = app(RECENT, BASELINE, {
@@ -239,7 +297,7 @@ describe('reviews.investigate_rating_decline', () => {
         review(1, 1, crash),
         review(1, 1.1, crash),
         review(2, 1.2, crash),
-        ...reviews([5, 4, 4, 4, 4], 2),
+        ...reviews([4, 3, 3, 3, 3], 2),
         review(1, 29, { version: '4.1.0', text: 'too many adverts' }),
         ...spread([5, 5, 5, 5, 5], 28, 15).map((item) => ({
           ...item,
@@ -252,6 +310,23 @@ describe('reviews.investigate_rating_decline', () => {
     expect(detectReviewsInvestigateTheme(context, NOW)).not.toEqual([]);
     const [detection] = detectReviewsInvestigateRatingDecline(context, NOW);
     expect(detection.withheld).toBe(true);
+  });
+
+  it('keeps the decline live while a stored theme is only held', () => {
+    const context = actionContext([
+      app(RECENT, BASELINE, {
+        previousVersion: '4.1.0',
+        storedThemes: new Set(['crashes~4.2.0']),
+      }),
+    ]);
+
+    expect(
+      detectReviewsInvestigateTheme(context, NOW).map(
+        (theme) => theme.withheld,
+      ),
+    ).toEqual([true]);
+    const [detection] = detectReviewsInvestigateRatingDecline(context, NOW);
+    expect(detection.withheld).toBeUndefined();
   });
 
   describe('release and markets', () => {
@@ -323,25 +398,28 @@ describe('reviews.investigate_rating_decline', () => {
       expect(detection.evidence).not.toHaveProperty('release');
     });
 
-    it('falls back to an older release when the newest cannot be judged', () => {
+    it('names no older release when the newest cannot be judged', () => {
       const [detection] = detect([
         contextApp({
           reviews: [
-            ...lowAfter('1.5', [12, 11, 10]),
-            ...lowAfter('2.0', [5, 4, 3, 2]),
+            ...[12, 11, 10].map((daysAgo) =>
+              review(5, daysAgo, { version: '2.0' }),
+            ),
+            ...[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5].map((daysAgo, index) =>
+              review(index % 2 === 0 ? 1 : 2, daysAgo, { version: '3.0' }),
+            ),
             ...spread(BASELINE, 34, 15),
           ],
-          latestVersion: '2.0',
+          latestVersion: '3.0',
           releases: [
-            { version: '2.0', releasedAt: daysBefore(6) },
-            { version: '1.5', releasedAt: daysBefore(13) },
+            { version: '3.0', releasedAt: daysBefore(6) },
+            { version: '2.0', releasedAt: daysBefore(13) },
           ],
         }),
       ]);
 
-      expect(detection.evidence).toMatchObject({
-        release: { version: '1.5' },
-      });
+      expect(detection.withheld).toBeUndefined();
+      expect(detection.evidence).not.toHaveProperty('release');
     });
 
     it('names no release without one', () => {
