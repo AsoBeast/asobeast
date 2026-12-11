@@ -182,6 +182,34 @@ describe('compareRankings', () => {
     expect(ids(result.newlyRanked)).toEqual(['fresh']);
   });
 
+  it('labels a keyword tracked and first checked the day after from as new', () => {
+    const rows = [
+      pairRow('old', 4, 4),
+      row('fresh', [check(TO, 7), check(shift(FROM, 1), 7)]),
+    ];
+
+    const result = compare(rows, {
+      trackedSince: new Map([
+        ['old', LONG_AGO],
+        ['fresh', shift(FROM, 1.25)],
+      ]),
+    });
+
+    expect(result.newKeywords).toBe(1);
+    expect(result.from).toMatchObject({ keywords: 1, unchecked: 0 });
+    expect(result.to.keywords).toBe(2);
+    expect(result.enteredTopTen).toEqual([
+      expect.objectContaining({
+        keywordId: 'fresh',
+        from: null,
+        fromDepth: null,
+        to: 7,
+        isNew: true,
+      }),
+    ]);
+    expect(ids(result.newlyRanked)).toEqual(['fresh']);
+  });
+
   it('leaves a new keyword out of the from side visibility', () => {
     const metrics: Metric[] = [{ traffic: 30, difficulty: 10, date: FROM }];
     const rows = [
@@ -241,6 +269,20 @@ describe('compareRankings', () => {
     expect(result.leftTopTen).toEqual([]);
     expect(result.newlyRanked).toEqual([]);
     expect(result.noLongerRanked).toEqual([]);
+  });
+
+  it("leaves a keyword without a check near a day out of that day's visibility", () => {
+    const metrics: Metric[] = [{ traffic: 30, difficulty: 10, date: FROM }];
+    const rows = [
+      pairRow('checked', 1, 1, { metrics }),
+      row('gap-from', [check(TO, 1), check(shift(FROM, -5), 1)], { metrics }),
+      row('gap-to', [check(shift(TO, -5), 1), check(FROM, 1)], { metrics }),
+    ];
+
+    const result = compare(rows);
+
+    expect(result.from).toMatchObject({ unchecked: 1, visibility: 100 });
+    expect(result.to).toMatchObject({ unchecked: 1, visibility: 100 });
   });
 
   it('reads one day for both sides when they resolve to the same day', () => {
