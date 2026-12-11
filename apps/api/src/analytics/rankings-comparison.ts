@@ -6,13 +6,14 @@ import {
   VisibilityKeyword,
 } from '@asobeast/shared';
 import type { TrackedRow } from './analytics.support';
+import { baselineCheck, currentCheck, keywordOn } from './baseline';
 import {
-  baselineCheck,
-  currentCheck,
-  keywordsAtBaseline,
-  keywordsNow,
-} from './baseline';
-import { CheckedPosition, CheckPair, checkPairs } from './check-pairs';
+  CheckedPosition,
+  checkedPosition,
+  CheckPair,
+  checkPairs,
+  RankingPick,
+} from './check-pairs';
 import { addDays, isSameDay, Ranking, toDateKey } from './days';
 import { rankDistributionOf } from './rank-distribution';
 
@@ -37,18 +38,20 @@ interface ComparedPair extends CheckPair {
 }
 
 type CheckRead = (rankings: Ranking[], day: Date) => Ranking | null;
-type KeywordsRead = (rows: TrackedRow[], day: Date) => VisibilityKeyword[];
 
 interface SideRead {
   check: CheckRead;
-  keywords: KeywordsRead;
+  weighOn: (check: CheckedPosition, day: Date) => Date;
 }
 
 const BASELINE_READ: SideRead = {
   check: baselineCheck,
-  keywords: keywordsAtBaseline,
+  weighOn: (check) => check.date,
 };
-const CURRENT_READ: SideRead = { check: currentCheck, keywords: keywordsNow };
+const CURRENT_READ: SideRead = {
+  check: currentCheck,
+  weighOn: (_, day) => day,
+};
 
 const startOfDay = (key: string): Date => new Date(`${key}T00:00:00.000Z`);
 
@@ -148,8 +151,27 @@ const isListed = (
   to: CheckedPosition;
 } => pair.to !== null && (pair.from !== null || pair.isNew);
 
-const checkedRows = (pairs: ComparedPair[], side: 'from' | 'to') =>
-  pairs.flatMap((pair) => (pair[side] === null ? [] : [pair.row]));
+const checkedKeywords = (
+  pairs: ComparedPair[],
+  side: 'from' | 'to',
+  read: SideRead,
+  day: Date | null,
+): VisibilityKeyword[] =>
+  pairs.flatMap((pair) => {
+    const check = pair[side];
+    return check && day
+      ? [keywordOn(pair.row, check, read.weighOn(check, day))]
+      : [];
+  });
+
+const checkBefore = (
+  pick: RankingPick,
+  rankings: Ranking[],
+  newAfter: Date,
+): CheckedPosition | null => {
+  const check = pick(rankings.filter((ranking) => ranking.date < newAfter));
+  return check ? checkedPosition(check) : null;
+};
 
 const withFromChecks = (
   toRows: TrackedRow[],
@@ -173,16 +195,19 @@ export function compareRankings(input: ComparisonInput): RankingsPositions {
   const fromRead = fromReadOf(fromDay, toDay);
   const rows = withFromChecks(input.toRows, input.fromRows);
   const newAfter = addDays(fromDay ?? startOfDay(requested.from), 1);
+  const pickFrom = pickOn(fromRead, fromDay);
 
   const pairs: ComparedPair[] = checkPairs(
     rows,
-    pickOn(fromRead, fromDay),
+    pickFrom,
     pickOn(CURRENT_READ, toDay),
   ).map((pair) => {
     const since = trackedSince.get(pair.row.keywordId);
-    const checkedByFrom = pair.from !== null && pair.from.date < newAfter;
-    const isNew = !checkedByFrom && since !== undefined && since >= newAfter;
-    return isNew ? { ...pair, from: null, isNew } : { ...pair, isNew };
+    if (since === undefined || since < newAfter) {
+      return { ...pair, isNew: false };
+    }
+    const from = checkBefore(pickFrom, pair.row.keyword.rankings, newAfter);
+    return { ...pair, from, isNew: from === null };
   });
   const fromSide = pairs.filter((pair) => !pair.isNew);
 
@@ -191,13 +216,13 @@ export function compareRankings(input: ComparisonInput): RankingsPositions {
       requested.from,
       fromDay,
       fromSide.map((pair) => pair.from),
-      fromDay ? fromRead.keywords(checkedRows(fromSide, 'from'), fromDay) : [],
+      checkedKeywords(fromSide, 'from', fromRead, fromDay),
     ),
     to: sideFigures(
       requested.to,
       toDay,
       pairs.map((pair) => pair.to),
-      toDay ? keywordsNow(checkedRows(pairs, 'to'), toDay) : [],
+      checkedKeywords(pairs, 'to', CURRENT_READ, toDay),
     ),
     newKeywords: pairs.length - fromSide.length,
     ...listsOf(pairs.filter(isListed).map(comparedKeyword)),

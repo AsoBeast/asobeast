@@ -251,6 +251,28 @@ describe('compareRankings', () => {
     expect(result.enteredTopTen[0].from).toBe(40);
   });
 
+  it('compares a keyword tracked again the day after from with its check of the day before', () => {
+    const result = compare(
+      [
+        row(
+          'again',
+          [check(TO, 6), check(shift(FROM, 1), 50), check(shift(FROM, -1), 1)],
+          { metrics: [{ traffic: 30, difficulty: 10, date: LONG_AGO }] },
+        ),
+      ],
+      { trackedSince: new Map([['again', shift(FROM, 1.25)]]) },
+    );
+
+    expect(result.newKeywords).toBe(0);
+    expect(result.from).toMatchObject({
+      keywords: 1,
+      unchecked: 0,
+      averagePosition: 1,
+      visibility: 100,
+    });
+    expect(result.enteredTopTen).toEqual([]);
+  });
+
   it('counts a keyword without a check near a day as unchecked and lists it nowhere', () => {
     const rows = [
       row('gap-from', [check(TO, 3), check(shift(FROM, -5), 40)]),
