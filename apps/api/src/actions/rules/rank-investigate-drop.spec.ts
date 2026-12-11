@@ -599,6 +599,43 @@ describe('rank.investigate_drop', () => {
       ]);
     });
 
+    it('blames the change before a fall in a market with a paused keyword', () => {
+      const pausedAfter = 7;
+      const detections = detectRankInvestigateDrop(
+        context([
+          app({
+            ...rankedSeries(
+              'us',
+              {
+                ...Object.fromEntries(
+                  KEYWORDS.map(({ keywordId }, index) => [
+                    keywordId,
+                    Array.from({ length: 18 }, (_, at) =>
+                      index < 2 && 17 - at <= 4 ? 40 : 2,
+                    ),
+                  ]),
+                ),
+                kw_paused: Array.from({ length: 18 }, (_, at) =>
+                  17 - at >= pausedAfter ? 2 : undefined,
+                ),
+              },
+              day(17),
+              (keywordId) =>
+                KEYWORD_BY_ID.get(keywordId) ??
+                keyword(keywordId, { active: false }),
+            ),
+            changeEvents: [change(8, 'subtitle')],
+          }),
+        ]),
+        NOW,
+      );
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0]).toMatchObject({ discriminator: day(8) });
+      expect(detections[0].withheld).toBeUndefined();
+      expect(evidenceOf(detections).fields).toEqual(['subtitle']);
+    });
+
     it('names every field changed in the week before the drop', () => {
       const detections = detectRankInvestigateDrop(
         context([

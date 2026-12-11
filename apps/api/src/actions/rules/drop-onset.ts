@@ -51,18 +51,16 @@ export function dropOnset({
   minDrop,
   recoveryTolerance,
 }: OnsetInput): string | null {
-  const measured = keywords.filter((keyword) =>
+  const active = keywords.filter((keyword) => keyword.active);
+  const measured = active.filter((keyword) =>
     (rankingDays.get(keyword.keywordId) ?? []).some((day) =>
       beforeDates.includes(day.date),
     ),
   ).length;
   return lastRunStart(laterDates, (date) => {
-    const comparison = comparableVisibility(
-      keywords,
-      rankingDays,
-      beforeDates,
-      [date],
-    );
+    const comparison = comparableVisibility(active, rankingDays, beforeDates, [
+      date,
+    ]);
     if (comparison === null || comparison.keywords < measured) return null;
     if (comparison.after >= comparison.before - recoveryTolerance) {
       return 'recovered';
