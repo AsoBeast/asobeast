@@ -1,7 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DailyRunDay } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
-import { missedDays, newestMissed, NoDailyRunNote } from "./daily-runs";
+import {
+  missedDays,
+  newestMissed,
+  NoDailyRunNote,
+  partialDays,
+} from "./daily-runs";
 
 const dayOf = (date: string, state: DailyRunDay["state"]): DailyRunDay => ({
   date,
@@ -25,6 +30,31 @@ describe("missedDays", () => {
     };
 
     expect(missedDays(runs)).toEqual(new Set(["2026-12-02", "2026-12-03"]));
+  });
+});
+
+describe("partialDays", () => {
+  const ran = (date: string, completedAt: string | null): DailyRunDay => ({
+    ...dayOf(date, "ran"),
+    startedAt: `${date}T22:00:00.000Z`,
+    completedAt,
+  });
+
+  it("is empty while nothing was read", () => {
+    expect(partialDays(undefined)).toEqual(new Set());
+  });
+
+  it("keeps the days whose run finished after midnight UTC", () => {
+    const runs = {
+      days: [
+        ran("2026-12-01", "2026-12-01T23:40:00.000Z"),
+        ran("2026-12-02", "2026-12-03T01:10:00.000Z"),
+        ran("2026-12-03", null),
+        dayOf("2026-12-04", "missed"),
+      ],
+    };
+
+    expect(partialDays(runs)).toEqual(new Set(["2026-12-02"]));
   });
 });
 
@@ -63,5 +93,19 @@ describe("NoDailyRunNote", () => {
         <NoDailyRunNote day="2026-12-02" missed={undefined} />,
       ),
     ).toBe("");
+  });
+
+  it("says a partial day's run finished after midnight UTC", () => {
+    const markup = renderToStaticMarkup(
+      <NoDailyRunNote
+        day="2026-12-02"
+        missed={new Set()}
+        partial={new Set(["2026-12-02"])}
+      />,
+    );
+
+    expect(markup).toContain(
+      "<span>The daily run finished after midnight UTC, so some keywords were checked the next day</span>",
+    );
   });
 });
