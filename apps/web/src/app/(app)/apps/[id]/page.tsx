@@ -243,15 +243,14 @@ export default async function AppOverviewPage({
         </div>
 
         {app.isCompetitor ? null : (
-          <Suspense fallback={null}>
-            <CompetitorMovesCard id={id} />
-          </Suspense>
-        )}
-
-        {app.isCompetitor ? null : (
-          <Suspense fallback={<FunnelCardSkeleton store={app.store} />}>
-            <FunnelCard id={id} store={app.store} />
-          </Suspense>
+          <>
+            <Suspense fallback={null}>
+              <CompetitorMovesCard id={id} />
+            </Suspense>
+            <Suspense fallback={<FunnelCardSkeleton store={app.store} />}>
+              <FunnelCard id={id} store={app.store} />
+            </Suspense>
+          </>
         )}
 
         {byMarket ? (

@@ -19,6 +19,11 @@ import {
 import { formatZoneOffset } from "@/lib/format";
 import { AUTOMATIC, zoneFilter, zoneOptions } from "./time-options";
 
+function automaticLabel(browser: string | null, now: Date): string {
+  if (browser === null) return AUTOMATIC;
+  return `${AUTOMATIC} (${browser}, ${formatZoneOffset(browser, now)})`;
+}
+
 export function ZonePicker({
   id,
   labelId,
@@ -42,11 +47,7 @@ export function ZonePicker({
     [open, value, browser, now],
   );
   const valueId = `${id}-value`;
-  const shown =
-    value ??
-    (browser === null
-      ? AUTOMATIC
-      : `${AUTOMATIC} (${browser}, ${formatZoneOffset(browser, now)})`);
+  const shown = value ?? automaticLabel(browser, now);
 
   const choose = (next: string | null) => {
     setOpen(false);

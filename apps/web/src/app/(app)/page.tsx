@@ -89,8 +89,8 @@ export default async function Page({
     void queryClient.prefetchQuery(portfolioHistoryOptions(range, scope));
   }
 
-  const now = Date.now();
-  const today = new Date(now).toISOString().slice(0, 10);
+  const rendered = new Date();
+  const today = rendered.toISOString().slice(0, 10);
   const view = appViewParser.parseServerSide(params.view);
 
   return (
@@ -152,7 +152,7 @@ export default async function Page({
               <RecentChangesCard today={today} />
             </div>
             <div className={SPLIT_NARROW}>
-              <AlertsCard now={now} />
+              <AlertsCard now={rendered.getTime()} />
             </div>
           </div>
         </div>
