@@ -84,3 +84,43 @@ test("opening a collapsed section still animates", async ({
     )
     .toBe("collapsible-down");
 });
+
+const discoveryReads = (page: Page) => {
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/competitors/discovery")) {
+      reads.push(request.url());
+    }
+  });
+  return reads;
+};
+
+test("the page hands the discovery list to the browser instead of reading it again", async ({
+  page,
+}) => {
+  const reads = discoveryReads(page);
+  await page.goto(`${PAGE}?days=90`);
+  await page.waitForLoadState("networkidle");
+
+  await expect(
+    page.getByRole("region", { name: DISCOVERY }).getByRole("table"),
+  ).toBeVisible();
+  expect(reads).toEqual([]);
+});
+
+test("a collapsed discovery card reads nothing until it opens", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, collapsed("competitors.discovery"));
+  const reads = discoveryReads(page);
+  await page.goto(PAGE);
+  await page.waitForLoadState("networkidle");
+  expect(reads).toEqual([]);
+
+  await page.getByRole("button", { name: DISCOVERY, exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: DISCOVERY }).getByRole("table"),
+  ).toBeVisible();
+  expect(reads).toHaveLength(1);
+});
