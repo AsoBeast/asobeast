@@ -17,7 +17,14 @@ const WINDOWS = [
   ['ranking history', RankingHistoryQueryDto],
 ] as const;
 
-const UNREADABLE = ['2026-W40', '2026-274', '20261001', '2026-W40-3'];
+const UNREADABLE = [
+  '2026-W40',
+  '2026-274',
+  '20261001',
+  '2026-W40-3',
+  '2026-010',
+  '2026-001',
+];
 
 async function refused(
   dto: (typeof WINDOWS)[number][1],
