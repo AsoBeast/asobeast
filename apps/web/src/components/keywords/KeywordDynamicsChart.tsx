@@ -52,7 +52,10 @@ import {
   withoutKeyword,
   type ChartedSelection,
 } from "./dynamics-selection";
-import { useMissedDays } from "@/components/charts/use-missed-days";
+import {
+  useMissedDays,
+  usePartialDays,
+} from "@/components/charts/use-missed-days";
 import { dynamicsChipId, DynamicsChips } from "./DynamicsChips";
 
 export function KeywordDynamicsChart({
@@ -121,6 +124,7 @@ function KeywordDynamicsBody({
     placeholderData: keepPreviousData,
   });
   const missedDays = useMissedDays(bounds);
+  const partialDays = usePartialDays(bounds);
   const changesRead = useQuery(
     chartChangesOptions(
       id,
@@ -186,6 +190,7 @@ function KeywordDynamicsBody({
         tracked={tracked}
         marks={marks}
         missedDays={missedDays}
+        partialDays={partialDays}
         onWiden={onWiden}
         range={range}
       />
@@ -209,6 +214,7 @@ function DynamicsChartArea({
   tracked,
   marks,
   missedDays,
+  partialDays,
   onWiden,
   range,
 }: {
@@ -218,6 +224,7 @@ function DynamicsChartArea({
   tracked: TrackedKeywordItem[];
   marks: ChartMark[];
   missedDays: ReadonlySet<string>;
+  partialDays: ReadonlySet<string>;
   onWiden: () => void;
   range: RangePreset;
 }) {
@@ -238,7 +245,12 @@ function DynamicsChartArea({
     return <InsufficientHistory data={chartData} />;
   }
   return (
-    <RankingChart data={chartData} marks={marks} missedDays={missedDays} />
+    <RankingChart
+      data={chartData}
+      marks={marks}
+      missedDays={missedDays}
+      partialDays={partialDays}
+    />
   );
 }
 

@@ -22,7 +22,8 @@ export interface Release {
   releasedAt: Date;
 }
 
-export const FALLEN_MARKET_FRESH_DAYS = 2;
+export const FALLEN_MARKET_EDGE_DAYS = 2;
+const EDGE_MS = FALLEN_MARKET_EDGE_DAYS * 86_400_000;
 export const FALLEN_MARKETS_LIMIT = 5;
 
 export interface MarketWindow {
@@ -128,8 +129,8 @@ function fallenMarket(
   const reference = readings[0];
   const latest = readings.at(-1);
   if (!reference || !latest || latest === reference) return null;
-  const freshFrom = now.getTime() - FALLEN_MARKET_FRESH_DAYS * 86_400_000;
-  if (latest.capturedAt.getTime() < freshFrom) return null;
+  if (reference.capturedAt.getTime() > since.getTime() + EDGE_MS) return null;
+  if (latest.capturedAt.getTime() < now.getTime() - EDGE_MS) return null;
   if (wholeTenths(reference.ratingAvg, latest.ratingAvg) < 1) return null;
   return {
     country,

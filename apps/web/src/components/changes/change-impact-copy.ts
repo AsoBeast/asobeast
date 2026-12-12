@@ -36,7 +36,7 @@ export function rankingShiftLine(
     movement.entered > 0 ? `${movement.entered} started ranking` : null,
     movement.exited > 0 ? `${movement.exited} stopped ranking` : null,
   ].filter((part): part is string => part !== null);
-  return parts.length === 0 ? null : parts.join(", ");
+  return parts.length === 0 ? null : formatList(parts);
 }
 
 export function measuredLine(movement: ChangeImpactMovement): string {

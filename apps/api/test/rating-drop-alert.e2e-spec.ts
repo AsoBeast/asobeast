@@ -208,6 +208,8 @@ describe('rating drop alert (e2e)', () => {
         ['de', 1, 4.2],
         ['fr', 7, 4.5],
         ['fr', 1, 4.5],
+        ['gb', 2, 4.6],
+        ['gb', 1, 4.2],
       ].map(([country, days, ratingAvg]) => ({
         appId: rated.id,
         country: country as string,

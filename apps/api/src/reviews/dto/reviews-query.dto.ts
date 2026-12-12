@@ -3,7 +3,6 @@ import { Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
-  IsISO8601,
   IsOptional,
   IsString,
   Matches,
@@ -17,6 +16,7 @@ import {
   type ReviewReplyState,
   type ReviewSort,
 } from '@asobeast/shared';
+import { IsIsoDate } from '../../common/validation/iso-date.decorator';
 
 export class ReviewsQueryDto {
   @IsOptional()
@@ -36,7 +36,7 @@ export class ReviewsQueryDto {
   })
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  @IsISO8601({ strict: true })
+  @IsIsoDate()
   from?: string;
 
   @ApiPropertyOptional({ type: 'integer' })

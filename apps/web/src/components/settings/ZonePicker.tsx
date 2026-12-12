@@ -19,6 +19,11 @@ import {
 import { formatZoneOffset } from "@/lib/format";
 import { AUTOMATIC, zoneFilter, zoneOptions } from "./time-options";
 
+function automaticLabel(browser: string | null, now: Date): string {
+  if (browser === null) return AUTOMATIC;
+  return `${AUTOMATIC} (${browser}, ${formatZoneOffset(browser, now)})`;
+}
+
 export function ZonePicker({
   id,
   labelId,
@@ -31,19 +36,18 @@ export function ZonePicker({
   id: string;
   labelId: string;
   value: string | null;
-  browser: string;
+  browser: string | null;
   now: Date;
   pending: boolean;
   onChange: (next: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
   const options = useMemo(
-    () => (open ? zoneOptions(value, browser, now) : []),
+    () => (open && browser !== null ? zoneOptions(value, browser, now) : []),
     [open, value, browser, now],
   );
   const valueId = `${id}-value`;
-  const shown =
-    value ?? `${AUTOMATIC} (${browser}, ${formatZoneOffset(browser, now)})`;
+  const shown = value ?? automaticLabel(browser, now);
 
   const choose = (next: string | null) => {
     setOpen(false);

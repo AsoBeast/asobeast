@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
 import { hoverDaysAgo } from "./chart-hover.mts";
-import { MISSED_DAYS_AGO } from "./daily-runs.mts";
+import { LATE_RUN_DAYS_AGO, MISSED_DAYS_AGO } from "./daily-runs.mts";
 import {
   APP_1_VISIBILITY,
   DAILY_RUNS_COOKIE,
@@ -53,6 +53,20 @@ test("a visibility day that ran keeps its value", async ({ page, context }) => {
 
   await expect(tooltip).toContainText(/Visibility\s*\d+/);
   await expect(tooltip).not.toContainText("No daily run that day");
+});
+
+test("a visibility day whose run finished after midnight UTC says so", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
+
+  const tooltip = await tooltipOn(page, LATE_RUN_DAYS_AGO);
+
+  await expect(tooltip).toContainText(/Visibility\s*\d+/);
+  await expect(tooltip).toContainText(
+    "The daily run finished after midnight UTC",
+  );
 });
 
 test("the visibility chart without the cookie is unchanged", async ({

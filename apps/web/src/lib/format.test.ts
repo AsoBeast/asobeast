@@ -10,6 +10,7 @@ import {
   formatMomentDate,
   formatMomentDayMonth,
   momentDay,
+  zoneDayStart,
   formatUtcDateTime,
   formatUtcClock,
   formatUtcMomentDate,
@@ -406,6 +407,21 @@ describe("momentDay", () => {
     expect(
       momentDay(Date.parse("2026-07-04T04:00:00.000Z"), "America/Los_Angeles"),
     ).toBe("2026-07-03");
+  });
+});
+
+describe("zoneDayStart", () => {
+  it.each([
+    ["2026-12-12", "UTC", "2026-12-12T00:00:00.000Z"],
+    ["2026-12-12", "Europe/Warsaw", "2026-12-11T23:00:00.000Z"],
+    ["2026-07-12", "Europe/Warsaw", "2026-07-11T22:00:00.000Z"],
+    ["2026-12-12", "America/Los_Angeles", "2026-12-12T08:00:00.000Z"],
+    ["2026-12-12", "Asia/Kathmandu", "2026-12-11T18:15:00.000Z"],
+    ["2026-03-29", "Europe/Warsaw", "2026-03-28T23:00:00.000Z"],
+    ["2026-12-12", "Mars/Olympus", "2026-12-12T00:00:00.000Z"],
+    ["2026-09-06", "America/Santiago", "2026-09-06T04:00:00.000Z"],
+  ])("starts %s in %s at %s", (day, zone, expected) => {
+    expect(zoneDayStart(day, zone)).toBe(expected);
   });
 });
 

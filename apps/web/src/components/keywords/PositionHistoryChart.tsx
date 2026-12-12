@@ -40,7 +40,7 @@ import {
   notFoundKey,
   type RankingChartData,
 } from "@/components/charts/pivot";
-import { NO_DAILY_RUN } from "@/components/charts/daily-runs";
+import { dailyRunNote } from "@/components/charts/daily-runs";
 import { changedFieldsLabel } from "@/lib/change-labels";
 import { formatDayMonth } from "@/lib/format";
 import { changeSincePrevious, movementLine } from "./position-history";
@@ -51,12 +51,14 @@ function HistoryTooltip({
   data,
   changes,
   missedDays,
+  partialDays,
 }: {
   active?: boolean;
   label?: string | number;
   data: RankingChartData;
   changes: Map<string, ChangeField[]>;
   missedDays: ReadonlySet<string>;
+  partialDays: ReadonlySet<string>;
 }) {
   if (!active || label === undefined) return null;
   const day = String(label);
@@ -93,7 +95,7 @@ function HistoryTooltip({
           lines={[
             movement ? movementLine(movement.places, movement.day) : null,
             changed ? `${changedFieldsLabel(changed)} changed` : null,
-            missedDays.has(day) ? NO_DAILY_RUN : null,
+            dailyRunNote(day, missedDays, partialDays),
           ]}
         />
       }
@@ -119,6 +121,7 @@ export function PositionHistoryChart({
   best,
   changes,
   missedDays,
+  partialDays,
   label,
   busy,
   chartRef,
@@ -128,6 +131,7 @@ export function PositionHistoryChart({
   best: number | null;
   changes: Map<string, ChangeField[]>;
   missedDays: ReadonlySet<string>;
+  partialDays: ReadonlySet<string>;
   label: string;
   busy: boolean;
   chartRef?: Ref<HTMLDivElement>;
@@ -181,6 +185,7 @@ export function PositionHistoryChart({
               data={data}
               changes={changes}
               missedDays={missedDays}
+              partialDays={partialDays}
             />
           }
         />

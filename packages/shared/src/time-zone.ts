@@ -7,7 +7,7 @@ export function isValidTimeZone(
   if (!value || value.length > TIME_ZONE_MAX_CHARS || value === UNKNOWN_ZONE) {
     return false;
   }
-  if (value !== 'UTC' && !value.includes('/')) return false;
+  if (value.toUpperCase() !== 'UTC' && !value.includes('/')) return false;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: value });
     return true;

@@ -659,15 +659,63 @@ describe('ChangesService', () => {
       ]);
     });
 
+    it('reads each price change in the currency of the listing it was captured from', async () => {
+      const switched = new Date('2026-07-05T00:00:00Z');
+      findFirst.mockResolvedValue(primary);
+      findMany.mockResolvedValue([
+        row('ev_new', 'app_1', 'price', null),
+        {
+          ...row('ev_old', 'app_1', 'price', null),
+          capturedAt: new Date('2026-07-01T00:00:00Z'),
+        },
+      ]);
+      snapshotFindFirst.mockImplementation(
+        ({ where }: { where: { capturedAt?: { lte: Date } } }) =>
+          Promise.resolve({
+            raw: {
+              currency:
+                where.capturedAt && where.capturedAt.lte < switched
+                  ? 'USD'
+                  : 'EUR',
+            },
+          }),
+      );
+
+      const result = await service.timeline('app_1', 90);
+
+      expect(result.events.map((event) => event.currency)).toEqual([
+        'EUR',
+        'USD',
+      ]);
+    });
+
+    it('reads the earliest later listing when retention removed the ones before', async () => {
+      findFirst.mockResolvedValue(primary);
+      findMany.mockResolvedValue([row('ev_1', 'app_1', 'price', null)]);
+      snapshotFindFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ raw: { currency: 'GBP' } });
+
+      const result = await service.timeline('app_1', 90);
+
+      expect(result.events[0].currency).toBe('GBP');
+      const [, [later]] = snapshotFindFirst.mock.calls as [unknown, [unknown]];
+      expect(later).toMatchObject({
+        where: { capturedAt: { gt: new Date('2026-07-09T00:00:00Z') } },
+        orderBy: { capturedAt: 'asc' },
+      });
+    });
+
     it('answers a null currency when there is no listing or it names none', async () => {
       findFirst.mockResolvedValue(primary);
       findMany.mockResolvedValue([
         row('ev_1', 'app_1', 'price', null),
         row('ev_2', 'comp_1', 'price', null),
       ]);
-      snapshotFindFirst
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ raw: {} });
+      snapshotFindFirst.mockImplementation(
+        ({ where }: { where: { appId: string } }) =>
+          Promise.resolve(where.appId === 'app_1' ? null : { raw: {} }),
+      );
 
       const result = await service.timeline('app_1', 90);
 

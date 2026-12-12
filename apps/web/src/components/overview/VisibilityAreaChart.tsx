@@ -27,7 +27,10 @@ import {
 import { MarkNotes } from "@/components/charts/MarkNotes";
 import { NoDailyRunNote } from "@/components/charts/daily-runs";
 import { NOT_CHECKED } from "@/components/charts/pivot";
-import { useMissedDays } from "@/components/charts/use-missed-days";
+import {
+  useMissedDays,
+  usePartialDays,
+} from "@/components/charts/use-missed-days";
 import { CompetitorReleasesError } from "@/components/charts/CompetitorReleases";
 import { useCompetitorReleases } from "@/components/charts/use-competitor-releases";
 import { SeriesFade, useFadeId } from "@/components/charts/SeriesFade";
@@ -92,6 +95,7 @@ function VisibilityTooltip({
   marks,
   annotations,
   missed,
+  partial,
 }: {
   active?: boolean;
   label?: string | number;
@@ -100,6 +104,7 @@ function VisibilityTooltip({
   marks: readonly ChartMark[];
   annotations: AppAnnotationItem[];
   missed: ReadonlySet<string>;
+  partial: ReadonlySet<string>;
 }) {
   if (!active || label === undefined) return null;
 
@@ -145,7 +150,7 @@ function VisibilityTooltip({
           <AnnotationTooltipNotes
             annotations={annotationsOn(annotations, day)}
           />
-          <NoDailyRunNote day={day} missed={missed} />
+          <NoDailyRunNote day={day} missed={missed} partial={partial} />
         </>
       }
     />
@@ -197,13 +202,18 @@ export function VisibilityAreaChart({
   );
   const { data: annotations } = useQuery(annotationsOptions(id));
   const missed = useMissedDays(bounds);
+  const partial = usePartialDays(bounds);
 
   const checked = withPrevious(
     data.points,
     earlierRead.data?.points ?? [],
     days,
   );
-  const rows = withMissedDays(checked, missed, bounds.to);
+  const rows = withMissedDays(
+    checked,
+    new Set([...missed, ...partial]),
+    bounds.to,
+  );
   const plotted = new Set(checked.map((row) => row.date));
   const inScope = annotationsInScope(annotations?.annotations ?? [], country);
   const annotated = annotationLines(inScope, [...plotted], todayUtc());
@@ -273,6 +283,7 @@ export function VisibilityAreaChart({
                 marks={marks}
                 annotations={inScope}
                 missed={missed}
+                partial={partial}
               />
             }
           />

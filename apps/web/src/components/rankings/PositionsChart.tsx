@@ -9,7 +9,10 @@ import type { RankingChartData } from "@/components/charts/pivot";
 import { chartMarks, RankingChart } from "@/components/charts/RankingChart";
 import { ANNOTATION_LINE_PROPS } from "@/components/charts/theme";
 import { useCompetitorReleases } from "@/components/charts/use-competitor-releases";
-import { useMissedDays } from "@/components/charts/use-missed-days";
+import {
+  useMissedDays,
+  usePartialDays,
+} from "@/components/charts/use-missed-days";
 import { CardContent } from "@/components/ui/card";
 import {
   failedRead,
@@ -53,6 +56,7 @@ export function PositionsChart({
   const releases = useCompetitorReleases(id, days, country);
   const { data: judged } = useQuery(chartSpikesOptions(id, days, country));
   const missedDays = useMissedDays(range);
+  const partialDays = usePartialDays(range);
   const marks = [
     ...ownMarks(changesRead.data?.events ?? [], app.store),
     ...withSpikes(releases.marks, judged ? spikeMarks(judged) : []),
@@ -74,6 +78,7 @@ export function PositionsChart({
         annotations={annotations}
         ownKey
         missedDays={missedDays}
+        partialDays={partialDays}
       />
       {failedRead(changesRead) ? (
         <InlineQueryError

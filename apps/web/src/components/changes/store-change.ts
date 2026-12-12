@@ -7,7 +7,7 @@ import type {
   StoryRef,
 } from "@asobeast/shared";
 import { isoDateOrNull } from "@asobeast/shared";
-import { formatMomentDayMonth, pluralize } from "@/lib/format";
+import { formatList, formatMomentDayMonth, pluralize } from "@/lib/format";
 
 export { isStoreField } from "@asobeast/shared";
 
@@ -63,7 +63,7 @@ function summaryLine<T>(
 }
 
 const joined = (lines: Array<string | null>): string =>
-  lines.filter((line) => line !== null).join(", ");
+  formatList(lines.filter((line) => line !== null));
 
 function eventsSummary(detail: AppEventsDetail): string {
   return joined([

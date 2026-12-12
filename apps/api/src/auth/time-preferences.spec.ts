@@ -46,6 +46,8 @@ describe('preferenceChanges', () => {
   });
 
   it.each([
+    ['utc', 'UTC'],
+    ['Utc', 'UTC'],
     ['europe/warsaw', 'Europe/Warsaw'],
     ['AMERICA/NEW_YORK', 'America/New_York'],
     ['Europe/Warsaw', 'Europe/Warsaw'],

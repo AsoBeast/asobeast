@@ -386,6 +386,16 @@ describe('Rankings comparison (e2e)', () => {
     await api.get(`/apps/${id}/rankings/compare?from=2026-13-01`).expect(400);
   });
 
+  it.each(['2026-W40', '2026-274', '20261001'])(
+    'refuses %s, an ISO 8601 form that names no day',
+    async (day) => {
+      const id = await seed();
+
+      await api.get(`/apps/${id}/rankings/compare?from=${day}`).expect(400);
+      await api.get(`/apps/${id}/visibility-history?to=${day}`).expect(400);
+    },
+  );
+
   it('answers 404 for an app of another workspace', async () => {
     const foreign = await createApp('compare-foreign', {
       workspaceId: OTHER_WORKSPACE,

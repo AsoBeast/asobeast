@@ -67,7 +67,7 @@ describe("ownMarks", () => {
       {
         date: "2026-11-11",
         kind: "visuals",
-        lines: ["Screenshots, Icon changed"],
+        lines: ["Screenshots and Icon changed"],
       },
     ]);
   });
@@ -79,7 +79,7 @@ describe("ownMarks", () => {
     ];
 
     expect(ownMarks(events, "APP_STORE")).toEqual([
-      { date: "2026-11-12", kind: "change", lines: ["Icon, Title changed"] },
+      { date: "2026-11-12", kind: "change", lines: ["Title and Icon changed"] },
     ]);
   });
 
@@ -98,6 +98,58 @@ describe("ownMarks", () => {
     const events = [version("2026-11-25", "3.2", { localization: "de-DE" })];
 
     expect(ownMarks(events, "APP_STORE")).toEqual([]);
+  });
+
+  it("marks a rollback to an earlier version whatever the range", () => {
+    const rollback = version("2026-11-20", "3.2", { before: "3.3" });
+    const month = [
+      version("2026-11-01", "3.2", { before: "3.1" }),
+      version("2026-11-10", "3.3", { before: "3.2" }),
+      rollback,
+    ];
+
+    expect(ownMarks(month, "APP_STORE").map((mark) => mark.lines)).toEqual([
+      ["Version 3.2 released"],
+      ["Version 3.3 released"],
+      ["Version 3.2 released"],
+    ]);
+    expect(ownMarks([rollback], "APP_STORE")).toEqual(
+      ownMarks(month, "APP_STORE").slice(-1),
+    );
+  });
+
+  it("leaves out a localization's late release notes", () => {
+    const events = [
+      version("2026-11-10", "3.2"),
+      change("2026-11-12", "whatsNew", { localization: "de-DE" }),
+    ];
+
+    expect(ownMarks(events, "APP_STORE")).toEqual([
+      {
+        date: "2026-11-10",
+        kind: "release",
+        lines: ["Version 3.2 released"],
+      },
+    ]);
+    expect(
+      ownMarks(
+        [change("2026-11-12", "whatsNew", { localization: "fr-FR" })],
+        "GOOGLE_PLAY",
+      ),
+    ).toEqual([]);
+  });
+
+  it("names two fields of one day in listing order as one list", () => {
+    const events = [
+      change("2026-11-12", "description", {
+        capturedAt: "2026-11-12T05:00:00.000Z",
+      }),
+      change("2026-11-12", "subtitle"),
+    ];
+
+    expect(ownMarks(events, "APP_STORE")[0]?.lines).toEqual([
+      "Subtitle and Description changed",
+    ]);
   });
 
   it("names the newest version of a day that saw two", () => {

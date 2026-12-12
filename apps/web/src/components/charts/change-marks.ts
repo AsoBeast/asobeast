@@ -33,22 +33,21 @@ const VISUAL_FIELDS: ReadonlySet<ChangeField> = new Set([
   "icon",
 ]);
 
-const repeatsVersion = ({ field, localization }: ChangeEventItem) =>
-  field === "version" && Boolean(localization);
+const repeatsRelease = ({ field, localization }: ChangeEventItem) =>
+  RELEASE_DAY_FIELDS.has(field) && Boolean(localization);
 
-function withFirstSightings(
+function withoutRepeatedReleases(
   events: readonly ChangeEventItem[],
 ): ChangeEventItem[] {
-  const seen = new Set<string>();
+  const shown = new Map<string, string>();
   return events
-    .filter((event) => !repeatsVersion(event))
+    .filter((event) => !repeatsRelease(event))
     .toSorted((a, b) => a.capturedAt.localeCompare(b.capturedAt))
     .filter((event) => {
       if (event.field !== "version" || event.after === null) return true;
-      const release = `${event.appId}:${event.after}`;
-      const first = !seen.has(release);
-      seen.add(release);
-      return first;
+      const repeat = shown.get(event.appId) === event.after;
+      shown.set(event.appId, event.after);
+      return !repeat;
     });
 }
 
@@ -65,7 +64,7 @@ function groupedBy(
 }
 
 const byDay = (events: readonly ChangeEventItem[]) =>
-  groupedBy(withFirstSightings(events), (event) =>
+  groupedBy(withoutRepeatedReleases(events), (event) =>
     event.capturedAt.slice(0, 10),
   );
 
