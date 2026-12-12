@@ -25,6 +25,7 @@ import {
   listingIn,
   listingMarket,
   NEWEST_FIRST,
+  OLDEST_FIRST,
   storedMarket,
 } from '../apps/listing';
 import { currencyOf } from '../store-providers/raw-facts';
@@ -120,8 +121,8 @@ const ownedBy = (
   }
 };
 
-const listingKey = (event: EventRow): string =>
-  `${event.appId}:${event.country ?? ''}`;
+const pricedKey = (event: EventRow): string =>
+  `${event.appId}:${event.country ?? ''}:${event.capturedAt.toISOString()}`;
 
 @Injectable()
 export class ChangesService {
@@ -220,25 +221,39 @@ export class ChangesService {
     const priced = new Map(
       events
         .filter((event) => event.field === 'price')
-        .map((event) => [listingKey(event), event] as const),
+        .map((event) => [pricedKey(event), event] as const),
     );
     const entries = await Promise.all(
-      [...priced].map(async ([key, event]) => {
-        const snapshot = await this.prisma.appSnapshot.findFirst({
-          where: {
-            appId: event.appId,
-            ...listingIn(
-              event.app.country,
-              listingMarket(event.app.country, event.country),
-            ),
-          },
-          orderBy: NEWEST_FIRST,
-          select: { raw: true },
-        });
-        return [key, snapshot ? currencyOf(snapshot.raw) : null] as const;
-      }),
+      [...priced].map(
+        async ([key, event]) => [key, await this.currencyAt(event)] as const,
+      ),
     );
     return new Map(entries);
+  }
+
+  private async currencyAt(event: EventRow): Promise<string | null> {
+    const home = event.app.country;
+    const market = listingMarket(home, event.country);
+    const snapshot =
+      (await this.prisma.appSnapshot.findFirst({
+        where: {
+          appId: event.appId,
+          ...listingIn(home, market),
+          capturedAt: { lte: event.capturedAt },
+        },
+        orderBy: NEWEST_FIRST,
+        select: { raw: true },
+      })) ??
+      (await this.prisma.appSnapshot.findFirst({
+        where: {
+          appId: event.appId,
+          ...listingIn(home, market),
+          capturedAt: { gt: event.capturedAt },
+        },
+        orderBy: OLDEST_FIRST,
+        select: { raw: true },
+      }));
+    return snapshot ? currencyOf(snapshot.raw) : null;
   }
 
   private async toItems(events: EventRow[]): Promise<ChangeEventItem[]> {
@@ -246,7 +261,7 @@ export class ChangesService {
     return events.map((event) => {
       const item = toChangeEventItem(event);
       return event.field === 'price'
-        ? { ...item, currency: currencies.get(listingKey(event)) ?? null }
+        ? { ...item, currency: currencies.get(pricedKey(event)) ?? null }
         : item;
     });
   }
