@@ -1494,3 +1494,53 @@ test.describe("a cancelled plan whose paid period ended", () => {
     await expect(page.getByText(/plan renews on/)).toHaveCount(0);
   });
 });
+
+test.describe("a customer who paid after the trial and lapsed", () => {
+  const TRIAL_ENDED_ON = "2026-03-15T00:00:00.000Z";
+  const PERIOD_ENDED_ON = "2026-12-01T00:00:00.000Z";
+
+  test("says on the wall that the plan ended, never that the old trial ended", async ({
+    page,
+    context,
+  }) => {
+    await seedViewer(context, "customer");
+    await seedSession(page);
+    await openBilling(page, {
+      ...OFFERED_PLAN,
+      hasBillingAccount: true,
+      trialOffer: null,
+      cancelAtPeriodEnd: true,
+      everPaid: true,
+      trialEndsAt: TRIAL_ENDED_ON,
+      renewsAt: PERIOD_ENDED_ON,
+    });
+
+    await page.goto("/upgrade");
+
+    await expect(
+      page.getByText("Your plan has ended. Your data is still here."),
+    ).toBeVisible();
+    await expect(page.getByText(/trial ended on/)).toHaveCount(0);
+  });
+
+  test("asks for a plan after a first payment that never went through", async ({
+    page,
+    context,
+  }) => {
+    await seedViewer(context, "customer");
+    await seedSession(page);
+    await openBilling(page, {
+      ...OFFERED_PLAN,
+      hasBillingAccount: true,
+      trialOffer: null,
+      everPaid: false,
+    });
+
+    await page.goto("/upgrade");
+
+    await expect(
+      page.getByText("Choose a plan to unlock AsoBeast."),
+    ).toBeVisible();
+    await expect(page.getByText(/plan has ended/)).toHaveCount(0);
+  });
+});
