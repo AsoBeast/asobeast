@@ -103,6 +103,36 @@ describe("trendChartData", () => {
     );
   });
 
+  it("states the span between the first and the last check, not the window", () => {
+    const sparse = trend({
+      points: [
+        { date: "2026-06-20", checked: false, value: null },
+        { date: "2026-07-20", checked: true, value: 18 },
+        { date: "2026-07-21", checked: false, value: null },
+        { date: "2026-07-22", checked: true, value: 11 },
+        { date: "2026-07-23", checked: false, value: null },
+      ],
+    });
+
+    expect(trendChartData(sparse, done).summary).toBe(
+      "Position went from #18 to #11 over 3 days; best #11, worst #18.",
+    );
+  });
+
+  it("states a single check without a span", () => {
+    const once = trend({
+      points: [
+        { date: "2026-06-20", checked: false, value: null },
+        { date: "2026-07-22", checked: true, value: 11 },
+        { date: "2026-07-23", checked: false, value: null },
+      ],
+    });
+
+    expect(trendChartData(once, done).summary).toBe(
+      "Position was #11 on the one day checked.",
+    );
+  });
+
   it("counts every checked day, a not found day included", () => {
     expect(trendChartData(trend(), done).plotted).toBe(4);
   });
