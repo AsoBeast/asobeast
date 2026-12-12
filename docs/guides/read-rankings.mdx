@@ -34,7 +34,7 @@ To share the chart with someone who has no account, send it as an image or print
 
 ## Compare two dates
 
-**Compare** sits beside **Chart** and **By day** in the **Keyword positions** panel. Pick a **From** and a **To** day; both pickers offer only days with checks. The address carries the two days as `compareFrom` and `compareTo`, so a copied link opens the same comparison.
+**Compare** sits beside **Chart** and **By day** in the **Keyword positions** panel. Pick a **From** and a **To** day; both pickers offer only days with checks of keywords you track and have not paused. The address carries the two days as `compareFrom` and `compareTo`, so a copied link opens the same comparison.
 
 Each date reads the newest day with checks on or before it, and the view says so when that is an earlier day than the one you picked. Without a choice it compares the latest check with the check 30 days before it, or with the oldest check of a younger app. Within each day, every keyword reads its check the way the visibility change does; see [how each keyword reads that day](/concepts/visibility#what-do-the-7-and-30-day-changes-mean).
 
@@ -45,7 +45,7 @@ The view shows:
 - Four lists: keywords that entered the top 10, left it, started ranking and stopped ranking. A keyword can be in two lists, for example one that went from not found to position 5.
 - The changes to your own listing and the annotations between the two days.
 
-A keyword tracked after the From day reads **New** and counts only on the To day. A keyword without a check near a day counts as unchecked on that side and stays out of its bands and figures. Paused keywords are left out of both days.
+A keyword tracked after the From day reads **New** and counts only on the To day, even when its first check falls on the day after From. A keyword tracked after the To day counts only on a day near which it still has an earlier check, kept when it was tracked again. A keyword without a check near a day counts as unchecked on that side and stays out of its bands and figures, visibility included, where the visibility change on the overview counts it as not found. Paused keywords are left out of both days.
 
 With one market chosen, the comparison counts that market's keywords, changes and annotations. With **All markets**, it counts every market's keywords and lists the changes of your home listing.
 

@@ -219,7 +219,10 @@ describe('RankingsComparisonService', () => {
     expect(prisma.keywordRanking.findMany).toHaveBeenCalledWith({
       where: {
         appId: 'app_1',
-        keyword: { country: 'de' },
+        keyword: {
+          country: 'de',
+          tracked: { some: { appId: 'app_1', active: true } },
+        },
         date: { gte: day('2025-11-30'), lte: day('2026-11-30') },
       },
       distinct: ['date'],

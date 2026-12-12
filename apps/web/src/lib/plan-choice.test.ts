@@ -239,6 +239,97 @@ describe("paywallStatusLine for a cancelled paid plan", () => {
   });
 });
 
+describe("paywallStatusLine for a paid plan that lapsed", () => {
+  const lapsed = planOf({
+    plan: "free",
+    displayName: "Free",
+    entitled: false,
+    subscribed: false,
+    cancelAtPeriodEnd: true,
+    renewsAt: "2026-12-01T00:00:00.000Z",
+  });
+  const ENDED = "Your plan has ended. Your data is still here.";
+
+  it("says the cancelled plan ended, never that it renews", () => {
+    expect(paywallStatusLine(lapsed, CLOCK)).toBe(ENDED);
+  });
+
+  it("says the same for a plan that ended without a cancellation", () => {
+    expect(
+      paywallStatusLine({ ...lapsed, cancelAtPeriodEnd: false }, CLOCK),
+    ).toBe(ENDED);
+  });
+
+  it("never says a live subscription ended while its renewal is not recorded yet", () => {
+    expect(
+      paywallStatusLine(
+        { ...lapsed, subscribed: true, cancelAtPeriodEnd: false },
+        CLOCK,
+      ),
+    ).toBe("Choose a plan to unlock AsoBeast.");
+  });
+
+  it("says a cancelled subscription ended before its deletion is recorded", () => {
+    expect(paywallStatusLine({ ...lapsed, subscribed: true }, CLOCK)).toBe(
+      ENDED,
+    );
+  });
+
+  it("asks for a plan when nothing was ever paid for", () => {
+    expect(paywallStatusLine({ ...lapsed, renewsAt: null }, CLOCK)).toBe(
+      "Choose a plan to unlock AsoBeast.",
+    );
+  });
+});
+
+describe("paywallStatusLine for a customer who paid after the trial", () => {
+  const churned = planOf({
+    plan: "free",
+    displayName: "Free",
+    entitled: false,
+    subscribed: false,
+    cancelAtPeriodEnd: true,
+    everPaid: true,
+    trialEndsAt: "2026-03-15T00:00:00.000Z",
+    renewsAt: "2026-10-01T00:00:00.000Z",
+  });
+  const ENDED = "Your plan has ended. Your data is still here.";
+
+  it("says the plan ended, never that the old trial ended", () => {
+    expect(paywallStatusLine(churned, CLOCK)).toBe(ENDED);
+  });
+
+  it("says the plan ended when a renewed checkout left no period end", () => {
+    expect(paywallStatusLine({ ...churned, renewsAt: null }, CLOCK)).toBe(
+      ENDED,
+    );
+  });
+
+  it("never says a live subscription ended while its renewal is not recorded yet", () => {
+    expect(
+      paywallStatusLine(
+        { ...churned, subscribed: true, cancelAtPeriodEnd: false },
+        CLOCK,
+      ),
+    ).toBe("Choose a plan to unlock AsoBeast.");
+  });
+
+  it("still says the trial ended for a customer who never paid", () => {
+    expect(paywallStatusLine({ ...churned, everPaid: false }, CLOCK)).toBe(
+      "Your trial ended on Mar 15, 2026. Your data is still here.",
+    );
+  });
+
+  it("asks for a plan after a first payment that never went through", () => {
+    expect(
+      paywallStatusLine(
+        { ...churned, everPaid: false, trialEndsAt: null, renewsAt: null },
+        CLOCK,
+      ),
+    ).toBe("Choose a plan to unlock AsoBeast.");
+  });
+});
+
 describe("a plan switch scheduled for the end of the period", () => {
   const RENEWS = "2026-12-01T00:00:00.000Z";
   const scheduled = planOf({

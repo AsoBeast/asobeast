@@ -30,15 +30,39 @@ const gapKeys = (day: string): string[] =>
     toDateKey(addDays(new Date(day), -back)),
   );
 
+const newestKey = (
+  lists: DayLists,
+  keys: readonly string[],
+): string | undefined => keys.find((key) => lists.has(key));
+
 function newestList(
   lists: DayLists,
   keys: readonly string[],
 ): readonly string[] | undefined {
-  for (const key of keys) {
-    const list = lists.get(key);
-    if (list !== undefined) return list;
+  const key = newestKey(lists, keys);
+  return key === undefined ? undefined : lists.get(key);
+}
+
+function runEndingOn(lists: DayLists, day: string): DayLists {
+  const run = new Map<string, readonly string[]>();
+  let key = newestKey(lists, gapKeys(day));
+  while (key !== undefined) {
+    run.set(key, lists.get(key) ?? []);
+    key = newestKey(lists, gapKeys(key).slice(1));
   }
-  return undefined;
+  return run;
+}
+
+export function anchoredOn(
+  keywords: ReadonlyMap<string, DayLists>,
+  day: string,
+): Map<string, DayLists> {
+  const anchored = new Map<string, DayLists>();
+  for (const [keywordId, lists] of keywords) {
+    const run = runEndingOn(lists, day);
+    if (run.size > 0) anchored.set(keywordId, run);
+  }
+  return anchored;
 }
 
 export const firstOccurrences = (apps: readonly string[]): string[] =>
@@ -114,13 +138,17 @@ export function heldOn(
   return { live, held };
 }
 
-export function stepOf(day: PresenceDay, apps: readonly string[]): number {
-  if (day.live === 0 || apps.length === 0) return 0;
+export function stepOf(
+  day: PresenceDay,
+  apps: readonly string[],
+  live: number,
+): number {
+  if (live === 0 || apps.length === 0) return 0;
   const net = apps.reduce((sum, app) => {
     const moves = day.moves.get(app);
     return moves === undefined ? sum : sum + moves.gained - moves.lost;
   }, 0);
-  return (net / (day.live * apps.length)) * 100;
+  return (net / (live * apps.length)) * 100;
 }
 
 export function chainBackwards(

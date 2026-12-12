@@ -1298,6 +1298,45 @@ describe('KeywordsService keyword class', () => {
     expect(brandQueries(prisma)).toBe(1);
   });
 
+  it('reads a phrase holding a tracked competitor brand as one', async () => {
+    const prisma = buildPrisma();
+    const halyk = tracked('kwHalyk', 'halyk');
+    prisma.trackedKeyword.findMany.mockResolvedValue([
+      {
+        ...halyk,
+        keyword: {
+          ...halyk.keyword,
+          metrics: [
+            {
+              date: new Date('2026-12-01T00:00:00.000Z'),
+              stats: {
+                top10: [
+                  {
+                    title: 'Halyk Homebank',
+                    developer: 'Halyk Bank JSC',
+                    storeAppId: '1',
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      tracked('kwPhrase', 'halyk переводы'),
+    ]);
+    const items = await buildService(prisma).listTracked(
+      'app1',
+      undefined,
+      undefined,
+      { brandFacts: true },
+    );
+    expect(
+      Object.fromEntries(
+        items.map((item) => [item.keywordId, item.keywordClass]),
+      ),
+    ).toEqual({ kwHalyk: 'competitorBrand', kwPhrase: 'competitorBrand' });
+  });
+
   it('reads no brand profile and answers no class without the option', async () => {
     const prisma = buildPrisma();
     const items = await buildService(prisma).listTracked('app1');
