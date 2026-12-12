@@ -13,20 +13,24 @@ import {
   changesOptions,
   comparisonOptions,
   competitorsOptions,
+  discoveryOptions,
 } from "@/lib/queries";
-import { onlyGapsParser } from "@/lib/search-params";
+import { discoveryDaysParser, onlyGapsParser } from "@/lib/search-params";
 
 export default async function CompetitorsPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ onlyGaps?: string | string[] }>;
+  searchParams: Promise<{
+    onlyGaps?: string | string[];
+    days?: string | string[];
+  }>;
 }) {
   const { id } = await params;
-  const onlyGaps = onlyGapsParser.parseServerSide(
-    (await searchParams).onlyGaps,
-  );
+  const query = await searchParams;
+  const onlyGaps = onlyGapsParser.parseServerSide(query.onlyGaps);
+  const days = discoveryDaysParser.parseServerSide(query.days);
 
   const collapsed = parseCollapsed(
     (await cookies()).get(COLLAPSED_COOKIE_NAME)?.value,
@@ -34,6 +38,9 @@ export default async function CompetitorsPage({
   );
 
   const queryClient = getQueryClient();
+  if (!collapsed.has(COMPETITOR_SECTION.discovery)) {
+    void queryClient.prefetchQuery(discoveryOptions(id, days));
+  }
   await Promise.all([
     queryClient.prefetchQuery(competitorsOptions(id)),
     queryClient.prefetchQuery(changesOptions(id, LEDE_CHANGE_DAYS)),

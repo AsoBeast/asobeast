@@ -5,10 +5,17 @@ import { Dialog as SheetPrimitive } from "radix-ui";
 import { XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { usePageSettled } from "@/lib/use-page-settled";
 import { Button } from "@/components/ui/button";
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />;
+function Sheet({
+  open,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  const settled = usePageSettled();
+  return (
+    <SheetPrimitive.Root data-slot="sheet" open={open && settled} {...props} />
+  );
 }
 
 function SheetTrigger({
