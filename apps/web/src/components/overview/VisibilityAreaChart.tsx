@@ -204,7 +204,7 @@ export function VisibilityAreaChart({
     days,
   );
   const rows = withMissedDays(checked, missed, bounds.to);
-  const plotted = new Set(checked.map((row) => row.date));
+  const plotted = new Set(rows.map((row) => row.date));
   const inScope = annotationsInScope(annotations?.annotations ?? [], country);
   const annotated = annotationLines(inScope, [...plotted], todayUtc());
   const releases = useCompetitorReleases(id, days, country);

@@ -63,3 +63,28 @@ test("the visibility chart without the cookie is unchanged", async ({
   await expect(tooltip).toContainText(/Visibility\s*\d+/);
   await expect(tooltip).not.toContainText("No daily run that day");
 });
+
+const annotationLines = (page: Page) =>
+  page
+    .getByRole("region", { name: "Search visibility over time" })
+    .locator('.recharts-reference-line line[stroke="var(--info)"]');
+
+test("a note on a day without a daily run draws its line", async ({
+  page,
+  context,
+  request,
+}) => {
+  await request.post("http://localhost:4100/__reset/app-annotations");
+  await seedCookies(context, { [DAILY_RUNS_COOKIE]: "1" });
+  await tooltipOn(page, 2);
+  const before = await annotationLines(page).count();
+
+  await request.post("http://localhost:4100/apps/app-1/annotations", {
+    data: { date: utcDaysAgo(MISSED_DAYS_AGO), label: "Note on a missed day" },
+  });
+  const tooltip = await tooltipOn(page, MISSED_DAYS_AGO);
+
+  await expect(tooltip).toContainText("Note on a missed day");
+  await expect(annotationLines(page)).toHaveCount(before + 1);
+  await request.post("http://localhost:4100/__reset/app-annotations");
+});
