@@ -1,0 +1,79 @@
+# Maintaining AsoBeast
+
+This page covers maintainer work and assumes everything in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Triage
+
+Triage every new issue within a week, then remove `needs triage`. Leave it in one state:
+
+- **`help wanted`**: open to contributors. Add it only once the issue states the outcome, where to start and how to verify, the fields of the Agent task template. Add `good first issue` too when it is small.
+- **Reserved**: assigned to a maintainer, or in a milestone without `help wanted`. Remove `help wanted` when a maintainer takes an issue.
+- **A question**: keep `needs triage` until it is answered.
+- **Closed**: duplicate, out of scope or not planned.
+
+A milestone is one release. An issue that misses the cut moves to the next milestone, and its claim stays while a pull request is open. Give a first review within a week of a pull request being marked ready.
+
+Open work for a Claude Code cloud session with the **Agent task** template; the cloud sessions section of `AGENTS.md` covers the environment.
+
+## Claims and the bot
+
+`.github/workflows/issue-claims.yml` runs the claim rules from CONTRIBUTING.md:
+
+- `/take` on an open `help wanted` issue with no assignee assigns the commenter and adds `claimed`. Each person holds one claim. `/drop` releases it.
+- A `/take` comment can carry the claimer's plan in the same comment. Maintainers named in the workflow's `maintainers` input can `/assign @user` and `/unassign @user`. Unassign a claim whose plan is off, and say why.
+- A claim on an issue with no activity for 14 days is released, with a reminder halfway. Its holder cannot `/take` it again, so a maintainer reassigns it by hand if the work should continue.
+- When the assignee, team member or not, opens a pull request that closes the issue, the issue gets `in progress`, which stops the expiry. A daily sweep matches `in progress` to open pull requests by an assignee that close the issue, adding or removing it, so a pin lost to a race comes back the next day.
+- A pull request from outside the team gets `community`, and also `unclaimed` with one comment when it closes no issue assigned to its author. Label a typo or broken link fix `no issue needed`; the check then clears `unclaimed` and stops flagging it. Pull requests against a branch other than `main` are not checked.
+- A `community` pull request idle for 14 days gets `stale` and closes 7 days later.
+- Close pull requests opened in bulk or by an unattended agent.
+
+## Releases
+
+Release Please opens the release pull request, and merging it ships the release. Container images are built only from a published release, never from `main`. If the pipeline wedges, follow `docs/operations/release-recovery.mdx`. To correct a changelog line after a merge, add a `BEGIN_COMMIT_OVERRIDE` block to the merged pull request description, as the Release Please README describes. A What's New entry for a version newer than the running one stays hidden until that release; to correct a published entry, edit it in a new pull request.
+
+## Before a release
+
+Two passes run before the release pull request is merged:
+
+1. **Full code review.** Run the same review a pull request gets, the `agent-skills` review and `/open-code-review:review`, over everything merged since the last tag.
+2. **Regression testing with manual QA.** Use the product as a real user across every area, on a disposable stack, with the `dogfood` and `playwright-cli` skills. File each verified failure as an issue and fix it before the release ships. Each fix goes through the pull request flow in CONTRIBUTING.md, reviews included, and the regression pass runs again over the areas the fixes touched.
+
+Dependabot monitors the application Dockerfiles. It does not monitor the PostgreSQL and Redis base images in the Compose files, nor the `overrides` block in `pnpm-workspace.yaml`, so review those manually before each release. Patch and minor updates from Dependabot merge on their own once the required checks pass, through `.github/workflows/dependabot-auto-merge.yml`. Major updates arrive in their own pull request and wait for a person.
+
+## Coverage floors
+
+`pnpm test:cov` measures coverage in `apps/api`, `apps/web`, `apps/mcp`, `packages/shared`, `packages/mcp-tools` and `packages/messages`, and fails when a package drops below its floor. `apps/mcp`, `packages/mcp-tools` and `packages/messages` report without one.
+
+A floor is the coverage measured when it was set, minus one point, or two points for branches. Raise and lower floors as CONTRIBUTING.md says. Untested code can still merge as long as the percentage holds.
+
+Five paths in `apps/api` carry their own thresholds because a silent bug in them is expensive: the scoring formulas, the action rules, the alert flush, the entitlement check and data retention. Jest leaves a file with its own threshold out of the global group, so those modules do not prop up the global floor.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request. The two end to end suites are sharded: the API suite runs as four `e2e shard N` jobs, each against its own database, and the browser suite as seven jobs inside Playwright's container image: five `web-e2e app-N` jobs for the `app` project, one `web-e2e states` job for the `actions` chain, which shares mock state and runs serially, and one `web-e2e webkit` job. The `e2e` and `web-e2e` jobs are gates that need every shard and fail unless each one succeeded; they are the contexts `main` requires. Every job has a `timeout-minutes` set at about twice its expected duration, and ten minutes for the jobs that finish in one or two, so a stalled step fails the job instead of holding the pull request.
+
+To run one shard the way CI does:
+
+| Command                                                     | Runs                                                                |
+| ----------------------------------------------------------- | ------------------------------------------------------------------- |
+| `pnpm --filter api test:e2e --shard=1/4`                    | the first quarter of the API suites                                 |
+| `pnpm --filter web test:e2e --project=app --shard=1/5`      | the first fifth of the `app` project                                |
+| `pnpm --filter web test:e2e --project=actions-double-click` | the `actions` chain                                                 |
+| `pnpm --filter web test:e2e --project=webkit`               | the WebKit hydration sweep (needs `playwright install webkit` once) |
+
+Every job that installs dependencies does it through the composite action in `.github/actions/setup`. Caches are written from `main` only and read everywhere, so the first run after a lockfile change installs from the previous store and is a minute slower. The pnpm store and every turbo artifact live in the Actions cache, and the browser jobs take their browsers and system libraries from the image, so no job installs a browser through apt; `gh api /repos/AsoBeast/asobeast/actions/cache/usage` shows the total, which stays under the 10 GB the free plan grants.
+
+Three pins in `ci.yml` are bumped by hand, because Dependabot sees neither a container image in a workflow nor a release binary fetched by a step: the `mcr.microsoft.com/playwright:v<version>-noble` image of the browser jobs, which must match the installed `@playwright/test` (`pnpm check:playwright-image` fails `checks` when it does not, so a Dependabot bump of Playwright needs the tag edited on the same pull request), and the `RCLONE_VERSION` and `AGE_VERSION` of the backup drill, each with the SHA-256 of its release archive beside it.
+
+## Checking the MCP endpoint of a running instance
+
+`pnpm --filter mcp wire-check` speaks MCP to a running instance the way a client does: the official SDK client in both protocol eras, plus raw HTTP for the edge answers a client relies on (`405` with `Allow`, a `401` with a `Bearer` challenge, a JSON `404` for OAuth discovery, a lowercase `bearer` scheme, and no session id). Unit and API end-to-end suites never cross the web proxy, so only this check shows what a client receives.
+
+It reads two environment variables and never takes the token as an argument, so the token stays out of shell history and logs:
+
+| Variable             | Value                                                                  |
+| -------------------- | ---------------------------------------------------------------------- |
+| `ASOBEAST_MCP_URL`   | The full endpoint, for example `http://127.0.0.1:3001/api/backend/mcp` |
+| `ASOBEAST_API_TOKEN` | A read-only `asob_` token minted for the check                         |
+
+CI runs it against the Compose stack in `compose-smoke`. Before tagging a release, run it against a Compose build of the release candidate and against the hosted instance, then revoke the token.

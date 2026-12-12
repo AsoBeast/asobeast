@@ -2,6 +2,7 @@ name: Self-hosting problem
 description: Get help diagnosing an asobeast deployment.
 title: "ops: "
 labels:
+  - needs triage
   - self-hosting
 body:
   - type: markdown

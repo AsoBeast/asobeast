@@ -2,6 +2,7 @@ name: Store breakage
 description: Report a store response or layout change that broke a provider.
 title: "fix: "
 labels:
+  - needs triage
   - bug
   - store-breakage
 body:
