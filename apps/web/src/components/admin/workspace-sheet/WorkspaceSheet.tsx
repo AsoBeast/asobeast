@@ -118,6 +118,36 @@ function WorkspaceDetails({
   );
 }
 
+function WorkspaceSheetBody({
+  workspaceId,
+  billing,
+  onClose,
+}: {
+  workspaceId: string;
+  billing: boolean;
+  onClose: () => void;
+}) {
+  const read = useQuery({
+    ...adminWorkspaceOptions(workspaceId),
+    enabled: workspaceId !== "",
+  });
+
+  if (read.data && !isNotFound(read.error)) {
+    return <WorkspaceDetails workspace={read.data} billing={billing} />;
+  }
+  return (
+    <>
+      <SheetHeader className={SHEET_GUTTER}>
+        <SheetTitle>Workspace</SheetTitle>
+        <SheetDescription>
+          The support details of one workspace.
+        </SheetDescription>
+      </SheetHeader>
+      <PendingBody read={read} onClose={onClose} />
+    </>
+  );
+}
+
 export function WorkspaceSheet({
   shownId,
   billing,
@@ -129,15 +159,10 @@ export function WorkspaceSheet({
 }) {
   const [lastId, setLastId] = useState(shownId);
   if (shownId !== "" && shownId !== lastId) setLastId(shownId);
-  const open = shownId !== "";
-  const read = useQuery({
-    ...adminWorkspaceOptions(lastId),
-    enabled: open && lastId !== "",
-  });
 
   return (
     <Sheet
-      open={open}
+      open={shownId !== ""}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
@@ -152,19 +177,11 @@ export function WorkspaceSheet({
           target.focus();
         }}
       >
-        {read.data && !isNotFound(read.error) ? (
-          <WorkspaceDetails workspace={read.data} billing={billing} />
-        ) : (
-          <>
-            <SheetHeader className={SHEET_GUTTER}>
-              <SheetTitle>Workspace</SheetTitle>
-              <SheetDescription>
-                The support details of one workspace.
-              </SheetDescription>
-            </SheetHeader>
-            <PendingBody read={read} onClose={onClose} />
-          </>
-        )}
+        <WorkspaceSheetBody
+          workspaceId={lastId}
+          billing={billing}
+          onClose={onClose}
+        />
       </SheetContent>
     </Sheet>
   );
