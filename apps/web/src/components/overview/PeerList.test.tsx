@@ -19,8 +19,8 @@ const peer = (
   change: null,
 });
 
-const label = (peers: PeerComparisonApp[]) =>
-  renderToStaticMarkup(<PeerList peers={peers} />);
+const label = (peers: PeerComparisonApp[], hasLine = true) =>
+  renderToStaticMarkup(<PeerList peers={peers} hasLine={hasLine} />);
 
 describe("PeerList", () => {
   it("counts the peers when every listed app is in the peers' line", () => {
@@ -45,9 +45,15 @@ describe("PeerList", () => {
     ).toContain("<span>Show the 5 apps, 3 in the peers&#x27; line</span>");
   });
 
-  it("says no listed app is in the peers' line when none is", () => {
-    expect(label([peer("a", false), peer("b", false, true)])).toContain(
-      "<span>Show the 2 apps, none in the peers&#x27; line</span>",
+  it("claims no peers' line when the chart draws none", () => {
+    expect(
+      label([peer("a", true), peer("b", true), peer("c", false, true)], false),
+    ).toContain("<span>Show the 3 apps</span>");
+  });
+
+  it("names one app left out of the line in the singular", () => {
+    expect(label([peer("a", false)], false)).toContain(
+      "<span>Show the 1 app</span>",
     );
   });
 });
