@@ -126,8 +126,11 @@ export function facetCounts(
   };
 }
 
-export function leavesDefaultQueue(status: ActionStatus): boolean {
-  return !ACTION_DEFAULT_STATUSES.some((value) => value === status);
+export function leavesQueue(
+  status: ActionStatus,
+  shown: readonly ActionStatus[] = ACTION_DEFAULT_STATUSES,
+): boolean {
+  return !shown.includes(status);
 }
 
 export function isDefaultStatusSet(status: readonly ActionStatus[]): boolean {

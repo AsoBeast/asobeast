@@ -1,11 +1,13 @@
 "use client";
 
 import { Check, RotateCcw, StickyNote } from "lucide-react";
+import { useQueryState } from "nuqs";
 import type { ActionItem } from "@asobeast/shared";
 import { AppIcon } from "@/components/AppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { actionStatusParser } from "@/lib/search-params";
 import { useMomentPassed } from "@/lib/use-moment-passed";
 import { useClockFormat, useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
@@ -98,9 +100,8 @@ function RowControls({
   headline: string;
   href: string;
 }) {
-  const { update, isPending: busy } = useActionUpdate(item, {
-    moveFocus: true,
-  });
+  const [queueStatuses] = useQueryState("status", actionStatusParser);
+  const { update, isPending: busy } = useActionUpdate(item, { queueStatuses });
 
   if (isClosed(item)) {
     return (

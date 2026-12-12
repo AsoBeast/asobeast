@@ -27,7 +27,7 @@ import {
   filterQueue,
   isDefaultStatusSet,
   isFilteredView,
-  leavesDefaultQueue,
+  leavesQueue,
 } from "./queue-filters";
 import { groupQueue, sortQueue } from "./queue-groups";
 import { bulkFocusTarget } from "./row-focus";
@@ -192,7 +192,7 @@ export function ActionCenter({ appId }: { appId?: string }) {
               busy={bulk.isPending}
               onUpdate={(body) => {
                 bulk.update({ ...body, ids: selection.selected });
-                settleSelection(leavesDefaultQueue(body.status));
+                settleSelection(leavesQueue(body.status));
               }}
               onSelectAll={() => selection.setMany(selection.selectable, true)}
               onClear={clearSelection}

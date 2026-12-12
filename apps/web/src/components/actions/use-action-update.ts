@@ -5,12 +5,14 @@ import { toast } from "sonner";
 import type {
   ActionItem,
   ActionListResult,
+  ActionStatus,
   ActionUpdateRequest,
 } from "@asobeast/shared";
 import { ApiError, updateAction } from "@/lib/api";
 import { actionKeys, invalidateActionMutation } from "@/lib/queries";
 import { useSingleFlight } from "@/lib/single-flight";
 import { applyToList, listedStatuses } from "./optimistic-lists";
+import { leavesQueue } from "./queue-filters";
 import { focusAfterRemoval } from "./row-focus";
 
 function undoRequest(before: ActionItem): ActionUpdateRequest {
@@ -26,7 +28,7 @@ function undoRequest(before: ActionItem): ActionUpdateRequest {
 
 export function useActionUpdate(
   item: ActionItem,
-  { moveFocus = false }: { moveFocus?: boolean } = {},
+  { queueStatuses }: { queueStatuses?: readonly ActionStatus[] } = {},
 ) {
   const queryClient = useQueryClient();
 
@@ -37,10 +39,7 @@ export function useActionUpdate(
       const previous = queryClient.getQueriesData<ActionListResult>({
         queryKey: actionKeys.lists,
       });
-      if (
-        moveFocus &&
-        (body.status === "DONE" || body.status === "DISMISSED")
-      ) {
+      if (queueStatuses && leavesQueue(body.status, queueStatuses)) {
         focusAfterRemoval(item.id);
       }
       for (const [key, list] of previous) {

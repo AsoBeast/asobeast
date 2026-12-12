@@ -4,7 +4,7 @@ import {
   facetCounts,
   filterQueue,
   isFilteredView,
-  leavesDefaultQueue,
+  leavesQueue,
   type QueueView,
 } from "./queue-filters";
 
@@ -149,18 +149,24 @@ describe("facetCounts", () => {
   });
 });
 
-describe("leavesDefaultQueue", () => {
+describe("leavesQueue", () => {
   it.each(["DONE", "DISMISSED", "RESOLVED"] as const)(
     "is true for %s, which takes the row out of the default queue",
     (status) => {
-      expect(leavesDefaultQueue(status)).toBe(true);
+      expect(leavesQueue(status)).toBe(true);
     },
   );
 
   it.each(["OPEN", "SNOOZED"] as const)(
     "is false for %s, which keeps the row in the default queue",
     (status) => {
-      expect(leavesDefaultQueue(status)).toBe(false);
+      expect(leavesQueue(status)).toBe(false);
     },
   );
+
+  it("judges the statuses the queue shows", () => {
+    expect(leavesQueue("OPEN", ["RESOLVED"])).toBe(true);
+    expect(leavesQueue("OPEN", ["SNOOZED"])).toBe(true);
+    expect(leavesQueue("OPEN", ["OPEN", "RESOLVED"])).toBe(false);
+  });
 });
