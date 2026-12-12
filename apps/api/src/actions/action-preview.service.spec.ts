@@ -5,6 +5,8 @@ import {
   ActionsMetadataAudit,
   MetadataService,
 } from '../metadata/metadata.service';
+import { ActionCoverageRow } from '../metadata/listing-audit-builder';
+import { PrismaService } from '../prisma/prisma.service';
 import { ActionContextLoader } from './action-context';
 import {
   ActionPreviewService,
@@ -14,6 +16,8 @@ import {
   actionContext,
   contextApp,
   dailyBudget,
+  detectedAction,
+  trackedKeyword,
 } from './rules/rule-context.fixture';
 
 const NOW = new Date('2026-12-08T12:00:00Z');
@@ -31,14 +35,19 @@ const audit: ActionsMetadataAudit = {
 
 const build = (
   context = actionContext([contextApp({ store: 'GOOGLE_PLAY' })]),
+  waiting: unknown[] = [],
 ) => {
   const loader = { load: jest.fn().mockResolvedValue(context) };
   const metadata = { auditForActions: jest.fn().mockResolvedValue(audit) };
+  const prisma = {
+    actionItem: { findMany: jest.fn().mockResolvedValue(waiting) },
+  };
   const service = new ActionPreviewService(
     loader as unknown as ActionContextLoader,
     metadata as unknown as MetadataService,
+    prisma as unknown as PrismaService,
   );
-  return { service, loader, metadata };
+  return { service, loader, metadata, prisma };
 };
 
 describe('ActionPreviewService', () => {
@@ -144,5 +153,129 @@ describe('ActionPreviewService', () => {
       ),
     );
     jest.restoreAllMocks();
+  });
+
+  describe('a stored action an unread subtitle holds', () => {
+    const coverageRow = (
+      subtitle: ActionCoverageRow['fields'][number],
+    ): ActionCoverageRow => ({
+      keywordId: 'kw_1',
+      text: 'sleep sounds',
+      bucket: null,
+      uncovered: false,
+      fields: [{ field: 'title', covered: false }, subtitle],
+    });
+    const unreadRow = coverageRow({
+      field: 'subtitle',
+      covered: false,
+      unread: true,
+    });
+    const storedAdd = {
+      fingerprint: 'fp_add',
+      rule: 'keyword.add_uncovered',
+      appId: 'app_1',
+      country: 'us',
+      keywordId: 'kw_1',
+      evidence: detectedAction('keyword.add_uncovered').evidence,
+    };
+    const unreadHome = actionContext([
+      contextApp({
+        trackedKeywords: [
+          trackedKeyword({ keywordId: 'kw_1', text: 'sleep sounds' }),
+        ],
+        coverage: [unreadRow],
+        subtitleUnread: true,
+      }),
+    ]);
+    const previewDraft = (drafted: Partial<ActionsMetadataAudit>) => {
+      const { service, metadata, prisma } = build(unreadHome, [storedAdd]);
+      metadata.auditForActions.mockResolvedValue({
+        ...audit,
+        store: Store.APP_STORE,
+        ...drafted,
+      });
+      return {
+        prisma,
+        preview: service.preview(
+          {
+            appId: 'app_1',
+            countries: ['us'],
+            draft: {
+              texts: { subtitle: 'Sleep Sounds Protein Recipes' },
+              localization: null,
+            },
+          },
+          dailyBudget(),
+          NOW,
+        ),
+      };
+    };
+
+    it('resolves it once the draft fills the subtitle with its keyword', async () => {
+      const { prisma, preview } = previewDraft({
+        coverage: [coverageRow({ field: 'subtitle', covered: true })],
+      });
+
+      expect(
+        (await preview).resolves.map((action) => action.fingerprint),
+      ).toEqual(['fp_add']);
+      expect(prisma.actionItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            appId: 'app_1',
+            rule: {
+              in: [
+                'keyword.add_uncovered',
+                'keyword.push_to_top10',
+                'metadata.fix_lint',
+              ],
+            },
+            status: { in: ['OPEN', 'SNOOZED'] },
+          },
+        }),
+      );
+    });
+
+    it('never credits the draft with a stored action the live listing already settles', async () => {
+      const titled = coverageRow({ field: 'subtitle', covered: false });
+      titled.fields[0] = { field: 'title', covered: true };
+      const { service, metadata } = build(
+        actionContext([
+          contextApp({
+            trackedKeywords: [
+              trackedKeyword({ keywordId: 'kw_1', text: 'sleep sounds' }),
+            ],
+            coverage: [titled],
+          }),
+        ]),
+        [storedAdd],
+      );
+      metadata.auditForActions.mockResolvedValue({
+        ...audit,
+        store: Store.APP_STORE,
+        coverage: [titled],
+      });
+
+      const preview = await service.preview(
+        {
+          appId: 'app_1',
+          countries: ['us'],
+          draft: { texts: { subtitle: 'Sleep Sounds' }, localization: null },
+        },
+        dailyBudget(),
+        NOW,
+      );
+
+      expect(preview.resolves).toEqual([]);
+    });
+
+    it('keeps holding it while the draft leaves the subtitle unread', async () => {
+      const { preview } = previewDraft({
+        coverage: [unreadRow],
+        subtitleUnread: true,
+      });
+
+      expect((await preview).resolves).toEqual([]);
+    });
   });
 });
