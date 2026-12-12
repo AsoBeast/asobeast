@@ -26,8 +26,13 @@ export const DEVELOPER_SUFFIXES: ReadonlySet<string> = new Set([
   'oy',
   'as',
   'bv',
+  'nv',
   'sa',
+  'sae',
+  'sl',
+  'spa',
   'srl',
+  'kk',
   'co',
   'corp',
   'corporation',
@@ -41,6 +46,11 @@ export const DEVELOPER_SUFFIXES: ReadonlySet<string> = new Set([
   'entertainment',
   'interactive',
 ]);
+
+const INITIALISM = /(?<![\p{L}\p{N}])\p{L}(?:\.\p{L})+\.?(?![\p{L}\p{N}])/gu;
+
+export const joinInitialisms = (name: string): string =>
+  name.replace(INITIALISM, (initialism) => initialism.replaceAll('.', ''));
 
 interface FlaggableApp {
   title: string;
@@ -85,7 +95,14 @@ function namedAfter(leader: FlaggableApp, keyword: string): boolean {
   if (misspells(searchKey(segment), phrase)) {
     return true;
   }
-  const words = searchKey(leader.developer ?? '').split(' ');
+  const developer = leader.developer ?? '';
+  return [developer, joinInitialisms(developer)].some((name) =>
+    developerNamed(name, phrase),
+  );
+}
+
+function developerNamed(developer: string, phrase: string): boolean {
+  const words = searchKey(developer).split(' ');
   const core = words.filter((word) => !DEVELOPER_SUFFIXES.has(word));
   if (core.length === 0) {
     return false;

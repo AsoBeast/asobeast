@@ -1,4 +1,4 @@
-import { SerpFlag } from '@asobeast/shared';
+import { KeywordClass, SerpFlag } from '@asobeast/shared';
 import { SerpLeader } from '../scoring/score-signals';
 import { contentWords } from './brand-words';
 import {
@@ -9,6 +9,7 @@ import {
   brandProfileOf,
   classifyKeyword,
   profileForListing,
+  withTrackedRivalNames,
 } from './keyword-class';
 
 const OWN_LISTING = contentWords(
@@ -687,5 +688,164 @@ describe('joined and spaced names', () => {
     expect(classOf('abc', { listingWords: [] }, ownProfile('A-Bc'))).toBe(
       'generic',
     );
+  });
+});
+
+describe('developer names with a dotted legal suffix', () => {
+  const ioProfile = brandProfileOf({
+    title: 'IO',
+    developer: 'PagoPA S.p.A.',
+    storeAppId: 'it.pagopa.io.app',
+    competitorTitles: [],
+  });
+  const leader = (title: string, developer: string): SerpLeader => ({
+    title,
+    developer,
+    storeAppId: null,
+  });
+
+  it('reads the developer name of the app as its own brand', () => {
+    expect(classOf('pagopa', { listingWords: [] }, ioProfile)).toBe('ownBrand');
+  });
+
+  it('reads a rival developer name of several words as a competitor brand', () => {
+    const leaders = [
+      leader('BancoPosta', 'Poste Italiane S.p.A.'),
+      leader('Satispay', 'Satispay Europe S.A.'),
+      leader('Weather', 'Meteo S.r.l.'),
+    ];
+    expect(
+      classOf(
+        'poste italiane',
+        { serpRelevance: 0.1, leaders, listingWords: [] },
+        ioProfile,
+      ),
+    ).toBe('competitorBrand');
+  });
+});
+
+describe('withTrackedRivalNames', () => {
+  const detected = (
+    text: string,
+    keywordClass: KeywordClass,
+    country = 'kz',
+  ) => ({
+    text,
+    country,
+    keywordClass,
+    keywordClassSource: 'detected' as const,
+  });
+  const owned = (text: string, keywordClass: KeywordClass) => ({
+    ...detected(text, keywordClass),
+    keywordClassSource: 'owner' as const,
+  });
+  const classesOf = (items: Parameters<typeof withTrackedRivalNames>[0]) =>
+    withTrackedRivalNames(items).map((item) => [
+      item.text,
+      item.keywordClass,
+      item.keywordClassSource,
+    ]);
+
+  it('reads a phrase holding a tracked competitor brand as one', () => {
+    expect(
+      classesOf([
+        detected('halyk', 'competitorBrand'),
+        detected('halyk переводы', 'generic'),
+        detected('переводы', 'generic'),
+      ]),
+    ).toEqual([
+      ['halyk', 'competitorBrand', 'detected'],
+      ['halyk переводы', 'competitorBrand', 'detected'],
+      ['переводы', 'generic', 'detected'],
+    ]);
+  });
+
+  it('reads a brand written joined or apart', () => {
+    expect(
+      classesOf([
+        detected('home bank', 'competitorBrand'),
+        detected('homebank kz', 'generic'),
+      ]),
+    ).toEqual([
+      ['home bank', 'competitorBrand', 'detected'],
+      ['homebank kz', 'competitorBrand', 'detected'],
+    ]);
+  });
+
+  it("follows the owner's class of the shorter keyword", () => {
+    expect(
+      classesOf([
+        owned('halyk', 'competitorBrand'),
+        detected('halyk переводы', 'generic'),
+        owned('kaspi', 'generic'),
+        detected('kaspi переводы', 'generic'),
+      ]),
+    ).toEqual([
+      ['halyk', 'competitorBrand', 'owner'],
+      ['halyk переводы', 'competitorBrand', 'detected'],
+      ['kaspi', 'generic', 'owner'],
+      ['kaspi переводы', 'generic', 'detected'],
+    ]);
+  });
+
+  it("keeps the owner's class and an own brand of the longer keyword", () => {
+    expect(
+      classesOf([
+        detected('halyk', 'competitorBrand'),
+        owned('halyk переводы', 'generic'),
+        detected('kaspi halyk', 'ownBrand'),
+      ]),
+    ).toEqual([
+      ['halyk', 'competitorBrand', 'detected'],
+      ['halyk переводы', 'generic', 'owner'],
+      ['kaspi halyk', 'ownBrand', 'detected'],
+    ]);
+  });
+
+  it('keeps every word of the tracked competitor brand', () => {
+    expect(
+      classesOf([
+        owned('my bank', 'competitorBrand'),
+        detected('bank loans', 'generic'),
+        detected('my bank loans', 'generic'),
+      ]),
+    ).toEqual([
+      ['my bank', 'competitorBrand', 'owner'],
+      ['bank loans', 'generic', 'detected'],
+      ['my bank loans', 'competitorBrand', 'detected'],
+    ]);
+  });
+
+  it('follows an owner brand made of function words but not a detected one', () => {
+    expect(
+      classesOf([
+        owned('about you', 'competitorBrand'),
+        detected('about you fashion', 'generic'),
+        detected('the app', 'competitorBrand'),
+        detected('the app store', 'generic'),
+      ]),
+    ).toEqual([
+      ['about you', 'competitorBrand', 'owner'],
+      ['about you fashion', 'competitorBrand', 'detected'],
+      ['the app', 'competitorBrand', 'detected'],
+      ['the app store', 'generic', 'detected'],
+    ]);
+  });
+
+  it('reads a competitor brand of another market apart', () => {
+    expect(
+      classesOf([
+        detected('halyk', 'competitorBrand', 'ru'),
+        detected('halyk переводы', 'generic'),
+      ]),
+    ).toEqual([
+      ['halyk', 'competitorBrand', 'detected'],
+      ['halyk переводы', 'generic', 'detected'],
+    ]);
+  });
+
+  it('leaves keywords without a class alone', () => {
+    const items = [{ text: 'halyk', country: 'kz' }];
+    expect(withTrackedRivalNames(items)).toEqual(items);
   });
 });
