@@ -65,7 +65,7 @@ test("a visibility day whose run finished after midnight UTC says so", async ({
 
   await expect(tooltip).toContainText(/Visibility\s*\d+/);
   await expect(tooltip).toContainText(
-    "The daily run finished after midnight UTC, so some keywords were checked the next day",
+    "The daily run finished after midnight UTC",
   );
 });
 

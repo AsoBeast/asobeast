@@ -40,7 +40,7 @@ A position is recorded on the UTC day its check runs, because a search result ca
 
 Days before the first daily run after the update are not marked, because AsoBeast did not record whether a run happened then.
 
-A run that starts late can still be going at midnight UTC. Checks after midnight count for the new day, and the tooltips of the rankings chart, the keyword charts, a keyword's position history and an app's visibility chart end the run's own day with **The daily run finished after midnight UTC, so some keywords were checked the next day**. That day's own run does not search a keyword again once every app tracking it, and their competitors, has a check that day. A run a person starts still searches everything.
+A run that starts late can still be going at midnight UTC. Checks after midnight count for the new day, and the tooltips of the rankings chart, the keyword charts, a keyword's position history and an app's visibility chart end the run's own day with **The daily run finished after midnight UTC**. That day's own run does not search a keyword again once every app tracking it, and their competitors, has a check that day. A run a person starts still searches everything.
 
 If the machine is often off at 03:00 UTC, set `CRON_DAILY` to an hour it is usually on. A schedule with several times a day still runs once per UTC day, at the first of them. A schedule paused with a date that rarely comes is never caught up.
 

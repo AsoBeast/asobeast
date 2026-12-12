@@ -1,8 +1,7 @@
 import type { DailyRuns } from "@asobeast/shared";
 
 export const NO_DAILY_RUN = "No daily run that day";
-export const RUN_PAST_MIDNIGHT =
-  "The daily run finished after midnight UTC, so some keywords were checked the next day";
+export const RUN_PAST_MIDNIGHT = "The daily run finished after midnight UTC";
 
 export function missedDays(runs: DailyRuns | undefined): ReadonlySet<string> {
   return new Set(

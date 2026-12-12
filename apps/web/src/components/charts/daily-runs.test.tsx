@@ -105,7 +105,7 @@ describe("NoDailyRunNote", () => {
     );
 
     expect(markup).toContain(
-      "<span>The daily run finished after midnight UTC, so some keywords were checked the next day</span>",
+      "<span>The daily run finished after midnight UTC</span>",
     );
   });
 });
