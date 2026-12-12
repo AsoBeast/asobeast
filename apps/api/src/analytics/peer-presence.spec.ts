@@ -3,6 +3,7 @@ import { addDays, toDateKey } from './days';
 import {
   DayLists,
   PresenceDay,
+  anchoredOn,
   chainBackwards,
   countedLists,
   firstOccurrences,
@@ -46,12 +47,14 @@ const levelsOf = (
   keywords: ReadonlyMap<string, DayLists>,
   app: string,
 ): number[] => {
-  const days = presenceDays(keywords, WINDOW);
-  const { live, held } = heldOn(keywords, WINDOW[WINDOW.length - 1]);
+  const last = WINDOW[WINDOW.length - 1];
+  const anchored = anchoredOn(keywords, last);
+  const days = presenceDays(anchored, WINDOW);
+  const { live, held } = heldOn(anchored, last);
   const anchor = ((held.get(app) ?? 0) / live) * 100;
   return chainBackwards(
     anchor,
-    days.map((day) => stepOf(day, [app])),
+    days.map((day) => stepOf(day, [app], live)),
   );
 };
 
@@ -193,17 +196,72 @@ describe('presenceDays', () => {
   });
 });
 
+describe('anchoredOn', () => {
+  const lists = (days: readonly number[]): DayLists =>
+    new Map(days.map((offset) => [DAYS[offset], BASE] as const));
+
+  it('keeps the unbroken run of lists that reaches the day', () => {
+    const anchored = anchoredOn(
+      new Map([['k01', lists([0, 1, 2, 5, 7, 9])]]),
+      DAYS[9],
+    );
+    expect([...(anchored.get('k01')?.keys() ?? [])]).toEqual([
+      DAYS[9],
+      DAYS[7],
+      DAYS[5],
+      DAYS[2],
+      DAYS[1],
+      DAYS[0],
+    ]);
+  });
+
+  it('starts the run after a gap of more than three days', () => {
+    const anchored = anchoredOn(
+      new Map([['k01', lists([0, 1, 2, 6, 9])]]),
+      DAYS[9],
+    );
+    expect([...(anchored.get('k01')?.keys() ?? [])]).toEqual([
+      DAYS[9],
+      DAYS[6],
+    ]);
+  });
+
+  it('leaves out a keyword without a list within three days of the day', () => {
+    const anchored = anchoredOn(
+      new Map([
+        ['k01', lists([5])],
+        ['k02', lists([6, 9])],
+      ]),
+      DAYS[9],
+    );
+    expect([...anchored.keys()]).toEqual(['k02']);
+  });
+
+  it('leaves out the lists after the day', () => {
+    const anchored = anchoredOn(new Map([['k01', lists([7, 8])]]), DAYS[7]);
+    expect([...(anchored.get('k01')?.keys() ?? [])]).toEqual([DAYS[7]]);
+  });
+});
+
 describe('stepOf', () => {
   const moves = new Map([['own', { gained: 1, lost: 3 }]]);
 
   it('is 0 when no keyword is live', () => {
-    expect(stepOf({ date: DAYS[5], live: 0, checked: 0, moves }, ['own'])).toBe(
-      0,
-    );
+    expect(
+      stepOf({ date: DAYS[5], live: 0, checked: 0, moves }, ['own'], 0),
+    ).toBe(0);
   });
 
   it('is 0 for no apps', () => {
-    expect(stepOf({ date: DAYS[5], live: 20, checked: 20, moves }, [])).toBe(0);
+    expect(
+      stepOf({ date: DAYS[5], live: 20, checked: 20, moves }, [], 20),
+    ).toBe(0);
+  });
+
+  it("divides by the line's live keywords, not the day's", () => {
+    expect(
+      stepOf({ date: DAYS[5], live: 10, checked: 10, moves }, ['own'], 20),
+    ).toBe(-10);
   });
 
   it('averages the moves of several apps over the live keywords', () => {
@@ -212,10 +270,11 @@ describe('stepOf', () => {
       ['b', { gained: 2, lost: 0 }],
     ]);
     expect(
-      stepOf({ date: DAYS[5], live: 20, checked: 20, moves: pooled }, [
-        'a',
-        'b',
-      ]),
+      stepOf(
+        { date: DAYS[5], live: 20, checked: 20, moves: pooled },
+        ['a', 'b'],
+        20,
+      ),
     ).toBe(-5);
   });
 });
