@@ -24,8 +24,14 @@ function leftOutReason(peer: PeerComparisonApp): string | null {
     : "Too few shared keywords for the peers' line";
 }
 
-const showLabel = (count: number) =>
-  count === 1 ? "Show the 1 peer" : `Show the ${count} peers`;
+function showLabel(peers: readonly PeerComparisonApp[]): string {
+  const pooled = peers.filter((peer) => peer.pooled).length;
+  if (pooled === peers.length) {
+    return pooled === 1 ? "Show the 1 peer" : `Show the ${pooled} peers`;
+  }
+  const inLine = pooled === 0 ? "none" : String(pooled);
+  return `Show the ${peers.length} apps, ${inLine} in the peers' line`;
+}
 
 function byPoolThenKeywords(a: PeerComparisonApp, b: PeerComparisonApp) {
   return Number(b.pooled) - Number(a.pooled) || b.keywords - a.keywords;
@@ -61,7 +67,7 @@ export function PeerList({ peers }: { peers: PeerComparisonApp[] }) {
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger asChild>
         <Button variant="ghost" size="sm" className="-ml-2 print:hidden">
-          {open ? "Hide the peers" : showLabel(peers.length)}
+          {open ? "Hide the peers" : showLabel(peers)}
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent>
