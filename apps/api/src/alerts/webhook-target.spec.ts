@@ -117,14 +117,10 @@ describe('assertDeliverableUrl', () => {
     );
   });
 
-  it.each([
-    'http://localhost.localdomain/x',
-    'http://hooks.localdomain:8080/x',
-    'http://HOOKS.LOCALDOMAIN./x',
-  ])('refuses the local domain name %s', (url) => {
-    expect(() => assertDeliverableUrl(url)).toThrow(
-      'resolves inside this network',
-    );
+  it('leaves a name under localdomain to the check on the socket', () => {
+    expect(() =>
+      assertDeliverableUrl('http://hooks.localdomain/x'),
+    ).not.toThrow();
   });
 
   it.each([

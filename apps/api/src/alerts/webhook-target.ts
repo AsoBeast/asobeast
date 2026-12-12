@@ -47,13 +47,7 @@ for (const [address, prefix] of BLOCKED_V6) {
   blocked.addSubnet(address, prefix, 'ipv6');
 }
 
-const LOCAL_SUFFIXES = [
-  '.localhost',
-  '.local',
-  '.localdomain',
-  '.internal',
-  '.home.arpa',
-];
+const LOCAL_SUFFIXES = ['.localhost', '.local', '.internal', '.home.arpa'];
 
 export interface WebhookTargetOptions {
   allowPrivate?: boolean;
