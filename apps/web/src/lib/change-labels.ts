@@ -1,4 +1,13 @@
-import { CHANGE_FIELD_LABELS, type ChangeField } from "@asobeast/shared";
+import {
+  CHANGE_FIELD_LABELS,
+  CHANGE_FIELDS,
+  type ChangeField,
+} from "@asobeast/shared";
+import { formatList } from "./format";
 
 export const changedFieldsLabel = (fields: readonly ChangeField[]) =>
-  fields.map((field) => CHANGE_FIELD_LABELS[field]).join(", ");
+  formatList(
+    CHANGE_FIELDS.filter((field) => fields.includes(field)).map(
+      (field) => CHANGE_FIELD_LABELS[field],
+    ),
+  );

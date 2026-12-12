@@ -238,7 +238,7 @@ function PeerReading({
       <p data-slot="peer-sentence" className="text-dense text-muted-foreground">
         {peerSentence(data)}
       </p>
-      <PeerList peers={data.peers} />
+      <PeerList peers={data.peers} hasLine={data.pool !== null} />
     </>
   );
 }

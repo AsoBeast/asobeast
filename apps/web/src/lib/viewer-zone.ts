@@ -11,8 +11,12 @@ export const VIEWER_CLOCK_COOKIE = "asobeast_clock";
 
 const VIEWER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
+export function cookieZone(value: string | undefined): string | null {
+  return isValidTimeZone(value) ? value : null;
+}
+
 export function trustedZone(value: string | undefined): string {
-  return isValidTimeZone(value) ? value : "UTC";
+  return cookieZone(value) ?? "UTC";
 }
 
 export function trustedClock(value: string | undefined): ClockFormat {

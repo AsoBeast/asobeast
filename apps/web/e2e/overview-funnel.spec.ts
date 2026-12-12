@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { APP_RIVAL_ID } from "./fixtures.mts";
 import { settled } from "./page-errors.mts";
 import { expect, test } from "./session.mts";
 import {
@@ -244,6 +245,15 @@ test("shows no store funnel while store connections are off", async ({
     page.getByRole("heading", { name: "Search visibility", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /^Visibility/ })).toBeVisible();
+  await expect(page.getByText(/^Store funnel/)).toHaveCount(0);
+});
+
+test("shows no store funnel on a competitor's overview", async ({ page }) => {
+  await page.goto(`/apps/${APP_RIVAL_ID}`);
+
+  await expect(
+    page.getByRole("heading", { name: "Metadata coverage" }),
+  ).toBeVisible();
   await expect(page.getByText(/^Store funnel/)).toHaveCount(0);
 });
 

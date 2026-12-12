@@ -3,6 +3,7 @@ import {
   browserValueStore,
   clockCookie,
   clockCookieToWrite,
+  cookieZone,
   readBrowserClock,
   trustedClock,
   trustedZone,
@@ -20,6 +21,14 @@ describe("trustedZone", () => {
     expect(trustedZone("+0200")).toBe("UTC");
     expect(trustedZone("Mars/Olympus")).toBe("UTC");
     expect(trustedZone("Asia/Tokyo")).toBe("Asia/Tokyo");
+  });
+});
+
+describe("cookieZone", () => {
+  it("reads no zone from a missing or untrusted cookie", () => {
+    expect(cookieZone(undefined)).toBeNull();
+    expect(cookieZone("Mars/Olympus")).toBeNull();
+    expect(cookieZone("Asia/Tokyo")).toBe("Asia/Tokyo");
   });
 });
 
