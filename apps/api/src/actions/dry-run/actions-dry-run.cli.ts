@@ -11,6 +11,7 @@ import {
   parseDryRunCommand,
   previewReport,
 } from './actions-dry-run-command';
+import { draftDryRun } from './draft-dry-run';
 import { withoutBootWrites } from './read-only-boot';
 
 async function report(
@@ -20,15 +21,16 @@ async function report(
 ): Promise<unknown> {
   const budget = await budgets.estimate();
   if (command.draft && command.appId) {
-    const draft = parseDraftFile(await readFile(command.draft.file, 'utf8'));
-    const result = await preview.preview(
+    const texts = parseDraftFile(await readFile(command.draft.file, 'utf8'));
+    const { preview: result } = await draftDryRun(
       {
         appId: command.appId,
-        countries: [command.draft.country],
-        draft: { texts: draft, localization: null },
+        country: command.draft.country,
+        texts,
+        budget,
+        now: command.now,
       },
-      budget,
-      command.now,
+      { actions: preview },
     );
     return previewReport(
       { ...command, appId: command.appId, draft: command.draft },

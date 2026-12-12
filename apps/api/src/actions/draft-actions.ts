@@ -3,6 +3,7 @@ import {
   ActionPlacement,
   ActionRule,
   CoveragePreviewRequest,
+  CoveragePreviewResult,
   DraftActionPreview,
   DraftPreviewedAction,
   MetadataField,
@@ -10,6 +11,7 @@ import {
 import { ListingDraftTexts } from '../metadata/draft-coverage';
 import { ExistingAction, nextLifecycle } from './action-lifecycle';
 import { ActionPreview, PreviewedAction } from './action-preview';
+import type { ListingDraftRequest } from './action-preview.service';
 import { WAITING_STATUSES } from './action-writes';
 
 export const DRAFT_PREVIEW_RULES: readonly ActionRule[] = [
@@ -55,6 +57,18 @@ export const draftTexts = ({
   shortDescription,
   keywordField,
   description,
+});
+
+export const draftPreviewRequest = (
+  request: CoveragePreviewRequest,
+  coverage: CoveragePreviewResult,
+): ListingDraftRequest => ({
+  appId: coverage.appId,
+  countries: coverage.markets,
+  draft: {
+    texts: draftTexts(request),
+    localization: coverage.localization ?? null,
+  },
 });
 
 const advisedPlacement = (
