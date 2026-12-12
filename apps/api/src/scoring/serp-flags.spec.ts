@@ -111,6 +111,22 @@ describe('serpFlags', () => {
     expect(serpFlags(page(topTen, 'pagopa'))).toContain('brand');
   });
 
+  it('keeps a developer name whose initials the keyword writes apart', () => {
+    const topTen = [
+      {
+        title: 'Banking for clients',
+        developer: 'J.P. Morgan',
+        ratingCount: 300_000,
+      },
+      ...Array.from({ length: 9 }, (_, index) => ({
+        title: `Wallet ${index}`,
+        ratingCount: 2_000,
+      })),
+    ];
+    expect(serpFlags(page(topTen, 'j p morgan'))).toContain('brand');
+    expect(serpFlags(page(topTen, 'jp morgan'))).toContain('brand');
+  });
+
   it.each([
     [0, true],
     [1, true],

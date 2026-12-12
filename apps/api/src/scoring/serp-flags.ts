@@ -95,7 +95,14 @@ function namedAfter(leader: FlaggableApp, keyword: string): boolean {
   if (misspells(searchKey(segment), phrase)) {
     return true;
   }
-  const words = searchKey(joinInitialisms(leader.developer ?? '')).split(' ');
+  const developer = leader.developer ?? '';
+  return [developer, joinInitialisms(developer)].some((name) =>
+    developerNamed(name, phrase),
+  );
+}
+
+function developerNamed(developer: string, phrase: string): boolean {
+  const words = searchKey(developer).split(' ');
   const core = words.filter((word) => !DEVELOPER_SUFFIXES.has(word));
   if (core.length === 0) {
     return false;
