@@ -1,10 +1,10 @@
 import {
   completionHours,
   dueDailyRunDate,
+  firstDueSlot,
   nextDailyRun,
   nextRun,
   nextWeeklyRun,
-  previousRun,
 } from './daily-schedule';
 
 describe('nextDailyRun', () => {
@@ -158,23 +158,28 @@ describe('nextRun', () => {
   });
 });
 
-describe('previousRun', () => {
-  it('counts the slot itself', () => {
-    expect(
-      previousRun('0 3 * * *', new Date('2026-12-07T03:00:00.000Z')),
-    ).toEqual(new Date('2026-12-07T03:00:00.000Z'));
+describe('firstDueSlot', () => {
+  const slot = (cron: string, at: string) =>
+    firstDueSlot(cron, new Date(at))?.toISOString() ?? null;
+
+  it('answers the first slot of the day once it has passed', () => {
+    expect(slot('0 3,15 * * *', '2026-12-07T16:00:00Z')).toBe(
+      '2026-12-07T03:00:00.000Z',
+    );
+    expect(slot('0 3 * * *', '2026-12-07T03:00:00Z')).toBe(
+      '2026-12-07T03:00:00.000Z',
+    );
   });
 
-  it('answers the day before until the slot is reached', () => {
-    expect(
-      previousRun('0 3 * * *', new Date('2026-12-07T02:59:59.999Z')),
-    ).toEqual(new Date('2026-12-06T03:00:00.000Z'));
+  it('answers nothing before the slot or for no schedule', () => {
+    expect(slot('0 3 * * *', '2026-12-07T02:59:59Z')).toBeNull();
+    expect(slot('', '2026-12-07T05:00:00Z')).toBeNull();
   });
 
-  it('reports nothing for a pattern that is not cron', () => {
-    const now = new Date('2026-12-07T05:00:00Z');
-    expect(previousRun('', now)).toBeNull();
-    expect(previousRun('not a cron', now)).toBeNull();
+  it('counts a slot at midnight as the day it starts', () => {
+    expect(slot('0 0 * * *', '2026-12-07T00:00:00Z')).toBe(
+      '2026-12-07T00:00:00.000Z',
+    );
   });
 });
 
