@@ -3,10 +3,17 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { PrismaService } from '../prisma/prisma.service';
 import { AppFoldersService } from './app-folders.service';
 import type { AppsService } from './apps.service';
+
+const foreignKeyViolation = () =>
+  new Prisma.PrismaClientKnownRequestError(
+    'Foreign key constraint violated on the constraint: `App_folderId_workspaceId_fkey`',
+    { code: 'P2003', clientVersion: '7.10.0' },
+  );
 
 describe('AppFoldersService', () => {
   let service: AppFoldersService;
@@ -208,6 +215,19 @@ describe('AppFoldersService', () => {
         NotFoundException,
       );
     });
+
+    it('answers a conflict when an app moves into the folder while it is deleted', async () => {
+      (prisma.appFolder.findFirst as jest.Mock).mockResolvedValue({
+        id: 'fld_1',
+      });
+      (prisma.appFolder.delete as jest.Mock).mockRejectedValue(
+        foreignKeyViolation(),
+      );
+
+      await expect(service.delete('fld_1')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
   });
 
   describe('assignFolder', () => {
@@ -241,6 +261,22 @@ describe('AppFoldersService', () => {
 
       await expect(
         service.assignFolder('app_1', { folderId: 'missing_folder' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('answers not found when the folder is deleted while the app moves into it', async () => {
+      (prisma.app.findFirst as jest.Mock).mockResolvedValue({
+        id: 'app_1',
+        isCompetitor: false,
+        groupId: null,
+      });
+      (prisma.appFolder.findFirst as jest.Mock).mockResolvedValue({
+        id: 'fld_1',
+      });
+      (prisma.app.update as jest.Mock).mockRejectedValue(foreignKeyViolation());
+
+      await expect(
+        service.assignFolder('app_1', { folderId: 'fld_1' }),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
