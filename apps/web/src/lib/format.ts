@@ -367,6 +367,15 @@ export function momentDay(value: string | number, zone: string): string {
   );
 }
 
+export function zoneDayStart(day: string, zone: string): string {
+  const midnight = Date.parse(`${day}T00:00:00.000Z`);
+  const engine = engineZone(zone);
+  const offsetAt = (instant: number) =>
+    tzOffset(engine, new Date(instant)) * MINUTE_MS;
+  const start = midnight - offsetAt(midnight - offsetAt(midnight));
+  return new Date(start).toISOString();
+}
+
 export function formatUtcDateTime(value: string, clock: ClockFormat): string {
   return formatMoment(value, "UTC", clock);
 }

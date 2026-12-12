@@ -29,11 +29,8 @@ import {
 } from "@/components/layout/feed-row";
 import { FeedRowsSkeleton } from "./skeletons";
 import { PANEL_COUNT, PANEL_HEADER } from "@/components/layout/panel-classes";
-import { dayBefore } from "@/lib/utc-day";
 import { EmptyState } from "@/components/ui/empty-state";
-
-const WINDOW_DAYS = 7;
-const DAYS_BEFORE_TODAY = WINDOW_DAYS - 1;
+import { recentAlertsSince } from "./recent-alerts";
 
 function AlertLine({
   item,
@@ -69,11 +66,9 @@ function AlertLine({
   );
 }
 
-function AlertList({ today }: { today: string }) {
+function AlertList({ now }: { now: number }) {
   const zone = useViewerZone();
-  const read = useQuery(
-    alertRecentOptions(dayBefore(today, DAYS_BEFORE_TODAY)),
-  );
+  const read = useQuery(alertRecentOptions(recentAlertsSince(now, zone)));
 
   if (failedRead(read)) {
     return (
@@ -104,7 +99,7 @@ function AlertList({ today }: { today: string }) {
   );
 }
 
-export function AlertsCard({ today }: { today: string }) {
+export function AlertsCard({ now }: { now: number }) {
   return (
     <Card className="h-full">
       <CardHeader className={PANEL_HEADER}>
@@ -114,7 +109,7 @@ export function AlertsCard({ today }: { today: string }) {
         <CardAction className={PANEL_COUNT}>Last 7 days</CardAction>
       </CardHeader>
       <CardContent className="px-2">
-        <AlertList today={today} />
+        <AlertList now={now} />
       </CardContent>
     </Card>
   );
