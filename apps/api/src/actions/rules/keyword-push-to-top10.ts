@@ -26,7 +26,7 @@ import type { ActionDetector, DetectedAction } from '../action-rule';
 import { MarketPlan } from '../placement-plan';
 import { heldFirstWithin } from './held-first-within';
 import { accentSiblings, yieldsToRepresentative } from './accent-siblings';
-import { heldWhileLost } from '../listing-loss';
+import { heldWhileLost, listingLost } from '../listing-loss';
 import { unreadListing } from '../unread-listing';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import { plannedUncovered, planKey } from './keyword-add-uncovered';
@@ -220,6 +220,7 @@ function unreadHeldSlots(
       return (
         app.heldCappedFingerprints.has(fingerprint) &&
         !candidateFingerprints.has(fingerprint) &&
+        !listingLost(app, subject.rule, subject.country) &&
         unreadListing(app, subject)
       );
     }).length;
