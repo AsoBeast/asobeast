@@ -780,6 +780,19 @@ describe('readSimilarShelfDocument', () => {
     expect(shelf.shelf).toBe('similarItemsDownloading');
   });
 
+  it('refuses an empty similar shelf beside a downloading shelf it cannot read', () => {
+    expect(() =>
+      readSimilarShelfDocument(
+        cheerio.load(
+          pageOf({
+            similarItems: shelfOf([]),
+            similarItemsDownloading: shelfOf([{ title: 'No id' }]),
+          }),
+        ),
+      ),
+    ).toThrow('similar shelf carries an unreadable item');
+  });
+
   it('refuses a page whose both shelves carry no item array', () => {
     expect(() =>
       readSimilarShelfDocument(
