@@ -1,7 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsISO8601, IsOptional, Matches } from 'class-validator';
+import { IsOptional, Matches } from 'class-validator';
 import { UTC_DATE_PATTERN } from '@asobeast/shared';
 import { NotBefore } from '../../common/validation/not-before.decorator';
+import { IsIsoDate } from '../../common/validation/iso-date.decorator';
 
 export class DailyRunsQueryDto {
   @ApiPropertyOptional({
@@ -11,7 +12,7 @@ export class DailyRunsQueryDto {
   })
   @IsOptional()
   @Matches(UTC_DATE_PATTERN)
-  @IsISO8601({ strict: true })
+  @IsIsoDate()
   from?: string;
 
   @ApiPropertyOptional({
@@ -21,7 +22,7 @@ export class DailyRunsQueryDto {
   })
   @IsOptional()
   @Matches(UTC_DATE_PATTERN)
-  @IsISO8601({ strict: true })
+  @IsIsoDate()
   @NotBefore('from')
   to?: string;
 }

@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsISO8601, IsOptional, Matches } from 'class-validator';
+import { IsOptional, Matches } from 'class-validator';
 import { UTC_DATE_PATTERN } from '@asobeast/shared';
+import { IsIsoDate } from '../../common/validation/iso-date.decorator';
 
 export class SerpQueryDto {
   @ApiPropertyOptional({
@@ -9,6 +10,6 @@ export class SerpQueryDto {
   })
   @IsOptional()
   @Matches(UTC_DATE_PATTERN)
-  @IsISO8601({ strict: true })
+  @IsIsoDate()
   date?: string;
 }
