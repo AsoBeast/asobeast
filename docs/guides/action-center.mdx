@@ -95,6 +95,7 @@ Some actions describe something the run cannot see today, and a rule that finds 
 - An app the store no longer lists, or a market it left, as described under the rules.
 - A keyword you paused, for every keyword action except retire a keyword that never ranks, which asks you to pause it.
 - A market whose listing AsoBeast could not read in this run, for the actions that advise listing text and for store rule problems. A market with no active keyword is not read at all, so listing advice for a paused keyword waits until the keyword is active again or you dismiss it.
+- A market whose App Store subtitle AsoBeast could not read in its newest capture, which the metadata page marks as not read. A store rule problem in its subtitle or keyword field waits, because those rules compare the field with the subtitle, and so does a keyword action whose keyword the subtitle could hold: adding a keyword no read field holds, and moving a keyword into the title or subtitle when neither holds it. Title and description problems, and a keyword a read field already holds, are judged as usual.
 - A rule that compares positions between days, while a change of the store's search lies inside its window, as described below.
 
 A search for which the store listed no apps is not counted as a fallen keyword by the two rank drop rules; visibility still counts it as not found.

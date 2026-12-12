@@ -87,3 +87,22 @@ export function judgeKeywordCoverage(
       wordsSplit(keyword.text, surfaces, localized, STRONG_SPLIT_FIELDS),
   };
 }
+
+export interface JudgedCoverage {
+  fields: readonly CoverageFieldStatus[];
+  wordsSplit?: boolean;
+  strongSplit?: boolean;
+}
+
+export function unreadCouldHold(
+  coverage: JudgedCoverage,
+  within: readonly MetadataField[] = coverage.fields.map(({ field }) => field),
+): boolean {
+  const judged = coverage.fields.filter(({ field }) => within.includes(field));
+  return (
+    coverage.wordsSplit !== true &&
+    coverage.strongSplit !== true &&
+    !judged.some((status) => status.covered) &&
+    judged.some((status) => status.unread === true)
+  );
+}

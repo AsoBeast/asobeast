@@ -9,6 +9,7 @@ import {
   KeywordPlacement,
   placementPurpose,
 } from '../../metadata/keyword-placements';
+import { unreadCouldHold } from '../../metadata/keyword-coverage-judge';
 import type { ActionCoverageRow } from '../../metadata/listing-audit-builder';
 import { STRONG_FIELDS } from '../../metadata/strong-fields';
 import { median } from '../../scoring/curves';
@@ -25,7 +26,8 @@ import type { ActionDetector, DetectedAction } from '../action-rule';
 import { MarketPlan } from '../placement-plan';
 import { heldFirstWithin } from './held-first-within';
 import { accentSiblings, yieldsToRepresentative } from './accent-siblings';
-import { heldWhileLost } from '../listing-loss';
+import { heldWhileLost, listingLost } from '../listing-loss';
+import { unreadListing } from '../unread-listing';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import { plannedUncovered, planKey } from './keyword-add-uncovered';
 import { detectKeywordDefend } from './keyword-defend';
@@ -99,14 +101,12 @@ function weaklyCovered(
   store: Store,
 ): MetadataField[] | null {
   if (!row || placementPurpose(row, store) !== 'strengthen') return null;
-  const strong = STRONG_FIELDS[store];
-  const strongUnread = row.fields.some(
-    (field) => strong.includes(field.field) && field.unread === true,
-  );
   const covered = row.fields
     .filter((field) => field.covered)
     .map((field) => field.field);
-  return strongUnread || covered.length === 0 ? null : covered;
+  return unreadCouldHold(row, STRONG_FIELDS[store]) || covered.length === 0
+    ? null
+    : covered;
 }
 
 function strongAdvice(
@@ -199,6 +199,33 @@ function withoutSiblings(
   );
 }
 
+function unreadHeldSlots(
+  app: ActionContextApp,
+  candidates: readonly DetectedAction[],
+): number {
+  const candidateFingerprints = new Set(candidates.map(actionFingerprint));
+  return appListings(app)
+    .flatMap((market) =>
+      app.trackedKeywords.map((keyword) => ({
+        rule: 'keyword.push_to_top10' as const,
+        appId: app.id,
+        store: app.store,
+        country: market.country,
+        keywordId: keyword.keywordId,
+        discriminator: null,
+      })),
+    )
+    .filter((subject) => {
+      const fingerprint = actionFingerprint(subject);
+      return (
+        app.heldCappedFingerprints.has(fingerprint) &&
+        !candidateFingerprints.has(fingerprint) &&
+        !listingLost(app, subject.rule, subject.country) &&
+        unreadListing(app, subject)
+      );
+    }).length;
+}
+
 function detectForApp(
   app: ActionContextApp,
   { claimed, holds, plans }: PushClaims,
@@ -216,11 +243,12 @@ function detectForApp(
   const blocked = (detection: DetectedAction): boolean =>
     detection.withheld === true ||
     claimed.has(`${app.id}:${detection.keywordId}`);
-  const heldSlots = candidates.filter(
-    (detection) =>
-      blocked(detection) &&
-      app.heldCappedFingerprints.has(actionFingerprint(detection)),
-  ).length;
+  const heldSlots =
+    candidates.filter(
+      (detection) =>
+        blocked(detection) &&
+        app.heldCappedFingerprints.has(actionFingerprint(detection)),
+    ).length + unreadHeldSlots(app, candidates);
 
   const ranked = candidates
     .filter((detection) => !blocked(detection))

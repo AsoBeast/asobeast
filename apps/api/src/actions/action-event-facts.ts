@@ -52,5 +52,8 @@ export const keepsEventFacts = (row: StoredStatus): boolean =>
   (row.status === 'DONE' || waits(row)) &&
   (EVENT_FACT_RULES as readonly string[]).includes(row.rule);
 
+const doneLint = (row: StoredStatus): boolean =>
+  row.status === 'DONE' && row.rule === 'metadata.fix_lint';
+
 export const readsStoredEvidence = (row: StoredStatus): boolean =>
-  waits(row) || keepsEventFacts(row);
+  waits(row) || keepsEventFacts(row) || doneLint(row);

@@ -1,4 +1,4 @@
-import type { ActionRule } from '@asobeast/shared';
+import type { ActionRule, KeywordCoverageRow } from '@asobeast/shared';
 import type { ActionContextApp } from './action-context';
 import {
   cannotConfirm,
@@ -174,6 +174,171 @@ describe('cannotJudge', () => {
         NOW,
       ),
     ).toBe(false);
+  });
+
+  describe('a subtitle the capture could not read', () => {
+    const notRead = {
+      field: 'subtitle' as const,
+      covered: false,
+      unread: true,
+    };
+    const row = (
+      fields: KeywordCoverageRow['fields'],
+      overrides: Partial<KeywordCoverageRow> = {},
+    ): KeywordCoverageRow => ({
+      keywordId: 'kw_1',
+      text: 'photo editor',
+      bucket: null,
+      uncovered: false,
+      fields,
+      ...overrides,
+    });
+    const unreadIn = (
+      country: string,
+      coverage: KeywordCoverageRow[],
+      overrides: Partial<ActionContextApp> = {},
+    ) =>
+      contextOf({
+        trackedKeywords: [trackedKeyword({ keywordId: 'kw_1', country })],
+        ...(country === 'us'
+          ? { coverage, subtitleUnread: true }
+          : {
+              marketMetadata: [
+                marketEntry(country, { coverage, subtitleUnread: true }),
+              ],
+            }),
+        ...overrides,
+      });
+    const unknown = [row([{ field: 'title', covered: false }, notRead])];
+
+    it.each(['keyword.add_uncovered', 'keyword.push_to_top10'] as const)(
+      'holds %s of a keyword the unread subtitle could hold',
+      (rule) => {
+        expect(cannotJudge(unreadIn('us', unknown), subject(rule), NOW)).toBe(
+          true,
+        );
+      },
+    );
+
+    it('holds an add action of a localized market whose subtitle was not read', () => {
+      expect(
+        cannotJudge(
+          unreadIn('gb', unknown),
+          subject('keyword.add_uncovered', { country: 'gb' }),
+          NOW,
+        ),
+      ).toBe(true);
+    });
+
+    it('holds a push action covered only by the keyword field', () => {
+      const weak = [
+        row([
+          { field: 'title', covered: false },
+          notRead,
+          { field: 'keywordField', covered: true },
+        ]),
+      ];
+
+      expect(
+        cannotJudge(
+          unreadIn('us', weak),
+          subject('keyword.push_to_top10'),
+          NOW,
+        ),
+      ).toBe(true);
+      expect(
+        cannotJudge(
+          unreadIn('us', weak),
+          subject('keyword.add_uncovered'),
+          NOW,
+        ),
+      ).toBe(false);
+    });
+
+    it.each(['keyword.add_uncovered', 'keyword.push_to_top10'] as const)(
+      'judges %s of a keyword the title covers',
+      (rule) => {
+        const titled = [row([{ field: 'title', covered: true }, notRead])];
+
+        expect(cannotJudge(unreadIn('us', titled), subject(rule), NOW)).toBe(
+          false,
+        );
+      },
+    );
+
+    it('judges an add action of a keyword whose words are split', () => {
+      const split = [
+        row([{ field: 'title', covered: false }, notRead], {
+          wordsSplit: true,
+        }),
+      ];
+
+      expect(
+        cannotJudge(
+          unreadIn('us', split),
+          subject('keyword.add_uncovered'),
+          NOW,
+        ),
+      ).toBe(false);
+    });
+
+    it('judges a keyword action of a keyword without a coverage row', () => {
+      expect(
+        cannotJudge(unreadIn('us', []), subject('keyword.add_uncovered'), NOW),
+      ).toBe(false);
+    });
+
+    it.each(['subtitle', 'keywordField', null])(
+      'holds a %s lint action of the market whose subtitle was not read',
+      (lintField) => {
+        const context = unreadIn('gb', []);
+        const lint = (country: string) =>
+          subject('metadata.fix_lint', { country, keywordId: null, lintField });
+
+        expect(cannotJudge(context, lint('gb'), NOW)).toBe(true);
+        expect(cannotJudge(context, lint('us'), NOW)).toBe(false);
+      },
+    );
+
+    it.each(['title', 'description'])(
+      'judges a %s lint action, which never reads the subtitle',
+      (lintField) => {
+        expect(
+          cannotJudge(
+            unreadIn('gb', []),
+            subject('metadata.fix_lint', {
+              country: 'gb',
+              keywordId: null,
+              lintField,
+            }),
+            NOW,
+          ),
+        ).toBe(false);
+      },
+    );
+
+    it('never holds a rule that does not read the listing', () => {
+      expect(
+        cannotJudge(unreadIn('us', unknown), subject('keyword.defend'), NOW),
+      ).toBe(false);
+    });
+
+    it('judges the same rows once the subtitle reads again', () => {
+      const read = unreadIn('us', [row([{ field: 'title', covered: false }])], {
+        subtitleUnread: false,
+      });
+
+      expect(cannotJudge(read, subject('keyword.add_uncovered'), NOW)).toBe(
+        false,
+      );
+      expect(
+        cannotJudge(
+          read,
+          subject('metadata.fix_lint', { keywordId: null }),
+          NOW,
+        ),
+      ).toBe(false);
+    });
   });
 
   it.each([...KEYWORD_RULES])('judges %s of an active keyword', (rule) => {

@@ -72,6 +72,30 @@ test("marks an unread subtitle as not read instead of missing from it", async ({
   ).toHaveCount(0);
 });
 
+test("counts a keyword an unread subtitle could hold as not covered", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [METADATA_AUDIT_COOKIE]: SUBTITLE_UNREAD_VARIANT,
+  });
+  await page.goto("/apps/app-1/metadata");
+
+  await expect(page.getByText("1 of 3 covered", { exact: true })).toBeVisible();
+  const status = page.getByRole("list", { name: "Work left on this listing" });
+  await expect(status).toContainText("1 of 3 keywords covered");
+  await expect(status).not.toContainText("All 3 keywords covered");
+  const byField = page.getByRole("region", { name: "Coverage by field" });
+  await expect(
+    byField.getByText("Subtitle not read, so 2 keywords may be missing.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    byField.getByText("Every tracked keyword is in this listing."),
+  ).toHaveCount(0);
+});
+
 test("keeps a read subtitle marked in or missing from it", async ({ page }) => {
   await page.goto("/apps/app-1/metadata");
 
