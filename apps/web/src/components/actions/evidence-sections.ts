@@ -48,6 +48,7 @@ export interface EvidenceFact {
   label: string;
   value: string | MomentPart;
   grade?: { metric: GradeMetric; value: number };
+  utcDay?: true;
 }
 
 export interface EvidenceListItem {
@@ -65,6 +66,7 @@ export interface EvidenceSections {
   facts: EvidenceFact[];
   lists: EvidenceList[];
   summary: string;
+  utcDays: boolean;
 }
 
 const optional = (value: number | null): string =>
@@ -89,6 +91,12 @@ const graded = (
 const fact = (label: string, value: string | MomentPart): EvidenceFact => ({
   label,
   value,
+});
+
+const dayFact = (label: string, value: string): EvidenceFact => ({
+  label,
+  value,
+  utcDay: true,
 });
 
 const optionalDays = (value: number | null): string =>
@@ -209,7 +217,7 @@ function pruneSections(evidence: KeywordPruneEvidence): Sections {
 function dropSections(evidence: RankInvestigateDropEvidence): Sections {
   return {
     facts: [
-      fact("Changed on", formatDay(evidence.changedAt)),
+      dayFact("Changed on", formatDay(evidence.changedAt)),
       fact("Visibility before", optionalFixed(evidence.visibilityBefore)),
       fact("Visibility after", optionalFixed(evidence.visibilityAfter)),
       fact("Visibility delta", optionalFixed(evidence.visibilityDelta)),
@@ -242,10 +250,9 @@ function unexplainedSections(
       fact("Visibility delta", formatMeasureFixed(evidence.visibilityDelta)),
       fact("Tracked keywords", formatNumber(evidence.trackedKeywords)),
       fact("Mean volatility", optional(evidence.meanVolatility)),
-      fact(
-        "Your last change",
-        evidence.lastOwnChangeAt ? formatDay(evidence.lastOwnChangeAt) : "—",
-      ),
+      evidence.lastOwnChangeAt
+        ? dayFact("Your last change", formatDay(evidence.lastOwnChangeAt))
+        : fact("Your last change", "—"),
     ],
     lists: [
       {
@@ -262,7 +269,7 @@ function overtakeSections(
   return {
     facts: [
       fact("Competitor", evidence.competitorName ?? "—"),
-      fact("Changed on", formatDay(evidence.changedAt)),
+      dayFact("Changed on", formatDay(evidence.changedAt)),
       fact("New title", evidence.newTitle ?? "—"),
       fact("New subtitle", evidence.newSubtitle ?? "—"),
       fact("Keywords passed", formatNumber(evidence.keywords.length)),
@@ -316,7 +323,7 @@ function auditSections(evidence: AuditFixFactorEvidence): Sections {
         "Rubric covered",
         `${evidence.coveredWeight} of ${evidence.totalWeight}`,
       ),
-      fact("Audit date", formatDay(evidence.auditDate)),
+      dayFact("Audit date", formatDay(evidence.auditDate)),
     ],
     lists: [
       {
@@ -353,7 +360,10 @@ function releaseFacts(
 ): EvidenceFact[] {
   if (!release) return [];
   return [
-    fact("Release", `${release.version} on ${formatDay(release.releasedOn)}`),
+    dayFact(
+      "Release",
+      `${release.version} on ${formatDay(release.releasedOn)}`,
+    ),
     ...(release.lowShare === null
       ? []
       : [
@@ -471,7 +481,7 @@ function conversionSections(
           ? `last ${evidence.windowDays} days against the recorded ${evidence.baselineDays} day baseline`
           : `last ${evidence.windowDays} days against the ${evidence.baselineDays} before`,
       ),
-      fact("Complete through", formatDay(evidence.completeThrough)),
+      dayFact("Complete through", formatDay(evidence.completeThrough)),
     ],
     lists: [],
   };
@@ -619,9 +629,13 @@ export function evidenceSections(
 ): EvidenceSections {
   const since = reportedSince(evidence, seenAt);
   const { facts, lists } = sections(evidence, since);
+  const shown = since
+    ? [...facts, dayFact("Reported since", formatDay(since))]
+    : facts;
   return {
-    facts: since ? [...facts, fact("Reported since", formatDay(since))] : facts,
+    facts: shown,
     lists: lists.filter((list) => list.items.length > 0),
     summary: summarizeEvidence(evidence, seenAt),
+    utcDays: shown.some((shownFact) => shownFact.utcDay === true),
   };
 }
