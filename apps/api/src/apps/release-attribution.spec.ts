@@ -349,6 +349,18 @@ describe('fallenMarkets', () => {
     ]);
   });
 
+  it('leaves out a market first read after the start of the days compared', () => {
+    expect(
+      fallenMarkets(
+        [market('gb', 1, 4.6), market('gb', 0, 4.2), market('fr', 7, 4.6)],
+        WINDOW,
+      ),
+    ).toEqual([]);
+    expect(
+      fallenMarkets([market('fr', 6, 4.6), market('fr', 0, 4.2)], WINDOW),
+    ).toEqual([{ country: 'fr', from: 4.6, to: 4.2, ratingCount: 400 }]);
+  });
+
   it('leaves out a market under 20 ratings at either end', () => {
     expect(
       fallenMarkets(
