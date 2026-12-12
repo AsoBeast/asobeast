@@ -9,6 +9,8 @@ const queueRows = () => [
 export const searchInput = () =>
   document.querySelector<HTMLElement>(SEARCH_SELECTOR);
 
+export const rowControlKey = (id: string) => `action-row-control:${id}`;
+
 export function focusAfterRemoval(id: string): void {
   const rows = queueRows();
   const index = rows.findIndex((row) => row.id === `action-${id}`);

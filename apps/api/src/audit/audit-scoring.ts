@@ -96,6 +96,8 @@ export interface FeaturingReads {
   promoError: string | null;
   events: EventCalendar | null;
   eventsError: string | null;
+  readAt: Date;
+  eventsReadAt: Date | null;
 }
 
 export interface AuditContext {

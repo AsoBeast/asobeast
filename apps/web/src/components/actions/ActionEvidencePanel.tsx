@@ -1,5 +1,6 @@
 import type { ActionEvidence } from "@asobeast/shared";
 import { LocalTime } from "@/components/layout/LocalTime";
+import { UtcDaysNote } from "@/components/layout/UtcDaysNote";
 import { Badge } from "@/components/ui/badge";
 import { GradedNumber } from "@/components/ui/graded";
 import { grade } from "@/lib/grade";
@@ -62,7 +63,7 @@ export function ActionEvidencePanel({
     );
   }
 
-  const { facts, lists, summary } = evidenceSections(evidence, seenAt);
+  const { facts, lists, summary, utcDays } = evidenceSections(evidence, seenAt);
 
   return (
     <div className="flex flex-col gap-3">
@@ -79,6 +80,7 @@ export function ActionEvidencePanel({
           </div>
         ))}
       </dl>
+      {utcDays ? <UtcDaysNote /> : null}
       <EvidenceLists lists={lists} />
       <p className="text-body">{summary}</p>
     </div>

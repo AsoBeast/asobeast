@@ -9,11 +9,9 @@ import { MetadataService } from '../metadata/metadata.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScreenshotsService } from '../screenshots/screenshots.service';
 import { AuditAiService } from './audit-ai.service';
-import {
-  AuditContextLoader,
-  FEATURING_FRESH_DAYS,
-} from './audit-context.loader';
+import { AuditContextLoader } from './audit-context.loader';
 import { creativeFingerprint } from './creative/creative-observations';
+import { FEATURING_FRESH_DAYS } from './readiness';
 
 const D0 = new Date('2026-09-10T00:00:00.000Z');
 
@@ -462,17 +460,17 @@ describe('AuditContextLoader featuring reads', () => {
     });
   });
 
-  it('answers no event calendar once the events read grew older than three days', async () => {
+  it('passes an events read older than three days with its read time', async () => {
+    const eventsReadAt = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000);
     const { loader } = buildLoader({
-      featuringRow: featuringRowOf({
-        eventsReadAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
-      }),
+      featuringRow: featuringRowOf({ eventsReadAt }),
     });
     const context = await loader.load('app-1');
 
     expect(context.featuring).toMatchObject({
       submittedNominations: 1,
-      events: null,
+      events: { inReview: 1, drafts: 2 },
+      eventsReadAt,
     });
   });
 
@@ -507,16 +505,19 @@ describe('AuditContextLoader featuring reads', () => {
     expect(prisma.featuringSync.findFirst).not.toHaveBeenCalled();
   });
 
-  it('answers no featuring reads once the read grew older than three days', async () => {
-    const stale = featuringRowOf({
-      readAt: new Date(
-        Date.now() - (FEATURING_FRESH_DAYS * 24 * 60 * 60 * 1000 + 60_000),
-      ),
+  it('passes a read older than three days with its read time', async () => {
+    const readAt = new Date(
+      Date.now() - (FEATURING_FRESH_DAYS * 24 * 60 * 60 * 1000 + 60_000),
+    );
+    const { loader } = buildLoader({
+      featuringRow: featuringRowOf({ readAt }),
     });
-    const { loader } = buildLoader({ featuringRow: stale });
     const context = await loader.load('app-1');
 
-    expect(context.featuring).toBeNull();
+    expect(context.featuring).toMatchObject({
+      submittedNominations: 1,
+      readAt,
+    });
   });
 
   it('answers no featuring reads while the read never settled', async () => {

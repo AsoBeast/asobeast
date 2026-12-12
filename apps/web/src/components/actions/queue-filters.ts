@@ -126,8 +126,31 @@ export function facetCounts(
   };
 }
 
-export function leavesDefaultQueue(status: ActionStatus): boolean {
-  return !ACTION_DEFAULT_STATUSES.some((value) => value === status);
+export function leavesQueue(
+  status: ActionStatus,
+  shown: readonly ActionStatus[] = ACTION_DEFAULT_STATUSES,
+): boolean {
+  return !shown.includes(status);
+}
+
+const CLOSED_STATUSES: readonly ActionStatus[] = [
+  "DONE",
+  "DISMISSED",
+  "RESOLVED",
+];
+
+export const isClosedStatus = (status: ActionStatus): boolean =>
+  CLOSED_STATUSES.includes(status);
+
+export type QueueFocusMove = "neighbour" | "control" | null;
+
+export function queueFocusMove(
+  from: ActionStatus,
+  to: ActionStatus,
+  shown: readonly ActionStatus[],
+): QueueFocusMove {
+  if (leavesQueue(to, shown)) return "neighbour";
+  return isClosedStatus(from) === isClosedStatus(to) ? null : "control";
 }
 
 export function isDefaultStatusSet(status: readonly ActionStatus[]): boolean {

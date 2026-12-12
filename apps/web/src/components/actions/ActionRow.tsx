@@ -1,11 +1,14 @@
 "use client";
 
 import { Check, RotateCcw, StickyNote } from "lucide-react";
+import { useQueryState } from "nuqs";
 import type { ActionItem } from "@asobeast/shared";
 import { AppIcon } from "@/components/AppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useFocusClaim } from "@/lib/focus-handoff";
+import { actionStatusParser } from "@/lib/search-params";
 import { useMomentPassed } from "@/lib/use-moment-passed";
 import { useClockFormat, useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
@@ -19,6 +22,7 @@ import { ImpactFigure } from "./ImpactFigure";
 import { opensInPlace } from "./opens-in-place";
 import { PriorityWord } from "./PriorityWord";
 import { QUEUE_ROW_COLUMNS } from "./queue-layout";
+import { rowControlKey } from "./row-focus";
 import { useActionUpdate } from "./use-action-update";
 import type { QueueSelection } from "./use-queue-selection";
 
@@ -98,13 +102,15 @@ function RowControls({
   headline: string;
   href: string;
 }) {
-  const { update, isPending: busy } = useActionUpdate(item, {
-    moveFocus: true,
-  });
+  const [queueStatuses] = useQueryState("status", actionStatusParser);
+  const { update, isPending: busy } = useActionUpdate(item, { queueStatuses });
+  const claim = useFocusClaim(rowControlKey(item.id));
 
   if (isClosed(item)) {
     return (
       <Button
+        key="reopen"
+        ref={claim}
         variant="outline"
         size="sm"
         aria-disabled={busy || undefined}
@@ -120,6 +126,8 @@ function RowControls({
   return (
     <>
       <Button
+        key="done"
+        ref={claim}
         variant="secondary"
         size="sm"
         aria-disabled={busy || undefined}

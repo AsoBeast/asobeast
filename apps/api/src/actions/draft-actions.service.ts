@@ -15,7 +15,7 @@ import {
 } from './action-preview.service';
 import {
   draftActionPreview,
-  draftTexts,
+  draftPreviewRequest,
   listingActions,
   previewedFingerprints,
   previewedKeywordIds,
@@ -57,14 +57,7 @@ export class DraftActionsService {
     const now = new Date();
     const preview = listingActions(
       await this.previews.preview(
-        {
-          appId: result.appId,
-          countries: result.markets,
-          draft: {
-            texts: draftTexts(request),
-            localization: result.localization ?? null,
-          },
-        },
+        draftPreviewRequest(request, result),
         await this.budgets.estimate(),
         now,
       ),

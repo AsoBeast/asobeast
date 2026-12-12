@@ -21,8 +21,10 @@ export const SNOOZE_MAX_DAYS = 90;
 const DAY_MS = 86_400_000;
 
 export function snoozeUntil(days: number, now = Date.now()): string {
-  const bounded = Math.min(days, SNOOZE_MAX_DAYS);
-  return new Date(now + bounded * DAY_MS).toISOString();
+  const today = Math.floor(now / DAY_MS);
+  return new Date(
+    (today + Math.min(days, SNOOZE_MAX_DAYS)) * DAY_MS,
+  ).toISOString();
 }
 
 function useSwapFocus(busy: boolean) {
