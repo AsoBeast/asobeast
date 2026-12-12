@@ -54,6 +54,7 @@ import { FLOW_PRODUCERS, QUEUES } from './jobs.types';
 import { PipelineService } from './pipeline.service';
 import { DailyRunLedger } from './daily-run-ledger';
 import { DailyRunner } from './daily-runner';
+import { PreLedgerRun } from './pre-ledger-run';
 import { PipelineSchedules } from './pipeline-schedules';
 import { PipelineWorker } from './pipeline.worker';
 import { QueueErrorReporter } from './queue-error-reporter';
@@ -158,6 +159,7 @@ const bullBoardModules: DynamicModule[] =
     PipelineSchedules,
     DailyRunLedger,
     DailyRunner,
+    PreLedgerRun,
     PipelineService,
     QueueErrorReporter,
     QueueShutdown,

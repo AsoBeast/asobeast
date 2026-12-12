@@ -1,6 +1,7 @@
 import './helpers/due-daily-run';
 import { Store } from '@prisma/client';
 import { Queue } from 'bullmq';
+import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import {
   dailyCompleteJobId,
   JOBS,
@@ -17,10 +18,24 @@ const HOUR_MS = 60 * 60_000;
 describe('Daily run catch up (e2e)', () => {
   let harness: PipelineHarness;
   let pipelineQueue: Queue;
+  let appId: string;
   let keywordId: string;
 
   const catchUpJob = (date: string) =>
     pipelineQueue.getJob(`daily-run~${date}`);
+
+  const checkOn = (date: Date) =>
+    harness.prisma.keywordRanking.create({
+      data: {
+        appId,
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        keywordId,
+        date,
+        position: 4,
+      },
+    });
+
+  const dayBefore = (date: string) => new Date(Date.parse(date) - 24 * HOUR_MS);
 
   const runOf = (date: string) =>
     harness.prisma.dailyRun.findUnique({ where: { date: new Date(date) } });
@@ -33,6 +48,7 @@ describe('Daily run catch up (e2e)', () => {
   beforeEach(async () => {
     await harness.reset();
     const app = await harness.seedApp(Store.APP_STORE, 'catch-up-app');
+    appId = app.id;
     keywordId = (await harness.seedKeyword(app.id, Store.APP_STORE, 'notes'))
       .id;
   });
@@ -84,6 +100,48 @@ describe('Daily run catch up (e2e)', () => {
     const run = await runOf(today);
     expect(run?.claimedBy).toBe(flow.id);
     expect(run?.fannedOutAt).not.toBeNull();
+  });
+
+  it('adopts the run the previous version finished before Redis came back empty', async () => {
+    const today = utcDateKey();
+    await checkOn(dayBefore(today));
+    await checkOn(new Date(today));
+
+    await harness.pipelineWorker.registerSchedules();
+
+    expect(await catchUpJob(today)).toBeUndefined();
+    const run = await runOf(today);
+    expect(run?.startedAt.toISOString()).toBe(`${today}T00:00:00.000Z`);
+    expect(run?.fannedOutAt).not.toBeNull();
+  });
+
+  it('catches up a missed day once a run was recorded, whatever today checked', async () => {
+    const today = utcDateKey();
+    const yesterday = dayBefore(today);
+    await harness.prisma.dailyRun.create({
+      data: {
+        date: yesterday,
+        claimedBy: 'repeat:daily:1',
+        startedAt: yesterday,
+        fannedOutAt: yesterday,
+        completedAt: yesterday,
+      },
+    });
+    await checkOn(yesterday);
+    await checkOn(new Date(today));
+
+    await harness.pipelineWorker.registerSchedules();
+
+    expect((await catchUpJob(today))?.name).toBe(JOBS.DAILY);
+  });
+
+  it('runs the first day of a new instance whatever today checked', async () => {
+    const today = utcDateKey();
+    await checkOn(new Date(today));
+
+    await harness.pipelineWorker.registerSchedules();
+
+    expect((await catchUpJob(today))?.name).toBe(JOBS.DAILY);
   });
 
   it('leaves a day that fanned out alone', async () => {
