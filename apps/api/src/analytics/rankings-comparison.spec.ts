@@ -151,6 +151,21 @@ describe('compareRankings', () => {
     expect(ids(result.enteredTopTen)).toEqual(['before']);
   });
 
+  it('counts the keywords each side read from a nearby day', () => {
+    const rows = [
+      pairRow('exact', 4, 4),
+      row('after', [check(TO, 2), check(shift(FROM, 1), 7)]),
+      row('before', [check(shift(TO, -1), 2), check(shift(FROM, -1), 9)]),
+      row('missing', [check(shift(TO, 1), 3), check(FROM, 20)]),
+    ];
+
+    const result = compare(rows);
+
+    expect(result.from.nearbyChecks).toBe(2);
+    expect(result.to.nearbyChecks).toBe(1);
+    expect(result.to.unchecked).toBe(1);
+  });
+
   it('labels a keyword tracked after the from day as new and counts it on the to side only', () => {
     const rows = [pairRow('old', 4, 4), row('fresh', [check(TO, 6)])];
 
@@ -393,6 +408,7 @@ describe('compareRankings', () => {
       averagePosition: null,
       keywords: 1,
       unchecked: 1,
+      nearbyChecks: 0,
     });
     expect(result.newKeywords).toBe(1);
     expect(ids(result.enteredTopTen)).toEqual(['fresh']);

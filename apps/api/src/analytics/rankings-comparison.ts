@@ -91,6 +91,9 @@ const sideFigures = (
     averagePosition: averageOf(ranked),
     keywords: checks.length,
     unchecked: checks.length - positions.length,
+    nearbyChecks: checks.filter(
+      (check) => check !== null && day !== null && !isSameDay(check.date, day),
+    ).length,
   };
 };
 

@@ -129,6 +129,7 @@ export interface RankingsComparisonSide {
   averagePosition: number | null;
   keywords: number;
   unchecked: number;
+  nearbyChecks?: number;
 }
 
 export interface RankingsComparison {
