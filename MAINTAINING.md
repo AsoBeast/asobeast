@@ -4,14 +4,14 @@ This page covers maintainer work and assumes everything in [CONTRIBUTING.md](CON
 
 ## Triage
 
-Triage every new issue within a week, then remove `needs triage`. Leave it in one state:
+Aim to triage every new issue within a week, then remove `needs triage`. Leave it in one state:
 
 - **`help wanted`**: open to contributors. Add it only once the issue states the outcome, where to start and how to verify, the fields of the Agent task template. Add `good first issue` too when it is small.
 - **Reserved**: assigned to a maintainer, or in a milestone without `help wanted`. Remove `help wanted` when a maintainer takes an issue.
 - **A question**: keep `needs triage` until it is answered.
 - **Closed**: duplicate, out of scope or not planned.
 
-A milestone is one release. An issue that misses the cut moves to the next milestone, and its claim stays while a pull request is open. Give a first review within a week of a pull request being marked ready.
+A milestone is one release. An issue that misses the cut moves to the next milestone, and its claim stays while a pull request is open. Aim to give a first review within a week of a pull request being marked ready. After a review that asks for changes, label the pull request `waiting for author`, and remove the label when the author answers.
 
 Open work for a Claude Code cloud session with the **Agent task** template; the cloud sessions section of `AGENTS.md` covers the environment.
 
@@ -19,12 +19,13 @@ Open work for a Claude Code cloud session with the **Agent task** template; the 
 
 `.github/workflows/issue-claims.yml` runs the claim rules from CONTRIBUTING.md:
 
-- `/take` on an open `help wanted` issue with no assignee assigns the commenter and adds `claimed`. Each person holds one claim. `/drop` releases it.
+- `/take` on an open `help wanted` issue with no assignee assigns the commenter and adds `claimed`. A `/take` is refused while the commenter has two open issues assigned, counting issues a maintainer assigned. `/drop` releases a claim.
 - A `/take` comment can carry the claimer's plan in the same comment. Maintainers named in the workflow's `maintainers` input can `/assign @user` and `/unassign @user`. Unassign a claim whose plan is off, and say why.
-- A claim on an issue with no activity for 14 days is released, with a reminder halfway. Its holder cannot `/take` it again, so a maintainer reassigns it by hand if the work should continue.
-- When the assignee, team member or not, opens a pull request that closes the issue, the issue gets `in progress`, which stops the expiry. A daily sweep matches `in progress` to open pull requests by an assignee that close the issue, adding or removing it, so a pin lost to a race comes back the next day.
-- A pull request from outside the team gets `community`, and also `unclaimed` with one comment when it closes no issue assigned to its author. Label a typo or broken link fix `no issue needed`; the check then clears `unclaimed` and stops flagging it. Pull requests against a branch other than `main` are not checked.
-- A `community` pull request idle for 14 days gets `stale` and closes 7 days later.
+- A claim on an issue with no activity for 14 days is released, without a reminder. Activity means any update to the issue, so any comment, label change or assignment by anyone restarts the count. Its holder cannot `/take` it again, so a maintainer reassigns it by hand if the work should continue.
+- When the assignee, team member or not, opens a pull request that closes the issue, the issue gets `in progress`, which stops the expiry. A daily sweep matches `in progress` to open pull requests by an assignee that close the issue, adding or removing it, so a pin lost to a race comes back the next day. A draft idle for 21 days no longer counts, so its claim expires 14 days later unless the author picks it up again.
+- A pull request that closes an open `help wanted` issue with no assignee and no `needs triage` assigns the issue to its author, under the same two issue limit and expired claim block as `/take`, adds `claimed` and `in progress`, and says so on the issue. GitHub assigns only people who commented on the issue or have access to the repository, so a first-time contributor may still need `/take`; the bot then leaves the issue unassigned. When two pull requests claim the same issue at once, the bot backs out of an assignment it shares.
+- A pull request from outside the team gets `community`, and also `unclaimed` with one comment when it closes no issue assigned to its author after that step. Label a typo or broken link fix `no issue needed`; the check then clears `unclaimed` and stops flagging it. Pull requests against a branch other than `main` are not checked.
+- A `community` pull request labelled `unclaimed` or `waiting for author` and idle for 14 days gets `stale`, and closes 7 days later. Drafts and pull requests waiting on a maintainer are never closed this way.
 - Close pull requests opened in bulk or by an unattended agent.
 
 ## Releases

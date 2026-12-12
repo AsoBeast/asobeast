@@ -21,7 +21,10 @@ permissions: {}
 jobs:
   claims:
     name: claims
-    if: github.event_name != 'pull_request_target' && !(github.event_name == 'issue_comment' && github.event.issue.pull_request)
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issue_comment' && !github.event.issue.pull_request && contains(github.event.comment.body, '/'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -38,21 +41,20 @@ jobs:
           assigned_label: claimed
           pin_label: in progress
           days_until_unassign: 14
-          max_assignments: 1
+          max_assignments: 2
+          max_overall_assignment_count: 0
           allow_self_assign_author: true
           block_assignment: true
           enable_auto_suggestion: false
-          enable_reminder: true
+          enable_reminder: false
           assigned_text: |
-            @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue as soon as you have a first commit; it keeps the issue assigned to you. With no activity for {{ total_days }} days the claim expires. Comment `/drop` to give it back. The full workflow is in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
+            @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue as soon as you have a first commit; it keeps the issue assigned to you. With no activity on this issue for {{ total_days }} days the claim expires; any comment restarts the count. Comment `/drop` to give it back. The full workflow is in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
           assigned_newcomer_text: |
-            Welcome, @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue as soon as you have a first commit; it keeps the issue assigned to you. With no activity for {{ total_days }} days the claim expires. Comment `/drop` to give it back. Setup and the full workflow are in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
+            Welcome, @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue as soon as you have a first commit; it keeps the issue assigned to you. With no activity on this issue for {{ total_days }} days the claim expires; any comment restarts the count. Comment `/drop` to give it back. Setup and the full workflow are in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
           already_assigned_text: |
             @{{ handle }}, this issue is already claimed by @{{ assignee }}. Look for another `help wanted` issue, or ask here whether they want help.
           already_assigned_pinned_text: |
             @{{ handle }}, this issue is already claimed by @{{ assignee }}, who has a pull request open. Look for another `help wanted` issue.
-          reminder_text: |
-            @{{ handle }}, this claim expires in {{ days_remaining }} days without activity. Open a draft pull request that closes this issue, post an update, or comment `/drop`.
           unassigned_text: |
             @{{ handle }}, this issue is no longer assigned to you, so someone else can take it. Ask a maintainer here if you want it back.
           self_unassigned_text: |
@@ -60,7 +62,7 @@ jobs:
           block_assignment_text: |
             @{{ handle }}, your earlier claim on this issue expired, so a maintainer has to reassign you. Ask here.
           max_assignments_text: |
-            @{{ handle }}, you already hold a claim. Finish it, or comment `/drop` on it, before you take another.
+            @{{ handle }}, you already have two open issues assigned to you. Finish one, or comment `/drop` on it, before you take another.
 
   pull-request:
     name: pull request claim
@@ -82,25 +84,59 @@ jobs:
       AUTHOR: ${{ github.event.pull_request.user.login }}
       ASSOCIATION: ${{ github.event.pull_request.author_association }}
       PIN_LABEL: in progress
+      CLAIM_LABEL: claimed
+      OPEN_LABEL: help wanted
+      TRIAGE_LABEL: needs triage
       FLAG_LABEL: unclaimed
+      STALE_LABEL: stale
       COMMUNITY_LABEL: community
+      MAX_ASSIGNED: 2
       EXEMPT_LABEL: no issue needed
     steps:
-      - name: Pin the claim or flag the pull request
+      - name: Claim the issue, pin the claim or flag the pull request
         run: |
           set -euo pipefail
           issues_api="repos/$GH_REPO/issues"
           encoded() { jq -rn --arg v "$1" '$v|@uri'; }
+          listed() { grep -qxF "$1" <<<"$2"; }
 
           references=$(gh pr view "$PR" --json closingIssuesReferences)
           linked=$(jq -r --arg repo "$GH_REPO" '.closingIssuesReferences[] | select("\(.repository.owner.login)/\(.repository.name)" == $repo) | .number' <<<"$references")
 
+          held=$(gh api -X GET search/issues -f q="repo:$GH_REPO is:issue is:open assignee:$AUTHOR" --jq '.total_count')
+          was_released() {
+            gh api --paginate "$issues_api/$1/comments" --jq '.[].body' | jq -Rs --arg a "$AUTHOR" 'contains("<!-- unassigned:\($a) -->") or test("/unassign @\($a)(?![A-Za-z0-9-])")'
+          }
+
           claimed=false
           for issue in $linked; do
-            assignees=$(gh issue view "$issue" --json assignees --jq '.assignees[].login')
-            if grep -qxF "$AUTHOR" <<<"$assignees"; then
+            details=$(gh api "$issues_api/$issue")
+            assignees=$(jq -r '.assignees[].login' <<<"$details")
+            labels=$(jq -r '.labels[].name' <<<"$details")
+            state=$(jq -r '.state' <<<"$details")
+            if listed "$AUTHOR" "$assignees"; then
               gh api "$issues_api/$issue/labels" -f "labels[]=$PIN_LABEL" >/dev/null
               claimed=true
+              continue
+            fi
+            if [ -n "$assignees" ] || [ "$state" != "open" ] || ! listed "$OPEN_LABEL" "$labels" || listed "$TRIAGE_LABEL" "$labels"; then
+              continue
+            fi
+            if [ "$held" -ge "$MAX_ASSIGNED" ]; then
+              continue
+            fi
+            released=$(was_released "$issue")
+            if [ "$released" = "true" ]; then
+              continue
+            fi
+            assigned=$(gh api "$issues_api/$issue/assignees" -f "assignees[]=$AUTHOR" --jq '.assignees[].login')
+            if [ "$assigned" = "$AUTHOR" ]; then
+              gh api "$issues_api/$issue/labels" -f "labels[]=$CLAIM_LABEL" -f "labels[]=$PIN_LABEL" >/dev/null
+              gh issue comment "$issue" --body "@$AUTHOR, this issue is yours: pull request #$PR closes it. It stays assigned to you while that pull request is open."
+              claimed=true
+              held=$((held + 1))
+            elif listed "$AUTHOR" "$assigned"; then
+              gh api -X DELETE "$issues_api/$issue/assignees" -f "assignees[]=$AUTHOR" >/dev/null
             fi
           done
 
@@ -109,18 +145,19 @@ jobs:
           esac
 
           pr_labels=$(gh api "$issues_api/$PR/labels" -f "labels[]=$COMMUNITY_LABEL" --jq '.[].name')
-          has_label() { grep -qxF "$1" <<<"$pr_labels"; }
 
-          if [ "$claimed" = "true" ] || has_label "$EXEMPT_LABEL"; then
-            if has_label "$FLAG_LABEL"; then
-              gh api -X DELETE "$issues_api/$PR/labels/$(encoded "$FLAG_LABEL")" >/dev/null
-            fi
+          if [ "$claimed" = "true" ] || listed "$EXEMPT_LABEL" "$pr_labels"; then
+            for label in "$FLAG_LABEL" "$STALE_LABEL"; do
+              if listed "$label" "$pr_labels"; then
+                gh api -X DELETE "$issues_api/$PR/labels/$(encoded "$label")" >/dev/null
+              fi
+            done
             exit 0
           fi
 
-          if ! has_label "$FLAG_LABEL"; then
+          if ! listed "$FLAG_LABEL" "$pr_labels"; then
             gh api "$issues_api/$PR/labels" -f "labels[]=$FLAG_LABEL" >/dev/null
-            gh pr comment "$PR" --body "Thanks for the pull request. It does not close an issue assigned to you, so it is labelled \`unclaimed\` and is not reviewed yet. Claim an accepted issue with \`/take\`, add \`Closes #123\` here, then push or edit this description to check again. See [the workflow](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow). A maintainer labels typo and broken link fixes \`no issue needed\` instead."
+            gh pr comment "$PR" --body "Thanks for the pull request. It does not close an accepted issue that is free or assigned to you, so it is labelled \`unclaimed\` and a maintainer reviews it once that is sorted. Add \`Closes #123\` for an open \`help wanted\` issue nobody holds, or comment \`/take\` on that issue if the bot could not assign you, then push or edit this description to check again. See [the workflow](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow). A maintainer labels typo and broken link fixes \`no issue needed\` instead."
           fi
 
   sweep:
@@ -135,13 +172,15 @@ jobs:
       - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
         with:
           only-pr-labels: community
+          any-of-pr-labels: unclaimed,waiting for author
+          exempt-draft-pr: true
           days-before-issue-stale: -1
           days-before-issue-close: -1
           days-before-pr-stale: 14
           days-before-pr-close: 7
           stale-pr-label: stale
-          stale-pr-message: This pull request has been idle for 14 days. It closes in 7 days unless someone pushes or comments.
-          close-pr-message: Closed after 21 idle days. Reopen it whenever you pick it up again.
+          stale-pr-message: This pull request has waited on its author for 14 days. It closes in 7 days unless someone pushes or comments.
+          close-pr-message: Closed after 21 days waiting on its author. Reopen it whenever you pick it up again.
 
       - name: Match pins to open claimant pull requests
         env:
@@ -149,20 +188,21 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PIN_LABEL: in progress
           CLAIM_LABEL: claimed
+          DRAFT_IDLE_DAYS: 21
         run: |
           set -euo pipefail
           owner="${GH_REPO%/*}"
           name="${GH_REPO#*/}"
           pin=$(jq -rn --arg v "$PIN_LABEL" '$v|@uri')
-          query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){labels(first:50){nodes{name}} assignees(first:10){nodes{login}} closedByPullRequestsReferences(first:20,includeClosedPrs:false){nodes{state author{login}}}}}}'
+          query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){labels(first:50){nodes{name}} assignees(first:10){nodes{login}} closedByPullRequestsReferences(first:20,includeClosedPrs:false){nodes{state isDraft updatedAt author{login}}}}}}'
           open_issues() { gh api -X GET --paginate "repos/$GH_REPO/issues" -f state=open -f labels="$1" -f per_page=100 --jq '.[] | select(.pull_request | not) | .number'; }
           claimed=$(open_issues "$CLAIM_LABEL")
           pinned=$(open_issues "$PIN_LABEL")
           for issue in $(printf '%s\n%s\n' "$claimed" "$pinned" | sort -un); do
             issue_state=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$issue" --jq '.data.repository.issue')
-            verdict=$(jq -r --arg pin "$PIN_LABEL" '
+            verdict=$(jq -r --arg pin "$PIN_LABEL" --argjson idle "$((DRAFT_IDLE_DAYS * 86400))" '
               ([.assignees.nodes[].login]) as $assignees
-              | ([.closedByPullRequestsReferences.nodes[] | select(.state == "OPEN" and ((.author.login // "") as $a | $assignees | index($a)))] | length > 0) as $covered
+              | ([.closedByPullRequestsReferences.nodes[] | select(.state == "OPEN" and ((.author.login // "") as $a | $assignees | index($a)) and ((.isDraft | not) or (.updatedAt | fromdateiso8601) > now - $idle))] | length > 0) as $covered
               | ([.labels.nodes[].name] | index($pin) != null) as $has_pin
               | if $covered and ($has_pin | not) then "add" elif ($covered | not) and $has_pin then "remove" else "keep" end
             ' <<<"$issue_state")
