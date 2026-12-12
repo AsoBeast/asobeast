@@ -160,12 +160,14 @@ export interface DryRunPreview {
   now: string;
   appId: string;
   country: string;
+  markets: string[];
   preview: ActionPreview;
   unchanged?: true;
 }
 
 export function previewReport(
   command: DryRunCommand & { appId: string; draft: { country: string } },
+  markets: string[],
   preview: ActionPreview,
 ): DryRunPreview {
   const unchanged =
@@ -177,6 +179,7 @@ export function previewReport(
     now: command.now.toISOString(),
     appId: command.appId,
     country: command.draft.country,
+    markets,
     preview,
     ...(unchanged ? { unchanged: true as const } : {}),
   };
