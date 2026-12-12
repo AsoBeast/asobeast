@@ -23,6 +23,7 @@ function build(reported = range('2026-01-01', '2026-10-15')) {
     storeReportRequest: {
       findMany: jest.fn().mockResolvedValue([{ appId: 'app_1' }]),
     },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     storeFunnelDay: {
       groupBy: jest.fn().mockResolvedValue([]),
       aggregate: jest.fn().mockResolvedValue(reported),
@@ -31,7 +32,11 @@ function build(reported = range('2026-01-01', '2026-10-15')) {
   const service = new FunnelSpikesService(
     new StoreFunnelService(prisma, new SecretBox(randomBytes(32))),
   );
-  return { service, groupBy: prisma.storeFunnelDay.groupBy as jest.Mock };
+  return {
+    service,
+    groupBy: prisma.storeFunnelDay.groupBy as jest.Mock,
+    queryRaw: prisma.$queryRaw as jest.Mock,
+  };
 }
 
 describe('FunnelSpikesService', () => {
@@ -40,7 +45,7 @@ describe('FunnelSpikesService', () => {
 
     await service.report('app_1', { country: 'de', days: 90 }, NOW);
 
-    const date = { gte: new Date('2026-03-23T00:00:00.000Z') };
+    const date = { gte: new Date('2026-02-24T00:00:00.000Z') };
     expect(groupBy).toHaveBeenCalledTimes(2);
     expect(groupBy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -50,6 +55,23 @@ describe('FunnelSpikesService', () => {
     expect(groupBy).toHaveBeenCalledWith({
       by: ['date'],
       where: { appId: 'app_1', date, territory: { not: 'all' } },
+    });
+  });
+
+  it('reads every scope as far back as the alerts of the first judged day look', async () => {
+    const { service, groupBy, queryRaw } = build();
+
+    await service.everyScope(
+      { id: 'app_1', store: 'APP_STORE', country: 'us' },
+      '2026-10-01',
+      '2026-01-01',
+    );
+
+    const from = new Date('2026-05-30T00:00:00.000Z');
+    expect(queryRaw).toHaveBeenCalledWith(expect.anything(), 'app_1', from);
+    expect(groupBy).toHaveBeenCalledWith({
+      by: ['date'],
+      where: { appId: 'app_1', date: { gte: from } },
     });
   });
 
