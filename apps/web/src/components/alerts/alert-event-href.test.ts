@@ -373,6 +373,12 @@ describe("alertEventHref", () => {
     },
   );
 
+  it("links new countries of one day to the overview", () => {
+    expect(
+      alertEventHref(spikeOf("funnel.new_market", null, ["de", "br"])),
+    ).toBe("/apps/app-1");
+  });
+
   it.each(FUNNEL_SPIKE_EVENTS)(
     "links a %s that names no level to the overview",
     (event) => {
@@ -385,7 +391,6 @@ describe("alertEventHref", () => {
     ["funnel.install_spike", { value: 36, usual: 15 }, ["us"], "us"],
     ["funnel.browse_spike", null, ["jp", "kr"], "jp"],
     ["funnel.new_market", null, ["br"], "br"],
-    ["funnel.new_market", null, ["br", "pt"], "br"],
   ] as const)(
     "links a %s the sentence names in one country to that market",
     (event, total, countries, market) => {

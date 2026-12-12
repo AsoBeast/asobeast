@@ -1,5 +1,5 @@
 import {
-  spikeHeadline,
+  spikeCountry,
   type AlertEventItem,
   type FunnelSpikePayload,
 } from "@asobeast/shared";
@@ -11,7 +11,7 @@ function funnelSpikeHref(
   payload: FunnelSpikePayload,
   primaryAppId: string | null,
 ): string | null {
-  const country = spikeHeadline(payload)?.country;
+  const country = spikeCountry(payload);
   return sectionLink(primaryAppId, "", country ? { market: country } : {});
 }
 

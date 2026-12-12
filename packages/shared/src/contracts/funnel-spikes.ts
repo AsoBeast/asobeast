@@ -65,3 +65,13 @@ export function spikeHeadline({
     ? { ...total, country: null }
     : (markets.at(0) ?? null);
 }
+
+export function spikeCountry(
+  payload: Pick<FunnelSpikePayload, 'event' | 'total' | 'markets'>,
+): string | null {
+  if (payload.event !== 'funnel.new_market') {
+    return spikeHeadline(payload)?.country ?? null;
+  }
+  const { markets } = payload;
+  return markets.length === 1 ? markets[0].country : null;
+}
