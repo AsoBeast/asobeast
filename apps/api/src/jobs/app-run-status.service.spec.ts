@@ -6,6 +6,7 @@ import type { CategoryRanksService } from '../category-ranks/category-ranks.serv
 import type { Env } from '../config/env';
 import type { PrismaService } from '../prisma/prisma.service';
 import { AppRunStatusService } from './app-run-status.service';
+import { RunTrigger } from './run-trigger';
 
 const TRIGGER = new Date('2026-10-15T03:00:00.000Z');
 const TWO_HOURS_LATER = new Date('2026-10-15T05:00:00.000Z');
@@ -52,6 +53,7 @@ interface Options {
   charts?: { collection: string; genre: string }[];
   cron?: string;
   eligible?: boolean;
+  runStartedAt?: Date;
 }
 
 const build = (options: Options = {}) => {
@@ -70,6 +72,13 @@ const build = (options: Options = {}) => {
     },
     appSnapshot: { findMany: snapshots },
     categoryRank: { findMany: charts },
+    dailyRun: {
+      findUnique: jest
+        .fn()
+        .mockResolvedValue(
+          options.runStartedAt ? { startedAt: options.runStartedAt } : null,
+        ),
+    },
     $queryRaw: queryRaw,
   } as unknown as PrismaService;
   const config = {
@@ -83,7 +92,7 @@ const build = (options: Options = {}) => {
   return {
     service: new AppRunStatusService(
       prisma,
-      config,
+      new RunTrigger(prisma, config),
       categoryRanks,
       eligibility,
     ),
@@ -351,6 +360,22 @@ describe('AppRunStatusService', () => {
         }) as unknown,
       }),
     );
+  });
+
+  it('starts a caught up run when it ran, so it is not delayed at once', async () => {
+    const { service } = build({
+      cron: '0 9 * * *',
+      runStartedAt: new Date('2026-10-15T19:39:00.000Z'),
+      app: { ...APP, tracked: tracked('us') },
+    });
+
+    const status = await service.forApp(
+      APP.id,
+      new Date('2026-10-15T20:00:00.000Z'),
+    );
+
+    expect(status.startedAt).toBe('2026-10-15T19:39:00.000Z');
+    expect(status.state).toBe('running');
   });
 
   it('falls back to a day ago for a cron it cannot parse', async () => {

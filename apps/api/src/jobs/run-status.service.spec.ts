@@ -2,6 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env';
 import type { PrismaService } from '../prisma/prisma.service';
 import { RunStatusService } from './run-status.service';
+import { RunTrigger } from './run-trigger';
 
 const NOW = new Date('2026-12-07T09:00:00.000Z');
 
@@ -13,7 +14,10 @@ const ranking = (keywordId: string, createdAt: string) => ({
 const AFTER_MIDNIGHT = ranking('kw_1', '2026-12-07T00:30:00.000Z');
 const AFTER_TRIGGER = ranking('kw_2', '2026-12-07T03:20:00.000Z');
 
-const build = (rankings: { keywordId: string; createdAt: Date }[]) => {
+const build = (
+  rankings: { keywordId: string; createdAt: Date }[],
+  runStartedAt: Date | null = null,
+) => {
   const queryRaw = jest.fn(
     (strings: TemplateStringsArray, ...values: unknown[]) => {
       if (!strings.join(' ').includes('"KeywordRanking"')) {
@@ -34,14 +38,29 @@ const build = (rankings: { keywordId: string; createdAt: Date }[]) => {
       ]);
     },
   );
-  const prisma = { $queryRaw: queryRaw } as unknown as PrismaService;
+  const prisma = {
+    $queryRaw: queryRaw,
+    dailyRun: {
+      findUnique: jest
+        .fn()
+        .mockResolvedValue(runStartedAt ? { startedAt: runStartedAt } : null),
+    },
+  } as unknown as PrismaService;
   const config = {
     get: () => '0 3 * * *',
   } as unknown as ConfigService<Env, true>;
-  return new RunStatusService(prisma, config);
+  return new RunStatusService(prisma, new RunTrigger(prisma, config));
 };
 
 describe('RunStatusService', () => {
+  it('names when a caught up run started instead of the slot it missed', async () => {
+    const service = build([], new Date('2026-12-07T08:40:00.000Z'));
+
+    const status = await service.forWorkspace(NOW);
+
+    expect(status.startedAt).toBe('2026-12-07T08:40:00.000Z');
+  });
+
   it('counts a keyword checked after midnight before the trigger', async () => {
     const service = build([AFTER_MIDNIGHT, AFTER_TRIGGER]);
 

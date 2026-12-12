@@ -60,6 +60,7 @@ import { PipelineWorker } from './pipeline.worker';
 import { QueueErrorReporter } from './queue-error-reporter';
 import { RetentionService } from './retention.service';
 import { RunStatusService } from './run-status.service';
+import { RunTrigger } from './run-trigger';
 import { QueueShutdown } from './queue-shutdown';
 import { HttpDrain } from './http-drain';
 import { ScoringController } from './scoring.controller';
@@ -166,6 +167,7 @@ const bullBoardModules: DynamicModule[] =
     HttpDrain,
     RetentionService,
     RunStatusService,
+    RunTrigger,
     StoreHealthService,
     DigestDispatcher,
   ],

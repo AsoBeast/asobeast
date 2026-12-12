@@ -1,22 +1,19 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Store } from '@prisma/client';
 import { appRunTotals, type AppRunStatus } from '@asobeast/shared';
 import { EVERY_LISTING, listingMarket } from '../apps/listing';
 import { CollectionEligibility } from '../auth/collection-eligibility.service';
 import { CategoryRanksService } from '../category-ranks/category-ranks.service';
 import { rankedChartKey } from '../category-ranks/ranked-charts';
-import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { appRunStages, type StageCount } from './app-run-stages';
 import { captureWindowStart } from './capture-window';
 import { appFamilyMarketListings } from './daily-targets.service';
-import { previousDailyRun } from './daily-schedule';
 import { utcDateKey } from './jobs.types';
 import { runStateOf } from './run-state';
+import { RunTrigger } from './run-trigger';
 
 const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
 
 interface FamilyMember {
   id: string;
@@ -50,7 +47,7 @@ const listedIn = (member: FamilyMember | undefined, country: string): boolean =>
 export class AppRunStatusService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly config: ConfigService<Env, true>,
+    private readonly runTrigger: RunTrigger,
     private readonly categoryRanks: CategoryRanksService,
     private readonly eligibility: CollectionEligibility,
   ) {}
@@ -83,9 +80,7 @@ export class AppRunStatusService {
       throw new NotFoundException(`App ${appId} not found`);
     }
 
-    const trigger =
-      previousDailyRun(this.config.get('CRON_DAILY', { infer: true }), now) ??
-      new Date(now.getTime() - DAY_MS);
+    const trigger = await this.runTrigger.latest(now);
     const since = captureWindowStart(trigger, now);
     const [listings, keywords, categories, eligible] = await Promise.all([
       this.listings(app, since),

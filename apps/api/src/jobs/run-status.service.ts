@@ -1,19 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import {
   STORES,
   type Store,
   type StoreRunStatus,
   type WorkspaceRunStatus,
 } from '@asobeast/shared';
-import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { captureWindowStart } from './capture-window';
-import { previousDailyRun } from './daily-schedule';
 import { runStateOf } from './run-state';
+import { RunTrigger } from './run-trigger';
 
 const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
 
 interface CaptureRow {
   store: Store;
@@ -30,13 +27,11 @@ interface TrackedRow {
 export class RunStatusService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly config: ConfigService<Env, true>,
+    private readonly runTrigger: RunTrigger,
   ) {}
 
   async forWorkspace(now = new Date()): Promise<WorkspaceRunStatus> {
-    const trigger =
-      previousDailyRun(this.config.get('CRON_DAILY', { infer: true }), now) ??
-      new Date(now.getTime() - DAY_MS);
+    const trigger = await this.runTrigger.latest(now);
 
     const [tracking, captures] = await Promise.all([
       this.tracked(),
