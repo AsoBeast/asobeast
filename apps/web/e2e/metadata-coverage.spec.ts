@@ -82,6 +82,9 @@ test("counts a keyword an unread subtitle could hold as not covered", async ({
   await page.goto("/apps/app-1/metadata");
 
   await expect(page.getByText("1 of 3 covered", { exact: true })).toBeVisible();
+  const status = page.getByRole("list", { name: "Work left on this listing" });
+  await expect(status).toContainText("1 of 3 keywords covered");
+  await expect(status).not.toContainText("All 3 keywords covered");
   const byField = page.getByRole("region", { name: "Coverage by field" });
   await expect(
     byField.getByText("Subtitle not read, so 2 keywords may be missing.", {
