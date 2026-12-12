@@ -64,7 +64,7 @@ function BeforeLastUpdate({
 }) {
   const hintId = useId();
   const { data, status } = useQuery(
-    changesOptions(id, PRESET_WINDOW_DAYS, country),
+    changesOptions(id, PRESET_WINDOW_DAYS, country, { owner: "yours" }),
   );
   const from = data ? beforeLastUpdate(data.events) : null;
   return (

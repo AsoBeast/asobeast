@@ -5,6 +5,11 @@ import { utcDaysAgo } from "./fixtures.mts";
 import { holdRequest, pressFromKeyboard } from "./held-request.mts";
 import { hydrated } from "./hydrated.mts";
 import { COMPARE_FROM_DAYS_AGO } from "./rankings-fixtures.mts";
+import {
+  CHANGES_STATE_COOKIE,
+  RIVAL_FLOOD_OWN_DAYS_AGO,
+} from "./changes-fixtures.mts";
+import { seedCookies } from "./routes.mts";
 import { formatDay, formatDayMonth } from "../src/lib/format";
 
 const COMPARE_URL = "/apps/app-1/rankings?view=compare";
@@ -383,6 +388,21 @@ test("compares from the day before the last update", async ({ page }) => {
 
   await expect(page).toHaveURL(new RegExp(days));
   await expect(pickerOf(page, "To", utcDaysAgo(3))).toBeVisible();
+});
+
+test("finds the last update behind many competitor changes", async ({
+  context,
+  page,
+}) => {
+  await seedCookies(context, { [CHANGES_STATE_COOKIE]: "rivalFlood" });
+  await page.goto(COMPARE_URL);
+  await expect(presetButton(page)).not.toHaveAttribute("aria-disabled");
+
+  await presetButton(page).click();
+
+  await expect(page).toHaveURL(
+    new RegExp(`compareFrom=${utcDaysAgo(RIVAL_FLOOD_OWN_DAYS_AGO + 1)}`),
+  );
 });
 
 test("offers the preset only when the listing changed", async ({ page }) => {

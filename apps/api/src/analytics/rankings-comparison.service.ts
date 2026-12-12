@@ -7,7 +7,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   addDays,
   inMarket,
-  referenceDate,
   startOfUtcDay,
   toDateKey,
   trackedRows,
@@ -24,6 +23,14 @@ const COMPARE_MAX_DAYS = QUERY_BOUNDS.historyDays.max;
 const utcDay = (value: string): Date => startOfUtcDay(new Date(value));
 
 const later = (a: Date, b: Date | null): Date => (b && b > a ? b : a);
+
+const activeChecks = ({ appId, country }: TrackedScope) => ({
+  appId,
+  keyword: {
+    ...(country ? { country } : {}),
+    tracked: { some: { appId, active: true } },
+  },
+});
 
 interface ResolvedDays {
   fromAsked: Date;
@@ -93,7 +100,7 @@ export class RankingsComparisonService {
     scope: TrackedScope,
     query: RankingsCompareQueryDto,
   ): Promise<ResolvedDays> {
-    const latest = await referenceDate(this.prisma, scope);
+    const latest = await this.checkDay(scope, 'desc');
     const fromGiven = query.from ? utcDay(query.from) : null;
     const toAsked = query.to
       ? utcDay(query.to)
@@ -107,14 +114,12 @@ export class RankingsComparisonService {
 
     const [days, toDay, fromChecked] = await Promise.all([
       this.checkDaysBetween(scope, addDays(latest, -COMPARE_MAX_DAYS), latest),
-      this.checkDayOnOrBefore(scope, toAsked, 'desc'),
-      this.checkDayOnOrBefore(scope, fromAsked, 'desc'),
+      this.checkDay(scope, 'desc', toAsked),
+      this.checkDay(scope, 'desc', fromAsked),
     ]);
     const fromDay =
       fromChecked ??
-      (query.from || !toDay
-        ? null
-        : await this.checkDayOnOrBefore(scope, toDay, 'asc'));
+      (query.from || !toDay ? null : await this.checkDay(scope, 'asc', toDay));
 
     return {
       fromAsked,
@@ -125,13 +130,13 @@ export class RankingsComparisonService {
     };
   }
 
-  private async checkDayOnOrBefore(
-    { appId, country }: TrackedScope,
-    onOrBefore: Date,
+  private async checkDay(
+    scope: TrackedScope,
     order: 'asc' | 'desc',
+    onOrBefore?: Date,
   ): Promise<Date | null> {
     const row = await this.prisma.keywordRanking.findFirst({
-      where: { appId, ...inMarket(country), date: { lte: onOrBefore } },
+      where: { ...activeChecks(scope), date: { lte: onOrBefore } },
       orderBy: { date: order },
       select: { date: true },
     });
@@ -139,12 +144,12 @@ export class RankingsComparisonService {
   }
 
   private async checkDaysBetween(
-    { appId, country }: TrackedScope,
+    scope: TrackedScope,
     start: Date,
     end: Date,
   ): Promise<Date[]> {
     const rows = await this.prisma.keywordRanking.findMany({
-      where: { appId, ...inMarket(country), date: { gte: start, lte: end } },
+      where: { ...activeChecks(scope), date: { gte: start, lte: end } },
       distinct: ['date'],
       orderBy: { date: 'desc' },
       select: { date: true },

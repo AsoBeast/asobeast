@@ -48,33 +48,26 @@ export function nextWeeklyRun(cron: string, now: Date): Date | null {
   );
 }
 
-function cronStep(
-  cron: string,
-  from: Date,
-  step: 'next' | 'prev',
-): Date | null {
+export function nextRun(cron: string, now: Date): Date | null {
   if (cron.trim() === '') return null;
   try {
-    return CronExpressionParser.parse(cron, { currentDate: from, tz: 'UTC' })
-      [step]()
+    return CronExpressionParser.parse(cron, { currentDate: now, tz: 'UTC' })
+      .next()
       .toDate();
   } catch {
     return null;
   }
 }
 
-export function nextRun(cron: string, now: Date): Date | null {
-  return cronStep(cron, now, 'next');
-}
-
-export function previousRun(cron: string, now: Date): Date | null {
-  return cronStep(cron, new Date(now.getTime() + 1), 'prev');
+export function firstDueSlot(cron: string, now: Date): Date | null {
+  const midnight = new Date(utcDateKey(now));
+  const slot = nextRun(cron, new Date(midnight.getTime() - 1));
+  return slot !== null && slot <= now ? slot : null;
 }
 
 export function dueDailyRunDate(cron: string, now: Date): string | null {
-  const slot = previousRun(cron, now);
-  const today = utcDateKey(now);
-  return slot !== null && utcDateKey(slot) === today ? today : null;
+  const slot = firstDueSlot(cron, now);
+  return slot === null ? null : utcDateKey(slot);
 }
 
 export function previousDailyRun(cron: string, now: Date): Date | null {

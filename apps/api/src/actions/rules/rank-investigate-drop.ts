@@ -2,6 +2,7 @@ import {
   ActionDroppedKeyword,
   ChangeField,
   RankInvestigateDropEvidence,
+  TrackedKeywordItem,
 } from '@asobeast/shared';
 import type {
   ActionChangeEvent,
@@ -62,6 +63,14 @@ export interface ChangeMarket {
   searchChanges: readonly Date[];
   now: Date;
 }
+
+const activeKeywords = (
+  app: ActionContextApp,
+  country: string,
+): TrackedKeywordItem[] =>
+  (app.keywordsByCountry.get(country) ?? []).filter(
+    (keyword) => keyword.active,
+  );
 
 function droppedKeywords(
   { app, country, rankDropThreshold, searchChanges, now }: ChangeMarket,
@@ -182,7 +191,7 @@ function onsetOf(
     visibilityFell
       ? dropOnset({
           ...shared,
-          keywords: app.keywordsByCountry.get(country) ?? [],
+          keywords: activeKeywords(app, country),
           minDrop: REGRESSION_MIN_VISIBILITY_DROP,
           recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
         })
@@ -203,18 +212,10 @@ const followsWithin = (changeDate: string, onset: string): boolean =>
   onset >= changeDate &&
   daysBetween(changeDate, onset) <= REGRESSION_ONSET_MAX_DAYS;
 
-function fieldsBefore(
+const latestChangeBy = (
   changeDays: readonly ChangeDay[],
   onset: string,
-): ChangeField[] {
-  return [
-    ...new Set(
-      changeDays
-        .filter((day) => followsWithin(day.date, onset))
-        .flatMap((day) => day.fields),
-    ),
-  ].sort();
-}
+): string | undefined => changeDays.find((day) => day.date <= onset)?.date;
 
 function detectForChange(
   market: ChangeMarket,
@@ -238,7 +239,7 @@ function detectForChange(
     thin || crossed
       ? null
       : comparableVisibility(
-          app.keywordsByCountry.get(country) ?? [],
+          activeKeywords(app, country),
           app.rankingDaysByKeyword,
           beforeDates,
           points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
@@ -283,19 +284,15 @@ function attributed(
   comparison: Comparison,
 ): DetectedAction | null {
   const onset = onsetOf(market, comparison);
-  if (onset === null || !followsWithin(subject.evidence.changedAt, onset)) {
+  const { changedAt } = subject.evidence;
+  if (
+    onset === null ||
+    !followsWithin(changedAt, onset) ||
+    latestChangeBy(comparison.changeDays, onset) !== changedAt
+  ) {
     return null;
   }
-  return liveDetection(
-    {
-      ...subject,
-      evidence: {
-        ...subject.evidence,
-        fields: fieldsBefore(comparison.changeDays, onset),
-      },
-    },
-    comparison.observedDays,
-  );
+  return liveDetection(subject, comparison.observedDays);
 }
 
 function detectInCountry(market: ChangeMarket): DetectedAction[] {
