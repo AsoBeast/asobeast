@@ -207,7 +207,7 @@ An entrant counts toward `keyword.defend` only when it is plausibly in your nich
 
 The outcome factors measure results rather than a field you edit: the keyword rules are already the lever for rankings, so `audit.fix_factor` leaves them to the audit page. Unanswered audit checks never count toward `audit.fix_factor`, and Apple only surfaces are skipped on Google Play rather than recommended impossibly. A factor less than half measured opens no action, and each audit action lists the checks that failed or warned.
 
-A `reviews.investigate_rating_decline` action names the newest release of its 14 recent days that the decline was not already visible before, with the share of low reviews on that version. The decline counts as visible before a release when at least 5 of the recent reviews written before it average half a star or more below the baseline. A release with 1 to 4 recent reviews before it cannot be judged and is never named; the action then looks at the release before it. On the App Store it also lists the markets whose rating fell, as the [rating drop alert](/guides/alerts#rating-drops) does.
+A `reviews.investigate_rating_decline` action names the newest release of its 14 recent days that the decline was not already visible before, with the share of low reviews on that version. The decline counts as visible before a release when at least 5 of the recent reviews written before it average half a star or more below the baseline. A release with 1 to 4 recent reviews before it cannot be judged and is never named. When that release is the newest, the action names no release at all; an older release that cannot be judged is passed over for the release before it. On the App Store it also lists the markets whose rating fell, as the [rating drop alert](/guides/alerts#rating-drops) does.
 
 `reviews.reply_negative` runs on Google Play only, because only Google Play replies are recorded. Its link opens the reviews page filtered to the reviews that need a reply, lowest first, where the composer drafts each reply. The rule keeps reading the reply Google Play shows, so a review you mark as replied closes it only once the store shows the reply the next day, while a reply posted from the reviews page counts on the next run. See [Reply to reviews](/guides/reviews#reply-to-reviews). When a more specific rule explains the same finding, the broader one stays quiet without closing: a review theme that is not itself held back holds back a rating decline, `keyword.defend` or a volatile result holds back a push into the top 10, and your own recent change hands a drop to `rank.investigate_drop`.
 
@@ -281,6 +281,8 @@ On a self hosted instance, `pnpm --filter api actions:dry-run` prints what a run
 ```bash
 pnpm --filter api actions:dry-run --workspace <workspace id> --app <app id> --draft draft.json --country us
 ```
+
+The draft replaces the listing the country reads by default, its default localization on the App Store, and is judged in every market that reads the same listing, as the draft preview on the metadata page judges it, so a German draft named for CH is also judged in DE and AT. The output names those markets.
 
 ## AI explanations are optional
 
