@@ -21,10 +21,13 @@ permissions: {}
 jobs:
   claims:
     name: claims
+    needs: sweep
     if: >-
-      github.event_name == 'schedule' ||
+      !cancelled() &&
+      (needs.sweep.result == 'success' || needs.sweep.result == 'skipped') &&
+      (github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'issue_comment' && !github.event.issue.pull_request && contains(github.event.comment.body, '/'))
+      (github.event_name == 'issue_comment' && !github.event.issue.pull_request && contains(github.event.comment.body, '/')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -92,6 +95,8 @@ jobs:
       COMMUNITY_LABEL: community
       MAX_ASSIGNED: 2
       EXEMPT_LABEL: no issue needed
+      MAINTAINERS: MrAdex77
+      BOT_LOGIN: github-actions[bot]
     steps:
       - name: Claim the issue, pin the claim or flag the pull request
         run: |
@@ -103,9 +108,16 @@ jobs:
           references=$(gh pr view "$PR" --json closingIssuesReferences)
           linked=$(jq -r --arg repo "$GH_REPO" '.closingIssuesReferences[] | select("\(.repository.owner.login)/\(.repository.name)" == $repo) | .number' <<<"$references")
 
-          held=$(gh api -X GET search/issues -f q="repo:$GH_REPO is:issue is:open assignee:$AUTHOR" --jq '.total_count')
+          held_now() {
+            gh api -X GET --paginate "$issues_api" -f state=open -f assignee="$AUTHOR" -f per_page=100 --jq '[.[] | select(.pull_request | not)] | length' | jq -s 'add // 0'
+          }
           was_released() {
-            gh api --paginate "$issues_api/$1/comments" --jq '.[].body' | jq -Rs --arg a "$AUTHOR" 'contains("<!-- unassigned:\($a) -->") or test("/unassign @\($a)(?![A-Za-z0-9-])")'
+            gh api --paginate "$issues_api/$1/comments" --jq '.[] | {user: .user.login, body}' | jq -s --arg a "$AUTHOR" --arg bot "$BOT_LOGIN" --arg maintainers "$MAINTAINERS" '
+              ($maintainers | split(",")) as $team
+              | any(.[];
+                  (.user == $bot and (.body | contains("<!-- unassigned:\($a) -->")))
+                  or ((.user as $u | $team | index($u)) and (.body | test("/unassign @\($a)(?![A-Za-z0-9-])")))
+                  or (.user == $a and (.body | test("^\\s*/drop\\b"))))'
           }
 
           claimed=false
@@ -122,6 +134,7 @@ jobs:
             if [ -n "$assignees" ] || [ "$state" != "open" ] || ! listed "$OPEN_LABEL" "$labels" || listed "$TRIAGE_LABEL" "$labels"; then
               continue
             fi
+            held=$(held_now)
             if [ "$held" -ge "$MAX_ASSIGNED" ]; then
               continue
             fi
@@ -130,14 +143,20 @@ jobs:
               continue
             fi
             assigned=$(gh api "$issues_api/$issue/assignees" -f "assignees[]=$AUTHOR" --jq '.assignees[].login')
-            if [ "$assigned" = "$AUTHOR" ]; then
-              gh api "$issues_api/$issue/labels" -f "labels[]=$CLAIM_LABEL" -f "labels[]=$PIN_LABEL" >/dev/null
-              gh issue comment "$issue" --body "@$AUTHOR, this issue is yours: pull request #$PR closes it. It stays assigned to you while that pull request is open."
-              claimed=true
-              held=$((held + 1))
-            elif listed "$AUTHOR" "$assigned"; then
-              gh api -X DELETE "$issues_api/$issue/assignees" -f "assignees[]=$AUTHOR" >/dev/null
+            if ! listed "$AUTHOR" "$assigned"; then
+              continue
             fi
+            held=$(held_now)
+            if [ "$assigned" != "$AUTHOR" ] || [ "$held" -gt "$MAX_ASSIGNED" ]; then
+              gh api -X DELETE "$issues_api/$issue/assignees" -f "assignees[]=$AUTHOR" >/dev/null
+              continue
+            fi
+            if ! gh api "$issues_api/$issue/labels" -f "labels[]=$CLAIM_LABEL" -f "labels[]=$PIN_LABEL" >/dev/null; then
+              gh api -X DELETE "$issues_api/$issue/assignees" -f "assignees[]=$AUTHOR" >/dev/null
+              exit 1
+            fi
+            gh issue comment "$issue" --body "@$AUTHOR, this issue is yours: pull request #$PR closes it. It stays assigned to you while that pull request is open."
+            claimed=true
           done
 
           case "$ASSOCIATION" in
@@ -181,6 +200,33 @@ jobs:
           stale-pr-label: stale
           stale-pr-message: This pull request has waited on its author for 14 days. It closes in 7 days unless someone pushes or comments.
           close-pr-message: Closed after 21 days waiting on its author. Reopen it whenever you pick it up again.
+
+      - name: Flag community pull requests that lost their claim
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMUNITY_LABEL: community
+          FLAG_LABEL: unclaimed
+          EXEMPT_LABEL: no issue needed
+        run: |
+          set -euo pipefail
+          owner="${GH_REPO%/*}"
+          name="${GH_REPO#*/}"
+          query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){author{login} labels(first:50){nodes{name}} closingIssuesReferences(first:20){nodes{repository{nameWithOwner} assignees(first:10){nodes{login}}}}}}}'
+          prs=$(gh api -X GET --paginate "repos/$GH_REPO/issues" -f state=open -f labels="$COMMUNITY_LABEL" -f per_page=100 --jq '.[] | select(.pull_request) | .number')
+          for pr in $prs; do
+            details=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$pr" --jq '.data.repository.pullRequest')
+            verdict=$(jq -r --arg repo "$GH_REPO" --arg flag "$FLAG_LABEL" --arg exempt "$EXEMPT_LABEL" '
+              (.author.login // "") as $author
+              | ([.labels.nodes[].name] | index($flag) != null or index($exempt) != null) as $settled
+              | ([.closingIssuesReferences.nodes[] | select(.repository.nameWithOwner == $repo and ([.assignees.nodes[].login] | index($author)))] | length > 0) as $covered
+              | if $settled or $covered then "keep" else "flag" end
+            ' <<<"$details")
+            if [ "$verdict" = "flag" ]; then
+              gh api "repos/$GH_REPO/issues/$pr/labels" -f "labels[]=$FLAG_LABEL" >/dev/null
+              gh pr comment "$pr" --body "This pull request no longer closes an issue assigned to its author, so it is labelled \`unclaimed\`. Claim the issue again with \`/take\`, or ask a maintainer, then push or edit this description to check again."
+            fi
+          done
 
       - name: Match pins to open claimant pull requests
         env:
