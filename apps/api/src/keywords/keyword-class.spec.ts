@@ -802,6 +802,20 @@ describe('withTrackedRivalNames', () => {
     ]);
   });
 
+  it('keeps every word of the tracked competitor brand', () => {
+    expect(
+      classesOf([
+        owned('my bank', 'competitorBrand'),
+        detected('bank loans', 'generic'),
+        detected('my bank loans', 'generic'),
+      ]),
+    ).toEqual([
+      ['my bank', 'competitorBrand', 'owner'],
+      ['bank loans', 'generic', 'detected'],
+      ['my bank loans', 'competitorBrand', 'detected'],
+    ]);
+  });
+
   it('reads a competitor brand of another market apart', () => {
     expect(
       classesOf([

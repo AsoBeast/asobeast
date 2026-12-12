@@ -1,4 +1,10 @@
-import { KeywordClass, KeywordClassSource, SerpFlag } from '@asobeast/shared';
+import {
+  KeywordClass,
+  KeywordClassSource,
+  SerpFlag,
+  searchKey,
+  tokenize,
+} from '@asobeast/shared';
 import { SerpLeader } from '../scoring/score-signals';
 import {
   BrandName,
@@ -125,6 +131,8 @@ export function classifyKeyword(
     : 'competitorBrand';
 }
 
+const searchWords = (text: string): string[] => tokenize(text).map(searchKey);
+
 export interface ClassedKeyword {
   text: string;
   country: string;
@@ -136,11 +144,14 @@ export function withTrackedRivalNames<T extends ClassedKeyword>(
   keywords: readonly T[],
 ): T[] {
   const rivalNames = keywords
-    .filter((keyword) => keyword.keywordClass === 'competitorBrand')
-    .map(({ country, text }) => ({ country, name: contentWords(text) }))
-    .filter(({ name }) => name.length > 0);
+    .filter(
+      (keyword) =>
+        keyword.keywordClass === 'competitorBrand' &&
+        contentWords(keyword.text).length > 0,
+    )
+    .map(({ country, text }) => ({ country, name: searchWords(text) }));
   const holdsRivalName = ({ country, text }: T): boolean => {
-    const words = contentWords(text);
+    const words = searchWords(text);
     return rivalNames.some(
       (rival) => rival.country === country && containsName(words, rival.name),
     );
