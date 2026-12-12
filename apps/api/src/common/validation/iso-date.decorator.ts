@@ -1,6 +1,6 @@
 import { IsISO8601, ValidateBy } from 'class-validator';
 
-const CALENDAR_DATE = /^\d{4}-\d{2}(?:-\d{2})?(?:T|$)/;
+const CALENDAR_DATE = /^\d{4}-\d{2}(?:-\d{2})?(?:[T ]|$)/;
 
 const isCalendarDate = (value: unknown): boolean =>
   typeof value === 'string' && CALENDAR_DATE.test(value);

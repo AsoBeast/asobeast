@@ -41,12 +41,14 @@ describe('IsIsoDate', () => {
       await expect(refused(dto, { to: day })).resolves.toContain('to');
     });
 
-    it.each(['2026-10-01', '2026-10-01T00:00:00.000Z', '2026-10'])(
-      'accepts %s',
-      async (day) => {
-        await expect(refused(dto, { from: day, to: day })).resolves.toEqual([]);
-      },
-    );
+    it.each([
+      '2026-10-01',
+      '2026-10-01T00:00:00.000Z',
+      '2026-10',
+      '2026-12-20 12:00:00Z',
+    ])('accepts %s', async (day) => {
+      await expect(refused(dto, { from: day, to: day })).resolves.toEqual([]);
+    });
   });
 
   it('refuses a snooze end that reads as no date', async () => {
