@@ -151,6 +151,19 @@ describe('leadOf', () => {
     expect([...(lead ?? '')]).toHaveLength(100);
   });
 
+  it('keeps the start of a long keyword after a long app name', () => {
+    const dropped = drop({
+      app: { ...where, name: 'Where Am I? GPS Locator Offline' },
+      keyword: { ...keyword('k1'), text: '地'.repeat(80) },
+    });
+    const lead = leadOf(owned({ rankDrops: [dropped] }, [dropped]));
+
+    expect(lead).toMatch(
+      /^Where Am I\? GPS Locator Offline dropped from #9 to #15 for "地+…$/,
+    );
+    expect([...(lead ?? '')]).toHaveLength(100);
+  });
+
   it('never ends a long rating drop lead on its release without the day', () => {
     const dropped = ratingDropped({
       app: { ...where, name: 'Where Am I? GPS Locator', isCompetitor: false },
