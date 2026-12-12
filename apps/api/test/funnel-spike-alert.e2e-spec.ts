@@ -286,6 +286,42 @@ describe('funnel spike alerts (e2e)', () => {
     ]);
   });
 
+  it('raises only a new country on its first day and still raises a home spike after it', async () => {
+    const appId = await reportingApp(15);
+    const usual = { browse: 60, gets: 40 };
+    await seedDays(appId, US, { 6: { browse: 400 } }, { days: 150, usual });
+    await seedDays(
+      appId,
+      { territory: 'Brazil', country: 'br' },
+      {},
+      { from: 3, days: 9, usual: { browse: 50, gets: 20 } },
+    );
+
+    await judge();
+
+    expect(
+      (await payloads()).map(({ event, date, total, markets }) => ({
+        event,
+        date,
+        total,
+        markets,
+      })),
+    ).toEqual([
+      {
+        event: 'funnel.browse_spike',
+        date: dateKey(6),
+        total: { value: 450, usual: 60 },
+        markets: [{ country: 'us', value: 400, usual: 60 }],
+      },
+      {
+        event: 'funnel.new_market',
+        date: dateKey(8),
+        total: null,
+        markets: [{ country: 'br', value: 50, usual: 0 }],
+      },
+    ]);
+  });
+
   it('does not judge a day older than two weeks', async () => {
     const appId = await reportingApp(30);
     await seedDays(appId, US, { 15: { browse: 5000 }, 25: { browse: 5000 } });
