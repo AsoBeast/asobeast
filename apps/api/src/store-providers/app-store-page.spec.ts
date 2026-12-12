@@ -726,6 +726,73 @@ describe('readSimilarShelfDocument', () => {
     );
   });
 
+  it('keeps the place of an untitled entry the store still names by id', () => {
+    const [first, second, third] = SIMILAR_SHELF_LOCKUPS;
+    const shelf = readSimilarShelfDocument(
+      cheerio.load(
+        pageOf({
+          similarItems: shelfOf([first, { ...second, title: '' }, third]),
+        }),
+      ),
+    );
+    if (shelf.kind !== 'read') throw new Error('expected a read shelf');
+
+    expect(shelf.items.map((item) => item.adamId)).toEqual([
+      first.adamId,
+      second.adamId,
+      third.adamId,
+    ]);
+  });
+
+  it('refuses a shelf with an entry it cannot name, so no place shifts', () => {
+    const [first, second, third] = SIMILAR_SHELF_LOCKUPS;
+
+    expect(() =>
+      readSimilarShelfDocument(
+        cheerio.load(
+          pageOf({
+            similarItems: shelfOf([first, { ...second, adamId: 'x' }, third]),
+          }),
+        ),
+      ),
+    ).toThrow('similar shelf carries an unreadable item');
+  });
+
+  it('refuses a shelf whose every entry is unreadable instead of reading it empty', () => {
+    expect(() =>
+      readSimilarShelfDocument(
+        cheerio.load(pageOf({ similarItems: shelfOf([{ title: 'No id' }]) })),
+      ),
+    ).toThrow('similar shelf carries an unreadable item');
+  });
+
+  it('falls back to the downloading shelf when the similar shelf has an unreadable entry', () => {
+    const shelf = readSimilarShelfDocument(
+      cheerio.load(
+        pageOf({
+          similarItems: shelfOf([{ title: 'No id' }]),
+          similarItemsDownloading: shelfOf([...SIMILAR_SHELF_LOCKUPS]),
+        }),
+      ),
+    );
+    if (shelf.kind !== 'read') throw new Error('expected a read shelf');
+
+    expect(shelf.shelf).toBe('similarItemsDownloading');
+  });
+
+  it('refuses an empty similar shelf beside a downloading shelf it cannot read', () => {
+    expect(() =>
+      readSimilarShelfDocument(
+        cheerio.load(
+          pageOf({
+            similarItems: shelfOf([]),
+            similarItemsDownloading: shelfOf([{ title: 'No id' }]),
+          }),
+        ),
+      ),
+    ).toThrow('similar shelf carries an unreadable item');
+  });
+
   it('refuses a page whose both shelves carry no item array', () => {
     expect(() =>
       readSimilarShelfDocument(

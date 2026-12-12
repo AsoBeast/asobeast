@@ -99,6 +99,32 @@ describe("CompareSummary", () => {
     );
   });
 
+  it("says how many keywords each side read from a day around it", () => {
+    const markup = render(
+      comparison({
+        from: side({ nearbyChecks: 3 }),
+        to: side({
+          requested: "2026-12-01",
+          day: "2026-12-01",
+          nearbyChecks: 1,
+        }),
+      }),
+    );
+
+    expect(markup).toContain(
+      "3 keywords had no check on Nov 1, 2026, so the day after or before is shown",
+    );
+    expect(markup).toContain(
+      "1 keyword had no check on Dec 1, 2026, so the day before is shown",
+    );
+  });
+
+  it("says nothing about days around when every keyword was checked on the day", () => {
+    const markup = render(comparison({ from: side({ nearbyChecks: 0 }) }));
+
+    expect(markup).not.toContain("had no check on");
+  });
+
   it("reads a figure without a value as n/a with its reason", () => {
     const markup = render(
       comparison({ to: side({ day: "2026-12-01", averagePosition: null }) }),

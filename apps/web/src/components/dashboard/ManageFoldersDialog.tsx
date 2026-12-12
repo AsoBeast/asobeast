@@ -83,9 +83,6 @@ function FolderRow({
               if (e.key === "Enter") {
                 e.preventDefault();
                 onSaveRename();
-              } else if (e.key === "Escape") {
-                e.stopPropagation();
-                onCancelRename();
               }
             }}
           />
@@ -274,6 +271,11 @@ export function ManageFoldersDialog({
       <DialogContent
         className="sm:max-w-[425px]"
         onCloseAutoFocus={returnFocusTo(returnFocus)}
+        onEscapeKeyDown={(event) => {
+          if (editingId === null) return;
+          event.preventDefault();
+          cancelRename(editingId);
+        }}
       >
         <DialogHeader>
           <DialogTitle>Manage folders</DialogTitle>

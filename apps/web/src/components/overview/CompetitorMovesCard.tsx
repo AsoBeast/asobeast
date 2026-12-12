@@ -17,6 +17,7 @@ import {
   InlineQueryError,
 } from "@/components/layout/InlineQueryError";
 import { PANEL_COUNT, PANEL_HEADER } from "@/components/layout/panel-classes";
+import { UtcDaysNote } from "@/components/layout/UtcDaysNote";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -152,7 +153,10 @@ export function CompetitorMovesCard({ id }: { id: string }) {
         </ul>
       </CardContent>
       <CardFooter className="flex-wrap justify-between gap-y-1">
-        <span>From yesterday&apos;s and today&apos;s daily checks</span>
+        <span className="flex flex-wrap items-baseline gap-x-2">
+          <span>Keyword moves compare each check with the ones before it</span>
+          <UtcDaysNote />
+        </span>
         {cut ? (
           <ShowAllToggle
             expanded={expanded}

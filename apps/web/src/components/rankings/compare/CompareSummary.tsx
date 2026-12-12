@@ -38,11 +38,23 @@ function substitution(side: RankingsComparisonSide): string | null {
     : `${formatDay(side.requested)} had no check, so ${formatDay(side.day)} is shown`;
 }
 
+function nearbyReads(
+  side: RankingsComparisonSide,
+  readDay: string,
+): string | null {
+  return side.day === null || !side.nearbyChecks
+    ? null
+    : `${pluralize(side.nearbyChecks, "keyword")} had no check on ${formatDay(side.day)}, so ${readDay} is shown`;
+}
+
 function DayLine({ comparison }: { comparison: RankingsComparison }) {
   const { from, to } = comparison;
-  const notes = [substitution(from), substitution(to)].filter(
-    (note): note is string => note !== null,
-  );
+  const notes = [
+    substitution(from),
+    nearbyReads(from, "the day after or before"),
+    substitution(to),
+    nearbyReads(to, "the day before"),
+  ].filter((note): note is string => note !== null);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-1.5">
