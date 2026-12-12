@@ -364,6 +364,17 @@ function settingsTrialLine(plan: AccountPlan, zone: string): string | null {
     : `Trial until ${formatMomentDate(trialEnd, zone)}${thenCharged(plan)}.`;
 }
 
+function lapsedLine(plan: AccountPlan, zone: string): string | null {
+  if (plan.entitled) return null;
+  if (plan.trialEndsAt && !plan.everPaid) {
+    return `Your trial ended on ${formatMomentDate(plan.trialEndsAt, zone)}. Your data is still here.`;
+  }
+  if (!plan.renewsAt && !plan.everPaid) return null;
+  return plan.subscribed && !plan.cancelAtPeriodEnd
+    ? CHOOSE_A_PLAN
+    : PLAN_ENDED;
+}
+
 export function paywallStatusLine(
   plan: AccountPlan | undefined,
   clock: ViewerClock,
@@ -377,14 +388,8 @@ export function paywallStatusLine(
   const trial = paywallTrialLine(plan, clock.timeZone);
   if (trial) return trial;
   if (stalled(plan)) return STALLED_ON_THE_PAYWALL;
-  if (plan.trialEndsAt && !plan.entitled) {
-    return `Your trial ended on ${formatMomentDate(plan.trialEndsAt, clock.timeZone)}. Your data is still here.`;
-  }
-  if (!plan.entitled && plan.renewsAt) {
-    return plan.subscribed && !plan.cancelAtPeriodEnd
-      ? CHOOSE_A_PLAN
-      : PLAN_ENDED;
-  }
+  const lapsed = lapsedLine(plan, clock.timeZone);
+  if (lapsed) return lapsed;
   if (plan.cancelAtPeriodEnd && plan.renewsAt) {
     return `Your ${PLANS[plan.plan].displayName} plan is cancelled. ${accessContinues(plan.renewsAt, clock.timeZone)}`;
   }
