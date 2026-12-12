@@ -636,6 +636,37 @@ describe('rank.investigate_drop', () => {
       expect(evidenceOf(detections).fields).toEqual(['subtitle']);
     });
 
+    it('holds a fall judged on too few active keywords while a paused one is still checked', () => {
+      const falling = (_: unknown, at: number) => (17 - at <= 4 ? 40 : 2);
+      const detections = detectRankInvestigateDrop(
+        context([
+          app({
+            ...rankedSeries(
+              'us',
+              {
+                kw_1: Array.from({ length: 18 }, falling),
+                kw_2: Array.from({ length: 18 }, falling),
+                kw_paused: Array.from({ length: 18 }, () => 2),
+              },
+              day(17),
+              (keywordId) =>
+                KEYWORD_BY_ID.get(keywordId) ??
+                keyword(keywordId, { active: false }),
+            ),
+            changeEvents: [change(8, 'subtitle')],
+          }),
+        ]),
+        NOW,
+      );
+
+      expect(
+        detections.map(({ discriminator, withheld }) => ({
+          discriminator,
+          withheld,
+        })),
+      ).toEqual([{ discriminator: day(8), withheld: true }]);
+    });
+
     it('names every field changed in the week before the drop', () => {
       const detections = detectRankInvestigateDrop(
         context([

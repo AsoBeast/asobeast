@@ -2,6 +2,7 @@ import {
   ActionDroppedKeyword,
   ChangeField,
   RankInvestigateDropEvidence,
+  TrackedKeywordItem,
 } from '@asobeast/shared';
 import type {
   ActionChangeEvent,
@@ -62,6 +63,14 @@ export interface ChangeMarket {
   searchChanges: readonly Date[];
   now: Date;
 }
+
+const activeKeywords = (
+  app: ActionContextApp,
+  country: string,
+): TrackedKeywordItem[] =>
+  (app.keywordsByCountry.get(country) ?? []).filter(
+    (keyword) => keyword.active,
+  );
 
 function droppedKeywords(
   { app, country, rankDropThreshold, searchChanges, now }: ChangeMarket,
@@ -182,7 +191,7 @@ function onsetOf(
     visibilityFell
       ? dropOnset({
           ...shared,
-          keywords: app.keywordsByCountry.get(country) ?? [],
+          keywords: activeKeywords(app, country),
           minDrop: REGRESSION_MIN_VISIBILITY_DROP,
           recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
         })
@@ -243,7 +252,7 @@ function detectForChange(
     thin || crossed
       ? null
       : comparableVisibility(
-          app.keywordsByCountry.get(country) ?? [],
+          activeKeywords(app, country),
           app.rankingDaysByKeyword,
           beforeDates,
           points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
