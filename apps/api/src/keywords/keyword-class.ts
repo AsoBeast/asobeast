@@ -140,16 +140,18 @@ export interface ClassedKeyword {
   keywordClassSource?: KeywordClassSource;
 }
 
+const namesRival = (keyword: ClassedKeyword): boolean =>
+  keyword.keywordClass === 'competitorBrand' &&
+  (keyword.keywordClassSource === 'owner' ||
+    contentWords(keyword.text).length > 0);
+
 export function withTrackedRivalNames<T extends ClassedKeyword>(
   keywords: readonly T[],
 ): T[] {
   const rivalNames = keywords
-    .filter(
-      (keyword) =>
-        keyword.keywordClass === 'competitorBrand' &&
-        contentWords(keyword.text).length > 0,
-    )
-    .map(({ country, text }) => ({ country, name: searchWords(text) }));
+    .filter(namesRival)
+    .map(({ country, text }) => ({ country, name: searchWords(text) }))
+    .filter(({ name }) => name.length > 0);
   const holdsRivalName = ({ country, text }: T): boolean => {
     const words = searchWords(text);
     return rivalNames.some(

@@ -816,6 +816,22 @@ describe('withTrackedRivalNames', () => {
     ]);
   });
 
+  it('follows an owner brand made of function words but not a detected one', () => {
+    expect(
+      classesOf([
+        owned('about you', 'competitorBrand'),
+        detected('about you fashion', 'generic'),
+        detected('the app', 'competitorBrand'),
+        detected('the app store', 'generic'),
+      ]),
+    ).toEqual([
+      ['about you', 'competitorBrand', 'owner'],
+      ['about you fashion', 'competitorBrand', 'detected'],
+      ['the app', 'competitorBrand', 'detected'],
+      ['the app store', 'generic', 'detected'],
+    ]);
+  });
+
   it('reads a competitor brand of another market apart', () => {
     expect(
       classesOf([
