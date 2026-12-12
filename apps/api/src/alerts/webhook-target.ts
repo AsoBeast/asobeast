@@ -26,8 +26,7 @@ const BLOCKED_V4: ReadonlyArray<[string, number]> = [
 ];
 
 const BLOCKED_V6: ReadonlyArray<[string, number]> = [
-  ['::', 128],
-  ['::1', 128],
+  ['::', 96],
   ['64:ff9b::', 96],
   ['64:ff9b:1::', 48],
   ['100::', 64],
@@ -48,7 +47,13 @@ for (const [address, prefix] of BLOCKED_V6) {
   blocked.addSubnet(address, prefix, 'ipv6');
 }
 
-const LOCAL_SUFFIXES = ['.localhost', '.local', '.internal', '.home.arpa'];
+const LOCAL_SUFFIXES = [
+  '.localhost',
+  '.local',
+  '.localdomain',
+  '.internal',
+  '.home.arpa',
+];
 
 export interface WebhookTargetOptions {
   allowPrivate?: boolean;
