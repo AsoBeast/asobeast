@@ -63,7 +63,7 @@ jobs:
           self_unassigned_text: |
             @{{ handle }}, you gave this issue back. Thanks for letting us know.
           block_assignment_text: |
-            @{{ handle }}, your earlier claim on this issue expired, so a maintainer has to reassign you. Ask here.
+            @{{ handle }}, your earlier claim on this issue ended, so a maintainer has to reassign you. Ask here.
           max_assignments_text: |
             @{{ handle }}, you already have two open issues assigned to you. Finish one, or comment `/drop` on it, before you take another.
 
@@ -116,8 +116,7 @@ jobs:
               ($maintainers | split(",")) as $team
               | any(.[];
                   (.user == $bot and (.body | contains("<!-- unassigned:\($a) -->")))
-                  or ((.user as $u | $team | index($u)) and (.body | test("/unassign @\($a)(?![A-Za-z0-9-])")))
-                  or (.user == $a and (.body | test("^\\s*/drop\\b"))))'
+                  or ((.user as $u | $team | index($u)) and (.body | test("/unassign @\($a)(?![A-Za-z0-9-])"))))'
           }
 
           claimed=false
@@ -146,7 +145,10 @@ jobs:
             if ! listed "$AUTHOR" "$assigned"; then
               continue
             fi
-            held=$(held_now)
+            if ! held=$(held_now); then
+              gh api -X DELETE "$issues_api/$issue/assignees" -f "assignees[]=$AUTHOR" >/dev/null
+              exit 1
+            fi
             if [ "$assigned" != "$AUTHOR" ] || [ "$held" -gt "$MAX_ASSIGNED" ]; then
               gh api -X DELETE "$issues_api/$issue/assignees" -f "assignees[]=$AUTHOR" >/dev/null
               continue
