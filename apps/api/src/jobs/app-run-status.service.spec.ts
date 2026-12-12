@@ -362,6 +362,26 @@ describe('AppRunStatusService', () => {
     );
   });
 
+  it('keeps counting from the slot after midnight when the run caught up late', async () => {
+    const { service, snapshots } = build({
+      runStartedAt: new Date('2026-10-14T08:40:00.000Z'),
+    });
+
+    const status = await service.forApp(
+      APP.id,
+      new Date('2026-10-15T01:00:00.000Z'),
+    );
+
+    expect(status.startedAt).toBe('2026-10-14T08:40:00.000Z');
+    expect(snapshots).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          capturedAt: { gte: new Date('2026-10-14T03:00:00.000Z') },
+        }) as unknown,
+      }),
+    );
+  });
+
   it('starts a caught up run when it ran, so it is not delayed at once', async () => {
     const { service } = build({
       cron: '0 9 * * *',

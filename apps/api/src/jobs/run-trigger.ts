@@ -7,6 +7,11 @@ import { previousDailyRun } from './daily-schedule';
 
 const DAY_MS = 24 * 3_600_000;
 
+export interface DailyRunWindow {
+  slot: Date;
+  startedAt: Date;
+}
+
 @Injectable()
 export class RunTrigger {
   constructor(
@@ -14,7 +19,7 @@ export class RunTrigger {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  async latest(now: Date): Promise<Date> {
+  async latest(now: Date): Promise<DailyRunWindow> {
     const slot =
       previousDailyRun(this.config.get('CRON_DAILY', { infer: true }), now) ??
       new Date(now.getTime() - DAY_MS);
@@ -22,6 +27,8 @@ export class RunTrigger {
       where: { date: startOfUtcDay(slot) },
       select: { startedAt: true },
     });
-    return run !== null && run.startedAt > slot ? run.startedAt : slot;
+    const startedAt =
+      run !== null && run.startedAt > slot ? run.startedAt : slot;
+    return { slot, startedAt };
   }
 }

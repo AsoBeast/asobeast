@@ -61,6 +61,25 @@ describe('RunStatusService', () => {
     expect(status.startedAt).toBe('2026-12-07T08:40:00.000Z');
   });
 
+  it('keeps checks between the slot and a late start after midnight', async () => {
+    const service = build(
+      [
+        ranking('kw_1', '2026-12-07T04:00:00.000Z'),
+        ranking('kw_2', '2026-12-07T04:10:00.000Z'),
+      ],
+      new Date('2026-12-07T08:40:00.000Z'),
+    );
+
+    const status = await service.forWorkspace(
+      new Date('2026-12-08T01:00:00.000Z'),
+    );
+
+    expect(status).toMatchObject({
+      captured: 2,
+      startedAt: '2026-12-07T08:40:00.000Z',
+    });
+  });
+
   it('counts a keyword checked after midnight before the trigger', async () => {
     const service = build([AFTER_MIDNIGHT, AFTER_TRIGGER]);
 

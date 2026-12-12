@@ -80,8 +80,8 @@ export class AppRunStatusService {
       throw new NotFoundException(`App ${appId} not found`);
     }
 
-    const trigger = await this.runTrigger.latest(now);
-    const since = captureWindowStart(trigger, now);
+    const { slot, startedAt } = await this.runTrigger.latest(now);
+    const since = captureWindowStart(slot, now);
     const [listings, keywords, categories, eligible] = await Promise.all([
       this.listings(app, since),
       this.keywords(app, since),
@@ -97,9 +97,9 @@ export class AppRunStatusService {
       state: runStateOf({
         tracked: totals.total,
         captured: totals.ready,
-        hoursSinceTrigger: (now.getTime() - trigger.getTime()) / HOUR_MS,
+        hoursSinceTrigger: (now.getTime() - startedAt.getTime()) / HOUR_MS,
       }),
-      startedAt: trigger.toISOString(),
+      startedAt: startedAt.toISOString(),
       lastCaptureAt: keywords.lastCaptureAt?.toISOString() ?? null,
       stages,
       paused: !eligible,

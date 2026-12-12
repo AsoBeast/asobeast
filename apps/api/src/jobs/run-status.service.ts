@@ -31,11 +31,11 @@ export class RunStatusService {
   ) {}
 
   async forWorkspace(now = new Date()): Promise<WorkspaceRunStatus> {
-    const trigger = await this.runTrigger.latest(now);
+    const { slot, startedAt } = await this.runTrigger.latest(now);
 
     const [tracking, captures] = await Promise.all([
       this.tracked(),
-      this.captures(captureWindowStart(trigger, now)),
+      this.captures(captureWindowStart(slot, now)),
     ]);
 
     const stores: StoreRunStatus[] = STORES.map((store) => ({
@@ -51,9 +51,9 @@ export class RunStatusService {
       state: runStateOf({
         tracked,
         captured,
-        hoursSinceTrigger: (now.getTime() - trigger.getTime()) / HOUR_MS,
+        hoursSinceTrigger: (now.getTime() - startedAt.getTime()) / HOUR_MS,
       }),
-      startedAt: trigger.toISOString(),
+      startedAt: startedAt.toISOString(),
       lastCaptureAt: latestCapture(captures),
       tracked,
       captured,
