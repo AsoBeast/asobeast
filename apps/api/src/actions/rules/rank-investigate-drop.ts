@@ -217,19 +217,6 @@ const latestChangeBy = (
   onset: string,
 ): string | undefined => changeDays.find((day) => day.date <= onset)?.date;
 
-function fieldsBefore(
-  changeDays: readonly ChangeDay[],
-  onset: string,
-): ChangeField[] {
-  return [
-    ...new Set(
-      changeDays
-        .filter((day) => followsWithin(day.date, onset))
-        .flatMap((day) => day.fields),
-    ),
-  ].sort();
-}
-
 function detectForChange(
   market: ChangeMarket,
   points: readonly ActionVisibilityPoint[],
@@ -305,16 +292,7 @@ function attributed(
   ) {
     return null;
   }
-  return liveDetection(
-    {
-      ...subject,
-      evidence: {
-        ...subject.evidence,
-        fields: fieldsBefore(comparison.changeDays, onset),
-      },
-    },
-    comparison.observedDays,
-  );
+  return liveDetection(subject, comparison.observedDays);
 }
 
 function detectInCountry(market: ChangeMarket): DetectedAction[] {

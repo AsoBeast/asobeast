@@ -667,12 +667,16 @@ describe('rank.investigate_drop', () => {
       ).toEqual([{ discriminator: day(8), withheld: true }]);
     });
 
-    it('names every field changed in the week before the drop', () => {
+    it('names only the fields of the change it blames', () => {
       const detections = detectRankInvestigateDrop(
         context([
           app({
             ...fallFrom(4),
-            changeEvents: [change(8, 'title'), change(5, 'description')],
+            changeEvents: [
+              change(8, 'title'),
+              change(5, 'description'),
+              change(5, 'subtitle'),
+            ],
           }),
         ]),
         NOW,
@@ -680,7 +684,10 @@ describe('rank.investigate_drop', () => {
 
       expect(detections).toHaveLength(1);
       expect(detections[0].discriminator).toBe(day(5));
-      expect(evidenceOf(detections).fields).toEqual(['description', 'title']);
+      expect(evidenceOf(detections).fields).toEqual([
+        'description',
+        'subtitle',
+      ]);
     });
 
     it('keeps a keyword cluster that fell right after the change', () => {
