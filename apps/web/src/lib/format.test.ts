@@ -419,6 +419,7 @@ describe("zoneDayStart", () => {
     ["2026-12-12", "Asia/Kathmandu", "2026-12-11T18:15:00.000Z"],
     ["2026-03-29", "Europe/Warsaw", "2026-03-28T23:00:00.000Z"],
     ["2026-12-12", "Mars/Olympus", "2026-12-12T00:00:00.000Z"],
+    ["2026-09-06", "America/Santiago", "2026-09-06T04:00:00.000Z"],
   ])("starts %s in %s at %s", (day, zone, expected) => {
     expect(zoneDayStart(day, zone)).toBe(expected);
   });

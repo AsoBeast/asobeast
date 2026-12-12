@@ -372,8 +372,8 @@ export function zoneDayStart(day: string, zone: string): string {
   const engine = engineZone(zone);
   const offsetAt = (instant: number) =>
     tzOffset(engine, new Date(instant)) * MINUTE_MS;
-  const start = midnight - offsetAt(midnight - offsetAt(midnight));
-  return new Date(start).toISOString();
+  const guess = midnight - offsetAt(midnight - offsetAt(midnight));
+  return new Date(midnight - offsetAt(guess)).toISOString();
 }
 
 export function formatUtcDateTime(value: string, clock: ClockFormat): string {
