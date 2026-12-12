@@ -12,6 +12,7 @@ import { AlertsDispatcher } from '../alerts/alerts.dispatcher';
 import { PrismaService } from '../prisma/prisma.service';
 import { IconImageSource } from '../store-providers/icon-image.source';
 import { readChangeDetail } from './change-detail';
+import { priceCurrencies, pricedKey } from './price-currencies';
 import {
   DetectedChange,
   DiffableChangeSnapshot,
@@ -22,13 +23,9 @@ import {
   eventsIn,
   eventsOfMarket,
   HOME_EVENTS,
-  listingIn,
   listingMarket,
-  NEWEST_FIRST,
-  OLDEST_FIRST,
   storedMarket,
 } from '../apps/listing';
-import { currencyOf } from '../store-providers/raw-facts';
 
 const MAX_EVENTS = 200;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -121,9 +118,6 @@ const ownedBy = (
   }
 };
 
-const pricedKey = (event: EventRow): string =>
-  `${event.appId}:${event.country ?? ''}:${event.capturedAt.toISOString()}`;
-
 @Injectable()
 export class ChangesService {
   constructor(
@@ -215,49 +209,8 @@ export class ChangesService {
 
     return { events: await this.toItems(events) };
   }
-  private async currencies(
-    events: readonly EventRow[],
-  ): Promise<Map<string, string | null>> {
-    const priced = new Map(
-      events
-        .filter((event) => event.field === 'price')
-        .map((event) => [pricedKey(event), event] as const),
-    );
-    const entries = await Promise.all(
-      [...priced].map(
-        async ([key, event]) => [key, await this.currencyAt(event)] as const,
-      ),
-    );
-    return new Map(entries);
-  }
-
-  private async currencyAt(event: EventRow): Promise<string | null> {
-    const home = event.app.country;
-    const market = listingMarket(home, event.country);
-    const snapshot =
-      (await this.prisma.appSnapshot.findFirst({
-        where: {
-          appId: event.appId,
-          ...listingIn(home, market),
-          capturedAt: { lte: event.capturedAt },
-        },
-        orderBy: NEWEST_FIRST,
-        select: { raw: true },
-      })) ??
-      (await this.prisma.appSnapshot.findFirst({
-        where: {
-          appId: event.appId,
-          ...listingIn(home, market),
-          capturedAt: { gt: event.capturedAt },
-        },
-        orderBy: OLDEST_FIRST,
-        select: { raw: true },
-      }));
-    return snapshot ? currencyOf(snapshot.raw) : null;
-  }
-
   private async toItems(events: EventRow[]): Promise<ChangeEventItem[]> {
-    const currencies = await this.currencies(events);
+    const currencies = await priceCurrencies(this.prisma, events);
     return events.map((event) => {
       const item = toChangeEventItem(event);
       return event.field === 'price'
