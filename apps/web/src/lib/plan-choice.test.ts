@@ -239,6 +239,49 @@ describe("paywallStatusLine for a cancelled paid plan", () => {
   });
 });
 
+describe("paywallStatusLine for a paid plan that lapsed", () => {
+  const lapsed = planOf({
+    plan: "free",
+    displayName: "Free",
+    entitled: false,
+    subscribed: false,
+    cancelAtPeriodEnd: true,
+    renewsAt: "2026-12-01T00:00:00.000Z",
+  });
+  const ENDED = "Your plan has ended. Your data is still here.";
+
+  it("says the cancelled plan ended, never that it renews", () => {
+    expect(paywallStatusLine(lapsed, CLOCK)).toBe(ENDED);
+  });
+
+  it("says the same for a plan that ended without a cancellation", () => {
+    expect(
+      paywallStatusLine({ ...lapsed, cancelAtPeriodEnd: false }, CLOCK),
+    ).toBe(ENDED);
+  });
+
+  it("never says a live subscription ended while its renewal is not recorded yet", () => {
+    expect(
+      paywallStatusLine(
+        { ...lapsed, subscribed: true, cancelAtPeriodEnd: false },
+        CLOCK,
+      ),
+    ).toBe("Choose a plan to unlock AsoBeast.");
+  });
+
+  it("says a cancelled subscription ended before its deletion is recorded", () => {
+    expect(paywallStatusLine({ ...lapsed, subscribed: true }, CLOCK)).toBe(
+      ENDED,
+    );
+  });
+
+  it("asks for a plan when nothing was ever paid for", () => {
+    expect(paywallStatusLine({ ...lapsed, renewsAt: null }, CLOCK)).toBe(
+      "Choose a plan to unlock AsoBeast.",
+    );
+  });
+});
+
 describe("a plan switch scheduled for the end of the period", () => {
   const RENEWS = "2026-12-01T00:00:00.000Z";
   const scheduled = planOf({
