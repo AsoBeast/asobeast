@@ -75,6 +75,28 @@ describe('dropOnset', () => {
     ).toBe(dateAt(8));
   });
 
+  it('finds the fall in a market with a keyword paused after the days before', () => {
+    const series = rankedSeries(
+      'us',
+      {
+        ...four(row(fromIndex(8))),
+        kw_paused: ALL_DATES.map((_, index) => (index < 5 ? 2 : undefined)),
+      },
+      FROM,
+      (keywordId) => ({ active: keywordId !== 'kw_paused' }),
+    );
+    expect(
+      dropOnset({
+        keywords: series.trackedKeywords,
+        rankingDays: series.rankingDaysByKeyword,
+        beforeDates: BEFORE,
+        laterDates: LATER,
+        minDrop: 5,
+        recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
+      }),
+    ).toBe(dateAt(8));
+  });
+
   it('gives the latest date for a fall on the latest date only', () => {
     expect(onsetOf(four(row([DAYS - 1])))).toBe(dateAt(DAYS - 1));
   });
