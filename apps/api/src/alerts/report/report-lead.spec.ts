@@ -140,6 +140,17 @@ describe('leadOf', () => {
     expect([...(lead ?? '')].length).toBeLessThanOrEqual(100);
   });
 
+  it('keeps the start of a long keyword that has no space to cut at', () => {
+    const dropped = drop({
+      app: where,
+      keyword: { ...keyword('k1'), text: 'x'.repeat(120) },
+    });
+    const lead = leadOf(owned({ rankDrops: [dropped] }, [dropped]));
+
+    expect(lead).toMatch(/^Where Am I\? dropped from #9 to #15 for "x+…$/);
+    expect([...(lead ?? '')]).toHaveLength(100);
+  });
+
   it('never ends a long rating drop lead on its release without the day', () => {
     const dropped = ratingDropped({
       app: { ...where, name: 'Where Am I? GPS Locator', isCompetitor: false },

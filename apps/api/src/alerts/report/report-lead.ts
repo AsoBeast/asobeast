@@ -88,18 +88,17 @@ function leadRow(
   return null;
 }
 
-const CLAUSE_MIN_KEPT = LEAD_MAX_CHARS / 2;
+const MIN_KEPT = LEAD_MAX_CHARS / 2;
 
-function cutAt(head: string, separator: string, minKept: number): string {
+function cutAt(head: string, separator: string): string {
   const at = head.lastIndexOf(separator);
-  return at >= minKept ? head.slice(0, at) : '';
+  return at >= MIN_KEPT ? head.slice(0, at) : '';
 }
 
 function clipped(text: string): string {
   if (countChars(text) <= LEAD_MAX_CHARS) return text;
   const head = truncateChars(text, LEAD_MAX_CHARS - 1);
-  const kept =
-    cutAt(head, ', ', CLAUSE_MIN_KEPT) || cutAt(head, ' ', 1) || head;
+  const kept = cutAt(head, ', ') || cutAt(head, ' ') || head;
   return `${kept.replace(/[\s,;:]+$/, '')}…`;
 }
 
