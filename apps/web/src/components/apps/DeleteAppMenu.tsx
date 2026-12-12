@@ -76,7 +76,10 @@ export function DeleteAppMenu({
     mutationFn: (targetFolderId: string | null) =>
       assignAppFolder(id, targetFolderId),
     onSuccess: () => {
-      focusAfterCommit(deleteSuccessor(trigger.current), trigger.current);
+      focusAfterCommit(deleteSuccessor(trigger.current), [
+        trigger.current,
+        document.activeElement,
+      ]);
       invalidateAppFolderAssignment(queryClient, id);
       toast.success("Folder updated");
     },

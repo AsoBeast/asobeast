@@ -92,6 +92,18 @@ describe("pendingFocusStep", () => {
     );
   });
 
+  it("waits while focus rests on any of several leaving controls", () => {
+    expect(
+      pendingFocusStep(target, [removed, stop], { activeElement: stop, body }),
+    ).toBe("wait");
+    expect(
+      pendingFocusStep(target, [stop, removed], {
+        activeElement: { tag: "other" },
+        body,
+      }),
+    ).toBe("drop");
+  });
+
   it("decides from focus alone when no leaving control is named", () => {
     const container = { contains: (node: unknown) => node === target };
     expect(
