@@ -5,6 +5,7 @@ import {
   filterQueue,
   isFilteredView,
   leavesQueue,
+  queueFocusMove,
   type QueueView,
 } from "./queue-filters";
 
@@ -168,5 +169,28 @@ describe("leavesQueue", () => {
     expect(leavesQueue("OPEN", ["RESOLVED"])).toBe(true);
     expect(leavesQueue("OPEN", ["SNOOZED"])).toBe(true);
     expect(leavesQueue("OPEN", ["OPEN", "RESOLVED"])).toBe(false);
+  });
+});
+
+describe("queueFocusMove", () => {
+  it("hands focus to a neighbour when the row leaves the queue", () => {
+    expect(queueFocusMove("OPEN", "DONE", ["OPEN", "SNOOZED"])).toBe(
+      "neighbour",
+    );
+    expect(queueFocusMove("DONE", "OPEN", ["DONE"])).toBe("neighbour");
+  });
+
+  it("hands focus to the row's new control when it stays listed but closes or opens", () => {
+    expect(queueFocusMove("OPEN", "DISMISSED", ["OPEN", "DISMISSED"])).toBe(
+      "control",
+    );
+    expect(queueFocusMove("RESOLVED", "OPEN", ["OPEN", "RESOLVED"])).toBe(
+      "control",
+    );
+  });
+
+  it("leaves focus alone when the row keeps its controls", () => {
+    expect(queueFocusMove("SNOOZED", "OPEN", ["OPEN", "SNOOZED"])).toBeNull();
+    expect(queueFocusMove("OPEN", "SNOOZED", ["OPEN", "SNOOZED"])).toBeNull();
   });
 });

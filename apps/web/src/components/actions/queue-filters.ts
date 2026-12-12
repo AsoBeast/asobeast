@@ -133,6 +133,26 @@ export function leavesQueue(
   return !shown.includes(status);
 }
 
+const CLOSED_STATUSES: readonly ActionStatus[] = [
+  "DONE",
+  "DISMISSED",
+  "RESOLVED",
+];
+
+export const isClosedStatus = (status: ActionStatus): boolean =>
+  CLOSED_STATUSES.includes(status);
+
+export type QueueFocusMove = "neighbour" | "control" | null;
+
+export function queueFocusMove(
+  from: ActionStatus,
+  to: ActionStatus,
+  shown: readonly ActionStatus[],
+): QueueFocusMove {
+  if (leavesQueue(to, shown)) return "neighbour";
+  return isClosedStatus(from) === isClosedStatus(to) ? null : "control";
+}
+
 export function isDefaultStatusSet(status: readonly ActionStatus[]): boolean {
   return (
     status.length === ACTION_DEFAULT_STATUSES.length &&

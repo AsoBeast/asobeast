@@ -147,6 +147,41 @@ test("waking a snoozed action on the to do list keeps the row and its menu focus
   await expect(menu).toBeFocused();
 });
 
+test("dismissing on a list that shows dismissed actions keeps the row and focuses its Reopen", async ({
+  page,
+}) => {
+  await page.goto("/actions?status=OPEN,DISMISSED");
+  const row = page.locator(card("act-reviews"));
+
+  await (
+    await hydrated(row.getByRole("button", { name: /^More actions for / }))
+  ).click();
+  await page.getByRole("menuitem", { name: "Dismiss" }).click();
+  await page
+    .getByRole("menuitem", { name: "Not relevant to this app" })
+    .click();
+
+  await expect(row.getByRole("button", { name: "Reopen" })).toBeFocused();
+});
+
+test("a failing update brings the row back with focus on it", async ({
+  page,
+}) => {
+  await page.goto("/actions");
+  const row = page.locator(card("act-degraded"));
+  const rejected = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PATCH" &&
+      response.url().endsWith("/api/backend/actions/act-degraded"),
+  );
+
+  await (await hydrated(row.getByRole("button", { name: "Done" }))).focus();
+  await page.keyboard.press("Enter");
+
+  expect((await rejected).status()).toBe(500);
+  await expect(row.getByRole("button", { name: "Done" })).toBeFocused();
+});
+
 test("row buttons are large enough to tap on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/actions");

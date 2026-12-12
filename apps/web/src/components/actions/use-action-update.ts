@@ -9,11 +9,12 @@ import type {
   ActionUpdateRequest,
 } from "@asobeast/shared";
 import { ApiError, updateAction } from "@/lib/api";
+import { armFocusHandoff } from "@/lib/focus-handoff";
 import { actionKeys, invalidateActionMutation } from "@/lib/queries";
 import { useSingleFlight } from "@/lib/single-flight";
 import { applyToList, listedStatuses } from "./optimistic-lists";
-import { leavesQueue } from "./queue-filters";
-import { focusAfterRemoval } from "./row-focus";
+import { queueFocusMove } from "./queue-filters";
+import { focusAfterRemoval, rowControlKey } from "./row-focus";
 
 function undoRequest(before: ActionItem): ActionUpdateRequest {
   if (before.status === "SNOOZED" && before.snoozedUntil) {
@@ -39,9 +40,11 @@ export function useActionUpdate(
       const previous = queryClient.getQueriesData<ActionListResult>({
         queryKey: actionKeys.lists,
       });
-      if (queueStatuses && leavesQueue(body.status, queueStatuses)) {
-        focusAfterRemoval(item.id);
-      }
+      const move = queueStatuses
+        ? queueFocusMove(item.status, body.status, queueStatuses)
+        : null;
+      if (move === "neighbour") focusAfterRemoval(item.id);
+      if (move === "control") armFocusHandoff(rowControlKey(item.id));
       for (const [key, list] of previous) {
         if (!list) continue;
         queryClient.setQueryData(
@@ -49,9 +52,10 @@ export function useActionUpdate(
           applyToList(list, listedStatuses(key), new Set([item.id]), body),
         );
       }
-      return { previous, before: item };
+      return { previous, before: item, move };
     },
     onError: (error, _body, context) => {
+      if (context?.move) armFocusHandoff(rowControlKey(item.id));
       for (const [key, data] of context?.previous ?? []) {
         queryClient.setQueryData(key, data);
       }
