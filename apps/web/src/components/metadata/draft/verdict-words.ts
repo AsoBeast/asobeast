@@ -2,14 +2,15 @@ import type {
   CoveragePreviewKeyword,
   CoveragePreviewTarget,
   CoverageVerdict,
+  KeywordCoverageRow,
   MetadataField,
 } from "@asobeast/shared";
 import { formatList } from "@/lib/format";
 import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
 
-const unreadFields = (
-  verdicts: readonly CoverageVerdict[],
-): MetadataField[] => [
+type FieldVerdict = CoverageVerdict | KeywordCoverageRow;
+
+const unreadFields = (verdicts: readonly FieldVerdict[]): MetadataField[] => [
   ...new Set(
     verdicts.flatMap((verdict) =>
       verdict.fields
@@ -19,14 +20,14 @@ const unreadFields = (
   ),
 ];
 
-const unreadList = (verdicts: readonly CoverageVerdict[]): string =>
+const unreadList = (verdicts: readonly FieldVerdict[]): string =>
   formatList(
     unreadFields(verdicts).map((field) =>
       METADATA_FIELD_LABELS[field].toLowerCase(),
     ),
   );
 
-export function notReadLabel(verdicts: readonly CoverageVerdict[]): string {
+export function notReadLabel(verdicts: readonly FieldVerdict[]): string {
   const list = unreadList(verdicts);
   if (list === "") return "Not read";
   return `${list.charAt(0).toUpperCase()}${list.slice(1)} not read`;

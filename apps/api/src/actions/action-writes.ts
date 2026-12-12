@@ -33,6 +33,7 @@ export type ExistingRow = ExistingAction & {
   keywordId: string | null;
   waitKey: string | null;
   lintProblem: string | null;
+  lintField: string | null;
   facts: EventFacts;
 };
 

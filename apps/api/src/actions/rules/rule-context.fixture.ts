@@ -106,6 +106,7 @@ export const marketEntry = (
   coverage: [],
   fields: [],
   placements: new PlacedEverywhere(),
+  subtitleUnread: false,
   ...overrides,
 });
 
@@ -126,6 +127,7 @@ export const contextApp = (
   coverage: [],
   metadataFields: [],
   placements: new PlacedEverywhere(),
+  subtitleUnread: false,
   marketMetadata: [],
   heldLintFingerprints: new Set(),
   heldCappedFingerprints: new Set(),

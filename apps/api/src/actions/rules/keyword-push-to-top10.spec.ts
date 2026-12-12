@@ -404,6 +404,102 @@ describe('keyword.push_to_top10', () => {
     ).toEqual([ids[PUSH_MAX_PER_APP - 1]]);
   });
 
+  it('keeps the slot of an open push an unread subtitle holds', () => {
+    const ids = Array.from(
+      { length: PUSH_MAX_PER_APP },
+      (_, index) => `kw_gb_${index}`,
+    );
+    const crowded = (held: ReadonlySet<string>) =>
+      app({
+        trackedKeywords: [
+          keyword({ keywordId: 'kw_held' }),
+          ...ids.map((keywordId, index) =>
+            keyword({ keywordId, country: 'gb', volume: 90 - index * 5 }),
+          ),
+        ],
+        coverage: [
+          {
+            ...coverage('kw_held', ['keywordField']),
+            fields: [
+              { field: 'title', covered: false },
+              { field: 'subtitle', covered: false, unread: true },
+              { field: 'keywordField', covered: true },
+            ],
+          },
+        ],
+        subtitleUnread: true,
+        marketMetadata: [
+          marketEntry('gb', {
+            coverage: ids.map((keywordId) =>
+              coverage(keywordId, ['keywordField']),
+            ),
+          }),
+        ],
+        rankingDaysByKeyword: new Map(
+          ['kw_held', ...ids].map((id) => [id, lastWeek(IN_BAND)]),
+        ),
+        heldCappedFingerprints: held,
+      });
+    const heldPush = actionFingerprint({
+      rule: 'keyword.push_to_top10',
+      appId: 'app_1',
+      store: 'APP_STORE',
+      country: 'us',
+      keywordId: 'kw_held',
+      discriminator: null,
+    });
+
+    expect(live([crowded(new Set())])).toHaveLength(PUSH_MAX_PER_APP);
+    expect(
+      live([crowded(new Set([heldPush]))]).map((d) => d.keywordId),
+    ).toEqual(ids.slice(0, PUSH_MAX_PER_APP - 1));
+  });
+
+  it('frees the slot of an unread push in a market the store no longer lists', () => {
+    const ids = Array.from(
+      { length: PUSH_MAX_PER_APP },
+      (_, index) => `kw_${index}`,
+    );
+    const unreadGb = {
+      ...coverage('kw_gb', ['keywordField']),
+      fields: [
+        { field: 'title' as const, covered: false },
+        { field: 'subtitle' as const, covered: false, unread: true },
+        { field: 'keywordField' as const, covered: true },
+      ],
+    };
+    const heldPush = actionFingerprint({
+      rule: 'keyword.push_to_top10',
+      appId: 'app_1',
+      store: 'APP_STORE',
+      country: 'gb',
+      keywordId: 'kw_gb',
+      discriminator: null,
+    });
+
+    const detections = live([
+      app({
+        trackedKeywords: [
+          keyword({ keywordId: 'kw_gb', country: 'gb' }),
+          ...ids.map((keywordId, index) =>
+            keyword({ keywordId, volume: 90 - index * 5 }),
+          ),
+        ],
+        coverage: ids.map((keywordId) => coverage(keywordId, ['keywordField'])),
+        marketMetadata: [
+          marketEntry('gb', { coverage: [unreadGb], subtitleUnread: true }),
+        ],
+        unlistedMarkets: new Set(['gb']),
+        rankingDaysByKeyword: new Map(
+          ['kw_gb', ...ids].map((id) => [id, lastWeek(IN_BAND)]),
+        ),
+        heldCappedFingerprints: new Set([heldPush]),
+      }),
+    ]);
+
+    expect(detections.map((d) => d.keywordId)).toEqual(ids);
+  });
+
   it('never pushes a competitor brand into a stronger field', () => {
     expect(
       detect([

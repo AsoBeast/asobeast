@@ -7,11 +7,12 @@ import {
 import type { ActionContext, ActionContextApp } from './action-context';
 import type { EventFacts } from './action-event-facts';
 import { appListings } from './action-market-metadata';
-import { ListingSubject, listingLost } from './listing-loss';
+import { listingLost } from './listing-loss';
 import { OVERTAKE_WINDOW_DAYS } from './rules/competitor-investigate-overtake';
 import { REGRESSION_WINDOW_DAYS } from './rules/rank-investigate-drop';
 import { windowStart } from './rules/window';
 import { searchChangeInWindow } from './search-change-hold';
+import { ListingReadSubject, unreadListing } from './unread-listing';
 
 export const KEYWORD_RULES: ReadonlySet<ActionRule> = new Set<ActionRule>([
   'keyword.add_uncovered',
@@ -31,8 +32,7 @@ export const MARKET_LISTING_RULES: ReadonlySet<ActionRule> =
     'metadata.fix_lint',
   ]);
 
-export interface ScopedSubject extends ListingSubject {
-  keywordId: string | null;
+export interface ScopedSubject extends ListingReadSubject {
   fingerprint?: string;
   facts?: EventFacts;
 }
@@ -83,6 +83,7 @@ export function cannotJudge(
     app !== undefined &&
     (listingLost(app, subject.rule, subject.country) ||
       pausedKeyword(app, subject) ||
+      unreadListing(app, subject) ||
       (unauditedMarket(app, subject) &&
         !keywordGone(app, subject) &&
         !marketGone(app, subject)) ||

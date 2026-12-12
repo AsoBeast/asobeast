@@ -80,18 +80,25 @@ const issueKey = (issue: unknown): string | null =>
     ? `${textOf(issue.rule)}~${textOf(issue.offendingText)}`
     : null;
 
+export const lintFieldOf = (evidence: unknown): string | null =>
+  isRecord(evidence) &&
+  evidence.rule === 'metadata.fix_lint' &&
+  typeof evidence.field === 'string'
+    ? evidence.field
+    : null;
+
 export function lintProblemOf(evidence: unknown): string | null {
+  const field = lintFieldOf(evidence);
   if (
+    field === null ||
     !isRecord(evidence) ||
-    evidence.rule !== 'metadata.fix_lint' ||
-    typeof evidence.field !== 'string' ||
     !Array.isArray(evidence.issues)
   ) {
     return null;
   }
   const issues = evidence.issues.map(issueKey);
   if (issues.some((issue) => issue === null)) return null;
-  return [evidence.field, ...issues].join('~');
+  return [field, ...issues].join('~');
 }
 
 function problemKey(audit: MetadataFieldAudit): string {

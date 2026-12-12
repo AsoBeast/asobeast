@@ -6,6 +6,7 @@ import { ACTION_DETECTORS, DetectedAction } from './action-rule';
 import { ScoredDetection } from './action-writes';
 import { listingLostIn } from './listing-loss';
 import { searchChangeInWindow } from './search-change-hold';
+import { unreadListingIn } from './unread-listing';
 
 const heldWhileUnjudged = (
   context: ActionContext,
@@ -13,6 +14,7 @@ const heldWhileUnjudged = (
   now: Date,
 ): DetectedAction =>
   listingLostIn(context, detection) ||
+  unreadListingIn(context, detection) ||
   searchChangeInWindow(context, detection, now)
     ? { ...detection, withheld: true, terms: NO_TERMS }
     : detection;

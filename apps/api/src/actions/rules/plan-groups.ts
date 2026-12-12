@@ -16,6 +16,7 @@ export type PlanGroupApp = Pick<
   | 'coverage'
   | 'metadataFields'
   | 'placements'
+  | 'subtitleUnread'
   | 'marketMetadata'
 >;
 

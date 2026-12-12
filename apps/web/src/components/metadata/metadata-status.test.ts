@@ -84,9 +84,40 @@ describe("metadataStatus", () => {
     expect(metadataStatus(AUDIT, [localization("en-US", 10)])).toEqual({
       fieldsWithIssues: 1,
       keywords: 2,
+      covered: 1,
       uncovered: 1,
+      unread: 0,
       captions: { captioned: 2, total: 4 },
       keywordFieldSpace: { used: 10, limit: 100 },
+    });
+  });
+
+  it("counts a keyword an unread subtitle could hold as neither covered nor uncovered", () => {
+    const status = metadataStatus(
+      {
+        ...AUDIT,
+        coverage: [
+          ...AUDIT.coverage,
+          {
+            keywordId: "kw-3",
+            text: "pomodoro",
+            bucket: null,
+            fields: [
+              { field: "title", covered: false },
+              { field: "subtitle", covered: false, unread: true },
+            ],
+            uncovered: false,
+          },
+        ],
+      },
+      null,
+    );
+
+    expect(status).toMatchObject({
+      keywords: 3,
+      covered: 1,
+      uncovered: 1,
+      unread: 1,
     });
   });
 

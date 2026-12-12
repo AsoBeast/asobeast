@@ -239,6 +239,7 @@ const marketOf = (
     coverage: actionCoverageOf(built),
     fields: built.fields,
     placements: marketPlacements(inputs, built),
+    subtitleUnread: false,
   };
 };
 

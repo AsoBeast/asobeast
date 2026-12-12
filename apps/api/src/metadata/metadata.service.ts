@@ -37,6 +37,7 @@ import {
 export type ActionsMetadataAudit = Omit<MetadataAuditResult, 'coverage'> & {
   coverage: ActionCoverageRow[];
   placements: KeywordPlacements;
+  subtitleUnread: boolean;
 };
 
 export interface ListingDraft {
@@ -126,6 +127,7 @@ export class MetadataService {
       ...result,
       coverage: actionCoverageOf(built),
       placements: marketPlacements(inputs, built),
+      subtitleUnread: inputs.view?.subtitleUnread === true,
     };
   }
 
