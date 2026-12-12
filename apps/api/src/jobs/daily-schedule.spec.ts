@@ -5,6 +5,7 @@ import {
   nextDailyRun,
   nextRun,
   nextWeeklyRun,
+  previousDailyRun,
 } from './daily-schedule';
 
 describe('nextDailyRun', () => {
@@ -32,13 +33,50 @@ describe('nextDailyRun', () => {
     ).toEqual(new Date('2026-09-01T23:30:00Z'));
   });
 
-  it('reports nothing for a schedule that is not once a day', () => {
-    expect(nextDailyRun('*/15 * * * *', new Date())).toBeNull();
-    expect(nextDailyRun('0 3 * * 0', new Date())).toBeNull();
+  it('skips the days a weekday schedule leaves out', () => {
+    expect(
+      nextDailyRun('0 9 * * 1-5', new Date('2026-12-11T10:00:00Z')),
+    ).toEqual(new Date('2026-12-14T09:00:00Z'));
+  });
+
+  it('starts the next run at the first time of the next day for several times a day', () => {
+    expect(
+      nextDailyRun('0 */6 * * *', new Date('2026-12-11T07:00:00Z')),
+    ).toEqual(new Date('2026-12-12T00:00:00Z'));
   });
 
   it('reports nothing for an out of range time', () => {
     expect(nextDailyRun('0 25 * * *', new Date())).toBeNull();
+  });
+});
+
+describe('previousDailyRun', () => {
+  it('answers the slot of today once it has passed', () => {
+    expect(
+      previousDailyRun('0 3 * * *', new Date('2026-08-08T03:00:00Z')),
+    ).toEqual(new Date('2026-08-08T03:00:00Z'));
+  });
+
+  it("answers yesterday's slot before today's has come", () => {
+    expect(
+      previousDailyRun('0 3 * * *', new Date('2026-08-08T02:59:00Z')),
+    ).toEqual(new Date('2026-08-07T03:00:00Z'));
+  });
+
+  it('reaches back over the days a weekday schedule leaves out', () => {
+    expect(
+      previousDailyRun('0 9 * * 1-5', new Date('2026-12-14T08:00:00Z')),
+    ).toEqual(new Date('2026-12-11T09:00:00Z'));
+  });
+
+  it('answers the first time of the day for several times a day', () => {
+    expect(
+      previousDailyRun('0 */6 * * *', new Date('2026-12-11T19:00:00Z')),
+    ).toEqual(new Date('2026-12-11T00:00:00Z'));
+  });
+
+  it('reports nothing for a pattern that is not cron', () => {
+    expect(previousDailyRun('not a cron', new Date())).toBeNull();
   });
 });
 
