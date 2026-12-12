@@ -27,6 +27,7 @@ import { MarketPlan } from '../placement-plan';
 import { heldFirstWithin } from './held-first-within';
 import { accentSiblings, yieldsToRepresentative } from './accent-siblings';
 import { heldWhileLost } from '../listing-loss';
+import { unreadListing } from '../unread-listing';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import { plannedUncovered, planKey } from './keyword-add-uncovered';
 import { detectKeywordDefend } from './keyword-defend';
@@ -198,6 +199,32 @@ function withoutSiblings(
   );
 }
 
+function unreadHeldSlots(
+  app: ActionContextApp,
+  candidates: readonly DetectedAction[],
+): number {
+  const candidateFingerprints = new Set(candidates.map(actionFingerprint));
+  return appListings(app)
+    .flatMap((market) =>
+      app.trackedKeywords.map((keyword) => ({
+        rule: 'keyword.push_to_top10' as const,
+        appId: app.id,
+        store: app.store,
+        country: market.country,
+        keywordId: keyword.keywordId,
+        discriminator: null,
+      })),
+    )
+    .filter((subject) => {
+      const fingerprint = actionFingerprint(subject);
+      return (
+        app.heldCappedFingerprints.has(fingerprint) &&
+        !candidateFingerprints.has(fingerprint) &&
+        unreadListing(app, subject)
+      );
+    }).length;
+}
+
 function detectForApp(
   app: ActionContextApp,
   { claimed, holds, plans }: PushClaims,
@@ -215,11 +242,12 @@ function detectForApp(
   const blocked = (detection: DetectedAction): boolean =>
     detection.withheld === true ||
     claimed.has(`${app.id}:${detection.keywordId}`);
-  const heldSlots = candidates.filter(
-    (detection) =>
-      blocked(detection) &&
-      app.heldCappedFingerprints.has(actionFingerprint(detection)),
-  ).length;
+  const heldSlots =
+    candidates.filter(
+      (detection) =>
+        blocked(detection) &&
+        app.heldCappedFingerprints.has(actionFingerprint(detection)),
+    ).length + unreadHeldSlots(app, candidates);
 
   const ranked = candidates
     .filter((detection) => !blocked(detection))
