@@ -248,9 +248,11 @@ export default async function AppOverviewPage({
           </Suspense>
         )}
 
-        <Suspense fallback={<FunnelCardSkeleton store={app.store} />}>
-          <FunnelCard id={id} store={app.store} />
-        </Suspense>
+        {app.isCompetitor ? null : (
+          <Suspense fallback={<FunnelCardSkeleton store={app.store} />}>
+            <FunnelCard id={id} store={app.store} />
+          </Suspense>
+        )}
 
         {byMarket ? (
           <div className={SPLIT_ROW}>
