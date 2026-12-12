@@ -138,6 +138,34 @@ describe('AccountPlanService', () => {
     });
   });
 
+  it('reports whether the workspace ever paid', async () => {
+    const service = build(true, { plan: 'free', apps: 0, keywordMarkets: 0 });
+
+    await expect(
+      service.describe(workspace(), NOW, null),
+    ).resolves.toMatchObject({ everPaid: true });
+    await expect(
+      service.describe(workspace({ firstPaidAt: null }), NOW, null),
+    ).resolves.toMatchObject({ everPaid: false });
+  });
+
+  it('dates no renewal for a checkout whose first payment expired', async () => {
+    const service = build(true, { plan: 'free', apps: 0, keywordMarkets: 0 });
+
+    await expect(
+      service.describe(
+        workspace({
+          firstPaidAt: null,
+          subscriptionId: 'sub_1',
+          subscriptionStatus: 'incomplete_expired',
+          planExpiresAt: new Date(NOW.getTime() + 30 * DAY_MS),
+        }),
+        NOW,
+        null,
+      ),
+    ).resolves.toMatchObject({ renewsAt: null });
+  });
+
   it('reports whether the workspace has a stripe customer to manage', async () => {
     const service = build(true, { plan: 'indie', apps: 1, keywordMarkets: 1 });
 
