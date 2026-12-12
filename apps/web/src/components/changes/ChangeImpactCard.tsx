@@ -26,7 +26,7 @@ import { formatCountry, formatDay } from "@/lib/format";
 import { changeImpactOptions, keywordCountriesOptions } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { impactAnchor } from "./change-effects";
-import { changedFieldsText } from "./change-fields";
+import { changedFieldsLabel } from "@/lib/change-labels";
 import { impactScopeLine, windowTitle } from "./change-impact-copy";
 import {
   ChangeImpactWindowTile,
@@ -97,12 +97,7 @@ function ChangeImpactRow({
           {formatDay(item.changedOn)}
         </h3>
         <p className="text-dense text-muted-foreground">
-          {changedFieldsText(item.fields).map((label, index) => (
-            <span key={label}>
-              {index > 0 ? <span>{", "}</span> : null}
-              <span>{label}</span>
-            </span>
-          ))}
+          {changedFieldsLabel(item.fields)}
         </p>
         <p className="mt-1 text-caption text-faint-foreground">
           {anchored

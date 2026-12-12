@@ -48,7 +48,7 @@ describe("movement lines", () => {
       "1 started ranking",
     );
     expect(rankingShiftLine(movement({ entered: 1, exited: 2 }))).toBe(
-      "1 started ranking, 2 stopped ranking",
+      "1 started ranking and 2 stopped ranking",
     );
   });
 

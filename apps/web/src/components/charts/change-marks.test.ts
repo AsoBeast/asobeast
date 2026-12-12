@@ -67,7 +67,7 @@ describe("ownMarks", () => {
       {
         date: "2026-11-11",
         kind: "visuals",
-        lines: ["Screenshots, Icon changed"],
+        lines: ["Screenshots and Icon changed"],
       },
     ]);
   });
@@ -79,7 +79,7 @@ describe("ownMarks", () => {
     ];
 
     expect(ownMarks(events, "APP_STORE")).toEqual([
-      { date: "2026-11-12", kind: "change", lines: ["Icon, Title changed"] },
+      { date: "2026-11-12", kind: "change", lines: ["Title and Icon changed"] },
     ]);
   });
 
@@ -98,6 +98,19 @@ describe("ownMarks", () => {
     const events = [version("2026-11-25", "3.2", { localization: "de-DE" })];
 
     expect(ownMarks(events, "APP_STORE")).toEqual([]);
+  });
+
+  it("names two fields of one day in listing order as one list", () => {
+    const events = [
+      change("2026-11-12", "description", {
+        capturedAt: "2026-11-12T05:00:00.000Z",
+      }),
+      change("2026-11-12", "subtitle"),
+    ];
+
+    expect(ownMarks(events, "APP_STORE")[0]?.lines).toEqual([
+      "Subtitle and Description changed",
+    ]);
   });
 
   it("names the newest version of a day that saw two", () => {
