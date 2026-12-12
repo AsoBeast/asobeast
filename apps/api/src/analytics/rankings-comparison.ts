@@ -195,21 +195,26 @@ export function compareRankings(input: ComparisonInput): RankingsPositions {
   const fromRead = fromReadOf(fromDay, toDay);
   const rows = withFromChecks(input.toRows, input.fromRows);
   const newAfter = addDays(fromDay ?? startOfDay(requested.from), 1);
+  const toNewAfter = addDays(toDay ?? startOfDay(requested.to), 1);
   const pickFrom = pickOn(fromRead, fromDay);
+  const trackedAfter = (row: TrackedRow, after: Date): boolean => {
+    const since = trackedSince.get(row.keywordId);
+    return since !== undefined && since >= after;
+  };
 
   const pairs: ComparedPair[] = checkPairs(
     rows,
     pickFrom,
     pickOn(CURRENT_READ, toDay),
   ).map((pair) => {
-    const since = trackedSince.get(pair.row.keywordId);
-    if (since === undefined || since < newAfter) {
-      return { ...pair, isNew: false };
-    }
+    if (!trackedAfter(pair.row, newAfter)) return { ...pair, isNew: false };
     const from = checkBefore(pickFrom, pair.row.keyword.rankings, newAfter);
     return { ...pair, from, isNew: from === null };
   });
   const fromSide = pairs.filter((pair) => !pair.isNew);
+  const toSide = pairs.filter(
+    (pair) => pair.to !== null || !trackedAfter(pair.row, toNewAfter),
+  );
 
   return {
     from: sideFigures(
@@ -221,10 +226,10 @@ export function compareRankings(input: ComparisonInput): RankingsPositions {
     to: sideFigures(
       requested.to,
       toDay,
-      pairs.map((pair) => pair.to),
-      checkedKeywords(pairs, 'to', CURRENT_READ, toDay),
+      toSide.map((pair) => pair.to),
+      checkedKeywords(toSide, 'to', CURRENT_READ, toDay),
     ),
-    newKeywords: pairs.length - fromSide.length,
+    newKeywords: toSide.filter((pair) => pair.isNew).length,
     ...listsOf(pairs.filter(isListed).map(comparedKeyword)),
   };
 }

@@ -273,6 +273,43 @@ describe('compareRankings', () => {
     expect(result.enteredTopTen).toEqual([]);
   });
 
+  it('leaves a keyword tracked after the to day out of both days', () => {
+    const rows = [
+      pairRow('old', 4, 4),
+      row('later', []),
+      row('again', [check(TO, 3), check(FROM, 40)]),
+    ];
+
+    const result = compare(rows, {
+      trackedSince: new Map([
+        ['old', LONG_AGO],
+        ['later', shift(TO, 1.25)],
+        ['again', shift(TO, 1.25)],
+      ]),
+    });
+
+    expect(result.to).toMatchObject({ keywords: 2, unchecked: 0 });
+    expect(result.from).toMatchObject({ keywords: 2, unchecked: 0 });
+    expect(result.newKeywords).toBe(0);
+    expect(ids(result.enteredTopTen)).toEqual(['again']);
+  });
+
+  it('keeps a keyword tracked after the to day on a day it has a check', () => {
+    const result = compare(
+      [pairRow('old', 4, 4), row('again', [check(FROM, 9)])],
+      {
+        trackedSince: new Map([
+          ['old', LONG_AGO],
+          ['again', shift(TO, 1.25)],
+        ]),
+      },
+    );
+
+    expect(result.from).toMatchObject({ keywords: 2, unchecked: 0 });
+    expect(result.to).toMatchObject({ keywords: 1, unchecked: 0 });
+    expect(result.newKeywords).toBe(0);
+  });
+
   it('counts a keyword without a check near a day as unchecked and lists it nowhere', () => {
     const rows = [
       row('gap-from', [check(TO, 3), check(shift(FROM, -5), 40)]),
