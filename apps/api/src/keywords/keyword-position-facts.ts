@@ -55,15 +55,15 @@ export async function retainedPositionFacts(
     ),
     runs AS (
       SELECT kw, "position", latest_date, latest_position, in_tier, grp,
-             FIRST_VALUE(in_tier) OVER newest AS latest_in_tier,
-             FIRST_VALUE(grp) OVER newest AS latest_grp
+             FIRST_VALUE(grp) OVER (
+               PARTITION BY kw ORDER BY "date" DESC
+             ) AS latest_grp
       FROM islands
-      WINDOW newest AS (PARTITION BY kw ORDER BY "date" DESC)
     )
     SELECT kw AS "keywordId",
            MIN("position") AS "bestPosition",
            NULLIF(COUNT(*) FILTER (
-             WHERE in_tier AND latest_in_tier AND grp = latest_grp
+             WHERE in_tier AND grp = latest_grp
            ), 0)::int AS "daysInTier",
            MAX(latest_position) AS "latestPosition",
            MAX(to_char(latest_date, 'YYYY-MM-DD')) AS "latestDate"
