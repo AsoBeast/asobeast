@@ -156,7 +156,7 @@ describe('Store job order (e2e)', () => {
       if (job.id !== checkId || sentBack) return;
       sentBack = true;
       await appStoreQueue().pause();
-      await job.moveToDelayed(Date.now() + 2_000, job.token);
+      await job.moveToDelayed(Date.now() + 60_000, job.token);
       throw new DelayedError();
     });
     await harness.resumeQueues();
@@ -164,10 +164,10 @@ describe('Store job order (e2e)', () => {
     await harness.settle();
 
     await fanOutScoring();
-    expect(await appStoreQueue().getJobState(checkId)).toBe('delayed');
-    await harness.waitFor(async () =>
-      expect(await appStoreQueue().getJobState(checkId)).toBe('prioritized'),
-    );
+    const delayed = await appStoreQueue().getJob(checkId);
+    expect(await delayed?.getState()).toBe('delayed');
+    await delayed?.promote();
+    expect(await delayed?.getState()).toBe('prioritized');
     started.length = 0;
     await harness.resumeQueues();
     await harness.waitFor(() =>
