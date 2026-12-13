@@ -11,3 +11,17 @@ export class StatementTimeoutError extends Error {
     this.name = 'StatementTimeoutError';
   }
 }
+
+export const BUSY_RETRY_AFTER_SECONDS = 10;
+
+export class DatabaseBusyError extends Error {
+  readonly retryAfterSeconds = BUSY_RETRY_AFTER_SECONDS;
+
+  constructor(options: { cause: unknown }) {
+    super(
+      `The database is busy with other requests, so this one was not served. Try again in ${BUSY_RETRY_AFTER_SECONDS} seconds.`,
+      options,
+    );
+    this.name = 'DatabaseBusyError';
+  }
+}
