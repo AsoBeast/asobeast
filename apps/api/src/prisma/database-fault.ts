@@ -12,6 +12,7 @@ const TRANSACTION_API_ERROR = 'P2028';
 const NO_FREE_CONNECTION = 'Unable to start a transaction';
 const UNAVAILABLE_STATE = /^(08|57P0[123]$|53300$)/;
 const DROPPED_CONNECTION = /^Connection terminated/;
+const QUERY_CANCELED = '57014';
 
 export function isDatabaseError(error: unknown): boolean {
   return (
@@ -31,6 +32,13 @@ export function isDatabaseUnavailable(error: unknown): boolean {
   return (
     CONNECTION_FAILURES.has(error.code) ||
     UNAVAILABLE_STATE.test(postgresStateOf(error))
+  );
+}
+
+export function isStatementCanceled(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    postgresStateOf(error) === QUERY_CANCELED
   );
 }
 

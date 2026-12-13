@@ -6,6 +6,7 @@ interface WorkspaceStore {
   workspaceId?: string;
   correlationId?: string;
   crossTenant?: true;
+  request?: true;
 }
 
 export interface WorkspaceScope {
@@ -24,8 +25,8 @@ export class WorkspaceContextMissingError extends Error {
 export class WorkspaceContext {
   private readonly storage = new AsyncLocalStorage<WorkspaceStore>();
 
-  openScope(callback: () => void): void {
-    this.storage.run({}, callback);
+  openRequestScope(callback: () => void): void {
+    this.storage.run({ request: true }, callback);
   }
 
   run<T>(workspaceId: string, work: () => Promise<T>): Promise<T> {
@@ -38,6 +39,7 @@ export class WorkspaceContext {
         workspaceId: scope.workspaceId,
         correlationId:
           scope.correlationId ?? this.correlationId ?? randomUUID(),
+        request: this.storage.getStore()?.request,
       },
       async () => {
         const result = await work();
@@ -48,10 +50,14 @@ export class WorkspaceContext {
 
   runCrossTenant<T>(work: () => Promise<T>): Promise<T> {
     const correlationId = this.correlationId ?? randomUUID();
-    return this.storage.run({ crossTenant: true, correlationId }, async () => {
-      const result = await work();
-      return result;
-    });
+    const request = this.storage.getStore()?.request;
+    return this.storage.run(
+      { crossTenant: true, correlationId, request },
+      async () => {
+        const result = await work();
+        return result;
+      },
+    );
   }
 
   bind(workspaceId: string): void {
@@ -76,6 +82,10 @@ export class WorkspaceContext {
 
   get crossTenant(): boolean {
     return this.storage.getStore()?.crossTenant === true;
+  }
+
+  get servesRequest(): boolean {
+    return this.storage.getStore()?.request === true;
   }
 
   require(operation: string): string {

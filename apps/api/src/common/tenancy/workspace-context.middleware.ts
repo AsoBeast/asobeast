@@ -8,7 +8,7 @@ export class WorkspaceContextMiddleware implements NestMiddleware {
   constructor(private readonly workspace: WorkspaceContext) {}
 
   use(request: Request, _response: Response, next: NextFunction): void {
-    this.workspace.openScope(() => {
+    this.workspace.openRequestScope(() => {
       this.workspace.correlate(correlationIdOf(request.headers));
       next();
     });
