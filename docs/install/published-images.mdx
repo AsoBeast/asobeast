@@ -77,7 +77,7 @@ docker run -d --name asobeast-web --restart unless-stopped \
   "ghcr.io/asobeast/asobeast-web:$ASOBEAST_IMAGE_TAG"
 ```
 
-Change the first number of `--publish` to serve on another host port. The API image applies database migrations and seeds the default workspace when it starts. Add any optional API setting as a further `--env` flag on the API container.
+Change the first number of `--publish` to serve on another host port. The API image applies database migrations and seeds the default workspace when it starts. Add any optional API setting as a further `--env` flag on the API container. This PostgreSQL runs with the image's own settings, without the memory ceiling, sizing variables and slow statement log the Compose files add. See [Sizing PostgreSQL](/operations/capacity#sizing-postgresql).
 
 ## Why two networks?
 
