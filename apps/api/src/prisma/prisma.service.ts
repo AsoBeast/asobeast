@@ -52,7 +52,7 @@ function poolAdapter(connectionString: string): PrismaPg {
   });
 }
 
-function answered<T>(
+function refusingWhenBusy<T>(
   workspace: WorkspaceContext,
   transaction: Promise<T>,
 ): Promise<T> {
@@ -85,7 +85,7 @@ function createPrismaClient(
         run: (tx: Prisma.TransactionClient) => Promise<T>,
         options?: TransactionOptions,
       ): Promise<T> {
-        return answered(
+        return refusingWhenBusy(
           workspace,
           statementLimit.run(options, (bound, timed) =>
             base.$transaction(async (tx) => {
@@ -112,7 +112,7 @@ function createPrismaClient(
     args: A;
     query: (args: A) => Prisma.PrismaPromise<R>;
   }): Promise<R> {
-    const [, result] = await answered(
+    const [, result] = await refusingWhenBusy(
       workspace,
       statementLimit.run(undefined, (bound, timed) =>
         base.$transaction(

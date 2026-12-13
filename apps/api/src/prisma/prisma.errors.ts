@@ -12,7 +12,7 @@ export class StatementTimeoutError extends Error {
   }
 }
 
-export const BUSY_RETRY_AFTER_SECONDS = 10;
+const BUSY_RETRY_AFTER_SECONDS = 10;
 
 export class DatabaseBusyError extends Error {
   readonly retryAfterSeconds = BUSY_RETRY_AFTER_SECONDS;
