@@ -32,11 +32,37 @@ describe('WorkspaceContext', () => {
 
   it('binds a workspace into an open scope', () => {
     let seen: string | undefined;
-    context.openScope(() => {
+    context.openRequestScope(() => {
       context.bind('ws_a');
       seen = context.current;
     });
     expect(seen).toBe('ws_a');
+  });
+
+  it('marks a request scope and every scope opened inside it', async () => {
+    const seen: boolean[] = [];
+    await new Promise<void>((resolve) => {
+      context.openRequestScope(() => {
+        seen.push(context.servesRequest);
+        void context
+          .run('ws_a', async () => {
+            seen.push(context.servesRequest);
+            await context.runCrossTenant(() =>
+              Promise.resolve(seen.push(context.servesRequest)),
+            );
+          })
+          .then(resolve);
+      });
+    });
+    expect(seen).toEqual([true, true, true]);
+  });
+
+  it('serves no request in work started outside one', async () => {
+    const seen = await context.run('ws_a', () =>
+      context.runCrossTenant(() => Promise.resolve(context.servesRequest)),
+    );
+    expect(seen).toBe(false);
+    expect(context.servesRequest).toBe(false);
   });
 
   it('refuses to bind without an open scope', () => {

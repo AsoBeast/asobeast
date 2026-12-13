@@ -32,6 +32,7 @@ import { QuotaExceededError } from '../auth/quota.errors';
 import { varyByLocale } from '../i18n/request-locale';
 import { RedisUnavailableError } from '../redis/redis.errors';
 import { DatabaseUnavailableError } from '../health/health.errors';
+import { StatementTimeoutError } from '../prisma/prisma.errors';
 import { BillingConflictError } from '../billing/billing.errors';
 import { UnknownPriceError } from '../billing/price-catalog';
 import { ErrorTracking } from '../observability/error-tracking.service';
@@ -232,6 +233,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message: exception.message,
         retryAfterSeconds: exception.retryAfterSeconds,
         health: exception.health,
+      };
+    }
+    if (exception instanceof StatementTimeoutError) {
+      this.logger.warn(exception.message);
+      return {
+        statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+        error: 'Service Unavailable',
+        message: exception.message,
+        retryAfterSeconds: exception.retryAfterSeconds,
       };
     }
     if (exception instanceof AiAllowanceExceededError) {

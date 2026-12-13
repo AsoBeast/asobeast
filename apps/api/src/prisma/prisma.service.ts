@@ -6,8 +6,18 @@ import { withTimeout } from '../common/async/with-timeout';
 import { IsolationMonitor } from '../common/tenancy/isolation-monitor.service';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { Env } from '../config/env';
+import {
+  RequestStatementLimit,
+  type StatementBound,
+  statementTimeoutSetting,
+} from './request-statement-limit';
 
 type RawClient = Pick<PrismaClient, '$executeRaw'>;
+
+type TransactionOptions = {
+  isolationLevel?: Prisma.TransactionIsolationLevel;
+  timeout?: number;
+};
 
 const TRANSACTION_TIMEOUT_MS = 20_000;
 const FREE_CONNECTION_WAIT_MS = 10_000;
@@ -15,14 +25,20 @@ const DISCONNECT_DEADLINE_MS = 2_000;
 
 const logger = new Logger('PrismaService');
 
-function enterScope(client: RawClient, workspace: WorkspaceContext) {
-  return workspace.crossTenant
-    ? client.$executeRaw`SELECT app_enter_cross_tenant()`
-    : client.$executeRaw`SELECT app_enter_workspace(${workspace.current ?? ''})`;
+function enterScope(
+  client: RawClient,
+  workspace: WorkspaceContext,
+  bound: StatementBound | undefined,
+) {
+  const entry = workspace.crossTenant
+    ? Prisma.sql`app_enter_cross_tenant()`
+    : Prisma.sql`app_enter_workspace(${workspace.current ?? ''})`;
+  return client.$executeRaw`SELECT ${entry}${statementTimeoutSetting(bound)}`;
 }
 
 function createPrismaClient(
   connectionString: string,
+  statementLimit: RequestStatementLimit,
   workspace: WorkspaceContext,
   isolation: IsolationMonitor,
 ) {
@@ -48,15 +64,14 @@ function createPrismaClient(
       },
       withTransaction<T>(
         run: (tx: Prisma.TransactionClient) => Promise<T>,
-        options?: {
-          isolationLevel?: Prisma.TransactionIsolationLevel;
-          timeout?: number;
-        },
+        options?: TransactionOptions,
       ): Promise<T> {
-        return base.$transaction(async (tx) => {
-          await enterScope(tx, workspace);
-          return run(tx);
-        }, options);
+        return statementLimit.run(options, (bound, timed) =>
+          base.$transaction(async (tx) => {
+            await enterScope(tx, workspace, bound);
+            return run(tx);
+          }, timed),
+        );
       },
     },
     query: {
@@ -75,10 +90,12 @@ function createPrismaClient(
     args: A;
     query: (args: A) => Prisma.PrismaPromise<R>;
   }): Promise<R> {
-    const [, result] = await base.$transaction([
-      enterScope(base, workspace),
-      query(args),
-    ]);
+    const [, result] = await statementLimit.run(undefined, (bound, timed) =>
+      base.$transaction(
+        [enterScope(base, workspace, bound), query(args)],
+        timed,
+      ),
+    );
     return result;
   }
 
@@ -109,6 +126,11 @@ const ExtendedPrismaClient = class {
   ) {
     return createPrismaClient(
       config.get('DATABASE_URL', { infer: true }),
+      new RequestStatementLimit(
+        workspace,
+        config.get('REQUEST_STATEMENT_TIMEOUT_MS', { infer: true }),
+        TRANSACTION_TIMEOUT_MS,
+      ),
       workspace,
       isolation,
     );

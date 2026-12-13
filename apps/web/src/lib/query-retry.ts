@@ -1,6 +1,7 @@
 import { ApiError } from "@/lib/api";
 
 const MAX_RETRIES = 3;
+const NAMED_WAIT_RETRIES = 1;
 const MAX_DELAY_MS = 30_000;
 
 function refusedRequest(error: unknown): boolean {
@@ -11,9 +12,15 @@ function refusedRequest(error: unknown): boolean {
   );
 }
 
+function namedWait(error: unknown): error is ApiError {
+  return (
+    error instanceof ApiError && error.envelope.retryAfterSeconds !== undefined
+  );
+}
+
 export function shouldRetry(failureCount: number, error: unknown): boolean {
   if (refusedRequest(error)) return false;
-  return failureCount < MAX_RETRIES;
+  return failureCount < (namedWait(error) ? NAMED_WAIT_RETRIES : MAX_RETRIES);
 }
 
 export function retryDelayFor(failureCount: number, error: unknown): number {
@@ -31,11 +38,7 @@ const BUSY_STATUS = 503;
 const BUSY_RETRY_NOTE = "The server is busy. Trying again in a few seconds.";
 
 function busyServer(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    error.envelope.statusCode === BUSY_STATUS &&
-    error.envelope.retryAfterSeconds !== undefined
-  );
+  return namedWait(error) && error.envelope.statusCode === BUSY_STATUS;
 }
 
 export const busyRetry = {

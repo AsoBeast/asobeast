@@ -1,5 +1,10 @@
 import { Prisma } from '@prisma/client';
-import { isDatabaseError, isDatabaseUnavailable } from './database-fault';
+import {
+  isDatabaseError,
+  isDatabaseUnavailable,
+  isStatementCanceled,
+} from './database-fault';
+import { StatementTimeoutError } from './prisma.errors';
 
 const known = (code: string, message: string, originalCode?: string) =>
   new Prisma.PrismaClientKnownRequestError(message, {
@@ -87,5 +92,35 @@ describe('isDatabaseError', () => {
   it('leaves other errors alone', () => {
     expect(isDatabaseError(new Error('socket hang up'))).toBe(false);
     expect(isDatabaseError(undefined)).toBe(false);
+  });
+});
+
+describe('isStatementCanceled', () => {
+  it('recognizes a statement postgres canceled', () => {
+    const canceled = known(
+      'P2010',
+      'Raw query failed. Code: `57014`. Message: `canceling statement due to statement timeout`',
+      '57014',
+    );
+
+    expect(isStatementCanceled(canceled)).toBe(true);
+    expect(isDatabaseUnavailable(canceled)).toBe(false);
+  });
+
+  it('counts a statement stopped at the request limit as a database error', () => {
+    const stopped = new StatementTimeoutError(20_000, {
+      cause: known('P2010', 'Raw query failed', '57014'),
+    });
+
+    expect(isDatabaseError(stopped)).toBe(true);
+    expect(isDatabaseUnavailable(stopped)).toBe(false);
+  });
+
+  it.each([
+    known('P2010', 'Raw query failed', '57P01'),
+    known('P2002', 'Unique constraint failed'),
+    new Error('canceling statement due to statement timeout'),
+  ])('keeps any other failure as it is', (error) => {
+    expect(isStatementCanceled(error)).toBe(false);
   });
 });

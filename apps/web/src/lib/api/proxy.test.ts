@@ -466,10 +466,12 @@ describe("proxyToApi", () => {
     const envelope = (await response.json()) as ApiErrorEnvelope;
 
     expect(response.status).toBe(504);
+    expect(response.headers.get("retry-after")).toBe("30");
     expect(envelope).toMatchObject({
       statusCode: 504,
       error: "Gateway Timeout",
       path: "/api/backend/apps",
+      retryAfterSeconds: 30,
     });
     expect(envelope.message).toBeTruthy();
     expect(Date.parse(envelope.timestamp)).not.toBeNaN();
