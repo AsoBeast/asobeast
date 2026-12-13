@@ -184,7 +184,7 @@ A reading that cannot be taken is left out of the scrape instead of being report
 
 The defaults keep the whole stack inside the 2.5 GB host [System requirements](/install/requirements) asks for. With 96 MB of shared buffers, a database of several gigabytes is read from the host's file cache or the disk on almost every page, so an instance that has grown past a few thousand keyword markets gets faster pages and a shorter daily run from more memory.
 
-Five variables in the root `.env` size it, all optional and all documented in [Compose only](/configuration/reference#compose-only):
+Six variables in the root `.env` size it, all optional and all documented in [Compose only](/configuration/reference#compose-only):
 
 | Variable | Default | Starting point for 4 GB | Starting point for 8 GB |
 | --- | --- | --- | --- |
@@ -199,6 +199,26 @@ The memory column is what Docker can use, not what the machine has. Docker Deskt
 Apply a change with `docker compose up -d postgres`. Compose stops PostgreSQL cleanly and starts it with the new settings, which takes a few seconds of downtime. Confirm it with `docker compose exec postgres psql -U asobeast -d asobeast -c "SHOW shared_buffers;"`.
 
 These starting points are not measurements. Watch `docker stats` for a day: PostgreSQL that stays well under its ceiling with `POSTGRES_WORK_MEM` raised is sized, and one that approaches it needs a higher ceiling or a lower `POSTGRES_WORK_MEM`, which every running sort can take more than once.
+
+### Find slow queries
+
+PostgreSQL writes every statement slower than `POSTGRES_SLOW_QUERY_MS`, 2 seconds by default, to its own log, with the statement and its duration and without the values it was given, so no email address or keyword text reaches the log. A statement is written when it finishes, so one that is still running shows up in `pg_stat_activity` instead.
+
+```bash
+docker compose logs postgres | grep "duration:"
+```
+
+It also loads `pg_stat_statements`, which totals the calls and time of every statement shape. Create the extension once, as the database owner, then list the statements that took the most time in all:
+
+```bash
+docker compose exec postgres psql -U asobeast -d asobeast -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;"
+```
+
+```bash
+docker compose exec postgres psql -U asobeast -d asobeast -c "SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time) AS mean_ms, left(query, 80) AS query FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 10;"
+```
+
+The migrations never create the extension, because an instance can run against a managed PostgreSQL that does not load it. A stack started before this setting existed loads it after the next `docker compose up -d`.
 
 ## Should you raise the limits?
 

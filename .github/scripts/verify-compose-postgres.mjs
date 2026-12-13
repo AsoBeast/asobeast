@@ -6,9 +6,13 @@ const SETTINGS = [
   ["POSTGRES_EFFECTIVE_CACHE_SIZE", "effective_cache_size", "4GB", "2GB"],
   ["POSTGRES_WORK_MEM", "work_mem", "4MB", "16MB"],
   ["POSTGRES_MAINTENANCE_WORK_MEM", "maintenance_work_mem", "32MB", "256MB"],
+  ["POSTGRES_SLOW_QUERY_MS", "log_min_duration_statement", "2000", "500"],
 ];
 const LIMIT = ["POSTGRES_MEMORY_LIMIT", "536870912", "3G", "3221225472"];
-const FIXED = [];
+const FIXED = [
+  ["shared_preload_libraries", "pg_stat_statements"],
+  ["log_parameter_max_length", "0"],
+];
 
 const unset = Object.fromEntries(
   [...SETTINGS.map(([name]) => name), LIMIT[0]].map((name) => [name, ""]),

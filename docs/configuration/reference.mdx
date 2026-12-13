@@ -291,6 +291,7 @@ These live in the root `.env` and are read by Compose, not by the API directly.
 | `POSTGRES_EFFECTIVE_CACHE_SIZE` | `4GB` | No | How much of the database the planner assumes sits in memory, PostgreSQL's default. It allocates nothing. Set it to about what the host leaves to its file cache |
 | `POSTGRES_WORK_MEM` | `4MB` | No | Memory each sort or hash of a query may take before it spills to disk. One query can take it several times, and every connection can run one, so raise it in small steps |
 | `POSTGRES_MAINTENANCE_WORK_MEM` | `32MB` | No | Memory for `VACUUM`, `ANALYZE` and index builds, which run in the background and during migrations |
+| `POSTGRES_SLOW_QUERY_MS` | `2000` | No | Statements slower than this many milliseconds are written to the `postgres` log, without their parameter values. `-1` turns it off. See [Find slow queries](/operations/capacity#find-slow-queries) |
 | `TUNNEL_TOKEN` | None | With the tunnel overlay | Token of the Cloudflare Tunnel you created in the dashboard. Read only by `docker-compose.tunnel.yml` |
 | `ASOBEAST_DOMAIN` | None | With the tunnel overlay | Public hostname attached to that tunnel. Becomes `WEB_PUBLIC_URL` |
 
