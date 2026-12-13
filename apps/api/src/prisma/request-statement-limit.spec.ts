@@ -7,6 +7,9 @@ import {
   stopLongStatement,
 } from './request-statement-limit';
 
+const LIMIT_MS = 20_000;
+const DEFAULT_TRANSACTION_MS = 20_000;
+
 const canceled = new Prisma.PrismaClientKnownRequestError(
   'Raw query failed. Code: `57014`. Message: `canceling statement due to statement timeout`',
   {
@@ -16,7 +19,9 @@ const canceled = new Prisma.PrismaClientKnownRequestError(
   },
 );
 
-function inRequest<T>(context: WorkspaceContext, read: () => T): T {
+const context = new WorkspaceContext();
+
+function inRequest<T>(read: () => T): T {
   let seen: T | undefined;
   context.openRequestScope(() => {
     seen = read();
@@ -24,11 +29,20 @@ function inRequest<T>(context: WorkspaceContext, read: () => T): T {
   return seen as T;
 }
 
-describe('RequestStatementLimit', () => {
-  const context = new WorkspaceContext();
+function inRequestAsync<T>(work: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    context.openRequestScope(() => {
+      work().then(resolve, reject);
+    });
+  });
+}
 
+const limitOf = (limitMs = LIMIT_MS) =>
+  new RequestStatementLimit(context, limitMs, DEFAULT_TRANSACTION_MS);
+
+describe('RequestStatementLimit.inScope', () => {
   it('sets no limit on work outside a request', async () => {
-    const limit = new RequestStatementLimit(context, 20_000);
+    const limit = limitOf();
 
     expect(limit.inScope()).toBeUndefined();
     await expect(
@@ -36,33 +50,85 @@ describe('RequestStatementLimit', () => {
     ).resolves.toBeUndefined();
   });
 
-  it('limits a statement inside a request', () => {
-    const limit = new RequestStatementLimit(context, 20_000);
+  it('gives the transaction room to roll back after the statement is stopped', () => {
+    expect(inRequest(() => limitOf().inScope())).toEqual({
+      statementMs: 20_000,
+      transactionMs: 25_000,
+    });
+  });
 
-    expect(inRequest(context, () => limit.inScope())).toBe(20_000);
+  it('keeps the default transaction timeout above a short statement limit', () => {
+    expect(inRequest(() => limitOf(2_000).inScope())).toEqual({
+      statementMs: 2_000,
+      transactionMs: DEFAULT_TRANSACTION_MS,
+    });
   });
 
   it('keeps the longer timeout a request transaction asked for', () => {
-    const limit = new RequestStatementLimit(context, 20_000);
-
-    expect(inRequest(context, () => limit.inScope(65_000))).toBe(65_000);
-    expect(inRequest(context, () => limit.inScope(5_000))).toBe(20_000);
+    expect(inRequest(() => limitOf().inScope(65_000))).toEqual({
+      statementMs: 65_000,
+      transactionMs: 70_000,
+    });
+    expect(inRequest(() => limitOf(2_000).inScope(10_000))).toEqual({
+      statementMs: 10_000,
+      transactionMs: 15_000,
+    });
   });
 
   it('sets no limit when it is turned off', () => {
-    const limit = new RequestStatementLimit(context, 0);
+    expect(inRequest(() => limitOf(0).inScope(65_000))).toBeUndefined();
+  });
+});
 
-    expect(inRequest(context, () => limit.inScope(65_000))).toBeUndefined();
+describe('RequestStatementLimit.run', () => {
+  it('passes the bound and a transaction timeout above it inside a request', async () => {
+    const transaction = jest.fn(() => Promise.resolve('done'));
+
+    await expect(
+      inRequestAsync(() =>
+        limitOf().run({ isolationLevel: 'Serializable' }, transaction),
+      ),
+    ).resolves.toBe('done');
+    expect(transaction).toHaveBeenCalledWith(
+      { statementMs: 20_000, transactionMs: 25_000 },
+      { isolationLevel: 'Serializable', timeout: 25_000 },
+    );
+  });
+
+  it('passes the caller options untouched outside a request', async () => {
+    const transaction = jest.fn(() => Promise.resolve('done'));
+    const options = { timeout: 5_000 };
+
+    await limitOf().run(options, transaction);
+
+    expect(transaction).toHaveBeenCalledWith(undefined, options);
+  });
+
+  it('names a statement stopped inside a request', async () => {
+    await expect(
+      inRequestAsync(() =>
+        limitOf().run(undefined, () => Promise.reject(canceled)),
+      ),
+    ).rejects.toBeInstanceOf(StatementTimeoutError);
+  });
+
+  it('keeps a canceled statement outside a request as it is', async () => {
+    await expect(
+      limitOf().run(undefined, () => Promise.reject(canceled)),
+    ).rejects.toBe(canceled);
   });
 });
 
 describe('statementTimeoutSetting', () => {
-  it('adds nothing without a limit', () => {
+  it('adds nothing without a bound', () => {
     expect(statementTimeoutSetting(undefined).sql).toBe('');
   });
 
-  it('sets the limit for the transaction alone', () => {
-    const setting = statementTimeoutSetting(20_000);
+  it('sets the statement limit for the transaction alone', () => {
+    const setting = statementTimeoutSetting({
+      statementMs: 20_000,
+      transactionMs: 25_000,
+    });
 
     expect(setting.sql).toBe(", set_config('statement_timeout', ?, true)");
     expect(setting.values).toEqual(['20000']);
@@ -70,25 +136,24 @@ describe('statementTimeoutSetting', () => {
 });
 
 describe('stopLongStatement', () => {
+  const bound = { statementMs: 20_000, transactionMs: 25_000 };
+
   it('names a statement canceled at the limit', () => {
     let thrown: unknown;
     try {
-      stopLongStatement(20_000)(canceled);
+      stopLongStatement(bound)(canceled);
     } catch (error) {
       thrown = error;
     }
 
     expect(thrown).toBeInstanceOf(StatementTimeoutError);
     expect((thrown as StatementTimeoutError).cause).toBe(canceled);
-  });
-
-  it('keeps a canceled statement as it is when no limit was set', () => {
-    expect(() => stopLongStatement(undefined)(canceled)).toThrow(canceled);
+    expect((thrown as StatementTimeoutError).message).toContain('20 seconds');
   });
 
   it('keeps any other failure as it is', () => {
     const unique = new Error('Unique constraint failed');
 
-    expect(() => stopLongStatement(20_000)(unique)).toThrow(unique);
+    expect(() => stopLongStatement(bound)(unique)).toThrow(unique);
   });
 });

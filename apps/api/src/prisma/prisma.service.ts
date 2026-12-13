@@ -8,8 +8,8 @@ import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { Env } from '../config/env';
 import {
   RequestStatementLimit,
+  type StatementBound,
   statementTimeoutSetting,
-  stopLongStatement,
 } from './request-statement-limit';
 
 type RawClient = Pick<PrismaClient, '$executeRaw'>;
@@ -28,12 +28,12 @@ const logger = new Logger('PrismaService');
 function enterScope(
   client: RawClient,
   workspace: WorkspaceContext,
-  statementLimitMs: number | undefined,
+  bound: StatementBound | undefined,
 ) {
   const entry = workspace.crossTenant
     ? Prisma.sql`app_enter_cross_tenant()`
     : Prisma.sql`app_enter_workspace(${workspace.current ?? ''})`;
-  return client.$executeRaw`SELECT ${entry}${statementTimeoutSetting(statementLimitMs)}`;
+  return client.$executeRaw`SELECT ${entry}${statementTimeoutSetting(bound)}`;
 }
 
 function createPrismaClient(
@@ -66,13 +66,12 @@ function createPrismaClient(
         run: (tx: Prisma.TransactionClient) => Promise<T>,
         options?: TransactionOptions,
       ): Promise<T> {
-        const statementLimitMs = statementLimit.inScope(options?.timeout);
-        return base
-          .$transaction(async (tx) => {
-            await enterScope(tx, workspace, statementLimitMs);
+        return statementLimit.run(options, (bound, timed) =>
+          base.$transaction(async (tx) => {
+            await enterScope(tx, workspace, bound);
             return run(tx);
-          }, options)
-          .catch(stopLongStatement(statementLimitMs));
+          }, timed),
+        );
       },
     },
     query: {
@@ -91,13 +90,12 @@ function createPrismaClient(
     args: A;
     query: (args: A) => Prisma.PrismaPromise<R>;
   }): Promise<R> {
-    const statementLimitMs = statementLimit.inScope();
-    const [, result] = await base
-      .$transaction([
-        enterScope(base, workspace, statementLimitMs),
-        query(args),
-      ])
-      .catch(stopLongStatement(statementLimitMs));
+    const [, result] = await statementLimit.run(undefined, (bound, timed) =>
+      base.$transaction(
+        [enterScope(base, workspace, bound), query(args)],
+        timed,
+      ),
+    );
     return result;
   }
 
@@ -131,6 +129,7 @@ const ExtendedPrismaClient = class {
       new RequestStatementLimit(
         workspace,
         config.get('REQUEST_STATEMENT_TIMEOUT_MS', { infer: true }),
+        TRANSACTION_TIMEOUT_MS,
       ),
       workspace,
       isolation,
