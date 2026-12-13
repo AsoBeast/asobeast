@@ -8,11 +8,15 @@ services:
       [
         "postgres",
         "-c",
-        "shared_buffers=96MB",
+        "shared_buffers=${POSTGRES_SHARED_BUFFERS:-96MB}",
+        "-c",
+        "effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE:-4GB}",
+        "-c",
+        "work_mem=${POSTGRES_WORK_MEM:-4MB}",
         "-c",
         "hash_mem_multiplier=1",
         "-c",
-        "maintenance_work_mem=32MB",
+        "maintenance_work_mem=${POSTGRES_MAINTENANCE_WORK_MEM:-32MB}",
         "-c",
         "autovacuum_max_workers=2",
         "-c",
@@ -23,7 +27,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: ${POSTGRES_MEMORY_LIMIT:-512M}
     logging:
       driver: json-file
       options:
