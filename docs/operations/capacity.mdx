@@ -184,7 +184,7 @@ A reading that cannot be taken is left out of the scrape instead of being report
 
 The defaults keep the whole stack inside the 2.5 GB host [System requirements](/install/requirements) asks for. With 96 MB of shared buffers, a database of several gigabytes is read from the host's file cache or the disk on almost every page, so an instance that has grown past a few thousand keyword markets gets faster pages and a shorter daily run from more memory.
 
-Six variables in the root `.env` size it, all optional and all documented in [Compose only](/configuration/reference#compose-only):
+Five variables in the root `.env` size it, all optional and all documented in [Compose only](/configuration/reference#compose-only):
 
 | Variable | Default | Starting point for 4 GB | Starting point for 8 GB |
 | --- | --- | --- | --- |
@@ -196,19 +196,19 @@ Six variables in the root `.env` size it, all optional and all documented in [Co
 
 The memory column is what Docker can use, not what the machine has. Docker Desktop on Windows and macOS gives its virtual machine part of the host's memory, so read it with `docker info --format "{{.MemTotal}}"`. Leave room for the other three ceilings and for anything else the host runs: the 8 GB column puts the four ceilings at about 4.7 GB.
 
-Apply a change with `docker compose up -d postgres`. Compose stops PostgreSQL cleanly and starts it with the new settings, which takes a few seconds of downtime. Confirm it with `docker compose exec postgres psql -U asobeast -d asobeast -c "SHOW shared_buffers;"`.
+Apply a change with `docker compose up -d postgres`. Compose stops PostgreSQL cleanly and starts it with the new settings, which takes a few seconds of downtime. Confirm it with `docker compose exec postgres psql -U asobeast -d asobeast -c "SHOW shared_buffers;"`. Compose reports success even when PostgreSQL refuses a value, such as `lots` or a size without its unit, and the container then restarts in a loop with the reason in `docker compose logs postgres`, so read the log after every change. Shared buffers above the ceiling start just as quietly, and the kernel kills a backend once the load reaches the ceiling.
 
 These starting points are not measurements. Watch `docker stats` for a day: PostgreSQL that stays well under its ceiling with `POSTGRES_WORK_MEM` raised is sized, and one that approaches it needs a higher ceiling or a lower `POSTGRES_WORK_MEM`, which every running sort can take more than once.
 
 ### Find slow queries
 
-PostgreSQL writes every statement slower than `POSTGRES_SLOW_QUERY_MS`, 2 seconds by default, to its own log, with the statement and its duration and without the values it was given, so no email address or keyword text reaches the log. A statement is written when it finishes, so one that is still running shows up in `pg_stat_activity` instead.
+PostgreSQL writes every statement slower than `POSTGRES_SLOW_QUERY_MS`, 2 seconds by default, to its own log, with the statement and its duration. The values the API binds to a statement are never written, so the API's queries leave no email address or keyword text in the log, but a value typed into the statement text itself, as in a hand written `psql` query, is logged with it. A statement is written when it finishes, so one that is still running shows up in `pg_stat_activity` instead.
 
 ```bash
 docker compose logs postgres | grep "duration:"
 ```
 
-It also loads `pg_stat_statements`, which totals the calls and time of every statement shape. Create the extension once, as the database owner, then list the statements that took the most time in all:
+It also loads `pg_stat_statements`, which totals the calls and time of every statement shape from the moment the extension exists. Create the extension once, as the database owner, then list the statements that took the most time in all:
 
 ```bash
 docker compose exec postgres psql -U asobeast -d asobeast -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;"
