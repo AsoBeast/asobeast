@@ -175,11 +175,11 @@ head -c "$(( ARCHIVE_BYTES / 2 ))" "${ARCHIVE}" >"${WORK}/truncated.dump"
 TRUNCATED_BYTES="$(wc -c <"${WORK}/truncated.dump" | tr -d ' ')"
 test "${TRUNCATED_BYTES}" -lt "${ARCHIVE_BYTES}" ||
   { echo "The truncated archive is the same size as the original, so this asserts nothing." >&2; exit 1; }
-if "${COMPOSE[@]}" exec -T postgres pg_restore --list <"${WORK}/truncated.dump" >/dev/null 2>&1; then
-  echo "pg_restore --list accepted a truncated archive, so the documented pre-check does not protect anything." >&2
+if "${COMPOSE[@]}" exec -T postgres pg_restore --file=/dev/null <"${WORK}/truncated.dump" >/dev/null 2>&1; then
+  echo "pg_restore --file=/dev/null accepted a truncated archive, so the documented pre-check does not protect anything." >&2
   exit 1
 fi
-echo "    pg_restore --list rejected it, which is the check the restore page runs first"
+echo "    a full read rejected it, which is the check the restore page runs first"
 
 echo "==> Asserting a restore into a populated database replaces rather than merges"
 compose_psql "${TARGET_DB}" -c \

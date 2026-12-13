@@ -18,7 +18,7 @@ A restore replaces the current database entirely. Schedule a maintenance window,
 set -eu
 restore_file="$HOME/asobeast-backups/asobeast-YYYYMMDDTHHMMSSZ.dump"
 test -s "$restore_file"
-docker compose exec -T postgres pg_restore --list < "$restore_file" > /dev/null
+docker compose exec -T postgres pg_restore --file=/dev/null < "$restore_file"
 docker compose stop web api
 docker compose exec -T postgres dropdb --username asobeast --if-exists asobeast
 docker compose exec -T postgres createdb --username asobeast asobeast
@@ -30,7 +30,7 @@ docker compose exec -T postgres psql --username asobeast --dbname asobeast --com
 docker compose exec -T postgres psql --username asobeast --dbname asobeast --command 'select count(*) from "Keyword";'
 ```
 
-The `pg_restore --list` at the top is the important line. It reads the archive before anything is dropped, so a corrupt file fails while the current database is still intact. A truncated archive fails there with `pg_restore: error: could not read from input file: end of file`, and the running database is untouched.
+`pg_restore --list` at the top proves only that the header and table of contents are readable. A full read (`pg_restore --file=/dev/null`) is what proves the archive is complete: a truncated archive fails with `pg_restore: error: could not read from input file: end of file`. Run it before anything is dropped so a corrupt file fails while the current database is still intact.
 
 `docker compose stop web api` is not optional. With the API running, `dropdb` refuses with `database "asobeast" is being accessed by other users`, because the API holds a connection pool open.
 

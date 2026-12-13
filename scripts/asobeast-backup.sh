@@ -173,7 +173,7 @@ compose exec -T postgres pg_dump \
   --username "${BACKUP_USER}" --dbname "${BACKUP_DATABASE}" --format=custom >"${PARTIAL}"
 
 test -s "${PARTIAL}"
-compose exec -T postgres pg_restore --list <"${PARTIAL}" >/dev/null
+compose exec -T postgres pg_restore --file=/dev/null <"${PARTIAL}"
 
 mv -- "${PARTIAL}" "${ARCHIVE}"
 echo "${ARCHIVE}"
