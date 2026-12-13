@@ -40,8 +40,16 @@ const MEMORY_LIMIT = {
   chosenBytes: "3221225472",
 };
 const ALWAYS = {
+  hash_mem_multiplier: "1",
+  autovacuum_max_workers: "2",
+  max_parallel_workers_per_gather: "0",
+  max_parallel_maintenance_workers: "0",
   shared_preload_libraries: "pg_stat_statements",
   log_parameter_max_length: "0",
+  log_lock_waits: "on",
+  log_autovacuum_min_duration: "10s",
+  autovacuum_analyze_scale_factor: "0.02",
+  autovacuum_vacuum_insert_scale_factor: "0.05",
 };
 
 const variables = [...SETTINGS, MEMORY_LIMIT].map(({ variable }) => variable);
@@ -82,6 +90,9 @@ function mismatches(label, postgres, expected, limit) {
         ([setting, value]) =>
           `${label}: ${setting} is ${actual[setting] ?? "unset"}, expected ${value}`,
       ),
+    ...Object.keys(actual)
+      .filter((setting) => !(setting in expected))
+      .map((setting) => `${label}: ${setting} is set but not expected`),
     ...(memory === limit
       ? []
       : [`${label}: memory limit is ${memory ?? "unset"}, expected ${limit}`]),

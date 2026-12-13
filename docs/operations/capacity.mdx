@@ -204,7 +204,7 @@ These starting points are not measurements. `docker stats` is not the signal to 
 
 ### Find slow queries
 
-PostgreSQL writes every statement slower than `POSTGRES_SLOW_QUERY_MS`, 2 seconds by default and always whole milliseconds, to its own log, with the statement and its duration. The values the API binds to a statement are never written, so the API's queries leave no email address or keyword text in the log, but a value typed into the statement text itself, as in a hand written `psql` query, is logged with it. A statement is written when it finishes, so one that is still running shows up in `pg_stat_activity` instead.
+PostgreSQL writes every statement slower than `POSTGRES_SLOW_QUERY_MS`, 2 seconds by default and always whole milliseconds, to its own log, with the statement and its duration. The values the API binds to a statement are never written, so the API's queries leave no email address or keyword text in the log, but a value typed into the statement text itself, as in a hand written `psql` query, is logged with it. A statement is written when it finishes, so one that is still running shows up in `pg_stat_activity` instead. The log also names a statement that waited more than a second for a lock, and an autovacuum or analyze that took longer than 10 seconds.
 
 ```bash
 docker compose logs postgres | grep "duration:"
@@ -221,6 +221,10 @@ docker compose exec postgres psql -U asobeast -d asobeast -c "SELECT calls, roun
 ```
 
 The migrations never create the extension, because an instance can run against a managed PostgreSQL that does not load it. A stack started before this setting existed loads it after the next `docker compose up -d`. Once created, the extension is part of every backup, so restore into PostgreSQL started from these Compose files, which load the library.
+
+### Keep statistics fresh on growing tables
+
+The daily run adds tens of thousands of ranking rows and hundreds of thousands of search results a day. With PostgreSQL's defaults a table is analyzed again only after a tenth of it has changed, so a table of millions of rows can be planned for days on statistics that miss the newest dates. Compose analyzes a table after 2 percent of it changes and vacuums one that only grows after 5 percent, which on a large instance means about once a day. A host restarted without `docker compose stop` resets the counters these thresholds read, so run `ANALYZE` after one, as the troubleshooting table below says.
 
 ## Should you raise the limits?
 

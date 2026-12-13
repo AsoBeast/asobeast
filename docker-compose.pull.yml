@@ -29,6 +29,14 @@ services:
         "log_min_duration_statement=${POSTGRES_SLOW_QUERY_MS:-2000}",
         "-c",
         "log_parameter_max_length=0",
+        "-c",
+        "log_lock_waits=on",
+        "-c",
+        "log_autovacuum_min_duration=10s",
+        "-c",
+        "autovacuum_analyze_scale_factor=0.02",
+        "-c",
+        "autovacuum_vacuum_insert_scale_factor=0.05",
       ]
     deploy:
       resources:
