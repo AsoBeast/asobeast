@@ -107,7 +107,11 @@ describe('Request statement timeout (e2e)', () => {
   });
 
   afterAll(async () => {
-    process.env.REQUEST_STATEMENT_TIMEOUT_MS = previousLimit;
+    if (previousLimit === undefined) {
+      delete process.env.REQUEST_STATEMENT_TIMEOUT_MS;
+    } else {
+      process.env.REQUEST_STATEMENT_TIMEOUT_MS = previousLimit;
+    }
     await prisma.$disconnect();
     await app.close();
   });
