@@ -12,6 +12,7 @@ import {
 import { JOBS, QUEUES, checkJobId, utcDateKey } from '../src/jobs/jobs.types';
 
 const isDaily = (jobId: string) => jobId.startsWith('daily~');
+const isScore = (jobId: string) => jobId.startsWith('score~');
 
 describe('Store job order (e2e)', () => {
   jest.setTimeout(60_000);
@@ -32,6 +33,9 @@ describe('Store job order (e2e)', () => {
 
   const fanOutDaily = () =>
     harness.asWorkspace(() => harness.pipeline.fanOutDaily());
+
+  const fanOutScoring = () =>
+    harness.asWorkspace(() => harness.pipeline.fanOutScoring());
 
   const dailyChecks = async () =>
     (await harness.allJobs(QUEUES.APP_STORE)).filter(
@@ -122,6 +126,57 @@ describe('Store job order (e2e)', () => {
 
     expect(started.at(-1)).toBe('deferred~probe');
     expect(started.filter(isDaily)).toHaveLength(queued.length - 1);
+  });
+
+  it('runs the daily run before a weekly scoring queued ahead of it', async () => {
+    await seedTrackedApp();
+    await fanOutScoring();
+    await fanOutDaily();
+    const queued = await harness.allJobs(QUEUES.APP_STORE);
+    const started = recordStarts();
+
+    await runUntilIdle(started, queued.length);
+
+    const daily = started.filter(isDaily);
+    const scores = started.filter(isScore);
+    expect(daily.length).toBeGreaterThan(0);
+    expect(scores).toHaveLength(2);
+    expect(started).toEqual([...daily, ...scores]);
+  });
+
+  it('runs a daily check a busy pool sent back before the weekly scoring', async () => {
+    await seedTrackedApp();
+    await fanOutDaily();
+    const [check] = await dailyChecks();
+    const checkId = check.id ?? '';
+    const started: string[] = [];
+    let sentBack = false;
+    harness.storeJobs.handle.mockImplementation(async (job: Job) => {
+      started.push(job.id ?? '');
+      if (job.id !== checkId || sentBack) return;
+      sentBack = true;
+      await appStoreQueue().pause();
+      await job.moveToDelayed(Date.now() + 60_000, job.token);
+      throw new DelayedError();
+    });
+    await harness.resumeQueues();
+    await harness.waitFor(() => expect(sentBack).toBe(true));
+    await harness.settle();
+
+    await fanOutScoring();
+    const delayed = await appStoreQueue().getJob(checkId);
+    expect(await delayed?.getState()).toBe('delayed');
+    await delayed?.promote();
+    expect(await delayed?.getState()).toBe('prioritized');
+    started.length = 0;
+    await harness.resumeQueues();
+    await harness.waitFor(() =>
+      expect(started.filter(isScore)).toHaveLength(2),
+    );
+    await harness.settle();
+
+    const contested = started.filter((id) => id === checkId || isScore(id));
+    expect(contested).toEqual([checkId, ...started.filter(isScore)]);
   });
 
   it('keeps the scheduled priority when a busy pool sends a job back', async () => {
