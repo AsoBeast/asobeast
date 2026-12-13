@@ -2,40 +2,81 @@
 import { composeConfig, PUBLISHED_COMPOSITIONS } from "./compose-config.mjs";
 
 const SETTINGS = [
-  ["POSTGRES_SHARED_BUFFERS", "shared_buffers", "96MB", "1GB"],
-  ["POSTGRES_EFFECTIVE_CACHE_SIZE", "effective_cache_size", "4GB", "2GB"],
-  ["POSTGRES_WORK_MEM", "work_mem", "4MB", "16MB"],
-  ["POSTGRES_MAINTENANCE_WORK_MEM", "maintenance_work_mem", "32MB", "256MB"],
-  ["POSTGRES_SLOW_QUERY_MS", "log_min_duration_statement", "2000", "500"],
+  {
+    variable: "POSTGRES_SHARED_BUFFERS",
+    setting: "shared_buffers",
+    shipped: "96MB",
+    chosen: "1GB",
+  },
+  {
+    variable: "POSTGRES_EFFECTIVE_CACHE_SIZE",
+    setting: "effective_cache_size",
+    shipped: "4GB",
+    chosen: "2GB",
+  },
+  {
+    variable: "POSTGRES_WORK_MEM",
+    setting: "work_mem",
+    shipped: "4MB",
+    chosen: "16MB",
+  },
+  {
+    variable: "POSTGRES_MAINTENANCE_WORK_MEM",
+    setting: "maintenance_work_mem",
+    shipped: "32MB",
+    chosen: "256MB",
+  },
+  {
+    variable: "POSTGRES_SLOW_QUERY_MS",
+    setting: "log_min_duration_statement",
+    shipped: "2000",
+    chosen: "500",
+  },
 ];
-const LIMIT = ["POSTGRES_MEMORY_LIMIT", "536870912", "3G", "3221225472"];
-const FIXED = [
-  ["shared_preload_libraries", "pg_stat_statements"],
-  ["log_parameter_max_length", "0"],
-];
-
-const unset = Object.fromEntries(
-  [...SETTINGS.map(([name]) => name), LIMIT[0]].map((name) => [name, ""]),
-);
-const chosen = {
-  ...Object.fromEntries(SETTINGS.map(([name, , , value]) => [name, value])),
-  [LIMIT[0]]: LIMIT[2],
+const MEMORY_LIMIT = {
+  variable: "POSTGRES_MEMORY_LIMIT",
+  shippedBytes: "536870912",
+  chosen: "3G",
+  chosenBytes: "3221225472",
 };
+const ALWAYS = {
+  shared_preload_libraries: "pg_stat_statements",
+  log_parameter_max_length: "0",
+};
+
+const variables = [...SETTINGS, MEMORY_LIMIT].map(({ variable }) => variable);
+const unsetEnv = Object.fromEntries(variables.map((name) => [name, ""]));
+const chosenEnv = Object.fromEntries([
+  ...SETTINGS.map(({ variable, chosen }) => [variable, chosen]),
+  [MEMORY_LIMIT.variable, MEMORY_LIMIT.chosen],
+]);
 
 function settingsOf(command) {
   const args = Array.isArray(command) ? command : [];
   return Object.fromEntries(
     args
       .filter((arg, index) => args[index - 1] === "-c")
-      .map((arg) => arg.split("=", 2)),
+      .map((arg) => {
+        const at = arg.indexOf("=");
+        return [arg.slice(0, at), arg.slice(at + 1)];
+      }),
   );
+}
+
+function expectedSettings(pick) {
+  return {
+    ...Object.fromEntries(
+      SETTINGS.map((entry) => [entry.setting, pick(entry)]),
+    ),
+    ...ALWAYS,
+  };
 }
 
 function mismatches(label, postgres, expected, limit) {
   const actual = settingsOf(postgres?.command);
   const memory = postgres?.deploy?.resources?.limits?.memory;
   return [
-    ...expected
+    ...Object.entries(expected)
       .filter(([setting, value]) => actual[setting] !== value)
       .map(
         ([setting, value]) =>
@@ -49,20 +90,18 @@ function mismatches(label, postgres, expected, limit) {
 
 const failures = PUBLISHED_COMPOSITIONS.flatMap((files) => {
   const label = files.join(" + ");
-  const defaults = composeConfig(files, unset).services.postgres;
-  const overridden = composeConfig(files, chosen).services.postgres;
   return [
     ...mismatches(
       `${label} by default`,
-      defaults,
-      [...SETTINGS.map(([, setting, value]) => [setting, value]), ...FIXED],
-      LIMIT[1],
+      composeConfig(files, unsetEnv).services.postgres,
+      expectedSettings(({ shipped }) => shipped),
+      MEMORY_LIMIT.shippedBytes,
     ),
     ...mismatches(
       `${label} with the variables set`,
-      overridden,
-      [...SETTINGS.map(([, setting, , value]) => [setting, value]), ...FIXED],
-      LIMIT[3],
+      composeConfig(files, chosenEnv).services.postgres,
+      expectedSettings(({ chosen }) => chosen),
+      MEMORY_LIMIT.chosenBytes,
     ),
   ];
 });
