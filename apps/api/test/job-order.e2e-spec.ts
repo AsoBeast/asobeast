@@ -37,6 +37,22 @@ describe('Store job order (e2e)', () => {
   const fanOutScoring = () =>
     harness.asWorkspace(() => harness.pipeline.fanOutScoring());
 
+  const scoresOf = async (keywordId: string) =>
+    (await harness.allJobs(QUEUES.APP_STORE)).filter(
+      (job) =>
+        job.name === JOBS.SCORE_KEYWORD &&
+        (job.data as { keywordId: string }).keywordId === keywordId,
+    );
+
+  const track = (appId: string, text: string) =>
+    api
+      .post(`/apps/${appId}/keywords`)
+      .send({ keywords: [text] })
+      .expect(201);
+
+  const queuedByAPerson = (jobs: Job[]) =>
+    jobs.filter((job) => job.priority === 0);
+
   const dailyChecks = async () =>
     (await harness.allJobs(QUEUES.APP_STORE)).filter(
       (job) => job.id?.startsWith('daily~check~') ?? false,
@@ -93,6 +109,42 @@ describe('Store job order (e2e)', () => {
       checkJobId(keywords[0].id, utcDateKey()),
     );
     expect(manual?.priority).toBe(0);
+  });
+
+  it("queues a resumed keyword's first score without a priority after the weekly scoring", async () => {
+    const { app, keywords } = await seedTrackedApp();
+    const [keyword] = keywords;
+    await fanOutScoring();
+    await api
+      .patch(`/apps/${app.id}/keywords/${keyword.id}`)
+      .send({ active: false })
+      .expect(200);
+
+    await track(app.id, 'to do');
+    await track(app.id, 'to do');
+
+    const scores = await scoresOf(keyword.id);
+    expect(scores).toHaveLength(2);
+    expect(queuedByAPerson(scores)).toHaveLength(1);
+  });
+
+  it('queues the weekly score of a keyword whose first score already ran', async () => {
+    const { app } = await seedTrackedApp();
+    await track(app.id, 'habit tracker');
+    const added = await harness.prisma.keyword.findFirstOrThrow({
+      where: { text: 'habit tracker' },
+    });
+    const started = recordStarts();
+    await runUntilIdle(
+      started,
+      (await harness.allJobs(QUEUES.APP_STORE)).length,
+    );
+
+    await fanOutScoring();
+
+    const scores = await scoresOf(added.id);
+    expect(scores).toHaveLength(2);
+    expect(queuedByAPerson(scores)).toHaveLength(1);
   });
 
   it("runs a check a person started before the daily run's checks", async () => {
