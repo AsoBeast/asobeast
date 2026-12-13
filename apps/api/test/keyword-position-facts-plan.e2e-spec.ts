@@ -3,7 +3,6 @@ import { join } from 'path';
 import { PrismaClient, Store } from '@prisma/client';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { retainedPositionFacts } from '../src/keywords/keyword-position-facts';
-import type { PrismaService } from '../src/prisma/prisma.service';
 import { testDb } from './helpers/test-db';
 
 const KEYWORDS = 1318;
@@ -89,11 +88,7 @@ describe('retainedPositionFacts under stale statistics (e2e)', () => {
         await tx.$executeRawUnsafe(
           `SET LOCAL statement_timeout = '${STATEMENT_LIMIT}'`,
         );
-        return retainedPositionFacts(
-          tx as unknown as PrismaService,
-          large.id,
-          keywordIds,
-        );
+        return retainedPositionFacts(tx, large.id, keywordIds);
       },
       { timeout: 10_000 },
     );

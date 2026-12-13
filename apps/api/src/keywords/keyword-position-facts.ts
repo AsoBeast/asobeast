@@ -1,6 +1,5 @@
 import { RANK_MILESTONE_TIERS } from '@asobeast/shared';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
 
 export interface RetainedPositionFacts {
   bestPosition: number | null;
@@ -24,7 +23,7 @@ const tierBound = Prisma.raw(
 );
 
 export async function retainedPositionFacts(
-  prisma: PrismaService,
+  prisma: Pick<Prisma.TransactionClient, '$queryRaw'>,
   appId: string,
   keywordIds: string[],
 ): Promise<Map<string, RetainedPositionFacts>> {
