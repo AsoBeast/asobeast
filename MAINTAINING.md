@@ -7,7 +7,7 @@ This page covers maintainer work and assumes everything in [CONTRIBUTING.md](CON
 Aim to triage every new issue within a week, then remove `needs triage`. Leave it in one state:
 
 - **`help wanted`**: open to contributors. Add it only once the issue states the outcome, where to start and how to verify, the fields of the Agent task template. Add `good first issue` too when it is small.
-- **Reserved**: assigned to a maintainer, or in a milestone without `help wanted`. Remove `help wanted` when a maintainer takes an issue.
+- **Reserved**: assigned to a maintainer, or in a milestone without `help wanted`. Remove `help wanted` when a maintainer takes an issue. Keep it on an issue a contributor holds: the bot reads `/drop`, `/assign` and `/unassign` only on issues that carry `help wanted`, so remove the claim first.
 - **A question**: keep `needs triage` until it is answered.
 - **Closed**: duplicate, out of scope or not planned.
 
