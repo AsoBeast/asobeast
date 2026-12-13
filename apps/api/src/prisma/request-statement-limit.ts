@@ -4,6 +4,7 @@ import { isStatementCanceled } from './database-fault';
 import { StatementTimeoutError } from './prisma.errors';
 
 const ROLLBACK_MARGIN_MS = 5_000;
+const LONGEST_TIMER_MS = 2_147_483_647;
 
 export interface StatementBound {
   statementMs: number;
@@ -38,9 +39,12 @@ export class RequestStatementLimit {
     const statementMs = Math.max(this.limitMs, transactionTimeoutMs ?? 0);
     return {
       statementMs,
-      transactionMs: Math.max(
-        transactionTimeoutMs ?? this.defaultTransactionMs,
-        statementMs + ROLLBACK_MARGIN_MS,
+      transactionMs: Math.min(
+        LONGEST_TIMER_MS,
+        Math.max(
+          transactionTimeoutMs ?? this.defaultTransactionMs,
+          statementMs + ROLLBACK_MARGIN_MS,
+        ),
       ),
     };
   }

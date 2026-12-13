@@ -75,6 +75,13 @@ describe('RequestStatementLimit.inScope', () => {
     });
   });
 
+  it('never asks for a transaction timeout a timer cannot hold', () => {
+    expect(inRequest(() => limitOf(2_147_483_647).inScope())).toEqual({
+      statementMs: 2_147_483_647,
+      transactionMs: 2_147_483_647,
+    });
+  });
+
   it('sets no limit when it is turned off', () => {
     expect(inRequest(() => limitOf(0).inScope(65_000))).toBeUndefined();
   });
