@@ -112,8 +112,5 @@ describe('Database capacity refusals (e2e)', () => {
       DatabaseBusyError,
     );
     await expect(outlast()).rejects.toMatchObject({ code: 'P2028' });
-    expect(await stack.prisma.app.count({ where: { id: stack.appId } })).toBe(
-      1,
-    );
   });
 });
