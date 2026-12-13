@@ -117,6 +117,8 @@ Check three things, in this order.
 | Health | `/api/backend/health` | `status` is `ok`, `db` and `redis` are `up` |
 | Collection | The queue dashboard, or `pipeline.lastDailyRunAt` | The next daily run enqueues normally |
 
+An archive taken after `pg_stat_statements` was created carries the extension, so restore it into PostgreSQL started from the Compose files, which load that library. See [Find slow queries](/operations/capacity#find-slow-queries).
+
 `pipeline.lastDailyRunAt` is stored in PostgreSQL, so it shows the last run the restored database recorded. If that run is older than 26 hours, `stale` is `true` until the next run finishes. See [Health checks and monitoring](/operations/health-checks).
 
 ### Verify the schema came back whole
