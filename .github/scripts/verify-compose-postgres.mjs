@@ -121,14 +121,14 @@ if (failures.length > 0) {
   console.error(failures.join("\n"));
   console.error("");
   console.error(
-    "PostgreSQL memory follows the POSTGRES_* variables of the root .env, with",
+    "PostgreSQL settings follow the POSTGRES_* variables of the root .env, with",
   );
   console.error(
-    "the shipped defaults when unset. See docs/operations/capacity.mdx.",
+    "the shipped defaults when unset, plus the fixed flags. See docs/operations/capacity.mdx.",
   );
   process.exit(1);
 }
 
 console.log(
-  `PostgreSQL memory follows the root .env in all ${PUBLISHED_COMPOSITIONS.length} published compositions.`,
+  `PostgreSQL settings follow the root .env in all ${PUBLISHED_COMPOSITIONS.length} published compositions.`,
 );
