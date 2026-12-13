@@ -1,7 +1,7 @@
 import { Store } from '@prisma/client';
 import { Queue } from 'bullmq';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
-import { JOBS, isoWeekKey, scoreJobId } from '../jobs/jobs.types';
+import { JOBS, scoreJobId, utcDateKey } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { KeywordTracker } from './keyword-tracker';
 
@@ -127,12 +127,12 @@ describe('KeywordTracker', () => {
       select: { keywordId: true },
       distinct: ['keywordId'],
     });
-    const week = isoWeekKey();
+    const today = utcDateKey();
     expect(appStoreQueue.addBulk).toHaveBeenCalledWith(
       ['k1', 'k3'].map((keywordId) => ({
         name: JOBS.SCORE_KEYWORD,
         data: { keywordId, workspaceId: 'ws', correlationId: undefined },
-        opts: { jobId: scoreJobId(keywordId, week) },
+        opts: { jobId: scoreJobId(keywordId, today) },
       })),
     );
     expect(appStoreQueue.add).not.toHaveBeenCalled();
