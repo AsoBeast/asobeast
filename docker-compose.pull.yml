@@ -8,22 +8,40 @@ services:
       [
         "postgres",
         "-c",
-        "shared_buffers=96MB",
+        "shared_buffers=${POSTGRES_SHARED_BUFFERS:-96MB}",
+        "-c",
+        "effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE:-4GB}",
+        "-c",
+        "work_mem=${POSTGRES_WORK_MEM:-4MB}",
         "-c",
         "hash_mem_multiplier=1",
         "-c",
-        "maintenance_work_mem=32MB",
+        "maintenance_work_mem=${POSTGRES_MAINTENANCE_WORK_MEM:-32MB}",
         "-c",
         "autovacuum_max_workers=2",
         "-c",
         "max_parallel_workers_per_gather=0",
         "-c",
         "max_parallel_maintenance_workers=0",
+        "-c",
+        "shared_preload_libraries=pg_stat_statements",
+        "-c",
+        "log_min_duration_statement=${POSTGRES_SLOW_QUERY_MS:-2000}",
+        "-c",
+        "log_parameter_max_length=0",
+        "-c",
+        "log_lock_waits=on",
+        "-c",
+        "log_autovacuum_min_duration=10s",
+        "-c",
+        "autovacuum_analyze_scale_factor=0.02",
+        "-c",
+        "autovacuum_vacuum_insert_scale_factor=0.05",
       ]
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: ${POSTGRES_MEMORY_LIMIT:-512M}
     logging:
       driver: json-file
       options:

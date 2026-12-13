@@ -117,7 +117,7 @@ Compose sets a memory ceiling per service and rotates every container log.
 | --- | --- | --- | --- |
 | `api` | 1024 MB | ~230 MB | The kernel stops the container and `restart: unless-stopped` brings it back. In flight jobs are retried on the next run |
 | `web` | 384 MB | ~58 MB | The kernel stops the container and Compose restarts it. The API keeps running, so nothing is lost |
-| `postgres` | 512 MB | ~48 MB | The kernel kills one backend, PostgreSQL drops every connection and replays the write ahead log, and requests fail with `the database system is in recovery mode` until it finishes. Compose lowers its memory settings to keep it under the ceiling. Store jobs caught by a restart go back to the queue without spending an attempt |
+| `postgres` | 512 MB, set by `POSTGRES_MEMORY_LIMIT` | ~48 MB | The kernel kills one backend, PostgreSQL drops every connection and replays the write ahead log, and requests fail with `the database system is in recovery mode` until it finishes. Compose lowers its memory settings to keep it under the ceiling, and [Sizing PostgreSQL](#sizing-postgresql) raises them together. Store jobs caught by a restart go back to the queue without spending an attempt |
 | `redis` | 320 MB | ~14 MB | Redis refuses writes before the kernel gets involved. See below |
 
 The ceilings sum to roughly 2.2 GB, which is why [System requirements](/install/requirements) asks for about 2.5 GB. The at rest figures come from an idle stack with a small portfolio.
@@ -175,9 +175,56 @@ A reading that cannot be taken is left out of the scrape instead of being report
 | --- | --- | --- |
 | PostgreSQL refuses to write and the disk is full | Container logs are not the cause once rotation is on. Look at the `pgdata` volume | Tighten the `RETENTION_*` windows and re run the retention job |
 | A container restarts on its own with no error in its log | The kernel stopped it at its memory ceiling | `docker inspect <container>` and read `State.OOMKilled` |
-| Errors say `the database system is in recovery mode` | The kernel killed a PostgreSQL process at the ceiling. The container stays up, so read its log for `terminated by signal 9` | Raise the `postgres` memory ceiling |
+| Errors say `the database system is in recovery mode` | The kernel killed a PostgreSQL process at the ceiling. The container stays up, so read its log for `terminated by signal 9` | Raise `POSTGRES_MEMORY_LIMIT`, see [Sizing PostgreSQL](#sizing-postgresql) |
 | Jobs fail with `OOM command not allowed` | Redis reached `maxmemory` | Check for a retention gap leaving completed jobs behind, then raise the ceiling if the working set is genuinely larger |
+| Pages that were fast turn slow after the host restarted without stopping Docker | PostgreSQL recovered from an unclean stop, which resets the activity counters autovacuum decides from, so growing tables can go unanalyzed for days | Run `docker compose exec postgres psql -U asobeast -d asobeast -c "ANALYZE;"`, and stop the stack with `docker compose stop` before a host restart |
 | The API answers but the queue never drains | Not a memory limit. See [Troubleshooting](/operations/troubleshooting) |  |
+
+### Sizing PostgreSQL
+
+The defaults keep the whole stack inside the 2.5 GB host [System requirements](/install/requirements) asks for. PostgreSQL's reads are cached inside its own container, so the 512 MB ceiling also caps how much of the database stays in memory, and a database of several gigabytes is read from disk on almost every page. An instance that has grown past a few thousand keyword markets gets faster pages and a shorter daily run from more memory, and raising `POSTGRES_MEMORY_LIMIT` alone is the safest first step, because the extra room becomes cache.
+
+Five variables in the root `.env` size it, all optional and all documented in [Compose only](/configuration/reference#compose-only):
+
+| Variable | Default | Starting point for 4 GB | Starting point for 8 GB |
+| --- | --- | --- | --- |
+| `POSTGRES_MEMORY_LIMIT` | `512M` | `1536M` | `3G` |
+| `POSTGRES_SHARED_BUFFERS` | `96MB` | `384MB` | `1GB` |
+| `POSTGRES_EFFECTIVE_CACHE_SIZE` | `4GB` | `1GB` | `2GB` |
+| `POSTGRES_WORK_MEM` | `4MB` | `8MB` | `16MB` |
+| `POSTGRES_MAINTENANCE_WORK_MEM` | `32MB` | `128MB` | `256MB` |
+
+The memory column is what Docker can use, not what the machine has. Docker Desktop on Windows and macOS gives its virtual machine part of the host's memory, so read it with `docker info --format "{{.MemTotal}}"`. Leave room for the other three ceilings and for anything else the host runs: the 8 GB column puts the four ceilings at about 4.7 GB. Keep `POSTGRES_SHARED_BUFFERS` at a quarter to a third of the ceiling and `POSTGRES_EFFECTIVE_CACHE_SIZE` at about three quarters of it, never above, because the cache the planner counts on lives under the same ceiling.
+
+Apply a change with `docker compose up -d postgres`. Compose stops PostgreSQL cleanly and starts it with the new settings, which takes a few seconds of downtime. Confirm it with `docker compose exec postgres psql -U asobeast -d asobeast -c "SHOW shared_buffers;"`. Read every value back this way after a change, because two mistakes start without complaint. A number without its unit is read in PostgreSQL's own unit, so `384` shared buffers means 384 blocks of 8 kB, about 3 MB, and `128` maintenance memory means 128 kB; units are case sensitive, so write `MB` and `GB`, never `mb` or `1G`. Shared buffers above the ceiling start too, because PostgreSQL takes that memory only as pages are used, and the kernel kills a backend once the load reaches the ceiling. A value PostgreSQL refuses outright, such as `lots`, still lets Compose report success while the container restarts in a loop, with the reason in `docker compose logs postgres`.
+
+These values are passed on PostgreSQL's command line, which wins over `ALTER SYSTEM` and `postgresql.conf`, so a setting you tuned that way before is replaced by the Compose value. To change one of them for this database only, use `ALTER DATABASE asobeast SET work_mem = '32MB';`, which still applies to new connections.
+
+These starting points are not measurements. `docker stats` is not the signal to watch: a database larger than its ceiling keeps the container near it all the time, because cached pages count. The ceiling is too small when the kernel kills a backend, which the log shows as `terminated by signal 9` and the troubleshooting table below describes. Lower `POSTGRES_WORK_MEM` first when that happens, because every running sort or hash can take it more than once.
+
+### Find slow queries
+
+PostgreSQL writes every statement slower than `POSTGRES_SLOW_QUERY_MS`, 2 seconds by default and always whole milliseconds, to its own log, with the statement and its duration. The values the API binds to a statement are never written, so the API's queries leave no email address or keyword text in the log, but a value typed into the statement text itself, as in a hand written `psql` query, is logged with it. A statement is written when it finishes, so one that is still running shows up in `pg_stat_activity` instead. The log also names a statement that waited more than a second for a lock, and an autovacuum or analyze that took longer than 10 seconds.
+
+```bash
+docker compose logs postgres | grep "duration:"
+```
+
+It also loads `pg_stat_statements`, which totals the calls and time of every statement shape from the moment the extension exists. Create the extension once, as the database owner, then list the statements that took the most time in all:
+
+```bash
+docker compose exec postgres psql -U asobeast -d asobeast -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;"
+```
+
+```bash
+docker compose exec postgres psql -U asobeast -d asobeast -c "SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time) AS mean_ms, left(query, 80) AS query FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 10;"
+```
+
+The migrations never create the extension, because an instance can run against a managed PostgreSQL that does not load it. A stack started before this setting existed loads it after the next `docker compose up -d`. Once created, the extension is part of every backup, so restore into PostgreSQL started from these Compose files, which load the library.
+
+### Keep statistics fresh on growing tables
+
+The daily run adds tens of thousands of ranking rows and hundreds of thousands of search results a day. With PostgreSQL's defaults a table is analyzed again only after a tenth of it has changed, so a table of millions of rows can be planned for days on statistics that miss the newest dates. Compose analyzes a table after 2 percent of it changes and vacuums one that only grows after 5 percent, which on a large instance means about once a day. A host restarted without `docker compose stop` resets the counters these thresholds read, so run `ANALYZE` after one, as the troubleshooting table below says.
 
 ## Should you raise the limits?
 

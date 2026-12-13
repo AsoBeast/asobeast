@@ -77,7 +77,7 @@ docker run -d --name asobeast-web --restart unless-stopped \
   "ghcr.io/asobeast/asobeast-web:$ASOBEAST_IMAGE_TAG"
 ```
 
-Change the first number of `--publish` to serve on another host port. The API image applies database migrations and seeds the default workspace when it starts. Add any optional API setting as a further `--env` flag on the API container.
+Change the first number of `--publish` to serve on another host port. The API image applies database migrations and seeds the default workspace when it starts. Add any optional API setting as a further `--env` flag on the API container. This PostgreSQL runs with the image's own settings, without the memory ceiling, sizing variables and slow statement log the Compose files add. See [Sizing PostgreSQL](/operations/capacity#sizing-postgresql).
 
 ## Why two networks?
 
@@ -130,7 +130,7 @@ docker compose -f docker-compose.pull.yml -f docker-compose.tunnel.yml up -d --w
 
 The form asks for `POSTGRES_PASSWORD` and `AUTH_SECRET`. Generate each with `openssl rand -hex 32`; the stack refuses to start without them. Keep the database password to letters and digits, because it goes into the database URL unencoded and a character such as `#`, `@` or `/` breaks the connection. It also asks for the host port number, `ASOBEAST_PORT`, which defaults to `3001` and takes no address; pick another when a service on the machine already uses it. Then it asks for `WEB_PUBLIC_URL`, which you can leave empty to use `http://localhost` on that port, or set to the address a reverse proxy serves, and for the number of reverse proxies in front of it, which sets `TRUST_PROXY` on the web app.
 
-The template deploys `docker-compose.portainer.yml`, which extends every service of `docker-compose.pull.yml` and so runs the same images, limits and health checks. It drops the `apps/api/keys` bind mount, which would resolve inside Portainer's own data folder, where Docker Desktop refuses it outright. A key file such as the Apple Ads or DKIM key therefore needs the Compose path above. In place of `apps/api/.env`, the API reads the `stack.env` file Portainer writes from the stack's environment variables, so add any further API setting, such as SMTP or OpenAI, as a variable on the stack. The values the stack pins, such as the API's `TRUST_PROXY`, still win.
+The template deploys `docker-compose.portainer.yml`, which extends every service of `docker-compose.pull.yml` and so runs the same images, limits and health checks. It drops the `apps/api/keys` bind mount, which would resolve inside Portainer's own data folder, where Docker Desktop refuses it outright. A key file such as the Apple Ads or DKIM key therefore needs the Compose path above. In place of `apps/api/.env`, the API reads the `stack.env` file Portainer writes from the stack's environment variables, so add any further API setting, such as SMTP or OpenAI, as a variable on the stack. The values the stack pins, such as the API's `TRUST_PROXY`, still win. The PostgreSQL sizing variables in [Sizing PostgreSQL](/operations/capacity#sizing-postgresql) are stack variables too.
 
 The session cookie is always secure, so sign in over HTTPS through a reverse proxy, or through `http://localhost:3001`, or the port you chose, in Chrome or Firefox. To update, take a backup and then use **Pull and redeploy** on the stack. The file on `main` pins the current release, so a redeploy moves the stack to it and the API applies any pending migration on boot.
 
