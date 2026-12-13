@@ -4,6 +4,7 @@ import {
   isDatabaseUnavailable,
   isStatementCanceled,
 } from './database-fault';
+import { StatementTimeoutError } from './prisma.errors';
 
 const known = (code: string, message: string, originalCode?: string) =>
   new Prisma.PrismaClientKnownRequestError(message, {
@@ -104,6 +105,15 @@ describe('isStatementCanceled', () => {
 
     expect(isStatementCanceled(canceled)).toBe(true);
     expect(isDatabaseUnavailable(canceled)).toBe(false);
+  });
+
+  it('counts a statement stopped at the request limit as a database error', () => {
+    const stopped = new StatementTimeoutError(20_000, {
+      cause: known('P2010', 'Raw query failed', '57014'),
+    });
+
+    expect(isDatabaseError(stopped)).toBe(true);
+    expect(isDatabaseUnavailable(stopped)).toBe(false);
   });
 
   it.each([

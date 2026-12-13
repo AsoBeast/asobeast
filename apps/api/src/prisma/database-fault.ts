@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { StatementTimeoutError } from './prisma.errors';
 
 const CONNECTION_FAILURES: ReadonlySet<string> = new Set([
   'P1001',
@@ -16,9 +17,10 @@ const QUERY_CANCELED = '57014';
 
 export function isDatabaseError(error: unknown): boolean {
   return (
-    error instanceof Error &&
-    (error.name.startsWith('PrismaClient') ||
-      DROPPED_CONNECTION.test(error.message))
+    error instanceof StatementTimeoutError ||
+    (error instanceof Error &&
+      (error.name.startsWith('PrismaClient') ||
+        DROPPED_CONNECTION.test(error.message)))
   );
 }
 
