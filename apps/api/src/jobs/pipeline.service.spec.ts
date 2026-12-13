@@ -12,6 +12,7 @@ import { TrackedKeywordAccess } from '../keywords/tracked-keyword.access';
 import { PrismaService } from '../prisma/prisma.service';
 import { DailyCategoryBuckets } from './daily-category-buckets.service';
 import {
+  DEFERRED_JOB_OPTIONS,
   JOB_OPTIONS,
   REVIEW_SYNC_JOB_OPTIONS,
   SCHEDULED_JOB_OPTIONS,
@@ -1297,7 +1298,7 @@ describe('PipelineService', () => {
           keywordId: 'old',
           workspaceId: DEFAULT_WORKSPACE_ID,
         }),
-        { ...SCHEDULED_JOB_OPTIONS, jobId: 'score~old~app-store-v5' },
+        { ...DEFERRED_JOB_OPTIONS, jobId: 'score~old~app-store-v5' },
       );
       expect(gplayQueue.add).not.toHaveBeenCalled();
     });
@@ -1394,7 +1395,7 @@ describe('PipelineService', () => {
       ).toEqual(['k1', 'k2']);
     });
 
-    it('gives weekly score jobs the scheduled priority', async () => {
+    it('gives weekly score jobs the deferred priority', async () => {
       const { service, appStoreQueue } = buildService({
         prisma: prismaWith([
           tracked('old', 'app-store-v1'),
@@ -1406,11 +1407,11 @@ describe('PipelineService', () => {
 
       expect(appStoreQueue.add).toHaveBeenCalledTimes(2);
       for (const [, , opts] of appStoreQueue.add.mock.calls) {
-        expect(opts).toMatchObject(SCHEDULED_JOB_OPTIONS);
+        expect(opts).toMatchObject(DEFERRED_JOB_OPTIONS);
       }
     });
 
-    it('gives formula rescore jobs the scheduled priority', async () => {
+    it('gives formula rescore jobs the deferred priority', async () => {
       const { service, appStoreQueue } = buildService({
         prisma: prismaWith([tracked('old', 'app-store-v1')]),
       });
@@ -1419,7 +1420,7 @@ describe('PipelineService', () => {
 
       expect(appStoreQueue.add).toHaveBeenCalledTimes(1);
       expect(appStoreQueue.add.mock.calls[0][2]).toMatchObject(
-        SCHEDULED_JOB_OPTIONS,
+        DEFERRED_JOB_OPTIONS,
       );
     });
 
@@ -1432,7 +1433,7 @@ describe('PipelineService', () => {
       expect(appStoreQueue.add).toHaveBeenCalledWith(
         JOBS.SCORE_KEYWORD,
         expect.objectContaining({ keywordId: 'old' }),
-        { ...SCHEDULED_JOB_OPTIONS, jobId: 'score~old~2026-W31' },
+        { ...DEFERRED_JOB_OPTIONS, jobId: 'score~old~2026-W31' },
       );
     });
   });

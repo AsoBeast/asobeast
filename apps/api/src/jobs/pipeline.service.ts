@@ -39,6 +39,7 @@ import {
   utcDateKey,
 } from './jobs.types';
 import {
+  DEFERRED_JOB_OPTIONS,
   JOB_OPTIONS,
   JOB_PRIORITY,
   SCHEDULED_JOB_OPTIONS,
@@ -494,7 +495,7 @@ export class PipelineService {
         JOBS.SCORE_KEYWORD,
         { keywordId: target.keywordId, ...scope },
         {
-          ...SCHEDULED_JOB_OPTIONS,
+          ...DEFERRED_JOB_OPTIONS,
           jobId: scoreJobId(target.keywordId, bucketFor(target)),
         },
       );
