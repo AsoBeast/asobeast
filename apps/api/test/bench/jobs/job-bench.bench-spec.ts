@@ -21,7 +21,7 @@ import {
 } from './job-pass';
 import { jobTable, writeJobResult } from './job-report';
 import { loadPlacements } from './placements';
-import { jobsRanOnSeed, markJobsRan } from './seed-runs';
+import { jobsRanOnSeed, markJobPassStarted } from './seed-runs';
 
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
 const url = assertBenchDatabase(process.env.DATABASE_URL);
@@ -85,11 +85,11 @@ describe(`job benchmark at ${size}`, () => {
       await loadPlacements(observer, checkIds, meta.seed),
     );
     bench = await startBenchApp({ storeRegistry: registry });
+    await markJobPassStarted(observer, meta.seededAt);
     result = await runJobPass(
       { bench, observer, registry },
       { size, checkIds, today: meta.anchor },
     );
-    await markJobsRan(observer, meta.seededAt);
     const path = writeJobResult(result);
     say(`\n${jobTable(result)}\n\nwrote ${path}`);
   });

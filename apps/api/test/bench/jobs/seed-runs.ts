@@ -14,7 +14,7 @@ export async function jobsRanOnSeed(
   return rows[0].ran;
 }
 
-export async function markJobsRan(
+export async function markJobPassStarted(
   observer: Client,
   seededAt: string,
 ): Promise<void> {
