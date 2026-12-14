@@ -103,25 +103,33 @@ export async function measureRoute(
     if (i >= options.warmups || tripsCeiling(sent)) recorded.push(sent);
     if (tripsCeiling(sent)) break;
   }
-  const stoppedEarly = recorded.some(tripsCeiling);
   const totals: StatementTotals[] = [];
-  for (let i = 0; i < (stoppedEarly ? 1 : options.samples); i += 1) {
-    totals.push(await countStatements(observer, send));
+  const sampled: Sent[] = [];
+  const timedTripped = recorded.some(tripsCeiling);
+  const sampleCount = timedTripped ? 1 : options.samples;
+  for (let i = 0; i < sampleCount && !sampled.some(tripsCeiling); i += 1) {
+    totals.push(
+      await countStatements(observer, async () => {
+        sampled.push(await timed());
+      }),
+    );
   }
+  const failedSamples = timedTripped ? [] : sampled.filter(tripsCeiling);
+  const counted = [...recorded, ...failedSamples];
   const timing = summarize(recorded.map((sent) => sent.ms));
   return {
     key: routeCase.key,
     template: routeCase.template,
     persona: routeCase.persona,
-    statuses: recorded.map((sent) => sent.status),
+    statuses: counted.map((sent) => sent.status),
     p50Ms: timing.p50,
     p95Ms: timing.p95,
-    maxMs: timing.max,
+    maxMs: Math.max(timing.max, ...failedSamples.map((sent) => sent.ms)),
     bytes: percentile(
       recorded.map((sent) => Buffer.byteLength(sent.text ?? '')),
       50,
     ),
-    stoppedEarly,
+    stoppedEarly: counted.some(tripsCeiling),
     totals: smallestTotals(totals),
   };
 }
