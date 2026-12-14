@@ -1,6 +1,5 @@
 import * as argon2 from 'argon2';
 import { TERMS_VERSION } from '../../../src/auth/terms-acceptance';
-import { sha256 } from '../../../src/auth/password-hash';
 import {
   type BenchSql,
   type Column,
@@ -23,6 +22,7 @@ import {
 import {
   BASE_OWNER_EMAIL,
   BENCH_TOKEN,
+  BENCH_TOKEN_DIGEST,
   benchPassword,
   lightOwnerEmail,
   personaEmail,
@@ -268,7 +268,7 @@ async function fillToken(
         BENCH_TOKEN_ID,
         userIdOf(workspace.id),
         'bench',
-        sha256(BENCH_TOKEN),
+        BENCH_TOKEN_DIGEST,
         BENCH_TOKEN.slice(0, 12),
         'read',
         createdAt(sql, 0),
