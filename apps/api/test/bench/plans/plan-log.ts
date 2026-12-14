@@ -1,0 +1,53 @@
+import type { PlanNode } from './plan-shape';
+
+export interface LoggedPlan {
+  durationMs: number;
+  queryText: string;
+  plan: PlanNode;
+}
+
+export interface RouteLog {
+  key: string;
+  plans: LoggedPlan[];
+}
+
+export const ROUTE_MARKER = 'bench-route ';
+
+const LINE_PREFIX = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)? \S+ \[\d+\] /;
+const MARKER = new RegExp(`^LOG:\\s+${ROUTE_MARKER}(.+)$`);
+const PLAN = /^LOG:\s+duration: ([\d.]+) ms\s+plan:\s*([\s\S]*)$/;
+
+function entries(log: string): string[] {
+  const found: string[] = [];
+  for (const line of log.split('\n')) {
+    const prefix = LINE_PREFIX.exec(line);
+    if (prefix) found.push(line.slice(prefix[0].length));
+    else if (found.length > 0) found[found.length - 1] += `\n${line}`;
+  }
+  return found;
+}
+
+function loggedPlan(entry: string): LoggedPlan | null {
+  const match = PLAN.exec(entry);
+  if (!match) return null;
+  const body = JSON.parse(match[2]) as { 'Query Text': string; Plan: PlanNode };
+  return {
+    durationMs: Number(match[1]),
+    queryText: body['Query Text'],
+    plan: body.Plan,
+  };
+}
+
+export function splitByRoute(log: string): RouteLog[] {
+  const routes: RouteLog[] = [];
+  for (const entry of entries(log)) {
+    const marker = MARKER.exec(entry.split('\n')[0]);
+    if (marker) {
+      routes.push({ key: marker[1].trim(), plans: [] });
+      continue;
+    }
+    const plan = loggedPlan(entry);
+    if (plan && routes.length > 0) routes[routes.length - 1].plans.push(plan);
+  }
+  return routes;
+}

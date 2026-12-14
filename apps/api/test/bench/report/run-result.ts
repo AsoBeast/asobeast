@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Client } from 'pg';
 import type { BenchSize, StatsMode } from '../dataset/sizes';
 import type { RouteMeasure } from '../measure/route-pass';
+import type { PlanCapture } from '../plans/plan-shape';
 
 export interface PostgresSettings {
   [name: string]: string;
@@ -16,6 +17,7 @@ export interface RunResult {
   gitSha: string;
   postgres: PostgresSettings;
   routes: RouteMeasure[];
+  plans?: PlanCapture[];
 }
 
 export const POSTGRES_SETTINGS_REPORTED = [

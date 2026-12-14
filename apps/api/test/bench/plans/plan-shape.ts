@@ -1,0 +1,100 @@
+import { createHash } from 'node:crypto';
+
+export interface PlanNode {
+  'Node Type': string;
+  'Relation Name'?: string;
+  'Index Name'?: string;
+  'Sort Method'?: string;
+  'Sort Space Type'?: string;
+  'Temp Written Blocks'?: number;
+  Plans?: PlanNode[];
+}
+
+export interface PlanCapture {
+  key: string;
+  queryKey: string;
+  durationMs: number;
+  shape: string;
+  warnings: string[];
+}
+
+export interface PlanChange {
+  key: string;
+  queryKey: string;
+  before: string;
+  after: string;
+}
+
+export const GROWING_TABLES: readonly string[] = [
+  'KeywordRanking',
+  'SerpEntry',
+  'AppSnapshot',
+  'SnapshotScreenshot',
+  'KeywordMetric',
+  'ChartEntry',
+  'AlertEvent',
+  'AlertDelivery',
+  'Review',
+  'CategoryRank',
+  'AuditScore',
+  'ShelfEntry',
+];
+
+const SPILLED = 'sort spilled to disk';
+
+function nodes(plan: PlanNode): PlanNode[] {
+  return [plan, ...(plan.Plans ?? []).flatMap(nodes)];
+}
+
+export function planShape(plan: PlanNode): string {
+  const target = plan['Index Name'] ?? plan['Relation Name'];
+  const name = target ? `${plan['Node Type']}[${target}]` : plan['Node Type'];
+  const children = plan.Plans ?? [];
+  if (children.length === 0) return name;
+  const inner = children.map(planShape).join(',');
+  return children.length === 1 ? `${name}>${inner}` : `${name}>(${inner})`;
+}
+
+export function queryKey(queryText: string): string {
+  const collapsed = queryText.replace(/\s+/g, ' ').trim();
+  return createHash('sha1').update(collapsed).digest('hex').slice(0, 12);
+}
+
+export function planWarnings(plan: PlanNode): string[] {
+  const all = nodes(plan);
+  const seqScans = all
+    .filter(
+      (node) =>
+        node['Node Type'] === 'Seq Scan' &&
+        GROWING_TABLES.includes(node['Relation Name'] ?? ''),
+    )
+    .map((node) => `seq scan on ${node['Relation Name']}`);
+  const spilled = all.some(
+    (node) =>
+      node['Sort Space Type'] === 'Disk' ||
+      (node['Temp Written Blocks'] ?? 0) > 0,
+  );
+  return [...new Set(seqScans), ...(spilled ? [SPILLED] : [])];
+}
+
+export function diffPlans(
+  before: PlanCapture[],
+  after: PlanCapture[],
+): PlanChange[] {
+  const earlier = new Map(
+    before.map((capture) => [`${capture.key}\n${capture.queryKey}`, capture]),
+  );
+  return after.flatMap((capture) => {
+    const previous = earlier.get(`${capture.key}\n${capture.queryKey}`);
+    return previous && previous.shape !== capture.shape
+      ? [
+          {
+            key: capture.key,
+            queryKey: capture.queryKey,
+            before: previous.shape,
+            after: capture.shape,
+          },
+        ]
+      : [];
+  });
+}

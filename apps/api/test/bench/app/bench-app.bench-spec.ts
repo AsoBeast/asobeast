@@ -1,6 +1,7 @@
 import { getQueueToken } from '@nestjs/bullmq';
 import type { AppListItem, AuthUser } from '@asobeast/shared';
 import type { Queue } from 'bullmq';
+import { Client } from 'pg';
 import { QUEUES } from '../../../src/jobs/jobs.types';
 import { assertBenchDatabase } from '../bench-database';
 import { personaEmail } from '../dataset/personas';
@@ -43,6 +44,24 @@ describe('bench app at S', () => {
         name,
         jobs: Object.values(counts).reduce((a, b) => a + b, 0),
       }).toEqual({ name, jobs: 0 });
+    }
+  });
+
+  it('reaches the database through the url a later boot names', async () => {
+    const probe = new URL(url);
+    probe.searchParams.set('application_name', 'bench-probe');
+    const second = await startBenchApp({ databaseUrl: probe.toString() });
+    const observer = new Client({ connectionString: url });
+    await observer.connect();
+    try {
+      await (await personaAgent(second, 'operator')).get('/apps').expect(200);
+      const { rows } = await observer.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM pg_stat_activity WHERE application_name = 'bench-probe'`,
+      );
+      expect(rows[0].n).toBeGreaterThan(0);
+    } finally {
+      await observer.end();
+      await second.close();
     }
   });
 

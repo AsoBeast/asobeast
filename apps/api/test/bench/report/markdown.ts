@@ -14,6 +14,13 @@ const HEADER = [
   'Slowest statement ms',
 ];
 
+function warningsOf(result: RunResult, key: string): string {
+  const warnings = (result.plans ?? [])
+    .filter((plan) => plan.key === key)
+    .flatMap((plan) => plan.warnings);
+  return [...new Set(warnings)].join('; ');
+}
+
 function row(measure: RouteMeasure): string[] {
   return [
     measure.stoppedEarly ? `${measure.key} (stopped)` : measure.key,
@@ -33,11 +40,17 @@ const line = (cells: string[]) => `| ${cells.join(' | ')} |`;
 
 export function routeTable(result: RunResult): string {
   const sorted = [...result.routes].sort((a, b) => b.p95Ms - a.p95Ms);
+  const withPlans = result.plans !== undefined;
+  const header = withPlans ? [...HEADER, 'Plan warnings'] : HEADER;
+  const cells = (measure: RouteMeasure) =>
+    withPlans
+      ? [...row(measure), warningsOf(result, measure.key)]
+      : row(measure);
   return [
     `${result.size}, ${result.stats} statistics, ${result.gitSha}`,
     '',
-    line(HEADER),
-    line(HEADER.map(() => '---')),
-    ...sorted.map((measure) => line(row(measure))),
+    line(header),
+    line(header.map(() => '---')),
+    ...sorted.map((measure) => line(cells(measure))),
   ].join('\n');
 }

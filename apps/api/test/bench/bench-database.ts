@@ -3,6 +3,7 @@ import { holdDailyRunAndCanary } from '../helpers/hold-daily-run-and-canary';
 
 export const BENCH_DATABASE_URL =
   'postgresql://asobeast:asobeast@localhost:5434/asobeast_bench';
+export const BENCH_POSTGRES_CONTAINER = 'asobeast-bench-postgres-1';
 export const BENCH_REDIS_PORT = '6381';
 export const BENCH_REDIS_DB = '3';
 

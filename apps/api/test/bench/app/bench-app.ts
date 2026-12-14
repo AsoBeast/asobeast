@@ -1,8 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { Client } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { IsolationMonitor } from '../../../src/common/tenancy/isolation-monitor.service';
+import { WorkspaceContext } from '../../../src/common/tenancy/workspace-context';
+import { PrismaService } from '../../../src/prisma/prisma.service';
 import { StoreProviderRegistry } from '../../../src/store-providers/store-provider.registry';
 import { NO_STORE_REGISTRY } from '../../helpers/no-store-registry';
 import { useCookies } from '../../helpers/session';
@@ -47,42 +51,62 @@ async function cleanBenchState(url: string): Promise<void> {
   }
 }
 
+type ConfigReader = { get(key: string, options?: unknown): unknown };
+
+function readingDatabase(
+  config: ConfigReader,
+  databaseUrl: string,
+): ConfigReader {
+  return {
+    get: (key, options) =>
+      key === 'DATABASE_URL' ? databaseUrl : config.get(key, options),
+  };
+}
+
+async function compileApp(options: BenchAppOptions): Promise<TestingModule> {
+  const { AppModule } = await import('../../../src/app.module');
+  const builder = Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(StoreProviderRegistry)
+    .useValue(options.storeRegistry ?? NO_STORE_REGISTRY);
+  const { databaseUrl } = options;
+  if (databaseUrl) {
+    builder.overrideProvider(PrismaService).useFactory({
+      inject: [ConfigService, WorkspaceContext, IsolationMonitor],
+      factory: (
+        config: ConfigReader,
+        workspace: WorkspaceContext,
+        isolation: IsolationMonitor,
+      ) =>
+        new PrismaService(
+          readingDatabase(
+            config,
+            assertBenchDatabase(databaseUrl),
+          ) as ConstructorParameters<typeof PrismaService>[0],
+          workspace,
+          isolation,
+        ),
+    });
+  }
+  return builder.compile();
+}
+
 export async function startBenchApp(
   options: BenchAppOptions = {},
 ): Promise<BenchApp> {
   benchEnvironment();
-  const previousUrl = process.env.DATABASE_URL;
-  if (options.databaseUrl) {
-    process.env.DATABASE_URL = assertBenchDatabase(options.databaseUrl);
-  }
-  const restoreUrl = () => {
-    process.env.DATABASE_URL = previousUrl;
+  await cleanBenchState(assertBenchDatabase(process.env.DATABASE_URL));
+  const moduleRef = await compileApp(options);
+  const app = moduleRef.createNestApplication<INestApplication<App>>();
+  useCookies(app);
+  await obliterateQueues(app);
+  await app.init();
+  await pauseQueues(app);
+  await closeWorkers(app);
+  return {
+    app,
+    http: request(app.getHttpServer()),
+    close: () => app.close(),
   };
-  try {
-    await cleanBenchState(assertBenchDatabase(process.env.DATABASE_URL));
-    const { AppModule } = await import('../../../src/app.module');
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(StoreProviderRegistry)
-      .useValue(options.storeRegistry ?? NO_STORE_REGISTRY)
-      .compile();
-    const app = moduleRef.createNestApplication<INestApplication<App>>();
-    useCookies(app);
-    await obliterateQueues(app);
-    await app.init();
-    await pauseQueues(app);
-    await closeWorkers(app);
-    return {
-      app,
-      http: request(app.getHttpServer()),
-      close: async () => {
-        await app.close();
-        restoreUrl();
-      },
-    };
-  } catch (error) {
-    restoreUrl();
-    throw error;
-  }
 }
 
 export async function personaAgent(

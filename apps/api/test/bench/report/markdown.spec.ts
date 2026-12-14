@@ -59,4 +59,38 @@ describe('routeTable', () => {
     const stopped = { ...measure('GET /apps', 12, 2048), stoppedEarly: true };
     expect(routeTable(resultWith([stopped]))).toContain('GET /apps (stopped)');
   });
+
+  it('prints plan warnings beside their case when plans were captured', () => {
+    const result = {
+      ...resultWith([measure('GET /apps', 12, 2048), measure('GET /a', 5, 1)]),
+      plans: [
+        {
+          key: 'GET /apps',
+          queryKey: 'q1',
+          durationMs: 1,
+          shape: 'Seq Scan[KeywordRanking]',
+          warnings: ['seq scan on KeywordRanking'],
+        },
+        {
+          key: 'GET /apps',
+          queryKey: 'q2',
+          durationMs: 1,
+          shape: 'Seq Scan[KeywordRanking]',
+          warnings: ['seq scan on KeywordRanking', 'sort spilled to disk'],
+        },
+      ],
+    };
+    const rows = routeTable(result).split('\n');
+    expect(rows[2]).toMatch(/\| Plan warnings \|$/);
+    expect(rows.find((r) => r.startsWith('| GET /apps |'))).toMatch(
+      /\| seq scan on KeywordRanking; sort spilled to disk \|$/,
+    );
+    expect(rows.find((r) => r.startsWith('| GET /a |'))).toMatch(/\| {2}\|$/);
+  });
+
+  it('leaves the warnings column out when no plans were captured', () => {
+    expect(
+      routeTable(resultWith([measure('GET /apps', 12, 2048)])),
+    ).not.toContain('Plan warnings');
+  });
 });

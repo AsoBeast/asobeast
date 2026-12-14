@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import type { Client } from 'pg';
-import { assertBenchDatabase } from '../bench-database';
+import {
+  BENCH_POSTGRES_CONTAINER,
+  assertBenchDatabase,
+} from '../bench-database';
 import {
   type BenchLog,
   type BenchMeta,
@@ -42,7 +45,6 @@ export interface SeedOptions {
 
 const MIN_FREE_GB: Record<BenchSize, number> = { S: 1, M: 10, L: 50 };
 const KB_PER_GB = 1024 * 1024;
-const BENCH_POSTGRES_CONTAINER = 'asobeast-bench-postgres-1';
 
 function freeKilobytes(): number | null {
   try {

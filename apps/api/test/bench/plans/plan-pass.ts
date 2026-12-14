@@ -1,0 +1,121 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import type { Client } from 'pg';
+import { startBenchApp } from '../app/bench-app';
+import {
+  BENCH_POSTGRES_CONTAINER,
+  assertBenchDatabase,
+} from '../bench-database';
+import { type RouteAgent, routeAgentFor } from '../measure/route-pass';
+import type { BenchIds } from '../routes/bench-ids';
+import type { CasePersona, RouteCase } from '../routes/route-cases';
+import { ROUTE_MARKER, splitByRoute } from './plan-log';
+import {
+  type PlanCapture,
+  diffPlans,
+  planShape,
+  planWarnings,
+  queryKey,
+} from './plan-shape';
+import { PLAN_SETTINGS, withPlanSettings } from './plan-settings';
+
+const say = (line: string) => process.stdout.write(`${line}\n`);
+
+function dockerAvailable(): boolean {
+  try {
+    execFileSync('docker', ['--version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function postgresLog(since: Date): string {
+  const read = spawnSync(
+    'docker',
+    ['logs', '--since', since.toISOString(), BENCH_POSTGRES_CONTAINER],
+    { encoding: 'utf8', maxBuffer: 1 << 30 },
+  );
+  return `${read.stdout}${read.stderr}`;
+}
+
+function markerSql(key: string): string {
+  const text = `${ROUTE_MARKER}${key}`
+    .replaceAll("'", "''")
+    .replaceAll('%', '%%');
+  return `DO $$ BEGIN RAISE LOG '${text}'; END $$`;
+}
+
+async function isSuperuser(observer: Client): Promise<boolean> {
+  const { rows } = await observer.query<{ rolsuper: boolean }>(
+    'SELECT rolsuper FROM pg_roles WHERE rolname = current_user',
+  );
+  return rows[0]?.rolsuper === true;
+}
+
+async function sendOncePerCase(
+  observer: Client,
+  cases: RouteCase[],
+  ids: BenchIds,
+): Promise<void> {
+  const bench = await startBenchApp({
+    databaseUrl: withPlanSettings(
+      assertBenchDatabase(process.env.DATABASE_URL),
+      PLAN_SETTINGS,
+    ),
+  });
+  try {
+    const agents = new Map<CasePersona, RouteAgent>();
+    for (const routeCase of cases) {
+      let agent = agents.get(routeCase.persona);
+      if (!agent) {
+        agent = await routeAgentFor(bench, routeCase.persona);
+        agents.set(routeCase.persona, agent);
+      }
+      await observer.query(markerSql(routeCase.key));
+      await agent.send(routeCase.path(ids), routeCase.query?.(ids));
+    }
+  } finally {
+    await bench.close();
+  }
+}
+
+export async function capturePlans(
+  observer: Client,
+  cases: RouteCase[],
+  ids: BenchIds,
+  since: Date,
+): Promise<PlanCapture[]> {
+  if (!dockerAvailable()) {
+    say('warning: docker is not on the path; plan capture skipped');
+    return [];
+  }
+  if (!(await isSuperuser(observer))) {
+    say('plan capture needs a superuser login; skipped');
+    return [];
+  }
+  await sendOncePerCase(observer, cases, ids);
+  return splitByRoute(postgresLog(since)).flatMap((route) =>
+    route.plans.map((logged) => ({
+      key: route.key,
+      queryKey: queryKey(logged.queryText),
+      durationMs: logged.durationMs,
+      shape: planShape(logged.plan),
+      warnings: planWarnings(logged.plan),
+    })),
+  );
+}
+
+export function planChangeLines(
+  plans: PlanCapture[],
+  comparePath: string | undefined,
+): string[] {
+  if (!comparePath) return [];
+  const earlier = JSON.parse(readFileSync(comparePath, 'utf8')) as {
+    plans?: PlanCapture[];
+  };
+  return diffPlans(earlier.plans ?? [], plans).map(
+    (change) =>
+      `plan changed for ${change.key} ${change.queryKey}: ${change.before} -> ${change.after}`,
+  );
+}

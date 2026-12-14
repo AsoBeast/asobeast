@@ -8,6 +8,7 @@ import {
   measureRoutes,
   routePassOptions,
 } from '../measure/route-pass';
+import { capturePlans, planChangeLines } from '../plans/plan-pass';
 import { routeTable } from '../report/markdown';
 import {
   type RunResult,
@@ -54,6 +55,22 @@ describe(`route benchmark at ${size}`, () => {
       routes,
     };
     results[stats] = result;
+  }
+
+  async function capturePlansInto(result: RunResult): Promise<void> {
+    await bench?.close();
+    bench = undefined;
+    result.plans = await capturePlans(observer, ROUTE_CASES, ids, new Date());
+    for (const line of planChangeLines(
+      result.plans,
+      process.env.BENCH_COMPARE,
+    )) {
+      process.stdout.write(`${line}\n`);
+    }
+  }
+
+  function report(result: RunResult | undefined): void {
+    if (!result) return;
     const path = writeRunResult(result);
     process.stdout.write(`\n${routeTable(result)}\n\nwrote ${path}\n`);
   }
@@ -76,6 +93,11 @@ describe(`route benchmark at ${size}`, () => {
       );
     }
     await pass('fresh');
+    if (process.env.BENCH_PLANS !== '0') {
+      await capturePlansInto(results.fresh as RunResult);
+    }
+    report(results.stale);
+    report(results.fresh);
   });
 
   afterAll(async () => {
