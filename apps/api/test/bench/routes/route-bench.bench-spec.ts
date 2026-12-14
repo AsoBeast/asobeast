@@ -2,6 +2,7 @@ import { Client } from 'pg';
 import { type BenchApp, startBenchApp } from '../app/bench-app';
 import {
   type BudgetVerdict,
+  answeredOutside2xx,
   calibrate,
   calibrationSummary,
   ceilingBreaches,
@@ -13,11 +14,7 @@ import {
 import { assertBenchDatabase } from '../bench-database';
 import { type BenchMeta, assertCleanBenchState } from '../dataset/bench-meta';
 import { type StatsMode, parseBenchSize } from '../dataset/sizes';
-import {
-  type RouteMeasure,
-  measureRoutes,
-  routePassOptions,
-} from '../measure/route-pass';
+import { measureRoutes, routePassOptions } from '../measure/route-pass';
 import { capturePlans, planChangeLines } from '../plans/plan-pass';
 import { routeTable } from '../report/markdown';
 import {
@@ -36,7 +33,7 @@ const size = parseBenchSize(process.env.BENCH_SIZE);
 
 function unexpectedStatuses(result: RunResult | undefined): string[] {
   return (result?.routes ?? [])
-    .filter((m: RouteMeasure) => m.statuses.some((s) => s < 200 || s >= 300))
+    .filter(answeredOutside2xx)
     .map((m) => `${m.key}: ${m.statuses.join(', ')}`);
 }
 

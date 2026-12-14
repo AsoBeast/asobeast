@@ -32,6 +32,10 @@ export function writeBudgets(book: BudgetBook, path = BUDGETS_FILE): void {
   writeFileSync(path, `${JSON.stringify(book, null, 2)}\n`);
 }
 
+export function answeredOutside2xx(measure: RouteMeasure): boolean {
+  return measure.statuses.some((status) => status < 200 || status >= 300);
+}
+
 function refusedStatuses(measure: RouteMeasure): number[] {
   return [...new Set(measure.statuses.filter((s) => s === 429 || s >= 500))];
 }
@@ -130,7 +134,7 @@ export function calibrate(
   const all = results.flatMap((result) => result.routes);
   const unsettled = new Set(
     all
-      .filter((m) => m.stoppedEarly || refusedStatuses(m).length > 0)
+      .filter((m) => m.stoppedEarly || answeredOutside2xx(m))
       .map((m) => m.key),
   );
   const worst = new Map<string, RouteBudget>();

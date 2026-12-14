@@ -175,6 +175,16 @@ describe('calibrate', () => {
     expect(Object.keys(next.M ?? {})).toEqual(['GET /ok']);
   });
 
+  it('gives no budget to a case that answered outside 2xx', () => {
+    const next = calibrate({}, 'M', [
+      run('fresh', [
+        m('GET /missing', { p50: 10, max: 10 }, 3, [200, 404]),
+        m('GET /ok', { p50: 10, max: 10 }, 3),
+      ]),
+    ]);
+    expect(Object.keys(next.M ?? {})).toEqual(['GET /ok']);
+  });
+
   it('keeps the other sizes and writes keys sorted', () => {
     const next = calibrate(
       { S: { 'GET /s': { p50Ms: 100, statements: 1 } } },
