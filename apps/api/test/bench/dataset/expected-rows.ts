@@ -38,6 +38,8 @@ export const BENCH_TABLES = [
   'AppLocalization',
   'Review',
   'AlertEvent',
+  'Webhook',
+  'AlertDelivery',
   'ActionItem',
   'ChartCapture',
   'ChartEntry',
@@ -77,6 +79,8 @@ export const CHANGE_EVERY_DAYS = 4;
 export const CHART_DAYS = RETENTION_DAYS.charts + PAST_RETENTION_DAYS + 1;
 export const SNAPSHOT_DAYS = RETENTION_DAYS.snapshots + PAST_RETENTION_DAYS + 1;
 export const SHELF_DAYS = RETENTION_DAYS.shelves + PAST_RETENTION_DAYS + 1;
+export const DELIVERY_DAYS =
+  RETENTION_DAYS.deliveries + PAST_RETENTION_DAYS + 1;
 export const SERP_DAYS = RETENTION_DAYS.serp + PAST_RETENTION_DAYS;
 export const SERP_DEEP_DAYS = RETENTION_DAYS.serpDeep + PAST_RETENTION_DAYS;
 
@@ -106,6 +110,10 @@ export function shelfDays(app: AppShape): number {
 
 export function alertDays(workspace: WorkspaceShape): number {
   return Math.min(ALERT_DAYS, longestHistory(workspace.apps));
+}
+
+export function deliveryDays(workspace: WorkspaceShape): number {
+  return Math.min(DELIVERY_DAYS, alertDays(workspace));
 }
 
 export function dailyRunDays(shape: DatasetShape): number {
@@ -153,6 +161,8 @@ export function workspaceRows(
   rows.User = 1;
   rows.ApiToken = workspace.persona === 'operator' ? 1 : 0;
   rows.AlertEvent = ALERTS_PER_DAY * alertDays(workspace);
+  rows.Webhook = 1;
+  rows.AlertDelivery = ALERTS_PER_DAY * deliveryDays(workspace);
   rows.KeywordInspection = INSPECTIONS_PER_WORKSPACE;
   for (const app of workspace.apps) {
     const apps = 1 + app.competitors;
