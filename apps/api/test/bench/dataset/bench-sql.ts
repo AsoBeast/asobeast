@@ -60,8 +60,8 @@ export async function openBenchSql(
   };
 }
 
-export function hashSql(sql: BenchSql, text: string): string {
-  return `abs(hashtextextended(${text}, ${sql.seed}))`;
+export function hasher(sql: BenchSql): (text: string) => string {
+  return (text) => `abs(hashtextextended(${text}, ${sql.seed}))`;
 }
 
 export function daySql(sql: BenchSql, offset: string): string {

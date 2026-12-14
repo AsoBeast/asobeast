@@ -5,7 +5,13 @@ import {
   ACTION_RULES,
 } from '@asobeast/shared';
 import { APP_MARKETS_FROM, appMarketParams, appMarkets } from './app-markets';
-import { type BenchSql, appId, keywordId, keywordText } from './bench-sql';
+import {
+  type BenchSql,
+  appId,
+  keywordId,
+  keywordText,
+  hasher,
+} from './bench-sql';
 import {
   ACTIONS_PER_APP,
   ALERTS_PER_DAY,
@@ -24,7 +30,7 @@ const ALERT_EVENTS = [
 const KEYWORD_RULE_PREFIXES = ['keyword.', 'rank.', 'serp.'];
 
 function reviewSql(sql: BenchSql): string {
-  const h = (text: string) => `abs(hashtextextended(${text}, ${sql.seed}))`;
+  const h = hasher(sql);
   const score = `(ARRAY[1, 2, 3, 4, 4, 5, 5, 5, 5, 5])[1 + ${h(`a.id || ':score:' || n`)} % 10]`;
   const reviewed = `('${sql.anchor}'::date - (n * a.history / $8))::timestamp + (n % 24) * interval '1 hour'`;
   return `INSERT INTO "Review" ("id", "appId", "reviewId", "userName", "score", "title", "text", "version", "reviewedAt", "repliedAt", "replyText", "createdAt")
@@ -92,7 +98,7 @@ function alertSubject(
 }
 
 function actionSql(sql: BenchSql): string {
-  const h = (text: string) => `abs(hashtextextended(${text}, ${sql.seed}))`;
+  const h = hasher(sql);
   const seen = `('${sql.anchor}'::date - (i * 3) % 90)::timestamp + interval '7 hours'`;
   const rule = `($2::text[])[1 + i % array_length($2::text[], 1)]`;
   const status = `CASE WHEN i < 30 THEN 'OPEN' WHEN i < 35 THEN 'SNOOZED' WHEN i < 50 THEN 'DONE' ELSE 'DISMISSED' END`;

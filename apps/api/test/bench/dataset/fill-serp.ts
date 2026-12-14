@@ -1,5 +1,5 @@
 import { Store } from '@prisma/client';
-import { type BenchSql, keywordId, storeAppIdOf } from './bench-sql';
+import { type BenchSql, keywordId, storeAppIdOf, hasher } from './bench-sql';
 import { groupLabel, keywordChunks } from './expected-rows';
 import { keywordGroups } from './keyword-universe';
 import { RETENTION_DAYS, type DatasetShape } from './sizes';
@@ -13,7 +13,7 @@ export function poolIdSql(store: Store, index: string): string {
 }
 
 function serpSql(sql: BenchSql, store: Store): string {
-  const h = (text: string) => `abs(hashtextextended(${text}, ${sql.seed}))`;
+  const h = hasher(sql);
   const poolIndex = `(${h(`s.id || ':' || (d / 7)`)} + s.p * 101) % ${SERP_POOL_SIZE}`;
   return `WITH k AS (
       SELECT * FROM unnest($1::text[], $2::int[], $3::int[], $4::text[]) AS k(id, top, deep, trackers)

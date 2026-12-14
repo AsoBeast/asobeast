@@ -1,6 +1,6 @@
 import { Store } from '@prisma/client';
 import { APP_MARKETS_FROM, appMarketParams, appMarkets } from './app-markets';
-import { type BenchSql, appId, keywordText } from './bench-sql';
+import { type BenchSql, appId, keywordText, hasher } from './bench-sql';
 import { CHANGE_EVERY_DAYS, SNAPSHOT_DAYS, SCREENSHOTS } from './expected-rows';
 import { trackedPhrases, trackingWindows } from './keyword-universe';
 import { snapshotRaw } from './snapshot-raw';
@@ -24,7 +24,7 @@ const SHIPPED_LOCALIZATIONS: Record<string, string> = {
 };
 
 function snapshotSql(sql: BenchSql): string {
-  const h = (text: string) => `abs(hashtextextended(${text}, ${sql.seed}))`;
+  const h = hasher(sql);
   const day = `('${sql.anchor}'::date - d)`;
   const version = `'1.' || ((a.history - d) / 30)`;
   const count = `(1000 + ${h('a.id')} % 50000 + (a.history - d) * 7)`;

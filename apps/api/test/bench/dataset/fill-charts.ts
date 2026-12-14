@@ -1,6 +1,6 @@
 import { Store } from '@prisma/client';
 import { chartGenresOf, defaultChartDevice } from '@asobeast/shared';
-import type { BenchSql } from './bench-sql';
+import { type BenchSql, hasher } from './bench-sql';
 import { CHART_DAYS, CHART_ENTRIES, chartCount } from './expected-rows';
 import { CATEGORY_RANK_COLLECTIONS } from './fill-ranks';
 import { SERP_POOL_SIZE, poolIdSql } from './fill-serp';
@@ -61,7 +61,7 @@ export async function fillCharts(
       keys.map((k) => k.device),
     ],
   );
-  const h = (text: string) => `abs(hashtextextended(${text}, ${sql.seed}))`;
+  const h = hasher(sql);
   for (const key of keys) {
     await sql.insert(
       'ChartEntry',

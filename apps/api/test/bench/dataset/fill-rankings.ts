@@ -1,4 +1,4 @@
-import { type BenchSql, appId, keywordId } from './bench-sql';
+import { type BenchSql, appId, keywordId, hasher } from './bench-sql';
 import { trackedPhrases, trackingWindows } from './keyword-universe';
 import type { DatasetShape } from './sizes';
 
@@ -11,7 +11,7 @@ export function rankBaseSql(
 }
 
 function rankingSql(sql: BenchSql): string {
-  const h = (text: string) => `abs(hashtextextended(${text}, ${sql.seed}))`;
+  const h = hasher(sql);
   const daily = h(`k.id || ':' || $1 || ':' || d`);
   return `INSERT INTO "KeywordRanking" ("appId", "workspaceId", "keywordId", "date", "position", "depth", "resultCount", "createdAt")
     SELECT $1, $2, k.id, '${sql.anchor}'::date - d,

@@ -2,7 +2,7 @@ import { Store } from '@prisma/client';
 import { chartGenresOf } from '@asobeast/shared';
 import { AUDIT_RUBRIC_VERSION } from '../../../src/audit/rubric';
 import { APP_MARKETS_FROM, appMarketParams, appMarkets } from './app-markets';
-import { type BenchSql, storeAppIdOf } from './bench-sql';
+import { type BenchSql, storeAppIdOf, hasher } from './bench-sql';
 import { SHELF_DAYS, SHELF_SIZE } from './expected-rows';
 import type { WorkspaceShape } from './sizes';
 
@@ -13,7 +13,7 @@ export function benchGenre(store: Store): string {
 }
 
 function categoryRankSql(sql: BenchSql): string {
-  const h = (text: string) => `abs(hashtextextended(${text}, ${sql.seed}))`;
+  const h = hasher(sql);
   return `INSERT INTO "CategoryRank" ("appId", "date", "collection", "genre", "position", "depth", "createdAt")
     SELECT a.id, '${sql.anchor}'::date - d, c,
       CASE WHEN a.store = 'APP_STORE' THEN $8 ELSE $9 END,
@@ -27,7 +27,7 @@ function categoryRankSql(sql: BenchSql): string {
 }
 
 function auditSql(sql: BenchSql): string {
-  const h = (text: string) => `abs(hashtextextended(${text}, ${sql.seed}))`;
+  const h = hasher(sql);
   return `INSERT INTO "AuditScore" ("appId", "date", "overall", "coveredWeight", "totalWeight", "factors", "rubricVersion", "confidence", "createdAt")
     SELECT a.id, '${sql.anchor}'::date - d, 40 + ${h(`a.id || ':audit:' || (d / 7)`)} % 55, 80, 100,
       jsonb_build_array(
@@ -45,7 +45,7 @@ const SHELF_PAGES = `${APP_MARKETS_FROM}
 const APP_STORE_PAGES = `WHERE a.store = 'APP_STORE'`;
 
 function shelfEntrySql(sql: BenchSql): string {
-  const h = (text: string) => `abs(hashtextextended(${text}, ${sql.seed}))`;
+  const h = hasher(sql);
   const host = `($8::text[])[array_position($1::text[], a.id)]`;
   const primary = `($8::text[])[array_position($1::text[], a.primary_id)]`;
   return `INSERT INTO "ShelfEntry" ("store", "hostStoreAppId", "country", "date", "position", "listedStoreAppId")

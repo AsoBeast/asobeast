@@ -1,6 +1,6 @@
 import { Store } from '@prisma/client';
 import { scoringProfile } from '../../../src/scoring/provenance';
-import { type BenchSql, keywordId, keywordText } from './bench-sql';
+import { type BenchSql, keywordId, keywordText, hasher } from './bench-sql';
 import {
   groupLabel,
   isPopularityKeyword,
@@ -12,7 +12,7 @@ import type { DatasetShape } from './sizes';
 export const POPULARITY_GENRE = '6000';
 
 function statsSql(sql: BenchSql, store: Store): string {
-  const h = (text: string) => `abs(hashtextextended(${text}, ${sql.seed}))`;
+  const h = hasher(sql);
   const top10 = `(SELECT jsonb_agg(jsonb_build_object(
       'storeAppId', 'bench-store-app-' || (${h(`k.id || ':' || p`)} % 5000),
       'title', 'Bench app ' || (${h(`k.id || ':' || p`)} % 5000),
@@ -51,7 +51,7 @@ function statsSql(sql: BenchSql, store: Store): string {
 }
 
 function metricSql(sql: BenchSql, store: Store): string {
-  const h = (text: string) => `abs(hashtextextended(${text}, ${sql.seed}))`;
+  const h = hasher(sql);
   const { source, formulaVersion } = scoringProfile(store, false);
   return `INSERT INTO "KeywordMetric" ("keywordId", "date", "traffic", "difficulty", "stats", "scoringSource", "formulaVersion", "confidence", "capturedAt", "createdAt")
     SELECT k.id, '${sql.anchor}'::date - d,
@@ -66,9 +66,10 @@ function metricSql(sql: BenchSql, store: Store): string {
 }
 
 function popularitySql(sql: BenchSql): string {
+  const h = hasher(sql);
   return `INSERT INTO "SearchTermPopularity" ("country", "term", "week", "genre", "popularity", "createdAt")
     SELECT 'us', k.text, '${sql.anchor}'::date - d, '${POPULARITY_GENRE}',
-      5 + abs(hashtextextended(k.id || ':pop:' || d, ${sql.seed})) % 96,
+      5 + ${h(`k.id || ':pop:' || d`)} % 96,
       ('${sql.anchor}'::date - d)::timestamp
     FROM unnest($1::text[], $2::text[], $3::int[]) AS k(id, text, history),
       generate_series(0, k.history, 7) d`;

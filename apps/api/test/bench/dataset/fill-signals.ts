@@ -1,7 +1,7 @@
 import { DISCOVERY_SOURCES } from '@asobeast/shared';
 import { Store } from '@prisma/client';
 import { searchSource } from '../../../src/store-providers/search-source';
-import { type BenchSql, appId, keywordId } from './bench-sql';
+import { type BenchSql, appId, keywordId, hasher } from './bench-sql';
 import {
   ANNOTATIONS_PER_APP,
   INSPECTIONS_PER_WORKSPACE,
@@ -20,7 +20,7 @@ import type { DatasetShape, WorkspaceShape } from './sizes';
 const EPOCH_AGE_DAYS = 366;
 
 function discoverySql(sql: BenchSql): string {
-  const h = (text: string) => `abs(hashtextextended(${text}, ${sql.seed}))`;
+  const h = hasher(sql);
   const day = `('${sql.anchor}'::date - n % 30)`;
   return `INSERT INTO "KeywordDiscovery" ("appId", "workspaceId", "keywordId", "source", "relevance", "position", "depth", "resultCount", "checkedOn", "ownSearch", "seenAt", "dismissedAt", "createdAt")
     SELECT $1, $2, $3 || n, ($4::text[])[1 + n % array_length($4::text[], 1)],
@@ -41,7 +41,7 @@ function annotationSql(sql: BenchSql): string {
 }
 
 function inspectionSql(sql: BenchSql): string {
-  const h = (text: string) => `abs(hashtextextended(${text}, ${sql.seed}))`;
+  const h = hasher(sql);
   const requested = `('${sql.anchor}'::date - n * 3)::timestamp + interval '10 hours'`;
   const status = `CASE WHEN n = 8 THEN 'PENDING' WHEN n = 9 THEN 'FAILED' ELSE 'DONE' END`;
   const results = `(SELECT jsonb_agg(jsonb_build_object(
