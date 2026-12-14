@@ -59,6 +59,19 @@ describe('requestCounter', () => {
     });
   });
 
+  it('keeps a response that ends after a reset in the sample that admitted it', () => {
+    const counter = requestCounter();
+    const response = new FakeResponse();
+    counter.middleware(
+      { method: 'GET', url: '/slow' } as never,
+      response as never,
+      () => undefined,
+    );
+    send(counter, 'POST', '/__bench/counter/reset');
+    response.end('late');
+    expect(counter.read()).toEqual({ requests: 0, bytes: 0, paths: {} });
+  });
+
   it('zeroes on POST /__bench/counter/reset', () => {
     const counter = requestCounter();
     send(counter, 'GET', '/apps', ['ab']);

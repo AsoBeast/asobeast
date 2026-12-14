@@ -27,16 +27,17 @@ export function requestCounter() {
   let counter = emptyCounter();
 
   function measure(path: string, response: ServerResponse): void {
-    counter.requests += 1;
-    counter.paths[path] = (counter.paths[path] ?? 0) + 1;
+    const sample = counter;
+    sample.requests += 1;
+    sample.paths[path] = (sample.paths[path] ?? 0) + 1;
     const write = response.write.bind(response);
     const end = response.end.bind(response);
     response.write = ((chunk: Chunk, ...rest: unknown[]) => {
-      counter.bytes += byteLength(chunk);
+      sample.bytes += byteLength(chunk);
       return write(chunk, ...(rest as []));
     }) as typeof response.write;
     response.end = ((chunk?: Chunk, ...rest: unknown[]) => {
-      if (typeof chunk !== 'function') counter.bytes += byteLength(chunk);
+      if (typeof chunk !== 'function') sample.bytes += byteLength(chunk);
       return end(chunk as never, ...(rest as []));
     }) as typeof response.end;
   }
