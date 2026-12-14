@@ -4,6 +4,7 @@ import {
   type BudgetVerdict,
   answeredOutside2xx,
   calibrate,
+  calibrationRefusals,
   calibrationSummary,
   ceilingBreaches,
   checkBudgets,
@@ -86,6 +87,13 @@ describe(`route benchmark at ${size}`, () => {
   function judge(runs: RunResult[]): BudgetVerdict | undefined {
     const book = readBudgets();
     if (process.env.BENCH_CALIBRATE === '1') {
+      const refusals = calibrationRefusals(runs, ROUTE_CASES.length);
+      if (refusals.length > 0) {
+        process.stdout.write(
+          `left the ${size} budgets as they were${refusals.map((line) => `\n${line}`).join('')}\n`,
+        );
+        return undefined;
+      }
       const next = calibrate(book, size, runs);
       writeBudgets(next);
       const changes = calibrationSummary(book, next, size);
@@ -128,12 +136,14 @@ describe(`route benchmark at ${size}`, () => {
       );
     }
     await pass('fresh');
-    if (process.env.BENCH_PLANS !== '0') {
-      await capturePlansInto(results.fresh as RunResult);
-    }
     report(results.stale);
     report(results.fresh);
     verdict = judge(measured());
+    if (process.env.BENCH_PLANS !== '0') {
+      const fresh = results.fresh as RunResult;
+      await capturePlansInto(fresh);
+      process.stdout.write(`wrote plans to ${writeRunResult(fresh)}\n`);
+    }
   });
 
   afterAll(async () => {

@@ -53,6 +53,27 @@ export function ceilingBreaches(results: RunResult[]): string[] {
   );
 }
 
+export function calibrationRefusals(
+  results: RunResult[],
+  caseCount: number,
+): string[] {
+  const missing = results
+    .filter((result) => result.routes.length !== caseCount)
+    .map(
+      (result) =>
+        `${result.stats} measured ${result.routes.length} of ${caseCount} cases`,
+    );
+  const failed = results.flatMap((result) =>
+    result.routes
+      .filter(answeredOutside2xx)
+      .map(
+        (measure) =>
+          `${measure.key} answered ${measure.statuses.join(', ')} (${result.stats})`,
+      ),
+  );
+  return [...missing, ...failed, ...ceilingBreaches(results)];
+}
+
 function measureBreaches(
   measure: RouteMeasure,
   budget: RouteBudget | undefined,
