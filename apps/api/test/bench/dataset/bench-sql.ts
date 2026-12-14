@@ -6,6 +6,19 @@ import type { BenchTable } from './expected-rows';
 import type { Phrase } from './keyword-universe';
 
 export const BENCH_SEED_DEFAULT = 1140;
+const SEED_LIMIT = 2 ** 31;
+const SEED_REFUSAL = 'BENCH_SEED must be a 32 bit integer';
+
+function isBenchSeed(seed: number): boolean {
+  return Number.isInteger(seed) && seed >= -SEED_LIMIT && seed < SEED_LIMIT;
+}
+
+export function parseBenchSeed(raw: string | undefined): number {
+  if (raw === undefined || raw === '') return BENCH_SEED_DEFAULT;
+  const seed = Number(raw);
+  if (!isBenchSeed(seed)) throw new Error(SEED_REFUSAL);
+  return seed;
+}
 
 const ANCHOR_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -35,7 +48,7 @@ export async function openBenchSql(
   { log = (line) => process.stdout.write(`${line}\n`) }: BenchSqlOptions = {},
 ): Promise<BenchSql> {
   if (!ANCHOR_PATTERN.test(anchor)) throw new Error(`bad anchor ${anchor}`);
-  if (!Number.isSafeInteger(seed)) throw new Error(`bad seed ${seed}`);
+  if (!isBenchSeed(seed)) throw new Error(SEED_REFUSAL);
   const client = new Client({ connectionString: url });
   await client.connect();
   try {
