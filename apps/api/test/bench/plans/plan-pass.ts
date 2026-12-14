@@ -2,14 +2,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { Client } from 'pg';
 import { startBenchApp } from '../app/bench-app';
-import {
-  BENCH_POSTGRES_CONTAINER,
-  assertBenchDatabase,
-} from '../bench-database';
+import { assertBenchDatabase, benchPostgres } from '../bench-database';
 import { agentPool } from '../measure/route-pass';
 import type { BenchIds } from '../routes/bench-ids';
 import type { RouteCase } from '../routes/route-cases';
-import { ROUTE_MARKER, splitByRoute } from './plan-log';
+import { ROUTE_MARKER, markedRoutes } from './plan-log';
 import {
   type PlanCapture,
   diffPlans,
@@ -33,12 +30,18 @@ function dockerAvailable(): boolean {
 function postgresLog(since: Date): string {
   const read = spawnSync(
     'docker',
-    ['logs', '--since', since.toISOString(), BENCH_POSTGRES_CONTAINER],
+    benchPostgres(
+      'logs',
+      '--no-log-prefix',
+      '--since',
+      since.toISOString(),
+      'postgres',
+    ),
     { encoding: 'utf8', maxBuffer: 1 << 30 },
   );
   if (read.error || read.status !== 0) {
     throw new Error(
-      `could not read the ${BENCH_POSTGRES_CONTAINER} log for plans: ${read.error?.message ?? read.stderr.trim()}`,
+      `could not read the bench postgres log for plans: ${read.error?.message ?? read.stderr.trim()}`,
     );
   }
   return `${read.stdout}${read.stderr}`;
@@ -101,7 +104,7 @@ export async function capturePlans(
     return [];
   }
   await sendOncePerCase(observer, cases, ids);
-  return splitByRoute(postgresLog(since)).flatMap((route) =>
+  return markedRoutes(postgresLog(since)).flatMap((route) =>
     route.plans.map((logged) => ({
       key: route.key,
       queryKey: queryKey(logged.queryText),

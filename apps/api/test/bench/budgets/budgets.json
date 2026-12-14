@@ -34,39 +34,39 @@
     },
     "GET /admin/capacity": {
       "p50Ms": 150,
-      "statements": 34
+      "statements": 37
     },
     "GET /admin/proxy-pool": {
       "p50Ms": 100,
-      "statements": 7
+      "statements": 10
     },
     "GET /admin/support/apps": {
       "p50Ms": 100,
-      "statements": 9
+      "statements": 12
     },
     "GET /admin/support/conversion": {
       "p50Ms": 100,
-      "statements": 7
+      "statements": 10
     },
     "GET /admin/support/departures": {
       "p50Ms": 100,
-      "statements": 5
+      "statements": 8
     },
     "GET /admin/support/overview": {
       "p50Ms": 100,
-      "statements": 12
+      "statements": 15
     },
     "GET /admin/support/users": {
       "p50Ms": 100,
-      "statements": 8
+      "statements": 11
     },
     "GET /admin/support/workspaces": {
       "p50Ms": 100,
-      "statements": 9
+      "statements": 12
     },
     "GET /admin/support/workspaces/{workspaceId}": {
       "p50Ms": 100,
-      "statements": 11
+      "statements": 14
     },
     "GET /ai/status": {
       "p50Ms": 100,
@@ -452,39 +452,39 @@
     },
     "GET /admin/capacity": {
       "p50Ms": 750,
-      "statements": 114
+      "statements": 117
     },
     "GET /admin/proxy-pool": {
       "p50Ms": 100,
-      "statements": 7
+      "statements": 10
     },
     "GET /admin/support/apps": {
       "p50Ms": 100,
-      "statements": 9
+      "statements": 12
     },
     "GET /admin/support/conversion": {
       "p50Ms": 2150,
-      "statements": 7
+      "statements": 10
     },
     "GET /admin/support/departures": {
       "p50Ms": 100,
-      "statements": 5
+      "statements": 8
     },
     "GET /admin/support/overview": {
       "p50Ms": 100,
-      "statements": 12
+      "statements": 15
     },
     "GET /admin/support/users": {
       "p50Ms": 100,
-      "statements": 8
+      "statements": 11
     },
     "GET /admin/support/workspaces": {
       "p50Ms": 100,
-      "statements": 9
+      "statements": 12
     },
     "GET /admin/support/workspaces/{workspaceId}": {
       "p50Ms": 100,
-      "statements": 11
+      "statements": 14
     },
     "GET /ai/status": {
       "p50Ms": 100,

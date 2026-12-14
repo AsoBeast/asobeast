@@ -40,7 +40,8 @@ export const GROWING_TABLES: readonly string[] = [
   'ShelfEntry',
 ];
 
-const SPILLED = 'sort spilled to disk';
+const SORT_SPILLED = 'sort spilled to disk';
+const TEMP_WRITTEN = 'temporary blocks written to disk';
 
 function nodes(plan: PlanNode): PlanNode[] {
   return [plan, ...(plan.Plans ?? []).flatMap(nodes)];
@@ -69,12 +70,14 @@ export function planWarnings(plan: PlanNode): string[] {
         GROWING_TABLES.includes(node['Relation Name'] ?? ''),
     )
     .map((node) => `seq scan on ${node['Relation Name']}`);
-  const spilled = all.some(
-    (node) =>
-      node['Sort Space Type'] === 'Disk' ||
-      (node['Temp Written Blocks'] ?? 0) > 0,
+  const sortSpilled = all.some((node) => node['Sort Space Type'] === 'Disk');
+  const tempWritten = all.some(
+    (node) => (node['Temp Written Blocks'] ?? 0) > 0,
   );
-  return [...new Set(seqScans), ...(spilled ? [SPILLED] : [])];
+  return [
+    ...new Set(seqScans),
+    ...(sortSpilled ? [SORT_SPILLED] : tempWritten ? [TEMP_WRITTEN] : []),
+  ];
 }
 
 export const PLAN_DIFF_MIN_MS = 100;

@@ -5,6 +5,7 @@ import { Client } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { serializeBigIntAsNumber } from '../../../src/bigint-json';
+import { configureAdminSurfaces } from '../../../src/admin-surfaces';
 import { IsolationMonitor } from '../../../src/common/tenancy/isolation-monitor.service';
 import { WorkspaceContext } from '../../../src/common/tenancy/workspace-context';
 import { PrismaService } from '../../../src/prisma/prisma.service';
@@ -97,6 +98,7 @@ export async function startBenchApp(
   try {
     useCookies(app);
     options.beforeInit?.(app);
+    configureAdminSurfaces(app);
     await obliterateQueues(app);
     await app.init();
     await pauseQueues(app);
