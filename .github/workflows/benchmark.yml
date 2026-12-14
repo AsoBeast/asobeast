@@ -57,16 +57,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.run_id }}
         run: |
-          previous=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow benchmark.yml --branch main --status success --limit 2 --json databaseId --jq "map(select(.databaseId != ${RUN_ID})) | .[0].databaseId // empty")
-          if [ -z "$previous" ]; then
-            echo "no earlier successful run to compare plans with"
-            exit 0
-          fi
-          gh run download "$previous" --repo "$GITHUB_REPOSITORY" --name "benchmark-${BENCH_SIZE}" --dir bench-previous
-          compare=$(find bench-previous -name '*-fresh-*.json' | sort | tail -n 1)
-          if [ -n "$compare" ]; then
-            echo "BENCH_COMPARE=${GITHUB_WORKSPACE}/${compare}" >> "$GITHUB_ENV"
-          fi
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow benchmark.yml --branch main --status success --limit 10 --json databaseId --jq ".[].databaseId | select(. != ${RUN_ID})")
+          for run in $runs; do
+            if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "benchmark-${BENCH_SIZE}" --dir bench-previous; then
+              compare=$(find bench-previous -name '*-fresh-*.json' | sort | tail -n 1)
+              if [ -n "$compare" ]; then
+                echo "comparing plans with run ${run}"
+                echo "BENCH_COMPARE=${GITHUB_WORKSPACE}/${compare}" >> "$GITHUB_ENV"
+                exit 0
+              fi
+              rm -rf bench-previous
+            fi
+          done
+          echo "no earlier successful run at ${BENCH_SIZE} to compare plans with"
       - name: Routes
         run: pnpm bench
       - name: Jobs
