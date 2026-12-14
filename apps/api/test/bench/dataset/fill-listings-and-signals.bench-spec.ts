@@ -1,5 +1,10 @@
 import { Store } from '@prisma/client';
 import { parseActionEvidence } from '../../../src/actions/actions.mapper';
+import {
+  AUDIT_MAX_FACTOR_SCORE,
+  AUDIT_MIN_WEIGHT,
+  AUDIT_WEAK_SCORE,
+} from '../../../src/actions/rules/audit-fix-factor';
 import { searchSource } from '../../../src/store-providers/search-source';
 import type { BenchSql } from './bench-sql';
 import {
@@ -170,6 +175,32 @@ describe('listings, signals and charts at S', () => {
       .filter((row) => parseActionEvidence(row.rule, row.evidence) === null)
       .map((row) => row.rule);
     expect(unreadable).toEqual([]);
+  });
+
+  it('seeds audit factors the Action Center reads, one of them weak', async () => {
+    const rows = await allRows<{
+      unreadable: number;
+      weak: number;
+      audits: number;
+    }>(
+      sql,
+      `SELECT
+         count(*) FILTER (WHERE EXISTS (
+           SELECT 1 FROM jsonb_array_elements(factors) f
+           WHERE jsonb_typeof(f->'weight') <> 'number'
+              OR (f->>'score')::numeric NOT BETWEEN 0 AND $1))::int AS unreadable,
+         count(*) FILTER (WHERE EXISTS (
+           SELECT 1 FROM jsonb_array_elements(factors) f
+           WHERE f->>'id' = 'description'
+             AND (f->>'weight')::numeric >= $2
+             AND (f->>'score')::numeric < $3))::int AS weak,
+         count(*)::int AS audits
+       FROM "AuditScore"`,
+      [AUDIT_MAX_FACTOR_SCORE, AUDIT_MIN_WEIGHT, AUDIT_WEAK_SCORE],
+    );
+    expect(rows[0].unreadable).toBe(0);
+    expect(rows[0].weak).toBe(rows[0].audits);
+    expect(rows[0].audits).toBeGreaterThan(0);
   });
 
   it('writes no global rows for the base shape', async () => {
