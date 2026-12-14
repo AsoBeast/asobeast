@@ -163,6 +163,20 @@ describe('measureRoute', () => {
     expect(measure.totals.statements).toBe(10);
   });
 
+  it('fails the case and drops the count of a statement sample that answered outside 2xx', async () => {
+    const measure = await measureRoute(
+      {
+        agent: fakeAgent([200, 200, 200, 200, 200, 200, 429]),
+        observer: countingObserver([10, 1]),
+        ids: IDS,
+      },
+      CASE,
+      OPTIONS,
+    );
+    expect(measure.statuses).toContain(429);
+    expect(measure.totals.statements).toBe(10);
+  });
+
   it('counts a statement sample at the ceiling in the slowest time only', async () => {
     const measure = await measureRoute(
       {
