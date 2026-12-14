@@ -57,6 +57,21 @@ function steppingClock(stepsMs: number[]): () => bigint {
 }
 
 describe('measureRoute', () => {
+  it('leaves warmup requests out of the timings', async () => {
+    const measure = await measureRoute(
+      {
+        agent: fakeAgent([200]),
+        observer: NO_STATEMENTS,
+        ids: IDS,
+        clock: steppingClock([900, 900, 10, 10, 10]),
+      },
+      CASE,
+      { runs: 3, warmups: 2, samples: 1 },
+    );
+    expect(measure.statuses).toEqual([200, 200, 200]);
+    expect(measure.maxMs).toBe(10);
+  });
+
   it('sends every run and counts statements on fresh samples', async () => {
     const agent = fakeAgent([200]);
     const measure = await measureRoute(
