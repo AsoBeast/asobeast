@@ -38,7 +38,7 @@ export function benchPassword(): string {
 }
 
 export function benchSize(): BenchSize {
-  const size = process.env.BENCH_SIZE ?? "M";
+  const size = process.env.BENCH_SIZE ?? "S";
   if (!BENCH_SIZES.includes(size as BenchSize)) {
     throw new Error(`BENCH_SIZE must be S, M or L, not ${size}`);
   }

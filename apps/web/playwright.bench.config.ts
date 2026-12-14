@@ -4,16 +4,24 @@ import { BENCH_API_URL, BENCH_WEB_PORT } from "./e2e-bench/personas.mts";
 const BENCH_REFUSAL =
   "The benchmark writes large datasets, so DATABASE_URL must name a database ending in _bench.";
 
+const BENCH_DATABASE_URL_DEFAULT =
+  "postgresql://asobeast:asobeast@localhost:5434/asobeast_bench";
+
+function benchDatabaseName(url: string): string {
+  const [name, ...rest] = URL.parse(url)?.pathname.slice(1).split("/") ?? [];
+  return rest.length === 0 ? (name ?? "") : "";
+}
+
 function benchDatabaseUrl(): string {
-  const url = process.env.DATABASE_URL;
-  const name = url?.split("?")[0].split("/").pop() ?? "";
-  if (!url || url.includes("#") || !name.endsWith("_bench")) {
+  const url = process.env.DATABASE_URL ?? BENCH_DATABASE_URL_DEFAULT;
+  if (url.includes("#") || !benchDatabaseName(url).endsWith("_bench")) {
     throw new Error(BENCH_REFUSAL);
   }
   return url;
 }
 
 const databaseUrl = benchDatabaseUrl();
+process.env.DATABASE_URL = databaseUrl;
 const webOrigin = `http://127.0.0.1:${BENCH_WEB_PORT}`;
 
 export default defineConfig({

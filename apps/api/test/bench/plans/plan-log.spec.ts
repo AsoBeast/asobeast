@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { splitByRoute } from './plan-log';
+import { markedRoutes, splitByRoute } from './plan-log';
 
 const LOG = readFileSync(join(__dirname, 'fixtures/postgres-log.txt'), 'utf8');
 
@@ -37,5 +37,13 @@ describe('splitByRoute', () => {
 
   it('reads nothing from an empty log', () => {
     expect(splitByRoute('')).toEqual([]);
+  });
+});
+
+describe('markedRoutes', () => {
+  it('refuses a log that holds none of the route markers it was sent', () => {
+    expect(() =>
+      markedRoutes('2026-12-14 10:00:00.000 UTC [1] LOG:  ready\n'),
+    ).toThrow('no route marker reached the bench postgres log');
   });
 });

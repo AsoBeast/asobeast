@@ -1,9 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import type { Client } from 'pg';
-import {
-  BENCH_POSTGRES_CONTAINER,
-  assertBenchDatabase,
-} from '../bench-database';
+import { assertBenchDatabase, benchPostgres } from '../bench-database';
 import {
   type BenchLog,
   type BenchMeta,
@@ -50,7 +47,14 @@ function freeKilobytes(): number | null {
   try {
     const output = execFileSync(
       'docker',
-      ['exec', BENCH_POSTGRES_CONTAINER, 'df', '-Pk', '/var/lib/postgresql'],
+      benchPostgres(
+        'exec',
+        '-T',
+        'postgres',
+        'df',
+        '-Pk',
+        '/var/lib/postgresql',
+      ),
       {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
