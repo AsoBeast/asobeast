@@ -17,6 +17,14 @@ describe("composeBenchDatabase", () => {
     ).toBe("custom_bench");
   });
 
+  it("decodes the name as the API's pg driver does", () => {
+    expect(
+      composeBenchDatabase(
+        "postgresql://asobeast:asobeast@localhost:5434/asob%65ast_bench",
+      ),
+    ).toBe("asobeast_bench");
+  });
+
   it.each([
     undefined,
     "postgresql://asobeast:asobeast@localhost:5434/asobeast",
@@ -24,6 +32,7 @@ describe("composeBenchDatabase", () => {
     "postgresql://asobeast:asobeast@db.example.com:5434/asobeast_bench",
     "postgresql://asobeast:asobeast@localhost:5433/asobeast_bench",
     "postgresql://asobeast:asobeast@localhost/asobeast_bench",
+    "postgresql://asobeast:asobeast@localhost:5434/asobeast_%E0bench",
   ])("refuses %s", (url) => {
     expect(() => composeBenchDatabase(url)).toThrow(REFUSAL);
   });

@@ -3,9 +3,17 @@ const REFUSAL =
 const COMPOSE_HOSTS = ["localhost", "127.0.0.1"];
 const COMPOSE_PORT = "5434";
 
+function decodedName(path: string): string {
+  try {
+    return decodeURI(path);
+  } catch {
+    return "";
+  }
+}
+
 export function composeBenchDatabase(url: string | undefined): string {
   const parsed = URL.parse(url ?? "");
-  const name = parsed?.pathname.slice(1) ?? "";
+  const name = decodedName(parsed?.pathname.slice(1) ?? "");
   const onCompose =
     COMPOSE_HOSTS.includes(parsed?.hostname ?? "") &&
     parsed?.port === COMPOSE_PORT;
