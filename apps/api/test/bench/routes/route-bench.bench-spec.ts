@@ -1,5 +1,14 @@
 import { Client } from 'pg';
 import { type BenchApp, startBenchApp } from '../app/bench-app';
+import {
+  type BudgetVerdict,
+  calibrate,
+  calibrationSummary,
+  checkBudgets,
+  parseTimeFactor,
+  readBudgets,
+  writeBudgets,
+} from '../budgets/budget-rules';
 import { assertBenchDatabase } from '../bench-database';
 import { type BenchMeta, assertCleanBenchState } from '../dataset/bench-meta';
 import { type StatsMode, parseBenchSize } from '../dataset/sizes';
@@ -37,6 +46,7 @@ describe(`route benchmark at ${size}`, () => {
   let bench: BenchApp | undefined;
   let ids: BenchIds;
   let meta: BenchMeta;
+  let verdict: BudgetVerdict | undefined;
 
   async function pass(stats: StatsMode): Promise<void> {
     const startedAt = new Date().toISOString();
@@ -69,6 +79,33 @@ describe(`route benchmark at ${size}`, () => {
     }
   }
 
+  function measured(): RunResult[] {
+    return [results.stale, results.fresh].filter(
+      (result): result is RunResult => result !== undefined,
+    );
+  }
+
+  function judge(runs: RunResult[]): BudgetVerdict | undefined {
+    const book = readBudgets();
+    if (process.env.BENCH_CALIBRATE === '1') {
+      const next = calibrate(book, size, runs);
+      writeBudgets(next);
+      const changes = calibrationSummary(book, next, size);
+      process.stdout.write(
+        `calibrated ${size} budgets${changes.map((line) => `\n${line}`).join('')}\n`,
+      );
+      return undefined;
+    }
+    const checked = checkBudgets(
+      book,
+      size,
+      runs,
+      parseTimeFactor(process.env.BENCH_TIME_FACTOR),
+    );
+    for (const note of checked.notes) process.stdout.write(`${note}\n`);
+    return checked;
+  }
+
   function report(result: RunResult | undefined): void {
     if (!result) return;
     const path = writeRunResult(result);
@@ -98,6 +135,7 @@ describe(`route benchmark at ${size}`, () => {
     }
     report(results.stale);
     report(results.fresh);
+    verdict = judge(measured());
   });
 
   afterAll(async () => {
@@ -113,5 +151,10 @@ describe(`route benchmark at ${size}`, () => {
   it('answers every case with fresh statistics', () => {
     expect(results.fresh?.routes).toHaveLength(ROUTE_CASES.length);
     expect(unexpectedStatuses(results.fresh)).toEqual([]);
+  });
+
+  it('stays inside every budget', () => {
+    if (!verdict) return;
+    expect(verdict.breaches).toEqual([]);
   });
 });
