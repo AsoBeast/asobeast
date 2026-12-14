@@ -11,7 +11,7 @@ import { aiPeriodOf } from '../src/ai/ai-period';
 import {
   AiCompletion,
   AiStructuredRequest,
-  OPENAI_CLIENT,
+  AI_CLIENT_RESOLVER,
 } from '../src/ai/openai.client';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { StoreProviderRegistry } from '../src/store-providers/store-provider.registry';
@@ -54,8 +54,8 @@ describe('Monthly AI allowance on a self hosted instance (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(OPENAI_CLIENT)
-      .useValue(fakeAiClient)
+      .overrideProvider(AI_CLIENT_RESOLVER)
+      .useValue(() => fakeAiClient)
       .overrideProvider(StoreProviderRegistry)
       .useValue({
         get: () => {
