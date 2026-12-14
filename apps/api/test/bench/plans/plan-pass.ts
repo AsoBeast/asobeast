@@ -71,6 +71,11 @@ async function sendOncePerCase(
   });
   try {
     const agentOf = agentPool(bench);
+    for (const persona of new Set(
+      cases.map((routeCase) => routeCase.persona),
+    )) {
+      await agentOf(persona);
+    }
     for (const routeCase of cases) {
       const agent = await agentOf(routeCase.persona);
       await observer.query(markerSql(routeCase.key));
