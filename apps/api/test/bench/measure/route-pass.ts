@@ -88,7 +88,8 @@ interface Sample {
   totals: StatementTotals;
 }
 
-const failed = (sample: Sample): boolean => tripsCeiling(sample.sent);
+const failed = ({ sent }: Sample): boolean =>
+  sent.status < 200 || sent.status >= 300 || tripsCeiling(sent);
 
 export async function measureRoute(
   { agent, observer, ids, clock = () => process.hrtime.bigint() }: RouteTarget,
