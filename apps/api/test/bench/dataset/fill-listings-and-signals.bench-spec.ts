@@ -1,4 +1,5 @@
 import { Store } from '@prisma/client';
+import { parseActionEvidence } from '../../../src/actions/actions.mapper';
 import { searchSource } from '../../../src/store-providers/search-source';
 import type { BenchSql } from './bench-sql';
 import {
@@ -147,6 +148,28 @@ describe('listings, signals and charts at S', () => {
         age: 366,
       },
     ]);
+  });
+
+  it('settles every screenshot as read when it has a caption and blank when not', async () => {
+    const rows = await allRows<{ status: string; captioned: boolean }>(
+      sql,
+      `SELECT DISTINCT status, caption IS NOT NULL AS captioned FROM "SnapshotScreenshot" ORDER BY status`,
+    );
+    expect(rows).toEqual([
+      { status: 'blank', captioned: false },
+      { status: 'read', captioned: true },
+    ]);
+  });
+
+  it('seeds action evidence the Action Center reads whole', async () => {
+    const rows = await allRows<{ rule: string; evidence: unknown }>(
+      sql,
+      `SELECT DISTINCT ON (rule) rule, evidence FROM "ActionItem" ORDER BY rule`,
+    );
+    const unreadable = rows
+      .filter((row) => parseActionEvidence(row.rule, row.evidence) === null)
+      .map((row) => row.rule);
+    expect(unreadable).toEqual([]);
   });
 
   it('writes no global rows for the base shape', async () => {
