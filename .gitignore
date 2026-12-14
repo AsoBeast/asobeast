@@ -28,3 +28,5 @@ apps/api/test/fixtures/stripe/raw/
 .playwright
 .agent-screenshots/
 apps/api/test/bench/out/
+apps/web/bench-results/
+apps/web/e2e-bench/.auth/

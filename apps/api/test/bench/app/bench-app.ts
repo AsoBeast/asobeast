@@ -33,6 +33,7 @@ export interface BenchApp {
 export interface BenchAppOptions {
   storeRegistry?: unknown;
   databaseUrl?: string;
+  beforeInit?: (app: INestApplication<App>) => void;
 }
 
 serializeBigIntAsNumber();
@@ -94,6 +95,7 @@ export async function startBenchApp(
   const moduleRef = await compileApp(options);
   const app = moduleRef.createNestApplication<INestApplication<App>>();
   useCookies(app);
+  options.beforeInit?.(app);
   await obliterateQueues(app);
   await app.init();
   await pauseQueues(app);
