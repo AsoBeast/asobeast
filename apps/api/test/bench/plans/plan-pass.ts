@@ -36,6 +36,11 @@ function postgresLog(since: Date): string {
     ['logs', '--since', since.toISOString(), BENCH_POSTGRES_CONTAINER],
     { encoding: 'utf8', maxBuffer: 1 << 30 },
   );
+  if (read.error || read.status !== 0) {
+    throw new Error(
+      `could not read the ${BENCH_POSTGRES_CONTAINER} log for plans: ${read.error?.message ?? read.stderr.trim()}`,
+    );
+  }
   return `${read.stdout}${read.stderr}`;
 }
 
