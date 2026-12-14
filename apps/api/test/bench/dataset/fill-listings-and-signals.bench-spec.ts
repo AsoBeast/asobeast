@@ -198,11 +198,8 @@ describe('listings, signals and charts at S', () => {
        FROM "AuditScore"`,
       [AUDIT_MAX_FACTOR_SCORE, AUDIT_MIN_WEIGHT, AUDIT_WEAK_SCORE],
     );
-    expect(rows[0]).toEqual({
-      unreadable: 0,
-      weak: rows[0].audits,
-      audits: expect.any(Number),
-    });
+    expect(rows[0].unreadable).toBe(0);
+    expect(rows[0].weak).toBe(rows[0].audits);
     expect(rows[0].audits).toBeGreaterThan(0);
   });
 
