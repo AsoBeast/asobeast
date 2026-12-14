@@ -57,7 +57,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.run_id }}
         run: |
-          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow benchmark.yml --branch main --status success --limit 10 --json databaseId --jq ".[].databaseId | select(. != ${RUN_ID})")
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow benchmark.yml --branch main --status completed --limit 10 --json databaseId --jq ".[].databaseId | select(. != ${RUN_ID})")
           for run in $runs; do
             if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "benchmark-${BENCH_SIZE}" --dir bench-previous; then
               compare=$(find bench-previous -name '*-fresh-*.json' | sort | tail -n 1)
@@ -69,14 +69,25 @@ jobs:
               rm -rf bench-previous
             fi
           done
-          echo "no earlier successful run at ${BENCH_SIZE} to compare plans with"
+          echo "no earlier run at ${BENCH_SIZE} left plans to compare with"
+      - name: Stack and seed
+        id: seed
+        run: |
+          pnpm --filter api run bench:check-database
+          pnpm run bench:stack
+          pnpm --filter api run db:deploy
+          pnpm --filter api run bench:seed
       - name: Routes
-        run: pnpm bench
+        run: pnpm --filter api run bench:routes
       - name: Jobs
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
         run: pnpm --filter api run bench:jobs
       - name: Install the browser
+        id: browser
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
         run: pnpm --filter web exec playwright install --with-deps chromium
       - name: Pages
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         run: pnpm --filter web run bench:web
       - name: Container use
         if: always()
