@@ -134,6 +134,7 @@ describe(`job benchmark at ${size}`, () => {
   it('stays inside the job budget', () => {
     const perCheck = jobOf('checks').detail.statementsPerCheck;
     if (process.env.BENCH_CALIBRATE === '1') {
+      expect(jobOf('checks').detail.failedChecks).toBe(0);
       writeBudgets(calibrateJobs(readBudgets(), size, perCheck));
       say(`calibrated ${size} keyword checks at ${perCheck} statements`);
       return;
