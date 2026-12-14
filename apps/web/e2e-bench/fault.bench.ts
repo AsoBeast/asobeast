@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { composeBenchDatabase } from "./compose-database.mts";
 import {
   backendsWaiting,
   FAULT_EXPECTED_MAX_REQUESTS,
@@ -24,6 +25,7 @@ test("sends at most the expected upstream reads while the database holds the key
   page,
 }) => {
   test.setTimeout(150_000);
+  composeBenchDatabase(process.env.DATABASE_URL);
   const ids = JSON.parse(await readFile(PAGE_IDS_FILE, "utf8")) as PageIds;
   const listPath = `/apps/${ids.operatorApp}/keywords`;
   await page.goto(`${listPath}?country=us`);

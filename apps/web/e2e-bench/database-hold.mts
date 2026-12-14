@@ -1,6 +1,7 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
+import { composeBenchDatabase } from "./compose-database.mts";
 
 export interface DatabaseHold {
   release(): Promise<void>;
@@ -13,16 +14,6 @@ const POLL_MS = 200;
 const LOCK_WAIT_MS = 10_000;
 const COMPOSE_FILE = resolve(__dirname, "../../..", "docker-compose.bench.yml");
 
-function benchDatabase(): string {
-  const name = URL.parse(process.env.DATABASE_URL ?? "")?.pathname.slice(1);
-  if (!name?.endsWith("_bench") || name.includes("/")) {
-    throw new Error(
-      "the fault case needs DATABASE_URL to name the bench database",
-    );
-  }
-  return name;
-}
-
 const PSQL = () => [
   "compose",
   "-f",
@@ -34,7 +25,7 @@ const PSQL = () => [
   "-U",
   "asobeast",
   "-d",
-  benchDatabase(),
+  composeBenchDatabase(process.env.DATABASE_URL),
 ];
 
 const run = promisify(execFile);
