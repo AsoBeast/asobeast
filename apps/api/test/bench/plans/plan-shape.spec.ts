@@ -58,8 +58,13 @@ function asSeqScan(plan: PlanNode): PlanNode {
   };
 }
 
-function capture(key: string, query: string, shape: string): PlanCapture {
-  return { key, queryKey: query, durationMs: 1, shape, warnings: [] };
+function capture(
+  key: string,
+  query: string,
+  shape: string,
+  durationMs = 500,
+): PlanCapture {
+  return { key, queryKey: query, durationMs, shape, warnings: [] };
 }
 
 describe('planShape', () => {
@@ -120,5 +125,23 @@ describe('diffPlans', () => {
         ],
       ),
     ).toEqual([{ key: 'a', queryKey: 'q2', before: 'Y', after: 'Z' }]);
+  });
+
+  it('ignores a statement under the threshold in both runs, whose plan choice is a coin flip', () => {
+    expect(
+      diffPlans(
+        [capture('a', 'q1', 'X', 0.05)],
+        [capture('a', 'q1', 'Y', 0.04)],
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports a statement that crossed the threshold in either run', () => {
+    expect(
+      diffPlans(
+        [capture('a', 'q1', 'X', 0.05)],
+        [capture('a', 'q1', 'Y', 900)],
+      ),
+    ).toHaveLength(1);
   });
 });
