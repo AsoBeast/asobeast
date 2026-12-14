@@ -11,7 +11,8 @@ const REFUSAL =
   'The benchmark writes large datasets, so DATABASE_URL must name a database ending in _bench.';
 
 export function benchDatabaseName(url: string): string {
-  return url.split('?')[0].split('/').pop() ?? '';
+  const [name, ...rest] = URL.parse(url)?.pathname.slice(1).split('/') ?? [];
+  return rest.length === 0 ? (name ?? '') : '';
 }
 
 interface Queryable {
