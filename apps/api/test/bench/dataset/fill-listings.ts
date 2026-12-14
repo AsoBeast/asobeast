@@ -55,7 +55,7 @@ function screenshotSql(sql: BenchSql): string {
     SELECT 'snap-' || a.id || '-' || a.market || '-' || d, $8, p,
       'https://bench.invalid/' || a.id || '/' || d || '/' || p || '.png',
       'bench/snap-' || a.id || '-' || a.market || '-' || d || '/' || p || '.png',
-      'done',
+      CASE WHEN p % 2 = 0 THEN 'read' ELSE 'blank' END,
       CASE WHEN p % 2 = 0 THEN 'Bench caption ' || p || ' for ' || a.id END,
       ('${sql.anchor}'::date - d)::timestamp + interval '5 hours'
     FROM ${APP_MARKETS_FROM}
