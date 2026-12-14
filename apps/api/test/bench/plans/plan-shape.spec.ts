@@ -105,7 +105,7 @@ describe('planWarnings', () => {
   it('flags temporary blocks written by any node', () => {
     expect(
       planWarnings({ 'Node Type': 'Hash Join', 'Temp Written Blocks': 12 }),
-    ).toEqual(['sort spilled to disk']);
+    ).toEqual(['temporary blocks written to disk']);
   });
 
   it('says nothing about a seq scan on a small table', () => {
