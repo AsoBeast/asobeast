@@ -7,9 +7,11 @@ import type { RunResult } from '../report/run-result';
 import {
   type BudgetBook,
   calibrate,
+  calibrateJobs,
   calibrationSummary,
   ceilingBreaches,
   checkBudgets,
+  jobBreaches,
   parseTimeFactor,
   readBudgets,
   writeBudgets,
@@ -259,5 +261,30 @@ describe('parseTimeFactor', () => {
     expect(() => parseTimeFactor(raw)).toThrow(
       'BENCH_TIME_FACTOR must be a positive number',
     );
+  });
+});
+
+describe('job budgets', () => {
+  it('calibrates statements per check for one size and keeps the routes', () => {
+    const next = calibrateJobs(
+      { S: { 'GET /s': { p50Ms: 100, statements: 1 } } },
+      'S',
+      17,
+    );
+    expect(next).toEqual({
+      S: { 'GET /s': { p50Ms: 100, statements: 1 } },
+      jobs: { S: { statementsPerCheck: 17 } },
+    });
+  });
+
+  it('fails more statements per check than the budget and a missing budget', () => {
+    const book: BudgetBook = { jobs: { M: { statementsPerCheck: 17 } } };
+    expect(jobBreaches(book, 'M', 17)).toEqual([]);
+    expect(jobBreaches(book, 'M', 18)).toEqual([
+      'a keyword check ran 18 statements, budget 17',
+    ]);
+    expect(jobBreaches(book, 'S', 5)).toEqual([
+      'keyword checks have no budget at S; calibrate',
+    ]);
   });
 });

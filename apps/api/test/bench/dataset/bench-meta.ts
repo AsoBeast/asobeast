@@ -23,6 +23,7 @@ const GLOBAL_TABLES = [
   'DailyRun',
   'SearchTermPopularity',
   'SearchSourceEpoch',
+  'StoreIndexDay',
 ];
 
 export const stdoutLog: BenchLog = (line) => {

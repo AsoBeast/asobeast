@@ -9,9 +9,13 @@ export interface RouteBudget {
   statements: number;
 }
 
+export interface JobBudget {
+  statementsPerCheck: number;
+}
+
 export type BudgetBook = Partial<
   Record<BenchSize, Record<string, RouteBudget>>
->;
+> & { jobs?: Partial<Record<BenchSize, JobBudget>> };
 
 export interface BudgetVerdict {
   breaches: string[];
@@ -196,4 +200,25 @@ export function parseTimeFactor(raw: string | undefined): number {
     throw new Error('BENCH_TIME_FACTOR must be a positive number');
   }
   return factor;
+}
+
+export function calibrateJobs(
+  book: BudgetBook,
+  size: BenchSize,
+  statementsPerCheck: number,
+): BudgetBook {
+  return { ...book, jobs: { ...book.jobs, [size]: { statementsPerCheck } } };
+}
+
+export function jobBreaches(
+  book: BudgetBook,
+  size: BenchSize,
+  statementsPerCheck: number,
+): string[] {
+  const budget = book.jobs?.[size];
+  if (!budget) return [`keyword checks have no budget at ${size}; calibrate`];
+  if (statementsPerCheck <= budget.statementsPerCheck) return [];
+  return [
+    `a keyword check ran ${statementsPerCheck} statements, budget ${budget.statementsPerCheck}`,
+  ];
 }
