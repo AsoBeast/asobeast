@@ -93,11 +93,16 @@ export async function startBenchApp(
   await cleanBenchState(assertBenchDatabase(process.env.DATABASE_URL));
   const moduleRef = await compileApp(options);
   const app = moduleRef.createNestApplication<INestApplication<App>>();
-  useCookies(app);
-  await obliterateQueues(app);
-  await app.init();
-  await pauseQueues(app);
-  await closeWorkers(app);
+  try {
+    useCookies(app);
+    await obliterateQueues(app);
+    await app.init();
+    await pauseQueues(app);
+    await closeWorkers(app);
+  } catch (error) {
+    await app.close().catch(() => undefined);
+    throw error;
+  }
   return {
     app,
     http: request(app.getHttpServer()),
