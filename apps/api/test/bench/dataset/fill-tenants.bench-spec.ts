@@ -10,7 +10,7 @@ import {
 } from './bench-spec-db';
 import { expectedRows } from './expected-rows';
 import { fillTenants } from './fill-tenants';
-import { BENCH_TOKEN_DIGEST, benchPassword, personaEmail } from './personas';
+import { BENCH_TOKEN, benchPassword, personaEmail } from './personas';
 import { baseShape, shapeOf } from './sizes';
 
 describe('fillTenants at S', () => {
@@ -71,8 +71,8 @@ describe('fillTenants at S', () => {
   it('lets the bench token find its user', async () => {
     const rows = await allRows<{ email: string }>(
       sql,
-      'SELECT u.email FROM "ApiToken" t JOIN "User" u ON u.id = t."userId" WHERE t."tokenHash" = $1',
-      [BENCH_TOKEN_DIGEST],
+      `SELECT u.email FROM "ApiToken" t JOIN "User" u ON u.id = t."userId" WHERE t."tokenHash" = encode(sha256(convert_to($1, 'UTF8')), 'hex')`,
+      [BENCH_TOKEN],
     );
     expect(rows).toEqual([{ email: personaEmail('operator') }]);
   });
