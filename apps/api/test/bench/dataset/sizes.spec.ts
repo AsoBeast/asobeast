@@ -81,7 +81,7 @@ describe('benchmark dataset sizes', () => {
       markets: ['us', 'gb', 'de'],
       keywordsPerMarket: 1000,
       competitors: 24,
-      historyDays: 365,
+      historyDays: 366,
     });
   });
 

@@ -40,6 +40,9 @@ export const RETENTION_DAYS = {
   categoryRanks: 365,
   charts: 365,
 } as const;
+export const PAST_RETENTION_DAYS = 1;
+export const OPERATOR_HISTORY_DAYS =
+  RETENTION_DAYS.rankings + PAST_RETENTION_DAYS;
 export const MAX_ROWS_PER_INSERT = 400_000;
 export const SHAPE_KEYWORDS_PER_SERP_CHUNK = 150;
 
@@ -99,7 +102,7 @@ const SIZE_SPECS: Record<BenchSize, SizeSpec> = {
         competitors: 5,
       },
     ],
-    operatorHistory: 365,
+    operatorHistory: OPERATOR_HISTORY_DAYS,
     lightWorkspaces: 9,
     lightKeywords: 100,
     lightCompetitors: 2,
@@ -118,7 +121,7 @@ const SIZE_SPECS: Record<BenchSize, SizeSpec> = {
       },
       { index: 0, markets: ['us'], keywordsPerMarket: 1000, competitors: 10 },
     ],
-    operatorHistory: 365,
+    operatorHistory: OPERATOR_HISTORY_DAYS,
     lightWorkspaces: 400,
     lightKeywords: 80,
     lightCompetitors: 3,

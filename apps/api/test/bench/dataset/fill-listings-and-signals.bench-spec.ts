@@ -106,7 +106,7 @@ describe('listings, signals and charts at S', () => {
         sql,
         `SELECT max('2026-12-13'::date - date)::int AS age FROM "ChartCapture"`,
       ),
-    ).toEqual({ age: 365 });
+    ).toEqual({ age: 366 });
   });
 
   it('records a shelf read for every page and day it lists', async () => {

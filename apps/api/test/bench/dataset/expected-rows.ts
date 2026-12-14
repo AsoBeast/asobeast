@@ -12,6 +12,7 @@ import {
   type AppShape,
   type BenchSize,
   type DatasetShape,
+  PAST_RETENTION_DAYS,
   RETENTION_DAYS,
   SHAPE_KEYWORDS_PER_SERP_CHUNK,
   type StatsMode,
@@ -73,9 +74,11 @@ export const CHART_ENTRIES = 100;
 export const CATEGORY_COLLECTIONS = 2;
 export const CHANGE_EVERY_DAYS = 4;
 
-export const CHART_DAYS = RETENTION_DAYS.charts + 1;
-export const SNAPSHOT_DAYS = RETENTION_DAYS.snapshots + 1;
-export const SHELF_DAYS = RETENTION_DAYS.shelves + 1;
+export const CHART_DAYS = RETENTION_DAYS.charts + PAST_RETENTION_DAYS + 1;
+export const SNAPSHOT_DAYS = RETENTION_DAYS.snapshots + PAST_RETENTION_DAYS + 1;
+export const SHELF_DAYS = RETENTION_DAYS.shelves + PAST_RETENTION_DAYS + 1;
+export const SERP_DAYS = RETENTION_DAYS.serp + PAST_RETENTION_DAYS;
+export const SERP_DEEP_DAYS = RETENTION_DAYS.serpDeep + PAST_RETENTION_DAYS;
 
 export function checkedDays(n: number): number {
   let days = 0;
@@ -84,8 +87,8 @@ export function checkedDays(n: number): number {
 }
 
 export function serpRowsOf(history: number): number {
-  const top = Math.min(RETENTION_DAYS.serp, history);
-  const deep = Math.min(RETENTION_DAYS.serpDeep, history);
+  const top = Math.min(SERP_DAYS, history);
+  const deep = Math.min(SERP_DEEP_DAYS, history);
   return 10 * (top + 1) + 40 * (deep + 1);
 }
 

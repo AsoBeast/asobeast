@@ -1,8 +1,13 @@
 import { Store } from '@prisma/client';
 import { type BenchSql, keywordId, storeAppIdOf, hasher } from './bench-sql';
-import { groupLabel, keywordChunks } from './expected-rows';
+import {
+  SERP_DAYS,
+  SERP_DEEP_DAYS,
+  groupLabel,
+  keywordChunks,
+} from './expected-rows';
 import { keywordGroups } from './keyword-universe';
-import { RETENTION_DAYS, type DatasetShape } from './sizes';
+import type { DatasetShape } from './sizes';
 
 export const SERP_POOL_SIZE = 5000;
 
@@ -48,8 +53,8 @@ export async function fillSerp(
     for (const [index, chunk] of keywordChunks(group).entries()) {
       await sql.insert('SerpEntry', groupLabel(group, index), statement, [
         chunk.map((k) => keywordId(group.store, group.country, k.phrase)),
-        chunk.map((k) => Math.min(RETENTION_DAYS.serp, k.history)),
-        chunk.map((k) => Math.min(RETENTION_DAYS.serpDeep, k.history)),
+        chunk.map((k) => Math.min(SERP_DAYS, k.history)),
+        chunk.map((k) => Math.min(SERP_DEEP_DAYS, k.history)),
         chunk.map((k) =>
           k.trackers.map((key) => storeAppIdOf(group.store, key)).join(','),
         ),
