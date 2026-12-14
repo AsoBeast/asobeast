@@ -22,6 +22,19 @@ describe('splitByRoute', () => {
     expect(all.some((text) => text.includes('before_any_route'))).toBe(false);
   });
 
+  it('skips a plan whose json was cut off and keeps the rest', () => {
+    const cut = [
+      '2026-01-02 03:04:05.000 UTC [7] LOG:  bench-route GET /a',
+      '2026-01-02 03:04:05.100 UTC [8] LOG:  duration: 1.5 ms  plan:',
+      '\t{ "Query Text": "SELECT 1", "Plan": {',
+      '2026-01-02 03:04:05.200 UTC [9] LOG:  duration: 2.5 ms  plan:',
+      '\t{ "Query Text": "SELECT 2", "Plan": { "Node Type": "Result" } }',
+    ].join('\n');
+    expect(
+      splitByRoute(cut).map((r) => [r.key, r.plans.map((p) => p.queryText)]),
+    ).toEqual([['GET /a', ['SELECT 2']]]);
+  });
+
   it('reads nothing from an empty log', () => {
     expect(splitByRoute('')).toEqual([]);
   });

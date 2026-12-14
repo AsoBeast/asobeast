@@ -27,10 +27,21 @@ function entries(log: string): string[] {
   return found;
 }
 
+function parsedPlan(
+  text: string,
+): { 'Query Text': string; Plan: PlanNode } | null {
+  try {
+    return JSON.parse(text) as { 'Query Text': string; Plan: PlanNode };
+  } catch {
+    return null;
+  }
+}
+
 function loggedPlan(entry: string): LoggedPlan | null {
   const match = PLAN.exec(entry);
   if (!match) return null;
-  const body = JSON.parse(match[2]) as { 'Query Text': string; Plan: PlanNode };
+  const body = parsedPlan(match[2]);
+  if (!body) return null;
   return {
     durationMs: Number(match[1]),
     queryText: body['Query Text'],
