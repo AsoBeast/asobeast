@@ -229,21 +229,21 @@ Each pass prints a table and writes its results under `apps/api/test/bench/out/`
 
 The benchmark seeds only a database whose name ends in `_bench`, never sends a request to a store, and holds nothing from a real instance in its dataset or its budgets.
 
-| Variable            | What it does                                                                |
-| ------------------- | --------------------------------------------------------------------------- |
-| `BENCH_SIZE`        | Dataset size: `S` (default), `M` or `L`                                     |
-| `BENCH_STATS`       | Seed with `stale` (default) or `fresh` planner statistics                   |
-| `BENCH_SEED`        | Seed for the dataset generator, a 32 bit integer                            |
-| `BENCH_RUNS`        | Timed runs per route case, overriding the size default                      |
-| `BENCH_CALIBRATE`   | `1` writes budgets from this run instead of checking them                   |
-| `BENCH_TIME_FACTOR` | Multiplies every time budget, for a slower machine                          |
-| `BENCH_COMPARE`     | An earlier fresh run's result file to diff query plans against              |
-| `BENCH_PLANS`       | `0` skips the query plan pass                                               |
-| `BENCH_PLAN_MS`     | Slowest statement time, in milliseconds, whose plan is logged (default 100) |
-| `BENCH_CHECKS`      | Keyword checks the job pass runs                                            |
-| `BENCH_PASSWORD`    | Password of the seeded personas                                             |
-| `BENCH_FORCE`       | `1` seeds even when the disk looks too small                                |
-| `BENCH_API_PORT`    | Port of the API the browser pass starts (default 4400)                      |
+| Variable            | What it does                                                                     |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `BENCH_SIZE`        | Dataset size: `S` (default), `M` or `L`                                          |
+| `BENCH_STATS`       | Seed with `stale` (default) or `fresh` planner statistics                        |
+| `BENCH_SEED`        | Seed for the dataset generator, a 32 bit integer                                 |
+| `BENCH_RUNS`        | Timed runs per route case, overriding the size default                           |
+| `BENCH_CALIBRATE`   | `1` writes budgets from this run instead of checking them                        |
+| `BENCH_TIME_FACTOR` | Multiplies every time budget, for a slower machine                               |
+| `BENCH_COMPARE`     | An earlier fresh run's result file to diff query plans against                   |
+| `BENCH_PLANS`       | `0` skips the query plan pass                                                    |
+| `BENCH_PLAN_MS`     | Slowest statement time, in milliseconds, whose plan is logged (default 100)      |
+| `BENCH_CHECKS`      | Keyword checks the job pass runs                                                 |
+| `BENCH_PASSWORD`    | Password of the seeded personas                                                  |
+| `BENCH_FORCE`       | `1` seeds even when the disk looks too small                                     |
+| `BENCH_API_PORT`    | Port `bench:serve` listens on (default 4400); the browser pass always calls 4400 |
 
 Dependabot monitors the application Dockerfiles. It does not monitor the PostgreSQL and Redis base images in the Compose files, nor the `overrides` block in `pnpm-workspace.yaml`, so review those manually before each release. Patch and minor updates from Dependabot merge on their own once the required checks pass, through `.github/workflows/dependabot-auto-merge.yml`. Major updates arrive in their own pull request and wait for a person.
 
