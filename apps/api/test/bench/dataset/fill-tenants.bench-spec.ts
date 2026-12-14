@@ -1,5 +1,4 @@
 import * as argon2 from 'argon2';
-import { sha256 } from '../../../src/auth/password-hash';
 import { DEFAULT_WORKSPACE_ID } from '../../../src/common/tenancy/default-workspace';
 import type { BenchSql } from './bench-sql';
 import {
@@ -11,7 +10,7 @@ import {
 } from './bench-spec-db';
 import { expectedRows } from './expected-rows';
 import { fillTenants } from './fill-tenants';
-import { BENCH_TOKEN, benchPassword, personaEmail } from './personas';
+import { BENCH_TOKEN_DIGEST, benchPassword, personaEmail } from './personas';
 import { baseShape, shapeOf } from './sizes';
 
 describe('fillTenants at S', () => {
@@ -73,7 +72,7 @@ describe('fillTenants at S', () => {
     const rows = await allRows<{ email: string }>(
       sql,
       'SELECT u.email FROM "ApiToken" t JOIN "User" u ON u.id = t."userId" WHERE t."tokenHash" = $1',
-      [sha256(BENCH_TOKEN)],
+      [BENCH_TOKEN_DIGEST],
     );
     expect(rows).toEqual([{ email: personaEmail('operator') }]);
   });
