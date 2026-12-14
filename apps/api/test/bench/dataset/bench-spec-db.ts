@@ -1,4 +1,5 @@
 import { assertBenchDatabase } from '../bench-database';
+import { truncateBenchTables } from './bench-meta';
 import { type BenchSql, openBenchSql } from './bench-sql';
 
 export const SPEC_ANCHOR = '2026-12-13';
@@ -19,10 +20,8 @@ export async function countRows(sql: BenchSql, table: string): Promise<number> {
   return rows[0].n;
 }
 
-export async function truncateBench(sql: BenchSql): Promise<void> {
-  await sql.client.query(
-    'TRUNCATE "Workspace", "Keyword", "ChartCapture", "ShelfEntry", "ShelfRead", "DailyRun", "SearchTermPopularity", "SearchSourceEpoch" RESTART IDENTITY CASCADE',
-  );
+export function truncateBench(sql: BenchSql): Promise<void> {
+  return truncateBenchTables(sql.client);
 }
 
 export async function firstRow<T>(
