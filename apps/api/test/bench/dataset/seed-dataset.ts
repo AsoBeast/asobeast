@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
 import type { Client } from 'pg';
 import { assertBenchDatabase } from '../bench-database';
 import {
@@ -42,26 +41,13 @@ export interface SeedOptions {
 
 const MIN_FREE_GB: Record<BenchSize, number> = { S: 1, M: 10, L: 50 };
 const KB_PER_GB = 1024 * 1024;
-const COMPOSE_FILE = resolve(
-  __dirname,
-  '../../../../../docker-compose.bench.yml',
-);
+const BENCH_POSTGRES_CONTAINER = 'asobeast-bench-postgres-1';
 
 function freeKilobytes(): number | null {
   try {
     const output = execFileSync(
       'docker',
-      [
-        'compose',
-        '-f',
-        COMPOSE_FILE,
-        'exec',
-        '-T',
-        'postgres',
-        'df',
-        '-Pk',
-        '/var/lib/postgresql',
-      ],
+      ['exec', BENCH_POSTGRES_CONTAINER, 'df', '-Pk', '/var/lib/postgresql'],
       {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
