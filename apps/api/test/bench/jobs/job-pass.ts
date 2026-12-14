@@ -73,6 +73,11 @@ async function clearToday(
   }
 }
 
+function reportFirstFailure(keywordId: string, error: unknown): void {
+  const reason = error instanceof Error ? error.message : String(error);
+  process.stderr.write(`keyword check ${keywordId} failed: ${reason}\n`);
+}
+
 function checksJob(bench: BenchApp, checkIds: string[]): JobRun {
   const rankings = bench.app.get(RankingsService);
   const workspace = bench.app.get(WorkspaceContext);
@@ -87,7 +92,8 @@ function checksJob(bench: BenchApp, checkIds: string[]): JobRun {
           await workspace.run(DEFAULT_WORKSPACE_ID, () =>
             rankings.checkKeyword(id, false, 'scheduled'),
           );
-        } catch {
+        } catch (error: unknown) {
+          if (failed === 0) reportFirstFailure(id, error);
           failed += 1;
         }
         took.push(performance.now() - started);
