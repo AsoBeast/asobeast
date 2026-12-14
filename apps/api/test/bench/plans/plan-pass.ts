@@ -6,9 +6,9 @@ import {
   BENCH_POSTGRES_CONTAINER,
   assertBenchDatabase,
 } from '../bench-database';
-import { type RouteAgent, routeAgentFor } from '../measure/route-pass';
+import { agentPool } from '../measure/route-pass';
 import type { BenchIds } from '../routes/bench-ids';
-import type { CasePersona, RouteCase } from '../routes/route-cases';
+import type { RouteCase } from '../routes/route-cases';
 import { ROUTE_MARKER, splitByRoute } from './plan-log';
 import {
   type PlanCapture,
@@ -65,13 +65,9 @@ async function sendOncePerCase(
     ),
   });
   try {
-    const agents = new Map<CasePersona, RouteAgent>();
+    const agentOf = agentPool(bench);
     for (const routeCase of cases) {
-      let agent = agents.get(routeCase.persona);
-      if (!agent) {
-        agent = await routeAgentFor(bench, routeCase.persona);
-        agents.set(routeCase.persona, agent);
-      }
+      const agent = await agentOf(routeCase.persona);
       await observer.query(markerSql(routeCase.key));
       await agent.send(routeCase.path(ids), routeCase.query?.(ids));
     }

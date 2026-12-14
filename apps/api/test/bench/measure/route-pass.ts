@@ -154,20 +154,30 @@ export async function routeAgentFor(
   return supertestAgent(bench, (path) => agent.get(path));
 }
 
+export function agentPool(
+  bench: BenchApp,
+): (persona: CasePersona) => Promise<RouteAgent> {
+  const agents = new Map<CasePersona, Promise<RouteAgent>>();
+  return (persona) => {
+    let agent = agents.get(persona);
+    if (!agent) {
+      agent = routeAgentFor(bench, persona);
+      agents.set(persona, agent);
+    }
+    return agent;
+  };
+}
+
 export async function measureRoutes(
   bench: BenchApp,
   context: RouteContext,
   cases: RouteCase[],
   options: RoutePassOptions,
 ): Promise<RouteMeasure[]> {
-  const agents = new Map<CasePersona, RouteAgent>();
+  const agentOf = agentPool(bench);
   const measures: RouteMeasure[] = [];
   for (const routeCase of cases) {
-    let agent = agents.get(routeCase.persona);
-    if (!agent) {
-      agent = await routeAgentFor(bench, routeCase.persona);
-      agents.set(routeCase.persona, agent);
-    }
+    const agent = await agentOf(routeCase.persona);
     measures.push(
       await measureRoute({ ...context, agent }, routeCase, options),
     );
