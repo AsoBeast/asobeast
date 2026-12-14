@@ -19,6 +19,8 @@ describe('assertBenchDatabase', () => {
     'postgresql://a:b@localhost:5433/asobeast',
     'postgresql://a:b@localhost:5433/asobeast_bench_copy',
     'postgresql://a:b@localhost:5433/asobeast#x_bench',
+    'postgresql://a:b@localhost:5433/asobeast/ignored_bench',
+    'postgresql://a:b@localhost:5433/asobeast/',
   ])('refuses %p', (url) => {
     expect(() => assertBenchDatabase(url)).toThrow(
       'must name a database ending in _bench',
