@@ -4,6 +4,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { Client } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { serializeBigIntAsNumber } from '../../../src/bigint-json';
 import { IsolationMonitor } from '../../../src/common/tenancy/isolation-monitor.service';
 import { WorkspaceContext } from '../../../src/common/tenancy/workspace-context';
 import { PrismaService } from '../../../src/prisma/prisma.service';
@@ -34,12 +35,7 @@ export interface BenchAppOptions {
   databaseUrl?: string;
 }
 
-type JsonSerializableBigInt = { toJSON: () => number };
-(BigInt.prototype as unknown as JsonSerializableBigInt).toJSON = function (
-  this: bigint,
-) {
-  return Number(this);
-};
+serializeBigIntAsNumber();
 
 async function cleanBenchState(url: string): Promise<void> {
   const owner = new Client({ connectionString: url });
