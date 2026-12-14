@@ -61,6 +61,20 @@ describe('benchSearchResults', () => {
     expect(ids.indexOf('900000003') + 1).toBe(180);
   });
 
+  it('gives apps on the same position the same slots in any order', () => {
+    const search = {
+      store: Store.APP_STORE,
+      term: 'bench phrase 7',
+      country: 'us',
+      depth: 200,
+    };
+    const forward = benchSearchResults(search, placed);
+    const reversed = benchSearchResults(search, [...placed].reverse());
+    expect(reversed.map((item) => item.storeAppId)).toEqual(
+      forward.map((item) => item.storeAppId),
+    );
+  });
+
   it('keeps a placed app present when its position is past the depth', () => {
     const ids = benchSearchResults(
       {

@@ -47,7 +47,10 @@ function poolItem(store: Store, term: string, position: number): SearchItem {
 
 function placedSlots(placed: Placement[], depth: number): Map<number, string> {
   const slots = new Map<number, string>();
-  const ordered = [...placed].sort((a, b) => a.position - b.position);
+  const ordered = [...placed].sort(
+    (a, b) =>
+      a.position - b.position || a.storeAppId.localeCompare(b.storeAppId),
+  );
   for (const { storeAppId, position } of ordered) {
     let slot = Math.max(1, position);
     while (slots.has(slot)) slot += 1;
