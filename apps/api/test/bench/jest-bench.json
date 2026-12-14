@@ -1,0 +1,11 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts", "tsx"],
+  "rootDir": ".",
+  "maxWorkers": 1,
+  "testEnvironment": "node",
+  "testRegex": ".bench-spec.ts$",
+  "setupFiles": ["<rootDir>/bench-setup.ts"],
+  "transform": {
+    "^.+\\.(t|j)sx?$": "ts-jest"
+  }
+}

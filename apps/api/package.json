@@ -41,6 +41,7 @@
     "bench:small": "BENCH_SCALE=small pnpm run bench",
     "bench:target": "BENCH_SCALE=target pnpm run bench",
     "bench:stress": "BENCH_SCALE=stress pnpm run bench",
+    "bench:seed": "pnpm -w run build:packages && ts-node --transpile-only --project tsconfig.json test/bench/seed.ts",
     "email:dev": "email dev --dir src/mail/previews --port 3030"
   },
   "dependencies": {
@@ -152,6 +153,10 @@
       "tsx"
     ],
     "rootDir": "src",
+    "roots": [
+      "<rootDir>",
+      "<rootDir>/../test/bench"
+    ],
     "testRegex": ".*\\.spec\\.tsx?$",
     "transform": {
       "^.+\\.(t|j)sx?$": "ts-jest"
