@@ -2,12 +2,13 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { StatsMode } from '../dataset/sizes';
-import type { RouteMeasure } from '../measure/route-pass';
+import { ABSOLUTE_CEILING_MS, type RouteMeasure } from '../measure/route-pass';
 import type { RunResult } from '../report/run-result';
 import {
   type BudgetBook,
   calibrate,
   calibrateJobs,
+  calibrationRefusals,
   calibrationSummary,
   ceilingBreaches,
   checkBudgets,
@@ -251,13 +252,42 @@ describe('calibrationSummary', () => {
   });
 });
 
+describe('calibrationRefusals', () => {
+  it('refuses a calibration with a missing case, a failed status or the ceiling reached', () => {
+    expect(
+      calibrationRefusals(
+        [
+          run('fresh', [
+            m('GET /failed', { p50: 10, max: 10 }, 3, [200, 500]),
+            m('GET /slow', { p50: 10, max: ABSOLUTE_CEILING_MS }, 3),
+          ]),
+        ],
+        3,
+      ),
+    ).toEqual([
+      'fresh measured 2 of 3 cases',
+      'GET /failed answered 200, 500 (fresh)',
+      `GET /slow max ${ABSOLUTE_CEILING_MS} ms reached the ceiling of ${ABSOLUTE_CEILING_MS} ms (fresh)`,
+    ]);
+  });
+
+  it('accepts a whole run that answered 2xx under the ceiling', () => {
+    expect(
+      calibrationRefusals(
+        [run('fresh', [m('GET /ok', { p50: 10, max: 10 }, 3)])],
+        1,
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe('parseTimeFactor', () => {
   it('defaults to 1 and accepts a positive number', () => {
     expect(parseTimeFactor(undefined)).toBe(1);
     expect(parseTimeFactor('2.5')).toBe(2.5);
   });
 
-  it.each(['0', '-1', 'x'])('refuses %s', (raw) => {
+  it.each(['0', '-1', 'x', 'Infinity', '1e309'])('refuses %s', (raw) => {
     expect(() => parseTimeFactor(raw)).toThrow(
       'BENCH_TIME_FACTOR must be a positive number',
     );
