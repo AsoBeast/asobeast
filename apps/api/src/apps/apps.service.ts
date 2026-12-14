@@ -1,6 +1,6 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { Store } from '@prisma/client';
+import { App, Store } from '@prisma/client';
 import { Queue } from 'bullmq';
 import {
   AppDetail,
@@ -43,6 +43,8 @@ import { LocalizedListingCapture } from './localized-listing-capture.service';
 import { LATEST_HOME_LISTING } from './listing';
 
 const REVIEW_BACKFILL_PAGES = 3;
+
+type ImportedApp = Pick<App, 'id' | 'workspaceId' | 'store' | 'country'>;
 
 @Injectable()
 export class AppsService {
@@ -93,9 +95,19 @@ export class AppsService {
         country: market,
         isCompetitor: false,
       },
-      select: { id: true },
+      select: {
+        id: true,
+        workspaceId: true,
+        store: true,
+        country: true,
+        importPending: true,
+      },
     });
     if (known) {
+      if (known.importPending) {
+        await this.beginSetup(known);
+        await this.finishImport(known);
+      }
       return this.detail(known.id);
     }
     await this.quota.assertRoom('apps');
@@ -116,12 +128,18 @@ export class AppsService {
       snapshot,
       localized,
     );
+    await this.finishImport(app);
+
+    return toAppDetail({ ...app, defaultLocalization }, snapshot, [], null);
+  }
+
+  private async finishImport(app: ImportedApp): Promise<void> {
     const tracked = await this.keywords.trackFromSnapshot(app.id);
 
     await this.scheduleFirstRun(app.id);
     await this.tracker.enqueueFirstScores(tracked, app);
 
-    await this.queueFor(store).add(
+    await this.queueFor(app.store).add(
       JOBS.SYNC_REVIEWS,
       {
         appId: app.id,
@@ -130,12 +148,17 @@ export class AppsService {
         workspaceId: app.workspaceId,
         correlationId: this.workspace.correlationId,
       },
-      { jobId: reviewsBackfillJobId(app.id), ...reviewSyncJobOptions(store) },
+      {
+        jobId: reviewsBackfillJobId(app.id),
+        ...reviewSyncJobOptions(app.store),
+      },
     );
 
     await this.scheduleFirstDiscovery(app.id);
-
-    return toAppDetail({ ...app, defaultLocalization }, snapshot, [], null);
+    await this.prisma.app.update({
+      where: { id: app.id },
+      data: { importPending: false },
+    });
   }
 
   private async beginSetup(app: { id: string; country: string }) {

@@ -6,6 +6,7 @@ import { withTimeout } from '../common/async/with-timeout';
 import { IsolationMonitor } from '../common/tenancy/isolation-monitor.service';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { Env } from '../config/env';
+import { refuseWhenBusy } from './database-fault';
 import {
   RequestStatementLimit,
   type StatementBound,
@@ -36,6 +37,28 @@ function enterScope(
   return client.$executeRaw`SELECT ${entry}${statementTimeoutSetting(bound)}`;
 }
 
+function disconnectWithin(client: PrismaClient): Promise<void> {
+  return withTimeout(
+    client.$disconnect(),
+    DISCONNECT_DEADLINE_MS,
+    `gave up waiting ${DISCONNECT_DEADLINE_MS} ms for open database connections`,
+  ).catch((error: unknown) => logger.warn(String(error)));
+}
+
+function poolAdapter(connectionString: string): PrismaPg {
+  return new PrismaPg({
+    connectionString,
+    connectionTimeoutMillis: FREE_CONNECTION_WAIT_MS,
+  });
+}
+
+function refusingWhenBusy<T>(
+  workspace: WorkspaceContext,
+  transaction: Promise<T>,
+): Promise<T> {
+  return transaction.catch(refuseWhenBusy(workspace.servesRequest));
+}
+
 function createPrismaClient(
   connectionString: string,
   statementLimit: RequestStatementLimit,
@@ -43,7 +66,7 @@ function createPrismaClient(
   isolation: IsolationMonitor,
 ) {
   const base = new PrismaClient({
-    adapter: new PrismaPg({ connectionString }),
+    adapter: poolAdapter(connectionString),
     transactionOptions: {
       maxWait: FREE_CONNECTION_WAIT_MS,
       timeout: TRANSACTION_TIMEOUT_MS,
@@ -56,21 +79,20 @@ function createPrismaClient(
         await base.$connect();
       },
       async onApplicationShutdown(): Promise<void> {
-        await withTimeout(
-          base.$disconnect(),
-          DISCONNECT_DEADLINE_MS,
-          `gave up waiting ${DISCONNECT_DEADLINE_MS} ms for open database connections`,
-        ).catch((error: unknown) => logger.warn(String(error)));
+        await disconnectWithin(base);
       },
       withTransaction<T>(
         run: (tx: Prisma.TransactionClient) => Promise<T>,
         options?: TransactionOptions,
       ): Promise<T> {
-        return statementLimit.run(options, (bound, timed) =>
-          base.$transaction(async (tx) => {
-            await enterScope(tx, workspace, bound);
-            return run(tx);
-          }, timed),
+        return refusingWhenBusy(
+          workspace,
+          statementLimit.run(options, (bound, timed) =>
+            base.$transaction(async (tx) => {
+              await enterScope(tx, workspace, bound);
+              return run(tx);
+            }, timed),
+          ),
         );
       },
     },
@@ -90,10 +112,13 @@ function createPrismaClient(
     args: A;
     query: (args: A) => Prisma.PrismaPromise<R>;
   }): Promise<R> {
-    const [, result] = await statementLimit.run(undefined, (bound, timed) =>
-      base.$transaction(
-        [enterScope(base, workspace, bound), query(args)],
-        timed,
+    const [, result] = await refusingWhenBusy(
+      workspace,
+      statementLimit.run(undefined, (bound, timed) =>
+        base.$transaction(
+          [enterScope(base, workspace, bound), query(args)],
+          timed,
+        ),
       ),
     );
     return result;

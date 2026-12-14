@@ -1,10 +1,12 @@
 import { Prisma } from '@prisma/client';
 import {
+  isDatabaseBusy,
   isDatabaseError,
   isDatabaseUnavailable,
   isStatementCanceled,
+  refuseWhenBusy,
 } from './database-fault';
-import { StatementTimeoutError } from './prisma.errors';
+import { DatabaseBusyError, StatementTimeoutError } from './prisma.errors';
 
 const known = (code: string, message: string, originalCode?: string) =>
   new Prisma.PrismaClientKnownRequestError(message, {
@@ -122,5 +124,54 @@ describe('isStatementCanceled', () => {
     new Error('canceling statement due to statement timeout'),
   ])('keeps any other failure as it is', (error) => {
     expect(isStatementCanceled(error)).toBe(false);
+  });
+});
+
+describe('isDatabaseBusy', () => {
+  const noFreeConnection = known(
+    'P2028',
+    'Transaction API error: Unable to start a transaction in the given time.',
+  );
+  const expired = known(
+    'P2028',
+    'Transaction API error: A commit cannot be executed on an expired transaction. The timeout for this transaction was 20000 ms, however 20012 ms passed since the start of the transaction.',
+  );
+
+  it.each([
+    ['no connection freed in time', noFreeConnection],
+    ['a transaction that outlived its timeout', expired],
+  ])('recognizes %s', (_, error) => {
+    expect(isDatabaseBusy(error)).toBe(true);
+  });
+
+  it.each([
+    known(
+      'P2028',
+      'Transaction API error: Transaction already closed: A commit cannot be executed on a committed transaction.',
+    ),
+    known('P2028', 'Transaction API error: Transaction not found.'),
+    known('P2024', 'Unable to start a transaction in the given time.'),
+    new Error('Unable to start a transaction in the given time.'),
+  ])('keeps any other failure as it is', (error) => {
+    expect(isDatabaseBusy(error)).toBe(false);
+  });
+
+  it('counts a busy refusal as a database error and not as an outage', () => {
+    const busy = new DatabaseBusyError({ cause: noFreeConnection });
+
+    expect(isDatabaseError(busy)).toBe(true);
+    expect(isDatabaseUnavailable(busy)).toBe(false);
+    expect(busy.cause).toBe(noFreeConnection);
+  });
+
+  it('refuses as busy only while it serves a request', () => {
+    expect(() => refuseWhenBusy(true)(expired)).toThrow(DatabaseBusyError);
+    expect(() => refuseWhenBusy(false)(expired)).toThrow(expired);
+  });
+
+  it('passes any other failure through while it serves a request', () => {
+    const unique = known('P2002', 'Unique constraint failed');
+
+    expect(() => refuseWhenBusy(true)(unique)).toThrow(unique);
   });
 });
