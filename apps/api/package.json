@@ -152,6 +152,10 @@
       "tsx"
     ],
     "rootDir": "src",
+    "roots": [
+      "<rootDir>",
+      "<rootDir>/../test/bench"
+    ],
     "testRegex": ".*\\.spec\\.tsx?$",
     "transform": {
       "^.+\\.(t|j)sx?$": "ts-jest"

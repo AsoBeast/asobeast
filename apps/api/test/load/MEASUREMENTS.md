@@ -9,6 +9,7 @@ hardware, the limits or the fixture change.
 
 ```bash
 pnpm run bench:stack
+export DATABASE_URL=postgresql://asobeast:asobeast@localhost:5434/asobeast_bench
 pnpm --filter api run db:deploy
 pnpm --filter api run bench:small
 pnpm --filter api run bench:target
