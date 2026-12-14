@@ -13,11 +13,22 @@ export function benchDatabaseName(url: string): string {
   return url.split('?')[0].split('/').pop() ?? '';
 }
 
+interface Queryable {
+  query(sql: string): Promise<{ rows: { name: string }[] }>;
+}
+
 export function assertBenchDatabase(url: string | undefined): string {
-  if (!url || !benchDatabaseName(url).endsWith('_bench')) {
+  if (!url || url.includes('#') || !benchDatabaseName(url).endsWith('_bench')) {
     throw new Error(REFUSAL);
   }
   return url;
+}
+
+export async function assertConnectedBenchDatabase(
+  client: Queryable,
+): Promise<void> {
+  const { rows } = await client.query('SELECT current_database() AS name');
+  if (!rows[0]?.name.endsWith('_bench')) throw new Error(REFUSAL);
 }
 
 export function benchEnvironment(): void {

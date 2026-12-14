@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Store } from '@prisma/client';
 import { Client } from 'pg';
+import { assertConnectedBenchDatabase } from '../bench-database';
 import type { BenchTable } from './expected-rows';
 import type { Phrase } from './keyword-universe';
 
@@ -37,6 +38,12 @@ export async function openBenchSql(
   if (!Number.isSafeInteger(seed)) throw new Error(`bad seed ${seed}`);
   const client = new Client({ connectionString: url });
   await client.connect();
+  try {
+    await assertConnectedBenchDatabase(client);
+  } catch (error) {
+    await client.end();
+    throw error;
+  }
   const inserted = new Map<BenchTable, number>();
   const run = async (label: string, sql: string, params: unknown[] = []) => {
     const started = performance.now();
