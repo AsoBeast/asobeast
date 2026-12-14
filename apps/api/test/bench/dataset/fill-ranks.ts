@@ -29,11 +29,11 @@ function categoryRankSql(sql: BenchSql): string {
 function auditSql(sql: BenchSql): string {
   const h = hasher(sql);
   return `INSERT INTO "AuditScore" ("appId", "date", "overall", "coveredWeight", "totalWeight", "factors", "rubricVersion", "confidence", "createdAt")
-    SELECT a.id, '${sql.anchor}'::date - d, 40 + ${h(`a.id || ':audit:' || (d / 7)`)} % 55, 80, 100,
+    SELECT a.id, '${sql.anchor}'::date - d, 40 + ${h(`a.id || ':audit:' || (d / 7)`)} % 55, 100, 100,
       jsonb_build_array(
-        jsonb_build_object('id', 'title', 'score', ${h(`a.id || ':t:' || (d / 7)`)} % 100),
-        jsonb_build_object('id', 'description', 'score', ${h(`a.id || ':d:' || (d / 7)`)} % 100),
-        jsonb_build_object('id', 'ratings', 'score', ${h(`a.id || ':r:' || (d / 7)`)} % 100)),
+        jsonb_build_object('id', 'title', 'weight', 30, 'confidence', 1, 'score', ${h(`a.id || ':t:' || (d / 7)`)} % 11),
+        jsonb_build_object('id', 'description', 'weight', 50, 'confidence', 1, 'score', ${h(`a.id || ':d:' || (d / 7)`)} % 5),
+        jsonb_build_object('id', 'ratings', 'weight', 20, 'confidence', 1, 'score', ${h(`a.id || ':r:' || (d / 7)`)} % 11)),
       '${AUDIT_RUBRIC_VERSION}', 0.8, ('${sql.anchor}'::date - d)::timestamp + interval '6 hours'
     FROM ${APP_MARKETS_FROM}
       CROSS JOIN LATERAL generate_series(1, a.history) d
