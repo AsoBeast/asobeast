@@ -5,6 +5,7 @@ import {
   type BenchLog,
   type BenchMeta,
   assertCleanBenchState,
+  clearBenchMeta,
   clearStatistics,
   disableAutovacuum,
   stdoutLog,
@@ -117,6 +118,7 @@ async function tableBytes(client: Client): Promise<Map<string, number>> {
 async function prepare(sql: BenchSql, log: BenchLog): Promise<void> {
   await sql.client.query('CREATE EXTENSION IF NOT EXISTS pg_stat_statements');
   await assertCleanBenchState(sql.client, log);
+  await clearBenchMeta(sql.client);
   await truncateBenchTables(sql.client);
   await clearStatistics(sql.client);
   await disableAutovacuum(sql.client);

@@ -1,6 +1,10 @@
 import { Client } from 'pg';
 import { assertBenchDatabase, benchDatabaseName } from '../bench-database';
-import { assertCleanBenchState, readBenchMeta } from './bench-meta';
+import {
+  assertCleanBenchState,
+  readBenchMeta,
+  writeBenchMeta,
+} from './bench-meta';
 import { BENCH_TABLES, type BenchTable, seededRows } from './expected-rows';
 import { type SeedReport, seedDataset } from './seed-dataset';
 
@@ -120,6 +124,27 @@ describe('seedDataset at S', () => {
     );
     expect(locks).toBe(0);
     await lock.end().catch(() => undefined);
+  });
+
+  it('forgets the previous seed when a seed fails after truncating', async () => {
+    const before = await readBenchMeta(client);
+    if (!before) throw new Error('no earlier seed');
+    await writeBenchMeta(client, { ...before, size: 'L' });
+    await client.query(
+      `CREATE FUNCTION bench_refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused by the spec'; END $$`,
+    );
+    await client.query(
+      'CREATE TRIGGER bench_refuse BEFORE INSERT ON "Workspace" EXECUTE FUNCTION bench_refuse()',
+    );
+    try {
+      await expect(seedDataset(url, 'S', 'stale', quiet)).rejects.toThrow(
+        'refused by the spec',
+      );
+    } finally {
+      await client.query('DROP TRIGGER bench_refuse ON "Workspace"');
+      await client.query('DROP FUNCTION bench_refuse()');
+    }
+    expect(await readBenchMeta(client)).toBeNull();
   });
 
   it('creates pg_stat_statements', async () => {

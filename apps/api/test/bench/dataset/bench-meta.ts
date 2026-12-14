@@ -63,6 +63,10 @@ export async function writeBenchMeta(
   );
 }
 
+export async function clearBenchMeta(client: Client): Promise<void> {
+  await client.query('DROP TABLE IF EXISTS bench.meta');
+}
+
 export async function disableAutovacuum(client: Client): Promise<void> {
   for (const table of BENCH_TABLES) {
     await client.query(
