@@ -15,6 +15,7 @@ export interface ActivityDelta {
 }
 
 const SAMPLE_EVERY_MS = 250;
+const IDLE_STATS_FLUSH_MS = 11_000;
 
 const BUSY_CONNECTIONS_SQL = `SELECT count(*)::int AS busy FROM pg_stat_activity
   WHERE datname = current_database() AND pid <> pg_backend_pid() AND state <> 'idle'`;
@@ -34,6 +35,10 @@ export function deltaOf(
     tempBytes: after.tempBytes - before.tempBytes,
     peakConnections,
   };
+}
+
+function statsPublished(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, IDLE_STATS_FLUSH_MS));
 }
 
 export async function activitySnapshot(
@@ -76,16 +81,24 @@ export async function measureActivity<T>(
   });
   await sampler.connect();
   let stopped = false;
-  const before = await activitySnapshot(observer);
-  const sampling = sampleConnections(sampler, () => stopped);
+  let sampling: Promise<number[]> | undefined;
   try {
+    await statsPublished();
+    const before = await activitySnapshot(observer);
+    sampling = sampleConnections(sampler, () => stopped);
     const result = await work();
-    const after = await activitySnapshot(observer);
+    const workEnded = performance.now();
     stopped = true;
-    return [result, deltaOf(before, after, peak(await sampling))];
+    const peakConnections = peak(await sampling);
+    await statsPublished();
+    const after = await activitySnapshot(observer);
+    return [
+      result,
+      deltaOf(before, { ...after, at: workEnded }, peakConnections),
+    ];
   } finally {
     stopped = true;
-    await sampling.catch(() => undefined);
+    await sampling?.catch(() => undefined);
     await sampler.end();
   }
 }
