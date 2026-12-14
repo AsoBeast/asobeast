@@ -56,9 +56,17 @@ export const PAGE_CASES: PageCase[] = [
     path: (ids) => `/apps/${ids.operatorApp}`,
     ready: (page) =>
       page
-        .locator('[data-slot="stat-tile"]')
-        .filter({ hasText: /of [\d,]+ tracked/ })
-        .first(),
+        .locator("main")
+        .filter({
+          has: page
+            .locator('[data-slot="stat-tile"]')
+            .filter({ hasText: /of [\d,]+ tracked/ }),
+        })
+        .filter({
+          has: page.getByRole("region", {
+            name: "Search visibility over time",
+          }),
+        }),
   },
   {
     key: "metadata",
