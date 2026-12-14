@@ -285,7 +285,7 @@ describe('parseTimeFactor', () => {
     expect(parseTimeFactor('2.5')).toBe(2.5);
   });
 
-  it.each(['0', '-1', 'x'])('refuses %s', (raw) => {
+  it.each(['0', '-1', 'x', 'Infinity', '1e309'])('refuses %s', (raw) => {
     expect(() => parseTimeFactor(raw)).toThrow(
       'BENCH_TIME_FACTOR must be a positive number',
     );

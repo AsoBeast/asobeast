@@ -213,7 +213,7 @@ export function calibrationSummary(
 export function parseTimeFactor(raw: string | undefined): number {
   if (raw === undefined || raw === '') return 1;
   const factor = Number(raw);
-  if (!(factor > 0)) {
+  if (!(Number.isFinite(factor) && factor > 0)) {
     throw new Error('BENCH_TIME_FACTOR must be a positive number');
   }
   return factor;
