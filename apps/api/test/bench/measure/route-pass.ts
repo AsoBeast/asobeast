@@ -83,6 +83,14 @@ function tripsCeiling(sent: Sent): boolean {
   return sent.status >= 500 || sent.ms >= ABSOLUTE_CEILING_MS;
 }
 
+interface Sample {
+  sent: Sent;
+  totals: StatementTotals;
+}
+
+const failed = ({ sent }: Sample): boolean =>
+  sent.status < 200 || sent.status >= 300 || tripsCeiling(sent);
+
 export async function measureRoute(
   { agent, observer, ids, clock = () => process.hrtime.bigint() }: RouteTarget,
   routeCase: RouteCase,
@@ -103,18 +111,20 @@ export async function measureRoute(
     if (i >= options.warmups || tripsCeiling(sent)) recorded.push(sent);
     if (tripsCeiling(sent)) break;
   }
-  const totals: StatementTotals[] = [];
-  const sampled: Sent[] = [];
+  const samples: Sample[] = [];
   const timedTripped = recorded.some(tripsCeiling);
   const sampleCount = timedTripped ? 1 : options.samples;
-  for (let i = 0; i < sampleCount && !sampled.some(tripsCeiling); i += 1) {
-    totals.push(
-      await countStatements(observer, async () => {
-        sampled.push(await timed());
-      }),
-    );
+  for (let i = 0; i < sampleCount && !samples.some(failed); i += 1) {
+    const sent: Sent[] = [];
+    const totals = await countStatements(observer, async () => {
+      sent.push(await timed());
+    });
+    samples.push({ sent: sent[0], totals });
   }
-  const failedSamples = timedTripped ? [] : sampled.filter(tripsCeiling);
+  const good = samples.filter((sample) => !failed(sample));
+  const failedSamples = timedTripped
+    ? []
+    : samples.filter(failed).map((sample) => sample.sent);
   const counted = [...recorded, ...failedSamples];
   const timing = summarize(recorded.map((sent) => sent.ms));
   return {
@@ -130,7 +140,9 @@ export async function measureRoute(
       50,
     ),
     stoppedEarly: counted.some(tripsCeiling),
-    totals: smallestTotals(totals),
+    totals: smallestTotals(
+      (good.length > 0 ? good : samples).map((sample) => sample.totals),
+    ),
   };
 }
 

@@ -30,6 +30,29 @@ const NO_STATEMENTS = {
       ],
     }),
 } as unknown as Client;
+function countingObserver(statements: number[]): Client {
+  let read = 0;
+  return {
+    query: (sql: string) => {
+      if (sql.includes('reset')) return Promise.resolve({ rows: [] });
+      const count = statements[Math.min(read, statements.length - 1)];
+      read += 1;
+      return Promise.resolve({
+        rows: [
+          {
+            statements: String(count),
+            rows: '1',
+            blocks: '1',
+            blocksRead: '0',
+            tempBlocks: '0',
+            slowestMs: '1',
+          },
+        ],
+      });
+    },
+  } as unknown as Client;
+}
+
 const OPTIONS = { runs: 5, warmups: 0, samples: 3 };
 
 function fakeAgent(statuses: number[]): RouteAgent & { sent: string[] } {
@@ -124,6 +147,34 @@ describe('measureRoute', () => {
     expect(measure.statuses).toEqual([200, 200, 200, 200, 200, 503]);
     expect(measure.stoppedEarly).toBe(true);
     expect(agent.sent).toHaveLength(5 + 1);
+  });
+
+  it('keeps a failed sample out of the statement count while a good one exists', async () => {
+    const measure = await measureRoute(
+      {
+        agent: fakeAgent([200, 200, 200, 200, 200, 200, 503]),
+        observer: countingObserver([10, 1]),
+        ids: IDS,
+      },
+      CASE,
+      OPTIONS,
+    );
+    expect(measure.stoppedEarly).toBe(true);
+    expect(measure.totals.statements).toBe(10);
+  });
+
+  it('fails the case and drops the count of a statement sample that answered outside 2xx', async () => {
+    const measure = await measureRoute(
+      {
+        agent: fakeAgent([200, 200, 200, 200, 200, 200, 429]),
+        observer: countingObserver([10, 1]),
+        ids: IDS,
+      },
+      CASE,
+      OPTIONS,
+    );
+    expect(measure.statuses).toContain(429);
+    expect(measure.totals.statements).toBe(10);
   });
 
   it('counts a statement sample at the ceiling in the slowest time only', async () => {
