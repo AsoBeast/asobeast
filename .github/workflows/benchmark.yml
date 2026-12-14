@@ -60,7 +60,13 @@ jobs:
           runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow benchmark.yml --branch main --status completed --limit 10 --json databaseId --jq ".[].databaseId | select(. != ${RUN_ID})")
           for run in $runs; do
             if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "benchmark-${BENCH_SIZE}" --dir bench-previous; then
-              compare=$(find bench-previous -name '*-fresh-*.json' | sort | tail -n 1)
+              compare=""
+              for report in $(find bench-previous -name '*-fresh-*.json' | sort -r); do
+                if jq -e 'has("plans")' "$report" > /dev/null; then
+                  compare="$report"
+                  break
+                fi
+              done
               if [ -n "$compare" ]; then
                 echo "comparing plans with run ${run}"
                 echo "BENCH_COMPARE=${GITHUB_WORKSPACE}/${compare}" >> "$GITHUB_ENV"
