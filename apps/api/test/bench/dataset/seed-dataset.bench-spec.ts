@@ -126,6 +126,24 @@ describe('seedDataset at S', () => {
     await lock.end().catch(() => undefined);
   });
 
+  it('leaves lock sessions of another database alone', async () => {
+    const other = new URL(url);
+    other.pathname = '/postgres';
+    const lock = new Client({
+      connectionString: other.toString(),
+      application_name: 'bench-lock',
+    });
+    await lock.connect();
+    try {
+      await assertCleanBenchState(client, quiet.log);
+      await expect(lock.query('SELECT 1 AS n')).resolves.toMatchObject({
+        rows: [{ n: 1 }],
+      });
+    } finally {
+      await lock.end().catch(() => undefined);
+    }
+  });
+
   it('forgets the previous seed when a seed fails after truncating', async () => {
     const before = await readBenchMeta(client);
     if (!before) throw new Error('no earlier seed');
