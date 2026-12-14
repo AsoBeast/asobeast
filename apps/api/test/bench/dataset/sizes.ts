@@ -39,6 +39,7 @@ export const RETENTION_DAYS = {
   shelves: 365,
   categoryRanks: 365,
   charts: 365,
+  deliveries: 30,
 } as const;
 export const PAST_RETENTION_DAYS = 1;
 export const OPERATOR_HISTORY_DAYS =

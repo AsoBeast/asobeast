@@ -23,6 +23,8 @@ const OWNED_TABLES: BenchTable[] = [
   'AppLocalization',
   'Review',
   'AlertEvent',
+  'Webhook',
+  'AlertDelivery',
   'ActionItem',
   'CategoryRank',
   'AuditScore',
@@ -89,6 +91,15 @@ describe('listings, signals and charts at S', () => {
         `SELECT count(*) FILTER (WHERE country IS NULL)::int AS home, count(*) FILTER (WHERE localization IS NOT NULL)::int AS tagged FROM "AppSnapshot" WHERE "appId" = 'bench-S-op-a0'`,
       ),
     ).toEqual({ home: 31, tagged: 0 });
+  });
+
+  it('delivers alerts to one webhook per workspace as far back as the alerts', async () => {
+    expect(
+      await firstRow(
+        sql,
+        `SELECT count(DISTINCT d."webhookId")::int AS hooks, max(d."createdAt"::date) - min(d."createdAt"::date) = (SELECT max("createdAt"::date) - min("createdAt"::date) FROM "AlertEvent") AS "sameReach" FROM "AlertDelivery" d JOIN "Webhook" w ON w.id = d."webhookId"`,
+      ),
+    ).toEqual({ hooks: shapeOf('S').workspaces.length, sameReach: true });
   });
 
   it('leaves one unflushed day of alerts per workspace', async () => {

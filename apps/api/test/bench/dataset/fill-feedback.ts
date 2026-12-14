@@ -17,6 +17,7 @@ import {
   ALERTS_PER_DAY,
   REVIEWS,
   alertDays,
+  deliveryDays,
 } from './expected-rows';
 import { trackedPhrases, trackingWindows } from './keyword-universe';
 import type { DatasetShape, WorkspaceShape } from './sizes';
@@ -76,6 +77,37 @@ function alertSql(sql: BenchSql, days: number): string {
       ${created},
       CASE WHEN d > 0 THEN ${created} + interval '1 hour' END
     FROM generate_series(0, ${days - 1}) d, generate_series(0, ${ALERTS_PER_DAY - 1}) i`;
+}
+
+function webhookSql(): string {
+  return `INSERT INTO "Webhook" ("id", "workspaceId", "url", "events", "createdAt")
+    VALUES ('webhook-' || $1, $1, 'https://bench.invalid/hook', $2::text[], $3::timestamp)`;
+}
+
+function deliverySql(sql: BenchSql, days: number): string {
+  return `INSERT INTO "AlertDelivery" ("id", "channel", "webhookId", "event", "status", "attempt", "createdAt")
+    SELECT 'delivery-' || $1 || '-' || d || '-' || i, 'webhook', 'webhook-' || $1,
+      ($2::text[])[1 + i % 4], 'success', 1,
+      ('${sql.anchor}'::date - d)::timestamp + interval '7 hours' + i * interval '1 minute'
+    FROM generate_series(0, ${days - 1}) d, generate_series(0, ${ALERTS_PER_DAY - 1}) i`;
+}
+
+async function fillDeliveries(
+  sql: BenchSql,
+  workspace: WorkspaceShape,
+): Promise<void> {
+  const createdAt = `${sql.anchor} 00:00:00`;
+  await sql.insert('Webhook', workspace.id, webhookSql(), [
+    workspace.id,
+    ALERT_EVENTS,
+    createdAt,
+  ]);
+  await sql.insert(
+    'AlertDelivery',
+    workspace.id,
+    deliverySql(sql, deliveryDays(workspace)),
+    [workspace.id, ALERT_EVENTS],
+  );
 }
 
 function alertSubject(
@@ -181,6 +213,7 @@ export async function fillFeedback(
         workspace.id,
       ],
     );
+    await fillDeliveries(sql, workspace);
     await fillActions(sql, workspace, shape);
   }
 }

@@ -1,8 +1,10 @@
 import {
   CHART_DAYS,
+  DELIVERY_DAYS,
   SHELF_DAYS,
   SNAPSHOT_DAYS,
   checkedDays,
+  deliveryDays,
   expectedRows,
   insertPlan,
   seededRows,
@@ -29,6 +31,8 @@ describe('expected benchmark rows', () => {
     expect(CHART_DAYS).toBe(RETENTION_DAYS.charts + 2);
     expect(SNAPSHOT_DAYS).toBe(RETENTION_DAYS.snapshots + 2);
     expect(SHELF_DAYS).toBe(RETENTION_DAYS.shelves + 2);
+    expect(DELIVERY_DAYS).toBe(RETENTION_DAYS.deliveries + 2);
+    expect(deliveryDays(shapeOf('M').workspaces[0])).toBe(DELIVERY_DAYS);
     expect(serpRowsOf(400)).toBe(
       10 * (RETENTION_DAYS.serp + 2) + 40 * (RETENTION_DAYS.serpDeep + 2),
     );
