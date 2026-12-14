@@ -43,6 +43,7 @@ export const BENCH_TABLES = [
   'CategoryRank',
   'AuditScore',
   'ShelfEntry',
+  'ShelfRead',
   'DailyRun',
   'KeywordDiscovery',
   'AppAnnotation',
@@ -72,9 +73,9 @@ export const CHART_ENTRIES = 100;
 export const CATEGORY_COLLECTIONS = 2;
 export const CHANGE_EVERY_DAYS = 4;
 
-const CHART_DAYS = RETENTION_DAYS.charts + 1;
-const SNAPSHOT_DAYS = RETENTION_DAYS.snapshots + 1;
-const SHELF_DAYS = RETENTION_DAYS.shelves + 1;
+export const CHART_DAYS = RETENTION_DAYS.charts + 1;
+export const SNAPSHOT_DAYS = RETENTION_DAYS.snapshots + 1;
+export const SHELF_DAYS = RETENTION_DAYS.shelves + 1;
 
 export function checkedDays(n: number): number {
   let days = 0;
@@ -169,7 +170,10 @@ export function workspaceRows(
     rows.ActionItem += ACTIONS_PER_APP;
     rows.CategoryRank += CATEGORY_COLLECTIONS * (app.historyDays + 1);
     rows.AuditScore += app.historyDays;
-    rows.ShelfEntry += apps * markets * SHELF_SIZE * shelfDays(app);
+    const pages =
+      app.store === Store.APP_STORE ? apps * markets * shelfDays(app) : 0;
+    rows.ShelfRead += pages;
+    rows.ShelfEntry += pages * SHELF_SIZE;
     rows.KeywordDiscovery += DISCOVERIES_PER_APP;
     rows.AppAnnotation += ANNOTATIONS_PER_APP;
   }

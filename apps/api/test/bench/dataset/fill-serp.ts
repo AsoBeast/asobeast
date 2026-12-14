@@ -6,7 +6,7 @@ import { RETENTION_DAYS, type DatasetShape } from './sizes';
 
 export const SERP_POOL_SIZE = 5000;
 
-function poolIdSql(store: Store, index: string): string {
+export function poolIdSql(store: Store, index: string): string {
   return store === Store.APP_STORE
     ? `'bench-store-app-' || (${index})`
     : `'com.bench.pool' || (${index})`;
