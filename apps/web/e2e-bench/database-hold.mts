@@ -12,7 +12,18 @@ const LOCK_APPLICATION = "bench-lock";
 const POLL_MS = 200;
 const LOCK_WAIT_MS = 10_000;
 const COMPOSE_FILE = resolve(__dirname, "../../..", "docker-compose.bench.yml");
-const PSQL = [
+
+function benchDatabase(): string {
+  const name = URL.parse(process.env.DATABASE_URL ?? "")?.pathname.slice(1);
+  if (!name?.endsWith("_bench") || name.includes("/")) {
+    throw new Error(
+      "the fault case needs DATABASE_URL to name the bench database",
+    );
+  }
+  return name;
+}
+
+const PSQL = () => [
   "compose",
   "-f",
   COMPOSE_FILE,
@@ -23,13 +34,13 @@ const PSQL = [
   "-U",
   "asobeast",
   "-d",
-  "asobeast_bench",
+  benchDatabase(),
 ];
 
 const run = promisify(execFile);
 
 async function scalar(sql: string): Promise<number> {
-  const { stdout } = await run("docker", [...PSQL, "-Atc", sql]);
+  const { stdout } = await run("docker", [...PSQL(), "-Atc", sql]);
   return Number(stdout.trim());
 }
 
@@ -48,18 +59,21 @@ async function lockGranted(): Promise<boolean> {
 }
 
 async function terminate(holder: ChildProcess): Promise<void> {
-  await scalar(
-    `SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity
-     WHERE application_name = '${LOCK_APPLICATION}'`,
-  );
-  holder.kill();
+  try {
+    await scalar(
+      `SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity
+       WHERE application_name = '${LOCK_APPLICATION}'`,
+    );
+  } finally {
+    holder.kill();
+  }
 }
 
 export async function holdTable(table: string): Promise<DatabaseHold> {
   const holder = spawn(
     "docker",
     [
-      ...PSQL,
+      ...PSQL(),
       "-c",
       `SET application_name = '${LOCK_APPLICATION}'; BEGIN; LOCK TABLE "${table}" IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(120);`,
     ],
@@ -71,13 +85,17 @@ export async function holdTable(table: string): Promise<DatabaseHold> {
   });
   const release = () => terminate(holder);
   const deadline = Date.now() + LOCK_WAIT_MS;
-  while (!(await lockGranted())) {
-    if (spawnFailure) throw spawnFailure;
-    if (Date.now() > deadline) {
-      await release();
-      throw new Error(`could not lock ${table} within ${LOCK_WAIT_MS} ms`);
+  try {
+    while (!(await lockGranted())) {
+      if (spawnFailure) throw spawnFailure;
+      if (Date.now() > deadline) {
+        throw new Error(`could not lock ${table} within ${LOCK_WAIT_MS} ms`);
+      }
+      await delay(POLL_MS);
     }
-    await delay(POLL_MS);
+  } catch (error) {
+    await release().catch(() => undefined);
+    throw error;
   }
   return { release };
 }
@@ -85,7 +103,7 @@ export async function holdTable(table: string): Promise<DatabaseHold> {
 export function backendsWaiting(): Promise<number> {
   return scalar(
     `SELECT count(*) FROM pg_stat_activity
-     WHERE datname = 'asobeast_bench' AND state = 'active'
+     WHERE datname = current_database() AND state = 'active'
        AND wait_event_type = 'Lock' AND query LIKE '%"KeywordRanking"%'
        AND application_name <> '${LOCK_APPLICATION}'`,
   );
