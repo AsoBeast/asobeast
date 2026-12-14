@@ -77,6 +77,12 @@ export function planWarnings(plan: PlanNode): string[] {
   return [...new Set(seqScans), ...(spilled ? [SPILLED] : [])];
 }
 
+export const PLAN_DIFF_MIN_MS = 100;
+
+function worthComparing(before: PlanCapture, after: PlanCapture): boolean {
+  return Math.max(before.durationMs, after.durationMs) >= PLAN_DIFF_MIN_MS;
+}
+
 export function diffPlans(
   before: PlanCapture[],
   after: PlanCapture[],
@@ -86,7 +92,9 @@ export function diffPlans(
   );
   return after.flatMap((capture) => {
     const previous = earlier.get(`${capture.key}\n${capture.queryKey}`);
-    return previous && previous.shape !== capture.shape
+    return previous &&
+      previous.shape !== capture.shape &&
+      worthComparing(previous, capture)
       ? [
           {
             key: capture.key,
