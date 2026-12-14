@@ -114,6 +114,35 @@ describe('measureRoute', () => {
     expect(measure.maxMs).toBe(ABSOLUTE_CEILING_MS);
   });
 
+  it('fails the case when a statement sample answers a server error', async () => {
+    const agent = fakeAgent([200, 200, 200, 200, 200, 503]);
+    const measure = await measureRoute(
+      { agent, observer: NO_STATEMENTS, ids: IDS },
+      CASE,
+      OPTIONS,
+    );
+    expect(measure.statuses).toEqual([200, 200, 200, 200, 200, 503]);
+    expect(measure.stoppedEarly).toBe(true);
+    expect(agent.sent).toHaveLength(5 + 1);
+  });
+
+  it('counts a statement sample at the ceiling in the slowest time only', async () => {
+    const measure = await measureRoute(
+      {
+        agent: fakeAgent([200]),
+        observer: NO_STATEMENTS,
+        ids: IDS,
+        clock: steppingClock([10, 10, 10, ABSOLUTE_CEILING_MS]),
+      },
+      CASE,
+      { runs: 3, warmups: 0, samples: 3 },
+    );
+    expect(measure.statuses).toEqual([200, 200, 200, 200]);
+    expect(measure.stoppedEarly).toBe(true);
+    expect(measure.p50Ms).toBe(10);
+    expect(measure.maxMs).toBe(ABSOLUTE_CEILING_MS);
+  });
+
   it('stops in the warm up too, so a stuck route costs one request', async () => {
     const agent = fakeAgent([504]);
     const measure = await measureRoute(

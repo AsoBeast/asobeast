@@ -52,15 +52,18 @@ describe('bench app at S', () => {
     probe.searchParams.set('application_name', 'bench-probe');
     const second = await startBenchApp({ databaseUrl: probe.toString() });
     const observer = new Client({ connectionString: url });
-    await observer.connect();
     try {
-      await (await personaAgent(second, 'operator')).get('/apps').expect(200);
-      const { rows } = await observer.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM pg_stat_activity WHERE application_name = 'bench-probe'`,
-      );
-      expect(rows[0].n).toBeGreaterThan(0);
+      await observer.connect();
+      try {
+        await (await personaAgent(second, 'operator')).get('/apps').expect(200);
+        const { rows } = await observer.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_stat_activity WHERE application_name = 'bench-probe'`,
+        );
+        expect(rows[0].n).toBeGreaterThan(0);
+      } finally {
+        await observer.end();
+      }
     } finally {
-      await observer.end();
       await second.close();
     }
   });

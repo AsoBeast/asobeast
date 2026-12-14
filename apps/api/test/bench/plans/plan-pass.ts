@@ -36,6 +36,11 @@ function postgresLog(since: Date): string {
     ['logs', '--since', since.toISOString(), BENCH_POSTGRES_CONTAINER],
     { encoding: 'utf8', maxBuffer: 1 << 30 },
   );
+  if (read.error || read.status !== 0) {
+    throw new Error(
+      `could not read the ${BENCH_POSTGRES_CONTAINER} log for plans: ${read.error?.message ?? read.stderr.trim()}`,
+    );
+  }
   return `${read.stdout}${read.stderr}`;
 }
 
@@ -66,6 +71,11 @@ async function sendOncePerCase(
   });
   try {
     const agentOf = agentPool(bench);
+    for (const persona of new Set(
+      cases.map((routeCase) => routeCase.persona),
+    )) {
+      await agentOf(persona);
+    }
     for (const routeCase of cases) {
       const agent = await agentOf(routeCase.persona);
       await observer.query(markerSql(routeCase.key));

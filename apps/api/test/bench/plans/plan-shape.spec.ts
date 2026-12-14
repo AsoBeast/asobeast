@@ -127,6 +127,14 @@ describe('diffPlans', () => {
     ).toEqual([{ key: 'a', queryKey: 'q2', before: 'Y', after: 'Z' }]);
   });
 
+  it('compares the plans of a statement a route runs more than once as one set', () => {
+    const twice = [capture('a', 'q1', 'X'), capture('a', 'q1', 'Y')];
+    expect(diffPlans(twice, [...twice].reverse())).toEqual([]);
+    expect(
+      diffPlans(twice, [capture('a', 'q1', 'X'), capture('a', 'q1', 'X')]),
+    ).toEqual([{ key: 'a', queryKey: 'q1', before: 'X | Y', after: 'X' }]);
+  });
+
   it('ignores a statement under the threshold in both runs, whose plan choice is a coin flip', () => {
     expect(
       diffPlans(

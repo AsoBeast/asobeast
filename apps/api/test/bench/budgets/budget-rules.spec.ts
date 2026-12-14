@@ -8,6 +8,7 @@ import {
   type BudgetBook,
   calibrate,
   calibrationSummary,
+  ceilingBreaches,
   checkBudgets,
   parseTimeFactor,
   readBudgets,
@@ -174,6 +175,16 @@ describe('calibrate', () => {
     expect(Object.keys(next.M ?? {})).toEqual(['GET /ok']);
   });
 
+  it('gives no budget to a case that answered outside 2xx', () => {
+    const next = calibrate({}, 'M', [
+      run('fresh', [
+        m('GET /missing', { p50: 10, max: 10 }, 3, [200, 404]),
+        m('GET /ok', { p50: 10, max: 10 }, 3),
+      ]),
+    ]);
+    expect(Object.keys(next.M ?? {})).toEqual(['GET /ok']);
+  });
+
   it('keeps the other sizes and writes keys sorted', () => {
     const next = calibrate(
       { S: { 'GET /s': { p50Ms: 100, statements: 1 } } },
@@ -187,6 +198,21 @@ describe('calibrate', () => {
     );
     expect(Object.keys(next.M ?? {})).toEqual(['GET /a', 'GET /z']);
     expect(next.S).toEqual({ 'GET /s': { p50Ms: 100, statements: 1 } });
+  });
+});
+
+describe('ceilingBreaches', () => {
+  it('names a route at the ceiling even without a budget', () => {
+    expect(
+      ceilingBreaches([
+        run('fresh', [
+          m('GET /apps', { p50: 50, max: 80 }, 4),
+          m('GET /slow', { p50: 50, max: 12_000 }, 4),
+        ]),
+      ]),
+    ).toEqual([
+      'GET /slow max 12000 ms reached the ceiling of 10000 ms (fresh)',
+    ]);
   });
 });
 
