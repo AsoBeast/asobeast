@@ -42,6 +42,7 @@
     "bench:target": "BENCH_SCALE=target pnpm run bench",
     "bench:stress": "BENCH_SCALE=stress pnpm run bench",
     "bench:seed": "pnpm -w run build:packages && ts-node --transpile-only --project tsconfig.json test/bench/seed.ts",
+    "bench:serve": "ts-node --transpile-only --project tsconfig.json test/bench/app/serve.ts",
     "email:dev": "email dev --dir src/mail/previews --port 3030"
   },
   "dependencies": {
