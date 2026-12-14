@@ -1,5 +1,5 @@
 import { Client } from 'pg';
-import { assertBenchDatabase, benchDatabaseName } from '../bench-database';
+import { assertBenchDatabase } from '../bench-database';
 import {
   assertCleanBenchState,
   readBenchMeta,
@@ -109,7 +109,7 @@ describe('seedDataset at S', () => {
     await lock.connect();
     lock.on('error', () => undefined);
     await client.query(
-      `ALTER DATABASE ${benchDatabaseName(url)} SET auto_explain.log_min_duration = 100`,
+      `DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET auto_explain.log_min_duration = 100', current_database()); END $$`,
     );
     await assertCleanBenchState(client, quiet.log);
     const settings = await scalar(

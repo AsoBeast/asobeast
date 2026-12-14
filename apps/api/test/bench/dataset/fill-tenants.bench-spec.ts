@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import * as argon2 from 'argon2';
+import { sha256 } from '../../../src/auth/password-hash';
 import { DEFAULT_WORKSPACE_ID } from '../../../src/common/tenancy/default-workspace';
 import type { BenchSql } from './bench-sql';
 import {
@@ -73,7 +73,7 @@ describe('fillTenants at S', () => {
     const rows = await allRows<{ email: string }>(
       sql,
       'SELECT u.email FROM "ApiToken" t JOIN "User" u ON u.id = t."userId" WHERE t."tokenHash" = $1',
-      [createHash('sha256').update(BENCH_TOKEN).digest('hex')],
+      [sha256(BENCH_TOKEN)],
     );
     expect(rows).toEqual([{ email: personaEmail('operator') }]);
   });
