@@ -8,6 +8,7 @@ import {
   type BudgetBook,
   calibrate,
   calibrationSummary,
+  ceilingBreaches,
   checkBudgets,
   parseTimeFactor,
   readBudgets,
@@ -187,6 +188,21 @@ describe('calibrate', () => {
     );
     expect(Object.keys(next.M ?? {})).toEqual(['GET /a', 'GET /z']);
     expect(next.S).toEqual({ 'GET /s': { p50Ms: 100, statements: 1 } });
+  });
+});
+
+describe('ceilingBreaches', () => {
+  it('names a route at the ceiling even without a budget', () => {
+    expect(
+      ceilingBreaches([
+        run('fresh', [
+          m('GET /apps', { p50: 50, max: 80 }, 4),
+          m('GET /slow', { p50: 50, max: 12_000 }, 4),
+        ]),
+      ]),
+    ).toEqual([
+      'GET /slow max 12000 ms reached the ceiling of 10000 ms (fresh)',
+    ]);
   });
 });
 

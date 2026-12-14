@@ -4,6 +4,7 @@ import {
   type BudgetVerdict,
   calibrate,
   calibrationSummary,
+  ceilingBreaches,
   checkBudgets,
   parseTimeFactor,
   readBudgets,
@@ -151,6 +152,10 @@ describe(`route benchmark at ${size}`, () => {
   it('answers every case with fresh statistics', () => {
     expect(results.fresh?.routes).toHaveLength(ROUTE_CASES.length);
     expect(unexpectedStatuses(results.fresh)).toEqual([]);
+  });
+
+  it('answers every case under the absolute ceiling, calibrating or not', () => {
+    expect(ceilingBreaches(measured())).toEqual([]);
   });
 
   it('stays inside every budget', () => {
