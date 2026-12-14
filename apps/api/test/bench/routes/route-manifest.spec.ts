@@ -18,6 +18,7 @@ const SAMPLE_IDS: BenchIds = {
   keyword: 'bench-kw-ios-us-term-1',
   action: 'action-bench-S-op-a0-0',
   inspection: 'inspect-default-0',
+  webhook: 'webhook-ws_default',
   localization: 'en-US',
   workspace: 'bench-S-w0',
   rangeFrom: '2025-12-15',
@@ -68,6 +69,15 @@ describe('route manifest', () => {
         (t) => !measured.has(t) && !(t in EXCLUDED_ROUTES),
       ),
     ).toEqual([]);
+  });
+
+  it('reads the deliveries of exactly one channel', () => {
+    const deliveries = ROUTE_CASES.find(
+      (c) => c.key === 'GET /alerts/deliveries',
+    );
+    expect(deliveries?.query?.(SAMPLE_IDS)).toEqual({
+      webhookId: 'webhook-ws_default',
+    });
   });
 
   it('gives every case a unique key', () => {

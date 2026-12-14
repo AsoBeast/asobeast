@@ -150,6 +150,7 @@ const BENCH_CHART = chartKeys(shapeOf('S'))[0];
 const yearSpan = span(QUERY_BOUNDS.historyDays.max);
 
 const QUERIES: Record<string, IdsTo> = {
+  '/alerts/deliveries': (ids) => ({ webhookId: ids.webhook }),
   '/apps/{id}/rankings': yearSpan,
   '/apps/{id}/rankings/compare': yearSpan,
   '/apps/{id}/visibility-history': yearSpan,

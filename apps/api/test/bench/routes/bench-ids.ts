@@ -10,6 +10,7 @@ export interface BenchIds {
   keyword: string;
   action: string;
   inspection: string;
+  webhook: string;
   localization: string;
   workspace: string;
   rangeFrom: string;
@@ -86,6 +87,12 @@ export async function resolveBenchIds(
       client,
       'an inspection',
       `SELECT id FROM "KeywordInspection" WHERE "workspaceId" = $1 ORDER BY "requestedAt" DESC LIMIT 1`,
+      [operator?.id],
+    ),
+    webhook: await firstId(
+      client,
+      'a webhook',
+      'SELECT id FROM "Webhook" WHERE "workspaceId" = $1 ORDER BY id LIMIT 1',
       [operator?.id],
     ),
     localization: BENCH_LOCALIZATION,
