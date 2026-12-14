@@ -1,12 +1,39 @@
 import {
+  CHART_DAYS,
+  SHELF_DAYS,
+  SNAPSHOT_DAYS,
   checkedDays,
   expectedRows,
   insertPlan,
   seededRows,
+  serpRowsOf,
 } from './expected-rows';
-import { BENCH_SIZES, MAX_ROWS_PER_INSERT, baseShape, shapeOf } from './sizes';
+import {
+  BENCH_SIZES,
+  MAX_ROWS_PER_INSERT,
+  RETENTION_DAYS,
+  baseShape,
+  shapeOf,
+} from './sizes';
 
 describe('expected benchmark rows', () => {
+  it('reaches one day past each retention default, so one retention run has a night to prune', () => {
+    for (const size of ['M', 'L'] as const) {
+      for (const app of shapeOf(size).workspaces[0].apps) {
+        expect({ size, history: app.historyDays }).toEqual({
+          size,
+          history: RETENTION_DAYS.rankings + 1,
+        });
+      }
+    }
+    expect(CHART_DAYS).toBe(RETENTION_DAYS.charts + 2);
+    expect(SNAPSHOT_DAYS).toBe(RETENTION_DAYS.snapshots + 2);
+    expect(SHELF_DAYS).toBe(RETENTION_DAYS.shelves + 2);
+    expect(serpRowsOf(400)).toBe(
+      10 * (RETENTION_DAYS.serp + 2) + 40 * (RETENTION_DAYS.serpDeep + 2),
+    );
+  });
+
   it('counts S exactly', () => {
     expect(expectedRows(shapeOf('S'))).toMatchObject({
       Workspace: 2,
