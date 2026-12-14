@@ -62,3 +62,13 @@ export function splitByRoute(log: string): RouteLog[] {
   }
   return routes;
 }
+
+export function markedRoutes(log: string): RouteLog[] {
+  const routes = splitByRoute(log);
+  if (routes.length === 0) {
+    throw new Error(
+      'no route marker reached the bench postgres log; is DATABASE_URL the bench stack this compose project runs?',
+    );
+  }
+  return routes;
+}
