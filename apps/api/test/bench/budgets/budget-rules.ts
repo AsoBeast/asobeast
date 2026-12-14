@@ -36,8 +36,25 @@ export function writeBudgets(book: BudgetBook, path = BUDGETS_FILE): void {
   writeFileSync(path, `${JSON.stringify(book, null, 2)}\n`);
 }
 
+export function answeredOutside2xx(measure: RouteMeasure): boolean {
+  return measure.statuses.some((status) => status < 200 || status >= 300);
+}
+
 function refusedStatuses(measure: RouteMeasure): number[] {
   return [...new Set(measure.statuses.filter((s) => s === 429 || s >= 500))];
+}
+
+function ceilingBreach(measure: RouteMeasure, stats: string): string[] {
+  if (measure.maxMs < ABSOLUTE_CEILING_MS) return [];
+  return [
+    `${measure.key} max ${Math.round(measure.maxMs)} ms reached the ceiling of ${ABSOLUTE_CEILING_MS} ms (${stats})`,
+  ];
+}
+
+export function ceilingBreaches(results: RunResult[]): string[] {
+  return results.flatMap((result) =>
+    result.routes.flatMap((measure) => ceilingBreach(measure, result.stats)),
+  );
 }
 
 function measureBreaches(
@@ -51,14 +68,12 @@ function measureBreaches(
   },
 ): string[] {
   const { key } = measure;
-  const breaches = refusedStatuses(measure).map(
-    (status) => `${key} answered ${status} (${context.stats})`,
-  );
-  if (measure.maxMs >= ABSOLUTE_CEILING_MS) {
-    breaches.push(
-      `${key} max ${Math.round(measure.maxMs)} ms reached the ceiling of ${ABSOLUTE_CEILING_MS} ms (${context.stats})`,
-    );
-  }
+  const breaches = [
+    ...refusedStatuses(measure).map(
+      (status) => `${key} answered ${status} (${context.stats})`,
+    ),
+    ...ceilingBreach(measure, context.stats),
+  ];
   if (!context.budgeted) return breaches;
   if (!budget)
     return [...breaches, `${key} has no budget at ${context.size}; calibrate`];
@@ -123,7 +138,7 @@ export function calibrate(
   const all = results.flatMap((result) => result.routes);
   const unsettled = new Set(
     all
-      .filter((m) => m.stoppedEarly || refusedStatuses(m).length > 0)
+      .filter((m) => m.stoppedEarly || answeredOutside2xx(m))
       .map((m) => m.key),
   );
   const worst = new Map<string, RouteBudget>();

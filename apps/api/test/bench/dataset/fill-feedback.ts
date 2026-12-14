@@ -4,6 +4,7 @@ import {
   ACTION_RULE_CATEGORY,
   ACTION_RULES,
 } from '@asobeast/shared';
+import { actionEvidence } from './action-evidence';
 import { APP_MARKETS_FROM, appMarketParams, appMarkets } from './app-markets';
 import {
   type BenchSql,
@@ -145,7 +146,7 @@ function actionSql(sql: BenchSql): string {
       ($4::text[])[1 + i % 4],
       ${h(`t.app || ':impact:' || i`)} % 100,
       '${ACTION_FORMULA_VERSION}',
-      jsonb_build_object('rule', ${rule}, 'since', to_char(${seen}, 'YYYY-MM-DD')),
+      ($10::jsonb[])[1 + i % array_length($10::jsonb[], 1)] || jsonb_build_object('since', to_char(${seen}, 'YYYY-MM-DD')),
       ${seen} - interval '14 days', ${seen},
       CASE WHEN i >= 35 AND i < 50 THEN ${seen} END,
       CASE WHEN i >= 30 AND i < 35 THEN '${sql.anchor}'::timestamp + interval '7 days' END,
@@ -183,6 +184,7 @@ async function fillActions(
         .map((phrase) => keywordId(w.primary.store, w.market, phrase))
         .join(','),
     ),
+    ACTION_RULES.map((rule) => JSON.stringify(actionEvidence(rule))),
   ]);
 }
 

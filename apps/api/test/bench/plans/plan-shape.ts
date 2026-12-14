@@ -79,30 +79,52 @@ export function planWarnings(plan: PlanNode): string[] {
 
 export const PLAN_DIFF_MIN_MS = 100;
 
-function worthComparing(before: PlanCapture, after: PlanCapture): boolean {
-  return Math.max(before.durationMs, after.durationMs) >= PLAN_DIFF_MIN_MS;
+interface StatementPlans {
+  key: string;
+  queryKey: string;
+  shapes: string;
+  slowestMs: number;
+}
+
+function plansByStatement(
+  captures: PlanCapture[],
+): Map<string, StatementPlans> {
+  const grouped = new Map<string, PlanCapture[]>();
+  for (const capture of captures) {
+    const id = `${capture.key}\n${capture.queryKey}`;
+    grouped.set(id, [...(grouped.get(id) ?? []), capture]);
+  }
+  return new Map(
+    [...grouped].map(([id, runs]) => [
+      id,
+      {
+        key: runs[0].key,
+        queryKey: runs[0].queryKey,
+        shapes: [...new Set(runs.map((run) => run.shape))].sort().join(' | '),
+        slowestMs: Math.max(...runs.map((run) => run.durationMs)),
+      },
+    ]),
+  );
 }
 
 export function diffPlans(
   before: PlanCapture[],
   after: PlanCapture[],
 ): PlanChange[] {
-  const earlier = new Map(
-    before.map((capture) => [`${capture.key}\n${capture.queryKey}`, capture]),
-  );
-  return after.flatMap((capture) => {
-    const previous = earlier.get(`${capture.key}\n${capture.queryKey}`);
-    return previous &&
-      previous.shape !== capture.shape &&
-      worthComparing(previous, capture)
-      ? [
-          {
-            key: capture.key,
-            queryKey: capture.queryKey,
-            before: previous.shape,
-            after: capture.shape,
-          },
-        ]
-      : [];
+  const earlier = plansByStatement(before);
+  return [...plansByStatement(after)].flatMap(([id, later]) => {
+    const previous = earlier.get(id);
+    if (!previous || previous.shapes === later.shapes) return [];
+    if (Math.max(previous.slowestMs, later.slowestMs) < PLAN_DIFF_MIN_MS) {
+      return [];
+    }
+    return [
+      {
+        key: later.key,
+        queryKey: later.queryKey,
+        before: previous.shapes,
+        after: later.shapes,
+      },
+    ];
   });
 }

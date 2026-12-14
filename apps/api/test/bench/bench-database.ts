@@ -34,9 +34,9 @@ export async function assertConnectedBenchDatabase(
 
 export function benchEnvironment(): void {
   process.env.DATABASE_URL ??= BENCH_DATABASE_URL;
-  process.env.REDIS_PORT ??= BENCH_REDIS_PORT;
-  process.env.PIPELINE_REDIS_DB ??= BENCH_REDIS_DB;
-  process.env.REDIS_DB ??= BENCH_REDIS_DB;
+  process.env.REDIS_HOST = 'localhost';
+  process.env.REDIS_PORT = BENCH_REDIS_PORT;
+  process.env.REDIS_DB = BENCH_REDIS_DB;
   process.env.AUTH_SECRET = TEST_AUTH_SECRET;
   process.env.BILLING_ENABLED = 'false';
   process.env.NODE_ENV = 'test';
