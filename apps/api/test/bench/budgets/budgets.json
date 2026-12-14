@@ -1,0 +1,814 @@
+{
+  "S": {
+    "GET /account/deletion": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /actions": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /actions as typical": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /actions/activity": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /actions/ai-status": {
+      "p50Ms": 100,
+      "statements": 3
+    },
+    "GET /actions/summary": {
+      "p50Ms": 100,
+      "statements": 9
+    },
+    "GET /actions/summary as typical": {
+      "p50Ms": 100,
+      "statements": 9
+    },
+    "GET /actions/{id}": {
+      "p50Ms": 100,
+      "statements": 9
+    },
+    "GET /admin/capacity": {
+      "p50Ms": 150,
+      "statements": 37
+    },
+    "GET /admin/proxy-pool": {
+      "p50Ms": 100,
+      "statements": 10
+    },
+    "GET /admin/support/apps": {
+      "p50Ms": 100,
+      "statements": 12
+    },
+    "GET /admin/support/conversion": {
+      "p50Ms": 100,
+      "statements": 10
+    },
+    "GET /admin/support/departures": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /admin/support/overview": {
+      "p50Ms": 100,
+      "statements": 15
+    },
+    "GET /admin/support/users": {
+      "p50Ms": 100,
+      "statements": 11
+    },
+    "GET /admin/support/workspaces": {
+      "p50Ms": 100,
+      "statements": 12
+    },
+    "GET /admin/support/workspaces/{workspaceId}": {
+      "p50Ms": 100,
+      "statements": 14
+    },
+    "GET /ai/status": {
+      "p50Ms": 100,
+      "statements": 3
+    },
+    "GET /alerts/config": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /alerts/deliveries": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /alerts/delivery": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /alerts/events": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /alerts/events as typical": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /app-folders": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /apps": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps as typical": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps/{id}": {
+      "p50Ms": 100,
+      "statements": 9
+    },
+    "GET /apps/{id}/actions": {
+      "p50Ms": 100,
+      "statements": 9
+    },
+    "GET /apps/{id}/annotations": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps/{id}/audit": {
+      "p50Ms": 850,
+      "statements": 73
+    },
+    "GET /apps/{id}/audit/history": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps/{id}/category-ranks": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /apps/{id}/changes": {
+      "p50Ms": 100,
+      "statements": 7
+    },
+    "GET /apps/{id}/changes/impact": {
+      "p50Ms": 100,
+      "statements": 9
+    },
+    "GET /apps/{id}/competitors": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /apps/{id}/competitors/analysis": {
+      "p50Ms": 500,
+      "statements": 25
+    },
+    "GET /apps/{id}/competitors/discovery": {
+      "p50Ms": 1400,
+      "statements": 9
+    },
+    "GET /apps/{id}/competitors/shelf-presence": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /apps/{id}/competitors/since-yesterday": {
+      "p50Ms": 1100,
+      "statements": 10
+    },
+    "GET /apps/{id}/first-run": {
+      "p50Ms": 1850,
+      "statements": 9
+    },
+    "GET /apps/{id}/funnel": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /apps/{id}/funnel/spikes": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /apps/{id}/keyword-countries": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /apps/{id}/keyword-discoveries": {
+      "p50Ms": 100,
+      "statements": 12
+    },
+    "GET /apps/{id}/keyword-field": {
+      "p50Ms": 100,
+      "statements": 13
+    },
+    "GET /apps/{id}/keyword-fields": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /apps/{id}/keyword-fields/market": {
+      "p50Ms": 100,
+      "statements": 14
+    },
+    "GET /apps/{id}/keywords": {
+      "p50Ms": 500,
+      "statements": 21
+    },
+    "GET /apps/{id}/keywords as operator-token": {
+      "p50Ms": 450,
+      "statements": 22
+    },
+    "GET /apps/{id}/keywords/compare": {
+      "p50Ms": 150,
+      "statements": 9
+    },
+    "GET /apps/{id}/keywords/compare?app=play": {
+      "p50Ms": 100,
+      "statements": 9
+    },
+    "GET /apps/{id}/keywords/spider": {
+      "p50Ms": 100,
+      "statements": 7
+    },
+    "GET /apps/{id}/keywords/{keywordId}/breakdown": {
+      "p50Ms": 100,
+      "statements": 15
+    },
+    "GET /apps/{id}/keywords?app=play": {
+      "p50Ms": 150,
+      "statements": 19
+    },
+    "GET /apps/{id}/keywords?country=us": {
+      "p50Ms": 250,
+      "statements": 20
+    },
+    "GET /apps/{id}/keywords?sort=competitors": {
+      "p50Ms": 450,
+      "statements": 21
+    },
+    "GET /apps/{id}/listing-markets": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /apps/{id}/localizations": {
+      "p50Ms": 100,
+      "statements": 9
+    },
+    "GET /apps/{id}/localizations/{localization}/targets": {
+      "p50Ms": 450,
+      "statements": 21
+    },
+    "GET /apps/{id}/market-suggestions": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /apps/{id}/metadata/audit": {
+      "p50Ms": 450,
+      "statements": 27
+    },
+    "GET /apps/{id}/peer-comparison": {
+      "p50Ms": 200,
+      "statements": 10
+    },
+    "GET /apps/{id}/rank-distribution-history": {
+      "p50Ms": 150,
+      "statements": 9
+    },
+    "GET /apps/{id}/rankings": {
+      "p50Ms": 150,
+      "statements": 7
+    },
+    "GET /apps/{id}/rankings as operator-token": {
+      "p50Ms": 150,
+      "statements": 8
+    },
+    "GET /apps/{id}/rankings/compare": {
+      "p50Ms": 100,
+      "statements": 19
+    },
+    "GET /apps/{id}/rankings?app=play": {
+      "p50Ms": 100,
+      "statements": 7
+    },
+    "GET /apps/{id}/ratings-history": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps/{id}/reviews": {
+      "p50Ms": 100,
+      "statements": 13
+    },
+    "GET /apps/{id}/reviews/histogram": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps/{id}/reviews/reply-guidelines": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /apps/{id}/reviews/themes": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /apps/{id}/run-status": {
+      "p50Ms": 1850,
+      "statements": 14
+    },
+    "GET /apps/{id}/screenshots": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /apps/{id}/serp-movers": {
+      "p50Ms": 850,
+      "statements": 8
+    },
+    "GET /apps/{id}/setup": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps/{id}/summary": {
+      "p50Ms": 350,
+      "statements": 40
+    },
+    "GET /apps/{id}/visibility-history": {
+      "p50Ms": 150,
+      "statements": 9
+    },
+    "GET /auth/me": {
+      "p50Ms": 100,
+      "statements": 3
+    },
+    "GET /auth/plan": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /auth/status": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /auth/tokens": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /changes/recent": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /charts": {
+      "p50Ms": 100,
+      "statements": 11
+    },
+    "GET /charts/follows": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /charts/genres": {
+      "p50Ms": 100,
+      "statements": 3
+    },
+    "GET /email-alerts": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /jobs/budget": {
+      "p50Ms": 100,
+      "statements": 13
+    },
+    "GET /jobs/daily-runs": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /jobs/run-status": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /jobs/run-status as typical": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /jobs/store-health": {
+      "p50Ms": 100,
+      "statements": 3
+    },
+    "GET /keyword-inspections": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /keyword-inspections/{inspectionId}": {
+      "p50Ms": 100,
+      "statements": 7
+    },
+    "GET /keywords/{keywordId}/serp": {
+      "p50Ms": 100,
+      "statements": 10
+    },
+    "GET /portfolio": {
+      "p50Ms": 150,
+      "statements": 22
+    },
+    "GET /portfolio as typical": {
+      "p50Ms": 100,
+      "statements": 17
+    },
+    "GET /portfolio/history": {
+      "p50Ms": 150,
+      "statements": 15
+    },
+    "GET /portfolio/insights": {
+      "p50Ms": 150,
+      "statements": 24
+    },
+    "GET /store-connections": {
+      "p50Ms": 100,
+      "statements": 3
+    },
+    "GET /webhooks": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /workspace/checklist": {
+      "p50Ms": 100,
+      "statements": 14
+    },
+    "GET /workspace/checklist as typical": {
+      "p50Ms": 100,
+      "statements": 14
+    },
+    "GET /workspace/team": {
+      "p50Ms": 100,
+      "statements": 5
+    }
+  },
+  "M": {
+    "GET /account/deletion": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /actions": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /actions as typical": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /actions/activity": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /actions/ai-status": {
+      "p50Ms": 100,
+      "statements": 3
+    },
+    "GET /actions/summary": {
+      "p50Ms": 100,
+      "statements": 9
+    },
+    "GET /actions/summary as typical": {
+      "p50Ms": 100,
+      "statements": 9
+    },
+    "GET /actions/{id}": {
+      "p50Ms": 100,
+      "statements": 9
+    },
+    "GET /admin/capacity": {
+      "p50Ms": 750,
+      "statements": 117
+    },
+    "GET /admin/proxy-pool": {
+      "p50Ms": 100,
+      "statements": 10
+    },
+    "GET /admin/support/apps": {
+      "p50Ms": 100,
+      "statements": 12
+    },
+    "GET /admin/support/conversion": {
+      "p50Ms": 2150,
+      "statements": 10
+    },
+    "GET /admin/support/departures": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /admin/support/overview": {
+      "p50Ms": 100,
+      "statements": 15
+    },
+    "GET /admin/support/users": {
+      "p50Ms": 100,
+      "statements": 11
+    },
+    "GET /admin/support/workspaces": {
+      "p50Ms": 100,
+      "statements": 12
+    },
+    "GET /admin/support/workspaces/{workspaceId}": {
+      "p50Ms": 100,
+      "statements": 14
+    },
+    "GET /ai/status": {
+      "p50Ms": 100,
+      "statements": 3
+    },
+    "GET /alerts/config": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /alerts/deliveries": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /alerts/delivery": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /alerts/events": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /alerts/events as typical": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /app-folders": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /apps": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps as typical": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps/{id}": {
+      "p50Ms": 150,
+      "statements": 9
+    },
+    "GET /apps/{id}/actions": {
+      "p50Ms": 100,
+      "statements": 9
+    },
+    "GET /apps/{id}/annotations": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps/{id}/audit/history": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps/{id}/category-ranks": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /apps/{id}/changes": {
+      "p50Ms": 100,
+      "statements": 7
+    },
+    "GET /apps/{id}/changes/impact": {
+      "p50Ms": 550,
+      "statements": 9
+    },
+    "GET /apps/{id}/competitors": {
+      "p50Ms": 150,
+      "statements": 6
+    },
+    "GET /apps/{id}/competitors/discovery": {
+      "p50Ms": 6850,
+      "statements": 16
+    },
+    "GET /apps/{id}/competitors/shelf-presence": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /apps/{id}/funnel": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /apps/{id}/funnel/spikes": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /apps/{id}/keyword-countries": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /apps/{id}/keyword-discoveries": {
+      "p50Ms": 100,
+      "statements": 12
+    },
+    "GET /apps/{id}/keyword-field": {
+      "p50Ms": 150,
+      "statements": 13
+    },
+    "GET /apps/{id}/keyword-fields": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /apps/{id}/keyword-fields/market": {
+      "p50Ms": 100,
+      "statements": 14
+    },
+    "GET /apps/{id}/keywords": {
+      "p50Ms": 6850,
+      "statements": 21
+    },
+    "GET /apps/{id}/keywords as operator-token": {
+      "p50Ms": 6900,
+      "statements": 22
+    },
+    "GET /apps/{id}/keywords/compare": {
+      "p50Ms": 15300,
+      "statements": 9
+    },
+    "GET /apps/{id}/keywords/compare?app=play": {
+      "p50Ms": 15000,
+      "statements": 9
+    },
+    "GET /apps/{id}/keywords/spider": {
+      "p50Ms": 100,
+      "statements": 7
+    },
+    "GET /apps/{id}/keywords/{keywordId}/breakdown": {
+      "p50Ms": 3300,
+      "statements": 23
+    },
+    "GET /apps/{id}/keywords?app=play": {
+      "p50Ms": 6850,
+      "statements": 20
+    },
+    "GET /apps/{id}/keywords?country=us": {
+      "p50Ms": 3450,
+      "statements": 20
+    },
+    "GET /apps/{id}/keywords?sort=competitors": {
+      "p50Ms": 6950,
+      "statements": 21
+    },
+    "GET /apps/{id}/listing-markets": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /apps/{id}/localizations": {
+      "p50Ms": 100,
+      "statements": 9
+    },
+    "GET /apps/{id}/localizations/{localization}/targets": {
+      "p50Ms": 5500,
+      "statements": 21
+    },
+    "GET /apps/{id}/market-suggestions": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /apps/{id}/metadata/audit": {
+      "p50Ms": 6050,
+      "statements": 27
+    },
+    "GET /apps/{id}/peer-comparison": {
+      "p50Ms": 2750,
+      "statements": 10
+    },
+    "GET /apps/{id}/rank-distribution-history": {
+      "p50Ms": 4900,
+      "statements": 9
+    },
+    "GET /apps/{id}/rankings": {
+      "p50Ms": 4900,
+      "statements": 7
+    },
+    "GET /apps/{id}/rankings as operator-token": {
+      "p50Ms": 4850,
+      "statements": 8
+    },
+    "GET /apps/{id}/rankings/compare": {
+      "p50Ms": 3250,
+      "statements": 23
+    },
+    "GET /apps/{id}/rankings?app=play": {
+      "p50Ms": 4850,
+      "statements": 7
+    },
+    "GET /apps/{id}/ratings-history": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps/{id}/reviews": {
+      "p50Ms": 100,
+      "statements": 13
+    },
+    "GET /apps/{id}/reviews/histogram": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps/{id}/reviews/reply-guidelines": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /apps/{id}/reviews/themes": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /apps/{id}/screenshots": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /apps/{id}/setup": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /apps/{id}/summary": {
+      "p50Ms": 4000,
+      "statements": 40
+    },
+    "GET /apps/{id}/visibility-history": {
+      "p50Ms": 5200,
+      "statements": 9
+    },
+    "GET /auth/me": {
+      "p50Ms": 100,
+      "statements": 3
+    },
+    "GET /auth/plan": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /auth/status": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /auth/tokens": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /changes/recent": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /charts": {
+      "p50Ms": 100,
+      "statements": 11
+    },
+    "GET /charts/follows": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /charts/genres": {
+      "p50Ms": 100,
+      "statements": 3
+    },
+    "GET /email-alerts": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /jobs/budget": {
+      "p50Ms": 250,
+      "statements": 13
+    },
+    "GET /jobs/daily-runs": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /jobs/run-status": {
+      "p50Ms": 18350,
+      "statements": 6
+    },
+    "GET /jobs/run-status as typical": {
+      "p50Ms": 100,
+      "statements": 6
+    },
+    "GET /jobs/store-health": {
+      "p50Ms": 100,
+      "statements": 3
+    },
+    "GET /keyword-inspections": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /keyword-inspections/{inspectionId}": {
+      "p50Ms": 100,
+      "statements": 7
+    },
+    "GET /keywords/{keywordId}/serp": {
+      "p50Ms": 100,
+      "statements": 10
+    },
+    "GET /portfolio": {
+      "p50Ms": 1700,
+      "statements": 22
+    },
+    "GET /portfolio as typical": {
+      "p50Ms": 100,
+      "statements": 17
+    },
+    "GET /portfolio/history": {
+      "p50Ms": 2500,
+      "statements": 15
+    },
+    "GET /portfolio/insights": {
+      "p50Ms": 1700,
+      "statements": 24
+    },
+    "GET /store-connections": {
+      "p50Ms": 100,
+      "statements": 3
+    },
+    "GET /webhooks": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /workspace/checklist": {
+      "p50Ms": 100,
+      "statements": 14
+    },
+    "GET /workspace/checklist as typical": {
+      "p50Ms": 100,
+      "statements": 14
+    },
+    "GET /workspace/team": {
+      "p50Ms": 100,
+      "statements": 5
+    }
+  }
+}

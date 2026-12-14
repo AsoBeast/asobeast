@@ -1,8 +1,17 @@
+import { join } from 'node:path';
 import { TEST_AUTH_SECRET } from '../helpers/auth-env';
 import { holdDailyRunAndCanary } from '../helpers/hold-daily-run-and-canary';
 
 export const BENCH_DATABASE_URL =
   'postgresql://asobeast:asobeast@localhost:5434/asobeast_bench';
+const BENCH_COMPOSE_FILE = join(
+  __dirname,
+  '../../../../docker-compose.bench.yml',
+);
+
+export function benchPostgres(...args: string[]): string[] {
+  return ['compose', '-f', BENCH_COMPOSE_FILE, ...args];
+}
 export const BENCH_REDIS_PORT = '6381';
 export const BENCH_REDIS_DB = '3';
 

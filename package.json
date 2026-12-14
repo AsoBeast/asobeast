@@ -35,6 +35,7 @@
     "check:image-defaults": "node .github/scripts/verify-image-defaults.mjs",
     "check:playwright-image": "node .github/scripts/verify-playwright-image.mjs",
     "check:release-versions": "node .github/scripts/verify-release-versions.mjs",
+    "bench": "bash apps/api/test/bench/run.sh",
     "bench:stack": "POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-asobeast} docker compose -f docker-compose.bench.yml up -d --wait",
     "bench:stack:down": "POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-asobeast} docker compose -f docker-compose.bench.yml down -v",
     "docs:dev": "bash scripts/mint.sh dev",

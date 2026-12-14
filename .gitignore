@@ -27,3 +27,4 @@ apps/api/test/fixtures/stripe/raw/
 .playwright-cli/
 .playwright
 .agent-screenshots/
+apps/api/test/bench/out/
