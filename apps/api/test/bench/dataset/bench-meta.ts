@@ -106,7 +106,8 @@ export async function assertCleanBenchState(
   }
   const locks = await client.query(
     `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
-     WHERE application_name = $1 AND pid <> pg_backend_pid()`,
+     WHERE application_name = $1 AND datname = current_database()
+       AND pid <> pg_backend_pid()`,
     [BENCH_LOCK_APPLICATION],
   );
   if ((locks.rowCount ?? 0) > 0) {

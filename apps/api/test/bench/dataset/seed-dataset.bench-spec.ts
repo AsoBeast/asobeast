@@ -1,5 +1,5 @@
 import { Client } from 'pg';
-import { assertBenchDatabase, benchDatabaseName } from '../bench-database';
+import { assertBenchDatabase } from '../bench-database';
 import {
   assertCleanBenchState,
   readBenchMeta,
@@ -109,7 +109,7 @@ describe('seedDataset at S', () => {
     await lock.connect();
     lock.on('error', () => undefined);
     await client.query(
-      `ALTER DATABASE ${benchDatabaseName(url)} SET auto_explain.log_min_duration = 100`,
+      `DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET auto_explain.log_min_duration = 100', current_database()); END $$`,
     );
     await assertCleanBenchState(client, quiet.log);
     const settings = await scalar(
@@ -124,6 +124,24 @@ describe('seedDataset at S', () => {
     );
     expect(locks).toBe(0);
     await lock.end().catch(() => undefined);
+  });
+
+  it('leaves lock sessions of another database alone', async () => {
+    const other = new URL(url);
+    other.pathname = '/postgres';
+    const lock = new Client({
+      connectionString: other.toString(),
+      application_name: 'bench-lock',
+    });
+    await lock.connect();
+    try {
+      await assertCleanBenchState(client, quiet.log);
+      await expect(lock.query('SELECT 1 AS n')).resolves.toMatchObject({
+        rows: [{ n: 1 }],
+      });
+    } finally {
+      await lock.end().catch(() => undefined);
+    }
   });
 
   it('forgets the previous seed when a seed fails after truncating', async () => {

@@ -1,17 +1,9 @@
 import { benchEnvironment } from './bench-database';
-import { BENCH_SEED_DEFAULT } from './dataset/bench-sql';
+import { parseBenchSeed } from './dataset/bench-sql';
 import { type SeedReport, seedDataset } from './dataset/seed-dataset';
 import { parseBenchSize, parseStatsMode } from './dataset/sizes';
 
 const MB = 1024 * 1024;
-
-function parseSeed(raw: string | undefined): number {
-  if (raw === undefined || raw === '') return BENCH_SEED_DEFAULT;
-  const seed = Number(raw);
-  if (!Number.isSafeInteger(seed))
-    throw new Error('BENCH_SEED must be an integer');
-  return seed;
-}
 
 function printReport(report: SeedReport): void {
   const lines = report.tables.map(
@@ -38,7 +30,7 @@ async function main(): Promise<void> {
     process.env.DATABASE_URL ?? '',
     parseBenchSize(process.env.BENCH_SIZE),
     parseStatsMode(process.env.BENCH_STATS),
-    { seed: parseSeed(process.env.BENCH_SEED) },
+    { seed: parseBenchSeed(process.env.BENCH_SEED) },
   );
   printReport(report);
 }
