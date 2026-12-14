@@ -65,9 +65,14 @@ export async function holdTable(table: string): Promise<DatabaseHold> {
     ],
     { stdio: "ignore" },
   );
+  let spawnFailure: Error | undefined;
+  holder.once("error", (error) => {
+    spawnFailure = error;
+  });
   const release = () => terminate(holder);
   const deadline = Date.now() + LOCK_WAIT_MS;
   while (!(await lockGranted())) {
+    if (spawnFailure) throw spawnFailure;
     if (Date.now() > deadline) {
       await release();
       throw new Error(`could not lock ${table} within ${LOCK_WAIT_MS} ms`);
