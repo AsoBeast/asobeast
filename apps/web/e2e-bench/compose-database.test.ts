@@ -33,6 +33,8 @@ describe("composeBenchDatabase", () => {
     "postgresql://asobeast:asobeast@localhost:5433/asobeast_bench",
     "postgresql://asobeast:asobeast@localhost/asobeast_bench",
     "postgresql://asobeast:asobeast@localhost:5434/asobeast_%E0bench",
+    "postgresql://asobeast:asobeast@localhost:5434/asobeast_bench?port=5435",
+    "postgresql://asobeast:asobeast@localhost:5434/asobeast_bench?host=db.example.com",
   ])("refuses %s", (url) => {
     expect(() => composeBenchDatabase(url)).toThrow(REFUSAL);
   });
