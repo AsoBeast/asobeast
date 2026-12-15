@@ -322,6 +322,7 @@ describe('RankingsController serp-movers (e2e)', () => {
   it('answers the newest movers when more apps entered than a statement takes parameters', async () => {
     const keywords = 120;
     const days = 30;
+    const newestDay = utcMidnight(0).toISOString().slice(0, 10);
     const you = await prisma.app.create({
       data: {
         workspaceId: DEFAULT_WORKSPACE_ID,
@@ -353,7 +354,7 @@ describe('RankingsController serp-movers (e2e)', () => {
     await prisma.$executeRaw`
       INSERT INTO "SerpEntry"
         ("keywordId", "date", "position", "storeAppId", "title")
-      SELECT 'mover-' || k, (now() AT TIME ZONE 'UTC')::date - d, p,
+      SELECT 'mover-' || k, ${newestDay}::date - d, p,
              CASE WHEN d = 0 AND p = 1 THEN 'rival-store'
                   ELSE 'entrant-' || k || '-' || d || '-' || p END, 'Entrant'
       FROM generate_series(1, ${keywords}::int) k,
@@ -368,7 +369,7 @@ describe('RankingsController serp-movers (e2e)', () => {
     expect(items).toHaveLength(50);
     for (const item of items) {
       expect(item).toMatchObject({
-        date: utcMidnight(0).toISOString().slice(0, 10),
+        date: newestDay,
         position: 1,
         storeAppId: 'rival-store',
         appId: rival.id,

@@ -42,8 +42,10 @@ import { scrapedAppStoreRaw } from '../src/store-providers/app-store-scraped.fix
 
 const OTHER_WORKSPACE_ID = 'ws_jobs_other';
 
-const dayBefore = (days: number): Date =>
-  new Date(utcToday().getTime() - days * DAY_MS);
+const daysBefore =
+  (today: Date) =>
+  (days: number): Date =>
+    new Date(today.getTime() - days * DAY_MS);
 
 describe('Pipeline store routing (e2e)', () => {
   let app: INestApplication;
@@ -477,6 +479,7 @@ describe('Pipeline store routing (e2e)', () => {
     });
 
     it('counts only what active keywords hold, with the history capped', async () => {
+      const dayBefore = daysBefore(utcToday());
       const appId = await seedApp(Store.APP_STORE, 'apple-first-run-counts');
       await seedSnapshot(appId, 120);
       const track = async (text: string, active: boolean, days: number[]) => {
@@ -639,6 +642,7 @@ describe('Pipeline store routing (e2e)', () => {
     });
 
     it('counts a check by when it was written, whatever recent day it carries', async () => {
+      const dayBefore = daysBefore(utcToday());
       const appId = await seedApp(Store.APP_STORE, 'apple-run-midnight');
       await trackMore(appId, ['journal', 'diary', 'planner']);
       const tracked = await prisma.trackedKeyword.findMany({
