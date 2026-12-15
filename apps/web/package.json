@@ -11,7 +11,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "bench:web": "playwright test -c playwright.bench.config.ts"
   },
   "dependencies": {
     "@asobeast/shared": "workspace:*",

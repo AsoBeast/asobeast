@@ -89,11 +89,11 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["src/**/*.test.{ts,tsx}", "e2e/**"],
+    files: ["src/**/*.test.{ts,tsx}", "e2e/**", "e2e-bench/**"],
     rules: { "no-restricted-syntax": "off" },
   },
   {
-    files: ["src/components/ui/**", "e2e/**"],
+    files: ["src/components/ui/**", "e2e/**", "e2e-bench/**"],
     rules: {
       "max-lines": "off",
       "max-lines-per-function": "off",
