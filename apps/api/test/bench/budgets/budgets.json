@@ -153,11 +153,11 @@
       "statements": 8
     },
     "GET /apps/{id}/competitors/since-yesterday": {
-      "p50Ms": 1100,
+      "p50Ms": 100,
       "statements": 10
     },
     "GET /apps/{id}/first-run": {
-      "p50Ms": 1850,
+      "p50Ms": 100,
       "statements": 9
     },
     "GET /apps/{id}/funnel": {
@@ -289,7 +289,7 @@
       "statements": 6
     },
     "GET /apps/{id}/run-status": {
-      "p50Ms": 1850,
+      "p50Ms": 100,
       "statements": 14
     },
     "GET /apps/{id}/screenshots": {
@@ -562,6 +562,14 @@
       "p50Ms": 100,
       "statements": 8
     },
+    "GET /apps/{id}/competitors/since-yesterday": {
+      "p50Ms": 600,
+      "statements": 10
+    },
+    "GET /apps/{id}/first-run": {
+      "p50Ms": 100,
+      "statements": 9
+    },
     "GET /apps/{id}/funnel": {
       "p50Ms": 100,
       "statements": 4
@@ -690,9 +698,17 @@
       "p50Ms": 100,
       "statements": 6
     },
+    "GET /apps/{id}/run-status": {
+      "p50Ms": 100,
+      "statements": 14
+    },
     "GET /apps/{id}/screenshots": {
       "p50Ms": 100,
       "statements": 6
+    },
+    "GET /apps/{id}/serp-movers": {
+      "p50Ms": 4000,
+      "statements": 8
     },
     "GET /apps/{id}/setup": {
       "p50Ms": 100,
@@ -751,7 +767,7 @@
       "statements": 5
     },
     "GET /jobs/run-status": {
-      "p50Ms": 18350,
+      "p50Ms": 100,
       "statements": 6
     },
     "GET /jobs/run-status as typical": {
