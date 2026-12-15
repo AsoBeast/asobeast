@@ -26,13 +26,30 @@ Migrations run in order against your existing rows. They never rewrite history:
 - `_prisma_migrations` records what has already been applied, so a restart never replays a migration.
 - An applied migration is never edited. A correction ships as a new forward migration.
 
-A migration that adds an index builds it with a plain `CREATE INDEX`, which blocks writes to that table until it finishes. `add_listing_market` rebuilds the snapshot and change event indexes, and `AppSnapshot` is the largest table of an instance with a long history, so expect that step to take longer there. It runs inside `prisma migrate deploy`, before the API starts, so no request or job waits on it.
+Migrations run inside `prisma migrate deploy`, before the API starts, so no request or job waits on them. A migration that builds an index on a large table makes that first start slower:
+
+- `add_listing_market` rebuilds the snapshot and change event indexes with a plain `CREATE INDEX`. `AppSnapshot` is one of the largest tables of an instance with a long history, so expect that step to take longer there.
+- `index_serp_entries_by_day` indexes the stored search results by day, so the nightly retention job finds expired rows without reading the whole table. It uses `CREATE INDEX CONCURRENTLY`, so an API that still runs against the same database can keep writing. See [The first start waits for an index build](#the-first-start-waits-for-an-index-build).
 
 ## Before you upgrade
 
 Take a backup. See [Back up your data](/operations/backups). A backup taken shortly before the daily pipeline window is the cheapest point, because the least work is in flight.
 
 Then pull the new image and restart. Watch the API container's first log lines: `prisma migrate deploy` reports each migration it applies.
+
+## The first start waits for an index build
+
+Stored search results are usually the largest table, so on an instance with a long history `index_serp_entries_by_day` can take a while. While it runs the API container answers no health check. Compose may report it as unhealthy, `docker compose up -d --wait` may give up, and the web container may not start.
+
+Do not restart the stack. Let the build finish, then run `docker compose up -d --wait` again. To follow the build:
+
+```bash
+docker compose exec -T postgres psql --username asobeast --dbname asobeast --command 'select phase, blocks_done, blocks_total from pg_stat_progress_create_index;'
+```
+
+No row means that no build is running. The phase `waiting for writers before build` with 0 blocks means that the build waits for an open transaction on the table to end, not that it is stuck. The index needs free disk space. A `statement_timeout` or a `lock_timeout` set on the database or on its role can cancel the build, so remove it before the upgrade and set it again afterwards.
+
+If the build was cancelled or interrupted, see [Recover an interrupted index build](#recover-an-interrupted-index-build).
 
 ## What a restart does to a job in flight
 
@@ -121,6 +138,19 @@ docker compose exec -T postgres psql --username asobeast --dbname asobeast --exp
 This is the recovery to choose when the error comes from the migration meeting your data, such as a constraint or a type that existing rows violate, and the safe choice whenever you are unsure. Follow [Upgrade and roll back](/install/upgrade#roll-back): switch back to the previous version, then restore the backup you took before the upgrade. The archive predates both the partial changes and the failed record, so nothing needs resolving afterwards.
 
 [Report the failure](https://github.com/AsoBeast/asobeast/issues) with the migration name, the database error code and the error message.
+
+### Recover an interrupted index build
+
+Use this when the failed migration is `20261215154104_index_serp_entries_by_day`, for example because the container was restarted during the build or the disk filled up. The next start then reports `P3009` and names it. The migration holds one statement and changes no row, so there is nothing to restore. An interrupted concurrent build can leave an invalid index behind, and the next attempt then fails with `relation "SerpEntry_date_position_idx" already exists`.
+
+Fix the cause first, then drop the index, mark the migration rolled back and start the stack, which builds the index again:
+
+```bash
+docker compose stop api
+docker compose exec -T postgres psql --username asobeast --dbname asobeast --command 'drop index concurrently if exists "SerpEntry_date_position_idx";'
+docker compose run --rm api npx prisma migrate resolve --rolled-back 20261215154104_index_serp_entries_by_day
+docker compose up -d --wait
+```
 
 ### Undo the migration by hand
 

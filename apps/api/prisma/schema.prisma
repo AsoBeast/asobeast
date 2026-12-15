@@ -680,6 +680,7 @@ model SerpEntry {
   @@id([keywordId, date, position])
   @@index([storeAppId, date])
   @@index([keywordId, date])
+  @@index([date, position])
 }
 
 model PlayShortDescription {
