@@ -1,10 +1,12 @@
 import { SERP_DEPTH } from '@asobeast/shared';
-import { toDateKey } from '../../analytics/days';
+import { addDays, toDateKey } from '../../analytics/days';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { utcCutoff } from './cutoff';
 import { deleteInChunks } from './delete-in-chunks';
 
-export type RawWriter = Pick<PrismaService, '$executeRaw'>;
+const KEEP_NONE = 0;
+
+export type RawClient = Pick<PrismaService, '$executeRaw' | '$queryRaw'>;
 
 export interface SerpWindows {
   cutoff: Date | null;
@@ -22,45 +24,57 @@ export function serpWindows(
   };
 }
 
+export function daysBetween(from: Date, untilExclusive: Date): Date[] {
+  const days: Date[] = [];
+  for (let day = from; day < untilExclusive; day = addDays(day, 1)) {
+    days.push(day);
+  }
+  return days;
+}
+
 export async function pruneSerpEntries(
-  db: RawWriter,
+  db: RawClient,
   { cutoff, deepCutoff }: SerpWindows,
   limit?: number,
 ): Promise<number> {
-  const all = cutoff ? await pruneDaysBefore(db, cutoff, limit) : 0;
-  const deep = deepCutoff
-    ? await pruneBelowTopTenBefore(db, deepCutoff, limit)
-    : 0;
-  return all + deep;
+  const until = latest(cutoff, deepCutoff);
+  const oldest = until && (await oldestStoredDay(db));
+  if (!until || !oldest) {
+    return 0;
+  }
+  let deleted = 0;
+  for (const day of daysBetween(oldest, until)) {
+    const keepDepth = cutoff && day < cutoff ? KEEP_NONE : SERP_DEPTH;
+    deleted += await pruneDayBelow(db, toDateKey(day), keepDepth, limit);
+  }
+  return deleted;
 }
 
-function pruneDaysBefore(
-  db: RawWriter,
-  cutoff: Date,
+function latest(a: Date | null, b: Date | null): Date | null {
+  if (!a || !b) {
+    return a ?? b;
+  }
+  return a > b ? a : b;
+}
+
+async function oldestStoredDay(db: RawClient): Promise<Date | null> {
+  const [{ oldest }] = await db.$queryRaw<[{ oldest: Date | null }]>`
+    SELECT min("date") AS oldest FROM "SerpEntry"`;
+  return oldest;
+}
+
+function pruneDayBelow(
+  db: RawClient,
+  day: string,
+  keepDepth: number,
   limit?: number,
 ): Promise<number> {
   return deleteInChunks(
     (rows) => db.$executeRaw`
       DELETE FROM "SerpEntry" WHERE ctid = ANY(ARRAY(
         SELECT ctid FROM "SerpEntry"
-        WHERE "date" < ${toDateKey(cutoff)}::date
-        LIMIT ${rows}::int
-      ))`,
-    limit,
-  );
-}
-
-function pruneBelowTopTenBefore(
-  db: RawWriter,
-  cutoff: Date,
-  limit?: number,
-): Promise<number> {
-  return deleteInChunks(
-    (rows) => db.$executeRaw`
-      DELETE FROM "SerpEntry" WHERE ctid = ANY(ARRAY(
-        SELECT ctid FROM "SerpEntry"
-        WHERE position > ${SERP_DEPTH}::int AND "date" < ${toDateKey(cutoff)}::date
-        LIMIT ${rows}::int
+        WHERE "date" = ${day}::date AND position > ${keepDepth}::int
+        ORDER BY position LIMIT ${rows}::int
       ))`,
     limit,
   );

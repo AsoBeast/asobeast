@@ -5,7 +5,13 @@ import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { addDays, toDateKey, utcToday } from '../src/analytics/days';
 import { AppModule } from '../src/app.module';
+import { CrossTenantAccess } from '../src/common/tenancy/cross-tenant-access';
 import { RetentionService } from '../src/jobs/retention.service';
+import {
+  pruneSerpEntries,
+  serpWindows,
+} from '../src/jobs/retention/serp-retention';
+import { PrismaService } from '../src/prisma/prisma.service';
 import { testDb } from './helpers/test-db';
 import { obliterateQueues, settleBootRegistration } from './obliterate-queues';
 
@@ -97,18 +103,33 @@ describe('Search result retention (e2e)', () => {
     return rows.map((row) => row.deleted);
   };
 
-  const expiredRows = async (days: number, deepDays: number) =>
+  const expiredRows = (days: number, deepDays: number) =>
     prisma.serpEntry.count({
       where: {
         OR: [
-          { date: { lt: addDays(utcToday(), -days) } },
-          {
-            position: { gt: 10 },
-            date: { lt: addDays(utcToday(), -deepDays) },
-          },
+          ...(days > 0 ? [{ date: { lt: addDays(utcToday(), -days) } }] : []),
+          ...(deepDays > 0
+            ? [
+                {
+                  position: { gt: 10 },
+                  date: { lt: addDays(utcToday(), -deepDays) },
+                },
+              ]
+            : []),
         ],
       },
     });
+
+  const pruneWindows = (days: number, deepDays: number, limit?: number) =>
+    app
+      .get(CrossTenantAccess)
+      .becauseThisWorkIsNotOwnedByOneWorkspace('retention spec', () =>
+        pruneSerpEntries(
+          app.get(PrismaService),
+          serpWindows(days, deepDays, new Date()),
+          limit,
+        ),
+      );
 
   it('clears a backlog larger than one batch without one transaction deleting it all', async () => {
     await seedDays(40, [0, 30, 31, 32, 33, 34, 35, 36, 37, 38, 90, 91, 92]);
@@ -130,5 +151,80 @@ describe('Search result retention (e2e)', () => {
         deep: 0,
       })),
     ]);
+  });
+
+  it.each([
+    {
+      windows: 'the main window longer than the deep one',
+      days: 5,
+      deepDays: 2,
+      kept: [
+        { age: 0, topTen: 20, deep: 80 },
+        { age: 2, topTen: 20, deep: 80 },
+        { age: 3, topTen: 20, deep: 0 },
+        { age: 5, topTen: 20, deep: 0 },
+      ],
+    },
+    {
+      windows: 'the main window off',
+      days: 0,
+      deepDays: 2,
+      kept: [
+        { age: 0, topTen: 20, deep: 80 },
+        { age: 2, topTen: 20, deep: 80 },
+        { age: 3, topTen: 20, deep: 0 },
+        { age: 5, topTen: 20, deep: 0 },
+        { age: 6, topTen: 20, deep: 0 },
+        { age: 400, topTen: 20, deep: 0 },
+      ],
+    },
+    {
+      windows: 'the deep window off',
+      days: 5,
+      deepDays: 0,
+      kept: [0, 2, 3, 5].map((age) => ({ age, topTen: 20, deep: 80 })),
+    },
+    {
+      windows: 'the deep window longer than the main one',
+      days: 2,
+      deepDays: 5,
+      kept: [0, 2].map((age) => ({ age, topTen: 20, deep: 80 })),
+    },
+    {
+      windows: 'both windows off',
+      days: 0,
+      deepDays: 0,
+      kept: [0, 2, 3, 5, 6, 400].map((age) => ({ age, topTen: 20, deep: 80 })),
+    },
+  ])(
+    'keeps exactly the rows inside the windows with $windows',
+    async ({ days, deepDays, kept }) => {
+      await seedDays(2, [0, 2, 3, 5, 6, 400]);
+      const expired =
+        days + deepDays > 0 ? await expiredRows(days, deepDays) : 0;
+
+      await expect(pruneWindows(days, deepDays, 30)).resolves.toBe(expired);
+
+      expect(await storedDays()).toEqual(kept);
+      const perTransaction = await rowsPerTransaction();
+      expect(Math.max(0, ...perTransaction)).toBeLessThanOrEqual(30);
+    },
+  );
+
+  it('continues where an interrupted night stopped and then finds nothing left', async () => {
+    await seedDays(2, [0, 6, 7]);
+    await prisma.$executeRaw`
+      DELETE FROM "SerpEntry" WHERE ctid = ANY(ARRAY(
+        SELECT ctid FROM "SerpEntry" WHERE "date" < ${toDateKey(utcToday())}::date LIMIT 70
+      ))`;
+
+    await expect(pruneWindows(5, 2, 50)).resolves.toBe(130);
+    await expect(pruneWindows(5, 2, 50)).resolves.toBe(0);
+
+    expect(await storedDays()).toEqual([{ age: 0, topTen: 20, deep: 80 }]);
+  });
+
+  it('deletes nothing from an empty table', async () => {
+    await expect(pruneWindows(5, 2)).resolves.toBe(0);
   });
 });
