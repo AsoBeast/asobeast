@@ -6,7 +6,7 @@ import {
   type WorkspaceRunStatus,
 } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
-import { captureWindowStart } from './capture-window';
+import { captureDayFloor, captureWindowStart } from './capture-window';
 import { runStateOf } from './run-state';
 import { RunTrigger } from './run-trigger';
 
@@ -78,7 +78,8 @@ export class RunStatusService {
              MAX(r."createdAt") AS "lastCaptureAt"
       FROM "KeywordRanking" r
       JOIN "Keyword" k ON k."id" = r."keywordId"
-      WHERE r."createdAt" >= ${since}
+      WHERE r."date" >= ${captureDayFloor(since)}::date
+        AND r."createdAt" >= ${since}
       GROUP BY 1
     `;
   }

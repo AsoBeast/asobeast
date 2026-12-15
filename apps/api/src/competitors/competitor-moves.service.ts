@@ -8,7 +8,7 @@ import { HOME_EVENTS, HOME_LISTING } from '../apps/listing';
 import { PrismaService } from '../prisma/prisma.service';
 import { utcDay } from '../rankings/rankings.support';
 import { competitorMoves, MovesKeyword } from './competitor-moves';
-import { RANK_MOVE_SERIES_LENGTH } from './competitor-rank-moves';
+import { RANK_MOVE_EARLIER_CHECKS } from './competitor-rank-moves';
 import {
   COMPETITOR_RATING_SPIKE_BASELINE_DAYS,
   dailyRatingCounts,
@@ -81,7 +81,7 @@ export class CompetitorMovesService {
         },
         select: { appId: true, ratingCount: true, capturedAt: true },
       }),
-      this.trackedKeywords(appId, listedIds, today),
+      this.trackedKeywords(appId, listedIds, since, today),
     ]);
 
     const moves = competitorMoves({
@@ -102,6 +102,7 @@ export class CompetitorMovesService {
   private async trackedKeywords(
     appId: string,
     listedIds: readonly string[],
+    since: string,
     today: string,
   ): Promise<MovesKeyword[]> {
     const tracked = await this.prisma.trackedKeyword.findMany({
@@ -112,8 +113,9 @@ export class CompetitorMovesService {
       appId,
       rivalIds: listedIds,
       keywordIds: tracked.map(({ keyword }) => keyword.id),
+      since,
       through: today,
-      perSeries: RANK_MOVE_SERIES_LENGTH,
+      earlier: RANK_MOVE_EARLIER_CHECKS,
     });
     return tracked.map(({ keyword }) => ({
       keyword,

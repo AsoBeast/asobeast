@@ -15,6 +15,8 @@ export function benchPostgres(...args: string[]): string[] {
 export const BENCH_REDIS_PORT = '6381';
 export const BENCH_REDIS_DB = '3';
 
+const LAST_MINUTE_OF_THE_DAY = '59 23 * * *';
+
 const REFUSAL =
   'The benchmark writes large datasets, so DATABASE_URL must name a database ending in _bench.';
 
@@ -50,6 +52,7 @@ export function benchEnvironment(): void {
   process.env.BILLING_ENABLED = 'false';
   process.env.NODE_ENV = 'test';
   holdDailyRunAndCanary();
+  process.env.CRON_DAILY = LAST_MINUTE_OF_THE_DAY;
   process.env.AI_CALLS_PER_MONTH = '';
   process.env.SCREENSHOT_OCR = 'false';
   process.env.STORE_CONNECT_ENCRYPTION_KEY = '';

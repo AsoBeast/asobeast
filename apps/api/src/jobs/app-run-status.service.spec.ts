@@ -12,7 +12,10 @@ const TRIGGER = new Date('2026-10-15T03:00:00.000Z');
 const TWO_HOURS_LATER = new Date('2026-10-15T05:00:00.000Z');
 
 const tracked = (...countries: string[]) =>
-  countries.map((country) => ({ keyword: { country } }));
+  countries.map((country, index) => ({
+    keywordId: `kw_${index}`,
+    keyword: { country },
+  }));
 
 interface Member {
   id: string;

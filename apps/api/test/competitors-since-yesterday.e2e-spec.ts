@@ -246,6 +246,87 @@ describe('GET /apps/:id/competitors/since-yesterday (e2e)', () => {
     expect((await sinceYesterday(primary.id)).moves).toEqual([]);
   });
 
+  it.each([2, 6, 40])(
+    'judges an entry against a check %i days back',
+    async (daysBack) => {
+      const primary = await createApp('Primary');
+      const bravo = await createApp('Bravo', primary.id);
+      const memeMaker = await trackKeyword(primary.id, 'meme maker');
+      await ranks(bravo.id, memeMaker, { [-daysBack]: 6, [-1]: 12, 0: 8 });
+
+      expect((await sinceYesterday(primary.id)).moves).toEqual([]);
+    },
+  );
+
+  it("judges yesterday's entry against a check far before the last one", async () => {
+    const primary = await createApp('Primary');
+    const bravo = await createApp('Bravo', primary.id);
+    const memeMaker = await trackKeyword(primary.id, 'meme maker');
+    await ranks(bravo.id, memeMaker, { [-40]: 6, [-2]: 12, [-1]: 8, 0: 8 });
+
+    expect((await sinceYesterday(primary.id)).moves).toEqual([]);
+  });
+
+  it('compares an overtake across a long pause of the app alone', async () => {
+    const primary = await createApp('Primary');
+    const bravo = await createApp('Bravo', primary.id);
+    const memeMaker = await trackKeyword(primary.id, 'meme maker');
+    await ranks(primary.id, memeMaker, { [-40]: 9, 0: 12 });
+    await ranks(bravo.id, memeMaker, {
+      [-40]: 14,
+      [-30]: 8,
+      [-20]: 8,
+      [-12]: 8,
+      [-11]: 8,
+      [-10]: 8,
+      [-3]: 8,
+      [-2]: 8,
+      [-1]: 8,
+      0: 8,
+    });
+
+    const { moves } = await sinceYesterday(primary.id);
+
+    expect(moves).toHaveLength(1);
+    expect(moves[0]).toMatchObject({
+      kind: 'overtook',
+      date: dayKey(0),
+      you: { position: 12 },
+      them: { position: 8 },
+    });
+  });
+
+  it('keeps a steady rival quiet beside one whose checks have just started', async () => {
+    const primary = await createApp('Primary');
+    const steady = await createApp('Steady', primary.id);
+    const newcomer = await createApp('Newcomer', primary.id);
+    const memeMaker = await trackKeyword(primary.id, 'meme maker');
+    const gifMaker = await trackKeyword(primary.id, 'gif maker');
+    for (const keywordId of [memeMaker, gifMaker]) {
+      for (const id of [primary.id, steady.id]) {
+        await ranks(id, keywordId, {
+          [-5]: 3,
+          [-4]: 3,
+          [-3]: 3,
+          [-2]: 3,
+          [-1]: 3,
+          0: 3,
+        });
+      }
+    }
+    await ranks(newcomer.id, memeMaker, { [-1]: 30, 0: 4 });
+    await ranks(newcomer.id, gifMaker, { 0: 4 });
+
+    const { moves } = await sinceYesterday(primary.id);
+
+    expect(moves).toHaveLength(1);
+    expect(moves[0]).toMatchObject({
+      kind: 'enteredTopTen',
+      competitor: { name: 'Newcomer' },
+      keyword: { text: 'meme maker' },
+    });
+  });
+
   it('compares an overtake on the days the app was checked', async () => {
     const primary = await createApp('Primary');
     const bravo = await createApp('Bravo', primary.id);
