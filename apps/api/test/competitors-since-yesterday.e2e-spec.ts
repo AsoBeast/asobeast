@@ -258,6 +258,15 @@ describe('GET /apps/:id/competitors/since-yesterday (e2e)', () => {
     },
   );
 
+  it("judges yesterday's entry against a check far before the last one", async () => {
+    const primary = await createApp('Primary');
+    const bravo = await createApp('Bravo', primary.id);
+    const memeMaker = await trackKeyword(primary.id, 'meme maker');
+    await ranks(bravo.id, memeMaker, { [-40]: 6, [-2]: 12, [-1]: 8, 0: 8 });
+
+    expect((await sinceYesterday(primary.id)).moves).toEqual([]);
+  });
+
   it('compares an overtake across a long pause of the app alone', async () => {
     const primary = await createApp('Primary');
     const bravo = await createApp('Bravo', primary.id);

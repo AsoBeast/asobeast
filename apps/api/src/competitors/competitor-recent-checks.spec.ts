@@ -266,6 +266,14 @@ describe('newestChecks', () => {
     ]);
   });
 
+  it('reads further back for a series with one check before the day', async () => {
+    const prisma = build([...series('you', 4), ...series('rival', 3)]);
+
+    await loadNewest(prisma, ['rival'], ['k1']);
+
+    expect(gapsOf(prisma)).toEqual([{ appIds: ['rival'], keywordIds: ['k1'] }]);
+  });
+
   it('leaves a short series without a check since the day as it is', async () => {
     const prisma = build([...series('you', 4), check('rival', '2026-11-01')]);
 
