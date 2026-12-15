@@ -165,6 +165,16 @@ describe('seedDataset at S', () => {
     expect(await readBenchMeta(client)).toBeNull();
   });
 
+  it('clears store index days a job pass left before the next seed', async () => {
+    await client.query(
+      `INSERT INTO "StoreIndexDay" (store, country, day, method, source, expected, checked, scored, "shortLists", baselined, inherited)
+       VALUES ('APP_STORE', 'us', current_date - 1, 'bench', 'direct', 1, 1, 1, 0, 0, 0)
+       ON CONFLICT DO NOTHING`,
+    );
+    await seedDataset(url, 'S', 'fresh', quiet);
+    expect(await count('StoreIndexDay')).toBe(0);
+  });
+
   it('creates pg_stat_statements', async () => {
     expect(
       await scalar(

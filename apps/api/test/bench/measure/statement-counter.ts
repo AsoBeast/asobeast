@@ -36,7 +36,8 @@ export const STATEMENT_TOTALS_SQL = `SELECT
     AND s.query !~* '^\\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|SET|SHOW|RESET|DEALLOCATE|DISCARD)\\M'
     AND s.query NOT LIKE '%app_enter_workspace%'
     AND s.query NOT LIKE '%app_enter_cross_tenant%'
-    AND s.query NOT LIKE '%pg_stat_statements%'`;
+    AND s.query NOT LIKE '%pg_stat_statements%'
+    AND s.query NOT LIKE '%pg_stat_activity%'`;
 
 export function smallestTotals(samples: StatementTotals[]): StatementTotals {
   if (samples.length === 0) throw new Error('no statement samples');
@@ -45,15 +46,23 @@ export function smallestTotals(samples: StatementTotals[]): StatementTotals {
   );
 }
 
-export async function countStatements(
+export async function totalsAround<T>(
   observer: Client,
-  send: () => Promise<unknown>,
-): Promise<StatementTotals> {
+  work: () => Promise<T>,
+): Promise<[T, StatementTotals]> {
   await observer.query('SELECT pg_stat_statements_reset()');
-  await send();
+  const result = await work();
   const { rows } =
     await observer.query<Record<keyof StatementTotals, string>>(
       STATEMENT_TOTALS_SQL,
     );
-  return totalsOf((column) => Number(rows[0][column]));
+  return [result, totalsOf((column) => Number(rows[0][column]))];
+}
+
+export async function countStatements(
+  observer: Client,
+  send: () => Promise<unknown>,
+): Promise<StatementTotals> {
+  const [, totals] = await totalsAround(observer, send);
+  return totals;
 }
