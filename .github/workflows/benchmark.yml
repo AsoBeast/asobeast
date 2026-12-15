@@ -1,0 +1,112 @@
+name: Benchmark
+
+on:
+  schedule:
+    - cron: "30 6 * * 3"
+  workflow_dispatch:
+    inputs:
+      size:
+        description: Dataset size
+        type: choice
+        options: [S, M]
+        default: M
+      calibrate:
+        description: Write budgets instead of checking them
+        type: boolean
+        default: false
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/benchmark.yml
+      - apps/api/test/bench/**
+      - apps/web/e2e-bench/**
+      - apps/web/playwright.bench.config.ts
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      DATABASE_URL: postgresql://asobeast:asobeast@localhost:5434/asobeast_bench
+      POSTGRES_PASSWORD: asobeast
+      AUTH_SECRET: test-secret-test-secret-test-secret-0123456789
+      BENCH_SIZE: ${{ github.event_name == 'pull_request' && 'S' || inputs.size || 'M' }}
+      BENCH_CALIBRATE: ${{ inputs.calibrate && '1' || '' }}
+      BENCH_TIME_FACTOR: "3"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Describe the runner
+        run: |
+          df -h
+          nproc
+      - name: Previous plans
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow benchmark.yml --branch main --status completed --limit 10 --json databaseId --jq ".[].databaseId | select(. != ${RUN_ID})")
+          for run in $runs; do
+            if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "benchmark-${BENCH_SIZE}" --dir bench-previous; then
+              compare=""
+              for report in $(find bench-previous -name '*-fresh-*.json' | sort -r); do
+                if jq -e 'has("plans")' "$report" > /dev/null; then
+                  compare="$report"
+                  break
+                fi
+              done
+              if [ -n "$compare" ]; then
+                echo "comparing plans with run ${run}"
+                echo "BENCH_COMPARE=${GITHUB_WORKSPACE}/${compare}" >> "$GITHUB_ENV"
+                exit 0
+              fi
+              rm -rf bench-previous
+            fi
+          done
+          echo "no earlier run at ${BENCH_SIZE} left plans to compare with"
+      - name: Stack and seed
+        id: seed
+        run: |
+          pnpm --filter api run bench:check-database
+          pnpm run bench:stack
+          pnpm --filter api run db:deploy
+          pnpm --filter api run bench:seed
+      - name: Routes
+        run: pnpm --filter api run bench:routes
+      - name: Jobs
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
+        run: pnpm --filter api run bench:jobs
+      - name: Install the browser
+        id: browser
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
+        run: pnpm --filter web exec playwright install --with-deps chromium
+      - name: Pages
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: pnpm --filter web run bench:web
+      - name: Container use
+        if: always()
+        run: docker stats --no-stream
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: benchmark-${{ env.BENCH_SIZE }}
+          path: |
+            apps/api/test/bench/out/
+            apps/web/bench-results/
+            apps/api/test/bench/budgets/budgets.json
+          retention-days: 30
+      - name: Stop the stack
+        if: always()
+        run: pnpm run bench:stack:down
