@@ -24,7 +24,12 @@ interface ReadyRow {
   ready: number;
 }
 
-interface CaptureRow {
+interface RecentRow {
+  keywordIds: string[];
+  days: number;
+}
+
+interface Captures {
   keywords: number;
   days: number;
 }
@@ -60,12 +65,11 @@ export class FirstRunStatusService {
       throw new NotFoundException(`App ${appId} not found`);
     }
 
-    const tracked = await this.prisma.trackedKeyword.count({
-      where: { appId, active: true },
-    });
-    const captures = await this.captures(appId);
-    const scored = await this.scoredKeywords(appId);
-    const reviewed = await this.prisma.review.count({ where: { appId } });
+    const keywordIds = await this.activeKeywords(appId);
+    const tracked = keywordIds.length;
+    const captures = await this.captures(appId, keywordIds);
+    const scored = await this.scoredKeywords(keywordIds);
+    const reviewed = await this.hasReview(appId);
     const subtitlePending = await queuedJobPending(
       this.appStoreQueue,
       resolveSubtitleJobId(appId),
@@ -95,8 +99,8 @@ export class FirstRunStatusService {
         expectedBy: nextWeeklyRun(this.cron('CRON_SCORING'), now),
       },
       reviews: {
-        ready: reviewed === 0 ? 0 : 1,
-        total: reviewed > 0 || backfillPending ? 1 : 0,
+        ready: reviewed ? 1 : 0,
+        total: reviewed || backfillPending ? 1 : 0,
         expectedBy: null,
       },
       history: {
@@ -123,26 +127,68 @@ export class FirstRunStatusService {
     return this.config.get(key, { infer: true });
   }
 
-  private async captures(appId: string): Promise<CaptureRow> {
-    const [row] = await this.prisma.$queryRaw<CaptureRow[]>`
-      SELECT COUNT(DISTINCT r."keywordId")::int AS keywords,
-             COUNT(DISTINCT r."date")::int AS days
-      FROM "KeywordRanking" r
-      JOIN "TrackedKeyword" t
-        ON t."keywordId" = r."keywordId" AND t."appId" = r."appId"
-      WHERE t."appId" = ${appId} AND t."active" = true
-    `;
-    return { keywords: row?.keywords ?? 0, days: row?.days ?? 0 };
+  private async activeKeywords(appId: string): Promise<string[]> {
+    const tracked = await this.prisma.trackedKeyword.findMany({
+      where: { appId, active: true },
+      select: { keywordId: true },
+    });
+    return tracked.map(({ keywordId }) => keywordId);
   }
 
-  private async scoredKeywords(appId: string): Promise<number> {
-    const [row] = await this.prisma.$queryRaw<ReadyRow[]>`
-      SELECT COUNT(DISTINCT m."keywordId")::int AS ready
-      FROM "KeywordMetric" m
-      JOIN "TrackedKeyword" t ON t."keywordId" = m."keywordId"
-      WHERE t."appId" = ${appId} AND t."active" = true
+  private async captures(
+    appId: string,
+    keywordIds: string[],
+  ): Promise<Captures> {
+    const [recent] = await this.prisma.$queryRaw<RecentRow[]>`
+      WITH recent AS (
+        SELECT "keywordId", "date"
+        FROM "KeywordRanking"
+        WHERE "appId" = ${appId} AND "keywordId" = ANY(${keywordIds}::text[])
+        ORDER BY "date" DESC
+        LIMIT ${keywordIds.length * FIRST_RUN_HISTORY_DAYS}
+      )
+      SELECT
+        ARRAY(SELECT DISTINCT "keywordId" FROM recent) AS "keywordIds",
+        (SELECT COUNT(DISTINCT "date")::int FROM recent) AS days
     `;
-    return row?.ready ?? 0;
+    const ranked = new Set(recent.keywordIds);
+    const older = await this.rankedKeywords(
+      appId,
+      keywordIds.filter((id) => !ranked.has(id)),
+    );
+    return { keywords: ranked.size + older, days: recent.days };
+  }
+
+  private async rankedKeywords(
+    appId: string,
+    keywordIds: string[],
+  ): Promise<number> {
+    if (keywordIds.length === 0) return 0;
+    const [row] = await this.prisma.$queryRaw<ReadyRow[]>`
+      SELECT COUNT(DISTINCT "keywordId")::int AS ready
+      FROM "KeywordRanking"
+      WHERE "appId" = ${appId} AND "keywordId" = ANY(${keywordIds}::text[])
+    `;
+    return row.ready;
+  }
+
+  private async scoredKeywords(keywordIds: string[]): Promise<number> {
+    const [row] = await this.prisma.$queryRaw<ReadyRow[]>`
+      SELECT COUNT(*)::int AS ready
+      FROM unnest(${keywordIds}::text[]) AS keyword(id)
+      WHERE EXISTS (
+        SELECT 1 FROM "KeywordMetric" m WHERE m."keywordId" = keyword.id
+      )
+    `;
+    return row.ready;
+  }
+
+  private async hasReview(appId: string): Promise<boolean> {
+    const review = await this.prisma.review.findFirst({
+      where: { appId },
+      select: { id: true },
+    });
+    return review !== null;
   }
 }
 
