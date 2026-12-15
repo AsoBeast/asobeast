@@ -32,6 +32,7 @@ import {
 
 interface ServerTime {
   zone: string;
+  zoneKnown: boolean;
   clock: ClockFormat;
   preferred: TimePreference;
 }
@@ -43,6 +44,7 @@ interface StoredTimeStore {
 
 const ServerTimeContext = createContext<ServerTime>({
   zone: "UTC",
+  zoneKnown: false,
   clock: TWELVE_HOUR,
   preferred: NO_TIME_PREFERENCE,
 });
@@ -77,17 +79,19 @@ function storedTimeStore(client: QueryClient): StoredTimeStore {
 
 export function ViewerZoneProvider({
   zone,
+  zoneKnown = true,
   clock,
   preferred = NO_TIME_PREFERENCE,
   children,
-}: Omit<ServerTime, "preferred"> & {
+}: Omit<ServerTime, "preferred" | "zoneKnown"> & {
+  zoneKnown?: boolean;
   preferred?: TimePreference;
   children: ReactNode;
 }) {
   const { timeZone, clockFormat } = preferred;
   const value = useMemo<ServerTime>(
-    () => ({ zone, clock, preferred: { timeZone, clockFormat } }),
-    [zone, clock, timeZone, clockFormat],
+    () => ({ zone, zoneKnown, clock, preferred: { timeZone, clockFormat } }),
+    [zone, zoneKnown, clock, timeZone, clockFormat],
   );
   return <ServerTimeContext value={value}>{children}</ServerTimeContext>;
 }
@@ -99,9 +103,14 @@ export function PreferredTimeProvider({
   preferred: TimePreference;
   children: ReactNode;
 }) {
-  const { zone, clock } = use(ServerTimeContext);
+  const { zone, zoneKnown, clock } = use(ServerTimeContext);
   return (
-    <ViewerZoneProvider zone={zone} clock={clock} preferred={preferred}>
+    <ViewerZoneProvider
+      zone={zone}
+      zoneKnown={zoneKnown}
+      clock={clock}
+      preferred={preferred}
+    >
       {children}
     </ViewerZoneProvider>
   );
@@ -143,12 +152,12 @@ export function useClockFormat(): ClockFormat {
   );
 }
 
-export function useBrowserZone(): string {
-  const { zone } = use(ServerTimeContext);
+export function useBrowserZone(): string | null {
+  const { zone, zoneKnown } = use(ServerTimeContext);
   return useSyncExternalStore(
     browserZone.subscribe,
     browserZone.snapshot,
-    () => zone,
+    () => (zoneKnown ? zone : null),
   );
 }
 

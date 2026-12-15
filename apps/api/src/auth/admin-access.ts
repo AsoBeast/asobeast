@@ -5,9 +5,10 @@ import { refusesWhileSuspended } from './abuse/suspension';
 import { isPlatformOperator } from './platform-operator';
 import { READ_METHODS } from './read-access';
 import { AuthService } from './auth.service';
-import type { AccountUser } from './auth.types';
+import type { AccountUser, AuthCredential } from './auth.types';
 import { CredentialResolver } from './credential-resolver';
 import { pathWithoutQuery } from '../common/request-path';
+import { varyByLocale } from '../i18n/request-locale';
 
 export const ADMIN_QUEUES_ROUTE = '/admin/queues';
 export const METRICS_ROUTE = '/metrics';
@@ -64,7 +65,8 @@ function harden(res: Response): void {
   res.setHeader('Cache-Control', 'no-store');
 }
 
-function deny(req: Request, res: Response): void {
+function deny(req: Request, res: Response, credential?: AuthCredential): void {
+  varyByLocale({ credential }, res);
   const envelope: ApiErrorEnvelope = {
     statusCode: HttpStatus.NOT_FOUND,
     error: 'Not Found',
@@ -110,14 +112,14 @@ function grantAdminAccess(
       const resolved = await credentials.resolve(req);
       const user = resolved?.user;
       if (!user || !mayEnter(user, surface, auth)) {
-        deny(req, res);
+        deny(req, res, resolved?.credential);
         return;
       }
       if (
         resolved.tokenScope === 'read' &&
         !READ_METHODS.includes(req.method)
       ) {
-        deny(req, res);
+        deny(req, res, resolved.credential);
         return;
       }
       if (
@@ -128,7 +130,7 @@ function grantAdminAccess(
           exportsWorkspaceData: false,
         })
       ) {
-        deny(req, res);
+        deny(req, res, resolved.credential);
         return;
       }
       granted.add(req);

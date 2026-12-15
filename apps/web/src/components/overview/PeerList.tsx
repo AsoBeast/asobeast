@@ -24,8 +24,17 @@ function leftOutReason(peer: PeerComparisonApp): string | null {
     : "Too few shared keywords for the peers' line";
 }
 
-const showLabel = (count: number) =>
-  count === 1 ? "Show the 1 peer" : `Show the ${count} peers`;
+function showLabel(
+  peers: readonly PeerComparisonApp[],
+  hasLine: boolean,
+): string {
+  const pooled = peers.filter((peer) => peer.pooled).length;
+  const noun = pooled === peers.length ? "peer" : "app";
+  const shown = `Show the ${peers.length} ${noun}${peers.length === 1 ? "" : "s"}`;
+  return hasLine && pooled < peers.length
+    ? `${shown}, ${pooled} in the peers' line`
+    : shown;
+}
 
 function byPoolThenKeywords(a: PeerComparisonApp, b: PeerComparisonApp) {
   return Number(b.pooled) - Number(a.pooled) || b.keywords - a.keywords;
@@ -53,7 +62,13 @@ function PeerRow({ peer }: { peer: PeerComparisonApp }) {
   );
 }
 
-export function PeerList({ peers }: { peers: PeerComparisonApp[] }) {
+export function PeerList({
+  peers,
+  hasLine,
+}: {
+  peers: PeerComparisonApp[];
+  hasLine: boolean;
+}) {
   const [open, setOpen] = useState(false);
   if (peers.length === 0) return null;
   const ordered = [...peers].sort(byPoolThenKeywords);
@@ -61,7 +76,7 @@ export function PeerList({ peers }: { peers: PeerComparisonApp[] }) {
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger asChild>
         <Button variant="ghost" size="sm" className="-ml-2 print:hidden">
-          {open ? "Hide the peers" : showLabel(peers.length)}
+          {open ? "Hide the peers" : showLabel(peers, hasLine)}
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent>

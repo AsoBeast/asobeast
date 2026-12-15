@@ -244,7 +244,7 @@ describe('FirstRunStatusService', () => {
 
   it('refuses to guess a time from a cron it cannot parse', async () => {
     const status = await serviceWith({
-      cronDaily: '*/15 * * * *',
+      cronDaily: 'not a cron',
       cronScoring: '0 4 * * 1-5',
     }).forApp(APP_ID, NOW);
 

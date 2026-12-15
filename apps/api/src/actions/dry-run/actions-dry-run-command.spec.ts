@@ -128,6 +128,18 @@ describe('parseDraftFile', () => {
     expect(parse).toThrow(/^the draft file is not JSON: .+\nusage: /);
   });
 
+  it('reads a file saved with a byte order mark', () => {
+    expect(parseDraftFile('\uFEFF{"title":"Train Tickets"}')).toEqual({
+      title: 'Train Tickets',
+    });
+  });
+
+  it.each(['', ' \n'])('names an empty file', (json) => {
+    const parse = () => parseDraftFile(json);
+    expect(parse).toThrow(DryRunUsageError);
+    expect(parse).toThrow(/^the draft file is empty\nusage: /);
+  });
+
   it('refuses a file that is not one object', () => {
     expect(() => parseDraftFile('["title"]')).toThrow(
       'the draft file must hold one JSON object',

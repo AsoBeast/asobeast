@@ -50,6 +50,13 @@ import {
   metadataMarkets,
 } from './action-market-metadata';
 import { loadHeldFingerprints } from './held-fingerprints';
+import {
+  KeywordFieldSave,
+  loadKeywordFieldSaves,
+} from './action-keyword-field-saves';
+import { KEYWORD_FIELD_RELEASE_DAYS } from './rules/indexed-changes';
+import { AnchorsByFingerprint, loadAnchors } from './action-anchors';
+import { loadReviewCaptureStarts } from './action-review-capture';
 import { loadRevisionChanges } from './action-search-changes';
 import { loadMarketRatings } from './action-market-ratings';
 
@@ -81,6 +88,7 @@ export interface ActionRankingDay {
   date: string;
   position: number | null;
   depth?: number;
+  resultCount?: number | null;
 }
 
 export interface ActionVisibilityPoint {
@@ -109,6 +117,7 @@ interface DerivedMetadata {
   coverage: ActionCoverageRow[];
   fields: MetadataFieldAudit[];
   placements: KeywordPlacements;
+  subtitleUnread: boolean;
   markets: ActionMarketMetadata[];
 }
 
@@ -118,6 +127,8 @@ export interface ActionContextApp {
   store: Store;
   storeAppId: string;
   country: string;
+  defaultLocalization: string | null;
+  recordedLocalizations: ReadonlySet<string>;
   delisted: boolean;
   unlistedMarkets: ReadonlySet<string>;
   trackedKeywords: TrackedKeywordItem[];
@@ -125,13 +136,17 @@ export interface ActionContextApp {
   coverage: ActionCoverageRow[];
   metadataFields: MetadataFieldAudit[];
   placements: KeywordPlacements;
+  subtitleUnread: boolean;
   marketMetadata: ActionMarketMetadata[];
   heldLintFingerprints: ReadonlySet<string>;
   heldCappedFingerprints: ReadonlySet<string>;
+  storedThemes: ReadonlySet<string>;
   declinedKeywordFingerprints: ReadonlySet<string>;
   movedKeywordFingerprints: ReadonlySet<string>;
+  anchors: AnchorsByFingerprint;
   audit: ActionAuditSnapshot | null;
   changeEvents: ActionChangeEvent[];
+  keywordFieldSaves: readonly KeywordFieldSave[];
   visibilityByCountry: Map<string, ActionVisibilityPoint[]>;
   rankingDaysByKeyword: Map<string, ActionRankingDay[]>;
   serpDaysByKeyword: Map<string, SerpSnapshotDay[]>;
@@ -141,6 +156,7 @@ export interface ActionContextApp {
   competitorChanges: ActionCompetitorChange[];
   competitorRankingDays: Map<string, ActionRankingDay[]>;
   reviews: ActionReview[];
+  reviewsCapturedSince: Date | null;
   latestVersion: string | null;
   previousVersion: string | null;
   latestStoreUpdatedAt: Date | null;
@@ -183,6 +199,7 @@ interface RankingRow {
   date: Date;
   position: number | null;
   depth: number;
+  resultCount?: number | null;
 }
 
 const dateKey = (date: Date): string => date.toISOString().slice(0, 10);
@@ -318,6 +335,8 @@ export class ActionContextLoader {
         country: true,
         delistedAt: true,
         unlistedMarkets: true,
+        defaultLocalization: true,
+        appLocalizations: { select: { localization: true } },
         competitors: { select: { id: true, storeAppId: true, name: true } },
       },
       orderBy: { createdAt: 'asc' },
@@ -350,6 +369,9 @@ export class ActionContextLoader {
       marketsByApp,
       held,
       searchRevisionChanges,
+      keywordFieldSaves,
+      anchors,
+      reviewCaptureStarts,
     ] = await Promise.all([
       this.prisma.keywordRanking.findMany({
         where: { appId: { in: appIds }, date: { gte: from } },
@@ -359,6 +381,7 @@ export class ActionContextLoader {
           date: true,
           position: true,
           depth: true,
+          resultCount: true,
         },
         orderBy: { date: 'asc' },
       }),
@@ -406,6 +429,13 @@ export class ActionContextLoader {
       loadMarketRatings(this.prisma, apps, now),
       loadHeldFingerprints(this.prisma, appIds, now),
       loadRevisionChanges(this.prisma),
+      loadKeywordFieldSaves(
+        this.prisma,
+        appIds,
+        daysAgo(now, CONTEXT_WINDOW_DAYS + KEYWORD_FIELD_RELEASE_DAYS),
+      ),
+      loadAnchors(this.prisma, appIds),
+      loadReviewCaptureStarts(this.prisma, appIds),
     ]);
 
     const rankingsByApp = groupBy(rankings, (row) => row.appId);
@@ -468,6 +498,7 @@ export class ActionContextLoader {
             rankings: rankingsByApp.get(app.id) ?? [],
             changes: changesByApp.get(app.id) ?? [],
             reviews: reviewsByApp.get(app.id) ?? [],
+            reviewsCapturedSince: reviewCaptureStarts.get(app.id) ?? null,
             audit: auditByApp.get(app.id) ?? null,
             versions: versionsByApp.get(app.id) ?? [],
             marketRatings: marketsByApp.get(app.id) ?? [],
@@ -478,6 +509,9 @@ export class ActionContextLoader {
             heldCapped: held.capped.get(app.id) ?? new Set(),
             declined: held.declined.get(app.id) ?? new Set(),
             moved: held.moved.get(app.id) ?? new Set(),
+            themes: held.themes.get(app.id) ?? new Set(),
+            keywordFieldSaves: keywordFieldSaves.get(app.id) ?? [],
+            anchors: anchors.get(app.id) ?? new Map(),
           },
           serpByKeyword,
           volatility,
@@ -512,6 +546,7 @@ export class ActionContextLoader {
           coverage: home.coverage,
           fields: home.fields,
           placements: home.placements,
+          subtitleUnread: home.subtitleUnread,
           markets,
         },
       };
@@ -532,6 +567,8 @@ export class ActionContextLoader {
       country: string;
       delistedAt: Date | null;
       unlistedMarkets: string[];
+      defaultLocalization: string | null;
+      appLocalizations: Array<{ localization: string }>;
       competitors: Array<{
         id: string;
         storeAppId: string;
@@ -544,6 +581,7 @@ export class ActionContextLoader {
       rankings: RankingRow[];
       changes: ChangeEventRow[];
       reviews: ActionReview[];
+      reviewsCapturedSince: Date | null;
       audit: {
         date: Date;
         overall: number | null;
@@ -564,6 +602,9 @@ export class ActionContextLoader {
       heldCapped: ReadonlySet<string>;
       declined: ReadonlySet<string>;
       moved: ReadonlySet<string>;
+      themes: ReadonlySet<string>;
+      keywordFieldSaves: readonly KeywordFieldSave[];
+      anchors: AnchorsByFingerprint;
     },
     serpByKeyword: Map<
       string,
@@ -597,6 +638,7 @@ export class ActionContextLoader {
           date: dateKey(row.date),
           position: row.position,
           depth: row.depth,
+          resultCount: row.resultCount,
         })),
       );
       const entries = groupBy(
@@ -636,6 +678,10 @@ export class ActionContextLoader {
       store: app.store,
       storeAppId: app.storeAppId,
       country: app.country,
+      defaultLocalization: app.defaultLocalization,
+      recordedLocalizations: new Set(
+        app.appLocalizations.map((row) => row.localization),
+      ),
       delisted: app.delistedAt !== null,
       unlistedMarkets: new Set(app.unlistedMarkets),
       trackedKeywords,
@@ -643,13 +689,17 @@ export class ActionContextLoader {
       coverage: metadata.coverage,
       metadataFields: metadata.fields,
       placements: metadata.placements,
+      subtitleUnread: metadata.subtitleUnread,
       marketMetadata: metadata.markets,
       heldLintFingerprints: rows.heldLint,
       heldCappedFingerprints: rows.heldCapped,
+      storedThemes: rows.themes,
       declinedKeywordFingerprints: rows.declined,
       movedKeywordFingerprints: rows.moved,
+      anchors: rows.anchors,
       audit: toAuditSnapshot(rows.audit),
       changeEvents: changeEventsOf(rows.changes, app.country),
+      keywordFieldSaves: rows.keywordFieldSaves,
       visibilityByCountry,
       rankingDaysByKeyword,
       serpDaysByKeyword,
@@ -666,6 +716,7 @@ export class ActionContextLoader {
         rows.competitors,
       ),
       reviews: rows.reviews,
+      reviewsCapturedSince: rows.reviewsCapturedSince,
       latestVersion: distinctVersions[0] ?? null,
       previousVersion: distinctVersions[1] ?? null,
       latestStoreUpdatedAt:

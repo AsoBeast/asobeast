@@ -62,6 +62,9 @@ describe('developerNameOf', () => {
     ['Notion Labs, Inc.', ['notion']],
     ['Apps Inc', null],
     ['John Smith', ['john', 'smith']],
+    ['PagoPA S.p.A.', ['pagopa']],
+    ['Poste Italiane S.p.A.', ['poste', 'italiane']],
+    ['Square Enix K.K.', ['square', 'enix']],
     [null, null],
   ])('reads %j as %j', (developer, expected) => {
     expect(words(developerNameOf(developer))).toEqual(expected);
@@ -103,6 +106,13 @@ describe('developerWordsOf', () => {
     ],
     ['Zynga', ['zynga']],
     ['Notion Labs, Inc.', ['notion']],
+    ['Telefónica S.A.', ['telefonica']],
+    ['Banque Misr S.A.E', ['banque', 'misr']],
+    ['Example S.r.l.', ['example']],
+    ['Booking.com B.V.', ['booking', 'com']],
+    ['Enel SpA', ['enel']],
+    ['PagoPA S.p.A', ['pagopa']],
+    ['J.P. Morgan', ['jp', 'morgan']],
     [null, []],
   ])('reads %j as %j', (developer, expected) => {
     expect(developerWordsOf(developer)).toEqual(expected);

@@ -107,6 +107,34 @@ describe('AI_CALLS_PER_MONTH', () => {
   });
 });
 
+describe('REQUEST_STATEMENT_TIMEOUT_MS', () => {
+  const withLimit = (value: string | undefined) =>
+    validateEnv({
+      AUTH_SECRET: 'a'.repeat(32),
+      REQUEST_STATEMENT_TIMEOUT_MS: value,
+    }).REQUEST_STATEMENT_TIMEOUT_MS;
+
+  it.each([undefined, '', '  '])(
+    'limits a request statement to 20 seconds when unset (%p)',
+    (value) => {
+      expect(withLimit(value)).toBe(20_000);
+    },
+  );
+
+  it('reads a limit, and 0 to turn it off', () => {
+    expect(withLimit('30000')).toBe(30_000);
+    expect(withLimit('0')).toBe(0);
+    expect(withLimit('2147483647')).toBe(2_147_483_647);
+  });
+
+  it.each(['-1', 'abc', '1.5', '2147483648'])(
+    'refuses a limit of %s',
+    (value) => {
+      expect(() => withLimit(value)).toThrow();
+    },
+  );
+});
+
 describe('AI_MAX_OUTPUT_TOKENS', () => {
   const withCeiling = (value: string) =>
     validateEnv({ AUTH_SECRET: 'a'.repeat(32), AI_MAX_OUTPUT_TOKENS: value });

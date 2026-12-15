@@ -112,3 +112,85 @@ test("can assign an app to a folder and filter by folder", async ({ page }) => {
     switcher.getByRole("option", { name: "Manage folders" }),
   ).toBeVisible();
 });
+
+const manageFolders = async (page: Page) => {
+  await folderSelect(page).click();
+  await page.getByRole("option", { name: "Manage folders…" }).click();
+  return page.getByRole("dialog", { name: "Manage folders" });
+};
+
+const addFolder = async (page: Page, name: string) => {
+  const dialog = await manageFolders(page);
+  await dialog.getByRole("textbox", { name: "New folder name" }).fill(name);
+  const add = dialog.getByRole("button", { name: "Add" });
+  await expect(add).not.toHaveAttribute("aria-disabled");
+  await add.click();
+  await expect(dialog.getByText(name)).toBeVisible();
+  return dialog;
+};
+
+test("escape in the rename field cancels the rename and keeps the dialog", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const dialog = await addFolder(page, "Games");
+
+  await dialog.getByRole("button", { name: "Rename folder Games" }).click();
+  const editInput = dialog.getByRole("textbox", {
+    name: "Folder name",
+    exact: true,
+  });
+  await expect(editInput).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  await expect(dialog).toBeVisible();
+  await expect(editInput).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Rename folder Games" }),
+  ).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("moving an app out of the shown folder keeps focus in the apps list", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await addFolder(page, "Utilities");
+  await page.keyboard.press("Escape");
+
+  await folderSelect(page).click();
+  await page.getByRole("option", { name: "Uncategorized" }).click();
+  const row = appsRegion(page)
+    .getByRole("row")
+    .filter({ hasText: "Tomato Clock" });
+  await row.getByRole("button", { name: "App actions, Tomato Clock" }).click();
+  await page.getByRole("menuitem", { name: "Folder" }).hover();
+  await page.getByRole("menuitemradio", { name: "Utilities" }).click();
+
+  await expect(row).toHaveCount(0);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(
+    appsRegion(page).getByRole("link").and(page.locator(":focus")),
+  ).toHaveCount(1);
+});
+
+test("a long folder name stays inside the apps toolbar", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.goto("/");
+  const name = `Seasonal ${"campaign ".repeat(10).trim()}`;
+  await addFolder(page, name);
+  await page.keyboard.press("Escape");
+
+  await folderSelect(page).click();
+  await page.getByRole("option", { name }).click();
+
+  const trigger = folderSelect(page);
+  await expect(trigger).toHaveAccessibleName(`Folder: ${name}`);
+  const sectionBox = await appsRegion(page).boundingBox();
+  const triggerBox = await trigger.boundingBox();
+  expect(triggerBox!.x + triggerBox!.width).toBeLessThanOrEqual(
+    sectionBox!.x + sectionBox!.width,
+  );
+});

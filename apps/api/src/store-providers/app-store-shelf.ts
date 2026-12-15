@@ -5,6 +5,7 @@ import {
   PageSimilarItem,
   parseSimilarItems,
   readSimilarShelfDocument,
+  ShelfLockup,
 } from './app-store-page';
 import { NormalizedShelf, SearchItem, ShelfItem } from './types';
 
@@ -34,7 +35,7 @@ export function similarOf(html: string): SearchItem[] {
   return parseSimilarItems(html).map(similarItemOf);
 }
 
-function similarShelfItemOf(item: PageSimilarItem): ShelfItem {
+function similarShelfItemOf(item: ShelfLockup): ShelfItem {
   return { storeAppId: item.adamId };
 }
 

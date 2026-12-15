@@ -3,6 +3,7 @@ import { ListingTexts, LocalizedTexts } from '../apps/listing-texts';
 import {
   judgeKeywordCoverage,
   keywordSurfaces,
+  unreadCouldHold,
 } from './keyword-coverage-judge';
 import { fieldPhrases } from './listing-surfaces';
 
@@ -472,5 +473,47 @@ describe('keywordSurfaces', () => {
         ).strongSplit,
       ).toBe(false);
     });
+  });
+});
+
+describe('unreadCouldHold', () => {
+  const notRead = { field: 'subtitle' as const, covered: false, unread: true };
+  const title = (covered: boolean) => ({ field: 'title' as const, covered });
+  const keywordField = (covered: boolean) => ({
+    field: 'keywordField' as const,
+    covered,
+  });
+
+  it('answers true while no field holds the keyword and one was not read', () => {
+    expect(unreadCouldHold({ fields: [title(false), notRead] })).toBe(true);
+  });
+
+  it('answers false once a read field holds the keyword', () => {
+    expect(unreadCouldHold({ fields: [title(true), notRead] })).toBe(false);
+  });
+
+  it('answers false when every field was read', () => {
+    expect(
+      unreadCouldHold({
+        fields: [title(false), { ...notRead, unread: false }],
+      }),
+    ).toBe(false);
+  });
+
+  it('answers false for words split across the fields', () => {
+    expect(
+      unreadCouldHold({ fields: [title(false), notRead], wordsSplit: true }),
+    ).toBe(false);
+    expect(
+      unreadCouldHold({ fields: [title(false), notRead], strongSplit: true }),
+    ).toBe(false);
+  });
+
+  it('judges only the fields it is given', () => {
+    const weak = { fields: [title(false), notRead, keywordField(true)] };
+
+    expect(unreadCouldHold(weak)).toBe(false);
+    expect(unreadCouldHold(weak, ['title', 'subtitle'])).toBe(true);
+    expect(unreadCouldHold(weak, ['title', 'keywordField'])).toBe(false);
   });
 });

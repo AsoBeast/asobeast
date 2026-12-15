@@ -2,7 +2,7 @@ import type {
   AppLocalizationItem,
   MetadataAuditResult,
 } from "@asobeast/shared";
-import { uncoveredRows } from "./coverage-summary";
+import { coveredRows, uncoveredRows, unreadRows } from "./coverage-summary";
 
 export interface Tally {
   used: number;
@@ -12,7 +12,9 @@ export interface Tally {
 export interface MetadataStatus {
   fieldsWithIssues: number;
   keywords: number;
+  covered: number;
   uncovered: number;
+  unread: number;
   captions: { captioned: number; total: number } | null;
   keywordFieldSpace: Tally | null;
 }
@@ -39,7 +41,9 @@ export function metadataStatus(
     fieldsWithIssues: result.fields.filter((field) => field.issues.length > 0)
       .length,
     keywords: result.coverage.length,
+    covered: coveredRows(result.coverage).length,
     uncovered: uncoveredRows(result.coverage).length,
+    unread: unreadRows(result.coverage).length,
     captions:
       text?.status === "ready" && text.total > 0
         ? { captioned: text.read, total: text.total }

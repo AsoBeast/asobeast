@@ -32,6 +32,14 @@ export function listingLost(
   );
 }
 
+export const heldWhileLost = <T extends ListingSubject & { withheld?: true }>(
+  app: Pick<ActionContextApp, 'delisted' | 'unlistedMarkets'>,
+  detection: T,
+): T =>
+  listingLost(app, detection.rule, detection.country)
+    ? { ...detection, withheld: true }
+    : detection;
+
 export function listingLostIn(
   context: ActionContext,
   subject: ListingSubject,

@@ -178,7 +178,7 @@ describe("storeChangeSummary", () => {
           ],
         }),
       ),
-    ).toBe("Event added: Winter Challenge, Event removed: Competition");
+    ).toBe("Event added: Winter Challenge and Event removed: Competition");
   });
 
   it("counts when several events changed on a side", () => {
@@ -190,7 +190,7 @@ describe("storeChangeSummary", () => {
           removed: [appEvent({ appEventId: "evt-0" })],
         }),
       ),
-    ).toBe("2 events added, Event removed: Winter Challenge");
+    ).toBe("2 events added and Event removed: Winter Challenge");
     expect(
       storeChangeSummary(
         event("inAppEvents", {

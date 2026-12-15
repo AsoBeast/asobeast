@@ -1,28 +1,10 @@
 import { CronExpressionParser } from 'cron-parser';
+import { startOfUtcDay } from '../analytics/days';
 import { utcDateKey } from './jobs.types';
 
-const DAILY_PATTERN = /^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+\*$/;
 const WEEKLY_PATTERN = /^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+([0-7])$/;
 const DAY_MS = 24 * 60 * 60_000;
 const WEEK_DAYS = 7;
-
-export function nextDailyRun(cron: string, now: Date): Date | null {
-  const match = DAILY_PATTERN.exec(cron.trim());
-  if (!match) return null;
-
-  const minute = Number(match[1]);
-  const hour = Number(match[2]);
-  if (minute > 59 || hour > 23) return null;
-
-  const today = Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate(),
-    hour,
-    minute,
-  );
-  return new Date(today > now.getTime() ? today : today + DAY_MS);
-}
 
 export function nextWeeklyRun(cron: string, now: Date): Date | null {
   const match = WEEKLY_PATTERN.exec(cron.trim());
@@ -48,38 +30,51 @@ export function nextWeeklyRun(cron: string, now: Date): Date | null {
   );
 }
 
-function cronStep(
-  cron: string,
-  from: Date,
-  step: 'next' | 'prev',
-): Date | null {
+export function nextRun(cron: string, now: Date): Date | null {
   if (cron.trim() === '') return null;
   try {
-    return CronExpressionParser.parse(cron, { currentDate: from, tz: 'UTC' })
-      [step]()
+    return CronExpressionParser.parse(cron, { currentDate: now, tz: 'UTC' })
+      .next()
       .toDate();
   } catch {
     return null;
   }
 }
 
-export function nextRun(cron: string, now: Date): Date | null {
-  return cronStep(cron, now, 'next');
+function previousRun(cron: string, before: Date): Date | null {
+  if (cron.trim() === '') return null;
+  try {
+    return CronExpressionParser.parse(cron, { currentDate: before, tz: 'UTC' })
+      .prev()
+      .toDate();
+  } catch {
+    return null;
+  }
 }
 
-export function previousRun(cron: string, now: Date): Date | null {
-  return cronStep(cron, new Date(now.getTime() + 1), 'prev');
+export function firstDueSlot(cron: string, now: Date): Date | null {
+  const midnight = startOfUtcDay(now);
+  const slot = nextRun(cron, new Date(midnight.getTime() - 1));
+  return slot !== null && slot <= now ? slot : null;
 }
 
-export function dueDailyRunDate(cron: string, now: Date): string | null {
-  const slot = previousRun(cron, now);
-  const today = utcDateKey(now);
-  return slot !== null && utcDateKey(slot) === today ? today : null;
+export function nextDailyRun(cron: string, now: Date): Date | null {
+  const midnight = startOfUtcDay(now).getTime();
+  const first = nextRun(cron, new Date(midnight - 1));
+  if (first === null || first > now) return first;
+  return nextRun(cron, new Date(midnight + DAY_MS - 1));
 }
 
 export function previousDailyRun(cron: string, now: Date): Date | null {
-  const next = nextDailyRun(cron, now);
-  return next === null ? null : new Date(next.getTime() - DAY_MS);
+  const due = firstDueSlot(cron, now);
+  if (due !== null) return due;
+  const earlier = previousRun(cron, startOfUtcDay(now));
+  return earlier === null ? null : firstDueSlot(cron, earlier);
+}
+
+export function dueDailyRunDate(cron: string, now: Date): string | null {
+  const slot = firstDueSlot(cron, now);
+  return slot === null ? null : utcDateKey(slot);
 }
 
 export function completionHours(

@@ -1,0 +1,2414 @@
+{
+  "DUOLINGO_ABC_FOR_KHAN_AS_US": {
+    "app": {
+      "title": "Khan Academy Kids",
+      "developer": "Khan Academy",
+      "storeAppId": "1378467217",
+      "competitorTitles": []
+    },
+    "text": "duolingo abc",
+    "serpRelevance": 0.16,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "Learn to Read - Duolingo ABC",
+        "developer": "Duolingo",
+        "storeAppId": "1440502568"
+      },
+      {
+        "title": "Duolingo: Learn Languages",
+        "developer": "Duolingo",
+        "storeAppId": "570060128"
+      },
+      {
+        "title": "Khan Academy Kids",
+        "developer": "Khan Academy",
+        "storeAppId": "1378467217"
+      },
+      {
+        "title": "ABC Kids - Tracing & Phonics",
+        "developer": "RV AppStudios LLC",
+        "storeAppId": "1112482869"
+      },
+      {
+        "title": "PBS KIDS Games",
+        "developer": "PBS KIDS",
+        "storeAppId": "1050773989"
+      },
+      {
+        "title": "ABCmouse: Kids Learning Games",
+        "developer": "Age of Learning, Inc.",
+        "storeAppId": "6460300848"
+      },
+      {
+        "title": "ABC Spelling - Spell & Phonics",
+        "developer": "RV AppStudios LLC",
+        "storeAppId": "1186728253"
+      },
+      {
+        "title": "Learn to Read - Reading.com",
+        "developer": "Teaching.com",
+        "storeAppId": "1534938305"
+      },
+      {
+        "title": "Lingokids: Games & Shows",
+        "developer": "Monkimun Inc",
+        "storeAppId": "1002043426"
+      },
+      {
+        "title": "Dinolingo Kids Learn Languages",
+        "developer": "Dino Lingo Inc.",
+        "storeAppId": "1537076111"
+      }
+    ]
+  },
+  "PRESCHOOL_GAMES_FOR_KHAN_AS_CA": {
+    "app": {
+      "title": "Khan Academy Kids",
+      "developer": "Khan Academy",
+      "storeAppId": "1378467217",
+      "competitorTitles": []
+    },
+    "text": "preschool games",
+    "serpRelevance": 0.41,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Preschool Games for Toddler 2+",
+        "developer": "Bimi Boo Kids Learning Games for Toddlers FZ LLC",
+        "storeAppId": "1176053552"
+      },
+      {
+        "title": "Preschool & Kindergarten Games",
+        "developer": "RosiMosi LLC",
+        "storeAppId": "509771809"
+      },
+      {
+        "title": "Bebi: Baby Games for Preschool",
+        "developer": "Bebi Family Games",
+        "storeAppId": "1474248135"
+      },
+      {
+        "title": "Bluey: Let's Play!",
+        "developer": "Budge Studios",
+        "storeAppId": "1669091583"
+      },
+      {
+        "title": "Kids Games for Girls & Boys 2+",
+        "developer": "Bimi Boo Kids Learning Games for Toddlers FZ LLC",
+        "storeAppId": "1058295660"
+      },
+      {
+        "title": "Kids Learning Games 2-5・Totti",
+        "developer": "Hanna Chebotarova",
+        "storeAppId": "6754756883"
+      },
+      {
+        "title": "KidloLand Kids Toddler Games",
+        "developer": "KidloLand Kids & Toddler Games",
+        "storeAppId": "533412119"
+      },
+      {
+        "title": "Baby Games for 2–5 Year Olds",
+        "developer": "Bimi Boo Kids Learning Games for Toddlers FZ LLC",
+        "storeAppId": "1037749621"
+      },
+      {
+        "title": "Towers puzzle games for kids in preschool free",
+        "developer": "Kids Academy Co apps: Preschool & Kindergarten Learning Kids Games, Educational Books, Free Songs",
+        "storeAppId": "572839975"
+      },
+      {
+        "title": "Learning Games for Toddlers 2+",
+        "developer": "Bimi Boo Kids Learning Games for Toddlers FZ LLC",
+        "storeAppId": "1084997102"
+      }
+    ]
+  },
+  "GEOMETRY_DASH_FOR_HEXAGON_AS_US": {
+    "app": {
+      "title": "Super Hexagon",
+      "developer": "Distractionware Limited",
+      "storeAppId": "549027629",
+      "competitorTitles": []
+    },
+    "text": "geometry dash",
+    "serpRelevance": 0.57,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Geometry Dash",
+        "developer": "RobTop Games AB",
+        "storeAppId": "625334537"
+      },
+      {
+        "title": "Geometry Dash Lite",
+        "developer": "RobTop Games AB",
+        "storeAppId": "698255242"
+      },
+      {
+        "title": "Geometry Dash SubZero",
+        "developer": "RobTop Games AB",
+        "storeAppId": "1324044770"
+      },
+      {
+        "title": "Geometry Dash World",
+        "developer": "RobTop Games AB",
+        "storeAppId": "1112307917"
+      },
+      {
+        "title": "Geometry Dash Meltdown",
+        "developer": "RobTop Games AB",
+        "storeAppId": "1045901853"
+      },
+      {
+        "title": "Wave Dash : Geometry Arrow",
+        "developer": "Ashima Prabhakar",
+        "storeAppId": "6748525220"
+      },
+      {
+        "title": "Subway Surfers",
+        "developer": "Sybo Games ApS",
+        "storeAppId": "512939461"
+      },
+      {
+        "title": "Block Blast！",
+        "developer": "Hungry Studio",
+        "storeAppId": "1617391485"
+      },
+      {
+        "title": "Space Waves - CrazyGames",
+        "developer": "CrazyGames.com",
+        "storeAppId": "6748645552"
+      },
+      {
+        "title": "Impossible Jump 3d : 3dash",
+        "developer": "Ashima Prabhakar",
+        "storeAppId": "6736825300"
+      }
+    ]
+  },
+  "IMPOSSIBLE_GAME_FOR_HEXAGON_AS_US": {
+    "app": {
+      "title": "Super Hexagon",
+      "developer": "Distractionware Limited",
+      "storeAppId": "549027629",
+      "competitorTitles": []
+    },
+    "text": "impossible game",
+    "serpRelevance": 0.58,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "The Impossible Game",
+        "developer": "FlukeDude Ltd",
+        "storeAppId": "367242040"
+      },
+      {
+        "title": "Level Devil - NOT A Troll Game",
+        "developer": "WebVentures B.V.",
+        "storeAppId": "6477413486"
+      },
+      {
+        "title": "Geometry Dash Lite",
+        "developer": "RobTop Games AB",
+        "storeAppId": "698255242"
+      },
+      {
+        "title": "TrapAdventure 2",
+        "developer": "HIROYOSHI OSHIBA",
+        "storeAppId": "1110037150"
+      },
+      {
+        "title": "The Impossible Test - Fun Free Trivia Game",
+        "developer": "PIXELCUBE STUDIOS INC.",
+        "storeAppId": "325955444"
+      },
+      {
+        "title": "The Impossible Letter Game",
+        "developer": "GammaLateral LLC",
+        "storeAppId": "852152318"
+      },
+      {
+        "title": "The Impossible Game 2",
+        "developer": "FlukeDude Ltd",
+        "storeAppId": "1528158817"
+      },
+      {
+        "title": "The Impossible Game Lite",
+        "developer": "FlukeDude Ltd",
+        "storeAppId": "369427454"
+      },
+      {
+        "title": "Bouncing Slime - Impossible Levels",
+        "developer": "Tiny Games",
+        "storeAppId": "834415889"
+      },
+      {
+        "title": "The Impossible Game: Infinite",
+        "developer": "FlukeDude Ltd",
+        "storeAppId": "6602893181"
+      }
+    ]
+  },
+  "TEXT_STICKERS_FOR_STICKERS_AS_US": {
+    "app": {
+      "title": "Good Morning Stickers Pack App",
+      "developer": "Gazi Ahmed",
+      "storeAppId": "1386856515",
+      "competitorTitles": []
+    },
+    "text": "text stickers",
+    "serpRelevance": 0.27,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Litstick - Best Stickers App",
+        "developer": "Sociaaal LLC",
+        "storeAppId": "1472619338"
+      },
+      {
+        "title": "Text Stickers - Sticker Maker",
+        "developer": "PEGATINA TECH",
+        "storeAppId": "1615747409"
+      },
+      {
+        "title": "GIF Keyboard",
+        "developer": "Tenor",
+        "storeAppId": "917932200"
+      },
+      {
+        "title": "Fancy Stickers - Sticker Maker",
+        "developer": "App Space Global LLC",
+        "storeAppId": "1556594773"
+      },
+      {
+        "title": "Cute Stickers | Sticker Book",
+        "developer": "Ronnie Nguyen",
+        "storeAppId": "1672483469"
+      },
+      {
+        "title": "Swapper: Text Bubbles Stickers",
+        "developer": "Arturo Estrada De Leon",
+        "storeAppId": "1502290647"
+      },
+      {
+        "title": "Emoji+",
+        "developer": "Emoji+",
+        "storeAppId": "506460513"
+      },
+      {
+        "title": "Fonts Art: Cool Keyboard Maker",
+        "developer": "AIBY",
+        "storeAppId": "1480383173"
+      },
+      {
+        "title": "Texting Stickers",
+        "developer": "bobo pei",
+        "storeAppId": "6758256510"
+      },
+      {
+        "title": "Aminal Stickers",
+        "developer": "Ronnie Nguyen",
+        "storeAppId": "1162014434"
+      }
+    ]
+  },
+  "WHATSAPP_STICKERS_FOR_STICKERS_AS_US": {
+    "app": {
+      "title": "Good Morning Stickers Pack App",
+      "developer": "Gazi Ahmed",
+      "storeAppId": "1386856515",
+      "competitorTitles": []
+    },
+    "text": "whatsapp stickers",
+    "serpRelevance": 0.25,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Sticker.ly - WASticker",
+        "developer": "NAVER Z Corporation",
+        "storeAppId": "1458740001"
+      },
+      {
+        "title": "WhatSticker - Sticker Maker",
+        "developer": "WHATSTICKER APPS SRL",
+        "storeAppId": "1147094379"
+      },
+      {
+        "title": "Sticker Maker Studio",
+        "developer": "Tamara Vardanyan",
+        "storeAppId": "1443326857"
+      },
+      {
+        "title": "Top Sticker Maker - WaSticker",
+        "developer": "Aplicativos Legais",
+        "storeAppId": "938243056"
+      },
+      {
+        "title": "AI Sticker Maker - Funny Memes",
+        "developer": "Francesco Lopez",
+        "storeAppId": "1553251597"
+      },
+      {
+        "title": "Memes Stickers For WhatsApp",
+        "developer": "Bashar Almadi",
+        "storeAppId": "1531484881"
+      },
+      {
+        "title": "WhatsApp",
+        "developer": "WhatsApp Inc.",
+        "storeAppId": "310633997"
+      },
+      {
+        "title": "Sticker Maker & Stickers",
+        "developer": "Hyperday MB",
+        "storeAppId": "6466177072"
+      },
+      {
+        "title": "Love Stickers WASticker",
+        "developer": "NextApp SRL",
+        "storeAppId": "6763528398"
+      },
+      {
+        "title": "Sticker Maker + Stickers",
+        "developer": "Daily Apps",
+        "storeAppId": "1410367673"
+      }
+    ]
+  },
+  "AMAZON_FOR_ALLEGRO_AS_PL": {
+    "app": {
+      "title": "Allegro",
+      "developer": "Allegro Sp. z o.o.",
+      "storeAppId": "305659772",
+      "competitorTitles": []
+    },
+    "text": "amazon",
+    "serpRelevance": 0.8,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Amazon Shopping",
+        "developer": "Amazon",
+        "storeAppId": "335187483"
+      },
+      {
+        "title": "Amazon Prime Video",
+        "developer": "AMZN Mobile LLC",
+        "storeAppId": "545519333"
+      },
+      {
+        "title": "Amazon A to Z",
+        "developer": "AMZN Mobile LLC",
+        "storeAppId": "1413909063"
+      },
+      {
+        "title": "Amazon Relay",
+        "developer": "AMZN Mobile LLC",
+        "storeAppId": "1276296103"
+      },
+      {
+        "title": "Amazon Alexa",
+        "developer": "AMZN Mobile LLC",
+        "storeAppId": "944011620"
+      },
+      {
+        "title": "Amazon Kindle: Reading App",
+        "developer": "AMZN Mobile LLC",
+        "storeAppId": "302584613"
+      },
+      {
+        "title": "Amazon Music: Songs & Podcasts",
+        "developer": "AMZN Mobile LLC",
+        "storeAppId": "510855668"
+      },
+      {
+        "title": "Temu: Shop Like a Billionaire",
+        "developer": "Temu",
+        "storeAppId": "1641486558"
+      },
+      {
+        "title": "eBay marketplace: shopping app",
+        "developer": "eBay Inc.",
+        "storeAppId": "282614216"
+      },
+      {
+        "title": "Amazon Seller: Sell Online",
+        "developer": "AMZN Mobile LLC",
+        "storeAppId": "794141485"
+      }
+    ]
+  },
+  "VODAFONE_CASH_FOR_INSTAPAY_AS_EG": {
+    "app": {
+      "title": "InstaPay Egypt",
+      "developer": "EBC",
+      "storeAppId": "1592108795",
+      "competitorTitles": []
+    },
+    "text": "فودافون كاش",
+    "serpRelevance": 0,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "Ana Vodafone",
+        "developer": "Vodafone International Services",
+        "storeAppId": "437564823"
+      },
+      {
+        "title": "Vodafone Business",
+        "developer": "Vodafone Egypt Telecommunications S.A.E",
+        "storeAppId": "1481364193"
+      },
+      {
+        "title": "WhatsApp",
+        "developer": "WhatsApp Inc.",
+        "storeAppId": "310633997"
+      },
+      {
+        "title": "InstaPay Egypt",
+        "developer": "EBC",
+        "storeAppId": "1592108795"
+      },
+      {
+        "title": "Instagram",
+        "developer": "Instagram, Inc.",
+        "storeAppId": "389801252"
+      },
+      {
+        "title": "TikTok - Videos, Music & LIVE",
+        "developer": "TikTok Ltd.",
+        "storeAppId": "835599320"
+      },
+      {
+        "title": "myfawry",
+        "developer": "Fawry",
+        "storeAppId": "1462911630"
+      },
+      {
+        "title": "Vodafone Yanımda",
+        "developer": "Vodafone Holding",
+        "storeAppId": "489845659"
+      },
+      {
+        "title": "Snapchat: Chat with friends",
+        "developer": "Snap, Inc.",
+        "storeAppId": "447188370"
+      },
+      {
+        "title": "inDrive: rides at your price",
+        "developer": "SUOL INNOVATIONS LTD",
+        "storeAppId": "780125801"
+      }
+    ]
+  },
+  "BANQUE_MISR_FOR_INSTAPAY_AS_EG": {
+    "app": {
+      "title": "InstaPay Egypt",
+      "developer": "EBC",
+      "storeAppId": "1592108795",
+      "competitorTitles": []
+    },
+    "text": "بنك مصر",
+    "serpRelevance": 0,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "BM Online",
+        "developer": "Banque Misr S.A.E",
+        "storeAppId": "1462899730"
+      },
+      {
+        "title": "BM Soft Token",
+        "developer": "Banque Misr S.A.E",
+        "storeAppId": "1459372710"
+      },
+      {
+        "title": "WhatsApp",
+        "developer": "WhatsApp Inc.",
+        "storeAppId": "310633997"
+      },
+      {
+        "title": "Facebook",
+        "developer": "Meta Platforms, Inc.",
+        "storeAppId": "284882215"
+      },
+      {
+        "title": "Ana Vodafone",
+        "developer": "Vodafone International Services",
+        "storeAppId": "437564823"
+      },
+      {
+        "title": "Instagram",
+        "developer": "Instagram, Inc.",
+        "storeAppId": "389801252"
+      },
+      {
+        "title": "Google Maps",
+        "developer": "Google",
+        "storeAppId": "585027354"
+      },
+      {
+        "title": "BM Online Business",
+        "developer": "Banque Misr S.A.E",
+        "storeAppId": "1540070143"
+      },
+      {
+        "title": "Messenger",
+        "developer": "Meta Platforms, Inc.",
+        "storeAppId": "454638411"
+      },
+      {
+        "title": "TikTok - Videos, Music & LIVE",
+        "developer": "TikTok Ltd.",
+        "storeAppId": "835599320"
+      }
+    ]
+  },
+  "CIB_FOR_INSTAPAY_AS_EG": {
+    "app": {
+      "title": "InstaPay Egypt",
+      "developer": "EBC",
+      "storeAppId": "1592108795",
+      "competitorTitles": []
+    },
+    "text": "cib",
+    "serpRelevance": 0.5,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "CIB Mobile Banking App",
+        "developer": "Commercial International Bank (Egypt) S.A.E",
+        "storeAppId": "6618151705"
+      },
+      {
+        "title": "CIB OTP Token",
+        "developer": "Commercial International Bank (Egypt) S.A.E",
+        "storeAppId": "1074048518"
+      },
+      {
+        "title": "CIB Business",
+        "developer": "Commercial International Bank (Egypt) S.A.E",
+        "storeAppId": "6756420486"
+      },
+      {
+        "title": "CIB Corporate OTP",
+        "developer": "Commercial International Bank (Egypt) S.A.E",
+        "storeAppId": "1298554551"
+      },
+      {
+        "title": "InstaPay Egypt",
+        "developer": "EBC",
+        "storeAppId": "1592108795"
+      },
+      {
+        "title": "BM Online",
+        "developer": "Banque Misr S.A.E",
+        "storeAppId": "1462899730"
+      },
+      {
+        "title": "myfawry",
+        "developer": "Fawry",
+        "storeAppId": "1462911630"
+      },
+      {
+        "title": "Apple Wallet",
+        "developer": "Apple",
+        "storeAppId": "1160481993"
+      },
+      {
+        "title": "Thndr: Invest Your Money",
+        "developer": "Axis Markets B.V.",
+        "storeAppId": "1494883259"
+      },
+      {
+        "title": "CIB Kenya",
+        "developer": "Mayfair Bank Limited",
+        "storeAppId": "1409528113"
+      }
+    ]
+  },
+  "STREAMING_FOR_DRTV_AS_DK": {
+    "app": {
+      "title": "DRTV",
+      "developer": "DR",
+      "storeAppId": "877604999",
+      "competitorTitles": []
+    },
+    "text": "streaming",
+    "serpRelevance": 0.2,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "HBO Max: Watch Movies & TV",
+        "developer": "WarnerMedia Global Digital Services, LLC",
+        "storeAppId": "1666653815"
+      },
+      {
+        "title": "Amazon Prime Video",
+        "developer": "AMZN Mobile LLC",
+        "storeAppId": "545519333"
+      },
+      {
+        "title": "Disney+",
+        "developer": "Disney",
+        "storeAppId": "1446075923"
+      },
+      {
+        "title": "Pluto TV: Watch Free Movies/TV",
+        "developer": "Pluto.tv",
+        "storeAppId": "751712884"
+      },
+      {
+        "title": "Viaplay: Film, TV & Live Sport",
+        "developer": "Viaplay",
+        "storeAppId": "409702778"
+      },
+      {
+        "title": "Streaming for iPhone",
+        "developer": "Settrade.com Company Limited",
+        "storeAppId": "327221811"
+      },
+      {
+        "title": "Twitch: Live Streaming",
+        "developer": "Twitch Interactive, Inc.",
+        "storeAppId": "460177396"
+      },
+      {
+        "title": "Netflix",
+        "developer": "Netflix, Inc.",
+        "storeAppId": "363590051"
+      },
+      {
+        "title": "Apple TV",
+        "developer": "Apple",
+        "storeAppId": "1174078549"
+      },
+      {
+        "title": "YouTube",
+        "developer": "Google",
+        "storeAppId": "544007664"
+      }
+    ]
+  },
+  "ASPHALT_FOR_HILLCLIMB_GP_NO": {
+    "app": {
+      "title": "Hill Climb Racing",
+      "developer": "Fingersoft",
+      "storeAppId": "com.fingersoft.hillclimb",
+      "competitorTitles": []
+    },
+    "text": "asphalt",
+    "serpRelevance": 1,
+    "flags": ["small_serp"],
+    "leaders": [
+      {
+        "title": "Asphalt 8 - Car Racing Game",
+        "developer": "Gameloft SE",
+        "storeAppId": "com.gameloft.android.ANMP.GloftA8HM"
+      },
+      {
+        "title": "Asphalt Legends - Racing Game",
+        "developer": "Gameloft SE",
+        "storeAppId": "com.gameloft.android.ANMP.GloftA9HM"
+      },
+      {
+        "title": "Asphalt Track Star",
+        "developer": "Gameloft SE",
+        "storeAppId": "com.gameloft.android.GloftA6GP"
+      }
+    ]
+  },
+  "KIDS_GAMES_FOR_TOCA_GP_NZ": {
+    "app": {
+      "title": "Toca Boca World",
+      "developer": "Toca Boca",
+      "storeAppId": "com.tocaboca.tocalifeworld",
+      "competitorTitles": []
+    },
+    "text": "kids games",
+    "serpRelevance": 0.25,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Kids Games: For Toddlers 3-5",
+        "developer": "RV AppStudios",
+        "storeAppId": "com.rvappstudios.baby.toddler.kids.games.learning.activity"
+      },
+      {
+        "title": "Coloring Games: Color & Paint",
+        "developer": "RV AppStudios",
+        "storeAppId": "com.rvappstudios.kids.coloring.book.color.painting"
+      },
+      {
+        "title": "My Talking Tom 2: Pet Game",
+        "developer": "Outfit7 Limited",
+        "storeAppId": "com.outfit7.mytalkingtom2"
+      },
+      {
+        "title": "Bluey: Let's Play!",
+        "developer": "Budge Studios",
+        "storeAppId": "com.budgestudios.googleplay.BlueyBLU"
+      },
+      {
+        "title": "Fruit Ninja®",
+        "developer": "Halfbrick Studios",
+        "storeAppId": "com.halfbrick.fruitninjafree"
+      },
+      {
+        "title": "CoComelon: Learn ABCs and 123s",
+        "developer": "Moonbug Entertainment Limited",
+        "storeAppId": "com.moonbug.ccml"
+      },
+      {
+        "title": "Timpy Cooking Games for Kids",
+        "developer": "Timpy Games For Kids, Toddlers & Baby",
+        "storeAppId": "com.iz.cooking.kitchen.games.girls.kids.food"
+      },
+      {
+        "title": "Lingokids: Games & Shows",
+        "developer": "Lingokids - Games, Shows & Songs for Kids",
+        "storeAppId": "es.monkimun.lingokids"
+      },
+      {
+        "title": "Piano Kids - Music & Songs",
+        "developer": "Orange Studios Games",
+        "storeAppId": "com.orange.kidspiano.music.songs"
+      },
+      {
+        "title": "Toca Boca World",
+        "developer": "Toca Boca",
+        "storeAppId": "com.tocaboca.tocalifeworld"
+      }
+    ]
+  },
+  "AVATAR_WORLD_FOR_TOCA_GP_NZ": {
+    "app": {
+      "title": "Toca Boca World",
+      "developer": "Toca Boca",
+      "storeAppId": "com.tocaboca.tocalifeworld",
+      "competitorTitles": []
+    },
+    "text": "avatar world",
+    "serpRelevance": 0.43,
+    "flags": ["brand"],
+    "leaders": [
+      {
+        "title": "Avatar World ®",
+        "developer": "Pazu Games",
+        "storeAppId": "com.pazugames.avatarworld"
+      },
+      {
+        "title": "Avatar Maker Dress up for kids",
+        "developer": "Pazu Games",
+        "storeAppId": "com.pazugames.avatarmaker"
+      },
+      {
+        "title": "Toca Boca World",
+        "developer": "Toca Boca",
+        "storeAppId": "com.tocaboca.tocalifeworld"
+      },
+      {
+        "title": "Kalliu Game World: Life Story",
+        "developer": "Joltrix",
+        "storeAppId": "com.sinyee.babybus.gameworld.design.home.friends.fun.life.story"
+      },
+      {
+        "title": "Ayla World :Avatar City",
+        "developer": "Kitten doll",
+        "storeAppId": "com.moe.aylalife"
+      },
+      {
+        "title": "Princess Palace Pets World",
+        "developer": "Pazu Games",
+        "storeAppId": "com.pazugames.princesspetpalace"
+      },
+      {
+        "title": "ZEPETO: Avatar, Connect & Live",
+        "developer": "Naver Z Corporation",
+        "storeAppId": "me.zepeto.main"
+      },
+      {
+        "title": "Papo Town World: Avatar Life",
+        "developer": "Papo World",
+        "storeAppId": "com.papoworld.papotown.stories"
+      },
+      {
+        "title": "Lovely Cat World : Avatar Life",
+        "developer": "Kitten Doll HK",
+        "storeAppId": "com.melemoe.catlife"
+      },
+      {
+        "title": "Dopples World",
+        "developer": "TutoTOONS",
+        "storeAppId": "com.tutotoons.app.dopplesworld"
+      }
+    ]
+  },
+  "MY_TOWN_FOR_TOCA_GP_NZ": {
+    "app": {
+      "title": "Toca Boca World",
+      "developer": "Toca Boca",
+      "storeAppId": "com.tocaboca.tocalifeworld",
+      "competitorTitles": []
+    },
+    "text": "my town",
+    "serpRelevance": 1,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "My Town World - Mega Doll City",
+        "developer": "My Town Games Ltd",
+        "storeAppId": "mytown.mytownworld"
+      },
+      {
+        "title": "My Town Home: Family Playhouse",
+        "developer": "My Town Games Ltd",
+        "storeAppId": "mytown.home"
+      },
+      {
+        "title": "My Town - Build a City Life",
+        "developer": "My Town Games Ltd",
+        "storeAppId": "mytown.friendsclub"
+      },
+      {
+        "title": "My Town : Daycare",
+        "developer": "My Town Games Ltd",
+        "storeAppId": "mytown.daycare"
+      },
+      {
+        "title": "My Town",
+        "developer": "NoPowerup Games",
+        "storeAppId": "com.nopowerup.mytown"
+      },
+      {
+        "title": "My Town : Grandparents",
+        "developer": "My Town Games Ltd",
+        "storeAppId": "mytown.grandparents"
+      },
+      {
+        "title": "My Town : Shopping Mall",
+        "developer": "My Town Games Ltd",
+        "storeAppId": "mytown.mall"
+      },
+      {
+        "title": "My Town: Preschool kids game",
+        "developer": "My Town Games Ltd",
+        "storeAppId": "mytown.preschool.free"
+      },
+      {
+        "title": "My Town : Airport",
+        "developer": "My Town Games Ltd",
+        "storeAppId": "mytown.airport"
+      },
+      {
+        "title": "My Town: Grandparents Fun Game",
+        "developer": "My Town Games Ltd",
+        "storeAppId": "mytown.grandparents.free"
+      }
+    ]
+  },
+  "BEAUTY_CAMERA_FOR_YOUCAM_GP_TW": {
+    "app": {
+      "title": "玩美彩妝 -髮型模擬、自拍美顏相機、照片編輯與修圖神器",
+      "developer": "Perfect Mobile Corp.",
+      "storeAppId": "com.cyberlink.youcammakeup",
+      "competitorTitles": []
+    },
+    "text": "美妝相機",
+    "serpRelevance": 0.1,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "美妝相機MakeupPlus",
+        "developer": "EVELAB INSIGHT HONG KONG LIMITED",
+        "storeAppId": "com.meitu.makeup"
+      },
+      {
+        "title": "玩美彩妝 -髮型模擬、自拍美顏相機、照片編輯與修圖神器",
+        "developer": "Perfect Mobile Corp.",
+        "storeAppId": "com.cyberlink.youcammakeup"
+      },
+      {
+        "title": "美顏濾鏡相機 - 自拍、美妝",
+        "developer": "Litter Penguin",
+        "storeAppId": "photo.camera.beauty.makeup.camera"
+      },
+      {
+        "title": "SODA - Natural Beauty Camera",
+        "developer": "SNOW Corporation",
+        "storeAppId": "com.snowcorp.soda.android"
+      },
+      {
+        "title": "美顏相機-復古拍照&照片影片編輯",
+        "developer": "Meitu (China) Limited",
+        "storeAppId": "com.meitu.meiyancamera"
+      },
+      {
+        "title": "美圖秀秀 : AI 修圖神器＆影片剪輯",
+        "developer": "Meitu (China) Limited",
+        "storeAppId": "com.mt.mtxx.mtxx"
+      },
+      {
+        "title": "玩美相機 - 相片編輯、AI 修圖、美顏相機、拼貼與去背",
+        "developer": "Perfect Mobile Corp.",
+        "storeAppId": "com.cyberlink.youperfect"
+      },
+      {
+        "title": "BeautyPlus-Selfie Photo Editor",
+        "developer": "PIXOCIAL TECHNOLOGY (SINGAPORE) PTE. LTD.",
+        "storeAppId": "com.commsource.beautyplus"
+      },
+      {
+        "title": "Persona: Beauty Camera",
+        "developer": "TICKET TO THE MOON, INC.",
+        "storeAppId": "com.tickettothemoon.persona"
+      },
+      {
+        "title": "美顏自拍相機：甜蜜相機",
+        "developer": "Mobile_V5",
+        "storeAppId": "photo.cam.filter.beauty.effect"
+      }
+    ]
+  },
+  "CIB_FOR_INSTAPAY_GP_EG": {
+    "app": {
+      "title": "InstaPay Egypt",
+      "developer": "Egyptian Banks Company",
+      "storeAppId": "com.egyptianbanks.instapay",
+      "competitorTitles": []
+    },
+    "text": "cib",
+    "serpRelevance": 0.7,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "CIB Mobile Banking App",
+        "developer": "CIB Egypt",
+        "storeAppId": "com.cibeg.ddc1.digitalbanking.live"
+      },
+      {
+        "title": "CIB Pay",
+        "developer": "CIB Egypt",
+        "storeAppId": "com.emcrey.cibpay"
+      },
+      {
+        "title": "CIB Bank",
+        "developer": "CIB Bank",
+        "storeAppId": "hr.asseco.android.intesa.isbd.cib"
+      },
+      {
+        "title": "CIB OTP Token",
+        "developer": "CIB Egypt",
+        "storeAppId": "com.CIBEgyptSecureToken"
+      },
+      {
+        "title": "CIB Business",
+        "developer": "CIB Egypt",
+        "storeAppId": "com.cibeg.dxp.businessbanking.prod"
+      },
+      {
+        "title": "CIB Corporate OTP",
+        "developer": "CIB Egypt",
+        "storeAppId": "com.cibcorptoken"
+      },
+      {
+        "title": "CIB Private Concierge",
+        "developer": "WeCodeForYou",
+        "storeAppId": "co.applab.cib_private"
+      },
+      {
+        "title": "InstaPay Egypt",
+        "developer": "Egyptian Banks Company",
+        "storeAppId": "com.egyptianbanks.instapay"
+      },
+      {
+        "title": "myfawry",
+        "developer": "Fawry for Banking & Payment Technology Services",
+        "storeAppId": "com.fawry.myfawry"
+      },
+      {
+        "title": "BM Online",
+        "developer": "Banque Misr",
+        "storeAppId": "com.BanqueMisr.MobileBanking"
+      }
+    ]
+  },
+  "PAYMAYA_FOR_GCASH_GP_PH": {
+    "app": {
+      "title": "GCash",
+      "developer": "Mynt Inc.",
+      "storeAppId": "com.globe.gcash.android",
+      "competitorTitles": []
+    },
+    "text": "paymaya",
+    "serpRelevance": 0,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "Maya – savings, loans, cards​",
+        "developer": "Maya Philippines, Inc.",
+        "storeAppId": "com.paymaya"
+      },
+      {
+        "title": "Maya Negosyo",
+        "developer": "Maya Philippines, Inc.",
+        "storeAppId": "com.paymaya.negosyo"
+      },
+      {
+        "title": "Maya Business",
+        "developer": "Maya Philippines, Inc.",
+        "storeAppId": "ph.maya.business.android"
+      },
+      {
+        "title": "Atome PH- Card, Loans, Savings",
+        "developer": "NEURONCREDIT FINANCING COMPANY INC.",
+        "storeAppId": "ph.atome.paylater"
+      },
+      {
+        "title": "Tala: Fast Cash Peso Loan App",
+        "developer": "Tala Mobile",
+        "storeAppId": "ph.com.tala"
+      },
+      {
+        "title": "PayPal - Pay, Send, Save",
+        "developer": "PayPal Mobile",
+        "storeAppId": "com.paypal.android.p2pmobile"
+      },
+      {
+        "title": "MariBank PH (SeaBank)",
+        "developer": "MariBank Philippines, Inc.",
+        "storeAppId": "ph.seabank.seabank"
+      },
+      {
+        "title": "GoTyme Bank | Philippines",
+        "developer": "GoTyme Bank Corporation",
+        "storeAppId": "ph.com.gotyme"
+      },
+      {
+        "title": "Home Credit Philippines",
+        "developer": "HC CONSUMER FINANCE PHILIPPINES, INC.",
+        "storeAppId": "ph.homecredit.capp"
+      },
+      {
+        "title": "GCash",
+        "developer": "Mynt Inc.",
+        "storeAppId": "com.globe.gcash.android"
+      }
+    ]
+  },
+  "PAY_BILLS_FOR_GCASH_GP_PH": {
+    "app": {
+      "title": "GCash",
+      "developer": "Mynt Inc.",
+      "storeAppId": "com.globe.gcash.android",
+      "competitorTitles": []
+    },
+    "text": "pay bills",
+    "serpRelevance": 0.44,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Bill Payment Reminder, Budgets",
+        "developer": "TimelyBills",
+        "storeAppId": "in.usefulapp.timelybills"
+      },
+      {
+        "title": "PayBills · Pay UZ bills",
+        "developer": "PayBills",
+        "storeAppId": "uz.paybills.app"
+      },
+      {
+        "title": "GeniePay: Bill Payment & TopUp",
+        "developer": "GeniePay Group",
+        "storeAppId": "com.genietech.geniepay"
+      },
+      {
+        "title": "BillPoint: VTU & Bills Payment",
+        "developer": "Linus Williams Ifejika",
+        "storeAppId": "co.billpoint.app"
+      },
+      {
+        "title": "PayPal - Pay, Send, Save",
+        "developer": "PayPal Mobile",
+        "storeAppId": "com.paypal.android.p2pmobile"
+      },
+      {
+        "title": "PayS: Bill payments made easy",
+        "developer": "PayS",
+        "storeAppId": "io.pays.app"
+      },
+      {
+        "title": "PowerPlug: Pay Bills & Airtime",
+        "developer": "Hespat Technologies",
+        "storeAppId": "ng.powerplug.power_plug"
+      },
+      {
+        "title": "My Bills - Budget Planner",
+        "developer": "CKA SYSTEMS LTD",
+        "storeAppId": "uk.co.ckasystems.mybills"
+      },
+      {
+        "title": "Google Wallet",
+        "developer": "Google LLC",
+        "storeAppId": "com.google.android.apps.walletnfcrel"
+      },
+      {
+        "title": "Airtime & Bills Pay -BillEnvoy",
+        "developer": "Netbit Solutions",
+        "storeAppId": "com.netbit.billpayment"
+      }
+    ]
+  },
+  "BATTLE_LEAGUE_FOR_POKEMON_GP_MX": {
+    "app": {
+      "title": "Pokémon GO",
+      "developer": "Scopely Explore, Inc.",
+      "storeAppId": "com.nianticlabs.pokemongo",
+      "competitorTitles": []
+    },
+    "text": "battle league",
+    "serpRelevance": 0.3,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Battle league",
+        "developer": "Bijay Chalise",
+        "storeAppId": "co.median.android.odrxkjp"
+      },
+      {
+        "title": "Moba League:PvP Trainer",
+        "developer": "Indie Code, Inc.",
+        "storeAppId": "com.indiecode.masters"
+      },
+      {
+        "title": "Blaze of Battle",
+        "developer": "Leyi Classic Games",
+        "storeAppId": "leyi.blazeofbattle"
+      },
+      {
+        "title": "League of Masters: Legend MOBA",
+        "developer": "Indie Code, Inc.",
+        "storeAppId": "com.indiecode.aos"
+      },
+      {
+        "title": "League of Legends: Wild Rift",
+        "developer": "Riot Games, Inc",
+        "storeAppId": "com.riotgames.league.wildrift"
+      },
+      {
+        "title": "Battle Bank",
+        "developer": "Battle Financial, Inc.",
+        "storeAppId": "com.battlebank.mobile"
+      },
+      {
+        "title": "Battle Bag: War Zone",
+        "developer": "VOODOO",
+        "storeAppId": "com.brewgames.battlebagwarzone"
+      },
+      {
+        "title": "Goal Battle - Juegos de Fútbol",
+        "developer": "MAGE Games",
+        "storeAppId": "com.mage.goalbattle"
+      }
+    ]
+  },
+  "GO_BATTLE_FOR_POKEMON_GP_MX": {
+    "app": {
+      "title": "Pokémon GO",
+      "developer": "Scopely Explore, Inc.",
+      "storeAppId": "com.nianticlabs.pokemongo",
+      "competitorTitles": []
+    },
+    "text": "go battle",
+    "serpRelevance": 0.16,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "GoBattle.io: RPG de píxeles",
+        "developer": "Shinobit LLC",
+        "storeAppId": "io.gobattle.gobattleio"
+      },
+      {
+        "title": "Go Fight",
+        "developer": "commando",
+        "storeAppId": "com.commando.gofight"
+      },
+      {
+        "title": "Go Fight",
+        "developer": "VolxGames",
+        "storeAppId": "com.VolxGames.GoFight"
+      },
+      {
+        "title": "Pokémon GO",
+        "developer": "Scopely Explore, Inc.",
+        "storeAppId": "com.nianticlabs.pokemongo"
+      },
+      {
+        "title": "Go! Go! Pogo Cat",
+        "developer": "PONOS Corporation",
+        "storeAppId": "jp.co.ponos.nekohopper"
+      },
+      {
+        "title": "Monster Go",
+        "developer": "BOXI Interactive",
+        "storeAppId": "com.lemix.xplorers"
+      },
+      {
+        "title": "BattleFlow: PoGo PvP e IV",
+        "developer": "The Baru Software Company S.EP.",
+        "storeAppId": "com.baru.software.oak"
+      },
+      {
+        "title": "Goal Battle - Juegos de Fútbol",
+        "developer": "MAGE Games",
+        "storeAppId": "com.mage.goalbattle"
+      },
+      {
+        "title": "BEAST GO",
+        "developer": "CiaoGames LTD",
+        "storeAppId": "com.ninthart.board.beastgo"
+      },
+      {
+        "title": "Golf Battle",
+        "developer": "Miniclip.com",
+        "storeAppId": "games.onebutton.golfbattle"
+      }
+    ]
+  },
+  "CAMERA_FOR_HALIDE_AS_US": {
+    "app": {
+      "title": "Halide Mark III - Pro Camera",
+      "developer": "Lux Optics Incorporated",
+      "storeAppId": "885697368",
+      "competitorTitles": []
+    },
+    "text": "camera",
+    "serpRelevance": 0.8,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Camera",
+        "developer": "Apple",
+        "storeAppId": "1584216193"
+      },
+      {
+        "title": "Dazz Cam - Vintage Camera",
+        "developer": "DAZZ PTE. LTD.",
+        "storeAppId": "1422471180"
+      },
+      {
+        "title": "Blackmagic Camera",
+        "developer": "Blackmagic Design Inc",
+        "storeAppId": "6449580241"
+      },
+      {
+        "title": "OldRoll - Vintage Film Camera",
+        "developer": "梓杰 张",
+        "storeAppId": "1570093460"
+      },
+      {
+        "title": "ProCamera. Professional Camera",
+        "developer": "Cocologics",
+        "storeAppId": "694647259"
+      },
+      {
+        "title": "1998 Cam - Vintage Camera",
+        "developer": "AAAI Studio LLC",
+        "storeAppId": "1450480287"
+      },
+      {
+        "title": "Huji Cam",
+        "developer": "Manhole, Inc.",
+        "storeAppId": "781383622"
+      },
+      {
+        "title": "Halide Mark III - Pro Camera",
+        "developer": "Lux Optics Incorporated",
+        "storeAppId": "885697368"
+      },
+      {
+        "title": "BeautyCam-Digicam&Photo Editor",
+        "developer": "Meitu Technology Co., Ltd.",
+        "storeAppId": "592331499"
+      },
+      {
+        "title": "(Not Boring) Camera",
+        "developer": "Not Boring Software LLC",
+        "storeAppId": "6737783441"
+      }
+    ]
+  },
+  "AD_BLOCKER_FOR_ADGUARD_AS_US": {
+    "app": {
+      "title": "AdGuard Ad Blocker for Safari",
+      "developer": "Adguard Software Limited",
+      "storeAppId": "1047223162",
+      "competitorTitles": []
+    },
+    "text": "ad blocker",
+    "serpRelevance": 0.5,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "AdBlock Pro for Safari",
+        "developer": "Crypto Inc.",
+        "storeAppId": "1018301773"
+      },
+      {
+        "title": "AdGuard Ad Blocker for Safari",
+        "developer": "Adguard Software Limited",
+        "storeAppId": "1047223162"
+      },
+      {
+        "title": "Adblock Plus for Safari & Apps",
+        "developer": "Eyeo GmbH",
+        "storeAppId": "1028871868"
+      },
+      {
+        "title": "Brave Browser & Search Engine",
+        "developer": "Brave Software",
+        "storeAppId": "1052879175"
+      },
+      {
+        "title": "Naka AdBlocker VPN",
+        "developer": "Mono Byte Technologies",
+        "storeAppId": "1525185489"
+      },
+      {
+        "title": "1Blocker: Ad Blocker",
+        "developer": "1Blocker LLC",
+        "storeAppId": "1365531024"
+      },
+      {
+        "title": "uBlock Origin Lite",
+        "developer": "Raymond Hill",
+        "storeAppId": "6745342698"
+      },
+      {
+        "title": "Total Adblock - Ad Blocker",
+        "developer": "Total Security Limited",
+        "storeAppId": "1564900435"
+      },
+      {
+        "title": "AdSpamBlock - Ad Blocker",
+        "developer": "WHATSTICKER APPS SRL",
+        "storeAppId": "1581743170"
+      },
+      {
+        "title": "Ad Blocker VPN & DNS – Blokada",
+        "developer": "Blocka AB",
+        "storeAppId": "1508341781"
+      }
+    ]
+  },
+  "HINDI_NEWS_FOR_AMARUJALA_GP_IN": {
+    "app": {
+      "title": "Amar Ujala Hindi News, ePaper",
+      "developer": "Amarujala",
+      "storeAppId": "com.org.AmarUjala.news",
+      "competitorTitles": []
+    },
+    "text": "hindi news",
+    "serpRelevance": 0.81,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Hindi News by Dainik Bhaskar",
+        "developer": "Dainik Bhaskar Group",
+        "storeAppId": "com.ak.ta.dainikbhaskar.activity"
+      },
+      {
+        "title": "Google News - Daily Headlines",
+        "developer": "Google LLC",
+        "storeAppId": "com.google.android.apps.magazines"
+      },
+      {
+        "title": "Patrika Hindi News App, Epaper",
+        "developer": "Rajasthan Patrika Group",
+        "storeAppId": "com.vserv.rajasthanpatrika"
+      },
+      {
+        "title": "Hindi News:Aaj Tak Live TV App",
+        "developer": "TV Today Network Limited",
+        "storeAppId": "in.AajTak.headlines"
+      },
+      {
+        "title": "Zee News: Live News in Hindi",
+        "developer": "INDIADOTCOM DIGITAL PRIVATE LIMITED",
+        "storeAppId": "com.zeenews.hindinews"
+      },
+      {
+        "title": "Amar Ujala Hindi News, ePaper",
+        "developer": "Amarujala",
+        "storeAppId": "com.org.AmarUjala.news"
+      },
+      {
+        "title": "Dailyhunt - News & Magazines",
+        "developer": "Eterno Infotech",
+        "storeAppId": "com.eterno"
+      },
+      {
+        "title": "India TV:Hindi News Live App",
+        "developer": "IndiaTV",
+        "storeAppId": "com.indiatv.livetv"
+      },
+      {
+        "title": "NBT Local & Public Hindi News",
+        "developer": "TIL (Times Internet Limited)",
+        "storeAppId": "com.nbt.reader"
+      },
+      {
+        "title": "The Lallantop - Hindi News App",
+        "developer": "TV Today Network Limited",
+        "storeAppId": "com.thelallantop"
+      }
+    ]
+  },
+  "MUSIK_FOR_SPOTIFY_GP_SE": {
+    "app": {
+      "title": "Spotify: Musik och poddar",
+      "developer": "Spotify AB",
+      "storeAppId": "com.spotify.music",
+      "competitorTitles": []
+    },
+    "text": "musik",
+    "serpRelevance": 0.2,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "YouTube Music",
+        "developer": "Google LLC",
+        "storeAppId": "com.google.android.apps.youtube.music"
+      },
+      {
+        "title": "Spotify: Musik och poddar",
+        "developer": "Spotify AB",
+        "storeAppId": "com.spotify.music"
+      },
+      {
+        "title": "Samsung Music",
+        "developer": "Samsung Electronics Co.,  Ltd.",
+        "storeAppId": "com.sec.android.app.music"
+      },
+      {
+        "title": "SoundCloud - Musik & Ljud",
+        "developer": "SoundCloud",
+        "storeAppId": "com.soundcloud.android"
+      },
+      {
+        "title": "Apple Music",
+        "developer": "Apple",
+        "storeAppId": "com.apple.android.music"
+      },
+      {
+        "title": "Amazon Music: Songs & Podcasts",
+        "developer": "Amazon Mobile LLC",
+        "storeAppId": "com.amazon.mp3"
+      },
+      {
+        "title": "Shazam: Find Music & Concerts",
+        "developer": "Apple Inc.",
+        "storeAppId": "com.shazam.android"
+      },
+      {
+        "title": "Google Flow Music: AI Studio",
+        "developer": "Google Labs",
+        "storeAppId": "com.google.android.apps.labs.reuben"
+      },
+      {
+        "title": "Magic Tiles 3™ - Piano Game",
+        "developer": "AMANOTES PTE. LTD.",
+        "storeAppId": "com.youmusic.magictiles"
+      },
+      {
+        "title": "Suno - AI Music & Songs Maker",
+        "developer": "Suno, Inc",
+        "storeAppId": "com.suno.android"
+      }
+    ]
+  },
+  "LANGUAGE_LEARNING_FOR_DUOLINGO_AS_US": {
+    "app": {
+      "title": "Duolingo: Learn Languages",
+      "developer": "Duolingo",
+      "storeAppId": "570060128",
+      "competitorTitles": []
+    },
+    "text": "language learning",
+    "serpRelevance": 0.84,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Duolingo: Learn Languages",
+        "developer": "Duolingo",
+        "storeAppId": "570060128"
+      },
+      {
+        "title": "Babbel - Language Learning",
+        "developer": "Babbel GmbH",
+        "storeAppId": "829587759"
+      },
+      {
+        "title": "Speak: Language Learning",
+        "developer": "Speakeasy Labs",
+        "storeAppId": "1286609883"
+      },
+      {
+        "title": "Pimsleur | Language Learning",
+        "developer": "Simon & Schuster",
+        "storeAppId": "1405735469"
+      },
+      {
+        "title": "Airlearn - Language Learning",
+        "developer": "UNACADEMY INC",
+        "storeAppId": "6479639235"
+      },
+      {
+        "title": "Memrise: Language Learning App",
+        "developer": "Memrise Limited",
+        "storeAppId": "635966718"
+      },
+      {
+        "title": "Busuu: Language Learning App",
+        "developer": "Busuu Limited",
+        "storeAppId": "379968583"
+      },
+      {
+        "title": "HelloTalk - Language Learning",
+        "developer": "HELLOTALK FOREIGN LANGUAGE EXCHANGE LEARNING TALK CHAT APP",
+        "storeAppId": "557130558"
+      },
+      {
+        "title": "Falou - Fast language learning",
+        "developer": "Moymer",
+        "storeAppId": "1460579936"
+      },
+      {
+        "title": "LingoDeer - Learn Languages",
+        "developer": "LingoDeer Co, Ltd.",
+        "storeAppId": "1261193709"
+      }
+    ]
+  },
+  "LEARN_SPANISH_FOR_DUOLINGO_AS_US": {
+    "app": {
+      "title": "Duolingo: Learn Languages",
+      "developer": "Duolingo",
+      "storeAppId": "570060128",
+      "competitorTitles": []
+    },
+    "text": "learn spanish",
+    "serpRelevance": 0.24,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Duolingo: Learn Languages",
+        "developer": "Duolingo",
+        "storeAppId": "570060128"
+      },
+      {
+        "title": "Babbel - Language Learning",
+        "developer": "Babbel GmbH",
+        "storeAppId": "829587759"
+      },
+      {
+        "title": "Speak: Language Learning",
+        "developer": "Speakeasy Labs",
+        "storeAppId": "1286609883"
+      },
+      {
+        "title": "Natulang - Language Learning",
+        "developer": "Natulang OU",
+        "storeAppId": "1672038621"
+      },
+      {
+        "title": "Learn Spanish for Beginners",
+        "developer": "Appcano LLC",
+        "storeAppId": "601738437"
+      },
+      {
+        "title": "Parrot: Learn Spanish Language",
+        "developer": "Parrot Learning Inc.",
+        "storeAppId": "6736955121"
+      },
+      {
+        "title": "SpanishDictionary.com Learning",
+        "developer": "Curiosity Media",
+        "storeAppId": "332510494"
+      },
+      {
+        "title": "Spanish Learning for Beginners",
+        "developer": "Vinh Tran",
+        "storeAppId": "1375331854"
+      },
+      {
+        "title": "Memrise: Language Learning App",
+        "developer": "Memrise Limited",
+        "storeAppId": "635966718"
+      },
+      {
+        "title": "Pimsleur | Language Learning",
+        "developer": "Simon & Schuster",
+        "storeAppId": "1405735469"
+      }
+    ]
+  },
+  "PARKING_FOR_PANGO_AS_IL": {
+    "app": {
+      "title": "פנגו - Pango",
+      "developer": "Pango Pay and Go Ltd.",
+      "storeAppId": "434818173",
+      "competitorTitles": []
+    },
+    "text": "parking",
+    "serpRelevance": 0.9,
+    "flags": ["weak_leader"],
+    "leaders": [
+      {
+        "title": "Dr. Parking 4",
+        "developer": "SUD Inc.",
+        "storeAppId": "1021117809"
+      },
+      {
+        "title": "Parking Mania:Car Racing Games",
+        "developer": "ABE Entertainment Limited",
+        "storeAppId": "1433908719"
+      },
+      {
+        "title": "Car Parking Multiplayer",
+        "developer": "Aidana Kengbeiil",
+        "storeAppId": "1374868881"
+      },
+      {
+        "title": "Car Parking - Driving School",
+        "developer": "Lavkush Gupta",
+        "storeAppId": "1193550697"
+      },
+      {
+        "title": "Parking Max: Car Driving Game",
+        "developer": "Terafort Limited",
+        "storeAppId": "6759091174"
+      },
+      {
+        "title": "Dr. Driving",
+        "developer": "SUD Inc.",
+        "storeAppId": "639191551"
+      },
+      {
+        "title": "Car Parking 2026",
+        "developer": "Gajera Mukeshbhai",
+        "storeAppId": "1519382346"
+      },
+      {
+        "title": "Car Parking Multiplayer 2",
+        "developer": "Aidana Kengbeiil",
+        "storeAppId": "6514315118"
+      },
+      {
+        "title": "Parking Mania 2",
+        "developer": "ABE Entertainment Limited",
+        "storeAppId": "1071250555"
+      },
+      {
+        "title": "Parking Master Multiplayer 2",
+        "developer": "Spektra Games",
+        "storeAppId": "1604738089"
+      }
+    ]
+  },
+  "PARKNSHOP_FOR_HKTVMALL_AS_HK": {
+    "app": {
+      "title": "HKTVmall – 網上購物",
+      "developer": "Hong Kong Technology Venture Company Limited",
+      "storeAppId": "910398738",
+      "competitorTitles": []
+    },
+    "text": "百佳",
+    "serpRelevance": 0,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "PNS 網購",
+        "developer": "AS Watson & Company, Limited",
+        "storeAppId": "840837558"
+      },
+      {
+        "title": "MoneyBack",
+        "developer": "AS Watson & Company, Limited",
+        "storeAppId": "1230818544"
+      },
+      {
+        "title": "惠康網店",
+        "developer": "The Dairy Farm Company, Limited",
+        "storeAppId": "6473398628"
+      },
+      {
+        "title": "yuu HK & Macau",
+        "developer": "The Dairy Farm Company, Limited",
+        "storeAppId": "1480196084"
+      },
+      {
+        "title": "HKTVmall – 網上購物",
+        "developer": "Hong Kong Technology Venture Company Limited",
+        "storeAppId": "910398738"
+      },
+      {
+        "title": "AEON Mobile",
+        "developer": "AEON Stores (Hong Kong) Co., Limited",
+        "storeAppId": "1244664315"
+      },
+      {
+        "title": "屈臣氏香港",
+        "developer": "Watson's The Chemist",
+        "storeAppId": "479512803"
+      },
+      {
+        "title": "萬寧香港",
+        "developer": "The Dairy Farm Company, Limited",
+        "storeAppId": "6499517901"
+      },
+      {
+        "title": "Market Place 網店",
+        "developer": "The Dairy Farm Company, Limited",
+        "storeAppId": "1513522092"
+      },
+      {
+        "title": "YATA-Fans",
+        "developer": "Yata Limited",
+        "storeAppId": "1435778377"
+      }
+    ]
+  },
+  "CARD_GAMES_FOR_UNO_GP_US": {
+    "app": {
+      "title": "UNO!™",
+      "developer": "Mattel Game Studios HK Limited",
+      "storeAppId": "com.matteljv.uno",
+      "competitorTitles": []
+    },
+    "text": "card games",
+    "serpRelevance": 0.6,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "UNO!™",
+        "developer": "Mattel Game Studios HK Limited",
+        "storeAppId": "com.matteljv.uno"
+      },
+      {
+        "title": "FreeCell Solitaire: Card Games",
+        "developer": "MobilityWare",
+        "storeAppId": "com.mobilityware.freecell"
+      },
+      {
+        "title": "Gin Rummy - Online Card Games",
+        "developer": "SNG Games",
+        "storeAppId": "com.sng.gin.online"
+      },
+      {
+        "title": "Phase 10: Casual Card Game",
+        "developer": "Mattel Game Studios HK Limited",
+        "storeAppId": "com.mattel163.phase10"
+      },
+      {
+        "title": "Solitaire Tripeaks: Card Games",
+        "developer": "Card Games, Inc",
+        "storeAppId": "com.ntg.solitaire.tripeaks"
+      },
+      {
+        "title": "Solitaire - Classic Card Games",
+        "developer": "Guru Puzzle Game",
+        "storeAppId": "solitaire.patience.card.games.klondike.free"
+      },
+      {
+        "title": "Gin Rummy Plus: Fun Card Game",
+        "developer": "Zynga",
+        "storeAppId": "net.peakgames.ginrummyplus"
+      },
+      {
+        "title": "Balatro",
+        "developer": "Playstack",
+        "storeAppId": "com.playstack.balatro.android"
+      },
+      {
+        "title": "Mega Hit Poker: Texas Holdem",
+        "developer": "Wonder People",
+        "storeAppId": "com.wonderpeople.megahitpoker.global"
+      },
+      {
+        "title": "Rummy - Fun & Friends",
+        "developer": "GameDuell",
+        "storeAppId": "com.gameduell.romme.treff.kartenspiel"
+      }
+    ]
+  },
+  "BANK_FOR_VIPPS_AS_NO": {
+    "app": {
+      "title": "Vipps",
+      "developer": "Vipps MobilePay AS",
+      "storeAppId": "984380185",
+      "competitorTitles": []
+    },
+    "text": "bank",
+    "serpRelevance": 0.2,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "BankID",
+        "developer": "Stø AS",
+        "storeAppId": "1663237958"
+      },
+      {
+        "title": "SpareBank 1 Mobilbank",
+        "developer": "Sparebank 1 Utvikling DA",
+        "storeAppId": "463742159"
+      },
+      {
+        "title": "DNB Mobile Bank",
+        "developer": "DNB ASA",
+        "storeAppId": "390631214"
+      },
+      {
+        "title": "Vipps",
+        "developer": "Vipps MobilePay AS",
+        "storeAppId": "984380185"
+      },
+      {
+        "title": "Eika Mobilbank",
+        "developer": "Eika",
+        "storeAppId": "1533222919"
+      },
+      {
+        "title": "Revolut — Mobile Finance",
+        "developer": "Revolut Ltd",
+        "storeAppId": "932493382"
+      },
+      {
+        "title": "Sparebanken Norge Mobilbank",
+        "developer": "SPAREBANKEN NORGE",
+        "storeAppId": "557140162"
+      },
+      {
+        "title": "Bank Norwegian",
+        "developer": "Bank Norwegian, en filial av NOBA Bank Group AB (publ)",
+        "storeAppId": "1194438643"
+      },
+      {
+        "title": "Nordea Mobile - Norway",
+        "developer": "Nordea Bank Abp",
+        "storeAppId": "882415097"
+      },
+      {
+        "title": "Klarna: Smarter everyday money",
+        "developer": "Klarna Bank AB",
+        "storeAppId": "1115120118"
+      }
+    ]
+  },
+  "PODCAST_FOR_SPOTIFY_GP_SE": {
+    "app": {
+      "title": "Spotify: Musik och poddar",
+      "developer": "Spotify AB",
+      "storeAppId": "com.spotify.music",
+      "competitorTitles": []
+    },
+    "text": "podcast",
+    "serpRelevance": 0.5,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Podcast Radio musik- Castbox",
+        "developer": "Castbox.FM - Radio & Podcast & AudioBooks",
+        "storeAppId": "com.podcast.podcasts"
+      },
+      {
+        "title": "Pocket Casts - Podcast App",
+        "developer": "Automattic, Inc",
+        "storeAppId": "au.com.shiftyjelly.pocketcasts"
+      },
+      {
+        "title": "AntennaPod - podcastspelare",
+        "developer": "AntennaPod Open Source Team",
+        "storeAppId": "de.danoeh.antennapod"
+      },
+      {
+        "title": "Podcast & Radio Addict",
+        "developer": "Xavier Guillemane - Podcast & Radio Addict",
+        "storeAppId": "com.bambuna.podcastaddict"
+      },
+      {
+        "title": "Spotify: Musik och poddar",
+        "developer": "Spotify AB",
+        "storeAppId": "com.spotify.music"
+      },
+      {
+        "title": "Audible: ljudböcker och poddar",
+        "developer": "Audible, Inc.",
+        "storeAppId": "com.audible.application"
+      },
+      {
+        "title": "Podplay",
+        "developer": "Bauer Media SE",
+        "storeAppId": "com.bauermedia.podplay"
+      },
+      {
+        "title": "Podcast Player - Castbox",
+        "developer": "Castbox.FM - Radio & Podcast & AudioBooks",
+        "storeAppId": "fm.castbox.audiobook.radio.podcast"
+      },
+      {
+        "title": "YouTube Music",
+        "developer": "Google LLC",
+        "storeAppId": "com.google.android.apps.youtube.music"
+      },
+      {
+        "title": "Podcast Republic - Podcast app",
+        "developer": "Podcast Republic LLC",
+        "storeAppId": "com.itunestoppodcastplayer.app"
+      }
+    ]
+  },
+  "DRAGON_SWORD_FOR_DRAGONSWORD_GP_KR": {
+    "app": {
+      "title": "드래곤소드",
+      "developer": "Webzen Inc.",
+      "storeAppId": "com.webzen.dragonsword.google",
+      "competitorTitles": []
+    },
+    "text": "dragon sword",
+    "serpRelevance": 0.18,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "드래곤소드",
+        "developer": "Webzen Inc.",
+        "storeAppId": "com.webzen.dragonsword.google"
+      },
+      {
+        "title": "Deepest Sword",
+        "developer": "Cosmic Adventure Squad",
+        "storeAppId": "com.cosmicadventuresquad.deepestsword"
+      },
+      {
+        "title": "Dragon Swords 2",
+        "developer": "asmyservices",
+        "storeAppId": "com.dragonswords2.app"
+      },
+      {
+        "title": "쥬얼 드래곤 소드",
+        "developer": "V2R",
+        "storeAppId": "com.v2r.JewelDragonSword"
+      },
+      {
+        "title": "드래곤네스트 월드",
+        "developer": "Eyedentity Games",
+        "storeAppId": "com.eyedentity.dnw.kr"
+      },
+      {
+        "title": "Heroes of Mount Dragon",
+        "developer": "Freedom Games LLC",
+        "storeAppId": "com.studioruniq.hmd"
+      },
+      {
+        "title": "RPG Dead Dragons",
+        "developer": "KEMCO",
+        "storeAppId": "kemco.magitec.deaddragon"
+      },
+      {
+        "title": "Dragons: Titan Uprising",
+        "developer": "Ludia Inc",
+        "storeAppId": "com.ludia.dragon3"
+      },
+      {
+        "title": "드래곤빌리지3 X 리센느",
+        "developer": "highbrow",
+        "storeAppId": "com.highbrow.games.dvo"
+      },
+      {
+        "title": "그놈은 드래곤",
+        "developer": "HongKong GameTree Limited",
+        "storeAppId": "com.gametree.lhlr.gp"
+      }
+    ]
+  },
+  "LINEAGE_FOR_DRAGONSWORD_GP_KR": {
+    "app": {
+      "title": "드래곤소드",
+      "developer": "Webzen Inc.",
+      "storeAppId": "com.webzen.dragonsword.google",
+      "competitorTitles": []
+    },
+    "text": "리니지",
+    "serpRelevance": 0.7,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "리니지M",
+        "developer": "NC Corporation",
+        "storeAppId": "com.ncsoft.lineagem19"
+      },
+      {
+        "title": "리니지W",
+        "developer": "NC Corporation",
+        "storeAppId": "com.ncsoft.lineagew"
+      },
+      {
+        "title": "리니지2M",
+        "developer": "NC Corporation",
+        "storeAppId": "com.ncsoft.lineage2m19"
+      },
+      {
+        "title": "리니지M(12)",
+        "developer": "NC Corporation",
+        "storeAppId": "com.ncsoft.lineagem"
+      },
+      {
+        "title": "리니지2 레볼루션",
+        "developer": "Netmarble",
+        "storeAppId": "com.netmarble.lineageII"
+      },
+      {
+        "title": "리니지2M(12)",
+        "developer": "NC Corporation",
+        "storeAppId": "com.ncsoft.lineage2m"
+      },
+      {
+        "title": "리니지 클래식 가이드",
+        "developer": "Ain Studio",
+        "storeAppId": "com.stormblue.lineage_classic_guide"
+      },
+      {
+        "title": "퍼플: 게임 플레이와 채팅을 한 곳에서",
+        "developer": "NC Corporation",
+        "storeAppId": "com.ncsoft.community"
+      },
+      {
+        "title": "AION2",
+        "developer": "NC Corporation",
+        "storeAppId": "com.ncsoft.aion2"
+      },
+      {
+        "title": "린M:잊혀진 유산",
+        "developer": "Ujoy Games",
+        "storeAppId": "com.ujoygp.smdl"
+      }
+    ]
+  },
+  "BETALING_FOR_VIPPS_AS_NO": {
+    "app": {
+      "title": "Vipps",
+      "developer": "Vipps MobilePay AS",
+      "storeAppId": "984380185",
+      "competitorTitles": []
+    },
+    "text": "betaling",
+    "serpRelevance": 0,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "Apple Wallet",
+        "developer": "Apple",
+        "storeAppId": "1160481993"
+      },
+      {
+        "title": "Vipps",
+        "developer": "Vipps MobilePay AS",
+        "storeAppId": "984380185"
+      },
+      {
+        "title": "PayPal - Send, Manage, Pay",
+        "developer": "PayPal, Inc.",
+        "storeAppId": "283646709"
+      },
+      {
+        "title": "PayPal POS (ex Zettle)",
+        "developer": "PayPal, Inc.",
+        "storeAppId": "447785763"
+      },
+      {
+        "title": "Klarna: Smarter everyday money",
+        "developer": "Klarna Bank AB",
+        "storeAppId": "1115120118"
+      },
+      {
+        "title": "DNB Mobile Bank",
+        "developer": "DNB ASA",
+        "storeAppId": "390631214"
+      },
+      {
+        "title": "Qliro",
+        "developer": "Qliro AB",
+        "storeAppId": "1165368803"
+      },
+      {
+        "title": "Walley",
+        "developer": "Norion Bank AB",
+        "storeAppId": "1569382782"
+      },
+      {
+        "title": "Coop. Scan&Pay, App offers",
+        "developer": "Coop Danmark A/S",
+        "storeAppId": "698632628"
+      },
+      {
+        "title": "Circle K",
+        "developer": "Circle K AS",
+        "storeAppId": "1106837687"
+      }
+    ]
+  },
+  "WATCH_TV_FOR_CRAVE_AS_CA": {
+    "app": {
+      "title": "Crave",
+      "developer": "Bell Media Inc.",
+      "storeAppId": "942568279",
+      "competitorTitles": []
+    },
+    "text": "watch tv",
+    "serpRelevance": 0.29,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "WATCH IT: Drama,Movies",
+        "developer": "Watch iT",
+        "storeAppId": "1462196003"
+      },
+      {
+        "title": "Tubi: Movies & Live TV",
+        "developer": "Tubi, Inc",
+        "storeAppId": "886445756"
+      },
+      {
+        "title": "Cast Web Videos to TV - iWebTV",
+        "developer": "Swishly inc",
+        "storeAppId": "999462129"
+      },
+      {
+        "title": "Plex: Discover Movies & Shows",
+        "developer": "Plex Inc.",
+        "storeAppId": "383457673"
+      },
+      {
+        "title": "Apple TV",
+        "developer": "Apple",
+        "storeAppId": "1174078549"
+      },
+      {
+        "title": "JustWatch - Movies & TV Shows",
+        "developer": "JustWatch GmbH",
+        "storeAppId": "979227482"
+      },
+      {
+        "title": "STACKTV",
+        "developer": "Corus Media Sales, Inc.",
+        "storeAppId": "404050595"
+      },
+      {
+        "title": "PBS Video: Watch TV Everywhere",
+        "developer": "PBS",
+        "storeAppId": "398349296"
+      },
+      {
+        "title": "Pluto TV: Watch Free Movies/TV",
+        "developer": "Pluto.tv",
+        "storeAppId": "751712884"
+      },
+      {
+        "title": "Watched TV: Watchlist",
+        "developer": "Heitz Bruno",
+        "storeAppId": "1189992847"
+      }
+    ]
+  },
+  "WORDS_WITH_FRIENDS_FOR_WORDSCAPES_GP_US": {
+    "app": {
+      "title": "Wordscapes: Word puzzle game",
+      "developer": "PeopleFun",
+      "storeAppId": "com.peoplefun.wordcross",
+      "competitorTitles": []
+    },
+    "text": "words with friends",
+    "serpRelevance": 0.38,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Classic Words With Friends",
+        "developer": "Zynga",
+        "storeAppId": "com.zynga.words"
+      },
+      {
+        "title": "Words With Friends Word Game",
+        "developer": "Zynga",
+        "storeAppId": "com.zynga.words3"
+      },
+      {
+        "title": "Snap Assist for WWF",
+        "developer": "Firecracker Software LLC",
+        "storeAppId": "com.firecrackersw.snapcheats.wwf"
+      },
+      {
+        "title": "Wordscapes: Word puzzle game",
+        "developer": "PeopleFun",
+        "storeAppId": "com.peoplefun.wordcross"
+      },
+      {
+        "title": "Easy Words - Word Puzzle Games",
+        "developer": "Easybrain",
+        "storeAppId": "com.easybrain.word.puzzle.game"
+      },
+      {
+        "title": "Word Wars - Word Game",
+        "developer": "PlaySimple Games",
+        "storeAppId": "com.littleengine.wordpal"
+      },
+      {
+        "title": "Scrabble® GO – Fun with Words!",
+        "developer": "Scopely",
+        "storeAppId": "com.pieyel.scrabble"
+      },
+      {
+        "title": "Boggle With Friends: Word Game",
+        "developer": "Zynga",
+        "storeAppId": "com.zynga.boggle"
+      },
+      {
+        "title": "Classic Words Plus",
+        "developer": "Lulo Apps",
+        "storeAppId": "com.lulo.scrabble.classicwordsplus"
+      },
+      {
+        "title": "Words AI Friends Classic",
+        "developer": "Khripkov Aleksei",
+        "storeAppId": "com.oxothuk.eruditeng"
+      }
+    ]
+  },
+  "NBC_FOR_PEACOCK_GP_US": {
+    "app": {
+      "title": "Peacock TV: Stream TV & Movies",
+      "developer": "Peacock TV LLC",
+      "storeAppId": "com.peacocktv.peacockandroid",
+      "competitorTitles": []
+    },
+    "text": "nbc",
+    "serpRelevance": 1,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "The NBC App - Stream TV Shows",
+        "developer": "NBCUniversal Media, LLC",
+        "storeAppId": "com.nbcuni.nbc"
+      },
+      {
+        "title": "NBC - Watch Full TV Episodes",
+        "developer": "NBCUniversal Media, LLC",
+        "storeAppId": "com.nbcuni.nbc.androidtv"
+      },
+      {
+        "title": "NBC Sports",
+        "developer": "NBCUniversal Media, LLC",
+        "storeAppId": "air.com.nbcuni.com.nbcsports.liveextra"
+      },
+      {
+        "title": "NBC Sports",
+        "developer": "NBCUniversal Media, LLC",
+        "storeAppId": "com.nbcsports.apps.tv"
+      },
+      {
+        "title": "NBC News: Breaking News & Live",
+        "developer": "NBC News Digital LLC",
+        "storeAppId": "com.zumobi.msnbc"
+      },
+      {
+        "title": "NBC LA: News, Weather",
+        "developer": "NBCUniversal Media, LLC",
+        "storeAppId": "com.nbcuni.nbcots.nbclosangeles.android"
+      },
+      {
+        "title": "NBC 4 New York: News & Weather",
+        "developer": "NBCUniversal Media, LLC",
+        "storeAppId": "com.nbcuni.nbcots.nbcnewyork.android"
+      },
+      {
+        "title": "NBC 15 News",
+        "developer": "Sinclair Broadcast Group Inc",
+        "storeAppId": "com.cellit.cellitnews.wpmi"
+      },
+      {
+        "title": "NBC 5 Chicago: News & Weather",
+        "developer": "NBCUniversal Media, LLC",
+        "storeAppId": "com.nbcuni.nbcots.nbcchicago.android"
+      },
+      {
+        "title": "NBC Sports Philadelphia",
+        "developer": "NBCUniversal Media, LLC",
+        "storeAppId": "com.nbcuni.rsn.philadelphia"
+      }
+    ]
+  },
+  "AMAZON_FOR_TAKEALOT_GP_ZA": {
+    "app": {
+      "title": "Takealot – Online Shopping App",
+      "developer": "Takealot",
+      "storeAppId": "fi.android.takealot",
+      "competitorTitles": []
+    },
+    "text": "amazon",
+    "serpRelevance": 0.8,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Amazon Shopping",
+        "developer": "Amazon Mobile LLC",
+        "storeAppId": "com.amazon.mShop.android.shopping"
+      },
+      {
+        "title": "Prime Video",
+        "developer": "Amazon Mobile LLC",
+        "storeAppId": "com.amazon.avod.thirdpartyclient"
+      },
+      {
+        "title": "Amazon Alexa",
+        "developer": "Amazon Mobile LLC",
+        "storeAppId": "com.amazon.dee.app"
+      },
+      {
+        "title": "Amazon Seller",
+        "developer": "Amazon Mobile LLC",
+        "storeAppId": "com.amazon.sellermobile.android"
+      },
+      {
+        "title": "Prime Video",
+        "developer": "Amazon Mobile LLC",
+        "storeAppId": "com.amazon.amazonvideo.livingroom"
+      },
+      {
+        "title": "Amazon Fire TV",
+        "developer": "Amazon Mobile LLC",
+        "storeAppId": "com.amazon.storm.lightning.client.aosp"
+      },
+      {
+        "title": "Amazon Kindle: Reading App",
+        "developer": "Amazon Mobile LLC",
+        "storeAppId": "com.amazon.kindle"
+      },
+      {
+        "title": "Amazon Flex",
+        "developer": "Amazon Mobile LLC",
+        "storeAppId": "com.amazon.flex.rabbit"
+      },
+      {
+        "title": "Amazon A to Z",
+        "developer": "Amazon Mobile LLC",
+        "storeAppId": "com.amazon.atozm"
+      },
+      {
+        "title": "Amazon Photos: Photo & Video",
+        "developer": "Amazon Mobile LLC",
+        "storeAppId": "com.amazon.clouddrive.photos"
+      }
+    ]
+  }
+}

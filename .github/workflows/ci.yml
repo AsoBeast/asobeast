@@ -35,6 +35,7 @@ jobs:
       - run: pnpm check:compose-mounts
       - run: pnpm check:compose-web-origin
       - run: pnpm check:compose-redis
+      - run: pnpm check:compose-postgres
       - run: pnpm check:env-documented
       - run: pnpm check:image-defaults
       - run: pnpm check:playwright-image
@@ -308,7 +309,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      DATABASE_URL: postgresql://asobeast:asobeast@localhost:5433/asobeast_bench
+      DATABASE_URL: postgresql://asobeast:asobeast@localhost:5434/asobeast_bench
       AUTH_SECRET: test-secret-test-secret-test-secret-0123456789
       POSTGRES_PASSWORD: asobeast
       BENCH_MAX_FANOUT_MS: "60000"

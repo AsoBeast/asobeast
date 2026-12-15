@@ -501,12 +501,37 @@ test("the alerts panel lists the newest events of the last 7 days", async ({
   );
 
   const since = new Date();
+  since.setUTCHours(0, 0, 0, 0);
   since.setUTCDate(since.getUTCDate() - (ALERT_WINDOW_DAYS - 1));
   expect(reads).toHaveLength(1);
-  expect(reads[0].searchParams.get("since")).toBe(
-    since.toISOString().slice(0, 10),
-  );
+  expect(reads[0].searchParams.get("since")).toBe(since.toISOString());
   expect(reads[0].searchParams.get("limit")).toBe(String(RECENT_ALERTS));
+});
+
+test.describe("far from UTC", () => {
+  test.use({ timezoneId: "Pacific/Kiritimati" });
+
+  test("the alerts panel starts its 7 days at the viewer's midnight", async ({
+    page,
+  }) => {
+    const reads: URL[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === ALERT_FEED_PATH && url.searchParams.has("since")) {
+        reads.push(url);
+      }
+    });
+    await page.goto("/");
+    await expect(alertRows(page)).toHaveCount(RECENT_ALERTS);
+
+    const since = await page.evaluate((days) => {
+      const midnight = new Date();
+      midnight.setHours(0, 0, 0, 0);
+      midnight.setDate(midnight.getDate() - (days - 1));
+      return midnight.toISOString();
+    }, ALERT_WINDOW_DAYS);
+    expect(reads.at(-1)?.searchParams.get("since")).toBe(since);
+  });
 });
 
 test("an alert opens the place it happened", async ({ page }) => {

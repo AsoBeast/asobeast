@@ -1,6 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ACTION_FORMULA_VERSION, ActionRule } from '@asobeast/shared';
+import {
+  ACTION_FORMULA_VERSION,
+  ActionRule,
+  MetadataField,
+  MetadataFixLintEvidence,
+} from '@asobeast/shared';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -30,6 +35,8 @@ import { detectReviewsInvestigateRatingDecline } from './rules/reviews-investiga
 import { detectListingShipUpdate } from './rules/listing-ship-update';
 import { ACTION_REOPEN_AFTER_DAYS } from './action-lifecycle';
 import { DEFEND_WINDOW_DAYS } from './rules/keyword-defend';
+import { OVERTAKE_WINDOW_DAYS } from './rules/competitor-investigate-overtake';
+import { REGRESSION_WINDOW_DAYS } from './rules/rank-investigate-drop';
 import { dateDaysAgo } from './rules/window';
 import { ActionDetector, DetectedAction } from './action-rule';
 import { ActionsGenerator } from './actions.generator';
@@ -51,7 +58,10 @@ const appContext = (): ActionContext =>
   actionContext([contextApp()], { workspaceId: 'ws_default' });
 
 const useDetectors = (
-  entries: Array<{ rule: ActionRule; detect: () => DetectedAction[] }>,
+  entries: Array<{
+    rule: ActionRule;
+    detect: (context: ActionContext) => DetectedAction[];
+  }>,
 ): void => {
   mockDetectors.splice(0, mockDetectors.length, ...entries);
 };
@@ -98,6 +108,7 @@ const buildPrisma = (
   rows: Row[] = [],
   changedIds: string[] = [],
   failingAppIds: string[] = [],
+  takenFingerprints: string[] = [],
 ) => {
   const snoozedRows: SnoozedRow[] = [];
   const evidenceRows: Array<{ fingerprint: string; evidence: unknown }> = [];
@@ -143,13 +154,19 @@ const buildPrisma = (
         return Promise.resolve(rows);
       },
     ),
-    create: jest.fn((args: { data: Record<string, unknown> }) => {
-      if (failingAppIds.includes(args.data.appId as string)) {
-        return Promise.reject(new Error('duplicate fingerprint'));
-      }
-      created.push(args.data);
-      return Promise.resolve({ id: `created-${created.length - 1}` });
-    }),
+    createManyAndReturn: jest.fn(
+      (args: { data: Array<Record<string, unknown>> }) => {
+        const [row] = args.data;
+        if (failingAppIds.includes(row.appId as string)) {
+          return Promise.reject(new Error('duplicate fingerprint'));
+        }
+        if (takenFingerprints.includes(row.fingerprint as string)) {
+          return Promise.resolve([]);
+        }
+        created.push(row);
+        return Promise.resolve([{ id: `created-${created.length - 1}` }]);
+      },
+    ),
     updateMany: jest.fn(
       (args: { where: { id: string }; data: Record<string, unknown> }) => {
         if (changedIds.includes(args.where.id)) {
@@ -1343,7 +1360,9 @@ describe('ActionsGenerator', () => {
       ).generateForWorkspace(budget, NOW);
 
       expect(result.resolved).toBe(0);
-      expect(prisma.updated).toEqual([]);
+      expect(prisma.updated.map(({ data }) => data)).toEqual([
+        { missedSince: null },
+      ]);
     });
 
     it('holds a lint detection of an unlisted market instead of opening it', async () => {
@@ -1407,6 +1426,174 @@ describe('ActionsGenerator', () => {
       const result = await generatorFor(
         lostContext({ unlistedMarkets: new Set(['de']) }),
         prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.resolved).toBe(1);
+    });
+  });
+
+  describe('a listing whose subtitle was not read', () => {
+    const unreadContext = (
+      coverage: ActionContextApp['coverage'],
+    ): ActionContext =>
+      actionContext(
+        [
+          contextApp({
+            trackedKeywords: [trackedKeyword({ keywordId: 'kw_1' })],
+            coverage,
+            subtitleUnread: true,
+          }),
+        ],
+        { workspaceId: 'ws_default' },
+      );
+    const couldHold = unreadContext([
+      {
+        keywordId: 'kw_1',
+        text: 'photo editor',
+        bucket: null,
+        uncovered: false,
+        fields: [
+          { field: 'title', covered: false },
+          { field: 'subtitle', covered: false, unread: true },
+        ],
+      },
+    ]);
+    const lintEvidence = (field: MetadataField): MetadataFixLintEvidence => ({
+      rule: 'metadata.fix_lint',
+      field,
+      chars: 10,
+      limit: 30,
+      issues: [],
+    });
+    const missedRow = (rule: ActionRule, overrides: Partial<Row> = {}) =>
+      storedRow('abc', {
+        rule,
+        keywordId: 'kw_1',
+        missedSince: MISSED_YESTERDAY,
+        ...overrides,
+      });
+
+    it.each([
+      'keyword.add_uncovered',
+      'keyword.push_to_top10',
+      'metadata.fix_lint',
+    ] as const)(
+      'keeps an open %s action open while the subtitle is not read',
+      async (rule) => {
+        useDetectors([{ rule, detect: () => [] }]);
+        const prisma = buildPrisma(
+          missedRow(rule, { evidence: { rule, field: 'keywordField' } }),
+        );
+
+        const result = await generatorFor(
+          couldHold,
+          prisma,
+        ).generateForWorkspace(budget, NOW);
+
+        expect(result.resolved).toBe(0);
+        expect(prisma.updated.map(({ data }) => data)).toEqual([
+          { missedSince: null },
+        ]);
+      },
+    );
+
+    it('holds a lint detection of a market whose subtitle was not read instead of opening it', async () => {
+      useDetectors([
+        {
+          rule: 'metadata.fix_lint',
+          detect: () => [
+            detectedAction('metadata.fix_lint', {
+              keywordId: null,
+              discriminator: 'keywordField',
+              evidence: lintEvidence('keywordField'),
+            }),
+          ],
+        },
+      ]);
+      const prisma = buildPrisma();
+
+      const result = await generatorFor(couldHold, prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
+      expect(result.opened).toBe(0);
+      expect(prisma.created).toEqual([]);
+    });
+
+    it.each([
+      ['keywordField', 0],
+      ['title', 1],
+    ] as const)(
+      'confirms a done %s lint action only when the field never reads the subtitle',
+      async (field, verified) => {
+        useDetectors([{ rule: 'metadata.fix_lint', detect: () => [] }]);
+
+        const result = await generatorFor(
+          couldHold,
+          buildPrisma(
+            missedRow('metadata.fix_lint', {
+              status: 'DONE',
+              keywordId: null,
+              evidence: lintEvidence(field),
+            }),
+          ),
+        ).generateForWorkspace(budget, NOW);
+
+        expect(result.verified).toBe(verified);
+      },
+    );
+
+    it('opens a title lint detection of a market whose subtitle was not read', async () => {
+      useDetectors([
+        {
+          rule: 'metadata.fix_lint',
+          detect: () => [
+            detectedAction('metadata.fix_lint', {
+              keywordId: null,
+              discriminator: 'title',
+              evidence: lintEvidence('title'),
+            }),
+          ],
+        },
+      ]);
+
+      const result = await generatorFor(
+        couldHold,
+        buildPrisma(),
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.opened).toBe(1);
+    });
+
+    it('confirms nothing for a done add action while the subtitle is not read', async () => {
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+
+      const result = await generatorFor(
+        couldHold,
+        buildPrisma(missedRow('keyword.add_uncovered', { status: 'DONE' })),
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.verified).toBe(0);
+    });
+
+    it('still resolves an add action whose keyword the title now holds', async () => {
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+
+      const result = await generatorFor(
+        unreadContext([
+          {
+            keywordId: 'kw_1',
+            text: 'photo editor',
+            bucket: null,
+            uncovered: false,
+            fields: [
+              { field: 'title', covered: true },
+              { field: 'subtitle', covered: false, unread: true },
+            ],
+          },
+        ]),
+        buildPrisma(missedRow('keyword.add_uncovered')),
       ).generateForWorkspace(budget, NOW);
 
       expect(result.resolved).toBe(1);
@@ -1839,9 +2026,11 @@ describe('ActionsGenerator', () => {
             previousVersion: themed ? '4.1.0' : null,
             reviews: [
               ...scored([1, 1, 2], 1, '4.2.0', 'crashes on launch every time'),
-              ...scored([5, 4, 4, 4, 4], 2, '4.2.0'),
+              ...scored([4, 3, 3, 3, 3], 2, '4.2.0'),
               ...scored([1], 20, '4.1.0', 'too many adverts'),
-              ...scored([5, 5, 5, 5, 5], 21, '4.1.0'),
+              ...[21, 23, 25, 27, 28].flatMap((daysAgo) =>
+                scored([5], daysAgo, '4.1.0'),
+              ),
             ],
           }),
         ]);
@@ -2121,7 +2310,9 @@ describe('ActionsGenerator', () => {
       ).generateForWorkspace(budget, NOW);
 
       expect(result.resolved).toBe(0);
-      expect(prisma.updated).toEqual([]);
+      expect(prisma.updated.map(({ data }) => data)).toEqual([
+        { missedSince: null },
+      ]);
     });
 
     it('confirms nothing for a done overtake action', async () => {
@@ -2524,7 +2715,7 @@ describe('ActionsGenerator', () => {
 
       expect(prisma.updated[0]).toEqual({
         where: { id: 'act_1', status: 'SNOOZED', snoozedUntil: DUE },
-        data: { status: 'OPEN', snoozedUntil: null },
+        data: { status: 'OPEN', snoozedUntil: null, missedSince: null },
       });
       expect(prisma.events).toEqual([
         expect.objectContaining({
@@ -2535,6 +2726,23 @@ describe('ActionsGenerator', () => {
           userId: null,
         }),
       ]);
+    });
+
+    it('forgets a miss when a snooze wakes', async () => {
+      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+      const prisma = buildPrisma();
+      prisma.snoozedRows.push(expired());
+
+      await generatorFor(appContext(), prisma).generateForWorkspace(
+        budget,
+        NOW,
+      );
+
+      expect(prisma.updated[0].data).toEqual({
+        status: 'OPEN',
+        snoozedUntil: null,
+        missedSince: null,
+      });
     });
 
     it('wakes a snooze of an app the run did not load', async () => {
@@ -2548,7 +2756,7 @@ describe('ActionsGenerator', () => {
       );
 
       expect(prisma.updated.map(({ data }) => data)).toEqual([
-        { status: 'OPEN', snoozedUntil: null },
+        { status: 'OPEN', snoozedUntil: null, missedSince: null },
       ]);
     });
 
@@ -2571,7 +2779,7 @@ describe('ActionsGenerator', () => {
       );
 
       expect(prisma.updated.map(({ data }) => data)).toEqual([
-        { status: 'OPEN', snoozedUntil: null },
+        { status: 'OPEN', snoozedUntil: null, missedSince: null },
       ]);
       jest.restoreAllMocks();
     });
@@ -2592,7 +2800,7 @@ describe('ActionsGenerator', () => {
       );
 
       expect(prisma.updated.map(({ data }) => data)).toEqual([
-        { status: 'OPEN', snoozedUntil: null },
+        { status: 'OPEN', snoozedUntil: null, missedSince: null },
       ]);
       expect(load.mock.invocationCallOrder[0]).toBeGreaterThan(
         prisma.actionItem.updateMany.mock.invocationCallOrder[0],
@@ -2825,12 +3033,76 @@ describe('ActionsGenerator', () => {
       jest.restoreAllMocks();
     });
 
+    it("resolves the other app's row when a rule throws for one app", async () => {
+      const rule = 'serp.hold_volatile';
+      useDetectors([
+        {
+          rule,
+          detect: (context) => {
+            if (context.apps.some((app) => app.id === 'app_2')) {
+              throw new Error('broken rule');
+            }
+            return [];
+          },
+        },
+      ]);
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const prisma = buildPrisma([
+        ...storedRow('fp_1', { rule, missedSince: MISSED_YESTERDAY }),
+        ...storedRow('fp_2', {
+          id: 'act_2',
+          appId: 'app_2',
+          rule,
+          missedSince: MISSED_YESTERDAY,
+        }),
+      ]);
+
+      const result = await generatorFor(
+        actionContext([contextApp(), contextApp({ id: 'app_2' })], {
+          workspaceId: 'ws_default',
+        }),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+
+      expect(result.resolved).toBe(1);
+      expect(prisma.updated.map(({ where }) => where.id)).toEqual(['act_1']);
+      jest.restoreAllMocks();
+    });
+
     it('loses the first mark to a person who changed the row', async () => {
       silent();
       const { result } = await run(storedRow('fp', {}), ['act_1']);
 
       expect(result.touched).toBe(0);
     });
+  });
+
+  it('opens nothing for an action another run already created', async () => {
+    useDetectors([
+      {
+        rule: 'keyword.add_uncovered',
+        detect: () => [detectedAction('keyword.add_uncovered')],
+      },
+      { rule: 'serp.hold_volatile', detect: () => [] },
+    ]);
+    const fingerprint = await fingerprintOf();
+    const prisma = buildPrisma(
+      storedRow('fp_gone', {
+        rule: 'serp.hold_volatile',
+        missedSince: MISSED_YESTERDAY,
+      }),
+      [],
+      [],
+      [fingerprint],
+    );
+
+    const result = await generatorFor(
+      appContext(),
+      prisma,
+    ).generateForWorkspace(budget, NOW);
+
+    expect(result).toMatchObject({ opened: 0, resolved: 1, openedActions: [] });
+    expect(prisma.events.map(({ type }) => type)).toEqual(['resolved']);
   });
 
   describe('two days to return', () => {
@@ -3050,12 +3322,69 @@ describe('ActionsGenerator', () => {
     ] as const)(
       'keeps %s action of a paused keyword',
       async (_name, rule, overrides) => {
-        const { prisma, result } = await run(judged(paused), rule, overrides);
+        const { prisma, result } = await run(judged(paused), rule, {
+          missedSince: null,
+          ...overrides,
+        });
 
         expect(result).toMatchObject({ resolved: 0, verified: 0 });
         expect(prisma.updated).toEqual([]);
       },
     );
+
+    const expectClearedMark = (
+      updated: Array<{ where: object; data: Record<string, unknown> }>,
+    ) => {
+      expect(updated.map(({ data }) => data)).toEqual([{ missedSince: null }]);
+      expect(updated[0].where).toMatchObject({ missedSince: MISSED_YESTERDAY });
+    };
+
+    it("forgets an earlier miss of a paused keyword's action", async () => {
+      const { prisma, result } = await run(judged(paused), 'keyword.defend');
+
+      expectClearedMark(prisma.updated);
+      expect(result).toMatchObject({ touched: 1, resolved: 0 });
+      expect(prisma.events).toEqual([]);
+    });
+
+    it('forgets an earlier miss of an action held by a search change', async () => {
+      const { prisma, result } = await run(
+        actionContext([contextApp({ trackedKeywords: [trackedKeyword()] })], {
+          workspaceId: 'ws_default',
+          searchRevisionChanges: new Map([
+            ['APP_STORE', [new Date(NOW.getTime() - DAY_MS)]],
+          ]),
+        }),
+        'keyword.defend',
+      );
+
+      expectClearedMark(prisma.updated);
+      expect(result.resolved).toBe(0);
+    });
+
+    it('writes nothing for an unjudged row with no mark', async () => {
+      const { prisma } = await run(judged(paused), 'keyword.defend', {
+        missedSince: null,
+      });
+
+      expect(prisma.updated).toEqual([]);
+    });
+
+    it('closes on two fresh days after the hold ends', async () => {
+      const resumed = judged({ trackedKeywords: [trackedKeyword()] });
+      const held = await run(judged(paused), 'keyword.defend');
+      const firstDay = await run(resumed, 'keyword.defend', {
+        missedSince: null,
+      });
+      const secondDay = await run(resumed, 'keyword.defend');
+
+      expect(held.result.resolved).toBe(0);
+      expect(firstDay.prisma.updated.map(({ data }) => data)).toEqual([
+        { missedSince: NOW },
+      ]);
+      expect(firstDay.result.resolved).toBe(0);
+      expect(secondDay.result.resolved).toBe(1);
+    });
 
     it('resolves a prune action of a paused keyword', async () => {
       const { result } = await run(judged(paused), 'keyword.prune');
@@ -3084,6 +3413,32 @@ describe('ActionsGenerator', () => {
       ]);
     });
 
+    it('resolves a lint action of a market no longer tracked on the second day', async () => {
+      const lintOfDe = { country: 'de', keywordId: null };
+      const second = await run(judged(), 'metadata.fix_lint', lintOfDe);
+      const first = await run(judged(), 'metadata.fix_lint', {
+        ...lintOfDe,
+        missedSince: null,
+      });
+
+      expect(second.result.resolved).toBe(1);
+      expect(first.result.resolved).toBe(0);
+      expect(first.prisma.updated.map(({ data }) => data)).toEqual([
+        { missedSince: NOW },
+      ]);
+    });
+
+    it('never confirms a done lint action of a market no longer tracked', async () => {
+      const { prisma, result } = await run(judged(), 'metadata.fix_lint', {
+        country: 'de',
+        keywordId: null,
+        status: 'DONE',
+      });
+
+      expect(result.verified).toBe(0);
+      expectClearedMark(prisma.updated);
+    });
+
     it('resolves an action of a deleted keyword in a market no longer read', async () => {
       const { result } = await run(judged(), 'keyword.add_uncovered', {
         country: 'de',
@@ -3092,13 +3447,13 @@ describe('ActionsGenerator', () => {
       expect(result.resolved).toBe(1);
     });
 
-    it('never confirms a done action of a deleted keyword', async () => {
+    it('never confirms a done action of a deleted keyword and forgets its miss', async () => {
       const { prisma, result } = await run(judged(), 'keyword.defend', {
         status: 'DONE',
       });
 
       expect(result.verified).toBe(0);
-      expect(prisma.updated).toEqual([]);
+      expectClearedMark(prisma.updated);
     });
 
     it.each([
@@ -3106,7 +3461,7 @@ describe('ActionsGenerator', () => {
       'keyword.push_to_top10',
       'metadata.fix_lint',
     ] as const)(
-      'keeps %s of a market the run could not audit',
+      'keeps %s of a market the run could not audit and forgets its miss',
       async (rule) => {
         const tracked = {
           trackedKeywords: [trackedKeyword({ country: 'de' })],
@@ -3118,7 +3473,7 @@ describe('ActionsGenerator', () => {
           { country: 'de' },
         );
 
-        expect(unaudited.prisma.updated).toEqual([]);
+        expectClearedMark(unaudited.prisma.updated);
         expect(audited.result.resolved).toBe(1);
       },
     );
@@ -3142,7 +3497,7 @@ describe('ActionsGenerator', () => {
 
       expect(removed.result.resolved).toBe(1);
       expect(done.result.verified).toBe(0);
-      expect(done.prisma.updated).toEqual([]);
+      expectClearedMark(done.prisma.updated);
       expect(tracked.result.verified).toBe(1);
     });
 
@@ -3222,30 +3577,33 @@ describe('ActionsGenerator', () => {
     const tracked = { competitors: [{ id: 'cmp_1', name: null }] };
 
     it.each([
-      ['rank.investigate_drop', {}, {}],
+      ['rank.investigate_drop', {}, {}, REGRESSION_WINDOW_DAYS],
       [
         'competitor.investigate_overtake',
         { competitorAppId: 'cmp_1' },
         tracked,
+        OVERTAKE_WINDOW_DAYS,
       ],
     ] as const)(
       'confirms %s only while its change is inside the window',
-      async (rule, extra, app) => {
+      async (rule, extra, app, windowDays) => {
         const aged = await run(
           rule,
-          { ...extra, changedAt: '2026-07-16' },
+          { ...extra, changedAt: dateDaysAgo(NOW, windowDays) },
           {},
           app,
         );
         const inside = await run(
           rule,
-          { ...extra, changedAt: '2026-07-17' },
+          { ...extra, changedAt: dateDaysAgo(NOW, windowDays - 1) },
           {},
           app,
         );
 
         expect(aged.result.verified).toBe(0);
-        expect(aged.prisma.updated).toEqual([]);
+        expect(aged.prisma.updated.map(({ data }) => data)).toEqual([
+          { missedSince: null },
+        ]);
         expect(inside.result.verified).toBe(1);
         expect(inside.prisma.updated[0].data).toEqual({
           verifiedAt: NOW,
@@ -3304,6 +3662,109 @@ describe('ActionsGenerator', () => {
       const { result } = await run('rank.investigate_drop', {});
 
       expect(result.verified).toBe(1);
+    });
+  });
+
+  describe('a drop that lasts', () => {
+    const subject = {
+      rule: 'rank.investigate_unexplained_drop' as const,
+      appId: 'app_1',
+      store: 'APP_STORE' as const,
+      country: 'us',
+      keywordId: null,
+      discriminator: null,
+    };
+    const fingerprint = actionFingerprint(subject);
+    const drop: DetectedAction = {
+      ...subject,
+      terms: { reach: 1, severity: 1, confidence: 0.9 },
+      evidence: {
+        rule: 'rank.investigate_unexplained_drop',
+        country: 'us',
+        visibilityBefore: 63.1,
+        visibilityAfter: 20.2,
+        visibilityDelta: 42.9,
+        windowDays: 14,
+        trackedKeywords: 5,
+        droppedKeywords: [],
+        meanVolatility: null,
+        lastOwnChangeAt: null,
+        since: '2026-07-10',
+      },
+    };
+    const run = async (
+      row: Partial<Row>,
+      detections: DetectedAction[],
+      app: Partial<ActionContextApp> = {},
+    ) => {
+      useDetectors([
+        { rule: 'rank.investigate_unexplained_drop', detect: () => detections },
+      ]);
+      const prisma = buildPrisma(
+        storedRow(fingerprint, {
+          rule: 'rank.investigate_unexplained_drop',
+          lastSeenAt: daysBeforeNow(1),
+          ...row,
+        }),
+      );
+      const result = await generatorFor(
+        actionContext([contextApp(app)], { workspaceId: 'ws_default' }),
+        prisma,
+      ).generateForWorkspace(budget, NOW);
+      return { prisma, result };
+    };
+
+    it('keeps an open drop open while its rule still fires from the anchor', async () => {
+      const { prisma, result } = await run({ missedSince: MISSED_YESTERDAY }, [
+        drop,
+      ]);
+
+      expect(result).toMatchObject({ resolved: 0, refreshed: 1 });
+      expect(prisma.updated[0].data).toMatchObject({
+        evidence: drop.evidence,
+        missedSince: null,
+      });
+    });
+
+    it('never confirms a done drop that still fires', async () => {
+      const recent = await run({ status: 'DONE', closedAt: daysBeforeNow(3) }, [
+        drop,
+      ]);
+      const old = await run(
+        {
+          status: 'DONE',
+          closedAt: daysBeforeNow(ACTION_REOPEN_AFTER_DAYS),
+        },
+        [drop],
+      );
+
+      expect(recent.result).toMatchObject({ touched: 1, verified: 0 });
+      expect(old.result).toMatchObject({ reopened: 1, verified: 0 });
+    });
+
+    it('never confirms a done drop whose anchor ran out while it was down', async () => {
+      const anchoredSince = (days: number) => ({
+        anchors: new Map([
+          [
+            fingerprint,
+            { since: dateDaysAgo(NOW, days), evidence: drop.evidence },
+          ],
+        ]),
+      });
+      const done = {
+        status: 'DONE',
+        closedAt: daysBeforeNow(20),
+        missedSince: MISSED_YESTERDAY,
+      };
+
+      const expired = await run(done, [], anchoredSince(28));
+      const held = await run(done, [], anchoredSince(10));
+
+      expect(expired.result.verified).toBe(0);
+      expect(expired.prisma.updated.map(({ data }) => data)).toEqual([
+        { missedSince: null },
+      ]);
+      expect(held.result.verified).toBe(1);
     });
   });
 });

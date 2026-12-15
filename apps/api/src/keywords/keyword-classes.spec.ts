@@ -73,4 +73,27 @@ describe('trackedKeywordClasses', () => {
     expect(classes.get('k1')).toBe('generic');
     expect(classOf).not.toHaveBeenCalled();
   });
+
+  it('reads a phrase holding a tracked competitor brand as one', async () => {
+    const prisma = {
+      trackedKeyword: {
+        findMany: jest.fn().mockResolvedValue(
+          ['halyk', 'halyk переводы'].map((text, index) => ({
+            keywordId: `k${index}`,
+            keywordClass: null,
+            active: true,
+            keyword: { text, country: 'kz', metrics: [] },
+          })),
+        ),
+      },
+    } as unknown as PrismaService;
+    classOf.mockImplementation(({ text }: { text: string }) =>
+      text === 'halyk' ? 'competitorBrand' : 'generic',
+    );
+    const classes = await trackedKeywordClasses(prisma, APP, 'kz');
+    expect([...classes]).toEqual([
+      ['k0', 'competitorBrand'],
+      ['k1', 'competitorBrand'],
+    ]);
+  });
 });

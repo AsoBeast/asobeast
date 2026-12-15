@@ -11,6 +11,13 @@ describe('isValidTimeZone', () => {
     expect(isValidTimeZone(zone)).toBe(true);
   });
 
+  it.each(['utc', 'Utc', 'europe/warsaw'])(
+    'accepts %s in any letter case, as the engine does',
+    (zone) => {
+      expect(isValidTimeZone(zone)).toBe(true);
+    },
+  );
+
   it.each([
     undefined,
     null,

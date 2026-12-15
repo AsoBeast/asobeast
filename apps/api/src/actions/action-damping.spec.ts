@@ -1,4 +1,5 @@
 import {
+  DAMPING_MIN_GAP_HOURS,
   DampedRow,
   firedLifecycle,
   missedOnEarlierDay,
@@ -26,16 +27,37 @@ describe('missedOnEarlierDay', () => {
   it.each([
     ['no mark', null, NOW, false],
     ['the same UTC day', new Date('2026-07-30T01:00:00.000Z'), NOW, false],
-    ['the day before', new Date('2026-07-29T23:59:00.000Z'), NOW, true],
+    [
+      'the day before, three hours apart',
+      new Date('2026-07-29T23:59:00.000Z'),
+      NOW,
+      false,
+    ],
     [
       'the day before, two minutes apart',
       new Date('2026-07-29T23:59:00.000Z'),
       new Date('2026-07-30T00:01:00.000Z'),
+      false,
+    ],
+    [
+      'the day before, exactly twelve hours apart',
+      new Date('2026-07-29T15:00:00.000Z'),
+      NOW,
       true,
+    ],
+    [
+      'the day before, a minute short of twelve hours',
+      new Date('2026-07-29T15:01:00.000Z'),
+      NOW,
+      false,
     ],
     ['ten days before', new Date('2026-07-20T03:00:00.000Z'), NOW, true],
   ])('reads %s', (_name, missedSince, now, expected) => {
     expect(missedOnEarlierDay({ missedSince }, now)).toBe(expected);
+  });
+
+  it('exports the gap', () => {
+    expect(DAMPING_MIN_GAP_HOURS).toBe(12);
   });
 });
 
@@ -49,6 +71,15 @@ describe('returnsOnConsecutiveDays', () => {
     ['today', daysAgo(0)],
   ])('does not return a row last seen %s', (_name, lastSeenAt) => {
     expect(returnsOnConsecutiveDays(row({ lastSeenAt }), NOW)).toBe(false);
+  });
+
+  it('returns a row last seen two minutes before midnight, with no hour gap', () => {
+    expect(
+      returnsOnConsecutiveDays(
+        row({ lastSeenAt: new Date('2026-07-29T23:59:00.000Z') }),
+        new Date('2026-07-30T00:01:00.000Z'),
+      ),
+    ).toBe(true);
   });
 
   it('does not return a row last seen yesterday before it resolved', () => {

@@ -22,11 +22,36 @@ function Part({ figure, rest }: { figure: string; rest: string }) {
   );
 }
 
-function CoveragePart({ status }: { status: MetadataStatus }) {
+function ShowUncoveredButton({ children }: { children: ReactNode }) {
   const showUncovered = useShowUncovered();
+  return (
+    <button
+      type="button"
+      onClick={showUncovered}
+      className="rounded-sm text-left link-underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {children}
+    </button>
+  );
+}
+
+function CoveragePart({ status }: { status: MetadataStatus }) {
   const [mode] = useMetadataMode();
   const where = mode === "draft" ? " in the live listing" : "";
   if (status.keywords === 0) return <span>No keywords tracked yet</span>;
+  if (status.unread > 0) {
+    const counted = (
+      <Part
+        figure={`${formatNumber(status.covered)} of ${formatNumber(status.keywords)}`}
+        rest={` ${status.keywords === 1 ? "keyword" : "keywords"} covered${where}`}
+      />
+    );
+    return status.uncovered > 0 ? (
+      <ShowUncoveredButton>{counted}</ShowUncoveredButton>
+    ) : (
+      counted
+    );
+  }
   if (status.uncovered === 0) {
     return (
       <>
@@ -39,16 +64,12 @@ function CoveragePart({ status }: { status: MetadataStatus }) {
     );
   }
   return (
-    <button
-      type="button"
-      onClick={showUncovered}
-      className="rounded-sm text-left link-underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
+    <ShowUncoveredButton>
       <Part
         figure={pluralize(status.uncovered, "keyword")}
         rest={` not covered${where}`}
       />
-    </button>
+    </ShowUncoveredButton>
   );
 }
 

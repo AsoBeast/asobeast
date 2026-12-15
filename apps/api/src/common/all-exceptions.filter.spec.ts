@@ -13,6 +13,10 @@ import { AiAllowanceExceededError } from '../ai/ai-allowance.errors';
 import { RateLimitExceededError } from '../auth/rate-limit/rate-limit.errors';
 import { RedisUnavailableError } from '../redis/redis.errors';
 import { DatabaseUnavailableError } from '../health/health.errors';
+import {
+  DatabaseBusyError,
+  StatementTimeoutError,
+} from '../prisma/prisma.errors';
 import { BillingConflictError } from '../billing/billing.errors';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import {
@@ -489,6 +493,56 @@ describe('AllExceptionsFilter', () => {
     });
     expect(headers['Retry-After']).toBe('5');
   });
+  it('answers a stopped statement with 503 and reports it', () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const canceled = new Prisma.PrismaClientKnownRequestError(
+      'Raw query failed. Code: `57014`. Message: `canceling statement due to statement timeout`',
+      { code: 'P2010', clientVersion: '7.10.1' },
+    );
+
+    const { status, envelope, headers, tracked } = capture(
+      new StatementTimeoutError(30_000, { cause: canceled }),
+    );
+
+    expect(status).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+    expect(envelope).toMatchObject({
+      statusCode: 503,
+      error: 'Service Unavailable',
+      message:
+        'The database took too long to answer, so the request was stopped after 30 seconds. Try again in 30 seconds.',
+      retryAfterSeconds: 30,
+    });
+    expect(envelope.message).not.toContain('57014');
+    expect(headers['Retry-After']).toBe('30');
+    expect(tracked).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('answers a database without capacity with 503 and reports it', () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const noFreeConnection = new Prisma.PrismaClientKnownRequestError(
+      'Transaction API error: Unable to start a transaction in the given time.',
+      { code: 'P2028', clientVersion: '7.10.1' },
+    );
+
+    const { status, envelope, headers, tracked } = capture(
+      new DatabaseBusyError({ cause: noFreeConnection }),
+    );
+
+    expect(status).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+    expect(envelope).toMatchObject({
+      statusCode: 503,
+      error: 'Service Unavailable',
+      message:
+        'The database is busy with other requests, so this one was not served. Try again in 10 seconds.',
+      retryAfterSeconds: 10,
+    });
+    expect(envelope.message).not.toContain('P2028');
+    expect(headers['Retry-After']).toBe('10');
+    expect(tracked).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalled();
+  });
+
   it('answers a busy pool with 503 and a retry hint', () => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
 

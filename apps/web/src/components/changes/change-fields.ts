@@ -107,9 +107,6 @@ export function fieldPhrase(
   return namesFields(fields) ? `${article} ${words}` : words;
 }
 
-export const changedFieldsText = (fields: readonly ChangeField[]): string[] =>
-  fields.map((field) => CHANGE_FIELD_LABELS[field]);
-
 export const dayOf = (event: ChangeEventItem): string =>
   event.capturedAt.slice(0, 10);
 

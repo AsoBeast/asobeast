@@ -25,12 +25,14 @@ import type {
 import { keywordActionFingerprint } from '../action-fingerprint';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
-import { MarketPlan, openPlan } from '../placement-plan';
+import { MarketPlan } from '../placement-plan';
 import {
   AccentGroups,
   accentSiblings,
+  SiblingFacts,
   skippedForSibling,
 } from './accent-siblings';
+import { heldWhileLost } from '../listing-loss';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import {
   adviceFrom,
@@ -41,6 +43,7 @@ import {
   PlacementAdvice,
   planDetections,
 } from './placement-advice';
+import { groupStartOf, planGrouping } from './plan-groups';
 import { withinWindow } from './window';
 
 export const UNCOVERED_MIN_RELEVANCE = OPPORTUNITY_MIN_RELEVANCE;
@@ -82,17 +85,11 @@ function placementAdvice(
   store: Store,
   placements: readonly KeywordPlacement[],
 ): PlacementAdvice {
-  const advised = placements.filter(inFields(UNCOVERED_ADVISED_FIELDS[store]));
-  const fallback = placements.filter(
-    inFields(UNCOVERED_FALLBACK_FIELDS[store]),
-  );
-  const clean = advised.filter(isClean);
-  return adviceFrom(
-    [...advised, ...fallback],
-    clean.some((placement) => placement.room)
-      ? clean
-      : [...clean, ...fallback.filter(isClean)],
-  );
+  const considered = [
+    ...placements.filter(inFields(UNCOVERED_ADVISED_FIELDS[store])),
+    ...placements.filter(inFields(UNCOVERED_FALLBACK_FIELDS[store])),
+  ];
+  return adviceFrom(considered, considered.filter(isClean));
 }
 
 function indexedFields(fields: MetadataFieldAudit[]): MetadataField[] {
@@ -124,21 +121,66 @@ function qualifyingOpportunity(keyword: TrackedKeywordItem): number | null {
   return keyword.opportunity;
 }
 
+const settledFor = (
+  keyword: TrackedKeywordItem,
+  app: ActionContextApp,
+  covered: ReadonlySet<string>,
+  now: Date,
+): boolean =>
+  covered.has(keyword.keywordId) ||
+  !fitsOwnListing(keyword.keywordClass) ||
+  ranksWell(app.rankingDaysByKeyword.get(keyword.keywordId) ?? [], now);
+
+const qualifiesFor = (keyword: TrackedKeywordItem): boolean =>
+  keyword.scoreOutdated === true || qualifyingOpportunity(keyword) !== null;
+
+function siblingFacts(
+  app: ActionContextApp,
+  market: ActionMarketMetadata,
+  siblings: AccentGroups,
+  now: Date,
+): SiblingFacts {
+  const judged = (uncovered: boolean) =>
+    new Set(
+      market.coverage
+        .filter((row) => row.uncovered === uncovered)
+        .map((row) => row.keywordId),
+    );
+  const covered = judged(false);
+  const uncovered = judged(true);
+  const grouped = app.trackedKeywords.filter(
+    (keyword) =>
+      keyword.country === market.country && siblings.has(keyword.keywordId),
+  );
+  const settled = new Set(
+    grouped
+      .filter((keyword) => settledFor(keyword, app, covered, now))
+      .map((keyword) => keyword.keywordId),
+  );
+  const qualifying = new Set(
+    grouped
+      .filter(
+        (keyword) => uncovered.has(keyword.keywordId) && qualifiesFor(keyword),
+      )
+      .map((keyword) => keyword.keywordId),
+  );
+  return {
+    settles: (keywordId) => settled.has(keywordId),
+    qualifies: (keywordId) => qualifying.has(keywordId),
+  };
+}
+
 function advisable(
   keyword: TrackedKeywordItem,
   country: string,
   siblings: AccentGroups,
-  coverage: ReadonlyMap<string, KeywordCoverageRow>,
+  facts: SiblingFacts,
 ): boolean {
   return (
     keyword.active &&
     keyword.country === country &&
     fitsOwnListing(keyword.keywordClass) &&
-    !skippedForSibling(
-      siblings,
-      keyword.keywordId,
-      (id) => coverage.get(id)?.uncovered === false,
-    )
+    !skippedForSibling(siblings, keyword.keywordId, facts)
   );
 }
 
@@ -152,10 +194,11 @@ function detectInMarket(
     market.coverage.map((row) => [row.keywordId, row]),
   );
   const indexed = indexedFields(market.fields);
+  const facts = siblingFacts(app, market, siblings, now);
 
   const detections: DetectedAction[] = [];
   for (const keyword of app.trackedKeywords) {
-    if (!advisable(keyword, market.country, siblings, coverage)) continue;
+    if (!advisable(keyword, market.country, siblings, facts)) continue;
     const withheld = keyword.scoreOutdated === true;
     const opportunity = withheld
       ? (keyword.opportunity ?? 0)
@@ -225,39 +268,33 @@ function detectInMarket(
   return detections;
 }
 
-export const marketKey = (appId: string, country: string): string =>
-  `${appId}:${country}`;
+export const planKey = (appId: string, group: string): string =>
+  `${appId}:${group}`;
 
-interface PlannedMarket {
-  key: string;
+interface PlannedApp {
+  appId: string;
   detections: DetectedAction[];
-  left: MarketPlan;
+  left: ReadonlyMap<string, MarketPlan>;
 }
 
 const NO_HOLDS: HeldKeywords = new Map();
 
-const plannedMarkets = (
+const plannedApps = (
   context: ActionContext,
   holds: HeldKeywords,
   now: Date,
-): PlannedMarket[] =>
-  context.apps.flatMap((app) => {
+): PlannedApp[] =>
+  context.apps.map((app) => {
     const siblings = accentSiblings(app.trackedKeywords);
-    return appListings(app).map((market) => {
-      const start = openPlan(market.fields);
-      const plan = planDetections(
-        detectInMarket(app, market, siblings, now).map((detection) =>
-          withHold(detection, holds),
-        ),
-        () => start,
-        app.declinedKeywordFingerprints,
-      );
-      return {
-        key: marketKey(app.id, market.country),
-        detections: plan.detections,
-        left: plan.left.get(market.country) ?? start,
-      };
-    });
+    const plan = planDetections(
+      appListings(app)
+        .flatMap((market) => detectInMarket(app, market, siblings, now))
+        .map((detection) => heldWhileLost(app, withHold(detection, holds))),
+      (group) => groupStartOf(app, group),
+      app.declinedKeywordFingerprints,
+      planGrouping(app),
+    );
+    return { appId: app.id, ...plan };
   });
 
 export function detectKeywordAddUncovered(
@@ -265,9 +302,7 @@ export function detectKeywordAddUncovered(
   now: Date,
   holds: HeldKeywords = NO_HOLDS,
 ): DetectedAction[] {
-  return plannedMarkets(context, holds, now).flatMap(
-    (market) => market.detections,
-  );
+  return plannedApps(context, holds, now).flatMap((app) => app.detections);
 }
 
 export function plannedUncovered(
@@ -276,10 +311,12 @@ export function plannedUncovered(
   holds: HeldKeywords,
 ): ReadonlyMap<string, MarketPlan> {
   return new Map(
-    plannedMarkets(context, holds, now).map((market) => [
-      market.key,
-      market.left,
-    ]),
+    plannedApps(context, holds, now).flatMap((app) =>
+      [...app.left].map(([group, left]): [string, MarketPlan] => [
+        planKey(app.appId, group),
+        left,
+      ]),
+    ),
   );
 }
 

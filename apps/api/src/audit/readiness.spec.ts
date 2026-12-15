@@ -6,8 +6,13 @@ import {
   AuditFactorResult,
   ReadinessItem,
 } from '@asobeast/shared';
-import { AuditCheckId, AuditExtract, FeaturingReads } from './audit-scoring';
-import { buildReadiness } from './readiness';
+import {
+  AuditCheckId,
+  AuditExtract,
+  DAY_MS,
+  FeaturingReads,
+} from './audit-scoring';
+import { buildReadiness, STALE_CONSOLE_READ } from './readiness';
 import type { EventCalendar } from '../store-connect/app-event-calendar';
 import {
   EVENTS_ROLE_NEEDED,
@@ -53,6 +58,8 @@ const readsWith = (
   promoError: null,
   events: null,
   eventsError: null,
+  readAt: NOW,
+  eventsReadAt: NOW,
   ...overrides,
 });
 
@@ -560,6 +567,7 @@ describe('buildReadiness', () => {
         submittedDate: new Date('2026-11-10T09:30:00.000Z'),
         publishStartDate: new Date('2026-11-15T00:00:00.000Z'),
         publishEndDate: new Date('2026-12-30T00:00:00.000Z'),
+        readAt: new Date('2026-12-01T00:00:00.000Z'),
       }),
       now: new Date('2026-12-01T00:00:00.000Z'),
     });
@@ -868,6 +876,50 @@ describe('event freshness', () => {
     });
   });
 
+  it('says why each console row is not measured once the read grew older than three days', () => {
+    const readiness = buildReadiness({
+      store: Store.APP_STORE,
+      factors: [],
+      extract: extractWith(),
+      featuring: readsWith({
+        submittedNominations: 1,
+        promoTotal: 2,
+        events: calendarWith(),
+        readAt: new Date(NOW.getTime() - 3 * DAY_MS - 60_000),
+      }),
+      now: NOW,
+    });
+
+    for (const id of ['event-freshness', 'nominations', 'promotional-text']) {
+      expect(itemOf(readiness, id)).toMatchObject({
+        status: 'unmeasurable',
+        detail: STALE_CONSOLE_READ,
+        link: null,
+      });
+    }
+  });
+
+  it('says why event freshness is not measured once the events read grew older than three days', () => {
+    const readiness = buildReadiness({
+      store: Store.APP_STORE,
+      factors: [],
+      extract: extractWith(),
+      featuring: readsWith({
+        submittedNominations: 1,
+        publishEndDate: new Date('2026-12-19T00:00:00.000Z'),
+        events: calendarWith(),
+        eventsReadAt: new Date(NOW.getTime() - 4 * DAY_MS),
+      }),
+      now: NOW,
+    });
+
+    expect(itemOf(readiness, 'event-freshness')).toMatchObject({
+      status: 'unmeasurable',
+      detail: STALE_CONSOLE_READ,
+    });
+    expect(itemOf(readiness, 'nominations').status).toBe('pass');
+  });
+
   it('answers not measured before the events were ever read', () => {
     const readiness = buildReadiness({
       store: Store.APP_STORE,
@@ -876,6 +928,7 @@ describe('event freshness', () => {
       featuring: readsWith({
         submittedNominations: 1,
         publishEndDate: new Date('2026-12-19T00:00:00.000Z'),
+        eventsReadAt: null,
       }),
       now: NOW,
     });

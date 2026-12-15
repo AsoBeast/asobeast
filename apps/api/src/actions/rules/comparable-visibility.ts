@@ -53,24 +53,30 @@ const trafficSum = (keywords: readonly { traffic: number | null }[]): number =>
     0,
   );
 
+export function checkedThrough<Keyword extends PanelSubject>(
+  keywords: readonly Keyword[],
+  days: RankingDays,
+  sides: readonly (readonly string[])[],
+): Keyword[] {
+  return keywords.filter((keyword) =>
+    sides.every((dates) => checkedOn(days, keyword.keywordId, dates)),
+  );
+}
+
 function panelOf(
   keywords: readonly PanelSubject[],
   days: RankingDays,
   sides: readonly (readonly string[])[],
 ): PanelKeyword[] {
-  return keywords
-    .filter((keyword) =>
-      sides.every((dates) => checkedOn(days, keyword.keywordId, dates)),
-    )
-    .map((keyword) => ({
-      traffic: keyword.traffic,
-      positions: new Map(
-        (days.get(keyword.keywordId) ?? []).map((day) => [
-          day.date,
-          day.position,
-        ]),
-      ),
-    }));
+  return checkedThrough(keywords, days, sides).map((keyword) => ({
+    traffic: keyword.traffic,
+    positions: new Map(
+      (days.get(keyword.keywordId) ?? []).map((day) => [
+        day.date,
+        day.position,
+      ]),
+    ),
+  }));
 }
 
 function lastOnOrBefore(

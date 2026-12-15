@@ -10,9 +10,9 @@ import {
   toDateKey,
 } from '../analytics/analytics.support';
 import {
-  NEW_MARKET_QUIET_DAYS,
   SPIKE_LOOKBACK_DAYS,
   spikeRuns,
+  STARTING_SPIKE_LOOKBACK_DAYS,
   type FunnelSeriesDay,
   type SpikeSeries,
 } from './funnel-spikes';
@@ -121,7 +121,10 @@ export class FunnelSpikesService {
     firstDate: string,
   ): Promise<SpikeSeries[]> {
     const { id, store, country: home } = app;
-    const earliest = addDays(new Date(judgedFrom), -NEW_MARKET_QUIET_DAYS);
+    const earliest = addDays(
+      new Date(judgedFrom),
+      -STARTING_SPIKE_LOOKBACK_DAYS,
+    );
     const [total, marketDays, reportedDates] = await Promise.all([
       this.scope(app, earliest),
       this.funnel.marketDays(id, earliest),

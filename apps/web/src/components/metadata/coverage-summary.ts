@@ -47,3 +47,21 @@ export function uncoveredRows(
 ): KeywordCoverageRow[] {
   return rows.filter((row) => row.uncovered);
 }
+
+const isCovered = (row: KeywordCoverageRow): boolean =>
+  row.wordsSplit === true || row.fields.some((field) => field.covered);
+
+export function coveredRows(
+  rows: readonly KeywordCoverageRow[],
+): KeywordCoverageRow[] {
+  return rows.filter(isCovered);
+}
+
+export function unreadRows(
+  rows: readonly KeywordCoverageRow[],
+): KeywordCoverageRow[] {
+  return rows.filter(
+    (row) =>
+      !isCovered(row) && row.fields.some((field) => field.unread === true),
+  );
+}

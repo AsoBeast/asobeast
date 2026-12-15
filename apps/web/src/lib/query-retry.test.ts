@@ -34,6 +34,13 @@ describe("shouldRetry", () => {
     expect(shouldRetry(3, apiError(500))).toBe(false);
   });
 
+  it("tries a server that named its wait only once more", () => {
+    expect(shouldRetry(0, apiError(503, 30))).toBe(true);
+    expect(shouldRetry(1, apiError(503, 30))).toBe(false);
+    expect(shouldRetry(0, apiError(504, 30))).toBe(true);
+    expect(shouldRetry(1, apiError(504, 30))).toBe(false);
+  });
+
   it("retries a transport failure that carries no envelope", () => {
     expect(shouldRetry(0, new TypeError("fetch failed"))).toBe(true);
     expect(shouldRetry(3, new TypeError("fetch failed"))).toBe(false);

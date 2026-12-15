@@ -13,7 +13,10 @@ const PHRASES = {
   '81-characters':
     'constellations finder with celestial charts for amateur observers at home tonight',
   cjk: '写真 編集',
+  'pushed-free-words': 'the star maps app',
 } as const;
+const PUSHED_PHRASE: string = PHRASES['pushed-free-words'];
+const PUSHED_POSITION = 15;
 const COUNTS = ['one', 'two'] as const;
 const LOCALIZATIONS = ['one-localization', 'two-localizations'] as const;
 const HOLDS = ['steady', 'volatile'] as const;
@@ -80,9 +83,17 @@ const titleOf = (store: Store, fullness: Fullness): string => {
   return `${TITLE} ${filler(rest, ' ')}`;
 };
 
+const keywordFieldOf = (fullness: Fullness, phrase: string): string => {
+  if (phrase !== PUSHED_PHRASE) return filler(filled(fullness, 100), ',');
+  const held = phrase.replaceAll(' ', ',');
+  const rest = filled(fullness, 100) - held.length - 1;
+  return rest > 0 ? `${held},${filler(rest, ',')}` : held;
+};
+
 const fieldsOf = (
   store: Store,
   fullness: Fullness,
+  phrase: string,
 ): Pick<
   ListingCase,
   'title' | 'subtitle' | 'shortDescription' | 'keywordField'
@@ -91,7 +102,7 @@ const fieldsOf = (
     ? {
         title: titleOf(store, fullness),
         subtitle: filler(filled(fullness, 30), ' '),
-        keywordField: filler(filled(fullness, 100), ','),
+        keywordField: keywordFieldOf(fullness, phrase),
       }
     : {
         title: titleOf(store, fullness),
@@ -131,12 +142,16 @@ export function listingMatrix(): MatrixCase[] {
                   store,
                   country: 'us',
                   appName: APP_NAME,
-                  ...fieldsOf(store, fullness),
+                  ...fieldsOf(store, fullness, phrase),
                   description: 'Lumen Astronomy maps the night for you.',
                   keywords: [
                     ...phrases,
                     ...(twoLocalizations ? [SECOND_LOCALIZATION_PHRASE] : []),
-                  ].map((text) => ({ text })),
+                  ].map((text) =>
+                    text === PUSHED_PHRASE && store === Store.APP_STORE
+                      ? { text, position: PUSHED_POSITION, daysInBand: 7 }
+                      : { text },
+                  ),
                   ...(twoLocalizations
                     ? {
                         localized: {

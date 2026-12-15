@@ -2,6 +2,7 @@ import { Store } from '../index';
 import { isStopword, normalizeText, tokenize } from '../text';
 import { countChars, KEYWORD_MIN_CHARS } from './limits';
 import { GENERIC_WORDS } from './free-words';
+import { isUnsegmented } from '../text-scripts';
 import { canBePlural } from './plurals';
 import { PLAY_POLICY_TERMS, policyClaims, PolicyField } from './policy-claims';
 
@@ -92,15 +93,23 @@ const underUtilized = (text: string, limit: number): LintIssue[] => {
   ];
 };
 
+const HAS_DIGIT = /\p{N}/u;
+
+const isShortKeyword = (part: string): boolean =>
+  part.length > 0 &&
+  countChars(part) < KEYWORD_MIN_CHARS &&
+  !isUnsegmented(part) &&
+  !HAS_DIGIT.test(part);
+
 const shortKeywords = (field: string): LintIssue[] =>
   field
     .split(',')
     .map((part) => part.trim())
-    .filter((part) => part.length > 0 && countChars(part) < KEYWORD_MIN_CHARS)
+    .filter(isShortKeyword)
     .map((part) => ({
       rule: 'short-keyword',
       severity: 'warn' as const,
-      message: `"${part}" is shorter than ${KEYWORD_MIN_CHARS} characters; App Store Connect ignores it.`,
+      message: `"${part}" is shorter than ${KEYWORD_MIN_CHARS} characters; App Store Connect may ignore it.`,
       offendingText: part,
     }));
 

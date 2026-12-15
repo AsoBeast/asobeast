@@ -51,6 +51,7 @@ export class AccountPlanService {
     const [{ plan, limits, apps, keywordMarkets }, aiCalls] = await Promise.all(
       [this.quota.usage(), this.ai.usage(now)],
     );
+    const everPaid = workspace.firstPaidAt !== null;
 
     return {
       plan,
@@ -61,22 +62,23 @@ export class AccountPlanService {
       subscribed: holdsSubscription(workspace),
       subscriptionStalled:
         holdsSubscription(workspace) &&
-        stalledBy(workspace.subscriptionStatus, workspace.firstPaidAt !== null),
+        stalledBy(workspace.subscriptionStatus, everPaid),
       subscriptionPending:
         holdsSubscription(workspace) && pendingBy(workspace.subscriptionStatus),
       trialing: workspace.subscriptionStatus === 'trialing',
       trialChargeFailed:
         holdsSubscription(workspace) &&
         workspace.subscriptionStatus === 'past_due' &&
-        workspace.firstPaidAt === null,
+        !everPaid,
       ...(billing ? { trialOffer: offer } : {}),
       ...(billing && refusedTrialStands(workspace)
         ? { trialRefused: true }
         : {}),
       billingInterval: billingIntervalOf(workspace.billingInterval),
+      everPaid,
       cancelAtPeriodEnd: workspace.cancelAtPeriodEnd,
       trialEndsAt: workspace.trialEndsAt?.toISOString() ?? null,
-      renewsAt: workspace.planExpiresAt?.toISOString() ?? null,
+      renewsAt: renewalOf(workspace),
       scheduledPlan: scheduledPlanOf(workspace, plan),
       upgradeTo: billing ? nextPlan(plan) : null,
       upgradePath: UPGRADE_PATH,
@@ -91,6 +93,11 @@ export class AccountPlanService {
       },
     };
   }
+}
+
+function renewalOf(workspace: WorkspacePlan): string | null {
+  if (workspace.subscriptionStatus === 'incomplete_expired') return null;
+  return workspace.planExpiresAt?.toISOString() ?? null;
 }
 
 function scheduledPlanOf(

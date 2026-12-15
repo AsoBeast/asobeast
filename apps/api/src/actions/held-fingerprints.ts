@@ -2,11 +2,13 @@ import type {
   ActionRule,
   ActionStatus,
   KeywordPushToTop10Evidence,
+  ReviewsInvestigateThemeEvidence,
 } from '@asobeast/shared';
 import { DAY_MS } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
 import { keywordActionFingerprint } from './action-fingerprint';
 import { ACTION_REOPEN_AFTER_DAYS } from './action-lifecycle';
+import { themeKey } from './rules/reviews-investigate-theme';
 
 interface HeldActions {
   rule: ActionRule | { in: ActionRule[] };
@@ -35,16 +37,17 @@ export interface HeldFingerprints {
   capped: Map<string, Set<string>>;
   declined: Map<string, Set<string>>;
   moved: Map<string, Set<string>>;
+  themes: Map<string, Set<string>>;
 }
 
 const groupByApp = (
-  rows: readonly { appId: string; fingerprint: string }[],
+  rows: readonly { appId: string; key: string }[],
 ): Map<string, Set<string>> => {
   const byApp = new Map<string, Set<string>>();
   for (const row of rows) {
-    const fingerprints = byApp.get(row.appId) ?? new Set<string>();
-    fingerprints.add(row.fingerprint);
-    byApp.set(row.appId, fingerprints);
+    const keys = byApp.get(row.appId) ?? new Set<string>();
+    keys.add(row.key);
+    byApp.set(row.appId, keys);
   }
   return byApp;
 };
@@ -58,7 +61,33 @@ async function fingerprintsByApp(
     where: { appId: { in: [...appIds] }, ...held },
     select: { appId: true, fingerprint: true },
   });
-  return groupByApp(rows);
+  return groupByApp(
+    rows.map(({ appId, fingerprint }) => ({ appId, key: fingerprint })),
+  );
+}
+
+function storedThemeOf(evidence: unknown): string | null {
+  const { theme, version } = (evidence ??
+    {}) as Partial<ReviewsInvestigateThemeEvidence>;
+  return typeof theme === 'string' && typeof version === 'string'
+    ? themeKey(theme, version)
+    : null;
+}
+
+async function storedThemes(
+  prisma: PrismaService,
+  appIds: readonly string[],
+): Promise<Map<string, Set<string>>> {
+  const rows = await prisma.actionItem.findMany({
+    where: { appId: { in: [...appIds] }, rule: 'reviews.investigate_theme' },
+    select: { appId: true, evidence: true },
+  });
+  return groupByApp(
+    rows.flatMap(({ appId, evidence }) => {
+      const key = storedThemeOf(evidence);
+      return key === null ? [] : [{ appId, key }];
+    }),
+  );
 }
 
 const movesWords = (evidence: unknown): boolean =>
@@ -95,7 +124,7 @@ async function movedFingerprints(
         ? [
             {
               appId,
-              fingerprint: keywordActionFingerprint('keyword.add_uncovered', {
+              key: keywordActionFingerprint('keyword.add_uncovered', {
                 appId,
                 store,
                 country,
@@ -113,11 +142,12 @@ export async function loadHeldFingerprints(
   appIds: readonly string[],
   now: Date,
 ): Promise<HeldFingerprints> {
-  const [lint, capped, declined, moved] = await Promise.all([
+  const [lint, capped, declined, moved, themes] = await Promise.all([
     fingerprintsByApp(prisma, appIds, LIVE_LINT_ACTIONS),
     fingerprintsByApp(prisma, appIds, SLOT_HOLDING_ACTIONS),
     fingerprintsByApp(prisma, appIds, DECLINED_KEYWORD_ACTIONS),
     movedFingerprints(prisma, appIds, now),
+    storedThemes(prisma, appIds),
   ]);
-  return { lint, capped, declined, moved };
+  return { lint, capped, declined, moved, themes };
 }

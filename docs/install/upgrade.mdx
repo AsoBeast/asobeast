@@ -30,7 +30,7 @@ That single rule shapes the whole page. Take the backup first, because after the
     docker compose exec redis redis-cli INFO persistence
     ```
 
-    Repeat the second command until it shows `aof_rewrite_in_progress:0` and `aof_last_bgrewrite_status:ok`. Without this step Redis starts empty after the upgrade. The schedules and a due run come back within minutes, but if the day's run is still working, the rest of that day's checks are not run. Upgrading outside the daily run window avoids that too.
+    Repeat the second command until it shows `aof_rewrite_in_progress:0` and `aof_last_bgrewrite_status:ok`. Without this step Redis starts empty after the upgrade. The schedules come back within minutes, and a day the earlier version already ran is not run again (see [what happens when the instance was down](/concepts/pipeline#what-happens-when-the-instance-was-down)). If that run was still working, the rest of the day's checks are not run. Upgrading outside the daily run window avoids that.
   </Step>
 </Steps>
 

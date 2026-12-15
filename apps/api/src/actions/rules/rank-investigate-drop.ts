@@ -2,6 +2,7 @@ import {
   ActionDroppedKeyword,
   ChangeField,
   RankInvestigateDropEvidence,
+  TrackedKeywordItem,
 } from '@asobeast/shared';
 import type {
   ActionChangeEvent,
@@ -18,21 +19,20 @@ import {
 } from './comparable-visibility';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
 import { searchChangedSince } from '../search-change-window';
+import { daysBetween, dropOnset, keywordsOnset } from './drop-onset';
+import { listedDays } from './listed-days';
+import { indexedChangesOf, REGRESSION_INDEXED_FIELDS } from './indexed-changes';
 import { windowStart } from './window';
 
-export const REGRESSION_WINDOW_DAYS = 14;
-export const REGRESSION_INDEXED_FIELDS: readonly ChangeField[] = [
-  'title',
-  'subtitle',
-  'summary',
-  'description',
-];
+export const REGRESSION_WINDOW_DAYS = 27;
+export { REGRESSION_INDEXED_FIELDS };
 export const REGRESSION_MIN_VISIBILITY_DROP = 5;
 export const REGRESSION_MIN_DROPPED_KEYWORDS = 3;
 export const REGRESSION_RECOVERY_TOLERANCE = 2;
 export const REGRESSION_MIN_OBSERVED_DAYS = 5;
 export const REGRESSION_MEAN_DAYS = 3;
 export const REGRESSION_TOTAL_SEVERITY_DROP = 20;
+export const REGRESSION_ONSET_MAX_DAYS = 7;
 
 interface ChangeDay {
   date: string;
@@ -45,7 +45,6 @@ function indexedChangeDays(
 ): ChangeDay[] {
   const byDay = new Map<string, Set<ChangeField>>();
   for (const event of events) {
-    if (!REGRESSION_INDEXED_FIELDS.includes(event.field)) continue;
     const date = event.capturedAt.toISOString().slice(0, 10);
     if (date < start) continue;
     const fields = byDay.get(date) ?? new Set<ChangeField>();
@@ -57,7 +56,7 @@ function indexedChangeDays(
     .sort((left, right) => right.date.localeCompare(left.date));
 }
 
-interface Market {
+export interface ChangeMarket {
   app: ActionContextApp;
   country: string;
   rankDropThreshold: number;
@@ -65,16 +64,24 @@ interface Market {
   now: Date;
 }
 
+const activeKeywords = (
+  app: ActionContextApp,
+  country: string,
+): TrackedKeywordItem[] =>
+  (app.keywordsByCountry.get(country) ?? []).filter(
+    (keyword) => keyword.active,
+  );
+
 function droppedKeywords(
-  { app, country, rankDropThreshold, searchChanges, now }: Market,
+  { app, country, rankDropThreshold, searchChanges, now }: ChangeMarket,
   changedAt: string,
 ): ActionDroppedKeyword[] {
   const dropped: ActionDroppedKeyword[] = [];
   for (const keyword of app.trackedKeywords) {
     if (keyword.country !== country || !keyword.active) continue;
-    const days = (app.rankingDaysByKeyword.get(keyword.keywordId) ?? [])
-      .slice()
-      .sort((left, right) => left.date.localeCompare(right.date));
+    const days = listedDays(
+      app.rankingDaysByKeyword.get(keyword.keywordId) ?? [],
+    ).sort((left, right) => left.date.localeCompare(right.date));
     const before = days.filter((day) => day.date < changedAt).at(-1);
     const after = days.at(-1);
     if (!before || !after || before === after) continue;
@@ -116,7 +123,7 @@ function deltaOf(comparison: VisibilityComparison | null): number | null {
 }
 
 function dropEvidence(
-  { app, country }: Market,
+  { app, country }: ChangeMarket,
   change: ChangeDay,
   comparison: VisibilityComparison | null,
   dropped: ActionDroppedKeyword[],
@@ -162,10 +169,59 @@ function liveDetection(
   };
 }
 
+interface Comparison {
+  beforeDates: string[];
+  laterDates: string[];
+  visibilityFell: boolean;
+  dropped: ActionDroppedKeyword[];
+  changeDays: readonly ChangeDay[];
+  observedDays: number;
+}
+
+function onsetOf(
+  { app, country, rankDropThreshold }: ChangeMarket,
+  { beforeDates, laterDates, visibilityFell, dropped }: Comparison,
+): string | null {
+  const shared = {
+    rankingDays: app.rankingDaysByKeyword,
+    beforeDates,
+    laterDates,
+  };
+  const onsets = [
+    visibilityFell
+      ? dropOnset({
+          ...shared,
+          keywords: activeKeywords(app, country),
+          minDrop: REGRESSION_MIN_VISIBILITY_DROP,
+          recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
+        })
+      : null,
+    dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS
+      ? keywordsOnset({
+          ...shared,
+          keywords: dropped,
+          threshold: rankDropThreshold,
+          minKeywords: REGRESSION_MIN_DROPPED_KEYWORDS,
+        })
+      : null,
+  ].filter((onset): onset is string => onset !== null);
+  return onsets.sort()[0] ?? null;
+}
+
+const followsWithin = (changeDate: string, onset: string): boolean =>
+  onset >= changeDate &&
+  daysBetween(changeDate, onset) <= REGRESSION_ONSET_MAX_DAYS;
+
+const latestChangeBy = (
+  changeDays: readonly ChangeDay[],
+  onset: string,
+): string | undefined => changeDays.find((day) => day.date <= onset)?.date;
+
 function detectForChange(
-  market: Market,
+  market: ChangeMarket,
   points: readonly ActionVisibilityPoint[],
   change: ChangeDay,
+  changeDays: readonly ChangeDay[],
 ): DetectedAction | null {
   const { app, country, searchChanges, now } = market;
   const before = points.filter((point) => point.date < change.date);
@@ -183,7 +239,7 @@ function detectForChange(
     thin || crossed
       ? null
       : comparableVisibility(
-          app.keywordsByCountry.get(country) ?? [],
+          activeKeywords(app, country),
           app.rankingDaysByKeyword,
           beforeDates,
           points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
@@ -212,22 +268,61 @@ function detectForChange(
     evidence: dropEvidence(market, change, comparison, dropped),
   };
   if (held) return { ...subject, terms: NO_TERMS, withheld: true };
-  return liveDetection(subject, Math.min(before.length, after.length));
+  return attributed(market, subject, {
+    beforeDates,
+    laterDates: after.map((point) => point.date),
+    visibilityFell,
+    dropped,
+    changeDays,
+    observedDays: Math.min(before.length, after.length),
+  });
 }
 
-function detectInCountry(market: Market): DetectedAction[] {
+function attributed(
+  market: ChangeMarket,
+  subject: ChangeSubject,
+  comparison: Comparison,
+): DetectedAction | null {
+  const onset = onsetOf(market, comparison);
+  const { changedAt } = subject.evidence;
+  if (
+    onset === null ||
+    !followsWithin(changedAt, onset) ||
+    latestChangeBy(comparison.changeDays, onset) !== changedAt
+  ) {
+    return null;
+  }
+  return liveDetection(subject, comparison.observedDays);
+}
+
+function detectInCountry(market: ChangeMarket): DetectedAction[] {
   const { app, country, now } = market;
   const changeDays = indexedChangeDays(
-    app.changeEvents.filter((event) => event.country === country),
+    indexedChangesOf(app, country),
     windowStart(now, REGRESSION_WINDOW_DAYS),
   );
   if (changeDays.length === 0) return [];
   const points = (app.visibilityByCountry.get(country) ?? [])
     .slice()
     .sort((left, right) => left.date.localeCompare(right.date));
-  return changeDays
-    .map((change) => detectForChange(market, points, change))
-    .filter((detection): detection is DetectedAction => detection !== null);
+  let blamed = false;
+  return changeDays.flatMap((change) => {
+    const detection = detectForChange(market, points, change, changeDays);
+    if (detection === null) return [];
+    if (detection.withheld) return [detection];
+    if (blamed) return [];
+    blamed = true;
+    return [detection];
+  });
+}
+
+export function blamedChangeDay(market: ChangeMarket): string | null {
+  const blamed = detectInCountry(market).find(
+    (detection) => detection.withheld !== true,
+  );
+  return blamed === undefined
+    ? null
+    : (blamed.evidence as RankInvestigateDropEvidence).changedAt;
 }
 
 export function detectRankInvestigateDrop(

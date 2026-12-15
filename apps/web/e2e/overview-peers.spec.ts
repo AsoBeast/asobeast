@@ -196,7 +196,7 @@ test("lists the peers", async ({ page }) => {
   const toggle = await hydrated(
     page.getByRole("button", { name: /^(Show|Hide) the/ }),
   );
-  await expect(toggle).toHaveText("Show the 10 peers");
+  await expect(toggle).toHaveText("Show the 10 apps, 8 in the peers' line");
 
   await toggle.click();
 
@@ -308,7 +308,9 @@ for (const theme of THEMES) {
       async () => {
         await (
           await hydrated(
-            page.getByRole("button", { name: "Show the 10 peers" }),
+            page.getByRole("button", {
+              name: "Show the 10 apps, 8 in the peers' line",
+            }),
           )
         ).click();
         await expect(

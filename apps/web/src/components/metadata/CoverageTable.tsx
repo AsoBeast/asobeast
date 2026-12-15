@@ -46,8 +46,8 @@ import { cn } from "@/lib/utils";
 import { coverageColumns, HIDDEN_COVERAGE_COLUMNS } from "./coverage-columns";
 import {
   COVERAGE_SECTION_ID,
+  coveredRows,
   presentFields,
-  uncoveredRows,
 } from "./coverage-summary";
 import { screenshotTextMark } from "./screenshot-text-marks";
 
@@ -207,7 +207,7 @@ export function CoverageTable({
           </CardTitle>
           <CardAction className={PANEL_COUNT}>
             <span className="numeric">
-              {`${formatNumber(rows.length - uncoveredRows(rows).length)} of ${formatNumber(rows.length)} covered`}
+              {`${formatNumber(coveredRows(rows).length)} of ${formatNumber(rows.length)} covered`}
             </span>
           </CardAction>
         </CardHeader>

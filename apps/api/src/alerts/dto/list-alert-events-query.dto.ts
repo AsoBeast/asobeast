@@ -4,7 +4,6 @@ import {
   IsArray,
   IsIn,
   IsInt,
-  IsISO8601,
   IsOptional,
   IsString,
   Matches,
@@ -19,6 +18,7 @@ import {
   type AlertFeedEvent,
 } from '@asobeast/shared';
 import { commaList } from '../../common/comma-list';
+import { IsIsoDate } from '../../common/validation/iso-date.decorator';
 
 const LIMIT = QUERY_BOUNDS.alertEventsLimit;
 
@@ -41,7 +41,7 @@ export class ListAlertEventsQueryDto implements AlertEventQuery {
 
   @ApiPropertyOptional({ example: '2026-11-01T00:00:00.000Z' })
   @IsOptional()
-  @IsISO8601({ strict: true })
+  @IsIsoDate()
   @Matches(UTC_DATE_OR_INSTANT, {
     message: 'since must be a date or an instant with a time zone',
   })

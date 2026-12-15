@@ -26,8 +26,7 @@ const BLOCKED_V4: ReadonlyArray<[string, number]> = [
 ];
 
 const BLOCKED_V6: ReadonlyArray<[string, number]> = [
-  ['::', 128],
-  ['::1', 128],
+  ['::', 96],
   ['64:ff9b::', 96],
   ['64:ff9b:1::', 48],
   ['100::', 64],

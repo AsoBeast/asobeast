@@ -85,11 +85,13 @@ export class AppCaptureService {
             iconUrl: normalized.iconUrl,
             isCompetitor: primaryAppId !== undefined,
             primaryAppId,
+            importPending: primaryAppId === undefined,
           },
           update: {
             name: normalized.title,
             iconUrl: normalized.iconUrl,
             delistedAt: null,
+            importPending: primaryAppId === undefined,
           },
         });
 

@@ -115,6 +115,7 @@ export interface AccountPlan {
   trialRefused?: boolean;
   billingInterval?: BillingInterval | null;
   trialChargeFailed?: boolean;
+  everPaid?: boolean;
   cancelAtPeriodEnd: boolean;
   trialEndsAt: string | null;
   renewsAt: string | null;

@@ -90,7 +90,13 @@ export function parseDryRunCommand(
 const isDraftKey = (key: string): key is keyof ListingDraftTexts =>
   (DRAFT_KEYS as readonly string[]).includes(key);
 
-function draftJson(json: string): unknown {
+const BYTE_ORDER_MARK = '\uFEFF';
+
+function draftJson(file: string): unknown {
+  const json = file.startsWith(BYTE_ORDER_MARK) ? file.slice(1) : file;
+  if (json.trim() === '') {
+    throw new DryRunUsageError('the draft file is empty');
+  }
   try {
     return JSON.parse(json);
   } catch (error) {
@@ -154,12 +160,14 @@ export interface DryRunPreview {
   now: string;
   appId: string;
   country: string;
+  markets: string[];
   preview: ActionPreview;
   unchanged?: true;
 }
 
 export function previewReport(
   command: DryRunCommand & { appId: string; draft: { country: string } },
+  markets: string[],
   preview: ActionPreview,
 ): DryRunPreview {
   const unchanged =
@@ -171,6 +179,7 @@ export function previewReport(
     now: command.now.toISOString(),
     appId: command.appId,
     country: command.draft.country,
+    markets,
     preview,
     ...(unchanged ? { unchanged: true as const } : {}),
   };

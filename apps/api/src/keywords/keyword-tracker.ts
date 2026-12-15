@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, Store } from '@prisma/client';
 import { Queue } from 'bullmq';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
-import { isoWeekKey, JOBS, QUEUES, scoreJobId } from '../jobs/jobs.types';
+import { JOBS, QUEUES, scoreJobId, utcDateKey } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { pairKey } from './keyword-import';
 import { KeywordApp, queueFor } from './keywords.support';
@@ -183,6 +183,6 @@ export class KeywordTracker {
   }
 
   private scoreOptions(keywordId: string) {
-    return { jobId: scoreJobId(keywordId, isoWeekKey()) };
+    return { jobId: scoreJobId(keywordId, utcDateKey()) };
   }
 }

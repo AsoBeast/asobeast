@@ -54,6 +54,7 @@ function RankingTooltip({
   marks,
   annotations,
   missedDays,
+  partialDays,
 }: {
   active?: boolean;
   label?: string | number;
@@ -61,6 +62,7 @@ function RankingTooltip({
   marks: readonly ChartMark[];
   annotations: AppAnnotationItem[];
   missedDays?: ReadonlySet<string>;
+  partialDays?: ReadonlySet<string>;
 }) {
   if (!active || label === undefined) return null;
 
@@ -98,7 +100,11 @@ function RankingTooltip({
           <AnnotationTooltipNotes
             annotations={annotationsOn(annotations, String(label))}
           />
-          <NoDailyRunNote day={String(label)} missed={missedDays} />
+          <NoDailyRunNote
+            day={String(label)}
+            missed={missedDays}
+            partial={partialDays}
+          />
         </>
       }
     />
@@ -127,6 +133,7 @@ export function RankingChart({
   chartRef,
   ownKey = false,
   missedDays,
+  partialDays,
 }: {
   data: RankingChartData;
   marks?: ChartMark[];
@@ -134,6 +141,7 @@ export function RankingChart({
   chartRef?: Ref<HTMLDivElement>;
   ownKey?: boolean;
   missedDays?: ReadonlySet<string>;
+  partialDays?: ReadonlySet<string>;
 }) {
   const {
     today,
@@ -193,6 +201,7 @@ export function RankingChart({
                 marks={marks}
                 annotations={annotations}
                 missedDays={missedDays}
+                partialDays={partialDays}
               />
             }
           />

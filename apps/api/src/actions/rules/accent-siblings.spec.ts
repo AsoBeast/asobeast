@@ -1,5 +1,6 @@
 import {
   accentSiblings,
+  SiblingFacts,
   skippedForSibling,
   yieldsToRepresentative,
 } from './accent-siblings';
@@ -22,7 +23,7 @@ describe('accentSiblings', () => {
       item('kw_2', 'turkiye'),
       item('kw_1', 'türkiye'),
     ]);
-    const group = { representativeId: 'kw_1', memberIds: ['kw_2', 'kw_1'] };
+    const group = { representativeId: 'kw_1', memberIds: ['kw_1', 'kw_2'] };
     expect(groups.get('kw_1')).toEqual(group);
     expect(groups.get('kw_2')).toEqual(group);
   });
@@ -47,7 +48,7 @@ describe('accentSiblings', () => {
     const groups = accentSiblings([item('kw_5', 'café'), item('kw_2', 'cafè')]);
     expect(groups.get('kw_5')).toEqual({
       representativeId: 'kw_2',
-      memberIds: ['kw_5', 'kw_2'],
+      memberIds: ['kw_2', 'kw_5'],
     });
   });
 
@@ -78,26 +79,73 @@ describe('accentSiblings', () => {
   });
 });
 
+describe('stroke letters', () => {
+  it.each([
+    ['ví điện tử', 'vi dien tu', 'vn'],
+    ['złoty', 'zloty', 'pl'],
+    ['straße', 'strasse', 'de'],
+    ['søk', 'sok', 'no'],
+    ['ışık', 'isik', 'tr'],
+  ])(
+    'groups %s with %s under the marked spelling',
+    (marked, plain, country) => {
+      const groups = accentSiblings([
+        item('kw_2', plain, country),
+        item('kw_1', marked, country),
+      ]);
+      expect(groups.get('kw_2')).toEqual({
+        representativeId: 'kw_1',
+        memberIds: ['kw_1', 'kw_2'],
+      });
+    },
+  );
+});
+
 describe('skippedForSibling', () => {
   const groups = accentSiblings([
     item('kw_1', 'türkiye'),
     item('kw_2', 'turkiye'),
   ]);
-  const none = () => false;
+  const facts = (
+    settled: readonly string[] = [],
+    qualifying: readonly string[] = ['kw_1', 'kw_2'],
+  ): SiblingFacts => ({
+    settles: (id) => settled.includes(id),
+    qualifies: (id) => qualifying.includes(id),
+  });
 
   it('skips the sibling and keeps the representative', () => {
-    expect(skippedForSibling(groups, 'kw_2', none)).toBe(true);
-    expect(skippedForSibling(groups, 'kw_1', none)).toBe(false);
+    expect(skippedForSibling(groups, 'kw_2', facts())).toBe(true);
+    expect(skippedForSibling(groups, 'kw_1', facts())).toBe(false);
   });
 
   it('skips the representative once a sibling is covered', () => {
-    expect(skippedForSibling(groups, 'kw_1', (id) => id === 'kw_2')).toBe(true);
+    expect(skippedForSibling(groups, 'kw_1', facts(['kw_2']))).toBe(true);
   });
 
-  it('never skips a keyword with no group nor asks its coverage', () => {
-    const isCovered = jest.fn().mockReturnValue(true);
-    expect(skippedForSibling(groups, 'kw_3', isCovered)).toBe(false);
-    expect(isCovered).not.toHaveBeenCalled();
+  it('skips the group when any spelling ranks well', () => {
+    expect(skippedForSibling(groups, 'kw_1', facts(['kw_1']))).toBe(true);
+    expect(skippedForSibling(groups, 'kw_2', facts(['kw_1']))).toBe(true);
+  });
+
+  it('advises the next spelling when the representative does not qualify', () => {
+    expect(skippedForSibling(groups, 'kw_2', facts([], ['kw_2']))).toBe(false);
+    expect(skippedForSibling(groups, 'kw_1', facts([], ['kw_2']))).toBe(true);
+  });
+
+  it('advises the representative when both qualify', () => {
+    expect(skippedForSibling(groups, 'kw_1', facts())).toBe(false);
+    expect(skippedForSibling(groups, 'kw_2', facts())).toBe(true);
+  });
+
+  it('never skips a keyword with no group nor asks its facts', () => {
+    const settles = jest.fn().mockReturnValue(true);
+    const qualifies = jest.fn().mockReturnValue(false);
+    expect(skippedForSibling(groups, 'kw_3', { settles, qualifies })).toBe(
+      false,
+    );
+    expect(settles).not.toHaveBeenCalled();
+    expect(qualifies).not.toHaveBeenCalled();
   });
 });
 

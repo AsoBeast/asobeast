@@ -1,13 +1,14 @@
-import { IsISO8601, IsOptional } from 'class-validator';
+import { IsOptional } from 'class-validator';
 import { NotBefore } from '../../common/validation/not-before.decorator';
+import { IsIsoDate } from '../../common/validation/iso-date.decorator';
 
 export class CategoryRankHistoryQueryDto {
   @IsOptional()
-  @IsISO8601({ strict: true })
+  @IsIsoDate()
   from?: string;
 
   @IsOptional()
-  @IsISO8601({ strict: true })
+  @IsIsoDate()
   @NotBefore('from')
   to?: string;
 }

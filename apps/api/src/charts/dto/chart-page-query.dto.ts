@@ -1,14 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import {
-  IsIn,
-  IsInt,
-  IsISO8601,
-  IsOptional,
-  Matches,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsIn, IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
 import {
   CHART_COMPARE_WINDOWS,
   ChartCompareWindow,
@@ -16,6 +8,7 @@ import {
   UTC_DATE_PATTERN,
 } from '@asobeast/shared';
 import { ChartKeyQueryDto } from './chart-key-query.dto';
+import { IsIsoDate } from '../../common/validation/iso-date.decorator';
 
 export class ChartPageQueryDto extends ChartKeyQueryDto {
   @ApiPropertyOptional({
@@ -25,7 +18,7 @@ export class ChartPageQueryDto extends ChartKeyQueryDto {
   })
   @IsOptional()
   @Matches(UTC_DATE_PATTERN)
-  @IsISO8601({ strict: true })
+  @IsIsoDate()
   date?: string;
 
   @ApiPropertyOptional({ enum: CHART_COMPARE_WINDOWS, default: '1d' })

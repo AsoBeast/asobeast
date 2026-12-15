@@ -70,28 +70,38 @@ export function parseSimilarItems(html: string): PageSimilarItem[] {
     : similarLockupsOf(shelves[SIMILAR_DOWNLOADING_SHELF_KEY]);
 }
 
+export interface ShelfLockup {
+  adamId: string;
+}
+
 export type SimilarShelfRead =
-  | { kind: 'read'; shelf: string; items: PageSimilarItem[] }
-  | { kind: 'absent' };
+  { kind: 'read'; shelf: string; items: ShelfLockup[] } | { kind: 'absent' };
+
+const NO_ITEM_ARRAY = 'similar shelf carries no item array';
+
+const UNREADABLE_ITEM = 'similar shelf carries an unreadable item';
 
 export function readSimilarShelfDocument(
   document: cheerio.CheerioAPI,
 ): SimilarShelfRead {
   const shelves = shelfMappingOf(document);
   const primary = readableShelfOf(shelves[SIMILAR_SHELF_KEY]);
-  if (primary?.length) {
+  if (Array.isArray(primary) && primary.length > 0) {
     return { kind: 'read', shelf: SIMILAR_SHELF_KEY, items: primary };
   }
   const downloading = readableShelfOf(shelves[SIMILAR_DOWNLOADING_SHELF_KEY]);
-  if (downloading?.length) {
+  if (Array.isArray(downloading) && downloading.length > 0) {
     return {
       kind: 'read',
       shelf: SIMILAR_DOWNLOADING_SHELF_KEY,
       items: downloading,
     };
   }
-  if (primary === null || downloading === null) {
-    throw new Error('similar shelf carries no item array');
+  const refusal = [primary, downloading].find(
+    (read): read is string => typeof read === 'string',
+  );
+  if (refusal !== undefined) {
+    throw new Error(refusal);
   }
   if (primary === undefined && downloading === undefined) {
     return { kind: 'absent' };
@@ -104,11 +114,21 @@ export function readSimilarShelfDocument(
   };
 }
 
-function readableShelfOf(shelf: unknown): PageSimilarItem[] | null | undefined {
+function readableShelfOf(shelf: unknown): ShelfLockup[] | string | undefined {
   if (shelf === undefined) {
     return undefined;
   }
-  return hasItemArray(shelf) ? similarLockupsOf(shelf) : null;
+  const items = asRecord(shelf)?.items;
+  if (!Array.isArray(items)) {
+    return NO_ITEM_ARRAY;
+  }
+  const lockups = items.flatMap(shelfLockupOf);
+  return lockups.length === items.length ? lockups : UNREADABLE_ITEM;
+}
+
+function shelfLockupOf(item: unknown): ShelfLockup[] {
+  const adamId = nonEmptyString(asRecord(item)?.adamId);
+  return adamId !== null && NUMERIC_ADAM_ID.test(adamId) ? [{ adamId }] : [];
 }
 
 function shelfMappingOf(document: cheerio.CheerioAPI): Record<string, unknown> {

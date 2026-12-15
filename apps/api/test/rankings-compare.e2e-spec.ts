@@ -331,6 +331,35 @@ describe('Rankings comparison (e2e)', () => {
     expect(result.to.keywords).toBe(4);
   });
 
+  it('never reads a day only a paused keyword was checked on', async () => {
+    const id = await seed();
+    await seedKeyword(id, DEFAULT_WORKSPACE_ID, {
+      text: 'paused alone',
+      active: false,
+      ranks: [
+        [addDays(TO, -5), 3],
+        [addDays(TO, 2), 3],
+      ],
+    });
+
+    const latest = await compare(id);
+    const asked = await compare(id, '?from=2026-10-26&to=2026-10-26');
+
+    expect(latest.to.day).toBe('2026-10-31');
+    expect(asked.from.day).toBe('2026-10-21');
+    expect(asked.to).toMatchObject({
+      day: '2026-10-21',
+      keywords: 5,
+      ranked: 1,
+    });
+    expect(latest.checkDays).toEqual([
+      '2026-10-31',
+      '2026-10-21',
+      '2026-10-16',
+      '2026-10-01',
+    ]);
+  });
+
   it('refuses a from after its to', async () => {
     const id = await seed();
 
@@ -356,6 +385,16 @@ describe('Rankings comparison (e2e)', () => {
 
     await api.get(`/apps/${id}/rankings/compare?from=2026-13-01`).expect(400);
   });
+
+  it.each(['2026-W40', '2026-274', '20261001'])(
+    'refuses %s, an ISO 8601 form that names no day',
+    async (day) => {
+      const id = await seed();
+
+      await api.get(`/apps/${id}/rankings/compare?from=${day}`).expect(400);
+      await api.get(`/apps/${id}/visibility-history?to=${day}`).expect(400);
+    },
+  );
 
   it('answers 404 for an app of another workspace', async () => {
     const foreign = await createApp('compare-foreign', {

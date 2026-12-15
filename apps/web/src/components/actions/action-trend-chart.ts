@@ -7,6 +7,7 @@ import {
   type ActionTrendMetric,
 } from "@asobeast/shared";
 import { formatMeasureFixed, formatNumber, MEASURE_DIGITS } from "@/lib/format";
+import { utcDayNumber } from "@/lib/utc-day";
 
 export interface TrendMarker {
   date: string;
@@ -93,7 +94,7 @@ export function trendValue(trend: ActionTrend, value: number | null): string {
   return value === null ? "—" : metricValue(trend.metric, value);
 }
 
-function summaryOf(trend: ActionTrend, days: number): string {
+function summaryOf(trend: ActionTrend): string {
   const checked = trend.points.filter((point) => point.checked);
   const label = TREND_METRIC_LABEL[trend.metric];
   if (checked.length === 0) return `${label} has no measurements yet.`;
@@ -107,6 +108,10 @@ function summaryOf(trend: ActionTrend, days: number): string {
   const worst = lowerIsBetter ? ordered[ordered.length - 1] : ordered[0];
   const first = checked[0];
   const last = checked[checked.length - 1];
+  if (checked.length === 1) {
+    return `${label} was ${trendValue(trend, first.value)} on the one day checked.`;
+  }
+  const days = utcDayNumber(last.date) - utcDayNumber(first.date) + 1;
   return `${label} went from ${trendValue(trend, first.value)} to ${trendValue(trend, last.value)} over ${days} days; best ${trendValue(trend, best.value)}, worst ${trendValue(trend, worst.value)}.`;
 }
 
@@ -153,7 +158,7 @@ export function trendChartData(
       rows.map((row) => row.date),
       trend.points[0]?.date,
     ),
-    summary: summaryOf(trend, trend.points.length),
+    summary: summaryOf(trend),
     plotted: rows.filter((row) => row.value !== null || row.notFound !== null)
       .length,
   };

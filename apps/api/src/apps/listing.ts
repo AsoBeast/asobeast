@@ -30,6 +30,10 @@ export const NEWEST_FIRST = {
   capturedAt: 'desc',
 } satisfies Prisma.AppSnapshotOrderByWithRelationInput;
 
+export const OLDEST_FIRST = {
+  capturedAt: 'asc',
+} satisfies Prisma.AppSnapshotOrderByWithRelationInput;
+
 export const LATEST_HOME_LISTING = {
   where: HOME_LISTING,
   orderBy: NEWEST_FIRST,

@@ -37,6 +37,35 @@ describe("actionBrief", () => {
     );
   });
 
+  it("says since when a lasting drop has been down", () => {
+    const seenAt = "2026-10-14T03:00:00.000Z";
+    const lasting = (id: string): string =>
+      briefText(
+        actionBrief(
+          Object.assign({}, evidenceOf(id), { since: "2026-10-06" }),
+          seenAt,
+        ),
+        "UTC",
+        "12h",
+      );
+
+    expect(lasting("act-slide")).toBe(
+      "Visibility fell from 40.0 to 32.5 · down since Oct 6, 2026 with no change of yours · 1 keyword fell",
+    );
+    expect(lasting("act-conversion")).toContain("down since Oct 6, 2026");
+    expect(lasting("act-decline")).toContain("down since Oct 6, 2026");
+    expect(
+      briefText(
+        actionBrief(
+          Object.assign({}, evidenceOf("act-slide"), { since: "2026-10-14" }),
+          seenAt,
+        ),
+        "UTC",
+        "12h",
+      ),
+    ).toBe(brief("act-slide"));
+  });
+
   it("quotes a competitor's new text and the keywords it took", () => {
     expect(brief("act-overtake")).toBe(
       'New title "Tomato Focus: Habit Tracker" · ahead of you on habit tracker and streak counter',

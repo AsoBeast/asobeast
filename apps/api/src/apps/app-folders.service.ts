@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { AppDetail, AppFolder } from '@asobeast/shared';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
+import { isForeignKeyViolation } from '../prisma/foreign-key-violation';
 import { PrismaService } from '../prisma/prisma.service';
 import { toAppFolder } from './apps.mapper';
 import { AppsService } from './apps.service';
@@ -100,15 +101,24 @@ export class AppFoldersService {
     if (!folder) {
       throw new NotFoundException(`App folder ${id} not found`);
     }
-    await this.prisma.withTransaction(async (tx) => {
-      await tx.app.updateMany({
-        where: { folderId: id },
-        data: { folderId: null },
-      });
-      await tx.appFolder.delete({
-        where: { id },
-      });
-    });
+    await this.prisma
+      .withTransaction(async (tx) => {
+        await tx.app.updateMany({
+          where: { folderId: id },
+          data: { folderId: null },
+        });
+        await tx.appFolder.delete({
+          where: { id },
+        });
+      })
+      .catch(
+        rethrowForeignKey(
+          () =>
+            new ConflictException(
+              'An app moved into this folder while it was being deleted. Try again.',
+            ),
+        ),
+      );
   }
 
   async assignFolder(
@@ -135,19 +145,31 @@ export class AppFoldersService {
       }
     }
     const folderId = dto.folderId ?? null;
-    await this.prisma.withTransaction(async (tx) => {
-      if (app.groupId) {
-        await tx.app.updateMany({
-          where: { groupId: app.groupId },
-          data: { folderId },
-        });
-      } else {
-        await tx.app.update({
-          where: { id: app.id },
-          data: { folderId },
-        });
-      }
-    });
+    await this.prisma
+      .withTransaction(async (tx) => {
+        if (app.groupId) {
+          await tx.app.updateMany({
+            where: { groupId: app.groupId },
+            data: { folderId },
+          });
+        } else {
+          await tx.app.update({
+            where: { id: app.id },
+            data: { folderId },
+          });
+        }
+      })
+      .catch(
+        rethrowForeignKey(
+          () => new NotFoundException(`App folder ${folderId} not found`),
+        ),
+      );
     return this.apps.detail(app.id);
   }
 }
+
+const rethrowForeignKey =
+  (refusal: () => Error) =>
+  (error: unknown): never => {
+    throw isForeignKeyViolation(error) ? refusal() : error;
+  };

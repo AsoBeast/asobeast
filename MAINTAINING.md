@@ -35,12 +35,57 @@ Release Please opens the release pull request, and merging it ships the release.
 
 ## Before a release
 
-Two passes run before the release pull request is merged:
+Three passes run before the release pull request is merged:
 
 1. **Full code review.** Run the same review a pull request gets, the `agent-skills` review and `/open-code-review:review`, over everything merged since the last tag.
 2. **Regression testing with manual QA.** Use the product as a real user across every area, on a disposable stack, with the `dogfood` and `playwright-cli` skills. File each verified failure as an issue and fix it before the release ships. Each fix goes through the pull request flow in CONTRIBUTING.md, reviews included, and the regression pass runs again over the areas the fixes touched.
+3. **L benchmark.** Run the [scale benchmark](#scale-benchmark) at size L and compare it with the previous release.
 
 Dependabot monitors the application Dockerfiles. It does not monitor the PostgreSQL and Redis base images in the Compose files, nor the `overrides` block in `pnpm-workspace.yaml`, so review those manually before each release. Patch and minor updates from Dependabot merge on their own once the required checks pass, through `.github/workflows/dependabot-auto-merge.yml`. Major updates arrive in their own pull request and wait for a person.
+
+## Scale benchmark
+
+The scale benchmark seeds a synthetic, production-like dataset at size S, M or L and times the product against it: every read route the web app calls, first with stale and then with fresh planner statistics, the daily jobs, the key pages in a browser and one fault case where the database stops answering. Route and job budgets live in `apps/api/test/bench/budgets/budgets.json`; page times are reported, not budgeted.
+
+M runs every Wednesday in the Benchmark workflow, and S runs on a pull request that changes the benchmark itself. Run L by hand before each release, next to the regression pass. The older orchestration bench in `apps/api/test/load` still runs at S on every pull request.
+
+One command starts the bench stack, migrates, seeds with stale statistics and times every route:
+
+```bash
+BENCH_SIZE=M pnpm bench
+```
+
+Then, on the same database, run the job pass and the browser pass:
+
+```bash
+BENCH_SIZE=M pnpm --filter api run bench:jobs
+```
+
+```bash
+BENCH_SIZE=M pnpm --filter web run bench:web
+```
+
+L needs about 50 GB free in the Docker data volume and takes a long while to seed. Run `BENCH_SIZE=L pnpm bench` with `BENCH_COMPARE` pointing at the previous release's L artifact to see which plans changed. Statement counts above M's are printed as notes to read, not failures.
+
+Each pass prints a table and writes its results under `apps/api/test/bench/out/` and `apps/web/bench-results/`. A breach line names the case and what it broke: a p50 time or a statement count over its budget, an answer outside 2xx, the ten second ceiling, or a missing budget. Fix a breach, or recalibrate the budget with `BENCH_CALIBRATE=1`, in the same pull request, and say why in its description.
+
+The benchmark seeds only a database whose name ends in `_bench`, never sends a request to a store, and holds nothing from a real instance in its dataset or its budgets.
+
+| Variable            | What it does                                                                     |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `BENCH_SIZE`        | Dataset size: `S` (default), `M` or `L`                                          |
+| `BENCH_STATS`       | Seed with `stale` (default) or `fresh` planner statistics                        |
+| `BENCH_SEED`        | Seed for the dataset generator, a 32 bit integer                                 |
+| `BENCH_RUNS`        | Timed runs per route case, overriding the size default                           |
+| `BENCH_CALIBRATE`   | `1` writes budgets from this run instead of checking them                        |
+| `BENCH_TIME_FACTOR` | Multiplies every time budget, for a slower machine                               |
+| `BENCH_COMPARE`     | An earlier fresh run's result file to diff query plans against                   |
+| `BENCH_PLANS`       | `0` skips the query plan pass                                                    |
+| `BENCH_PLAN_MS`     | Slowest statement time, in milliseconds, whose plan is logged (default 100)      |
+| `BENCH_CHECKS`      | Keyword checks the job pass runs                                                 |
+| `BENCH_PASSWORD`    | Password of the seeded personas                                                  |
+| `BENCH_FORCE`       | `1` seeds even when the disk looks too small                                     |
+| `BENCH_API_PORT`    | Port `bench:serve` listens on (default 4400); the browser pass always calls 4400 |
 
 ## Coverage floors
 

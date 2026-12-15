@@ -33,6 +33,9 @@ describe('isBlockedAddress', () => {
     '2002:7f00:0001::',
     '2001:0:1234::1',
     '2001:db8::1',
+    '::127.0.0.1',
+    '::7f00:1',
+    '::a9fe:a9fe',
   ];
 
   it.each(blocked)('refuses %s', (address) => {
@@ -112,6 +115,12 @@ describe('assertDeliverableUrl', () => {
     expect(() => assertDeliverableUrl(url)).toThrow(
       'resolves inside this network',
     );
+  });
+
+  it('leaves a name under localdomain to the check on the socket', () => {
+    expect(() =>
+      assertDeliverableUrl('http://hooks.localdomain/x'),
+    ).not.toThrow();
   });
 
   it.each([

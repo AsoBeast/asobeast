@@ -117,14 +117,14 @@ export function AppsToolbar({ columns }: { columns: ReactNode }) {
           ref={folderTriggerRef}
           size="sm"
           aria-label={`Folder: ${folderLabel}`}
-          className="h-8"
+          className="h-8 max-w-60 *:data-[slot=select-value]:min-w-0"
         >
           <Folder
             className="h-3.5 w-3.5 text-muted-foreground"
             aria-hidden="true"
           />
           <SelectValue>
-            <span>{folderLabel}</span>
+            <span className="truncate">{folderLabel}</span>
           </SelectValue>
         </SelectTrigger>
         <SelectContent>

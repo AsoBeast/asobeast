@@ -1,8 +1,10 @@
+import { countChars } from '@asobeast/shared';
 import { Store } from '@prisma/client';
 import { detectActions, PreviewedAction } from '../action-preview';
 import {
   adviceSettles,
   allAtOnceHolds,
+  applyAll,
   appliedActionResolves,
   detectionIsStable,
   everyKeywordActionPlaced,
@@ -313,6 +315,19 @@ const C4: ListingCase = {
   keywords: [{ text: 'türkiye' }, { text: 'turkiye' }],
 };
 
+const K4: ListingCase = {
+  store: Store.GOOGLE_PLAY,
+  country: 'vn',
+  appName: 'MoMo',
+  title: 'MoMo: Chuyển tiền & Thanh toán',
+  shortDescription: 'Chuyển tiền nhanh, thanh toán hóa đơn mọi lúc.',
+  description: 'MoMo giúp bạn chuyển tiền và thanh toán hóa đơn.',
+  keywords: [
+    { text: 'ví điện tử', position: 1 },
+    { text: 'vi dien tu', position: 5 },
+  ],
+};
+
 const C1: ListingCase = {
   store: Store.GOOGLE_PLAY,
   country: 'us',
@@ -403,6 +418,43 @@ const G22: ListingCase = {
   keywords: [{ text: '家計簿 貯金' }],
 };
 const G19b = notablyCase('will maker');
+
+const G25: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'us',
+  appName: 'Lumen',
+  title: 'Lumen',
+  subtitle: '',
+  keywordField: '',
+  description: 'Lumen edits your photos and videos.',
+  keywords: [{ text: 'best photo' }, { text: 'best video' }],
+};
+
+const G26: ListingCase = {
+  store: Store.GOOGLE_PLAY,
+  country: 'us',
+  appName: 'Clipster',
+  title: 'Clipster Studio Edit and Share',
+  shortDescription: 'Cut, trim and share your clips.',
+  description: 'Clipster puts your clips together.',
+  keywords: [
+    { text: 'video editor', opportunity: 90, volume: 90 },
+    { text: 'video maker', opportunity: 50, volume: 50 },
+  ],
+};
+
+const C5: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'de',
+  appName: 'Lumio',
+  title: 'Lumio Foto Editor und Kamera',
+  subtitle: 'Bilder schneiden und teilen',
+  keywordField:
+    'kamera,foto,bild,filter,effekt,collage,rahmen,sticker,text,schrift,farbe,licht,kontrast,glanz',
+  description: 'Lumio bearbeitet deine Fotos.',
+  keywords: [{ text: 'zoom' }],
+  market: { country: 'at', keywords: [{ text: 'blur' }] },
+};
 
 const G13: ListingCase = {
   store: Store.APP_STORE,
@@ -495,6 +547,14 @@ describe('listing advice the next run keeps', () => {
     },
   );
 
+  it('C5: two markets reading one localization spend its keyword field once', () => {
+    const { listing } = applyAll(C5, detectActions(contextOf(C5, NOW), NOW));
+
+    expect(countChars(listing.keywordField ?? '')).toBeLessThanOrEqual(100);
+    expect(allAtOnceHolds(C5, NOW)).toEqual([]);
+    expect(adviceSettles(C5, NOW)).toEqual([]);
+  });
+
   it('K2: a competitor brand keyword is never advised for the own listing', () => {
     expect(detectedFor(K2, 'keyword.add_uncovered', 'nordvpn')).toBeUndefined();
   });
@@ -517,6 +577,14 @@ describe('listing advice the next run keeps', () => {
     );
     expect(crossword).toBeDefined();
     expect(crossword?.withheld).toBeFalsy();
+  });
+
+  it('K4: no spelling of a keyword is advised while its accented spelling ranks first', () => {
+    const adds = detectActions(contextOf(K4, NOW), NOW).filter(
+      (action) => action.rule === 'keyword.add_uncovered',
+    );
+    expect(adds).toEqual([]);
+    expect(detectionIsStable(contextOf(K4, NOW), NOW)).toEqual([]);
   });
 
   it('C4: two spellings of one word are advised once, and applying it leaves no advice for the other', () => {
@@ -740,6 +808,23 @@ describe('listing advice the next run keeps', () => {
     );
     expect(live?.withheld).toBeFalsy();
     expect(evidenceOf(live).placements?.length).toBeGreaterThan(0);
+  });
+
+  test('G25: a store word two keywords share is planned once', () => {
+    const { listing } = applyAll(G25, detectActions(contextOf(G25, NOW), NOW));
+    const subtitleWords = (listing.subtitle ?? '').split(/\s+/);
+
+    expect(subtitleWords.filter((word) => word === 'best')).toHaveLength(1);
+    expect(allAtOnceHolds(G25, NOW)).toEqual([]);
+  });
+
+  test('G26: a play keyword the plan moves off the short description goes to the description', () => {
+    const { listing } = applyAll(G26, detectActions(contextOf(G26, NOW), NOW));
+    const [app] = contextOf(listing, NOW).apps;
+
+    expect(listing.title).toBe(G26.title);
+    expect(app.coverage.filter((row) => row.uncovered)).toEqual([]);
+    expect(allAtOnceHolds(G26, NOW)).toEqual([]);
   });
 
   test('G22: a spaceless word the title holds is not advised again', () => {

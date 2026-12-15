@@ -13,6 +13,7 @@ export interface ActionMarketMetadata {
   coverage: ActionCoverageRow[];
   fields: MetadataFieldAudit[];
   placements: KeywordPlacements;
+  subtitleUnread: boolean;
 }
 
 export interface ActionListings {
@@ -20,6 +21,7 @@ export interface ActionListings {
   coverage: ActionCoverageRow[];
   metadataFields: MetadataFieldAudit[];
   placements: KeywordPlacements;
+  subtitleUnread: boolean;
   marketMetadata: ActionMarketMetadata[];
 }
 
@@ -43,6 +45,7 @@ export function appListings(app: ActionListings): ActionMarketMetadata[] {
       coverage: app.coverage,
       fields: app.metadataFields,
       placements: app.placements,
+      subtitleUnread: app.subtitleUnread,
     },
     ...app.marketMetadata,
   ];
@@ -63,8 +66,9 @@ export async function auditMarkets(
   const markets: ActionMarketMetadata[] = [];
   for (const country of countries) {
     try {
-      const { coverage, fields, placements } = await audit(country);
-      markets.push({ country, coverage, fields, placements });
+      const { coverage, fields, placements, subtitleUnread } =
+        await audit(country);
+      markets.push({ country, coverage, fields, placements, subtitleUnread });
     } catch (error) {
       if (!isUnreadableMarket(error)) throw error;
       onSkip(country, error);

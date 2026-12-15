@@ -1,6 +1,5 @@
 import { RANK_MILESTONE_TIERS } from '@asobeast/shared';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
 
 export interface RetainedPositionFacts {
   bestPosition: number | null;
@@ -24,7 +23,7 @@ const tierBound = Prisma.raw(
 );
 
 export async function retainedPositionFacts(
-  prisma: PrismaService,
+  prisma: Pick<Prisma.TransactionClient, '$queryRaw'>,
   appId: string,
   keywordIds: string[],
 ): Promise<Map<string, RetainedPositionFacts>> {
@@ -32,52 +31,43 @@ export async function retainedPositionFacts(
     return new Map();
   }
   const rows = await prisma.$queryRaw<RetainedPositionRow[]>`
-    WITH ordered AS (
-      SELECT r."keywordId" AS kw, r."date", r."position"
+    WITH latest AS (
+      SELECT r."keywordId" AS kw, r."date", r."position",
+             FIRST_VALUE(r."date") OVER newest AS latest_date,
+             FIRST_VALUE(r."position") OVER newest AS latest_position
       FROM "KeywordRanking" r
       WHERE r."appId" = ${appId}
         AND r."keywordId" IN (${Prisma.join(keywordIds)})
-    ),
-    latest AS (
-      SELECT DISTINCT ON (kw)
-        kw, "date" AS latest_date, "position" AS latest_position
-      FROM ordered
-      ORDER BY kw, "date" DESC
+      WINDOW newest AS (PARTITION BY r."keywordId" ORDER BY r."date" DESC)
     ),
     flagged AS (
-      SELECT o.kw, o."date",
-             COALESCE(o."position" <= ${tierBound}, FALSE) AS in_tier
-      FROM ordered o
-      JOIN latest ON latest.kw = o.kw
-    ),
-    numbered AS (
-      SELECT kw, in_tier, "date",
-             ROW_NUMBER() OVER (
-               PARTITION BY kw, in_tier ORDER BY "date"
-             ) AS rn
-      FROM flagged
+      SELECT kw, "date", "position", latest_date, latest_position,
+             COALESCE("position" <= ${tierBound}, FALSE) AS in_tier
+      FROM latest
     ),
     islands AS (
-      SELECT kw, in_tier, ("date" - rn::int) AS grp,
-             MAX("date") AS last_date, COUNT(*)::int AS days
-      FROM numbered
-      GROUP BY kw, in_tier, ("date" - rn::int)
+      SELECT kw, "date", "position", latest_date, latest_position, in_tier,
+             "date" - (ROW_NUMBER() OVER (
+               PARTITION BY kw, in_tier ORDER BY "date"
+             ))::int AS grp
+      FROM flagged
     ),
-    streak AS (
-      SELECT i.kw, i.days
-      FROM islands i
-      JOIN latest ON latest.kw = i.kw
-      WHERE i.in_tier AND i.last_date = latest.latest_date
+    runs AS (
+      SELECT kw, "position", latest_date, latest_position, in_tier, grp,
+             FIRST_VALUE(grp) OVER (
+               PARTITION BY kw ORDER BY "date" DESC
+             ) AS latest_grp
+      FROM islands
     )
-    SELECT ordered.kw AS "keywordId",
-           MIN(ordered."position") AS "bestPosition",
-           MAX(streak.days) AS "daysInTier",
-           MAX(latest.latest_position) AS "latestPosition",
-           MAX(to_char(latest.latest_date, 'YYYY-MM-DD')) AS "latestDate"
-    FROM ordered
-    JOIN latest ON latest.kw = ordered.kw
-    LEFT JOIN streak ON streak.kw = ordered.kw
-    GROUP BY ordered.kw`;
+    SELECT kw AS "keywordId",
+           MIN("position") AS "bestPosition",
+           NULLIF(COUNT(*) FILTER (
+             WHERE in_tier AND grp = latest_grp
+           ), 0)::int AS "daysInTier",
+           MAX(latest_position) AS "latestPosition",
+           MAX(to_char(latest_date, 'YYYY-MM-DD')) AS "latestDate"
+    FROM runs
+    GROUP BY kw`;
   return new Map(
     rows.map((row) => [
       row.keywordId,

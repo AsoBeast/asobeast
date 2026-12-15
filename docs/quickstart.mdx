@@ -15,11 +15,12 @@ By the end of this page you have AsoBeast running on your own machine, an owner 
 ## Install and start AsoBeast
 
 <Steps>
-  <Step title="Clone the repository">
+  <Step title="Download the Compose file">
     ```bash
-    git clone https://github.com/AsoBeast/asobeast.git
-    cd asobeast
+    curl -fsSLO https://raw.githubusercontent.com/AsoBeast/asobeast/main/docker-compose.pull.yml
     ```
+
+    It runs the images published with the current release, so there is nothing to clone or build, and the copy on your disk stays on that release until you change it. See [Run a published release](/install/published-images) to pick another one, or [Self-host with Docker Compose](/install/docker-compose) to build from source instead.
   </Step>
   <Step title="Generate the two required secrets">
     ```bash
@@ -27,14 +28,14 @@ By the end of this page you have AsoBeast running on your own machine, an owner 
     chmod 600 .env
     ```
 
-    Compose refuses to start when either value is missing or empty.
+    Run it in the folder that holds the Compose file. Compose refuses to start when either value is missing or empty.
   </Step>
   <Step title="Start the stack">
     ```bash
-    docker compose up --build -d --wait
+    docker compose -f docker-compose.pull.yml up -d --wait
     ```
 
-    The first build takes a few minutes. `--wait` returns only after every health check passes.
+    The first start downloads the images. `--wait` returns only after every health check passes.
   </Step>
   <Step title="Open the dashboard">
     Go to `http://localhost:3001`. The dashboard leads with four tiles for visibility, keywords in the top 10, keyword movement and open actions, then lists your apps. See [Read the dashboard](/guides/portfolio#read-the-dashboard). If port 3001 is already taken, add `ASOBEAST_PORT=<free port>` to the root `.env`, run the start command again and open that port.

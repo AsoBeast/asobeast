@@ -15,6 +15,7 @@ import { previewActions, withDraftedMarket } from './action-preview';
 import {
   actionContext,
   contextApp,
+  marketEntry,
   ruleSampleContext,
   trackedKeyword,
 } from './rules/rule-context.fixture';
@@ -80,6 +81,7 @@ const marketOf = (
     coverage: built.coverage,
     fields: built.fields,
     placements: marketPlacements(inputs, built),
+    subtitleUnread: false,
   };
 };
 
@@ -270,6 +272,59 @@ describe('previewActions', () => {
     );
   });
 
+  it('a draft resolves listing advice an unread subtitle holds only once it fills the subtitle', () => {
+    const SAMPLE_DATE = new Date('2026-07-30T03:00:00.000Z');
+    const sample = ruleSampleContext();
+    const baseline: ActionContext = {
+      ...sample,
+      apps: sample.apps.map((entry) => ({
+        ...entry,
+        subtitleUnread: true,
+        metadataFields: [
+          ...entry.metadataFields,
+          {
+            field: 'subtitle',
+            value: 'Track every habit daily, track every habit',
+            chars: 42,
+            limit: 30,
+            indexed: true,
+            issues: [
+              {
+                rule: 'over-limit',
+                severity: 'error',
+                message: 'Exceeds the 30 character limit (42).',
+              },
+            ],
+          },
+        ],
+      })),
+    };
+    const [home] = baseline.apps;
+    const resolvedLint = (subtitleUnread: boolean) =>
+      previewActions(
+        baseline,
+        withDraftedMarket(
+          baseline,
+          home.id,
+          marketEntry('us', {
+            coverage: home.coverage,
+            fields: [],
+            placements: home.placements,
+            subtitleUnread,
+          }),
+        ),
+        SAMPLE_DATE,
+      ).resolves.filter((action) => action.rule === 'metadata.fix_lint');
+
+    const fields = (subtitleUnread: boolean) =>
+      resolvedLint(subtitleUnread)
+        .map((action) => action.discriminator)
+        .sort();
+
+    expect(fields(true)).toEqual(['title']);
+    expect(fields(false)).toEqual(['subtitle', 'title']);
+  });
+
   it('a draft never resolves an action a search change holds', () => {
     const SAMPLE_DATE = new Date('2026-07-30T03:00:00.000Z');
     const withChange = (context: ActionContext): ActionContext => ({
@@ -282,9 +337,6 @@ describe('previewActions', () => {
       ...context,
       apps: context.apps.map((sample) => ({
         ...sample,
-        trackedKeywords: sample.trackedKeywords.filter(
-          (keyword) => keyword.keywordId !== 'kw_push',
-        ),
         rankingDaysByKeyword: new Map(
           [...sample.rankingDaysByKeyword].filter(([id]) => id !== 'kw_push'),
         ),

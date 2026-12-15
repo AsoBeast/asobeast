@@ -54,3 +54,24 @@ export function isFunnelSpikePayload(payload: {
 }): payload is FunnelSpikePayload {
   return FUNNEL_SPIKE_EVENTS.some((event) => event === payload.event);
 }
+
+export type FunnelSpikeHeadline = FunnelSpikeLevel & { country: string | null };
+
+export function spikeHeadline({
+  total,
+  markets,
+}: Pick<FunnelSpikePayload, 'total' | 'markets'>): FunnelSpikeHeadline | null {
+  return total && markets.length !== 1
+    ? { ...total, country: null }
+    : (markets.at(0) ?? null);
+}
+
+export function spikeCountry(
+  payload: Pick<FunnelSpikePayload, 'event' | 'total' | 'markets'>,
+): string | null {
+  if (payload.event !== 'funnel.new_market') {
+    return spikeHeadline(payload)?.country ?? null;
+  }
+  const { markets } = payload;
+  return markets.length === 1 ? markets[0].country : null;
+}

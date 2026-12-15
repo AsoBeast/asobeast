@@ -52,11 +52,6 @@ export interface AuditApp {
 export const REVIEW_WINDOW_DAYS = 90;
 export const VISIBILITY_WINDOW_DAYS = 8;
 export const VISIBILITY_TREND_DAYS = 7;
-export const FEATURING_FRESH_DAYS = 3;
-
-const isFeaturingFresh = (readAt: Date | null): readAt is Date =>
-  readAt !== null &&
-  Date.now() - readAt.getTime() < FEATURING_FRESH_DAYS * DAY_MS;
 
 const iconCompetitors = (
   competitors: { id: string; iconUrl: string | null }[],
@@ -154,7 +149,7 @@ export class AuditContextLoader {
     const row = await this.prisma.featuringSync.findFirst({
       where: { appId: app.id },
     });
-    if (!row || !isFeaturingFresh(row.readAt)) {
+    if (!row?.readAt) {
       return null;
     }
     return {
@@ -168,7 +163,7 @@ export class AuditContextLoader {
       roleRefused: row.roleRefused,
       nominationsError: row.nominationsError,
       promoError: row.promoError,
-      events: isFeaturingFresh(row.eventsReadAt)
+      events: row.eventsReadAt
         ? {
             nextStart: row.eventsNextStart,
             nextEnd: row.eventsNextEnd,
@@ -178,6 +173,8 @@ export class AuditContextLoader {
           }
         : null,
       eventsError: row.eventsError,
+      readAt: row.readAt,
+      eventsReadAt: row.eventsReadAt,
     };
   }
 

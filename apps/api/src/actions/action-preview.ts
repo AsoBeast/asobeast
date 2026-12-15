@@ -79,6 +79,7 @@ function draftedApp(
       coverage: market.coverage,
       metadataFields: market.fields,
       placements: market.placements,
+      subtitleUnread: market.subtitleUnread,
     };
   }
   return {
@@ -106,6 +107,7 @@ export function previewActions(
   baseline: ActionContext,
   drafted: ActionContext,
   now: Date,
+  waiting: readonly PreviewedAction[] = [],
 ): ActionPreview {
   const before = new Map(
     detectActions(baseline, now).map((action) => [action.fingerprint, action]),
@@ -118,11 +120,15 @@ export function previewActions(
   const liveFingerprints = new Set(
     liveBefore.map((action) => action.fingerprint),
   );
+  const heldBefore = waiting.filter(
+    (action) =>
+      !before.has(action.fingerprint) && cannotJudge(baseline, action, now),
+  );
   return {
-    resolves: [...before.values()].filter(
+    resolves: [...before.values(), ...heldBefore].filter(
       (action) =>
         !afterByFingerprint.has(action.fingerprint) &&
-        !cannotJudge(baseline, action, now),
+        !cannotJudge(drafted, action, now),
     ),
     opens: after.filter(
       (action) => !action.withheld && !liveFingerprints.has(action.fingerprint),

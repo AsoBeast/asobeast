@@ -88,10 +88,25 @@ function leadRow(
   return null;
 }
 
-const clipped = (text: string): string =>
-  countChars(text) > LEAD_MAX_CHARS
-    ? `${truncateChars(text, LEAD_MAX_CHARS - 1)}…`
-    : text;
+const MIN_KEPT = LEAD_MAX_CHARS / 2;
+
+function cutAt(head: string, separator: string, minKept: number): string {
+  const at = head.lastIndexOf(separator);
+  return at >= minKept ? head.slice(0, at) : '';
+}
+
+function openQuoteAt(head: string): number {
+  const quotes = head.split('"').length - 1;
+  return quotes % 2 === 1 ? head.lastIndexOf('"') : -1;
+}
+
+function clipped(text: string): string {
+  if (countChars(text) <= LEAD_MAX_CHARS) return text;
+  const head = truncateChars(text, LEAD_MAX_CHARS - 1);
+  const minKept = Math.max(MIN_KEPT, openQuoteAt(head) + 2);
+  const kept = cutAt(head, ', ', minKept) || cutAt(head, ' ', minKept) || head;
+  return `${kept.replace(/[\s,;:]+$/, '')}…`;
+}
 
 export function leadOf(payload: AlertBatchPayload): string | null {
   if (payload.scope !== 'owned_apps') return null;

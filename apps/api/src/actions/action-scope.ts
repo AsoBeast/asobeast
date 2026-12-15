@@ -1,12 +1,18 @@
 import { ActionRule, isActionRule } from '@asobeast/shared';
+import {
+  ANCHOR_MAX_DAYS_BY_RULE,
+  anchorExpired,
+  isAnchoredRule,
+} from './action-anchors';
 import type { ActionContext, ActionContextApp } from './action-context';
 import type { EventFacts } from './action-event-facts';
 import { appListings } from './action-market-metadata';
-import { ListingSubject, listingLost } from './listing-loss';
+import { listingLost } from './listing-loss';
 import { OVERTAKE_WINDOW_DAYS } from './rules/competitor-investigate-overtake';
 import { REGRESSION_WINDOW_DAYS } from './rules/rank-investigate-drop';
 import { windowStart } from './rules/window';
 import { searchChangeInWindow } from './search-change-hold';
+import { ListingReadSubject, unreadListing } from './unread-listing';
 
 export const KEYWORD_RULES: ReadonlySet<ActionRule> = new Set<ActionRule>([
   'keyword.add_uncovered',
@@ -26,8 +32,8 @@ export const MARKET_LISTING_RULES: ReadonlySet<ActionRule> =
     'metadata.fix_lint',
   ]);
 
-export interface ScopedSubject extends ListingSubject {
-  keywordId: string | null;
+export interface ScopedSubject extends ListingReadSubject {
+  fingerprint?: string;
   facts?: EventFacts;
 }
 
@@ -60,6 +66,13 @@ const keywordGone = (app: ActionContextApp, subject: ScopedSubject) =>
     (keyword) => keyword.keywordId === subject.keywordId,
   );
 
+const marketGone = (app: ActionContextApp, subject: ScopedSubject) =>
+  subject.rule === 'metadata.fix_lint' &&
+  subject.country !== app.country &&
+  !app.trackedKeywords.some(
+    (keyword) => keyword.active && keyword.country === subject.country,
+  );
+
 export function cannotJudge(
   context: ActionContext,
   subject: ScopedSubject,
@@ -70,7 +83,10 @@ export function cannotJudge(
     app !== undefined &&
     (listingLost(app, subject.rule, subject.country) ||
       pausedKeyword(app, subject) ||
-      (unauditedMarket(app, subject) && !keywordGone(app, subject)) ||
+      unreadListing(app, subject) ||
+      (unauditedMarket(app, subject) &&
+        !keywordGone(app, subject) &&
+        !marketGone(app, subject)) ||
       (searchChangeInWindow(context, subject, now) &&
         !subjectRemoved(context, subject) &&
         !eventAgedOut(context, subject, now)))
@@ -93,7 +109,9 @@ export function subjectRemoved(
   const app = appOf(context, subject);
   return (
     app !== undefined &&
-    (keywordGone(app, subject) || competitorGone(app, subject))
+    (keywordGone(app, subject) ||
+      competitorGone(app, subject) ||
+      marketGone(app, subject))
   );
 }
 
@@ -136,9 +154,26 @@ export function eventAgedOut(
   );
 }
 
+function anchorRanOut(
+  context: ActionContext,
+  subject: ScopedSubject,
+  now: Date,
+): boolean {
+  const app = appOf(context, subject);
+  if (app === undefined || subject.fingerprint === undefined) return false;
+  if (!isAnchoredRule(subject.rule)) return false;
+  const anchor = app.anchors.get(subject.fingerprint);
+  return (
+    anchor !== undefined &&
+    anchorExpired(anchor, now, ANCHOR_MAX_DAYS_BY_RULE[subject.rule])
+  );
+}
+
 export const cannotConfirm = (
   context: ActionContext,
   subject: ScopedSubject,
   now: Date,
 ): boolean =>
-  subjectRemoved(context, subject) || eventAgedOut(context, subject, now);
+  subjectRemoved(context, subject) ||
+  eventAgedOut(context, subject, now) ||
+  anchorRanOut(context, subject, now);

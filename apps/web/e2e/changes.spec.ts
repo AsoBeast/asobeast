@@ -79,8 +79,9 @@ test("the impact card lists every change newest first above the timeline", async
     "4 changes to your listing in the last 90 days",
   );
   const recent = changeRow(page, RECENT.changedOn);
-  await expect(recent.getByText("Title", { exact: true })).toBeVisible();
-  await expect(recent.getByText("Description", { exact: true })).toBeVisible();
+  await expect(
+    recent.getByText("Title and Description", { exact: true }),
+  ).toBeVisible();
 
   const cardBox = await card.boundingBox();
   const timelineBox = await timeline(page).boundingBox();

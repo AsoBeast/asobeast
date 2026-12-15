@@ -16,7 +16,12 @@ import {
 } from "@/lib/format";
 import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
 import { momentPart, phraseText, type MomentPart } from "@/lib/moment-phrase";
-import { ACTION_RULE_LABEL, percent, searchedDepth } from "./action-copy";
+import {
+  ACTION_RULE_LABEL,
+  percent,
+  reportedSince,
+  searchedDepth,
+} from "./action-copy";
 import { changedFields } from "./action-headline";
 
 export type BriefSegment =
@@ -88,7 +93,10 @@ function fellPart(
 type EvidenceOf<R extends ActionRule> = Extract<ActionEvidence, { rule: R }>;
 
 const BRIEFS: {
-  [R in ActionRule]: (evidence: EvidenceOf<R>) => BriefPart[];
+  [R in ActionRule]: (
+    evidence: EvidenceOf<R>,
+    since: string | null,
+  ) => BriefPart[];
 } = {
   "keyword.add_uncovered": (evidence) =>
     present([
@@ -215,10 +223,14 @@ const BRIEFS: {
       " characters",
     ],
   ],
-  "rank.investigate_unexplained_drop": (evidence) =>
+  "rank.investigate_unexplained_drop": (evidence, since) =>
     present([
       fellPart(evidence.visibilityBefore, evidence.visibilityAfter),
-      [`${evidence.windowDays} days with no change of yours`],
+      [
+        since
+          ? `down since ${formatDay(since)} with no change of yours`
+          : `${evidence.windowDays} days with no change of yours`,
+      ],
       [`${pluralize(evidence.droppedKeywords.length, "keyword")} fell`],
     ]),
   "competitor.investigate_overtake": (evidence) => {
@@ -238,12 +250,13 @@ const BRIEFS: {
       ahead.length === 0 ? null : [`ahead of you on ${formatList(ahead)}`],
     ]);
   },
-  "reviews.investigate_rating_decline": (evidence) =>
+  "reviews.investigate_rating_decline": (evidence, since) =>
     present([
       [
         strong(formatNumber(evidence.recentReviews)),
         ` reviews in ${evidence.recentDays} days`,
       ],
+      since ? [`down since ${formatDay(since)}`] : null,
       evidence.latestVersion === null
         ? null
         : [`latest version ${evidence.latestVersion}`],
@@ -273,7 +286,7 @@ const BRIEFS: {
             `competitors update every ${formatMeasure(evidence.competitorMedianDays)} days (median of ${evidence.competitorsCompared})`,
           ],
     ]),
-  "conversion.investigate_drop": (evidence) => {
+  "conversion.investigate_drop": (evidence, since) => {
     const [getsBefore, getsAfter] = formatMeasurePair(
       evidence.getsBefore,
       evidence.getsAfter,
@@ -294,6 +307,7 @@ const BRIEFS: {
         : [
             `conversion ${percent(evidence.conversionBefore)} to ${percent(evidence.conversionAfter)}`,
           ],
+      since ? [`down since ${formatDay(since)}`] : null,
     ]);
   },
   "listing.cpp_underperforms": (evidence) => [
@@ -305,42 +319,46 @@ const BRIEFS: {
   ],
 };
 
-export function actionBrief(evidence: ActionEvidence): BriefPart[] {
+export function actionBrief(
+  evidence: ActionEvidence,
+  seenAt?: string,
+): BriefPart[] {
+  const since = reportedSince(evidence, seenAt);
   switch (evidence.rule) {
     case "keyword.add_uncovered":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "keyword.defend":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "keyword.prune":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "rank.investigate_drop":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "serp.hold_volatile":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "audit.fix_factor":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "reviews.investigate_theme":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "market.improve_country":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "keyword.push_to_top10":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "metadata.fix_lint":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "rank.investigate_unexplained_drop":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "competitor.investigate_overtake":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "reviews.investigate_rating_decline":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "reviews.reply_negative":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "listing.ship_update":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "conversion.investigate_drop":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     case "listing.cpp_underperforms":
-      return BRIEFS[evidence.rule](evidence);
+      return BRIEFS[evidence.rule](evidence, since);
     default: {
       const never: never = evidence;
       return never;

@@ -413,6 +413,7 @@ describe('Auth (enabled, self-hosted)', () => {
 
     it.each([
       ['UTC', 'UTC'],
+      ['utc', 'UTC'],
       ['Asia/Calcutta', 'Asia/Kolkata'],
     ])('stores %s as %s', async (sent, timeZone) => {
       const cookie = await registerOwner();

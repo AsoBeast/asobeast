@@ -208,7 +208,7 @@ test("prints the name of the top 10 chart the overview shows", async ({
     includeHidden: true,
   });
   const listToggle = page.getByRole("button", {
-    name: /^Show the \d+ peers$/,
+    name: /^Show the \d+ (peers?|apps?)(, \d+ in the peers' line)?$/,
     includeHidden: true,
   });
   await expect(top10Switch).toHaveCount(1);

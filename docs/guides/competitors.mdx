@@ -63,13 +63,13 @@ The competitors tab has six sections: the add form together with the competitors
 
 On the competitors tab of an App Store app, **Pages that recommend your app** says on how many of your competitors' pages the store lists your app in its You Might Also Like list, for example `On 2 of your competitors' pages` with `5 pages read, 2 of them recommend your app. Latest read: Dec 2, 2026.` under it. The pages that list your app come first, each with the place your app holds on it, such as `Place 3 of 10`, and the day the page first showed it. A page whose latest read does not list your app says **Not listed**, and adds `Last seen Dec 1, 2026` when the page showed it before. **Not read on its latest capture** means the page's You Might Also Like list could not be read when that competitor was last captured: the store did not answer the page, the page changed shape, or the competitor has not been captured yet.
 
-The list is on the App Store product page the daily capture of a competitor already reads, so the card costs no extra store request. Only the home storefront page of each App Store competitor you track is read, once a day, so the counts cover the pages you track and never the whole store, and a place is the one the capture saw that day, a guide rather than a ranking. The rows start with the first daily run after an update; nothing is read from the past.
+The list is on the App Store product page the capture of a competitor already reads, so the card costs no extra store request. Adding a competitor captures its page, so its list is read right away, and the daily capture reads it again. Only the home storefront page of each App Store competitor you track is read, once a day, so the counts cover the pages you track and never the whole store, and a place is the one the capture saw that day, a guide rather than a ranking. After an update, a competitor you already tracked is read from the first daily run; nothing is read from the past. A list with an entry the page does not name by its store id is not read, so no place shifts.
 
-The card says **Nothing to read yet** when you track no App Store competitor, and **No page is read on its latest capture** when the latest capture of every page stored no read, for example right after you add one. `GET /apps/{id}/competitors/shelf-presence` answers the same data, and so does the `shelf_presence` MCP tool. The card reads stored data only and makes no store request.
+The card says **Nothing to read yet** when you track no App Store competitor, and **No page is read on its latest capture** when the latest capture of every page stored no read, for example when the store did not answer the page. `GET /apps/{id}/competitors/shelf-presence` answers the same data, and so does the `shelf_presence` MCP tool. The card reads stored data only and makes no store request.
 
 ## See what competitors did since yesterday
 
-The app overview has a **Competitors since yesterday** card under the row of Keyword movers and Do next. It lists one line per move, dated Today or Yesterday, and each line opens the details:
+The app overview has a **Competitors since yesterday** card under the row of Keyword movers and Do next. It lists one line per move, dated Today or Yesterday by the UTC day, and each line opens the details:
 
 - a version a competitor shipped, which opens the competitor's changes;
 - a day it gained far more ratings than usual, which opens its rating chart;
@@ -82,7 +82,7 @@ A rating day counts when the competitor gained at least 20 new ratings, three ti
 
 Under a market, the card keeps versions, rating jumps and delistings, which come from the home listing, and the keyword moves of that market. With every market chosen it lists them all.
 
-Rank alerts compare each check with the one before it, so after a missed daily check an alert can name a move the card leaves out. `GET /apps/{id}/competitors/since-yesterday` answers the same moves, and so does the `competitors_since_yesterday` MCP tool. A move's `kind` may gain values in a later version, so a reader skips a kind it does not know. Both read stored data only and make no store request.
+A keyword move compares each competitor's newest checks of the keyword with the ones before them, so after a missed daily run a move dated today is measured against the last check before the gap, and a top 10 exit reads three checks. Rank alerts compare each check with the one before it and name the earlier day when it is not the day before, so after a missed daily check an alert can name a move the card leaves out. `GET /apps/{id}/competitors/since-yesterday` answers the same moves, and so does the `competitors_since_yesterday` MCP tool. A move's `kind` may gain values in a later version, so a reader skips a kind it does not know. Both read stored data only and make no store request.
 
 ## Read the comparison matrix
 

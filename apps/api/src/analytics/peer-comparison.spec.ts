@@ -288,6 +288,47 @@ describe('comparePeers', () => {
     expect(figures.days).toHaveLength(4);
   });
 
+  it('keeps the line within 0 to 100 when keywords are added before a fall', () => {
+    const keywords = build((keyword, day, list) => {
+      if (keyword > 10) return day >= 6 ? list : null;
+      return keyword <= 5 && day >= 5 ? swap(list, 'own', 'n1') : list;
+    });
+    const figures = comparePeers(input(keywords));
+    expect(figures.days.map(({ own }) => own)).toEqual([
+      100, 100, 75, 75, 75, 75, 75,
+    ]);
+    expect(figures.own).toEqual({ share: 75, change: -25 });
+    expect(figures.days[2]).toMatchObject({ lost: 5, gained: 0 });
+  });
+
+  it('never moves the line for places gained by keywords paused since', () => {
+    const keywords = build((keyword, day, list) => {
+      if (keyword > 3) return list;
+      if (day >= 6) return null;
+      return day < 5 ? swap(list, 'own', 'n1') : list;
+    });
+    const figures = comparePeers(input(keywords));
+    expect(figures.live).toBe(17);
+    expect(figures.days.map(({ own }) => own)).toEqual([
+      100, 100, 100, 100, 100, 100, 100,
+    ]);
+    expect(figures.own).toEqual({ share: 100, change: 0 });
+    expect(figures.days[2]).toMatchObject({ gained: 0, lost: 0 });
+  });
+
+  it('keeps the line within 0 to 100 for a keyword back after a gap', () => {
+    const keywords = build((keyword, day, list) => {
+      if (keyword !== 1) return list;
+      if (day === 4) return swap(list, 'own', 'n1');
+      return day >= 5 && day <= 8 ? null : list;
+    });
+    const figures = comparePeers(input(keywords));
+    expect(figures.days.map(({ own }) => own)).toEqual([
+      100, 100, 100, 100, 100, 100, 100,
+    ]);
+    expect(figures.own).toEqual({ share: 100, change: 0 });
+  });
+
   it('rounds shares to one decimal', () => {
     const keywords = build(
       (keyword, _, list) =>

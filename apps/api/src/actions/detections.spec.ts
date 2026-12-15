@@ -7,6 +7,7 @@ import {
   dedupeByFingerprint,
   runDetectors,
   scoreDetection,
+  wasEvaluated,
 } from './detections';
 import { DEFEND_WINDOW_DAYS } from './rules/keyword-defend';
 import {
@@ -142,5 +143,45 @@ describe('dedupeByFingerprint', () => {
       strong,
       other,
     ]);
+  });
+});
+
+describe('runDetectors per app', () => {
+  const twoApps = () =>
+    actionContext([contextApp({ id: 'a' }), contextApp({ id: 'b' })]);
+
+  it('keeps the other apps of a rule that throws for one', () => {
+    const failure = new Error('bad data');
+    mockDetectors.splice(0, mockDetectors.length, {
+      rule: 'keyword.defend',
+      detect: (context) => {
+        if (context.apps[0].id === 'b') throw failure;
+        return [detectedAction('keyword.defend', { appId: 'a' })];
+      },
+    });
+    const onRuleError = jest.fn();
+
+    const { detections, evaluated } = runDetectors(twoApps(), NOW, onRuleError);
+
+    expect(detections.map((detection) => detection.appId)).toEqual(['a']);
+    expect(wasEvaluated(evaluated, 'keyword.defend', 'a')).toBe(true);
+    expect(wasEvaluated(evaluated, 'keyword.defend', 'b')).toBe(false);
+    expect(onRuleError).toHaveBeenCalledTimes(1);
+    expect(onRuleError).toHaveBeenCalledWith('keyword.defend', failure, 'b');
+  });
+
+  it('hands each detector one app at a time', () => {
+    const seen: string[][] = [];
+    mockDetectors.splice(0, mockDetectors.length, {
+      rule: 'keyword.defend',
+      detect: (context) => {
+        seen.push(context.apps.map((app) => app.id));
+        return [];
+      },
+    });
+
+    runDetectors(twoApps(), NOW, () => undefined);
+
+    expect(seen).toEqual([['a'], ['b']]);
   });
 });

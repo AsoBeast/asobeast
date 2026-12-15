@@ -34,6 +34,7 @@ import { competitorsInTop10 } from './keyword-rivals';
 import { loadTopAppRows, topAppsByKeyword } from './keyword-top-apps';
 import { volatilities } from './keyword-volatility';
 import { retainedPositionFacts } from './keyword-position-facts';
+import { withTrackedRivalNames } from './keyword-class';
 import { toTrackedKeywordItem } from './keywords.mapper';
 import { listingFacts } from './listing-facts';
 import { seedCandidates } from './listing-seed';
@@ -127,24 +128,26 @@ export class KeywordsService {
       : null;
     return sortTracked(
       classifyBuckets(
-        rows.map((row) => ({
-          ...toTrackedKeywordItem(
-            row,
-            facts,
-            volatility.get(row.keywordId) ?? null,
-            hold ? (hold.get(row.keywordId) ?? null) : undefined,
-          ),
-          ...(acquisitions
-            ? {
-                playAcquisitions:
-                  acquisitions.get(normalizeText(row.keyword.text)) ?? null,
-              }
-            : {}),
-          ...(rivals
-            ? { competitorsInTop10: rivals.get(row.keywordId) ?? null }
-            : {}),
-          ...(topApps ? { topApps: topApps.get(row.keywordId) ?? null } : {}),
-        })),
+        withTrackedRivalNames(
+          rows.map((row) => ({
+            ...toTrackedKeywordItem(
+              row,
+              facts,
+              volatility.get(row.keywordId) ?? null,
+              hold ? (hold.get(row.keywordId) ?? null) : undefined,
+            ),
+            ...(acquisitions
+              ? {
+                  playAcquisitions:
+                    acquisitions.get(normalizeText(row.keyword.text)) ?? null,
+                }
+              : {}),
+            ...(rivals
+              ? { competitorsInTop10: rivals.get(row.keywordId) ?? null }
+              : {}),
+            ...(topApps ? { topApps: topApps.get(row.keywordId) ?? null } : {}),
+          })),
+        ),
       ),
       sort,
     );

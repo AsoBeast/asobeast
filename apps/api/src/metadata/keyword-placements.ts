@@ -4,8 +4,8 @@ import {
   contentWordsOf,
   countChars,
   freeChars,
-  isContainedInPresent,
   LintIssue,
+  listedFormOf,
   MetadataField,
   MetadataFieldAudit,
   normalizeText,
@@ -14,7 +14,6 @@ import {
   STORE_FIELD_LIMITS,
   tokenize,
   TrackedKeywordItem,
-  wordsToAdd,
 } from '@asobeast/shared';
 import { STRONG_FIELDS } from './strong-fields';
 import {
@@ -101,25 +100,39 @@ export function placementPurpose(
 const ONLY_FREE_WORDS = 'only-free-words';
 export const KEYWORD_FIELD_UNSAVED = 'keyword-field-unsaved';
 
+interface MissingWords {
+  words: string;
+  forms?: Record<string, string>;
+}
+
 function missingWords(
   { audit, built, keyword, purpose }: PlacementInputs,
   field: MetadataField,
-): string | null {
-  if (audit.app.store === Store.GOOGLE_PLAY) return keyword.text;
+): MissingWords | null {
+  const whole = { words: keyword.text };
+  if (audit.app.store === Store.GOOGLE_PLAY) return whole;
   if (contentWordsOf(keyword.text).length === 0) return null;
-  if (tokenize(keyword.text).length < 2) return keyword.text;
+  if (tokenize(keyword.text).length < 2) return whole;
   const present = new Set(
     WORD_SOURCES[purpose].flatMap((source) =>
       tokenize(fieldValue(built.fields, source)),
     ),
   );
-  const missing =
-    purpose === 'cover'
-      ? wordsToAdd(keyword.text, present)
-      : tokenize(keyword.text).filter(
-          (word) => !present.has(word) && !isContainedInPresent(word, present),
-        );
-  return missing.length === 0 ? keyword.text : missing.join(separatorOf(field));
+  const absent = contentWordsOf(keyword.text).filter(
+    (word) => !present.has(word),
+  );
+  const forms = new Map(
+    absent.flatMap((word) => {
+      const form = listedFormOf(word, present);
+      return form === null ? [] : [[word, form] as const];
+    }),
+  );
+  const missing = absent.filter((word) => !forms.has(word));
+  if (missing.length === 0) return whole;
+  return {
+    words: missing.join(separatorOf(field)),
+    ...(forms.size > 0 ? { forms: Object.fromEntries(forms) } : {}),
+  };
 }
 
 const counts = (issue: LintIssue): boolean =>
@@ -243,7 +256,7 @@ function placementIn(
 ): KeywordPlacement {
   const limit = STORE_FIELD_LIMITS[inputs.audit.app.store][field]!.limit;
   const missing = missingWords(inputs, field);
-  const words = missing ?? inputs.keyword.text;
+  const words = missing?.words ?? inputs.keyword.text;
   const current = fieldValue(inputs.built.fields, field);
   const addition =
     current.length === 0 ? words : `${separatorOf(field)}${words}`;
@@ -268,6 +281,7 @@ function placementIn(
     after: room ? witness : null,
     blockedBy: blocksOf(inputs, field, draft, words),
     ...(removes ? { removes } : {}),
+    ...(missing?.forms ? { forms: missing.forms } : {}),
   };
 }
 

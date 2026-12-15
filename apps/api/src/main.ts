@@ -14,13 +14,9 @@ import { configureSecurityHeaders } from './security-headers';
 import { ADMIN_QUEUES_ROUTE } from './auth/admin-access';
 import type { Env } from './config/env';
 import { applyTrustedProxy } from './config/trusted-proxy';
+import { serializeBigIntAsNumber } from './bigint-json';
 
-type JsonSerializableBigInt = { toJSON: () => number };
-(BigInt.prototype as unknown as JsonSerializableBigInt).toJSON = function (
-  this: bigint,
-) {
-  return Number(this);
-};
+serializeBigIntAsNumber();
 
 const RETIRED_ENV = ['BULL_BOARD_USER', 'BULL_BOARD_PASSWORD'];
 

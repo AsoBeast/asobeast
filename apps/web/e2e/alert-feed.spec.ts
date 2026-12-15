@@ -186,6 +186,15 @@ test.describe("alerts page", () => {
       "href",
       "/apps/app-1/keywords?country=de&q=%22pomodoro%22",
     );
+    await expect(
+      page.getByRole("link", { name: /their usual level in US/ }),
+    ).toHaveAttribute("href", "/apps/app-1?market=us");
+    await expect(
+      page.getByRole("link", { name: /seen in BR for the first time/ }),
+    ).toHaveAttribute("href", "/apps/app-1?market=br");
+    await expect(
+      page.getByRole("link", { name: /Acquisitions of Tomato Clock/ }),
+    ).toHaveAttribute("href", "/apps/app-gp");
     await expect(page.getByRole("link", { name: /"timer" in GB/ })).toHaveCount(
       0,
     );

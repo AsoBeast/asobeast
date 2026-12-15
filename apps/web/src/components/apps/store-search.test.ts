@@ -6,6 +6,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
 import {
+  APP_LINK_MESSAGE,
   classifyInput,
   enterAction,
   isSearchable,
@@ -60,6 +61,18 @@ describe("classifyInput", () => {
       kind: "invalid",
       message: `Unrecognized store URL or id: ${value}`,
     });
+  });
+
+  it.each([
+    "market://details?id=com.duolingo",
+    "itms-apps://apps.apple.com/us/app/duolingo/id570060128",
+    "ITMS://itunes.apple.com/app/id570060128",
+  ])("refuses the app link %s instead of searching it as a name", (value) => {
+    expect(classifyInput(value)).toEqual({
+      kind: "invalid",
+      message: APP_LINK_MESSAGE,
+    });
+    expect(isStoreAddress(value)).toBe(true);
   });
 
   it.each(["focus timer", "Duolingo", "f", "Todoist: To-Do List", "AC/DC Fan"])(

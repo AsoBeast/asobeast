@@ -24,13 +24,22 @@ export type EnterAction =
 const STORE_ADDRESS =
   /^(?:https?:\/\/|(?:apps|itunes)\.apple\.com\/|play\.google\.com\/)/i;
 
+const APP_LINK = /^(?:market|itms(?:-apps)?):\/\//i;
+
+export const APP_LINK_MESSAGE =
+  "This link opens a store app. Paste the listing's web address instead, the one that starts with https.";
+
 export function isStoreAddress(value: string): boolean {
-  return STORE_ADDRESS.test(value.trim());
+  const trimmed = value.trim();
+  return STORE_ADDRESS.test(trimmed) || APP_LINK.test(trimmed);
 }
 
 export function classifyInput(value: string): StoreInput {
   const trimmed = value.trim();
   if (trimmed === "") return { kind: "empty" };
+  if (APP_LINK.test(trimmed)) {
+    return { kind: "invalid", message: APP_LINK_MESSAGE };
+  }
   try {
     return { kind: "url", parsed: parseStoreUrl(trimmed) };
   } catch (error) {

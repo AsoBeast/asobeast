@@ -20,14 +20,19 @@ const AUTH_USER: AuthUser = {
   platformOperator: false,
 };
 
-function firstRender(preferred: TimePreference, cached?: AuthUser): string {
+function firstRender(
+  preferred: TimePreference,
+  cached?: AuthUser,
+  zoneKnown = true,
+): string {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });
   if (cached) client.setQueryData(authMeKey, cached);
   return renderToStaticMarkup(
     <ViewerZoneProvider
-      zone="America/Los_Angeles"
+      zone={zoneKnown ? "America/Los_Angeles" : "UTC"}
+      zoneKnown={zoneKnown}
       clock="12h"
       preferred={preferred}
     >
@@ -49,6 +54,13 @@ describe("TimeCard", () => {
 
     expect(markup).toContain("Automatic (America/Los_Angeles, UTC-");
     expect(markup).not.toContain("Europe/Warsaw");
+  });
+
+  it("names no zone for Automatic before the browser's zone is known", () => {
+    const markup = firstRender(NO_TIME_PREFERENCE, undefined, false);
+
+    expect(markup).toMatch(/>Automatic<\/span>/);
+    expect(markup).not.toContain("Automatic (UTC");
   });
 
   it("names a stored zone the page started with", () => {

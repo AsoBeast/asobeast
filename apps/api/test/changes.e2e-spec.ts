@@ -319,8 +319,8 @@ describe('ChangesController (e2e)', () => {
       await prisma.appSnapshot.createMany({
         data: [
           listing(mine.id, { currency: 'USD' }, 20),
-          listing(mine.id, { currency: 'JPY' }, 1),
-          listing(rival.id, { currency: 'PLN' }, 1),
+          listing(mine.id, { currency: 'JPY' }, 3),
+          listing(rival.id, { currency: 'PLN' }, 2),
         ],
       });
       await prisma.changeEvent.createMany({
@@ -349,6 +349,31 @@ describe('ChangesController (e2e)', () => {
         ]);
         expect(events[2]).not.toHaveProperty('currency');
       }
+    });
+
+    it('keeps an earlier price change in the currency it was captured in', async () => {
+      const { mine } = await createApps();
+      await prisma.appSnapshot.createMany({
+        data: [
+          listing(mine.id, { currency: 'USD' }, 20),
+          listing(mine.id, { currency: 'EUR' }, 5),
+        ],
+      });
+      await prisma.changeEvent.createMany({
+        data: [priceEvent(mine.id, '4.99', 5), priceEvent(mine.id, '3.99', 20)],
+      });
+
+      const response = await api.get(`/apps/${mine.id}/changes`).expect(200);
+
+      expect(
+        (response.body as ChangeTimeline).events.map((event) => [
+          event.after,
+          event.currency,
+        ]),
+      ).toEqual([
+        ['4.99', 'EUR'],
+        ['3.99', 'USD'],
+      ]);
     });
 
     it('answers a null currency for a listing without one and for no listing', async () => {

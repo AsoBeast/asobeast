@@ -14,7 +14,10 @@ export const SPIKE_MIN_GETS = 20;
 export const NEW_MARKET_QUIET_DAYS = 90;
 export const NEW_MARKET_MIN = 20;
 export const SPIKE_QUIET_DAYS = 7;
-export const SPIKE_LOOKBACK_DAYS = SPIKE_BASELINE_DAYS + NEW_MARKET_QUIET_DAYS;
+const SPIKE_HISTORY_DAYS = SPIKE_BASELINE_DAYS - 1 + NEW_MARKET_QUIET_DAYS;
+export const SPIKE_LOOKBACK_DAYS = SPIKE_BASELINE_DAYS + SPIKE_HISTORY_DAYS;
+export const STARTING_SPIKE_LOOKBACK_DAYS =
+  SPIKE_QUIET_DAYS + SPIKE_HISTORY_DAYS;
 
 const DEVIATIONS_PER_MAD = 1.4826;
 
@@ -63,17 +66,21 @@ function jumpOf(
 function isNewMarket(
   { days, firstDate, country }: SpikeSeries,
   date: string,
-  activity: number,
 ): boolean {
   return (
     country !== null &&
-    activity >= NEW_MARKET_MIN &&
+    (days.get(date)?.activity ?? 0) >= NEW_MARKET_MIN &&
     firstDate <= addUtcDays(date, -NEW_MARKET_QUIET_DAYS) &&
     daysBefore(date, NEW_MARKET_QUIET_DAYS).every(
       (earlier) => !days.get(earlier)?.activity,
     )
   );
 }
+
+const openedWithinBaseline = (series: SpikeSeries, date: string): boolean =>
+  daysBefore(addUtcDays(date, 1), SPIKE_BASELINE_DAYS).some((day) =>
+    isNewMarket(series, day),
+  );
 
 export function spikesOn(series: SpikeSeries, date: string): DaySpike[] {
   const day = series.days.get(date);
@@ -82,16 +89,16 @@ export function spikesOn(series: SpikeSeries, date: string): DaySpike[] {
     series.reported.has(earlier),
   );
   if (reported.length < SPIKE_MIN_BASELINE_DAYS) return [];
-  const { browse, gets, activity } = day;
+  if (isNewMarket(series, date)) {
+    return [{ signal: 'newMarket', value: day.activity, usual: 0 }];
+  }
+  if (openedWithinBaseline(series, date)) return [];
   const baseline = reported.map((earlier) => series.days.get(earlier));
   const browsed = baseline.map((earlier) => earlier?.browse ?? 0);
   const installed = baseline.map((earlier) => earlier?.gets ?? 0);
   return [
-    ...jumpOf('browse', browse ?? 0, SPIKE_MIN_BROWSE, browsed),
-    ...jumpOf('install', gets, SPIKE_MIN_GETS, installed),
-    ...(isNewMarket(series, date, activity)
-      ? [{ signal: 'newMarket' as const, value: activity, usual: 0 }]
-      : []),
+    ...jumpOf('browse', day.browse ?? 0, SPIKE_MIN_BROWSE, browsed),
+    ...jumpOf('install', day.gets, SPIKE_MIN_GETS, installed),
   ];
 }
 

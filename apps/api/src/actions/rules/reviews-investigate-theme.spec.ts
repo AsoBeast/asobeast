@@ -14,6 +14,7 @@ import {
   reviewsInvestigateThemeDetector,
 } from './reviews-investigate-theme';
 import { actionFingerprint } from '../action-fingerprint';
+import { NO_TERMS } from '../action-impact';
 import { actionContext, contextApp } from './rule-context.fixture';
 
 const NOW = new Date('2026-07-30T03:00:00.000Z');
@@ -40,6 +41,23 @@ const review = (
 const CURRENT = '4.2.0';
 const PREVIOUS = '4.1.0';
 
+const steadyPrevious = (count = 3): ActionReview[] =>
+  Array.from({ length: count }, () =>
+    review(PREVIOUS, 5, 'nice planner, works well'),
+  );
+
+const versionReviews = (
+  version: string,
+  text: string,
+  mentions: number,
+  total: number,
+): ActionReview[] => [
+  ...Array.from({ length: mentions }, () => review(version, 1, text)),
+  ...Array.from({ length: total - mentions }, () =>
+    review(version, 5, 'nice planner, works well'),
+  ),
+];
+
 const defaultReviews = (): ActionReview[] => [
   review(CURRENT, 1, 'crashes on launch every single time'),
   review(CURRENT, 1, 'it crashes on launch after the update'),
@@ -48,6 +66,7 @@ const defaultReviews = (): ActionReview[] => [
   review(CURRENT, 4, 'good planner overall'),
   review(PREVIOUS, 1, 'too many adverts in the free plan'),
   review(PREVIOUS, 2, 'adverts everywhere now'),
+  ...steadyPrevious(),
 ];
 
 const app = (overrides: Partial<ActionContextApp> = {}): ActionContextApp =>
@@ -122,6 +141,7 @@ describe('reviews.investigate_theme', () => {
             inside,
             review(CURRENT, 5, 'still love this planner'),
             review(PREVIOUS, 1, 'too many adverts in the free plan'),
+            ...steadyPrevious(4),
           ],
         }),
       ]),
@@ -152,6 +172,7 @@ describe('reviews.investigate_theme', () => {
       previousMentions: 0,
       negativeReviews: 3,
       totalReviews: 5,
+      previousTotalReviews: 5,
     });
     expect(evidence.sampleReviewIds.length).toBeLessThanOrEqual(
       REVIEW_THEME_MAX_SAMPLES,
@@ -227,6 +248,7 @@ describe('reviews.investigate_theme', () => {
       review(CURRENT, 4, 'great planner too'),
       review(CURRENT, 4, 'nice planner as well'),
       review(PREVIOUS, 1, 'adverts everywhere'),
+      ...steadyPrevious(4),
     ];
 
     expect(
@@ -235,6 +257,214 @@ describe('reviews.investigate_theme', () => {
       ),
     ).not.toContain('battery drain problem');
     expect(REVIEW_THEME_MIN_MENTIONS).toBe(3);
+  });
+
+  const fourComplaints = (): ActionReview[] => [
+    ...[
+      'crashes on launch',
+      'sync fails',
+      'login broken',
+      'battery drain',
+    ].flatMap((complaint) =>
+      Array.from({ length: 3 }, () => review(CURRENT, 1, complaint)),
+    ),
+    review(CURRENT, 5, 'still love this planner'),
+    review(CURRENT, 4, 'good planner overall'),
+    review(PREVIOUS, 1, 'too many adverts in the free plan'),
+    ...steadyPrevious(4),
+  ];
+
+  it('stays silent when the share fell though the count rose', () => {
+    const reviews = [
+      ...versionReviews(PREVIOUS, 'crashes on launch', 2, 5),
+      ...versionReviews(CURRENT, 'crashes on launch', 5, 40),
+    ];
+
+    expect(
+      detectReviewsInvestigateTheme(context([app({ reviews })]), NOW),
+    ).toEqual([]);
+  });
+
+  it('fires when the share doubled and rose by a tenth', () => {
+    const reviews = [
+      ...versionReviews(PREVIOUS, 'crashes on launch', 1, 20),
+      ...versionReviews(CURRENT, 'crashes on launch', 6, 20),
+    ];
+
+    const [detection] = detectReviewsInvestigateTheme(
+      context([app({ reviews })]),
+      NOW,
+    );
+
+    expect(detection.withheld).toBeUndefined();
+    expect(detection.evidence).toMatchObject({
+      theme: 'crashes on launch',
+      mentions: 6,
+      previousMentions: 1,
+      share: 0.3,
+      previousShare: 0.05,
+    });
+  });
+
+  it('needs the rise to be at least a tenth of the reviews', () => {
+    const reviews = [
+      ...versionReviews(PREVIOUS, 'crashes on launch', 1, 100),
+      ...versionReviews(CURRENT, 'crashes on launch', 3, 100),
+    ];
+
+    expect(
+      detectReviewsInvestigateTheme(context([app({ reviews })]), NOW),
+    ).toEqual([]);
+  });
+
+  it('fires at a rise of exactly a tenth of the reviews', () => {
+    const reviews = [
+      ...versionReviews(PREVIOUS, 'crashes on launch', 1, 20),
+      ...versionReviews(CURRENT, 'crashes on launch', 3, 20),
+    ];
+
+    expect(
+      themes(detectReviewsInvestigateTheme(context([app({ reviews })]), NOW)),
+    ).toEqual(['crashes on launch']);
+  });
+
+  it('reports a large theme though its share is small', () => {
+    const reviews = [
+      ...versionReviews(PREVIOUS, 'crashes on launch', 2, 400),
+      ...versionReviews(CURRENT, 'crashes on launch', 30, 400),
+    ];
+
+    expect(
+      themes(detectReviewsInvestigateTheme(context([app({ reviews })]), NOW)),
+    ).toEqual(['crashes on launch']);
+  });
+
+  it('needs five reviews of the previous version', () => {
+    const reviews = [
+      ...versionReviews(PREVIOUS, 'too many adverts', 1, 4),
+      ...versionReviews(CURRENT, 'crashes on launch', 6, 20),
+    ];
+
+    expect(
+      detectReviewsInvestigateTheme(context([app({ reviews })]), NOW),
+    ).toEqual([]);
+  });
+
+  const oneComplaint = (): ActionReview[] => [
+    ...versionReviews(PREVIOUS, 'too many adverts', 1, 6),
+    ...versionReviews(CURRENT, 'it crashes on launch sadly', 5, 10),
+  ];
+
+  it('reports one theme for one complaint', () => {
+    expect(
+      themes(
+        detectReviewsInvestigateTheme(
+          context([app({ reviews: oneComplaint() })]),
+          NOW,
+        ),
+      ),
+    ).toEqual(['crashes on launch']);
+  });
+
+  it('keeps the theme its open action names', () => {
+    const reviews = oneComplaint();
+    const [detection] = detectReviewsInvestigateTheme(
+      context([app({ reviews })]),
+      NOW,
+    );
+    const crashes = { ...detection, discriminator: `crashes~${CURRENT}` };
+
+    expect(
+      themes(
+        detectReviewsInvestigateTheme(
+          context([
+            app({
+              reviews,
+              heldCappedFingerprints: new Set([actionFingerprint(crashes)]),
+              storedThemes: new Set([`crashes~${CURRENT}`]),
+            }),
+          ]),
+          NOW,
+        ),
+      ),
+    ).toEqual(['crashes']);
+  });
+
+  it('keeps the theme a done action names once its slot is free', () => {
+    expect(
+      themes(
+        detectReviewsInvestigateTheme(
+          context([
+            app({
+              reviews: oneComplaint(),
+              storedThemes: new Set([`crashes~${CURRENT}`]),
+            }),
+          ]),
+          NOW,
+        ),
+      ),
+    ).toEqual(['crashes']);
+  });
+
+  it('holds the stored themes of the version while a sample is short', () => {
+    const shortSamples: Array<[ActionReview[], [number, number]]> = [
+      [
+        [
+          ...versionReviews(PREVIOUS, 'too many adverts', 1, 4),
+          ...versionReviews(CURRENT, 'crashes on launch', 6, 20),
+        ],
+        [20, 4],
+      ],
+      [
+        [
+          ...versionReviews(PREVIOUS, 'too many adverts', 1, 6),
+          ...versionReviews(CURRENT, 'crashes on launch', 4, 4),
+        ],
+        [4, 6],
+      ],
+    ];
+
+    for (const [reviews, samples] of shortSamples) {
+      const detections = detectReviewsInvestigateTheme(
+        context([
+          app({
+            reviews,
+            storedThemes: new Set([
+              `crashes on launch~${CURRENT}`,
+              `too many adverts~${PREVIOUS}`,
+            ]),
+          }),
+        ]),
+        NOW,
+      );
+
+      expect(
+        detections.map((detection) => [
+          detection.discriminator,
+          detection.withheld,
+          detection.terms,
+        ]),
+      ).toEqual([[`crashes on launch~${CURRENT}`, true, NO_TERMS]]);
+      const evidence = detections[0]
+        .evidence as ReviewsInvestigateThemeEvidence;
+      expect([evidence.totalReviews, evidence.previousTotalReviews]).toEqual(
+        samples,
+      );
+    }
+  });
+
+  it('still reports two complaints in different reviews', () => {
+    const reviews = [
+      ...versionReviews(PREVIOUS, 'too many adverts', 1, 6),
+      ...versionReviews(CURRENT, 'crashes on launch', 5, 15),
+      ...versionReviews(CURRENT, 'login broken', 5, 5),
+    ];
+
+    expect(
+      themes(
+        detectReviewsInvestigateTheme(context([app({ reviews })]), NOW),
+      ).sort(),
+    ).toEqual(['crashes on launch', 'login broken']);
   });
 
   it('emits at most three themes per app per run', () => {
@@ -246,16 +476,7 @@ describe('reviews.investigate_theme', () => {
   });
 
   it('withholds the themes past the per-app cap instead of dropping them', () => {
-    const complaint =
-      'crashes on launch, sync fails, login broken, battery drain';
-    const reviews = [
-      review(CURRENT, 1, complaint),
-      review(CURRENT, 1, complaint),
-      review(CURRENT, 1, complaint),
-      review(CURRENT, 5, 'still love this planner'),
-      review(CURRENT, 4, 'good planner overall'),
-      review(PREVIOUS, 1, 'too many adverts in the free plan'),
-    ];
+    const reviews = fourComplaints();
 
     const detections = detectReviewsInvestigateTheme(
       context([app({ reviews })]),
@@ -274,16 +495,7 @@ describe('reviews.investigate_theme', () => {
   });
 
   it('keeps an open theme in its slot when a stronger one appears', () => {
-    const complaint =
-      'crashes on launch, sync fails, login broken, battery drain';
-    const reviews = [
-      review(CURRENT, 1, complaint),
-      review(CURRENT, 1, complaint),
-      review(CURRENT, 1, complaint),
-      review(CURRENT, 5, 'still love this planner'),
-      review(CURRENT, 4, 'good planner overall'),
-      review(PREVIOUS, 1, 'too many adverts in the free plan'),
-    ];
+    const reviews = fourComplaints();
     const open = detectReviewsInvestigateTheme(
       context([app({ reviews })]),
       NOW,

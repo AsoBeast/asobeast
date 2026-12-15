@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import type { Request, RequestHandler, Response } from 'express';
-import type { ApiTokenScope } from '@asobeast/shared';
+import { LOCALE_HEADER, type ApiTokenScope } from '@asobeast/shared';
 import { DEFAULT_WORKSPACE_ID } from '../common/tenancy/default-workspace';
 import {
   ADMIN_AREA_SURFACE,
@@ -20,6 +20,7 @@ function fakeResponse() {
     setHeader: jest.fn(),
     status: jest.fn(),
     json: jest.fn(),
+    vary: jest.fn(),
   };
   res.status.mockReturnValue(res);
   return res;
@@ -203,6 +204,50 @@ describe('admin surface rejected credentials', () => {
 
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(404);
+  });
+});
+
+describe('admin surface locale', () => {
+  const member = {
+    role: 'member',
+    workspaceId: DEFAULT_WORKSPACE_ID,
+    workspace: { suspendedAt: null },
+  } as unknown as AccountUser;
+
+  it('varies the not found answer to a session by its locale', async () => {
+    const res = fakeResponse();
+
+    gateFor(ADMIN_AREA_SURFACE, () =>
+      Promise.resolve({ user: member, credential: 'session' }),
+    )(
+      requestAt('/admin/capacity', 'GET'),
+      res as unknown as Response,
+      jest.fn(),
+    );
+    await settle();
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.vary).toHaveBeenCalledWith(LOCALE_HEADER);
+  });
+
+  it('leaves the not found answer to a token unvaried', async () => {
+    const res = fakeResponse();
+
+    gateFor(ADMIN_AREA_SURFACE, () =>
+      Promise.resolve({
+        user: member,
+        credential: 'token',
+        tokenScope: 'read',
+      }),
+    )(
+      requestAt('/admin/capacity', 'GET'),
+      res as unknown as Response,
+      jest.fn(),
+    );
+    await settle();
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.vary).not.toHaveBeenCalled();
   });
 });
 

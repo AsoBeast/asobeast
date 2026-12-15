@@ -14,8 +14,8 @@ import { PRODUCT_NAME } from "@/lib/brand";
 import { MAIN_CONTENT_ID } from "@/lib/main-content";
 import { StoredTimeProvider, ViewerZoneProvider } from "@/lib/use-viewer-zone";
 import {
+  cookieZone,
   trustedClock,
-  trustedZone,
   VIEWER_CLOCK_COOKIE,
   VIEWER_ZONE_COOKIE,
 } from "@/lib/viewer-zone";
@@ -52,7 +52,7 @@ export default async function RootLayout({
   const locale = await getLocale();
   const { common } = await getMessages();
   const cookieStore = await cookies();
-  const zone = trustedZone(cookieStore.get(VIEWER_ZONE_COOKIE)?.value);
+  const zone = cookieZone(cookieStore.get(VIEWER_ZONE_COOKIE)?.value);
   const clock = trustedClock(cookieStore.get(VIEWER_CLOCK_COOKIE)?.value);
 
   return (
@@ -69,7 +69,11 @@ export default async function RootLayout({
         </a>
         <NextIntlClientProvider messages={{ common }}>
           <MessageErrorReporter>
-            <ViewerZoneProvider zone={zone} clock={clock}>
+            <ViewerZoneProvider
+              zone={zone ?? "UTC"}
+              zoneKnown={zone !== null}
+              clock={clock}
+            >
               <Providers>
                 <StoredTimeProvider>
                   <CheckoutReturn />

@@ -1,11 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsISO8601, IsOptional } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional } from 'class-validator';
 import {
   ACTION_DISMISS_REASONS,
   ACTION_UPDATE_STATUSES,
   ActionDismissReason,
   ActionUpdateStatus,
 } from '@asobeast/shared';
+import { IsIsoDate } from '../../common/validation/iso-date.decorator';
 
 export class ActionTransitionDto {
   @ApiProperty({ enum: ACTION_UPDATE_STATUSES })
@@ -14,7 +15,7 @@ export class ActionTransitionDto {
 
   @ApiPropertyOptional({ example: '2026-08-15T00:00:00.000Z' })
   @IsOptional()
-  @IsISO8601({ strict: true })
+  @IsIsoDate()
   snoozedUntil?: string;
 
   @ApiPropertyOptional({ enum: ACTION_DISMISS_REASONS })

@@ -117,6 +117,17 @@ const notMeasuredWith = (
   link: null,
 });
 
+export const FEATURING_FRESH_DAYS = 3;
+
+export const STALE_CONSOLE_READ = `The last read from App Store Connect is more than ${FEATURING_FRESH_DAYS} days old. The row answers again after the next sync.`;
+
+const readTooOld = (readAt: Date | null, now: Date): boolean =>
+  readAt !== null &&
+  now.getTime() - readAt.getTime() >= FEATURING_FRESH_DAYS * DAY_MS;
+
+const staleRead = (id: ReadinessItem['id'], label: string): ReadinessItem =>
+  notMeasuredWith(id, label, STALE_CONSOLE_READ);
+
 const listedEvents = (extract: AuditExtract, now: Date): PageAppEvent[] =>
   extract.facts.appEvents.filter(
     (event) =>
@@ -238,12 +249,18 @@ const eventFreshnessRow = (
   if (reads === null) {
     return unmeasurable('event-freshness', EVENT_FRESHNESS_LABEL);
   }
+  if (readTooOld(reads.readAt, now)) {
+    return staleRead('event-freshness', EVENT_FRESHNESS_LABEL);
+  }
   if (reads.eventsError !== null) {
     return notMeasuredWith(
       'event-freshness',
       EVENT_FRESHNESS_LABEL,
       reads.eventsError,
     );
+  }
+  if (readTooOld(reads.eventsReadAt, now)) {
+    return staleRead('event-freshness', EVENT_FRESHNESS_LABEL);
   }
   if (reads.events === null) {
     return unmeasurable('event-freshness', EVENT_FRESHNESS_LABEL);
@@ -282,6 +299,9 @@ const nominationsRow = (
 ): ReadinessItem => {
   if (reads === null) {
     return unmeasurable('nominations', NOMINATIONS_LABEL);
+  }
+  if (readTooOld(reads.readAt, now)) {
+    return staleRead('nominations', NOMINATIONS_LABEL);
   }
   if (reads.nominationsError !== null) {
     return notMeasuredWith(
@@ -329,9 +349,15 @@ const nominationsRow = (
   };
 };
 
-const promotionalTextRow = (reads: FeaturingReads | null): ReadinessItem => {
+const promotionalTextRow = (
+  reads: FeaturingReads | null,
+  now: Date,
+): ReadinessItem => {
   if (reads === null) {
     return unmeasurable('promotional-text', PROMO_TEXT_LABEL);
+  }
+  if (readTooOld(reads.readAt, now)) {
+    return staleRead('promotional-text', PROMO_TEXT_LABEL);
   }
   if (reads.promoError !== null || reads.promoTotal === 0) {
     return notMeasuredWith(
@@ -388,7 +414,7 @@ export const buildReadiness = ({
       eventsRow(extract, now),
       eventFreshnessRow(featuring, now),
       nominationsRow(featuring, factors, now),
-      promotionalTextRow(featuring),
+      promotionalTextRow(featuring, now),
       ...REUSED_ROWS.map((row) => reusedRow(row, factors)),
     ],
     editorial: editorialOf(extract),

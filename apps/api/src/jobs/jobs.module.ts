@@ -54,11 +54,13 @@ import { FLOW_PRODUCERS, QUEUES } from './jobs.types';
 import { PipelineService } from './pipeline.service';
 import { DailyRunLedger } from './daily-run-ledger';
 import { DailyRunner } from './daily-runner';
+import { PreLedgerRun } from './pre-ledger-run';
 import { PipelineSchedules } from './pipeline-schedules';
 import { PipelineWorker } from './pipeline.worker';
 import { QueueErrorReporter } from './queue-error-reporter';
 import { RetentionService } from './retention.service';
 import { RunStatusService } from './run-status.service';
+import { RunTrigger } from './run-trigger';
 import { QueueShutdown } from './queue-shutdown';
 import { HttpDrain } from './http-drain';
 import { ScoringController } from './scoring.controller';
@@ -158,12 +160,14 @@ const bullBoardModules: DynamicModule[] =
     PipelineSchedules,
     DailyRunLedger,
     DailyRunner,
+    PreLedgerRun,
     PipelineService,
     QueueErrorReporter,
     QueueShutdown,
     HttpDrain,
     RetentionService,
     RunStatusService,
+    RunTrigger,
     StoreHealthService,
     DigestDispatcher,
   ],

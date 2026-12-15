@@ -496,12 +496,42 @@ describe('lintKeywordField', () => {
     expect(rules(lintKeywordField('gym,habit'))).not.toContain('short-keyword');
   });
 
+  it('leaves a two character word of a spaceless script alone', () => {
+    expect(rules(lintKeywordField('写真,カメラ'))).not.toContain(
+      'short-keyword',
+    );
+    expect(rules(lintKeywordField('게임,사진'))).not.toContain('short-keyword');
+  });
+
+  it('leaves a short keyword with a digit alone', () => {
+    expect(rules(lintKeywordField('3d,scanner'))).not.toContain(
+      'short-keyword',
+    );
+    expect(rules(lintKeywordField('5g'))).not.toContain('short-keyword');
+  });
+
+  it('still flags a short latin word', () => {
+    expect(
+      lintKeywordField('tv,gym').filter(
+        (issue) => issue.rule === 'short-keyword',
+      ),
+    ).toEqual([
+      {
+        rule: 'short-keyword',
+        severity: 'warn',
+        message:
+          '"tv" is shorter than 3 characters; App Store Connect may ignore it.',
+        offendingText: 'tv',
+      },
+    ]);
+  });
+
   it('counts a character outside the bmp once against the limit and the minimum', () => {
     expect(rules(lintKeywordField('𠮷'.repeat(100)))).not.toContain(
       'over-limit',
     );
     expect(rules(lintKeywordField('𠮷'.repeat(101)))).toContain('over-limit');
-    expect(rules(lintKeywordField('𠮷野'))).toContain('short-keyword');
+    expect(rules(lintKeywordField('a𐐷'))).toContain('short-keyword');
   });
 });
 

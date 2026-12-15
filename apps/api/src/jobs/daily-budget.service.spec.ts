@@ -54,6 +54,7 @@ describe('DailyBudgetService', () => {
   const build = (
     quota: Partial<QuotaService> = { enforced: false },
     discoveryCron = '30 7 * * 1',
+    dailyCron = '0 3 * * *',
   ) =>
     new DailyBudgetService(
       { collect, shipped, discoveryApps } as unknown as DailyTargetsCollector,
@@ -68,7 +69,7 @@ describe('DailyBudgetService', () => {
       } as unknown as OverLimitRegistry,
       {
         get: (key: string) =>
-          key === 'CRON_DISCOVERY' ? discoveryCron : '0 3 * * *',
+          key === 'CRON_DISCOVERY' ? discoveryCron : dailyCron,
       } as unknown as ConfigService<Env, true>,
     );
 
@@ -302,6 +303,16 @@ describe('DailyBudgetService', () => {
     expect(budget.completion.startsAt).toBe('2026-07-28T03:00:00.000Z');
     expect(budget.completion.hours).toBe(0.03);
     expect(budget.completion.completesAt).toBe('2026-07-28T03:01:48.000Z');
+  });
+
+  it('projects completion from the next weekday a weekday schedule runs', async () => {
+    const budget = await build(
+      { enforced: false },
+      '30 7 * * 1',
+      '0 9 * * 1-5',
+    ).estimate();
+
+    expect(budget.completion.startsAt).toBe('2026-07-28T09:00:00.000Z');
   });
 
   it('projects completion from the store that finishes last', async () => {

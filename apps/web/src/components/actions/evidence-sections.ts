@@ -39,6 +39,7 @@ import {
   ACTION_RULE_LABEL,
   percent,
   searchedDepth,
+  reportedSince,
   summarizeEvidence,
 } from "./action-copy";
 import { CHANGE_FIELD_WORD } from "./action-headline";
@@ -47,6 +48,7 @@ export interface EvidenceFact {
   label: string;
   value: string | MomentPart;
   grade?: { metric: GradeMetric; value: number };
+  utcDay?: true;
 }
 
 export interface EvidenceListItem {
@@ -64,6 +66,7 @@ export interface EvidenceSections {
   facts: EvidenceFact[];
   lists: EvidenceList[];
   summary: string;
+  utcDays: boolean;
 }
 
 const optional = (value: number | null): string =>
@@ -88,6 +91,12 @@ const graded = (
 const fact = (label: string, value: string | MomentPart): EvidenceFact => ({
   label,
   value,
+});
+
+const dayFact = (label: string, value: string): EvidenceFact => ({
+  label,
+  value,
+  utcDay: true,
 });
 
 const optionalDays = (value: number | null): string =>
@@ -208,7 +217,7 @@ function pruneSections(evidence: KeywordPruneEvidence): Sections {
 function dropSections(evidence: RankInvestigateDropEvidence): Sections {
   return {
     facts: [
-      fact("Changed on", formatDay(evidence.changedAt)),
+      dayFact("Changed on", formatDay(evidence.changedAt)),
       fact("Visibility before", optionalFixed(evidence.visibilityBefore)),
       fact("Visibility after", optionalFixed(evidence.visibilityAfter)),
       fact("Visibility delta", optionalFixed(evidence.visibilityDelta)),
@@ -241,10 +250,9 @@ function unexplainedSections(
       fact("Visibility delta", formatMeasureFixed(evidence.visibilityDelta)),
       fact("Tracked keywords", formatNumber(evidence.trackedKeywords)),
       fact("Mean volatility", optional(evidence.meanVolatility)),
-      fact(
-        "Your last change",
-        evidence.lastOwnChangeAt ? formatDay(evidence.lastOwnChangeAt) : "—",
-      ),
+      evidence.lastOwnChangeAt
+        ? dayFact("Your last change", formatDay(evidence.lastOwnChangeAt))
+        : fact("Your last change", "—"),
     ],
     lists: [
       {
@@ -261,7 +269,7 @@ function overtakeSections(
   return {
     facts: [
       fact("Competitor", evidence.competitorName ?? "—"),
-      fact("Changed on", formatDay(evidence.changedAt)),
+      dayFact("Changed on", formatDay(evidence.changedAt)),
       fact("New title", evidence.newTitle ?? "—"),
       fact("New subtitle", evidence.newSubtitle ?? "—"),
       fact("Keywords passed", formatNumber(evidence.keywords.length)),
@@ -315,7 +323,7 @@ function auditSections(evidence: AuditFixFactorEvidence): Sections {
         "Rubric covered",
         `${evidence.coveredWeight} of ${evidence.totalWeight}`,
       ),
-      fact("Audit date", formatDay(evidence.auditDate)),
+      dayFact("Audit date", formatDay(evidence.auditDate)),
     ],
     lists: [
       {
@@ -352,7 +360,10 @@ function releaseFacts(
 ): EvidenceFact[] {
   if (!release) return [];
   return [
-    fact("Release", `${release.version} on ${formatDay(release.releasedOn)}`),
+    dayFact(
+      "Release",
+      `${release.version} on ${formatDay(release.releasedOn)}`,
+    ),
     ...(release.lowShare === null
       ? []
       : [
@@ -444,6 +455,7 @@ function staleSections(evidence: ListingShipUpdateEvidence): Sections {
 
 function conversionSections(
   evidence: ConversionInvestigateDropEvidence,
+  since: string | null,
 ): Sections {
   return {
     facts: [
@@ -465,9 +477,11 @@ function conversionSections(
       ),
       fact(
         "Compared",
-        `last ${evidence.windowDays} days against the ${evidence.baselineDays} before`,
+        since
+          ? `last ${evidence.windowDays} days against the recorded ${evidence.baselineDays} day baseline`
+          : `last ${evidence.windowDays} days against the ${evidence.baselineDays} before`,
       ),
-      fact("Complete through", formatDay(evidence.completeThrough)),
+      dayFact("Complete through", formatDay(evidence.completeThrough)),
     ],
     lists: [],
   };
@@ -566,7 +580,7 @@ function lintSections(evidence: MetadataFixLintEvidence): Sections {
   };
 }
 
-function sections(evidence: ActionEvidence): Sections {
+function sections(evidence: ActionEvidence, since: string | null): Sections {
   switch (evidence.rule) {
     case "keyword.add_uncovered":
       return uncoveredSections(evidence);
@@ -597,7 +611,7 @@ function sections(evidence: ActionEvidence): Sections {
     case "listing.ship_update":
       return staleSections(evidence);
     case "conversion.investigate_drop":
-      return conversionSections(evidence);
+      return conversionSections(evidence, since);
     case "listing.cpp_underperforms":
       return productPageSections(evidence);
     case "metadata.fix_lint":
@@ -609,11 +623,19 @@ function sections(evidence: ActionEvidence): Sections {
   }
 }
 
-export function evidenceSections(evidence: ActionEvidence): EvidenceSections {
-  const { facts, lists } = sections(evidence);
+export function evidenceSections(
+  evidence: ActionEvidence,
+  seenAt?: string,
+): EvidenceSections {
+  const since = reportedSince(evidence, seenAt);
+  const { facts, lists } = sections(evidence, since);
+  const shown = since
+    ? [...facts, dayFact("Reported since", formatDay(since))]
+    : facts;
   return {
-    facts,
+    facts: shown,
     lists: lists.filter((list) => list.items.length > 0),
-    summary: summarizeEvidence(evidence),
+    summary: summarizeEvidence(evidence, seenAt),
+    utcDays: shown.some((shownFact) => shownFact.utcDay === true),
   };
 }

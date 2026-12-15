@@ -1,4 +1,5 @@
 import type { ChangeImpactMovement } from "@asobeast/shared";
+import { formatList } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const SEGMENTS: ReadonlyArray<{
@@ -32,9 +33,9 @@ export function ImpactMovementBar({
   return (
     <span
       role="img"
-      aria-label={shown
-        .map(({ id, word }) => `${movement[id]} ${word}`)
-        .join(", ")}
+      aria-label={formatList(
+        shown.map(({ id, word }) => `${movement[id]} ${word}`),
+      )}
       className="flex h-1.5 w-full max-w-48 gap-0.5"
     >
       {shown.map(({ id, bar }) => (

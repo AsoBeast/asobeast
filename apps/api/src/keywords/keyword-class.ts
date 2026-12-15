@@ -1,4 +1,10 @@
-import { KeywordClass, SerpFlag } from '@asobeast/shared';
+import {
+  KeywordClass,
+  KeywordClassSource,
+  SerpFlag,
+  searchKey,
+  tokenize,
+} from '@asobeast/shared';
 import { SerpLeader } from '../scoring/score-signals';
 import {
   BrandName,
@@ -9,7 +15,12 @@ import {
   holdsJoined,
   wordMatches,
 } from './brand-words';
-import { isOwnLeader, namedByLeaders, OwnIdentity } from './leader-brands';
+import {
+  namedByLeaders,
+  namedByOneDeveloper,
+  namedByOwnLeaders,
+} from './leader-brands';
+import { isOwnLeader, OwnIdentity } from './leader-words';
 
 export const GENERIC_SERP_RELEVANCE = 0.5;
 export const CATEGORY_NAME_COMPETITORS = 2;
@@ -97,17 +108,61 @@ export function classifyKeyword(
   profile: BrandProfile,
 ): KeywordClass {
   const words = contentWords(keyword.text);
-  if (overruledBySerp(keyword)) return 'generic';
   const holds = (name: BrandName) => containsName(words, name);
+  const leaders = keyword.leaders ?? [];
+  if (overruledBySerp(keyword)) {
+    const sharedName =
+      profile.own.some(holds) || profile.categories.some(holds);
+    return !sharedName && namedByOneDeveloper(words, leaders, profile.identity)
+      ? 'competitorBrand'
+      : 'generic';
+  }
   if (profile.own.some(holds)) return 'ownBrand';
   if (profile.competitors.some(holds)) return 'competitorBrand';
   if (profile.categories.some(holds)) return 'generic';
-  if (namedByLeaders(words, keyword.leaders ?? [], profile.identity)) {
+  if (namedByLeaders(words, leaders, profile.identity)) {
     return 'competitorBrand';
   }
+  if (namedByOwnLeaders(words, leaders, profile.identity)) return 'ownBrand';
   if (!keyword.flags.includes('brand')) return 'generic';
-  const [first] = keyword.leaders ?? [];
+  const [first] = leaders;
   return first && isOwnLeader(first, profile.identity)
     ? 'ownBrand'
     : 'competitorBrand';
+}
+
+const searchWords = (text: string): string[] => tokenize(text).map(searchKey);
+
+export interface ClassedKeyword {
+  text: string;
+  country: string;
+  keywordClass?: KeywordClass;
+  keywordClassSource?: KeywordClassSource;
+}
+
+const namesRival = (keyword: ClassedKeyword): boolean =>
+  keyword.keywordClass === 'competitorBrand' &&
+  (keyword.keywordClassSource === 'owner' ||
+    contentWords(keyword.text).length > 0);
+
+export function withTrackedRivalNames<T extends ClassedKeyword>(
+  keywords: readonly T[],
+): T[] {
+  const rivalNames = keywords
+    .filter(namesRival)
+    .map(({ country, text }) => ({ country, name: searchWords(text) }))
+    .filter(({ name }) => name.length > 0);
+  const holdsRivalName = ({ country, text }: T): boolean => {
+    const words = searchWords(text);
+    return rivalNames.some(
+      (rival) => rival.country === country && containsName(words, rival.name),
+    );
+  };
+  return keywords.map((keyword) =>
+    keyword.keywordClassSource === 'detected' &&
+    keyword.keywordClass === 'generic' &&
+    holdsRivalName(keyword)
+      ? { ...keyword, keywordClass: 'competitorBrand' }
+      : keyword,
+  );
 }

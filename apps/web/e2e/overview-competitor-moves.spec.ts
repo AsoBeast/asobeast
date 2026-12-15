@@ -36,8 +36,10 @@ test("lists what competitors did since yesterday", async ({ page }) => {
   await expect(rows(page).nth(1)).toContainText("Today");
   await expect(movesCard(page)).toContainText("6 moves");
   await expect(movesCard(page)).toContainText(
-    "From yesterday's and today's daily checks",
+    "Keyword moves compare each check with the ones before it",
   );
+  await expect(movesCard(page)).not.toContainText("yesterday's and today's");
+  await expect(movesCard(page)).toContainText("Days in UTC");
   await expect(
     row(page, "shipped version").getByText("Release:", { exact: true }),
   ).toBeAttached();

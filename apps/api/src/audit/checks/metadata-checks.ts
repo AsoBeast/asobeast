@@ -94,7 +94,7 @@ const KEYWORD_FIELD_FIXES: Readonly<Record<string, string>> = Object.freeze({
     'Words like \u201capp\u201d and \u201cfree\u201d waste characters.',
   'contains-own-brand': 'Your app and company name are already searchable.',
   'contains-competitor-brand': "Other apps' names are not allowed.",
-  'short-keyword': 'Apple ignores keywords of two characters or fewer.',
+  'short-keyword': 'Apple may ignore keywords of two characters or fewer.',
   'space-after-comma':
     'Spaces after commas spend characters Apple does not index.',
 });

@@ -5,6 +5,7 @@ import {
 import { shiftDate } from '../../store-connect/store-funnel';
 import type { ActionContext, ActionContextApp } from '../action-context';
 import type { ActionFunnelDay } from '../action-funnel';
+import { ANCHOR_MAX_DAYS, anchorOf, utcDayOf } from '../action-anchors';
 import { clampUnit, NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 
@@ -42,10 +43,13 @@ const relativeChange = (after: number, before: number): number =>
 
 const SPAN = CONVERSION_WINDOW_DAYS + CONVERSION_BASELINE_DAYS;
 
-function calendarDays(app: ActionContextApp): ActionFunnelDay[] | null {
+function calendarDays(
+  app: ActionContextApp,
+  span: number,
+): ActionFunnelDay[] | null {
   const byDate = new Map(app.funnel.days.map((day) => [day.date, day]));
   const days: ActionFunnelDay[] = [];
-  for (let back = SPAN - 1; back >= 0; back -= 1) {
+  for (let back = span - 1; back >= 0; back -= 1) {
     const day = byDate.get(shiftDate(app.funnel.completeThrough, -back));
     if (!day) return null;
     days.push(day);
@@ -53,93 +57,182 @@ function calendarDays(app: ActionContextApp): ActionFunnelDay[] | null {
   return days;
 }
 
-interface Measured {
-  baseline: Period;
-  recent: Period;
-  evidence: ConversionInvestigateDropEvidence;
+interface Side {
+  pageViews: number;
+  gets: number;
+  conversion: number | null;
+  totals: { pageViews: number; gets: number };
 }
 
-function measure(app: ActionContextApp, days: ActionFunnelDay[]): Measured {
-  const baseline = periodOf(days.slice(0, CONVERSION_BASELINE_DAYS));
-  const recent = periodOf(days.slice(CONVERSION_BASELINE_DAYS));
+const sideFrom = (
+  totals: Side['totals'],
+  days: number,
+  conversion: number | null,
+): Side => ({
+  pageViews: totals.pageViews / days,
+  gets: totals.gets / days,
+  conversion,
+  totals,
+});
+
+const sideOf = (period: Period, days: number): Side =>
+  sideFrom(
+    period,
+    days,
+    funnelConversion(period.gets, period.uniqueImpressions),
+  );
+
+const pageViewConversion = (side: Side): number | null =>
+  funnelConversion(side.gets, side.pageViews);
+
+function evidenceOf(
+  app: ActionContextApp,
+  before: Side,
+  after: Side,
+): ConversionInvestigateDropEvidence {
   return {
-    baseline,
-    recent,
-    evidence: {
-      rule: 'conversion.investigate_drop',
-      country: app.country,
-      windowDays: CONVERSION_WINDOW_DAYS,
-      baselineDays: CONVERSION_BASELINE_DAYS,
-      completeThrough: app.funnel.completeThrough,
-      pageViewsBefore: round1(baseline.pageViews / CONVERSION_BASELINE_DAYS),
-      pageViewsAfter: round1(recent.pageViews / CONVERSION_WINDOW_DAYS),
-      getsBefore: round1(baseline.gets / CONVERSION_BASELINE_DAYS),
-      getsAfter: round1(recent.gets / CONVERSION_WINDOW_DAYS),
-      conversionBefore: funnelConversion(
-        baseline.gets,
-        baseline.uniqueImpressions,
-      ),
-      conversionAfter: funnelConversion(recent.gets, recent.uniqueImpressions),
-    },
+    rule: 'conversion.investigate_drop',
+    country: app.country,
+    windowDays: CONVERSION_WINDOW_DAYS,
+    baselineDays: CONVERSION_BASELINE_DAYS,
+    completeThrough: app.funnel.completeThrough,
+    pageViewsBefore: round1(before.pageViews),
+    pageViewsAfter: round1(after.pageViews),
+    getsBefore: round1(before.gets),
+    getsAfter: round1(after.gets),
+    conversionBefore: before.conversion,
+    conversionAfter: after.conversion,
+    pageViewConversionBefore: pageViewConversion(before),
+    pageViewConversionAfter: pageViewConversion(after),
+    baselinePageViews: before.totals.pageViews,
+    baselineGets: before.totals.gets,
   };
 }
+
+type Judgement = DetectedAction['terms'] | 'hold' | null;
+
+function judge(before: Side, after: Side): Judgement {
+  const traffic = relativeChange(after.pageViews, before.pageViews);
+  if (traffic < -CONVERSION_PAGE_VIEW_TOLERANCE) {
+    return 'hold';
+  }
+  const rateBefore = before.gets / before.pageViews;
+  const rateAfter = after.gets / after.pageViews;
+  const drop = round(1 - rateAfter / rateBefore);
+  const lost = round(
+    after.pageViews * CONVERSION_WINDOW_DAYS * (rateBefore - rateAfter),
+  );
+  if (drop < CONVERSION_MIN_DROP || lost < CONVERSION_MIN_GETS) return null;
+  if (traffic > CONVERSION_PAGE_VIEW_TOLERANCE && after.gets >= before.gets) {
+    return null;
+  }
+  return {
+    reach: clampUnit(drop),
+    severity: clampUnit(drop / CONVERSION_SEVERE_DROP),
+    confidence: clampUnit(
+      (before.gets * CONVERSION_WINDOW_DAYS) / CONVERSION_CONFIDENCE_GETS,
+    ),
+  };
+}
+
+const subjectOf = (app: ActionContextApp) => ({
+  rule: 'conversion.investigate_drop' as const,
+  appId: app.id,
+  store: app.store,
+  country: app.country,
+  keywordId: null,
+  discriminator: null,
+});
 
 function detection(
   app: ActionContextApp,
   evidence: ConversionInvestigateDropEvidence,
-  terms: DetectedAction['terms'],
-  withheld: boolean,
+  judgement: Exclude<Judgement, null>,
+  since: string,
 ): DetectedAction {
-  return {
-    rule: 'conversion.investigate_drop',
-    appId: app.id,
-    store: app.store,
-    country: app.country,
-    keywordId: null,
-    discriminator: null,
-    terms,
-    evidence,
-    ...(withheld ? { withheld: true as const } : {}),
-  };
+  return judgement === 'hold'
+    ? { ...subjectOf(app), terms: NO_TERMS, evidence, withheld: true }
+    : { ...subjectOf(app), terms: judgement, evidence: { ...evidence, since } };
 }
 
-function detectForApp(app: ActionContextApp): DetectedAction | null {
-  const days = app.funnel.reporting ? calendarDays(app) : null;
-  const { baseline, recent, evidence } = measure(app, days ?? []);
-  const hold = () => detection(app, evidence, NO_TERMS, true);
-  if (!days || baseline.pageViews === 0 || baseline.gets === 0) return hold();
-  const pageViewsBefore = baseline.pageViews / CONVERSION_BASELINE_DAYS;
-  const pageViewsAfter = recent.pageViews / CONVERSION_WINDOW_DAYS;
-  const getsBefore = baseline.gets / CONVERSION_BASELINE_DAYS;
-  const getsAfter = recent.gets / CONVERSION_WINDOW_DAYS;
-  if (
-    Math.abs(relativeChange(pageViewsAfter, pageViewsBefore)) >
-    CONVERSION_PAGE_VIEW_TOLERANCE
-  ) {
-    return hold();
+const positive = (value: unknown): value is number =>
+  typeof value === 'number' && value > 0;
+
+function storedSide(evidence: unknown): Side | null {
+  if (typeof evidence !== 'object' || evidence === null) return null;
+  const {
+    pageViewsBefore,
+    getsBefore,
+    conversionBefore,
+    baselinePageViews,
+    baselineGets,
+  } = evidence as Record<string, unknown>;
+  const conversion =
+    typeof conversionBefore === 'number' ? conversionBefore : null;
+  if (positive(baselinePageViews) && positive(baselineGets)) {
+    return sideFrom(
+      { pageViews: baselinePageViews, gets: baselineGets },
+      CONVERSION_BASELINE_DAYS,
+      conversion,
+    );
   }
-  const drop = -relativeChange(getsAfter, getsBefore);
-  const lost = (getsBefore - getsAfter) * CONVERSION_WINDOW_DAYS;
-  if (drop < CONVERSION_MIN_DROP || lost < CONVERSION_MIN_GETS) return null;
-  return detection(
-    app,
-    evidence,
+  if (!positive(pageViewsBefore) || !positive(getsBefore)) return null;
+  return sideFrom(
     {
-      reach: clampUnit(drop),
-      severity: clampUnit(drop / CONVERSION_SEVERE_DROP),
-      confidence: clampUnit(
-        (getsBefore * CONVERSION_WINDOW_DAYS) / CONVERSION_CONFIDENCE_GETS,
-      ),
+      pageViews: pageViewsBefore * CONVERSION_BASELINE_DAYS,
+      gets: getsBefore * CONVERSION_BASELINE_DAYS,
     },
-    false,
+    CONVERSION_BASELINE_DAYS,
+    conversion,
   );
+}
+
+function anchoredJudgement(
+  app: ActionContextApp,
+  now: Date,
+): DetectedAction | null | undefined {
+  if (!app.funnel.reporting) return undefined;
+  const anchor = anchorOf(app, subjectOf(app), now, ANCHOR_MAX_DAYS);
+  const before = anchor === null ? null : storedSide(anchor.evidence);
+  const days = calendarDays(app, CONVERSION_WINDOW_DAYS);
+  if (anchor === null || before === null || days === null) return undefined;
+  const after = sideOf(periodOf(days), CONVERSION_WINDOW_DAYS);
+  const judgement = judge(before, after);
+  return judgement === null
+    ? null
+    : detection(app, evidenceOf(app, before, after), judgement, anchor.since);
+}
+
+function slidingJudgement(
+  app: ActionContextApp,
+  now: Date,
+): DetectedAction | null {
+  const days = app.funnel.reporting ? calendarDays(app, SPAN) : null;
+  const baseline = periodOf(days?.slice(0, CONVERSION_BASELINE_DAYS) ?? []);
+  const recent = periodOf(days?.slice(CONVERSION_BASELINE_DAYS) ?? []);
+  const before = sideOf(baseline, CONVERSION_BASELINE_DAYS);
+  const after = sideOf(recent, CONVERSION_WINDOW_DAYS);
+  const evidence = evidenceOf(app, before, after);
+  const judgement =
+    !days || baseline.pageViews === 0 || baseline.gets === 0
+      ? 'hold'
+      : judge(before, after);
+  return judgement === null
+    ? null
+    : detection(app, evidence, judgement, utcDayOf(now));
+}
+
+function detectForApp(app: ActionContextApp, now: Date) {
+  const anchored = anchoredJudgement(app, now);
+  return anchored === undefined ? slidingJudgement(app, now) : anchored;
 }
 
 export function detectConversionInvestigateDrop(
   context: ActionContext,
+  now: Date,
 ): DetectedAction[] {
   return context.apps
-    .map(detectForApp)
+    .map((app) => detectForApp(app, now))
     .filter((detection): detection is DetectedAction => detection !== null);
 }
 

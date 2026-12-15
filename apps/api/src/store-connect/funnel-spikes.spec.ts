@@ -174,6 +174,39 @@ describe('spikesOn', () => {
         [],
       );
     });
+
+    it('counts its first day as new, never as a jump from none', () => {
+      expect(
+        spikesOn(
+          series({
+            ...brazil,
+            days: { [DAY]: { browse: 50, gets: 20, activity: 50 } },
+          }),
+          DAY,
+        ),
+      ).toEqual([{ signal: 'newMarket', value: 50, usual: 0 }]);
+    });
+
+    it('waits for 28 days after its first day before judging a jump', () => {
+      const openedFor = (days: number, jumpOn: number) =>
+        series({
+          ...brazil,
+          days: Object.fromEntries(
+            Array.from({ length: days + 1 }, (_, ahead) => [
+              after(ahead),
+              ahead === jumpOn
+                ? { browse: 600, activity: 600 }
+                : { browse: 50, activity: 50 },
+            ]),
+          ),
+        });
+
+      expect(spikesOn(openedFor(1, 1), after(1))).toEqual([]);
+      expect(spikesOn(openedFor(27, 27), after(27))).toEqual([]);
+      expect(spikesOn(openedFor(28, 28), after(28))).toEqual([
+        { signal: 'browse', value: 600, usual: 50 },
+      ]);
+    });
   });
 });
 
@@ -246,6 +279,32 @@ describe('spikeRuns', () => {
     expect(runs({ [after(5)]: { browse: 900 } }, DAY, after(4))).toEqual([]);
   });
 
+  it('shows a new country as one new market run', () => {
+    const opened = { browse: 50, gets: 20, activity: 50 };
+
+    expect(
+      spikeRuns(
+        series({
+          country: 'br',
+          firstDate: before(90),
+          days: Object.fromEntries(
+            Array.from({ length: 21 }, (_, ahead) => [after(ahead), opened]),
+          ),
+        }),
+        DAY,
+        after(20),
+      ),
+    ).toEqual([
+      {
+        signal: 'newMarket',
+        from: DAY,
+        to: DAY,
+        peak: { date: DAY, value: 50 },
+        usual: 0,
+      },
+    ]);
+  });
+
   it('answers each signal on its own, newest first', () => {
     expect(
       runs({ [DAY]: { browse: 900 }, [after(3)]: { gets: 90 } }).map(
@@ -307,6 +366,46 @@ describe('startingSpikes', () => {
         after(3),
       ),
     ).toEqual([['install', null]]);
+  });
+
+  it('lets a new country leave a home market spike two days later alone', () => {
+    const steady = (counts: Counts, jump: Counts = counts) =>
+      Object.fromEntries(
+        Array.from({ length: 21 }, (_, ahead) => [
+          after(ahead),
+          ahead === 2 ? jump : counts,
+        ]),
+      );
+    const usual = () => ({ browse: 60, gets: 40, activity: 60 });
+    const scopes = [
+      series({
+        usual,
+        days: steady(
+          { browse: 110, gets: 60, activity: 110 },
+          { browse: 450, gets: 60, activity: 450 },
+        ),
+      }),
+      series({
+        country: 'us',
+        usual,
+        days: steady(
+          { browse: 60, gets: 40, activity: 60 },
+          { browse: 400, gets: 40, activity: 400 },
+        ),
+      }),
+      series({
+        country: 'br',
+        firstDate: before(90),
+        days: steady({ browse: 50, gets: 20, activity: 50 }),
+      }),
+    ];
+
+    expect(startsOn(scopes, DAY)).toEqual([['newMarket', 'br']]);
+    expect(startsOn(scopes, after(1))).toEqual([]);
+    expect(startsOn(scopes, after(2))).toEqual([
+      ['browse', null],
+      ['browse', 'us'],
+    ]);
   });
 
   it('answers new countries on consecutive days', () => {

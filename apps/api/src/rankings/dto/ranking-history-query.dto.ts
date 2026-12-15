@@ -1,22 +1,17 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { COUNTRY_PATTERN } from '@asobeast/shared';
-import {
-  IsBoolean,
-  IsISO8601,
-  IsOptional,
-  IsString,
-  Matches,
-} from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Matches } from 'class-validator';
 import { BooleanQuery } from '../../common/validation/boolean-query.decorator';
 import { NotBefore } from '../../common/validation/not-before.decorator';
+import { IsIsoDate } from '../../common/validation/iso-date.decorator';
 
 export class RankingHistoryQueryDto {
   @IsOptional()
-  @IsISO8601({ strict: true })
+  @IsIsoDate()
   from?: string;
 
   @IsOptional()
-  @IsISO8601({ strict: true })
+  @IsIsoDate()
   @NotBefore('from')
   to?: string;
 

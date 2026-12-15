@@ -6,6 +6,7 @@ import { DailyRunner } from './daily-runner';
 import { JOB_OPTIONS } from './job-options';
 import { JOBS } from './jobs.types';
 import { PipelineService } from './pipeline.service';
+import { PreLedgerRun } from './pre-ledger-run';
 
 interface StoredJob {
   name: string;
@@ -26,6 +27,7 @@ describe('DailyRunner', () => {
       markFannedOut: jest.fn().mockResolvedValue(undefined),
       markCompleted: jest.fn().mockResolvedValue(undefined),
     };
+    const preLedgerRun = { ranOn: jest.fn().mockResolvedValue(false) };
     const pipeline = {
       scheduleDaily: jest.fn().mockResolvedValue({ summary, failure: null }),
     };
@@ -54,9 +56,10 @@ describe('DailyRunner', () => {
       config as unknown as ConfigService<Env, true>,
       ledger as unknown as DailyRunLedger,
       pipeline as unknown as PipelineService,
+      preLedgerRun as unknown as PreLedgerRun,
       queue as unknown as Queue,
     );
-    return { runner, ledger, pipeline, queue, stored };
+    return { runner, ledger, pipeline, queue, stored, config, preLedgerRun };
   };
 
   it('does nothing before the day reached its slot', async () => {
@@ -169,6 +172,39 @@ describe('DailyRunner', () => {
         expect.objectContaining({ timestamp: 1765083600000 }),
       );
       expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('adopts a run an earlier version left only in the rankings', async () => {
+      const { runner, ledger, queue, preLedgerRun } = build();
+      const slot = new Date('2026-12-07T03:00:00.000Z');
+      preLedgerRun.ranOn.mockResolvedValue(true);
+
+      await expect(runner.catchUp(due)).resolves.toBe(false);
+      expect(preLedgerRun.ranOn).toHaveBeenCalledWith('2026-12-07', slot);
+      expect(ledger.adopt).toHaveBeenCalledWith('2026-12-07', {
+        timestamp: slot.getTime(),
+      });
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('judges the rankings from the first slot of a day with several', async () => {
+      const { runner, config, preLedgerRun } = build();
+      config.get.mockReturnValue('0 3,15 * * *');
+
+      await runner.catchUp(new Date('2026-12-07T16:00:00.000Z'));
+
+      expect(preLedgerRun.ranOn).toHaveBeenCalledWith(
+        '2026-12-07',
+        new Date('2026-12-07T03:00:00.000Z'),
+      );
+    });
+
+    it('adopts nothing without a run of an earlier version', async () => {
+      const { runner, ledger, queue } = build();
+
+      await expect(runner.catchUp(due)).resolves.toBe(true);
+      expect(ledger.adopt).not.toHaveBeenCalled();
+      expect(queue.add).toHaveBeenCalledTimes(1);
     });
 
     it('goes on to the ledger when the earlier run is already recorded', async () => {

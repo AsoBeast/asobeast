@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
@@ -11,7 +11,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "bench:web": "playwright test -c playwright.bench.config.ts"
   },
   "dependencies": {
     "@asobeast/shared": "workspace:*",

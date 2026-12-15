@@ -3,7 +3,7 @@ import type { Release } from "./release-notes";
 export const LATER_RELEASES: readonly Release[] = [
   {
     version: "2.2.0",
-    date: "2026-12-02",
+    date: "2026-12-12",
     title: "Tell me why",
     summary: "Subtext points at what moved your numbers.",
     changes: [
@@ -146,6 +146,31 @@ export const LATER_RELEASES: readonly Release[] = [
         kind: "fixed",
         title: "A sturdier Action Center run",
         text: "Each app is now saved on its own, so one app that cannot be saved no longer holds back the others, and the alert for a new action goes out before the run records its time, so a failure there cannot swallow it. Actions about listing text wait while the store no longer lists the app, as the other actions already did, and actions that compare rankings between days wait while the store changes how it searches, instead of reading that shift as your doing. An explanation is dropped when its action starts or stops waiting, and text written by other developers can no longer steer it.",
+      },
+      {
+        kind: "fixed",
+        title: "Listing advice that fits when markets share a listing",
+        text: "When several App Store markets read the same listing, the Action Center now plans their keyword advice together, so two actions no longer ask for the same free characters. On Google Play it offers the long description when the short one is already spoken for.",
+      },
+      {
+        kind: "fixed",
+        title: "Actions close only when they should",
+        text: "An action no longer resolves on a single check after it was paused, snoozed or reopened, and an action about a market you stopped tracking now clears on its own instead of staying open.",
+      },
+      {
+        kind: "fixed",
+        title: "Fewer competitor names in listing advice",
+        text: "The Action Center recognizes more competitor brands on its own, such as a publisher that fills the top of a search or a brand typed in another alphabet, and no longer advises adding them to your listing. Spellings of one keyword that differ only by accents are judged together.",
+      },
+      {
+        kind: "fixed",
+        title: "Drops that last stay on your list",
+        text: "A rank, conversion or rating drop that does not recover now stays in the Action Center for up to four weeks for rankings and six for conversion and ratings, instead of resolving after about two weeks. A drop is blamed on a change of yours only when it began right after that change.",
+      },
+      {
+        kind: "fixed",
+        title: "Review and conversion actions you can trust on thin data",
+        text: "Actions about ratings, review themes, custom product pages and conversion now wait when there is too little data to judge, report one complaint once, and compare like with like.",
       },
       {
         kind: "improved",

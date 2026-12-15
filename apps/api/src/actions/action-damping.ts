@@ -10,11 +10,20 @@ export type DampedRow = ExistingAction & {
   missedSince: Date | null;
 };
 
+export const DAMPING_MIN_GAP_HOURS = 12;
+
+const HOUR_MS = 3_600_000;
+
+const apartEnough = (earlier: Date, now: Date): boolean =>
+  now.getTime() - earlier.getTime() >= DAMPING_MIN_GAP_HOURS * HOUR_MS;
+
 export const missedOnEarlierDay = (
   row: Pick<DampedRow, 'missedSince'>,
   now: Date,
 ): boolean =>
-  row.missedSince !== null && utcDayOf(now) > utcDayOf(row.missedSince);
+  row.missedSince !== null &&
+  utcDayOf(now) > utcDayOf(row.missedSince) &&
+  apartEnough(row.missedSince, now);
 
 export function isReturning(row: DampedRow): boolean {
   return (
