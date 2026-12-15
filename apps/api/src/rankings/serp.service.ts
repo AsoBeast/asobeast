@@ -63,6 +63,15 @@ interface SerpEntrant {
   title: string;
 }
 
+const newestEntrants = (entrants: readonly SerpEntrant[]): SerpEntrant[] =>
+  [...entrants]
+    .sort((a, b) =>
+      a.date === b.date
+        ? a.position - b.position
+        : b.date.localeCompare(a.date),
+    )
+    .slice(0, MOVERS_LIMIT);
+
 @Injectable()
 export class SerpService {
   constructor(
@@ -235,9 +244,8 @@ export class SerpService {
       return { windowDays: query.days, items: [] };
     }
 
-    const movers = await this.entrantsInWindow(
-      [...textByKeyword.keys()],
-      query.days,
+    const movers = newestEntrants(
+      await this.entrantsInWindow([...textByKeyword.keys()], query.days),
     );
 
     const byStoreAppId = await appsByStoreAppId(
@@ -247,26 +255,19 @@ export class SerpService {
       movers.map((mover) => mover.storeAppId),
     );
 
-    const items = movers
-      .map((mover) => {
-        const known = byStoreAppId.get(mover.storeAppId);
-        return {
-          date: mover.date,
-          keywordId: mover.keywordId,
-          text: textByKeyword.get(mover.keywordId) ?? '',
-          position: mover.position,
-          storeAppId: mover.storeAppId,
-          title: mover.title,
-          appId: known?.id ?? null,
-          isCompetitor: known?.isCompetitor ?? false,
-        };
-      })
-      .sort((a, b) =>
-        a.date === b.date
-          ? a.position - b.position
-          : b.date.localeCompare(a.date),
-      )
-      .slice(0, MOVERS_LIMIT);
+    const items = movers.map((mover) => {
+      const known = byStoreAppId.get(mover.storeAppId);
+      return {
+        date: mover.date,
+        keywordId: mover.keywordId,
+        text: textByKeyword.get(mover.keywordId) ?? '',
+        position: mover.position,
+        storeAppId: mover.storeAppId,
+        title: mover.title,
+        appId: known?.id ?? null,
+        isCompetitor: known?.isCompetitor ?? false,
+      };
+    });
 
     return { windowDays: query.days, items };
   }
