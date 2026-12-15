@@ -200,8 +200,7 @@ describe('Search result retention (e2e)', () => {
     'keeps exactly the rows inside the windows with $windows',
     async ({ days, deepDays, kept }) => {
       await seedDays(2, [0, 2, 3, 5, 6, 400]);
-      const expired =
-        days + deepDays > 0 ? await expiredRows(days, deepDays) : 0;
+      const expired = await expiredRows(days, deepDays);
 
       await expect(pruneWindows(days, deepDays, 30)).resolves.toBe(expired);
 

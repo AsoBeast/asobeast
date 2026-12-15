@@ -38,8 +38,11 @@ export async function pruneSerpEntries(
   limit?: number,
 ): Promise<number> {
   const until = latest(cutoff, deepCutoff);
-  const oldest = until && (await oldestStoredDay(db));
-  if (!until || !oldest) {
+  if (!until) {
+    return 0;
+  }
+  const oldest = await oldestStoredDay(db);
+  if (!oldest) {
     return 0;
   }
   let deleted = 0;
