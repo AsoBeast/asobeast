@@ -6,8 +6,9 @@ import { CollectionEligibility } from '../auth/collection-eligibility.service';
 import { CategoryRanksService } from '../category-ranks/category-ranks.service';
 import { rankedChartKey } from '../category-ranks/ranked-charts';
 import { PrismaService } from '../prisma/prisma.service';
+import { utcDay } from '../rankings/rankings.support';
 import { appRunStages, type StageCount } from './app-run-stages';
-import { captureWindowStart } from './capture-window';
+import { captureDayFloor, captureWindowStart } from './capture-window';
 import { appFamilyMarketListings } from './daily-targets.service';
 import { utcDateKey } from './jobs.types';
 import { runStateOf } from './run-state';
@@ -25,7 +26,7 @@ interface FamilyMember {
 
 interface RunApp extends FamilyMember {
   competitors: FamilyMember[];
-  tracked: { keyword: { country: string } }[];
+  tracked: { keywordId: string; keyword: { country: string } }[];
 }
 
 interface CaptureRow {
@@ -72,7 +73,7 @@ export class AppRunStatusService {
         },
         tracked: {
           where: { active: true },
-          select: { keyword: { select: { country: true } } },
+          select: { keywordId: true, keyword: { select: { country: true } } },
         },
       },
     });
@@ -142,9 +143,9 @@ export class AppRunStatusService {
       SELECT COUNT(DISTINCT r."keywordId")::int AS captured,
              MAX(r."createdAt") AS "lastCaptureAt"
       FROM "KeywordRanking" r
-      JOIN "TrackedKeyword" t
-        ON t."keywordId" = r."keywordId" AND t."appId" = r."appId"
-      WHERE t."appId" = ${app.id} AND t."active" = true
+      WHERE r."appId" = ${app.id}
+        AND r."keywordId" = ANY(${app.tracked.map(({ keywordId }) => keywordId)}::text[])
+        AND r."date" >= ${captureDayFloor(since)}::date
         AND r."createdAt" >= ${since}
     `;
     return {
@@ -159,7 +160,11 @@ export class AppRunStatusService {
       (await this.categoryRanks.rankedCharts(appId)).map(rankedChartKey),
     );
     const rows = await this.prisma.categoryRank.findMany({
-      where: { appId, createdAt: { gte: since } },
+      where: {
+        appId,
+        date: { gte: utcDay(captureDayFloor(since)) },
+        createdAt: { gte: since },
+      },
       select: { collection: true, genre: true },
       distinct: ['collection', 'genre'],
     });
