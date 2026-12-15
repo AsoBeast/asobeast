@@ -214,15 +214,15 @@ jobs:
           set -euo pipefail
           owner="${GH_REPO%/*}"
           name="${GH_REPO#*/}"
-          query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){author{login} labels(first:50){nodes{name}} closingIssuesReferences(first:100){nodes{repository{nameWithOwner} assignees(first:10){nodes{login}}}}}}}'
+          query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){defaultBranchRef{name} pullRequest(number:$n){baseRefName author{login} labels(first:50){nodes{name}} closingIssuesReferences(first:100){nodes{repository{nameWithOwner} assignees(first:10){nodes{login}}}}}}}'
           prs=$(gh api -X GET --paginate "repos/$GH_REPO/issues" -f state=open -f labels="$COMMUNITY_LABEL" -f per_page=100 --jq '.[] | select(.pull_request) | .number')
           for pr in $prs; do
-            details=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$pr" --jq '.data.repository.pullRequest')
+            details=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$pr" --jq '.data.repository | .pullRequest + {defaultBranch: .defaultBranchRef.name}')
             verdict=$(jq -r --arg repo "$GH_REPO" --arg flag "$FLAG_LABEL" --arg exempt "$EXEMPT_LABEL" '
               (.author.login // "") as $author
               | ([.labels.nodes[].name] | index($flag) != null or index($exempt) != null) as $settled
               | ([.closingIssuesReferences.nodes[] | select(.repository.nameWithOwner == $repo and ([.assignees.nodes[].login] | index($author)))] | length > 0) as $covered
-              | if $settled or $covered then "keep" else "flag" end
+              | if .baseRefName != .defaultBranch or $settled or $covered then "keep" else "flag" end
             ' <<<"$details")
             if [ "$verdict" = "flag" ]; then
               gh api "repos/$GH_REPO/issues/$pr/labels" -f "labels[]=$FLAG_LABEL" >/dev/null
