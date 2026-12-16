@@ -453,6 +453,19 @@ describe('lintKeywordField', () => {
     ]);
   });
 
+  it('never flags a competitor title that tells no name apart from its description', () => {
+    expect(
+      competitorBrands('loop,ring,timer', {
+        competitorNames: ['Loop Ring Timer'],
+      }),
+    ).toEqual([]);
+    expect(
+      competitorBrands('loop,ring,timer', {
+        competitorNames: ['Loop Ring: Timer'],
+      }),
+    ).toEqual(['loop', 'ring']);
+  });
+
   it('never flags a name that shares a word with another competitor title', () => {
     const context: LintContext = {
       competitorNames: ['Photo Collage: Grid Maker', 'Pic Collage - Layouts'],
