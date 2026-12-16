@@ -14,20 +14,27 @@ interface IdentifiedApp {
   storeAppId: string;
 }
 
-export const storeOwnNames = (
+const companyWordsOf = (developer: string | null): string[] =>
+  tokenize(joinInitialisms(developer ?? '')).filter(
+    (word) => !LEGAL_FORMS.has(word),
+  );
+
+export function storeOwnNames(
   store: Store,
   developer: string | null,
   storeAppId: string,
-): string[] =>
-  store === Store.GOOGLE_PLAY ? ownNamesOf(developer, storeAppId) : [];
+): string[] {
+  if (store !== Store.GOOGLE_PLAY) return [];
+  const names = ownNamesOf(developer, storeAppId);
+  const company = companyWordsOf(developer).join(' ');
+  return company.length > 0 ? [...names, company] : names;
+}
 
 export function provenNameOf(
   developer: string | null,
   packageId: string | null,
 ): string | null {
-  const company = tokenize(joinInitialisms(developer ?? ''))
-    .filter((word) => !LEGAL_FORMS.has(word))
-    .join('');
+  const company = companyWordsOf(developer).join('');
   const product = tokenize(packageId?.split('.').at(-1) ?? '').join('');
   return company.length > 0 && company === product ? company : null;
 }

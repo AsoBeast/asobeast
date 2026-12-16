@@ -1,6 +1,12 @@
 import { Store } from '@prisma/client';
+import { lintTitle } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
-import { loadOwnNames, loadProvenName, provenNameOf } from './own-names';
+import {
+  loadOwnNames,
+  loadProvenName,
+  provenNameOf,
+  storeOwnNames,
+} from './own-names';
 
 const prismaWith = (snapshot: { raw: unknown } | null) => {
   const findFirst = jest.fn().mockResolvedValue(snapshot);
@@ -16,6 +22,25 @@ const PLAY_APP = {
   storeAppId: 'com.dts.freefireth',
 };
 
+describe('storeOwnNames', () => {
+  const severityOf = (title: string, developer: string) =>
+    lintTitle(title, 30, 'GOOGLE_PLAY', {
+      ownNames: storeOwnNames(Store.GOOGLE_PLAY, developer, 'com.bb.app'),
+    }).find((issue) => issue.rule === 'policy-term')?.severity;
+
+  it.each([
+    ['Best Buy Shop', 'Best Buy Co., Inc', 'warn'],
+    ['Best Buy Shop', 'Best Buy S.p.A.', 'warn'],
+    ['Best Buy Shop', 'Best Buy', 'warn'],
+    ['Best Buy Shop', 'Best Buyers Inc', 'error'],
+    ['Best App Notes', 'Best Apps Studio', 'error'],
+    ['Best Shop', 'Best Inc', 'error'],
+    ['Best Shop', 'Inc', 'error'],
+  ])('reads "%s" by "%s" as %s', (title, developer, severity) => {
+    expect(severityOf(title, developer)).toBe(severity);
+  });
+});
+
 describe('loadOwnNames', () => {
   it('reads the developer of the newest home listing and the package', async () => {
     const { prisma, findFirst } = prismaWith({ raw: { developer: 'Garena' } });
@@ -25,6 +50,7 @@ describe('loadOwnNames', () => {
       'com',
       'dts',
       'freefireth',
+      'garena',
     ]);
     expect(findFirst).toHaveBeenCalledTimes(1);
     expect(findFirst).toHaveBeenCalledWith({

@@ -634,7 +634,13 @@ describe('AuditContextLoader screenshot captions', () => {
     });
     const context = await loader.load('app-1');
 
-    expect(context.ownNames).toEqual(['Garena', 'com', 'dts', 'freefireth']);
+    expect(context.ownNames).toEqual([
+      'Garena',
+      'com',
+      'dts',
+      'freefireth',
+      'garena',
+    ]);
     expect(findFirst).toHaveBeenCalledTimes(1);
   });
 
