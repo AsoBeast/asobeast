@@ -22,6 +22,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { PANEL_ACTION, PANEL_HEADER } from "@/components/layout/panel-classes";
+import { SectionBoundary } from "@/components/layout/SectionBoundary";
 import { RangePicker } from "@/components/rankings/RangePicker";
 import { formatCategoryPosition, formatDayMonth } from "@/lib/format";
 import { appDetailOptions, categoryRanksOptions } from "@/lib/queries";
@@ -36,6 +37,7 @@ import {
 } from "./category-headline";
 import { ChartNotice, ChartSkeleton } from "@/components/charts/ChartStates";
 import {
+  CHART_ERROR_HEIGHT,
   CHART_HEIGHT,
   CHART_MARGIN,
   GRID_PROPS,
@@ -239,9 +241,16 @@ export function CategoryRankCard({ id }: { id: string }) {
         </CardAction>
       </CardHeader>
       <CardContent>
-        <Suspense fallback={<ChartSkeleton height={CHART_HEIGHT.tall} />}>
-          <CategoryRankBody id={id} range={shownRange} />
-        </Suspense>
+        <SectionBoundary
+          title="The category ranks could not be loaded"
+          subject={shownRange}
+          layout="embedded"
+          className={CHART_ERROR_HEIGHT}
+        >
+          <Suspense fallback={<ChartSkeleton height={CHART_HEIGHT.tall} />}>
+            <CategoryRankBody id={id} range={shownRange} />
+          </Suspense>
+        </SectionBoundary>
       </CardContent>
     </Card>
   );

@@ -13,6 +13,7 @@ import { MoversCard } from "./MoversCard";
 import { RatingsByMarketCard } from "./RatingsByMarketCard";
 import { StorePreviewCard } from "./StorePreviewCard";
 import { OverviewReportHeader } from "./OverviewReportHeader";
+import { OverviewSection } from "./OverviewSection";
 import { OverviewPulse } from "./OverviewPulse";
 import {
   CoverageCardSkeleton,
@@ -41,18 +42,18 @@ export function OverviewPage({
 
   return (
     <div className="page-wide @container/overview flex flex-col gap-6">
-      <Suspense fallback={null}>
+      <OverviewSection skeleton={null}>
         <OverviewReportHeader id={id} />
-      </Suspense>
+      </OverviewSection>
 
       <FirstRunTimeline id={id} />
 
       <AlertsNudge id={id} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Suspense fallback={<SnapshotFactsSkeleton />}>
+        <OverviewSection skeleton={<SnapshotFactsSkeleton />}>
           <SnapshotFacts id={id} />
-        </Suspense>
+        </OverviewSection>
         <div className="flex flex-wrap items-center gap-3">
           <Suspense fallback={<OverviewMarketSkeleton />}>
             <MarketSwitcher id={id} allowAll />
@@ -61,23 +62,35 @@ export function OverviewPage({
         </div>
       </div>
 
-      <Suspense fallback={<OverviewPulseSkeleton />}>
+      <OverviewSection
+        title="The key figures could not be loaded"
+        skeleton={<OverviewPulseSkeleton />}
+      >
         <OverviewPulse id={id} />
-      </Suspense>
+      </OverviewSection>
 
       <div className={SPLIT_ROW}>
         <div className={SPLIT_WIDE}>
-          <Suspense fallback={<PortfolioMoversCardSkeleton />}>
+          <OverviewSection
+            title="Keyword movers could not be loaded"
+            skeleton={<PortfolioMoversCardSkeleton />}
+          >
             <MoversCard id={id} />
-          </Suspense>
+          </OverviewSection>
         </div>
         <div className={SPLIT_NARROW}>
-          <Suspense fallback={<DoNextCardSkeleton />}>
+          <OverviewSection
+            title="Your next actions could not be loaded"
+            skeleton={<DoNextCardSkeleton />}
+          >
             <ActionsSummaryCard appId={id} />
-          </Suspense>
-          <Suspense fallback={<CoverageCardSkeleton />}>
+          </OverviewSection>
+          <OverviewSection
+            title="Metadata coverage could not be loaded"
+            skeleton={<CoverageCardSkeleton />}
+          >
             <CoverageCard id={id} />
-          </Suspense>
+          </OverviewSection>
           {app.isCompetitor ? null : (
             <StorePreviewCard id={id} collapsed={[...collapsed]} />
           )}
@@ -89,9 +102,12 @@ export function OverviewPage({
           <Suspense fallback={null}>
             <CompetitorMovesCard id={id} />
           </Suspense>
-          <Suspense fallback={<FunnelCardSkeleton store={app.store} />}>
+          <OverviewSection
+            title="The store funnel could not be loaded"
+            skeleton={<FunnelCardSkeleton store={app.store} />}
+          >
             <FunnelCard id={id} store={app.store} />
-          </Suspense>
+          </OverviewSection>
         </>
       )}
 
