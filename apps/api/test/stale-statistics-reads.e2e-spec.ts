@@ -7,7 +7,7 @@ import {
   type KeywordComparison,
   type WorkspaceRunStatus,
 } from '@asobeast/shared';
-import { addDays, utcToday } from '../src/analytics/days';
+import { addDays } from '../src/analytics/days';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import {
   startStatementLimitStack,
@@ -131,10 +131,15 @@ describe('Reads under stale statistics (e2e)', () => {
     await seedRankings(newcomer, DEFAULT_WORKSPACE_ID, 'kw-', KEYWORDS, 1);
     paused = await seedApp('paused', DEFAULT_WORKSPACE_ID, appId);
     await seedRankings(paused, DEFAULT_WORKSPACE_ID, 'kw-', KEYWORDS, DAYS);
+    const newest = await prisma.keywordRanking.findFirstOrThrow({
+      where: { appId: paused },
+      orderBy: { date: 'desc' },
+      select: { date: true },
+    });
     await prisma.keywordRanking.deleteMany({
       where: {
         appId: paused,
-        date: { gt: addDays(utcToday(), -PAUSED_FOR_DAYS) },
+        date: { gt: addDays(newest.date, -PAUSED_FOR_DAYS) },
       },
     });
   }, 120_000);
