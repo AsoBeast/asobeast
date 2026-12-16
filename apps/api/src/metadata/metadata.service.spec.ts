@@ -291,7 +291,7 @@ describe('MetadataService.audit', () => {
     const home = await service.auditForActions('app_1', 'us', listings);
     const market = await service.auditForActions('app_1', 'de', listings);
 
-    expect(reads).toBe(2);
+    expect(reads).toBe(3);
     expect(appSnapshot.findFirst).toHaveBeenCalledTimes(reads);
     expect(listings.active.map((item) => item.country)).toEqual([
       'us',
@@ -304,6 +304,33 @@ describe('MetadataService.audit', () => {
       'habit',
     ]);
     expect(market.fields[0].value).toBe('Fokus Timer');
+  });
+
+  it.each<[string, unknown, string[]]>([
+    [
+      'the developer and the bundle id spell the name',
+      { developer: 'Flighty LLC', appId: 'com.flightyapp.flighty' },
+      ['flighty'],
+    ],
+    [
+      'only the developer spells a name',
+      { developer: 'Flighty LLC', appId: 'com.example.tracker' },
+      ['flighty', 'live', 'flight', 'tracker'],
+    ],
+  ])('names the title words to keep when %s', async (_evidence, raw, keeps) => {
+    const built = build(Store.APP_STORE, {
+      listings: {
+        home: { ...listing('snap_us', 'Flighty – Live Flight Tracker'), raw },
+      },
+      tracked: [tracked('delays', 'us')],
+    });
+
+    const { placements } = await actionsAudit(built, 'us');
+
+    expect(
+      placements.get('kw_delays_us')?.find(({ field }) => field === 'title')
+        ?.keeps,
+    ).toEqual(keeps);
   });
 
   it('audits a drafted market whose every keyword is paused', async () => {

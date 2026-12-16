@@ -1,8 +1,18 @@
 import { Store } from '@prisma/client';
-import { ownNamesOf } from '@asobeast/shared';
+import { ownNamesOf, tokenize } from '@asobeast/shared';
 import { HOME_LISTING, NEWEST_FIRST } from '../apps/listing';
 import { PrismaService } from '../prisma/prisma.service';
-import { storeDeveloperNameOf } from '../store-providers/raw-facts';
+import { joinInitialisms, LEGAL_FORMS } from '../scoring/serp-flags';
+import {
+  storeDeveloperNameOf,
+  storePackageIdOf,
+} from '../store-providers/raw-facts';
+
+interface IdentifiedApp {
+  id: string;
+  store: Store;
+  storeAppId: string;
+}
 
 export const storeOwnNames = (
   store: Store,
@@ -11,19 +21,45 @@ export const storeOwnNames = (
 ): string[] =>
   store === Store.GOOGLE_PLAY ? ownNamesOf(developer, storeAppId) : [];
 
-export async function loadOwnNames(
+export function provenNameOf(
+  developer: string | null,
+  packageId: string | null,
+): string | null {
+  const company = tokenize(joinInitialisms(developer ?? ''))
+    .filter((word) => !LEGAL_FORMS.has(word))
+    .join('');
+  const product = tokenize(packageId?.split('.').at(-1) ?? '').join('');
+  return company.length > 0 && company === product ? company : null;
+}
+
+async function homeListingRaw(
   prisma: PrismaService,
-  app: { id: string; store: Store; storeAppId: string },
-): Promise<string[]> {
-  if (app.store !== Store.GOOGLE_PLAY) return [];
+  appId: string,
+): Promise<unknown> {
   const snapshot = await prisma.appSnapshot.findFirst({
-    where: { appId: app.id, ...HOME_LISTING },
+    where: { appId, ...HOME_LISTING },
     orderBy: NEWEST_FIRST,
     select: { raw: true },
   });
-  return storeOwnNames(
-    app.store,
-    storeDeveloperNameOf(snapshot?.raw),
-    app.storeAppId,
+  return snapshot?.raw;
+}
+
+export async function loadOwnNames(
+  prisma: PrismaService,
+  { id, store, storeAppId }: IdentifiedApp,
+): Promise<string[]> {
+  if (store !== Store.GOOGLE_PLAY) return [];
+  const raw = await homeListingRaw(prisma, id);
+  return storeOwnNames(store, storeDeveloperNameOf(raw), storeAppId);
+}
+
+export async function loadProvenName(
+  prisma: PrismaService,
+  { id, store, storeAppId }: IdentifiedApp,
+): Promise<string | null> {
+  const raw = await homeListingRaw(prisma, id);
+  return provenNameOf(
+    storeDeveloperNameOf(raw),
+    store === Store.GOOGLE_PLAY ? storeAppId : storePackageIdOf(raw),
   );
 }

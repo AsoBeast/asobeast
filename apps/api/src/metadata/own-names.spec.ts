@@ -1,6 +1,6 @@
 import { Store } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { loadOwnNames } from './own-names';
+import { loadOwnNames, loadProvenName, provenNameOf } from './own-names';
 
 const prismaWith = (snapshot: { raw: unknown } | null) => {
   const findFirst = jest.fn().mockResolvedValue(snapshot);
@@ -57,5 +57,59 @@ describe('loadOwnNames', () => {
       }),
     ).resolves.toEqual([]);
     expect(findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe('loadProvenName', () => {
+  const APP_STORE_APP = {
+    id: 'app_2',
+    store: Store.APP_STORE,
+    storeAppId: '1358823008',
+  };
+
+  it('compares the developer with the bundle id of an App Store snapshot', async () => {
+    const { prisma } = prismaWith({
+      raw: { developer: 'Flighty LLC', appId: 'com.flightyapp.flighty' },
+    });
+
+    await expect(loadProvenName(prisma, APP_STORE_APP)).resolves.toBe(
+      'flighty',
+    );
+  });
+
+  it('never reads the numeric App Store id as a bundle id', async () => {
+    const { prisma } = prismaWith({ raw: { developer: '1358823008' } });
+
+    await expect(loadProvenName(prisma, APP_STORE_APP)).resolves.toBeNull();
+  });
+
+  it('compares the developer with the package of a Google Play app', async () => {
+    const { prisma } = prismaWith({ raw: { developer: 'FreeFireTH' } });
+
+    await expect(loadProvenName(prisma, PLAY_APP)).resolves.toBe('freefireth');
+  });
+
+  it('proves nothing without a captured listing', async () => {
+    await expect(
+      loadProvenName(prismaWith(null).prisma, PLAY_APP),
+    ).resolves.toBeNull();
+  });
+});
+
+describe('provenNameOf', () => {
+  it.each<[string | null, string | null, string | null]>([
+    ['Flighty LLC', 'com.flightyapp.flighty', 'flighty'],
+    ['TeleClinic GmbH', 'com.TeleClinic.TeleClinic', 'teleclinic'],
+    ['Pixel Lab, Inc.', 'com.example.pixellab', 'pixellab'],
+    ['Sony Corporation', 'com.sony.songpal.mdr', null],
+    ['Acme Inc.', 'com.acme.photoeditor', null],
+    ['Photo Editor Apps', 'com.acme.photoeditor', null],
+    ['Best Buy Co., Inc', 'com.bestbuy.android', null],
+    ['LLC', 'com.example.llc', null],
+    ['', '', null],
+    [null, 'com.example.flighty', null],
+    ['Flighty LLC', null, null],
+  ])('reads %j with %j as %j', (developer, packageId, name) => {
+    expect(provenNameOf(developer, packageId)).toBe(name);
   });
 });

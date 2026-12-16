@@ -11,7 +11,7 @@ import {
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { competitorNames } from './competitor-names';
-import { loadOwnNames } from './own-names';
+import { loadOwnNames, loadProvenName } from './own-names';
 import { LoadedCoverage, loadCoverageSources } from './coverage-sources';
 import {
   draftedListing,
@@ -51,6 +51,7 @@ export interface ListingDraft {
 export interface AppListings {
   active: TrackedKeywordItem[];
   sources: CoverageSources;
+  provenName: string | null;
 }
 
 interface AuditView {
@@ -137,13 +138,16 @@ export class MetadataService {
         item.active &&
         (item.country === app.country || isStorefront(app.store, item.country)),
     );
-    const { sources } = await loadCoverageSources(
-      this.prisma,
-      app,
-      [...markets, ...active.map((item) => item.country)],
-      { market: app.country, localization: null },
-    );
-    return { active, sources };
+    const [{ sources }, provenName] = await Promise.all([
+      loadCoverageSources(
+        this.prisma,
+        app,
+        [...markets, ...active.map((item) => item.country)],
+        { market: app.country, localization: null },
+      ),
+      loadProvenName(this.prisma, app),
+    ]);
+    return { active, sources, provenName };
   }
 
   async auditForActions(
@@ -160,7 +164,12 @@ export class MetadataService {
     return {
       ...result,
       coverage: actionCoverageOf(built),
-      placements: marketPlacements(inputs, built, listings.active),
+      placements: marketPlacements(
+        inputs,
+        built,
+        listings.active,
+        listings.provenName,
+      ),
       subtitleUnread: inputs.view?.subtitleUnread === true,
     };
   }

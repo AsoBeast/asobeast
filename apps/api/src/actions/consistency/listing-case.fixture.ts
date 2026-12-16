@@ -81,6 +81,7 @@ export interface ListingCase {
   keywords: CaseKeyword[];
   competitorNames?: string[];
   ownNames?: string[];
+  provenName?: string;
   volatileKeywords?: string[];
   moved?: string[];
   localized?: CaseLocalization;
@@ -248,7 +249,7 @@ const marketOf = (
     country,
     coverage: actionCoverageOf(built),
     fields: built.fields,
-    placements: marketPlacements(inputs, built, tracked),
+    placements: marketPlacements(inputs, built, tracked, listing.provenName),
     subtitleUnread: false,
   };
 };

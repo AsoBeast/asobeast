@@ -2,7 +2,6 @@ import {
   contentWordsOf,
   MetadataField,
   MetadataFieldAudit,
-  namesTheApp,
   titleSegmentsOf,
   tokenize,
   TrackedKeywordItem,
@@ -13,16 +12,14 @@ import { BuiltListingAudit, ListingAuditInputs } from './listing-audit-builder';
 
 const SPACING_RULE = 'space-after-comma';
 
-export function appNamesIn(
-  title: string,
-  ownNames: readonly string[],
-): string[] {
+export function appNamesIn(title: string, provenName: string | null): string[] {
   const segments = titleSegmentsOf(title);
+  const isProven = (segment: string): boolean =>
+    tokenize(segment).join('') === provenName;
+  if (!segments.some(isProven)) return segments;
   return segments.filter(
     (segment, index) =>
-      index === 0 ||
-      namesTheApp(segment, ownNames) ||
-      (index === segments.length - 1 && contentWordsOf(segment).length === 1),
+      index === 0 || isProven(segment) || contentWordsOf(segment).length <= 1,
   );
 }
 
@@ -55,8 +52,9 @@ export function swapFactsOf(
   audit: ListingAuditInputs,
   { fields }: Pick<BuiltListingAudit, 'fields'>,
   tracked: readonly TrackedKeywordItem[],
+  provenName: string | null = null,
 ): SwapFacts {
-  const { app, appName, market, ownNames, sources } = audit;
+  const { app, appName, market, sources } = audit;
   const readings = new Map(
     [...new Set(tracked.map((keyword) => keyword.country))].map((country) => [
       country,
@@ -66,7 +64,7 @@ export function swapFactsOf(
   const title = fields.find((entry) => entry.field === 'title')?.value ?? '';
   return {
     names: [...new Set([appName ?? '', title])].flatMap((name) =>
-      appNamesIn(name, ownNames),
+      appNamesIn(name, provenName),
     ),
     keywordsIn: (field, value) => {
       const readers = new Set(

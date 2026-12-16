@@ -512,6 +512,7 @@ const G28: ListingCase = {
   store: Store.APP_STORE,
   country: 'us',
   appName: 'Penny',
+  provenName: 'penny',
   title: 'Penny: Simple Wallet And Notes',
   subtitle: 'Credit cards and quick reports',
   keywordField:
@@ -532,6 +533,7 @@ const FULL_FIELD =
 const G29: ListingCase = {
   ...G28,
   appName: 'Goals: Routine Log - Habitify',
+  provenName: 'habitify',
   title: 'Goals: Routine Log - Habitify',
   subtitle: 'Streaks, mood and daily checks',
   keywordField: FULL_FIELD,
@@ -556,6 +558,23 @@ const G30: ListingCase = {
     { text: 'router', opportunity: 90 },
     { text: 'ping', opportunity: 80 },
     { text: 'ports', opportunity: 70 },
+  ],
+};
+
+const G31: ListingCase = {
+  ...G28,
+  appName: 'Photo Editor - Pixel Lab',
+  provenName: undefined,
+  title: 'Photo Editor - Pixel Lab',
+  subtitle: 'Retouch selfies, crop pictures',
+  keywordField: FULL_FIELD,
+  description: 'Edit your pictures in one place.',
+  keywords: [
+    { text: 'retouch', position: 5, opportunity: 20 },
+    { text: 'selfies', position: 8, opportunity: 20 },
+    { text: 'crop pictures', position: 12, opportunity: 20 },
+    { text: 'collage', opportunity: 90 },
+    { text: 'stickers', opportunity: 80 },
   ],
 };
 
@@ -801,6 +820,18 @@ describe('listing advice the next run keeps', () => {
       );
     },
   );
+
+  test('G31: no swap gives up a brand the title does not prove', () => {
+    const titles = [...contextOf(G31, NOW).apps[0].placements.values()]
+      .flat()
+      .filter(({ field, room }) => field === 'title' && !room);
+
+    expect(titles).not.toHaveLength(0);
+    titles.forEach(({ keeps, blockedBy }) => {
+      expect(keeps).toEqual(['photo', 'editor', 'pixel', 'lab']);
+      expect(blockedBy).toEqual(['nothing-to-replace']);
+    });
+  });
 
   test('G7: a volatile keyword is held instead of advised, and its open action stays open', () => {
     const action = detectedFor(G7, 'keyword.add_uncovered', 'secure vpn');

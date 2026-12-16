@@ -15,8 +15,9 @@ const facts = (
   others: TrackedKeywordItem[],
   title = '',
   unwanted: string[] = [],
+  provenName: string | null = null,
 ): SwapFacts => ({
-  names: appNamesIn(title, []),
+  names: appNamesIn(title, provenName),
   keywordsIn: () => others,
   unwantedIn: () => new Set(unwanted),
 });
@@ -75,23 +76,34 @@ describe('fieldSwaps', () => {
     ).toEqual(['計算ゲーム']);
   });
 
+  const titleSwap = (title: string, provenName: string | null) =>
+    fieldSwaps(facts([], title, [], provenName))('title', title, incoming);
+
   it('keeps the name of the app in a title', () => {
-    expect(fieldSwap('title', 'StudyGe: World Map Quiz', incoming, [])).toEqual(
-      { keeps: ['studyge'], freed: 15 },
-    );
-    expect(fieldSwap('title', 'Budget Planner Pro', incoming, [])).toEqual({
+    expect(titleSwap('StudyGe: World Map Quiz', 'studyge')).toEqual({
+      keeps: ['studyge'],
+      freed: 15,
+    });
+    expect(titleSwap('Budget Planner Pro', null)).toEqual({
       keeps: ['budget', 'planner', 'pro'],
       freed: 0,
     });
   });
 
+  it('gives up no word of a title whose name is not proven', () => {
+    expect(titleSwap('Budget: Money & Bills: Pixel Lab', null)).toEqual({
+      keeps: ['budget', 'money', 'bills', 'pixel', 'lab'],
+      freed: 0,
+    });
+  });
+
   it.each([
-    ['Habit Tracker - Habitify', ['habit', 'tracker', 'habitify']],
-    ['Sleep Sounds | Calm', ['sleep', 'sounds', 'calm']],
-    ['Budget: Money & Bills: Penny', ['budget', 'penny']],
-    ['Penny: Budget, Bills, Money Log', ['penny']],
-  ])('keeps the name wherever "%s" writes it', (title, keeps) => {
-    expect(fieldSwap('title', title, incoming, []).keeps).toEqual(keeps);
+    ['Habit Tracker - Habitify', 'habitify', ['habit', 'tracker', 'habitify']],
+    ['Sleep Sounds | Calm', 'calm', ['sleep', 'sounds', 'calm']],
+    ['Budget: Money Log: Penny', 'penny', ['budget', 'penny']],
+    ['Penny: Budget, Money Log', 'penny', ['penny', 'budget']],
+  ])('keeps the name wherever "%s" writes it', (title, provenName, keeps) => {
+    expect(titleSwap(title, provenName).keeps).toEqual(keeps);
   });
 
   it.each([

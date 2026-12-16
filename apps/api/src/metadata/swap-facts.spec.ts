@@ -1,6 +1,6 @@
 import { Store } from '@prisma/client';
 import { fieldSwaps } from './field-swap';
-import { buildListingAudit } from './listing-audit-builder';
+import { buildListingAudit, ListingAuditInputs } from './listing-audit-builder';
 import { inputs, sourcesOf, texts, tracked } from './listing-audit.fixture';
 import { appNamesIn, swapFactsOf, unwantedWords } from './swap-facts';
 
@@ -12,28 +12,93 @@ const ranked = (text: string, country = 'us') => ({
 });
 
 describe('appNamesIn', () => {
+  const namesOf = (title: string, provenName: string | null) =>
+    appNamesIn(title, provenName).map((name) =>
+      name.trim().replace(/\s+/g, ' '),
+    );
+
   it.each([
-    ['StudyGe: World Map Quiz', [], ['StudyGe']],
-    ['Habit Tracker - Habitify', [], ['Habit Tracker', 'Habitify']],
-    ['Sleep Sounds | Calm', [], ['Sleep Sounds', 'Calm']],
-    ['Where Am I? GeoGuess', [], ['Where Am I GeoGuess']],
-    [
-      'Photo Editor - Snap Studio: Filters and Fonts',
-      ['Snap Studio'],
-      ['Photo Editor', 'Snap Studio'],
-    ],
-    ['Budget Planner Pro', [], ['Budget Planner Pro']],
-    ['', [], []],
-  ])('reads the names of "%s"', (title, ownNames, names) => {
-    expect(
-      appNamesIn(title, ownNames).map((name) =>
-        name.trim().replace(/\s+/g, ' '),
-      ),
-    ).toEqual(names);
+    ['Habitify: Habit Tracker', ['Habitify', 'Habit Tracker']],
+    ['Photo Editor - Pixel Lab', ['Photo Editor', 'Pixel Lab']],
+    ['Budget: Pixel Money Lab: Bills', ['Budget', 'Pixel Money Lab', 'Bills']],
+    ['Foto｜ピクセルラボ', ['Foto', 'ピクセルラボ']],
+    ['محرر الصور: بيكسل لاب', ['محرر الصور', 'بيكسل لاب']],
+    ['Where Am I? GeoGuess', ['Where Am I GeoGuess']],
+    ['Budget Planner Pro', ['Budget Planner Pro']],
+    ['', []],
+  ])('reads every part of "%s" as a name without a proof', (title, names) => {
+    expect(namesOf(title, null)).toEqual(names);
+    expect(namesOf(title, 'sony')).toEqual(names);
   });
+
+  it.each([
+    ['Flighty – Live Flight Tracker', 'flighty', ['Flighty']],
+    [
+      'Live Flight Tracker | Flighty',
+      'flighty',
+      ['Live Flight Tracker', 'Flighty'],
+    ],
+    [
+      'Photo Editor - Pixel Lab: Filters and Fonts',
+      'pixellab',
+      ['Photo Editor', 'Pixel Lab'],
+    ],
+    ['Careem - كريم: rides and food', 'careem', ['Careem', 'كريم']],
+    ['Flighty Live Tracker', 'flighty', ['Flighty Live Tracker']],
+  ])(
+    'gives up the other phrases of "%s" once %s is proven',
+    (title, provenName, names) => {
+      expect(namesOf(title, provenName)).toEqual(names);
+    },
+  );
 });
 
 describe('swapFactsOf', () => {
+  const titleKeeps = (
+    store: Store,
+    title: string,
+    overrides: Partial<ListingAuditInputs> = {},
+  ) => {
+    const view = texts({ title });
+    const audit = inputs(store, view, { appName: title, ...overrides });
+    return fieldSwaps(swapFactsOf(audit, buildListingAudit(audit), []))(
+      'title',
+      title,
+      incoming,
+    ).keeps;
+  };
+
+  it.each([Store.APP_STORE, Store.GOOGLE_PLAY])(
+    'never gives up a brand of several words on %s',
+    (store) => {
+      expect(titleKeeps(store, 'Photo Editor - Pixel Lab')).toEqual([
+        'photo',
+        'editor',
+        'pixel',
+        'lab',
+      ]);
+      expect(titleKeeps(store, 'Podcast Player - Pocket Casts')).toEqual([
+        'podcast',
+        'player',
+        'pocket',
+        'casts',
+      ]);
+      expect(titleKeeps(store, 'Photo Editor: Pixel Lab Pro')).toEqual([
+        'photo',
+        'editor',
+        'pixel',
+        'lab',
+        'pro',
+      ]);
+      expect(titleKeeps(store, 'Workout Planner | Muscle Booster')).toEqual([
+        'workout',
+        'planner',
+        'muscle',
+        'booster',
+      ]);
+    },
+  );
+
   it('never keeps a keyword field word the listing check says to remove', () => {
     const view = texts({ title: 'Penny Budget', subtitle: 'Bills' });
     const audit = inputs(Store.APP_STORE, view, {

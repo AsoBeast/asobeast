@@ -335,13 +335,14 @@ export function marketPlacements(
   audit: ListingAuditInputs,
   built: BuiltListingAudit,
   tracked: readonly TrackedKeywordItem[],
+  provenName: string | null = null,
 ): KeywordPlacements {
   const purposes = new Map(
     actionCoverageOf(built)
       .filter((row) => row.country === audit.market)
       .map((row) => [row.keywordId, placementPurpose(row, audit.app.store)]),
   );
-  const swaps = fieldSwaps(swapFactsOf(audit, built, tracked));
+  const swaps = fieldSwaps(swapFactsOf(audit, built, tracked, provenName));
   return new Map(
     audit.active.flatMap((keyword) => {
       const purpose = purposes.get(keyword.keywordId);
