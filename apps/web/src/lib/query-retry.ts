@@ -34,7 +34,15 @@ export function retryDelayFor(failureCount: number, error: unknown): number {
 
 const BUSY_RETRIES = 1;
 
-const BUSY_RETRY_NOTE = "The server is busy. Trying again in a few seconds.";
+const FEW_SECONDS = 10;
+
+export function busyRetryNote(waitSeconds: number): string {
+  const wait =
+    waitSeconds > FEW_SECONDS
+      ? `about ${waitSeconds} seconds`
+      : "a few seconds";
+  return `The server is busy. Trying again in ${wait}.`;
+}
 
 export const busyRetry = {
   retry: (failureCount: number, error: unknown): boolean =>
@@ -43,11 +51,17 @@ export const busyRetry = {
 } as const;
 
 export function noteWhileBusy(
-  mutation: { isPending: boolean; failureCount: number },
+  mutation: {
+    isPending: boolean;
+    failureCount: number;
+    failureReason: unknown;
+  },
   note: string | null,
 ): string | null {
   const waitingOutBusyServer = mutation.isPending && mutation.failureCount > 0;
-  return waitingOutBusyServer ? BUSY_RETRY_NOTE : note;
+  return waitingOutBusyServer
+    ? busyRetryNote(answerOf(mutation.failureReason)?.retryAfterSeconds ?? 0)
+    : note;
 }
 
 export async function tryAgainIfBusy<T>(request: () => Promise<T>): Promise<T> {

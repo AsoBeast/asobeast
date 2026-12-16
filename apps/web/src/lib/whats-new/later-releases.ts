@@ -17,6 +17,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "Slow pages say so sooner",
         text: "When a page waits too long for its data, it now shows the error with a button to try again, instead of quietly asking again in the background and keeping the server busy.",
       },
+      {
+        kind: "improved",
+        title: "One slow part no longer takes the whole Overview with it",
+        text: "When one part of the Overview cannot be loaded, the rest of the page stays and that part says what happened, with its own button to try again. While an app page waits for a slow or busy server, a short line at the bottom of the screen says so.",
+      },
     ],
   },
   {
