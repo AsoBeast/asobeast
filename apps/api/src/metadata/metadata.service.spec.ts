@@ -325,6 +325,38 @@ describe('MetadataService.audit', () => {
     );
   });
 
+  it('advises the title of a google play listing the store translated, never the translated text', async () => {
+    const { service } = build(Store.GOOGLE_PLAY, {
+      listings: {
+        home: listing('snap_us', 'Focus Timer'),
+        de: { ...listing('snap_de', 'Fokus Timer'), summary: 'a'.repeat(107) },
+      },
+      tracked: [tracked('pomodoro uhr', 'de')],
+    });
+
+    const { placements } = await service.auditForActions('app_1', 'de');
+
+    expect(
+      placements
+        .get('kw_pomodoro uhr_de')
+        ?.map(({ field, room, keeps, blockedBy }) => ({
+          field,
+          room,
+          keeps,
+          blockedBy,
+        })),
+    ).toEqual([
+      { field: 'title', room: true, keeps: undefined, blockedBy: [] },
+      {
+        field: 'shortDescription',
+        room: false,
+        keeps: undefined,
+        blockedBy: ['over-limit'],
+      },
+      { field: 'description', room: true, keeps: undefined, blockedBy: [] },
+    ]);
+  });
+
   it('never reads screenshots for a google play audit', async () => {
     const { service, appSnapshot, snapshotScreenshot } = build(
       Store.GOOGLE_PLAY,

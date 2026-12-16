@@ -20,6 +20,7 @@ import {
   listingFieldAudits,
   ListingFieldTexts,
   listingFieldTexts,
+  liveFieldAudits,
 } from './listing-field-audits';
 import { keywordFieldOf } from './listing-surfaces';
 
@@ -37,6 +38,7 @@ export interface ListingAuditInputs {
   ownNames: readonly string[];
   sources: CoverageSources;
   view: ListingTexts | undefined;
+  drafted: boolean;
 }
 
 export interface BuiltListingAudit {
@@ -102,23 +104,31 @@ export function auditedTexts(
   return listingFieldTexts(view, keywordFieldValue);
 }
 
+export function lintedFields(
+  { app, drafted }: Pick<ListingAuditInputs, 'app' | 'drafted'>,
+  texts: ListingFieldTexts,
+  subject: LintSubject,
+): MetadataFieldAudit[] {
+  const audits = listingFieldAudits(
+    app.store,
+    texts,
+    lintContextOf(texts, subject),
+  );
+  return drafted ? audits : liveFieldAudits(app.store, audits);
+}
+
 export function buildListingAudit(
   inputs: ListingAuditInputs,
 ): BuiltListingAudit {
   const { app, market, localization, active, sources } = inputs;
   const viewLocalization = localization ?? defaultLocalizationIn(app, market);
-  const texts = auditedTexts(inputs);
   const lintSubject: LintSubject = {
     appName: inputs.appName,
     competitorNames: inputs.competitorNames,
     trackedKeywords: active.map((item) => item.text),
     ownNames: inputs.ownNames,
   };
-  const fields = listingFieldAudits(
-    app.store,
-    texts,
-    lintContextOf(texts, lintSubject),
-  );
+  const fields = lintedFields(inputs, auditedTexts(inputs), lintSubject);
   const { coverage, strongSplit } = judgeCoverage(app, active, sources);
   return {
     fields,

@@ -30,9 +30,10 @@ import {
   ActionCoverageRow,
   auditedTexts,
   BuiltListingAudit,
+  lintedFields,
   ListingAuditInputs,
 } from './listing-audit-builder';
-import { lintContextOf, listingFieldAudits } from './listing-field-audits';
+import { isStoreTranslation } from './listing-field-audits';
 import { keywordFieldOf } from './listing-surfaces';
 
 export const PLACEMENT_FIELDS: Record<Store, readonly MetadataField[]> = {
@@ -183,11 +184,10 @@ function blocksOf(
   const sources = withDraft(audit.sources, audit.app, target, draft);
   const view =
     draftedListing(audit.app, sources, target, audit.market) ?? audit.view;
-  const texts = auditedTexts({ ...audit, sources, view });
-  const drafted = listingFieldAudits(
-    audit.app.store,
-    texts,
-    lintContextOf(texts, built.lintSubject),
+  const drafted = lintedFields(
+    audit,
+    auditedTexts({ ...audit, sources, view }),
+    built.lintSubject,
   );
   const before = countedIssues(built.fields);
   const added = [
@@ -270,18 +270,23 @@ function placementIn(
   inputs: PlacementInputs,
   field: MetadataField,
 ): KeywordPlacement {
-  const limit = STORE_FIELD_LIMITS[inputs.audit.app.store][field]!.limit;
+  const { store } = inputs.audit.app;
+  const limit = STORE_FIELD_LIMITS[store][field]!.limit;
   const missing = missingWords(inputs, field);
   const words = missing?.words ?? inputs.keyword.text;
   const current = fieldValue(inputs.built.fields, field);
   const addition =
     current.length === 0 ? words : `${separatorOf(field)}${words}`;
+  const chars = countChars(current);
   const needs = countChars(addition);
-  const free = freeChars(limit, countChars(current));
+  const free = freeChars(limit, chars);
   const measure = { field, words, needs, free };
   if (missing === null) return blockedPlacement(measure, ONLY_FREE_WORDS);
   if (field === 'keywordField' && !keywordFieldKnown(inputs)) {
     return unsavedKeywordField(measure);
+  }
+  if (isStoreTranslation(store, { field, chars, limit })) {
+    return blockedPlacement(measure, 'over-limit');
   }
   if (countChars(words) > limit) return blockedPlacement(measure, 'too-long');
   const room = needs <= free;

@@ -220,7 +220,7 @@ const marketOf = (
   listing: ListingCase,
   sources: CoverageSources,
   active: TrackedKeywordItem[],
-  country = listing.country,
+  { country = listing.country, drafted = false } = {},
 ): ActionMarketMetadata => {
   const inputs: ListingAuditInputs = {
     app: judgedApp(listing),
@@ -232,6 +232,7 @@ const marketOf = (
     ownNames: listing.ownNames ?? [],
     sources,
     view: sources.listings.get(country),
+    drafted,
   };
   const built = buildListingAudit(inputs);
   return {
@@ -284,7 +285,11 @@ export function contextOf(listing: ListingCase, now: Date): ActionContext {
       metadataFields: market.fields,
       placements: market.placements,
       marketMetadata: listing.market
-        ? [marketOf(listing, sources, elsewhere, listing.market.country)]
+        ? [
+            marketOf(listing, sources, elsewhere, {
+              country: listing.market.country,
+            }),
+          ]
         : [],
       rankingDaysByKeyword: new Map([
         ...rankedDays(listing.keywords, caseKeywordId, now),
@@ -333,6 +338,7 @@ export function draftedContextOf(
       listing,
       sources,
       app.keywordsByCountry.get(listing.country) ?? [],
+      { drafted: true },
     ),
   );
   const { market } = listing;
@@ -344,7 +350,7 @@ export function draftedContextOf(
           listing,
           sources,
           app.keywordsByCountry.get(market.country) ?? [],
-          market.country,
+          { country: market.country, drafted: true },
         ),
       )
     : home;

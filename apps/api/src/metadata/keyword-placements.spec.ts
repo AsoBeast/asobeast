@@ -512,6 +512,32 @@ describe('keywordPlacements', () => {
     });
   });
 
+  it.each([
+    ['shortDescription', { summary: 'a'.repeat(107) }],
+    ['description', { description: 'a'.repeat(4001) }],
+  ] as const)(
+    'Play: never swaps words in a translated %s over the limit',
+    (field, translated) => {
+      const placements = placementsOf(
+        Store.GOOGLE_PLAY,
+        texts({ title: 'Fokus Timer', ...translated }),
+        tracked('pomodoro uhr'),
+      );
+
+      expect(inField(placements, field)).toMatchObject({
+        room: false,
+        free: 0,
+        after: null,
+        blockedBy: ['over-limit'],
+      });
+      expect(inField(placements, field)).not.toHaveProperty('keeps');
+      expect(inField(placements, 'title')).toMatchObject({
+        room: true,
+        blockedBy: [],
+      });
+    },
+  );
+
   it('keyword field additions count their commas', () => {
     const placements = placementsOf(
       Store.APP_STORE,

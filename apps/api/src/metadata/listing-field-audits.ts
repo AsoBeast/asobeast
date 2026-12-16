@@ -67,8 +67,17 @@ const PLAY_TRANSLATED_FIELDS: ReadonlySet<MetadataField> = new Set([
   'description',
 ]);
 
-const overTranslatedLimit = (audit: MetadataFieldAudit): boolean =>
-  PLAY_TRANSLATED_FIELDS.has(audit.field) && audit.chars > audit.limit;
+export const isStoreTranslation = (
+  store: Store,
+  {
+    field,
+    chars,
+    limit,
+  }: Pick<MetadataFieldAudit, 'field' | 'chars' | 'limit'>,
+): boolean =>
+  store === Store.GOOGLE_PLAY &&
+  PLAY_TRANSLATED_FIELDS.has(field) &&
+  chars > limit;
 
 const storeTranslation = ({ chars, limit }: MetadataFieldAudit): LintIssue => ({
   rule: 'store-translation',
@@ -80,12 +89,12 @@ export function liveFieldAudits(
   store: Store,
   audits: readonly MetadataFieldAudit[],
 ): MetadataFieldAudit[] {
-  if (store !== Store.GOOGLE_PLAY || !audits.some(overTranslatedLimit)) {
+  if (!audits.some((audit) => isStoreTranslation(store, audit))) {
     return [...audits];
   }
   return audits.map((audit) => ({
     ...audit,
-    issues: overTranslatedLimit(audit)
+    issues: isStoreTranslation(store, audit)
       ? [storeTranslation(audit)]
       : audit.issues.filter(({ severity }) => severity !== 'error'),
   }));

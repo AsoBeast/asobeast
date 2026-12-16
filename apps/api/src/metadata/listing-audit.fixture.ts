@@ -61,5 +61,6 @@ export const inputs = (
   ownNames: [],
   sources: sourcesOf(view),
   view,
+  drafted: false,
   ...overrides,
 });

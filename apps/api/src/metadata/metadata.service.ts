@@ -26,7 +26,6 @@ import {
   BuiltListingAudit,
   ListingAuditInputs,
 } from './listing-audit-builder';
-import { liveFieldAudits } from './listing-field-audits';
 import { ListingTexts } from '../apps/listing-texts';
 import { missingListing } from '../apps/missing-listing';
 import { ScreenshotsService } from '../screenshots/screenshots.service';
@@ -171,11 +170,9 @@ export class MetadataService {
       ownNames,
       sources,
       view,
+      drafted: draft !== null,
     };
-    const audited = buildListingAudit(inputs);
-    const built = draft
-      ? audited
-      : { ...audited, fields: liveFieldAudits(app.store, audited.fields) };
+    const built = buildListingAudit(inputs);
     const { fields, coverage, keywordFieldSuggestion } = built;
     const shots = await this.screenshotsOf(app.store, sources.listings, [
       market,
