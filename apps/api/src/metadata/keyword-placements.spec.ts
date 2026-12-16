@@ -481,6 +481,33 @@ describe('keywordPlacements', () => {
     ]);
   });
 
+  it('counts the characters a field is over its limit against a swap', () => {
+    const swapped = (subtitle: string) =>
+      inField(
+        placementsOf(
+          Store.APP_STORE,
+          texts({ title: 'Studio', subtitle }),
+          tracked('filmlook'),
+          {
+            others: ['retouch', 'share'].map((word) => ({
+              ...tracked(word),
+              latestPosition: 14,
+            })),
+          },
+        ),
+        'subtitle',
+      );
+
+    expect(swapped('Retouch and share your paint')).toMatchObject({
+      free: 2,
+      blockedBy: [],
+    });
+    expect(swapped('Retouch and share and the big arts')).toMatchObject({
+      free: 0,
+      blockedBy: ['nothing-to-replace'],
+    });
+  });
+
   it('never blocks a field that has room for giving up no words', () => {
     const placement = inField(
       placementsOf(

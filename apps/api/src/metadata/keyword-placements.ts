@@ -87,18 +87,21 @@ const fieldValue = (
   field: MetadataField,
 ): string => fields.find((entry) => entry.field === field)?.value ?? '';
 
+export const heldByStrongField = (
+  row: ActionCoverageRow,
+  store: Store,
+): boolean =>
+  row.strongSplit === true ||
+  row.fields.some(
+    ({ covered, field }) => covered && STRONG_FIELDS[store].includes(field),
+  );
+
 export function placementPurpose(
   row: ActionCoverageRow,
   store: Store,
 ): PlacementPurpose | null {
   if (row.uncovered) return 'cover';
-  if (row.wordsSplit || row.strongSplit) return null;
-  const strong = STRONG_FIELDS[store];
-  return row.fields.some(
-    (status) => status.covered && strong.includes(status.field),
-  )
-    ? null
-    : 'strengthen';
+  return row.wordsSplit || heldByStrongField(row, store) ? null : 'strengthen';
 }
 
 const ONLY_FREE_WORDS = 'only-free-words';
@@ -250,32 +253,31 @@ const keywordFieldKnown = ({ audit }: PlacementInputs): boolean => {
   );
 };
 
+interface FieldRoom {
+  limit: number;
+  chars: number;
+  current: string;
+}
+
 function swapIn(
   { keyword, swaps }: PlacementInputs,
   { field, needs, free }: PlacementMeasure,
-  current: string,
+  { limit, chars, current }: FieldRoom,
 ): Pick<KeywordPlacement, 'keeps' | 'blockedBy'> {
   if (needs <= free) return { blockedBy: [] };
   const { keeps, freed } = swaps(field, current, keyword);
   return {
     keeps,
-    blockedBy: needs > free + freed ? [NOTHING_TO_REPLACE] : [],
+    blockedBy: chars - freed + needs > limit ? [NOTHING_TO_REPLACE] : [],
   };
-}
-
-interface FieldRoom {
-  limit: number;
-  chars: number;
-  missing: MissingWords | null;
 }
 
 function blockBeforeDraft(
   inputs: PlacementInputs,
   { field, words }: PlacementMeasure,
-  { limit, chars, missing }: FieldRoom,
+  { limit, chars }: FieldRoom,
 ): PlacementBlock | null {
   const { store } = inputs.audit.app;
-  if (missing === null) return ONLY_FREE_WORDS;
   if (field === 'keywordField' && !keywordFieldKnown(inputs)) {
     return KEYWORD_FIELD_UNSAVED;
   }
@@ -297,7 +299,11 @@ function placementIn(
   const needs = countChars(addition);
   const free = freeChars(limit, chars);
   const measure = { field, words, needs, free };
-  const block = blockBeforeDraft(inputs, measure, { limit, chars, missing });
+  const fieldRoom = { limit, chars, current };
+  const block =
+    missing === null
+      ? ONLY_FREE_WORDS
+      : blockBeforeDraft(inputs, measure, fieldRoom);
   if (block) return blockedPlacement(measure, block);
   const room = needs <= free;
   const witness = room ? `${current}${addition}` : words;
@@ -306,7 +312,7 @@ function placementIn(
     [field]: witness,
     ...(removes ? { keywordField: keywordFieldAfter(inputs, removes) } : {}),
   };
-  const swap = swapIn(inputs, measure, current);
+  const swap = swapIn(inputs, measure, fieldRoom);
   const blocked = blocksOf(inputs, field, draft, words);
   return {
     ...measure,

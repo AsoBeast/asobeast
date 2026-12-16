@@ -69,10 +69,12 @@ export function fieldSwaps(facts: SwapFacts): FieldSwaps {
     byField.set(key, worth);
     const isKept = (word: string): boolean =>
       (worth.get(word) ?? Number.NEGATIVE_INFINITY) >= worthOf(incoming);
+    const words = tokenize(value);
+    const content = new Set(contentWordsOf(value));
     return {
-      keeps: [...new Set(tokenize(value))].filter(isKept),
-      freed: contentWordsOf(value)
-        .filter((word) => !isKept(word))
+      keeps: [...new Set(words)].filter(isKept),
+      freed: words
+        .filter((word) => content.has(word) && !isKept(word))
         .reduce((sum, word) => sum + countChars(word) + SEPARATOR_CHARS, 0),
     };
   };

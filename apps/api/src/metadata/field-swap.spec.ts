@@ -141,6 +141,22 @@ describe('fieldSwaps', () => {
     });
   });
 
+  it('counts every place a word it frees is written', () => {
+    expect(
+      fieldSwap(
+        'shortDescription',
+        'Notes, notes and more notes',
+        incoming,
+        [],
+      ),
+    ).toEqual({ keeps: [], freed: 23 });
+    expect(
+      fieldSwap('shortDescription', 'Notes, notes and maps', incoming, [
+        keyword('notes'),
+      ]),
+    ).toEqual({ keeps: ['notes'], freed: 5 });
+  });
+
   it('counts the words of a keyword field', () => {
     expect(
       fieldSwap('keywordField', 'maps,hiking,trails', incoming, [
