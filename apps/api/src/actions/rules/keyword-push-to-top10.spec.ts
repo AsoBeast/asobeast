@@ -356,7 +356,7 @@ describe('keyword.push_to_top10', () => {
       ]);
 
     it('withholds a keyword the defend rule already covers', () => {
-      const detections = pushWith([9, 12, 12, 12, 12, 12, 12]);
+      const detections = pushWith([10, 12, 12, 10, 12, 12, 12]);
 
       expect(detections).toHaveLength(1);
       expect(detections[0].withheld).toBe(true);
