@@ -1,12 +1,16 @@
 import { sameWord } from '../scoring/plurals';
 import { SerpLeader } from '../scoring/score-signals';
+import { LEGAL_FORMS } from '../scoring/serp-flags';
 import {
   BRAND_NAME_MAX_WORDS,
-  JOINED_NAME_MIN_CHARS,
-  titleWordsOf,
+  containsName,
+  contentWords,
   developerWordsOf,
+  JOINED_NAME_MIN_CHARS,
   leaderBrandWordsOf,
+  registeredWordsOf,
   spellsJoined,
+  titleWordsOf,
 } from './brand-words';
 import { describedByOthers } from './descriptive-phrase';
 import { latinSpellingOf } from './latin-spelling';
@@ -285,6 +289,7 @@ function holdsRivalName(
 
 const COMPANY_WORDS: ReadonlySet<string> = new Set([
   'group',
+  'interactive',
   'media',
   'software',
   'team',
@@ -296,45 +301,51 @@ const isPublishedBy = (
   leader: SerpLeader,
   words: readonly string[],
 ): boolean => {
-  const developer = developerWordsOf(leader.developer);
+  const registered = registeredWordsOf(leader.developer);
+  const rest = registered.slice(words.length);
   return (
-    sameWords(developer.slice(0, words.length), words) &&
-    developer.slice(words.length).every((word) => COMPANY_WORDS.has(word))
+    sameWords(registered.slice(0, words.length), words) &&
+    rest.every((word) => LEGAL_FORMS.has(word) || COMPANY_WORDS.has(word)) &&
+    (rest.length === 0 || rest.some((word) => LEGAL_FORMS.has(word)))
   );
 };
 
-const opensTitle = (leader: SerpLeader, words: readonly string[]): boolean => {
-  const name = words.join('');
-  return (
-    leadsTitle(leader, words) ||
-    (name.length >= JOINED_NAME_MIN_CHARS &&
-      (titleWordsOf(leader.title)[0] ?? '').startsWith(name))
-  );
-};
+const CAMEL_HEAD = /^[\p{L}\p{M}]*?\p{Ll}\p{M}*(?=\p{Lu})/u;
 
-function publishedUnderTheName(
+const opensCamelCase = (title: string, name: string): boolean =>
+  name.length >= JOINED_NAME_MIN_CHARS &&
+  contentWords(CAMEL_HEAD.exec(title.trim())?.[0] ?? '').join('') === name;
+
+const opensTitle = (leader: SerpLeader, words: readonly string[]): boolean =>
+  leadsTitle(leader, words) || opensCamelCase(leader.title, words.join(''));
+
+function keepsPublishedName(
+  publisher: SerpLeader,
   words: readonly string[],
   leaders: readonly SerpLeader[],
   own: OwnIdentity,
 ): boolean {
-  const [first] = leaders;
-  if (
-    !first ||
-    isOwnLeader(first, own) ||
-    !opensTitle(first, words) ||
-    !isPublishedBy(first, words)
-  ) {
-    return false;
-  }
-  const others = leaders.filter(
-    (leader) => groupKey(leader) !== groupKey(first),
+  const namesakes = leaders.filter(
+    (leader) =>
+      groupKey(leader) !== groupKey(publisher) && carriesKeyword(leader, words),
   );
-  const namesakes = others.filter((leader) => carriesKeyword(leader, words));
   return (
     !namesakes.some((leader) => isOwnLeader(leader, own)) &&
     new Set(namesakes.map(groupKey)).size <= LEADER_NAMESAKE_GROUPS
   );
 }
+
+const publishedUnderTheName: LeaderWay = (words, leaders, own) =>
+  !containsName(own.listingWords ?? [], words) &&
+  leaders
+    .slice(0, LEADER_BRAND_RANKS)
+    .some(
+      (leader) =>
+        !isOwnLeader(leader, own) &&
+        opensTitle(leader, words) &&
+        isPublishedBy(leader, words) &&
+        keepsPublishedName(leader, words, leaders, own),
+    );
 
 const LATIN_LETTER = /\p{Script=Latin}/u;
 

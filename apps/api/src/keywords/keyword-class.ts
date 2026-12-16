@@ -9,11 +9,10 @@ import { SerpLeader } from '../scoring/score-signals';
 import {
   BrandName,
   brandNameOf,
+  containsName,
   contentWords,
   developerNameOf,
   developerWordsOf,
-  holdsJoined,
-  wordMatches,
 } from './brand-words';
 import {
   namedByLeaders,
@@ -42,11 +41,6 @@ export interface ClassifiableKeyword {
   serpRelevance: number | null;
   leaders?: readonly SerpLeader[];
 }
-
-const containsName = (words: readonly string[], name: BrandName): boolean =>
-  name.every((brandWord) =>
-    words.some((word) => wordMatches(word, brandWord)),
-  ) || holdsJoined(words, name);
 
 const sameName = (left: BrandName, right: BrandName): boolean =>
   new Set(left).size === new Set(right).size &&
@@ -89,6 +83,7 @@ export function profileForListing(
   const listed = (name: BrandName) => containsName(listing.words, name);
   return {
     ...profile,
+    identity: { ...profile.identity, listingWords: listing.words },
     own: [...profile.own, ...marketNames],
     competitors: profile.competitors.filter((name) => !listed(name)),
     categories: [...profile.categories, ...profile.competitors.filter(listed)],

@@ -45,6 +45,11 @@ export function developerWordsOf(developer: string | null): string[] {
   return contentWords(core.join(' '));
 }
 
+export const registeredWordsOf = (developer: string | null): string[] =>
+  tokenize(joinInitialisms(developer ?? ''))
+    .filter((word) => DEVELOPER_SUFFIXES.has(word) || !isStopword(word))
+    .map(searchKey);
+
 export const developerNameOf = (developer: string | null): BrandName | null =>
   asName(developerWordsOf(developer));
 
@@ -85,3 +90,11 @@ export function holdsJoined(
     return length > 1 || (length === 1 && words.length > 1);
   });
 }
+
+export const containsName = (
+  words: readonly string[],
+  name: BrandName,
+): boolean =>
+  name.every((brandWord) =>
+    words.some((word) => wordMatches(word, brandWord)),
+  ) || holdsJoined(words, name);

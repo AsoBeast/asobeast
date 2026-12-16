@@ -88,6 +88,10 @@ describe('keyword classes of stored searches', () => {
     ['battle league', 'BATTLE_LEAGUE_FOR_POKEMON_GP_MX'],
     ['go battle', 'GO_BATTLE_FOR_POKEMON_GP_MX'],
     ['dragon sword', 'DRAGON_SWORD_FOR_DRAGONSWORD_GP_KR'],
+    ['rain', 'RAIN_FOR_CARROT_AS_US'],
+    ['hourly', 'HOURLY_FOR_CARROT_AS_US'],
+    ['bill tracker', 'BILL_TRACKER_FOR_ZEROBUDGET_AS_US'],
+    ['call recorder', 'CALL_RECORDER_FOR_PHONE_GP_US'],
   ])('keeps %s generic', (_, name) => {
     expect(classOf(name)).toBe('generic');
   });
