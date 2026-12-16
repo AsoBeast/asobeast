@@ -225,6 +225,12 @@ describe("blockedStep", () => {
     );
   });
 
+  it("says the store shows more text than the field takes", () => {
+    expect(blockedStep("photo editor", ["over-limit"])).toBe(
+      'No field takes "photo editor" cleanly (the store shows more text there than you can save); keep tracking it as it is or pause it',
+    );
+  });
+
   it("names a store policy term", () => {
     expect(blockedStep("free vpn", ["policy-term"])).toBe(
       'No field takes "free vpn" cleanly (a store policy term); keep tracking it as it is or pause it',

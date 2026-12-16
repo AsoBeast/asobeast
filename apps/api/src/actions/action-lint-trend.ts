@@ -5,6 +5,7 @@ import {
   LintSubject,
   listingFieldAudits,
   listingFieldTexts,
+  liveFieldAudits,
 } from '../metadata/listing-field-audits';
 import { dailyPoints, TrendWindow } from './action-trend';
 import { LINT_ACTION_SEVERITY } from './rules/metadata-fix-lint';
@@ -44,10 +45,13 @@ export function lintErrorCount(
   ownNames: readonly string[],
 ): number | null {
   const texts = listingFieldTexts(snapshot, '');
-  const audit = listingFieldAudits(
+  const audit = liveFieldAudits(
     store,
-    texts,
-    lintContextOf(texts, listingOnly(ownNames)),
+    listingFieldAudits(
+      store,
+      texts,
+      lintContextOf(texts, listingOnly(ownNames)),
+    ),
   ).find((candidate) => candidate.field === field);
   return audit
     ? audit.issues.filter((issue) => issue.severity === LINT_ACTION_SEVERITY)

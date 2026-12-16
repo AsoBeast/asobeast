@@ -306,6 +306,25 @@ describe('MetadataService.audit', () => {
     ).not.toContain('policy-term');
   });
 
+  it('reports no error for a google play listing the store translated, and keeps it for a draft', async () => {
+    const { service } = build(Store.GOOGLE_PLAY, {
+      listings: {
+        home: listing('snap_us', 'Focus Timer'),
+        de: { ...listing('snap_de', 'Fokus Timer'), summary: 'a'.repeat(107) },
+      },
+      tracked: [],
+    });
+    const rulesOf = async (draft: { shortDescription: string } | null) =>
+      (await service.audit('app_1', 'de', null, draft)).fields
+        .find((field) => field.field === 'shortDescription')
+        ?.issues.map((issue) => issue.rule);
+
+    expect(await rulesOf(null)).toEqual(['store-translation']);
+    expect(await rulesOf({ shortDescription: 'b'.repeat(81) })).toContain(
+      'over-limit',
+    );
+  });
+
   it('never reads screenshots for a google play audit', async () => {
     const { service, appSnapshot, snapshotScreenshot } = build(
       Store.GOOGLE_PLAY,

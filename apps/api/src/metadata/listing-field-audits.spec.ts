@@ -3,6 +3,7 @@ import {
   lintContextOf,
   listingFieldAudits,
   ListingFieldTexts,
+  liveFieldAudits,
 } from './listing-field-audits';
 
 const texts = (
@@ -168,5 +169,60 @@ describe('lintContextOf', () => {
         { appName: null, competitorNames: [], trackedKeywords: [] },
       ),
     ).toMatchObject({ titleWords: [], subtitleWords: [], brandTokens: [] });
+  });
+});
+
+describe('liveFieldAudits', () => {
+  const liveOf = (store: Store, overrides: Partial<ListingFieldTexts>) =>
+    liveFieldAudits(store, auditOf(store, overrides));
+  const rulesOf = (fields: ReturnType<typeof liveOf>) =>
+    fields.flatMap(({ field, issues }) =>
+      issues.map(({ rule, severity }) => `${field} ${severity} ${rule}`),
+    );
+
+  it('reads a Google Play text over the limit as an automatic translation', () => {
+    const fields = liveOf(Store.GOOGLE_PLAY, {
+      title: 'Best Timer',
+      summary: 'a'.repeat(107),
+    });
+
+    expect(
+      fields.find(({ field }) => field === 'shortDescription')?.issues,
+    ).toEqual([
+      {
+        rule: 'store-translation',
+        severity: 'info',
+        message:
+          'Google Play shows 107 characters here and lets you save only 80, so this text is an automatic translation. Add your own translation in Play Console to replace it.',
+      },
+    ]);
+    expect(rulesOf(fields).filter((rule) => rule.includes(' error '))).toEqual(
+      [],
+    );
+  });
+
+  it('keeps the errors of a Google Play listing within its limits', () => {
+    expect(
+      rulesOf(
+        liveOf(Store.GOOGLE_PLAY, {
+          title: 'Best Timer',
+          summary: 'a'.repeat(80),
+        }),
+      ),
+    ).toContain('title error policy-term');
+  });
+
+  it('keeps a Google Play title over the limit as an error', () => {
+    expect(
+      rulesOf(
+        liveOf(Store.GOOGLE_PLAY, { title: 'a'.repeat(31), summary: 'Plan' }),
+      ),
+    ).toContain('title error over-limit');
+  });
+
+  it('keeps every App Store error', () => {
+    expect(
+      rulesOf(liveOf(Store.APP_STORE, { description: 'a'.repeat(4001) })),
+    ).toContain('description error over-limit');
   });
 });

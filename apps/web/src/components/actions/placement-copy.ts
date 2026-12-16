@@ -35,6 +35,7 @@ const BLOCK_REASON: Record<string, string> = {
   "contains-own-brand": "your own brand",
   "contains-competitor-brand": "a competitor's brand",
   "too-long": "too long for the field",
+  "over-limit": "the store shows more text there than you can save",
   "not-covered": "the store would not match the phrase there",
   "keyword-stuffing": "a repeated word",
   "only-free-words": "words the App Store ignores",
