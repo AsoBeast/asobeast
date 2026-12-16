@@ -234,6 +234,7 @@ const blockedPlacement = (
   block: PlacementBlock,
 ): KeywordPlacement => ({
   ...measure,
+  ...(block === KEYWORD_FIELD_UNSAVED ? { free: 0 } : {}),
   room: false,
   after: null,
   blockedBy: [block],
@@ -248,11 +249,6 @@ const keywordFieldKnown = ({ audit }: PlacementInputs): boolean => {
   );
 };
 
-const unsavedKeywordField = (measure: PlacementMeasure): KeywordPlacement => ({
-  ...blockedPlacement(measure, KEYWORD_FIELD_UNSAVED),
-  free: 0,
-});
-
 function swapIn(
   { keyword, swaps }: PlacementInputs,
   { field, needs, free }: PlacementMeasure,
@@ -266,12 +262,31 @@ function swapIn(
   };
 }
 
+interface FieldRoom {
+  limit: number;
+  chars: number;
+  missing: MissingWords | null;
+}
+
+function blockBeforeDraft(
+  inputs: PlacementInputs,
+  { field, words }: PlacementMeasure,
+  { limit, chars, missing }: FieldRoom,
+): PlacementBlock | null {
+  const { store } = inputs.audit.app;
+  if (missing === null) return ONLY_FREE_WORDS;
+  if (field === 'keywordField' && !keywordFieldKnown(inputs)) {
+    return KEYWORD_FIELD_UNSAVED;
+  }
+  if (isStoreTranslation(store, { field, chars, limit })) return 'over-limit';
+  return countChars(words) > limit ? 'too-long' : null;
+}
+
 function placementIn(
   inputs: PlacementInputs,
   field: MetadataField,
 ): KeywordPlacement {
-  const { store } = inputs.audit.app;
-  const limit = STORE_FIELD_LIMITS[store][field]!.limit;
+  const limit = STORE_FIELD_LIMITS[inputs.audit.app.store][field]!.limit;
   const missing = missingWords(inputs, field);
   const words = missing?.words ?? inputs.keyword.text;
   const current = fieldValue(inputs.built.fields, field);
@@ -281,14 +296,8 @@ function placementIn(
   const needs = countChars(addition);
   const free = freeChars(limit, chars);
   const measure = { field, words, needs, free };
-  if (missing === null) return blockedPlacement(measure, ONLY_FREE_WORDS);
-  if (field === 'keywordField' && !keywordFieldKnown(inputs)) {
-    return unsavedKeywordField(measure);
-  }
-  if (isStoreTranslation(store, { field, chars, limit })) {
-    return blockedPlacement(measure, 'over-limit');
-  }
-  if (countChars(words) > limit) return blockedPlacement(measure, 'too-long');
+  const block = blockBeforeDraft(inputs, measure, { limit, chars, missing });
+  if (block) return blockedPlacement(measure, block);
   const room = needs <= free;
   const witness = room ? `${current}${addition}` : words;
   const removes = keywordFieldMove(inputs, words);
