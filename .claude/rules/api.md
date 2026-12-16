@@ -124,7 +124,7 @@ The reference day, each app's own latest check, reads each keyword through `curr
 
 ## Domain rule 14: Every AI call goes through `AiGateway` and spends the monthly allowance
 
-- `OPENAI_CLIENT` is private to `AiModule`. A feature calls `AiGateway.spend`, or `reserve` when the request is accepted and `charge` when queued work runs, never the client. Reserve only after every check that can refuse, so a 4xx never costs a call.
+- `AI_CLIENT_RESOLVER` is private to `AiModule`, and `AiGateway` resolves the client per call. A feature calls `AiGateway.spend`, or `reserve` when the request is accepted and `charge` when queued work runs, never the client or resolver. Reserve only after every check that can refuse, so a 4xx never costs a call.
 - The allowance is `PLAN_LIMITS[plan].aiCallsPerMonth` per workspace per UTC month (`aiPeriodOf`), counted from the tenant-owned `AiCall` ledger (`reserved` and `counted` count, `released` does not); the meter on `GET /auth/plan` reads the same rows. A call counts when the model answered, usable or not (`UnusableAnswerError`), and is released when it never answered.
 - A spent allowance answers `429` with `aiAllowance` and `Retry-After`, never `402`, because the web sends every 402 to `/upgrade`. Self hosted is unlimited unless `AI_CALLS_PER_MONTH` is set; a Stripe trial gets `TRIAL_AI_CALLS_PER_MONTH` whatever the plan.
 - Every call asks for the one output ceiling `AI_MAX_OUTPUT_TOKENS` (default 16,384), because a reasoning model spends that budget before it answers; a feature never sets its own. A call someone waits on keeps the client's 60 s timeout; only a queued call (`background`, today the creative analysis) waits up to 180 s, in one SDK attempt, inside `CREATIVE_RUN_TIMEOUT_MS`.

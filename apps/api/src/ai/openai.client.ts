@@ -16,7 +16,9 @@ import { scrubText } from '../common/logging/log-redaction';
 import { Env } from '../config/env';
 import { AI_PROVIDER_WORDING, aiProviderOf } from './ai-provider';
 
-export const OPENAI_CLIENT = Symbol('OPENAI_CLIENT');
+export const AI_CLIENT_RESOLVER = Symbol('AI_CLIENT_RESOLVER');
+
+export type AiClientResolver = () => AiClient | null;
 
 export interface AiTextPart {
   type: 'text';

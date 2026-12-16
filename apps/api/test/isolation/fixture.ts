@@ -9,7 +9,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { API_TOKEN_PREFIX } from '@asobeast/shared';
 import { AppModule } from '../../src/app.module';
-import { AiClient, OPENAI_CLIENT } from '../../src/ai/openai.client';
+import { AI_CLIENT_RESOLVER, AiClient } from '../../src/ai/openai.client';
 import { StoreProviderRegistry } from '../../src/store-providers/store-provider.registry';
 import { NormalizedApp, StoreProvider } from '../../src/store-providers/types';
 import { useCookies } from '../helpers/session';
@@ -116,8 +116,8 @@ export async function createIsolationFixture(
   })
     .overrideProvider(StoreProviderRegistry)
     .useValue(registry)
-    .overrideProvider(OPENAI_CLIENT)
-    .useValue(aiClient)
+    .overrideProvider(AI_CLIENT_RESOLVER)
+    .useValue(() => aiClient)
     .compile();
 
   const app: INestApplication<App> = moduleFixture.createNestApplication();
