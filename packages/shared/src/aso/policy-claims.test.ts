@@ -28,6 +28,25 @@ describe('policyClaims', () => {
     ['Free Fire: Battlegrounds', 'title', { free: false }],
     ['Top Gear: Car Magazine', 'title', { top: false }],
     ['Hands-Free Calls', 'title', { free: false }],
+    ['Hands Free Dialer', 'title', { free: false }],
+    ['Gluten Free Recipes', 'title', { free: false }],
+    ['Crop Top Designs', 'title', { top: false }],
+    ['Best Friends Chat', 'title', { best: false }],
+    ['Top Gear Racing', 'title', { top: false }],
+    ['Free Kick Football', 'title', { free: false }],
+    ['The Best Habit Tracker', 'title', { best: true }],
+    ['Your Free VPN Proxy', 'title', { free: true }],
+    ['The Top Charts', 'title', { top: true }],
+    ['PDF Reader Free', 'title', { free: true }],
+    ['Photo Editor Best Filters', 'title', { best: true }],
+    ['Gluten Free Recipes Free', 'title', { free: true }],
+    ['Photo Editor Free Download', 'title', { free: true }],
+    ['VPN Free Unlimited', 'title', { free: true }],
+    ['Photo Editor Free for Android', 'title', { free: true }],
+    ['Chat Bot Top Rated', 'title', { top: true }],
+    ['Best Friends Free Download', 'title', { best: false, free: true }],
+    ['Best Friends 50% Off', 'title', { best: false }],
+    ['Free Kick Free Today', 'title', { free: true }],
     ['Notes 50% off sale', 'shortDescription', { sale: true }],
     ['Notes 50%-off sale', 'shortDescription', { sale: true }],
     ['Big sale today', 'shortDescription', { sale: true }],
@@ -107,6 +126,15 @@ describe('policyClaims with the names of the app', () => {
     ['Sale Price Tracker', ['com', 'salepricetracker']],
   ])('reads "%s" as the name of the app', (title, ownNames) => {
     expect(policyClaims(title, 'title', ownNames)).toEqual([]);
+  });
+
+  it('reads the opening words the package spells as a name', () => {
+    expect(
+      named('Best Buy Deals Finder', ['Best Buy', 'com', 'bestbuy', 'android']),
+    ).toEqual({ best: false });
+    expect(
+      named('Best Buy Deals: Best Prices', ['com', 'bestbuy', 'android']),
+    ).toEqual({ best: true });
   });
 
   it('keeps the claims of a title the names do not name', () => {

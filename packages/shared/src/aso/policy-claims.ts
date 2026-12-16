@@ -1,5 +1,5 @@
 import { listingSegments } from '../listing-segments';
-import { normalizeText, tokenize } from '../text';
+import { isStopword, normalizeText, tokenize } from '../text';
 import { namesTheApp } from './own-names';
 
 export type PolicyField = 'title' | 'shortDescription';
@@ -44,6 +44,38 @@ const CLAIM_NEIGHBOURS: ReadonlySet<string> = new Set([
   'today',
 ]);
 const COMPOUND_FREE = 'free';
+const COMPOUND_CLAIMS: Readonly<Record<string, ReadonlySet<string>>> = {
+  free: new Set([
+    'app',
+    'apps',
+    'download',
+    'downloads',
+    'for',
+    'install',
+    'online',
+    'trial',
+    'unlimited',
+  ]),
+  top: new Set(['app', 'apps', 'chart', 'charts', 'ranked', 'rated']),
+};
+const FIXED_PHRASES: Readonly<Record<string, ReadonlySet<string>>> = {
+  best: new Set(['friend', 'friends', 'man', 'western']),
+  top: new Set(['down', 'gear', 'hat', 'model', 'secret', 'spin']),
+  free: new Set([
+    'diving',
+    'fall',
+    'hand',
+    'kick',
+    'kicks',
+    'range',
+    'running',
+    'spirit',
+    'style',
+    'throw',
+    'throws',
+    'will',
+  ]),
+};
 const RANK_CLAIM = /#\s?1(?!\d)/;
 const DIGIT = /\p{N}/u;
 const HYPHENATED = /\p{L}-$/u;
@@ -80,20 +112,46 @@ const claimNeighbour = (token: string | undefined): boolean =>
   token !== undefined &&
   (DIGIT.test(token) || CLAIM_WORDS.has(token) || CLAIM_NEIGHBOURS.has(token));
 
+const opensFixedPhrase = (term: string, { after }: Occurrence): boolean =>
+  after !== undefined && FIXED_PHRASES[term]?.has(after) === true;
+
+const endsCompound = (term: string, { before, after }: Occurrence): boolean =>
+  before !== undefined &&
+  after !== undefined &&
+  !isStopword(before) &&
+  COMPOUND_CLAIMS[term]?.has(after) === false;
+
+const opensAppName = (
+  term: string,
+  { before, after }: Occurrence,
+  ownNames: readonly string[],
+): boolean =>
+  before === undefined &&
+  after !== undefined &&
+  namesTheApp(`${term} ${after}`, ownNames);
+
+interface ClaimContext {
+  field: PolicyField;
+  nameSegment: number | null;
+  ownNames: readonly string[];
+}
+
 function wordClaim(
   term: string,
   occurrence: Occurrence,
-  nameSegment: number | null,
-  field: PolicyField,
+  { field, nameSegment, ownNames }: ClaimContext,
 ): boolean {
   if (term === COMPOUND_FREE && occurrence.hyphenated) return false;
+  if (opensFixedPhrase(term, occurrence)) return false;
   if (claimNeighbour(occurrence.before) || claimNeighbour(occurrence.after)) {
     return true;
   }
   return (
     field === 'title' &&
     TITLE_CLAIM_WORDS.has(term) &&
-    occurrence.segment !== nameSegment
+    occurrence.segment !== nameSegment &&
+    !endsCompound(term, occurrence) &&
+    !opensAppName(term, occurrence, ownNames)
   );
 }
 
@@ -102,8 +160,16 @@ const claimSegments = (text: string): string[] =>
     (segment) => tokenize(segment).length > 0,
   );
 
-function wordClaims(segments: string[], field: PolicyField): PolicyClaim[] {
-  const nameSegment = segments.length > 1 ? 0 : null;
+function wordClaims(
+  segments: string[],
+  field: PolicyField,
+  ownNames: readonly string[],
+): PolicyClaim[] {
+  const context: ClaimContext = {
+    field,
+    nameSegment: segments.length > 1 ? 0 : null,
+    ownNames,
+  };
   return PLAY_CLAIM_WORDS.flatMap((term) => {
     const occurrences = segments.flatMap((segment, index) =>
       occurrencesIn(segment, index, term),
@@ -114,7 +180,7 @@ function wordClaims(segments: string[], field: PolicyField): PolicyClaim[] {
           {
             term,
             claim: occurrences.some((occurrence) =>
-              wordClaim(term, occurrence, nameSegment, field),
+              wordClaim(term, occurrence, context),
             ),
           },
         ];
@@ -138,7 +204,7 @@ export function policyClaims(
     field === 'title' && segments.length === 1 && namesTheApp(text, ownNames);
   const rank = RANK_CLAIM.exec(text);
   return [
-    ...(ownName ? [] : wordClaims(segments, field)),
+    ...(ownName ? [] : wordClaims(segments, field, ownNames)),
     ...phraseClaims(text),
     ...(rank ? [{ term: rank[0], claim: true }] : []),
   ];
