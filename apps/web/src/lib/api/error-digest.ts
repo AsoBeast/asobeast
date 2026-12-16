@@ -76,6 +76,10 @@ export function readApiErrorDigest(
 }
 
 export function answerOf(error: unknown): ApiErrorDigest | null {
-  const digest: unknown = (error as { digest?: unknown })?.digest;
-  return typeof digest === "string" ? readApiErrorDigest(digest) : null;
+  if (typeof error !== "object" || error === null || !("digest" in error)) {
+    return null;
+  }
+  return typeof error.digest === "string"
+    ? readApiErrorDigest(error.digest)
+    : null;
 }

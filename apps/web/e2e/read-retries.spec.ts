@@ -95,7 +95,8 @@ test("a read the proxy could not deliver is sent once more and recovers", async 
 
   await expect(keywordRow(page, "minutnik skupienia")).toBeVisible();
   expect(sentAt).toHaveLength(2);
-  expect(sentAt[1]! - sentAt[0]!).toBeGreaterThanOrEqual(900);
+  const [first = Number.NaN, second = Number.NaN] = sentAt;
+  expect(second - first).toBeGreaterThanOrEqual(900);
 });
 
 for (const { failure, answer } of [
