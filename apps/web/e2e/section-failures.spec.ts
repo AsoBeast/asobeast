@@ -136,6 +136,27 @@ test("another market reads a section that failed for the first one", async ({
   }
 });
 
+test("a market that failed is read again when the viewer returns to it", async ({
+  page,
+}) => {
+  const summary = await failReads(page, SUMMARY_PATH, ofPoland);
+  await page.goto(OVERVIEW);
+  await chooseMarket(page, "PL · Poland");
+  await expect(
+    sectionError(page, "Keyword movers could not be loaded"),
+  ).toBeVisible();
+  await chooseMarket(page, "All markets");
+  await expect(tile(page, "Visibility")).toContainText("62");
+
+  summary.recover();
+  await chooseMarket(page, "PL · Poland");
+
+  await expect(tile(page, "Visibility")).toContainText("19");
+  for (const title of SUMMARY_SECTIONS) {
+    await expect(sectionError(page, title)).toHaveCount(0);
+  }
+});
+
 test("a chart that fails keeps the figures above it and follows the range", async ({
   page,
 }) => {

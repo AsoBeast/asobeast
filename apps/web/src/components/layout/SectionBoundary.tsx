@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryCache } from "@tanstack/react-query";
 import { catchError, type ErrorInfo } from "next/error";
 import { useReportUnexpected } from "@/lib/use-report-unexpected";
 import { ErrorState, type ErrorLayout } from "./ErrorState";
@@ -13,7 +13,14 @@ interface SectionBoundaryProps {
   className?: string;
 }
 
-function useResetOnceReadable(thrown: unknown, reset: () => void): void {
+function forgetFailedRead(cache: QueryCache, hash: string): void {
+  const query = cache.get(hash);
+  if (query?.state.status === "error" && query.getObserversCount() === 0) {
+    cache.remove(query);
+  }
+}
+
+function useFailedRead(thrown: unknown, reset: () => void): void {
   const client = useQueryClient();
   const readHash = useMemo(
     () =>
@@ -31,7 +38,11 @@ function useResetOnceReadable(thrown: unknown, reset: () => void): void {
       if (cache.get(readHash)?.state.data !== undefined) reset();
     };
     resetWhenRead();
-    return cache.subscribe(resetWhenRead);
+    const stop = cache.subscribe(resetWhenRead);
+    return () => {
+      stop();
+      forgetFailedRead(cache, readHash);
+    };
   }, [client, readHash, reset]);
 }
 
@@ -64,7 +75,7 @@ function FailedSection({
     () => (thrown instanceof Error ? thrown : new Error(String(thrown))),
     [thrown],
   );
-  useResetOnceReadable(thrown, reset);
+  useFailedRead(thrown, reset);
   useResetOnNewSubject(subject, reset);
   if (title === undefined) return <HiddenFailure error={error} />;
   return (
