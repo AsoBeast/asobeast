@@ -11,6 +11,11 @@ import { actionItem } from "./action-test-item";
 const LONG_KEYWORD =
   "pomodoro timer for deep focus sessions and study breaks with ambient sounds";
 
+const COVERED_STEP =
+  "AsoBeast confirms the fix when your listing holds the keyword";
+const HELD_AGAIN_STEP =
+  "AsoBeast confirms the fix when the keyword is back at the position it held";
+
 const WITH_EVIDENCE = ACTIONS.filter((item) => item.evidence !== null);
 
 const onStore = (item: ActionItem, store: ActionItem["scope"]["store"]) => ({
@@ -62,7 +67,7 @@ describe("actionSteps", () => {
   it("moves a keyword near the top 10 into a strong field on each store", () => {
     const push = ACTIONS.find((item) => item.id === "act-push")!;
     const confirmation =
-      "AsoBeast confirms the fix when the keyword reaches the top 10 or stops qualifying";
+      "AsoBeast confirms the fix when the keyword reaches the top 10 or your strongest fields hold it";
 
     expect(actionSteps(push)).toEqual([
       `Move "${LONG_KEYWORD}" into the subtitle or the title`,
@@ -110,7 +115,7 @@ describe("actionSteps", () => {
         "Open the metadata workbench",
         'Add "free vpn" to the full description',
         "Publish the listing change in Play Console",
-        CONFIRMATION_STEP,
+        COVERED_STEP,
       ]);
     });
 
@@ -138,7 +143,7 @@ describe("actionSteps", () => {
         "Open the metadata workbench",
         'Add "editor" to the subtitle ("photo" is already in your listing)',
         "Ship the change with your next release",
-        CONFIRMATION_STEP,
+        COVERED_STEP,
       ]);
     });
 
@@ -200,7 +205,7 @@ describe("actionSteps", () => {
         }),
       ).toEqual([
         'No field takes "free vpn" cleanly (a store policy term); keep tracking it as it is or pause it',
-        CONFIRMATION_STEP,
+        COVERED_STEP,
       ]);
     });
 
@@ -212,7 +217,7 @@ describe("actionSteps", () => {
         }),
       ).toEqual([
         'Wait for the listing change that moves "habit tracker" out of the keyword field to go live; AsoBeast can advise it again if the change never goes out and the keyword still needs it',
-        CONFIRMATION_STEP,
+        COVERED_STEP,
       ]);
     });
 
@@ -302,7 +307,7 @@ describe("actionSteps", () => {
         'Add "best photo editor" to the title',
         "Keep the words together and in this order",
         "Publish the listing change in Play Console",
-        "AsoBeast confirms the fix when the keyword reaches the top 10 or stops qualifying",
+        "AsoBeast confirms the fix when the keyword reaches the top 10 or your strongest fields hold it",
       ]);
     });
 
@@ -338,7 +343,7 @@ describe("actionSteps", () => {
         "Open the metadata workbench",
         'Put "habit tracker" in the subtitle, or in the keyword field (18 characters free)',
         "Ship the change with your next release",
-        CONFIRMATION_STEP,
+        COVERED_STEP,
       ]);
     });
   });
@@ -360,7 +365,7 @@ describe("actionSteps", () => {
         expect(steps).toEqual([
           'See who entered the top 10 for "streak counter"',
           `"streak counter" is a competitor's brand, so it stays out of your listing`,
-          CONFIRMATION_STEP,
+          HELD_AGAIN_STEP,
         ]);
         expect(steps.join(" ")).not.toMatch(/Strengthen|Compare their/);
       },
@@ -371,7 +376,7 @@ describe("actionSteps", () => {
         'See who entered the top 10 for "streak counter"',
         "Compare their title and subtitle with yours",
         'Strengthen "streak counter" in your strongest field if the position matters',
-        CONFIRMATION_STEP,
+        HELD_AGAIN_STEP,
       ]);
       expect(actionSteps(onStore(defend, "GOOGLE_PLAY"))[1]).toBe(
         "Compare their title and short description with yours",
@@ -409,7 +414,7 @@ describe("actionSteps", () => {
       "Open the reviews that need a reply, lowest first",
       "Draft or write each reply, copy it and paste it in Play Console",
       "Mark the review as replied; AsoBeast also sees the reply on the store the next day",
-      CONFIRMATION_STEP,
+      "AsoBeast confirms the fix when the low reviews it found have a reply",
     ]);
   });
 
@@ -420,7 +425,7 @@ describe("actionSteps", () => {
       'Read the low reviews that mention "crashes on launch"',
       "Check what changed in version 4.2.0",
       "Reply from the reviews page where a fix is coming",
-      CONFIRMATION_STEP,
+      "AsoBeast never confirms this fix by itself, because a complaint nobody repeats is not proof that it was fixed",
     ]);
   });
 
@@ -473,7 +478,7 @@ describe("actionSteps", () => {
   it("falls back to the rule title for degraded evidence", () => {
     expect(actionSteps(actionItem())).toEqual([
       "Add a high-opportunity keyword to your metadata",
-      CONFIRMATION_STEP,
+      COVERED_STEP,
     ]);
   });
 });

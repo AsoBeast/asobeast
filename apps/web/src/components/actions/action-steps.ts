@@ -25,8 +25,16 @@ export const CONFIRMATION_STEP =
   "AsoBeast confirms the fix when this recommendation stops firing";
 
 const RULE_CONFIRMATION: Partial<Record<ActionRule, string>> = {
+  "keyword.add_uncovered":
+    "AsoBeast confirms the fix when your listing holds the keyword",
+  "keyword.defend":
+    "AsoBeast confirms the fix when the keyword is back at the position it held",
   "keyword.push_to_top10":
-    "AsoBeast confirms the fix when the keyword reaches the top 10 or stops qualifying",
+    "AsoBeast confirms the fix when the keyword reaches the top 10 or your strongest fields hold it",
+  "reviews.investigate_theme":
+    "AsoBeast never confirms this fix by itself, because a complaint nobody repeats is not proof that it was fixed",
+  "reviews.reply_negative":
+    "AsoBeast confirms the fix when the low reviews it found have a reply",
   "listing.ship_update":
     "AsoBeast confirms the fix when the store shows the new update",
   "conversion.investigate_drop":
