@@ -84,6 +84,20 @@ test("the sheet writes out the steps and ends with the confirmation", async ({
   await expect(steps.last()).toHaveText(/^AsoBeast confirms the fix/);
 });
 
+test("the steps end with a reminder to check them first", async ({ page }) => {
+  await page.goto("/actions?action=act-uncovered");
+
+  const howToFix = page
+    .getByRole("dialog")
+    .getByRole("heading", { name: "How to fix" })
+    .locator("xpath=..");
+  await expect(
+    howToFix.getByText(
+      "These steps come from your tracked data, which cannot show everything about your app. Check that they fit before you act on them.",
+    ),
+  ).toBeVisible();
+});
+
 test("the steps name the field a keyword goes into, or why none takes it", async ({
   page,
   context,

@@ -85,8 +85,8 @@ export function metadataAuditVariant(
     return {
       ...audit,
       keywordFieldSuggestion: {
-        value: "focus,timer,habits",
-        charactersUsed: 18,
+        value: "habits",
+        charactersUsed: 6,
         charactersLimit: 100,
         addedTerms: ["habits"],
       },

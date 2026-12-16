@@ -16,6 +16,7 @@ import { Card } from "@/components/ui/card";
 import { editLocalizationHref } from "@/lib/app-localizations";
 import { formatList } from "@/lib/format";
 import { localizationName } from "@/lib/localizations";
+import { KEYWORD_FIELD_SUGGESTION_NOTICE } from "@/lib/suggestion-copy";
 
 const COPIED_MS = 1500;
 
@@ -96,6 +97,9 @@ export function KeywordFieldSuggestionRow({
               </Link>
             ) : null}
           </div>
+          <p className="basis-full text-caption text-muted-foreground">
+            {KEYWORD_FIELD_SUGGESTION_NOTICE}
+          </p>
         </div>
       )}
     </section>
