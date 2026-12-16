@@ -135,24 +135,33 @@ describe("busyRetry", () => {
 });
 
 describe("noteWhileBusy", () => {
-  const BUSY = "The server is busy. Trying again in a few seconds.";
+  const FEW = "The server is busy. Trying again in a few seconds.";
+  const mutation = (
+    isPending: boolean,
+    failureCount: number,
+    waitSeconds = 4,
+  ) => ({
+    isPending,
+    failureCount,
+    failureReason: failureCount > 0 ? apiError(503, waitSeconds) : null,
+  });
 
   it("says the server is busy only while a mutation waits between tries", () => {
-    expect(noteWhileBusy({ isPending: true, failureCount: 1 }, null)).toBe(
-      BUSY,
-    );
-    expect(noteWhileBusy({ isPending: true, failureCount: 0 }, null)).toBe(
-      null,
-    );
-    expect(noteWhileBusy({ isPending: false, failureCount: 1 }, null)).toBe(
-      null,
+    expect(noteWhileBusy(mutation(true, 1), null)).toBe(FEW);
+    expect(noteWhileBusy(mutation(true, 0), null)).toBe(null);
+    expect(noteWhileBusy(mutation(false, 1), null)).toBe(null);
+  });
+
+  it("names a wait that is longer than a few seconds", () => {
+    expect(noteWhileBusy(mutation(true, 1, 30), null)).toBe(
+      "The server is busy. Trying again in about 30 seconds.",
     );
   });
 
   it("keeps the form's own note when nothing waits", () => {
-    expect(
-      noteWhileBusy({ isPending: false, failureCount: 0 }, "Not supported"),
-    ).toBe("Not supported");
+    expect(noteWhileBusy(mutation(false, 0), "Not supported")).toBe(
+      "Not supported",
+    );
   });
 });
 

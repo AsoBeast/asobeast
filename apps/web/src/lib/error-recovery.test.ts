@@ -86,8 +86,49 @@ describe("recoveryFor", () => {
     });
   });
 
-  it("names the self hosted stack when the proxy times out", () => {
-    expect(recoveryFor(apiError(504)).body).toContain("api container");
+  it("says a read that timed out took too long and when to try again", () => {
+    expect(recoveryFor(apiError(504, "upstream timed out", 30))).toEqual({
+      title: "This took too long",
+      body: "AsoBeast did not answer in time. Try again in a minute.",
+      action: { kind: "retry" },
+      expected: true,
+    });
+  });
+
+  it("explains a busy server without the message of its database", () => {
+    const error = apiError(503, "The database took too long to answer.", 30);
+
+    expect(recoveryFor(error)).toEqual({
+      title: "This could not be loaded",
+      body: "The server is busy right now. Your data is safe. Try again in 30 seconds.",
+      action: { kind: "retry" },
+      expected: true,
+    });
+  });
+
+  it("explains a busy server the same across the server boundary", () => {
+    const busy = apiError(503, "The database took too long to answer.", 30);
+    const crossed = Object.assign(new Error("An error occurred"), {
+      digest: busy.digest,
+    });
+
+    expect(recoveryFor(crossed)).toEqual(recoveryFor(busy));
+  });
+
+  it("keeps the message of an unavailable answer that names no wait", () => {
+    expect(recoveryFor(apiError(503, "No AI key is set")).body).toBe(
+      "No AI key is set",
+    );
+  });
+
+  it.each([
+    ["an expired session", apiError(401)],
+    ["a timeout", apiError(504)],
+    ["an unknown failure", new Error("boom")],
+  ])("words %s without a dash for punctuation or jargon", (_case, error) => {
+    const { title, body } = recoveryFor(error);
+
+    expect(`${title} ${body}`).not.toMatch(/[—–]|transient|container|Redis/);
   });
 
   it("surfaces the envelope message for a server failure", () => {

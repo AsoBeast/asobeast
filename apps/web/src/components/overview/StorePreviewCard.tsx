@@ -1,6 +1,5 @@
 "use client";
 
-import { Suspense } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useMarket } from "@/components/app-detail/use-market";
 import { CollapsedSectionsProvider } from "@/components/layout/CollapsedSections";
@@ -11,6 +10,7 @@ import { StorePreviewSkeleton } from "@/components/store-preview/StorePreviewSke
 import { usePreviewScreenshots } from "@/components/store-preview/use-preview-screenshots";
 import { queryMarket } from "@/lib/market";
 import { appListingOptions } from "@/lib/queries";
+import { OverviewSection } from "./OverviewSection";
 import { OVERVIEW_SECTION } from "./overview-sections";
 
 function LiveStorePreview({ id }: { id: string }) {
@@ -40,9 +40,13 @@ export function StorePreviewCard({
         section={OVERVIEW_SECTION.storePreview}
         title="In the store"
       >
-        <Suspense fallback={<StorePreviewSkeleton />}>
+        <OverviewSection
+          title="The store preview could not be loaded"
+          layout="embedded"
+          skeleton={<StorePreviewSkeleton />}
+        >
           <LiveStorePreview id={id} />
-        </Suspense>
+        </OverviewSection>
       </CollapsibleCard>
     </CollapsedSectionsProvider>
   );

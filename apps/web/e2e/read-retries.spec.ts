@@ -67,7 +67,9 @@ test("a read that timed out is not sent again", async ({ page }) => {
 
   await page.waitForTimeout(PAST_NAMED_WAIT_MS);
   expect(sentAt).toHaveLength(1);
-  await expect(readError(page)).toContainText("Check that the api container");
+  await expect(readError(page)).toContainText(
+    "AsoBeast did not answer in time",
+  );
 });
 
 test("a read the server failed is not sent again", async ({ page }) => {

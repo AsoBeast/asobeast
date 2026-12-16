@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { cookies } from "next/headers";
 import {
   dehydrate,
@@ -6,41 +5,10 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import type { AppDetail } from "@asobeast/shared";
-import { ActionsSummaryCard } from "@/components/actions/ActionsSummaryCard";
-import { MarketSwitcher } from "@/components/app-detail/MarketSwitcher";
-import { PrintReportButton } from "@/components/app-detail/PrintReportButton";
 import { TOP_ACTION_LIMIT } from "@/lib/action-filters";
-import { AlertsNudge } from "@/components/onboarding/AlertsNudge";
-import { FirstRunTimeline } from "@/components/onboarding/FirstRunTimeline";
-import { CategoryRankCard } from "@/components/overview/CategoryRankCard";
-import { CompetitorMovesCard } from "@/components/overview/CompetitorMovesCard";
-import { CoverageCard } from "@/components/overview/CoverageCard";
-import { FunnelCard } from "@/components/overview/FunnelCard";
-import { MoversCard } from "@/components/overview/MoversCard";
-import { RatingsByMarketCard } from "@/components/overview/RatingsByMarketCard";
 import { OVERVIEW_SECTION } from "@/components/overview/overview-sections";
-import { StorePreviewCard } from "@/components/overview/StorePreviewCard";
 import { KNOWN_SECTIONS } from "@/components/layout/known-sections";
-import { OverviewReportHeader } from "@/components/overview/OverviewReportHeader";
-import { OverviewPulse } from "@/components/overview/OverviewPulse";
 import { RATING_CHANGE_RANGE } from "@/components/overview/rating-trend";
-import {
-  CoverageCardSkeleton,
-  FunnelCardSkeleton,
-  OverviewMarketSkeleton,
-  OverviewPulseSkeleton,
-  SnapshotFactsSkeleton,
-} from "@/components/overview/skeletons";
-import {
-  SPLIT_NARROW,
-  SPLIT_ROW,
-  SPLIT_WIDE,
-} from "@/components/overview/layout-classes";
-import {
-  DoNextCardSkeleton,
-  PortfolioMoversCardSkeleton,
-} from "@/components/dashboard/skeletons";
-import { SnapshotFacts } from "@/components/overview/SnapshotFacts";
 import {
   COLLAPSED_COOKIE_NAME,
   parseCollapsed,
@@ -67,7 +35,6 @@ import {
 import { FUNNEL_SERIES_DAYS } from "@/lib/funnel";
 import { keywordScope, queryMarket, resolveMarket } from "@/lib/market";
 import { presetToRange } from "@/lib/ranges";
-import { ratesByMarket } from "@/lib/ratings-by-market";
 import {
   marketParser,
   rangeParser,
@@ -77,6 +44,7 @@ import {
   visibilityViewParser,
   type VisibilityView,
 } from "@/lib/search-params";
+import { OverviewPage } from "@/components/overview/OverviewPage";
 
 interface ChartScope {
   id: string;
@@ -194,82 +162,10 @@ export default async function AppOverviewPage({
       : null,
   ]);
   await Promise.all([firstRun, ratingChange, competitorMoves]);
-  const byMarket = ratesByMarket(app.store);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <div className="page-wide @container/overview flex flex-col gap-6">
-        <Suspense fallback={null}>
-          <OverviewReportHeader id={id} />
-        </Suspense>
-
-        <FirstRunTimeline id={id} />
-
-        <AlertsNudge id={id} />
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Suspense fallback={<SnapshotFactsSkeleton />}>
-            <SnapshotFacts id={id} />
-          </Suspense>
-          <div className="flex flex-wrap items-center gap-3">
-            <Suspense fallback={<OverviewMarketSkeleton />}>
-              <MarketSwitcher id={id} allowAll />
-            </Suspense>
-            <PrintReportButton />
-          </div>
-        </div>
-
-        <Suspense fallback={<OverviewPulseSkeleton />}>
-          <OverviewPulse id={id} />
-        </Suspense>
-
-        <div className={SPLIT_ROW}>
-          <div className={SPLIT_WIDE}>
-            <Suspense fallback={<PortfolioMoversCardSkeleton />}>
-              <MoversCard id={id} />
-            </Suspense>
-          </div>
-          <div className={SPLIT_NARROW}>
-            <Suspense fallback={<DoNextCardSkeleton />}>
-              <ActionsSummaryCard appId={id} />
-            </Suspense>
-            <Suspense fallback={<CoverageCardSkeleton />}>
-              <CoverageCard id={id} />
-            </Suspense>
-            {app.isCompetitor ? null : (
-              <StorePreviewCard id={id} collapsed={[...collapsed]} />
-            )}
-          </div>
-        </div>
-
-        {app.isCompetitor ? null : (
-          <>
-            <Suspense fallback={null}>
-              <CompetitorMovesCard id={id} />
-            </Suspense>
-            <Suspense fallback={<FunnelCardSkeleton store={app.store} />}>
-              <FunnelCard id={id} store={app.store} />
-            </Suspense>
-          </>
-        )}
-
-        {byMarket ? (
-          <div className={SPLIT_ROW}>
-            <div className={SPLIT_WIDE}>
-              <CategoryRankCard id={id} />
-            </div>
-            <div className={SPLIT_NARROW}>
-              <RatingsByMarketCard
-                id={id}
-                canTrack={!app.isCompetitor}
-                collapsed={[...collapsed]}
-              />
-            </div>
-          </div>
-        ) : (
-          <CategoryRankCard id={id} />
-        )}
-      </div>
+      <OverviewPage app={app} collapsed={collapsed} />
     </HydrationBoundary>
   );
 }

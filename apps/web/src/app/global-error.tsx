@@ -148,9 +148,7 @@ export default function GlobalError({
             unoptimized
           />
           <h1>Something went wrong</h1>
-          <p>
-            {`${PRODUCT_NAME} could not render this page. Trying again usually clears a transient failure.`}
-          </p>
+          <p>{`${PRODUCT_NAME} could not render this page. Try again.`}</p>
           <button type="button" onClick={retry}>
             <RotateCw size={16} aria-hidden="true" />
             <span>Try again</span>

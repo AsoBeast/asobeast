@@ -743,6 +743,12 @@ export const actionKeys = {
     ["actions", "activity", scope] as const,
   aiStatus: ["actions", "ai-status"] as const,
   appRoot: (id: string) => [...appKeys.detail(id), "actions"] as const,
+  readsOfApp: (id: string) =>
+    [
+      ["actions", "list", id],
+      ["actions", "summary", { appId: id }],
+      ["actions", "activity", { appId: id }],
+    ] as const,
 };
 
 export const actionsOptions = (filters: ActionFilters, appId?: string) =>
