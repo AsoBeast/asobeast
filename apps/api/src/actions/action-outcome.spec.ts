@@ -114,6 +114,26 @@ describe('measureOutcome', () => {
     });
   });
 
+  it.each([
+    ['worsened', 45, null, 30],
+    ['improved', null, 45, 30],
+    ['worsened', 200, null, 200],
+    ['unchanged', null, null, 30],
+  ])(
+    'reads a keyword as %s when it goes from %s to %s in a list of %s apps',
+    (verdict, before, after, depth) => {
+      const outcome = measureOutcome(
+        trend([point(0, before), point(5, after)], { depth }),
+        CLOSED,
+      );
+
+      expect(outcome).toMatchObject({ before, after, verdict });
+      expect(Math.sign(outcome.change ?? 0)).toBe(
+        { worsened: 1, improved: -1, unchanged: 0 }[verdict],
+      );
+    },
+  );
+
   it('rounds the change to one decimal', () => {
     const rating = { metric: 'rating', direction: 'higher_is_better' } as const;
 
