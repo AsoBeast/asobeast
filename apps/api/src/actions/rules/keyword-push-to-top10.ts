@@ -16,7 +16,12 @@ import { median } from '../../scoring/curves';
 import { OPPORTUNITY_MIN_RELEVANCE } from '../../scoring/opportunity';
 import type { ActionContext, ActionContextApp } from '../action-context';
 import { actionFingerprint } from '../action-fingerprint';
-import { clampUnit, scoreImpact } from '../action-impact';
+import {
+  clampUnit,
+  ImpactTerms,
+  NO_TERMS,
+  scoreImpact,
+} from '../action-impact';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { MarketPlan } from '../placement-plan';
@@ -86,6 +91,19 @@ function bandHistoryOf(
 
 const isJudged = ({ observedDays }: BandHistory): boolean =>
   observedDays >= PUSH_MIN_DAYS_IN_BAND;
+
+const pushTerms = (
+  latestPosition: number,
+  volume: number | null,
+  history: BandHistory,
+): ImpactTerms =>
+  isJudged(history)
+    ? {
+        reach: (volume ?? 0) / 100,
+        severity: clampUnit((PUSH_MAX_POSITION + 1 - latestPosition) / 10),
+        confidence: history.daysInBand / PUSH_WINDOW_DAYS,
+      }
+    : NO_TERMS;
 
 function qualifies(
   keyword: TrackedKeywordItem,
@@ -169,13 +187,7 @@ function candidate(
     country: market.country,
     keywordId: keyword.keywordId,
     discriminator: null,
-    terms: {
-      reach: (keyword.volume ?? 0) / 100,
-      severity: clampUnit(
-        (PUSH_MAX_POSITION + 1 - keyword.latestPosition) / 10,
-      ),
-      confidence: history.daysInBand / PUSH_WINDOW_DAYS,
-    },
+    terms: pushTerms(keyword.latestPosition, keyword.volume, history),
     evidence,
     ...(!judged || isBlocked(advice) ? { withheld: true as const } : {}),
   };

@@ -7,7 +7,7 @@ import {
 import type { SerpSnapshotDay } from '../../rankings/serp-movers';
 import type { ActionContextApp, ActionRankingDay } from '../action-context';
 import { actionFingerprint } from '../action-fingerprint';
-import { scoreImpact } from '../action-impact';
+import { NO_TERMS, scoreImpact } from '../action-impact';
 import { FIELD_TAKEN_BLOCK } from '../placement-plan';
 import type { ActionMarketMetadata } from '../action-market-metadata';
 import {
@@ -101,6 +101,7 @@ describe('keyword.push_to_top10', () => {
     ]);
 
     expect(detection.withheld).toBe(true);
+    expect(detection.terms).toEqual(NO_TERMS);
     expect(detection.evidence).toMatchObject({
       bestPosition: 12,
       daysInBand: days.length,
