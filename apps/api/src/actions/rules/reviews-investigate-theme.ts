@@ -212,10 +212,8 @@ function detectForApp(
   const negativeOf = (reviews: ActionReview[]) =>
     reviews.filter((review) => review.score <= reviewScoreMax);
   const negative = negativeOf(forVersion);
-  const previousNegative = negativeOf(forPrevious);
-  if (negative.length === 0 || previousNegative.length === 0) return [];
 
-  const previous = reviewIdsByPhrase(previousNegative, app);
+  const previous = reviewIdsByPhrase(negativeOf(forPrevious), app);
   const grown = [...reviewIdsByPhrase(negative, app)]
     .map(([theme, reviewIds]): ThemeGrowth => {
       const previousMentions = previous.get(theme)?.length ?? 0;
