@@ -93,7 +93,6 @@ const KEYWORD_FIELD_FIXES: Readonly<Record<string, string>> = Object.freeze({
   'contains-generic-word':
     'Words like \u201capp\u201d and \u201cfree\u201d waste characters.',
   'contains-own-brand': 'Your app and company name are already searchable.',
-  'contains-competitor-brand': "Other apps' names are not allowed.",
   'short-keyword': 'Apple may ignore keywords of two characters or fewer.',
   'space-after-comma':
     'Spaces after commas spend characters Apple does not index.',
@@ -126,6 +125,11 @@ const lengthAdvice = (
   };
 };
 
+const JUDGED_BY_USE: ReadonlySet<string> = new Set([
+  'policy-term',
+  'contains-competitor-brand',
+]);
+
 const policyAdvice = (
   issues: LintIssue[],
   field: string,
@@ -136,16 +140,17 @@ const policyAdvice = (
     return null;
   }
   const term = first.offendingText ?? first.rule;
-  const unclaimed = first.rule === 'policy-term' && first.severity !== 'error';
+  const ownerDecides =
+    JUDGED_BY_USE.has(first.rule) && first.severity !== 'error';
   const title =
     first.rule === 'keyword-stuffing'
       ? `Say \u201c${term}\u201d once in your ${field}`
-      : unclaimed
+      : ownerDecides
         ? `Check \u201c${term}\u201d in your ${field}`
         : `Remove \u201c${term}\u201d from your ${field}`;
   return {
     title,
-    fix: unclaimed ? first.message : (fixes[first.rule] ?? first.message),
+    fix: ownerDecides ? first.message : (fixes[first.rule] ?? first.message),
   };
 };
 

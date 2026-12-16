@@ -429,7 +429,48 @@ describe('lintKeywordField', () => {
     };
     expect(
       competitorBrands('guesser,location,seterra,geoguessr', context),
-    ).toEqual(['location', 'seterra', 'geoguessr']);
+    ).toEqual(['geoguessr']);
+  });
+
+  it('never calls an ordinary word of a competitor title a brand', () => {
+    const context: LintContext = {
+      competitorNames: ['Geo Guess: Location Quiz', 'Budget Planner Pro'],
+    };
+    expect(
+      competitorBrands('guess,location,quiz,budget,planner', context),
+    ).toEqual([]);
+  });
+
+  it('flags a name of several words only when the field holds all of it', () => {
+    const context: LintContext = {
+      competitorNames: ['Candy Crush Saga: Match 3'],
+    };
+    expect(competitorBrands('candy,puzzle,match', context)).toEqual([]);
+    expect(competitorBrands('candy,crush,saga', context)).toEqual([
+      'candy',
+      'crush',
+      'saga',
+    ]);
+  });
+
+  it('never flags a name that shares a word with another competitor title', () => {
+    const context: LintContext = {
+      competitorNames: ['Photo Collage: Grid Maker', 'Pic Collage - Layouts'],
+    };
+    expect(competitorBrands('photo,collage,pic', context)).toEqual([]);
+  });
+
+  it('warns about a competitor name instead of calling it an error', () => {
+    const [issue] = lintKeywordField('forest,water,sleep,mood', {
+      competitorNames: ['Forest: Focus Timer'],
+    }).filter(({ rule }) => rule === 'contains-competitor-brand');
+    expect(issue).toEqual({
+      rule: 'contains-competitor-brand',
+      severity: 'warn',
+      message:
+        '"forest" is in the name of a competitor app. Apple does not allow other apps\' names, so keep it only as an ordinary word.',
+      offendingText: 'forest',
+    });
   });
 
   it('never calls an own title word, a generic word or a stopword a competitor brand', () => {
@@ -438,9 +479,7 @@ describe('lintKeywordField', () => {
       subtitleWords: ['quiz'],
       competitorNames: ['Map Quiz Free App', 'Guess the Spot'],
     };
-    expect(competitorBrands('map,quiz,free,app,the,spot', context)).toEqual([
-      'spot',
-    ]);
+    expect(competitorBrands('map,quiz,free,app,the,spot', context)).toEqual([]);
   });
 
   it('never calls a word of a tracked phrase a competitor brand', () => {
