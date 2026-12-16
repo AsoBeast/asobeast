@@ -333,19 +333,26 @@ describe('previewActions', () => {
         ['APP_STORE', [new Date('2026-07-28T00:00:00.000Z')]],
       ]),
     });
-    const withoutPush = (context: ActionContext): ActionContext => ({
+    const outOfTheBand = (context: ActionContext): ActionContext => ({
       ...context,
       apps: context.apps.map((sample) => ({
         ...sample,
         rankingDaysByKeyword: new Map(
-          [...sample.rankingDaysByKeyword].filter(([id]) => id !== 'kw_push'),
+          [...sample.rankingDaysByKeyword].map(([id, days]) => [
+            id,
+            id === 'kw_push'
+              ? days.map((day) => ({ ...day, position: 45 }))
+              : days,
+          ]),
         ),
       })),
     });
     const resolvedRules = (baseline: ActionContext) =>
-      previewActions(baseline, withoutPush(baseline), SAMPLE_DATE).resolves.map(
-        (action) => action.rule,
-      );
+      previewActions(
+        baseline,
+        outOfTheBand(baseline),
+        SAMPLE_DATE,
+      ).resolves.map((action) => action.rule);
 
     expect(resolvedRules(ruleSampleContext())).toContain(
       'keyword.push_to_top10',

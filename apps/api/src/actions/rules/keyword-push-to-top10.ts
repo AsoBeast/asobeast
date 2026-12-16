@@ -58,6 +58,7 @@ const inBand = (position: number | null): position is number =>
   position <= PUSH_MAX_POSITION;
 
 interface BandHistory {
+  observedDays: number;
   daysInBand: number;
   bestPosition: number;
   worsening: boolean;
@@ -71,6 +72,7 @@ function bandHistory(days: ActionRankingDay[], now: Date): BandHistory {
     .map((day) => day.position)
     .filter((position): position is number => position !== null);
   return {
+    observedDays: window.length,
     daysInBand: window.filter((day) => inBand(day.position)).length,
     bestPosition: Math.min(...ranked),
     worsening:
@@ -128,7 +130,11 @@ function candidate(
     app.rankingDaysByKeyword.get(keyword.keywordId) ?? [],
     now,
   );
-  if (history.daysInBand < PUSH_MIN_DAYS_IN_BAND || history.worsening) {
+  const unjudged = history.observedDays < PUSH_MIN_DAYS_IN_BAND;
+  if (
+    !unjudged &&
+    (history.daysInBand < PUSH_MIN_DAYS_IN_BAND || history.worsening)
+  ) {
     return null;
   }
   const coveredFields = weaklyCovered(
@@ -144,7 +150,7 @@ function candidate(
   const evidence: KeywordPushToTop10Evidence = {
     rule: 'keyword.push_to_top10',
     latestPosition: keyword.latestPosition,
-    bestPosition: history.bestPosition,
+    bestPosition: Math.min(keyword.latestPosition, history.bestPosition),
     daysInBand: history.daysInBand,
     windowDays: PUSH_WINDOW_DAYS,
     volume: keyword.volume,
@@ -169,7 +175,7 @@ function candidate(
       confidence: history.daysInBand / PUSH_WINDOW_DAYS,
     },
     evidence,
-    ...(isBlocked(advice) ? { withheld: true as const } : {}),
+    ...(unjudged || isBlocked(advice) ? { withheld: true as const } : {}),
   };
 }
 

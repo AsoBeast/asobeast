@@ -92,6 +92,33 @@ describe('keyword.push_to_top10', () => {
     expect(detect([app()])).toHaveLength(1);
   });
 
+  it.each([
+    ['four checked days', [12, 12, 12, 12]],
+    ['no checked day at all', []],
+  ])('holds a keyword it cannot judge with %s in the window', (_name, days) => {
+    const [detection] = detect([
+      app({ rankingDaysByKeyword: new Map([['kw_1', lastWeek(days)]]) }),
+    ]);
+
+    expect(detection.withheld).toBe(true);
+    expect(detection.evidence).toMatchObject({
+      bestPosition: 12,
+      daysInBand: days.length,
+    });
+  });
+
+  it('drops a keyword that spent too few of its checked days in the band', () => {
+    expect(
+      detect([
+        app({
+          rankingDaysByKeyword: new Map([
+            ['kw_1', lastWeek([22, 21, 25, 12, 12])],
+          ]),
+        }),
+      ]),
+    ).toEqual([]);
+  });
+
   it('registers for its rule', () => {
     expect(keywordPushToTop10Detector.rule).toBe('keyword.push_to_top10');
   });
