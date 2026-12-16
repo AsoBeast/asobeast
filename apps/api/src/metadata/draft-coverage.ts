@@ -296,25 +296,25 @@ export function draftedListing(
     ?.find((entry) => entry.localization === target.localization)?.texts;
 }
 
-const TEXT_OF_FIELD = {
-  title: 'title',
-  subtitle: 'subtitle',
-  shortDescription: 'summary',
-  description: 'description',
-} as const satisfies Partial<Record<MetadataField, keyof ListingTexts>>;
+const DRAFTED_FIELDS: readonly {
+  field: MetadataField;
+  text: 'title' | 'subtitle' | 'summary' | 'description';
+}[] = [
+  { field: 'title', text: 'title' },
+  { field: 'subtitle', text: 'subtitle' },
+  { field: 'shortDescription', text: 'summary' },
+  { field: 'description', text: 'description' },
+];
 
-export function editedFields(
+export const editedFields = (
   live: ListingTexts | undefined,
   drafted: ListingTexts | undefined,
-): ReadonlySet<MetadataField> {
-  const fields = Object.keys(TEXT_OF_FIELD) as (keyof typeof TEXT_OF_FIELD)[];
-  return new Set(
-    fields.filter((field) => {
-      const text = TEXT_OF_FIELD[field];
-      return (live?.[text] ?? '') !== (drafted?.[text] ?? '');
-    }),
+): ReadonlySet<MetadataField> =>
+  new Set(
+    DRAFTED_FIELDS.filter(
+      ({ text }) => (live?.[text] ?? '') !== (drafted?.[text] ?? ''),
+    ).map(({ field }) => field),
   );
-}
 
 export const draftOverEmptyListing = (draft: ListingDraftTexts): ListingTexts =>
   mergeTexts(EMPTY_TEXTS, draft);
