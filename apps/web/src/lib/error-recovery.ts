@@ -1,7 +1,7 @@
 import {
+  answerOf,
   ApiError,
   apiErrorDigestOf,
-  readApiErrorDigest,
   type ApiErrorDigest,
 } from "@/lib/api";
 import { formatRelativeTime } from "@/lib/format";
@@ -118,13 +118,8 @@ function byStatus(
   return known ? { ...known, expected: true } : null;
 }
 
-function digestOf(error: unknown): string | undefined {
-  const digest: unknown = (error as { digest?: unknown })?.digest;
-  return typeof digest === "string" ? digest : undefined;
-}
-
 export function isExplainedRefusal(error: unknown): boolean {
-  const digest = readApiErrorDigest(digestOf(error));
+  const digest = answerOf(error);
   return (
     digest !== null &&
     digest.statusCode < 500 &&
@@ -150,6 +145,6 @@ export function recoveryFor(error: unknown, scope?: RecoveryScope): Recovery {
 
   if (isLostRequest(error)) return LOST_REQUEST;
 
-  const digest = readApiErrorDigest(digestOf(error));
+  const digest = answerOf(error);
   return (digest && byStatus(digest, scope)) ?? GENERIC;
 }

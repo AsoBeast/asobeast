@@ -1,6 +1,6 @@
 import type { ApiErrorEnvelope } from "@asobeast/shared";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "@/lib/api";
+import { ApiError, writeApiErrorDigest } from "@/lib/api";
 import {
   busyRetry,
   retryDelayFor,
@@ -21,6 +21,12 @@ function apiError(statusCode: number, retryAfterSeconds?: number): ApiError {
   return new ApiError(envelope);
 }
 
+function streamedError(statusCode: number, retryAfterSeconds?: number): Error {
+  return Object.assign(new Error("An error occurred"), {
+    digest: writeApiErrorDigest({ statusCode, retryAfterSeconds }),
+  });
+}
+
 describe("shouldRetry", () => {
   it("never spends more budget on a refusal the API already decided", () => {
     for (const statusCode of [401, 402, 403, 404, 429]) {
@@ -28,28 +34,58 @@ describe("shouldRetry", () => {
     }
   });
 
-  it("retries a server failure up to three times", () => {
-    expect(shouldRetry(0, apiError(500))).toBe(true);
-    expect(shouldRetry(2, apiError(500))).toBe(true);
-    expect(shouldRetry(3, apiError(500))).toBe(false);
+  it("tries a lost request once more", () => {
+    expect(shouldRetry(0, new TypeError("Failed to fetch"))).toBe(true);
+    expect(shouldRetry(1, new TypeError("Failed to fetch"))).toBe(false);
   });
 
-  it("tries a server that named its wait only once more", () => {
-    expect(shouldRetry(0, apiError(503, 30))).toBe(true);
-    expect(shouldRetry(1, apiError(503, 30))).toBe(false);
-    expect(shouldRetry(0, apiError(504, 30))).toBe(true);
-    expect(shouldRetry(1, apiError(504, 30))).toBe(false);
+  it("tries an answer from a proxy that never reached the API once more", () => {
+    expect(shouldRetry(0, apiError(502))).toBe(true);
+    expect(shouldRetry(1, apiError(502))).toBe(false);
   });
 
-  it("retries a transport failure that carries no envelope", () => {
-    expect(shouldRetry(0, new TypeError("fetch failed"))).toBe(true);
-    expect(shouldRetry(3, new TypeError("fetch failed"))).toBe(false);
+  it("tries a server that named its wait once more", () => {
+    expect(shouldRetry(0, apiError(503, 10))).toBe(true);
+    expect(shouldRetry(1, apiError(503, 10))).toBe(false);
+  });
+
+  it("never sends again a read that timed out", () => {
+    expect(shouldRetry(0, apiError(504, 30))).toBe(false);
+  });
+
+  it("never sends again a server error", () => {
+    expect(shouldRetry(0, apiError(500))).toBe(false);
+  });
+
+  it("never sends again a 503 that names no wait", () => {
+    expect(shouldRetry(0, apiError(503))).toBe(false);
+  });
+
+  it("never sends again an aborted read", () => {
+    expect(shouldRetry(0, new DOMException("aborted", "AbortError"))).toBe(
+      false,
+    );
+  });
+
+  it("never sends again another transport error", () => {
+    expect(shouldRetry(0, new TypeError("Unexpected token"))).toBe(false);
+  });
+
+  it("reads a streamed failure from its digest", () => {
+    expect(shouldRetry(0, streamedError(503, 10))).toBe(true);
+    expect(shouldRetry(1, streamedError(503, 10))).toBe(false);
+    expect(shouldRetry(0, streamedError(504, 30))).toBe(false);
+    expect(shouldRetry(0, new Error("boom"))).toBe(false);
   });
 });
 
 describe("retryDelayFor", () => {
   it("waits the seconds the refusal asked for", () => {
     expect(retryDelayFor(0, apiError(503, 4))).toBe(4_000);
+  });
+
+  it("waits the seconds a streamed refusal asked for", () => {
+    expect(retryDelayFor(0, streamedError(503, 10))).toBe(10_000);
   });
 
   it("backs off exponentially when no wait was given", () => {

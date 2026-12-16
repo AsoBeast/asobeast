@@ -7,7 +7,7 @@ export interface DatabaseHold {
   release(): Promise<void>;
 }
 
-export const FAULT_EXPECTED_MAX_REQUESTS = 2;
+export const FAULT_EXPECTED_MAX_REQUESTS = 1;
 
 const LOCK_APPLICATION = "bench-lock";
 const POLL_MS = 200;

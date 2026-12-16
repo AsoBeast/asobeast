@@ -314,7 +314,7 @@ test("a failing status read never offers Find ideas while it retries", async ({
 }) => {
   await page.route(SPIDER_URL, (route) =>
     route.request().method() === "GET"
-      ? route.fulfill(fulfillJson(500, { message: "down" }))
+      ? route.fulfill(fulfillJson(502, { message: "down" }))
       : route.fallback(),
   );
   await page.clock.install();
