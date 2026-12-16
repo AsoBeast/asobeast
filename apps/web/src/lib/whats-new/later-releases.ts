@@ -12,6 +12,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "Suggestions ask you to check them first",
         text: "The Action Center and the steps of every action now say that they come from your stored data and can be wrong, so check that they fit your app before you act on them. The suggested keyword field also says that it lists only the keywords you are missing, so add them to your current field instead of replacing it.",
       },
+      {
+        kind: "improved",
+        title: "Slow pages say so sooner",
+        text: "When a page waits too long for its data, it now shows the error with a button to try again, instead of quietly asking again in the background and keeping the server busy.",
+      },
     ],
   },
   {

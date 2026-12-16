@@ -74,3 +74,8 @@ export function readApiErrorDigest(
     planRefusal: refusal === PLAN_REFUSAL,
   };
 }
+
+export function answerOf(error: unknown): ApiErrorDigest | null {
+  const digest: unknown = (error as { digest?: unknown })?.digest;
+  return typeof digest === "string" ? readApiErrorDigest(digest) : null;
+}
