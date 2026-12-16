@@ -6610,8 +6610,8 @@ export const METADATA_AUDIT_PL_LOCALIZED: MetadataAuditResult = {
       : row,
   ),
   keywordFieldSuggestion: {
-    value: "nawyki,cel,plan",
-    charactersUsed: 15,
+    value: "plan",
+    charactersUsed: 4,
     charactersLimit: 100,
     addedTerms: ["plan"],
     localization: "pl",
@@ -6630,8 +6630,8 @@ METADATA_AUDITS[APP_SUGGESTED_LOCALES_ID] = METADATA_AUDIT;
 METADATA_AUDITS[APP_MANAGED_LOCALES_ID] = {
   ...METADATA_AUDIT,
   keywordFieldSuggestion: {
-    value: "focus,timer,habits",
-    charactersUsed: 18,
+    value: "habits",
+    charactersUsed: 6,
     charactersLimit: 100,
     addedTerms: ["habits"],
     localization: "en-US",

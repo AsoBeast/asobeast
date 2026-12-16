@@ -14,6 +14,7 @@ import {
 import { queueFilters } from "@/lib/action-filters";
 import { useFocusAfterCommit } from "@/lib/focus-handoff";
 import { actionsOptions, portfolioOptions } from "@/lib/queries";
+import { SUGGESTION_NOTICE } from "@/lib/suggestion-copy";
 import { ActionBulkBar } from "./ActionBulkBar";
 import { ActionCenterHeader } from "./ActionCenterHeader";
 import { ActionDetailSheet } from "./ActionDetailSheet";
@@ -201,6 +202,7 @@ export function ActionCenter({ appId }: { appId?: string }) {
         </div>
         <ActionRail appId={appId} iconOf={iconOf} setView={setView} />
       </div>
+      <p className="text-caption text-muted-foreground">{SUGGESTION_NOTICE}</p>
       <ActionDetailSheet id={sheet.id} onClose={sheet.close} />
       <ActionShortcutsDialog
         open={keys.helpOpen}
