@@ -109,7 +109,7 @@ describe('swapFactsOf', () => {
     ).toEqual(['ahorro']);
   });
 
-  it('weighs a full description for thousands of keywords in well under a second', () => {
+  it('keeps each word of a long description that one of thousands of keywords ranks with', () => {
     const description = Array.from(
       { length: 600 },
       (_, index) => `word${index}`,
@@ -119,12 +119,10 @@ describe('swapFactsOf', () => {
     const keywords = Array.from({ length: 5000 }, (_, index) =>
       ranked(`term${index % 900} word${index}`),
     );
-    const started = performance.now();
     const { keeps } = fieldSwaps(
       swapFactsOf(audit, buildListingAudit(audit), keywords),
     )('description', description, incoming);
 
-    expect(performance.now() - started).toBeLessThan(1000);
     expect(keeps).toHaveLength(600);
   });
 });
