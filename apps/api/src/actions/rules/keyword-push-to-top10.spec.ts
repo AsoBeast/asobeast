@@ -1026,6 +1026,22 @@ describe('accent siblings', () => {
     ).toEqual(['kw_2']);
   });
 
+  it('keeps the sibling push when the representative has barely been checked', () => {
+    const detections = detect([siblings(marked(), lastWeek([12, 12]))]);
+
+    expect(
+      detections.map(({ keywordId, withheld }) => [
+        keywordId,
+        withheld === true,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['kw_1', true],
+        ['kw_2', false],
+      ]),
+    );
+  });
+
   it('yields to a representative held for its placements', () => {
     const detections = detect([
       siblings(marked(), lastWeek(IN_BAND), {
