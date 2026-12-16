@@ -92,7 +92,7 @@ export class ActionPreviewService {
       undefined,
       { brandFacts: true },
     );
-    const listings = await this.metadata.listingsOf(appId, tracked);
+    const listings = await this.metadata.listingsOf(appId, tracked, countries);
     return auditMarkets(
       countries,
       (country) =>

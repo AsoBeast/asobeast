@@ -92,6 +92,11 @@ describe('ActionPreviewService', () => {
       ['app_1', 'gb', LISTINGS, draft],
     ]);
     expect(metadata.listingsOf).toHaveBeenCalledTimes(1);
+    expect(metadata.listingsOf).toHaveBeenCalledWith(
+      'app_1',
+      expect.anything(),
+      ['us', 'gb'],
+    );
     expect(loader.load).toHaveBeenCalledWith(expect.anything(), NOW, ['app_1']);
     expect(preview).toEqual({ resolves: [], opens: [], held: [] });
   });

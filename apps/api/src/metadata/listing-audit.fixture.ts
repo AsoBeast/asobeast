@@ -61,6 +61,6 @@ export const inputs = (
   ownNames: [],
   sources: sourcesOf(view),
   view,
-  drafted: false,
+  editedFields: new Set(),
   ...overrides,
 });

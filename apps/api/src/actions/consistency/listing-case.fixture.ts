@@ -18,7 +18,11 @@ import {
   classifyKeyword,
   profileForListing,
 } from '../../keywords/keyword-class';
-import { ListingDraftTexts, withDraft } from '../../metadata/draft-coverage';
+import {
+  editedFields,
+  ListingDraftTexts,
+  withDraft,
+} from '../../metadata/draft-coverage';
 import { CoverageSources } from '../../metadata/keyword-coverage-judge';
 import { marketPlacements } from '../../metadata/keyword-placements';
 import {
@@ -220,7 +224,10 @@ const marketOf = (
   listing: ListingCase,
   sources: CoverageSources,
   tracked: TrackedKeywordItem[],
-  { country = listing.country, drafted = false } = {},
+  {
+    country = listing.country,
+    live,
+  }: { country?: string; live?: CoverageSources } = {},
 ): ActionMarketMetadata => {
   const inputs: ListingAuditInputs = {
     app: judgedApp(listing),
@@ -232,7 +239,9 @@ const marketOf = (
     ownNames: listing.ownNames ?? [],
     sources,
     view: sources.listings.get(country),
-    drafted,
+    editedFields: live
+      ? editedFields(live.listings.get(country), sources.listings.get(country))
+      : new Set(),
   };
   const built = buildListingAudit(inputs);
   return {
@@ -326,8 +335,9 @@ export function draftedContextOf(
   draft: ListingDraftTexts,
 ): ActionContext {
   const app = context.apps.find((entry) => entry.id === CASE_APP_ID)!;
+  const live = sourcesOf(listing);
   const sources = withDraft(
-    sourcesOf(listing),
+    live,
     judgedApp(listing),
     draftTarget(listing),
     draft,
@@ -335,7 +345,7 @@ export function draftedContextOf(
   const home = withDraftedMarket(
     context,
     CASE_APP_ID,
-    marketOf(listing, sources, app.trackedKeywords, { drafted: true }),
+    marketOf(listing, sources, app.trackedKeywords, { live }),
   );
   const { market } = listing;
   return market
@@ -344,7 +354,7 @@ export function draftedContextOf(
         CASE_APP_ID,
         marketOf(listing, sources, app.trackedKeywords, {
           country: market.country,
-          drafted: true,
+          live,
         }),
       )
     : home;

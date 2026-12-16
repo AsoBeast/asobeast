@@ -91,9 +91,10 @@ const storeTranslation = ({ chars, limit }: MetadataFieldAudit): LintIssue => ({
 export function liveFieldAudits(
   store: Store,
   audits: readonly MetadataFieldAudit[],
+  edited: ReadonlySet<MetadataField> = new Set(),
 ): MetadataFieldAudit[] {
   return audits.map((audit) =>
-    isStoreTranslation(store, audit)
+    isStoreTranslation(store, audit) && !edited.has(audit.field)
       ? {
           ...audit,
           issues: audit.issues.map((issue) =>

@@ -306,6 +306,54 @@ describe('MetadataService.audit', () => {
     expect(market.fields[0].value).toBe('Fokus Timer');
   });
 
+  it('audits a drafted market whose every keyword is paused', async () => {
+    const { service } = build(Store.GOOGLE_PLAY);
+    const paused = [
+      tracked('habit', 'us'),
+      { ...tracked('gewohnheiten', 'de'), active: false },
+    ];
+
+    const market = await service.auditForActions(
+      'app_1',
+      'de',
+      await service.listingsOf('app_1', paused, ['de']),
+      { texts: { title: 'Fokus Wecker' }, localization: null },
+    );
+
+    expect(market.fields[0].value).toBe('Fokus Wecker');
+    expect(market.coverage).toEqual([]);
+  });
+
+  it('keeps the store translation note on the text a draft leaves alone', async () => {
+    const built = build(Store.GOOGLE_PLAY, {
+      listings: {
+        home: {
+          ...listing('snap_us', 'Focus Timer'),
+          summary: 'a'.repeat(95) as never,
+        },
+      },
+      tracked: [tracked('habit', 'us')],
+    });
+    const shortRules = async (texts: ListingDraft['texts']) =>
+      (await actionsAudit(built, 'us', { texts, localization: null })).fields
+        .find(({ field }) => field === 'shortDescription')
+        ?.issues.map(({ rule }) => rule)
+        .filter((rule) => rule !== 'no-tracked-keyword');
+
+    expect(await shortRules({ title: 'Focus Clock' })).toEqual([
+      'store-translation',
+    ]);
+    expect(
+      await shortRules({
+        title: 'Focus Clock',
+        shortDescription: 'a'.repeat(95),
+      }),
+    ).toEqual(['store-translation']);
+    expect(await shortRules({ shortDescription: 'b'.repeat(95) })).toEqual([
+      'over-limit',
+    ]);
+  });
+
   it('hands the strong split to actions only', async () => {
     const built = build(Store.APP_STORE, {
       listings: { home: listing('snap_us', 'Photo Lab Editor') },

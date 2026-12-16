@@ -4,6 +4,7 @@ import {
   defaultLocalizationIn,
   KeywordCoverageRow,
   KeywordFieldSuggestion,
+  MetadataField,
   MetadataFieldAudit,
   TrackedKeywordItem,
 } from '@asobeast/shared';
@@ -38,7 +39,7 @@ export interface ListingAuditInputs {
   ownNames: readonly string[];
   sources: CoverageSources;
   view: ListingTexts | undefined;
-  drafted: boolean;
+  editedFields: ReadonlySet<MetadataField>;
 }
 
 export interface BuiltListingAudit {
@@ -105,7 +106,7 @@ export function auditedTexts(
 }
 
 export function lintedFields(
-  { app, drafted }: Pick<ListingAuditInputs, 'app' | 'drafted'>,
+  { app, editedFields }: Pick<ListingAuditInputs, 'app' | 'editedFields'>,
   texts: ListingFieldTexts,
   subject: LintSubject,
 ): MetadataFieldAudit[] {
@@ -114,7 +115,7 @@ export function lintedFields(
     texts,
     lintContextOf(texts, subject),
   );
-  return drafted ? audits : liveFieldAudits(app.store, audits);
+  return liveFieldAudits(app.store, audits, editedFields);
 }
 
 export function buildListingAudit(

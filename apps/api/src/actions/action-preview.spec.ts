@@ -74,7 +74,7 @@ const marketOf = (
     ownNames: [],
     sources,
     view: sources.listings.get(country),
-    drafted: false,
+    editedFields: new Set(),
   };
   const built = buildListingAudit(inputs);
   return {

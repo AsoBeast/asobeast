@@ -16,6 +16,7 @@ import { LoadedCoverage, loadCoverageSources } from './coverage-sources';
 import {
   draftedListing,
   draftTargetIn,
+  editedFields,
   ListingDraftTexts,
   withDraft,
 } from './draft-coverage';
@@ -128,6 +129,7 @@ export class MetadataService {
   async listingsOf(
     appId: string,
     tracked: readonly TrackedKeywordItem[],
+    markets: readonly string[] = [],
   ): Promise<AppListings> {
     const app = await this.ensureApp(appId);
     const active = tracked.filter(
@@ -138,7 +140,7 @@ export class MetadataService {
     const { sources } = await loadCoverageSources(
       this.prisma,
       app,
-      active.map((item) => item.country),
+      [...markets, ...active.map((item) => item.country)],
       { market: app.country, localization: null },
     );
     return { active, sources };
@@ -204,7 +206,7 @@ export class MetadataService {
       ownNames,
       sources,
       view,
-      drafted: draft !== null,
+      editedFields: draft ? editedFields(loaded.view, view) : new Set(),
     };
     const built = buildListingAudit(inputs);
     const { fields, coverage, keywordFieldSuggestion } = built;
