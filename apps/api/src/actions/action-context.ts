@@ -526,15 +526,21 @@ export class ActionContextLoader {
     metadata: DerivedMetadata;
   } | null> {
     try {
-      const [tracked, home] = await Promise.all([
-        this.keywords.listTracked(app.id, undefined, undefined, {
-          brandFacts: true,
-        }),
-        this.metadata.auditForActions(app.id, app.country),
-      ]);
+      const tracked = await this.keywords.listTracked(
+        app.id,
+        undefined,
+        undefined,
+        { brandFacts: true },
+      );
+      const listings = await this.metadata.listingsOf(app.id, tracked);
+      const home = await this.metadata.auditForActions(
+        app.id,
+        app.country,
+        listings,
+      );
       const markets = await auditMarkets(
         metadataMarkets(app.country, tracked),
-        (country) => this.metadata.auditForActions(app.id, country),
+        (country) => this.metadata.auditForActions(app.id, country, listings),
         (country, error) =>
           this.logger.debug(
             `no ${country} metadata for app ${app.id} in this action run: ${messageOf(error)}`,

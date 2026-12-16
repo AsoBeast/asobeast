@@ -6,6 +6,7 @@ import {
   MetadataService,
 } from '../metadata/metadata.service';
 import { ActionCoverageRow } from '../metadata/listing-audit-builder';
+import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActionContextLoader } from './action-context';
 import {
@@ -33,18 +34,25 @@ const audit: ActionsMetadataAudit = {
   subtitleUnread: false,
 };
 
+const LISTINGS = { active: [], sources: {} };
+
 const build = (
   context = actionContext([contextApp({ store: 'GOOGLE_PLAY' })]),
   waiting: unknown[] = [],
 ) => {
   const loader = { load: jest.fn().mockResolvedValue(context) };
-  const metadata = { auditForActions: jest.fn().mockResolvedValue(audit) };
+  const metadata = {
+    listingsOf: jest.fn().mockResolvedValue(LISTINGS),
+    auditForActions: jest.fn().mockResolvedValue(audit),
+  };
+  const keywords = { listTracked: jest.fn().mockResolvedValue([]) };
   const prisma = {
     actionItem: { findMany: jest.fn().mockResolvedValue(waiting) },
   };
   const service = new ActionPreviewService(
     loader as unknown as ActionContextLoader,
     metadata as unknown as MetadataService,
+    keywords as unknown as KeywordsService,
     prisma as unknown as PrismaService,
   );
   return { service, loader, metadata, prisma };
@@ -80,9 +88,10 @@ describe('ActionPreviewService', () => {
     );
 
     expect(metadata.auditForActions.mock.calls).toEqual([
-      ['app_1', 'us', draft],
-      ['app_1', 'gb', draft],
+      ['app_1', 'us', LISTINGS, draft],
+      ['app_1', 'gb', LISTINGS, draft],
     ]);
+    expect(metadata.listingsOf).toHaveBeenCalledTimes(1);
     expect(loader.load).toHaveBeenCalledWith(expect.anything(), NOW, ['app_1']);
     expect(preview).toEqual({ resolves: [], opens: [], held: [] });
   });

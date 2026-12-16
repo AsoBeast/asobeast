@@ -297,6 +297,7 @@ const loaderFor = (
       ),
     } as unknown as KeywordsService,
     {
+      listingsOf: jest.fn(),
       auditForActions: jest.fn(() =>
         Promise.resolve({
           coverage: [],
@@ -809,7 +810,10 @@ describe('ActionContextLoader', () => {
             ]),
           ),
         } as unknown as KeywordsService,
-        { auditForActions: audit } as unknown as MetadataService,
+        {
+          listingsOf: jest.fn(),
+          auditForActions: audit,
+        } as unknown as MetadataService,
         workspaceScope,
         noFunnels,
       );
@@ -1638,6 +1642,7 @@ describe('ActionContextLoader', () => {
         ),
       } as unknown as KeywordsService,
       {
+        listingsOf: jest.fn(),
         auditForActions: jest.fn(() =>
           Promise.resolve({
             coverage: [],
@@ -1667,6 +1672,7 @@ describe('ActionContextLoader', () => {
         listTracked: jest.fn(() => Promise.reject(new Error('App not found'))),
       } as unknown as KeywordsService,
       {
+        listingsOf: jest.fn(),
         auditForActions: jest.fn(() =>
           Promise.resolve({
             coverage: [],

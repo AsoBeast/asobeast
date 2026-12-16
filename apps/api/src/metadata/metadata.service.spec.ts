@@ -4,7 +4,7 @@ import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { ScreenshotPolicy } from '../screenshots/screenshot-policy';
 import { ScreenshotsService } from '../screenshots/screenshots.service';
-import { MetadataService } from './metadata.service';
+import { ListingDraft, MetadataService } from './metadata.service';
 
 const tracked = (text: string, country: string): TrackedKeywordItem => ({
   keywordId: `kw_${text}_${country}`,
@@ -121,16 +121,13 @@ const build = (
     keywordFieldSync: { findFirst: jest.fn().mockResolvedValue(null) },
     appLocalization: { findMany: jest.fn().mockResolvedValue([]) },
   } as unknown as PrismaService;
+  const stored = options.tracked ?? [
+    tracked('habit', 'us'),
+    tracked('gewohnheiten', 'de'),
+    tracked('habit', 'de'),
+  ];
   const keywords = {
-    listTracked: jest
-      .fn()
-      .mockResolvedValue(
-        options.tracked ?? [
-          tracked('habit', 'us'),
-          tracked('gewohnheiten', 'de'),
-          tracked('habit', 'de'),
-        ],
-      ),
+    listTracked: jest.fn().mockResolvedValue(stored),
   } as unknown as KeywordsService;
   const policy = {
     state: jest
@@ -142,8 +139,20 @@ const build = (
     keywords,
     new ScreenshotsService(prisma, policy),
   );
-  return { service, appSnapshot, snapshotScreenshot };
+  return { service, stored, appSnapshot, snapshotScreenshot };
 };
+
+const actionsAudit = async (
+  { service, stored }: Pick<ReturnType<typeof build>, 'service' | 'stored'>,
+  country: string,
+  draft: ListingDraft | null = null,
+) =>
+  service.auditForActions(
+    'app_1',
+    country,
+    await service.listingsOf('app_1', stored),
+    draft,
+  );
 
 describe('MetadataService.audit', () => {
   it('reads each listing once and takes its screenshots from that snapshot', async () => {
@@ -225,7 +234,7 @@ describe('MetadataService.audit', () => {
   });
 
   it('drafts a second localization for actions and keeps the market view', async () => {
-    const { service } = build(Store.APP_STORE, {
+    const built = build(Store.APP_STORE, {
       listings: {
         home: listing('snap_us', 'Where Am I? GeoGuess Map Quiz'),
         'home:es-MX': listing('snap_us_mx', 'Donde Estoy'),
@@ -233,7 +242,7 @@ describe('MetadataService.audit', () => {
       tracked: [tracked('juego de mapas', 'us')],
     });
 
-    const result = await service.auditForActions('app_1', 'us', {
+    const result = await actionsAudit(built, 'us', {
       texts: { title: 'Donde Estoy Juego de Mapas' },
       localization: 'es-MX',
     });
@@ -256,11 +265,11 @@ describe('MetadataService.audit', () => {
           home: { ...listing('snap_us', 'Focus Timer'), subtitleUnread },
         },
         tracked: [tracked('habit', 'us')],
-      }).service;
+      });
 
-    const unread = await homeListing(true).auditForActions('app_1', 'us');
-    const read = await homeListing(false).auditForActions('app_1', 'us');
-    const filled = await homeListing(true).auditForActions('app_1', 'us', {
+    const unread = await actionsAudit(homeListing(true), 'us');
+    const read = await actionsAudit(homeListing(false), 'us');
+    const filled = await actionsAudit(homeListing(true), 'us', {
       texts: { subtitle: 'Habit tracker' },
       localization: null,
     });
@@ -270,14 +279,41 @@ describe('MetadataService.audit', () => {
     expect(filled.subtitleUnread).toBe(false);
   });
 
+  it('audits every market for actions from one load of the listings', async () => {
+    const { service, stored, appSnapshot } = build(Store.APP_STORE);
+    const listings = await service.listingsOf('app_1', [
+      ...stored,
+      { ...tracked('paused', 'fr'), active: false },
+      tracked('unknown', 'zz'),
+    ]);
+    const reads = appSnapshot.findFirst.mock.calls.length;
+
+    const home = await service.auditForActions('app_1', 'us', listings);
+    const market = await service.auditForActions('app_1', 'de', listings);
+
+    expect(reads).toBe(2);
+    expect(appSnapshot.findFirst).toHaveBeenCalledTimes(reads);
+    expect(listings.active.map((item) => item.country)).toEqual([
+      'us',
+      'de',
+      'de',
+    ]);
+    expect(home.coverage.map((row) => row.text)).toEqual(['habit']);
+    expect(market.coverage.map((row) => row.text)).toEqual([
+      'gewohnheiten',
+      'habit',
+    ]);
+    expect(market.fields[0].value).toBe('Fokus Timer');
+  });
+
   it('hands the strong split to actions only', async () => {
-    const { service } = build(Store.APP_STORE, {
+    const built = build(Store.APP_STORE, {
       listings: { home: listing('snap_us', 'Photo Lab Editor') },
       tracked: [tracked('photo editor', 'us')],
     });
 
-    const result = await service.audit('app_1');
-    const forActions = await service.auditForActions('app_1', 'us');
+    const result = await built.service.audit('app_1');
+    const forActions = await actionsAudit(built, 'us');
 
     expect(JSON.stringify(result)).not.toContain('strongSplit');
     expect(forActions.coverage[0]).toMatchObject({
@@ -326,7 +362,7 @@ describe('MetadataService.audit', () => {
   });
 
   it('advises the title of a google play listing the store translated, never the translated text', async () => {
-    const { service } = build(Store.GOOGLE_PLAY, {
+    const built = build(Store.GOOGLE_PLAY, {
       listings: {
         home: listing('snap_us', 'Focus Timer'),
         de: { ...listing('snap_de', 'Fokus Timer'), summary: 'a'.repeat(107) },
@@ -334,7 +370,7 @@ describe('MetadataService.audit', () => {
       tracked: [tracked('pomodoro uhr', 'de')],
     });
 
-    const { placements } = await service.auditForActions('app_1', 'de');
+    const { placements } = await actionsAudit(built, 'de');
 
     expect(
       placements

@@ -203,6 +203,7 @@ const buildLoader = (options: LoaderOptions = {}) => {
     config,
     { forApp } as unknown as ScreenshotsService,
     {
+      listingsOf: jest.fn().mockResolvedValue(LISTINGS),
       auditForActions:
         options.auditForActions ??
         jest.fn().mockResolvedValue({ placements: new Map() }),
@@ -210,6 +211,8 @@ const buildLoader = (options: LoaderOptions = {}) => {
   );
   return { loader, prisma };
 };
+
+const LISTINGS = { active: [], sources: {} };
 
 describe('AuditContextLoader.load', () => {
   it('reports the provider the next analysis would send image links to', async () => {
@@ -262,7 +265,7 @@ describe('AuditContextLoader.load', () => {
     const { loader } = buildLoader({ auditForActions });
     const context = await loader.load('app-1');
 
-    expect(auditForActions).toHaveBeenCalledWith('app-1', 'us');
+    expect(auditForActions).toHaveBeenCalledWith('app-1', 'us', LISTINGS);
     expect(context.placements).toBe(placements);
   });
 
