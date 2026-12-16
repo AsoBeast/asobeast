@@ -28,7 +28,9 @@ Fields a store does not have are hidden rather than shown empty. See [App Store 
 
 On Google Play, a short description word that is also in the title is a warning, not an error, and a title word inside a tracked keyword phrase of two or more words that the short description already holds in full is not flagged. Google's metadata policy asks for succinct text without repeated keywords, but it does not forbid reusing a title word, so the lint points out the wasted room outside a covered phrase without calling it a rule break. On the App Store a subtitle or keyword field word that Apple already indexes from the title stays an error, and only errors open an Action Center item.
 
-A keyword field word is flagged as a competitor brand only when it reads as one competitor's brand. A word in your own title or subtitle, a keyword you track, a generic word such as `free`, and a word two or more competitor titles share are category vocabulary, so a geo guessing game keeps `guess` and `location` while an untracked `geoguessr` is still flagged.
+A keyword field word is marked as a possible competitor brand only when the field holds the whole name of one competitor, the part of its title before the first separator. The mark is a warning that asks you to check, not an error, because a name can also be an ordinary word, so it opens no Action Center item. A word in your own title or subtitle, a keyword you track, a generic word such as `free`, and a word two or more competitor titles share are category vocabulary, so a geo guessing game keeps `guess` and `location` while an untracked `geoguessr` is still marked.
+
+Google Play can show a short or full description longer than it lets you save. That text is its own automatic translation, so the page says so instead of reporting the length as a problem, and no store rule problem opens for that market until you add your own translation.
 
 ## See which localizations your app ships
 
