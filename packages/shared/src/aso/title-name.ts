@@ -10,11 +10,17 @@ const SPACED_DASH = /\s[-–—]\s/u;
 const EXCLAMATION_OR_QUESTION = /[!?¡¿！？]/gu;
 const WHITESPACE = /\s/u;
 
+const withoutExclamations = (title: string): string =>
+  title.replace(EXCLAMATION_OR_QUESTION, ' ');
+
+export const titleSegmentsOf = (title: string): string[] =>
+  listingSegments(withoutExclamations(title)).filter(
+    (segment) => tokenize(segment).length > 0,
+  );
+
 export function titleNameOf(title: string): TitleName {
   const lead = title.split(SPACED_DASH)[0] ?? '';
-  const [text = '', ...rest] = listingSegments(
-    lead.replace(EXCLAMATION_OR_QUESTION, ' '),
-  );
+  const [text = '', ...rest] = listingSegments(withoutExclamations(lead));
   const separated =
     lead !== title || rest.some((segment) => tokenize(segment).length > 0);
   const oneWord =

@@ -158,7 +158,7 @@ export class MetadataService {
     return {
       ...result,
       coverage: actionCoverageOf(built),
-      placements: marketPlacements(inputs, built),
+      placements: marketPlacements(inputs, built, listings.active),
       subtitleUnread: inputs.view?.subtitleUnread === true,
     };
   }

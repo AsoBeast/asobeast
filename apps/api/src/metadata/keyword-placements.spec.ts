@@ -4,6 +4,7 @@ import { ListingTexts } from '../apps/listing-texts';
 import { buildListingAudit } from './listing-audit-builder';
 import { inputs, sourcesOf, texts, tracked } from './listing-audit.fixture';
 import { fieldSwaps } from './field-swap';
+import { swapFactsOf } from './swap-facts';
 import {
   KeywordPlacement,
   keywordPlacements,
@@ -41,12 +42,13 @@ const placementsOf = (
     ),
     ...(options.appName ? { appName: options.appName } : {}),
   });
+  const built = buildListingAudit(audit);
   return keywordPlacements({
     audit,
-    built: buildListingAudit(audit),
+    built,
     keyword,
     purpose: options.purpose ?? 'cover',
-    swaps: fieldSwaps(audit.active),
+    swaps: fieldSwaps(swapFactsOf(audit, built, audit.active)),
   });
 };
 
@@ -782,7 +784,7 @@ describe('keywordPlacements to strengthen a weak keyword', () => {
     const built = buildListingAudit(audit);
 
     expect(built.strongSplit.size).toBe(0);
-    expect([...marketPlacements(audit, built).keys()]).toEqual([
+    expect([...marketPlacements(audit, built, audit.active).keys()]).toEqual([
       keyword.keywordId,
     ]);
   });
@@ -814,7 +816,7 @@ describe('keywordPlacements to strengthen a weak keyword', () => {
           ['en-US'],
         ),
       });
-      return marketPlacements(audit, buildListingAudit(audit));
+      return marketPlacements(audit, buildListingAudit(audit), audit.active);
     };
 
     expect([...placedFor('Editor tools').keys()]).toEqual([]);
@@ -854,7 +856,11 @@ describe('marketPlacements', () => {
       active: [covered, uncovered, elsewhere],
     });
 
-    const placements = marketPlacements(audit, buildListingAudit(audit));
+    const placements = marketPlacements(
+      audit,
+      buildListingAudit(audit),
+      audit.active,
+    );
 
     expect([...placements.keys()]).toEqual([uncovered.keywordId]);
   });
@@ -869,7 +875,11 @@ describe('marketPlacements', () => {
     const strong = tracked('widget box');
     const audit = inputs(Store.GOOGLE_PLAY, view, { active: [weak, strong] });
 
-    const placements = marketPlacements(audit, buildListingAudit(audit));
+    const placements = marketPlacements(
+      audit,
+      buildListingAudit(audit),
+      audit.active,
+    );
 
     expect([...placements.keys()]).toEqual([weak.keywordId]);
     expect(

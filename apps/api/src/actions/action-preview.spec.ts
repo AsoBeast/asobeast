@@ -81,7 +81,7 @@ const marketOf = (
     country,
     coverage: built.coverage,
     fields: built.fields,
-    placements: marketPlacements(inputs, built),
+    placements: marketPlacements(inputs, built, active),
     subtitleUnread: false,
   };
 };

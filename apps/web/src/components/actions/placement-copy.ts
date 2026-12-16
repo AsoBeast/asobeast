@@ -106,14 +106,20 @@ function freeClause(free: number): string {
   return free === 1 ? "1 is free" : `${free} are free`;
 }
 
+function keptWords(keeps: readonly string[]): string {
+  const others = keeps.length - MAX_NAMED_KEEPS;
+  return formatList([
+    ...keeps.slice(0, MAX_NAMED_KEEPS).map(quoted),
+    ...(others > 0 ? [pluralize(others, "other word")] : []),
+  ]);
+}
+
 function replacement(keeps: readonly string[] | undefined): string {
   if (!keeps) return "replace weaker words";
   if (keeps.length === 0) {
-    return "replace any of the words there, because no better keyword uses them";
+    return "no better keyword you track uses the words there, so replace only as many characters as you need";
   }
-  return keeps.length > MAX_NAMED_KEEPS
-    ? "replace only words that neither your app name nor a better keyword uses"
-    : `keep ${formatList(keeps.map(quoted))}, which your app name or your better keywords use, and replace other words`;
+  return `keep ${keptWords(keeps)}, which your app name or better keywords you track use, and replace only as many of the other characters as you need`;
 }
 
 export function roomNote(placement: ActionPlacement): string | null {

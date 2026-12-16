@@ -35,6 +35,7 @@ import {
 } from './listing-audit-builder';
 import { isStoreTranslation } from './listing-field-audits';
 import { keywordFieldOf } from './listing-surfaces';
+import { swapFactsOf } from './swap-facts';
 
 export const PLACEMENT_FIELDS: Record<Store, readonly MetadataField[]> = {
   GOOGLE_PLAY: ['title', 'shortDescription', 'description'],
@@ -327,13 +328,14 @@ export function keywordPlacements(inputs: PlacementInputs): KeywordPlacement[] {
 export function marketPlacements(
   audit: ListingAuditInputs,
   built: BuiltListingAudit,
+  tracked: readonly TrackedKeywordItem[],
 ): KeywordPlacements {
   const purposes = new Map(
     actionCoverageOf(built)
       .filter((row) => row.country === audit.market)
       .map((row) => [row.keywordId, placementPurpose(row, audit.app.store)]),
   );
-  const swaps = fieldSwaps(audit.active);
+  const swaps = fieldSwaps(swapFactsOf(audit, built, tracked));
   return new Map(
     audit.active.flatMap((keyword) => {
       const purpose = purposes.get(keyword.keywordId);

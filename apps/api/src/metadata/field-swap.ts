@@ -1,11 +1,11 @@
 import {
   contentWordsOf,
   countChars,
-  listedFormOf,
   MetadataField,
-  titleNameOf,
+  tokenize,
   TrackedKeywordItem,
 } from '@asobeast/shared';
+import { heldWordsIn } from './held-words';
 
 const SEPARATOR_CHARS = 1;
 
@@ -20,50 +20,58 @@ export type FieldSwaps = (
   incoming: TrackedKeywordItem,
 ) => FieldSwap;
 
-interface FieldWords {
-  words: string[];
-  worth: ReadonlyMap<string, number>;
+export interface SwapFacts {
+  names: readonly string[];
+  keywordsIn: (
+    field: MetadataField,
+    value: string,
+  ) => readonly TrackedKeywordItem[];
+  unwantedIn: (field: MetadataField) => ReadonlySet<string>;
 }
+
+type WordWorth = ReadonlyMap<string, number>;
 
 const worthOf = ({ opportunity }: TrackedKeywordItem): number =>
   opportunity ?? 0;
 
 const heldWorthOf = (keyword: TrackedKeywordItem): number =>
-  keyword.latestPosition === null ? worthOf(keyword) : Number.POSITIVE_INFINITY;
+  keyword.latestPosition === null && keyword.keywordClass !== 'ownBrand'
+    ? worthOf(keyword)
+    : Number.POSITIVE_INFINITY;
 
-function fieldWordsOf(
+function wordWorthOf(
+  { names, keywordsIn, unwantedIn }: SwapFacts,
   field: MetadataField,
   value: string,
-  tracked: readonly TrackedKeywordItem[],
-): FieldWords {
-  const words = contentWordsOf(value);
-  const present = new Set(words);
+): WordWorth {
+  const heldIn = heldWordsIn(value);
   const worth = new Map<string, number>();
-  const raise = (text: string, amount: number): void => {
-    for (const word of contentWordsOf(text)) {
-      const held = present.has(word) ? word : listedFormOf(word, present);
-      if (held) worth.set(held, Math.max(worth.get(held) ?? 0, amount));
-    }
-  };
-  if (field === 'title') {
-    raise(titleNameOf(value).text, Number.POSITIVE_INFINITY);
+  const raise = (words: ReadonlySet<string>, amount: number): void =>
+    words.forEach((word) =>
+      worth.set(word, Math.max(worth.get(word) ?? 0, amount)),
+    );
+  for (const name of names) {
+    const { words, whole } = heldIn(name);
+    if (whole) raise(words, Number.POSITIVE_INFINITY);
   }
-  tracked.forEach((keyword) => raise(keyword.text, heldWorthOf(keyword)));
-  return { words, worth };
+  for (const keyword of keywordsIn(field, value)) {
+    raise(heldIn(keyword.text).words, heldWorthOf(keyword));
+  }
+  unwantedIn(field).forEach((word) => worth.delete(word));
+  return worth;
 }
 
-export function fieldSwaps(tracked: readonly TrackedKeywordItem[]): FieldSwaps {
-  const byField = new Map<string, FieldWords>();
+export function fieldSwaps(facts: SwapFacts): FieldSwaps {
+  const byField = new Map<string, WordWorth>();
   return (field, value, incoming) => {
     const key = `${field}~${value}`;
-    const { words, worth } =
-      byField.get(key) ?? fieldWordsOf(field, value, tracked);
-    byField.set(key, { words, worth });
+    const worth = byField.get(key) ?? wordWorthOf(facts, field, value);
+    byField.set(key, worth);
     const isKept = (word: string): boolean =>
       (worth.get(word) ?? Number.NEGATIVE_INFINITY) >= worthOf(incoming);
     return {
-      keeps: words.filter(isKept),
-      freed: words
+      keeps: [...new Set(tokenize(value))].filter(isKept),
+      freed: contentWordsOf(value)
         .filter((word) => !isKept(word))
         .reduce((sum, word) => sum + countChars(word) + SEPARATOR_CHARS, 0),
     };

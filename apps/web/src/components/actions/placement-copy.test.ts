@@ -210,7 +210,7 @@ describe("roomNote", () => {
         }),
       ),
     ).toBe(
-      'It needs 10 characters and 2 are free: keep "credit" and "savings", which your app name or your better keywords use, and replace other words',
+      'It needs 10 characters and 2 are free: keep "credit" and "savings", which your app name or better keywords you track use, and replace only as many of the other characters as you need',
     );
   });
 
@@ -218,24 +218,30 @@ describe("roomNote", () => {
     expect(
       roomNote(placement({ room: false, needs: 10, free: 2, keeps: [] })),
     ).toBe(
-      "It needs 10 characters and 2 are free: replace any of the words there, because no better keyword uses them",
+      "It needs 10 characters and 2 are free: no better keyword you track uses the words there, so replace only as many characters as you need",
     );
   });
 
-  it("describes a long list of words to keep instead of naming them", () => {
-    expect(
-      roomNote(
-        placement({
-          room: false,
-          needs: 10,
-          free: 2,
-          keeps: ["a1", "b1", "c1", "d1", "e1", "f1", "g1"],
-        }),
-      ),
-    ).toBe(
-      "It needs 10 characters and 2 are free: replace only words that neither your app name nor a better keyword uses",
-    );
-  });
+  it.each([
+    [["g1"], "1 other word"],
+    [["g1", "h1"], "2 other words"],
+  ])(
+    "names the first words of a long list to keep and counts %j",
+    (more, rest) => {
+      expect(
+        roomNote(
+          placement({
+            room: false,
+            needs: 10,
+            free: 2,
+            keeps: ["a1", "b1", "c1", "d1", "e1", "f1", ...more],
+          }),
+        ),
+      ).toBe(
+        `It needs 10 characters and 2 are free: keep "a1", "b1", "c1", "d1", "e1", "f1", and ${rest}, which your app name or better keywords you track use, and replace only as many of the other characters as you need`,
+      );
+    },
+  );
 
   it("says none are free when the plan left no characters", () => {
     expect(roomNote(placement({ room: false, needs: 10, free: 0 }))).toBe(

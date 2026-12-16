@@ -1,5 +1,6 @@
 import { MetadataField, TrackedKeywordItem } from '@asobeast/shared';
-import { fieldSwaps } from './field-swap';
+import { fieldSwaps, SwapFacts } from './field-swap';
+import { appNamesIn } from './swap-facts';
 import { tracked } from './listing-audit.fixture';
 
 const keyword = (
@@ -10,12 +11,23 @@ const keyword = (
 
 const incoming = keyword('new phrase', null, 50);
 
+const facts = (
+  others: TrackedKeywordItem[],
+  title = '',
+  unwanted: string[] = [],
+): SwapFacts => ({
+  names: appNamesIn(title, []),
+  keywordsIn: () => others,
+  unwantedIn: () => new Set(unwanted),
+});
+
 const fieldSwap = (
   field: MetadataField,
   value: string,
   next: TrackedKeywordItem,
   others: TrackedKeywordItem[],
-) => fieldSwaps(others)(field, value, next);
+) =>
+  fieldSwaps(facts(others, field === 'title' ? value : ''))(field, value, next);
 
 describe('fieldSwaps', () => {
   it('keeps the words of keywords that rank and frees the others', () => {
@@ -73,6 +85,62 @@ describe('fieldSwaps', () => {
     });
   });
 
+  it.each([
+    ['Habit Tracker - Habitify', ['habit', 'tracker', 'habitify']],
+    ['Sleep Sounds | Calm', ['sleep', 'sounds', 'calm']],
+    ['Budget: Money & Bills: Penny', ['budget', 'penny']],
+    ['Penny: Budget, Bills, Money Log', ['penny']],
+  ])('keeps the name wherever "%s" writes it', (title, keeps) => {
+    expect(fieldSwap('title', title, incoming, []).keeps).toEqual(keeps);
+  });
+
+  it.each([
+    ['wi-fi analyzer', 'WiFi Analyzer Pro', ['wifi', 'analyzer']],
+    ['wifi analyzer', 'Wi-Fi Analyzer Pro', ['wi', 'fi', 'analyzer']],
+    ['todo list', 'My To-Do List', ['to', 'do', 'list']],
+    ['to-do list', 'My To-Do List', ['to', 'do', 'list']],
+    ['tracker for kids', 'Tracker for Kids', ['tracker', 'for', 'kids']],
+    ['habit app', 'Habit App for You', ['habit', 'app']],
+    ['sleep for kids', 'Kids Music for Sleep', ['kids', 'sleep']],
+  ])('keeps the words "%s" ranks with in "%s"', (text, subtitle, keeps) => {
+    expect(
+      fieldSwap('subtitle', subtitle, incoming, [keyword(text, 4)]).keeps,
+    ).toEqual(keeps);
+  });
+
+  it('keeps the name in every field that holds the whole of it', () => {
+    const keeps = (field: MetadataField, value: string) =>
+      fieldSwaps(facts([], 'Habit Tracker - Habitify'))(field, value, incoming)
+        .keeps;
+
+    expect(keeps('shortDescription', 'Habitify builds good habits')).toEqual([
+      'habitify',
+    ]);
+    expect(keeps('subtitle', 'A habit a day')).toEqual([]);
+  });
+
+  it('keeps the words of an own brand keyword that does not rank', () => {
+    const brand: TrackedKeywordItem = {
+      ...keyword('penny wallet', null, 1),
+      keywordClass: 'ownBrand',
+    };
+
+    expect(
+      fieldSwap('subtitle', 'Penny Wallet and bills', incoming, [brand]).keeps,
+    ).toEqual(['penny', 'wallet']);
+  });
+
+  it('gives up a word the listing check says to remove, whatever it is worth', () => {
+    const swap = fieldSwaps(
+      facts([keyword('budget', 2), keyword('saving', 5)], '', ['budget']),
+    );
+
+    expect(swap('keywordField', 'budget,money,saving', incoming)).toEqual({
+      keeps: ['saving'],
+      freed: 13,
+    });
+  });
+
   it('counts the words of a keyword field', () => {
     expect(
       fieldSwap('keywordField', 'maps,hiking,trails', incoming, [
@@ -82,7 +150,9 @@ describe('fieldSwaps', () => {
   });
 
   it('weighs one field for each keyword and each field on its own', () => {
-    const swap = fieldSwaps([keyword('trails', null, 30), keyword('maps')]);
+    const swap = fieldSwaps(
+      facts([keyword('trails', null, 30), keyword('maps')], 'Compass: Maps'),
+    );
     const keeps = (
       field: MetadataField,
       value: string,
@@ -95,6 +165,6 @@ describe('fieldSwaps', () => {
       'trails',
     ]);
     expect(keeps('subtitle', 'Trails', 20)).toEqual(['trails']);
-    expect(keeps('title', 'Trails: Maps', 50)).toEqual(['trails', 'maps']);
+    expect(keeps('title', 'Compass: Maps', 50)).toEqual(['compass', 'maps']);
   });
 });

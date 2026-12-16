@@ -519,6 +519,39 @@ const G28: ListingCase = {
   ],
 };
 
+const FULL_FIELD =
+  'forecast,statement,accounts,ledger,receipts,invoices,salary,pension,mortgage,savings,holiday,trips';
+
+const G29: ListingCase = {
+  ...G28,
+  appName: 'Goals: Routine Log - Habitify',
+  title: 'Goals: Routine Log - Habitify',
+  subtitle: 'Streaks, mood and daily checks',
+  keywordField: FULL_FIELD,
+  keywords: [
+    { text: 'mood', position: 6, opportunity: 20 },
+    { text: 'daily checks', position: 9, opportunity: 20 },
+    { text: 'bedtime', opportunity: 90 },
+    { text: 'fasting', opportunity: 80 },
+    { text: 'calendar', opportunity: 70 },
+  ],
+};
+
+const G30: ListingCase = {
+  ...G28,
+  appName: 'Penny',
+  title: 'Penny: Network Scanner And Log',
+  subtitle: 'WiFi Analyzer To-Do Lists Pro',
+  keywordField: FULL_FIELD,
+  keywords: [
+    { text: 'wi-fi analyzer', position: 3, opportunity: 20 },
+    { text: 'to-do lists', position: 8, opportunity: 20 },
+    { text: 'router', opportunity: 90 },
+    { text: 'ping', opportunity: 80 },
+    { text: 'ports', opportunity: 70 },
+  ],
+};
+
 const G14 = pushCase(
   'Notably: Notes, Tasks, AI',
   'Write and plan',
@@ -735,6 +768,35 @@ describe('listing advice the next run keeps', () => {
     expect(listing.subtitle).toContain('Credit cards');
     expect(reached).toContain(caseKeywordId('budget planner'));
   });
+
+  test.each([
+    ['G28', G28, [/Penny/, /Credit cards/]],
+    ['G29', G29, [/Goals/, /Habitify/, /mood/, /daily checks/]],
+    ['G30', G30, [/Penny/, /WiFi Analyzer/, /To-Do Lists/]],
+  ])(
+    '%s: a swap that gives up the costliest word it may still loses no keyword',
+    (_name, listing, survives) => {
+      const before = contextOf(listing, NOW);
+      const swaps = [...before.apps[0].placements.values()]
+        .flat()
+        .filter(({ room, blockedBy }) => !room && blockedBy.length === 0);
+
+      for (const placement of swaps) {
+        const after = swappedListing(
+          listing,
+          placement,
+          STORE_FIELD_LIMITS.APP_STORE[placement.field]!.limit,
+        );
+        expect(noLostCoverage(before, contextOf(after, NOW))).toEqual([]);
+        survives.forEach((text) =>
+          expect(`${after.title} ${after.subtitle}`).toMatch(text),
+        );
+      }
+      expect(new Set(swaps.map(({ field }) => field))).toEqual(
+        new Set(['title', 'subtitle', 'keywordField']),
+      );
+    },
+  );
 
   test('G7: a volatile keyword is held instead of advised, and its open action stays open', () => {
     const action = detectedFor(G7, 'keyword.add_uncovered', 'secure vpn');
