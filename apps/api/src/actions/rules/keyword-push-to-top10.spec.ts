@@ -326,7 +326,7 @@ describe('keyword.push_to_top10', () => {
     expect(detection.evidence).toMatchObject({ heldBy: 'serp.hold_volatile' });
   });
 
-  it('withholds a keyword the defend rule already covers', () => {
+  describe('a search two new apps entered', () => {
     const snapshot = (offset: number, ids: string[]): SerpSnapshotDay => ({
       date: day(offset),
       entries: ids.map((storeAppId, index) => ({
@@ -337,24 +337,37 @@ describe('keyword.push_to_top10', () => {
     });
     const settled = ['x1', 'x2', 'x3'];
     const invaded = ['new1', 'new2', 'x1'];
-    const detections = detect([
-      app({
-        serpDaysByKeyword: new Map([
-          [
-            'kw_1',
+    const pushWith = (positions: number[]) =>
+      detect([
+        app({
+          rankingDaysByKeyword: new Map([['kw_1', lastWeek(positions)]]),
+          serpDaysByKeyword: new Map([
             [
-              snapshot(4, settled),
-              snapshot(3, settled),
-              snapshot(2, settled),
-              snapshot(1, invaded),
+              'kw_1',
+              [
+                snapshot(4, settled),
+                snapshot(3, settled),
+                snapshot(2, settled),
+                snapshot(1, invaded),
+              ],
             ],
-          ],
-        ]),
-      }),
-    ]);
+          ]),
+        }),
+      ]);
 
-    expect(detections).toHaveLength(1);
-    expect(detections[0].withheld).toBe(true);
+    it('withholds a keyword the defend rule already covers', () => {
+      const detections = pushWith([9, 12, 12, 12, 12, 12, 12]);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0].withheld).toBe(true);
+    });
+
+    it('pushes a keyword that never held the top ten', () => {
+      const detections = pushWith(IN_BAND);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0].withheld).toBeUndefined();
+    });
   });
 
   it('still pushes a keyword whose defend advice waits for more days', () => {

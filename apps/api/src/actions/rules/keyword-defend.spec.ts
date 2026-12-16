@@ -10,7 +10,6 @@ import {
   DEFEND_MIN_OBSERVED_DAYS,
   DEFEND_NEUTRAL_VOLUME,
   DEFEND_WINDOW_DAYS,
-  DEFEND_YOUR_POSITION_MAX,
   detectKeywordDefend,
   keywordDefendDetector,
 } from './keyword-defend';
@@ -338,30 +337,42 @@ describe('keyword.defend', () => {
     ).toEqual([]);
   });
 
-  it('defends at exactly the position ceiling and not beyond it', () => {
-    const at = detectKeywordDefend(
+  const rankedOn = (positions: Array<number | null>) =>
+    detectKeywordDefend(
       context([
         app({
-          rankingDaysByKeyword: new Map([
-            ['kw_1', rankingDays([4, 5, 6, DEFEND_YOUR_POSITION_MAX])],
-          ]),
-        }),
-      ]),
-      NOW,
-    );
-    const beyond = detectKeywordDefend(
-      context([
-        app({
-          rankingDaysByKeyword: new Map([
-            ['kw_1', rankingDays([4, 5, 6, DEFEND_YOUR_POSITION_MAX + 1])],
-          ]),
+          rankingDaysByKeyword: new Map([['kw_1', rankingDays(positions)]]),
         }),
       ]),
       NOW,
     );
 
-    expect(at).toHaveLength(1);
-    expect(beyond).toEqual([]);
+  it.each([
+    ['one place', [6, 6, 6, 7], 6, 7],
+    ['out of the top ten', [3, 3, 3, 14], 3, 14],
+    ['far below the top twenty', [3, 3, 3, 25], 3, 25],
+    ['after a climb into the top ten', [28, 7, 7, 9], 7, 9],
+    ['from the last place of the top ten', [10, 10, 10, 11], 10, 11],
+  ])('defends a fall %s', (_, positions, previousPosition, yourPosition) => {
+    const detections = rankedOn(positions);
+
+    expect(detections).toHaveLength(1);
+    expect(evidenceOf(detections)).toMatchObject({
+      previousPosition,
+      yourPosition,
+    });
+  });
+
+  it.each([
+    ['climbs toward the top ten', [28, 26, 22, 20]],
+    ['climbs into the top ten', [28, 20, 12, 9]],
+    ['climbs within the top ten', [8, 7, 7, 6]],
+    ['keeps its place in the top ten', [6, 6, 6, 6]],
+    ['is back at its place', [6, 6, 9, 6]],
+    ['keeps its place below the top ten', [14, 14, 14, 14]],
+    ['falls without having held the top ten', [11, 12, 15, 18]],
+  ])('stays silent for a keyword that %s', (_, positions) => {
+    expect(rankedOn(positions)).toEqual([]);
   });
 
   it('defends ground you just lost after holding the top ten', () => {

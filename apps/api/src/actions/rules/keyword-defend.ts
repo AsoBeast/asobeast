@@ -21,7 +21,6 @@ import { VOLATILITY_DAMPED_CONFIDENCE, isVolatile } from './serp-volatility';
 export const DEFEND_WINDOW_DAYS = 7;
 export const DEFEND_MIN_ENTRANTS = 2;
 export const DEFEND_MIN_OBSERVED_DAYS = 4;
-export const DEFEND_YOUR_POSITION_MAX = 20;
 export const DEFEND_NEUTRAL_VOLUME = 30;
 export const DEFEND_PRESSURE_WEIGHT = 0.4;
 export const DEFEND_ENTRANT_PRESSURE_CAP = 3;
@@ -32,28 +31,24 @@ type SerpReach = ReadonlyMap<string, number>;
 interface DefendPosition {
   latest: number | null;
   previous: number | null;
-  heldTopTen: boolean;
 }
 
 function positionsInWindow(days: ActionRankingDay[]): DefendPosition {
   const ordered = [...days].sort((left, right) =>
     left.date.localeCompare(right.date),
   );
-  const ranked = ordered.filter((day) => day.position !== null);
+  const held = ordered.find(
+    (day) => day.position !== null && day.position <= SERP_DEPTH,
+  );
   return {
     latest: ordered.at(-1)?.position ?? null,
-    previous: ranked[0]?.position ?? null,
-    heldTopTen: ranked.some(
-      (day) => day.position !== null && day.position <= SERP_DEPTH,
-    ),
+    previous: held?.position ?? null,
   };
 }
 
-function defensible(position: DefendPosition): boolean {
-  if (position.latest !== null) {
-    return position.latest <= DEFEND_YOUR_POSITION_MAX;
-  }
-  return position.heldTopTen;
+function lostGround({ latest, previous }: DefendPosition): boolean {
+  if (previous === null) return false;
+  return latest === null || latest > previous;
 }
 
 function entrantsFor(
@@ -202,7 +197,7 @@ function detectForKeyword(
       position,
     );
   }
-  if (!defensible(position)) return null;
+  if (!lostGround(position)) return null;
 
   const keywordWords = new Set(contentWords(keyword.text));
   const entrants = entrantsFor(
