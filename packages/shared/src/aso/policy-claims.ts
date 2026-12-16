@@ -1,5 +1,5 @@
 import { listingSegments } from '../listing-segments';
-import { isStopword, normalizeText, tokenize } from '../text';
+import { normalizeText, tokenize } from '../text';
 import { namesTheApp } from './own-names';
 
 export type PolicyField = 'title' | 'shortDescription';
@@ -43,21 +43,57 @@ const CLAIM_NEIGHBOURS: ReadonlySet<string> = new Set([
   'now',
   'today',
 ]);
-const COMPOUND_FREE = 'free';
-const COMPOUND_CLAIMS: Readonly<Record<string, ReadonlySet<string>>> = {
+const COMPOUND_HEADS: Readonly<Record<string, ReadonlySet<string>>> = {
   free: new Set([
-    'app',
-    'apps',
-    'download',
-    'downloads',
-    'for',
-    'install',
-    'online',
-    'trial',
-    'unlimited',
+    'ad',
+    'ads',
+    'alcohol',
+    'caffeine',
+    'carb',
+    'commission',
+    'cruelty',
+    'dairy',
+    'debt',
+    'distraction',
+    'duty',
+    'egg',
+    'fat',
+    'gluten',
+    'grain',
+    'guilt',
+    'hand',
+    'hands',
+    'hassle',
+    'interest',
+    'lactose',
+    'nicotine',
+    'nut',
+    'risk',
+    'royalty',
+    'smoke',
+    'soy',
+    'stress',
+    'sugar',
+    'tax',
+    'toll',
+    'wheat',
+    'worry',
   ]),
-  top: new Set(['app', 'apps', 'chart', 'charts', 'ranked', 'rated']),
+  top: new Set([
+    'crop',
+    'desk',
+    'halter',
+    'hill',
+    'lap',
+    'mountain',
+    'roof',
+    'table',
+    'tank',
+    'tree',
+    'tube',
+  ]),
 };
+const HYPHEN_COMPOUND = 'free';
 const FIXED_PHRASES: Readonly<Record<string, ReadonlySet<string>>> = {
   best: new Set(['friend', 'friends', 'man', 'western']),
   top: new Set(['down', 'gear', 'hat', 'model', 'secret', 'spin']),
@@ -77,6 +113,7 @@ const FIXED_PHRASES: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
 };
 const RANK_CLAIM = /#\s?1(?!\d)/;
+const DISCOUNT_CLAIM = /\p{N}+\s?%[\s-]?off(?![\p{L}\p{N}])/iu;
 const DIGIT = /\p{N}/u;
 const HYPHENATED = /\p{L}-$/u;
 
@@ -115,11 +152,12 @@ const claimNeighbour = (token: string | undefined): boolean =>
 const opensFixedPhrase = (term: string, { after }: Occurrence): boolean =>
   after !== undefined && FIXED_PHRASES[term]?.has(after) === true;
 
-const endsCompound = (term: string, { before, after }: Occurrence): boolean =>
-  before !== undefined &&
-  after !== undefined &&
-  !isStopword(before) &&
-  COMPOUND_CLAIMS[term]?.has(after) === false;
+const endsCompound = (
+  term: string,
+  { before, hyphenated }: Occurrence,
+): boolean =>
+  (term === HYPHEN_COMPOUND && hyphenated) ||
+  (before !== undefined && COMPOUND_HEADS[term]?.has(before) === true);
 
 const opensAppName = (
   term: string,
@@ -141,8 +179,9 @@ function wordClaim(
   occurrence: Occurrence,
   { field, nameSegment, ownNames }: ClaimContext,
 ): boolean {
-  if (term === COMPOUND_FREE && occurrence.hyphenated) return false;
-  if (opensFixedPhrase(term, occurrence)) return false;
+  if (endsCompound(term, occurrence) || opensFixedPhrase(term, occurrence)) {
+    return false;
+  }
   if (claimNeighbour(occurrence.before) || claimNeighbour(occurrence.after)) {
     return true;
   }
@@ -150,7 +189,6 @@ function wordClaim(
     field === 'title' &&
     TITLE_CLAIM_WORDS.has(term) &&
     occurrence.segment !== nameSegment &&
-    !endsCompound(term, occurrence) &&
     !opensAppName(term, occurrence, ownNames)
   );
 }
@@ -202,10 +240,13 @@ export function policyClaims(
   const segments = claimSegments(text);
   const ownName =
     field === 'title' && segments.length === 1 && namesTheApp(text, ownNames);
-  const rank = RANK_CLAIM.exec(text);
+  const figures =
+    field === 'title' ? [RANK_CLAIM, DISCOUNT_CLAIM] : [RANK_CLAIM];
   return [
     ...(ownName ? [] : wordClaims(segments, field, ownNames)),
     ...phraseClaims(text),
-    ...(rank ? [{ term: rank[0], claim: true }] : []),
+    ...figures
+      .flatMap((figure) => figure.exec(text)?.[0] ?? [])
+      .map((term) => ({ term, claim: true })),
   ];
 }
