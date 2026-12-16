@@ -11,7 +11,8 @@ const nothingYet = () => null;
 export function SlowReadNote({ id }: { id: string }) {
   const client = useQueryClient();
   const notes = useMemo(
-    () => slowReadNotes(client, [appKeys.detail(id), actionKeys.all]),
+    () =>
+      slowReadNotes(client, [appKeys.detail(id), ...actionKeys.readsOfApp(id)]),
     [client, id],
   );
   const note = useSyncExternalStore(notes.subscribe, notes.read, nothingYet);

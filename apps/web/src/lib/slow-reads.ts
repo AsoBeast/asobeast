@@ -6,6 +6,7 @@ const SLOW_AFTER_MS = 10_000;
 const SLOW_NOTE = "Still loading. This is taking longer than usual.";
 
 interface RunningRead {
+  attempt: number;
   slowAt: number;
   busy: { until: number; note: string } | null;
 }
@@ -15,6 +16,8 @@ export interface SlowReadNotes {
   read: () => string | null;
 }
 
+const startedReads = new WeakMap<Query, RunningRead>();
+
 const isFirstRead = ({ state }: Query): boolean =>
   state.status === "pending" && state.fetchStatus === "fetching";
 
@@ -23,6 +26,19 @@ function busyWaitOf(query: Query, now: number): RunningRead["busy"] {
   return seconds
     ? { until: now + seconds * 1000, note: busyRetryNote(seconds) }
     : null;
+}
+
+function runningRead(query: Query, now: number): RunningRead {
+  const attempt = query.state.errorUpdateCount;
+  const started = startedReads.get(query);
+  const known = started?.attempt === attempt ? started : undefined;
+  const read = {
+    attempt,
+    slowAt: known?.slowAt ?? now + SLOW_AFTER_MS,
+    busy: known?.busy ?? busyWaitOf(query, now),
+  };
+  startedReads.set(query, read);
+  return read;
 }
 
 function noteFor(reads: readonly RunningRead[], now: number): string | null {
@@ -46,27 +62,14 @@ export function slowReadNotes(
   roots: readonly QueryKey[],
 ): SlowReadNotes {
   const cache = client.getQueryCache();
-  let running = new Map<string, RunningRead>();
   let note: string | null = null;
 
-  const firstReads = () =>
-    roots.flatMap((queryKey) =>
-      cache.findAll({ queryKey, predicate: isFirstRead }),
-    );
-
-  const observe = (now: number) => {
-    running = new Map(
-      firstReads().map((query) => {
-        const known = running.get(query.queryHash);
-        return [
-          query.queryHash,
-          {
-            slowAt: known?.slowAt ?? now + SLOW_AFTER_MS,
-            busy: known?.busy ?? busyWaitOf(query, now),
-          },
-        ];
-      }),
-    );
+  const observe = (now: number): RunningRead[] => {
+    const queries = roots.flatMap((queryKey) => cache.findAll({ queryKey }));
+    for (const query of queries) {
+      if (query.state.fetchStatus === "idle") startedReads.delete(query);
+    }
+    return queries.filter(isFirstRead).map((query) => runningRead(query, now));
   };
 
   return {
@@ -76,8 +79,7 @@ export function slowReadNotes(
       const update = () => {
         clearTimeout(timer);
         const now = Date.now();
-        observe(now);
-        const reads = [...running.values()];
+        const reads = observe(now);
         const next = nextChangeAfter(reads, now);
         if (next !== undefined) timer = setTimeout(update, next - now);
         const worded = noteFor(reads, now);

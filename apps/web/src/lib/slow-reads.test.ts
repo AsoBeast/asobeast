@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { focusManager, QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { slowReadNotes } from "./slow-reads";
@@ -44,6 +44,7 @@ describe("slowReadNotes", () => {
 
   afterEach(() => {
     client.clear();
+    focusManager.setFocused(undefined);
     vi.useRealTimers();
   });
 
@@ -112,6 +113,58 @@ describe("slowReadNotes", () => {
     await after(30_000);
     expect(tries).toBe(2);
     expect(note()).toBe(SLOW);
+  });
+
+  it("keeps counting from the start when the viewer leaves and returns", async () => {
+    const first = watch(client);
+    read(client, "summary", () => new Promise(() => undefined));
+    await after(4_000);
+    first.stop();
+    await after(5_000);
+
+    const { note } = watch(client);
+
+    await after(1_100);
+    expect(note()).toBe(SLOW);
+  });
+
+  it("counts a read that is sent again from its own start", async () => {
+    const first = watch(client);
+    read(client, "summary", () => Promise.reject(busyAnswer()));
+    await after(1_000);
+    first.stop();
+    await after(40_000);
+    read(client, "summary", () => new Promise(() => undefined));
+
+    const { note } = watch(client);
+
+    await after(9_000);
+    expect(note()).toBeNull();
+    await after(1_100);
+    expect(note()).toBe(SLOW);
+  });
+
+  it("announces no second wait when a retry held by a hidden tab goes ahead", async () => {
+    client.mount();
+    const { note } = watch(client);
+    let tries = 0;
+    read(client, "summary", () => {
+      tries += 1;
+      return tries === 1
+        ? Promise.reject(busyAnswer(30))
+        : new Promise(() => undefined);
+    });
+    await after(100);
+    focusManager.setFocused(false);
+    await after(40_000);
+    expect(tries).toBe(1);
+
+    focusManager.setFocused(true);
+    await after(100);
+
+    expect(tries).toBe(2);
+    expect(note()).toBe(SLOW);
+    client.unmount();
   });
 
   it("names no busy server for a failure without a wait", async () => {

@@ -22,7 +22,7 @@ export function PendingPill({
       {text === null ? null : (
         <span
           className={cn(
-            "flex animate-in items-center gap-2 rounded-full border bg-popover px-3 py-1.5 text-body text-popover-foreground shadow-overlay duration-150 fade-in-0 fill-mode-backwards",
+            "flex items-center gap-2 rounded-full border bg-popover px-3 py-1.5 text-body text-popover-foreground shadow-overlay",
             className,
           )}
         >

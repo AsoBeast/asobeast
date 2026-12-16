@@ -13,7 +13,7 @@ export function ChartPending({
         chart &&
         `Loading ${storeLabel(chart.store)} · ${formatCountry(chart.country)}…`
       }
-      className="delay-300"
+      className="animate-in delay-300 duration-150 fade-in-0 fill-mode-backwards"
     />
   );
 }
