@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ownNamesOf } from './own-names';
 import { policyClaims, type PolicyField } from './policy-claims';
 
 const claims = (text: string, field: PolicyField) =>
@@ -28,6 +29,8 @@ describe('policyClaims', () => {
     ['Free Fire: Battlegrounds', 'title', { free: false }],
     ['Top Gear: Car Magazine', 'title', { top: false }],
     ['Hands-Free Calls', 'title', { free: false }],
+    ['Plastic-Free Living', 'title', { free: false }],
+    ['Plastic Free Living', 'title', { free: true }],
     ['Hands Free Dialer', 'title', { free: false }],
     ['Gluten Free Recipes', 'title', { free: false }],
     ['Crop Top Designs', 'title', { top: false }],
@@ -153,6 +156,66 @@ describe('policyClaims with the names of the app', () => {
     ).toEqual({ best: false });
     expect(
       named('Best Buy Deals: Best Prices', ['com', 'bestbuy', 'android']),
+    ).toEqual({ best: true });
+  });
+
+  it.each<[string, string[], Record<string, boolean>]>([
+    [
+      'Best App Notes',
+      ['Best Apps Studio', 'com', 'bestapps', 'notes'],
+      { best: true },
+    ],
+    [
+      'Notes: Best App for Lists',
+      ['Best Apps Studio', 'com', 'bestapps', 'notes'],
+      { best: true },
+    ],
+    [
+      'Free VPN Fast Unlimited',
+      ['Fast Apps', 'com', 'freevpnproxy', 'unlimited'],
+      { free: true },
+    ],
+  ])(
+    'keeps the claim of "%s", which only begins like an own name',
+    (title, ownNames, expected) => {
+      expect(named(title, ownNames)).toEqual(expected);
+    },
+  );
+
+  it.each<[string, string, string, Record<string, boolean>]>([
+    [
+      'Top Eleven Be a Soccer Manager',
+      'Nordeus',
+      'eu.nordeus.topeleven.android',
+      { top: false },
+    ],
+    [
+      'Best Fiends - Match 3 Puzzles',
+      'Playtika',
+      'com.Seriously.BestFiends',
+      { best: false },
+    ],
+    [
+      'Best Buy: Shop tech deals',
+      'Best Buy Co., Inc',
+      'com.bestbuy.android',
+      { best: false },
+    ],
+    [
+      'Free Fire: Fim de Ano Frifas',
+      'Garena',
+      'com.dts.freefireth',
+      { free: false },
+    ],
+    ['Free Fire MAX', 'Garena', 'com.dts.freefiremax', {}],
+    ['Free Fire MAX Battle', 'Garena', 'com.dts.freefiremax', { free: false }],
+  ])('reads the real name in "%s"', (title, developer, packageId, expected) => {
+    expect(named(title, ownNamesOf(developer, packageId))).toEqual(expected);
+  });
+
+  it('exempts only the claim word that opens the name', () => {
+    expect(
+      named('Best Buy Shop Best Filters', ['com', 'bestbuy', 'android']),
     ).toEqual({ best: true });
   });
 

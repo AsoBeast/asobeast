@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   namesTheApp,
+  opensWithOwnName,
   OWN_NAME_PREFIX_MIN_CHARS,
   ownNamesOf,
 } from './own-names';
@@ -37,5 +38,21 @@ describe('namesTheApp', () => {
 
   it('needs five characters before a name only begins an own name', () => {
     expect(OWN_NAME_PREFIX_MIN_CHARS).toBe(5);
+  });
+});
+
+describe('opensWithOwnName', () => {
+  it.each<[string, string[], boolean]>([
+    ['Best Buy Deals', ['com', 'bestbuy'], true],
+    ['Free Fire MAX Battle', ['com', 'freefiremax'], true],
+    ['Best Buy', ['Best Buy'], true],
+    ['Best Buy Deals', ['com', 'bestbuyonline'], false],
+    ['Deals at Best Buy', ['com', 'bestbuy'], false],
+    ['Best Buy Deals', ['com', 'best'], false],
+    ['Best', ['best'], false],
+    ['Best Buy', [], false],
+    ['', [''], false],
+  ])('reads "%s" with %j as %s', (title, ownNames, named) => {
+    expect(opensWithOwnName(title, ownNames)).toBe(named);
   });
 });

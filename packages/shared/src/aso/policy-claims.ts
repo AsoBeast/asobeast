@@ -1,6 +1,6 @@
 import { listingSegments } from '../listing-segments';
 import { normalizeText, tokenize } from '../text';
-import { namesTheApp } from './own-names';
+import { namesTheApp, opensWithOwnName } from './own-names';
 
 export type PolicyField = 'title' | 'shortDescription';
 
@@ -159,25 +159,23 @@ const endsCompound = (
   (term === HYPHEN_COMPOUND && hyphenated) ||
   (before !== undefined && COMPOUND_HEADS[term]?.has(before) === true);
 
-const opensAppName = (
-  term: string,
-  { before, after }: Occurrence,
-  ownNames: readonly string[],
-): boolean =>
-  before === undefined &&
-  after !== undefined &&
-  namesTheApp(`${term} ${after}`, ownNames);
-
 interface ClaimContext {
   field: PolicyField;
+  segments: readonly string[];
   nameSegment: number | null;
   ownNames: readonly string[];
 }
 
+const opensAppName = (
+  { before, segment }: Occurrence,
+  { segments, ownNames }: ClaimContext,
+): boolean =>
+  before === undefined && opensWithOwnName(segments[segment], ownNames);
+
 function wordClaim(
   term: string,
   occurrence: Occurrence,
-  { field, nameSegment, ownNames }: ClaimContext,
+  context: ClaimContext,
 ): boolean {
   if (endsCompound(term, occurrence) || opensFixedPhrase(term, occurrence)) {
     return false;
@@ -186,10 +184,10 @@ function wordClaim(
     return true;
   }
   return (
-    field === 'title' &&
+    context.field === 'title' &&
     TITLE_CLAIM_WORDS.has(term) &&
-    occurrence.segment !== nameSegment &&
-    !opensAppName(term, occurrence, ownNames)
+    occurrence.segment !== context.nameSegment &&
+    !opensAppName(occurrence, context)
   );
 }
 
@@ -205,6 +203,7 @@ function wordClaims(
 ): PolicyClaim[] {
   const context: ClaimContext = {
     field,
+    segments,
     nameSegment: segments.length > 1 ? 0 : null,
     ownNames,
   };
