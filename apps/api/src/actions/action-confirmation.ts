@@ -1,9 +1,12 @@
 import { type ActionRule, isActionRule, SERP_DEPTH } from '@asobeast/shared';
 import { placementPurpose } from '../metadata/keyword-placements';
+import { STORE_TRANSLATION } from '../metadata/listing-field-audits';
 import type { ActionContextApp } from './action-context';
 import { appListings } from './action-market-metadata';
 import type { ScopedSubject } from './action-scope';
+import { LINT_ACTION_SEVERITY } from './rules/metadata-fix-lint';
 import { withinWindow } from './rules/window';
+import { lintFieldIn } from './unread-listing';
 
 const FRESH_CHECK_DAYS = 2;
 
@@ -13,10 +16,13 @@ type FixProof = (
   now: Date,
 ) => boolean;
 
+const listingOf = (app: ActionContextApp, subject: ScopedSubject) =>
+  appListings(app).find((market) => market.country === subject.country);
+
 const coverageOf = (app: ActionContextApp, subject: ScopedSubject) =>
-  appListings(app)
-    .find((market) => market.country === subject.country)
-    ?.coverage.find((row) => row.keywordId === subject.keywordId);
+  listingOf(app, subject)?.coverage.find(
+    (row) => row.keywordId === subject.keywordId,
+  );
 
 function ranksWithin(
   app: ActionContextApp,
@@ -47,6 +53,18 @@ const backAtItsPosition: FixProof = (app, subject, now) =>
 const heldByTheListing: FixProof = (app, subject) =>
   coverageOf(app, subject)?.uncovered === false;
 
+const fieldShowsNoError: FixProof = (app, subject) => {
+  const field = lintFieldIn(subject);
+  return (listingOf(app, subject)?.fields ?? [])
+    .filter((audit) => field === null || audit.field === field)
+    .every(({ issues }) =>
+      issues.every(
+        ({ rule, severity }) =>
+          severity !== LINT_ACTION_SEVERITY && rule !== STORE_TRANSLATION,
+      ),
+    );
+};
+
 const everyNamedReviewReplied: FixProof = (app, subject) => {
   const named = subject.facts?.sampleReviewIds ?? [];
   const replied = new Set(
@@ -61,6 +79,7 @@ const FIX_PROOFS: Readonly<Partial<Record<ActionRule, FixProof>>> = {
   'keyword.add_uncovered': heldByTheListing,
   'keyword.push_to_top10': reachedTopTenOrStrongField,
   'keyword.defend': backAtItsPosition,
+  'metadata.fix_lint': fieldShowsNoError,
   'reviews.reply_negative': everyNamedReviewReplied,
   'reviews.investigate_theme': () => false,
 };

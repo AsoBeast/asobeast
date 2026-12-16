@@ -1,4 +1,9 @@
-import type { ActionRule } from '@asobeast/shared';
+import type {
+  ActionRule,
+  LintSeverity,
+  MetadataField,
+  MetadataFieldAudit,
+} from '@asobeast/shared';
 import type { ActionContextApp } from './action-context';
 import { showsFixed } from './action-confirmation';
 import { EventFacts, NO_EVENT_FACTS } from './action-event-facts';
@@ -157,11 +162,65 @@ describe('showsFixed', () => {
     });
   });
 
+  describe('metadata.fix_lint', () => {
+    const rule = 'metadata.fix_lint';
+    const audited = (
+      field: MetadataField,
+      ...issues: [rule: string, severity: LintSeverity][]
+    ): MetadataFieldAudit => ({
+      field,
+      value: 'Text',
+      chars: 95,
+      limit: 80,
+      indexed: true,
+      issues: issues.map(([issue, severity]) => ({
+        rule: issue,
+        severity,
+        message: issue,
+      })),
+    });
+    const translated = audited('shortDescription', [
+      'store-translation',
+      'info',
+    ]);
+    const lintFixed = (
+      lintField: MetadataField | null,
+      ...metadataFields: MetadataFieldAudit[]
+    ) =>
+      showsFixed(
+        contextApp({ metadataFields }),
+        { appId: 'app_1', rule, country: 'us', keywordId: null, lintField },
+        NOW,
+      );
+
+    it('needs the field to show no error', () => {
+      const warned = audited('title', ['keyword-stuffing', 'warn']);
+      const broken = audited('title', ['policy-term', 'error']);
+
+      expect(lintFixed('title', warned)).toBe(true);
+      expect(lintFixed('title', broken)).toBe(false);
+    });
+
+    it('never reads a translation the store shows as the fix', () => {
+      expect(lintFixed('shortDescription', translated)).toBe(false);
+      expect(lintFixed('title', audited('title'), translated)).toBe(true);
+    });
+
+    it('takes a field the listing no longer has as fixed', () => {
+      expect(lintFixed('keywordField', audited('title'))).toBe(true);
+    });
+
+    it('needs every field to be clean when the field is unknown', () => {
+      expect(lintFixed(null, audited('title'))).toBe(true);
+      expect(lintFixed(null, audited('title'), translated)).toBe(false);
+    });
+  });
+
   it('never reads a theme that went quiet as fixed', () => {
     expect(fixed('reviews.investigate_theme', {})).toBe(false);
   });
 
   it('leaves every other rule to its own detection', () => {
-    expect(fixed('metadata.fix_lint', {})).toBe(true);
+    expect(fixed('listing.ship_update', {})).toBe(true);
   });
 });
