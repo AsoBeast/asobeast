@@ -4,6 +4,7 @@ import {
   anchorExpired,
   isAnchoredRule,
 } from './action-anchors';
+import { showsFixed } from './action-confirmation';
 import type { ActionContext, ActionContextApp } from './action-context';
 import type { EventFacts } from './action-event-facts';
 import { appListings } from './action-market-metadata';
@@ -169,6 +170,15 @@ function anchorRanOut(
   );
 }
 
+const fixUnproven = (
+  context: ActionContext,
+  subject: ScopedSubject,
+  now: Date,
+): boolean => {
+  const app = appOf(context, subject);
+  return app !== undefined && !showsFixed(app, subject, now);
+};
+
 export const cannotConfirm = (
   context: ActionContext,
   subject: ScopedSubject,
@@ -176,4 +186,5 @@ export const cannotConfirm = (
 ): boolean =>
   subjectRemoved(context, subject) ||
   eventAgedOut(context, subject, now) ||
-  anchorRanOut(context, subject, now);
+  anchorRanOut(context, subject, now) ||
+  fixUnproven(context, subject, now);

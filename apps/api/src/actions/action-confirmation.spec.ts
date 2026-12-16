@@ -1,0 +1,167 @@
+import type { ActionRule } from '@asobeast/shared';
+import type { ActionContextApp } from './action-context';
+import { showsFixed } from './action-confirmation';
+import { EventFacts, NO_EVENT_FACTS } from './action-event-facts';
+import {
+  contextApp,
+  marketEntry,
+  trackedKeyword,
+} from './rules/rule-context.fixture';
+import { dateDaysAgo } from './rules/window';
+
+const NOW = new Date('2026-07-30T03:00:00.000Z');
+
+const fixed = (
+  rule: ActionRule,
+  app: Partial<ActionContextApp>,
+  {
+    facts = {},
+    country = 'us',
+  }: { facts?: Partial<EventFacts>; country?: string } = {},
+): boolean =>
+  showsFixed(
+    contextApp(app),
+    {
+      appId: 'app_1',
+      rule,
+      country,
+      keywordId: 'kw_1',
+      facts: { ...NO_EVENT_FACTS, ...facts },
+    },
+    NOW,
+  );
+
+const checked = (
+  ...checks: [daysAgo: number, position: number | null][]
+): Partial<ActionContextApp> => ({
+  trackedKeywords: [trackedKeyword({ keywordId: 'kw_1' })],
+  rankingDaysByKeyword: new Map([
+    [
+      'kw_1',
+      checks.map(([daysAgo, position]) => ({
+        date: dateDaysAgo(NOW, daysAgo),
+        position,
+        depth: 200,
+      })),
+    ],
+  ]),
+});
+
+const coverageRow = (
+  overrides: Partial<ActionContextApp['coverage'][number]>,
+): ActionContextApp['coverage'][number] =>
+  ({
+    keywordId: 'kw_1',
+    text: 'budget planner',
+    uncovered: false,
+    fields: [],
+    ...overrides,
+  }) as ActionContextApp['coverage'][number];
+
+const review = (id: string, replied: boolean) => ({
+  id,
+  score: 1,
+  title: null,
+  text: 'Broken',
+  version: '1.0',
+  reviewedAt: NOW,
+  repliedAt: replied ? NOW : null,
+  replyCheckedAt: NOW,
+});
+
+describe('showsFixed', () => {
+  describe('keyword.push_to_top10', () => {
+    const rule = 'keyword.push_to_top10';
+
+    it.each([
+      ['reached the top 10', checked([1, 14], [0, 10]), true],
+      ['was last checked in the top 10 the day before', checked([1, 9]), true],
+      ['fell out of the band', checked([1, 14], [0, 45]), false],
+      ['left the ranks', checked([1, 14], [0, null]), false],
+      ['was not checked for two days', checked([2, 8]), false],
+      ['was never checked', checked(), false],
+    ])('reads a keyword that %s', (_name, app, expected) => {
+      expect(fixed(rule, app)).toBe(expected);
+    });
+
+    it('takes the advised words in the subtitle as the fix', () => {
+      const held = (field: 'subtitle' | 'keywordField') =>
+        fixed(rule, {
+          ...checked([0, 14]),
+          coverage: [coverageRow({ fields: [{ field, covered: true }] })],
+        });
+
+      expect(held('subtitle')).toBe(true);
+      expect(held('keywordField')).toBe(false);
+    });
+  });
+
+  describe('keyword.defend', () => {
+    const rule = 'keyword.defend';
+
+    it.each([
+      ['back at its position', 4, 4, true],
+      ['still under its position', 4, 5, false],
+      ['out of the ranks', 4, null, false],
+      ['in the top 10 without a stored position', null, 10, true],
+      ['under the top 10 without a stored position', null, 11, false],
+    ])('reads a keyword %s', (_name, previousPosition, position, expected) => {
+      expect(
+        fixed(rule, checked([0, position]), { facts: { previousPosition } }),
+      ).toBe(expected);
+    });
+  });
+
+  describe('keyword.add_uncovered', () => {
+    const rule = 'keyword.add_uncovered';
+
+    it('needs the listing to hold the keyword', () => {
+      expect(fixed(rule, { coverage: [coverageRow({})] })).toBe(true);
+      expect(
+        fixed(rule, { coverage: [coverageRow({ uncovered: true })] }),
+      ).toBe(false);
+      expect(fixed(rule, { coverage: [] })).toBe(false);
+    });
+
+    it('reads the listing of its own market', () => {
+      const app = {
+        coverage: [coverageRow({})],
+        marketMetadata: [
+          marketEntry('de', { coverage: [coverageRow({ uncovered: true })] }),
+        ],
+      };
+
+      expect(fixed(rule, app, { country: 'de' })).toBe(false);
+      expect(fixed(rule, app)).toBe(true);
+    });
+  });
+
+  describe('reviews.reply_negative', () => {
+    const rule = 'reviews.reply_negative';
+    const facts = { sampleReviewIds: ['r1', 'r2'] };
+
+    it.each([
+      ['every named review has a reply', [true, true], true],
+      ['one still waits', [true, false], false],
+      ['one with a reply outlived the other', [true], false],
+      ['none is loaded any more', [], false],
+    ])('when %s', (_name, replies, expected) => {
+      const reviews = replies.map((replied, index) =>
+        review(`r${index + 1}`, replied),
+      );
+      expect(fixed(rule, { reviews }, { facts })).toBe(expected);
+    });
+
+    it('needs the reviews it named', () => {
+      expect(fixed(rule, { reviews: [review('r1', true)] })).toBe(false);
+    });
+  });
+
+  it('never reads a theme that went quiet as fixed', () => {
+    expect(fixed('reviews.investigate_theme', {})).toBe(false);
+  });
+
+  it('leaves every other rule to its own detection', () => {
+    expect(fixed('metadata.fix_lint', {})).toBe(true);
+  });
+});
