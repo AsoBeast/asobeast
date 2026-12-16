@@ -167,6 +167,7 @@ import {
   ACTIONS,
   ACTION_SUMMARY,
   APP_1_KEYWORDS,
+  BUSY_SUMMARY_COOKIE,
   APP_1_MARKET_SUMMARIES,
   APP_AUDIT,
   LONG_AUDIT,
@@ -1269,6 +1270,23 @@ function appRoute(
         res,
         200,
         pick(dataset, new URL(path, "http://localhost").searchParams, req),
+      );
+    },
+  };
+}
+
+function whileBusy(cookie: string, route: Route): Route {
+  return {
+    ...route,
+    handler: (params, req, res) => {
+      const wait = cookieValue(req, cookie);
+      if (wait === undefined) return route.handler(params, req, res);
+      const retryAfterSeconds = Number(wait);
+      json(
+        res,
+        503,
+        { ...errorEnvelope(503, req.url ?? "/"), retryAfterSeconds },
+        { "retry-after": wait },
       );
     },
   };
@@ -4710,10 +4728,14 @@ const routes: Route[] = [
       json(res, 200, { reset: true });
     },
   },
-  appRoute(/^\/apps\/([^/]+)\/summary$/, (dataset, query) =>
-    dataset.detail.id === "app-1"
-      ? (APP_1_MARKET_SUMMARIES[query.get("country") ?? ""] ?? dataset.summary)
-      : dataset.summary,
+  whileBusy(
+    BUSY_SUMMARY_COOKIE,
+    appRoute(/^\/apps\/([^/]+)\/summary$/, (dataset, query) =>
+      dataset.detail.id === "app-1"
+        ? (APP_1_MARKET_SUMMARIES[query.get("country") ?? ""] ??
+          dataset.summary)
+        : dataset.summary,
+    ),
   ),
   {
     method: "POST",
