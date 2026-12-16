@@ -5,6 +5,7 @@ import {
   LEADER_FAMILY_MIN_CARRIERS,
   LEADER_IMITATOR_GROUPS,
   LEADER_NAME_MIN_LEADERS,
+  LEADER_NAMESAKE_GROUPS,
   LEADER_PUBLISHER_MIN,
   LEADER_PUBLISHER_RANKS,
   namedByLeaders,
@@ -333,7 +334,7 @@ describe('a brand other apps also carry', () => {
 
   it('allows one other developer only beside an exact name', () => {
     expect(LEADER_IMITATOR_GROUPS).toBe(1);
-    const exact = leader('Acme', 'Acme Corp');
+    const exact = leader('Acme', 'Studio A');
     expect(
       namedByLeaders(['acme'], [exact, leader('Acme Lite', 'Clone A')], OWN),
     ).toBe(true);
@@ -383,7 +384,7 @@ describe('a brand other apps also carry', () => {
     expect(LEADER_FAMILY_LEAD_FACTOR).toBe(2);
     const family = (carriers: number, others: number) => [
       ...Array.from({ length: carriers }, (_, index) =>
-        leader(`Zeta ${index + 1}`, 'Zeta Games'),
+        leader(`Zeta ${index + 1}`, 'Planet Zeta Games'),
       ),
       ...Array.from({ length: others }, (_, index) =>
         leader(`Zeta Guide ${index + 1}`, `Fan ${index + 1}`),
@@ -1425,6 +1426,100 @@ describe('a phrase other publishers describe their apps with', () => {
         ],
         OWN,
       ),
+    ).toBe(false);
+  });
+});
+
+describe('a first leader published under the keyword', () => {
+  const PUSHOVER = leader('Pushover Notifications', 'Pushover, LLC');
+  const carrying = (count: number, name = 'Pushover') =>
+    Array.from({ length: count }, (_, index) =>
+      leader(`${name} ${index}D`, `Studio ${index}`),
+    );
+
+  it('reads the keyword as its brand beside two other developers', () => {
+    expect(
+      namedByLeaders(
+        ['pushover'],
+        [PUSHOVER, ...FILLER, ...carrying(LEADER_NAMESAKE_GROUPS)],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('reads a title that opens with the keyword joined to another word', () => {
+    expect(
+      namedByLeaders(
+        ['anki'],
+        [
+          leader('AnkiMobile Flashcards', 'Anki Software, LLC'),
+          leader('Noji (formerly Anki Pro)', 'DELIGHTHUB PTE. LTD.'),
+          leader('Anki Flashcards by Renki', 'TheRoaming, Inc'),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('reads a word three other developers carry as no brand', () => {
+    expect(
+      namedByLeaders(
+        ['pushover'],
+        [PUSHOVER, ...FILLER, ...carrying(LEADER_NAMESAKE_GROUPS + 1)],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it.each([
+    ['shop', 'Shop: Track, Pay, Discover', 'Shopify Inc.'],
+    ['sans', 'SANS OnDemand', 'SANS Institute'],
+    ['fish', 'Fishbrain - Fishing App', 'FishBrain'],
+  ])(
+    'reads no brand in %s from a developer of a longer name',
+    (word, title, developer) => {
+      expect(
+        namedByLeaders(
+          [word],
+          [leader(title, developer), ...carrying(2, word)],
+          OWN,
+        ),
+      ).toBe(false);
+    },
+  );
+
+  it('needs the title to open with the keyword too', () => {
+    expect(
+      namedByLeaders(
+        ['weather'],
+        [leader('Storm Radar', 'Weather Inc'), ...carrying(2, 'Weather')],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it('reads no rival brand in a name the own app carries too', () => {
+    const own = leader('Pushover 3D', 'Gameloops', '42');
+
+    expect(
+      namedByLeaders(['pushover'], [PUSHOVER, ...FILLER, own], {
+        appIds: ['42'],
+        developerWords: [],
+      }),
+    ).toBe(false);
+  });
+
+  it('reads the first leader only and never the own app', () => {
+    const [first, ...rest] = [PUSHOVER, ...FILLER, ...carrying(2)];
+
+    expect(
+      namedByLeaders(['pushover'], [rest[0], first, ...rest.slice(1)], OWN),
+    ).toBe(false);
+    expect(
+      namedByLeaders(['pushover'], [first, ...rest], {
+        appIds: [],
+        developerWords: developerWordsOf('Pushover, LLC'),
+      }),
     ).toBe(false);
   });
 });

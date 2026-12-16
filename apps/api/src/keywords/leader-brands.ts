@@ -2,6 +2,7 @@ import { sameWord } from '../scoring/plurals';
 import { SerpLeader } from '../scoring/score-signals';
 import {
   BRAND_NAME_MAX_WORDS,
+  JOINED_NAME_MIN_CHARS,
   titleWordsOf,
   developerWordsOf,
   leaderBrandWordsOf,
@@ -30,6 +31,7 @@ export const LEADER_FAMILY_LEAD_FACTOR = 2;
 export const LEADER_PUBLISHER_RANKS = 4;
 export const LEADER_PUBLISHER_MIN = 3;
 export const LEADER_NAME_MIN_LEADERS = 5;
+export const LEADER_NAMESAKE_GROUPS = 2;
 export const UNWRITTEN_NAME_MIN_TITLES = 3;
 
 const FAMILY_GROUP = Symbol('family');
@@ -281,6 +283,59 @@ function holdsRivalName(
   });
 }
 
+const COMPANY_WORDS: ReadonlySet<string> = new Set([
+  'group',
+  'media',
+  'software',
+  'team',
+  'technologies',
+  'technology',
+]);
+
+const isPublishedBy = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => {
+  const developer = developerWordsOf(leader.developer);
+  return (
+    sameWords(developer.slice(0, words.length), words) &&
+    developer.slice(words.length).every((word) => COMPANY_WORDS.has(word))
+  );
+};
+
+const opensTitle = (leader: SerpLeader, words: readonly string[]): boolean => {
+  const name = words.join('');
+  return (
+    leadsTitle(leader, words) ||
+    (name.length >= JOINED_NAME_MIN_CHARS &&
+      (titleWordsOf(leader.title)[0] ?? '').startsWith(name))
+  );
+};
+
+function publishedUnderTheName(
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): boolean {
+  const [first] = leaders;
+  if (
+    !first ||
+    isOwnLeader(first, own) ||
+    !opensTitle(first, words) ||
+    !isPublishedBy(first, words)
+  ) {
+    return false;
+  }
+  const others = leaders.filter(
+    (leader) => groupKey(leader) !== groupKey(first),
+  );
+  const namesakes = others.filter((leader) => carriesKeyword(leader, words));
+  return (
+    !namesakes.some((leader) => isOwnLeader(leader, own)) &&
+    new Set(namesakes.map(groupKey)).size <= LEADER_NAMESAKE_GROUPS
+  );
+}
+
 const LATIN_LETTER = /\p{Script=Latin}/u;
 
 const publisherWordOf = (leader: SerpLeader): string | undefined =>
@@ -337,5 +392,6 @@ const WAYS: readonly LeaderWay[] = [
   publisherOwns,
   holdsFirstLeaderName,
   holdsRivalName,
+  publishedUnderTheName,
   answeredByOnePublisher,
 ];

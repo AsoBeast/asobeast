@@ -2410,5 +2410,131 @@
         "storeAppId": "com.amazon.clouddrive.photos"
       }
     ]
+  },
+  "PUSHOVER_FOR_PUSHNOW_AS_US": {
+    "app": {
+      "title": "PushNow: Agent Notifications",
+      "developer": "晓枫 胡",
+      "storeAppId": "6811365630",
+      "competitorTitles": []
+    },
+    "text": "pushover",
+    "serpRelevance": 0.2,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "Pushover Notifications",
+        "developer": "Pushover, LLC",
+        "storeAppId": "506088175"
+      },
+      {
+        "title": "ntfy",
+        "developer": "Philipp Heckel",
+        "storeAppId": "1625396347"
+      },
+      {
+        "title": "Bark - Custom Notifications",
+        "developer": "丰 黄",
+        "storeAppId": "1403753865"
+      },
+      {
+        "title": "brrr • send push notifications",
+        "developer": "Simon B. Støvring",
+        "storeAppId": "6755617665"
+      },
+      {
+        "title": "VibeShort: AI Short Dramas",
+        "developer": "AGILE QUADRANT MEDIA LIMITED",
+        "storeAppId": "6758667154"
+      },
+      {
+        "title": "Pushsafer",
+        "developer": "Kevin Siml",
+        "storeAppId": "1096581405"
+      },
+      {
+        "title": "Pocket Alert push notification",
+        "developer": "Roman Frank",
+        "storeAppId": "6446805143"
+      },
+      {
+        "title": "Pushover 3D",
+        "developer": "Gameloops",
+        "storeAppId": "6443654588"
+      },
+      {
+        "title": "Push Notification - Client",
+        "developer": "Alok Singh",
+        "storeAppId": "1516378834"
+      },
+      {
+        "title": "notifi: Push Notifications",
+        "developer": "Max Mitchell",
+        "storeAppId": "1563961135"
+      }
+    ]
+  },
+  "ANKI_FOR_KEYSTONE_AS_GB": {
+    "app": {
+      "title": "Keystone: Memorise Texts",
+      "developer": "Ben Bartholomew",
+      "storeAppId": "6819356062",
+      "competitorTitles": []
+    },
+    "text": "anki",
+    "serpRelevance": 0.2,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "AnkiMobile Flashcards",
+        "developer": "Anki Software, LLC",
+        "storeAppId": "373493387"
+      },
+      {
+        "title": "Quizlet: AI-powered flashcards",
+        "developer": "Quizlet Inc",
+        "storeAppId": "546473125"
+      },
+      {
+        "title": "Noji (formerly Anki Pro)",
+        "developer": "DELIGHTHUB PTE. LTD.",
+        "storeAppId": "1573585542"
+      },
+      {
+        "title": "Anki Flashcards by Renki",
+        "developer": "TheRoaming, Inc",
+        "storeAppId": "6791525639"
+      },
+      {
+        "title": "AlgoApp - Flashcards",
+        "developer": "AlgoApp Inc",
+        "storeAppId": "689185915"
+      },
+      {
+        "title": "Gizmo: AI Tutor",
+        "developer": "GIZMO AI LTD",
+        "storeAppId": "1610516671"
+      },
+      {
+        "title": "Brainscape - Smart Flashcards",
+        "developer": "Brainscape",
+        "storeAppId": "442415567"
+      },
+      {
+        "title": "AI Flashcards & FSRS: Azri",
+        "developer": "Astemir Boziev",
+        "storeAppId": "1625870857"
+      },
+      {
+        "title": "Memrise: Language Learning App",
+        "developer": "Memrise Limited",
+        "storeAppId": "635966718"
+      },
+      {
+        "title": "Vocabulary - Learn words daily",
+        "developer": "Monkey Taps",
+        "storeAppId": "1084540807"
+      }
+    ]
   }
 }
