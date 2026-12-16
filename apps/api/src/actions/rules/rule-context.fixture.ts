@@ -153,6 +153,7 @@ export const contextApp = (
   previousVersion: null,
   latestStoreUpdatedAt: null,
   reviewsCapturedSince: null,
+  repliedNamedReviews: new Set(),
   releases: [],
   marketRatings: [],
   competitorUpdatedAt: [],

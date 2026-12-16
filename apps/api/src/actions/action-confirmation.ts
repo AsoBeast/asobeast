@@ -1,5 +1,5 @@
 import { type ActionRule, isActionRule, SERP_DEPTH } from '@asobeast/shared';
-import { placementPurpose } from '../metadata/keyword-placements';
+import { heldByStrongField } from '../metadata/keyword-placements';
 import { STORE_TRANSLATION } from '../metadata/listing-field-audits';
 import type { ActionContextApp } from './action-context';
 import { appListings } from './action-market-metadata';
@@ -43,7 +43,7 @@ const reachedTopTenOrStrongField: FixProof = (app, subject, now) => {
   const row = coverageOf(app, subject);
   return (
     ranksWithin(app, subject, now, SERP_DEPTH) ||
-    (row !== undefined && placementPurpose(row, app.store) === null)
+    (row !== undefined && heldByStrongField(row, app.store))
   );
 };
 
@@ -67,12 +67,9 @@ const fieldShowsNoError: FixProof = (app, subject) => {
 
 const everyNamedReviewReplied: FixProof = (app, subject) => {
   const named = subject.facts?.sampleReviewIds ?? [];
-  const replied = new Set(
-    app.reviews
-      .filter((review) => review.repliedAt !== null)
-      .map((review) => review.id),
+  return (
+    named.length > 0 && named.every((id) => app.repliedNamedReviews.has(id))
   );
-  return named.length > 0 && named.every((id) => replied.has(id));
 };
 
 const FIX_PROOFS: Readonly<Partial<Record<ActionRule, FixProof>>> = {

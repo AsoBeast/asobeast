@@ -63,17 +63,6 @@ const coverageRow = (
     ...overrides,
   }) as ActionContextApp['coverage'][number];
 
-const review = (id: string, replied: boolean) => ({
-  id,
-  score: 1,
-  title: null,
-  text: 'Broken',
-  version: '1.0',
-  reviewedAt: NOW,
-  repliedAt: replied ? NOW : null,
-  replyCheckedAt: NOW,
-});
-
 describe('showsFixed', () => {
   describe('keyword.push_to_top10', () => {
     const rule = 'keyword.push_to_top10';
@@ -98,6 +87,19 @@ describe('showsFixed', () => {
 
       expect(held('subtitle')).toBe(true);
       expect(held('keywordField')).toBe(false);
+    });
+
+    it('never takes words split over the keyword field as the fix', () => {
+      const split = (
+        overrides: Partial<ActionContextApp['coverage'][number]>,
+      ) =>
+        fixed(rule, {
+          ...checked([0, 14]),
+          coverage: [coverageRow(overrides)],
+        });
+
+      expect(split({ wordsSplit: true })).toBe(false);
+      expect(split({ wordsSplit: true, strongSplit: true })).toBe(true);
     });
   });
 
@@ -146,19 +148,18 @@ describe('showsFixed', () => {
     const facts = { sampleReviewIds: ['r1', 'r2'] };
 
     it.each([
-      ['every named review has a reply', [true, true], true],
-      ['one still waits', [true, false], false],
-      ['one with a reply outlived the other', [true], false],
-      ['none is loaded any more', [], false],
-    ])('when %s', (_name, replies, expected) => {
-      const reviews = replies.map((replied, index) =>
-        review(`r${index + 1}`, replied),
-      );
-      expect(fixed(rule, { reviews }, { facts })).toBe(expected);
+      ['every named review has a reply', ['r1', 'r2'], true],
+      ['one still waits', ['r1'], false],
+      ['only another review has a reply', ['r3'], false],
+      ['none has a reply', [], false],
+    ])('when %s', (_name, replied, expected) => {
+      expect(
+        fixed(rule, { repliedNamedReviews: new Set(replied) }, { facts }),
+      ).toBe(expected);
     });
 
     it('needs the reviews it named', () => {
-      expect(fixed(rule, { reviews: [review('r1', true)] })).toBe(false);
+      expect(fixed(rule, { repliedNamedReviews: new Set(['r1']) })).toBe(false);
     });
   });
 
