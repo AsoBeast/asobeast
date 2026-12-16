@@ -88,7 +88,9 @@ export class PlacedEverywhere extends Map<string, KeywordPlacement[]> {
     const words = placedWords(keywordId);
     return (
       super.get(keywordId) ??
-      PLACED_FIELDS.map((field) => placement(field, { words, after: words }))
+      PLACED_FIELDS.map((field) =>
+        placement(field, { words, after: words, free: 100 }),
+      )
     );
   }
 }

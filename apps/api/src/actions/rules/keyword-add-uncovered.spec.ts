@@ -9,7 +9,8 @@ import {
   actionFingerprint,
   keywordActionFingerprint,
 } from '../action-fingerprint';
-import { MOVE_UNRELEASED_BLOCK, PLANNED_WORDS_BLOCK } from './placement-advice';
+import { PLANNED_WORDS_BLOCK } from '../placement-plan';
+import { MOVE_UNRELEASED_BLOCK } from './placement-advice';
 import {
   ActionContext,
   ActionContextApp,

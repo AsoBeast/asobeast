@@ -8,6 +8,7 @@ import type { SerpSnapshotDay } from '../../rankings/serp-movers';
 import type { ActionContextApp, ActionRankingDay } from '../action-context';
 import { actionFingerprint } from '../action-fingerprint';
 import { scoreImpact } from '../action-impact';
+import { FIELD_TAKEN_BLOCK } from '../placement-plan';
 import type { ActionMarketMetadata } from '../action-market-metadata';
 import {
   detectKeywordPushToTop10,
@@ -123,7 +124,7 @@ describe('keyword.push_to_top10', () => {
           field: 'title',
           words: 'budget planner',
           needs: 15,
-          free: 20,
+          free: 100,
           room: true,
         },
       ],
@@ -686,16 +687,15 @@ describe('where it moves the keyword', () => {
       }),
     ]);
 
-    expect(evidenceOf(detection).placements).toEqual([
-      expect.objectContaining({ field: 'subtitle', free: 5, room: false }),
-    ]);
+    expect(detection.withheld).toBe(true);
+    expect(evidenceOf(detection).blockedBy).toEqual([FIELD_TAKEN_BLOCK]);
   });
 
   it("starts a market's push from the plan its localization's add advice left", () => {
     const subtitle = (words: string) => [
       placement('subtitle', { words, after: words, needs: 15, free: 20 }),
     ];
-    const [detection] = live([
+    const [detection] = detect([
       app({
         trackedKeywords: [
           keyword({ keywordId: 'kw_at', country: 'at' }),
@@ -726,9 +726,8 @@ describe('where it moves the keyword', () => {
     ]);
 
     expect(detection.country).toBe('at');
-    expect(evidenceOf(detection).placements).toEqual([
-      expect.objectContaining({ field: 'subtitle', free: 5, room: false }),
-    ]);
+    expect(detection.withheld).toBe(true);
+    expect(evidenceOf(detection).blockedBy).toEqual([FIELD_TAKEN_BLOCK]);
   });
 
   it('leaves a dismissed uncovered keyword no room or words to hold', () => {

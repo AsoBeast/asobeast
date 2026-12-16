@@ -15,6 +15,7 @@ import {
   tokenize,
   TrackedKeywordItem,
 } from '@asobeast/shared';
+import { FieldSwaps, fieldSwaps } from './field-swap';
 import { STRONG_FIELDS } from './strong-fields';
 import {
   draftedListing,
@@ -66,6 +67,7 @@ export interface PlacementInputs {
   built: BuiltListingAudit;
   keyword: TrackedKeywordItem;
   purpose: PlacementPurpose;
+  swaps: FieldSwaps;
 }
 
 const LIST_SEPARATOR = ',';
@@ -99,6 +101,7 @@ export function placementPurpose(
 
 const ONLY_FREE_WORDS = 'only-free-words';
 export const KEYWORD_FIELD_UNSAVED = 'keyword-field-unsaved';
+export const NOTHING_TO_REPLACE = 'nothing-to-replace';
 
 interface MissingWords {
   words: string;
@@ -250,6 +253,19 @@ const unsavedKeywordField = (measure: PlacementMeasure): KeywordPlacement => ({
   free: 0,
 });
 
+function swapIn(
+  { keyword, swaps }: PlacementInputs,
+  { field, needs, free }: PlacementMeasure,
+  current: string,
+): Pick<KeywordPlacement, 'keeps' | 'blockedBy'> {
+  if (needs <= free) return { blockedBy: [] };
+  const { keeps, freed } = swaps(field, current, keyword);
+  return {
+    keeps,
+    blockedBy: needs > free + freed ? [NOTHING_TO_REPLACE] : [],
+  };
+}
+
 function placementIn(
   inputs: PlacementInputs,
   field: MetadataField,
@@ -275,11 +291,14 @@ function placementIn(
     [field]: witness,
     ...(removes ? { keywordField: keywordFieldAfter(inputs, removes) } : {}),
   };
+  const swap = swapIn(inputs, measure, current);
+  const blocked = blocksOf(inputs, field, draft, words);
   return {
     ...measure,
+    ...swap,
     room,
     after: room ? witness : null,
-    blockedBy: blocksOf(inputs, field, draft, words),
+    blockedBy: blocked.length > 0 ? blocked : swap.blockedBy,
     ...(removes ? { removes } : {}),
     ...(missing?.forms ? { forms: missing.forms } : {}),
   };
@@ -300,6 +319,7 @@ export function marketPlacements(
       .filter((row) => row.country === audit.market)
       .map((row) => [row.keywordId, placementPurpose(row, audit.app.store)]),
   );
+  const swaps = fieldSwaps(audit.active);
   return new Map(
     audit.active.flatMap((keyword) => {
       const purpose = purposes.get(keyword.keywordId);
@@ -307,7 +327,7 @@ export function marketPlacements(
         ? [
             [
               keyword.keywordId,
-              keywordPlacements({ audit, built, keyword, purpose }),
+              keywordPlacements({ audit, built, keyword, purpose, swaps }),
             ] as const,
           ]
         : [];

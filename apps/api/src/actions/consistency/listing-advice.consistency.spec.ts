@@ -1,4 +1,8 @@
-import { countChars } from '@asobeast/shared';
+import {
+  countChars,
+  KeywordAddUncoveredEvidence,
+  STORE_FIELD_LIMITS,
+} from '@asobeast/shared';
 import { Store } from '@prisma/client';
 import { detectActions, PreviewedAction } from '../action-preview';
 import {
@@ -11,7 +15,7 @@ import {
   noLostCoverage,
   noNewErrors,
 } from './advice-invariants.fixture';
-import { draftFor } from './apply-advice.fixture';
+import { draftFor, swappedListing } from './apply-advice.fixture';
 import {
   appliedListing,
   CASE_STORE_APP_ID,
@@ -497,6 +501,24 @@ const G24: ListingCase = {
   moved: ['habit tracker'],
 };
 
+const G28: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'us',
+  appName: 'Penny',
+  title: 'Penny: Simple Wallet And Notes',
+  subtitle: 'Credit cards and quick reports',
+  keywordField:
+    'forecast,statement,accounts,ledger,receipts,invoices,salary,pension,mortgage,savings,holiday,trips',
+  description: 'Penny keeps your money in order.',
+  keywords: [
+    { text: 'credit cards', position: 14, opportunity: 40 },
+    { text: 'budget planner', opportunity: 90 },
+    { text: 'expense tracker', opportunity: 80 },
+    { text: 'bill reminder', opportunity: 70 },
+    { text: 'loan calculator', opportunity: 60 },
+  ],
+};
+
 const G14 = pushCase(
   'Notably: Notes, Tasks, AI',
   'Write and plan',
@@ -666,14 +688,52 @@ describe('listing advice the next run keeps', () => {
     expect(adviceFailures(G6, 'keyword.add_uncovered', 'dog walker')).toEqual(
       [],
     );
-    const rooms = ['dog walker', 'pet sitter'].map(
-      (keyword) =>
-        evidenceOf(
-          detectedFor(G6, 'keyword.add_uncovered', keyword),
-        ).placements?.find((placement) => placement.field === 'keywordField')
-          ?.room,
+    const advised = ['dog walker', 'pet sitter'].map((keyword) =>
+      (
+        evidenceOf(detectedFor(G6, 'keyword.add_uncovered', keyword))
+          .placements ?? []
+      ).map(({ field, room }) => [field, room]),
     );
-    expect(rooms.sort()).toEqual([false, true]);
+    expect(advised).toEqual([[['keywordField', true]], [['subtitle', false]]]);
+  });
+
+  test('G28: a full listing swaps one keyword per field, keeps the stronger ones and settles', () => {
+    const swapsOf = (listing: ListingCase) =>
+      detectActions(contextOf(listing, NOW), NOW)
+        .filter(
+          (action) =>
+            action.rule === 'keyword.add_uncovered' && !action.withheld,
+        )
+        .map((action) => ({
+          keywordId: action.keywordId,
+          placement: (action.evidence as KeywordAddUncoveredEvidence)
+            .placements![0],
+        }));
+    const fields = swapsOf(G28).map(({ placement }) => placement.field);
+
+    expect(fields).toContain('keywordField');
+    expect(new Set(fields).size).toBe(fields.length);
+
+    let listing = G28;
+    const reached = new Set<string>();
+    for (let release = 0; release < 6; release += 1) {
+      const swaps = swapsOf(listing);
+      if (swaps.length === 0) break;
+      for (const { keywordId, placement } of swaps) {
+        expect(reached).not.toContain(keywordId);
+        listing = swappedListing(
+          listing,
+          placement,
+          STORE_FIELD_LIMITS.APP_STORE[placement.field]!.limit,
+        );
+        reached.add(keywordId!);
+      }
+    }
+
+    expect(swapsOf(listing)).toEqual([]);
+    expect(listing.title).toContain('Penny');
+    expect(listing.subtitle).toContain('Credit cards');
+    expect(reached).toContain(caseKeywordId('budget planner'));
   });
 
   test('G7: a volatile keyword is held instead of advised, and its open action stays open', () => {
@@ -894,9 +954,8 @@ describe('listing advice the next run keeps', () => {
 
   test('G18: a keyword field asobeast has not seen saved takes no advice', () => {
     const action = detectedFor(G18, 'keyword.add_uncovered', 'паспорт онлайн');
-    expect(
-      (evidenceOf(action).placements ?? []).map((placement) => placement.field),
-    ).toEqual(['subtitle']);
+    expect(action?.withheld).toBe(true);
+    expect(evidenceOf(action).blockedBy).toEqual(['keyword-field-unsaved']);
     expect(
       (action?.evidence as { keywordFieldCharsFree?: number | null })
         .keywordFieldCharsFree,

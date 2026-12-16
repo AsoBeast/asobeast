@@ -1,4 +1,10 @@
-import { MetadataField, PlacementRemoval } from '@asobeast/shared';
+import {
+  ActionPlacement,
+  countChars,
+  MetadataField,
+  PlacementRemoval,
+  tokenize,
+} from '@asobeast/shared';
 import { ListingDraftTexts } from '../../metadata/draft-coverage';
 import { withoutWords } from '../../metadata/keyword-field-move';
 import { PreviewedAction } from '../action-preview';
@@ -61,4 +67,27 @@ export function draftFor(
         }
       : {}),
   };
+}
+
+const wordsOfField = (field: MetadataField, text: string): string[] =>
+  text.split(field === 'keywordField' ? ',' : ' ').filter(Boolean);
+
+export function swappedListing(
+  listing: ListingCase,
+  placement: ActionPlacement,
+  limit: number,
+): ListingCase {
+  const { field, words, keeps = [] } = placement;
+  const separator = separatorOf(field);
+  let kept = wordsOfField(field, fieldText(listing, field));
+  const joined = () => [...kept, words].join(separator);
+  while (countChars(joined()) > limit) {
+    const given = kept.filter(
+      (word) => !tokenize(word).some((token) => keeps.includes(token)),
+    );
+    if (given.length === 0) break;
+    const weakest = kept.lastIndexOf(given[given.length - 1]);
+    kept = kept.filter((_, index) => index !== weakest);
+  }
+  return { ...listing, [field]: joined() };
 }
