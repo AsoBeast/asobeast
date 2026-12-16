@@ -28,7 +28,6 @@ const PLANNED_WORDS = "repeats-planned-words";
 const FIELD_TAKEN = "field-taken";
 const FIELD_UNSAVED = "keyword-field-unsaved";
 const MOVE_UNRELEASED = "move-unreleased";
-const MAX_NAMED_KEEPS = 6;
 
 const BLOCK_REASON: Record<string, string> = {
   "policy-term": "a store policy term",
@@ -106,20 +105,12 @@ function freeClause(free: number): string {
   return free === 1 ? "1 is free" : `${free} are free`;
 }
 
-function keptWords(keeps: readonly string[]): string {
-  const others = keeps.length - MAX_NAMED_KEEPS;
-  return formatList([
-    ...keeps.slice(0, MAX_NAMED_KEEPS).map(quoted),
-    ...(others > 0 ? [pluralize(others, "other word")] : []),
-  ]);
-}
-
 function replacement(keeps: readonly string[] | undefined): string {
   if (!keeps) return "replace weaker words";
   if (keeps.length === 0) {
     return "no better keyword you track uses the words there, so replace only as many characters as you need";
   }
-  return `keep ${keptWords(keeps)}, which your app name or better keywords you track use, and replace only as many of the other characters as you need`;
+  return `keep ${formatList(keeps.map(quoted))}, which your app name or better keywords you track use, and replace only as many of the other characters as you need`;
 }
 
 export function roomNote(placement: ActionPlacement): string | null {

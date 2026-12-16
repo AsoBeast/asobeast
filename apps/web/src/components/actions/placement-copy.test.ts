@@ -222,26 +222,20 @@ describe("roomNote", () => {
     );
   });
 
-  it.each([
-    [["g1"], "1 other word"],
-    [["g1", "h1"], "2 other words"],
-  ])(
-    "names the first words of a long list to keep and counts %j",
-    (more, rest) => {
-      expect(
-        roomNote(
-          placement({
-            room: false,
-            needs: 10,
-            free: 2,
-            keeps: ["a1", "b1", "c1", "d1", "e1", "f1", ...more],
-          }),
-        ),
-      ).toBe(
-        `It needs 10 characters and 2 are free: keep "a1", "b1", "c1", "d1", "e1", "f1", and ${rest}, which your app name or better keywords you track use, and replace only as many of the other characters as you need`,
-      );
-    },
-  );
+  it("names every word to keep, however many there are", () => {
+    expect(
+      roomNote(
+        placement({
+          room: false,
+          needs: 10,
+          free: 2,
+          keeps: ["a1", "b1", "c1", "d1", "e1", "f1", "g1", "h1"],
+        }),
+      ),
+    ).toContain(
+      'keep "a1", "b1", "c1", "d1", "e1", "f1", "g1", and "h1", which your app name',
+    );
+  });
 
   it("says none are free when the plan left no characters", () => {
     expect(roomNote(placement({ room: false, needs: 10, free: 0 }))).toBe(
