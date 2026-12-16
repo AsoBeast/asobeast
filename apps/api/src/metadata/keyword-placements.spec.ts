@@ -11,6 +11,7 @@ import {
   marketPlacements,
   placementPurpose,
   PlacementPurpose,
+  SWAP_MAX_KEEPS,
 } from './keyword-placements';
 
 const placementsOf = (
@@ -506,6 +507,50 @@ describe('keywordPlacements', () => {
       free: 0,
       blockedBy: ['nothing-to-replace'],
     });
+  });
+
+  describe('a full description with many words to keep', () => {
+    const wordsOf = (count: number) =>
+      Array.from({ length: count }, (_, index) => `word${index}`);
+    const swapKeeping = (count: number) => {
+      const kept = wordsOf(count);
+      const filler = 'filler '.repeat(600);
+      return inField(
+        placementsOf(
+          Store.GOOGLE_PLAY,
+          texts({
+            title: 'Studio',
+            description: `${kept.join(' ')} ${filler}`.slice(0, 4000),
+          }),
+          tracked('film look'),
+          {
+            others: kept.map((word) => ({
+              ...tracked(word),
+              latestPosition: 14,
+            })),
+          },
+        ),
+        'description',
+      );
+    };
+
+    it.each([0, 1, 2, 6, 7, 20, SWAP_MAX_KEEPS])(
+      'names all %i of them',
+      (count) => {
+        expect(swapKeeping(count)).toMatchObject({
+          room: false,
+          blockedBy: [],
+          keeps: wordsOf(count),
+        });
+      },
+    );
+
+    it.each([SWAP_MAX_KEEPS + 1, 300])(
+      'offers no swap when a step would have to name %i of them',
+      (count) => {
+        expect(swapKeeping(count).blockedBy).toEqual(['too-many-keeps']);
+      },
+    );
   });
 
   it('never blocks a field that has room for giving up no words', () => {

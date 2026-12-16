@@ -15,7 +15,7 @@ import {
   tokenize,
   TrackedKeywordItem,
 } from '@asobeast/shared';
-import { FieldSwaps, fieldSwaps } from './field-swap';
+import { FieldSwap, FieldSwaps, fieldSwaps } from './field-swap';
 import { STRONG_FIELDS } from './strong-fields';
 import {
   draftedListing,
@@ -107,6 +107,8 @@ export function placementPurpose(
 const ONLY_FREE_WORDS = 'only-free-words';
 export const KEYWORD_FIELD_UNSAVED = 'keyword-field-unsaved';
 export const NOTHING_TO_REPLACE = 'nothing-to-replace';
+export const TOO_MANY_KEEPS = 'too-many-keeps';
+export const SWAP_MAX_KEEPS = 30;
 
 interface MissingWords {
   words: string;
@@ -259,17 +261,23 @@ interface FieldRoom {
   current: string;
 }
 
+function swapBlocks(
+  { keeps, freed }: FieldSwap,
+  needs: number,
+  { limit, chars }: FieldRoom,
+): PlacementBlock[] {
+  if (chars - freed + needs > limit) return [NOTHING_TO_REPLACE];
+  return keeps.length > SWAP_MAX_KEEPS ? [TOO_MANY_KEEPS] : [];
+}
+
 function swapIn(
   { keyword, swaps }: PlacementInputs,
   { field, needs, free }: PlacementMeasure,
-  { limit, chars, current }: FieldRoom,
+  fieldRoom: FieldRoom,
 ): Pick<KeywordPlacement, 'keeps' | 'blockedBy'> {
   if (needs <= free) return { blockedBy: [] };
-  const { keeps, freed } = swaps(field, current, keyword);
-  return {
-    keeps,
-    blockedBy: chars - freed + needs > limit ? [NOTHING_TO_REPLACE] : [],
-  };
+  const swap = swaps(field, fieldRoom.current, keyword);
+  return { keeps: swap.keeps, blockedBy: swapBlocks(swap, needs, fieldRoom) };
 }
 
 function blockBeforeDraft(

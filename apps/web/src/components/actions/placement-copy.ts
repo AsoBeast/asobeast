@@ -42,6 +42,7 @@ const BLOCK_REASON: Record<string, string> = {
   "keyword-stuffing": "a repeated word",
   "only-free-words": "words the App Store ignores",
   "nothing-to-replace": "the words already there are worth more",
+  "too-many-keeps": "too many words there to keep",
 };
 
 const quoted = (text: string): string => `"${text}"`;

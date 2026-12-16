@@ -275,6 +275,12 @@ describe("blockedStep", () => {
     );
   });
 
+  it("says a field holds too many words to keep", () => {
+    expect(blockedStep("habit journal", ["too-many-keeps"])).toBe(
+      'No field takes "habit journal" cleanly (too many words there to keep); keep tracking it as it is or pause it',
+    );
+  });
+
   it("says the store shows more text than the field takes", () => {
     expect(blockedStep("photo editor", ["over-limit"])).toBe(
       'No field takes "photo editor" cleanly (the store shows more text there than you can save); keep tracking it as it is or pause it',
