@@ -4,8 +4,10 @@ import {
   FIRST_RUN_HISTORY_DAYS,
   type AppRunStatus,
   type FirstRunStatus,
+  type KeywordComparison,
   type WorkspaceRunStatus,
 } from '@asobeast/shared';
+import { addDays } from '../src/analytics/days';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import {
   startStatementLimitStack,
@@ -16,13 +18,15 @@ const STATEMENT_LIMIT_MS = 1_000;
 const KEYWORDS = 1_000;
 const DAYS = 60;
 const RIVALS = 5;
+const PAUSED_FOR_DAYS = 30;
 const SMALL_KEYWORDS = 20;
 const SMALL_DAYS = 30;
 const OTHER_WORKSPACE_ID = 'ws_stale_statistics';
 const STALE_TABLES = ['KeywordRanking', 'KeywordMetric', 'TrackedKeyword'];
 
-describe('Polled reads under stale statistics (e2e)', () => {
+describe('Reads under stale statistics (e2e)', () => {
   let stack: StatementLimitStack;
+  let paused: string;
 
   const seedApp = async (
     storeAppId: string,
@@ -125,6 +129,19 @@ describe('Polled reads under stale statistics (e2e)', () => {
     }
     const newcomer = await seedApp('newcomer', DEFAULT_WORKSPACE_ID, appId);
     await seedRankings(newcomer, DEFAULT_WORKSPACE_ID, 'kw-', KEYWORDS, 1);
+    paused = await seedApp('paused', DEFAULT_WORKSPACE_ID, appId);
+    await seedRankings(paused, DEFAULT_WORKSPACE_ID, 'kw-', KEYWORDS, DAYS);
+    const newest = await prisma.keywordRanking.findFirstOrThrow({
+      where: { appId: paused },
+      orderBy: { date: 'desc' },
+      select: { date: true },
+    });
+    await prisma.keywordRanking.deleteMany({
+      where: {
+        appId: paused,
+        date: { gt: addDays(newest.date, -PAUSED_FOR_DAYS) },
+      },
+    });
   }, 120_000);
 
   afterAll(async () => {
@@ -167,5 +184,19 @@ describe('Polled reads under stale statistics (e2e)', () => {
     );
 
     expect(answer.appId).toBe(stack.appId);
+  });
+
+  it('answers the keyword comparison of an app with a paused competitor', async () => {
+    const comparison = await read<KeywordComparison>(
+      `/apps/${stack.appId}/keywords/compare`,
+    );
+
+    expect(comparison.rows).toHaveLength(KEYWORDS);
+    for (const { keywordId, you, positions, unchecked } of comparison.rows) {
+      const keyword = Number(keywordId.replace('kw-', ''));
+      expect(you).toBe(1 + (keyword % 40));
+      expect(positions[paused]).toBe(1 + ((keyword + PAUSED_FOR_DAYS) % 40));
+      expect(unchecked).toEqual([]);
+    }
   });
 });

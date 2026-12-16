@@ -607,11 +607,11 @@
       "statements": 22
     },
     "GET /apps/{id}/keywords/compare": {
-      "p50Ms": 15300,
+      "p50Ms": 1250,
       "statements": 9
     },
     "GET /apps/{id}/keywords/compare?app=play": {
-      "p50Ms": 15000,
+      "p50Ms": 2000,
       "statements": 9
     },
     "GET /apps/{id}/keywords/spider": {
