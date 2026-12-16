@@ -1,6 +1,7 @@
 import {
   countChars,
   KeywordAddUncoveredEvidence,
+  MetadataField,
   STORE_FIELD_LIMITS,
 } from '@asobeast/shared';
 import { Store } from '@prisma/client';
@@ -33,6 +34,12 @@ const LISTING_RULES = [
   'keyword.push_to_top10',
   'metadata.fix_lint',
 ];
+
+const limitOf = (field: MetadataField): number => {
+  const limit = STORE_FIELD_LIMITS.APP_STORE[field]?.limit;
+  if (limit === undefined) throw new Error(`the App Store has no ${field}`);
+  return limit;
+};
 
 const actionFor = (
   actions: PreviewedAction[],
@@ -737,11 +744,12 @@ describe('listing advice the next run keeps', () => {
           (action) =>
             action.rule === 'keyword.add_uncovered' && !action.withheld,
         )
-        .map((action) => ({
-          keywordId: action.keywordId,
-          placement: (action.evidence as KeywordAddUncoveredEvidence)
-            .placements![0],
-        }));
+        .map(({ keywordId, evidence }) => {
+          const placement = (evidence as KeywordAddUncoveredEvidence)
+            .placements?.[0];
+          if (!keywordId || !placement) throw new Error('advice without words');
+          return { keywordId, placement };
+        });
     const fields = swapsOf(G28).map(({ placement }) => placement.field);
 
     expect(fields).toContain('keywordField');
@@ -754,12 +762,8 @@ describe('listing advice the next run keeps', () => {
       if (swaps.length === 0) break;
       for (const { keywordId, placement } of swaps) {
         expect(reached).not.toContain(keywordId);
-        listing = swappedListing(
-          listing,
-          placement,
-          STORE_FIELD_LIMITS.APP_STORE[placement.field]!.limit,
-        );
-        reached.add(keywordId!);
+        listing = swappedListing(listing, placement, limitOf(placement.field));
+        reached.add(keywordId);
       }
     }
 
@@ -785,7 +789,7 @@ describe('listing advice the next run keeps', () => {
         const after = swappedListing(
           listing,
           placement,
-          STORE_FIELD_LIMITS.APP_STORE[placement.field]!.limit,
+          limitOf(placement.field),
         );
         expect(noLostCoverage(before, contextOf(after, NOW))).toEqual([]);
         survives.forEach((text) =>
