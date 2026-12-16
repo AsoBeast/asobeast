@@ -134,6 +134,31 @@ describe('measureOutcome', () => {
     },
   );
 
+  it('reads a day without a conversion rate as a day without data', () => {
+    const conversion = {
+      metric: 'conversion',
+      direction: 'higher_is_better',
+      depth: null,
+    } as const;
+
+    expect(
+      measureOutcome(
+        trend(
+          [point(-1, 4), point(0, null), point(4, 3), point(5, null)],
+          conversion,
+        ),
+        CLOSED,
+      ),
+    ).toMatchObject({
+      before: 4,
+      beforeDate: key(-1),
+      after: 3,
+      afterDate: key(4),
+      change: -1,
+      verdict: 'worsened',
+    });
+  });
+
   it('rounds the change to one decimal', () => {
     const rating = { metric: 'rating', direction: 'higher_is_better' } as const;
 

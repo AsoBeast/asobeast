@@ -33,11 +33,9 @@ function comparable(
 }
 
 function rankingVerdict(
-  trend: ActionTrend,
   before: ActionTrendPoint,
   after: ActionTrendPoint,
 ): Verdict | null {
-  if (trend.metric !== 'position') return null;
   if ((before.value === null) === (after.value === null)) return null;
   return after.value === null ? 'worsened' : 'improved';
 }
@@ -51,6 +49,9 @@ function verdictOf(trend: ActionTrend, change: number): Verdict {
   return better ? 'improved' : 'worsened';
 }
 
+const hasReading = (trend: ActionTrend, point: ActionTrendPoint): boolean =>
+  point.checked && (trend.metric === 'position' || point.value !== null);
+
 function movementBetween(
   trend: ActionTrend,
   before: ActionTrendPoint,
@@ -61,31 +62,39 @@ function movementBetween(
   );
   return {
     change,
-    verdict: rankingVerdict(trend, before, after) ?? verdictOf(trend, change),
+    verdict: rankingVerdict(before, after) ?? verdictOf(trend, change),
   };
 }
+
+const readingsOf = (
+  before: ActionTrendPoint | undefined,
+  after: ActionTrendPoint | undefined,
+) => ({
+  before: before?.value ?? null,
+  beforeDate: before?.date ?? null,
+  after: after?.value ?? null,
+  afterDate: after?.date ?? null,
+});
+
+const isSettled = (after: ActionTrendPoint, closedAt: Date): boolean =>
+  after.date >= toDateKey(addDays(closedAt, ACTION_OUTCOME_MIN_DAYS));
 
 export function measureOutcome(
   trend: ActionTrend,
   closedAt: Date,
 ): ActionOutcome {
-  const checked = trend.points.filter((point) => point.checked);
+  const readings = trend.points.filter((point) => hasReading(trend, point));
   const closedDay = toDateKey(closedAt);
-  const before = checked.filter((point) => point.date <= closedDay).at(-1);
-  const after = checked.at(-1);
+  const before = readings.filter((point) => point.date <= closedDay).at(-1);
+  const after = readings.at(-1);
   const movement =
     before && after ? movementBetween(trend, before, after) : null;
-  const settled =
-    after !== undefined &&
-    after.date >= toDateKey(addDays(closedAt, ACTION_OUTCOME_MIN_DAYS));
+  const settled = after !== undefined && isSettled(after, closedAt);
 
   return {
     metric: trend.metric,
     direction: trend.direction,
-    before: before?.value ?? null,
-    beforeDate: before?.date ?? null,
-    after: after?.value ?? null,
-    afterDate: after?.date ?? null,
+    ...readingsOf(before, after),
     change: movement?.change ?? null,
     verdict: movement && settled ? movement.verdict : 'pending',
   };
