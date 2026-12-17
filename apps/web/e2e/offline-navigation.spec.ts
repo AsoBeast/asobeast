@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { hydrated } from "./hydrated.mts";
 import { expect, test } from "./session.mts";
 
@@ -97,5 +97,48 @@ test("a chart picked while offline leaves the offline line alone on screen", asy
 
   await expect(country).toHaveText("DE · Germany");
   await expect(page.getByText(/^Loading App Store/)).toHaveCount(0);
+  await expect(offlineNote(page)).toBeVisible();
+});
+
+test("a late answer of an earlier check never ends a newer offline line", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const network = { onLine: true };
+    Object.defineProperty(navigator, "onLine", { get: () => network.onLine });
+    for (const name of ["online", "offline"]) {
+      window.addEventListener(
+        name,
+        () => {
+          network.onLine = name === "online";
+        },
+        true,
+      );
+    }
+  });
+  const checks: Route[] = [];
+  await page.route("**/manifest.webmanifest", (route) => {
+    if (route.request().method() !== "HEAD") return route.continue();
+    checks.push(route);
+    return checks.length > 1 ? route.abort() : undefined;
+  });
+  const network = (name: "online" | "offline") =>
+    page.evaluate((event) => {
+      window.dispatchEvent(new Event(event));
+    }, name);
+
+  await openDashboard(page);
+  await network("offline");
+  await expect.poll(() => checks.length).toBe(1);
+  await network("online");
+  await network("offline");
+  await expect(offlineNote(page)).toBeVisible();
+
+  const settled = page.waitForResponse("**/manifest.webmanifest");
+  await checks[0].fulfill({ status: 200 });
+  await settled;
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(resolve)),
+  );
   await expect(offlineNote(page)).toBeVisible();
 });

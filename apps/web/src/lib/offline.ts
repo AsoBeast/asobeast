@@ -6,6 +6,7 @@ const PROBE_LIMIT_MS = 3_000;
 
 const listeners = new Set<() => void>();
 let offline = false;
+let newestCheck = 0;
 
 function settle(next: boolean): void {
   if (next === offline) return;
@@ -28,7 +29,10 @@ async function serverAnswers(): Promise<boolean> {
 }
 
 async function checkConnection(): Promise<void> {
+  newestCheck += 1;
+  const check = newestCheck;
   const unreachable = !navigator.onLine && !(await serverAnswers());
+  if (check !== newestCheck) return;
   settle(unreachable && !navigator.onLine);
 }
 
