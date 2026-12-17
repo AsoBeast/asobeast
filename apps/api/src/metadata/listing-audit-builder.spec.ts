@@ -119,7 +119,7 @@ describe('buildListingAudit', () => {
         .map(({ rule, offendingText }) => [rule, offendingText]);
 
     const before = auditWith(saved);
-    const added = before.keywordFieldSuggestion!.addedTerms;
+    const added = before.keywordFieldSuggestion?.addedTerms ?? [];
     const after = auditWith(packKeywordField([...saved, ...added]));
 
     expect(added).toEqual(['bestellen']);
