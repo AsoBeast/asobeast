@@ -23,6 +23,7 @@ interface TrackedRow {
   tracked: number;
   keywordIds: string[];
   appIds: string[];
+  checks: string[];
 }
 
 @Injectable()
@@ -69,7 +70,8 @@ export class RunStatusService {
       SELECT k."store",
              COUNT(DISTINCT t."keywordId")::int AS tracked,
              array_agg(DISTINCT t."keywordId") AS "keywordIds",
-             array_agg(DISTINCT t."appId") AS "appIds"
+             array_agg(DISTINCT t."appId") AS "appIds",
+             array_agg(t."appId" || '~' || t."keywordId") AS checks
       FROM "TrackedKeyword" t
       JOIN "Keyword" k ON k."id" = t."keywordId"
       WHERE t."active" = true
@@ -86,6 +88,7 @@ export class RunStatusService {
       JOIN "Keyword" k ON k."id" = r."keywordId"
       WHERE r."appId" = ANY(${tracked.flatMap(({ appIds }) => appIds)}::text[])
         AND r."keywordId" = ANY(${tracked.flatMap(({ keywordIds }) => keywordIds)}::text[])
+        AND r."appId" || '~' || r."keywordId" = ANY(${tracked.flatMap(({ checks }) => checks)}::text[])
         AND r."date" >= ${captureDayFloor(since)}::date
         AND r."createdAt" >= ${since}
       GROUP BY 1

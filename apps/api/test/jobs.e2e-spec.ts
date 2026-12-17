@@ -728,6 +728,51 @@ describe('Pipeline store routing (e2e)', () => {
       });
     });
 
+    it('leaves out the check of a keyword only another app still tracks', async () => {
+      const tracking = await seedApp(Store.APP_STORE, 'apple-run-active');
+      const { id: pausing } = await prisma.app.create({
+        data: {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          store: Store.APP_STORE,
+          storeAppId: 'apple-run-stopped',
+          country: 'us',
+          name: 'apple-run-stopped',
+        },
+      });
+      await trackMore(pausing, ['journal']);
+      const shared = await prisma.trackedKeyword.findFirstOrThrow({
+        where: { appId: tracking },
+        select: { keywordId: true },
+      });
+      await prisma.trackedKeyword.create({
+        data: {
+          appId: pausing,
+          keywordId: shared.keywordId,
+          source: 'MANUAL',
+          active: false,
+        },
+      });
+      const check = (appId: string) =>
+        prisma.keywordRanking.create({
+          data: {
+            appId,
+            workspaceId: DEFAULT_WORKSPACE_ID,
+            keywordId: shared.keywordId,
+            date: utcToday(),
+            position: 4,
+          },
+        });
+      const workspaceRun = async () =>
+        (await api.get('/jobs/run-status').expect(200))
+          .body as WorkspaceRunStatus;
+
+      await check(pausing);
+      expect(await workspaceRun()).toMatchObject({ captured: 0, tracked: 2 });
+
+      await check(tracking);
+      expect(await workspaceRun()).toMatchObject({ captured: 1, tracked: 2 });
+    });
+
     it('counts the listing captured today', async () => {
       const appId = await seedApp(Store.APP_STORE, 'apple-run-listing');
       await prisma.appSnapshot.create({

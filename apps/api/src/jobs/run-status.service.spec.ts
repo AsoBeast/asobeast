@@ -27,6 +27,7 @@ const build = (
             tracked: 2,
             keywordIds: ['kw_1', 'kw_2'],
             appIds: ['app_1'],
+            checks: ['app_1~kw_1', 'app_1~kw_2'],
           },
         ]);
       }
