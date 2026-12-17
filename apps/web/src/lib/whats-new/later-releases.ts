@@ -42,6 +42,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "Safer advice in the Action Center",
         text: "When a listing field is full, an action now names every word worth keeping: your app name wherever it stands, and the words your other keywords rank with, in every country that shows the same text. It no longer takes an everyday word for a competitor's name, and it advises the title where Google Play translated your other texts. A listing problem reads as confirmed fixed only once the field shows no error, and a price claim in a Google Play title, such as free after an ordinary word, is reported. A slip of one place on a single check no longer asks you to defend a keyword.",
       },
+      {
+        kind: "fixed",
+        title: "Long AI drafts arrive",
+        text: "A long Google Play description no longer fails after 30 seconds with its AI call spent. The page says that the drafts are being written and waits up to a minute and a half. If the model is still not done, the call is not charged.",
+      },
     ],
   },
   {
