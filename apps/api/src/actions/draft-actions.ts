@@ -2,6 +2,7 @@ import {
   ActionEvidence,
   ActionPlacement,
   ActionRule,
+  asksPossibleBrand,
   CoveragePreviewRequest,
   CoveragePreviewResult,
   DraftActionPreview,
@@ -139,6 +140,7 @@ export function draftActionPreview(
     actionId: actions.get(action.fingerprint)?.id ?? null,
     keyword: action.keywordId ? (keywords.get(action.keywordId) ?? null) : null,
     field: fieldOf(action.evidence),
+    ...(asksPossibleBrand(action.evidence) ? { possibleBrand: true } : {}),
   });
   const stored = (action: PreviewedAction) => actions.get(action.fingerprint);
   return {

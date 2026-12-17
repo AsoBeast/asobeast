@@ -62,7 +62,10 @@ export function draftActionLabel(
 ): DraftActionLabel {
   const keywordVerb = KEYWORD_VERB[action.rule];
   if (keywordVerb && action.keyword) {
-    return { verb: keywordVerb, keyword: action.keyword };
+    return {
+      verb: action.possibleBrand ? "Check" : keywordVerb,
+      keyword: action.keyword,
+    };
   }
   if (action.rule === "metadata.fix_lint" && action.field) {
     return { verb: `Fix the ${FIELD_NAME[action.field]}`, keyword: null };
