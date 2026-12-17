@@ -1,3 +1,7 @@
+import {
+  KeywordAddUncoveredEvidence,
+  POSSIBLE_BRAND_BLOCK,
+} from '@asobeast/shared';
 import { summarizeActionEvidence } from './action-lines';
 
 describe('summarizeActionEvidence', () => {
@@ -15,7 +19,7 @@ describe('summarizeActionEvidence', () => {
         coveredFields: ['keywordField'],
         strongFields: ['title', 'subtitle'],
       }),
-    ).toBe('position 12, 6/7 days in 11 to 20, covered only in keywordField');
+    ).toBe('position 12, 6/7 days in 11 to 20, covered only in keyword field');
   });
 
   it('names the field the action chose for the keyword', () => {
@@ -40,8 +44,71 @@ describe('summarizeActionEvidence', () => {
         ],
       }),
     ).toBe(
-      'opportunity 52, volume 55, uncovered in title, shortDescription, description, add to the full description',
+      'opportunity 52, volume 55, uncovered in title, short description, full description, add to the full description',
     );
+  });
+
+  describe('when the keyword cannot simply be added', () => {
+    const uncovered: KeywordAddUncoveredEvidence = {
+      rule: 'keyword.add_uncovered',
+      opportunity: 52,
+      traffic: 40,
+      difficulty: 30,
+      volume: 55,
+      relevance: 70,
+      latestPosition: null,
+      indexedFields: ['subtitle'],
+      uncoveredFields: ['subtitle'],
+      keywordFieldCharsFree: null,
+      scoreProvenance: null,
+    };
+    const full = {
+      field: 'subtitle' as const,
+      words: 'vpn',
+      needs: 3,
+      free: 0,
+      room: false,
+    };
+    const summary = 'opportunity 52, volume 55, uncovered in subtitle';
+
+    it('rounds the scores', () => {
+      expect(
+        summarizeActionEvidence({
+          ...uncovered,
+          opportunity: 52.4,
+          volume: 54.33925878452646,
+        }),
+      ).toBe('opportunity 52, volume 54, uncovered in subtitle');
+    });
+
+    it('says the field is full instead of telling to add', () => {
+      expect(
+        summarizeActionEvidence({ ...uncovered, placements: [full] }),
+      ).toBe(
+        `${summary}, no room in the subtitle, open the action to see which words to keep`,
+      );
+    });
+
+    it('names the field with room when the first one is full', () => {
+      expect(
+        summarizeActionEvidence({
+          ...uncovered,
+          placements: [
+            full,
+            { ...full, field: 'keywordField', free: 40, room: true },
+          ],
+        }),
+      ).toBe(`${summary}, add to the keyword field`);
+    });
+
+    it('asks to check a possible brand first', () => {
+      expect(
+        summarizeActionEvidence({
+          ...uncovered,
+          blockedBy: [POSSIBLE_BRAND_BLOCK],
+        }),
+      ).toBe(`${summary}, check first whether it is another app's name`);
+    });
   });
 
   it('says move when the push takes the words out of the keyword field', () => {
@@ -76,10 +143,10 @@ describe('summarizeActionEvidence', () => {
         ],
       }),
     ).toBe(
-      'position 14, 7/7 days in 11 to 20, covered only in keywordField, move to the subtitle',
+      'position 14, 7/7 days in 11 to 20, covered only in keyword field, move to the subtitle',
     );
     expect(summarizeActionEvidence({ ...push, placements: [placement] })).toBe(
-      'position 14, 7/7 days in 11 to 20, covered only in keywordField, add to the subtitle',
+      'position 14, 7/7 days in 11 to 20, covered only in keyword field, add to the subtitle',
     );
   });
 

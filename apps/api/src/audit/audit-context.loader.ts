@@ -438,6 +438,7 @@ const toAuditKeyword = (item: TrackedKeywordItem): AuditKeyword => ({
   source: item.source,
   bucket: item.bucket,
   keywordClass: item.keywordClass ?? null,
+  possibleBrand: item.possibleBrand,
   relevance: item.relevance ?? 0,
   position: item.latestPosition,
   traffic: item.traffic,

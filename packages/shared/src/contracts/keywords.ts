@@ -113,6 +113,7 @@ export interface TrackedKeywordItem {
   matchedIn?: KeywordMarkSegment[];
   keywordClass?: KeywordClass;
   keywordClassSource?: KeywordClassSource;
+  possibleBrand?: boolean;
   lastRankedPosition?: number | null;
   lastRankedOn?: string | null;
   recentPositions?: KeywordRecentPosition[];

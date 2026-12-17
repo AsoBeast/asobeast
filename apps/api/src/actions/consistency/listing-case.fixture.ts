@@ -54,6 +54,7 @@ export interface CaseKeyword {
   volume?: number;
   relevance?: number;
   keywordClass?: KeywordClass;
+  possibleBrand?: boolean;
   search?: { relevance?: number; leaders: SerpLeader[] };
 }
 
@@ -190,6 +191,7 @@ const caseTracked = (
     relevance: keyword.relevance ?? 80,
     latestPosition: keyword.position ?? null,
     ...(keywordClass ? { keywordClass } : {}),
+    ...(keyword.possibleBrand ? { possibleBrand: true } : {}),
   });
 
 const trackedOf = (

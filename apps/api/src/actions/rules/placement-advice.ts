@@ -1,8 +1,10 @@
-import type {
+import {
   ActionEvidence,
   ActionPlacement,
   MetadataField,
   PlacementBlock,
+  POSSIBLE_BRAND_BLOCK,
+  TrackedKeywordItem,
 } from '@asobeast/shared';
 import type { KeywordPlacement } from '../../metadata/keyword-placements';
 import { actionFingerprint } from '../action-fingerprint';
@@ -33,6 +35,17 @@ export const inFields =
 export const isBlocked = (
   advice: PlacementAdvice,
 ): advice is { blockedBy: PlacementBlock[] } => 'blockedBy' in advice;
+
+export const askedFirst = (
+  keyword: Pick<TrackedKeywordItem, 'possibleBrand'>,
+  advice: PlacementAdvice,
+): PlacementAdvice =>
+  keyword.possibleBrand && !isBlocked(advice)
+    ? { blockedBy: [POSSIBLE_BRAND_BLOCK] }
+    : advice;
+
+export const waits = (advice: PlacementAdvice): boolean =>
+  isBlocked(advice) && !advice.blockedBy.includes(POSSIBLE_BRAND_BLOCK);
 
 export function waitKeyOf(evidence: unknown): string | null {
   if (typeof evidence !== 'object' || evidence === null) return null;

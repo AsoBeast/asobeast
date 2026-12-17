@@ -16,12 +16,15 @@ import {
   ACTION_RULE_CATEGORY,
   ACTION_STATUSES,
   ACTION_UPDATE_STATUSES,
+  actionTitle,
+  asksPossibleBrand,
   isActionCategory,
   isActionDismissReason,
   isActionEventType,
   isActionPriority,
   isActionRule,
   isActionStatus,
+  POSSIBLE_BRAND_BLOCK,
 } from './actions';
 import type {
   ActionEvidence,
@@ -29,6 +32,7 @@ import type {
   ActionPriority,
   ActionStatus,
   ActionSummary,
+  KeywordAddUncoveredEvidence,
 } from './actions';
 import { WEBHOOK_EVENTS } from './changes';
 
@@ -527,6 +531,46 @@ describe('the action update contract', () => {
       'DONE',
       'DISMISSED',
     ]);
+  });
+});
+
+describe('asksPossibleBrand', () => {
+  const evidence: KeywordAddUncoveredEvidence = {
+    rule: 'keyword.add_uncovered',
+    opportunity: 60,
+    traffic: null,
+    difficulty: null,
+    volume: 40,
+    relevance: 80,
+    latestPosition: null,
+    indexedFields: [],
+    uncoveredFields: [],
+    keywordFieldCharsFree: null,
+    scoreProvenance: null,
+  };
+
+  it('reads the possible brand question from the evidence', () => {
+    expect(
+      asksPossibleBrand({ ...evidence, blockedBy: [POSSIBLE_BRAND_BLOCK] }),
+    ).toBe(true);
+  });
+
+  it('titles the question instead of the advice', () => {
+    const { rule } = evidence;
+
+    expect(
+      actionTitle(rule, { ...evidence, blockedBy: [POSSIBLE_BRAND_BLOCK] }),
+    ).toBe("Check whether a keyword is another app's name");
+    expect(actionTitle(rule, evidence)).toBe(ACTION_RULE_TITLES[rule]);
+    expect(actionTitle(rule, null)).toBe(ACTION_RULE_TITLES[rule]);
+  });
+
+  it('answers no for any other evidence', () => {
+    expect(asksPossibleBrand({ ...evidence, blockedBy: ['too-long'] })).toBe(
+      false,
+    );
+    expect(asksPossibleBrand(evidence)).toBe(false);
+    expect(asksPossibleBrand(null)).toBe(false);
   });
 });
 

@@ -1,4 +1,4 @@
-import { ACTION_RULE_TITLES } from "@asobeast/shared";
+import { ACTION_RULE_TITLES, asksPossibleBrand } from "@asobeast/shared";
 import type {
   ActionEvidence,
   ActionItem,
@@ -15,6 +15,7 @@ import { changedFields } from "./action-headline";
 import {
   addsEveryWord,
   blockedStep,
+  brandCheckSteps,
   heldStep,
   placementStep,
   removalStep,
@@ -311,6 +312,9 @@ export function actionSteps(item: ActionItem): string[] {
   const keyword = item.scope.keywordText
     ? `"${item.scope.keywordText}"`
     : "the keyword";
+  if (item.scope.keywordText && asksPossibleBrand(item.evidence)) {
+    return brandCheckSteps(item.scope.keywordText);
+  }
   return [
     ...ruleSteps(item.evidence, item, keyword),
     confirmationStep(item.rule),

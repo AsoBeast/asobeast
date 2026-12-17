@@ -660,6 +660,20 @@ describe('listing advice the next run keeps', () => {
     expect(crossword?.withheld).toBeFalsy();
   });
 
+  it('K5: a possible brand is asked about before any field is named', () => {
+    const listing: ListingCase = {
+      ...K2,
+      keywords: [{ text: 'obsidian', possibleBrand: true }],
+    };
+    const actions = detectActions(contextOf(listing, NOW), NOW);
+    const asked = detectedFor(listing, 'keyword.add_uncovered', 'obsidian');
+
+    expect(asked?.withheld).toBeFalsy();
+    expect(evidenceOf(asked)).toMatchObject({ blockedBy: ['possible-brand'] });
+    expect(everyKeywordActionPlaced(actions)).toEqual([]);
+    expect(applyAll(listing, actions).applied).toBe(0);
+  });
+
   it('K4: no spelling of a keyword is advised while its accented spelling ranks first', () => {
     const adds = detectActions(contextOf(K4, NOW), NOW).filter(
       (action) => action.rule === 'keyword.add_uncovered',

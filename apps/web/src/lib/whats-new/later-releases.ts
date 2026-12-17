@@ -10,7 +10,22 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "improved",
         title: "Suggestions ask you to check them first",
-        text: "The Action Center and the steps of every action now say that they come from your stored data and can be wrong, so check that they fit your app before you act on them. The suggested keyword field also says that it lists only the keywords you are missing, so add them to your current field instead of replacing it.",
+        text: "The Action Center and the steps of every action now say that they come from your stored data and can be wrong, so check that they fit your app before you act on them.",
+      },
+      {
+        kind: "improved",
+        title: "A question before a risky suggestion",
+        text: "When a word may be the name of another app, the Action Center now asks you to check it first and names no field until you set its type. Words that mean free, such as gratis or kostenlos, are no longer suggested for a title, a subtitle, a short description or a keyword field, because the stores restrict price claims there.",
+      },
+      {
+        kind: "improved",
+        title: "Copy the whole keyword field, not only the new words",
+        text: "Copy on the suggested keyword field now gives you your saved field with the new words at the end, so pasting it no longer removes the words you already have. With no saved field there is nothing to copy, and the card tells you to save your current field first.",
+      },
+      {
+        kind: "improved",
+        title: "Alerts about new actions ask you to check them",
+        text: "Emails and messages about new actions say that suggestions can be wrong. When a field is full, they say so instead of telling you to add a word to it.",
       },
       {
         kind: "improved",

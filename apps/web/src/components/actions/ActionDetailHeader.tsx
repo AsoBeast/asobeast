@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { ACTION_RULE_TITLES, type ActionItem } from "@asobeast/shared";
+import { actionTitle, type ActionItem } from "@asobeast/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,8 +33,9 @@ export function ActionDetailHeader({ item }: { item: ActionItem }) {
       </div>
       <SheetTitle className="text-balance">{actionHeadline(item)}</SheetTitle>
       <SheetDescription>
-        {ACTION_RULE_TITLES[item.rule]} · {item.scope.appName ?? "An app"} ·{" "}
-        {storeLabel(item.scope.store)} · {formatCountry(item.scope.country)}
+        {actionTitle(item.rule, item.evidence)} ·{" "}
+        {item.scope.appName ?? "An app"} · {storeLabel(item.scope.store)} ·{" "}
+        {formatCountry(item.scope.country)}
       </SheetDescription>
       <div className="flex flex-wrap items-center gap-2">
         <Button asChild size="sm">

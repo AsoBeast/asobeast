@@ -1,4 +1,4 @@
-import { ACTION_RULE_TITLES } from "@asobeast/shared";
+import { ACTION_RULE_TITLES, asksPossibleBrand } from "@asobeast/shared";
 import type {
   ActionItem,
   ActionRule,
@@ -79,6 +79,9 @@ export function actionHeadline(item: ActionItem): string {
     return ACTION_RULE_TITLES[evidence.rule];
   }
   const subject = quoted(keyword ?? "");
+  if (asksPossibleBrand(evidence)) {
+    return `Check whether ${subject} is another app's name`;
+  }
 
   switch (evidence.rule) {
     case "keyword.add_uncovered":

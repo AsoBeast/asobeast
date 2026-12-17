@@ -37,16 +37,18 @@ export async function loadBrandProfile(
   });
 }
 
-export function keywordClassifier(
+export type MarketProfileOf = (country: string) => BrandProfile;
+
+export function marketProfiles(
   profile: BrandProfile,
   texts: {
     snapshotText: string;
     marketTexts?: ReadonlyMap<string, string>;
     marketTitles?: ReadonlyMap<string, readonly string[]>;
   },
-): KeywordClassOf {
+): MarketProfileOf {
   const profiles = new Map<string, BrandProfile>();
-  const profileOf = (country: string): BrandProfile => {
+  return (country) => {
     const known = profiles.get(country);
     if (known) return known;
     const market = profileForListing(profile, {
@@ -58,9 +60,12 @@ export function keywordClassifier(
     profiles.set(country, market);
     return market;
   };
-  return ({ text, country, flags, serpRelevance, leaders }) =>
+}
+
+export const keywordClassifier =
+  (profileOf: MarketProfileOf): KeywordClassOf =>
+  ({ text, country, flags, serpRelevance, leaders }) =>
     classifyKeyword(
       { text, flags, serpRelevance, leaders },
       profileOf(country),
     );
-}

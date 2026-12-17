@@ -1,4 +1,8 @@
-import type { ActionItem, ActionStatus } from "@asobeast/shared";
+import {
+  asksPossibleBrand,
+  type ActionItem,
+  type ActionStatus,
+} from "@asobeast/shared";
 
 const metadataHref = (appId: string, country: string): string =>
   `/apps/${appId}/metadata?market=${country}`;
@@ -8,6 +12,9 @@ export function actionHref(item: ActionItem): string {
   switch (item.rule) {
     case "keyword.add_uncovered":
     case "keyword.push_to_top10":
+      if (keywordId && asksPossibleBrand(item.evidence)) {
+        return `/apps/${appId}/keywords?country=${country}&keyword=${keywordId}`;
+      }
       return `${metadataHref(appId, country)}${keywordId ? `&keyword=${keywordId}` : ""}`;
     case "keyword.defend":
       return `/apps/${appId}/keywords?country=${country}${keywordId ? `&serp=${keywordId}` : ""}`;

@@ -66,7 +66,7 @@ const classesOf = (
           country: row.keyword.country,
           ...classFacts(
             row,
-            facts.classOf,
+            facts,
             readScoreSignals(stats),
             serpLeadersOf(stats),
           ),

@@ -23,10 +23,13 @@ import {
   SerpLeader,
   serpLeadersOf,
 } from '../scoring/score-signals';
+import { contentWords } from './brand-words';
 import { dropStreakOf } from './keyword-drop-streak';
 import type { RetainedPositionFacts } from './keyword-position-facts';
 import { KeywordFieldIndex, reportedSource } from './keyword-field-index';
 import type { KeywordMarker } from './keyword-marks';
+import { sharesLeaderName } from './leader-brands';
+import type { OwnIdentity } from './leader-words';
 
 const DELTA_WINDOW_DAYS = 7;
 
@@ -298,29 +301,43 @@ export interface AppFacts {
   uncovered?: (keyword: { country: string; text: string }) => boolean;
   marks?: KeywordMarker;
   classOf?: KeywordClassOf;
+  ownIdentityOf?: (country: string) => OwnIdentity;
 }
 
 export function classFacts(
   row: Pick<TrackedKeywordRow, 'keywordClass'> & {
     keyword: Pick<TrackedKeywordRow['keyword'], 'text' | 'country'>;
   },
-  classOf: KeywordClassOf | undefined,
+  { classOf, ownIdentityOf }: Pick<AppFacts, 'classOf' | 'ownIdentityOf'>,
   signals: ScoreSignals | null,
   leaders: readonly SerpLeader[],
-): Pick<TrackedKeywordItem, 'keywordClass' | 'keywordClassSource'> {
+): Pick<
+  TrackedKeywordItem,
+  'keywordClass' | 'keywordClassSource' | 'possibleBrand'
+> {
   if (!classOf) return {};
   if (isKeywordClass(row.keywordClass)) {
     return { keywordClass: row.keywordClass, keywordClassSource: 'owner' };
   }
-  return {
-    keywordClass: classOf({
-      text: row.keyword.text,
-      country: row.keyword.country,
-      flags: signals?.flags ?? [],
-      serpRelevance: signals?.serpRelevance ?? null,
+  const keywordClass = classOf({
+    text: row.keyword.text,
+    country: row.keyword.country,
+    flags: signals?.flags ?? [],
+    serpRelevance: signals?.serpRelevance ?? null,
+    leaders,
+  });
+  const possibleBrand =
+    keywordClass === 'generic' &&
+    ownIdentityOf !== undefined &&
+    sharesLeaderName(
+      contentWords(row.keyword.text),
       leaders,
-    }),
+      ownIdentityOf(row.keyword.country),
+    );
+  return {
+    keywordClass,
     keywordClassSource: 'detected',
+    ...(possibleBrand ? { possibleBrand } : {}),
   };
 }
 
@@ -384,6 +401,6 @@ export function toTrackedKeywordItem(
       ? { uncovered: app.uncovered(row.keyword) }
       : {}),
     ...listingMarks(app, row.keyword),
-    ...classFacts(row, app.classOf, signals, serpLeadersOf(stats)),
+    ...classFacts(row, app, signals, serpLeadersOf(stats)),
   };
 }

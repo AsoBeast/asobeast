@@ -28,6 +28,7 @@ export interface TargetScores {
   depth: number | null;
   checkedOn: string | null;
   keywordClass?: KeywordClass;
+  possibleBrand?: boolean;
   scoreOutdated?: boolean;
   floorAnswer?: boolean;
 }

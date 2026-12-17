@@ -2,6 +2,7 @@ import type { MetadataAuditResult } from "@asobeast/shared";
 
 export const METADATA_AUDIT_COOKIE = "e2e_metadata_audit";
 
+export const UNLISTED_SUGGESTION_VARIANT = "unlisted-suggestion";
 export const SUBTITLE_UNREAD_VARIANT = "subtitleUnread";
 
 export const TITLE_OVER_LIMIT = "Focus Timer: Pomodoro and Deep Work Sessions";
@@ -89,6 +90,18 @@ export function metadataAuditVariant(
         charactersUsed: 6,
         charactersLimit: 100,
         addedTerms: ["habits"],
+      },
+    };
+  }
+  if (variant === UNLISTED_SUGGESTION_VARIANT) {
+    return {
+      ...audit,
+      keywordFieldSuggestion: {
+        value: "habitude",
+        charactersUsed: 8,
+        charactersLimit: 100,
+        addedTerms: ["habitude"],
+        localization: "fr",
       },
     };
   }

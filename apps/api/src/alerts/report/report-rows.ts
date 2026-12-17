@@ -1,5 +1,5 @@
 import {
-  ACTION_RULE_TITLES,
+  actionTitle,
   CHANGE_FIELD_LABELS,
   NO_APPS_LABEL,
   countChars,
@@ -240,7 +240,7 @@ export function actionRow(alert: ActionOpenedPayload): ReportRow {
   const { priority, rule, impact, reopened } = alert.action;
   const parts = [
     PRIORITY_WORDS[priority],
-    ACTION_RULE_TITLES[rule],
+    actionTitle(rule, alert.evidence),
     `impact ${impact}`,
   ];
   if (reopened) parts.push('reopened');

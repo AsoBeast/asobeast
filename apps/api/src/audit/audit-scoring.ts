@@ -13,7 +13,7 @@ import {
   normalizeText,
   tokenize,
 } from '@asobeast/shared';
-import { fitsOwnListing } from '../keywords/keyword-class';
+import { safeToSuggest } from '../keywords/keyword-class';
 import { clamp } from '../scoring/formulas';
 import { round1 } from './audit-engine';
 import { PageExtractFacts } from '../store-providers/page-extract-facts';
@@ -32,6 +32,7 @@ export interface AuditKeyword {
   source: KeywordSource;
   bucket: KeywordBucket | null;
   keywordClass: KeywordClass | null;
+  possibleBrand?: boolean;
   relevance: number;
   position: number | null;
   traffic: number | null;
@@ -436,9 +437,7 @@ export const priorityKeywords = (keywords: AuditKeyword[]): AuditKeyword[] =>
   );
 
 export const listingTargets = (keywords: AuditKeyword[]): AuditKeyword[] =>
-  priorityKeywords(keywords).filter((keyword) =>
-    fitsOwnListing(keyword.keywordClass),
-  );
+  priorityKeywords(keywords).filter(safeToSuggest);
 
 export const similarCompetitor = (
   context: AuditContext,

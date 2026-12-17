@@ -1,6 +1,7 @@
 import { Store } from '@prisma/client';
 import {
   ActionPlacement,
+  asksPossibleBrand,
   contentWordsOf,
   listedFormOf,
   tokenize,
@@ -191,7 +192,8 @@ export function everyKeywordActionPlaced(actions: PreviewedAction[]): string[] {
     .filter((action) => KEYWORD_RULES.has(action.rule))
     .flatMap((action) => {
       if (!action.withheld) {
-        return nonEmpty(evidenceField(action, 'placements'))
+        return nonEmpty(evidenceField(action, 'placements')) ||
+          asksPossibleBrand(action.evidence)
           ? []
           : [`I6 live ${action.rule} ${action.keywordId} has no placement`];
       }

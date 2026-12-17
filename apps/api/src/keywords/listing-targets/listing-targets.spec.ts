@@ -3,6 +3,7 @@ import {
   listingTargetsOf,
   TARGET_CANDIDATE_LIMIT,
   targetCandidates,
+  targetScores,
   targetSlots,
   withPlacements,
 } from './listing-targets';
@@ -181,6 +182,17 @@ describe('targetItem', () => {
   });
 });
 
+describe('targetScores', () => {
+  it('carries the possible brand of the keyword and nothing without one', () => {
+    expect(
+      targetScores(tracked('obsidian', 'us', { possibleBrand: true })),
+    ).toMatchObject({ possibleBrand: true });
+    expect(targetScores(tracked('habit', 'us'))).not.toHaveProperty(
+      'possibleBrand',
+    );
+  });
+});
+
 describe('targetCandidates', () => {
   it('ranks by opportunity, then popularity, then text', () => {
     const candidates = targetCandidates(
@@ -230,6 +242,20 @@ describe('targetCandidates', () => {
         tracked('rival app', 'us', { keywordClass: 'competitorBrand' }),
         tracked('rival app', 'gb'),
         tracked('own app', 'us', { keywordClass: 'ownBrand' }),
+      ],
+      new Set(),
+    );
+
+    expect(candidates.map(({ text }) => text)).toEqual(['own app']);
+  });
+
+  it('leaves out possible brands and price words', () => {
+    const candidates = targetCandidates(
+      ['us'],
+      [
+        tracked('obsidian', 'us', { possibleBrand: true }),
+        tracked('vpn gratuit', 'us'),
+        tracked('own app', 'us'),
       ],
       new Set(),
     );

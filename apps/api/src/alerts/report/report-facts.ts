@@ -1,5 +1,5 @@
 import {
-  ACTION_RULE_TITLES,
+  actionTitle,
   CHANGE_FIELD_LABELS,
   formatUtcDate,
   formatUtcDateRange,
@@ -13,7 +13,11 @@ import {
   type RankOvertakenPayload,
   type RankFirstPayload,
 } from '@asobeast/shared';
-import { actionMarketOf, summarizeActionEvidence } from '../action-lines';
+import {
+  actionMarketOf,
+  SUGGESTION_NOTE,
+  summarizeActionEvidence,
+} from '../action-lines';
 import type { ReportFact, ReportRow } from './report';
 import { chartLabel } from './report-chart-moves';
 import { availabilityFacts } from './report-availability';
@@ -240,10 +244,11 @@ export function factsOf(
       ];
     case 'action.opened':
       return [
-        fact('Rule', ACTION_RULE_TITLES[payload.action.rule]),
+        fact('Rule', actionTitle(payload.action.rule, payload.evidence)),
         fact('Priority', PRIORITY_WORDS[payload.action.priority]),
         fact('Impact', `${payload.action.impact}`),
         fact('Evidence', summarizeActionEvidence(payload.evidence)),
+        fact('Note', SUGGESTION_NOTE),
         ...(payload.keyword
           ? [
               fact(

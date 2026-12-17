@@ -127,6 +127,52 @@ describe('keywordPlacements', () => {
     });
   });
 
+  describe('a price word', () => {
+    const listing = texts({ title: 'Sound Booster', subtitle: 'Louder audio' });
+
+    it('App Store: goes into no field, the unsaved keyword field included', () => {
+      const placements = placementsOf(
+        Store.APP_STORE,
+        listing,
+        tracked('vpn gratuit'),
+        { imported: [] },
+      );
+
+      expect(placements.map(({ blockedBy }) => blockedBy)).toEqual([
+        ['price-term'],
+        ['price-term'],
+        ['price-term'],
+      ]);
+    });
+
+    it('App Store: blocks nothing when only the other words are missing', () => {
+      const placements = placementsOf(
+        Store.APP_STORE,
+        texts({ title: 'Sound Booster Gratuit', subtitle: 'Louder audio' }),
+        tracked('volume gratuit'),
+      );
+
+      expect(inField(placements, 'subtitle')).toMatchObject({
+        words: 'volume',
+        blockedBy: [],
+      });
+    });
+
+    it('Play: stays out of the title and the short description only', () => {
+      const placements = placementsOf(
+        Store.GOOGLE_PLAY,
+        listing,
+        tracked('vpn gratuit'),
+      );
+
+      expect(inField(placements, 'title').blockedBy).toEqual(['price-term']);
+      expect(inField(placements, 'shortDescription').blockedBy).toEqual([
+        'price-term',
+      ]);
+      expect(inField(placements, 'description').blockedBy).toEqual([]);
+    });
+  });
+
   it('Play: a policy term blocks the title and the short description', () => {
     const placements = placementsOf(
       Store.GOOGLE_PLAY,

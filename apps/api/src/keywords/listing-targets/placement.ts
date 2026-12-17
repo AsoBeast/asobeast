@@ -8,13 +8,14 @@ import {
   PlacementReason,
   PlacementSuggestion,
   PlacementSuggestionField,
+  policyClaims,
   Store,
   STORE_FIELD_LIMITS,
   TARGET_SLOT_ROLES,
   TargetScores,
 } from '@asobeast/shared';
 import { LONGTAIL_MAX_VOLUME, LONGTAIL_MIN_WORDS } from '../buckets';
-import { fitsOwnListing } from '../keyword-class';
+import { fitsOwnListing, safeToSuggest } from '../keyword-class';
 
 export const PLACEMENT_MIN_POPULARITY = 20;
 export const PLACEMENT_MIN_RELEVANCE = KEYWORD_MIN_RELEVANCE;
@@ -118,9 +119,18 @@ const isReachable = (
   (difficulty !== null && difficulty < popularity) ||
   (position !== null && position <= REACHABLE_POSITION);
 
+const claimsInTitle = (text: string): boolean =>
+  policyClaims(text, 'title').some(({ claim }) => claim);
+
+const isDoubtful = (text: string, lead: TargetScores): boolean =>
+  fitsOwnListing(lead.keywordClass) &&
+  lead.keywordClass !== 'ownBrand' &&
+  (!safeToSuggest({ ...lead, text }) || claimsInTitle(text));
+
 function judge(item: PlacementItem, today: string): Judged[] {
   const lead = item.lead;
   if (!lead || lead.popularity === null || lead.scoreOutdated) return [];
+  if (isDoubtful(item.text, lead)) return [];
   const popularity = lead.popularity;
   const position = freshPosition(lead, today);
   return [

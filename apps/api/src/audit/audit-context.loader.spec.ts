@@ -159,7 +159,10 @@ const buildLoader = (options: LoaderOptions = {}) => {
           ].map((item) => ({
             ...item,
             ...(options?.brandFacts
-              ? { keywordClass: 'competitorBrand' as const }
+              ? {
+                  keywordClass: 'competitorBrand' as const,
+                  possibleBrand: true,
+                }
               : {}),
             ...(options?.coverageFacts ? { uncovered: true } : {}),
           })),
@@ -241,6 +244,7 @@ describe('AuditContextLoader.load', () => {
       volume: 100,
       opportunity: 60,
       keywordClass: 'competitorBrand',
+      possibleBrand: true,
     });
   });
 

@@ -570,6 +570,18 @@ describe('keyword.push_to_top10', () => {
     ).toEqual([]);
   });
 
+  it('asks whether a possible brand is another app before it pushes it', () => {
+    const [action] = detect([
+      app({ trackedKeywords: [keyword({ possibleBrand: true })] }),
+    ]);
+
+    expect(action.withheld).toBeUndefined();
+    expect(action.evidence).toMatchObject({
+      blockedBy: ['possible-brand'],
+    });
+    expect(action.evidence).not.toHaveProperty('placements');
+  });
+
   it('still pushes the app own brand', () => {
     expect(
       live([app({ trackedKeywords: [keyword({ keywordClass: 'ownBrand' })] })]),

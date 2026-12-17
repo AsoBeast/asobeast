@@ -7,8 +7,10 @@ import {
 } from '@nestjs/common';
 import {
   ActionAiStatus,
+  ActionEvidence,
   ActionExplanation,
   ActionRule,
+  asksPossibleBrand,
 } from '@asobeast/shared';
 import { AiGateway } from '../ai/ai-gateway.service';
 import {
@@ -36,6 +38,16 @@ const SYSTEM_PROMPT = [
 
 const COMPETITOR_BRAND_NOTE =
   "Keyword class: a competitor brand. Never suggest putting it in the app's title, subtitle, keyword field or description; the owner tracks it only to watch who ranks.";
+
+const POSSIBLE_BRAND_NOTE =
+  "Keyword check: this word may be another app's name. Never suggest putting it in the listing; ask the owner to check that first and to set the keyword's type.";
+
+function keywordNotes(evidence: ActionEvidence): string[] {
+  if (evidence.rule === 'keyword.defend') {
+    return evidence.competitorBrand ? [COMPETITOR_BRAND_NOTE] : [];
+  }
+  return asksPossibleBrand(evidence) ? [POSSIBLE_BRAND_NOTE] : [];
+}
 
 const RULE_DESCRIPTION: Record<ActionRule, string> = {
   'keyword.add_uncovered':
@@ -172,9 +184,7 @@ export class ActionsAiService {
               `Rule description: ${RULE_DESCRIPTION[evidence.rule]}`,
               `Priority: ${row.priority}`,
               `Estimated impact: ${row.impact} of 100`,
-              ...(evidence.rule === 'keyword.defend' && evidence.competitorBrand
-                ? [COMPETITOR_BRAND_NOTE]
-                : []),
+              ...keywordNotes(evidence),
               ...untrustedReference(evidence),
             ].join('\n'),
           },

@@ -1337,6 +1337,65 @@ describe('KeywordsService keyword class', () => {
     ).toEqual({ kwHalyk: 'competitorBrand', kwPhrase: 'competitorBrand' });
   });
 
+  describe('a generic word that is also the name of a leading app', () => {
+    const leaders = [
+      ['Obsidian - Connected Notes', 'Dynalist Inc.'],
+      ['Obsidian Stone Finder', 'Rock Maps'],
+      ['Black Obsidian Icons', 'Icon House'],
+    ];
+    const top10 = leaders.map(([title, developer], index) => ({
+      title,
+      developer,
+      storeAppId: `${index}`,
+    }));
+    const obsidianItem = async (subtitle: string | null) => {
+      const prisma = buildPrisma();
+      const obsidian = tracked('kwObsidian', 'obsidian');
+      prisma.trackedKeyword.findMany.mockResolvedValue([
+        {
+          ...obsidian,
+          keyword: {
+            ...obsidian.keyword,
+            metrics: [
+              {
+                date: new Date('2026-12-01T00:00:00.000Z'),
+                stats: { top10 },
+              },
+            ],
+          },
+        },
+      ]);
+      prisma.appSnapshot.findFirst.mockResolvedValue({
+        id: 'snap1',
+        title: 'Forest: Stay Focused',
+        subtitle,
+        summary: null,
+        description: 'Export your notes to Obsidian',
+      });
+      const [item] = await buildService(prisma).listTracked(
+        'app1',
+        undefined,
+        undefined,
+        { brandFacts: true },
+      );
+      return item;
+    };
+
+    it('is flagged', async () => {
+      expect(await obsidianItem('Focus timer')).toMatchObject({
+        keywordClass: 'generic',
+        possibleBrand: true,
+      });
+    });
+
+    it('is not flagged once the own subtitle shows it', async () => {
+      const item = await obsidianItem('Obsidian notes');
+
+      expect(item.keywordClass).toBe('generic');
+      expect(item).not.toHaveProperty('possibleBrand');
+    });
+  });
+
   it('reads no brand profile and answers no class without the option', async () => {
     const prisma = buildPrisma();
     const items = await buildService(prisma).listTracked('app1');

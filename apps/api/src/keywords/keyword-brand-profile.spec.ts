@@ -1,7 +1,11 @@
 import { Store } from '@prisma/client';
 import { HOME_LISTING, NEWEST_FIRST } from '../apps/listing';
 import { PrismaService } from '../prisma/prisma.service';
-import { keywordClassifier, loadBrandProfile } from './keyword-brand-profile';
+import {
+  keywordClassifier,
+  loadBrandProfile,
+  marketProfiles,
+} from './keyword-brand-profile';
 import { brandProfileOf } from './keyword-class';
 
 const prismaWith = (row: unknown) => {
@@ -93,8 +97,10 @@ describe('loadBrandProfile', () => {
 describe('keywordClassifier', () => {
   it('reads a competitor brand from the leaders it is handed', () => {
     const classOf = keywordClassifier(
-      brandProfileOf({ title: null, developer: null, competitorTitles: [] }),
-      { snapshotText: '' },
+      marketProfiles(
+        brandProfileOf({ title: null, developer: null, competitorTitles: [] }),
+        { snapshotText: '' },
+      ),
     );
     const santander = {
       text: 'santander',
@@ -126,10 +132,12 @@ describe('keywordClassifier', () => {
   });
 
   it('reads the listing of the keyword market and falls back to the home one', () => {
-    const classOf = keywordClassifier(profile, {
-      snapshotText: 'Forest: a focus timer',
-      marketTexts: new Map([['de', 'Wald: Konzentration']]),
-    });
+    const classOf = keywordClassifier(
+      marketProfiles(profile, {
+        snapshotText: 'Forest: a focus timer',
+        marketTexts: new Map([['de', 'Wald: Konzentration']]),
+      }),
+    );
     expect(classOf(keyword('de'))).toBe('competitorBrand');
     expect(classOf(keyword('fr'))).toBe('generic');
     expect(classOf(keyword('us'))).toBe('generic');
@@ -138,10 +146,12 @@ describe('keywordClassifier', () => {
   it('reads the words of each market once', () => {
     const marketTexts = new Map([['de', 'Wald']]);
     const get = jest.spyOn(marketTexts, 'get');
-    const classOf = keywordClassifier(profile, {
-      snapshotText: '',
-      marketTexts,
-    });
+    const classOf = keywordClassifier(
+      marketProfiles(profile, {
+        snapshotText: '',
+        marketTexts,
+      }),
+    );
     classOf(keyword('de'));
     classOf(keyword('de'));
     expect(get).toHaveBeenCalledTimes(1);
@@ -149,16 +159,18 @@ describe('keywordClassifier', () => {
 
   it('reads the title of the keyword market as an own name', () => {
     const classOf = keywordClassifier(
-      brandProfileOf({
-        title: 'WeChat',
-        developer: null,
-        competitorTitles: [],
-      }),
-      {
-        snapshotText: 'WeChat',
-        marketTexts: new Map([['cn', '微信']]),
-        marketTitles: new Map([['cn', ['微信']]]),
-      },
+      marketProfiles(
+        brandProfileOf({
+          title: 'WeChat',
+          developer: null,
+          competitorTitles: [],
+        }),
+        {
+          snapshotText: 'WeChat',
+          marketTexts: new Map([['cn', '微信']]),
+          marketTitles: new Map([['cn', ['微信']]]),
+        },
+      ),
     );
 
     expect(classOf({ ...keyword('cn'), text: '微信' })).toBe('ownBrand');

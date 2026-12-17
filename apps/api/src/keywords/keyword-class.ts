@@ -1,6 +1,7 @@
 import {
   KeywordClass,
   KeywordClassSource,
+  namesPrice,
   SerpFlag,
   searchKey,
   tokenize,
@@ -27,6 +28,15 @@ export const CATEGORY_NAME_COMPETITORS = 2;
 export const fitsOwnListing = (
   keywordClass: KeywordClass | null | undefined,
 ): boolean => keywordClass !== 'competitorBrand';
+
+export const safeToSuggest = (keyword: {
+  text: string;
+  keywordClass?: KeywordClass | null;
+  possibleBrand?: boolean;
+}): boolean =>
+  fitsOwnListing(keyword.keywordClass) &&
+  !keyword.possibleBrand &&
+  !namesPrice(keyword.text);
 
 export interface BrandProfile {
   own: readonly BrandName[];
@@ -133,6 +143,7 @@ export interface ClassedKeyword {
   country: string;
   keywordClass?: KeywordClass;
   keywordClassSource?: KeywordClassSource;
+  possibleBrand?: boolean;
 }
 
 const namesRival = (keyword: ClassedKeyword): boolean =>
@@ -157,7 +168,11 @@ export function withTrackedRivalNames<T extends ClassedKeyword>(
     keyword.keywordClassSource === 'detected' &&
     keyword.keywordClass === 'generic' &&
     holdsRivalName(keyword)
-      ? { ...keyword, keywordClass: 'competitorBrand' }
+      ? {
+          ...keyword,
+          keywordClass: 'competitorBrand',
+          possibleBrand: undefined,
+        }
       : keyword,
   );
 }

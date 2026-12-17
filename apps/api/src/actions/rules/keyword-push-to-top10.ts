@@ -34,11 +34,12 @@ import { plannedUncovered, planKey } from './keyword-add-uncovered';
 import { detectKeywordDefend } from './keyword-defend';
 import {
   adviceFrom,
+  askedFirst,
   inFields,
-  isBlocked,
   isClean,
   PlacementAdvice,
   planDetections,
+  waits,
 } from './placement-advice';
 import { groupStartOf, planGrouping } from './plan-groups';
 import { withinWindow } from './window';
@@ -162,9 +163,9 @@ function candidate(
     app.store,
   );
   if (coveredFields === null) return null;
-  const advice = strongAdvice(
-    app.store,
-    market.placements.get(keyword.keywordId) ?? [],
+  const advice = askedFirst(
+    keyword,
+    strongAdvice(app.store, market.placements.get(keyword.keywordId) ?? []),
   );
 
   const evidence: KeywordPushToTop10Evidence = {
@@ -189,7 +190,7 @@ function candidate(
     discriminator: null,
     terms: pushTerms(keyword.latestPosition, keyword.volume, history),
     evidence,
-    ...(!judged || isBlocked(advice) ? { withheld: true as const } : {}),
+    ...(!judged || waits(advice) ? { withheld: true as const } : {}),
   };
 }
 

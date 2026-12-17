@@ -11,6 +11,7 @@ import {
   namedByLeaders,
   namedByOneDeveloper,
   namedByOwnLeaders,
+  sharesLeaderName,
 } from './leader-brands';
 import { isOwnLeader, OwnIdentity } from './leader-words';
 import { developerWordsOf } from './brand-words';
@@ -1577,6 +1578,69 @@ describe('a leader published under the keyword', () => {
       namedByLeaders(['pushover'], [PUSHOVER, ...FILLER, ...carrying(2)], {
         appIds: [],
         developerWords: developerWordsOf('Pushover, LLC'),
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('sharesLeaderName', () => {
+  const WORDS = [
+    leader('Notes: Write Ideas', 'Studio D'),
+    leader('Markdown Editor', 'Studio E'),
+  ];
+
+  it.each([
+    ['habitify', 'Habitify: Habit Tracker'],
+    ['obsidian', 'Obsidian - Connected Notes'],
+    ['calendar', 'Calendars'],
+  ])('questions %s when a leader is named "%s"', (word, title) => {
+    expect(
+      sharesLeaderName([word], [...WORDS, leader(title, 'Studio F')], OWN),
+    ).toBe(true);
+  });
+
+  it('questions a word the developer name opens with and the title holds', () => {
+    const viber = leader('Rakuten Viber Messenger', 'Viber Media SARL.');
+
+    expect(sharesLeaderName(['viber'], [viber], OWN)).toBe(true);
+    expect(sharesLeaderName(['messenger'], [viber], OWN)).toBe(false);
+    expect(
+      sharesLeaderName(['viber'], [leader('Messenger', 'Viber Media')], OWN),
+    ).toBe(false);
+  });
+
+  it('leaves a word the own listing already shows alone', () => {
+    const leaders = [leader('Chess', 'Studio F'), leader('Viber', 'Studio G')];
+    const own = { ...OWN, listingWords: ['chess', 'play'] };
+
+    expect(sharesLeaderName(['chess'], leaders, own)).toBe(false);
+    expect(sharesLeaderName(['viber'], leaders, own)).toBe(true);
+  });
+
+  it('leaves a phrase and an empty keyword alone', () => {
+    const tuner = leader('Guitar Tuner', 'Studio F');
+
+    expect(sharesLeaderName(['guitar', 'tuner'], [tuner], OWN)).toBe(false);
+    expect(sharesLeaderName([], [tuner], OWN)).toBe(false);
+  });
+
+  it('leaves a word that only opens a longer name alone', () => {
+    expect(
+      sharesLeaderName(['habit'], [leader('Habit Tracker', 'Studio F')], OWN),
+    ).toBe(false);
+  });
+
+  it('reads the first three leaders only', () => {
+    const named = leader('Obsidian', 'Dynalist Inc.');
+
+    expect(sharesLeaderName(['obsidian'], [...FILLER, named], OWN)).toBe(false);
+  });
+
+  it('never questions the name of the own app', () => {
+    expect(
+      sharesLeaderName(['obsidian'], [leader('Obsidian', 'Dynalist', '7')], {
+        appIds: ['7'],
+        developerWords: [],
       }),
     ).toBe(false);
   });

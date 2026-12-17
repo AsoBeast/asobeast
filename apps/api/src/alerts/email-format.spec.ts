@@ -1,6 +1,8 @@
 import {
   AlertBatchAppSection,
   AlertBatchPayload,
+  KeywordAddUncoveredEvidence,
+  POSSIBLE_BRAND_BLOCK,
   RANK_DEPTH,
 } from '@asobeast/shared';
 import { ACTION_RULE_TITLES } from '@asobeast/shared';
@@ -448,11 +450,59 @@ describe('formatEmail for action.opened', () => {
     expect(email.text).toContain(`Rule: ${title}`);
     expect(email.text).toContain('Priority: High');
     expect(email.text).toContain('Impact: 71');
-    expect(email.text).toContain('opportunity 66.5');
-    expect(email.text).toContain('uncovered in title, subtitle, keywordField');
+    expect(email.text).toContain('opportunity 67');
+    expect(email.text).toContain('uncovered in title, subtitle, keyword field');
     expect(email.text).toContain(
       'https://aso.example.com/actions?action=act_1',
     );
+  });
+
+  it('says a suggestion needs a check, alone and in a batch', async () => {
+    const single = await formatEmail(actionOpened);
+    const batched = await formatBatchEmail({
+      ...batch,
+      totals: { events: 1, apps: 1 },
+      apps: [{ ...emptySection(alpha.app), actions: [actionOpened] }],
+    });
+
+    for (const body of [single.text, single.html]) {
+      expect(body).toContain(
+        'Suggestions can be wrong. Check them before you change your listing.',
+      );
+    }
+    for (const body of [batched.text, batched.html]) {
+      expect(body).toContain(
+        'New actions (suggestions can be wrong, check them first)',
+      );
+    }
+  });
+
+  it('asks about a possible brand by its name in a batch', async () => {
+    const email = await formatBatchEmail({
+      ...batch,
+      totals: { events: 1, apps: 1 },
+      apps: [
+        {
+          ...emptySection(alpha.app),
+          actions: [
+            {
+              ...actionOpened,
+              keyword: { id: 'kw_2', text: 'obsidian' },
+              evidence: {
+                ...actionOpened.evidence,
+                blockedBy: [POSSIBLE_BRAND_BLOCK],
+              } as KeywordAddUncoveredEvidence,
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(email.subject).toContain(
+      "Check whether a keyword is another app's name",
+    );
+    expect(email.text).toContain('"obsidian" · opportunity 67');
+    expect(email.text).not.toContain('Add a high-opportunity keyword');
   });
 
   it('omits the link row entirely when no public url is configured', async () => {

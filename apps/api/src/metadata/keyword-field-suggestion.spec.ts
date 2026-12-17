@@ -90,7 +90,35 @@ describe('suggestKeywordField', () => {
         [row('k1', true), row('k2', false)],
         'en-US',
       ).addedTerms,
-    ).toEqual(['news app']);
+    ).toEqual(['news']);
+  });
+
+  it('leaves out the words the App Store ignores', () => {
+    expect(
+      suggestKeywordField(
+        [
+          item('k1', 'free vpn', 9),
+          item('k2', 'gluten free recipes', 8),
+          item('k3', 'free app', 7),
+        ],
+        [row('k1', true), row('k2', true), row('k3', true)],
+        'en-US',
+      ).addedTerms,
+    ).toEqual(['vpn', 'gluten recipes']);
+  });
+
+  it('never suggests a possible brand or a price word', () => {
+    expect(
+      suggestKeywordField(
+        [
+          ...tracked,
+          { ...item('k6', 'obsidian', 60, 'generic'), possibleBrand: true },
+          item('k7', 'vpn gratuit', 50, 'generic'),
+        ],
+        [...coverage, row('k6', true), row('k7', true)],
+        undefined,
+      ).addedTerms,
+    ).toEqual(['sleep timer', 'habit']);
   });
 
   it('keeps a short word whole when its stem is tracked', () => {

@@ -8,6 +8,7 @@ import {
   type PlacementRemoval,
 } from "@asobeast/shared";
 import { formatList, pluralize } from "@/lib/format";
+import { KEYWORD_CLASS_LABELS } from "@/components/keywords/keyword-class";
 import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
 
 const named = (field: MetadataField): string =>
@@ -31,6 +32,7 @@ const MOVE_UNRELEASED = "move-unreleased";
 
 const BLOCK_REASON: Record<string, string> = {
   "policy-term": "a store policy term",
+  "price-term": "a word about the price",
   "repeats-title-word": "words already in your title",
   "repeats-subtitle-word": "words already in your subtitle",
   "contains-generic-word": "a word the App Store ignores",
@@ -143,6 +145,14 @@ export function blockedStep(
   ];
   const why = phrases.length > 0 ? ` (${formatList(phrases)})` : "";
   return `No field takes ${quoted(keyword)} cleanly${why}; keep tracking it as it is or pause it`;
+}
+
+export function brandCheckSteps(keyword: string): string[] {
+  return [
+    `See which apps lead the search for ${quoted(keyword)}: one of the first three may use it as its name`,
+    `If it is another app's name, set the keyword's type to ${KEYWORD_CLASS_LABELS.competitorBrand} on the keywords page, and keep it out of your listing`,
+    `If it is an ordinary word, set its type to ${KEYWORD_CLASS_LABELS.generic} and leave this action open: the next daily run says where to put it`,
+  ];
 }
 
 const HOLD_WAIT: Record<KeywordHoldRule, (keyword: string) => string> = {
