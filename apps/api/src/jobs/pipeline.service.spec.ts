@@ -932,8 +932,9 @@ describe('PipelineService', () => {
         }),
       },
     });
-    const holding = (failed: boolean) => ({
+    const holding = (failed: boolean, completed = false) => ({
       isFailed: jest.fn().mockResolvedValue(failed),
+      isCompleted: jest.fn().mockResolvedValue(completed),
     });
     const queueHolding = (
       heldBy: Record<string, ReturnType<typeof holding>>,
@@ -1044,8 +1045,11 @@ describe('PipelineService', () => {
       expect(appStoreQueue.add).toHaveBeenCalledTimes(2);
     });
 
-    it('scores a keyword again when its score job failed today', async () => {
-      const appStoreQueue = queueHolding({ score: holding(true) });
+    it.each([
+      ['failed', holding(true)],
+      ['finished', holding(false, true)],
+    ])('scores a keyword again when its score job %s today', async (_, job) => {
+      const appStoreQueue = queueHolding({ score: job });
       const { service } = buildService({ appStoreQueue });
 
       await workspace.run(DEFAULT_WORKSPACE_ID, () =>
@@ -1060,6 +1064,17 @@ describe('PipelineService', () => {
         expect.objectContaining({ keywordId: 'keyword' }),
         { jobId: 'score~keyword~2026-07-27' },
       );
+    });
+
+    it('adds no second score while one still waits or runs', async () => {
+      const appStoreQueue = queueHolding({ score: holding(false) });
+      const { service } = buildService({ appStoreQueue });
+
+      await workspace.run(DEFAULT_WORKSPACE_ID, () =>
+        service.enqueueScore('keyword'),
+      );
+
+      expect(appStoreQueue.add).not.toHaveBeenCalled();
     });
   });
 
