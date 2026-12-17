@@ -16,6 +16,7 @@ import {
   ACTION_RULE_CATEGORY,
   ACTION_STATUSES,
   ACTION_UPDATE_STATUSES,
+  actionTitle,
   asksPossibleBrand,
   isActionCategory,
   isActionDismissReason,
@@ -552,6 +553,16 @@ describe('asksPossibleBrand', () => {
     expect(
       asksPossibleBrand({ ...evidence, blockedBy: [POSSIBLE_BRAND_BLOCK] }),
     ).toBe(true);
+  });
+
+  it('titles the question instead of the advice', () => {
+    const { rule } = evidence;
+
+    expect(
+      actionTitle(rule, { ...evidence, blockedBy: [POSSIBLE_BRAND_BLOCK] }),
+    ).toBe("Check whether a keyword is another app's name");
+    expect(actionTitle(rule, evidence)).toBe(ACTION_RULE_TITLES[rule]);
+    expect(actionTitle(rule, null)).toBe(ACTION_RULE_TITLES[rule]);
   });
 
   it('answers no for any other evidence', () => {

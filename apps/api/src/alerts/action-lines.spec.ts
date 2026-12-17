@@ -19,7 +19,7 @@ describe('summarizeActionEvidence', () => {
         coveredFields: ['keywordField'],
         strongFields: ['title', 'subtitle'],
       }),
-    ).toBe('position 12, 6/7 days in 11 to 20, covered only in keywordField');
+    ).toBe('position 12, 6/7 days in 11 to 20, covered only in keyword field');
   });
 
   it('names the field the action chose for the keyword', () => {
@@ -44,7 +44,7 @@ describe('summarizeActionEvidence', () => {
         ],
       }),
     ).toBe(
-      'opportunity 52, volume 55, uncovered in title, shortDescription, description, add to the full description',
+      'opportunity 52, volume 55, uncovered in title, short description, full description, add to the full description',
     );
   });
 
@@ -70,6 +70,16 @@ describe('summarizeActionEvidence', () => {
       room: false,
     };
     const summary = 'opportunity 52, volume 55, uncovered in subtitle';
+
+    it('rounds the scores', () => {
+      expect(
+        summarizeActionEvidence({
+          ...uncovered,
+          opportunity: 52.4,
+          volume: 54.33925878452646,
+        }),
+      ).toBe('opportunity 52, volume 54, uncovered in subtitle');
+    });
 
     it('says the field is full instead of telling to add', () => {
       expect(
@@ -133,10 +143,10 @@ describe('summarizeActionEvidence', () => {
         ],
       }),
     ).toBe(
-      'position 14, 7/7 days in 11 to 20, covered only in keywordField, move to the subtitle',
+      'position 14, 7/7 days in 11 to 20, covered only in keyword field, move to the subtitle',
     );
     expect(summarizeActionEvidence({ ...push, placements: [placement] })).toBe(
-      'position 14, 7/7 days in 11 to 20, covered only in keywordField, add to the subtitle',
+      'position 14, 7/7 days in 11 to 20, covered only in keyword field, add to the subtitle',
     );
   });
 

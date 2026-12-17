@@ -1,5 +1,5 @@
 import {
-  ACTION_RULE_TITLES,
+  actionTitle,
   CHANGE_FIELD_LABELS,
   SOURCE_LOCALE,
   SERP_DEPTH,
@@ -187,7 +187,7 @@ function entrantSentence(alert: SerpEntrantPayload, withFlag: boolean): string {
 function actionSentence(alert: ActionOpenedPayload): string {
   const { priority, rule, impact, reopened } = alert.action;
   const kind = reopened ? 'action reopened' : 'action';
-  return `${PRIORITY_WORDS[priority]} priority ${kind} for ${appName(alert.app.name)}: ${ACTION_RULE_TITLES[rule]} (impact ${impact})`;
+  return `${PRIORITY_WORDS[priority]} priority ${kind} for ${appName(alert.app.name)}: ${actionTitle(rule, alert.evidence)} (impact ${impact})`;
 }
 
 export function foldedMilestoneSentence(

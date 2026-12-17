@@ -483,6 +483,14 @@ export const asksPossibleBrand = (evidence: ActionEvidence | null): boolean =>
   'blockedBy' in evidence &&
   evidence.blockedBy?.includes(POSSIBLE_BRAND_BLOCK) === true;
 
+export const actionTitle = (
+  rule: ActionRule,
+  evidence: ActionEvidence | null,
+): string =>
+  asksPossibleBrand(evidence)
+    ? "Check whether a keyword is another app's name"
+    : ACTION_RULE_TITLES[rule];
+
 export const ACTION_EVENT_TYPES = [
   'opened',
   'reopened',

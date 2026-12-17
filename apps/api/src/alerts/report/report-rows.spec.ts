@@ -319,7 +319,7 @@ describe('actionRow', () => {
       `High · ${ACTION_RULE_TITLES['keyword.add_uncovered']} · impact 71`,
     );
     expect(row.kind === 'text' && row.detail).toMatch(
-      /^US · App Store · opportunity 66.5/,
+      /^US · App Store · "budget planner" · opportunity 67/,
     );
   });
 

@@ -1,5 +1,5 @@
 import {
-  ACTION_RULE_TITLES,
+  actionTitle,
   CHANGE_FIELD_LABELS,
   formatUtcDate,
   formatUtcDateRange,
@@ -244,7 +244,7 @@ export function factsOf(
       ];
     case 'action.opened':
       return [
-        fact('Rule', ACTION_RULE_TITLES[payload.action.rule]),
+        fact('Rule', actionTitle(payload.action.rule, payload.evidence)),
         fact('Priority', PRIORITY_WORDS[payload.action.priority]),
         fact('Impact', `${payload.action.impact}`),
         fact('Evidence', summarizeActionEvidence(payload.evidence)),
