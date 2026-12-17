@@ -114,11 +114,15 @@ export class AuditContextLoader {
     return phrases.join(',') || null;
   }
 
-  private async placements(app: AuditApp): Promise<KeywordPlacements> {
+  private async placements(
+    app: AuditApp,
+    tracked: readonly TrackedKeywordItem[],
+  ): Promise<KeywordPlacements> {
     try {
       const { placements } = await this.metadata.auditForActions(
         app.id,
         app.country,
+        await this.metadata.listingsOf(app.id, tracked),
       );
       return placements;
     } catch (error) {
@@ -291,6 +295,12 @@ export class AuditContextLoader {
   async load(appId: string): Promise<AuditContext> {
     const app = await this.app(appId);
     const reviewCutoff = new Date(Date.now() - REVIEW_WINDOW_DAYS * DAY_MS);
+    const trackedKeywords = this.keywords.listTracked(
+      appId,
+      undefined,
+      undefined,
+      { brandFacts: true, coverageFacts: true },
+    );
 
     const [
       latest,
@@ -309,10 +319,7 @@ export class AuditContextLoader {
         where: { appId, ...HOME_LISTING },
         orderBy: NEWEST_FIRST,
       }),
-      this.keywords.listTracked(appId, undefined, undefined, {
-        brandFacts: true,
-        coverageFacts: true,
-      }),
+      trackedKeywords,
       this.keywords.compare(appId, false),
       this.prisma.app.findMany({
         where: { primaryAppId: appId },
@@ -351,7 +358,7 @@ export class AuditContextLoader {
       this.visibility(appId),
       this.screenshotCaptions(app),
       this.featuring(app),
-      this.placements(app),
+      trackedKeywords.then((tracked) => this.placements(app, tracked)),
     ]);
 
     const active = tracked.filter(

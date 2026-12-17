@@ -15,6 +15,7 @@ import { latinSpellingOf } from './latin-spelling';
 export interface OwnIdentity {
   appIds: readonly string[];
   developerWords: readonly string[];
+  listingWords?: readonly string[];
 }
 
 export const sameWords = (left: readonly string[], right: readonly string[]) =>

@@ -25,6 +25,8 @@ export const FIELD_NAME: Record<MetadataField, string> = {
 
 const LISTING_CHECK = "a listing check";
 const PLANNED_WORDS = "repeats-planned-words";
+const FIELD_TAKEN = "field-taken";
+const FIELD_UNSAVED = "keyword-field-unsaved";
 const MOVE_UNRELEASED = "move-unreleased";
 
 const BLOCK_REASON: Record<string, string> = {
@@ -35,10 +37,12 @@ const BLOCK_REASON: Record<string, string> = {
   "contains-own-brand": "your own brand",
   "contains-competitor-brand": "a competitor's brand",
   "too-long": "too long for the field",
+  "over-limit": "the store shows more text there than you can save",
   "not-covered": "the store would not match the phrase there",
   "keyword-stuffing": "a repeated word",
   "only-free-words": "words the App Store ignores",
-  "keyword-field-unsaved": "your keyword field is not saved in AsoBeast",
+  "nothing-to-replace": "the words already there are worth more",
+  "too-many-keeps": "too many words there to keep",
 };
 
 const quoted = (text: string): string => `"${text}"`;
@@ -102,9 +106,17 @@ function freeClause(free: number): string {
   return free === 1 ? "1 is free" : `${free} are free`;
 }
 
+function replacement(keeps: readonly string[] | undefined): string {
+  if (!keeps) return "replace weaker words";
+  if (keeps.length === 0) {
+    return "no better keyword you track uses the words there, so replace only as many characters as you need";
+  }
+  return `keep ${formatList(keeps.map(quoted))}, which your app name or better keywords you track use, and replace only as many of the other characters as you need`;
+}
+
 export function roomNote(placement: ActionPlacement): string | null {
   if (placement.room) return null;
-  return `It needs ${pluralize(placement.needs, "character")} and ${freeClause(placement.free)}: replace weaker words`;
+  return `It needs ${pluralize(placement.needs, "character")} and ${freeClause(placement.free)}: ${replacement(placement.keeps)}`;
 }
 
 export function blockedStep(
@@ -113,6 +125,12 @@ export function blockedStep(
 ): string {
   if (reasons.includes(MOVE_UNRELEASED)) {
     return `Wait for the listing change that moves ${quoted(keyword)} out of the keyword field to go live; AsoBeast can advise it again if the change never goes out and the keyword still needs it`;
+  }
+  if (reasons.includes(FIELD_UNSAVED)) {
+    return `Save this market's keyword field in AsoBeast first: no other field has room for ${quoted(keyword)}, and AsoBeast cannot see what the keyword field holds`;
+  }
+  if (reasons.includes(FIELD_TAKEN)) {
+    return `Make the other keyword changes first: they take the space in your listing, so AsoBeast places ${quoted(keyword)} once they are live`;
   }
   if (
     reasons.length > 0 &&

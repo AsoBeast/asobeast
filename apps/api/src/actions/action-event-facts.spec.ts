@@ -7,7 +7,7 @@ describe('eventFactsOf', () => {
         rule: 'competitor.investigate_overtake',
         competitorAppId: 'cmp_1',
       }),
-    ).toEqual({ competitorAppId: 'cmp_1', changedAt: null, version: null });
+    ).toEqual({ ...NO_EVENT_FACTS, competitorAppId: 'cmp_1' });
   });
 
   it('reads the change day of a drop', () => {
@@ -29,6 +29,19 @@ describe('eventFactsOf', () => {
       eventFactsOf({ rule: 'reviews.investigate_theme', version: '3.1' })
         .version,
     ).toBe('3.1');
+  });
+
+  it('reads the position a keyword held before its fall', () => {
+    expect(eventFactsOf({ previousPosition: 4 }).previousPosition).toBe(4);
+    expect(
+      eventFactsOf({ previousPosition: null }).previousPosition,
+    ).toBeNull();
+  });
+
+  it('reads the reviews that wait for a reply', () => {
+    expect(
+      eventFactsOf({ sampleReviewIds: ['r1', 7, 'r2'] }).sampleReviewIds,
+    ).toEqual(['r1', 'r2']);
   });
 
   it.each([

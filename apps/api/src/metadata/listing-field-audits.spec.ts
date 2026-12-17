@@ -3,6 +3,7 @@ import {
   lintContextOf,
   listingFieldAudits,
   ListingFieldTexts,
+  liveFieldAudits,
 } from './listing-field-audits';
 
 const texts = (
@@ -168,5 +169,88 @@ describe('lintContextOf', () => {
         { appName: null, competitorNames: [], trackedKeywords: [] },
       ),
     ).toMatchObject({ titleWords: [], subtitleWords: [], brandTokens: [] });
+  });
+});
+
+describe('liveFieldAudits', () => {
+  const liveOf = (store: Store, overrides: Partial<ListingFieldTexts>) =>
+    liveFieldAudits(store, auditOf(store, overrides));
+  const rulesOf = (fields: ReturnType<typeof liveOf>) =>
+    fields.flatMap(({ field, issues }) =>
+      issues.map(({ rule, severity }) => `${field} ${severity} ${rule}`),
+    );
+
+  it('reads a Google Play text over the limit as an automatic translation', () => {
+    const fields = liveOf(Store.GOOGLE_PLAY, {
+      title: 'Best Timer',
+      summary: 'a'.repeat(107),
+    });
+
+    expect(
+      fields.find(({ field }) => field === 'shortDescription')?.issues,
+    ).toEqual([
+      {
+        rule: 'store-translation',
+        severity: 'info',
+        message:
+          'Google Play shows 107 characters here and lets you save only 80, so this text is an automatic translation. Add your own translation in Play Console to replace it.',
+      },
+    ]);
+    expect(rulesOf(fields)).toContain('title error policy-term');
+  });
+
+  it.each([
+    ['short description', { summary: 'a'.repeat(95) }],
+    ['description', { description: 'a'.repeat(4001) }],
+  ])('keeps every title error beside a translated %s', (_, translated) => {
+    const titleErrorsOf = (overrides: Partial<ListingFieldTexts>) =>
+      rulesOf(liveOf(Store.GOOGLE_PLAY, { title, ...overrides })).filter(
+        (rule) => rule.startsWith('title error'),
+      );
+    const title = 'Best Timer \u23F1 for Deep Work and Study';
+
+    expect(titleErrorsOf(translated)).toEqual([
+      'title error over-limit',
+      'title error policy-term',
+      'title error emoji',
+    ]);
+    expect(titleErrorsOf(translated)).toEqual(titleErrorsOf({}));
+  });
+
+  it('reads only the length of a translated text as the translation', () => {
+    const fields = liveOf(Store.GOOGLE_PLAY, {
+      summary: `Download now ${'a'.repeat(95)}`,
+    });
+
+    expect(rulesOf(fields)).toContain(
+      'shortDescription info store-translation',
+    );
+    expect(rulesOf(fields)).toContain('shortDescription error policy-term');
+    expect(rulesOf(fields)).not.toContain('shortDescription error over-limit');
+  });
+
+  it('keeps the errors of a Google Play listing within its limits', () => {
+    expect(
+      rulesOf(
+        liveOf(Store.GOOGLE_PLAY, {
+          title: 'Best Timer',
+          summary: 'a'.repeat(80),
+        }),
+      ),
+    ).toContain('title error policy-term');
+  });
+
+  it('keeps a Google Play title over the limit as an error', () => {
+    expect(
+      rulesOf(
+        liveOf(Store.GOOGLE_PLAY, { title: 'a'.repeat(31), summary: 'Plan' }),
+      ),
+    ).toContain('title error over-limit');
+  });
+
+  it('keeps every App Store error', () => {
+    expect(
+      rulesOf(liveOf(Store.APP_STORE, { description: 'a'.repeat(4001) })),
+    ).toContain('description error over-limit');
   });
 });

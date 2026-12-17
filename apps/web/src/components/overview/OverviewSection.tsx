@@ -6,17 +6,13 @@ import type { ErrorLayout } from "@/components/layout/ErrorState";
 import { SectionBoundary } from "@/components/layout/SectionBoundary";
 import { marketParser } from "@/lib/search-params";
 
-export function OverviewSection({
-  title,
-  layout,
-  skeleton,
-  children,
-}: {
+interface MarketBoundaryProps {
   title?: string;
   layout?: ErrorLayout;
-  skeleton: ReactNode;
   children: ReactNode;
-}) {
+}
+
+function MarketBoundary({ title, layout, children }: MarketBoundaryProps) {
   const [market] = useQueryState("market", marketParser);
   return (
     <SectionBoundary
@@ -24,7 +20,20 @@ export function OverviewSection({
       layout={layout}
       subject={market ?? undefined}
     >
-      <Suspense fallback={skeleton}>{children}</Suspense>
+      {children}
     </SectionBoundary>
+  );
+}
+
+export function OverviewSection({
+  title,
+  layout,
+  skeleton,
+  children,
+}: MarketBoundaryProps & { skeleton: ReactNode }) {
+  return (
+    <MarketBoundary title={title} layout={layout}>
+      <Suspense fallback={skeleton}>{children}</Suspense>
+    </MarketBoundary>
   );
 }

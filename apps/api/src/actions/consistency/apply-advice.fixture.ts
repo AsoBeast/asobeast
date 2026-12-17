@@ -1,4 +1,10 @@
-import { MetadataField, PlacementRemoval } from '@asobeast/shared';
+import {
+  ActionPlacement,
+  countChars,
+  MetadataField,
+  PlacementRemoval,
+  tokenize,
+} from '@asobeast/shared';
 import { ListingDraftTexts } from '../../metadata/draft-coverage';
 import { withoutWords } from '../../metadata/keyword-field-move';
 import { PreviewedAction } from '../action-preview';
@@ -61,4 +67,42 @@ export function draftFor(
         }
       : {}),
   };
+}
+
+const wordsOfField = (field: MetadataField, text: string): string[] =>
+  text.split(field === 'keywordField' ? ',' : ' ').filter(Boolean);
+
+const joined = (text: string): string => tokenize(text).join('');
+
+const keywordsUsing = (word: string, { keywords }: ListingCase): number =>
+  keywords.filter(
+    ({ text }) =>
+      joined(text).includes(joined(word)) ||
+      joined(word).includes(joined(text)),
+  ).length;
+
+export function swappedListing(
+  listing: ListingCase,
+  placement: ActionPlacement,
+  limit: number,
+): ListingCase {
+  const { field, words, keeps = [] } = placement;
+  const separator = separatorOf(field);
+  const current = wordsOfField(field, fieldText(listing, field));
+  const costliestFirst = [...current]
+    .reverse()
+    .filter((word) => !tokenize(word).some((token) => keeps.includes(token)))
+    .sort(
+      (left, right) =>
+        keywordsUsing(right, listing) - keywordsUsing(left, listing),
+    );
+  const textWithout = (given: readonly string[]): string =>
+    [...current.filter((word) => !given.includes(word)), words].join(separator);
+  const given: string[] = [];
+  while (countChars(textWithout(given)) > limit) {
+    const next = costliestFirst.shift();
+    if (next === undefined) break;
+    given.push(next);
+  }
+  return { ...listing, [field]: textWithout(given) };
 }

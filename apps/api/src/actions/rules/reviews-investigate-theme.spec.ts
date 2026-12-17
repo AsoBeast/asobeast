@@ -195,19 +195,26 @@ describe('reviews.investigate_theme', () => {
     ).toEqual([]);
   });
 
-  it('stays silent when the previous version has no negative reviews', () => {
-    expect(
-      detectReviewsInvestigateTheme(
-        context([
-          app({
-            reviews: defaultReviews().filter(
-              (item) => item.version !== PREVIOUS,
-            ),
-          }),
-        ]),
-        NOW,
-      ),
-    ).toEqual([]);
+  it('fires when the previous version had no negative reviews at all', () => {
+    const [detection] = detectReviewsInvestigateTheme(
+      context([
+        app({
+          reviews: [
+            ...defaultReviews().filter((item) => item.version === CURRENT),
+            ...steadyPrevious(REVIEW_THEME_MIN_VERSION_REVIEWS),
+          ],
+        }),
+      ]),
+      NOW,
+    );
+
+    expect(detection.withheld).toBeUndefined();
+    expect(detection.evidence).toMatchObject({
+      mentions: 3,
+      previousMentions: 0,
+      previousShare: 0,
+      previousTotalReviews: REVIEW_THEME_MIN_VERSION_REVIEWS,
+    });
   });
 
   it('stays silent below the minimum reviews for the current version', () => {

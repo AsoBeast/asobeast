@@ -1,13 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ActionEvidence, DailyBudget, isActionRule } from '@asobeast/shared';
 import { ListingDraft, MetadataService } from '../metadata/metadata.service';
+import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   ActionContext,
   ActionContextLoader,
   messageOf,
 } from './action-context';
-import { auditMarkets } from './action-market-metadata';
+import { ActionMarketMetadata, auditMarkets } from './action-market-metadata';
 import {
   ActionPreview,
   PreviewedAction,
@@ -37,6 +38,7 @@ export class ActionPreviewService {
   constructor(
     private readonly loader: ActionContextLoader,
     private readonly metadata: MetadataService,
+    private readonly keywords: KeywordsService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -49,20 +51,14 @@ export class ActionPreviewService {
   }
 
   async preview(
-    { appId, countries, draft }: ListingDraftRequest,
+    request: ListingDraftRequest,
     budget: DailyBudget,
     now: Date,
   ): Promise<ActionPreview> {
+    const { appId, countries } = request;
     const [baseline, drafted, waiting] = await Promise.all([
       this.context(budget, now, [appId]),
-      auditMarkets(
-        countries,
-        (country) => this.metadata.auditForActions(appId, country, draft),
-        (country, error) =>
-          this.logger.debug(
-            `no ${country} metadata for app ${appId} in this draft preview: ${messageOf(error)}`,
-          ),
-      ),
+      this.draftedMarkets(request),
       this.waitingActions(appId),
     ]);
     if (!baseline.apps.some((app) => app.id === appId)) {
@@ -82,6 +78,29 @@ export class ActionPreviewService {
       ),
       now,
       waiting,
+    );
+  }
+
+  private async draftedMarkets({
+    appId,
+    countries,
+    draft,
+  }: ListingDraftRequest): Promise<ActionMarketMetadata[]> {
+    const tracked = await this.keywords.listTracked(
+      appId,
+      undefined,
+      undefined,
+      { brandFacts: true },
+    );
+    const listings = await this.metadata.listingsOf(appId, tracked, countries);
+    return auditMarkets(
+      countries,
+      (country) =>
+        this.metadata.auditForActions(appId, country, listings, draft),
+      (country, error) =>
+        this.logger.debug(
+          `no ${country} metadata for app ${appId} in this draft preview: ${messageOf(error)}`,
+        ),
     );
   }
 

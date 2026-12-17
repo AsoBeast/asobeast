@@ -3,12 +3,15 @@ import { MetadataField, TrackedKeywordItem } from '@asobeast/shared';
 import { ListingTexts } from '../apps/listing-texts';
 import { buildListingAudit } from './listing-audit-builder';
 import { inputs, sourcesOf, texts, tracked } from './listing-audit.fixture';
+import { fieldSwaps } from './field-swap';
+import { swapFactsOf } from './swap-facts';
 import {
   KeywordPlacement,
   keywordPlacements,
   marketPlacements,
   placementPurpose,
   PlacementPurpose,
+  SWAP_MAX_KEEPS,
 } from './keyword-placements';
 
 const placementsOf = (
@@ -21,10 +24,11 @@ const placementsOf = (
     fieldLocalization?: string;
     imported?: string[];
     purpose?: PlacementPurpose;
+    others?: TrackedKeywordItem[];
   } = {},
 ): KeywordPlacement[] => {
   const audit = inputs(store, view, {
-    active: [keyword],
+    active: [keyword, ...(options.others ?? [])],
     sources: sourcesOf(
       view,
       options.keywordField
@@ -39,11 +43,13 @@ const placementsOf = (
     ),
     ...(options.appName ? { appName: options.appName } : {}),
   });
+  const built = buildListingAudit(audit);
   return keywordPlacements({
     audit,
-    built: buildListingAudit(audit),
+    built,
     keyword,
     purpose: options.purpose ?? 'cover',
+    swaps: fieldSwaps(swapFactsOf(audit, built, audit.active)),
   });
 };
 
@@ -418,6 +424,150 @@ describe('keywordPlacements', () => {
     });
   });
 
+  it('names the words a swap in a full field has to keep', () => {
+    const [subtitle] = placementsOf(
+      Store.APP_STORE,
+      texts({ title: 'Studio', subtitle: 'Retouch and share your art' }),
+      tracked('film look'),
+      { others: [{ ...tracked('retouch'), latestPosition: 14 }] },
+    );
+
+    expect(subtitle).toMatchObject({
+      field: 'subtitle',
+      room: false,
+      blockedBy: [],
+      keeps: ['retouch'],
+    });
+  });
+
+  it('offers a swap that frees exactly the characters it needs', () => {
+    const swapped = (text: string) =>
+      inField(
+        placementsOf(
+          Store.APP_STORE,
+          texts({ title: 'Studio', subtitle: 'Retouch and share your art' }),
+          tracked(text),
+          {
+            others: ['retouch', 'share'].map((word) => ({
+              ...tracked(word),
+              latestPosition: 14,
+            })),
+          },
+        ),
+        'subtitle',
+      );
+
+    expect(swapped('filmphotobok')).toMatchObject({ needs: 13, blockedBy: [] });
+    expect(swapped('filmphotobook')).toMatchObject({
+      needs: 14,
+      blockedBy: ['nothing-to-replace'],
+    });
+  });
+
+  it('blocks a full field with too few words to give up', () => {
+    const placements = placementsOf(
+      Store.APP_STORE,
+      texts({ title: 'Studio', subtitle: 'Retouch and share your art' }),
+      tracked('film look'),
+      {
+        others: ['retouch', 'share', 'art'].map((word) => ({
+          ...tracked(word),
+          latestPosition: 14,
+        })),
+      },
+    );
+
+    expect(inField(placements, 'subtitle').blockedBy).toEqual([
+      'nothing-to-replace',
+    ]);
+  });
+
+  it('counts the characters a field is over its limit against a swap', () => {
+    const swapped = (subtitle: string) =>
+      inField(
+        placementsOf(
+          Store.APP_STORE,
+          texts({ title: 'Studio', subtitle }),
+          tracked('filmlook'),
+          {
+            others: ['retouch', 'share'].map((word) => ({
+              ...tracked(word),
+              latestPosition: 14,
+            })),
+          },
+        ),
+        'subtitle',
+      );
+
+    expect(swapped('Retouch and share your paint')).toMatchObject({
+      free: 2,
+      blockedBy: [],
+    });
+    expect(swapped('Retouch and share and the big arts')).toMatchObject({
+      free: 0,
+      blockedBy: ['nothing-to-replace'],
+    });
+  });
+
+  describe('a full description with many words to keep', () => {
+    const wordsOf = (count: number) =>
+      Array.from({ length: count }, (_, index) => `word${index}`);
+    const swapKeeping = (count: number) => {
+      const kept = wordsOf(count);
+      const filler = 'filler '.repeat(600);
+      return inField(
+        placementsOf(
+          Store.GOOGLE_PLAY,
+          texts({
+            title: 'Studio',
+            description: `${kept.join(' ')} ${filler}`.slice(0, 4000),
+          }),
+          tracked('film look'),
+          {
+            others: kept.map((word) => ({
+              ...tracked(word),
+              latestPosition: 14,
+            })),
+          },
+        ),
+        'description',
+      );
+    };
+
+    it.each([0, 1, 2, 6, 7, 20, SWAP_MAX_KEEPS])(
+      'names all %i of them',
+      (count) => {
+        expect(swapKeeping(count)).toMatchObject({
+          room: false,
+          blockedBy: [],
+          keeps: wordsOf(count),
+        });
+      },
+    );
+
+    it.each([SWAP_MAX_KEEPS + 1, 300])(
+      'offers no swap when a step would have to name %i of them',
+      (count) => {
+        expect(swapKeeping(count).blockedBy).toEqual(['too-many-keeps']);
+      },
+    );
+  });
+
+  it('never blocks a field that has room for giving up no words', () => {
+    const placement = inField(
+      placementsOf(
+        Store.APP_STORE,
+        texts({ title: 'Studio', subtitle: 'Retouch' }),
+        tracked('film look'),
+        { others: [{ ...tracked('retouch'), latestPosition: 14 }] },
+      ),
+      'subtitle',
+    );
+
+    expect(placement).toMatchObject({ room: true, blockedBy: [] });
+    expect(placement).not.toHaveProperty('keeps');
+  });
+
   it('counts no free characters in a field already over its limit', () => {
     const placements = placementsOf(
       Store.APP_STORE,
@@ -435,6 +585,32 @@ describe('keywordPlacements', () => {
       after: null,
     });
   });
+
+  it.each([
+    ['shortDescription', { summary: 'a'.repeat(107) }],
+    ['description', { description: 'a'.repeat(4001) }],
+  ] as const)(
+    'Play: never swaps words in a translated %s over the limit',
+    (field, translated) => {
+      const placements = placementsOf(
+        Store.GOOGLE_PLAY,
+        texts({ title: 'Fokus Timer', ...translated }),
+        tracked('pomodoro uhr'),
+      );
+
+      expect(inField(placements, field)).toMatchObject({
+        room: false,
+        free: 0,
+        after: null,
+        blockedBy: ['over-limit'],
+      });
+      expect(inField(placements, field)).not.toHaveProperty('keeps');
+      expect(inField(placements, 'title')).toMatchObject({
+        room: true,
+        blockedBy: [],
+      });
+    },
+  );
 
   it('keyword field additions count their commas', () => {
     const placements = placementsOf(
@@ -680,7 +856,7 @@ describe('keywordPlacements to strengthen a weak keyword', () => {
     const built = buildListingAudit(audit);
 
     expect(built.strongSplit.size).toBe(0);
-    expect([...marketPlacements(audit, built).keys()]).toEqual([
+    expect([...marketPlacements(audit, built, audit.active).keys()]).toEqual([
       keyword.keywordId,
     ]);
   });
@@ -712,7 +888,7 @@ describe('keywordPlacements to strengthen a weak keyword', () => {
           ['en-US'],
         ),
       });
-      return marketPlacements(audit, buildListingAudit(audit));
+      return marketPlacements(audit, buildListingAudit(audit), audit.active);
     };
 
     expect([...placedFor('Editor tools').keys()]).toEqual([]);
@@ -752,7 +928,11 @@ describe('marketPlacements', () => {
       active: [covered, uncovered, elsewhere],
     });
 
-    const placements = marketPlacements(audit, buildListingAudit(audit));
+    const placements = marketPlacements(
+      audit,
+      buildListingAudit(audit),
+      audit.active,
+    );
 
     expect([...placements.keys()]).toEqual([uncovered.keywordId]);
   });
@@ -767,7 +947,11 @@ describe('marketPlacements', () => {
     const strong = tracked('widget box');
     const audit = inputs(Store.GOOGLE_PLAY, view, { active: [weak, strong] });
 
-    const placements = marketPlacements(audit, buildListingAudit(audit));
+    const placements = marketPlacements(
+      audit,
+      buildListingAudit(audit),
+      audit.active,
+    );
 
     expect([...placements.keys()]).toEqual([weak.keywordId]);
     expect(

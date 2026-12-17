@@ -21,7 +21,9 @@ import { VOLATILITY_DAMPED_CONFIDENCE, isVolatile } from './serp-volatility';
 export const DEFEND_WINDOW_DAYS = 7;
 export const DEFEND_MIN_ENTRANTS = 2;
 export const DEFEND_MIN_OBSERVED_DAYS = 4;
-export const DEFEND_YOUR_POSITION_MAX = 20;
+export const DEFEND_HELD_DAYS = 2;
+export const DEFEND_LOST_CHECKS = 2;
+export const DEFEND_SLIP_PLACES = 1;
 export const DEFEND_NEUTRAL_VOLUME = 30;
 export const DEFEND_PRESSURE_WEIGHT = 0.4;
 export const DEFEND_ENTRANT_PRESSURE_CAP = 3;
@@ -32,28 +34,32 @@ type SerpReach = ReadonlyMap<string, number>;
 interface DefendPosition {
   latest: number | null;
   previous: number | null;
-  heldTopTen: boolean;
+  lost: boolean;
 }
+
+const below = (position: number | null, held: number, places = 0): boolean =>
+  position === null || position > held + places;
 
 function positionsInWindow(days: ActionRankingDay[]): DefendPosition {
   const ordered = [...days].sort((left, right) =>
     left.date.localeCompare(right.date),
   );
-  const ranked = ordered.filter((day) => day.position !== null);
+  const positions = ordered.map((day) => day.position);
+  const held = positions
+    .filter((place): place is number => place !== null && place <= SERP_DEPTH)
+    .sort((left, right) => left - right)
+    .at(DEFEND_HELD_DAYS - 1);
+  const latest = positions.at(-1) ?? null;
   return {
-    latest: ordered.at(-1)?.position ?? null,
-    previous: ranked[0]?.position ?? null,
-    heldTopTen: ranked.some(
-      (day) => day.position !== null && day.position <= SERP_DEPTH,
-    ),
+    latest,
+    previous: held ?? null,
+    lost:
+      held !== undefined &&
+      (below(latest, held, DEFEND_SLIP_PLACES) ||
+        positions
+          .slice(-DEFEND_LOST_CHECKS)
+          .every((position) => below(position, held))),
   };
-}
-
-function defensible(position: DefendPosition): boolean {
-  if (position.latest !== null) {
-    return position.latest <= DEFEND_YOUR_POSITION_MAX;
-  }
-  return position.heldTopTen;
 }
 
 function entrantsFor(
@@ -202,7 +208,7 @@ function detectForKeyword(
       position,
     );
   }
-  if (!defensible(position)) return null;
+  if (!position.lost) return null;
 
   const keywordWords = new Set(contentWords(keyword.text));
   const entrants = entrantsFor(

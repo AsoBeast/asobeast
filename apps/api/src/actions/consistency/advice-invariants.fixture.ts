@@ -8,7 +8,7 @@ import {
 import { ActionContext } from '../action-context';
 import { appListings } from '../action-market-metadata';
 import { detectActions, PreviewedAction } from '../action-preview';
-import { PLANNED_WORDS_BLOCK } from '../rules/placement-advice';
+import { FIELD_TAKEN_BLOCK, PLANNED_WORDS_BLOCK } from '../placement-plan';
 import { draftFor } from './apply-advice.fixture';
 import {
   appliedListing,
@@ -76,14 +76,16 @@ const liveListingFingerprints = (actions: PreviewedAction[]): Set<string> =>
       .map(listingKey),
   );
 
-const waitsOnPlannedWords = (action: PreviewedAction): boolean =>
+const PLAN_BLOCKS = new Set([PLANNED_WORDS_BLOCK, FIELD_TAKEN_BLOCK]);
+
+const waitsOnPlan = (action: PreviewedAction): boolean =>
   action.withheld === true &&
-  ((action.evidence as { blockedBy?: string[] }).blockedBy ?? []).includes(
-    PLANNED_WORDS_BLOCK,
+  ((action.evidence as { blockedBy?: string[] }).blockedBy ?? []).some(
+    (block) => PLAN_BLOCKS.has(block),
   );
 
-const plannedWordWaits = (actions: PreviewedAction[]): Set<string> =>
-  new Set(actions.filter(waitsOnPlannedWords).map(listingKey));
+const planWaits = (actions: PreviewedAction[]): Set<string> =>
+  new Set(actions.filter(waitsOnPlan).map(listingKey));
 
 const evidenceField = (action: PreviewedAction, key: string): unknown =>
   (action.evidence as unknown as Record<string, unknown>)[key];
@@ -145,7 +147,7 @@ export function adviceSettles(listing: ListingCase, now: Date): string[] {
   let current = listing;
   let actions = detectActions(contextOf(current, now), now);
   let live = liveListingFingerprints(actions);
-  let waiting = plannedWordWaits(actions);
+  let waiting = planWaits(actions);
   for (let round = 1; round <= MAX_ADVICE_ROUNDS; round += 1) {
     const next = applyAll(current, actions);
     if (next.applied === 0) return failures;
@@ -163,7 +165,7 @@ export function adviceSettles(listing: ListingCase, now: Date): string[] {
       if (!nextLive.has(fingerprint)) resolved.add(fingerprint);
     }
     live = nextLive;
-    waiting = plannedWordWaits(actions);
+    waiting = planWaits(actions);
   }
   return applyAll(current, actions).applied === 0
     ? failures

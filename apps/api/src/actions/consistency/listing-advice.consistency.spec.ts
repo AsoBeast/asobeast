@@ -1,4 +1,9 @@
-import { countChars } from '@asobeast/shared';
+import {
+  countChars,
+  KeywordAddUncoveredEvidence,
+  MetadataField,
+  STORE_FIELD_LIMITS,
+} from '@asobeast/shared';
 import { Store } from '@prisma/client';
 import { detectActions, PreviewedAction } from '../action-preview';
 import {
@@ -11,7 +16,7 @@ import {
   noLostCoverage,
   noNewErrors,
 } from './advice-invariants.fixture';
-import { draftFor } from './apply-advice.fixture';
+import { draftFor, swappedListing } from './apply-advice.fixture';
 import {
   appliedListing,
   CASE_STORE_APP_ID,
@@ -29,6 +34,12 @@ const LISTING_RULES = [
   'keyword.push_to_top10',
   'metadata.fix_lint',
 ];
+
+const limitOf = (field: MetadataField): number => {
+  const limit = STORE_FIELD_LIMITS.APP_STORE[field]?.limit;
+  if (limit === undefined) throw new Error(`the App Store has no ${field}`);
+  return limit;
+};
 
 const actionFor = (
   actions: PreviewedAction[],
@@ -497,6 +508,76 @@ const G24: ListingCase = {
   moved: ['habit tracker'],
 };
 
+const G28: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'us',
+  appName: 'Penny',
+  provenName: 'penny',
+  title: 'Penny: Simple Wallet And Notes',
+  subtitle: 'Credit cards and quick reports',
+  keywordField:
+    'forecast,statement,accounts,ledger,receipts,invoices,salary,pension,mortgage,savings,holiday,trips',
+  description: 'Penny keeps your money in order.',
+  keywords: [
+    { text: 'credit cards', position: 14, opportunity: 40 },
+    { text: 'budget planner', opportunity: 90 },
+    { text: 'expense tracker', opportunity: 80 },
+    { text: 'bill reminder', opportunity: 70 },
+    { text: 'loan calculator', opportunity: 60 },
+  ],
+};
+
+const FULL_FIELD =
+  'forecast,statement,accounts,ledger,receipts,invoices,salary,pension,mortgage,savings,holiday,trips';
+
+const G29: ListingCase = {
+  ...G28,
+  appName: 'Goals: Routine Log - Habitify',
+  provenName: 'habitify',
+  title: 'Goals: Routine Log - Habitify',
+  subtitle: 'Streaks, mood and daily checks',
+  keywordField: FULL_FIELD,
+  keywords: [
+    { text: 'mood', position: 6, opportunity: 20 },
+    { text: 'daily checks', position: 9, opportunity: 20 },
+    { text: 'bedtime', opportunity: 90 },
+    { text: 'fasting', opportunity: 80 },
+    { text: 'calendar', opportunity: 70 },
+  ],
+};
+
+const G30: ListingCase = {
+  ...G28,
+  appName: 'Penny',
+  title: 'Penny: Network Scanner And Log',
+  subtitle: 'WiFi Analyzer To-Do Lists Pro',
+  keywordField: FULL_FIELD,
+  keywords: [
+    { text: 'wi-fi analyzer', position: 3, opportunity: 20 },
+    { text: 'to-do lists', position: 8, opportunity: 20 },
+    { text: 'router', opportunity: 90 },
+    { text: 'ping', opportunity: 80 },
+    { text: 'ports', opportunity: 70 },
+  ],
+};
+
+const G31: ListingCase = {
+  ...G28,
+  appName: 'Photo Editor - Pixel Lab',
+  provenName: undefined,
+  title: 'Photo Editor - Pixel Lab',
+  subtitle: 'Retouch selfies, crop pictures',
+  keywordField: FULL_FIELD,
+  description: 'Edit your pictures in one place.',
+  keywords: [
+    { text: 'retouch', position: 5, opportunity: 20 },
+    { text: 'selfies', position: 8, opportunity: 20 },
+    { text: 'crop pictures', position: 12, opportunity: 20 },
+    { text: 'collage', opportunity: 90 },
+    { text: 'stickers', opportunity: 80 },
+  ],
+};
+
 const G14 = pushCase(
   'Notably: Notes, Tasks, AI',
   'Write and plan',
@@ -666,14 +747,90 @@ describe('listing advice the next run keeps', () => {
     expect(adviceFailures(G6, 'keyword.add_uncovered', 'dog walker')).toEqual(
       [],
     );
-    const rooms = ['dog walker', 'pet sitter'].map(
-      (keyword) =>
-        evidenceOf(
-          detectedFor(G6, 'keyword.add_uncovered', keyword),
-        ).placements?.find((placement) => placement.field === 'keywordField')
-          ?.room,
+    const advised = ['dog walker', 'pet sitter'].map((keyword) =>
+      (
+        evidenceOf(detectedFor(G6, 'keyword.add_uncovered', keyword))
+          .placements ?? []
+      ).map(({ field, room }) => [field, room]),
     );
-    expect(rooms.sort()).toEqual([false, true]);
+    expect(advised).toEqual([[['keywordField', true]], [['subtitle', false]]]);
+  });
+
+  test('G28: a full listing swaps one keyword per field, keeps the stronger ones and settles', () => {
+    const swapsOf = (listing: ListingCase) =>
+      detectActions(contextOf(listing, NOW), NOW)
+        .filter(
+          (action) =>
+            action.rule === 'keyword.add_uncovered' && !action.withheld,
+        )
+        .map(({ keywordId, evidence }) => {
+          const placement = (evidence as KeywordAddUncoveredEvidence)
+            .placements?.[0];
+          if (!keywordId || !placement) throw new Error('advice without words');
+          return { keywordId, placement };
+        });
+    const fields = swapsOf(G28).map(({ placement }) => placement.field);
+
+    expect(fields).toContain('keywordField');
+    expect(new Set(fields).size).toBe(fields.length);
+
+    let listing = G28;
+    const reached = new Set<string>();
+    for (let release = 0; release < 6; release += 1) {
+      const swaps = swapsOf(listing);
+      if (swaps.length === 0) break;
+      for (const { keywordId, placement } of swaps) {
+        expect(reached).not.toContain(keywordId);
+        listing = swappedListing(listing, placement, limitOf(placement.field));
+        reached.add(keywordId);
+      }
+    }
+
+    expect(swapsOf(listing)).toEqual([]);
+    expect(listing.title).toContain('Penny');
+    expect(listing.subtitle).toContain('Credit cards');
+    expect(reached).toContain(caseKeywordId('budget planner'));
+  });
+
+  test.each([
+    ['G28', G28, [/Penny/, /Credit cards/]],
+    ['G29', G29, [/Goals/, /Habitify/, /mood/, /daily checks/]],
+    ['G30', G30, [/Penny/, /WiFi Analyzer/, /To-Do Lists/]],
+  ])(
+    '%s: a swap that gives up the costliest word it may still loses no keyword',
+    (_name, listing, survives) => {
+      const before = contextOf(listing, NOW);
+      const swaps = [...before.apps[0].placements.values()]
+        .flat()
+        .filter(({ room, blockedBy }) => !room && blockedBy.length === 0);
+
+      for (const placement of swaps) {
+        const after = swappedListing(
+          listing,
+          placement,
+          limitOf(placement.field),
+        );
+        expect(noLostCoverage(before, contextOf(after, NOW))).toEqual([]);
+        survives.forEach((text) =>
+          expect(`${after.title} ${after.subtitle}`).toMatch(text),
+        );
+      }
+      expect(new Set(swaps.map(({ field }) => field))).toEqual(
+        new Set(['title', 'subtitle', 'keywordField']),
+      );
+    },
+  );
+
+  test('G31: no swap gives up a brand the title does not prove', () => {
+    const titles = [...contextOf(G31, NOW).apps[0].placements.values()]
+      .flat()
+      .filter(({ field, room }) => field === 'title' && !room);
+
+    expect(titles).not.toHaveLength(0);
+    titles.forEach(({ keeps, blockedBy }) => {
+      expect(keeps).toEqual(['photo', 'editor', 'pixel', 'lab']);
+      expect(blockedBy).toEqual(['nothing-to-replace']);
+    });
   });
 
   test('G7: a volatile keyword is held instead of advised, and its open action stays open', () => {
@@ -894,9 +1051,8 @@ describe('listing advice the next run keeps', () => {
 
   test('G18: a keyword field asobeast has not seen saved takes no advice', () => {
     const action = detectedFor(G18, 'keyword.add_uncovered', 'паспорт онлайн');
-    expect(
-      (evidenceOf(action).placements ?? []).map((placement) => placement.field),
-    ).toEqual(['subtitle']);
+    expect(action?.withheld).toBe(true);
+    expect(evidenceOf(action).blockedBy).toEqual(['keyword-field-unsaved']);
     expect(
       (action?.evidence as { keywordFieldCharsFree?: number | null })
         .keywordFieldCharsFree,

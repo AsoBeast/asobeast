@@ -10,13 +10,13 @@ import { scoreImpact } from '../action-impact';
 import type { DetectedAction } from '../action-rule';
 import {
   MarketPlan,
+  PLANNED_WORDS_BLOCK,
   planPlacements,
   PlannedKeyword,
   roomFirst,
 } from '../placement-plan';
 import type { MarketGrouping } from './plan-groups';
 
-export const PLANNED_WORDS_BLOCK: PlacementBlock = 'repeats-planned-words';
 export const MOVE_UNRELEASED_BLOCK: PlacementBlock = 'move-unreleased';
 
 export type PlacementAdvice =
@@ -58,6 +58,7 @@ const toActionPlacement = ({
   room,
   removes,
   forms,
+  keeps,
 }: KeywordPlacement): ActionPlacement => ({
   field,
   words,
@@ -66,6 +67,7 @@ const toActionPlacement = ({
   room,
   ...(removes ? { removes } : {}),
   ...(forms ? { forms } : {}),
+  ...(keeps ? { keeps } : {}),
 });
 
 export function adviceFrom(
@@ -87,7 +89,10 @@ const placementsOf = (
 ): readonly ActionPlacement[] | undefined =>
   (detection.evidence as { placements?: ActionPlacement[] }).placements;
 
-function blockedByPlan(detection: DetectedAction): DetectedAction {
+function blockedByPlan(
+  detection: DetectedAction,
+  block: PlacementBlock,
+): DetectedAction {
   const evidence = Object.fromEntries(
     Object.entries(detection.evidence).filter(([key]) => key !== 'placements'),
   );
@@ -96,7 +101,7 @@ function blockedByPlan(detection: DetectedAction): DetectedAction {
     withheld: true,
     evidence: {
       ...evidence,
-      blockedBy: [PLANNED_WORDS_BLOCK],
+      blockedBy: [block],
     } as unknown as ActionEvidence,
   };
 }
@@ -132,6 +137,7 @@ export function planDetections(
     (detection) => !declined.has(actionFingerprint(detection)),
   );
   const planned = new Map<string, ActionPlacement[]>();
+  const waits = new Map<string, PlacementBlock>();
   const left = new Map<string, MarketPlan>();
   const groupOf = (detection: DetectedAction) =>
     grouping.groupOf(detection.country);
@@ -145,6 +151,7 @@ export function planDetections(
     plan.planned.forEach((placements, keywordId) =>
       planned.set(keywordId, placements),
     );
+    plan.waits.forEach((block, keywordId) => waits.set(keywordId, block));
     left.set(group, plan.left);
   }
   return {
@@ -156,7 +163,10 @@ export function planDetections(
             ...detection,
             evidence: { ...detection.evidence, placements } as ActionEvidence,
           }
-        : blockedByPlan(detection);
+        : blockedByPlan(
+            detection,
+            waits.get(detection.keywordId ?? '') ?? PLANNED_WORDS_BLOCK,
+          );
     }),
     left,
   };

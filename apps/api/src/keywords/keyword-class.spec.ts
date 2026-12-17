@@ -238,7 +238,7 @@ describe('profileForListing', () => {
       own: forestProfile.own,
       competitors: [['todoist']],
       categories: [['focus', 'timer']],
-      identity: forestProfile.identity,
+      identity: { ...forestProfile.identity, listingWords: ['focus', 'timer'] },
     });
   });
 
@@ -595,6 +595,62 @@ describe('competitor brands read from the search leaders', () => {
         eDevlet,
       ),
     ).toBe('generic');
+  });
+});
+
+describe('a company named after a word of the own listing', () => {
+  const leader = (title: string, developer: string): SerpLeader => ({
+    title,
+    developer,
+    storeAppId: title,
+  });
+  const leaders = [
+    leader('Budget: Money Planner', 'Budget, Inc.'),
+    leader('Monthly Budget', 'Studio A'),
+    leader('Family Budget', 'Studio B'),
+    leader('Expense Log', 'Studio C'),
+  ];
+  const classed = (title: string) => {
+    const profile = brandProfileOf({
+      title,
+      developer: 'Own Studio',
+      competitorTitles: [],
+    });
+    const budget = {
+      text: 'budget',
+      flags: [],
+      serpRelevance: 0.3,
+      leaders,
+    };
+    const keywords = [budget, { ...budget, text: 'budget app', leaders: [] }];
+    return withTrackedRivalNames(
+      keywords.map((keyword) => ({
+        text: keyword.text,
+        country: 'us',
+        keywordClass: classifyKeyword(
+          keyword,
+          profileForListing(profile, {
+            words: contentWords(title),
+            titles: [title],
+          }),
+        ),
+        keywordClassSource: 'detected' as const,
+      })),
+    ).map((keyword) => keyword.keywordClass);
+  };
+
+  it('keeps the word and every phrase around it generic', () => {
+    expect(classed('Budget Planner: Expense Tracker')).toEqual([
+      'generic',
+      'generic',
+    ]);
+  });
+
+  it('reads the company as a brand beside a listing without the word', () => {
+    expect(classed('Expense Tracker: Money')).toEqual([
+      'competitorBrand',
+      'competitorBrand',
+    ]);
   });
 });
 

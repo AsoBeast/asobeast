@@ -10,7 +10,6 @@ import {
   DEFEND_MIN_OBSERVED_DAYS,
   DEFEND_NEUTRAL_VOLUME,
   DEFEND_WINDOW_DAYS,
-  DEFEND_YOUR_POSITION_MAX,
   detectKeywordDefend,
   keywordDefendDetector,
 } from './keyword-defend';
@@ -338,30 +337,48 @@ describe('keyword.defend', () => {
     ).toEqual([]);
   });
 
-  it('defends at exactly the position ceiling and not beyond it', () => {
-    const at = detectKeywordDefend(
+  const rankedOn = (positions: Array<number | null>) =>
+    detectKeywordDefend(
       context([
         app({
-          rankingDaysByKeyword: new Map([
-            ['kw_1', rankingDays([4, 5, 6, DEFEND_YOUR_POSITION_MAX])],
-          ]),
-        }),
-      ]),
-      NOW,
-    );
-    const beyond = detectKeywordDefend(
-      context([
-        app({
-          rankingDaysByKeyword: new Map([
-            ['kw_1', rankingDays([4, 5, 6, DEFEND_YOUR_POSITION_MAX + 1])],
-          ]),
+          rankingDaysByKeyword: new Map([['kw_1', rankingDays(positions)]]),
         }),
       ]),
       NOW,
     );
 
-    expect(at).toHaveLength(1);
-    expect(beyond).toEqual([]);
+  it.each([
+    ['of one place that lasts two checks', [6, 6, 7, 7], 6, 7],
+    ['of two places on the latest check', [6, 6, 6, 8], 6, 8],
+    ['from a place held after the window opened', [8, 1, 1, 1, 8], 1, 8],
+    ['out of the top ten', [3, 3, 3, 14], 3, 14],
+    ['far below the top twenty', [3, 3, 3, 25], 3, 25],
+    ['after a climb into the top ten', [28, 7, 7, 9], 7, 9],
+    ['from the last place of the top ten', [10, 10, 11, 11], 10, 11],
+  ])('defends a fall %s', (_, positions, previousPosition, yourPosition) => {
+    const detections = rankedOn(positions);
+
+    expect(detections).toHaveLength(1);
+    expect(evidenceOf(detections)).toMatchObject({
+      previousPosition,
+      yourPosition,
+    });
+  });
+
+  it.each([
+    ['climbs toward the top ten', [28, 26, 22, 20]],
+    ['climbs into the top ten', [28, 20, 12, 9]],
+    ['climbs within the top ten', [8, 7, 7, 6]],
+    ['keeps its place in the top ten', [6, 6, 6, 6]],
+    ['is back at its place', [6, 6, 9, 6]],
+    ['slips one place on one check', [6, 6, 6, 7]],
+    ['is back after a slip of one place', [6, 6, 7, 6]],
+    ['reached a better place on one day only', [6, 2, 6, 6]],
+    ['reached the top ten on one day only', [28, 9, 25, 26]],
+    ['keeps its place below the top ten', [14, 14, 14, 14]],
+    ['falls without having held the top ten', [11, 12, 15, 18]],
+  ])('stays silent for a keyword that %s', (_, positions) => {
+    expect(rankedOn(positions)).toEqual([]);
   });
 
   it('defends ground you just lost after holding the top ten', () => {
@@ -379,7 +396,7 @@ describe('keyword.defend', () => {
     expect(detections).toHaveLength(1);
     expect(evidenceOf(detections)).toMatchObject({
       yourPosition: null,
-      previousPosition: 4,
+      previousPosition: 5,
       entrantsAtOrAbove: 2,
     });
     expect(detections[0].terms.severity).toBeCloseTo((2 / 3) * 0.6 + 0.4, 10);
@@ -468,9 +485,10 @@ describe('keyword.defend', () => {
             [
               'kw_1',
               [
-                { date: day(DEFEND_WINDOW_DAYS), position: 2 },
+                { date: day(DEFEND_WINDOW_DAYS), position: 4 },
                 { date: day(DEFEND_WINDOW_DAYS - 1), position: 4 },
-                { date: day(1), position: 6 },
+                { date: day(DEFEND_WINDOW_DAYS - 2), position: 5 },
+                { date: day(1), position: 7 },
               ],
             ],
           ]),
@@ -480,7 +498,7 @@ describe('keyword.defend', () => {
     );
 
     expect(evidenceOf(detections)).toMatchObject({
-      previousPosition: 4,
+      previousPosition: 5,
       observedDays: 4,
     });
     expect(

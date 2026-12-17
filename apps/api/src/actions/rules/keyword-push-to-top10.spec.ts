@@ -7,7 +7,8 @@ import {
 import type { SerpSnapshotDay } from '../../rankings/serp-movers';
 import type { ActionContextApp, ActionRankingDay } from '../action-context';
 import { actionFingerprint } from '../action-fingerprint';
-import { scoreImpact } from '../action-impact';
+import { NO_TERMS, scoreImpact } from '../action-impact';
+import { FIELD_TAKEN_BLOCK } from '../placement-plan';
 import type { ActionMarketMetadata } from '../action-market-metadata';
 import {
   detectKeywordPushToTop10,
@@ -91,6 +92,34 @@ describe('keyword.push_to_top10', () => {
     expect(detect([app()])).toHaveLength(1);
   });
 
+  it.each([
+    ['four checked days', [12, 12, 12, 12]],
+    ['no checked day at all', []],
+  ])('holds a keyword it cannot judge with %s in the window', (_name, days) => {
+    const [detection] = detect([
+      app({ rankingDaysByKeyword: new Map([['kw_1', lastWeek(days)]]) }),
+    ]);
+
+    expect(detection.withheld).toBe(true);
+    expect(detection.terms).toEqual(NO_TERMS);
+    expect(detection.evidence).toMatchObject({
+      bestPosition: 12,
+      daysInBand: days.length,
+    });
+  });
+
+  it('drops a keyword that spent too few of its checked days in the band', () => {
+    expect(
+      detect([
+        app({
+          rankingDaysByKeyword: new Map([
+            ['kw_1', lastWeek([22, 21, 25, 12, 12])],
+          ]),
+        }),
+      ]),
+    ).toEqual([]);
+  });
+
   it('registers for its rule', () => {
     expect(keywordPushToTop10Detector.rule).toBe('keyword.push_to_top10');
   });
@@ -123,7 +152,7 @@ describe('keyword.push_to_top10', () => {
           field: 'title',
           words: 'budget planner',
           needs: 15,
-          free: 20,
+          free: 100,
           room: true,
         },
       ],
@@ -298,7 +327,7 @@ describe('keyword.push_to_top10', () => {
     expect(detection.evidence).toMatchObject({ heldBy: 'serp.hold_volatile' });
   });
 
-  it('withholds a keyword the defend rule already covers', () => {
+  describe('a search two new apps entered', () => {
     const snapshot = (offset: number, ids: string[]): SerpSnapshotDay => ({
       date: day(offset),
       entries: ids.map((storeAppId, index) => ({
@@ -309,24 +338,37 @@ describe('keyword.push_to_top10', () => {
     });
     const settled = ['x1', 'x2', 'x3'];
     const invaded = ['new1', 'new2', 'x1'];
-    const detections = detect([
-      app({
-        serpDaysByKeyword: new Map([
-          [
-            'kw_1',
+    const pushWith = (positions: number[]) =>
+      detect([
+        app({
+          rankingDaysByKeyword: new Map([['kw_1', lastWeek(positions)]]),
+          serpDaysByKeyword: new Map([
             [
-              snapshot(4, settled),
-              snapshot(3, settled),
-              snapshot(2, settled),
-              snapshot(1, invaded),
+              'kw_1',
+              [
+                snapshot(4, settled),
+                snapshot(3, settled),
+                snapshot(2, settled),
+                snapshot(1, invaded),
+              ],
             ],
-          ],
-        ]),
-      }),
-    ]);
+          ]),
+        }),
+      ]);
 
-    expect(detections).toHaveLength(1);
-    expect(detections[0].withheld).toBe(true);
+    it('withholds a keyword the defend rule already covers', () => {
+      const detections = pushWith([10, 12, 12, 10, 12, 12, 12]);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0].withheld).toBe(true);
+    });
+
+    it('pushes a keyword that never held the top ten', () => {
+      const detections = pushWith(IN_BAND);
+
+      expect(detections).toHaveLength(1);
+      expect(detections[0].withheld).toBeUndefined();
+    });
   });
 
   it('still pushes a keyword whose defend advice waits for more days', () => {
@@ -686,16 +728,15 @@ describe('where it moves the keyword', () => {
       }),
     ]);
 
-    expect(evidenceOf(detection).placements).toEqual([
-      expect.objectContaining({ field: 'subtitle', free: 5, room: false }),
-    ]);
+    expect(detection.withheld).toBe(true);
+    expect(evidenceOf(detection).blockedBy).toEqual([FIELD_TAKEN_BLOCK]);
   });
 
   it("starts a market's push from the plan its localization's add advice left", () => {
     const subtitle = (words: string) => [
       placement('subtitle', { words, after: words, needs: 15, free: 20 }),
     ];
-    const [detection] = live([
+    const [detection] = detect([
       app({
         trackedKeywords: [
           keyword({ keywordId: 'kw_at', country: 'at' }),
@@ -726,9 +767,8 @@ describe('where it moves the keyword', () => {
     ]);
 
     expect(detection.country).toBe('at');
-    expect(evidenceOf(detection).placements).toEqual([
-      expect.objectContaining({ field: 'subtitle', free: 5, room: false }),
-    ]);
+    expect(detection.withheld).toBe(true);
+    expect(evidenceOf(detection).blockedBy).toEqual([FIELD_TAKEN_BLOCK]);
   });
 
   it('leaves a dismissed uncovered keyword no room or words to hold', () => {
@@ -985,6 +1025,22 @@ describe('accent siblings', () => {
         ]),
       ),
     ).toEqual(['kw_2']);
+  });
+
+  it('keeps the sibling push when the representative has barely been checked', () => {
+    const detections = detect([siblings(marked(), lastWeek([12, 12]))]);
+
+    expect(
+      detections.map(({ keywordId, withheld }) => [
+        keywordId,
+        withheld === true,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['kw_1', true],
+        ['kw_2', false],
+      ]),
+    );
   });
 
   it('yields to a representative held for its placements', () => {

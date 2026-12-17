@@ -2410,5 +2410,383 @@
         "storeAppId": "com.amazon.clouddrive.photos"
       }
     ]
+  },
+  "PUSHOVER_FOR_PUSHNOW_AS_US": {
+    "app": {
+      "title": "PushNow: Agent Notifications",
+      "developer": "晓枫 胡",
+      "storeAppId": "6811365630",
+      "competitorTitles": []
+    },
+    "text": "pushover",
+    "serpRelevance": 0.2,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "Pushover Notifications",
+        "developer": "Pushover, LLC",
+        "storeAppId": "506088175"
+      },
+      {
+        "title": "ntfy",
+        "developer": "Philipp Heckel",
+        "storeAppId": "1625396347"
+      },
+      {
+        "title": "Bark - Custom Notifications",
+        "developer": "丰 黄",
+        "storeAppId": "1403753865"
+      },
+      {
+        "title": "brrr • send push notifications",
+        "developer": "Simon B. Støvring",
+        "storeAppId": "6755617665"
+      },
+      {
+        "title": "VibeShort: AI Short Dramas",
+        "developer": "AGILE QUADRANT MEDIA LIMITED",
+        "storeAppId": "6758667154"
+      },
+      {
+        "title": "Pushsafer",
+        "developer": "Kevin Siml",
+        "storeAppId": "1096581405"
+      },
+      {
+        "title": "Pocket Alert push notification",
+        "developer": "Roman Frank",
+        "storeAppId": "6446805143"
+      },
+      {
+        "title": "Pushover 3D",
+        "developer": "Gameloops",
+        "storeAppId": "6443654588"
+      },
+      {
+        "title": "Push Notification - Client",
+        "developer": "Alok Singh",
+        "storeAppId": "1516378834"
+      },
+      {
+        "title": "notifi: Push Notifications",
+        "developer": "Max Mitchell",
+        "storeAppId": "1563961135"
+      }
+    ]
+  },
+  "ANKI_FOR_KEYSTONE_AS_GB": {
+    "app": {
+      "title": "Keystone: Memorise Texts",
+      "developer": "Ben Bartholomew",
+      "storeAppId": "6819356062",
+      "competitorTitles": []
+    },
+    "text": "anki",
+    "serpRelevance": 0.2,
+    "flags": ["padded"],
+    "leaders": [
+      {
+        "title": "AnkiMobile Flashcards",
+        "developer": "Anki Software, LLC",
+        "storeAppId": "373493387"
+      },
+      {
+        "title": "Quizlet: AI-powered flashcards",
+        "developer": "Quizlet Inc",
+        "storeAppId": "546473125"
+      },
+      {
+        "title": "Noji (formerly Anki Pro)",
+        "developer": "DELIGHTHUB PTE. LTD.",
+        "storeAppId": "1573585542"
+      },
+      {
+        "title": "Anki Flashcards by Renki",
+        "developer": "TheRoaming, Inc",
+        "storeAppId": "6791525639"
+      },
+      {
+        "title": "AlgoApp - Flashcards",
+        "developer": "AlgoApp Inc",
+        "storeAppId": "689185915"
+      },
+      {
+        "title": "Gizmo: AI Tutor",
+        "developer": "GIZMO AI LTD",
+        "storeAppId": "1610516671"
+      },
+      {
+        "title": "Brainscape - Smart Flashcards",
+        "developer": "Brainscape",
+        "storeAppId": "442415567"
+      },
+      {
+        "title": "AI Flashcards & FSRS: Azri",
+        "developer": "Astemir Boziev",
+        "storeAppId": "1625870857"
+      },
+      {
+        "title": "Memrise: Language Learning App",
+        "developer": "Memrise Limited",
+        "storeAppId": "635966718"
+      },
+      {
+        "title": "Vocabulary - Learn words daily",
+        "developer": "Monkey Taps",
+        "storeAppId": "1084540807"
+      }
+    ]
+  },
+  "BILL_TRACKER_FOR_ZEROBUDGET_AS_US": {
+    "app": {
+      "title": "ZeroBudget: Expense Tracker",
+      "developer": "RAUL DOMINGUEZ UGARTE",
+      "storeAppId": "6759937538",
+      "competitorTitles": []
+    },
+    "text": "bill tracker",
+    "serpRelevance": 0.45,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Bills Organizer & Reminder",
+        "developer": "Dennis Kruta",
+        "storeAppId": "1352782733"
+      },
+      {
+        "title": "Bill Tracker Pro: Budget Saver",
+        "developer": "Bill Tracker Pro, Inc.",
+        "storeAppId": "1059461492"
+      },
+      {
+        "title": "Fleur - Budget Planner App",
+        "developer": "Akash Jain",
+        "storeAppId": "1621020173"
+      },
+      {
+        "title": "Bills Manager",
+        "developer": "Jose Fabian Pena",
+        "storeAppId": "834370671"
+      },
+      {
+        "title": "What's Due: Bill Tracker",
+        "developer": "Semper Phoenix LLC",
+        "storeAppId": "6447707197"
+      },
+      {
+        "title": "Rocket Money - Bills & Budgets",
+        "developer": "Rocket Money",
+        "storeAppId": "1130616675"
+      },
+      {
+        "title": "Buddy: Budget Planner App",
+        "developer": "Buddy Budgeting AB",
+        "storeAppId": "936422955"
+      },
+      {
+        "title": "Bill Organizer + Reminders",
+        "developer": "Anastasia Kovba",
+        "storeAppId": "6737248419"
+      },
+      {
+        "title": "Bill Organizer & Tracker Plus",
+        "developer": "East Frisia LLC",
+        "storeAppId": "6788912799"
+      },
+      {
+        "title": "Bill Tracker Cal",
+        "developer": "Josh Kinney",
+        "storeAppId": "6743374046"
+      }
+    ]
+  },
+  "CALL_RECORDER_FOR_PHONE_GP_US": {
+    "app": {
+      "title": "Phone by Google",
+      "developer": "Google LLC",
+      "storeAppId": "com.google.android.dialer",
+      "competitorTitles": []
+    },
+    "text": "call recorder",
+    "serpRelevance": 0.66,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Call Recorder Automatic",
+        "developer": "Call recorder, Call free by calling ID",
+        "storeAppId": "com.asjlnwawal.callrecorder"
+      },
+      {
+        "title": "Call Recorder - Auto Recording",
+        "developer": "Call Recorder by Call Team",
+        "storeAppId": "call.recorder.automatic.acr"
+      },
+      {
+        "title": "Call Recorder - Cube ACR",
+        "developer": "Cube Apps Ltd",
+        "storeAppId": "com.catalinagroup.callrecorder"
+      },
+      {
+        "title": "Automatic Call Recorder Pro",
+        "developer": "SMSROBOT LTD",
+        "storeAppId": "com.smsrobot.callu"
+      },
+      {
+        "title": "Call Recorder - Talker ACR",
+        "developer": "Joicoo Limited",
+        "storeAppId": "com.talker.acr"
+      },
+      {
+        "title": "Easy Voice Recorder",
+        "developer": "Digipom",
+        "storeAppId": "com.coffeebeanventures.easyvoicerecorder"
+      },
+      {
+        "title": "Call Recorder - callX",
+        "developer": "SMSROBOT LTD",
+        "storeAppId": "com.smsrobot.callrecorder"
+      },
+      {
+        "title": "Recorder",
+        "developer": "Google LLC",
+        "storeAppId": "com.google.android.apps.recorder"
+      },
+      {
+        "title": "CallApp: Caller ID & Block",
+        "developer": "CallApp Caller ID, Call Recorder & Spam Blocker",
+        "storeAppId": "com.callapp.contacts"
+      },
+      {
+        "title": "Recorder",
+        "developer": "Motorola Mobility LLC.",
+        "storeAppId": "com.motorola.audiorecorder"
+      }
+    ]
+  },
+  "HOURLY_FOR_CARROT_AS_US": {
+    "app": {
+      "title": "CARROT Weather: Alerts & Radar",
+      "developer": "Grailr LLC",
+      "storeAppId": "961390574",
+      "competitorTitles": []
+    },
+    "text": "hourly",
+    "serpRelevance": 0.6,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Hourly Payroll",
+        "developer": "Hourly, Inc.",
+        "storeAppId": "1177888532"
+      },
+      {
+        "title": "Hours Tracker: Time Calculator",
+        "developer": "SCRL AB",
+        "storeAppId": "1468092377"
+      },
+      {
+        "title": "Hourly",
+        "developer": "Chris Jones",
+        "storeAppId": "415727230"
+      },
+      {
+        "title": "Hourly Chime - hourly reminder",
+        "developer": "云云 唐",
+        "storeAppId": "1547379117"
+      },
+      {
+        "title": "Hourly - Hours Tracker",
+        "developer": "Alan Easterling",
+        "storeAppId": "1663370406"
+      },
+      {
+        "title": "Hours Tracker: Time Tracking",
+        "developer": "Cribasoft, LLC",
+        "storeAppId": "336456412"
+      },
+      {
+        "title": "Hourly: Hotels by the Hour",
+        "developer": "Blueinc Technologies, Inc.",
+        "storeAppId": "6835445226"
+      },
+      {
+        "title": "Hourly - Hours & Pay Tracker",
+        "developer": "CHI-YU WU",
+        "storeAppId": "6752606304"
+      },
+      {
+        "title": "ATracker Time Tracker & Hours",
+        "developer": "WonderApps AB",
+        "storeAppId": "522008611"
+      },
+      {
+        "title": "Traffic Frenzy: Unblock Jams",
+        "developer": "FANCY STUDIOS LIMITED",
+        "storeAppId": "6740790110"
+      }
+    ]
+  },
+  "RAIN_FOR_CARROT_AS_US": {
+    "app": {
+      "title": "CARROT Weather: Alerts & Radar",
+      "developer": "Grailr LLC",
+      "storeAppId": "961390574",
+      "competitorTitles": []
+    },
+    "text": "rain",
+    "serpRelevance": 0.9,
+    "flags": [],
+    "leaders": [
+      {
+        "title": "Rain Instant Pay",
+        "developer": "Rain Inc.",
+        "storeAppId": "1492069669"
+      },
+      {
+        "title": "Rain Rain Sleep Sounds",
+        "developer": "Tim Gostony",
+        "storeAppId": "478687481"
+      },
+      {
+        "title": "Rain Sounds HQ: sleep aid",
+        "developer": "Phase4 Mobile",
+        "storeAppId": "888786749"
+      },
+      {
+        "title": "RainDrop - Rain Totals & Radar",
+        "developer": "Raindrop Limited Liability Company",
+        "storeAppId": "6450370964"
+      },
+      {
+        "title": "RainViewer: Live Weather Radar",
+        "developer": "MeteoLab Inc.",
+        "storeAppId": "980123924"
+      },
+      {
+        "title": "Rain Sounds - Sleep Sounds",
+        "developer": "Aleksandr Bichurin",
+        "storeAppId": "1583397209"
+      },
+      {
+        "title": "Precip - Rain Forecast & Alert",
+        "developer": "Precipitation Inc.",
+        "storeAppId": "6471449887"
+      },
+      {
+        "title": "Just Rain",
+        "developer": "ROBYSOFT, LLC",
+        "storeAppId": "669287925"
+      },
+      {
+        "title": "Rain: Buy & Sell Bitcoin",
+        "developer": "Rain Management",
+        "storeAppId": "1414619890"
+      },
+      {
+        "title": "Rain Alarm Live Weather Radar",
+        "developer": "Carlos Aviles Software",
+        "storeAppId": "397676100"
+      }
+    ]
   }
 }

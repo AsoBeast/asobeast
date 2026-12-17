@@ -1,6 +1,9 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Store } from '@prisma/client';
-import type { TrackedKeywordItem } from '@asobeast/shared';
+import type {
+  CoveragePreviewRequest,
+  TrackedKeywordItem,
+} from '@asobeast/shared';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -271,6 +274,33 @@ describe('CoveragePreviewService.preview', () => {
         .find((entry) => entry.field === 'title')
         ?.issues.map((issue) => issue.rule),
     ).not.toContain('policy-term');
+  });
+
+  it('reads an untouched overlong text as the store translation and an edited one as over the limit', async () => {
+    const shortRules = async (request: CoveragePreviewRequest) =>
+      (
+        await build({
+          store: Store.GOOGLE_PLAY,
+          listings: {
+            home: listing('snap_us', 'Focus Timer', {
+              summary: 'a'.repeat(95),
+            }),
+          },
+        }).preview('app_1', request)
+      ).fields
+        .find((entry) => entry.field === 'shortDescription')
+        ?.issues.map((issue) => issue.rule)
+        .filter((rule) => rule !== 'no-tracked-keyword');
+
+    expect(
+      await shortRules({
+        title: 'Focus Clock',
+        shortDescription: 'a'.repeat(95),
+      }),
+    ).toEqual(['store-translation']);
+    expect(await shortRules({ shortDescription: 'b'.repeat(95) })).toEqual([
+      'over-limit',
+    ]);
   });
 
   it('counts each change and judges only active keywords', async () => {

@@ -6,6 +6,7 @@ import {
   isFormOfPresent,
   type MetadataField,
   type MetadataFieldAudit,
+  type PlacementBlock,
   tokenize,
 } from '@asobeast/shared';
 
@@ -25,8 +26,12 @@ export interface MarketPlan {
   words: PlannedWords;
 }
 
+export const PLANNED_WORDS_BLOCK: PlacementBlock = 'repeats-planned-words';
+export const FIELD_TAKEN_BLOCK: PlacementBlock = 'field-taken';
+
 export interface PlacementPlan {
   planned: Map<string, ActionPlacement[]>;
+  waits: Map<string, PlacementBlock>;
   left: MarketPlan;
 }
 
@@ -38,6 +43,13 @@ const SHARED_WORD_FIELDS: readonly MetadataField[] = [
   'keywordField',
 ];
 const OWN_WORD_FIELDS: readonly MetadataField[] = ['shortDescription'];
+const SWAP_ORDER: readonly MetadataField[] = [
+  'keywordField',
+  'description',
+  'shortDescription',
+  'subtitle',
+  'title',
+];
 
 export function budgetOf(fields: readonly MetadataFieldAudit[]): FieldBudget {
   return new Map(
@@ -107,8 +119,15 @@ class FieldPlan {
     );
   }
 
+  isUntouched(placement: ActionPlacement): boolean {
+    return !this.words.has(placement.field);
+  }
+
   spend(placement: ActionPlacement): void {
-    this.left.set(placement.field, placement.free - placement.needs);
+    this.left.set(
+      placement.field,
+      Math.max(0, placement.free - placement.needs),
+    );
     const words = this.words.get(placement.field) ?? new Set<string>();
     contentWordsOf(placement.words).forEach((word) => words.add(word));
     this.words.set(placement.field, words);
@@ -142,18 +161,38 @@ function withoutPlannedWords(
 function fitted(placement: ActionPlacement, plan: FieldPlan): ActionPlacement {
   const needs = plan.costOf(placement);
   const free = plan.freeFor(placement);
-  return { ...placement, needs, free, room: needs <= free };
+  const room = needs <= free;
+  const { keeps, ...rest } = placement;
+  return {
+    ...rest,
+    needs,
+    free,
+    room,
+    ...(keeps && !room ? { keeps } : {}),
+  };
 }
 
-function plannedFor(
-  placements: readonly ActionPlacement[],
+const bySwapOrder = (left: ActionPlacement, right: ActionPlacement): number =>
+  SWAP_ORDER.indexOf(left.field) - SWAP_ORDER.indexOf(right.field);
+
+function reservedIn(
+  offered: readonly ActionPlacement[],
+  clean: readonly ActionPlacement[],
   plan: FieldPlan,
-): ActionPlacement[] {
-  const shaped = placements.map((placement) => fitted(placement, plan));
-  const reserved = shaped.find((placement) => placement.room);
-  if (!reserved) return shaped;
-  plan.spend(reserved);
-  return [reserved];
+): ActionPlacement | undefined {
+  const shaped = clean.map((placement) => fitted(placement, plan));
+  const fullFields = new Set(
+    offered.filter(({ room }) => !room).map(({ field }) => field),
+  );
+  return (
+    shaped.find(({ room }) => room) ??
+    shaped
+      .filter(
+        (placement) =>
+          fullFields.has(placement.field) && plan.isUntouched(placement),
+      )
+      .sort(bySwapOrder)[0]
+  );
 }
 
 export function planPlacements(
@@ -162,11 +201,20 @@ export function planPlacements(
 ): PlacementPlan {
   const plan = new FieldPlan(start);
   const planned = new Map<string, ActionPlacement[]>();
-  for (const keyword of [...keywords].sort(byImpact)) {
-    const clean = keyword.placements.flatMap(
+  const waits = new Map<string, PlacementBlock>();
+  for (const { keywordId, placements } of [...keywords].sort(byImpact)) {
+    const clean = placements.flatMap(
       (placement) => withoutPlannedWords(placement, plan) ?? [],
     );
-    planned.set(keyword.keywordId, plannedFor(clean, plan));
+    const reserved = reservedIn(placements, clean, plan);
+    if (reserved) plan.spend(reserved);
+    else {
+      waits.set(
+        keywordId,
+        clean.length > 0 ? FIELD_TAKEN_BLOCK : PLANNED_WORDS_BLOCK,
+      );
+    }
+    planned.set(keywordId, reserved ? [reserved] : []);
   }
-  return { planned, left: plan.state };
+  return { planned, waits, left: plan.state };
 }

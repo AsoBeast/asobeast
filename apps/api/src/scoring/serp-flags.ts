@@ -16,7 +16,7 @@ export const BRAND_TYPO_MIN_LENGTH = 6;
 export const BRAND_DOUBLE_TYPO_MIN_LENGTH = 9;
 
 const TITLE_SEPARATOR = /\s[-–—|·•]\s|[:,]/;
-export const DEVELOPER_SUFFIXES: ReadonlySet<string> = new Set([
+export const LEGAL_FORMS: ReadonlySet<string> = new Set([
   'inc',
   'llc',
   'ltd',
@@ -36,6 +36,10 @@ export const DEVELOPER_SUFFIXES: ReadonlySet<string> = new Set([
   'co',
   'corp',
   'corporation',
+]);
+
+export const DEVELOPER_SUFFIXES: ReadonlySet<string> = new Set([
+  ...LEGAL_FORMS,
   'company',
   'games',
   'studio',

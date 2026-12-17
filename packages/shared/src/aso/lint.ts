@@ -5,6 +5,7 @@ import { GENERIC_WORDS } from './free-words';
 import { isUnsegmented } from '../text-scripts';
 import { canBePlural } from './plurals';
 import { PLAY_POLICY_TERMS, policyClaims, PolicyField } from './policy-claims';
+import { titleNameOf } from './title-name';
 
 export { PLAY_POLICY_TERMS };
 
@@ -42,26 +43,42 @@ const contentTokens = (text: string): string[] =>
 const toSet = (words: readonly string[] | undefined): ReadonlySet<string> =>
   new Set((words ?? []).flatMap((word) => tokenize(word)));
 
-const competitorBrands = (context: LintContext): ReadonlySet<string> => {
+const titlesPerWord = (titles: readonly string[]): Map<string, number> => {
+  const counts = new Map<string, number>();
+  for (const title of titles) {
+    for (const word of new Set(contentTokens(title))) {
+      counts.set(word, (counts.get(word) ?? 0) + 1);
+    }
+  }
+  return counts;
+};
+
+const competitorNameWords = (title: string): string[] => {
+  const { text, standsAlone } = titleNameOf(title);
+  return standsAlone ? contentTokens(text) : [];
+};
+
+const competitorBrands = (
+  fieldWords: ReadonlySet<string>,
+  context: LintContext,
+): ReadonlySet<string> => {
   const ownWords = new Set([
     ...toSet(context.titleWords),
     ...toSet(context.subtitleWords),
     ...toSet(context.trackedKeywords),
     ...GENERIC_WORDS,
   ]);
-  const titles = new Map<string, number>();
-  for (const name of context.competitorNames ?? []) {
-    for (const token of new Set(contentTokens(name))) {
-      titles.set(token, (titles.get(token) ?? 0) + 1);
-    }
-  }
+  const titles = context.competitorNames ?? [];
+  const counts = titlesPerWord(titles);
+  const isDistinctive = (word: string): boolean =>
+    !ownWords.has(word) && (counts.get(word) ?? 0) < CATEGORY_WORD_TITLES;
   return new Set(
-    [...titles]
-      .filter(
-        ([token, count]) =>
-          count < CATEGORY_WORD_TITLES && !ownWords.has(token),
+    titles
+      .map(competitorNameWords)
+      .filter((name) =>
+        name.every((word) => fieldWords.has(word) && isDistinctive(word)),
       )
-      .map(([token]) => token),
+      .flat(),
   );
 };
 
@@ -373,15 +390,15 @@ export function lintKeywordField(
     ),
   );
 
-  const competitors = competitorBrands(context);
+  const competitors = competitorBrands(new Set(tokens), context);
   const competitorSeen = new Set<string>();
   for (const token of tokens) {
     if (competitors.has(token) && !competitorSeen.has(token)) {
       competitorSeen.add(token);
       issues.push({
         rule: 'contains-competitor-brand',
-        severity: 'error',
-        message: `"${token}" is a competitor brand name (policy violation).`,
+        severity: 'warn',
+        message: `"${token}" is in the name of a competitor app. Apple does not allow other apps' names, so keep it only as an ordinary word.`,
         offendingText: token,
       });
     }
