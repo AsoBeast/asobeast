@@ -262,7 +262,7 @@ export function summarySentence(summary: KeywordImportSummary): string {
 
 function nextStep(progress: ImportProgress | undefined): string {
   if (!progress || progress.index + 1 >= progress.count) {
-    return "Rankings capture on the next run.";
+    return "Positions arrive within minutes.";
   }
   return `Part ${formatNumber(progress.index + 1)} of ${formatNumber(progress.count)} is in. Review part ${formatNumber(progress.index + 2)} and import it next.`;
 }
