@@ -249,6 +249,18 @@ describe('suggestKeywordField', () => {
       ).toEqual(['bestellen']);
     });
 
+    it('suggests what a price keyword still needs once the title holds the price word', () => {
+      expect(
+        added(['gratis kochbuch'], { title: 'Gratis Rezepte Qam' }, 'de'),
+      ).toEqual(['kochbuch']);
+    });
+
+    it('leaves out a price keyword whose price word is still missing', () => {
+      expect(
+        added(['gratis kochbuch'], { title: 'Rezepte Kochbuch' }, 'de'),
+      ).toEqual([]);
+    });
+
     it('leaves out the words of the subtitle and the saved field', () => {
       expect(
         added(['photo collage maker'], {

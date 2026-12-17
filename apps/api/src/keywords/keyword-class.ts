@@ -29,14 +29,17 @@ export const fitsOwnListing = (
   keywordClass: KeywordClass | null | undefined,
 ): boolean => keywordClass !== 'competitorBrand';
 
-export const safeToSuggest = (keyword: {
-  text: string;
+interface JudgedKeyword {
   keywordClass?: KeywordClass | null;
   possibleBrand?: boolean;
-}): boolean =>
-  fitsOwnListing(keyword.keywordClass) &&
-  !keyword.possibleBrand &&
-  !namesPrice(keyword.text);
+}
+
+export const namesNoOtherApp = (keyword: JudgedKeyword): boolean =>
+  fitsOwnListing(keyword.keywordClass) && !keyword.possibleBrand;
+
+export const safeToSuggest = (
+  keyword: JudgedKeyword & { text: string },
+): boolean => namesNoOtherApp(keyword) && !namesPrice(keyword.text);
 
 export interface BrandProfile {
   own: readonly BrandName[];
