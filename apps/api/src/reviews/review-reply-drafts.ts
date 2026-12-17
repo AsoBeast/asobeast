@@ -30,6 +30,8 @@ const EMAIL = /(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
 const DOMAIN = /(?<![a-z0-9.-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>"'()]*)?/gi;
 
+const PLAY_PLACEHOLDER_AUTHOR = /google/i;
+
 export const SYSTEM_PROMPT = [
   'You write the developer reply to one app store review on behalf of the app owner.',
   'Reply in the language the review is written in, address the reviewer by the name given when there is one, and stay on the one thing the review says.',
@@ -87,6 +89,14 @@ export interface ReplyContext {
   limit: number;
 }
 
+const namedAuthor = ({ store, review }: ReplyContext): string | null => {
+  if (!review.userName) return null;
+  const placeholder =
+    store === Store.GOOGLE_PLAY &&
+    PLAY_PLACEHOLDER_AUTHOR.test(review.userName);
+  return placeholder ? null : review.userName;
+};
+
 const referenceOf = (input: ReplyContext) => ({
   releaseNotes: input.releaseNotes?.slice(0, RELEASE_NOTES_MAX) || null,
   review: {
@@ -95,7 +105,7 @@ const referenceOf = (input: ReplyContext) => ({
     text: input.review.text || null,
     version: input.review.version,
     date: input.review.reviewedAt?.toISOString().slice(0, 10) ?? null,
-    author: input.review.userName || null,
+    author: namedAuthor(input),
     existingDeveloperReply: input.review.storeReplyText || null,
   },
   previousReplies: input.examples,
