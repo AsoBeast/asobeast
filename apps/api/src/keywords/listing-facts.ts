@@ -8,7 +8,11 @@ import {
 import { judgeKeywordCoverage } from '../metadata/keyword-coverage-judge';
 import { fieldPhrases } from '../metadata/listing-surfaces';
 import { PrismaService } from '../prisma/prisma.service';
-import { keywordClassifier, loadBrandProfile } from './keyword-brand-profile';
+import {
+  keywordClassifier,
+  loadBrandProfile,
+  marketProfiles,
+} from './keyword-brand-profile';
 import { indexKeywordFields, storedKeywordFields } from './keyword-field-index';
 import { keywordMarker } from './keyword-marks';
 import { AppFacts } from './keywords.mapper';
@@ -51,18 +55,21 @@ export async function listingFacts(
     (options.coverage || options.marks || options.brand)
       ? await latestLocalizedTexts(prisma, app, [...listings.keys()])
       : new Map<string, LocalizedTexts[]>();
+  const profileOf =
+    profile &&
+    marketProfiles(profile, {
+      snapshotText,
+      marketTexts,
+      marketTitles: marketTitlesOf(listings, localized),
+    });
   const facts: AppFacts = {
     snapshotText,
     marketTexts,
     inKeywordField: indexKeywordFields(app, stored),
-    ...(profile
+    ...(profileOf
       ? {
-          classOf: keywordClassifier(profile, {
-            snapshotText,
-            marketTexts,
-            marketTitles: marketTitlesOf(listings, localized),
-          }),
-          ownIdentity: profile.identity,
+          classOf: keywordClassifier(profileOf),
+          ownIdentityOf: (country: string) => profileOf(country).identity,
         }
       : {}),
   };

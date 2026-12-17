@@ -160,6 +160,7 @@ export function sharesLeaderName(
 ): boolean {
   return (
     words.length === 1 &&
+    !containsName(own.listingWords ?? [], words) &&
     leaders
       .slice(0, LEADER_BRAND_RANKS)
       .some(

@@ -1609,6 +1609,14 @@ describe('sharesLeaderName', () => {
     ).toBe(false);
   });
 
+  it('leaves a word the own listing already shows alone', () => {
+    const leaders = [leader('Chess', 'Studio F'), leader('Viber', 'Studio G')];
+    const own = { ...OWN, listingWords: ['chess', 'play'] };
+
+    expect(sharesLeaderName(['chess'], leaders, own)).toBe(false);
+    expect(sharesLeaderName(['viber'], leaders, own)).toBe(true);
+  });
+
   it('leaves a phrase and an empty keyword alone', () => {
     const tuner = leader('Guitar Tuner', 'Studio F');
 

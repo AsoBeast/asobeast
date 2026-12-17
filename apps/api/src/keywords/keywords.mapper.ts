@@ -301,14 +301,14 @@ export interface AppFacts {
   uncovered?: (keyword: { country: string; text: string }) => boolean;
   marks?: KeywordMarker;
   classOf?: KeywordClassOf;
-  ownIdentity?: OwnIdentity;
+  ownIdentityOf?: (country: string) => OwnIdentity;
 }
 
 export function classFacts(
   row: Pick<TrackedKeywordRow, 'keywordClass'> & {
     keyword: Pick<TrackedKeywordRow['keyword'], 'text' | 'country'>;
   },
-  { classOf, ownIdentity }: Pick<AppFacts, 'classOf' | 'ownIdentity'>,
+  { classOf, ownIdentityOf }: Pick<AppFacts, 'classOf' | 'ownIdentityOf'>,
   signals: ScoreSignals | null,
   leaders: readonly SerpLeader[],
 ): Pick<
@@ -328,8 +328,12 @@ export function classFacts(
   });
   const possibleBrand =
     keywordClass === 'generic' &&
-    ownIdentity !== undefined &&
-    sharesLeaderName(contentWords(row.keyword.text), leaders, ownIdentity);
+    ownIdentityOf !== undefined &&
+    sharesLeaderName(
+      contentWords(row.keyword.text),
+      leaders,
+      ownIdentityOf(row.keyword.country),
+    );
   return {
     keywordClass,
     keywordClassSource: 'detected',

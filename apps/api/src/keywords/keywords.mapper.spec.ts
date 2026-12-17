@@ -975,7 +975,7 @@ describe('keyword class', () => {
       toTrackedKeywordItem(named(keywordClass), {
         ...facts(''),
         classOf: jest.fn().mockReturnValue(detected),
-        ownIdentity: { appIds, developerWords: [] },
+        ownIdentityOf: () => ({ appIds, developerWords: [] }),
       });
 
     it('reads as a possible brand', () => {
