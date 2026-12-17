@@ -189,14 +189,11 @@ function ConnectDialog() {
   });
   const createOnce = useSingleFlight(mutation);
 
-  function reset(next: boolean) {
-    setOpen(next);
-    if (!next) {
-      setName("");
-      setAllowChanges(false);
-      setCreated(null);
-      setError(null);
-    }
+  function reset() {
+    setName("");
+    setAllowChanges(false);
+    setCreated(null);
+    setError(null);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -211,14 +208,14 @@ function ConnectDialog() {
   }
 
   return (
-    <Dialog open={open} onOpenChange={reset}>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <Plug />
           Connect an agent
         </Button>
       </DialogTrigger>
-      <DialogContent size={created ? "lg" : "default"}>
+      <DialogContent size={created ? "lg" : "default"} onCloseAutoFocus={reset}>
         {created ? (
           <>
             <DialogHeader>
@@ -234,7 +231,7 @@ function ConnectDialog() {
               <Button
                 ref={claimFocus}
                 type="button"
-                onClick={() => reset(false)}
+                onClick={() => setOpen(false)}
               >
                 Done
               </Button>

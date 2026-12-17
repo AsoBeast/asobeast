@@ -235,22 +235,17 @@ function CreateTokenDialog() {
   const [open, setOpen] = useState(false);
   const [created, setCreated] = useState<ApiTokenCreated | null>(null);
 
-  function reset(next: boolean) {
-    setOpen(next);
-    if (!next) setCreated(null);
-  }
-
   return (
-    <Dialog open={open} onOpenChange={reset}>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <Plus />
           New token
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={() => setCreated(null)}>
         {created ? (
-          <TokenSecret created={created} onDone={() => reset(false)} />
+          <TokenSecret created={created} onDone={() => setOpen(false)} />
         ) : (
           <TokenForm onCreated={setCreated} />
         )}
