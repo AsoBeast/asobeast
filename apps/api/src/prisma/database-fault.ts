@@ -94,5 +94,10 @@ function postgresStateOf(error: Prisma.PrismaClientKnownRequestError): string {
 }
 
 function isSocketFailure(error: unknown): boolean {
-  return SOCKET_FAILURES.has((error as { code?: unknown } | null)?.code);
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    SOCKET_FAILURES.has(error.code)
+  );
 }
