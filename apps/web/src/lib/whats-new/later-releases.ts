@@ -50,7 +50,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "Small fixes across the app",
-        text: "When you lose the place of a keyword that may name another app, or that names a price, the steps ask you to check it instead of telling you to strengthen it. Difficulty reads the same in an action as in your keywords table. The Action Center shows its page sooner when the server is slow. The explanation of an action is always in English, keyword ideas from German reviews skip more filler words, and a drafted reply no longer greets a reviewer Google Play names only as a Google user.",
+        text: "When you lose the place of a keyword that may name another app, the steps ask you to check it first, and for one that names a price they say why to keep it out of your strongest texts, instead of telling you to strengthen it. Difficulty reads the same in an action as in your keywords table. The Action Center shows its page sooner when the server is slow. The explanation of an action is always in English, keyword ideas from German reviews skip more filler words, and a drafted reply no longer greets a reviewer Google Play names only as a Google user.",
       },
       {
         kind: "fixed",
