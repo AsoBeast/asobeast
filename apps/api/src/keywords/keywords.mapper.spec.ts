@@ -943,6 +943,58 @@ describe('keyword class', () => {
     expect(classOf).not.toHaveBeenCalled();
   });
 
+  describe('a generic word that is also the name of a leading app', () => {
+    const named = (keywordClass: string | null = null) =>
+      row({
+        keywordClass,
+        keyword: {
+          ...row().keyword,
+          text: 'obsidian',
+          metrics: [
+            {
+              ...row().keyword.metrics[0],
+              stats: {
+                signals,
+                top10: [
+                  {
+                    title: 'Obsidian - Connected Notes',
+                    developer: 'Dynalist Inc.',
+                    storeAppId: '1557175442',
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      });
+    const itemOf = (
+      detected: string,
+      keywordClass: string | null = null,
+      appIds: string[] = [],
+    ) =>
+      toTrackedKeywordItem(named(keywordClass), {
+        ...facts(''),
+        classOf: jest.fn().mockReturnValue(detected),
+        ownIdentity: { appIds, developerWords: [] },
+      });
+
+    it('reads as a possible brand', () => {
+      expect(itemOf('generic').possibleBrand).toBe(true);
+    });
+
+    it('stays unmarked once another class or the owner settles it', () => {
+      expect(itemOf('competitorBrand')).not.toHaveProperty('possibleBrand');
+      expect(itemOf('ownBrand')).not.toHaveProperty('possibleBrand');
+      expect(itemOf('generic', 'generic')).not.toHaveProperty('possibleBrand');
+    });
+
+    it('stays unmarked when the leading app is the own one', () => {
+      expect(itemOf('generic', null, ['1557175442'])).not.toHaveProperty(
+        'possibleBrand',
+      );
+    });
+  });
+
   it('ignores a stored value it does not know', () => {
     const classOf = jest.fn().mockReturnValue('generic');
     const item = toTrackedKeywordItem(scored('brand'), {

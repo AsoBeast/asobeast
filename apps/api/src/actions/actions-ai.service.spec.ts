@@ -220,6 +220,27 @@ describe('ActionsAiService.explain', () => {
     expect(lines).toContain('Market: tr');
   });
 
+  it('tells the model to ask whether a possible brand is another app', async () => {
+    const spend = jest.fn(() =>
+      Promise.resolve(aiCompletion({ explanation: 'Fine.' })),
+    );
+    await serviceFor(
+      buildPrisma({
+        ...ACTION_ROW,
+        evidence: { ...ACTION_ROW.evidence, blockedBy: ['possible-brand'] },
+      }),
+      buildAi(spend),
+    ).explain('act_1', 'usr_1');
+
+    const request = spend.mock.calls[0][1] as unknown as {
+      content: Array<{ text: string }>;
+    };
+    const lines = request.content[0].text.split('\n');
+    expect(lines[lines.indexOf(UNTRUSTED_HEADER) - 1]).toBe(
+      "Keyword check: this word may be another app's name. Never suggest putting it in the listing; ask the owner to check that first and to set the keyword's type.",
+    );
+  });
+
   describe('on a defend action', () => {
     const DEFEND_EVIDENCE = {
       rule: 'keyword.defend',

@@ -2,6 +2,7 @@ import {
   KeywordAddUncoveredEvidence,
   KeywordCoverageRow,
   MetadataFieldAudit,
+  POSSIBLE_BRAND_BLOCK,
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import { OPPORTUNITY_HIGH } from '../../scoring/opportunity';
@@ -787,6 +788,68 @@ describe('keyword.add_uncovered', () => {
         ).toHaveLength(1);
       },
     );
+  });
+
+  describe('a keyword that may be the name of another app', () => {
+    const detect = (
+      overrides: Partial<TrackedKeywordItem> = {},
+      placements?: PlacedEverywhere,
+    ) =>
+      detectKeywordAddUncovered(
+        context([
+          app({
+            trackedKeywords: [keyword({ possibleBrand: true, ...overrides })],
+            ...(placements ? { placements } : {}),
+          }),
+        ]),
+        NOW,
+      );
+
+    it('asks first instead of naming a field', () => {
+      const [action] = detect();
+
+      expect(action.withheld).toBeUndefined();
+      expect(action.evidence).toMatchObject({
+        blockedBy: [POSSIBLE_BRAND_BLOCK],
+      });
+      expect(action.evidence).not.toHaveProperty('placements');
+    });
+
+    it('asks nothing while no field would take the keyword', () => {
+      const [action] = detect(
+        {},
+        placementsFor('kw_1', [
+          placement('subtitle', { blockedBy: ['policy-term'] }),
+        ]),
+      );
+
+      expect(action.withheld).toBe(true);
+      expect(action.evidence).toMatchObject({ blockedBy: ['policy-term'] });
+    });
+
+    it('reserves no room for the keyword it asks about', () => {
+      const [left] = [
+        ...plannedUncovered(
+          context([
+            app({ trackedKeywords: [keyword({ possibleBrand: true })] }),
+          ]),
+          NOW,
+          new Map(),
+        ).values(),
+      ];
+
+      expect([...left.words.values()].flatMap((words) => [...words])).toEqual(
+        [],
+      );
+    });
+
+    it('keeps the fingerprint the advice will have once it is answered', () => {
+      const [asked] = detect();
+      const [advised] = detect({ possibleBrand: false });
+
+      expect(actionFingerprint(asked)).toBe(actionFingerprint(advised));
+      expect(advised.evidence).toHaveProperty('placements');
+    });
   });
 
   it('lowers confidence for weaker score provenance', () => {

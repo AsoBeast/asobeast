@@ -62,6 +62,7 @@ export async function listingFacts(
             marketTexts,
             marketTitles: marketTitlesOf(listings, localized),
           }),
+          ownIdentity: profile.identity,
         }
       : {}),
   };

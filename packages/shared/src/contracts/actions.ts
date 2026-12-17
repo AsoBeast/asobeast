@@ -139,6 +139,8 @@ export interface ActionScope {
 
 export type PlacementBlock = string;
 
+export const POSSIBLE_BRAND_BLOCK: PlacementBlock = 'possible-brand';
+
 export interface PlacementRemoval {
   field: MetadataField;
   words: string;
@@ -475,6 +477,11 @@ export interface ActionItem {
   note: string | null;
   ai: ActionAi;
 }
+
+export const asksPossibleBrand = (evidence: ActionEvidence | null): boolean =>
+  evidence !== null &&
+  'blockedBy' in evidence &&
+  evidence.blockedBy?.includes(POSSIBLE_BRAND_BLOCK) === true;
 
 export const ACTION_EVENT_TYPES = [
   'opened',

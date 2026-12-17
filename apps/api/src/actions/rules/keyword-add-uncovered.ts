@@ -36,12 +36,13 @@ import { heldWhileLost } from '../listing-loss';
 import { HeldKeywords, heldKeywords, withHold } from './held-keywords';
 import {
   adviceFrom,
+  askedFirst,
   inFields,
-  isBlocked,
   isClean,
   MOVE_UNRELEASED_BLOCK,
   PlacementAdvice,
   planDetections,
+  waits,
 } from './placement-advice';
 import { groupStartOf, planGrouping } from './plan-groups';
 import { withinWindow } from './window';
@@ -228,8 +229,8 @@ function detectInMarket(
       : (market.placements.get(keyword.keywordId) ?? []);
     const advice: PlacementAdvice = unreleased
       ? { blockedBy: [MOVE_UNRELEASED_BLOCK] }
-      : placementAdvice(app.store, placements);
-    const held = withheld || isBlocked(advice);
+      : askedFirst(keyword, placementAdvice(app.store, placements));
+    const held = withheld || waits(advice);
 
     const evidence: KeywordAddUncoveredEvidence = {
       rule: 'keyword.add_uncovered',

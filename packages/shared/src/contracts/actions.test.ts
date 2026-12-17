@@ -16,12 +16,14 @@ import {
   ACTION_RULE_CATEGORY,
   ACTION_STATUSES,
   ACTION_UPDATE_STATUSES,
+  asksPossibleBrand,
   isActionCategory,
   isActionDismissReason,
   isActionEventType,
   isActionPriority,
   isActionRule,
   isActionStatus,
+  POSSIBLE_BRAND_BLOCK,
 } from './actions';
 import type {
   ActionEvidence,
@@ -29,6 +31,7 @@ import type {
   ActionPriority,
   ActionStatus,
   ActionSummary,
+  KeywordAddUncoveredEvidence,
 } from './actions';
 import { WEBHOOK_EVENTS } from './changes';
 
@@ -527,6 +530,36 @@ describe('the action update contract', () => {
       'DONE',
       'DISMISSED',
     ]);
+  });
+});
+
+describe('asksPossibleBrand', () => {
+  const evidence: KeywordAddUncoveredEvidence = {
+    rule: 'keyword.add_uncovered',
+    opportunity: 60,
+    traffic: null,
+    difficulty: null,
+    volume: 40,
+    relevance: 80,
+    latestPosition: null,
+    indexedFields: [],
+    uncoveredFields: [],
+    keywordFieldCharsFree: null,
+    scoreProvenance: null,
+  };
+
+  it('reads the possible brand question from the evidence', () => {
+    expect(
+      asksPossibleBrand({ ...evidence, blockedBy: [POSSIBLE_BRAND_BLOCK] }),
+    ).toBe(true);
+  });
+
+  it('answers no for any other evidence', () => {
+    expect(asksPossibleBrand({ ...evidence, blockedBy: ['too-long'] })).toBe(
+      false,
+    );
+    expect(asksPossibleBrand(evidence)).toBe(false);
+    expect(asksPossibleBrand(null)).toBe(false);
   });
 });
 

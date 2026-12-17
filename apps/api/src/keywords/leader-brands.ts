@@ -149,6 +149,27 @@ const namesInAnyForm = (leader: SerpLeader, words: readonly string[]) => {
   );
 };
 
+const publishesUnderWord = (leader: SerpLeader, words: readonly string[]) =>
+  startsWith(developerWordsOf(leader.developer), words) &&
+  holdsInARow(titleWordsOf(leader.title), words);
+
+export function sharesLeaderName(
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): boolean {
+  return (
+    words.length === 1 &&
+    leaders
+      .slice(0, LEADER_BRAND_RANKS)
+      .some(
+        (leader) =>
+          !isOwnLeader(leader, own) &&
+          (namesInAnyForm(leader, words) || publishesUnderWord(leader, words)),
+      )
+  );
+}
+
 const imitates = (leader: SerpLeader, words: readonly string[]) =>
   leadsTitle(leader, words) && !namesInAnyForm(leader, words);
 
