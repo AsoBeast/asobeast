@@ -8,6 +8,7 @@ import {
   listedFormOf,
   MetadataField,
   MetadataFieldAudit,
+  namesPrice,
   normalizeText,
   PlacementBlock,
   PlacementRemoval,
@@ -106,6 +107,7 @@ export function placementPurpose(
 
 const ONLY_FREE_WORDS = 'only-free-words';
 export const KEYWORD_FIELD_UNSAVED = 'keyword-field-unsaved';
+export const PRICE_TERM = 'price-term';
 export const NOTHING_TO_REPLACE = 'nothing-to-replace';
 export const TOO_MANY_KEEPS = 'too-many-keeps';
 export const SWAP_MAX_KEEPS = 30;
@@ -286,6 +288,7 @@ function blockBeforeDraft(
   { limit, chars }: FieldRoom,
 ): PlacementBlock | null {
   const { store } = inputs.audit.app;
+  if (field !== 'description' && namesPrice(words)) return PRICE_TERM;
   if (field === 'keywordField' && !keywordFieldKnown(inputs)) {
     return KEYWORD_FIELD_UNSAVED;
   }

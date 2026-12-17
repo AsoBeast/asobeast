@@ -7,6 +7,7 @@ export * from './free-words';
 export * from './lint';
 export * from './own-names';
 export * from './plurals';
+export * from './price-terms';
 export * from './scores';
 export * from './seasonal';
 export * from './title-name';
