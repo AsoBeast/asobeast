@@ -41,6 +41,43 @@ describe("actionHeadline", () => {
     ).toBe('Add "habit tracker" to your metadata');
   });
 
+  it.each<ActionEvidence>([
+    {
+      rule: "keyword.add_uncovered",
+      opportunity: 66.5,
+      traffic: null,
+      difficulty: null,
+      volume: 62,
+      relevance: 80,
+      latestPosition: null,
+      indexedFields: ["title"],
+      uncoveredFields: ["title"],
+      keywordFieldCharsFree: null,
+      scoreProvenance: null,
+      blockedBy: ["possible-brand"],
+    },
+    {
+      rule: "keyword.push_to_top10",
+      latestPosition: 14,
+      bestPosition: 12,
+      daysInBand: 7,
+      windowDays: 7,
+      volume: 60,
+      relevance: 80,
+      opportunity: 60,
+      coveredFields: ["description"],
+      strongFields: ["title"],
+      blockedBy: ["possible-brand"],
+    },
+  ])(
+    "asks about a possible brand instead of advising it on $rule",
+    (evidence) => {
+      expect(headline(evidence, "obsidian")).toBe(
+        'Check whether "obsidian" is another app\'s name',
+      );
+    },
+  );
+
   it("counts the entrants of a defended keyword, or states the goal without them", () => {
     const defend: Omit<KeywordDefendEvidence, "entrants"> = {
       rule: "keyword.defend",

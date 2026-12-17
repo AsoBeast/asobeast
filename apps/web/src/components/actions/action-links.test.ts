@@ -11,6 +11,7 @@ import {
   actionSection,
   workbenchDraftLink,
 } from "./action-links";
+import { ACTIONS } from "../../../e2e/fixtures.mts";
 import { actionItem } from "./action-test-item";
 
 const HREF: Record<ActionRule, string> = {
@@ -54,6 +55,21 @@ describe("actionHref", () => {
     expect(
       actionHref(actionItem({ rule: "keyword.push_to_top10", scope })),
     ).toBe("/apps/app-1/metadata?market=tr&keyword=kw-1");
+  });
+
+  it("opens the keyword itself when its type needs an answer", () => {
+    const uncovered = ACTIONS.find((item) => item.id === "act-uncovered")!;
+    if (uncovered.evidence?.rule !== "keyword.add_uncovered") {
+      throw new Error("fixture");
+    }
+
+    expect(
+      actionHref({
+        ...uncovered,
+        scope: { ...actionItem().scope, country: "tr" },
+        evidence: { ...uncovered.evidence, blockedBy: ["possible-brand"] },
+      }),
+    ).toBe("/apps/app-1/keywords?country=tr&keyword=kw-1");
   });
 
   it("drops the keyword parameters when the action has no keyword", () => {

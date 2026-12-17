@@ -209,6 +209,39 @@ describe("actionSteps", () => {
       ]);
     });
 
+    it("never offers a price word to a title, a subtitle or a keyword field", () => {
+      expect(
+        actionSteps({
+          ...placed("vpn gratuit", "APP_STORE", []),
+          evidence: { ...evidence, blockedBy: ["price-term"] },
+        })[0],
+      ).toBe(
+        'No field takes "vpn gratuit" cleanly (a word about the price); keep tracking it as it is or pause it',
+      );
+    });
+
+    it("asks whether a possible brand is another app's name", () => {
+      const steps = [
+        'See which apps lead the search for "obsidian": one of the first three may use it as its name',
+        "If it is another app's name, set the keyword's type to Competitor brand on the keywords page, and keep it out of your listing",
+        "If it is an ordinary word, set its type to Generic and leave this action open: the next daily run says where to put it",
+      ];
+
+      expect(
+        actionSteps({
+          ...placed("obsidian", "APP_STORE", []),
+          evidence: { ...evidence, blockedBy: ["possible-brand"] },
+        }),
+      ).toEqual(steps);
+      expect(
+        actionSteps({
+          ...push,
+          scope: { ...push.scope, keywordText: "obsidian" },
+          evidence: { ...pushEvidence, blockedBy: ["possible-brand"] },
+        }),
+      ).toEqual(steps);
+    });
+
     it("asks to wait while the keyword's move is not live", () => {
       expect(
         actionSteps({
