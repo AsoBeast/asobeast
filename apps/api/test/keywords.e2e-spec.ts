@@ -3079,6 +3079,44 @@ describe('KeywordsController (e2e)', () => {
       await expect(stored(keywordId)).resolves.toEqual({ keywordClass: null });
     });
 
+    it('marks a possible brand until the owner answers', async () => {
+      const id = await importApp();
+      const added = await api
+        .post(`/apps/${id}/keywords`)
+        .send({ keywords: ['obsidian'] })
+        .expect(201);
+      const keywordId =
+        (added.body as TrackedKeywordItem[]).find(
+          (item) => item.text === 'obsidian',
+        )?.keywordId ?? '';
+      const leaders = ['Obsidian - Notes', 'Obsidian Stones', 'Obsidian Icons'];
+      const stats = {
+        top10: leaders.map((title, index) => ({
+          title,
+          developer: `Studio ${index}`,
+          storeAppId: `leader-${index}`,
+        })),
+      };
+      await prisma.keywordMetric.create({
+        data: { keywordId, date: new Date(utcDateKey()), stats },
+      });
+
+      expect(await listed(id, keywordId)).toMatchObject({
+        keywordClass: 'generic',
+        possibleBrand: true,
+      });
+
+      const answered = await patch(id, keywordId, {
+        keywordClass: 'generic',
+      }).expect(200);
+      expect(answered.body).not.toHaveProperty('possibleBrand');
+
+      const cleared = await patch(id, keywordId, {
+        keywordClass: null,
+      }).expect(200);
+      expect(cleared.body).toMatchObject({ possibleBrand: true });
+    });
+
     it.each(['brand', '', 3])(
       'refuses %j as a class and stores nothing',
       async (keywordClass) => {
