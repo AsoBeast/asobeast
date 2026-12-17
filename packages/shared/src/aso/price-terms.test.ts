@@ -22,6 +22,20 @@ describe('namesPrice', () => {
     'العاب مجانية',
     'משחקים בחינם',
     'मुफ्त खेल',
+    'permainan percuma',
+    'nemokami žaidimai',
+    'bezmaksas spēles',
+    'tasuta mängud',
+    'বিনামূল্যে গেম',
+    'இலவச விளையாட்டு',
+    'ఉచిత ఆటలు',
+    'मोफत खेळ',
+    'મફત રમતો',
+    'ಉಚಿತ ಆಟಗಳು',
+    'സൗജന്യ ഗെയിം',
+    'ਮੁਫ਼ਤ ਖੇਡਾਂ',
+    'ମାଗଣା ଖେଳ',
+    'مفت گیمز',
   ])('reads a price in "%s"', (text) => {
     expect(namesPrice(text)).toBe(true);
   });
