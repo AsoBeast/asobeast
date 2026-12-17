@@ -2,9 +2,12 @@ import { Suspense } from "react";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { ActionCenter } from "@/components/actions/ActionCenter";
 import { ActionCenterSkeleton } from "@/components/actions/skeletons";
+import { SlowReadNote } from "@/components/layout/SlowReadNote";
 import { getQueryClient } from "@/lib/get-query-client";
+import { prefetchWithin } from "@/lib/prefetch-within";
 import {
   actionActivityOptions,
+  actionKeys,
   actionsOptions,
   actionSummaryOptions,
   portfolioOptions,
@@ -14,6 +17,8 @@ import {
   actionFiltersFrom,
   type ActionSearchParams,
 } from "@/lib/action-filters";
+
+const ICONS_WAIT_MS = 2_000;
 
 export default async function ActionsPage({
   searchParams,
@@ -25,10 +30,8 @@ export default async function ActionsPage({
   const queryClient = getQueryClient();
   void queryClient.prefetchQuery(actionSummaryOptions);
   void queryClient.prefetchQuery(actionActivityOptions(actionActivityScope()));
-  await Promise.all([
-    queryClient.prefetchQuery(actionsOptions(filters)),
-    queryClient.prefetchQuery(portfolioOptions),
-  ]);
+  void queryClient.prefetchQuery(actionsOptions(filters));
+  await prefetchWithin(queryClient, portfolioOptions, ICONS_WAIT_MS);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
@@ -36,6 +39,7 @@ export default async function ActionsPage({
         <Suspense fallback={<ActionCenterSkeleton />}>
           <ActionCenter />
         </Suspense>
+        <SlowReadNote reads={[actionKeys.all]} />
       </div>
     </HydrationBoundary>
   );

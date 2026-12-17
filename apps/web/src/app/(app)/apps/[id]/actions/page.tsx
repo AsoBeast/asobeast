@@ -12,7 +12,6 @@ import {
   actionActivityOptions,
   actionsOptions,
   actionSummaryFor,
-  appDetailOptions,
 } from "@/lib/queries";
 
 export default async function AppActionsPage({
@@ -30,10 +29,7 @@ export default async function AppActionsPage({
   void queryClient.prefetchQuery(
     actionActivityOptions(actionActivityScope(id)),
   );
-  await Promise.all([
-    queryClient.prefetchQuery(appDetailOptions(id)),
-    queryClient.prefetchQuery(actionsOptions(filters, id)),
-  ]);
+  void queryClient.prefetchQuery(actionsOptions(filters, id));
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

@@ -167,7 +167,9 @@ import {
   ACTIONS,
   ACTION_SUMMARY,
   APP_1_KEYWORDS,
+  BUSY_ACTIONS_COOKIE,
   BUSY_SUMMARY_COOKIE,
+  SLOW_PORTFOLIO_COOKIE,
   APP_1_MARKET_SUMMARIES,
   APP_AUDIT,
   LONG_AUDIT,
@@ -1292,6 +1294,49 @@ function whileBusy(cookie: string, route: Route): Route {
     },
   };
 }
+
+const LATE_ANSWER_MS = 500;
+
+function answeringLate(
+  route: Route,
+  delayOf: (req: IncomingMessage) => number,
+): Route {
+  return {
+    ...route,
+    handler: (params, req, res) => {
+      const delay = delayOf(req);
+      if (delay === 0) return route.handler(params, req, res);
+      setTimeout(() => void route.handler(params, req, res), delay);
+    },
+  };
+}
+
+function logged(kind: string, route: Route): Route {
+  return {
+    ...route,
+    handler: (params, req, res) => {
+      countLoggedRequest(kind, req);
+      return route.handler(params, req, res);
+    },
+  };
+}
+
+const actionList = (pattern: RegExp): Route =>
+  logged(
+    "actions",
+    answeringLate(
+      whileBusy(BUSY_ACTIONS_COOKIE, {
+        method: "GET",
+        pattern,
+        handler: ([appId], req, res) =>
+          json(res, 200, actionListFor(req, appId)),
+      }),
+      (req) =>
+        cookieValue(req, BUSY_ACTIONS_COOKIE) === undefined
+          ? 0
+          : LATE_ANSWER_MS,
+    ),
+  );
 
 function withinHistoryRange(
   route: Route,
@@ -4114,34 +4159,37 @@ const routes: Route[] = [
       );
     },
   },
-  {
-    method: "GET",
-    pattern: /^\/portfolio$/,
-    handler: (_p, req, res) => {
-      const path = req.url ?? "/portfolio";
-      if (hasCookie(req, "portfolio_rate_limited", "1")) {
-        return json(res, 429, rateLimitedEnvelope(path), {
-          "retry-after": String(RATE_LIMIT_RESET_SECONDS),
-        });
-      }
-      const empty = hasCookie(req, "portfolio_empty", "1");
-      const listed = hasCookie(req, "portfolio_many", "1")
-        ? [...portfolioApps, ...MANY_PORTFOLIO_APPS]
-        : portfolioApps;
-      json(res, 200, {
-        ...PORTFOLIO,
-        apps: empty
-          ? []
-          : listed.map((app) => withDelisted(req, withSetup(req, app))),
-        groups: empty ? [] : PORTFOLIO.groups,
-        visibility: empty ? EMPTY_PORTFOLIO_VISIBILITY : PORTFOLIO.visibility,
-        totals: {
-          ...PORTFOLIO.totals,
-          apps: empty ? 0 : listed.length,
-        },
-      } satisfies PortfolioSummary);
+  answeringLate(
+    {
+      method: "GET",
+      pattern: /^\/portfolio$/,
+      handler: (_p, req, res) => {
+        const path = req.url ?? "/portfolio";
+        if (hasCookie(req, "portfolio_rate_limited", "1")) {
+          return json(res, 429, rateLimitedEnvelope(path), {
+            "retry-after": String(RATE_LIMIT_RESET_SECONDS),
+          });
+        }
+        const empty = hasCookie(req, "portfolio_empty", "1");
+        const listed = hasCookie(req, "portfolio_many", "1")
+          ? [...portfolioApps, ...MANY_PORTFOLIO_APPS]
+          : portfolioApps;
+        json(res, 200, {
+          ...PORTFOLIO,
+          apps: empty
+            ? []
+            : listed.map((app) => withDelisted(req, withSetup(req, app))),
+          groups: empty ? [] : PORTFOLIO.groups,
+          visibility: empty ? EMPTY_PORTFOLIO_VISIBILITY : PORTFOLIO.visibility,
+          totals: {
+            ...PORTFOLIO.totals,
+            apps: empty ? 0 : listed.length,
+          },
+        } satisfies PortfolioSummary);
+      },
     },
-  },
+    (req) => Number(cookieValue(req, SLOW_PORTFOLIO_COOKIE) ?? 0),
+  ),
   {
     method: "GET",
     pattern: /^\/portfolio\/history$/,
@@ -5374,7 +5422,7 @@ const routes: Route[] = [
   {
     method: "GET",
     pattern:
-      /^\/__log\/(discovery|compare|analysis|moves|auth-me)-requests\/([^/]+)$/,
+      /^\/__log\/(actions|discovery|compare|analysis|moves|auth-me)-requests\/([^/]+)$/,
     handler: ([kind, token], _req, res) =>
       json(res, 200, { count: loggedRequests.get(`${kind}:${token}`) ?? 0 }),
   },
@@ -6337,11 +6385,7 @@ const routes: Route[] = [
       json(res, 200, { reset: true });
     },
   },
-  {
-    method: "GET",
-    pattern: /^\/actions$/,
-    handler: (_p, req, res) => json(res, 200, actionListFor(req)),
-  },
+  actionList(/^\/actions$/),
   {
     method: "GET",
     pattern: /^\/actions\/activity$/,
@@ -6367,12 +6411,7 @@ const routes: Route[] = [
     handler: (_p, _req, res) =>
       json(res, 200, { configured: false, model: null }),
   },
-  {
-    method: "GET",
-    pattern: /^\/apps\/([^/]+)\/actions$/,
-    handler: (params, req, res) =>
-      json(res, 200, actionListFor(req, params[0])),
-  },
+  actionList(/^\/apps\/([^/]+)\/actions$/),
   {
     method: "POST",
     pattern: /^\/actions\/run$/,

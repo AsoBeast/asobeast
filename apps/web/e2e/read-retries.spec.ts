@@ -1,9 +1,15 @@
+import { randomUUID } from "node:crypto";
 import type { Page, Route } from "@playwright/test";
 import { STATUS_CODES } from "node:http";
 import type { ApiErrorEnvelope } from "@asobeast/shared";
-import { PL_HISTORY_COOKIE } from "./fixtures.mts";
+import {
+  BUSY_ACTIONS_COOKIE,
+  PL_HISTORY_COOKIE,
+  SLOW_PORTFOLIO_COOKIE,
+} from "./fixtures.mts";
 import { chooseKeywordMarket } from "./keyword-controls.mts";
 import { fulfillJson } from "./plan-helpers.mts";
+import { MOCK_API_URL } from "./localizations.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
 
@@ -123,3 +129,61 @@ for (const { failure, answer } of [
     await expect(readError(page)).toBeVisible();
   });
 }
+
+for (const path of ["/actions", "/apps/app-1/actions"]) {
+  test(`${path} reads its list once on the server and once more in the browser while the database is busy`, async ({
+    page,
+    request,
+  }) => {
+    const token = randomUUID();
+    await seedCookies(page.context(), {
+      e2e_request_log: token,
+      [BUSY_ACTIONS_COOKIE]: String(NAMED_WAIT_SECONDS),
+    });
+    const reads = async () => {
+      const log = await request.get(
+        `${MOCK_API_URL}/__log/actions-requests/${token}`,
+      );
+      return ((await log.json()) as { count: number }).count;
+    };
+
+    await page.goto(path);
+
+    await expect(
+      page
+        .getByRole("alert")
+        .filter({ hasText: "Actions could not be loaded" }),
+    ).toBeVisible();
+    await page.waitForTimeout(PAST_NAMED_WAIT_MS);
+    expect(await reads()).toBe(2);
+  });
+}
+
+for (const path of ["/actions", "/apps/app-1/actions"]) {
+  test(`${path} names a busy server and shows the list once it answers`, async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, { [BUSY_ACTIONS_COOKIE]: "3" });
+    await page.goto(path);
+
+    await expect(
+      page.getByRole("status").filter({ hasText: "The server is busy." }),
+    ).toBeVisible();
+    await context.clearCookies({ name: BUSY_ACTIONS_COOKIE });
+
+    await expect(page.locator("[id^='action-act-']").first()).toBeVisible();
+  });
+}
+
+test("the action center never waits for slow app icons", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [SLOW_PORTFOLIO_COOKIE]: String(PAST_BACKOFF_MS),
+  });
+  await page.goto("/actions", { waitUntil: "commit" });
+
+  await expect(page.locator("[id^='action-act-']").first()).toBeVisible();
+});
