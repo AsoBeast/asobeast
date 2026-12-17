@@ -20,7 +20,7 @@ That single rule shapes the whole page. Take the backup first, because after the
     Note the Compose project name as well. It defaults to the repository directory name, and volumes are prefixed with it, such as `production_pgdata`. Keep it stable across upgrades.
   </Step>
   <Step title="Take a verified backup">
-    A backup is not proven until it restores. Create the archive and confirm PostgreSQL can read its table of contents before you continue. See [Back up PostgreSQL](/operations/backups).
+    A backup is not proven until it restores. Create the archive and confirm PostgreSQL can read all of it before you continue. See [Back up PostgreSQL](/operations/backups).
   </Step>
   <Step title="Turn on the Redis append only file">
     Releases before 2.2.0 start Redis without an append only file. On an upgrade from one of them, switch it on while Redis runs, so it keeps its queue when the new command starts it:

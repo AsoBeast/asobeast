@@ -16,7 +16,7 @@ Discarding Redis does lose two things, and neither is application data. Jobs tha
 
 ## Take a backup by hand
 
-For a one off archive, before an upgrade for instance, the block below writes a compressed custom format archive, fails on any error, and verifies that PostgreSQL can read its table of contents before declaring success.
+For a one off archive, before an upgrade for instance, the block below writes a compressed custom format archive, fails on any error, and verifies that PostgreSQL can read all of it before declaring success.
 
 For anything repeating, use the script in [Automate it](#automate-it) rather than pasting this into cron.
 
@@ -28,7 +28,7 @@ umask 077
 backup_file="$HOME/asobeast-backups/asobeast-$(date -u +%Y%m%dT%H%M%SZ).dump"
 docker compose exec -T postgres pg_dump --username asobeast --dbname asobeast --format=custom > "$backup_file"
 test -s "$backup_file"
-docker compose exec -T postgres pg_restore --list < "$backup_file" > /dev/null
+docker compose exec -T postgres pg_restore --file=/dev/null < "$backup_file"
 echo "$backup_file"
 ```
 
@@ -134,7 +134,7 @@ The offsite copy is only a backup once you have restored one. See [Restore Postg
 
 The repository ships the script, at `scripts/asobeast-backup.sh`. Use it rather than a copy of the block above, because a copy on the host and a block in a document drift apart and nobody notices until a restore.
 
-It dumps, verifies the archive with `pg_restore --list`, promotes the Sunday archive to the weekly generation, copies an encrypted copy offsite when one is configured, prunes every generation to its window, and exits non zero on any failure so the scheduler reports it. CI runs this same script from a directory that is not the repository, restores the archive it produces and compares it to the source, and then fetches the encrypted object back out of object storage and restores that too, so the scheduled path is the tested path. It writes to a `.partial` file and renames only after verification, so an interrupted run never leaves a truncated archive that pruning would later mistake for a good one.
+It dumps, verifies the archive with a full read (`pg_restore --file=/dev/null`), promotes the Sunday archive to the weekly generation, copies an encrypted copy offsite when one is configured, prunes every generation to its window, and exits non zero on any failure so the scheduler reports it. CI runs this same script from a directory that is not the repository, restores the archive it produces and compares it to the source, and then fetches the encrypted object back out of object storage and restores that too, so the scheduled path is the tested path. It writes to a `.partial` file and renames only after verification, so an interrupted run never leaves a truncated archive that pruning would later mistake for a good one.
 
 Install it and schedule it.
 
@@ -179,7 +179,7 @@ Stop PostgreSQL and run the script.
 docker compose stop postgres && COMPOSE_FILE=/srv/asobeast/docker-compose.yml /usr/local/bin/asobeast-backup.sh; echo "exit=$?"
 ```
 
-It must print the reason, exit non zero, and leave nothing behind. On the shipped script that is `service "postgres" is not running` and `exit=1`, with no file written under `daily/`, because the dump goes to a `.partial` path that is removed on any failure and renamed only after `pg_restore --list` reads it. A failed run also stops before pruning, so it can never delete a good archive on its way out.
+It must print the reason, exit non zero, and leave nothing behind. On the shipped script that is `service "postgres" is not running` and `exit=1`, with no file written under `daily/`, because the dump goes to a `.partial` path that is removed on any failure and renamed only after `pg_restore --file=/dev/null` reads all of it. A failed run also stops before pruning, so it can never delete a good archive on its way out.
 
 Then start PostgreSQL again and confirm the next run writes an archive.
 
