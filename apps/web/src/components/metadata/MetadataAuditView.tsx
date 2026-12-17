@@ -87,13 +87,7 @@ function KeywordFieldPanel({
     );
   }
   if (!suggestion) return null;
-  return (
-    <KeywordFieldSuggestionCard
-      id={id}
-      homeLocalization={homeLocalization}
-      suggestion={suggestion}
-    />
-  );
+  return <KeywordFieldSuggestionCard suggestion={suggestion} />;
 }
 
 function LiveListingGroup({

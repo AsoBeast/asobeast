@@ -130,10 +130,15 @@ test("links the suggestion to the keyword field of the viewed localization", asy
     page.getByText("Suggested keyword field · Polish"),
   ).toBeVisible();
   await expect(
-    page.getByText(
-      "Add them to your current keyword field instead of replacing it",
-    ),
+    page.getByText("Check that it matches the one in App Store Connect"),
   ).toBeVisible();
+  await expect(page.getByText("nawyki,cel,plan")).toBeVisible();
+  await expect(page.getByText("15/100")).toBeVisible();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "nawyki,cel,plan",
+  );
   await expect(
     page.getByRole("tablist", { name: "Repeated words shown" }),
   ).toBeVisible();

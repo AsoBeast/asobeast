@@ -97,6 +97,13 @@ function KeywordFieldsHeader({ result }: { result: AppLocalizationsResult }) {
   );
 }
 
+const storedPhrases = (
+  { localizations }: AppLocalizationsResult,
+  localization: AppStoreLocalization,
+): readonly string[] =>
+  localizations.find((item) => item.localization === localization)?.phrases ??
+  [];
+
 function LocalizationsBody({
   id,
   result,
@@ -115,6 +122,7 @@ function LocalizationsBody({
     retry: false,
   });
   const grid = localizationMatrix(result, suggestions.data ?? null);
+  const suggestedIn = suggestion?.localization ?? homeLocalization;
 
   return (
     <>
@@ -152,8 +160,9 @@ function LocalizationsBody({
         {suggestion && !result.storeManaged ? (
           <KeywordFieldSuggestionRow
             id={id}
-            homeLocalization={homeLocalization}
+            localization={suggestedIn}
             suggestion={suggestion}
+            stored={storedPhrases(result, suggestedIn)}
           />
         ) : null}
         <UnlistedLocalizations id={id} result={result} />
