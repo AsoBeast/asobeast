@@ -43,6 +43,16 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "When a listing field is full, an action now names every word worth keeping: your app name wherever it stands, and the words your other keywords rank with, in every country that shows the same text. It no longer takes an everyday word for a competitor's name, and it advises the title where Google Play translated your other texts. A listing problem reads as confirmed fixed only once the field shows no error, and a price claim in a Google Play title, such as free after an ordinary word, is reported. A slip of one place on a single check no longer asks you to defend a keyword.",
       },
       {
+        kind: "improved",
+        title: "Your page stays when you go offline",
+        text: "When your connection drops, AsoBeast says you are offline and keeps the page you are on when you press a link, instead of handing you to the browser's error page. Once you are back online, links work again.",
+      },
+      {
+        kind: "fixed",
+        title: "Small fixes across the app",
+        text: "When you lose the place of a keyword that may name another app, or that names a price, the steps ask you to check it instead of telling you to strengthen it. Difficulty reads the same in an action as in your keywords table. The Action Center shows its page sooner when the server is slow. The explanation of an action is always in English, keyword ideas from German reviews skip more filler words, and a drafted reply no longer greets a reviewer Google Play names only as a Google user.",
+      },
+      {
         kind: "fixed",
         title: "Long AI drafts arrive",
         text: "A long Google Play description no longer fails after 30 seconds with its AI call spent. The page says that the drafts are being written and waits up to a minute and a half. If the model is still not done, the call is not charged.",
