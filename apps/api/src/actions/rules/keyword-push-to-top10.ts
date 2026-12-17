@@ -14,13 +14,14 @@ import type { ActionCoverageRow } from '../../metadata/listing-audit-builder';
 import { STRONG_FIELDS } from '../../metadata/strong-fields';
 import { median } from '../../scoring/curves';
 import { OPPORTUNITY_MIN_RELEVANCE } from '../../scoring/opportunity';
-import type {
-  ActionContext,
-  ActionContextApp,
-  ActionRankingDay,
-} from '../action-context';
+import type { ActionContext, ActionContextApp } from '../action-context';
 import { actionFingerprint } from '../action-fingerprint';
-import { clampUnit, scoreImpact } from '../action-impact';
+import {
+  clampUnit,
+  ImpactTerms,
+  NO_TERMS,
+  scoreImpact,
+} from '../action-impact';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { MarketPlan } from '../placement-plan';
@@ -58,19 +59,27 @@ const inBand = (position: number | null): position is number =>
   position <= PUSH_MAX_POSITION;
 
 interface BandHistory {
+  observedDays: number;
   daysInBand: number;
   bestPosition: number;
   worsening: boolean;
 }
 
-function bandHistory(days: ActionRankingDay[], now: Date): BandHistory {
-  const window = withinWindow(days, now, PUSH_WINDOW_DAYS).sort((left, right) =>
-    left.date.localeCompare(right.date),
-  );
+function bandHistoryOf(
+  app: ActionContextApp,
+  keywordId: string,
+  now: Date,
+): BandHistory {
+  const window = withinWindow(
+    app.rankingDaysByKeyword.get(keywordId) ?? [],
+    now,
+    PUSH_WINDOW_DAYS,
+  ).sort((left, right) => left.date.localeCompare(right.date));
   const ranked = window
     .map((day) => day.position)
     .filter((position): position is number => position !== null);
   return {
+    observedDays: window.length,
     daysInBand: window.filter((day) => inBand(day.position)).length,
     bestPosition: Math.min(...ranked),
     worsening:
@@ -79,6 +88,22 @@ function bandHistory(days: ActionRankingDay[], now: Date): BandHistory {
       PUSH_WORSENING_POSITIONS,
   };
 }
+
+const isJudged = ({ observedDays }: BandHistory): boolean =>
+  observedDays >= PUSH_MIN_DAYS_IN_BAND;
+
+const pushTerms = (
+  latestPosition: number,
+  volume: number | null,
+  history: BandHistory,
+): ImpactTerms =>
+  isJudged(history)
+    ? {
+        reach: (volume ?? 0) / 100,
+        severity: clampUnit((PUSH_MAX_POSITION + 1 - latestPosition) / 10),
+        confidence: history.daysInBand / PUSH_WINDOW_DAYS,
+      }
+    : NO_TERMS;
 
 function qualifies(
   keyword: TrackedKeywordItem,
@@ -124,11 +149,12 @@ function candidate(
   now: Date,
 ): DetectedAction | null {
   if (!qualifies(keyword, market.country)) return null;
-  const history = bandHistory(
-    app.rankingDaysByKeyword.get(keyword.keywordId) ?? [],
-    now,
-  );
-  if (history.daysInBand < PUSH_MIN_DAYS_IN_BAND || history.worsening) {
+  const history = bandHistoryOf(app, keyword.keywordId, now);
+  const judged = isJudged(history);
+  if (
+    judged &&
+    (history.daysInBand < PUSH_MIN_DAYS_IN_BAND || history.worsening)
+  ) {
     return null;
   }
   const coveredFields = weaklyCovered(
@@ -144,7 +170,7 @@ function candidate(
   const evidence: KeywordPushToTop10Evidence = {
     rule: 'keyword.push_to_top10',
     latestPosition: keyword.latestPosition,
-    bestPosition: history.bestPosition,
+    bestPosition: Math.min(keyword.latestPosition, history.bestPosition),
     daysInBand: history.daysInBand,
     windowDays: PUSH_WINDOW_DAYS,
     volume: keyword.volume,
@@ -161,15 +187,9 @@ function candidate(
     country: market.country,
     keywordId: keyword.keywordId,
     discriminator: null,
-    terms: {
-      reach: (keyword.volume ?? 0) / 100,
-      severity: clampUnit(
-        (PUSH_MAX_POSITION + 1 - keyword.latestPosition) / 10,
-      ),
-      confidence: history.daysInBand / PUSH_WINDOW_DAYS,
-    },
+    terms: pushTerms(keyword.latestPosition, keyword.volume, history),
     evidence,
-    ...(isBlocked(advice) ? { withheld: true as const } : {}),
+    ...(!judged || isBlocked(advice) ? { withheld: true as const } : {}),
   };
 }
 
@@ -185,17 +205,20 @@ interface PushClaims {
 function withoutSiblings(
   app: ActionContextApp,
   candidates: readonly DetectedAction[],
+  now: Date,
 ): DetectedAction[] {
   const siblings = accentSiblings(app.trackedKeywords);
-  const candidateIds = new Set(
-    candidates.flatMap(({ keywordId }) => (keywordId ? [keywordId] : [])),
+  const judgedIds = new Set(
+    candidates.flatMap(({ keywordId }) =>
+      keywordId && isJudged(bandHistoryOf(app, keywordId, now))
+        ? [keywordId]
+        : [],
+    ),
   );
   return candidates.filter(
     ({ keywordId }) =>
       !keywordId ||
-      !yieldsToRepresentative(siblings, keywordId, (id) =>
-        candidateIds.has(id),
-      ),
+      !yieldsToRepresentative(siblings, keywordId, (id) => judgedIds.has(id)),
   );
 }
 
@@ -239,6 +262,7 @@ function detectForApp(
         .filter((detection): detection is DetectedAction => detection !== null)
         .map((detection) => heldWhileLost(app, withHold(detection, holds))),
     ),
+    now,
   );
   const blocked = (detection: DetectedAction): boolean =>
     detection.withheld === true ||

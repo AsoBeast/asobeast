@@ -561,10 +561,10 @@ test("a failed api tokens read says so and retries instead of claiming there are
       await retryReleased;
     }
     return route.fulfill(
-      fulfillJson(500, {
-        statusCode: 500,
-        error: "Internal Server Error",
-        message: "Something went wrong.",
+      fulfillJson(502, {
+        statusCode: 502,
+        error: "Bad Gateway",
+        message: "The API could not be reached.",
       }),
     );
   });

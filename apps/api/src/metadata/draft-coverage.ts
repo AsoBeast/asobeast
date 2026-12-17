@@ -9,6 +9,7 @@ import {
   KEYWORD_BUCKETS,
   KeywordBucket,
   KeywordClass,
+  MetadataField,
   defaultLocalizationIn,
   keywordFieldLocalizations,
   parseKeywordField,
@@ -294,6 +295,26 @@ export function draftedListing(
     .get(country)
     ?.find((entry) => entry.localization === target.localization)?.texts;
 }
+
+const DRAFTED_FIELDS: readonly {
+  field: MetadataField;
+  text: 'title' | 'subtitle' | 'summary' | 'description';
+}[] = [
+  { field: 'title', text: 'title' },
+  { field: 'subtitle', text: 'subtitle' },
+  { field: 'shortDescription', text: 'summary' },
+  { field: 'description', text: 'description' },
+];
+
+export const editedFields = (
+  live: ListingTexts | undefined,
+  drafted: ListingTexts | undefined,
+): ReadonlySet<MetadataField> =>
+  new Set(
+    DRAFTED_FIELDS.filter(
+      ({ text }) => (live?.[text] ?? '') !== (drafted?.[text] ?? ''),
+    ).map(({ field }) => field),
+  );
 
 export const draftOverEmptyListing = (draft: ListingDraftTexts): ListingTexts =>
   mergeTexts(EMPTY_TEXTS, draft);

@@ -804,9 +804,13 @@ describe('ActionsGenerator', () => {
 
   describe('verification', () => {
     it('verifies a done row whose rule was evaluated and did not fire', async () => {
-      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+      useDetectors([{ rule: 'serp.hold_volatile', detect: () => [] }]);
       const prisma = buildPrisma(
-        storedRow('abc', { status: 'DONE', missedSince: MISSED_YESTERDAY }),
+        storedRow('abc', {
+          rule: 'serp.hold_volatile',
+          status: 'DONE',
+          missedSince: MISSED_YESTERDAY,
+        }),
       );
 
       const result = await generatorFor(
@@ -2851,8 +2855,8 @@ describe('ActionsGenerator', () => {
     });
   });
   describe('two days to close', () => {
-    const silent = () =>
-      useDetectors([{ rule: 'keyword.add_uncovered', detect: () => [] }]);
+    const rule = 'serp.hold_volatile' as const;
+    const silent = () => useDetectors([{ rule, detect: () => [] }]);
     const run = async (rows: Row[], changedIds: string[] = []) => {
       const prisma = buildPrisma(rows, changedIds);
       const result = await generatorFor(
@@ -2871,7 +2875,9 @@ describe('ActionsGenerator', () => {
       ],
     ])('only marks %s on the first silent day', async (_name, overrides) => {
       silent();
-      const { prisma, result } = await run(storedRow('fp', overrides));
+      const { prisma, result } = await run(
+        storedRow('fp', { rule, ...overrides }),
+      );
 
       expect(result).toMatchObject({ resolved: 0, verified: 0, touched: 1 });
       expect(prisma.updated).toHaveLength(1);
@@ -2885,7 +2891,9 @@ describe('ActionsGenerator', () => {
       ['a day with no run between', daysBeforeNow(3)],
     ])('resolves an open row missed %s', async (_name, missedSince) => {
       silent();
-      const { prisma, result } = await run(storedRow('fp', { missedSince }));
+      const { prisma, result } = await run(
+        storedRow('fp', { rule, missedSince }),
+      );
 
       expect(result.resolved).toBe(1);
       expect(prisma.updated[0].data).toEqual({
@@ -2903,6 +2911,7 @@ describe('ActionsGenerator', () => {
       silent();
       const { result } = await run(
         storedRow('fp', {
+          rule,
           status: 'SNOOZED',
           snoozedUntil: daysBeforeNow(-5),
           missedSince: MISSED_YESTERDAY,
@@ -2916,6 +2925,7 @@ describe('ActionsGenerator', () => {
       silent();
       const { prisma, result } = await run(
         storedRow('fp', {
+          rule,
           status: 'DONE',
           closedAt: daysBeforeNow(2),
           missedSince: MISSED_YESTERDAY,
@@ -2942,6 +2952,7 @@ describe('ActionsGenerator', () => {
         silent();
         const { prisma, result } = await run(
           storedRow('fp', {
+            rule,
             ...overrides,
             missedSince: new Date('2026-07-30T02:00:00.000Z'),
           }),
@@ -3534,7 +3545,7 @@ describe('ActionsGenerator', () => {
     });
 
     it('reads no stored evidence for a rule whose facts are not kept', async () => {
-      const { prisma } = await run(judged(), 'keyword.defend', {
+      const { prisma } = await run(judged(), 'keyword.prune', {
         status: 'DONE',
       });
       const calls = prisma.actionItem.findMany.mock.calls.map(([args]) => args);
@@ -3612,7 +3623,7 @@ describe('ActionsGenerator', () => {
       },
     );
 
-    it('does not confirm a theme once the app moved to a newer version', async () => {
+    it('never confirms a theme, because its reviews only went quiet', async () => {
       const rule = 'reviews.investigate_theme';
       const moved = await run(
         rule,
@@ -3628,7 +3639,7 @@ describe('ActionsGenerator', () => {
       );
 
       expect(moved.result.verified).toBe(0);
-      expect(same.result.verified).toBe(1);
+      expect(same.result.verified).toBe(0);
     });
 
     it('still resolves an open row whose event aged out', async () => {

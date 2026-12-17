@@ -279,6 +279,7 @@ model App {
   replyGuidelines        String?
   reviewLanguages        String[]                @default([])
   autoTrackRanked        Boolean                 @default(false)
+  importPending          Boolean                 @default(false)
   suggestProbes          SuggestProbe[]
   auditInsight           AuditInsight?
   appSetup               AppSetup?
@@ -679,6 +680,7 @@ model SerpEntry {
   @@id([keywordId, date, position])
   @@index([storeAppId, date])
   @@index([keywordId, date])
+  @@index([date, position])
 }
 
 model PlayShortDescription {

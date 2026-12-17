@@ -199,6 +199,44 @@ describe("roomNote", () => {
     );
   });
 
+  it("names the words to keep in a field it has to rewrite", () => {
+    expect(
+      roomNote(
+        placement({
+          room: false,
+          needs: 10,
+          free: 2,
+          keeps: ["credit", "savings"],
+        }),
+      ),
+    ).toBe(
+      'It needs 10 characters and 2 are free: keep "credit" and "savings", which your app name or better keywords you track use, and replace only as many of the other characters as you need',
+    );
+  });
+
+  it("says when no better keyword uses the words there", () => {
+    expect(
+      roomNote(placement({ room: false, needs: 10, free: 2, keeps: [] })),
+    ).toBe(
+      "It needs 10 characters and 2 are free: no better keyword you track uses the words there, so replace only as many characters as you need",
+    );
+  });
+
+  it("names every word to keep, however many there are", () => {
+    expect(
+      roomNote(
+        placement({
+          room: false,
+          needs: 10,
+          free: 2,
+          keeps: ["a1", "b1", "c1", "d1", "e1", "f1", "g1", "h1"],
+        }),
+      ),
+    ).toContain(
+      'keep "a1", "b1", "c1", "d1", "e1", "f1", "g1", and "h1", which your app name',
+    );
+  });
+
   it("says none are free when the plan left no characters", () => {
     expect(roomNote(placement({ room: false, needs: 10, free: 0 }))).toBe(
       "It needs 10 characters and none are free: replace weaker words",
@@ -221,7 +259,31 @@ describe("blockedStep", () => {
 
   it("says the keyword field is not saved in AsoBeast", () => {
     expect(blockedStep("habit journal", ["keyword-field-unsaved"])).toBe(
-      'No field takes "habit journal" cleanly (your keyword field is not saved in AsoBeast); keep tracking it as it is or pause it',
+      'Save this market\'s keyword field in AsoBeast first: no other field has room for "habit journal", and AsoBeast cannot see what the keyword field holds',
+    );
+  });
+
+  it("asks to make the changes that take the space first", () => {
+    expect(blockedStep("habit journal", ["field-taken"])).toBe(
+      'Make the other keyword changes first: they take the space in your listing, so AsoBeast places "habit journal" once they are live',
+    );
+  });
+
+  it("says the words of a full field are worth more", () => {
+    expect(blockedStep("habit journal", ["nothing-to-replace"])).toBe(
+      'No field takes "habit journal" cleanly (the words already there are worth more); keep tracking it as it is or pause it',
+    );
+  });
+
+  it("says a field holds too many words to keep", () => {
+    expect(blockedStep("habit journal", ["too-many-keeps"])).toBe(
+      'No field takes "habit journal" cleanly (too many words there to keep); keep tracking it as it is or pause it',
+    );
+  });
+
+  it("says the store shows more text than the field takes", () => {
+    expect(blockedStep("photo editor", ["over-limit"])).toBe(
+      'No field takes "photo editor" cleanly (the store shows more text there than you can save); keep tracking it as it is or pause it',
     );
   });
 

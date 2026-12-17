@@ -27,6 +27,8 @@ export const CHART_HEIGHT = {
   hero: "h-[300px] md:h-[360px]",
 } as const;
 
+export const CHART_ERROR_HEIGHT = "min-h-[200px] md:min-h-[268px]";
+
 export const CHART_MARGIN = { left: 4, right: 8, top: 8 } as const;
 
 export const MARK_LANE_CENTRE = 10;

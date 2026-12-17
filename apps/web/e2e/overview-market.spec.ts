@@ -107,29 +107,36 @@ for (const [market, label, scope, visibility] of [
   });
 }
 
-test("keeps the numbers on screen while the next market loads", async ({
-  page,
-}) => {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(/\/apps\/app-1\/summary\?country=pl$/, async (route) => {
-    await held;
-    await route.continue();
-  });
-  await page.goto("/apps/app-1");
+for (const [device, slowdown] of [
+  ["a fast device", 1],
+  ["a slow device still loading the page", 6],
+] as const) {
+  test(`keeps the numbers on screen while the next market loads on ${device}`, async ({
+    page,
+  }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/apps\/app-1\/summary\?country=pl$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: slowdown });
+    await page.goto("/apps/app-1");
 
-  await pickMarket(page, POLAND);
+    await pickMarket(page, POLAND);
 
-  await expect(page.getByRole("combobox", { name: SWITCHER })).toHaveText(
-    POLAND,
-  );
-  await expect(chartOf(page)).toBeVisible();
-  await expect(tile(page, "Visibility")).toContainText("62");
-  release();
-  await expect(chartOf(page, "PL")).toBeVisible();
-});
+    await expect(page.getByRole("combobox", { name: SWITCHER })).toHaveText(
+      POLAND,
+    );
+    await expect(chartOf(page)).toBeVisible();
+    await expect(tile(page, "Visibility")).toContainText("62");
+    release();
+    await expect(chartOf(page, "PL")).toBeVisible();
+  });
+}
 
 test("names no market on the cards of an app with one listing", async ({
   page,

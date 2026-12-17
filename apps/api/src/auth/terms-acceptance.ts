@@ -1,4 +1,4 @@
-export const TERMS_VERSION = '2026-11-05';
+export const TERMS_VERSION = '2026-12-16';
 
 export interface TermsAcceptance {
   termsAcceptedAt: Date;

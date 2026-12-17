@@ -2,6 +2,34 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.3.0",
+    date: "2026-12-16",
+    title: "Check before you change",
+    summary: "Suggestions say where they come from and that they can be wrong.",
+    changes: [
+      {
+        kind: "improved",
+        title: "Suggestions ask you to check them first",
+        text: "The Action Center and the steps of every action now say that they come from your stored data and can be wrong, so check that they fit your app before you act on them. The suggested keyword field also says that it lists only the keywords you are missing, so add them to your current field instead of replacing it.",
+      },
+      {
+        kind: "improved",
+        title: "Slow pages say so sooner",
+        text: "When a page waits too long for its data, it now shows the error with a button to try again, instead of quietly asking again in the background and keeping the server busy.",
+      },
+      {
+        kind: "improved",
+        title: "One slow part no longer takes the whole Overview with it",
+        text: "When one part of the Overview cannot be loaded, the rest of the page stays and that part says what happened, with its own button to try again. While an app page waits for a slow or busy server, a short line at the bottom of the screen says so.",
+      },
+      {
+        kind: "improved",
+        title: "Safer advice in the Action Center",
+        text: "When a listing field is full, an action now names every word worth keeping: your app name wherever it stands, and the words your other keywords rank with, in every country that shows the same text. It no longer takes an everyday word for a competitor's name, and it advises the title where Google Play translated your other texts. A listing problem reads as confirmed fixed only once the field shows no error, and a price claim in a Google Play title, such as free after an ordinary word, is reported. A slip of one place on a single check no longer asks you to defend a keyword.",
+      },
+    ],
+  },
+  {
     version: "2.2.0",
     date: "2026-12-12",
     title: "Tell me why",

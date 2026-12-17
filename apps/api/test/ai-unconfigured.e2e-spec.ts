@@ -6,7 +6,7 @@ import { PrismaClient, Store } from '@prisma/client';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
-import { OPENAI_CLIENT } from '../src/ai/openai.client';
+import { AI_CLIENT_RESOLVER } from '../src/ai/openai.client';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { ownerAgent, useCookies } from './helpers/session';
 import { testDb } from './helpers/test-db';
@@ -26,8 +26,8 @@ describe('AI without a key (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(OPENAI_CLIENT)
-      .useValue(null)
+      .overrideProvider(AI_CLIENT_RESOLVER)
+      .useValue(() => null)
       .compile();
     app = moduleFixture.createNestApplication();
     useCookies(app);

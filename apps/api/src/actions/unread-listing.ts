@@ -17,8 +17,14 @@ const SUBTITLE_READING_LINT_FIELDS: ReadonlySet<string> = new Set([
   'keywordField',
 ]);
 
+export const lintFieldIn = ({
+  lintField,
+  evidence,
+}: Pick<ListingReadSubject, 'lintField' | 'evidence'>): string | null =>
+  lintField ?? lintFieldOf(evidence);
+
 const lintReadsSubtitle = (subject: ListingReadSubject): boolean => {
-  const field = subject.lintField ?? lintFieldOf(subject.evidence);
+  const field = lintFieldIn(subject);
   return field === null || SUBTITLE_READING_LINT_FIELDS.has(field);
 };
 

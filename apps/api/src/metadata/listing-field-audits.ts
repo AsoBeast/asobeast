@@ -8,6 +8,7 @@ import {
   lintSubtitle,
   lintTitle,
   LintContext,
+  LintIssue,
   MetadataField,
   MetadataFieldAudit,
   STORE_FIELD_LIMITS,
@@ -60,6 +61,49 @@ export const listingFieldAudits = (
   store === Store.GOOGLE_PLAY
     ? playFieldAudits(texts, context)
     : appStoreFieldAudits(texts, context);
+
+const PLAY_TRANSLATED_FIELDS: ReadonlySet<MetadataField> = new Set([
+  'shortDescription',
+  'description',
+]);
+
+export const isStoreTranslation = (
+  store: Store,
+  {
+    field,
+    chars,
+    limit,
+  }: Pick<MetadataFieldAudit, 'field' | 'chars' | 'limit'>,
+): boolean =>
+  store === Store.GOOGLE_PLAY &&
+  PLAY_TRANSLATED_FIELDS.has(field) &&
+  chars > limit;
+
+const OVER_LIMIT = 'over-limit';
+export const STORE_TRANSLATION = 'store-translation';
+
+const storeTranslation = ({ chars, limit }: MetadataFieldAudit): LintIssue => ({
+  rule: STORE_TRANSLATION,
+  severity: 'info',
+  message: `Google Play shows ${chars} characters here and lets you save only ${limit}, so this text is an automatic translation. Add your own translation in Play Console to replace it.`,
+});
+
+export function liveFieldAudits(
+  store: Store,
+  audits: readonly MetadataFieldAudit[],
+  edited: ReadonlySet<MetadataField> = new Set(),
+): MetadataFieldAudit[] {
+  return audits.map((audit) =>
+    isStoreTranslation(store, audit) && !edited.has(audit.field)
+      ? {
+          ...audit,
+          issues: audit.issues.map((issue) =>
+            issue.rule === OVER_LIMIT ? storeTranslation(audit) : issue,
+          ),
+        }
+      : audit,
+  );
+}
 
 function playFieldAudits(
   texts: ListingFieldTexts,

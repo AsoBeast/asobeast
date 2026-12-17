@@ -89,7 +89,13 @@ function placementAdvice(
     ...placements.filter(inFields(UNCOVERED_ADVISED_FIELDS[store])),
     ...placements.filter(inFields(UNCOVERED_FALLBACK_FIELDS[store])),
   ];
-  return adviceFrom(considered, considered.filter(isClean));
+  const clean = considered.filter(isClean);
+  const fieldUnseen = considered.some(({ blockedBy }) =>
+    blockedBy.includes(KEYWORD_FIELD_UNSAVED),
+  );
+  return fieldUnseen && !clean.some(({ room }) => room)
+    ? { blockedBy: [KEYWORD_FIELD_UNSAVED] }
+    : adviceFrom(considered, clean);
 }
 
 function indexedFields(fields: MetadataFieldAudit[]): MetadataField[] {

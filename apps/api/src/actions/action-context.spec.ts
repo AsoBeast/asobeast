@@ -165,6 +165,7 @@ interface HeldWhere {
   appId?: { in: string[] };
   rule: Filter;
   status?: Filter;
+  verifiedAt?: null;
   OR?: Array<{ status: Filter; verifiedAt?: null }>;
   keywordId?: { not: null };
   lastSeenAt?: { gte: Date };
@@ -190,6 +191,7 @@ const heldRows = (rows: readonly HeldActionRow[], where: HeldWhere) =>
         (where.appId === undefined || where.appId.in.includes(appId)) &&
         passes(where.rule, rule) &&
         (where.status === undefined || passes(where.status, status)) &&
+        (where.verifiedAt === undefined || verifiedAt === null) &&
         (where.OR === undefined ||
           where.OR.some(
             (branch) =>
@@ -297,6 +299,7 @@ const loaderFor = (
       ),
     } as unknown as KeywordsService,
     {
+      listingsOf: jest.fn(),
       auditForActions: jest.fn(() =>
         Promise.resolve({
           coverage: [],
@@ -580,6 +583,49 @@ describe('ActionContextLoader', () => {
     expect(context.apps[0].reviewsCapturedSince).toBeNull();
   });
 
+  describe('the reviews an answered reply action named', () => {
+    const replyAction = (overrides: Partial<HeldActionRow> = {}) => ({
+      appId: 'app_1',
+      fingerprint: 'fp_reply',
+      rule: 'reviews.reply_negative',
+      status: 'DONE',
+      evidence: { sampleReviewIds: ['r_old', 'r_new'] },
+      ...overrides,
+    });
+    const loadedWith = async (action: HeldActionRow) => {
+      const prisma = buildPrisma({ heldActions: [action] });
+      prisma.review.findMany.mockImplementation(((args: {
+        where: { id?: { in: string[] } };
+      }) =>
+        Promise.resolve(
+          (args.where.id?.in ?? []).map((id) => ({ id })),
+        )) as never);
+      const context = await loaderFor(prisma).load(budget, NOW);
+      return { prisma, replied: context.apps[0].repliedNamedReviews };
+    };
+
+    it('finds their replies by id, however old the reviews are', async () => {
+      const { prisma, replied } = await loadedWith(replyAction());
+
+      expect(prisma.review.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['r_old', 'r_new'] }, repliedAt: { not: null } },
+        select: { id: true },
+      });
+      expect([...replied]).toEqual(['r_old', 'r_new']);
+    });
+
+    it.each([
+      ['an open action', { status: 'OPEN' }],
+      ['an action already confirmed', { verifiedAt: NOW }],
+      ['an action that named no review', { evidence: {} }],
+    ])('reads none for %s', async (_name, overrides) => {
+      const { prisma, replied } = await loadedWith(replyAction(overrides));
+
+      expect(replied.size).toBe(0);
+      expect(prisma.review.findMany).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('reads your newest store update and each competitor newest one', async () => {
     const own = new Date('2026-03-01T00:00:00.000Z');
     const rival = new Date('2026-07-10T00:00:00.000Z');
@@ -809,7 +855,10 @@ describe('ActionContextLoader', () => {
             ]),
           ),
         } as unknown as KeywordsService,
-        { auditForActions: audit } as unknown as MetadataService,
+        {
+          listingsOf: jest.fn(),
+          auditForActions: audit,
+        } as unknown as MetadataService,
         workspaceScope,
         noFunnels,
       );
@@ -1638,6 +1687,7 @@ describe('ActionContextLoader', () => {
         ),
       } as unknown as KeywordsService,
       {
+        listingsOf: jest.fn(),
         auditForActions: jest.fn(() =>
           Promise.resolve({
             coverage: [],
@@ -1667,6 +1717,7 @@ describe('ActionContextLoader', () => {
         listTracked: jest.fn(() => Promise.reject(new Error('App not found'))),
       } as unknown as KeywordsService,
       {
+        listingsOf: jest.fn(),
         auditForActions: jest.fn(() =>
           Promise.resolve({
             coverage: [],

@@ -10,6 +10,7 @@ import { aiCompletion } from './ai-completion.fixture';
 import { stubAiClient } from './ai-client.fixture';
 import { AiGateway, type AiCallRequest } from './ai-gateway.service';
 import {
+  AiClientResolver,
   AiStructuredRequest,
   UnusableAnswerError,
   classifyRequestError,
@@ -33,7 +34,11 @@ const neverAnswered = () =>
   classifyRequestError(new APIConnectionError({ message: 'down' }), 'gpt-test');
 
 describe('AiGateway', () => {
-  const build = (limit: PlanLimit = 200, used = 10) => {
+  const build = (
+    limit: PlanLimit = 200,
+    used = 10,
+    resolveClient?: AiClientResolver,
+  ) => {
     const executeRaw = jest.fn<Promise<number>, unknown[]>(() =>
       Promise.resolve(1),
     );
@@ -58,7 +63,7 @@ describe('AiGateway', () => {
     };
     const structured = jest.fn();
     const gateway = new AiGateway(
-      stubAiClient(structured),
+      resolveClient ?? (() => stubAiClient(structured)),
       prisma as unknown as PrismaService,
       { require: () => 'ws_1' } as unknown as WorkspaceContext,
       quota as unknown as QuotaService,
@@ -74,13 +79,70 @@ describe('AiGateway', () => {
 
   it('reports no provider without a client', () => {
     const gateway = new AiGateway(
-      null,
+      () => null,
       {} as unknown as PrismaService,
       {} as unknown as WorkspaceContext,
       {} as unknown as QuotaService,
     );
 
     expect(gateway.provider).toBeNull();
+  });
+
+  it('resolves the client per call when configuration changes', async () => {
+    const first = jest.fn().mockResolvedValue(aiCompletion({ step: 1 }, USAGE));
+    const second = jest
+      .fn()
+      .mockResolvedValue(aiCompletion({ step: 2 }, USAGE));
+    let current = null as ReturnType<typeof stubAiClient> | null;
+    const { gateway, create } = build(200, 0, () => current);
+
+    expect(gateway.configured).toBe(false);
+    expect(gateway.model).toBeNull();
+
+    current = stubAiClient(first, 'gpt-first', 'openai');
+    expect(gateway.configured).toBe(true);
+    expect(gateway.model).toBe('gpt-first');
+    expect(gateway.provider).toBe('openai');
+    await gateway.spend(CALL, REQUEST);
+    expect(first).toHaveBeenCalledTimes(1);
+
+    current = stubAiClient(second, 'local-model', 'compatible');
+    expect(gateway.model).toBe('local-model');
+    expect(gateway.provider).toBe('compatible');
+    await gateway.spend(CALL, REQUEST);
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ model: 'local-model' }) as unknown,
+      }),
+    );
+  });
+
+  it('records the answering client model when the client changes between reserve and charge', async () => {
+    const second = jest
+      .fn()
+      .mockResolvedValue(aiCompletion({ ok: true }, USAGE));
+    let current = stubAiClient(jest.fn(), 'gpt-reserved', 'openai');
+    const { gateway, create, updateMany } = build(200, 0, () => current);
+
+    const id = await gateway.reserve(CALL);
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ model: 'gpt-reserved' }) as unknown,
+      }),
+    );
+
+    current = stubAiClient(second, 'gpt-answered', 'compatible');
+    await gateway.charge(id, REQUEST);
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id, status: { not: 'counted' } },
+      data: expect.objectContaining({
+        status: 'counted',
+        model: 'gpt-answered',
+        ...USAGE,
+      }) as unknown,
+    });
   });
 
   it.each([200, null])(

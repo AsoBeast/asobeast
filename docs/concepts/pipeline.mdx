@@ -133,6 +133,8 @@ The retention job prunes each table on its own window. `0` means keep forever. E
 
 Three exceptions are worth remembering. The newest snapshot per app is always kept regardless of age, open or snoozed action items are never pruned by age, and AI calls from the current month are never pruned because the monthly AI allowance still counts them. The same job also gives back AI calls that were reserved more than an hour ago and never settled.
 
+SERP entries are deleted one stored day at a time, oldest first, in short batches that each commit on their own. A night that is interrupted keeps what it already deleted, and the next night continues from there.
+
 ## What happens when a job fails?
 
 A parse failure fails the job. BullMQ retries it with backoff, and request handling is never affected, so a broken parser degrades collection rather than taking the instance down.

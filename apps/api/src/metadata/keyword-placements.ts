@@ -15,6 +15,7 @@ import {
   tokenize,
   TrackedKeywordItem,
 } from '@asobeast/shared';
+import { FieldSwap, FieldSwaps, fieldSwaps } from './field-swap';
 import { STRONG_FIELDS } from './strong-fields';
 import {
   draftedListing,
@@ -29,10 +30,12 @@ import {
   ActionCoverageRow,
   auditedTexts,
   BuiltListingAudit,
+  lintedFields,
   ListingAuditInputs,
 } from './listing-audit-builder';
-import { lintContextOf, listingFieldAudits } from './listing-field-audits';
+import { isStoreTranslation } from './listing-field-audits';
 import { keywordFieldOf } from './listing-surfaces';
+import { swapFactsOf } from './swap-facts';
 
 export const PLACEMENT_FIELDS: Record<Store, readonly MetadataField[]> = {
   GOOGLE_PLAY: ['title', 'shortDescription', 'description'],
@@ -66,6 +69,7 @@ export interface PlacementInputs {
   built: BuiltListingAudit;
   keyword: TrackedKeywordItem;
   purpose: PlacementPurpose;
+  swaps: FieldSwaps;
 }
 
 const LIST_SEPARATOR = ',';
@@ -83,22 +87,28 @@ const fieldValue = (
   field: MetadataField,
 ): string => fields.find((entry) => entry.field === field)?.value ?? '';
 
+export const heldByStrongField = (
+  row: ActionCoverageRow,
+  store: Store,
+): boolean =>
+  row.strongSplit === true ||
+  row.fields.some(
+    ({ covered, field }) => covered && STRONG_FIELDS[store].includes(field),
+  );
+
 export function placementPurpose(
   row: ActionCoverageRow,
   store: Store,
 ): PlacementPurpose | null {
   if (row.uncovered) return 'cover';
-  if (row.wordsSplit || row.strongSplit) return null;
-  const strong = STRONG_FIELDS[store];
-  return row.fields.some(
-    (status) => status.covered && strong.includes(status.field),
-  )
-    ? null
-    : 'strengthen';
+  return row.wordsSplit || heldByStrongField(row, store) ? null : 'strengthen';
 }
 
 const ONLY_FREE_WORDS = 'only-free-words';
 export const KEYWORD_FIELD_UNSAVED = 'keyword-field-unsaved';
+export const NOTHING_TO_REPLACE = 'nothing-to-replace';
+export const TOO_MANY_KEEPS = 'too-many-keeps';
+export const SWAP_MAX_KEEPS = 30;
 
 interface MissingWords {
   words: string;
@@ -180,11 +190,10 @@ function blocksOf(
   const sources = withDraft(audit.sources, audit.app, target, draft);
   const view =
     draftedListing(audit.app, sources, target, audit.market) ?? audit.view;
-  const texts = auditedTexts({ ...audit, sources, view });
-  const drafted = listingFieldAudits(
-    audit.app.store,
-    texts,
-    lintContextOf(texts, built.lintSubject),
+  const drafted = lintedFields(
+    audit,
+    auditedTexts({ ...audit, sources, view }),
+    built.lintSubject,
   );
   const before = countedIssues(built.fields);
   const added = [
@@ -231,6 +240,7 @@ const blockedPlacement = (
   block: PlacementBlock,
 ): KeywordPlacement => ({
   ...measure,
+  ...(block === KEYWORD_FIELD_UNSAVED ? { free: 0 } : {}),
   room: false,
   after: null,
   blockedBy: [block],
@@ -245,10 +255,43 @@ const keywordFieldKnown = ({ audit }: PlacementInputs): boolean => {
   );
 };
 
-const unsavedKeywordField = (measure: PlacementMeasure): KeywordPlacement => ({
-  ...blockedPlacement(measure, KEYWORD_FIELD_UNSAVED),
-  free: 0,
-});
+interface FieldRoom {
+  limit: number;
+  chars: number;
+  current: string;
+}
+
+function swapBlocks(
+  { keeps, freed }: FieldSwap,
+  needs: number,
+  { limit, chars }: FieldRoom,
+): PlacementBlock[] {
+  if (chars - freed + needs > limit) return [NOTHING_TO_REPLACE];
+  return keeps.length > SWAP_MAX_KEEPS ? [TOO_MANY_KEEPS] : [];
+}
+
+function swapIn(
+  { keyword, swaps }: PlacementInputs,
+  { field, needs, free }: PlacementMeasure,
+  fieldRoom: FieldRoom,
+): Pick<KeywordPlacement, 'keeps' | 'blockedBy'> {
+  if (needs <= free) return { blockedBy: [] };
+  const swap = swaps(field, fieldRoom.current, keyword);
+  return { keeps: swap.keeps, blockedBy: swapBlocks(swap, needs, fieldRoom) };
+}
+
+function blockBeforeDraft(
+  inputs: PlacementInputs,
+  { field, words }: PlacementMeasure,
+  { limit, chars }: FieldRoom,
+): PlacementBlock | null {
+  const { store } = inputs.audit.app;
+  if (field === 'keywordField' && !keywordFieldKnown(inputs)) {
+    return KEYWORD_FIELD_UNSAVED;
+  }
+  if (isStoreTranslation(store, { field, chars, limit })) return 'over-limit';
+  return countChars(words) > limit ? 'too-long' : null;
+}
 
 function placementIn(
   inputs: PlacementInputs,
@@ -260,14 +303,16 @@ function placementIn(
   const current = fieldValue(inputs.built.fields, field);
   const addition =
     current.length === 0 ? words : `${separatorOf(field)}${words}`;
+  const chars = countChars(current);
   const needs = countChars(addition);
-  const free = freeChars(limit, countChars(current));
+  const free = freeChars(limit, chars);
   const measure = { field, words, needs, free };
-  if (missing === null) return blockedPlacement(measure, ONLY_FREE_WORDS);
-  if (field === 'keywordField' && !keywordFieldKnown(inputs)) {
-    return unsavedKeywordField(measure);
-  }
-  if (countChars(words) > limit) return blockedPlacement(measure, 'too-long');
+  const fieldRoom = { limit, chars, current };
+  const block =
+    missing === null
+      ? ONLY_FREE_WORDS
+      : blockBeforeDraft(inputs, measure, fieldRoom);
+  if (block) return blockedPlacement(measure, block);
   const room = needs <= free;
   const witness = room ? `${current}${addition}` : words;
   const removes = keywordFieldMove(inputs, words);
@@ -275,11 +320,14 @@ function placementIn(
     [field]: witness,
     ...(removes ? { keywordField: keywordFieldAfter(inputs, removes) } : {}),
   };
+  const swap = swapIn(inputs, measure, fieldRoom);
+  const blocked = blocksOf(inputs, field, draft, words);
   return {
     ...measure,
+    ...swap,
     room,
     after: room ? witness : null,
-    blockedBy: blocksOf(inputs, field, draft, words),
+    blockedBy: blocked.length > 0 ? blocked : swap.blockedBy,
     ...(removes ? { removes } : {}),
     ...(missing?.forms ? { forms: missing.forms } : {}),
   };
@@ -294,12 +342,15 @@ export function keywordPlacements(inputs: PlacementInputs): KeywordPlacement[] {
 export function marketPlacements(
   audit: ListingAuditInputs,
   built: BuiltListingAudit,
+  tracked: readonly TrackedKeywordItem[],
+  provenName: string | null = null,
 ): KeywordPlacements {
   const purposes = new Map(
     actionCoverageOf(built)
       .filter((row) => row.country === audit.market)
       .map((row) => [row.keywordId, placementPurpose(row, audit.app.store)]),
   );
+  const swaps = fieldSwaps(swapFactsOf(audit, built, tracked, provenName));
   return new Map(
     audit.active.flatMap((keyword) => {
       const purpose = purposes.get(keyword.keywordId);
@@ -307,7 +358,7 @@ export function marketPlacements(
         ? [
             [
               keyword.keywordId,
-              keywordPlacements({ audit, built, keyword, purpose }),
+              keywordPlacements({ audit, built, keyword, purpose, swaps }),
             ] as const,
           ]
         : [];

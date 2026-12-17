@@ -1,12 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SERP_DEPTH } from '@asobeast/shared';
 import { aiCallCutoff } from '../ai/ai-period';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { Env } from '../config/env';
 import { weekStartOf } from '../keyword-discovery/discovery-schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { PLAY_SHORT_DESCRIPTION_MAX_AGE_DAYS } from '../rankings/play-short-descriptions';
+import { utcCutoff } from './retention/cutoff';
+import { pruneSerpEntries, serpWindows } from './retention/serp-retention';
 
 const SUGGEST_PROBE_DAYS = 7;
 const KEYWORD_DISCOVERY_DAYS = 60;
@@ -80,12 +81,7 @@ export class RetentionService {
   }
 
   private cutoff(days: number, now: Date): Date {
-    const midnight = Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate(),
-    );
-    return new Date(midnight - days * 86_400_000);
+    return utcCutoff(days, now);
   }
 
   private rankingsCutoff(now: Date): Date | null {
@@ -124,35 +120,13 @@ export class RetentionService {
     return count;
   }
 
-  private async pruneSerp(now: Date): Promise<number> {
-    const all = await this.pruneSerpDays(now);
-    const deep = await this.pruneSerpBelowTopTen(now);
-    return all + deep;
-  }
-
-  private async pruneSerpDays(now: Date): Promise<number> {
-    const days = this.config.get('RETENTION_SERP_DAYS', { infer: true });
-    if (days === 0) {
-      return 0;
-    }
-    const { count } = await this.prisma.serpEntry.deleteMany({
-      where: { date: { lt: this.cutoff(days, now) } },
-    });
-    return count;
-  }
-
-  private async pruneSerpBelowTopTen(now: Date): Promise<number> {
-    const days = this.config.get('RETENTION_SERP_DEEP_DAYS', { infer: true });
-    if (days === 0) {
-      return 0;
-    }
-    const { count } = await this.prisma.serpEntry.deleteMany({
-      where: {
-        position: { gt: SERP_DEPTH },
-        date: { lt: this.cutoff(days, now) },
-      },
-    });
-    return count;
+  private pruneSerp(now: Date): Promise<number> {
+    const windows = serpWindows(
+      this.config.get('RETENTION_SERP_DAYS', { infer: true }),
+      this.config.get('RETENTION_SERP_DEEP_DAYS', { infer: true }),
+      now,
+    );
+    return pruneSerpEntries(this.prisma, windows);
   }
 
   private async prunePlayShortDescriptions(now: Date): Promise<number> {

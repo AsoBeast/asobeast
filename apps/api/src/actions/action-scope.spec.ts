@@ -487,7 +487,7 @@ describe('subjectRemoved', () => {
   it('reads an overtake action of a competitor no longer tracked as removed', () => {
     const overtake = subject('competitor.investigate_overtake', {
       keywordId: null,
-      facts: { competitorAppId: 'cmp_1', changedAt: null, version: null },
+      facts: { ...NO_EVENT_FACTS, competitorAppId: 'cmp_1' },
     });
 
     expect(subjectRemoved(contextOf(), overtake)).toBe(true);
@@ -516,12 +516,12 @@ describe('eventAgedOut', () => {
   const dated = (rule: ActionRule, changedAt: string) =>
     subject(rule, {
       keywordId: null,
-      facts: { competitorAppId: null, changedAt, version: null },
+      facts: { ...NO_EVENT_FACTS, changedAt },
     });
   const themed = (version: string | null) =>
     subject('reviews.investigate_theme', {
       keywordId: null,
-      facts: { competitorAppId: null, changedAt: null, version },
+      facts: { ...NO_EVENT_FACTS, version },
     });
 
   it.each([
@@ -591,6 +591,20 @@ describe('eventAgedOut', () => {
       ),
     ).toBe(false);
   });
+});
+
+it('confirms a done action only when its problem is shown to be gone', () => {
+  const rankedAt = (position: number) =>
+    contextOf({
+      trackedKeywords: [trackedKeyword({ keywordId: 'kw_1' })],
+      rankingDaysByKeyword: new Map([
+        ['kw_1', [{ date: dateDaysAgo(NOW, 0), position, depth: 200 }]],
+      ]),
+    });
+  const push = subject('keyword.push_to_top10');
+
+  expect(cannotConfirm(rankedAt(8), push, NOW)).toBe(false);
+  expect(cannotConfirm(rankedAt(45), push, NOW)).toBe(true);
 });
 
 describe('a done drop whose anchor ran out', () => {

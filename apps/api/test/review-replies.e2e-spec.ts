@@ -21,7 +21,7 @@ import { stubAiClient } from '../src/ai/ai-client.fixture';
 import {
   AiCompletion,
   AiStructuredRequest,
-  OPENAI_CLIENT,
+  AI_CLIENT_RESOLVER,
 } from '../src/ai/openai.client';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { ReviewRepliesService } from '../src/reviews/review-replies.service';
@@ -93,8 +93,8 @@ describe('Review replies (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(OPENAI_CLIENT)
-      .useValue(fakeAiClient)
+      .overrideProvider(AI_CLIENT_RESOLVER)
+      .useValue(() => fakeAiClient)
       .compile();
     app = moduleFixture.createNestApplication();
     useCookies(app);

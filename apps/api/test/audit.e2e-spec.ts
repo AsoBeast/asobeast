@@ -8,7 +8,7 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { testDb } from './helpers/test-db';
 import { ownerAgent, useCookies } from './helpers/session';
-import { OPENAI_CLIENT } from '../src/ai/openai.client';
+import { AI_CLIENT_RESOLVER } from '../src/ai/openai.client';
 import { aiCompletion } from '../src/ai/ai-completion.fixture';
 import { stubAiClient } from '../src/ai/ai-client.fixture';
 
@@ -67,8 +67,8 @@ describe('AuditController (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(OPENAI_CLIENT)
-      .useValue(fakeAiClient)
+      .overrideProvider(AI_CLIENT_RESOLVER)
+      .useValue(() => fakeAiClient)
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -1270,8 +1270,8 @@ describe('AuditController without an AI key (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(OPENAI_CLIENT)
-      .useValue(null)
+      .overrideProvider(AI_CLIENT_RESOLVER)
+      .useValue(() => null)
       .compile();
 
     app = moduleFixture.createNestApplication();

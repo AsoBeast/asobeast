@@ -12,11 +12,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AiAllowanceExceededError } from './ai-allowance.errors';
 import { aiPeriodOf, secondsUntil, type AiPeriod } from './ai-period';
 import {
+  AI_CLIENT_RESOLVER,
   AiClient,
+  AiClientResolver,
   AiCompletion,
   AiStructuredRequest,
   AiTokenUsage,
-  OPENAI_CLIENT,
   UnusableAnswerError,
 } from './openai.client';
 
@@ -54,22 +55,23 @@ export class AiGateway {
   private readonly logger = new Logger(AiGateway.name);
 
   constructor(
-    @Inject(OPENAI_CLIENT) private readonly client: AiClient | null,
+    @Inject(AI_CLIENT_RESOLVER)
+    private readonly resolveClient: AiClientResolver,
     private readonly prisma: PrismaService,
     private readonly workspace: WorkspaceContext,
     private readonly quota: QuotaService,
   ) {}
 
   get configured(): boolean {
-    return this.client !== null;
+    return this.resolveClient() !== null;
   }
 
   get model(): string | null {
-    return this.client?.model ?? null;
+    return this.resolveClient()?.model ?? null;
   }
 
   get provider(): AiProvider | null {
-    return this.client?.provider ?? null;
+    return this.resolveClient()?.provider ?? null;
   }
 
   requireModel(): string {
@@ -125,11 +127,11 @@ export class AiGateway {
     const client = this.requireClient();
     try {
       const completion = await client.structured(request);
-      await this.settle(id, 'counted', completion.usage);
+      await this.settle(id, 'counted', completion.usage, client.model);
       return completion;
     } catch (error) {
       if (error instanceof UnusableAnswerError) {
-        await this.settle(id, 'counted', error.usage);
+        await this.settle(id, 'counted', error.usage, client.model);
       }
       throw error;
     }
@@ -150,8 +152,9 @@ export class AiGateway {
   }
 
   private requireClient(): AiClient {
-    if (!this.client) throw new ConflictException(AI_NOT_CONFIGURED);
-    return this.client;
+    const client = this.resolveClient();
+    if (!client) throw new ConflictException(AI_NOT_CONFIGURED);
+    return client;
   }
 
   private exceeded(
@@ -177,11 +180,17 @@ export class AiGateway {
     id: string,
     status: 'counted' | 'released',
     usage: AiTokenUsage | null,
+    model?: string,
   ): Promise<void> {
     await this.prisma.aiCall
       .updateMany({
         where: { id, status: SETTLES_FROM[status] },
-        data: { status, settledAt: new Date(), ...usage },
+        data: {
+          status,
+          settledAt: new Date(),
+          ...(model !== undefined ? { model } : {}),
+          ...usage,
+        },
       })
       .catch((error: unknown) =>
         this.logger.error(`could not mark ai call ${id} ${status}`, error),

@@ -309,7 +309,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      DATABASE_URL: postgresql://asobeast:asobeast@localhost:5433/asobeast_bench
+      DATABASE_URL: postgresql://asobeast:asobeast@localhost:5434/asobeast_bench
       AUTH_SECRET: test-secret-test-secret-test-secret-0123456789
       POSTGRES_PASSWORD: asobeast
       BENCH_MAX_FANOUT_MS: "60000"

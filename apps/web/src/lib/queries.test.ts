@@ -1,5 +1,6 @@
 import {
   hashKey,
+  partialMatchKey,
   QueryClient,
   QueryObserver,
   type QueryKey,
@@ -833,6 +834,20 @@ describe("chartKeys", () => {
 });
 
 describe("actionKeys", () => {
+  it("covers the action reads of one app and of no other", () => {
+    const readsOf = (appId?: string) => [
+      actionsOptions({ status: ["OPEN"] }, appId).queryKey,
+      actionSummaryFor(appId).queryKey,
+      actionActivityOptions({ appId, days: 30 }).queryKey,
+    ];
+    const covered = (key: QueryKey) =>
+      actionKeys.readsOfApp(APP).some((root) => partialMatchKey(key, root));
+
+    expect(readsOf(APP).map(covered)).toEqual([true, true, true]);
+    expect(readsOf("another-app").map(covered)).toEqual([false, false, false]);
+    expect(readsOf().map(covered)).toEqual([false, false, false]);
+  });
+
   it("separates a global action list from an app scoped one", () => {
     expect(actionsOptions({}, APP).queryKey).not.toEqual(
       actionsOptions({}, undefined).queryKey,

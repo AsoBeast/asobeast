@@ -1,4 +1,5 @@
-import { captureWindowStart } from './capture-window';
+import { addUtcDays, CHECK_FRESH_DAYS } from '@asobeast/shared';
+import { captureDayFloor, captureWindowStart } from './capture-window';
 
 describe('captureWindowStart', () => {
   it.each([
@@ -26,6 +27,17 @@ describe('captureWindowStart', () => {
       expect(
         captureWindowStart(new Date(trigger), new Date(now)).toISOString(),
       ).toBe(expected);
+    },
+  );
+});
+
+describe('captureDayFloor', () => {
+  it.each(['2026-12-13T00:30:00.000Z', '2026-12-13T23:59:59.999Z'])(
+    'leaves room at %s for a position copied on its last fresh day across midnight',
+    (since) => {
+      expect(captureDayFloor(new Date(since))).toBe(
+        addUtcDays('2026-12-13', -(CHECK_FRESH_DAYS + 1)),
+      );
     },
   );
 });

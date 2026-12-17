@@ -13,6 +13,7 @@ import {
   FIRST_RUN_STAGES,
   type FirstRunStageStatus,
   type FirstRunStatus,
+  type WorkspaceRunStatus,
 } from '@asobeast/shared';
 import { AppModule } from '../src/app.module';
 import { asWorkspace } from './helpers/tenancy';
@@ -36,10 +37,15 @@ import { DailyBudgetService } from '../src/jobs/daily-budget.service';
 import { PipelineService } from '../src/jobs/pipeline.service';
 import { PipelineWorker } from '../src/jobs/pipeline.worker';
 import { requestsFor } from '../src/jobs/request-weights';
-import { utcToday } from '../src/rankings/rankings.support';
+import { DAY_MS, utcToday } from '../src/rankings/rankings.support';
 import { scrapedAppStoreRaw } from '../src/store-providers/app-store-scraped.fixture';
 
 const OTHER_WORKSPACE_ID = 'ws_jobs_other';
+
+const daysBefore =
+  (today: Date) =>
+  (days: number): Date =>
+    new Date(today.getTime() - days * DAY_MS);
 
 describe('Pipeline store routing (e2e)', () => {
   let app: INestApplication;
@@ -472,6 +478,76 @@ describe('Pipeline store routing (e2e)', () => {
       });
     });
 
+    it('counts only what active keywords hold, with the history capped', async () => {
+      const dayBefore = daysBefore(utcToday());
+      const appId = await seedApp(Store.APP_STORE, 'apple-first-run-counts');
+      await seedSnapshot(appId, 120);
+      const track = async (text: string, active: boolean, days: number[]) => {
+        const keyword = await prisma.keyword.create({
+          data: {
+            text,
+            store: Store.APP_STORE,
+            country: 'us',
+            metrics: { create: days.map((day) => ({ date: dayBefore(day) })) },
+          },
+        });
+        await prisma.trackedKeyword.create({
+          data: { appId, keywordId: keyword.id, source: 'MANUAL', active },
+        });
+        await prisma.keywordRanking.createMany({
+          data: days.map((day) => ({
+            appId,
+            workspaceId: DEFAULT_WORKSPACE_ID,
+            keywordId: keyword.id,
+            date: dayBefore(day),
+            position: null,
+          })),
+        });
+      };
+      const progress = async () => {
+        const status = await firstRunOf(appId);
+        return Object.fromEntries(
+          status.stages.map(({ stage, ready, total }) => [
+            stage,
+            [ready, total],
+          ]),
+        );
+      };
+      await track('journal', true, [0, 1]);
+      await track('diary', true, [1, 2]);
+      await track('paused', false, [7, 8, 9]);
+
+      expect(await progress()).toMatchObject({
+        keywords: [3, 3],
+        rankings: [2, 3],
+        scores: [2, 3],
+        reviews: [0, 1],
+        history: [3, FIRST_RUN_HISTORY_DAYS],
+      });
+
+      await track(
+        'planner',
+        true,
+        Array.from({ length: FIRST_RUN_HISTORY_DAYS + 5 }, (_, day) => day),
+      );
+      await prisma.review.create({
+        data: {
+          appId,
+          reviewId: 'first-run-review',
+          score: 5,
+          text: 'Fine',
+        },
+      });
+
+      expect(await progress()).toMatchObject({
+        keywords: [4, 4],
+        rankings: [3, 4],
+        scores: [3, 4],
+        reviews: [1, 1],
+        history: [FIRST_RUN_HISTORY_DAYS, FIRST_RUN_HISTORY_DAYS],
+      });
+    });
+
     it('never reports an app owned by another workspace', async () => {
       await prisma.workspace.upsert({
         where: { id: OTHER_WORKSPACE_ID },
@@ -563,6 +639,45 @@ describe('Pipeline store routing (e2e)', () => {
       });
       expect(status.lastCaptureAt).not.toBeNull();
       expect(status.paused).toBe(false);
+    });
+
+    it('counts a check by when it was written, whatever recent day it carries', async () => {
+      const dayBefore = daysBefore(utcToday());
+      const appId = await seedApp(Store.APP_STORE, 'apple-run-midnight');
+      await trackMore(appId, ['journal', 'diary', 'planner']);
+      const tracked = await prisma.trackedKeyword.findMany({
+        where: { appId },
+        select: { keywordId: true },
+      });
+      const [today, crossed, copied, old] = tracked;
+      const check = (
+        { keywordId }: { keywordId: string },
+        days: number,
+        createdAt = new Date(),
+      ) =>
+        prisma.keywordRanking.create({
+          data: {
+            appId,
+            workspaceId: DEFAULT_WORKSPACE_ID,
+            keywordId,
+            date: dayBefore(days),
+            createdAt,
+            position: 4,
+          },
+        });
+      await check(today, 0);
+      await check(crossed, 1);
+      await check(copied, 2);
+      await check(old, 2, dayBefore(2));
+
+      const workspace = (await api.get('/jobs/run-status').expect(200))
+        .body as WorkspaceRunStatus;
+
+      expect(stageOf(await runOf(appId), 'keywords')).toMatchObject({
+        ready: 3,
+        total: 4,
+      });
+      expect(workspace).toMatchObject({ captured: 3, tracked: 4 });
     });
 
     it('counts the listing captured today', async () => {

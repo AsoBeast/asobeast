@@ -1,7 +1,9 @@
 import type { ActionPlacement, MetadataField } from '@asobeast/shared';
 import {
   budgetOf,
+  FIELD_TAKEN_BLOCK,
   MarketPlan,
+  PLANNED_WORDS_BLOCK,
   planPlacements,
   PlannedKeyword,
 } from './placement-plan';
@@ -96,7 +98,11 @@ describe('planPlacements', () => {
   });
 
   it('spends a field once', () => {
-    const { planned: plan, left } = planPlacements(
+    const {
+      planned: plan,
+      waits,
+      left,
+    } = planPlacements(
       [
         planned('kw_a', 80, [placement('keywordField', 8, 10)]),
         planned('kw_b', 60, [placement('keywordField', 8, 10)]),
@@ -105,8 +111,19 @@ describe('planPlacements', () => {
     );
 
     expect(rooms(plan.get('kw_a'))).toEqual([['keywordField', true, 10]]);
-    expect(rooms(plan.get('kw_b'))).toEqual([['keywordField', false, 2]]);
+    expect(plan.get('kw_b')).toEqual([]);
+    expect(waits).toEqual(new Map([['kw_b', FIELD_TAKEN_BLOCK]]));
     expect(left.chars.get('keywordField')).toBe(2);
+  });
+
+  it('never swaps words in a field only another market of the group has full', () => {
+    const { planned: plan, waits } = planPlacements(
+      [planned('kw_a', 80, [placement('keywordField', 8, 10)])],
+      start([['keywordField', 5]]),
+    );
+
+    expect(plan.get('kw_a')).toEqual([]);
+    expect(waits).toEqual(new Map([['kw_a', FIELD_TAKEN_BLOCK]]));
   });
 
   it('moves to the next field with room', () => {
@@ -127,8 +144,8 @@ describe('planPlacements', () => {
     expect(rooms(plan.get('kw_b'))).toEqual([['subtitle', true, 12]]);
   });
 
-  it('reports a placement without room against what the plan left in its field', () => {
-    const { planned: plan } = planPlacements(
+  it('never swaps words in a field a planned addition already changes', () => {
+    const { planned: plan, waits } = planPlacements(
       [
         planned('kw_a', 80, [placement('keywordField', 8, 10)]),
         planned('kw_b', 60, [placement('keywordField', 12, 10)]),
@@ -136,23 +153,71 @@ describe('planPlacements', () => {
       start([['keywordField', 10]]),
     );
 
-    expect(rooms(plan.get('kw_b'))).toEqual([['keywordField', false, 2]]);
+    expect(plan.get('kw_b')).toEqual([]);
+    expect(waits.get('kw_b')).toBe(FIELD_TAKEN_BLOCK);
   });
 
-  it('counts the separator a placement without room needs after an earlier addition', () => {
-    const { planned: plan } = planPlacements(
-      [
-        planned('kw_a', 80, [worded('subtitle', 'photo editor', 12, 30)]),
-        planned('kw_b', 60, [
-          worded('subtitle', 'drawing tools for every artists', 31, 30),
+  it('swaps words of a full field for one keyword only', () => {
+    const { planned: plan, waits } = planPlacements(
+      ['kw_a', 'kw_b', 'kw_c'].map((id, index) =>
+        planned(id, 80 - index, [
+          placement('title', 10, 0),
+          placement('subtitle', 10, 2),
         ]),
-      ],
-      start([['subtitle', 30]]),
+      ),
+      start([
+        ['title', 0],
+        ['subtitle', 2],
+      ]),
     );
 
-    expect(plan.get('kw_b')).toEqual([
-      worded('subtitle', 'drawing tools for every artists', 32, 18),
-    ]);
+    expect(rooms(plan.get('kw_a'))).toEqual([['subtitle', false, 2]]);
+    expect(rooms(plan.get('kw_b'))).toEqual([['title', false, 0]]);
+    expect(plan.get('kw_c')).toEqual([]);
+    expect(waits).toEqual(new Map([['kw_c', FIELD_TAKEN_BLOCK]]));
+  });
+
+  it('swaps words of the keyword field before the subtitle and the title', () => {
+    const { planned: plan } = planPlacements(
+      [
+        planned('kw_a', 80, [
+          placement('title', 10, 0),
+          placement('subtitle', 10, 0),
+          placement('keywordField', 10, 0),
+        ]),
+      ],
+      start(),
+    );
+
+    expect(rooms(plan.get('kw_a'))).toEqual([['keywordField', false, 0]]);
+  });
+
+  it('names the words a swap keeps and drops them from an addition that fits', () => {
+    const { planned: plan } = planPlacements(
+      [
+        planned('kw_a', 80, [worded('subtitle', 'budget planner', 14, 30)]),
+        planned('kw_b', 60, [
+          {
+            ...worded('keywordField', 'budget,tracker', 15, 8),
+            keeps: ['maps'],
+          },
+        ]),
+        planned('kw_c', 40, [
+          { ...worded('title', 'habit', 6, 0), keeps: ['focus'] },
+        ]),
+      ],
+      start([
+        ['subtitle', 30],
+        ['keywordField', 8],
+        ['title', 0],
+      ]),
+    );
+
+    expect(plan.get('kw_b')?.[0]).not.toHaveProperty('keeps');
+    expect(plan.get('kw_c')?.[0]).toMatchObject({
+      room: false,
+      keeps: ['focus'],
+    });
   });
 
   it('breaks ties by keyword id', () => {
@@ -165,17 +230,17 @@ describe('planPlacements', () => {
     );
 
     expect(plan.get('kw_a')?.[0].room).toBe(true);
-    expect(plan.get('kw_b')?.[0].room).toBe(false);
+    expect(plan.get('kw_b')).toEqual([]);
   });
 
-  it('never spends a placement without room', () => {
+  it('spends every free character of a field whose words it swaps', () => {
     const { planned: plan, left } = planPlacements(
       [planned('kw_a', 80, [placement('subtitle', 12, 4)])],
       start([['subtitle', 4]]),
     );
 
     expect(rooms(plan.get('kw_a'))).toEqual([['subtitle', false, 4]]);
-    expect(left.chars.get('subtitle')).toBe(4);
+    expect(left.chars.get('subtitle')).toBe(0);
   });
 
   it('offers only the field it reserved when one fits', () => {
@@ -239,13 +304,13 @@ describe('planPlacements', () => {
         planned('kw_a', 80, [worded('subtitle', 'expense planner', 15, 30)]),
         planned('kw_b', 60, [worded('subtitle', 'savings tracker', 15, 30)]),
       ],
-      start([['subtitle', 30]]),
+      start([['subtitle', 40]]),
     );
 
     expect(plan.get('kw_b')).toEqual([
-      worded('subtitle', 'savings tracker', 16, 15),
+      worded('subtitle', 'savings tracker', 16, 25),
     ]);
-    expect(left.chars.get('subtitle')).toBe(15);
+    expect(left.chars.get('subtitle')).toBe(9);
   });
 
   it('leaves out of a keyword field addition the words an earlier addition plans', () => {
@@ -289,7 +354,11 @@ describe('planPlacements', () => {
   });
 
   it('plans nothing for a keyword whose every placement repeats a planned word', () => {
-    const { planned: plan, left } = planPlacements(
+    const {
+      planned: plan,
+      waits,
+      left,
+    } = planPlacements(
       [
         planned('kw_a', 80, [worded('subtitle', 'photo editor', 12, 30)]),
         planned('kw_b', 60, [worded('subtitle', 'photo filter', 12, 30)]),
@@ -298,6 +367,7 @@ describe('planPlacements', () => {
     );
 
     expect(plan.get('kw_b')).toEqual([]);
+    expect(waits.get('kw_b')).toBe(PLANNED_WORDS_BLOCK);
     expect(left.chars.get('subtitle')).toBe(18);
   });
 

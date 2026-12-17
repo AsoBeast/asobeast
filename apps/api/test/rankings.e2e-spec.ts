@@ -319,6 +319,65 @@ describe('RankingsController serp-movers (e2e)', () => {
     });
   });
 
+  it('answers the newest movers when more apps entered than a statement takes parameters', async () => {
+    const keywords = 120;
+    const days = 30;
+    const newestDay = utcMidnight(0).toISOString().slice(0, 10);
+    const you = await prisma.app.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        store: Store.APP_STORE,
+        storeAppId: 'self-store',
+        country: 'us',
+        name: 'You',
+      },
+    });
+    const rival = await prisma.app.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        store: Store.APP_STORE,
+        storeAppId: 'rival-store',
+        country: 'us',
+        name: 'Rival',
+        isCompetitor: true,
+        primaryAppId: you.id,
+      },
+    });
+    await prisma.$executeRaw`
+      INSERT INTO "Keyword" ("id", "text", "store", "country")
+      SELECT 'mover-' || k, 'phrase ' || k, 'APP_STORE', 'us'
+      FROM generate_series(1, ${keywords}::int) k`;
+    await prisma.$executeRaw`
+      INSERT INTO "TrackedKeyword" ("appId", "keywordId", "source")
+      SELECT ${you.id}, 'mover-' || k, 'MANUAL'
+      FROM generate_series(1, ${keywords}::int) k`;
+    await prisma.$executeRaw`
+      INSERT INTO "SerpEntry"
+        ("keywordId", "date", "position", "storeAppId", "title")
+      SELECT 'mover-' || k, ${newestDay}::date - d, p,
+             CASE WHEN d = 0 AND p = 1 THEN 'rival-store'
+                  ELSE 'entrant-' || k || '-' || d || '-' || p END, 'Entrant'
+      FROM generate_series(1, ${keywords}::int) k,
+           generate_series(0, ${days}::int) d,
+           generate_series(1, 10) p`;
+
+    const response = await api
+      .get(`/apps/${you.id}/serp-movers?days=${days}`)
+      .expect(200);
+
+    const { items } = response.body as SerpMovers;
+    expect(items).toHaveLength(50);
+    for (const item of items) {
+      expect(item).toMatchObject({
+        date: newestDay,
+        position: 1,
+        storeAppId: 'rival-store',
+        appId: rival.id,
+        isCompetitor: true,
+      });
+    }
+  });
+
   it('leaves entrants below the top 10 out of serp movers', async () => {
     const you = await prisma.app.create({
       data: {

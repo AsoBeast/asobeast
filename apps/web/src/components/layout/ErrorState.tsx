@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   useQuery,
@@ -10,11 +10,11 @@ import {
 import { RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { recoveryFor, type RecoveryScope } from "@/lib/error-recovery";
-import { reportBrowserError, worthReporting } from "@/lib/error-reporting";
 import { useRemovalFocusRecovery } from "@/lib/focus-handoff";
 import { MAIN_CONTENT_ID } from "@/lib/main-content";
 import { oncePerError } from "@/lib/once-per-error";
 import { refetchFailedQueries, webHealthOptions } from "@/lib/queries";
+import { useReportUnexpected } from "@/lib/use-report-unexpected";
 import { cn } from "@/lib/utils";
 
 const LAYOUT = {
@@ -30,7 +30,15 @@ const LAYOUT = {
     title: "text-title",
     body: "",
   },
+  embedded: {
+    root: "items-center justify-center gap-3 text-center",
+    text: "gap-1",
+    title: "font-medium",
+    body: "max-w-prose",
+  },
 } as const;
+
+export type ErrorLayout = keyof typeof LAYOUT;
 
 export function ErrorState({
   error,
@@ -44,7 +52,7 @@ export function ErrorState({
   retry: () => void;
   title?: string;
   scope?: RecoveryScope;
-  layout?: keyof typeof LAYOUT;
+  layout?: ErrorLayout;
   className?: string;
 }) {
   const classes = LAYOUT[layout];
@@ -63,9 +71,7 @@ export function ErrorState({
       retry();
     });
 
-  useEffect(() => {
-    if (worthReporting(error)) void reportBrowserError(error);
-  }, [error]);
+  useReportUnexpected(error);
 
   return (
     <div role="alert" className={cn("flex flex-col", classes.root, className)}>

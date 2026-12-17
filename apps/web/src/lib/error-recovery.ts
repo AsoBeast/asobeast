@@ -1,7 +1,7 @@
 import {
+  answerOf,
   ApiError,
   apiErrorDigestOf,
-  readApiErrorDigest,
   type ApiErrorDigest,
 } from "@/lib/api";
 import { formatRelativeTime } from "@/lib/format";
@@ -22,7 +22,7 @@ type Explanation = Omit<Recovery, "expected">;
 
 const GENERIC: Recovery = {
   title: "Something went wrong",
-  body: "The request could not be completed. Trying again usually clears a transient failure.",
+  body: "The request did not finish. Try again.",
   action: { kind: "retry" },
   expected: false,
 };
@@ -44,7 +44,7 @@ export function isLostRequest(error: unknown): boolean {
 const BY_STATUS: Record<number, Explanation> = {
   401: {
     title: "Your session expired",
-    body: "Sign in again to keep working — nothing was lost.",
+    body: "Sign in again to keep working. Nothing was lost.",
     action: { kind: "link", href: "/login", label: "Sign in" },
   },
   402: {
@@ -63,8 +63,8 @@ const BY_STATUS: Record<number, Explanation> = {
     action: { kind: "link", href: "/", label: "Back to apps" },
   },
   504: {
-    title: "The API did not answer in time",
-    body: "AsoBeast runs on your own machine. Check that the api container is up and that the database and Redis are reachable, then try again.",
+    title: "This took too long",
+    body: "AsoBeast did not answer in time. Try again in a minute.",
     action: { kind: "retry" },
   },
 };
@@ -101,13 +101,25 @@ function refused({
   };
 }
 
+function busy(retryAfterSeconds: number): Explanation {
+  return {
+    title: "This could not be loaded",
+    body: `The server is busy right now. Your data is safe. ${reopens(retryAfterSeconds)}`,
+    action: { kind: "retry" },
+  };
+}
+
 function explanationFor(
   digest: ApiErrorDigest,
   scope: RecoveryScope | undefined,
 ): Explanation | undefined {
-  if (digest.statusCode === 429) return refused(digest);
-  const scoped = scope && BY_SCOPED_STATUS[scope][digest.statusCode];
-  return scoped || BY_STATUS[digest.statusCode];
+  const { statusCode, retryAfterSeconds } = digest;
+  if (statusCode === 429) return refused(digest);
+  if (statusCode === 503 && retryAfterSeconds !== null) {
+    return busy(retryAfterSeconds);
+  }
+  const scoped = scope && BY_SCOPED_STATUS[scope][statusCode];
+  return scoped || BY_STATUS[statusCode];
 }
 
 function byStatus(
@@ -118,13 +130,8 @@ function byStatus(
   return known ? { ...known, expected: true } : null;
 }
 
-function digestOf(error: unknown): string | undefined {
-  const digest: unknown = (error as { digest?: unknown })?.digest;
-  return typeof digest === "string" ? digest : undefined;
-}
-
 export function isExplainedRefusal(error: unknown): boolean {
-  const digest = readApiErrorDigest(digestOf(error));
+  const digest = answerOf(error);
   return (
     digest !== null &&
     digest.statusCode < 500 &&
@@ -150,6 +157,6 @@ export function recoveryFor(error: unknown, scope?: RecoveryScope): Recovery {
 
   if (isLostRequest(error)) return LOST_REQUEST;
 
-  const digest = readApiErrorDigest(digestOf(error));
+  const digest = answerOf(error);
   return (digest && byStatus(digest, scope)) ?? GENERIC;
 }

@@ -2,7 +2,7 @@ import {
   enteredTopTenSince,
   leftTopTenSince,
   overtakeSince,
-  RANK_MOVE_SERIES_LENGTH,
+  RANK_MOVE_EARLIER_CHECKS,
   rankMoveSince,
 } from './competitor-rank-moves';
 import { DepthCheck } from './competitor-recent-checks';
@@ -330,8 +330,9 @@ describe('rankMoveSince', () => {
       checks(
         ...positions.map((position, index): Entry => [days[index], position]),
       );
+    const moving = days.filter((day) => day >= SINCE).length;
     const newest = (positions: number[]): DepthCheck[] =>
-      series(positions).slice(0, RANK_MOVE_SERIES_LENGTH);
+      series(positions).slice(0, moving + RANK_MOVE_EARLIER_CHECKS);
 
     expect(rankMoveSince(newest(you), newest(rival), SINCE)).toEqual(
       rankMoveSince(series(you), series(rival), SINCE),

@@ -114,6 +114,51 @@ describe('measureOutcome', () => {
     });
   });
 
+  it.each([
+    ['worsened', 45, null, 30],
+    ['improved', null, 45, 30],
+    ['worsened', 200, null, 200],
+    ['unchanged', null, null, 30],
+  ])(
+    'reads a keyword as %s when it goes from %s to %s in a list of %s apps',
+    (verdict, before, after, depth) => {
+      const outcome = measureOutcome(
+        trend([point(0, before), point(5, after)], { depth }),
+        CLOSED,
+      );
+
+      expect(outcome).toMatchObject({ before, after, verdict });
+      expect(Math.sign(outcome.change ?? 0)).toBe(
+        { worsened: 1, improved: -1, unchanged: 0 }[verdict],
+      );
+    },
+  );
+
+  it('reads a day without a conversion rate as a day without data', () => {
+    const conversion = {
+      metric: 'conversion',
+      direction: 'higher_is_better',
+      depth: null,
+    } as const;
+
+    expect(
+      measureOutcome(
+        trend(
+          [point(-1, 4), point(0, null), point(4, 3), point(5, null)],
+          conversion,
+        ),
+        CLOSED,
+      ),
+    ).toMatchObject({
+      before: 4,
+      beforeDate: key(-1),
+      after: 3,
+      afterDate: key(4),
+      change: -1,
+      verdict: 'worsened',
+    });
+  });
+
   it('rounds the change to one decimal', () => {
     const rating = { metric: 'rating', direction: 'higher_is_better' } as const;
 

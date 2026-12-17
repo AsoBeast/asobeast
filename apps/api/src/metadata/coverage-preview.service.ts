@@ -22,13 +22,18 @@ import {
   draftOverEmptyListing,
   draftMarkets,
   DraftTarget,
+  editedFields,
   previewKeywords,
   previewTargets,
   withDraft,
 } from './draft-coverage';
 import { draftWastedWords } from './draft-wasted-words';
 import { CoverageSources } from './keyword-coverage-judge';
-import { lintContextOf, listingFieldAudits } from './listing-field-audits';
+import {
+  lintContextOf,
+  listingFieldAudits,
+  liveFieldAudits,
+} from './listing-field-audits';
 import { keywordFieldOf, listingSurfaces } from './listing-surfaces';
 
 export const COMPETITOR_DRAFT_REFUSAL =
@@ -157,15 +162,19 @@ export class CoveragePreviewService {
         : { country: target.country }),
       markets: judged,
       waitingMarkets: waiting,
-      fields: listingFieldAudits(
+      fields: liveFieldAudits(
         app.store,
-        texts,
-        lintContextOf(texts, {
-          appName,
-          competitorNames: competitors,
-          trackedKeywords: trackedTexts,
-          ownNames,
-        }),
+        listingFieldAudits(
+          app.store,
+          texts,
+          lintContextOf(texts, {
+            appName,
+            competitorNames: competitors,
+            trackedKeywords: trackedTexts,
+            ownNames,
+          }),
+        ),
+        editedFields(draftedListing(app, sources, target, judged[0]), listing),
       ),
       keywords,
       wastedWords: draftWastedWords(

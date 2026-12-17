@@ -1,11 +1,16 @@
 import { sameWord } from '../scoring/plurals';
 import { SerpLeader } from '../scoring/score-signals';
+import { LEGAL_FORMS } from '../scoring/serp-flags';
 import {
   BRAND_NAME_MAX_WORDS,
-  titleWordsOf,
+  containsName,
+  contentWords,
   developerWordsOf,
+  JOINED_NAME_MIN_CHARS,
   leaderBrandWordsOf,
+  registeredWordsOf,
   spellsJoined,
+  titleWordsOf,
 } from './brand-words';
 import { describedByOthers } from './descriptive-phrase';
 import { latinSpellingOf } from './latin-spelling';
@@ -30,6 +35,7 @@ export const LEADER_FAMILY_LEAD_FACTOR = 2;
 export const LEADER_PUBLISHER_RANKS = 4;
 export const LEADER_PUBLISHER_MIN = 3;
 export const LEADER_NAME_MIN_LEADERS = 5;
+export const LEADER_NAMESAKE_GROUPS = 2;
 export const UNWRITTEN_NAME_MIN_TITLES = 3;
 
 const FAMILY_GROUP = Symbol('family');
@@ -281,6 +287,66 @@ function holdsRivalName(
   });
 }
 
+const COMPANY_WORDS: ReadonlySet<string> = new Set([
+  'group',
+  'interactive',
+  'media',
+  'software',
+  'team',
+  'technologies',
+  'technology',
+]);
+
+const isPublishedBy = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => {
+  const registered = registeredWordsOf(leader.developer);
+  const rest = registered.slice(words.length);
+  return (
+    sameWords(registered.slice(0, words.length), words) &&
+    rest.every((word) => LEGAL_FORMS.has(word) || COMPANY_WORDS.has(word)) &&
+    (rest.length === 0 || rest.some((word) => LEGAL_FORMS.has(word)))
+  );
+};
+
+const CAMEL_HEAD = /^[\p{L}\p{M}]*?\p{Ll}\p{M}*(?=\p{Lu})/u;
+
+const opensCamelCase = (title: string, name: string): boolean =>
+  name.length >= JOINED_NAME_MIN_CHARS &&
+  contentWords(CAMEL_HEAD.exec(title.trim())?.[0] ?? '').join('') === name;
+
+const opensTitle = (leader: SerpLeader, words: readonly string[]): boolean =>
+  leadsTitle(leader, words) || opensCamelCase(leader.title, words.join(''));
+
+function keepsPublishedName(
+  publisher: SerpLeader,
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): boolean {
+  const namesakes = leaders.filter(
+    (leader) =>
+      groupKey(leader) !== groupKey(publisher) && carriesKeyword(leader, words),
+  );
+  return (
+    !namesakes.some((leader) => isOwnLeader(leader, own)) &&
+    new Set(namesakes.map(groupKey)).size <= LEADER_NAMESAKE_GROUPS
+  );
+}
+
+const publishedUnderTheName: LeaderWay = (words, leaders, own) =>
+  !containsName(own.listingWords ?? [], words) &&
+  leaders
+    .slice(0, LEADER_BRAND_RANKS)
+    .some(
+      (leader) =>
+        !isOwnLeader(leader, own) &&
+        opensTitle(leader, words) &&
+        isPublishedBy(leader, words) &&
+        keepsPublishedName(leader, words, leaders, own),
+    );
+
 const LATIN_LETTER = /\p{Script=Latin}/u;
 
 const publisherWordOf = (leader: SerpLeader): string | undefined =>
@@ -337,5 +403,6 @@ const WAYS: readonly LeaderWay[] = [
   publisherOwns,
   holdsFirstLeaderName,
   holdsRivalName,
+  publishedUnderTheName,
   answeredByOnePublisher,
 ];

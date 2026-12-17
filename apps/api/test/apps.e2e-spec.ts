@@ -26,6 +26,8 @@ import { AppsService } from '../src/apps/apps.service';
 import { FirstRunScheduler } from '../src/apps/first-run.scheduler';
 import { DEFERRED_JOB_OPTIONS } from '../src/jobs/job-options';
 import { FirstPositionChecks } from '../src/keywords/first-position-checks';
+import { KeywordsService } from '../src/keywords/keywords.service';
+import { RedisUnavailableError } from '../src/redis/redis.errors';
 import { ListingCaptureService } from '../src/apps/listing-capture.service';
 import { SubtitleBackfill } from '../src/apps/subtitle-backfill.service';
 import {
@@ -1411,6 +1413,47 @@ describe('AppsController (e2e)', () => {
       expect(await countOn(QUEUES.APP_STORE, JOBS.CHECK_KEYWORD)).toBe(tracked);
       expect(await countOn(QUEUES.APP_STORE, JOBS.SCORE_KEYWORD)).toBe(tracked);
       expect(await countOn(QUEUES.APP_STORE, JOBS.SYNC_REVIEWS)).toBe(1);
+    });
+
+    it('finishes the setup of an import that stopped after its listing was stored', async () => {
+      const failing = jest
+        .spyOn(app.get(KeywordsService), 'trackFromSnapshot')
+        .mockRejectedValueOnce(new RedisUnavailableError(5));
+      await api.post('/apps').send({ url: APP_STORE_URL }).expect(503);
+      failing.mockRestore();
+      const [{ id }] = await prisma.app.findMany({ select: { id: true } });
+      expect(await trackedCount(id)).toBe(0);
+      registry.getAppCalls = [];
+
+      const retried = await importApp(APP_STORE_URL);
+
+      const tracked = await trackedCount(id);
+      expect(retried.id).toBe(id);
+      expect(tracked).toBeGreaterThan(0);
+      expect(registry.getAppCalls).toEqual([]);
+      expect(await countOn(QUEUES.PIPELINE, JOBS.ACTIONS)).toBe(1);
+      expect(await countOn(QUEUES.APP_STORE, JOBS.CHECK_KEYWORD)).toBe(tracked);
+      expect(await countOn(QUEUES.APP_STORE, JOBS.SCORE_KEYWORD)).toBe(tracked);
+      expect(await countOn(QUEUES.APP_STORE, JOBS.SYNC_REVIEWS)).toBe(1);
+      await expect(
+        prisma.app.findUnique({
+          where: { id },
+          select: { importPending: true },
+        }),
+      ).resolves.toEqual({ importPending: false });
+    });
+
+    it('leaves the keywords an owner removed after the import finished', async () => {
+      const imported = await importApp(APP_STORE_URL);
+      await prisma.trackedKeyword.deleteMany({ where: { appId: imported.id } });
+      await obliterateQueues(app);
+      await pauseQueues(app);
+
+      await importApp(APP_STORE_URL);
+
+      expect(await trackedCount(imported.id)).toBe(0);
+      expect(await countOn(QUEUES.PIPELINE, JOBS.ACTIONS)).toBe(0);
+      expect(await countOn(QUEUES.APP_STORE, JOBS.SYNC_REVIEWS)).toBe(0);
     });
 
     it('still imports when the first pass cannot be scheduled', async () => {

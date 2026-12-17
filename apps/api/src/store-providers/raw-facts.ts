@@ -164,6 +164,10 @@ export function storeDeveloperNameOf(raw: unknown): string | null {
   return trimmedString(asRecord(raw)?.developer);
 }
 
+export function storePackageIdOf(raw: unknown): string | null {
+  return nonEmptyString(asRecord(raw)?.appId);
+}
+
 export function ratingCountsOf(value: unknown): RatingCounts | null {
   const histogram = asRecord(value);
   if (!histogram) {

@@ -16,7 +16,7 @@ import { aiPeriodOf, secondsUntil } from '../src/ai/ai-period';
 import {
   AiCompletion,
   AiStructuredRequest,
-  OPENAI_CLIENT,
+  AI_CLIENT_RESOLVER,
   UnusableAnswerError,
   classifyRequestError,
 } from '../src/ai/openai.client';
@@ -157,8 +157,8 @@ describe('Monthly AI allowance (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(OPENAI_CLIENT)
-      .useValue(fakeAiClient)
+      .overrideProvider(AI_CLIENT_RESOLVER)
+      .useValue(() => fakeAiClient)
       .overrideProvider(StoreProviderRegistry)
       .useValue({
         get: () => {

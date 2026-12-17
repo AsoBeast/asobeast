@@ -23,6 +23,20 @@ test("lists actions sorted by estimated impact", async ({ page }) => {
   await expect(first.getByText("88", { exact: false })).toBeVisible();
 });
 
+for (const path of ["/actions", "/apps/app-1/actions"]) {
+  test(`${path} ends by saying its suggestions can be wrong`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+
+    await expect(
+      page.getByText(
+        "Suggestions come from fixed rules over your stored data and can be wrong. Check them before you change your listing.",
+      ),
+    ).toBeVisible();
+  });
+}
+
 test("the summary counts agree with the listed actions", async ({
   request,
 }) => {

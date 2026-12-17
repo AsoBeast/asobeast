@@ -5,6 +5,7 @@ import {
   LEADER_FAMILY_MIN_CARRIERS,
   LEADER_IMITATOR_GROUPS,
   LEADER_NAME_MIN_LEADERS,
+  LEADER_NAMESAKE_GROUPS,
   LEADER_PUBLISHER_MIN,
   LEADER_PUBLISHER_RANKS,
   namedByLeaders,
@@ -333,7 +334,7 @@ describe('a brand other apps also carry', () => {
 
   it('allows one other developer only beside an exact name', () => {
     expect(LEADER_IMITATOR_GROUPS).toBe(1);
-    const exact = leader('Acme', 'Acme Corp');
+    const exact = leader('Acme', 'Studio A');
     expect(
       namedByLeaders(['acme'], [exact, leader('Acme Lite', 'Clone A')], OWN),
     ).toBe(true);
@@ -350,11 +351,7 @@ describe('a brand other apps also carry', () => {
     expect(
       namedByLeaders(
         ['acme'],
-        [
-          FILLER[0],
-          leader('Acme', 'Acme Corp'),
-          leader('Acme Lite', 'Clone A'),
-        ],
+        [FILLER[0], leader('Acme', 'Studio A'), leader('Acme Lite', 'Clone A')],
         OWN,
       ),
     ).toBe(false);
@@ -1425,6 +1422,162 @@ describe('a phrase other publishers describe their apps with', () => {
         ],
         OWN,
       ),
+    ).toBe(false);
+  });
+});
+
+describe('a leader published under the keyword', () => {
+  const PUSHOVER = leader('Pushover Notifications', 'Pushover, LLC');
+  const carrying = (count: number, name = 'Pushover') =>
+    Array.from({ length: count }, (_, index) =>
+      leader(`${name} ${index}D`, `Studio ${index}`),
+    );
+  const published = (
+    word: string,
+    title: string,
+    developer: string,
+    own: OwnIdentity = OWN,
+  ) =>
+    namedByLeaders(
+      [word],
+      [
+        leader(title, developer),
+        leader('Storm Alerts', 'Studio X'),
+        leader('Route Finder', 'Studio Y'),
+        ...carrying(2, word),
+      ],
+      own,
+    );
+
+  it('reads the keyword as its brand beside two other developers', () => {
+    expect(LEADER_NAMESAKE_GROUPS).toBe(2);
+    expect(
+      namedByLeaders(
+        ['pushover'],
+        [PUSHOVER, ...FILLER, ...carrying(LEADER_NAMESAKE_GROUPS)],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('reads the exact name of a company as its brand beside two imitators', () => {
+    expect(
+      namedByLeaders(
+        ['acme'],
+        [
+          leader('Acme', 'Acme Corp'),
+          leader('Acme Lite', 'Clone A'),
+          leader('Acme Pro', 'Clone B'),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it('reads a word three other developers carry as no brand', () => {
+    expect(
+      namedByLeaders(
+        ['pushover'],
+        [PUSHOVER, ...FILLER, ...carrying(LEADER_NAMESAKE_GROUPS + 1)],
+        OWN,
+      ),
+    ).toBe(false);
+  });
+
+  it.each([
+    ['dave', 'Dave: Credit & Cash', 'Dave'],
+    ['twitch', 'Twitch: Live Streaming', 'Twitch Interactive, Inc.'],
+    ['mano', 'MANO food & products delivery', 'Mano group Ltd'],
+  ])('reads %s in "%s" by %s', (word, title, developer) => {
+    expect(published(word, title, developer)).toBe(true);
+  });
+
+  it.each([
+    ['budget', 'Budget: Money Planner', 'Budget Apps'],
+    ['calculator', 'Calculator Plus', 'Calculator Labs'],
+    ['piano', 'Piano Lessons', 'Piano Studio'],
+    ['chess', 'Chess Online', 'Chess Mobile Ltd'],
+    ['zeta', 'Zeta 1', 'Zeta Games'],
+    ['weather', 'Weather Radar', 'Weather Team'],
+    ['coffee', 'Coffee Maps', 'Coffee Company'],
+    ['shop', 'Shop: Track, Pay, Discover', 'Shopify Inc.'],
+    ['sans', 'SANS OnDemand', 'SANS Institute'],
+    ['fish', 'Fishbrain - Fishing App', 'FishBrain'],
+  ])('reads no brand in %s from "%s" by %s', (word, title, developer) => {
+    expect(published(word, title, developer)).toBe(false);
+  });
+
+  it('reads a title that joins the keyword to a capitalised word', () => {
+    expect(
+      namedByLeaders(
+        ['anki'],
+        [
+          leader('AnkiMobile Flashcards', 'Anki Software, LLC'),
+          leader('Noji (formerly Anki Pro)', 'DELIGHTHUB PTE. LTD.'),
+          leader('Anki Flashcards by Renki', 'TheRoaming, Inc'),
+        ],
+        OWN,
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['memo', 'Memorise: Learn Texts', 'Memo Ltd'],
+    ['note', 'Notebook', 'Note, Inc.'],
+    ['note', 'NOTEBOOK', 'Note, Inc.'],
+  ])(
+    'reads no brand in %s from the longer word that opens "%s"',
+    (word, title, developer) => {
+      expect(published(word, title, developer)).toBe(false);
+    },
+  );
+
+  it('needs the title to open with the keyword too', () => {
+    expect(published('weather', 'Storm Radar', 'Weather Inc')).toBe(false);
+  });
+
+  it('reads the same class wherever the app ranks in the first three', () => {
+    const others = [...FILLER, ...carrying(2)];
+    const at = (rank: number) =>
+      namedByLeaders(
+        ['pushover'],
+        [...others.slice(0, rank), PUSHOVER, ...others.slice(rank)],
+        OWN,
+      );
+
+    expect([0, 1, 2, 3].map(at)).toEqual([true, true, true, false]);
+  });
+
+  it('reads no rival brand in a name the own app carries too', () => {
+    const own = leader('Pushover 3D', 'Gameloops', '42');
+
+    expect(
+      namedByLeaders(['pushover'], [PUSHOVER, ...FILLER, own], {
+        appIds: ['42'],
+        developerWords: [],
+      }),
+    ).toBe(false);
+  });
+
+  it('reads no rival brand in a word the own listing holds', () => {
+    const listing = (...listingWords: string[]): OwnIdentity => ({
+      ...OWN,
+      listingWords,
+    });
+    const budget = (own: OwnIdentity) =>
+      published('budget', 'Budget: Money Planner', 'Budget, Inc.', own);
+
+    expect(budget(listing('budget', 'planner'))).toBe(false);
+    expect(budget(listing('budgets'))).toBe(false);
+    expect(budget(listing('expense', 'tracker'))).toBe(true);
+  });
+
+  it('never reads the own app', () => {
+    expect(
+      namedByLeaders(['pushover'], [PUSHOVER, ...FILLER, ...carrying(2)], {
+        appIds: [],
+        developerWords: developerWordsOf('Pushover, LLC'),
+      }),
     ).toBe(false);
   });
 });

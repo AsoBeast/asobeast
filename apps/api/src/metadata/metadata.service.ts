@@ -3,21 +3,24 @@ import { Store } from '@prisma/client';
 import {
   AppStoreLocalization,
   assertStorefront,
+  isStorefront,
   MetadataAuditResult,
   ScreenshotItem,
+  TrackedKeywordItem,
 } from '@asobeast/shared';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { competitorNames } from './competitor-names';
-import { loadOwnNames } from './own-names';
+import { loadOwnNames, loadProvenName } from './own-names';
 import { LoadedCoverage, loadCoverageSources } from './coverage-sources';
 import {
   draftedListing,
   draftTargetIn,
+  editedFields,
   ListingDraftTexts,
   withDraft,
 } from './draft-coverage';
-import { JudgedApp } from './keyword-coverage-judge';
+import { CoverageSources, JudgedApp } from './keyword-coverage-judge';
 import { KeywordPlacements, marketPlacements } from './keyword-placements';
 import {
   actionCoverageOf,
@@ -43,6 +46,19 @@ export type ActionsMetadataAudit = Omit<MetadataAuditResult, 'coverage'> & {
 export interface ListingDraft {
   texts: ListingDraftTexts;
   localization: AppStoreLocalization | null;
+}
+
+export interface AppListings {
+  active: TrackedKeywordItem[];
+  sources: CoverageSources;
+  provenName: string | null;
+}
+
+interface AuditView {
+  country?: string;
+  localization?: AppStoreLocalization | null;
+  draft?: ListingDraft | null;
+  listings?: AppListings;
 }
 
 interface AssembledAudit {
@@ -103,59 +119,88 @@ export class MetadataService {
     localization: AppStoreLocalization | null = null,
     draft: ListingDraftTexts | null = null,
   ): Promise<MetadataAuditResult> {
-    const { result } = await this.assembled(
-      appId,
+    const { result } = await this.assembled(appId, {
       country,
       localization,
-      draft && { texts: draft, localization: null },
-    );
+      draft: draft && { texts: draft, localization: null },
+    });
     return result;
+  }
+
+  async listingsOf(
+    appId: string,
+    tracked: readonly TrackedKeywordItem[],
+    markets: readonly string[] = [],
+  ): Promise<AppListings> {
+    const app = await this.ensureApp(appId);
+    const active = tracked.filter(
+      (item) =>
+        item.active &&
+        (item.country === app.country || isStorefront(app.store, item.country)),
+    );
+    const [{ sources }, provenName] = await Promise.all([
+      loadCoverageSources(
+        this.prisma,
+        app,
+        [...markets, ...active.map((item) => item.country)],
+        { market: app.country, localization: null },
+      ),
+      loadProvenName(this.prisma, app),
+    ]);
+    return { active, sources, provenName };
   }
 
   async auditForActions(
     appId: string,
     country: string,
+    listings: AppListings,
     draft: ListingDraft | null = null,
   ): Promise<ActionsMetadataAudit> {
-    const { result, inputs, built } = await this.assembled(
-      appId,
+    const { result, inputs, built } = await this.assembled(appId, {
       country,
-      null,
       draft,
-    );
+      listings,
+    });
     return {
       ...result,
       coverage: actionCoverageOf(built),
-      placements: marketPlacements(inputs, built),
+      placements: marketPlacements(
+        inputs,
+        built,
+        listings.active,
+        listings.provenName,
+      ),
       subtitleUnread: inputs.view?.subtitleUnread === true,
     };
   }
 
   private async assembled(
     appId: string,
-    country: string | undefined,
-    localization: AppStoreLocalization | null,
-    draft: ListingDraft | null,
+    { country, localization = null, draft = null, listings }: AuditView,
   ): Promise<AssembledAudit> {
     const app = await this.ensureApp(appId);
     const market = country ?? app.country;
     if (market !== app.country) {
       assertStorefront(app.store, market);
     }
-    const [tracked, competitors, ownNames] = await Promise.all([
-      this.keywords.listTracked(appId, undefined, country, {
-        brandFacts: app.store === Store.APP_STORE,
-      }),
+    const [active, competitors, ownNames] = await Promise.all([
+      listings
+        ? listings.active.filter((item) => item.country === market)
+        : this.activeKeywords(app, country),
       competitorNames(this.prisma, appId),
       loadOwnNames(this.prisma, app),
     ]);
-    const active = tracked.filter((item) => item.active);
-    const loaded = await loadCoverageSources(
-      this.prisma,
-      app,
-      active.map((item) => item.country),
-      { market, localization },
-    );
+    const loaded = listings
+      ? {
+          sources: listings.sources,
+          view: listings.sources.listings.get(market),
+        }
+      : await loadCoverageSources(
+          this.prisma,
+          app,
+          active.map((item) => item.country),
+          { market, localization },
+        );
     refuseMissingView(loaded.view, app.country, market, localization);
     const { sources, view } = draft
       ? draftedSources(app, { market, localization }, loaded, draft)
@@ -170,6 +215,7 @@ export class MetadataService {
       ownNames,
       sources,
       view,
+      editedFields: draft ? editedFields(loaded.view, view) : new Set(),
     };
     const built = buildListingAudit(inputs);
     const { fields, coverage, keywordFieldSuggestion } = built;
@@ -206,6 +252,19 @@ export class MetadataService {
         ...(localization === null ? {} : { localization }),
       },
     };
+  }
+
+  private async activeKeywords(
+    app: { id: string; store: Store },
+    country: string | undefined,
+  ): Promise<TrackedKeywordItem[]> {
+    const tracked = await this.keywords.listTracked(
+      app.id,
+      undefined,
+      country,
+      { brandFacts: app.store === Store.APP_STORE },
+    );
+    return tracked.filter((item) => item.active);
   }
 
   private async screenshotsOf(

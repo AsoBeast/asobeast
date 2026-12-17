@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isNotFound } from "@/lib/api";
+import { ACTION_STEPS_NOTICE } from "@/lib/suggestion-copy";
 import { workbenchDraftLink } from "./action-links";
 import { ActionEvidencePanel } from "./ActionEvidencePanel";
 import { ActionExplain } from "./ActionExplain";
@@ -112,6 +113,9 @@ export function ActionDetailBody({
       <Section title="How to fix">
         <ActionSteps item={shown} />
         <TryInWorkbench item={shown} />
+        <p className="text-caption text-muted-foreground">
+          {ACTION_STEPS_NOTICE}
+        </p>
       </Section>
       {detail.data?.trend ? (
         <Section title="Trend">

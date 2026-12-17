@@ -9,6 +9,7 @@ export * from './own-names';
 export * from './plurals';
 export * from './scores';
 export * from './seasonal';
+export * from './title-name';
 export * from './keyword-field';
 export * from './keyword-tags';
 export * from './visibility';

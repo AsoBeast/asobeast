@@ -1,6 +1,7 @@
 import { MetadataField, PlacementBlock } from '@asobeast/shared';
 import {
   appStoreContext,
+  competitor,
   keyword,
   playContext,
 } from '../audit-context.fixture';
@@ -690,6 +691,22 @@ describe('keywordFieldChecks', () => {
     expect(
       checks.find((item) => item.id === 'keyword-field-hygiene')?.advice?.title,
     ).toBe('Remove \u201canthropic\u201d from your keyword field');
+  });
+
+  it('asks to check a word that is also the name of a competitor', () => {
+    const checks = keywordFieldChecks(
+      appStoreContext({
+        keywordField: 'candy,crush,river',
+        competitors: [competitor({ name: 'Candy Crush: Match 3' })],
+      }),
+    );
+
+    const advice = checks.find(
+      (item) => item.id === 'keyword-field-hygiene',
+    )?.advice;
+
+    expect(advice?.title).toBe('Check \u201ccandy\u201d in your keyword field');
+    expect(advice?.fix).toContain('only as an ordinary word');
   });
 
   it.each([

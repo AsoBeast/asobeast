@@ -28,3 +28,14 @@ export function namesTheApp(
     })
   );
 }
+
+export function opensWithOwnName(
+  title: string,
+  ownNames: readonly string[],
+): boolean {
+  const words = tokenize(title);
+  const openings = new Set(
+    words.slice(1).map((_, extra) => words.slice(0, extra + 2).join('')),
+  );
+  return ownNames.some((own) => openings.has(joinedWords(own)));
+}

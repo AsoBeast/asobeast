@@ -5,7 +5,8 @@ import { useQueryState } from "nuqs";
 import { useKeywordScope } from "@/components/app-detail/use-market";
 import { ChartSkeleton } from "@/components/charts/ChartStates";
 import { CompetitorReleasesToggle } from "@/components/charts/CompetitorReleases";
-import { CHART_HEIGHT } from "@/components/charts/theme";
+import { SectionBoundary } from "@/components/layout/SectionBoundary";
+import { CHART_ERROR_HEIGHT, CHART_HEIGHT } from "@/components/charts/theme";
 import { CardContent } from "@/components/ui/card";
 import { RangePicker } from "@/components/rankings/RangePicker";
 import { PeerComparisonHelp } from "@/components/visibility/PeerComparisonHelp";
@@ -120,9 +121,16 @@ export function OverviewChart({
           />
         </div>
       </div>
-      <Suspense fallback={<ChartSkeleton height={CHART_HEIGHT.tall} />}>
-        <Chart id={id} range={shownRange} />
-      </Suspense>
+      <SectionBoundary
+        title="This chart could not be loaded"
+        subject={[title, scope, shownRange].join()}
+        layout="embedded"
+        className={CHART_ERROR_HEIGHT}
+      >
+        <Suspense fallback={<ChartSkeleton height={CHART_HEIGHT.tall} />}>
+          <Chart id={id} range={shownRange} />
+        </Suspense>
+      </SectionBoundary>
     </CardContent>
   );
 }

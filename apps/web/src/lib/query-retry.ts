@@ -1,58 +1,67 @@
-import { ApiError } from "@/lib/api";
+import { answerOf } from "@/lib/api";
+import { isLostRequest } from "@/lib/error-recovery";
 
-const MAX_RETRIES = 3;
-const NAMED_WAIT_RETRIES = 1;
+const READ_RETRIES = 1;
 const MAX_DELAY_MS = 30_000;
+const UNREACHED_STATUS = 502;
+const BUSY_STATUS = 503;
 
-function refusedRequest(error: unknown): boolean {
+function neverReachedApi(error: unknown): boolean {
   return (
-    error instanceof ApiError &&
-    error.envelope.statusCode >= 400 &&
-    error.envelope.statusCode < 500
+    isLostRequest(error) || answerOf(error)?.statusCode === UNREACHED_STATUS
   );
 }
 
-function namedWait(error: unknown): error is ApiError {
+function refusedWithWait(error: unknown): boolean {
+  const answer = answerOf(error);
   return (
-    error instanceof ApiError && error.envelope.retryAfterSeconds !== undefined
+    answer?.statusCode === BUSY_STATUS && answer.retryAfterSeconds !== null
   );
 }
 
 export function shouldRetry(failureCount: number, error: unknown): boolean {
-  if (refusedRequest(error)) return false;
-  return failureCount < (namedWait(error) ? NAMED_WAIT_RETRIES : MAX_RETRIES);
+  return (
+    failureCount < READ_RETRIES &&
+    (neverReachedApi(error) || refusedWithWait(error))
+  );
 }
 
 export function retryDelayFor(failureCount: number, error: unknown): number {
-  const seconds =
-    error instanceof ApiError ? error.envelope.retryAfterSeconds : undefined;
-  if (seconds !== undefined && Number.isInteger(seconds) && seconds > 0) {
-    return seconds * 1000;
-  }
+  const seconds = answerOf(error)?.retryAfterSeconds;
+  if (seconds) return seconds * 1000;
   return Math.min(1000 * 2 ** failureCount, MAX_DELAY_MS);
 }
 
 const BUSY_RETRIES = 1;
-const BUSY_STATUS = 503;
 
-const BUSY_RETRY_NOTE = "The server is busy. Trying again in a few seconds.";
+const FEW_SECONDS = 10;
 
-function busyServer(error: unknown): boolean {
-  return namedWait(error) && error.envelope.statusCode === BUSY_STATUS;
+export function busyRetryNote(waitSeconds: number): string {
+  const wait =
+    waitSeconds > FEW_SECONDS
+      ? `about ${waitSeconds} seconds`
+      : "a few seconds";
+  return `The server is busy. Trying again in ${wait}.`;
 }
 
 export const busyRetry = {
   retry: (failureCount: number, error: unknown): boolean =>
-    busyServer(error) && failureCount < BUSY_RETRIES,
+    refusedWithWait(error) && failureCount < BUSY_RETRIES,
   retryDelay: retryDelayFor,
 } as const;
 
 export function noteWhileBusy(
-  mutation: { isPending: boolean; failureCount: number },
+  mutation: {
+    isPending: boolean;
+    failureCount: number;
+    failureReason: unknown;
+  },
   note: string | null,
 ): string | null {
   const waitingOutBusyServer = mutation.isPending && mutation.failureCount > 0;
-  return waitingOutBusyServer ? BUSY_RETRY_NOTE : note;
+  return waitingOutBusyServer
+    ? busyRetryNote(answerOf(mutation.failureReason)?.retryAfterSeconds ?? 0)
+    : note;
 }
 
 export async function tryAgainIfBusy<T>(request: () => Promise<T>): Promise<T> {
