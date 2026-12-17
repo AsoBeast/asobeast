@@ -16,7 +16,7 @@ Discarding Redis does lose two things, and neither is application data. Jobs tha
 
 ## Take a backup by hand
 
-For a one off archive, before an upgrade for instance, the block below writes a compressed custom format archive, fails on any error, and verifies that PostgreSQL can read its table of contents before declaring success.
+For a one off archive, before an upgrade for instance, the block below writes a compressed custom format archive, fails on any error, and verifies that PostgreSQL can read all of it before declaring success.
 
 For anything repeating, use the script in [Automate it](#automate-it) rather than pasting this into cron.
 
@@ -134,7 +134,7 @@ The offsite copy is only a backup once you have restored one. See [Restore Postg
 
 The repository ships the script, at `scripts/asobeast-backup.sh`. Use it rather than a copy of the block above, because a copy on the host and a block in a document drift apart and nobody notices until a restore.
 
-It dumps, verifies the archive with a full read, `pg_restore --file=/dev/null`, promotes the Sunday archive to the weekly generation, copies an encrypted copy offsite when one is configured, prunes every generation to its window, and exits non zero on any failure so the scheduler reports it. CI runs this same script from a directory that is not the repository, restores the archive it produces and compares it to the source, and then fetches the encrypted object back out of object storage and restores that too, so the scheduled path is the tested path. It writes to a `.partial` file and renames only after verification, so an interrupted run never leaves a truncated archive that pruning would later mistake for a good one.
+It dumps, verifies the archive with a full read (`pg_restore --file=/dev/null`), promotes the Sunday archive to the weekly generation, copies an encrypted copy offsite when one is configured, prunes every generation to its window, and exits non zero on any failure so the scheduler reports it. CI runs this same script from a directory that is not the repository, restores the archive it produces and compares it to the source, and then fetches the encrypted object back out of object storage and restores that too, so the scheduled path is the tested path. It writes to a `.partial` file and renames only after verification, so an interrupted run never leaves a truncated archive that pruning would later mistake for a good one.
 
 Install it and schedule it.
 
