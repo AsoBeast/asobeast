@@ -6,7 +6,10 @@ import {
   APP_SUGGESTED_LOCALES_ID,
 } from "./fixtures.mts";
 import { hydrated } from "./hydrated.mts";
-import { METADATA_AUDIT_COOKIE } from "./metadata-fixtures.mts";
+import {
+  METADATA_AUDIT_COOKIE,
+  UNLISTED_SUGGESTION_VARIANT,
+} from "./metadata-fixtures.mts";
 import { seedLocalizations } from "./localizations.mts";
 import { seedViewer } from "./viewer.mts";
 
@@ -227,6 +230,42 @@ test.describe("suggested markets in the localization matrix", () => {
     page.getByRole("region", { name: SECTION }).getByRole("table", {
       name: /Which of your markets read each localization/,
     });
+
+  test("a suggestion for a localization the app does not list asks to add it first", async ({
+    page,
+  }) => {
+    await seedLocalizations(page.request, LOCALES);
+    await page.context().addCookies([
+      {
+        name: METADATA_AUDIT_COOKIE,
+        value: UNLISTED_SUGGESTION_VARIANT,
+        domain: "localhost",
+        path: "/",
+      },
+    ]);
+    await page.goto(`/apps/${LOCALES}/metadata`);
+
+    const suggestion = page.getByRole("region", {
+      name: "Suggested keyword field · French",
+    });
+    await expect(suggestion.getByText("habitude")).toBeVisible();
+    await expect(suggestion.getByText("add it here first")).toBeVisible();
+    await expect(
+      suggestion.getByRole("link", { name: "Edit this keyword field" }),
+    ).toHaveCount(0);
+    await expect(suggestion.getByRole("button", { name: "Copy" })).toHaveCount(
+      0,
+    );
+    await (
+      await hydrated(page.getByRole("button", { name: "Add French" }))
+    ).click();
+    await expect(
+      suggestion.getByRole("link", { name: "Edit this keyword field" }),
+    ).toBeVisible();
+    await expect(
+      suggestion.getByText("Save your current field here first"),
+    ).toBeVisible();
+  });
 
   test("the matrix suggests an untracked default reader of a shipped localization", async ({
     page,

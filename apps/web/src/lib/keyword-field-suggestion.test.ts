@@ -1,10 +1,10 @@
-import type { KeywordFieldSuggestion } from "@asobeast/shared";
+import { countChars, type KeywordFieldSuggestion } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
 import { suggestedKeywordField } from "./keyword-field-suggestion";
 
 const suggestion = (...addedTerms: string[]): KeywordFieldSuggestion => ({
   value: addedTerms.join(","),
-  charactersUsed: addedTerms.join(",").length,
+  charactersUsed: countChars(addedTerms.join(",")),
   charactersLimit: 100,
   addedTerms,
 });
@@ -52,8 +52,17 @@ describe("suggestedKeywordField", () => {
   });
 
   it("offers nothing to copy for a listing whose field nobody can see", () => {
-    expect(suggestedKeywordField(null, suggestion("plan"))).toEqual({
+    expect(suggestedKeywordField("unknown", suggestion("plan"))).toEqual({
       state: "unknown",
+    });
+  });
+
+  it("offers nothing to copy for a localization the app does not list", () => {
+    expect(suggestedKeywordField("unlisted", suggestion("plan"))).toEqual({
+      state: "unlisted",
+    });
+    expect(suggestedKeywordField("unlisted", suggestion())).toEqual({
+      state: "covered",
     });
   });
 

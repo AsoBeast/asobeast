@@ -17,6 +17,7 @@ import { editLocalizationHref } from "@/lib/app-localizations";
 import { formatList } from "@/lib/format";
 import {
   suggestedKeywordField,
+  type StoredKeywordField,
   type SuggestedKeywordField,
 } from "@/lib/keyword-field-suggestion";
 import { localizationName } from "@/lib/localizations";
@@ -93,7 +94,7 @@ function SuggestionBody({
 
 interface SuggestionProps {
   suggestion: KeywordFieldSuggestion;
-  stored: readonly string[] | null;
+  stored: StoredKeywordField;
   editLink?: ReactNode;
   heading?: "h2" | "h3";
 }
@@ -148,19 +149,21 @@ export function KeywordFieldSuggestionRow({
   id: string;
   localization: AppStoreLocalization;
   suggestion: KeywordFieldSuggestion;
-  stored: readonly string[];
+  stored: StoredKeywordField;
 }) {
   return (
     <KeywordFieldSuggestionSection
       suggestion={suggestion}
       stored={stored}
       editLink={
-        <Link
-          href={editLocalizationHref(id, localization)}
-          className="text-dense text-foreground link-underline"
-        >
-          Edit this keyword field
-        </Link>
+        stored === "unlisted" ? null : (
+          <Link
+            href={editLocalizationHref(id, localization)}
+            className="text-dense text-foreground link-underline"
+          >
+            Edit this keyword field
+          </Link>
+        )
       }
     />
   );
@@ -175,7 +178,7 @@ export function KeywordFieldSuggestionCard({
     <Card className="gap-0 py-0">
       <KeywordFieldSuggestionSection
         suggestion={suggestion}
-        stored={null}
+        stored="unknown"
         heading="h2"
       />
     </Card>

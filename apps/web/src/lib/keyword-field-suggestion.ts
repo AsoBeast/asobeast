@@ -4,8 +4,10 @@ import {
   proposedKeywordField,
 } from "./keyword-field-addition";
 
+export type StoredKeywordField = readonly string[] | "unknown" | "unlisted";
+
 export type SuggestedKeywordField =
-  | { state: "covered" | "unknown" | "unsaved" | "full" }
+  | { state: "covered" | "unknown" | "unlisted" | "unsaved" | "full" }
   | {
       state: "ready";
       value: string;
@@ -15,11 +17,11 @@ export type SuggestedKeywordField =
     };
 
 export function suggestedKeywordField(
-  stored: readonly string[] | null,
+  stored: StoredKeywordField,
   { addedTerms }: KeywordFieldSuggestion,
 ): SuggestedKeywordField {
   if (addedTerms.length === 0) return { state: "covered" };
-  if (stored === null) return { state: "unknown" };
+  if (typeof stored === "string") return { state: stored };
   if (stored.length === 0) return { state: "unsaved" };
   const { added, leftOut } = keywordFieldAddition(stored, addedTerms);
   if (added.length === 0) return { state: leftOut > 0 ? "full" : "covered" };

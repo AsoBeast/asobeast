@@ -29,6 +29,7 @@ import {
 import { InfoTip } from "@/components/ui/info-tip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatNumber } from "@/lib/format";
+import type { StoredKeywordField } from "@/lib/keyword-field-suggestion";
 import { cn } from "@/lib/utils";
 import {
   LOCALIZATIONS_SECTION_ID,
@@ -100,9 +101,9 @@ function KeywordFieldsHeader({ result }: { result: AppLocalizationsResult }) {
 const storedPhrases = (
   { localizations }: AppLocalizationsResult,
   localization: AppStoreLocalization,
-): readonly string[] =>
+): StoredKeywordField =>
   localizations.find((item) => item.localization === localization)?.phrases ??
-  [];
+  "unlisted";
 
 function LocalizationsBody({
   id,

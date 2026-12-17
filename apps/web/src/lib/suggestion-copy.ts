@@ -13,6 +13,8 @@ export const KEYWORD_FIELD_SUGGESTION_NOTICE: Record<
   full: "Your saved keyword field has no room for these words. Take out a weaker word if one of these matters more, and check them first, because suggestions can be wrong.",
   unsaved:
     "These are tracked keywords your listing does not cover yet, not a whole keyword field. Save your current field here first, and AsoBeast shows it with the words that still fit. Check them first, because suggestions can be wrong.",
+  unlisted:
+    "These are tracked keywords your listing does not cover yet, not a whole keyword field. AsoBeast does not list this localization for your app. If your app ships it in App Store Connect, add it here first, then save its keyword field. Check the words first, because suggestions can be wrong.",
   unknown:
     "These are tracked keywords this listing does not cover yet, not a whole keyword field. Suggestions can be wrong.",
 };
