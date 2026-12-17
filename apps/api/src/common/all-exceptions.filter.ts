@@ -34,6 +34,7 @@ import { RedisUnavailableError } from '../redis/redis.errors';
 import { DatabaseUnavailableError } from '../health/health.errors';
 import {
   DatabaseBusyError,
+  DatabaseUnreachableError,
   StatementTimeoutError,
 } from '../prisma/prisma.errors';
 import { BillingConflictError } from '../billing/billing.errors';
@@ -240,7 +241,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
     if (
       exception instanceof StatementTimeoutError ||
-      exception instanceof DatabaseBusyError
+      exception instanceof DatabaseBusyError ||
+      exception instanceof DatabaseUnreachableError
     ) {
       this.logger.warn(exception.message);
       return {

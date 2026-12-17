@@ -1,6 +1,5 @@
 import type { HealthStatus } from '@asobeast/shared';
-
-export const DATABASE_RETRY_AFTER_SECONDS = 5;
+import { DATABASE_RETRY_AFTER_SECONDS } from '../prisma/prisma.errors';
 
 export type DatabaseOutage = 'unreachable' | 'slow';
 

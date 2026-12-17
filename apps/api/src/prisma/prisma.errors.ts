@@ -25,3 +25,17 @@ export class DatabaseBusyError extends Error {
     this.name = 'DatabaseBusyError';
   }
 }
+
+export const DATABASE_RETRY_AFTER_SECONDS = 5;
+
+export class DatabaseUnreachableError extends Error {
+  readonly retryAfterSeconds = DATABASE_RETRY_AFTER_SECONDS;
+
+  constructor(options: { cause: unknown }) {
+    super(
+      `The database cannot be reached. Try again in ${DATABASE_RETRY_AFTER_SECONDS} seconds.`,
+      options,
+    );
+    this.name = 'DatabaseUnreachableError';
+  }
+}

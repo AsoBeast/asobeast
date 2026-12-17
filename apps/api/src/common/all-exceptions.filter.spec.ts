@@ -15,6 +15,7 @@ import { RedisUnavailableError } from '../redis/redis.errors';
 import { DatabaseUnavailableError } from '../health/health.errors';
 import {
   DatabaseBusyError,
+  DatabaseUnreachableError,
   StatementTimeoutError,
 } from '../prisma/prisma.errors';
 import { BillingConflictError } from '../billing/billing.errors';
@@ -539,6 +540,27 @@ describe('AllExceptionsFilter', () => {
     });
     expect(envelope.message).not.toContain('P2028');
     expect(headers['Retry-After']).toBe('10');
+    expect(tracked).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('answers an unreachable database with 503 and reports it', () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+    const { status, envelope, headers, tracked } = capture(
+      new DatabaseUnreachableError({
+        cause: new Error('connect ECONNREFUSED 10.0.0.5:5432'),
+      }),
+    );
+
+    expect(status).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+    expect(envelope).toMatchObject({
+      statusCode: 503,
+      error: 'Service Unavailable',
+      message: 'The database cannot be reached. Try again in 5 seconds.',
+      retryAfterSeconds: 5,
+    });
+    expect(headers['Retry-After']).toBe('5');
     expect(tracked).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalled();
   });
