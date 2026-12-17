@@ -30,6 +30,7 @@ export {
   metricAt,
   positionAt,
   rankingAt,
+  endOfUtcDay,
   startOfUtcDay,
   toDateKey,
   utcToday,

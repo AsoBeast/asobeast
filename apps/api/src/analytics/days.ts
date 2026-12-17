@@ -22,6 +22,9 @@ export const startOfUtcDay = (date: Date): Date =>
     Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
   );
 
+export const endOfUtcDay = (day: Date): Date =>
+  new Date(startOfUtcDay(day).getTime() + DAY_MS - 1);
+
 export const utcToday = (): Date => startOfUtcDay(new Date());
 
 export const toDateKey = (date: Date): string =>
