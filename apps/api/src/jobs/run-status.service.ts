@@ -21,6 +21,8 @@ interface CaptureRow {
 interface TrackedRow {
   store: Store;
   tracked: number;
+  keywordIds: string[];
+  appIds: string[];
 }
 
 @Injectable()
@@ -33,10 +35,11 @@ export class RunStatusService {
   async forWorkspace(now = new Date()): Promise<WorkspaceRunStatus> {
     const { slot, startedAt } = await this.runTrigger.latest(now);
 
-    const [tracking, captures] = await Promise.all([
-      this.tracked(),
-      this.captures(captureWindowStart(slot, now)),
-    ]);
+    const tracking = await this.tracked();
+    const captures = await this.captures(
+      captureWindowStart(slot, now),
+      tracking,
+    );
 
     const stores: StoreRunStatus[] = STORES.map((store) => ({
       store,
@@ -63,7 +66,10 @@ export class RunStatusService {
 
   private tracked(): Promise<TrackedRow[]> {
     return this.prisma.$queryRaw<TrackedRow[]>`
-      SELECT k."store", COUNT(DISTINCT t."keywordId")::int AS tracked
+      SELECT k."store",
+             COUNT(DISTINCT t."keywordId")::int AS tracked,
+             array_agg(DISTINCT t."keywordId") AS "keywordIds",
+             array_agg(DISTINCT t."appId") AS "appIds"
       FROM "TrackedKeyword" t
       JOIN "Keyword" k ON k."id" = t."keywordId"
       WHERE t."active" = true
@@ -71,16 +77,15 @@ export class RunStatusService {
     `;
   }
 
-  private captures(since: Date): Promise<CaptureRow[]> {
+  private captures(since: Date, tracked: TrackedRow[]): Promise<CaptureRow[]> {
     return this.prisma.$queryRaw<CaptureRow[]>`
       SELECT k."store",
              COUNT(DISTINCT r."keywordId")::int AS captured,
              MAX(r."createdAt") AS "lastCaptureAt"
       FROM "KeywordRanking" r
-      JOIN "TrackedKeyword" t
-        ON t."appId" = r."appId" AND t."keywordId" = r."keywordId"
       JOIN "Keyword" k ON k."id" = r."keywordId"
-      WHERE t."active" = true
+      WHERE r."appId" = ANY(${tracked.flatMap(({ appIds }) => appIds)}::text[])
+        AND r."keywordId" = ANY(${tracked.flatMap(({ keywordIds }) => keywordIds)}::text[])
         AND r."date" >= ${captureDayFloor(since)}::date
         AND r."createdAt" >= ${since}
       GROUP BY 1
