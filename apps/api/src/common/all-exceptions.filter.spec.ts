@@ -615,7 +615,7 @@ describe('AllExceptionsFilter', () => {
     };
 
     const { status, envelope, headers } = capture(
-      new DatabaseUnavailableError(health),
+      new DatabaseUnavailableError(health, 'unreachable'),
       { method: 'GET', url: '/health' },
     );
 
