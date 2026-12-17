@@ -236,7 +236,7 @@ export const REVIEW_ONLY_FUNCTION_WORDS: WordLists = {
     mon ma mes sans
   `),
   de: words(`
-    hat war
+    hat war man bin mein meine meinen meinem meiner meines per
   `),
 };
 
