@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { Loader2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ABOVE_CHECKLIST_PILL =
@@ -6,9 +6,11 @@ const ABOVE_CHECKLIST_PILL =
 
 export function PendingPill({
   text,
+  icon: Icon,
   className,
 }: {
   text: string | null;
+  icon?: LucideIcon;
   className?: string;
 }) {
   return (
@@ -26,7 +28,11 @@ export function PendingPill({
             className,
           )}
         >
-          <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden />
+          {Icon ? (
+            <Icon className="size-4 shrink-0" aria-hidden />
+          ) : (
+            <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden />
+          )}
           <span>{text}</span>
         </span>
       )}
