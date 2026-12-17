@@ -960,6 +960,76 @@ describe('ActionsGenerator', () => {
       },
     );
 
+    describe('the brand doubt of a held defend action', () => {
+      const stored = {
+        rule: 'keyword.defend',
+        yourPosition: 4,
+        entrants: [{ storeAppId: 'rival', position: 3 }],
+      };
+      const unjudged = {
+        rule: 'keyword.defend',
+        yourPosition: 5,
+        entrants: [],
+      };
+      const heldData = async (
+        row: Record<string, unknown>,
+        held: Record<string, unknown>,
+        overrides: Partial<Row> = {},
+      ) => {
+        const fingerprint = await fingerprintOf();
+        const detection = {
+          ...withheld(),
+          evidence: held,
+        } as unknown as DetectedAction;
+        useDetectors([
+          { rule: 'keyword.add_uncovered', detect: () => [detection] },
+        ]);
+        const prisma = buildPrisma(
+          storedRow(fingerprint, { ...EXPLAINED, evidence: row, ...overrides }),
+        );
+        await generatorFor(appContext(), prisma).generateForWorkspace(
+          budget,
+          NOW,
+        );
+        return prisma.updated.map(({ data }) => data);
+      };
+
+      it.each([
+        ['ends the question', { possibleBrand: true }, {}],
+        ['starts the question', {}, { possibleBrand: true }],
+        [
+          'names the competitor',
+          { possibleBrand: true },
+          { competitorBrand: true },
+        ],
+        ['clears the competitor', { competitorBrand: true }, {}],
+      ])(
+        '%s once the type of the keyword changes, keeping what was measured',
+        async (_case, before, after) => {
+          await expect(
+            heldData({ ...stored, ...before }, { ...unjudged, ...after }),
+          ).resolves.toEqual([{ evidence: { ...stored, ...after } }]);
+        },
+      );
+
+      it('follows a snoozed action too', async () => {
+        await expect(
+          heldData({ ...stored, possibleBrand: true }, unjudged, {
+            status: 'SNOOZED',
+            snoozedUntil: new Date(NOW.getTime() + DAY_MS),
+          }),
+        ).resolves.toEqual([{ evidence: stored }]);
+      });
+
+      it('writes nothing while the doubt stays the same', async () => {
+        const doubt = { possibleBrand: true };
+
+        await expect(
+          heldData({ ...stored, ...doubt }, { ...unjudged, ...doubt }),
+        ).resolves.toEqual([]);
+      });
+    });
+
     describe('the stored explanation follows its evidence', () => {
       const run = async (
         stored: Partial<Row>,

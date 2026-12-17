@@ -250,6 +250,7 @@ export class ActionsGenerator {
           resolvedAt: row.resolvedAt,
           missedSince: row.missedSince,
           keywordId: row.keywordId,
+          evidence: evidence.get(row.fingerprint),
           waitKey: waitKeyOf(evidence.get(row.fingerprint)),
           lintProblem: lintProblemOf(evidence.get(row.fingerprint)),
           lintField: lintFieldOf(evidence.get(row.fingerprint)),
