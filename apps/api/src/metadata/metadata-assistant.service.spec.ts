@@ -212,12 +212,16 @@ describe('MetadataAssistantService', () => {
     await expect(
       appStoreService(spend, undefined, [
         tracked('geoguessr', 'competitorBrand'),
+        { ...tracked('worldle', 'generic'), possibleBrand: true },
+        tracked('quiz gratuit', 'generic'),
         tracked('geo quiz', 'generic'),
       ]).generate('app-1', {}, 'usr_1'),
     ).rejects.toThrow('stop');
     const prompt = JSON.stringify(spend.mock.calls[0]);
     expect(prompt).toContain('geo quiz');
     expect(prompt).not.toContain('geoguessr');
+    expect(prompt).not.toContain('worldle');
+    expect(prompt).not.toContain('quiz gratuit');
   });
 
   it('flags a tracked competitor brand that a draft puts in the listing', async () => {

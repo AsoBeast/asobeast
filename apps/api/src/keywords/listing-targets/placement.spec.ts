@@ -35,6 +35,7 @@ interface ItemOverrides {
   position?: number | null;
   checkedOn?: string | null;
   keywordClass?: KeywordClass;
+  possibleBrand?: boolean;
   floorAnswer?: boolean;
   scoreOutdated?: boolean;
 }
@@ -127,6 +128,11 @@ describe('placementVerdicts', () => {
 
     it('answers nothing for an outdated score', () => {
       expect(only({ scoreOutdated: true })).toBeUndefined();
+    });
+
+    it('answers nothing for a possible brand or a price word', () => {
+      expect(only({ text: 'obsidian', possibleBrand: true })).toBeUndefined();
+      expect(only({ text: 'vpn gratuit' })).toBeUndefined();
     });
   });
 

@@ -10,7 +10,7 @@ import {
   toDifficulty100,
   TrackedKeywordItem,
 } from '@asobeast/shared';
-import { fitsOwnListing } from '../keyword-class';
+import { safeToSuggest } from '../keyword-class';
 import { pairKey } from '../keyword-import';
 import { byStrength } from './placement';
 
@@ -52,6 +52,7 @@ export function targetScores(item: TrackedKeywordItem): TargetScores {
     depth: item.latestDepth,
     checkedOn: item.latestCheckedOn ?? null,
     keywordClass: item.keywordClass,
+    ...(item.possibleBrand ? { possibleBrand: true } : {}),
     scoreOutdated: item.scoreOutdated,
     floorAnswer: isFloorAnswer(item.scoreSignals?.officialPopularityState),
   };
@@ -105,15 +106,15 @@ export function targetCandidates(
 ): ListingTargetCandidate[] {
   const order = new Map(readers.map((country, index) => [country, index]));
   const groups = new Map<string, TrackedKeywordItem[]>();
-  const brands = new Set<string>();
+  const unsafe = new Set<string>();
   for (const item of tracked) {
     if (!order.has(item.country) || taken.has(item.text)) continue;
-    if (!fitsOwnListing(item.keywordClass)) brands.add(item.text);
+    if (!safeToSuggest(item)) unsafe.add(item.text);
     if (!item.active) continue;
     groups.set(item.text, [...(groups.get(item.text) ?? []), item]);
   }
   return [...groups.entries()]
-    .filter(([text]) => !brands.has(text))
+    .filter(([text]) => !unsafe.has(text))
     .map(([text, rows]) => {
       const sorted = [...rows].sort(
         (left, right) =>

@@ -32,7 +32,7 @@ import {
 import { fieldPhrases, keywordFieldOf } from './listing-surfaces';
 import { MetadataService } from './metadata.service';
 import { LATEST_HOME_LISTING } from '../apps/listing';
-import { fitsOwnListing } from '../keywords/keyword-class';
+import { safeToSuggest } from '../keywords/keyword-class';
 
 const DEFAULT_FIELDS: Record<Store, MetadataField[]> = {
   APP_STORE: ['title', 'subtitle', 'keywordField'],
@@ -80,7 +80,7 @@ export class MetadataAssistantService {
     ]);
 
     const targets = tracked.filter(
-      (item) => item.active && fitsOwnListing(item.keywordClass),
+      (item) => item.active && safeToSuggest(item),
     );
     const competitorTitles = competitors
       .map((competitor) => competitor.snapshots[0]?.title)

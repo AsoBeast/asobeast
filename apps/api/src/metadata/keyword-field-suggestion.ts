@@ -1,5 +1,6 @@
 import {
   AppStoreLocalization,
+  GENERIC_WORDS,
   KEYWORD_FIELD_CHAR_LIMIT,
   KeywordCoverageRow,
   KeywordFieldSuggestion,
@@ -9,14 +10,14 @@ import {
   tokenize,
   TrackedKeywordItem,
 } from '@asobeast/shared';
-import { fitsOwnListing } from '../keywords/keyword-class';
+import { safeToSuggest } from '../keywords/keyword-class';
 
 const candidateText = (
   text: string,
   localization: AppStoreLocalization | undefined,
   trackedWords: readonly string[],
 ): string => {
-  const words = tokenize(text);
+  const words = tokenize(text).filter((word) => !GENERIC_WORDS.has(word));
   return (
     localization === undefined || localization.startsWith('en')
       ? words.map(
@@ -32,7 +33,7 @@ export function suggestKeywordField(
   coverage: KeywordCoverageRow[],
   localization: AppStoreLocalization | undefined,
 ): KeywordFieldSuggestion {
-  const eligible = tracked.filter((item) => fitsOwnListing(item.keywordClass));
+  const eligible = tracked.filter(safeToSuggest);
   const trackedWords = [
     ...new Set(eligible.flatMap((item) => tokenize(item.text))),
   ];

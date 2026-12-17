@@ -237,6 +237,20 @@ describe('targetCandidates', () => {
     expect(candidates.map(({ text }) => text)).toEqual(['own app']);
   });
 
+  it('leaves out possible brands and price words', () => {
+    const candidates = targetCandidates(
+      ['us'],
+      [
+        tracked('obsidian', 'us', { possibleBrand: true }),
+        tracked('vpn gratuit', 'us'),
+        tracked('own app', 'us'),
+      ],
+      new Set(),
+    );
+
+    expect(candidates.map(({ text }) => text)).toEqual(['own app']);
+  });
+
   it('leaves out paused keywords and phrases already in a slot', () => {
     const candidates = targetCandidates(
       ['us'],

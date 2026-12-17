@@ -1,6 +1,7 @@
 import {
   KeywordClass,
   KeywordClassSource,
+  namesPrice,
   SerpFlag,
   searchKey,
   tokenize,
@@ -27,6 +28,15 @@ export const CATEGORY_NAME_COMPETITORS = 2;
 export const fitsOwnListing = (
   keywordClass: KeywordClass | null | undefined,
 ): boolean => keywordClass !== 'competitorBrand';
+
+export const safeToSuggest = (keyword: {
+  text: string;
+  keywordClass?: KeywordClass | null;
+  possibleBrand?: boolean;
+}): boolean =>
+  fitsOwnListing(keyword.keywordClass) &&
+  !keyword.possibleBrand &&
+  !namesPrice(keyword.text);
 
 export interface BrandProfile {
   own: readonly BrandName[];

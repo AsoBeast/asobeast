@@ -976,6 +976,19 @@ describe('advice that adds a keyword to the listing', () => {
     expect(advice).toContain('Put \u201cgeo quiz\u201d in your title');
   });
 
+  it.each([
+    ['a possible brand', BRAND, { possibleBrand: true }],
+    ['a price word', 'quiz gratuit', {}],
+  ])('never proposes %s', (_, text, overrides) => {
+    const advice = adviceOf([
+      keyword(text, 'primary', 95, overrides),
+      keyword('geo quiz', 'primary', 80),
+    ]);
+
+    expect(advice).not.toContain(text);
+    expect(advice).toContain('Put \u201cgeo quiz\u201d in your title');
+  });
+
   it('proposes the keyword again once the owner calls it generic', () => {
     expect(adviceOf(rival('generic'))).toContain(
       `Put \u201c${BRAND}\u201d in your title`,
