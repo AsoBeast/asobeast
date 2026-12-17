@@ -47,6 +47,9 @@ const STORE_FIELDS: Record<Store, MetadataField[]> = {
   GOOGLE_PLAY: ["title", "shortDescription", "description"],
 };
 
+const WRITING_DRAFTS =
+  "Writing the drafts. Long texts can take more than a minute.";
+
 function DraftRow({
   draft,
   onUse,
@@ -206,18 +209,23 @@ export function MetadataAssistantPanel({
             ))}
           </div>
           <div className="flex flex-col items-start gap-2">
-            <Button
-              onClick={() => draftOnce()}
-              disabled={selected.length === 0 || spent}
-              aria-disabled={mutation.isPending || undefined}
-            >
-              {mutation.isPending ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <Sparkles />
-              )}
-              {drafts.length > 0 ? "Regenerate" : "Generate drafts"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Button
+                onClick={() => draftOnce()}
+                disabled={selected.length === 0 || spent}
+                aria-disabled={mutation.isPending || undefined}
+              >
+                {mutation.isPending ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <Sparkles />
+                )}
+                {drafts.length > 0 ? "Regenerate" : "Generate drafts"}
+              </Button>
+              <p role="status" className="text-dense text-muted-foreground">
+                {mutation.isPending ? WRITING_DRAFTS : null}
+              </p>
+            </div>
             <AiCallsLeft />
           </div>
         </CardContent>

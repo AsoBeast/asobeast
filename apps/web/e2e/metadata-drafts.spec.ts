@@ -5,6 +5,8 @@ import { collectPageErrors } from "./page-errors.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
 
+const PAST_ORDINARY_PROXY_WAIT_MS = 3_000;
+
 const draftRequest = (page: Page) =>
   page.waitForRequest(
     (request) =>
@@ -94,6 +96,28 @@ test("a google play app never sends a localization", async ({ page }) => {
   expect((await request).postDataJSON()).toEqual({
     fields: ["title", "shortDescription", "description"],
   });
+});
+
+test("says it is working until drafts slower than an ordinary request arrive", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    e2e_drafts_latency_ms: String(PAST_ORDINARY_PROXY_WAIT_MS),
+  });
+  await page.goto("/apps/app-1/metadata");
+  const working = page.getByText(
+    "Writing the drafts. Long texts can take more than a minute.",
+  );
+  await expect(working).toHaveCount(0);
+
+  await generateDrafts(page);
+
+  await expect(working).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Use in draft: Title" }),
+  ).toBeVisible({ timeout: PAST_ORDINARY_PROXY_WAIT_MS * 3 });
+  await expect(working).toHaveCount(0);
 });
 
 test("a draft field with an error cannot be used in one click", async ({
