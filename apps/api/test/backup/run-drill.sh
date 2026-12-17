@@ -79,7 +79,7 @@ echo "==> Taking a backup with the documented command"
 "${COMPOSE[@]}" exec -T postgres pg_dump --username "${PGUSER_NAME}" --dbname "${SOURCE_DB}" \
   --format=custom >"${ARCHIVE}"
 test -s "${ARCHIVE}"
-"${COMPOSE[@]}" exec -T postgres pg_restore --list <"${ARCHIVE}" >/dev/null
+"${COMPOSE[@]}" exec -T postgres pg_restore --file=/dev/null <"${ARCHIVE}"
 echo "    archive $(wc -c <"${ARCHIVE}" | tr -d ' ') bytes"
 
 echo "==> Restoring with the documented command"
@@ -171,15 +171,20 @@ test ! -s "${WORK}/unvalidated.txt" ||
 
 echo "==> Asserting a truncated archive fails before anything is dropped"
 ARCHIVE_BYTES="$(wc -c <"${ARCHIVE}" | tr -d ' ')"
-head -c "$(( ARCHIVE_BYTES / 2 ))" "${ARCHIVE}" >"${WORK}/truncated.dump"
-TRUNCATED_BYTES="$(wc -c <"${WORK}/truncated.dump" | tr -d ' ')"
-test "${TRUNCATED_BYTES}" -lt "${ARCHIVE_BYTES}" ||
-  { echo "The truncated archive is the same size as the original, so this asserts nothing." >&2; exit 1; }
-if "${COMPOSE[@]}" exec -T postgres pg_restore --file=/dev/null <"${WORK}/truncated.dump" >/dev/null 2>&1; then
-  echo "pg_restore --file=/dev/null accepted a truncated archive, so the documented pre-check does not protect anything." >&2
+head -c "$(( ARCHIVE_BYTES - 8 ))" "${ARCHIVE}" >"${WORK}/truncated.dump"
+"${COMPOSE[@]}" exec -T postgres pg_restore --list <"${WORK}/truncated.dump" >/dev/null ||
+  { echo "pg_restore --list rejected the truncated archive, so this does not prove the full read is needed." >&2; exit 1; }
+if "${COMPOSE[@]}" exec -T postgres pg_restore --file=/dev/null \
+  <"${WORK}/truncated.dump" 2>"${WORK}/truncated.txt"; then
+  echo "A full read accepted a truncated archive, so the documented pre-check does not protect anything." >&2
   exit 1
 fi
-echo "    a full read rejected it, which is the check the restore page runs first"
+grep --quiet "could not read from input file: end of file" "${WORK}/truncated.txt" ||
+  { echo "The full read failed without the reason the restore page names:"; cat "${WORK}/truncated.txt"; exit 1; }
+echo "    pg_restore --list accepts it, and the full read the restore page runs first rejects it"
+
+echo "==> Asserting the shipped script rejects a truncated archive"
+"${DRILL_DIR}/verify-full-read.sh"
 
 echo "==> Asserting a restore into a populated database replaces rather than merges"
 compose_psql "${TARGET_DB}" -c \
@@ -329,7 +334,7 @@ echo "    a key it was not encrypted to cannot read it"
 
 age --decrypt --identity "${OFFSITE_DIR}/identity.txt" \
   --output "${OFFSITE_DIR}/fetched.dump" -- "${OFFSITE_DIR}/fetched.dump.age"
-"${COMPOSE[@]}" exec -T postgres pg_restore --list <"${OFFSITE_DIR}/fetched.dump" >/dev/null
+"${COMPOSE[@]}" exec -T postgres pg_restore --file=/dev/null <"${OFFSITE_DIR}/fetched.dump"
 
 echo "==> Restoring the fetched archive"
 OFFSITE_DB="${TARGET_DB}_offsite"
