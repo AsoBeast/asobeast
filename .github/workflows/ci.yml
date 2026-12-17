@@ -5,6 +5,7 @@ on:
     branches: [main, i18n]
   pull_request:
     branches: [main, i18n]
+  workflow_dispatch:
 
 permissions:
   contents: read
