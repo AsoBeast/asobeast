@@ -299,6 +299,7 @@ describe('an OpenAI compatible provider over http', () => {
     });
     expect(provider.seen).toHaveLength(1);
   });
+
   describe('a provider slower than the person waiting on it', () => {
     const TIMED_OUT = {
       message: 'The AI provider did not answer in time.',

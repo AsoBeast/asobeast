@@ -107,6 +107,10 @@ describe('createOpenAiClient', () => {
     (OpenAI as unknown as jest.Mock).mockClear();
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('returns null without an api key', () => {
     expect(createOpenAiClient(config(undefined))).toBeNull();
   });
@@ -225,7 +229,6 @@ describe('createOpenAiClient', () => {
     >;
     expect(options).toEqual({ signal: budget });
     expect(timeout.mock.calls).toEqual([[AI_ANSWER_TIMEOUT_MS]]);
-    timeout.mockRestore();
   });
 
   it('never ends an attempt before the budget of the person waiting does', () => {
