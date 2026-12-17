@@ -3,6 +3,47 @@
 All notable changes to asobeast are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [2.2.1](https://github.com/AsoBeast/asobeast/compare/v2.2.0...v2.2.1) (2026-12-17)
+
+
+### Features
+
+* **docker:** analyze growing postgres tables sooner and log lock waits ([edb4bc2](https://github.com/AsoBeast/asobeast/commit/edb4bc26d04163f2b4636db4ba06f4e74dbd83cb))
+* **docker:** log slow postgres statements and load pg_stat_statements ([edb4bc2](https://github.com/AsoBeast/asobeast/commit/edb4bc26d04163f2b4636db4ba06f4e74dbd83cb))
+* **docker:** size postgres memory from the root env file ([#1138](https://github.com/AsoBeast/asobeast/issues/1138)) ([edb4bc2](https://github.com/AsoBeast/asobeast/commit/edb4bc26d04163f2b4636db4ba06f4e74dbd83cb))
+* **web:** ask people to check suggestions before they act on them ([#1163](https://github.com/AsoBeast/asobeast/issues/1163)) ([3b7544c](https://github.com/AsoBeast/asobeast/commit/3b7544c85e7b12f1ce44ac814063e411e1907c33))
+* **web:** say when an app page waits for a slow or busy server ([bc269ed](https://github.com/AsoBeast/asobeast/commit/bc269ed17b188b187c8628599a2ecfa049f73e4b))
+
+
+### Bug Fixes
+
+* **actions:** hold doubtful suggestions until a person checks them ([#1169](https://github.com/AsoBeast/asobeast/issues/1169)) ([11b5289](https://github.com/AsoBeast/asobeast/commit/11b5289b2fe3b2f154382a6285e96b4f007fc772))
+* **actions:** stop advice that costs rankings, confirm only real fixes ([#1167](https://github.com/AsoBeast/asobeast/issues/1167)) ([508ef77](https://github.com/AsoBeast/asobeast/commit/508ef77fc2cebdb3ca7f9868f374c8b63f1288d4))
+* **api:** answer polled reads on accounts with a long history ([#1162](https://github.com/AsoBeast/asobeast/issues/1162)) ([b1beac6](https://github.com/AsoBeast/asobeast/commit/b1beac68e2a309ec5ab7166b6f90e85353483073))
+* **apps:** finish the setup of an import that stopped after its capture ([#1151](https://github.com/AsoBeast/asobeast/issues/1151)) ([d16bc2b](https://github.com/AsoBeast/asobeast/commit/d16bc2bfc710286e31bf6be7976d4573d5ea1761))
+* **db:** answer a request the database has no room for with 503 ([#1147](https://github.com/AsoBeast/asobeast/issues/1147)) ([cfe1e4a](https://github.com/AsoBeast/asobeast/commit/cfe1e4abceb279d93740609046077d58e4a53067))
+* **db:** stop database statements a request waits on at a time limit ([#1137](https://github.com/AsoBeast/asobeast/issues/1137)) ([b8091a0](https://github.com/AsoBeast/asobeast/commit/b8091a0956f72dde30194307d61b012965f360d5))
+* **jobs:** delete old search results in short chunks by day ([#1161](https://github.com/AsoBeast/asobeast/issues/1161)) ([3c680e0](https://github.com/AsoBeast/asobeast/commit/3c680e0f64c74bf2e116c3b9ea0ded435ad8909f))
+* **jobs:** queue weekly and formula rescores behind the daily run ([#1134](https://github.com/AsoBeast/asobeast/issues/1134)) ([c8190aa](https://github.com/AsoBeast/asobeast/commit/c8190aab32a36c2c62306d1aefc3b18d3eac89c4))
+* **keywords:** compute held rank facts without self joins ([#1133](https://github.com/AsoBeast/asobeast/issues/1133)) ([e615cf5](https://github.com/AsoBeast/asobeast/commit/e615cf5e6e9bbcb9f3feac20fc4c49ab01acd661))
+* **keywords:** stop merging first scores into the weekly score job ([#1135](https://github.com/AsoBeast/asobeast/issues/1135)) ([f7358ba](https://github.com/AsoBeast/asobeast/commit/f7358ba8819280ae8a883daa08db2431db00debf))
+* **metadata:** keep title words out of the suggested keyword field ([#1174](https://github.com/AsoBeast/asobeast/issues/1174)) ([29ba381](https://github.com/AsoBeast/asobeast/commit/29ba381015223f62abc3380afda6493fc82a56b3))
+* **repo:** fix the minor findings of the 2.2.1 regression ([#1176](https://github.com/AsoBeast/asobeast/issues/1176)) ([7672ed8](https://github.com/AsoBeast/asobeast/commit/7672ed8c29192fa93614cad8258cfc12cdffd7cd))
+* **repo:** verify the backup archive with a full read ([#1150](https://github.com/AsoBeast/asobeast/issues/1150)) ([05bb3e8](https://github.com/AsoBeast/asobeast/commit/05bb3e8a0779f44f75e9c2c2e2abed86c93e82f1))
+* **web:** keep the overview when one of its sections fails ([#1166](https://github.com/AsoBeast/asobeast/issues/1166)) ([bc269ed](https://github.com/AsoBeast/asobeast/commit/bc269ed17b188b187c8628599a2ecfa049f73e4b))
+* **web:** retry a failed read at most once and never after a timeout ([#1164](https://github.com/AsoBeast/asobeast/issues/1164)) ([c1c12b0](https://github.com/AsoBeast/asobeast/commit/c1c12b05f60007436254db4caab4477c07b3f196))
+* **web:** wait for long ai answers and never charge a timeout ([#1175](https://github.com/AsoBeast/asobeast/issues/1175)) ([b42e4df](https://github.com/AsoBeast/asobeast/commit/b42e4dfe80ee39a755c1451b26ec46aa7afd3f41))
+
+
+### Performance
+
+* **keywords:** read recent checks first for the latest positions ([#1165](https://github.com/AsoBeast/asobeast/issues/1165)) ([529335c](https://github.com/AsoBeast/asobeast/commit/529335cc3d73eab96b7ec666526eee9349993ba1))
+
+
+### Chores
+
+* **web:** prepare release notes and their test for 2.2.1 ([#1172](https://github.com/AsoBeast/asobeast/issues/1172)) ([93bd357](https://github.com/AsoBeast/asobeast/commit/93bd3571e9233cf0e7484dc30e8d9672db7c9f12))
+
 ## [2.2.0](https://github.com/AsoBeast/asobeast/compare/v2.1.0...v2.2.0) (2026-12-12)
 
 
