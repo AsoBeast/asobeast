@@ -680,6 +680,54 @@ describe('Pipeline store routing (e2e)', () => {
       expect(workspace).toMatchObject({ captured: 3, tracked: 4 });
     });
 
+    it('leaves the check of a paused keyword out of the workspace run', async () => {
+      const appId = await seedApp(Store.APP_STORE, 'apple-run-paused');
+      await trackMore(appId, ['journal', 'diary']);
+      const [checked, waiting, paused] = await prisma.trackedKeyword.findMany({
+        where: { appId },
+        select: { keywordId: true },
+      });
+      for (const { keywordId } of [checked, paused]) {
+        await prisma.keywordRanking.create({
+          data: {
+            appId,
+            workspaceId: DEFAULT_WORKSPACE_ID,
+            keywordId,
+            date: utcToday(),
+            position: 4,
+          },
+        });
+      }
+      await prisma.trackedKeyword.update({
+        where: {
+          appId_keywordId: { appId, keywordId: paused.keywordId },
+        },
+        data: { active: false },
+      });
+      const workspaceRun = async () =>
+        (await api.get('/jobs/run-status').expect(200))
+          .body as WorkspaceRunStatus;
+
+      const status = await workspaceRun();
+      expect(status).toMatchObject({ captured: 1, tracked: 2 });
+      expect(status.state).not.toBe('complete');
+
+      await prisma.keywordRanking.create({
+        data: {
+          appId,
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          keywordId: waiting.keywordId,
+          date: utcToday(),
+          position: null,
+        },
+      });
+      expect(await workspaceRun()).toMatchObject({
+        captured: 2,
+        tracked: 2,
+        state: 'complete',
+      });
+    });
+
     it('counts the listing captured today', async () => {
       const appId = await seedApp(Store.APP_STORE, 'apple-run-listing');
       await prisma.appSnapshot.create({

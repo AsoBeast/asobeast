@@ -77,8 +77,11 @@ export class RunStatusService {
              COUNT(DISTINCT r."keywordId")::int AS captured,
              MAX(r."createdAt") AS "lastCaptureAt"
       FROM "KeywordRanking" r
+      JOIN "TrackedKeyword" t
+        ON t."appId" = r."appId" AND t."keywordId" = r."keywordId"
       JOIN "Keyword" k ON k."id" = r."keywordId"
-      WHERE r."date" >= ${captureDayFloor(since)}::date
+      WHERE t."active" = true
+        AND r."date" >= ${captureDayFloor(since)}::date
         AND r."createdAt" >= ${since}
       GROUP BY 1
     `;
