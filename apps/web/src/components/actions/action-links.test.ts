@@ -58,8 +58,8 @@ describe("actionHref", () => {
   });
 
   it("opens the keyword itself when its type needs an answer", () => {
-    const uncovered = ACTIONS.find((item) => item.id === "act-uncovered")!;
-    if (uncovered.evidence?.rule !== "keyword.add_uncovered") {
+    const uncovered = ACTIONS.find((item) => item.id === "act-uncovered");
+    if (uncovered?.evidence?.rule !== "keyword.add_uncovered") {
       throw new Error("fixture");
     }
 
