@@ -115,6 +115,7 @@ const startProvider = async (): Promise<FakeProvider> => {
 };
 
 const MAX_OUTPUT_TOKENS = 16_384;
+const SHORT_BUDGET_MS = 500;
 
 const clientAt = (baseUrl: string): AiClient => {
   const values: Partial<Record<keyof Env, unknown>> = {
@@ -298,6 +299,63 @@ describe('an OpenAI compatible provider over http', () => {
     });
     expect(provider.seen).toHaveLength(1);
   });
+  describe('a provider slower than the person waiting on it', () => {
+    const TIMED_OUT = {
+      message: 'The AI provider did not answer in time.',
+      retryable: true,
+    };
+    const stalledBody: Handler = (_, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.write('{"id":');
+    };
+    const failing =
+      (retryAfterMs: string): Handler =>
+      (_, response) =>
+        response
+          .writeHead(500, {
+            'content-type': 'application/json',
+            'retry-after-ms': retryAfterMs,
+          })
+          .end('{}');
+    const ask = () => clientAt(`${provider.origin}/v1`).structured(REQUEST);
+
+    beforeEach(() => {
+      const budget = AbortSignal.timeout(SHORT_BUDGET_MS);
+      jest.spyOn(AbortSignal, 'timeout').mockReturnValue(budget);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it.each<[string, Handler]>([
+      ['never answers', () => undefined],
+      ['stalls in the middle of its answer', stalledBody],
+      ['asks for a retry after the budget ends', failing('30000')],
+    ])('gives up on a provider that %s', async (_, answer) => {
+      provider.answer = answer;
+
+      const failure = await ask().catch((caught: unknown) => caught);
+
+      expect(failure).toBeInstanceOf(AiRequestError);
+      expect(failure).not.toBeInstanceOf(UnusableAnswerError);
+      expect(failure).toMatchObject(TIMED_OUT);
+      expect(provider.seen).toHaveLength(1);
+    });
+
+    it('still retries a quick failure inside the budget', async () => {
+      provider.answer = (request, response) => {
+        const recovered = provider.seen.length > 1;
+        (recovered ? json(200, COMPLETION) : failing('1'))(request, response);
+      };
+
+      await expect(ask()).resolves.toMatchObject({
+        output: { explanation: 'Fine.' },
+      });
+      expect(provider.seen).toHaveLength(2);
+    });
+  });
+
   describe('an answer with a success status that is not a chat completion', () => {
     const failureOf = async () =>
       clientAt(`${provider.origin}/v1`)

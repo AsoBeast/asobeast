@@ -1,3 +1,4 @@
+import { AI_ANSWER_TIMEOUT_MS } from '@asobeast/shared';
 import { BadGatewayException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import OpenAI, {
@@ -5,6 +6,7 @@ import OpenAI, {
   APIConnectionError,
   APIConnectionTimeoutError,
   APIError,
+  APIUserAbortError,
   AuthenticationError,
   BadRequestError,
   ConflictError,
@@ -211,28 +213,34 @@ describe('createOpenAiClient', () => {
     expect(payload.max_completion_tokens).toBe(8192);
   });
 
-  it('waits the client timeout for a call someone is waiting on', async () => {
+  it('gives a call someone is waiting on one budget for all its attempts', async () => {
     mockCreate.mockResolvedValue(stop('{"ok":true}'));
+    const budget = new AbortController().signal;
+    const timeout = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(budget);
 
     await build().structured(request);
 
     const [[, options]] = mockCreate.mock.calls as Array<
-      [unknown, { timeout?: number }]
+      [unknown, { signal?: AbortSignal }]
     >;
-    expect(options.timeout).toBeUndefined();
-    expect(sdkOptions().timeout).toBeLessThan(120_000);
+    expect(options).toEqual({ signal: budget });
+    expect(timeout.mock.calls).toEqual([[AI_ANSWER_TIMEOUT_MS]]);
+    timeout.mockRestore();
   });
 
-  it('gives a queued call one long attempt and leaves retries to its job', async () => {
+  it('never ends an attempt before the budget of the person waiting does', () => {
+    build();
+
+    expect(sdkOptions().timeout).toBeGreaterThan(AI_ANSWER_TIMEOUT_MS);
+  });
+
+  it('gives a queued call one attempt without a budget and leaves retries to its job', async () => {
     mockCreate.mockResolvedValue(stop('{"ok":true}'));
 
     await build().structured({ ...request, background: true });
 
-    const [[, options]] = mockCreate.mock.calls as Array<
-      [unknown, { timeout?: number; maxRetries?: number }]
-    >;
-    expect(options.timeout).toBeGreaterThan(sdkOptions().timeout ?? 0);
-    expect(options.maxRetries).toBe(0);
+    const [[, options]] = mockCreate.mock.calls as Array<[unknown, unknown]>;
+    expect(options).toEqual({ maxRetries: 0 });
   });
 
   it('rejects a refusal', async () => {
@@ -369,6 +377,7 @@ const REQUEST_FAILURES: Array<[unknown, string, boolean]> = [
     true,
   ],
   [new APIConnectionTimeoutError(), 'OpenAI did not answer in time.', true],
+  [new APIUserAbortError(), 'OpenAI did not answer in time.', true],
   [
     new APIConnectionError({ message: 'socket hang up' }),
     'Could not reach OpenAI.',
