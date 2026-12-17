@@ -8,6 +8,7 @@ import {
   PlacementReason,
   PlacementSuggestion,
   PlacementSuggestionField,
+  policyClaims,
   Store,
   STORE_FIELD_LIMITS,
   TARGET_SLOT_ROLES,
@@ -118,8 +119,13 @@ const isReachable = (
   (difficulty !== null && difficulty < popularity) ||
   (position !== null && position <= REACHABLE_POSITION);
 
+const claimsInTitle = (text: string): boolean =>
+  policyClaims(text, 'title').some(({ claim }) => claim);
+
 const isDoubtful = (text: string, lead: TargetScores): boolean =>
-  fitsOwnListing(lead.keywordClass) && !safeToSuggest({ ...lead, text });
+  fitsOwnListing(lead.keywordClass) &&
+  lead.keywordClass !== 'ownBrand' &&
+  (!safeToSuggest({ ...lead, text }) || claimsInTitle(text));
 
 function judge(item: PlacementItem, today: string): Judged[] {
   const lead = item.lead;

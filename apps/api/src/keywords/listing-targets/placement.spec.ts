@@ -134,6 +134,20 @@ describe('placementVerdicts', () => {
       expect(only({ text: 'obsidian', possibleBrand: true })).toBeUndefined();
       expect(only({ text: 'vpn gratuit' })).toBeUndefined();
     });
+
+    it.each(['free vpn', 'best vpn'])(
+      'answers nothing for the claim "%s"',
+      (text) => {
+        expect(only({ text })).toBeUndefined();
+      },
+    );
+
+    it('still judges a word that only looks like a claim', () => {
+      expect(only({ text: 'sugar free' })).toBeDefined();
+      expect(
+        only({ text: 'best fiends', keywordClass: 'ownBrand' }),
+      ).toBeDefined();
+    });
   });
 
   describe('skip', () => {

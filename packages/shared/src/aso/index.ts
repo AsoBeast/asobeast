@@ -7,6 +7,7 @@ export * from './free-words';
 export * from './lint';
 export * from './own-names';
 export * from './plurals';
+export { policyClaims } from './policy-claims';
 export * from './price-terms';
 export * from './scores';
 export * from './seasonal';
