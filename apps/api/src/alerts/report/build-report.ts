@@ -158,7 +158,7 @@ const GROUP_SOURCES: Record<ReportGroupKind, GroupSource> = {
     rows: (section) => (section.funnelSpikes ?? []).map(funnelSpikeRow),
   },
   actions: {
-    title: 'New actions',
+    title: 'New actions, check them before you act',
     tone: always('neutral'),
     rows: (section) => section.actions.map(actionRow),
   },

@@ -455,6 +455,24 @@ describe('formatEmail for action.opened', () => {
     );
   });
 
+  it('says a suggestion needs a check, alone and in a batch', async () => {
+    const single = await formatEmail(actionOpened);
+    const batched = await formatBatchEmail({
+      ...batch,
+      totals: { events: 1, apps: 1 },
+      apps: [{ ...emptySection(alpha.app), actions: [actionOpened] }],
+    });
+
+    for (const body of [single.text, single.html]) {
+      expect(body).toContain(
+        'Suggestions can be wrong. Check them before you change your listing.',
+      );
+    }
+    for (const body of [batched.text, batched.html]) {
+      expect(body).toContain('New actions, check them before you act');
+    }
+  });
+
   it('omits the link row entirely when no public url is configured', async () => {
     const email = await formatEmail({ ...actionOpened, link: null });
 

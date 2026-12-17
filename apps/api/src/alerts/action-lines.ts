@@ -1,7 +1,9 @@
 import {
   ActionEvidence,
   ActionOpenedPayload,
-  ActionPlacement,
+  asksPossibleBrand,
+  KeywordAddUncoveredEvidence,
+  KeywordPushToTop10Evidence,
   MetadataField,
 } from '@asobeast/shared';
 import { storeName } from './report/storefront';
@@ -18,17 +20,29 @@ const PLACEMENT_FIELD_NAMES: Record<MetadataField, string> = {
   shortDescription: 'short description',
 };
 
-const placementLine = (placements: ActionPlacement[] | undefined): string => {
-  const first = placements?.[0];
-  if (!first) return '';
-  const verb = first.removes ? 'move' : 'add';
-  return `, ${verb} to the ${PLACEMENT_FIELD_NAMES[first.field]}`;
-};
+export const SUGGESTION_NOTE =
+  'Suggestions can be wrong. Check them before you change your listing.';
+
+function adviceLine(
+  evidence: KeywordAddUncoveredEvidence | KeywordPushToTop10Evidence,
+): string {
+  if (asksPossibleBrand(evidence)) {
+    return ", check first whether it is another app's name";
+  }
+  const placements = evidence.placements ?? [];
+  const offered = placements.find(({ room }) => room) ?? placements[0];
+  if (!offered) return '';
+  const field = PLACEMENT_FIELD_NAMES[offered.field];
+  if (!offered.room) {
+    return `, no room in the ${field}, open the action to see which words to keep`;
+  }
+  return `, ${offered.removes ? 'move' : 'add'} to the ${field}`;
+}
 
 const RULE_SUMMARY = (evidence: ActionEvidence): string => {
   switch (evidence.rule) {
     case 'keyword.add_uncovered':
-      return `opportunity ${evidence.opportunity}, volume ${evidence.volume ?? '—'}, uncovered in ${evidence.uncoveredFields.join(', ')}${placementLine(evidence.placements)}`;
+      return `opportunity ${evidence.opportunity}, volume ${evidence.volume ?? '—'}, uncovered in ${evidence.uncoveredFields.join(', ')}${adviceLine(evidence)}`;
     case 'keyword.defend':
       return `${evidence.entrants.length} new entrants, ${evidence.entrantsAtOrAbove} at or above you over ${evidence.observedDays}/${evidence.windowDays} days`;
     case 'keyword.prune':
@@ -44,7 +58,7 @@ const RULE_SUMMARY = (evidence: ActionEvidence): string => {
     case 'market.improve_country':
       return `visibility ${evidence.marketVisibility} against ${evidence.homeVisibility} at home, a ${evidence.gap} point gap`;
     case 'keyword.push_to_top10':
-      return `position ${evidence.latestPosition}, ${evidence.daysInBand}/${evidence.windowDays} days in 11 to 20, covered only in ${evidence.coveredFields.join(', ')}${placementLine(evidence.placements)}`;
+      return `position ${evidence.latestPosition}, ${evidence.daysInBand}/${evidence.windowDays} days in 11 to 20, covered only in ${evidence.coveredFields.join(', ')}${adviceLine(evidence)}`;
     case 'rank.investigate_unexplained_drop':
       return `visibility ${evidence.visibilityBefore} → ${evidence.visibilityAfter} with no change of yours, ${evidence.droppedKeywords.length} keywords fell`;
     case 'competitor.investigate_overtake':

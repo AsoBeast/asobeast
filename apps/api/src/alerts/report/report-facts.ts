@@ -13,7 +13,11 @@ import {
   type RankOvertakenPayload,
   type RankFirstPayload,
 } from '@asobeast/shared';
-import { actionMarketOf, summarizeActionEvidence } from '../action-lines';
+import {
+  actionMarketOf,
+  SUGGESTION_NOTE,
+  summarizeActionEvidence,
+} from '../action-lines';
 import type { ReportFact, ReportRow } from './report';
 import { chartLabel } from './report-chart-moves';
 import { availabilityFacts } from './report-availability';
@@ -244,6 +248,7 @@ export function factsOf(
         fact('Priority', PRIORITY_WORDS[payload.action.priority]),
         fact('Impact', `${payload.action.impact}`),
         fact('Evidence', summarizeActionEvidence(payload.evidence)),
+        fact('Note', SUGGESTION_NOTE),
         ...(payload.keyword
           ? [
               fact(
