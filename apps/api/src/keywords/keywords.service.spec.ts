@@ -1337,6 +1337,55 @@ describe('KeywordsService keyword class', () => {
     ).toEqual({ kwHalyk: 'competitorBrand', kwPhrase: 'competitorBrand' });
   });
 
+  it('flags a generic word that is also the name of a leading app', async () => {
+    const prisma = buildPrisma();
+    const obsidian = tracked('kwObsidian', 'obsidian');
+    prisma.trackedKeyword.findMany.mockResolvedValue([
+      {
+        ...obsidian,
+        keyword: {
+          ...obsidian.keyword,
+          metrics: [
+            {
+              date: new Date('2026-12-01T00:00:00.000Z'),
+              stats: {
+                top10: [
+                  {
+                    title: 'Obsidian - Connected Notes',
+                    developer: 'Dynalist Inc.',
+                    storeAppId: '1',
+                  },
+                  {
+                    title: 'Obsidian Stone Finder',
+                    developer: 'Rock Maps',
+                    storeAppId: '2',
+                  },
+                  {
+                    title: 'Black Obsidian Icons',
+                    developer: 'Icon House',
+                    storeAppId: '3',
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    ]);
+
+    const [item] = await buildService(prisma).listTracked(
+      'app1',
+      undefined,
+      undefined,
+      { brandFacts: true },
+    );
+
+    expect(item).toMatchObject({
+      keywordClass: 'generic',
+      possibleBrand: true,
+    });
+  });
+
   it('reads no brand profile and answers no class without the option', async () => {
     const prisma = buildPrisma();
     const items = await buildService(prisma).listTracked('app1');

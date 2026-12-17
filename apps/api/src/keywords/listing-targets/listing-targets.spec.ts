@@ -3,6 +3,7 @@ import {
   listingTargetsOf,
   TARGET_CANDIDATE_LIMIT,
   targetCandidates,
+  targetScores,
   targetSlots,
   withPlacements,
 } from './listing-targets';
@@ -178,6 +179,17 @@ describe('targetItem', () => {
       lead: null,
     });
     expect(candidates).toEqual([]);
+  });
+});
+
+describe('targetScores', () => {
+  it('carries the possible brand of the keyword and nothing without one', () => {
+    expect(
+      targetScores(tracked('obsidian', 'us', { possibleBrand: true })),
+    ).toMatchObject({ possibleBrand: true });
+    expect(targetScores(tracked('habit', 'us'))).not.toHaveProperty(
+      'possibleBrand',
+    );
   });
 });
 
