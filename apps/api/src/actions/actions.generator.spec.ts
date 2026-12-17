@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   ACTION_FORMULA_VERSION,
   ActionRule,
+  KeywordDefendEvidence,
   MetadataField,
   MetadataFixLintEvidence,
 } from '@asobeast/shared';
@@ -961,31 +962,55 @@ describe('ActionsGenerator', () => {
     );
 
     describe('the brand doubt of a held defend action', () => {
-      const stored = {
+      type BrandDoubt = Pick<
+        KeywordDefendEvidence,
+        'competitorBrand' | 'possibleBrand'
+      >;
+      const stored: KeywordDefendEvidence = {
         rule: 'keyword.defend',
         yourPosition: 4,
-        entrants: [{ storeAppId: 'rival', position: 3 }],
+        previousPosition: 2,
+        windowDays: 7,
+        observedDays: 6,
+        entrants: [
+          {
+            storeAppId: 'rival',
+            title: 'Rival',
+            position: 3,
+            appId: null,
+            isCompetitor: false,
+          },
+        ],
+        entrantsAtOrAbove: 1,
+        volume: 40,
+        volatility: null,
       };
-      const unjudged = {
-        rule: 'keyword.defend',
+      const unjudged: KeywordDefendEvidence = {
+        ...stored,
         yourPosition: 5,
+        observedDays: 1,
         entrants: [],
+        entrantsAtOrAbove: 0,
       };
       const heldData = async (
-        row: Record<string, unknown>,
-        held: Record<string, unknown>,
+        row: KeywordDefendEvidence,
+        held: KeywordDefendEvidence,
         overrides: Partial<Row> = {},
       ) => {
-        const fingerprint = await fingerprintOf();
-        const detection = {
-          ...withheld(),
+        const detection = detectedAction('keyword.defend', {
           evidence: held,
-        } as unknown as DetectedAction;
-        useDetectors([
-          { rule: 'keyword.add_uncovered', detect: () => [detection] },
-        ]);
+          withheld: true,
+        });
+        const fingerprint = actionFingerprint(detection);
+        useDetectors([{ rule: 'keyword.defend', detect: () => [detection] }]);
         const prisma = buildPrisma(
-          storedRow(fingerprint, { ...EXPLAINED, evidence: row, ...overrides }),
+          storedRow(fingerprint, {
+            ...EXPLAINED,
+            rule: 'keyword.defend',
+            keywordId: 'kw_1',
+            evidence: row,
+            ...overrides,
+          }),
         );
         await generatorFor(appContext(), prisma).generateForWorkspace(
           budget,
@@ -994,7 +1019,7 @@ describe('ActionsGenerator', () => {
         return prisma.updated.map(({ data }) => data);
       };
 
-      it.each([
+      it.each<[string, BrandDoubt, BrandDoubt]>([
         ['ends the question', { possibleBrand: true }, {}],
         ['starts the question', {}, { possibleBrand: true }],
         [
@@ -1022,7 +1047,7 @@ describe('ActionsGenerator', () => {
       });
 
       it('writes nothing while the doubt stays the same', async () => {
-        const doubt = { possibleBrand: true };
+        const doubt: BrandDoubt = { possibleBrand: true };
 
         await expect(
           heldData({ ...stored, ...doubt }, { ...unjudged, ...doubt }),
