@@ -816,6 +816,18 @@ describe('withTrackedRivalNames', () => {
     ]);
   });
 
+  it('stops asking about a name once the owner calls it a rival', () => {
+    const asked = { ...detected('obsidian', 'generic'), possibleBrand: true };
+    const promoted = withTrackedRivalNames([
+      owned('obsidián', 'competitorBrand'),
+      asked,
+    ])[1];
+
+    expect(promoted.keywordClass).toBe('competitorBrand');
+    expect(promoted.possibleBrand).toBeUndefined();
+    expect(withTrackedRivalNames([asked])).toEqual([asked]);
+  });
+
   it('reads a brand written joined or apart', () => {
     expect(
       classesOf([

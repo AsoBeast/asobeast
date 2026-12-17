@@ -143,6 +143,7 @@ export interface ClassedKeyword {
   country: string;
   keywordClass?: KeywordClass;
   keywordClassSource?: KeywordClassSource;
+  possibleBrand?: boolean;
 }
 
 const namesRival = (keyword: ClassedKeyword): boolean =>
@@ -167,7 +168,11 @@ export function withTrackedRivalNames<T extends ClassedKeyword>(
     keyword.keywordClassSource === 'detected' &&
     keyword.keywordClass === 'generic' &&
     holdsRivalName(keyword)
-      ? { ...keyword, keywordClass: 'competitorBrand' }
+      ? {
+          ...keyword,
+          keywordClass: 'competitorBrand',
+          possibleBrand: undefined,
+        }
       : keyword,
   );
 }
