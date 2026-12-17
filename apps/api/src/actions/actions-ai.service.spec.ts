@@ -305,10 +305,18 @@ describe('ActionsAiService.explain', () => {
       expect(lines[lines.indexOf(UNTRUSTED_HEADER) - 1]).toBe(BRAND_NOTE);
     });
 
-    it('adds no note for any other keyword', async () => {
-      const lines = await sentText(DEFEND_EVIDENCE);
+    it('tells the model a possible brand is a question first', async () => {
+      const lines = await sentText({ ...DEFEND_EVIDENCE, possibleBrand: true });
 
-      expect(lines).not.toContain(BRAND_NOTE);
+      expect(lines[lines.indexOf(UNTRUSTED_HEADER) - 1]).toBe(
+        "Keyword check: this word may be another app's name. Never suggest putting it in the listing; ask the owner to check that first and to set the keyword's type.",
+      );
+    });
+
+    it('adds no note for any other keyword', async () => {
+      const text = (await sentText(DEFEND_EVIDENCE)).join(' ');
+
+      expect(text).not.toMatch(/Keyword class:|Keyword check:/);
     });
   });
 

@@ -1,10 +1,15 @@
-import { ACTION_RULE_TITLES, asksPossibleBrand } from "@asobeast/shared";
+import {
+  ACTION_RULE_TITLES,
+  asksPossibleBrand,
+  namesPrice,
+} from "@asobeast/shared";
 import type {
   ActionEvidence,
   ActionItem,
   ActionPlacement,
   ActionRule,
   KeywordAddUncoveredEvidence,
+  KeywordDefendEvidence,
   KeywordHoldRule,
   KeywordPushToTop10Evidence,
   PlacementBlock,
@@ -186,22 +191,30 @@ function pushSteps(
   ]);
 }
 
-function defendSteps(
+function defendAdvice(
   keyword: string,
-  store: Store,
-  competitorBrand: boolean,
+  { keywordText, store }: ActionItem["scope"],
+  evidence: KeywordDefendEvidence,
 ): string[] {
-  const watch = `See who entered the top 10 for ${keyword}`;
-  return competitorBrand
-    ? [
-        watch,
-        `${keyword} is a competitor's brand, so it stays out of your listing`,
-      ]
-    : [
-        watch,
-        `Compare their ${STRONG_FIELDS[store]} with yours`,
-        `Strengthen ${keyword} in your strongest field if the position matters`,
-      ];
+  if (evidence.competitorBrand) {
+    return [
+      `${keyword} is a competitor's brand, so it stays out of your listing`,
+    ];
+  }
+  if (evidence.possibleBrand) {
+    return [
+      `Check whether ${keyword} is another app's name and set its type on the keywords page; keep it out of your listing until you know`,
+    ];
+  }
+  if (keywordText !== null && namesPrice(keywordText)) {
+    return [
+      `${keyword} names the price, which the store does not allow in your ${STRONG_FIELDS[store]}`,
+    ];
+  }
+  return [
+    `Compare their ${STRONG_FIELDS[store]} with yours`,
+    `Strengthen ${keyword} in your strongest field if the position matters`,
+  ];
 }
 
 function ruleSteps(
@@ -214,7 +227,10 @@ function ruleSteps(
     case "keyword.add_uncovered":
       return addKeywordSteps(keyword, item.scope.keywordText, store, evidence);
     case "keyword.defend":
-      return defendSteps(keyword, store, evidence.competitorBrand === true);
+      return [
+        `See who entered the top 10 for ${keyword}`,
+        ...defendAdvice(keyword, item.scope, evidence),
+      ];
     case "keyword.prune":
       return [
         `Check ${keyword} on the keyword monitor`,

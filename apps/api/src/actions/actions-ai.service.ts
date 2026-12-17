@@ -45,10 +45,11 @@ const POSSIBLE_BRAND_NOTE =
   "Keyword check: this word may be another app's name. Never suggest putting it in the listing; ask the owner to check that first and to set the keyword's type.";
 
 function keywordNotes(evidence: ActionEvidence): string[] {
-  if (evidence.rule === 'keyword.defend') {
-    return evidence.competitorBrand ? [COMPETITOR_BRAND_NOTE] : [];
-  }
-  return asksPossibleBrand(evidence) ? [POSSIBLE_BRAND_NOTE] : [];
+  const defended = evidence.rule === 'keyword.defend' ? evidence : null;
+  if (defended?.competitorBrand) return [COMPETITOR_BRAND_NOTE];
+  return defended?.possibleBrand || asksPossibleBrand(evidence)
+    ? [POSSIBLE_BRAND_NOTE]
+    : [];
 }
 
 const RULE_DESCRIPTION: Record<ActionRule, string> = {

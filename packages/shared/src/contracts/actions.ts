@@ -199,6 +199,7 @@ export interface KeywordDefendEvidence {
   entrantsAtOrAbove: number;
   volume: number | null;
   competitorBrand?: true;
+  possibleBrand?: true;
 }
 
 export interface KeywordPruneEvidence {
@@ -712,6 +713,7 @@ export interface DraftPreviewedAction {
   actionId: string | null;
   keyword: string | null;
   field: MetadataField | null;
+  possibleBrand?: true;
 }
 
 export interface DraftActionPreview {

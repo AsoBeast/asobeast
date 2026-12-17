@@ -143,6 +143,13 @@ type DefendMeasures = Pick<
   'observedDays' | 'entrants' | 'entrantsAtOrAbove' | 'volatility'
 >;
 
+function brandDoubt(
+  keyword: TrackedKeywordItem,
+): Pick<KeywordDefendEvidence, 'competitorBrand' | 'possibleBrand'> {
+  if (!fitsOwnListing(keyword.keywordClass)) return { competitorBrand: true };
+  return keyword.possibleBrand ? { possibleBrand: true } : {};
+}
+
 function defendEvidence(
   keyword: TrackedKeywordItem,
   measured: DefendMeasures,
@@ -155,9 +162,7 @@ function defendEvidence(
     windowDays: DEFEND_WINDOW_DAYS,
     ...measured,
     volume: keyword.volume,
-    ...(fitsOwnListing(keyword.keywordClass)
-      ? {}
-      : { competitorBrand: true as const }),
+    ...brandDoubt(keyword),
   };
 }
 

@@ -404,6 +404,42 @@ describe("actionSteps", () => {
       },
     );
 
+    it.each(["APP_STORE", "GOOGLE_PLAY"] as const)(
+      "asks whether a possible brand is another app's name on %s",
+      (store) => {
+        const possible = {
+          ...defend,
+          evidence: { ...evidence, possibleBrand: true as const },
+        };
+        const steps = actionSteps(onStore(possible, store));
+
+        expect(steps).toEqual([
+          'See who entered the top 10 for "streak counter"',
+          `Check whether "streak counter" is another app's name and set its type on the keywords page; keep it out of your listing until you know`,
+          HELD_AGAIN_STEP,
+        ]);
+      },
+    );
+
+    it.each([
+      ["APP_STORE", "title and subtitle"],
+      ["GOOGLE_PLAY", "title and short description"],
+    ] as const)(
+      "never tells the owner to strengthen a price word on %s",
+      (store, fields) => {
+        const priced = {
+          ...defend,
+          scope: { ...defend.scope, keywordText: "timer gratis" },
+        };
+
+        expect(actionSteps(onStore(priced, store))).toEqual([
+          'See who entered the top 10 for "timer gratis"',
+          `"timer gratis" names the price, which the store does not allow in your ${fields}`,
+          HELD_AGAIN_STEP,
+        ]);
+      },
+    );
+
     it("keeps the three defend steps for any other keyword", () => {
       expect(actionSteps(defend)).toEqual([
         'See who entered the top 10 for "streak counter"',

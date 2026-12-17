@@ -143,6 +143,43 @@ describe('keyword.defend', () => {
     });
   });
 
+  it('marks a possible brand, also on a detection it cannot judge yet', () => {
+    const tracked = [keyword({ keywordClass: 'generic', possibleBrand: true })];
+    const plain = evidenceOf(detectKeywordDefend(context([app()]), NOW));
+    const detections = detectKeywordDefend(
+      context([app({ trackedKeywords: tracked })]),
+      NOW,
+    );
+    const [held] = detectKeywordDefend(
+      context([
+        app({ trackedKeywords: tracked, serpDaysByKeyword: new Map() }),
+      ]),
+      NOW,
+    );
+
+    expect(evidenceOf(detections)).toEqual({ ...plain, possibleBrand: true });
+    expect(held.withheld).toBe(true);
+    expect(held.evidence).toMatchObject({ possibleBrand: true });
+  });
+
+  it('names a competitor brand rather than a possible one', () => {
+    const evidence = evidenceOf(
+      detectKeywordDefend(
+        context([
+          app({
+            trackedKeywords: [
+              keyword({ keywordClass: 'competitorBrand', possibleBrand: true }),
+            ],
+          }),
+        ]),
+        NOW,
+      ),
+    );
+
+    expect(evidence).toHaveProperty('competitorBrand', true);
+    expect(evidence).not.toHaveProperty('possibleBrand');
+  });
+
   it.each(['generic', 'ownBrand'] as const)(
     'leaves the flag out for a %s keyword',
     (keywordClass) => {
@@ -152,6 +189,7 @@ describe('keyword.defend', () => {
       );
 
       expect(evidenceOf(detections)).not.toHaveProperty('competitorBrand');
+      expect(evidenceOf(detections)).not.toHaveProperty('possibleBrand');
     },
   );
 
