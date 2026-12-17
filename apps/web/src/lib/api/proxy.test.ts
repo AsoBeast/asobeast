@@ -1,5 +1,6 @@
 import { gzipSync } from "node:zlib";
 import {
+  AI_ANSWER_TIMEOUT_MS,
   LOCALE_HEADER,
   REQUEST_BODY_LIMIT_BYTES,
   type ApiErrorEnvelope,
@@ -588,6 +589,93 @@ describe("proxyToApi", () => {
     await vi.advanceTimersByTimeAsync(1);
 
     await expect(pending).resolves.toHaveProperty("status", 504);
+  });
+});
+
+describe("proxyToApi on a route that waits for an AI answer", () => {
+  const ASSISTANT = ["apps", "app-1", "metadata", "assistant"];
+
+  const post = (segments: string[]) =>
+    request(`/api/backend/${segments.map(encodeURIComponent).join("/")}`, {
+      method: "POST",
+      body: "{}",
+    });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function timeoutOf(
+    sent: NextRequest,
+    segments: string[],
+    env?: Record<string, string>,
+  ): Promise<number> {
+    stubFetchUntilAborted();
+    const { proxyToApi } = await loadProxy(env);
+    const startedAt = Date.now();
+    const pending = proxyToApi(sent, segments).then((response) => ({
+      status: response.status,
+      waitedMs: Date.now() - startedAt,
+    }));
+    await vi.runAllTimersAsync();
+    const { status, waitedMs } = await pending;
+    expect(status).toBe(504);
+    return waitedMs;
+  }
+
+  it("delivers drafts that take 36 seconds", async () => {
+    stubFetch(
+      (_input, init) =>
+        new Promise<Response>((resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(init.signal?.reason),
+          );
+          setTimeout(
+            () => resolve(Response.json({ drafts: [] }, { status: 201 })),
+            36_000,
+          );
+        }),
+    );
+    const { proxyToApi } = await loadProxy();
+
+    const pending = proxyToApi(post(ASSISTANT), ASSISTANT);
+    await vi.advanceTimersByTimeAsync(36_000);
+
+    await expect(pending).resolves.toHaveProperty("status", 201);
+  });
+
+  it.each([
+    ["metadata drafts", ASSISTANT],
+    ["an action explanation", ["actions", "action-1", "explain"]],
+    ["a reply draft", ["apps", "app-1", "reviews", "r-1", "reply", "draft"]],
+    ["a translation", ["apps", "app-1", "reviews", "a/b", "translation"]],
+  ])("outlasts the whole budget of %s", async (_name, segments) => {
+    const waitedMs = await timeoutOf(post(segments), segments);
+
+    expect(waitedMs).toBe(110_000);
+    expect(waitedMs).toBeGreaterThan(AI_ANSWER_TIMEOUT_MS);
+  });
+
+  it.each([
+    ["a smaller API_PROXY_TIMEOUT_MS does not cut an answer", "2000", 110_000],
+    ["a larger API_PROXY_TIMEOUT_MS still counts", "200000", 200_000],
+  ])("%s", async (_name, configured, expected) => {
+    const env = { API_PROXY_TIMEOUT_MS: configured };
+
+    expect(await timeoutOf(post(ASSISTANT), ASSISTANT, env)).toBe(expected);
+  });
+
+  it("keeps the ordinary wait for a read of the same path", async () => {
+    const read = request("/api/backend/apps/app-1/metadata/assistant");
+
+    expect(await timeoutOf(read, ASSISTANT)).toBe(30_000);
   });
 });
 

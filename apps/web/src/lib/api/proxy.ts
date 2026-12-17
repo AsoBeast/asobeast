@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import type { ApiErrorEnvelope } from "@asobeast/shared";
+import { AI_ANSWER_WAIT_MS, waitsForAiAnswer } from "./ai-answer-routes";
 import { FORWARDED_FOR_HEADER, trustedClientAddress } from "./client-address";
 import { localeHeader } from "./locale-header";
 import { RequestBodyTooLargeError, readBoundedBody } from "./request-body";
@@ -154,10 +155,17 @@ function upstreamPath(segments: string[]): string | null {
     : segments.map(encodeURIComponent).join("/");
 }
 
+function upstreamTimeoutMs(method: string, segments: string[]): number {
+  return waitsForAiAnswer(method, segments)
+    ? Math.max(UPSTREAM_TIMEOUT_MS, AI_ANSWER_WAIT_MS)
+    : UPSTREAM_TIMEOUT_MS;
+}
+
 async function fetchUpstream(
   request: NextRequest,
   url: string,
   init: RequestInit,
+  timeoutMs: number,
 ): Promise<Response> {
   const deadline = new AbortController();
   const timer = setTimeout(
@@ -165,7 +173,7 @@ async function fetchUpstream(
       deadline.abort(
         new DOMException("upstream headers timed out", "TimeoutError"),
       ),
-    UPSTREAM_TIMEOUT_MS,
+    timeoutMs,
   );
   try {
     return await fetch(url, {
@@ -214,6 +222,7 @@ export async function proxyToApi(
         cache: "no-store",
         redirect: "manual",
       },
+      upstreamTimeoutMs(request.method, segments),
     );
     return new Response(upstream.body, {
       status: upstream.status,

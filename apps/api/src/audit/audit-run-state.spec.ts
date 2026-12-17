@@ -1,4 +1,4 @@
-import { BACKGROUND_REQUEST_TIMEOUT_MS } from '../ai/openai.client';
+import { ATTEMPT_TIMEOUT_MS } from '../ai/openai.client';
 import { SCREENSHOT_FETCH_TIMEOUT_MS } from '../store-providers/screenshot-image.source';
 import {
   CREATIVE_RUN_ATTEMPTS,
@@ -64,7 +64,7 @@ describe('effectiveRun', () => {
 
 describe('creative run window', () => {
   it('outlasts every attempt of a job whose downloads and model call all time out', () => {
-    const attempt = SCREENSHOT_FETCH_TIMEOUT_MS + BACKGROUND_REQUEST_TIMEOUT_MS;
+    const attempt = SCREENSHOT_FETCH_TIMEOUT_MS + ATTEMPT_TIMEOUT_MS;
     const backoff =
       CREATIVE_RUN_BACKOFF_MS * (2 ** (CREATIVE_RUN_ATTEMPTS - 1) - 1);
 

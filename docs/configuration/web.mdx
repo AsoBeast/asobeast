@@ -13,7 +13,7 @@ The web app reads five variables, all at runtime. Nothing about the API address 
 | Variable | Default | Required | Effect |
 | --- | --- | --- | --- |
 | `API_INTERNAL_URL` | `http://localhost:4000` | No | API base URL. Server rendered pages call it directly, and browser requests reach it through the `/api/backend/*` proxy |
-| `API_PROXY_TIMEOUT_MS` | `30000` | No | How long the proxy waits for the API to start answering. A response that has started streams until it ends. A timeout returns a `504` error envelope with `Retry-After: 30` instead of hanging. The app then shows the error instead of sending the read again, because the API may still be working on the first copy. Keep it above the API's `REQUEST_STATEMENT_TIMEOUT_MS` |
+| `API_PROXY_TIMEOUT_MS` | `30000` | No | How long the proxy waits for the API to start answering. A response that has started streams until it ends. A timeout returns a `504` error envelope with `Retry-After: 30` instead of hanging. The app then shows the error instead of sending the read again, because the API may still be working on the first copy. Keep it above the API's `REQUEST_STATEMENT_TIMEOUT_MS`. [AI answers](#ai-answers-wait-longer) wait longer |
 | `TRUST_PROXY` | `0` | No | How many proxies you control sit between the internet and the web app. `true` means 1 and `false` means 0. Decides which `X-Forwarded-For` entry the proxy passes to the API, and therefore what auth throttling keys on. An unparseable value is refused rather than interpreted. See [Hosting](/security/hosting) |
 | `STATUS_PAGE_URL` | Empty | No | An `http` or `https` status page hosted away from this machine. Set it and every error boundary offers a link to it; leave it empty and nothing is shown. A value that is not an http origin is ignored rather than linked, so a misconfiguration cannot turn into a `javascript:` link. See [Uptime probes and the status page](/operations/uptime) |
 | `PSEUDO_LOCALE` | Empty | No | `true` renders the test language `en-XA` for a browser whose `asobeast_locale` cookie asks for it, `false` refuses it. Empty speaks it everywhere except in production. Meant for development and for tests against a production build. Any other value, such as `yes`, is ignored and reads as empty, while the API refuses to start with it. Set the API variable of the same name to the same value, or the web app and the API disagree about the language |
@@ -41,6 +41,14 @@ See [How AsoBeast works](/concepts/architecture).
 ## What a timeout looks like
 
 When the API does not start answering within `API_PROXY_TIMEOUT_MS`, the proxy returns a `504` in the standard error envelope, with `Retry-After: 30`, rather than leaving the request open. Once the API has started answering, the response streams until it ends, so a long download or an MCP event stream is never cut by this bound. Raise the value if you run a slow upstream, but a proxy timeout usually points at a saturated API rather than at a bound that is too tight.
+
+### AI answers wait longer
+
+Four requests answer only once the model is done: metadata drafts, an action explanation, a review reply draft and a review translation. The API gives the model 90 seconds in total, retries included, and the proxy waits 110 seconds for these requests, or `API_PROXY_TIMEOUT_MS` when that is larger. A smaller value does not shorten them.
+
+A reverse proxy of your own in front of the web app must wait at least as long. nginx gives up after 60 seconds unless you set `proxy_read_timeout 120s`. A Cloudflare Tunnel waits about two minutes, so it needs no change.
+
+## MCP calls and the proxy timeout
 
 The MCP endpoint gives up on a tool call after 25 seconds and answers with a tool error that warns a change may or may not have been applied. Keep this value above `25000` so an agent connected through the web origin reads that error instead of the proxy's `504`.
 

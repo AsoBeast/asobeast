@@ -857,6 +857,7 @@ const ACCOUNT_PLAN: AccountPlan = {
 const BILLING_COOKIE = "e2e_billing";
 const ACCOUNT_DOWN_COOKIE = "e2e_account_down";
 const METADATA_AI_COOKIE = "e2e_metadata_ai";
+const DRAFTS_LATENCY_COOKIE = "e2e_drafts_latency_ms";
 const METADATA_AI_MODEL = "gpt-test";
 const REPLY_TRUNCATED_COOKIE = "e2e_reply_truncated";
 
@@ -5091,7 +5092,8 @@ const routes: Route[] = [
   {
     method: "POST",
     pattern: /^\/apps\/([^/]+)\/metadata\/assistant$/,
-    handler: ([id], req, res) => {
+    handler: async ([id], req, res) => {
+      await delayFromCookie(req, DRAFTS_LATENCY_COOKIE);
       withBody<MetadataAssistantRequest>(req, res, (body) => {
         if (!apps.some((app) => app.id === id)) {
           return json(

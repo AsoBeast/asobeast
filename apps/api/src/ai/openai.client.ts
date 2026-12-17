@@ -1,10 +1,11 @@
-import type { AiProvider } from '@asobeast/shared';
+import { AI_ANSWER_TIMEOUT_MS, type AiProvider } from '@asobeast/shared';
 import { BadGatewayException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import OpenAI, {
   APIConnectionError,
   APIConnectionTimeoutError,
   APIError,
+  APIUserAbortError,
   AuthenticationError,
   BadRequestError,
   InternalServerError,
@@ -164,7 +165,10 @@ export const classifyRequestError = (
   if (error instanceof InternalServerError) {
     return new AiRequestError(`${name} had an internal error.`, true);
   }
-  if (error instanceof APIConnectionTimeoutError) {
+  if (
+    error instanceof APIConnectionTimeoutError ||
+    error instanceof APIUserAbortError
+  ) {
     return new AiRequestError(`${name} did not answer in time.`, true);
   }
   if (error instanceof APIConnectionError) {
@@ -212,14 +216,14 @@ const withoutSecret = (
     : new AiRequestError(message, failure.retryable);
 };
 
-const REQUEST_TIMEOUT_MS = 60_000;
-export const BACKGROUND_REQUEST_TIMEOUT_MS = 180_000;
+export const ATTEMPT_TIMEOUT_MS = 180_000;
 const MAX_RETRIES = 2;
-const BACKGROUND_REQUEST = {
-  timeout: BACKGROUND_REQUEST_TIMEOUT_MS,
-  maxRetries: 0,
-} as const;
 const WITHOUT_OPENAI_ACCOUNT = { organization: null, project: null } as const;
+
+const requestOptions = (background = false): OpenAI.RequestOptions =>
+  background
+    ? { maxRetries: 0 }
+    : { signal: AbortSignal.timeout(AI_ANSWER_TIMEOUT_MS) };
 
 const toContentPart = (
   part: AiContentPart,
@@ -282,7 +286,7 @@ class OpenAiClient implements AiClient {
             },
           },
         },
-        request.background ? BACKGROUND_REQUEST : {},
+        requestOptions(request.background),
       );
     } catch (error) {
       throw withoutSecret(
@@ -373,7 +377,7 @@ export function createOpenAiClient(
       apiKey,
       baseURL: baseURL ?? null,
       ...(provider === 'compatible' ? WITHOUT_OPENAI_ACCOUNT : {}),
-      timeout: REQUEST_TIMEOUT_MS,
+      timeout: ATTEMPT_TIMEOUT_MS,
       maxRetries: MAX_RETRIES,
     }),
     {

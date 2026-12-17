@@ -22,6 +22,8 @@ Five features, all bring your own key.
 
 Each feature is a single completion per run. The creative analysis runs in the background after you start it, so leaving the page does not cancel it. It is reused while the icon, the screenshots, the competitor icons and `AI_MODEL` are unchanged, so analyzing an unchanged listing again costs nothing, and a finished analysis records today's audit score. The nightly score snapshot reads the stored observations and never calls the model.
 
+The other four features answer while you wait. A short text takes seconds and a full Google Play description can take more than a minute. The model has 90 seconds in total, retries included. After that the app says the model did not answer in time, and the call is not charged. Stay on the page until metadata drafts arrive: they are not stored, so leaving the page loses them while the call still counts. An explanation, a reply draft and a translation are stored and show when you come back.
+
 ## How many AI calls can a workspace make?
 
 Every AI call spends one call from a monthly allowance that the whole workspace shares. The allowance of each plan is listed on [Pricing](/legal/pricing#rate-limits). It renews at 00:00 UTC on the 1st of every month, and unused calls do not carry over. The app shows that moment in your time zone, so west of UTC it reads as the evening of the last day of the month.
@@ -181,7 +183,7 @@ A failed creative analysis shows one of these messages. With `OPENAI_BASE_URL` n
 | The OpenAI account has no remaining quota. | Add credit to the OpenAI account |
 | OpenAI is rate limiting requests. | Retried automatically; try again later if it persists |
 | OpenAI had an internal error. | Retried automatically; try again later |
-| OpenAI did not answer in time. | Retried automatically; try again |
+| OpenAI did not answer in time. | Retried automatically; try again. For metadata drafts, select fewer fields or ask for a shorter text |
 | Could not reach OpenAI. | Check the API container's outbound network |
 | OpenAI request failed. | Retried automatically when OpenAI reports a timeout, a conflict or a server error; otherwise check the API logs |
 | OpenAI answered with an error, followed by the reason it gave | The provider or a gateway in front of it answered an error where a completion belongs. Retried automatically; the reason says what failed |
