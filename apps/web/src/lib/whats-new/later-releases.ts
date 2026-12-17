@@ -20,7 +20,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "improved",
         title: "Copy the whole keyword field, not only the new words",
-        text: "Copy on the suggested keyword field now gives you your saved field with the new words at the end, so pasting it no longer removes the words you already have. With no saved field there is nothing to copy, and the card tells you to save your current field first.",
+        text: "Copy on the suggested keyword field now gives you your saved field with the new words at the end, so pasting it no longer removes the words you already have. The new words no longer repeat the ones in your title, subtitle or saved field, which the checks would then ask you to take out. With no saved field there is nothing to copy, and the card tells you to save your current field first.",
       },
       {
         kind: "improved",

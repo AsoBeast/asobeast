@@ -258,7 +258,7 @@ describe('MetadataController (e2e)', () => {
     expect(suggestion).not.toBeNull();
     expect(suggestion?.charactersUsed).toBeLessThanOrEqual(100);
     expect(suggestion?.value).not.toContain(', ');
-    expect(suggestion?.addedTerms).toContain('daily goals');
+    expect(suggestion?.addedTerms).toContain('goals');
   });
 
   it('suggests focus as focus, not focu', async () => {
@@ -282,6 +282,41 @@ describe('MetadataController (e2e)', () => {
     expect(suggestion?.addedTerms).toContain('focus music');
     expect(suggestion?.value.split(',')).not.toContain('focu music');
     expect(suggestion?.value).not.toMatch(/focu(,|$| )/);
+  });
+
+  it('suggests a keyword field that still passes the checks once it is saved', async () => {
+    const id = await seed(true);
+    const keyword = await prisma.keyword.create({
+      data: { text: 'habit planner', store: Store.APP_STORE, country: 'us' },
+    });
+    await prisma.trackedKeyword.create({
+      data: {
+        appId: id,
+        keywordId: keyword.id,
+        source: 'MANUAL',
+        active: true,
+      },
+    });
+    const audit = async () =>
+      (await api.get(`/apps/${id}/metadata/audit`).expect(200))
+        .body as MetadataAuditResult;
+
+    const added = (await audit()).keywordFieldSuggestion?.addedTerms ?? [];
+    expect([...added].sort()).toEqual(['goals', 'planner', 'sleep timer']);
+
+    await api
+      .put(`/apps/${id}/keyword-field?localization=en-US`)
+      .send({ text: ['water reminder', ...added].join(',') })
+      .expect(200);
+    const saved = await audit();
+
+    expect(
+      saved.fields
+        .find((field) => field.field === 'keywordField')
+        ?.issues.filter((issue) => issue.severity === 'error'),
+    ).toEqual([]);
+    expect(saved.coverage.filter((row) => row.uncovered)).toEqual([]);
+    expect(saved.keywordFieldSuggestion?.addedTerms).toEqual([]);
   });
 
   it('packs every polish keyword that fits the 100 character suggestion', async () => {

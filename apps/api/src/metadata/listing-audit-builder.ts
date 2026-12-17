@@ -129,7 +129,8 @@ export function buildListingAudit(
     trackedKeywords: active.map((item) => item.text),
     ownNames: inputs.ownNames,
   };
-  const fields = lintedFields(inputs, auditedTexts(inputs), lintSubject);
+  const texts = auditedTexts(inputs);
+  const fields = lintedFields(inputs, texts, lintSubject);
   const { coverage, strongSplit } = judgeCoverage(app, active, sources);
   return {
     fields,
@@ -141,6 +142,7 @@ export function buildListingAudit(
             active.filter((item) => item.country === market),
             coverage.filter((row) => row.country === market),
             viewLocalization,
+            { texts, appName: inputs.appName },
           )
         : null,
     lintSubject,
