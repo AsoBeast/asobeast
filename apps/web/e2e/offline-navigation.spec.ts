@@ -81,3 +81,21 @@ test("a link within the page still works while offline", async ({
 
   await expect(page).toHaveURL(/#/);
 });
+
+test("a chart picked while offline leaves the offline line alone on screen", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/charts?view=table");
+  const country = page.getByRole("combobox", { name: "Country" });
+  await hydrated(country);
+  await context.setOffline(true);
+  await expect(offlineNote(page)).toBeVisible();
+
+  await country.click();
+  await page.getByRole("option", { name: "DE · Germany" }).click();
+
+  await expect(country).toHaveText("DE · Germany");
+  await expect(page.getByText(/^Loading App Store/)).toHaveCount(0);
+  await expect(offlineNote(page)).toBeVisible();
+});

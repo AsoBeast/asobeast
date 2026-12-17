@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { WifiOff } from "lucide-react";
-import { PendingPill } from "@/components/layout/PendingPill";
+import { StatusPill } from "@/components/layout/StatusPill";
 import { heldWhileOffline, useOffline } from "@/lib/offline";
 import { opensPageHere } from "@/lib/page-link";
 
@@ -33,5 +33,10 @@ export function OfflineNotice() {
     return () => window.removeEventListener("click", holdPageLink, true);
   }, [offline]);
 
-  return <PendingPill text={offline ? OFFLINE_NOTE : null} icon={WifiOff} />;
+  return (
+    <StatusPill
+      text={offline ? OFFLINE_NOTE : null}
+      icon={<WifiOff className="size-4 shrink-0" aria-hidden />}
+    />
+  );
 }
