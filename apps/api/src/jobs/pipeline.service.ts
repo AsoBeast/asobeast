@@ -47,7 +47,10 @@ import {
 } from './job-options';
 import { ActiveWorkspaces } from './active-workspaces';
 import { CheckedToday } from './checked-today';
-import { enqueueReplacingFailed } from './enqueue-replacing-failed';
+import {
+  enqueueReplacingFailed,
+  enqueueReplacingFinished,
+} from './enqueue-replacing-failed';
 import { DailyCapacity } from './daily-capacity.service';
 import { DailyCategoryBuckets } from './daily-category-buckets.service';
 import {
@@ -505,7 +508,7 @@ export class PipelineService {
 
   async enqueueScore(keywordId: string): Promise<void> {
     const keyword = await this.trackedKeywords.require(keywordId);
-    await enqueueReplacingFailed(
+    await enqueueReplacingFinished(
       this.queueFor(keyword.store),
       JOBS.SCORE_KEYWORD,
       { keywordId, ...this.workspace.scopeFor('a keyword score') },

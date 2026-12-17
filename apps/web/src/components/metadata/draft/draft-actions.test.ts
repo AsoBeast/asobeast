@@ -73,6 +73,15 @@ describe("draftActionLabel", () => {
     );
   });
 
+  it.each(["keyword.add_uncovered", "keyword.push_to_top10"] as const)(
+    "asks to check a possible brand of %s instead of advising it",
+    (rule) => {
+      expect(
+        draftActionLabel(action({ rule, field: null, possibleBrand: true })),
+      ).toEqual({ verb: "Check", keyword: "photo editor" });
+    },
+  );
+
   it("falls back to the rule title without a keyword or field", () => {
     expect(
       draftActionLabel(

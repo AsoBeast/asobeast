@@ -4,9 +4,13 @@ import {
   isDatabaseError,
   isDatabaseUnavailable,
   isStatementCanceled,
-  refuseWhenBusy,
+  refuseUnserved,
 } from './database-fault';
-import { DatabaseBusyError, StatementTimeoutError } from './prisma.errors';
+import {
+  DatabaseBusyError,
+  DatabaseUnreachableError,
+  StatementTimeoutError,
+} from './prisma.errors';
 
 const known = (code: string, message: string, originalCode?: string) =>
   new Prisma.PrismaClientKnownRequestError(message, {
@@ -165,13 +169,78 @@ describe('isDatabaseBusy', () => {
   });
 
   it('refuses as busy only while it serves a request', () => {
-    expect(() => refuseWhenBusy(true)(expired)).toThrow(DatabaseBusyError);
-    expect(() => refuseWhenBusy(false)(expired)).toThrow(expired);
+    expect(
+      refusalOf(expired, { servesRequest: true, connected: true }),
+    ).toBeInstanceOf(DatabaseBusyError);
+    expect(refusalOf(expired, { servesRequest: false, connected: true })).toBe(
+      expired,
+    );
   });
 
   it('passes any other failure through while it serves a request', () => {
     const unique = known('P2002', 'Unique constraint failed');
 
-    expect(() => refuseWhenBusy(true)(unique)).toThrow(unique);
+    expect(refusalOf(unique, { servesRequest: true, connected: true })).toBe(
+      unique,
+    );
   });
 });
+
+describe('a database that cannot be reached', () => {
+  const refused = known('ECONNREFUSED', 'connect ECONNREFUSED');
+  const refusedOnEveryAddress = Object.assign(
+    new AggregateError([new Error('connect ECONNREFUSED ::1:5432')]),
+    { code: 'ECONNREFUSED' },
+  );
+  const stopped = known('P2010', 'terminating connection', '57P01');
+
+  it.each([
+    ['one address', refused],
+    ['every address of a name', refusedOnEveryAddress],
+    ['a reset', known('ECONNRESET', 'read ECONNRESET')],
+    ['an unknown name', known('ENOTFOUND', 'getaddrinfo ENOTFOUND db')],
+  ])(
+    'is named for a request and for a job when %s refuses the connection',
+    (_, error) => {
+      for (const servesRequest of [true, false]) {
+        const refusal = refusalOf(error, { servesRequest, connected: false });
+
+        expect(refusal).toBeInstanceOf(DatabaseUnreachableError);
+        expect((refusal as Error).cause).toBe(error);
+        expect(isDatabaseError(refusal)).toBe(true);
+        expect(isDatabaseUnavailable(refusal)).toBe(true);
+      }
+    },
+  );
+
+  it('keeps a socket failure of the work inside a transaction as it is', () => {
+    const redis = Object.assign(new Error('connect ECONNREFUSED'), {
+      code: 'ECONNREFUSED',
+    });
+
+    expect(refusalOf(redis, { servesRequest: true, connected: true })).toBe(
+      redis,
+    );
+    expect(isDatabaseUnavailable(redis)).toBe(false);
+  });
+
+  it('is named for a request whose connection the shutdown ended', () => {
+    expect(
+      refusalOf(stopped, { servesRequest: true, connected: true }),
+    ).toBeInstanceOf(DatabaseUnreachableError);
+    expect(refusalOf(stopped, { servesRequest: false, connected: true })).toBe(
+      stopped,
+    );
+  });
+});
+
+function refusalOf(
+  error: unknown,
+  context: Parameters<typeof refuseUnserved>[1],
+): unknown {
+  try {
+    return refuseUnserved(error, context);
+  } catch (refusal) {
+    return refusal;
+  }
+}

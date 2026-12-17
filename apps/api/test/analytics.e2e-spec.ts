@@ -2015,6 +2015,15 @@ describe('AnalyticsController (e2e)', () => {
         .query({ from: '2026-06-20', to: '2026-07-01' })
         .expect(200);
     });
+
+    it('accepts the last day the calendar can write', async () => {
+      const id = await seed();
+
+      await api
+        .get(`/apps/${id}/${route}`)
+        .query({ to: '9999-12-31' })
+        .expect(200);
+    });
   });
 
   it('keeps the ratings history on the home market', async () => {
@@ -2108,6 +2117,32 @@ describe('AnalyticsController (e2e)', () => {
     expect(history.points).toEqual([
       { date: '2026-06-23', ratingAvg: 4.4, ratingCount: 90 },
       { date: '2026-06-30', ratingAvg: 4.7, ratingCount: 120 },
+    ]);
+  });
+
+  it('counts a reading from the last millisecond of the end day and none after it', async () => {
+    const id = await seed();
+    await prisma.appSnapshot.createMany({
+      data: [
+        { capturedAt: new Date('2027-03-01T23:59:59.999Z'), ratingCount: 10 },
+        { capturedAt: new Date('2027-03-02T00:00:00.000Z'), ratingCount: 20 },
+      ].map((reading) => ({
+        appId: id,
+        title: 'Rated',
+        description: 'd',
+        raw: {},
+        ratingAvg: 4.5,
+        ...reading,
+      })),
+    });
+
+    const response = await api
+      .get(`/apps/${id}/ratings-history`)
+      .query({ from: '2027-03-01', to: '2027-03-01' })
+      .expect(200);
+
+    expect((response.body as RatingsHistory).points).toEqual([
+      { date: '2027-03-01', ratingAvg: 4.5, ratingCount: 10 },
     ]);
   });
 

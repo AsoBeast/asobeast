@@ -29,6 +29,22 @@ const lists = (evidence: ActionEvidence) =>
   );
 
 describe("evidenceSections", () => {
+  it.each([
+    [3, "30"],
+    [4.26, "43"],
+    [0, "0"],
+    [null, "—"],
+  ])(
+    "shows a stored difficulty of %s on the scale of the keyword pages",
+    (difficulty, shown) => {
+      const evidence = Object.assign({}, evidenceOf("act-uncovered"), {
+        difficulty,
+      });
+
+      expect(factValues(evidence).Difficulty).toBe(shown);
+    },
+  );
+
   it("adds when a lasting drop was first reported", () => {
     const seenAt = "2026-10-14T03:00:00.000Z";
     for (const id of ["act-slide", "act-conversion", "act-decline"]) {

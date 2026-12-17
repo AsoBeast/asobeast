@@ -3,10 +3,15 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/app-detail/AppHeader";
 import { AppHeaderSkeleton } from "@/components/app-detail/skeletons";
-import { SlowReadNote } from "@/components/app-detail/SlowReadNote";
+import { SlowReadNote } from "@/components/layout/SlowReadNote";
 import { ApiError } from "@/lib/api";
 import { getQueryClient } from "@/lib/get-query-client";
-import { appDetailOptions, listingMarketsOptions } from "@/lib/queries";
+import {
+  actionKeys,
+  appDetailOptions,
+  appKeys,
+  listingMarketsOptions,
+} from "@/lib/queries";
 
 export default async function AppDetailLayout({
   params,
@@ -35,7 +40,9 @@ export default async function AppDetailLayout({
           <AppHeader id={id} />
         </Suspense>
         {children}
-        <SlowReadNote id={id} />
+        <SlowReadNote
+          reads={[appKeys.detail(id), ...actionKeys.readsOfApp(id)]}
+        />
       </div>
     </HydrationBoundary>
   );

@@ -185,6 +185,35 @@ describe('DraftActionsService', () => {
     expect(result.actions?.held[0]?.field).toBe('description');
   });
 
+  it.each(['resolves', 'opens', 'held'] as const)(
+    'marks a possible brand in the %s list',
+    async (list) => {
+      const asked = previewed(
+        'keyword.add_uncovered',
+        { ...uncovered, placements: undefined, blockedBy: ['possible-brand'] },
+        { keywordId: 'kw_photo', withheld: list === 'held' },
+      );
+      const { service } = build(
+        { ...EMPTY, [list]: [asked] },
+        coverage,
+        list === 'opens' ? [] : undefined,
+      );
+
+      const result = await service.preview('app_1', { title: 'Snap Studio' });
+
+      expect(result.actions?.[list]).toEqual([
+        {
+          rule: 'keyword.add_uncovered',
+          country: 'us',
+          actionId: list === 'opens' ? null : 'act_1',
+          keyword: 'photo editor',
+          field: null,
+          possibleBrand: true,
+        },
+      ]);
+    },
+  );
+
   it('lists the lint action a draft opens', async () => {
     const { service } = build({ ...EMPTY, opens: [lintAction] });
 

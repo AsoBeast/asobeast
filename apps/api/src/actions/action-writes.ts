@@ -12,6 +12,7 @@ import type { EventFacts } from './action-event-facts';
 import { ExistingAction, nextLifecycle } from './action-lifecycle';
 import { DetectedAction } from './action-rule';
 import { priorityOf } from './actions.mapper';
+import { withBrandDoubtOf } from './rules/keyword-defend';
 import { explainsWait, waitKeyOf } from './rules/placement-advice';
 
 export interface ScoredDetection extends DetectedAction {
@@ -31,6 +32,7 @@ export type ExistingRow = ExistingAction & {
   resolvedAt: Date | null;
   missedSince: Date | null;
   keywordId: string | null;
+  evidence: unknown;
   waitKey: string | null;
   lintProblem: string | null;
   lintField: string | null;
@@ -200,13 +202,20 @@ function heldData(
 ): Prisma.ActionItemUpdateManyMutationInput | null {
   const cleared = clearMissed(row);
   if (WAITING_STATUSES.has(row.status)) {
-    return explainsWait(detection.evidence)
-      ? {
-          evidence: detection.evidence as unknown as Prisma.InputJsonValue,
-          ...explanationAfter(row, detection),
-          ...cleared,
-        }
-      : orNull(cleared);
+    if (explainsWait(detection.evidence)) {
+      return {
+        evidence: detection.evidence as unknown as Prisma.InputJsonValue,
+        ...explanationAfter(row, detection),
+        ...cleared,
+      };
+    }
+    const evidence = withBrandDoubtOf(row.evidence, detection.evidence);
+    return orNull({
+      ...(evidence
+        ? { evidence: evidence as unknown as Prisma.InputJsonValue }
+        : {}),
+      ...cleared,
+    });
   }
   return touchedWhileHeld(row) ? { lastSeenAt: now, ...cleared } : null;
 }

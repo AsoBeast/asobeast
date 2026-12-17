@@ -1,4 +1,5 @@
 import {
+  ActionEvidence,
   ActionSerpEntrant,
   isStopword,
   KeywordDefendEvidence,
@@ -143,6 +144,38 @@ type DefendMeasures = Pick<
   'observedDays' | 'entrants' | 'entrantsAtOrAbove' | 'volatility'
 >;
 
+function brandDoubt(
+  keyword: TrackedKeywordItem,
+): Pick<KeywordDefendEvidence, 'competitorBrand' | 'possibleBrand'> {
+  if (!fitsOwnListing(keyword.keywordClass)) return { competitorBrand: true };
+  return keyword.possibleBrand ? { possibleBrand: true } : {};
+}
+
+const isDefend = (evidence: unknown): evidence is KeywordDefendEvidence =>
+  typeof evidence === 'object' &&
+  evidence !== null &&
+  'rule' in evidence &&
+  evidence.rule === 'keyword.defend';
+
+export function withBrandDoubtOf(
+  stored: unknown,
+  fresh: ActionEvidence,
+): KeywordDefendEvidence | null {
+  if (!isDefend(stored) || !isDefend(fresh)) return null;
+  const { competitorBrand, possibleBrand, ...kept } = stored;
+  if (
+    competitorBrand === fresh.competitorBrand &&
+    possibleBrand === fresh.possibleBrand
+  ) {
+    return null;
+  }
+  return {
+    ...kept,
+    ...(fresh.competitorBrand ? { competitorBrand: true } : {}),
+    ...(fresh.possibleBrand ? { possibleBrand: true } : {}),
+  };
+}
+
 function defendEvidence(
   keyword: TrackedKeywordItem,
   measured: DefendMeasures,
@@ -155,9 +188,7 @@ function defendEvidence(
     windowDays: DEFEND_WINDOW_DAYS,
     ...measured,
     volume: keyword.volume,
-    ...(fitsOwnListing(keyword.keywordClass)
-      ? {}
-      : { competitorBrand: true as const }),
+    ...brandDoubt(keyword),
   };
 }
 

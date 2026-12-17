@@ -23,7 +23,11 @@ import type {
   ReviewsReplyNegativeEvidence,
   SerpHoldVolatileEvidence,
 } from "@asobeast/shared";
-import { formatCheckedPosition, formatRankPosition } from "@asobeast/shared";
+import {
+  formatCheckedPosition,
+  formatRankPosition,
+  toDifficulty100,
+} from "@asobeast/shared";
 import {
   formatCountry,
   formatDay,
@@ -71,6 +75,9 @@ export interface EvidenceSections {
 
 const optional = (value: number | null): string =>
   value === null ? "—" : formatMeasure(value);
+
+const shownDifficulty = (value: number | null): string =>
+  optional(value === null ? null : Math.round(toDifficulty100(value)));
 
 const optionalFixed = (value: number | null): string =>
   value === null ? "—" : formatMeasureFixed(value);
@@ -138,7 +145,7 @@ function uncoveredSections(evidence: KeywordAddUncoveredEvidence): Sections {
     facts: [
       graded("Opportunity", evidence.opportunity, "opportunity"),
       graded("Volume", evidence.volume, "popularity"),
-      fact("Difficulty", optional(evidence.difficulty)),
+      fact("Difficulty", shownDifficulty(evidence.difficulty)),
       fact("Relevance", optional(evidence.relevance)),
       graded(
         "Latest position",

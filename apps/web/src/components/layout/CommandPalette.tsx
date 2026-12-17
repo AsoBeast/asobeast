@@ -13,7 +13,7 @@ import {
   Settings,
   Trophy,
 } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppIcon } from "@/components/AppIcon";
 import { ADMIN_ENTRY } from "@/components/admin/admin-links";
@@ -42,6 +42,7 @@ import {
   equivalentSection,
   sectionHref,
 } from "@/lib/app-sections";
+import { useOpenPage } from "@/lib/offline";
 import { appsOptions } from "@/lib/queries";
 
 const GENERAL = [
@@ -58,7 +59,7 @@ const GENERAL = [
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const router = useRouter();
+  const openPage = useOpenPage();
   const pathname = usePathname();
   const route = appRouteFrom(pathname);
   const appId = route?.id;
@@ -90,9 +91,9 @@ export function CommandPalette() {
   const go = useCallback(
     (href: string) => {
       handleOpenChange(false);
-      router.push(href);
+      openPage(href);
     },
-    [handleOpenChange, router],
+    [handleOpenChange, openPage],
   );
 
   return (

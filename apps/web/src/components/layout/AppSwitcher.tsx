@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { ChevronsUpDown, FolderCog, Plus } from "lucide-react";
 import type { AppListItem } from "@asobeast/shared";
 import { AppIcon } from "@/components/AppIcon";
@@ -35,6 +35,7 @@ import {
   sectionHref,
 } from "@/lib/app-sections";
 import { storeLabel } from "@/lib/format";
+import { useOpenPage } from "@/lib/offline";
 import { appFoldersOptions, appsOptions } from "@/lib/queries";
 import { switcherSubtitle } from "./app-switcher-label";
 
@@ -99,7 +100,7 @@ export function AppSwitcher() {
   const [managingFolders, setManagingFolders] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
-  const router = useRouter();
+  const openPage = useOpenPage();
   const { isMobile, setOpenMobile } = useSidebar();
   const { data: apps, isPending, isError } = useQuery(appsOptions);
   const { data: folders = [] } = useQuery(appFoldersOptions);
@@ -114,7 +115,7 @@ export function AppSwitcher() {
   function select(appId: string) {
     setOpen(false);
     if (isMobile) setOpenMobile(false);
-    router.push(sectionHref(appId, equivalentSection(route?.segment ?? "")));
+    openPage(sectionHref(appId, equivalentSection(route?.segment ?? "")));
   }
 
   function renderAppItem(app: AppListItem, folderName?: string) {

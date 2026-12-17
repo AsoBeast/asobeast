@@ -2895,6 +2895,18 @@ test.describe("token controls keep focus", () => {
   });
 });
 
+const focusDroppedWhileClosing = (page: Page) =>
+  page.evaluate(async () => {
+    const dialog = () => document.querySelector('[role="dialog"]');
+    (document.activeElement as HTMLElement).click();
+    let dropped = false;
+    while (dialog()) {
+      dropped ||= document.activeElement === document.body;
+      await new Promise(requestAnimationFrame);
+    }
+    return dropped;
+  });
+
 test.describe("a created token hands focus to Done", () => {
   const created: ApiTokenCreated = { ...token("t9", "ci"), token: "asob_t9" };
 
@@ -2924,6 +2936,27 @@ test.describe("a created token hands focus to Done", () => {
       await expect(
         page.getByRole("dialog").getByRole("button", { name: "Done" }),
       ).toBeFocused();
+    });
+
+    test(`and hands it back to ${opener} after Done`, async ({ page }) => {
+      const trigger = page.getByRole("button", { name: opener });
+      await pressFromKeyboard(trigger);
+      await page
+        .getByRole("dialog", { name: title })
+        .getByLabel(field)
+        .fill("ci");
+      await pressFromKeyboard(page.getByRole("button", { name: submit }));
+      const done = page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Done" });
+      await expect(done).toBeFocused();
+
+      expect(await focusDroppedWhileClosing(page)).toBe(false);
+      await expect(trigger).toBeFocused();
+
+      await pressFromKeyboard(trigger);
+      await expect(page.getByRole("dialog", { name: title })).toBeVisible();
+      await expect(page.getByLabel(field)).toHaveValue("");
     });
   }
 });

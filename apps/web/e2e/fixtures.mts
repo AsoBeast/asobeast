@@ -2514,6 +2514,8 @@ export const PLAY_CHANGE_IMPACT_COOKIE = "e2e-play-change-impact";
 export const RANKINGS_FAIL_COOKIE = "e2e-fail-rankings";
 
 export const BUSY_SUMMARY_COOKIE = "e2e-busy-summary";
+export const BUSY_ACTIONS_COOKIE = "e2e-busy-actions";
+export const SLOW_PORTFOLIO_COOKIE = "e2e-slow-portfolio";
 
 export const APP_GP_CHANGE_IMPACT: ChangeImpactReport = {
   appId: "app-gp",

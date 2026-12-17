@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   ACTION_FORMULA_VERSION,
   ActionRule,
+  KeywordDefendEvidence,
   MetadataField,
   MetadataFixLintEvidence,
 } from '@asobeast/shared';
@@ -959,6 +960,100 @@ describe('ActionsGenerator', () => {
         expect(prisma.events).toEqual([]);
       },
     );
+
+    describe('the brand doubt of a held defend action', () => {
+      type BrandDoubt = Pick<
+        KeywordDefendEvidence,
+        'competitorBrand' | 'possibleBrand'
+      >;
+      const stored: KeywordDefendEvidence = {
+        rule: 'keyword.defend',
+        yourPosition: 4,
+        previousPosition: 2,
+        windowDays: 7,
+        observedDays: 6,
+        entrants: [
+          {
+            storeAppId: 'rival',
+            title: 'Rival',
+            position: 3,
+            appId: null,
+            isCompetitor: false,
+          },
+        ],
+        entrantsAtOrAbove: 1,
+        volume: 40,
+        volatility: null,
+      };
+      const unjudged: KeywordDefendEvidence = {
+        ...stored,
+        yourPosition: 5,
+        observedDays: 1,
+        entrants: [],
+        entrantsAtOrAbove: 0,
+      };
+      const heldData = async (
+        row: KeywordDefendEvidence,
+        held: KeywordDefendEvidence,
+        overrides: Partial<Row> = {},
+      ) => {
+        const detection = detectedAction('keyword.defend', {
+          evidence: held,
+          withheld: true,
+        });
+        const fingerprint = actionFingerprint(detection);
+        useDetectors([{ rule: 'keyword.defend', detect: () => [detection] }]);
+        const prisma = buildPrisma(
+          storedRow(fingerprint, {
+            ...EXPLAINED,
+            rule: 'keyword.defend',
+            keywordId: 'kw_1',
+            evidence: row,
+            ...overrides,
+          }),
+        );
+        await generatorFor(appContext(), prisma).generateForWorkspace(
+          budget,
+          NOW,
+        );
+        return prisma.updated.map(({ data }) => data);
+      };
+
+      it.each<[string, BrandDoubt, BrandDoubt]>([
+        ['ends the question', { possibleBrand: true }, {}],
+        ['starts the question', {}, { possibleBrand: true }],
+        [
+          'names the competitor',
+          { possibleBrand: true },
+          { competitorBrand: true },
+        ],
+        ['clears the competitor', { competitorBrand: true }, {}],
+      ])(
+        '%s once the type of the keyword changes, keeping what was measured',
+        async (_case, before, after) => {
+          await expect(
+            heldData({ ...stored, ...before }, { ...unjudged, ...after }),
+          ).resolves.toEqual([{ evidence: { ...stored, ...after } }]);
+        },
+      );
+
+      it('follows a snoozed action too', async () => {
+        await expect(
+          heldData({ ...stored, possibleBrand: true }, unjudged, {
+            status: 'SNOOZED',
+            snoozedUntil: new Date(NOW.getTime() + DAY_MS),
+          }),
+        ).resolves.toEqual([{ evidence: stored }]);
+      });
+
+      it('writes nothing while the doubt stays the same', async () => {
+        const doubt: BrandDoubt = { possibleBrand: true };
+
+        await expect(
+          heldData({ ...stored, ...doubt }, { ...unjudged, ...doubt }),
+        ).resolves.toEqual([]);
+      });
+    });
 
     describe('the stored explanation follows its evidence', () => {
       const run = async (

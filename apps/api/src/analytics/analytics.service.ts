@@ -26,6 +26,7 @@ import {
 import {
   addDays,
   delta,
+  endOfUtcDay,
   keywordWindow,
   metricAt,
   rankingsSince,
@@ -284,7 +285,7 @@ export class AnalyticsService {
       where: {
         appId,
         ...HOME_LISTING,
-        capturedAt: { gte: from, lt: addDays(to, 1) },
+        capturedAt: { gte: from, lte: endOfUtcDay(to) },
       },
       orderBy: { capturedAt: 'asc' },
       select: {

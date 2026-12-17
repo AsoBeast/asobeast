@@ -1,4 +1,5 @@
 import { searchKey } from '../text';
+import { ARABIC_DECORATION } from './function-words';
 
 const PRICE_TERMS: readonly string[] = [
   'gratis',
@@ -101,7 +102,7 @@ const UNSPACED_PRICE = new RegExp(
 );
 
 export function namesPrice(text: string): boolean {
-  const written = ` ${searchKey(text)} `;
+  const written = ` ${searchKey(text).replace(ARABIC_DECORATION, '')} `;
   return (
     UNSPACED_PRICE.test(text.normalize('NFC')) ||
     PRICE_TERMS.some((term) => written.includes(` ${term} `))

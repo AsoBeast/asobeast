@@ -250,6 +250,9 @@ describe('HealthController', () => {
       pipeline: null,
     });
     expect((error as DatabaseUnavailableError).retryAfterSeconds).toBe(5);
+    expect((error as Error).message).toBe(
+      'The database cannot be reached. Try again in 5 seconds.',
+    );
   });
 
   it('answers the database as down when every connection stays busy', async () => {
@@ -261,6 +264,9 @@ describe('HealthController', () => {
 
     expect(error).toBeInstanceOf(DatabaseUnavailableError);
     expect(Date.now() - startedAt).toBeLessThan(3_000);
+    expect((error as Error).message).toBe(
+      'The database did not answer in time. Try again in 5 seconds.',
+    );
   });
 
   it('reports redis up and no pipeline when only the database is down', async () => {

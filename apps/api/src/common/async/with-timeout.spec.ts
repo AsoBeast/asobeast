@@ -1,4 +1,4 @@
-import { withTimeout } from './with-timeout';
+import { TimedOutError, withTimeout } from './with-timeout';
 
 describe('withTimeout', () => {
   beforeEach(() => jest.useFakeTimers());
@@ -28,7 +28,9 @@ describe('withTimeout', () => {
 
   it('rejects with the message it is given', async () => {
     const pending = withTimeout(new Promise(() => undefined), 50, 'too slow');
-    const outcome = expect(pending).rejects.toThrow('too slow');
+    const outcome = expect(pending).rejects.toEqual(
+      new TimedOutError('too slow'),
+    );
 
     await jest.advanceTimersByTimeAsync(50);
 

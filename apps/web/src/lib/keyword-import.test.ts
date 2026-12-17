@@ -375,7 +375,7 @@ describe("importToast", () => {
 
     expect(importToast(result)).toEqual({
       title: "Tracking 5 keywords",
-      description: "4 rows skipped. Rankings capture on the next run.",
+      description: "4 rows skipped. Positions arrive within minutes.",
     });
     expect(
       importToast({
@@ -385,7 +385,7 @@ describe("importToast", () => {
       }),
     ).toEqual({
       title: "Tracking 1 keyword",
-      description: "Rankings capture on the next run.",
+      description: "Positions arrive within minutes.",
     });
   });
 
@@ -401,7 +401,7 @@ describe("importToast", () => {
         "2 rows skipped. Part 1 of 2 is in. Review part 2 and import it next.",
     });
     expect(importToast(result, { index: 1, count: 2 }).description).toBe(
-      "2 rows skipped. Rankings capture on the next run.",
+      "2 rows skipped. Positions arrive within minutes.",
     );
   });
 });

@@ -6,7 +6,7 @@ import { withTimeout } from '../common/async/with-timeout';
 import { IsolationMonitor } from '../common/tenancy/isolation-monitor.service';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { Env } from '../config/env';
-import { refuseWhenBusy } from './database-fault';
+import { refuseUnserved } from './database-fault';
 import {
   RequestStatementLimit,
   type StatementBound,
@@ -45,18 +45,30 @@ function disconnectWithin(client: PrismaClient): Promise<void> {
   ).catch((error: unknown) => logger.warn(String(error)));
 }
 
-function poolAdapter(connectionString: string): PrismaPg {
-  return new PrismaPg({
-    connectionString,
-    connectionTimeoutMillis: FREE_CONNECTION_WAIT_MS,
+function openClient(connectionString: string) {
+  return new PrismaClient({
+    adapter: new PrismaPg({
+      connectionString,
+      connectionTimeoutMillis: FREE_CONNECTION_WAIT_MS,
+    }),
+    transactionOptions: {
+      maxWait: FREE_CONNECTION_WAIT_MS,
+      timeout: TRANSACTION_TIMEOUT_MS,
+    },
   });
 }
 
-function refusingWhenBusy<T>(
+function refusingUnserved<T>(
   workspace: WorkspaceContext,
   transaction: Promise<T>,
+  hasConnected: () => boolean = () => false,
 ): Promise<T> {
-  return transaction.catch(refuseWhenBusy(workspace.servesRequest));
+  return transaction.catch((error: unknown) =>
+    refuseUnserved(error, {
+      servesRequest: workspace.servesRequest,
+      connected: hasConnected(),
+    }),
+  );
 }
 
 function createPrismaClient(
@@ -65,13 +77,7 @@ function createPrismaClient(
   workspace: WorkspaceContext,
   isolation: IsolationMonitor,
 ) {
-  const base = new PrismaClient({
-    adapter: poolAdapter(connectionString),
-    transactionOptions: {
-      maxWait: FREE_CONNECTION_WAIT_MS,
-      timeout: TRANSACTION_TIMEOUT_MS,
-    },
-  });
+  const base = openClient(connectionString);
 
   return base.$extends({
     client: {
@@ -85,14 +91,17 @@ function createPrismaClient(
         run: (tx: Prisma.TransactionClient) => Promise<T>,
         options?: TransactionOptions,
       ): Promise<T> {
-        return refusingWhenBusy(
+        let connected = false;
+        return refusingUnserved(
           workspace,
           statementLimit.run(options, (bound, timed) =>
             base.$transaction(async (tx) => {
+              connected = true;
               await enterScope(tx, workspace, bound);
               return run(tx);
             }, timed),
           ),
+          () => connected,
         );
       },
     },
@@ -112,7 +121,7 @@ function createPrismaClient(
     args: A;
     query: (args: A) => Prisma.PrismaPromise<R>;
   }): Promise<R> {
-    const [, result] = await refusingWhenBusy(
+    const [, result] = await refusingUnserved(
       workspace,
       statementLimit.run(undefined, (bound, timed) =>
         base.$transaction(

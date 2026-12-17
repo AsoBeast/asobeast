@@ -72,7 +72,7 @@ When the database does not answer, the endpoint returns `503` with `Retry-After:
 }
 ```
 
-`db` is `down` and `status` is `error`. `redis` still reports Redis on its own, and `pipeline` is `null` because the pipeline signals include a database read. The same applies to Redis: while it is unreachable `redis` is `down` and `pipeline` is `null`, and the endpoint still answers `200` as long as the database answers.
+`message` says what happened: "The database cannot be reached" when the connection is refused, and "The database did not answer in time" when no answer came within two seconds, which also happens while PostgreSQL runs and every database connection of the API is in use. `db` is `down` and `status` is `error`. `redis` still reports Redis on its own, and `pipeline` is `null` because the pipeline signals include a database read. The same applies to Redis: while it is unreachable `redis` is `down` and `pipeline` is `null`, and the endpoint still answers `200` as long as the database answers.
 
 ## Monitor it
 

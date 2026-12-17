@@ -7,6 +7,7 @@ import { ChecklistPill } from "@/components/checklist/ChecklistPill";
 import { AlertsSeenProvider } from "@/components/layout/AlertsSeen";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { InsetHeader } from "@/components/layout/InsetHeader";
+import { OfflineNotice } from "@/components/layout/OfflineNotice";
 import { SystemBanner } from "@/components/layout/SystemBanner";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { ALERTS_SEEN_COOKIE_NAME, parseSeen } from "@/lib/alerts-seen";
@@ -72,6 +73,7 @@ export default async function AppLayout({
                   <ChecklistPill />
                 </main>
               </AuthGate>
+              <OfflineNotice />
             </SidebarInset>
           </SidebarProvider>
         </AlertsSeenProvider>

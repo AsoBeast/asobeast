@@ -1,5 +1,8 @@
 import { Queue } from 'bullmq';
-import { enqueueReplacingFailed } from './enqueue-replacing-failed';
+import {
+  enqueueReplacingFailed,
+  enqueueReplacingFinished,
+} from './enqueue-replacing-failed';
 
 const JOB_ID = 'check~keyword~2026-10-04';
 const OPTS = { jobId: JOB_ID, attempts: 3 };
@@ -7,7 +10,7 @@ const DATA = { keywordId: 'keyword', correlationId: 'request-one' };
 const OTHER_DATA = { keywordId: 'keyword', correlationId: 'request-two' };
 
 function queueHolding(
-  existing: { failed: boolean } | undefined,
+  existing: { failed: boolean; completed?: boolean } | undefined,
   removed = 1,
   storedAfterAdd?: object | null,
 ) {
@@ -15,6 +18,7 @@ function queueHolding(
     getJob: jest.fn().mockResolvedValueOnce(
       existing && {
         isFailed: jest.fn().mockResolvedValue(existing.failed),
+        isCompleted: jest.fn().mockResolvedValue(existing.completed ?? false),
       },
     ),
     remove: jest.fn().mockResolvedValue(removed),
@@ -70,8 +74,11 @@ describe('enqueueReplacingFailed', () => {
     expect(queue.add).not.toHaveBeenCalled();
   });
 
-  it('leaves a job that has not failed alone', async () => {
-    const queue = queueHolding({ failed: false });
+  it.each([
+    ['waits', { failed: false }],
+    ['completed', { failed: false, completed: true }],
+  ])('leaves a job that %s alone', async (_case, existing) => {
+    const queue = queueHolding(existing);
 
     await expect(
       enqueueReplacingFailed(asQueue(queue), 'check-keyword', DATA, OPTS),
@@ -130,5 +137,32 @@ describe('enqueueReplacingFailed', () => {
     await expect(
       enqueueReplacingFailed(asQueue(queue), 'check-keyword', data, OPTS),
     ).resolves.toBe(true);
+  });
+});
+
+describe('enqueueReplacingFinished', () => {
+  it.each([
+    ['failed', { failed: true }],
+    ['completed', { failed: false, completed: true }],
+  ])('replaces a job that %s', async (_case, existing) => {
+    const queue = queueHolding(existing);
+
+    await expect(
+      enqueueReplacingFinished(asQueue(queue), 'check-keyword', DATA, OPTS),
+    ).resolves.toBe(true);
+
+    expect(queue.remove).toHaveBeenCalledWith(JOB_ID);
+    expect(queue.add).toHaveBeenCalledWith('check-keyword', CLAIMED_DATA, OPTS);
+  });
+
+  it('leaves a job that still waits or runs alone', async () => {
+    const queue = queueHolding({ failed: false });
+
+    await expect(
+      enqueueReplacingFinished(asQueue(queue), 'check-keyword', DATA, OPTS),
+    ).resolves.toBe(false);
+
+    expect(queue.remove).not.toHaveBeenCalled();
+    expect(queue.add).not.toHaveBeenCalled();
   });
 });

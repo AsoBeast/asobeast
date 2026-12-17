@@ -353,7 +353,19 @@ describe('REVIEW_ONLY_FUNCTION_WORDS', () => {
       'mon',
       'sans',
     ]);
-    expect([...REVIEW_ONLY_FUNCTION_WORDS.de].sort()).toEqual(['hat', 'war']);
+    expect([...REVIEW_ONLY_FUNCTION_WORDS.de].sort()).toEqual([
+      'bin',
+      'hat',
+      'man',
+      'mein',
+      'meine',
+      'meinem',
+      'meinen',
+      'meiner',
+      'meines',
+      'per',
+      'war',
+    ]);
   });
 });
 
@@ -367,7 +379,11 @@ describe('reviewWordTest', () => {
         (word) => !french(word),
       ),
     ).toEqual([]);
-    expect(['der', 'hat', 'war'].filter((word) => !german(word))).toEqual([]);
+    expect(
+      ['der', 'hat', 'war', 'man', 'bin', 'mein', 'meine', 'per'].filter(
+        (word) => !german(word),
+      ),
+    ).toEqual([]);
   });
 
   it('leaves the listing test alone', () => {

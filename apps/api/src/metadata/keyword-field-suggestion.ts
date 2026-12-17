@@ -6,12 +6,13 @@ import {
   isPluralOf,
   keywordFieldChars,
   lintKeywordField,
+  namesPrice,
   packKeywordField,
   tokenize,
   TrackedKeywordItem,
   wordsToAdd,
 } from '@asobeast/shared';
-import { safeToSuggest } from '../keywords/keyword-class';
+import { namesNoOtherApp } from '../keywords/keyword-class';
 import { ListingFieldTexts } from './listing-field-audits';
 
 export interface SuggestionListing {
@@ -56,7 +57,7 @@ export function suggestKeywordField(
 ): KeywordFieldSuggestion {
   const listed = listedWords(texts);
   const brandTokens = tokenize(appName ?? '');
-  const eligible = tracked.filter(safeToSuggest);
+  const eligible = tracked.filter(namesNoOtherApp);
   const trackedWords = [
     ...new Set(eligible.flatMap((item) => tokenize(item.text))),
   ];
@@ -70,7 +71,10 @@ export function suggestKeywordField(
       score: (item.volume ?? 0) * (item.relevance ?? 0),
     }))
     .filter(
-      ({ text }) => text.length > 0 && !breaksFieldRule(text, brandTokens),
+      ({ text }) =>
+        text.length > 0 &&
+        !namesPrice(text) &&
+        !breaksFieldRule(text, brandTokens),
     )
     .sort((a, b) => b.score - a.score);
 

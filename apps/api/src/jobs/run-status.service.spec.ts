@@ -21,7 +21,15 @@ const build = (
   const queryRaw = jest.fn(
     (strings: TemplateStringsArray, ...values: unknown[]) => {
       if (!strings.join(' ').includes('"KeywordRanking"')) {
-        return Promise.resolve([{ store: 'APP_STORE', tracked: 2 }]);
+        return Promise.resolve([
+          {
+            store: 'APP_STORE',
+            tracked: 2,
+            keywordIds: ['kw_1', 'kw_2'],
+            appIds: ['app_1'],
+            checks: ['app_1~kw_1', 'app_1~kw_2'],
+          },
+        ]);
       }
       const since = values.find(
         (value): value is Date => value instanceof Date,
