@@ -1,4 +1,5 @@
 import { Store } from '@prisma/client';
+import { packKeywordField } from '@asobeast/shared';
 import { actionCoverageOf, buildListingAudit } from './listing-audit-builder';
 import { inputs, sourcesOf, texts, tracked } from './listing-audit.fixture';
 
@@ -95,6 +96,60 @@ describe('buildListingAudit', () => {
       buildListingAudit(inputs(Store.APP_STORE, view, { active }))
         .keywordFieldSuggestion,
     ).not.toBeNull();
+  });
+
+  it('suggests words that break no rule once they follow the saved field', () => {
+    const saved = ['drucken', 'poster', 'geschenk', 'fotobuch'];
+    const view = texts({
+      title: 'FreePrints - Gratis Fotoabzüge',
+      subtitle: 'Bilder online drucken',
+    });
+    const auditWith = (phrases: string[]) =>
+      buildListingAudit(
+        inputs(Store.APP_STORE, view, {
+          appName: view.title,
+          active: [tracked('fotoabzüge bestellen')],
+          sources: sourcesOf(view, [{ localization: 'en-US', phrases }]),
+        }),
+      );
+    const errorsOf = ({ fields }: ReturnType<typeof auditWith>) =>
+      fields
+        .find(({ field }) => field === 'keywordField')
+        ?.issues.filter(({ severity }) => severity === 'error')
+        .map(({ rule, offendingText }) => [rule, offendingText]);
+
+    const before = auditWith(saved);
+    const added = before.keywordFieldSuggestion?.addedTerms ?? [];
+    const after = auditWith(packKeywordField([...saved, ...added]));
+
+    expect(added).toEqual(['bestellen']);
+    expect(errorsOf(after)).toEqual(errorsOf(before));
+    expect(after.coverage[0].uncovered).toBe(false);
+    expect(after.keywordFieldSuggestion?.addedTerms).toEqual([]);
+  });
+
+  it('builds the suggestion from the listing on screen', () => {
+    const home = texts({ title: 'Photo Lab' });
+    const spanish = texts({ title: 'Estudio Collage' });
+
+    const built = buildListingAudit(
+      inputs(Store.APP_STORE, spanish, {
+        appName: home.title,
+        localization: 'es-MX',
+        active: [tracked('collage poster')],
+        sources: {
+          ...sourcesOf(home),
+          localized: new Map([
+            ['us', [{ localization: 'es-MX', texts: spanish }]],
+          ]),
+        },
+      }),
+    );
+
+    expect(built.keywordFieldSuggestion).toMatchObject({
+      localization: 'es-MX',
+      addedTerms: ['poster'],
+    });
   });
 
   it('returns the lint subject it used', () => {

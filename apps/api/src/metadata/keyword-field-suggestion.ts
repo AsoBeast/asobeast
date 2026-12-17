@@ -1,23 +1,43 @@
 import {
   AppStoreLocalization,
-  GENERIC_WORDS,
   KEYWORD_FIELD_CHAR_LIMIT,
   KeywordCoverageRow,
   KeywordFieldSuggestion,
   isPluralOf,
   keywordFieldChars,
+  lintKeywordField,
   packKeywordField,
   tokenize,
   TrackedKeywordItem,
+  wordsToAdd,
 } from '@asobeast/shared';
 import { safeToSuggest } from '../keywords/keyword-class';
+import { ListingFieldTexts } from './listing-field-audits';
+
+export interface SuggestionListing {
+  texts: ListingFieldTexts;
+  appName: string | null;
+}
+
+const listedWords = ({
+  title,
+  subtitle,
+  keywordField,
+}: ListingFieldTexts): ReadonlySet<string> =>
+  new Set([title, subtitle ?? '', keywordField].flatMap(tokenize));
+
+const breaksFieldRule = (text: string, brandTokens: string[]): boolean =>
+  lintKeywordField(text, { brandTokens }).some(
+    ({ severity }) => severity === 'error',
+  );
 
 const candidateText = (
   text: string,
   localization: AppStoreLocalization | undefined,
   trackedWords: readonly string[],
+  listed: ReadonlySet<string>,
 ): string => {
-  const words = tokenize(text).filter((word) => !GENERIC_WORDS.has(word));
+  const words = wordsToAdd(text, listed);
   return (
     localization === undefined || localization.startsWith('en')
       ? words.map(
@@ -32,7 +52,10 @@ export function suggestKeywordField(
   tracked: TrackedKeywordItem[],
   coverage: KeywordCoverageRow[],
   localization: AppStoreLocalization | undefined,
+  { texts, appName }: SuggestionListing,
 ): KeywordFieldSuggestion {
+  const listed = listedWords(texts);
+  const brandTokens = tokenize(appName ?? '');
   const eligible = tracked.filter(safeToSuggest);
   const trackedWords = [
     ...new Set(eligible.flatMap((item) => tokenize(item.text))),
@@ -43,13 +66,16 @@ export function suggestKeywordField(
   const candidates = eligible
     .filter((item) => uncovered.has(item.keywordId))
     .map((item) => ({
-      text: candidateText(item.text, localization, trackedWords),
+      text: candidateText(item.text, localization, trackedWords, listed),
       score: (item.volume ?? 0) * (item.relevance ?? 0),
     }))
+    .filter(
+      ({ text }) => text.length > 0 && !breaksFieldRule(text, brandTokens),
+    )
     .sort((a, b) => b.score - a.score);
 
   const added = packKeywordField([
-    ...new Set(candidates.map((candidate) => candidate.text).filter(Boolean)),
+    ...new Set(candidates.map((candidate) => candidate.text)),
   ]);
   const value = added.join(',');
 
