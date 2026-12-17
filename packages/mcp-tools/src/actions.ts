@@ -21,6 +21,9 @@ const DOMAIN = [
   "confirmed fixed once its rule stops firing, and reopened if the rule fires again),",
   "DISMISSED (the owner rejected it — do not re-recommend it), RESOLVED (the underlying condition",
   "stopped on its own).",
+  "A recommendation can be wrong: check with the human that it fits the app, the store's rules and other",
+  "apps' names before anything in the listing changes, and treat evidence blocked by possible-brand as a",
+  "question to the human, never as advice to use the keyword.",
   "Apple and Google Play scores are not comparable across stores, so never rank one against the other.",
   "Change an action's status only when the human asked for it. A read-only connection cannot change anything, so propose the change to the human instead.",
 ].join(" ");
