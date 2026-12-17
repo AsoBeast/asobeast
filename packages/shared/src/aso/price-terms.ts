@@ -85,7 +85,20 @@ const PRICE_TERMS: readonly string[] = [
   'مفت',
 ].map(searchKey);
 
-const UNSPACED_PRICE = /無料|免费|免費|무료|ฟรี(?![\p{L}\p{M}])/u;
+const THAI_FREE_LOANWORDS = [
+  'แลน',
+  'ไฟร์',
+  'สไตล์',
+  'ดอม',
+  'คิก',
+  'เวย์',
+  'ซ(?![\\p{L}\\p{M}])',
+].join('|');
+
+const UNSPACED_PRICE = new RegExp(
+  `無料|免费|免費|무료|ฟรี(?!${THAI_FREE_LOANWORDS})`,
+  'u',
+);
 
 export function namesPrice(text: string): boolean {
   const written = ` ${searchKey(text)} `;
