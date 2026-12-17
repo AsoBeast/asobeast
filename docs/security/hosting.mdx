@@ -61,7 +61,7 @@ aso.example.com {
 }
 ```
 
-nginx and Traefik work the same way. Whatever you choose, host port 3001 is then reachable on the machine, so bind it to the loopback or firewall it. The tunnel overlay exists partly to remove that step.
+nginx and Traefik work the same way. If your proxy limits how long it waits for a response, let it wait at least 120 seconds, because [an AI answer can take that long](/configuration/web#ai-answers-wait-longer). Whatever you choose, host port 3001 is then reachable on the machine, so bind it to the loopback or firewall it. The tunnel overlay exists partly to remove that step.
 
 ### Refuse TRACE at the proxy
 
