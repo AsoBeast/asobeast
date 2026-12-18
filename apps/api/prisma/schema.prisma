@@ -800,6 +800,9 @@ model Review {
   repliedAt           DateTime?
   replyCheckedAt      DateTime?
   replyText           String?
+  firstReviewedAt     DateTime?
+  firstRepliedAt      DateTime?
+  scoreAtReply        Int?
   reply               ReviewReply?
   translationLanguage String?
   sourceLanguage      String?
