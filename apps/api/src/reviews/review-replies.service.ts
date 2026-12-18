@@ -16,7 +16,6 @@ import {
 import { storeName } from '../alerts/report/storefront';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
-import { lockReviewReplies } from './review-reply-locks';
 import { toReviewReplyItem, WITH_POSTER } from './review-reply.mapper';
 
 function repliedAtOf(replied: boolean | undefined): Date | null | undefined {
@@ -65,6 +64,68 @@ function planReplyMarks(
     else if (!replied && reply?.repliedAt) plan.unmark.push(id);
   }
   return plan;
+}
+
+const WRITTEN_REVIEW = { reviewId: true } as const;
+
+async function writeReplyMarks(
+  tx: Prisma.TransactionClient,
+  appId: string,
+  plan: MarkPlan,
+  workspaceId: () => string,
+): Promise<string[]> {
+  const now = new Date();
+  const written: { reviewId: string }[] = [];
+  if (plan.create.length > 0) {
+    const workspace = workspaceId();
+    written.push(
+      ...(await tx.reviewReply.createManyAndReturn({
+        data: plan.create.map((reviewId) => ({
+          reviewId,
+          appId,
+          workspaceId: workspace,
+          text: '',
+          repliedAt: now,
+        })),
+        skipDuplicates: true,
+        select: WRITTEN_REVIEW,
+      })),
+    );
+  }
+  if (plan.mark.length > 0) {
+    written.push(
+      ...(await tx.reviewReply.updateManyAndReturn({
+        where: { reviewId: { in: plan.mark }, appId, repliedAt: null },
+        data: { repliedAt: now },
+        select: WRITTEN_REVIEW,
+      })),
+    );
+  }
+  if (plan.unmark.length > 0) {
+    written.push(
+      ...(await tx.reviewReply.updateManyAndReturn({
+        where: {
+          reviewId: { in: plan.unmark },
+          appId,
+          repliedAt: { not: null },
+        },
+        data: { repliedAt: null },
+        select: WRITTEN_REVIEW,
+      })),
+    );
+  }
+  if (plan.remove.length > 0) {
+    written.push(
+      ...(await tx.$queryRaw<{ reviewId: string }[]>`
+        DELETE FROM "ReviewReply"
+        WHERE "reviewId" = ANY(${plan.remove})
+          AND "appId" = ${appId}
+          AND "text" = ''
+        RETURNING "reviewId"
+      `),
+    );
+  }
+  return written.map((row) => row.reviewId);
 }
 
 export function assertWithinReplyLimit(store: Store, text: string): void {
@@ -137,7 +198,6 @@ export class ReviewRepliesService {
       if (!app) {
         throw new NotFoundException(`App ${appId} not found`);
       }
-      await lockReviewReplies(tx, appId, ids);
       const reviews = await tx.review.findMany({
         where: { id: { in: ids }, appId },
         select: MARKABLE_REVIEW,
@@ -147,44 +207,15 @@ export class ReviewRepliesService {
       if (missing !== undefined) {
         throw new NotFoundException(`Review ${missing} not found`);
       }
-      const plan = planReplyMarks(reviews, request.replied);
-      const now = new Date();
-      if (plan.create.length > 0) {
-        const workspaceId = this.workspace.require('a review reply');
-        await tx.reviewReply.createMany({
-          data: plan.create.map((reviewId) => ({
-            reviewId,
-            appId,
-            workspaceId,
-            text: '',
-            repliedAt: now,
-          })),
-          skipDuplicates: true,
-        });
-      }
-      if (plan.mark.length > 0) {
-        await tx.reviewReply.updateMany({
-          where: { reviewId: { in: plan.mark }, appId, repliedAt: null },
-          data: { repliedAt: now },
-        });
-      }
-      if (plan.unmark.length > 0) {
-        await tx.reviewReply.updateMany({
-          where: {
-            reviewId: { in: plan.unmark },
-            appId,
-            repliedAt: { not: null },
-          },
-          data: { repliedAt: null },
-        });
-      }
-      if (plan.remove.length > 0) {
-        await tx.reviewReply.deleteMany({
-          where: { reviewId: { in: plan.remove }, appId, text: '' },
-        });
-      }
-      const changed = new Set(Object.values(plan).flat());
-      return { changed: ids.filter((id) => changed.has(id)) };
+      const written = new Set(
+        await writeReplyMarks(
+          tx,
+          appId,
+          planReplyMarks(reviews, request.replied),
+          () => this.workspace.require('a review reply'),
+        ),
+      );
+      return { changed: ids.filter((id) => written.has(id)) };
     });
   }
 
