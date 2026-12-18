@@ -186,7 +186,9 @@ describe("insight tools", () => {
     }));
     registerCatalogTools(server, client, INSIGHT_TOOLS);
 
-    await tools.get("review_themes")!.handler({
+    const tool = tools.get("review_themes");
+    if (!tool) throw new Error("review_themes is not registered");
+    await tool.handler({
       appId: "app-1",
       score: 2,
       from: "2026-11-01",
@@ -194,7 +196,9 @@ describe("insight tools", () => {
       sort: "lowest",
     });
 
-    const url = new URL(calls[0]!.url);
+    const [call] = calls;
+    if (!call) throw new Error("review_themes sent no request");
+    const url = new URL(call.url);
     expect(url.pathname).toBe("/apps/app-1/reviews/themes");
     expect(url.searchParams.get("score")).toBe("2");
     expect(url.searchParams.get("from")).toBe("2026-11-01");
