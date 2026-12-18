@@ -27,7 +27,13 @@ jobs:
       (needs.sweep.result == 'success' || needs.sweep.result == 'skipped') &&
       (github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'issue_comment' && !github.event.issue.pull_request && contains(github.event.comment.body, '/')))
+      (github.event_name == 'issue_comment' &&
+      !github.event.issue.pull_request &&
+      contains(github.event.issue.labels.*.name, 'help wanted') &&
+      (startsWith(github.event.comment.body, '/take') ||
+      startsWith(github.event.comment.body, '/drop') ||
+      startsWith(github.event.comment.body, '/assign') ||
+      startsWith(github.event.comment.body, '/unassign'))))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -43,7 +49,7 @@ jobs:
           required_label: help wanted
           assigned_label: claimed
           pin_label: in progress
-          days_until_unassign: 14
+          days_until_unassign: 15
           max_assignments: 2
           max_overall_assignment_count: 0
           allow_self_assign_author: true
@@ -51,9 +57,9 @@ jobs:
           enable_auto_suggestion: false
           enable_reminder: false
           assigned_text: |
-            @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue as soon as you have a first commit; it keeps the issue assigned to you. With no activity on this issue for {{ total_days }} days the claim expires; any comment restarts the count. Comment `/drop` to give it back. The full workflow is in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
+            @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue as soon as you have a first commit; it keeps the issue assigned to you. With no activity on this issue for 14 days the claim expires; any comment restarts the count. Comment `/drop` to give it back. The full workflow is in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
           assigned_newcomer_text: |
-            Welcome, @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue as soon as you have a first commit; it keeps the issue assigned to you. With no activity on this issue for {{ total_days }} days the claim expires; any comment restarts the count. Comment `/drop` to give it back. Setup and the full workflow are in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
+            Welcome, @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue as soon as you have a first commit; it keeps the issue assigned to you. With no activity on this issue for 14 days the claim expires; any comment restarts the count. Comment `/drop` to give it back. Setup and the full workflow are in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
           already_assigned_text: |
             @{{ handle }}, this issue is already claimed by @{{ assignee }}. Look for another `help wanted` issue, or ask here whether they want help.
           already_assigned_pinned_text: |
@@ -190,6 +196,48 @@ jobs:
       issues: write
       pull-requests: write
     steps:
+      - name: Match unclaimed flags to the claims of community pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMUNITY_LABEL: community
+          FLAG_LABEL: unclaimed
+          STALE_LABEL: stale
+          EXEMPT_LABEL: no issue needed
+        run: |
+          set -euo pipefail
+          owner="${GH_REPO%/*}"
+          name="${GH_REPO#*/}"
+          query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){defaultBranchRef{name} pullRequest(number:$n){baseRefName author{login} labels(first:50){nodes{name}} closingIssuesReferences(first:100){nodes{repository{nameWithOwner} assignees(first:10){nodes{login}}}}}}}'
+          prs=$(gh api -X GET --paginate "repos/$GH_REPO/issues" -f state=open -f labels="$COMMUNITY_LABEL" -f per_page=100 --jq '.[] | select(.pull_request) | .number')
+          for pr in $prs; do
+            details=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$pr" --jq '.data.repository | .pullRequest + {defaultBranch: .defaultBranchRef.name}')
+            verdict=$(jq -r --arg repo "$GH_REPO" --arg flag "$FLAG_LABEL" --arg exempt "$EXEMPT_LABEL" '
+              (.author.login // "") as $author
+              | ([.labels.nodes[].name]) as $labels
+              | ($labels | index($flag) != null) as $flagged
+              | ($labels | index($exempt) != null) as $exempted
+              | ([.closingIssuesReferences.nodes[] | select(.repository.nameWithOwner == $repo and ([.assignees.nodes[].login] | index($author)))] | length > 0) as $covered
+              | if .baseRefName != .defaultBranch then "keep"
+                elif $covered or $exempted then (if $flagged then "clear" else "keep" end)
+                elif $flagged then "keep"
+                else "flag" end
+            ' <<<"$details")
+            case "$verdict" in
+              flag)
+                gh api "repos/$GH_REPO/issues/$pr/labels" -f "labels[]=$FLAG_LABEL" >/dev/null
+                gh pr comment "$pr" --body "This pull request no longer closes an issue assigned to its author, so it is labelled \`unclaimed\`. Claim the issue again with \`/take\`, or ask a maintainer, then push or edit this description to check again."
+                ;;
+              clear)
+                for label in "$FLAG_LABEL" "$STALE_LABEL"; do
+                  if jq -e --arg label "$label" 'any(.labels.nodes[]; .name == $label)' <<<"$details" >/dev/null; then
+                    gh api -X DELETE "repos/$GH_REPO/issues/$pr/labels/$label" >/dev/null
+                  fi
+                done
+                ;;
+            esac
+          done
+
       - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
         with:
           only-pr-labels: community
@@ -202,33 +250,6 @@ jobs:
           stale-pr-label: stale
           stale-pr-message: This pull request has waited on its author for 14 days. It closes in 7 days unless someone pushes or comments.
           close-pr-message: Closed after 21 days waiting on its author. Reopen it whenever you pick it up again.
-
-      - name: Flag community pull requests that lost their claim
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          COMMUNITY_LABEL: community
-          FLAG_LABEL: unclaimed
-          EXEMPT_LABEL: no issue needed
-        run: |
-          set -euo pipefail
-          owner="${GH_REPO%/*}"
-          name="${GH_REPO#*/}"
-          query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){defaultBranchRef{name} pullRequest(number:$n){baseRefName author{login} labels(first:50){nodes{name}} closingIssuesReferences(first:100){nodes{repository{nameWithOwner} assignees(first:10){nodes{login}}}}}}}'
-          prs=$(gh api -X GET --paginate "repos/$GH_REPO/issues" -f state=open -f labels="$COMMUNITY_LABEL" -f per_page=100 --jq '.[] | select(.pull_request) | .number')
-          for pr in $prs; do
-            details=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$pr" --jq '.data.repository | .pullRequest + {defaultBranch: .defaultBranchRef.name}')
-            verdict=$(jq -r --arg repo "$GH_REPO" --arg flag "$FLAG_LABEL" --arg exempt "$EXEMPT_LABEL" '
-              (.author.login // "") as $author
-              | ([.labels.nodes[].name] | index($flag) != null or index($exempt) != null) as $settled
-              | ([.closingIssuesReferences.nodes[] | select(.repository.nameWithOwner == $repo and ([.assignees.nodes[].login] | index($author)))] | length > 0) as $covered
-              | if .baseRefName != .defaultBranch or $settled or $covered then "keep" else "flag" end
-            ' <<<"$details")
-            if [ "$verdict" = "flag" ]; then
-              gh api "repos/$GH_REPO/issues/$pr/labels" -f "labels[]=$FLAG_LABEL" >/dev/null
-              gh pr comment "$pr" --body "This pull request no longer closes an issue assigned to its author, so it is labelled \`unclaimed\`. Claim the issue again with \`/take\`, or ask a maintainer, then push or edit this description to check again."
-            fi
-          done
 
       - name: Match pins to open claimant pull requests
         env:
