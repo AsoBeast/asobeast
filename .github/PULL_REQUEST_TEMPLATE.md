@@ -1,4 +1,4 @@
-<!-- Keep this to one screen: about 250 words outside <details>. Write for a teammate who has not read the issue. Say what a person notices first and how it works second. Delete every comment before you open the pull request, because the title becomes the changelog line and the description becomes the squash commit body on main. Every pull request closes an accepted issue assigned to you; only typo and broken link fixes delete the Closes line. -->
+<!-- Keep this to one screen: about 250 words outside <details>. Write for a teammate who has not read the issue. Say what a person notices first and how it works second. Delete every comment before you open the pull request, because the title becomes the changelog line and the description becomes the squash commit body on main. Every pull request closes an accepted issue assigned to you; one step of a larger issue writes Part of instead of Closes, and only typo and broken link fixes delete the Closes line. -->
 
 Closes #
 

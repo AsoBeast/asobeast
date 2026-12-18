@@ -186,7 +186,7 @@ jobs:
           pr_labels=$(gh api "$issues_api/$PR/labels" -f "labels[]=$COMMUNITY_LABEL" --jq '.[].name')
 
           if [ "$claimed" = "true" ] || listed "$EXEMPT_LABEL" "$pr_labels"; then
-            for label in "$FLAG_LABEL" "$STALE_LABEL"; do
+            for label in "$STALE_LABEL" "$FLAG_LABEL"; do
               if listed "$label" "$pr_labels"; then
                 gh api -X DELETE "$issues_api/$PR/labels/$(encoded "$label")" >/dev/null
               fi
