@@ -355,25 +355,31 @@ describe('ReviewsController (e2e)', () => {
         },
       });
 
-    const factsAfterSync = async (
+    const syncAnswer = async (
       appId: string,
-      answer: { score: number; updatedAt: Date; repliedAt?: Date },
+      reviews: {
+        reviewId: string;
+        score: number;
+        updatedAt: Date;
+        repliedAt?: Date;
+      }[],
     ) => {
       jest.spyOn(app.get(StoreProviderRegistry), 'get').mockReturnValue({
         store: Store.GOOGLE_PLAY,
         reviews: jest
           .fn()
-          .mockResolvedValue([
-            { reviewId: 'g1', text: 'Crashes on start', ...answer },
-          ]),
+          .mockResolvedValue(
+            reviews.map((review) => ({ text: 'Crashes on start', ...review })),
+          ),
       } as unknown as ReturnType<StoreProviderRegistry['get']>);
       await asWorkspace(app, () =>
         app
           .get(ReviewsService)
           .syncReviews({ appId, pages: 1, backfill: true }),
       );
-      return prisma.review.findUniqueOrThrow({
-        where: { appId_reviewId: { appId, reviewId: 'g1' } },
+      return prisma.review.findMany({
+        where: { appId },
+        orderBy: { reviewId: 'asc' },
         select: {
           firstReviewedAt: true,
           firstRepliedAt: true,
@@ -381,6 +387,15 @@ describe('ReviewsController (e2e)', () => {
           score: true,
         },
       });
+    };
+
+    const factsAfterSync = async (
+      appId: string,
+      answer: { score: number; updatedAt: Date; repliedAt?: Date },
+    ) => {
+      const rows = await syncAnswer(appId, [{ reviewId: 'g1', ...answer }]);
+      expect(rows).toHaveLength(1);
+      return rows[0];
     };
 
     it('keeps the first reply and the score it answered through later edits', async () => {
@@ -439,6 +454,35 @@ describe('ReviewsController (e2e)', () => {
         scoreAtReply: 1,
         score: 5,
       });
+    });
+
+    it('stores answered and unanswered reviews of one answer side by side', async () => {
+      const { id } = await seedPlayApp();
+
+      await expect(
+        syncAnswer(id, [
+          { reviewId: 'g1', score: 4, updatedAt: day('2026-09-01') },
+          {
+            reviewId: 'g2',
+            score: 2,
+            updatedAt: day('2026-09-02'),
+            repliedAt: day('2026-09-03'),
+          },
+        ]),
+      ).resolves.toEqual([
+        {
+          firstReviewedAt: day('2026-09-01'),
+          firstRepliedAt: null,
+          scoreAtReply: null,
+          score: 4,
+        },
+        {
+          firstReviewedAt: day('2026-09-02'),
+          firstRepliedAt: day('2026-09-03'),
+          scoreAtReply: 2,
+          score: 2,
+        },
+      ]);
     });
   });
 

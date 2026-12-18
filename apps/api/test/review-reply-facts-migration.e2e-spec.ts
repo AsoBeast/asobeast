@@ -21,6 +21,10 @@ const NEVER_EDITED: StoreDates = { reviewedAt: SEP_1 };
 const ANSWERED: StoreDates = { reviewedAt: SEP_1, repliedAt: SEP_2 };
 const EDITED_AFTER_REPLY: StoreDates = { reviewedAt: SEP_5, repliedAt: SEP_2 };
 const EDITED_BEFORE_REPLY: StoreDates = { reviewedAt: SEP_5, repliedAt: SEP_6 };
+const SAME_INSTANT: StoreDates = {
+  reviewedAt: STORED_AT,
+  repliedAt: STORED_AT,
+};
 const UNDATED: StoreDates = { repliedAt: SEP_2 };
 
 describe('the review reply facts migration', () => {
@@ -117,6 +121,14 @@ describe('the review reply facts migration', () => {
     await expect(filled(EDITED_BEFORE_REPLY)).resolves.toEqual({
       firstReviewedAt: null,
       firstRepliedAt: SEP_6,
+      scoreAtReply: SCORE,
+    });
+  });
+
+  it('counts a review stored and answered in the same instant as known', async () => {
+    await expect(filled(SAME_INSTANT)).resolves.toEqual({
+      firstReviewedAt: STORED_AT,
+      firstRepliedAt: STORED_AT,
       scoreAtReply: SCORE,
     });
   });
