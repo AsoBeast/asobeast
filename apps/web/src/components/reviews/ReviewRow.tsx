@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import {
   storefrontLanguage,
   type ReviewItem,
@@ -24,7 +25,8 @@ export interface ReviewRowProps {
   review: ReviewItem;
   twin?: ReviewTwin;
   open: boolean;
-  focusReply: boolean;
+  focusReply?: boolean;
+  identity?: ReactNode;
   onOpen: () => void;
   onClose: () => void;
 }
@@ -34,7 +36,8 @@ export function ReviewRow({
   review,
   twin,
   open,
-  focusReply,
+  focusReply = false,
+  identity,
   onOpen,
   onClose,
 }: ReviewRowProps) {
@@ -48,6 +51,7 @@ export function ReviewRow({
       review={review}
       twin={twin}
       open={open}
+      identity={identity}
       actions={
         open ? null : (
           <Button
@@ -55,6 +59,7 @@ export function ReviewRow({
             size="sm"
             className="ml-auto"
             autoFocus={focusReply}
+            data-reply-to={review.id}
             aria-label={reviewActionLabel(
               replied ? "Edit reply to" : "Reply to",
               review,

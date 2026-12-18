@@ -25,6 +25,11 @@ const SORT_OPTIONS: { value: ReviewSort; label: string }[] = [
   { value: "lowest", label: "Lowest first" },
 ];
 
+export const SORT_WORDS: Record<ReviewSort, string> = {
+  newest: "newest first",
+  lowest: "lowest first",
+};
+
 export function StarFilter({
   score,
   onScore,

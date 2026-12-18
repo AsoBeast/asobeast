@@ -500,6 +500,24 @@ export const reviewQueryParser = parseAsString.withDefault("");
 
 export const reviewReplyParser = parseAsString;
 
+export const REVIEW_QUEUES = ["waiting", "drafts", "replied", "all"] as const;
+export type ReviewQueueName = (typeof REVIEW_QUEUES)[number];
+
+export const ANY_TIME = "any";
+
+export const reviewQueueParsers = {
+  queue: parseAsStringLiteral(REVIEW_QUEUES).withDefault("waiting"),
+  app: parseAsDistinctArrayOf(parseAsString).withDefault([]),
+  store: appStoreParser,
+  folder: parseAsString,
+  score: reviewScoreParser,
+  since: parseAsStringLiteral([...RATINGS_RANGES, ANY_TIME]).withDefault("90d"),
+  sort: parseAsStringLiteral(REVIEW_SORTS).withDefault("lowest"),
+  reply: reviewReplyParser,
+};
+
+export const loadReviewQueueSearch = createLoader(reviewQueueParsers);
+
 export const discoveryDaysParser = createParser({
   parse(value) {
     const days = Number(value);

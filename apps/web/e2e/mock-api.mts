@@ -150,6 +150,12 @@ import {
   withdrawReply,
 } from "./review-replies.mts";
 import {
+  listWorkspaceReviews,
+  queueStateOf,
+  resetWorkspaceReviews,
+  REVIEW_QUEUE_COOKIE,
+} from "./workspace-reviews.mts";
+import {
   ACTION_ACTIVITY,
   EMPTY_ACTION_ACTIVITY,
   initialActionEvents,
@@ -1241,6 +1247,9 @@ function rankingsIn(
       })),
   };
 }
+
+const reviewQueueIn = (req: IncomingMessage) =>
+  queueStateOf(cookieValue(req, REVIEW_QUEUE_COOKIE));
 
 const reviewSetOf = (req: IncomingMessage) =>
   REVIEW_SETS[cookieValue(req, "e2e_reviews") ?? ""];
@@ -3959,19 +3968,21 @@ const routes: Route[] = [
   {
     method: "GET",
     pattern: /^\/apps$/,
-    handler: (_p, _q, res) => json(res, 200, apps),
+    handler: (_p, req, res) =>
+      json(res, 200, reviewQueueIn(req)?.apps.map(({ item }) => item) ?? apps),
   },
   {
     method: "GET",
     pattern: /^\/app-folders$/,
-    handler: (_p, _req, res) =>
+    handler: (_p, req, res) =>
       json(
         res,
         200,
-        appFolders.map((f) => ({
-          ...f,
-          appCount: apps.filter((a) => a.folderId === f.id).length,
-        })),
+        reviewQueueIn(req)?.folders ??
+          appFolders.map((f) => ({
+            ...f,
+            appCount: apps.filter((a) => a.folderId === f.id).length,
+          })),
       ),
   },
   {
@@ -6214,6 +6225,32 @@ const routes: Route[] = [
         : (dataset.reviewThemes ?? EMPTY_REVIEW_THEMES),
     (req) => hasCookie(req, "e2e_themes_failing", "1"),
   ),
+  {
+    method: "GET",
+    pattern: /^\/reviews$/,
+    handler: (_p, req, res) => {
+      const path = req.url ?? "/";
+      if (hasCookie(req, REVIEW_QUEUE_COOKIE, "failing")) {
+        return json(res, 500, errorEnvelope(500, path));
+      }
+      json(
+        res,
+        200,
+        listWorkspaceReviews(
+          reviewQueueIn(req),
+          new URL(path, "http://localhost").searchParams,
+        ),
+      );
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/__reset\/workspace-reviews$/,
+    handler: (_p, _req, res) => {
+      resetWorkspaceReviews();
+      json(res, 200, { reset: true });
+    },
+  },
   {
     method: "GET",
     pattern: /^\/apps\/([^/]+)\/reviews$/,

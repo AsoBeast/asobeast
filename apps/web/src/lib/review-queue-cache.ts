@@ -12,7 +12,9 @@ export type ReviewQueuePages = InfiniteData<
   string | undefined
 >;
 
-export function queuedReviews(pages: ReviewQueuePages): WorkspaceReviewItem[] {
+export function queuedReviews(
+  pages: Pick<ReviewQueuePages, "pages">,
+): WorkspaceReviewItem[] {
   const rows = new Map<string, WorkspaceReviewItem>();
   for (const { reviews } of pages.pages) {
     for (const row of reviews) {

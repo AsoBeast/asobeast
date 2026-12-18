@@ -23,6 +23,7 @@ import { appDetailOptions, reviewsOptions } from "@/lib/queries";
 import { useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
 import { ReplyStateSwitch } from "./ReplyStateSwitch";
+import { SORT_WORDS } from "./ReviewFilterControls";
 import { ReviewRow } from "./ReviewRow";
 import { ReviewsToolbar } from "./ReviewsToolbar";
 import { REPLY_STATES_GUIDE } from "./reply-state";
@@ -36,11 +37,6 @@ import { matchesReviewQuery, quotedPhrase } from "./review-search";
 import { reviewTwins } from "./review-subject";
 import { ReplySwitchSkeleton, ReviewsListSkeleton } from "./skeletons";
 import { useReviewView } from "./use-review-view";
-
-const SORT_WORDS: Record<ReviewSort, string> = {
-  newest: "newest first",
-  lowest: "lowest first",
-};
 
 const EMPTY_STATE = "px-4 py-12";
 

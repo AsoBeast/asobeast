@@ -23,6 +23,7 @@ const WORKSPACE_LABELS: Record<string, string> = {
   "/": "Dashboard",
   "/actions": "Action Center",
   "/alerts": "Alerts",
+  "/reviews": "Reviews",
   "/charts": "Top charts",
   "/inspect": "Keyword inspector",
   [INTEGRATIONS_PATH]: "Integrations",
