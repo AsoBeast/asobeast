@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { Store } from '@prisma/client';
+import { Prisma, Store } from '@prisma/client';
 import type { ReviewReplyPatchRequest } from '@asobeast/shared';
 import type { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -506,7 +506,12 @@ describe('ReviewRepliesService.markMany', () => {
     });
 
     expect(tx.reviewReply.updateManyAndReturn).toHaveBeenCalledWith({
-      where: { reviewId: { in: ['rev-1'] }, appId: 'app-1', repliedAt: null },
+      where: {
+        reviewId: { in: ['rev-1'] },
+        appId: 'app-1',
+        repliedAt: null,
+        review: { repliedAt: null },
+      },
       data: { repliedAt: expect.any(Date) as Date },
       select: { reviewId: true },
     });
@@ -551,7 +556,7 @@ describe('ReviewRepliesService.markMany', () => {
     expect(removed()).toEqual([
       {
         sql: expect.stringMatching(
-          /DELETE FROM "ReviewReply"[\s\S]*"text" = ''[\s\S]*RETURNING "reviewId"/,
+          /DELETE FROM "ReviewReply"[\s\S]*"text" = ''[\s\S]*"Review"\."repliedAt" IS NOT NULL[\s\S]*RETURNING "reviewId"/,
         ) as string,
         ids: ['rev-1'],
         appId: 'app-1',
@@ -587,6 +592,7 @@ describe('ReviewRepliesService.markMany', () => {
         reviewId: { in: ['rev-1'] },
         appId: 'app-1',
         repliedAt: { not: null },
+        review: { repliedAt: null },
       },
       data: { repliedAt: null },
       select: { reviewId: true },
@@ -658,6 +664,30 @@ describe('ReviewRepliesService.markMany', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(tx.review.findMany).not.toHaveBeenCalled();
     expect(writes()).toEqual([]);
+  });
+
+  it('reads the reviews in id order so every write locks in the same order', async () => {
+    const { service, tx } = buildBulkService([{ id: 'rev-1' }]);
+
+    await service.markMany('app-1', { reviewIds: ['rev-1'], replied: true });
+
+    expect(tx.review.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: { id: 'asc' } }),
+    );
+  });
+
+  it('answers 404 when a review is removed before its reply row is created', async () => {
+    const { service, tx } = buildBulkService([{ id: 'rev-1' }]);
+    tx.reviewReply.createManyAndReturn.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('foreign key', {
+        code: 'P2003',
+        clientVersion: 'test',
+      }),
+    );
+
+    await expect(
+      service.markMany('app-1', { reviewIds: ['rev-1'], replied: true }),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('answers only the reviews its statements changed', async () => {

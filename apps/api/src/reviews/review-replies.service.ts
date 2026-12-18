@@ -15,6 +15,7 @@ import {
 } from '@asobeast/shared';
 import { storeName } from '../alerts/report/storefront';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
+import { isForeignKeyViolation } from '../prisma/foreign-key-violation';
 import { PrismaService } from '../prisma/prisma.service';
 import { toReviewReplyItem, WITH_POSTER } from './review-reply.mapper';
 
@@ -72,30 +73,40 @@ async function writeReplyMarks(
   tx: Prisma.TransactionClient,
   appId: string,
   plan: MarkPlan,
-  workspaceId: () => string,
+  workspaceId: string,
 ): Promise<string[]> {
   const now = new Date();
   const written: { reviewId: string }[] = [];
   if (plan.create.length > 0) {
-    const workspace = workspaceId();
     written.push(
-      ...(await tx.reviewReply.createManyAndReturn({
-        data: plan.create.map((reviewId) => ({
-          reviewId,
-          appId,
-          workspaceId: workspace,
-          text: '',
-          repliedAt: now,
+      ...(await tx.reviewReply
+        .createManyAndReturn({
+          data: plan.create.map((reviewId) => ({
+            reviewId,
+            appId,
+            workspaceId,
+            text: '',
+            repliedAt: now,
+          })),
+          skipDuplicates: true,
+          select: WRITTEN_REVIEW,
+        })
+        .catch((error: unknown) => {
+          throw isForeignKeyViolation(error)
+            ? new NotFoundException('A review to mark was removed meanwhile')
+            : error;
         })),
-        skipDuplicates: true,
-        select: WRITTEN_REVIEW,
-      })),
     );
   }
   if (plan.mark.length > 0) {
     written.push(
       ...(await tx.reviewReply.updateManyAndReturn({
-        where: { reviewId: { in: plan.mark }, appId, repliedAt: null },
+        where: {
+          reviewId: { in: plan.mark },
+          appId,
+          repliedAt: null,
+          review: { repliedAt: null },
+        },
         data: { repliedAt: now },
         select: WRITTEN_REVIEW,
       })),
@@ -108,6 +119,7 @@ async function writeReplyMarks(
           reviewId: { in: plan.unmark },
           appId,
           repliedAt: { not: null },
+          review: { repliedAt: null },
         },
         data: { repliedAt: null },
         select: WRITTEN_REVIEW,
@@ -121,6 +133,11 @@ async function writeReplyMarks(
         WHERE "reviewId" = ANY(${plan.remove})
           AND "appId" = ${appId}
           AND "text" = ''
+          AND NOT EXISTS (
+            SELECT 1 FROM "Review"
+            WHERE "Review"."id" = "ReviewReply"."reviewId"
+              AND "Review"."repliedAt" IS NOT NULL
+          )
         RETURNING "reviewId"
       `),
     );
@@ -200,6 +217,7 @@ export class ReviewRepliesService {
       }
       const reviews = await tx.review.findMany({
         where: { id: { in: ids }, appId },
+        orderBy: { id: 'asc' },
         select: MARKABLE_REVIEW,
       });
       const found = new Set(reviews.map((review) => review.id));
@@ -212,7 +230,7 @@ export class ReviewRepliesService {
           tx,
           appId,
           planReplyMarks(reviews, request.replied),
-          () => this.workspace.require('a review reply'),
+          this.workspace.require('a review reply'),
         ),
       );
       return { changed: ids.filter((id) => written.has(id)) };
