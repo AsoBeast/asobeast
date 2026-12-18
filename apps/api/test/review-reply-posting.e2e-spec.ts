@@ -366,7 +366,7 @@ describe('Posting review replies (e2e)', () => {
     });
   });
 
-  it('leaves the facts unknown when the stars changed while the reply was posted', async () => {
+  const postWhileEdited = async (edit: { score: number; reviewedAt: Date }) => {
     await connectBoth();
     scriptGoogle();
     const connections = harness.app.get(StoreConnectionService);
@@ -376,17 +376,35 @@ describe('Posting review replies (e2e)', () => {
       .mockImplementationOnce(async () => {
         await harness.prisma.review.update({
           where: { id: play.reviewId },
-          data: { score: 5, reviewedAt: new Date('2026-10-20T08:00:00Z') },
+          data: edit,
         });
         return open();
       });
-
     await owner.post(postPath(play)).expect(200);
+  };
+
+  it('leaves the facts unknown when the stars changed while the reply was posted', async () => {
+    await postWhileEdited({
+      score: 5,
+      reviewedAt: new Date('2026-10-20T08:00:00Z'),
+    });
 
     await expect(repliedAtOf(play)).resolves.toEqual(
       new Date('2026-10-21T12:00:00.000Z'),
     );
     await expect(factsOf(play)).resolves.toEqual(NO_FACTS);
+  });
+
+  it('keeps the facts when an edit dated after the reply left the stars alone', async () => {
+    await postWhileEdited({
+      score: 1,
+      reviewedAt: new Date('2026-10-21T12:00:05Z'),
+    });
+
+    await expect(factsOf(play)).resolves.toEqual({
+      firstRepliedAt: new Date('2026-10-21T12:00:00.000Z'),
+      scoreAtReply: 1,
+    });
   });
 
   it('a mark is not a reply in the store', async () => {
