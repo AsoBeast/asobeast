@@ -99,6 +99,7 @@ export function useReplyComposer({
 
   const toggleMark = () => {
     if (busy) return;
+    if (marked && held) textRef.current?.focus();
     void markOnce(markBody(marked, unsaved, trimmed)).catch(() => null);
   };
 

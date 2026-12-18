@@ -344,7 +344,7 @@ test("holds Post, Copy and Mark as replied until {author} is gone", async ({
   for (const button of held) await expect(button).toBeEnabled();
 });
 
-test("Undo stays on for a marked reply that holds a variable", async ({
+test("Undo of a marked reply that holds a variable moves focus to the text", async ({
   page,
 }) => {
   await page.goto(`${REPLIES_PAGE}?reply=rep-2`);
@@ -359,10 +359,14 @@ test("Undo stays on for a marked reply that holds a variable", async ({
   await expect(
     composer(page).getByRole("button", { name: "Copy" }),
   ).toBeDisabled();
-  await undo.click();
+  await undo.focus();
+  await page.keyboard.press("Enter");
   await expect(
     composer(page).getByRole("button", { name: "Mark as replied" }),
   ).toBeDisabled();
+  await expect(
+    composer(page).getByRole("textbox", { name: "Reply text" }),
+  ).toBeFocused();
 });
 
 test("discarding a reply asks first and clears the draft", async ({ page }) => {
