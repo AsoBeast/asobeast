@@ -81,6 +81,7 @@ export function ReviewRow({
           review={review}
           store={app.store}
           storeAppId={app.storeAppId}
+          appName={app.name}
           onClose={onClose}
           onNext={onNext}
         />

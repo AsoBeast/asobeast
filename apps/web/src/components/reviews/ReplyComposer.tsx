@@ -11,6 +11,7 @@ import { PostReplyDialog } from "./PostReplyDialog";
 import { ReplyConfirmDialog } from "./ReplyConfirmDialog";
 import { ReplyDraftControls } from "./ReplyDraftControls";
 import { ReplyFooter, StoreReplyNotice } from "./ReplyStoreNotes";
+import { ReplyTemplatesMenu } from "./ReplyTemplatesMenu";
 import { SaveAndNextButton } from "./SaveAndNextButton";
 import { UnfilledVariablesLine } from "./UnfilledVariablesLine";
 import { WithdrawReplyButton } from "./WithdrawReplyButton";
@@ -25,6 +26,7 @@ export interface ReplyComposerProps {
   review: ReviewItem;
   store: Store;
   storeAppId: string;
+  appName: string | null;
   onClose: () => void;
   onNext?: () => void | Promise<void>;
 }
@@ -170,6 +172,7 @@ export function ReplyComposer({
   review,
   store,
   storeAppId,
+  appName,
   onClose,
   onNext,
 }: ReplyComposerProps) {
@@ -210,6 +213,15 @@ export function ReplyComposer({
         busy={pending || going}
         draft={draft}
         text={text}
+      />
+      <ReplyTemplatesMenu
+        review={review}
+        store={store}
+        appName={appName}
+        text={text}
+        busy={busy || going}
+        textRef={textRef}
+        onFill={setText}
       />
       <ReplyTextField
         textRef={textRef}
