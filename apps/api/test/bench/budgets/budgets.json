@@ -396,6 +396,10 @@
       "p50Ms": 150,
       "statements": 24
     },
+    "GET /review-reply-templates": {
+      "p50Ms": 100,
+      "statements": 4
+    },
     "GET /reviews": {
       "p50Ms": 100,
       "statements": 8
@@ -817,6 +821,10 @@
     "GET /portfolio/insights": {
       "p50Ms": 1700,
       "statements": 24
+    },
+    "GET /review-reply-templates": {
+      "p50Ms": 100,
+      "statements": 4
     },
     "GET /reviews": {
       "p50Ms": 100,

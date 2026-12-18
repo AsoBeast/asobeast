@@ -4,6 +4,8 @@ import { AlertsModule } from '../alerts/alerts.module';
 import { StoreConnectModule } from '../store-connect/store-connect.module';
 import { StoreProvidersModule } from '../store-providers/store-providers.module';
 import { AscReviewLocator } from './asc-review-locator.service';
+import { ReplyTemplatesController } from './reply-templates.controller';
+import { ReplyTemplatesService } from './reply-templates.service';
 import { ReviewInserts } from './review-inserts';
 import { ReviewRepliesController } from './review-replies.controller';
 import { ReviewRepliesService } from './review-replies.service';
@@ -28,9 +30,11 @@ import { WorkspaceReviewsService } from './workspace-reviews.service';
     ReviewReplyGuidelinesController,
     ReviewTranslationController,
     WorkspaceReviewsController,
+    ReplyTemplatesController,
   ],
   providers: [
     AscReviewLocator,
+    ReplyTemplatesService,
     ReviewsService,
     ReviewAlerts,
     ReviewInserts,

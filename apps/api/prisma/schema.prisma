@@ -62,6 +62,7 @@ model Workspace {
   keywordDiscoveries            KeywordDiscovery[]
   keywordInspections            KeywordInspection[]
   reviewReplies                 ReviewReply[]
+  reviewReplyTemplates          ReviewReplyTemplate[]
   chartFollows                  ChartFollow[]
   storeConnections              StoreConnection[]
   storeReportRequests           StoreReportRequest[]
@@ -843,6 +844,19 @@ model ReviewReply {
   @@index([appId, repliedAt])
   @@index([appId, postedAt])
   @@index([workspaceId])
+}
+
+model ReviewReplyTemplate {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  text        String
+  store       Store?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, name])
 }
 
 model Webhook {

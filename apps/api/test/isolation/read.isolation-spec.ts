@@ -41,6 +41,12 @@ const LISTS: ScopedRead[] = [
     identity: ids,
   },
   {
+    name: 'GET /review-reply-templates',
+    path: () => '/review-reply-templates',
+    identity: (body) =>
+      ids((body as { templates: { id: string }[] }).templates),
+  },
+  {
     name: 'GET /portfolio',
     path: () => '/portfolio',
     identity: (body) => ids((body as { apps: { id: string }[] }).apps),
