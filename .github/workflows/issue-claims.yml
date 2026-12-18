@@ -41,7 +41,19 @@ jobs:
     permissions:
       issues: write
     steps:
+      - name: Match a whole command at the start of the comment
+        id: command
+        if: github.event_name == 'issue_comment'
+        env:
+          BODY: ${{ github.event.comment.body }}
+        run: |
+          shopt -s nocasematch
+          if [[ "$BODY" =~ ^/(take|drop|assign|unassign)([^[:alnum:]/_-]|$) ]]; then
+            echo "found=true" >>"$GITHUB_OUTPUT"
+          fi
+
       - uses: takanome-dev/assign-issue-action@c7086b052ac0039e7192085e82de2f9d74080f0b # v3.1.0
+        if: github.event_name != 'issue_comment' || steps.command.outputs.found == 'true'
         with:
           maintainers: MrAdex77
           self_assign_cmd: /take
@@ -231,7 +243,7 @@ jobs:
               clear)
                 for label in "$FLAG_LABEL" "$STALE_LABEL"; do
                   if jq -e --arg label "$label" 'any(.labels.nodes[]; .name == $label)' <<<"$details" >/dev/null; then
-                    gh api -X DELETE "repos/$GH_REPO/issues/$pr/labels/$label" >/dev/null
+                    gh api -X DELETE "repos/$GH_REPO/issues/$pr/labels/$label" >/dev/null || echo "::warning::Could not remove $label from #$pr"
                   fi
                 done
                 ;;
