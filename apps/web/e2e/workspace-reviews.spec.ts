@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test";
-import { pressFromKeyboard } from "./held-request.mts";
-import { hydrated } from "./hydrated.mts";
+import { errorEnvelope } from "./fixtures.mts";
+import { holdRequest, pressFromKeyboard } from "./held-request.mts";
+import { activateTwiceInOneTask, hydrated } from "./hydrated.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
 import {
@@ -63,8 +64,8 @@ async function openReply(page: Page, text: string) {
   const button = row(page, text).getByRole("button", {
     name: /^(Reply|Edit reply) to/,
   });
-  await (await hydrated(button)).click();
-  await expect(composer(page).getByRole("textbox").first()).toBeFocused();
+  await pressFromKeyboard(button);
+  await expect(replyField(page)).toBeFocused();
 }
 
 const replyField = (page: Page) =>
@@ -384,6 +385,287 @@ test.describe("a long queue", () => {
         .getByRole("button", { name: /^Reply to/ }),
     ).toBeFocused();
   });
+});
+
+const nextButton = (page: Page) =>
+  composer(page).getByRole("button", { name: /^(Save and next|Next review)$/ });
+
+const replyPath = (id: string) => new RegExp(`/reviews/${id}/reply$`);
+
+async function saveAndNext(page: Page, text: string) {
+  await replyField(page).fill(text);
+  await pressFromKeyboard(nextButton(page));
+}
+
+const openedRow = (page: Page) =>
+  rows(page).filter({ has: page.getByRole("region") });
+
+test.describe("going on to the next review", () => {
+  test.beforeEach(({ context }) => seedQueue(context, "lab"));
+
+  for (const [device, size] of [
+    ["a desktop", { width: 1440, height: 900 }],
+    ["a phone", { width: 375, height: 812 }],
+  ] as const) {
+    test(`saves what was typed and moves to the next review on ${device}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      await page.goto("/reviews");
+      await openReply(page, WAITING[0]);
+      const saved = page.waitForRequest(
+        (request) =>
+          request.method() === "PATCH" &&
+          replyPath("lab-1").test(request.url()),
+      );
+      await replyField(page).fill("The next version brings them back.");
+      await expect(nextButton(page)).toHaveText("Save and next");
+      await nextButton(page).click();
+
+      expect((await saved).postDataJSON()).toEqual({
+        text: "The next version brings them back.",
+      });
+      await expect(openedRow(page)).toContainText(WAITING[1]);
+      await expect(replyField(page)).toBeFocused();
+      await expect(replyField(page)).toBeInViewport();
+      await expect(page).toHaveURL(/reply=lab-6/);
+      await expect(queueTab(page, "To answer")).toContainText("4");
+      await expect(queueTab(page, "Drafts")).toContainText("2");
+    });
+  }
+
+  test("works with the keyboard alone", async ({ page }) => {
+    await page.goto("/reviews");
+    const reply = row(page, WAITING[0]).getByRole("button", {
+      name: /^Reply to/,
+    });
+    await pressFromKeyboard(reply);
+    await expect(replyField(page)).toBeFocused();
+    await page.keyboard.type("Thank you.");
+    await nextButton(page).focus();
+    await page.keyboard.press("Enter");
+
+    await expect(openedRow(page)).toContainText(WAITING[1]);
+    await expect(replyField(page)).toBeFocused();
+  });
+
+  test("keeps the open review in place while answered ones wait", async ({
+    page,
+  }) => {
+    await page.goto("/reviews");
+    await openReply(page, WAITING[0]);
+    await saveAndNext(page, "First answer");
+    await expect(openedRow(page)).toContainText(WAITING[1]);
+    const held = await holdRequest(page, replyPath("lab-6"), "PATCH");
+    await replyField(page).fill("Second answer");
+    const before = await openedRow(page).boundingBox();
+    const answered = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PATCH" &&
+        replyPath("lab-6").test(response.url()),
+    );
+    await replyField(page).blur();
+    held.release();
+    await answered;
+    await expect(openedRow(page)).toContainText("Draft saved");
+    const after = await openedRow(page).boundingBox();
+    expect(Math.abs((after?.y ?? 0) - (before?.y ?? 1000))).toBeLessThan(1);
+
+    await pressFromKeyboard(nextButton(page));
+    await expect(openedRow(page)).toContainText(WAITING[2]);
+    for (const text of WAITING.slice(0, 2)) {
+      await expect(row(page, text)).toContainText("Draft saved");
+    }
+
+    await pressFromKeyboard(
+      composer(page).getByRole("button", { name: "Close" }),
+    );
+    await expectTexts(page, WAITING.slice(2));
+    await expect(
+      row(page, WAITING[2]).getByRole("button", { name: /^Reply to/ }),
+    ).toBeFocused();
+  });
+
+  test("answered reviews stay gone when another reply is opened", async ({
+    page,
+  }) => {
+    await page.goto("/reviews");
+    await openReply(page, WAITING[0]);
+    await replyField(page).fill("An answer");
+    await pressFromKeyboard(
+      composer(page).getByRole("button", { name: "Close" }),
+    );
+    await expectTexts(page, WAITING.slice(1));
+    const before = await row(page, WAITING[1]).boundingBox();
+
+    await openReply(page, WAITING[1]);
+
+    await expectTexts(page, WAITING.slice(1));
+    const after = await row(page, WAITING[1]).boundingBox();
+    expect(Math.abs((after?.y ?? 0) - (before?.y ?? 1000))).toBeLessThan(1);
+  });
+
+  test("goes on without saving when the field is empty", async ({ page }) => {
+    const saves: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "PATCH") saves.push(request.url());
+    });
+    await page.goto("/reviews");
+    await openReply(page, WAITING[0]);
+    await expect(nextButton(page)).toHaveText("Next review");
+    await pressFromKeyboard(nextButton(page));
+
+    await expect(openedRow(page)).toContainText(WAITING[1]);
+    await expect(row(page, WAITING[0])).toContainText("Needs reply");
+    expect(saves).toEqual([]);
+  });
+
+  test("ends on the last review and says so", async ({ page }) => {
+    await page.goto("/reviews");
+    await openReply(page, WAITING[4]);
+    await saveAndNext(page, "Thank you!");
+
+    await expect(composer(page)).toHaveCount(0);
+    await expect(feedEnd(page)).toContainText(
+      "That was the last review in this list.",
+    );
+    await expect(feedEnd(page)).toBeFocused();
+    await expectTexts(page, WAITING.slice(0, 4));
+
+    await openReply(page, WAITING[0]);
+    await expect(feedEnd(page)).not.toContainText("That was the last review");
+  });
+
+  test("says so when the last answer empties the list", async ({ page }) => {
+    await page.goto("/reviews?score=5");
+    await openReply(page, WAITING[4]);
+    await saveAndNext(page, "Thank you!");
+
+    await expect(rows(page)).toHaveCount(0);
+    await expect(feedEnd(page)).toHaveText(
+      "That was the last review in this list.",
+    );
+    await expect(feedEnd(page)).toBeFocused();
+  });
+
+  test("stays when the save fails", async ({ page }) => {
+    await page.route(replyPath("lab-1"), (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({
+            status: 500,
+            json: errorEnvelope(500, "/reply", "The reply was not stored."),
+          })
+        : route.fallback(),
+    );
+    await page.goto("/reviews");
+    await openReply(page, WAITING[0]);
+    await saveAndNext(page, "Not saved");
+
+    await expect(
+      page.getByText("The reply was not stored.").first(),
+    ).toBeVisible();
+    await expect(openedRow(page)).toContainText(WAITING[0]);
+    await expect(replyField(page)).toHaveValue("Not saved");
+    await expect(nextButton(page)).toBeFocused();
+    await expect(nextButton(page)).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  test("keeps focus while it saves and goes on once", async ({ page }) => {
+    const held = await holdRequest(page, replyPath("lab-1"), "PATCH");
+    await page.goto("/reviews");
+    await openReply(page, WAITING[0]);
+    await replyField(page).fill("An answer");
+    await activateTwiceInOneTask(nextButton(page));
+    await expect(nextButton(page)).toHaveAttribute("aria-disabled", "true");
+    held.release();
+
+    await expect(openedRow(page)).toContainText(WAITING[1]);
+  });
+
+  test("does not open a review after the composer was closed", async ({
+    page,
+  }) => {
+    const held = await holdRequest(page, replyPath("lab-1"), "PATCH");
+    await page.goto("/reviews");
+    await openReply(page, WAITING[0]);
+    await saveAndNext(page, "An answer");
+    await pressFromKeyboard(
+      composer(page).getByRole("button", { name: "Close" }),
+    );
+    held.release();
+
+    await expect(row(page, WAITING[0])).toHaveCount(0);
+    await expect(composer(page)).toHaveCount(0);
+  });
+
+  test("refuses a reply over the limit of the store", async ({ page }) => {
+    await page.goto("/reviews");
+    await openReply(page, WAITING[1]);
+    await replyField(page).fill("a".repeat(351));
+
+    await expect(nextButton(page)).toBeDisabled();
+    await expect(composer(page)).toContainText("allows at most 350 characters");
+  });
+
+  test("a reply written on either page shows on the other", async ({
+    page,
+  }) => {
+    await page.goto("/reviews");
+    await openReply(page, WAITING[0]);
+    await replyField(page).fill("Written in the queue");
+    await row(page, WAITING[0])
+      .getByRole("link", { name: "Nimbus Notes" })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/apps/${QUEUE_APP}/reviews`));
+    await expect(row(page, WAITING[0])).toContainText("Draft saved");
+    await openReply(page, WAITING[2]);
+    await replyField(page).fill("Written on the app's page");
+    await composer(page).getByRole("button", { name: "Close" }).click();
+    await expect(row(page, WAITING[2])).toContainText("Draft saved");
+    await expect(nextButton(page)).toHaveCount(0);
+    await expect(page).not.toHaveURL(/reply=/);
+
+    await page.locator('[data-slot="sidebar"] a[href="/reviews"]').click();
+    await expect(page).toHaveURL(/\/reviews$/);
+    await (await hydrated(queueTab(page, "Drafts"))).click();
+    for (const text of [WAITING[0], WAITING[2]]) {
+      await expect(row(page, text)).toContainText("Draft saved");
+    }
+  });
+});
+
+test("loads the next page when the loaded reviews are done", async ({
+  page,
+  context,
+}) => {
+  await seedQueue(context, "short");
+  await page.goto("/reviews");
+  await openReply(page, `Long list review ${SHORT_PAGE}`);
+  await saveAndNext(page, "An answer");
+
+  await expect(openedRow(page)).toContainText(
+    `Long list review ${SHORT_PAGE + 1}`,
+  );
+  await expect(replyField(page)).toBeFocused();
+  await expect(rows(page)).toHaveCount(2 * SHORT_PAGE);
+});
+
+test("stays on the review when the next page cannot be loaded", async ({
+  page,
+  context,
+}) => {
+  await seedQueue(context, "short");
+  await page.route(
+    (url) => url.pathname === QUEUE_PATH && url.searchParams.has("cursor"),
+    (route) => route.fulfill({ status: 400, json: { statusCode: 400 } }),
+  );
+  await page.goto("/reviews");
+  await openReply(page, `Long list review ${SHORT_PAGE}`);
+  await pressFromKeyboard(nextButton(page));
+
+  await expect(feedEnd(page).getByRole("alert")).toBeVisible();
+  await expect(openedRow(page)).toContainText(`Long list review ${SHORT_PAGE}`);
+  await expect(nextButton(page)).toBeFocused();
 });
 
 test.describe("an empty queue", () => {

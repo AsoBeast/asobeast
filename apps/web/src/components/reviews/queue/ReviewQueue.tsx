@@ -29,9 +29,9 @@ import {
 import { ReviewQueueEmpty, type LeaveEmptyQueue } from "./ReviewQueueStates";
 import { ReviewQueueTabs } from "./ReviewQueueTabs";
 import { ReviewQueueToolbar } from "./ReviewQueueToolbar";
+import { useOpenReply } from "./use-open-reply";
 import { useQueueFeed, type QueueFeed } from "./use-queue-feed";
 import { useQueueView } from "./use-queue-view";
-import { useReplyFocus } from "./use-reply-focus";
 
 function QueueHeader({
   waiting,
@@ -121,11 +121,13 @@ function QueueFooter({
   feed,
   view,
   end,
+  ended,
   action,
 }: {
   feed: QueueFeed;
   view: ReviewQueueView;
   end: ReturnType<typeof useLoadMore>["end"];
+  ended: boolean;
   action: ReactNode;
 }) {
   const listed = feed.shown.filter((row) => inQueue(row, view.queue)).length;
@@ -141,7 +143,13 @@ function QueueFooter({
         }
       >
         <p role="status">
-          {`Showing ${formatNumber(listed)} of ${formatNumber(total)} · ${SORT_WORDS[view.sort]}`}
+          {ended ? <span>That was the last review in this list.</span> : null}
+          {ended && listed > 0 ? " " : null}
+          {ended && listed === 0 ? null : (
+            <span>
+              {`Showing ${formatNumber(listed)} of ${formatNumber(total)} · ${SORT_WORDS[view.sort]}`}
+            </span>
+          )}
         </p>
       </FeedEnd>
       {action}
@@ -163,20 +171,15 @@ export function ReviewQueue() {
   });
   const tabOf = (queue: ReviewQueueView["queue"]) =>
     tabs.current?.querySelector<HTMLElement>(`[data-queue="${queue}"]`) ?? null;
-  const { list, followClosed } = useReplyFocus({
+  const { list, ended, open, close, goOn } = useOpenReply({
     feed,
+    view: listedView,
+    reply,
+    setReply,
     end,
     fallback: () => tabOf(view.queue),
   });
 
-  const open = (id: string) => {
-    followClosed(null);
-    setReply(id);
-  };
-  const close = (id: string) => {
-    followClosed(id);
-    setReply(null);
-  };
   const leaveEmpty: LeaveEmptyQueue = (change, button) => {
     const queue = change.queue === undefined ? view.queue : change.queue;
     handOffFocus(tabOf(queue ?? "waiting"), button);
@@ -215,6 +218,7 @@ export function ReviewQueue() {
                   open={feed.open === review.id}
                   onOpen={() => open(review.id)}
                   onClose={() => close(review.id)}
+                  onNext={() => goOn(review.id)}
                 />
               ))}
             </div>
@@ -227,11 +231,12 @@ export function ReviewQueue() {
               onChange={leaveEmpty}
             />
           )}
-          {shown.length > 0 || feed.hasMore ? (
+          {shown.length > 0 || feed.hasMore || ended ? (
             <QueueFooter
               feed={feed}
               view={listedView}
               end={end}
+              ended={ended}
               action={button}
             />
           ) : null}

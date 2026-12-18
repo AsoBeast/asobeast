@@ -11,6 +11,7 @@ import { PostReplyDialog } from "./PostReplyDialog";
 import { ReplyConfirmDialog } from "./ReplyConfirmDialog";
 import { ReplyDraftControls } from "./ReplyDraftControls";
 import { ReplyFooter, StoreReplyNotice } from "./ReplyStoreNotes";
+import { SaveAndNextButton } from "./SaveAndNextButton";
 import { WithdrawReplyButton } from "./WithdrawReplyButton";
 import type { ReplyMeasure } from "./reply-text";
 import { consoleHref, consoleLabel } from "./store-console";
@@ -23,6 +24,7 @@ export interface ReplyComposerProps {
   store: Store;
   storeAppId: string;
   onClose: () => void;
+  onNext?: () => void | Promise<void>;
 }
 
 function ReplyCounter({
@@ -161,6 +163,7 @@ export function ReplyComposer({
   store,
   storeAppId,
   onClose,
+  onNext,
 }: ReplyComposerProps) {
   const {
     text,
@@ -262,6 +265,14 @@ export function ReplyComposer({
             disabled={busy || (!review.reply && text === "")}
             textRef={textRef}
             onDiscard={discard}
+          />
+        ) : null}
+        {onNext ? (
+          <SaveAndNextButton
+            written={trimmed !== ""}
+            disabled={over || draft.drafting}
+            onSave={saveIfChanged}
+            onNext={onNext}
           />
         ) : null}
         <Button variant="ghost" size="sm" className="ml-auto" onClick={onClose}>

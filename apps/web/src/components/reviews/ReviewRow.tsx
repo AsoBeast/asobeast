@@ -29,6 +29,7 @@ export interface ReviewRowProps {
   identity?: ReactNode;
   onOpen: () => void;
   onClose: () => void;
+  onNext?: () => void | Promise<void>;
 }
 
 export function ReviewRow({
@@ -40,6 +41,7 @@ export function ReviewRow({
   identity,
   onOpen,
   onClose,
+  onNext,
 }: ReviewRowProps) {
   const zone = useViewerZone();
   const replied = Boolean(review.reply?.text);
@@ -80,6 +82,7 @@ export function ReviewRow({
           store={app.store}
           storeAppId={app.storeAppId}
           onClose={onClose}
+          onNext={onNext}
         />
       ) : null}
     </ReviewCard>

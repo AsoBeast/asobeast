@@ -10,6 +10,7 @@ import {
   emptyQueue,
   inQueue,
   leavingReviews,
+  nextInQueue,
   nextShown,
   periodWords,
   queueCounts,
@@ -211,6 +212,31 @@ describe("nextShown", () => {
 
   it("names the first shown row when the row is no longer loaded", () => {
     expect(nextShown(ROWS, [replied], "gone")).toBe("replied");
+  });
+});
+
+describe("nextInQueue", () => {
+  it("skips the rows that were answered meanwhile", () => {
+    expect(nextInQueue(ROWS, "waiting", "waiting")).toBe("updated");
+  });
+
+  it("stays in the queue that is open", () => {
+    const second = row("second", { reply: REPLY });
+
+    expect(nextInQueue([...ROWS, second], "drafted", "drafts")).toBe("second");
+  });
+
+  it("goes to a review that still waits when every review is listed", () => {
+    expect(nextInQueue(ROWS, "waiting", "all")).toBe("updated");
+  });
+
+  it("names none at the end and never goes back to the top", () => {
+    expect(nextInQueue(ROWS, "updated", "waiting")).toBeNull();
+    expect(nextInQueue([waiting, drafted], "drafted", "waiting")).toBeNull();
+  });
+
+  it("names none for a review that is not loaded", () => {
+    expect(nextInQueue(ROWS, "gone", "waiting")).toBeNull();
   });
 });
 

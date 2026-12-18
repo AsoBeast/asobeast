@@ -130,6 +130,19 @@ export function nextShown(
   return after.find((row) => shown.includes(row))?.id;
 }
 
+export function nextInQueue(
+  rows: readonly WorkspaceReviewItem[],
+  id: string,
+  queue: ReviewQueueName,
+): string | null {
+  const current = rows.findIndex((row) => row.id === id);
+  if (current === -1) return null;
+  const wanted = queue === "all" ? "waiting" : queue;
+  return (
+    rows.slice(current + 1).find((row) => inQueue(row, wanted))?.id ?? null
+  );
+}
+
 export const periodWords = (since: ReviewQueueView["since"]): string =>
   since === ANY_TIME ? "Any time" : rangeLabel(since);
 
