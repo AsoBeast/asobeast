@@ -120,6 +120,13 @@ export class ReviewReplyPoster {
         update: columns,
       });
       await tx.review.updateMany({
+        where: { id: reviewId, appId, repliedAt: null },
+        data: {
+          firstRepliedAt: posted.postedAt,
+          scoreAtReply: review.score,
+        },
+      });
+      await tx.review.updateMany({
         where: { id: reviewId, appId },
         data: { repliedAt: posted.postedAt, replyText: text },
       });
@@ -153,7 +160,12 @@ export class ReviewReplyPoster {
       await tx.reviewReply.updateMany({ where: { reviewId }, data: UNPOSTED });
       await tx.review.updateMany({
         where: { id: reviewId, appId },
-        data: { repliedAt: null, replyText: null },
+        data: {
+          repliedAt: null,
+          replyText: null,
+          firstRepliedAt: null,
+          scoreAtReply: null,
+        },
       });
     });
     return { review: await this.reviews.item(appId, reviewId) };

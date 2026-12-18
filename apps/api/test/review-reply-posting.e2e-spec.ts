@@ -60,6 +60,8 @@ const RESPONSE = {
   },
 };
 
+const NO_FACTS = { firstRepliedAt: null, scoreAtReply: null };
+
 interface Target {
   appId: string;
   reviewId: string;
@@ -154,6 +156,20 @@ describe('Posting review replies (e2e)', () => {
   const listOf = async (appId: string, query = '') =>
     (await owner.get(`/apps/${appId}/reviews${query}`).expect(200))
       .body as ReviewList;
+
+  const factsOf = ({ reviewId }: Target) =>
+    harness.prisma.review.findUniqueOrThrow({
+      where: { id: reviewId },
+      select: { firstRepliedAt: true, scoreAtReply: true },
+    });
+
+  const repliedAtOf = async ({ reviewId }: Target) =>
+    (
+      await harness.prisma.review.findUniqueOrThrow({
+        where: { id: reviewId },
+        select: { repliedAt: true },
+      })
+    ).repliedAt;
 
   const replyAccess = async (store: Store) =>
     (
@@ -290,6 +306,72 @@ describe('Posting review replies (e2e)', () => {
       where: { id: play.reviewId },
     });
     expect(row.repliedAt).toEqual(new Date('2026-10-21T12:00:00.000Z'));
+  });
+
+  it('keeps the first reply through a second post and forgets it after a withdraw', async () => {
+    await connectBoth();
+    scriptApple();
+    await owner.post(postPath(appStore)).expect(200);
+    const first = await factsOf(appStore);
+    const firstPostedAt = await repliedAtOf(appStore);
+    expect(firstPostedAt).not.toBeNull();
+    expect(first).toEqual({ firstRepliedAt: firstPostedAt, scoreAtReply: 1 });
+
+    await owner
+      .patch(`/apps/${appStore.appId}/reviews/${appStore.reviewId}/reply`)
+      .send({ text: 'Fixed in 3.5, thanks for your patience.' })
+      .expect(200);
+    await owner.post(postPath(appStore)).expect(200);
+    await expect(factsOf(appStore)).resolves.toEqual(first);
+    expect((await repliedAtOf(appStore))?.getTime()).toBeGreaterThanOrEqual(
+      Number(firstPostedAt),
+    );
+
+    await owner.delete(postPath(appStore)).expect(200);
+    await expect(factsOf(appStore)).resolves.toEqual(NO_FACTS);
+
+    await owner.post(postPath(appStore)).expect(200);
+    await expect(factsOf(appStore)).resolves.toEqual({
+      firstRepliedAt: await repliedAtOf(appStore),
+      scoreAtReply: 1,
+    });
+  });
+
+  it('leaves a review answered before the facts were kept alone', async () => {
+    await harness.prisma.review.update({
+      where: { id: play.reviewId },
+      data: { repliedAt: new Date('2026-09-06T08:00:00Z') },
+    });
+    await connectBoth();
+    scriptGoogle();
+
+    await owner.post(postPath(play)).expect(200);
+
+    await expect(repliedAtOf(play)).resolves.toEqual(
+      new Date('2026-10-21T12:00:00.000Z'),
+    );
+    await expect(factsOf(play)).resolves.toEqual(NO_FACTS);
+  });
+
+  it('records the date Google answers', async () => {
+    await connectBoth();
+    scriptGoogle();
+
+    await owner.post(postPath(play)).expect(200);
+
+    await expect(factsOf(play)).resolves.toEqual({
+      firstRepliedAt: new Date('2026-10-21T12:00:00.000Z'),
+      scoreAtReply: 1,
+    });
+  });
+
+  it('a mark is not a reply in the store', async () => {
+    await owner
+      .patch(`/apps/${play.appId}/reviews/${play.reviewId}/reply`)
+      .send({ replied: true })
+      .expect(200);
+
+    await expect(factsOf(play)).resolves.toEqual(NO_FACTS);
   });
 
   it('answers 409 naming settings without a connection and calls no store', async () => {
