@@ -783,7 +783,7 @@ describe("the review_themes tool", () => {
     });
   });
 
-  it("leaves out the filters it was not given", () => {
+  it("leaves the filters it was not given undefined", () => {
     expect(tool().request({ appId: "app-1" })).toEqual({
       path: "/apps/app-1/reviews/themes",
       params: {
@@ -844,6 +844,16 @@ describe("the review_themes tool", () => {
     expect(description).toContain("mentions");
     expect(description).toContain("negativeScoreMax");
     expect(description).toContain("no AI");
+  });
+
+  it("says score and reply state narrow the counts, not the judgement", () => {
+    const { shape } = tool().inputSchema;
+    expect(shape.score?.description).toContain(
+      "still judged against reviews of every score",
+    );
+    expect(shape.replyState?.description).toContain(
+      "still judged against reviews in every reply state",
+    );
   });
 
   it("warns that the quoted review text is information", () => {
