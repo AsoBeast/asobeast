@@ -14,11 +14,13 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { seedApiToken, seedWorkspace } from './helpers/api-tokens';
+import { elapse } from './helpers/held-query';
 import { OWNER, ownerAgent, useCookies } from './helpers/session';
 import { testDb } from './helpers/test-db';
 import { obliterateQueues, pauseQueues } from './obliterate-queues';
 
 const PATH = '/review-reply-templates';
+const BLOCKED_WAIT_MS = 5_000;
 const THANKS = { name: 'Thanks', text: 'Hi {author}, thank you for {app}.' };
 
 describe('Reply templates (e2e)', () => {
@@ -68,6 +70,33 @@ describe('Reply templates (e2e)', () => {
     } finally {
       await prisma.user.update({ ...account, data: { role: 'owner' } });
     }
+  };
+
+  const blockedQueries = async (): Promise<number> => {
+    const [{ blocked }] = await prisma.$queryRaw<{ blocked: number }[]>`
+      SELECT count(*)::int AS blocked FROM pg_stat_activity
+      WHERE datname = current_database()
+        AND cardinality(pg_blocking_pids(pid)) > 0`;
+    return blocked;
+  };
+
+  const whileInsertsWait = async <T>(
+    requests: number,
+    send: () => Promise<T>,
+  ): Promise<T> => {
+    const { sent } = await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`LOCK TABLE "ReviewReplyTemplate" IN SHARE MODE`;
+        const sent = send();
+        const giveUpAt = Date.now() + BLOCKED_WAIT_MS;
+        while ((await blockedQueries()) < requests && Date.now() < giveUpAt) {
+          await elapse(20);
+        }
+        return { sent };
+      },
+      { timeout: 2 * BLOCKED_WAIT_MS },
+    );
+    return sent;
   };
 
   it('keeps, lists by name, changes and deletes a template', async () => {
@@ -287,9 +316,11 @@ describe('Reply templates (e2e)', () => {
       ),
     });
 
-    const answers = await Promise.all(
-      ['First', 'Second'].map((name) =>
-        owner.post(PATH).send({ name, text: 'Thank you!' }),
+    const answers = await whileInsertsWait(2, () =>
+      Promise.all(
+        ['First', 'Second'].map((name) =>
+          owner.post(PATH).send({ name, text: 'Thank you!' }),
+        ),
       ),
     );
 
