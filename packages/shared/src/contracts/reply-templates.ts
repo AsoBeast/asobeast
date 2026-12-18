@@ -43,7 +43,7 @@ const BRACE_GROUP = /\{([^{}]*)\}/g;
 const PLAY_PLACEHOLDER_AUTHOR = /google/i;
 
 const isReplyVariable = (word: string): word is ReviewReplyVariable =>
-  (REVIEW_REPLY_VARIABLES as readonly string[]).includes(word);
+  REVIEW_REPLY_VARIABLES.some((variable) => variable === word);
 
 const wordsInBraces = (text: string): string[] =>
   Array.from(text.matchAll(BRACE_GROUP), ([, word]) => word);
