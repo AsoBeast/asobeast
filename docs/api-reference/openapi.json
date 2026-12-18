@@ -6152,14 +6152,10 @@
         },
         "responses": {
           "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
+            "description": "The ids whose reply state changed, as changed"
+          },
+          "404": {
+            "description": "The app, or one of the reviews, is not found"
           }
         },
         "summary": "Mark several reviews as replied, or take the mark off",

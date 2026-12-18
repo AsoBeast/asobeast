@@ -367,7 +367,7 @@ describe('Review replies (e2e)', () => {
             score: 2,
             text: `Review ${index}`,
             version: '3.4.0',
-            reviewedAt: new Date(`2026-10-0${index + 2}T00:00:00Z`),
+            reviewedAt: new Date(Date.UTC(2026, 9, index + 2)),
           },
         });
         ids.push(review.id);

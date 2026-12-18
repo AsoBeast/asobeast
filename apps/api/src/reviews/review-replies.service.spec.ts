@@ -398,7 +398,29 @@ const buildBulkService = (
     jest
       .fn<Promise<{ count: number }>, [unknown]>()
       .mockResolvedValue({ count: 0 });
+  const order: string[] = [];
+  findMany.mockImplementationOnce(({ where }) => {
+    order.push('read');
+    return Promise.resolve(
+      stored
+        .filter((review) => where.id.in.includes(review.id))
+        .map((review) => ({
+          id: review.id,
+          repliedAt: review.repliedAt ?? null,
+          reply: review.reply ?? null,
+        })),
+    );
+  });
   const tx = {
+    $queryRaw: jest.fn(() => {
+      order.push('lock');
+      return Promise.resolve([]);
+    }),
+    app: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(options.app === false ? null : { id: 'app-1' }),
+    },
     review: { findMany },
     reviewReply: {
       createMany: write(),
@@ -409,16 +431,7 @@ const buildBulkService = (
   const withTransaction = jest.fn(
     (run: (client: typeof tx) => Promise<unknown>) => run(tx),
   );
-  const prisma = {
-    app: {
-      findFirst: jest
-        .fn()
-        .mockResolvedValue(
-          options.app === false ? null : { store: Store.APP_STORE },
-        ),
-    },
-    withTransaction,
-  };
+  const prisma = { withTransaction };
   const workspace = {
     require: () => 'ws_1',
   } as unknown as WorkspaceContext;
@@ -431,7 +444,7 @@ const buildBulkService = (
     ...tx.reviewReply.updateMany.mock.calls,
     ...tx.reviewReply.deleteMany.mock.calls,
   ];
-  return { service, tx, withTransaction, writes };
+  return { service, tx, withTransaction, writes, order };
 };
 
 describe('ReviewRepliesService.markMany', () => {
@@ -601,15 +614,41 @@ describe('ReviewRepliesService.markMany', () => {
     expect(writes()).toEqual([]);
   });
 
-  it('answers 404 for an unknown app before reading any review', async () => {
-    const { service, withTransaction } = buildBulkService([{ id: 'rev-1' }], {
+  it('answers 404 for an unknown app before locking or reading any review', async () => {
+    const { service, tx, writes } = buildBulkService([{ id: 'rev-1' }], {
       app: false,
     });
 
     await expect(
       service.markMany('app-1', { reviewIds: ['rev-1'], replied: true }),
     ).rejects.toBeInstanceOf(NotFoundException);
-    expect(withTransaction).not.toHaveBeenCalled();
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
+    expect(tx.review.findMany).not.toHaveBeenCalled();
+    expect(writes()).toEqual([]);
+  });
+
+  it('locks the reviews and their replies before it reads them', async () => {
+    const { service, order } = buildBulkService([{ id: 'rev-1' }]);
+
+    await service.markMany('app-1', { reviewIds: ['rev-1'], replied: true });
+
+    expect(order).toEqual(['lock', 'lock', 'read']);
+  });
+
+  it('removes an empty unmarked reply when it takes the mark off, as patch does', async () => {
+    const { service, tx } = buildBulkService([
+      { id: 'rev-1', reply: { text: '', repliedAt: null } },
+    ]);
+
+    const result = await service.markMany('app-1', {
+      reviewIds: ['rev-1'],
+      replied: false,
+    });
+
+    expect(tx.reviewReply.deleteMany).toHaveBeenCalledWith({
+      where: { reviewId: { in: ['rev-1'] }, appId: 'app-1', text: '' },
+    });
+    expect(result).toEqual({ changed: ['rev-1'] });
   });
 
   it('groups each kind of change into one statement in one transaction', async () => {

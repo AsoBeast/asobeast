@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Store } from '@prisma/client';
+import { Prisma, Store } from '@prisma/client';
 import {
   countChars,
   REVIEW_REPLY_LIMITS,
@@ -16,6 +16,7 @@ import {
 import { storeName } from '../alerts/report/storefront';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
+import { lockReviewReplies } from './review-reply-locks';
 import { toReviewReplyItem, WITH_POSTER } from './review-reply.mapper';
 
 function repliedAtOf(replied: boolean | undefined): Date | null | undefined {
@@ -34,11 +35,15 @@ function withoutReply(): ReviewReplyItem {
   };
 }
 
-interface MarkableReview {
-  id: string;
-  repliedAt: Date | null;
-  reply: { text: string; repliedAt: Date | null } | null;
-}
+const MARKABLE_REVIEW = {
+  id: true,
+  repliedAt: true,
+  reply: { select: { text: true, repliedAt: true } },
+} satisfies Prisma.ReviewSelect;
+
+type MarkableReview = Prisma.ReviewGetPayload<{
+  select: typeof MARKABLE_REVIEW;
+}>;
 
 interface MarkPlan {
   create: string[];
@@ -47,7 +52,7 @@ interface MarkPlan {
   remove: string[];
 }
 
-export function planReplyMarks(
+function planReplyMarks(
   reviews: readonly MarkableReview[],
   replied: boolean,
 ): MarkPlan {
@@ -56,9 +61,8 @@ export function planReplyMarks(
     if (repliedAt) continue;
     if (replied && !reply) plan.create.push(id);
     else if (replied && !reply?.repliedAt) plan.mark.push(id);
-    else if (!replied && reply?.repliedAt) {
-      (reply.text ? plan.unmark : plan.remove).push(id);
-    }
+    else if (!replied && reply && !reply.text) plan.remove.push(id);
+    else if (!replied && reply?.repliedAt) plan.unmark.push(id);
   }
   return plan;
 }
@@ -124,16 +128,19 @@ export class ReviewRepliesService {
     appId: string,
     request: ReviewReplyBulkMarkRequest,
   ): Promise<ReviewReplyBulkMarkResult> {
-    await this.appOf(appId);
     const ids = [...new Set(request.reviewIds)];
     return this.prisma.withTransaction(async (tx) => {
+      const app = await tx.app.findFirst({
+        where: { id: appId },
+        select: { id: true },
+      });
+      if (!app) {
+        throw new NotFoundException(`App ${appId} not found`);
+      }
+      await lockReviewReplies(tx, appId, ids);
       const reviews = await tx.review.findMany({
         where: { id: { in: ids }, appId },
-        select: {
-          id: true,
-          repliedAt: true,
-          reply: { select: { text: true, repliedAt: true } },
-        },
+        select: MARKABLE_REVIEW,
       });
       const found = new Set(reviews.map((review) => review.id));
       const missing = ids.find((id) => !found.has(id));
