@@ -268,6 +268,20 @@ test.describe("the queue", () => {
     ).toBeVisible();
   });
 
+  test("says which replies it cannot see while App Store reviews are listed", async ({
+    page,
+  }) => {
+    const note = page.getByText(
+      "Replies you write in App Store Connect do not show here. Press Mark as replied on those reviews.",
+    );
+    await page.goto("/reviews");
+    await expect(note).toBeVisible();
+
+    await pickFacet(page, "store", "Google Play");
+    await expect(rows(page)).toHaveCount(2);
+    await expect(note).toHaveCount(0);
+  });
+
   test("fits a phone", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/reviews");

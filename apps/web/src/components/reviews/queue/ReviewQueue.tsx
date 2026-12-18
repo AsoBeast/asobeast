@@ -29,6 +29,8 @@ import {
 import { ReviewQueueEmpty, type LeaveEmptyQueue } from "./ReviewQueueStates";
 import { ReviewQueueTabs } from "./ReviewQueueTabs";
 import { ReviewQueueToolbar } from "./ReviewQueueToolbar";
+import { UnseenRepliesNote } from "./UnseenRepliesNote";
+import { unseenReplies } from "./unseen-replies";
 import { useOpenReply } from "./use-open-reply";
 import { useQueueFeed, type QueueFeed } from "./use-queue-feed";
 import { useQueueView } from "./use-queue-view";
@@ -206,6 +208,9 @@ export function ReviewQueue() {
         </CardHeader>
         <CardContent className={cn(PANEL_BLEED, "flex flex-col")}>
           <ReviewQueueToolbar view={view} setView={setView} />
+          {unseenReplies(shown.map(({ app }) => app)) ? (
+            <UnseenRepliesNote />
+          ) : null}
           {shown.length > 0 ? (
             <div ref={list} className="divide-y divide-border-subtle">
               {shown.map((review) => (
