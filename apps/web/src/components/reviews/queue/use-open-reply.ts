@@ -23,10 +23,10 @@ export function useOpenReply({
   const { list, followClosed } = useReplyFocus({ feed, end, fallback });
   const listKey = JSON.stringify(view);
   const [endedList, setEndedList] = useState<string | null>(null);
-  const current = useRef(reply);
+  const visit = useRef(0);
 
   useEffect(() => {
-    current.current = reply;
+    visit.current += 1;
   }, [reply]);
 
   const open = (id: string) => {
@@ -41,9 +41,9 @@ export function useOpenReply({
   };
 
   const goOn = async (id: string) => {
-    if (current.current !== id) return;
+    const started = visit.current;
     const next = await feed.findNext(id);
-    if (current.current !== id || next.failed) return;
+    if (visit.current !== started || next.failed) return;
     if (next.id !== null) return open(next.id);
     setEndedList(listKey);
     end.current?.focus();

@@ -1,4 +1,8 @@
-import { InfiniteQueryObserver, QueryClient } from "@tanstack/react-query";
+import {
+  InfiniteQueryObserver,
+  QueryClient,
+  type MutationKey,
+} from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   QUERY_BOUNDS,
@@ -16,7 +20,7 @@ import {
   workspaceReviewKeys,
   workspaceReviewsOptions,
 } from "./queries";
-import { REVIEW_REPLY_MUTATION } from "./review-queue-reads";
+import { REVIEW_REPLY_SAVE, REVIEW_REPLY_STORE } from "./review-queue-reads";
 import type { ReviewQueuePages } from "./review-queue-cache";
 
 const APP = "app-1";
@@ -189,12 +193,15 @@ describe("a page that loads while a reply is saved", () => {
     return answers;
   }
 
-  function startSave(client: QueryClient) {
+  function startSave(
+    client: QueryClient,
+    mutationKey: MutationKey = REVIEW_REPLY_SAVE,
+  ) {
     const saved = Promise.withResolvers<void>();
     const done = client
       .getMutationCache()
       .build(client, {
-        mutationKey: REVIEW_REPLY_MUTATION,
+        mutationKey,
         mutationFn: () => saved.promise,
       })
       .execute(undefined);
@@ -246,6 +253,38 @@ describe("a page that loads while a reply is saved", () => {
     await vi.waitFor(() => expect(answers).toHaveLength(1));
     answers[0](COUNTED(0));
     await loading;
+  });
+
+  it("asks again when a post or a draft ended before the page arrived", async () => {
+    const answers = holdFetch();
+    const client = seededClient();
+    const finishPost = startSave(client, REVIEW_REPLY_STORE);
+    const loading = loadMore(client);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+
+    await finishPost();
+    answers[0](COUNTED(7));
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1](COUNTED(6));
+    await loading;
+
+    expect(
+      client.getQueryData<ReviewQueuePages>(QUEUE_KEY)?.pages[1].counts
+        .needsReply,
+    ).toBe(6);
+  });
+
+  it("does not wait for a slow post", async () => {
+    const answers = holdFetch();
+    const client = seededClient();
+    const finishPost = startSave(client, REVIEW_REPLY_STORE);
+    const loading = loadMore(client);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+
+    answers[0](COUNTED(7));
+    await loading;
+    expect(answers).toHaveLength(1);
+    await finishPost();
   });
 
   it("asks again when a save started before the page arrived", async () => {

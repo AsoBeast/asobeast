@@ -4,7 +4,10 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 
-export const REVIEW_REPLY_MUTATION = ["review-reply"] as const;
+const REVIEW_REPLY = ["review-reply"] as const;
+export const REVIEW_REPLY_SAVE = [...REVIEW_REPLY, "save"] as const;
+export const REVIEW_REPLY_STORE = [...REVIEW_REPLY, "store"] as const;
+export const REVIEW_REPLY_DRAFT = [...REVIEW_REPLY, "draft"] as const;
 
 const isPaged = (data: unknown): data is InfiniteData<unknown> =>
   typeof data === "object" &&
@@ -25,30 +28,35 @@ export function keepLoadedPages(loaded: unknown, fetched: unknown): unknown {
   );
 }
 
+const isSaving = (client: QueryClient): boolean =>
+  client.isMutating({ mutationKey: REVIEW_REPLY_SAVE }) > 0;
+
 function repliesSaved(client: QueryClient): Promise<void> {
-  const saving = () =>
-    client.isMutating({ mutationKey: REVIEW_REPLY_MUTATION }) > 0;
-  if (!saving()) return Promise.resolve();
+  if (!isSaving(client)) return Promise.resolve();
   return new Promise((resolve) => {
     const stop = client.getMutationCache().subscribe(() => {
-      if (saving()) return;
+      if (isSaving(client)) return;
       stop();
       resolve();
     });
   });
 }
 
-const replySaves = (client: QueryClient) =>
-  client.getMutationCache().findAll({ mutationKey: REVIEW_REPLY_MUTATION });
+const endedWrites = (client: QueryClient) =>
+  client.getMutationCache().findAll({
+    mutationKey: REVIEW_REPLY,
+    predicate: ({ state }) => state.status !== "pending",
+  });
 
 export async function readBetweenSaves<T>(
   client: QueryClient,
   read: () => Promise<T>,
 ): Promise<T> {
   await repliesSaved(client);
-  const before = new Set(replySaves(client));
+  const before = new Set(endedWrites(client));
   const answer = await read();
-  return replySaves(client).every((save) => before.has(save))
-    ? answer
-    : readBetweenSaves(client, read);
+  const untouched =
+    !isSaving(client) &&
+    endedWrites(client).every((write) => before.has(write));
+  return untouched ? answer : readBetweenSaves(client, read);
 }

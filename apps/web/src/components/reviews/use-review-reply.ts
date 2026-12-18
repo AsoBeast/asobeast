@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type {
@@ -22,7 +22,10 @@ import {
   replaceReview,
   upsertReviewReply,
 } from "@/lib/queries";
-import { REVIEW_REPLY_MUTATION } from "@/lib/review-queue-reads";
+import {
+  REVIEW_REPLY_SAVE,
+  REVIEW_REPLY_STORE,
+} from "@/lib/review-queue-reads";
 
 interface QueuedSave {
   text: string;
@@ -39,19 +42,20 @@ export function useReviewReply(appId: string, review: ReviewItem) {
   const queryClient = useQueryClient();
   const lastSave = useRef<Promise<unknown>>(Promise.resolve());
   const lastQueued = useRef<QueuedSave | null>(null);
+  const [saveQueued, setSaveQueued] = useState(false);
   const seed = (reply: ReviewReplyItem | null) =>
     upsertReviewReply(queryClient, appId, review, reply);
   const onSettled = () => invalidateReviewReplyMutation(queryClient, appId);
 
   const saving = useMutation({
-    mutationKey: REVIEW_REPLY_MUTATION,
+    mutationKey: REVIEW_REPLY_SAVE,
     mutationFn: (text: string) => patchReviewReply(appId, review.id, { text }),
     onSuccess: seed,
     onSettled,
     onError: failWith("Could not save the reply"),
   });
   const patching = useMutation({
-    mutationKey: REVIEW_REPLY_MUTATION,
+    mutationKey: REVIEW_REPLY_SAVE,
     mutationFn: async (body: ReviewReplyPatchRequest) => {
       await lastSave.current;
       return patchReviewReply(appId, review.id, body);
@@ -64,6 +68,7 @@ export function useReviewReply(appId: string, review: ReviewItem) {
     replaceReview(queryClient, appId, next, review);
   const onStoreSettled = () => invalidateReviewReplyPost(queryClient, appId);
   const posting = useMutation({
+    mutationKey: REVIEW_REPLY_STORE,
     mutationFn: async () => {
       await lastSave.current;
       return postReviewReply(appId, review.id);
@@ -73,13 +78,14 @@ export function useReviewReply(appId: string, review: ReviewItem) {
     onError: failWith("Could not post the reply"),
   });
   const withdrawing = useMutation({
+    mutationKey: REVIEW_REPLY_STORE,
     mutationFn: () => withdrawReviewReply(appId, review.id),
     onSuccess: replace,
     onSettled: onStoreSettled,
     onError: failWith("Could not withdraw the reply"),
   });
   const discarding = useMutation({
-    mutationKey: REVIEW_REPLY_MUTATION,
+    mutationKey: REVIEW_REPLY_SAVE,
     mutationFn: async () => {
       await lastSave.current;
       return deleteReviewReply(appId, review.id);
@@ -95,15 +101,17 @@ export function useReviewReply(appId: string, review: ReviewItem) {
       const pending = lastSave.current.then(() => saving.mutateAsync(text));
       const entry = { text, pending };
       lastQueued.current = entry;
+      setSaveQueued(true);
       lastSave.current = pending.catch(() => null);
       void lastSave.current.then(() => {
-        if (lastQueued.current === entry) lastQueued.current = null;
+        if (lastQueued.current !== entry) return;
+        lastQueued.current = null;
+        setSaveQueued(false);
       });
       return pending;
     },
     [saving.mutateAsync],
   );
-  const saveQueued = useCallback(() => lastQueued.current !== null, []);
 
   return {
     save,

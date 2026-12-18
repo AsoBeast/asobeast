@@ -16,15 +16,15 @@ import { useReviewReply } from "./use-review-reply";
 import { useStorePosting } from "./use-store-posting";
 import { useStoreReplyAccess } from "./use-store-reply-access";
 
-function useReplyText(saved: string, saveQueued: () => boolean) {
+function useReplyText(saved: string, saveQueued: boolean) {
   const [typed, setTyped] = useState<string | null>(null);
   const [baseline, setBaseline] = useState(saved);
   if (saved !== baseline) {
     setBaseline(saved);
-    if (typed === saved) setTyped(null);
+    if (typed === saved && !saveQueued) setTyped(null);
   }
   const setText = (text: string) =>
-    setTyped(text === saved && !saveQueued() ? null : text);
+    setTyped(text === saved && !saveQueued ? null : text);
   return { text: typed ?? saved, setText };
 }
 
@@ -69,12 +69,10 @@ export function useReplyComposer({
   const actions = composerActions(access, store, review.reply, trimmed);
   const unusable = over || trimmed === "" || draft.drafting;
 
-  const unsaved = () => trimmed !== "" && (trimmed !== saved || saveQueued());
+  const unsaved = trimmed !== "" && (trimmed !== saved || saveQueued);
 
   const saveIfChanged = () =>
-    unsaved() && !over && !draft.drafting
-      ? save(trimmed)
-      : Promise.resolve(null);
+    unsaved && !over && !draft.drafting ? save(trimmed) : Promise.resolve(null);
 
   const copy = async () => {
     const copied = navigator.clipboard
@@ -98,7 +96,7 @@ export function useReplyComposer({
 
   const toggleMark = () => {
     if (busy) return;
-    void markOnce(markBody(marked, unsaved(), trimmed)).catch(() => null);
+    void markOnce(markBody(marked, unsaved, trimmed)).catch(() => null);
   };
 
   const discard = () =>

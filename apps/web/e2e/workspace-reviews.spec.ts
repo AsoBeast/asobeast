@@ -634,6 +634,50 @@ test.describe("going on to the next review", () => {
     await expect(replyField(page)).toHaveValue("The first answer");
   });
 
+  test("stays on a review that was closed and opened again while it saved", async ({
+    page,
+  }) => {
+    const held = await holdRequest(page, replyPath("lab-1"), "PATCH");
+    await page.goto("/reviews?queue=all");
+    await openReply(page, WAITING[0]);
+    await saveAndNext(page, "An answer");
+    await pressFromKeyboard(
+      composer(page).getByRole("button", { name: "Close" }),
+    );
+    await expect(composer(page)).toHaveCount(0);
+    await openReply(page, WAITING[0]);
+    held.release();
+
+    await expect(openedRow(page)).toContainText("Draft saved");
+    await page.waitForLoadState("networkidle");
+    await expect(openedRow(page)).toContainText(WAITING[0]);
+  });
+
+  test("keeps the text typed last while older ones are still being saved", async ({
+    page,
+  }) => {
+    await page.goto("/reviews");
+    await openReply(page, WAITING[0]);
+    await replyField(page).fill("First");
+    await replyField(page).blur();
+    await expect(openedRow(page)).toContainText("Draft saved");
+    const held = await holdRequest(page, replyPath("lab-1"), "PATCH");
+    for (const text of ["Second", "First"]) {
+      await replyField(page).fill(text);
+      await replyField(page).blur();
+    }
+    await replyField(page).fill("Second");
+    let saves = 0;
+    page.on("response", (response) => {
+      if (replyPath("lab-1").test(response.url())) saves += 1;
+    });
+    held.release();
+
+    await expect.poll(() => saves).toBe(2);
+    await page.waitForLoadState("networkidle");
+    await expect(replyField(page)).toHaveValue("Second");
+  });
+
   test("does not open a review after the composer was closed", async ({
     page,
   }) => {
@@ -744,7 +788,7 @@ test("keeps a reply that is saved while more reviews load", async ({
   await saved;
   held.release();
 
-  await expect(rows(page)).not.toHaveCount(2);
+  await expect(rows(page)).toHaveCount(2 * SHORT_PAGE);
   await expect(first).toContainText("Draft saved");
   await expect(replyField(page)).toHaveValue("Kept while loading");
 });
