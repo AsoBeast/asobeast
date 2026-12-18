@@ -328,7 +328,7 @@ describe('ReviewReplyPoster', () => {
 
     expect(tx.review.updateMany.mock.calls.map(([args]) => args)).toEqual([
       {
-        where: { id: 'rev-1', appId: 'app-1', repliedAt: null },
+        where: { id: 'rev-1', appId: 'app-1', repliedAt: null, score: 2 },
         data: { firstRepliedAt: EDITED, scoreAtReply: 2 },
       },
       {

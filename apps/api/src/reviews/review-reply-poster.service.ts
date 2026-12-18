@@ -120,7 +120,7 @@ export class ReviewReplyPoster {
         update: columns,
       });
       await tx.review.updateMany({
-        where: { id: reviewId, appId, repliedAt: null },
+        where: { id: reviewId, appId, repliedAt: null, score: review.score },
         data: {
           firstRepliedAt: posted.postedAt,
           scoreAtReply: review.score,

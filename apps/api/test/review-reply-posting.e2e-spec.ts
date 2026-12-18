@@ -15,6 +15,7 @@ import {
   REPLY_ROLE_NEEDED,
 } from '../src/reviews/review-reply-post-errors';
 import { PLAY_NO_WITHDRAW } from '../src/reviews/review-reply-poster.service';
+import { StoreConnectionService } from '../src/store-connect/store-connection.service';
 import { seedApiToken } from './helpers/api-tokens';
 import { ownerAgent } from './helpers/session';
 import {
@@ -363,6 +364,29 @@ describe('Posting review replies (e2e)', () => {
       firstRepliedAt: new Date('2026-10-21T12:00:00.000Z'),
       scoreAtReply: 1,
     });
+  });
+
+  it('leaves the facts unknown when the stars changed while the reply was posted', async () => {
+    await connectBoth();
+    scriptGoogle();
+    const connections = harness.app.get(StoreConnectionService);
+    const open = connections.openPlayPublisher.bind(connections);
+    jest
+      .spyOn(connections, 'openPlayPublisher')
+      .mockImplementationOnce(async () => {
+        await harness.prisma.review.update({
+          where: { id: play.reviewId },
+          data: { score: 5, reviewedAt: new Date('2026-10-20T08:00:00Z') },
+        });
+        return open();
+      });
+
+    await owner.post(postPath(play)).expect(200);
+
+    await expect(repliedAtOf(play)).resolves.toEqual(
+      new Date('2026-10-21T12:00:00.000Z'),
+    );
+    await expect(factsOf(play)).resolves.toEqual(NO_FACTS);
   });
 
   it('a mark is not a reply in the store', async () => {
