@@ -6619,6 +6619,121 @@
         ]
       }
     },
+    "/review-reply-templates": {
+      "get": {
+        "operationId": "ReplyTemplatesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List the reply templates of the workspace",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "post": {
+        "operationId": "ReplyTemplatesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReplyTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add a reply template (owner only)",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/review-reply-templates/{id}": {
+      "patch": {
+        "operationId": "ReplyTemplatesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateReplyTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change a reply template (owner only)",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "delete": {
+        "operationId": "ReplyTemplatesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Delete a reply template (owner only)",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
     "/apps/{id}/audit": {
       "get": {
         "operationId": "AuditController_getAudit",
@@ -9667,6 +9782,62 @@
         "required": [
           "language"
         ]
+      },
+      "CreateReplyTemplateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "example": "Thanks",
+            "description": "Unique in the workspace"
+          },
+          "text": {
+            "type": "string",
+            "example": "Hi {author}, thank you for using {app}.",
+            "maxLength": 2000,
+            "description": "May use {author}, {app} and {version}, the version the review was written on. Anything else in braces is refused."
+          },
+          "store": {
+            "nullable": true,
+            "enum": [
+              "APP_STORE",
+              "GOOGLE_PLAY"
+            ],
+            "type": "string",
+            "description": "The store the template is for, null for both"
+          }
+        },
+        "required": [
+          "name",
+          "text"
+        ]
+      },
+      "UpdateReplyTemplateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "example": "Thanks",
+            "description": "Unique in the workspace"
+          },
+          "text": {
+            "type": "string",
+            "example": "Hi {author}, thank you for using {app}.",
+            "maxLength": 2000,
+            "description": "May use {author}, {app} and {version}, the version the review was written on. Anything else in braces is refused."
+          },
+          "store": {
+            "nullable": true,
+            "enum": [
+              "APP_STORE",
+              "GOOGLE_PLAY"
+            ],
+            "type": "string",
+            "description": "The store the template is for, null for both"
+          }
+        }
       },
       "MetadataAssistantDto": {
         "type": "object",

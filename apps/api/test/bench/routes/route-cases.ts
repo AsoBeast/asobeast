@@ -108,6 +108,7 @@ const MEASURED_TEMPLATES = [
   '/apps/{id}/reviews/histogram',
   '/apps/{id}/reviews/reply-guidelines',
   '/reviews',
+  '/review-reply-templates',
   '/apps/{id}/audit',
   '/apps/{id}/audit/history',
   '/apps/{id}/metadata/audit',

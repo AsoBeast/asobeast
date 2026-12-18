@@ -602,4 +602,27 @@ describe('Write isolation', () => {
     });
     expect(bFolder.name).toBe(`${fixture.b.id} folder`);
   });
+
+  it('keeps a reply template out of another workspace', async () => {
+    const path = `/review-reply-templates/${fixture.b.replyTemplateId}`;
+    const before = await fixture.db.reviewReplyTemplate.findUniqueOrThrow({
+      where: { id: fixture.b.replyTemplateId },
+    });
+
+    await fixture.a.agent.patch(path).send({ name: 'Hacked' }).expect(404);
+    await fixture.a.agent.delete(path).expect(404);
+    const sameName = await fixture.a.agent
+      .post('/review-reply-templates')
+      .send({ name: before.name, text: 'Thank you!' })
+      .expect(201);
+
+    expect(
+      await fixture.db.reviewReplyTemplate.findUniqueOrThrow({
+        where: { id: fixture.b.replyTemplateId },
+      }),
+    ).toEqual(before);
+    await fixture.a.agent
+      .delete(`/review-reply-templates/${(sameName.body as { id: string }).id}`)
+      .expect(204);
+  });
 });
