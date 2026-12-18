@@ -16,13 +16,14 @@ import {
 } from "./reply-templates.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
+import { SETUP_SESSION_COOKIE } from "./setup-session.mts";
 import { seedViewer } from "./viewer.mts";
 
 const MOCK_API_URL = `http://localhost:${process.env.MOCK_API_PORT ?? 4100}`;
 const THANKS_FOR = (author: string, app: string) =>
   `Thank you, ${author}! We are glad you like ${app}.`;
 
-test.describe.configure({ mode: "serial" });
+test.describe.configure({ mode: "default" });
 
 test.beforeEach(async ({ request }) => {
   for (const id of [TEMPLATES_APP, TEMPLATES_PLAY_APP]) {
@@ -387,4 +388,313 @@ test("replaces typed text while that text is still being saved", async ({
   await expect(field(page)).toHaveValue(
     THANKS_FOR("Jordan", TEMPLATES_APP_NAME),
   );
+});
+
+const SETTINGS_PAGE = "/settings#reply-templates";
+
+const panel = (page: Page) =>
+  page.getByRole("region", { name: "Reply templates" });
+
+const addTemplate = (page: Page) =>
+  panel(page).getByRole("button", { name: "Add template" });
+
+const form = (page: Page) => page.getByRole("dialog");
+
+const save = (page: Page) =>
+  form(page).getByRole("button", { name: "Save template" });
+
+async function openSettings(page: Page): Promise<void> {
+  await page.goto(SETTINGS_PAGE);
+  await hydrated(addTemplate(page));
+}
+
+async function managesATemplate(page: Page): Promise<void> {
+  await openReply(page, TEMPLATES_APP, "tpl-1");
+  await templates(page).click();
+  await item(page, "Manage templates").click();
+  await expect(panel(page).getByText("2 templates")).toBeVisible();
+
+  await addTemplate(page).click();
+  await settleAnimations(form(page));
+  await expectFitsViewport(page, form(page));
+  await expect(save(page)).toBeDisabled();
+  await form(page).getByLabel("Name").fill("  Sorry  ");
+  await expect(save(page)).toBeDisabled();
+  await form(page).getByLabel("Text").fill("Sorry, {author}.");
+  await expect(form(page).getByText("16 / 2000")).toBeVisible();
+  await form(page).getByRole("combobox", { name: "Store" }).click();
+  await page.getByRole("option", { name: "App Store" }).click();
+  await save(page).click();
+
+  await expect(form(page)).toBeHidden();
+  await expect(addTemplate(page)).toBeFocused();
+  const row = panel(page).getByRole("listitem").filter({ hasText: "Sorry" });
+  await expect(row).toContainText("App Store");
+  await expect(row).toContainText("Sorry, {author}.");
+  await expect(panel(page).getByText("3 templates")).toBeVisible();
+
+  const edit = panel(page).getByRole("button", { name: "Edit Sorry" });
+  await edit.click();
+  await expect(form(page).getByLabel("Name")).toHaveValue("Sorry");
+  await expect(form(page).getByRole("combobox", { name: "Store" })).toHaveText(
+    "App Store",
+  );
+  await form(page).getByLabel("Name").fill("Apology");
+  await save(page).click();
+  await expect(form(page)).toBeHidden();
+  await expect(
+    panel(page).getByRole("button", { name: "Edit Apology" }),
+  ).toBeFocused();
+
+  await page.goBack();
+  await templates(page).click();
+  await expect(item(page, "Apology")).toBeVisible();
+  await expect(item(page, "Sorry")).toHaveCount(0);
+  await item(page, "Manage templates").click();
+
+  await panel(page).getByRole("button", { name: "Delete Apology" }).click();
+  const question = page.getByRole("alertdialog", { name: "Delete Apology?" });
+  await expect(question).toContainText(
+    "Replies already written keep their text.",
+  );
+  await question.getByRole("button", { name: "Keep it" }).click();
+  await expect(question).toBeHidden();
+  await panel(page).getByRole("button", { name: "Delete Apology" }).click();
+  await question.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(question).toBeHidden();
+  await expect(panel(page).getByText("Apology")).toHaveCount(0);
+  await expect(panel(page).getByText("2 templates")).toBeVisible();
+
+  await page.goBack();
+  await templates(page).click();
+  await expect(item(page, "Thanks")).toBeVisible();
+  await expect(item(page, "Apology")).toHaveCount(0);
+}
+
+test("the owner adds, edits and deletes a template", async ({ page }) => {
+  await managesATemplate(page);
+});
+
+test("the owner manages templates on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+
+  await managesATemplate(page);
+});
+
+test("starts from an example", async ({ page, context }) => {
+  await seedCookies(context, { [REPLY_TEMPLATES_COOKIE]: "empty" });
+  await openSettings(page);
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") sent.push(request.url());
+  });
+  await expect(panel(page)).toContainText(
+    "Start from an example or write your own.",
+  );
+  for (const name of ["Thanks", "Bug noted", "Billing help"]) {
+    await expect(
+      panel(page).getByRole("button", { name, exact: true }),
+    ).toBeVisible();
+  }
+
+  await panel(page)
+    .getByRole("button", { name: "Fixed since your version" })
+    .click();
+
+  await expect(form(page).getByLabel("Name")).toHaveValue(
+    "Fixed since your version",
+  );
+  await expect(form(page).getByLabel("Text")).toHaveValue(
+    /^Hi \{author\}, thank you for your patience\./,
+  );
+  await expect(form(page).getByRole("combobox", { name: "Store" })).toHaveText(
+    "Both stores",
+  );
+  expect(sent.filter((url) => url.includes("templates"))).toHaveLength(0);
+
+  await save(page).click();
+
+  await expect(form(page)).toBeHidden();
+  await expect(panel(page).getByRole("listitem")).toHaveCount(1);
+  await expect(
+    panel(page).getByText("1 template", { exact: true }),
+  ).toBeVisible();
+  await expect(addTemplate(page)).toBeFocused();
+});
+
+test("keeps the form open on a name in use", async ({ page }) => {
+  await openSettings(page);
+  await addTemplate(page).click();
+  await form(page).getByLabel("Name").fill("Thanks");
+  await form(page).getByLabel("Text").fill("Many thanks.");
+
+  await pressFromKeyboard(save(page));
+
+  await expect(form(page).getByRole("alert")).toHaveText(
+    "A template with that name already exists",
+  );
+  await expect(form(page).getByLabel("Text")).toHaveValue("Many thanks.");
+  await expect(save(page)).toBeFocused();
+  await form(page).getByLabel("Name").fill("Many thanks");
+  await save(page).click();
+  await expect(form(page)).toBeHidden();
+});
+
+test("keeps the form open on an unknown variable", async ({ page }) => {
+  await openSettings(page);
+  await addTemplate(page).click();
+  await form(page).getByLabel("Name").fill("Hello");
+  const text = form(page).getByLabel("Text");
+  await text.fill("Hi {name}");
+
+  await expect(
+    form(page).getByText(
+      "{name} is not a variable. Use {author}, {app} or {version}.",
+    ),
+  ).toBeVisible();
+  await expect(text).toHaveAttribute("aria-invalid", "true");
+  await expect(text).toHaveAccessibleDescription(/\{name\} is not a variable/);
+  await expect(save(page)).toBeDisabled();
+
+  await text.fill("Hi {author}");
+  await expect(save(page)).toBeEnabled();
+});
+
+test("warns about a text Google Play cannot take and still saves it", async ({
+  page,
+}) => {
+  await openSettings(page);
+  await addTemplate(page).click();
+  await form(page).getByLabel("Name").fill("Long");
+  await form(page).getByLabel("Text").fill("a".repeat(351));
+  const note = form(page).getByText(
+    "Google Play shows at most 350 characters. A longer reply cannot be posted there.",
+  );
+
+  await expect(note).toBeVisible();
+  await form(page).getByRole("combobox", { name: "Store" }).click();
+  await page.getByRole("option", { name: "App Store" }).click();
+  await expect(note).toHaveCount(0);
+  await form(page).getByRole("combobox", { name: "Store" }).click();
+  await page.getByRole("option", { name: "Google Play" }).click();
+  await expect(note).toBeVisible();
+  await save(page).click();
+
+  await expect(form(page)).toBeHidden();
+  await expect(panel(page).getByText("3 templates")).toBeVisible();
+});
+
+const deletedElsewhere = (page: Page, id: string) =>
+  page.request.delete(`${MOCK_API_URL}/review-reply-templates/${id}`, {
+    failOnStatusCode: true,
+  });
+
+test("a template deleted meanwhile keeps the form and leaves the list", async ({
+  page,
+}) => {
+  await openSettings(page);
+  await panel(page).getByRole("button", { name: "Edit Thanks" }).click();
+  await form(page).getByLabel("Text").fill("New words");
+  await deletedElsewhere(page, "template-thanks");
+
+  await save(page).click();
+
+  await expect(form(page).getByRole("alert")).toHaveText(
+    "Reply template template-thanks not found",
+  );
+  await expect(form(page).getByLabel("Text")).toHaveValue("New words");
+  await expect(page.locator("#reply-templates li")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(form(page)).toBeHidden();
+  await expect(addTemplate(page)).toBeFocused();
+});
+
+test("deleting a template that is already gone closes the question", async ({
+  page,
+}) => {
+  await openSettings(page);
+  await panel(page).getByRole("button", { name: "Delete Bug noted" }).click();
+  await deletedElsewhere(page, "template-bug");
+
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+
+  await expect(
+    page.getByText("Reply template template-bug not found"),
+  ).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(panel(page).getByRole("listitem")).toHaveCount(1);
+  await expect(
+    panel(page).getByRole("button", { name: "Delete Thanks" }),
+  ).toBeFocused();
+});
+
+test("a member reads the list and has no controls", async ({
+  page,
+  context,
+}) => {
+  await seedViewer(context, "member");
+  await page.goto(SETTINGS_PAGE);
+
+  await expect(panel(page).getByRole("listitem")).toHaveCount(2);
+  await expect(panel(page).getByRole("button")).toHaveCount(0);
+
+  await seedCookies(context, {
+    [REPLY_TEMPLATES_COOKIE]: "empty",
+    [SETUP_SESSION_COOKIE]: "reply-templates-empty-member",
+  });
+  await page.reload();
+  await expect(panel(page)).toContainText(
+    "No templates yet. The workspace owner can add them.",
+  );
+  await expect(panel(page).getByRole("button")).toHaveCount(0);
+});
+
+test("keeps focus in the panel after a delete", async ({ page }) => {
+  await openSettings(page);
+  const confirm = page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete", exact: true });
+
+  await pressFromKeyboard(
+    panel(page).getByRole("button", { name: "Delete Bug noted" }),
+  );
+  await confirm.press("Enter");
+  await expect(panel(page).getByRole("listitem")).toHaveCount(1);
+  const last = panel(page).getByRole("button", { name: "Delete Thanks" });
+  await expect(last).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await confirm.press("Enter");
+  await expect(panel(page)).toContainText(
+    "Start from an example or write your own.",
+  );
+  await expect(addTemplate(page)).toBeFocused();
+});
+
+test("says so when the list cannot be read, and Retry brings it", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [REPLY_TEMPLATES_COOKIE]: "failing" });
+  await page.goto(SETTINGS_PAGE);
+  await expect(panel(page)).toContainText("Templates could not be loaded.");
+
+  await seedCookies(context, { [REPLY_TEMPLATES_COOKIE]: "default" });
+  await panel(page).getByRole("button", { name: "Retry" }).click();
+
+  await expect(panel(page).getByRole("listitem")).toHaveCount(2);
+});
+
+test("is in the On this page index", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(SETTINGS_PAGE);
+
+  const current = page
+    .getByRole("navigation", { name: "On this page" })
+    .locator('[aria-current="location"]');
+  await expect(current).toHaveText("Reply templates");
+  await expect(panel(page)).toBeInViewport();
 });
