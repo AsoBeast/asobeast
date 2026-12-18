@@ -262,6 +262,105 @@ describe('ListingAlerts.recordRatingDrop', () => {
   });
 });
 
+describe('ListingAlerts.recordRatingSpike', () => {
+  const RIVAL: RatedListingApp = { ...APP, id: 'app_2', name: 'Rival' };
+  const USUAL = 30;
+  const FIRST_COUNT = 5000;
+
+  const growth = (days: number) =>
+    Array.from({ length: days }, (_, index) => ({
+      capturedAt: daysAgo(days - index),
+      ratingCount: FIRST_COUNT + index * USUAL,
+    }));
+  const today = (days: number, added: number) => ({
+    capturedAt: CAPTURED,
+    ratingCount: FIRST_COUNT + (days - 1) * USUAL + added,
+  });
+  const jumped = (days: number, added: number) => [
+    ...growth(days),
+    today(days, added),
+  ];
+
+  const judging = (history: ReturnType<typeof growth>) => {
+    const findMany = jest.fn().mockResolvedValue(history);
+    const tx = {
+      appSnapshot: { findMany },
+    } as unknown as Prisma.TransactionClient;
+    return { ...withOutbox(), tx, findMany };
+  };
+
+  it('hands the outbox the transaction and a subject naming the app', async () => {
+    const { service, tx, record } = judging([]);
+
+    await service.recordRatingSpike(tx, RIVAL, CAPTURED);
+
+    expect(record).toHaveBeenCalledWith(
+      tx,
+      'the rating jump of app app_2',
+      expect.any(Function),
+    );
+  });
+
+  it('builds the jump the card would show', async () => {
+    const { service, tx, built } = judging(jumped(29, 240));
+
+    await service.recordRatingSpike(tx, RIVAL, CAPTURED);
+
+    await expect(built()).resolves.toEqual({
+      event: 'competitor.rating_spike',
+      occurredAt: CAPTURED.toISOString(),
+      app: {
+        id: 'app_2',
+        name: 'Rival',
+        isCompetitor: true,
+        iconUrl: 'https://is1-ssl.mzstatic.com/rated.png',
+        store: 'APP_STORE',
+        country: 'us',
+      },
+      date: '2026-11-03',
+      added: 240,
+      usual: 30,
+    });
+  });
+
+  it.each([
+    ['a gain under three times the usual', jumped(29, 89)],
+    ['thirteen earlier gains', jumped(14, 240)],
+    [
+      'no capture the day before',
+      jumped(29, 240).filter(
+        ({ capturedAt }) => capturedAt.getTime() !== daysAgo(1).getTime(),
+      ),
+    ],
+  ])('builds nothing for %s', async (_case, history) => {
+    const { service, tx, built } = judging(history);
+
+    await service.recordRatingSpike(tx, RIVAL, CAPTURED);
+
+    await expect(built()).resolves.toBeNull();
+  });
+
+  it('reads whole UTC days of the home listing through the transaction', async () => {
+    const { service, tx, built, findMany } = judging([]);
+
+    await service.recordRatingSpike(tx, RIVAL, CAPTURED);
+    await built();
+
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        appId: 'app_2',
+        country: null,
+        localization: null,
+        capturedAt: {
+          gte: new Date('2026-10-05T00:00:00.000Z'),
+          lte: CAPTURED,
+        },
+      },
+      select: { ratingCount: true, capturedAt: true },
+    });
+  });
+});
+
 describe('ListingAlerts.recordLoss', () => {
   const LOST_AT = new Date('2026-11-03T23:59:59.000Z');
   const OWN = {
