@@ -415,6 +415,41 @@ describe('Job isolation', () => {
     expect(new Set(ids).size).toBe(2);
   });
 
+  it('keeps a competitor rating jump alert in the workspace that tracks it', async () => {
+    const scope = fixture.app.get(WorkspaceContext);
+    const prisma = fixture.app.get(PrismaService);
+    for (const workspace of [fixture.a, fixture.b]) {
+      await fixture.db.appSnapshot.createMany({
+        data: Array.from({ length: 29 }, (_, index) => ({
+          appId: workspace.competitorId,
+          title: 'Shared rival',
+          description: 'Shared description',
+          raw: {},
+          ratingCount: 40,
+          capturedAt: new Date(Date.now() - (index + 1) * 86_400_000),
+        })),
+      });
+      await scope.run(workspace.id, () =>
+        fixture.app
+          .get(ListingCaptureService)
+          .refreshListing(workspace.competitorId),
+      );
+    }
+
+    for (const workspace of [fixture.a, fixture.b]) {
+      const visible = await scope.run(workspace.id, () =>
+        prisma.alertEvent.findMany({
+          where: { event: 'competitor.rating_spike' },
+          select: { appId: true, workspaceId: true },
+        }),
+      );
+
+      expect(visible).toEqual([
+        { appId: workspace.competitorId, workspaceId: workspace.id },
+      ]);
+    }
+  });
+
   it('creates the essential alert of each workspace for its own owner', async () => {
     const date = utcDateKey();
     const workspaces = [fixture.a, fixture.b];
