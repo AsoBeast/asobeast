@@ -134,6 +134,11 @@ const LISTS: ScopedRead[] = [
         .sort(),
   },
   {
+    name: 'GET /reviews',
+    path: () => '/reviews',
+    identity: (body) => ids((body as { reviews: { id: string }[] }).reviews),
+  },
+  {
     name: 'GET /apps/:id/changes',
     path: (workspace) => `/apps/${workspace.appleAppId}/changes`,
     identity: (body) =>
@@ -904,6 +909,19 @@ describe('Read isolation', () => {
       .expect(200);
 
     expect((scoped.body as { series: unknown[] }).series).toEqual([]);
+  });
+
+  it('answers no review for a foreign app id in the filter', async () => {
+    const response = await fixture.a.agent
+      .get('/reviews')
+      .query({ appId: fixture.b.appleAppId })
+      .expect(200);
+
+    expect(response.body).toEqual({
+      reviews: [],
+      nextCursor: null,
+      counts: { needsReply: 0, drafted: 0, replied: 0, updated: 0 },
+    });
   });
 
   it('serves the personal token the same rows as the session', async () => {

@@ -31,8 +31,10 @@ export interface ReviewScope {
   from?: Date;
 }
 
+export type AppScope = string | { in: string[] };
+
 export function reviewScopeWhere(
-  appId: string,
+  appId: AppScope,
   { score, version, from }: ReviewScope,
 ): Prisma.ReviewWhereInput {
   return {
@@ -48,6 +50,14 @@ export function replyStateWhere(
   repliedAt: RepliedAtRef,
 ): Prisma.ReviewWhereInput {
   return state ? replyStateWheres(repliedAt)[state] : {};
+}
+
+export function replyStatesWhere(
+  states: readonly ReviewReplyState[],
+  repliedAt: RepliedAtRef,
+): Prisma.ReviewWhereInput {
+  if (states.length === 0) return {};
+  return { OR: states.map((state) => replyStateWhere(state, repliedAt)) };
 }
 
 export function reviewsWhere(

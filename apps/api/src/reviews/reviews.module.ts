@@ -17,6 +17,8 @@ import { ReviewTranslator } from './review-translator.service';
 import { ReviewsController } from './reviews.controller';
 import { ReviewsService } from './reviews.service';
 import { ReviewAlerts } from './review-alerts';
+import { WorkspaceReviewsController } from './workspace-reviews.controller';
+import { WorkspaceReviewsService } from './workspace-reviews.service';
 
 @Module({
   imports: [StoreProvidersModule, StoreConnectModule, AlertsModule, AiModule],
@@ -25,6 +27,7 @@ import { ReviewAlerts } from './review-alerts';
     ReviewRepliesController,
     ReviewReplyGuidelinesController,
     ReviewTranslationController,
+    WorkspaceReviewsController,
   ],
   providers: [
     AscReviewLocator,
@@ -37,6 +40,7 @@ import { ReviewAlerts } from './review-alerts';
     ReviewSpikeAlerts,
     ReviewThemesService,
     ReviewTranslator,
+    WorkspaceReviewsService,
   ],
   exports: [ReviewsService],
 })

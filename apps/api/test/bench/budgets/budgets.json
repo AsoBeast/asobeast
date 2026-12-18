@@ -396,6 +396,18 @@
       "p50Ms": 150,
       "statements": 24
     },
+    "GET /reviews": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /reviews as typical": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /reviews?queue": {
+      "p50Ms": 100,
+      "statements": 8
+    },
     "GET /store-connections": {
       "p50Ms": 100,
       "statements": 3
@@ -805,6 +817,18 @@
     "GET /portfolio/insights": {
       "p50Ms": 1700,
       "statements": 24
+    },
+    "GET /reviews": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /reviews as typical": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /reviews?queue": {
+      "p50Ms": 100,
+      "statements": 8
     },
     "GET /store-connections": {
       "p50Ms": 100,
