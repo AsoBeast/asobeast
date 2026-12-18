@@ -46,9 +46,13 @@ jobs:
             echo "result=merged" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Run CI on the merged branch
-        if: steps.merge.outputs.result == 'merged'
-        run: gh workflow run ci.yml --ref i18n
+      - name: Run CI on i18n when its head has no run
+        if: steps.merge.outputs.result == 'merged' || steps.merge.outputs.result == 'current'
+        run: |
+          runs=$(gh run list --workflow ci.yml --branch i18n --commit "$(git rev-parse HEAD)" --limit 1 --json databaseId --jq 'length')
+          if [ "$runs" = "0" ]; then
+            gh workflow run ci.yml --ref i18n
+          fi
 
       - name: Report a merge that needs a person
         if: steps.merge.outputs.result == 'conflict' || steps.merge.outputs.result == 'refused'
@@ -79,7 +83,7 @@ jobs:
             echo 'git push origin i18n'
             echo '```'
           } >> "$body"
-          number=$(gh issue list --state open --label i18n --json number,title --jq '.[] | select(.title == env.ISSUE_TITLE) | .number' | head -n 1)
+          number=$(gh issue list --state open --label i18n --search "in:title \"$ISSUE_TITLE\"" --limit 100 --json number,title --jq '.[] | select(.title == env.ISSUE_TITLE) | .number' | head -n 1)
           if [ -n "$number" ]; then
             gh issue comment "$number" --body-file "$body"
           else
@@ -92,7 +96,7 @@ jobs:
         env:
           MAIN_SHA: ${{ steps.merge.outputs.main }}
         run: |
-          number=$(gh issue list --state open --label i18n --json number,title --jq '.[] | select(.title == env.ISSUE_TITLE) | .number' | head -n 1)
+          number=$(gh issue list --state open --label i18n --search "in:title \"$ISSUE_TITLE\"" --limit 100 --json number,title --jq '.[] | select(.title == env.ISSUE_TITLE) | .number' | head -n 1)
           if [ -n "$number" ]; then
             gh issue close "$number" --comment "\`main\` at \`$MAIN_SHA\` is merged into \`i18n\` now."
           fi
