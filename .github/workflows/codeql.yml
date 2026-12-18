@@ -1,9 +1,9 @@
 name: CodeQL
 on:
   push:
-    branches: [main]
+    branches: [main, i18n]
   pull_request:
-    branches: [main]
+    branches: [main, i18n]
   schedule:
     - cron: "0 5 * * 1"
 permissions:

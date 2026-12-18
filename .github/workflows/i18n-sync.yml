@@ -1,0 +1,102 @@
+name: i18n sync
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: i18n-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_TITLE: "i18n sync: main does not merge into i18n on its own"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: i18n
+          fetch-depth: 0
+
+      - name: Merge main into i18n
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags origin main
+          echo "main=$(git rev-parse --short origin/main)" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "result=current" >> "$GITHUB_OUTPUT"
+          elif ! git merge --no-ff --no-edit -m "chore(repo): merge main into i18n" origin/main; then
+            git diff --name-only --diff-filter=U > "$RUNNER_TEMP/conflicts.txt"
+            git merge --abort
+            echo "result=conflict" >> "$GITHUB_OUTPUT"
+          elif ! git push origin HEAD:i18n; then
+            echo "result=refused" >> "$GITHUB_OUTPUT"
+          else
+            echo "result=merged" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run CI on i18n when its head has no run
+        if: steps.merge.outputs.result == 'merged' || steps.merge.outputs.result == 'current'
+        run: |
+          runs=$(gh run list --workflow ci.yml --branch i18n --commit "$(git rev-parse HEAD)" --limit 1 --json databaseId --jq 'length')
+          if [ "$runs" = "0" ]; then
+            gh workflow run ci.yml --ref i18n
+          fi
+
+      - name: Report a merge that needs a person
+        if: steps.merge.outputs.result == 'conflict' || steps.merge.outputs.result == 'refused'
+        env:
+          RESULT: ${{ steps.merge.outputs.result }}
+          MAIN_SHA: ${{ steps.merge.outputs.main }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="$RUNNER_TEMP/body.md"
+          if [ "$RESULT" = "conflict" ]; then
+            {
+              echo "The daily sync could not merge \`main\` at \`$MAIN_SHA\` into \`i18n\`. These files conflict:"
+              echo
+              sed 's/^/- `/; s/$/`/' "$RUNNER_TEMP/conflicts.txt"
+            } > "$body"
+          else
+            echo "The daily sync merged \`main\` at \`$MAIN_SHA\` into \`i18n\`, but GitHub refused the push. This happens when \`main\` changed a workflow file, which the workflow token may not push, or when a branch rule blocks it. Details: $RUN_URL" > "$body"
+          fi
+          {
+            echo
+            echo "A maintainer merges it by hand with a real merge commit, never a squash, so the next sync starts from it:"
+            echo
+            echo '```bash'
+            echo 'git fetch origin'
+            echo 'git switch i18n'
+            echo 'git pull --ff-only origin i18n'
+            echo 'git merge origin/main'
+            echo 'git push origin i18n'
+            echo '```'
+          } >> "$body"
+          number=$(gh issue list --state open --label i18n --search "in:title \"$ISSUE_TITLE\"" --limit 100 --json number,title --jq '.[] | select(.title == env.ISSUE_TITLE) | .number' | head -n 1)
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file "$body"
+          else
+            gh issue create --title "$ISSUE_TITLE" --label i18n --body-file "$body"
+          fi
+          exit 1
+
+      - name: Close the report once main merges again
+        if: steps.merge.outputs.result == 'merged' || steps.merge.outputs.result == 'current'
+        env:
+          MAIN_SHA: ${{ steps.merge.outputs.main }}
+        run: |
+          number=$(gh issue list --state open --label i18n --search "in:title \"$ISSUE_TITLE\"" --limit 100 --json number,title --jq '.[] | select(.title == env.ISSUE_TITLE) | .number' | head -n 1)
+          if [ -n "$number" ]; then
+            gh issue close "$number" --comment "\`main\` at \`$MAIN_SHA\` is merged into \`i18n\` now."
+          fi

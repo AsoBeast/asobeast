@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, i18n]
   pull_request:
-    branches: [main]
+    branches: [main, i18n]
+  workflow_dispatch:
 
 permissions:
   contents: read
