@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { postReviewReply, withdrawReviewReply } from "./reviews";
+import {
+  getWorkspaceReviews,
+  postReviewReply,
+  withdrawReviewReply,
+} from "./reviews";
 
 function stubFetch(): { url: string; method: string | undefined }[] {
   const sent: { url: string; method: string | undefined }[] = [];
@@ -40,5 +44,50 @@ describe("review reply posting calls", () => {
         method: "DELETE",
       },
     ]);
+  });
+});
+
+describe("getWorkspaceReviews", () => {
+  const queryOf = (url: string) =>
+    Object.fromEntries(new URL(url, "http://localhost").searchParams);
+
+  it("asks for every app with no query when nothing is filtered", async () => {
+    const sent = stubFetch();
+
+    await getWorkspaceReviews();
+    await getWorkspaceReviews({ appId: [], replyState: [] });
+
+    expect(sent).toHaveLength(2);
+    for (const { url } of sent) {
+      expect(url).toMatch(/\/reviews$/);
+    }
+  });
+
+  it("sends every filter it is given and joins the lists", async () => {
+    const sent = stubFetch();
+
+    await getWorkspaceReviews({
+      appId: ["app-1", "app-2"],
+      store: "APP_STORE",
+      folderId: "folder-1",
+      score: 1,
+      from: "2026-09-19",
+      replyState: ["needs_reply", "updated"],
+      sort: "lowest",
+      cursor: "c50",
+      limit: 50,
+    });
+
+    expect(queryOf(sent[0].url)).toEqual({
+      appId: "app-1,app-2",
+      store: "APP_STORE",
+      folderId: "folder-1",
+      score: "1",
+      from: "2026-09-19",
+      replyState: "needs_reply,updated",
+      sort: "lowest",
+      cursor: "c50",
+      limit: "50",
+    });
   });
 });
