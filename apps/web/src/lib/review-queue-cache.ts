@@ -24,6 +24,11 @@ export function queuedReviews(
   return [...rows.values()];
 }
 
+export const latestCounts = ({
+  pages,
+}: Pick<ReviewQueuePages, "pages">): WorkspaceReviewList["counts"] =>
+  pages[pages.length - 1].counts;
+
 export function withQueuedReview(
   pages: ReviewQueuePages,
   next: ReviewItem,

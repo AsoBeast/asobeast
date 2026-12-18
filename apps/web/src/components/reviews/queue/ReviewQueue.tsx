@@ -42,6 +42,7 @@ function QueueHeader({
   waiting: number;
   since: ReviewQueueView["since"];
 }) {
+  const sentence = waiting === 1 ? "review needs" : "reviews need";
   return (
     <PageHeader
       title="Reviews"
@@ -53,11 +54,9 @@ function QueueHeader({
             </span>
           ) : null}
           <span>
-            {waiting === 0
-              ? "No review needs an answer."
-              : waiting === 1
-                ? " review needs an answer."
-                : " reviews need an answer."}
+            {waiting > 0
+              ? ` ${sentence} an answer.`
+              : "No review needs an answer."}
           </span>
           <span>{` ${periodWords(since)}.`}</span>
         </>
@@ -145,13 +144,14 @@ function QueueFooter({
         }
       >
         <p role="status">
-          {ended ? <span>That was the last review in this list.</span> : null}
-          {ended && listed > 0 ? " " : null}
-          {ended && listed === 0 ? null : (
+          {ended ? (
+            <span>{`That was the last review in this list.${listed > 0 ? " " : ""}`}</span>
+          ) : null}
+          {listed > 0 || !ended ? (
             <span>
               {`Showing ${formatNumber(listed)} of ${formatNumber(total)} · ${SORT_WORDS[view.sort]}`}
             </span>
-          )}
+          ) : null}
         </p>
       </FeedEnd>
       {action}
@@ -182,9 +182,9 @@ export function ReviewQueue() {
     fallback: () => tabOf(view.queue),
   });
 
-  const leaveEmpty: LeaveEmptyQueue = (change, button) => {
+  const leaveEmpty: LeaveEmptyQueue = (change, pressed) => {
     const queue = change.queue === undefined ? view.queue : change.queue;
-    handOffFocus(tabOf(queue ?? "waiting"), button);
+    handOffFocus(tabOf(queue ?? "waiting"), pressed);
     setView(change);
   };
 

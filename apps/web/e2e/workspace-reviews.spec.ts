@@ -664,6 +664,30 @@ test("loads the next page when the loaded reviews are done", async ({
   await expect(rows(page)).toHaveCount(2 * SHORT_PAGE);
 });
 
+test("stops without loading the rest when no review still waits", async ({
+  page,
+  context,
+}) => {
+  await seedQueue(context, "paged");
+  const pages: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === QUEUE_PATH && url.searchParams.has("cursor")) {
+      pages.push(request.url());
+    }
+  });
+  await page.goto(`/reviews?queue=all&app=${QUEUE_PLAY_APP}`);
+  await openReply(page, WAITING[3]);
+  await expect(page.getByRole("button", { name: "Load more" })).toBeVisible();
+  await pressFromKeyboard(nextButton(page));
+
+  await expect(feedEnd(page)).toContainText(
+    "That was the last review in this list.",
+  );
+  await expect(feedEnd(page)).toBeFocused();
+  expect(pages).toEqual([]);
+});
+
 test("stays on the review when the next page cannot be loaded", async ({
   page,
   context,

@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { workspaceReviewsOptions } from "@/lib/queries";
-import { queuedReviews } from "@/lib/review-queue-cache";
+import { latestCounts, queuedReviews } from "@/lib/review-queue-cache";
 import {
   departedReviews,
+  moreInQueue,
   nextInQueue,
   queueFilters,
   shownReviews,
@@ -20,8 +21,10 @@ export function useQueueFeed(view: ReviewQueueView, reply: string | null) {
   const feed = useSuspenseInfiniteQuery(
     workspaceReviewsOptions(queueFilters(view)),
   );
-  const { data, isFetching, isFetchNextPageError, fetchNextPage } = feed;
+  const { data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } =
+    feed;
   const rows = useMemo(() => queuedReviews(data), [data]);
+  const counts = latestCounts(data);
   const [left, setLeft] = useState(NOBODY);
   const open =
     shownReviews(rows, view.queue, left).find(({ id }) => id === reply)?.id ??
@@ -29,8 +32,7 @@ export function useQueueFeed(view: ReviewQueueView, reply: string | null) {
   const departed = departedReviews(left, rows, view.queue, reply !== null);
   if (departed !== left) setLeft(departed);
   const shown = shownReviews(rows, view.queue, departed);
-  const loadingOn =
-    shown.length === 0 && feed.hasNextPage && !isFetchNextPageError;
+  const loadingOn = shown.length === 0 && hasNextPage && !isFetchNextPageError;
 
   useEffect(() => {
     if (loadingOn && !isFetching) void fetchNextPage({ cancelRefetch: false });
@@ -39,15 +41,16 @@ export function useQueueFeed(view: ReviewQueueView, reply: string | null) {
   const findNext = async (id: string): Promise<NextReview> => {
     const known = new Set(rows.map((row) => row.id));
     let found = nextInQueue(rows, id, view.queue);
-    let more = feed.hasNextPage;
+    let more = hasNextPage && moreInQueue(rows, counts, view.queue);
     while (found === null && more) {
       const page = await fetchNextPage({ cancelRefetch: false });
       if (page.isFetchNextPageError || !page.data) return { failed: true };
-      const added = queuedReviews(page.data).filter(
-        (row) => !known.has(row.id),
-      );
+      const loaded = queuedReviews(page.data);
+      const added = loaded.filter((row) => !known.has(row.id));
       found = nextInQueue([...rows, ...added], id, view.queue);
-      more = page.hasNextPage;
+      more =
+        page.hasNextPage &&
+        moreInQueue(loaded, latestCounts(page.data), view.queue);
     }
     return { failed: false, id: found };
   };
@@ -56,9 +59,9 @@ export function useQueueFeed(view: ReviewQueueView, reply: string | null) {
     rows,
     shown,
     open,
-    counts: data.pages[data.pages.length - 1].counts,
+    counts,
     loadingOn,
-    hasMore: feed.hasNextPage,
+    hasMore: hasNextPage,
     loading: feed.isFetchingNextPage,
     failed: isFetchNextPageError,
     findNext,

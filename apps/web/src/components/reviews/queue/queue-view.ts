@@ -130,6 +130,19 @@ export function nextShown(
   return after.find((row) => shown.includes(row))?.id;
 }
 
+const answerable = (queue: ReviewQueueName): ReviewQueueName =>
+  queue === "all" ? "waiting" : queue;
+
+export function moreInQueue(
+  rows: readonly WorkspaceReviewItem[],
+  counts: ReviewReplyCounts,
+  queue: ReviewQueueName,
+): boolean {
+  const wanted = answerable(queue);
+  const loaded = rows.filter((row) => inQueue(row, wanted)).length;
+  return countIn(counts, wanted) > loaded;
+}
+
 export function nextInQueue(
   rows: readonly WorkspaceReviewItem[],
   id: string,
@@ -137,7 +150,7 @@ export function nextInQueue(
 ): string | null {
   const current = rows.findIndex((row) => row.id === id);
   if (current === -1) return null;
-  const wanted = queue === "all" ? "waiting" : queue;
+  const wanted = answerable(queue);
   return (
     rows.slice(current + 1).find((row) => inQueue(row, wanted))?.id ?? null
   );

@@ -10,6 +10,7 @@ import {
   emptyQueue,
   inQueue,
   leavingReviews,
+  moreInQueue,
   nextInQueue,
   nextShown,
   periodWords,
@@ -198,6 +199,23 @@ describe("rows that leave", () => {
 
     expect(departedReviews(left, ROWS, "waiting", false)).toBe(left);
     expect(departedReviews(left, ROWS, "waiting", true)).toBe(left);
+  });
+});
+
+describe("moreInQueue", () => {
+  it("says whether reviews of the queue are not loaded yet", () => {
+    expect(
+      moreInQueue(ROWS, { ...NONE, needsReply: 1, updated: 1 }, "waiting"),
+    ).toBe(false);
+    expect(
+      moreInQueue(ROWS, { ...NONE, needsReply: 2, updated: 1 }, "waiting"),
+    ).toBe(true);
+  });
+
+  it("looks for waiting reviews only when every review is listed", () => {
+    const counts = { needsReply: 1, drafted: 9, replied: 9, updated: 1 };
+
+    expect(moreInQueue(ROWS, counts, "all")).toBe(false);
   });
 });
 

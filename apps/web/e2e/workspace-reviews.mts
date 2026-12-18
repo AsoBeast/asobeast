@@ -62,8 +62,7 @@ const reply = (text: string, repliedDaysAgo?: number): ReviewReplyItem => ({
 
 const review = (
   id: string,
-  score: number,
-  daysAgo: number,
+  [score, daysAgo]: readonly [score: number, daysAgo: number],
   text: string,
   over: Partial<ReviewItem> = {},
 ): ReviewItem => ({
@@ -109,8 +108,7 @@ const queueApp = (
 const manyReviews = Array.from({ length: MANY_REVIEWS }, (_, index) =>
   review(
     `many-${String(index + 1).padStart(3, "0")}`,
-    1 + Math.floor(index / 24),
-    1 + (index % 24),
+    [1 + Math.floor(index / 24), 1 + (index % 24)],
     `Long list review ${index + 1}`,
   ),
 );
@@ -127,25 +125,25 @@ const MANY: readonly QueueApp[] = MANY_APPS.map((id, side) =>
 
 const LAB: readonly QueueApp[] = [
   queueApp(QUEUE_APP, { name: "Nimbus Notes", folderId: QUEUE_FOLDER.id }, [
-    review("lab-1", 1, 2, "Notes vanish after the update."),
-    review("lab-2", 2, 3, "Sync is slow."),
-    review("lab-3", 5, 1, "My favourite notes app."),
-    review("lab-4", 3, 6, "Good, but no dark mode.", {
+    review("lab-1", [1, 2], "Notes vanish after the update."),
+    review("lab-2", [2, 3], "Sync is slow."),
+    review("lab-3", [5, 1], "My favourite notes app."),
+    review("lab-4", [3, 6], "Good, but no dark mode.", {
       reply: reply("Dark mode is in version 2.", 2),
     }),
-    review("lab-5", 1, 120, "Old complaint about login."),
+    review("lab-5", [1, 120], "Old complaint about login."),
   ]),
   queueApp(
     QUEUE_PLAY_APP,
     { name: "Tile Quest", store: "GOOGLE_PLAY", country: "de" },
     [
-      review("lab-6", 1, 4, "Too many ads between levels."),
-      review("lab-7", 3, 1, "Better now, still drains the battery.", {
+      review("lab-6", [1, 4], "Too many ads between levels."),
+      review("lab-7", [3, 1], "Better now, still drains the battery.", {
         repliedAt: utcTimestampDaysAgo(3),
         replyText: "The next version uses less power.",
       }),
-      review("lab-8", 4, 5, "Fun puzzles.", { reply: reply("Thank you!") }),
-      review("lab-9", 2, 7, "Level 12 is broken.", {
+      review("lab-8", [4, 5], "Fun puzzles.", { reply: reply("Thank you!") }),
+      review("lab-9", [2, 7], "Level 12 is broken.", {
         repliedAt: utcTimestampDaysAgo(2),
         replyText: "Level 12 works again.",
       }),
@@ -162,13 +160,14 @@ const STATES: Record<string, QueueState> = {
   lab: { apps: LAB, folders: [QUEUE_FOLDER] },
   many: { apps: MANY, folders: [] },
   short: { apps: MANY, folders: [], pageSize: SHORT_PAGE },
+  paged: { apps: LAB, folders: [QUEUE_FOLDER], pageSize: SHORT_PAGE },
   old: {
-    apps: alone(OLD_APP, [review("old-1", 2, 200, "Asked last spring.")]),
+    apps: alone(OLD_APP, [review("old-1", [2, 200], "Asked last spring.")]),
     folders: [],
   },
   answered: {
     apps: alone(ANSWERED_APP, [
-      review("answered-1", 4, 3, "Nice.", { reply: reply("Thank you!", 1) }),
+      review("answered-1", [4, 3], "Nice.", { reply: reply("Thank you!", 1) }),
     ]),
     folders: [],
   },
