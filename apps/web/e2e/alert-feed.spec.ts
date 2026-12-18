@@ -525,7 +525,7 @@ test.describe("alerts page", () => {
     const newRows = (page: Page) =>
       rows(page).filter({ has: page.getByText("New", { exact: true }) });
 
-    test("sits between the Action Center and Top charts", async ({ page }) => {
+    test("sits between the Action Center and Reviews", async ({ page }) => {
       await page.goto("/alerts");
       const names = await page
         .getByRole("navigation", { name: "Main" })
@@ -534,7 +534,7 @@ test.describe("alerts page", () => {
       const position = names.findIndex((name) => name.startsWith("Alerts"));
 
       expect(names[position - 1]).toMatch(/^Action Center/);
-      expect(names[position + 1]).toMatch(/^Top charts/);
+      expect(names[position + 1]).toMatch(/^Reviews/);
       await expect(alertsItem(page)).toHaveAttribute("aria-current", "page");
     });
 

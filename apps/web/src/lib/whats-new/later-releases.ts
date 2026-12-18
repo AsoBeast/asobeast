@@ -2,6 +2,19 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.3.0",
+    date: "2026-12-18",
+    title: "Answer every review",
+    summary: "One place for the reviews of all your apps.",
+    changes: [
+      {
+        kind: "new",
+        title: "All your reviews on one page",
+        text: "A new Reviews page lists the reviews of every app you track, with the ones that need an answer first and the lowest ratings on top. Filter by app, store, folder, stars or period, answer right there, and go on to the next one.",
+      },
+    ],
+  },
+  {
     version: "2.2.1",
     date: "2026-12-17",
     title: "Check before you change",

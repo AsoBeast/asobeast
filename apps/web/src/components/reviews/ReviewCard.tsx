@@ -156,6 +156,7 @@ export function ReviewCard({
   review,
   twin,
   open = false,
+  identity,
   actions,
   children,
 }: {
@@ -165,6 +166,7 @@ export function ReviewCard({
   review: ReviewItem;
   twin?: ReviewTwin;
   open?: boolean;
+  identity?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
 }) {
@@ -182,6 +184,7 @@ export function ReviewCard({
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 8rem" }}
       className="flex flex-col gap-2 p-4 data-[open]:bg-muted data-[open]:shadow-[inset_2px_0_0_var(--foreground)] max-sm:px-3"
     >
+      {identity}
       <div className="flex flex-wrap items-start gap-x-2.5 gap-y-1">
         <Stars score={review.score} />
         {title ? (

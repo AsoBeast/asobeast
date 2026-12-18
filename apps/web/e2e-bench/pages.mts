@@ -89,4 +89,10 @@ export const PAGE_CASES: PageCase[] = [
     ready: (page) =>
       page.getByRole("main").getByRole("region").getByRole("listitem").first(),
   },
+  {
+    key: "reviews",
+    persona: "operator",
+    path: () => "/reviews",
+    ready: (page) => page.getByRole("main").getByRole("article").first(),
+  },
 ];

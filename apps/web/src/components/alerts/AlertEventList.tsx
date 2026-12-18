@@ -1,11 +1,10 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import type { ReactNode } from "react";
 import { CardFooter } from "@/components/ui/card";
+import { FeedEnd, useLoadMore } from "@/components/layout/LoadMore";
 import { FOOTER_LINK } from "@/components/layout/panel-classes";
 import { isNewSince } from "@/lib/alerts-seen";
-import { useFocusAfterCommit } from "@/lib/focus-handoff";
 import { AlertEventRow } from "./AlertEventRow";
 import type { DayGroup } from "./alert-feed-view";
 import { ALERT_DAY, ALERT_DAY_HEADING, ALERT_ROWS } from "./alert-row-classes";
@@ -91,49 +90,24 @@ export function AlertFeedEnd({
   failed: boolean;
   onLoadMore: () => Promise<unknown>;
 }) {
-  const end = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const handOffFocus = useFocusAfterCommit();
-
-  const loadMore = () => {
-    if (loading) return;
-    handOffFocus(end.current, button.current);
-    void onLoadMore();
-  };
+  const { end, button } = useLoadMore({ hasMore, loading, onLoadMore });
 
   return (
-    <AlertFeedFooter
-      action={
-        hasMore ? (
-          <Button
-            ref={button}
-            variant="outline"
-            size="sm"
-            aria-disabled={loading || undefined}
-            onClick={loadMore}
-          >
-            Load more
-          </Button>
-        ) : null
-      }
-    >
-      <div
-        ref={end}
-        data-slot="feed-end"
-        tabIndex={-1}
-        className="flex min-w-0 flex-col gap-1 rounded-sm outline-none"
+    <AlertFeedFooter action={button}>
+      <FeedEnd
+        end={end}
+        error={
+          failed && !loading
+            ? "More events could not be loaded. Try again."
+            : null
+        }
       >
-        {failed && !loading ? (
-          <p role="alert" className="text-destructive">
-            More events could not be loaded. Try again.
-          </p>
-        ) : null}
         <p>
           {hasMore
             ? WHAT_THE_FEED_READS
             : "That is every event of the last 30 days."}
         </p>
-      </div>
+      </FeedEnd>
     </AlertFeedFooter>
   );
 }

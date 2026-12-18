@@ -9,6 +9,7 @@ import {
   invalidateReviewReplyMutation,
   upsertReviewReply,
 } from "@/lib/queries";
+import { REVIEW_REPLY_DRAFT } from "@/lib/review-queue-reads";
 import { useSingleFlight } from "@/lib/single-flight";
 
 export function useReplyDraft(
@@ -19,6 +20,7 @@ export function useReplyDraft(
   const queryClient = useQueryClient();
   const failAi = useAiFailureToast();
   const drafting = useMutation({
+    mutationKey: REVIEW_REPLY_DRAFT,
     mutationFn: (request: ReviewReplyDraftRequest) =>
       draftReviewReply(appId, review.id, request),
     onSuccess: (result) => {

@@ -2,7 +2,7 @@
 title: Sync reviews, reply to them and mine keyword ideas
 description: Reviews sync in the daily pipeline for the home storefront. See what people mention, translate a review, draft and track a reply to each one, and turn repeated language in negative reviews into keyword ideas and action items.
 icon: message-square
-keywords: ["reviews","ratings history","new ratings average","review mining","negative reviews","themes","reply to reviews","AI reply","translate reviews","updated after reply"]
+keywords: ["reviews","ratings history","new ratings average","review mining","negative reviews","themes","reply to reviews","AI reply","translate reviews","updated after reply","all reviews","review inbox"]
 ---
 
 Reviews give AsoBeast two things a listing cannot: the words your users actually use, and an early signal that something in the latest release is going wrong.
@@ -32,6 +32,23 @@ Beside the list, **What people mention** shows the phrases that stand out in two
 Each phrase is compared with the newest 500 reviews in the version and period filters, so the panel still names complaints when the star filter keeps only one star reviews. When most of those reviews are high rated, a complaint has to stand out clearly against them, while a phrase counts as praise as soon as it leans as positive as they do. When most are low rated, the roles swap, so a bad release still lists its complaints. The number on a phrase counts the first 200 reviews that match every filter in the list's order, the same reviews a search reaches, and a phrase needs at least two of them. Pressing a phrase searches the list for it in quotes, so the list holds the reviews the number counted, and pressing it again clears the search.
 
 A phrase holds up to four words and never starts or ends with the app's own name, a word such as `app`, `good`, `love`, `use` or `time`, or a function word of the review's language, so a Spanish review in a United States storefront adds no `que`. AsoBeast skips the function words of English and of the languages listed under [How are auto tracked keywords chosen?](/concepts/stores#how-are-auto-tracked-keywords-chosen), so a review in another language, such as Hindi, keeps its function words as phrases. When a longer phrase covers most mentions of a shorter one, only the longer is shown, so `encountered a fatal error` replaces `fatal error`. The phrases come from the same extraction as the keyword ideas described under [Mine reviews for keyword ideas](#mine-reviews-for-keyword-ideas). No AI is involved and no store request is made.
+
+## Answer the reviews of every app
+
+**Reviews** in the sidebar lists the reviews of every app you track on one page, with the app, its store and its storefront named on each review. It opens on the reviews that need an answer, lowest stars first, from the last 90 days.
+
+Four tabs with counts split the list:
+
+- **To answer** holds the reviews without a reply and the Google Play reviews edited after their reply.
+- **Drafts** holds the reviews with a reply saved here that is not marked or posted.
+- **Replied** holds the reviews the store shows a reply for, the ones you posted a reply to and the ones you marked.
+- **All** holds every review.
+
+Filter by stars, period, app, store and folder, and sort the newest or the lowest stars first. The address keeps every choice, so a bookmark or a link to a teammate opens the same list. Press the name of an app to open its own reviews page, where a reply written on either page shows at once.
+
+**Reply** opens the composer described under [Reply to reviews](#reply-to-reviews). Here it has one more button. **Save and next** saves your text as a draft and opens the next review that needs an answer, loading more reviews when it has to. It posts nothing to the store. With an empty field the button reads **Next review** and saves nothing. Answered reviews stay in place while a composer is open and leave the tab when you close it, so the review you are writing never moves.
+
+Replies you write in App Store Connect do not show here. Press **Mark as replied** on those reviews.
 
 ## Reply to reviews
 
@@ -140,6 +157,7 @@ The dashboard's new low ratings and the weekly digest's negative review count an
 - **A review moved to Updated after reply.** The reviewer edited it on Google Play after the developer reply. Read it again and update the reply in Play Console if needed.
 - **Draft with AI is missing.** No `OPENAI_API_KEY` is set. With the monthly AI allowance spent the button stays but is disabled until the 1st.
 - **The badge says replied but I never replied here.** Google Play shows a reply someone posted in Play Console, and AsoBeast reads it with the next daily sync.
+- **A review I answered in App Store Connect still waits here.** Apple's public review feed carries no developer reply, so AsoBeast cannot see it. Press **Mark as replied** on the review.
 - **The post says the review was not found in App Store Connect.** The public feed and App Store Connect can disagree for a few days after a review is written or edited. Try again later, or post it in App Store Connect and press **Mark as replied without posting**.
 - **The post says the key cannot respond to reviews.** The connected App Store Connect key needs the **Admin** or **Customer Support** role, and a Google Play service account or Google account needs **Reply to reviews** in Play Console. A Google sign in also needs to have allowed Play Console access; sign in with Google again to allow it.
 - **The post says the Google Play Android Developer API is not enabled.** Google refused the reply because the API is off in the Google Cloud project behind the connection: the OAuth client's project for a Google sign in, the service account's project for a key. Enable the API in the project the message names, wait a few minutes and post again. Reconnecting does not help, and the connection keeps its reply access. See [Use a service account key](/integrations/google-play#use-a-service-account-key).
