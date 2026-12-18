@@ -20,7 +20,11 @@ import {
   workspaceReviewKeys,
   workspaceReviewsOptions,
 } from "./queries";
-import { REVIEW_REPLY_SAVE, REVIEW_REPLY_STORE } from "./review-queue-reads";
+import {
+  readBetweenSaves,
+  REVIEW_REPLY_SAVE,
+  REVIEW_REPLY_STORE,
+} from "./review-queue-reads";
 import type { ReviewQueuePages } from "./review-queue-cache";
 
 const APP = "app-1";
@@ -285,6 +289,18 @@ describe("a page that loads while a reply is saved", () => {
     await loading;
     expect(answers).toHaveLength(1);
     await finishPost();
+  });
+
+  it("asks again when a save started just before the read", async () => {
+    const client = seededClient();
+    const read = vi.fn().mockResolvedValueOnce(7).mockResolvedValue(6);
+    const reading = readBetweenSaves(client, read);
+    const finishSave = startSave(client);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    await finishSave();
+
+    await expect(reading).resolves.toBe(6);
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it("asks again when a save started before the page arrived", async () => {
