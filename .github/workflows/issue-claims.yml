@@ -243,7 +243,9 @@ jobs:
               clear)
                 for label in "$FLAG_LABEL" "$STALE_LABEL"; do
                   if jq -e --arg label "$label" 'any(.labels.nodes[]; .name == $label)' <<<"$details" >/dev/null; then
-                    gh api -X DELETE "repos/$GH_REPO/issues/$pr/labels/$label" >/dev/null || echo "::warning::Could not remove $label from #$pr"
+                    if ! failure=$(gh api -X DELETE "repos/$GH_REPO/issues/$pr/labels/$label" 2>&1 >/dev/null); then
+                      grep -q 'HTTP 404' <<<"$failure" || { echo "$failure" >&2; exit 1; }
+                    fi
                   fi
                 done
                 ;;
