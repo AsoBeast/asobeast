@@ -469,4 +469,43 @@ describe('transition alert durability (e2e)', () => {
       expect(await drops()).toEqual([]);
     });
   });
+
+  describe('competitor rating jump', () => {
+    const OLDER_DAYS = 21;
+
+    const seedRival = async () => {
+      const own = await seedRated();
+      const rival = await seedRated({ name: 'Rival', primaryAppId: own.id });
+      await prisma.appSnapshot.createMany({
+        data: Array.from({ length: OLDER_DAYS }, (_, index) => ({
+          appId: rival.id,
+          title: 'Rival',
+          description: 'desc',
+          raw: {},
+          ratingCount: 800,
+          capturedAt: new Date(Date.now() - (index + 9) * DAY_MS),
+        })),
+      });
+      return rival;
+    };
+
+    it('keeps the snapshot when the alert write fails and records the jump on the next capture', async () => {
+      const rival = await seedRival();
+      const before = await homeSnapshots(rival.id);
+      await faultOnce();
+      try {
+        await expect(refresh(rival.id)).resolves.toMatchObject({
+          snapshotId: expect.any(String) as string,
+        });
+        expect(await homeSnapshots(rival.id)).toBe(before + 1);
+        expect(await rows('competitor.rating_spike')).toEqual([]);
+
+        await refresh(rival.id);
+      } finally {
+        await clearFault();
+      }
+
+      expect(await rows('competitor.rating_spike')).toHaveLength(1);
+    });
+  });
 });

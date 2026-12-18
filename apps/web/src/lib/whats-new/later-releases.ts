@@ -17,6 +17,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "Reply templates",
         text: "Keep the answers you write again and again as templates, and start a reply from one. The reviewer's name, your app and the version are filled in, and a reply with something left to fill in cannot be posted by mistake. The workspace owner adds templates in Settings.",
       },
+      {
+        kind: "new",
+        title: "An alert when a competitor's ratings jump",
+        text: "Hear about the day a competitor gains far more ratings than usual, by email or in your chat tool, next to its listing changes. The alert is off until you turn on Competitor rating jump in the rules of an alert in Settings.",
+      },
     ],
   },
   {

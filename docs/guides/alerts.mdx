@@ -2,7 +2,7 @@
 title: Send alerts
 description: "AsoBeast delivers rank, chart, SERP, metadata, review and action events by signed webhook or SMTP email. Batched delivery is resumable and deduplicated."
 icon: bell
-keywords: ["alerts","webhook","SMTP","email","batched delivery","signature","ALERT_DELIVERY","milestone","first ranking","overtake","unsubscribe","List-Unsubscribe","DKIM","confirm recipient","double opt in","chart.entered","chart.left","chart.milestone","top charts","new review","review stars","rating.dropped","review.spike","rating drop","review spike","app.delisted","app.unlisted_market","delisted","unlisted market","essential alerts","alert rules","rank drop threshold","subject line","alerts page","alert feed","alert_events","funnel.browse_spike","funnel.install_spike","funnel.new_market","featuring alert","store funnel spike"]
+keywords: ["alerts","webhook","SMTP","email","batched delivery","signature","ALERT_DELIVERY","milestone","first ranking","overtake","unsubscribe","List-Unsubscribe","DKIM","confirm recipient","double opt in","chart.entered","chart.left","chart.milestone","top charts","new review","review stars","rating.dropped","review.spike","rating drop","review spike","app.delisted","app.unlisted_market","delisted","unlisted market","essential alerts","alert rules","rank drop threshold","subject line","alerts page","alert feed","alert_events","funnel.browse_spike","funnel.install_spike","funnel.new_market","featuring alert","store funnel spike","competitor.rating_spike","competitor ratings"]
 ---
 
 Alerts fan out to two channel types, webhooks and email, and both carry the same events. Every attempt is recorded in a delivery log so a failing endpoint is visible instead of retrying silently.
@@ -20,7 +20,7 @@ In batched mode each subscribed channel receives the owned app report first and 
 
 Batched delivery is durable. A flush claims a fixed snapshot of pending rows before sending, so a queue or process failure leaves that claim resumable with the same rows, timestamp and delivery identifiers. Later facts wait for a later claim rather than joining the retry. Re runs and multi market checks deduplicate the same fact before it is claimed, with the latest values winning.
 
-A delisting, a lost market, a rating drop, a review spike and the three [store funnel spikes](#store-funnel-spikes) are recorded in the same database write as the change they report, so the alert exists exactly when the change does, in either mode. With `instant`, these seven go out through a short sweep that runs every 15 seconds, not from the capture itself. If Redis is unreachable they wait and go out once it returns, and an alert that could not be sent for seven days is dropped. Every other event in `instant` mode is sent as the run detects it.
+A delisting, a lost market, a rating drop, a review spike, a [competitor rating jump](#competitor-rating-jumps) and the three [store funnel spikes](#store-funnel-spikes) are recorded in the same database write as the change they report, so the alert exists exactly when the change does, in either mode. With `instant`, these eight go out through a short sweep that runs every 15 seconds, not from the capture itself. If Redis is unreachable they wait and go out once it returns, and an alert that could not be sent for seven days is dropped. Every other event in `instant` mode is sent as the run detects it.
 
 There is no separate alert schedule. `CRON_DAILY` controls when processing starts, while workload and retry duration decide when the report goes out.
 
@@ -50,7 +50,7 @@ Alerts are not part of the guided setup, because nothing can move before positio
 
 ## See what the run detected
 
-**Alerts** in the sidebar lists every event the daily run recorded for your workspace in the last 30 days, newest first and grouped by the days of [your own time zone](/concepts/data-model). It works whether or not you have set up a webhook or an email alert, because the run records what it detects before any subscription is consulted. Each row shows the event, the app and its market, one plain sentence and the time it happened in your time zone, or the one you chose in settings, with the full date and its offset from UTC when you point at it. The sentence links to where the event happened: a rank event opens the keywords table filtered to that keyword in its market, an overtake opens the keyword breakdown, a search result entrant opens the search results, a metadata change opens the changes timeline, a negative review opens the reviews with its stars, an action opens it in the Action Center and a chart move opens the chart table of that day.
+**Alerts** in the sidebar lists every event the daily run recorded for your workspace in the last 30 days, newest first and grouped by the days of [your own time zone](/concepts/data-model). It works whether or not you have set up a webhook or an email alert, because the run records what it detects before any subscription is consulted. Each row shows the event, the app and its market, one plain sentence and the time it happened in your time zone, or the one you chose in settings, with the full date and its offset from UTC when you point at it. The sentence links to where the event happened: a rank event opens the keywords table filtered to that keyword in its market, an overtake opens the keyword breakdown, a search result entrant opens the search results, a metadata change opens the changes timeline, a negative review opens the reviews with its stars, a competitor rating jump opens that competitor's rating chart, an action opens it in the Action Center and a chart move opens the chart table of that day.
 
 Filter the list by **App**, which includes that app's competitors and the search result entrants of its keywords, and by **Event type**. **Search alerts** looks through the sentences, the app names, the event names and the market names of the events already loaded, so press **Load more** to search further back. The filters live in the address, so a link opens the same view.
 
@@ -82,6 +82,7 @@ The list shows what was detected, not what was sent. An event on the page does n
 | `review.new` | A review the store returns for the first time | Optional star filter per channel |
 | `rating.dropped` | The displayed average rating of an owned app is at least one tenth of a star lower than seven to ten days earlier | Optional threshold per channel, 1 to 10 tenths |
 | `review.spike` | Reviews dated one day pass the larger of 5 and three times the median of the previous 28 days | None |
+| `competitor.rating_spike` | A competitor gains far more ratings in one day than it usually does | None |
 | `app.delisted` | A capture finds that the store no longer lists an owned app or a competitor in its home storefront | None |
 | `app.unlisted_market` | A capture finds that a market storefront no longer lists an app it listed before | None |
 | `funnel.browse_spike` | Browse traffic in a connected store console jumps far above its usual level | None |
@@ -95,7 +96,7 @@ The list shows what was detected, not what was sent. An event on the page does n
 | `chart.milestone` | An owned app enters or leaves first place, the top 3 or the top 10 of a chart | None |
 | `digest.weekly` | The weekly portfolio digest | `CRON_DIGEST` |
 
-A new event never joins an existing subscription, `rating.dropped`, `review.spike`, `app.delisted` and `app.unlisted_market` included. To opt in, open **Edit rules** on the channel in Settings, switch the rules on and save. A webhook keeps its url and its secret. The same dialog holds the [confirm drops](#report-drops-only-when-they-hold) setting.
+A new event never joins an existing subscription, `rating.dropped`, `review.spike`, `competitor.rating_spike`, `app.delisted` and `app.unlisted_market` included. To opt in, open **Edit rules** on the channel in Settings, switch the rules on and save. A webhook keeps its url and its secret. The same dialog holds the [confirm drops](#report-drops-only-when-they-hold) setting.
 
 ### Choose rules
 
@@ -164,13 +165,13 @@ A confirmed alert carries `"confirmed": true`. A `rank.improved` or an entering 
 
 An app is in a chart when it sits within the depth the store answers: 100 on the App Store and 200 on Google Play. A move into a chart at position 7 fires `chart.entered` and `chart.milestone`, the second for entering the top 10, and the daily report shows both as one row. A move from 14 to 8 inside a chart fires `chart.milestone` alone.
 
-Three cases fire nothing. A chart for which the store listed no apps raises no event, because an empty answer does not show that the app left, and the next check compares with the check before that day. Competitor apps raise none, because the competitor report lists listing changes only and the chart page already marks them. An app that changes its price class or its category raises none either: the chart it leaves keeps its last check and the new chart starts with a first check.
+Three cases fire nothing. A chart for which the store listed no apps raises no event, because an empty answer does not show that the app left, and the next check compares with the check before that day. Competitor apps raise none, because the competitor report has no chart moves and the chart page already marks them. An app that changes its price class or its category raises none either: the chart it leaves keeps its last check and the new chart starts with a first check.
 
 In batched delivery the facts are deduplicated per app, chart and day, and each app's card in the owned app report gets a **Chart moves** group with a link to the chart page. Instant delivery sends one notification per event, so one move can send two. See [Read top charts](/guides/top-charts) for the chart page and [Follow category ranks](/guides/category-ranks) for the charts an app is checked in.
 
 ## Rating drops and review spikes
 
-Both events report a fact about one owned app and one day, read from what AsoBeast already stored. Neither asks the store for anything, and competitors raise neither.
+Both events report a fact about one owned app and one day, read from what AsoBeast already stored. Neither asks the store for anything, and competitors raise neither. A competitor has its own event, described in [Competitor rating jumps](#competitor-rating-jumps).
 
 ### Rating drops
 
@@ -197,6 +198,18 @@ The alert links to the open **Investigate falling review scores** action when th
 A sync raises the spike only when the reviews it inserted carried the day over the line, so a later sync of the same day never raises it twice. The spike is stored together with those reviews, so it is sent even when the first attempt fails or Redis is briefly unreachable, and two syncs running at once raise it once. The theme is read before the reviews are stored; when it cannot be read, the alert goes out with `topTheme` empty. The payload carries `count`, `median`, `threshold`, `lowShare` (the share at or below `ALERT_REVIEW_SCORE_MAX`), `lowScoreMax` and `topTheme`, the first theme of the day's reviews when one stands out.
 
 In batched delivery both are deduplicated per app and day and folded into the owned app report as **Rating drops** and **Review spikes** groups. Instant delivery sends each as it happens. Both appear in the delivery log like any event.
+
+## Competitor rating jumps
+
+`competitor.rating_spike` fires when a tracked competitor gains far more ratings in one UTC day than it usually does. A jump often follows a feature, an advertising push or a new rating prompt, so look at what the competitor changed that week. The alert does not say why it happened.
+
+It uses the rule of the [Competitors since yesterday](/guides/competitors#see-what-competitors-did-since-yesterday) card, which that guide describes, so both judge a day the same way. A competitor you added this week raises nothing yet, and an instance that keeps snapshots for fewer than 16 days never does.
+
+- Only the competitor's home storefront is judged.
+- A competitor raises one alert a day, and the first one stands. If a later capture that day finds more ratings, the card shows the larger number and the alert keeps the first.
+- The batched report lists it under **Rating jumps** on the competitor's card, also on a day when nothing else happened. A jump captured after the report went out is in the next one.
+- With `ALERT_DELIVERY=instant` every jump is its own message.
+- It is not one of the [essential alerts](#essential-alerts). Turn on **Competitor rating jump** in the rules of a channel.
 
 ## Store funnel spikes
 
@@ -410,6 +423,19 @@ A delisting names the store, the home storefront and the UTC day of the capture.
 }
 ```
 
+A competitor rating jump names the UTC day, the ratings gained and the usual gain of a day. `usual` is the median of the earlier days, so it can end in a half, and 0 means the competitor usually gains none.
+
+```json
+{
+  "event": "competitor.rating_spike",
+  "occurredAt": "2026-11-03T03:10:00.000Z",
+  "app": { "id": "cm1r", "name": "Rival Focus", "isCompetitor": true, "store": "APP_STORE", "country": "us" },
+  "date": "2026-11-03",
+  "added": 240,
+  "usual": 30
+}
+```
+
 A chart move carries the chart instead of a keyword. `date` is the UTC day of the chart check, `depth` the depth of that check, and `from` is `null` when the app was outside the chart.
 
 ```json
@@ -441,7 +467,7 @@ A batched report wraps events in a scoped envelope. Branch on the top level `sco
 }
 ```
 
-Each entry of `apps` groups one owned app's facts in arrays: `rankDrops`, `rankImprovements`, `rankMilestones`, `firstRankings`, `overtakes`, `chartMoves`, `serpEntrants`, `changes`, `negativeReviews`, `newReviews`, `actions` and `competitors`. An array is empty when nothing happened or when the channel does not list its event. The `app` of an entry, and of each entry of its `competitors`, carries `id`, `name`, `store`, `country` and `iconUrl`.
+Each entry of `apps` groups one owned app's facts in arrays: `rankDrops`, `rankImprovements`, `rankMilestones`, `firstRankings`, `overtakes`, `chartMoves`, `serpEntrants`, `changes`, `negativeReviews`, `newReviews`, `actions` and `competitors`. An array is empty when nothing happened or when the channel does not list its event. The `app` of an entry, and of each entry of its `competitors`, carries `id`, `name`, `store`, `country` and `iconUrl`. An entry of `competitors` holds `changes`, and can also carry `availability` and `ratingSpikes`, each present only when it holds something.
 
 Branch on `event` and ignore values and fields you do not recognise. New events and fields arrive as additive changes within a major version.
 

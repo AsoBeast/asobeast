@@ -178,6 +178,7 @@ test("the rules follow the order of their groups", async ({ page }) => {
     "Negative review",
     "Rating dropped",
     "Review spike",
+    "Competitor rating jump",
     "Metadata changed",
     "App delisted",
     "Unlisted in a market",

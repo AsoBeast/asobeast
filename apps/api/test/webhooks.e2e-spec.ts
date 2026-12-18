@@ -306,6 +306,18 @@ describe('WebhooksController (e2e)', () => {
     expect(created.body).toMatchObject({ events: FUNNEL_SPIKE_EVENTS });
   });
 
+  it('subscribes to competitor rating jumps', async () => {
+    const created = await api
+      .post('/webhooks')
+      .send({
+        url: 'https://hooks.example.com/asobeast',
+        events: ['competitor.rating_spike'],
+      })
+      .expect(201);
+
+    expect(created.body).toMatchObject({ events: ['competitor.rating_spike'] });
+  });
+
   it('subscribes to rating drops and review spikes', async () => {
     const created = await api
       .post('/webhooks')

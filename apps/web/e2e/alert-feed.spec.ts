@@ -195,6 +195,9 @@ test.describe("alerts page", () => {
     await expect(
       page.getByRole("link", { name: /Acquisitions of Tomato Clock/ }),
     ).toHaveAttribute("href", "/apps/app-gp");
+    await expect(
+      page.getByRole("link", { name: /gained 240 ratings/ }),
+    ).toHaveAttribute("href", "/apps/comp-1?visView=rating");
     await expect(page.getByRole("link", { name: /"timer" in GB/ })).toHaveCount(
       0,
     );

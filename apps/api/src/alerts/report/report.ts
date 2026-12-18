@@ -33,7 +33,7 @@ export type ReportRow =
       afterUrl: string | null;
     };
 
-export const REPORT_GROUP_KINDS = [
+export const OWNED_GROUP_KINDS = [
   'availability',
   'rankDrops',
   'rankImprovements',
@@ -50,7 +50,8 @@ export const REPORT_GROUP_KINDS = [
   'funnelSpikes',
   'actions',
 ] as const;
-export type ReportGroupKind = (typeof REPORT_GROUP_KINDS)[number];
+export type OwnedGroupKind = (typeof OWNED_GROUP_KINDS)[number];
+export type ReportGroupKind = OwnedGroupKind | 'ratingJumps';
 
 export const MOVES_PER_APP = 5;
 

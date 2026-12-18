@@ -3,6 +3,7 @@ import type {
   AppDelistedPayload,
   AppUnlistedMarketPayload,
   AlertBatchPayload,
+  CompetitorRatingSpikePayload,
   FunnelSpikePayload,
   GranularAlertPayload,
   RatingDroppedPayload,
@@ -104,6 +105,18 @@ export const appUnlistedMarket = (
 });
 
 export const rival = { id: 'c', name: 'Rival', isCompetitor: true };
+
+export const ratingSpike = (
+  overrides: Partial<CompetitorRatingSpikePayload> = {},
+): CompetitorRatingSpikePayload => ({
+  event: 'competitor.rating_spike',
+  occurredAt,
+  app: rival,
+  date: '2026-11-03',
+  added: 1240,
+  usual: 30,
+  ...overrides,
+});
 
 export const listingSection = (
   overrides: Partial<AlertBatchAppSection> = {},

@@ -230,6 +230,7 @@ function classifyAppEvent(
   if (!app) return;
   if (
     event.payload.event === 'metadata.changed' ||
+    event.payload.event === 'competitor.rating_spike' ||
     isAvailabilityPayload(event.payload)
   ) {
     classifyScoped(event, app, appById, result);
@@ -375,6 +376,8 @@ function addCompetitorSignal(
     competitor.changes.push(payload);
   } else if (isAvailabilityPayload(payload)) {
     competitor.availability = [...(competitor.availability ?? []), payload];
+  } else if (payload.event === 'competitor.rating_spike') {
+    competitor.ratingSpikes = [...(competitor.ratingSpikes ?? []), payload];
   }
 }
 

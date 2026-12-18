@@ -1081,7 +1081,8 @@
                   "app.unlisted_market",
                   "funnel.browse_spike",
                   "funnel.install_spike",
-                  "funnel.new_market"
+                  "funnel.new_market",
+                  "competitor.rating_spike"
                 ]
               }
             }
@@ -8685,7 +8686,8 @@
                 "app.unlisted_market",
                 "funnel.browse_spike",
                 "funnel.install_spike",
-                "funnel.new_market"
+                "funnel.new_market",
+                "competitor.rating_spike"
               ]
             }
           },
@@ -8768,7 +8770,8 @@
                 "app.unlisted_market",
                 "funnel.browse_spike",
                 "funnel.install_spike",
-                "funnel.new_market"
+                "funnel.new_market",
+                "competitor.rating_spike"
               ]
             }
           },
@@ -8850,7 +8853,8 @@
                 "app.unlisted_market",
                 "funnel.browse_spike",
                 "funnel.install_spike",
-                "funnel.new_market"
+                "funnel.new_market",
+                "competitor.rating_spike"
               ]
             }
           },
@@ -8929,7 +8933,8 @@
                 "app.unlisted_market",
                 "funnel.browse_spike",
                 "funnel.install_spike",
-                "funnel.new_market"
+                "funnel.new_market",
+                "competitor.rating_spike"
               ]
             }
           },
