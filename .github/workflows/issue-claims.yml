@@ -48,7 +48,7 @@ jobs:
           BODY: ${{ github.event.comment.body }}
         run: |
           shopt -s nocasematch
-          if [[ "$BODY" =~ ^/(take|drop|assign|unassign)([^[:alnum:]/_-]|$) ]]; then
+          if [[ "$BODY" =~ ^/(take|drop|assign|unassign)[.,:!?]*([[:space:]]|$) ]]; then
             echo "found=true" >>"$GITHUB_OUTPUT"
           fi
 
@@ -241,7 +241,7 @@ jobs:
                 gh pr comment "$pr" --body "This pull request no longer closes an issue assigned to its author, so it is labelled \`unclaimed\`. Claim the issue again with \`/take\`, or ask a maintainer, then push or edit this description to check again."
                 ;;
               clear)
-                for label in "$FLAG_LABEL" "$STALE_LABEL"; do
+                for label in "$STALE_LABEL" "$FLAG_LABEL"; do
                   if jq -e --arg label "$label" 'any(.labels.nodes[]; .name == $label)' <<<"$details" >/dev/null; then
                     if ! failure=$(gh api -X DELETE "repos/$GH_REPO/issues/$pr/labels/$label" 2>&1 >/dev/null); then
                       grep -q 'HTTP 404' <<<"$failure" || { echo "$failure" >&2; exit 1; }
