@@ -321,6 +321,23 @@ describe('ReviewReplyPoster', () => {
     });
   });
 
+  it('records the first reply and its score only while the store shows none', async () => {
+    const { poster, tx } = harness({ store: 'GOOGLE_PLAY' });
+
+    await poster.post('app-1', 'rev-1', 'user-1');
+
+    expect(tx.review.updateMany.mock.calls.map(([args]) => args)).toEqual([
+      {
+        where: { id: 'rev-1', appId: 'app-1', repliedAt: null, score: 2 },
+        data: { firstRepliedAt: EDITED, scoreAtReply: 2 },
+      },
+      {
+        where: { id: 'rev-1', appId: 'app-1' },
+        data: { repliedAt: EDITED, replyText: 'Thanks, fixed in 3.5' },
+      },
+    ]);
+  });
+
   it.each([
     ['APP_STORE' as const, new AscForbiddenError('no', 403, 'FORBIDDEN_ERROR')],
     ['GOOGLE_PLAY' as const, new PlayForbiddenError('no', 403)],
@@ -377,7 +394,12 @@ describe('ReviewReplyPoster', () => {
       postedByUserId: null,
       repliedAt: null,
     });
-    expect(writes.review).toEqual({ repliedAt: null, replyText: null });
+    expect(writes.review).toEqual({
+      repliedAt: null,
+      replyText: null,
+      firstRepliedAt: null,
+      scoreAtReply: null,
+    });
   });
 
   it('refuses to withdraw a google play reply with 409', async () => {

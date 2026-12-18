@@ -341,6 +341,151 @@ describe('ReviewsController (e2e)', () => {
     expect(afterEdit.counts?.updated).toBe(0);
   });
 
+  describe('the first reply of a play review', () => {
+    const day = (date: string) => new Date(`${date}T08:00:00.000Z`);
+
+    const seedPlayApp = () =>
+      prisma.app.create({
+        data: {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          store: Store.GOOGLE_PLAY,
+          storeAppId: 'com.example.facts',
+          country: 'us',
+          name: 'Play App',
+        },
+      });
+
+    const syncAnswer = async (
+      appId: string,
+      reviews: {
+        reviewId: string;
+        score: number;
+        updatedAt: Date;
+        repliedAt?: Date;
+      }[],
+    ) => {
+      jest.spyOn(app.get(StoreProviderRegistry), 'get').mockReturnValue({
+        store: Store.GOOGLE_PLAY,
+        reviews: jest
+          .fn()
+          .mockResolvedValue(
+            reviews.map((review) => ({ text: 'Crashes on start', ...review })),
+          ),
+      } as unknown as ReturnType<StoreProviderRegistry['get']>);
+      await asWorkspace(app, () =>
+        app
+          .get(ReviewsService)
+          .syncReviews({ appId, pages: 1, backfill: true }),
+      );
+      return prisma.review.findMany({
+        where: { appId },
+        orderBy: { reviewId: 'asc' },
+        select: {
+          firstReviewedAt: true,
+          firstRepliedAt: true,
+          scoreAtReply: true,
+          score: true,
+        },
+      });
+    };
+
+    const factsAfterSync = async (
+      appId: string,
+      answer: { score: number; updatedAt: Date; repliedAt?: Date },
+    ) => {
+      const rows = await syncAnswer(appId, [{ reviewId: 'g1', ...answer }]);
+      expect(rows).toHaveLength(1);
+      return rows[0];
+    };
+
+    it('keeps the first reply and the score it answered through later edits', async () => {
+      const { id } = await seedPlayApp();
+
+      await expect(
+        factsAfterSync(id, { score: 2, updatedAt: day('2026-09-01') }),
+      ).resolves.toEqual({
+        firstReviewedAt: day('2026-09-01'),
+        firstRepliedAt: null,
+        scoreAtReply: null,
+        score: 2,
+      });
+
+      const answered = {
+        firstReviewedAt: day('2026-09-01'),
+        firstRepliedAt: day('2026-09-04'),
+        scoreAtReply: 1,
+      };
+      await expect(
+        factsAfterSync(id, {
+          score: 1,
+          updatedAt: day('2026-09-03'),
+          repliedAt: day('2026-09-04'),
+        }),
+      ).resolves.toEqual({ ...answered, score: 1 });
+      await expect(
+        factsAfterSync(id, {
+          score: 5,
+          updatedAt: day('2026-09-06'),
+          repliedAt: day('2026-09-04'),
+        }),
+      ).resolves.toEqual({ ...answered, score: 5 });
+      await expect(
+        factsAfterSync(id, {
+          score: 5,
+          updatedAt: day('2026-09-06'),
+          repliedAt: day('2026-09-08'),
+        }),
+      ).resolves.toEqual({ ...answered, score: 5 });
+    });
+
+    it('keeps the old score when an edit and an older reply arrive together', async () => {
+      const { id } = await seedPlayApp();
+      await factsAfterSync(id, { score: 1, updatedAt: day('2026-09-01') });
+
+      await expect(
+        factsAfterSync(id, {
+          score: 5,
+          updatedAt: day('2026-09-05'),
+          repliedAt: day('2026-09-02'),
+        }),
+      ).resolves.toEqual({
+        firstReviewedAt: day('2026-09-01'),
+        firstRepliedAt: day('2026-09-02'),
+        scoreAtReply: 1,
+        score: 5,
+      });
+    });
+
+    it('stores answered and unanswered reviews of one answer side by side', async () => {
+      const { id } = await seedPlayApp();
+
+      await expect(
+        syncAnswer(id, [
+          { reviewId: 'g1', score: 4, updatedAt: day('2026-09-01') },
+          {
+            reviewId: 'g2',
+            score: 2,
+            updatedAt: day('2026-09-02'),
+            repliedAt: day('2026-09-03'),
+          },
+        ]),
+      ).resolves.toEqual([
+        {
+          firstReviewedAt: day('2026-09-01'),
+          firstRepliedAt: null,
+          scoreAtReply: null,
+          score: 4,
+        },
+        {
+          firstReviewedAt: day('2026-09-02'),
+          firstRepliedAt: day('2026-09-03'),
+          scoreAtReply: 2,
+          score: 2,
+        },
+      ]);
+    });
+  });
+
   it('stores a Google Play review that has a rating and no text next to the others', async () => {
     const created = await prisma.app.create({
       data: {
