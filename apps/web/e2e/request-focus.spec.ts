@@ -57,6 +57,7 @@ import { STORE_CONNECTION_COOKIE } from "./store-connections.mts";
 import { startedSetup } from "./setup-session.mts";
 import { TRIALING_PLAN } from "./trial-plans.mts";
 import { seedChecklist } from "./workspace-checklist.mts";
+import { REVIEW_QUEUE_COOKIE } from "./workspace-reviews.mts";
 
 const seedCookie = (context: BrowserContext, name: string, value = "1") =>
   context.addCookies([{ name, value, domain: "localhost", path: "/" }]);
@@ -114,6 +115,34 @@ test("choosing a keyword type from the keyboard returns focus to the row menu", 
   expect(
     await page.evaluate(() => document.activeElement === document.body),
   ).toBe(false);
+});
+
+test("Save and next keeps focus while it saves and hands it to the next reply", async ({
+  page,
+  context,
+}) => {
+  await seedCookie(context, REVIEW_QUEUE_COOKIE, "focus");
+  await page.goto("/reviews");
+  const held = await holdRequest(
+    page,
+    /\/api\/backend\/apps\/[^/]+\/reviews\/[^/]+\/reply$/,
+    "PATCH",
+  );
+  const field = page.getByRole("textbox", { name: "Reply text" });
+  await pressFromKeyboard(
+    page.getByRole("button", { name: /^Reply to/ }).first(),
+  );
+  await field.fill("An answer");
+  const next = page.getByRole("button", { name: "Save and next" });
+
+  await pressFromKeyboard(next);
+
+  await expect(next).toHaveAttribute("aria-disabled", "true");
+  await expect(next).not.toHaveAttribute("disabled");
+  await expect(next).toBeFocused();
+  held.release();
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
 });
 
 for (const [item, dialog, role] of [

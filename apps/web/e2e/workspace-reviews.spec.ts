@@ -15,6 +15,7 @@ import {
 
 const MOCK_API_URL = `http://localhost:${process.env.MOCK_API_PORT ?? 4100}`;
 const QUEUE_PATH = "/api/backend/reviews";
+const QUEUE_REQUEST = /\/api\/backend\/reviews\?/;
 const WAITING = [
   "Notes vanish after the update.",
   "Too many ads between levels.",
@@ -596,6 +597,43 @@ test.describe("going on to the next review", () => {
     await expect(openedRow(page)).toContainText(WAITING[1]);
   });
 
+  test("holds the field while it saves, so nothing typed is lost", async ({
+    page,
+  }) => {
+    const held = await holdRequest(page, replyPath("lab-1"), "PATCH");
+    await page.goto("/reviews");
+    await openReply(page, WAITING[0]);
+    await saveAndNext(page, "An answer");
+
+    await expect(replyField(page)).toHaveAttribute("readonly");
+    held.release();
+    await expect(openedRow(page)).toContainText(WAITING[1]);
+    await expect(replyField(page)).not.toHaveAttribute("readonly");
+  });
+
+  test("saves the text it shows when an older one is still being saved", async ({
+    page,
+  }) => {
+    await page.goto("/reviews");
+    await openReply(page, WAITING[0]);
+    await saveAndNext(page, "The first answer");
+    await expect(openedRow(page)).toContainText(WAITING[1]);
+    await openReply(page, WAITING[0]);
+    const held = await holdRequest(page, replyPath("lab-1"), "PATCH");
+    await replyField(page).fill("A second thought");
+    await replyField(page).blur();
+    await replyField(page).fill("The first answer");
+    await pressFromKeyboard(nextButton(page));
+    held.release();
+
+    await expect(openedRow(page)).toContainText(WAITING[1]);
+    await page.waitForURL(/reply=lab-6/);
+    await page.reload();
+    await queueTab(page, "Drafts").click();
+    await openReply(page, WAITING[0]);
+    await expect(replyField(page)).toHaveValue("The first answer");
+  });
+
   test("does not open a review after the composer was closed", async ({
     page,
   }) => {
@@ -686,6 +724,29 @@ test("stops without loading the rest when no review still waits", async ({
   );
   await expect(feedEnd(page)).toBeFocused();
   expect(pages).toEqual([]);
+});
+
+test("keeps a reply that is saved while more reviews load", async ({
+  page,
+  context,
+}) => {
+  await seedQueue(context, "short");
+  await page.goto("/reviews");
+  const first = rows(page).first();
+  await first.getByRole("button", { name: /^Reply to/ }).press("Enter");
+  const held = await holdRequest(page, QUEUE_REQUEST, "GET");
+  await pressFromKeyboard(page.getByRole("button", { name: "Load more" }));
+  await replyField(page).fill("Kept while loading");
+  const saved = page.waitForResponse((response) =>
+    response.url().endsWith("/reply"),
+  );
+  await replyField(page).blur();
+  await saved;
+  held.release();
+
+  await expect(rows(page)).not.toHaveCount(2);
+  await expect(first).toContainText("Draft saved");
+  await expect(replyField(page)).toHaveValue("Kept while loading");
 });
 
 test("stays on the review when the next page cannot be loaded", async ({

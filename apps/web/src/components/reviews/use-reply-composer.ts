@@ -16,14 +16,16 @@ import { useReviewReply } from "./use-review-reply";
 import { useStorePosting } from "./use-store-posting";
 import { useStoreReplyAccess } from "./use-store-reply-access";
 
-function useReplyText(saved: string) {
-  const [text, setText] = useState(saved);
+function useReplyText(saved: string, saveQueued: () => boolean) {
+  const [typed, setTyped] = useState<string | null>(null);
   const [baseline, setBaseline] = useState(saved);
   if (saved !== baseline) {
     setBaseline(saved);
-    if (text === baseline) setText(saved);
+    if (typed === saved) setTyped(null);
   }
-  return [text, setText] as const;
+  const setText = (text: string) =>
+    setTyped(text === saved && !saveQueued() ? null : text);
+  return { text: typed ?? saved, setText };
 }
 
 const markBody = (
@@ -45,15 +47,16 @@ export function useReplyComposer({
   store: Store;
 }) {
   const saved = review.reply?.text ?? "";
-  const [text, setText] = useReplyText(saved);
   const {
     save,
+    saveQueued,
     mark,
     discard: remove,
     post,
     withdraw,
     pending,
   } = useReviewReply(appId, review);
+  const { text, setText } = useReplyText(saved, saveQueued);
   const draft = useReplyDraft(appId, review, setText);
   const access = useStoreReplyAccess(store);
   const busy = pending || draft.drafting;
@@ -61,14 +64,17 @@ export function useReplyComposer({
   const textRef = useRef<HTMLTextAreaElement>(null);
   const measure = measureReply(text, store);
   const { trimmed, over } = measure;
-  const unsaved = trimmed !== "" && trimmed !== saved;
   const marked = Boolean(review.reply?.repliedAt);
   const posted = Boolean(review.reply?.post);
   const actions = composerActions(access, store, review.reply, trimmed);
   const unusable = over || trimmed === "" || draft.drafting;
 
+  const unsaved = () => trimmed !== "" && (trimmed !== saved || saveQueued());
+
   const saveIfChanged = () =>
-    unsaved && !over && !draft.drafting ? save(trimmed) : Promise.resolve(null);
+    unsaved() && !over && !draft.drafting
+      ? save(trimmed)
+      : Promise.resolve(null);
 
   const copy = async () => {
     const copied = navigator.clipboard
@@ -92,7 +98,7 @@ export function useReplyComposer({
 
   const toggleMark = () => {
     if (busy) return;
-    void markOnce(markBody(marked, unsaved, trimmed)).catch(() => null);
+    void markOnce(markBody(marked, unsaved(), trimmed)).catch(() => null);
   };
 
   const discard = () =>
@@ -109,7 +115,6 @@ export function useReplyComposer({
     draft,
     access,
     actions,
-    unsaved,
     unusable,
     busy,
     pending,

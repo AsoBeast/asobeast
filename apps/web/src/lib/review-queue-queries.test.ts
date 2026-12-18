@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { InfiniteQueryObserver, QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   QUERY_BOUNDS,
@@ -16,6 +16,7 @@ import {
   workspaceReviewKeys,
   workspaceReviewsOptions,
 } from "./queries";
+import { REVIEW_REPLY_MUTATION } from "./review-queue-reads";
 import type { ReviewQueuePages } from "./review-queue-cache";
 
 const APP = "app-1";
@@ -156,6 +157,114 @@ describe("workspaceReviewsOptions", () => {
 
   it("never loads the open queue again by itself", () => {
     expect(workspaceReviewsOptions({}).refetchOnReconnect).toBe(false);
+  });
+});
+
+describe("a page that loads while a reply is saved", () => {
+  const COUNTED = (needsReply: number) => ({
+    reviews: [],
+    nextCursor: null,
+    counts: { ...COUNTS, needsReply },
+  });
+  const QUEUE = workspaceReviewsOptions({
+    replyState: ["needs_reply", "updated"],
+  });
+
+  function holdFetch() {
+    const answers: ((body: unknown) => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      () =>
+        new Promise<Response>((resolve) =>
+          answers.push((body) =>
+            resolve(
+              new Response(JSON.stringify(body), {
+                status: 200,
+                headers: { "content-type": "application/json" },
+              }),
+            ),
+          ),
+        ),
+    );
+    return answers;
+  }
+
+  function startSave(client: QueryClient) {
+    const saved = Promise.withResolvers<void>();
+    const done = client
+      .getMutationCache()
+      .build(client, {
+        mutationKey: REVIEW_REPLY_MUTATION,
+        mutationFn: () => saved.promise,
+      })
+      .execute(undefined);
+    return () => {
+      saved.resolve();
+      return done;
+    };
+  }
+
+  function loadMore(client: QueryClient) {
+    client.setQueryData<ReviewQueuePages>(
+      QUEUE_KEY,
+      (pages) =>
+        pages && {
+          ...pages,
+          pages: pages.pages.map((page) => ({ ...page, nextCursor: "next" })),
+        },
+    );
+    return new InfiniteQueryObserver(client, {
+      ...QUEUE,
+      enabled: false,
+    }).fetchNextPage();
+  }
+
+  it("keeps the saved reply on the loaded rows", async () => {
+    const answers = holdFetch();
+    const client = seededClient();
+    const loading = loadMore(client);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+
+    upsertReviewReply(client, APP, REVIEW, REPLY);
+    answers[0](COUNTED(0));
+    await loading;
+
+    const pages = client.getQueryData<ReviewQueuePages>(QUEUE_KEY)?.pages;
+    expect(pages).toHaveLength(2);
+    expect(pages?.[0].reviews[0].reply).toEqual(REPLY);
+  });
+
+  it("asks for the page only after a running save", async () => {
+    const answers = holdFetch();
+    const client = seededClient();
+    const finishSave = startSave(client);
+    const loading = loadMore(client);
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(answers).toHaveLength(0);
+    await finishSave();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers[0](COUNTED(0));
+    await loading;
+  });
+
+  it("asks again when a save started before the page arrived", async () => {
+    const answers = holdFetch();
+    const client = seededClient();
+    const loading = loadMore(client);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+
+    const finishSave = startSave(client);
+    answers[0](COUNTED(7));
+    await finishSave();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1](COUNTED(6));
+    await loading;
+
+    expect(
+      client.getQueryData<ReviewQueuePages>(QUEUE_KEY)?.pages[1].counts
+        .needsReply,
+    ).toBe(6);
   });
 });
 

@@ -17,6 +17,7 @@ import type { ReplyMeasure } from "./reply-text";
 import { consoleHref, consoleLabel } from "./store-console";
 import { discardNotice, markLabel } from "./store-reply-access";
 import { useReplyComposer } from "./use-reply-composer";
+import { useSaveAndNext } from "./use-save-and-next";
 
 export interface ReplyComposerProps {
   appId: string;
@@ -113,6 +114,7 @@ function ReplyTextField({
   measure,
   store,
   drafting,
+  locked,
   onChange,
   onBlur,
 }: {
@@ -122,6 +124,7 @@ function ReplyTextField({
   measure: ReplyMeasure;
   store: Store;
   drafting: boolean;
+  locked: boolean;
   onChange: (text: string) => void;
   onBlur: () => void;
 }) {
@@ -136,7 +139,7 @@ function ReplyTextField({
         aria-describedby={counterId}
         aria-invalid={measure.over || undefined}
         aria-busy={drafting || undefined}
-        readOnly={drafting}
+        readOnly={drafting || locked}
         value={text}
         onChange={(event) => onChange(event.target.value)}
         onBlur={onBlur}
@@ -186,6 +189,7 @@ export function ReplyComposer({
     publish,
     retract,
   } = useReplyComposer({ appId, review, store });
+  const { going, go } = useSaveAndNext(saveIfChanged, onNext);
   const consoleName = consoleLabel(store);
   const ready = access.kind === "ready";
   const { trimmed, over } = measure;
@@ -196,7 +200,7 @@ export function ReplyComposer({
       <ReplyDraftControls
         review={review}
         store={store}
-        busy={pending}
+        busy={pending || going}
         draft={draft}
         text={text}
       />
@@ -207,6 +211,7 @@ export function ReplyComposer({
         measure={measure}
         store={store}
         drafting={draft.drafting}
+        locked={going}
         onChange={setText}
         onBlur={() => void saveIfChanged().catch(() => null)}
       />
@@ -271,8 +276,8 @@ export function ReplyComposer({
           <SaveAndNextButton
             written={trimmed !== ""}
             disabled={over || draft.drafting}
-            onSave={saveIfChanged}
-            onNext={onNext}
+            going={going}
+            onGo={go}
           />
         ) : null}
         <Button variant="ghost" size="sm" className="ml-auto" onClick={onClose}>

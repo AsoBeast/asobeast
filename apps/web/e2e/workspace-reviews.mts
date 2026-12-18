@@ -36,6 +36,7 @@ export const SHORT_PAGE = 3;
 
 const QUIET_APP = "app-queue-quiet";
 const OLD_APP = "app-queue-old";
+const FOCUS_APP = "app-queue-focus";
 const ANSWERED_APP = "app-queue-answered";
 const MANY_APPS = ["app-queue-many", "app-queue-many-play"] as const;
 
@@ -160,6 +161,13 @@ const STATES: Record<string, QueueState> = {
   lab: { apps: LAB, folders: [QUEUE_FOLDER] },
   many: { apps: MANY, folders: [] },
   short: { apps: MANY, folders: [], pageSize: SHORT_PAGE },
+  focus: {
+    apps: alone(FOCUS_APP, [
+      review("focus-1", [1, 2], "The timer stops."),
+      review("focus-2", [2, 3], "The sounds are too loud."),
+    ]),
+    folders: [],
+  },
   paged: { apps: LAB, folders: [QUEUE_FOLDER], pageSize: SHORT_PAGE },
   old: {
     apps: alone(OLD_APP, [review("old-1", [2, 200], "Asked last spring.")]),
@@ -234,8 +242,9 @@ export function listWorkspaceReviews(
     matching.filter((each) => replyStateOf(each) === target).length;
   const [needsReply, drafted, replied, updated] =
     REVIEW_REPLY_STATES.map(countOf);
+  const bySort = query.get("sort") === "lowest" ? byLowest : byNewest;
   const ordered = matching.sort(
-    query.get("sort") === "lowest" ? byLowest : byNewest,
+    (a, b) => bySort(a, b) || b.id.localeCompare(a.id),
   );
   const cursor = query.get("cursor");
   const remaining = ordered

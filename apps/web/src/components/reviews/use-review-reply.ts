@@ -22,6 +22,7 @@ import {
   replaceReview,
   upsertReviewReply,
 } from "@/lib/queries";
+import { REVIEW_REPLY_MUTATION } from "@/lib/review-queue-reads";
 
 interface QueuedSave {
   text: string;
@@ -43,12 +44,14 @@ export function useReviewReply(appId: string, review: ReviewItem) {
   const onSettled = () => invalidateReviewReplyMutation(queryClient, appId);
 
   const saving = useMutation({
+    mutationKey: REVIEW_REPLY_MUTATION,
     mutationFn: (text: string) => patchReviewReply(appId, review.id, { text }),
     onSuccess: seed,
     onSettled,
     onError: failWith("Could not save the reply"),
   });
   const patching = useMutation({
+    mutationKey: REVIEW_REPLY_MUTATION,
     mutationFn: async (body: ReviewReplyPatchRequest) => {
       await lastSave.current;
       return patchReviewReply(appId, review.id, body);
@@ -76,6 +79,7 @@ export function useReviewReply(appId: string, review: ReviewItem) {
     onError: failWith("Could not withdraw the reply"),
   });
   const discarding = useMutation({
+    mutationKey: REVIEW_REPLY_MUTATION,
     mutationFn: async () => {
       await lastSave.current;
       return deleteReviewReply(appId, review.id);
@@ -99,9 +103,11 @@ export function useReviewReply(appId: string, review: ReviewItem) {
     },
     [saving.mutateAsync],
   );
+  const saveQueued = useCallback(() => lastQueued.current !== null, []);
 
   return {
     save,
+    saveQueued,
     mark: patching.mutateAsync,
     discard: discarding.mutateAsync,
     post: posting.mutateAsync,

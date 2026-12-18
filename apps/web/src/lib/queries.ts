@@ -152,6 +152,7 @@ import {
   withQueuedReview,
   type ReviewQueuePages,
 } from "./review-queue-cache";
+import { keepLoadedPages, readBetweenSaves } from "./review-queue-reads";
 import { runProgressInterval } from "./run-progress";
 import { keywordsPollInterval } from "./keyword-checks";
 import {
@@ -1227,13 +1228,16 @@ export const workspaceReviewsOptions = ({
 }: WorkspaceReviewFilters) =>
   infiniteQueryOptions({
     queryKey: workspaceReviewKeys.list({ ...filters, since }),
-    queryFn: ({ pageParam }) =>
-      getWorkspaceReviews({
-        ...filters,
-        from: since && presetToRange(since).from,
-        cursor: pageParam,
-        limit: QUERY_BOUNDS.reviewsLimit.default,
-      }),
+    queryFn: ({ client, pageParam }) =>
+      readBetweenSaves(client, () =>
+        getWorkspaceReviews({
+          ...filters,
+          from: since && presetToRange(since).from,
+          cursor: pageParam,
+          limit: QUERY_BOUNDS.reviewsLimit.default,
+        }),
+      ),
+    structuralSharing: keepLoadedPages,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     refetchOnReconnect: false,
