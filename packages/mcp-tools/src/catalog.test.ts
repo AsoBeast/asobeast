@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ALERT_FEED_EVENTS,
+  QUERY_BOUNDS,
   REVIEW_REPLY_STATES,
   REVIEW_SORTS,
 } from "@asobeast/shared";
@@ -784,7 +785,7 @@ describe("the review_themes tool", () => {
   });
 
   it("leaves the filters it was not given undefined", () => {
-    expect(tool().request({ appId: "app-1" })).toEqual({
+    expect(tool().request({ appId: "app-1" })).toStrictEqual({
       path: "/apps/app-1/reviews/themes",
       params: {
         score: undefined,
@@ -844,6 +845,10 @@ describe("the review_themes tool", () => {
     expect(description).toContain("mentions");
     expect(description).toContain("negativeScoreMax");
     expect(description).toContain("no AI");
+    expect(description).toContain("nothing stood out");
+    expect(description).toContain(
+      `up to ${QUERY_BOUNDS.reviewsLimit.max} reviews`,
+    );
   });
 
   it("says score and reply state narrow the counts, not the judgement", () => {
