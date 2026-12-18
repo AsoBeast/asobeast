@@ -423,6 +423,7 @@ export interface AlertBatchCompetitorSection {
   app: AlertBatchApp;
   changes: MetadataChangedPayload[];
   availability?: AppAvailabilityPayload[];
+  ratingSpikes?: CompetitorRatingSpikePayload[];
 }
 
 export interface AlertBatchAppSection {

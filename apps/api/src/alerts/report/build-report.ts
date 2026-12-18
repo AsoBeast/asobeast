@@ -27,6 +27,7 @@ import { reportLinks, type ReportLinks } from './report-links';
 import { availabilityRow } from './report-availability';
 import { funnelSpikeDetail } from './report-funnel-spike';
 import { ratingDropRow } from './report-rating-drop';
+import { ratingJumpRow } from './report-rating-jump';
 import { reviewSpikeRow, reviewSpikeTone } from './report-review-spike';
 import {
   actionRow,
@@ -275,6 +276,16 @@ function competitorApp(
         link: null,
       },
       availabilityRows,
+      build.caps,
+    ),
+    capped(
+      {
+        kind: 'ratingJumps',
+        title: 'Rating jumps',
+        tone: 'neutral',
+        link: null,
+      },
+      (competitor.ratingSpikes ?? []).map(ratingJumpRow),
       build.caps,
     ),
     capped(

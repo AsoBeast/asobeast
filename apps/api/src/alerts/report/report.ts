@@ -51,7 +51,7 @@ export const OWNED_GROUP_KINDS = [
   'actions',
 ] as const;
 export type OwnedGroupKind = (typeof OWNED_GROUP_KINDS)[number];
-export type ReportGroupKind = OwnedGroupKind;
+export type ReportGroupKind = OwnedGroupKind | 'ratingJumps';
 
 export const MOVES_PER_APP = 5;
 
