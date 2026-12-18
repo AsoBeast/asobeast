@@ -6,6 +6,8 @@ import {
   COUNTRY_PATTERN,
   isAlertFeedEvent,
   QUERY_BOUNDS,
+  REVIEW_REPLY_STATES,
+  REVIEW_SORTS,
   VISIBILITY_COMPARISONS,
 } from "@asobeast/shared";
 import { utcDate } from "./calendar-date";
@@ -214,7 +216,7 @@ export const INSIGHT_TOOLS: ReadTool[] = [
     name: "list_reviews",
     title: "List reviews",
     description:
-      "Recent store reviews for one app, optionally filtered by star score or app version.",
+      "Recent store reviews for one app, optionally filtered by star score, app version, reply state or start date. Pass replyState=needs_reply to list the reviews that need a reply.",
     inputSchema: z.object({
       appId,
       score: z
@@ -228,6 +230,19 @@ export const INSIGHT_TOOLS: ReadTool[] = [
         .string()
         .optional()
         .describe("Only reviews left on this app version."),
+      replyState: z
+        .enum(REVIEW_REPLY_STATES)
+        .optional()
+        .describe(
+          `Only reviews in this reply state (${REVIEW_REPLY_STATES.join(", ")}).`,
+        ),
+      from,
+      sort: z
+        .enum(REVIEW_SORTS)
+        .optional()
+        .describe(
+          `Order reviews by ${REVIEW_SORTS.join(" or ")}. Defaults to newest on the server.`,
+        ),
       limit: z
         .number()
         .int()
@@ -238,9 +253,9 @@ export const INSIGHT_TOOLS: ReadTool[] = [
           `Maximum number of reviews to return (${QUERY_BOUNDS.reviewsLimit.min}-${QUERY_BOUNDS.reviewsLimit.max}). Defaults to ${QUERY_BOUNDS.reviewsLimit.default}.`,
         ),
     }),
-    request: ({ appId, score, version, limit }) => ({
+    request: ({ appId, score, version, replyState, from, sort, limit }) => ({
       path: `/apps/${seg(appId)}/reviews`,
-      params: { score, version, limit },
+      params: { score, version, replyState, from, sort, limit },
     }),
   }),
 

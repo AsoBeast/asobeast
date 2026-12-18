@@ -162,19 +162,33 @@ describe("insight tools", () => {
     );
   });
 
-  it("passes review score and version filters", async () => {
+  it("passes review filters and omits sort when absent", async () => {
     const { server, tools } = createHarness();
     const { calls, client } = stubFetch(() => ({ status: 200, body: {} }));
     registerCatalogTools(server, client, INSIGHT_TOOLS);
 
     await tools.get("list_reviews")!.handler({
       appId: "app-1",
+    });
+    await tools.get("list_reviews")!.handler({
+      appId: "app-1",
       score: 1,
       version: "2.0.0",
+      replyState: "needs_reply",
+      from: "2026-09-15",
+      sort: "lowest",
     });
 
-    const url = new URL(calls[0]!.url);
-    expect(url.searchParams.get("score")).toBe("1");
-    expect(url.searchParams.get("version")).toBe("2.0.0");
+    const bare = new URL(calls[0]!.url);
+    expect(bare.searchParams.has("replyState")).toBe(false);
+    expect(bare.searchParams.has("from")).toBe(false);
+    expect(bare.searchParams.has("sort")).toBe(false);
+
+    const filtered = new URL(calls[1]!.url);
+    expect(filtered.searchParams.get("score")).toBe("1");
+    expect(filtered.searchParams.get("version")).toBe("2.0.0");
+    expect(filtered.searchParams.get("replyState")).toBe("needs_reply");
+    expect(filtered.searchParams.get("from")).toBe("2026-09-15");
+    expect(filtered.searchParams.get("sort")).toBe("lowest");
   });
 });

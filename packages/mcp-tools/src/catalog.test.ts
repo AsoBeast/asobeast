@@ -730,3 +730,62 @@ describe("peer_comparison", () => {
     );
   });
 });
+
+describe("the list_reviews tool", () => {
+  const tool = toolByName("list_reviews");
+  const schema = tool?.inputSchema;
+
+  it("explains that it can list the reviews that need a reply", () => {
+    expect(tool?.description).toContain("need a reply");
+  });
+
+  it("leaves optional filters undefined when omitted", () => {
+    expect(schema?.parse({ appId: "app-1" })).toEqual({ appId: "app-1" });
+    expect(tool?.request({ appId: "app-1" })).toEqual({
+      path: "/apps/app-1/reviews",
+      params: {
+        score: undefined,
+        version: undefined,
+        replyState: undefined,
+        from: undefined,
+        sort: undefined,
+        limit: undefined,
+      },
+    });
+  });
+
+  it("accepts replyState, from and sort filters", () => {
+    expect(
+      tool?.request({
+        appId: "app-1",
+        replyState: "needs_reply",
+        from: "2026-09-15",
+        sort: "lowest",
+      }),
+    ).toEqual({
+      path: "/apps/app-1/reviews",
+      params: {
+        score: undefined,
+        version: undefined,
+        replyState: "needs_reply",
+        from: "2026-09-15",
+        sort: "lowest",
+        limit: undefined,
+      },
+    });
+  });
+
+  it.each(["pending", "open"])("refuses the replyState %s", (replyState) => {
+    expect(schema?.safeParse({ appId: "app-1", replyState }).success).toBe(
+      false,
+    );
+  });
+
+  it.each(["oldest", "highest"])("refuses the sort %s", (sort) => {
+    expect(schema?.safeParse({ appId: "app-1", sort }).success).toBe(false);
+  });
+
+  it.each(["2026-02-30", "yesterday"])("refuses the from %s", (from) => {
+    expect(schema?.safeParse({ appId: "app-1", from }).success).toBe(false);
+  });
+});
