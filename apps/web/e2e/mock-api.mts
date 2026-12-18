@@ -149,6 +149,7 @@ import {
   setGuidelines,
   withdrawReply,
 } from "./review-replies.mts";
+import { REPLY_TEMPLATES_COOKIE, templateShelfOf } from "./reply-templates.mts";
 import {
   listWorkspaceReviews,
   queueStateOf,
@@ -412,7 +413,9 @@ import type {
   StoreImportState,
   AppFolder,
   CreateAppFolderRequest,
+  CreateReviewReplyTemplateRequest,
   UpdateAppFolderRequest,
+  UpdateReviewReplyTemplateRequest,
   AssignAppFolderRequest,
 } from "@asobeast/shared";
 import {
@@ -1061,6 +1064,18 @@ function replyAnswer(
   } catch (error) {
     if (!(error instanceof ReplyRefusal)) throw error;
     json(res, error.status, errorEnvelope(error.status, path, error.message));
+  }
+}
+
+const replyTemplatesOf = (req: IncomingMessage) =>
+  templateShelfOf(
+    cookieValue(req, SETUP_SESSION_COOKIE) ?? "",
+    cookieValue(req, REPLY_TEMPLATES_COOKIE),
+  );
+
+function refuseMember(req: IncomingMessage): void {
+  if (viewerOf(req).role !== "owner") {
+    throw new ReplyRefusal("Only the workspace owner can do this", 403);
   }
 }
 
@@ -6249,6 +6264,49 @@ const routes: Route[] = [
     handler: (_p, _req, res) => {
       resetWorkspaceReviews();
       json(res, 200, { reset: true });
+    },
+  },
+  {
+    method: "GET",
+    pattern: /^\/review-reply-templates$/,
+    handler: (_p, req, res) => {
+      if (hasCookie(req, REPLY_TEMPLATES_COOKIE, "failing")) {
+        return json(res, 500, errorEnvelope(500, req.url ?? "/"));
+      }
+      json(res, 200, replyTemplatesOf(req).list());
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/review-reply-templates$/,
+    handler: (_p, req, res) =>
+      withBody<CreateReviewReplyTemplateRequest>(req, res, (body) =>
+        replyAnswer(res, req.url ?? "/", 201, () => {
+          refuseMember(req);
+          return replyTemplatesOf(req).create(body);
+        }),
+      ),
+  },
+  {
+    method: "PATCH",
+    pattern: /^\/review-reply-templates\/([^/]+)$/,
+    handler: ([id], req, res) =>
+      withBody<UpdateReviewReplyTemplateRequest>(req, res, (body) =>
+        replyAnswer(res, req.url ?? "/", 200, () => {
+          refuseMember(req);
+          return replyTemplatesOf(req).update(id, body);
+        }),
+      ),
+  },
+  {
+    method: "DELETE",
+    pattern: /^\/review-reply-templates\/([^/]+)$/,
+    handler: ([id], req, res) => {
+      const removed = () => {
+        refuseMember(req);
+        replyTemplatesOf(req).remove(id);
+      };
+      replyAnswer(res, req.url ?? "/", 204, removed);
     },
   },
   {

@@ -32,12 +32,14 @@ export function DeleteChannelDialog({
   label,
   title,
   description,
+  cancelLabel,
   pending,
   onDelete,
 }: {
   label: string;
   title: string;
   description: ReactNode;
+  cancelLabel?: string;
   pending: boolean;
   onDelete: () => Promise<unknown>;
 }) {
@@ -69,6 +71,7 @@ export function DeleteChannelDialog({
           pending={pending}
           label="Delete"
           pendingLabel="Removing…"
+          cancelLabel={cancelLabel}
           onConfirm={() => {
             const successor = deleteSuccessor(trigger.current);
             void onDelete().then(

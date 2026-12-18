@@ -12,6 +12,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "All your reviews on one page",
         text: "A new Reviews page lists the reviews of every app you track, with the ones that need an answer first and the lowest ratings on top. Filter by app, store, folder, stars or period, answer right there, and go on to the next one.",
       },
+      {
+        kind: "new",
+        title: "Reply templates",
+        text: "Keep the answers you write again and again as templates, and start a reply from one. The reviewer's name, your app and the version are filled in, and a reply with something left to fill in cannot be posted by mistake. The workspace owner adds templates in Settings.",
+      },
     ],
   },
   {

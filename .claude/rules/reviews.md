@@ -3,6 +3,7 @@ paths:
   - "apps/api/src/reviews/**"
   - "apps/web/src/app/**/reviews/**"
   - "apps/web/src/components/reviews/**"
+  - "apps/web/src/components/settings/*ReplyTemplate*"
   - "apps/web/src/lib/review-reply-cache.ts"
   - "apps/web/src/lib/review-queue-cache.ts"
 ---
@@ -28,6 +29,7 @@ Writing and drafting:
 The composer:
 
 - It works without an AI key; AI only fills the textarea. `measureReply` (`components/reviews/reply-text.ts`) measures the trimmed text the service counts, so the counter, `aria-invalid`, **Copy** and **Mark as replied** agree.
+- A variable left in the text holds **Post**, **Copy** and **Mark as replied** back, read from the text itself through `replyVariablesIn`, so a reload or a typed `{author}` is held too. Saving the draft and **Undo** on a marked reply stay possible. `ReplyTemplatesMenu` fills the field only through `fillReplyTemplate`, asks before it replaces another text and saves nothing by itself.
 - It never discards on blur: emptied text shows a hint, and **Discard** behind its confirmation is the only way to remove a reply (it also removes the mark and the draft's provenance).
 
 Templates:

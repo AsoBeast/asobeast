@@ -119,6 +119,7 @@ import {
   getRatingsHistogram,
   getRatingsHistory,
   getRecentChanges,
+  getReplyTemplates,
   getRunStatus,
   getDailyRuns,
   getStoreHealth,
@@ -829,6 +830,13 @@ export const appFoldersKey = ["app-folders"] as const;
 export const appFoldersOptions = queryOptions({
   queryKey: appFoldersKey,
   queryFn: getAppFolders,
+});
+
+export const replyTemplatesKey = ["reply-templates"] as const;
+
+export const replyTemplatesOptions = queryOptions({
+  queryKey: replyTemplatesKey,
+  queryFn: getReplyTemplates,
 });
 
 export const recentChangesOptions = (limit?: number) =>
@@ -1584,6 +1592,10 @@ export function removeAppQueries(client: QueryClient, id: string): void {
 
 export function invalidateAppFoldersMutation(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: appFoldersKey });
+}
+
+export function invalidateReplyTemplates(client: QueryClient): void {
+  void client.invalidateQueries({ queryKey: replyTemplatesKey });
 }
 
 export function invalidateAppFolderAssignment(

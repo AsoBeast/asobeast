@@ -2,7 +2,7 @@
 
 import { useId, type RefObject } from "react";
 import { Copy, ExternalLink } from "lucide-react";
-import type { ReviewItem, Store } from "@asobeast/shared";
+import type { ReviewItem, ReviewReplyVariable, Store } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { storeLabel } from "@/lib/format";
@@ -11,7 +11,9 @@ import { PostReplyDialog } from "./PostReplyDialog";
 import { ReplyConfirmDialog } from "./ReplyConfirmDialog";
 import { ReplyDraftControls } from "./ReplyDraftControls";
 import { ReplyFooter, StoreReplyNotice } from "./ReplyStoreNotes";
+import { ReplyTemplatesMenu } from "./ReplyTemplatesMenu";
 import { SaveAndNextButton } from "./SaveAndNextButton";
+import { UnfilledVariablesLine } from "./UnfilledVariablesLine";
 import { WithdrawReplyButton } from "./WithdrawReplyButton";
 import type { ReplyMeasure } from "./reply-text";
 import { consoleHref, consoleLabel } from "./store-console";
@@ -24,6 +26,7 @@ export interface ReplyComposerProps {
   review: ReviewItem;
   store: Store;
   storeAppId: string;
+  appName: string | null;
   onClose: () => void;
   onNext?: () => void | Promise<void>;
 }
@@ -112,6 +115,7 @@ function ReplyTextField({
   text,
   saved,
   measure,
+  unfilled,
   store,
   drafting,
   locked,
@@ -122,6 +126,7 @@ function ReplyTextField({
   text: string;
   saved: string;
   measure: ReplyMeasure;
+  unfilled: readonly ReviewReplyVariable[];
   store: Store;
   drafting: boolean;
   locked: boolean;
@@ -129,6 +134,7 @@ function ReplyTextField({
   onBlur: () => void;
 }) {
   const counterId = useId();
+  const unfilledId = useId();
   return (
     <div className="flex flex-col gap-1">
       <Textarea
@@ -136,7 +142,7 @@ function ReplyTextField({
         autoFocus
         aria-label="Reply text"
         dir="auto"
-        aria-describedby={counterId}
+        aria-describedby={`${counterId} ${unfilledId}`}
         aria-invalid={measure.over || undefined}
         aria-busy={drafting || undefined}
         readOnly={drafting || locked}
@@ -151,6 +157,7 @@ function ReplyTextField({
         className="min-h-24 bg-card"
       />
       <ReplyCounter id={counterId} measure={measure} store={store} />
+      <UnfilledVariablesLine id={unfilledId} variables={unfilled} />
       <ClearedReplyHint
         text={measure.trimmed}
         saved={saved}
@@ -165,6 +172,7 @@ export function ReplyComposer({
   review,
   store,
   storeAppId,
+  appName,
   onClose,
   onNext,
 }: ReplyComposerProps) {
@@ -177,6 +185,8 @@ export function ReplyComposer({
     draft,
     access,
     actions,
+    unfilled,
+    held,
     unusable,
     busy,
     pending,
@@ -204,11 +214,21 @@ export function ReplyComposer({
         draft={draft}
         text={text}
       />
+      <ReplyTemplatesMenu
+        review={review}
+        store={store}
+        appName={appName}
+        text={text}
+        busy={busy || going}
+        textRef={textRef}
+        onFill={setText}
+      />
       <ReplyTextField
         textRef={textRef}
         text={text}
         saved={saved}
         measure={measure}
+        unfilled={unfilled}
         store={store}
         drafting={draft.drafting}
         locked={going}
@@ -250,7 +270,7 @@ export function ReplyComposer({
           <Button
             variant={ready ? "secondary" : "outline"}
             size="sm"
-            disabled={over && !marked}
+            disabled={held && !marked}
             aria-disabled={busy || undefined}
             onClick={toggleMark}
           >

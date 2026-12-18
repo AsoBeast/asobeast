@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import type {
-  ReviewItem,
-  ReviewReplyPatchRequest,
-  Store,
+import {
+  replyVariablesIn,
+  type ReviewItem,
+  type ReviewReplyPatchRequest,
+  type Store,
 } from "@asobeast/shared";
 import { useSharedFlight } from "@/lib/single-flight";
 import { measureReply } from "./reply-text";
@@ -67,7 +68,9 @@ export function useReplyComposer({
   const marked = Boolean(review.reply?.repliedAt);
   const posted = Boolean(review.reply?.post);
   const actions = composerActions(access, store, review.reply, trimmed);
-  const unusable = over || trimmed === "" || draft.drafting;
+  const unfilled = replyVariablesIn(text);
+  const held = over || unfilled.length > 0;
+  const unusable = held || trimmed === "" || draft.drafting;
 
   const unsaved = trimmed !== "" && (trimmed !== saved || saveQueued);
 
@@ -96,6 +99,7 @@ export function useReplyComposer({
 
   const toggleMark = () => {
     if (busy) return;
+    if (marked && held) textRef.current?.focus();
     void markOnce(markBody(marked, unsaved, trimmed)).catch(() => null);
   };
 
@@ -113,6 +117,8 @@ export function useReplyComposer({
     draft,
     access,
     actions,
+    unfilled,
+    held,
     unusable,
     busy,
     pending,
