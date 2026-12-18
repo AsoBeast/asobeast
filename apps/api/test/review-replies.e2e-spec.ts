@@ -4,11 +4,13 @@ import { INestApplication, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient, Store } from '@prisma/client';
 import {
+  QUERY_BOUNDS,
   REVIEW_REPLY_GUIDELINES_MAX,
   REVIEW_REPLY_INSTRUCTIONS_MAX,
   REVIEW_REPLY_LIMITS,
   type ApiErrorEnvelope,
   type ReviewList,
+  type ReviewReplyBulkMarkResult,
   type ReviewReplyDraftResult,
   type ReviewReplyItem,
   type ReviewTranslation,
@@ -332,6 +334,204 @@ describe('Review replies (e2e)', () => {
         where: { reviewId: appStore.reviewId },
       }),
     ).resolves.toMatchObject({ text: 'Kept' });
+  });
+
+  describe('bulk replied marks', () => {
+    const markPath = (appId: string) => `/apps/${appId}/reviews/replied`;
+    let writeToken: string;
+
+    beforeAll(async () => {
+      writeToken = await seedApiToken(prisma, {
+        seed: 'replywriter',
+        email: 'reply-writer@example.com',
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        role: 'member',
+        scope: 'write',
+      });
+    });
+
+    afterAll(async () => {
+      await prisma.user.deleteMany({
+        where: { email: 'reply-writer@example.com' },
+      });
+    });
+
+    const seedReviews = async (appId: string, count: number) => {
+      const ids: string[] = [];
+      for (let index = 0; index < count; index += 1) {
+        const review = await prisma.review.create({
+          data: {
+            appId,
+            reviewId: `bulk-${index}`,
+            userName: 'Sam',
+            score: 2,
+            text: `Review ${index}`,
+            version: '3.4.0',
+            reviewedAt: new Date(`2026-10-0${index + 2}T00:00:00Z`),
+          },
+        });
+        ids.push(review.id);
+      }
+      return ids;
+    };
+
+    const replyOf = (reviewId: string) =>
+      prisma.reviewReply.findUnique({ where: { reviewId } });
+
+    it('marks several reviews and keeps the text of a draft', async () => {
+      const [first, second] = await seedReviews(appStore.appId, 2);
+      await api
+        .patch(replyPath(appStore))
+        .send({ text: 'Thanks for the report' })
+        .expect(200);
+
+      const marked = await api
+        .post(markPath(appStore.appId))
+        .send({ reviewIds: [appStore.reviewId, first, second], replied: true })
+        .expect(200);
+
+      expect(marked.body as ReviewReplyBulkMarkResult).toEqual({
+        changed: [appStore.reviewId, first, second],
+      });
+      expect(await replyOf(appStore.reviewId)).toMatchObject({
+        text: 'Thanks for the report',
+        repliedAt: expect.any(Date) as Date,
+      });
+      expect(await replyOf(first)).toMatchObject({
+        text: '',
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        repliedAt: expect.any(Date) as Date,
+      });
+      expect((await listOf(appStore.appId)).counts?.replied).toBe(3);
+    });
+
+    it('takes the mark off, removing empty replies and keeping drafts', async () => {
+      const [first] = await seedReviews(appStore.appId, 1);
+      await api
+        .patch(replyPath(appStore))
+        .send({ text: 'Thanks for the report' })
+        .expect(200);
+      await api
+        .post(markPath(appStore.appId))
+        .send({ reviewIds: [appStore.reviewId, first], replied: true })
+        .expect(200);
+
+      const unmarked = await api
+        .post(markPath(appStore.appId))
+        .send({ reviewIds: [appStore.reviewId, first], replied: false })
+        .expect(200);
+
+      expect(unmarked.body as ReviewReplyBulkMarkResult).toEqual({
+        changed: [appStore.reviewId, first],
+      });
+      expect(await replyOf(appStore.reviewId)).toMatchObject({
+        text: 'Thanks for the report',
+        repliedAt: null,
+      });
+      expect(await replyOf(first)).toBeNull();
+    });
+
+    it('skips a known store reply, the wanted state and a repeated id', async () => {
+      const [first, second] = await seedReviews(play.appId, 2);
+      await prisma.review.update({
+        where: { id: first },
+        data: {
+          repliedAt: new Date('2026-10-05T00:00:00Z'),
+          replyText: 'Answered on Play',
+        },
+      });
+      await api
+        .post(markPath(play.appId))
+        .send({ reviewIds: [second], replied: true })
+        .expect(200);
+
+      const marked = await api
+        .post(markPath(play.appId))
+        .send({
+          reviewIds: [first, second, play.reviewId, play.reviewId],
+          replied: true,
+        })
+        .expect(200);
+
+      expect(marked.body as ReviewReplyBulkMarkResult).toEqual({
+        changed: [play.reviewId],
+      });
+      expect(await replyOf(first)).toBeNull();
+    });
+
+    it('refuses more ids than the limit, none at all and a missing mark', async () => {
+      const tooMany = Array.from(
+        { length: QUERY_BOUNDS.reviewBulkIds.max + 1 },
+        (_, index) => `review-${index}`,
+      );
+
+      await api
+        .post(markPath(appStore.appId))
+        .send({ reviewIds: tooMany, replied: true })
+        .expect(400);
+      await api
+        .post(markPath(appStore.appId))
+        .send({ reviewIds: [], replied: true })
+        .expect(400);
+      await api
+        .post(markPath(appStore.appId))
+        .send({ reviewIds: [appStore.reviewId] })
+        .expect(400);
+      await api
+        .post(markPath(appStore.appId))
+        .send({ reviewIds: [appStore.reviewId], replied: 'yes' })
+        .expect(400);
+
+      expect(await replyOf(appStore.reviewId)).toBeNull();
+    });
+
+    it('answers 404 for a review of another app and changes nothing', async () => {
+      const response = await api
+        .post(markPath(appStore.appId))
+        .send({ reviewIds: [appStore.reviewId, play.reviewId], replied: true })
+        .expect(404);
+
+      expect((response.body as ApiErrorEnvelope).statusCode).toBe(404);
+      expect(await replyOf(appStore.reviewId)).toBeNull();
+      expect(await replyOf(play.reviewId)).toBeNull();
+    });
+
+    it('answers 404 across workspaces and changes nothing', async () => {
+      const replies = app.get(ReviewRepliesService);
+
+      await expect(
+        asWorkspace(
+          app,
+          () =>
+            replies.markMany(appStore.appId, {
+              reviewIds: [appStore.reviewId],
+              replied: true,
+            }),
+          OTHER_WORKSPACE,
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(await replyOf(appStore.reviewId)).toBeNull();
+    });
+
+    it("takes a member's write scoped token and refuses a read scoped one", async () => {
+      const server = request(app.getHttpServer());
+
+      await server
+        .post(markPath(appStore.appId))
+        .set('Authorization', `Bearer ${readToken}`)
+        .send({ reviewIds: [appStore.reviewId], replied: true })
+        .expect(403);
+      expect(await replyOf(appStore.reviewId)).toBeNull();
+
+      const marked = await server
+        .post(markPath(appStore.appId))
+        .set('Authorization', `Bearer ${writeToken}`)
+        .send({ reviewIds: [appStore.reviewId], replied: true })
+        .expect(200);
+      expect(marked.body as ReviewReplyBulkMarkResult).toEqual({
+        changed: [appStore.reviewId],
+      });
+    });
   });
 
   describe('reply guidelines', () => {

@@ -7,6 +7,8 @@ import { Store } from '@prisma/client';
 import {
   countChars,
   REVIEW_REPLY_LIMITS,
+  ReviewReplyBulkMarkRequest,
+  ReviewReplyBulkMarkResult,
   ReviewReplyGuidelines,
   ReviewReplyItem,
   ReviewReplyPatchRequest,
@@ -30,6 +32,35 @@ function withoutReply(): ReviewReplyItem {
     updatedAt: new Date().toISOString(),
     repliedAt: null,
   };
+}
+
+interface MarkableReview {
+  id: string;
+  repliedAt: Date | null;
+  reply: { text: string; repliedAt: Date | null } | null;
+}
+
+interface MarkPlan {
+  create: string[];
+  mark: string[];
+  unmark: string[];
+  remove: string[];
+}
+
+export function planReplyMarks(
+  reviews: readonly MarkableReview[],
+  replied: boolean,
+): MarkPlan {
+  const plan: MarkPlan = { create: [], mark: [], unmark: [], remove: [] };
+  for (const { id, repliedAt, reply } of reviews) {
+    if (repliedAt) continue;
+    if (replied && !reply) plan.create.push(id);
+    else if (replied && !reply?.repliedAt) plan.mark.push(id);
+    else if (!replied && reply?.repliedAt) {
+      (reply.text ? plan.unmark : plan.remove).push(id);
+    }
+  }
+  return plan;
 }
 
 export function assertWithinReplyLimit(store: Store, text: string): void {
@@ -87,6 +118,67 @@ export class ReviewRepliesService {
       include: WITH_POSTER,
     });
     return toReviewReplyItem(row);
+  }
+
+  async markMany(
+    appId: string,
+    request: ReviewReplyBulkMarkRequest,
+  ): Promise<ReviewReplyBulkMarkResult> {
+    await this.appOf(appId);
+    const ids = [...new Set(request.reviewIds)];
+    return this.prisma.withTransaction(async (tx) => {
+      const reviews = await tx.review.findMany({
+        where: { id: { in: ids }, appId },
+        select: {
+          id: true,
+          repliedAt: true,
+          reply: { select: { text: true, repliedAt: true } },
+        },
+      });
+      const found = new Set(reviews.map((review) => review.id));
+      const missing = ids.find((id) => !found.has(id));
+      if (missing !== undefined) {
+        throw new NotFoundException(`Review ${missing} not found`);
+      }
+      const plan = planReplyMarks(reviews, request.replied);
+      const now = new Date();
+      if (plan.create.length > 0) {
+        const workspaceId = this.workspace.require('a review reply');
+        await tx.reviewReply.createMany({
+          data: plan.create.map((reviewId) => ({
+            reviewId,
+            appId,
+            workspaceId,
+            text: '',
+            repliedAt: now,
+          })),
+          skipDuplicates: true,
+        });
+      }
+      if (plan.mark.length > 0) {
+        await tx.reviewReply.updateMany({
+          where: { reviewId: { in: plan.mark }, appId, repliedAt: null },
+          data: { repliedAt: now },
+        });
+      }
+      if (plan.unmark.length > 0) {
+        await tx.reviewReply.updateMany({
+          where: {
+            reviewId: { in: plan.unmark },
+            appId,
+            repliedAt: { not: null },
+          },
+          data: { repliedAt: null },
+        });
+      }
+      if (plan.remove.length > 0) {
+        await tx.reviewReply.deleteMany({
+          where: { reviewId: { in: plan.remove }, appId, text: '' },
+        });
+      }
+      const changed = new Set(Object.values(plan).flat());
+      return { changed: ids.filter((id) => changed.has(id)) };
+    });
   }
 
   async remove(appId: string, reviewId: string): Promise<void> {

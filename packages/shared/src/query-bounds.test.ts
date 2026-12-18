@@ -8,4 +8,10 @@ describe('QUERY_BOUNDS', () => {
       QUERY_BOUNDS.actionsLimit.max,
     );
   });
+
+  it('lets one bulk mark cover every listed review', () => {
+    expect(QUERY_BOUNDS.reviewBulkIds.max).toBeGreaterThanOrEqual(
+      QUERY_BOUNDS.reviewsLimit.max,
+    );
+  });
 });
