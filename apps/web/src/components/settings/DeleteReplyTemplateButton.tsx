@@ -3,12 +3,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { ReviewReplyTemplate } from "@asobeast/shared";
-import { ApiError, apiErrorMessage, deleteReplyTemplate } from "@/lib/api";
+import { apiErrorMessage, deleteReplyTemplate, isNotFound } from "@/lib/api";
 import { invalidateReplyTemplates } from "@/lib/queries";
 import { DeleteChannelDialog } from "./alert-channel/DeleteChannelDialog";
-
-const isGone = (error: unknown): boolean =>
-  error instanceof ApiError && error.envelope.statusCode === 404;
 
 export function DeleteReplyTemplateButton({
   template: { id, name },
@@ -26,7 +23,7 @@ export function DeleteReplyTemplateButton({
 
   const remove = () =>
     removing.mutateAsync().catch((error: unknown) => {
-      if (!isGone(error)) throw error;
+      if (!isNotFound(error)) throw error;
     });
 
   return (

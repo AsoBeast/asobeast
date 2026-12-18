@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useCallback, useId, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +34,8 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   apiErrorMessage,
   createReplyTemplate,
+  isConflict,
+  isNotFound,
   updateReplyTemplate,
 } from "@/lib/api";
 import { storeLabel } from "@/lib/format";
@@ -132,6 +134,11 @@ function TextField({
   );
 }
 
+const saveProblem = (error: unknown): string =>
+  isNotFound(error)
+    ? "This template was deleted. Copy the text if you still need it."
+    : apiErrorMessage(error, "Could not save the template");
+
 function ReplyTemplateForm({
   draft,
   onSaved,
@@ -141,6 +148,7 @@ function ReplyTemplateForm({
 }) {
   const queryClient = useQueryClient();
   const nameId = useId();
+  const errorId = useId();
   const [name, setName] = useState(draft.name);
   const [store, setStore] = useState(draft.store);
   const [text, setText] = useState(draft.text);
@@ -154,17 +162,25 @@ function ReplyTemplateForm({
         ? createReplyTemplate(body)
         : updateReplyTemplate(draft.id, body);
     },
-    onSuccess: () => {
-      toast.success("Template saved");
-      onSaved();
-    },
+    onSuccess: () => toast.success("Template saved"),
     onSettled: () => invalidateReplyTemplates(queryClient),
   });
-  const saveOnce = useSingleFlight(saving);
+  const { mutateAsync } = saving;
+  const save = useCallback(
+    (onSuccess: () => void) => mutateAsync(undefined, { onSuccess }),
+    [mutateAsync],
+  );
+  const saveOnce = useSingleFlight({ mutateAsync: save });
+  const nameTaken = isConflict(saving.error);
+
+  function rename(next: string) {
+    setName(next);
+    if (nameTaken) saving.reset();
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    saveOnce();
+    saveOnce(onSaved);
   }
 
   return (
@@ -178,7 +194,9 @@ function ReplyTemplateForm({
             value={name}
             maxLength={REVIEW_REPLY_TEMPLATE_NAME_MAX}
             autoComplete="off"
-            onChange={(event) => setName(event.target.value)}
+            aria-invalid={nameTaken || undefined}
+            aria-describedby={nameTaken ? errorId : undefined}
+            onChange={(event) => rename(event.target.value)}
           />
         </div>
         <StoreField store={store} onChange={setStore} />
@@ -189,8 +207,8 @@ function ReplyTemplateForm({
           onChange={setText}
         />
         {saving.error ? (
-          <p role="alert" className="text-dense text-destructive">
-            {apiErrorMessage(saving.error, "Could not save the template")}
+          <p id={errorId} role="alert" className="text-dense text-destructive">
+            {saveProblem(saving.error)}
           </p>
         ) : null}
       </DialogBody>

@@ -535,9 +535,43 @@ test("keeps the form open on a name in use", async ({ page }) => {
   );
   await expect(form(page).getByLabel("Text")).toHaveValue("Many thanks.");
   await expect(save(page)).toBeFocused();
-  await form(page).getByLabel("Name").fill("Many thanks");
+  const name = form(page).getByLabel("Name");
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(name).toHaveAccessibleDescription(
+    "A template with that name already exists",
+  );
+  await name.fill("Many thanks");
+  await expect(name).not.toHaveAttribute("aria-invalid", "true");
+  await expect(form(page).getByRole("alert")).toHaveCount(0);
   await save(page).click();
   await expect(form(page)).toBeHidden();
+});
+
+test("a save that lands after its form was closed leaves the next form open", async ({
+  page,
+}) => {
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  await page.route(
+    "**/review-reply-templates/template-thanks",
+    async (route) => {
+      await released;
+      return route.fallback();
+    },
+  );
+  await openSettings(page);
+  await panel(page).getByRole("button", { name: "Edit Thanks" }).click();
+  await form(page).getByLabel("Text").fill("First words");
+  await save(page).click();
+  await page.keyboard.press("Escape");
+  await expect(form(page)).toBeHidden();
+  await panel(page).getByRole("button", { name: "Edit Bug noted" }).click();
+  await form(page).getByLabel("Text").fill("Second words");
+
+  release();
+
+  await expect(page.getByText("Template saved")).toBeVisible();
+  await expect(page.locator("#reply-templates")).toContainText("First words");
+  await expect(form(page).getByLabel("Text")).toHaveValue("Second words");
 });
 
 test("keeps the form open on an unknown variable", async ({ page }) => {
@@ -600,7 +634,7 @@ test("a template deleted meanwhile keeps the form and leaves the list", async ({
   await save(page).click();
 
   await expect(form(page).getByRole("alert")).toHaveText(
-    "Reply template template-thanks not found",
+    "This template was deleted. Copy the text if you still need it.",
   );
   await expect(form(page).getByLabel("Text")).toHaveValue("New words");
   await expect(page.locator("#reply-templates li")).toHaveCount(1);
