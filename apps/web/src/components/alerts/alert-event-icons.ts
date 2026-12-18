@@ -14,6 +14,7 @@ import {
   Sparkles,
   Star,
   StarHalf,
+  StarPlus,
   Swords,
   TrendingDown,
   TrendingUp,
@@ -49,6 +50,7 @@ export const ALERT_EVENT_ICONS: Record<AlertFeedEvent, AlertEventIcon> = {
   "funnel.browse_spike": { icon: Eye, tone: "up" },
   "funnel.install_spike": { icon: Download, tone: "up" },
   "funnel.new_market": { icon: MapPinPlus, tone: "up" },
+  "competitor.rating_spike": { icon: StarPlus, tone: "neutral" },
 };
 
 export const ALERT_TONE_CLASS: Record<AlertEventTone, string> = {

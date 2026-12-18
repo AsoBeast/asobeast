@@ -29,6 +29,7 @@ export interface ReportLinks {
   reviews: (appId: string, score: number) => ReportLink | null;
   ratingDrop: (appId: string, actionId: string | null) => ReportLink | null;
   appReviews: (appId: string) => ReportLink | null;
+  ratings: (appId: string) => ReportLink | null;
 }
 
 const GROUP_PATHS: Record<AppPageGroupKind, string> = {
@@ -105,5 +106,6 @@ export function reportLinks(origin: string | null): ReportLinks {
         : page(`/apps/${appId}${GROUP_PATHS.ratingDrops}`, 'Open reviews'),
     appReviews: (appId) =>
       page(`/apps/${appId}${GROUP_PATHS.reviewSpikes}`, 'Open reviews'),
+    ratings: (appId) => page(`/apps/${appId}?visView=rating`, 'Open ratings'),
   };
 }

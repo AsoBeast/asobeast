@@ -400,6 +400,21 @@ describe("alertEventHref", () => {
     },
   );
 
+  it("links a competitor rating jump to the ratings of that competitor", () => {
+    expect(
+      alertEventHref(
+        itemOf({
+          event: "competitor.rating_spike",
+          occurredAt,
+          app: { id: "comp-1", name: "Rival Focus", isCompetitor: true },
+          date: "2026-11-03",
+          added: 240,
+          usual: 30,
+        }),
+      ),
+    ).toBe("/apps/comp-1?visView=rating");
+  });
+
   it("links nothing for an app event without a primary app", () => {
     expect(alertEventHref({ ...rankRows[0], primaryAppId: null })).toBeNull();
     expect(
