@@ -275,6 +275,27 @@ describe('WorkspaceReviewsController (e2e)', () => {
     },
   );
 
+  it('counts and lists alike at the very instant a reply or the first day starts', async () => {
+    await seedApp('play', { store: Store.GOOGLE_PLAY });
+    const midnight = new Date('2026-09-03T00:00:00.000Z');
+    await seedReviews('play', [
+      { id: 'r1', score: 1, reviewedAt: midnight, repliedAt: midnight },
+      { id: 'r2', score: 1, reviewedAt: midnight },
+      { id: 'r3', score: 1, reviewedAt: new Date(midnight.getTime() - 1) },
+    ]);
+
+    const replied = await list({ from: '2026-09-03', replyState: 'replied' });
+
+    expect(idsOf(replied)).toEqual(['r1']);
+    expect(idsOf(await list({ from: '2026-09-03' }))).toEqual(['r2', 'r1']);
+    expect(replied.counts).toEqual({
+      needsReply: 1,
+      drafted: 0,
+      replied: 1,
+      updated: 0,
+    });
+  });
+
   it('keeps the counts of every state under a reply state filter', async () => {
     await seedWorkspace();
 
