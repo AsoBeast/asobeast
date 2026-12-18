@@ -7,12 +7,12 @@ import {
 import {
   isRankMoveGroup,
   MOVES_PER_APP,
-  REPORT_GROUP_KINDS,
+  OWNED_GROUP_KINDS,
   type AlertReport,
   type GroupTone,
+  type OwnedGroupKind,
   type ReportApp,
   type ReportGroup,
-  type ReportGroupKind,
   type ReportIdentity,
   type ReportLink,
   type ReportRow,
@@ -70,7 +70,7 @@ const funnelSpikeRow = (alert: FunnelSpikePayload): ReportRow => ({
   detail: funnelSpikeDetail(alert),
 });
 
-const GROUP_SOURCES: Record<ReportGroupKind, GroupSource> = {
+const GROUP_SOURCES: Record<OwnedGroupKind, GroupSource> = {
   availability: {
     title: 'Store availability',
     tone: always('down'),
@@ -182,7 +182,7 @@ function capped(
   return { ...head, rows: rows.slice(0, cap), total: rows.length };
 }
 
-function reviewScoresOf(section: Section, kind: ReportGroupKind): number[] {
+function reviewScoresOf(section: Section, kind: OwnedGroupKind): number[] {
   switch (kind) {
     case 'negativeReviews':
       return section.negativeReviews.map((alert) => alert.review.score);
@@ -194,7 +194,7 @@ function reviewScoresOf(section: Section, kind: ReportGroupKind): number[] {
 }
 
 function groupLink(
-  kind: ReportGroupKind,
+  kind: OwnedGroupKind,
   section: Section,
   total: number,
   links: ReportLinks,
@@ -215,7 +215,7 @@ function groupLink(
 }
 
 function ownedGroups(section: Section, build: Build): ReportGroup[] {
-  return REPORT_GROUP_KINDS.flatMap((kind) => {
+  return OWNED_GROUP_KINDS.flatMap((kind) => {
     const source = GROUP_SOURCES[kind];
     const rows = source.rows(section, section.app.country);
     if (rows.length === 0) return [];

@@ -5,10 +5,10 @@ import {
   type ChartMoveScope,
 } from '@asobeast/shared';
 import { appLink, webLink } from '../../mail/email-links';
-import type { ReportGroupKind, ReportLink } from './report';
+import type { OwnedGroupKind, ReportLink } from './report';
 
 export type AppPageGroupKind = Exclude<
-  ReportGroupKind,
+  OwnedGroupKind,
   'chartMoves' | 'availability' | 'funnelSpikes'
 >;
 
@@ -52,7 +52,7 @@ function singleScore(scores: readonly number[] | undefined): number | null {
 }
 
 function groupQuery(
-  kind: ReportGroupKind,
+  kind: AppPageGroupKind,
   scores: readonly number[] | undefined,
 ): string {
   const score = singleScore(scores);

@@ -27,7 +27,7 @@ import {
   reviewSpike,
 } from '../listing-events.fixture';
 import { buildReport, DEFAULT_CAPS, reportCounts } from './build-report';
-import { MOVES_PER_APP, REPORT_GROUP_KINDS } from './report';
+import { MOVES_PER_APP, OWNED_GROUP_KINDS } from './report';
 
 const ORIGIN = 'https://aso.example.com';
 const ICON = 'https://is1-ssl.mzstatic.com/image/thumb/alpha/512x512bb.jpg';
@@ -413,11 +413,11 @@ describe('buildReport with rating drops and review spikes', () => {
       ['ratingDrops', 'Rating drops', 'down'],
       ['reviewSpikes', 'Review spikes', 'down'],
     ]);
-    expect(REPORT_GROUP_KINDS.indexOf('ratingDrops')).toBe(
-      REPORT_GROUP_KINDS.indexOf('changes') + 1,
+    expect(OWNED_GROUP_KINDS.indexOf('ratingDrops')).toBe(
+      OWNED_GROUP_KINDS.indexOf('changes') + 1,
     );
-    expect(REPORT_GROUP_KINDS.indexOf('reviewSpikes')).toBe(
-      REPORT_GROUP_KINDS.indexOf('newReviews') + 1,
+    expect(OWNED_GROUP_KINDS.indexOf('reviewSpikes')).toBe(
+      OWNED_GROUP_KINDS.indexOf('newReviews') + 1,
     );
   });
 
