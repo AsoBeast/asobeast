@@ -43,7 +43,6 @@ interface PostTarget {
     reviewId: string;
     reply: {
       text: string;
-      storeReviewId: string | null;
       storeResponseId: string | null;
       postedAt: Date | null;
     } | null;
@@ -53,7 +52,6 @@ interface PostTarget {
 interface Posted {
   postedAt: Date;
   state: ReviewPostState;
-  storeReviewId: string | null;
   storeResponseId: string | null;
 }
 
@@ -102,7 +100,6 @@ export class ReviewReplyPoster {
       postedAt: posted.postedAt,
       postedText: text,
       postState: posted.state,
-      storeReviewId: posted.storeReviewId,
       storeResponseId: posted.storeResponseId,
       postedByUserId: userId,
       repliedAt: posted.postedAt,
@@ -180,16 +177,10 @@ export class ReviewReplyPoster {
       app.store,
       await this.connections.openAppStoreReviews(),
     );
-    const { storeReviewId, response } = await this.respond(
-      api,
-      app,
-      review,
-      text,
-    );
+    const response = await this.respond(api, app, review, text);
     return {
       postedAt: new Date(),
       state: response.state === 'PUBLISHED' ? 'published' : 'pending',
-      storeReviewId,
       storeResponseId: response.id,
     };
   }
@@ -199,23 +190,16 @@ export class ReviewReplyPoster {
     app: PostTarget['app'],
     review: PostTarget['review'],
     text: string,
-  ): Promise<{ storeReviewId: string; response: AscReviewResponse }> {
-    const storeReviewId = await this.locator.locate(api, app, review);
+  ): Promise<AscReviewResponse> {
     try {
-      return {
-        storeReviewId,
-        response: await api.respond(storeReviewId, text),
-      };
+      return await api.respond(
+        await this.locator.locate(api, app, review),
+        text,
+      );
     } catch (error) {
-      if (!review.reply?.storeReviewId || !isMissing(error)) throw error;
-      const located = await this.locator.locate(api, app, {
-        ...review,
-        reply: { ...review.reply, storeReviewId: null },
-      });
-      return {
-        storeReviewId: located,
-        response: await api.respond(located, text),
-      };
+      if (!review.storeReviewId || !isMissing(error)) throw error;
+      const unlocated = { ...review, storeReviewId: null };
+      return api.respond(await this.locator.locate(api, app, unlocated), text);
     }
   }
 
@@ -232,7 +216,6 @@ export class ReviewReplyPoster {
     return {
       postedAt: reply.lastEdited,
       state: 'published',
-      storeReviewId: null,
       storeResponseId: null,
     };
   }
@@ -278,6 +261,7 @@ export class ReviewReplyPoster {
     const app = await this.prisma.app.findFirst({
       where: { id: appId },
       select: {
+        id: true,
         store: true,
         storeAppId: true,
         country: true,
@@ -291,6 +275,7 @@ export class ReviewReplyPoster {
       select: {
         id: true,
         reviewId: true,
+        storeReviewId: true,
         userName: true,
         score: true,
         title: true,
@@ -299,7 +284,6 @@ export class ReviewReplyPoster {
         reply: {
           select: {
             text: true,
-            storeReviewId: true,
             storeResponseId: true,
             postedAt: true,
           },

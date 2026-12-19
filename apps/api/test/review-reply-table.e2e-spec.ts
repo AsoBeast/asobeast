@@ -125,7 +125,6 @@ describe('the review reply table (e2e)', () => {
         postedAt: null,
         postedText: null,
         postState: null,
-        storeReviewId: null,
         storeResponseId: null,
         postedByUserId: null,
       });
@@ -136,7 +135,6 @@ describe('the review reply table (e2e)', () => {
           postedAt,
           postedText: 'Sorry about that',
           postState: 'pending',
-          storeReviewId: '00000028-b08c-0014-729e-fbd500000000',
           storeResponseId: 'response-1',
           postedByUserId: poster.id,
         },
@@ -152,7 +150,6 @@ describe('the review reply table (e2e)', () => {
         postedAt,
         postedText: 'Sorry about that',
         postState: 'pending',
-        storeReviewId: '00000028-b08c-0014-729e-fbd500000000',
         storeResponseId: 'response-1',
         postedByUserId: null,
       });
