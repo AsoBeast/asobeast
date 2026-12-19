@@ -12,6 +12,7 @@ import type {
   ReviewReplyState,
   ReviewReplyStats,
   ReviewSort,
+  ReviewThemeComparison,
   ReviewThemes,
   ReviewTranslation,
   ReviewTranslationRequest,
@@ -30,7 +31,9 @@ export interface ReviewFilters {
   limit?: number;
 }
 
-export type ReviewThemeFilters = Omit<ReviewFilters, "limit">;
+export interface ReviewThemeFilters extends Omit<ReviewFilters, "limit"> {
+  compare?: ReviewThemeComparison;
+}
 
 function filterParams({
   score,
@@ -38,6 +41,7 @@ function filterParams({
   from,
   replyState,
   sort,
+  compare,
 }: ReviewThemeFilters): URLSearchParams {
   const params = new URLSearchParams();
   if (score !== undefined) params.set("score", String(score));
@@ -45,6 +49,7 @@ function filterParams({
   if (from) params.set("from", from);
   if (replyState) params.set("replyState", replyState);
   if (sort) params.set("sort", sort);
+  if (compare) params.set("compare", compare);
   return params;
 }
 

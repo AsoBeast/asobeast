@@ -21,6 +21,7 @@ const SAMPLE_IDS: BenchIds = {
   webhook: 'webhook-ws_default',
   localization: 'en-US',
   workspace: 'bench-S-w0',
+  reviewMidpoint: '2026-06-18',
   rangeFrom: '2025-12-15',
   rangeTo: '2026-12-14',
 };

@@ -3,7 +3,7 @@ import {
   type ReviewReplyState,
   type ReviewSort,
 } from "@asobeast/shared";
-import type { ReviewFilters } from "@/lib/api";
+import type { ReviewFilters, ReviewThemeFilters } from "@/lib/api";
 import { rangeStart, type RatingsRange } from "@/lib/ranges";
 
 export const REVIEWS_SHOW_ALL_LIMIT = QUERY_BOUNDS.reviewsLimit.max;
@@ -38,4 +38,11 @@ export function narrowsReviews({ score, version, since }: ReviewView): boolean {
 
 export function countsFilters(view: ReviewView): ReviewFilters {
   return reviewFilters({ ...view, replyState: null, sort: "newest" });
+}
+
+export function themeFilters(view: ReviewView): ReviewThemeFilters {
+  return {
+    ...reviewFilters(view),
+    compare: view.since === null ? undefined : "previous",
+  };
 }
