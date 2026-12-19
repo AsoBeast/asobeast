@@ -2,7 +2,7 @@
 title: Sync reviews, reply to them and mine keyword ideas
 description: Reviews sync in the daily pipeline for the home storefront. See what people mention, translate a review, draft and track a reply to each one, and turn repeated language in negative reviews into keyword ideas and action items.
 icon: message-square
-keywords: ["reviews","ratings history","new ratings average","review mining","negative reviews","themes","reply to reviews","AI reply","translate reviews","updated after reply","all reviews","review inbox"]
+keywords: ["reviews","ratings history","new ratings average","review mining","negative reviews","themes","reply to reviews","AI reply","translate reviews","updated after reply","all reviews","review inbox","reply rate","time to reply","response time"]
 ---
 
 Reviews give AsoBeast two things a listing cannot: the words your users actually use, and an early signal that something in the latest release is going wrong.
@@ -49,6 +49,21 @@ Filter by stars, period, app, store and folder, and sort the newest or the lowes
 **Reply** opens the composer described under [Reply to reviews](#reply-to-reviews). Here it has one more button. **Save and next** saves your text as a draft and opens the next review that needs an answer, loading more reviews when it has to. It posts nothing to the store. With an empty field the button reads **Next review** and saves nothing. Answered reviews stay in place while a composer is open and leave the tab when you close it, so the review you are writing never moves.
 
 While App Store reviews are listed whose replies AsoBeast does not read, a line above them says that replies you write in App Store Connect do not show here, and to press **Mark as replied** on those reviews. It goes away once App Store Connect is connected with a key that may read reviews, see [Connect App Store Connect](/integrations/app-store-connect#choose-the-key-role).
+
+## See how many reviews you answer
+
+Above the list, the reviews page of each of your apps and the **Reviews** page for every app say how many reviews have a reply and how long a reply usually takes. The numbers follow the period, and on **Reviews** also the app, store and folder. Stars, version, search, reply status and the order of the list do not change them. A competitor's page leaves them out.
+
+**Reply rate** is the share of the reviews written in the period that have a reply. A reply the store shows counts, and so does a review you marked as replied. A saved draft does not. Reviews from the last day or two lower the rate until you get to them. The line under it splits the rate by stars.
+
+The number of reviews without a reply can differ from **To answer**. That tab also holds the reviews edited after their reply, which do have one, and leaves your drafts out.
+
+**Usual time to reply** is the median time between a review and its first reply: half of the replies were faster and half were slower, so one very late reply does not move it much. It needs at least five replies whose dates are known. A review you only marked as replied never counts, because the mark says when you pressed the button and not when you answered. Otherwise clearing an old backlog today would look like replies that took a year.
+
+Two limits apply:
+
+- The stores tell when a reply was last changed, not when it was first written. A reply edited before AsoBeast first saw it counts from that change.
+- A reply you write in App Store Connect counts once AsoBeast reads the reviews of that app there. Until then a line under the numbers says so. See [Connect App Store Connect](/integrations/app-store-connect#choose-the-key-role).
 
 ## Reply to reviews
 
@@ -193,6 +208,7 @@ The dashboard's new low ratings and the weekly digest's negative review count an
 - **Post, Copy and Mark as replied are off.** The text is over the store's limit, or a variable such as `{author}` is still in it. The lines under the field say which. Shorten the text or replace the variable with your own words. An empty field turns off **Post** and **Copy** only.
 - **My reply is cut.** It ran past the store's limit. Shorten it or edit it before you copy it.
 - **I cleared the reply and it came back after a reload.** Emptying the field saves nothing, so the saved reply stays. Press **Discard** to remove the text and the replied mark.
+- **The time to reply says there are not enough replies yet.** It needs five replies with known dates in the period. Choose a longer period. Reviews you only marked as replied do not count.
 - **A review has stars and no text.** Google Play lets users rate without writing, and a few old reviews on the store carry only the rating. They are kept so the star counts stay right.
 
 ## Related
