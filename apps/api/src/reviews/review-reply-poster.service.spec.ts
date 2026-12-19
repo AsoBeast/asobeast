@@ -23,6 +23,7 @@ import {
   REPLY_ROLE_NEEDED,
 } from './review-reply-post-errors';
 import {
+  CHANGED_MEANWHILE,
   NO_KEPT_REPLY,
   NOTHING_POSTED,
   OWN_APPS_ONLY,
@@ -436,36 +437,56 @@ describe('ReviewReplyPoster', () => {
     expect(tx.reviewReply.upsert).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['of the write', 1],
-    ['another write left when it came first', 0],
-  ])('refuses with the row %s', async (_, count) => {
-    const { poster, asc, reviews, tx } = harness();
-    asc.currentReview.mockResolvedValueOnce({
-      rating: 2,
-      reply: {
-        responseId: 'response-9',
-        text: 'A teammate answered',
-        repliedAt: EDITED,
-        state: 'PUBLISHED',
-      },
-    });
-    tx.review.updateMany.mockResolvedValueOnce({ count });
-    const review = { id: 'rev-1', replyText: 'What the row holds now' };
-    reviews.item.mockResolvedValueOnce(review);
+  describe('when the store holds another reply', () => {
+    const THEIRS = 'A teammate answered';
 
-    const refusal: unknown = await poster
-      .post('app-1', 'rev-1', 'user-1', { onlyIfUnchanged: true })
-      .catch((error: unknown) => error);
+    const refusedWith = async (count: number, replyText: string | null) => {
+      const { poster, asc, reviews, tx } = harness();
+      asc.currentReview.mockResolvedValueOnce({
+        rating: 2,
+        reply: {
+          responseId: 'response-9',
+          text: THEIRS,
+          repliedAt: EDITED,
+          state: 'PUBLISHED',
+        },
+      });
+      tx.review.updateMany.mockResolvedValueOnce({ count });
+      const review = { id: 'rev-1', replyText };
+      reviews.item.mockResolvedValueOnce(review);
 
-    expect(refusal).toBeInstanceOf(StoreReplyChangedError);
-    expect((refusal as StoreReplyChangedError).detail).toEqual({
-      code: 'STORE_REPLY_CHANGED',
-      text: 'What the row holds now',
-      review,
+      const refusal: unknown = await poster
+        .post('app-1', 'rev-1', 'user-1', { onlyIfUnchanged: true })
+        .catch((error: unknown) => error);
+
+      expect(asc.respond).not.toHaveBeenCalled();
+      expect(tx.reviewReply.upsert).not.toHaveBeenCalled();
+      return { refusal, review };
+    };
+
+    it.each([
+      ['this write', 1],
+      ['a sync that came first', 0],
+    ])('shows it when %s stored it', async (_, count) => {
+      const { refusal, review } = await refusedWith(count, THEIRS);
+
+      expect(refusal).toBeInstanceOf(StoreReplyChangedError);
+      expect((refusal as StoreReplyChangedError).detail).toEqual({
+        code: 'STORE_REPLY_CHANGED',
+        text: THEIRS,
+        review,
+      });
     });
-    expect(asc.respond).not.toHaveBeenCalled();
-    expect(tx.reviewReply.upsert).not.toHaveBeenCalled();
+
+    it.each([
+      ['no reply', null],
+      ['another reply', 'An older answer'],
+    ])('asks to try again when the review holds %s', async (_, replyText) => {
+      const { refusal } = await refusedWith(0, replyText);
+
+      expect(refusal).toBeInstanceOf(ConflictException);
+      expect((refusal as ConflictException).message).toBe(CHANGED_MEANWHILE);
+    });
   });
 
   it('withdraws an app store response, clears both halves and keeps the response id', async () => {

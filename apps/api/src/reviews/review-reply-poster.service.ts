@@ -22,7 +22,10 @@ import {
   type OpenedConnection,
   StoreConnectionService,
 } from '../store-connect/store-connection.service';
-import type { StoreReplyChanges } from './app-store-reply-changes';
+import {
+  sameReplyText,
+  type StoreReplyChanges,
+} from './app-store-reply-changes';
 import {
   AscReviewLocator,
   type LocatableApp,
@@ -40,6 +43,8 @@ import { appStoreReplyFound, playReplyFound } from './store-reply-found';
 import { writeReadReply } from './store-reply-write';
 
 export const NO_KEPT_REPLY = 'Save a reply before posting it.';
+export const CHANGED_MEANWHILE =
+  'This review changed while the store was read, so nothing was posted. Reload the page, then post again.';
 export const NOTHING_POSTED = 'This reply has not been posted to the store.';
 export const OWN_APPS_ONLY = 'Replies are posted for your own apps only.';
 export const PLAY_NO_WITHDRAW =
@@ -123,10 +128,12 @@ export class ReviewReplyPoster {
     );
     if ('found' in posted) {
       await writeReadReply(this.prisma, appId, review, posted.found);
-      throw new StoreReplyChangedError(
-        app.store,
-        await this.reviews.item(appId, reviewId),
-      );
+      const item = await this.reviews.item(appId, reviewId);
+      const served = posted.found.review?.replyText ?? null;
+      if (!sameReplyText(item.replyText ?? null, served)) {
+        throw new ConflictException(CHANGED_MEANWHILE);
+      }
+      throw new StoreReplyChangedError(app.store, item);
     }
     const columns = {
       postedAt: posted.postedAt,

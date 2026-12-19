@@ -4,6 +4,7 @@ import type { ApiErrorEnvelope } from '@asobeast/shared';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { APP_OUTSIDE_TEAM } from '../src/reviews/review-reply-post-errors';
 import { StoreConnectionService } from '../src/store-connect/store-connection.service';
+import { CHANGED_MEANWHILE } from '../src/reviews/review-reply-poster.service';
 import { ownerAgent } from './helpers/session';
 import {
   answer,
@@ -176,19 +177,13 @@ describe('Checking the store before a reply is posted (e2e)', () => {
   const storeHolds = ({ store }: Target, text: string | null) =>
     store === Store.APP_STORE ? appleHolds(text) : googleHolds(text);
 
-  const starsChangeDuringRead = (
-    { store, reviewId }: Target,
-    score: number,
-  ) => {
+  const duringRead = ({ store }: Target, change: () => Promise<unknown>) => {
     const connections = harness.app.get(StoreConnectionService);
     const opener =
       store === Store.APP_STORE ? 'openAppStoreReviews' : 'openPlayPublisher';
     const open = connections[opener].bind(connections);
     jest.spyOn(connections, opener).mockImplementationOnce(async () => {
-      await harness.prisma.review.update({
-        where: { id: reviewId },
-        data: { score },
-      });
+      await change();
       return open();
     });
   };
@@ -297,7 +292,12 @@ describe('Checking the store before a reply is posted (e2e)', () => {
 
     it('leaves the first reply facts unknown when the stars changed during the read', async () => {
       storeHolds(target(), THEIRS);
-      starsChangeDuringRead(target(), 5);
+      duringRead(target(), () =>
+        harness.prisma.review.update({
+          where: { id: target().reviewId },
+          data: { score: 5 },
+        }),
+      );
 
       await refused(target());
 
@@ -307,6 +307,26 @@ describe('Checking the store before a reply is posted (e2e)', () => {
         repliedAt: new Date(LIVE),
         firstRepliedAt: null,
         scoreAtReply: null,
+      });
+    });
+
+    it('does not call a reply removed when the draft was discarded during the read', async () => {
+      storeHolds(target(), THEIRS);
+      duringRead(target(), () => owner.delete(replyPath(target())).expect(204));
+
+      const { storeReply, message } = await refused(target());
+
+      expect(storeReply).toBeUndefined();
+      expect(message).toBe(CHANGED_MEANWHILE);
+      expect(sentReplies(target())).toHaveLength(0);
+      expect(await rowOf(target())).toMatchObject({
+        replyText: null,
+        reply: null,
+      });
+
+      await rewrite(target(), DRAFT);
+      expect((await refused(target())).storeReply).toMatchObject({
+        text: THEIRS,
       });
     });
 
