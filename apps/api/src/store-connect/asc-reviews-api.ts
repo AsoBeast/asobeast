@@ -2,6 +2,7 @@ import { AscError } from './asc-errors';
 import {
   createdResource,
   includedResource,
+  unreadable,
   type AscRequester,
   type Resource,
 } from './asc-requester';
@@ -187,13 +188,31 @@ export class AscReviewsApi {
   }
 
   async hasResponse(reviewId: string): Promise<boolean> {
-    const { data, included } = await this.requester.one(
+    const { isAnswered } = await this.reviewWithResponse(reviewId);
+    return isAnswered;
+  }
+
+  async currentReview(reviewId: string): Promise<AscAnsweredReview> {
+    const { review, response, isAnswered } =
+      await this.reviewWithResponse(reviewId);
+    const reply = toPublishedReply(response);
+    if (isAnswered && !reply) throw unreadable();
+    return { ...toCustomerReview(review), reply };
+  }
+
+  private async reviewWithResponse(reviewId: string) {
+    const { data, included } = await this.requester.one<ReviewAttributes>(
       `/v1/customerReviews/${encodeURIComponent(reviewId)}?include=${RESPONSE_RELATION}`,
     );
-    return (
-      Boolean(data.relationships?.[RESPONSE_RELATION]?.data) ||
-      included.some(({ type }) => type === RESPONSE_TYPE)
-    );
+    const response = (included.find(({ type }) => type === RESPONSE_TYPE) ??
+      null) as Resource<ResponseAttributes> | null;
+    return {
+      review: data,
+      response,
+      isAnswered:
+        response !== null ||
+        Boolean(data.relationships?.[RESPONSE_RELATION]?.data),
+    };
   }
 
   async respond(reviewId: string, text: string): Promise<AscReviewResponse> {

@@ -45,7 +45,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isResource = (value: unknown): value is Resource<unknown> =>
   isRecord(value) && typeof value.id === 'string' && value.id.length > 0;
 
-const unreadable = (): AscError => new AscError(UNREADABLE_ANSWER, 502, null);
+export const unreadable = (): AscError =>
+  new AscError(UNREADABLE_ANSWER, 502, null);
 
 function readablePage<T>(body: unknown): Page<T> {
   if (

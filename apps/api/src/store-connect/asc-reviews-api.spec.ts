@@ -343,6 +343,86 @@ describe('AscReviewsApi.hasResponse', () => {
   });
 });
 
+describe('AscReviewsApi.currentReview', () => {
+  const link = { type: 'customerReviewResponses', id: 'resp-1' };
+  const REVIEW = { id: 'asc/1', attributes: { rating: 2, body: 'Slow' } };
+  const linked = { ...REVIEW, relationships: { response: { data: link } } };
+  const served = (state: string) => ({
+    ...link,
+    attributes: {
+      responseBody: 'Thank you',
+      lastModifiedDate: '2026-10-21T09:00:00Z',
+      state,
+    },
+  });
+
+  it.each([
+    ['a review with its published response', 'PUBLISHED'],
+    ['a response that waits to be published', 'PENDING_PUBLISH'],
+  ])('reads %s', async (_, state) => {
+    const { api, requests } = recorded(
+      ok({ data: linked, included: [served(state)] }),
+    );
+
+    await expect(api.currentReview('asc/1')).resolves.toMatchObject({
+      id: 'asc/1',
+      rating: 2,
+      reply: {
+        responseId: 'resp-1',
+        text: 'Thank you',
+        repliedAt: new Date('2026-10-21T09:00:00Z'),
+        state,
+      },
+    });
+    expect(requests[0]).toMatchObject({
+      method: 'GET',
+      path: '/v1/customerReviews/asc%2F1?include=response',
+    });
+  });
+
+  it('reads an included response the review does not link', async () => {
+    const { api } = recorded(
+      ok({ data: REVIEW, included: [served('PUBLISHED')] }),
+    );
+
+    await expect(api.currentReview('asc/1')).resolves.toMatchObject({
+      reply: { responseId: 'resp-1' },
+    });
+  });
+
+  it('answers no reply without a link and without an included response', async () => {
+    const { api } = recorded(ok({ data: REVIEW }));
+
+    await expect(api.currentReview('asc/1')).resolves.toMatchObject({
+      rating: 2,
+      reply: null,
+    });
+  });
+
+  it.each([
+    ['a linked response that is not included', { data: linked }],
+    [
+      'an included response without a body',
+      { data: linked, included: [{ ...link, attributes: {} }] },
+    ],
+  ])('refuses %s', async (_, body) => {
+    const { api } = recorded(ok(body));
+
+    await expect(api.currentReview('asc/1')).rejects.toMatchObject({
+      name: 'AscError',
+      status: 502,
+    });
+  });
+
+  it('keeps the 404 of a review that is gone', async () => {
+    const { api } = recorded(failure(404, 'NOT_FOUND'));
+
+    await expect(api.currentReview('asc/1')).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+});
+
 describe('AscReviewsApi.respond', () => {
   it('responds to a review', async () => {
     const { api, requests } = recorded(ok(response, 201));
