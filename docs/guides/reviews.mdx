@@ -2,7 +2,7 @@
 title: Sync reviews, reply to them and mine keyword ideas
 description: Reviews sync in the daily pipeline for the home storefront. See what people mention, translate a review, draft and track a reply to each one, and turn repeated language in negative reviews into keyword ideas and action items.
 icon: message-square
-keywords: ["reviews","ratings history","new ratings average","review mining","negative reviews","themes","reply to reviews","AI reply","translate reviews","updated after reply","all reviews","review inbox","reply rate","time to reply","response time"]
+keywords: ["reviews","ratings history","new ratings average","review mining","negative reviews","themes","rising themes","reply to reviews","AI reply","translate reviews","updated after reply","all reviews","review inbox","reply rate","time to reply","response time"]
 ---
 
 Reviews give AsoBeast two things a listing cannot: the words your users actually use, and an early signal that something in the latest release is going wrong.
@@ -32,6 +32,25 @@ Beside the list, **What people mention** shows the phrases that stand out in two
 Each phrase is compared with the newest 500 reviews in the version and period filters, so the panel still names complaints when the star filter keeps only one star reviews. When most of those reviews are high rated, a complaint has to stand out clearly against them, while a phrase counts as praise as soon as it leans as positive as they do. When most are low rated, the roles swap, so a bad release still lists its complaints. The number on a phrase counts the first 200 reviews that match every filter in the list's order, the same reviews a search reaches, and a phrase needs at least two of them. Pressing a phrase searches the list for it in quotes, so the list holds the reviews the number counted, and pressing it again clears the search.
 
 A phrase holds up to four words and never starts or ends with the app's own name, a word such as `app`, `good`, `love`, `use` or `time`, or a function word of the review's language, so a Spanish review in a United States storefront adds no `que`. AsoBeast skips the function words of English and of the languages listed under [How are auto tracked keywords chosen?](/concepts/stores#how-are-auto-tracked-keywords-chosen), so a review in another language, such as Hindi, keeps its function words as phrases. When a longer phrase covers most mentions of a shorter one, only the longer is shown, so `encountered a fatal error` replaces `fatal error`. The phrases come from the same extraction as the keyword ideas described under [Mine reviews for keyword ideas](#mine-reviews-for-keyword-ideas). No AI is involved and no store request is made.
+
+### See how themes changed
+
+Choose a period above the list, and each phrase is compared with the period of the same length right before it. For the last 30 days that is the time from 30 days ago through today against the 31 days before. Days are UTC. Both periods are named below the panel.
+
+- **Rising** and **fading** mean that the share of reviews with the phrase at least doubled or halved, with at least 5 reviews behind it in the period where it is more common.
+- **New** means that no review of the earlier period has the phrase and at least 5 reviews now do.
+- A phrase **without a word** had no change large enough to tell from chance at that number of reviews. It does not mean that nothing changed. With about 100 reviews in each period, a phrase that went from 4% to 12% of reviews stays without a word almost half of the time.
+
+AsoBeast compares shares and not counts, because the two periods hold different numbers of reviews. Each period is read the same way: its newest 500 reviews in the version you chose. The star and reply filters change the number on the right and never the comparison.
+
+**Faded** lists up to three phrases that stood out in the earlier period, have faded since and are not in the list above it. A phrase is left out while a shorter one it stood for is still there, so a complaint that people only word differently now does not look fixed. A faded praise is listed too, so read the kind before you celebrate.
+
+With fewer than 20 reviews in either period there is no comparison. Four things to know when you read one:
+
+- `crash` and `crashes` are two phrases.
+- When a period holds more than 500 reviews, its newest 500 stand for it.
+- Google Play gives an edited review a new date, so it moves to the current period.
+- For an app you added recently, the earlier period holds only the reviews the store still listed.
 
 ## Answer the reviews of every app
 
@@ -176,7 +195,7 @@ They are phrased the way users search, which is often not the way you describe y
 
 A phrase becomes an action item when it appears in at least 3 negative reviews of the latest version and at least twice as often as it did in the previous version's reviews. The rule needs at least 5 reviews on the version before it will fire, so a single angry review is never enough.
 
-The action resolves when the version is superseded without the theme recurring, or when mentions fall below the minimum. At most 3 review themes open per app per run. See [Work the Action Center](/guides/action-center).
+The action resolves when the version is superseded without the theme recurring, or when mentions fall below the minimum. At most 3 review themes open per app per run. See [Work the Action Center](/guides/action-center). It compares two versions and opens an action, while [See how themes changed](#see-how-themes-changed) compares two periods and opens none.
 
 ## Alert on negative reviews
 
@@ -193,6 +212,7 @@ The dashboard's new low ratings and the weekly digest's negative review count an
 - **No reviews appear.** The store returns reviews for the home storefront, and a new or low volume app may genuinely have none in the window the store exposes.
 - **The rating count moves without new reviews.** Ratings and reviews are different things. Users can rate without writing.
 - **A theme did not fire.** Check that the version has at least 5 reviews and that the phrase reached 3 negative mentions with twice the previous version's rate.
+- **No theme says new, rising or fading.** Choose a period first. The words need at least 20 reviews in the period and in the one before it. A phrase whose share did not at least double or halve, or changed no more than chance often does with so few reviews, has none. A longer period holds more reviews and shows smaller changes.
 - **Translate is missing.** No `OPENAI_API_KEY` is set, or the review is already in your browser's language. A kept translation still shows without a key.
 - **A review moved to Updated after reply.** The reviewer edited it on Google Play after the developer reply. Read it again and update the reply in Play Console if needed.
 - **Draft with AI is missing.** No `OPENAI_API_KEY` is set. With the monthly AI allowance spent the button stays but is disabled until the 1st.
