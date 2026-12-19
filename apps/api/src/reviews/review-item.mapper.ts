@@ -14,6 +14,7 @@ export type ReviewItemRow = TranslationColumns & {
   reviewedAt: Date | null;
   repliedAt: Date | null;
   replyText: string | null;
+  replyCheckedAt: Date | null;
   reply: ReviewReplyRow | null;
 };
 
@@ -29,6 +30,7 @@ export function toReviewItem(review: ReviewItemRow): ReviewItem {
     reviewedAt: review.reviewedAt ? review.reviewedAt.toISOString() : null,
     repliedAt: review.repliedAt ? review.repliedAt.toISOString() : null,
     replyText: review.replyText,
+    replyCheckedAt: review.replyCheckedAt?.toISOString() ?? null,
     reply: review.reply ? toReviewReplyItem(review.reply) : null,
     language: textLanguage(`${review.title ?? ''} ${review.text}`),
     translation: toReviewTranslation(review),

@@ -30,6 +30,7 @@ import {
   ReviewReplyPoster,
 } from './review-reply-poster.service';
 import type { ReviewsService } from './reviews.service';
+import { StoreReplyChangedError } from './store-reply-changed.error';
 
 const EDITED = new Date('2026-10-20T08:00:00.000Z');
 
@@ -85,6 +86,8 @@ function harness(options: Options = {}) {
         text: 'It crashes',
         reviewedAt: EDITED,
         storeReviewId: options.storeReviewId ?? null,
+        repliedAt: null,
+        replyText: null,
         reply:
           options.text === null
             ? null
@@ -107,6 +110,7 @@ function harness(options: Options = {}) {
       lastModifiedDate: '',
     }),
     deleteResponse: jest.fn().mockResolvedValue(undefined),
+    currentReview: jest.fn().mockResolvedValue({ rating: 2, reply: null }),
   };
   const play = {
     reply: jest.fn().mockResolvedValue({ replyText: 'x', lastEdited: EDITED }),
@@ -134,7 +138,17 @@ function harness(options: Options = {}) {
     locator as unknown as AscReviewLocator,
     reviews as unknown as ReviewsService,
   );
-  return { poster, prisma, asc, play, connections, locator, writes, tx };
+  return {
+    poster,
+    prisma,
+    asc,
+    play,
+    connections,
+    locator,
+    reviews,
+    writes,
+    tx,
+  };
 }
 
 describe('ReviewReplyPoster', () => {
@@ -419,6 +433,38 @@ describe('ReviewReplyPoster', () => {
       expect.stringContaining('refused this key'),
     );
     expect(connections.markReplyAccess).not.toHaveBeenCalled();
+    expect(tx.reviewReply.upsert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['of the write', 1],
+    ['another write left when it came first', 0],
+  ])('refuses with the row %s', async (_, count) => {
+    const { poster, asc, reviews, tx } = harness();
+    asc.currentReview.mockResolvedValueOnce({
+      rating: 2,
+      reply: {
+        responseId: 'response-9',
+        text: 'A teammate answered',
+        repliedAt: EDITED,
+        state: 'PUBLISHED',
+      },
+    });
+    tx.review.updateMany.mockResolvedValueOnce({ count });
+    const review = { id: 'rev-1', replyText: 'What the row holds now' };
+    reviews.item.mockResolvedValueOnce(review);
+
+    const refusal: unknown = await poster
+      .post('app-1', 'rev-1', 'user-1', { onlyIfUnchanged: true })
+      .catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(StoreReplyChangedError);
+    expect((refusal as StoreReplyChangedError).detail).toEqual({
+      code: 'STORE_REPLY_CHANGED',
+      text: 'What the row holds now',
+      review,
+    });
+    expect(asc.respond).not.toHaveBeenCalled();
     expect(tx.reviewReply.upsert).not.toHaveBeenCalled();
   });
 
