@@ -6,6 +6,7 @@ import {
   type WorkspaceReviewItem,
 } from "@asobeast/shared";
 import {
+  appsInView,
   departedReviews,
   emptyQueue,
   inQueue,
@@ -16,6 +17,7 @@ import {
   periodWords,
   queueCounts,
   queueFilters,
+  queueStatsFilters,
   queueView,
   shownReviews,
   type ReviewQueueView,
@@ -131,6 +133,54 @@ describe("queueFilters", () => {
 
   it("leaves the period out for any time", () => {
     expect(queueFilters({ ...VIEW, since: "any" })).not.toHaveProperty("since");
+  });
+});
+
+describe("queueStatsFilters", () => {
+  it("keeps the apps, the store, the folder and the period alone", () => {
+    expect(
+      queueStatsFilters({
+        ...VIEW,
+        queue: "drafts",
+        app: ["app-2", "app-1"],
+        store: "GOOGLE_PLAY",
+        folder: "folder-1",
+        score: 2,
+        sort: "newest",
+      }),
+    ).toEqual({
+      appId: ["app-1", "app-2"],
+      store: "GOOGLE_PLAY",
+      folderId: "folder-1",
+      since: "90d",
+    });
+  });
+
+  it("leaves the period out for any time", () => {
+    expect(queueStatsFilters({ ...VIEW, since: "any" })).toEqual({});
+  });
+});
+
+describe("appsInView", () => {
+  const APPS = [
+    { id: "app-1", store: "APP_STORE", folderId: "folder-1" },
+    { id: "app-2", store: "GOOGLE_PLAY", folderId: null },
+    { id: "app-3", store: "APP_STORE", folderId: null },
+  ] as const;
+
+  it.each([
+    ["every app without a filter", {}, ["app-1", "app-2", "app-3"]],
+    ["the chosen apps", { app: ["app-2", "gone"] }, ["app-2"]],
+    ["the apps of a store", { store: "APP_STORE" }, ["app-1", "app-3"]],
+    ["the apps of a folder", { folder: "folder-1" }, ["app-1"]],
+    [
+      "the apps every filter keeps",
+      { app: ["app-1", "app-2"], store: "GOOGLE_PLAY" },
+      ["app-2"],
+    ],
+  ] as const)("names %s", (_, over, ids) => {
+    const view = { ...VIEW, ...over } as ReviewQueueView;
+    expect(appsInView(APPS, view).map(({ id }) => id)).toEqual(ids);
   });
 });
 

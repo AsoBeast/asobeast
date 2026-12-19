@@ -4,9 +4,11 @@ import {
   type ReviewSort,
 } from "@asobeast/shared";
 import type { ReviewFilters } from "@/lib/api";
-import { presetToRange, type RatingsRange } from "@/lib/ranges";
+import { rangeStart, type RatingsRange } from "@/lib/ranges";
 
 export const REVIEWS_SHOW_ALL_LIMIT = QUERY_BOUNDS.reviewsLimit.max;
+
+export const REPLY_STATS_WAIT_MS = 1_000;
 
 export interface ReviewView {
   score: number | null;
@@ -23,7 +25,7 @@ export function reviewFilters(
   return {
     score: score ?? undefined,
     version: version || undefined,
-    from: since ? presetToRange(since).from : undefined,
+    from: rangeStart(since),
     replyState: replyState ?? undefined,
     sort: sort === "newest" ? undefined : sort,
     limit,

@@ -146,14 +146,18 @@ import {
   patchReply,
   postReply,
   REPLY_POST_COOKIE,
+  REPLY_STATS_COOKIE,
   ReplyRefusal,
+  replyStatsOf,
   resetReviewReplies,
   setGuidelines,
   withdrawReply,
+  withReply,
 } from "./review-replies.mts";
 import { REPLY_TEMPLATES_COOKIE, templateShelfOf } from "./reply-templates.mts";
 import {
   listWorkspaceReviews,
+  workspaceReplyStats,
   queueStateOf,
   resetWorkspaceReviews,
   REVIEW_QUEUE_COOKIE,
@@ -6249,6 +6253,16 @@ const routes: Route[] = [
         : (dataset.reviewThemes ?? EMPTY_REVIEW_THEMES),
     (req) => hasCookie(req, "e2e_themes_failing", "1"),
   ),
+  appRoute(
+    /^\/apps\/([^/]+)\/reviews\/reply-stats$/,
+    ({ detail, reviews }, query, req) =>
+      replyStatsOf(
+        reviews.reviews.map((review) => withReply(detail.id, review)),
+        query,
+        cookieValue(req, REPLY_STATS_COOKIE),
+      ),
+    (req) => hasCookie(req, REPLY_STATS_COOKIE, "failing"),
+  ),
   {
     method: "GET",
     pattern: /^\/reviews$/,
@@ -6263,6 +6277,26 @@ const routes: Route[] = [
         listWorkspaceReviews(
           reviewQueueIn(req),
           new URL(path, "http://localhost").searchParams,
+        ),
+      );
+    },
+  },
+  {
+    method: "GET",
+    pattern: /^\/reviews\/reply-stats$/,
+    handler: (_p, req, res) => {
+      const path = req.url ?? "/";
+      const times = cookieValue(req, REPLY_STATS_COOKIE);
+      if (times === "failing") {
+        return json(res, 500, errorEnvelope(500, path));
+      }
+      json(
+        res,
+        200,
+        workspaceReplyStats(
+          reviewQueueIn(req),
+          new URL(path, "http://localhost").searchParams,
+          times,
         ),
       );
     },

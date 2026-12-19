@@ -34,6 +34,10 @@ export function presetDays(preset: DayPreset): number {
   return Number(preset.replace("d", ""));
 }
 
+export const rangeStart = (
+  preset: DayPreset | null | undefined,
+): string | undefined => (preset ? presetToRange(preset).from : undefined);
+
 export function presetToRange(preset: DayPreset): {
   from: string;
   to: string;

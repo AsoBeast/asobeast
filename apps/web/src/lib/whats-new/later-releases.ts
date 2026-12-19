@@ -24,6 +24,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "new",
+        title: "See how many reviews you answer, and how fast",
+        text: "Above your reviews you now see the share that has a reply, split by stars, and how long a reply usually takes. Both follow the period you choose, for one app or for all of them.",
+      },
+      {
+        kind: "new",
         title: "An alert when a competitor's ratings jump",
         text: "Hear about the day a competitor gains far more ratings than usual, by email or in your chat tool, next to its listing changes. The alert is off until you turn on Competitor rating jump in the rules of an alert in Settings.",
       },

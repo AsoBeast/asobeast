@@ -392,7 +392,7 @@ test("each ratings distribution row stays on one line on a laptop and a phone", 
   for (const width of [1512, 375]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/apps/app-1/reviews");
-    const row = page.getByRole("listitem").filter({ hasText: "5 star" });
+    const row = page.getByRole("listitem").filter({ hasText: "17,230" });
 
     await expect(row).toBeVisible();
     const label = await row.getByText("5 star").boundingBox();

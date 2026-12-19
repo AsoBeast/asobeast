@@ -1,6 +1,6 @@
 import type { Store, StoreConnectionState } from "@asobeast/shared";
 
-type ListedApp = { id: string; store: Store };
+export type ListedApp = { id: string; store: Store };
 
 export const listsAppStore = (apps: readonly ListedApp[]): boolean =>
   apps.some(({ store }) => store === "APP_STORE");

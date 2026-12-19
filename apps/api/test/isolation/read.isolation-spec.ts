@@ -930,6 +930,23 @@ describe('Read isolation', () => {
     });
   });
 
+  it('counts no reply for a foreign app', async () => {
+    const response = await fixture.a.agent
+      .get('/reviews/reply-stats')
+      .query({ appId: fixture.b.appleAppId })
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      reviews: 0,
+      replied: 0,
+      timedReplies: 0,
+      medianReplySeconds: null,
+    });
+    await fixture.a.agent
+      .get(`/apps/${fixture.b.appleAppId}/reviews/reply-stats`)
+      .expect(404);
+  });
+
   it('serves the personal token the same rows as the session', async () => {
     const bySession = await fixture.a.agent.get('/apps').expect(200);
     const byToken = await request(fixture.app.getHttpServer())

@@ -2,6 +2,14 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { errorEnvelope } from "./fixtures.mts";
 import { holdRequest, pressFromKeyboard } from "./held-request.mts";
 import { activateTwiceInOneTask, hydrated } from "./hydrated.mts";
+import {
+  replyRate,
+  replyTime,
+  seedStats,
+  STATS_REQUEST,
+  statsRequests,
+} from "./reply-figures.mts";
+import { REPLY_STATS_COOKIE } from "./review-replies.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
 import {
@@ -370,6 +378,181 @@ test.describe("the queue", () => {
       .first()
       .click();
     await expect(page).toHaveURL(/\/reviews$/);
+  });
+});
+
+test.describe("the reply rate of every app", () => {
+  test.beforeEach(({ context }) => seedQueue(context, "lab"));
+
+  const uncounted = (page: Page) =>
+    page.getByText(
+      "Replies written in App Store Connect are not counted for every app here.",
+    );
+
+  test("counts the reviews of the last 90 days in every app", async ({
+    context,
+    page,
+  }) => {
+    await seedStats(context, "time");
+    await page.goto("/reviews");
+
+    await expect(replyRate(page)).toContainText("38%");
+    await expect(replyRate(page)).toContainText(
+      "3 of 8 reviews · 5 without a reply",
+    );
+    await expect(replyTime(page)).toContainText("14 hours");
+  });
+
+  test("follows the app, store, folder and period filters of the page", async ({
+    page,
+  }) => {
+    await page.goto("/reviews");
+    await expect(replyRate(page)).toContainText("3 of 8 reviews");
+    const sent = statsRequests(page);
+
+    await (
+      await hydrated(page.getByRole("combobox", { name: "Filter by date" }))
+    ).click();
+    await page.getByRole("option", { name: "Any time" }).click();
+    await expect(replyRate(page)).toContainText("3 of 9 reviews");
+
+    await pickFacet(page, "store", "Google Play");
+    await expect(replyRate(page)).toContainText("2 of 4 reviews");
+    await pressFromKeyboard(
+      page.getByRole("button", { name: /^Remove Store/ }),
+    );
+    await expect(replyRate(page)).toContainText("3 of 9 reviews");
+
+    await pickFacet(page, "folder", QUEUE_FOLDER.name);
+    await expect(replyRate(page)).toContainText("1 of 5 reviews");
+    await pressFromKeyboard(
+      page.getByRole("button", { name: /^Remove Folder/ }),
+    );
+    await pickFacet(page, "app", "Tile Quest · Google Play · DE");
+    await expect(replyRate(page)).toContainText("2 of 4 reviews");
+
+    expect(sent.map(({ search }) => search)).toEqual([
+      "",
+      "?store=GOOGLE_PLAY",
+      `?folderId=${QUEUE_FOLDER.id}`,
+      `?appId=${QUEUE_PLAY_APP}`,
+    ]);
+  });
+
+  test("stays the same when the tab, the stars or the order change", async ({
+    page,
+  }) => {
+    await page.goto("/reviews");
+    await expect(replyRate(page)).toContainText("3 of 8 reviews");
+    const sent = statsRequests(page);
+
+    await (await hydrated(queueTab(page, "All"))).click();
+    await expect(rows(page)).toHaveCount(8);
+    await page.getByRole("button", { name: "1", exact: true }).click();
+    await expect(rows(page)).toHaveCount(2);
+    await page.getByRole("combobox", { name: "Sort reviews" }).click();
+    await page.getByRole("option", { name: "Newest first" }).click();
+    await expect(rows(page).first()).toContainText("Notes vanish");
+    await expect(page).toHaveURL(/sort=newest/);
+
+    await expect(replyRate(page)).toContainText("3 of 8 reviews");
+    expect(sent).toEqual([]);
+  });
+
+  test("counts a posted reply at once and keeps the row of the open composer", async ({
+    context,
+    page,
+  }) => {
+    await seedCookies(context, {
+      [STORE_CONNECTION_COOKIE]: "queue",
+      [REVIEW_ACCESS_COOKIE]: "allowed",
+    });
+    await page.goto("/reviews");
+    await expect(replyRate(page)).toContainText("3 of 8 reviews");
+    await openReply(page, "Sync is slow.");
+    await replyField(page).fill("Version 2 syncs faster.");
+
+    await composer(page)
+      .getByRole("button", { name: "Post to App Store" })
+      .click();
+    await page
+      .getByRole("alertdialog", { name: "Post this reply publicly?" })
+      .getByRole("button", { name: "Post", exact: true })
+      .click();
+
+    await expect(replyRate(page)).toContainText(
+      "4 of 8 reviews · 4 without a reply",
+    );
+    await expect(
+      row(page, "Sync is slow.").getByRole("region", {
+        name: "Reply to review",
+      }),
+    ).toBeVisible();
+    await expect(replyField(page)).toHaveValue("Version 2 syncs faster.");
+  });
+
+  test("says when App Store replies are not counted for every app", async ({
+    context,
+    page,
+  }) => {
+    await page.goto("/reviews");
+    await expect(uncounted(page)).toBeVisible();
+
+    await pickFacet(page, "store", "Google Play");
+    await expect(replyRate(page)).toContainText("2 of 4 reviews");
+    await expect(uncounted(page)).toHaveCount(0);
+
+    await page.goto("/reviews?queue=drafts");
+    await expectTexts(page, ["Fun puzzles."]);
+    await expect(unseenNote(page)).toHaveCount(0);
+    await expect(uncounted(page)).toBeVisible();
+
+    await seedCookies(context, {
+      [STORE_CONNECTION_COOKIE]: "queue",
+      [REVIEW_ACCESS_COOKIE]: "allowed",
+    });
+    const answered = page.waitForResponse(/\/api\/backend\/store-connections$/);
+    await page.reload();
+    await (await answered).finished();
+    await expect(replyRate(page)).toContainText("3 of 8 reviews");
+    await expect(uncounted(page)).toHaveCount(0);
+  });
+
+  test("keeps the list when it cannot be read", async ({ context, page }) => {
+    await seedStats(context, "failing");
+    await page.goto("/reviews");
+
+    await expect(
+      page.getByText("Could not load the reply rate."),
+    ).toBeVisible();
+    await expectTexts(page, WAITING);
+
+    await context.clearCookies({ name: REPLY_STATS_COOKIE });
+    const again = page.waitForRequest(STATS_REQUEST);
+    await pressFromKeyboard(page.getByRole("button", { name: "Retry" }));
+    await again;
+    await expect(replyRate(page)).toContainText("3 of 8 reviews");
+  });
+
+  test("is left out where no review is stored", async ({ context, page }) => {
+    await seedQueue(context, "none");
+    await page.goto("/reviews");
+
+    await expect(page.getByText("No reviews stored yet")).toBeVisible();
+    await expect(replyRate(page)).toHaveCount(0);
+  });
+
+  test("fits a phone", async ({ context, page }) => {
+    await seedStats(context, "few");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/reviews");
+
+    await expect(replyTime(page)).toContainText("Not enough replies yet");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
   });
 });
 

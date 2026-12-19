@@ -5,3 +5,8 @@ export const REVIEWS_MAIN =
 
 export const REVIEWS_RAIL =
   "flex min-w-0 flex-col gap-6 empty:hidden @5xl/reviews:col-span-4";
+
+export const REPLY_STATS_ROW =
+  "flex flex-col gap-3 border-b border-border-subtle px-4 py-3 max-sm:px-3";
+
+export const REPLY_STATS_FIGURES = "flex flex-wrap gap-x-10 gap-y-3";
