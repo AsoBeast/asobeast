@@ -229,6 +229,11 @@ const BY_ID = [
     path: (w: IsolationWorkspace) => `/apps/${w.appleAppId}/reviews/themes`,
   },
   {
+    name: 'GET /apps/:id/reviews/themes?compare=previous',
+    path: (w: IsolationWorkspace) =>
+      `/apps/${w.appleAppId}/reviews/themes?from=2026-11-01&compare=previous`,
+  },
+  {
     name: 'GET /apps/:id/reviews/histogram',
     path: (w: IsolationWorkspace) => `/apps/${w.appleAppId}/reviews/histogram`,
   },

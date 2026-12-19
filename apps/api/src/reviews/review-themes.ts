@@ -1,7 +1,9 @@
 import {
+  FadedReviewTheme,
   QUERY_BOUNDS,
   REVIEW_THEME_KINDS,
   ReviewTheme,
+  ReviewThemeChange,
   ReviewThemeKind,
   tokenize,
 } from '@asobeast/shared';
@@ -15,6 +17,11 @@ export const REVIEW_THEME_LIMITS: Record<ReviewThemeKind, number> = {
   praise: 4,
 };
 export const REVIEW_THEME_SURPRISE = 2;
+export const REVIEW_THEME_COMPARED_REVIEWS = 20;
+export const REVIEW_THEME_CHANGE_MENTIONS = 5;
+export const REVIEW_THEME_CHANGE_RATIO = 2;
+export const REVIEW_THEME_CHANGE_SURPRISE = 2;
+export const REVIEW_THEME_FADED_LIMIT = 3;
 
 const THEME_MAX_WORDS = 4;
 const SHADOW_SHARE = 0.75;
@@ -88,15 +95,17 @@ type PhraseReader = (review: ThemeReview) => Set<string>;
 function phraseReader(options: ThemeOptions): PhraseReader {
   const read = new Map<string, Set<string>>();
   return (review) => {
-    const known = read.get(review.id);
+    const words = `${review.title ?? ''} ${review.text}`;
+    const key = `${review.id} ${words}`;
+    const known = read.get(key);
     if (known) return known;
-    const detected = textLanguages(`${review.title ?? ''} ${review.text}`);
+    const detected = textLanguages(words);
     const languages = [...new Set([...options.languages, ...detected])];
     const phrases = reviewPhrases(review, languages, {
       maxWords: THEME_MAX_WORDS,
       ignored: options.ignored,
     });
-    read.set(review.id, phrases);
+    read.set(key, phrases);
     return phrases;
   };
 }
@@ -170,15 +179,16 @@ function shorterPhrasesOf(phrase: string): string[] {
   return shorter;
 }
 
+const covers = (longer: Counts, shorter: Counts): boolean =>
+  longer.mentions >= shorter.mentions * SHADOW_SHARE;
+
 function withoutShadowed(candidates: Candidate[]): Candidate[] {
   const byPhrase = new Map(candidates.map((theme) => [theme.phrase, theme]));
   const shadowed = new Set<string>();
   for (const longer of candidates) {
     for (const phrase of shorterPhrasesOf(longer.phrase)) {
       const shorter = byPhrase.get(phrase);
-      if (shorter && longer.mentions >= shorter.mentions * SHADOW_SHARE) {
-        shadowed.add(phrase);
-      }
+      if (shorter && covers(longer, shorter)) shadowed.add(phrase);
     }
   }
   return candidates.filter((theme) => !shadowed.has(theme.phrase));
@@ -189,13 +199,12 @@ const strongestFirst = (a: Candidate, b: Candidate) =>
   b.mentions - a.mentions ||
   a.phrase.localeCompare(b.phrase);
 
-export function reviewThemes(
+function rankedThemes(
   baseline: readonly ThemeReview[],
   shown: readonly ThemeReview[],
-  options: ThemeOptions,
+  negativeScoreMax: number,
+  phrasesOf: PhraseReader,
 ): ReviewTheme[] {
-  const phrasesOf = phraseReader(options);
-  const { negativeScoreMax } = options;
   const visible = countsOf(shown, negativeScoreMax, phrasesOf);
   const candidates = judgementsOf(
     baseline,
@@ -219,4 +228,128 @@ export function reviewThemes(
         negative,
       })),
   );
+}
+
+export function reviewThemes(
+  baseline: readonly ThemeReview[],
+  shown: readonly ThemeReview[],
+  options: ThemeOptions,
+): ReviewTheme[] {
+  return rankedThemes(
+    baseline,
+    shown,
+    options.negativeScoreMax,
+    phraseReader(options),
+  );
+}
+
+export interface PhraseShare {
+  mentions: number;
+  reviews: number;
+}
+
+function outgrows(larger: PhraseShare, smaller: PhraseShare): boolean {
+  return (
+    larger.mentions >= REVIEW_THEME_CHANGE_MENTIONS &&
+    larger.mentions * smaller.reviews >=
+      smaller.mentions * larger.reviews * REVIEW_THEME_CHANGE_RATIO
+  );
+}
+
+function isSurprising(period: PhraseShare, previous: PhraseShare): boolean {
+  const reviews = period.reviews + previous.reviews;
+  const mentions = period.mentions + previous.mentions;
+  const difference =
+    period.mentions * previous.reviews - previous.mentions * period.reviews;
+  return (
+    difference ** 2 * reviews >=
+    REVIEW_THEME_CHANGE_SURPRISE ** 2 *
+      period.reviews *
+      previous.reviews *
+      mentions *
+      (reviews - mentions)
+  );
+}
+
+export function themeChange(
+  period: PhraseShare,
+  previous: PhraseShare,
+): ReviewThemeChange {
+  if (!isSurprising(period, previous)) return 'steady';
+  if (outgrows(period, previous)) {
+    return previous.mentions === 0 ? 'new' : 'rising';
+  }
+  return outgrows(previous, period) ? 'fading' : 'steady';
+}
+
+export interface ThemeSets {
+  period: readonly ThemeReview[];
+  shown: readonly ThemeReview[];
+  previous: readonly ThemeReview[];
+}
+
+export interface ComparedThemes {
+  themes: ReviewTheme[];
+  faded: FadedReviewTheme[];
+}
+
+interface ReadPeriod {
+  reviews: number;
+  counts: Map<string, Counts>;
+}
+
+const shareOf = (phrase: string, { reviews, counts }: ReadPeriod) => ({
+  mentions: counts.get(phrase)?.mentions ?? 0,
+  reviews,
+});
+
+function phrasesStoodFor(phrase: string, counts: Map<string, Counts>) {
+  const longer = counts.get(phrase);
+  return shorterPhrasesOf(phrase).filter((each) => {
+    const shorter = counts.get(each);
+    return longer && shorter && covers(longer, shorter);
+  });
+}
+
+export function comparedThemes(
+  { period, shown, previous }: ThemeSets,
+  options: ThemeOptions,
+): ComparedThemes | null {
+  if (
+    Math.min(period.length, previous.length) < REVIEW_THEME_COMPARED_REVIEWS
+  ) {
+    return null;
+  }
+  const { negativeScoreMax } = options;
+  const phrasesOf = phraseReader(options);
+  const read = (reviews: readonly ThemeReview[]): ReadPeriod => ({
+    reviews: reviews.length,
+    counts: countsOf(reviews, negativeScoreMax, phrasesOf),
+  });
+  const now = read(period);
+  const before = read(previous);
+  const changeOf = (phrase: string) =>
+    themeChange(shareOf(phrase, now), shareOf(phrase, before));
+  const mentionsOf = (phrase: string) => ({
+    periodMentions: shareOf(phrase, now).mentions,
+    previousMentions: shareOf(phrase, before).mentions,
+  });
+  const hasFaded = (phrase: string) =>
+    [phrase, ...phrasesStoodFor(phrase, before.counts)].every(
+      (each) => changeOf(each) === 'fading',
+    );
+
+  const themes = rankedThemes(period, shown, negativeScoreMax, phrasesOf).map(
+    (theme) => ({
+      ...theme,
+      change: changeOf(theme.phrase),
+      ...mentionsOf(theme.phrase),
+    }),
+  );
+  const listed = new Set(themes.map(({ phrase }) => phrase));
+  const faded = rankedThemes(previous, previous, negativeScoreMax, phrasesOf)
+    .filter(({ phrase }) => !listed.has(phrase) && hasFaded(phrase))
+    .slice(0, REVIEW_THEME_FADED_LIMIT)
+    .map(({ phrase, kind }) => ({ phrase, kind, ...mentionsOf(phrase) }));
+  return { themes, faded };
 }

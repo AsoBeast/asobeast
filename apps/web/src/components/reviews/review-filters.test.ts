@@ -6,6 +6,7 @@ import {
   narrowsReviews,
   REVIEWS_SHOW_ALL_LIMIT,
   reviewFilters,
+  themeFilters,
   type ReviewView,
 } from "./review-filters";
 
@@ -74,5 +75,21 @@ describe("countsFilters", () => {
     expect(countsFilters(VIEW)).toEqual(
       countsFilters({ ...VIEW, sort: "newest", replyState: "replied" }),
     );
+  });
+});
+
+describe("themeFilters", () => {
+  it("compares with the period before once a period is chosen", () => {
+    const view = { ...VIEW, since: "30d" } as const;
+
+    expect(themeFilters(view)).toEqual({
+      ...reviewFilters(view),
+      compare: "previous",
+    });
+    expect(reviewFilters(view)).not.toHaveProperty("compare");
+  });
+
+  it("compares nothing without a period", () => {
+    expect(themeFilters(VIEW).compare).toBeUndefined();
   });
 });

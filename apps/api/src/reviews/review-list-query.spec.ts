@@ -102,6 +102,25 @@ describe('reviewScopeWhere', () => {
       reviewedAt: { gte: from },
     });
   });
+
+  it('adds the day the period ends before', () => {
+    const from = new Date('2026-10-19T00:00:00.000Z');
+    const before = new Date('2026-11-19T00:00:00.000Z');
+
+    expect(reviewScopeWhere('app_1', { from, before })).toEqual({
+      appId: 'app_1',
+      reviewedAt: { gte: from, lt: before },
+    });
+  });
+
+  it('takes an end without a start', () => {
+    const before = new Date('2026-11-19T00:00:00.000Z');
+
+    expect(reviewScopeWhere('app_1', { before })).toEqual({
+      appId: 'app_1',
+      reviewedAt: { lt: before },
+    });
+  });
 });
 
 describe('reviewsWhere', () => {

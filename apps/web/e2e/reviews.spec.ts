@@ -541,8 +541,12 @@ test("a failing themes request keeps the reviews page and offers a retry", async
 test("retrying a failed themes request keeps focus on Retry", async ({
   page,
 }) => {
-  await page.route("**/api/backend/apps/app-1/reviews/themes*", (route) =>
-    route.fulfill({ status: 500, json: { statusCode: 500 } }),
+  await page.route(
+    "**/api/backend/apps/app-1/reviews/themes*",
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await route.fulfill({ status: 500, json: { statusCode: 500 } });
+    },
   );
   await page.goto("/apps/app-1/reviews");
   await replyTab(page, /Needs reply/).click();

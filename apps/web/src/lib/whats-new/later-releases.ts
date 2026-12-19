@@ -29,6 +29,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "new",
+        title: "See what people mention more and less than before",
+        text: "Choose a period on the Reviews page of an app, and What people mention tells which complaints and praise are new, rising or fading compared with the period before, with the share of reviews then and now.",
+      },
+      {
+        kind: "new",
         title: "An alert when a competitor's ratings jump",
         text: "Hear about the day a competitor gains far more ratings than usual, by email or in your chat tool, next to its listing changes. The alert is off until you turn on Competitor rating jump in the rules of an alert in Settings.",
       },

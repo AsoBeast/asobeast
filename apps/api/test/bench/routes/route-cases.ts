@@ -240,6 +240,14 @@ export const ROUTE_CASES: RouteCase[] = [
     params: onPlay,
   }),
   routeCase({
+    template: '/apps/{id}/reviews/themes',
+    variant: 'compare',
+    query: (ids) => ({
+      compare: 'previous',
+      from: ids.reviewMidpoint,
+    }),
+  }),
+  routeCase({
     template: '/reviews',
     variant: 'queue',
     query: (ids) => ({

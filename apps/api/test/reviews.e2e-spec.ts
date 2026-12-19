@@ -4,10 +4,12 @@ import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient, Store } from '@prisma/client';
 import {
+  addUtcDays,
   ApiErrorEnvelope,
   RatingsHistogram,
   ReviewList,
   ReviewThemes,
+  utcDayOf,
 } from '@asobeast/shared';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
@@ -1043,5 +1045,205 @@ describe('ReviewsController (e2e)', () => {
 
     await api.get(`/apps/${seeded.id}/reviews?replyState=open`).expect(400);
     await api.get(`/apps/${seeded.id}/reviews?sort=oldest`).expect(400);
+  });
+
+  describe('themes against the period before', () => {
+    const daysAgo = (days: number) => addUtcDays(utcDayOf(Date.now()), -days);
+    const noon = (days: number) => new Date(`${daysAgo(days)}T12:00:00.000Z`);
+    const from = () => daysAgo(30);
+
+    const written = (
+      appId: string,
+      count: number,
+      text: string,
+      days: number,
+      version = '2.0.0',
+    ) =>
+      Array.from({ length: count }, (_, index) => ({
+        appId,
+        reviewId: `${version}-${text}-${days}-${index}`,
+        score: text === 'Dark mode' ? 5 : 1,
+        text,
+        version,
+        reviewedAt: noon(days),
+      }));
+
+    const bothPeriods = (appId: string, version?: string) => [
+      ...written(appId, 10, 'Sync fails', 5, version),
+      ...written(appId, 30, 'Dark mode', 5, version),
+      ...written(appId, 8, 'Login broken', 40, version),
+      ...written(appId, 32, 'Dark mode', 40, version),
+    ];
+
+    const comparedOf = async (
+      appId: string,
+      query: Record<string, string | number> = {},
+    ) =>
+      (
+        await api
+          .get(`/apps/${appId}/reviews/themes`)
+          .query({ compare: 'previous', from: from(), ...query })
+          .expect(200)
+      ).body as ReviewThemes;
+
+    const changesOf = ({ themes }: ReviewThemes) =>
+      themes.map(({ phrase, change, periodMentions, previousMentions }) => ({
+        phrase,
+        change,
+        periodMentions,
+        previousMentions,
+      }));
+
+    const CHANGES = [
+      {
+        phrase: 'sync fails',
+        change: 'new',
+        periodMentions: 10,
+        previousMentions: 0,
+      },
+      {
+        phrase: 'dark mode',
+        change: 'steady',
+        periodMentions: 30,
+        previousMentions: 32,
+      },
+    ];
+
+    it('says how each theme changed against the period before', async () => {
+      const { id } = await seedApp();
+      await prisma.review.createMany({ data: bothPeriods(id) });
+
+      const compared = await comparedOf(id);
+
+      expect(changesOf(compared)).toEqual(CHANGES);
+      expect(compared.comparison).toEqual({
+        period: { from: daysAgo(30), to: daysAgo(0), reviews: 40 },
+        previous: { from: daysAgo(61), to: daysAgo(31), reviews: 40 },
+        faded: [
+          {
+            phrase: 'login broken',
+            kind: 'complaint',
+            periodMentions: 0,
+            previousMentions: 8,
+          },
+        ],
+      });
+    });
+
+    it('keeps the comparison when stars and a reply state narrow the list', async () => {
+      const { id } = await seedApp();
+      await prisma.review.createMany({ data: bothPeriods(id) });
+      const replied = await prisma.review.findMany({
+        where: { appId: id, text: 'Sync fails' },
+        take: 4,
+        select: { id: true },
+      });
+      await prisma.review.updateMany({
+        where: { id: { in: replied.map((review) => review.id) } },
+        data: { repliedAt: new Date() },
+      });
+
+      const all = await comparedOf(id);
+      const narrowed = await comparedOf(id, {
+        score: 1,
+        replyState: 'needs_reply',
+      });
+
+      expect(narrowed.themes).toEqual([
+        {
+          ...CHANGES[0],
+          kind: 'complaint',
+          mentions: 6,
+          negative: 6,
+        },
+      ]);
+      expect(narrowed.comparison).toEqual(all.comparison);
+    });
+
+    it('compares reviews of one version only', async () => {
+      const { id } = await seedApp();
+      await prisma.review.createMany({
+        data: [...bothPeriods(id, '2.0.0'), ...bothPeriods(id, '1.9.0')],
+      });
+
+      expect(changesOf(await comparedOf(id, { version: '2.0.0' }))).toEqual(
+        CHANGES,
+      );
+    });
+
+    it('answers no comparison under twenty reviews', async () => {
+      const { id } = await seedApp();
+      await prisma.review.createMany({
+        data: [
+          ...written(id, 10, 'Sync fails', 5),
+          ...written(id, 30, 'Dark mode', 5),
+          ...written(id, 19, 'Dark mode', 40),
+        ],
+      });
+
+      const { comparison, themes } = await comparedOf(id);
+
+      expect(comparison).toBeNull();
+      expect(themes).toHaveLength(2);
+      for (const theme of themes) {
+        expect(Object.keys(theme)).toEqual([
+          'phrase',
+          'kind',
+          'mentions',
+          'negative',
+        ]);
+      }
+    });
+
+    it('counts a review of the first day in the period and one a millisecond earlier in the period before', async () => {
+      const { id } = await seedApp();
+      const firstInstant = new Date(`${from()}T00:00:00.000Z`);
+      const [first, last] = written(id, 2, 'Widget', 30);
+      await prisma.review.createMany({
+        data: [
+          ...bothPeriods(id),
+          { ...first, reviewedAt: firstInstant },
+          { ...last, reviewedAt: new Date(firstInstant.getTime() - 1) },
+        ],
+      });
+
+      const { comparison } = await comparedOf(id);
+
+      expect(comparison?.period.reviews).toBe(41);
+      expect(comparison?.previous.reviews).toBe(41);
+    });
+
+    it('answers exactly as before without compare', async () => {
+      const { id } = await seedApp();
+      await prisma.review.createMany({ data: bothPeriods(id) });
+
+      const { text } = await api
+        .get(`/apps/${id}/reviews/themes`)
+        .query({ from: from() })
+        .expect(200);
+
+      expect(text).not.toMatch(/comparison|change|periodMentions/);
+    });
+
+    it('refuses compare without from, an unknown compare, and compare on the list', async () => {
+      const { id } = await seedApp();
+
+      await api.get(`/apps/${id}/reviews/themes?compare=previous`).expect(400);
+      await api
+        .get(`/apps/${id}/reviews/themes?compare=next&from=${from()}`)
+        .expect(400);
+      await api
+        .get(`/apps/${id}/reviews?compare=previous&from=${from()}`)
+        .expect(400);
+    });
+
+    it('answers no comparison for a first day long ago or after today', async () => {
+      const { id } = await seedApp();
+      await prisma.review.createMany({ data: bothPeriods(id) });
+
+      for (const day of ['1000-01-01', daysAgo(-1)]) {
+        expect((await comparedOf(id, { from: day })).comparison).toBeNull();
+      }
+    });
   });
 });

@@ -6107,6 +6107,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "compare",
+            "required": false,
+            "in": "query",
+            "description": "Compare each theme with the period of the same length right before `from`. Needs `from`",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "previous"
+              ]
+            }
           }
         ],
         "responses": {
