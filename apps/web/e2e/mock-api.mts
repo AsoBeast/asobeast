@@ -6406,7 +6406,7 @@ const routes: Route[] = [
         setTimeout(
           () =>
             replyAnswer(res, path, 200, () =>
-              postReply(id, store, review, outcome, body),
+              postReply(id, store, review, { ...body, outcome }),
             ),
           REPLY_POST_DELAY_MS,
         );

@@ -41,45 +41,50 @@ export const STORE_REPLY_REFUSAL =
 export const PLAY_NO_WITHDRAW =
   "Google Play offers no way to remove a reply through its API. Edit or remove it in Play Console.";
 
-const POST_FAILURES: Record<string, { status: number; message: string }> = {
-  forbidden: {
-    status: 403,
-    message:
-      "This App Store Connect key cannot respond to reviews. Connect a key with the Admin or Customer Support role.",
-  },
-  refused: {
-    status: 422,
-    message:
-      "App Store Connect refused the reply: This review already has a response.",
-  },
-  missing: {
-    status: 404,
-    message:
-      "This review was not found in App Store Connect. Apple's feed and App Store Connect can disagree for a few days.",
-  },
-  unreachable: {
-    status: 502,
-    message: "App Store Connect did not answer: connection refused",
-  },
-  ratelimited: {
-    status: 429,
-    message: "App Store Connect asked to slow down. Try again in 1 minute.",
-  },
-};
+const POST_FAILURES = new Map(
+  Object.entries({
+    forbidden: {
+      status: 403,
+      message:
+        "This App Store Connect key cannot respond to reviews. Connect a key with the Admin or Customer Support role.",
+    },
+    refused: {
+      status: 422,
+      message:
+        "App Store Connect refused the reply: This review already has a response.",
+    },
+    missing: {
+      status: 404,
+      message:
+        "This review was not found in App Store Connect. Apple's feed and App Store Connect can disagree for a few days.",
+    },
+    unreachable: {
+      status: 502,
+      message: "App Store Connect did not answer: connection refused",
+    },
+    ratelimited: {
+      status: 429,
+      message: "App Store Connect asked to slow down. Try again in 1 minute.",
+    },
+  }),
+);
 
 type StoredStoreReply = ReviewItem["replyText"];
 
-const STORE_CHANGES: Record<
+const STORE_CHANGES = new Map<
   string,
   (stored: StoredStoreReply) => StoredStoreReply
-> = {
-  changed: () => LIVE_REPLY,
-  "changed-twice": (stored) =>
-    stored === LIVE_REPLY || stored === LATER_LIVE_REPLY
-      ? LATER_LIVE_REPLY
-      : LIVE_REPLY,
-  removed: () => null,
-};
+>([
+  ["changed", () => LIVE_REPLY],
+  [
+    "changed-twice",
+    (stored) =>
+      stored === LIVE_REPLY || stored === LATER_LIVE_REPLY
+        ? LATER_LIVE_REPLY
+        : LIVE_REPLY,
+  ],
+  ["removed", () => null],
+]);
 
 const keyOf = (appId: string, reviewId: string) => `${appId}:${reviewId}`;
 
@@ -207,7 +212,7 @@ function refuseStoreChange(
   outcome: string,
 ): void {
   const known = review.replyText ?? null;
-  const live = STORE_CHANGES[outcome]?.(known);
+  const live = STORE_CHANGES.get(outcome)?.(known);
   if (live === undefined || live === known) return;
   const key = keyOf(appId, review.id);
   storeSides.set(key, {
@@ -226,10 +231,12 @@ export function postReply(
   appId: string,
   store: Store,
   review: ReviewItem,
-  outcome: string | undefined,
-  { onlyIfUnchanged }: ReviewReplyPostRequest,
+  {
+    outcome,
+    onlyIfUnchanged,
+  }: ReviewReplyPostRequest & { outcome: string | undefined },
 ): ReviewReplyPostResult {
-  const refused = outcome ? POST_FAILURES[outcome] : undefined;
+  const refused = outcome ? POST_FAILURES.get(outcome) : undefined;
   if (refused) throw new ReplyRefusal(refused.message, refused.status);
   if (outcome && onlyIfUnchanged) refuseStoreChange(appId, review, outcome);
   const text = review.reply?.text.trim();
