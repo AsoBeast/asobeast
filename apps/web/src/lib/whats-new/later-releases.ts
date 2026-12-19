@@ -29,8 +29,8 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "improved",
-        title: "No more replacing a teammate's reply by accident",
-        text: "Before a reply is posted, AsoBeast reads the review from the store again. If somebody answered there in the meantime, you see their reply next to yours and choose which one stays.",
+        title: "A warning before you replace a newer reply",
+        text: "Before a reply is posted, AsoBeast reads the review from the store again. If it holds an answer AsoBeast did not know yet, such as one written in the store's own console, you see it next to yours and choose which one stays.",
       },
       {
         kind: "fixed",
