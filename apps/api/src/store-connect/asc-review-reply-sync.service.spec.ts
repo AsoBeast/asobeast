@@ -5,6 +5,7 @@ import {
   AscForbiddenError,
   AscRateLimitedError,
   AscRejectedKeyError,
+  AscUnreachableError,
 } from './asc-errors';
 import {
   ASC_ANSWERED_REVIEW_MAX_PAGES,
@@ -463,6 +464,40 @@ describe('AscReviewReplySync', () => {
       expect(tx.review.updateMany.mock.calls[0][0].data).toEqual({
         replyCheckedAt: ANY_DATE,
       });
+    });
+
+    it.each([
+      new AscError('down', 500, null),
+      new AscForbiddenError('no', 403, 'FORBIDDEN_ERROR'),
+    ])(
+      'keeps a reply apple will not show and checks the next: %s',
+      async (error) => {
+        const { sync, api, tx } = harness({
+          rows: [answeredRow('r1'), answeredRow('r2')],
+        });
+        api.hasResponse.mockRejectedValueOnce(error);
+
+        await expect(sync.run(VISIBLE)).resolves.toEqual({
+          changed: 0,
+          cleared: 1,
+        });
+        expect(tx.review.updateMany.mock.calls[0][0].data).toEqual({
+          replyCheckedAt: ANY_DATE,
+        });
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('review r1'));
+      },
+    );
+
+    it('asks for no other review once apple stops answering', async () => {
+      const { sync, api } = harness({
+        rows: [answeredRow('r1'), answeredRow('r2')],
+      });
+      api.hasResponse.mockRejectedValue(new AscUnreachableError('timeout'));
+
+      await sync.run(VISIBLE);
+
+      expect(api.hasResponse).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('app_1'));
     });
 
     it('asks for no reply it cannot clear', async () => {

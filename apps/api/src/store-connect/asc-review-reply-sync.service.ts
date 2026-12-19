@@ -9,10 +9,12 @@ import {
 import { matchAnsweredReviews } from '../reviews/asc-answered-match';
 import { REPLY_UNPOSTED, REVIEW_UNANSWERED } from '../reviews/reply-resets';
 import {
+  AscError,
   AscForbiddenError,
   AscRateLimitedError,
   AscRejectedKeyError,
   isNotFound,
+  isSkippableError,
 } from './asc-errors';
 import type { AscAnsweredReview, AscReviewsApi } from './asc-reviews-api';
 import {
@@ -187,7 +189,7 @@ export class AscReviewReplySync {
       .slice(0, ASC_REMOVED_REPLY_CHECKS);
     let cleared = 0;
     for (const row of candidates) {
-      const isRemoved = await this.isRemoved(api, row.storeReviewId);
+      const isRemoved = await this.isRemoved(api, row);
       const isWritten = await this.write(appId, row, {
         review: isRemoved ? REVIEW_UNANSWERED : {},
         reply: isRemoved && row.reply?.postedAt ? REPLY_UNPOSTED : undefined,
@@ -199,13 +201,17 @@ export class AscReviewReplySync {
 
   private async isRemoved(
     api: AscReviewsApi,
-    storeReviewId: string,
+    { id, storeReviewId }: KeptRow,
   ): Promise<boolean> {
     try {
       return !(await api.hasResponse(storeReviewId));
     } catch (error) {
       if (isNotFound(error)) return false;
-      throw error;
+      if (!(error instanceof AscError && isSkippableError(error))) throw error;
+      this.logger.warn(
+        `the reply of review ${id} stays until Apple shows it: ${error.message}`,
+      );
+      return false;
     }
   }
 
