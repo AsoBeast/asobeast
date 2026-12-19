@@ -14,6 +14,7 @@ import {
   STORE_CONSOLES,
   needsAdminKey,
   replyAccessLine,
+  reviewAccessLine,
   verifiedLine,
 } from "./store-connection-copy";
 import { phraseText } from "./moment-phrase";
@@ -284,6 +285,34 @@ describe("google play copy", () => {
     expect(forbidden({ ...PLAY, credential: "googleAccount" }).text).toContain(
       PLAY_REPLIES_NEED_CONSENT,
     );
+  });
+});
+
+describe("reviewAccessLine", () => {
+  const textOf = (reviewAccess: StoreConnectionItem["reviewAccess"]) =>
+    reviewAccessLine({ ...ITEM, reviewAccess });
+
+  it("says whether App Store replies are read", () => {
+    expect(textOf("allowed")).toEqual({
+      tone: "muted",
+      text: "Read every day",
+    });
+    expect(textOf("unknown")).toEqual({ tone: "muted", text: "Not read yet" });
+    expect(reviewAccessLine(ITEM)).toEqual(textOf("unknown"));
+    expect(textOf("forbidden")).toEqual({
+      tone: "muted",
+      text: "This key cannot read reviews. Connect a key with the Admin, App Manager, Customer Support, Developer or Marketing role.",
+    });
+  });
+
+  it("says nothing for Google Play", () => {
+    expect(
+      reviewAccessLine({
+        ...ITEM,
+        store: "GOOGLE_PLAY",
+        reviewAccess: "allowed",
+      }),
+    ).toBeNull();
   });
 });
 
