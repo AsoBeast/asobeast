@@ -95,15 +95,17 @@ type PhraseReader = (review: ThemeReview) => Set<string>;
 function phraseReader(options: ThemeOptions): PhraseReader {
   const read = new Map<string, Set<string>>();
   return (review) => {
-    const known = read.get(review.id);
+    const words = `${review.title ?? ''} ${review.text}`;
+    const key = `${review.id} ${words}`;
+    const known = read.get(key);
     if (known) return known;
-    const detected = textLanguages(`${review.title ?? ''} ${review.text}`);
+    const detected = textLanguages(words);
     const languages = [...new Set([...options.languages, ...detected])];
     const phrases = reviewPhrases(review, languages, {
       maxWords: THEME_MAX_WORDS,
       ignored: options.ignored,
     });
-    read.set(review.id, phrases);
+    read.set(key, phrases);
     return phrases;
   };
 }

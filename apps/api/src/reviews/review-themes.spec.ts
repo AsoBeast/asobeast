@@ -461,6 +461,19 @@ describe('comparedThemes', () => {
     expect(compared?.faded).toEqual([]);
   });
 
+  it('counts the text on screen when a review was edited between the reads', () => {
+    const syncFails = times(10, 'Sync fails', 1);
+    const edited = syncFails.map((read, index) =>
+      index < 7 ? { ...read, text: 'Battery drains' } : read,
+    );
+
+    expect(
+      compare([...syncFails, ...filler(30)], filler(40), edited)?.themes,
+    ).toMatchObject([
+      { phrase: 'sync fails', mentions: 3, periodMentions: 10 },
+    ]);
+  });
+
   it('lists a faded theme when nothing stands out now', () => {
     const compared = compare(
       filler(40),
