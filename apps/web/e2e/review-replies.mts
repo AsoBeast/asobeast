@@ -10,10 +10,13 @@ import {
   type ReviewReplyDraftResult,
   type ReviewReplyItem,
   type ReviewReplyPatchRequest,
+  type ReviewReplyPostRequest,
   type ReviewReplyPostResult,
   type ReviewReplyState,
   type ReviewTranslation,
   type Store,
+  STORE_REPLY_CHANGED,
+  type StoreReplyChangedDetail,
   UNKNOWN_LANGUAGE,
 } from "@asobeast/shared";
 
@@ -29,6 +32,12 @@ const storeSides = new Map<
 
 export const REPLY_POST_COOKIE = "e2e_reply_post";
 export const REPLY_POSTER = "owner@example.com";
+export const LIVE_REPLY =
+  "Hi Jordan, this is Sam from support. We are on it and will write again tomorrow.";
+export const LATER_LIVE_REPLY =
+  "Hi Jordan, Sam again. The fix is in review at the store now.";
+export const STORE_REPLY_REFUSAL =
+  "The reply in the store is not the one AsoBeast knew, so nothing was posted.";
 export const PLAY_NO_WITHDRAW =
   "Google Play offers no way to remove a reply through its API. Edit or remove it in Play Console.";
 
@@ -58,6 +67,20 @@ const POST_FAILURES: Record<string, { status: number; message: string }> = {
   },
 };
 
+type StoredStoreReply = ReviewItem["replyText"];
+
+const STORE_CHANGES: Record<
+  string,
+  (stored: StoredStoreReply) => StoredStoreReply
+> = {
+  changed: () => LIVE_REPLY,
+  "changed-twice": (stored) =>
+    stored === LIVE_REPLY || stored === LATER_LIVE_REPLY
+      ? LATER_LIVE_REPLY
+      : LIVE_REPLY,
+  removed: () => null,
+};
+
 const keyOf = (appId: string, reviewId: string) => `${appId}:${reviewId}`;
 
 const storeLabel = (store: Store) =>
@@ -65,10 +88,16 @@ const storeLabel = (store: Store) =>
 
 export class ReplyRefusal extends Error {
   readonly status: number;
+  readonly storeReply?: StoreReplyChangedDetail;
 
-  constructor(message: string, status = 400) {
+  constructor(
+    message: string,
+    status = 400,
+    storeReply?: StoreReplyChangedDetail,
+  ) {
     super(message);
     this.status = status;
+    this.storeReply = storeReply;
   }
 }
 
@@ -172,14 +201,37 @@ export function patchReply(
   return next;
 }
 
+function refuseStoreChange(
+  appId: string,
+  review: ReviewItem,
+  outcome: string,
+): void {
+  const known = review.replyText ?? null;
+  const live = STORE_CHANGES[outcome]?.(known);
+  if (live === undefined || live === known) return;
+  const key = keyOf(appId, review.id);
+  storeSides.set(key, {
+    repliedAt: live === null ? null : new Date().toISOString(),
+    replyText: live,
+  });
+  if (review.reply) replies.set(key, { ...review.reply, post: null });
+  throw new ReplyRefusal(STORE_REPLY_REFUSAL, 409, {
+    code: STORE_REPLY_CHANGED,
+    text: live,
+    review: withReply(appId, review),
+  });
+}
+
 export function postReply(
   appId: string,
   store: Store,
   review: ReviewItem,
-  failure: string | undefined,
+  outcome: string | undefined,
+  { onlyIfUnchanged }: ReviewReplyPostRequest,
 ): ReviewReplyPostResult {
-  const refused = failure ? POST_FAILURES[failure] : undefined;
+  const refused = outcome ? POST_FAILURES[outcome] : undefined;
   if (refused) throw new ReplyRefusal(refused.message, refused.status);
+  if (outcome && onlyIfUnchanged) refuseStoreChange(appId, review, outcome);
   const text = review.reply?.text.trim();
   if (!review.reply || !text) {
     throw new ReplyRefusal("Save a reply before posting it.");

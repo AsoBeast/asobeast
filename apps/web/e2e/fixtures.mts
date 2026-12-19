@@ -4551,6 +4551,13 @@ DATASETS[APP_POSTING_ID] = {
   detail: { ...APP_1_DETAIL, id: APP_POSTING_ID, name: "Posting Lab" },
 };
 
+export const APP_POSTING_FOCUS_ID = "app-posting-focus";
+
+DATASETS[APP_POSTING_FOCUS_ID] = {
+  ...DATASETS[APP_REPLIES_ID],
+  detail: { ...APP_1_DETAIL, id: APP_POSTING_FOCUS_ID, name: "Posting Lab" },
+};
+
 export const APP_GP_POSTING_ID = "app-gp-posting";
 
 DATASETS[APP_GP_POSTING_ID] = {

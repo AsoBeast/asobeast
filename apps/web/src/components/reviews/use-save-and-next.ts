@@ -1,20 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useSingleFlight } from "@/lib/single-flight";
+import { useMounted } from "@/lib/use-mounted";
 
 export function useSaveAndNext(
   onSave: () => Promise<unknown>,
   onNext?: () => void | Promise<void>,
 ) {
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
   const going = useMutation({
     mutationFn: async () => {
       await onSave();

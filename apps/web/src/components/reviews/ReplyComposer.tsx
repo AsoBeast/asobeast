@@ -13,6 +13,7 @@ import { ReplyDraftControls } from "./ReplyDraftControls";
 import { ReplyFooter, StoreReplyNotice } from "./ReplyStoreNotes";
 import { ReplyTemplatesMenu } from "./ReplyTemplatesMenu";
 import { SaveAndNextButton } from "./SaveAndNextButton";
+import { StoreReplyChangedDialog } from "./StoreReplyChangedDialog";
 import { UnfilledVariablesLine } from "./UnfilledVariablesLine";
 import { WithdrawReplyButton } from "./WithdrawReplyButton";
 import type { ReplyMeasure } from "./reply-text";
@@ -196,6 +197,7 @@ export function ReplyComposer({
     copy,
     toggleMark,
     discard,
+    storeReply,
     publish,
     retract,
   } = useReplyComposer({ appId, review, store });
@@ -305,6 +307,12 @@ export function ReplyComposer({
         </Button>
       </div>
       <ReplyFooter access={access} store={store} posted={posted} />
+      <StoreReplyChangedDialog
+        {...storeReply}
+        store={store}
+        text={trimmed}
+        textRef={textRef}
+      />
     </section>
   );
 }

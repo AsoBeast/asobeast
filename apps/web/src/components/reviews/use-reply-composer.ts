@@ -90,12 +90,17 @@ export function useReplyComposer({
     }
   };
 
-  const { publish, retract } = useStorePosting({
+  const { change, keep, publish, retract } = useStorePosting({
     store,
     saveIfChanged,
     post,
     withdraw,
   });
+
+  const replace = () => {
+    if (unusable) keep();
+    else publish();
+  };
 
   const toggleMark = () => {
     if (busy) return;
@@ -128,6 +133,7 @@ export function useReplyComposer({
     copy,
     toggleMark,
     discard,
+    storeReply: { change, onKeep: keep, onReplace: replace },
     publish,
     retract,
   };
