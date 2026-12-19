@@ -141,6 +141,13 @@ const olderThan = (
 export class AscReviewsApi {
   constructor(private readonly requester: AscRequester) {}
 
+  async seesApp(appId: string): Promise<boolean> {
+    const apps = await this.requester.page(
+      `/v1/apps?filter[id]=${encodeURIComponent(appId)}&fields[apps]=name`,
+    );
+    return apps.some(({ id }) => id === appId);
+  }
+
   async customerReviews(
     appId: string,
     query: ReviewListQuery,

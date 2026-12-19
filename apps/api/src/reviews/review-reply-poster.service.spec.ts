@@ -18,7 +18,10 @@ import { PlayForbiddenError } from '../store-connect/play/play-publisher-api';
 import type { PlayPublisherApi } from '../store-connect/play/play-publisher-api';
 import type { StoreConnectionService } from '../store-connect/store-connection.service';
 import type { AscReviewLocator } from './asc-review-locator.service';
-import { REPLY_ROLE_NEEDED } from './review-reply-post-errors';
+import {
+  APP_OUTSIDE_TEAM,
+  REPLY_ROLE_NEEDED,
+} from './review-reply-post-errors';
 import {
   NO_KEPT_REPLY,
   NOTHING_POSTED,
@@ -97,6 +100,7 @@ function harness(options: Options = {}) {
     ),
   };
   const asc = {
+    seesApp: jest.fn().mockResolvedValue(true),
     respond: jest.fn().mockResolvedValue({
       id: 'response-1',
       state: 'PENDING_PUBLISH',
@@ -364,6 +368,42 @@ describe('ReviewReplyPoster', () => {
       expect(tx.reviewReply.upsert).not.toHaveBeenCalled();
     },
   );
+
+  it.each([
+    ['post', 'respond'],
+    ['withdraw', 'deleteResponse'],
+  ] as const)(
+    'names the team of an app the key cannot see on a %s and marks nothing',
+    async (action, call) => {
+      const { poster, asc, connections, tx } = harness({
+        postedAt: EDITED,
+        storeResponseId: 'response-1',
+      });
+      asc[call].mockRejectedValueOnce(
+        new AscForbiddenError('no', 403, 'FORBIDDEN_ERROR'),
+      );
+      asc.seesApp.mockResolvedValueOnce(false);
+
+      const refusal = poster[action]('app-1', 'rev-1', 'user-1');
+      await expect(refusal).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(refusal).rejects.toThrow(APP_OUTSIDE_TEAM);
+      expect(asc.seesApp).toHaveBeenCalledWith('1234');
+      expect(connections.markReplyAccess).not.toHaveBeenCalled();
+      expect(connections.markRejected).not.toHaveBeenCalled();
+      expect(tx.review.updateMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('asks for the app only after a role refusal', async () => {
+    const { poster, asc } = harness();
+    await poster.post('app-1', 'rev-1', 'user-1');
+    asc.respond.mockRejectedValueOnce(new AscError('no', 409, 'ENTITY_ERROR'));
+    await expect(
+      poster.post('app-1', 'rev-1', 'user-1'),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+
+    expect(asc.seesApp).not.toHaveBeenCalled();
+  });
 
   it('turns a rejected key into 422 and marks the connection rejected', async () => {
     const { poster, asc, connections, tx } = harness();
