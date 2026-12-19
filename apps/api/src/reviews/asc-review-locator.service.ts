@@ -3,6 +3,7 @@ import { appStoreTerritoryOf } from '@asobeast/shared';
 import { addDays } from '../analytics/analytics.support';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
+  AscCustomerReview,
   AscReviewsApi,
   ReviewListQuery,
 } from '../store-connect/asc-reviews-api';
@@ -22,10 +23,11 @@ export class AscReviewNotFoundError extends Error {
 
 export interface LocatableReview extends StoredReview {
   id: string;
-  reply: { storeReviewId: string | null } | null;
+  storeReviewId: string | null;
 }
 
 export interface LocatableApp {
+  id: string;
   storeAppId: string;
   country: string;
 }
@@ -52,20 +54,37 @@ export class AscReviewLocator {
     app: LocatableApp,
     review: LocatableReview,
   ): Promise<string> {
-    const remembered = review.reply?.storeReviewId;
-    if (remembered) return remembered;
+    if (review.storeReviewId) return review.storeReviewId;
     const candidates = await api.customerReviews(
       app.storeAppId,
       listQuery(app.country, review),
     );
-    const match = matchCustomerReview(review, candidates);
+    const match = matchCustomerReview(
+      review,
+      await this.withoutHeld(app.id, review.id, candidates),
+    );
     if (!match) throw new AscReviewNotFoundError();
-    if (review.reply) {
-      await this.prisma.reviewReply.updateMany({
-        where: { reviewId: review.id },
-        data: { storeReviewId: match.id },
-      });
-    }
+    await this.prisma.review.updateMany({
+      where: { id: review.id, appId: app.id },
+      data: { storeReviewId: match.id },
+    });
     return match.id;
+  }
+
+  private async withoutHeld(
+    appId: string,
+    reviewId: string,
+    candidates: AscCustomerReview[],
+  ): Promise<AscCustomerReview[]> {
+    const holders = await this.prisma.review.findMany({
+      where: {
+        appId,
+        id: { not: reviewId },
+        storeReviewId: { in: candidates.map(({ id }) => id) },
+      },
+      select: { storeReviewId: true },
+    });
+    const held = new Set(holders.map(({ storeReviewId }) => storeReviewId));
+    return candidates.filter(({ id }) => !held.has(id));
   }
 }

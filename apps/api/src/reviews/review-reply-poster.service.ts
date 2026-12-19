@@ -27,6 +27,7 @@ import {
   type LocatableApp,
   type LocatableReview,
 } from './asc-review-locator.service';
+import { REPLY_WITHDRAWN, REVIEW_UNANSWERED } from './reply-resets';
 import { assertWithinReplyLimit } from './review-replies.service';
 import { CONNECT_FIRST, postRefusalOf } from './review-reply-post-errors';
 import { ReviewsService } from './reviews.service';
@@ -43,7 +44,6 @@ interface PostTarget {
     reviewId: string;
     reply: {
       text: string;
-      storeReviewId: string | null;
       storeResponseId: string | null;
       postedAt: Date | null;
     } | null;
@@ -53,18 +53,8 @@ interface PostTarget {
 interface Posted {
   postedAt: Date;
   state: ReviewPostState;
-  storeReviewId: string | null;
   storeResponseId: string | null;
 }
-
-const UNPOSTED = {
-  postedAt: null,
-  postedText: null,
-  postState: null,
-  storeResponseId: null,
-  postedByUserId: null,
-  repliedAt: null,
-};
 
 const MISSING = 404;
 
@@ -102,23 +92,11 @@ export class ReviewReplyPoster {
       postedAt: posted.postedAt,
       postedText: text,
       postState: posted.state,
-      storeReviewId: posted.storeReviewId,
       storeResponseId: posted.storeResponseId,
       postedByUserId: userId,
       repliedAt: posted.postedAt,
     };
     await this.prisma.withTransaction(async (tx) => {
-      await tx.reviewReply.upsert({
-        where: { reviewId },
-        create: {
-          reviewId,
-          appId,
-          workspaceId,
-          text,
-          ...columns,
-        },
-        update: columns,
-      });
       await tx.review.updateMany({
         where: { id: reviewId, appId, repliedAt: null, score: review.score },
         data: {
@@ -129,6 +107,17 @@ export class ReviewReplyPoster {
       await tx.review.updateMany({
         where: { id: reviewId, appId },
         data: { repliedAt: posted.postedAt, replyText: text },
+      });
+      await tx.reviewReply.upsert({
+        where: { reviewId },
+        create: {
+          reviewId,
+          appId,
+          workspaceId,
+          text,
+          ...columns,
+        },
+        update: columns,
       });
     });
     await this.bestEffort(
@@ -157,15 +146,13 @@ export class ReviewReplyPoster {
       await api.deleteResponse(responseId);
     });
     await this.prisma.withTransaction(async (tx) => {
-      await tx.reviewReply.updateMany({ where: { reviewId }, data: UNPOSTED });
       await tx.review.updateMany({
         where: { id: reviewId, appId },
-        data: {
-          repliedAt: null,
-          replyText: null,
-          firstRepliedAt: null,
-          scoreAtReply: null,
-        },
+        data: REVIEW_UNANSWERED,
+      });
+      await tx.reviewReply.updateMany({
+        where: { reviewId },
+        data: REPLY_WITHDRAWN,
       });
     });
     return { review: await this.reviews.item(appId, reviewId) };
@@ -180,16 +167,10 @@ export class ReviewReplyPoster {
       app.store,
       await this.connections.openAppStoreReviews(),
     );
-    const { storeReviewId, response } = await this.respond(
-      api,
-      app,
-      review,
-      text,
-    );
+    const response = await this.respond(api, app, review, text);
     return {
       postedAt: new Date(),
       state: response.state === 'PUBLISHED' ? 'published' : 'pending',
-      storeReviewId,
       storeResponseId: response.id,
     };
   }
@@ -199,23 +180,16 @@ export class ReviewReplyPoster {
     app: PostTarget['app'],
     review: PostTarget['review'],
     text: string,
-  ): Promise<{ storeReviewId: string; response: AscReviewResponse }> {
-    const storeReviewId = await this.locator.locate(api, app, review);
+  ): Promise<AscReviewResponse> {
     try {
-      return {
-        storeReviewId,
-        response: await api.respond(storeReviewId, text),
-      };
+      return await api.respond(
+        await this.locator.locate(api, app, review),
+        text,
+      );
     } catch (error) {
-      if (!review.reply?.storeReviewId || !isMissing(error)) throw error;
-      const located = await this.locator.locate(api, app, {
-        ...review,
-        reply: { ...review.reply, storeReviewId: null },
-      });
-      return {
-        storeReviewId: located,
-        response: await api.respond(located, text),
-      };
+      if (!review.storeReviewId || !isMissing(error)) throw error;
+      const unlocated = { ...review, storeReviewId: null };
+      return api.respond(await this.locator.locate(api, app, unlocated), text);
     }
   }
 
@@ -232,7 +206,6 @@ export class ReviewReplyPoster {
     return {
       postedAt: reply.lastEdited,
       state: 'published',
-      storeReviewId: null,
       storeResponseId: null,
     };
   }
@@ -278,6 +251,7 @@ export class ReviewReplyPoster {
     const app = await this.prisma.app.findFirst({
       where: { id: appId },
       select: {
+        id: true,
         store: true,
         storeAppId: true,
         country: true,
@@ -291,6 +265,7 @@ export class ReviewReplyPoster {
       select: {
         id: true,
         reviewId: true,
+        storeReviewId: true,
         userName: true,
         score: true,
         title: true,
@@ -299,7 +274,6 @@ export class ReviewReplyPoster {
         reply: {
           select: {
             text: true,
-            storeReviewId: true,
             storeResponseId: true,
             postedAt: true,
           },

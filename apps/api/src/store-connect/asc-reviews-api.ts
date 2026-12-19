@@ -1,6 +1,7 @@
 import { AscError } from './asc-errors';
 import {
   createdResource,
+  includedResource,
   type AscRequester,
   type Resource,
 } from './asc-requester';
@@ -9,6 +10,9 @@ export const ASC_REVIEW_FIELDS =
   'rating,title,body,reviewerNickname,createdDate,territory';
 const REVIEW_PAGE_SIZE = 200;
 const MISSING = 404;
+const RESPONSE_TYPE = 'customerReviewResponses';
+const RESPONSE_RELATION = 'response';
+const RESPONSE_FIELDS = 'responseBody,lastModifiedDate,state';
 
 export interface AscCustomerReview {
   id: string;
@@ -28,6 +32,27 @@ export interface AscReviewResponse {
   lastModifiedDate: string;
 }
 
+export interface AscPublishedReply {
+  responseId: string;
+  text: string;
+  repliedAt: Date;
+  state: AscResponseState;
+}
+
+export interface AscAnsweredReview extends AscCustomerReview {
+  reply: AscPublishedReply | null;
+}
+
+export interface AnsweredReviewList {
+  reviews: AscAnsweredReview[];
+  complete: boolean;
+}
+
+export interface AnsweredListQuery {
+  territory: string | null;
+  maxPages: number;
+}
+
 export interface ReviewListQuery {
   territory: string | null;
   rating?: number;
@@ -36,7 +61,9 @@ export interface ReviewListQuery {
 }
 
 type ReviewAttributes = Partial<Omit<AscCustomerReview, 'id'>>;
-type ResponseAttributes = Partial<Omit<AscReviewResponse, 'id'>>;
+type ResponseAttributes = Partial<
+  Omit<AscReviewResponse, 'id'> & { responseBody: string }
+>;
 
 const toCustomerReview = ({
   id,
@@ -51,15 +78,54 @@ const toCustomerReview = ({
   territory: attributes?.territory ?? '',
 });
 
+function toPublishedReply(
+  response: Resource<ResponseAttributes> | null,
+): AscPublishedReply | null {
+  const { responseBody, lastModifiedDate, state } = response?.attributes ?? {};
+  const repliedAt = new Date(lastModifiedDate ?? '');
+  if (!response || !responseBody?.trim() || Number.isNaN(repliedAt.getTime())) {
+    return null;
+  }
+  return {
+    responseId: response.id,
+    text: responseBody,
+    repliedAt,
+    state: state ?? 'PENDING_PUBLISH',
+  };
+}
+
+const toAnsweredReview = (
+  review: Resource<ReviewAttributes>,
+  included: readonly Resource<unknown>[],
+): AscAnsweredReview => ({
+  ...toCustomerReview(review),
+  reply: toPublishedReply(
+    includedResource<ResponseAttributes>(review, RESPONSE_RELATION, included),
+  ),
+});
+
+const territoryFilter = (territory: string | null): string =>
+  territory === null
+    ? ''
+    : `filter[territory]=${encodeURIComponent(territory)}&`;
+
+const answeredPath = (appId: string, territory: string | null): string =>
+  [
+    `/v1/apps/${encodeURIComponent(appId)}/customerReviews?`,
+    `exists[publishedResponse]=true&include=${RESPONSE_RELATION}&`,
+    territoryFilter(territory),
+    `sort=-createdDate&limit=${REVIEW_PAGE_SIZE}`,
+    `&fields[customerReviews]=${ASC_REVIEW_FIELDS},${RESPONSE_RELATION}`,
+    `&fields[${RESPONSE_TYPE}]=${RESPONSE_FIELDS}`,
+  ].join('');
+
 const listPath = (
   appId: string,
   { territory, rating }: ReviewListQuery,
 ): string =>
   [
     `/v1/apps/${encodeURIComponent(appId)}/customerReviews?`,
-    territory === null
-      ? ''
-      : `filter[territory]=${encodeURIComponent(territory)}&`,
+    territoryFilter(territory),
     rating === undefined ? '' : `filter[rating]=${rating}&`,
     `sort=-createdDate&limit=${REVIEW_PAGE_SIZE}&fields[customerReviews]=${ASC_REVIEW_FIELDS}`,
   ].join('');
@@ -93,14 +159,44 @@ export class AscReviewsApi {
     return reviews;
   }
 
+  async answeredReviews(
+    appId: string,
+    { territory, maxPages }: AnsweredListQuery,
+  ): Promise<AnsweredReviewList> {
+    const reviews: AscAnsweredReview[] = [];
+    let complete = false;
+    let pages = 0;
+    for await (const page of this.requester.listPages<ReviewAttributes>(
+      answeredPath(appId, territory),
+    )) {
+      reviews.push(
+        ...page.data.map((review) => toAnsweredReview(review, page.included)),
+      );
+      complete = page.last;
+      pages += 1;
+      if (pages >= maxPages) break;
+    }
+    return { reviews, complete };
+  }
+
+  async hasResponse(reviewId: string): Promise<boolean> {
+    const { data, included } = await this.requester.one(
+      `/v1/customerReviews/${encodeURIComponent(reviewId)}?include=${RESPONSE_RELATION}`,
+    );
+    return (
+      Boolean(data.relationships?.[RESPONSE_RELATION]?.data) ||
+      included.some(({ type }) => type === RESPONSE_TYPE)
+    );
+  }
+
   async respond(reviewId: string, text: string): Promise<AscReviewResponse> {
     const response = await this.requester.send(
       {
         method: 'POST',
-        path: '/v1/customerReviewResponses',
+        path: `/v1/${RESPONSE_TYPE}`,
         body: {
           data: {
-            type: 'customerReviewResponses',
+            type: RESPONSE_TYPE,
             attributes: { responseBody: text },
             relationships: {
               review: { data: { type: 'customerReviews', id: reviewId } },
@@ -123,7 +219,7 @@ export class AscReviewsApi {
       await this.requester.send(
         {
           method: 'DELETE',
-          path: `/v1/customerReviewResponses/${encodeURIComponent(responseId)}`,
+          path: `/v1/${RESPONSE_TYPE}/${encodeURIComponent(responseId)}`,
         },
         false,
       );

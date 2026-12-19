@@ -1,0 +1,44 @@
+{
+  "data": [
+    {
+      "type": "customerReviews",
+      "id": "00000031-c19d-0025-83af-0ce600000004",
+      "attributes": {
+        "rating": 5,
+        "title": "Calm",
+        "body": "Helps me focus every day.",
+        "reviewerNickname": "evening walk",
+        "createdDate": "2026-09-01T07:00:00-07:00",
+        "territory": "USA"
+      },
+      "relationships": {
+        "response": {
+          "data": {
+            "type": "customerReviewResponses",
+            "id": "a1b2c3d4-0000-4000-8000-000000000004"
+          }
+        }
+      }
+    }
+  ],
+  "included": [
+    {
+      "type": "customerReviewResponses",
+      "id": "a1b2c3d4-0000-4000-8000-000000000004",
+      "attributes": {
+        "responseBody": "Thank you, that means a lot.",
+        "lastModifiedDate": "2026-09-02T10:15:00-07:00",
+        "state": "PUBLISHED"
+      }
+    }
+  ],
+  "links": {
+    "self": "https://api.appstoreconnect.apple.com/v1/apps/123/customerReviews"
+  },
+  "meta": {
+    "paging": {
+      "total": 4,
+      "limit": 200
+    }
+  }
+}

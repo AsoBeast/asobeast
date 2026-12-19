@@ -119,6 +119,7 @@ import {
 import {
   STORE_CONNECT_OFF_COOKIE,
   STORE_CONNECTION_ACTIVE,
+  REVIEW_ACCESS_COOKIE,
   STORE_CONNECTION_COOKIE,
   PLAY_BUCKET,
   PLAY_CONNECTION_ACTIVE,
@@ -133,6 +134,7 @@ import {
   storeConnectionOf,
   storeConnectionState,
   withReplyAccess,
+  withReviewAccess,
 } from "./store-connections.mts";
 import {
   discardReply,
@@ -3782,14 +3784,17 @@ const routes: Route[] = [
       json(
         res,
         200,
-        withReplyAccess(
-          storeConnectionState(
-            cookieValue(req, STORE_CONNECTION_COOKIE),
-            hasCookie(req, STORE_CONNECT_OFF_COOKIE, "1"),
-            cookieValue(req, PLAY_CONNECTION_COOKIE),
-            hasCookie(req, GOOGLE_SIGN_IN_COOKIE, "1"),
+        withReviewAccess(
+          withReplyAccess(
+            storeConnectionState(
+              cookieValue(req, STORE_CONNECTION_COOKIE),
+              hasCookie(req, STORE_CONNECT_OFF_COOKIE, "1"),
+              cookieValue(req, PLAY_CONNECTION_COOKIE),
+              hasCookie(req, GOOGLE_SIGN_IN_COOKIE, "1"),
+            ),
+            cookieValue(req, REPLY_ACCESS_COOKIE),
           ),
-          cookieValue(req, REPLY_ACCESS_COOKIE),
+          cookieValue(req, REVIEW_ACCESS_COOKIE),
         ),
       ),
   },

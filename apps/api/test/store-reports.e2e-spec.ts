@@ -20,6 +20,7 @@ import { funnelUpserts } from '../src/store-connect/store-funnel-rows';
 import {
   ADMIN_KEY_NEEDED,
   PARTIAL_SYNC,
+  REPORTS_ROLE_NEEDED,
 } from '../src/store-connect/asc-report-sync.service';
 import { importedMonths } from '../src/store-connect/play/play-report-sync.service';
 import { StoreReportSyncService } from '../src/store-connect/store-report-sync.service';
@@ -866,6 +867,25 @@ describe('Store report sync (e2e)', () => {
       status: 'active',
       reportAccess: 'readOnly',
       lastError: ADMIN_KEY_NEEDED,
+    });
+    expect(state.connections[0].apps[0].state).toBe('forbidden');
+  });
+
+  it('keeps a Customer Support key connected', async () => {
+    scriptApple();
+    harness.asc.on(
+      'GET',
+      /\/analyticsReportRequests\?/,
+      refusal(403, 'FORBIDDEN_ERROR'),
+    );
+
+    await run();
+
+    const state = (await owner.get('/store-connections').expect(200))
+      .body as StoreConnectionState;
+    expect(state.connections[0]).toMatchObject({
+      status: 'active',
+      lastError: REPORTS_ROLE_NEEDED,
     });
     expect(state.connections[0].apps[0].state).toBe('forbidden');
   });

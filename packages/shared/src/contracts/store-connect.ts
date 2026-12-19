@@ -48,6 +48,7 @@ export interface StoreConnectionItem {
   apps: StoreConnectionApp[];
   bucket?: string | null;
   replyAccess?: StoreReplyAccess;
+  reviewAccess?: StoreReplyAccess;
   credential?: StoreCredentialKind;
 }
 

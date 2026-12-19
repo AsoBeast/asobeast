@@ -1,4 +1,4 @@
-import { ASC_RETRY_PAUSE_MS } from './asc-requester';
+import { ASC_RETRY_PAUSE_MS, type ListPage } from './asc-requester';
 import {
   AscError,
   AscRateLimitedError,
@@ -13,6 +13,8 @@ import {
 
 const instancesPage1 = ascFixture('instances-page-1');
 const instancesPage2 = ascFixture('instances-page-2');
+const answeredPage1 = ascFixture('answered-reviews-page-1');
+const answeredPage2 = ascFixture('answered-reviews-page-2');
 
 const read = { method: 'GET', path: '/v1/apps?filter[id]=111' } as const;
 
@@ -30,6 +32,39 @@ describe('AscRequester.page', () => {
     expect(requests[1].path).toBe(
       '/v1/analyticsReports/r-engagement-standard/instances?filter%5Bgranularity%5D=DAILY&cursor=Mg.AJ8&limit=200',
     );
+  });
+});
+
+describe('AscRequester.listPages', () => {
+  const listed = async (...bodies: unknown[]) => {
+    const { requester } = recordedRequester(...bodies.map((body) => ok(body)));
+    const pages: ListPage<unknown>[] = [];
+    for await (const page of requester.listPages(read.path)) pages.push(page);
+    return pages;
+  };
+
+  it('yields what a page includes and says which page is the last', async () => {
+    const pages = await listed(answeredPage1, answeredPage2);
+
+    expect(pages.map(({ last }) => last)).toEqual([false, true]);
+    expect(pages.map(({ included }) => included.map(({ id }) => id))).toEqual([
+      [
+        'a1b2c3d4-0000-4000-8000-000000000003',
+        'a1b2c3d4-0000-4000-8000-000000000001',
+        'a1b2c3d4-0000-4000-8000-000000000002',
+      ],
+      ['a1b2c3d4-0000-4000-8000-000000000004'],
+    ]);
+  });
+
+  it.each([
+    ['no included list', {}],
+    ['an included value that is not a list', { included: 'x' }],
+    ['included entries that are not resources', { included: [null, {}] }],
+  ])('reads a page with %s as including nothing', async (_, rest) => {
+    const [page] = await listed({ data: [], ...rest });
+
+    expect(page.included).toEqual([]);
   });
 });
 

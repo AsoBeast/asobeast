@@ -65,6 +65,7 @@ function harness(options: Options = {}) {
   const prisma = {
     app: {
       findFirst: jest.fn().mockResolvedValue({
+        id: 'app-1',
         store,
         storeAppId: store === 'APP_STORE' ? '1234' : 'com.focus',
         country: 'us',
@@ -80,12 +81,12 @@ function harness(options: Options = {}) {
         title: 'Crashes',
         text: 'It crashes',
         reviewedAt: EDITED,
+        storeReviewId: options.storeReviewId ?? null,
         reply:
           options.text === null
             ? null
             : {
                 text: options.text ?? '  Thanks, fixed in 3.5  ',
-                storeReviewId: options.storeReviewId ?? null,
                 storeResponseId: options.storeResponseId ?? null,
                 postedAt: options.postedAt ?? null,
               },
@@ -200,8 +201,12 @@ describe('ReviewReplyPoster', () => {
 
     expect(locator.locate).toHaveBeenCalledWith(
       asc,
-      expect.objectContaining({ storeAppId: '1234', country: 'us' }),
-      expect.objectContaining({ id: 'rev-1' }),
+      expect.objectContaining({
+        id: 'app-1',
+        storeAppId: '1234',
+        country: 'us',
+      }),
+      expect.objectContaining({ id: 'rev-1', storeReviewId: null }),
     );
     expect(asc.respond).toHaveBeenCalledWith(
       'asc-review-9',
@@ -210,10 +215,10 @@ describe('ReviewReplyPoster', () => {
     expect(writes.reply).toMatchObject({
       postedText: 'Thanks, fixed in 3.5',
       postState: 'pending',
-      storeReviewId: 'asc-review-9',
       storeResponseId: 'response-1',
       postedByUserId: 'user-1',
     });
+    expect(writes.reply).not.toHaveProperty('storeReviewId');
     const { postedAt, repliedAt } = writes.reply as Record<string, Date>;
     expect(postedAt).toBeInstanceOf(Date);
     expect(repliedAt).toBe(postedAt);
@@ -256,14 +261,14 @@ describe('ReviewReplyPoster', () => {
     const [, , relocated] = locator.locate.mock.lastCall as [
       unknown,
       unknown,
-      { reply: { storeReviewId: string | null } },
+      { storeReviewId: string | null },
     ];
-    expect(relocated.reply.storeReviewId).toBeNull();
+    expect(relocated.storeReviewId).toBeNull();
     expect(asc.respond).toHaveBeenLastCalledWith(
       'asc-fresh',
       'Thanks, fixed in 3.5',
     );
-    expect(writes.reply).toMatchObject({ storeReviewId: 'asc-fresh' });
+    expect(writes.reply).not.toHaveProperty('storeReviewId');
   });
 
   it('does not locate again after a 404 on a review it just located', async () => {
@@ -377,7 +382,7 @@ describe('ReviewReplyPoster', () => {
     expect(tx.reviewReply.upsert).not.toHaveBeenCalled();
   });
 
-  it('withdraws an app store response and clears both halves', async () => {
+  it('withdraws an app store response, clears both halves and keeps the response id', async () => {
     const { poster, asc, writes } = harness({
       postedAt: EDITED,
       storeResponseId: 'response-1',
@@ -390,7 +395,6 @@ describe('ReviewReplyPoster', () => {
       postedAt: null,
       postedText: null,
       postState: null,
-      storeResponseId: null,
       postedByUserId: null,
       repliedAt: null,
     });

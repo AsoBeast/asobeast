@@ -14,6 +14,7 @@ import { DiscoveryHeaderError, DiscoveryLineError } from './discovery-report';
 import { refusalOf } from './asc-http-errors';
 import { AscKeywordFieldSync } from './asc-keyword-field-sync.service';
 import { AscFeaturingSync } from './asc-featuring-sync.service';
+import { AscReviewReplySync } from './asc-review-reply-sync.service';
 import {
   StoreConnectionService,
   type OpenedConnection,
@@ -22,7 +23,10 @@ import {
   StoreReportApplier,
   type PendingInstance,
 } from './store-report-applier';
-import { StoreReportRequester } from './store-report-requester';
+import {
+  type RequestOutcome,
+  StoreReportRequester,
+} from './store-report-requester';
 import {
   StoreConnectionRejectedError,
   emptySummary,
@@ -37,6 +41,8 @@ export const PARTIAL_SYNC =
   'Apple answered an error for some apps or reports, or sent a report AsoBeast could not read. They are tried again on the next sync.';
 export const ADMIN_KEY_NEEDED =
   'This key can download reports but not request them. Connect an Admin key once; a Sales and Reports key can take over afterwards.';
+export const REPORTS_ROLE_NEEDED =
+  'This key cannot read reports, so the store funnel stays empty. Connect a key with the Admin role to fill it.';
 
 const isLaneFailure = (error: unknown, variant: DiscoveryVariant): boolean =>
   (variant === 'detailed' && !(error instanceof AscRateLimitedError)) ||
@@ -53,8 +59,14 @@ const listingWait = (error: unknown): string =>
     ? 'is gone at Apple and is requested again on the next try'
     : 'waits for the next try';
 
-const lastErrorOf = (forbidden: boolean, failed: number): string | null =>
-  forbidden ? ADMIN_KEY_NEEDED : failed > 0 ? PARTIAL_SYNC : null;
+function lastErrorOf(
+  { forbidden, reportsRefused }: RequestOutcome,
+  failed: number,
+): string | null {
+  if (reportsRefused) return REPORTS_ROLE_NEEDED;
+  if (forbidden) return ADMIN_KEY_NEEDED;
+  return failed > 0 ? PARTIAL_SYNC : null;
+}
 
 const VARIANT_COLUMNS = {
   standard: { report: 'reportId', processed: 'lastProcessingDate' },
@@ -87,6 +99,7 @@ export class AscReportSync {
     private readonly applier: StoreReportApplier,
     private readonly keywordFields: AscKeywordFieldSync,
     private readonly featuring: AscFeaturingSync,
+    private readonly reviewReplies: AscReviewReplySync,
   ) {}
 
   async run(finalAttempt = true): Promise<SyncSummary | null> {
@@ -98,7 +111,7 @@ export class AscReportSync {
       summary.apps = outcome.apps;
       summary.failed = outcome.failed;
       try {
-        await this.download(connection, summary);
+        if (!outcome.reportsRefused) await this.download(connection, summary);
       } catch (error) {
         if (
           error instanceof AscRateLimitedError ||
@@ -106,18 +119,18 @@ export class AscReportSync {
         ) {
           throw error;
         }
-        await this.importKeywordFields(summary);
-        await this.importFeaturingReads(summary);
+        await this.readBesideReports(summary, outcome.visible);
         throw error;
       }
-      await this.importKeywordFields(summary);
-      await this.importFeaturingReads(summary);
+      await this.readBesideReports(summary, outcome.visible);
       await this.connections.markSynced(
         STORE,
         outcome.reportAccess,
-        retriesFailures(summary, finalAttempt) && !outcome.forbidden
+        retriesFailures(summary, finalAttempt) &&
+          !outcome.forbidden &&
+          !outcome.reportsRefused
           ? connection.lastError
-          : lastErrorOf(outcome.forbidden, summary.failed),
+          : lastErrorOf(outcome, summary.failed),
       );
     } catch (error) {
       if (error instanceof AscRejectedKeyError) {
@@ -136,6 +149,15 @@ export class AscReportSync {
     return summary;
   }
 
+  private async readBesideReports(
+    summary: SyncSummary,
+    visible: ReadonlySet<string>,
+  ): Promise<void> {
+    await this.importKeywordFields(summary);
+    await this.importFeaturingReads(summary);
+    await this.importReviewReplies(summary, visible);
+  }
+
   private async importKeywordFields(summary: SyncSummary): Promise<void> {
     try {
       const fields = await this.keywordFields.run();
@@ -152,25 +174,42 @@ export class AscReportSync {
     }
   }
 
-  private async importFeaturingReads(summary: SyncSummary): Promise<void> {
-    if (summary.rateLimited) {
-      return;
-    }
-    try {
+  private importFeaturingReads(summary: SyncSummary): Promise<void> {
+    return this.unlessRateLimited(summary, 'the featuring reads', async () => {
       const reads = await this.featuring.run();
       summary.nominations = reads.nominations;
       summary.promoText = reads.promoText;
       summary.events = reads.events;
+    });
+  }
+
+  private importReviewReplies(
+    summary: SyncSummary,
+    visible: ReadonlySet<string>,
+  ): Promise<void> {
+    return this.unlessRateLimited(summary, 'the review replies', async () => {
+      const replies = await this.reviewReplies.run(visible);
+      summary.replies = replies.changed;
+      summary.repliesCleared = replies.cleared;
+    });
+  }
+
+  private async unlessRateLimited(
+    summary: SyncSummary,
+    subject: string,
+    read: () => Promise<void>,
+  ): Promise<void> {
+    if (summary.rateLimited) return;
+    try {
+      await read();
     } catch (error) {
+      if (error instanceof AscRejectedKeyError) throw error;
       if (error instanceof AscRateLimitedError) {
         summary.rateLimited = true;
         return;
       }
-      if (error instanceof AscRejectedKeyError) {
-        throw error;
-      }
       this.logger.warn(
-        `the featuring reads wait for the next sync: ${messageOf(error)}`,
+        `${subject} wait for the next sync: ${messageOf(error)}`,
       );
     }
   }

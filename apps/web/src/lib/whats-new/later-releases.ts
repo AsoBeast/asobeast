@@ -19,6 +19,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "new",
+        title: "Replies from App Store Connect show on their own",
+        text: "Connect App Store Connect, and a reply you write there appears on the review here within a day, so you no longer mark it as replied by hand. Edits and removals follow.",
+      },
+      {
+        kind: "new",
         title: "An alert when a competitor's ratings jump",
         text: "Hear about the day a competitor gains far more ratings than usual, by email or in your chat tool, next to its listing changes. The alert is off until you turn on Competitor rating jump in the rules of an alert in Settings.",
       },

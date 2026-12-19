@@ -11,6 +11,7 @@ import {
   PLAY_CONNECTION_COOKIE,
   PLAY_SIGN_IN_EXPIRED,
   REPLY_ACCESS_COOKIE,
+  REVIEW_ACCESS_COOKIE,
   STORE_CONNECT_OFF_COOKIE,
   STORE_CONNECTION_COOKIE,
 } from "./store-connections.mts";
@@ -300,6 +301,36 @@ test("the card says whether the key may post review replies", async ({
   );
 });
 
+test("the card names the roles a key needs to read replies", async ({
+  context,
+  page,
+}) => {
+  await seed(context, STORE_CONNECTION_COOKIE, "active");
+  await seed(context, PLAY_CONNECTION_COOKIE, "active");
+  await seed(context, REVIEW_ACCESS_COOKIE, "forbidden");
+  await page.goto("/integrations#store-connections");
+
+  await expect(section(page)).toContainText(
+    "This key cannot read reviews. Connect a key with the Admin, App Manager, Customer Support, Developer or Marketing role.",
+  );
+  await expect(section(page).getByRole("status").first()).toContainText(
+    "Last synced",
+  );
+  await expect(
+    section(page).getByText("Replies from App Store Connect"),
+  ).toHaveCount(1);
+});
+
+test("the card says replies are read every day", async ({ context, page }) => {
+  await seed(context, STORE_CONNECTION_COOKIE, "active");
+  await page.goto("/integrations#store-connections");
+  await expect(section(page)).toContainText("Not read yet");
+
+  await seed(context, REVIEW_ACCESS_COOKIE, "allowed");
+  await page.reload();
+  await expect(section(page)).toContainText("Read every day");
+});
+
 test("the connect dialogs name the role a reply needs", async ({ page }) => {
   await page.goto("/integrations#store-connections");
 
@@ -309,7 +340,7 @@ test("the connect dialogs name the role a reply needs", async ({ page }) => {
     section(page),
   );
   await expect(apple).toContainText(
-    "Sales and Reports reads reports only, Customer Support replies only.",
+    "Sales and Reports reads reports only, Customer Support reads and posts replies only.",
   );
   await page.keyboard.press("Escape");
   await expect(apple).toBeHidden();

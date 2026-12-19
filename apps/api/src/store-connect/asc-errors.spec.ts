@@ -20,6 +20,9 @@ const VERSION_READ =
 const LOCALIZATIONS_READ =
   '/v1/appStoreVersions/v1/appStoreVersionLocalizations?fields[appStoreVersionLocalizations]=locale,keywords,promotionalText&limit=200';
 
+const REPORT_REQUESTS_READ =
+  '/v1/apps/1/analyticsReportRequests?fields[analyticsReportRequests]=accessType,stoppedDueToInactivity&limit=200';
+
 const APP_EVENTS_READ = '/v1/apps/1/appEvents?fields[appEvents]=eventState';
 
 describe('errorOf', () => {
@@ -90,6 +93,29 @@ describe('errorOf', () => {
         path: '/v1/apps?fields[apps]=name&limit=1',
       }),
     ).toBeInstanceOf(AscRejectedKeyError);
+  });
+
+  it('maps a FORBIDDEN 403 on the report request list to a missing role', () => {
+    expect(
+      errorOf(answered(403, 'FORBIDDEN_ERROR'), {
+        method: 'GET',
+        path: REPORT_REQUESTS_READ,
+      }),
+    ).toBeInstanceOf(AscForbiddenError);
+  });
+
+  it.each([
+    [403, 'NOT_AUTHORIZED'],
+    [401, 'FORBIDDEN_ERROR'],
+    [403, 'FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED'],
+  ])('keeps a %i %s there as a rejected key', (status, code) => {
+    const error = errorOf(answered(status, code), {
+      method: 'GET',
+      path: REPORT_REQUESTS_READ,
+    });
+
+    expect(error).toBeInstanceOf(AscRejectedKeyError);
+    expect(error).not.toBeInstanceOf(AscForbiddenError);
   });
 
   it('keeps the report creation path case', () => {
