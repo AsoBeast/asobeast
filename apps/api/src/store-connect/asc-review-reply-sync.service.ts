@@ -8,6 +8,7 @@ import {
 } from '../reviews/app-store-reply-changes';
 import { matchAnsweredReviews } from '../reviews/asc-answered-match';
 import { REPLY_UNPOSTED, REVIEW_UNANSWERED } from '../reviews/reply-resets';
+import { writeReadReply } from '../reviews/store-reply-write';
 import {
   AscError,
   AscForbiddenError,
@@ -163,7 +164,7 @@ export class AscReviewReplySync {
         unchanged.push(row.id);
         continue;
       }
-      const isWritten = await this.write(appId, row, {
+      const isWritten = await writeReadReply(this.prisma, appId, row, {
         review: { ...changes.review, storeReviewId: answered.id },
         reply: changes.reply,
       });
@@ -190,7 +191,7 @@ export class AscReviewReplySync {
     let cleared = 0;
     for (const row of candidates) {
       const isRemoved = await this.isRemoved(api, row);
-      const isWritten = await this.write(appId, row, {
+      const isWritten = await writeReadReply(this.prisma, appId, row, {
         review: isRemoved ? REVIEW_UNANSWERED : {},
         reply: isRemoved && row.reply?.postedAt ? REPLY_UNPOSTED : undefined,
       });
@@ -213,43 +214,6 @@ export class AscReviewReplySync {
       );
       return false;
     }
-  }
-
-  private write(
-    appId: string,
-    { id, repliedAt, reply: read }: ReviewRow,
-    {
-      review,
-      reply,
-    }: {
-      review: Prisma.ReviewUpdateManyMutationInput;
-      reply: Prisma.ReviewReplyUncheckedUpdateManyInput | undefined;
-    },
-  ): Promise<boolean> {
-    return this.prisma.withTransaction(async (tx) => {
-      const { count } = await tx.review.updateMany({
-        where: {
-          id,
-          appId,
-          repliedAt,
-          reply: {
-            is: read && {
-              postedAt: read.postedAt,
-              storeResponseId: read.storeResponseId,
-            },
-          },
-        },
-        data: { ...review, replyCheckedAt: new Date() },
-      });
-      if (count === 0) return false;
-      if (reply) {
-        await tx.reviewReply.updateMany({
-          where: { reviewId: id },
-          data: reply,
-        });
-      }
-      return true;
-    });
   }
 
   private async markReviewAccess(
