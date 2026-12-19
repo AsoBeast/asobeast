@@ -10,6 +10,8 @@ import {
   REVIEW_REPLY_TONES,
   REVIEW_SORTS,
   REVIEW_THEMES_BASELINE,
+  STORE_REPLY_CHANGED,
+  type ApiErrorEnvelope,
   type ReviewReplyItem,
   type ReviewReplyPost,
 } from '../index';
@@ -142,5 +144,35 @@ describe('review reply constants', () => {
 describe('REVIEW_THEMES_BASELINE', () => {
   it('compares a theme with the newest 500 reviews of the period', () => {
     expect(REVIEW_THEMES_BASELINE).toBe(500);
+  });
+});
+
+describe('a post that checks the store first', () => {
+  it('names the refusal and carries a removed reply as no text', () => {
+    const refusal: ApiErrorEnvelope = {
+      statusCode: 409,
+      error: 'Conflict',
+      message: 'The reply was removed.',
+      path: '/apps/app-1/reviews/review-1/reply/post',
+      timestamp: '2026-10-01T00:00:00.000Z',
+      storeReply: {
+        code: STORE_REPLY_CHANGED,
+        text: null,
+        review: {
+          id: 'review-1',
+          reviewId: 'store-1',
+          userName: null,
+          score: 1,
+          title: null,
+          text: 'Slow',
+          version: null,
+          reviewedAt: null,
+          replyCheckedAt: '2026-10-01T00:00:00.000Z',
+        },
+      },
+    };
+
+    expect(STORE_REPLY_CHANGED).toBe('STORE_REPLY_CHANGED');
+    expect(refusal.storeReply?.text).toBeNull();
   });
 });

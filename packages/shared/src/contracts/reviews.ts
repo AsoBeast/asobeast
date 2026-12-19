@@ -100,9 +100,22 @@ export interface ReviewItem {
   reviewedAt: string | null;
   repliedAt?: string | null;
   replyText?: string | null;
+  replyCheckedAt?: string | null;
   reply?: ReviewReplyItem | null;
   language?: string | null;
   translation?: ReviewTranslation | null;
+}
+
+export interface ReviewReplyPostRequest {
+  onlyIfUnchanged?: boolean;
+}
+
+export const STORE_REPLY_CHANGED = 'STORE_REPLY_CHANGED';
+
+export interface StoreReplyChangedDetail {
+  code: typeof STORE_REPLY_CHANGED;
+  text: string | null;
+  review: ReviewItem;
 }
 
 export interface ReviewReplyPostResult {
