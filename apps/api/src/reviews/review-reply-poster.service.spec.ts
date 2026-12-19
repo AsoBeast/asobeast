@@ -382,7 +382,7 @@ describe('ReviewReplyPoster', () => {
     expect(tx.reviewReply.upsert).not.toHaveBeenCalled();
   });
 
-  it('withdraws an app store response and clears both halves', async () => {
+  it('withdraws an app store response, clears both halves and keeps the response id', async () => {
     const { poster, asc, writes } = harness({
       postedAt: EDITED,
       storeResponseId: 'response-1',
@@ -395,7 +395,6 @@ describe('ReviewReplyPoster', () => {
       postedAt: null,
       postedText: null,
       postState: null,
-      storeResponseId: null,
       postedByUserId: null,
       repliedAt: null,
     });

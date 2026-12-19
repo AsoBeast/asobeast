@@ -27,6 +27,7 @@ import {
   type LocatableApp,
   type LocatableReview,
 } from './asc-review-locator.service';
+import { REPLY_WITHDRAWN, REVIEW_UNANSWERED } from './reply-resets';
 import { assertWithinReplyLimit } from './review-replies.service';
 import { CONNECT_FIRST, postRefusalOf } from './review-reply-post-errors';
 import { ReviewsService } from './reviews.service';
@@ -54,15 +55,6 @@ interface Posted {
   state: ReviewPostState;
   storeResponseId: string | null;
 }
-
-const UNPOSTED = {
-  postedAt: null,
-  postedText: null,
-  postState: null,
-  storeResponseId: null,
-  postedByUserId: null,
-  repliedAt: null,
-};
 
 const MISSING = 404;
 
@@ -154,15 +146,13 @@ export class ReviewReplyPoster {
       await api.deleteResponse(responseId);
     });
     await this.prisma.withTransaction(async (tx) => {
-      await tx.reviewReply.updateMany({ where: { reviewId }, data: UNPOSTED });
+      await tx.reviewReply.updateMany({
+        where: { reviewId },
+        data: REPLY_WITHDRAWN,
+      });
       await tx.review.updateMany({
         where: { id: reviewId, appId },
-        data: {
-          repliedAt: null,
-          replyText: null,
-          firstRepliedAt: null,
-          scoreAtReply: null,
-        },
+        data: REVIEW_UNANSWERED,
       });
     });
     return { review: await this.reviews.item(appId, reviewId) };
