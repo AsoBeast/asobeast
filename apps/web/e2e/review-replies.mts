@@ -71,20 +71,23 @@ const POST_FAILURES = new Map(
 
 type StoredStoreReply = ReviewItem["replyText"];
 
-const STORE_CHANGES = new Map<
-  string,
-  (stored: StoredStoreReply) => StoredStoreReply
->([
-  ["changed", () => LIVE_REPLY],
-  [
-    "changed-twice",
-    (stored) =>
-      stored === LIVE_REPLY || stored === LATER_LIVE_REPLY
+function storeReplyAfter(
+  outcome: string,
+  stored: StoredStoreReply,
+): StoredStoreReply {
+  switch (outcome) {
+    case "changed":
+      return LIVE_REPLY;
+    case "changed-twice":
+      return stored === LIVE_REPLY || stored === LATER_LIVE_REPLY
         ? LATER_LIVE_REPLY
-        : LIVE_REPLY,
-  ],
-  ["removed", () => null],
-]);
+        : LIVE_REPLY;
+    case "removed":
+      return null;
+    default:
+      return undefined;
+  }
+}
 
 const keyOf = (appId: string, reviewId: string) => `${appId}:${reviewId}`;
 
@@ -212,7 +215,7 @@ function refuseStoreChange(
   outcome: string,
 ): void {
   const known = review.replyText ?? null;
-  const live = STORE_CHANGES.get(outcome)?.(known);
+  const live = storeReplyAfter(outcome, known);
   if (live === undefined || live === known) return;
   const key = keyOf(appId, review.id);
   storeSides.set(key, {
