@@ -3,6 +3,26 @@
 All notable changes to asobeast are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [2.3.0](https://github.com/AsoBeast/asobeast/compare/v2.2.1...v2.3.0) (2026-12-19)
+
+
+### Features
+
+* **alerts:** alert when a competitor's ratings jump ([#1204](https://github.com/AsoBeast/asobeast/issues/1204)) ([dc924ab](https://github.com/AsoBeast/asobeast/commit/dc924abdf7efc20d065e4250f0f90e97e0dcc658))
+* **api:** check the store for a newer reply before posting ([#1208](https://github.com/AsoBeast/asobeast/issues/1208)) ([e39eff3](https://github.com/AsoBeast/asobeast/commit/e39eff3a9fb603305ebdc5c957a6ce352971de23))
+* **api:** keep reply templates for a workspace ([#1201](https://github.com/AsoBeast/asobeast/issues/1201)) ([4ad75a6](https://github.com/AsoBeast/asobeast/commit/4ad75a65ad627808d689bc01e53ebfa7e238c34d))
+* **api:** keep the first dates and the score at reply of a review ([#1192](https://github.com/AsoBeast/asobeast/issues/1192)) ([4e71314](https://github.com/AsoBeast/asobeast/commit/4e71314ce2069492fd38ca518ad226ce375abc7f))
+* **api:** list the reviews of every app in one queue ([#1196](https://github.com/AsoBeast/asobeast/issues/1196)) ([c41b468](https://github.com/AsoBeast/asobeast/commit/c41b4680565456e29f9dbe3c964078762fa56f1f))
+* **api:** read developer replies from App Store Connect ([#1205](https://github.com/AsoBeast/asobeast/issues/1205)) ([1709a8a](https://github.com/AsoBeast/asobeast/commit/1709a8abee7c8f5ad86e1f593fd25dd93a33d346))
+* **api:** show the reply rate and the time to reply ([#1209](https://github.com/AsoBeast/asobeast/issues/1209)) ([e07d8b8](https://github.com/AsoBeast/asobeast/commit/e07d8b8c3c798dda2004765e1a0e4e495760ed7c))
+* **web:** answer a review from a reply template ([#1202](https://github.com/AsoBeast/asobeast/issues/1202)) ([268ac75](https://github.com/AsoBeast/asobeast/commit/268ac755a46ac3cac69079dc42f0e1c1843980c8))
+* **web:** answer the reviews of every app on one page ([#1198](https://github.com/AsoBeast/asobeast/issues/1198)) ([f4a46ed](https://github.com/AsoBeast/asobeast/commit/f4a46ed94421a0eb1b38ed6a3d828ff81afbaafa))
+
+
+### Bug Fixes
+
+* **api:** name the team when a reply targets an app the key cannot see ([#1207](https://github.com/AsoBeast/asobeast/issues/1207)) ([3369688](https://github.com/AsoBeast/asobeast/commit/3369688ad6cdaaa1637417ce10da67cba5951b1d))
+
 ## [2.2.1](https://github.com/AsoBeast/asobeast/compare/v2.2.0...v2.2.1) (2026-12-17)
 
 
