@@ -2,14 +2,16 @@
 
 import type { RefObject } from "react";
 import { Send } from "lucide-react";
-import type { Store } from "@asobeast/shared";
+import type { ReviewItem, Store } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
+import { ReplyCheckNote } from "./ReplyCheckNote";
 import { ReplyConfirmDialog } from "./ReplyConfirmDialog";
 import { consoleLabel } from "./store-console";
 import { postRules } from "./store-reply-access";
 
 export function PostReplyDialog({
   store,
+  review,
   text,
   label,
   disabled,
@@ -18,6 +20,7 @@ export function PostReplyDialog({
   onPost,
 }: {
   store: Store;
+  review: ReviewItem;
   text: string;
   label: string;
   disabled: boolean;
@@ -52,6 +55,7 @@ export function PostReplyDialog({
           <li key={rule}>{rule}</li>
         ))}
       </ul>
+      <ReplyCheckNote store={store} review={review} />
       <blockquote
         dir="auto"
         className="w-full rounded-md border bg-muted/40 p-3 text-start text-body wrap-anywhere whitespace-pre-line"

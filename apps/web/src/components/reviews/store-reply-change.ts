@@ -37,3 +37,14 @@ export function changedReplyWords(
     replace: "Replace it",
   };
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PLAY_CHECK_DAYS = 7;
+
+export const mayMissNewerReply = (
+  store: Store,
+  reviewedAt: string | null | undefined,
+  now: number,
+): boolean =>
+  store === "GOOGLE_PLAY" &&
+  (!reviewedAt || now - Date.parse(reviewedAt) >= PLAY_CHECK_DAYS * DAY_MS);

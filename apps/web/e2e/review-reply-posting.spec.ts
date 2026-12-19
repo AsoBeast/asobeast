@@ -1,7 +1,11 @@
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 import type { ApiErrorEnvelope } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
-import { APP_GP_POSTING_ID, APP_POSTING_ID } from "./fixtures.mts";
+import {
+  APP_GP_OLD_REVIEWS_ID,
+  APP_GP_POSTING_ID,
+  APP_POSTING_ID,
+} from "./fixtures.mts";
 import {
   LATER_LIVE_REPLY,
   LIVE_REPLY,
@@ -544,4 +548,56 @@ test("keeps both buttons in reach with two long replies on a phone", async ({
       (element) => element.scrollWidth <= element.clientWidth,
     ),
   ).toBe(true);
+});
+
+const CHECK_LIMIT =
+  "Google lets AsoBeast check reviews written or changed in the last week, so a newer reply to this one may go unnoticed.";
+
+const openPostDialog = async (page: Page, label: string) => {
+  await (
+    await hydrated(composer(page).getByRole("textbox", { name: "Reply text" }))
+  ).fill("Danke, Version 2.8.1 ist da.");
+  await composer(page).getByRole("button", { name: label }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Post this reply publicly?",
+  });
+  await expect(dialog).toBeVisible();
+  return dialog;
+};
+
+test("says that google may hide a newer reply to an older review", async ({
+  page,
+  context,
+}) => {
+  await connect(context, { [PLAY_CONNECTION_COOKIE]: "active" });
+
+  await page.goto(`/apps/${APP_GP_OLD_REVIEWS_ID}/reviews?reply=gp-rev-1`);
+  const checked = await openPostDialog(page, "Post to Google Play");
+  await expect(checked).toContainText(CHECK_LIMIT);
+  await expect(checked).toContainText("Its reply was last read on ");
+  await expect(checked.locator("time")).toHaveCount(1);
+
+  await page.goto(`/apps/${APP_GP_OLD_REVIEWS_ID}/reviews?reply=gp-rev-2`);
+  const unread = await openPostDialog(page, "Post to Google Play");
+  await expect(unread).toContainText(CHECK_LIMIT);
+  await expect(unread).not.toContainText("last read on");
+});
+
+test("says nothing about the check for a recent google review or an app store one", async ({
+  page,
+  context,
+}) => {
+  await connect(context, {
+    [PLAY_CONNECTION_COOKIE]: "active",
+    [STORE_CONNECTION_COOKIE]: "active",
+  });
+
+  for (const [path, label] of [
+    [PLAY_REVIEW, "Post to Google Play"],
+    [DRAFTED, "Post to App Store"],
+  ] as const) {
+    await page.goto(path);
+    const dialog = await openPostDialog(page, label);
+    await expect(dialog).not.toContainText("Google lets AsoBeast check");
+  }
 });
