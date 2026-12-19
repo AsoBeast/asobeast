@@ -20,6 +20,7 @@ const NUMERIC: Array<[string, string, keyof typeof QUERY_BOUNDS]> = [
   ["app_actions", "limit", "actionsLimit"],
   ["list_reviews", "limit", "reviewsLimit"],
   ["list_reviews", "score", "reviewScore"],
+  ["review_themes", "score", "reviewScore"],
   ["keyword_suggestions", "limit", "suggestionsLimit"],
   ["serp_movers", "days", "serpMoverDays"],
   ["changes_timeline", "days", "changeTimelineDays"],
