@@ -64,7 +64,12 @@ export function StoreReplyChangedDialog({
           textRef.current?.focus();
         }}
       >
-        <AlertDialogHeader>
+        <AlertDialogHeader
+          role="group"
+          aria-label={words.title}
+          tabIndex={0}
+          className="outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        >
           <AlertDialogTitle>{words.title}</AlertDialogTitle>
           <AlertDialogDescription>{words.description}</AlertDialogDescription>
           {shown.text === null ? null : (

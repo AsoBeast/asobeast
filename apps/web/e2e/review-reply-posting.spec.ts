@@ -536,6 +536,9 @@ test("keeps both buttons in reach with two long replies on a phone", async ({
 
   const dialog = newerReplyDialog(page);
   await expect(dialog.getByRole("figure")).toHaveCount(2);
+  const texts = dialog.getByRole("group", {
+    name: "This review has a newer reply",
+  });
   const buttons = [
     dialog.getByRole("button", { name: "Keep it" }),
     dialog.getByRole("button", { name: "Replace it" }),
@@ -543,6 +546,13 @@ test("keeps both buttons in reach with two long replies on a phone", async ({
   await expectInViewport(buttons);
   await dialog.getByRole("figure", { name: "Yours" }).scrollIntoViewIfNeeded();
   await expectInViewport(buttons);
+  const scrollTop = () => texts.evaluate((element) => element.scrollTop);
+  await texts.evaluate((element) => element.scrollTo({ top: 0 }));
+  await buttons[0].focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(texts).toBeFocused();
+  await page.keyboard.press("End");
+  await expect.poll(scrollTop).toBeGreaterThan(0);
   expect(
     await dialog.evaluate(
       (element) => element.scrollWidth <= element.clientWidth,
