@@ -305,6 +305,16 @@ describe("reviewAccessLine", () => {
     });
   });
 
+  it("promises no read while the key is rejected", () => {
+    expect(
+      reviewAccessLine({
+        ...ITEM,
+        status: "rejected",
+        reviewAccess: "allowed",
+      }),
+    ).toBeNull();
+  });
+
   it("says nothing for Google Play", () => {
     expect(
       reviewAccessLine({

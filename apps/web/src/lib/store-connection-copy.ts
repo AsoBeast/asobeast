@@ -194,7 +194,7 @@ const REVIEW_ACCESS: Record<StoreReplyAccess, string> = {
 };
 
 export function reviewAccessLine(item: StoreConnectionItem): StatusLine | null {
-  if (item.store !== "APP_STORE") return null;
+  if (item.store !== "APP_STORE" || item.status === "rejected") return null;
   return { tone: "muted", text: REVIEW_ACCESS[item.reviewAccess ?? "unknown"] };
 }
 
