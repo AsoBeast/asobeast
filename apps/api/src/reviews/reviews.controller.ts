@@ -3,11 +3,9 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RatingsHistogram, ReviewList, ReviewThemes } from '@asobeast/shared';
 import { ReviewThemesQueryDto } from './dto/review-themes-query.dto';
 import { ReviewsQueryDto } from './dto/reviews-query.dto';
+import { dayOf } from './review-day';
 import { ReviewThemesService } from './review-themes.service';
 import { ReviewsService } from './reviews.service';
-
-const dayOf = (value: string | undefined) =>
-  value === undefined ? undefined : new Date(value);
 
 @ApiTags('reviews')
 @Controller('apps/:id/reviews')

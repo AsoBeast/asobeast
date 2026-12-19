@@ -19,6 +19,8 @@ export const NO_REVIEW_COUNTS: ReviewReplyCounts = {
   updated: 0,
 };
 
+export const HAS_REPLY = Prisma.sql`(r."repliedAt" IS NOT NULL OR p."repliedAt" IS NOT NULL)`;
+
 export async function countReviewStates(
   tx: Prisma.TransactionClient,
   { appIds, score, from }: ReviewStateScope,
@@ -32,7 +34,7 @@ export async function countReviewStates(
   const rows = await tx.$queryRaw<StateRow[]>`
     SELECT CASE
              WHEN r."repliedAt" IS NOT NULL AND r."reviewedAt" > r."repliedAt" THEN 'updated'
-             WHEN r."repliedAt" IS NOT NULL OR p."repliedAt" IS NOT NULL THEN 'replied'
+             WHEN ${HAS_REPLY} THEN 'replied'
              WHEN p."reviewId" IS NOT NULL THEN 'drafted'
              ELSE 'needsReply'
            END AS state,
