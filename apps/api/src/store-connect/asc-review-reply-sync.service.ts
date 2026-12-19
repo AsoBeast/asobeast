@@ -3,8 +3,8 @@ import type { Prisma } from '@prisma/client';
 import { appStoreTerritoryOf, type StoreReplyAccess } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import {
-  type AppStoreReplyChanges,
   appStoreReplyChanges,
+  type StoreReplyChanges,
 } from '../reviews/app-store-reply-changes';
 import { matchAnsweredReviews } from '../reviews/asc-answered-match';
 import { REPLY_UNPOSTED, REVIEW_UNANSWERED } from '../reviews/reply-resets';
@@ -69,8 +69,7 @@ const messageOf = (error: unknown): string =>
 const changesOf = (
   row: ReviewRow,
   { reply, rating }: AscAnsweredReview,
-): AppStoreReplyChanges =>
-  reply ? appStoreReplyChanges(row, reply, rating) : {};
+): StoreReplyChanges => (reply ? appStoreReplyChanges(row, reply, rating) : {});
 
 const mayBeRemoved = (row: ReviewRow): row is KeptRow =>
   row.storeReviewId !== null &&
