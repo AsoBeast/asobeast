@@ -84,7 +84,10 @@ export function ReplyStats({
       </div>
     );
   }
-  if (!data) return <ReplyStatsSkeleton />;
+  const note = unseenNote ? (
+    <p className="text-caption text-muted-foreground">{unseenNote}</p>
+  ) : null;
+  if (!data) return <ReplyStatsSkeleton>{note}</ReplyStatsSkeleton>;
   if (data.reviews === 0) return null;
 
   return (
@@ -127,9 +130,7 @@ export function ReplyStats({
           <StarReplies key={row.score} row={row} />
         ))}
       </ul>
-      {unseenNote ? (
-        <p className="text-caption text-muted-foreground">{unseenNote}</p>
-      ) : null}
+      {note}
     </div>
   );
 }

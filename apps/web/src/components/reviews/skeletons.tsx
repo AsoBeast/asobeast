@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChartSkeleton } from "@/components/charts/ChartStates";
 import { CHART_HEIGHT } from "@/components/charts/theme";
 import { PANEL_HEADER } from "@/components/layout/panel-classes";
@@ -24,9 +25,9 @@ export function ReplySwitchSkeleton() {
   return <Skeleton className="h-8 w-64 max-w-full" />;
 }
 
-export function ReplyStatsSkeleton() {
+export function ReplyStatsSkeleton({ children }: { children?: ReactNode }) {
   return (
-    <div aria-hidden className={REPLY_STATS_ROW}>
+    <div className={REPLY_STATS_ROW}>
       <div className={REPLY_STATS_FIGURES}>
         {Array.from({ length: REPLY_FIGURES }).map((_, index) => (
           <div key={index}>
@@ -37,6 +38,7 @@ export function ReplyStatsSkeleton() {
         ))}
       </div>
       <SkeletonLine step="text-caption" width="w-60" />
+      {children}
     </div>
   );
 }

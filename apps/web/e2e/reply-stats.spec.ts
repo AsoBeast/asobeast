@@ -5,7 +5,7 @@ import {
   APP_REPLY_STATS_MARK_ID,
   APP_REPLY_STATS_RIVAL_ID,
 } from "./fixtures.mts";
-import { pressFromKeyboard } from "./held-request.mts";
+import { holdRequest, pressFromKeyboard } from "./held-request.mts";
 import { hydrated } from "./hydrated.mts";
 import { collectPageErrors } from "./page-errors.mts";
 import {
@@ -189,6 +189,25 @@ test.describe("the reviews of an app", () => {
 
     await expect(replyRate(page)).toContainText("2 of 6 reviews");
     await expect(page.locator("body")).not.toBeFocused();
+  });
+
+  test("keep the list where it is when the numbers arrive late", async ({
+    page,
+  }) => {
+    await page.goto(reviewsOf(APP_REPLY_STATS_ID));
+    const stats = await holdRequest(page, STATS_REQUEST, "GET");
+    await (
+      await hydrated(page.getByRole("combobox", { name: "Filter by date" }))
+    ).click();
+    await page.getByRole("option", { name: "Last 30 days" }).click();
+    await expect(rows(page)).toHaveCount(5);
+    await expect(replyRate(page)).toHaveCount(0);
+    const waiting = await rows(page).first().boundingBox();
+
+    stats.release();
+
+    await expect(replyRate(page)).toContainText("1 of 5 reviews");
+    expect((await rows(page).first().boundingBox())?.y).toBe(waiting?.y);
   });
 
   test("say what is not counted for an App Store app without a connection", async ({
