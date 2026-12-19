@@ -37,6 +37,21 @@ const recorded = (...responses: AscResponse[]) => {
   return { api, requests };
 };
 
+describe('AscReviewsApi.seesApp', () => {
+  it.each([
+    ['lists the app', [{ type: 'apps', id: '123' }], true],
+    ['lists no app', [], false],
+    ['lists another app', [{ type: 'apps', id: '1234' }], false],
+  ])('reads the visible apps when the key %s', async (_, data, sees) => {
+    const { api, requests } = recorded(ok({ data, links: {} }));
+
+    await expect(api.seesApp('123')).resolves.toBe(sees);
+    expect(requests.map(({ method, path }) => [method, path])).toEqual([
+      ['GET', '/v1/apps?filter[id]=123&fields[apps]=name'],
+    ]);
+  });
+});
+
 describe('AscReviewsApi.customerReviews', () => {
   it('lists the customer reviews of a territory newest first and stops at the date given', async () => {
     const { api, requests } = recorded(ok(page1), ok(page2), ok(page1));

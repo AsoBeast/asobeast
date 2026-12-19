@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -12,7 +13,7 @@ import type {
 } from '@asobeast/shared';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
-import { AscError } from '../store-connect/asc-errors';
+import { AscError, AscForbiddenError } from '../store-connect/asc-errors';
 import type {
   AscReviewResponse,
   AscReviewsApi,
@@ -29,7 +30,11 @@ import {
 } from './asc-review-locator.service';
 import { REPLY_WITHDRAWN, REVIEW_UNANSWERED } from './reply-resets';
 import { assertWithinReplyLimit } from './review-replies.service';
-import { CONNECT_FIRST, postRefusalOf } from './review-reply-post-errors';
+import {
+  APP_OUTSIDE_TEAM,
+  CONNECT_FIRST,
+  postRefusalOf,
+} from './review-reply-post-errors';
 import { ReviewsService } from './reviews.service';
 
 export const NO_KEPT_REPLY = 'Save a reply before posting it.';
@@ -138,13 +143,9 @@ export class ReviewReplyPoster {
       ? review.reply.storeResponseId
       : null;
     if (!responseId) throw new NotFoundException(NOTHING_POSTED);
-    await this.attempt(app.store, async () => {
-      const api = this.usable(
-        app.store,
-        await this.connections.openAppStoreReviews(),
-      );
-      await api.deleteResponse(responseId);
-    });
+    await this.attempt(app.store, () =>
+      this.onAppStore(app, (api) => api.deleteResponse(responseId)),
+    );
     await this.prisma.withTransaction(async (tx) => {
       await tx.review.updateMany({
         where: { id: reviewId, appId },
@@ -163,16 +164,35 @@ export class ReviewReplyPoster {
     review: PostTarget['review'],
     text: string,
   ): Promise<Posted> {
-    const api = this.usable(
-      app.store,
-      await this.connections.openAppStoreReviews(),
+    const response = await this.onAppStore(app, (api) =>
+      this.respond(api, app, review, text),
     );
-    const response = await this.respond(api, app, review, text);
     return {
       postedAt: new Date(),
       state: response.state === 'PUBLISHED' ? 'published' : 'pending',
       storeResponseId: response.id,
     };
+  }
+
+  private async onAppStore<T>(
+    app: PostTarget['app'],
+    run: (api: AscReviewsApi) => Promise<T>,
+  ): Promise<T> {
+    const api = this.usable(
+      app.store,
+      await this.connections.openAppStoreReviews(),
+    );
+    try {
+      return await run(api);
+    } catch (error) {
+      if (
+        error instanceof AscForbiddenError &&
+        !(await api.seesApp(app.storeAppId))
+      ) {
+        throw new ForbiddenException(APP_OUTSIDE_TEAM);
+      }
+      throw error;
+    }
   }
 
   private async respond(
