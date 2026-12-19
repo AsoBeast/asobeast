@@ -3,12 +3,16 @@ import {
   REVIEW_LIST_APPS_MAX,
   REVIEW_REPLY_STATES,
   replyStateOf,
+  type AppListItem,
   type ReviewItem,
   type ReviewReplyCounts,
   type ReviewReplyState,
   type WorkspaceReviewItem,
 } from "@asobeast/shared";
-import type { WorkspaceReviewFilters } from "@/lib/queries";
+import type {
+  WorkspaceReplyStatsFilters,
+  WorkspaceReviewFilters,
+} from "@/lib/queries";
 import { rangeLabel } from "@/lib/ranges";
 import { COUNT_OF } from "@/lib/review-reply-cache";
 import {
@@ -59,25 +63,41 @@ export const queueView = ({
   sort,
 });
 
-export function queueFilters({
-  queue,
+export const queueStatsFilters = ({
   app,
   store,
   folder,
-  score,
   since,
-  sort,
-}: ReviewQueueView): WorkspaceReviewFilters {
-  return {
-    ...(app.length > 0 ? { appId: [...app].sort() } : {}),
-    ...(store ? { store } : {}),
-    ...(folder ? { folderId: folder } : {}),
-    ...(score === null ? {} : { score }),
-    ...(queue === "all" ? {} : { replyState: [...QUEUE_STATES[queue]] }),
-    ...(since === ANY_TIME ? {} : { since }),
-    sort,
-  };
-}
+}: ReviewQueueView): WorkspaceReplyStatsFilters => ({
+  ...(app.length > 0 ? { appId: [...app].sort() } : {}),
+  ...(store ? { store } : {}),
+  ...(folder ? { folderId: folder } : {}),
+  ...(since === ANY_TIME ? {} : { since }),
+});
+
+export const queueFilters = (
+  view: ReviewQueueView,
+): WorkspaceReviewFilters => ({
+  ...queueStatsFilters(view),
+  ...(view.score === null ? {} : { score: view.score }),
+  ...(view.queue === "all"
+    ? {}
+    : { replyState: [...QUEUE_STATES[view.queue]] }),
+  sort: view.sort,
+});
+
+type ScopedApp = Pick<AppListItem, "id" | "store" | "folderId">;
+
+export const appsInView = <App extends ScopedApp>(
+  apps: readonly App[],
+  { app, store, folder }: ReviewQueueView,
+): App[] =>
+  apps.filter(
+    (each) =>
+      (app.length === 0 || app.includes(each.id)) &&
+      (!store || each.store === store) &&
+      (!folder || each.folderId === folder),
+  );
 
 const countIn = (counts: ReviewReplyCounts, queue: ReviewQueueName): number =>
   QUEUE_STATES[queue].reduce((sum, state) => sum + counts[COUNT_OF[state]], 0);

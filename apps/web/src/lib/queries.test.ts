@@ -99,6 +99,7 @@ import {
   invalidateStoreConnectionMutation,
   workspaceChecklistKey,
   workspaceChecklistOptions,
+  workspaceReplyStatsOptions,
   workspaceReviewKeys,
   seedEmailAlert,
   seedWebhook,
@@ -1107,6 +1108,7 @@ describe("invalidation sets", () => {
       workspaceReviewKeys.all,
       appKeys.reviewThemesRoot(APP),
       appKeys.replyStatsRoot(APP),
+      workspaceReviewKeys.replyStatsRoot,
       workspaceChecklistKey,
     ]);
   });
@@ -1116,6 +1118,14 @@ describe("invalidation sets", () => {
       ...appKeys.detail(APP),
       "reply-stats",
       "30d",
+    ]);
+    expect(
+      workspaceReplyStatsOptions({ store: "GOOGLE_PLAY", since: "30d" })
+        .queryKey,
+    ).toEqual([
+      ...workspaceReviewKeys.all,
+      "reply-stats",
+      { store: "GOOGLE_PLAY", since: "30d" },
     ]);
   });
 

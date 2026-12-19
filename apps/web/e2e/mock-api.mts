@@ -157,6 +157,7 @@ import {
 import { REPLY_TEMPLATES_COOKIE, templateShelfOf } from "./reply-templates.mts";
 import {
   listWorkspaceReviews,
+  workspaceReplyStats,
   queueStateOf,
   resetWorkspaceReviews,
   REVIEW_QUEUE_COOKIE,
@@ -6276,6 +6277,26 @@ const routes: Route[] = [
         listWorkspaceReviews(
           reviewQueueIn(req),
           new URL(path, "http://localhost").searchParams,
+        ),
+      );
+    },
+  },
+  {
+    method: "GET",
+    pattern: /^\/reviews\/reply-stats$/,
+    handler: (_p, req, res) => {
+      const path = req.url ?? "/";
+      const times = cookieValue(req, REPLY_STATS_COOKIE);
+      if (times === "failing") {
+        return json(res, 500, errorEnvelope(500, path));
+      }
+      json(
+        res,
+        200,
+        workspaceReplyStats(
+          reviewQueueIn(req),
+          new URL(path, "http://localhost").searchParams,
+          times,
         ),
       );
     },

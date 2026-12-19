@@ -57,15 +57,29 @@ export function getReviews(
   return apiFetch<ReviewList>(withQuery(`/apps/${appId}/reviews`, params));
 }
 
-export function getWorkspaceReviews(
-  query: WorkspaceReviewQuery = {},
-): Promise<WorkspaceReviewList> {
+function workspaceParams(query: WorkspaceReviewQuery): URLSearchParams {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
     const text = Array.isArray(value) ? value.join(",") : String(value ?? "");
     if (text) params.set(name, text);
   }
-  return apiFetch<WorkspaceReviewList>(withQuery("/reviews", params));
+  return params;
+}
+
+export function getWorkspaceReviews(
+  query: WorkspaceReviewQuery = {},
+): Promise<WorkspaceReviewList> {
+  return apiFetch<WorkspaceReviewList>(
+    withQuery("/reviews", workspaceParams(query)),
+  );
+}
+
+export function getWorkspaceReplyStats(
+  query: Pick<WorkspaceReviewQuery, "appId" | "store" | "folderId" | "from">,
+): Promise<ReviewReplyStats> {
+  return apiFetch<ReviewReplyStats>(
+    withQuery("/reviews/reply-stats", workspaceParams(query)),
+  );
 }
 
 export function getReviewThemes(

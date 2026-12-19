@@ -8,6 +8,8 @@ import { rangeStart, type RatingsRange } from "@/lib/ranges";
 
 export const REVIEWS_SHOW_ALL_LIMIT = QUERY_BOUNDS.reviewsLimit.max;
 
+export const REPLY_STATS_WAIT_MS = 1_000;
+
 export interface ReviewView {
   score: number | null;
   version: string;

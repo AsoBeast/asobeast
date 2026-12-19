@@ -11,11 +11,7 @@ import { PANEL_BLEED, PANEL_HEADER } from "@/components/layout/panel-classes";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { useFocusAfterCommit } from "@/lib/focus-handoff";
 import { formatNumber, storeLabel } from "@/lib/format";
-import {
-  anyStoredReviewOptions,
-  appsOptions,
-  storeConnectionsOptions,
-} from "@/lib/queries";
+import { anyStoredReviewOptions, appsOptions } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
@@ -30,14 +26,15 @@ import {
   queueCounts,
   type ReviewQueueView,
 } from "./queue-view";
+import { QueueReplyStats } from "./QueueReplyStats";
 import { ReviewQueueEmpty, type LeaveEmptyQueue } from "./ReviewQueueStates";
 import { ReviewQueueTabs } from "./ReviewQueueTabs";
 import { ReviewQueueToolbar } from "./ReviewQueueToolbar";
 import { UnseenRepliesNote } from "./UnseenRepliesNote";
-import { listsAppStore, unseenReplies } from "./unseen-replies";
 import { useOpenReply } from "./use-open-reply";
 import { useQueueFeed, type QueueFeed } from "./use-queue-feed";
 import { useQueueView } from "./use-queue-view";
+import { useUnseenReplies } from "./use-unseen-replies";
 
 function QueueHeader({
   waiting,
@@ -194,11 +191,7 @@ export function ReviewQueue() {
 
   const { shown } = feed;
   const twins = reviewTwins(shown, zone);
-  const listedApps = shown.map(({ app }) => app);
-  const { data: connections } = useQuery({
-    ...storeConnectionsOptions,
-    enabled: listsAppStore(listedApps),
-  });
+  const { unseen, canConnect } = useUnseenReplies(shown.map(({ app }) => app));
 
   return (
     <>
@@ -217,9 +210,8 @@ export function ReviewQueue() {
         </CardHeader>
         <CardContent className={cn(PANEL_BLEED, "flex flex-col")}>
           <ReviewQueueToolbar view={view} setView={setView} />
-          {unseenReplies(listedApps, connections) ? (
-            <UnseenRepliesNote canConnect={connections?.available ?? false} />
-          ) : null}
+          <QueueReplyStats view={listedView} />
+          {unseen ? <UnseenRepliesNote canConnect={canConnect} /> : null}
           {shown.length > 0 ? (
             <div ref={list} className="divide-y divide-border-subtle">
               {shown.map((review) => (

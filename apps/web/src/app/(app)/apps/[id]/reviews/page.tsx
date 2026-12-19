@@ -39,12 +39,11 @@ import {
 } from "@/lib/search-params";
 import {
   countsFilters,
+  REPLY_STATS_WAIT_MS,
   REVIEWS_SHOW_ALL_LIMIT,
   reviewFilters,
   type ReviewView,
 } from "@/components/reviews/review-filters";
-
-const REPLY_STATS_WAIT_MS = 1_000;
 
 export default async function ReviewsPage({
   params,

@@ -8,6 +8,7 @@ import {
   type ReviewList,
   type ReviewReplyItem,
   type ReviewReplyState,
+  type ReviewReplyStats,
   type WorkspaceReviewItem,
   type WorkspaceReviewList,
 } from "@asobeast/shared";
@@ -19,7 +20,12 @@ import {
   INITIAL_APPS,
   utcTimestampDaysAgo,
 } from "./fixtures.mts";
-import { byLowest, resetReviewReplies, withReply } from "./review-replies.mts";
+import {
+  byLowest,
+  replyStatsOf,
+  resetReviewReplies,
+  withReply,
+} from "./review-replies.mts";
 
 export const REVIEW_QUEUE_COOKIE = "e2e_review_queue";
 
@@ -223,6 +229,20 @@ const queuedIn = ({ item, reviews }: QueueApp): WorkspaceReviewItem[] =>
     },
   }));
 
+const reviewsOfApps = (
+  state: QueueState | undefined,
+  query: URLSearchParams,
+): WorkspaceReviewItem[] =>
+  (state?.apps ?? everyApp())
+    .filter(({ item }) => matchesApp(item, query))
+    .flatMap(queuedIn);
+
+export const workspaceReplyStats = (
+  state: QueueState | undefined,
+  query: URLSearchParams,
+  times: string | undefined,
+): ReviewReplyStats => replyStatsOf(reviewsOfApps(state, query), query, times);
+
 export function listWorkspaceReviews(
   state: QueueState | undefined,
   query: URLSearchParams,
@@ -230,14 +250,11 @@ export function listWorkspaceReviews(
   const score = query.get("score");
   const from = query.get("from");
   const states = listOf(query, "replyState");
-  const matching = (state?.apps ?? everyApp())
-    .filter(({ item }) => matchesApp(item, query))
-    .flatMap(queuedIn)
-    .filter(
-      (each) =>
-        (!score || each.score === Number(score)) &&
-        (!from || (each.reviewedAt ?? "") >= from),
-    );
+  const matching = reviewsOfApps(state, query).filter(
+    (each) =>
+      (!score || each.score === Number(score)) &&
+      (!from || (each.reviewedAt ?? "") >= from),
+  );
   const countOf = (target: ReviewReplyState) =>
     matching.filter((each) => replyStateOf(each) === target).length;
   const [needsReply, drafted, replied, updated] =

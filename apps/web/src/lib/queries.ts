@@ -137,6 +137,7 @@ import {
   getVisibilityHistory,
   getWebhooks,
   getWorkspaceChecklist,
+  getWorkspaceReplyStats,
   getWorkspaceReviews,
   type ActionActivityScope,
   type ActionFilters,
@@ -391,12 +392,20 @@ export type WorkspaceReviewFilters = Omit<
   "cursor" | "limit" | "from"
 > & { since?: RatingsRange };
 
+export type WorkspaceReplyStatsFilters = Pick<
+  WorkspaceReviewFilters,
+  "appId" | "store" | "folderId" | "since"
+>;
+
 export const workspaceReviewKeys = {
   all: ["workspace-reviews"] as const,
   lists: ["workspace-reviews", "list"] as const,
   list: (filters: WorkspaceReviewFilters) =>
     [...workspaceReviewKeys.lists, filters] as const,
   anyStored: ["workspace-reviews", "any-stored"] as const,
+  replyStatsRoot: ["workspace-reviews", "reply-stats"] as const,
+  replyStats: (filters: WorkspaceReplyStatsFilters) =>
+    [...workspaceReviewKeys.replyStatsRoot, filters] as const,
 };
 
 export function alertEventFilters(view: {
@@ -1275,6 +1284,18 @@ export const appReplyStatsOptions = (id: string, since: RatingsRange | null) =>
       readBetweenSaves(client, () => getAppReplyStats(id, rangeStart(since))),
   });
 
+export const workspaceReplyStatsOptions = ({
+  since,
+  ...filters
+}: WorkspaceReplyStatsFilters) =>
+  queryOptions({
+    queryKey: workspaceReviewKeys.replyStats({ ...filters, since }),
+    queryFn: ({ client }) =>
+      readBetweenSaves(client, () =>
+        getWorkspaceReplyStats({ ...filters, from: rangeStart(since) }),
+      ),
+  });
+
 export const replyGuidelinesOptions = (id: string) =>
   queryOptions({
     queryKey: appKeys.replyGuidelines(id),
@@ -1727,6 +1748,9 @@ export function invalidateReviewReplyMutation(
   });
   void client.invalidateQueries({ queryKey: appKeys.reviewThemesRoot(id) });
   void client.invalidateQueries({ queryKey: appKeys.replyStatsRoot(id) });
+  void client.invalidateQueries({
+    queryKey: workspaceReviewKeys.replyStatsRoot,
+  });
   invalidateWorkspaceChecklist(client);
 }
 

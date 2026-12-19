@@ -1,13 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import {
-  appDetailOptions,
-  appReplyStatsOptions,
-  storeConnectionsOptions,
-} from "@/lib/queries";
+import { appDetailOptions, appReplyStatsOptions } from "@/lib/queries";
 import type { RatingsRange } from "@/lib/ranges";
-import { listsAppStore, unseenReplies } from "./queue/unseen-replies";
+import { useUnseenReplies } from "./queue/use-unseen-replies";
 import { ReplyStats } from "./ReplyStats";
 
 const UNSEEN_NOTE =
@@ -26,16 +22,8 @@ export function AppReplyStats({
     ...appReplyStatsOptions(id, since),
     enabled: own.length > 0,
   });
-  const { data: connections } = useQuery({
-    ...storeConnectionsOptions,
-    enabled: listsAppStore(own),
-  });
+  const { unseen } = useUnseenReplies(own);
 
   if (own.length === 0) return null;
-  return (
-    <ReplyStats
-      read={read}
-      unseenNote={unseenReplies(own, connections) ? UNSEEN_NOTE : null}
-    />
-  );
+  return <ReplyStats read={read} unseenNote={unseen ? UNSEEN_NOTE : null} />;
 }
