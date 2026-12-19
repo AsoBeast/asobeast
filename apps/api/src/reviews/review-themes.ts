@@ -170,15 +170,16 @@ function shorterPhrasesOf(phrase: string): string[] {
   return shorter;
 }
 
+const covers = (longer: Counts, shorter: Counts): boolean =>
+  longer.mentions >= shorter.mentions * SHADOW_SHARE;
+
 function withoutShadowed(candidates: Candidate[]): Candidate[] {
   const byPhrase = new Map(candidates.map((theme) => [theme.phrase, theme]));
   const shadowed = new Set<string>();
   for (const longer of candidates) {
     for (const phrase of shorterPhrasesOf(longer.phrase)) {
       const shorter = byPhrase.get(phrase);
-      if (shorter && longer.mentions >= shorter.mentions * SHADOW_SHARE) {
-        shadowed.add(phrase);
-      }
+      if (shorter && covers(longer, shorter)) shadowed.add(phrase);
     }
   }
   return candidates.filter((theme) => !shadowed.has(theme.phrase));
@@ -189,13 +190,12 @@ const strongestFirst = (a: Candidate, b: Candidate) =>
   b.mentions - a.mentions ||
   a.phrase.localeCompare(b.phrase);
 
-export function reviewThemes(
+function rankedThemes(
   baseline: readonly ThemeReview[],
   shown: readonly ThemeReview[],
-  options: ThemeOptions,
+  negativeScoreMax: number,
+  phrasesOf: PhraseReader,
 ): ReviewTheme[] {
-  const phrasesOf = phraseReader(options);
-  const { negativeScoreMax } = options;
   const visible = countsOf(shown, negativeScoreMax, phrasesOf);
   const candidates = judgementsOf(
     baseline,
@@ -218,5 +218,18 @@ export function reviewThemes(
         mentions,
         negative,
       })),
+  );
+}
+
+export function reviewThemes(
+  baseline: readonly ThemeReview[],
+  shown: readonly ThemeReview[],
+  options: ThemeOptions,
+): ReviewTheme[] {
+  return rankedThemes(
+    baseline,
+    shown,
+    options.negativeScoreMax,
+    phraseReader(options),
   );
 }
