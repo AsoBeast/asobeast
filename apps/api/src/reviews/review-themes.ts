@@ -20,6 +20,7 @@ export const REVIEW_THEME_SURPRISE = 2;
 export const REVIEW_THEME_COMPARED_REVIEWS = 20;
 export const REVIEW_THEME_CHANGE_MENTIONS = 5;
 export const REVIEW_THEME_CHANGE_RATIO = 2;
+export const REVIEW_THEME_CHANGE_SURPRISE = 2;
 export const REVIEW_THEME_FADED_LIMIT = 3;
 
 const THEME_MAX_WORDS = 4;
@@ -253,10 +254,26 @@ function outgrows(larger: PhraseShare, smaller: PhraseShare): boolean {
   );
 }
 
+function isSurprising(period: PhraseShare, previous: PhraseShare): boolean {
+  const reviews = period.reviews + previous.reviews;
+  const mentions = period.mentions + previous.mentions;
+  const difference =
+    period.mentions * previous.reviews - previous.mentions * period.reviews;
+  return (
+    difference ** 2 * reviews >=
+    REVIEW_THEME_CHANGE_SURPRISE ** 2 *
+      period.reviews *
+      previous.reviews *
+      mentions *
+      (reviews - mentions)
+  );
+}
+
 export function themeChange(
   period: PhraseShare,
   previous: PhraseShare,
 ): ReviewThemeChange {
+  if (!isSurprising(period, previous)) return 'steady';
   if (outgrows(period, previous)) {
     return previous.mentions === 0 ? 'new' : 'rising';
   }

@@ -339,6 +339,11 @@ describe('themeChange', () => {
     ['fewer mentions, double the share', 10, 50, 40, 400, 'rising'],
     ['the larger share rests on one review', 6, 500, 1, 20, 'steady'],
     ['nothing on either side', 0, 20, 0, 20, 'steady'],
+    ['enough on both sides', 5, 20, 0, 20, 'new'],
+    ['too small an earlier period to miss it', 5, 500, 0, 20, 'steady'],
+    ['clear at this size', 12, 100, 4, 100, 'rising'],
+    ['a double that chance often makes', 10, 100, 5, 100, 'steady'],
+    ['a half that chance often makes', 5, 100, 10, 100, 'steady'],
   ])(
     '%s: %i of %i against %i of %i is %s',
     (_, mentions, reviews, previousMentions, previousReviews, change) => {
