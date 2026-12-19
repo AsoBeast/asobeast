@@ -7,6 +7,7 @@ import type {
   ReviewReplyGuidelines,
   ReviewReplyItem,
   ReviewReplyPatchRequest,
+  ReviewReplyPostRequest,
   ReviewReplyPostResult,
   ReviewReplyState,
   ReviewSort,
@@ -105,6 +106,9 @@ export function postReviewReply(
 ): Promise<ReviewReplyPostResult> {
   return apiFetch<ReviewReplyPostResult>(replyPostPath(appId, reviewId), {
     method: "POST",
+    body: JSON.stringify({
+      onlyIfUnchanged: true,
+    } satisfies ReviewReplyPostRequest),
   });
 }
 

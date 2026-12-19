@@ -8,7 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma, Store } from '@prisma/client';
-import { ApiErrorEnvelope, HealthStatus } from '@asobeast/shared';
+import { ApiErrorEnvelope, HealthStatus, ReviewItem } from '@asobeast/shared';
 import { AiAllowanceExceededError } from '../ai/ai-allowance.errors';
 import { RateLimitExceededError } from '../auth/rate-limit/rate-limit.errors';
 import { RedisUnavailableError } from '../redis/redis.errors';
@@ -28,6 +28,7 @@ import {
 } from '../store-providers/errors';
 import { ProxyPoolStoppingError } from '../store-providers/egress/proxy-pool.service';
 import { UnknownChartGenreError } from '../charts/chart-key';
+import { StoreReplyChangedError } from '../reviews/store-reply-changed.error';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 
 const FUTURE_STORE = 'AMAZON' as Store;
@@ -212,6 +213,46 @@ describe('AllExceptionsFilter', () => {
       recovery: 'retry',
     });
   });
+
+  it.each([
+    [
+      'APP_STORE',
+      'Theirs',
+      'App Store Connect holds another reply to this review, so nothing was posted. Read it, then post again to replace it.',
+    ],
+    [
+      'GOOGLE_PLAY',
+      'Theirs',
+      'Google Play shows another reply to this review, so nothing was posted. Read it, then post again to replace it.',
+    ],
+    [
+      'APP_STORE',
+      null,
+      'The reply to this review was removed in App Store Connect, so nothing was posted. Post again to answer it anyway.',
+    ],
+    [
+      'GOOGLE_PLAY',
+      null,
+      'The reply to this review was removed on Google Play, so nothing was posted. Post again to answer it anyway.',
+    ],
+  ] as const)(
+    'hands over the reply a post ran into on %s (%s)',
+    (store, text, message) => {
+      const review = { id: 'rev-1', replyText: text } as ReviewItem;
+
+      const { status, envelope } = capture(
+        new StoreReplyChangedError(store, review),
+      );
+
+      expect(status).toBe(HttpStatus.CONFLICT);
+      expect(envelope).toMatchObject({
+        statusCode: 409,
+        error: 'Conflict',
+        message,
+        storeReply: { code: 'STORE_REPLY_CHANGED', text, review },
+      });
+    },
+  );
 
   it('challenges an unauthenticated caller to present a bearer token', () => {
     const { headers } = capture(new UnauthorizedException());

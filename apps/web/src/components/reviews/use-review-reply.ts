@@ -26,6 +26,7 @@ import {
   REVIEW_REPLY_SAVE,
   REVIEW_REPLY_STORE,
 } from "@/lib/review-queue-reads";
+import { storeReplyChange } from "./store-reply-change";
 
 interface QueuedSave {
   text: string;
@@ -64,7 +65,7 @@ export function useReviewReply(appId: string, review: ReviewItem) {
     onSettled,
     onError: failWith("Could not save the reply"),
   });
-  const replace = ({ review: next }: ReviewReplyPostResult) =>
+  const replace = ({ review: next }: Pick<ReviewReplyPostResult, "review">) =>
     replaceReview(queryClient, appId, next, review);
   const onStoreSettled = () => invalidateReviewReplyPost(queryClient, appId);
   const posting = useMutation({
@@ -75,7 +76,11 @@ export function useReviewReply(appId: string, review: ReviewItem) {
     },
     onSuccess: replace,
     onSettled: onStoreSettled,
-    onError: failWith("Could not post the reply"),
+    onError: (error) => {
+      const change = storeReplyChange(error);
+      if (change) replace(change);
+      else failWith("Could not post the reply")(error);
+    },
   });
   const withdrawing = useMutation({
     mutationKey: REVIEW_REPLY_STORE,

@@ -23,6 +23,7 @@ import {
   APP_GP_SERP_MOVERS,
   APP_CLASS_FOCUS_ID,
   APP_IMPORT_FOCUS_ID,
+  APP_POSTING_FOCUS_ID,
   APP_TARGETS_FOCUS_ID,
   APP_TICKS_FOCUS_ID,
   AWAITING_ALERT_COOKIE,
@@ -46,6 +47,7 @@ import {
 import { MOCK_API_URL, seedLocalizations } from "./localizations.mts";
 import { fulfillJson, routePlan } from "./plan-helpers.mts";
 import { activateTwiceInOneTask, hydrated } from "./hydrated.mts";
+import { REPLY_POST_COOKIE } from "./review-replies.mts";
 import {
   answerTrack,
   SERP_TRACK_PATH,
@@ -143,6 +145,39 @@ test("Save and next keeps focus while it saves and hands it to the next reply", 
   held.release();
   await expect(field).toHaveValue("");
   await expect(field).toBeFocused();
+});
+
+test("the newer reply dialog holds focus and hands it to the reply on Escape and Keep it", async ({
+  page,
+  context,
+}) => {
+  await seedCookie(context, STORE_CONNECTION_COOKIE, "active");
+  await seedCookie(context, REPLY_POST_COOKIE, "changed");
+  const api = `${MOCK_API_URL}/__reset/review-replies/${APP_POSTING_FOCUS_ID}`;
+  const field = page.getByRole("textbox", { name: "Reply text" });
+  const dialog = page.getByRole("alertdialog", {
+    name: "This review has a newer reply",
+  });
+
+  for (const close of ["Escape", "Keep it"] as const) {
+    await page.request.post(api, { failOnStatusCode: true });
+    await page.goto(`/apps/${APP_POSTING_FOCUS_ID}/reviews?reply=rep-2`);
+    const held = await holdRequest(page, /\/reply\/post$/, "POST");
+    await pressFromKeyboard(
+      page.getByRole("button", { name: "Post to App Store" }),
+    );
+    await confirmIn(page, "Post");
+    await expect(field).toBeFocused();
+    held.release();
+
+    await expect(dialog.getByRole("button", { name: "Keep it" })).toBeFocused();
+    if (close === "Escape") await page.keyboard.press("Escape");
+    else await page.keyboard.press("Enter");
+
+    await expect(dialog).toBeHidden();
+    await expect(field).toBeFocused();
+    await page.unrouteAll({ behavior: "wait" });
+  }
 });
 
 for (const [item, dialog, role] of [

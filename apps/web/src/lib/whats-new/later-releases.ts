@@ -28,6 +28,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "Hear about the day a competitor gains far more ratings than usual, by email or in your chat tool, next to its listing changes. The alert is off until you turn on Competitor rating jump in the rules of an alert in Settings.",
       },
       {
+        kind: "improved",
+        title: "A warning before you replace a newer reply",
+        text: "Before a reply is posted, AsoBeast reads the review from the store again. If it holds an answer AsoBeast did not know yet, such as one written in the store's own console, you see it next to yours and choose which one stays.",
+      },
+      {
         kind: "fixed",
         title: "One app of another team no longer stops your replies",
         text: "Posting a reply for an app that your App Store Connect key cannot see now says that the app belongs to another team. Before, it blamed the role of the key and hid the Post button on all your App Store apps. If that happened to you, press Verify on the App Store Connect card in Integrations.",

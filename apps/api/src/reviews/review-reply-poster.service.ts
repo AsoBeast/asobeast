@@ -6,27 +6,29 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import type {
   ReviewPostState,
+  ReviewReplyPostRequest,
   ReviewReplyPostResult,
   Store,
 } from '@asobeast/shared';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
 import { AscError, AscForbiddenError } from '../store-connect/asc-errors';
-import type {
-  AscReviewResponse,
-  AscReviewsApi,
-} from '../store-connect/asc-reviews-api';
+import type { AscReviewsApi } from '../store-connect/asc-reviews-api';
 import {
   CONNECTION_REJECTED,
   type OpenedConnection,
   StoreConnectionService,
 } from '../store-connect/store-connection.service';
 import {
+  sameReplyText,
+  type StoreReplyChanges,
+} from './app-store-reply-changes';
+import {
   AscReviewLocator,
   type LocatableApp,
-  type LocatableReview,
 } from './asc-review-locator.service';
 import { REPLY_WITHDRAWN, REVIEW_UNANSWERED } from './reply-resets';
 import { assertWithinReplyLimit } from './review-replies.service';
@@ -36,23 +38,52 @@ import {
   postRefusalOf,
 } from './review-reply-post-errors';
 import { ReviewsService } from './reviews.service';
+import { StoreReplyChangedError } from './store-reply-changed.error';
+import { appStoreReplyFound, playReplyFound } from './store-reply-found';
+import { writeReadReply } from './store-reply-write';
 
 export const NO_KEPT_REPLY = 'Save a reply before posting it.';
+export const CHANGED_MEANWHILE =
+  'This review changed while the store was read, so nothing was posted. Reload the page, then post again.';
 export const NOTHING_POSTED = 'This reply has not been posted to the store.';
 export const OWN_APPS_ONLY = 'Replies are posted for your own apps only.';
 export const PLAY_NO_WITHDRAW =
   'Google Play offers no way to remove a reply through its API. Edit or remove it in Play Console.';
 
+const POST_REVIEW = {
+  id: true,
+  reviewId: true,
+  storeReviewId: true,
+  userName: true,
+  score: true,
+  title: true,
+  text: true,
+  reviewedAt: true,
+  repliedAt: true,
+  replyText: true,
+  reply: {
+    select: {
+      text: true,
+      storeResponseId: true,
+      postedAt: true,
+      postedText: true,
+      postState: true,
+    },
+  },
+} satisfies Prisma.ReviewSelect;
+
 interface PostTarget {
   app: LocatableApp & { store: Store };
-  review: LocatableReview & {
-    reviewId: string;
-    reply: {
-      text: string;
-      storeResponseId: string | null;
-      postedAt: Date | null;
-    } | null;
-  };
+  review: Prisma.ReviewGetPayload<{ select: typeof POST_REVIEW }>;
+}
+
+interface Posting {
+  text: string;
+  onlyIfUnchanged: boolean;
+}
+
+interface Found {
+  found: StoreReplyChanges;
 }
 
 interface Posted {
@@ -82,17 +113,28 @@ export class ReviewReplyPoster {
     appId: string,
     reviewId: string,
     userId: string,
+    { onlyIfUnchanged = false }: ReviewReplyPostRequest = {},
   ): Promise<ReviewReplyPostResult> {
     const workspaceId = this.workspace.require('a review reply post');
     const { app, review } = await this.target(appId, reviewId);
     const text = review.reply?.text.trim();
     if (!text) throw new BadRequestException(NO_KEPT_REPLY);
     assertWithinReplyLimit(app.store, text);
+    const posting = { text, onlyIfUnchanged };
     const posted = await this.attempt(app.store, () =>
       app.store === 'APP_STORE'
-        ? this.toAppStore(app, review, text)
-        : this.toPlay(app, review.reviewId, text),
+        ? this.toAppStore(app, review, posting)
+        : this.toPlay(app, review, posting),
     );
+    if ('found' in posted) {
+      await writeReadReply(this.prisma, appId, review, posted.found);
+      const item = await this.reviews.item(appId, reviewId);
+      const served = posted.found.review?.replyText ?? null;
+      if (!sameReplyText(item.replyText ?? null, served)) {
+        throw new ConflictException(CHANGED_MEANWHILE);
+      }
+      throw new StoreReplyChangedError(app.store, item);
+    }
     const columns = {
       postedAt: posted.postedAt,
       postedText: text,
@@ -162,11 +204,21 @@ export class ReviewReplyPoster {
   private async toAppStore(
     app: PostTarget['app'],
     review: PostTarget['review'],
-    text: string,
-  ): Promise<Posted> {
+    { text, onlyIfUnchanged }: Posting,
+  ): Promise<Posted | Found> {
     const response = await this.onAppStore(app, (api) =>
-      this.respond(api, app, review, text),
+      this.onLocated(api, app, review, async (storeReviewId) => {
+        const found = onlyIfUnchanged
+          ? appStoreReplyFound(
+              review,
+              await api.currentReview(storeReviewId),
+              text,
+            )
+          : null;
+        return found ? { found } : api.respond(storeReviewId, text);
+      }),
     );
+    if ('found' in response) return response;
     return {
       postedAt: new Date(),
       state: response.state === 'PUBLISHED' ? 'published' : 'pending',
@@ -195,34 +247,38 @@ export class ReviewReplyPoster {
     }
   }
 
-  private async respond(
+  private async onLocated<T>(
     api: AscReviewsApi,
     app: PostTarget['app'],
     review: PostTarget['review'],
-    text: string,
-  ): Promise<AscReviewResponse> {
+    run: (storeReviewId: string) => Promise<T>,
+  ): Promise<T> {
     try {
-      return await api.respond(
-        await this.locator.locate(api, app, review),
-        text,
-      );
+      return await run(await this.locator.locate(api, app, review));
     } catch (error) {
       if (!review.storeReviewId || !isMissing(error)) throw error;
       const unlocated = { ...review, storeReviewId: null };
-      return api.respond(await this.locator.locate(api, app, unlocated), text);
+      return run(await this.locator.locate(api, app, unlocated));
     }
   }
 
   private async toPlay(
     app: PostTarget['app'],
-    storeReviewId: string,
-    text: string,
-  ): Promise<Posted> {
+    review: PostTarget['review'],
+    { text, onlyIfUnchanged }: Posting,
+  ): Promise<Posted | Found> {
     const api = this.usable(
       app.store,
       await this.connections.openPlayPublisher(),
     );
-    const reply = await api.reply(app.storeAppId, storeReviewId, text);
+    if (onlyIfUnchanged) {
+      const read = await api.currentReply(app.storeAppId, review.reviewId);
+      const found = read.checked
+        ? playReplyFound(review, read.reply, text)
+        : null;
+      if (found) return { found };
+    }
+    const reply = await api.reply(app.storeAppId, review.reviewId, text);
     return {
       postedAt: reply.lastEdited,
       state: 'published',
@@ -282,23 +338,7 @@ export class ReviewReplyPoster {
     if (app.isCompetitor) throw new BadRequestException(OWN_APPS_ONLY);
     const review = await this.prisma.review.findFirst({
       where: { id: reviewId, appId },
-      select: {
-        id: true,
-        reviewId: true,
-        storeReviewId: true,
-        userName: true,
-        score: true,
-        title: true,
-        text: true,
-        reviewedAt: true,
-        reply: {
-          select: {
-            text: true,
-            storeResponseId: true,
-            postedAt: true,
-          },
-        },
-      },
+      select: POST_REVIEW,
     });
     if (!review) throw new NotFoundException(`Review ${reviewId} not found`);
     return { app, review };

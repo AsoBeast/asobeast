@@ -296,11 +296,13 @@ describe('AscReviewReplySync', () => {
         data: {
           repliedAt: REPLIED,
           replyText: TEXT,
-          firstRepliedAt: REPLIED,
-          scoreAtReply: 1,
           storeReviewId: 'asc-r1',
           replyCheckedAt: ANY_DATE,
         },
+      });
+      expect(tx.review.updateMany).toHaveBeenCalledWith({
+        where: { id: 'r1', appId: 'app_1', score: 1 },
+        data: { firstRepliedAt: REPLIED, scoreAtReply: 1 },
       });
       expect(tx.reviewReply.updateMany).not.toHaveBeenCalled();
     });

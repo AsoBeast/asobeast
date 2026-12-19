@@ -337,6 +337,7 @@ import type {
   ReviewTranslationRequest,
   ReviewReplyGuidelines,
   ReviewReplyPatchRequest,
+  ReviewReplyPostRequest,
   KeywordSuggestionStrategy,
   AddAppLocalizationRequest,
   ListingTargetsRequest,
@@ -1065,7 +1066,10 @@ function replyAnswer(
     json(res, status, answer());
   } catch (error) {
     if (!(error instanceof ReplyRefusal)) throw error;
-    json(res, error.status, errorEnvelope(error.status, path, error.message));
+    json(res, error.status, {
+      ...errorEnvelope(error.status, path, error.message),
+      ...(error.storeReply ? { storeReply: error.storeReply } : {}),
+    });
   }
 }
 
@@ -6397,13 +6401,16 @@ const routes: Route[] = [
           ),
         );
       }
-      setTimeout(
-        () =>
-          replyAnswer(res, path, 200, () =>
-            postReply(id, store, review, cookieValue(req, REPLY_POST_COOKIE)),
-          ),
-        REPLY_POST_DELAY_MS,
-      );
+      withBody<ReviewReplyPostRequest>(req, res, (body) => {
+        const outcome = cookieValue(req, REPLY_POST_COOKIE);
+        setTimeout(
+          () =>
+            replyAnswer(res, path, 200, () =>
+              postReply(id, store, review, { ...body, outcome }),
+            ),
+          REPLY_POST_DELAY_MS,
+        );
+      });
     },
   },
   {
