@@ -42,6 +42,7 @@ import {
   REPLY_STATS_WAIT_MS,
   REVIEWS_SHOW_ALL_LIMIT,
   reviewFilters,
+  themeFilters,
   type ReviewView,
 } from "@/components/reviews/review-filters";
 
@@ -91,7 +92,7 @@ export default async function ReviewsPage({
       ),
     ),
     queryClient.prefetchQuery(reviewsOptions(id, countsFilters(view))),
-    queryClient.prefetchQuery(reviewThemesOptions(id, reviewFilters(view))),
+    queryClient.prefetchQuery(reviewThemesOptions(id, themeFilters(view))),
     ...ranges.map((range) =>
       queryClient.prefetchQuery(
         ratingsHistoryOptions(id, presetToRange(range)),

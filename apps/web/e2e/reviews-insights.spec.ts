@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { PLAY_NEW_AVERAGE } from "./fixtures.mts";
 import {
+  COMPARED_THEMES_COOKIE,
   HISTOGRAM_FAILING_COOKIE,
   RATINGS_HISTORY_COOKIE,
 } from "./reviews-fixtures.mts";
@@ -455,3 +456,172 @@ test("keeps the overview rating chart as it was", async ({ page, context }) => {
     0,
   );
 });
+
+const COMPARED_REVIEWS = `${REVIEWS}?since=30d`;
+
+const mentionsOf = (page: Page) =>
+  page.getByRole("region", { name: "What people mention" });
+
+const themesRequestsOf = (page: Page) => {
+  const asked: URL[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/reviews/themes")) asked.push(url);
+  });
+  return asked;
+};
+
+test("says which themes are new, rising or fading once a period is chosen", async ({
+  page,
+}) => {
+  const asked = themesRequestsOf(page);
+  await page.goto(REVIEWS);
+  const mentions = mentionsOf(page);
+  await expect(mentions.getByText("of reviews")).toHaveCount(0);
+
+  await page.getByRole("combobox", { name: "Filter by date" }).click();
+  await page.getByRole("option", { name: "Last 30 days" }).click();
+
+  await expect(
+    mentions.getByRole("button", {
+      name: "crashes rising · 15% of reviews, was 4.8% in 12 reviews, 11 at 2 stars or less",
+    }),
+  ).toBeVisible();
+  await expect(
+    mentions.getByRole("button", {
+      name: /^cannot restore purchases new · 10% of reviews in 8 reviews/,
+    }),
+  ).toBeVisible();
+  await expect(
+    mentions.getByRole("button", {
+      name: /^focus timer fading · 2\.5% of reviews, was 12% in 2 reviews/,
+    }),
+  ).toBeVisible();
+  await expect(
+    mentions.getByRole("button", { name: /^dark mode in 9 reviews/ }),
+  ).toBeVisible();
+  expect(asked.at(-1)?.searchParams.get("compare")).toBe("previous");
+  expect(asked.at(-1)?.searchParams.get("from")).toBeTruthy();
+});
+
+test("asks for no comparison without a period", async ({ page }) => {
+  await page.goto(REVIEWS);
+  const mentions = mentionsOf(page);
+
+  await expect(
+    mentions.getByText("From 5 reviews matching the filters"),
+  ).toBeVisible();
+  await expect(mentions.getByText("Faded")).toHaveCount(0);
+  await expect(mentions.getByText(/days in UTC|Too few reviews/)).toHaveCount(
+    0,
+  );
+});
+
+test("lists what faded apart, with its kind and without a button", async ({
+  page,
+}) => {
+  await page.goto(COMPARED_REVIEWS);
+  const faded = mentionsOf(page).getByRole("list", { name: "Faded" });
+
+  await expect(faded.getByRole("listitem")).toHaveText([
+    "encountered a fatal errorcomplaint · 0% of reviews, was 9%",
+    "easy to use widgetpraise · 1.3% of reviews, was 8%",
+  ]);
+  await expect(faded.getByRole("button")).toHaveCount(0);
+});
+
+test("names the two periods it compares", async ({ page }) => {
+  await page.goto(COMPARED_REVIEWS);
+
+  await expect(
+    mentionsOf(page).getByText(
+      /^\w{3} \d+, \d{4} to \w{3} \d+, \d{4} \(80 reviews\) against \w{3} \d+, \d{4} to \w{3} \d+, \d{4} \(newest 500 reviews\), days in UTC$/,
+    ),
+  ).toBeVisible();
+});
+
+test("says when there are too few reviews to compare", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [COMPARED_THEMES_COOKIE]: "few" });
+  await page.goto(COMPARED_REVIEWS);
+  const mentions = mentionsOf(page);
+
+  await expect(
+    mentions.getByText("Too few reviews to compare with the period before"),
+  ).toBeVisible();
+  await expect(
+    mentions.getByRole("button", { name: /^crashes in 1 review/ }),
+  ).toBeVisible();
+  await mentions
+    .getByRole("button", { name: "About what people mention" })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "What people mention" }),
+  ).not.toContainText("Rising and fading");
+});
+
+test("explains the words in the tip", async ({ page }) => {
+  await page.goto(COMPARED_REVIEWS);
+  await mentionsOf(page)
+    .getByRole("button", { name: "About what people mention" })
+    .click();
+
+  await expect(
+    page.getByRole("dialog", { name: "What people mention" }),
+  ).toContainText("No word means no change large enough to tell from chance");
+});
+
+test("keeps the panel when only faded themes are left", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [COMPARED_THEMES_COOKIE]: "faded" });
+  await page.goto(COMPARED_REVIEWS);
+  const mentions = mentionsOf(page);
+
+  await expect(
+    mentions.getByRole("list", { name: "Faded" }).getByRole("listitem"),
+  ).toHaveCount(2);
+  await expect(
+    mentions.getByRole("heading", { name: "Complaints" }),
+  ).toHaveCount(0);
+});
+
+test("still searches for a theme with its words under it", async ({ page }) => {
+  await page.goto(COMPARED_REVIEWS);
+  const crashes = mentionsOf(page).getByRole("button", { name: /^crashes/ });
+
+  await crashes.click();
+
+  await expect(page).toHaveURL(/q=%22crashes%22/);
+  await expect(crashes).toHaveAttribute("aria-pressed", "true");
+});
+
+test("asks for the compared themes once, on the server", async ({ page }) => {
+  const asked = themesRequestsOf(page);
+  await page.goto(COMPARED_REVIEWS);
+
+  await expect(
+    mentionsOf(page).getByRole("button", { name: /^crashes rising/ }),
+  ).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(asked).toEqual([]);
+});
+
+for (const width of [375, 320]) {
+  test(`fits the words of a theme on a ${width}px phone`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto(COMPARED_REVIEWS);
+    const words = mentionsOf(page).getByText("rising · 15% of reviews, was");
+    await expect(words).toBeVisible();
+
+    expect(
+      await words.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  });
+}

@@ -34,6 +34,8 @@ import {
   SUBTITLE_UNREAD_VARIANT,
 } from "./metadata-fixtures.mts";
 import {
+  COMPARED_THEMES_COOKIE,
+  comparedThemesOf,
   HISTOGRAM_FAILING_COOKIE,
   RATINGS_HISTORY_COOKIE,
   RATINGS_HISTORY_SETS,
@@ -6247,10 +6249,15 @@ const routes: Route[] = [
   ),
   appRoute(
     /^\/apps\/([^/]+)\/reviews\/themes$/,
-    (dataset, _query, req) =>
-      updateReviews(req)
-        ? UPDATE_REVIEW_THEMES
-        : (dataset.reviewThemes ?? EMPTY_REVIEW_THEMES),
+    ({ reviewThemes = EMPTY_REVIEW_THEMES }, query, req) => {
+      if (updateReviews(req)) return UPDATE_REVIEW_THEMES;
+      return query.has("compare") && reviewThemes.themes.length > 0
+        ? comparedThemesOf(
+            reviewThemes,
+            cookieValue(req, COMPARED_THEMES_COOKIE),
+          )
+        : reviewThemes;
+    },
     (req) => hasCookie(req, "e2e_themes_failing", "1"),
   ),
   appRoute(
