@@ -292,6 +292,10 @@
       "p50Ms": 100,
       "statements": 6
     },
+    "GET /apps/{id}/reviews/themes?compare": {
+      "p50Ms": 100,
+      "statements": 7
+    },
     "GET /apps/{id}/run-status": {
       "p50Ms": 100,
       "statements": 14
@@ -733,6 +737,10 @@
     "GET /apps/{id}/reviews/themes": {
       "p50Ms": 100,
       "statements": 6
+    },
+    "GET /apps/{id}/reviews/themes?compare": {
+      "p50Ms": 100,
+      "statements": 7
     },
     "GET /apps/{id}/run-status": {
       "p50Ms": 100,
