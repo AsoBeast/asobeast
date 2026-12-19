@@ -29,8 +29,8 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "new",
-        title: "See what people started and stopped mentioning",
-        text: "Choose a period on the Reviews page of an app, and What people mention tells which complaints and praise are new, rising or fading compared with the period before, and what people no longer bring up.",
+        title: "See what people mention more and less than before",
+        text: "Choose a period on the Reviews page of an app, and What people mention tells which complaints and praise are new, rising or fading compared with the period before, with the share of reviews then and now.",
       },
       {
         kind: "new",

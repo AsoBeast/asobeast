@@ -570,7 +570,9 @@ test("explains the words in the tip", async ({ page }) => {
 
   await expect(
     page.getByRole("dialog", { name: "What people mention" }),
-  ).toContainText("No word means no change large enough to tell from chance");
+  ).toContainText(
+    "No word means a smaller change, or one that could be chance",
+  );
 });
 
 test("keeps the panel when only faded themes are left", async ({

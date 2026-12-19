@@ -7,7 +7,7 @@ const COUNTED_REVIEW: Record<ReviewSort, string> = {
 };
 
 const COMPARED_WORDS =
-  " Rising and fading mean that the share of reviews with the phrase at least doubled or halved, with at least 5 reviews behind it. New means no review of the period before has it. No word means no change large enough to tell from chance, not that nothing changed.";
+  " Rising and fading mean that the share of reviews with the phrase at least doubled or halved, with at least 5 reviews behind it. New means no review of the period before has it. No word means a smaller change, or one that could be chance, not that nothing changed.";
 
 export function themesSummary({
   negativeScoreMax,
