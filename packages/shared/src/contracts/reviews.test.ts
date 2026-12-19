@@ -167,7 +167,6 @@ describe('a post that checks the store first', () => {
           text: 'Slow',
           version: null,
           reviewedAt: null,
-          replyCheckedAt: '2026-10-01T00:00:00.000Z',
         },
       },
     };

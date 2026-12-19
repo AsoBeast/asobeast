@@ -260,13 +260,13 @@ describe('Checking the store before a reply is posted (e2e)', () => {
           id: target().reviewId,
           replyText: THEIRS,
           repliedAt: LIVE,
-          replyCheckedAt: expect.any(String) as string,
         },
       });
       expect(sentReplies(target())).toHaveLength(0);
       expect(await rowOf(target())).toMatchObject({
         replyText: THEIRS,
         repliedAt: new Date(LIVE),
+        replyCheckedAt: expect.any(Date) as Date,
         firstRepliedAt: new Date(LIVE),
         scoreAtReply: 1,
         reply: { text: DRAFT, postedAt: null },

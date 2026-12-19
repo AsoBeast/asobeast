@@ -30,7 +30,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "improved",
         title: "No more replacing a teammate's reply by accident",
-        text: "Before a reply is posted, AsoBeast reads the review from the store again. If somebody answered there in the meantime, you see their reply next to yours and choose which one stays. Google only allows this check for reviews from the last week.",
+        text: "Before a reply is posted, AsoBeast reads the review from the store again. If somebody answered there in the meantime, you see their reply next to yours and choose which one stays.",
       },
       {
         kind: "fixed",

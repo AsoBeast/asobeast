@@ -5,11 +5,7 @@ import {
   type StoreReplyChangedDetail,
 } from "@asobeast/shared";
 import { ApiError } from "@/lib/api";
-import {
-  changedReplyWords,
-  mayMissNewerReply,
-  storeReplyChange,
-} from "./store-reply-change";
+import { changedReplyWords, storeReplyChange } from "./store-reply-change";
 
 const DETAIL: StoreReplyChangedDetail = {
   code: STORE_REPLY_CHANGED,
@@ -86,20 +82,5 @@ describe("changedReplyWords", () => {
       keep: "Do not post",
       replace: "Post it",
     });
-  });
-});
-
-describe("mayMissNewerReply", () => {
-  const NOW = Date.parse("2026-10-08T12:00:00.000Z");
-
-  it.each([
-    ["GOOGLE_PLAY", "2026-10-01T12:00:00.000Z", true],
-    ["GOOGLE_PLAY", "2026-10-01T12:00:00.001Z", false],
-    ["GOOGLE_PLAY", null, true],
-    ["GOOGLE_PLAY", undefined, true],
-    ["APP_STORE", "2025-10-01T12:00:00.000Z", false],
-    ["APP_STORE", null, false],
-  ] as const)("%s written at %s: %s", (store, reviewedAt, expected) => {
-    expect(mayMissNewerReply(store, reviewedAt, NOW)).toBe(expected);
   });
 });

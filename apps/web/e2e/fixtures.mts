@@ -4565,21 +4565,6 @@ DATASETS[APP_GP_POSTING_ID] = {
   detail: { ...APP_GP_DETAIL, id: APP_GP_POSTING_ID, name: "Posting Lab" },
 };
 
-export const APP_GP_OLD_REVIEWS_ID = "app-gp-old-reviews";
-
-DATASETS[APP_GP_OLD_REVIEWS_ID] = {
-  ...DATASETS["app-gp"],
-  detail: { ...APP_GP_DETAIL, id: APP_GP_OLD_REVIEWS_ID, name: "Old Lab" },
-  reviews: {
-    ...APP_GP_REVIEWS,
-    reviews: APP_GP_REVIEWS.reviews.map((review, index) => ({
-      ...structuredClone(review),
-      reviewedAt: utcTimestampDaysAgo(12 + index),
-      replyCheckedAt: index === 0 ? utcTimestampDaysAgo(8) : null,
-    })),
-  },
-};
-
 export const APP_GP_NO_TERMS_ID = "app-gp-no-terms";
 
 DATASETS[APP_GP_NO_TERMS_ID] = {

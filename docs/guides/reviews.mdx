@@ -85,7 +85,7 @@ With the store connected, the composer's main button is **Post to App Store** or
 
 Before it sends anything, AsoBeast reads the review from the store again. If somebody answered there in the meantime, nothing is posted: the reply it found is kept on the review and shown next to yours, and you choose **Keep it** or **Replace it**. A response that still waits for Apple to publish it counts too. If the reply AsoBeast knew was removed, it says so and asks before it posts yours.
 
-This check has two limits. Google shows AsoBeast only reviews written or changed in the last week, so a reply to an older one is posted without the check, and the dialog says so and names when its reply was last read. And somebody can still answer in the moments between the check and the post.
+This check has two limits. When Google does not return a review, the reply is posted without the check. And somebody can still answer in the moments between the check and the post.
 
 Once the store accepts the reply, the review counts as replied everywhere: the badge, the counts and the filter read it at once, and the Action Center on its next run. On the App Store the badge reads **Pending publication**, because Apple publishes a response within 24 hours, and turns to **Posted** with the first daily read that finds it published. On Google Play it reads **Posted**, and the next daily sync reads the same reply back from the store.
 

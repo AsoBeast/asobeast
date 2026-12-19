@@ -241,7 +241,6 @@ export function ReplyComposer({
         {actions.post ? (
           <PostReplyDialog
             store={store}
-            review={review}
             text={trimmed}
             label={actions.post}
             disabled={unusable}

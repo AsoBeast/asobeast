@@ -100,7 +100,6 @@ export interface ReviewItem {
   reviewedAt: string | null;
   repliedAt?: string | null;
   replyText?: string | null;
-  replyCheckedAt?: string | null;
   reply?: ReviewReplyItem | null;
   language?: string | null;
   translation?: ReviewTranslation | null;
