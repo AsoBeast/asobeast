@@ -474,6 +474,23 @@ describe('comparedThemes', () => {
     ]);
   });
 
+  it('tells a word moved from the text to the title apart', () => {
+    const read = times(10, 'fails today', 1).map((each) => ({
+      ...each,
+      title: 'Sync',
+    }));
+    const edited = read.map((each, index) =>
+      index < 3 ? { ...each, title: 'Sync fails', text: 'today' } : each,
+    );
+    const mentionsOf = (shown: ThemeReview[]) =>
+      compare([...edited, ...filler(30)], filler(40), shown)?.themes.find(
+        ({ phrase }) => phrase === 'sync fails',
+      )?.mentions;
+
+    expect(mentionsOf(edited)).toBe(3);
+    expect(mentionsOf(read)).toBeUndefined();
+  });
+
   it('lists a faded theme when nothing stands out now', () => {
     const compared = compare(
       filler(40),
