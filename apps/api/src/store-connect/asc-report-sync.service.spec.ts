@@ -21,6 +21,7 @@ import type { StoreReportRequester } from './store-report-requester';
 import {
   ADMIN_KEY_NEEDED,
   PARTIAL_SYNC,
+  REPORTS_ROLE_NEEDED,
   AscReportSync,
 } from './asc-report-sync.service';
 import { DiscoveryHeaderError } from './discovery-report';
@@ -64,6 +65,7 @@ function build(status: OpenedConnection['status'] = 'active') {
       apps: 1,
       reportAccess: 'admin',
       forbidden: false,
+      reportsRefused: false,
       failed: 0,
     }),
   };
@@ -217,6 +219,7 @@ describe('AscReportSync', () => {
       apps: 2,
       reportAccess: 'admin',
       forbidden: false,
+      reportsRefused: false,
       failed: 1,
     });
 
@@ -253,6 +256,7 @@ describe('AscReportSync', () => {
       apps: 2,
       reportAccess: 'readOnly',
       forbidden: true,
+      reportsRefused: false,
       failed: 1,
     });
 
@@ -264,6 +268,37 @@ describe('AscReportSync', () => {
       ADMIN_KEY_NEEDED,
     );
   });
+
+  it.each([true, false])(
+    'keeps the connection of a key that may not read reports, with the final attempt %s',
+    async (finalAttempt) => {
+      const { service, requester, connections, prisma, applier, ...reads } =
+        build();
+      requester.ensure.mockResolvedValue({
+        apps: 1,
+        reportAccess: 'unknown',
+        forbidden: false,
+        reportsRefused: true,
+        failed: 1,
+      });
+
+      await service.run(finalAttempt);
+
+      expect(connections.markRejected).not.toHaveBeenCalled();
+      expect(prisma.storeReportRequest.findMany).not.toHaveBeenCalled();
+      expect(applier.apply).not.toHaveBeenCalled();
+      expect(reads.keywordFields.run).toHaveBeenCalledTimes(1);
+      expect(reads.featuring.run).toHaveBeenCalledTimes(1);
+      expect(connections.markSynced).toHaveBeenCalledWith(
+        'APP_STORE',
+        'unknown',
+        REPORTS_ROLE_NEEDED,
+      );
+      expect(REPORTS_ROLE_NEEDED).toBe(
+        'This key cannot read reports, so the store funnel stays empty. Connect a key with the Admin role to fill it.',
+      );
+    },
+  );
 
   it('clears the warning on an attempt that is not the last when nothing failed', async () => {
     const { service, connections } = build();
@@ -338,6 +373,7 @@ describe('AscReportSync', () => {
       apps: 1,
       reportAccess: 'readOnly',
       forbidden: true,
+      reportsRefused: false,
     });
 
     await service.run();

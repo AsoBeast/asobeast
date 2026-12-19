@@ -22,7 +22,10 @@ import {
   StoreReportApplier,
   type PendingInstance,
 } from './store-report-applier';
-import { StoreReportRequester } from './store-report-requester';
+import {
+  type RequestOutcome,
+  StoreReportRequester,
+} from './store-report-requester';
 import {
   StoreConnectionRejectedError,
   emptySummary,
@@ -37,6 +40,8 @@ export const PARTIAL_SYNC =
   'Apple answered an error for some apps or reports, or sent a report AsoBeast could not read. They are tried again on the next sync.';
 export const ADMIN_KEY_NEEDED =
   'This key can download reports but not request them. Connect an Admin key once; a Sales and Reports key can take over afterwards.';
+export const REPORTS_ROLE_NEEDED =
+  'This key cannot read reports, so the store funnel stays empty. Connect a key with the Admin role to fill it.';
 
 const isLaneFailure = (error: unknown, variant: DiscoveryVariant): boolean =>
   (variant === 'detailed' && !(error instanceof AscRateLimitedError)) ||
@@ -53,8 +58,14 @@ const listingWait = (error: unknown): string =>
     ? 'is gone at Apple and is requested again on the next try'
     : 'waits for the next try';
 
-const lastErrorOf = (forbidden: boolean, failed: number): string | null =>
-  forbidden ? ADMIN_KEY_NEEDED : failed > 0 ? PARTIAL_SYNC : null;
+function lastErrorOf(
+  { forbidden, reportsRefused }: RequestOutcome,
+  failed: number,
+): string | null {
+  if (reportsRefused) return REPORTS_ROLE_NEEDED;
+  if (forbidden) return ADMIN_KEY_NEEDED;
+  return failed > 0 ? PARTIAL_SYNC : null;
+}
 
 const VARIANT_COLUMNS = {
   standard: { report: 'reportId', processed: 'lastProcessingDate' },
@@ -98,7 +109,7 @@ export class AscReportSync {
       summary.apps = outcome.apps;
       summary.failed = outcome.failed;
       try {
-        await this.download(connection, summary);
+        if (!outcome.reportsRefused) await this.download(connection, summary);
       } catch (error) {
         if (
           error instanceof AscRateLimitedError ||
@@ -115,9 +126,11 @@ export class AscReportSync {
       await this.connections.markSynced(
         STORE,
         outcome.reportAccess,
-        retriesFailures(summary, finalAttempt) && !outcome.forbidden
+        retriesFailures(summary, finalAttempt) &&
+          !outcome.forbidden &&
+          !outcome.reportsRefused
           ? connection.lastError
-          : lastErrorOf(outcome.forbidden, summary.failed),
+          : lastErrorOf(outcome, summary.failed),
       );
     } catch (error) {
       if (error instanceof AscRejectedKeyError) {

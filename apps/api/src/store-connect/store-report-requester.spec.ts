@@ -78,6 +78,7 @@ describe('StoreReportRequester', () => {
       apps: 2,
       reportAccess: 'admin',
       forbidden: false,
+      reportsRefused: false,
       failed: 0,
     });
     expect(placed(upsert)).toEqual([
@@ -153,6 +154,7 @@ describe('StoreReportRequester', () => {
       apps: 2,
       reportAccess: 'readOnly',
       forbidden: true,
+      reportsRefused: false,
       failed: 0,
     });
     expect(placed(upsert).slice(0, 2)).toEqual([
@@ -427,5 +429,50 @@ describe('StoreReportRequester', () => {
       state: 'requested',
       remoteId: 'listed-snapshot',
     });
+  });
+
+  it('records a refused list as needing an Admin key', async () => {
+    const { requester, connection, upsert, api } = build();
+    api.reportRequests.mockRejectedValue(
+      new AscForbiddenError('no', 403, 'FORBIDDEN_ERROR'),
+    );
+
+    await expect(requester.ensure(connection, 'APP_STORE')).resolves.toEqual({
+      apps: 2,
+      reportAccess: 'unknown',
+      forbidden: false,
+      reportsRefused: true,
+      failed: 0,
+    });
+    expect(api.createReportRequest).not.toHaveBeenCalled();
+    expect(placed(upsert).filter(({ appId }) => appId === 'app_1')).toEqual([
+      {
+        appId: 'app_1',
+        accessType: 'ONE_TIME_SNAPSHOT',
+        state: 'forbidden',
+        remoteId: null,
+      },
+      {
+        appId: 'app_1',
+        accessType: 'ONGOING',
+        state: 'forbidden',
+        remoteId: null,
+      },
+    ]);
+  });
+
+  it('keeps the requests in place when the list is refused', async () => {
+    const { requester, connection, upsert, api } = build([
+      { appId: 'app_1', accessType: 'ONE_TIME_SNAPSHOT', remoteId: 'snap' },
+      { appId: 'app_1', accessType: 'ONGOING', remoteId: 'ongoing' },
+    ]);
+    api.reportRequests.mockRejectedValue(
+      new AscForbiddenError('no', 403, 'FORBIDDEN_ERROR'),
+    );
+
+    const outcome = await requester.ensure(connection, 'APP_STORE');
+
+    expect(outcome.reportsRefused).toBe(true);
+    expect(placed(upsert).filter(({ appId }) => appId === 'app_1')).toEqual([]);
   });
 });

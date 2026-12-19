@@ -28,6 +28,7 @@ export interface RequestOutcome {
   apps: number;
   reportAccess: StoreReportAccess;
   forbidden: boolean;
+  reportsRefused: boolean;
   failed: number;
 }
 
@@ -40,6 +41,8 @@ interface Placement {
   state: StoreReportState;
   remoteId: string | null;
 }
+
+type RemoteRequests = AscReportRequest[] | 'refused' | null;
 
 interface RequestedRow {
   accessType: string;
@@ -58,11 +61,11 @@ const placementColumns = ({ state, remoteId }: Placement) => ({
 function inPlace(
   type: AscAccessType,
   requested: RequestedRow[],
-  remote: AscReportRequest[] | null,
+  remote: RemoteRequests,
 ): boolean {
   const row = requested.find((each) => each.accessType === type);
   if (!row) return false;
-  if (type !== 'ONGOING' || !remote) return true;
+  if (type !== 'ONGOING' || !Array.isArray(remote)) return true;
   return remote.some(
     (request) => request.id === row.remoteId && !request.stoppedDueToInactivity,
   );
@@ -85,6 +88,7 @@ export class StoreReportRequester {
       apps: 0,
       reportAccess: connection.reportAccess,
       forbidden: false,
+      reportsRefused: false,
       failed: 0,
     };
     const apps = await this.prisma.app.findMany({
@@ -139,6 +143,7 @@ export class StoreReportRequester {
     const remote = visible
       ? await this.remoteRequests(connection.api, app.storeAppId)
       : null;
+    if (remote === 'refused') outcome.reportsRefused = true;
     const missing = ACCESS_TYPES.filter(
       (type) => !inPlace(type, requested, remote),
     );
@@ -156,11 +161,12 @@ export class StoreReportRequester {
     api: AscAnalyticsApi,
     app: PrimaryApp,
     missing: AscAccessType[],
-    remote: AscReportRequest[] | null,
+    remote: RemoteRequests,
     outcome: RequestOutcome,
   ): Promise<Placement[]> {
-    if (!remote) {
-      return missing.map(() => ({ state: 'unmatched', remoteId: null }));
+    if (!Array.isArray(remote)) {
+      const state = remote === 'refused' ? 'forbidden' : 'unmatched';
+      return missing.map(() => ({ state, remoteId: null }));
     }
     const placements: Placement[] = [];
     for (const type of missing) {
@@ -203,11 +209,12 @@ export class StoreReportRequester {
   private async remoteRequests(
     api: AscAnalyticsApi,
     storeAppId: string,
-  ): Promise<AscReportRequest[] | null> {
+  ): Promise<RemoteRequests> {
     try {
       return await api.reportRequests(storeAppId);
     } catch (error) {
       if (isNotFound(error)) return null;
+      if (error instanceof AscForbiddenError) return 'refused';
       throw error;
     }
   }
