@@ -14,6 +14,7 @@ import { DiscoveryHeaderError, DiscoveryLineError } from './discovery-report';
 import { refusalOf } from './asc-http-errors';
 import { AscKeywordFieldSync } from './asc-keyword-field-sync.service';
 import { AscFeaturingSync } from './asc-featuring-sync.service';
+import { AscReviewReplySync } from './asc-review-reply-sync.service';
 import {
   StoreConnectionService,
   type OpenedConnection,
@@ -98,6 +99,7 @@ export class AscReportSync {
     private readonly applier: StoreReportApplier,
     private readonly keywordFields: AscKeywordFieldSync,
     private readonly featuring: AscFeaturingSync,
+    private readonly reviewReplies: AscReviewReplySync,
   ) {}
 
   async run(finalAttempt = true): Promise<SyncSummary | null> {
@@ -117,12 +119,10 @@ export class AscReportSync {
         ) {
           throw error;
         }
-        await this.importKeywordFields(summary);
-        await this.importFeaturingReads(summary);
+        await this.readBesideReports(summary);
         throw error;
       }
-      await this.importKeywordFields(summary);
-      await this.importFeaturingReads(summary);
+      await this.readBesideReports(summary);
       await this.connections.markSynced(
         STORE,
         outcome.reportAccess,
@@ -149,6 +149,12 @@ export class AscReportSync {
     return summary;
   }
 
+  private async readBesideReports(summary: SyncSummary): Promise<void> {
+    await this.importKeywordFields(summary);
+    await this.importFeaturingReads(summary);
+    await this.importReviewReplies(summary);
+  }
+
   private async importKeywordFields(summary: SyncSummary): Promise<void> {
     try {
       const fields = await this.keywordFields.run();
@@ -165,25 +171,39 @@ export class AscReportSync {
     }
   }
 
-  private async importFeaturingReads(summary: SyncSummary): Promise<void> {
-    if (summary.rateLimited) {
-      return;
-    }
-    try {
+  private importFeaturingReads(summary: SyncSummary): Promise<void> {
+    return this.unlessRateLimited(summary, 'the featuring reads', async () => {
       const reads = await this.featuring.run();
       summary.nominations = reads.nominations;
       summary.promoText = reads.promoText;
       summary.events = reads.events;
+    });
+  }
+
+  private importReviewReplies(summary: SyncSummary): Promise<void> {
+    return this.unlessRateLimited(summary, 'the review replies', async () => {
+      const replies = await this.reviewReplies.run();
+      summary.replies = replies.changed;
+      summary.repliesCleared = replies.cleared;
+    });
+  }
+
+  private async unlessRateLimited(
+    summary: SyncSummary,
+    subject: string,
+    read: () => Promise<void>,
+  ): Promise<void> {
+    if (summary.rateLimited) return;
+    try {
+      await read();
     } catch (error) {
+      if (error instanceof AscRejectedKeyError) throw error;
       if (error instanceof AscRateLimitedError) {
         summary.rateLimited = true;
         return;
       }
-      if (error instanceof AscRejectedKeyError) {
-        throw error;
-      }
       this.logger.warn(
-        `the featuring reads wait for the next sync: ${messageOf(error)}`,
+        `${subject} wait for the next sync: ${messageOf(error)}`,
       );
     }
   }

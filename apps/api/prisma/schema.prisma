@@ -1130,6 +1130,7 @@ model StoreConnection {
   status               String               @default("active")
   reportAccess         String               @default("unknown")
   replyAccess          String               @default("unknown")
+  reviewAccess         String               @default("unknown")
   createdByUserId      String?
   createdBy            User?                @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
   createdAt            DateTime             @default(now())

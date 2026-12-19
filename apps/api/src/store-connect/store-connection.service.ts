@@ -160,6 +160,7 @@ export class StoreConnectionService {
         verifiedAt: new Date(),
         lastError: null,
         replyAccess: replyAccessOf(connection.credentials),
+        reviewAccess: 'unknown',
       },
     });
     await this.queue.enqueue(this.workspace.require(OPERATION), store);

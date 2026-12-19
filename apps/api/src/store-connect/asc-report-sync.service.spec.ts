@@ -12,6 +12,7 @@ import {
 import { AGREEMENT_MISSING } from './asc-http-errors';
 import type { AscKeywordFieldSync } from './asc-keyword-field-sync.service';
 import type { AscFeaturingSync } from './asc-featuring-sync.service';
+import type { AscReviewReplySync } from './asc-review-reply-sync.service';
 import type {
   OpenedConnection,
   StoreConnectionService,
@@ -80,6 +81,9 @@ function build(status: OpenedConnection['status'] = 'active') {
       .fn()
       .mockResolvedValue({ nominations: 0, promoText: 0, events: 0 }),
   };
+  const reviewReplies = {
+    run: jest.fn().mockResolvedValue({ changed: 0, cleared: 0 }),
+  };
   const prisma = {
     storeReportRequest: {
       findMany: jest.fn().mockResolvedValue([
@@ -114,6 +118,7 @@ function build(status: OpenedConnection['status'] = 'active') {
     applier as unknown as StoreReportApplier,
     keywordFields as unknown as AscKeywordFieldSync,
     featuring as unknown as AscFeaturingSync,
+    reviewReplies as unknown as AscReviewReplySync,
   );
   return {
     service,
@@ -124,6 +129,7 @@ function build(status: OpenedConnection['status'] = 'active') {
     prisma,
     keywordFields,
     featuring,
+    reviewReplies,
   };
 }
 
@@ -289,6 +295,7 @@ describe('AscReportSync', () => {
       expect(applier.apply).not.toHaveBeenCalled();
       expect(reads.keywordFields.run).toHaveBeenCalledTimes(1);
       expect(reads.featuring.run).toHaveBeenCalledTimes(1);
+      expect(reads.reviewReplies.run).toHaveBeenCalledTimes(1);
       expect(connections.markSynced).toHaveBeenCalledWith(
         'APP_STORE',
         'unknown',
@@ -686,6 +693,69 @@ describe('AscReportSync', () => {
 
     await expect(service.run()).resolves.toMatchObject({ rateLimited: true });
     expect(featuring.run).not.toHaveBeenCalled();
+  });
+
+  it('reads the replies after the featuring reads, also when the download failed', async () => {
+    const good = build();
+    const failed = build();
+    failed.applier.apply.mockRejectedValue(new Error('down'));
+
+    await good.service.run();
+    await expect(failed.service.run()).rejects.toThrow('down');
+
+    for (const { featuring, reviewReplies } of [good, failed]) {
+      expect(reviewReplies.run).toHaveBeenCalledTimes(1);
+      expect(featuring.run.mock.invocationCallOrder[0]).toBeLessThan(
+        reviewReplies.run.mock.invocationCallOrder[0],
+      );
+    }
+  });
+
+  it('reports the replies it read', async () => {
+    const { service, reviewReplies } = build();
+    reviewReplies.run.mockResolvedValue({ changed: 4, cleared: 1 });
+
+    await expect(service.run()).resolves.toMatchObject({
+      replies: 4,
+      repliesCleared: 1,
+    });
+  });
+
+  it('does not read replies after a rate limit', async () => {
+    const { service, featuring, reviewReplies } = build();
+    featuring.run.mockRejectedValue(
+      new AscRateLimitedError('slow down', 429, null),
+    );
+
+    await expect(service.run()).resolves.toMatchObject({ rateLimited: true });
+    expect(reviewReplies.run).not.toHaveBeenCalled();
+  });
+
+  it('flags a rate limit of the reply read instead of failing the run', async () => {
+    const { service, reviewReplies } = build();
+    reviewReplies.run.mockRejectedValue(
+      new AscRateLimitedError('slow down', 429, null),
+    );
+
+    await expect(service.run()).resolves.toMatchObject({ rateLimited: true });
+  });
+
+  it('keeps the run when the reply read fails', async () => {
+    const { service, reviewReplies, connections } = build();
+    reviewReplies.run.mockRejectedValue(new Error('the replies exploded'));
+
+    await expect(service.run()).resolves.toMatchObject({ replies: 0 });
+    expect(connections.markSynced).toHaveBeenCalled();
+  });
+
+  it('marks the connection rejected when the reply read finds the key refused', async () => {
+    const { service, reviewReplies, connections } = build();
+    reviewReplies.run.mockRejectedValue(
+      new AscRejectedKeyError('refused', 401, null),
+    );
+
+    await expect(service.run()).rejects.toThrow(UnrecoverableError);
+    expect(connections.markRejected).toHaveBeenCalled();
   });
 
   it('never rejects the key over a detailed instance and keeps applying the standard ones', async () => {

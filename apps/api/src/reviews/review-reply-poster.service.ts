@@ -97,17 +97,6 @@ export class ReviewReplyPoster {
       repliedAt: posted.postedAt,
     };
     await this.prisma.withTransaction(async (tx) => {
-      await tx.reviewReply.upsert({
-        where: { reviewId },
-        create: {
-          reviewId,
-          appId,
-          workspaceId,
-          text,
-          ...columns,
-        },
-        update: columns,
-      });
       await tx.review.updateMany({
         where: { id: reviewId, appId, repliedAt: null, score: review.score },
         data: {
@@ -118,6 +107,17 @@ export class ReviewReplyPoster {
       await tx.review.updateMany({
         where: { id: reviewId, appId },
         data: { repliedAt: posted.postedAt, replyText: text },
+      });
+      await tx.reviewReply.upsert({
+        where: { reviewId },
+        create: {
+          reviewId,
+          appId,
+          workspaceId,
+          text,
+          ...columns,
+        },
+        update: columns,
       });
     });
     await this.bestEffort(
@@ -146,13 +146,13 @@ export class ReviewReplyPoster {
       await api.deleteResponse(responseId);
     });
     await this.prisma.withTransaction(async (tx) => {
-      await tx.reviewReply.updateMany({
-        where: { reviewId },
-        data: REPLY_WITHDRAWN,
-      });
       await tx.review.updateMany({
         where: { id: reviewId, appId },
         data: REVIEW_UNANSWERED,
+      });
+      await tx.reviewReply.updateMany({
+        where: { reviewId },
+        data: REPLY_WITHDRAWN,
       });
     });
     return { review: await this.reviews.item(appId, reviewId) };
