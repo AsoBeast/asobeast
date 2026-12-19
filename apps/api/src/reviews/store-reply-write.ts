@@ -3,6 +3,7 @@ import type { PrismaService } from '../prisma/prisma.service';
 
 export interface ReadReplyRow {
   id: string;
+  score: number;
   repliedAt: Date | null;
   reply: { postedAt: Date | null; storeResponseId: string | null } | null;
 }
@@ -15,9 +16,11 @@ export interface ReadReplyWrite {
 export function writeReadReply(
   prisma: PrismaService,
   appId: string,
-  { id, repliedAt, reply: read }: ReadReplyRow,
-  { review, reply }: ReadReplyWrite,
+  { id, score, repliedAt, reply: read }: ReadReplyRow,
+  { review = {}, reply }: ReadReplyWrite,
 ): Promise<boolean> {
+  const { firstRepliedAt, scoreAtReply, ...found } = review;
+  const facts = { firstRepliedAt, scoreAtReply };
   return prisma.withTransaction(async (tx) => {
     const { count } = await tx.review.updateMany({
       where: {
@@ -31,9 +34,19 @@ export function writeReadReply(
           },
         },
       },
-      data: { ...review, replyCheckedAt: new Date() },
+      data: {
+        ...found,
+        ...(firstRepliedAt ? {} : facts),
+        replyCheckedAt: new Date(),
+      },
     });
     if (count === 0) return false;
+    if (firstRepliedAt) {
+      await tx.review.updateMany({
+        where: { id, appId, score },
+        data: facts,
+      });
+    }
     if (reply) {
       await tx.reviewReply.updateMany({
         where: { reviewId: id },

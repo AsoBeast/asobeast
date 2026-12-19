@@ -3,6 +3,7 @@ import { Store } from '@prisma/client';
 import type { ApiErrorEnvelope } from '@asobeast/shared';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { APP_OUTSIDE_TEAM } from '../src/reviews/review-reply-post-errors';
+import { StoreConnectionService } from '../src/store-connect/store-connection.service';
 import { ownerAgent } from './helpers/session';
 import {
   answer,
@@ -175,6 +176,23 @@ describe('Checking the store before a reply is posted (e2e)', () => {
   const storeHolds = ({ store }: Target, text: string | null) =>
     store === Store.APP_STORE ? appleHolds(text) : googleHolds(text);
 
+  const starsChangeDuringRead = (
+    { store, reviewId }: Target,
+    score: number,
+  ) => {
+    const connections = harness.app.get(StoreConnectionService);
+    const opener =
+      store === Store.APP_STORE ? 'openAppStoreReviews' : 'openPlayPublisher';
+    const open = connections[opener].bind(connections);
+    jest.spyOn(connections, opener).mockImplementationOnce(async () => {
+      await harness.prisma.review.update({
+        where: { id: reviewId },
+        data: { score },
+      });
+      return open();
+    });
+  };
+
   const sentReplies = ({ store }: Target) =>
     store === Store.APP_STORE
       ? harness.asc.requests.filter(({ method }) => method === 'POST')
@@ -275,6 +293,21 @@ describe('Checking the store before a reply is posted (e2e)', () => {
       await post(target()).expect(200);
       expect(sentReplies(target())).toHaveLength(1);
       expect(await rowOf(target())).toMatchObject({ replyText: DRAFT });
+    });
+
+    it('leaves the first reply facts unknown when the stars changed during the read', async () => {
+      storeHolds(target(), THEIRS);
+      starsChangeDuringRead(target(), 5);
+
+      await refused(target());
+
+      expect(await rowOf(target())).toMatchObject({
+        score: 5,
+        replyText: THEIRS,
+        repliedAt: new Date(LIVE),
+        firstRepliedAt: null,
+        scoreAtReply: null,
+      });
     });
 
     it('keeps the first reply facts when the known reply was replaced', async () => {
