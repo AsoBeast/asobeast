@@ -3,6 +3,10 @@ import { Queue } from 'bullmq';
 import type { EmailAlertItem } from '@asobeast/shared';
 import { MailerService } from '../../src/alerts/mailer.service';
 import { QUEUES } from '../../src/jobs/jobs.types';
+import { AscReviewReplySync } from '../../src/store-connect/asc-review-reply-sync.service';
+import type { AscReviewsApi } from '../../src/store-connect/asc-reviews-api';
+import { StoreConnectionService } from '../../src/store-connect/store-connection.service';
+import { asWorkspace } from '../helpers/tenancy';
 import { clearRateLimitCounters } from '../obliterate-queues';
 import { createIsolationFixture, IsolationFixture } from './fixture';
 
@@ -155,6 +159,79 @@ describe('Write isolation', () => {
     } finally {
       await fixture.db.reviewReply.deleteMany({
         where: { reviewId: fixture.a.reviewId },
+      });
+    }
+  });
+
+  it('stores an App Store reply on the review of the syncing workspace only', async () => {
+    const shared = {
+      reviewId: 'shared-review',
+      userName: 'sleepless',
+      score: 1,
+      title: 'Crashes',
+      text: 'It closes on launch.',
+      reviewedAt: new Date('2026-10-20T08:00:00Z'),
+    };
+    const [own, other] = await Promise.all(
+      [fixture.a.appleAppId, fixture.b.appleAppId].map((appId) =>
+        fixture.db.review.create({ data: { ...shared, appId } }),
+      ),
+    );
+    const answeredReviews: AscReviewsApi['answeredReviews'] = () =>
+      Promise.resolve({
+        complete: true,
+        reviews: [
+          {
+            id: 'asc-shared',
+            rating: shared.score,
+            title: shared.title,
+            body: shared.text,
+            reviewerNickname: shared.userName,
+            createdDate: shared.reviewedAt.toISOString(),
+            territory: 'USA',
+            reply: {
+              responseId: 'response-shared',
+              text: 'Fixed in 3.5.',
+              repliedAt: new Date('2026-10-21T08:00:00Z'),
+              state: 'PUBLISHED',
+            },
+          },
+        ],
+      });
+    const opened = jest
+      .spyOn(
+        fixture.app.get(StoreConnectionService, { strict: false }),
+        'openAppStoreReviews',
+      )
+      .mockResolvedValue({
+        id: 'connection-a',
+        status: 'active',
+        reportAccess: 'unknown',
+        replyAccess: 'unknown',
+        lastError: null,
+        api: { answeredReviews } as AscReviewsApi,
+      });
+
+    try {
+      await asWorkspace(
+        fixture.app,
+        () => fixture.app.get(AscReviewReplySync, { strict: false }).run(),
+        fixture.a.id,
+      );
+
+      await expect(
+        fixture.db.review.findUniqueOrThrow({ where: { id: own.id } }),
+      ).resolves.toMatchObject({
+        replyText: 'Fixed in 3.5.',
+        storeReviewId: 'asc-shared',
+      });
+      await expect(
+        fixture.db.review.findUniqueOrThrow({ where: { id: other.id } }),
+      ).resolves.toEqual(other);
+    } finally {
+      opened.mockRestore();
+      await fixture.db.review.deleteMany({
+        where: { id: { in: [own.id, other.id] } },
       });
     }
   });
