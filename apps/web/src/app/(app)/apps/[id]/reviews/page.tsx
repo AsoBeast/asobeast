@@ -15,15 +15,18 @@ import {
 import { LedeSkeleton } from "@/components/reviews/skeletons";
 import { RATING_CHANGE_RANGE } from "@/components/overview/rating-trend";
 import { getQueryClient } from "@/lib/get-query-client";
+import { prefetchWithin } from "@/lib/prefetch-within";
 import { presetToRange, type RatingsRange } from "@/lib/ranges";
 import {
   aiStatusOptions,
+  appReplyStatsOptions,
   competitorsOptions,
   ratingsHistogramOptions,
   replyGuidelinesOptions,
   ratingsHistoryOptions,
   reviewsOptions,
   reviewThemesOptions,
+  storeConnectionsOptions,
 } from "@/lib/queries";
 import {
   ratingsRangeParser,
@@ -40,6 +43,8 @@ import {
   reviewFilters,
   type ReviewView,
 } from "@/components/reviews/review-filters";
+
+const REPLY_STATS_WAIT_MS = 1_000;
 
 export default async function ReviewsPage({
   params,
@@ -96,6 +101,12 @@ export default async function ReviewsPage({
     queryClient.prefetchQuery(ratingsHistogramOptions(id)),
     queryClient.prefetchQuery(competitorsOptions(id)),
     queryClient.prefetchQuery(aiStatusOptions),
+    queryClient.prefetchQuery(storeConnectionsOptions),
+    prefetchWithin(
+      queryClient,
+      appReplyStatsOptions(id, view.since),
+      REPLY_STATS_WAIT_MS,
+    ),
   ]);
   void queryClient.prefetchQuery(replyGuidelinesOptions(id));
 

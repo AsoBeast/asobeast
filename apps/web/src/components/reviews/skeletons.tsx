@@ -3,11 +3,18 @@ import { CHART_HEIGHT } from "@/components/charts/theme";
 import { PANEL_HEADER } from "@/components/layout/panel-classes";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MetricStripSkeleton } from "@/components/ui/stat-tile";
-import { REVIEWS_GRID, REVIEWS_MAIN, REVIEWS_RAIL } from "./layout-classes";
+import { MetricStripSkeleton, SkeletonLine } from "@/components/ui/stat-tile";
+import {
+  REPLY_STATS_FIGURES,
+  REPLY_STATS_ROW,
+  REVIEWS_GRID,
+  REVIEWS_MAIN,
+  REVIEWS_RAIL,
+} from "./layout-classes";
 
 const DISTRIBUTION_ROWS = 5;
 const REVIEW_ROWS = 4;
+const REPLY_FIGURES = 2;
 
 export function LedeSkeleton() {
   return <Skeleton className="h-5 w-96 max-w-full" />;
@@ -15,6 +22,23 @@ export function LedeSkeleton() {
 
 export function ReplySwitchSkeleton() {
   return <Skeleton className="h-8 w-64 max-w-full" />;
+}
+
+export function ReplyStatsSkeleton() {
+  return (
+    <div aria-hidden className={REPLY_STATS_ROW}>
+      <div className={REPLY_STATS_FIGURES}>
+        {Array.from({ length: REPLY_FIGURES }).map((_, index) => (
+          <div key={index}>
+            <SkeletonLine step="text-caption" width="w-24" />
+            <SkeletonLine step="text-heading" width="w-16" />
+            <SkeletonLine step="text-caption" width="w-52" />
+          </div>
+        ))}
+      </div>
+      <SkeletonLine step="text-caption" width="w-60" />
+    </div>
+  );
 }
 
 export function ReviewsListSkeleton() {
@@ -76,6 +100,7 @@ export function ReviewsPageSkeleton() {
               <ReplySwitchSkeleton />
             </CardHeader>
             <CardContent className="px-0">
+              <ReplyStatsSkeleton />
               <ReviewsListSkeleton />
             </CardContent>
           </Card>

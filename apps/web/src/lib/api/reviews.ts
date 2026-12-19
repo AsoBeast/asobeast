@@ -10,6 +10,7 @@ import type {
   ReviewReplyPostRequest,
   ReviewReplyPostResult,
   ReviewReplyState,
+  ReviewReplyStats,
   ReviewSort,
   ReviewThemes,
   ReviewTranslation,
@@ -73,6 +74,15 @@ export function getReviewThemes(
 ): Promise<ReviewThemes> {
   return apiFetch<ReviewThemes>(
     withQuery(`/apps/${appId}/reviews/themes`, filterParams(filters)),
+  );
+}
+
+export function getAppReplyStats(
+  appId: string,
+  from?: string,
+): Promise<ReviewReplyStats> {
+  return apiFetch<ReviewReplyStats>(
+    withQuery(`/apps/${appId}/reviews/reply-stats`, filterParams({ from })),
   );
 }
 

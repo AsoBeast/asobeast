@@ -40,6 +40,7 @@ import {
   alertNewestOptions,
   apiTokenKeys,
   appKeys,
+  appReplyStatsOptions,
   coveragePreviewOptions,
   importPreviewRequest,
   appDetailOptions,
@@ -1098,14 +1099,23 @@ describe("invalidation sets", () => {
     ).toEqual([setupKey(APP), portfolioKey]);
   });
 
-  it("marks the review lists and the themes stale after a reply change", () => {
+  it("marks the review lists, the themes and the reply stats stale after a reply change", () => {
     expect(
       invalidatedKeys((client) => invalidateReviewReplyMutation(client, APP)),
     ).toEqual([
       appKeys.reviewsRoot(APP),
       workspaceReviewKeys.all,
       appKeys.reviewThemesRoot(APP),
+      appKeys.replyStatsRoot(APP),
       workspaceChecklistKey,
+    ]);
+  });
+
+  it("keys the reply stats by the period's name, never a day", () => {
+    expect(appReplyStatsOptions(APP, "30d").queryKey).toEqual([
+      ...appKeys.detail(APP),
+      "reply-stats",
+      "30d",
     ]);
   });
 

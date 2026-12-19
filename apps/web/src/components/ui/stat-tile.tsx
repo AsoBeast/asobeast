@@ -110,7 +110,7 @@ export function StatTile({
   );
 }
 
-function SkeletonLine({ step, width }: { step: string; width: string }) {
+export function SkeletonLine({ step, width }: { step: string; width: string }) {
   return (
     <div className={step}>
       <Skeleton

@@ -13,6 +13,7 @@ import {
   type ReviewReplyPostRequest,
   type ReviewReplyPostResult,
   type ReviewReplyState,
+  type ReviewReplyStats,
   type ReviewTranslation,
   type Store,
   STORE_REPLY_CHANGED,
@@ -31,6 +32,7 @@ const storeSides = new Map<
 >();
 
 export const REPLY_POST_COOKIE = "e2e_reply_post";
+export const REPLY_STATS_COOKIE = "e2e_reply_stats";
 export const REPLY_POSTER = "owner@example.com";
 export const LIVE_REPLY =
   "Hi Jordan, this is Sam from support. We are on it and will write again tomorrow.";
@@ -158,6 +160,41 @@ export function listReviews(
       replied: countOf("replied"),
       updated: countOf("updated"),
     },
+  };
+}
+
+type ReplyTimes = Pick<ReviewReplyStats, "timedReplies" | "medianReplySeconds">;
+
+const REPLY_TIMES: Record<string, ReplyTimes> = {
+  time: { timedReplies: 24, medianReplySeconds: 50_400 },
+  few: { timedReplies: 4, medianReplySeconds: null },
+};
+const NO_REPLY_TIME: ReplyTimes = { timedReplies: 0, medianReplySeconds: null };
+
+const hasReply = (review: ReviewItem): boolean =>
+  ["replied", "updated"].includes(replyStateOf(review));
+
+const repliesIn = (reviews: readonly ReviewItem[]) => ({
+  reviews: reviews.length,
+  replied: reviews.filter(hasReply).length,
+});
+
+export function replyStatsOf(
+  reviews: readonly ReviewItem[],
+  query: URLSearchParams,
+  times: string | undefined,
+): ReviewReplyStats {
+  const from = query.get("from");
+  const written = reviews.filter(
+    ({ reviewedAt }) => !from || (reviewedAt ?? "") >= from,
+  );
+  return {
+    ...repliesIn(written),
+    byScore: [5, 4, 3, 2, 1].map((score) => ({
+      score,
+      ...repliesIn(written.filter((review) => review.score === score)),
+    })),
+    ...(REPLY_TIMES[times ?? ""] ?? NO_REPLY_TIME),
   };
 }
 

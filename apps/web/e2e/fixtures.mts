@@ -4544,6 +4544,43 @@ DATASETS[APP_REPLIES_ID] = {
   },
 };
 
+const replyStatsReviews = (): ReviewList => {
+  const { reviews, versions } = DATASETS[APP_REPLIES_ID].reviews;
+  return {
+    versions,
+    total: reviews.length + 1,
+    reviews: [
+      ...structuredClone(reviews),
+      {
+        ...structuredClone(reviews[0]),
+        id: "rep-old",
+        reviewId: "store-rep-old",
+        userName: "Alex",
+        title: "Answered last season",
+        text: "The widgets came back.",
+        reviewedAt: utcTimestampDaysAgo(60),
+        repliedAt: utcTimestampDaysAgo(59),
+        replyText: "Glad they did!",
+      },
+    ],
+  };
+};
+
+const replyStatsApp = (id: string, over: Partial<AppDetail> = {}) => {
+  DATASETS[id] = {
+    ...DATASETS[APP_REPLIES_ID],
+    detail: { ...APP_1_DETAIL, id, name: "Reply Stats Lab", ...over },
+    reviews: replyStatsReviews(),
+  };
+  return id;
+};
+
+export const APP_REPLY_STATS_ID = replyStatsApp("app-reply-stats");
+export const APP_REPLY_STATS_MARK_ID = replyStatsApp("app-reply-stats-mark");
+export const APP_REPLY_STATS_RIVAL_ID = replyStatsApp("app-reply-stats-rival", {
+  isCompetitor: true,
+});
+
 export const APP_POSTING_ID = "app-posting";
 
 DATASETS[APP_POSTING_ID] = {

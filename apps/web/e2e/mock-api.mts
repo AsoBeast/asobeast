@@ -146,10 +146,13 @@ import {
   patchReply,
   postReply,
   REPLY_POST_COOKIE,
+  REPLY_STATS_COOKIE,
   ReplyRefusal,
+  replyStatsOf,
   resetReviewReplies,
   setGuidelines,
   withdrawReply,
+  withReply,
 } from "./review-replies.mts";
 import { REPLY_TEMPLATES_COOKIE, templateShelfOf } from "./reply-templates.mts";
 import {
@@ -6248,6 +6251,16 @@ const routes: Route[] = [
         ? UPDATE_REVIEW_THEMES
         : (dataset.reviewThemes ?? EMPTY_REVIEW_THEMES),
     (req) => hasCookie(req, "e2e_themes_failing", "1"),
+  ),
+  appRoute(
+    /^\/apps\/([^/]+)\/reviews\/reply-stats$/,
+    ({ detail, reviews }, query, req) =>
+      replyStatsOf(
+        reviews.reviews.map((review) => withReply(detail.id, review)),
+        query,
+        cookieValue(req, REPLY_STATS_COOKIE),
+      ),
+    (req) => hasCookie(req, REPLY_STATS_COOKIE, "failing"),
   ),
   {
     method: "GET",
