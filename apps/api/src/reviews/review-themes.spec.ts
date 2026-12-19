@@ -1,7 +1,10 @@
 import {
+  comparedThemes,
   newestFirst,
+  REVIEW_THEME_FADED_LIMIT,
   REVIEW_THEME_LIMITS,
   reviewThemes,
+  themeChange,
   themeIgnoredWords,
   ThemeReview,
 } from './review-themes';
@@ -23,6 +26,8 @@ const review = (text: string, score: number): ThemeReview => ({
 
 const times = (count: number, text: string, score: number) =>
   Array.from({ length: count }, () => review(text, score));
+
+const filler = (count: number) => times(count, 'Dark mode', 5);
 
 const phrasesOf = (themes: { phrase: string }[]) =>
   themes.map((theme) => theme.phrase);
@@ -316,5 +321,149 @@ describe('newestFirst', () => {
 
     expect(merged).toEqual(stored);
     merged.forEach((review, index) => expect(review).toBe(stored[index]));
+  });
+});
+
+describe('themeChange', () => {
+  it.each([
+    ['at the minimum', 5, 100, 0, 100, 'new'],
+    ['under the minimum', 4, 100, 0, 100, 'steady'],
+    ['exactly double', 100, 1_000, 50, 1_000, 'rising'],
+    ['less than double', 9, 100, 5, 100, 'steady'],
+    ['four times as many, under the minimum', 4, 100, 1, 100, 'steady'],
+    ['exactly half', 50, 1_000, 100, 1_000, 'fading'],
+    ['more than half', 6, 100, 10, 100, 'steady'],
+    ['gone', 0, 100, 5, 100, 'fading'],
+    ['gone, under the minimum', 0, 100, 4, 100, 'steady'],
+    ['three times the count, the same share', 30, 300, 10, 100, 'steady'],
+    ['fewer mentions, double the share', 10, 50, 40, 400, 'rising'],
+    ['the larger share rests on one review', 6, 500, 1, 20, 'steady'],
+    ['nothing on either side', 0, 20, 0, 20, 'steady'],
+  ])(
+    '%s: %i of %i against %i of %i is %s',
+    (_, mentions, reviews, previousMentions, previousReviews, change) => {
+      expect(
+        themeChange(
+          { mentions, reviews },
+          { mentions: previousMentions, reviews: previousReviews },
+        ),
+      ).toBe(change);
+    },
+  );
+});
+
+describe('comparedThemes', () => {
+  const compare = (
+    period: ThemeReview[],
+    previous: ThemeReview[],
+    shown: ThemeReview[] = period,
+  ) => comparedThemes({ period, shown, previous }, OPTIONS);
+
+  it('answers nothing with fewer than twenty reviews in either period', () => {
+    expect(compare(filler(19), filler(20))).toBeNull();
+    expect(compare(filler(20), filler(19))).toBeNull();
+    expect(compare(filler(20), filler(20))).not.toBeNull();
+  });
+
+  it('counts over the two periods, never over the reviews on screen', () => {
+    const syncFails = times(10, 'Sync fails', 1);
+
+    expect(
+      compare([...syncFails, ...filler(30)], filler(40), syncFails.slice(0, 2))
+        ?.themes,
+    ).toEqual([
+      {
+        phrase: 'sync fails',
+        kind: 'complaint',
+        mentions: 2,
+        negative: 2,
+        change: 'new',
+        periodMentions: 10,
+        previousMentions: 0,
+      },
+    ]);
+  });
+
+  it('counts a phrase that stood inside a longer one before', () => {
+    const period = [
+      ...times(5, 'Crash daily', 1),
+      ...times(5, 'Crash overnight', 1),
+      ...filler(30),
+    ];
+    const previous = [...times(10, 'Crash after update', 1), ...filler(30)];
+
+    expect(
+      compare(period, previous)?.themes.find(
+        ({ phrase }) => phrase === 'crash',
+      ),
+    ).toMatchObject({
+      change: 'steady',
+      periodMentions: 10,
+      previousMentions: 10,
+    });
+  });
+
+  it('lists a theme that faded', () => {
+    expect(
+      compare(filler(40), [...times(8, 'Sync fails', 1), ...filler(32)])?.faded,
+    ).toEqual([
+      {
+        phrase: 'sync fails',
+        kind: 'complaint',
+        periodMentions: 0,
+        previousMentions: 8,
+      },
+    ]);
+  });
+
+  it('does not call a complaint faded when only its wording changed', () => {
+    const compared = compare(
+      [...times(10, 'Got a fatal error', 1), ...filler(30)],
+      [...times(10, 'Encountered a fatal error', 1), ...filler(30)],
+    );
+
+    expect(compared?.faded).toEqual([]);
+    expect(
+      compared?.themes.find(({ phrase }) => phrase === 'fatal error'),
+    ).toMatchObject({ change: 'steady' });
+  });
+
+  it('lists at most three faded themes, complaints first', () => {
+    const previous = [
+      ...['flickers', 'stutters', 'overheats', 'vanishes'].flatMap((word) =>
+        times(14, word, 1),
+      ),
+      ...filler(100),
+    ];
+    const faded = compare(times(100, 'Widgets', 5), previous)?.faded ?? [];
+
+    expect(faded).toHaveLength(REVIEW_THEME_FADED_LIMIT);
+    expect(faded.map(({ kind }) => kind)).toEqual([
+      'complaint',
+      'complaint',
+      'complaint',
+    ]);
+  });
+
+  it('never lists a theme twice', () => {
+    const previous = [...times(14, 'Sync fails', 1), ...filler(100)];
+    const period = [...times(2, 'Sync fails', 1), ...filler(100)];
+    const compared = compare(period, previous);
+
+    expect(
+      compared?.themes.find(({ phrase }) => phrase === 'sync fails'),
+    ).toMatchObject({ change: 'fading', periodMentions: 2 });
+    expect(compared?.faded).toEqual([]);
+  });
+
+  it('lists a faded theme when nothing stands out now', () => {
+    const compared = compare(
+      filler(40),
+      [...times(8, 'Sync fails', 1), ...filler(32)],
+      [],
+    );
+
+    expect(compared?.themes).toEqual([]);
+    expect(phrasesOf(compared?.faded ?? [])).toEqual(['sync fails']);
   });
 });

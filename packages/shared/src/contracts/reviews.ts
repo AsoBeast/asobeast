@@ -180,17 +180,51 @@ export interface WorkspaceReviewQuery {
 export const REVIEW_THEME_KINDS = ['complaint', 'praise'] as const;
 export type ReviewThemeKind = (typeof REVIEW_THEME_KINDS)[number];
 
+export const REVIEW_THEME_COMPARISONS = ['previous'] as const;
+export type ReviewThemeComparison = (typeof REVIEW_THEME_COMPARISONS)[number];
+
+export const REVIEW_THEME_CHANGES = [
+  'new',
+  'rising',
+  'steady',
+  'fading',
+] as const;
+export type ReviewThemeChange = (typeof REVIEW_THEME_CHANGES)[number];
+
 export interface ReviewTheme {
   phrase: string;
   kind: ReviewThemeKind;
   mentions: number;
   negative: number;
+  change?: ReviewThemeChange;
+  periodMentions?: number;
+  previousMentions?: number;
+}
+
+export interface FadedReviewTheme {
+  phrase: string;
+  kind: ReviewThemeKind;
+  periodMentions: number;
+  previousMentions: number;
+}
+
+export interface ReviewThemesPeriod {
+  from: string;
+  to: string;
+  reviews: number;
+}
+
+export interface ReviewThemesComparison {
+  period: ReviewThemesPeriod;
+  previous: ReviewThemesPeriod;
+  faded: FadedReviewTheme[];
 }
 
 export interface ReviewThemes {
   themes: ReviewTheme[];
   reviews: number;
   negativeScoreMax: number;
+  comparison?: ReviewThemesComparison | null;
 }
 
 export const REVIEW_THEMES_BASELINE = 500;
