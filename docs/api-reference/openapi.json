@@ -6745,6 +6745,117 @@
         ]
       }
     },
+    "/apps/{id}/reviews/reply-stats": {
+      "get": {
+        "operationId": "ReviewReplyStatsController_ofApp",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Only reviews written on or after this UTC date",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-09-15",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "How many reviews of an app have a reply, by stars, and the median time to a reply",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/reviews/reply-stats": {
+      "get": {
+        "operationId": "ReviewReplyStatsController_ofWorkspace",
+        "parameters": [
+          {
+            "name": "appId",
+            "required": false,
+            "in": "query",
+            "description": "Only reviews of these apps, comma separated",
+            "schema": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 64
+              }
+            }
+          },
+          {
+            "name": "store",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "APP_STORE",
+                "GOOGLE_PLAY"
+              ]
+            }
+          },
+          {
+            "name": "folderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Only reviews written on or after this UTC date",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-09-15",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "How many reviews of every app in the workspace have a reply, by stars, and the median time to a reply",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
     "/apps/{id}/audit": {
       "get": {
         "operationId": "AuditController_getAudit",
