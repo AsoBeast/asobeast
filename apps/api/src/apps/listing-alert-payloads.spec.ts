@@ -1,6 +1,7 @@
 import {
   delistedPayload,
   ratingDroppedPayload,
+  ratingSpikePayload,
   unlistedMarketPayload,
 } from './listing-alert-payloads';
 import type { RatingDrop } from './rating-drop';
@@ -54,6 +55,25 @@ describe('ratingDroppedPayload', () => {
         markets,
       }),
     );
+  });
+});
+
+describe('ratingSpikePayload', () => {
+  it('carries the judged day, not the moment of the capture', () => {
+    expect(
+      ratingSpikePayload(
+        { id: 'app_2', name: 'Rival', country: 'us' },
+        { date: '2026-11-02', added: 240, usual: 30 },
+        new Date('2026-11-03T00:10:00.000Z'),
+      ),
+    ).toEqual({
+      event: 'competitor.rating_spike',
+      occurredAt: '2026-11-03T00:10:00.000Z',
+      app: { id: 'app_2', name: 'Rival', isCompetitor: true },
+      date: '2026-11-02',
+      added: 240,
+      usual: 30,
+    });
   });
 });
 

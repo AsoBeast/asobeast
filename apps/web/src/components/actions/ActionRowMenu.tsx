@@ -15,7 +15,7 @@ import {
 import { ActionDismissSubMenu } from "./ActionDismissMenu";
 import { SNOOZE_PRESET_DAYS, snoozeUntil } from "./ActionSnoozeMenu";
 import { useRowMenuRequest } from "./row-menu-request";
-import { useBusyMenu } from "./use-busy-menu";
+import { useBusyMenu } from "@/lib/use-busy-menu";
 
 export function ActionRowMenu({
   item,

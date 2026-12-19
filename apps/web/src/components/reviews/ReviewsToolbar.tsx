@@ -9,10 +9,9 @@ import {
 } from "@tanstack/react-query";
 import type { Options } from "nuqs";
 import { toast } from "sonner";
-import { REVIEW_SORTS, type ReviewSort } from "@asobeast/shared";
+import type { ReviewSort } from "@asobeast/shared";
 import { SearchInput } from "@/components/data-table/SearchInput";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -25,8 +24,7 @@ import {
   reviewsExportOptions,
   reviewsOptions,
 } from "@/lib/queries";
-import { literalOf } from "@/lib/literal";
-import { RATINGS_RANGES, rangeLabel, type RatingsRange } from "@/lib/ranges";
+import type { RatingsRange } from "@/lib/ranges";
 import { hasSearchTerms } from "@/lib/search-text";
 import { useSingleFlight } from "@/lib/single-flight";
 import {
@@ -37,18 +35,13 @@ import {
 import { reviewFilters, type ReviewView } from "./review-filters";
 import { matchesReviewQuery } from "./review-search";
 import { ReplyGuidelinesDialog } from "./ReplyGuidelinesDialog";
-
-const STAR_FILTERS = [5, 4, 3, 2, 1] as const;
-const ALL = "all";
-const SELECT_WIDTH =
-  "w-[150px] max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[40%]";
-const STAR_TOGGLE =
-  "-ml-px rounded-none first:ml-0 first:rounded-l-md last:rounded-r-md focus-visible:z-10 aria-pressed:bg-accent max-sm:flex-1";
-
-const SORT_OPTIONS: { value: ReviewSort; label: string }[] = [
-  { value: "newest", label: "Newest first" },
-  { value: "lowest", label: "Lowest first" },
-];
+import {
+  ALL,
+  ReviewSortSelect,
+  SELECT_WIDTH,
+  SinceSelect,
+  StarFilter,
+} from "./ReviewFilterControls";
 
 export interface ReviewsToolbarProps {
   id: string;
@@ -85,35 +78,6 @@ function VersionSelect({
         {data.versions.map((item) => (
           <SelectItem key={item} value={item}>
             v{item}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-function SinceSelect({
-  since,
-  onChange,
-}: {
-  since: RatingsRange | null;
-  onChange: (next: RatingsRange | null) => void;
-}) {
-  return (
-    <Select
-      value={since ?? ALL}
-      onValueChange={(next) =>
-        onChange(literalOf(RATINGS_RANGES, next) ?? null)
-      }
-    >
-      <SelectTrigger className={SELECT_WIDTH} aria-label="Filter by date">
-        <SelectValue placeholder="Any time" />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>Any time</SelectItem>
-        {RATINGS_RANGES.map((preset) => (
-          <SelectItem key={preset} value={preset}>
-            {rangeLabel(preset)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -179,45 +143,12 @@ export function ReviewsToolbar({
 }: ReviewsToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
-      <div
-        className="flex max-sm:w-full"
-        role="group"
-        aria-label="Filter by star rating"
-      >
-        {STAR_FILTERS.map((star) => (
-          <Button
-            key={star}
-            variant="outline"
-            aria-pressed={view.score === star}
-            className={STAR_TOGGLE}
-            onClick={() => onScore(view.score === star ? null : star)}
-          >
-            {star}
-            <span aria-hidden>{"★"}</span>
-          </Button>
-        ))}
-      </div>
+      <StarFilter score={view.score} onScore={onScore} />
       <Suspense fallback={null}>
         <VersionSelect id={id} version={view.version} onChange={onVersion} />
       </Suspense>
       <SinceSelect since={view.since} onChange={onSince} />
-      <Select
-        value={view.sort}
-        onValueChange={(next) =>
-          onSort(literalOf(REVIEW_SORTS, next) ?? "newest")
-        }
-      >
-        <SelectTrigger className={SELECT_WIDTH} aria-label="Sort reviews">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {SORT_OPTIONS.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <ReviewSortSelect sort={view.sort} onSort={onSort} />
       <SearchInput label="Search reviews" value={query} onSearch={onQuery} />
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <ReplyGuidelinesDialog id={id} />

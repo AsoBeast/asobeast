@@ -2,7 +2,7 @@
 title: Sync reviews, reply to them and mine keyword ideas
 description: Reviews sync in the daily pipeline for the home storefront. See what people mention, translate a review, draft and track a reply to each one, and turn repeated language in negative reviews into keyword ideas and action items.
 icon: message-square
-keywords: ["reviews","ratings history","new ratings average","review mining","negative reviews","themes","reply to reviews","AI reply","translate reviews","updated after reply"]
+keywords: ["reviews","ratings history","new ratings average","review mining","negative reviews","themes","reply to reviews","AI reply","translate reviews","updated after reply","all reviews","review inbox"]
 ---
 
 Reviews give AsoBeast two things a listing cannot: the words your users actually use, and an early signal that something in the latest release is going wrong.
@@ -33,6 +33,23 @@ Each phrase is compared with the newest 500 reviews in the version and period fi
 
 A phrase holds up to four words and never starts or ends with the app's own name, a word such as `app`, `good`, `love`, `use` or `time`, or a function word of the review's language, so a Spanish review in a United States storefront adds no `que`. AsoBeast skips the function words of English and of the languages listed under [How are auto tracked keywords chosen?](/concepts/stores#how-are-auto-tracked-keywords-chosen), so a review in another language, such as Hindi, keeps its function words as phrases. When a longer phrase covers most mentions of a shorter one, only the longer is shown, so `encountered a fatal error` replaces `fatal error`. The phrases come from the same extraction as the keyword ideas described under [Mine reviews for keyword ideas](#mine-reviews-for-keyword-ideas). No AI is involved and no store request is made.
 
+## Answer the reviews of every app
+
+**Reviews** in the sidebar lists the reviews of every app you track on one page, with the app, its store and its storefront named on each review. It opens on the reviews that need an answer, lowest stars first, from the last 90 days.
+
+Four tabs with counts split the list:
+
+- **To answer** holds the reviews without a reply and the Google Play reviews edited after their reply.
+- **Drafts** holds the reviews with a reply saved here that is not marked or posted.
+- **Replied** holds the reviews the store shows a reply for, the ones you posted a reply to and the ones you marked.
+- **All** holds every review.
+
+Filter by stars, period, app, store and folder, and sort the newest or the lowest stars first. The address keeps every choice, so a bookmark or a link to a teammate opens the same list. Press the name of an app to open its own reviews page, where a reply written on either page shows at once.
+
+**Reply** opens the composer described under [Reply to reviews](#reply-to-reviews). Here it has one more button. **Save and next** saves your text as a draft and opens the next review that needs an answer, loading more reviews when it has to. It posts nothing to the store. With an empty field the button reads **Next review** and saves nothing. Answered reviews stay in place while a composer is open and leave the tab when you close it, so the review you are writing never moves.
+
+Replies you write in App Store Connect do not show here. Press **Mark as replied** on those reviews.
+
 ## Reply to reviews
 
 Every review on the reviews page has a **Reply** button that opens a composer under it. Write the reply yourself or, with `OPENAI_API_KEY` set, press **Draft with AI**. With the store connected under [Store connections](/integrations/overview), press **Post to App Store** or **Post to Google Play** to send it, as described under [Post a reply](#post-a-reply). Without a connection, press **Copy**, open the store console with the link beside it, paste the reply there and press **Mark as replied**. What a draft sends and what it costs is on [Enable the optional AI features](/guides/ai-features).
@@ -40,6 +57,27 @@ Every review on the reviews page has a **Reply** button that opens a composer un
 The text is saved on the review as you leave the field and whenever you press a button, so a reload or a teammate sees the same draft and a draft is never paid for twice. Emptying the field does not remove a saved reply, because an empty text is never saved, and the composer says so under the counter. **Discard** removes the text and the replied mark. The counter under the text measures it against the store's limit without the spaces and line breaks around it, which are not saved or copied, so a reply pasted with a trailing line break still fits, and the buttons wait until the text fits. The limits and the two sources of a replied review are explained once, under [Developer replies](/concepts/stores#developer-replies).
 
 Each review shows one of four states. **Needs reply** has no reply anywhere, **Draft saved** has a reply kept here that is not marked, and **Replied** is a reply the store shows, a reply posted from AsoBeast or a review you marked. The badge says which: **Pending publication**, **Posted** or **Edited since posting** for a reply posted from AsoBeast, **Replied on Google Play** for a reply Google Play shows, or **Marked replied**. **Updated after reply** is a Google Play review the reviewer edited after the developer reply the store shows, often with a new rating, so it is worth reading again. That state appears in the counts and the filter only while a review is in it. The counts at the top of the list filter it by state, and pressing **Needs reply** also sorts the lowest scores first, because a reply queue is worked worst first. The toolbar sorts the newest or the lowest scores first and searches the titles, texts, authors and replies of the reviews loaded on the page. A search in quotes, such as `"dark mode"`, matches whole words in a single sentence of the title or of the text, the way a phrase is counted, so `"update"` leaves out `updated` and a reply that mentions an update. Emoji are searched as written, so `🎉` lists the reviews that hold it and `🎉🎉` the ones with two in a row, while punctuation such as `(*)` is ignored and lists every review. The page loads 50 reviews, and **Show all** or a search raises that to 200.
+
+### Reply templates
+
+A template is a text you keep to start replies from. The workspace owner adds, edits and deletes templates in **Settings**, under **Reply templates**, where four examples are there to start from. Each template has a name and is for the App Store, Google Play or both. Every member of the workspace can use them.
+
+**Templates** over the text field lists the ones for the store of the review. It is there with and without an AI key. Choose one and its text goes into the field with the variables filled in. When the field already holds another text, AsoBeast asks before it replaces it. The result is ordinary text: change it, save it and post it as any other reply. Nothing is posted until you press the button.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/reviews/reply-templates-light.png" alt="The reply composer under a review with the Templates menu open: the templates Bug noted and Thanks, each with the start of its text, over Manage templates" />
+  <img className="hidden dark:block" src="/images/reviews/reply-templates-dark.png" alt="The reply composer under a review with the Templates menu open in the dark theme: the templates Bug noted and Thanks, each with the start of its text, over Manage templates" />
+</Frame>
+
+| Variable | What it becomes | When it stays empty |
+| --- | --- | --- |
+| `{author}` | The name of the reviewer | Google Play hides the name and shows "A Google user", or the store gives none |
+| `{app}` | The name of your app | The app has no stored name yet |
+| `{version}` | The version the review was written on, not your newest one | The store names no version |
+
+A variable that has no value stays in the text as it is, and the first one is selected so you can type over it. **Post**, **Copy** and **Mark as replied** wait until no variable is left, so `{author}` never reaches a customer. The draft is still saved.
+
+A workspace can keep 50 templates of up to 2,000 characters each. The store's own limit, such as 350 characters on Google Play, applies to the finished reply, so the form only warns you about a template that is too long for Google Play. Editing or deleting a template never changes a reply you already wrote.
 
 ### Post a reply
 
@@ -140,11 +178,13 @@ The dashboard's new low ratings and the weekly digest's negative review count an
 - **A review moved to Updated after reply.** The reviewer edited it on Google Play after the developer reply. Read it again and update the reply in Play Console if needed.
 - **Draft with AI is missing.** No `OPENAI_API_KEY` is set. With the monthly AI allowance spent the button stays but is disabled until the 1st.
 - **The badge says replied but I never replied here.** Google Play shows a reply someone posted in Play Console, and AsoBeast reads it with the next daily sync.
+- **A review I answered in App Store Connect still waits here.** Apple's public review feed carries no developer reply, so AsoBeast cannot see it. Press **Mark as replied** on the review.
 - **The post says the review was not found in App Store Connect.** The public feed and App Store Connect can disagree for a few days after a review is written or edited. Try again later, or post it in App Store Connect and press **Mark as replied without posting**.
 - **The post says the key cannot respond to reviews.** The connected App Store Connect key needs the **Admin** or **Customer Support** role, and a Google Play service account or Google account needs **Reply to reviews** in Play Console. A Google sign in also needs to have allowed Play Console access; sign in with Google again to allow it.
 - **The post says the Google Play Android Developer API is not enabled.** Google refused the reply because the API is off in the Google Cloud project behind the connection: the OAuth client's project for a Google sign in, the service account's project for a key. Enable the API in the project the message names, wait a few minutes and post again. Reconnecting does not help, and the connection keeps its reply access. See [Use a service account key](/integrations/google-play#use-a-service-account-key).
 - **Withdraw is missing on a Google Play reply.** Google's API offers no way to remove a reply. Edit it here and post again, or remove it in Play Console.
 - **Drafting fails with "added a link or an address".** The model put a link or an email address in the draft that your guidelines do not contain. Draft again, or add the address to the guidelines if it is yours.
+- **Post, Copy and Mark as replied are off.** The text is over the store's limit, or a variable such as `{author}` is still in it. The lines under the field say which. Shorten the text or replace the variable with your own words. An empty field turns off **Post** and **Copy** only.
 - **My reply is cut.** It ran past the store's limit. Shorten it or edit it before you copy it.
 - **I cleared the reply and it came back after a reload.** Emptying the field saves nothing, so the saved reply stays. Press **Discard** to remove the text and the replied mark.
 - **A review has stars and no text.** Google Play lets users rate without writing, and a few old reviews on the store carry only the rating. They are kept so the star counts stay right.

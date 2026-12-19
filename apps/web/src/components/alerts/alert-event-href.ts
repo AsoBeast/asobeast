@@ -46,6 +46,8 @@ export function alertEventHref(item: AlertEventItem): string | null {
     case "rating.dropped":
     case "review.spike":
       return sectionLink(primaryAppId, "reviews");
+    case "competitor.rating_spike":
+      return sectionLink(payload.app.id, "", { visView: "rating" });
     case "app.delisted":
       return sectionLink(primaryAppId, "");
     case "funnel.browse_spike":

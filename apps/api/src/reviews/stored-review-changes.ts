@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { ReviewResult } from '../store-providers/types';
+import { firstReplyFacts } from './review-reply-facts';
 import { TRANSLATION_CLEARED } from './review-translation';
 
 export interface StoredReview {
@@ -49,11 +50,26 @@ function replyChanges(
   };
 }
 
+function firstReplyChanges(
+  stored: StoredReview,
+  fetched: ReviewResult,
+): Prisma.ReviewUpdateManyMutationInput {
+  if (stored.repliedAt !== null) return {};
+  const edited = isAfter(fetched.updatedAt, stored.reviewedAt)
+    ? [{ score: fetched.score, reviewedAt: fetched.updatedAt ?? null }]
+    : [];
+  return { ...firstReplyFacts(fetched.repliedAt, [...edited, stored]) };
+}
+
 export function storedReviewChanges(
   stored: StoredReview,
   fetched: ReviewResult | undefined,
 ): Prisma.ReviewUpdateManyMutationInput {
   return fetched
-    ? { ...editChanges(stored, fetched), ...replyChanges(stored, fetched) }
+    ? {
+        ...editChanges(stored, fetched),
+        ...replyChanges(stored, fetched),
+        ...firstReplyChanges(stored, fetched),
+      }
     : {};
 }

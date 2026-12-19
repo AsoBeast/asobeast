@@ -98,6 +98,7 @@ import {
   invalidateStoreConnectionMutation,
   workspaceChecklistKey,
   workspaceChecklistOptions,
+  workspaceReviewKeys,
   seedEmailAlert,
   seedWebhook,
   keywordCountriesOptions,
@@ -1102,6 +1103,7 @@ describe("invalidation sets", () => {
       invalidatedKeys((client) => invalidateReviewReplyMutation(client, APP)),
     ).toEqual([
       appKeys.reviewsRoot(APP),
+      workspaceReviewKeys.all,
       appKeys.reviewThemesRoot(APP),
       workspaceChecklistKey,
     ]);

@@ -13,6 +13,8 @@ import type {
   ReviewThemes,
   ReviewTranslation,
   ReviewTranslationRequest,
+  WorkspaceReviewList,
+  WorkspaceReviewQuery,
 } from "@asobeast/shared";
 import { apiFetch, withQuery } from "./client";
 import type { RangeParams } from "./client";
@@ -51,6 +53,17 @@ export function getReviews(
   const params = filterParams(filters);
   if (limit !== undefined) params.set("limit", String(limit));
   return apiFetch<ReviewList>(withQuery(`/apps/${appId}/reviews`, params));
+}
+
+export function getWorkspaceReviews(
+  query: WorkspaceReviewQuery = {},
+): Promise<WorkspaceReviewList> {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    const text = Array.isArray(value) ? value.join(",") : String(value ?? "");
+    if (text) params.set(name, text);
+  }
+  return apiFetch<WorkspaceReviewList>(withQuery("/reviews", params));
 }
 
 export function getReviewThemes(

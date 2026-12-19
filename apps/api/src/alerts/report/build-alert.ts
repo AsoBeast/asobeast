@@ -23,7 +23,9 @@ type AppPayload = Extract<GranularPayload, { app: unknown }>;
 
 function roleOf(payload: AppPayload): ReportIdentity['role'] {
   const scoped =
-    payload.event === 'metadata.changed' || isAvailabilityPayload(payload);
+    payload.event === 'metadata.changed' ||
+    payload.event === 'competitor.rating_spike' ||
+    isAvailabilityPayload(payload);
   return scoped && payload.app.isCompetitor === true ? 'competitor' : 'primary';
 }
 
@@ -77,6 +79,9 @@ function linkOf(
   }
   if (payload.event === 'review.spike') {
     return links.appReviews(payload.app.id);
+  }
+  if (payload.event === 'competitor.rating_spike') {
+    return links.ratings(payload.app.id);
   }
   if ('app' in payload) return links.app(payload.app.id);
   return links.home;

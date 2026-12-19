@@ -116,6 +116,39 @@ export interface ReviewList {
   counts?: ReviewReplyCounts;
 }
 
+export const REVIEW_LIST_APPS_MAX = 100;
+
+export interface WorkspaceReviewApp {
+  id: string;
+  name: string | null;
+  iconUrl: string | null;
+  store: Store;
+  storeAppId: string;
+  country: string;
+}
+
+export interface WorkspaceReviewItem extends ReviewItem {
+  app: WorkspaceReviewApp;
+}
+
+export interface WorkspaceReviewList {
+  reviews: WorkspaceReviewItem[];
+  nextCursor: string | null;
+  counts: ReviewReplyCounts;
+}
+
+export interface WorkspaceReviewQuery {
+  appId?: string[];
+  store?: Store;
+  folderId?: string;
+  score?: number;
+  from?: string;
+  replyState?: ReviewReplyState[];
+  sort?: ReviewSort;
+  cursor?: string;
+  limit?: number;
+}
+
 export const REVIEW_THEME_KINDS = ['complaint', 'praise'] as const;
 export type ReviewThemeKind = (typeof REVIEW_THEME_KINDS)[number];
 

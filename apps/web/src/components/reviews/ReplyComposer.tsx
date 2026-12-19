@@ -1,51 +1,34 @@
 "use client";
 
-import { useId, useRef, useState, type RefObject } from "react";
+import { useId, type RefObject } from "react";
 import { Copy, ExternalLink } from "lucide-react";
-import { toast } from "sonner";
-import type {
-  ReviewItem,
-  ReviewReplyPatchRequest,
-  Store,
-} from "@asobeast/shared";
+import type { ReviewItem, ReviewReplyVariable, Store } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { storeLabel } from "@/lib/format";
-import { useSharedFlight } from "@/lib/single-flight";
 import { cn } from "@/lib/utils";
 import { PostReplyDialog } from "./PostReplyDialog";
 import { ReplyConfirmDialog } from "./ReplyConfirmDialog";
 import { ReplyDraftControls } from "./ReplyDraftControls";
 import { ReplyFooter, StoreReplyNotice } from "./ReplyStoreNotes";
+import { ReplyTemplatesMenu } from "./ReplyTemplatesMenu";
+import { SaveAndNextButton } from "./SaveAndNextButton";
+import { UnfilledVariablesLine } from "./UnfilledVariablesLine";
 import { WithdrawReplyButton } from "./WithdrawReplyButton";
-import { measureReply, type ReplyMeasure } from "./reply-text";
+import type { ReplyMeasure } from "./reply-text";
 import { consoleHref, consoleLabel } from "./store-console";
-import {
-  composerActions,
-  discardNotice,
-  markLabel,
-} from "./store-reply-access";
-import { useReplyDraft } from "./use-reply-draft";
-import { useReviewReply } from "./use-review-reply";
-import { useStorePosting } from "./use-store-posting";
-import { useStoreReplyAccess } from "./use-store-reply-access";
+import { discardNotice, markLabel } from "./store-reply-access";
+import { useReplyComposer } from "./use-reply-composer";
+import { useSaveAndNext } from "./use-save-and-next";
 
 export interface ReplyComposerProps {
   appId: string;
   review: ReviewItem;
   store: Store;
   storeAppId: string;
+  appName: string | null;
   onClose: () => void;
-}
-
-function useReplyText(saved: string) {
-  const [text, setText] = useState(saved);
-  const [baseline, setBaseline] = useState(saved);
-  if (saved !== baseline) {
-    setBaseline(saved);
-    if (text === baseline) setText(saved);
-  }
-  return [text, setText] as const;
+  onNext?: () => void | Promise<void>;
 }
 
 function ReplyCounter({
@@ -132,8 +115,10 @@ function ReplyTextField({
   text,
   saved,
   measure,
+  unfilled,
   store,
   drafting,
+  locked,
   onChange,
   onBlur,
 }: {
@@ -141,12 +126,15 @@ function ReplyTextField({
   text: string;
   saved: string;
   measure: ReplyMeasure;
+  unfilled: readonly ReviewReplyVariable[];
   store: Store;
   drafting: boolean;
+  locked: boolean;
   onChange: (text: string) => void;
   onBlur: () => void;
 }) {
   const counterId = useId();
+  const unfilledId = useId();
   return (
     <div className="flex flex-col gap-1">
       <Textarea
@@ -154,10 +142,10 @@ function ReplyTextField({
         autoFocus
         aria-label="Reply text"
         dir="auto"
-        aria-describedby={counterId}
+        aria-describedby={`${counterId} ${unfilledId}`}
         aria-invalid={measure.over || undefined}
         aria-busy={drafting || undefined}
-        readOnly={drafting}
+        readOnly={drafting || locked}
         value={text}
         onChange={(event) => onChange(event.target.value)}
         onBlur={onBlur}
@@ -169,6 +157,7 @@ function ReplyTextField({
         className="min-h-24 bg-card"
       />
       <ReplyCounter id={counterId} measure={measure} store={store} />
+      <UnfilledVariablesLine id={unfilledId} variables={unfilled} />
       <ClearedReplyHint
         text={measure.trimmed}
         saved={saved}
@@ -178,65 +167,42 @@ function ReplyTextField({
   );
 }
 
-const markBody = (
-  marked: boolean,
-  unsaved: boolean,
-  trimmed: string,
-): ReviewReplyPatchRequest =>
-  marked
-    ? { replied: false }
-    : { ...(unsaved ? { text: trimmed } : {}), replied: true };
-
 export function ReplyComposer({
   appId,
   review,
   store,
   storeAppId,
+  appName,
   onClose,
+  onNext,
 }: ReplyComposerProps) {
-  const saved = review.reply?.text ?? "";
-  const [text, setText] = useReplyText(saved);
-  const { save, mark, discard, post, withdraw, pending } = useReviewReply(
-    appId,
-    review,
-  );
-  const draft = useReplyDraft(appId, review, setText);
-  const access = useStoreReplyAccess(store);
-  const busy = pending || draft.drafting;
-  const markOnce = useSharedFlight(mark);
-  const textRef = useRef<HTMLTextAreaElement>(null);
-  const measure = measureReply(text, store);
-  const { trimmed, over } = measure;
-  const unsaved = trimmed !== "" && trimmed !== saved;
-  const marked = Boolean(review.reply?.repliedAt);
-  const consoleName = consoleLabel(store);
-  const posted = Boolean(review.reply?.post);
-  const ready = access.kind === "ready";
-  const actions = composerActions(access, store, review.reply, trimmed);
-  const unusable = over || trimmed === "" || draft.drafting;
-
-  const saveIfChanged = () =>
-    unsaved && !over && !draft.drafting ? save(trimmed) : Promise.resolve(null);
-
-  const copy = async () => {
-    const copied = navigator.clipboard
-      ? navigator.clipboard.writeText(trimmed)
-      : Promise.reject(new Error("clipboard unavailable"));
-    void saveIfChanged().catch(() => null);
-    try {
-      await copied;
-      toast.success(`Reply copied. Paste it in ${consoleName}.`);
-    } catch {
-      toast.error("Couldn't copy — select and copy it manually");
-    }
-  };
-
-  const { publish, retract } = useStorePosting({
-    store,
+  const {
+    text,
+    setText,
+    saved,
+    textRef,
+    measure,
+    draft,
+    access,
+    actions,
+    unfilled,
+    held,
+    unusable,
+    busy,
+    pending,
+    marked,
+    posted,
     saveIfChanged,
-    post,
-    withdraw,
-  });
+    copy,
+    toggleMark,
+    discard,
+    publish,
+    retract,
+  } = useReplyComposer({ appId, review, store });
+  const { going, go } = useSaveAndNext(saveIfChanged, onNext);
+  const consoleName = consoleLabel(store);
+  const ready = access.kind === "ready";
+  const { trimmed, over } = measure;
 
   return (
     <section aria-label="Reply to review" className="flex flex-col gap-3 pt-1">
@@ -244,17 +210,28 @@ export function ReplyComposer({
       <ReplyDraftControls
         review={review}
         store={store}
-        busy={pending}
+        busy={pending || going}
         draft={draft}
         text={text}
+      />
+      <ReplyTemplatesMenu
+        review={review}
+        store={store}
+        appName={appName}
+        text={text}
+        busy={busy || going}
+        textRef={textRef}
+        onFill={setText}
       />
       <ReplyTextField
         textRef={textRef}
         text={text}
         saved={saved}
         measure={measure}
+        unfilled={unfilled}
         store={store}
         drafting={draft.drafting}
+        locked={going}
         onChange={setText}
         onBlur={() => void saveIfChanged().catch(() => null)}
       />
@@ -293,14 +270,9 @@ export function ReplyComposer({
           <Button
             variant={ready ? "secondary" : "outline"}
             size="sm"
-            disabled={over && !marked}
+            disabled={held && !marked}
             aria-disabled={busy || undefined}
-            onClick={() => {
-              if (busy) return;
-              void markOnce(markBody(marked, unsaved, trimmed)).catch(
-                () => null,
-              );
-            }}
+            onClick={toggleMark}
           >
             {markLabel(marked, ready)}
           </Button>
@@ -317,11 +289,15 @@ export function ReplyComposer({
             notice={discardNotice(store, review.reply)}
             disabled={busy || (!review.reply && text === "")}
             textRef={textRef}
-            onDiscard={() =>
-              void discard()
-                .then(() => setText(""))
-                .catch(() => null)
-            }
+            onDiscard={discard}
+          />
+        ) : null}
+        {onNext ? (
+          <SaveAndNextButton
+            written={trimmed !== ""}
+            disabled={over || draft.drafting}
+            going={going}
+            onGo={go}
           />
         ) : null}
         <Button variant="ghost" size="sm" className="ml-auto" onClick={onClose}>

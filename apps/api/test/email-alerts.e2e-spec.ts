@@ -249,6 +249,15 @@ describe('EmailAlertsController (e2e, smtp enabled)', () => {
     expect(created.body).toMatchObject({ events: FUNNEL_SPIKE_EVENTS });
   });
 
+  it('subscribes to competitor rating jumps', async () => {
+    const created = await api
+      .post('/email-alerts')
+      .send({ email: 'ops@example.com', events: ['competitor.rating_spike'] })
+      .expect(201);
+
+    expect(created.body).toMatchObject({ events: ['competitor.rating_spike'] });
+  });
+
   it('subscribes to rating drops and review spikes', async () => {
     const created = await api
       .post('/email-alerts')

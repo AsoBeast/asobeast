@@ -149,6 +149,13 @@ import {
   setGuidelines,
   withdrawReply,
 } from "./review-replies.mts";
+import { REPLY_TEMPLATES_COOKIE, templateShelfOf } from "./reply-templates.mts";
+import {
+  listWorkspaceReviews,
+  queueStateOf,
+  resetWorkspaceReviews,
+  REVIEW_QUEUE_COOKIE,
+} from "./workspace-reviews.mts";
 import {
   ACTION_ACTIVITY,
   EMPTY_ACTION_ACTIVITY,
@@ -406,7 +413,9 @@ import type {
   StoreImportState,
   AppFolder,
   CreateAppFolderRequest,
+  CreateReviewReplyTemplateRequest,
   UpdateAppFolderRequest,
+  UpdateReviewReplyTemplateRequest,
   AssignAppFolderRequest,
 } from "@asobeast/shared";
 import {
@@ -1058,6 +1067,18 @@ function replyAnswer(
   }
 }
 
+const replyTemplatesOf = (req: IncomingMessage) =>
+  templateShelfOf(
+    cookieValue(req, SETUP_SESSION_COOKIE) ?? "",
+    cookieValue(req, REPLY_TEMPLATES_COOKIE),
+  );
+
+function refuseMember(req: IncomingMessage): void {
+  if (viewerOf(req).role !== "owner") {
+    throw new ReplyRefusal("Only the workspace owner can do this", 403);
+  }
+}
+
 const REPLY_POST_DELAY_MS = 300;
 
 function storeConnectionFor(req: IncomingMessage, store: Store) {
@@ -1241,6 +1262,9 @@ function rankingsIn(
       })),
   };
 }
+
+const reviewQueueIn = (req: IncomingMessage) =>
+  queueStateOf(cookieValue(req, REVIEW_QUEUE_COOKIE));
 
 const reviewSetOf = (req: IncomingMessage) =>
   REVIEW_SETS[cookieValue(req, "e2e_reviews") ?? ""];
@@ -3959,19 +3983,21 @@ const routes: Route[] = [
   {
     method: "GET",
     pattern: /^\/apps$/,
-    handler: (_p, _q, res) => json(res, 200, apps),
+    handler: (_p, req, res) =>
+      json(res, 200, reviewQueueIn(req)?.apps.map(({ item }) => item) ?? apps),
   },
   {
     method: "GET",
     pattern: /^\/app-folders$/,
-    handler: (_p, _req, res) =>
+    handler: (_p, req, res) =>
       json(
         res,
         200,
-        appFolders.map((f) => ({
-          ...f,
-          appCount: apps.filter((a) => a.folderId === f.id).length,
-        })),
+        reviewQueueIn(req)?.folders ??
+          appFolders.map((f) => ({
+            ...f,
+            appCount: apps.filter((a) => a.folderId === f.id).length,
+          })),
       ),
   },
   {
@@ -6214,6 +6240,75 @@ const routes: Route[] = [
         : (dataset.reviewThemes ?? EMPTY_REVIEW_THEMES),
     (req) => hasCookie(req, "e2e_themes_failing", "1"),
   ),
+  {
+    method: "GET",
+    pattern: /^\/reviews$/,
+    handler: (_p, req, res) => {
+      const path = req.url ?? "/";
+      if (hasCookie(req, REVIEW_QUEUE_COOKIE, "failing")) {
+        return json(res, 500, errorEnvelope(500, path));
+      }
+      json(
+        res,
+        200,
+        listWorkspaceReviews(
+          reviewQueueIn(req),
+          new URL(path, "http://localhost").searchParams,
+        ),
+      );
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/__reset\/workspace-reviews$/,
+    handler: (_p, _req, res) => {
+      resetWorkspaceReviews();
+      json(res, 200, { reset: true });
+    },
+  },
+  {
+    method: "GET",
+    pattern: /^\/review-reply-templates$/,
+    handler: (_p, req, res) => {
+      if (hasCookie(req, REPLY_TEMPLATES_COOKIE, "failing")) {
+        return json(res, 500, errorEnvelope(500, req.url ?? "/"));
+      }
+      json(res, 200, replyTemplatesOf(req).list());
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/review-reply-templates$/,
+    handler: (_p, req, res) =>
+      withBody<CreateReviewReplyTemplateRequest>(req, res, (body) =>
+        replyAnswer(res, req.url ?? "/", 201, () => {
+          refuseMember(req);
+          return replyTemplatesOf(req).create(body);
+        }),
+      ),
+  },
+  {
+    method: "PATCH",
+    pattern: /^\/review-reply-templates\/([^/]+)$/,
+    handler: ([id], req, res) =>
+      withBody<UpdateReviewReplyTemplateRequest>(req, res, (body) =>
+        replyAnswer(res, req.url ?? "/", 200, () => {
+          refuseMember(req);
+          return replyTemplatesOf(req).update(id, body);
+        }),
+      ),
+  },
+  {
+    method: "DELETE",
+    pattern: /^\/review-reply-templates\/([^/]+)$/,
+    handler: ([id], req, res) => {
+      const removed = () => {
+        refuseMember(req);
+        replyTemplatesOf(req).remove(id);
+      };
+      replyAnswer(res, req.url ?? "/", 204, removed);
+    },
+  },
   {
     method: "GET",
     pattern: /^\/apps\/([^/]+)\/reviews$/,

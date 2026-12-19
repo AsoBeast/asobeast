@@ -41,6 +41,12 @@ const LISTS: ScopedRead[] = [
     identity: ids,
   },
   {
+    name: 'GET /review-reply-templates',
+    path: () => '/review-reply-templates',
+    identity: (body) =>
+      ids((body as { templates: { id: string }[] }).templates),
+  },
+  {
     name: 'GET /portfolio',
     path: () => '/portfolio',
     identity: (body) => ids((body as { apps: { id: string }[] }).apps),
@@ -132,6 +138,11 @@ const LISTS: ScopedRead[] = [
       (body as { reviews: { text: string }[] }).reviews
         .map((review) => review.text)
         .sort(),
+  },
+  {
+    name: 'GET /reviews',
+    path: () => '/reviews',
+    identity: (body) => ids((body as { reviews: { id: string }[] }).reviews),
   },
   {
     name: 'GET /apps/:id/changes',
@@ -904,6 +915,19 @@ describe('Read isolation', () => {
       .expect(200);
 
     expect((scoped.body as { series: unknown[] }).series).toEqual([]);
+  });
+
+  it('answers no review for a foreign app id in the filter', async () => {
+    const response = await fixture.a.agent
+      .get('/reviews')
+      .query({ appId: fixture.b.appleAppId })
+      .expect(200);
+
+    expect(response.body).toEqual({
+      reviews: [],
+      nextCursor: null,
+      counts: { needsReply: 0, drafted: 0, replied: 0, updated: 0 },
+    });
   });
 
   it('serves the personal token the same rows as the session', async () => {

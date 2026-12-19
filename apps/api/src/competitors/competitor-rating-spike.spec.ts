@@ -7,6 +7,7 @@ import {
   dailyRatingCounts,
   judgeRatingSpike,
   newestRatingSpike,
+  ratingSpikeHistoryFrom,
 } from './competitor-rating-spike';
 
 const START = '2026-11-01';
@@ -50,6 +51,12 @@ describe('competitor rating spike thresholds', () => {
       baselineDays: COMPETITOR_RATING_SPIKE_BASELINE_DAYS,
       minHistoryDays: COMPETITOR_RATING_SPIKE_MIN_HISTORY_DAYS,
     }).toEqual({ min: 20, factor: 3, baselineDays: 28, minHistoryDays: 14 });
+  });
+});
+
+describe('ratingSpikeHistoryFrom', () => {
+  it('reaches the day before the oldest baseline day', () => {
+    expect(ratingSpikeHistoryFrom('2026-11-03')).toBe('2026-10-05');
   });
 });
 

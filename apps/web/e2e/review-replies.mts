@@ -72,7 +72,7 @@ export class ReplyRefusal extends Error {
   }
 }
 
-function withReply(appId: string, review: ReviewItem): ReviewItem {
+export function withReply(appId: string, review: ReviewItem): ReviewItem {
   const key = keyOf(appId, review.id);
   const translation = translations.get(key);
   return {
@@ -83,7 +83,7 @@ function withReply(appId: string, review: ReviewItem): ReviewItem {
   };
 }
 
-const byLowest = (a: ReviewItem, b: ReviewItem) =>
+export const byLowest = (a: ReviewItem, b: ReviewItem) =>
   a.score - b.score || (b.reviewedAt ?? "").localeCompare(a.reviewedAt ?? "");
 
 export function listReviews(

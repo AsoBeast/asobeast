@@ -30,3 +30,5 @@ apps/api/test/fixtures/stripe/raw/
 apps/api/test/bench/out/
 apps/web/bench-results/
 apps/web/e2e-bench/.auth/
+reports
+research_notes

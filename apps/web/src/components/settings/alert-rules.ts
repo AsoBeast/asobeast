@@ -82,6 +82,11 @@ export const ALERT_RULES: Record<WebhookEvent, AlertRule> = {
     "Reviews and ratings",
     "An unusual number of new reviews arrives in one day.",
   ),
+  "competitor.rating_spike": rule(
+    "Competitor rating jump",
+    "Reviews and ratings",
+    "A competitor gains far more ratings than usual in one day.",
+  ),
   "digest.weekly": rule(
     "Weekly digest",
     "Reports",
@@ -146,6 +151,7 @@ export const ALERT_RULE_ORDER: readonly WebhookEvent[] = [
   "review.negative",
   "rating.dropped",
   "review.spike",
+  "competitor.rating_spike",
   "digest.weekly",
   "serp.entrant",
   "action.opened",

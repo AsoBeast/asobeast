@@ -24,6 +24,7 @@ import type {
   Store,
   VisibilityComparison,
   WebhookItem,
+  WorkspaceReviewQuery,
   PortfolioHistoryDays,
   PortfolioHistoryScope,
 } from "@asobeast/shared";
@@ -118,6 +119,7 @@ import {
   getRatingsHistogram,
   getRatingsHistory,
   getRecentChanges,
+  getReplyTemplates,
   getRunStatus,
   getDailyRuns,
   getStoreHealth,
@@ -134,6 +136,7 @@ import {
   getVisibilityHistory,
   getWebhooks,
   getWorkspaceChecklist,
+  getWorkspaceReviews,
   type ActionActivityScope,
   type ActionFilters,
   type ActionSummaryScope,
@@ -143,7 +146,14 @@ import {
   type ReviewFilters,
   type ReviewThemeFilters,
 } from "./api";
+import { presetToRange, type RatingsRange } from "./ranges";
 import { withReviewReply, withReviewRow } from "./review-reply-cache";
+import {
+  queuedReviews,
+  withQueuedReview,
+  type ReviewQueuePages,
+} from "./review-queue-cache";
+import { keepLoadedPages, readBetweenSaves } from "./review-queue-reads";
 import { runProgressInterval } from "./run-progress";
 import { keywordsPollInterval } from "./keyword-checks";
 import {
@@ -369,6 +379,19 @@ export const alertEventKeys = {
     ["alert-events", "list", filters] as const,
   newest: ["alert-events", "newest"] as const,
   recent: (since: string) => ["alert-events", "recent", since] as const,
+};
+
+export type WorkspaceReviewFilters = Omit<
+  WorkspaceReviewQuery,
+  "cursor" | "limit" | "from"
+> & { since?: RatingsRange };
+
+export const workspaceReviewKeys = {
+  all: ["workspace-reviews"] as const,
+  lists: ["workspace-reviews", "list"] as const,
+  list: (filters: WorkspaceReviewFilters) =>
+    [...workspaceReviewKeys.lists, filters] as const,
+  anyStored: ["workspace-reviews", "any-stored"] as const,
 };
 
 export function alertEventFilters(view: {
@@ -809,6 +832,13 @@ export const appFoldersOptions = queryOptions({
   queryFn: getAppFolders,
 });
 
+export const replyTemplatesKey = ["reply-templates"] as const;
+
+export const replyTemplatesOptions = queryOptions({
+  queryKey: replyTemplatesKey,
+  queryFn: getReplyTemplates,
+});
+
 export const recentChangesOptions = (limit?: number) =>
   queryOptions({
     queryKey: recentChangesKey(limit),
@@ -1200,6 +1230,33 @@ export const reviewsOptions = (id: string, filters: ReviewFilters) =>
     queryFn: () => getReviews(id, filters),
   });
 
+export const workspaceReviewsOptions = ({
+  since,
+  ...filters
+}: WorkspaceReviewFilters) =>
+  infiniteQueryOptions({
+    queryKey: workspaceReviewKeys.list({ ...filters, since }),
+    queryFn: ({ client, pageParam }) =>
+      readBetweenSaves(client, () =>
+        getWorkspaceReviews({
+          ...filters,
+          from: since && presetToRange(since).from,
+          cursor: pageParam,
+          limit: QUERY_BOUNDS.reviewsLimit.default,
+        }),
+      ),
+    structuralSharing: keepLoadedPages,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchOnReconnect: false,
+  });
+
+export const anyStoredReviewOptions = queryOptions({
+  queryKey: workspaceReviewKeys.anyStored,
+  queryFn: () => getWorkspaceReviews({ limit: 1 }),
+  select: ({ reviews }) => reviews.length > 0,
+});
+
 export const reviewThemesOptions = (id: string, filters: ReviewThemeFilters) =>
   queryOptions({
     queryKey: appKeys.reviewThemes(id, filters),
@@ -1537,6 +1594,10 @@ export function invalidateAppFoldersMutation(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: appFoldersKey });
 }
 
+export function invalidateReplyTemplates(client: QueryClient): void {
+  void client.invalidateQueries({ queryKey: replyTemplatesKey });
+}
+
 export function invalidateAppFolderAssignment(
   client: QueryClient,
   id?: string,
@@ -1570,6 +1631,21 @@ function filtersOf(queryKey: QueryKey): ReviewFilters {
   return typeof filters === "object" && filters !== null ? filters : {};
 }
 
+function patchQueuedReview(
+  client: QueryClient,
+  reviewId: string,
+  change: (cached: ReviewItem) => ReviewItem,
+): void {
+  client.setQueriesData<ReviewQueuePages>(
+    { queryKey: workspaceReviewKeys.lists },
+    (pages) => {
+      const cached =
+        pages && queuedReviews(pages).find((row) => row.id === reviewId);
+      return cached ? withQueuedReview(pages, change(cached)) : pages;
+    },
+  );
+}
+
 export function upsertReviewReply(
   client: QueryClient,
   id: string,
@@ -1585,6 +1661,7 @@ export function upsertReviewReply(
       withReviewReply(list, filtersOf(queryKey), review, reply),
     );
   }
+  patchQueuedReview(client, review.id, (cached) => ({ ...cached, reply }));
 }
 
 export function replaceReview(
@@ -1602,6 +1679,7 @@ export function replaceReview(
       withReviewRow(list, filtersOf(queryKey), review, previous),
     );
   }
+  patchQueuedReview(client, review.id, () => review);
 }
 
 export function seedReviewTranslation(
@@ -1620,6 +1698,7 @@ export function seedReviewTranslation(
         ),
       },
   );
+  patchQueuedReview(client, reviewId, (cached) => ({ ...cached, translation }));
 }
 
 export function invalidateReviewReplyMutation(
@@ -1628,6 +1707,10 @@ export function invalidateReviewReplyMutation(
 ): void {
   void client.invalidateQueries({
     queryKey: appKeys.reviewsRoot(id),
+    refetchType: "none",
+  });
+  void client.invalidateQueries({
+    queryKey: workspaceReviewKeys.all,
     refetchType: "none",
   });
   void client.invalidateQueries({ queryKey: appKeys.reviewThemesRoot(id) });

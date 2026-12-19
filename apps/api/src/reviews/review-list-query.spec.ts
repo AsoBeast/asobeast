@@ -1,5 +1,6 @@
 import {
   RepliedAtRef,
+  replyStatesWhere,
   replyStateWhere,
   reviewOrder,
   reviewScopeWhere,
@@ -52,6 +53,18 @@ describe('replyStateWhere', () => {
   });
 });
 
+describe('replyStatesWhere', () => {
+  it('answers any of several states and everything for none', () => {
+    expect(replyStatesWhere([], repliedAt)).toEqual({});
+    expect(replyStatesWhere(['needs_reply', 'updated'], repliedAt)).toEqual({
+      OR: [
+        replyStateWhere('needs_reply', repliedAt),
+        replyStateWhere('updated', repliedAt),
+      ],
+    });
+  });
+});
+
 describe('reviewOrder', () => {
   it('orders newest first by default and lowest score first on request', () => {
     expect(reviewOrder('newest')).toEqual([
@@ -69,6 +82,12 @@ describe('reviewOrder', () => {
 describe('reviewScopeWhere', () => {
   it('scopes to the app alone without filters', () => {
     expect(reviewScopeWhere('app1', {})).toEqual({ appId: 'app1' });
+  });
+
+  it('scopes to several apps', () => {
+    expect(reviewScopeWhere({ in: ['a', 'b'] }, {})).toEqual({
+      appId: { in: ['a', 'b'] },
+    });
   });
 
   it('adds the star, the version and the first day', () => {

@@ -1081,7 +1081,8 @@
                   "app.unlisted_market",
                   "funnel.browse_spike",
                   "funnel.install_spike",
-                  "funnel.new_market"
+                  "funnel.new_market",
+                  "competitor.rating_spike"
                 ]
               }
             }
@@ -6488,6 +6489,252 @@
         ]
       }
     },
+    "/reviews": {
+      "get": {
+        "operationId": "WorkspaceReviewsController_list",
+        "parameters": [
+          {
+            "name": "appId",
+            "required": false,
+            "in": "query",
+            "description": "Only reviews of these apps, comma separated",
+            "schema": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 64
+              }
+            }
+          },
+          {
+            "name": "store",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "APP_STORE",
+                "GOOGLE_PLAY"
+              ]
+            }
+          },
+          {
+            "name": "folderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "score",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Only reviews written on or after this UTC date",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-09-15",
+              "type": "string"
+            }
+          },
+          {
+            "name": "replyState",
+            "required": false,
+            "in": "query",
+            "description": "Only reviews in any of these states, comma separated",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "needs_reply",
+                  "drafted",
+                  "replied",
+                  "updated"
+                ]
+              }
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "newest",
+              "type": "string",
+              "enum": [
+                "newest",
+                "lowest"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The nextCursor of the page before",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reviews of every app in the workspace, with counts per reply state",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/review-reply-templates": {
+      "get": {
+        "operationId": "ReplyTemplatesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List the reply templates of the workspace",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "post": {
+        "operationId": "ReplyTemplatesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReplyTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add a reply template (owner only)",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/review-reply-templates/{id}": {
+      "patch": {
+        "operationId": "ReplyTemplatesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateReplyTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change a reply template (owner only)",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "delete": {
+        "operationId": "ReplyTemplatesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Delete a reply template (owner only)",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
     "/apps/{id}/audit": {
       "get": {
         "operationId": "AuditController_getAudit",
@@ -8439,7 +8686,8 @@
                 "app.unlisted_market",
                 "funnel.browse_spike",
                 "funnel.install_spike",
-                "funnel.new_market"
+                "funnel.new_market",
+                "competitor.rating_spike"
               ]
             }
           },
@@ -8522,7 +8770,8 @@
                 "app.unlisted_market",
                 "funnel.browse_spike",
                 "funnel.install_spike",
-                "funnel.new_market"
+                "funnel.new_market",
+                "competitor.rating_spike"
               ]
             }
           },
@@ -8604,7 +8853,8 @@
                 "app.unlisted_market",
                 "funnel.browse_spike",
                 "funnel.install_spike",
-                "funnel.new_market"
+                "funnel.new_market",
+                "competitor.rating_spike"
               ]
             }
           },
@@ -8683,7 +8933,8 @@
                 "app.unlisted_market",
                 "funnel.browse_spike",
                 "funnel.install_spike",
-                "funnel.new_market"
+                "funnel.new_market",
+                "competitor.rating_spike"
               ]
             }
           },
@@ -9536,6 +9787,62 @@
         "required": [
           "language"
         ]
+      },
+      "CreateReplyTemplateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "example": "Thanks",
+            "description": "Unique in the workspace"
+          },
+          "text": {
+            "type": "string",
+            "example": "Hi {author}, thank you for using {app}.",
+            "maxLength": 2000,
+            "description": "May use {author}, {app} and {version}, the version the review was written on. Anything else in braces is refused."
+          },
+          "store": {
+            "nullable": true,
+            "enum": [
+              "APP_STORE",
+              "GOOGLE_PLAY"
+            ],
+            "type": "string",
+            "description": "The store the template is for, null for both"
+          }
+        },
+        "required": [
+          "name",
+          "text"
+        ]
+      },
+      "UpdateReplyTemplateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "example": "Thanks",
+            "description": "Unique in the workspace"
+          },
+          "text": {
+            "type": "string",
+            "example": "Hi {author}, thank you for using {app}.",
+            "maxLength": 2000,
+            "description": "May use {author}, {app} and {version}, the version the review was written on. Anything else in braces is refused."
+          },
+          "store": {
+            "nullable": true,
+            "enum": [
+              "APP_STORE",
+              "GOOGLE_PLAY"
+            ],
+            "type": "string",
+            "description": "The store the template is for, null for both"
+          }
+        }
       },
       "MetadataAssistantDto": {
         "type": "object",

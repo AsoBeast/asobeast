@@ -35,8 +35,9 @@ An app is one row with a home storefront. Keywords are separate rows scoped by t
 | `ChartCapture` | One day of one top chart, captured once for every workspace | Shared store data with no workspace. Unique on store, country, collection, genre, device and date. Carries `depth`, the number of positions the store answered |
 | `ChartEntry` | One row of a top chart capture: a position and the app's title, developer, icon, genre and price class as that storefront showed them that day | Shared store data. Keyed on capture and position, deleted with its capture |
 | `ChartFollow` | One chart kind of a category a workspace wants captured every day; the plan's follow limit counts the categories the rows belong to | Tenant owned. Unique on workspace and chart key |
-| `Review` | A synced store review, with the text of the developer reply the store shows or AsoBeast posted in `replyText` and the translation kept for one language | Unique on app and store review id |
+| `Review` | A synced store review, with the text of the developer reply the store shows or AsoBeast posted in `replyText` and the translation kept for one language. `firstReviewedAt` keeps the date the review had when AsoBeast first stored it. `firstRepliedAt` and `scoreAtReply` keep the date of the first reply the store showed or AsoBeast posted and the stars the review had then. Later edits of the review or the reply leave them alone, and withdrawing the reply clears the last two. They are empty when they cannot be known, as for a review edited after its reply before the upgrade that added them. For a review that already had a reply when AsoBeast first stored it, or was answered before that upgrade, the first reply date is the date the store showed then, which may be an edit of the reply | Unique on app and store review id |
 | `ReviewReply` | The reply kept for one review: its text, how it was made, the owner's replied mark and, once posted, when, what and by whom it was posted to the store | Keyed on review. Tenant owned, deleted with its review and its app |
+| `ReviewReplyTemplate` | A text a workspace keeps to start replies from, for one store or both | Tenant owned. Unique on workspace and name. Part of the workspace's data export |
 | `ChangeEvent` | A detected metadata change | Covers owned and competitor apps, in the home market or any other market you track |
 | `AuditScore` | A daily audit score snapshot | Keyed on app and date |
 | `ActionItem` | One Action Center recommendation | Unique on workspace and fingerprint |
@@ -73,6 +74,7 @@ erDiagram
   Keyword ||--o{ KeywordMetric : scores
   App ||--o{ KeywordRanking : "is ranked in"
   Keyword ||--o{ KeywordRanking : ranks
+  Workspace ||--o{ ReviewReplyTemplate : "starts replies from"
   Workspace ||--o{ ActionItem : queues
   ActionItem ||--o{ ActionEvent : records
   Workspace ||--o{ AiCall : spends
