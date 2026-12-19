@@ -97,10 +97,11 @@ export class ReviewThemesService {
     const { repliedAt } = this.prisma.review.fields;
     const today = utcToday();
     const earlier = compare && from ? previousPeriod(from, today) : null;
+    const before = earlier ? addDays(today, 1) : undefined;
     const [period, shown, previous] = await Promise.all([
-      this.newest(appId, { version, from }),
+      this.newest(appId, { version, from, before }),
       this.read(
-        reviewsWhere(appId, scope, replyState, repliedAt),
+        reviewsWhere(appId, { ...scope, before }, replyState, repliedAt),
         sort,
         REVIEW_THEMES_CAP,
       ),

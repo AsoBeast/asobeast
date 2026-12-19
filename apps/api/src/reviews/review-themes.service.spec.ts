@@ -228,6 +228,22 @@ describe('ReviewThemesService.themes compared with the period before', () => {
     );
   });
 
+  it('reads no review written after the last day it names', async () => {
+    const { service, findMany } = serviceOver();
+
+    await service.themes('app_1', { from: FROM, compare: 'previous' });
+
+    const reviewedAt = { gte: FROM, lt: new Date('2026-12-20T00:00:00.000Z') };
+    for (const read of [1, 2]) {
+      expect(findMany).toHaveBeenNthCalledWith(
+        read,
+        expect.objectContaining({
+          where: { AND: [{ appId: 'app_1', reviewedAt }, {}] },
+        }),
+      );
+    }
+  });
+
   it('names both periods and their reviews', async () => {
     const period = many([crash(1, 1)]);
     const { service } = serviceOver(period, period, many([]));
