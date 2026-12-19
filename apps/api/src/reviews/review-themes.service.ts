@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import {
@@ -7,23 +11,35 @@ import {
   ReviewReplyState,
   ReviewSort,
   ReviewSpikeTheme,
+  ReviewThemeComparison,
   ReviewThemes,
+  ReviewThemesPeriod,
   type Store,
 } from '@asobeast/shared';
+import { addDays, toDateKey, utcToday } from '../analytics/days';
 import { Env } from '../config/env';
 import { listingLanguages } from '../keywords/listing-languages';
 import { PrismaService } from '../prisma/prisma.service';
 import type { ReviewResult } from '../store-providers/types';
+import { previousPeriod } from './previous-period';
 import { reviewOrder, ReviewScope, reviewsWhere } from './review-list-query';
 import { reviewsOn } from './review-spike';
 import {
+  comparedThemes,
   newestFirst,
   REVIEW_THEMES_CAP,
   reviewThemes,
   themeIgnoredWords,
   type DatedThemeReview,
   type ThemeOptions,
+  type ThemeReview,
 } from './review-themes';
+
+export interface ReviewThemeScope extends Omit<ReviewScope, 'before'> {
+  replyState?: ReviewReplyState;
+  sort?: ReviewSort;
+  compare?: ReviewThemeComparison;
+}
 
 interface ThemedApp {
   store: Store;
@@ -48,6 +64,16 @@ const pendingThemeReview = (review: ReviewResult): DatedThemeReview => ({
   reviewedAt: review.updatedAt ?? null,
 });
 
+const periodOf = (
+  from: Date,
+  to: Date,
+  reviews: readonly ThemeReview[],
+): ReviewThemesPeriod => ({
+  from: toDateKey(from),
+  to: toDateKey(to),
+  reviews: reviews.length,
+});
+
 @Injectable()
 export class ReviewThemesService {
   constructor(
@@ -57,8 +83,10 @@ export class ReviewThemesService {
 
   async themes(
     appId: string,
-    scope: ReviewScope & { replyState?: ReviewReplyState; sort?: ReviewSort },
+    { compare, replyState, sort = 'newest', ...scope }: ReviewThemeScope,
   ): Promise<ReviewThemes> {
+    const { version, from } = scope;
+    if (compare && !from) throw new BadRequestException('compare needs from');
     const app = await this.prisma.app.findFirst({
       where: { id: appId },
       select: { store: true, country: true, name: true },
@@ -67,39 +95,39 @@ export class ReviewThemesService {
       throw new NotFoundException(`App ${appId} not found`);
     }
     const { repliedAt } = this.prisma.review.fields;
-    const read = (
-      where: Prisma.ReviewWhereInput,
-      sort: ReviewSort,
-      take: number,
-    ) =>
-      this.prisma.review.findMany({
-        where,
-        orderBy: reviewOrder(sort),
-        take,
-        select: THEMED_REVIEW,
-      });
-    const [baseline, shown] = await Promise.all([
-      read(
-        reviewsWhere(
-          appId,
-          { version: scope.version, from: scope.from },
-          undefined,
-          repliedAt,
-        ),
-        'newest',
-        REVIEW_THEMES_BASELINE,
-      ),
-      read(
-        reviewsWhere(appId, scope, scope.replyState, repliedAt),
-        scope.sort ?? 'newest',
+    const today = utcToday();
+    const earlier = compare && from ? previousPeriod(from, today) : null;
+    const [period, shown, previous] = await Promise.all([
+      this.newest(appId, { version, from }),
+      this.read(
+        reviewsWhere(appId, scope, replyState, repliedAt),
+        sort,
         REVIEW_THEMES_CAP,
       ),
+      earlier ? this.newest(appId, { version, ...earlier }) : [],
     ]);
     const options = this.optionsFor(app);
-    return {
-      themes: reviewThemes(baseline, shown, options),
+    const counted = {
       reviews: shown.length,
       negativeScoreMax: options.negativeScoreMax,
+    };
+    const compared =
+      from && earlier && comparedThemes({ period, shown, previous }, options);
+    if (!compared) {
+      return {
+        themes: reviewThemes(period, shown, options),
+        ...counted,
+        ...(compare ? { comparison: null } : {}),
+      };
+    }
+    return {
+      themes: compared.themes,
+      ...counted,
+      comparison: {
+        period: periodOf(from, today, period),
+        previous: periodOf(earlier.from, addDays(from, -1), previous),
+        faded: compared.faded,
+      },
     };
   }
 
@@ -144,6 +172,28 @@ export class ReviewThemesService {
     return top
       ? { phrase: top.phrase, kind: top.kind, mentions: top.mentions }
       : null;
+  }
+
+  private newest(appId: string, scope: ReviewScope): Promise<ThemeReview[]> {
+    const { repliedAt } = this.prisma.review.fields;
+    return this.read(
+      reviewsWhere(appId, scope, undefined, repliedAt),
+      'newest',
+      REVIEW_THEMES_BASELINE,
+    );
+  }
+
+  private read(
+    where: Prisma.ReviewWhereInput,
+    sort: ReviewSort,
+    take: number,
+  ): Promise<ThemeReview[]> {
+    return this.prisma.review.findMany({
+      where,
+      orderBy: reviewOrder(sort),
+      take,
+      select: THEMED_REVIEW,
+    });
   }
 
   private optionsFor(app: ThemedApp): ThemeOptions {

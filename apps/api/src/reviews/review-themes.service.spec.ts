@@ -161,3 +161,108 @@ describe('ReviewThemesService.dayTheme', () => {
     expect(pending.findMany.mock.calls).toEqual(plain.findMany.mock.calls);
   });
 });
+
+describe('ReviewThemesService.themes compared with the period before', () => {
+  const FROM = new Date('2026-11-19T00:00:00.000Z');
+  const many = (reviews: unknown[]) => [
+    ...reviews,
+    ...Array.from({ length: 30 }, (_, index) => praise(100 + index)),
+  ];
+
+  const serviceOver = (...answers: unknown[][]) => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    for (const answer of answers) findMany.mockResolvedValueOnce(answer);
+    const service = new ReviewThemesService(
+      {
+        app: { findFirst: jest.fn().mockResolvedValue(APP) },
+        review: { findMany, fields: { repliedAt: {} } },
+      } as unknown as PrismaService,
+      { get: () => 2 } as unknown as ConfigService<Env, true>,
+    );
+    return { service, findMany };
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-12-19T15:00:00.000Z') });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('reads the earlier period under the version, never the stars, the reply state or the order', async () => {
+    const { service, findMany } = serviceOver();
+
+    await service.themes('app_1', {
+      from: FROM,
+      version: '2.0.0',
+      score: 1,
+      replyState: 'drafted',
+      sort: 'lowest',
+      compare: 'previous',
+    });
+
+    expect(findMany).toHaveBeenCalledTimes(3);
+    expect(findMany).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({
+        where: {
+          AND: [
+            {
+              appId: 'app_1',
+              version: '2.0.0',
+              reviewedAt: {
+                gte: new Date('2026-10-19T00:00:00.000Z'),
+                lt: FROM,
+              },
+            },
+            {},
+          ],
+        },
+        orderBy: [
+          { reviewedAt: { sort: 'desc', nulls: 'last' } },
+          { id: 'desc' },
+        ],
+        take: 500,
+      }),
+    );
+  });
+
+  it('names both periods and their reviews', async () => {
+    const period = many([crash(1, 1)]);
+    const { service } = serviceOver(period, period, many([]));
+
+    const { comparison } = await service.themes('app_1', {
+      from: FROM,
+      compare: 'previous',
+    });
+
+    expect(comparison).toMatchObject({
+      period: { from: '2026-11-19', to: '2026-12-19', reviews: 31 },
+      previous: { from: '2026-10-19', to: '2026-11-18', reviews: 30 },
+    });
+  });
+
+  it('reads two sets and answers as before without compare', async () => {
+    const { service, findMany } = serviceOver();
+
+    const answer = await service.themes('app_1', { from: FROM });
+
+    expect(findMany).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(answer)).toBe(
+      '{"themes":[],"reviews":0,"negativeScoreMax":2}',
+    );
+  });
+
+  it('answers no comparison for a first day after today, without a third read', async () => {
+    const { service, findMany } = serviceOver();
+
+    await expect(
+      service.themes('app_1', {
+        from: new Date('2026-12-20T00:00:00.000Z'),
+        compare: 'previous',
+      }),
+    ).resolves.toMatchObject({ comparison: null });
+    expect(findMany).toHaveBeenCalledTimes(2);
+  });
+});

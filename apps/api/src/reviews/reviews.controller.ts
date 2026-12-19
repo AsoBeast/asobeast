@@ -49,6 +49,7 @@ export class ReviewsController {
       from: dayOf(query.from),
       replyState: query.replyState,
       sort: query.sort,
+      compare: query.compare,
     });
   }
 
