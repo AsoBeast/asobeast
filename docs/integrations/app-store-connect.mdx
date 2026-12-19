@@ -14,7 +14,7 @@ keywords:
   - "troubleshooting"
 ---
 
-Connecting App Store Connect gives every App Store app the key can see a **Store funnel** card on its overview, with impressions, product page views, Get taps and conversion by market from Apple's own report, the performance of your custom product pages, the import of the private keyword field on the metadata page, the name of the localization your home listing is written in, and **Post to App Store** for review replies. One key covers every app of the App Store Connect team, and a workspace holds one key.
+Connecting App Store Connect gives every App Store app the key can see a **Store funnel** card on its overview, with impressions, product page views, Get taps and conversion by market from Apple's own report, the performance of your custom product pages, the import of the private keyword field on the metadata page, the name of the localization your home listing is written in, the replies you write to reviews in App Store Connect, and **Post to App Store** for review replies. One key covers every app of the App Store Connect team, and a workspace holds one key.
 
 ## Before you start
 
@@ -29,16 +29,16 @@ A team key carries its own role, separate from the role of the person who create
 
 | Role | Reports | Review replies | Featuring nominations | In-app events |
 | --- | --- | --- | --- | --- |
-| Admin | Asks for and reads them | Posts and withdraws them | Reads them | Reads them |
-| App Manager | Reads them once an Admin key asked for them | No | Reads them | Reads them |
-| Marketing | No | No | Reads them | Reads them |
+| Admin | Asks for and reads them | Reads, posts and withdraws them | Reads them | Reads them |
+| App Manager | Reads them once an Admin key asked for them | Reads them | Reads them | Reads them |
+| Marketing | No | Reads them | Reads them | Reads them |
 | Sales and Reports | Reads them once an Admin key asked for them | No | No | No |
-| Customer Support | No | Posts and withdraws them | No | No |
+| Customer Support | No | Reads, posts and withdraws them | No | No |
 
-Choose **Admin**. Apple lets only an Admin key ask for the reports, so this one key does everything AsoBeast offers.
+Choose **Admin**. Apple lets only an Admin key ask for the reports, so this one key does everything AsoBeast offers. A key with the **Developer** role can read review replies too, and none of the rest.
 
 <Note>
-  For least privilege, connect the Admin key first, let the first sync ask Apple for the reports, then replace it with a **Sales and Reports** key. An App Store app imported after the switch needs the Admin key again, because its reports have not been asked for yet, and a Sales and Reports key cannot post replies. The featuring nominations and in-app events of the audit readiness panel need the Admin, App Manager or Marketing role too, and its promotional text needs the Admin or App Manager role, so a Sales and Reports key answers those rows Not measured, Event freshness among them. The connection, the funnel and the report downloads keep working with that key.
+  For least privilege, connect the Admin key first, let the first sync ask Apple for the reports, then replace it with a **Sales and Reports** key. An App Store app imported after the switch needs the Admin key again, because its reports have not been asked for yet, and a Sales and Reports key can neither read nor post review replies. The featuring nominations and in-app events of the audit readiness panel need the Admin, App Manager or Marketing role too, and its promotional text needs the Admin or App Manager role, so a Sales and Reports key answers those rows Not measured, Event freshness among them. The connection, the funnel and the report downloads keep working with that key.
 </Note>
 
 ## Create the key
@@ -93,6 +93,7 @@ Choose **Admin**. Apple lets only an Admin key ask for the reports, so this one 
 The card lists the issuer ID, the key ID, the key's fingerprint and the day it was connected, then:
 
 - **Review replies** reads **Not tried yet** until the first post, then **Allowed**, or names the role to add when Apple refused one.
+- **Replies from App Store Connect** reads **Not read yet** until the first sync, then **Read every day**, or names the roles that may read reviews when the key has none of them. The connection keeps working without it.
 - The status line reads **Waiting for Apple's first report, usually within two days of connecting.** until the first files arrive, then **Last synced** and the time.
 - **Apps this key reports** lists every App Store app of the workspace with its state and the days of data stored.
 
@@ -107,11 +108,11 @@ The card lists the issuer ID, the key ID, the key's fingerprint and the day it w
 | Control | What it does |
 | --- | --- |
 | **Verify** | Asks Apple again whether the stored key works. A key Apple refuses is marked rejected; a key it accepts again clears that and queues a sync |
-| **Sync now** | Queues the download of the reports Apple published since the last sync. A sync already waiting is not queued twice |
+| **Sync now** | Queues the download of the reports Apple published since the last sync and a read of the review replies. A sync already waiting is not queued twice |
 | **Replace key** | Connects another key in place of this one |
 | **Disconnect** | Deletes the stored key and stops the downloads. The numbers already stored are kept, hidden while no key reports them, and appear again once you connect a key |
 
-AsoBeast downloads new files every day at 05:30 UTC. What the numbers mean is in [Read impressions and conversion from your console](/guides/store-funnel). An alert can tell you when they jump; see [Store funnel spikes](/guides/alerts#store-funnel-spikes). To import an app's private keyword field through this key, see [When App Store Connect imports the field](/guides/metadata-workbench#when-app-store-connect-imports-the-field).
+AsoBeast downloads new files and reads the published review replies every day at 05:30 UTC. What the replies cover is under [Developer replies](/concepts/stores#developer-replies). What the numbers mean is in [Read impressions and conversion from your console](/guides/store-funnel). An alert can tell you when they jump; see [Store funnel spikes](/guides/alerts#store-funnel-spikes). To import an app's private keyword field through this key, see [When App Store Connect imports the field](/guides/metadata-workbench#when-app-store-connect-imports-the-field).
 
 ## Troubleshooting
 
@@ -123,6 +124,8 @@ AsoBeast downloads new files every day at 05:30 UTC. What the numbers mean is in
 | App Store Connect refused this key. Check the issuer ID and the key ID, and that the key is active. | Apple did not accept the key | Check both IDs belong to this key and that it is listed under **Active**. A revoked key never works again |
 | Apple asks the account holder to accept the latest agreement in App Store Connect, under Business. Accept it, then verify the key again. | Apple refuses every key until the latest agreement is accepted | The Account Holder accepts it under **Business**, then press **Verify** |
 | This key can download reports but not request them. Connect an Admin key once; a Sales and Reports key can take over afterwards. | The key's role cannot ask Apple for reports | Press **Replace key** and connect an Admin key |
+| This key cannot read reports, so the store funnel stays empty. Connect a key with the Admin role to fill it. | The key's role covers review replies and no reports | Nothing, if replies are all you need. Press **Replace key** and connect an Admin key to fill the funnel |
+| This key cannot read reviews. Connect a key with the Admin, App Manager, Customer Support, Developer or Marketing role. | The key's role covers reports and no reviews | Nothing, if reports are all you need. Replace the key with one of those roles to show the replies you write in App Store Connect |
 | This App Store Connect key cannot respond to reviews. Connect a key with the Admin or Customer Support role. | Apple refused a reply because of the key's role | Replace the key with an Admin or Customer Support key |
 | Apple answered an error for some apps or reports, or sent a report AsoBeast could not read. They are tried again on the next sync. | One app or report failed on every try today | Nothing. The next sync tries it again; the other apps are up to date |
 | The stored key can no longer be decrypted, usually because STORE_CONNECT_ENCRYPTION_KEY changed without STORE_CONNECT_ENCRYPTION_KEY_PREVIOUS. Connect the key again. | The instance's encryption key changed | Connect the key again, or ask the operator to [rotate the key properly](/operations/rotate-secrets) |
