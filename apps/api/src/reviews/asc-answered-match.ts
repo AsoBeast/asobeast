@@ -70,7 +70,7 @@ export function matchAnsweredReviews<T extends AscCustomerReview>(
   }
   const byWords = matchedByWords(
     stored.filter(({ storeReviewId }) => storeReviewId === null),
-    answered.filter(({ id }) => !heldIds.has(id)),
+    [...byStoreId.values()].filter(({ id }) => !heldIds.has(id)),
   );
   return new Map([...matches, ...byWords]);
 }

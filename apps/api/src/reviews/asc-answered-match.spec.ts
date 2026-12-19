@@ -75,6 +75,15 @@ describe('matchAnsweredReviews', () => {
     ).toEqual({ r1: 'asc-1', r2: 'asc-2' });
   });
 
+  it('leaves a review alone when one of two equal fits is listed twice', () => {
+    expect(
+      matchedIds(
+        [stored('r1')],
+        [answered('asc-1'), answered('asc-1'), answered('asc-2')],
+      ),
+    ).toEqual({});
+  });
+
   it('leaves a review alone when two answered reviews fit it equally well', () => {
     expect(
       matchedIds([stored('r1')], [answered('asc-1'), answered('asc-2')]),
