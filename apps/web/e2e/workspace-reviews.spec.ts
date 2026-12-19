@@ -5,6 +5,11 @@ import { activateTwiceInOneTask, hydrated } from "./hydrated.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
 import {
+  REVIEW_ACCESS_COOKIE,
+  STORE_CONNECT_OFF_COOKIE,
+  STORE_CONNECTION_COOKIE,
+} from "./store-connections.mts";
+import {
   MANY_REVIEWS,
   QUEUE_APP,
   QUEUE_FOLDER,
@@ -34,6 +39,14 @@ test.beforeEach(async ({ request }) => {
 
 const seedQueue = (context: BrowserContext, state: string) =>
   seedCookies(context, { [REVIEW_QUEUE_COOKIE]: state });
+
+const unseenNote = (page: Page) =>
+  page.getByText(
+    "Replies you write in App Store Connect do not show here. Press Mark as replied on those reviews.",
+  );
+
+const connectionsLink = (page: Page) =>
+  page.getByRole("main").getByRole("link", { name: "Open store connections" });
 
 const rows = (page: Page) => page.getByRole("main").getByRole("article");
 
@@ -272,15 +285,49 @@ test.describe("the queue", () => {
   test("says which replies it cannot see while App Store reviews are listed", async ({
     page,
   }) => {
-    const note = page.getByText(
-      "Replies you write in App Store Connect do not show here. Press Mark as replied on those reviews.",
-    );
+    const note = unseenNote(page);
     await page.goto("/reviews");
     await expect(note).toBeVisible();
 
     await pickFacet(page, "store", "Google Play");
     await expect(rows(page)).toHaveCount(2);
     await expect(note).toHaveCount(0);
+  });
+
+  test("leads from that note to the store connections", async ({ page }) => {
+    await page.goto("/reviews");
+
+    await connectionsLink(page).click();
+
+    await expect(page).toHaveURL(/\/integrations#store-connections$/);
+  });
+
+  test("keeps the plain note on an instance without store connections", async ({
+    context,
+    page,
+  }) => {
+    await seedCookies(context, { [STORE_CONNECT_OFF_COOKIE]: "1" });
+    await page.goto("/reviews");
+
+    await expect(unseenNote(page)).toBeVisible();
+    await expect(connectionsLink(page)).toHaveCount(0);
+  });
+
+  test("says nothing once the replies are read", async ({ context, page }) => {
+    await seedCookies(context, {
+      [STORE_CONNECTION_COOKIE]: "queue",
+      [REVIEW_ACCESS_COOKIE]: "allowed",
+    });
+    const answered = page.waitForResponse(/\/api\/backend\/store-connections$/);
+    await page.goto("/reviews");
+    await (await answered).finished();
+
+    await expectTexts(page, WAITING);
+    await expect(unseenNote(page)).toHaveCount(0);
+
+    await seedCookies(context, { [REVIEW_ACCESS_COOKIE]: "forbidden" });
+    await page.reload();
+    await expect(unseenNote(page)).toBeVisible();
   });
 
   test("fits a phone", async ({ page }) => {
