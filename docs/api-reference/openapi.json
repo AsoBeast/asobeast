@@ -6127,6 +6127,44 @@
         ]
       }
     },
+    "/apps/{id}/reviews/replied": {
+      "post": {
+        "description": "Takes up to 200 review ids of the app and answers the ids that changed. A saved draft keeps its text, taking the mark off a review without text removes its empty reply, and a review whose store reply is known is left alone. An id already in the wanted state is skipped and a repeated id counts once. Answers 404 and changes nothing when an id belongs to no review of the app.",
+        "operationId": "ReviewsController_markReplied",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewReplyBulkMarkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ids whose reply state changed, as changed"
+          },
+          "404": {
+            "description": "The app, or one of the reviews, is not found"
+          }
+        },
+        "summary": "Mark several reviews as replied, or take the mark off",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
     "/apps/{id}/reviews/histogram": {
       "get": {
         "operationId": "ReviewsController_histogram",
@@ -9731,6 +9769,26 @@
         "required": [
           "date",
           "label"
+        ]
+      },
+      "ReviewReplyBulkMarkDto": {
+        "type": "object",
+        "properties": {
+          "reviewIds": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "replied": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reviewIds",
+          "replied"
         ]
       },
       "ReviewReplyPatchDto": {

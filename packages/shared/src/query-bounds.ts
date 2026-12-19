@@ -24,12 +24,14 @@ export interface QueryBound {
 }
 
 const ACTIONS_LIST_MAX = 200;
+const REVIEWS_LIST_MAX = 200;
 
 export const QUERY_BOUNDS = {
   actionsLimit: { min: 1, max: ACTIONS_LIST_MAX, default: 100 },
   actionActivityDays: { min: 7, max: 90, default: 30 },
   actionBulkIds: { min: 1, max: ACTIONS_LIST_MAX, default: ACTIONS_LIST_MAX },
-  reviewsLimit: { min: 1, max: 200, default: 50 },
+  reviewsLimit: { min: 1, max: REVIEWS_LIST_MAX, default: 50 },
+  reviewBulkIds: { min: 1, max: REVIEWS_LIST_MAX },
   reviewScore: { min: 1, max: 5 },
   suggestionsLimit: { min: 1, max: 100, default: 30 },
   storeSearchLimit: { min: 1, max: 25, default: 10 },

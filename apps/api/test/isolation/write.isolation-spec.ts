@@ -112,6 +112,19 @@ describe('Write isolation', () => {
     await expect(fixture.db.reviewReply.count()).resolves.toBe(0);
   });
 
+  it('answers 404 when marking reviews of another workspace as replied', async () => {
+    await fixture.b.agent
+      .post(`/apps/${fixture.a.appleAppId}/reviews/replied`)
+      .send({ reviewIds: [fixture.a.reviewId], replied: true })
+      .expect(404);
+    await fixture.b.agent
+      .post(`/apps/${fixture.b.appleAppId}/reviews/replied`)
+      .send({ reviewIds: [fixture.a.reviewId], replied: true })
+      .expect(404);
+
+    await expect(fixture.db.reviewReply.count()).resolves.toBe(0);
+  });
+
   it('answers 404 when previewing a draft listing of another workspace app', async () => {
     const response = await fixture.b.agent
       .post(`/apps/${fixture.a.appleAppId}/metadata/coverage-preview`)
