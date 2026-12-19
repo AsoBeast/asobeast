@@ -79,6 +79,7 @@ describe('StoreReportRequester', () => {
       reportAccess: 'admin',
       forbidden: false,
       reportsRefused: false,
+      visible: new Set(['111']),
       failed: 0,
     });
     expect(placed(upsert)).toEqual([
@@ -155,6 +156,7 @@ describe('StoreReportRequester', () => {
       reportAccess: 'readOnly',
       forbidden: true,
       reportsRefused: false,
+      visible: new Set(['111']),
       failed: 0,
     });
     expect(placed(upsert).slice(0, 2)).toEqual([
@@ -442,6 +444,7 @@ describe('StoreReportRequester', () => {
       reportAccess: 'unknown',
       forbidden: false,
       reportsRefused: true,
+      visible: new Set(['111']),
       failed: 0,
     });
     expect(api.createReportRequest).not.toHaveBeenCalled();

@@ -8,7 +8,11 @@ import type { AscReviewsApi } from '../../src/store-connect/asc-reviews-api';
 import { StoreConnectionService } from '../../src/store-connect/store-connection.service';
 import { asWorkspace } from '../helpers/tenancy';
 import { clearRateLimitCounters } from '../obliterate-queues';
-import { createIsolationFixture, IsolationFixture } from './fixture';
+import {
+  createIsolationFixture,
+  IsolationFixture,
+  SHARED_STORE_APP_ID,
+} from './fixture';
 
 describe('Write isolation', () => {
   let fixture: IsolationFixture;
@@ -215,7 +219,10 @@ describe('Write isolation', () => {
     try {
       await asWorkspace(
         fixture.app,
-        () => fixture.app.get(AscReviewReplySync, { strict: false }).run(),
+        () =>
+          fixture.app
+            .get(AscReviewReplySync, { strict: false })
+            .run(new Set([SHARED_STORE_APP_ID])),
         fixture.a.id,
       );
 

@@ -87,12 +87,16 @@ export class AscReviewReplySync {
     private readonly connections: StoreConnectionService,
   ) {}
 
-  async run(): Promise<ReviewReplySyncSummary> {
+  async run(visible: ReadonlySet<string>): Promise<ReviewReplySyncSummary> {
     const summary = { changed: 0, cleared: 0 };
     const connection = await this.connections.openAppStoreReviews();
     if (!connection || connection.status === 'rejected') return summary;
     const apps = await this.prisma.app.findMany({
-      where: { store: STORE, isCompetitor: false },
+      where: {
+        store: STORE,
+        isCompetitor: false,
+        storeAppId: { in: [...visible] },
+      },
       orderBy: { createdAt: 'asc' },
       select: { id: true, storeAppId: true, country: true },
     });

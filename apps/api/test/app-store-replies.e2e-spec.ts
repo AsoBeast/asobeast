@@ -128,12 +128,20 @@ describe('App Store replies from App Store Connect (e2e)', () => {
       })
     ).id;
 
+  const serveApps = (...ids: string[]) =>
+    harness.asc.on(
+      'GET',
+      /^\/v1\/apps\?filter/,
+      answer({ data: ids.map((id) => ({ type: 'apps', id })) }),
+    );
+
   const connect = async () => {
     await owner
       .put('/store-connections/APP_STORE')
       .send(CONNECTION_REQUEST)
       .expect(200);
     harness.asc.reset();
+    serveApps(STORE_APP_ID);
   };
 
   const serve = (...entries: Answered[]) =>
@@ -587,14 +595,7 @@ describe('App Store replies from App Store Connect (e2e)', () => {
   });
 
   describe('roles', () => {
-    beforeEach(async () => {
-      await connect();
-      harness.asc.on(
-        'GET',
-        /^\/v1\/apps\?filter/,
-        answer({ data: [{ type: 'apps', id: STORE_APP_ID }] }),
-      );
-    });
+    beforeEach(connect);
 
     it('a key without the role keeps the connection and the funnel', async () => {
       harness.asc.on('GET', ANSWERED_LIST, refusal(403, 'FORBIDDEN_ERROR')).on(
@@ -637,9 +638,10 @@ describe('App Store replies from App Store Connect (e2e)', () => {
     it('an app outside the team is skipped', async () => {
       const secondId = await createApp(SECOND_STORE_APP_ID);
       const secondReviewId = await createReview(secondId, 'rss-second');
-      harness.asc.on('GET', /\/customerReviews\?exists/, ({ path }) =>
+      serveApps(SECOND_STORE_APP_ID);
+      harness.asc.on('GET', ANSWERED_LIST, ({ path }) =>
         path.includes(STORE_APP_ID)
-          ? refusal(404, 'NOT_FOUND')
+          ? refusal(403, 'FORBIDDEN_ERROR')
           : answer(answeredPage([{}])),
       );
 
@@ -647,6 +649,9 @@ describe('App Store replies from App Store Connect (e2e)', () => {
 
       await expect(rowOf(secondReviewId)).resolves.toMatchObject({
         replyText: TEXT,
+      });
+      await expect(connection()).resolves.toMatchObject({
+        reviewAccess: 'allowed',
       });
     });
 

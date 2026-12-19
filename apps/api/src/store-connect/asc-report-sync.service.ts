@@ -119,10 +119,10 @@ export class AscReportSync {
         ) {
           throw error;
         }
-        await this.readBesideReports(summary);
+        await this.readBesideReports(summary, outcome.visible);
         throw error;
       }
-      await this.readBesideReports(summary);
+      await this.readBesideReports(summary, outcome.visible);
       await this.connections.markSynced(
         STORE,
         outcome.reportAccess,
@@ -149,10 +149,13 @@ export class AscReportSync {
     return summary;
   }
 
-  private async readBesideReports(summary: SyncSummary): Promise<void> {
+  private async readBesideReports(
+    summary: SyncSummary,
+    visible: ReadonlySet<string>,
+  ): Promise<void> {
     await this.importKeywordFields(summary);
     await this.importFeaturingReads(summary);
-    await this.importReviewReplies(summary);
+    await this.importReviewReplies(summary, visible);
   }
 
   private async importKeywordFields(summary: SyncSummary): Promise<void> {
@@ -180,9 +183,12 @@ export class AscReportSync {
     });
   }
 
-  private importReviewReplies(summary: SyncSummary): Promise<void> {
+  private importReviewReplies(
+    summary: SyncSummary,
+    visible: ReadonlySet<string>,
+  ): Promise<void> {
     return this.unlessRateLimited(summary, 'the review replies', async () => {
-      const replies = await this.reviewReplies.run();
+      const replies = await this.reviewReplies.run(visible);
       summary.replies = replies.changed;
       summary.repliesCleared = replies.cleared;
     });

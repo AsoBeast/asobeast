@@ -28,6 +28,8 @@ import {
 import { DiscoveryHeaderError } from './discovery-report';
 import { StoreConnectionRejectedError } from './store-sync-summary';
 
+const VISIBLE = new Set(['111']);
+
 const instance = (id: string, processingDate: string): AscInstance => ({
   id,
   granularity: 'DAILY',
@@ -67,6 +69,7 @@ function build(status: OpenedConnection['status'] = 'active') {
       reportAccess: 'admin',
       forbidden: false,
       reportsRefused: false,
+      visible: VISIBLE,
       failed: 0,
     }),
   };
@@ -226,6 +229,7 @@ describe('AscReportSync', () => {
       reportAccess: 'admin',
       forbidden: false,
       reportsRefused: false,
+      visible: VISIBLE,
       failed: 1,
     });
 
@@ -263,6 +267,7 @@ describe('AscReportSync', () => {
       reportAccess: 'readOnly',
       forbidden: true,
       reportsRefused: false,
+      visible: VISIBLE,
       failed: 1,
     });
 
@@ -285,6 +290,7 @@ describe('AscReportSync', () => {
         reportAccess: 'unknown',
         forbidden: false,
         reportsRefused: true,
+        visible: VISIBLE,
         failed: 1,
       });
 
@@ -381,6 +387,7 @@ describe('AscReportSync', () => {
       reportAccess: 'readOnly',
       forbidden: true,
       reportsRefused: false,
+      visible: VISIBLE,
     });
 
     await service.run();
@@ -709,6 +716,14 @@ describe('AscReportSync', () => {
         reviewReplies.run.mock.invocationCallOrder[0],
       );
     }
+  });
+
+  it('reads the replies of the apps the key can see', async () => {
+    const { service, reviewReplies } = build();
+
+    await service.run();
+
+    expect(reviewReplies.run).toHaveBeenCalledWith(VISIBLE);
   });
 
   it('reports the replies it read', async () => {

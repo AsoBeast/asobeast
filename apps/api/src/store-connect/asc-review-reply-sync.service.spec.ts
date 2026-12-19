@@ -86,6 +86,8 @@ const SECOND_APP = { id: 'app_2', storeAppId: '222', country: 'de' };
 
 const forbidden = () => new AscForbiddenError('no', 403, 'FORBIDDEN_ERROR');
 
+const VISIBLE = new Set([APP.storeAppId, SECOND_APP.storeAppId]);
+
 interface Options {
   status?: 'active' | 'rejected' | null;
   apps?: (typeof APP)[];
@@ -157,19 +159,26 @@ describe('AscReviewReplySync', () => {
     async (status) => {
       const { sync, prisma } = harness({ status });
 
-      await expect(sync.run()).resolves.toEqual({ changed: 0, cleared: 0 });
+      await expect(sync.run(VISIBLE)).resolves.toEqual({
+        changed: 0,
+        cleared: 0,
+      });
       expect(prisma.app.findMany).not.toHaveBeenCalled();
     },
   );
 
-  it('asks for own App Store apps at home only', async () => {
+  it('asks for own App Store apps the key can see, at home only', async () => {
     const { sync, prisma, api } = harness({ apps: [SECOND_APP] });
 
-    await sync.run();
+    await sync.run(VISIBLE);
 
     expect(prisma.app.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { store: 'APP_STORE', isCompetitor: false },
+        where: {
+          store: 'APP_STORE',
+          isCompetitor: false,
+          storeAppId: { in: ['111', '222'] },
+        },
         orderBy: { createdAt: 'asc' },
       }),
     );
@@ -183,7 +192,7 @@ describe('AscReviewReplySync', () => {
   it('reads the rows before it asks Apple', async () => {
     const { sync, prisma, api } = harness();
 
-    await sync.run();
+    await sync.run(VISIBLE);
 
     expect(prisma.review.findMany.mock.invocationCallOrder[0]).toBeLessThan(
       api.answeredReviews.mock.invocationCallOrder[0],
@@ -194,7 +203,7 @@ describe('AscReviewReplySync', () => {
     it('records that the key may read reviews, once', async () => {
       const { sync, accessWrites } = harness({ apps: [APP, SECOND_APP] });
 
-      await sync.run();
+      await sync.run(VISIBLE);
 
       expect(accessWrites()).toEqual([
         { where: { id: 'conn_1' }, data: { reviewAccess: 'allowed' } },
@@ -205,7 +214,10 @@ describe('AscReviewReplySync', () => {
       const { sync, api, accessWrites } = harness({ apps: [APP, SECOND_APP] });
       api.answeredReviews.mockRejectedValue(forbidden());
 
-      await expect(sync.run()).resolves.toEqual({ changed: 0, cleared: 0 });
+      await expect(sync.run(VISIBLE)).resolves.toEqual({
+        changed: 0,
+        cleared: 0,
+      });
       expect(api.answeredReviews).toHaveBeenCalledTimes(1);
       expect(accessWrites()).toEqual([
         { where: { id: 'conn_1' }, data: { reviewAccess: 'forbidden' } },
@@ -218,20 +230,20 @@ describe('AscReviewReplySync', () => {
         .mockResolvedValueOnce({ reviews: [], complete: true })
         .mockRejectedValueOnce(forbidden());
 
-      await sync.run();
+      await sync.run(VISIBLE);
 
       expect(accessWrites()).toEqual([
         { where: { id: 'conn_1' }, data: { reviewAccess: 'allowed' } },
       ]);
     });
 
-    it('learns nothing from an app outside the team and goes on', async () => {
+    it('learns nothing from an app that just left the team and goes on', async () => {
       const { sync, api, accessWrites } = harness({ apps: [APP, SECOND_APP] });
       api.answeredReviews.mockRejectedValue(
         new AscError('gone', 404, 'NOT_FOUND'),
       );
 
-      await sync.run();
+      await sync.run(VISIBLE);
 
       expect(api.answeredReviews).toHaveBeenCalledTimes(2);
       expect(accessWrites()).toEqual([]);
@@ -243,7 +255,7 @@ describe('AscReviewReplySync', () => {
     const { sync, api } = harness({ apps: [APP, SECOND_APP] });
     api.answeredReviews.mockRejectedValueOnce(new AscError('down', 500, null));
 
-    await sync.run();
+    await sync.run(VISIBLE);
 
     expect(api.answeredReviews).toHaveBeenCalledTimes(2);
     expect(warn).toHaveBeenCalledTimes(1);
@@ -257,7 +269,7 @@ describe('AscReviewReplySync', () => {
     const { sync, api } = harness({ apps: [APP, SECOND_APP] });
     api.answeredReviews.mockRejectedValue(error);
 
-    await expect(sync.run()).rejects.toBe(error);
+    await expect(sync.run(VISIBLE)).rejects.toBe(error);
     expect(api.answeredReviews).toHaveBeenCalledTimes(1);
   });
 
@@ -268,7 +280,10 @@ describe('AscReviewReplySync', () => {
         reviews: [answered('r1')],
       });
 
-      await expect(sync.run()).resolves.toEqual({ changed: 1, cleared: 0 });
+      await expect(sync.run(VISIBLE)).resolves.toEqual({
+        changed: 1,
+        cleared: 0,
+      });
 
       expect(tx.review.updateMany).toHaveBeenCalledWith({
         where: {
@@ -301,7 +316,7 @@ describe('AscReviewReplySync', () => {
         reviews: [answered('r1')],
       });
 
-      await expect(sync.run()).resolves.toMatchObject({ changed: 1 });
+      await expect(sync.run(VISIBLE)).resolves.toMatchObject({ changed: 1 });
 
       expect(tx.review.updateMany).toHaveBeenCalledWith({
         where: {
@@ -324,7 +339,10 @@ describe('AscReviewReplySync', () => {
         reviews: [answered('r1'), answered('r2')],
       });
 
-      await expect(sync.run()).resolves.toEqual({ changed: 0, cleared: 0 });
+      await expect(sync.run(VISIBLE)).resolves.toEqual({
+        changed: 0,
+        cleared: 0,
+      });
 
       expect(tx.review.updateMany).not.toHaveBeenCalled();
       expect(prisma.review.updateMany.mock.calls).toEqual([
@@ -343,7 +361,10 @@ describe('AscReviewReplySync', () => {
         reviews: [answered('r1', { reply: null })],
       });
 
-      await expect(sync.run()).resolves.toEqual({ changed: 0, cleared: 0 });
+      await expect(sync.run(VISIBLE)).resolves.toEqual({
+        changed: 0,
+        cleared: 0,
+      });
       expect(tx.review.updateMany.mock.calls[0][0].data).toEqual({
         storeReviewId: 'asc-r1',
         replyCheckedAt: ANY_DATE,
@@ -366,7 +387,10 @@ describe('AscReviewReplySync', () => {
       });
       tx.review.updateMany.mockResolvedValue({ count: 0 });
 
-      await expect(sync.run()).resolves.toEqual({ changed: 0, cleared: 0 });
+      await expect(sync.run(VISIBLE)).resolves.toEqual({
+        changed: 0,
+        cleared: 0,
+      });
       expect(tx.review.updateMany).toHaveBeenCalledTimes(1);
       expect(tx.reviewReply.updateMany).not.toHaveBeenCalled();
     });
@@ -376,7 +400,10 @@ describe('AscReviewReplySync', () => {
     it('clears a reply apple no longer has and keeps the id', async () => {
       const { sync, api, tx } = harness({ rows: [answeredRow('r1')] });
 
-      await expect(sync.run()).resolves.toEqual({ changed: 0, cleared: 1 });
+      await expect(sync.run(VISIBLE)).resolves.toEqual({
+        changed: 0,
+        cleared: 1,
+      });
 
       expect(api.hasResponse).toHaveBeenCalledWith('asc-r1');
       expect(tx.review.updateMany).toHaveBeenCalledWith({
@@ -416,7 +443,7 @@ describe('AscReviewReplySync', () => {
           ],
         });
 
-        await expect(sync.run()).resolves.toMatchObject({ cleared: 1 });
+        await expect(sync.run(VISIBLE)).resolves.toMatchObject({ cleared: 1 });
         expect(tx.reviewReply.updateMany).toHaveBeenCalledTimes(replyWrites);
       },
     );
@@ -429,7 +456,10 @@ describe('AscReviewReplySync', () => {
       if (outcome === true) api.hasResponse.mockResolvedValue(true);
       else api.hasResponse.mockRejectedValue(outcome);
 
-      await expect(sync.run()).resolves.toEqual({ changed: 0, cleared: 0 });
+      await expect(sync.run(VISIBLE)).resolves.toEqual({
+        changed: 0,
+        cleared: 0,
+      });
       expect(tx.review.updateMany.mock.calls[0][0].data).toEqual({
         replyCheckedAt: ANY_DATE,
       });
@@ -452,7 +482,7 @@ describe('AscReviewReplySync', () => {
         reviews: [answered('listed', { reply: null })],
       });
 
-      await sync.run();
+      await sync.run(VISIBLE);
 
       expect(api.hasResponse).not.toHaveBeenCalled();
     });
@@ -469,7 +499,7 @@ describe('AscReviewReplySync', () => {
       });
       api.hasResponse.mockResolvedValue(true);
 
-      await sync.run();
+      await sync.run(VISIBLE);
 
       expect(ASC_REMOVED_REPLY_CHECKS).toBe(20);
       expect(api.hasResponse.mock.calls.flat()).toEqual([
@@ -484,7 +514,10 @@ describe('AscReviewReplySync', () => {
         complete: false,
       });
 
-      await expect(sync.run()).resolves.toEqual({ changed: 0, cleared: 0 });
+      await expect(sync.run(VISIBLE)).resolves.toEqual({
+        changed: 0,
+        cleared: 0,
+      });
       expect(api.hasResponse).not.toHaveBeenCalled();
     });
   });

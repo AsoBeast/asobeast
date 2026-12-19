@@ -29,6 +29,7 @@ export interface RequestOutcome {
   reportAccess: StoreReportAccess;
   forbidden: boolean;
   reportsRefused: boolean;
+  visible: ReadonlySet<string>;
   failed: number;
 }
 
@@ -89,6 +90,7 @@ export class StoreReportRequester {
       reportAccess: connection.reportAccess,
       forbidden: false,
       reportsRefused: false,
+      visible: new Set(),
       failed: 0,
     };
     const apps = await this.prisma.app.findMany({
@@ -97,7 +99,7 @@ export class StoreReportRequester {
       select: { id: true, storeAppId: true },
     });
     if (apps.length === 0) return outcome;
-    const visible = new Set(
+    outcome.visible = new Set(
       (await connection.api.appsById(apps.map((app) => app.storeAppId))).map(
         (app) => app.id,
       ),
@@ -111,7 +113,7 @@ export class StoreReportRequester {
         await this.ensureApp(
           connection,
           app,
-          visible.has(app.storeAppId),
+          outcome.visible.has(app.storeAppId),
           requested.filter((row) => row.appId === app.id),
           outcome,
         );
