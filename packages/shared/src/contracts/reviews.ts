@@ -105,6 +105,22 @@ export interface ReviewItem {
   translation?: ReviewTranslation | null;
 }
 
+export const REPLY_TIME_MIN_REPLIES = 5;
+
+export interface ReviewScoreReplies {
+  score: number;
+  reviews: number;
+  replied: number;
+}
+
+export interface ReviewReplyStats {
+  reviews: number;
+  replied: number;
+  byScore: ReviewScoreReplies[];
+  timedReplies: number;
+  medianReplySeconds: number | null;
+}
+
 export interface ReviewReplyPostRequest {
   onlyIfUnchanged?: boolean;
 }

@@ -21,16 +21,15 @@ export const NO_REVIEW_COUNTS: ReviewReplyCounts = {
 
 export const HAS_REPLY = Prisma.sql`(r."repliedAt" IS NOT NULL OR p."repliedAt" IS NOT NULL)`;
 
+export const writtenSince = (from: Date | undefined): Prisma.Sql =>
+  from === undefined ? Prisma.empty : Prisma.sql`AND r."reviewedAt" >= ${from}`;
+
 export async function countReviewStates(
   tx: Prisma.TransactionClient,
   { appIds, score, from }: ReviewStateScope,
 ): Promise<ReviewReplyCounts> {
   const ofScore =
     score === undefined ? Prisma.empty : Prisma.sql`AND r."score" = ${score}`;
-  const since =
-    from === undefined
-      ? Prisma.empty
-      : Prisma.sql`AND r."reviewedAt" >= ${from}`;
   const rows = await tx.$queryRaw<StateRow[]>`
     SELECT CASE
              WHEN r."repliedAt" IS NOT NULL AND r."reviewedAt" > r."repliedAt" THEN 'updated'
@@ -41,7 +40,7 @@ export async function countReviewStates(
            COUNT(*)::int AS count
     FROM "Review" r
     LEFT JOIN "ReviewReply" p ON p."reviewId" = r."id"
-    WHERE r."appId" = ANY(${appIds}) ${ofScore} ${since}
+    WHERE r."appId" = ANY(${appIds}) ${ofScore} ${writtenSince(from)}
     GROUP BY 1
   `;
   return {
