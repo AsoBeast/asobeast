@@ -20,13 +20,15 @@ In batched mode each subscribed channel receives the owned app report first and 
 
 Batched delivery is durable. A flush claims a fixed snapshot of pending rows before sending, so a queue or process failure leaves that claim resumable with the same rows, timestamp and delivery identifiers. Later facts wait for a later claim rather than joining the retry. Re runs and multi market checks deduplicate the same fact before it is claimed, with the latest values winning.
 
+When the report of one workspace cannot be queued, the others still get theirs and only the missing one is tried again. After three failed attempts the instance reports an error and the alerts wait for the next daily report or for flush now.
+
 A delisting, a lost market, a rating drop, a review spike, a [competitor rating jump](#competitor-rating-jumps) and the three [store funnel spikes](#store-funnel-spikes) are recorded in the same database write as the change they report, so the alert exists exactly when the change does, in either mode. With `instant`, these eight go out through a short sweep that runs every 15 seconds, not from the capture itself. If Redis is unreachable they wait and go out once it returns, and an alert that could not be sent for seven days is dropped. Every other event in `instant` mode is sent as the run detects it.
 
 There is no separate alert schedule. `CRON_DAILY` controls when processing starts, while workload and retry duration decide when the report goes out.
 
 ### When the run is late
 
-A slow store does not hold back every alert. When the daily run is still going `ALERT_DEADLINE_HOURS` after it started, four hours by default, AsoBeast sends the report with everything recorded by then. What the run finds afterwards goes out in a second report when it completes, and nothing is sent twice. Action alerts are in that second report, because actions are generated once the run has collected everything. A run that is already generating them at the deadline sends one report when it is done.
+A slow store does not hold back every alert. When the daily run is still going `ALERT_DEADLINE_HOURS` after it started, four hours by default, AsoBeast sends the report with everything recorded by then. What the run finds afterwards goes out in a second report when it completes, and nothing is sent twice. Action alerts are in that second report, because actions are generated once the run has collected everything. When a run is already generating them at the deadline, the first report can hold the ones recorded by then, and the rest follow in the second.
 
 The instance also logs one error that names the jobs left per store. If your run normally takes longer than four hours, raise `ALERT_DEADLINE_HOURS`, or set it to `0` to always wait for the whole run.
 
