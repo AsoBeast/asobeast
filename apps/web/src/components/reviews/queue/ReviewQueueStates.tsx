@@ -5,7 +5,11 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ANY_TIME } from "@/lib/search-params";
-import { LedeSkeleton, ReviewsListSkeleton } from "../skeletons";
+import {
+  LedeSkeleton,
+  ReplyStatsSkeleton,
+  ReviewsListSkeleton,
+} from "../skeletons";
 import {
   CLEARED_QUEUE,
   periodWords,
@@ -40,6 +44,7 @@ export function ReviewQueueSkeleton() {
           <Skeleton className="h-8 w-80 max-w-full" />
         </CardHeader>
         <CardContent className="px-0">
+          <ReplyStatsSkeleton />
           <ReviewsListSkeleton />
         </CardContent>
       </Card>

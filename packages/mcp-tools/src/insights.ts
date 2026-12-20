@@ -11,6 +11,7 @@ import {
 import { utcDate } from "./calendar-date";
 import { defineReadTool, seg, type ReadTool } from "./define";
 import { keywordMarket } from "./keyword-market";
+import { REVIEW_TOOLS } from "./reviews";
 
 const appId = z.string().describe("The app id from list_apps.");
 export const from = utcDate
@@ -210,39 +211,7 @@ export const INSIGHT_TOOLS: ReadTool[] = [
     }),
   }),
 
-  defineReadTool({
-    name: "list_reviews",
-    title: "List reviews",
-    description:
-      "Recent store reviews for one app, optionally filtered by star score or app version.",
-    inputSchema: z.object({
-      appId,
-      score: z
-        .number()
-        .int()
-        .min(QUERY_BOUNDS.reviewScore.min)
-        .max(QUERY_BOUNDS.reviewScore.max)
-        .optional()
-        .describe("Only reviews with this star score (1-5)."),
-      version: z
-        .string()
-        .optional()
-        .describe("Only reviews left on this app version."),
-      limit: z
-        .number()
-        .int()
-        .min(QUERY_BOUNDS.reviewsLimit.min)
-        .max(QUERY_BOUNDS.reviewsLimit.max)
-        .optional()
-        .describe(
-          `Maximum number of reviews to return (${QUERY_BOUNDS.reviewsLimit.min}-${QUERY_BOUNDS.reviewsLimit.max}). Defaults to ${QUERY_BOUNDS.reviewsLimit.default}.`,
-        ),
-    }),
-    request: ({ appId, score, version, limit }) => ({
-      path: `/apps/${seg(appId)}/reviews`,
-      params: { score, version, limit },
-    }),
-  }),
+  ...REVIEW_TOOLS,
 
   defineReadTool({
     name: "changes_timeline",

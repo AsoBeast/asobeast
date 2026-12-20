@@ -11,6 +11,8 @@ import { ReviewRepliesController } from './review-replies.controller';
 import { ReviewRepliesService } from './review-replies.service';
 import { ReviewReplyAssistant } from './review-reply-assistant.service';
 import { ReviewReplyPoster } from './review-reply-poster.service';
+import { ReviewReplyStatsController } from './review-reply-stats.controller';
+import { ReviewReplyStatsService } from './review-reply-stats.service';
 import { ReviewReplyGuidelinesController } from './review-reply-guidelines.controller';
 import { ReviewSpikeAlerts } from './review-spike-alerts.service';
 import { ReviewThemesService } from './review-themes.service';
@@ -31,6 +33,7 @@ import { WorkspaceReviewsService } from './workspace-reviews.service';
     ReviewTranslationController,
     WorkspaceReviewsController,
     ReplyTemplatesController,
+    ReviewReplyStatsController,
   ],
   providers: [
     AscReviewLocator,
@@ -41,6 +44,7 @@ import { WorkspaceReviewsService } from './workspace-reviews.service';
     ReviewRepliesService,
     ReviewReplyAssistant,
     ReviewReplyPoster,
+    ReviewReplyStatsService,
     ReviewSpikeAlerts,
     ReviewThemesService,
     ReviewTranslator,

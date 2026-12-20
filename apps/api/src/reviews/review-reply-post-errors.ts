@@ -48,6 +48,9 @@ export const REPLY_ROLE_NEEDED: Record<Store, string> = {
     'Google Play does not let this connection reply to reviews. Give the service account or your Google account the Reply to reviews permission in Play Console.',
 };
 
+export const APP_OUTSIDE_TEAM =
+  "The connected App Store Connect key cannot see this app: it belongs to another team. Connect a key from the app's team to reply from here.";
+
 export const CONNECT_FIRST: Record<Store, string> = {
   APP_STORE:
     'Connect App Store Connect in Integrations, Store connections, to post replies from here.',

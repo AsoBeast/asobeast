@@ -105,6 +105,34 @@ export interface ReviewItem {
   translation?: ReviewTranslation | null;
 }
 
+export const REPLY_TIME_MIN_REPLIES = 5;
+
+export interface ReviewScoreReplies {
+  score: number;
+  reviews: number;
+  replied: number;
+}
+
+export interface ReviewReplyStats {
+  reviews: number;
+  replied: number;
+  byScore: ReviewScoreReplies[];
+  timedReplies: number;
+  medianReplySeconds: number | null;
+}
+
+export interface ReviewReplyPostRequest {
+  onlyIfUnchanged?: boolean;
+}
+
+export const STORE_REPLY_CHANGED = 'STORE_REPLY_CHANGED';
+
+export interface StoreReplyChangedDetail {
+  code: typeof STORE_REPLY_CHANGED;
+  text: string | null;
+  review: ReviewItem;
+}
+
 export interface ReviewReplyPostResult {
   review: ReviewItem;
 }
@@ -152,17 +180,51 @@ export interface WorkspaceReviewQuery {
 export const REVIEW_THEME_KINDS = ['complaint', 'praise'] as const;
 export type ReviewThemeKind = (typeof REVIEW_THEME_KINDS)[number];
 
+export const REVIEW_THEME_COMPARISONS = ['previous'] as const;
+export type ReviewThemeComparison = (typeof REVIEW_THEME_COMPARISONS)[number];
+
+export const REVIEW_THEME_CHANGES = [
+  'new',
+  'rising',
+  'steady',
+  'fading',
+] as const;
+export type ReviewThemeChange = (typeof REVIEW_THEME_CHANGES)[number];
+
 export interface ReviewTheme {
   phrase: string;
   kind: ReviewThemeKind;
   mentions: number;
   negative: number;
+  change?: ReviewThemeChange;
+  periodMentions?: number;
+  previousMentions?: number;
+}
+
+export interface FadedReviewTheme {
+  phrase: string;
+  kind: ReviewThemeKind;
+  periodMentions: number;
+  previousMentions: number;
+}
+
+export interface ReviewThemesPeriod {
+  from: string;
+  to: string;
+  reviews: number;
+}
+
+export interface ReviewThemesComparison {
+  period: ReviewThemesPeriod;
+  previous: ReviewThemesPeriod;
+  faded: FadedReviewTheme[];
 }
 
 export interface ReviewThemes {
   themes: ReviewTheme[];
   reviews: number;
   negativeScoreMax: number;
+  comparison?: ReviewThemesComparison | null;
 }
 
 export const REVIEW_THEMES_BASELINE = 500;

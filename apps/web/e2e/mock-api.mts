@@ -34,6 +34,8 @@ import {
   SUBTITLE_UNREAD_VARIANT,
 } from "./metadata-fixtures.mts";
 import {
+  COMPARED_THEMES_COOKIE,
+  comparedThemesOf,
   HISTOGRAM_FAILING_COOKIE,
   RATINGS_HISTORY_COOKIE,
   RATINGS_HISTORY_SETS,
@@ -119,6 +121,7 @@ import {
 import {
   STORE_CONNECT_OFF_COOKIE,
   STORE_CONNECTION_ACTIVE,
+  REVIEW_ACCESS_COOKIE,
   STORE_CONNECTION_COOKIE,
   PLAY_BUCKET,
   PLAY_CONNECTION_ACTIVE,
@@ -133,6 +136,7 @@ import {
   storeConnectionOf,
   storeConnectionState,
   withReplyAccess,
+  withReviewAccess,
 } from "./store-connections.mts";
 import {
   discardReply,
@@ -144,14 +148,18 @@ import {
   patchReply,
   postReply,
   REPLY_POST_COOKIE,
+  REPLY_STATS_COOKIE,
   ReplyRefusal,
+  replyStatsOf,
   resetReviewReplies,
   setGuidelines,
   withdrawReply,
+  withReply,
 } from "./review-replies.mts";
 import { REPLY_TEMPLATES_COOKIE, templateShelfOf } from "./reply-templates.mts";
 import {
   listWorkspaceReviews,
+  workspaceReplyStats,
   queueStateOf,
   resetWorkspaceReviews,
   REVIEW_QUEUE_COOKIE,
@@ -335,6 +343,7 @@ import type {
   ReviewTranslationRequest,
   ReviewReplyGuidelines,
   ReviewReplyPatchRequest,
+  ReviewReplyPostRequest,
   KeywordSuggestionStrategy,
   AddAppLocalizationRequest,
   ListingTargetsRequest,
@@ -1063,7 +1072,10 @@ function replyAnswer(
     json(res, status, answer());
   } catch (error) {
     if (!(error instanceof ReplyRefusal)) throw error;
-    json(res, error.status, errorEnvelope(error.status, path, error.message));
+    json(res, error.status, {
+      ...errorEnvelope(error.status, path, error.message),
+      ...(error.storeReply ? { storeReply: error.storeReply } : {}),
+    });
   }
 }
 
@@ -3782,14 +3794,17 @@ const routes: Route[] = [
       json(
         res,
         200,
-        withReplyAccess(
-          storeConnectionState(
-            cookieValue(req, STORE_CONNECTION_COOKIE),
-            hasCookie(req, STORE_CONNECT_OFF_COOKIE, "1"),
-            cookieValue(req, PLAY_CONNECTION_COOKIE),
-            hasCookie(req, GOOGLE_SIGN_IN_COOKIE, "1"),
+        withReviewAccess(
+          withReplyAccess(
+            storeConnectionState(
+              cookieValue(req, STORE_CONNECTION_COOKIE),
+              hasCookie(req, STORE_CONNECT_OFF_COOKIE, "1"),
+              cookieValue(req, PLAY_CONNECTION_COOKIE),
+              hasCookie(req, GOOGLE_SIGN_IN_COOKIE, "1"),
+            ),
+            cookieValue(req, REPLY_ACCESS_COOKIE),
           ),
-          cookieValue(req, REPLY_ACCESS_COOKIE),
+          cookieValue(req, REVIEW_ACCESS_COOKIE),
         ),
       ),
   },
@@ -6234,11 +6249,26 @@ const routes: Route[] = [
   ),
   appRoute(
     /^\/apps\/([^/]+)\/reviews\/themes$/,
-    (dataset, _query, req) =>
-      updateReviews(req)
-        ? UPDATE_REVIEW_THEMES
-        : (dataset.reviewThemes ?? EMPTY_REVIEW_THEMES),
+    ({ reviewThemes = EMPTY_REVIEW_THEMES }, query, req) => {
+      if (updateReviews(req)) return UPDATE_REVIEW_THEMES;
+      return query.has("compare") && reviewThemes.themes.length > 0
+        ? comparedThemesOf(
+            reviewThemes,
+            cookieValue(req, COMPARED_THEMES_COOKIE),
+          )
+        : reviewThemes;
+    },
     (req) => hasCookie(req, "e2e_themes_failing", "1"),
+  ),
+  appRoute(
+    /^\/apps\/([^/]+)\/reviews\/reply-stats$/,
+    ({ detail, reviews }, query, req) =>
+      replyStatsOf(
+        reviews.reviews.map((review) => withReply(detail.id, review)),
+        query,
+        cookieValue(req, REPLY_STATS_COOKIE),
+      ),
+    (req) => hasCookie(req, REPLY_STATS_COOKIE, "failing"),
   ),
   {
     method: "GET",
@@ -6254,6 +6284,26 @@ const routes: Route[] = [
         listWorkspaceReviews(
           reviewQueueIn(req),
           new URL(path, "http://localhost").searchParams,
+        ),
+      );
+    },
+  },
+  {
+    method: "GET",
+    pattern: /^\/reviews\/reply-stats$/,
+    handler: (_p, req, res) => {
+      const path = req.url ?? "/";
+      const times = cookieValue(req, REPLY_STATS_COOKIE);
+      if (times === "failing") {
+        return json(res, 500, errorEnvelope(500, path));
+      }
+      json(
+        res,
+        200,
+        workspaceReplyStats(
+          reviewQueueIn(req),
+          new URL(path, "http://localhost").searchParams,
+          times,
         ),
       );
     },
@@ -6392,13 +6442,16 @@ const routes: Route[] = [
           ),
         );
       }
-      setTimeout(
-        () =>
-          replyAnswer(res, path, 200, () =>
-            postReply(id, store, review, cookieValue(req, REPLY_POST_COOKIE)),
-          ),
-        REPLY_POST_DELAY_MS,
-      );
+      withBody<ReviewReplyPostRequest>(req, res, (body) => {
+        const outcome = cookieValue(req, REPLY_POST_COOKIE);
+        setTimeout(
+          () =>
+            replyAnswer(res, path, 200, () =>
+              postReply(id, store, review, { ...body, outcome }),
+            ),
+          REPLY_POST_DELAY_MS,
+        );
+      });
     },
   },
   {

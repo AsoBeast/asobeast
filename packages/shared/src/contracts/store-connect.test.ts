@@ -71,6 +71,12 @@ describe('store connection contract', () => {
     >();
   });
 
+  it('keeps reviewAccess optional on the item', () => {
+    expectTypeOf<StoreConnectionItem['reviewAccess']>().toEqualTypeOf<
+      StoreReplyAccess | undefined
+    >();
+  });
+
   it('marks how a connection signed in, absent meaning a key', () => {
     expect(STORE_CREDENTIAL_KINDS).toEqual(['key', 'googleAccount']);
     expectTypeOf<StoreConnectionItem['credential']>().toEqualTypeOf<

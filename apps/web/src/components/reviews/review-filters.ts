@@ -3,10 +3,12 @@ import {
   type ReviewReplyState,
   type ReviewSort,
 } from "@asobeast/shared";
-import type { ReviewFilters } from "@/lib/api";
-import { presetToRange, type RatingsRange } from "@/lib/ranges";
+import type { ReviewFilters, ReviewThemeFilters } from "@/lib/api";
+import { rangeStart, type RatingsRange } from "@/lib/ranges";
 
 export const REVIEWS_SHOW_ALL_LIMIT = QUERY_BOUNDS.reviewsLimit.max;
+
+export const REPLY_STATS_WAIT_MS = 1_000;
 
 export interface ReviewView {
   score: number | null;
@@ -23,7 +25,7 @@ export function reviewFilters(
   return {
     score: score ?? undefined,
     version: version || undefined,
-    from: since ? presetToRange(since).from : undefined,
+    from: rangeStart(since),
     replyState: replyState ?? undefined,
     sort: sort === "newest" ? undefined : sort,
     limit,
@@ -36,4 +38,11 @@ export function narrowsReviews({ score, version, since }: ReviewView): boolean {
 
 export function countsFilters(view: ReviewView): ReviewFilters {
   return reviewFilters({ ...view, replyState: null, sort: "newest" });
+}
+
+export function themeFilters(view: ReviewView): ReviewThemeFilters {
+  return {
+    ...reviewFilters(view),
+    compare: view.since === null ? undefined : "previous",
+  };
 }

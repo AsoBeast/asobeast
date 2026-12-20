@@ -166,7 +166,7 @@ export function ConnectAppStoreDialog({
         <p className="text-caption text-muted-foreground">
           Paste the key or choose the .p8 file you downloaded. A team key with
           the Admin role covers reports and replies; Sales and Reports reads
-          reports only, Customer Support replies only.
+          reports only, Customer Support reads and posts replies only.
         </p>
       </div>
     </AlertChannelDialog>

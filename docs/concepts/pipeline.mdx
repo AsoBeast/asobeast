@@ -71,7 +71,7 @@ A deferred lookup also checks, before it reaches the store, that its workspace s
 
 Reading screenshot captions runs in a third queue, `screenshots`, with its own worker at concurrency 1. While reading is on, every snapshot that records App Store screenshots queues one read, a market listing refresh included. With `SCREENSHOT_OCR=false` the screenshots are recorded as skipped and nothing is queued. It spends no store request budget and no OpenAI call. See [Read screenshot captions](/guides/screenshot-captions).
 
-Downloading store console reports runs in a fourth queue, `store-connect`, with its own worker at concurrency 1. It talks to App Store Connect with the key an owner connected, not to the public store, so it spends no store request budget and no proxy. A sync job per workspace is queued by `CRON_STORE_REPORTS` and by the connect, verify and sync buttons, and one already waiting is not queued twice. See [Read impressions and conversion from your console](/guides/store-funnel).
+Downloading store console reports runs in a fourth queue, `store-connect`, with its own worker at concurrency 1. The same job reads the published [developer replies](/concepts/stores#developer-replies) of the workspace's own App Store apps. It talks to App Store Connect with the key an owner connected, not to the public store, so it spends no store request budget and no proxy. A sync job per workspace is queued by `CRON_STORE_REPORTS` and by the connect, verify and sync buttons, and one already waiting is not queued twice. See [Read impressions and conversion from your console](/guides/store-funnel).
 
 ## What is the store index?
 

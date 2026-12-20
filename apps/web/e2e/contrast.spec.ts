@@ -44,6 +44,20 @@ for (const theme of THEMES) {
     ).toEqual([]);
   });
 
+  test(`the review themes of a period have no contrast violation in the ${theme} theme`, async ({
+    page,
+  }) => {
+    expect(
+      await contrastViolations(
+        page,
+        theme,
+        "/apps/app-1/reviews?since=30d",
+        (reviewsPage) =>
+          reviewsPage.getByRole("list", { name: "Faded" }).waitFor(),
+      ),
+    ).toEqual([]);
+  });
+
   for (const [name, path, cookies] of SIGNED_OUT_ROUTES) {
     signedOut(
       `${name} has no contrast violation in the ${theme} theme`,

@@ -6107,6 +6107,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "compare",
+            "required": false,
+            "in": "query",
+            "description": "Compare each theme with the period of the same length right before `from`. Needs `from`",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "previous"
+              ]
+            }
           }
         ],
         "responses": {
@@ -6291,7 +6303,7 @@
     },
     "/apps/{id}/reviews/{reviewId}/reply/post": {
       "post": {
-        "description": "Sends the saved reply text to App Store Connect or Google Play with the key connected in Integrations, records when and what was posted, and marks the review replied. Posting again after an edit replaces the reply on the store. Through a signed in session only. Answers 400 without saved text or over the store limit, 403 when the connected key may not reply, 404 when the store does not know the review, 409 without a usable connection, 422 when the store refuses the reply and 429 when the store asks to slow down.",
+        "description": "Sends the saved reply text to App Store Connect or Google Play with the key connected in Integrations, records when and what was posted, and marks the review replied. Posting again after an edit replaces the reply on the store. With onlyIfUnchanged it reads the review from the store first: a reply there that AsoBeast does not know, or a known one that was removed, is stored, nothing is posted, and the answer is 409 with storeReply, which carries the code STORE_REPLY_CHANGED, the text found and the review. Posting again then goes through. A review Google Play does not show is posted without the check. Through a signed in session only. Answers 400 without saved text or over the store limit, 403 when the connected key may not reply, 404 when the store does not know the review, 409 without a usable connection, when the check finds another reply or, without storeReply, when the review changed during the check, 422 when the store refuses the reply and 429 when the store asks to slow down.",
         "operationId": "ReviewRepliesController_post",
         "parameters": [
           {
@@ -6311,6 +6323,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewReplyPostDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -6323,7 +6345,7 @@
             }
           }
         },
-        "summary": "Post the kept reply of a review to its store",
+        "summary": "Post the kept reply of a review to its store, checking for a newer reply there on request",
         "tags": [
           "reviews"
         ]
@@ -6730,6 +6752,117 @@
           }
         },
         "summary": "Delete a reply template (owner only)",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/apps/{id}/reviews/reply-stats": {
+      "get": {
+        "operationId": "ReviewReplyStatsController_ofApp",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Only reviews written on or after this UTC date",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-09-15",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "How many reviews of an app have a reply, by stars, and the median time to a reply",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/reviews/reply-stats": {
+      "get": {
+        "operationId": "ReviewReplyStatsController_ofWorkspace",
+        "parameters": [
+          {
+            "name": "appId",
+            "required": false,
+            "in": "query",
+            "description": "Only reviews of these apps, comma separated",
+            "schema": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 64
+              }
+            }
+          },
+          {
+            "name": "store",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "APP_STORE",
+                "GOOGLE_PLAY"
+              ]
+            }
+          },
+          {
+            "name": "folderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Only reviews written on or after this UTC date",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-09-15",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "How many reviews of every app in the workspace have a reply, by stars, and the median time to a reply",
         "tags": [
           "reviews"
         ]
@@ -9760,6 +9893,15 @@
           "instructions": {
             "type": "string",
             "maxLength": 500
+          }
+        }
+      },
+      "ReviewReplyPostDto": {
+        "type": "object",
+        "properties": {
+          "onlyIfUnchanged": {
+            "type": "boolean",
+            "description": "Reads the review from its store first and posts nothing when the reply there is not one AsoBeast knows"
           }
         }
       },

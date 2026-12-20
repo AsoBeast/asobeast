@@ -6,6 +6,17 @@ import { cn } from "@/lib/utils";
 import { consoleLabel } from "./store-console";
 import { PLAY_NO_WITHDRAW, type StoreReplyAccess } from "./store-reply-access";
 
+export function StoreConnectionsLink() {
+  return (
+    <Link
+      href={STORE_CONNECTIONS_PATH}
+      className="font-medium text-foreground link-underline"
+    >
+      Open store connections
+    </Link>
+  );
+}
+
 export function ReplyFooter({
   access,
   store,
@@ -36,12 +47,7 @@ export function ReplyFooter({
         {access.kind === "ready" ? null : (
           <>
             {" "}
-            <Link
-              href={STORE_CONNECTIONS_PATH}
-              className="font-medium text-foreground link-underline"
-            >
-              Open store connections
-            </Link>
+            <StoreConnectionsLink />
           </>
         )}
       </p>

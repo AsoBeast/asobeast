@@ -26,14 +26,15 @@ import {
   queueCounts,
   type ReviewQueueView,
 } from "./queue-view";
+import { QueueReplyStats } from "./QueueReplyStats";
 import { ReviewQueueEmpty, type LeaveEmptyQueue } from "./ReviewQueueStates";
 import { ReviewQueueTabs } from "./ReviewQueueTabs";
 import { ReviewQueueToolbar } from "./ReviewQueueToolbar";
 import { UnseenRepliesNote } from "./UnseenRepliesNote";
-import { unseenReplies } from "./unseen-replies";
 import { useOpenReply } from "./use-open-reply";
 import { useQueueFeed, type QueueFeed } from "./use-queue-feed";
 import { useQueueView } from "./use-queue-view";
+import { useUnseenReplies } from "./use-unseen-replies";
 
 function QueueHeader({
   waiting,
@@ -190,6 +191,7 @@ export function ReviewQueue() {
 
   const { shown } = feed;
   const twins = reviewTwins(shown, zone);
+  const { unseen, canConnect } = useUnseenReplies(shown.map(({ app }) => app));
 
   return (
     <>
@@ -208,9 +210,8 @@ export function ReviewQueue() {
         </CardHeader>
         <CardContent className={cn(PANEL_BLEED, "flex flex-col")}>
           <ReviewQueueToolbar view={view} setView={setView} />
-          {unseenReplies(shown.map(({ app }) => app)) ? (
-            <UnseenRepliesNote />
-          ) : null}
+          <QueueReplyStats view={listedView} />
+          {unseen ? <UnseenRepliesNote canConnect={canConnect} /> : null}
           {shown.length > 0 ? (
             <div ref={list} className="divide-y divide-border-subtle">
               {shown.map((review) => (

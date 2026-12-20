@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ALERT_FEED_EVENTS } from "@asobeast/shared";
+import type { z } from "zod";
+import {
+  ALERT_FEED_EVENTS,
+  REVIEW_REPLY_STATES,
+  REVIEW_SORTS,
+} from "@asobeast/shared";
 import {
   annotationsOf,
   APP_TOOLS,
@@ -728,5 +733,80 @@ describe("peer_comparison", () => {
     expect(toolsFor("read").map(({ name }) => name)).toContain(
       "peer_comparison",
     );
+  });
+});
+
+describe("the list_reviews tool", () => {
+  const tool = toolByName("list_reviews");
+  const schema = tool?.inputSchema;
+  const accepts = (input: Record<string, unknown>) =>
+    schema?.safeParse({ appId: "app-1", ...input }).success;
+  const explained = (field: string) =>
+    (schema?.shape[field] as z.ZodType | undefined)?.description;
+
+  it("explains that it can list the reviews that need a reply", () => {
+    expect(tool?.description).toContain("need a reply");
+  });
+
+  it.each(REVIEW_REPLY_STATES)("explains the reply state %s", (replyState) => {
+    expect(explained("replyState")).toContain(`${replyState}: `);
+  });
+
+  it("says which order each sort gives", () => {
+    expect(explained("sort")).toContain("newest (default)");
+    expect(explained("sort")).toContain(
+      "lowest for the lowest star scores first",
+    );
+  });
+
+  it("leaves optional filters undefined when omitted", () => {
+    expect(schema?.parse({ appId: "app-1" })).toEqual({ appId: "app-1" });
+    expect(tool?.request({ appId: "app-1" })).toStrictEqual({
+      path: "/apps/app-1/reviews",
+      params: {
+        score: undefined,
+        version: undefined,
+        replyState: undefined,
+        from: undefined,
+        sort: undefined,
+        limit: undefined,
+      },
+    });
+  });
+
+  it("forwards every filter to the reviews route", () => {
+    const filters = {
+      score: 1,
+      version: "2.0.0",
+      replyState: "needs_reply",
+      from: "2026-09-15",
+      sort: "lowest",
+      limit: 20,
+    };
+
+    expect(accepts(filters)).toBe(true);
+    expect(tool?.request({ appId: "app-1", ...filters })).toEqual({
+      path: "/apps/app-1/reviews",
+      params: filters,
+    });
+  });
+
+  it.each(REVIEW_REPLY_STATES)("accepts the reply state %s", (replyState) => {
+    expect(accepts({ replyState })).toBe(true);
+  });
+
+  it.each(REVIEW_SORTS)("accepts the sort %s", (sort) => {
+    expect(accepts({ sort })).toBe(true);
+  });
+
+  it.each(["pending", "open", "NEEDS_REPLY", ""])(
+    "refuses the reply state %j",
+    (replyState) => {
+      expect(accepts({ replyState })).toBe(false);
+    },
+  );
+
+  it.each(["oldest", "highest"])("refuses the sort %s", (sort) => {
+    expect(accepts({ sort })).toBe(false);
   });
 });

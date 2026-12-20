@@ -7,9 +7,12 @@ import type {
   ReviewReplyGuidelines,
   ReviewReplyItem,
   ReviewReplyPatchRequest,
+  ReviewReplyPostRequest,
   ReviewReplyPostResult,
   ReviewReplyState,
+  ReviewReplyStats,
   ReviewSort,
+  ReviewThemeComparison,
   ReviewThemes,
   ReviewTranslation,
   ReviewTranslationRequest,
@@ -28,7 +31,9 @@ export interface ReviewFilters {
   limit?: number;
 }
 
-export type ReviewThemeFilters = Omit<ReviewFilters, "limit">;
+export interface ReviewThemeFilters extends Omit<ReviewFilters, "limit"> {
+  compare?: ReviewThemeComparison;
+}
 
 function filterParams({
   score,
@@ -36,6 +41,7 @@ function filterParams({
   from,
   replyState,
   sort,
+  compare,
 }: ReviewThemeFilters): URLSearchParams {
   const params = new URLSearchParams();
   if (score !== undefined) params.set("score", String(score));
@@ -43,6 +49,7 @@ function filterParams({
   if (from) params.set("from", from);
   if (replyState) params.set("replyState", replyState);
   if (sort) params.set("sort", sort);
+  if (compare) params.set("compare", compare);
   return params;
 }
 
@@ -55,15 +62,29 @@ export function getReviews(
   return apiFetch<ReviewList>(withQuery(`/apps/${appId}/reviews`, params));
 }
 
-export function getWorkspaceReviews(
-  query: WorkspaceReviewQuery = {},
-): Promise<WorkspaceReviewList> {
+function workspaceParams(query: WorkspaceReviewQuery): URLSearchParams {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
     const text = Array.isArray(value) ? value.join(",") : String(value ?? "");
     if (text) params.set(name, text);
   }
-  return apiFetch<WorkspaceReviewList>(withQuery("/reviews", params));
+  return params;
+}
+
+export function getWorkspaceReviews(
+  query: WorkspaceReviewQuery = {},
+): Promise<WorkspaceReviewList> {
+  return apiFetch<WorkspaceReviewList>(
+    withQuery("/reviews", workspaceParams(query)),
+  );
+}
+
+export function getWorkspaceReplyStats(
+  query: Pick<WorkspaceReviewQuery, "appId" | "store" | "folderId" | "from">,
+): Promise<ReviewReplyStats> {
+  return apiFetch<ReviewReplyStats>(
+    withQuery("/reviews/reply-stats", workspaceParams(query)),
+  );
 }
 
 export function getReviewThemes(
@@ -72,6 +93,15 @@ export function getReviewThemes(
 ): Promise<ReviewThemes> {
   return apiFetch<ReviewThemes>(
     withQuery(`/apps/${appId}/reviews/themes`, filterParams(filters)),
+  );
+}
+
+export function getAppReplyStats(
+  appId: string,
+  from?: string,
+): Promise<ReviewReplyStats> {
+  return apiFetch<ReviewReplyStats>(
+    withQuery(`/apps/${appId}/reviews/reply-stats`, filterParams({ from })),
   );
 }
 
@@ -105,6 +135,9 @@ export function postReviewReply(
 ): Promise<ReviewReplyPostResult> {
   return apiFetch<ReviewReplyPostResult>(replyPostPath(appId, reviewId), {
     method: "POST",
+    body: JSON.stringify({
+      onlyIfUnchanged: true,
+    } satisfies ReviewReplyPostRequest),
   });
 }
 

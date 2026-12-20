@@ -284,9 +284,17 @@
       "p50Ms": 100,
       "statements": 4
     },
+    "GET /apps/{id}/reviews/reply-stats": {
+      "p50Ms": 100,
+      "statements": 5
+    },
     "GET /apps/{id}/reviews/themes": {
       "p50Ms": 100,
       "statements": 6
+    },
+    "GET /apps/{id}/reviews/themes?compare": {
+      "p50Ms": 100,
+      "statements": 7
     },
     "GET /apps/{id}/run-status": {
       "p50Ms": 100,
@@ -407,6 +415,18 @@
     "GET /reviews as typical": {
       "p50Ms": 100,
       "statements": 8
+    },
+    "GET /reviews/reply-stats": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /reviews/reply-stats as typical": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /reviews/reply-stats?quarter": {
+      "p50Ms": 100,
+      "statements": 5
     },
     "GET /reviews?queue": {
       "p50Ms": 100,
@@ -710,9 +730,17 @@
       "p50Ms": 100,
       "statements": 4
     },
+    "GET /apps/{id}/reviews/reply-stats": {
+      "p50Ms": 100,
+      "statements": 5
+    },
     "GET /apps/{id}/reviews/themes": {
       "p50Ms": 100,
       "statements": 6
+    },
+    "GET /apps/{id}/reviews/themes?compare": {
+      "p50Ms": 100,
+      "statements": 7
     },
     "GET /apps/{id}/run-status": {
       "p50Ms": 100,
@@ -833,6 +861,18 @@
     "GET /reviews as typical": {
       "p50Ms": 100,
       "statements": 8
+    },
+    "GET /reviews/reply-stats": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /reviews/reply-stats as typical": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /reviews/reply-stats?quarter": {
+      "p50Ms": 100,
+      "statements": 5
     },
     "GET /reviews?queue": {
       "p50Ms": 100,

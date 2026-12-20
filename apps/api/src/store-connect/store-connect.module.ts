@@ -8,6 +8,7 @@ import { AscApiFactory } from './asc-api.factory';
 import { AscFeaturingSync } from './asc-featuring-sync.service';
 import { AscKeywordFieldSync } from './asc-keyword-field-sync.service';
 import { AscReportSync } from './asc-report-sync.service';
+import { AscReviewReplySync } from './asc-review-reply-sync.service';
 import { ASC_TRANSPORT, undiciTransport } from './asc-transport';
 import { FunnelSpikeAlerts } from './funnel-spike-alerts.service';
 import { FunnelSpikesService } from './funnel-spikes.service';
@@ -60,6 +61,7 @@ import { StoreReportsWorker } from './store-reports.worker';
     AscReportSync,
     AscKeywordFieldSync,
     AscFeaturingSync,
+    AscReviewReplySync,
     PlayReportSync,
     StoreReportSyncService,
     StoreReportsWorker,

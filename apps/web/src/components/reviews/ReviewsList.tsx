@@ -22,6 +22,7 @@ import { formatNumber } from "@/lib/format";
 import { appDetailOptions, reviewsOptions } from "@/lib/queries";
 import { useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
+import { AppReplyStats } from "./AppReplyStats";
 import { ReplyStateSwitch } from "./ReplyStateSwitch";
 import { SORT_WORDS } from "./ReviewFilterControls";
 import { ReviewRow } from "./ReviewRow";
@@ -268,6 +269,7 @@ export function ReviewsList({ id }: { id: string }) {
           onSort={(next) => void setSort(next === "newest" ? null : next)}
           onQuery={(next, options) => void setQuery(next || null, options)}
         />
+        <AppReplyStats id={id} since={view.since} />
         <Suspense fallback={<ReviewsListSkeleton />}>
           <ReviewCards
             id={id}
