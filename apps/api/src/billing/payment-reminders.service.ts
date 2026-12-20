@@ -13,7 +13,7 @@ import {
   signupReminder,
   type AccountMail,
 } from './account-mail';
-import { dueDeclineReminder, UNPAID_STATUSES } from './dunning';
+import { dueDeclineReminder, FIRST_CHARGE_OWED } from './dunning';
 
 const SWEEP_JUSTIFICATION =
   'unfinished payments are found across every workspace before reminding each';
@@ -75,8 +75,7 @@ export class PaymentReminders {
     const declined = await this.prisma.workspace.findMany({
       where: {
         ...STILL_OPEN,
-        subscriptionStatus: { in: UNPAID_STATUSES },
-        firstPaidAt: null,
+        ...FIRST_CHARGE_OWED,
         cancelAtPeriodEnd: false,
         dunningNotifiedAt: { not: null },
       },

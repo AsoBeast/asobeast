@@ -8,6 +8,7 @@ import { App } from 'supertest/types';
 import { MailerService } from '../src/alerts/mailer.service';
 import { AppModule } from '../src/app.module';
 import { PaymentReminders } from '../src/billing/payment-reminders.service';
+import { TrialNotifier } from '../src/billing/trial-notifier.service';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { restoreAuthEnv } from './helpers/auth-env';
 import { testDb } from './helpers/test-db';
@@ -29,6 +30,7 @@ describe('Payment reminders', () => {
   let app: INestApplication<App>;
   let prisma: PrismaClient;
   let reminders: PaymentReminders;
+  let trials: TrialNotifier;
   const send = jest.fn<Promise<void>, [Mail]>();
 
   beforeAll(async () => {
@@ -47,6 +49,7 @@ describe('Payment reminders', () => {
     await app.init();
     await pauseQueues(app);
     reminders = app.get(PaymentReminders);
+    trials = app.get(TrialNotifier);
     prisma = testDb();
   }, 60_000);
 
@@ -131,6 +134,49 @@ describe('Payment reminders', () => {
 
       await expect(reminders.sweep(NOW)).resolves.toBe(1);
       expect(recipients()).toEqual(['unpaid@example.com']);
+    });
+
+    describe('told of by the day 8 email', () => {
+      const untold = {
+        ...declined,
+        subscriptionId: 'sub_untold',
+        trialClaimedAt: daysAgo(10),
+        trialNoticeDay: 5,
+        dunningNotifiedAt: null,
+      };
+      const stateOf = () =>
+        prisma.workspace.findUniqueOrThrow({
+          where: { id: 'ws_untold' },
+          select: { trialNoticeDay: true, dunningNotifiedAt: true },
+        });
+
+      it('starts the reminders from that email', async () => {
+        await account('untold', untold);
+
+        await expect(trials.sweep(NOW)).resolves.toBe(1);
+
+        await expect(stateOf()).resolves.toEqual({
+          trialNoticeDay: 8,
+          dunningNotifiedAt: NOW,
+        });
+      });
+
+      it('starts none when the payment lands while the email goes out', async () => {
+        await account('untold', untold);
+        send.mockImplementationOnce(async () => {
+          await prisma.workspace.update({
+            where: { id: 'ws_untold' },
+            data: { subscriptionStatus: 'active', firstPaidAt: NOW },
+          });
+        });
+
+        await expect(trials.sweep(NOW)).resolves.toBe(1);
+
+        await expect(stateOf()).resolves.toEqual({
+          trialNoticeDay: 8,
+          dunningNotifiedAt: null,
+        });
+      });
     });
 
     it('is left alone once it is settled, given up or closed', async () => {

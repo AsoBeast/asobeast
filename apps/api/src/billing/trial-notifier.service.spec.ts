@@ -34,13 +34,16 @@ describe('TrialNotifier', () => {
   ) => {
     const notify = jest.fn().mockResolvedValue('delivered');
     const update = jest.fn().mockResolvedValue({});
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const findMany = jest.fn(
       (args: { where: { trialStartedAt?: unknown } }): Promise<unknown[]> =>
         Promise.resolve(args.where.trialStartedAt ? rows : refused),
     );
 
     const notifier = new TrialNotifier(
-      { workspace: { findMany, update } } as unknown as PrismaService,
+      {
+        workspace: { findMany, update, updateMany },
+      } as unknown as PrismaService,
       {
         becauseThisWorkIsNotOwnedByOneWorkspace: <T>(
           _justification: string,
@@ -55,7 +58,7 @@ describe('TrialNotifier', () => {
       } as unknown as ConfigService<Env, true>,
     );
 
-    return { notifier, notify, update, findMany };
+    return { notifier, notify, update, updateMany, findMany };
   };
 
   const row = (over: Partial<Row> = {}): Row => ({
@@ -382,7 +385,7 @@ describe('TrialNotifier', () => {
   });
 
   it('starts the decline reminders from a day 8 that told of the decline', async () => {
-    const { notifier, update } = build(true, [
+    const { notifier, update, updateMany } = build(true, [
       cardTrial({
         plan: 'free',
         subscriptionStatus: 'past_due',
@@ -392,9 +395,18 @@ describe('TrialNotifier', () => {
 
     await notifier.sweep(at(8));
 
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'ws_1',
+        subscriptionStatus: { in: ['past_due', 'unpaid'] },
+        firstPaidAt: null,
+        dunningNotifiedAt: null,
+      },
+      data: { dunningNotifiedAt: at(8) },
+    });
     expect(update).toHaveBeenCalledWith({
       where: { id: 'ws_1' },
-      data: { trialNoticeDay: 8, dunningNotifiedAt: at(8) },
+      data: { trialNoticeDay: 8 },
     });
   });
 
@@ -413,7 +425,7 @@ describe('TrialNotifier', () => {
   });
 
   it('records no decline when a cancelled trial ends', async () => {
-    const { notifier, update } = build(true, [
+    const { notifier, update, updateMany } = build(true, [
       cardTrial({
         plan: 'free',
         subscriptionStatus: 'canceled',
@@ -423,6 +435,7 @@ describe('TrialNotifier', () => {
 
     await notifier.sweep(at(8));
 
+    expect(updateMany).not.toHaveBeenCalled();
     expect(update).toHaveBeenCalledWith({
       where: { id: 'ws_1' },
       data: { trialNoticeDay: 8 },

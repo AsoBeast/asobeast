@@ -17,7 +17,7 @@ import {
   trialRefused,
   type TrialNoticeContext,
 } from './account-mail';
-import { leftUnpaid } from './dunning';
+import { FIRST_CHARGE_OWED, leftUnpaid } from './dunning';
 import {
   TRIAL_ENDED_NOTICE,
   dueTrialNotice,
@@ -122,11 +122,10 @@ export class TrialNotifier {
       );
       if (!noticeSettled(outcome)) continue;
 
-      await this.record(workspace.id, {
-        trialNoticeDay: day,
-        ...(day === TRIAL_ENDED_NOTICE &&
-          firstChargeFailed(workspace) && { dunningNotifiedAt: now }),
-      });
+      if (day === TRIAL_ENDED_NOTICE && firstChargeFailed(workspace)) {
+        await this.startDeclineReminders(workspace.id, now);
+      }
+      await this.record(workspace.id, { trialNoticeDay: day });
       if (outcome === 'delivered') sent += 1;
     }
 
@@ -159,9 +158,16 @@ export class TrialNotifier {
     return sent;
   }
 
+  private startDeclineReminders(workspaceId: string, now: Date) {
+    return this.prisma.workspace.updateMany({
+      where: { id: workspaceId, ...FIRST_CHARGE_OWED, dunningNotifiedAt: null },
+      data: { dunningNotifiedAt: now },
+    });
+  }
+
   private record(
     workspaceId: string,
-    data: { trialNoticeDay: TrialNoticeDay; dunningNotifiedAt?: Date },
+    data: { trialNoticeDay: TrialNoticeDay },
   ) {
     return this.prisma.workspace.update({ where: { id: workspaceId }, data });
   }
