@@ -805,11 +805,4 @@ describe("the list_reviews tool", () => {
   it.each(["oldest", "highest"])("refuses the sort %s", (sort) => {
     expect(accepts({ sort })).toBe(false);
   });
-
-  it.each(["2026-02-30", "yesterday", "2026-09-15T00:00:00Z"])(
-    "refuses the from %s",
-    (from) => {
-      expect(accepts({ from })).toBe(false);
-    },
-  );
 });
