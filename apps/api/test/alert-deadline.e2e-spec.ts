@@ -228,7 +228,7 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
       harness.app.get(AuditService),
       'snapshotAll',
     );
-    snapshotAll.mockReturnValue(heldWork() as Promise<void>);
+    snapshotAll.mockReturnValue(heldWork(0) as Promise<number>);
     await startDailyRun();
     await harness.seedAlert(primaryId, 'collected', 'rank.dropped');
     const snapshot = await harness
