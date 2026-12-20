@@ -9,6 +9,7 @@ const AI_ANSWER_ROUTES = [
   "actions/:id/explain",
   "apps/:id/reviews/:reviewId/reply/draft",
   "apps/:id/reviews/:reviewId/translation",
+  "admin/ai/test",
 ].map((route) => route.split("/"));
 
 export function waitsForAiAnswer(method: string, segments: string[]): boolean {

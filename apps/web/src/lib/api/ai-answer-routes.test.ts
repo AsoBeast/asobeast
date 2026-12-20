@@ -9,6 +9,7 @@ const OPENAPI_DOCUMENT = join(
 );
 const ALLOWANCE_SPENT = "The monthly AI allowance is spent";
 const DEPRECATED_AUDIT = "/apps/{id}/audit/ai";
+const UNCHARGED_AI_ANSWER_ROUTES = ["/admin/ai/test"];
 
 interface Operation {
   responses: Record<string, { description?: string }>;
@@ -27,12 +28,15 @@ const answersInPlace = ({ responses }: Operation) => !("202" in responses);
 
 describe("waitsForAiAnswer", () => {
   it("names every documented route that answers with the model's words", () => {
-    const documented = Object.entries(paths)
-      .filter(
-        ([, { post }]) => post && spendsAiCall(post) && answersInPlace(post),
-      )
-      .map(([path]) => path)
-      .filter((path) => path !== DEPRECATED_AUDIT);
+    const documented = [
+      ...Object.entries(paths)
+        .filter(
+          ([, { post }]) => post && spendsAiCall(post) && answersInPlace(post),
+        )
+        .map(([path]) => path)
+        .filter((path) => path !== DEPRECATED_AUDIT),
+      ...UNCHARGED_AI_ANSWER_ROUTES,
+    ];
     const named = Object.keys(paths).filter((path) =>
       waitsForAiAnswer("POST", segmentsOf(path)),
     );
