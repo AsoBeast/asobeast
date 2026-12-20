@@ -122,13 +122,17 @@ describe('essential alerts after the daily run (e2e)', () => {
       data: { date: today, reported: true },
     } as Job<AlertDeadlinePayload>);
 
-  const complete = async () => {
+  const finishDay = async () => {
     await harness.app.get(PipelineWorker).process({
       name: JOBS.DAILY_COMPLETE,
       data: { date: today, apps: 1, keywords: 1, categories: 0, reviews: 0 },
       timestamp: Date.now(),
     } as Job);
     await work(JOBS.FLUSH_ALERTS);
+  };
+
+  const complete = async () => {
+    await finishDay();
     await work(JOBS.DELIVER_EMAIL);
   };
 
@@ -171,7 +175,7 @@ describe('essential alerts after the daily run (e2e)', () => {
       .spyOn(harness.app.get(DailyRunLedger), 'isCompleted')
       .mockResolvedValue(false);
 
-    await Promise.all([enforceDeadline(), complete()]);
+    await Promise.all([enforceDeadline(), finishDay()]);
     await work(JOBS.DELIVER_EMAIL);
     ledger.mockRestore();
 
