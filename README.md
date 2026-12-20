@@ -9,6 +9,8 @@
   </p>
 </div>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-asobeast-asobeast-062da057/badge.svg)](https://www.tensorblock.co/mcp/servers/github-asobeast-asobeast-062da057)
+
 https://github.com/user-attachments/assets/1c420950-d5bf-4c5d-9c58-2d65a3e1e0a1
 
 <div align="center">
