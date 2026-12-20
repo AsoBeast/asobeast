@@ -61,6 +61,10 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
   const runIsComplete = () =>
     harness.waitFor(async () => {
       expect(await (await completionJob())?.getState()).toBe('completed');
+      const flush = (await harness.allJobs(QUEUES.ALERTS)).find(
+        ({ name }) => name === JOBS.FLUSH_ALERTS,
+      );
+      expect(await flush?.getState()).toBe('completed');
     });
 
   const eventsPerReport = () =>
