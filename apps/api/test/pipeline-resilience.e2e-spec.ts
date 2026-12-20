@@ -197,13 +197,15 @@ describe('Pipeline resilience (e2e)', () => {
       expect(harness.webhookDelivery.send).toHaveBeenCalledTimes(1);
     });
 
-    const events = await harness.prisma.alertEvent.findMany({
-      select: { flushedAt: true, claimedAt: true, flushId: true },
+    await harness.waitFor(async () => {
+      const events = await harness.prisma.alertEvent.findMany({
+        select: { flushedAt: true, claimedAt: true, flushId: true },
+      });
+      expect(events).toHaveLength(1);
+      expect(events[0].flushedAt).not.toBeNull();
+      expect(events[0].claimedAt).not.toBeNull();
+      expect(events[0].flushId).not.toBeNull();
     });
-    expect(events).toHaveLength(1);
-    expect(events[0].flushedAt).not.toBeNull();
-    expect(events[0].claimedAt).not.toBeNull();
-    expect(events[0].flushId).not.toBeNull();
   });
 
   it('reports the real fan-out counts rather than the pre-run targets', async () => {
