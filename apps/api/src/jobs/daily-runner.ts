@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Env } from '../config/env';
+import { AlertDeadline } from './alert-deadline';
 import { DailyRunLedger, type EarlierRun } from './daily-run-ledger';
 import { dueDailyRunDate, firstDueSlot } from './daily-schedule';
 import { enqueueReplacingFailed } from './enqueue-replacing-failed';
@@ -26,6 +27,7 @@ export class DailyRunner {
     private readonly ledger: DailyRunLedger,
     private readonly pipeline: PipelineService,
     private readonly preLedgerRun: PreLedgerRun,
+    private readonly alertDeadline: AlertDeadline,
     @InjectQueue(QUEUES.PIPELINE) private readonly pipelineQueue: Queue,
   ) {}
 
@@ -37,6 +39,7 @@ export class DailyRunner {
     }
     const { failure } = await this.pipeline.scheduleDaily(date);
     await this.ledger.markFannedOut(date, new Date());
+    await this.alertDeadline.schedule(date);
     if (failure) throw failure;
   }
 

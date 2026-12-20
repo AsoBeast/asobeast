@@ -84,6 +84,13 @@ export class DailyRunLedger {
     });
   }
 
+  async isCompleted(date: string): Promise<boolean> {
+    const completed = await this.prisma.dailyRun.count({
+      where: { date: dayOf(date), completedAt: { not: null } },
+    });
+    return completed > 0;
+  }
+
   async days(range: DailyRunRange, now = new Date()): Promise<DailyRuns> {
     const today = startOfUtcDay(now);
     const to = range.to && dayOf(range.to) < today ? dayOf(range.to) : today;

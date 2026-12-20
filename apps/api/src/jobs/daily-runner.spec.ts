@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Env } from '../config/env';
+import { AlertDeadline } from './alert-deadline';
 import { DailyRunLedger } from './daily-run-ledger';
 import { DailyRunner } from './daily-runner';
 import { JOB_OPTIONS } from './job-options';
@@ -31,6 +32,7 @@ describe('DailyRunner', () => {
     const pipeline = {
       scheduleDaily: jest.fn().mockResolvedValue({ summary, failure: null }),
     };
+    const alertDeadline = { schedule: jest.fn().mockResolvedValue(undefined) };
     const config = { get: jest.fn().mockReturnValue('0 3 * * *') };
     const stored = new Map<string, StoredJob>();
     const asJob = (id: string, job: StoredJob) => ({
@@ -57,9 +59,19 @@ describe('DailyRunner', () => {
       ledger as unknown as DailyRunLedger,
       pipeline as unknown as PipelineService,
       preLedgerRun as unknown as PreLedgerRun,
+      alertDeadline as unknown as AlertDeadline,
       queue as unknown as Queue,
     );
-    return { runner, ledger, pipeline, queue, stored, config, preLedgerRun };
+    return {
+      runner,
+      ledger,
+      pipeline,
+      queue,
+      stored,
+      config,
+      preLedgerRun,
+      alertDeadline,
+    };
   };
 
   it('does nothing before the day reached its slot', async () => {
@@ -72,13 +84,14 @@ describe('DailyRunner', () => {
   });
 
   it('does nothing when another job holds the day', async () => {
-    const { runner, ledger, pipeline } = build();
+    const { runner, ledger, pipeline, alertDeadline } = build();
     ledger.claim.mockResolvedValue(false);
 
     await runner.run('job-1', due);
 
     expect(ledger.claim).toHaveBeenCalledWith('2026-12-07', 'job-1', due);
     expect(pipeline.scheduleDaily).not.toHaveBeenCalled();
+    expect(alertDeadline.schedule).not.toHaveBeenCalled();
   });
 
   it('fans out the day it claimed and records the fan out', async () => {
@@ -93,13 +106,22 @@ describe('DailyRunner', () => {
     );
   });
 
+  it('sets the alert deadline of the day it fanned out', async () => {
+    const { runner, alertDeadline } = build();
+
+    await runner.run('job-1', due);
+
+    expect(alertDeadline.schedule).toHaveBeenCalledWith('2026-12-07');
+  });
+
   it('records the fan out before it rejects with a workspace failure', async () => {
-    const { runner, ledger, pipeline } = build();
+    const { runner, ledger, pipeline, alertDeadline } = build();
     const failure = new Error('workspace ws_one failed');
     pipeline.scheduleDaily.mockResolvedValue({ summary, failure });
 
     await expect(runner.run('job-1', due)).rejects.toBe(failure);
     expect(ledger.markFannedOut).toHaveBeenCalledTimes(1);
+    expect(alertDeadline.schedule).toHaveBeenCalledTimes(1);
   });
 
   it('records no fan out when nothing was added', async () => {

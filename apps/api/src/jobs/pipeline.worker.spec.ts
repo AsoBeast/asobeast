@@ -8,6 +8,7 @@ import { AuditService } from '../audit/audit.service';
 import { Env } from '../config/env';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { DailyBudgetService } from './daily-budget.service';
+import { AlertDeadline } from './alert-deadline';
 import { DailyRunner } from './daily-runner';
 import { DigestDispatcher } from './digest.dispatcher';
 import { actionsGeneratedKey, actionsSuppressedKey, JOBS } from './jobs.types';
@@ -156,6 +157,7 @@ describe('PipelineWorker', () => {
     const defaultAlerts = {
       run: jest.fn().mockResolvedValue({ created: 1 }),
     };
+    const alertDeadline = { enforce: jest.fn().mockResolvedValue(undefined) };
     const dailyRunner = {
       run: jest.fn().mockResolvedValue(undefined),
       complete: jest.fn().mockResolvedValue(undefined),
@@ -199,6 +201,7 @@ describe('PipelineWorker', () => {
       schedules,
       storeIndex as unknown as StoreIndexService,
       dailyRunner as unknown as DailyRunner,
+      alertDeadline as unknown as AlertDeadline,
     );
     return {
       worker,
@@ -225,6 +228,7 @@ describe('PipelineWorker', () => {
       storeReports,
       defaultAlerts,
       dailyRunner,
+      alertDeadline,
     };
   };
 
@@ -277,6 +281,15 @@ describe('PipelineWorker', () => {
       expect.stringMatching(/^redis is unreachable.*Connection is closed\.$/),
     );
     expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('hands the alert deadline of a day to its service', async () => {
+    const { worker, alertDeadline, actions } = build();
+
+    await worker.process(job(JOBS.ALERT_DEADLINE, { date: '2026-12-20' }));
+
+    expect(alertDeadline.enforce).toHaveBeenCalledWith('2026-12-20');
+    expect(actions.generateForWorkspace).not.toHaveBeenCalled();
   });
 
   it('registers the pipeline schedulers without an independent alert flush', async () => {

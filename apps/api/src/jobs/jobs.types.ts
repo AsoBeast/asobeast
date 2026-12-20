@@ -72,6 +72,7 @@ export const JOBS = {
   DELIVER_EMAIL: 'deliver-email',
   RELAY_ALERTS: 'relay-alerts',
   DAILY_COMPLETE: 'daily-pipeline-complete',
+  ALERT_DEADLINE: 'alert-deadline',
   ACTIONS: 'generate-actions',
   AUDIT_CREATIVE: 'audit-creative',
   PROXY_SYNC: 'proxy-pool-sync',
@@ -91,6 +92,10 @@ export interface BillingEventPayload {
 }
 
 export interface DailyCompletePayload extends FanOutSummary {
+  date: string;
+}
+
+export interface AlertDeadlinePayload {
   date: string;
 }
 
@@ -202,6 +207,10 @@ export function utcDateKey(date = new Date()): string {
 
 export function dailyCompleteJobId(date: string): string {
   return `daily-complete~${date}`;
+}
+
+export function alertDeadlineJobId(date: string): string {
+  return `alert-deadline~${date}`;
 }
 
 export function dailyRunJobId(date: string): string {

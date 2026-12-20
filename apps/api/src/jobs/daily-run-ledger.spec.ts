@@ -26,6 +26,21 @@ describe('DailyRunLedger', () => {
     return { ledger, dailyRun };
   };
 
+  describe('isCompleted', () => {
+    it.each([
+      [1, true],
+      [0, false],
+    ])('reads %i finished rows of the day as %s', async (rows, expected) => {
+      const { ledger, dailyRun } = build();
+      dailyRun.count.mockResolvedValue(rows);
+
+      await expect(ledger.isCompleted('2026-12-07')).resolves.toBe(expected);
+      expect(dailyRun.count).toHaveBeenCalledWith({
+        where: { date: day, completedAt: { not: null } },
+      });
+    });
+  });
+
   describe('claim', () => {
     it('claims a day nobody claimed', async () => {
       const { ledger, dailyRun } = build();
