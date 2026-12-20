@@ -7,6 +7,7 @@ import { AlertFlushService } from '../alerts/alert-flush.service';
 import { AuditService } from '../audit/audit.service';
 import { Env } from '../config/env';
 import { ErrorTracking } from '../observability/error-tracking.service';
+import { ActiveWorkspaces } from './active-workspaces';
 import { DailyBudgetService } from './daily-budget.service';
 import { AlertDeadline } from './alert-deadline';
 import { DailyRunner } from './daily-runner';
@@ -125,12 +126,17 @@ describe('PipelineWorker', () => {
         workspace: {
           findMany: jest
             .fn()
-            .mockResolvedValue(WORKSPACES.map((id) => ({ id }))),
+            .mockResolvedValue(
+              [...WORKSPACES, 'ws_not_collected'].map((id) => ({ id })),
+            ),
         },
       } as unknown as PrismaService,
       workspace,
       crossTenant,
     );
+    const activeWorkspaces = {
+      forDailyRun: jest.fn().mockResolvedValue(WORKSPACES),
+    };
     const deletion = { eraseDue: jest.fn().mockResolvedValue([]) };
     const storeCanary = { run: jest.fn().mockResolvedValue({}) };
     const tracking = { capture: jest.fn() };
@@ -188,6 +194,7 @@ describe('PipelineWorker', () => {
       crossTenant,
       workspace,
       fanOut,
+      activeWorkspaces as unknown as ActiveWorkspaces,
       proxyPool as unknown as ProxyPoolMaintenance,
       storeCanary as unknown as StoreCanaryService,
       publishedStatus as unknown as PublishedStatusService,
@@ -217,6 +224,7 @@ describe('PipelineWorker', () => {
       alertFlush,
       actions,
       actionsNotifier,
+      activeWorkspaces,
       proxyPool,
       storeCanary,
       publishedStatus,
@@ -893,6 +901,31 @@ describe('PipelineWorker', () => {
         expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
       );
     }
+  });
+
+  it('runs the nightly actions only for the workspaces the daily run collects for', async () => {
+    const { worker, actions, client } = build();
+
+    await worker.process(job(JOBS.DAILY_COMPLETE, payload));
+
+    expect(actions.generateForWorkspace).toHaveBeenCalledTimes(
+      WORKSPACES.length,
+    );
+    expect(client.set).not.toHaveBeenCalledWith(
+      actionsGeneratedKey('ws_not_collected'),
+      expect.any(String),
+    );
+  });
+
+  it('completes the day when the workspaces to visit cannot be read', async () => {
+    const { worker, activeWorkspaces, actions, dailyRunner } = build();
+    activeWorkspaces.forDailyRun.mockRejectedValueOnce(new Error('no roster'));
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+
+    await worker.process(job(JOBS.DAILY_COMPLETE, payload));
+
+    expect(actions.generateForWorkspace).not.toHaveBeenCalled();
+    expect(completions(dailyRunner)).toBe(1);
   });
 
   it('generates actions before the flush so new ones ride the same report', async () => {

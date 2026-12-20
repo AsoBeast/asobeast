@@ -28,6 +28,7 @@ import { StoreCanaryService } from '../store-providers/canary/store-canary.servi
 import { RedisOutageLog } from '../redis/redis-outage-log';
 import { ApplePopularitySync } from '../scoring/apple-popularity.sync';
 import { ProxyPoolMaintenance } from '../store-providers/egress/proxy-pool.maintenance';
+import { ActiveWorkspaces } from './active-workspaces';
 import { DailyBudgetService } from './daily-budget.service';
 import { AlertDeadline } from './alert-deadline';
 import { DailyRunner } from './daily-runner';
@@ -79,6 +80,7 @@ export class PipelineWorker
     private readonly crossTenant: CrossTenantAccess,
     private readonly workspace: WorkspaceContext,
     private readonly fanOut: WorkspaceFanOut,
+    private readonly activeWorkspaces: ActiveWorkspaces,
     private readonly proxyPool: ProxyPoolMaintenance,
     private readonly storeCanary: StoreCanaryService,
     private readonly publishedStatus: PublishedStatusService,
@@ -234,8 +236,8 @@ export class PipelineWorker
   }
 
   private async runActions(): Promise<ActionGenerationResult> {
-    const { results, failures } = await this.fanOut.each(
-      'the nightly action run covers every workspace',
+    const { results, failures } = await this.fanOut.eachOf(
+      await this.activeWorkspaces.forDailyRun(),
       () => this.runActionsForWorkspace(),
     );
     const merged = results.reduce(mergeActionRuns, emptyActionRun());
