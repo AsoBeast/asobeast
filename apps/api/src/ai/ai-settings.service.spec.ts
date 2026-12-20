@@ -38,24 +38,45 @@ const makeHarness = (options?: {
   const config = {
     get: (key: string) => env[key],
   } as unknown as ConfigService<Env, true>;
+  const findUnique = jest.fn().mockImplementation(() => Promise.resolve(row));
+  const upsert = jest
+    .fn()
+    .mockImplementation(
+      (args: {
+        create: Omit<StoredRow, 'updatedAt'>;
+        update: Omit<StoredRow, 'updatedAt'>;
+      }) => {
+        row = {
+          ...args.update,
+          updatedAt: new Date('2026-12-20T00:00:00Z'),
+        };
+        return Promise.resolve(row);
+      },
+    );
+  const updateMany = jest
+    .fn()
+    .mockImplementation(
+      (args: {
+        where: { apiKeyCiphertext: string };
+        data: { apiKeyCiphertext: string };
+      }) => {
+        if (row?.apiKeyCiphertext === args.where.apiKeyCiphertext) {
+          row = { ...row, apiKeyCiphertext: args.data.apiKeyCiphertext };
+          return Promise.resolve({ count: 1 });
+        }
+        return Promise.resolve({ count: 0 });
+      },
+    );
   const prisma = {
-    aiSettings: {
-      findUnique: jest.fn().mockImplementation(() => Promise.resolve(row)),
-      upsert: jest
-        .fn()
-        .mockImplementation(
-          (args: {
-            create: Omit<StoredRow, 'updatedAt'>;
-            update: Omit<StoredRow, 'updatedAt'>;
-          }) => {
-            row = {
-              ...args.update,
-              updatedAt: new Date('2026-12-20T00:00:00Z'),
-            };
-            return Promise.resolve(row);
-          },
-        ),
-    },
+    aiSettings: { findUnique, upsert, updateMany },
+    withTransaction: jest
+      .fn()
+      .mockImplementation((work: (tx: unknown) => Promise<unknown>) =>
+        work({
+          $executeRaw: jest.fn().mockResolvedValue(1),
+          aiSettings: { findUnique, upsert, updateMany },
+        }),
+      ),
   } as unknown as PrismaService;
   const crossTenant = {
     becauseThisWorkIsNotOwnedByOneWorkspace: jest
@@ -67,7 +88,15 @@ const makeHarness = (options?: {
   const box =
     options?.box === undefined ? new SecretBox(randomBytes(32)) : options.box;
   const service = new AiSettingsService(config, prisma, crossTenant, box);
-  return { service, prisma, box, env, readRow: () => row };
+  return {
+    service,
+    prisma,
+    findUnique,
+    updateMany,
+    box,
+    env,
+    readRow: () => row,
+  };
 };
 
 describe('AiSettingsService', () => {
@@ -117,6 +146,17 @@ describe('AiSettingsService', () => {
     expect(readRow()?.apiKeyCiphertext).toMatch(/^v1\./);
     expect(readRow()?.apiKeyCiphertext).not.toContain('sk-secret-value');
     expect(service.resolveClient()?.model).toBe('gpt-4o-mini');
+  });
+
+  it('rejects a provider that disagrees with the baseUrl', async () => {
+    const { service } = makeHarness();
+
+    await expect(
+      service.save({
+        provider: 'openai',
+        baseUrl: 'http://localhost:11434/v1',
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it('clears the stored key when baseUrl changes without a new key', async () => {
@@ -196,7 +236,73 @@ describe('AiSettingsService', () => {
     expect(docker.baseUrl).toBe('http://host.docker.internal:11434/v1');
   });
 
-  it('returns uncharged test connection results', async () => {
+  it('does not let an older read overwrite a completed save', async () => {
+    const { service, findUnique } = makeHarness();
+    let resolveRead: ((value: StoredRow | null) => void) | undefined;
+    findUnique.mockImplementationOnce(
+      () =>
+        new Promise<StoredRow | null>((resolve) => {
+          resolveRead = resolve;
+        }),
+    );
+
+    const pendingState = service.getState();
+    await service.save({ apiKey: 'sk-new', model: 'gpt-4.1' });
+    resolveRead?.(null);
+    await pendingState;
+
+    expect(service.resolveClient()?.model).toBe('gpt-4.1');
+  });
+
+  it('reseals a stored key sealed with the previous encryption key', async () => {
+    const previousKey = randomBytes(32);
+    const currentKey = randomBytes(32);
+    const oldBox = new SecretBox(previousKey);
+    const rotatedBox = new SecretBox(currentKey, previousKey);
+    const oldCiphertext = oldBox.seal('sk-rotated', 'ai-settings:default');
+    const { service, readRow, updateMany } = makeHarness({
+      box: rotatedBox,
+      initial: {
+        provider: 'openai',
+        apiKeyCiphertext: oldCiphertext,
+        baseUrl: null,
+        model: 'gpt-4o-mini',
+        updatedAt: new Date('2026-12-20T00:00:00Z'),
+      },
+    });
+
+    const state = await service.getState();
+    const updatedCiphertext = readRow()?.apiKeyCiphertext;
+    expect(state.apiKeySet).toBe(true);
+    expect(updateMany).toHaveBeenCalledTimes(1);
+    expect(updatedCiphertext).not.toBe(oldCiphertext);
+    expect(
+      updatedCiphertext ? rotatedBox.isCurrent(updatedCiphertext) : false,
+    ).toBe(true);
+  });
+
+  it('recovers after a failed startup load when resolved later', async () => {
+    const box = new SecretBox(randomBytes(32));
+    const stored: StoredRow = {
+      provider: 'openai',
+      apiKeyCiphertext: box.seal('sk-after-recovery', 'ai-settings:default'),
+      baseUrl: null,
+      model: 'gpt-4o-mini',
+      updatedAt: new Date('2026-12-20T00:00:00Z'),
+    };
+    const { service, findUnique } = makeHarness({ box, initial: stored });
+    findUnique.mockRejectedValueOnce(new Error('db down'));
+
+    await service.onModuleInit();
+    service.onModuleDestroy();
+    expect(service.resolveClient()).toBeNull();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(service.resolveClient()?.model).toBe('gpt-4o-mini');
+  });
+
+  it('returns uncharged test connection results and checks the answer shape', async () => {
     const { service } = makeHarness();
     expect(await service.testConnection()).toEqual({
       ok: false,
@@ -218,6 +324,17 @@ describe('AiSettingsService', () => {
       provider: 'openai',
       model: 'gpt-4o-mini',
       error: null,
+    });
+
+    structured.mockResolvedValueOnce({
+      output: { status: 'done' },
+      usage: null,
+    });
+    expect(await service.testConnection()).toEqual({
+      ok: false,
+      provider: 'openai',
+      model: 'gpt-4o-mini',
+      error: 'AI connection test returned an unexpected answer.',
     });
 
     structured.mockRejectedValueOnce(new AiRequestError('Bad key.', false));

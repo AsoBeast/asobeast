@@ -1,6 +1,4 @@
 import {
-  AI_PROVIDERS,
-  type AiProvider,
   type AiSettingsState,
   type AiSettingsTestResult,
   type UpdateAiSettingsRequest,
@@ -11,6 +9,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  OnModuleDestroy,
   OnModuleInit,
   Optional,
 } from '@nestjs/common';
@@ -30,6 +29,8 @@ import {
 
 const SETTINGS_ID = 'default';
 const SEAL_CONTEXT = 'ai-settings:default';
+const SETTINGS_LOCK = 5_204_118;
+const RETRY_DELAYS_MS = [5_000, 15_000, 60_000] as const;
 const READ_JUSTIFICATION = 'AI provider settings are operator-owned';
 const WRITE_JUSTIFICATION = 'operator updates instance AI provider settings';
 
@@ -48,6 +49,14 @@ const TEST_SCHEMA = {
   },
 };
 
+const SETTINGS_SELECT = {
+  provider: true,
+  apiKeyCiphertext: true,
+  baseUrl: true,
+  model: true,
+  updatedAt: true,
+} as const;
+
 interface StoredSettingsRow {
   provider: string;
   apiKeyCiphertext: string | null;
@@ -56,19 +65,27 @@ interface StoredSettingsRow {
   updatedAt: Date;
 }
 
-const isAiProvider = (value: string): value is AiProvider =>
-  (AI_PROVIDERS as readonly string[]).includes(value);
-
 const trimToNull = (value: string | null | undefined): string | null => {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
 };
 
+const isConnectionTestAnswer = (output: unknown): boolean =>
+  typeof output === 'object' &&
+  output !== null &&
+  'ok' in output &&
+  output.ok === true;
+
 @Injectable()
-export class AiSettingsService implements OnModuleInit {
+export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AiSettingsService.name);
   private cached: StoredSettingsRow | null = null;
+  private loaded = false;
+  private cacheGeneration = 0;
+  private retryTimer: NodeJS.Timeout | null = null;
+  private retryAttempt = 0;
+  private inFlightLoad: Promise<StoredSettingsRow | null> | null = null;
 
   constructor(
     private readonly config: ConfigService<Env, true>,
@@ -79,13 +96,11 @@ export class AiSettingsService implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     if (this.isLockedByEnv()) return;
-    try {
-      await this.reload();
-    } catch (error) {
-      this.logger.warn(
-        `could not load AI settings at startup: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
+    await this.loadQuietly();
+  }
+
+  onModuleDestroy(): void {
+    this.clearRetryTimer();
   }
 
   isLockedByEnv(): boolean {
@@ -99,6 +114,9 @@ export class AiSettingsService implements OnModuleInit {
   resolveClient(): AiClient | null {
     if (this.isLockedByEnv()) {
       return createOpenAiClient(this.config);
+    }
+    if (!this.loaded) {
+      void this.loadQuietly();
     }
     const row = this.cached;
     if (!row?.apiKeyCiphertext) return null;
@@ -142,51 +160,65 @@ export class AiSettingsService implements OnModuleInit {
     if (!box) {
       throw new ConflictException(AI_ENCRYPTION_REQUIRED_MESSAGE);
     }
-    const current = await this.readRow();
-    const nextBaseUrl = this.resolveBaseUrl(input.baseUrl, current?.baseUrl);
-    const baseUrlChanged = nextBaseUrl !== (current?.baseUrl ?? null);
-    const nextCiphertext = this.resolveApiKeyCiphertext(
-      box,
-      input.apiKey,
-      current?.apiKeyCiphertext ?? null,
-      baseUrlChanged,
-    );
-    const nextModel =
-      input.model === undefined
-        ? (current?.model ?? null)
-        : trimToNull(input.model);
-    const nextProvider =
-      input.provider ?? aiProviderOf(nextBaseUrl ?? undefined);
-
     const saved =
       await this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
         WRITE_JUSTIFICATION,
         () =>
-          this.prisma.aiSettings.upsert({
-            where: { id: SETTINGS_ID },
-            create: {
-              id: SETTINGS_ID,
-              provider: nextProvider,
-              apiKeyCiphertext: nextCiphertext,
-              baseUrl: nextBaseUrl,
-              model: nextModel,
-            },
-            update: {
-              provider: nextProvider,
-              apiKeyCiphertext: nextCiphertext,
-              baseUrl: nextBaseUrl,
-              model: nextModel,
-            },
-            select: {
-              provider: true,
-              apiKeyCiphertext: true,
-              baseUrl: true,
-              model: true,
-              updatedAt: true,
-            },
+          this.prisma.withTransaction(async (tx) => {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(${SETTINGS_LOCK})`;
+            const current = await tx.aiSettings.findUnique({
+              where: { id: SETTINGS_ID },
+              select: SETTINGS_SELECT,
+            });
+            const nextBaseUrl = this.resolveBaseUrl(
+              input.baseUrl,
+              current?.baseUrl,
+            );
+            const nextProvider = aiProviderOf(nextBaseUrl ?? undefined);
+            if (
+              input.provider !== undefined &&
+              input.provider !== nextProvider
+            ) {
+              throw new BadRequestException(
+                `Provider ${input.provider} does not match the configured base URL (${nextProvider}).`,
+              );
+            }
+            const baseUrlChanged = nextBaseUrl !== (current?.baseUrl ?? null);
+            const nextCiphertext = this.resolveApiKeyCiphertext(
+              box,
+              input.apiKey,
+              current?.apiKeyCiphertext ?? null,
+              baseUrlChanged,
+            );
+            const nextModel =
+              input.model === undefined
+                ? (current?.model ?? null)
+                : trimToNull(input.model);
+
+            return tx.aiSettings.upsert({
+              where: { id: SETTINGS_ID },
+              create: {
+                id: SETTINGS_ID,
+                provider: nextProvider,
+                apiKeyCiphertext: nextCiphertext,
+                baseUrl: nextBaseUrl,
+                model: nextModel,
+              },
+              update: {
+                provider: nextProvider,
+                apiKeyCiphertext: nextCiphertext,
+                baseUrl: nextBaseUrl,
+                model: nextModel,
+              },
+              select: SETTINGS_SELECT,
+            });
           }),
       );
+    this.cacheGeneration += 1;
     this.cached = saved;
+    this.loaded = true;
+    this.retryAttempt = 0;
+    this.clearRetryTimer();
     return this.stateFromRow(saved);
   }
 
@@ -201,11 +233,19 @@ export class AiSettingsService implements OnModuleInit {
       };
     }
     try {
-      await client.structured({
+      const { output } = await client.structured({
         system: 'Reply with {"ok": true}.',
         content: [{ type: 'text', text: 'Connection check.' }],
         schema: TEST_SCHEMA,
       });
+      if (!isConnectionTestAnswer(output)) {
+        return {
+          ok: false,
+          provider: client.provider,
+          model: client.model,
+          error: 'AI connection test returned an unexpected answer.',
+        };
+      }
       return {
         ok: true,
         provider: client.provider,
@@ -225,10 +265,56 @@ export class AiSettingsService implements OnModuleInit {
     }
   }
 
+  private async loadQuietly(): Promise<void> {
+    if (this.inFlightLoad) {
+      await this.inFlightLoad.catch(() => undefined);
+      return;
+    }
+    try {
+      const promise = this.reload();
+      this.inFlightLoad = promise;
+      await promise;
+    } catch (error) {
+      this.logger.warn(
+        `could not load AI settings: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      this.scheduleRetry();
+    } finally {
+      this.inFlightLoad = null;
+    }
+  }
+
+  private scheduleRetry(): void {
+    if (this.retryTimer) return;
+    const index = Math.min(this.retryAttempt, RETRY_DELAYS_MS.length - 1);
+    const delay = RETRY_DELAYS_MS[index];
+    this.retryAttempt += 1;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      if (!this.loaded && !this.isLockedByEnv()) {
+        void this.loadQuietly();
+      }
+    }, delay);
+    this.retryTimer.unref();
+  }
+
+  private clearRetryTimer(): void {
+    if (!this.retryTimer) return;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+  }
+
   private async reload(): Promise<StoredSettingsRow | null> {
+    const generation = this.cacheGeneration;
     const row = await this.readRow();
-    this.cached = row;
-    return row;
+    const fresh = row ? await this.resealIfNeeded(row) : null;
+    if (generation === this.cacheGeneration) {
+      this.cached = fresh;
+      this.loaded = true;
+      this.retryAttempt = 0;
+      this.clearRetryTimer();
+    }
+    return fresh;
   }
 
   private readRow(): Promise<StoredSettingsRow | null> {
@@ -237,15 +323,29 @@ export class AiSettingsService implements OnModuleInit {
       () =>
         this.prisma.aiSettings.findUnique({
           where: { id: SETTINGS_ID },
-          select: {
-            provider: true,
-            apiKeyCiphertext: true,
-            baseUrl: true,
-            model: true,
-            updatedAt: true,
-          },
+          select: SETTINGS_SELECT,
         }),
     );
+  }
+
+  private async resealIfNeeded(
+    row: StoredSettingsRow,
+  ): Promise<StoredSettingsRow> {
+    const box = this.box;
+    const ciphertext = row.apiKeyCiphertext;
+    if (!box || !ciphertext || box.isCurrent(ciphertext)) return row;
+    const plaintext = this.openKey(ciphertext);
+    if (!plaintext) return row;
+    const resealed = box.seal(plaintext, SEAL_CONTEXT);
+    await this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
+      WRITE_JUSTIFICATION,
+      () =>
+        this.prisma.aiSettings.updateMany({
+          where: { id: SETTINGS_ID, apiKeyCiphertext: ciphertext },
+          data: { apiKeyCiphertext: resealed },
+        }),
+    );
+    return { ...row, apiKeyCiphertext: resealed };
   }
 
   private resolveBaseUrl(
@@ -292,10 +392,7 @@ export class AiSettingsService implements OnModuleInit {
     const ciphertext = row?.apiKeyCiphertext ?? null;
     const apiKeySet = ciphertext !== null && this.openKey(ciphertext) !== null;
     const baseUrl = row?.baseUrl ?? null;
-    const provider =
-      row && isAiProvider(row.provider)
-        ? row.provider
-        : aiProviderOf(baseUrl ?? undefined);
+    const provider = aiProviderOf(baseUrl ?? undefined);
     const model =
       trimToNull(row?.model) ?? this.config.get('AI_MODEL', { infer: true });
     return {

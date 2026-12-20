@@ -1,4 +1,3 @@
--- CreateTable
 CREATE TABLE "AiSettings" (
     "id" TEXT NOT NULL DEFAULT 'default',
     "provider" TEXT NOT NULL DEFAULT 'openai',
