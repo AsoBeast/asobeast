@@ -23,6 +23,7 @@ interface Row {
   firstPaidAt: Date | null;
   planExpiresAt: Date | null;
   dunningNotifiedAt: Date | null;
+  apps: { id: string }[];
 }
 
 describe('TrialNotifier', () => {
@@ -70,6 +71,7 @@ describe('TrialNotifier', () => {
     firstPaidAt: null,
     planExpiresAt: null,
     dunningNotifiedAt: null,
+    apps: [],
     ...over,
   });
 
@@ -87,7 +89,7 @@ describe('TrialNotifier', () => {
     notify.mock.calls[0] as [
       string,
       string,
-      { body: string[]; action?: { label: string } },
+      { body: string[]; action?: { label: string; path: string } },
     ];
 
   const at = (days: number) => new Date(START.getTime() + days * DAY_MS);
@@ -202,6 +204,28 @@ describe('TrialNotifier', () => {
     );
     expect(mail.body.join(' ')).toContain(
       'your card is charged $10 per month plus any VAT or sales tax, renewing monthly until you cancel',
+    );
+  });
+
+  it('links the welcome to the oldest own app once one is imported', async () => {
+    const { notifier, notify, findMany } = build(true, [
+      cardTrial({ apps: [{ id: 'app_1' }] }),
+    ]);
+
+    await notifier.sweep(START);
+
+    expect(mailOf(notify)[2].action?.path).toBe('/apps/app_1');
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          apps: {
+            where: { isCompetitor: false },
+            orderBy: { createdAt: 'asc' },
+            take: 1,
+            select: { id: true },
+          },
+        }) as Record<string, unknown>,
+      }) as Record<string, unknown>,
     );
   });
 

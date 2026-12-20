@@ -10,6 +10,8 @@ import {
 } from './account-mail';
 import { TRIAL_NOTICE_DAYS } from './trial-notices';
 
+const PLAN_SETTINGS = `${SETTINGS_PATH}#plan`;
+
 const OVER = [{ resource: 'keywords', used: 40, limit: 20 }];
 
 const TERMS =
@@ -24,6 +26,7 @@ const CONTEXT: TrialNoticeContext = {
   timeLeft: '3 days',
   cancelling: false,
   chargeFailed: false,
+  firstAppId: null,
 };
 
 const LEGACY: TrialNoticeContext = {
@@ -41,6 +44,7 @@ const card = (
 const everyNotice = (): AccountMail[] => [
   ...TRIAL_NOTICE_DAYS.map((day) => trialNotice(day, LEGACY)),
   ...TRIAL_NOTICE_DAYS.map((day) => card(day)),
+  card(0, { firstAppId: 'app_1' }),
   card(5, { cancelling: true }),
   card(8, { chargeFailed: true }),
   paymentFailed(),
@@ -65,8 +69,16 @@ describe('account mail', () => {
     expect(sentences.filter((line) => /http|\/upgrade/.test(line))).toEqual([]);
   });
 
-  it('sends a failed payment to the billing settings', () => {
-    expect(paymentFailed().action?.path).toBe(SETTINGS_PATH);
+  it('promises first positions within minutes, never for the next day', () => {
+    const sentences = everyNotice().flatMap((mail) => mail.body);
+
+    expect(sentences.filter((line) => /tomorrow/.test(line))).toEqual([]);
+    expect(card(0).body.join(' ')).toContain('within minutes');
+    expect(trialNotice(0, LEGACY).body.join(' ')).toContain('within minutes');
+  });
+
+  it('sends a failed payment to the plan section of the settings', () => {
+    expect(paymentFailed().action?.path).toBe(PLAN_SETTINGS);
   });
 
   it('tells the owner of a declined first charge that the trial is paused', () => {
@@ -82,7 +94,7 @@ describe('account mail', () => {
     expect(body).toContain('billing portal');
     expect(mail.action).toEqual({
       label: 'Update payment method',
-      path: SETTINGS_PATH,
+      path: PLAN_SETTINGS,
     });
   });
 
@@ -106,7 +118,23 @@ describe('account mail', () => {
       expect(mail.body.join(' ')).toContain(
         `On 2026-10-28 your card is charged ${TERMS}. Cancel from Settings, Billing before then and nothing is charged.`,
       );
-      expect(mail.action?.label).toBe('Import your first app');
+      expect(mail.action).toEqual({
+        label: 'Import your first app',
+        path: '/',
+      });
+    });
+
+    it('opens the first app on day 0 once one is imported', () => {
+      const mail = card(0, { firstAppId: 'app_1' });
+
+      expect(mail.action).toEqual({
+        label: 'See your first rankings',
+        path: '/apps/app_1',
+      });
+      expect(mail.body.join(' ')).not.toContain('Paste');
+      expect(mail.body.join(' ')).toContain(
+        `On 2026-10-28 your card is charged ${TERMS}.`,
+      );
     });
 
     it('names the end date on day 3', () => {
@@ -130,7 +158,7 @@ describe('account mail', () => {
       expect(body).toContain('cancel from Settings, Billing before then');
       expect(card(5).action).toEqual({
         label: 'Open billing settings',
-        path: SETTINGS_PATH,
+        path: PLAN_SETTINGS,
       });
     });
 
@@ -144,7 +172,7 @@ describe('account mail', () => {
     it('asks for a new card on day 8 when the charge failed, or a plan otherwise', () => {
       expect(card(8, { chargeFailed: true }).action).toEqual({
         label: 'Update your card',
-        path: SETTINGS_PATH,
+        path: PLAN_SETTINGS,
       });
       expect(card(8).action).toEqual({
         label: 'Choose a plan',

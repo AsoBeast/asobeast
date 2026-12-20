@@ -10,4 +10,5 @@ export const PREVIEW_TRIAL: TrialNoticeContext = {
   timeLeft: '3 days',
   cancelling: false,
   chargeFailed: false,
+  firstAppId: null,
 };

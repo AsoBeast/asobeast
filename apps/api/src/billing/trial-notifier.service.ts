@@ -42,6 +42,12 @@ const TRIAL_SELECT = {
   firstPaidAt: true,
   planExpiresAt: true,
   dunningNotifiedAt: true,
+  apps: {
+    where: { isCompetitor: false },
+    orderBy: { createdAt: 'asc' },
+    take: 1,
+    select: { id: true },
+  },
 } as const;
 
 interface TrialRow {
@@ -57,6 +63,7 @@ interface TrialRow {
   firstPaidAt: Date | null;
   planExpiresAt: Date | null;
   dunningNotifiedAt: Date | null;
+  apps: { id: string }[];
 }
 
 @Injectable()
@@ -165,6 +172,7 @@ export class TrialNotifier {
       timeLeft: timeLeftLabel(workspace.trialEndsAt ?? now, now),
       cancelling: workspace.cancelAtPeriodEnd,
       chargeFailed: firstChargeFailed(workspace),
+      firstAppId: workspace.apps[0]?.id ?? null,
     };
   }
 

@@ -13,6 +13,18 @@ export interface AccountMail {
   action?: AccountMailAction;
 }
 
+const PLAN_SETTINGS_PATH = `${SETTINGS_PATH}#plan`;
+
+const UPDATE_PAYMENT_METHOD: AccountMailAction = {
+  label: 'Update payment method',
+  path: PLAN_SETTINGS_PATH,
+};
+
+const IMPORT_FIRST_APP: AccountMailAction = {
+  label: 'Import your first app',
+  path: '/',
+};
+
 const CHOOSE_A_PLAN: AccountMailAction = {
   label: 'Choose a plan',
   path: UPGRADE_PATH,
@@ -34,9 +46,9 @@ function legacyTrialNotice(
       body: [
         `Your trial runs until ${endsOn}, with the full Indie limits.`,
         'The metadata audit, keyword extraction, competitor discovery and the gap finder work from the first import, so start there.',
-        'Rank tracking is daily, so the first positions land tomorrow and trends become readable from day three.',
+        'First positions usually arrive within minutes, and trends become readable from day three.',
       ],
-      action: { label: 'Import your first app', path: '/' },
+      action: IMPORT_FIRST_APP,
     },
     3: {
       subject: 'Your first asobeast rankings are in',
@@ -81,12 +93,31 @@ export interface TrialNoticeContext {
   timeLeft: string;
   cancelling: boolean;
   chargeFailed: boolean;
+  firstAppId: string | null;
 }
 
 const BILLING_SETTINGS: AccountMailAction = {
   label: 'Open billing settings',
-  path: SETTINGS_PATH,
+  path: PLAN_SETTINGS_PATH,
 };
+
+interface NextStep {
+  line: string;
+  action: AccountMailAction;
+}
+
+function firstStepOf(firstAppId: string | null): NextStep {
+  if (firstAppId === null) {
+    return {
+      line: 'Paste an App Store or Google Play link to begin. First positions usually arrive within minutes.',
+      action: IMPORT_FIRST_APP,
+    };
+  }
+  return {
+    line: 'Your app is imported, and first positions usually arrive within minutes.',
+    action: { label: 'See your first rankings', path: `/apps/${firstAppId}` },
+  };
+}
 
 export function trialNotice(
   day: TrialNoticeDay,
@@ -113,21 +144,22 @@ function cardTrialNotice(
     endsOn,
     timeLeft,
     cancelling,
+    firstAppId,
   }: TrialNoticeContext & {
     price: string;
   },
 ): AccountMail {
+  const firstStep = firstStepOf(firstAppId);
   const notices: Record<CardTrialDay, () => AccountMail> = {
     0: () => ({
       subject: 'Your asobeast trial has started',
       heading: 'Your trial has started',
       body: [
         `Your ${days} day trial of ${plan} runs until ${endsOn}.`,
+        firstStep.line,
         `Nothing is charged until then. On ${endsOn} your card is charged ${price}. Cancel from Settings, Billing before then and nothing is charged.`,
-        'The metadata audit, keyword extraction, competitor discovery and the gap finder work from the first import, so start there.',
-        'Rank tracking is daily, so the first positions land tomorrow and trends become readable from day three.',
       ],
-      action: { label: 'Import your first app', path: '/' },
+      action: firstStep.action,
     }),
     3: () => legacyTrialNotice(3, endsOn, timeLeft),
     5: () => ({
@@ -160,7 +192,7 @@ function cardTrialEnded(chargeFailed: boolean): AccountMail {
         : 'Choose a plan to start collecting again.',
     ],
     action: chargeFailed
-      ? { label: 'Update your card', path: SETTINGS_PATH }
+      ? { label: 'Update your card', path: PLAN_SETTINGS_PATH }
       : CHOOSE_A_PLAN,
   };
 }
@@ -186,7 +218,7 @@ export function paymentFailed(): AccountMail {
       'Nothing has been switched off. Stripe will retry over the next couple of weeks, and access continues while it does.',
       'Update your payment method to keep the subscription running.',
     ],
-    action: { label: 'Update payment method', path: SETTINGS_PATH },
+    action: UPDATE_PAYMENT_METHOD,
   };
 }
 
@@ -199,7 +231,7 @@ export function trialChargeFailed(): AccountMail {
       'Nothing has been deleted. Everything collected during the trial stays readable and exportable.',
       'Update your card in the billing portal and the plan starts as soon as the charge goes through.',
     ],
-    action: { label: 'Update payment method', path: SETTINGS_PATH },
+    action: UPDATE_PAYMENT_METHOD,
   };
 }
 
