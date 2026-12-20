@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { z } from "zod";
 import {
   ALERT_FEED_EVENTS,
   REVIEW_REPLY_STATES,
@@ -740,19 +741,22 @@ describe("the list_reviews tool", () => {
   const schema = tool?.inputSchema;
   const accepts = (input: Record<string, unknown>) =>
     schema?.safeParse({ appId: "app-1", ...input }).success;
+  const explained = (field: string) =>
+    (schema?.shape[field] as z.ZodType | undefined)?.description;
 
   it("explains that it can list the reviews that need a reply", () => {
     expect(tool?.description).toContain("need a reply");
   });
 
   it.each(REVIEW_REPLY_STATES)("explains the reply state %s", (replyState) => {
-    expect(schema?.shape.replyState?.description).toContain(`${replyState}: `);
+    expect(explained("replyState")).toContain(`${replyState}: `);
   });
 
   it("says which order each sort gives", () => {
-    const description = schema?.shape.sort?.description;
-    expect(description).toContain("newest (default)");
-    expect(description).toContain("lowest for the lowest star scores first");
+    expect(explained("sort")).toContain("newest (default)");
+    expect(explained("sort")).toContain(
+      "lowest for the lowest star scores first",
+    );
   });
 
   it("leaves optional filters undefined when omitted", () => {
