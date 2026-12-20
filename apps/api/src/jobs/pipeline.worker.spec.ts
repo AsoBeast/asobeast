@@ -28,6 +28,7 @@ import { PipelineService } from './pipeline.service';
 import { ApplePopularitySync } from '../scoring/apple-popularity.sync';
 import type { DefaultAlertsRun } from './default-alerts-run';
 import { PipelineWorker } from './pipeline.worker';
+import { WorkspaceActionRun } from './workspace-action-run';
 import { StoreIndexService } from '../store-index/store-index.service';
 import { AccountDeletionService } from '../account/account-deletion.service';
 import { RetentionService } from './retention.service';
@@ -177,15 +178,19 @@ describe('PipelineWorker', () => {
       pipelineQueue as unknown as Queue,
       alertsQueue as unknown as Queue,
       pipeline as unknown as PipelineService,
-      {
-        estimate: pipeline.estimateDailyBudget,
-      } as unknown as DailyBudgetService,
       retention as unknown as RetentionService,
       deletion as unknown as AccountDeletionService,
       digest as unknown as DigestDispatcher,
       audit as unknown as AuditService,
-      actions as unknown as ActionsGenerator,
-      actionsNotifier as unknown as ActionsNotifier,
+      new WorkspaceActionRun(
+        pipelineQueue as unknown as Queue,
+        {
+          estimate: pipeline.estimateDailyBudget,
+        } as unknown as DailyBudgetService,
+        actions as unknown as ActionsGenerator,
+        actionsNotifier as unknown as ActionsNotifier,
+        workspace,
+      ),
       crossTenant,
       workspace,
       fanOut,
