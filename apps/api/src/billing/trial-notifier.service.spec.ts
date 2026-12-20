@@ -378,7 +378,7 @@ describe('TrialNotifier', () => {
 
     const [, event, mail] = mailOf(notify);
     expect(event).toBe('trial.day8');
-    expect(mail.action?.label).toBe('Update your card');
+    expect(mail.action?.label).toBe('Finish the payment');
   });
 
   it('starts the decline reminders from a day 8 that told of the decline', async () => {
@@ -396,6 +396,20 @@ describe('TrialNotifier', () => {
       where: { id: 'ws_1' },
       data: { trialNoticeDay: 8, dunningNotifiedAt: at(8) },
     });
+  });
+
+  it('treats a plan Stripe stopped retrying as a failed first charge', async () => {
+    const { notifier, notify } = build(true, [
+      cardTrial({
+        plan: 'free',
+        subscriptionStatus: 'unpaid',
+        trialNoticeDay: 5,
+      }),
+    ]);
+
+    await notifier.sweep(at(8));
+
+    expect(mailOf(notify)[2].action?.label).toBe('Finish the payment');
   });
 
   it('records no decline when a cancelled trial ends', async () => {

@@ -383,7 +383,7 @@ describe('BillingWebhookService', () => {
     expect(lastOutcome(update)).toBe('ignored');
   });
 
-  it('pauses a past_due trial that never paid and says the card was declined', async () => {
+  it('pauses a past_due trial that never paid and says the payment did not go through', async () => {
     const { service, notify, workspaceUpdate } = build({
       stored: { id: 'evt_1', processedAt: null, payload: eventOf() },
       subscription: subscriptionOf({ status: 'past_due' }),
@@ -396,7 +396,8 @@ describe('BillingWebhookService', () => {
       WORKSPACE,
       'billing.trial_charge_failed',
       expect.objectContaining({
-        subject: 'Your asobeast trial ended, but the card was declined',
+        subject:
+          'Your asobeast trial ended, but the payment did not go through',
       }) as Record<string, unknown>,
     );
     const [args] = workspaceUpdate.mock.calls[0] as [

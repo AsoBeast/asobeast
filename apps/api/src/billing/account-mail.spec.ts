@@ -90,37 +90,48 @@ describe('account mail', () => {
     const mail = trialChargeFailed();
 
     expect(mail.subject).toBe(
-      'Your asobeast trial ended, but the card was declined',
+      'Your asobeast trial ended, but the payment did not go through',
     );
-    expect(mail.heading).toBe('Your trial ended, but the card was declined');
+    expect(mail.heading).toBe(
+      'Your trial ended, but the payment did not go through',
+    );
     const body = mail.body.join(' ');
     expect(body).toContain('paused');
     expect(body).toContain('Nothing has been deleted');
-    expect(body).toContain('billing portal');
-    expect(mail.action).toEqual({
-      label: 'Update payment method',
-      path: PLAN_SETTINGS,
-    });
   });
 
-  it('names the usual reasons for a decline and the way past them', () => {
+  const unpaidFirstCharge = [
+    trialChargeFailed(),
+    ...DECLINE_REMINDER_DAYS.map(declinedChargeReminder),
+    card(8, { chargeFailed: true }),
+  ];
+
+  it('names the usual reasons the first charge fails', () => {
     const body = trialChargeFailed().body.join(' ');
 
     expect(body).toContain('low balance');
-    expect(body).toContain('Another card');
+    expect(body).toContain('asks you to confirm');
   });
 
-  it.each(DECLINE_REMINDER_DAYS)(
-    'leads the day %s decline reminder to the card and never promises a cancelled charge',
-    (day) => {
-      const mail = declinedChargeReminder(day);
+  it.each(unpaidFirstCharge)(
+    'leads "$subject" to a payment that settles both a declined card and a bank confirmation',
+    (mail) => {
+      const body = mail.body.join(' ');
 
       expect(mail.action).toEqual({
-        label: 'Update payment method',
+        label: 'Finish the payment',
         path: PLAN_SETTINGS,
       });
-      expect(mail.body.join(' ')).toContain('billing portal');
-      expect(mail.body.join(' ')).not.toContain('nothing is charged');
+      expect(body).toContain(
+        'pay with another card or confirm the payment with your bank',
+      );
+    },
+  );
+
+  it.each(unpaidFirstCharge)(
+    'never offers "$subject" a cancellation, which leaves the invoice collectable',
+    (mail) => {
+      expect(mail.body.join(' ')).not.toMatch(/cancel|nothing is charged/i);
     },
   );
 
@@ -212,9 +223,9 @@ describe('account mail', () => {
       expect(body).not.toContain('your card is charged');
     });
 
-    it('asks for a new card on day 8 when the charge failed, or a plan otherwise', () => {
+    it('asks to finish the payment on day 8 when the charge failed, or for a plan otherwise', () => {
       expect(card(8, { chargeFailed: true }).action).toEqual({
-        label: 'Update your card',
+        label: 'Finish the payment',
         path: PLAN_SETTINGS,
       });
       expect(card(8).action).toEqual({

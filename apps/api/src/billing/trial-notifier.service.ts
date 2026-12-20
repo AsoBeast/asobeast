@@ -17,6 +17,7 @@ import {
   trialRefused,
   type TrialNoticeContext,
 } from './account-mail';
+import { leftUnpaid } from './dunning';
 import {
   TRIAL_ENDED_NOTICE,
   dueTrialNotice,
@@ -192,8 +193,7 @@ export class TrialNotifier {
 
 function firstChargeFailed(workspace: TrialRow): boolean {
   return (
-    workspace.subscriptionStatus === 'past_due' &&
-    workspace.firstPaidAt === null
+    leftUnpaid(workspace.subscriptionStatus) && workspace.firstPaidAt === null
   );
 }
 

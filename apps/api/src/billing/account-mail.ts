@@ -21,6 +21,14 @@ const UPDATE_PAYMENT_METHOD: AccountMailAction = {
   path: PLAN_SETTINGS_PATH,
 };
 
+const FINISH_PAYMENT: AccountMailAction = {
+  label: 'Finish the payment',
+  path: PLAN_SETTINGS_PATH,
+};
+
+const HOW_TO_FINISH_PAYMENT =
+  'In the billing portal you can pay with another card or confirm the payment with your bank. The plan starts as soon as the charge goes through.';
+
 const IMPORT_FIRST_APP: AccountMailAction = {
   label: 'Import your first app',
   path: '/',
@@ -189,12 +197,10 @@ function cardTrialEnded(chargeFailed: boolean): AccountMail {
       'Your trial has ended and collection has stopped. Nothing has been deleted.',
       'You can still read and export everything AsoBeast collected during the trial.',
       chargeFailed
-        ? 'The first charge was declined. Update your card in the billing portal and the plan starts as soon as the charge goes through.'
+        ? `The first charge did not go through. ${HOW_TO_FINISH_PAYMENT}`
         : 'Choose a plan to start collecting again.',
     ],
-    action: chargeFailed
-      ? { label: 'Update your card', path: PLAN_SETTINGS_PATH }
-      : CHOOSE_A_PLAN,
+    action: chargeFailed ? FINISH_PAYMENT : CHOOSE_A_PLAN,
   };
 }
 
@@ -238,39 +244,39 @@ export function paymentFailed(): AccountMail {
 
 export function trialChargeFailed(): AccountMail {
   return {
-    subject: 'Your asobeast trial ended, but the card was declined',
-    heading: 'Your trial ended, but the card was declined',
+    subject: 'Your asobeast trial ended, but the payment did not go through',
+    heading: 'Your trial ended, but the payment did not go through',
     body: [
-      'The first charge of your plan was declined when the trial ended, so collection is paused.',
-      'The usual reasons are a low balance, an expired card or a bank that blocks online subscriptions. Another card usually settles it.',
-      'Update your card in the billing portal and the plan starts as soon as the charge goes through.',
+      'The first charge of your plan did not go through when the trial ended, so collection is paused.',
+      'The usual reasons are a low balance, an expired card, or a bank that blocks the payment or asks you to confirm it.',
+      HOW_TO_FINISH_PAYMENT,
       'Nothing has been deleted. Everything collected during the trial stays readable and exportable.',
     ],
-    action: UPDATE_PAYMENT_METHOD,
+    action: FINISH_PAYMENT,
   };
 }
 
 export function declinedChargeReminder(day: DeclineReminderDay): AccountMail {
   const reminders: Record<DeclineReminderDay, AccountMail> = {
     3: {
-      subject: 'Your asobeast plan is waiting for a working card',
-      heading: 'Your plan is waiting for a working card',
+      subject: 'Your asobeast plan is waiting for its first payment',
+      heading: 'Your plan is waiting for its first payment',
       body: [
         'The first charge of your plan has not gone through yet, so collection is still paused.',
         'Your apps, keywords and history are kept, but no new positions are recorded until the plan starts.',
-        'Update your card in the billing portal and the plan starts as soon as the charge goes through.',
+        HOW_TO_FINISH_PAYMENT,
       ],
-      action: UPDATE_PAYMENT_METHOD,
+      action: FINISH_PAYMENT,
     },
     7: {
-      subject: 'Last reminder: your asobeast plan needs a working card',
-      heading: 'Your plan still needs a working card',
+      subject: 'Last reminder: your asobeast plan is still unpaid',
+      heading: 'Your plan is still unpaid',
       body: [
         'The first charge of your plan has not gone through, so collection stays paused.',
-        'To start the plan, update your card in the billing portal. If you no longer want it, you can cancel it there too.',
+        HOW_TO_FINISH_PAYMENT,
         'This is the last reminder about it. Everything collected during the trial stays readable and exportable.',
       ],
-      action: UPDATE_PAYMENT_METHOD,
+      action: FINISH_PAYMENT,
     },
   };
   return reminders[day];

@@ -115,9 +115,22 @@ describe('Payment reminders', () => {
       await expect(reminders.sweep(later(30))).resolves.toBe(0);
 
       expect(send.mock.calls.map(([mail]) => mail.subject)).toEqual([
-        'Your asobeast plan is waiting for a working card',
-        'Last reminder: your asobeast plan needs a working card',
+        'Your asobeast plan is waiting for its first payment',
+        'Last reminder: your asobeast plan is still unpaid',
       ]);
+    });
+
+    it('is still reminded of once Stripe gave up retrying', async () => {
+      await account('unpaid', {
+        ...declined,
+        subscriptionId: 'sub_unpaid',
+        subscriptionStatus: 'unpaid',
+        dunningNotifiedAt: daysAgo(7),
+        declineReminderDay: 3,
+      });
+
+      await expect(reminders.sweep(NOW)).resolves.toBe(1);
+      expect(recipients()).toEqual(['unpaid@example.com']);
     });
 
     it('is left alone once it is settled, given up or closed', async () => {

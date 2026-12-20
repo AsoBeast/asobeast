@@ -6,8 +6,14 @@ export const DECLINE_REMINDER_DAYS = [3, 7] as const;
 
 export type DeclineReminderDay = (typeof DECLINE_REMINDER_DAYS)[number];
 
+export const UNPAID_STATUSES: SubscriptionStatus[] = ['past_due', 'unpaid'];
+
 export interface DunningState {
   dunningNotifiedAt: Date | null;
+}
+
+export function leftUnpaid(status: string | null): boolean {
+  return UNPAID_STATUSES.some((unpaid) => unpaid === status);
 }
 
 export function entersDunning(
