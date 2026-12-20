@@ -1,6 +1,7 @@
-import { Processor } from '@nestjs/bullmq';
+import { InjectQueue, Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Store } from '@prisma/client';
+import { Queue } from 'bullmq';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { PoolCapacity } from '../store-providers/egress/pool-capacity.service';
 import { QUEUES } from './jobs.types';
@@ -25,6 +26,7 @@ export class AppStoreWorker extends StoreQueueWorker {
     handler: StoreJobsHandler,
     capacity: PoolCapacity,
     tracking: ErrorTracking,
+    @InjectQueue(QUEUES.APP_STORE) queue: Queue,
   ) {
     super(
       new Logger(AppStoreWorker.name),
@@ -32,6 +34,7 @@ export class AppStoreWorker extends StoreQueueWorker {
       handler,
       capacity,
       tracking,
+      queue,
     );
   }
 }

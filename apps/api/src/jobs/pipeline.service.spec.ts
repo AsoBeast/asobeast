@@ -13,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DailyCategoryBuckets } from './daily-category-buckets.service';
 import {
   DEFERRED_JOB_OPTIONS,
+  FIRST_SCORE_JOB_OPTIONS,
   JOB_OPTIONS,
   REVIEW_SYNC_JOB_OPTIONS,
   SCHEDULED_JOB_OPTIONS,
@@ -932,7 +933,9 @@ describe('PipelineService', () => {
         }),
       },
     });
-    const holding = (failed: boolean, completed = false) => ({
+    const holding = (failed: boolean, completed = false, priority = 0) => ({
+      priority,
+      changePriority: jest.fn().mockResolvedValue(undefined),
       isFailed: jest.fn().mockResolvedValue(failed),
       isCompleted: jest.fn().mockResolvedValue(completed),
     });
@@ -1075,6 +1078,32 @@ describe('PipelineService', () => {
       );
 
       expect(appStoreQueue.add).not.toHaveBeenCalled();
+    });
+
+    it('moves a first score that still waits ahead of the daily run', async () => {
+      const waiting = holding(false, false, FIRST_SCORE_JOB_OPTIONS.priority);
+      const { service } = buildService({
+        appStoreQueue: queueHolding({ score: waiting }),
+      });
+
+      await workspace.run(DEFAULT_WORKSPACE_ID, () =>
+        service.enqueueScore('keyword'),
+      );
+
+      expect(waiting.changePriority).toHaveBeenCalledWith({ priority: 0 });
+    });
+
+    it('keeps the place of a score a person already asked for', async () => {
+      const waiting = holding(false);
+      const { service } = buildService({
+        appStoreQueue: queueHolding({ score: waiting }),
+      });
+
+      await workspace.run(DEFAULT_WORKSPACE_ID, () =>
+        service.enqueueScore('keyword'),
+      );
+
+      expect(waiting.changePriority).not.toHaveBeenCalled();
     });
   });
 

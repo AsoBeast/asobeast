@@ -205,7 +205,7 @@ describe('Localized keyword fields (e2e)', () => {
   const queuedJobs = () =>
     harness.app
       .get<Queue>(getQueueToken(QUEUES.APP_STORE), { strict: false })
-      .getJobs(['waiting', 'paused', 'delayed']);
+      .getJobs(['waiting', 'paused', 'prioritized', 'delayed']);
 
   beforeAll(async () => {
     harness = await startBillingHarness(false);
@@ -741,7 +741,7 @@ describe('Localized keyword fields (e2e)', () => {
     const processingOrder = () =>
       harness.app
         .get<Queue>(getQueueToken(QUEUES.APP_STORE), { strict: false })
-        .getJobs(['wait', 'paused'], 0, -1, true);
+        .getJobs(['wait', 'paused', 'prioritized'], 0, -1, true);
 
     const fieldKeywordIds = async (appId: string, country: string) =>
       (

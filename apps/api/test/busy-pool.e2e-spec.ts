@@ -32,11 +32,7 @@ describe('A store job the proxy pool is too busy to serve (e2e)', () => {
   const handle = jest.fn<Promise<void>, [Job]>();
   const capture = jest.fn();
   const concurrencyFor = jest.fn<Promise<number | null>, []>();
-  const storeWorker = new GplayWorker(
-    { handle } as unknown as StoreJobsHandler,
-    { concurrencyFor } as unknown as PoolCapacity,
-    { capture } as unknown as ErrorTracking,
-  );
+  let storeWorker: GplayWorker;
   let queue: Queue;
   let worker: Worker;
 
@@ -52,11 +48,18 @@ describe('A store job the proxy pool is too busy to serve (e2e)', () => {
   beforeAll(async () => {
     queue = new Queue(QUEUE, { connection });
     await queue.obliterate({ force: true });
+    storeWorker = new GplayWorker(
+      { handle } as unknown as StoreJobsHandler,
+      { concurrencyFor } as unknown as PoolCapacity,
+      { capture } as unknown as ErrorTracking,
+      queue,
+    );
     worker = new Worker(
       QUEUE,
       (job: Job, token?: string) => storeWorker.process(job, token),
       { connection },
     );
+    Object.assign(storeWorker, { _worker: worker });
     worker.on('failed', (job, error) => storeWorker.onFailed(job, error));
     await worker.waitUntilReady();
   });
