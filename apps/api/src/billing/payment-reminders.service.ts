@@ -1,15 +1,28 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '@prisma/client';
+import { NEVER_HELD_A_PLAN } from '../auth/entry-step';
+import { TrialOffers } from '../auth/trial-offers';
+import { OWNER_ROLE } from '../auth/workspace-roles';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccountNotifier, noticeSettled } from './account-notifier.service';
-import { declinedChargeReminder, type AccountMail } from './account-mail';
+import {
+  declinedChargeReminder,
+  signupReminder,
+  type AccountMail,
+} from './account-mail';
 import { dueDeclineReminder } from './dunning';
 
 const SWEEP_JUSTIFICATION =
   'unfinished payments are found across every workspace before reminding each';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const SIGNUP_REMINDER_AFTER_MS = DAY_MS;
+
+const SIGNUP_REMINDER_UNTIL_MS = 7 * DAY_MS;
 
 const STILL_OPEN = {
   suspendedAt: null,
@@ -31,6 +44,7 @@ export class PaymentReminders {
     private readonly prisma: PrismaService,
     private readonly crossTenant: CrossTenantAccess,
     private readonly notifier: AccountNotifier,
+    private readonly offers: TrialOffers,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
@@ -46,7 +60,11 @@ export class PaymentReminders {
 
   private async remindDue(now: Date): Promise<number> {
     let delivered = 0;
-    for (const reminder of await this.declinedCharges(now)) {
+    const due = [
+      ...(await this.declinedCharges(now)),
+      ...(await this.unfinishedSignups(now)),
+    ];
+    for (const reminder of due) {
       if (await this.remind(reminder)) delivered += 1;
     }
     if (delivered > 0) this.logger.log(`sent ${delivered} payment reminders`);
@@ -74,6 +92,36 @@ export class PaymentReminders {
         sent: { declineReminderDay: day },
       };
     });
+  }
+
+  private async unfinishedSignups(now: Date): Promise<Reminder[]> {
+    const owners = await this.prisma.user.findMany({
+      where: {
+        role: OWNER_ROLE,
+        emailVerifiedAt: {
+          gt: new Date(now.getTime() - SIGNUP_REMINDER_UNTIL_MS),
+          lte: new Date(now.getTime() - SIGNUP_REMINDER_AFTER_MS),
+        },
+        workspace: {
+          ...STILL_OPEN,
+          ...NEVER_HELD_A_PLAN,
+          signupRemindedAt: null,
+        },
+      },
+      include: { workspace: true },
+    });
+    const reminders: Reminder[] = [];
+    for (const owner of owners) {
+      const offer = await this.offers.offerFor(owner, now);
+      if (offer === null) continue;
+      reminders.push({
+        workspaceId: owner.workspaceId,
+        event: 'signup.reminder',
+        mail: signupReminder(offer.days),
+        sent: { signupRemindedAt: now },
+      });
+    }
+    return reminders;
   }
 
   private async remind({

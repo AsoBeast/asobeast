@@ -115,7 +115,7 @@ function firstStepOf(firstAppId: string | null): NextStep {
     };
   }
   return {
-    line: 'Your app is imported, and first positions usually arrive within minutes.',
+    line: 'Your first app is added, and its first positions usually arrive within minutes.',
     action: { label: 'See your first rankings', path: `/apps/${firstAppId}` },
   };
 }
@@ -205,6 +205,19 @@ export function trialRefused(): AccountMail {
     body: [
       'This card or email has already had a free trial, so this one did not start and nothing was charged.',
       'Choose a plan to start today.',
+    ],
+    action: CHOOSE_A_PLAN,
+  };
+}
+
+export function signupReminder(days: number): AccountMail {
+  return {
+    subject: 'One step left to start your asobeast trial',
+    heading: 'One step left to start your trial',
+    body: [
+      `Your account is ready. Choose a plan and add a card to start your ${days} day free trial.`,
+      'You pay $0 today, and the plan is charged when the trial ends. If you cancel from Settings, Billing before then, nothing is charged.',
+      'This is the only reminder we send about it.',
     ],
     action: CHOOSE_A_PLAN,
   };

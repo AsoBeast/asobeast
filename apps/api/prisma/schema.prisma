@@ -74,6 +74,7 @@ model Workspace {
   plan                          String                  @default("free")
   trialStartedAt                DateTime?
   trialDeclinedAt               DateTime?
+  signupRemindedAt              DateTime?
   trialEndsAt                   DateTime?
   trialNoticeDay                Int?
   dunningNotifiedAt             DateTime?

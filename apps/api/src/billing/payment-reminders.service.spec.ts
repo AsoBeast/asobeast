@@ -1,7 +1,10 @@
 import { ConfigService } from '@nestjs/config';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { Env } from '../config/env';
+import type { AccountUser } from '../auth/auth.types';
+import type { TrialOffers } from '../auth/trial-offers';
 import { PrismaService } from '../prisma/prisma.service';
+import { signupReminder } from './account-mail';
 import { AccountNotifier } from './account-notifier.service';
 import { PaymentReminders } from './payment-reminders.service';
 
@@ -20,17 +23,24 @@ describe('PaymentReminders', () => {
   const build = ({
     billing = true,
     declined = [],
+    owners = [],
+    offer = { days: 7 },
   }: {
     billing?: boolean;
     declined?: DeclinedRow[];
+    owners?: AccountUser[];
+    offer?: { days: number } | null;
   }) => {
     const notify = jest.fn().mockResolvedValue('delivered');
     const update = jest.fn().mockResolvedValue({});
     const findWorkspaces = jest.fn().mockResolvedValue(declined);
+    const findOwners = jest.fn().mockResolvedValue(owners);
+    const offerFor = jest.fn().mockResolvedValue(offer);
 
     const reminders = new PaymentReminders(
       {
         workspace: { findMany: findWorkspaces, update },
+        user: { findMany: findOwners },
       } as unknown as PrismaService,
       {
         becauseThisWorkIsNotOwnedByOneWorkspace: <T>(
@@ -39,10 +49,11 @@ describe('PaymentReminders', () => {
         ) => work(),
       } as unknown as CrossTenantAccess,
       { notify } as unknown as AccountNotifier,
+      { offerFor } as unknown as TrialOffers,
       { get: () => billing } as unknown as ConfigService<Env, true>,
     );
 
-    return { reminders, notify, update, findWorkspaces };
+    return { reminders, notify, update, findWorkspaces, offerFor };
   };
 
   it('sends nothing on a self hosted instance', async () => {
@@ -97,6 +108,51 @@ describe('PaymentReminders', () => {
       notify.mockResolvedValueOnce('skipped');
       await expect(reminders.sweep(NOW)).resolves.toBe(0);
       expect(update).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('after an owner stopped at the card step', () => {
+    const owner = {
+      id: 'user_1',
+      role: 'owner',
+      workspaceId: 'ws_2',
+    } as AccountUser;
+
+    it('reminds once, names the trial on offer and records when', async () => {
+      const { reminders, notify, update, offerFor } = build({
+        owners: [owner],
+      });
+
+      await expect(reminders.sweep(NOW)).resolves.toBe(1);
+      expect(offerFor).toHaveBeenCalledWith(owner, NOW);
+      expect(notify).toHaveBeenCalledWith(
+        'ws_2',
+        'signup.reminder',
+        signupReminder(7),
+      );
+      expect(update).toHaveBeenCalledWith({
+        where: { id: 'ws_2' },
+        data: { signupRemindedAt: NOW },
+      });
+    });
+
+    it('promises no trial to an owner who is not offered one', async () => {
+      const { reminders, notify, update } = build({
+        owners: [owner],
+        offer: null,
+      });
+
+      await expect(reminders.sweep(NOW)).resolves.toBe(0);
+      expect(notify).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('keeps the reminder open when the email could not be sent', async () => {
+      const { reminders, notify, update } = build({ owners: [owner] });
+      notify.mockResolvedValue('failed');
+
+      await expect(reminders.sweep(NOW)).resolves.toBe(0);
+      expect(update).not.toHaveBeenCalled();
     });
   });
 });

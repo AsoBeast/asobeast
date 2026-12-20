@@ -3,6 +3,7 @@ import {
   declinedChargeReminder,
   downgradeWarning,
   paymentFailed,
+  signupReminder,
   trialChargeFailed,
   trialNotice,
   trialRefused,
@@ -53,6 +54,7 @@ const everyNotice = (): AccountMail[] => [
   trialChargeFailed(),
   ...DECLINE_REMINDER_DAYS.map(declinedChargeReminder),
   trialRefused(),
+  signupReminder(7),
   downgradeWarning('Indie', '2026-11-01', OVER),
 ];
 
@@ -127,6 +129,17 @@ describe('account mail', () => {
     expect(declinedChargeReminder(3).subject).not.toContain('Last reminder');
   });
 
+  it('reminds of the card step with the trial terms and says it is the only reminder', () => {
+    const mail = signupReminder(7);
+    const body = mail.body.join(' ');
+
+    expect(body).toContain('7 day free trial');
+    expect(body).toContain('$0 today');
+    expect(body).toContain('cancel from Settings, Billing before then');
+    expect(body).toContain('the only reminder');
+    expect(mail.action).toEqual({ label: 'Choose a plan', path: UPGRADE_PATH });
+  });
+
   it('tells the owner a refused trial charged nothing and offers the plans', () => {
     const mail = trialRefused();
 
@@ -161,6 +174,7 @@ describe('account mail', () => {
         path: '/apps/app_1',
       });
       expect(mail.body.join(' ')).not.toContain('Paste');
+      expect(mail.body.join(' ')).not.toContain('imported');
       expect(mail.body.join(' ')).toContain(
         `On 2026-10-28 your card is charged ${TERMS}.`,
       );
