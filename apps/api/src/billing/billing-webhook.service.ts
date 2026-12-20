@@ -17,7 +17,7 @@ import { AccountNotifier, noticeSettled } from './account-notifier.service';
 import { paymentFailed, trialChargeFailed } from './account-mail';
 import { type BillingEventOutcome } from './billing-event-outcome';
 import { BillingEventQueue } from './billing-event-queue';
-import { entersDunning, leavesDunning } from './dunning';
+import { entersDunning, leavesDunning, NO_DUNNING } from './dunning';
 import { PriceCatalog, UnknownPriceError } from './price-catalog';
 import { nextPhasePlan, scheduleIdOf } from './scheduled-plan';
 import type { SubscriptionStatus } from './subscription-status';
@@ -326,9 +326,7 @@ export class BillingWebhookService {
     status: SubscriptionStatus,
     everPaid: boolean,
   ): Promise<{ dunningNotifiedAt?: Date | null; declineReminderDay?: null }> {
-    if (leavesDunning(workspace, status)) {
-      return { dunningNotifiedAt: null, declineReminderDay: null };
-    }
+    if (leavesDunning(workspace, status)) return NO_DUNNING;
     if (!entersDunning(workspace, status)) return {};
 
     const outcome = everPaid

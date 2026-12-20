@@ -373,6 +373,49 @@ describe('BillingReconciler', () => {
     });
   });
 
+  it('clears the decline when it finds the charge went through', async () => {
+    const { reconciler, update } = build({
+      workspaces: [
+        workspaceOf({
+          plan: 'free',
+          subscriptionStatus: 'past_due',
+          dunningNotifiedAt: new Date('2026-09-01'),
+          declineReminderDay: 3,
+        }),
+      ],
+    });
+
+    await reconciler.sweep();
+
+    expect(update.mock.calls[0][0].data).toMatchObject({
+      subscriptionStatus: 'active',
+      dunningNotifiedAt: null,
+      declineReminderDay: null,
+    });
+  });
+
+  it('keeps the decline while the charge is still owed', async () => {
+    const { reconciler, update } = build({
+      neverPaid: true,
+      subscription: subscriptionOf({ status: 'unpaid' }),
+      workspaces: [
+        workspaceOf({
+          plan: 'free',
+          subscriptionStatus: 'past_due',
+          dunningNotifiedAt: new Date('2026-09-01'),
+          declineReminderDay: 3,
+        }),
+      ],
+    });
+
+    await reconciler.sweep();
+
+    const { data } = update.mock.calls[0][0];
+    expect(data.subscriptionStatus).toBe('unpaid');
+    expect(data).not.toHaveProperty('dunningNotifiedAt');
+    expect(data).not.toHaveProperty('declineReminderDay');
+  });
+
   it('settles nothing when stripe holds no subscription', async () => {
     const { reconciler, settle } = build({
       workspaces: [workspaceOf({ subscriptionId: null, plan: 'free' })],

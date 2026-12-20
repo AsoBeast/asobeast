@@ -8,6 +8,11 @@ export type DeclineReminderDay = (typeof DECLINE_REMINDER_DAYS)[number];
 
 export const UNPAID_STATUSES: SubscriptionStatus[] = ['past_due', 'unpaid'];
 
+export const NO_DUNNING = {
+  dunningNotifiedAt: null,
+  declineReminderDay: null,
+} as const;
+
 export interface DunningState {
   dunningNotifiedAt: Date | null;
 }
