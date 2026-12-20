@@ -542,6 +542,86 @@
         ]
       }
     },
+    "/admin/ai": {
+      "get": {
+        "operationId": "AdminAiController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read operator AI provider settings",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "AdminAiController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAiSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid base URL or settings payload"
+          },
+          "409": {
+            "description": "Locked by environment variables or STORE_CONNECT_ENCRYPTION_KEY is missing"
+          }
+        },
+        "summary": "Update operator AI provider settings",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/ai/test": {
+      "post": {
+        "operationId": "AdminAiController_test",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Test the configured AI provider without charging allowance",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/webhooks": {
       "get": {
         "operationId": "WebhooksController_list",
@@ -8791,6 +8871,30 @@
           "password",
           "token"
         ]
+      },
+      "UpdateAiSettingsDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "enum": [
+              "openai",
+              "compatible"
+            ],
+            "type": "string"
+          },
+          "apiKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "baseUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          }
+        }
       },
       "CreateWebhookDto": {
         "type": "object",
