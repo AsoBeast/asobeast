@@ -3,6 +3,7 @@ import {
   DEFERRED_JOB_OPTIONS,
   JOB_OPTIONS,
   REVIEW_SYNC_JOB_OPTIONS,
+  FIRST_SCORE_JOB_OPTIONS,
   SCHEDULED_JOB_OPTIONS,
   reviewSyncJobOptions,
 } from './job-options';
@@ -33,9 +34,15 @@ describe('job priority', () => {
     expect(SCHEDULED_JOB_OPTIONS.priority).toBeGreaterThan(0);
   });
 
-  it('gives deferred work a priority behind scheduled work', () => {
-    expect(DEFERRED_JOB_OPTIONS.priority).toBeGreaterThan(
+  it('gives a first score a priority behind scheduled work', () => {
+    expect(FIRST_SCORE_JOB_OPTIONS.priority).toBeGreaterThan(
       SCHEDULED_JOB_OPTIONS.priority,
+    );
+  });
+
+  it('gives deferred work a priority behind first scores', () => {
+    expect(DEFERRED_JOB_OPTIONS.priority).toBeGreaterThan(
+      FIRST_SCORE_JOB_OPTIONS.priority,
     );
   });
 });

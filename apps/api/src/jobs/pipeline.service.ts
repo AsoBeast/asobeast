@@ -508,12 +508,15 @@ export class PipelineService {
 
   async enqueueScore(keywordId: string): Promise<void> {
     const keyword = await this.trackedKeywords.require(keywordId);
-    await enqueueReplacingFinished(
-      this.queueFor(keyword.store),
+    const queue = this.queueFor(keyword.store);
+    const jobId = scoreJobId(keywordId, utcDateKey());
+    const queued = await enqueueReplacingFinished(
+      queue,
       JOBS.SCORE_KEYWORD,
       { keywordId, ...this.workspace.scopeFor('a keyword score') },
-      { jobId: scoreJobId(keywordId, utcDateKey()) },
+      { jobId },
     );
+    if (!queued) await runAheadOfScheduledWork(queue, jobId);
   }
 
   private async enqueue(
@@ -585,6 +588,14 @@ export class PipelineService {
       ? this.gplayQueue
       : this.appStoreQueue;
   }
+}
+
+async function runAheadOfScheduledWork(
+  queue: Queue,
+  jobId: string,
+): Promise<void> {
+  const waiting = await queue.getJob(jobId);
+  if (waiting?.priority) await waiting.changePriority({ priority: 0 });
 }
 
 const STAGE_BY_JOB: Record<string, DailyStage> = {

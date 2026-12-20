@@ -7,6 +7,7 @@ import {
 import { ownerAgent } from './helpers/session';
 import {
   DEFERRED_JOB_OPTIONS,
+  FIRST_SCORE_JOB_OPTIONS,
   SCHEDULED_JOB_OPTIONS,
 } from '../src/jobs/job-options';
 import { JOBS, QUEUES, checkJobId, utcDateKey } from '../src/jobs/jobs.types';
@@ -50,8 +51,17 @@ describe('Store job order (e2e)', () => {
       .send({ keywords: [text] })
       .expect(201);
 
-  const queuedByAPerson = (jobs: Job[]) =>
-    jobs.filter((job) => job.priority === 0);
+  const firstScoresAmong = (jobs: Job[]) =>
+    jobs.filter((job) => job.priority === FIRST_SCORE_JOB_OPTIONS.priority);
+
+  const trackNew = async (appId: string, text: string) => {
+    await track(appId, text);
+    const keyword = await harness.prisma.keyword.findFirstOrThrow({
+      where: { text },
+    });
+    const [score] = await scoresOf(keyword.id);
+    return { keyword, scoreId: score.id ?? '' };
+  };
 
   const dailyChecks = async () =>
     (await harness.allJobs(QUEUES.APP_STORE)).filter(
@@ -111,7 +121,7 @@ describe('Store job order (e2e)', () => {
     expect(manual?.priority).toBe(0);
   });
 
-  it("queues a resumed keyword's first score without a priority after the weekly scoring", async () => {
+  it("queues a resumed keyword's first score on its own beside the weekly scoring", async () => {
     const { app, keywords } = await seedTrackedApp();
     const [keyword] = keywords;
     await fanOutScoring();
@@ -125,15 +135,12 @@ describe('Store job order (e2e)', () => {
 
     const scores = await scoresOf(keyword.id);
     expect(scores).toHaveLength(2);
-    expect(queuedByAPerson(scores)).toHaveLength(1);
+    expect(firstScoresAmong(scores)).toHaveLength(1);
   });
 
   it('queues the weekly score of a keyword whose first score already ran', async () => {
     const { app } = await seedTrackedApp();
-    await track(app.id, 'habit tracker');
-    const added = await harness.prisma.keyword.findFirstOrThrow({
-      where: { text: 'habit tracker' },
-    });
+    const { keyword: added } = await trackNew(app.id, 'habit tracker');
     const started = recordStarts();
     await runUntilIdle(
       started,
@@ -144,7 +151,7 @@ describe('Store job order (e2e)', () => {
 
     const scores = await scoresOf(added.id);
     expect(scores).toHaveLength(2);
-    expect(queuedByAPerson(scores)).toHaveLength(1);
+    expect(firstScoresAmong(scores)).toHaveLength(1);
   });
 
   it("runs a check a person started before the daily run's checks", async () => {
@@ -161,6 +168,47 @@ describe('Store job order (e2e)', () => {
     expect(manual.length).toBeGreaterThan(0);
     expect(daily.length).toBeGreaterThan(0);
     expect(started).toEqual([...manual, ...daily]);
+  });
+
+  it('runs the first score of a new keyword after the daily run it was added before', async () => {
+    const { app } = await seedTrackedApp();
+    const { scoreId } = await trackNew(app.id, 'habit tracker');
+    await fanOutDaily();
+    const queued = await harness.allJobs(QUEUES.APP_STORE);
+    const started = recordStarts();
+
+    await runUntilIdle(started, queued.length);
+
+    expect(started.filter(isDaily).length).toBeGreaterThan(0);
+    expect(started.at(-1)).toBe(scoreId);
+  });
+
+  it('runs a first score before a weekly scoring queued ahead of it', async () => {
+    const { app } = await seedTrackedApp();
+    await fanOutScoring();
+    const { scoreId } = await trackNew(app.id, 'habit tracker');
+    const queued = await harness.allJobs(QUEUES.APP_STORE);
+    const started = recordStarts();
+
+    await runUntilIdle(started, queued.length);
+
+    const scores = started.filter(isScore);
+    expect(scores).toHaveLength(3);
+    expect(scores[0]).toBe(scoreId);
+  });
+
+  it('runs a waiting first score before the daily run once a person asks for it', async () => {
+    const { app } = await seedTrackedApp();
+    const { keyword, scoreId } = await trackNew(app.id, 'habit tracker');
+    await fanOutDaily();
+
+    await api.post(`/keywords/${keyword.id}/score`).expect(202);
+
+    const queued = await harness.allJobs(QUEUES.APP_STORE);
+    const started = recordStarts();
+    await runUntilIdle(started, queued.length);
+    expect(started.filter((jobId) => jobId === scoreId)).toHaveLength(1);
+    expect(started.indexOf(scoreId)).toBeLessThan(started.findIndex(isDaily));
   });
 
   it('runs deferred work after the daily run', async () => {
