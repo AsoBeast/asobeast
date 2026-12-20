@@ -26,7 +26,7 @@ There is no separate alert schedule. `CRON_DAILY` controls when processing start
 
 ### When the run is late
 
-A slow store does not hold back every alert. When the daily run is still going `ALERT_DEADLINE_HOURS` after it started, four hours by default, AsoBeast sends the report with everything recorded by then. What the run finds afterwards goes out in a second report when it completes, and nothing is sent twice. Action alerts are in that second report, because actions are generated once the run is complete.
+A slow store does not hold back every alert. When the daily run is still going `ALERT_DEADLINE_HOURS` after it started, four hours by default, AsoBeast sends the report with everything recorded by then. What the run finds afterwards goes out in a second report when it completes, and nothing is sent twice. Action alerts are in that second report, because actions are generated once the run has collected everything. A run that is already generating them at the deadline sends one report when it is done.
 
 The instance also logs one error that names the jobs left per store. If your run normally takes longer than four hours, raise `ALERT_DEADLINE_HOURS`, or set it to `0` to always wait for the whole run.
 
