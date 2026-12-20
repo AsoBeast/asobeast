@@ -10,6 +10,7 @@ The daily pipeline has one job: capture every tracked keyword market once per UT
 
 ## Symptoms
 
+- The API logs `the daily run of <date> is not finished after 4 hours` and names the jobs left per store. This is the earliest sign, [`ALERT_DEADLINE_HOURS`](/guides/alerts#when-the-run-is-late) after the start, and the alerts recorded by then have gone out.
 - `daily.run.incomplete` pages, naming the workspaces that fell short.
 - `asobeast_workspace_daily_run_completed_seconds` sits well after the trigger, or does not move at all.
 - The health badge reports a stale pipeline, and `/admin/queues` shows waiting counts that do not drain.
