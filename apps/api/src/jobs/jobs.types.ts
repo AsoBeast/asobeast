@@ -97,6 +97,7 @@ export interface DailyCompletePayload extends FanOutSummary {
 
 export interface AlertDeadlinePayload {
   date: string;
+  reported?: boolean;
 }
 
 export interface RefreshAppPayload extends WorkspaceJobPayload {

@@ -2,7 +2,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Store } from '@prisma/client';
-import { Queue } from 'bullmq';
+import { Job, Queue } from 'bullmq';
 import { AlertFlushService } from '../alerts/alert-flush.service';
 import { Env } from '../config/env';
 import { ErrorTracking } from '../observability/error-tracking.service';
@@ -33,22 +33,27 @@ export class AlertDeadline {
     @InjectQueue(QUEUES.GPLAY) private readonly gplayQueue: Queue,
   ) {}
 
-  async schedule(date: string): Promise<void> {
+  async schedule(date: string, startedAt: Date): Promise<void> {
     if (this.hours === 0) return;
+    const dueAt = startedAt.getTime() + this.hours * HOUR_MS;
     await this.pipelineQueue.add(
       JOBS.ALERT_DEADLINE,
       { date } satisfies AlertDeadlinePayload,
       {
         ...JOB_OPTIONS,
-        delay: this.hours * HOUR_MS,
+        delay: Math.max(dueAt - Date.now(), 0),
         jobId: alertDeadlineJobId(date),
       },
     );
   }
 
-  async enforce(date: string): Promise<void> {
-    if (await this.ledger.isCompleted(date)) return;
-    await this.reportLateRun(date);
+  async enforce(job: Job<AlertDeadlinePayload>): Promise<void> {
+    const { date, reported } = job.data;
+    if (this.hours === 0 || (await this.ledger.isCompleted(date))) return;
+    if (!reported) {
+      await this.reportLateRun(date);
+      await job.updateData({ date, reported: true });
+    }
     await this.defaultAlerts.run(date);
     const sent = await this.alertFlush.flushEveryWorkspace();
     this.logger.log(`alerts sent at the deadline ${JSON.stringify(sent)}`);

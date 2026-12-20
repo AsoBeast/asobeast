@@ -41,7 +41,6 @@ import { requireJobScope } from './job-workspace';
 import {
   actionsGeneratedKey,
   actionsSuppressedKey,
-  AlertDeadlinePayload,
   DailyCompletePayload,
   JOBS,
   QUEUES,
@@ -169,7 +168,7 @@ export class PipelineWorker
       return;
     }
     if (job.name === JOBS.ALERT_DEADLINE) {
-      await this.alertDeadline.enforce((job.data as AlertDeadlinePayload).date);
+      await this.alertDeadline.enforce(job);
       return;
     }
     if (job.name === JOBS.SCORING) {

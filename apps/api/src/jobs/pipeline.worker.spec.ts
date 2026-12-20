@@ -286,9 +286,11 @@ describe('PipelineWorker', () => {
   it('hands the alert deadline of a day to its service', async () => {
     const { worker, alertDeadline, actions } = build();
 
-    await worker.process(job(JOBS.ALERT_DEADLINE, { date: '2026-12-20' }));
+    const deadline = job(JOBS.ALERT_DEADLINE, { date: '2026-12-20' });
 
-    expect(alertDeadline.enforce).toHaveBeenCalledWith('2026-12-20');
+    await worker.process(deadline);
+
+    expect(alertDeadline.enforce).toHaveBeenCalledWith(deadline);
     expect(actions.generateForWorkspace).not.toHaveBeenCalled();
   });
 

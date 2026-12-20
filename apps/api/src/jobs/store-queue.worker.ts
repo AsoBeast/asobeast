@@ -8,7 +8,7 @@ import { PoolCapacity } from '../store-providers/egress/pool-capacity.service';
 import { pause } from '../store-providers/store-deadline';
 import { busyPoolRetryAt } from './busy-pool';
 import { reportJobFailure } from './job-failure';
-import { RequestedWorkShare } from './requested-work-share';
+import { LeaveSlot, RequestedWorkShare } from './requested-work-share';
 import { StoreJobsHandler } from './store-jobs.handler';
 import { withoutRetry } from './unrecoverable';
 
@@ -35,7 +35,9 @@ export abstract class StoreQueueWorker
   }
 
   async process(job: Job, token?: string): Promise<void> {
-    const leave = await this.requestedWork.enter(job, this.worker.concurrency);
+    const leave = await this.delayingWhenBusy(job, token, () =>
+      this.admit(job),
+    );
     if (leave === null) {
       this.logger.debug(`${job.name} #${job.id} lets the daily run go first`);
       const delay = await this.requestedWork.returnInMs();
@@ -43,21 +45,33 @@ export abstract class StoreQueueWorker
       throw new DelayedError();
     }
     try {
-      await this.run(job, token);
+      await this.delayingWhenBusy(job, token, () => this.run(job));
     } finally {
       leave();
     }
   }
 
-  private async run(job: Job, token?: string): Promise<void> {
+  private async admit(job: Job): Promise<LeaveSlot | null> {
+    await this.matchPoolCapacity();
+    return this.requestedWork.enter(job, this.worker.concurrency);
+  }
+
+  private async run(job: Job): Promise<void> {
     const startedAt = Date.now();
     this.logger.debug(`start ${job.name} #${job.id}`);
+    await this.handler.handle(job);
+    this.logger.debug(
+      `done ${job.name} #${job.id} in ${Date.now() - startedAt}ms`,
+    );
+  }
+
+  private async delayingWhenBusy<T>(
+    job: Job,
+    token: string | undefined,
+    work: () => Promise<T>,
+  ): Promise<T> {
     try {
-      await this.matchPoolCapacity();
-      await this.handler.handle(job);
-      this.logger.debug(
-        `done ${job.name} #${job.id} in ${Date.now() - startedAt}ms`,
-      );
+      return await work();
     } catch (error) {
       const retryAt = busyPoolRetryAt(job, error);
       if (retryAt !== null) {

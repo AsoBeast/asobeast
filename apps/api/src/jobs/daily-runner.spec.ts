@@ -111,7 +111,7 @@ describe('DailyRunner', () => {
 
     await runner.run('job-1', due);
 
-    expect(alertDeadline.schedule).toHaveBeenCalledWith('2026-12-07');
+    expect(alertDeadline.schedule).toHaveBeenCalledWith('2026-12-07', due);
   });
 
   it('records the fan out before it rejects with a workspace failure', async () => {
