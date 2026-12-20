@@ -30,7 +30,6 @@ import { ApplePopularitySync } from '../scoring/apple-popularity.sync';
 import { ProxyPoolMaintenance } from '../store-providers/egress/proxy-pool.maintenance';
 import { ActiveWorkspaces } from './active-workspaces';
 import { DailyBudgetService } from './daily-budget.service';
-import { AlertDeadline } from './alert-deadline';
 import { DailyRunner } from './daily-runner';
 import {
   DefaultAlertsRun,
@@ -94,7 +93,6 @@ export class PipelineWorker
     private readonly schedules: PipelineSchedules,
     private readonly storeIndex: StoreIndexService,
     private readonly dailyRunner: DailyRunner,
-    private readonly alertDeadline: AlertDeadline,
   ) {
     super();
   }
@@ -167,10 +165,6 @@ export class PipelineWorker
           defaultAlerts: defaults,
         })}`,
       );
-      return;
-    }
-    if (job.name === JOBS.ALERT_DEADLINE) {
-      await this.alertDeadline.enforce(job);
       return;
     }
     if (job.name === JOBS.SCORING) {

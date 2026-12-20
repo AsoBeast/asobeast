@@ -3,12 +3,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Store } from '@prisma/client';
 import { Job, Queue } from 'bullmq';
+import { ALERT_DELIVERY_JOB_OPTIONS } from '../alerts/alert-delivery-flow';
 import { AlertFlushService } from '../alerts/alert-flush.service';
 import { Env } from '../config/env';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { DailyRunLedger } from './daily-run-ledger';
 import { DefaultAlertsRun } from './default-alerts-run';
-import { JOB_OPTIONS, JOB_PRIORITY } from './job-options';
+import { JOB_PRIORITY } from './job-options';
 import {
   alertDeadlineJobId,
   AlertDeadlinePayload,
@@ -28,7 +29,7 @@ export class AlertDeadline {
     private readonly defaultAlerts: DefaultAlertsRun,
     private readonly alertFlush: AlertFlushService,
     private readonly tracking: ErrorTracking,
-    @InjectQueue(QUEUES.PIPELINE) private readonly pipelineQueue: Queue,
+    @InjectQueue(QUEUES.ALERTS) private readonly alertsQueue: Queue,
     @InjectQueue(QUEUES.APP_STORE) private readonly appStoreQueue: Queue,
     @InjectQueue(QUEUES.GPLAY) private readonly gplayQueue: Queue,
   ) {}
@@ -36,11 +37,11 @@ export class AlertDeadline {
   async schedule(date: string, startedAt: Date): Promise<void> {
     if (this.hours === 0) return;
     const dueAt = startedAt.getTime() + this.hours * HOUR_MS;
-    await this.pipelineQueue.add(
+    await this.alertsQueue.add(
       JOBS.ALERT_DEADLINE,
       { date } satisfies AlertDeadlinePayload,
       {
-        ...JOB_OPTIONS,
+        ...ALERT_DELIVERY_JOB_OPTIONS,
         delay: Math.max(dueAt - Date.now(), 0),
         jobId: alertDeadlineJobId(date),
       },

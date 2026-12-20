@@ -2,7 +2,11 @@ import './helpers/due-daily-run';
 import { AlertBatchPayload } from '@asobeast/shared';
 import { Store } from '@prisma/client';
 import { Job } from 'bullmq';
-import { ActionsGenerator } from '../src/actions/actions.generator';
+import { AuditService } from '../src/audit/audit.service';
+import {
+  ActionsGenerator,
+  emptyActionRun,
+} from '../src/actions/actions.generator';
 import {
   alertDeadlineJobId,
   dailyCompleteJobId,
@@ -23,9 +27,14 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
   let capture: jest.SpyInstance;
   let generate: jest.SpyInstance;
   let finishStore: () => void;
+  let finishHeldWork: () => void;
   let primaryId: string;
 
-  const pipelineJob = (id: string) => harness.queue(QUEUES.PIPELINE).getJob(id);
+  const deadlineJob = () =>
+    harness.queue(QUEUES.ALERTS).getJob(alertDeadlineJobId(utcDateKey()));
+
+  const completionJob = () =>
+    harness.queue(QUEUES.PIPELINE).getJob(dailyCompleteJobId(utcDateKey()));
 
   const startDailyRun = () =>
     harness.pipelineWorker.process({
@@ -35,17 +44,23 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
     } as Job);
 
   const reachDeadline = async () => {
-    const deadline = await pipelineJob(alertDeadlineJobId(utcDateKey()));
+    const deadline = await deadlineJob();
     await deadline?.promote();
     await harness.waitFor(async () =>
       expect(await deadline?.getState()).toBe('completed'),
     );
   };
 
+  const holdOpen = (work: jest.SpyInstance, result?: unknown) => {
+    const held = new Promise((resolve) => {
+      finishHeldWork = () => resolve(result);
+    });
+    work.mockReturnValue(held);
+  };
+
   const runIsComplete = () =>
     harness.waitFor(async () => {
-      const root = await pipelineJob(dailyCompleteJobId(utcDateKey()));
-      expect(await root?.getState()).toBe('completed');
+      expect(await (await completionJob())?.getState()).toBe('completed');
     });
 
   const eventsPerReport = () =>
@@ -59,6 +74,7 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
 
   beforeEach(async () => {
     await harness.reset();
+    finishHeldWork = () => undefined;
     capture = jest
       .spyOn(harness.app.get(ErrorTracking), 'capture')
       .mockReturnValue(undefined);
@@ -82,6 +98,7 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
 
   afterEach(async () => {
     finishStore();
+    finishHeldWork();
     await harness.settle();
     jest.restoreAllMocks();
   });
@@ -119,6 +136,53 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
     ).toBe(0);
   });
 
+  it('sends the alerts on time while the pipeline queue is busy with another job', async () => {
+    const snapshotAll = jest.spyOn(
+      harness.app.get(AuditService),
+      'snapshotAll',
+    );
+    holdOpen(snapshotAll);
+    await startDailyRun();
+    await harness.seedAlert(primaryId, 'before-deadline', 'rank.dropped');
+    const snapshot = await harness
+      .queue(QUEUES.PIPELINE)
+      .add(JOBS.AUDIT_SNAPSHOT, {});
+    await harness.resumeQueues();
+    await harness.waitFor(() => expect(snapshotAll).toHaveBeenCalled());
+
+    await reachDeadline();
+
+    await harness.waitFor(() =>
+      expect(harness.webhookDelivery.send).toHaveBeenCalledTimes(1),
+    );
+    expect(await snapshot.getState()).toBe('active');
+  });
+
+  it('sends the alerts on time while the actions are still generated', async () => {
+    holdOpen(generate, emptyActionRun());
+    finishStore();
+    await startDailyRun();
+    await harness.seedAlert(primaryId, 'before-deadline', 'rank.dropped');
+    await harness.resumeQueues();
+    await harness.waitFor(() => expect(generate).toHaveBeenCalled());
+
+    await reachDeadline();
+
+    await harness.waitFor(() =>
+      expect(harness.webhookDelivery.send).toHaveBeenCalledTimes(1),
+    );
+    expect(await (await completionJob())?.getState()).toBe('active');
+
+    await harness.seedAlert(primaryId, 'during-the-actions', 'rank.dropped');
+    finishHeldWork();
+    await runIsComplete();
+
+    await harness.waitFor(() =>
+      expect(harness.webhookDelivery.send).toHaveBeenCalledTimes(2),
+    );
+    expect(eventsPerReport()).toEqual([1, 1]);
+  });
+
   it('does nothing at the deadline of a finished run', async () => {
     finishStore();
     await startDailyRun();
@@ -137,10 +201,10 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
 
   it('keeps one deadline when the fan out runs again', async () => {
     await startDailyRun();
-    const first = await pipelineJob(alertDeadlineJobId(utcDateKey()));
+    const first = await deadlineJob();
     await startDailyRun();
 
-    const deadlines = (await harness.allJobs(QUEUES.PIPELINE)).filter(
+    const deadlines = (await harness.allJobs(QUEUES.ALERTS)).filter(
       (job) => job.name === JOBS.ALERT_DEADLINE,
     );
     expect(deadlines).toHaveLength(1);
