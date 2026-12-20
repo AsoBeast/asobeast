@@ -361,7 +361,12 @@ describe('KeywordsController (e2e)', () => {
         strict: false,
       });
 
-      const waiting = await queue.getJobs(['wait', 'paused'], 0, -1, true);
+      const waiting = await queue.getJobs(
+        ['wait', 'paused', 'prioritized'],
+        0,
+        -1,
+        true,
+      );
 
       const check = waiting.findIndex(
         (job) => job.id === firstRunCheckJobId(id, keywordId, utcDateKey()),

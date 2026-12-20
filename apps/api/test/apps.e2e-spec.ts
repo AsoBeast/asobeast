@@ -1350,7 +1350,13 @@ describe('AppsController (e2e)', () => {
       app.get<Queue>(getQueueToken(name), { strict: false });
 
     const jobsOn = (name: string): Promise<Job[]> =>
-      queue(name).getJobs(['wait', 'paused', 'delayed', 'waiting-children']);
+      queue(name).getJobs([
+        'wait',
+        'paused',
+        'prioritized',
+        'delayed',
+        'waiting-children',
+      ]);
 
     const countOn = async (name: string, job: string): Promise<number> =>
       (await jobsOn(name)).filter((queued) => queued.name === job).length;
@@ -1381,7 +1387,12 @@ describe('AppsController (e2e)', () => {
       'queues each first check of %s ahead of its first score',
       async (url, name) => {
         const imported = await importApp(url);
-        const waiting = await queue(name).getJobs(['wait'], 0, -1, true);
+        const waiting = await queue(name).getJobs(
+          ['wait', 'prioritized'],
+          0,
+          -1,
+          true,
+        );
         const positionOf = (job: string, keywordId: string): number =>
           waiting.findIndex(
             (queued) =>

@@ -97,15 +97,21 @@ describe('Keyword import (e2e)', () => {
     const counts = await appStoreQueue().getJobCounts(
       'waiting',
       'paused',
+      'prioritized',
       'delayed',
     );
     return Object.values(counts).reduce((total, count) => total + count, 0);
   };
 
   const queuedScores = async (): Promise<number> =>
-    (await appStoreQueue().getJobs(['waiting', 'paused', 'delayed'])).filter(
-      (job) => job.name === JOBS.SCORE_KEYWORD,
-    ).length;
+    (
+      await appStoreQueue().getJobs([
+        'waiting',
+        'paused',
+        'prioritized',
+        'delayed',
+      ])
+    ).filter((job) => job.name === JOBS.SCORE_KEYWORD).length;
 
   beforeAll(async () => {
     execSync('pnpm prisma migrate deploy', {
@@ -562,7 +568,12 @@ describe('Keyword import (e2e)', () => {
       select: { id: true },
     });
     const checked = (
-      await appStoreQueue().getJobs(['waiting', 'paused', 'delayed'])
+      await appStoreQueue().getJobs([
+        'waiting',
+        'paused',
+        'prioritized',
+        'delayed',
+      ])
     )
       .filter((job) => job.name === JOBS.CHECK_KEYWORD)
       .map((job) => job.id);
