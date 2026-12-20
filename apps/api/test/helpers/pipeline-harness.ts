@@ -75,8 +75,9 @@ export interface PipelineHarness {
     appId: string,
     dedupeKey: string,
     event: AlertEventName,
+    workspaceId?: string,
   ) => Promise<void>;
-  seedWebhook: () => Promise<unknown>;
+  seedWebhook: (workspaceId?: string) => Promise<unknown>;
   asWorkspace: <T>(work: () => Promise<T>) => Promise<T>;
   reset: () => Promise<void>;
   settle: () => Promise<void>;
@@ -254,7 +255,12 @@ export async function createPipelineHarness(): Promise<PipelineHarness> {
       return keyword;
     },
 
-    seedAlert: async (appId, dedupeKey, event) => {
+    seedAlert: async (
+      appId,
+      dedupeKey,
+      event,
+      workspaceId = DEFAULT_WORKSPACE_ID,
+    ) => {
       const payload =
         event === 'rank.dropped'
           ? {
@@ -274,7 +280,7 @@ export async function createPipelineHarness(): Promise<PipelineHarness> {
             };
       await prisma.alertEvent.create({
         data: {
-          workspaceId: DEFAULT_WORKSPACE_ID,
+          workspaceId,
           appId,
           event,
           dedupeKey,
@@ -283,10 +289,10 @@ export async function createPipelineHarness(): Promise<PipelineHarness> {
       });
     },
 
-    seedWebhook: () =>
+    seedWebhook: (workspaceId = DEFAULT_WORKSPACE_ID) =>
       prisma.webhook.create({
         data: {
-          workspaceId: DEFAULT_WORKSPACE_ID,
+          workspaceId,
           url: 'https://hooks.example.com/daily',
           events: ['rank.dropped', 'metadata.changed'],
         },
