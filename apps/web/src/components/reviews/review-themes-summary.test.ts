@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { themesSummary } from "./review-themes-summary";
 
-const OPTIONS = { negativeScoreMax: 2, reviews: 200, sort: "newest" } as const;
+const OPTIONS = {
+  negativeScoreMax: 2,
+  reviews: 200,
+  sort: "newest",
+  compared: false,
+} as const;
 
 describe("themesSummary", () => {
   it("compares with the newest 500 reviews of the version and period", () => {
@@ -40,5 +45,12 @@ describe("themesSummary", () => {
 
   it("never claims to compare with every review", () => {
     expect(themesSummary(OPTIONS)).not.toContain("every review");
+  });
+
+  it("explains the words only when there is a comparison", () => {
+    expect(themesSummary({ ...OPTIONS, compared: true })).toBe(
+      `${themesSummary(OPTIONS)} Rising and fading mean that the share of reviews with the phrase at least doubled or halved, with at least 5 reviews behind it. New means no review of the period before has it. No word means a smaller change, or one that could be chance, not that nothing changed.`,
+    );
+    expect(themesSummary(OPTIONS)).not.toContain("Rising");
   });
 });

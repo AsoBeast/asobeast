@@ -12,6 +12,7 @@ import {
 import { AGREEMENT_MISSING } from './asc-http-errors';
 import type { AscKeywordFieldSync } from './asc-keyword-field-sync.service';
 import type { AscFeaturingSync } from './asc-featuring-sync.service';
+import type { AscReviewReplySync } from './asc-review-reply-sync.service';
 import type {
   OpenedConnection,
   StoreConnectionService,
@@ -21,10 +22,13 @@ import type { StoreReportRequester } from './store-report-requester';
 import {
   ADMIN_KEY_NEEDED,
   PARTIAL_SYNC,
+  REPORTS_ROLE_NEEDED,
   AscReportSync,
 } from './asc-report-sync.service';
 import { DiscoveryHeaderError } from './discovery-report';
 import { StoreConnectionRejectedError } from './store-sync-summary';
+
+const VISIBLE = new Set(['111']);
 
 const instance = (id: string, processingDate: string): AscInstance => ({
   id,
@@ -64,6 +68,8 @@ function build(status: OpenedConnection['status'] = 'active') {
       apps: 1,
       reportAccess: 'admin',
       forbidden: false,
+      reportsRefused: false,
+      visible: VISIBLE,
       failed: 0,
     }),
   };
@@ -77,6 +83,9 @@ function build(status: OpenedConnection['status'] = 'active') {
     run: jest
       .fn()
       .mockResolvedValue({ nominations: 0, promoText: 0, events: 0 }),
+  };
+  const reviewReplies = {
+    run: jest.fn().mockResolvedValue({ changed: 0, cleared: 0 }),
   };
   const prisma = {
     storeReportRequest: {
@@ -112,6 +121,7 @@ function build(status: OpenedConnection['status'] = 'active') {
     applier as unknown as StoreReportApplier,
     keywordFields as unknown as AscKeywordFieldSync,
     featuring as unknown as AscFeaturingSync,
+    reviewReplies as unknown as AscReviewReplySync,
   );
   return {
     service,
@@ -122,6 +132,7 @@ function build(status: OpenedConnection['status'] = 'active') {
     prisma,
     keywordFields,
     featuring,
+    reviewReplies,
   };
 }
 
@@ -217,6 +228,8 @@ describe('AscReportSync', () => {
       apps: 2,
       reportAccess: 'admin',
       forbidden: false,
+      reportsRefused: false,
+      visible: VISIBLE,
       failed: 1,
     });
 
@@ -253,6 +266,8 @@ describe('AscReportSync', () => {
       apps: 2,
       reportAccess: 'readOnly',
       forbidden: true,
+      reportsRefused: false,
+      visible: VISIBLE,
       failed: 1,
     });
 
@@ -264,6 +279,39 @@ describe('AscReportSync', () => {
       ADMIN_KEY_NEEDED,
     );
   });
+
+  it.each([true, false])(
+    'keeps the connection of a key that may not read reports, with the final attempt %s',
+    async (finalAttempt) => {
+      const { service, requester, connections, prisma, applier, ...reads } =
+        build();
+      requester.ensure.mockResolvedValue({
+        apps: 1,
+        reportAccess: 'unknown',
+        forbidden: false,
+        reportsRefused: true,
+        visible: VISIBLE,
+        failed: 1,
+      });
+
+      await service.run(finalAttempt);
+
+      expect(connections.markRejected).not.toHaveBeenCalled();
+      expect(prisma.storeReportRequest.findMany).not.toHaveBeenCalled();
+      expect(applier.apply).not.toHaveBeenCalled();
+      expect(reads.keywordFields.run).toHaveBeenCalledTimes(1);
+      expect(reads.featuring.run).toHaveBeenCalledTimes(1);
+      expect(reads.reviewReplies.run).toHaveBeenCalledTimes(1);
+      expect(connections.markSynced).toHaveBeenCalledWith(
+        'APP_STORE',
+        'unknown',
+        REPORTS_ROLE_NEEDED,
+      );
+      expect(REPORTS_ROLE_NEEDED).toBe(
+        'This key cannot read reports, so the store funnel stays empty. Connect a key with the Admin role to fill it.',
+      );
+    },
+  );
 
   it('clears the warning on an attempt that is not the last when nothing failed', async () => {
     const { service, connections } = build();
@@ -338,6 +386,8 @@ describe('AscReportSync', () => {
       apps: 1,
       reportAccess: 'readOnly',
       forbidden: true,
+      reportsRefused: false,
+      visible: VISIBLE,
     });
 
     await service.run();
@@ -650,6 +700,77 @@ describe('AscReportSync', () => {
 
     await expect(service.run()).resolves.toMatchObject({ rateLimited: true });
     expect(featuring.run).not.toHaveBeenCalled();
+  });
+
+  it('reads the replies after the featuring reads, also when the download failed', async () => {
+    const good = build();
+    const failed = build();
+    failed.applier.apply.mockRejectedValue(new Error('down'));
+
+    await good.service.run();
+    await expect(failed.service.run()).rejects.toThrow('down');
+
+    for (const { featuring, reviewReplies } of [good, failed]) {
+      expect(reviewReplies.run).toHaveBeenCalledTimes(1);
+      expect(featuring.run.mock.invocationCallOrder[0]).toBeLessThan(
+        reviewReplies.run.mock.invocationCallOrder[0],
+      );
+    }
+  });
+
+  it('reads the replies of the apps the key can see', async () => {
+    const { service, reviewReplies } = build();
+
+    await service.run();
+
+    expect(reviewReplies.run).toHaveBeenCalledWith(VISIBLE);
+  });
+
+  it('reports the replies it read', async () => {
+    const { service, reviewReplies } = build();
+    reviewReplies.run.mockResolvedValue({ changed: 4, cleared: 1 });
+
+    await expect(service.run()).resolves.toMatchObject({
+      replies: 4,
+      repliesCleared: 1,
+    });
+  });
+
+  it('does not read replies after a rate limit', async () => {
+    const { service, featuring, reviewReplies } = build();
+    featuring.run.mockRejectedValue(
+      new AscRateLimitedError('slow down', 429, null),
+    );
+
+    await expect(service.run()).resolves.toMatchObject({ rateLimited: true });
+    expect(reviewReplies.run).not.toHaveBeenCalled();
+  });
+
+  it('flags a rate limit of the reply read instead of failing the run', async () => {
+    const { service, reviewReplies } = build();
+    reviewReplies.run.mockRejectedValue(
+      new AscRateLimitedError('slow down', 429, null),
+    );
+
+    await expect(service.run()).resolves.toMatchObject({ rateLimited: true });
+  });
+
+  it('keeps the run when the reply read fails', async () => {
+    const { service, reviewReplies, connections } = build();
+    reviewReplies.run.mockRejectedValue(new Error('the replies exploded'));
+
+    await expect(service.run()).resolves.toMatchObject({ replies: 0 });
+    expect(connections.markSynced).toHaveBeenCalled();
+  });
+
+  it('marks the connection rejected when the reply read finds the key refused', async () => {
+    const { service, reviewReplies, connections } = build();
+    reviewReplies.run.mockRejectedValue(
+      new AscRejectedKeyError('refused', 401, null),
+    );
+
+    await expect(service.run()).rejects.toThrow(UnrecoverableError);
+    expect(connections.markRejected).toHaveBeenCalled();
   });
 
   it('never rejects the key over a detailed instance and keeps applying the standard ones', async () => {

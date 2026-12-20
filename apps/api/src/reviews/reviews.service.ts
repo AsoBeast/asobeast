@@ -27,11 +27,8 @@ import { SyncReviewsPayload } from '../jobs/jobs.types';
 import { sortVersionsNewestFirst } from './version-order';
 import { HOME_LISTING, NEWEST_FIRST } from '../apps/listing';
 import { reviewOrder, ReviewScope, reviewsWhere } from './review-list-query';
-import {
-  ReviewReplyRow,
-  toReviewReplyItem,
-  WITH_POSTER,
-} from './review-reply.mapper';
+import { toReviewItem } from './review-item.mapper';
+import { WITH_POSTER } from './review-reply.mapper';
 import { ReviewAlerts } from './review-alerts';
 import { ReviewInserts } from './review-inserts';
 import {
@@ -41,8 +38,6 @@ import {
   unsyncedReviewLanguages,
 } from './review-languages';
 import type { ReviewSpikeApp } from './review-spike-alerts.service';
-import { textLanguage } from '../common/text-language';
-import { toReviewTranslation, TranslationColumns } from './review-translation';
 import { StoredReview, storedReviewChanges } from './stored-review-changes';
 
 export interface ReviewListFilters extends ReviewScope {
@@ -303,7 +298,7 @@ export class ReviewsService {
     };
 
     return {
-      reviews: reviews.map((review) => this.toReviewItem(review)),
+      reviews: reviews.map(toReviewItem),
       total,
       counts,
       versions: sortVersionsNewestFirst(
@@ -311,38 +306,6 @@ export class ReviewsService {
           .map((row) => row.version)
           .filter((version): version is string => version !== null),
       ),
-    };
-  }
-
-  private toReviewItem(
-    review: TranslationColumns & {
-      id: string;
-      reviewId: string;
-      userName: string | null;
-      score: number;
-      title: string | null;
-      text: string;
-      version: string | null;
-      reviewedAt: Date | null;
-      repliedAt: Date | null;
-      replyText: string | null;
-      reply: ReviewReplyRow | null;
-    },
-  ): ReviewItem {
-    return {
-      id: review.id,
-      reviewId: review.reviewId,
-      userName: review.userName,
-      score: review.score,
-      title: review.title,
-      text: review.text,
-      version: review.version,
-      reviewedAt: review.reviewedAt ? review.reviewedAt.toISOString() : null,
-      repliedAt: review.repliedAt ? review.repliedAt.toISOString() : null,
-      replyText: review.replyText,
-      reply: review.reply ? toReviewReplyItem(review.reply) : null,
-      language: textLanguage(`${review.title ?? ''} ${review.text}`),
-      translation: toReviewTranslation(review),
     };
   }
 
@@ -354,7 +317,7 @@ export class ReviewsService {
     if (!review) {
       throw new NotFoundException(`Review ${reviewId} not found`);
     }
-    return this.toReviewItem(review);
+    return toReviewItem(review);
   }
 
   async histogram(appId: string): Promise<RatingsHistogram> {

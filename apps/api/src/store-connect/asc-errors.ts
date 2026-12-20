@@ -63,11 +63,15 @@ const REVIEW_RESOURCE =
   /^\/v1\/(customerReviewResponses|customerReviews|apps\/[^/]+\/customerReviews)(\/|\?|$)/;
 const LISTING_READ_RESOURCE =
   /^\/v1\/(apps\/[^/]+\/appStoreVersions|appStoreVersions\/[^/]+\/appStoreVersionLocalizations)(\/|\?|$)/;
+const REPORT_LIST_RESOURCE =
+  /^\/v1\/apps\/[^/]+\/analyticsReportRequests(\/|\?|$)/;
 const NOMINATIONS_RESOURCE = /^\/v1\/nominations(\/|\?|$)/;
 const APP_EVENTS_RESOURCE = /^\/v1\/apps\/[^/]+\/appEvents(\/|\?|$)/;
 
 const isForbiddenCodedResource = (path: string): boolean =>
-  REVIEW_RESOURCE.test(path) || LISTING_READ_RESOURCE.test(path);
+  REVIEW_RESOURCE.test(path) ||
+  LISTING_READ_RESOURCE.test(path) ||
+  REPORT_LIST_RESOURCE.test(path);
 
 const isRoleRefusal = (
   response: AscResponse,

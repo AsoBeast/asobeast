@@ -45,6 +45,18 @@ export interface PlayReply {
   lastEdited: Date;
 }
 
+export type PlayReplyRead =
+  { checked: true; reply: PlayReply | null } | { checked: false };
+
+interface ReviewAnswer {
+  comments?: {
+    developerComment?: {
+      text?: string;
+      lastModified?: { seconds?: string | number };
+    };
+  }[];
+}
+
 interface ReplyAnswer {
   result?: {
     replyText?: string;
@@ -112,11 +124,11 @@ function forbiddenErrorOf(
     : new PlayForbiddenError(message, status);
 }
 
-function replyErrorOf(response: GcsResponse): GcsError {
+function reviewErrorOf(response: GcsResponse, asked: string): GcsError {
   const { status } = response;
   const error = googleErrorOf(response.body);
   const message =
-    googleMessage(error) ?? `Google answered ${status} to the reply`;
+    googleMessage(error) ?? `Google answered ${status} to ${asked}`;
   if (status === 400) return new PlayReplyRefusedError(message, status);
   if (status === 401) return new GcsRejectedError(message, status);
   if (status === 403) return forbiddenErrorOf(error, message, status);
@@ -125,12 +137,28 @@ function replyErrorOf(response: GcsResponse): GcsError {
   return new GcsError(message, status);
 }
 
-const editedAt = (seconds: string | number | undefined): Date => {
+const UNCHECKABLE_STATUSES = new Set([400, 404]);
+const UNREADABLE_REVIEW =
+  'Google Play answered with something AsoBeast could not read';
+
+const editedAt = (seconds: string | number | undefined): Date | null => {
   const epoch = Number(seconds);
-  return Number.isFinite(epoch) && epoch > 0
-    ? new Date(epoch * 1000)
-    : new Date();
+  return Number.isFinite(epoch) && epoch > 0 ? new Date(epoch * 1000) : null;
 };
+
+function developerReplyIn(body: unknown): PlayReply | null {
+  const comments = (body as ReviewAnswer | null)?.comments;
+  if (!Array.isArray(comments)) throw new GcsError(UNREADABLE_REVIEW, 502);
+  const reply = comments.find(
+    ({ developerComment }) => developerComment,
+  )?.developerComment;
+  if (!reply) return null;
+  const lastEdited = editedAt(reply.lastModified?.seconds);
+  if (!reply.text?.trim() || !lastEdited) {
+    throw new GcsError(UNREADABLE_REVIEW, 502);
+  }
+  return { replyText: reply.text, lastEdited };
+}
 
 export class PlayPublisherApi {
   private readonly tokens: GoogleTokenCache;
@@ -146,6 +174,20 @@ export class PlayPublisherApi {
     );
   }
 
+  async currentReply(
+    packageName: string,
+    reviewId: string,
+  ): Promise<PlayReplyRead> {
+    const response = await this.transport({
+      method: 'GET',
+      url: this.reviewUrl(packageName, reviewId),
+      bearer: await this.tokens.get(),
+    });
+    if (UNCHECKABLE_STATUSES.has(response.status)) return { checked: false };
+    if (!isSuccess(response)) throw reviewErrorOf(response, 'the review read');
+    return { checked: true, reply: developerReplyIn(response.body) };
+  }
+
   async reply(
     packageName: string,
     reviewId: string,
@@ -153,15 +195,19 @@ export class PlayPublisherApi {
   ): Promise<PlayReply> {
     const response = await this.transport({
       method: 'POST',
-      url: `${this.origins.publisher}/androidpublisher/v3/applications/${encodeURIComponent(packageName)}/reviews/${encodeURIComponent(reviewId)}:reply`,
+      url: `${this.reviewUrl(packageName, reviewId)}:reply`,
       bearer: await this.tokens.get(),
       json: { replyText: text },
     });
-    if (!isSuccess(response)) throw replyErrorOf(response);
+    if (!isSuccess(response)) throw reviewErrorOf(response, 'the reply');
     const result = (response.body as ReplyAnswer | null)?.result;
     return {
       replyText: result?.replyText ?? text,
-      lastEdited: editedAt(result?.lastEdited?.seconds),
+      lastEdited: editedAt(result?.lastEdited?.seconds) ?? new Date(),
     };
+  }
+
+  private reviewUrl(packageName: string, reviewId: string): string {
+    return `${this.origins.publisher}/androidpublisher/v3/applications/${encodeURIComponent(packageName)}/reviews/${encodeURIComponent(reviewId)}`;
   }
 }

@@ -12,6 +12,18 @@ export const MESSAGE_ARGUMENTS = {
       "position": "text"
     },
     "unnamedApp": {},
+    "competitorRatingJump": {
+      "app": "text",
+      "added": "text",
+      "date": "text",
+      "times": "text",
+      "usual": "text"
+    },
+    "competitorRatingJumpFromNone": {
+      "app": "text",
+      "added": "text",
+      "date": "text"
+    },
     "funnelSpike": {
       "metric": "text",
       "app": "text",

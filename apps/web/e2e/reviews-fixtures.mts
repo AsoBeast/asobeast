@@ -1,4 +1,8 @@
-import type { RatingsHistory } from "@asobeast/shared";
+import type {
+  RatingsHistory,
+  ReviewThemes,
+  ReviewThemesComparison,
+} from "@asobeast/shared";
 import {
   GROWING_PLAY_HISTORY,
   GROWING_RATINGS_HISTORY,
@@ -14,6 +18,8 @@ export const RATINGS_HISTORY_COOKIE = "e2e_ratings";
 export const HISTOGRAM_FAILING_COOKIE = "e2e_histogram_failing";
 
 export const RIVALS_FAILING_COOKIE = "e2e_rivals_failing";
+
+export const COMPARED_THEMES_COOKIE = "e2e_themes_compared";
 
 const SHORT_RATINGS_HISTORY: RatingsHistory = {
   points: [
@@ -97,3 +103,75 @@ export const RATINGS_HISTORY_SETS: Record<string, RatingsHistory> = {
   playBare: BARE_PLAY_RATINGS_HISTORY,
   playThin: THIN_PLAY_RATINGS_HISTORY,
 };
+
+const THEMES_COMPARISON: ReviewThemesComparison = {
+  period: { from: utcDaysAgo(30), to: utcDaysAgo(0), reviews: 80 },
+  previous: { from: utcDaysAgo(61), to: utcDaysAgo(31), reviews: 500 },
+  faded: [
+    {
+      phrase: "encountered a fatal error",
+      kind: "complaint",
+      periodMentions: 0,
+      previousMentions: 45,
+    },
+    {
+      phrase: "easy to use widget",
+      kind: "praise",
+      periodMentions: 1,
+      previousMentions: 40,
+    },
+  ],
+};
+
+const COMPARED_THEMES: ReviewThemes = {
+  themes: [
+    {
+      phrase: "crashes",
+      kind: "complaint",
+      mentions: 12,
+      negative: 11,
+      change: "rising",
+      periodMentions: 12,
+      previousMentions: 24,
+    },
+    {
+      phrase: "cannot restore purchases",
+      kind: "complaint",
+      mentions: 8,
+      negative: 8,
+      change: "new",
+      periodMentions: 8,
+      previousMentions: 0,
+    },
+    {
+      phrase: "dark mode",
+      kind: "complaint",
+      mentions: 9,
+      negative: 6,
+      change: "steady",
+      periodMentions: 9,
+      previousMentions: 50,
+    },
+    {
+      phrase: "focus timer",
+      kind: "praise",
+      mentions: 2,
+      negative: 0,
+      change: "fading",
+      periodMentions: 2,
+      previousMentions: 60,
+    },
+  ],
+  reviews: 80,
+  negativeScoreMax: 2,
+  comparison: THEMES_COMPARISON,
+};
+
+export function comparedThemesOf(
+  themes: ReviewThemes,
+  state: string | undefined,
+): ReviewThemes {
+  if (state === "few") return { ...themes, comparison: null };
+  if (state === "faded") return { ...COMPARED_THEMES, themes: [] };
+  return COMPARED_THEMES;
+}

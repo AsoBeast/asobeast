@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Page, Response } from "@playwright/test";
 import type { ApiErrorEnvelope } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
 import {
@@ -9,6 +9,7 @@ import {
 } from "./fixtures.mts";
 import { fulfillJson } from "./plan-helpers.mts";
 import { seedCookies } from "./routes.mts";
+import { STORE_CONNECTION_COOKIE } from "./store-connections.mts";
 
 const MOCK_API_URL = `http://localhost:${process.env.MOCK_API_PORT ?? 4100}`;
 const REPLIES_PAGE = `/apps/${APP_REPLIES_ID}/reviews`;
@@ -32,6 +33,9 @@ const composer = (page: Page) =>
 
 const strip = (page: Page) =>
   page.getByRole("tablist", { name: "Reply status" });
+
+const isReplySave = (response: Response) =>
+  response.request().method() === "PATCH" && response.url().endsWith("/reply");
 
 test("writing a reply by hand saves it and the list shows a draft", async ({
   page,
@@ -308,6 +312,61 @@ test("the first click after typing marks the review while the text saves", async
   await expect(
     composer(page).getByRole("textbox", { name: "Reply text" }),
   ).toHaveValue("Dark mode ships next month.");
+});
+
+test("holds Post, Copy and Mark as replied until {author} is gone", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [STORE_CONNECTION_COOKIE]: "active" });
+  await page.goto(`${REPLIES_PAGE}?reply=rep-3`);
+  const field = composer(page).getByRole("textbox", { name: "Reply text" });
+  const held = ["Post to App Store", "Copy", "Mark as replied"].map((name) =>
+    composer(page).getByRole("button", { name }),
+  );
+  const notice = composer(page).getByText(
+    "Replace {author} with your own words. Post, Copy and Mark as replied wait until then.",
+  );
+
+  await field.fill("Hi {author}");
+  await expect(notice).toBeVisible();
+  for (const button of held) await expect(button).toBeDisabled();
+  await expect(field).toHaveAccessibleDescription(/Replace \{author\}/);
+  await Promise.all([page.waitForResponse(isReplySave), field.blur()]);
+
+  await page.reload();
+  await expect(field).toHaveValue("Hi {author}");
+  await expect(notice).toBeVisible();
+  for (const button of held) await expect(button).toBeDisabled();
+
+  await field.fill("Hi Jordan");
+  await expect(notice).toBeHidden();
+  for (const button of held) await expect(button).toBeEnabled();
+});
+
+test("Undo of a marked reply that holds a variable moves focus to the text", async ({
+  page,
+}) => {
+  await page.goto(`${REPLIES_PAGE}?reply=rep-2`);
+  await composer(page).getByRole("button", { name: "Mark as replied" }).click();
+  const undo = composer(page).getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+
+  await composer(page)
+    .getByRole("textbox", { name: "Reply text" })
+    .fill("Hi {author}");
+
+  await expect(
+    composer(page).getByRole("button", { name: "Copy" }),
+  ).toBeDisabled();
+  await undo.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    composer(page).getByRole("button", { name: "Mark as replied" }),
+  ).toBeDisabled();
+  await expect(
+    composer(page).getByRole("textbox", { name: "Reply text" }),
+  ).toBeFocused();
 });
 
 test("discarding a reply asks first and clears the draft", async ({ page }) => {

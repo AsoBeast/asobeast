@@ -81,6 +81,7 @@ export const EXPORT_TABLE_KEYS: readonly ExportTableKey[] = [
   { name: 'appAnnotation', key: ID },
   { name: 'review', key: ID },
   { name: 'reviewReply', key: ['reviewId'] },
+  { name: 'reviewReplyTemplate', key: ID },
   { name: 'changeEvent', key: ID },
   { name: 'snapshotScreenshot', key: ['snapshotId', 'position'] },
   { name: 'auditInsight', key: ['appId'] },

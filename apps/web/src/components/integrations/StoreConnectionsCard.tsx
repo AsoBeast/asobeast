@@ -51,6 +51,8 @@ import {
   type StoreConsoleCopy,
   needsAdminKey,
   replyAccessLine,
+  reviewAccessLine,
+  type StatusLine,
   verifiedLine,
 } from "@/lib/store-connection-copy";
 import { ConnectAppStoreDialog } from "./ConnectAppStoreDialog";
@@ -186,6 +188,18 @@ function ConnectionActions({ item }: { item: StoreConnectionItem }) {
 
 const CONNECTED_TERM = "Connected";
 
+function AccessValue({ line }: { line: StatusLine }) {
+  return (
+    <span
+      className={
+        line.tone === "warning" ? "text-warning" : "text-muted-foreground"
+      }
+    >
+      {line.text}
+    </span>
+  );
+}
+
 function ConnectionDetails({
   item,
   actions,
@@ -195,7 +209,7 @@ function ConnectionDetails({
 }) {
   const zone = useViewerZone();
   const status = connectionStatusLine(item);
-  const replies = replyAccessLine(item);
+  const reading = reviewAccessLine(item);
   const warned = status.tone === "warning";
 
   return (
@@ -212,18 +226,16 @@ function ConnectionDetails({
               })),
             {
               term: "Review replies",
-              value: (
-                <span
-                  className={
-                    replies.tone === "warning"
-                      ? "text-warning"
-                      : "text-muted-foreground"
-                  }
-                >
-                  {replies.text}
-                </span>
-              ),
+              value: <AccessValue line={replyAccessLine(item)} />,
             },
+            ...(reading
+              ? [
+                  {
+                    term: "Replies from App Store Connect",
+                    value: <AccessValue line={reading} />,
+                  },
+                ]
+              : []),
           ]}
         />
         <p

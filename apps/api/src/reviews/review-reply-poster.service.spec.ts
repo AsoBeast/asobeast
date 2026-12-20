@@ -18,8 +18,12 @@ import { PlayForbiddenError } from '../store-connect/play/play-publisher-api';
 import type { PlayPublisherApi } from '../store-connect/play/play-publisher-api';
 import type { StoreConnectionService } from '../store-connect/store-connection.service';
 import type { AscReviewLocator } from './asc-review-locator.service';
-import { REPLY_ROLE_NEEDED } from './review-reply-post-errors';
 import {
+  APP_OUTSIDE_TEAM,
+  REPLY_ROLE_NEEDED,
+} from './review-reply-post-errors';
+import {
+  CHANGED_MEANWHILE,
   NO_KEPT_REPLY,
   NOTHING_POSTED,
   OWN_APPS_ONLY,
@@ -27,6 +31,7 @@ import {
   ReviewReplyPoster,
 } from './review-reply-poster.service';
 import type { ReviewsService } from './reviews.service';
+import { StoreReplyChangedError } from './store-reply-changed.error';
 
 const EDITED = new Date('2026-10-20T08:00:00.000Z');
 
@@ -65,6 +70,7 @@ function harness(options: Options = {}) {
   const prisma = {
     app: {
       findFirst: jest.fn().mockResolvedValue({
+        id: 'app-1',
         store,
         storeAppId: store === 'APP_STORE' ? '1234' : 'com.focus',
         country: 'us',
@@ -80,12 +86,14 @@ function harness(options: Options = {}) {
         title: 'Crashes',
         text: 'It crashes',
         reviewedAt: EDITED,
+        storeReviewId: options.storeReviewId ?? null,
+        repliedAt: null,
+        replyText: null,
         reply:
           options.text === null
             ? null
             : {
                 text: options.text ?? '  Thanks, fixed in 3.5  ',
-                storeReviewId: options.storeReviewId ?? null,
                 storeResponseId: options.storeResponseId ?? null,
                 postedAt: options.postedAt ?? null,
               },
@@ -96,12 +104,14 @@ function harness(options: Options = {}) {
     ),
   };
   const asc = {
+    seesApp: jest.fn().mockResolvedValue(true),
     respond: jest.fn().mockResolvedValue({
       id: 'response-1',
       state: 'PENDING_PUBLISH',
       lastModifiedDate: '',
     }),
     deleteResponse: jest.fn().mockResolvedValue(undefined),
+    currentReview: jest.fn().mockResolvedValue({ rating: 2, reply: null }),
   };
   const play = {
     reply: jest.fn().mockResolvedValue({ replyText: 'x', lastEdited: EDITED }),
@@ -129,7 +139,17 @@ function harness(options: Options = {}) {
     locator as unknown as AscReviewLocator,
     reviews as unknown as ReviewsService,
   );
-  return { poster, prisma, asc, play, connections, locator, writes, tx };
+  return {
+    poster,
+    prisma,
+    asc,
+    play,
+    connections,
+    locator,
+    reviews,
+    writes,
+    tx,
+  };
 }
 
 describe('ReviewReplyPoster', () => {
@@ -200,8 +220,12 @@ describe('ReviewReplyPoster', () => {
 
     expect(locator.locate).toHaveBeenCalledWith(
       asc,
-      expect.objectContaining({ storeAppId: '1234', country: 'us' }),
-      expect.objectContaining({ id: 'rev-1' }),
+      expect.objectContaining({
+        id: 'app-1',
+        storeAppId: '1234',
+        country: 'us',
+      }),
+      expect.objectContaining({ id: 'rev-1', storeReviewId: null }),
     );
     expect(asc.respond).toHaveBeenCalledWith(
       'asc-review-9',
@@ -210,10 +234,10 @@ describe('ReviewReplyPoster', () => {
     expect(writes.reply).toMatchObject({
       postedText: 'Thanks, fixed in 3.5',
       postState: 'pending',
-      storeReviewId: 'asc-review-9',
       storeResponseId: 'response-1',
       postedByUserId: 'user-1',
     });
+    expect(writes.reply).not.toHaveProperty('storeReviewId');
     const { postedAt, repliedAt } = writes.reply as Record<string, Date>;
     expect(postedAt).toBeInstanceOf(Date);
     expect(repliedAt).toBe(postedAt);
@@ -256,14 +280,14 @@ describe('ReviewReplyPoster', () => {
     const [, , relocated] = locator.locate.mock.lastCall as [
       unknown,
       unknown,
-      { reply: { storeReviewId: string | null } },
+      { storeReviewId: string | null },
     ];
-    expect(relocated.reply.storeReviewId).toBeNull();
+    expect(relocated.storeReviewId).toBeNull();
     expect(asc.respond).toHaveBeenLastCalledWith(
       'asc-fresh',
       'Thanks, fixed in 3.5',
     );
-    expect(writes.reply).toMatchObject({ storeReviewId: 'asc-fresh' });
+    expect(writes.reply).not.toHaveProperty('storeReviewId');
   });
 
   it('does not locate again after a 404 on a review it just located', async () => {
@@ -321,6 +345,23 @@ describe('ReviewReplyPoster', () => {
     });
   });
 
+  it('records the first reply and its score only while the store shows none', async () => {
+    const { poster, tx } = harness({ store: 'GOOGLE_PLAY' });
+
+    await poster.post('app-1', 'rev-1', 'user-1');
+
+    expect(tx.review.updateMany.mock.calls.map(([args]) => args)).toEqual([
+      {
+        where: { id: 'rev-1', appId: 'app-1', repliedAt: null, score: 2 },
+        data: { firstRepliedAt: EDITED, scoreAtReply: 2 },
+      },
+      {
+        where: { id: 'rev-1', appId: 'app-1' },
+        data: { repliedAt: EDITED, replyText: 'Thanks, fixed in 3.5' },
+      },
+    ]);
+  });
+
   it.each([
     ['APP_STORE' as const, new AscForbiddenError('no', 403, 'FORBIDDEN_ERROR')],
     ['GOOGLE_PLAY' as const, new PlayForbiddenError('no', 403)],
@@ -343,6 +384,42 @@ describe('ReviewReplyPoster', () => {
     },
   );
 
+  it.each([
+    ['post', 'respond'],
+    ['withdraw', 'deleteResponse'],
+  ] as const)(
+    'names the team of an app the key cannot see on a %s and marks nothing',
+    async (action, call) => {
+      const { poster, asc, connections, tx } = harness({
+        postedAt: EDITED,
+        storeResponseId: 'response-1',
+      });
+      asc[call].mockRejectedValueOnce(
+        new AscForbiddenError('no', 403, 'FORBIDDEN_ERROR'),
+      );
+      asc.seesApp.mockResolvedValueOnce(false);
+
+      const refusal = poster[action]('app-1', 'rev-1', 'user-1');
+      await expect(refusal).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(refusal).rejects.toThrow(APP_OUTSIDE_TEAM);
+      expect(asc.seesApp).toHaveBeenCalledWith('1234');
+      expect(connections.markReplyAccess).not.toHaveBeenCalled();
+      expect(connections.markRejected).not.toHaveBeenCalled();
+      expect(tx.review.updateMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('asks for the app only after a role refusal', async () => {
+    const { poster, asc } = harness();
+    await poster.post('app-1', 'rev-1', 'user-1');
+    asc.respond.mockRejectedValueOnce(new AscError('no', 409, 'ENTITY_ERROR'));
+    await expect(
+      poster.post('app-1', 'rev-1', 'user-1'),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+
+    expect(asc.seesApp).not.toHaveBeenCalled();
+  });
+
   it('turns a rejected key into 422 and marks the connection rejected', async () => {
     const { poster, asc, connections, tx } = harness();
     asc.respond.mockRejectedValueOnce(
@@ -360,7 +437,59 @@ describe('ReviewReplyPoster', () => {
     expect(tx.reviewReply.upsert).not.toHaveBeenCalled();
   });
 
-  it('withdraws an app store response and clears both halves', async () => {
+  describe('when the store holds another reply', () => {
+    const THEIRS = 'A teammate answered';
+
+    const refusedWith = async (count: number, replyText: string | null) => {
+      const { poster, asc, reviews, tx } = harness();
+      asc.currentReview.mockResolvedValueOnce({
+        rating: 2,
+        reply: {
+          responseId: 'response-9',
+          text: THEIRS,
+          repliedAt: EDITED,
+          state: 'PUBLISHED',
+        },
+      });
+      tx.review.updateMany.mockResolvedValueOnce({ count });
+      const review = { id: 'rev-1', replyText };
+      reviews.item.mockResolvedValueOnce(review);
+
+      const refusal: unknown = await poster
+        .post('app-1', 'rev-1', 'user-1', { onlyIfUnchanged: true })
+        .catch((error: unknown) => error);
+
+      expect(asc.respond).not.toHaveBeenCalled();
+      expect(tx.reviewReply.upsert).not.toHaveBeenCalled();
+      return { refusal, review };
+    };
+
+    it.each([
+      ['this write', 1],
+      ['a sync that came first', 0],
+    ])('shows it when %s stored it', async (_, count) => {
+      const { refusal, review } = await refusedWith(count, THEIRS);
+
+      expect(refusal).toBeInstanceOf(StoreReplyChangedError);
+      expect((refusal as StoreReplyChangedError).detail).toEqual({
+        code: 'STORE_REPLY_CHANGED',
+        text: THEIRS,
+        review,
+      });
+    });
+
+    it.each([
+      ['no reply', null],
+      ['another reply', 'An older answer'],
+    ])('asks to try again when the review holds %s', async (_, replyText) => {
+      const { refusal } = await refusedWith(0, replyText);
+
+      expect(refusal).toBeInstanceOf(ConflictException);
+      expect((refusal as ConflictException).message).toBe(CHANGED_MEANWHILE);
+    });
+  });
+
+  it('withdraws an app store response, clears both halves and keeps the response id', async () => {
     const { poster, asc, writes } = harness({
       postedAt: EDITED,
       storeResponseId: 'response-1',
@@ -373,11 +502,15 @@ describe('ReviewReplyPoster', () => {
       postedAt: null,
       postedText: null,
       postState: null,
-      storeResponseId: null,
       postedByUserId: null,
       repliedAt: null,
     });
-    expect(writes.review).toEqual({ repliedAt: null, replyText: null });
+    expect(writes.review).toEqual({
+      repliedAt: null,
+      replyText: null,
+      firstRepliedAt: null,
+      scoreAtReply: null,
+    });
   });
 
   it('refuses to withdraw a google play reply with 409', async () => {

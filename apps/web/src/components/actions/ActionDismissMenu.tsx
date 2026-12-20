@@ -18,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ACTION_DISMISS_REASON_LABEL } from "./action-history";
-import { useBusyMenu } from "./use-busy-menu";
+import { useBusyMenu } from "@/lib/use-busy-menu";
 
 type OnDismiss = (reason?: ActionDismissReason) => void;
 

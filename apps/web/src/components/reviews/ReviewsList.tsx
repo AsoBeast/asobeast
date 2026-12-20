@@ -2,7 +2,7 @@
 
 import { Suspense, startTransition, useDeferredValue, useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { storefrontLanguage, type ReviewSort } from "@asobeast/shared";
+import type { ReviewSort } from "@asobeast/shared";
 import {
   PANEL_ACTION,
   PANEL_BLEED,
@@ -22,9 +22,10 @@ import { formatNumber } from "@/lib/format";
 import { appDetailOptions, reviewsOptions } from "@/lib/queries";
 import { useViewerZone } from "@/lib/use-viewer-zone";
 import { cn } from "@/lib/utils";
-import { ReplyComposer } from "./ReplyComposer";
+import { AppReplyStats } from "./AppReplyStats";
 import { ReplyStateSwitch } from "./ReplyStateSwitch";
-import { ReviewCard } from "./ReviewCard";
+import { SORT_WORDS } from "./ReviewFilterControls";
+import { ReviewRow } from "./ReviewRow";
 import { ReviewsToolbar } from "./ReviewsToolbar";
 import { REPLY_STATES_GUIDE } from "./reply-state";
 import {
@@ -34,14 +35,9 @@ import {
   type ReviewView,
 } from "./review-filters";
 import { matchesReviewQuery, quotedPhrase } from "./review-search";
-import { reviewActionLabel, reviewTwins } from "./review-subject";
+import { reviewTwins } from "./review-subject";
 import { ReplySwitchSkeleton, ReviewsListSkeleton } from "./skeletons";
 import { useReviewView } from "./use-review-view";
-
-const SORT_WORDS: Record<ReviewSort, string> = {
-  newest: "newest first",
-  lowest: "lowest first",
-};
 
 const EMPTY_STATE = "px-4 py-12";
 
@@ -178,55 +174,24 @@ function ReviewCards({
         />
       ) : (
         <div className="divide-y divide-border-subtle">
-          {shown.map((review) => {
-            const twin = twins.get(review.id);
-            return (
-              <ReviewCard
-                key={review.id}
-                appId={id}
-                store={app.store}
-                fallbackLanguage={storefrontLanguage(app.country)}
-                review={review}
-                twin={twin}
-                open={reply === review.id}
-                actions={
-                  reply === review.id ? null : (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="ml-auto"
-                      autoFocus={closed === review.id}
-                      aria-label={reviewActionLabel(
-                        review.reply?.text ? "Edit reply to" : "Reply to",
-                        review,
-                        zone,
-                        twin,
-                      )}
-                      onClick={() => {
-                        setClosed(null);
-                        onReply(review.id);
-                      }}
-                    >
-                      {review.reply?.text ? "Edit reply" : "Reply"}
-                    </Button>
-                  )
-                }
-              >
-                {reply === review.id ? (
-                  <ReplyComposer
-                    appId={id}
-                    review={review}
-                    store={app.store}
-                    storeAppId={app.storeAppId}
-                    onClose={() => {
-                      setClosed(review.id);
-                      onReply(null);
-                    }}
-                  />
-                ) : null}
-              </ReviewCard>
-            );
-          })}
+          {shown.map((review) => (
+            <ReviewRow
+              key={review.id}
+              app={app}
+              review={review}
+              twin={twins.get(review.id)}
+              open={reply === review.id}
+              focusReply={closed === review.id}
+              onOpen={() => {
+                setClosed(null);
+                onReply(review.id);
+              }}
+              onClose={() => {
+                setClosed(review.id);
+                onReply(null);
+              }}
+            />
+          ))}
         </div>
       )}
       <ListFooter
@@ -304,6 +269,7 @@ export function ReviewsList({ id }: { id: string }) {
           onSort={(next) => void setSort(next === "newest" ? null : next)}
           onQuery={(next, options) => void setQuery(next || null, options)}
         />
+        <AppReplyStats id={id} since={view.since} />
         <Suspense fallback={<ReviewsListSkeleton />}>
           <ReviewCards
             id={id}

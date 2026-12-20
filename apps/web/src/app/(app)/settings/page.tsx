@@ -5,6 +5,7 @@ import { TeamCard } from "@/components/settings/TeamCard";
 import { TimeCard } from "@/components/settings/TimeCard";
 import { ChecklistSettingsCard } from "@/components/checklist/ChecklistSettingsCard";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { ReplyTemplatesCard } from "@/components/settings/ReplyTemplatesCard";
 import { SettingsIndex } from "@/components/settings/SettingsIndex";
 import { SettingsSection } from "@/components/settings/SettingsSection";
 import { BudgetCard } from "@/components/settings/BudgetCard";
@@ -26,6 +27,7 @@ import {
   alertsConfigOptions,
   budgetOptions,
   emailAlertsOptions,
+  replyTemplatesOptions,
   webhooksOptions,
 } from "@/lib/queries";
 import { viewerIsOperator } from "@/lib/viewer";
@@ -47,6 +49,7 @@ export default async function SettingsPage({
     queryClient.prefetchQuery(alertsConfigOptions),
     queryClient.prefetchQuery(alertDeliveryOptions),
     queryClient.prefetchQuery(budgetOptions),
+    queryClient.prefetchQuery(replyTemplatesOptions),
   ]);
 
   return (
@@ -96,6 +99,14 @@ export default async function SettingsPage({
                   <EmailAlertsCard />
                 </Suspense>
               </div>
+            </SettingsSection>
+
+            <SettingsSection
+              id="reply-templates"
+              title="Reply templates"
+              headed={false}
+            >
+              <ReplyTemplatesCard />
             </SettingsSection>
 
             <SettingsSection

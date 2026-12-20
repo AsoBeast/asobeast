@@ -290,3 +290,90 @@ describe('PlayPublisherApi', () => {
     ).rejects.toBeInstanceOf(GcsUnreachableError);
   });
 });
+
+describe('PlayPublisherApi.currentReply', () => {
+  const USER_COMMENT = { userComment: { text: 'Slow', starRating: 1 } };
+  const developer = (developerComment: object) => ({
+    status: 200,
+    body: { comments: [USER_COMMENT, { developerComment }] },
+  });
+  const SECONDS = { seconds: '1792584000', nanos: 5 };
+
+  it("finds the developer comment behind the user's", async () => {
+    const { api, requests } = recorded(
+      developer({ text: 'Thank you', lastModified: SECONDS }),
+    );
+
+    await expect(api.currentReply('com.example', 'gp:AOqp1')).resolves.toEqual({
+      checked: true,
+      reply: {
+        replyText: 'Thank you',
+        lastEdited: new Date('2026-10-21T12:00:00.000Z'),
+      },
+    });
+    expect(requests[1]).toEqual({
+      method: 'GET',
+      url: 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.example/reviews/gp%3AAOqp1',
+      bearer: 'ya29',
+    });
+  });
+
+  it('answers no reply when only the user commented', async () => {
+    const { api } = recorded({
+      status: 200,
+      body: { comments: [USER_COMMENT] },
+    });
+
+    await expect(api.currentReply('com.example', 'gp:AOqp1')).resolves.toEqual({
+      checked: true,
+      reply: null,
+    });
+  });
+
+  it.each([400, 404])(
+    'cannot check a review google does not show (%s)',
+    async (status) => {
+      const { api } = recorded(googleError(status, 'Not found.'));
+
+      await expect(
+        api.currentReply('com.example', 'gp:AOqp1'),
+      ).resolves.toEqual({ checked: false });
+    },
+  );
+
+  it.each([
+    [401, GcsRejectedError],
+    [403, PlayForbiddenError],
+    [429, GcsRateLimitedError],
+    [500, GcsError],
+  ])('keeps the failure %s', async (status, kind) => {
+    const { api } = recorded({ status, body: null });
+
+    const error: unknown = await api
+      .currentReply('com.example', 'gp:AOqp1')
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(kind);
+    expect(error).toMatchObject({
+      status,
+      message: `Google answered ${status} to the review read`,
+    });
+  });
+
+  it.each([
+    ['an empty answer', { status: 200, body: {} }],
+    ['no answer', { status: 200, body: null }],
+    ['comments that are no list', { status: 200, body: { comments: {} } }],
+    [
+      'a developer comment without a text',
+      developer({ lastModified: SECONDS }),
+    ],
+    ['a developer comment without a date', developer({ text: 'Thank you' })],
+  ])('refuses %s', async (_, response) => {
+    const { api } = recorded(response);
+
+    await expect(
+      api.currentReply('com.example', 'gp:AOqp1'),
+    ).rejects.toMatchObject({ status: 502 });
+  });
+});

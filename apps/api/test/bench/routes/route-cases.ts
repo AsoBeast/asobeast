@@ -106,7 +106,11 @@ const MEASURED_TEMPLATES = [
   '/apps/{id}/reviews',
   '/apps/{id}/reviews/themes',
   '/apps/{id}/reviews/histogram',
+  '/apps/{id}/reviews/reply-stats',
   '/apps/{id}/reviews/reply-guidelines',
+  '/reviews',
+  '/reviews/reply-stats',
+  '/review-reply-templates',
   '/apps/{id}/audit',
   '/apps/{id}/audit/history',
   '/apps/{id}/metadata/audit',
@@ -140,6 +144,8 @@ const TYPICAL_TEMPLATES = [
   '/alerts/events',
   '/workspace/checklist',
   '/jobs/run-status',
+  '/reviews',
+  '/reviews/reply-stats',
 ];
 
 function span(days: number): IdsTo {
@@ -232,6 +238,28 @@ export const ROUTE_CASES: RouteCase[] = [
     template: '/apps/{id}/keywords/compare',
     variant: 'app=play',
     params: onPlay,
+  }),
+  routeCase({
+    template: '/apps/{id}/reviews/themes',
+    variant: 'compare',
+    query: (ids) => ({
+      compare: 'previous',
+      from: ids.reviewMidpoint,
+    }),
+  }),
+  routeCase({
+    template: '/reviews',
+    variant: 'queue',
+    query: (ids) => ({
+      replyState: 'needs_reply,updated',
+      sort: 'lowest',
+      from: shiftDay(ids.rangeTo, -90),
+    }),
+  }),
+  routeCase({
+    template: '/reviews/reply-stats',
+    variant: 'quarter',
+    query: (ids) => ({ from: shiftDay(ids.rangeTo, -90) }),
   }),
   ...TYPICAL_TEMPLATES.map((template) =>
     routeCase({ template, persona: 'typical' }),

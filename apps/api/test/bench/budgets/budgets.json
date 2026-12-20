@@ -284,9 +284,17 @@
       "p50Ms": 100,
       "statements": 4
     },
+    "GET /apps/{id}/reviews/reply-stats": {
+      "p50Ms": 100,
+      "statements": 5
+    },
     "GET /apps/{id}/reviews/themes": {
       "p50Ms": 100,
       "statements": 6
+    },
+    "GET /apps/{id}/reviews/themes?compare": {
+      "p50Ms": 100,
+      "statements": 7
     },
     "GET /apps/{id}/run-status": {
       "p50Ms": 100,
@@ -395,6 +403,34 @@
     "GET /portfolio/insights": {
       "p50Ms": 150,
       "statements": 24
+    },
+    "GET /review-reply-templates": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /reviews": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /reviews as typical": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /reviews/reply-stats": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /reviews/reply-stats as typical": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /reviews/reply-stats?quarter": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /reviews?queue": {
+      "p50Ms": 100,
+      "statements": 8
     },
     "GET /store-connections": {
       "p50Ms": 100,
@@ -694,9 +730,17 @@
       "p50Ms": 100,
       "statements": 4
     },
+    "GET /apps/{id}/reviews/reply-stats": {
+      "p50Ms": 100,
+      "statements": 5
+    },
     "GET /apps/{id}/reviews/themes": {
       "p50Ms": 100,
       "statements": 6
+    },
+    "GET /apps/{id}/reviews/themes?compare": {
+      "p50Ms": 100,
+      "statements": 7
     },
     "GET /apps/{id}/run-status": {
       "p50Ms": 100,
@@ -805,6 +849,34 @@
     "GET /portfolio/insights": {
       "p50Ms": 1700,
       "statements": 24
+    },
+    "GET /review-reply-templates": {
+      "p50Ms": 100,
+      "statements": 4
+    },
+    "GET /reviews": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /reviews as typical": {
+      "p50Ms": 100,
+      "statements": 8
+    },
+    "GET /reviews/reply-stats": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /reviews/reply-stats as typical": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /reviews/reply-stats?quarter": {
+      "p50Ms": 100,
+      "statements": 5
+    },
+    "GET /reviews?queue": {
+      "p50Ms": 100,
+      "statements": 8
     },
     "GET /store-connections": {
       "p50Ms": 100,

@@ -2,6 +2,54 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.3.0",
+    date: "2026-12-18",
+    title: "Answer every review",
+    summary: "One place for the reviews of all your apps.",
+    changes: [
+      {
+        kind: "new",
+        title: "All your reviews on one page",
+        text: "A new Reviews page lists the reviews of every app you track, with the ones that need an answer first and the lowest ratings on top. Filter by app, store, folder, stars or period, answer right there, and go on to the next one.",
+      },
+      {
+        kind: "new",
+        title: "Reply templates",
+        text: "Keep the answers you write again and again as templates, and start a reply from one. The reviewer's name, your app and the version are filled in, and a reply with something left to fill in cannot be posted by mistake. The workspace owner adds templates in Settings.",
+      },
+      {
+        kind: "new",
+        title: "Replies from App Store Connect show on their own",
+        text: "Connect App Store Connect, and a reply you write there appears on the review here within a day, so you no longer mark it as replied by hand. Edits and removals follow.",
+      },
+      {
+        kind: "new",
+        title: "See how many reviews you answer, and how fast",
+        text: "Above your reviews you now see the share that has a reply, split by stars, and how long a reply usually takes. Both follow the period you choose, for one app or for all of them.",
+      },
+      {
+        kind: "new",
+        title: "See what people mention more and less than before",
+        text: "Choose a period on the Reviews page of an app, and What people mention tells which complaints and praise are new, rising or fading compared with the period before, with the share of reviews then and now.",
+      },
+      {
+        kind: "new",
+        title: "An alert when a competitor's ratings jump",
+        text: "Hear about the day a competitor gains far more ratings than usual, by email or in your chat tool, next to its listing changes. The alert is off until you turn on Competitor rating jump in the rules of an alert in Settings.",
+      },
+      {
+        kind: "improved",
+        title: "A warning before you replace a newer reply",
+        text: "Before a reply is posted, AsoBeast reads the review from the store again. If it holds an answer AsoBeast did not know yet, such as one written in the store's own console, you see it next to yours and choose which one stays.",
+      },
+      {
+        kind: "fixed",
+        title: "One app of another team no longer stops your replies",
+        text: "Posting a reply for an app that your App Store Connect key cannot see now says that the app belongs to another team. Before, it blamed the role of the key and hid the Post button on all your App Store apps. If that happened to you, press Verify on the App Store Connect card in Integrations.",
+      },
+    ],
+  },
+  {
     version: "2.2.1",
     date: "2026-12-17",
     title: "Check before you change",

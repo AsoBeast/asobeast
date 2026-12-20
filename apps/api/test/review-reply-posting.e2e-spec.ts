@@ -11,10 +11,12 @@ import request from 'supertest';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { REVIEW_NOT_IN_APP_STORE_CONNECT } from '../src/reviews/asc-review-locator.service';
 import {
+  APP_OUTSIDE_TEAM,
   CONNECT_FIRST,
   REPLY_ROLE_NEEDED,
 } from '../src/reviews/review-reply-post-errors';
 import { PLAY_NO_WITHDRAW } from '../src/reviews/review-reply-poster.service';
+import { StoreConnectionService } from '../src/store-connect/store-connection.service';
 import { seedApiToken } from './helpers/api-tokens';
 import { ownerAgent } from './helpers/session';
 import {
@@ -59,6 +61,8 @@ const RESPONSE = {
     },
   },
 };
+
+const NO_FACTS = { firstRepliedAt: null, scoreAtReply: null };
 
 interface Target {
   appId: string;
@@ -135,6 +139,19 @@ describe('Posting review replies (e2e)', () => {
     harness.asc.on('DELETE', /customerReviewResponses/, answer(null, 204));
   };
 
+  const scriptKeyApps = (...storeAppIds: string[]) =>
+    harness.asc.on(
+      'GET',
+      /\/v1\/apps\?filter\[id\]=/,
+      answer({
+        data: storeAppIds.map((id) => ({
+          type: 'apps',
+          id,
+          attributes: { name: 'Focus' },
+        })),
+      }),
+    );
+
   const scriptGoogle = () => {
     harness.gcs.on(
       'POST',
@@ -154,6 +171,20 @@ describe('Posting review replies (e2e)', () => {
   const listOf = async (appId: string, query = '') =>
     (await owner.get(`/apps/${appId}/reviews${query}`).expect(200))
       .body as ReviewList;
+
+  const factsOf = ({ reviewId }: Target) =>
+    harness.prisma.review.findUniqueOrThrow({
+      where: { id: reviewId },
+      select: { firstRepliedAt: true, scoreAtReply: true },
+    });
+
+  const repliedAtOf = async ({ reviewId }: Target) =>
+    (
+      await harness.prisma.review.findUniqueOrThrow({
+        where: { id: reviewId },
+        select: { repliedAt: true },
+      })
+    ).repliedAt;
 
   const replyAccess = async (store: Store) =>
     (
@@ -292,6 +323,113 @@ describe('Posting review replies (e2e)', () => {
     expect(row.repliedAt).toEqual(new Date('2026-10-21T12:00:00.000Z'));
   });
 
+  it('keeps the first reply through a second post and forgets it after a withdraw', async () => {
+    await connectBoth();
+    scriptApple();
+    await owner.post(postPath(appStore)).expect(200);
+    const first = await factsOf(appStore);
+    const firstPostedAt = await repliedAtOf(appStore);
+    expect(firstPostedAt).not.toBeNull();
+    expect(first).toEqual({ firstRepliedAt: firstPostedAt, scoreAtReply: 1 });
+
+    await owner
+      .patch(`/apps/${appStore.appId}/reviews/${appStore.reviewId}/reply`)
+      .send({ text: 'Fixed in 3.5, thanks for your patience.' })
+      .expect(200);
+    await owner.post(postPath(appStore)).expect(200);
+    await expect(factsOf(appStore)).resolves.toEqual(first);
+    expect((await repliedAtOf(appStore))?.getTime()).toBeGreaterThanOrEqual(
+      Number(firstPostedAt),
+    );
+
+    await owner.delete(postPath(appStore)).expect(200);
+    await expect(factsOf(appStore)).resolves.toEqual(NO_FACTS);
+
+    await owner.post(postPath(appStore)).expect(200);
+    await expect(factsOf(appStore)).resolves.toEqual({
+      firstRepliedAt: await repliedAtOf(appStore),
+      scoreAtReply: 1,
+    });
+  });
+
+  it('leaves a review answered before the facts were kept alone', async () => {
+    await harness.prisma.review.update({
+      where: { id: play.reviewId },
+      data: { repliedAt: new Date('2026-09-06T08:00:00Z') },
+    });
+    await connectBoth();
+    scriptGoogle();
+
+    await owner.post(postPath(play)).expect(200);
+
+    await expect(repliedAtOf(play)).resolves.toEqual(
+      new Date('2026-10-21T12:00:00.000Z'),
+    );
+    await expect(factsOf(play)).resolves.toEqual(NO_FACTS);
+  });
+
+  it('records the date Google answers', async () => {
+    await connectBoth();
+    scriptGoogle();
+
+    await owner.post(postPath(play)).expect(200);
+
+    await expect(factsOf(play)).resolves.toEqual({
+      firstRepliedAt: new Date('2026-10-21T12:00:00.000Z'),
+      scoreAtReply: 1,
+    });
+  });
+
+  const postWhileEdited = async (edit: { score: number; reviewedAt: Date }) => {
+    await connectBoth();
+    scriptGoogle();
+    const connections = harness.app.get(StoreConnectionService);
+    const open = connections.openPlayPublisher.bind(connections);
+    jest
+      .spyOn(connections, 'openPlayPublisher')
+      .mockImplementationOnce(async () => {
+        await harness.prisma.review.update({
+          where: { id: play.reviewId },
+          data: edit,
+        });
+        return open();
+      });
+    await owner.post(postPath(play)).expect(200);
+  };
+
+  it('leaves the facts unknown when the stars changed while the reply was posted', async () => {
+    await postWhileEdited({
+      score: 5,
+      reviewedAt: new Date('2026-10-20T08:00:00Z'),
+    });
+
+    await expect(repliedAtOf(play)).resolves.toEqual(
+      new Date('2026-10-21T12:00:00.000Z'),
+    );
+    await expect(factsOf(play)).resolves.toEqual(NO_FACTS);
+  });
+
+  it('keeps the facts when an edit dated after the reply left the stars alone', async () => {
+    await postWhileEdited({
+      score: 1,
+      reviewedAt: new Date('2026-10-21T12:00:05Z'),
+    });
+
+    await expect(factsOf(play)).resolves.toEqual({
+      firstRepliedAt: new Date('2026-10-21T12:00:00.000Z'),
+      scoreAtReply: 1,
+    });
+  });
+
+  it('a mark is not a reply in the store', async () => {
+    await owner
+      .patch(`/apps/${play.appId}/reviews/${play.reviewId}/reply`)
+      .send({ replied: true })
+      .expect(200);
+
+    await expect(factsOf(play)).resolves.toEqual(NO_FACTS);
+  });
+
   it('answers 409 naming settings without a connection and calls no store', async () => {
     const refused = await owner.post(postPath(appStore)).expect(409);
 
@@ -344,23 +482,88 @@ describe('Posting review replies (e2e)', () => {
     });
   });
 
-  it('answers 403 with the role a key needs and remembers it, keeping the connection active', async () => {
+  it.each([
+    ['the review list', 'GET', /customerReviews/],
+    ['the reply', 'POST', /customerReviewResponses/],
+  ] as const)(
+    'answers 403 with the role a key needs and remembers it when Apple refuses %s of an app the key sees',
+    async (_, method, refused) => {
+      await connectBoth();
+      scriptApple();
+      scriptKeyApps('1234567890');
+      harness.asc.on(method, refused, refusal(403, 'FORBIDDEN_ERROR'));
+
+      const answered = await owner.post(postPath(appStore)).expect(403);
+
+      expect((answered.body as ApiErrorEnvelope).message).toBe(
+        REPLY_ROLE_NEEDED.APP_STORE,
+      );
+      await expect(replyAccess(Store.APP_STORE)).resolves.toMatchObject({
+        status: 'active',
+        replyAccess: 'forbidden',
+      });
+    },
+  );
+
+  it("names the team of an app the key cannot see and leaves the key's reply access alone", async () => {
     await connectBoth();
     scriptApple();
+    scriptKeyApps();
+    harness.asc.on('GET', /customerReviews/, refusal(403, 'FORBIDDEN_ERROR'));
+
+    const refused = await owner.post(postPath(appStore)).expect(403);
+
+    expect((refused.body as ApiErrorEnvelope).message).toBe(APP_OUTSIDE_TEAM);
+    expect(appleCalls('POST', /customerReviewResponses/)).toEqual([]);
+    await expect(replyAccess(Store.APP_STORE)).resolves.toMatchObject({
+      status: 'active',
+      replyAccess: 'unknown',
+    });
+  });
+
+  it("names the app's team when the key was replaced after a post", async () => {
+    await connectBoth();
+    scriptApple();
+    await owner.post(postPath(appStore)).expect(200);
+    scriptKeyApps();
     harness.asc.on(
       'POST',
       /customerReviewResponses/,
       refusal(403, 'FORBIDDEN_ERROR'),
     );
-
-    const refused = await owner.post(postPath(appStore)).expect(403);
-
-    expect((refused.body as ApiErrorEnvelope).message).toBe(
-      REPLY_ROLE_NEEDED.APP_STORE,
+    harness.asc.on(
+      'DELETE',
+      /customerReviewResponses/,
+      refusal(403, 'FORBIDDEN_ERROR'),
     );
+
+    const posted = await owner.post(postPath(appStore)).expect(403);
+    const withdrawn = await owner.delete(postPath(appStore)).expect(403);
+
+    for (const { body } of [posted, withdrawn]) {
+      expect((body as ApiErrorEnvelope).message).toBe(APP_OUTSIDE_TEAM);
+    }
+    await expect(replyAccess(Store.APP_STORE)).resolves.toMatchObject({
+      replyAccess: 'allowed',
+    });
+    await expect(repliedAtOf(appStore)).resolves.not.toBeNull();
+  });
+
+  it('answers the failure of the app lookup and records nothing about the role', async () => {
+    await connectBoth();
+    scriptApple();
+    harness.asc.on('GET', /customerReviews/, refusal(403, 'FORBIDDEN_ERROR'));
+    harness.asc.on(
+      'GET',
+      /\/v1\/apps\?filter\[id\]=/,
+      refusal(429, 'RATE_LIMIT_EXCEEDED'),
+    );
+
+    await owner.post(postPath(appStore)).expect(429);
+
     await expect(replyAccess(Store.APP_STORE)).resolves.toMatchObject({
       status: 'active',
-      replyAccess: 'forbidden',
+      replyAccess: 'unknown',
     });
   });
 

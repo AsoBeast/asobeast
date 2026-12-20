@@ -24,4 +24,26 @@ describe('Review replies against an upgraded baseline database', () => {
       ),
     ).toBe(true);
   });
+
+  it('keeps the stored date of every baseline review and knows no first reply', async () => {
+    const reviews = await prisma.review.findMany({
+      select: {
+        reviewedAt: true,
+        firstReviewedAt: true,
+        firstRepliedAt: true,
+        scoreAtReply: true,
+      },
+    });
+
+    expect(reviews.length).toBeGreaterThan(0);
+    expect(reviews).toEqual(
+      reviews.map(({ reviewedAt }) => ({
+        reviewedAt,
+        firstReviewedAt: reviewedAt,
+        firstRepliedAt: null,
+        scoreAtReply: null,
+      })),
+    );
+    expect(reviews.every((review) => review.reviewedAt !== null)).toBe(true);
+  });
 });

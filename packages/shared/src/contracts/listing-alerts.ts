@@ -59,6 +59,19 @@ export interface AppUnlistedMarketPayload {
   trackedKeywords: number;
 }
 
+export interface CompetitorRatingSpikePayload {
+  event: 'competitor.rating_spike';
+  occurredAt: string;
+  app: {
+    id: string;
+    name: string | null;
+    isCompetitor: boolean;
+  } & AlertAppIdentity;
+  date: string;
+  added: number;
+  usual: number;
+}
+
 export type AppAvailabilityPayload =
   AppDelistedPayload | AppUnlistedMarketPayload;
 

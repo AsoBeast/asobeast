@@ -34,6 +34,7 @@ import {
   funnelSpike,
   newMarkets,
   ratingDropped,
+  ratingSpike,
   reviewSpike,
 } from './listing-events.fixture';
 import {
@@ -1198,6 +1199,55 @@ describe('availability batching', () => {
     expect(
       filterBatch(owned, new Set(['app.delisted']))?.apps[0].availability,
     ).toEqual([own]);
+  });
+});
+
+describe('competitor rating jump batching', () => {
+  const charlie = { id: 'c', name: 'Charlie', isCompetitor: true };
+  const jump = ratingSpike({ app: charlie });
+  const gone = appDelisted({ app: charlie });
+  const assembled = (...payloads: OutboxEvent['payload'][]) =>
+    assembleBatches({
+      events: payloads.map((payload, index) =>
+        event(payload, 'c', `c${index}`),
+      ),
+      appById,
+      serpPrimariesByKeyword: new Map(),
+      now: new Date('2026-11-03T04:00:00.000Z'),
+    });
+
+  it('files a jump under the primary of its competitor', () => {
+    const { owned, competitors, skipped } = assembled(jump);
+
+    expect(owned.totals.events).toBe(0);
+    expect(competitors.totals).toEqual({ events: 1, apps: 1 });
+    expect(competitors.apps[0].app.id).toBe('a');
+    expect(competitors.apps[0].competitors).toEqual([
+      expect.objectContaining({ changes: [], ratingSpikes: [jump] }),
+    ]);
+    expect(skipped.competitor_owned_signal).toBe(0);
+  });
+
+  it('keeps a competitor whose only event is the jump', () => {
+    const batch = filterBatch(
+      assembled(jump).competitors,
+      new Set(['competitor.rating_spike']),
+    );
+
+    expect(batch?.totals).toEqual({ events: 1, apps: 1 });
+    expect(batch?.apps[0].competitors[0].ratingSpikes).toEqual([jump]);
+  });
+
+  it('leaves the jump out for a channel that does not list it', () => {
+    const { competitors } = assembled(jump, gone);
+    const delistingsOnly = filterBatch(competitors, new Set(['app.delisted']));
+
+    expect(filterBatch(competitors, new Set(['metadata.changed']))).toBeNull();
+    expect(filterBatch(competitors, new Set(['rating.dropped']))).toBeNull();
+    expect(delistingsOnly?.events).toEqual([gone]);
+    expect(delistingsOnly?.apps[0].competitors[0]).not.toHaveProperty(
+      'ratingSpikes',
+    );
   });
 });
 

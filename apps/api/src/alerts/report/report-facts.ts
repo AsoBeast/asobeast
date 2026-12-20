@@ -23,6 +23,7 @@ import { chartLabel } from './report-chart-moves';
 import { availabilityFacts } from './report-availability';
 import { funnelSpikeFacts } from './report-funnel-spike';
 import { ratingDropFacts } from './report-rating-drop';
+import { ratingJumpFacts } from './report-rating-jump';
 import { reviewSpikeFacts } from './report-review-spike';
 import {
   EMPTY_VALUE,
@@ -220,6 +221,8 @@ export function factsOf(
       );
     case 'review.spike':
       return reviewSpikeFacts(payload);
+    case 'competitor.rating_spike':
+      return ratingJumpFacts(payload);
     case 'app.delisted':
     case 'app.unlisted_market':
       return availabilityFacts(

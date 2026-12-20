@@ -1,5 +1,6 @@
 import {
   RepliedAtRef,
+  replyStatesWhere,
   replyStateWhere,
   reviewOrder,
   reviewScopeWhere,
@@ -52,6 +53,18 @@ describe('replyStateWhere', () => {
   });
 });
 
+describe('replyStatesWhere', () => {
+  it('answers any of several states and everything for none', () => {
+    expect(replyStatesWhere([], repliedAt)).toEqual({});
+    expect(replyStatesWhere(['needs_reply', 'updated'], repliedAt)).toEqual({
+      OR: [
+        replyStateWhere('needs_reply', repliedAt),
+        replyStateWhere('updated', repliedAt),
+      ],
+    });
+  });
+});
+
 describe('reviewOrder', () => {
   it('orders newest first by default and lowest score first on request', () => {
     expect(reviewOrder('newest')).toEqual([
@@ -71,6 +84,12 @@ describe('reviewScopeWhere', () => {
     expect(reviewScopeWhere('app1', {})).toEqual({ appId: 'app1' });
   });
 
+  it('scopes to several apps', () => {
+    expect(reviewScopeWhere({ in: ['a', 'b'] }, {})).toEqual({
+      appId: { in: ['a', 'b'] },
+    });
+  });
+
   it('adds the star, the version and the first day', () => {
     const from = new Date('2026-09-15T00:00:00Z');
 
@@ -81,6 +100,25 @@ describe('reviewScopeWhere', () => {
       score: 1,
       version: '2.0.0',
       reviewedAt: { gte: from },
+    });
+  });
+
+  it('adds the day the period ends before', () => {
+    const from = new Date('2026-10-19T00:00:00.000Z');
+    const before = new Date('2026-11-19T00:00:00.000Z');
+
+    expect(reviewScopeWhere('app_1', { from, before })).toEqual({
+      appId: 'app_1',
+      reviewedAt: { gte: from, lt: before },
+    });
+  });
+
+  it('takes an end without a start', () => {
+    const before = new Date('2026-11-19T00:00:00.000Z');
+
+    expect(reviewScopeWhere('app_1', { before })).toEqual({
+      appId: 'app_1',
+      reviewedAt: { lt: before },
     });
   });
 });

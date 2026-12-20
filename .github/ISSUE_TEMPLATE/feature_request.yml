@@ -2,6 +2,7 @@ name: Feature request
 description: Propose a product improvement for the 1.x line.
 title: "feat: "
 labels:
+  - needs triage
   - enhancement
 body:
   - type: markdown
@@ -33,3 +34,10 @@ body:
       options:
         - label: I understand that the HTTP contract, the shared contract types and the MCP tool surface stay compatible throughout 1.x, so a proposal that removes, renames or narrows any of them cannot ship before 2.0.0. See https://docs.asobeast.com/install/upgrade for what the promise covers, and the README roadmap for what is already planned.
           required: true
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Building it
+      options:
+        - label: I would like to build this myself once it is accepted. I will claim it with `/take` after a maintainer labels it `help wanted`.
+          required: false

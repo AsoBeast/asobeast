@@ -35,15 +35,18 @@ function reviewSql(sql: BenchSql): string {
   const h = hasher(sql);
   const score = `(ARRAY[1, 2, 3, 4, 4, 5, 5, 5, 5, 5])[1 + ${h(`a.id || ':score:' || n`)} % 10]`;
   const reviewed = `('${sql.anchor}'::date - (n * a.history / $8))::timestamp + (n % 24) * interval '1 hour'`;
-  return `INSERT INTO "Review" ("id", "appId", "reviewId", "userName", "score", "title", "text", "version", "reviewedAt", "repliedAt", "replyText", "createdAt")
+  const replied = `CASE WHEN n % 3 = 0 THEN ${reviewed} + interval '1 day' END`;
+  return `INSERT INTO "Review" ("id", "appId", "reviewId", "userName", "score", "title", "text", "version", "reviewedAt", "repliedAt", "replyText", "firstReviewedAt", "firstRepliedAt", "createdAt")
     SELECT 'rev-' || a.id || '-' || n, a.id, 'bench-review-' || n, 'Bench reviewer ' || ${h(`a.id || ':u:' || n`)} % 9000,
       ${score},
       'Bench review title ' || n,
       repeat('This app helps with my daily work and the latest update ', (1 + ${h(`a.id || ':len:' || n`)} % 7)::int),
       '1.' || (n % 12),
       ${reviewed},
-      CASE WHEN n % 3 = 0 THEN ${reviewed} + interval '1 day' END,
+      ${replied},
       CASE WHEN n % 3 = 0 THEN 'Thank you for the feedback.' END,
+      ${reviewed},
+      ${replied},
       ${reviewed}
     FROM ${APP_MARKETS_FROM}
       CROSS JOIN LATERAL generate_series(0, $8 - 1) n

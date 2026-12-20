@@ -22,6 +22,7 @@ import {
   appUnlistedMarket,
   funnelSpike,
   ratingDropped,
+  ratingSpike,
   reviewSpike,
 } from './listing-events.fixture';
 import { CONFIRMED_KEY_PREFIXES, outboxRows } from './outbox-rows';
@@ -457,6 +458,23 @@ describe('outboxRows for the rating and review events', () => {
         payload,
       },
     ]);
+  });
+
+  it('keys a jump by competitor and day, whatever its size', () => {
+    const payload = ratingSpike();
+
+    expect(outboxRows(payload)).toEqual([
+      {
+        event: 'competitor.rating_spike',
+        appId: 'c',
+        keywordId: null,
+        dedupeKey: 'competitor.rating_spike:c:2026-11-03',
+        payload,
+      },
+    ]);
+    expect(outboxRows(ratingSpike({ added: 2000 }))[0].dedupeKey).toBe(
+      'competitor.rating_spike:c:2026-11-03',
+    );
   });
 
   it('shares a key within a day and splits two days', () => {

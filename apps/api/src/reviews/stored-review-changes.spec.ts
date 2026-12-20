@@ -12,6 +12,12 @@ const STORED: StoredReview = {
   replyText: 'Fixed in 2.0.1',
 };
 
+const UNANSWERED: StoredReview = {
+  ...STORED,
+  repliedAt: null,
+  replyText: null,
+};
+
 const fetched = (over: Partial<ReviewResult> = {}): ReviewResult => ({
   reviewId: 'r1',
   score: STORED.score,
@@ -112,11 +118,78 @@ describe('storedReviewChanges', () => {
         fetched({ repliedAt: later, replyText: 'Fixed in 2.0.2' }),
       ),
     ).toEqual({ repliedAt: later, replyText: 'Fixed in 2.0.2' });
+    expect(storedReviewChanges(UNANSWERED, fetched())).toEqual({
+      repliedAt: STORED.repliedAt,
+      replyText: STORED.replyText,
+      firstRepliedAt: STORED.repliedAt,
+      scoreAtReply: 2,
+    });
+  });
+
+  it('takes the edited score when the reply came after the edit', () => {
+    const repliedAt = new Date('2026-09-06T08:00:00Z');
+
     expect(
       storedReviewChanges(
-        { ...STORED, repliedAt: null, replyText: null },
-        fetched(),
+        UNANSWERED,
+        fetched({
+          score: 4,
+          updatedAt: new Date('2026-09-05T08:00:00Z'),
+          repliedAt,
+        }),
+      ),
+    ).toMatchObject({ score: 4, scoreAtReply: 4, firstRepliedAt: repliedAt });
+  });
+
+  it('keeps the stored score when the edit came after the reply', () => {
+    expect(
+      storedReviewChanges(
+        UNANSWERED,
+        fetched({ score: 5, updatedAt: new Date('2026-09-05T08:00:00Z') }),
+      ),
+    ).toMatchObject({
+      score: 5,
+      scoreAtReply: 2,
+      firstRepliedAt: STORED.repliedAt,
+    });
+  });
+
+  it('leaves the facts unknown for a reply older than the stored review', () => {
+    const repliedAt = new Date('2026-08-30T08:00:00Z');
+
+    expect(storedReviewChanges(UNANSWERED, fetched({ repliedAt }))).toEqual({
+      repliedAt,
+      replyText: STORED.replyText,
+    });
+  });
+
+  it('ignores the score of a store answer it does not take', () => {
+    const changes = storedReviewChanges(
+      UNANSWERED,
+      fetched({ score: 1, updatedAt: new Date('2026-08-01T08:00:00Z') }),
+    );
+
+    expect(changes).toMatchObject({
+      scoreAtReply: 2,
+      firstRepliedAt: STORED.repliedAt,
+    });
+    expect(changes).not.toHaveProperty('score');
+  });
+
+  it('leaves the facts of an undated review unknown', () => {
+    expect(
+      storedReviewChanges(
+        { ...UNANSWERED, reviewedAt: null },
+        fetched({ score: 5 }),
       ),
     ).toEqual({ repliedAt: STORED.repliedAt, replyText: STORED.replyText });
+  });
+
+  it('leaves the facts of a review answered before they were kept unknown', () => {
+    const repliedAt = new Date('2026-09-06T08:00:00Z');
+
+    expect(storedReviewChanges(STORED, fetched({ repliedAt }))).toEqual({
+      repliedAt,
+    });
   });
 });

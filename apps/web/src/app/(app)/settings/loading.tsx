@@ -22,6 +22,7 @@ export default function Loading() {
             <WebhooksCardSkeleton />
             <EmailAlertsCardSkeleton />
           </div>
+          <PanelSkeleton title="w-32" action rows={3} />
           <PanelSkeleton title="w-16" action rows={3} />
           <PanelSkeleton title="w-40" action rows={2} />
         </div>

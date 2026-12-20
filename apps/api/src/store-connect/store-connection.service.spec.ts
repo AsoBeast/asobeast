@@ -688,6 +688,19 @@ describe('StoreConnectionService', () => {
     ).resolves.toMatchObject({ replyAccess: 'unknown' });
   });
 
+  it('forgets on verify whether the key may read reviews', async () => {
+    const { service, rows } = harness();
+    await service.connect('APP_STORE', REQUEST, 'user_1');
+    rows[0].reviewAccess = 'forbidden';
+    await expect(service.state()).resolves.toMatchObject({
+      connections: [{ store: 'APP_STORE', reviewAccess: 'forbidden' }],
+    });
+
+    await expect(service.verify('APP_STORE')).resolves.toMatchObject({
+      reviewAccess: 'unknown',
+    });
+  });
+
   it('enqueues a sync after connect and after a successful verify', async () => {
     const { service, queue } = harness();
     await service.connect('APP_STORE', REQUEST, 'user_1');
