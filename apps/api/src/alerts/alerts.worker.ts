@@ -42,6 +42,11 @@ export function alertBackoff(
 }
 
 type AlertJob = Job<DeliverAlertPayload | DeliverEmailPayload>;
+type DeadlineJob = Job<AlertDeadlinePayload>;
+
+function isDeadline(job: AlertJob | DeadlineJob): job is DeadlineJob {
+  return job.name === JOBS.ALERT_DEADLINE;
+}
 
 const DAILY_JOBS: ReadonlySet<string> = new Set([
   JOBS.ALERT_DEADLINE,
@@ -110,13 +115,13 @@ export class AlertsWorker
     );
   }
 
-  async process(job: AlertJob | Job<AlertDeadlinePayload>): Promise<void> {
+  async process(job: AlertJob | DeadlineJob): Promise<void> {
     if (job.name === JOBS.RELAY_ALERTS) {
       await this.relay.relayEveryWorkspace();
       return;
     }
-    if (job.name === JOBS.ALERT_DEADLINE) {
-      await this.alertDeadline.enforce(job as Job<AlertDeadlinePayload>);
+    if (isDeadline(job)) {
+      await this.alertDeadline.enforce(job);
       return;
     }
     if (job.name === JOBS.FLUSH_ALERTS) {
@@ -127,7 +132,7 @@ export class AlertsWorker
       return;
     }
     await this.workspace.runScope(requireJobScope(job), () =>
-      this.deliver(job as AlertJob),
+      this.deliver(job),
     );
   }
 
