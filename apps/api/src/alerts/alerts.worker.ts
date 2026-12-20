@@ -24,6 +24,7 @@ import { registerInBackground } from '../jobs/schedule-registration';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisOutageLog } from '../redis/redis-outage-log';
+import { AlertFlushService } from './alert-flush.service';
 import { AlertMail } from './alert-mail';
 import { DefaultAlertIntro } from './default-alert-intro';
 import { isDeliverable } from './deliverable-email-alerts';
@@ -42,7 +43,10 @@ export function alertBackoff(
 
 type AlertJob = Job<DeliverAlertPayload | DeliverEmailPayload>;
 
-const DAILY_JOBS: ReadonlySet<string> = new Set([JOBS.ALERT_DEADLINE]);
+const DAILY_JOBS: ReadonlySet<string> = new Set([
+  JOBS.ALERT_DEADLINE,
+  JOBS.FLUSH_ALERTS,
+]);
 
 const DETAIL_MAX = 500;
 
@@ -75,6 +79,7 @@ export class AlertsWorker
     private readonly relay: InstantAlertRelay,
     private readonly outage: RedisOutageLog,
     private readonly alertDeadline: AlertDeadline,
+    private readonly alertFlush: AlertFlushService,
     private readonly tracking: ErrorTracking,
   ) {
     super();
@@ -112,6 +117,13 @@ export class AlertsWorker
     }
     if (job.name === JOBS.ALERT_DEADLINE) {
       await this.alertDeadline.enforce(job as Job<AlertDeadlinePayload>);
+      return;
+    }
+    if (job.name === JOBS.FLUSH_ALERTS) {
+      const sent = await this.alertFlush.flushEveryWorkspace();
+      this.logger.log(
+        `alerts sent after the daily run ${JSON.stringify(sent)}`,
+      );
       return;
     }
     await this.workspace.runScope(requireJobScope(job), () =>

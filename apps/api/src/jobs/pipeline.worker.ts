@@ -14,7 +14,7 @@ import {
 } from '../actions/actions.generator';
 import { messageOf } from '../actions/action-context';
 import { ActionsNotifier } from '../actions/actions.notifier';
-import { AlertFlushService } from '../alerts/alert-flush.service';
+import { ALERT_DELIVERY_JOB_OPTIONS } from '../alerts/alert-delivery-flow';
 import { AuditService } from '../audit/audit.service';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
@@ -67,13 +67,13 @@ export class PipelineWorker
 
   constructor(
     @InjectQueue(QUEUES.PIPELINE) private readonly pipelineQueue: Queue,
+    @InjectQueue(QUEUES.ALERTS) private readonly alertsQueue: Queue,
     private readonly pipeline: PipelineService,
     private readonly budget: DailyBudgetService,
     private readonly retention: RetentionService,
     private readonly deletion: AccountDeletionService,
     private readonly digest: DigestDispatcher,
     private readonly audit: AuditService,
-    private readonly alertFlush: AlertFlushService,
     private readonly actions: ActionsGenerator,
     private readonly actionsNotifier: ActionsNotifier,
     private readonly crossTenant: CrossTenantAccess,
@@ -146,7 +146,11 @@ export class PipelineWorker
       const targets = job.data as DailyCompletePayload;
       const actions = await this.generateActions();
       const defaults = await this.createDefaultAlerts(targets.date);
-      const result = await this.alertFlush.flushEveryWorkspace();
+      await this.alertsQueue.add(
+        JOBS.FLUSH_ALERTS,
+        {},
+        ALERT_DELIVERY_JOB_OPTIONS,
+      );
       await this.dailyRunner.complete(targets.date, job);
       this.logger.log(
         `daily pipeline complete ${JSON.stringify({
@@ -155,9 +159,6 @@ export class PipelineWorker
           keywords: targets.keywords,
           categories: targets.categories,
           reviews: targets.reviews,
-          flushed: result.flushed,
-          channels: result.channels,
-          notifications: result.notifications,
           actionsOpened: actions?.opened ?? null,
           actionsResolved: actions?.resolved ?? null,
           actionsVerified: actions?.verified ?? null,

@@ -2,7 +2,10 @@ import { Store } from '@prisma/client';
 import type { Job } from 'bullmq';
 import { AlertsWorker } from '../src/alerts/alerts.worker';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
+import { AlertDeadline } from '../src/jobs/alert-deadline';
+import { DailyRunLedger } from '../src/jobs/daily-run-ledger';
 import {
+  AlertDeadlinePayload,
   DeliverEmailPayload,
   JOBS,
   QUEUES,
@@ -104,19 +107,29 @@ describe('essential alerts after the daily run (e2e)', () => {
       },
     });
 
+  const work = async (name: string) => {
+    const jobs = (await harness.allJobs(QUEUES.ALERTS)).filter(
+      (job) => job.name === name,
+    ) as Job<DeliverEmailPayload>[];
+    for (const job of jobs) {
+      await harness.app.get(AlertsWorker).process(job);
+      await job.remove();
+    }
+  };
+
+  const enforceDeadline = () =>
+    harness.app.get(AlertDeadline).enforce({
+      data: { date: today, reported: true },
+    } as Job<AlertDeadlinePayload>);
+
   const complete = async () => {
     await harness.app.get(PipelineWorker).process({
       name: JOBS.DAILY_COMPLETE,
       data: { date: today, apps: 1, keywords: 1, categories: 0, reviews: 0 },
       timestamp: Date.now(),
     } as Job);
-    const jobs = (await harness.allJobs(QUEUES.ALERTS)).filter(
-      (job) => job.name === JOBS.DELIVER_EMAIL,
-    ) as Job<DeliverEmailPayload>[];
-    for (const job of jobs) {
-      await harness.app.get(AlertsWorker).process(job);
-      await job.remove();
-    }
+    await work(JOBS.FLUSH_ALERTS);
+    await work(JOBS.DELIVER_EMAIL);
   };
 
   const mails = () =>
@@ -149,6 +162,24 @@ describe('essential alerts after the daily run (e2e)', () => {
     expect(await harness.prisma.emailAlert.count()).toBe(1);
     expect(mails()).toHaveLength(2);
     expect(mails()[1].text).not.toContain(SENTENCE);
+  });
+
+  it('creates one essential alert and mails each change once when the deadline meets the completion', async () => {
+    const { primary, keyword } = await seedDropToday();
+    await queueDrop(primary.id, keyword.id, 'overlap-drop');
+    const ledger = jest
+      .spyOn(harness.app.get(DailyRunLedger), 'isCompleted')
+      .mockResolvedValue(false);
+
+    await Promise.all([enforceDeadline(), complete()]);
+    await work(JOBS.DELIVER_EMAIL);
+    ledger.mockRestore();
+
+    expect(await harness.prisma.emailAlert.count()).toBe(1);
+    expect(mails()).toHaveLength(1);
+    expect(
+      await harness.prisma.alertEvent.count({ where: { flushedAt: null } }),
+    ).toBe(0);
   });
 
   it('creates nothing for a suspended workspace and keeps its marker open', async () => {

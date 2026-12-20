@@ -73,6 +73,7 @@ export const JOBS = {
   RELAY_ALERTS: 'relay-alerts',
   DAILY_COMPLETE: 'daily-pipeline-complete',
   ALERT_DEADLINE: 'alert-deadline',
+  FLUSH_ALERTS: 'flush-alerts',
   ACTIONS: 'generate-actions',
   AUDIT_CREATIVE: 'audit-creative',
   PROXY_SYNC: 'proxy-pool-sync',

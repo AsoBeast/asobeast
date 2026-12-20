@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Job, Queue } from 'bullmq';
 import { ActionsGenerator } from '../actions/actions.generator';
 import { ActionsNotifier } from '../actions/actions.notifier';
-import { AlertFlushService } from '../alerts/alert-flush.service';
+import { ALERT_DELIVERY_JOB_OPTIONS } from '../alerts/alert-delivery-flow';
 import { AuditService } from '../audit/audit.service';
 import { Env } from '../config/env';
 import { ErrorTracking } from '../observability/error-tracking.service';
@@ -43,7 +43,6 @@ describe('PipelineWorker', () => {
     categories: 4,
     reviews: 1,
   };
-  const result = { flushed: 8, channels: 2, notifications: 3 };
   const generation = {
     opened: 2,
     refreshed: 1,
@@ -111,9 +110,7 @@ describe('PipelineWorker', () => {
     const retention = { prune: jest.fn().mockResolvedValue(undefined) };
     const digest = { run: jest.fn().mockResolvedValue(undefined) };
     const audit = { snapshotAll: jest.fn().mockResolvedValue(undefined) };
-    const alertFlush = {
-      flushEveryWorkspace: jest.fn().mockResolvedValue(result),
-    };
+    const alertsQueue = { add: jest.fn().mockResolvedValue(undefined) };
     const actions = {
       generateForWorkspace: jest.fn().mockResolvedValue(generation),
     };
@@ -178,6 +175,7 @@ describe('PipelineWorker', () => {
     );
     const worker = new PipelineWorker(
       pipelineQueue as unknown as Queue,
+      alertsQueue as unknown as Queue,
       pipeline as unknown as PipelineService,
       {
         estimate: pipeline.estimateDailyBudget,
@@ -186,7 +184,6 @@ describe('PipelineWorker', () => {
       deletion as unknown as AccountDeletionService,
       digest as unknown as DigestDispatcher,
       audit as unknown as AuditService,
-      alertFlush as unknown as AlertFlushService,
       actions as unknown as ActionsGenerator,
       actionsNotifier as unknown as ActionsNotifier,
       crossTenant,
@@ -218,7 +215,7 @@ describe('PipelineWorker', () => {
       deletion,
       digest,
       audit,
-      alertFlush,
+      alertsQueue,
       actions,
       actionsNotifier,
       activeWorkspaces,
@@ -758,48 +755,48 @@ describe('PipelineWorker', () => {
   });
 
   it('lets the daily scheduler branch only add the flow', async () => {
-    const { worker, dailyRunner, alertFlush } = build();
+    const { worker, dailyRunner, alertsQueue } = build();
 
     await worker.process(job(JOBS.DAILY, {}, 'repeat:daily:1'));
 
     expect(dailyRunner.run).toHaveBeenCalledTimes(1);
     expect(dailyRunner.run).toHaveBeenCalledWith('repeat:daily:1');
-    expect(alertFlush.flushEveryWorkspace).not.toHaveBeenCalled();
+    expect(alertsQueue.add).not.toHaveBeenCalled();
     expect(completions(dailyRunner)).toBe(0);
   });
 
-  it('flushes and records completion only in the finalizer branch', async () => {
-    const { worker, pipeline, alertFlush, dailyRunner } = build();
+  it('queues the flush and records completion only in the finalizer branch', async () => {
+    const { worker, pipeline, alertsQueue, dailyRunner } = build();
 
     await worker.process(job(JOBS.DAILY_COMPLETE, payload));
 
     expect(pipeline.fanOutDaily).not.toHaveBeenCalled();
-    expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
+    expect(alertsQueue.add.mock.calls).toEqual([
+      [JOBS.FLUSH_ALERTS, {}, ALERT_DELIVERY_JOB_OPTIONS],
+    ]);
     expect(dailyRunner.complete).toHaveBeenCalledWith(
       payload.date,
       expect.objectContaining({ name: JOBS.DAILY_COMPLETE }),
     );
-    expect(
-      alertFlush.flushEveryWorkspace.mock.invocationCallOrder[0],
-    ).toBeLessThan(dailyRunner.complete.mock.invocationCallOrder[0]);
+    expect(alertsQueue.add.mock.invocationCallOrder[0]).toBeLessThan(
+      dailyRunner.complete.mock.invocationCallOrder[0],
+    );
   });
 
-  it('does not fan out or write completion when the flush fails', async () => {
-    const { worker, pipeline, alertFlush, dailyRunner } = build();
-    alertFlush.flushEveryWorkspace.mockRejectedValueOnce(
-      new Error('delivery unavailable'),
-    );
+  it('does not fan out or write completion when the flush cannot be queued', async () => {
+    const { worker, pipeline, alertsQueue, dailyRunner } = build();
+    alertsQueue.add.mockRejectedValueOnce(new Error('queue unavailable'));
 
     await expect(
       worker.process(job(JOBS.DAILY_COMPLETE, payload)),
-    ).rejects.toThrow('delivery unavailable');
+    ).rejects.toThrow('queue unavailable');
 
     expect(pipeline.fanOutDaily).not.toHaveBeenCalled();
     expect(completions(dailyRunner)).toBe(0);
   });
 
   it('retries finalization after a completion timestamp failure', async () => {
-    const { worker, pipeline, alertFlush, dailyRunner } = build();
+    const { worker, pipeline, alertsQueue, dailyRunner } = build();
     dailyRunner.complete.mockRejectedValueOnce(
       new Error('database write failed'),
     );
@@ -810,7 +807,7 @@ describe('PipelineWorker', () => {
     );
     await expect(worker.process(finalizer)).resolves.toBeUndefined();
 
-    expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(2);
+    expect(alertsQueue.add).toHaveBeenCalledTimes(2);
     expect(completions(dailyRunner)).toBe(2);
     expect(pipeline.fanOutDaily).not.toHaveBeenCalled();
   });
@@ -841,13 +838,13 @@ describe('PipelineWorker', () => {
   });
 
   it('runs the interactive job only for the workspace that queued it', async () => {
-    const { worker, actions, alertFlush, client, dailyRunner } = build();
+    const { worker, actions, alertsQueue, client, dailyRunner } = build();
 
     await worker.process(job(JOBS.ACTIONS, { workspaceId: 'ws_two' }));
 
     expect(actions.generateForWorkspace).toHaveBeenCalledTimes(1);
     expect(actions.generateForWorkspace).toHaveBeenCalledWith(budget);
-    expect(alertFlush.flushEveryWorkspace).not.toHaveBeenCalled();
+    expect(alertsQueue.add).not.toHaveBeenCalled();
     expect(completions(dailyRunner)).toBe(0);
     expect(client.set).toHaveBeenCalledWith(
       actionsSuppressedKey('ws_two'),
@@ -914,17 +911,17 @@ describe('PipelineWorker', () => {
   });
 
   it('generates actions before the flush so new ones ride the same report', async () => {
-    const { worker, actions, alertFlush } = build();
+    const { worker, actions, alertsQueue } = build();
 
     await worker.process(job(JOBS.DAILY_COMPLETE, payload));
 
     expect(
       actions.generateForWorkspace.mock.invocationCallOrder[0],
-    ).toBeLessThan(alertFlush.flushEveryWorkspace.mock.invocationCallOrder[0]);
+    ).toBeLessThan(alertsQueue.add.mock.invocationCallOrder[0]);
   });
 
   it('never lets a failing generator hold alert delivery hostage', async () => {
-    const { worker, actions, alertFlush, dailyRunner } = build();
+    const { worker, actions, alertsQueue, dailyRunner } = build();
     actions.generateForWorkspace.mockRejectedValueOnce(
       new Error('detector exploded'),
     );
@@ -933,12 +930,12 @@ describe('PipelineWorker', () => {
       worker.process(job(JOBS.DAILY_COMPLETE, payload)),
     ).resolves.toBeUndefined();
 
-    expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
+    expect(alertsQueue.add).toHaveBeenCalledTimes(1);
     expect(completions(dailyRunner)).toBe(1);
   });
 
   it('never lets a failing budget estimate hold alert delivery hostage', async () => {
-    const { worker, pipeline, actions, alertFlush } = build();
+    const { worker, pipeline, actions, alertsQueue } = build();
     pipeline.estimateDailyBudget.mockRejectedValue(new Error('no redis'));
 
     await expect(
@@ -946,11 +943,11 @@ describe('PipelineWorker', () => {
     ).resolves.toBeUndefined();
 
     expect(actions.generateForWorkspace).not.toHaveBeenCalled();
-    expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
+    expect(alertsQueue.add).toHaveBeenCalledTimes(1);
   });
 
   it('keeps generating for later workspaces after one of them fails', async () => {
-    const { worker, actions, actionsNotifier, alertFlush } = build();
+    const { worker, actions, actionsNotifier, alertsQueue } = build();
     actions.generateForWorkspace.mockRejectedValueOnce(
       new Error('detector exploded'),
     );
@@ -963,7 +960,7 @@ describe('PipelineWorker', () => {
       WORKSPACES.length,
     );
     expect(actionsNotifier.notify).toHaveBeenCalledTimes(1);
-    expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
+    expect(alertsQueue.add).toHaveBeenCalledTimes(1);
   });
 
   it('reports the generation counts in the completion log line', async () => {
@@ -1002,7 +999,7 @@ describe('PipelineWorker', () => {
   });
 
   it('notifies on newly opened actions before the flush', async () => {
-    const { worker, actionsNotifier, alertFlush } = build();
+    const { worker, actionsNotifier, alertsQueue } = build();
 
     await worker.process(job(JOBS.DAILY_COMPLETE, payload));
 
@@ -1010,7 +1007,7 @@ describe('PipelineWorker', () => {
       generation.openedActions,
     );
     expect(actionsNotifier.notify.mock.invocationCallOrder[0]).toBeLessThan(
-      alertFlush.flushEveryWorkspace.mock.invocationCallOrder[0],
+      alertsQueue.add.mock.invocationCallOrder[0],
     );
   });
 
@@ -1086,14 +1083,14 @@ describe('PipelineWorker', () => {
   });
 
   it('never lets a failing notifier hold alert delivery hostage', async () => {
-    const { worker, actionsNotifier, alertFlush, dailyRunner } = build();
+    const { worker, actionsNotifier, alertsQueue, dailyRunner } = build();
     actionsNotifier.notify.mockRejectedValueOnce(new Error('no webhooks'));
 
     await expect(
       worker.process(job(JOBS.DAILY_COMPLETE, payload)),
     ).resolves.toBeUndefined();
 
-    expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
+    expect(alertsQueue.add).toHaveBeenCalledTimes(1);
     expect(completions(dailyRunner)).toBe(1);
   });
 
@@ -1106,23 +1103,23 @@ describe('PipelineWorker', () => {
   });
 
   it('turns the essential alerts on before the flush', async () => {
-    const { worker, alertFlush, defaultAlerts } = build();
+    const { worker, alertsQueue, defaultAlerts } = build();
 
     await worker.process(job(JOBS.DAILY_COMPLETE, payload));
 
     expect(defaultAlerts.run).toHaveBeenCalledWith(payload.date);
     expect(defaultAlerts.run.mock.invocationCallOrder[0]).toBeLessThan(
-      alertFlush.flushEveryWorkspace.mock.invocationCallOrder[0],
+      alertsQueue.add.mock.invocationCallOrder[0],
     );
   });
 
   it('logs a failure of the essential alerts and still flushes', async () => {
-    const { worker, alertFlush, defaultAlerts } = build();
+    const { worker, alertsQueue, defaultAlerts } = build();
     defaultAlerts.run.mockRejectedValue(new Error('defaults down'));
 
     await expect(
       worker.process(job(JOBS.DAILY_COMPLETE, payload)),
     ).resolves.toBeUndefined();
-    expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
+    expect(alertsQueue.add).toHaveBeenCalledTimes(1);
   });
 });
