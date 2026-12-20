@@ -114,6 +114,15 @@ describe('DailyRunner', () => {
     expect(alertDeadline.schedule).toHaveBeenCalledWith('2026-12-07', due);
   });
 
+  it('leaves the day open for the catch up when its alert deadline could not be set', async () => {
+    const { runner, ledger, alertDeadline } = build();
+    alertDeadline.schedule.mockRejectedValue(new Error('redis unavailable'));
+
+    await expect(runner.run('job-1', due)).rejects.toThrow('redis unavailable');
+
+    expect(ledger.markFannedOut).not.toHaveBeenCalled();
+  });
+
   it('records the fan out before it rejects with a workspace failure', async () => {
     const { runner, ledger, pipeline, alertDeadline } = build();
     const failure = new Error('workspace ws_one failed');

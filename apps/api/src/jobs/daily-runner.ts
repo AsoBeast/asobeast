@@ -38,8 +38,8 @@ export class DailyRunner {
       return;
     }
     const { failure } = await this.pipeline.scheduleDaily(date);
-    await this.ledger.markFannedOut(date, new Date());
     await this.alertDeadline.schedule(date, now);
+    await this.ledger.markFannedOut(date, new Date());
     if (failure) throw failure;
   }
 
