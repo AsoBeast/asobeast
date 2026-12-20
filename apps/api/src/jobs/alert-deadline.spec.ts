@@ -18,10 +18,11 @@ describe('AlertDeadline', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  const storeQueue = (waiting: number, delayed: number) => ({
+  const storeQueue = (waiting: number, running: number, delayed: number) => ({
     getCountsPerPriority: jest
       .fn()
       .mockResolvedValue({ [JOB_PRIORITY.scheduled]: waiting }),
+    getActiveCount: jest.fn().mockResolvedValue(running),
     getDelayedCount: jest.fn().mockResolvedValue(delayed),
   });
 
@@ -42,8 +43,8 @@ describe('AlertDeadline', () => {
       flush as unknown as AlertFlushService,
       tracking as unknown as ErrorTracking,
       pipelineQueue as unknown as Queue,
-      storeQueue(0, 0) as unknown as Queue,
-      storeQueue(40, 3) as unknown as Queue,
+      storeQueue(0, 0, 0) as unknown as Queue,
+      storeQueue(40, 8, 3) as unknown as Queue,
     );
     return {
       deadline,
@@ -99,7 +100,7 @@ describe('AlertDeadline', () => {
     expect(tracking.capture).toHaveBeenCalledTimes(1);
     const [[error]] = tracking.capture.mock.calls as [[Error]];
     expect(error.message).toBe(
-      'the daily run of 2026-12-20 is not finished after 4 hours: APP_STORE 0 waiting and 0 delayed, GOOGLE_PLAY 40 waiting and 3 delayed',
+      'the daily run of 2026-12-20 is not finished after 4 hours: APP_STORE 0 waiting, 0 running and 0 delayed, GOOGLE_PLAY 40 waiting, 8 running and 3 delayed',
     );
   });
 

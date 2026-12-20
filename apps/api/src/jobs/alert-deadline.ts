@@ -71,10 +71,12 @@ export class AlertDeadline {
   }
 
   private async leftIn(store: Store, queue: Queue): Promise<string> {
-    const [counts, delayed] = await Promise.all([
+    const [counts, running, delayed] = await Promise.all([
       queue.getCountsPerPriority([JOB_PRIORITY.scheduled]),
+      queue.getActiveCount(),
       queue.getDelayedCount(),
     ]);
-    return `${store} ${counts[JOB_PRIORITY.scheduled]} waiting and ${delayed} delayed`;
+    const waiting = counts[JOB_PRIORITY.scheduled];
+    return `${store} ${waiting} waiting, ${running} running and ${delayed} delayed`;
   }
 }
