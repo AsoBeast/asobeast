@@ -162,14 +162,12 @@ describe("insight tools", () => {
     );
   });
 
-  it("passes review filters and omits sort when absent", async () => {
+  it("passes the review filters and no absent ones", async () => {
     const { server, tools } = createHarness();
     const { calls, client } = stubFetch(() => ({ status: 200, body: {} }));
     registerCatalogTools(server, client, INSIGHT_TOOLS);
 
-    await tools.get("list_reviews")!.handler({
-      appId: "app-1",
-    });
+    await tools.get("list_reviews")!.handler({ appId: "app-1" });
     await tools.get("list_reviews")!.handler({
       appId: "app-1",
       score: 1,
@@ -180,9 +178,8 @@ describe("insight tools", () => {
     });
 
     const bare = new URL(calls[0]!.url);
-    expect(bare.searchParams.has("replyState")).toBe(false);
-    expect(bare.searchParams.has("from")).toBe(false);
-    expect(bare.searchParams.has("sort")).toBe(false);
+    expect(bare.pathname).toBe("/apps/app-1/reviews");
+    expect(bare.search).toBe("");
 
     const filtered = new URL(calls[1]!.url);
     expect(filtered.searchParams.get("score")).toBe("1");

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ALERT_FEED_EVENTS } from "@asobeast/shared";
+import {
+  ALERT_FEED_EVENTS,
+  REVIEW_REPLY_STATES,
+  REVIEW_SORTS,
+} from "@asobeast/shared";
 import {
   annotationsOf,
   APP_TOOLS,
@@ -734,14 +738,26 @@ describe("peer_comparison", () => {
 describe("the list_reviews tool", () => {
   const tool = toolByName("list_reviews");
   const schema = tool?.inputSchema;
+  const accepts = (input: Record<string, unknown>) =>
+    schema?.safeParse({ appId: "app-1", ...input }).success;
 
   it("explains that it can list the reviews that need a reply", () => {
     expect(tool?.description).toContain("need a reply");
   });
 
+  it.each(REVIEW_REPLY_STATES)("explains the reply state %s", (replyState) => {
+    expect(schema?.shape.replyState?.description).toContain(`${replyState}: `);
+  });
+
+  it("says which order each sort gives", () => {
+    const description = schema?.shape.sort?.description;
+    expect(description).toContain("newest (default)");
+    expect(description).toContain("lowest for the lowest star scores first");
+  });
+
   it("leaves optional filters undefined when omitted", () => {
     expect(schema?.parse({ appId: "app-1" })).toEqual({ appId: "app-1" });
-    expect(tool?.request({ appId: "app-1" })).toEqual({
+    expect(tool?.request({ appId: "app-1" })).toStrictEqual({
       path: "/apps/app-1/reviews",
       params: {
         score: undefined,
@@ -754,38 +770,46 @@ describe("the list_reviews tool", () => {
     });
   });
 
-  it("accepts replyState, from and sort filters", () => {
-    expect(
-      tool?.request({
-        appId: "app-1",
-        replyState: "needs_reply",
-        from: "2026-09-15",
-        sort: "lowest",
-      }),
-    ).toEqual({
+  it("forwards every filter to the reviews route", () => {
+    const filters = {
+      score: 1,
+      version: "2.0.0",
+      replyState: "needs_reply",
+      from: "2026-09-15",
+      sort: "lowest",
+      limit: 20,
+    };
+
+    expect(accepts(filters)).toBe(true);
+    expect(tool?.request({ appId: "app-1", ...filters })).toEqual({
       path: "/apps/app-1/reviews",
-      params: {
-        score: undefined,
-        version: undefined,
-        replyState: "needs_reply",
-        from: "2026-09-15",
-        sort: "lowest",
-        limit: undefined,
-      },
+      params: filters,
     });
   });
 
-  it.each(["pending", "open"])("refuses the replyState %s", (replyState) => {
-    expect(schema?.safeParse({ appId: "app-1", replyState }).success).toBe(
-      false,
-    );
+  it.each(REVIEW_REPLY_STATES)("accepts the reply state %s", (replyState) => {
+    expect(accepts({ replyState })).toBe(true);
   });
+
+  it.each(REVIEW_SORTS)("accepts the sort %s", (sort) => {
+    expect(accepts({ sort })).toBe(true);
+  });
+
+  it.each(["pending", "open", "NEEDS_REPLY", ""])(
+    "refuses the reply state %j",
+    (replyState) => {
+      expect(accepts({ replyState })).toBe(false);
+    },
+  );
 
   it.each(["oldest", "highest"])("refuses the sort %s", (sort) => {
-    expect(schema?.safeParse({ appId: "app-1", sort }).success).toBe(false);
+    expect(accepts({ sort })).toBe(false);
   });
 
-  it.each(["2026-02-30", "yesterday"])("refuses the from %s", (from) => {
-    expect(schema?.safeParse({ appId: "app-1", from }).success).toBe(false);
-  });
+  it.each(["2026-02-30", "yesterday", "2026-09-15T00:00:00Z"])(
+    "refuses the from %s",
+    (from) => {
+      expect(accepts({ from })).toBe(false);
+    },
+  );
 });

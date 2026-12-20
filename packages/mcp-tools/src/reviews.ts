@@ -32,16 +32,18 @@ export const REVIEW_TOOLS: ReadTool[] = [
         .enum(REVIEW_REPLY_STATES)
         .optional()
         .describe(
-          `Only reviews in this reply state (${REVIEW_REPLY_STATES.join(", ")}).`,
+          "Only reviews in this reply state. needs_reply: no reply yet; drafted: a reply is saved but not marked as replied; replied: the store shows a reply or it was marked as replied; updated: the reviewer edited the review after the Google Play reply, so read it again.",
         ),
       from: utcDate
         .optional()
-        .describe("Inclusive start date as a UTC date string (YYYY-MM-DD)."),
+        .describe(
+          "Only reviews written on or after this UTC date (YYYY-MM-DD).",
+        ),
       sort: z
         .enum(REVIEW_SORTS)
         .optional()
         .describe(
-          `Order reviews by ${REVIEW_SORTS.join(" or ")}. Defaults to newest on the server.`,
+          "Order of the reviews: newest (default), or lowest for the lowest star scores first.",
         ),
       limit: z
         .number()
