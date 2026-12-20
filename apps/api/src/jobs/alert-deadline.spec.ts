@@ -1,13 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Job, Queue } from 'bullmq';
+import { ALERT_DELIVERY_JOB_OPTIONS } from '../alerts/alert-delivery-flow';
 import { AlertFlushService } from '../alerts/alert-flush.service';
 import { Env } from '../config/env';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { AlertDeadline } from './alert-deadline';
 import { DailyRunLedger } from './daily-run-ledger';
 import { DefaultAlertsRun } from './default-alerts-run';
-import { JOB_OPTIONS, JOB_PRIORITY } from './job-options';
+import { JOB_PRIORITY } from './job-options';
 import { AlertDeadlinePayload, JOBS } from './jobs.types';
 
 describe('AlertDeadline', () => {
@@ -42,7 +43,7 @@ describe('AlertDeadline', () => {
   });
 
   const build = ({ hours = 4, completed = false } = {}) => {
-    const pipelineQueue = { add: jest.fn().mockResolvedValue(undefined) };
+    const alertsQueue = { add: jest.fn().mockResolvedValue(undefined) };
     const ledger = { isCompleted: jest.fn().mockResolvedValue(completed) };
     const defaultAlerts = { run: jest.fn().mockResolvedValue({}) };
     const flush = {
@@ -57,13 +58,13 @@ describe('AlertDeadline', () => {
       defaultAlerts as unknown as DefaultAlertsRun,
       flush as unknown as AlertFlushService,
       tracking as unknown as ErrorTracking,
-      pipelineQueue as unknown as Queue,
+      alertsQueue as unknown as Queue,
       storeQueue(0, 0, 0) as unknown as Queue,
       storeQueue(40, 8, 3) as unknown as Queue,
     );
     return {
       deadline,
-      pipelineQueue,
+      alertsQueue,
       ledger,
       defaultAlerts,
       flush,
@@ -73,15 +74,15 @@ describe('AlertDeadline', () => {
 
   it('sets one deadline a day, the configured hours after the run started', async () => {
     jest.useFakeTimers({ now: new Date('2026-12-20T03:30:00.000Z') });
-    const { deadline, pipelineQueue } = build({ hours: 2.5 });
+    const { deadline, alertsQueue } = build({ hours: 2.5 });
 
     await deadline.schedule(date, startedAt);
 
-    expect(pipelineQueue.add).toHaveBeenCalledWith(
+    expect(alertsQueue.add).toHaveBeenCalledWith(
       JOBS.ALERT_DEADLINE,
       { date },
       {
-        ...JOB_OPTIONS,
+        ...ALERT_DELIVERY_JOB_OPTIONS,
         delay: 2 * 3_600_000,
         jobId: 'alert-deadline~2026-12-20',
       },
@@ -90,11 +91,11 @@ describe('AlertDeadline', () => {
 
   it('is due at once when the fan out took longer than the deadline', async () => {
     jest.useFakeTimers({ now: new Date('2026-12-20T08:00:00.000Z') });
-    const { deadline, pipelineQueue } = build();
+    const { deadline, alertsQueue } = build();
 
     await deadline.schedule(date, startedAt);
 
-    expect(pipelineQueue.add).toHaveBeenCalledWith(
+    expect(alertsQueue.add).toHaveBeenCalledWith(
       JOBS.ALERT_DEADLINE,
       { date },
       expect.objectContaining({ delay: 0 }),
@@ -102,11 +103,11 @@ describe('AlertDeadline', () => {
   });
 
   it('sets no deadline when it is switched off', async () => {
-    const { deadline, pipelineQueue } = build({ hours: 0 });
+    const { deadline, alertsQueue } = build({ hours: 0 });
 
     await deadline.schedule(date, startedAt);
 
-    expect(pipelineQueue.add).not.toHaveBeenCalled();
+    expect(alertsQueue.add).not.toHaveBeenCalled();
   });
 
   it('creates the essential alerts before it sends what was recorded', async () => {

@@ -7,11 +7,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient, Store } from '@prisma/client';
 import { AlertPayload } from '@asobeast/shared';
 import { Job, Queue, Worker } from 'bullmq';
+import { alertBackoff, AlertsWorker } from '../../src/alerts/alerts.worker';
 import { MailerService } from '../../src/alerts/mailer.service';
 import { WebhookDelivery } from '../../src/alerts/webhook-delivery';
 import { AppModule } from '../../src/app.module';
 import { DEFAULT_WORKSPACE_ID } from '../../src/common/tenancy/default-workspace';
-import { QUEUES } from '../../src/jobs/jobs.types';
+import { JOBS, QUEUES } from '../../src/jobs/jobs.types';
 import { DailyBudgetService } from '../../src/jobs/daily-budget.service';
 import { PipelineService } from '../../src/jobs/pipeline.service';
 import { PipelineWorker } from '../../src/jobs/pipeline.worker';
@@ -30,6 +31,11 @@ const TRUNCATED_TABLES =
   '"App", "Keyword", "AlertEvent", "Webhook", "EmailAlert", "AlertDelivery", "DailyRun"';
 
 export const ALERT_WEBHOOK_URL = 'https://hooks.example.com/test';
+
+const DELIVERIES: ReadonlySet<string> = new Set([
+  JOBS.DELIVER_ALERT,
+  JOBS.DELIVER_EMAIL,
+]);
 
 export type AlertEventName = 'rank.dropped' | 'metadata.changed';
 
@@ -126,6 +132,7 @@ export async function createPipelineHarness(): Promise<PipelineHarness> {
   const pipeline = app.get(PipelineService);
   const budget = app.get(DailyBudgetService);
   const pipelineWorker = app.get(PipelineWorker);
+  const alertsWorker = app.get(AlertsWorker);
 
   const workerFor = (
     name: string,
@@ -137,6 +144,7 @@ export async function createPipelineHarness(): Promise<PipelineHarness> {
       connection: target.opts.connection,
       prefix: target.opts.prefix,
       concurrency,
+      settings: { backoffStrategy: alertBackoff },
     });
   };
 
@@ -151,6 +159,7 @@ export async function createPipelineHarness(): Promise<PipelineHarness> {
       workerFor(
         QUEUES.ALERTS,
         async (job) => {
+          if (!DELIVERIES.has(job.name)) return alertsWorker.process(job);
           const data = job.data as { payload: AlertPayload };
           await webhookDelivery.send(ALERT_WEBHOOK_URL, null, data.payload);
         },

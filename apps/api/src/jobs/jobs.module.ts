@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { DiscoveryModule } from '@nestjs/core';
 import { ActionsEngineModule } from '../actions/actions-engine.module';
 import { AlertsModule } from '../alerts/alerts.module';
+import { AlertsWorker } from '../alerts/alerts.worker';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { AccountModule } from '../account/account.module';
 import { AppsModule } from '../apps/apps.module';
@@ -159,6 +160,7 @@ const bullBoardModules: DynamicModule[] =
     AppStoreWorker,
     GplayWorker,
     PipelineWorker,
+    AlertsWorker,
     PipelineSchedules,
     DailyRunLedger,
     DailyRunner,

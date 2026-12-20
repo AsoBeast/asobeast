@@ -3,16 +3,20 @@ import { ConfigService } from '@nestjs/config';
 import { Job, Queue } from 'bullmq';
 import { MetadataChangedPayload } from '@asobeast/shared';
 import {
+  AlertDeadlinePayload,
   DeliverAlertPayload,
   DeliverEmailPayload,
   JOBS,
 } from '../jobs/jobs.types';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { Env } from '../config/env';
+import type { AlertDeadline } from '../jobs/alert-deadline';
+import type { ErrorTracking } from '../observability/error-tracking.service';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { PrismaService } from '../prisma/prisma.service';
 import { SCHEDULE_RECHECK_MS } from '../jobs/schedule-registration';
 import { RedisOutageLog } from '../redis/redis-outage-log';
+import type { AlertFlushService } from './alert-flush.service';
 import { AlertMail } from './alert-mail';
 import { alertBackoff, AlertsWorker } from './alerts.worker';
 import type { DefaultAlertIntro } from './default-alert-intro';
@@ -27,13 +31,26 @@ const relayScheduling = () => {
     closing: undefined as Promise<void> | undefined,
   };
   const relay = { relayEveryWorkspace: jest.fn().mockResolvedValue(0) };
+  const alertDeadline = { enforce: jest.fn().mockResolvedValue(undefined) };
+  const alertFlush = {
+    flushEveryWorkspace: jest
+      .fn()
+      .mockResolvedValue({ flushed: 8, channels: 2, notifications: 3 }),
+  };
+  const tracking = { capture: jest.fn() };
   return {
     queue,
     relay,
+    alertDeadline,
+    alertFlush,
+    tracking,
     doubles: [
       queue as unknown as Queue,
       relay as unknown as InstantAlertRelay,
       new RedisOutageLog(),
+      alertDeadline as unknown as AlertDeadline,
+      alertFlush as unknown as AlertFlushService,
+      tracking as unknown as ErrorTracking,
     ] as const,
   };
 };
@@ -437,6 +454,73 @@ describe('AlertsWorker relay scheduling', () => {
     >);
 
     expect(relay.relayEveryWorkspace).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands the alert deadline of a day to its service', async () => {
+    const { worker, alertDeadline, relay } = build();
+    const deadline = {
+      name: JOBS.ALERT_DEADLINE,
+      data: { date: '2026-12-20' },
+    } as Job<AlertDeadlinePayload>;
+
+    await worker.process(deadline);
+
+    expect(alertDeadline.enforce).toHaveBeenCalledWith(deadline);
+    expect(relay.relayEveryWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('flushes every workspace for the job the completion queued', async () => {
+    const { worker, alertFlush, alertDeadline } = build();
+    const log = jest.spyOn(Logger.prototype, 'log').mockReturnValue();
+
+    await worker.process({ name: JOBS.FLUSH_ALERTS, data: {} } as Job);
+
+    expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
+    expect(alertDeadline.enforce).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      'alerts sent after the daily run {"flushed":8,"channels":2,"notifications":3}',
+    );
+  });
+
+  it('fails the flush job when a workspace cannot be flushed', async () => {
+    const { worker, alertFlush } = build();
+    alertFlush.flushEveryWorkspace.mockRejectedValue(
+      new Error('workspace ws_two failed to flush'),
+    );
+
+    await expect(
+      worker.process({ name: JOBS.FLUSH_ALERTS, data: {} } as Job),
+    ).rejects.toThrow('workspace ws_two failed to flush');
+  });
+
+  it.each([
+    [JOBS.ALERT_DEADLINE, undefined, 0],
+    [JOBS.ALERT_DEADLINE, Date.now(), 1],
+    [JOBS.FLUSH_ALERTS, undefined, 0],
+    [JOBS.FLUSH_ALERTS, Date.now(), 1],
+    [JOBS.DELIVER_ALERT, Date.now(), 0],
+    [JOBS.DELIVER_EMAIL, Date.now(), 0],
+    [JOBS.RELAY_ALERTS, Date.now(), 0],
+  ])(
+    'reports a failed %s job that finished at %s %i times',
+    (name, finishedOn, reports) => {
+      const { worker, tracking } = build();
+
+      worker.onFailed(
+        { name, queueName: 'alerts', finishedOn } as Job,
+        new Error('no database'),
+      );
+
+      expect(tracking.capture).toHaveBeenCalledTimes(reports);
+    },
+  );
+
+  it('reports no job that BullMQ can no longer name', () => {
+    const { worker, tracking } = build();
+
+    worker.onFailed(undefined, new Error('stalled'));
+
+    expect(tracking.capture).not.toHaveBeenCalled();
   });
 
   it('registers the relay scheduler every 15 seconds with one attempt', async () => {

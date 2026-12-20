@@ -10,7 +10,6 @@ import { AlertMail } from './alert-mail';
 import { AlertFlushService } from './alert-flush.service';
 import { AlertsController } from './alerts.controller';
 import { AlertsDispatcher } from './alerts.dispatcher';
-import { AlertsWorker } from './alerts.worker';
 import { DefaultAlertIntro } from './default-alert-intro';
 import { DefaultAlertsMarker } from './default-alerts-marker';
 import { DefaultAlertsService } from './default-alerts.service';
@@ -52,17 +51,20 @@ import { WebhooksService } from './webhooks.service';
     InstantDeliveries,
     InstantAlertRelay,
     AlertOutbox,
-    AlertsWorker,
     DefaultAlertIntro,
     DefaultAlertsMarker,
     DefaultAlertsService,
   ],
   exports: [
     AlertsDispatcher,
+    AlertMail,
     AlertOutbox,
     AlertFlushService,
+    DefaultAlertIntro,
     DefaultAlertsService,
+    InstantAlertRelay,
     MailerService,
+    WebhookDelivery,
     BullModule,
   ],
 })

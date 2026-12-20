@@ -1,11 +1,19 @@
-import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
+import {
+  InjectQueue,
+  OnWorkerEvent,
+  Processor,
+  WorkerHost,
+} from '@nestjs/bullmq';
 import { Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Job, JobsOptions, Queue } from 'bullmq';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
+import { AlertDeadline } from '../jobs/alert-deadline';
+import { reportJobFailure } from '../jobs/job-failure';
 import { JOB_OPTIONS } from '../jobs/job-options';
 import { requireJobScope } from '../jobs/job-workspace';
 import {
+  AlertDeadlinePayload,
   DeliverAlertPayload,
   DeliverEmailPayload,
   JOBS,
@@ -13,8 +21,10 @@ import {
 } from '../jobs/jobs.types';
 import { reportQueueError } from '../jobs/queue-error-reporter';
 import { registerInBackground } from '../jobs/schedule-registration';
+import { ErrorTracking } from '../observability/error-tracking.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisOutageLog } from '../redis/redis-outage-log';
+import { AlertFlushService } from './alert-flush.service';
 import { AlertMail } from './alert-mail';
 import { DefaultAlertIntro } from './default-alert-intro';
 import { isDeliverable } from './deliverable-email-alerts';
@@ -32,6 +42,16 @@ export function alertBackoff(
 }
 
 type AlertJob = Job<DeliverAlertPayload | DeliverEmailPayload>;
+type DeadlineJob = Job<AlertDeadlinePayload>;
+
+function isDeadline(job: AlertJob | DeadlineJob): job is DeadlineJob {
+  return job.name === JOBS.ALERT_DEADLINE;
+}
+
+const DAILY_JOBS: ReadonlySet<string> = new Set([
+  JOBS.ALERT_DEADLINE,
+  JOBS.FLUSH_ALERTS,
+]);
 
 const DETAIL_MAX = 500;
 
@@ -63,6 +83,9 @@ export class AlertsWorker
     @InjectQueue(QUEUES.ALERTS) private readonly queue: Queue,
     private readonly relay: InstantAlertRelay,
     private readonly outage: RedisOutageLog,
+    private readonly alertDeadline: AlertDeadline,
+    private readonly alertFlush: AlertFlushService,
+    private readonly tracking: ErrorTracking,
   ) {
     super();
   }
@@ -92,14 +115,32 @@ export class AlertsWorker
     );
   }
 
-  async process(job: AlertJob): Promise<void> {
+  async process(job: AlertJob | DeadlineJob): Promise<void> {
     if (job.name === JOBS.RELAY_ALERTS) {
       await this.relay.relayEveryWorkspace();
+      return;
+    }
+    if (isDeadline(job)) {
+      await this.alertDeadline.enforce(job);
+      return;
+    }
+    if (job.name === JOBS.FLUSH_ALERTS) {
+      const sent = await this.alertFlush.flushEveryWorkspace();
+      this.logger.log(
+        `alerts sent after the daily run ${JSON.stringify(sent)}`,
+      );
       return;
     }
     await this.workspace.runScope(requireJobScope(job), () =>
       this.deliver(job),
     );
+  }
+
+  @OnWorkerEvent('failed')
+  onFailed(job: Job | undefined, error: Error): void {
+    if (job && DAILY_JOBS.has(job.name)) {
+      reportJobFailure(this.tracking, job, error);
+    }
   }
 
   private async deliver(job: AlertJob): Promise<void> {
