@@ -385,7 +385,7 @@ describe('BillingReconciler', () => {
       ],
     });
 
-    await reconciler.sweep();
+    await reconciler.reconcile();
 
     expect(update.mock.calls[0][0].data).toMatchObject({
       subscriptionStatus: 'active',
@@ -408,7 +408,7 @@ describe('BillingReconciler', () => {
       ],
     });
 
-    await reconciler.sweep();
+    await reconciler.reconcile();
 
     const { data } = update.mock.calls[0][0];
     expect(data.subscriptionStatus).toBe('unpaid');
