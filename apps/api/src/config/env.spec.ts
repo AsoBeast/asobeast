@@ -216,9 +216,20 @@ describe('OPENAI_BASE_URL', () => {
     validateEnv({ AUTH_SECRET: 'a'.repeat(32), OPENAI_BASE_URL: value });
 
   it('is unset by default', () => {
+    const parsed = validateEnv({ AUTH_SECRET: 'a'.repeat(32) });
+    expect(parsed.OPENAI_BASE_URL).toBeUndefined();
+    expect(parsed.AI_MODEL_FROM_ENV).toBe(false);
+  });
+
+  it('tracks whether AI_MODEL was explicitly set in env', () => {
     expect(
-      validateEnv({ AUTH_SECRET: 'a'.repeat(32) }).OPENAI_BASE_URL,
-    ).toBeUndefined();
+      validateEnv({ AUTH_SECRET: 'a'.repeat(32), AI_MODEL: '   ' })
+        .AI_MODEL_FROM_ENV,
+    ).toBe(false);
+    expect(
+      validateEnv({ AUTH_SECRET: 'a'.repeat(32), AI_MODEL: 'gpt-4o' })
+        .AI_MODEL_FROM_ENV,
+    ).toBe(true);
   });
 
   it('treats a blank value as unset', () => {
