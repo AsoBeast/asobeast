@@ -17,6 +17,7 @@ import { ConfigService } from '@nestjs/config';
 import { SecretBox, SecretBoxError } from '../common/crypto/secret-box';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { Env, OPENAI_BASE_URL_SCHEMA } from '../config/env';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SECRET_BOX } from '../store-connect/secret-box.provider';
 import { aiProviderOf } from './ai-provider';
@@ -30,7 +31,7 @@ import {
 const SETTINGS_ID = 'default';
 const SEAL_CONTEXT = 'ai-settings:default';
 const SETTINGS_LOCK = 5_204_118;
-const RETRY_DELAYS_MS = [5_000, 15_000, 60_000] as const;
+const RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000, 60_000];
 const READ_JUSTIFICATION = 'AI provider settings are operator-owned';
 const WRITE_JUSTIFICATION = 'operator updates instance AI provider settings';
 
@@ -55,7 +56,7 @@ const SETTINGS_SELECT = {
   baseUrl: true,
   model: true,
   updatedAt: true,
-} as const;
+} satisfies Prisma.AiSettingsSelect;
 
 interface StoredSettingsRow {
   provider: string;
@@ -330,22 +331,33 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
 
   private async resealIfNeeded(
     row: StoredSettingsRow,
-  ): Promise<StoredSettingsRow> {
+  ): Promise<StoredSettingsRow | null> {
     const box = this.box;
     const ciphertext = row.apiKeyCiphertext;
     if (!box || !ciphertext || box.isCurrent(ciphertext)) return row;
-    const plaintext = this.openKey(ciphertext);
-    if (!plaintext) return row;
-    const resealed = box.seal(plaintext, SEAL_CONTEXT);
-    await this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
+    return this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
       WRITE_JUSTIFICATION,
       () =>
-        this.prisma.aiSettings.updateMany({
-          where: { id: SETTINGS_ID, apiKeyCiphertext: ciphertext },
-          data: { apiKeyCiphertext: resealed },
+        this.prisma.withTransaction(async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(${SETTINGS_LOCK})`;
+          const latest = await tx.aiSettings.findUnique({
+            where: { id: SETTINGS_ID },
+            select: SETTINGS_SELECT,
+          });
+          const latestCiphertext = latest?.apiKeyCiphertext ?? null;
+          if (!latest || !latestCiphertext || box.isCurrent(latestCiphertext)) {
+            return latest;
+          }
+          const plaintext = this.openKey(latestCiphertext);
+          if (!plaintext) return latest;
+          const resealed = box.seal(plaintext, SEAL_CONTEXT);
+          return tx.aiSettings.update({
+            where: { id: SETTINGS_ID },
+            data: { apiKeyCiphertext: resealed },
+            select: SETTINGS_SELECT,
+          });
         }),
     );
-    return { ...row, apiKeyCiphertext: resealed };
   }
 
   private resolveBaseUrl(

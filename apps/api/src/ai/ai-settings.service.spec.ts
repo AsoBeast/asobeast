@@ -53,28 +53,21 @@ const makeHarness = (options?: {
         return Promise.resolve(row);
       },
     );
-  const updateMany = jest
+  const update = jest
     .fn()
-    .mockImplementation(
-      (args: {
-        where: { apiKeyCiphertext: string };
-        data: { apiKeyCiphertext: string };
-      }) => {
-        if (row?.apiKeyCiphertext === args.where.apiKeyCiphertext) {
-          row = { ...row, apiKeyCiphertext: args.data.apiKeyCiphertext };
-          return Promise.resolve({ count: 1 });
-        }
-        return Promise.resolve({ count: 0 });
-      },
-    );
+    .mockImplementation((args: { data: { apiKeyCiphertext: string } }) => {
+      if (!row) return Promise.resolve(null);
+      row = { ...row, apiKeyCiphertext: args.data.apiKeyCiphertext };
+      return Promise.resolve(row);
+    });
   const prisma = {
-    aiSettings: { findUnique, upsert, updateMany },
+    aiSettings: { findUnique, upsert, update },
     withTransaction: jest
       .fn()
       .mockImplementation((work: (tx: unknown) => Promise<unknown>) =>
         work({
           $executeRaw: jest.fn().mockResolvedValue(1),
-          aiSettings: { findUnique, upsert, updateMany },
+          aiSettings: { findUnique, upsert, update },
         }),
       ),
   } as unknown as PrismaService;
@@ -92,7 +85,7 @@ const makeHarness = (options?: {
     service,
     prisma,
     findUnique,
-    updateMany,
+    update,
     box,
     env,
     readRow: () => row,
@@ -260,7 +253,7 @@ describe('AiSettingsService', () => {
     const oldBox = new SecretBox(previousKey);
     const rotatedBox = new SecretBox(currentKey, previousKey);
     const oldCiphertext = oldBox.seal('sk-rotated', 'ai-settings:default');
-    const { service, readRow, updateMany } = makeHarness({
+    const { service, readRow, update } = makeHarness({
       box: rotatedBox,
       initial: {
         provider: 'openai',
@@ -274,7 +267,7 @@ describe('AiSettingsService', () => {
     const state = await service.getState();
     const updatedCiphertext = readRow()?.apiKeyCiphertext;
     expect(state.apiKeySet).toBe(true);
-    expect(updateMany).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledTimes(1);
     expect(updatedCiphertext).not.toBe(oldCiphertext);
     expect(
       updatedCiphertext ? rotatedBox.isCurrent(updatedCiphertext) : false,
