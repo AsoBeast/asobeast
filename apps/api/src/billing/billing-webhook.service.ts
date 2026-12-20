@@ -325,8 +325,10 @@ export class BillingWebhookService {
     workspace: Workspace,
     status: SubscriptionStatus,
     everPaid: boolean,
-  ): Promise<{ dunningNotifiedAt?: Date | null }> {
-    if (leavesDunning(workspace, status)) return { dunningNotifiedAt: null };
+  ): Promise<{ dunningNotifiedAt?: Date | null; declineReminderDay?: null }> {
+    if (leavesDunning(workspace, status)) {
+      return { dunningNotifiedAt: null, declineReminderDay: null };
+    }
     if (!entersDunning(workspace, status)) return {};
 
     const outcome = everPaid

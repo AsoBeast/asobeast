@@ -1,5 +1,11 @@
 import type { SubscriptionStatus } from './subscription-status';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const DECLINE_REMINDER_DAYS = [3, 7] as const;
+
+export type DeclineReminderDay = (typeof DECLINE_REMINDER_DAYS)[number];
+
 export interface DunningState {
   dunningNotifiedAt: Date | null;
 }
@@ -17,4 +23,22 @@ export function leavesDunning(
 ): boolean {
   if (state.dunningNotifiedAt === null) return false;
   return status === 'active' || status === 'trialing';
+}
+
+export interface DeclineProgress extends DunningState {
+  declineReminderDay: number | null;
+}
+
+export function dueDeclineReminder(
+  { dunningNotifiedAt, declineReminderDay }: DeclineProgress,
+  now: Date,
+): DeclineReminderDay | null {
+  if (dunningNotifiedAt === null) return null;
+
+  const elapsed = now.getTime() - dunningNotifiedAt.getTime();
+  const sent = declineReminderDay ?? 0;
+  const due = DECLINE_REMINDER_DAYS.filter(
+    (day) => day > sent && elapsed >= day * DAY_MS,
+  );
+  return due.at(-1) ?? null;
 }

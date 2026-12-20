@@ -1,5 +1,6 @@
 import { SETTINGS_PATH, UPGRADE_PATH } from '@asobeast/shared';
 import {
+  declinedChargeReminder,
   downgradeWarning,
   paymentFailed,
   trialChargeFailed,
@@ -8,6 +9,7 @@ import {
   type AccountMail,
   type TrialNoticeContext,
 } from './account-mail';
+import { DECLINE_REMINDER_DAYS } from './dunning';
 import { TRIAL_NOTICE_DAYS } from './trial-notices';
 
 const PLAN_SETTINGS = `${SETTINGS_PATH}#plan`;
@@ -49,6 +51,7 @@ const everyNotice = (): AccountMail[] => [
   card(8, { chargeFailed: true }),
   paymentFailed(),
   trialChargeFailed(),
+  ...DECLINE_REMINDER_DAYS.map(declinedChargeReminder),
   trialRefused(),
   downgradeWarning('Indie', '2026-11-01', OVER),
 ];
@@ -96,6 +99,32 @@ describe('account mail', () => {
       label: 'Update payment method',
       path: PLAN_SETTINGS,
     });
+  });
+
+  it('names the usual reasons for a decline and the way past them', () => {
+    const body = trialChargeFailed().body.join(' ');
+
+    expect(body).toContain('low balance');
+    expect(body).toContain('Another card');
+  });
+
+  it.each(DECLINE_REMINDER_DAYS)(
+    'leads the day %s decline reminder to the card and never promises a cancelled charge',
+    (day) => {
+      const mail = declinedChargeReminder(day);
+
+      expect(mail.action).toEqual({
+        label: 'Update payment method',
+        path: PLAN_SETTINGS,
+      });
+      expect(mail.body.join(' ')).toContain('billing portal');
+      expect(mail.body.join(' ')).not.toContain('nothing is charged');
+    },
+  );
+
+  it('says so in the last decline reminder, and only there', () => {
+    expect(declinedChargeReminder(7).subject).toContain('Last reminder');
+    expect(declinedChargeReminder(3).subject).not.toContain('Last reminder');
   });
 
   it('tells the owner a refused trial charged nothing and offers the plans', () => {

@@ -77,6 +77,7 @@ model Workspace {
   trialEndsAt                   DateTime?
   trialNoticeDay                Int?
   dunningNotifiedAt             DateTime?
+  declineReminderDay            Int?
   downgradeWarnedAt             DateTime?
   planExpiresAt                 DateTime?
   billingCustomerId             String?                 @unique

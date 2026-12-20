@@ -110,7 +110,7 @@ export class TrialNotifier {
         day === TRIAL_ENDED_NOTICE &&
         (isEntitled(workspace, now) || declineAlreadyMailed(workspace))
       ) {
-        await this.record(workspace.id, TRIAL_ENDED_NOTICE);
+        await this.record(workspace.id, { trialNoticeDay: TRIAL_ENDED_NOTICE });
         continue;
       }
 
@@ -121,7 +121,11 @@ export class TrialNotifier {
       );
       if (!noticeSettled(outcome)) continue;
 
-      await this.record(workspace.id, day);
+      await this.record(workspace.id, {
+        trialNoticeDay: day,
+        ...(day === TRIAL_ENDED_NOTICE &&
+          firstChargeFailed(workspace) && { dunningNotifiedAt: now }),
+      });
       if (outcome === 'delivered') sent += 1;
     }
 
@@ -148,17 +152,17 @@ export class TrialNotifier {
         trialRefused(),
       );
       if (!noticeSettled(outcome)) continue;
-      await this.record(id, TRIAL_ENDED_NOTICE);
+      await this.record(id, { trialNoticeDay: TRIAL_ENDED_NOTICE });
       if (outcome === 'delivered') sent += 1;
     }
     return sent;
   }
 
-  private record(workspaceId: string, day: number) {
-    return this.prisma.workspace.update({
-      where: { id: workspaceId },
-      data: { trialNoticeDay: day },
-    });
+  private record(
+    workspaceId: string,
+    data: { trialNoticeDay: TrialNoticeDay; dunningNotifiedAt?: Date },
+  ) {
+    return this.prisma.workspace.update({ where: { id: workspaceId }, data });
   }
 
   private contextOf(workspace: TrialRow, now: Date): TrialNoticeContext {

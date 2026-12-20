@@ -1,4 +1,5 @@
 import { SETTINGS_PATH, UPGRADE_PATH } from '@asobeast/shared';
+import type { DeclineReminderDay } from './dunning';
 import type { TrialNoticeDay } from './trial-notices';
 
 export interface AccountMailAction {
@@ -228,11 +229,38 @@ export function trialChargeFailed(): AccountMail {
     heading: 'Your trial ended, but the card was declined',
     body: [
       'The first charge of your plan was declined when the trial ended, so collection is paused.',
-      'Nothing has been deleted. Everything collected during the trial stays readable and exportable.',
+      'The usual reasons are a low balance, an expired card or a bank that blocks online subscriptions. Another card usually settles it.',
       'Update your card in the billing portal and the plan starts as soon as the charge goes through.',
+      'Nothing has been deleted. Everything collected during the trial stays readable and exportable.',
     ],
     action: UPDATE_PAYMENT_METHOD,
   };
+}
+
+export function declinedChargeReminder(day: DeclineReminderDay): AccountMail {
+  const reminders: Record<DeclineReminderDay, AccountMail> = {
+    3: {
+      subject: 'Your asobeast plan is waiting for a working card',
+      heading: 'Your plan is waiting for a working card',
+      body: [
+        'The first charge of your plan has not gone through yet, so collection is still paused.',
+        'Your apps, keywords and history are kept, but no new positions are recorded until the plan starts.',
+        'Update your card in the billing portal and the plan starts as soon as the charge goes through.',
+      ],
+      action: UPDATE_PAYMENT_METHOD,
+    },
+    7: {
+      subject: 'Last reminder: your asobeast plan needs a working card',
+      heading: 'Your plan still needs a working card',
+      body: [
+        'The first charge of your plan has not gone through, so collection stays paused.',
+        'To start the plan, update your card in the billing portal. If you no longer want it, you can cancel it there too.',
+        'This is the last reminder about it. Everything collected during the trial stays readable and exportable.',
+      ],
+      action: UPDATE_PAYMENT_METHOD,
+    },
+  };
+  return reminders[day];
 }
 
 export function downgradeWarning(

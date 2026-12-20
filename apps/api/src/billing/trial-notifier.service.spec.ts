@@ -381,6 +381,40 @@ describe('TrialNotifier', () => {
     expect(mail.action?.label).toBe('Update your card');
   });
 
+  it('starts the decline reminders from a day 8 that told of the decline', async () => {
+    const { notifier, update } = build(true, [
+      cardTrial({
+        plan: 'free',
+        subscriptionStatus: 'past_due',
+        trialNoticeDay: 5,
+      }),
+    ]);
+
+    await notifier.sweep(at(8));
+
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'ws_1' },
+      data: { trialNoticeDay: 8, dunningNotifiedAt: at(8) },
+    });
+  });
+
+  it('records no decline when a cancelled trial ends', async () => {
+    const { notifier, update } = build(true, [
+      cardTrial({
+        plan: 'free',
+        subscriptionStatus: 'canceled',
+        trialNoticeDay: 5,
+      }),
+    ]);
+
+    await notifier.sweep(at(8));
+
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'ws_1' },
+      data: { trialNoticeDay: 8 },
+    });
+  });
+
   it('records day 8 without a second email once the declined charge was mailed', async () => {
     const { notifier, notify, update } = build(true, [
       cardTrial({
