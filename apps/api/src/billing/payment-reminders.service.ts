@@ -104,11 +104,11 @@ export class PaymentReminders {
       },
       select: { id: true, dunningNotifiedAt: true, declineReminderDay: true },
     });
-    return declined.flatMap((workspace) => {
+    return declined.flatMap<Reminder>((workspace) => {
       const day = dueDeclineReminder(workspace, now);
       if (day === null) return [];
       return {
-        kind: 'declined' as const,
+        kind: 'declined',
         workspaceId: workspace.id,
         event: `billing.trial_charge_reminder_day${day}`,
         mail: declinedChargeReminder(day),
@@ -123,13 +123,13 @@ export class PaymentReminders {
   ): Promise<Reminder[]> {
     const owners = await this.prisma.user.findMany({
       where: {
-        ...(workspaceId && { workspaceId }),
         role: OWNER_ROLE,
         emailVerifiedAt: {
           gt: new Date(now.getTime() - SIGNUP_REMINDER_UNTIL_MS),
           lte: new Date(now.getTime() - SIGNUP_REMINDER_AFTER_MS),
         },
         workspace: {
+          ...(workspaceId && { id: workspaceId }),
           ...STILL_OPEN,
           ...NEVER_HELD_A_PLAN,
           signupRemindedAt: null,
