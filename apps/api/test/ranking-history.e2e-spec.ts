@@ -27,7 +27,9 @@ const nestedRankings = (appId: string) => ({
   select: { position: true, date: true, depth: true, resultCount: true },
 });
 
-const daysAgo = (days: number) => addDays(utcToday(), -days);
+const TODAY = utcToday();
+
+const daysAgo = (days: number) => addDays(TODAY, -days);
 
 const range = (from: number, to: number): number[] =>
   Array.from({ length: to - from + 1 }, (_, index) => from + index);
@@ -238,10 +240,13 @@ describe('Tracked keyword ranking history (e2e)', () => {
   it('answers the Keywords page from the bounded read', async () => {
     const response = await api.get(`/apps/${appId}/keywords`).expect(200);
     const items = response.body as TrackedKeywordItem[];
-    const many = items.find((item) => item.keywordId === 'kw-many');
+    const few = items.find((item) => item.keywordId === 'kw-few');
 
     expect(items).toHaveLength(Object.keys(HISTORIES).length);
-    expect(many?.latestPosition).toBe(positionOf('kw-many'.length, 0));
+    expect(few).toMatchObject({
+      latestPosition: positionOf('kw-few'.length, 0),
+      latestCheckedOn: TODAY.toISOString().slice(0, 10),
+    });
   });
 
   it('answers the keyword field page from the bounded read', async () => {
