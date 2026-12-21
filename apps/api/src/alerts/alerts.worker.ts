@@ -9,7 +9,10 @@ import { Prisma } from '@prisma/client';
 import { Job, JobsOptions, Queue } from 'bullmq';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { AlertDeadline } from '../jobs/alert-deadline';
-import { reportFirstAndLastFailure } from '../jobs/job-failure';
+import {
+  reportFirstAndLastFailure,
+  reportJobFailure,
+} from '../jobs/job-failure';
 import { requireJobScope } from '../jobs/job-workspace';
 import {
   AlertDeadlinePayload,
@@ -52,6 +55,9 @@ type DeadlineJob = Job<AlertDeadlinePayload>;
 function isDeadline(job: AlertJob | DeadlineJob): job is DeadlineJob {
   return job.name === JOBS.ALERT_DEADLINE;
 }
+
+const UNDELIVERED_EMAIL =
+  'an alert email was not delivered after every attempt';
 
 const DAILY_JOBS: ReadonlySet<string> = new Set([
   JOBS.ALERT_DEADLINE,
@@ -143,8 +149,18 @@ export class AlertsWorker
 
   @OnWorkerEvent('failed')
   onFailed(job: Job | undefined, error: Error): void {
-    if (job && DAILY_JOBS.has(job.name)) {
+    if (!job) return;
+    if (DAILY_JOBS.has(job.name)) {
       reportFirstAndLastFailure(this.tracking, job, error);
+      return;
+    }
+    if (job.name === JOBS.DELIVER_EMAIL) {
+      const { workspaceId, emailAlertId } = (job as Job<DeliverEmailPayload>)
+        .data;
+      reportJobFailure(this.tracking, job, new Error(UNDELIVERED_EMAIL), {
+        workspace: workspaceId,
+        emailAlert: emailAlertId,
+      });
     }
   }
 

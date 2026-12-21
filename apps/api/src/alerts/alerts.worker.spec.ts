@@ -529,7 +529,8 @@ describe('AlertsWorker relay scheduling', () => {
     [JOBS.FLUSH_ALERTS, 4, undefined, 0],
     [JOBS.FLUSH_ALERTS, 9, Date.now(), 1],
     [JOBS.DELIVER_ALERT, 9, Date.now(), 0],
-    [JOBS.DELIVER_EMAIL, 9, Date.now(), 0],
+    [JOBS.DELIVER_EMAIL, 3, undefined, 0],
+    [JOBS.DELIVER_EMAIL, 9, Date.now(), 1],
     [JOBS.RELAY_ALERTS, 1, Date.now(), 0],
   ])(
     'reports a failed %s job after attempt %i that finished at %s %i times',
@@ -537,13 +538,52 @@ describe('AlertsWorker relay scheduling', () => {
       const { worker, tracking } = build();
 
       worker.onFailed(
-        { name, queueName: 'alerts', attemptsMade, finishedOn } as Job,
+        {
+          name,
+          queueName: 'alerts',
+          attemptsMade,
+          finishedOn,
+          data: { workspaceId: 'ws_a', emailAlertId: 'ea_1' },
+        } as Job,
         new Error('no database'),
       );
 
       expect(tracking.capture).toHaveBeenCalledTimes(reports);
     },
   );
+
+  it('reports an undelivered alert email by its id, never by its address', () => {
+    const { worker, tracking } = build();
+
+    worker.onFailed(
+      {
+        name: JOBS.DELIVER_EMAIL,
+        queueName: 'alerts',
+        attemptsMade: 9,
+        finishedOn: Date.now(),
+        data: { workspaceId: 'ws_a', emailAlertId: 'ea_1', payload },
+      } as unknown as Job,
+      new Error('550 5.1.1 <ops@example.com>: Recipient address rejected'),
+    );
+
+    expect(tracking.capture).toHaveBeenCalledTimes(1);
+    const [[error, context]] = tracking.capture.mock.calls as [
+      [Error, unknown],
+    ];
+    expect(error.message).toBe(
+      'an alert email was not delivered after every attempt',
+    );
+    expect(error.cause).toBeUndefined();
+    expect(context).toEqual({
+      transaction: JOBS.DELIVER_EMAIL,
+      tags: {
+        job: JOBS.DELIVER_EMAIL,
+        queue: 'alerts',
+        workspace: 'ws_a',
+        emailAlert: 'ea_1',
+      },
+    });
+  });
 
   it('reports no job that BullMQ can no longer name', () => {
     const { worker, tracking } = build();
