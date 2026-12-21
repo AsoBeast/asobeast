@@ -318,15 +318,13 @@ describe('Alert flush (e2e)', () => {
           data: owned.data,
           opts: { ...owned.opts, jobId: owned.id },
         });
-        const settledState = async (): Promise<string> =>
-          (await queue.getJob(job.id!))!.getState();
         await promoteRetriesUntil(queue, async () =>
-          ['completed', 'failed'].includes(await settledState()),
+          ['completed', 'failed'].includes(await job.getState()),
         );
-        const settled = (await queue.getJob(job.id!))!;
+        const settled = await queue.getJob(owned.id!);
         return {
-          state: await settled.getState(),
-          attemptsMade: settled.attemptsMade,
+          state: await job.getState(),
+          attemptsMade: settled?.attemptsMade ?? -1,
         };
       },
     );
