@@ -459,6 +459,53 @@ describe('Review replies (e2e)', () => {
       expect(await replyOf(first)).toBeNull();
     });
 
+    it('leaves the reply rows of a review with a store reply as they are', async () => {
+      const [marked, drafted] = await seedReviews(play.appId, 2);
+      await api
+        .post(markPath(play.appId))
+        .send({ reviewIds: [marked], replied: true })
+        .expect(200);
+      await prisma.reviewReply.create({
+        data: {
+          reviewId: drafted,
+          appId: play.appId,
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          text: 'Draft',
+        },
+      });
+      await prisma.review.updateMany({
+        where: { id: { in: [marked, drafted] } },
+        data: {
+          repliedAt: new Date('2026-10-05T00:00:00Z'),
+          replyText: 'Answered on Play',
+        },
+      });
+
+      const unmarked = await api
+        .post(markPath(play.appId))
+        .send({ reviewIds: [marked, drafted], replied: false })
+        .expect(200);
+      const remarked = await api
+        .post(markPath(play.appId))
+        .send({ reviewIds: [marked, drafted], replied: true })
+        .expect(200);
+
+      expect(unmarked.body as ReviewReplyBulkMarkResult).toEqual({
+        changed: [],
+      });
+      expect(remarked.body as ReviewReplyBulkMarkResult).toEqual({
+        changed: [],
+      });
+      expect(await replyOf(marked)).toMatchObject({
+        text: '',
+        repliedAt: expect.any(Date) as Date,
+      });
+      expect(await replyOf(drafted)).toMatchObject({
+        text: 'Draft',
+        repliedAt: null,
+      });
+    });
+
     it('refuses more ids than the limit, none at all and a missing mark', async () => {
       const tooMany = Array.from(
         { length: QUERY_BOUNDS.reviewBulkIds.max + 1 },
