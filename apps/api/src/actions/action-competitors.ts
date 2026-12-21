@@ -103,7 +103,7 @@ function competitorRankings(
   });
 }
 
-export function overtakePairs(
+function overtakePairs(
   live: readonly LiveApp[],
   ownChecksByApp: ReadonlyMap<string, readonly OwnCheck[]>,
   changes: readonly { appId: string }[],

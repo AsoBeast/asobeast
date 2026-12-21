@@ -64,7 +64,7 @@ function newestChecksBefore(
     ORDER BY date DESC`;
 }
 
-export async function rankingHistories(
+async function rankingHistories(
   client: Client,
   appId: string,
   keywordIds: readonly string[],
