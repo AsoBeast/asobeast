@@ -6,7 +6,7 @@ export const PREVIEW_TRIAL: TrialNoticeContext = {
   days: 7,
   plan: 'Indie',
   price: planRenewalTerms('indie', 'month'),
-  endsOn: '2026-10-17',
+  endsOn: '17 Oct 2026',
   timeLeft: '3 days',
   cancelling: false,
   chargeFailed: false,
