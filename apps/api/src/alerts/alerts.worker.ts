@@ -10,7 +10,6 @@ import { Job, JobsOptions, Queue } from 'bullmq';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { AlertDeadline } from '../jobs/alert-deadline';
 import { reportJobFailure } from '../jobs/job-failure';
-import { JOB_OPTIONS } from '../jobs/job-options';
 import { requireJobScope } from '../jobs/job-workspace';
 import {
   AlertDeadlinePayload,
@@ -24,6 +23,7 @@ import { registerInBackground } from '../jobs/schedule-registration';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisOutageLog } from '../redis/redis-outage-log';
+import { ALERT_RETRY_DELAYS_MS } from './alert-delivery-flow';
 import { AlertFlushService } from './alert-flush.service';
 import { AlertMail } from './alert-mail';
 import { DefaultAlertIntro } from './default-alert-intro';
@@ -37,8 +37,13 @@ export function alertBackoff(
   _type?: string,
   error?: Error,
 ): number {
-  if (error instanceof WebhookRateLimitedError) return error.retryAfterMs;
-  return JOB_OPTIONS.backoff.delay * 2 ** (attemptsMade - 1);
+  const scheduled =
+    ALERT_RETRY_DELAYS_MS[
+      Math.min(Math.max(attemptsMade, 1), ALERT_RETRY_DELAYS_MS.length) - 1
+    ];
+  return error instanceof WebhookRateLimitedError
+    ? Math.max(error.retryAfterMs, scheduled)
+    : scheduled;
 }
 
 type AlertJob = Job<DeliverAlertPayload | DeliverEmailPayload>;

@@ -169,51 +169,64 @@ describe('Alert flush (e2e)', () => {
     });
   };
 
-  const observeMixedFlow = async (failOwned: boolean): Promise<string[]> => {
-    const scopes: string[] = [];
-    let resolveCompetitor: (() => void) | undefined;
-    const competitorProcessed = new Promise<void>((resolve) => {
-      resolveCompetitor = resolve;
-    });
-    const sourceJobs = await pendingJobs();
-    const sourceOwned = sourceJobs.find(
-      (job) =>
-        job.data.payload.event === 'alerts.batch' &&
-        job.data.payload.scope === 'owned_apps',
+  type AlertJob = Job<DeliverAlertPayload | DeliverEmailPayload>;
+  type AlertQueue = Queue<DeliverAlertPayload | DeliverEmailPayload>;
+
+  const describeJobs = async (queue: AlertQueue): Promise<string> =>
+    JSON.stringify(
+      await Promise.all(
+        (
+          await queue.getJobs([
+            'wait',
+            'paused',
+            'active',
+            'delayed',
+            'waiting-children',
+            'completed',
+            'failed',
+          ])
+        ).map(async (job) => ({
+          id: job.id,
+          state: await job.getState(),
+          attemptsMade: job.attemptsMade,
+          failedReason: job.failedReason,
+        })),
+      ),
     );
-    const sourceCompetitor = sourceJobs.find(
-      (job) =>
-        job.data.payload.event === 'alerts.batch' &&
-        job.data.payload.scope === 'competitors',
-    );
-    if (!sourceOwned || !sourceCompetitor) {
-      throw new Error('scoped delivery flow missing');
+
+  const promoteRetriesUntil = async (
+    queue: AlertQueue,
+    settled: () => Promise<boolean>,
+  ): Promise<void> => {
+    const deadline = Date.now() + 10_000;
+    while (!(await settled())) {
+      if (Date.now() >= deadline) {
+        throw new Error(`retries did not settle: ${await describeJobs(queue)}`);
+      }
+      await Promise.all((await queue.getDelayed()).map((job) => job.promote()));
+      await new Promise((resolve) => setTimeout(resolve, 25));
     }
+  };
+
+  const onPrivateQueue = async <T>(
+    processor: (job: AlertJob) => void,
+    use: (
+      queue: AlertQueue,
+      producer: FlowProducer,
+      prefix: string,
+    ) => Promise<T>,
+  ): Promise<T> => {
     const connection = {
       host: process.env.REDIS_HOST ?? 'localhost',
       port: Number(process.env.REDIS_PORT ?? 6380),
       db: Number(process.env.REDIS_DB ?? 1),
     };
     const prefix = `phase37-${randomUUID()}`;
-    const queue = new Queue<DeliverAlertPayload | DeliverEmailPayload>(
-      QUEUES.ALERTS,
-      { connection, prefix },
-    );
+    const queue: AlertQueue = new Queue(QUEUES.ALERTS, { connection, prefix });
     const producer = new FlowProducer({ connection, prefix });
-    let timeout: NodeJS.Timeout | undefined;
-    const processPayload = (payload: AlertBatchPayload): void => {
-      scopes.push(payload.scope);
-      if (payload.scope === 'owned_apps' && failOwned) {
-        throw new Error('owned delivery failed');
-      }
-      if (payload.scope === 'competitors') resolveCompetitor?.();
-    };
     const worker = new Worker<DeliverAlertPayload | DeliverEmailPayload>(
       QUEUES.ALERTS,
-      (job) => {
-        const payload = job.data.payload;
-        if (payload.event === 'alerts.batch') processPayload(payload);
-      },
+      processor,
       {
         connection,
         prefix,
@@ -223,68 +236,100 @@ describe('Alert flush (e2e)', () => {
     );
     try {
       await worker.waitUntilReady();
-      const tree = await producer.add({
-        name: sourceCompetitor.name,
-        queueName: QUEUES.ALERTS,
-        prefix,
-        data: sourceCompetitor.data,
-        opts: { ...sourceCompetitor.opts, jobId: sourceCompetitor.id },
-        children: [
-          {
-            name: sourceOwned.name,
-            queueName: QUEUES.ALERTS,
-            prefix,
-            data: sourceOwned.data,
-            opts: { ...sourceOwned.opts, jobId: sourceOwned.id },
-          },
-        ],
-      });
-      await Promise.race([
-        competitorProcessed,
-        new Promise<void>((_, reject) => {
-          const rejectWithState = async (): Promise<void> => {
-            const states = await Promise.all(
-              (
-                await queue.getJobs([
-                  'wait',
-                  'paused',
-                  'active',
-                  'delayed',
-                  'waiting-children',
-                  'completed',
-                  'failed',
-                ])
-              ).map(async (job) => ({
-                id: job.id,
-                state: await job.getState(),
-                attemptsMade: job.attemptsMade,
-                failedReason: job.failedReason,
-              })),
-            );
-            reject(
-              new Error(
-                `competitor delivery timed out: ${scopes.join(',')} ${JSON.stringify(states)}`,
-              ),
-            );
-          };
-          timeout = setTimeout(() => void rejectWithState(), 25_000);
-        }),
-      ]);
-      const deadline = Date.now() + 5_000;
-      while ((await tree.job.getState()) !== 'completed') {
-        if (Date.now() >= deadline) {
-          throw new Error('competitor delivery did not complete');
-        }
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
+      return await use(queue, producer, prefix);
     } finally {
-      if (timeout) clearTimeout(timeout);
       await worker.close();
       await queue.obliterate({ force: true });
       await producer.close();
       await queue.close();
     }
+  };
+
+  const batchJobOf = (
+    jobs: AlertJob[],
+    scope: AlertBatchPayload['scope'],
+  ): AlertJob => {
+    const found = jobs.find(
+      (job) =>
+        job.data.payload.event === 'alerts.batch' &&
+        job.data.payload.scope === scope,
+    );
+    if (!found) throw new Error(`${scope} delivery missing`);
+    return found;
+  };
+
+  const observeMixedFlow = async (failOwned: boolean): Promise<string[]> => {
+    const scopes: string[] = [];
+    const sourceJobs = await pendingJobs();
+    const sourceOwned = batchJobOf(sourceJobs, 'owned_apps');
+    const sourceCompetitor = batchJobOf(sourceJobs, 'competitors');
+    const processPayload = (payload: AlertBatchPayload): void => {
+      scopes.push(payload.scope);
+      if (payload.scope === 'owned_apps' && failOwned) {
+        throw new Error('owned delivery failed');
+      }
+    };
+    await onPrivateQueue(
+      (job) => {
+        const payload = job.data.payload;
+        if (payload.event === 'alerts.batch') processPayload(payload);
+      },
+      async (queue, producer, prefix) => {
+        const tree = await producer.add({
+          name: sourceCompetitor.name,
+          queueName: QUEUES.ALERTS,
+          prefix,
+          data: sourceCompetitor.data,
+          opts: { ...sourceCompetitor.opts, jobId: sourceCompetitor.id },
+          children: [
+            {
+              name: sourceOwned.name,
+              queueName: QUEUES.ALERTS,
+              prefix,
+              data: sourceOwned.data,
+              opts: { ...sourceOwned.opts, jobId: sourceOwned.id },
+            },
+          ],
+        });
+        await promoteRetriesUntil(
+          queue,
+          async () => (await tree.job.getState()) === 'completed',
+        );
+      },
+    );
     return scopes;
+  };
+
+  const observeRecovery = async (
+    failures: number,
+  ): Promise<{ state: string; attemptsMade: number }> => {
+    const owned = batchJobOf(await pendingJobs(), 'owned_apps');
+    let calls = 0;
+    return onPrivateQueue(
+      () => {
+        calls += 1;
+        if (calls <= failures) throw new Error('relay unreachable');
+      },
+      async (queue, producer, prefix) => {
+        const { job } = await producer.add({
+          name: owned.name,
+          queueName: QUEUES.ALERTS,
+          prefix,
+          data: owned.data,
+          opts: { ...owned.opts, jobId: owned.id },
+        });
+        const settledState = async (): Promise<string> =>
+          (await queue.getJob(job.id!))!.getState();
+        await promoteRetriesUntil(queue, async () =>
+          ['completed', 'failed'].includes(await settledState()),
+        );
+        const settled = (await queue.getJob(job.id!))!;
+        return {
+          state: await settled.getState(),
+          attemptsMade: settled.attemptsMade,
+        };
+      },
+    );
   };
 
   it('keeps pre-claim rows queryable with null claim fields', async () => {
@@ -507,7 +552,7 @@ describe('Alert flush (e2e)', () => {
 
     for (const job of jobs) {
       expect(job.opts).toMatchObject({
-        attempts: 3,
+        attempts: 9,
         backoff: { type: 'custom' },
         removeOnComplete: { age: 604800 },
         removeOnFail: 5000,
@@ -656,12 +701,20 @@ describe('Alert flush (e2e)', () => {
     ]);
 
     await expect(observeMixedFlow(true)).resolves.toEqual([
-      'owned_apps',
-      'owned_apps',
-      'owned_apps',
+      ...Array.from({ length: 9 }, () => 'owned_apps'),
       'competitors',
     ]);
   }, 45_000);
+
+  it('delivers a report whose relay came back after the third attempt', async () => {
+    await seedMixedChannel('relay-recovers');
+    await asWorkspace(app, () => flushService.flush());
+
+    await expect(observeRecovery(3)).resolves.toEqual({
+      state: 'completed',
+      attemptsMade: 4,
+    });
+  });
 
   it('creates one logical claim for simultaneous flush requests', async () => {
     const primary = await seedApp('primary');
