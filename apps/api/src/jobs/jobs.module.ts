@@ -54,11 +54,13 @@ import { FirstRunStatusService } from './first-run-status.service';
 import { AppRunStatusService } from './app-run-status.service';
 import { FLOW_PRODUCERS, QUEUES } from './jobs.types';
 import { PipelineService } from './pipeline.service';
+import { CollectedWorkspaceReports } from './collected-workspace-reports';
 import { DailyRunLedger } from './daily-run-ledger';
 import { DailyRunner } from './daily-runner';
 import { PreLedgerRun } from './pre-ledger-run';
 import { PipelineSchedules } from './pipeline-schedules';
 import { PipelineWorker } from './pipeline.worker';
+import { WorkspaceActionRun } from './workspace-action-run';
 import { QueueErrorReporter } from './queue-error-reporter';
 import { RetentionService } from './retention.service';
 import { RunStatusService } from './run-status.service';
@@ -162,6 +164,8 @@ const bullBoardModules: DynamicModule[] =
     PipelineWorker,
     AlertsWorker,
     PipelineSchedules,
+    WorkspaceActionRun,
+    CollectedWorkspaceReports,
     DailyRunLedger,
     DailyRunner,
     PreLedgerRun,

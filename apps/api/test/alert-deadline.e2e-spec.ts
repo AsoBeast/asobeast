@@ -7,6 +7,7 @@ import {
   ActionsGenerator,
   emptyActionRun,
 } from '../src/actions/actions.generator';
+import { AlertFlushService } from '../src/alerts/alert-flush.service';
 import {
   alertDeadlineJobId,
   dailyCompleteJobId,
@@ -20,6 +21,8 @@ import {
   type PipelineHarness,
 } from './helpers/pipeline-harness';
 
+const SLOW_WORKSPACE_ID = 'ws_slow_store';
+
 describe('Alerts of a daily run one store holds up (e2e)', () => {
   jest.setTimeout(30_000);
 
@@ -29,6 +32,27 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
   let finishStore: () => void;
   let finishHeldWork: () => void;
   let primaryId: string;
+  let slowId: string;
+
+  const recordCheck = async (keywordId: string) => {
+    const tracked = await harness.prisma.trackedKeyword.findMany({
+      where: { keywordId },
+      select: { appId: true, app: { select: { workspaceId: true } } },
+    });
+    await harness.prisma.keywordRanking.createMany({
+      data: tracked.map(({ appId, app }) => ({
+        appId,
+        keywordId,
+        workspaceId: app.workspaceId,
+        date: new Date(utcDateKey()),
+        position: 5,
+        depth: 200,
+      })),
+    });
+  };
+
+  const seedSlowAlert = (dedupeKey: string) =>
+    harness.seedAlert(slowId, dedupeKey, 'rank.dropped', SLOW_WORKSPACE_ID);
 
   const deadlineJob = () =>
     harness.queue(QUEUES.ALERTS).getJob(alertDeadlineJobId(utcDateKey()));
@@ -51,12 +75,10 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
     );
   };
 
-  const holdOpen = (work: jest.SpyInstance, result?: unknown) => {
-    const held = new Promise((resolve) => {
+  const heldWork = (result?: unknown) =>
+    new Promise((resolve) => {
       finishHeldWork = () => resolve(result);
     });
-    work.mockReturnValue(held);
-  };
 
   const runIsComplete = () =>
     harness.waitFor(async () => {
@@ -67,13 +89,27 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
       expect(await flush?.getState()).toBe('completed');
     });
 
-  const eventsPerReport = () =>
-    harness.webhookDelivery.send.mock.calls.map(
-      ([, , payload]) => (payload as AlertBatchPayload).totals.events,
-    );
+  const reports = () =>
+    harness.webhookDelivery.send.mock.calls
+      .map(([, , payload]) => {
+        const { apps, totals } = payload as AlertBatchPayload;
+        return `${apps[0].app.name} ${totals.events}`;
+      })
+      .sort();
+
+  const reportsAre = (expected: string[]) =>
+    harness.waitFor(() => expect(reports()).toEqual(expected));
+
+  const pendingAlerts = () =>
+    harness.prisma.alertEvent.count({ where: { flushedAt: null } });
 
   beforeAll(async () => {
     harness = await createPipelineHarness();
+    await harness.prisma.workspace.upsert({
+      where: { id: SLOW_WORKSPACE_ID },
+      update: {},
+      create: { id: SLOW_WORKSPACE_ID, name: 'Slow store' },
+    });
   });
 
   beforeEach(async () => {
@@ -89,15 +125,27 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
     const held = new Promise<void>((resolve) => {
       finishStore = resolve;
     });
-    harness.storeJobs.handle.mockImplementation((job: Job) =>
-      job.queueName === QUEUES.GPLAY ? held : Promise.resolve(),
-    );
+    harness.storeJobs.handle.mockImplementation(async (job: Job) => {
+      if (job.queueName === QUEUES.GPLAY) await held;
+      if (job.name !== JOBS.CHECK_KEYWORD) return;
+      await recordCheck((job.data as { keywordId: string }).keywordId);
+    });
     const primary = await harness.seedApp(Store.APP_STORE, 'deadline-app');
     primaryId = primary.id;
-    const slow = await harness.seedApp(Store.GOOGLE_PLAY, 'slow-app');
+    const slow = await harness.prisma.app.create({
+      data: {
+        workspaceId: SLOW_WORKSPACE_ID,
+        store: Store.GOOGLE_PLAY,
+        storeAppId: 'slow-app',
+        country: 'us',
+        name: 'slow-app',
+      },
+    });
+    slowId = slow.id;
     await harness.seedKeyword(primary.id, Store.APP_STORE, 'notes');
     await harness.seedKeyword(slow.id, Store.GOOGLE_PLAY, 'notes');
     await harness.seedWebhook();
+    await harness.seedWebhook(SLOW_WORKSPACE_ID);
   });
 
   afterEach(async () => {
@@ -107,84 +155,114 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
     jest.restoreAllMocks();
   });
 
-  afterAll(() => harness.close());
+  afterAll(async () => {
+    await harness.prisma.workspace.delete({ where: { id: SLOW_WORKSPACE_ID } });
+    await harness.close();
+  });
 
-  it('sends what was recorded at the deadline and the rest once the run is done', async () => {
+  const appStoreIsDone = () =>
+    harness.waitFor(async () =>
+      expect(
+        await harness.prisma.keywordRanking.count({
+          where: { appId: primaryId },
+        }),
+      ).toBe(1),
+    );
+
+  it('sends a collected workspace one full report and the other one when the run is done', async () => {
+    generate.mockImplementationOnce(async () => {
+      await harness.seedAlert(primaryId, 'from-the-actions', 'rank.dropped');
+      return emptyActionRun();
+    });
     await startDailyRun();
-    await harness.seedAlert(primaryId, 'before-deadline', 'rank.dropped');
+    await harness.seedAlert(primaryId, 'collected', 'rank.dropped');
+    await seedSlowAlert('before-deadline');
     await harness.resumeQueues();
+    await appStoreIsDone();
 
     await reachDeadline();
 
-    await harness.waitFor(() =>
-      expect(harness.webhookDelivery.send).toHaveBeenCalledTimes(1),
-    );
-    expect(generate).not.toHaveBeenCalled();
+    await reportsAre(['deadline-app 2']);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(await pendingAlerts()).toBe(1);
     expect(capture).toHaveBeenCalledTimes(1);
     expect((capture.mock.calls[0] as [Error])[0].message).toContain(
       'GOOGLE_PLAY',
     );
 
-    await harness.seedAlert(primaryId, 'after-deadline', 'rank.dropped');
+    await seedSlowAlert('after-deadline');
     finishStore();
     await runIsComplete();
 
-    await harness.waitFor(() =>
-      expect(harness.webhookDelivery.send).toHaveBeenCalledTimes(2),
-    );
-    expect(eventsPerReport()).toEqual([1, 1]);
-    expect(generate).toHaveBeenCalled();
-    expect(await harness.prisma.alertEvent.count()).toBe(2);
-    expect(
-      await harness.prisma.alertEvent.count({ where: { flushedAt: null } }),
-    ).toBe(0);
+    await reportsAre(['deadline-app 2', 'slow-app 2']);
+    expect(await pendingAlerts()).toBe(0);
   });
 
-  it('sends the alerts on time while the pipeline queue is busy with another job', async () => {
+  it('leaves a workspace that failed at the deadline to the completion', async () => {
+    const flush = jest
+      .spyOn(harness.app.get(AlertFlushService), 'flush')
+      .mockRejectedValueOnce(new Error('injected queue failure'));
+    await startDailyRun();
+    await harness.seedAlert(primaryId, 'collected', 'rank.dropped');
+    await harness.resumeQueues();
+    await appStoreIsDone();
+
+    await reachDeadline();
+
+    expect(flush).toHaveBeenCalledTimes(1);
+    expect(reports()).toEqual([]);
+    expect((await deadlineJob())?.attemptsMade).toBe(1);
+    expect(capture).toHaveBeenCalledTimes(2);
+    expect((capture.mock.calls[1] as [Error])[0].message).toContain(
+      'injected queue failure',
+    );
+
+    finishStore();
+    await runIsComplete();
+
+    await reportsAre(['deadline-app 1']);
+  });
+
+  it('sends the report on time while the pipeline queue is busy with another job', async () => {
     const snapshotAll = jest.spyOn(
       harness.app.get(AuditService),
       'snapshotAll',
     );
-    holdOpen(snapshotAll);
+    snapshotAll.mockReturnValue(heldWork(0) as Promise<number>);
     await startDailyRun();
-    await harness.seedAlert(primaryId, 'before-deadline', 'rank.dropped');
+    await harness.seedAlert(primaryId, 'collected', 'rank.dropped');
     const snapshot = await harness
       .queue(QUEUES.PIPELINE)
       .add(JOBS.AUDIT_SNAPSHOT, {});
     await harness.resumeQueues();
     await harness.waitFor(() => expect(snapshotAll).toHaveBeenCalled());
+    await appStoreIsDone();
 
     await reachDeadline();
 
-    await harness.waitFor(() =>
-      expect(harness.webhookDelivery.send).toHaveBeenCalledTimes(1),
-    );
+    await reportsAre(['deadline-app 1']);
     expect(await snapshot.getState()).toBe('active');
   });
 
-  it('sends the alerts on time while the actions are still generated', async () => {
-    holdOpen(generate, emptyActionRun());
+  it('sends every report on time while the completion still generates actions', async () => {
+    generate.mockReturnValueOnce(heldWork(emptyActionRun()));
     finishStore();
     await startDailyRun();
-    await harness.seedAlert(primaryId, 'before-deadline', 'rank.dropped');
+    await harness.seedAlert(primaryId, 'collected', 'rank.dropped');
+    await seedSlowAlert('collected-too');
     await harness.resumeQueues();
     await harness.waitFor(() => expect(generate).toHaveBeenCalled());
 
     await reachDeadline();
 
-    await harness.waitFor(() =>
-      expect(harness.webhookDelivery.send).toHaveBeenCalledTimes(1),
-    );
+    await reportsAre(['deadline-app 1', 'slow-app 1']);
     expect(await (await completionJob())?.getState()).toBe('active');
 
     await harness.seedAlert(primaryId, 'during-the-actions', 'rank.dropped');
     finishHeldWork();
     await runIsComplete();
 
-    await harness.waitFor(() =>
-      expect(harness.webhookDelivery.send).toHaveBeenCalledTimes(2),
-    );
-    expect(eventsPerReport()).toEqual([1, 1]);
+    await reportsAre(['deadline-app 1', 'deadline-app 1', 'slow-app 1']);
   });
 
   it('does nothing at the deadline of a finished run', async () => {

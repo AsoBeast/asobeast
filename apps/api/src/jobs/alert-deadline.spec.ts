@@ -2,10 +2,10 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Job, Queue } from 'bullmq';
 import { ALERT_DELIVERY_JOB_OPTIONS } from '../alerts/alert-delivery-flow';
-import { AlertFlushService } from '../alerts/alert-flush.service';
 import { Env } from '../config/env';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { AlertDeadline } from './alert-deadline';
+import { CollectedWorkspaceReports } from './collected-workspace-reports';
 import { DailyRunLedger } from './daily-run-ledger';
 import { DefaultAlertsRun } from './default-alerts-run';
 import { JOB_PRIORITY } from './job-options';
@@ -46,17 +46,15 @@ describe('AlertDeadline', () => {
     const alertsQueue = { add: jest.fn().mockResolvedValue(undefined) };
     const ledger = { isCompleted: jest.fn().mockResolvedValue(completed) };
     const defaultAlerts = { run: jest.fn().mockResolvedValue({}) };
-    const flush = {
-      flushEveryWorkspace: jest
-        .fn()
-        .mockResolvedValue({ flushed: 2, channels: 1, notifications: 1 }),
+    const reports = {
+      send: jest.fn().mockResolvedValue({ sent: 2, waiting: 1, failure: null }),
     };
     const tracking = { capture: jest.fn() };
     const deadline = new AlertDeadline(
       { get: () => hours } as unknown as ConfigService<Env, true>,
       ledger as unknown as DailyRunLedger,
       defaultAlerts as unknown as DefaultAlertsRun,
-      flush as unknown as AlertFlushService,
+      reports as unknown as CollectedWorkspaceReports,
       tracking as unknown as ErrorTracking,
       alertsQueue as unknown as Queue,
       storeQueue(0, 0, 0) as unknown as Queue,
@@ -67,7 +65,7 @@ describe('AlertDeadline', () => {
       alertsQueue,
       ledger,
       defaultAlerts,
-      flush,
+      reports,
       tracking,
     };
   };
@@ -110,15 +108,15 @@ describe('AlertDeadline', () => {
     expect(alertsQueue.add).not.toHaveBeenCalled();
   });
 
-  it('creates the essential alerts before it sends what was recorded', async () => {
-    const { deadline, defaultAlerts, flush } = build();
+  it('creates the essential alerts before it sends the reports', async () => {
+    const { deadline, defaultAlerts, reports } = build();
 
     await deadline.enforce(deadlineJob());
 
     expect(defaultAlerts.run).toHaveBeenCalledWith(date);
-    expect(flush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
+    expect(reports.send).toHaveBeenCalledWith(date);
     expect(defaultAlerts.run.mock.invocationCallOrder[0]).toBeLessThan(
-      flush.flushEveryWorkspace.mock.invocationCallOrder[0],
+      reports.send.mock.invocationCallOrder[0],
     );
   });
 
@@ -135,46 +133,46 @@ describe('AlertDeadline', () => {
   });
 
   it('does nothing once the run is finished', async () => {
-    const { deadline, defaultAlerts, flush, tracking } = build({
+    const { deadline, defaultAlerts, reports, tracking } = build({
       completed: true,
     });
 
     await deadline.enforce(deadlineJob());
 
     expect(defaultAlerts.run).not.toHaveBeenCalled();
-    expect(flush.flushEveryWorkspace).not.toHaveBeenCalled();
+    expect(reports.send).not.toHaveBeenCalled();
     expect(tracking.capture).not.toHaveBeenCalled();
   });
 
-  it('reports the late run even when a workspace fails to flush', async () => {
-    const { deadline, flush, tracking } = build();
-    flush.flushEveryWorkspace.mockRejectedValue(new Error('flush failed'));
+  it('reports a workspace that failed without trying the others again', async () => {
+    const { deadline, reports, tracking } = build();
+    const failure = new Error('workspace ws_one failed to get its report');
+    reports.send.mockResolvedValue({ sent: 1, waiting: 0, failure });
 
-    await expect(deadline.enforce(deadlineJob())).rejects.toThrow(
-      'flush failed',
-    );
+    await expect(deadline.enforce(deadlineJob())).resolves.toBeUndefined();
 
-    expect(tracking.capture).toHaveBeenCalledTimes(1);
+    expect(tracking.capture).toHaveBeenCalledTimes(2);
+    expect(tracking.capture).toHaveBeenLastCalledWith(failure);
   });
 
-  it('reports a late run once however often the flush is tried again', async () => {
-    const { deadline, flush, tracking } = build();
+  it('reports a late run once however often the job is tried again', async () => {
+    const { deadline, reports, tracking } = build();
     const job = deadlineJob();
-    flush.flushEveryWorkspace.mockRejectedValueOnce(new Error('flush failed'));
-    await expect(deadline.enforce(job)).rejects.toThrow('flush failed');
+    reports.send.mockRejectedValueOnce(new Error('no database'));
+    await expect(deadline.enforce(job)).rejects.toThrow('no database');
 
     await deadline.enforce(job);
 
-    expect(flush.flushEveryWorkspace).toHaveBeenCalledTimes(2);
+    expect(reports.send).toHaveBeenCalledTimes(2);
     expect(tracking.capture).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the alerts to the completion when it was switched off meanwhile', async () => {
-    const { deadline, flush, tracking } = build({ hours: 0 });
+    const { deadline, reports, tracking } = build({ hours: 0 });
 
     await deadline.enforce(deadlineJob());
 
-    expect(flush.flushEveryWorkspace).not.toHaveBeenCalled();
+    expect(reports.send).not.toHaveBeenCalled();
     expect(tracking.capture).not.toHaveBeenCalled();
   });
 });

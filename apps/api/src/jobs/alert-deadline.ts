@@ -4,9 +4,9 @@ import { ConfigService } from '@nestjs/config';
 import { Store } from '@prisma/client';
 import { Job, Queue } from 'bullmq';
 import { ALERT_DELIVERY_JOB_OPTIONS } from '../alerts/alert-delivery-flow';
-import { AlertFlushService } from '../alerts/alert-flush.service';
 import { Env } from '../config/env';
 import { ErrorTracking } from '../observability/error-tracking.service';
+import { CollectedWorkspaceReports } from './collected-workspace-reports';
 import { DailyRunLedger } from './daily-run-ledger';
 import { DefaultAlertsRun } from './default-alerts-run';
 import { JOB_PRIORITY } from './job-options';
@@ -27,7 +27,7 @@ export class AlertDeadline {
     private readonly config: ConfigService<Env, true>,
     private readonly ledger: DailyRunLedger,
     private readonly defaultAlerts: DefaultAlertsRun,
-    private readonly alertFlush: AlertFlushService,
+    private readonly reports: CollectedWorkspaceReports,
     private readonly tracking: ErrorTracking,
     @InjectQueue(QUEUES.ALERTS) private readonly alertsQueue: Queue,
     @InjectQueue(QUEUES.APP_STORE) private readonly appStoreQueue: Queue,
@@ -56,8 +56,11 @@ export class AlertDeadline {
       await job.updateData({ date, reported: true });
     }
     await this.defaultAlerts.run(date);
-    const sent = await this.alertFlush.flushEveryWorkspace();
-    this.logger.log(`alerts sent at the deadline ${JSON.stringify(sent)}`);
+    const { sent, waiting, failure } = await this.reports.send(date);
+    this.logger.log(
+      `reports sent at the deadline ${JSON.stringify({ sent, waiting })}`,
+    );
+    if (failure) this.tracking.capture(failure);
   }
 
   private get hours(): number {
