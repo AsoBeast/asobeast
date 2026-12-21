@@ -375,6 +375,21 @@ describe('Review replies (e2e)', () => {
       return ids;
     };
 
+    const waitForBlockedReplyInsert = async () => {
+      for (let attempt = 0; attempt < 250; attempt += 1) {
+        const [{ waiting }] = await prisma.$queryRaw<{ waiting: bigint }[]>`
+          SELECT COUNT(*) AS waiting
+          FROM pg_stat_activity
+          WHERE datname = current_database()
+            AND wait_event_type = 'Lock'
+            AND query LIKE '%INSERT INTO "ReviewReply"%'
+        `;
+        if (waiting > 0n) return;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      throw new Error('The reply insert never waited on the deleted review');
+    };
+
     const replyOf = (reviewId: string) =>
       prisma.reviewReply.findUnique({ where: { reviewId } });
 
@@ -504,6 +519,27 @@ describe('Review replies (e2e)', () => {
         text: 'Draft',
         repliedAt: null,
       });
+    });
+
+    it('answers 404 and writes nothing for a review deleted while it is marked', async () => {
+      const [deleted] = await seedReviews(appStore.appId, 1);
+      const replies = app.get(ReviewRepliesService);
+
+      const held = await prisma.$transaction(async (tx) => {
+        await tx.review.delete({ where: { id: deleted } });
+        const mark = asWorkspace(app, () =>
+          replies.markMany(appStore.appId, {
+            reviewIds: [deleted],
+            replied: true,
+          }),
+        );
+        mark.catch(() => undefined);
+        await waitForBlockedReplyInsert();
+        return { mark };
+      });
+
+      await expect(held.mark).rejects.toBeInstanceOf(NotFoundException);
+      expect(await replyOf(deleted)).toBeNull();
     });
 
     it('refuses more ids than the limit, none at all and a missing mark', async () => {

@@ -55,6 +55,7 @@ async function markReplied(
       AND "appId" = ${appId}
       AND "repliedAt" IS NULL
     ORDER BY "id"
+    FOR KEY SHARE
     ON CONFLICT DO NOTHING
     RETURNING "reviewId"
   `;
