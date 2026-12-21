@@ -129,12 +129,12 @@ interface PrismaStubData {
     capturedAt?: Date;
     storeUpdatedAt: Date | null;
   }>;
-  serpEntries?: Array<{
+  serpDays?: Array<{
     keywordId: string;
-    date: Date;
-    position: number;
-    storeAppId: string;
-    title: string;
+    day: string;
+    positions: number[];
+    apps: string[];
+    titles: string[];
   }>;
   heldActions?: HeldActionRow[];
   keywordFields?: Array<{
@@ -223,6 +223,14 @@ const heldRows = (rows: readonly HeldActionRow[], where: HeldWhere) =>
       }),
     );
 
+const readsSnapshotDays = ([sql]: [TemplateStringsArray, ...unknown[]]) =>
+  sql.join('').includes('AS titles');
+
+const snapshotDayReads = (prisma: ReturnType<typeof buildPrisma>) =>
+  prisma.$queryRaw.mock.calls
+    .filter(readsSnapshotDays)
+    .map(([, ...values]) => values);
+
 const buildPrisma = (data: PrismaStubData = {}) => ({
   app: { findMany: jest.fn(() => Promise.resolve(data.apps ?? [APP])) },
   keywordRanking: {
@@ -247,10 +255,12 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
       ),
     ),
   },
-  serpEntry: {
-    findMany: jest.fn(() => Promise.resolve(data.serpEntries ?? [])),
-  },
-  $queryRaw: jest.fn(() => Promise.resolve([])),
+  serpEntry: { findMany: jest.fn(() => Promise.resolve([])) },
+  $queryRaw: jest.fn((sql: TemplateStringsArray, ...values: unknown[]) =>
+    Promise.resolve(
+      readsSnapshotDays([sql, ...values]) ? (data.serpDays ?? []) : [],
+    ),
+  ),
   actionItem: {
     findMany: jest.fn((args: { where: HeldWhere }) =>
       Promise.resolve(heldRows(data.heldActions ?? [], args.where)),
@@ -488,7 +498,8 @@ describe('ActionContextLoader', () => {
     expect(prisma.review.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.auditScore.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.appSnapshot.findMany).toHaveBeenCalledTimes(3);
-    expect(prisma.serpEntry.findMany).toHaveBeenCalledTimes(1);
+    expect(snapshotDayReads(prisma)).toHaveLength(1);
+    expect(prisma.serpEntry.findMany).not.toHaveBeenCalled();
   });
 
   it('reads competitor changes in a bounded window', async () => {
@@ -853,15 +864,14 @@ describe('ActionContextLoader', () => {
 
     const rankingArgs = prisma.keywordRanking.findMany.mock
       .calls[0][0] as unknown as { where: { date: { gte: Date } } };
-    const serpArgs = prisma.serpEntry.findMany.mock.calls[0][0] as unknown as {
-      where: { date: { gte: Date } };
-    };
 
     expect(rankingArgs.where.date.gte).toEqual(
       new Date(NOW.getTime() - CONTEXT_WINDOW_DAYS * DAY_MS),
     );
-    expect(serpArgs.where.date.gte).toEqual(
-      new Date(NOW.getTime() - CONTEXT_SERP_WINDOW_DAYS * DAY_MS),
+    expect(snapshotDayReads(prisma)[0][1]).toBe(
+      new Date(NOW.getTime() - CONTEXT_SERP_WINDOW_DAYS * DAY_MS)
+        .toISOString()
+        .slice(0, 10),
     );
   });
 
@@ -936,10 +946,7 @@ describe('ActionContextLoader', () => {
     const prisma = buildPrisma();
     await loaderFor(prisma, [keyword('kw_1', 'us')]).load(budget, NOW);
 
-    const serpArgs = prisma.serpEntry.findMany.mock.calls[0][0] as unknown as {
-      where: { position: unknown };
-    };
-    expect(serpArgs.where.position).toEqual({ lte: 10 });
+    expect(snapshotDayReads(prisma)[0][2]).toBe(10);
   });
 
   it('groups tracked keywords by market', async () => {
@@ -1371,29 +1378,22 @@ describe('ActionContextLoader', () => {
     ]);
   });
 
-  it('folds SERP entries into snapshot days per keyword', async () => {
+  it('reads each search day of a keyword as one row, never one per listed app', async () => {
     const prisma = buildPrisma({
-      serpEntries: [
+      serpDays: [
         {
           keywordId: 'kw_1',
-          date: new Date('2026-07-29T00:00:00.000Z'),
-          position: 1,
-          storeAppId: '9',
-          title: 'Nine',
+          day: '2026-07-28',
+          positions: [1],
+          apps: ['9'],
+          titles: ['Nine'],
         },
         {
           keywordId: 'kw_1',
-          date: new Date('2026-07-29T00:00:00.000Z'),
-          position: 2,
-          storeAppId: '8',
-          title: 'Eight',
-        },
-        {
-          keywordId: 'kw_1',
-          date: new Date('2026-07-28T00:00:00.000Z'),
-          position: 1,
-          storeAppId: '9',
-          title: 'Nine',
+          day: '2026-07-29',
+          positions: [1, 3],
+          apps: ['9', '8'],
+          titles: ['Nine', 'Eight'],
         },
       ],
     });
@@ -1404,8 +1404,19 @@ describe('ActionContextLoader', () => {
     );
     const days = context.apps[0].serpDaysByKeyword.get('kw_1');
 
-    expect(days?.map((day) => day.date)).toEqual(['2026-07-28', '2026-07-29']);
-    expect(days?.[1].entries).toHaveLength(2);
+    expect(days).toEqual([
+      {
+        date: '2026-07-28',
+        entries: [{ position: 1, storeAppId: '9', title: 'Nine' }],
+      },
+      {
+        date: '2026-07-29',
+        entries: [
+          { position: 1, storeAppId: '9', title: 'Nine' },
+          { position: 3, storeAppId: '8', title: 'Eight' },
+        ],
+      },
+    ]);
   });
 
   it('reads the newest audit snapshot and labels its factors', async () => {
@@ -1807,7 +1818,7 @@ describe('ActionContextLoader', () => {
 
     await loaderFor(prisma, []).load(budget, NOW);
 
-    expect(prisma.serpEntry.findMany).not.toHaveBeenCalled();
+    expect(snapshotDayReads(prisma)).toEqual([]);
   });
 
   it('skips an app whose derived data vanished mid-run instead of failing', async () => {
@@ -1944,7 +1955,7 @@ describe('ActionContextLoader', () => {
     const context = await loader.load(budget, NOW);
 
     expect(context.apps).toEqual([]);
-    expect(prisma.serpEntry.findMany).not.toHaveBeenCalled();
+    expect(snapshotDayReads(prisma)).toEqual([]);
   });
 
   it('attaches the funnel of each connected app and an empty one otherwise', async () => {

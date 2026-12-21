@@ -43,7 +43,6 @@ import {
   type Release,
   releasesSince,
 } from '../apps/release-attribution';
-import { TOP_TEN_ROWS } from '../rankings/top-ten';
 import {
   ActionMarketMetadata,
   auditMarkets,
@@ -60,6 +59,7 @@ import { loadRepliedNamedReviews } from './action-named-reviews';
 import { loadReviewCaptureStarts } from './action-review-capture';
 import { loadRevisionChanges } from './action-search-changes';
 import { loadMarketRatings } from './action-market-ratings';
+import { loadSerpSnapshotDays } from './action-serp-days';
 
 export interface ActionAuditCheck {
   id: string;
@@ -460,29 +460,12 @@ export class ActionContextLoader {
       ),
     ];
     const homeIds = homeKeywordIds(live);
-    const [serpEntries, volatility, competitorRows] = await Promise.all([
-      keywordIds.length === 0
-        ? Promise.resolve([])
-        : this.prisma.serpEntry.findMany({
-            where: {
-              keywordId: { in: keywordIds },
-              date: { gte: serpFrom },
-              ...TOP_TEN_ROWS,
-            },
-            select: {
-              keywordId: true,
-              date: true,
-              position: true,
-              storeAppId: true,
-              title: true,
-            },
-            orderBy: [{ date: 'asc' }, { position: 'asc' }],
-          }),
+    const [serpDays, volatility, competitorRows] = await Promise.all([
+      loadSerpSnapshotDays(this.prisma, keywordIds, serpFrom),
       serpVolatilities(this.prisma, keywordIds),
       loadCompetitorRows(this.prisma, live, rankingsByApp, now),
     ]);
 
-    const serpByKeyword = groupBy(serpEntries, (row) => row.keywordId);
     const funnels = await this.funnels.forApps(
       live.map(({ app }) => app),
       now,
@@ -517,7 +500,7 @@ export class ActionContextLoader {
             keywordFieldSaves: keywordFieldSaves.get(app.id) ?? [],
             anchors: anchors.get(app.id) ?? new Map(),
           },
-          serpByKeyword,
+          serpDays,
           volatility,
           funnels.get(app.id) ?? emptyFunnel(now),
         ),
@@ -617,15 +600,7 @@ export class ActionContextLoader {
       keywordFieldSaves: readonly KeywordFieldSave[];
       anchors: AnchorsByFingerprint;
     },
-    serpByKeyword: Map<
-      string,
-      Array<{
-        date: Date;
-        position: number;
-        storeAppId: string;
-        title: string;
-      }>
-    >,
+    serpDays: Map<string, SerpSnapshotDay[]>,
     volatility: Map<string, number | null>,
     funnel: ActionFunnel,
   ): ActionContextApp {
@@ -652,22 +627,9 @@ export class ActionContextLoader {
           resultCount: row.resultCount,
         })),
       );
-      const entries = groupBy(
-        serpByKeyword.get(keyword.keywordId) ?? [],
-        (row) => dateKey(row.date),
-      );
       serpDaysByKeyword.set(
         keyword.keywordId,
-        [...entries.entries()]
-          .sort(([left], [right]) => left.localeCompare(right))
-          .map(([date, dayEntries]) => ({
-            date,
-            entries: dayEntries.map((entry) => ({
-              position: entry.position,
-              storeAppId: entry.storeAppId,
-              title: entry.title,
-            })),
-          })),
+        serpDays.get(keyword.keywordId) ?? [],
       );
       volatilityByKeyword.set(
         keyword.keywordId,
