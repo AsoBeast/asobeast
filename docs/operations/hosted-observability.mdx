@@ -141,6 +141,8 @@ The web dsn is read at runtime and handed to the browser by `/api/health`, the s
 | Web server | Server Component, route handler and proxy failures, through `onRequestError` |
 | Web browser | A render failure that reaches a route error boundary and that AsoBeast cannot already explain. An expired session, a spent budget or a missing record is not reported, and neither is a server rendered failure, which the server already reported with a real stack |
 
+Every report is sent, even one identical to the report before it, so a failure that repeats shows its real count instead of one event.
+
 Tracing is deliberately off. `GET /metrics` already answers the performance questions this instance asks, and spans from a scraping pipeline are high volume for a question nobody is asking.
 
 ### What a report carries
