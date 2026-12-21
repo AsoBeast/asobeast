@@ -28,17 +28,6 @@ describe('Top ten days of tracked keywords (e2e)', () => {
              'app-' || p, 'Title ' || p
       FROM unnest(${positions}::int[]) p`;
 
-  const limited = <T>(read: (tx: PrismaClient) => Promise<T>) =>
-    prisma.$transaction(
-      async (tx) => {
-        await tx.$executeRawUnsafe(
-          `SET LOCAL statement_timeout = '${STATEMENT_LIMIT}'`,
-        );
-        return read(tx as PrismaClient);
-      },
-      { timeout: 10_000 },
-    );
-
   beforeAll(async () => {
     prisma = testDb();
     await prisma.$executeRaw`DELETE FROM "Keyword" WHERE "id" LIKE 'serp-days-%'`;
@@ -71,12 +60,18 @@ describe('Top ten days of tracked keywords (e2e)', () => {
   });
 
   it('answers keywords no search ever listed first without walking every first place', async () => {
-    const days = await limited((tx) =>
-      loadSerpDays(tx, [
-        'serp-days-quiet-1',
-        'serp-days-quiet-2',
-        'serp-days-quiet-3',
-      ]),
+    const days = await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRawUnsafe(
+          `SET LOCAL statement_timeout = '${STATEMENT_LIMIT}'`,
+        );
+        return loadSerpDays(tx, [
+          'serp-days-quiet-1',
+          'serp-days-quiet-2',
+          'serp-days-quiet-3',
+        ]);
+      },
+      { timeout: 10_000 },
     );
 
     expect(days).toEqual(new Map());
