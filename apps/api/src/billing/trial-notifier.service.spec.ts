@@ -203,7 +203,7 @@ describe('TrialNotifier', () => {
     const [, event, mail] = mailOf(notify);
     expect(event).toBe('trial.day0');
     expect(mail.body[0]).toBe(
-      'Your 7 day trial of Indie runs until 2026-08-08.',
+      'Your 7 day trial of Indie runs until 8 Aug 2026.',
     );
     expect(mail.body.join(' ')).toContain(
       'your card is charged $10 per month plus any VAT or sales tax, renewing monthly until you cancel',
@@ -238,7 +238,7 @@ describe('TrialNotifier', () => {
     await notifier.sweep(START);
 
     expect(mailOf(notify)[2].body[0]).toBe(
-      'Your trial runs until 2026-08-08, with the full Indie limits.',
+      'Your trial runs until 8 Aug 2026, with the full Indie limits.',
     );
   });
 

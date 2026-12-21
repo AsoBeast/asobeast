@@ -51,7 +51,7 @@ const everyNotice = (): AccountMail[] => [
   card(5, { cancelling: true }),
   card(8, { chargeFailed: true }),
   paymentFailed(),
-  trialChargeFailed(),
+  trialChargeFailed(null),
   ...DECLINE_REMINDER_DAYS.map(declinedChargeReminder),
   trialRefused(),
   signupReminder(7),
@@ -87,7 +87,7 @@ describe('account mail', () => {
   });
 
   it('tells the owner of a declined first charge that the trial is paused', () => {
-    const mail = trialChargeFailed();
+    const mail = trialChargeFailed(null);
 
     expect(mail.subject).toBe(
       'Your asobeast trial ended, but the payment did not go through',
@@ -101,13 +101,24 @@ describe('account mail', () => {
   });
 
   const unpaidFirstCharge = [
-    trialChargeFailed(),
+    trialChargeFailed(null),
     ...DECLINE_REMINDER_DAYS.map(declinedChargeReminder),
     card(8, { chargeFailed: true }),
   ];
 
+  it('names the plan and the amount of a declined first charge when they are known', () => {
+    expect(
+      trialChargeFailed({ plan: 'Indie', price: '$10 per month' }).body[0],
+    ).toBe(
+      'The first charge of your Indie plan, $10 per month, did not go through when the trial ended, so collection is paused.',
+    );
+    expect(trialChargeFailed(null).body[0]).toBe(
+      'The first charge of your plan did not go through when the trial ended, so collection is paused.',
+    );
+  });
+
   it('names the usual reasons the first charge fails', () => {
-    const body = trialChargeFailed().body.join(' ');
+    const body = trialChargeFailed(null).body.join(' ');
 
     expect(body).toContain('low balance');
     expect(body).toContain('asks you to confirm');
@@ -140,14 +151,23 @@ describe('account mail', () => {
     expect(declinedChargeReminder(3).subject).not.toContain('Last reminder');
   });
 
+  it('says what happens when the last decline reminder is left alone', () => {
+    expect(declinedChargeReminder(7).body.join(' ')).toContain(
+      'If you leave it, collection stays paused and no more reminders are sent.',
+    );
+  });
+
   it('reminds of the card step with the trial terms and says it is the only reminder', () => {
     const mail = signupReminder(7);
     const body = mail.body.join(' ');
 
     expect(body).toContain('7 day free trial');
     expect(body).toContain('$0 today');
-    expect(body).toContain('cancel from Settings, Billing before then');
+    expect(body).toContain('cancel from Settings, Plan before then');
     expect(body).toContain('the only reminder');
+    expect(body).toContain(
+      'Once you add an app, its first positions usually arrive within minutes',
+    );
     expect(mail.action).toEqual({ label: 'Choose a plan', path: UPGRADE_PATH });
   });
 
@@ -169,7 +189,7 @@ describe('account mail', () => {
         'Your 7 day trial of Indie runs until 2026-10-28.',
       );
       expect(mail.body.join(' ')).toContain(
-        `On 2026-10-28 your card is charged ${TERMS}. Cancel from Settings, Billing before then and nothing is charged.`,
+        `On 2026-10-28 your card is charged ${TERMS}. Cancel from Settings, Plan before then and nothing is charged.`,
       );
       expect(mail.action).toEqual({
         label: 'Import your first app',
@@ -209,7 +229,7 @@ describe('account mail', () => {
       expect(body).toContain(
         `Your Indie trial ends on 2026-10-28. Your card is then charged ${TERMS}.`,
       );
-      expect(body).toContain('cancel from Settings, Billing before then');
+      expect(body).toContain('cancel from Settings, Plan before then');
       expect(card(5).action).toEqual({
         label: 'Open billing settings',
         path: PLAN_SETTINGS,

@@ -4,8 +4,10 @@ import {
   PLANS,
   billingIntervalOf,
   effectivePlan,
+  formatUtcDate,
   paidPlanOf,
   planRenewalTerms,
+  utcDayOf,
 } from '@asobeast/shared';
 import { isEntitled } from '../auth/entitlement';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
@@ -224,5 +226,5 @@ function priceOf(workspace: TrialRow): string | null {
 }
 
 function formatDay(endsAt: Date | null): string {
-  return endsAt ? endsAt.toISOString().slice(0, 10) : 'the end of the trial';
+  return endsAt ? formatUtcDate(utcDayOf(endsAt)) : 'the end of the trial';
 }

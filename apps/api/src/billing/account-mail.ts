@@ -166,7 +166,7 @@ function cardTrialNotice(
       body: [
         `Your ${days} day trial of ${plan} runs until ${endsOn}.`,
         firstStep.line,
-        `Nothing is charged until then. On ${endsOn} your card is charged ${price}. Cancel from Settings, Billing before then and nothing is charged.`,
+        `Nothing is charged until then. On ${endsOn} your card is charged ${price}. Cancel from Settings, Plan before then and nothing is charged.`,
       ],
       action: firstStep.action,
     }),
@@ -177,11 +177,11 @@ function cardTrialNotice(
       body: cancelling
         ? [
             `Your trial ends on ${endsOn}. It is cancelled, so nothing is charged.`,
-            'Everything collected so far stays yours. Resume the plan from Settings, Billing to keep the daily collection running.',
+            'Everything collected so far stays yours. Resume the plan from Settings, Plan to keep the daily collection running.',
           ]
         : [
             `Your ${plan} trial ends on ${endsOn}. Your card is then charged ${price}.`,
-            'To stop that, cancel from Settings, Billing before then; everything collected stays yours either way.',
+            'To stop that, cancel from Settings, Plan before then; everything collected stays yours either way.',
           ],
       action: BILLING_SETTINGS,
     }),
@@ -222,7 +222,8 @@ export function signupReminder(days: number): AccountMail {
     heading: 'One step left to start your trial',
     body: [
       `Your account is ready. Choose a plan and add a card to start your ${days} day free trial.`,
-      'You pay $0 today, and the plan is charged when the trial ends. If you cancel from Settings, Billing before then, nothing is charged.',
+      'Once you add an app, its first positions usually arrive within minutes, and the metadata audit and competitor discovery work from the first import.',
+      'You pay $0 today, and the plan is charged when the trial ends. If you cancel from Settings, Plan before then, nothing is charged.',
       'This is the only reminder we send about it.',
     ],
     action: CHOOSE_A_PLAN,
@@ -242,12 +243,24 @@ export function paymentFailed(): AccountMail {
   };
 }
 
-export function trialChargeFailed(): AccountMail {
+export interface OwedCharge {
+  plan: string;
+  price: string;
+}
+
+function firstChargeLine(charge: OwedCharge | null): string {
+  const owed = charge
+    ? `your ${charge.plan} plan, ${charge.price},`
+    : 'your plan';
+  return `The first charge of ${owed} did not go through when the trial ended, so collection is paused.`;
+}
+
+export function trialChargeFailed(charge: OwedCharge | null): AccountMail {
   return {
     subject: 'Your asobeast trial ended, but the payment did not go through',
     heading: 'Your trial ended, but the payment did not go through',
     body: [
-      'The first charge of your plan did not go through when the trial ended, so collection is paused.',
+      firstChargeLine(charge),
       'The usual reasons are a low balance, an expired card, or a bank that blocks the payment or asks you to confirm it.',
       HOW_TO_FINISH_PAYMENT,
       'Nothing has been deleted. Everything collected during the trial stays readable and exportable.',
@@ -274,7 +287,8 @@ export function declinedChargeReminder(day: DeclineReminderDay): AccountMail {
       body: [
         'The first charge of your plan has not gone through, so collection stays paused.',
         HOW_TO_FINISH_PAYMENT,
-        'This is the last reminder about it. Everything collected during the trial stays readable and exportable.',
+        'If you leave it, collection stays paused and no more reminders are sent.',
+        'Everything collected during the trial stays readable and exportable.',
       ],
       action: FINISH_PAYMENT,
     },
