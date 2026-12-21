@@ -1,4 +1,5 @@
 import { SETTINGS_PATH, UPGRADE_PATH } from '@asobeast/shared';
+import type { DeclineReminderDay } from './dunning';
 import type { TrialNoticeDay } from './trial-notices';
 
 export interface AccountMailAction {
@@ -12,6 +13,26 @@ export interface AccountMail {
   body: string[];
   action?: AccountMailAction;
 }
+
+const PLAN_SETTINGS_PATH = `${SETTINGS_PATH}#plan`;
+
+const UPDATE_PAYMENT_METHOD: AccountMailAction = {
+  label: 'Update payment method',
+  path: PLAN_SETTINGS_PATH,
+};
+
+const FINISH_PAYMENT: AccountMailAction = {
+  label: 'Finish the payment',
+  path: PLAN_SETTINGS_PATH,
+};
+
+const HOW_TO_FINISH_PAYMENT =
+  'In the billing portal you can pay with another card or confirm the payment with your bank. The plan starts as soon as the charge goes through.';
+
+const IMPORT_FIRST_APP: AccountMailAction = {
+  label: 'Import your first app',
+  path: '/',
+};
 
 const CHOOSE_A_PLAN: AccountMailAction = {
   label: 'Choose a plan',
@@ -34,9 +55,9 @@ function legacyTrialNotice(
       body: [
         `Your trial runs until ${endsOn}, with the full Indie limits.`,
         'The metadata audit, keyword extraction, competitor discovery and the gap finder work from the first import, so start there.',
-        'Rank tracking is daily, so the first positions land tomorrow and trends become readable from day three.',
+        'First positions usually arrive within minutes, and trends become readable from day three.',
       ],
-      action: { label: 'Import your first app', path: '/' },
+      action: IMPORT_FIRST_APP,
     },
     3: {
       subject: 'Your first asobeast rankings are in',
@@ -81,12 +102,31 @@ export interface TrialNoticeContext {
   timeLeft: string;
   cancelling: boolean;
   chargeFailed: boolean;
+  firstAppId: string | null;
 }
 
 const BILLING_SETTINGS: AccountMailAction = {
   label: 'Open billing settings',
-  path: SETTINGS_PATH,
+  path: PLAN_SETTINGS_PATH,
 };
+
+interface NextStep {
+  line: string;
+  action: AccountMailAction;
+}
+
+function firstStepOf(firstAppId: string | null): NextStep {
+  if (firstAppId === null) {
+    return {
+      line: 'Paste an App Store or Google Play link to begin. First positions usually arrive within minutes.',
+      action: IMPORT_FIRST_APP,
+    };
+  }
+  return {
+    line: 'Your first app is added, and its first positions usually arrive within minutes.',
+    action: { label: 'See your first rankings', path: `/apps/${firstAppId}` },
+  };
+}
 
 export function trialNotice(
   day: TrialNoticeDay,
@@ -113,21 +153,22 @@ function cardTrialNotice(
     endsOn,
     timeLeft,
     cancelling,
+    firstAppId,
   }: TrialNoticeContext & {
     price: string;
   },
 ): AccountMail {
+  const firstStep = firstStepOf(firstAppId);
   const notices: Record<CardTrialDay, () => AccountMail> = {
     0: () => ({
       subject: 'Your asobeast trial has started',
       heading: 'Your trial has started',
       body: [
         `Your ${days} day trial of ${plan} runs until ${endsOn}.`,
-        `Nothing is charged until then. On ${endsOn} your card is charged ${price}. Cancel from Settings, Billing before then and nothing is charged.`,
-        'The metadata audit, keyword extraction, competitor discovery and the gap finder work from the first import, so start there.',
-        'Rank tracking is daily, so the first positions land tomorrow and trends become readable from day three.',
+        firstStep.line,
+        `Nothing is charged until then. On ${endsOn} your card is charged ${price}. Cancel from Settings, Plan before then and nothing is charged.`,
       ],
-      action: { label: 'Import your first app', path: '/' },
+      action: firstStep.action,
     }),
     3: () => legacyTrialNotice(3, endsOn, timeLeft),
     5: () => ({
@@ -136,11 +177,11 @@ function cardTrialNotice(
       body: cancelling
         ? [
             `Your trial ends on ${endsOn}. It is cancelled, so nothing is charged.`,
-            'Everything collected so far stays yours. Resume the plan from Settings, Billing to keep the daily collection running.',
+            'Everything collected so far stays yours. Resume the plan from Settings, Plan to keep the daily collection running.',
           ]
         : [
             `Your ${plan} trial ends on ${endsOn}. Your card is then charged ${price}.`,
-            'To stop that, cancel from Settings, Billing before then; everything collected stays yours either way.',
+            'To stop that, cancel from Settings, Plan before then; everything collected stays yours either way.',
           ],
       action: BILLING_SETTINGS,
     }),
@@ -156,12 +197,10 @@ function cardTrialEnded(chargeFailed: boolean): AccountMail {
       'Your trial has ended and collection has stopped. Nothing has been deleted.',
       'You can still read and export everything AsoBeast collected during the trial.',
       chargeFailed
-        ? 'The first charge was declined. Update your card in the billing portal and the plan starts as soon as the charge goes through.'
+        ? `The first charge did not go through. ${HOW_TO_FINISH_PAYMENT}`
         : 'Choose a plan to start collecting again.',
     ],
-    action: chargeFailed
-      ? { label: 'Update your card', path: SETTINGS_PATH }
-      : CHOOSE_A_PLAN,
+    action: chargeFailed ? FINISH_PAYMENT : CHOOSE_A_PLAN,
   };
 }
 
@@ -177,6 +216,20 @@ export function trialRefused(): AccountMail {
   };
 }
 
+export function signupReminder(days: number): AccountMail {
+  return {
+    subject: 'One step left to start your asobeast trial',
+    heading: 'One step left to start your trial',
+    body: [
+      `Your account is ready. Choose a plan and add a card to start your ${days} day free trial.`,
+      'Once you add an app, its first positions usually arrive within minutes, and the metadata audit and competitor discovery work from the first import.',
+      'You pay $0 today, and the plan is charged when the trial ends. If you cancel from Settings, Plan before then, nothing is charged.',
+      'This is the only reminder we send about it.',
+    ],
+    action: CHOOSE_A_PLAN,
+  };
+}
+
 export function paymentFailed(): AccountMail {
   return {
     subject: 'Your asobeast payment did not go through',
@@ -186,21 +239,61 @@ export function paymentFailed(): AccountMail {
       'Nothing has been switched off. Stripe will retry over the next couple of weeks, and access continues while it does.',
       'Update your payment method to keep the subscription running.',
     ],
-    action: { label: 'Update payment method', path: SETTINGS_PATH },
+    action: UPDATE_PAYMENT_METHOD,
   };
 }
 
-export function trialChargeFailed(): AccountMail {
+export interface OwedCharge {
+  plan: string;
+  price: string;
+}
+
+function firstChargeLine(charge: OwedCharge | null): string {
+  const owed = charge
+    ? `your ${charge.plan} plan, ${charge.price},`
+    : 'your plan';
+  return `The first charge of ${owed} did not go through when the trial ended, so collection is paused.`;
+}
+
+export function trialChargeFailed(charge: OwedCharge | null): AccountMail {
   return {
-    subject: 'Your asobeast trial ended, but the card was declined',
-    heading: 'Your trial ended, but the card was declined',
+    subject: 'Your asobeast trial ended, but the payment did not go through',
+    heading: 'Your trial ended, but the payment did not go through',
     body: [
-      'The first charge of your plan was declined when the trial ended, so collection is paused.',
+      firstChargeLine(charge),
+      'The usual reasons are a low balance, an expired card, or a bank that blocks the payment or asks you to confirm it.',
+      HOW_TO_FINISH_PAYMENT,
       'Nothing has been deleted. Everything collected during the trial stays readable and exportable.',
-      'Update your card in the billing portal and the plan starts as soon as the charge goes through.',
     ],
-    action: { label: 'Update payment method', path: SETTINGS_PATH },
+    action: FINISH_PAYMENT,
   };
+}
+
+export function declinedChargeReminder(day: DeclineReminderDay): AccountMail {
+  const reminders: Record<DeclineReminderDay, AccountMail> = {
+    3: {
+      subject: 'Your asobeast plan is waiting for its first payment',
+      heading: 'Your plan is waiting for its first payment',
+      body: [
+        'The first charge of your plan has not gone through yet, so collection is still paused.',
+        'Your apps, keywords and history are kept, but no new positions are recorded until the plan starts.',
+        HOW_TO_FINISH_PAYMENT,
+      ],
+      action: FINISH_PAYMENT,
+    },
+    7: {
+      subject: 'Last reminder: your asobeast plan is still unpaid',
+      heading: 'Your plan is still unpaid',
+      body: [
+        'The first charge of your plan has not gone through, so collection stays paused.',
+        HOW_TO_FINISH_PAYMENT,
+        'If you leave it, collection stays paused and no more reminders are sent.',
+        'Everything collected during the trial stays readable and exportable.',
+      ],
+      action: FINISH_PAYMENT,
+    },
+  };
+  return reminders[day];
 }
 
 export function downgradeWarning(

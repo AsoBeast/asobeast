@@ -9,15 +9,24 @@ import { ConfigService } from '@nestjs/config';
 import { Prisma, type Workspace } from '@prisma/client';
 import { UnrecoverableError } from 'bullmq';
 import type Stripe from 'stripe';
-import { isPaidPlan, type PlanName } from '@asobeast/shared';
+import {
+  isPaidPlan,
+  PLANS,
+  planPriceLabel,
+  type PlanName,
+} from '@asobeast/shared';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccountNotifier, noticeSettled } from './account-notifier.service';
-import { paymentFailed, trialChargeFailed } from './account-mail';
+import {
+  paymentFailed,
+  trialChargeFailed,
+  type OwedCharge,
+} from './account-mail';
 import { type BillingEventOutcome } from './billing-event-outcome';
 import { BillingEventQueue } from './billing-event-queue';
-import { entersDunning, leavesDunning } from './dunning';
+import { entersDunning, leavesDunning, NO_DUNNING } from './dunning';
 import { PriceCatalog, UnknownPriceError } from './price-catalog';
 import { nextPhasePlan, scheduleIdOf } from './scheduled-plan';
 import type { SubscriptionStatus } from './subscription-status';
@@ -264,7 +273,12 @@ export class BillingWebhookService {
         subscriptionEventAt: eventAt,
         billingCustomerId: customerId,
         ...reopenedCapacity(state.plan),
-        ...(await this.dunning(workspace, state.status, everPaid)),
+        ...(await this.dunning(
+          workspace,
+          subscription,
+          state.status,
+          everPaid,
+        )),
         ...(await this.pending(workspace, subscription, eventAt)),
       },
     });
@@ -323,10 +337,11 @@ export class BillingWebhookService {
 
   private async dunning(
     workspace: Workspace,
+    subscription: Stripe.Subscription,
     status: SubscriptionStatus,
     everPaid: boolean,
-  ): Promise<{ dunningNotifiedAt?: Date | null }> {
-    if (leavesDunning(workspace, status)) return { dunningNotifiedAt: null };
+  ): Promise<{ dunningNotifiedAt?: Date | null; declineReminderDay?: null }> {
+    if (leavesDunning(workspace, status)) return NO_DUNNING;
     if (!entersDunning(workspace, status)) return {};
 
     const outcome = everPaid
@@ -338,10 +353,23 @@ export class BillingWebhookService {
       : await this.notifier.notify(
           workspace.id,
           'billing.trial_charge_failed',
-          trialChargeFailed(),
+          trialChargeFailed(this.owedCharge(subscription)),
         );
     if (!noticeSettled(outcome)) return {};
     return { dunningNotifiedAt: new Date() };
+  }
+
+  private owedCharge(subscription: Stripe.Subscription): OwedCharge | null {
+    try {
+      const plan = this.prices.planOf(subscription);
+      return {
+        plan: PLANS[plan].displayName,
+        price: planPriceLabel(plan, this.prices.intervalOf(subscription)),
+      };
+    } catch (error) {
+      if (error instanceof UnknownPriceError) return null;
+      throw error;
+    }
   }
 
   private async workspaceFor(

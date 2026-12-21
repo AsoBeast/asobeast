@@ -17,6 +17,7 @@ const TRIAL: TrialNoticeContext = {
   timeLeft: '3 days',
   cancelling: false,
   chargeFailed: false,
+  firstAppId: null,
 };
 const OVER = [
   { resource: 'keywords', used: 40, limit: 20 },

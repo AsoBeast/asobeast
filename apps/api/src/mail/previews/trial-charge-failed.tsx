@@ -4,6 +4,9 @@ import { PREVIEW_ORIGIN } from './preview-origin';
 
 export default function TrialChargeFailedPreview() {
   return (
-    <BillingNoticeEmail mail={trialChargeFailed()} origin={PREVIEW_ORIGIN} />
+    <BillingNoticeEmail
+      mail={trialChargeFailed({ plan: 'Indie', price: '$10 per month' })}
+      origin={PREVIEW_ORIGIN}
+    />
   );
 }

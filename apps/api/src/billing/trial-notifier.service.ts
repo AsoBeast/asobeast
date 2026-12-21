@@ -4,8 +4,10 @@ import {
   PLANS,
   billingIntervalOf,
   effectivePlan,
+  formatUtcDate,
   paidPlanOf,
   planRenewalTerms,
+  utcDayOf,
 } from '@asobeast/shared';
 import { isEntitled } from '../auth/entitlement';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
@@ -17,6 +19,7 @@ import {
   trialRefused,
   type TrialNoticeContext,
 } from './account-mail';
+import { FIRST_CHARGE_OWED, leftUnpaid } from './dunning';
 import {
   TRIAL_ENDED_NOTICE,
   dueTrialNotice,
@@ -42,6 +45,12 @@ const TRIAL_SELECT = {
   firstPaidAt: true,
   planExpiresAt: true,
   dunningNotifiedAt: true,
+  apps: {
+    where: { isCompetitor: false },
+    orderBy: { createdAt: 'asc' },
+    take: 1,
+    select: { id: true },
+  },
 } as const;
 
 interface TrialRow {
@@ -57,6 +66,7 @@ interface TrialRow {
   firstPaidAt: Date | null;
   planExpiresAt: Date | null;
   dunningNotifiedAt: Date | null;
+  apps: { id: string }[];
 }
 
 @Injectable()
@@ -103,7 +113,7 @@ export class TrialNotifier {
         day === TRIAL_ENDED_NOTICE &&
         (isEntitled(workspace, now) || declineAlreadyMailed(workspace))
       ) {
-        await this.record(workspace.id, TRIAL_ENDED_NOTICE);
+        await this.record(workspace.id, { trialNoticeDay: TRIAL_ENDED_NOTICE });
         continue;
       }
 
@@ -114,7 +124,10 @@ export class TrialNotifier {
       );
       if (!noticeSettled(outcome)) continue;
 
-      await this.record(workspace.id, day);
+      if (day === TRIAL_ENDED_NOTICE && firstChargeFailed(workspace)) {
+        await this.startDeclineReminders(workspace.id, now);
+      }
+      await this.record(workspace.id, { trialNoticeDay: day });
       if (outcome === 'delivered') sent += 1;
     }
 
@@ -141,17 +154,24 @@ export class TrialNotifier {
         trialRefused(),
       );
       if (!noticeSettled(outcome)) continue;
-      await this.record(id, TRIAL_ENDED_NOTICE);
+      await this.record(id, { trialNoticeDay: TRIAL_ENDED_NOTICE });
       if (outcome === 'delivered') sent += 1;
     }
     return sent;
   }
 
-  private record(workspaceId: string, day: number) {
-    return this.prisma.workspace.update({
-      where: { id: workspaceId },
-      data: { trialNoticeDay: day },
+  private startDeclineReminders(workspaceId: string, now: Date) {
+    return this.prisma.workspace.updateMany({
+      where: { id: workspaceId, ...FIRST_CHARGE_OWED, dunningNotifiedAt: null },
+      data: { dunningNotifiedAt: now },
     });
+  }
+
+  private record(
+    workspaceId: string,
+    data: { trialNoticeDay: TrialNoticeDay },
+  ) {
+    return this.prisma.workspace.update({ where: { id: workspaceId }, data });
   }
 
   private contextOf(workspace: TrialRow, now: Date): TrialNoticeContext {
@@ -165,6 +185,7 @@ export class TrialNotifier {
       timeLeft: timeLeftLabel(workspace.trialEndsAt ?? now, now),
       cancelling: workspace.cancelAtPeriodEnd,
       chargeFailed: firstChargeFailed(workspace),
+      firstAppId: workspace.apps[0]?.id ?? null,
     };
   }
 
@@ -180,8 +201,7 @@ export class TrialNotifier {
 
 function firstChargeFailed(workspace: TrialRow): boolean {
   return (
-    workspace.subscriptionStatus === 'past_due' &&
-    workspace.firstPaidAt === null
+    leftUnpaid(workspace.subscriptionStatus) && workspace.firstPaidAt === null
   );
 }
 
@@ -206,5 +226,5 @@ function priceOf(workspace: TrialRow): string | null {
 }
 
 function formatDay(endsAt: Date | null): string {
-  return endsAt ? endsAt.toISOString().slice(0, 10) : 'the end of the trial';
+  return endsAt ? formatUtcDate(utcDayOf(endsAt)) : 'the end of the trial';
 }

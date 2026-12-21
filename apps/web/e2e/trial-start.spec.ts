@@ -1326,7 +1326,7 @@ test.describe("a card backed trial", () => {
 
     await expect(
       page.getByText(
-        "Your trial ended, but the card was declined. Update it in the billing portal to start your plan.",
+        "Your trial ended, but the payment did not go through. Pay with another card or confirm it with your bank in the billing portal to start your plan.",
       ),
     ).toBeVisible();
     await expect(
@@ -1334,7 +1334,7 @@ test.describe("a card backed trial", () => {
     ).toBeVisible();
   });
 
-  test("names a declined card in the account bar and links to billing", async ({
+  test("names an unpaid first charge in the account bar and links to billing", async ({
     page,
     context,
   }) => {
@@ -1345,7 +1345,7 @@ test.describe("a card backed trial", () => {
 
     const bar = page.locator('[data-slot="account-bar"]');
     await expect(bar).toContainText(
-      "Your trial ended, but the card was declined. Update it in the billing portal to start your plan.",
+      "Your trial ended, but the payment did not go through. Pay with another card or confirm it with your bank in the billing portal to start your plan.",
     );
     await expect(bar).not.toContainText("Collection is paused");
     await expect(
@@ -1371,7 +1371,7 @@ test.describe("a card backed trial", () => {
     await expect(bar).not.toContainText("Collection is paused");
     await expect(bar.getByRole("link")).toHaveCount(0);
     plan.release();
-    await expect(bar).toContainText("the card was declined");
+    await expect(bar).toContainText("the payment did not go through");
   });
 
   test("never reads the paused bar from a plan cached during the trial", async ({
@@ -1399,7 +1399,7 @@ test.describe("a card backed trial", () => {
     await expect(bar).not.toContainText("Collection is paused");
     await expect(bar.getByRole("link")).toHaveCount(0);
     plan.release();
-    await expect(bar).toContainText("the card was declined");
+    await expect(bar).toContainText("the payment did not go through");
     await expect(
       bar.getByRole("link", { name: "Manage billing" }),
     ).toHaveAttribute("href", "/settings#plan");

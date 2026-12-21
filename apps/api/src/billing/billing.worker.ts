@@ -16,6 +16,7 @@ import { RedisOutageLog } from '../redis/redis-outage-log';
 import { BillingReconciler } from './billing-reconciler.service';
 import { BillingWebhookService } from './billing-webhook.service';
 import { DowngradeWarner } from './downgrade-warner.service';
+import { PaymentReminders } from './payment-reminders.service';
 import { PriceCatalog } from './price-catalog';
 import { TrialNotifier } from './trial-notifier.service';
 
@@ -32,6 +33,7 @@ export class BillingWorker
     private readonly webhook: BillingWebhookService,
     private readonly reconciler: BillingReconciler,
     private readonly trials: TrialNotifier,
+    private readonly reminders: PaymentReminders,
     private readonly downgrades: DowngradeWarner,
     private readonly prices: PriceCatalog,
     private readonly config: ConfigService<Env, true>,
@@ -77,6 +79,7 @@ export class BillingWorker
     await this.prices.refreshIfStale();
     if (job.name === JOBS.TRIAL_NOTICES) {
       await this.trials.sweep();
+      await this.reminders.sweep();
       await this.downgrades.sweep();
       return;
     }

@@ -359,6 +359,10 @@ describe('Stripe webhooks', () => {
     const warned = await workspaceRow();
     expect(warned.dunningNotifiedAt).not.toBeNull();
     expect(warned.plan).toBe('indie');
+    await prisma.workspace.update({
+      where: { id: warned.id },
+      data: { declineReminderDay: 7 },
+    });
 
     subscriptions.set(
       SUBSCRIPTION,
@@ -369,6 +373,7 @@ describe('Stripe webhooks', () => {
 
     await expect(workspaceRow()).resolves.toMatchObject({
       dunningNotifiedAt: null,
+      declineReminderDay: null,
       subscriptionStatus: 'active',
     });
   });

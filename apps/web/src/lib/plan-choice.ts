@@ -62,7 +62,7 @@ const STALLED_ON_THE_PAYWALL =
   "Your subscription stopped collecting. Add a payment method in the billing portal and it picks up where it left off.";
 
 const TRIAL_CHARGE_DECLINED =
-  "Your trial ended, but the card was declined. Update it in the billing portal to start your plan.";
+  "Your trial ended, but the payment did not go through. Pay with another card or confirm it with your bank in the billing portal to start your plan.";
 
 const STALLED_IN_SETTINGS =
   "Your subscription stopped collecting. Add a payment method in the billing portal and tracking resumes.";
