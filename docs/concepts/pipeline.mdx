@@ -24,7 +24,7 @@ Every schedule is a cron expression evaluated in UTC. The defaults below come fr
 | `CRON_DISCOVERY` | `30 7 * * 1` | Monday 07:30 | Queues the capped rank searches of keyword discovery. An empty value removes it |
 | `CRON_DIGEST` | `0 8 * * 1` | Monday 08:00 | Sends the weekly digest webhook |
 
-Batched alerts do not have their own schedule. They send once the daily pipeline reports every child job settled and the actions are generated, so the delivery time depends on workload and retries rather than on a fixed clock. A run that is still going at its [deadline](/guides/alerts#when-the-run-is-late) sends the report of every workspace whose keywords are all checked, even while another scheduled job is running. Twelve hours after the start, the [cutoff](/guides/alerts#when-the-run-is-late) sends every alert recorded so far to the other workspaces.
+Batched alerts do not have their own schedule. They send once the daily pipeline reports every child job settled and the actions are generated, so the delivery time depends on workload and retries rather than on a fixed clock. A run that is still going at its [deadline](/guides/alerts#when-the-run-is-late) sends the report of every workspace whose keywords are all checked, even while another scheduled job is running. Twelve hours after the start, the [cutoff](/guides/alerts#when-the-run-is-late) sends every alert recorded so far to every workspace, without generating actions.
 
 ## What happens when the instance was down? {#what-happens-when-the-instance-was-down}
 

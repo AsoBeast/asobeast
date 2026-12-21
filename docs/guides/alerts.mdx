@@ -37,7 +37,7 @@ A slow store does not hold back every report, and a report does not go out with 
 
 Reviews and category ranks are collected after the keywords. When they bring something new after the deadline, it follows in a second report at the end of the run. Nothing is sent twice.
 
-When the run is still going 12 hours after it started, the cutoff sends every alert recorded so far to every workspace, and the instance logs a second error. A workspace that waited at the deadline gets its report without actions; they follow, with everything checked later, when the run completes. Nothing is sent twice. The cutoff applies when `ALERT_DEADLINE_HOURS` is above 0 and below 12. With `0` the report always waits for the whole run, and with 12 or more the deadline is already that late.
+When the run is still going 12 hours after it started, the cutoff sends every alert recorded so far to every workspace, and the instance logs a second error. The cutoff generates no actions, so its report never waits on them. The actions follow, with everything checked later, in a second report when the run completes. Nothing is sent twice. The cutoff applies when `ALERT_DEADLINE_HOURS` is above 0 and below 12. With `0` the report always waits for the whole run, and with 12 or more the deadline is already that late.
 
 At the deadline and at the cutoff the instance logs one error each that names the jobs left per store. If your run normally takes longer than four hours, raise `ALERT_DEADLINE_HOURS`, or set it to `0` to always wait for the whole run.
 
