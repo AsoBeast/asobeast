@@ -29,7 +29,10 @@ const STILL_OPEN = {
   deletionRequestedAt: null,
 } satisfies Prisma.WorkspaceWhereInput;
 
+type ReminderKind = 'declined' | 'signup';
+
 interface Reminder {
+  kind: ReminderKind;
   workspaceId: string;
   event: string;
   mail: AccountMail;
@@ -61,19 +64,39 @@ export class PaymentReminders {
   private async remindDue(now: Date): Promise<number> {
     let delivered = 0;
     const due = [
-      ...(await this.declinedCharges(now)),
-      ...(await this.unfinishedSignups(now)),
+      ...(await this.dueOf('declined', now)),
+      ...(await this.dueOf('signup', now)),
     ];
     for (const reminder of due) {
+      if (!(await this.stillDue(reminder, now))) continue;
       if (await this.remind(reminder)) delivered += 1;
     }
     if (delivered > 0) this.logger.log(`sent ${delivered} payment reminders`);
     return delivered;
   }
 
-  private async declinedCharges(now: Date): Promise<Reminder[]> {
+  private async stillDue(reminder: Reminder, now: Date): Promise<boolean> {
+    const again = await this.dueOf(reminder.kind, now, reminder.workspaceId);
+    return again.some(({ event }) => event === reminder.event);
+  }
+
+  private dueOf(
+    kind: ReminderKind,
+    now: Date,
+    workspaceId?: string,
+  ): Promise<Reminder[]> {
+    return kind === 'declined'
+      ? this.declinedCharges(now, workspaceId)
+      : this.unfinishedSignups(now, workspaceId);
+  }
+
+  private async declinedCharges(
+    now: Date,
+    workspaceId?: string,
+  ): Promise<Reminder[]> {
     const declined = await this.prisma.workspace.findMany({
       where: {
+        ...(workspaceId && { id: workspaceId }),
         ...STILL_OPEN,
         ...FIRST_CHARGE_OWED,
         cancelAtPeriodEnd: false,
@@ -85,6 +108,7 @@ export class PaymentReminders {
       const day = dueDeclineReminder(workspace, now);
       if (day === null) return [];
       return {
+        kind: 'declined' as const,
         workspaceId: workspace.id,
         event: `billing.trial_charge_reminder_day${day}`,
         mail: declinedChargeReminder(day),
@@ -93,9 +117,13 @@ export class PaymentReminders {
     });
   }
 
-  private async unfinishedSignups(now: Date): Promise<Reminder[]> {
+  private async unfinishedSignups(
+    now: Date,
+    workspaceId?: string,
+  ): Promise<Reminder[]> {
     const owners = await this.prisma.user.findMany({
       where: {
+        ...(workspaceId && { workspaceId }),
         role: OWNER_ROLE,
         emailVerifiedAt: {
           gt: new Date(now.getTime() - SIGNUP_REMINDER_UNTIL_MS),
@@ -114,6 +142,7 @@ export class PaymentReminders {
       const offer = await this.offers.offerFor(owner, now);
       if (offer === null) continue;
       reminders.push({
+        kind: 'signup',
         workspaceId: owner.workspaceId,
         event: 'signup.reminder',
         mail: signupReminder(offer.days),

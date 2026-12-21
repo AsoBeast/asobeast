@@ -257,4 +257,24 @@ describe('Payment reminders', () => {
       expect(send).not.toHaveBeenCalled();
     });
   });
+
+  it('checks each reminder again right before it is sent', async () => {
+    await account('declined', {
+      plan: 'free',
+      subscriptionId: 'sub_1',
+      subscriptionStatus: 'past_due',
+      trialStartedAt: daysAgo(10),
+      dunningNotifiedAt: daysAgo(3),
+    });
+    await account('signup', {}, { emailVerifiedAt: daysAgo(2) });
+    send.mockImplementationOnce(async ({ to }) => {
+      await prisma.workspace.updateMany({
+        where: { users: { none: { email: to } } },
+        data: { suspendedAt: NOW },
+      });
+    });
+
+    await expect(reminders.sweep(NOW)).resolves.toBe(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 });
