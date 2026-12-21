@@ -483,7 +483,7 @@ describe('ActionContextLoader', () => {
       keyword('kw_3', 'de'),
     ]).load(budget, NOW);
 
-    expect(prisma.keywordRanking.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.keywordRanking.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.changeEvent.findMany).toHaveBeenCalledTimes(2);
     expect(prisma.review.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.auditScore.findMany).toHaveBeenCalledTimes(1);
@@ -491,7 +491,7 @@ describe('ActionContextLoader', () => {
     expect(prisma.serpEntry.findMany).toHaveBeenCalledTimes(1);
   });
 
-  it('reads competitor changes and ranks for home keywords only, in bounded windows', async () => {
+  it('reads competitor changes in a bounded window', async () => {
     const prisma = buildPrisma();
     await loaderFor(prisma, [
       keyword('kw_1', 'us'),
@@ -514,17 +514,113 @@ describe('ActionContextLoader', () => {
         },
       }),
     ]);
+  });
+
+  it('reads competitor ranks only for keywords an overtake can use, of competitors that changed', async () => {
+    const checked = new Date('2026-07-26T00:00:00.000Z');
+    const own = (keywordId: string, position: number | null) => ({
+      appId: 'app_1',
+      keywordId,
+      date: checked,
+      position,
+    });
+    const prisma = buildPrisma({
+      apps: [
+        {
+          ...APP,
+          competitors: [
+            { id: 'comp_1', storeAppId: '2000', name: 'Rival' },
+            { id: 'comp_2', storeAppId: '3000', name: 'Quiet rival' },
+          ],
+        },
+      ],
+      rankings: [
+        own('kw_top', 20),
+        own('kw_low', 21),
+        own('kw_unchecked', null),
+        own('kw_thin', 2),
+        own('kw_loose', 2),
+        own('kw_paused', 2),
+        own('kw_de', 2),
+      ],
+      changeEvents: [
+        {
+          appId: 'comp_1',
+          field: 'title',
+          after: 'Rival Budget',
+          capturedAt: new Date('2026-07-27T05:00:00.000Z'),
+          app: { name: 'Rival' },
+        },
+      ],
+    });
+    await loaderFor(prisma, [
+      keyword('kw_top', 'us'),
+      keyword('kw_low', 'us'),
+      keyword('kw_unchecked', 'us'),
+      keyword('kw_thin', 'us', { volume: 19 }),
+      keyword('kw_loose', 'us', { relevance: null }),
+      keyword('kw_paused', 'us', { active: false }),
+      keyword('kw_de', 'de'),
+    ]).load(budget, NOW);
+
+    expect(prisma.keywordRanking.findMany).toHaveBeenCalledTimes(2);
     expect(prisma.keywordRanking.findMany.mock.calls[1]).toEqual([
       expect.objectContaining({
         where: {
           appId: { in: ['comp_1'] },
-          keywordId: { in: ['kw_1'] },
+          keywordId: { in: ['kw_top'] },
           date: {
             gte: new Date(
               NOW.getTime() - COMPETITOR_RANKING_WINDOW_DAYS * DAY_MS,
             ),
           },
         },
+      }),
+    ]);
+  });
+
+  it('reads each app competitor ranks for its own keywords', async () => {
+    const checked = new Date('2026-07-26T00:00:00.000Z');
+    const changed = (appId: string) => ({
+      appId,
+      field: 'title',
+      after: 'Rival Budget',
+      capturedAt: new Date('2026-07-27T05:00:00.000Z'),
+      app: { name: 'Rival' },
+    });
+    const prisma = buildPrisma({
+      apps: [
+        APP,
+        {
+          ...APP,
+          id: 'app_2',
+          storeAppId: '1001',
+          competitors: [{ id: 'comp_2', storeAppId: '3000', name: 'Other' }],
+        },
+      ],
+      rankings: [
+        { appId: 'app_1', keywordId: 'kw_1', date: checked, position: 4 },
+        { appId: 'app_2', keywordId: 'kw_2', date: checked, position: 4 },
+      ],
+      changeEvents: [changed('comp_1'), changed('comp_2')],
+    });
+    await loaderFor(prisma, [
+      keyword('kw_1', 'us'),
+      keyword('kw_2', 'us'),
+    ]).load(budget, NOW);
+
+    expect(
+      prisma.keywordRanking.findMany.mock.calls
+        .slice(1)
+        .map(([args]) => (args as { where: object }).where),
+    ).toEqual([
+      expect.objectContaining({
+        appId: { in: ['comp_1'] },
+        keywordId: { in: ['kw_1'] },
+      }),
+      expect.objectContaining({
+        appId: { in: ['comp_2'] },
+        keywordId: { in: ['kw_2'] },
       }),
     ]);
   });

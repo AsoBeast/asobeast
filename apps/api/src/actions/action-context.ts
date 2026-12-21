@@ -479,7 +479,7 @@ export class ActionContextLoader {
             orderBy: [{ date: 'asc' }, { position: 'asc' }],
           }),
       serpVolatilities(this.prisma, keywordIds),
-      loadCompetitorRows(this.prisma, live, homeIds, now),
+      loadCompetitorRows(this.prisma, live, rankings, now),
     ]);
 
     const serpByKeyword = groupBy(serpEntries, (row) => row.keywordId);

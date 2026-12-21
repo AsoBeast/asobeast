@@ -85,6 +85,26 @@ const qualifies = (keyword: TrackedKeywordItem, home: string): boolean =>
   keyword.relevance !== null &&
   keyword.relevance >= OVERTAKE_MIN_RELEVANCE;
 
+const overtakable = (position: number | null): boolean =>
+  position !== null && position <= OVERTAKE_YOUR_POSITION_MAX;
+
+export function overtakeKeywordIds(
+  home: string,
+  tracked: readonly TrackedKeywordItem[],
+  checks: ReadonlyArray<{ keywordId: string; position: number | null }>,
+): string[] {
+  const ranked = new Set(
+    checks
+      .filter((check) => overtakable(check.position))
+      .map((check) => check.keywordId),
+  );
+  return tracked
+    .filter(
+      (keyword) => qualifies(keyword, home) && ranked.has(keyword.keywordId),
+    )
+    .map((keyword) => keyword.keywordId);
+}
+
 const rose = (before: number | null, latest: number | null): boolean =>
   latest !== null && (before === null || latest < before);
 
@@ -118,7 +138,7 @@ function overtakeOn(
   if (!theirs.has(checked.date) || after.length < OVERTAKE_MIN_DAYS_AFTER) {
     return null;
   }
-  if (checked.position > OVERTAKE_YOUR_POSITION_MAX) return null;
+  if (!overtakable(checked.position)) return null;
   const before = pairOn(checked);
   if (!after.every((capture) => overtaken(before, pairOn(capture)))) {
     return null;

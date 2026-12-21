@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { ActionRankingDay } from './action-context';
 import { REGRESSION_INDEXED_FIELDS } from './rules/rank-investigate-drop';
 import { HOME_EVENTS, HOME_LISTING } from '../apps/listing';
+import { overtakeKeywordIds } from './rules/competitor-investigate-overtake';
 
 export const COMPETITOR_CHANGE_WINDOW_DAYS = 14;
 export const COMPETITOR_RANKING_WINDOW_DAYS = 21;
@@ -81,22 +82,69 @@ export function homeKeywordIds(
   );
 }
 
+interface OwnCheck {
+  appId: string;
+  keywordId: string;
+  position: number | null;
+}
+
+function competitorRankings(
+  prisma: PrismaService,
+  competitorIds: string[],
+  keywordIds: string[],
+  now: Date,
+): Promise<CompetitorRankingRow[]> {
+  return prisma.keywordRanking.findMany({
+    where: {
+      appId: { in: competitorIds },
+      keywordId: { in: keywordIds },
+      date: { gte: daysBefore(now, COMPETITOR_RANKING_WINDOW_DAYS) },
+    },
+    select: { appId: true, keywordId: true, date: true, position: true },
+    orderBy: { date: 'asc' },
+  });
+}
+
+async function overtakeRankings(
+  prisma: PrismaService,
+  live: LiveApp[],
+  ownChecks: readonly OwnCheck[],
+  changes: readonly CompetitorChangeRow[],
+  now: Date,
+): Promise<CompetitorRankingRow[]> {
+  const changed = new Set(changes.map((change) => change.appId));
+  const rows: CompetitorRankingRow[] = [];
+  for (const { app, tracked } of live) {
+    const competitorIds = app.competitors
+      .map(({ id }) => id)
+      .filter((id) => changed.has(id));
+    if (competitorIds.length === 0) continue;
+    const keywordIds = overtakeKeywordIds(
+      app.country,
+      tracked,
+      ownChecks.filter((check) => check.appId === app.id),
+    );
+    if (keywordIds.length === 0) continue;
+    rows.push(
+      ...(await competitorRankings(prisma, competitorIds, keywordIds, now)),
+    );
+  }
+  return rows;
+}
+
 export async function loadCompetitorRows(
   prisma: PrismaService,
   live: LiveApp[],
-  homeIds: Map<string, ReadonlySet<string>>,
+  ownChecks: readonly OwnCheck[],
   now: Date,
 ): Promise<CompetitorRows> {
   const competitorIds = live.flatMap(({ app }) =>
     app.competitors.map(({ id }) => id),
   );
-  const keywordIds = [
-    ...new Set([...homeIds.values()].flatMap((ids) => [...ids])),
-  ];
   if (competitorIds.length === 0) {
     return { changes: [], rankings: [], snapshots: [] };
   }
-  const [changes, rankings, snapshots] = await Promise.all([
+  const [changes, snapshots] = await Promise.all([
     prisma.changeEvent.findMany({
       where: {
         appId: { in: competitorIds },
@@ -113,17 +161,6 @@ export async function loadCompetitorRows(
       },
       orderBy: { capturedAt: 'asc' },
     }),
-    keywordIds.length === 0
-      ? Promise.resolve([])
-      : prisma.keywordRanking.findMany({
-          where: {
-            appId: { in: competitorIds },
-            keywordId: { in: keywordIds },
-            date: { gte: daysBefore(now, COMPETITOR_RANKING_WINDOW_DAYS) },
-          },
-          select: { appId: true, keywordId: true, date: true, position: true },
-          orderBy: { date: 'asc' },
-        }),
     prisma.appSnapshot.findMany({
       where: {
         appId: { in: competitorIds },
@@ -135,6 +172,13 @@ export async function loadCompetitorRows(
       select: { appId: true, storeUpdatedAt: true },
     }),
   ]);
+  const rankings = await overtakeRankings(
+    prisma,
+    live,
+    ownChecks,
+    changes,
+    now,
+  );
   return { changes, rankings, snapshots };
 }
 
