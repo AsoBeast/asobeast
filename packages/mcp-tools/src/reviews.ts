@@ -104,7 +104,7 @@ export const REVIEW_TOOLS: ReadTool[] = [
           [
             "Pass previous, together with from, to compare each phrase with the period of the same length right before it: from through today against as many UTC days before from. A call with compare and no from is refused.",
             `Each theme then carries change, periodMentions and previousMentions. rising or fading: the share of reviews with the phrase at least doubled or halved, with at least ${REVIEW_THEME_CHANGE_MENTIONS} reviews behind it in the period where it is more common; new: no review of the earlier period has it and at least ${REVIEW_THEME_CHANGE_MENTIONS} do now; steady: it changed less than that or no more than chance, which does not mean nothing changed.`,
-            `periodMentions and previousMentions count the phrase in the newest ${REVIEW_THEMES_BASELINE} reviews of each period in the version filter, so score and replyState never change the comparison.`,
+            `periodMentions and previousMentions count the phrase in the newest ${REVIEW_THEMES_BASELINE} reviews of each period in the version filter, so score and replyState never change a phrase's change, periodMentions or previousMentions, though they can change which phrases are listed and so which appear in faded.`,
             `comparison names both periods with their dates and review counts and lists in faded up to ${REVIEW_THEME_FADED_LIMIT} phrases that stood out in the earlier period, have faded since and are not among the themes. comparison is null when from is after today or either period has fewer than ${REVIEW_THEME_COMPARED_REVIEWS} reviews.`,
           ].join(" "),
         ),

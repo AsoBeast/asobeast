@@ -924,6 +924,10 @@ describe("the review_themes tool", () => {
     expect(compare).toContain("periodMentions");
     expect(compare).toContain("previousMentions");
     expect(compare).toContain("faded");
+    expect(compare).toContain(
+      "never change a phrase's change, periodMentions or previousMentions",
+    );
+    expect(compare).not.toContain("never change the comparison");
     expect(compare).toContain("comparison is null when from is after today");
   });
 
