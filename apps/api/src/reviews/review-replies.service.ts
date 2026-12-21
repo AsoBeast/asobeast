@@ -55,7 +55,7 @@ async function markReplied(
       AND "appId" = ${appId}
       AND "repliedAt" IS NULL
     ORDER BY "id"
-    ON CONFLICT ("reviewId") DO NOTHING
+    ON CONFLICT DO NOTHING
     RETURNING "reviewId"
   `;
   const marked = await tx.reviewReply.updateManyAndReturn({

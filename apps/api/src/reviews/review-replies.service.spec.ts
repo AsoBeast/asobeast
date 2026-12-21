@@ -442,7 +442,7 @@ describe('ReviewRepliesService.markMany', () => {
     expect(raw()).toEqual([
       {
         sql: expect.stringMatching(
-          /INSERT INTO "ReviewReply"[\s\S]*FROM "Review"[\s\S]*"repliedAt" IS NULL[\s\S]*ORDER BY "id"[\s\S]*ON CONFLICT \("reviewId"\) DO NOTHING[\s\S]*RETURNING "reviewId"/,
+          /INSERT INTO "ReviewReply"[\s\S]*FROM "Review"[\s\S]*"repliedAt" IS NULL[\s\S]*ORDER BY "id"[\s\S]*ON CONFLICT DO NOTHING[\s\S]*RETURNING "reviewId"/,
         ) as string,
         values: [
           'ws_1',
