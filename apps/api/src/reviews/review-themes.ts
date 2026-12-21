@@ -1,7 +1,11 @@
 import {
   FadedReviewTheme,
   QUERY_BOUNDS,
+  REVIEW_THEME_CHANGE_MENTIONS,
+  REVIEW_THEME_COMPARED_REVIEWS,
+  REVIEW_THEME_FADED_LIMIT,
   REVIEW_THEME_KINDS,
+  REVIEW_THEME_MIN_REVIEWS,
   ReviewTheme,
   ReviewThemeChange,
   ReviewThemeKind,
@@ -11,17 +15,13 @@ import { MinableReview, reviewPhrases } from '../keywords/review-mining';
 import { textLanguages } from '../common/text-language';
 
 export const REVIEW_THEMES_CAP = QUERY_BOUNDS.reviewsLimit.max;
-export const REVIEW_THEME_MIN_REVIEWS = 2;
 export const REVIEW_THEME_LIMITS: Record<ReviewThemeKind, number> = {
   complaint: 6,
   praise: 4,
 };
 export const REVIEW_THEME_SURPRISE = 2;
-export const REVIEW_THEME_COMPARED_REVIEWS = 20;
-export const REVIEW_THEME_CHANGE_MENTIONS = 5;
 export const REVIEW_THEME_CHANGE_RATIO = 2;
 export const REVIEW_THEME_CHANGE_SURPRISE = 2;
-export const REVIEW_THEME_FADED_LIMIT = 3;
 
 const THEME_MAX_WORDS = 4;
 const SHADOW_SHARE = 0.75;

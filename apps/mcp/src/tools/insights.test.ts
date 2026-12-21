@@ -188,4 +188,36 @@ describe("insight tools", () => {
     expect(filtered.searchParams.get("from")).toBe("2026-09-15");
     expect(filtered.searchParams.get("sort")).toBe("lowest");
   });
+
+  it("routes review_themes with its filters and no absent ones", async () => {
+    const { server, tools } = createHarness();
+    const { calls, client } = stubFetch(() => ({
+      status: 200,
+      body: { themes: [], reviews: 0, negativeScoreMax: 2 },
+    }));
+    registerCatalogTools(server, client, INSIGHT_TOOLS);
+
+    const tool = tools.get("review_themes");
+    if (!tool) throw new Error("review_themes is not registered");
+    await tool.handler({
+      appId: "app-1",
+      score: 2,
+      from: "2026-11-01",
+      replyState: "needs_reply",
+      sort: "lowest",
+      compare: "previous",
+    });
+
+    const [call] = calls;
+    if (!call) throw new Error("review_themes sent no request");
+    const url = new URL(call.url);
+    expect(url.pathname).toBe("/apps/app-1/reviews/themes");
+    expect(url.searchParams.get("score")).toBe("2");
+    expect(url.searchParams.get("from")).toBe("2026-11-01");
+    expect(url.searchParams.get("replyState")).toBe("needs_reply");
+    expect(url.searchParams.get("sort")).toBe("lowest");
+    expect(url.searchParams.get("compare")).toBe("previous");
+    expect(url.searchParams.has("version")).toBe(false);
+    expect(url.searchParams.has("limit")).toBe(false);
+  });
 });
