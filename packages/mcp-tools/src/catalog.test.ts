@@ -18,6 +18,10 @@ import {
   toolsFor,
 } from "./index";
 
+const fieldDescription = (toolName: string, field: string) =>
+  (toolByName(toolName)?.inputSchema.shape[field] as z.ZodType | undefined)
+    ?.description;
+
 describe("the tool catalog", () => {
   it("describes the added date and the competitor count of list_keywords", () => {
     const description = toolByName("list_keywords")?.description ?? "";
@@ -742,8 +746,7 @@ describe("the list_reviews tool", () => {
   const schema = tool?.inputSchema;
   const accepts = (input: Record<string, unknown>) =>
     schema?.safeParse({ appId: "app-1", ...input }).success;
-  const explained = (field: string) =>
-    (schema?.shape[field] as z.ZodType | undefined)?.description;
+  const explained = (field: string) => fieldDescription("list_reviews", field);
 
   it("explains that it can list the reviews that need a reply", () => {
     expect(tool?.description).toContain("need a reply");
@@ -820,6 +823,7 @@ describe("the review_themes tool", () => {
   };
   const accepts = (input: Record<string, unknown>) =>
     tool().inputSchema.safeParse({ appId: "app-1", ...input }).success;
+  const explained = (field: string) => fieldDescription("review_themes", field);
 
   it("sits after list_reviews among the insight tools", () => {
     const names = INSIGHT_TOOLS.map((entry) => entry.name);
@@ -928,11 +932,10 @@ describe("the review_themes tool", () => {
   });
 
   it("says score and reply state narrow the counts, not the judgement", () => {
-    const { shape } = tool().inputSchema;
-    expect(shape.score?.description).toContain(
+    expect(explained("score")).toContain(
       "still judged against reviews of every score",
     );
-    expect(shape.replyState?.description).toContain(
+    expect(explained("replyState")).toContain(
       "still judged against reviews in every reply state",
     );
   });
