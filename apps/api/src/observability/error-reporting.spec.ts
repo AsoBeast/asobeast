@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/nestjs';
 import { reportingDsn, reportingOptions } from './error-reporting';
 
 const DSN = 'https://publickey@errors.example.com/7';
@@ -57,6 +58,27 @@ describe('reportingOptions', () => {
     ]);
 
     expect(kept.map((integration) => integration.name)).toEqual(['Http']);
+  });
+
+  it('sends a report that repeats the one sent before it', async () => {
+    const sent: string[] = [];
+    Sentry.init({
+      ...reportingOptions(open),
+      transport: (options) =>
+        Sentry.createTransport(options, (request) => {
+          sent.push(String(request.body));
+          return Promise.resolve({ statusCode: 200 });
+        }),
+    });
+    const reportUndelivered = () =>
+      Sentry.captureException(new Error('an alert email was not delivered'));
+
+    for (let report = 0; report < 2; report += 1) reportUndelivered();
+    await Sentry.close(2_000);
+
+    expect(sent.filter((body) => body.includes('"type":"event"'))).toHaveLength(
+      2,
+    );
   });
 
   it('collects nothing the scrubbing promise excludes', () => {
