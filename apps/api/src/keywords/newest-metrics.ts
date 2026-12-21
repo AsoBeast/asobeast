@@ -22,11 +22,12 @@ export async function newestMetrics(
   keywordIds: readonly string[],
 ): Promise<Map<string, NewestMetric>> {
   if (keywordIds.length === 0) return new Map();
+  const ids = [...new Set(keywordIds)];
   const rows = await client.$queryRaw<NewestMetricRow[]>`
     SELECT k.id AS "keywordId", m.traffic, m.difficulty, m.date,
       m."scoringSource", m."formulaVersion", m.confidence, m."capturedAt",
       m.stats
-    FROM unnest(${[...new Set(keywordIds)]}::text[]) AS k(id)
+    FROM unnest(${ids}::text[]) AS k(id)
     CROSS JOIN LATERAL (
       SELECT traffic, difficulty, date, "scoringSource", "formulaVersion",
         confidence, "capturedAt", stats
