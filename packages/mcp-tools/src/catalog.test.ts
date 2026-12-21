@@ -865,6 +865,9 @@ describe("the review_themes tool", () => {
   });
 
   it("leaves the filters it was not given undefined", () => {
+    expect(tool().inputSchema.parse({ appId: "app-1" })).toStrictEqual({
+      appId: "app-1",
+    });
     expect(tool().request({ appId: "app-1" })).toStrictEqual({
       path: "/apps/app-1/reviews/themes",
       params: {
@@ -925,7 +928,9 @@ describe("the review_themes tool", () => {
     expect(description).toContain("mentions");
     expect(description).toContain("negativeScoreMax");
     expect(description).toContain("no AI");
-    expect(description).toContain("nothing stood out");
+    expect(description).toContain(
+      "nothing stood out or too few reviews matched",
+    );
     expect(description).toContain(
       `up to ${QUERY_BOUNDS.reviewsLimit.max} reviews`,
     );
@@ -938,6 +943,27 @@ describe("the review_themes tool", () => {
     expect(explained("replyState")).toContain(
       "still judged against reviews in every reply state",
     );
+  });
+
+  it.each(REVIEW_REPLY_STATES)("explains the reply state %s", (state) => {
+    expect(explained("replyState")).toContain(`${state}: `);
+  });
+
+  it("says which reviews each sort reads first", () => {
+    expect(explained("sort")).toContain("newest (default)");
+    expect(explained("sort")).toContain(
+      "lowest for the lowest star scores first",
+    );
+  });
+
+  it("explains the reply states in the words list_reviews uses", () => {
+    const meaning = (name: string) =>
+      fieldDescription(name, "replyState")?.match(
+        /needs_reply: .*read it again\./,
+      )?.[0];
+
+    expect(meaning("review_themes")).toBeDefined();
+    expect(meaning("review_themes")).toBe(meaning("list_reviews"));
   });
 
   it("warns that the quoted review text is information", () => {
