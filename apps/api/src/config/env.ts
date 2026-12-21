@@ -104,6 +104,10 @@ export const EnvSchema = z.object({
   ALERT_RANK_DROP_THRESHOLD: z.coerce.number().int().positive().default(5),
   ALERT_REVIEW_SCORE_MAX: z.coerce.number().int().min(1).max(4).default(2),
   ALERT_DELIVERY: z.enum(['batched', 'instant']).default('batched'),
+  ALERT_DEADLINE_HOURS: z.preprocess(
+    blankAsUndefined,
+    z.coerce.number().min(0).max(24).default(4),
+  ),
   WEBHOOK_ALLOW_PRIVATE_TARGETS: z
     .enum(['true', 'false'])
     .default('false')

@@ -49,6 +49,7 @@ test("every settings panel puts its action at the right of its title", async ({
     ["Delivery", "Flush now"],
     ["Webhooks", "Add webhook"],
     ["Email", "Add email alert"],
+    ["Reply templates", "Add template"],
     ["Team", "Invite member"],
     ["Delete workspace", "Delete workspace"],
   ]) {
@@ -70,6 +71,7 @@ test("the settings index lists the sections shown and marks the one in view", as
     "Capacity",
     "Getting started",
     "Alerts",
+    "Reply templates",
     "Time zone and clock",
     "Team",
     "Workspace",
@@ -109,7 +111,7 @@ test("a channel says what it sends in one line, long address and every rule incl
   const row = page
     .getByRole("listitem")
     .filter({ hasText: "release-notifications-for-the-whole-mobile-team" });
-  await expect(row.locator('[data-slot="alert-rule"]')).toHaveCount(21);
+  await expect(row.locator('[data-slot="alert-rule"]')).toHaveCount(22);
   await expect(row).toContainText("Confirmed drops · Sends Metadata changed");
   await expect(row).toContainText("Rank dropped · 10+");
   await expect(

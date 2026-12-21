@@ -10,9 +10,25 @@ import {
 
 export const ASC_RETRY_PAUSE_MS = 2_000;
 
+interface ResourceLink {
+  type: string;
+  id: string;
+}
+
 export interface Resource<T> {
+  type?: string;
   id: string;
   attributes?: T;
+  relationships?: Record<string, { data?: ResourceLink | null } | undefined>;
+}
+
+export interface AscDocument<D> {
+  data: D;
+  included: Resource<unknown>[];
+}
+
+export interface ListPage<T> extends AscDocument<Resource<T>[]> {
+  last: boolean;
 }
 
 interface Page<T> {
@@ -26,10 +42,11 @@ const UNREADABLE_ANSWER =
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isResource = (value: unknown): boolean =>
+const isResource = (value: unknown): value is Resource<unknown> =>
   isRecord(value) && typeof value.id === 'string' && value.id.length > 0;
 
-const unreadable = (): AscError => new AscError(UNREADABLE_ANSWER, 502, null);
+export const unreadable = (): AscError =>
+  new AscError(UNREADABLE_ANSWER, 502, null);
 
 function readablePage<T>(body: unknown): Page<T> {
   if (
@@ -46,6 +63,23 @@ export function createdResource<T>(response: AscResponse): Resource<T> {
   const { body } = response;
   if (!isRecord(body) || !isResource(body.data)) throw unreadable();
   return body.data as Resource<T>;
+}
+
+const includedIn = (body: unknown): Resource<unknown>[] =>
+  isRecord(body) && Array.isArray(body.included)
+    ? body.included.filter(isResource)
+    : [];
+
+export function includedResource<T>(
+  resource: Resource<unknown>,
+  relation: string,
+  included: readonly Resource<unknown>[],
+): Resource<T> | null {
+  const link = resource.relationships?.[relation]?.data;
+  const found =
+    link &&
+    included.find(({ type, id }) => type === link.type && id === link.id);
+  return (found ?? null) as Resource<T> | null;
 }
 
 const isServerError = (response: AscResponse): boolean =>
@@ -80,13 +114,29 @@ export class AscRequester {
     return items;
   }
 
+  async one<T>(path: string): Promise<AscDocument<Resource<T>>> {
+    const response = await this.send({ method: 'GET', path });
+    return {
+      data: createdResource<T>(response),
+      included: includedIn(response.body),
+    };
+  }
+
   async *pages<T>(path: string): AsyncGenerator<Resource<T>[]> {
+    for await (const page of this.listPages<T>(path)) yield page.data;
+  }
+
+  async *listPages<T>(path: string): AsyncGenerator<ListPage<T>> {
     let next: string | null = path;
     while (next) {
       const response = await this.send({ method: 'GET', path: next });
       const page = readablePage<T>(response.body);
-      yield page.data;
       next = nextPath(page.links?.next);
+      yield {
+        data: page.data,
+        included: includedIn(page),
+        last: next === null,
+      };
     }
   }
 

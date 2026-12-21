@@ -3,12 +3,14 @@ import { Prisma } from '@prisma/client';
 import { WorkspaceReviewApp, WorkspaceReviewList } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkspaceReviewsQueryDto } from './dto/workspace-reviews-query.dto';
+import { type OwnAppsFilter, ownAppsWhere } from './own-review-apps';
 import {
   decodeReviewCursor,
   encodeReviewCursor,
   ReviewCursor,
   reviewsAfter,
 } from './review-cursor';
+import { dayOf } from './review-day';
 import { toReviewItem } from './review-item.mapper';
 import {
   replyStatesWhere,
@@ -29,7 +31,7 @@ const REVIEW_APP = {
 
 const scopeOf = ({ score, from }: WorkspaceReviewsQueryDto) => ({
   score,
-  from: from === undefined ? undefined : new Date(from),
+  from: dayOf(from),
 });
 
 @Injectable()
@@ -53,15 +55,10 @@ export class WorkspaceReviewsService {
 
   private async ownApps(
     tx: Prisma.TransactionClient,
-    { appId, store, folderId }: WorkspaceReviewsQueryDto,
+    filter: OwnAppsFilter,
   ): Promise<Map<string, WorkspaceReviewApp>> {
     const apps = await tx.app.findMany({
-      where: {
-        isCompetitor: false,
-        ...(appId?.length ? { id: { in: appId } } : {}),
-        ...(store ? { store } : {}),
-        ...(folderId ? { folderId } : {}),
-      },
+      where: ownAppsWhere(filter),
       select: REVIEW_APP,
     });
     return new Map(apps.map((app) => [app.id, app]));

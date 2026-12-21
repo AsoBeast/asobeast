@@ -28,6 +28,7 @@ export const TENANT_TABLES = [
   'ListingTarget',
   'Review',
   'ReviewReply',
+  'ReviewReplyTemplate',
   'SnapshotScreenshot',
   'StoreConnection',
   'StoreFunnelDay',

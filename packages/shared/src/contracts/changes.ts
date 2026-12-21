@@ -8,6 +8,7 @@ import type {
   AppAvailabilityPayload,
   AppDelistedPayload,
   AppUnlistedMarketPayload,
+  CompetitorRatingSpikePayload,
   RatingDroppedPayload,
 } from './listing-alerts';
 import type { DigestWeeklyPayload } from './portfolio';
@@ -180,6 +181,7 @@ export const WEBHOOK_EVENTS = [
   'app.delisted',
   'app.unlisted_market',
   ...FUNNEL_SPIKE_EVENTS,
+  'competitor.rating_spike',
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 
@@ -421,6 +423,7 @@ export interface AlertBatchCompetitorSection {
   app: AlertBatchApp;
   changes: MetadataChangedPayload[];
   availability?: AppAvailabilityPayload[];
+  ratingSpikes?: CompetitorRatingSpikePayload[];
 }
 
 export interface AlertBatchAppSection {
@@ -460,7 +463,8 @@ export type GranularAlertPayload =
   | SerpEntrantPayload
   | ActionOpenedPayload
   | ChartMovePayload
-  | FunnelSpikePayload;
+  | FunnelSpikePayload
+  | CompetitorRatingSpikePayload;
 
 export type AlertBatchScope = 'owned_apps' | 'competitors';
 

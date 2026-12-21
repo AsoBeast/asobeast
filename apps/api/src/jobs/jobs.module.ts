@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { DiscoveryModule } from '@nestjs/core';
 import { ActionsEngineModule } from '../actions/actions-engine.module';
 import { AlertsModule } from '../alerts/alerts.module';
+import { AlertsWorker } from '../alerts/alerts.worker';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { AccountModule } from '../account/account.module';
 import { AppsModule } from '../apps/apps.module';
@@ -30,6 +31,7 @@ import { DigestDispatcher } from './digest.dispatcher';
 import { GplayWorker } from './gplay.worker';
 import { ActiveWorkspaces } from './active-workspaces';
 import { CheckedToday } from './checked-today';
+import { AlertDeadline } from './alert-deadline';
 import { DefaultAlertsRun } from './default-alerts-run';
 import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
 import { LocalizationSweep } from './localization-sweep.service';
@@ -138,6 +140,7 @@ const bullBoardModules: DynamicModule[] =
     ScoringController,
   ],
   providers: [
+    AlertDeadline,
     DefaultAlertsRun,
     ActiveWorkspaces,
     CheckedToday,
@@ -157,6 +160,7 @@ const bullBoardModules: DynamicModule[] =
     AppStoreWorker,
     GplayWorker,
     PipelineWorker,
+    AlertsWorker,
     PipelineSchedules,
     DailyRunLedger,
     DailyRunner,

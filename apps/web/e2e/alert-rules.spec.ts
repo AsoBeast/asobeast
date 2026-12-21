@@ -91,6 +91,31 @@ test("a rule switched on from the keyboard is saved", async ({ page }) => {
   expect(body.events).toContain("digest.weekly");
 });
 
+test("competitor rating jumps stay off until a person turns them on", async ({
+  page,
+}) => {
+  const dialog = await openAddEmailAlert(page);
+  const jumps = ruleSwitch(dialog, "Competitor rating jump");
+  await expect(jumps).toHaveAttribute("aria-checked", "false");
+  await expect(jumps).toHaveAccessibleDescription(
+    "A competitor gains far more ratings than usual in one day.",
+  );
+
+  await setRule(dialog, "Competitor rating jump", true);
+  await page.getByLabel("Recipient email").fill("rules-jumps@example.com");
+  const post = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === "/api/backend/email-alerts",
+  );
+  await dialog
+    .getByRole("button", { name: "Add email alert", exact: true })
+    .click();
+
+  const body = (await post).postDataJSON() as { events: string[] };
+  expect(body.events).toContain("competitor.rating_spike");
+});
+
 test("the stars show under New review only while it is on", async ({
   page,
 }) => {

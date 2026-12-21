@@ -89,6 +89,7 @@ describe('alert contracts', () => {
       'funnel.browse_spike',
       'funnel.install_spike',
       'funnel.new_market',
+      'competitor.rating_spike',
     ]);
   });
 

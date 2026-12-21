@@ -8,6 +8,7 @@ import {
   Post,
 } from '@nestjs/common';
 import {
+  ApiBody,
   ApiOperation,
   ApiTags,
   ApiTooManyRequestsResponse,
@@ -23,6 +24,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { SessionOnly } from '../auth/decorators/session-only.decorator';
 import { ReviewReplyDraftDto } from './dto/review-reply-draft.dto';
 import { ReviewReplyPatchDto } from './dto/review-reply-patch.dto';
+import { ReviewReplyPostDto } from './dto/review-reply-post.dto';
 import { ReviewRepliesService } from './review-replies.service';
 import { ReviewReplyAssistant } from './review-reply-assistant.service';
 import { ReviewReplyPoster } from './review-reply-poster.service';
@@ -65,17 +67,20 @@ export class ReviewRepliesController {
   @Post('post')
   @HttpCode(200)
   @SessionOnly()
+  @ApiBody({ type: ReviewReplyPostDto, required: false })
   @ApiOperation({
-    summary: 'Post the kept reply of a review to its store',
+    summary:
+      'Post the kept reply of a review to its store, checking for a newer reply there on request',
     description:
-      'Sends the saved reply text to App Store Connect or Google Play with the key connected in Integrations, records when and what was posted, and marks the review replied. Posting again after an edit replaces the reply on the store. Through a signed in session only. Answers 400 without saved text or over the store limit, 403 when the connected key may not reply, 404 when the store does not know the review, 409 without a usable connection, 422 when the store refuses the reply and 429 when the store asks to slow down.',
+      'Sends the saved reply text to App Store Connect or Google Play with the key connected in Integrations, records when and what was posted, and marks the review replied. Posting again after an edit replaces the reply on the store. With onlyIfUnchanged it reads the review from the store first: a reply there that AsoBeast does not know, or a known one that was removed, is stored, nothing is posted, and the answer is 409 with storeReply, which carries the code STORE_REPLY_CHANGED, the text found and the review. Posting again then goes through. A review Google Play does not show is posted without the check. Through a signed in session only. Answers 400 without saved text or over the store limit, 403 when the connected key may not reply, 404 when the store does not know the review, 409 without a usable connection, when the check finds another reply or, without storeReply, when the review changed during the check, 422 when the store refuses the reply and 429 when the store asks to slow down.',
   })
   post(
     @Param('id') id: string,
     @Param('reviewId') reviewId: string,
+    @Body() dto: ReviewReplyPostDto,
     @CurrentUser() user: User,
   ): Promise<ReviewReplyPostResult> {
-    return this.poster.post(id, reviewId, user.id);
+    return this.poster.post(id, reviewId, user.id, dto);
   }
 
   @Delete('post')

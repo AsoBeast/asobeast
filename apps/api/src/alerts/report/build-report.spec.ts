@@ -1,4 +1,7 @@
-import type { AlertBatchPayload } from '@asobeast/shared';
+import type {
+  AlertBatchPayload,
+  MetadataChangedPayload,
+} from '@asobeast/shared';
 import {
   alpha,
   batch,
@@ -24,10 +27,11 @@ import {
   listingSection,
   rival,
   ratingDropped,
+  ratingSpike,
   reviewSpike,
 } from '../listing-events.fixture';
 import { buildReport, DEFAULT_CAPS, reportCounts } from './build-report';
-import { MOVES_PER_APP, REPORT_GROUP_KINDS } from './report';
+import { MOVES_PER_APP, OWNED_GROUP_KINDS } from './report';
 
 const ORIGIN = 'https://aso.example.com';
 const ICON = 'https://is1-ssl.mzstatic.com/image/thumb/alpha/512x512bb.jpg';
@@ -413,11 +417,11 @@ describe('buildReport with rating drops and review spikes', () => {
       ['ratingDrops', 'Rating drops', 'down'],
       ['reviewSpikes', 'Review spikes', 'down'],
     ]);
-    expect(REPORT_GROUP_KINDS.indexOf('ratingDrops')).toBe(
-      REPORT_GROUP_KINDS.indexOf('changes') + 1,
+    expect(OWNED_GROUP_KINDS.indexOf('ratingDrops')).toBe(
+      OWNED_GROUP_KINDS.indexOf('changes') + 1,
     );
-    expect(REPORT_GROUP_KINDS.indexOf('reviewSpikes')).toBe(
-      REPORT_GROUP_KINDS.indexOf('newReviews') + 1,
+    expect(OWNED_GROUP_KINDS.indexOf('reviewSpikes')).toBe(
+      OWNED_GROUP_KINDS.indexOf('newReviews') + 1,
     );
   });
 
@@ -541,6 +545,55 @@ describe('buildReport with store availability', () => {
       }),
     ]);
     expect(reportCounts(payload).availability).toBe(1);
+  });
+});
+
+describe('buildReport with competitor rating jumps', () => {
+  it('lists the jump neutral between availability and changes', () => {
+    const gone = appDelisted({ app: rival });
+    const jump = ratingSpike();
+    const renamed: MetadataChangedPayload = {
+      event: 'metadata.changed',
+      occurredAt: jump.occurredAt,
+      app: rival,
+      changes: [{ field: 'title', before: 'Rival', after: 'Rival Focus' }],
+    };
+    const section = listingSection({
+      competitors: [
+        {
+          app: { id: 'c', name: 'Rival', store: 'APP_STORE', country: 'us' },
+          changes: [renamed],
+          availability: [gone],
+          ratingSpikes: [jump],
+        },
+      ],
+    });
+    const payload = {
+      ...listingBatch(section, [gone, jump, renamed]),
+      scope: 'competitors' as const,
+    };
+
+    const [card] = buildReport(payload, ORIGIN).apps[0].competitors;
+
+    expect(card.groups.map(({ kind }) => kind)).toEqual([
+      'availability',
+      'ratingJumps',
+      'changes',
+    ]);
+    expect(card.groups[1]).toEqual({
+      kind: 'ratingJumps',
+      title: 'Rating jumps',
+      tone: 'neutral',
+      rows: [
+        {
+          kind: 'text',
+          text: '3 Nov 2026 · 1,240 ratings gained, usually 30 a day',
+          detail: null,
+        },
+      ],
+      total: 1,
+      link: null,
+    });
   });
 });
 

@@ -101,6 +101,13 @@ describe('Workspace deletion (e2e)', () => {
     const folder = await prisma.appFolder.create({
       data: { workspaceId, name: `folder-${workspaceId}` },
     });
+    await prisma.reviewReplyTemplate.create({
+      data: {
+        workspaceId,
+        name: 'Thanks',
+        text: 'Hi {author}, thank you for using {app}.',
+      },
+    });
     const owned = await prisma.app.create({
       data: {
         workspaceId,
@@ -485,6 +492,7 @@ describe('Workspace deletion (e2e)', () => {
       chartFollow,
       review,
       reviewReply,
+      reviewReplyTemplate,
       changeEvent,
       appAnnotation,
       auditInsight,
@@ -532,6 +540,7 @@ describe('Workspace deletion (e2e)', () => {
       prisma.chartFollow.count({ where: { workspaceId: WORKSPACE } }),
       prisma.review.count({ where: { id: target.reviewId } }),
       prisma.reviewReply.count({ where: { reviewId: target.reviewId } }),
+      prisma.reviewReplyTemplate.count({ where: { workspaceId: WORKSPACE } }),
       prisma.changeEvent.count({ where: { id: target.changeId } }),
       prisma.appAnnotation.count({ where: { appId: target.appId } }),
       prisma.auditInsight.count({ where: { appId: target.appId } }),
@@ -579,6 +588,7 @@ describe('Workspace deletion (e2e)', () => {
       ChartFollow: chartFollow,
       Review: review,
       ReviewReply: reviewReply,
+      ReviewReplyTemplate: reviewReplyTemplate,
       ChangeEvent: changeEvent,
       AppAnnotation: appAnnotation,
       AuditInsight: auditInsight,

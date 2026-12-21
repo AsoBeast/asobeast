@@ -433,3 +433,23 @@ describe('WEB_PUBLIC_URL built from ASOBEAST_PORT', () => {
     );
   });
 });
+
+describe('ALERT_DEADLINE_HOURS', () => {
+  const hoursOf = (value?: string) =>
+    validateEnv({ AUTH_SECRET: 'a'.repeat(32), ALERT_DEADLINE_HOURS: value })
+      .ALERT_DEADLINE_HOURS;
+
+  it.each([undefined, '', ' '])('keeps the deadline when it is %j', (value) =>
+    expect(hoursOf(value)).toBe(4),
+  );
+
+  it.each([
+    ['0', 0],
+    ['0.5', 0.5],
+    ['24', 24],
+  ])('reads %s', (value, hours) => expect(hoursOf(value)).toBe(hours));
+
+  it.each(['-1', '25', 'abc'])('refuses %s', (value) =>
+    expect(() => hoursOf(value)).toThrow(),
+  );
+});

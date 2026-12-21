@@ -30,6 +30,9 @@ export function dailyRatingCounts(
   );
 }
 
+export const ratingSpikeHistoryFrom = (day: string): string =>
+  addUtcDays(day, -(COMPETITOR_RATING_SPIKE_BASELINE_DAYS + 1));
+
 const baselineDays = (day: string): string[] =>
   Array.from({ length: COMPETITOR_RATING_SPIKE_BASELINE_DAYS }, (_, back) =>
     addUtcDays(day, -(back + 1)),

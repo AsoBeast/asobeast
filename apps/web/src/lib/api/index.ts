@@ -14,6 +14,7 @@ export * from "./charts";
 export * from "./keyword-inspections";
 export * from "./analytics";
 export * from "./reviews";
+export * from "./reply-templates";
 export * from "./audit";
 export * from "./metadata";
 export * from "./screenshots";

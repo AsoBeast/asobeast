@@ -3,11 +3,7 @@
 import type { RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useQueryStates } from "nuqs";
-import {
-  ALERT_FEED_EVENTS,
-  type AlertFeedEvent,
-  type AppListItem,
-} from "@asobeast/shared";
+import { ALERT_FEED_EVENTS, type AlertFeedEvent } from "@asobeast/shared";
 import { FacetFilter } from "@/components/data-table/FacetFilter";
 import {
   FilterChips,
@@ -16,7 +12,7 @@ import {
 import { RowCount } from "@/components/data-table/RowCount";
 import { SearchInput } from "@/components/data-table/SearchInput";
 import { EVENT_LABELS } from "@/components/settings/alert-event-copy";
-import { storeLabel } from "@/lib/format";
+import { appFacetLabels } from "@/lib/app-facet";
 import { appsOptions } from "@/lib/queries";
 import { alertFeedParsers } from "@/lib/search-params";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -32,21 +28,6 @@ const TYPE_OPTIONS = ALERT_FEED_EVENTS.map((event) => ({
   value: event,
   label: EVENT_LABELS[event],
 }));
-
-const appName = (app: AppListItem): string =>
-  `${app.name ?? "Untitled app"} · ${storeLabel(app.store)} · ${app.country.toUpperCase()}`;
-
-function appLabels(
-  apps: readonly AppListItem[] | undefined,
-  selected: string | null,
-): Map<string, string> {
-  const labels = new Map(
-    (apps ?? []).map((app) => [app.id, appName(app)] as const),
-  );
-  if (selected !== null && !labels.has(selected))
-    labels.set(selected, selected);
-  return labels;
-}
 
 function chipsOf(
   view: AlertFeedView,
@@ -100,7 +81,8 @@ export function AlertFeedToolbar({
   const [view, setView] = useAlertFeedView();
   const hydrated = useHydrated();
   const { data: apps } = useQuery(appsOptions);
-  const labels = appLabels(hydrated ? apps : undefined, view.app);
+  const selectedApps = view.app === null ? [] : [view.app];
+  const labels = appFacetLabels(hydrated ? apps : undefined, selectedApps);
 
   return (
     <div className="flex flex-col gap-2">
@@ -117,7 +99,7 @@ export function AlertFeedToolbar({
         <FacetFilter
           title="App"
           options={[...labels].map(([value, label]) => ({ value, label }))}
-          selected={view.app === null ? [] : [view.app]}
+          selected={selectedApps}
           onChange={(selected) =>
             void setView({ app: selected.at(-1) ?? null })
           }

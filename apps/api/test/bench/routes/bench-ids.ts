@@ -13,6 +13,7 @@ export interface BenchIds {
   webhook: string;
   localization: string;
   workspace: string;
+  reviewMidpoint: string;
   rangeFrom: string;
   rangeTo: string;
 }
@@ -97,6 +98,13 @@ export async function resolveBenchIds(
     ),
     localization: BENCH_LOCALIZATION,
     workspace: required('the typical workspace', typical?.id),
+    reviewMidpoint: await firstId(
+      client,
+      'the middle day of the reviews',
+      `SELECT to_char(percentile_disc(0.5) WITHIN GROUP (ORDER BY "reviewedAt"), 'YYYY-MM-DD') AS id
+       FROM "Review" WHERE "appId" = $1`,
+      [operatorApp],
+    ),
     rangeFrom: shiftDay(anchor, -YEAR_SPAN_DAYS),
     rangeTo: anchor,
   };

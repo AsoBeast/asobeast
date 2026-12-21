@@ -1,0 +1,102 @@
+{
+  "data": [
+    {
+      "type": "customerReviews",
+      "id": "00000031-c19d-0025-83af-0ce600000001",
+      "attributes": {
+        "rating": 1,
+        "title": "Timer stops",
+        "body": "The timer stops when the screen locks.",
+        "reviewerNickname": "earlybird",
+        "createdDate": "2026-09-05T08:12:00-07:00",
+        "territory": "USA"
+      },
+      "relationships": {
+        "response": {
+          "data": {
+            "type": "customerReviewResponses",
+            "id": "a1b2c3d4-0000-4000-8000-000000000001"
+          }
+        }
+      }
+    },
+    {
+      "type": "customerReviews",
+      "id": "00000031-c19d-0025-83af-0ce600000002",
+      "attributes": {
+        "rating": 4,
+        "body": "Nice sounds.",
+        "reviewerNickname": "quietroom",
+        "createdDate": "2026-09-04T10:00:00-07:00",
+        "territory": "USA"
+      },
+      "relationships": {
+        "response": {
+          "data": {
+            "type": "customerReviewResponses",
+            "id": "a1b2c3d4-0000-4000-8000-000000000002"
+          }
+        }
+      }
+    },
+    {
+      "type": "customerReviews",
+      "id": "00000031-c19d-0025-83af-0ce600000003",
+      "attributes": {
+        "rating": 2,
+        "title": "No widget",
+        "body": "I miss the old widget.",
+        "reviewerNickname": "tidy desk",
+        "createdDate": "2026-09-03T09:00:00-07:00",
+        "territory": "USA"
+      },
+      "relationships": {
+        "response": {
+          "data": {
+            "type": "customerReviewResponses",
+            "id": "a1b2c3d4-0000-4000-8000-000000000003"
+          }
+        }
+      }
+    }
+  ],
+  "included": [
+    {
+      "type": "customerReviewResponses",
+      "id": "a1b2c3d4-0000-4000-8000-000000000003",
+      "attributes": {
+        "responseBody": "",
+        "lastModifiedDate": "2026-09-06T11:00:00-07:00",
+        "state": "PUBLISHED"
+      }
+    },
+    {
+      "type": "customerReviewResponses",
+      "id": "a1b2c3d4-0000-4000-8000-000000000001",
+      "attributes": {
+        "responseBody": "Fixed in 3.5, please update.",
+        "lastModifiedDate": "2026-09-06T08:30:00-07:00",
+        "state": "PUBLISHED"
+      }
+    },
+    {
+      "type": "customerReviewResponses",
+      "id": "a1b2c3d4-0000-4000-8000-000000000002",
+      "attributes": {
+        "responseBody": "Glad you like them.",
+        "lastModifiedDate": "2026-09-06T09:45:00-07:00",
+        "state": "PENDING_PUBLISH"
+      }
+    }
+  ],
+  "links": {
+    "self": "https://api.appstoreconnect.apple.com/v1/apps/123/customerReviews",
+    "next": "https://api.appstoreconnect.apple.com/v1/apps/123/customerReviews?exists%5BpublishedResponse%5D=true&include=response&cursor=Mw.AK1&limit=200"
+  },
+  "meta": {
+    "paging": {
+      "total": 4,
+      "limit": 200
+    }
+  }
+}

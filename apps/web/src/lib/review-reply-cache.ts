@@ -20,7 +20,7 @@ const countedUnder = (review: ReviewItem, filters: ReviewFilters) =>
   (!filters.version || filters.version === review.version) &&
   (!filters.from || (review.reviewedAt ?? "") >= filters.from);
 
-function moved(
+export function moved(
   counts: ReviewReplyCounts,
   from: ReviewReplyState,
   to: ReviewReplyState,

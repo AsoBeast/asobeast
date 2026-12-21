@@ -79,6 +79,7 @@ const EVERY_EVENT: WebhookEvent[] = [
   "review.negative",
   "review.new",
   "review.spike",
+  "competitor.rating_spike",
   "rating.dropped",
   "serp.entrant",
   "chart.entered",

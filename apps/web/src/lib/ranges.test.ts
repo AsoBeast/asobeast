@@ -7,6 +7,7 @@ import {
   presetDays,
   presetToRange,
   rangeLabel,
+  rangeStart,
   WIDEST_RANGE,
 } from "./ranges";
 
@@ -50,6 +51,12 @@ describe("presetToRange", () => {
       ["180d", "2025-10-02"],
     ] as const)("starts %s at %s", (preset, from) => {
       expect(presetToRange(preset).from).toBe(from);
+    });
+
+    it("starts nowhere without a period", () => {
+      expect(rangeStart("30d")).toBe("2026-03-01");
+      expect(rangeStart(null)).toBeUndefined();
+      expect(rangeStart(undefined)).toBeUndefined();
     });
 
     it.each(ALL_PRESETS)("ends %s on the current utc date", (preset) => {

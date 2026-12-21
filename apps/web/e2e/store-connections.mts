@@ -2,12 +2,14 @@ import type {
   StoreConnectionItem,
   StoreConnectionState,
 } from "@asobeast/shared";
+import { QUEUE_APP } from "./workspace-reviews.mts";
 
 export const STORE_CONNECTION_COOKIE = "e2e_store_connection";
 export const PLAY_CONNECTION_COOKIE = "e2e_play_connection";
 export const STORE_CONNECT_OFF_COOKIE = "e2e_store_connect_off";
 export const GOOGLE_SIGN_IN_COOKIE = "e2e_google_sign_in";
 export const REPLY_ACCESS_COOKIE = "e2e_reply_access";
+export const REVIEW_ACCESS_COOKIE = "e2e_review_access";
 export const PLAY_SIGN_IN_STATE = "e2e-sealed-state";
 export const PLAY_SIGN_IN_EXPIRED =
   "This Google sign in expired or was started by another account. Sign in with Google again.";
@@ -128,7 +130,19 @@ export const STORE_CONNECTION_LONG_NAME: StoreConnectionItem = {
   ],
 };
 
+const STORE_CONNECTION_QUEUE: StoreConnectionItem = {
+  ...STORE_CONNECTION_ACTIVE,
+  apps: [
+    {
+      ...STORE_CONNECTION_ACTIVE.apps[0],
+      appId: QUEUE_APP,
+      name: "Nimbus Notes",
+    },
+  ],
+};
+
 const CONNECTIONS: Record<string, StoreConnectionItem> = {
+  queue: STORE_CONNECTION_QUEUE,
   longName: STORE_CONNECTION_LONG_NAME,
   active: STORE_CONNECTION_ACTIVE,
   rejected: STORE_CONNECTION_REJECTED,
@@ -171,6 +185,20 @@ export const withReplyAccess = (
         connections: state.connections.map((item) => ({
           ...item,
           replyAccess,
+        })),
+      }
+    : state;
+
+export const withReviewAccess = (
+  state: StoreConnectionState,
+  reviewAccess: string | undefined,
+): StoreConnectionState =>
+  reviewAccess === "allowed" || reviewAccess === "forbidden"
+    ? {
+        ...state,
+        connections: state.connections.map((item) => ({
+          ...item,
+          reviewAccess,
         })),
       }
     : state;

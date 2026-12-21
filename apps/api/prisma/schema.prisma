@@ -62,6 +62,7 @@ model Workspace {
   keywordDiscoveries            KeywordDiscovery[]
   keywordInspections            KeywordInspection[]
   reviewReplies                 ReviewReply[]
+  reviewReplyTemplates          ReviewReplyTemplate[]
   chartFollows                  ChartFollow[]
   storeConnections              StoreConnection[]
   storeReportRequests           StoreReportRequest[]
@@ -791,6 +792,7 @@ model Review {
   appId               String
   app                 App          @relation(fields: [appId], references: [id], onDelete: Cascade)
   reviewId            String
+  storeReviewId       String?
   userName            String?
   score               Int
   title               String?
@@ -832,7 +834,6 @@ model ReviewReply {
   postedAt        DateTime?
   postedText      String?
   postState       String?
-  storeReviewId   String?
   storeResponseId String?
   postedByUserId  String?
   postedBy        User?     @relation("ReviewReplyPosts", fields: [postedByUserId], references: [id], onDelete: SetNull)
@@ -843,6 +844,19 @@ model ReviewReply {
   @@index([appId, repliedAt])
   @@index([appId, postedAt])
   @@index([workspaceId])
+}
+
+model ReviewReplyTemplate {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  text        String
+  store       Store?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, name])
 }
 
 model Webhook {
@@ -1116,6 +1130,7 @@ model StoreConnection {
   status               String               @default("active")
   reportAccess         String               @default("unknown")
   replyAccess          String               @default("unknown")
+  reviewAccess         String               @default("unknown")
   createdByUserId      String?
   createdBy            User?                @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
   createdAt            DateTime             @default(now())

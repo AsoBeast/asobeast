@@ -11,6 +11,7 @@ import {
 import { utcDate } from "./calendar-date";
 import { defineReadTool, seg, type ReadTool } from "./define";
 import { keywordMarket } from "./keyword-market";
+import { REVIEW_TOOLS } from "./reviews";
 
 const appId = z.string().describe("The app id from list_apps.");
 export const from = utcDate
@@ -210,39 +211,7 @@ export const INSIGHT_TOOLS: ReadTool[] = [
     }),
   }),
 
-  defineReadTool({
-    name: "list_reviews",
-    title: "List reviews",
-    description:
-      "Recent store reviews for one app, optionally filtered by star score or app version.",
-    inputSchema: z.object({
-      appId,
-      score: z
-        .number()
-        .int()
-        .min(QUERY_BOUNDS.reviewScore.min)
-        .max(QUERY_BOUNDS.reviewScore.max)
-        .optional()
-        .describe("Only reviews with this star score (1-5)."),
-      version: z
-        .string()
-        .optional()
-        .describe("Only reviews left on this app version."),
-      limit: z
-        .number()
-        .int()
-        .min(QUERY_BOUNDS.reviewsLimit.min)
-        .max(QUERY_BOUNDS.reviewsLimit.max)
-        .optional()
-        .describe(
-          `Maximum number of reviews to return (${QUERY_BOUNDS.reviewsLimit.min}-${QUERY_BOUNDS.reviewsLimit.max}). Defaults to ${QUERY_BOUNDS.reviewsLimit.default}.`,
-        ),
-    }),
-    request: ({ appId, score, version, limit }) => ({
-      path: `/apps/${seg(appId)}/reviews`,
-      params: { score, version, limit },
-    }),
-  }),
+  ...REVIEW_TOOLS,
 
   defineReadTool({
     name: "changes_timeline",
@@ -319,7 +288,7 @@ export const INSIGHT_TOOLS: ReadTool[] = [
     name: "alert_events",
     title: "Alert events",
     description: [
-      "The events the daily run detected for the workspace in the last 30 days, newest first, whether or not any alert channel is subscribed: rank drops and gains, milestones, first rankings, overtakes, search result entrants, chart moves, metadata changes of your apps and competitors, negative reviews, rating drops, review spikes, store funnel spikes, listing removals and opened actions, every alert event except new reviews and the weekly digest.",
+      "The alert events recorded for the workspace in the last 30 days, newest first, whether or not any alert channel is subscribed: rank drops and gains, milestones, first rankings, overtakes, search result entrants, chart moves, metadata changes of your apps and competitors, negative reviews, rating drops, review spikes, competitor rating jumps, store funnel spikes, listing removals and opened actions, every alert event except new reviews and the weekly digest.",
       "Each item has the event, a one sentence summary, the app and its market, when it was recorded (occurredAt, UTC) and the typed payload the webhooks send.",
       "appId limits the list to one app and includes its competitors and the search result entrants of its keywords; type is a list of event names; since is an exclusive UTC date (YYYY-MM-DD).",
       "Pass the nextCursor of an answer as cursor to read the next page; it is null on the last page.",

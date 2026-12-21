@@ -95,6 +95,7 @@ describe("mcp input bounds match the api", () => {
     ["daily_runs", "to"],
     ["peer_comparison", "from"],
     ["peer_comparison", "to"],
+    ["list_reviews", "from"],
   ];
 
   it.each(DATE_FIELDS)("%s.%s takes only a utc date", (tool, field) => {

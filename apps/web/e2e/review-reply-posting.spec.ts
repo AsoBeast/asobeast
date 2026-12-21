@@ -1,7 +1,15 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
+import type { ApiErrorEnvelope } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
 import { APP_GP_POSTING_ID, APP_POSTING_ID } from "./fixtures.mts";
-import { REPLY_POST_COOKIE } from "./review-replies.mts";
+import {
+  LATER_LIVE_REPLY,
+  LIVE_REPLY,
+  REPLY_POST_COOKIE,
+  STORE_REPLY_REFUSAL,
+} from "./review-replies.mts";
+import { holdRequest } from "./held-request.mts";
+import { hydrated } from "./hydrated.mts";
 import { seedCookies } from "./routes.mts";
 import {
   AGREEMENT_MISSING,
@@ -320,4 +328,230 @@ test("withdraws a posted app store response and keeps the text", async ({
   await expect(
     composer(page).getByRole("button", { name: "Post to App Store" }),
   ).toBeVisible();
+});
+
+const CRASH_REVIEW = "It crashes when I start a session.";
+const POSTED_TO_APPLE =
+  "Posted to App Store Connect. Apple publishes it within 24 hours.";
+
+const newerReplyDialog = (page: Page) =>
+  page.getByRole("alertdialog", { name: "This review has a newer reply" });
+
+const openPosting = async (
+  page: Page,
+  context: BrowserContext,
+  outcome: string,
+) => {
+  await connect(context, {
+    [STORE_CONNECTION_COOKIE]: "active",
+    [REPLY_POST_COOKIE]: outcome,
+  });
+  await page.goto(DRAFTED);
+};
+
+const expectInViewport = async (controls: Locator[]) => {
+  for (const control of controls) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+  }
+};
+
+test("asks the store for a newer reply with every post", async ({
+  page,
+  context,
+}) => {
+  await connect(context, { [STORE_CONNECTION_COOKIE]: "active" });
+  await page.goto(DRAFTED);
+  const sent = page.waitForRequest(isPost("POST"));
+
+  await postFromComposer(page);
+
+  expect((await sent).postDataJSON()).toEqual({ onlyIfUnchanged: true });
+});
+
+test("shows a newer reply next to yours and replaces it", async ({
+  page,
+  context,
+}) => {
+  await openPosting(page, context, "changed");
+
+  await postFromComposer(page);
+
+  const dialog = newerReplyDialog(page);
+  await expect(dialog).toContainText(
+    "Nothing was posted. Somebody answered on the App Store after AsoBeast last read this review.",
+  );
+  await expect(
+    dialog.getByRole("figure", { name: /^In the store · / }),
+  ).toContainText(LIVE_REPLY);
+  await expect(dialog.getByRole("figure", { name: "Yours" })).toContainText(
+    DRAFT_TEXT,
+  );
+  await expect(page.getByText(STORE_REPLY_REFUSAL)).toHaveCount(0);
+  await expect(
+    articleOf(page, CRASH_REVIEW).getByText("Replied on App Store"),
+  ).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Replace it" }).click();
+
+  await expect(page.getByText(POSTED_TO_APPLE)).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(
+    articleOf(page, CRASH_REVIEW).getByText("Pending publication"),
+  ).toBeVisible();
+});
+
+test("keeps the newer reply and the draft", async ({ page, context }) => {
+  await openPosting(page, context, "changed");
+  await postFromComposer(page);
+
+  await newerReplyDialog(page).getByRole("button", { name: "Keep it" }).click();
+
+  const field = composer(page).getByRole("textbox", { name: "Reply text" });
+  await expect(newerReplyDialog(page)).toBeHidden();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue(DRAFT_TEXT);
+  await expect(
+    composer(page).getByRole("button", { name: "Post to App Store" }),
+  ).toBeVisible();
+  await expect(page.getByText(POSTED_TO_APPLE)).toHaveCount(0);
+});
+
+test("shows a third reply when it changed again", async ({ page, context }) => {
+  await openPosting(page, context, "changed-twice");
+  await postFromComposer(page);
+  const dialog = newerReplyDialog(page);
+  await expect(dialog).toContainText(LIVE_REPLY);
+
+  await dialog.getByRole("button", { name: "Replace it" }).click();
+
+  await expect(dialog).toContainText(LATER_LIVE_REPLY);
+  await expect(dialog).not.toContainText(LIVE_REPLY);
+  await dialog.getByRole("button", { name: "Replace it" }).click();
+  await expect(page.getByText(POSTED_TO_APPLE)).toBeVisible();
+});
+
+test("says the reply was removed and posts it on request", async ({
+  page,
+  context,
+}) => {
+  await connect(context, {
+    [PLAY_CONNECTION_COOKIE]: "active",
+    [REPLY_POST_COOKIE]: "removed",
+  });
+  await page.goto(`/apps/${APP_GP_POSTING_ID}/reviews?reply=gp-rev-1`);
+  await composer(page)
+    .getByRole("textbox", { name: "Reply text" })
+    .fill("Version 2.8.1 ist da.");
+  await postFromComposer(page, "Post to Google Play");
+
+  const dialog = page.getByRole("alertdialog", {
+    name: "The reply was removed",
+  });
+  await expect(dialog).toContainText(
+    "Nothing was posted. The reply AsoBeast knew is no longer on Google Play.",
+  );
+  await expect(dialog.getByRole("figure")).toHaveCount(1);
+  await expect(dialog.getByRole("figure", { name: "Yours" })).toContainText(
+    "Version 2.8.1 ist da.",
+  );
+  await expect(
+    dialog.getByRole("button", { name: "Do not post" }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Post it" }).click();
+
+  await expect(page.getByText("Posted on Google Play.")).toBeVisible();
+});
+
+test("says so in a toast when the composer was closed", async ({
+  page,
+  context,
+}) => {
+  await openPosting(page, context, "changed");
+  const held = await holdRequest(page, /\/reply\/post$/, "POST");
+  await postFromComposer(page);
+
+  await composer(page).getByRole("button", { name: "Close" }).click();
+  await expect(composer(page)).toHaveCount(0);
+  held.release();
+
+  await expect(page.getByText(STORE_REPLY_REFUSAL)).toBeVisible();
+  await expect(newerReplyDialog(page)).toHaveCount(0);
+  await expect(
+    articleOf(page, CRASH_REVIEW).getByText("Replied on App Store"),
+  ).toBeVisible();
+});
+
+test("never replaces a newer reply with a text typed past the limit meanwhile", async ({
+  page,
+  context,
+}) => {
+  await openPosting(page, context, "changed");
+  const held = await holdRequest(page, /\/reply\/post$/, "POST");
+  await postFromComposer(page);
+  const field = composer(page).getByRole("textbox", { name: "Reply text" });
+  await field.fill("a".repeat(2001));
+  held.release();
+  const posts: string[] = [];
+  const dialog = newerReplyDialog(page);
+  await expect(dialog).toBeVisible();
+  page.on("request", (request) => {
+    if (isPost("POST")(request)) posts.push(request.url());
+  });
+
+  await dialog.getByRole("button", { name: "Replace it" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(field).toBeFocused();
+  await expect(composer(page)).toContainText(
+    "App Store allows at most 2000 characters",
+  );
+  expect(posts).toEqual([]);
+});
+
+test("keeps both buttons in reach with two long replies on a phone", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const longText = "A long answer that keeps going. ".repeat(62).trim();
+  await openPosting(page, context, "changed");
+  await page.route("**/reply/post", async (route) => {
+    const response = await route.fetch();
+    const envelope: ApiErrorEnvelope = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        ...envelope,
+        storeReply: { ...envelope.storeReply, text: longText },
+      },
+    });
+  });
+  const field = composer(page).getByRole("textbox", { name: "Reply text" });
+  await (await hydrated(field)).fill(longText);
+  await postFromComposer(page);
+
+  const dialog = newerReplyDialog(page);
+  await expect(dialog.getByRole("figure")).toHaveCount(2);
+  const texts = dialog.getByRole("group", {
+    name: "This review has a newer reply",
+  });
+  const buttons = [
+    dialog.getByRole("button", { name: "Keep it" }),
+    dialog.getByRole("button", { name: "Replace it" }),
+  ];
+  await expectInViewport(buttons);
+  await dialog.getByRole("figure", { name: "Yours" }).scrollIntoViewIfNeeded();
+  await expectInViewport(buttons);
+  const scrollTop = () => texts.evaluate((element) => element.scrollTop);
+  await texts.evaluate((element) => element.scrollTo({ top: 0 }));
+  await buttons[0].focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(texts).toBeFocused();
+  await page.keyboard.press("End");
+  await expect.poll(scrollTop).toBeGreaterThan(0);
+  expect(
+    await dialog.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true);
 });
