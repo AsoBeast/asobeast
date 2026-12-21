@@ -18,15 +18,28 @@ jest.mock('./ranking-history', () =>
   ),
 );
 
+interface SerpDayRow {
+  keywordId: string;
+  day: string;
+  apps: string[];
+}
+
 const rawReads = ({
   firstPlace = null,
+  serpDays = [],
   metrics = [],
-}: { firstPlace?: Date | null; metrics?: object[] } = {}) =>
-  jest.fn((sql: TemplateStringsArray) =>
-    Promise.resolve(
-      sql.join('').includes('"SerpEntry"') ? [{ date: firstPlace }] : metrics,
-    ),
-  );
+}: {
+  firstPlace?: Date | null;
+  serpDays?: SerpDayRow[];
+  metrics?: object[];
+} = {}) =>
+  jest.fn((sql: TemplateStringsArray): Promise<object[]> => {
+    const text = sql.join('');
+    if (!text.includes('"SerpEntry"')) return Promise.resolve(metrics);
+    return Promise.resolve(
+      text.includes('array_agg') ? serpDays : [{ date: firstPlace }],
+    );
+  });
 
 const quotaOff = (prisma: PrismaService) =>
   new QuotaService(prisma, new WorkspaceContext(), {
@@ -655,7 +668,15 @@ describe('KeywordsService.listTracked serp volatility', () => {
 
   const buildPrisma = () => ({
     keywordField: { findMany: jest.fn().mockResolvedValue([]) },
-    $queryRaw: rawReads({ firstPlace: new Date('2026-07-08T00:00:00.000Z') }),
+    $queryRaw: rawReads({
+      firstPlace: new Date('2026-07-08T00:00:00.000Z'),
+      serpDays: [
+        { keywordId: 'kwStable', day: '2026-07-07', apps: ['a', 'b'] },
+        { keywordId: 'kwStable', day: '2026-07-08', apps: ['b', 'a'] },
+        { keywordId: 'kwChurn', day: '2026-07-07', apps: ['a', 'b'] },
+        { keywordId: 'kwChurn', day: '2026-07-08', apps: ['x', 'y'] },
+      ],
+    }),
     app: {
       findFirst: jest.fn().mockResolvedValue({
         id: 'app1',
@@ -673,34 +694,6 @@ describe('KeywordsService.listTracked serp volatility', () => {
           trackedRow('kwChurn', 'daily planner'),
           trackedRow('kwUnchecked', 'sleep timer'),
         ]),
-    },
-    serpEntry: {
-      findMany: jest.fn().mockResolvedValue([
-        {
-          keywordId: 'kwStable',
-          date: new Date('2026-07-07'),
-          storeAppId: 'a',
-        },
-        {
-          keywordId: 'kwStable',
-          date: new Date('2026-07-07'),
-          storeAppId: 'b',
-        },
-        {
-          keywordId: 'kwStable',
-          date: new Date('2026-07-08'),
-          storeAppId: 'b',
-        },
-        {
-          keywordId: 'kwStable',
-          date: new Date('2026-07-08'),
-          storeAppId: 'a',
-        },
-        { keywordId: 'kwChurn', date: new Date('2026-07-07'), storeAppId: 'a' },
-        { keywordId: 'kwChurn', date: new Date('2026-07-07'), storeAppId: 'b' },
-        { keywordId: 'kwChurn', date: new Date('2026-07-08'), storeAppId: 'x' },
-        { keywordId: 'kwChurn', date: new Date('2026-07-08'), storeAppId: 'y' },
-      ]),
     },
   });
 
@@ -800,15 +793,22 @@ describe('KeywordsService.listTracked competitors in the top 10', () => {
     keyword: { text, country: 'us', rankings: [] },
   });
 
-  const entry = (keywordId: string, date: Date, storeAppId: string) => ({
-    keywordId,
-    date,
-    storeAppId,
-  });
+  const searched = (
+    keywordId: string,
+    date: Date,
+    apps: string[],
+  ): SerpDayRow => ({ keywordId, day: date.toISOString().slice(0, 10), apps });
 
   const buildPrisma = (competitors: string[]) => ({
     keywordField: { findMany: jest.fn().mockResolvedValue([]) },
-    $queryRaw: rawReads({ firstPlace: today() }),
+    $queryRaw: rawReads({
+      firstPlace: today(),
+      serpDays: [
+        searched('kwFresh', daysAgo(1), ['c1']),
+        searched('kwFresh', today(), ['c1', 'store1', 'c2', 'x']),
+        searched('kwStale', daysAgo(3), ['c1']),
+      ],
+    }),
     app: {
       findFirst: jest.fn().mockResolvedValue({
         id: 'app1',
@@ -828,18 +828,6 @@ describe('KeywordsService.listTracked competitors in the top 10', () => {
           trackedRow('kwFresh', 'habit tracker'),
           trackedRow('kwStale', 'daily planner'),
           trackedRow('kwUnchecked', 'sleep timer'),
-        ]),
-    },
-    serpEntry: {
-      findMany: jest
-        .fn()
-        .mockResolvedValue([
-          entry('kwFresh', daysAgo(1), 'c1'),
-          entry('kwFresh', today(), 'c1'),
-          entry('kwFresh', today(), 'store1'),
-          entry('kwFresh', today(), 'c2'),
-          entry('kwFresh', today(), 'x'),
-          entry('kwStale', daysAgo(3), 'c1'),
         ]),
     },
   });

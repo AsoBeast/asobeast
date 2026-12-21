@@ -1,6 +1,7 @@
+import { SERP_DEPTH } from '@asobeast/shared';
 import { Prisma } from '@prisma/client';
+import { toDateKey } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
-import { TOP_TEN_ROWS } from '../rankings/top-ten';
 
 type Client = Prisma.TransactionClient | PrismaService;
 
@@ -9,6 +10,12 @@ const SERP_WINDOW_DAYS = 8;
 export type SerpDays = Map<string, string[]>;
 
 export type KeywordSerpDays = Map<string, SerpDays>;
+
+interface SerpDayRow {
+  keywordId: string;
+  day: string;
+  apps: string[];
+}
 
 async function newestFirstPlaceDay(
   prisma: Client,
@@ -40,27 +47,21 @@ export async function loadSerpDays(
   }
   const from = new Date(latest);
   from.setUTCDate(from.getUTCDate() - SERP_WINDOW_DAYS);
-  const entries = await prisma.serpEntry.findMany({
-    where: {
-      keywordId: { in: keywordIds },
-      date: { gte: from },
-      ...TOP_TEN_ROWS,
-    },
-    orderBy: { date: 'asc' },
-    select: { keywordId: true, date: true, storeAppId: true },
-  });
+  const rows = await prisma.$queryRaw<SerpDayRow[]>`
+    SELECT "keywordId", to_char(date, 'YYYY-MM-DD') AS day,
+      array_agg("storeAppId" ORDER BY position) AS apps
+    FROM "SerpEntry"
+    WHERE "keywordId" = ANY(${keywordIds}::text[])
+      AND date >= ${toDateKey(from)}::date
+      AND position <= ${SERP_DEPTH}
+    GROUP BY "keywordId", date
+    ORDER BY "keywordId", date`;
 
   const byKeyword: KeywordSerpDays = new Map();
-  for (const entry of entries) {
-    const dateKey = entry.date.toISOString().slice(0, 10);
-    const dates = byKeyword.get(entry.keywordId) ?? new Map<string, string[]>();
-    byKeyword.set(entry.keywordId, dates);
-    const storeAppIds = dates.get(dateKey);
-    if (storeAppIds) {
-      storeAppIds.push(entry.storeAppId);
-    } else {
-      dates.set(dateKey, [entry.storeAppId]);
-    }
+  for (const { keywordId, day, apps } of rows) {
+    const days = byKeyword.get(keywordId) ?? new Map<string, string[]>();
+    byKeyword.set(keywordId, days);
+    days.set(day, apps);
   }
   return byKeyword;
 }
