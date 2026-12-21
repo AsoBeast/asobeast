@@ -6,7 +6,6 @@ import {
 } from '@asobeast/shared';
 import { coversPhrase } from '../../audit/audit-scoring';
 import { overtaken, PositionPair } from '../../rankings/rank-milestones';
-import { OPPORTUNITY_MIN_RELEVANCE } from '../../scoring/opportunity';
 import {
   ActionCompetitorChange,
   competitorRankingKey,
@@ -18,14 +17,12 @@ import type {
 } from '../action-context';
 import { clampUnit } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
+import { overtakable, overtakeQualifies } from './overtake-keywords';
 import { dateBefore, windowStart } from './window';
 
 export const OVERTAKE_WINDOW_DAYS = 14;
 export const OVERTAKE_MAX_BEFORE_AGE_DAYS = 7;
 export const OVERTAKE_MIN_DAYS_AFTER = 2;
-export const OVERTAKE_MIN_VOLUME = 20;
-export const OVERTAKE_MIN_RELEVANCE = OPPORTUNITY_MIN_RELEVANCE;
-export const OVERTAKE_YOUR_POSITION_MAX = 20;
 export const OVERTAKE_MAX_KEYWORDS = 5;
 export const OVERTAKE_KEYWORD_PRESSURE_CAP = 3;
 export const OVERTAKE_CONFIDENCE_CAPTURES = 7;
@@ -77,33 +74,6 @@ const latestAfter = (
       (left, right) => left.capturedAt.getTime() - right.capturedAt.getTime(),
     )
     .at(-1)?.after ?? null;
-
-const qualifies = (keyword: TrackedKeywordItem, home: string): boolean =>
-  keyword.active &&
-  keyword.country === home &&
-  (keyword.volume ?? 0) >= OVERTAKE_MIN_VOLUME &&
-  keyword.relevance !== null &&
-  keyword.relevance >= OVERTAKE_MIN_RELEVANCE;
-
-const overtakable = (position: number | null): boolean =>
-  position !== null && position <= OVERTAKE_YOUR_POSITION_MAX;
-
-export function overtakeKeywordIds(
-  home: string,
-  tracked: readonly TrackedKeywordItem[],
-  checks: ReadonlyArray<{ keywordId: string; position: number | null }>,
-): string[] {
-  const ranked = new Set(
-    checks
-      .filter((check) => overtakable(check.position))
-      .map((check) => check.keywordId),
-  );
-  return tracked
-    .filter(
-      (keyword) => qualifies(keyword, home) && ranked.has(keyword.keywordId),
-    )
-    .map((keyword) => keyword.keywordId);
-}
 
 const rose = (before: number | null, latest: number | null): boolean =>
   latest !== null && (before === null || latest < before);
@@ -175,7 +145,7 @@ function detectDay(
     (text): text is string => text !== null,
   );
   const kept = app.trackedKeywords
-    .filter((keyword) => qualifies(keyword, app.country))
+    .filter((keyword) => overtakeQualifies(keyword, app.country))
     .map((keyword) => overtakeOn(app, day, keyword, wording))
     .filter((overtake): overtake is Overtake => overtake !== null)
     .sort(byVolumeThenText)

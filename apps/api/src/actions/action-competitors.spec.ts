@@ -10,12 +10,12 @@ import {
   loadCompetitorRows,
 } from './action-competitors';
 import { CONTEXT_WINDOW_DAYS } from './action-context';
+import { detectCompetitorInvestigateOvertake } from './rules/competitor-investigate-overtake';
 import {
-  detectCompetitorInvestigateOvertake,
   OVERTAKE_MIN_RELEVANCE,
   OVERTAKE_MIN_VOLUME,
   OVERTAKE_YOUR_POSITION_MAX,
-} from './rules/competitor-investigate-overtake';
+} from './rules/overtake-keywords';
 import {
   actionContext,
   contextApp,
@@ -163,6 +163,14 @@ function workspaceOf(seed: number): Workspace {
   return workspace;
 }
 
+function ownByApp(workspace: Workspace): Map<string, RankingRow[]> {
+  const byApp = new Map<string, RankingRow[]>();
+  for (const row of workspace.own) {
+    byApp.set(row.appId, [...(byApp.get(row.appId) ?? []), row]);
+  }
+  return byApp;
+}
+
 interface RankingWhere {
   appId: { in: string[] };
   keywordId: { in: string[] };
@@ -240,7 +248,7 @@ describe('loadCompetitorRows', () => {
       const pairs = await loadCompetitorRows(
         prisma as unknown as PrismaService,
         workspace.live,
-        workspace.own,
+        ownByApp(workspace),
         NOW,
       );
 
@@ -325,7 +333,7 @@ describe('loadCompetitorRows', () => {
     const rows = await loadCompetitorRows(
       prismaOver(workspace) as unknown as PrismaService,
       workspace.live,
-      workspace.own,
+      ownByApp(workspace),
       NOW,
     );
 
@@ -340,7 +348,7 @@ describe('loadCompetitorRows', () => {
     const rows = await loadCompetitorRows(
       prisma as unknown as PrismaService,
       workspace.live,
-      workspace.own,
+      ownByApp(workspace),
       NOW,
     );
 
