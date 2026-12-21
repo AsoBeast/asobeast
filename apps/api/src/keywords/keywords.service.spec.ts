@@ -12,6 +12,12 @@ import * as listingFactsModule from './listing-facts';
 import { KeywordsService } from './keywords.service';
 import { MarketListingRequests } from './market-listing.requests';
 
+jest.mock('./ranking-history', () =>
+  jest.requireActual<typeof import('./ranking-history.fixture')>(
+    './ranking-history.fixture',
+  ),
+);
+
 const rawReads = ({
   firstPlace = null,
   metrics = [],

@@ -12,8 +12,6 @@ import {
 import { QUEUES, queueNameForStore } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
 
-const RANKING_HISTORY_LIMIT = 60;
-
 export interface KeywordApp {
   id: string;
   workspaceId: string;
@@ -155,7 +153,7 @@ export function trackedOrder() {
   return [{ createdAt: 'asc' as const }, { keywordId: 'asc' as const }];
 }
 
-export function trackedArgs(appId: string) {
+export function trackedArgs() {
   return {
     orderBy: trackedOrder(),
     select: {
@@ -172,17 +170,6 @@ export function trackedArgs(appId: string) {
           text: true,
           country: true,
           store: true,
-          rankings: {
-            where: { appId },
-            orderBy: { date: 'desc' as const },
-            take: RANKING_HISTORY_LIMIT,
-            select: {
-              position: true,
-              date: true,
-              depth: true,
-              resultCount: true,
-            },
-          },
         },
       },
     },

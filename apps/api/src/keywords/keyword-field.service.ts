@@ -27,6 +27,7 @@ import {
 } from './keywords.support';
 import { listingFacts } from './listing-facts';
 import { withNewestMetrics } from './newest-metrics';
+import { withRankingHistories } from './ranking-history';
 import { homeLocalizationOf, readsKeywordField } from './localization-markets';
 
 export type StoredKeywordFieldResult = KeywordFieldResult &
@@ -48,18 +49,22 @@ export class KeywordFieldService {
     const { phrases, rows } = await this.prisma.withTransaction(
       async (tx) => {
         const phrases = await storedPhrases(tx, app.id, target.localization);
-        const rows = await withNewestMetrics(
+        const rows = await withRankingHistories(
           tx,
-          await tx.trackedKeyword.findMany({
-            where: {
-              appId: app.id,
-              active: true,
-              keyword: {
-                is: { country: target.country, text: { in: phrases } },
+          app.id,
+          await withNewestMetrics(
+            tx,
+            await tx.trackedKeyword.findMany({
+              where: {
+                appId: app.id,
+                active: true,
+                keyword: {
+                  is: { country: target.country, text: { in: phrases } },
+                },
               },
-            },
-            ...trackedArgs(app.id),
-          }),
+              ...trackedArgs(),
+            }),
+          ),
         );
         return { phrases, rows };
       },

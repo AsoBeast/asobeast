@@ -85,8 +85,10 @@ describe('checkKeywordText', () => {
 
 describe('trackedArgs', () => {
   it('leaves the newest score to its own bounded read', () => {
-    expect(trackedArgs('app_1').select.keyword.select).not.toHaveProperty(
-      'metrics',
-    );
+    expect(trackedArgs().select.keyword.select).not.toHaveProperty('metrics');
+  });
+
+  it('leaves the ranking history to its own bounded read', () => {
+    expect(trackedArgs().select.keyword.select).not.toHaveProperty('rankings');
   });
 });
