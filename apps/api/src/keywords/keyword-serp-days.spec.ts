@@ -5,8 +5,10 @@ const fakePrisma = (
   latest: { date: Date } | null,
   entries: { keywordId: string; date: Date; storeAppId: string }[] = [],
 ) => ({
+  $queryRaw: jest
+    .fn<Promise<{ date: Date | null }[]>, unknown[]>()
+    .mockResolvedValue([{ date: latest?.date ?? null }]),
   serpEntry: {
-    findFirst: jest.fn().mockResolvedValue(latest),
     findMany: jest.fn().mockResolvedValue(entries),
   },
 });
@@ -19,7 +21,7 @@ describe('loadSerpDays', () => {
     const prisma = fakePrisma({ date: new Date('2026-10-28') });
 
     expect(await load(prisma, [])).toEqual(new Map());
-    expect(prisma.serpEntry.findFirst).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
     expect(prisma.serpEntry.findMany).not.toHaveBeenCalled();
   });
 
@@ -74,10 +76,6 @@ describe('loadSerpDays', () => {
       { where: { position: unknown } },
     ];
     expect(query.where.position).toEqual({ lte: 10 });
-    expect(prisma.serpEntry.findFirst).toHaveBeenCalledWith({
-      where: { keywordId: { in: ['k1'] }, position: 1 },
-      orderBy: { date: 'desc' },
-      select: { date: true },
-    });
+    expect(prisma.$queryRaw.mock.calls[0].slice(1)).toEqual([['k1']]);
   });
 });

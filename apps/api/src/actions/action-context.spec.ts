@@ -1,5 +1,6 @@
 import { Store } from '@prisma/client';
 import { isDeepStrictEqual } from 'node:util';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   DailyBudget,
@@ -248,8 +249,8 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
   },
   serpEntry: {
     findMany: jest.fn(() => Promise.resolve(data.serpEntries ?? [])),
-    findFirst: jest.fn(() => Promise.resolve(null)),
   },
+  $queryRaw: jest.fn(() => Promise.resolve([])),
   actionItem: {
     findMany: jest.fn((args: { where: HeldWhere }) =>
       Promise.resolve(heldRows(data.heldActions ?? [], args.where)),
@@ -312,6 +313,51 @@ const loaderFor = (
     workspaceScope,
     funnels,
   );
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+type Read = (...args: unknown[]) => unknown;
+
+const gate = (prisma: ReturnType<typeof buildPrisma>): Array<() => void> => {
+  const waiting: Array<() => void> = [];
+  const gated = (read: Read) =>
+    jest.fn(
+      (...args: unknown[]) =>
+        new Promise((resolve) => {
+          waiting.push(() => resolve(read(...args)));
+        }),
+    );
+  const reads = prisma as unknown as Record<
+    string,
+    Read | Record<string, Read>
+  >;
+  for (const [name, delegate] of Object.entries(reads)) {
+    if (typeof delegate === 'function') {
+      reads[name] = gated(delegate);
+    } else {
+      for (const [method, read] of Object.entries(delegate)) {
+        delegate[method] = gated(read);
+      }
+    }
+  }
+  return waiting;
+};
+
+const roundsOf = async (
+  run: Promise<unknown>,
+  waiting: Array<() => void>,
+): Promise<number[]> => {
+  const rounds: number[] = [];
+  for (;;) {
+    await settle();
+    const started = waiting.splice(0);
+    if (started.length === 0) break;
+    rounds.push(started.length);
+    started.forEach((release) => release());
+  }
+  await run;
+  return rounds;
+};
 
 describe('ActionContextLoader', () => {
   it('returns an empty workspace without loading anything else', async () => {
@@ -1701,9 +1747,77 @@ describe('ActionContextLoader', () => {
       noFunnels,
     );
 
+    const logged = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+
     const context = await loader.load(budget, NOW);
 
     expect(context.apps.map((app) => app.id)).toEqual(['app_1']);
+    expect(logged).toHaveBeenCalledWith(
+      'skipping app app_2 in this action run: App app_2 not found',
+    );
+    logged.mockRestore();
+  });
+
+  it('opens the reads before the apps in four rounds', async () => {
+    const prisma = buildPrisma();
+    const waiting = gate(prisma);
+
+    const rounds = await roundsOf(loaderFor(prisma).load(budget, NOW), waiting);
+
+    expect(rounds.slice(0, 5)).toEqual([1, 3, 3, 7, 3]);
+  });
+
+  it('derives one app at a time', async () => {
+    const prisma = buildPrisma({
+      apps: [APP, { ...APP, id: 'app_2', storeAppId: '2000' }],
+    });
+    let finishFirst: (rows: TrackedKeywordItem[]) => void = () => undefined;
+    const listTracked = jest.fn((appId: string) =>
+      appId === 'app_1'
+        ? new Promise<TrackedKeywordItem[]>((resolve) => {
+            finishFirst = resolve;
+          })
+        : Promise.resolve([keyword('kw_2', 'us')]),
+    );
+    const loader = new ActionContextLoader(
+      prisma as unknown as PrismaService,
+      {
+        get: jest.fn((key: keyof Env) =>
+          key === 'ALERT_REVIEW_SCORE_MAX' ? 2 : 5,
+        ),
+      } as unknown as ConfigService<Env, true>,
+      { listTracked } as unknown as KeywordsService,
+      {
+        listingsOf: jest.fn(),
+        auditForActions: jest.fn(() =>
+          Promise.resolve({
+            coverage: [],
+            fields: [],
+            appId: 'app_1',
+            placements: new Map(),
+          }),
+        ),
+      } as unknown as MetadataService,
+      workspaceScope,
+      noFunnels,
+    );
+
+    const run = loader.load(budget, NOW);
+    while (listTracked.mock.calls.length === 0) await settle();
+    await settle();
+
+    expect(listTracked.mock.calls.map(([appId]) => appId)).toEqual(['app_1']);
+
+    finishFirst([keyword('kw_1', 'us')]);
+    const context = await run;
+
+    expect(listTracked.mock.calls.map(([appId]) => appId)).toEqual([
+      'app_1',
+      'app_2',
+    ]);
+    expect(context.apps.map((app) => app.id)).toEqual(['app_1', 'app_2']);
   });
 
   it('returns an empty workspace when every app vanished mid-run', async () => {

@@ -90,9 +90,9 @@ function buildPrisma() {
       findMany: () => Promise.resolve([]),
     },
     serpEntry: {
-      findFirst: () => Promise.resolve(null),
       findMany: () => Promise.resolve([]),
     },
+    $queryRaw: () => Promise.resolve([]),
     keywordFieldSync: { findFirst: () => Promise.resolve(fieldSync.row) },
     actionItem: { findMany: () => Promise.resolve([]) },
     storeConnection: {
@@ -171,7 +171,6 @@ function buildPrisma() {
               text: textOf(row.keywordId),
               country: APP.country,
               rankings: [],
-              metrics: [],
             },
           })),
         );
