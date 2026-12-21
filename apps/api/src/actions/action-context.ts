@@ -306,6 +306,11 @@ export function visibilitySeries(
     }));
 }
 
+interface DerivedApp {
+  tracked: TrackedKeywordItem[];
+  metadata: DerivedMetadata;
+}
+
 @Injectable()
 export class ActionContextLoader {
   private readonly logger = new Logger(ActionContextLoader.name);
@@ -362,20 +367,7 @@ export class ActionContextLoader {
     const from = daysAgo(now, CONTEXT_WINDOW_DAYS);
     const serpFrom = daysAgo(now, CONTEXT_SERP_WINDOW_DAYS);
 
-    const [
-      rankings,
-      changeEvents,
-      reviews,
-      auditScores,
-      snapshots,
-      marketsByApp,
-      held,
-      searchRevisionChanges,
-      keywordFieldSaves,
-      anchors,
-      reviewCaptureStarts,
-      repliedNamedReviews,
-    ] = await Promise.all([
+    const [rankings, changeEvents, reviews] = await Promise.all([
       this.prisma.keywordRanking.findMany({
         where: { appId: { in: appIds }, date: { gte: from } },
         select: {
@@ -410,6 +402,8 @@ export class ActionContextLoader {
         },
         orderBy: { reviewedAt: 'desc' },
       }),
+    ]);
+    const [auditScores, snapshots, marketsByApp] = await Promise.all([
       this.prisma.auditScore.findMany({
         where: { appId: { in: appIds } },
         orderBy: { date: 'desc' },
@@ -430,6 +424,8 @@ export class ActionContextLoader {
         orderBy: { capturedAt: 'desc' },
       }),
       loadMarketRatings(this.prisma, apps, now),
+    ]);
+    const [held, searchRevisionChanges, keywordFieldSaves] = await Promise.all([
       loadHeldFingerprints(this.prisma, appIds, now),
       loadRevisionChanges(this.prisma),
       loadKeywordFieldSaves(
@@ -437,10 +433,13 @@ export class ActionContextLoader {
         appIds,
         daysAgo(now, CONTEXT_WINDOW_DAYS + KEYWORD_FIELD_RELEASE_DAYS),
       ),
-      loadAnchors(this.prisma, appIds),
-      loadReviewCaptureStarts(this.prisma, appIds),
-      loadRepliedNamedReviews(this.prisma, appIds),
     ]);
+    const [anchors, reviewCaptureStarts, repliedNamedReviews] =
+      await Promise.all([
+        loadAnchors(this.prisma, appIds),
+        loadReviewCaptureStarts(this.prisma, appIds),
+        loadRepliedNamedReviews(this.prisma, appIds),
+      ]);
 
     const rankingsByApp = groupBy(rankings, (row) => row.appId);
     const changesByApp = groupBy(changeEvents, (row) => row.appId);
@@ -448,11 +447,11 @@ export class ActionContextLoader {
     const auditByApp = new Map(auditScores.map((row) => [row.appId, row]));
     const versionsByApp = groupBy(snapshots, (row) => row.appId);
 
-    const derived = await Promise.all(apps.map((app) => this.derive(app)));
-    const live = apps.flatMap((app, index) => {
-      const rows = derived[index];
-      return rows === null ? [] : [{ app, ...rows }];
-    });
+    const live: Array<{ app: (typeof apps)[number] } & DerivedApp> = [];
+    for (const app of apps) {
+      const rows = await this.derive(app);
+      if (rows !== null) live.push({ app, ...rows });
+    }
     if (live.length === 0) return base;
 
     const keywordIds = [
@@ -526,10 +525,10 @@ export class ActionContextLoader {
     };
   }
 
-  private async derive(app: { id: string; country: string }): Promise<{
-    tracked: TrackedKeywordItem[];
-    metadata: DerivedMetadata;
-  } | null> {
+  private async derive(app: {
+    id: string;
+    country: string;
+  }): Promise<DerivedApp | null> {
     try {
       const tracked = await this.keywords.listTracked(
         app.id,
@@ -562,7 +561,7 @@ export class ActionContextLoader {
         },
       };
     } catch (error) {
-      this.logger.warn(
+      this.logger.error(
         `skipping app ${app.id} in this action run: ${messageOf(error)}`,
       );
       return null;
