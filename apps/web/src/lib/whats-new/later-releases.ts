@@ -43,6 +43,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "Before a reply is posted, AsoBeast reads the review from the store again. If it holds an answer AsoBeast did not know yet, such as one written in the store's own console, you see it next to yours and choose which one stays.",
       },
       {
+        kind: "improved",
+        title: "Alert reports keep trying until they arrive",
+        text: "When the mail server or your chat tool is briefly unavailable, a daily report now tries again for about eleven hours instead of a few seconds. When a daily run is stuck, every alert recorded so far goes out twelve hours after the run started, and the rest follows when the run ends.",
+      },
+      {
         kind: "fixed",
         title: "One app of another team no longer stops your replies",
         text: "Posting a reply for an app that your App Store Connect key cannot see now says that the app belongs to another team. Before, it blamed the role of the key and hid the Post button on all your App Store apps. If that happened to you, press Verify on the App Store Connect card in Integrations.",
