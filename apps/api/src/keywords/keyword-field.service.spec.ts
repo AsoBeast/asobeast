@@ -171,7 +171,6 @@ function buildPrisma() {
               text: textOf(row.keywordId),
               country: APP.country,
               rankings: [],
-              metrics: [],
             },
           })),
         );
@@ -196,6 +195,9 @@ function buildPrisma() {
   const tx = {
     ...client,
     $executeRaw: jest.fn<Promise<number>, unknown[]>(() => Promise.resolve(1)),
+    $queryRaw: jest.fn<Promise<unknown[]>, unknown[]>(() =>
+      Promise.resolve([]),
+    ),
   };
 
   return {

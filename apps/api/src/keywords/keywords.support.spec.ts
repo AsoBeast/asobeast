@@ -1,5 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { checkKeywordText, normalizeKeyword } from './keywords.support';
+import {
+  checkKeywordText,
+  normalizeKeyword,
+  trackedArgs,
+} from './keywords.support';
 
 describe('normalizeKeyword', () => {
   it('normalizes casing and whitespace', () => {
@@ -76,5 +80,13 @@ describe('checkKeywordText', () => {
     ['ZAŻÓŁĆ Gęślą', 'zażółć gęślą'],
   ])('keeps the letters of %s and counts it as written', (raw, expected) => {
     expect(checkKeywordText(raw)).toEqual({ ok: true, text: expected });
+  });
+});
+
+describe('trackedArgs', () => {
+  it('leaves the newest score to its own bounded read', () => {
+    expect(trackedArgs('app_1').select.keyword.select).not.toHaveProperty(
+      'metrics',
+    );
   });
 });
