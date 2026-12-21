@@ -57,7 +57,7 @@ function isDeadline(job: AlertJob | DeadlineJob): job is DeadlineJob {
 }
 
 const UNDELIVERED_EMAIL =
-  'an alert email was not delivered after every attempt';
+  'an alert email was not delivered and will not be tried again';
 
 const DAILY_JOBS: ReadonlySet<string> = new Set([
   JOBS.ALERT_DEADLINE,

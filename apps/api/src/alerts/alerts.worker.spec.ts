@@ -571,7 +571,7 @@ describe('AlertsWorker relay scheduling', () => {
       [Error, unknown],
     ];
     expect(error.message).toBe(
-      'an alert email was not delivered after every attempt',
+      'an alert email was not delivered and will not be tried again',
     );
     expect(error.cause).toBeUndefined();
     expect(context).toEqual({
