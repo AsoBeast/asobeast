@@ -3,10 +3,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Store } from '@prisma/client';
+import { Prisma, Store } from '@prisma/client';
 import {
   countChars,
   REVIEW_REPLY_LIMITS,
+  ReviewReplyBulkMarkRequest,
+  ReviewReplyBulkMarkResult,
   ReviewReplyGuidelines,
   ReviewReplyItem,
   ReviewReplyPatchRequest,
@@ -30,6 +32,74 @@ function withoutReply(): ReviewReplyItem {
     updatedAt: new Date().toISOString(),
     repliedAt: null,
   };
+}
+
+const WRITTEN_REVIEW = { reviewId: true } satisfies Prisma.ReviewReplySelect;
+
+type WrittenReview = Prisma.ReviewReplyGetPayload<{
+  select: typeof WRITTEN_REVIEW;
+}>;
+
+async function markReplied(
+  tx: Prisma.TransactionClient,
+  appId: string,
+  reviewIds: string[],
+  workspaceId: string,
+): Promise<WrittenReview[]> {
+  const now = new Date();
+  const created = await tx.$queryRaw<WrittenReview[]>`
+    INSERT INTO "ReviewReply" ("reviewId", "appId", "workspaceId", "text", "repliedAt", "updatedAt")
+    SELECT "id", "appId", ${workspaceId}, '', ${now}, ${now}
+    FROM "Review"
+    WHERE "id" = ANY(${reviewIds})
+      AND "appId" = ${appId}
+      AND "repliedAt" IS NULL
+    ORDER BY "id"
+    FOR KEY SHARE
+    ON CONFLICT DO NOTHING
+    RETURNING "reviewId"
+  `;
+  const marked = await tx.reviewReply.updateManyAndReturn({
+    where: {
+      reviewId: { in: reviewIds },
+      appId,
+      repliedAt: null,
+      review: { repliedAt: null },
+    },
+    data: { repliedAt: now },
+    select: WRITTEN_REVIEW,
+  });
+  return [...created, ...marked];
+}
+
+async function unmarkReplied(
+  tx: Prisma.TransactionClient,
+  appId: string,
+  reviewIds: string[],
+): Promise<WrittenReview[]> {
+  const removed = await tx.$queryRaw<WrittenReview[]>`
+    DELETE FROM "ReviewReply"
+    WHERE "reviewId" = ANY(${reviewIds})
+      AND "appId" = ${appId}
+      AND "text" = ''
+      AND NOT EXISTS (
+        SELECT 1 FROM "Review"
+        WHERE "Review"."id" = "ReviewReply"."reviewId"
+          AND "Review"."repliedAt" IS NOT NULL
+      )
+    RETURNING "reviewId"
+  `;
+  const unmarked = await tx.reviewReply.updateManyAndReturn({
+    where: {
+      reviewId: { in: reviewIds },
+      appId,
+      repliedAt: { not: null },
+      review: { repliedAt: null },
+    },
+    data: { repliedAt: null },
+    select: WRITTEN_REVIEW,
+  });
+  return [...removed, ...unmarked];
 }
 
 export function assertWithinReplyLimit(store: Store, text: string): void {
@@ -87,6 +157,41 @@ export class ReviewRepliesService {
       include: WITH_POSTER,
     });
     return toReviewReplyItem(row);
+  }
+
+  async markMany(
+    appId: string,
+    request: ReviewReplyBulkMarkRequest,
+  ): Promise<ReviewReplyBulkMarkResult> {
+    const ids = [...new Set(request.reviewIds)];
+    return this.prisma.withTransaction(async (tx) => {
+      const app = await tx.app.findFirst({
+        where: { id: appId },
+        select: { id: true },
+      });
+      if (!app) {
+        throw new NotFoundException(`App ${appId} not found`);
+      }
+      const written = request.replied
+        ? await markReplied(
+            tx,
+            appId,
+            ids,
+            this.workspace.require('a review reply'),
+          )
+        : await unmarkReplied(tx, appId, ids);
+      const reviews = await tx.review.findMany({
+        where: { id: { in: ids }, appId },
+        select: { id: true },
+      });
+      const found = new Set(reviews.map((review) => review.id));
+      const missing = ids.find((id) => !found.has(id));
+      if (missing !== undefined) {
+        throw new NotFoundException(`Review ${missing} not found`);
+      }
+      const changed = new Set(written.map((row) => row.reviewId));
+      return { changed: ids.filter((id) => changed.has(id)) };
+    });
   }
 
   async remove(appId: string, reviewId: string): Promise<void> {

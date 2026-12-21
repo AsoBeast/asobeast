@@ -69,6 +69,15 @@ export interface ReviewReplyPatchRequest {
   replied?: boolean;
 }
 
+export interface ReviewReplyBulkMarkRequest {
+  reviewIds: string[];
+  replied: boolean;
+}
+
+export interface ReviewReplyBulkMarkResult {
+  changed: string[];
+}
+
 export interface ReviewReplyGuidelines {
   guidelines: string;
 }
