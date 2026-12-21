@@ -90,9 +90,9 @@ function buildPrisma() {
       findMany: () => Promise.resolve([]),
     },
     serpEntry: {
-      findFirst: () => Promise.resolve(null),
       findMany: () => Promise.resolve([]),
     },
+    $queryRaw: () => Promise.resolve([]),
     keywordFieldSync: { findFirst: () => Promise.resolve(fieldSync.row) },
     actionItem: { findMany: () => Promise.resolve([]) },
     storeConnection: {
@@ -195,9 +195,6 @@ function buildPrisma() {
   const tx = {
     ...client,
     $executeRaw: jest.fn<Promise<number>, unknown[]>(() => Promise.resolve(1)),
-    $queryRaw: jest.fn<Promise<unknown[]>, unknown[]>(() =>
-      Promise.resolve([]),
-    ),
   };
 
   return {

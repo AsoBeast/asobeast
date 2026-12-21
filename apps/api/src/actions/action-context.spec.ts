@@ -249,8 +249,8 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
   },
   serpEntry: {
     findMany: jest.fn(() => Promise.resolve(data.serpEntries ?? [])),
-    findFirst: jest.fn(() => Promise.resolve(null)),
   },
+  $queryRaw: jest.fn(() => Promise.resolve([])),
   actionItem: {
     findMany: jest.fn((args: { where: HeldWhere }) =>
       Promise.resolve(heldRows(data.heldActions ?? [], args.where)),
@@ -316,17 +316,28 @@ const loaderFor = (
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
+type Read = (...args: unknown[]) => unknown;
+
 const gate = (prisma: ReturnType<typeof buildPrisma>): Array<() => void> => {
   const waiting: Array<() => void> = [];
-  for (const delegate of Object.values(prisma)) {
-    const methods = delegate as Record<string, (...args: unknown[]) => unknown>;
-    for (const [name, method] of Object.entries(methods)) {
-      methods[name] = jest.fn(
-        (...args: unknown[]) =>
-          new Promise((resolve) => {
-            waiting.push(() => resolve(method(...args)));
-          }),
-      );
+  const gated = (read: Read) =>
+    jest.fn(
+      (...args: unknown[]) =>
+        new Promise((resolve) => {
+          waiting.push(() => resolve(read(...args)));
+        }),
+    );
+  const reads = prisma as unknown as Record<
+    string,
+    Read | Record<string, Read>
+  >;
+  for (const [name, delegate] of Object.entries(reads)) {
+    if (typeof delegate === 'function') {
+      reads[name] = gated(delegate);
+    } else {
+      for (const [method, read] of Object.entries(delegate)) {
+        delegate[method] = gated(read);
+      }
     }
   }
   return waiting;
