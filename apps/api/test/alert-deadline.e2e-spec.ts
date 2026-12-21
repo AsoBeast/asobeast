@@ -332,6 +332,33 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
     expect(await pendingAlerts()).toBe(0);
   });
 
+  it('generates no actions at the cutoff and sends them when the run is done', async () => {
+    let actionsSeeded = false;
+    generate.mockImplementation(async () => {
+      if (!actionsSeeded) {
+        actionsSeeded = true;
+        await harness.seedAlert(primaryId, 'from-the-actions', 'rank.dropped');
+      }
+      return emptyActionRun();
+    });
+    await startDailyRun();
+    await harness.seedAlert(primaryId, 'collected', 'rank.dropped');
+    await seedSlowAlert('before-cutoff');
+    await harness.resumeQueues();
+    await appStoreIsDone();
+
+    await reachCutoff();
+
+    await reportsAre(['deadline-app 1', 'slow-app 1']);
+    expect(generate).not.toHaveBeenCalled();
+
+    finishStore();
+    await runIsComplete();
+
+    await reportsAre(['deadline-app 1', 'deadline-app 1', 'slow-app 1']);
+    expect(await pendingAlerts()).toBe(0);
+  });
+
   it('sends nothing at the cutoff once the run completed', async () => {
     await startDailyRun();
     await harness.seedAlert(primaryId, 'collected', 'rank.dropped');

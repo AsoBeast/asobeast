@@ -60,12 +60,15 @@ export class AlertDeadline {
       await job.updateData({ ...job.data, reported: true });
     }
     await this.defaultAlerts.run(date);
+    if (final) {
+      await this.sendEveryRecordedAlert();
+      return;
+    }
     const { sent, waiting, failure } = await this.reports.send(date);
     this.logger.log(
-      `reports sent at the deadline ${JSON.stringify({ sent, waiting, final: final === true })}`,
+      `reports sent at the deadline ${JSON.stringify({ sent, waiting })}`,
     );
     if (failure) this.tracking.capture(failure);
-    if (final) await this.sendTheRest();
   }
 
   private add(
@@ -82,13 +85,9 @@ export class AlertDeadline {
     });
   }
 
-  private async sendTheRest(): Promise<void> {
-    try {
-      const sent = await this.alertFlush.flushEveryWorkspace();
-      this.logger.log(`alerts sent at the cutoff ${JSON.stringify(sent)}`);
-    } catch (error) {
-      this.tracking.capture(error);
-    }
+  private async sendEveryRecordedAlert(): Promise<void> {
+    const sent = await this.alertFlush.flushEveryWorkspace();
+    this.logger.log(`alerts sent at the cutoff ${JSON.stringify(sent)}`);
   }
 
   private get hours(): number {

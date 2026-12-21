@@ -107,14 +107,22 @@ describe('AlertDeadline', () => {
     },
   );
 
-  it('sends every recorded alert at the cutoff, after the collected reports', async () => {
+  it('sends every recorded alert at the cutoff without generating actions', async () => {
     const { deadline, reports, alertFlush } = build();
 
     await deadline.enforce(deadlineJob({ final: true }));
 
-    expect(reports.send).toHaveBeenCalledWith(date);
     expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
-    expect(reports.send.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(reports.send).not.toHaveBeenCalled();
+  });
+
+  it('creates the essential alerts before the cutoff sends', async () => {
+    const { deadline, defaultAlerts, alertFlush } = build();
+
+    await deadline.enforce(deadlineJob({ final: true }));
+
+    expect(defaultAlerts.run).toHaveBeenCalledWith(date);
+    expect(defaultAlerts.run.mock.invocationCallOrder[0]).toBeLessThan(
       alertFlush.flushEveryWorkspace.mock.invocationCallOrder[0],
     );
   });
@@ -159,16 +167,14 @@ describe('AlertDeadline', () => {
     expect(job.data).toEqual({ date, final: true, reported: true });
   });
 
-  it('captures a failed cutoff send without failing the job', async () => {
-    const { deadline, alertFlush, tracking } = build();
+  it('fails the cutoff when its send failed, so it is tried again', async () => {
+    const { deadline, alertFlush } = build();
     const failure = new Error('workspace ws_two failed to flush');
     alertFlush.flushEveryWorkspace.mockRejectedValue(failure);
 
-    await expect(
-      deadline.enforce(deadlineJob({ final: true })),
-    ).resolves.toBeUndefined();
-
-    expect(tracking.capture).toHaveBeenCalledWith(failure);
+    await expect(deadline.enforce(deadlineJob({ final: true }))).rejects.toBe(
+      failure,
+    );
   });
 
   it('sets one deadline a day, the configured hours after the run started', async () => {
