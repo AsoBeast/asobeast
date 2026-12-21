@@ -56,6 +56,10 @@ function isDeadline(job: AlertJob | DeadlineJob): job is DeadlineJob {
   return job.name === JOBS.ALERT_DEADLINE;
 }
 
+function isEmailJob(job: Job): job is Job<DeliverEmailPayload> {
+  return job.name === JOBS.DELIVER_EMAIL;
+}
+
 const UNDELIVERED_EMAIL =
   'an alert email was not delivered and will not be tried again';
 
@@ -154,9 +158,8 @@ export class AlertsWorker
       reportFirstAndLastFailure(this.tracking, job, error);
       return;
     }
-    if (job.name === JOBS.DELIVER_EMAIL) {
-      const { workspaceId, emailAlertId } = (job as Job<DeliverEmailPayload>)
-        .data;
+    if (isEmailJob(job)) {
+      const { workspaceId, emailAlertId } = job.data;
       reportJobFailure(this.tracking, job, new Error(UNDELIVERED_EMAIL), {
         workspace: workspaceId,
         emailAlert: emailAlertId,
@@ -165,8 +168,8 @@ export class AlertsWorker
   }
 
   private async deliver(job: AlertJob): Promise<void> {
-    if (job.name === JOBS.DELIVER_EMAIL) {
-      await this.deliverEmail(job as Job<DeliverEmailPayload>);
+    if (isEmailJob(job)) {
+      await this.deliverEmail(job);
       return;
     }
     await this.deliverWebhook(job as Job<DeliverAlertPayload>);

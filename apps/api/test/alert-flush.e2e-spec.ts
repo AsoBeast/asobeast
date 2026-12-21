@@ -321,7 +321,8 @@ describe('Alert flush (e2e)', () => {
         await promoteRetriesUntil(queue, async () =>
           ['completed', 'failed'].includes(await job.getState()),
         );
-        const settled = await queue.getJob(owned.id!);
+        if (!owned.id) throw new Error('the owned delivery has no job id');
+        const settled = await queue.getJob(owned.id);
         return {
           state: await job.getState(),
           attemptsMade: settled?.attemptsMade ?? -1,

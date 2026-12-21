@@ -23,7 +23,7 @@ const SMTP_WAITS = {
   connectionTimeout: 20_000,
   greetingTimeout: 10_000,
   socketTimeout: 45_000,
-} as const;
+};
 
 export const ACCOUNT_MAIL_KINDS = [
   'verification',
