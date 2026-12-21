@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
-import { APP_STORE_LIB, appStoreLib } from './app-store.lib';
+import { ConfigService } from '@nestjs/config';
+import { Env } from '../config/env';
+import { APP_STORE_LIB, createAppStoreLib } from './app-store.lib';
 import { AppStoreProvider } from './app-store.provider';
 import { PublishedStatusService } from './canary/published-status.service';
 import { StoreCanaryService } from './canary/store-canary.service';
@@ -11,7 +13,12 @@ import { StoreProviderRegistry } from './store-provider.registry';
 
 @Module({
   providers: [
-    { provide: APP_STORE_LIB, useValue: appStoreLib },
+    {
+      provide: APP_STORE_LIB,
+      useFactory: (config: ConfigService<Env, true>) =>
+        createAppStoreLib(config.get('APP_STORE_PAGE_PROXY', { infer: true })),
+      inject: [ConfigService],
+    },
     { provide: GOOGLE_PLAY_LIB, useValue: googlePlayLib },
     AppStoreProvider,
     GooglePlayProvider,

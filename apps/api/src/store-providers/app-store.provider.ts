@@ -13,6 +13,7 @@ import {
   APP_STORE_LIB,
   AppStoreAppResult,
   AppStoreLib,
+  AppStorePageRedirectError,
   AppStoreReviewResult,
   AppStoreSearchResult,
   isMissingApp,
@@ -349,7 +350,10 @@ export class AppStoreProvider implements StoreProvider {
     missing?: MissingApp,
   ): Promise<T> {
     try {
-      return await retryStoreCall(call, () => true);
+      return await retryStoreCall(
+        call,
+        (error) => !(error instanceof AppStorePageRedirectError),
+      );
     } catch (lastError) {
       if (missing !== undefined && isMissingApp(lastError)) {
         throw new StoreAppNotFoundError(

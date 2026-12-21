@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import * as appStore from '@perttu/app-store-scraper';
+import { Dispatcher } from 'undici';
 import { parseReviewsFeed, reviewsFeedUrl } from './app-store-reviews-feed';
-import { egressFetch } from './egress/egress';
+import { egressFetch, proxyDispatcher } from './egress/egress';
 import { Abortable } from './store-deadline';
 
 const MISSING_APP_PATTERN = /^app not found/i;
@@ -140,20 +141,56 @@ const attemptSignal = (deadline?: AbortSignal): AbortSignal => {
 const requestFailed = (status: number): Error =>
   new Error(`Request failed with status ${status}`);
 
+export class AppStorePageRedirectError extends Error {
+  constructor(url: string) {
+    super(`App Store page redirected to ${url}`);
+    this.name = 'AppStorePageRedirectError';
+  }
+}
+
+interface TextOptions {
+  dispatcher?: Dispatcher;
+  productPage?: boolean;
+}
+
+const isProductPage = (url: string): boolean => {
+  const final = new URL(url);
+  return (
+    final.hostname === 'apps.apple.com' && final.pathname.includes('/app/')
+  );
+};
+
 async function fetchText(
   url: string,
   userAgent: string,
   signal?: AbortSignal,
+  options: TextOptions = {},
 ): Promise<string> {
   const response = await egressFetch(url, {
     headers: { 'User-Agent': userAgent },
     signal: attemptSignal(signal),
+    ...(options.dispatcher ? { dispatcher: options.dispatcher } : {}),
   });
   if (!response.ok) {
     throw requestFailed(response.status);
   }
+  if (options.productPage && !isProductPage(response.url)) {
+    throw new AppStorePageRedirectError(response.url);
+  }
   return response.text();
 }
+
+const pageProxy = (address: string): Dispatcher => {
+  const url = new URL(address);
+  const credentials =
+    url.username === '' && url.password === ''
+      ? undefined
+      : {
+          username: decodeURIComponent(url.username),
+          password: decodeURIComponent(url.password),
+        };
+  return proxyDispatcher(`${url.protocol}//${url.host}`, credentials);
+};
 
 const EDGE_CACHED_HOST = 'itunes.apple.com';
 
@@ -233,34 +270,42 @@ async function scrape<O extends Abortable, T>(
   return result;
 }
 
-export const appStoreLib: AppStoreLib = {
-  app: async (options) => {
-    const price = watchListedPrice(pastEdgeCache);
-    const result = await scrape(options, appStore.app, price.fetch);
-    return price.listed() ? result : withoutPrice(result);
-  },
-  page: ({ id, country, language, signal }) =>
-    fetchText(pageUrl(id, country, language), PAGE_USER_AGENT, signal),
-  search: ({ fromEdgeCache, ...options }) =>
-    scrape(
-      options,
-      appStore.search,
-      fromEdgeCache ? egressFetch : pastEdgeCache,
-    ) as Promise<AppStoreSearchResult[]>,
-  suggest: (options) => scrape(options, appStore.suggest),
-  list: (options) =>
-    scrape(options, (listOptions) =>
-      appStore.list(listOptions as Parameters<typeof appStore.list>[0]),
-    ),
-  reviews: async ({ id, country, page, signal }) =>
-    parseReviewsFeed(
-      JSON.parse(
-        await fetchText(
-          reviewsFeedUrl(id, country, page, randomUUID()),
-          REVIEWS_USER_AGENT,
-          signal,
+export function createAppStoreLib(address?: string): AppStoreLib {
+  const pageDispatcher = address === undefined ? undefined : pageProxy(address);
+  return {
+    app: async (options) => {
+      const price = watchListedPrice(pastEdgeCache);
+      const result = await scrape(options, appStore.app, price.fetch);
+      return price.listed() ? result : withoutPrice(result);
+    },
+    page: ({ id, country, language, signal }) =>
+      fetchText(pageUrl(id, country, language), PAGE_USER_AGENT, signal, {
+        dispatcher: pageDispatcher,
+        productPage: true,
+      }),
+    search: ({ fromEdgeCache, ...options }) =>
+      scrape(
+        options,
+        appStore.search,
+        fromEdgeCache ? egressFetch : pastEdgeCache,
+      ) as Promise<AppStoreSearchResult[]>,
+    suggest: (options) => scrape(options, appStore.suggest),
+    list: (options) =>
+      scrape(options, (listOptions) =>
+        appStore.list(listOptions as Parameters<typeof appStore.list>[0]),
+      ),
+    reviews: async ({ id, country, page, signal }) =>
+      parseReviewsFeed(
+        JSON.parse(
+          await fetchText(
+            reviewsFeedUrl(id, country, page, randomUUID()),
+            REVIEWS_USER_AGENT,
+            signal,
+          ),
         ),
       ),
-    ),
-  developer: (options) => scrape(options, appStore.developer),
-};
+    developer: (options) => scrape(options, appStore.developer),
+  };
+}
+
+export const appStoreLib = createAppStoreLib();

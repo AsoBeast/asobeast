@@ -46,6 +46,8 @@ export function assertProductionSafety(env: Env): void {
     );
   }
 
+  assertPageProxyConfiguration(env);
+
   if (env.NODE_ENV !== 'production') {
     return;
   }
@@ -153,6 +155,14 @@ export function productionWarnings(env: Env): string[] {
   }
 
   return warnings;
+}
+
+function assertPageProxyConfiguration(env: Env): void {
+  if (env.APP_STORE_PAGE_PROXY && env.PROXY_PROVIDER !== 'none') {
+    throw new Error(
+      `APP_STORE_PAGE_PROXY cannot be used while PROXY_PROVIDER is ${env.PROXY_PROVIDER}. The proxy pool leases an endpoint for every store request and would override the product page proxy. Set PROXY_PROVIDER=none or remove APP_STORE_PAGE_PROXY.`,
+    );
+  }
 }
 
 function assertOneTaxCollector(env: Env): void {

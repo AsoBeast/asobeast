@@ -35,6 +35,18 @@ const carriesNoCredentials = (value: string): boolean => {
   return url === null || (url.username === '' && url.password === '');
 };
 
+const hasDecodableProxyCredentials = (value: string): boolean => {
+  const url = URL.parse(value);
+  if (url === null) return true;
+  try {
+    decodeURIComponent(url.username);
+    decodeURIComponent(url.password);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const isCronPattern = (value: string): boolean => {
   try {
     CronExpressionParser.parse(value, { tz: 'UTC' });
@@ -90,6 +102,20 @@ export const EnvSchema = z.object({
   PROXY_ACQUIRE_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
   PROXY_WORKER_MAX_CONCURRENCY: z.coerce.number().int().positive().default(8),
   PROXY_INTERACTIVE_RESERVE: z.coerce.number().int().min(0).default(1),
+  APP_STORE_PAGE_PROXY: z.preprocess(
+    blankAsUndefined,
+    z
+      .url({
+        protocol: /^https?$/,
+        error:
+          'APP_STORE_PAGE_PROXY must be the http or https address of a proxy',
+      })
+      .refine(
+        hasDecodableProxyCredentials,
+        'APP_STORE_PAGE_PROXY must have a valid percent-encoded user name or password',
+      )
+      .optional(),
+  ),
   PROXY_RESIDENTIAL_URL: optionalText,
   PROXY_RESIDENTIAL_USERNAME: optionalText,
   PROXY_RESIDENTIAL_PASSWORD: optionalText,
