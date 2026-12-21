@@ -25,6 +25,8 @@ const SEARCHES: Record<string, Record<string, number[]>> = {
   none: {},
 };
 
+const TITLES = ['NULL', '', 'Título, "café" {plan} \\ 日記', 'Habit Tracker'];
+
 const keywordIds = Object.keys(SEARCHES).map((name) => `${PREFIX}${name}`);
 
 describe('Search days of the action run (e2e)', () => {
@@ -84,7 +86,7 @@ describe('Search days of the action run (e2e)', () => {
             date: new Date(day),
             position,
             storeAppId: `app-${name}-${index % 7}`,
-            title: `Título, "${index}" {${day}} \\ 日記 NULL`,
+            title: TITLES[index % TITLES.length],
           })),
         ),
       ),
