@@ -19,6 +19,12 @@ import { PrismaService } from '../prisma/prisma.service';
 
 export const ACCOUNT_MAIL_CHANNEL = 'account';
 
+const SMTP_WAITS = {
+  connectionTimeout: 20_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 45_000,
+} as const;
+
 export const ACCOUNT_MAIL_KINDS = [
   'verification',
   'recovery',
@@ -166,6 +172,7 @@ export class MailerService {
         port: this.config.get('SMTP_PORT', { infer: true }),
         secure: this.config.get('SMTP_SECURE', { infer: true }),
         auth: user ? { user, pass } : undefined,
+        ...SMTP_WAITS,
         ...this.dkim(),
       });
     }

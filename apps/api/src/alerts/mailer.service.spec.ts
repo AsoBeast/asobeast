@@ -99,6 +99,37 @@ describe('MailerService', () => {
     expect(createTransport).not.toHaveBeenCalled();
   });
 
+  it('gives up on a silent relay well inside the stop grace period', async () => {
+    const mailer = new MailerService(
+      buildConfig({ SMTP_HOST: 'localhost', SMTP_FROM: 'alerts@x.c' }),
+    );
+
+    await mailer.send({
+      to: 'to@x.c',
+      subject: 'Subject',
+      text: 'text',
+      html: '<p>text</p>',
+    });
+
+    const [[options]] = createTransport.mock.calls as unknown as [
+      [
+        {
+          connectionTimeout: number;
+          greetingTimeout: number;
+          socketTimeout: number;
+        },
+      ],
+    ];
+    expect(options).toMatchObject({
+      connectionTimeout: 20_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 45_000,
+    });
+    expect(options.connectionTimeout + options.socketTimeout).toBeLessThan(
+      90_000,
+    );
+  });
+
   it('sends through a lazily created singleton transport', async () => {
     const mailer = new MailerService(
       buildConfig({
@@ -130,6 +161,9 @@ describe('MailerService', () => {
       port: 587,
       secure: false,
       auth: { user: 'user', pass: 'pass' },
+      connectionTimeout: 20_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 45_000,
     });
     expect(sendMail).toHaveBeenCalledWith({
       from: 'alerts@x.c',
