@@ -22,6 +22,7 @@ import {
   listingSection,
   newMarkets,
   ratingDropped,
+  ratingSpike,
   reviewSpike,
   rival,
 } from './listing-events.fixture';
@@ -48,6 +49,7 @@ const everyPayload: AlertPayload[] = [
   reviewSpike(),
   funnelSpike(),
   newMarkets(),
+  ratingSpike(),
   appDelisted(),
   appUnlistedMarket(),
   listingBatch(
@@ -191,6 +193,7 @@ describe('formatWebhookBody for the rating and review events', () => {
     [ratingDropped(), 'average rating fell from 4.66 to 4.44', '4.44'],
     [reviewSpike(), 'A spike of 34 reviews for My App', '34'],
     [funnelSpike(), 'were 6 times their usual level', '1,658'],
+    [ratingSpike(), 'Rival, a competitor, gained 1,240 ratings on', '30 a day'],
     [appDelisted(), 'is no longer listed in the App Store', '3 Nov 2026'],
     [appUnlistedMarket(), 'where 12 keywords are tracked', '12'],
     [

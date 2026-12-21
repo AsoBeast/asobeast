@@ -14,6 +14,7 @@ import {
 const SCOPED_TABLES = [
   'app',
   'appFolder',
+  'reviewReplyTemplate',
   'appLocalization',
   'appSetup',
   'appSnapshot',

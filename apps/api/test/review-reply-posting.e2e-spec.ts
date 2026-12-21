@@ -11,6 +11,7 @@ import request from 'supertest';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { REVIEW_NOT_IN_APP_STORE_CONNECT } from '../src/reviews/asc-review-locator.service';
 import {
+  APP_OUTSIDE_TEAM,
   CONNECT_FIRST,
   REPLY_ROLE_NEEDED,
 } from '../src/reviews/review-reply-post-errors';
@@ -137,6 +138,19 @@ describe('Posting review replies (e2e)', () => {
     harness.asc.on('POST', /customerReviewResponses/, answer(RESPONSE, 201));
     harness.asc.on('DELETE', /customerReviewResponses/, answer(null, 204));
   };
+
+  const scriptKeyApps = (...storeAppIds: string[]) =>
+    harness.asc.on(
+      'GET',
+      /\/v1\/apps\?filter\[id\]=/,
+      answer({
+        data: storeAppIds.map((id) => ({
+          type: 'apps',
+          id,
+          attributes: { name: 'Focus' },
+        })),
+      }),
+    );
 
   const scriptGoogle = () => {
     harness.gcs.on(
@@ -468,23 +482,88 @@ describe('Posting review replies (e2e)', () => {
     });
   });
 
-  it('answers 403 with the role a key needs and remembers it, keeping the connection active', async () => {
+  it.each([
+    ['the review list', 'GET', /customerReviews/],
+    ['the reply', 'POST', /customerReviewResponses/],
+  ] as const)(
+    'answers 403 with the role a key needs and remembers it when Apple refuses %s of an app the key sees',
+    async (_, method, refused) => {
+      await connectBoth();
+      scriptApple();
+      scriptKeyApps('1234567890');
+      harness.asc.on(method, refused, refusal(403, 'FORBIDDEN_ERROR'));
+
+      const answered = await owner.post(postPath(appStore)).expect(403);
+
+      expect((answered.body as ApiErrorEnvelope).message).toBe(
+        REPLY_ROLE_NEEDED.APP_STORE,
+      );
+      await expect(replyAccess(Store.APP_STORE)).resolves.toMatchObject({
+        status: 'active',
+        replyAccess: 'forbidden',
+      });
+    },
+  );
+
+  it("names the team of an app the key cannot see and leaves the key's reply access alone", async () => {
     await connectBoth();
     scriptApple();
+    scriptKeyApps();
+    harness.asc.on('GET', /customerReviews/, refusal(403, 'FORBIDDEN_ERROR'));
+
+    const refused = await owner.post(postPath(appStore)).expect(403);
+
+    expect((refused.body as ApiErrorEnvelope).message).toBe(APP_OUTSIDE_TEAM);
+    expect(appleCalls('POST', /customerReviewResponses/)).toEqual([]);
+    await expect(replyAccess(Store.APP_STORE)).resolves.toMatchObject({
+      status: 'active',
+      replyAccess: 'unknown',
+    });
+  });
+
+  it("names the app's team when the key was replaced after a post", async () => {
+    await connectBoth();
+    scriptApple();
+    await owner.post(postPath(appStore)).expect(200);
+    scriptKeyApps();
     harness.asc.on(
       'POST',
       /customerReviewResponses/,
       refusal(403, 'FORBIDDEN_ERROR'),
     );
-
-    const refused = await owner.post(postPath(appStore)).expect(403);
-
-    expect((refused.body as ApiErrorEnvelope).message).toBe(
-      REPLY_ROLE_NEEDED.APP_STORE,
+    harness.asc.on(
+      'DELETE',
+      /customerReviewResponses/,
+      refusal(403, 'FORBIDDEN_ERROR'),
     );
+
+    const posted = await owner.post(postPath(appStore)).expect(403);
+    const withdrawn = await owner.delete(postPath(appStore)).expect(403);
+
+    for (const { body } of [posted, withdrawn]) {
+      expect((body as ApiErrorEnvelope).message).toBe(APP_OUTSIDE_TEAM);
+    }
+    await expect(replyAccess(Store.APP_STORE)).resolves.toMatchObject({
+      replyAccess: 'allowed',
+    });
+    await expect(repliedAtOf(appStore)).resolves.not.toBeNull();
+  });
+
+  it('answers the failure of the app lookup and records nothing about the role', async () => {
+    await connectBoth();
+    scriptApple();
+    harness.asc.on('GET', /customerReviews/, refusal(403, 'FORBIDDEN_ERROR'));
+    harness.asc.on(
+      'GET',
+      /\/v1\/apps\?filter\[id\]=/,
+      refusal(429, 'RATE_LIMIT_EXCEEDED'),
+    );
+
+    await owner.post(postPath(appStore)).expect(429);
+
     await expect(replyAccess(Store.APP_STORE)).resolves.toMatchObject({
       status: 'active',
-      replyAccess: 'forbidden',
+      replyAccess: 'unknown',
     });
   });
 

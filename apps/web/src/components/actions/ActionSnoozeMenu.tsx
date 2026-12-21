@@ -13,7 +13,7 @@ import {
 import { focusIsLost } from "@/lib/focus-handoff";
 import { formatMomentDate } from "@/lib/format";
 import { useViewerZone } from "@/lib/use-viewer-zone";
-import { useBusyMenu } from "./use-busy-menu";
+import { useBusyMenu } from "@/lib/use-busy-menu";
 
 export const SNOOZE_PRESET_DAYS = [7, 14, 30] as const;
 export const SNOOZE_MAX_DAYS = 90;

@@ -99,7 +99,7 @@ Operators get the cross-tenant view at `GET /api/backend/admin/capacity`, which 
 
 ## What runs first
 
-The store workers take a job a person started before the jobs of the daily run, and those before deferred work such as the weekly scoring and keyword discovery. The tiers and what is in each are listed in [Which job runs first?](/concepts/pipeline#which-job-runs-first). The order only decides which job a worker takes next and adds no capacity. A request someone waits for, an import or a competitor add, does not go through the queue at all: on an instance with an egress proxy pool it takes one of the endpoints `PROXY_INTERACTIVE_RESERVE` keeps free, as described under `completion` above.
+The store workers take a job a person started before the jobs of the daily run, then the first scores of new keywords, then deferred work such as the weekly scoring and keyword discovery. While daily jobs wait, work a person started takes at most half of the jobs a worker runs at once. The tiers and what is in each are listed in [Which job runs first?](/concepts/pipeline#which-job-runs-first). The order only decides which job a worker takes next and adds no capacity. A request someone waits for, an import or a competitor add, does not go through the queue at all: on an instance with an egress proxy pool it takes one of the endpoints `PROXY_INTERACTIVE_RESERVE` keeps free, as described under `completion` above.
 
 ## Under pressure
 

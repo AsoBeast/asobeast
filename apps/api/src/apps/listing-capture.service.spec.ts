@@ -176,6 +176,7 @@ const build = (overrides: {
     overrides.recordHomeDefault ?? jest.fn().mockResolvedValue(null);
   const storeReports = { enqueue: jest.fn().mockResolvedValue({}) };
   const recordRatingDrop = jest.fn().mockResolvedValue(undefined);
+  const recordRatingSpike = jest.fn().mockResolvedValue(undefined);
   const recordLoss = jest.fn().mockResolvedValue(undefined);
   const recordShelf = jest.fn().mockResolvedValue(null);
   const settlement = new LocalizedCaptureSettlement(
@@ -195,7 +196,11 @@ const build = (overrides: {
     { capture } as unknown as LocalizedListingCapture,
     { request: detect } as unknown as LocalizationDetection,
     settlement,
-    { recordRatingDrop, recordLoss } as unknown as ListingAlerts,
+    {
+      recordRatingDrop,
+      recordRatingSpike,
+      recordLoss,
+    } as unknown as ListingAlerts,
     { record: recordShelf },
   );
   return {
@@ -208,6 +213,7 @@ const build = (overrides: {
     recordHomeDefault,
     storeReports,
     recordRatingDrop,
+    recordRatingSpike,
     recordLoss,
     recordShelf,
     tx,
@@ -1044,6 +1050,48 @@ describe('ListingCaptureService rating drop alerts', () => {
 
     await expect(service.refreshListing(APP.id)).rejects.toThrow('timeout');
     expect(recordRatingDrop).not.toHaveBeenCalled();
+  });
+});
+
+describe('ListingCaptureService rating jump alerts', () => {
+  const RIVAL = { ...APP, isCompetitor: true };
+
+  it('judges the home capture of a competitor once, in the snapshot transaction', async () => {
+    const { service, recordRatingSpike, tx } = build({ app: RIVAL });
+
+    await service.refreshListing(APP.id);
+
+    expect(recordRatingSpike).toHaveBeenCalledTimes(1);
+    expect(recordRatingSpike).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ id: APP.id }),
+      SNAPSHOT.capturedAt,
+    );
+  });
+
+  it('judges no own app and no market capture', async () => {
+    const own = build({});
+    await own.service.refreshListing(APP.id);
+    expect(own.recordRatingSpike).not.toHaveBeenCalled();
+
+    const market = build({ app: RIVAL });
+    await market.service.refreshListing(APP.id, 'de');
+    expect(market.recordRatingSpike).not.toHaveBeenCalled();
+  });
+
+  it('judges nothing when the store no longer lists the competitor', async () => {
+    const { service, recordRatingSpike } = build({
+      app: RIVAL,
+      getApp: jest
+        .fn()
+        .mockRejectedValue(
+          new StoreAppNotFoundError(Store.APP_STORE, APP.storeAppId),
+        ),
+    });
+
+    await service.refreshListing(APP.id);
+
+    expect(recordRatingSpike).not.toHaveBeenCalled();
   });
 });
 

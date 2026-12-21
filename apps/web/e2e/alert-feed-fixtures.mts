@@ -465,6 +465,21 @@ const ONE_OF_EACH: Record<AlertFeedEvent, AlertEventItem> = {
       evidence: null,
     },
   }),
+  "competitor.rating_spike": item({
+    id: "evt-rating-jump",
+    occurredAt: at(2, "07:30:00"),
+    sentence:
+      "Rival Focus, a competitor, gained 240 ratings on 30 Oct 2026, about 8 times its usual 30",
+    primaryAppId: "app-1",
+    payload: {
+      event: "competitor.rating_spike",
+      occurredAt: at(2, "07:30:00"),
+      app: { ...rivalFocus, isCompetitor: true },
+      date: at(2, "07:30:00").slice(0, 10),
+      added: 240,
+      usual: 30,
+    },
+  }),
 };
 
 const EDGE_ITEMS: AlertEventItem[] = [

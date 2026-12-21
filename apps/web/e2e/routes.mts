@@ -11,6 +11,7 @@ export const SIGNED_IN_ROUTES = [
   ["portfolio-actions", "/?metric=actions&range=7"],
   ["action-center", "/actions"],
   ["alerts", "/alerts"],
+  ["reviews", "/reviews"],
   ["top-charts", "/charts"],
   ["keyword-inspector", "/inspect"],
   ["settings", "/settings"],

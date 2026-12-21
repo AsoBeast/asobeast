@@ -74,7 +74,7 @@ for (const viewer of ["owner", "member"] as const) {
       const links = index.getByRole("link");
       const names = await links.allTextContents();
       expect(names.indexOf("Time zone and clock")).toBe(
-        names.indexOf("Alerts") + 1,
+        names.indexOf("Reply templates") + 1,
       );
       await expect(
         card(page).getByRole("heading", { name: "Time zone and clock" }),

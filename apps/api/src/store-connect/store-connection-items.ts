@@ -15,6 +15,7 @@ export interface ConnectionRow {
   status: string;
   reportAccess: string;
   replyAccess: string;
+  reviewAccess: string;
   issuerId: string;
   keyId: string;
   keyFingerprint: string;
@@ -76,6 +77,7 @@ export function connectionItems(
     status: row.status as StoreConnectionStatus,
     reportAccess: row.reportAccess as StoreReportAccess,
     replyAccess: row.replyAccess as StoreReplyAccess,
+    reviewAccess: row.reviewAccess as StoreReplyAccess,
     issuerId: row.issuerId,
     keyId: row.keyId,
     keyFingerprint: row.keyFingerprint,

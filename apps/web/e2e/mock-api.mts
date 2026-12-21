@@ -34,6 +34,8 @@ import {
   SUBTITLE_UNREAD_VARIANT,
 } from "./metadata-fixtures.mts";
 import {
+  COMPARED_THEMES_COOKIE,
+  comparedThemesOf,
   HISTOGRAM_FAILING_COOKIE,
   RATINGS_HISTORY_COOKIE,
   RATINGS_HISTORY_SETS,
@@ -119,6 +121,7 @@ import {
 import {
   STORE_CONNECT_OFF_COOKIE,
   STORE_CONNECTION_ACTIVE,
+  REVIEW_ACCESS_COOKIE,
   STORE_CONNECTION_COOKIE,
   PLAY_BUCKET,
   PLAY_CONNECTION_ACTIVE,
@@ -133,6 +136,7 @@ import {
   storeConnectionOf,
   storeConnectionState,
   withReplyAccess,
+  withReviewAccess,
 } from "./store-connections.mts";
 import {
   discardReply,
@@ -144,11 +148,22 @@ import {
   patchReply,
   postReply,
   REPLY_POST_COOKIE,
+  REPLY_STATS_COOKIE,
   ReplyRefusal,
+  replyStatsOf,
   resetReviewReplies,
   setGuidelines,
   withdrawReply,
+  withReply,
 } from "./review-replies.mts";
+import { REPLY_TEMPLATES_COOKIE, templateShelfOf } from "./reply-templates.mts";
+import {
+  listWorkspaceReviews,
+  workspaceReplyStats,
+  queueStateOf,
+  resetWorkspaceReviews,
+  REVIEW_QUEUE_COOKIE,
+} from "./workspace-reviews.mts";
 import {
   ACTION_ACTIVITY,
   EMPTY_ACTION_ACTIVITY,
@@ -328,6 +343,7 @@ import type {
   ReviewTranslationRequest,
   ReviewReplyGuidelines,
   ReviewReplyPatchRequest,
+  ReviewReplyPostRequest,
   KeywordSuggestionStrategy,
   AddAppLocalizationRequest,
   ListingTargetsRequest,
@@ -406,7 +422,9 @@ import type {
   StoreImportState,
   AppFolder,
   CreateAppFolderRequest,
+  CreateReviewReplyTemplateRequest,
   UpdateAppFolderRequest,
+  UpdateReviewReplyTemplateRequest,
   AssignAppFolderRequest,
 } from "@asobeast/shared";
 import {
@@ -1054,7 +1072,22 @@ function replyAnswer(
     json(res, status, answer());
   } catch (error) {
     if (!(error instanceof ReplyRefusal)) throw error;
-    json(res, error.status, errorEnvelope(error.status, path, error.message));
+    json(res, error.status, {
+      ...errorEnvelope(error.status, path, error.message),
+      ...(error.storeReply ? { storeReply: error.storeReply } : {}),
+    });
+  }
+}
+
+const replyTemplatesOf = (req: IncomingMessage) =>
+  templateShelfOf(
+    cookieValue(req, SETUP_SESSION_COOKIE) ?? "",
+    cookieValue(req, REPLY_TEMPLATES_COOKIE),
+  );
+
+function refuseMember(req: IncomingMessage): void {
+  if (viewerOf(req).role !== "owner") {
+    throw new ReplyRefusal("Only the workspace owner can do this", 403);
   }
 }
 
@@ -1241,6 +1274,9 @@ function rankingsIn(
       })),
   };
 }
+
+const reviewQueueIn = (req: IncomingMessage) =>
+  queueStateOf(cookieValue(req, REVIEW_QUEUE_COOKIE));
 
 const reviewSetOf = (req: IncomingMessage) =>
   REVIEW_SETS[cookieValue(req, "e2e_reviews") ?? ""];
@@ -3758,14 +3794,17 @@ const routes: Route[] = [
       json(
         res,
         200,
-        withReplyAccess(
-          storeConnectionState(
-            cookieValue(req, STORE_CONNECTION_COOKIE),
-            hasCookie(req, STORE_CONNECT_OFF_COOKIE, "1"),
-            cookieValue(req, PLAY_CONNECTION_COOKIE),
-            hasCookie(req, GOOGLE_SIGN_IN_COOKIE, "1"),
+        withReviewAccess(
+          withReplyAccess(
+            storeConnectionState(
+              cookieValue(req, STORE_CONNECTION_COOKIE),
+              hasCookie(req, STORE_CONNECT_OFF_COOKIE, "1"),
+              cookieValue(req, PLAY_CONNECTION_COOKIE),
+              hasCookie(req, GOOGLE_SIGN_IN_COOKIE, "1"),
+            ),
+            cookieValue(req, REPLY_ACCESS_COOKIE),
           ),
-          cookieValue(req, REPLY_ACCESS_COOKIE),
+          cookieValue(req, REVIEW_ACCESS_COOKIE),
         ),
       ),
   },
@@ -3959,19 +3998,21 @@ const routes: Route[] = [
   {
     method: "GET",
     pattern: /^\/apps$/,
-    handler: (_p, _q, res) => json(res, 200, apps),
+    handler: (_p, req, res) =>
+      json(res, 200, reviewQueueIn(req)?.apps.map(({ item }) => item) ?? apps),
   },
   {
     method: "GET",
     pattern: /^\/app-folders$/,
-    handler: (_p, _req, res) =>
+    handler: (_p, req, res) =>
       json(
         res,
         200,
-        appFolders.map((f) => ({
-          ...f,
-          appCount: apps.filter((a) => a.folderId === f.id).length,
-        })),
+        reviewQueueIn(req)?.folders ??
+          appFolders.map((f) => ({
+            ...f,
+            appCount: apps.filter((a) => a.folderId === f.id).length,
+          })),
       ),
   },
   {
@@ -6208,12 +6249,116 @@ const routes: Route[] = [
   ),
   appRoute(
     /^\/apps\/([^/]+)\/reviews\/themes$/,
-    (dataset, _query, req) =>
-      updateReviews(req)
-        ? UPDATE_REVIEW_THEMES
-        : (dataset.reviewThemes ?? EMPTY_REVIEW_THEMES),
+    ({ reviewThemes = EMPTY_REVIEW_THEMES }, query, req) => {
+      if (updateReviews(req)) return UPDATE_REVIEW_THEMES;
+      return query.has("compare") && reviewThemes.themes.length > 0
+        ? comparedThemesOf(
+            reviewThemes,
+            cookieValue(req, COMPARED_THEMES_COOKIE),
+          )
+        : reviewThemes;
+    },
     (req) => hasCookie(req, "e2e_themes_failing", "1"),
   ),
+  appRoute(
+    /^\/apps\/([^/]+)\/reviews\/reply-stats$/,
+    ({ detail, reviews }, query, req) =>
+      replyStatsOf(
+        reviews.reviews.map((review) => withReply(detail.id, review)),
+        query,
+        cookieValue(req, REPLY_STATS_COOKIE),
+      ),
+    (req) => hasCookie(req, REPLY_STATS_COOKIE, "failing"),
+  ),
+  {
+    method: "GET",
+    pattern: /^\/reviews$/,
+    handler: (_p, req, res) => {
+      const path = req.url ?? "/";
+      if (hasCookie(req, REVIEW_QUEUE_COOKIE, "failing")) {
+        return json(res, 500, errorEnvelope(500, path));
+      }
+      json(
+        res,
+        200,
+        listWorkspaceReviews(
+          reviewQueueIn(req),
+          new URL(path, "http://localhost").searchParams,
+        ),
+      );
+    },
+  },
+  {
+    method: "GET",
+    pattern: /^\/reviews\/reply-stats$/,
+    handler: (_p, req, res) => {
+      const path = req.url ?? "/";
+      const times = cookieValue(req, REPLY_STATS_COOKIE);
+      if (times === "failing") {
+        return json(res, 500, errorEnvelope(500, path));
+      }
+      json(
+        res,
+        200,
+        workspaceReplyStats(
+          reviewQueueIn(req),
+          new URL(path, "http://localhost").searchParams,
+          times,
+        ),
+      );
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/__reset\/workspace-reviews$/,
+    handler: (_p, _req, res) => {
+      resetWorkspaceReviews();
+      json(res, 200, { reset: true });
+    },
+  },
+  {
+    method: "GET",
+    pattern: /^\/review-reply-templates$/,
+    handler: (_p, req, res) => {
+      if (hasCookie(req, REPLY_TEMPLATES_COOKIE, "failing")) {
+        return json(res, 500, errorEnvelope(500, req.url ?? "/"));
+      }
+      json(res, 200, replyTemplatesOf(req).list());
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/review-reply-templates$/,
+    handler: (_p, req, res) =>
+      withBody<CreateReviewReplyTemplateRequest>(req, res, (body) =>
+        replyAnswer(res, req.url ?? "/", 201, () => {
+          refuseMember(req);
+          return replyTemplatesOf(req).create(body);
+        }),
+      ),
+  },
+  {
+    method: "PATCH",
+    pattern: /^\/review-reply-templates\/([^/]+)$/,
+    handler: ([id], req, res) =>
+      withBody<UpdateReviewReplyTemplateRequest>(req, res, (body) =>
+        replyAnswer(res, req.url ?? "/", 200, () => {
+          refuseMember(req);
+          return replyTemplatesOf(req).update(id, body);
+        }),
+      ),
+  },
+  {
+    method: "DELETE",
+    pattern: /^\/review-reply-templates\/([^/]+)$/,
+    handler: ([id], req, res) => {
+      const removed = () => {
+        refuseMember(req);
+        replyTemplatesOf(req).remove(id);
+      };
+      replyAnswer(res, req.url ?? "/", 204, removed);
+    },
+  },
   {
     method: "GET",
     pattern: /^\/apps\/([^/]+)\/reviews$/,
@@ -6297,13 +6442,16 @@ const routes: Route[] = [
           ),
         );
       }
-      setTimeout(
-        () =>
-          replyAnswer(res, path, 200, () =>
-            postReply(id, store, review, cookieValue(req, REPLY_POST_COOKIE)),
-          ),
-        REPLY_POST_DELAY_MS,
-      );
+      withBody<ReviewReplyPostRequest>(req, res, (body) => {
+        const outcome = cookieValue(req, REPLY_POST_COOKIE);
+        setTimeout(
+          () =>
+            replyAnswer(res, path, 200, () =>
+              postReply(id, store, review, { ...body, outcome }),
+            ),
+          REPLY_POST_DELAY_MS,
+        );
+      });
     },
   },
   {

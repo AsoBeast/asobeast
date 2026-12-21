@@ -35,6 +35,7 @@ import { chartName } from './report-chart-moves';
 import { funnelSpikeSentence } from './report-funnel-spike';
 import { availabilitySentence } from './report-availability';
 import { ratingDropSentence } from './report-rating-drop';
+import { ratingJumpSentence } from './report-rating-jump';
 import { reviewSpikeSentence } from './report-review-spike';
 import { storefrontLabel } from './storefront';
 
@@ -279,6 +280,8 @@ export function sentenceOf(
         emoji: FUNNEL_SPIKE_EMOJI[payload.event],
         text: funnelSpikeSentence(payload, withFlag, translate),
       };
+    case 'competitor.rating_spike':
+      return { emoji: '🌟', text: ratingJumpSentence(payload, translate) };
     case 'digest.weekly':
       return {
         emoji: '🗓️',

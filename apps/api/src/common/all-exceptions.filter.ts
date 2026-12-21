@@ -41,6 +41,7 @@ import { BillingConflictError } from '../billing/billing.errors';
 import { UnknownPriceError } from '../billing/price-catalog';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { UnknownChartKeyError } from '../charts/chart-key';
+import { StoreReplyChangedError } from '../reviews/store-reply-changed.error';
 import { pathWithoutQuery, withoutQueryEcho } from './request-path';
 import {
   StoreAppNotFoundError,
@@ -68,6 +69,7 @@ type ResolvedError = Pick<
   | 'rateLimit'
   | 'aiAllowance'
   | 'retryAfterSeconds'
+  | 'storeReply'
 > & { health?: HealthStatus };
 
 interface ExposableError extends Error {
@@ -275,6 +277,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
         error: 'Conflict',
         message: exception.message,
         billing: exception.detail,
+      };
+    }
+    if (exception instanceof StoreReplyChangedError) {
+      return {
+        statusCode: HttpStatus.CONFLICT,
+        error: 'Conflict',
+        message: exception.message,
+        storeReply: exception.detail,
       };
     }
     if (exception instanceof EntitlementRequiredError) {

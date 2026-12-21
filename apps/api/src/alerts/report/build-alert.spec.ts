@@ -21,6 +21,7 @@ import {
   appUnlistedMarket,
   funnelSpike,
   ratingDropped,
+  ratingSpike,
   reviewSpike,
   rival,
 } from '../listing-events.fixture';
@@ -502,5 +503,22 @@ describe('buildAlert for the availability events', () => {
 
     expect(report.apps[0].identity.role).toBe('competitor');
     expect(report.tone).toBe('neutral');
+  });
+});
+
+describe('buildAlert for a competitor rating jump', () => {
+  it('names the competitor, stays neutral and opens its ratings', () => {
+    const report = buildAlert(ratingSpike(), ORIGIN);
+
+    expect(report.apps[0].identity.role).toBe('competitor');
+    expect(report).toMatchObject({
+      tone: 'neutral',
+      link: {
+        href: `${ORIGIN}/apps/c?visView=rating`,
+        label: 'Open ratings',
+      },
+      facts: factsOf(ratingSpike()),
+    });
+    expect(buildAlert(ratingSpike(), null).link).toBeNull();
   });
 });

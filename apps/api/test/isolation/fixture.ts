@@ -28,7 +28,7 @@ export const SHARED_COMPETITOR_ID = '222222222';
 export const PASSWORD = 'supersecret1';
 
 export const TENANT_TABLES_TRUNCATE =
-  '"App", "AppFolder", "Keyword", "AlertEvent", "Webhook", "EmailAlert", "AlertDelivery", "ApiToken", "WorkspaceInvite", "User", "ChartFollow"';
+  '"App", "AppFolder", "ReviewReplyTemplate", "Keyword", "AlertEvent", "Webhook", "EmailAlert", "AlertDelivery", "ApiToken", "WorkspaceInvite", "User", "ChartFollow"';
 
 export interface IsolationWorkspace {
   id: string;
@@ -49,6 +49,7 @@ export interface IsolationWorkspace {
   reviewId: string;
   changeId: string;
   folderId: string;
+  replyTemplateId: string;
 }
 
 export interface IsolationFixture {
@@ -548,6 +549,14 @@ async function seedWorkspace(
     },
   });
 
+  const replyTemplate = await db.reviewReplyTemplate.create({
+    data: {
+      workspaceId: id,
+      name: `${id} template`,
+      text: 'Hi {author}, thank you for using {app}.',
+    },
+  });
+
   return {
     id,
     email,
@@ -567,5 +576,6 @@ async function seedWorkspace(
     reviewId: review.id,
     changeId: change.id,
     folderId: folder.id,
+    replyTemplateId: replyTemplate.id,
   };
 }

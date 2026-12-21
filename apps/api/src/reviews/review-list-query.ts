@@ -29,19 +29,24 @@ export interface ReviewScope {
   score?: number;
   version?: string;
   from?: Date;
+  before?: Date;
 }
 
 export type AppScope = string | { in: string[] };
 
 export function reviewScopeWhere(
   appId: AppScope,
-  { score, version, from }: ReviewScope,
+  { score, version, from, before }: ReviewScope,
 ): Prisma.ReviewWhereInput {
+  const reviewedAt = {
+    ...(from !== undefined ? { gte: from } : {}),
+    ...(before !== undefined ? { lt: before } : {}),
+  };
   return {
     appId,
     ...(score !== undefined ? { score } : {}),
     ...(version !== undefined ? { version } : {}),
-    ...(from !== undefined ? { reviewedAt: { gte: from } } : {}),
+    ...((from ?? before) ? { reviewedAt } : {}),
   };
 }
 

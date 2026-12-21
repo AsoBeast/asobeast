@@ -10,8 +10,8 @@ import { utcDay } from '../rankings/rankings.support';
 import { competitorMoves, MovesKeyword } from './competitor-moves';
 import { RANK_MOVE_EARLIER_CHECKS } from './competitor-rank-moves';
 import {
-  COMPETITOR_RATING_SPIKE_BASELINE_DAYS,
   dailyRatingCounts,
+  ratingSpikeHistoryFrom,
 } from './competitor-rating-spike';
 import { newestChecks } from './competitor-recent-checks';
 
@@ -73,11 +73,7 @@ export class CompetitorMovesService {
         where: {
           appId: { in: listedIds },
           ...HOME_LISTING,
-          capturedAt: {
-            gte: utcDay(
-              addUtcDays(since, -(COMPETITOR_RATING_SPIKE_BASELINE_DAYS + 1)),
-            ),
-          },
+          capturedAt: { gte: utcDay(ratingSpikeHistoryFrom(since)) },
         },
         select: { appId: true, ratingCount: true, capturedAt: true },
       }),

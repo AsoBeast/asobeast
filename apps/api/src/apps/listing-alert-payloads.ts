@@ -2,9 +2,11 @@ import {
   utcDayOf,
   type AppDelistedPayload,
   type AppUnlistedMarketPayload,
+  type CompetitorRatingSpikePayload,
   type RatingDroppedPayload,
   type Store,
 } from '@asobeast/shared';
+import type { RatingSpike } from '../competitors/competitor-rating-spike';
 import type { RatingDrop } from './rating-drop';
 
 export interface ListingAlertApp {
@@ -29,6 +31,19 @@ export function ratingDroppedPayload(
     country: app.country,
     ...drop,
     actionId,
+  };
+}
+
+export function ratingSpikePayload(
+  app: ListingAlertApp,
+  spike: RatingSpike,
+  occurredAt: Date,
+): CompetitorRatingSpikePayload {
+  return {
+    event: 'competitor.rating_spike',
+    occurredAt: occurredAt.toISOString(),
+    app: { id: app.id, name: app.name, isCompetitor: true },
+    ...spike,
   };
 }
 

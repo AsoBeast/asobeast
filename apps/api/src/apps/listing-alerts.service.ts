@@ -1,17 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import type { App, Prisma } from '@prisma/client';
-import type {
-  ActionRule,
-  ActionStatus,
-  AlertPayload,
-  FallenMarketRating,
-  Store,
+import {
+  utcDayOf,
+  type ActionRule,
+  type ActionStatus,
+  type AlertPayload,
+  type FallenMarketRating,
+  type Store,
 } from '@asobeast/shared';
 import { identityOf, withAppIdentity } from '../alerts/alert-app-identities';
 import { AlertOutbox } from '../alerts/alert-outbox';
 import {
+  dailyRatingCounts,
+  judgeRatingSpike,
+  ratingSpikeHistoryFrom,
+} from '../competitors/competitor-rating-spike';
+import { utcDay } from '../rankings/rankings.support';
+import {
   delistedPayload,
   ratingDroppedPayload,
+  ratingSpikePayload,
   unlistedMarketPayload,
   type ListingAlertApp,
 } from './listing-alert-payloads';
@@ -75,6 +83,24 @@ function ratedHistory(
       version: true,
       storeUpdatedAt: true,
     },
+  });
+}
+
+function ratingCounts(
+  tx: Prisma.TransactionClient,
+  appId: string,
+  capturedAt: Date,
+) {
+  return tx.appSnapshot.findMany({
+    where: {
+      appId,
+      ...HOME_LISTING,
+      capturedAt: {
+        gte: utcDay(ratingSpikeHistoryFrom(utcDayOf(capturedAt))),
+        lte: capturedAt,
+      },
+    },
+    select: { ratingCount: true, capturedAt: true },
   });
 }
 
@@ -145,6 +171,16 @@ export class ListingAlerts {
     );
   }
 
+  recordRatingSpike(
+    tx: Prisma.TransactionClient,
+    app: RatedListingApp,
+    capturedAt: Date,
+  ): Promise<void> {
+    return this.outbox.record(tx, `the rating jump of app ${app.id}`, () =>
+      this.spikeOf(tx, app, capturedAt),
+    );
+  }
+
   recordLoss(
     tx: Prisma.TransactionClient,
     app: App,
@@ -177,6 +213,23 @@ export class ListingAlerts {
       ),
       identityOf(app),
     );
+  }
+
+  private async spikeOf(
+    tx: Prisma.TransactionClient,
+    app: RatedListingApp,
+    capturedAt: Date,
+  ): Promise<AlertPayload | null> {
+    const counts = dailyRatingCounts(
+      await ratingCounts(tx, app.id, capturedAt),
+    );
+    const spike = judgeRatingSpike(counts, utcDayOf(capturedAt));
+    return spike
+      ? withAppIdentity(
+          ratingSpikePayload(app, spike, capturedAt),
+          identityOf(app),
+        )
+      : null;
   }
 
   private async dropOf(

@@ -31,6 +31,7 @@ export * from './funnel-spikes';
 export * from './peer-comparison';
 export * from './spider';
 export * from './reviews';
+export * from './reply-templates';
 export * from './listing-alerts';
 export * from './portfolio';
 export * from './auth';

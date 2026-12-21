@@ -162,8 +162,8 @@ export class ListingCaptureService {
         previous,
         created,
       );
-      if (home && !app.isCompetitor) {
-        await this.recordRatingDrop(tx, app, normalized, created.capturedAt);
+      if (home) {
+        await this.recordRatingMove(tx, app, normalized, created.capturedAt);
       }
       return created;
     });
@@ -316,23 +316,22 @@ export class ListingCaptureService {
     }
   }
 
-  private recordRatingDrop(
+  private recordRatingMove(
     tx: Prisma.TransactionClient,
     app: App,
     normalized: NormalizedApp,
     capturedAt: Date,
   ): Promise<void> {
-    return this.listingAlerts.recordRatingDrop(
-      tx,
-      {
-        id: app.id,
-        name: normalized.title,
-        country: app.country,
-        store: app.store,
-        iconUrl: normalized.iconUrl ?? app.iconUrl,
-      },
-      capturedAt,
-    );
+    const rated = {
+      id: app.id,
+      name: normalized.title,
+      country: app.country,
+      store: app.store,
+      iconUrl: normalized.iconUrl ?? app.iconUrl,
+    };
+    return app.isCompetitor
+      ? this.listingAlerts.recordRatingSpike(tx, rated, capturedAt)
+      : this.listingAlerts.recordRatingDrop(tx, rated, capturedAt);
   }
 
   private recordUnlisted(

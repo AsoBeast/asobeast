@@ -30,10 +30,18 @@ export const STORE_REPORT_JOB_OPTIONS = {
   backoff: { type: 'exponential', delay: 60_000 },
 } satisfies DefaultJobOptions;
 
-export const JOB_PRIORITY = { scheduled: 1, deferred: 2 } as const;
+export const JOB_PRIORITY = {
+  scheduled: 1,
+  firstScore: 2,
+  deferred: 3,
+} as const;
 
 export const SCHEDULED_JOB_OPTIONS = {
   priority: JOB_PRIORITY.scheduled,
+} satisfies DefaultJobOptions;
+
+export const FIRST_SCORE_JOB_OPTIONS = {
+  priority: JOB_PRIORITY.firstScore,
 } satisfies DefaultJobOptions;
 
 export const DEFERRED_JOB_OPTIONS = {

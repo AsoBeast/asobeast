@@ -10,10 +10,14 @@ import {
   type ReviewReplyDraftResult,
   type ReviewReplyItem,
   type ReviewReplyPatchRequest,
+  type ReviewReplyPostRequest,
   type ReviewReplyPostResult,
   type ReviewReplyState,
+  type ReviewReplyStats,
   type ReviewTranslation,
   type Store,
+  STORE_REPLY_CHANGED,
+  type StoreReplyChangedDetail,
   UNKNOWN_LANGUAGE,
 } from "@asobeast/shared";
 
@@ -28,35 +32,64 @@ const storeSides = new Map<
 >();
 
 export const REPLY_POST_COOKIE = "e2e_reply_post";
+export const REPLY_STATS_COOKIE = "e2e_reply_stats";
 export const REPLY_POSTER = "owner@example.com";
+export const LIVE_REPLY =
+  "Hi Jordan, this is Sam from support. We are on it and will write again tomorrow.";
+export const LATER_LIVE_REPLY =
+  "Hi Jordan, Sam again. The fix is in review at the store now.";
+export const STORE_REPLY_REFUSAL =
+  "The reply in the store is not the one AsoBeast knew, so nothing was posted.";
 export const PLAY_NO_WITHDRAW =
   "Google Play offers no way to remove a reply through its API. Edit or remove it in Play Console.";
 
-const POST_FAILURES: Record<string, { status: number; message: string }> = {
-  forbidden: {
-    status: 403,
-    message:
-      "This App Store Connect key cannot respond to reviews. Connect a key with the Admin or Customer Support role.",
-  },
-  refused: {
-    status: 422,
-    message:
-      "App Store Connect refused the reply: This review already has a response.",
-  },
-  missing: {
-    status: 404,
-    message:
-      "This review was not found in App Store Connect. Apple's feed and App Store Connect can disagree for a few days.",
-  },
-  unreachable: {
-    status: 502,
-    message: "App Store Connect did not answer: connection refused",
-  },
-  ratelimited: {
-    status: 429,
-    message: "App Store Connect asked to slow down. Try again in 1 minute.",
-  },
-};
+const POST_FAILURES = new Map(
+  Object.entries({
+    forbidden: {
+      status: 403,
+      message:
+        "This App Store Connect key cannot respond to reviews. Connect a key with the Admin or Customer Support role.",
+    },
+    refused: {
+      status: 422,
+      message:
+        "App Store Connect refused the reply: This review already has a response.",
+    },
+    missing: {
+      status: 404,
+      message:
+        "This review was not found in App Store Connect. Apple's feed and App Store Connect can disagree for a few days.",
+    },
+    unreachable: {
+      status: 502,
+      message: "App Store Connect did not answer: connection refused",
+    },
+    ratelimited: {
+      status: 429,
+      message: "App Store Connect asked to slow down. Try again in 1 minute.",
+    },
+  }),
+);
+
+type StoredStoreReply = ReviewItem["replyText"];
+
+function storeReplyAfter(
+  outcome: string,
+  stored: StoredStoreReply,
+): StoredStoreReply {
+  switch (outcome) {
+    case "changed":
+      return LIVE_REPLY;
+    case "changed-twice":
+      return stored === LIVE_REPLY || stored === LATER_LIVE_REPLY
+        ? LATER_LIVE_REPLY
+        : LIVE_REPLY;
+    case "removed":
+      return null;
+    default:
+      return undefined;
+  }
+}
 
 const keyOf = (appId: string, reviewId: string) => `${appId}:${reviewId}`;
 
@@ -65,14 +98,20 @@ const storeLabel = (store: Store) =>
 
 export class ReplyRefusal extends Error {
   readonly status: number;
+  readonly storeReply?: StoreReplyChangedDetail;
 
-  constructor(message: string, status = 400) {
+  constructor(
+    message: string,
+    status = 400,
+    storeReply?: StoreReplyChangedDetail,
+  ) {
     super(message);
     this.status = status;
+    this.storeReply = storeReply;
   }
 }
 
-function withReply(appId: string, review: ReviewItem): ReviewItem {
+export function withReply(appId: string, review: ReviewItem): ReviewItem {
   const key = keyOf(appId, review.id);
   const translation = translations.get(key);
   return {
@@ -83,7 +122,7 @@ function withReply(appId: string, review: ReviewItem): ReviewItem {
   };
 }
 
-const byLowest = (a: ReviewItem, b: ReviewItem) =>
+export const byLowest = (a: ReviewItem, b: ReviewItem) =>
   a.score - b.score || (b.reviewedAt ?? "").localeCompare(a.reviewedAt ?? "");
 
 export function listReviews(
@@ -121,6 +160,41 @@ export function listReviews(
       replied: countOf("replied"),
       updated: countOf("updated"),
     },
+  };
+}
+
+type ReplyTimes = Pick<ReviewReplyStats, "timedReplies" | "medianReplySeconds">;
+
+const REPLY_TIMES: Record<string, ReplyTimes> = {
+  time: { timedReplies: 24, medianReplySeconds: 50_400 },
+  few: { timedReplies: 4, medianReplySeconds: null },
+};
+const NO_REPLY_TIME: ReplyTimes = { timedReplies: 0, medianReplySeconds: null };
+
+const hasReply = (review: ReviewItem): boolean =>
+  ["replied", "updated"].includes(replyStateOf(review));
+
+const repliesIn = (reviews: readonly ReviewItem[]) => ({
+  reviews: reviews.length,
+  replied: reviews.filter(hasReply).length,
+});
+
+export function replyStatsOf(
+  reviews: readonly ReviewItem[],
+  query: URLSearchParams,
+  times: string | undefined,
+): ReviewReplyStats {
+  const from = query.get("from");
+  const written = reviews.filter(
+    ({ reviewedAt }) => !from || (reviewedAt ?? "") >= from,
+  );
+  return {
+    ...repliesIn(written),
+    byScore: [5, 4, 3, 2, 1].map((score) => ({
+      score,
+      ...repliesIn(written.filter((review) => review.score === score)),
+    })),
+    ...(REPLY_TIMES[times ?? ""] ?? NO_REPLY_TIME),
   };
 }
 
@@ -172,14 +246,39 @@ export function patchReply(
   return next;
 }
 
+function refuseStoreChange(
+  appId: string,
+  review: ReviewItem,
+  outcome: string,
+): void {
+  const known = review.replyText ?? null;
+  const live = storeReplyAfter(outcome, known);
+  if (live === undefined || live === known) return;
+  const key = keyOf(appId, review.id);
+  storeSides.set(key, {
+    repliedAt: live === null ? null : new Date().toISOString(),
+    replyText: live,
+  });
+  if (review.reply) replies.set(key, { ...review.reply, post: null });
+  throw new ReplyRefusal(STORE_REPLY_REFUSAL, 409, {
+    code: STORE_REPLY_CHANGED,
+    text: live,
+    review: withReply(appId, review),
+  });
+}
+
 export function postReply(
   appId: string,
   store: Store,
   review: ReviewItem,
-  failure: string | undefined,
+  {
+    outcome,
+    onlyIfUnchanged,
+  }: ReviewReplyPostRequest & { outcome: string | undefined },
 ): ReviewReplyPostResult {
-  const refused = failure ? POST_FAILURES[failure] : undefined;
+  const refused = outcome ? POST_FAILURES.get(outcome) : undefined;
   if (refused) throw new ReplyRefusal(refused.message, refused.status);
+  if (outcome && onlyIfUnchanged) refuseStoreChange(appId, review, outcome);
   const text = review.reply?.text.trim();
   if (!review.reply || !text) {
     throw new ReplyRefusal("Save a reply before posting it.");

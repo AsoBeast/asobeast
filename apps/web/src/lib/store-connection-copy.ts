@@ -4,6 +4,7 @@ import {
   type Store,
   type StoreConnectionApp,
   type StoreConnectionItem,
+  type StoreReplyAccess,
   type StoreReportState,
 } from "@asobeast/shared";
 import { formatDay, formatMomentDate } from "./format";
@@ -183,6 +184,18 @@ export function replyAccessLine(item: StoreConnectionItem): StatusLine {
     tone: "muted",
     text: item.replyAccess === "allowed" ? "Allowed" : "Not tried yet",
   };
+}
+
+const REVIEW_ACCESS: Record<StoreReplyAccess, string> = {
+  allowed: "Read every day",
+  unknown: "Not read yet",
+  forbidden:
+    "This key cannot read reviews. Connect a key with the Admin, App Manager, Customer Support, Developer or Marketing role.",
+};
+
+export function reviewAccessLine(item: StoreConnectionItem): StatusLine | null {
+  if (item.store !== "APP_STORE" || item.status === "rejected") return null;
+  return { tone: "muted", text: REVIEW_ACCESS[item.reviewAccess ?? "unknown"] };
 }
 
 export const needsAdminKey = (item: StoreConnectionItem): boolean =>

@@ -1,6 +1,7 @@
 import { Store } from '@prisma/client';
 import { Queue } from 'bullmq';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
+import { FIRST_SCORE_JOB_OPTIONS } from '../jobs/job-options';
 import { JOBS, scoreJobId, utcDateKey } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { KeywordTracker } from './keyword-tracker';
@@ -132,7 +133,10 @@ describe('KeywordTracker', () => {
       ['k1', 'k3'].map((keywordId) => ({
         name: JOBS.SCORE_KEYWORD,
         data: { keywordId, workspaceId: 'ws', correlationId: undefined },
-        opts: { jobId: scoreJobId(keywordId, today) },
+        opts: {
+          ...FIRST_SCORE_JOB_OPTIONS,
+          jobId: scoreJobId(keywordId, today),
+        },
       })),
     );
     expect(appStoreQueue.add).not.toHaveBeenCalled();

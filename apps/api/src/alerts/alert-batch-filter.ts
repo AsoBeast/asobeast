@@ -21,12 +21,16 @@ function competitorsAllowed(
   return competitors.flatMap((competitor) => {
     const changes = allowed.has('metadata.changed') ? competitor.changes : [];
     const availability = allowedOf(competitor.availability ?? [], allowed);
-    if (changes.length === 0 && availability.length === 0) return [];
+    const ratingSpikes = allowedOf(competitor.ratingSpikes ?? [], allowed);
+    if (changes.length + availability.length + ratingSpikes.length === 0) {
+      return [];
+    }
     return [
       {
         app: competitor.app,
         changes,
         ...(availability.length > 0 ? { availability } : {}),
+        ...(ratingSpikes.length > 0 ? { ratingSpikes } : {}),
       },
     ];
   });

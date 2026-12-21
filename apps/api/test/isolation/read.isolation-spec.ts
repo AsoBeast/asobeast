@@ -41,6 +41,12 @@ const LISTS: ScopedRead[] = [
     identity: ids,
   },
   {
+    name: 'GET /review-reply-templates',
+    path: () => '/review-reply-templates',
+    identity: (body) =>
+      ids((body as { templates: { id: string }[] }).templates),
+  },
+  {
     name: 'GET /portfolio',
     path: () => '/portfolio',
     identity: (body) => ids((body as { apps: { id: string }[] }).apps),
@@ -221,6 +227,11 @@ const BY_ID = [
   {
     name: 'GET /apps/:id/reviews/themes',
     path: (w: IsolationWorkspace) => `/apps/${w.appleAppId}/reviews/themes`,
+  },
+  {
+    name: 'GET /apps/:id/reviews/themes?compare=previous',
+    path: (w: IsolationWorkspace) =>
+      `/apps/${w.appleAppId}/reviews/themes?from=2026-11-01&compare=previous`,
   },
   {
     name: 'GET /apps/:id/reviews/histogram',
@@ -922,6 +933,23 @@ describe('Read isolation', () => {
       nextCursor: null,
       counts: { needsReply: 0, drafted: 0, replied: 0, updated: 0 },
     });
+  });
+
+  it('counts no reply for a foreign app', async () => {
+    const response = await fixture.a.agent
+      .get('/reviews/reply-stats')
+      .query({ appId: fixture.b.appleAppId })
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      reviews: 0,
+      replied: 0,
+      timedReplies: 0,
+      medianReplySeconds: null,
+    });
+    await fixture.a.agent
+      .get(`/apps/${fixture.b.appleAppId}/reviews/reply-stats`)
+      .expect(404);
   });
 
   it('serves the personal token the same rows as the session', async () => {

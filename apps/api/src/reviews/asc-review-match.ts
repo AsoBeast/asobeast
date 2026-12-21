@@ -8,13 +8,13 @@ export interface StoredReview {
   reviewedAt: Date | null;
 }
 
-interface Ranked {
-  candidate: AscCustomerReview;
+interface Ranked<T> {
+  candidate: T;
   nickname: number;
   distance: number;
 }
 
-const trimmed = (value: string | null): string | null => {
+export const trimmed = (value: string | null): string | null => {
   const text = value?.trim() ?? '';
   return text.length > 0 ? text : null;
 };
@@ -50,11 +50,11 @@ function distanceFrom(
 
 const byDistance = (a: number, b: number): number => (a === b ? 0 : a - b);
 
-export function matchCustomerReview(
+export function matchCustomerReview<T extends AscCustomerReview>(
   review: StoredReview,
-  candidates: AscCustomerReview[],
-): AscCustomerReview | null {
-  const ranked = candidates.flatMap((candidate): Ranked[] => {
+  candidates: T[],
+): T | null {
+  const ranked = candidates.flatMap((candidate): Ranked<T>[] => {
     const nickname = sameContent(review, candidate)
       ? nicknameRank(review, candidate)
       : null;
@@ -62,7 +62,7 @@ export function matchCustomerReview(
       ? []
       : [{ candidate, nickname, distance: distanceFrom(review, candidate) }];
   });
-  const order = (a: Ranked, b: Ranked): number =>
+  const order = (a: Ranked<T>, b: Ranked<T>): number =>
     a.nickname - b.nickname || byDistance(a.distance, b.distance);
   ranked.sort(order);
   const [best, next] = ranked;

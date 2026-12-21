@@ -67,7 +67,13 @@ describe('Remote MCP write tools (e2e)', () => {
     });
 
   const queuedJobs = () =>
-    appStoreQueue.getJobs(['wait', 'paused', 'delayed', 'waiting-children']);
+    appStoreQueue.getJobs([
+      'wait',
+      'paused',
+      'prioritized',
+      'delayed',
+      'waiting-children',
+    ]);
 
   const callListedForWriteAsReader = async (
     name: string,
