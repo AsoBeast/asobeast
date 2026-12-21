@@ -160,6 +160,19 @@ describe('appStoreLib.page', () => {
     );
   });
 
+  it('cancels the unused body of a redirected product page', async () => {
+    const today = 'https://apps.apple.com/cn/iphone/today';
+    const response = new Response('<h1>Today</h1>', { status: 200 });
+    const cancel = jest.spyOn(response.body!, 'cancel');
+    Object.defineProperty(response, 'url', { value: today });
+    fetchMock.mockResolvedValueOnce(response);
+
+    await expect(appStoreLib.page({ id: 1, country: 'us' })).rejects.toThrow(
+      `App Store page redirected to ${today}`,
+    );
+    expect(cancel).toHaveBeenCalled();
+  });
+
   it('accepts a product page that redirected to the app slug', async () => {
     const final =
       'https://apps.apple.com/us/app/markermate-lab-tracker/id6758697856';

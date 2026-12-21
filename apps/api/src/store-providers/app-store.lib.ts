@@ -175,6 +175,9 @@ async function fetchText(
     throw requestFailed(response.status);
   }
   if (options.productPage && !isProductPage(response.url)) {
+    if (response.body) {
+      await response.body.cancel().catch(() => undefined);
+    }
     throw new AppStorePageRedirectError(response.url);
   }
   return response.text();
