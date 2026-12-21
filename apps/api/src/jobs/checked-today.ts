@@ -39,10 +39,35 @@ export class CheckedToday {
     date: Date,
   ): Promise<KeywordTarget[]> {
     if (keywords.length === 0) return keywords;
-    const fannedOut = { in: keywords.map((keyword) => keyword.keywordId) };
+    const covered = await this.coveredOf(
+      keywords.map((keyword) => keyword.keywordId),
+      date,
+    );
+    return keywords.filter((keyword) => !covered.has(keyword.keywordId));
+  }
+
+  async allChecked(date: Date): Promise<boolean> {
+    const tracked = await this.prisma.trackedKeyword.findMany({
+      where: { active: true },
+      select: { keywordId: true },
+      distinct: ['keywordId'],
+    });
+    if (tracked.length === 0) return false;
+    const covered = await this.coveredOf(
+      tracked.map(({ keywordId }) => keywordId),
+      date,
+    );
+    return tracked.every(({ keywordId }) => covered.has(keywordId));
+  }
+
+  private async coveredOf(
+    keywordIds: string[],
+    date: Date,
+  ): Promise<Set<string>> {
+    const among = { in: keywordIds };
     const [tracked, checked] = await Promise.all([
       this.prisma.trackedKeyword.findMany({
-        where: { active: true, keywordId: fannedOut },
+        where: { active: true, keywordId: among },
         select: {
           keywordId: true,
           appId: true,
@@ -50,11 +75,11 @@ export class CheckedToday {
         },
       }),
       this.prisma.keywordRanking.findMany({
-        where: { date, keywordId: fannedOut },
+        where: { date: { gte: date }, keywordId: among },
         select: { appId: true, keywordId: true },
       }),
     ]);
-    const covered = coveredKeywordIds(
+    return coveredKeywordIds(
       tracked.map(({ keywordId, appId, app }) => ({
         keywordId,
         appId,
@@ -62,6 +87,5 @@ export class CheckedToday {
       })),
       checked,
     );
-    return keywords.filter((keyword) => !covered.has(keyword.keywordId));
   }
 }

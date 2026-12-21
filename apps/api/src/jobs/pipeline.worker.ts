@@ -8,13 +8,10 @@ import { Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Job, Queue } from 'bullmq';
 import {
   ActionGenerationResult,
-  ActionsGenerator,
   emptyActionRun,
   mergeActionRuns,
 } from '../actions/actions.generator';
-import { messageOf } from '../actions/action-context';
-import { ActionsNotifier } from '../actions/actions.notifier';
-import { AlertFlushService } from '../alerts/alert-flush.service';
+import { ALERT_DELIVERY_JOB_OPTIONS } from '../alerts/alert-delivery-flow';
 import { AuditService } from '../audit/audit.service';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
@@ -28,7 +25,7 @@ import { StoreCanaryService } from '../store-providers/canary/store-canary.servi
 import { RedisOutageLog } from '../redis/redis-outage-log';
 import { ApplePopularitySync } from '../scoring/apple-popularity.sync';
 import { ProxyPoolMaintenance } from '../store-providers/egress/proxy-pool.maintenance';
-import { DailyBudgetService } from './daily-budget.service';
+import { ActiveWorkspaces } from './active-workspaces';
 import { DailyRunner } from './daily-runner';
 import {
   DefaultAlertsRun,
@@ -37,13 +34,7 @@ import {
 import { DigestDispatcher } from './digest.dispatcher';
 import { reportJobFailure } from './job-failure';
 import { requireJobScope } from './job-workspace';
-import {
-  actionsGeneratedKey,
-  actionsSuppressedKey,
-  DailyCompletePayload,
-  JOBS,
-  QUEUES,
-} from './jobs.types';
+import { DailyCompletePayload, JOBS, QUEUES } from './jobs.types';
 import { PipelineSchedules } from './pipeline-schedules';
 import { PipelineService } from './pipeline.service';
 import { reportQueueError } from './queue-error-reporter';
@@ -53,6 +44,7 @@ import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
 import { LocalizationSweep } from './localization-sweep.service';
 import { RetentionService } from './retention.service';
 import { StoreReportFanOut } from './store-report-fanout';
+import { WorkspaceActionRun } from './workspace-action-run';
 import { StoreIndexService } from '../store-index/store-index.service';
 
 @Processor(QUEUES.PIPELINE)
@@ -66,18 +58,17 @@ export class PipelineWorker
 
   constructor(
     @InjectQueue(QUEUES.PIPELINE) private readonly pipelineQueue: Queue,
+    @InjectQueue(QUEUES.ALERTS) private readonly alertsQueue: Queue,
     private readonly pipeline: PipelineService,
-    private readonly budget: DailyBudgetService,
     private readonly retention: RetentionService,
     private readonly deletion: AccountDeletionService,
     private readonly digest: DigestDispatcher,
     private readonly audit: AuditService,
-    private readonly alertFlush: AlertFlushService,
-    private readonly actions: ActionsGenerator,
-    private readonly actionsNotifier: ActionsNotifier,
+    private readonly actionRun: WorkspaceActionRun,
     private readonly crossTenant: CrossTenantAccess,
     private readonly workspace: WorkspaceContext,
     private readonly fanOut: WorkspaceFanOut,
+    private readonly activeWorkspaces: ActiveWorkspaces,
     private readonly proxyPool: ProxyPoolMaintenance,
     private readonly storeCanary: StoreCanaryService,
     private readonly publishedStatus: PublishedStatusService,
@@ -136,7 +127,7 @@ export class PipelineWorker
     }
     if (job.name === JOBS.ACTIONS) {
       await this.workspace.runScope(requireJobScope(job), () =>
-        this.runActionsForWorkspace(),
+        this.actionRun.run(),
       );
       return;
     }
@@ -144,7 +135,11 @@ export class PipelineWorker
       const targets = job.data as DailyCompletePayload;
       const actions = await this.generateActions();
       const defaults = await this.createDefaultAlerts(targets.date);
-      const result = await this.alertFlush.flushEveryWorkspace();
+      await this.alertsQueue.add(
+        JOBS.FLUSH_ALERTS,
+        {},
+        ALERT_DELIVERY_JOB_OPTIONS,
+      );
       await this.dailyRunner.complete(targets.date, job);
       this.logger.log(
         `daily pipeline complete ${JSON.stringify({
@@ -153,9 +148,6 @@ export class PipelineWorker
           keywords: targets.keywords,
           categories: targets.categories,
           reviews: targets.reviews,
-          flushed: result.flushed,
-          channels: result.channels,
-          notifications: result.notifications,
           actionsOpened: actions?.opened ?? null,
           actionsResolved: actions?.resolved ?? null,
           actionsVerified: actions?.verified ?? null,
@@ -228,9 +220,9 @@ export class PipelineWorker
   }
 
   private async runActions(): Promise<ActionGenerationResult> {
-    const { results, failures } = await this.fanOut.each(
-      'the nightly action run covers every workspace',
-      () => this.runActionsForWorkspace(),
+    const { results, failures } = await this.fanOut.eachOf(
+      await this.activeWorkspaces.forDailyRun(),
+      () => this.actionRun.run(),
     );
     const merged = results.reduce(mergeActionRuns, emptyActionRun());
     const failure = workspaceFailure(
@@ -239,39 +231,6 @@ export class PipelineWorker
     );
     if (failure) throw failure;
     return merged;
-  }
-
-  private async runActionsForWorkspace(): Promise<ActionGenerationResult> {
-    const workspaceId = this.workspace.require('an action run');
-    const budget = await this.budget.estimate();
-    const result = await this.actions.generateForWorkspace(budget);
-    try {
-      await this.actionsNotifier.notify(result.openedActions);
-    } finally {
-      await this.recordActionRun(workspaceId, result);
-    }
-    return result;
-  }
-
-  private async recordActionRun(
-    workspaceId: string,
-    result: ActionGenerationResult,
-  ): Promise<void> {
-    try {
-      const client = await this.pipelineQueue.getBackend().client;
-      await client.set(
-        actionsSuppressedKey(workspaceId),
-        String(result.suppressedByCap),
-      );
-      await client.set(
-        actionsGeneratedKey(workspaceId),
-        new Date().toISOString(),
-      );
-    } catch (error) {
-      this.logger.warn(
-        `could not record the action run of ${workspaceId}: ${messageOf(error)}`,
-      );
-    }
   }
 
   private async createDefaultAlerts(

@@ -17,6 +17,7 @@ import {
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { LAST_BILLING_RECONCILE_KEY, QUEUES } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
+import { leavesDunning, NO_DUNNING } from './dunning';
 import { PriceCatalog } from './price-catalog';
 import { isMissingResource, reasonOf } from './stripe-errors';
 import {
@@ -196,7 +197,10 @@ export class BillingReconciler {
   ): Promise<void> {
     const { count } = await this.prisma.workspace.updateMany({
       where: { id: workspace.id, ...notRefusedTrial(desired.subscriptionId) },
-      data: projectionOf(desired, workspace, new Date()),
+      data: {
+        ...projectionOf(desired, workspace, new Date()),
+        ...(leavesDunning(workspace, desired.status) && NO_DUNNING),
+      },
     });
     if (count === 0) {
       this.logger.warn(

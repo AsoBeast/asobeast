@@ -1,9 +1,30 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { RatingsHistogram, ReviewList, ReviewThemes } from '@asobeast/shared';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import {
+  QUERY_BOUNDS,
+  RatingsHistogram,
+  ReviewList,
+  ReviewReplyBulkMarkResult,
+  ReviewThemes,
+} from '@asobeast/shared';
+import { ReviewReplyBulkMarkDto } from './dto/review-reply-bulk-mark.dto';
 import { ReviewThemesQueryDto } from './dto/review-themes-query.dto';
 import { ReviewsQueryDto } from './dto/reviews-query.dto';
 import { dayOf } from './review-day';
+import { ReviewRepliesService } from './review-replies.service';
 import { ReviewThemesService } from './review-themes.service';
 import { ReviewsService } from './reviews.service';
 
@@ -13,6 +34,7 @@ export class ReviewsController {
   constructor(
     private readonly reviews: ReviewsService,
     private readonly themes: ReviewThemesService,
+    private readonly replies: ReviewRepliesService,
   ) {}
 
   @Get()
@@ -51,6 +73,25 @@ export class ReviewsController {
       sort: query.sort,
       compare: query.compare,
     });
+  }
+
+  @Post('replied')
+  @HttpCode(200)
+  @ApiOkResponse({
+    description: 'The ids whose reply state changed, as changed',
+  })
+  @ApiNotFoundResponse({
+    description: 'The app, or one of the reviews, is not found',
+  })
+  @ApiOperation({
+    summary: 'Mark several reviews as replied, or take the mark off',
+    description: `Takes up to ${QUERY_BOUNDS.reviewBulkIds.max} review ids of the app and answers the ids that changed. A saved draft keeps its text, taking the mark off a review without text removes its empty reply, and a review whose store reply is known is left alone. An id already in the wanted state is skipped and a repeated id counts once. Answers 404 and changes nothing when an id belongs to no review of the app.`,
+  })
+  markReplied(
+    @Param('id') id: string,
+    @Body() dto: ReviewReplyBulkMarkDto,
+  ): Promise<ReviewReplyBulkMarkResult> {
+    return this.replies.markMany(id, dto);
   }
 
   @Get('histogram')

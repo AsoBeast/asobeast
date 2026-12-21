@@ -511,7 +511,7 @@ describe("a card backed trial", () => {
     cancelAtPeriodEnd: false,
   });
   const DECLINED =
-    "Your trial ended, but the card was declined. Update it in the billing portal to start your plan.";
+    "Your trial ended, but the payment did not go through. Pay with another card or confirm it with your bank in the billing portal to start your plan.";
 
   it("names the price of the plan it turns into", () => {
     expect(trialPriceLabel(TRIALING)).toBe("$10 per month");
@@ -545,7 +545,7 @@ describe("a card backed trial", () => {
     expect(paywallStatusLine(cancelled, CLOCK)).toBe(line);
   });
 
-  it("sends a declined first charge to the portal for a new card", () => {
+  it("sends an unpaid first charge to the portal to pay or confirm it", () => {
     const declined = planOf({
       plan: "free",
       entitled: false,
@@ -559,7 +559,7 @@ describe("a card backed trial", () => {
     expect(paywallStatusLine(declined, CLOCK)).toBe(DECLINED);
   });
 
-  it("tells the owner in the account bar that the card was declined", () => {
+  it("tells the owner in the account bar that the first payment did not go through", () => {
     const declined = planOf({ trialChargeFailed: true });
 
     expect(pausedNotice(declined, false)).toBe(DECLINED);
@@ -579,7 +579,7 @@ describe("a card backed trial", () => {
     expect(pausedNotice(undefined, false)).toBe(COLLECTION_PAUSED);
   });
 
-  it("asks a member to reach the owner even when the card was declined", () => {
+  it("asks a member to reach the owner even when the first payment did not go through", () => {
     const declined = planOf({ trialChargeFailed: true });
 
     expect(pausedNotice(declined, true)).toBe(

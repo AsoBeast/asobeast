@@ -368,3 +368,220 @@ describe('ReviewRepliesService guidelines', () => {
     );
   });
 });
+
+interface MarkWrite {
+  where: { reviewId: { in: string[] }; repliedAt: unknown };
+  data: { repliedAt: Date | null };
+}
+
+type RawCall = [TemplateStringsArray, ...unknown[]];
+
+const buildBulkService = (
+  options: {
+    app?: boolean;
+    reviews?: string[];
+    raw?: string[];
+    updated?: string[];
+  } = {},
+) => {
+  const tx = {
+    app: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(options.app === false ? null : { id: 'app-1' }),
+    },
+    review: {
+      findMany: jest
+        .fn<Promise<{ id: string }[]>, [{ where: { id: { in: string[] } } }]>()
+        .mockImplementation(({ where }) =>
+          Promise.resolve(
+            where.id.in
+              .filter((id) => options.reviews?.includes(id) ?? true)
+              .map((id) => ({ id })),
+          ),
+        ),
+    },
+    reviewReply: {
+      updateManyAndReturn: jest
+        .fn<Promise<{ reviewId: string }[]>, [MarkWrite]>()
+        .mockResolvedValue(
+          (options.updated ?? []).map((reviewId) => ({ reviewId })),
+        ),
+    },
+    $queryRaw: jest
+      .fn<Promise<{ reviewId: string }[]>, RawCall>()
+      .mockResolvedValue((options.raw ?? []).map((reviewId) => ({ reviewId }))),
+  };
+  const withTransaction = jest.fn(
+    (run: (client: typeof tx) => Promise<unknown>) => run(tx),
+  );
+  const workspace = {
+    require: () => 'ws_1',
+  } as unknown as WorkspaceContext;
+  const service = new ReviewRepliesService(
+    { withTransaction } as unknown as PrismaService,
+    workspace,
+  );
+  const raw = () =>
+    tx.$queryRaw.mock.calls.map(([sql, ...values]) => ({
+      sql: sql.join('?'),
+      values,
+    }));
+  return { service, tx, withTransaction, raw };
+};
+
+describe('ReviewRepliesService.markMany', () => {
+  it('creates a marked row for every review without a reply or a store reply', async () => {
+    const { service, raw } = buildBulkService({ raw: ['rev-1', 'rev-2'] });
+
+    const result = await service.markMany('app-1', {
+      reviewIds: ['rev-1', 'rev-2'],
+      replied: true,
+    });
+
+    expect(raw()).toEqual([
+      {
+        sql: expect.stringMatching(
+          /INSERT INTO "ReviewReply"[\s\S]*FROM "Review"[\s\S]*"repliedAt" IS NULL[\s\S]*ORDER BY "id"[\s\S]*FOR KEY SHARE[\s\S]*ON CONFLICT DO NOTHING[\s\S]*RETURNING "reviewId"/,
+        ) as string,
+        values: [
+          'ws_1',
+          expect.any(Date),
+          expect.any(Date),
+          ['rev-1', 'rev-2'],
+          'app-1',
+        ],
+      },
+    ]);
+    expect(result).toEqual({ changed: ['rev-1', 'rev-2'] });
+  });
+
+  it('marks a draft without a store reply and keeps its text', async () => {
+    const { service, tx } = buildBulkService({ updated: ['rev-1'] });
+
+    const result = await service.markMany('app-1', {
+      reviewIds: ['rev-1'],
+      replied: true,
+    });
+
+    expect(tx.reviewReply.updateManyAndReturn).toHaveBeenCalledWith({
+      where: {
+        reviewId: { in: ['rev-1'] },
+        appId: 'app-1',
+        repliedAt: null,
+        review: { repliedAt: null },
+      },
+      data: { repliedAt: expect.any(Date) as Date },
+      select: { reviewId: true },
+    });
+    expect(result).toEqual({ changed: ['rev-1'] });
+  });
+
+  it('stamps every review it marks with the same time', async () => {
+    const { service, tx } = buildBulkService();
+
+    await service.markMany('app-1', { reviewIds: ['rev-1'], replied: true });
+
+    const [, , createdAt, updatedAt] = tx.$queryRaw.mock.calls[0];
+    const [marked] = tx.reviewReply.updateManyAndReturn.mock.calls[0];
+    expect(createdAt).toBe(marked.data.repliedAt);
+    expect(updatedAt).toBe(marked.data.repliedAt);
+  });
+
+  it('removes empty replies without a store reply when it takes the mark off', async () => {
+    const { service, raw } = buildBulkService({ raw: ['rev-1'] });
+
+    const result = await service.markMany('app-1', {
+      reviewIds: ['rev-1'],
+      replied: false,
+    });
+
+    expect(raw()).toEqual([
+      {
+        sql: expect.stringMatching(
+          /DELETE FROM "ReviewReply"[\s\S]*"text" = ''[\s\S]*NOT EXISTS[\s\S]*"Review"\."repliedAt" IS NOT NULL[\s\S]*RETURNING "reviewId"/,
+        ) as string,
+        values: [['rev-1'], 'app-1'],
+      },
+    ]);
+    expect(result).toEqual({ changed: ['rev-1'] });
+  });
+
+  it('takes the mark off a draft without a store reply and keeps its text', async () => {
+    const { service, tx } = buildBulkService({ updated: ['rev-1'] });
+
+    const result = await service.markMany('app-1', {
+      reviewIds: ['rev-1'],
+      replied: false,
+    });
+
+    expect(tx.reviewReply.updateManyAndReturn).toHaveBeenCalledWith({
+      where: {
+        reviewId: { in: ['rev-1'] },
+        appId: 'app-1',
+        repliedAt: { not: null },
+        review: { repliedAt: null },
+      },
+      data: { repliedAt: null },
+      select: { reviewId: true },
+    });
+    expect(result).toEqual({ changed: ['rev-1'] });
+  });
+
+  it('answers only the reviews its statements changed, in the order asked', async () => {
+    const { service } = buildBulkService({
+      raw: ['rev-1'],
+      updated: ['rev-4'],
+    });
+
+    const result = await service.markMany('app-1', {
+      reviewIds: ['rev-4', 'rev-2', 'rev-1', 'rev-3'],
+      replied: true,
+    });
+
+    expect(result).toEqual({ changed: ['rev-4', 'rev-1'] });
+  });
+
+  it('counts a repeated id once', async () => {
+    const { service, tx } = buildBulkService({ raw: ['rev-1'] });
+
+    const result = await service.markMany('app-1', {
+      reviewIds: ['rev-1', 'rev-1', 'rev-1'],
+      replied: true,
+    });
+
+    const [marked] = tx.reviewReply.updateManyAndReturn.mock.calls[0];
+    expect(marked.where.reviewId.in).toEqual(['rev-1']);
+    expect(tx.review.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['rev-1'] }, appId: 'app-1' },
+      select: { id: true },
+    });
+    expect(result).toEqual({ changed: ['rev-1'] });
+  });
+
+  it('answers 404 inside the transaction for a review the app does not have', async () => {
+    const { service, withTransaction } = buildBulkService({
+      reviews: ['rev-1'],
+      raw: ['rev-1'],
+    });
+
+    await expect(
+      service.markMany('app-1', {
+        reviewIds: ['rev-1', 'rev-other'],
+        replied: true,
+      }),
+    ).rejects.toThrow('Review rev-other not found');
+    expect(withTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers 404 for an unknown app before any write', async () => {
+    const { service, tx } = buildBulkService({ app: false });
+
+    await expect(
+      service.markMany('app-1', { reviewIds: ['rev-1'], replied: true }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
+    expect(tx.reviewReply.updateManyAndReturn).not.toHaveBeenCalled();
+    expect(tx.review.findMany).not.toHaveBeenCalled();
+  });
+});

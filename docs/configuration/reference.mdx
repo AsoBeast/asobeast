@@ -109,7 +109,8 @@ See [Send alerts](/guides/alerts).
 
 | Variable | Default | Required | Effect |
 | --- | --- | --- | --- |
-| `ALERT_DELIVERY` | `batched` | No | `batched` sends up to two scoped reports per channel after daily processing completes. `instant` sends one notification per event. Warns in production when `instant` has no SMTP configured. Webhook subscriptions live in the database, so configuration validation cannot see them |
+| `ALERT_DELIVERY` | `batched` | No | `batched` sends up to two scoped reports per channel after daily processing completes, or at `ALERT_DEADLINE_HOURS` for a workspace whose keywords are all checked when the run is late. `instant` sends one notification per event. Warns in production when `instant` has no SMTP configured. Webhook subscriptions live in the database, so configuration validation cannot see them |
+| `ALERT_DEADLINE_HOURS` | `4` | No | Hours after the daily run started, from `0` to `24`. A run still going by then sends the report of every workspace whose keywords are all checked and reports one error that names what is left per store. The other workspaces get theirs when it completes. `0` always waits for completion. Raise it when your run normally takes longer, or every day brings that error. See [When the run is late](/guides/alerts#when-the-run-is-late) |
 | `ALERT_RANK_DROP_THRESHOLD` | `5` | No | Positions a primary app must move before `rank.dropped` or `rank.improved` fires for a channel that sets no value of its own. It is also the lowest value a channel can use: a channel's own value from 1 to 200, set in its rules, filters what that channel receives and counts as this value when it is smaller. The Action Center's rank rules always use this value |
 | `ALERT_REVIEW_SCORE_MAX` | `2` | No | Highest star rating treated as a negative review. Accepts 1 to 4 |
 | `ALERT_ACTIONS_MIN_PRIORITY` | `high` | No | Lowest priority that fires `action.opened`. One of `critical`, `high`, `medium`, `low` |
@@ -204,7 +205,7 @@ See [Authentication and accounts](/security/authentication).
 | `STRIPE_PRICE_ULTIMATE_MONTHLY` | empty | No | Price id for Ultimate monthly. Empty resolves it from `asobeast_ultimate_month` |
 | `STRIPE_PRICE_ULTIMATE_YEARLY` | empty | No | Price id for Ultimate annual. Empty resolves it from `asobeast_ultimate_year` |
 | `CRON_BILLING_RECONCILE` | `0 7 * * *` | No | Daily reconciliation of local subscription state against Stripe, UTC |
-| `CRON_TRIAL_NOTICES` | `0 * * * *` | No | Hourly sweep that sends the trial emails, which name the plan, the first charge and how to cancel, so the reminder lands at least 72 hours before the charge. A daily value makes it late, UTC |
+| `CRON_TRIAL_NOTICES` | `0 * * * *` | No | Hourly sweep that sends the trial emails, which name the plan, the first charge and how to cancel, so the reminder lands at least 72 hours before the charge. It also sends the reminders after a declined first charge and an unfinished sign up. A daily value makes them late, UTC |
 | `AUTH_COOKIE_SECURE` | `false` | No | Marks the session cookie `Secure`. **Refuses to boot** when `false` and `NODE_ENV` is `production`. The Docker image sets `NODE_ENV=production`, so the Compose stack defaults this to `true` |
 | `TRUST_PROXY` | `0`, and `1` pinned in the Compose stack | No | How many proxies you control sit between the internet and the API, counting the web app as one. Compose pins it to `1` because the web app is always exactly one hop in front of the API there. `true` means 1 and `false` means 0. The API reads that many entries back from the right of `X-Forwarded-For`, so auth throttling keys on the real client address. Both apps warn at startup in production when `0`. See [Hosting](/security/hosting) |
 

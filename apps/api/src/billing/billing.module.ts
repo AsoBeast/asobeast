@@ -13,6 +13,7 @@ import { BillingEventQueue } from './billing-event-queue';
 import { BillingReconciler } from './billing-reconciler.service';
 import { AccountNotifier } from './account-notifier.service';
 import { DowngradeWarner } from './downgrade-warner.service';
+import { PaymentReminders } from './payment-reminders.service';
 import { TrialNotifier } from './trial-notifier.service';
 import { BillingWorker } from './billing.worker';
 import { PriceCatalog } from './price-catalog';
@@ -45,6 +46,7 @@ import { TrialStarts } from './trial-starts';
     FirstPayment,
     AccountNotifier,
     TrialNotifier,
+    PaymentReminders,
     DowngradeWarner,
     BillingWorker,
   ],

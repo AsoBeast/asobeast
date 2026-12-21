@@ -13,20 +13,33 @@ Alerts fan out to two channel types, webhooks and email, and both carry the same
 
 | Mode | Behaviour | Suits |
 | --- | --- | --- |
-| `batched` | Up to two scoped reports per channel, sent after the daily pipeline reports every child job settled | Almost everyone, because the underlying facts have daily granularity |
+| `batched` | Up to two scoped reports per channel, sent after the daily pipeline reports every child job settled, or at the deadline of a [late run](#when-the-run-is-late) for a workspace whose keywords are all checked | Almost everyone, because the underlying facts have daily granularity |
 | `instant` | One notification per event | A consumer that needs a per event stream, or an existing integration built on it |
 
 In batched mode each subscribed channel receives the owned app report first and the competitor report second. Subscription filters apply to both scopes independently, so an owned only channel receives one report and a competitor only channel receives the other. An empty scope produces no notification at all.
 
 Batched delivery is durable. A flush claims a fixed snapshot of pending rows before sending, so a queue or process failure leaves that claim resumable with the same rows, timestamp and delivery identifiers. Later facts wait for a later claim rather than joining the retry. Re runs and multi market checks deduplicate the same fact before it is claimed, with the latest values winning.
 
+When the report of one workspace cannot be queued, the others still get theirs and only the missing one is tried again. After three failed attempts the instance reports an error and the alerts wait for the next daily report or for flush now.
+
 A delisting, a lost market, a rating drop, a review spike, a [competitor rating jump](#competitor-rating-jumps) and the three [store funnel spikes](#store-funnel-spikes) are recorded in the same database write as the change they report, so the alert exists exactly when the change does, in either mode. With `instant`, these eight go out through a short sweep that runs every 15 seconds, not from the capture itself. If Redis is unreachable they wait and go out once it returns, and an alert that could not be sent for seven days is dropped. Every other event in `instant` mode is sent as the run detects it.
 
 There is no separate alert schedule. `CRON_DAILY` controls when processing starts, while workload and retry duration decide when the report goes out.
 
+### When the run is late
+
+A slow store does not hold back every report, and a report does not go out with half of a day. When the daily run is still going `ALERT_DEADLINE_HOURS` after it started, four hours by default, AsoBeast looks at each workspace:
+
+- When every active keyword is checked, for your apps and their competitors, it generates the actions and sends the full report.
+- Otherwise it sends nothing yet. The report goes out when the whole run completes, so it can be hours late while a store is slow. A keyword whose check failed, one over the plan limit, or no active keyword at all also leaves the report to the end of the run.
+
+Reviews and category ranks are collected after the keywords. When they bring something new after the deadline, it follows in a second report at the end of the run. Nothing is sent twice.
+
+The instance also logs one error that names the jobs left per store. If your run normally takes longer than four hours, raise `ALERT_DEADLINE_HOURS`, or set it to `0` to always wait for the whole run.
+
 ## Essential alerts
 
-A new workspace gets one email alert without opening Settings. After the first daily run that checks a primary app of the workspace, and before that run's report is sent, AsoBeast creates an email alert to the workspace owner with the essential events, a rank drop threshold of 10, [confirmed drops](#report-drops-only-when-they-hold) and the batched report. The first email can therefore already hold that run's changes.
+A new workspace gets one email alert without opening Settings. After the first daily run that checks a primary app of the workspace, or at its deadline when it is late, and before that run's report is sent, AsoBeast creates an email alert to the workspace owner with the essential events, a rank drop threshold of 10, [confirmed drops](#report-drops-only-when-they-hold) and the batched report. The first email can therefore already hold that run's changes.
 
 The essential events are `rank.dropped`, `rank.milestone`, `rank.first`, `metadata.changed`, `chart.entered`, `chart.left`, `rating.dropped`, `review.spike`, `review.negative`, `app.delisted` and `app.unlisted_market`. `rank.milestone` covers the top 10, the top 3 and first place, and `metadata.changed` covers your own listing as well as your competitors'. One alert covers every app of the workspace.
 

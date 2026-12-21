@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { DiscoveryModule } from '@nestjs/core';
 import { ActionsEngineModule } from '../actions/actions-engine.module';
 import { AlertsModule } from '../alerts/alerts.module';
+import { AlertsWorker } from '../alerts/alerts.worker';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { AccountModule } from '../account/account.module';
 import { AppsModule } from '../apps/apps.module';
@@ -30,6 +31,7 @@ import { DigestDispatcher } from './digest.dispatcher';
 import { GplayWorker } from './gplay.worker';
 import { ActiveWorkspaces } from './active-workspaces';
 import { CheckedToday } from './checked-today';
+import { AlertDeadline } from './alert-deadline';
 import { DefaultAlertsRun } from './default-alerts-run';
 import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
 import { LocalizationSweep } from './localization-sweep.service';
@@ -52,11 +54,13 @@ import { FirstRunStatusService } from './first-run-status.service';
 import { AppRunStatusService } from './app-run-status.service';
 import { FLOW_PRODUCERS, QUEUES } from './jobs.types';
 import { PipelineService } from './pipeline.service';
+import { CollectedWorkspaceReports } from './collected-workspace-reports';
 import { DailyRunLedger } from './daily-run-ledger';
 import { DailyRunner } from './daily-runner';
 import { PreLedgerRun } from './pre-ledger-run';
 import { PipelineSchedules } from './pipeline-schedules';
 import { PipelineWorker } from './pipeline.worker';
+import { WorkspaceActionRun } from './workspace-action-run';
 import { QueueErrorReporter } from './queue-error-reporter';
 import { RetentionService } from './retention.service';
 import { RunStatusService } from './run-status.service';
@@ -138,6 +142,7 @@ const bullBoardModules: DynamicModule[] =
     ScoringController,
   ],
   providers: [
+    AlertDeadline,
     DefaultAlertsRun,
     ActiveWorkspaces,
     CheckedToday,
@@ -157,7 +162,10 @@ const bullBoardModules: DynamicModule[] =
     AppStoreWorker,
     GplayWorker,
     PipelineWorker,
+    AlertsWorker,
     PipelineSchedules,
+    WorkspaceActionRun,
+    CollectedWorkspaceReports,
     DailyRunLedger,
     DailyRunner,
     PreLedgerRun,

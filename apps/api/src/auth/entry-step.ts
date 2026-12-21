@@ -25,6 +25,13 @@ export function heldPlanOf(workspace: HeldPlanSource): boolean {
   );
 }
 
+export const NEVER_HELD_A_PLAN = {
+  subscriptionId: null,
+  trialStartedAt: null,
+  trialEndsAt: null,
+  planExpiresAt: null,
+} satisfies Record<keyof HeldPlanSource, null>;
+
 export function entryStepOf(account: EntryCandidate): EntryStep | undefined {
   if (!account.billing || account.entitled || account.role !== 'owner') {
     return undefined;

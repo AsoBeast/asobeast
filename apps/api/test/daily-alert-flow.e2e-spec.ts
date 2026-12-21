@@ -2,6 +2,7 @@ import { getFlowProducerToken } from '@nestjs/bullmq';
 import { Store } from '@prisma/client';
 import { AlertBatchPayload } from '@asobeast/shared';
 import { FlowJob, FlowProducer, Job } from 'bullmq';
+import { AlertsWorker } from '../src/alerts/alerts.worker';
 import {
   createPipelineHarness,
   type PipelineHarness,
@@ -178,6 +179,13 @@ describe('Daily alert flow barrier (e2e)', () => {
     await pauseQueues(app);
     await harness.asWorkspace(() => pipeline.fanOutDaily());
     await pipelineWorker.process(root as Job);
+    await app
+      .get(AlertsWorker)
+      .process(
+        (await allJobs(QUEUES.ALERTS)).find(
+          (job) => job.name === JOBS.FLUSH_ALERTS,
+        ) as Job,
+      );
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(webhookDelivery.send).toHaveBeenCalledTimes(2);
     expect(
@@ -262,7 +270,9 @@ describe('Daily alert flow barrier (e2e)', () => {
       ).toBe(1);
     });
     await waitFor(async () => {
-      const alertJobs = await allJobs(QUEUES.ALERTS);
+      const alertJobs = (await allJobs(QUEUES.ALERTS)).filter(
+        (job) => job.name === JOBS.DELIVER_ALERT,
+      );
       expect(alertJobs).toHaveLength(1);
       expect(await alertJobs[0].getState()).toBe('completed');
       expect(webhookDelivery.send).toHaveBeenCalledTimes(1);

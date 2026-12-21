@@ -383,7 +383,7 @@ describe('BillingWebhookService', () => {
     expect(lastOutcome(update)).toBe('ignored');
   });
 
-  it('pauses a past_due trial that never paid and says the card was declined', async () => {
+  it('pauses a past_due trial that never paid and says the payment did not go through', async () => {
     const { service, notify, workspaceUpdate } = build({
       stored: { id: 'evt_1', processedAt: null, payload: eventOf() },
       subscription: subscriptionOf({ status: 'past_due' }),
@@ -396,14 +396,47 @@ describe('BillingWebhookService', () => {
       WORKSPACE,
       'billing.trial_charge_failed',
       expect.objectContaining({
-        subject: 'Your asobeast trial ended, but the card was declined',
+        subject:
+          'Your asobeast trial ended, but the payment did not go through',
       }) as Record<string, unknown>,
     );
+    const [, , mail] = notify.mock.calls[0] as [
+      string,
+      string,
+      { body: string[] },
+    ];
+    expect(mail.body[0]).toContain('your Indie plan, $10 per month,');
     const [args] = workspaceUpdate.mock.calls[0] as [
       { data: Record<string, unknown> },
     ];
     expect(args.data.plan).toBe('free');
     expect(args.data.dunningNotifiedAt).toBeInstanceOf(Date);
+  });
+
+  it('still tells of a declined first charge whose price it does not know', async () => {
+    const { service, notify, workspaceUpdate } = build({
+      stored: { id: 'evt_1', processedAt: null, payload: eventOf() },
+      subscription: subscriptionOf({
+        status: 'past_due',
+        items: {
+          data: [
+            { current_period_end: PERIOD_END, price: { id: 'price_retired' } },
+          ],
+        },
+      }),
+      neverPaid: true,
+    });
+
+    await service.process('evt_1');
+
+    const [, event, mail] = notify.mock.calls[0] as [
+      string,
+      string,
+      { body: string[] },
+    ];
+    expect(event).toBe('billing.trial_charge_failed');
+    expect(mail.body[0]).toContain('The first charge of your plan did not');
+    expect(workspaceUpdate).toHaveBeenCalled();
   });
 
   it('reopens truncated capacity when a paid plan takes effect', async () => {

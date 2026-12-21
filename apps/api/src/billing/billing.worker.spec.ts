@@ -1,13 +1,14 @@
 import { ConfigService } from '@nestjs/config';
-import { Queue } from 'bullmq';
+import { Job, Queue } from 'bullmq';
 import { Env } from '../config/env';
-import { JOBS } from '../jobs/jobs.types';
+import { JOBS, type BillingEventPayload } from '../jobs/jobs.types';
 import { SCHEDULE_RECHECK_MS } from '../jobs/schedule-registration';
 import { RedisOutageLog } from '../redis/redis-outage-log';
 import { BillingReconciler } from './billing-reconciler.service';
 import { BillingWebhookService } from './billing-webhook.service';
 import { BillingWorker } from './billing.worker';
 import { DowngradeWarner } from './downgrade-warner.service';
+import { PaymentReminders } from './payment-reminders.service';
 import { PriceCatalog } from './price-catalog';
 import { TrialNotifier } from './trial-notifier.service';
 
@@ -24,6 +25,7 @@ describe('BillingWorker schedules', () => {
       {} as BillingWebhookService,
       {} as BillingReconciler,
       {} as TrialNotifier,
+      {} as PaymentReminders,
       {} as DowngradeWarner,
       {} as PriceCatalog,
       config as unknown as ConfigService<Env, true>,
@@ -64,5 +66,31 @@ describe('BillingWorker schedules', () => {
     worker.onModuleDestroy();
     await jest.advanceTimersByTimeAsync(SCHEDULE_RECHECK_MS);
     expect(queue.getJobScheduler).toHaveBeenCalledTimes(4);
+  });
+
+  it('sends the trial emails, the payment reminders and the downgrade warnings hourly', async () => {
+    const order: string[] = [];
+    const sweeper = (name: string) => ({
+      sweep: () => Promise.resolve(order.push(name)),
+    });
+    const worker = new BillingWorker(
+      {} as Queue,
+      {} as BillingWebhookService,
+      {} as BillingReconciler,
+      sweeper('trials') as unknown as TrialNotifier,
+      sweeper('reminders') as unknown as PaymentReminders,
+      sweeper('downgrades') as unknown as DowngradeWarner,
+      {
+        refreshIfStale: () => Promise.resolve(),
+      } as unknown as PriceCatalog,
+      {} as ConfigService<Env, true>,
+      new RedisOutageLog(),
+    );
+
+    await worker.process({
+      name: JOBS.TRIAL_NOTICES,
+    } as Job<BillingEventPayload>);
+
+    expect(order).toEqual(['trials', 'reminders', 'downgrades']);
   });
 });
