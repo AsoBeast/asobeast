@@ -11,6 +11,10 @@ import { defineReadTool, seg, type ReadTool } from "./define";
 const REPLY_STATE_MEANINGS =
   "needs_reply: no reply yet; drafted: a reply is saved but not marked as replied; replied: the store shows a reply or it was marked as replied; updated: the reviewer edited the review after the Google Play reply, so read it again.";
 
+const SORT_MEANINGS =
+  "newest (default), or lowest for the lowest star scores first.";
+const SCORE_RANGE = `${QUERY_BOUNDS.reviewScore.min}-${QUERY_BOUNDS.reviewScore.max}`;
+
 const appId = z.string().describe("The app id from list_apps.");
 const score = z
   .number()
@@ -18,7 +22,7 @@ const score = z
   .min(QUERY_BOUNDS.reviewScore.min)
   .max(QUERY_BOUNDS.reviewScore.max)
   .optional()
-  .describe("Only reviews with this star score (1-5).");
+  .describe(`Only reviews with this star score (${SCORE_RANGE}).`);
 const version = z
   .string()
   .optional()
@@ -43,9 +47,7 @@ export const REVIEW_TOOLS: ReadTool[] = [
       from: from.describe(
         "Only reviews written on or after this UTC date (YYYY-MM-DD).",
       ),
-      sort: sort.describe(
-        "Order of the reviews: newest (default), or lowest for the lowest star scores first.",
-      ),
+      sort: sort.describe(`Order of the reviews: ${SORT_MEANINGS}`),
       limit: z
         .number()
         .int()
@@ -75,7 +77,7 @@ export const REVIEW_TOOLS: ReadTool[] = [
     inputSchema: z.object({
       appId,
       score: score.describe(
-        `Only count reviews with this star score (${QUERY_BOUNDS.reviewScore.min}-${QUERY_BOUNDS.reviewScore.max}). Phrases are still judged against reviews of every score.`,
+        `Only count reviews with this star score (${SCORE_RANGE}). Phrases are still judged against reviews of every score.`,
       ),
       version: version.describe(
         "Only reviews left on this app version, both for counting and for judging phrases.",
@@ -87,7 +89,7 @@ export const REVIEW_TOOLS: ReadTool[] = [
         `Only count reviews in this reply state. ${REPLY_STATE_MEANINGS} Phrases are still judged against reviews in every reply state.`,
       ),
       sort: sort.describe(
-        "Which reviews are read first when more match than are read: newest (default), or lowest for the lowest star scores first.",
+        `Which reviews are read first when more match than are read: ${SORT_MEANINGS}`,
       ),
     }),
     request: ({ appId, score, version, from, replyState, sort }) => ({
