@@ -9,7 +9,7 @@ import { Prisma } from '@prisma/client';
 import { Job, JobsOptions, Queue } from 'bullmq';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { AlertDeadline } from '../jobs/alert-deadline';
-import { reportJobFailure } from '../jobs/job-failure';
+import { reportFirstAndLastFailure } from '../jobs/job-failure';
 import { requireJobScope } from '../jobs/job-workspace';
 import {
   AlertDeadlinePayload,
@@ -144,7 +144,7 @@ export class AlertsWorker
   @OnWorkerEvent('failed')
   onFailed(job: Job | undefined, error: Error): void {
     if (job && DAILY_JOBS.has(job.name)) {
-      reportJobFailure(this.tracking, job, error);
+      reportFirstAndLastFailure(this.tracking, job, error);
     }
   }
 

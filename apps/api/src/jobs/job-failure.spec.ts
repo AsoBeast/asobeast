@@ -1,4 +1,4 @@
-import { reportJobFailure } from './job-failure';
+import { reportFirstAndLastFailure, reportJobFailure } from './job-failure';
 
 function jobOf(finishedOn: number | undefined) {
   return {
@@ -38,5 +38,43 @@ describe('reportJobFailure', () => {
     reportJobFailure({ capture }, undefined, error);
 
     expect(capture).toHaveBeenCalledWith(error, { tags: {} });
+  });
+});
+
+describe('reportFirstAndLastFailure', () => {
+  const job = (attemptsMade: number, finishedOn?: number) => ({
+    name: 'flush-alerts',
+    queueName: 'alerts',
+    attemptsMade,
+    finishedOn,
+  });
+
+  it.each([
+    [1, undefined, 1],
+    [2, undefined, 0],
+    [8, undefined, 0],
+    [9, Date.now(), 1],
+    [1, Date.now(), 1],
+  ])(
+    'reports a job after attempt %i that finished at %s %i times',
+    (attemptsMade, finishedOn, reports) => {
+      const tracking = { capture: jest.fn() };
+
+      reportFirstAndLastFailure(
+        tracking,
+        job(attemptsMade, finishedOn),
+        new Error('no database'),
+      );
+
+      expect(tracking.capture).toHaveBeenCalledTimes(reports);
+    },
+  );
+
+  it('reports a job BullMQ can no longer name once', () => {
+    const tracking = { capture: jest.fn() };
+
+    reportFirstAndLastFailure(tracking, undefined, new Error('stalled'));
+
+    expect(tracking.capture).toHaveBeenCalledTimes(1);
   });
 });

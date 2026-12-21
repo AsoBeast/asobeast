@@ -522,20 +522,22 @@ describe('AlertsWorker relay scheduling', () => {
   });
 
   it.each([
-    [JOBS.ALERT_DEADLINE, undefined, 0],
-    [JOBS.ALERT_DEADLINE, Date.now(), 1],
-    [JOBS.FLUSH_ALERTS, undefined, 0],
-    [JOBS.FLUSH_ALERTS, Date.now(), 1],
-    [JOBS.DELIVER_ALERT, Date.now(), 0],
-    [JOBS.DELIVER_EMAIL, Date.now(), 0],
-    [JOBS.RELAY_ALERTS, Date.now(), 0],
+    [JOBS.ALERT_DEADLINE, 1, undefined, 1],
+    [JOBS.ALERT_DEADLINE, 2, undefined, 0],
+    [JOBS.ALERT_DEADLINE, 9, Date.now(), 1],
+    [JOBS.FLUSH_ALERTS, 1, undefined, 1],
+    [JOBS.FLUSH_ALERTS, 4, undefined, 0],
+    [JOBS.FLUSH_ALERTS, 9, Date.now(), 1],
+    [JOBS.DELIVER_ALERT, 9, Date.now(), 0],
+    [JOBS.DELIVER_EMAIL, 9, Date.now(), 0],
+    [JOBS.RELAY_ALERTS, 1, Date.now(), 0],
   ])(
-    'reports a failed %s job that finished at %s %i times',
-    (name, finishedOn, reports) => {
+    'reports a failed %s job after attempt %i that finished at %s %i times',
+    (name, attemptsMade, finishedOn, reports) => {
       const { worker, tracking } = build();
 
       worker.onFailed(
-        { name, queueName: 'alerts', finishedOn } as Job,
+        { name, queueName: 'alerts', attemptsMade, finishedOn } as Job,
         new Error('no database'),
       );
 
