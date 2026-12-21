@@ -269,12 +269,21 @@ describe('Payment reminders', () => {
     await account('signup', {}, { emailVerifiedAt: daysAgo(2) });
     send.mockImplementationOnce(async ({ to }) => {
       await prisma.workspace.updateMany({
-        where: { users: { none: { email: to } } },
+        where: {
+          id: { in: ['ws_declined', 'ws_signup'] },
+          users: { none: { email: to } },
+        },
         data: { suspendedAt: NOW },
       });
     });
 
     await expect(reminders.sweep(NOW)).resolves.toBe(1);
     expect(send).toHaveBeenCalledTimes(1);
+    await expect(
+      prisma.workspace.findUniqueOrThrow({
+        where: { id: DEFAULT_WORKSPACE_ID },
+        select: { suspendedAt: true },
+      }),
+    ).resolves.toEqual({ suspendedAt: null });
   });
 });
