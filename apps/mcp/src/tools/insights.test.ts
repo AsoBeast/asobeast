@@ -205,6 +205,7 @@ describe("insight tools", () => {
       from: "2026-11-01",
       replyState: "needs_reply",
       sort: "lowest",
+      compare: "previous",
     });
 
     const [call] = calls;
@@ -215,6 +216,7 @@ describe("insight tools", () => {
     expect(url.searchParams.get("from")).toBe("2026-11-01");
     expect(url.searchParams.get("replyState")).toBe("needs_reply");
     expect(url.searchParams.get("sort")).toBe("lowest");
+    expect(url.searchParams.get("compare")).toBe("previous");
     expect(url.searchParams.has("version")).toBe(false);
     expect(url.searchParams.has("limit")).toBe(false);
   });

@@ -5,6 +5,8 @@ import {
   QUERY_BOUNDS,
   REVIEW_REPLY_STATES,
   REVIEW_SORTS,
+  REVIEW_THEME_CHANGES,
+  REVIEW_THEME_COMPARISONS,
 } from "@asobeast/shared";
 import {
   annotationsOf,
@@ -850,6 +852,7 @@ describe("the review_themes tool", () => {
         from: "2026-11-01",
         replyState: "needs_reply",
         sort: "lowest",
+        compare: "previous",
       }),
     ).toEqual({
       method: "GET",
@@ -860,6 +863,7 @@ describe("the review_themes tool", () => {
         from: "2026-11-01",
         replyState: "needs_reply",
         sort: "lowest",
+        compare: "previous",
       },
     });
   });
@@ -876,6 +880,7 @@ describe("the review_themes tool", () => {
         from: undefined,
         replyState: undefined,
         sort: undefined,
+        compare: undefined,
       },
     });
   });
@@ -897,6 +902,29 @@ describe("the review_themes tool", () => {
 
   it.each([["oldest"], ["highest"]])("refuses the sort %s", (sort) => {
     expect(accepts({ sort })).toBe(false);
+  });
+
+  it.each(REVIEW_THEME_COMPARISONS)("accepts the comparison %s", (compare) => {
+    expect(accepts({ compare, from: "2026-11-01" })).toBe(true);
+  });
+
+  it.each(["previous_year", "PREVIOUS", ""])(
+    "refuses the comparison %j",
+    (compare) => {
+      expect(accepts({ compare })).toBe(false);
+    },
+  );
+
+  it("says what a comparison adds and that it needs from", () => {
+    const compare = explained("compare");
+    expect(compare).toContain("together with from");
+    for (const change of REVIEW_THEME_CHANGES) {
+      expect(compare).toContain(change);
+    }
+    expect(compare).toContain("periodMentions");
+    expect(compare).toContain("previousMentions");
+    expect(compare).toContain("faded");
+    expect(compare).toContain("comparison is null when from is after today");
   });
 
   it.each(["2026-02-30", "yesterday", "2026-11-01T00:00:00Z"])(
@@ -928,6 +956,7 @@ describe("the review_themes tool", () => {
     expect(description).toContain("mentions");
     expect(description).toContain("negativeScoreMax");
     expect(description).toContain("no AI");
+    expect(description).toContain("compare=previous with from");
     expect(description).toContain(
       "nothing stood out or too few reviews matched",
     );
