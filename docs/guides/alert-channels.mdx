@@ -11,7 +11,7 @@ A Slack or Discord channel can carry a feed of new reviews: subscribe it to **Ne
 
 A long report is cut to what the tool accepts. A cut group ends with a **See all** link to the page in AsoBeast that lists every row, and apps that did not fit are counted at the end. The links need `WEB_PUBLIC_URL`; without it the report counts what it left out instead.
 
-When a tool answers `429`, the next attempt waits as long as the tool asked, up to 15 minutes, and the delivery history records the attempt as asked to retry. The delivery history, the settings row and the delete dialog name a chat webhook by its host and the start of its path, never by the token in its url. A url you paste for your own endpoint stays whole in the settings row, so you can tell several apart. The webhooks API still answers every url in full to members of the workspace, so treat API tokens with read access as able to read them.
+When a tool answers `429`, the next attempt waits as long as the tool asked, up to 15 minutes, or until the next [scheduled retry](/guides/alerts#choose-a-delivery-mode) when that is later, and the delivery history records the attempt as asked to retry. The delivery history, the settings row and the delete dialog name a chat webhook by its host and the start of its path, never by the token in its url. A url you paste for your own endpoint stays whole in the settings row, so you can tell several apart. The webhooks API still answers every url in full to members of the workspace, so treat API tokens with read access as able to read them.
 
 ## Discord
 

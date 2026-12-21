@@ -11,6 +11,7 @@ The daily pipeline has one job: capture every tracked keyword market once per UT
 ## Symptoms
 
 - The API logs `the daily run of <date> is not finished after 4 hours` and names the waiting, running and delayed jobs per store. A store with running jobs and few waiting ones is slow to answer. This is the earliest sign, [`ALERT_DEADLINE_HOURS`](/guides/alerts#when-the-run-is-late) after the start. Workspaces whose keywords were all checked by then have their report, and the others wait for the run to complete.
+- The API logs `the daily run of <date> is not finished after 12 hours` with the same counts when the run is still going at the cutoff. Every workspace has had the alerts recorded so far by then, without the actions of the workspaces that were not fully checked. Those follow, with everything checked later, in a second report when the run completes.
 - `daily.run.incomplete` pages, naming the workspaces that fell short.
 - `asobeast_workspace_daily_run_completed_seconds` sits well after the trigger, or does not move at all.
 - The health badge reports a stale pipeline, and `/admin/queues` shows waiting counts that do not drain.
