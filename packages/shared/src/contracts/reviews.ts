@@ -228,6 +228,10 @@ export interface ReviewThemes {
 }
 
 export const REVIEW_THEMES_BASELINE = 500;
+export const REVIEW_THEME_MIN_REVIEWS = 2;
+export const REVIEW_THEME_COMPARED_REVIEWS = 20;
+export const REVIEW_THEME_CHANGE_MENTIONS = 5;
+export const REVIEW_THEME_FADED_LIMIT = 3;
 
 const editedAfter = (
   reviewedAt: string | null | undefined,

@@ -1,13 +1,13 @@
 import {
   comparedThemes,
   newestFirst,
-  REVIEW_THEME_FADED_LIMIT,
   REVIEW_THEME_LIMITS,
   reviewThemes,
   themeChange,
   themeIgnoredWords,
   ThemeReview,
 } from './review-themes';
+import { REVIEW_THEME_FADED_LIMIT } from '@asobeast/shared';
 
 const OPTIONS = {
   languages: [],
