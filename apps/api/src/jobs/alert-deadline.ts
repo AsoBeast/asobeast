@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Store } from '@prisma/client';
 import { Job, Queue } from 'bullmq';
 import { ALERT_DELIVERY_JOB_OPTIONS } from '../alerts/alert-delivery-flow';
+import { AlertFlushService } from '../alerts/alert-flush.service';
 import { Env } from '../config/env';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { CollectedWorkspaceReports } from './collected-workspace-reports';
@@ -11,6 +12,7 @@ import { DailyRunLedger } from './daily-run-ledger';
 import { DefaultAlertsRun } from './default-alerts-run';
 import { JOB_PRIORITY } from './job-options';
 import {
+  alertCutoffJobId,
   alertDeadlineJobId,
   AlertDeadlinePayload,
   JOBS,
@@ -18,6 +20,8 @@ import {
 } from './jobs.types';
 
 const HOUR_MS = 3_600_000;
+
+export const ALERT_CUTOFF_HOURS = 12;
 
 @Injectable()
 export class AlertDeadline {
@@ -28,6 +32,7 @@ export class AlertDeadline {
     private readonly ledger: DailyRunLedger,
     private readonly defaultAlerts: DefaultAlertsRun,
     private readonly reports: CollectedWorkspaceReports,
+    private readonly alertFlush: AlertFlushService,
     private readonly tracking: ErrorTracking,
     @InjectQueue(QUEUES.ALERTS) private readonly alertsQueue: Queue,
     @InjectQueue(QUEUES.APP_STORE) private readonly appStoreQueue: Queue,
@@ -36,26 +41,29 @@ export class AlertDeadline {
 
   async schedule(date: string, startedAt: Date): Promise<void> {
     if (this.hours === 0) return;
-    const dueAt = startedAt.getTime() + this.hours * HOUR_MS;
-    await this.alertsQueue.add(
-      JOBS.ALERT_DEADLINE,
-      { date } satisfies AlertDeadlinePayload,
-      {
-        ...ALERT_DELIVERY_JOB_OPTIONS,
-        delay: Math.max(dueAt - Date.now(), 0),
-        jobId: alertDeadlineJobId(date),
-      },
-    );
+    await this.add({ date }, this.hours, alertDeadlineJobId(date), startedAt);
+    if (this.hours < ALERT_CUTOFF_HOURS) {
+      await this.add(
+        { date, final: true },
+        ALERT_CUTOFF_HOURS,
+        alertCutoffJobId(date),
+        startedAt,
+      );
+    }
   }
 
   async enforce(job: Job<AlertDeadlinePayload>): Promise<void> {
-    const { date, reported } = job.data;
+    const { date, reported, final } = job.data;
     if (this.hours === 0 || (await this.ledger.isCompleted(date))) return;
     if (!reported) {
-      await this.reportLateRun(date);
-      await job.updateData({ date, reported: true });
+      await this.reportLateRun(date, final ? ALERT_CUTOFF_HOURS : this.hours);
+      await job.updateData({ ...job.data, reported: true });
     }
     await this.defaultAlerts.run(date);
+    if (final) {
+      await this.sendEveryRecordedAlert();
+      return;
+    }
     const { sent, waiting, failure } = await this.reports.send(date);
     this.logger.log(
       `reports sent at the deadline ${JSON.stringify({ sent, waiting })}`,
@@ -63,17 +71,36 @@ export class AlertDeadline {
     if (failure) this.tracking.capture(failure);
   }
 
+  private add(
+    payload: AlertDeadlinePayload,
+    hours: number,
+    jobId: string,
+    startedAt: Date,
+  ): Promise<unknown> {
+    const dueAt = startedAt.getTime() + hours * HOUR_MS;
+    return this.alertsQueue.add(JOBS.ALERT_DEADLINE, payload, {
+      ...ALERT_DELIVERY_JOB_OPTIONS,
+      delay: Math.max(dueAt - Date.now(), 0),
+      jobId,
+    });
+  }
+
+  private async sendEveryRecordedAlert(): Promise<void> {
+    const sent = await this.alertFlush.flushEveryWorkspace();
+    this.logger.log(`alerts sent at the cutoff ${JSON.stringify(sent)}`);
+  }
+
   private get hours(): number {
     return this.config.get('ALERT_DEADLINE_HOURS', { infer: true });
   }
 
-  private async reportLateRun(date: string): Promise<void> {
+  private async reportLateRun(date: string, hours: number): Promise<void> {
     const left = await Promise.all([
       this.leftIn(Store.APP_STORE, this.appStoreQueue),
       this.leftIn(Store.GOOGLE_PLAY, this.gplayQueue),
     ]);
     const error = new Error(
-      `the daily run of ${date} is not finished after ${this.hours} hours: ${left.join(', ')}`,
+      `the daily run of ${date} is not finished after ${hours} hours: ${left.join(', ')}`,
     );
     this.logger.error(error.message);
     this.tracking.capture(error);

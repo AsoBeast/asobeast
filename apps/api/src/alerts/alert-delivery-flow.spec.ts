@@ -85,7 +85,8 @@ describe('createDeliveryFlows', () => {
 
     expect(flow.opts?.backoff).toEqual({ type: 'custom' });
     expect(flow.children?.[0].opts?.backoff).toEqual({ type: 'custom' });
-    expect(flow.opts?.attempts).toBe(3);
+    expect(flow.opts?.attempts).toBe(9);
+    expect(flow.children?.[0].opts?.attempts).toBe(9);
   });
 
   describe('with confirmed drops', () => {

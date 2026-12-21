@@ -16,6 +16,7 @@ import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { PrismaService } from '../prisma/prisma.service';
 import { SCHEDULE_RECHECK_MS } from '../jobs/schedule-registration';
 import { RedisOutageLog } from '../redis/redis-outage-log';
+import { ALERT_DELIVERY_JOB_OPTIONS } from './alert-delivery-flow';
 import type { AlertFlushService } from './alert-flush.service';
 import { AlertMail } from './alert-mail';
 import { alertBackoff, AlertsWorker } from './alerts.worker';
@@ -334,16 +335,43 @@ describe('AlertsWorker', () => {
 });
 
 describe('alertBackoff', () => {
-  it('waits as long as a rate limited service asked', () => {
-    expect(
-      alertBackoff(2, 'custom', new WebhookRateLimitedError(7000, 'x')),
-    ).toBe(7000);
+  it.each([
+    [1, 60_000],
+    [2, 5 * 60_000],
+    [3, 15 * 60_000],
+    [4, 30 * 60_000],
+    [5, 3_600_000],
+    [6, 2 * 3_600_000],
+    [7, 3 * 3_600_000],
+    [8, 4 * 3_600_000],
+  ])('waits the scheduled time after attempt %i', (attemptsMade, wait) => {
+    expect(alertBackoff(attemptsMade, 'custom', new Error('x'))).toBe(wait);
   });
 
-  it('backs off exponentially from five seconds for any other failure', () => {
-    expect(alertBackoff(1, 'custom', new Error('x'))).toBe(5000);
-    expect(alertBackoff(2, 'custom', new Error('x'))).toBe(10_000);
-    expect(alertBackoff(3)).toBe(20_000);
+  it('keeps trying for about eleven hours before it gives up', () => {
+    const waits = Array.from(
+      { length: ALERT_DELIVERY_JOB_OPTIONS.attempts - 1 },
+      (_, index) => alertBackoff(index + 1),
+    );
+
+    expect(ALERT_DELIVERY_JOB_OPTIONS.attempts).toBe(9);
+    expect(waits.reduce((sum, wait) => sum + wait, 0)).toBe(39_060_000);
+  });
+
+  it('never waits less than scheduled when a service asks for a shorter wait', () => {
+    expect(
+      alertBackoff(1, 'custom', new WebhookRateLimitedError(1_000, 'x')),
+    ).toBe(60_000);
+  });
+
+  it('waits as long as a rate limited service asked when that is longer', () => {
+    expect(
+      alertBackoff(1, 'custom', new WebhookRateLimitedError(600_000, 'x')),
+    ).toBe(600_000);
+  });
+
+  it('waits the last scheduled time for an attempt past the table', () => {
+    expect(alertBackoff(12)).toBe(4 * 3_600_000);
   });
 });
 
@@ -494,26 +522,68 @@ describe('AlertsWorker relay scheduling', () => {
   });
 
   it.each([
-    [JOBS.ALERT_DEADLINE, undefined, 0],
-    [JOBS.ALERT_DEADLINE, Date.now(), 1],
-    [JOBS.FLUSH_ALERTS, undefined, 0],
-    [JOBS.FLUSH_ALERTS, Date.now(), 1],
-    [JOBS.DELIVER_ALERT, Date.now(), 0],
-    [JOBS.DELIVER_EMAIL, Date.now(), 0],
-    [JOBS.RELAY_ALERTS, Date.now(), 0],
+    [JOBS.ALERT_DEADLINE, 1, undefined, 1],
+    [JOBS.ALERT_DEADLINE, 2, undefined, 0],
+    [JOBS.ALERT_DEADLINE, 9, Date.now(), 1],
+    [JOBS.FLUSH_ALERTS, 1, undefined, 1],
+    [JOBS.FLUSH_ALERTS, 4, undefined, 0],
+    [JOBS.FLUSH_ALERTS, 9, Date.now(), 1],
+    [JOBS.DELIVER_ALERT, 9, Date.now(), 0],
+    [JOBS.DELIVER_EMAIL, 3, undefined, 0],
+    [JOBS.DELIVER_EMAIL, 9, Date.now(), 1],
+    [JOBS.RELAY_ALERTS, 1, Date.now(), 0],
   ])(
-    'reports a failed %s job that finished at %s %i times',
-    (name, finishedOn, reports) => {
+    'reports a failed %s job after attempt %i that finished at %s %i times',
+    (name, attemptsMade, finishedOn, reports) => {
       const { worker, tracking } = build();
 
       worker.onFailed(
-        { name, queueName: 'alerts', finishedOn } as Job,
+        {
+          name,
+          queueName: 'alerts',
+          attemptsMade,
+          finishedOn,
+          data: { workspaceId: 'ws_a', emailAlertId: 'ea_1' },
+        } as Job,
         new Error('no database'),
       );
 
       expect(tracking.capture).toHaveBeenCalledTimes(reports);
     },
   );
+
+  it('reports an undelivered alert email by its id, never by its address', () => {
+    const { worker, tracking } = build();
+
+    worker.onFailed(
+      {
+        name: JOBS.DELIVER_EMAIL,
+        queueName: 'alerts',
+        attemptsMade: 9,
+        finishedOn: Date.now(),
+        data: { workspaceId: 'ws_a', emailAlertId: 'ea_1', payload },
+      } as unknown as Job,
+      new Error('550 5.1.1 <ops@example.com>: Recipient address rejected'),
+    );
+
+    expect(tracking.capture).toHaveBeenCalledTimes(1);
+    const [[error, context]] = tracking.capture.mock.calls as [
+      [Error, unknown],
+    ];
+    expect(error.message).toBe(
+      'an alert email was not delivered and will not be tried again',
+    );
+    expect(error.cause).toBeUndefined();
+    expect(context).toEqual({
+      transaction: JOBS.DELIVER_EMAIL,
+      tags: {
+        job: JOBS.DELIVER_EMAIL,
+        queue: 'alerts',
+        workspace: 'ws_a',
+        emailAlert: 'ea_1',
+      },
+    });
+  });
 
   it('reports no job that BullMQ can no longer name', () => {
     const { worker, tracking } = build();

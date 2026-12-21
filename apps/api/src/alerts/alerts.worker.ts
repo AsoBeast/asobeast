@@ -9,8 +9,10 @@ import { Prisma } from '@prisma/client';
 import { Job, JobsOptions, Queue } from 'bullmq';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { AlertDeadline } from '../jobs/alert-deadline';
-import { reportJobFailure } from '../jobs/job-failure';
-import { JOB_OPTIONS } from '../jobs/job-options';
+import {
+  reportFirstAndLastFailure,
+  reportJobFailure,
+} from '../jobs/job-failure';
 import { requireJobScope } from '../jobs/job-workspace';
 import {
   AlertDeadlinePayload,
@@ -24,6 +26,7 @@ import { registerInBackground } from '../jobs/schedule-registration';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisOutageLog } from '../redis/redis-outage-log';
+import { ALERT_RETRY_DELAYS_MS } from './alert-delivery-flow';
 import { AlertFlushService } from './alert-flush.service';
 import { AlertMail } from './alert-mail';
 import { DefaultAlertIntro } from './default-alert-intro';
@@ -37,8 +40,13 @@ export function alertBackoff(
   _type?: string,
   error?: Error,
 ): number {
-  if (error instanceof WebhookRateLimitedError) return error.retryAfterMs;
-  return JOB_OPTIONS.backoff.delay * 2 ** (attemptsMade - 1);
+  const scheduled =
+    ALERT_RETRY_DELAYS_MS[
+      Math.min(Math.max(attemptsMade, 1), ALERT_RETRY_DELAYS_MS.length) - 1
+    ];
+  return error instanceof WebhookRateLimitedError
+    ? Math.max(error.retryAfterMs, scheduled)
+    : scheduled;
 }
 
 type AlertJob = Job<DeliverAlertPayload | DeliverEmailPayload>;
@@ -47,6 +55,13 @@ type DeadlineJob = Job<AlertDeadlinePayload>;
 function isDeadline(job: AlertJob | DeadlineJob): job is DeadlineJob {
   return job.name === JOBS.ALERT_DEADLINE;
 }
+
+function isEmailJob(job: Job): job is Job<DeliverEmailPayload> {
+  return job.name === JOBS.DELIVER_EMAIL;
+}
+
+const UNDELIVERED_EMAIL =
+  'an alert email was not delivered and will not be tried again';
 
 const DAILY_JOBS: ReadonlySet<string> = new Set([
   JOBS.ALERT_DEADLINE,
@@ -138,14 +153,23 @@ export class AlertsWorker
 
   @OnWorkerEvent('failed')
   onFailed(job: Job | undefined, error: Error): void {
-    if (job && DAILY_JOBS.has(job.name)) {
-      reportJobFailure(this.tracking, job, error);
+    if (!job) return;
+    if (DAILY_JOBS.has(job.name)) {
+      reportFirstAndLastFailure(this.tracking, job, error);
+      return;
+    }
+    if (isEmailJob(job)) {
+      const { workspaceId, emailAlertId } = job.data;
+      reportJobFailure(this.tracking, job, new Error(UNDELIVERED_EMAIL), {
+        workspace: workspaceId,
+        emailAlert: emailAlertId,
+      });
     }
   }
 
   private async deliver(job: AlertJob): Promise<void> {
-    if (job.name === JOBS.DELIVER_EMAIL) {
-      await this.deliverEmail(job as Job<DeliverEmailPayload>);
+    if (isEmailJob(job)) {
+      await this.deliverEmail(job);
       return;
     }
     await this.deliverWebhook(job as Job<DeliverAlertPayload>);

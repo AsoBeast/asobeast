@@ -81,6 +81,7 @@ describe('InstantDeliveries', () => {
       JOBS.DELIVER_ALERT,
       expect.objectContaining({ webhookId: 'w1' }),
       expect.objectContaining({
+        attempts: 9,
         backoff: { type: 'custom' },
         removeOnComplete: { age: 604800 },
       }),

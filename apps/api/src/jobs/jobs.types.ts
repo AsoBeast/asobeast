@@ -99,6 +99,7 @@ export interface DailyCompletePayload extends FanOutSummary {
 export interface AlertDeadlinePayload {
   date: string;
   reported?: boolean;
+  final?: boolean;
 }
 
 export interface RefreshAppPayload extends WorkspaceJobPayload {
@@ -213,6 +214,10 @@ export function dailyCompleteJobId(date: string): string {
 
 export function alertDeadlineJobId(date: string): string {
   return `alert-deadline~${date}`;
+}
+
+export function alertCutoffJobId(date: string): string {
+  return `${alertDeadlineJobId(date)}~final`;
 }
 
 export function dailyRunJobId(date: string): string {
