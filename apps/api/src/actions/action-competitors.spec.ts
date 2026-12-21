@@ -341,6 +341,32 @@ describe('loadCompetitorRows', () => {
     expect(rows.rankings).toHaveLength(workspace.theirs.length);
   });
 
+  it('keeps every row of a competitor rank read too large to spread', async () => {
+    const workspace = workspaceOf(0);
+    const prisma = prismaOver(workspace);
+    const row: RankingRow = {
+      appId: 'comp_0',
+      keywordId: 'kw_0',
+      date: dayAt(1),
+      position: 5,
+    };
+    const rowsPerRead = 500_000;
+    prisma.keywordRanking.findMany.mockImplementation(() =>
+      Promise.resolve(Array.from({ length: rowsPerRead }, () => row)),
+    );
+
+    const rows = await loadCompetitorRows(
+      prisma as unknown as PrismaService,
+      workspace.live,
+      ownByApp(workspace),
+      NOW,
+    );
+
+    const reads = prisma.keywordRanking.findMany.mock.calls.length;
+    expect(reads).toBeGreaterThan(0);
+    expect(rows.rankings).toHaveLength(reads * rowsPerRead);
+  });
+
   it('reads no competitor ranks when no competitor changed', async () => {
     const workspace = { ...workspaceOf(1), changes: [] };
     const prisma = prismaOver(workspace);

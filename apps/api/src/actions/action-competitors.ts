@@ -165,11 +165,11 @@ export async function loadCompetitorRows(
       select: { appId: true, storeUpdatedAt: true },
     }),
   ]);
-  const rankings: CompetitorRankingRow[] = [];
+  const rankingsByPair: CompetitorRankingRow[][] = [];
   for (const pair of overtakePairs(live, ownChecksByApp, changes)) {
-    rankings.push(...(await competitorRankings(prisma, pair, now)));
+    rankingsByPair.push(await competitorRankings(prisma, pair, now));
   }
-  return { changes, rankings, snapshots };
+  return { changes, rankings: rankingsByPair.flat(), snapshots };
 }
 
 function competitorChangesFor(
