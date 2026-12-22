@@ -1,6 +1,10 @@
 import type { Job } from 'bullmq';
 import { isDatabaseUnavailable } from '../prisma/database-fault';
-import { ProxyPoolUnavailableError } from '../store-providers/egress/proxy-pool.service';
+import {
+  ProxyAccountRefusedError,
+  ProxyPoolUnavailableError,
+} from '../store-providers/egress/proxy-pool.service';
+import { isWeeklyScore } from './jobs.types';
 
 export const BUSY_POOL_LIMIT_MS = 24 * 60 * 60_000;
 export const DATABASE_RETRY_MS = 5_000;
@@ -18,4 +22,17 @@ export function busyPoolRetryAt(
   const delay = retryDelayOf(error);
   if (delay === null || now - job.timestamp >= BUSY_POOL_LIMIT_MS) return null;
   return now + delay;
+}
+
+export function endsQuietly(
+  job: Pick<Job, 'name' | 'id' | 'timestamp'>,
+  error: unknown,
+  now = Date.now(),
+): error is ProxyPoolUnavailableError {
+  return (
+    error instanceof ProxyPoolUnavailableError &&
+    !(error instanceof ProxyAccountRefusedError) &&
+    isWeeklyScore(job) &&
+    busyPoolRetryAt(job, error, now) === null
+  );
 }
