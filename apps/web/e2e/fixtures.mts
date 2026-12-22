@@ -4544,6 +4544,32 @@ DATASETS[APP_REPLIES_ID] = {
   },
 };
 
+export const APP_BULK_MARK_ID = "app-bulk-mark";
+export const BULK_MARK_WAITING = 210;
+
+const bulkMarkReview = (index: number): ReviewItem => ({
+  ...structuredClone(APP_1_REVIEWS.reviews[0]),
+  id: `bulk-${index}`,
+  reviewId: `store-bulk-${index}`,
+  userName: `Reader ${index}`,
+  score: 3,
+  title: `Waiting ${index}`,
+  text: `Review number ${index} waits for an answer.`,
+  reviewedAt: utcTimestampDaysAgo(10 + index),
+});
+
+DATASETS[APP_BULK_MARK_ID] = {
+  ...DATASETS[APP_REPLIES_ID],
+  detail: { ...APP_1_DETAIL, id: APP_BULK_MARK_ID, name: "Bulk Mark Lab" },
+  reviews: {
+    versions: APP_1_REVIEWS.versions,
+    total: BULK_MARK_WAITING,
+    reviews: Array.from({ length: BULK_MARK_WAITING }, (_, index) =>
+      bulkMarkReview(index + 1),
+    ),
+  },
+};
+
 const replyStatsReviews = (): ReviewList => {
   const { reviews, versions } = DATASETS[APP_REPLIES_ID].reviews;
   return {
@@ -4580,6 +4606,14 @@ export const APP_REPLY_STATS_MARK_ID = replyStatsApp("app-reply-stats-mark");
 export const APP_REPLY_STATS_RIVAL_ID = replyStatsApp("app-reply-stats-rival", {
   isCompetitor: true,
 });
+
+export const APP_BULK_REPLIED_ID = replyStatsApp("app-bulk-replied", {
+  name: "Bulk Replied Lab",
+});
+export const APP_BULK_REPLIED_FOCUS_ID = replyStatsApp(
+  "app-bulk-replied-focus",
+  { name: "Bulk Replied Focus Lab" },
+);
 
 export const APP_POSTING_ID = "app-posting";
 

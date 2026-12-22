@@ -19,6 +19,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "new",
+        title: "Mark many reviews as replied at once",
+        text: "Answered your reviews somewhere else before? Tick them on the Reviews page of an app, or select all shown, and mark them as replied together. Drafts keep their text, and Undo takes the marks off again.",
+      },
+      {
+        kind: "new",
         title: "Replies from App Store Connect show on their own",
         text: "Connect App Store Connect, and a reply you write there appears on the review here within a day, so you no longer mark it as replied by hand. Edits and removals follow.",
       },

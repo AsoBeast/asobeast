@@ -145,6 +145,7 @@ import {
   findReview,
   guidelinesOf,
   listReviews,
+  markReplies,
   patchReply,
   postReply,
   REPLY_POST_COOKIE,
@@ -339,6 +340,7 @@ import type {
   AppAnnotationCreateRequest,
   AppAnnotationItem,
   AppDetail,
+  ReviewReplyBulkMarkRequest,
   ReviewReplyDraftRequest,
   ReviewTranslationRequest,
   ReviewReplyGuidelines,
@@ -6396,6 +6398,20 @@ const routes: Route[] = [
         replyAnswer(res, path, 200, () => ({
           guidelines: setGuidelines(id, body.guidelines ?? ""),
         }));
+      });
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/apps\/([^/]+)\/reviews\/replied$/,
+    handler: ([id], req, res) => {
+      withBody<ReviewReplyBulkMarkRequest>(req, res, (body) => {
+        const path = req.url ?? "/";
+        const dataset = DATASETS[id];
+        if (!dataset) return json(res, 404, errorEnvelope(404, path));
+        replyAnswer(res, path, 200, () =>
+          markReplies(id, dataset.detail.store, dataset.reviews, body),
+        );
       });
     },
   },

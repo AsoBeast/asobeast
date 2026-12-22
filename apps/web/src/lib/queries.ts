@@ -1746,7 +1746,13 @@ export function markReviewReplies(
     client.setQueryData(
       queryKey,
       current.reduce(
-        (next, review) => withReviewRow(next, filters, marked(review), review),
+        (next, review) =>
+          withReviewReply(
+            next,
+            filters,
+            review,
+            markedReply(review.reply, replied, at),
+          ),
         list,
       ),
     );

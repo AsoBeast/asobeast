@@ -21,6 +21,7 @@ import { openEmbedded } from "./embedded-checkout.mts";
 import {
   APP_GP_DETAIL,
   APP_GP_SERP_MOVERS,
+  APP_BULK_REPLIED_FOCUS_ID,
   APP_CLASS_FOCUS_ID,
   APP_IMPORT_FOCUS_ID,
   APP_POSTING_FOCUS_ID,
@@ -117,6 +118,36 @@ test("choosing a keyword type from the keyboard returns focus to the row menu", 
   expect(
     await page.evaluate(() => document.activeElement === document.body),
   ).toBe(false);
+});
+
+test("a bulk mark keeps focus while it runs and hands it to the next review", async ({
+  page,
+  request,
+}) => {
+  await request.post(
+    `${MOCK_API_URL}/__reset/review-replies/${APP_BULK_REPLIED_FOCUS_ID}`,
+    { failOnStatusCode: true },
+  );
+  await page.goto(
+    `/apps/${APP_BULK_REPLIED_FOCUS_ID}/reviews?replyState=needs_reply`,
+  );
+  const held = await holdRequest(page, /\/reviews\/replied$/, "POST");
+  const first = page.getByRole("checkbox", { name: /^Select the .*Casey/ });
+  await (await hydrated(first)).focus();
+  await page.keyboard.press("Space");
+  const mark = page
+    .getByRole("group", { name: "Bulk review actions" })
+    .getByRole("button", { name: "Mark as replied" });
+
+  await pressFromKeyboard(mark);
+  await expect(mark).toHaveAttribute("aria-disabled", "true");
+  await expect(mark).toBeFocused();
+  held.release();
+
+  await expect(first).toHaveCount(0);
+  await expect(
+    page.getByRole("checkbox", { name: /^Select the .*Anonymous/ }),
+  ).toBeFocused();
 });
 
 test("Save and next keeps focus while it saves and hands it to the next reply", async ({

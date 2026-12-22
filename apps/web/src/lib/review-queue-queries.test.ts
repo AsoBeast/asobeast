@@ -373,6 +373,21 @@ describe("markReviewReplies", () => {
     });
   });
 
+  it("changes only the reply of a row two lists hold in different versions", () => {
+    const client = clientWithTwo();
+    const { counts } = client.getQueryData<ReviewList>(LOW_KEY) ?? {};
+    client.setQueryData(
+      LOW_KEY,
+      listOf([{ ...REVIEW, text: "Text before the edit" }], counts),
+    );
+
+    markReviewReplies(client, APP, [REVIEW], true);
+
+    const row = client.getQueryData<ReviewList>(LIST_KEY)?.reviews[0];
+    expect(row?.text).toBe("Broken");
+    expect(row?.reply?.repliedAt).toBeTruthy();
+  });
+
   it("takes the mark off again, back to the draft or to no reply", () => {
     const client = clientWithTwo();
     const before = [LIST_KEY, LOW_KEY].map(

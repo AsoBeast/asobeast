@@ -30,8 +30,15 @@ Writing and drafting:
 The composer:
 
 - It works without an AI key; AI only fills the textarea. `measureReply` (`components/reviews/reply-text.ts`) measures the trimmed text the service counts, so the counter, `aria-invalid`, **Copy** and **Mark as replied** agree.
-- A variable left in the text holds **Post**, **Copy** and **Mark as replied** back, read from the text itself through `replyVariablesIn`, so a reload or a typed `{author}` is held too. Saving the draft and **Undo** on a marked reply stay possible. `ReplyTemplatesMenu` fills the field only through `fillReplyTemplate`, asks before it replaces another text and saves nothing by itself.
+- A variable left in the text holds the composer's **Post**, **Copy** and **Mark as replied** back, read from the text itself through `replyVariablesIn`, so a reload or a typed `{author}` is held too. Saving the draft and **Undo** on a marked reply stay possible. `ReplyTemplatesMenu` fills the field only through `fillReplyTemplate`, asks before it replaces another text and saves nothing by itself.
 - It never discards on blur: emptied text shows a hint, and **Discard** behind its confirmation is the only way to remove a reply (it also removes the mark and the draft's provenance).
+
+Marking several reviews (the reviews page of one app, never `/reviews`):
+
+- The selection is component state in `ReviewsList` (`useReviewSelection`), cleared for good when a filter, the order or the search changes and always narrowed to the rows shown, so nothing hidden is ever sent. Every row has a checkbox; the server skips an answered one and the toast counts it (`bulkMarkReport`).
+- `useBulkMark` is not optimistic: `changed` alone decides what `markReviewReplies` patches. **Undo** sends those rows back from its own copies, because the reload may have dropped them from every list, and it never waits behind a running mark. A draft with a variable left in it can be marked here, because the mark says the review was answered elsewhere.
+- After a mark or its **Undo** the lists of the app load again (`invalidateReviewBulkMark`), so the next waiting reviews arrive, unless a composer is open, which is asked when the answer arrives. The reload is never awaited in a mutation callback: `reviewsOptions` reads through `readBetweenSaves`, which waits for that mutation to end.
+- The mark waits for a running reply save (`repliesSaved`), because ticking a box blurs an open composer and a late answer of that save would paint over the mark.
 
 Templates:
 

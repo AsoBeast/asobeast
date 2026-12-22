@@ -1,11 +1,14 @@
 import {
   countChars,
   countMaxLengthChars,
+  QUERY_BOUNDS,
   REVIEW_REPLY_GUIDELINES_MAX,
   REVIEW_REPLY_LIMITS,
   replyStateOf,
   type ReviewItem,
   type ReviewList,
+  type ReviewReplyBulkMarkRequest,
+  type ReviewReplyBulkMarkResult,
   type ReviewReplyDraftRequest,
   type ReviewReplyDraftResult,
   type ReviewReplyItem,
@@ -244,6 +247,31 @@ export function patchReply(
   const removed = body.replied === false && next.text === "";
   replies.set(keyOf(appId, review.id), removed ? null : next);
   return next;
+}
+
+export function markReplies(
+  appId: string,
+  store: Store,
+  list: ReviewList,
+  { reviewIds, replied }: ReviewReplyBulkMarkRequest,
+): ReviewReplyBulkMarkResult {
+  const { min, max } = QUERY_BOUNDS.reviewBulkIds;
+  if (reviewIds.length < min || reviewIds.length > max) {
+    throw new ReplyRefusal(
+      `reviewIds must contain no more than ${max} elements`,
+    );
+  }
+  const reviews = [...new Set(reviewIds)].map((reviewId) => {
+    const review = findReview(appId, list, reviewId);
+    if (!review) throw new ReplyRefusal(`Review ${reviewId} not found`, 404);
+    return review;
+  });
+  const changing = reviews.filter(
+    (review) =>
+      !review.repliedAt && Boolean(review.reply?.repliedAt) !== replied,
+  );
+  for (const review of changing) patchReply(appId, store, review, { replied });
+  return { changed: changing.map(({ id }) => id) };
 }
 
 function refuseStoreChange(
