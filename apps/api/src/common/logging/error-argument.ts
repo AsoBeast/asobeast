@@ -1,7 +1,8 @@
 import { REDACTED, keepErrorClass } from './log-redaction';
 
-const ATOM = String.raw`[^\s@<>()[\]"'\x60,;:=/\\]`;
-const LOCAL_PART = `(?:"[^"\\n]{1,64}"|(?<!${ATOM}'?)${ATOM}+(?:'${ATOM}+)*)`;
+const ATOM = String.raw`[^\s@<>()[\]"\x60,;:=/\\]`;
+const QUOTED = String.raw`"(?:[^"\\\n]|\\.){1,64}"`;
+const LOCAL_PART = `(?:${QUOTED}|(?<!${ATOM})${ATOM}+)`;
 const DOMAIN = String.raw`(?:[\p{L}\p{N}-]{1,63}\.){1,10}\p{L}[\p{L}\p{N}-]{1,62}`;
 const EMAIL_ADDRESS = new RegExp(`${LOCAL_PART}(?:@|%40)${DOMAIN}`, 'gu');
 

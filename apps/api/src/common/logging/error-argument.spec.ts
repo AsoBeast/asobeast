@@ -178,7 +178,11 @@ describe('an error passed after the message', () => {
   it.each([
     'jane%40example.com',
     '"jane doe"@example.com',
+    '"jane\\" doe"@example.com',
     "jane.o'brien@example.com",
+    "jane''doe@example.com",
+    "jane'@example.com",
+    "'jane@example.com",
     'jane.doe+aso@example.com',
     'JANE@mail.example.co.uk',
     'jane@пример.рф',
@@ -217,6 +221,7 @@ describe('an error passed after the message', () => {
     "a'".repeat(REQUEST_BODY_LIMIT_BYTES / 2),
     "a''".repeat(REQUEST_BODY_LIMIT_BYTES / 3),
     '"'.repeat(REQUEST_BODY_LIMIT_BYTES),
+    '"\\'.repeat(REQUEST_BODY_LIMIT_BYTES / 2),
     '{\n'.repeat(REQUEST_BODY_LIMIT_BYTES / 2),
   ])('masks a body-sized run in linear time', (text) => {
     const started = performance.now();
