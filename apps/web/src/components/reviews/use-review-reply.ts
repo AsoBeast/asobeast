@@ -23,10 +23,15 @@ import {
   upsertReviewReply,
 } from "@/lib/queries";
 import {
+  bulkMarksEnded,
   REVIEW_REPLY_SAVE,
   REVIEW_REPLY_STORE,
 } from "@/lib/review-queue-reads";
 import { storeReplyChange } from "./store-reply-change";
+
+interface InTurn {
+  ready: Promise<unknown>;
+}
 
 interface QueuedSave {
   text: string;
@@ -44,24 +49,34 @@ export function useReviewReply(appId: string, review: ReviewItem) {
   const lastSave = useRef<Promise<unknown>>(Promise.resolve());
   const lastQueued = useRef<QueuedSave | null>(null);
   const [saveQueued, setSaveQueued] = useState(false);
+  const earlierWrites = useCallback(
+    () => Promise.all([lastSave.current, bulkMarksEnded(queryClient)]),
+    [queryClient],
+  );
   const seed = (reply: ReviewReplyItem | null) =>
     upsertReviewReply(queryClient, appId, review, reply);
   const onSettled = () => invalidateReviewReplyMutation(queryClient, appId);
 
   const saving = useMutation({
     mutationKey: REVIEW_REPLY_SAVE,
-    mutationFn: (text: string) => patchReviewReply(appId, review.id, { text }),
+    mutationFn: async ({ text, ready }: { text: string } & InTurn) => {
+      await ready;
+      return patchReviewReply(appId, review.id, { text });
+    },
     onSuccess: seed,
     onSettled,
     onError: failWith("Could not save the reply"),
   });
   const patching = useMutation({
     mutationKey: REVIEW_REPLY_SAVE,
-    mutationFn: async (body: ReviewReplyPatchRequest) => {
-      await lastSave.current;
+    mutationFn: async ({
+      body,
+      ready,
+    }: { body: ReviewReplyPatchRequest } & InTurn) => {
+      await ready;
       return patchReviewReply(appId, review.id, body);
     },
-    onSuccess: (reply, body) => seed(removedBy(body, reply) ? null : reply),
+    onSuccess: (reply, { body }) => seed(removedBy(body, reply) ? null : reply),
     onSettled,
     onError: failWith("Could not save the reply"),
   });
@@ -91,8 +106,8 @@ export function useReviewReply(appId: string, review: ReviewItem) {
   });
   const discarding = useMutation({
     mutationKey: REVIEW_REPLY_SAVE,
-    mutationFn: async () => {
-      await lastSave.current;
+    mutationFn: async ({ ready }: InTurn) => {
+      await ready;
       return deleteReviewReply(appId, review.id);
     },
     onSuccess: () => seed(null),
@@ -103,7 +118,7 @@ export function useReviewReply(appId: string, review: ReviewItem) {
     (text: string) => {
       const queued = lastQueued.current;
       if (queued?.text === text) return queued.pending;
-      const pending = lastSave.current.then(() => saving.mutateAsync(text));
+      const pending = saving.mutateAsync({ text, ready: earlierWrites() });
       const entry = { text, pending };
       lastQueued.current = entry;
       setSaveQueued(true);
@@ -115,14 +130,20 @@ export function useReviewReply(appId: string, review: ReviewItem) {
       });
       return pending;
     },
-    [saving.mutateAsync],
+    [saving.mutateAsync, earlierWrites],
+  );
+
+  const mark = useCallback(
+    (body: ReviewReplyPatchRequest) =>
+      patching.mutateAsync({ body, ready: earlierWrites() }),
+    [patching.mutateAsync, earlierWrites],
   );
 
   return {
     save,
     saveQueued,
-    mark: patching.mutateAsync,
-    discard: discarding.mutateAsync,
+    mark,
+    discard: () => discarding.mutateAsync({ ready: earlierWrites() }),
     post: posting.mutateAsync,
     withdraw: withdrawing.mutateAsync,
     pending:

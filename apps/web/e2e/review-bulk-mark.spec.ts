@@ -386,6 +386,32 @@ test("a mark waits for a running Undo of the same review", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("a reply typed while a mark runs is saved after it", async ({ page }) => {
+  const order: string[] = [];
+  await page.route(REPLIED, async (route) => {
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 2_500));
+    order.push("mark answered");
+    await route.fulfill({ response });
+  });
+  page.on("request", (request) => {
+    if (/\/reviews\/rep-3\/reply$/.test(request.url())) order.push("text sent");
+  });
+  await open(page, `${FEW}?reply=rep-3`);
+  await box(page, "Anonymous").check();
+  await markButton(page).click();
+  const text = page.getByRole("textbox", { name: "Reply text" });
+  await text.fill("Dark mode ships next month.");
+  await text.blur();
+
+  await expect.poll(() => order.length, { timeout: 8_000 }).toBe(2);
+  expect(order).toEqual(["mark answered", "text sent"]);
+  await expect(
+    articleOf(page, "Please add dark mode.").getByText("Marked replied"),
+  ).toBeVisible();
+  await expect(text).toHaveValue("Dark mode ships next month.");
+});
+
 test("Undo after the filter changed puts the counts right", async ({
   page,
 }) => {

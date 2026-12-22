@@ -32,6 +32,9 @@ export function keepLoadedPages(loaded: unknown, fetched: unknown): unknown {
   );
 }
 
+const isRunning = (client: QueryClient, keys: readonly MutationKey[]) =>
+  keys.some((mutationKey) => client.isMutating({ mutationKey }) > 0);
+
 function mutationsReach(
   client: QueryClient,
   reached: () => boolean,
@@ -46,33 +49,42 @@ function mutationsReach(
   });
 }
 
-const isRunning = (client: QueryClient, keys: readonly MutationKey[]) =>
-  keys.some((mutationKey) => client.isMutating({ mutationKey }) > 0);
+const running = (client: QueryClient, mutationKey: MutationKey) =>
+  client.getMutationCache().findAll({ mutationKey, status: "pending" });
 
-const writesEnded = (client: QueryClient, keys: readonly MutationKey[]) =>
-  mutationsReach(client, () => !isRunning(client, keys));
+const ended = (client: QueryClient, writes: readonly Mutation[]) =>
+  mutationsReach(client, () =>
+    writes.every(({ state }) => state.status !== "pending"),
+  );
 
-export const repliesSaved = (client: QueryClient): Promise<void> =>
-  writesEnded(client, [REVIEW_REPLY_SAVE]);
+export interface BulkMark {
+  reviews: readonly ReviewItem[];
+  ready: Promise<unknown>;
+}
 
-const markedBy = ({ state }: Mutation) =>
-  state.variables as readonly ReviewItem[];
+const isBulkMark = (variables: unknown): variables is BulkMark =>
+  typeof variables === "object" &&
+  variables !== null &&
+  "reviews" in variables &&
+  Array.isArray(variables.reviews);
 
-export function earlierMarksEnded(
+export const bulkMarksEnded = (client: QueryClient): Promise<void> =>
+  ended(client, running(client, REVIEW_REPLY_BULK));
+
+export function bulkMarkInTurn(
   client: QueryClient,
   reviews: readonly ReviewItem[],
-): Promise<void> {
+): BulkMark {
   const ids = new Set(reviews.map(({ id }) => id));
-  const running = client
-    .getMutationCache()
-    .findAll({ mutationKey: REVIEW_REPLY_BULK, status: "pending" });
-  const own = running.findIndex((mark) => markedBy(mark) === reviews);
-  const earlier = running
-    .slice(0, own)
-    .filter((mark) => markedBy(mark).some(({ id }) => ids.has(id)));
-  return mutationsReach(client, () =>
-    earlier.every(({ state }) => state.status !== "pending"),
-  );
+  const sharesReview = ({ state: { variables } }: Mutation) =>
+    isBulkMark(variables) && variables.reviews.some(({ id }) => ids.has(id));
+  return {
+    reviews,
+    ready: ended(client, [
+      ...running(client, REVIEW_REPLY_SAVE),
+      ...running(client, REVIEW_REPLY_BULK).filter(sharesReview),
+    ]),
+  };
 }
 
 const AWAITED_BY_READS = [REVIEW_REPLY_SAVE, REVIEW_REPLY_BULK];
@@ -87,7 +99,7 @@ export async function readBetweenSaves<T>(
   client: QueryClient,
   read: () => Promise<T>,
 ): Promise<T> {
-  await writesEnded(client, AWAITED_BY_READS);
+  await mutationsReach(client, () => !isRunning(client, AWAITED_BY_READS));
   const before = new Set(endedWrites(client));
   const answer = await read();
   const untouched =

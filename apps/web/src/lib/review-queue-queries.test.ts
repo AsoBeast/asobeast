@@ -25,12 +25,13 @@ import {
   workspaceReviewsOptions,
 } from "./queries";
 import {
-  earlierMarksEnded,
+  bulkMarkInTurn,
+  bulkMarksEnded,
   readBetweenSaves,
-  repliesSaved,
   REVIEW_REPLY_BULK,
   REVIEW_REPLY_SAVE,
   REVIEW_REPLY_STORE,
+  type BulkMark,
 } from "./review-queue-reads";
 import type { ReviewQueuePages } from "./review-queue-cache";
 
@@ -520,59 +521,72 @@ describe("an app's review list that loads beside a write", () => {
   });
 });
 
-describe("repliesSaved", () => {
-  it("waits for a reply save and not for a bulk mark", async () => {
-    const client = new QueryClient();
-    const finishBulk = startSave(client, REVIEW_REPLY_BULK);
-    await repliesSaved(client);
+describe("bulkMarkInTurn", () => {
+  const OTHER_REVIEW = { ...REVIEW, id: "rev-other" };
 
-    const finishSave = startSave(client);
-    const saved = vi.fn();
-    const waiting = repliesSaved(client).then(saved);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(saved).not.toHaveBeenCalled();
-    await finishSave();
-    await waiting;
-    expect(saved).toHaveBeenCalled();
-    await finishBulk();
-  });
-});
-
-describe("earlierMarksEnded", () => {
-  const startMark = (client: QueryClient, reviews: readonly ReviewItem[]) => {
+  function startMark(client: QueryClient, reviews: readonly ReviewItem[]) {
     const answer = Promise.withResolvers<void>();
-    const ended = client
+    const done = client
       .getMutationCache()
-      .build<void, Error, readonly ReviewItem[], unknown>(client, {
+      .build<void, Error, BulkMark, unknown>(client, {
         mutationKey: REVIEW_REPLY_BULK,
         mutationFn: () => answer.promise,
       })
-      .execute(reviews);
+      .execute(bulkMarkInTurn(client, reviews));
     return () => {
       answer.resolve();
-      return ended;
+      return done;
     };
+  }
+
+  const spyOn = (ready: Promise<unknown>) => {
+    const reached = vi.fn();
+    void ready.then(reached);
+    return reached;
   };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-  it("waits for an earlier mark of the same review and for no other", async () => {
+  it("waits for the reply saves and marks of its reviews made before it", async () => {
     const client = new QueryClient();
-    const other = { ...REVIEW, id: "rev-other" };
-    const [first, apart, second] = [[REVIEW], [other], [REVIEW, other]];
-    const finishFirst = startMark(client, first);
-    const finishApart = startMark(client, apart);
-    const finishSecond = startMark(client, second);
-    await earlierMarksEnded(client, first);
-    await earlierMarksEnded(client, apart);
+    const finishSave = startSave(client);
+    const finishSame = startMark(client, [REVIEW]);
+    const ready = spyOn(bulkMarkInTurn(client, [REVIEW, OTHER_REVIEW]).ready);
 
-    const ready = vi.fn();
-    const waiting = earlierMarksEnded(client, second).then(ready);
-    await finishFirst();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await finishSave();
+    await settle();
     expect(ready).not.toHaveBeenCalled();
-    await finishApart();
-    await waiting;
+    await finishSame();
+    await settle();
     expect(ready).toHaveBeenCalled();
-    await finishSecond();
+  });
+
+  it("waits neither for a mark of other reviews nor for a later save", async () => {
+    const client = new QueryClient();
+    const finishOther = startMark(client, [OTHER_REVIEW]);
+    const ready = spyOn(bulkMarkInTurn(client, [REVIEW]).ready);
+    const finishSave = startSave(client);
+
+    await settle();
+    expect(ready).toHaveBeenCalled();
+    await Promise.all([finishOther(), finishSave()]);
+  });
+
+  it("lets a reply save and a mark that overlap both end", async () => {
+    const client = new QueryClient();
+    const finishMark = startMark(client, [REVIEW]);
+    const save = spyOn(bulkMarksEnded(client));
+    const finishSave = startSave(client);
+    const undo = spyOn(bulkMarkInTurn(client, [REVIEW]).ready);
+
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+    await finishMark();
+    await settle();
+    expect(save).toHaveBeenCalled();
+    expect(undo).not.toHaveBeenCalled();
+    await finishSave();
+    await settle();
+    expect(undo).toHaveBeenCalled();
   });
 });
 

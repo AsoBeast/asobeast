@@ -6,9 +6,9 @@ import type { ReviewItem } from "@asobeast/shared";
 import { apiErrorMessage, markReviewsReplied } from "@/lib/api";
 import { invalidateReviewBulkMark, markReviewReplies } from "@/lib/queries";
 import {
-  earlierMarksEnded,
-  repliesSaved,
+  bulkMarkInTurn,
   REVIEW_REPLY_BULK,
+  type BulkMark,
 } from "@/lib/review-queue-reads";
 import { useSingleFlight } from "@/lib/single-flight";
 import { bulkMarkReport } from "./bulk-mark-words";
@@ -21,11 +21,10 @@ export function useBulkMark(
   onMarked: (reviewIds: string[]) => void,
 ) {
   const queryClient = useQueryClient();
-  const send = async (reviews: readonly ReviewItem[], replied: boolean) => {
-    await Promise.all([
-      repliesSaved(queryClient),
-      earlierMarksEnded(queryClient, reviews),
-    ]);
+  const inTurn = (reviews: readonly ReviewItem[]) =>
+    bulkMarkInTurn(queryClient, reviews);
+  const send = async ({ reviews, ready }: BulkMark, replied: boolean) => {
+    await ready;
     const { changed } = await markReviewsReplied(appId, {
       reviewIds: reviewIdsOf(reviews),
       replied,
@@ -43,19 +42,22 @@ export function useBulkMark(
 
   const undoing = useMutation({
     mutationKey: REVIEW_REPLY_BULK,
-    mutationFn: (reviews: readonly ReviewItem[]) => send(reviews, false),
+    mutationFn: (mark: BulkMark) => send(mark, false),
     onSettled,
-    onError: (error, reviews) => {
+    onError: (error, { reviews }) => {
       toast.error(apiErrorMessage(error, "Could not undo the mark"), {
         duration: UNDO_TOAST_MS,
-        action: { label: "Try again", onClick: () => undoing.mutate(reviews) },
+        action: {
+          label: "Try again",
+          onClick: () => undoing.mutate(inTurn(reviews)),
+        },
       });
     },
   });
   const marking = useMutation({
     mutationKey: REVIEW_REPLY_BULK,
-    mutationFn: (reviews: readonly ReviewItem[]) => send(reviews, true),
-    onSuccess: (marked, reviews) => {
+    mutationFn: (mark: BulkMark) => send(mark, true),
+    onSuccess: (marked, { reviews }) => {
       const { level, message, description } = bulkMarkReport(
         marked.length,
         reviews.length,
@@ -66,7 +68,10 @@ export function useBulkMark(
           ? {
               description,
               duration: UNDO_TOAST_MS,
-              action: { label: "Undo", onClick: () => undoing.mutate(marked) },
+              action: {
+                label: "Undo",
+                onClick: () => undoing.mutate(inTurn(marked)),
+              },
             }
           : undefined,
       );
@@ -78,5 +83,9 @@ export function useBulkMark(
     },
   });
 
-  return { mark: useSingleFlight(marking), marking: marking.isPending };
+  const markOnce = useSingleFlight(marking);
+  return {
+    mark: (reviews: readonly ReviewItem[]) => markOnce(inTurn(reviews)),
+    marking: marking.isPending,
+  };
 }
