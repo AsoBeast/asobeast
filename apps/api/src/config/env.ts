@@ -60,6 +60,12 @@ const optionalCronPattern = (fallback: string) =>
     )
     .default(fallback);
 
+const statementTimeout = (fallbackMs: number) =>
+  z.preprocess(
+    blankAsUndefined,
+    z.coerce.number().int().min(0).max(2_147_483_647).default(fallbackMs),
+  );
+
 export const EnvSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
@@ -68,10 +74,12 @@ export const EnvSchema = z.object({
     .string()
     .min(1)
     .default('postgresql://asobeast:asobeast@localhost:5433/asobeast'),
-  REQUEST_STATEMENT_TIMEOUT_MS: z.preprocess(
+  DATABASE_POOL_MAX: z.preprocess(
     blankAsUndefined,
-    z.coerce.number().int().min(0).max(2_147_483_647).default(20_000),
+    z.coerce.number().int().min(2).default(10),
   ),
+  REQUEST_STATEMENT_TIMEOUT_MS: statementTimeout(20_000),
+  BACKGROUND_STATEMENT_TIMEOUT_MS: statementTimeout(300_000),
   REDIS_HOST: z.string().min(1).default('localhost'),
   REDIS_PORT: z.coerce.number().int().positive().default(6380),
   REDIS_DB: z.coerce.number().int().min(0).default(0),

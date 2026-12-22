@@ -123,6 +123,7 @@ services:
       WEB_PUBLIC_URL: ${WEB_PUBLIC_URL:-http://localhost:${ASOBEAST_PORT:-3001}}
       TRUST_PROXY: 1
       LOG_LEVEL: ${LOG_LEVEL:-log}
+      NODE_OPTIONS: --max-old-space-size=${API_HEAP_MB:-640}
     volumes:
       - ./apps/api/keys:/repo/apps/api/keys:ro
     depends_on:
