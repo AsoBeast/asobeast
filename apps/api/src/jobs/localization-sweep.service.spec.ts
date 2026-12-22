@@ -29,7 +29,7 @@ const build = (request: jest.Mock, workspaces = ['ws_a']) => {
 };
 
 describe('LocalizationSweep', () => {
-  it('asks for the localizations of every primary app store app without spending', async () => {
+  it('asks for the localizations of every listed primary app store app without spending', async () => {
     const request = jest
       .fn()
       .mockResolvedValueOnce({ queued: 2, candidates: [] })
@@ -39,7 +39,11 @@ describe('LocalizationSweep', () => {
     await expect(sweep.run()).resolves.toBe(3);
 
     expect(findMany).toHaveBeenCalledWith({
-      where: { isCompetitor: false, store: Store.APP_STORE },
+      where: {
+        isCompetitor: false,
+        store: Store.APP_STORE,
+        delistedAt: null,
+      },
       select: { id: true },
     });
     expect(request.mock.calls.map(([id]) => id as string)).toEqual(['a', 'b']);

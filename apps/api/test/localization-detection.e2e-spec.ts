@@ -209,6 +209,18 @@ describe('Localization detection probe (e2e)', () => {
     await expect(localizationsOf(appId)).resolves.toEqual([]);
   });
 
+  it('finishes without a record when the store no longer lists the app', async () => {
+    const appId = await importApp();
+    registry.unlisted.add('us');
+
+    await expect(runProbe(appId, 'es-MX', 'us')).resolves.toBeUndefined();
+
+    await expect(localizationsOf(appId)).resolves.toEqual([]);
+    await expect(
+      prisma.app.findUniqueOrThrow({ where: { id: appId } }),
+    ).resolves.toMatchObject({ delistedAt: null, unlistedMarkets: [] });
+  });
+
   describe('after the first listing capture of a market', () => {
     beforeEach(async () => {
       await obliterateQueues(app);
@@ -265,6 +277,27 @@ describe('Localization detection probe (e2e)', () => {
       expect(queued).toBeGreaterThan(0);
       expect(probes).toHaveLength(queued);
       expect(probes.every((probe) => probe.appId === appId)).toBe(true);
+    });
+
+    it('queues nothing for an app the store no longer lists until it is listed again', async () => {
+      const appId = await importApp();
+      await prisma.app.update({
+        where: { id: appId },
+        data: { delistedAt: new Date() },
+      });
+
+      await expect(app.get(LocalizationSweep).run()).resolves.toBe(0);
+      const refused = await api
+        .post(`/apps/${appId}/localizations/detect`)
+        .expect(202);
+      expect(refused.body).toEqual({ queued: 0, candidates: [] });
+      await expect(detectionJobs()).resolves.toEqual([]);
+
+      await captureListing(appId, 'us');
+
+      await expect(app.get(LocalizationSweep).run()).resolves.toBeGreaterThan(
+        0,
+      );
     });
 
     it('queues nothing more when it runs twice the same day', async () => {

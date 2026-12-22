@@ -6,6 +6,7 @@ import {
   APP_DE_US_ENGLISH_ID,
   APP_PL_NATIVE_ID,
   APP_RIVAL_ID,
+  DELISTED_COOKIE,
   type LocalizationSeed,
 } from "./fixtures.mts";
 import {
@@ -1449,6 +1450,40 @@ test.describe("on the locale lab", () => {
         ),
       ).toBeVisible();
       await expect(page.getByText("Queued · localizations")).toHaveCount(0);
+    });
+
+    test("says the store no longer lists the app when it is delisted", async ({
+      page,
+    }) => {
+      await seedCookies(page.context(), { [DELISTED_COOKIE]: LOCALES_APP });
+      await page.goto(LOCALES_METADATA);
+
+      await (await hydrated(find(page))).click();
+
+      await expect(
+        page.getByText(
+          "The App Store no longer lists this app, so there is nothing to check.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByText(/already listed or was checked/)).toHaveCount(
+        0,
+      );
+    });
+
+    test("says the app is delisted when that happened after the page loaded", async ({
+      page,
+    }) => {
+      await page.goto(LOCALES_METADATA);
+      const button = await hydrated(find(page));
+      await seedCookies(page.context(), { [DELISTED_COOKIE]: LOCALES_APP });
+
+      await button.click();
+
+      await expect(
+        page.getByText(
+          "The App Store no longer lists this app, so there is nothing to check.",
+        ),
+      ).toBeVisible();
     });
 
     test("shows the allowance message when detection is refused", async ({
