@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { DAY_SECONDS } from '@asobeast/shared';
 import type { Redis } from 'ioredis';
 import { FailFastRedis } from '../../redis/fail-fast-redis';
 import { REFUND_ONE } from '../on-demand.limiter';
 import { RequestThrottledError } from './rate-limit.errors';
 import { secondsUntilReset, windowKey } from './window';
+
+export const CONFIRMATIONS_PER_ACCOUNT_PER_DAY = 5;
 
 const HOUR_SECONDS = 60 * 60;
 
@@ -32,11 +35,38 @@ export class SignupRepeatLimiter {
     );
   }
 
+  async assertConfirmationLeft(
+    userId: string,
+    now = new Date(),
+  ): Promise<void> {
+    const delivered = await this.redis.run((client) =>
+      client.get(confirmationKey(userId, now)),
+    );
+    if (Number(delivered) < CONFIRMATIONS_PER_ACCOUNT_PER_DAY) return;
+
+    throw new RequestThrottledError(
+      secondsUntilReset(DAY_SECONDS, now),
+      'Too many confirmation emails were requested for this account. Use the newest one you received.',
+    );
+  }
+
+  async recordConfirmation(userId: string, now = new Date()): Promise<void> {
+    await this.redis
+      .run((client) =>
+        countOne(client, confirmationKey(userId, now), DAY_SECONDS),
+      )
+      .catch(() => undefined);
+  }
+
   private async giveBack(key: string): Promise<void> {
     await this.redis
       .run((client) => client.eval(REFUND_ONE, 1, key))
       .catch(() => undefined);
   }
+}
+
+function confirmationKey(userId: string, now: Date): string {
+  return windowKey('signup', userId, 'link', DAY_SECONDS, now);
 }
 
 async function countOne(

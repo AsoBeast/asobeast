@@ -48,6 +48,7 @@ import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { RetryAfterThrottlerGuard } from './rate-limit/retry-after-throttler.guard';
 import { visitorAddressOf } from './rate-limit/visitor-address';
+import { SignupGate } from './signup-gate';
 import { TrialOffers } from './trial-offers';
 
 @ApiTags('auth')
@@ -57,6 +58,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly accountPlan: AccountPlanService,
     private readonly verification: EmailVerificationService,
+    private readonly signupGate: SignupGate,
     private readonly reset: PasswordResetService,
     private readonly trialOffers: TrialOffers,
     private readonly preferences: AccountPreferencesService,
@@ -161,7 +163,7 @@ export class AuthController {
   @Throttle({ default: { limit: 3, ttl: 3_600_000 } })
   @ApiOperation({ summary: 'Send a fresh confirmation link to this account' })
   resendVerification(@CurrentUser() user: AccountUser): Promise<void> {
-    return this.verification.resend(user);
+    return this.signupGate.resendConfirmation(user);
   }
 
   @Post('password')

@@ -1,6 +1,9 @@
 import { ConfigService } from '@nestjs/config';
+import type { EntryStep } from '@asobeast/shared';
 import { Env } from '../config/env';
+import type { AccountUser } from './auth.types';
 import type { EmailVerificationService } from './email-verification.service';
+import type { EntrySteps } from './entry-steps';
 import { RequestThrottledError } from './rate-limit/rate-limit.errors';
 import type { SignupRepeatLimiter } from './rate-limit/signup-repeat.limiter';
 import { SignupGate } from './signup-gate';
@@ -22,6 +25,7 @@ describe('SignupGate admitting a visitor', () => {
         get: (name: keyof typeof settings) => settings[name],
       } as unknown as ConfigService<Env, true>,
       { required } as unknown as EmailVerificationService,
+      {} as EntrySteps,
       { claimSignup } as unknown as SignupRepeatLimiter,
     );
   };
@@ -59,4 +63,70 @@ describe('SignupGate admitting a visitor', () => {
 
     await expect(build().admit(VISITOR)).rejects.toBe(refusal);
   });
+});
+
+describe('SignupGate resending a confirmation link', () => {
+  const USER = { id: 'usr_1' } as AccountUser;
+  const resend = jest.fn<Promise<void>, [AccountUser]>();
+  const stepFor = jest.fn<EntryStep | undefined, [AccountUser]>();
+  const assertConfirmationLeft = jest.fn<Promise<void>, [string]>();
+  const recordConfirmation = jest.fn<Promise<void>, [string]>();
+
+  const gate = new SignupGate(
+    {} as ConfigService<Env, true>,
+    { resend } as unknown as EmailVerificationService,
+    { stepFor } as unknown as EntrySteps,
+    {
+      assertConfirmationLeft,
+      recordConfirmation,
+    } as unknown as SignupRepeatLimiter,
+  );
+
+  beforeEach(() => {
+    resend.mockReset().mockResolvedValue(undefined);
+    stepFor.mockReset().mockReturnValue('confirm-email');
+    assertConfirmationLeft.mockReset().mockResolvedValue(undefined);
+    recordConfirmation.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('counts a link once it left', async () => {
+    await gate.resendConfirmation(USER);
+
+    expect(resend).toHaveBeenCalledWith(USER);
+    expect(recordConfirmation.mock.calls).toEqual([['usr_1']]);
+    expect(resend.mock.invocationCallOrder[0]).toBeLessThan(
+      recordConfirmation.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('never counts a link the provider refused', async () => {
+    resend.mockRejectedValue(new Error('450 the allowance is spent'));
+
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      await expect(gate.resendConfirmation(USER)).rejects.toThrow('450');
+    }
+
+    expect(recordConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing once the account spent its links', async () => {
+    const refusal = new RequestThrottledError(60);
+    assertConfirmationLeft.mockRejectedValue(refusal);
+
+    await expect(gate.resendConfirmation(USER)).rejects.toBe(refusal);
+    expect(resend).not.toHaveBeenCalled();
+  });
+
+  it.each(['choose-plan', undefined] as const)(
+    'never limits an account whose step is %s',
+    async (step) => {
+      stepFor.mockReturnValue(step);
+
+      await gate.resendConfirmation(USER);
+
+      expect(resend).toHaveBeenCalledTimes(1);
+      expect(assertConfirmationLeft).not.toHaveBeenCalled();
+      expect(recordConfirmation).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -2,7 +2,10 @@ import type { Redis } from 'ioredis';
 import { FailFastRedis } from '../../redis/fail-fast-redis';
 import { RedisUnavailableError } from '../../redis/redis.errors';
 import { RequestThrottledError } from './rate-limit.errors';
-import { SignupRepeatLimiter } from './signup-repeat.limiter';
+import {
+  CONFIRMATIONS_PER_ACCOUNT_PER_DAY,
+  SignupRepeatLimiter,
+} from './signup-repeat.limiter';
 
 const NOW = new Date('2026-08-20T10:30:00Z');
 const NEXT_HOUR = new Date('2026-08-20T11:00:00Z');
@@ -123,5 +126,67 @@ describe('SignupRepeatLimiter counting sign ups', () => {
     redis.incr = () => Promise.reject(new Error('Command timed out'));
 
     await expect(claim()).rejects.toBeInstanceOf(RedisUnavailableError);
+  });
+});
+
+describe('SignupRepeatLimiter counting confirmation links', () => {
+  let redis: CounterRedis;
+  let limiter: SignupRepeatLimiter;
+
+  beforeEach(() => {
+    redis = new CounterRedis();
+    limiter = limiterOver(redis);
+  });
+
+  const deliver = async (times: number): Promise<void> => {
+    for (let sent = 0; sent < times; sent += 1) {
+      await limiter.recordConfirmation('usr_1', NOW);
+    }
+  };
+
+  it('stops one account after five links, until the next day in utc', async () => {
+    await deliver(CONFIRMATIONS_PER_ACCOUNT_PER_DAY);
+
+    const refusal = limiter.assertConfirmationLeft('usr_1', NOW);
+
+    await expect(refusal).rejects.toBeInstanceOf(RequestThrottledError);
+    await expect(refusal).rejects.toMatchObject({
+      message:
+        'Too many confirmation emails were requested for this account. Use the newest one you received. Try again in 13 hours 30 minutes.',
+      retryAfterSeconds: 48_600,
+    });
+    await expect(
+      limiter.assertConfirmationLeft('usr_1', new Date('2026-08-21T00:00:00Z')),
+    ).resolves.toBeUndefined();
+  });
+
+  it('lets the fifth link through', async () => {
+    await deliver(CONFIRMATIONS_PER_ACCOUNT_PER_DAY - 1);
+
+    await expect(
+      limiter.assertConfirmationLeft('usr_1', NOW),
+    ).resolves.toBeUndefined();
+  });
+
+  it('counts each account on its own', async () => {
+    await deliver(CONFIRMATIONS_PER_ACCOUNT_PER_DAY);
+
+    await expect(
+      limiter.assertConfirmationLeft('usr_2', NOW),
+    ).resolves.toBeUndefined();
+  });
+
+  it('expires the count with the day it opened', async () => {
+    await deliver(2);
+
+    expect([...redis.expiries.values()]).toEqual([86_400]);
+  });
+
+  it('never fails for an email that already left', async () => {
+    redis.incr = () => Promise.reject(new Error('Command timed out'));
+
+    await expect(
+      limiter.recordConfirmation('usr_1', NOW),
+    ).resolves.toBeUndefined();
   });
 });

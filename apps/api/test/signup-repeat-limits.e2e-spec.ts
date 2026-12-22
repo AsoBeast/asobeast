@@ -215,4 +215,86 @@ describe('Repeated sign ups (e2e)', () => {
       () => undefined,
     );
   });
+
+  describe('asking for another confirmation link', () => {
+    const LINKS_REFUSED =
+      /^Too many confirmation emails were requested for this account\. Use the newest one you received\. Try again in /;
+
+    const cookieOf = async (email: string): Promise<string[]> =>
+      (await signUp(email)).get('Set-Cookie') ?? [];
+
+    const resend = async (cookie: string[]) => {
+      await clearThrottleCounters(app);
+      return post('/auth/verify/resend').set('Cookie', cookie);
+    };
+
+    const resendTimes = async (
+      times: number,
+      cookie: string[],
+      status: number,
+    ): Promise<void> => {
+      for (let attempt = 1; attempt <= times; attempt += 1) {
+        const response = await resend(cookie);
+        expect({ attempt, status: response.status }).toEqual({
+          attempt,
+          status,
+        });
+      }
+    };
+
+    it('stops one account after five links and never another', async () => {
+      const cookie = await cookieOf('fresh@example.com');
+      const neighbour = await cookieOf('neighbour@example.com');
+      await resendTimes(5, cookie, 204);
+
+      const refused = await resend(cookie);
+
+      expect(refused.status).toBe(429);
+      expect((refused.body as { message: string }).message).toMatch(
+        LINKS_REFUSED,
+      );
+      expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+      expect(sent.filter(({ to }) => to === 'fresh@example.com')).toHaveLength(
+        6,
+      );
+      await resendTimes(1, neighbour, 204);
+      await post('/auth/verify')
+        .send({ token: linkFor('fresh@example.com') })
+        .expect(200);
+    });
+
+    it('never counts a link that did not leave', async () => {
+      const cookie = await cookieOf('fresh@example.com');
+      refuseDelivery = true;
+      await resendTimes(6, cookie, 500);
+      refuseDelivery = false;
+
+      await resendTimes(5, cookie, 204);
+      expect((await resend(cookie)).status).toBe(429);
+    });
+
+    it.each([
+      [
+        'a paying owner',
+        {
+          workspace: {
+            update: {
+              plan: 'indie',
+              subscriptionId: 'sub_paying',
+              subscriptionStatus: 'active',
+            },
+          },
+        },
+      ],
+      ['a member', { role: 'member' }],
+    ])('never limits %s', async (_case, data) => {
+      const cookie = await cookieOf('settled@example.com');
+      await prisma.user.update({
+        where: { email: 'settled@example.com' },
+        data,
+      });
+
+      await resendTimes(7, cookie, 204);
+    });
+  });
 });

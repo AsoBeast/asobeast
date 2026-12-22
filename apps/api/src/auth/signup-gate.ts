@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Env } from '../config/env';
+import type { AccountUser } from './auth.types';
 import { EmailVerificationService } from './email-verification.service';
+import { EntrySteps } from './entry-steps';
 import {
   SignupRepeatLimiter,
   type GiveBack,
@@ -14,6 +16,7 @@ export class SignupGate {
   constructor(
     private readonly config: ConfigService<Env, true>,
     private readonly verification: EmailVerificationService,
+    private readonly entrySteps: EntrySteps,
     private readonly repeats: SignupRepeatLimiter,
   ) {}
 
@@ -25,6 +28,13 @@ export class SignupGate {
       return NOTHING_TO_GIVE_BACK;
     }
     return this.repeats.claimSignup(visitor, limit);
+  }
+
+  async resendConfirmation(user: AccountUser): Promise<void> {
+    const limited = this.entrySteps.stepFor(user) === 'confirm-email';
+    if (limited) await this.repeats.assertConfirmationLeft(user.id);
+    await this.verification.resend(user);
+    if (limited) await this.repeats.recordConfirmation(user.id);
   }
 
   private get tellsVisitorsApart(): boolean {
