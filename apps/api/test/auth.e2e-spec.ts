@@ -26,6 +26,7 @@ import {
   pauseQueues,
 } from './obliterate-queues';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
+import { HIDDEN_CHARACTER_MESSAGE } from '../src/auth/dto/mail-address.decorator';
 import { describeWait } from '../src/auth/rate-limit/describe-wait';
 import { restoreAuthEnv } from './helpers/auth-env';
 
@@ -878,6 +879,62 @@ describe('Auth (enabled, self-hosted)', () => {
       .set('Cookie', sessionCookie(changed))
       .expect(200);
     expect(remaining.body).toEqual([]);
+  });
+
+  it.each([
+    ['before the @', 'per\u200bson@example.com'],
+    ['inside the domain', 'person@exa\u200bmple.com'],
+    ['after the last letter', 'person@example.com\u200b'],
+  ])(
+    'refuses to register an address with an invisible character %s',
+    async (_place, email) => {
+      const workspaces = await prisma.workspace.count();
+
+      const refused = await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({ email, password: 'supersecret1' })
+        .expect(400);
+
+      expect((refused.body as ApiErrorEnvelope).message).toBe(
+        HIDDEN_CHARACTER_MESSAGE,
+      );
+      await expect(prisma.user.count()).resolves.toBe(0);
+      await expect(prisma.workspace.count()).resolves.toBe(workspaces);
+    },
+  );
+
+  it('refuses to invite an address with an invisible character', async () => {
+    const cookie = await registerOwner();
+
+    const refused = await request(app.getHttpServer())
+      .post('/workspace/invites')
+      .set('Cookie', cookie)
+      .send({ email: 'team\u200bmate@example.com' })
+      .expect(400);
+
+    expect((refused.body as ApiErrorEnvelope).message).toBe(
+      HIDDEN_CHARACTER_MESSAGE,
+    );
+    await expect(prisma.workspaceInvite.count()).resolves.toBe(0);
+  });
+
+  it('signs in an account that already has an invisible character in its address', async () => {
+    const email = 'per\u200bson@example.com';
+    await prisma.user.create({
+      data: {
+        email,
+        passwordHash: await argon2.hash('supersecret1'),
+        role: 'owner',
+        workspaceId: DEFAULT_WORKSPACE_ID,
+      },
+    });
+
+    const signedIn = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email, password: 'supersecret1' })
+      .expect(200);
+
+    expect(signedIn.body).toMatchObject({ email });
   });
 
   it('refuses to register with a whitespace-only password', async () => {

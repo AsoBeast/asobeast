@@ -2242,6 +2242,45 @@ test.describe("an auth form error marks the field it is about", () => {
     ).not.toHaveAttribute("aria-invalid", "true");
   });
 
+  test("an address with an invisible character marks the email field and can be typed again", async ({
+    page,
+  }) => {
+    const refusal =
+      "email holds an invisible character. Type the address instead of pasting it";
+    let attempts = 0;
+    await openRegistration(page);
+    await page.route("**/api/backend/auth/register", async (route) => {
+      attempts += 1;
+      if (attempts === 1) {
+        await route.fulfill(envelope(400, refusal, "/auth/register"));
+        return;
+      }
+      await seedSession(page);
+      await route.fulfill(fulfillJson(201, TRIAL_USER));
+    });
+    await page.goto("/register");
+    const email = page.getByLabel("Email");
+    await email.fill("owner@example.com");
+    await page.getByLabel("Password", { exact: true }).fill("supersecret1");
+    await page.getByRole("button", { name: "Create account" }).click();
+
+    await expect(email).toHaveAttribute("aria-invalid", "true");
+    await expect(email).toHaveAccessibleDescription(refusal);
+    await expect(page.locator("form :focus")).toHaveCount(1);
+
+    await email.fill("owner@example.com");
+    await routeStatus(page, {
+      billing: false,
+      registrationOpen: false,
+      setupRequired: false,
+      authenticated: true,
+    });
+    await page.getByRole("button", { name: "Create account" }).click();
+
+    await expect(page).not.toHaveURL(/\/register/);
+    expect(attempts).toBe(2);
+  });
+
   test("a wrong current password marks only the current password field invalid", async ({
     page,
   }) => {
