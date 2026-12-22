@@ -162,11 +162,13 @@ const ExtendedPrismaClient = class {
         config.get('DATABASE_URL', { infer: true }),
         config.get('DATABASE_POOL_MAX', { infer: true }),
       ),
-      new StatementLimit(
-        workspace,
-        config.get('REQUEST_STATEMENT_TIMEOUT_MS', { infer: true }),
-        TRANSACTION_TIMEOUT_MS,
-      ),
+      new StatementLimit(workspace, {
+        requestMs: config.get('REQUEST_STATEMENT_TIMEOUT_MS', { infer: true }),
+        backgroundMs: config.get('BACKGROUND_STATEMENT_TIMEOUT_MS', {
+          infer: true,
+        }),
+        transactionMs: TRANSACTION_TIMEOUT_MS,
+      }),
       workspace,
       isolation,
     );
