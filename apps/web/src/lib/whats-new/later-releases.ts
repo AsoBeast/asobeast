@@ -52,6 +52,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "One app of another team no longer stops your replies",
         text: "Posting a reply for an app that your App Store Connect key cannot see now says that the app belongs to another team. Before, it blamed the role of the key and hid the Post button on all your App Store apps. If that happened to you, press Verify on the App Store Connect card in Integrations.",
       },
+      {
+        kind: "fixed",
+        title: "A new action always brings its alert",
+        text: "When the server restarted or lost its database at the wrong moment, a new action could appear in the Action Center without the alert you subscribed to. Both are now saved together.",
+      },
     ],
   },
   {
