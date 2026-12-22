@@ -62,3 +62,23 @@ export function withReviewReply(
   const cached = cachedRow(list, review);
   return withReviewRow(list, filters, { ...cached, reply }, cached);
 }
+
+const EMPTY_REPLY = {
+  text: "",
+  tone: null,
+  model: null,
+  generatedAt: null,
+} satisfies Partial<ReviewReplyItem>;
+
+export function markedReply(
+  reply: ReviewReplyItem | null | undefined,
+  replied: boolean,
+  at: string,
+): ReviewReplyItem | null {
+  if (!replied && !reply?.text) return null;
+  return {
+    ...(reply ?? EMPTY_REPLY),
+    updatedAt: at,
+    repliedAt: replied ? at : null,
+  };
+}
