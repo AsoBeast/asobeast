@@ -19,13 +19,15 @@ const rejectedRow = () =>
     { clientVersion: '7.10.1' },
   );
 
-async function failWorkspace(error: Error): Promise<void> {
+async function failWorkspace(error: unknown): Promise<void> {
   const fanOut = new WorkspaceFanOut(
     {} as PrismaService,
     new WorkspaceContext(),
     {} as CrossTenantAccess,
   );
-  await fanOut.eachOf(['ws_1'], () => Promise.reject(error));
+  await fanOut.eachOf(['ws_1'], () => {
+    throw error;
+  });
 }
 
 function failReportSync(error: Error): Promise<void> {
@@ -71,5 +73,25 @@ describe.each([
 
     expect(JSON.stringify(lines)).not.toContain('jane@');
     expect(lines[0].err.message).toBe(`550 <${REDACTED}> unknown`);
+  });
+});
+
+describe('a handled failure that is no error', () => {
+  it.each([
+    ['a text', 'redis said no', 'redis said no'],
+    ['an object with a message', { message: 'quota spent' }, 'quota spent'],
+    ['a number', 503, '503'],
+    ['null', null, 'null'],
+    ['a text with a percent sign', '100%s used', '100%s used'],
+    [
+      'an email address',
+      '550 <jane@example.com> unknown',
+      `550 <${REDACTED}> unknown`,
+    ],
+  ])('keeps the reason of %s in the message', async (_name, thrown, reason) => {
+    await failWorkspace(thrown);
+
+    expect(lines[0].msg).toBe(`workspace ws_1 failed: ${reason}`);
+    expect(lines[0].err).toBeUndefined();
   });
 });

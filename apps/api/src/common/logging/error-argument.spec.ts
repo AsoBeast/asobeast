@@ -234,6 +234,12 @@ describe('an error passed after the message', () => {
     expect(lines[0].err.stack).toBe(failure.stack);
   });
 
+  it('fills the placeholders of a call that names no object', () => {
+    root.info('kept %s of %s', 'two', 'three');
+
+    expect(lines[0].msg).toBe('kept two of three');
+  });
+
   it('adds nothing to a line without an error', () => {
     logger.warn('daily run degraded');
     root.info({ skipped: 2 }, 'skipped %d', 2);

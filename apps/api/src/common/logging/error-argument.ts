@@ -5,11 +5,13 @@ const QUOTED = String.raw`"(?:[^"\\\n]|\\.){1,64}"`;
 const LOCAL_PART = `(?:${QUOTED}|(?<!${ATOM})${ATOM}+)`;
 const DOMAIN = String.raw`(?:[\p{L}\p{N}-]{1,63}\.){1,10}\p{L}[\p{L}\p{N}-]{1,62}`;
 const EMAIL_ADDRESS = new RegExp(`${LOCAL_PART}(?:@|%40)${DOMAIN}`, 'gu');
+const PLACEHOLDER = /%[sdifjoOc]/;
 
 export function moveErrorArgument(args: readonly unknown[]): unknown[] {
   const [first, ...rest] = args;
   const error = rest.find((arg) => arg instanceof Error);
-  if (!error || carriesError(first)) return [...args];
+  if (carriesError(first)) return [...args];
+  if (!error) return nameThrownValue(args);
 
   const err = loggedError(error);
   const params = rest.filter((arg) => arg !== error);
@@ -25,6 +27,15 @@ export function thrownText(thrown: unknown): string {
   return 'message' in thrown && typeof thrown.message === 'string'
     ? withoutPrivateData(thrown.message)
     : Object.prototype.toString.call(thrown);
+}
+
+function nameThrownValue(args: readonly unknown[]): unknown[] {
+  const [first, message, ...thrown] = args;
+  if (typeof first !== 'object' || typeof message !== 'string') {
+    return [...args];
+  }
+  if (thrown.length === 0 || PLACEHOLDER.test(message)) return [...args];
+  return [first, `${message}: ${thrown.map(thrownText).join(' ')}`];
 }
 
 function carriesError(first: unknown): boolean {
