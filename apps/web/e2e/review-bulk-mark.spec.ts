@@ -357,6 +357,35 @@ test("an open reply keeps its text and its place through a bulk mark", async ({
   await expect(tab(page, /Replied/)).toContainText("4");
 });
 
+test("a mark waits for a running Undo of the same review", async ({ page }) => {
+  const order: string[] = [];
+  await open(page, `${FEW}?reply=rep-3`);
+  await box(page, "Casey").check();
+  await markButton(page).click();
+  await page.route(REPLIED, async (route) => {
+    const { replied } = route.request().postDataJSON();
+    if (replied) {
+      order.push("mark sent");
+      return route.continue();
+    }
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    order.push("undo answered");
+    await route.fulfill({ response });
+  });
+  await undo(page).click();
+
+  await box(page, "Casey").check();
+  await markButton(page).click();
+
+  await expect.poll(() => order.length).toBe(2);
+  expect(order).toEqual(["undo answered", "mark sent"]);
+  await expect(undo(page)).toBeVisible();
+  await expect(
+    articleOf(page, "Love the focus timer").getByText("Marked replied"),
+  ).toBeVisible();
+});
+
 test("Undo after the filter changed puts the counts right", async ({
   page,
 }) => {

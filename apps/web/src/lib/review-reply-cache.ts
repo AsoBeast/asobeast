@@ -82,3 +82,17 @@ export function markedReply(
     repliedAt: replied ? at : null,
   };
 }
+
+export function withChangedReply(
+  list: ReviewList,
+  filters: ReviewFilters,
+  review: ReviewItem,
+  change: (reply: ReviewItem["reply"]) => ReviewReplyItem | null,
+): ReviewList {
+  return withReviewReply(
+    list,
+    filters,
+    review,
+    change(cachedRow(list, review).reply),
+  );
+}

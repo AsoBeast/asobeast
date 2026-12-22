@@ -151,6 +151,7 @@ import {
 import { rangeStart, type RatingsRange } from "./ranges";
 import {
   markedReply,
+  withChangedReply,
   withReviewReply,
   withReviewRow,
 } from "./review-reply-cache";
@@ -1727,9 +1728,10 @@ export function markReviewReplies(
   replied: boolean,
 ): ReviewItem[] {
   const at = new Date().toISOString();
+  const mark = (reply: ReviewItem["reply"]) => markedReply(reply, replied, at);
   const marked = <T extends ReviewItem>(review: T): T => ({
     ...review,
-    reply: markedReply(review.reply, replied, at),
+    reply: mark(review.reply),
   });
   const lists = client.getQueriesData<ReviewList>({
     queryKey: appKeys.reviewsRoot(id),
@@ -1746,13 +1748,7 @@ export function markReviewReplies(
     client.setQueryData(
       queryKey,
       current.reduce(
-        (next, review) =>
-          withReviewReply(
-            next,
-            filters,
-            review,
-            markedReply(review.reply, replied, at),
-          ),
+        (next, review) => withChangedReply(next, filters, review, mark),
         list,
       ),
     );

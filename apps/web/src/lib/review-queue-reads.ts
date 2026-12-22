@@ -1,9 +1,11 @@
 import {
   replaceEqualDeep,
   type InfiniteData,
+  type Mutation,
   type MutationKey,
   type QueryClient,
 } from "@tanstack/react-query";
+import type { ReviewItem } from "@asobeast/shared";
 
 const REVIEW_REPLY = ["review-reply"] as const;
 export const REVIEW_REPLY_SAVE = [...REVIEW_REPLY, "save"] as const;
@@ -30,25 +32,48 @@ export function keepLoadedPages(loaded: unknown, fetched: unknown): unknown {
   );
 }
 
-const isRunning = (client: QueryClient, keys: readonly MutationKey[]) =>
-  keys.some((mutationKey) => client.isMutating({ mutationKey }) > 0);
-
-function writesEnded(
+function mutationsReach(
   client: QueryClient,
-  keys: readonly MutationKey[],
+  reached: () => boolean,
 ): Promise<void> {
-  if (!isRunning(client, keys)) return Promise.resolve();
+  if (reached()) return Promise.resolve();
   return new Promise((resolve) => {
     const stop = client.getMutationCache().subscribe(() => {
-      if (isRunning(client, keys)) return;
+      if (!reached()) return;
       stop();
       resolve();
     });
   });
 }
 
+const isRunning = (client: QueryClient, keys: readonly MutationKey[]) =>
+  keys.some((mutationKey) => client.isMutating({ mutationKey }) > 0);
+
+const writesEnded = (client: QueryClient, keys: readonly MutationKey[]) =>
+  mutationsReach(client, () => !isRunning(client, keys));
+
 export const repliesSaved = (client: QueryClient): Promise<void> =>
   writesEnded(client, [REVIEW_REPLY_SAVE]);
+
+const markedBy = ({ state }: Mutation) =>
+  state.variables as readonly ReviewItem[];
+
+export function earlierMarksEnded(
+  client: QueryClient,
+  reviews: readonly ReviewItem[],
+): Promise<void> {
+  const ids = new Set(reviews.map(({ id }) => id));
+  const running = client
+    .getMutationCache()
+    .findAll({ mutationKey: REVIEW_REPLY_BULK, status: "pending" });
+  const own = running.findIndex((mark) => markedBy(mark) === reviews);
+  const earlier = running
+    .slice(0, own)
+    .filter((mark) => markedBy(mark).some(({ id }) => ids.has(id)));
+  return mutationsReach(client, () =>
+    earlier.every(({ state }) => state.status !== "pending"),
+  );
+}
 
 const AWAITED_BY_READS = [REVIEW_REPLY_SAVE, REVIEW_REPLY_BULK];
 

@@ -5,7 +5,11 @@ import { toast } from "sonner";
 import type { ReviewItem } from "@asobeast/shared";
 import { apiErrorMessage, markReviewsReplied } from "@/lib/api";
 import { invalidateReviewBulkMark, markReviewReplies } from "@/lib/queries";
-import { repliesSaved, REVIEW_REPLY_BULK } from "@/lib/review-queue-reads";
+import {
+  earlierMarksEnded,
+  repliesSaved,
+  REVIEW_REPLY_BULK,
+} from "@/lib/review-queue-reads";
 import { useSingleFlight } from "@/lib/single-flight";
 import { bulkMarkReport } from "./bulk-mark-words";
 import { replyIsOpen, reviewIdsOf } from "./review-rows";
@@ -18,7 +22,10 @@ export function useBulkMark(
 ) {
   const queryClient = useQueryClient();
   const send = async (reviews: readonly ReviewItem[], replied: boolean) => {
-    await repliesSaved(queryClient);
+    await Promise.all([
+      repliesSaved(queryClient),
+      earlierMarksEnded(queryClient, reviews),
+    ]);
     const { changed } = await markReviewsReplied(appId, {
       reviewIds: reviewIdsOf(reviews),
       replied,

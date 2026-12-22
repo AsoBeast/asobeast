@@ -25,6 +25,7 @@ import {
   workspaceReviewsOptions,
 } from "./queries";
 import {
+  earlierMarksEnded,
   readBetweenSaves,
   repliesSaved,
   REVIEW_REPLY_BULK,
@@ -388,6 +389,23 @@ describe("markReviewReplies", () => {
     expect(row?.reply?.repliedAt).toBeTruthy();
   });
 
+  it("keeps the reply text each list holds", () => {
+    const client = clientWithTwo();
+    const { counts } = client.getQueryData<ReviewList>(LOW_KEY) ?? {};
+    client.setQueryData(
+      LOW_KEY,
+      listOf([{ ...REVIEW, reply: { ...REPLY, text: "Older draft" } }], counts),
+    );
+
+    markReviewReplies(client, APP, [REVIEW], true);
+
+    const replyIn = (key: readonly unknown[]) =>
+      client.getQueryData<ReviewList>(key)?.reviews[0].reply;
+    expect(replyIn(LIST_KEY)).toMatchObject({ text: "" });
+    expect(replyIn(LOW_KEY)).toMatchObject({ text: "Older draft" });
+    expect(replyIn(LOW_KEY)?.repliedAt).toBeTruthy();
+  });
+
   it("takes the mark off again, back to the draft or to no reply", () => {
     const client = clientWithTwo();
     const before = [LIST_KEY, LOW_KEY].map(
@@ -517,6 +535,44 @@ describe("repliesSaved", () => {
     await waiting;
     expect(saved).toHaveBeenCalled();
     await finishBulk();
+  });
+});
+
+describe("earlierMarksEnded", () => {
+  const startMark = (client: QueryClient, reviews: readonly ReviewItem[]) => {
+    const answer = Promise.withResolvers<void>();
+    const ended = client
+      .getMutationCache()
+      .build<void, Error, readonly ReviewItem[], unknown>(client, {
+        mutationKey: REVIEW_REPLY_BULK,
+        mutationFn: () => answer.promise,
+      })
+      .execute(reviews);
+    return () => {
+      answer.resolve();
+      return ended;
+    };
+  };
+
+  it("waits for an earlier mark of the same review and for no other", async () => {
+    const client = new QueryClient();
+    const other = { ...REVIEW, id: "rev-other" };
+    const [first, apart, second] = [[REVIEW], [other], [REVIEW, other]];
+    const finishFirst = startMark(client, first);
+    const finishApart = startMark(client, apart);
+    const finishSecond = startMark(client, second);
+    await earlierMarksEnded(client, first);
+    await earlierMarksEnded(client, apart);
+
+    const ready = vi.fn();
+    const waiting = earlierMarksEnded(client, second).then(ready);
+    await finishFirst();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(ready).not.toHaveBeenCalled();
+    await finishApart();
+    await waiting;
+    expect(ready).toHaveBeenCalled();
+    await finishSecond();
   });
 });
 
