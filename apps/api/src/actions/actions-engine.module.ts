@@ -6,9 +6,9 @@ import { StoreConnectModule } from '../store-connect/store-connect.module';
 import { ActionContextLoader } from './action-context';
 import { ActionEventRecorder } from './action-events';
 import { ActionFunnelReader } from './action-funnel';
+import { ActionOpenedAlerts } from './action-opened-alerts';
 import { ActionPreviewService } from './action-preview.service';
 import { ActionsGenerator } from './actions.generator';
-import { ActionsNotifier } from './actions.notifier';
 
 @Module({
   imports: [AlertsModule, KeywordsModule, MetadataModule, StoreConnectModule],
@@ -16,15 +16,10 @@ import { ActionsNotifier } from './actions.notifier';
     ActionContextLoader,
     ActionFunnelReader,
     ActionEventRecorder,
+    ActionOpenedAlerts,
     ActionPreviewService,
     ActionsGenerator,
-    ActionsNotifier,
   ],
-  exports: [
-    ActionEventRecorder,
-    ActionPreviewService,
-    ActionsGenerator,
-    ActionsNotifier,
-  ],
+  exports: [ActionEventRecorder, ActionPreviewService, ActionsGenerator],
 })
 export class ActionsEngineModule {}

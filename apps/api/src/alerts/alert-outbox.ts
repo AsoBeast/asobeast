@@ -48,7 +48,7 @@ export class AlertOutbox {
     tx: Prisma.TransactionClient,
     payloads: readonly AlertPayload[],
   ): Promise<void> {
-    const workspaceId = this.workspace.require('a transition alert');
+    const workspaceId = this.workspace.require('a recorded alert');
     const settledAt = this.instant() ? new Date() : null;
     const recorded = await tx.alertEvent.createManyAndReturn({
       data: payloads.flatMap(outboxRows).map((row) => ({
