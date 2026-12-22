@@ -209,6 +209,18 @@ describe('Localization detection probe (e2e)', () => {
     await expect(localizationsOf(appId)).resolves.toEqual([]);
   });
 
+  it('finishes without a record when the store no longer lists the app', async () => {
+    const appId = await importApp();
+    registry.unlisted.add('us');
+
+    await expect(runProbe(appId, 'es-MX', 'us')).resolves.toBeUndefined();
+
+    await expect(localizationsOf(appId)).resolves.toEqual([]);
+    await expect(
+      prisma.app.findUniqueOrThrow({ where: { id: appId } }),
+    ).resolves.toMatchObject({ delistedAt: null, unlistedMarkets: [] });
+  });
+
   describe('after the first listing capture of a market', () => {
     beforeEach(async () => {
       await obliterateQueues(app);

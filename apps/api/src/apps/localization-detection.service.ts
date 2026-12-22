@@ -1,8 +1,11 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
-import { Store } from '@prisma/client';
+import { App, AppSnapshot, Store } from '@prisma/client';
 import { JobsOptions, Queue } from 'bullmq';
-import { LocalizationDetectionResult } from '@asobeast/shared';
+import {
+  AppStoreLocalization,
+  LocalizationDetectionResult,
+} from '@asobeast/shared';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { enqueueReplacingFailed } from '../jobs/enqueue-replacing-failed';
 import { DEFERRED_JOB_OPTIONS } from '../jobs/job-options';
@@ -17,6 +20,7 @@ import { recordAppLocalizations } from '../keywords/app-localization-records';
 import { AppLocalizationsService } from '../keywords/app-localizations.service';
 import { ensureKeywordFieldApp } from '../keywords/keywords.support';
 import { PrismaService } from '../prisma/prisma.service';
+import { StoreAppNotFoundError } from '../store-providers/errors';
 import { extractRawFacts } from '../store-providers/raw-facts';
 import { StoreProviderRegistry } from '../store-providers/store-provider.registry';
 import { HOME_LISTING, listingIn, NEWEST_FIRST } from './listing';
@@ -125,15 +129,11 @@ export class LocalizationDetection {
       ),
     );
     if (!stored.every((listing) => listing !== null)) return;
-    const provider = this.registry.get(app.store);
-    const served = await provider.getApp(app.storeAppId, country, localization);
-    for (const [index, listing] of stored.entries()) {
-      const fallback =
-        (listing.version ?? null) === (served.version ?? null)
-          ? listing
-          : await provider.getApp(app.storeAppId, markets[index]);
-      if (!servesLocalization(app.store, fallback, served)) return;
-    }
+    const listings = stored.map((listing, index) => ({
+      listing,
+      market: markets[index],
+    }));
+    if (!(await this.isServed(app, listings, country, localization))) return;
     await recordAppLocalizations(this.prisma, [
       {
         appId,
@@ -142,6 +142,29 @@ export class LocalizationDetection {
         origin: 'detected',
       },
     ]);
+  }
+
+  private async isServed(
+    { store, storeAppId }: Pick<App, 'store' | 'storeAppId'>,
+    listings: { listing: AppSnapshot; market: string }[],
+    country: string,
+    localization: AppStoreLocalization,
+  ): Promise<boolean> {
+    const provider = this.registry.get(store);
+    try {
+      const served = await provider.getApp(storeAppId, country, localization);
+      for (const { listing, market } of listings) {
+        const fallback =
+          (listing.version ?? null) === (served.version ?? null)
+            ? listing
+            : await provider.getApp(storeAppId, market);
+        if (!servesLocalization(store, fallback, served)) return false;
+      }
+      return true;
+    } catch (error: unknown) {
+      if (error instanceof StoreAppNotFoundError) return false;
+      throw error;
+    }
   }
 
   private async isProbed(appId: string): Promise<boolean> {
