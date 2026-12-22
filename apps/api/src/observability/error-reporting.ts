@@ -5,7 +5,7 @@ import { scrubEvent } from './error-event';
 
 const PRODUCTION = 'production';
 
-const NEST_INTEGRATION = 'Nest';
+const DROPPED_INTEGRATIONS: ReadonlySet<string> = new Set(['Nest', 'Dedupe']);
 
 const DATA_COLLECTION: NodeOptions['dataCollection'] = {
   userInfo: false,
@@ -50,7 +50,9 @@ export function reportingOptions(
     dataCollection: DATA_COLLECTION,
     maxBreadcrumbs: 0,
     integrations: (defaults) =>
-      defaults.filter((integration) => integration.name !== NEST_INTEGRATION),
+      defaults.filter(
+        (integration) => !DROPPED_INTEGRATIONS.has(integration.name),
+      ),
     beforeSend: (event) => scrubEvent(event, secrets),
   };
 }

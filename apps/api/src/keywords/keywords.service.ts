@@ -43,6 +43,8 @@ import { untrackKeywords } from './listing-targets/listing-target-cleanup';
 import { MarketListingRequests } from './market-listing.requests';
 import { playAcquisitions } from './play-acquisitions';
 import { ensureApp, normalizeKeyword, trackedArgs } from './keywords.support';
+import { withNewestMetrics } from './newest-metrics';
+import { withRankingHistories } from './ranking-history';
 
 @Injectable()
 export class KeywordsService {
@@ -81,10 +83,20 @@ export class KeywordsService {
     } = {},
   ): Promise<TrackedKeywordItem[]> {
     const app = await ensureApp(this.prisma, appId);
-    const rows = await this.prisma.trackedKeyword.findMany({
-      where: { appId, ...(country ? { keyword: { is: { country } } } : {}) },
-      ...trackedArgs(appId),
-    });
+    const rows = await withRankingHistories(
+      this.prisma,
+      appId,
+      await withNewestMetrics(
+        this.prisma,
+        await this.prisma.trackedKeyword.findMany({
+          where: {
+            appId,
+            ...(country ? { keyword: { is: { country } } } : {}),
+          },
+          ...trackedArgs(),
+        }),
+      ),
+    );
     const keywordIds = rows.map((row) => row.keywordId);
     const today = utcDayOf(new Date());
     const [facts, serpDays, hold, acquisitions, competitors, topAppRows] =

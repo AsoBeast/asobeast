@@ -9,6 +9,7 @@ import {
 } from '../src/actions/actions.generator';
 import { AlertFlushService } from '../src/alerts/alert-flush.service';
 import {
+  alertCutoffJobId,
   alertDeadlineJobId,
   dailyCompleteJobId,
   JOBS,
@@ -67,13 +68,19 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
       data: {},
     } as Job);
 
-  const reachDeadline = async () => {
-    const deadline = await deadlineJob();
-    await deadline?.promote();
+  const cutoffJob = () =>
+    harness.queue(QUEUES.ALERTS).getJob(alertCutoffJobId(utcDateKey()));
+
+  const reachJob = async (job: Job | undefined) => {
+    await job?.promote();
     await harness.waitFor(async () =>
-      expect(await deadline?.getState()).toBe('completed'),
+      expect(await job?.getState()).toBe('completed'),
     );
   };
+
+  const reachDeadline = async () => reachJob(await deadlineJob());
+
+  const reachCutoff = async () => reachJob(await cutoffJob());
 
   const heldWork = (result?: unknown) =>
     new Promise((resolve) => {
@@ -281,15 +288,88 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
     ).toBe(1);
   });
 
-  it('keeps one deadline when the fan out runs again', async () => {
+  it('keeps one deadline and one cutoff when the fan out runs again', async () => {
     await startDailyRun();
     const first = await deadlineJob();
+    const firstCutoff = await cutoffJob();
     await startDailyRun();
 
     const deadlines = (await harness.allJobs(QUEUES.ALERTS)).filter(
       (job) => job.name === JOBS.ALERT_DEADLINE,
     );
-    expect(deadlines).toHaveLength(1);
-    expect(deadlines[0].timestamp).toBe(first?.timestamp);
+    expect(deadlines.map(({ id }) => id).sort()).toEqual([
+      alertDeadlineJobId(utcDateKey()),
+      alertCutoffJobId(utcDateKey()),
+    ]);
+    expect((await deadlineJob())?.timestamp).toBe(first?.timestamp);
+    expect((await cutoffJob())?.timestamp).toBe(firstCutoff?.timestamp);
+  });
+
+  it('sends a waiting workspace what is recorded at the cutoff and the rest at completion', async () => {
+    await startDailyRun();
+    await harness.seedAlert(primaryId, 'collected', 'rank.dropped');
+    await seedSlowAlert('before-deadline');
+    await harness.resumeQueues();
+    await appStoreIsDone();
+    await reachDeadline();
+    await reportsAre(['deadline-app 1']);
+
+    await seedSlowAlert('before-cutoff');
+    await reachCutoff();
+
+    await reportsAre(['deadline-app 1', 'slow-app 2']);
+    expect(await pendingAlerts()).toBe(0);
+    expect(capture).toHaveBeenCalledTimes(2);
+    expect((capture.mock.calls[1] as [Error])[0].message).toContain(
+      'after 12 hours',
+    );
+
+    await seedSlowAlert('after-cutoff');
+    finishStore();
+    await runIsComplete();
+
+    await reportsAre(['deadline-app 1', 'slow-app 1', 'slow-app 2']);
+    expect(await pendingAlerts()).toBe(0);
+  });
+
+  it('generates no actions at the cutoff and sends them when the run is done', async () => {
+    let actionsSeeded = false;
+    generate.mockImplementation(async () => {
+      if (!actionsSeeded) {
+        actionsSeeded = true;
+        await harness.seedAlert(primaryId, 'from-the-actions', 'rank.dropped');
+      }
+      return emptyActionRun();
+    });
+    await startDailyRun();
+    await harness.seedAlert(primaryId, 'collected', 'rank.dropped');
+    await seedSlowAlert('before-cutoff');
+    await harness.resumeQueues();
+    await appStoreIsDone();
+
+    await reachCutoff();
+
+    await reportsAre(['deadline-app 1', 'slow-app 1']);
+    expect(generate).not.toHaveBeenCalled();
+
+    finishStore();
+    await runIsComplete();
+
+    await reportsAre(['deadline-app 1', 'deadline-app 1', 'slow-app 1']);
+    expect(await pendingAlerts()).toBe(0);
+  });
+
+  it('sends nothing at the cutoff once the run completed', async () => {
+    await startDailyRun();
+    await harness.seedAlert(primaryId, 'collected', 'rank.dropped');
+    await harness.resumeQueues();
+    finishStore();
+    await runIsComplete();
+    const sent = reports();
+
+    await reachCutoff();
+
+    expect(reports()).toEqual(sent);
+    expect(capture).not.toHaveBeenCalled();
   });
 });

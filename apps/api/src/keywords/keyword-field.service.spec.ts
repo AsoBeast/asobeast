@@ -13,6 +13,12 @@ import { KeywordFieldWriter } from './keyword-field-writer';
 import { KeywordTracker } from './keyword-tracker';
 import { MarketListingRequests } from './market-listing.requests';
 
+jest.mock('./ranking-history', () =>
+  jest.requireActual<typeof import('./ranking-history.fixture')>(
+    './ranking-history.fixture',
+  ),
+);
+
 interface TrackedRow {
   keywordId: string;
   source: string;
@@ -90,9 +96,9 @@ function buildPrisma() {
       findMany: () => Promise.resolve([]),
     },
     serpEntry: {
-      findFirst: () => Promise.resolve(null),
       findMany: () => Promise.resolve([]),
     },
+    $queryRaw: () => Promise.resolve([]),
     keywordFieldSync: { findFirst: () => Promise.resolve(fieldSync.row) },
     actionItem: { findMany: () => Promise.resolve([]) },
     storeConnection: {
@@ -171,7 +177,6 @@ function buildPrisma() {
               text: textOf(row.keywordId),
               country: APP.country,
               rankings: [],
-              metrics: [],
             },
           })),
         );

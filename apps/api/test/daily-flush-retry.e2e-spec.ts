@@ -163,10 +163,10 @@ describe('A daily flush that fails for one workspace (e2e)', () => {
   });
 
   it('keeps the alerts for the next flush once the retries are spent', async () => {
-    await (await flushJob())?.promote();
-    await flushAttempted(2, 'delayed');
-    await (await flushJob())?.promote();
-    await flushAttempted(3, 'failed');
+    for (let attempt = 2; attempt <= 9; attempt += 1) {
+      await (await flushJob())?.promote();
+      await flushAttempted(attempt, attempt < 9 ? 'delayed' : 'failed');
+    }
     expect(reportedApps()).toEqual(['healthy-app']);
 
     refuseDeliveries = false;

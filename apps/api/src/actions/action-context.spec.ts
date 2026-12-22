@@ -1,5 +1,6 @@
 import { Store } from '@prisma/client';
 import { isDeepStrictEqual } from 'node:util';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   DailyBudget,
@@ -128,12 +129,12 @@ interface PrismaStubData {
     capturedAt?: Date;
     storeUpdatedAt: Date | null;
   }>;
-  serpEntries?: Array<{
+  serpDays?: Array<{
     keywordId: string;
-    date: Date;
-    position: number;
-    storeAppId: string;
-    title: string;
+    day: string;
+    positions: number[];
+    apps: string[];
+    titles: string[];
   }>;
   heldActions?: HeldActionRow[];
   keywordFields?: Array<{
@@ -222,6 +223,14 @@ const heldRows = (rows: readonly HeldActionRow[], where: HeldWhere) =>
       }),
     );
 
+const readsSnapshotDays = ([sql]: [TemplateStringsArray, ...unknown[]]) =>
+  sql.join('').includes('AS titles');
+
+const snapshotDayReads = (prisma: ReturnType<typeof buildPrisma>) =>
+  prisma.$queryRaw.mock.calls
+    .filter(readsSnapshotDays)
+    .map(([, ...values]) => values);
+
 const buildPrisma = (data: PrismaStubData = {}) => ({
   app: { findMany: jest.fn(() => Promise.resolve(data.apps ?? [APP])) },
   keywordRanking: {
@@ -246,10 +255,12 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
       ),
     ),
   },
-  serpEntry: {
-    findMany: jest.fn(() => Promise.resolve(data.serpEntries ?? [])),
-    findFirst: jest.fn(() => Promise.resolve(null)),
-  },
+  serpEntry: { findMany: jest.fn(() => Promise.resolve([])) },
+  $queryRaw: jest.fn((sql: TemplateStringsArray, ...values: unknown[]) =>
+    Promise.resolve(
+      readsSnapshotDays([sql, ...values]) ? (data.serpDays ?? []) : [],
+    ),
+  ),
   actionItem: {
     findMany: jest.fn((args: { where: HeldWhere }) =>
       Promise.resolve(heldRows(data.heldActions ?? [], args.where)),
@@ -312,6 +323,51 @@ const loaderFor = (
     workspaceScope,
     funnels,
   );
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+type Read = (...args: unknown[]) => unknown;
+
+const gate = (prisma: ReturnType<typeof buildPrisma>): Array<() => void> => {
+  const waiting: Array<() => void> = [];
+  const gated = (read: Read) =>
+    jest.fn(
+      (...args: unknown[]) =>
+        new Promise((resolve) => {
+          waiting.push(() => resolve(read(...args)));
+        }),
+    );
+  const reads = prisma as unknown as Record<
+    string,
+    Read | Record<string, Read>
+  >;
+  for (const [name, delegate] of Object.entries(reads)) {
+    if (typeof delegate === 'function') {
+      reads[name] = gated(delegate);
+    } else {
+      for (const [method, read] of Object.entries(delegate)) {
+        delegate[method] = gated(read);
+      }
+    }
+  }
+  return waiting;
+};
+
+const roundsOf = async (
+  run: Promise<unknown>,
+  waiting: Array<() => void>,
+): Promise<number[]> => {
+  const rounds: number[] = [];
+  for (;;) {
+    await settle();
+    const started = waiting.splice(0);
+    if (started.length === 0) break;
+    rounds.push(started.length);
+    started.forEach((release) => release());
+  }
+  await run;
+  return rounds;
+};
 
 describe('ActionContextLoader', () => {
   it('returns an empty workspace without loading anything else', async () => {
@@ -437,15 +493,16 @@ describe('ActionContextLoader', () => {
       keyword('kw_3', 'de'),
     ]).load(budget, NOW);
 
-    expect(prisma.keywordRanking.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.keywordRanking.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.changeEvent.findMany).toHaveBeenCalledTimes(2);
     expect(prisma.review.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.auditScore.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.appSnapshot.findMany).toHaveBeenCalledTimes(3);
-    expect(prisma.serpEntry.findMany).toHaveBeenCalledTimes(1);
+    expect(snapshotDayReads(prisma)).toHaveLength(1);
+    expect(prisma.serpEntry.findMany).not.toHaveBeenCalled();
   });
 
-  it('reads competitor changes and ranks for home keywords only, in bounded windows', async () => {
+  it('reads competitor changes in a bounded window', async () => {
     const prisma = buildPrisma();
     await loaderFor(prisma, [
       keyword('kw_1', 'us'),
@@ -468,17 +525,113 @@ describe('ActionContextLoader', () => {
         },
       }),
     ]);
+  });
+
+  it('reads competitor ranks only for keywords an overtake can use, of competitors that changed', async () => {
+    const checked = new Date('2026-07-26T00:00:00.000Z');
+    const own = (keywordId: string, position: number | null) => ({
+      appId: 'app_1',
+      keywordId,
+      date: checked,
+      position,
+    });
+    const prisma = buildPrisma({
+      apps: [
+        {
+          ...APP,
+          competitors: [
+            { id: 'comp_1', storeAppId: '2000', name: 'Rival' },
+            { id: 'comp_2', storeAppId: '3000', name: 'Quiet rival' },
+          ],
+        },
+      ],
+      rankings: [
+        own('kw_top', 20),
+        own('kw_low', 21),
+        own('kw_unchecked', null),
+        own('kw_thin', 2),
+        own('kw_loose', 2),
+        own('kw_paused', 2),
+        own('kw_de', 2),
+      ],
+      changeEvents: [
+        {
+          appId: 'comp_1',
+          field: 'title',
+          after: 'Rival Budget',
+          capturedAt: new Date('2026-07-27T05:00:00.000Z'),
+          app: { name: 'Rival' },
+        },
+      ],
+    });
+    await loaderFor(prisma, [
+      keyword('kw_top', 'us'),
+      keyword('kw_low', 'us'),
+      keyword('kw_unchecked', 'us'),
+      keyword('kw_thin', 'us', { volume: 19 }),
+      keyword('kw_loose', 'us', { relevance: null }),
+      keyword('kw_paused', 'us', { active: false }),
+      keyword('kw_de', 'de'),
+    ]).load(budget, NOW);
+
+    expect(prisma.keywordRanking.findMany).toHaveBeenCalledTimes(2);
     expect(prisma.keywordRanking.findMany.mock.calls[1]).toEqual([
       expect.objectContaining({
         where: {
           appId: { in: ['comp_1'] },
-          keywordId: { in: ['kw_1'] },
+          keywordId: { in: ['kw_top'] },
           date: {
             gte: new Date(
               NOW.getTime() - COMPETITOR_RANKING_WINDOW_DAYS * DAY_MS,
             ),
           },
         },
+      }),
+    ]);
+  });
+
+  it('reads each app competitor ranks for its own keywords', async () => {
+    const checked = new Date('2026-07-26T00:00:00.000Z');
+    const changed = (appId: string) => ({
+      appId,
+      field: 'title',
+      after: 'Rival Budget',
+      capturedAt: new Date('2026-07-27T05:00:00.000Z'),
+      app: { name: 'Rival' },
+    });
+    const prisma = buildPrisma({
+      apps: [
+        APP,
+        {
+          ...APP,
+          id: 'app_2',
+          storeAppId: '1001',
+          competitors: [{ id: 'comp_2', storeAppId: '3000', name: 'Other' }],
+        },
+      ],
+      rankings: [
+        { appId: 'app_1', keywordId: 'kw_1', date: checked, position: 4 },
+        { appId: 'app_2', keywordId: 'kw_2', date: checked, position: 4 },
+      ],
+      changeEvents: [changed('comp_1'), changed('comp_2')],
+    });
+    await loaderFor(prisma, [
+      keyword('kw_1', 'us'),
+      keyword('kw_2', 'us'),
+    ]).load(budget, NOW);
+
+    expect(
+      prisma.keywordRanking.findMany.mock.calls
+        .slice(1)
+        .map(([args]) => (args as { where: object }).where),
+    ).toEqual([
+      expect.objectContaining({
+        appId: { in: ['comp_1'] },
+        keywordId: { in: ['kw_1'] },
+      }),
+      expect.objectContaining({
+        appId: { in: ['comp_2'] },
+        keywordId: { in: ['kw_2'] },
       }),
     ]);
   });
@@ -711,15 +864,14 @@ describe('ActionContextLoader', () => {
 
     const rankingArgs = prisma.keywordRanking.findMany.mock
       .calls[0][0] as unknown as { where: { date: { gte: Date } } };
-    const serpArgs = prisma.serpEntry.findMany.mock.calls[0][0] as unknown as {
-      where: { date: { gte: Date } };
-    };
 
     expect(rankingArgs.where.date.gte).toEqual(
       new Date(NOW.getTime() - CONTEXT_WINDOW_DAYS * DAY_MS),
     );
-    expect(serpArgs.where.date.gte).toEqual(
-      new Date(NOW.getTime() - CONTEXT_SERP_WINDOW_DAYS * DAY_MS),
+    expect(snapshotDayReads(prisma)[0][1]).toBe(
+      new Date(NOW.getTime() - CONTEXT_SERP_WINDOW_DAYS * DAY_MS)
+        .toISOString()
+        .slice(0, 10),
     );
   });
 
@@ -794,10 +946,7 @@ describe('ActionContextLoader', () => {
     const prisma = buildPrisma();
     await loaderFor(prisma, [keyword('kw_1', 'us')]).load(budget, NOW);
 
-    const serpArgs = prisma.serpEntry.findMany.mock.calls[0][0] as unknown as {
-      where: { position: unknown };
-    };
-    expect(serpArgs.where.position).toEqual({ lte: 10 });
+    expect(snapshotDayReads(prisma)[0][2]).toBe(10);
   });
 
   it('groups tracked keywords by market', async () => {
@@ -1229,29 +1378,22 @@ describe('ActionContextLoader', () => {
     ]);
   });
 
-  it('folds SERP entries into snapshot days per keyword', async () => {
+  it('reads each search day of a keyword as one row, never one per listed app', async () => {
     const prisma = buildPrisma({
-      serpEntries: [
+      serpDays: [
         {
           keywordId: 'kw_1',
-          date: new Date('2026-07-29T00:00:00.000Z'),
-          position: 1,
-          storeAppId: '9',
-          title: 'Nine',
+          day: '2026-07-28',
+          positions: [1],
+          apps: ['9'],
+          titles: ['Nine'],
         },
         {
           keywordId: 'kw_1',
-          date: new Date('2026-07-29T00:00:00.000Z'),
-          position: 2,
-          storeAppId: '8',
-          title: 'Eight',
-        },
-        {
-          keywordId: 'kw_1',
-          date: new Date('2026-07-28T00:00:00.000Z'),
-          position: 1,
-          storeAppId: '9',
-          title: 'Nine',
+          day: '2026-07-29',
+          positions: [1, 3],
+          apps: ['9', '8'],
+          titles: ['Nine', 'Eight'],
         },
       ],
     });
@@ -1262,8 +1404,19 @@ describe('ActionContextLoader', () => {
     );
     const days = context.apps[0].serpDaysByKeyword.get('kw_1');
 
-    expect(days?.map((day) => day.date)).toEqual(['2026-07-28', '2026-07-29']);
-    expect(days?.[1].entries).toHaveLength(2);
+    expect(days).toEqual([
+      {
+        date: '2026-07-28',
+        entries: [{ position: 1, storeAppId: '9', title: 'Nine' }],
+      },
+      {
+        date: '2026-07-29',
+        entries: [
+          { position: 1, storeAppId: '9', title: 'Nine' },
+          { position: 3, storeAppId: '8', title: 'Eight' },
+        ],
+      },
+    ]);
   });
 
   it('reads the newest audit snapshot and labels its factors', async () => {
@@ -1665,7 +1818,7 @@ describe('ActionContextLoader', () => {
 
     await loaderFor(prisma, []).load(budget, NOW);
 
-    expect(prisma.serpEntry.findMany).not.toHaveBeenCalled();
+    expect(snapshotDayReads(prisma)).toEqual([]);
   });
 
   it('skips an app whose derived data vanished mid-run instead of failing', async () => {
@@ -1701,9 +1854,77 @@ describe('ActionContextLoader', () => {
       noFunnels,
     );
 
+    const logged = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+
     const context = await loader.load(budget, NOW);
 
     expect(context.apps.map((app) => app.id)).toEqual(['app_1']);
+    expect(logged).toHaveBeenCalledWith(
+      'skipping app app_2 in this action run: App app_2 not found',
+    );
+    logged.mockRestore();
+  });
+
+  it('opens the reads before the apps in four rounds', async () => {
+    const prisma = buildPrisma();
+    const waiting = gate(prisma);
+
+    const rounds = await roundsOf(loaderFor(prisma).load(budget, NOW), waiting);
+
+    expect(rounds.slice(0, 5)).toEqual([1, 3, 3, 7, 3]);
+  });
+
+  it('derives one app at a time', async () => {
+    const prisma = buildPrisma({
+      apps: [APP, { ...APP, id: 'app_2', storeAppId: '2000' }],
+    });
+    let finishFirst: (rows: TrackedKeywordItem[]) => void = () => undefined;
+    const listTracked = jest.fn((appId: string) =>
+      appId === 'app_1'
+        ? new Promise<TrackedKeywordItem[]>((resolve) => {
+            finishFirst = resolve;
+          })
+        : Promise.resolve([keyword('kw_2', 'us')]),
+    );
+    const loader = new ActionContextLoader(
+      prisma as unknown as PrismaService,
+      {
+        get: jest.fn((key: keyof Env) =>
+          key === 'ALERT_REVIEW_SCORE_MAX' ? 2 : 5,
+        ),
+      } as unknown as ConfigService<Env, true>,
+      { listTracked } as unknown as KeywordsService,
+      {
+        listingsOf: jest.fn(),
+        auditForActions: jest.fn(() =>
+          Promise.resolve({
+            coverage: [],
+            fields: [],
+            appId: 'app_1',
+            placements: new Map(),
+          }),
+        ),
+      } as unknown as MetadataService,
+      workspaceScope,
+      noFunnels,
+    );
+
+    const run = loader.load(budget, NOW);
+    while (listTracked.mock.calls.length === 0) await settle();
+    await settle();
+
+    expect(listTracked.mock.calls.map(([appId]) => appId)).toEqual(['app_1']);
+
+    finishFirst([keyword('kw_1', 'us')]);
+    const context = await run;
+
+    expect(listTracked.mock.calls.map(([appId]) => appId)).toEqual([
+      'app_1',
+      'app_2',
+    ]);
+    expect(context.apps.map((app) => app.id)).toEqual(['app_1', 'app_2']);
   });
 
   it('returns an empty workspace when every app vanished mid-run', async () => {
@@ -1734,7 +1955,7 @@ describe('ActionContextLoader', () => {
     const context = await loader.load(budget, NOW);
 
     expect(context.apps).toEqual([]);
-    expect(prisma.serpEntry.findMany).not.toHaveBeenCalled();
+    expect(snapshotDayReads(prisma)).toEqual([]);
   });
 
   it('attaches the funnel of each connected app and an empty one otherwise', async () => {

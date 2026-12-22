@@ -12,6 +12,35 @@ import * as listingFactsModule from './listing-facts';
 import { KeywordsService } from './keywords.service';
 import { MarketListingRequests } from './market-listing.requests';
 
+jest.mock('./ranking-history', () =>
+  jest.requireActual<typeof import('./ranking-history.fixture')>(
+    './ranking-history.fixture',
+  ),
+);
+
+interface SerpDayRow {
+  keywordId: string;
+  day: string;
+  apps: string[];
+}
+
+const rawReads = ({
+  firstPlace = null,
+  serpDays = [],
+  metrics = [],
+}: {
+  firstPlace?: Date | null;
+  serpDays?: SerpDayRow[];
+  metrics?: object[];
+} = {}) =>
+  jest.fn((sql: TemplateStringsArray): Promise<object[]> => {
+    const text = sql.join('');
+    if (!text.includes('"SerpEntry"')) return Promise.resolve(metrics);
+    return Promise.resolve(
+      text.includes('array_agg') ? serpDays : [{ date: firstPlace }],
+    );
+  });
+
 const quotaOff = (prisma: PrismaService) =>
   new QuotaService(prisma, new WorkspaceContext(), {
     get: (key: string) => (key === 'BILLING_ENABLED' ? false : null),
@@ -634,11 +663,20 @@ describe('KeywordsService.listTracked serp volatility', () => {
     active: true,
     relevance: null,
     createdAt: new Date('2026-10-01T00:00:00.000Z'),
-    keyword: { text, country: 'us', rankings: [], metrics: [] },
+    keyword: { text, country: 'us', rankings: [] },
   });
 
   const buildPrisma = () => ({
     keywordField: { findMany: jest.fn().mockResolvedValue([]) },
+    $queryRaw: rawReads({
+      firstPlace: new Date('2026-07-08T00:00:00.000Z'),
+      serpDays: [
+        { keywordId: 'kwStable', day: '2026-07-07', apps: ['a', 'b'] },
+        { keywordId: 'kwStable', day: '2026-07-08', apps: ['b', 'a'] },
+        { keywordId: 'kwChurn', day: '2026-07-07', apps: ['a', 'b'] },
+        { keywordId: 'kwChurn', day: '2026-07-08', apps: ['x', 'y'] },
+      ],
+    }),
     app: {
       findFirst: jest.fn().mockResolvedValue({
         id: 'app1',
@@ -656,37 +694,6 @@ describe('KeywordsService.listTracked serp volatility', () => {
           trackedRow('kwChurn', 'daily planner'),
           trackedRow('kwUnchecked', 'sleep timer'),
         ]),
-    },
-    serpEntry: {
-      findFirst: jest
-        .fn()
-        .mockResolvedValue({ date: new Date('2026-07-08T00:00:00.000Z') }),
-      findMany: jest.fn().mockResolvedValue([
-        {
-          keywordId: 'kwStable',
-          date: new Date('2026-07-07'),
-          storeAppId: 'a',
-        },
-        {
-          keywordId: 'kwStable',
-          date: new Date('2026-07-07'),
-          storeAppId: 'b',
-        },
-        {
-          keywordId: 'kwStable',
-          date: new Date('2026-07-08'),
-          storeAppId: 'b',
-        },
-        {
-          keywordId: 'kwStable',
-          date: new Date('2026-07-08'),
-          storeAppId: 'a',
-        },
-        { keywordId: 'kwChurn', date: new Date('2026-07-07'), storeAppId: 'a' },
-        { keywordId: 'kwChurn', date: new Date('2026-07-07'), storeAppId: 'b' },
-        { keywordId: 'kwChurn', date: new Date('2026-07-08'), storeAppId: 'x' },
-        { keywordId: 'kwChurn', date: new Date('2026-07-08'), storeAppId: 'y' },
-      ]),
     },
   });
 
@@ -711,6 +718,15 @@ describe('KeywordsService.listTracked serp volatility', () => {
         ],
       },
     });
+    const holdFacts = jest.fn<Promise<unknown[]>, []>().mockResolvedValue([
+      {
+        keywordId: 'kwStable',
+        bestPosition: 2,
+        daysInTier: 4,
+        latestPosition: 5,
+        latestDate: new Date().toISOString().slice(0, 10),
+      },
+    ]);
     const prisma = {
       ...buildPrisma(),
       trackedKeyword: {
@@ -722,20 +738,16 @@ describe('KeywordsService.listTracked serp volatility', () => {
             trackedRow('kwUnchecked', 'sleep timer'),
           ]),
       },
-      $queryRaw: jest.fn().mockResolvedValue([
-        {
-          keywordId: 'kwStable',
-          bestPosition: 2,
-          daysInTier: 4,
-          latestPosition: 5,
-          latestDate: new Date().toISOString().slice(0, 10),
-        },
-      ]),
+      $queryRaw: jest.fn((sql: TemplateStringsArray) =>
+        sql.join('').includes('"KeywordRanking"')
+          ? holdFacts()
+          : Promise.resolve([]),
+      ),
     };
     const service = buildService(prisma);
 
     const plain = await service.listTracked('app1');
-    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    expect(holdFacts).not.toHaveBeenCalled();
     const plainRow = plain.find((item) => item.keywordId === 'kwStable');
     expect(plainRow).not.toHaveProperty('bestPosition');
     expect(plainRow).not.toHaveProperty('daysInTier');
@@ -744,7 +756,7 @@ describe('KeywordsService.listTracked serp volatility', () => {
     const withFacts = await service.listTracked('app1', undefined, undefined, {
       holdFacts: true,
     });
-    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(holdFacts).toHaveBeenCalledTimes(1);
     const factsRow = withFacts.find((item) => item.keywordId === 'kwStable');
     expect(factsRow?.bestPosition).toBe(2);
     expect(factsRow?.positionDeltaFromBest).toBe(3);
@@ -778,17 +790,25 @@ describe('KeywordsService.listTracked competitors in the top 10', () => {
     active: true,
     relevance: null,
     createdAt: new Date('2026-10-01T00:00:00.000Z'),
-    keyword: { text, country: 'us', rankings: [], metrics: [] },
+    keyword: { text, country: 'us', rankings: [] },
   });
 
-  const entry = (keywordId: string, date: Date, storeAppId: string) => ({
-    keywordId,
-    date,
-    storeAppId,
-  });
+  const searched = (
+    keywordId: string,
+    date: Date,
+    apps: string[],
+  ): SerpDayRow => ({ keywordId, day: date.toISOString().slice(0, 10), apps });
 
   const buildPrisma = (competitors: string[]) => ({
     keywordField: { findMany: jest.fn().mockResolvedValue([]) },
+    $queryRaw: rawReads({
+      firstPlace: today(),
+      serpDays: [
+        searched('kwFresh', daysAgo(1), ['c1']),
+        searched('kwFresh', today(), ['c1', 'store1', 'c2', 'x']),
+        searched('kwStale', daysAgo(3), ['c1']),
+      ],
+    }),
     app: {
       findFirst: jest.fn().mockResolvedValue({
         id: 'app1',
@@ -808,19 +828,6 @@ describe('KeywordsService.listTracked competitors in the top 10', () => {
           trackedRow('kwFresh', 'habit tracker'),
           trackedRow('kwStale', 'daily planner'),
           trackedRow('kwUnchecked', 'sleep timer'),
-        ]),
-    },
-    serpEntry: {
-      findFirst: jest.fn().mockResolvedValue({ date: today() }),
-      findMany: jest
-        .fn()
-        .mockResolvedValue([
-          entry('kwFresh', daysAgo(1), 'c1'),
-          entry('kwFresh', today(), 'c1'),
-          entry('kwFresh', today(), 'store1'),
-          entry('kwFresh', today(), 'c2'),
-          entry('kwFresh', today(), 'x'),
-          entry('kwStale', daysAgo(3), 'c1'),
         ]),
     },
   });
@@ -922,11 +929,12 @@ describe('KeywordsService.listTracked play acquisitions', () => {
     active: true,
     relevance: null,
     createdAt: new Date('2026-10-01T00:00:00.000Z'),
-    keyword: { text, country: 'us', rankings: [], metrics: [] },
+    keyword: { text, country: 'us', rankings: [] },
   });
 
   const buildPrisma = (store: Store) => ({
     keywordField: { findMany: jest.fn().mockResolvedValue([]) },
+    $queryRaw: rawReads(),
     app: {
       findFirst: jest.fn().mockResolvedValue({
         id: 'app1',
@@ -945,7 +953,6 @@ describe('KeywordsService.listTracked play acquisitions', () => {
         ]),
     },
     serpEntry: {
-      findFirst: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([]),
     },
     storeReportRequest: {
@@ -1217,13 +1224,13 @@ describe('KeywordsService keyword class', () => {
       country: 'us',
       store: 'APP_STORE',
       rankings: [],
-      metrics: [],
     },
   });
 
-  const buildPrisma = () => {
+  const buildPrisma = (metrics: object[] = []) => {
     const prisma = {
       keywordField: { findMany: jest.fn().mockResolvedValue([]) },
+      $queryRaw: rawReads({ metrics }),
       app: {
         findFirst: jest.fn(({ select }: { select: { name?: boolean } }) =>
           Promise.resolve(select.name ? brandRow : homeApp),
@@ -1249,7 +1256,6 @@ describe('KeywordsService keyword class', () => {
         update: jest.fn().mockResolvedValue({}),
       },
       serpEntry: {
-        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
       },
     };
@@ -1299,29 +1305,23 @@ describe('KeywordsService keyword class', () => {
   });
 
   it('reads a phrase holding a tracked competitor brand as one', async () => {
-    const prisma = buildPrisma();
-    const halyk = tracked('kwHalyk', 'halyk');
-    prisma.trackedKeyword.findMany.mockResolvedValue([
+    const prisma = buildPrisma([
       {
-        ...halyk,
-        keyword: {
-          ...halyk.keyword,
-          metrics: [
+        keywordId: 'kwHalyk',
+        date: new Date('2026-12-01T00:00:00.000Z'),
+        stats: {
+          top10: [
             {
-              date: new Date('2026-12-01T00:00:00.000Z'),
-              stats: {
-                top10: [
-                  {
-                    title: 'Halyk Homebank',
-                    developer: 'Halyk Bank JSC',
-                    storeAppId: '1',
-                  },
-                ],
-              },
+              title: 'Halyk Homebank',
+              developer: 'Halyk Bank JSC',
+              storeAppId: '1',
             },
           ],
         },
       },
+    ]);
+    prisma.trackedKeyword.findMany.mockResolvedValue([
+      tracked('kwHalyk', 'halyk'),
       tracked('kwPhrase', 'halyk переводы'),
     ]);
     const items = await buildService(prisma).listTracked(
@@ -1349,21 +1349,15 @@ describe('KeywordsService keyword class', () => {
       storeAppId: `${index}`,
     }));
     const obsidianItem = async (subtitle: string | null) => {
-      const prisma = buildPrisma();
-      const obsidian = tracked('kwObsidian', 'obsidian');
-      prisma.trackedKeyword.findMany.mockResolvedValue([
+      const prisma = buildPrisma([
         {
-          ...obsidian,
-          keyword: {
-            ...obsidian.keyword,
-            metrics: [
-              {
-                date: new Date('2026-12-01T00:00:00.000Z'),
-                stats: { top10 },
-              },
-            ],
-          },
+          keywordId: 'kwObsidian',
+          date: new Date('2026-12-01T00:00:00.000Z'),
+          stats: { top10 },
         },
+      ]);
+      prisma.trackedKeyword.findMany.mockResolvedValue([
+        tracked('kwObsidian', 'obsidian'),
       ]);
       prisma.appSnapshot.findFirst.mockResolvedValue({
         id: 'snap1',

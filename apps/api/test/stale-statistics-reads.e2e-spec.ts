@@ -1,6 +1,7 @@
 import { Store } from '@prisma/client';
 import {
   CompetitorsSinceYesterday,
+  type TrackedKeywordItem,
   FIRST_RUN_HISTORY_DAYS,
   type AppRunStatus,
   type FirstRunStatus,
@@ -19,6 +20,7 @@ const KEYWORDS = 1_000;
 const DAYS = 60;
 const RIVALS = 5;
 const PAUSED_FOR_DAYS = 30;
+const DORMANT_FOR_DAYS = 100;
 const SMALL_KEYWORDS = 20;
 const SMALL_DAYS = 30;
 const OTHER_WORKSPACE_ID = 'ws_stale_statistics';
@@ -73,6 +75,7 @@ describe('Reads under stale statistics (e2e)', () => {
     prefix: string,
     count: number,
     days: number,
+    stoppedDaysAgo = 0,
   ) =>
     stack.prisma.$executeRaw`
       INSERT INTO "KeywordRanking"
@@ -81,7 +84,10 @@ describe('Reads under stale statistics (e2e)', () => {
              1 + (k + d) % 40, day
       FROM generate_series(1, ${count}::int) k,
            generate_series(0, ${days - 1}::int) d,
-           LATERAL (SELECT (now() AT TIME ZONE 'UTC')::date - d AS day) days`;
+           LATERAL (
+             SELECT (now() AT TIME ZONE 'UTC')::date - d - ${stoppedDaysAgo}::int
+               AS day
+           ) days`;
 
   const describeSmallTable = async () => {
     const { prisma } = stack;
@@ -197,6 +203,49 @@ describe('Reads under stale statistics (e2e)', () => {
       expect(you).toBe(1 + (keyword % 40));
       expect(positions[paused]).toBe(1 + ((keyword + PAUSED_FOR_DAYS) % 40));
       expect(unchecked).toEqual([]);
+    }
+  });
+
+  it('answers the Keywords page of an app', async () => {
+    const items = await read<TrackedKeywordItem[]>(
+      `/apps/${stack.appId}/keywords`,
+    );
+
+    expect(items).toHaveLength(KEYWORDS);
+    for (const { keywordId, latestPosition, recentPositions } of items) {
+      expect(latestPosition).toBe(
+        1 + (Number(keywordId.replace('kw-', '')) % 40),
+      );
+      expect(recentPositions?.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('answers the Keywords page of an app whose checks stopped long ago', async () => {
+    const dormant = await seedApp('dormant');
+    await seedTracked(dormant, 'kw-', KEYWORDS);
+    await seedRankings(
+      dormant,
+      DEFAULT_WORKSPACE_ID,
+      'kw-',
+      KEYWORDS,
+      DAYS,
+      DORMANT_FOR_DAYS,
+    );
+    const { date: stoppedOn } =
+      await stack.prisma.keywordRanking.findFirstOrThrow({
+        where: { appId: dormant },
+        orderBy: { date: 'desc' },
+        select: { date: true },
+      });
+
+    const items = await read<TrackedKeywordItem[]>(`/apps/${dormant}/keywords`);
+
+    expect(items).toHaveLength(KEYWORDS);
+    for (const { keywordId, latestPosition, latestCheckedOn } of items) {
+      expect(latestCheckedOn).toBe(stoppedOn.toISOString().slice(0, 10));
+      expect(latestPosition).toBe(
+        1 + (Number(keywordId.replace('kw-', '')) % 40),
+      );
     }
   });
 });
