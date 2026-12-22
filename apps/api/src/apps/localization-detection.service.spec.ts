@@ -359,6 +359,8 @@ const buildRequest = (
           store: Store.APP_STORE,
           storeAppId: '6657987209',
           country: 'us',
+          isCompetitor: false,
+          delistedAt: null,
         }
       : options.app,
   );
@@ -518,22 +520,35 @@ describe('LocalizationDetection.request', () => {
     },
   );
 
-  it('spends nothing and queues nothing for a competitor app', async () => {
-    const { queue, spend, request } = buildRequest({
-      app: {
-        id: 'app_1',
-        workspaceId: 'ws_a',
-        store: Store.APP_STORE,
-        storeAppId: '6657987209',
-        country: 'us',
-        isCompetitor: true,
-      },
-    });
+  it.each([
+    ['a competitor app', { isCompetitor: true, delistedAt: null }],
+    [
+      'an app the store no longer lists',
+      { isCompetitor: false, delistedAt: new Date('2026-10-10T07:00:00.000Z') },
+    ],
+  ])(
+    'spends nothing and queues nothing for %s',
+    async (
+      _case,
+      state: { isCompetitor: boolean; delistedAt: Date | null },
+    ) => {
+      const { queue, spend, list, request } = buildRequest({
+        app: {
+          id: 'app_1',
+          workspaceId: 'ws_a',
+          store: Store.APP_STORE,
+          storeAppId: '6657987209',
+          country: 'us',
+          ...state,
+        },
+      });
 
-    await expect(request()).resolves.toEqual({ queued: 0, candidates: [] });
-    expect(spend).not.toHaveBeenCalled();
-    expect(queue.add).not.toHaveBeenCalled();
-  });
+      await expect(request()).resolves.toEqual({ queued: 0, candidates: [] });
+      expect(list).not.toHaveBeenCalled();
+      expect(spend).not.toHaveBeenCalled();
+      expect(queue.add).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps every candidate when the home listing declares no languages', async () => {
     const { request } = buildRequest({ languages: [] });

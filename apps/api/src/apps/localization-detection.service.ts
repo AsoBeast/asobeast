@@ -47,7 +47,7 @@ export class LocalizationDetection {
     capturedIn?: string,
   ): Promise<LocalizationDetectionResult> {
     const app = await ensureKeywordFieldApp(this.prisma, appId);
-    if (await this.isCompetitor(appId)) return { queued: 0, candidates: [] };
+    if (!(await this.isProbed(appId))) return { queued: 0, candidates: [] };
     const { home, markets, localizations } = await this.shipped.list(appId);
     const probed = capturedIn ? [...markets, capturedIn] : markets;
     const [listings, latest] = await Promise.all([
@@ -144,12 +144,12 @@ export class LocalizationDetection {
     ]);
   }
 
-  private async isCompetitor(appId: string): Promise<boolean> {
+  private async isProbed(appId: string): Promise<boolean> {
     const app = await this.prisma.app.findFirst({
       where: { id: appId },
-      select: { isCompetitor: true },
+      select: { isCompetitor: true, delistedAt: true },
     });
-    return app?.isCompetitor === true;
+    return app !== null && !app.isCompetitor && app.delistedAt === null;
   }
 
   private async isOpen(jobId: string): Promise<boolean> {

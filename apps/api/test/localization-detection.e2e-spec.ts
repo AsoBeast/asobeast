@@ -267,6 +267,27 @@ describe('Localization detection probe (e2e)', () => {
       expect(probes.every((probe) => probe.appId === appId)).toBe(true);
     });
 
+    it('queues nothing for an app the store no longer lists until it is listed again', async () => {
+      const appId = await importApp();
+      await prisma.app.update({
+        where: { id: appId },
+        data: { delistedAt: new Date() },
+      });
+
+      await expect(app.get(LocalizationSweep).run()).resolves.toBe(0);
+      const refused = await api
+        .post(`/apps/${appId}/localizations/detect`)
+        .expect(202);
+      expect(refused.body).toEqual({ queued: 0, candidates: [] });
+      await expect(detectionJobs()).resolves.toEqual([]);
+
+      await captureListing(appId, 'us');
+
+      await expect(app.get(LocalizationSweep).run()).resolves.toBeGreaterThan(
+        0,
+      );
+    });
+
     it('queues nothing more when it runs twice the same day', async () => {
       await importApp();
       await app.get(LocalizationSweep).run();
