@@ -41,7 +41,9 @@ export function pinoOptions(
         method.apply(
           this,
           moveErrorArgument(
-            args.map((arg: unknown) => scrubSecrets(arg, literals)),
+            args
+              .filter((arg: unknown) => arg !== undefined)
+              .map((arg: unknown) => scrubSecrets(arg, literals)),
           ) as Parameters<LogFn>,
         );
       },

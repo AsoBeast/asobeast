@@ -324,7 +324,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (exception instanceof Error) {
       this.logger.error('Unhandled exception', exception);
     } else {
-      this.logger.error('Unhandled exception: %s', thrownText(exception));
+      this.logger.error(`Unhandled exception: ${thrownText(exception)}`);
     }
     return {
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,

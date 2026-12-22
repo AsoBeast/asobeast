@@ -205,6 +205,16 @@ describe('an error passed after the message', () => {
     expect(lines[0].err.message).toBe('no rows');
   });
 
+  it('keeps a percent sign of a message without parameters as written', () => {
+    logger.error('app 100%s failed');
+    logger.warn('app 100%d failed');
+
+    expect(lines.map((line) => line.msg)).toEqual([
+      'app 100%s failed',
+      'app 100%d failed',
+    ]);
+  });
+
   it('keeps an error the line already carries', () => {
     logger.error(new RuleReadError('first'), new Error('second'));
     root.error({ err: new RuleReadError('first') }, 'failed', new Error('two'));

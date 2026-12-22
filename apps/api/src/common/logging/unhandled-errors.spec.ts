@@ -184,15 +184,16 @@ describe('a thrown value that is not an error', () => {
     expect(lines[0].msg).toBe(`Unhandled exception: ${text}`);
   });
 
-  it('keeps a stack thrown as text, masked', () => {
+  it('names a stack thrown as text in the message, masked', () => {
     throwInRequest(
       'Error: no seat for jane@example.com\n    at seat (a.js:1:2)',
     );
 
-    expect(lines[0].err.stack).toBe(
-      `Error: no seat for ${REDACTED}\n    at seat (a.js:1:2)`,
+    expect(lines).toHaveLength(1);
+    expect(lines[0].msg).toBe(
+      `Unhandled exception: Error: no seat for ${REDACTED}\n    at seat (a.js:1:2)`,
     );
-    expect(JSON.stringify(lines)).not.toContain('jane@');
+    expect(lines[0]).not.toHaveProperty('err');
   });
 
   it.each([
