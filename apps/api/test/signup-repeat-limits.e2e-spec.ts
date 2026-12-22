@@ -17,6 +17,7 @@ import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { Env } from '../src/config/env';
 import { applyTrustedProxy } from '../src/config/trusted-proxy';
 import { ErrorTracking } from '../src/observability/error-tracking.service';
+import { FailFastRedis } from '../src/redis/fail-fast-redis';
 import { restoreAuthEnv } from './helpers/auth-env';
 import { testDb } from './helpers/test-db';
 import {
@@ -221,6 +222,30 @@ describe('Repeated sign ups (e2e)', () => {
     );
   });
 
+  it('leaves no count behind without an expiry', async () => {
+    const signup = await signUp('fresh@example.com', VISITOR);
+    await post('/auth/verify/resend')
+      .set('Cookie', signup.get('Set-Cookie') ?? [])
+      .expect(204);
+
+    const lifetimes = await app.get(FailFastRedis).run(async (client) => {
+      const keys = (await client.keys('asobeast:signup:*')).sort();
+      return Promise.all(
+        keys.map(async (key) => [
+          /:(created|link):/.exec(key)?.[1],
+          await client.ttl(key),
+        ]),
+      );
+    });
+
+    expect(new Map(lifetimes as [string, number][])).toEqual(
+      new Map([
+        ['link', expect.closeTo(86_400, -2)],
+        ['created', expect.closeTo(3_600, -2)],
+      ]),
+    );
+  });
+
   describe('asking for another confirmation link', () => {
     const LINKS_REFUSED =
       /^Too many confirmation emails were requested for this account\. Use the newest one you received\. Try again in /;
@@ -266,6 +291,23 @@ describe('Repeated sign ups (e2e)', () => {
       await post('/auth/verify')
         .send({ token: linkFor('fresh@example.com') })
         .expect(200);
+    });
+
+    it('sends one link when requests race for the last one', async () => {
+      const cookie = await cookieOf('fresh@example.com');
+      await resendTimes(4, cookie, 204);
+      await clearThrottleCounters(app);
+
+      const answers = await Promise.all(
+        [1, 2, 3].map(() => post('/auth/verify/resend').set('Cookie', cookie)),
+      );
+
+      expect(answers.map(({ status }) => status).sort()).toEqual([
+        204, 429, 429,
+      ]);
+      expect(sent.filter(({ to }) => to === 'fresh@example.com')).toHaveLength(
+        6,
+      );
     });
 
     it('never counts a link that did not leave', async () => {

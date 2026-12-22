@@ -41,10 +41,16 @@ export class SignupGate {
   }
 
   async resendConfirmation(user: AccountUser): Promise<void> {
-    const limited = this.entrySteps.stepFor(user) === 'confirm-email';
-    if (limited) await this.repeats.assertConfirmationLeft(user.id);
-    await this.verification.resend(user);
-    if (limited) await this.repeats.recordConfirmation(user.id);
+    const giveBack =
+      this.entrySteps.stepFor(user) === 'confirm-email'
+        ? await this.repeats.claimConfirmation(user.id)
+        : NOTHING_TO_GIVE_BACK;
+    try {
+      await this.verification.resend(user);
+    } catch (error) {
+      await giveBack();
+      throw error;
+    }
   }
 
   private get tellsVisitorsApart(): boolean {

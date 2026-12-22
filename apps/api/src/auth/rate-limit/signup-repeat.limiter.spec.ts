@@ -16,28 +16,29 @@ class CounterRedis {
   readonly counts = new Map<string, number>();
   readonly expiries = new Map<string, number>();
 
-  incr = (key: string): Promise<number> => {
-    const count = (this.counts.get(key) ?? 0) + 1;
-    this.counts.set(key, count);
-    return Promise.resolve(count);
-  };
+  eval = (
+    _script: string,
+    _keys: number,
+    key: string,
+    ...claim: number[]
+  ): Promise<number> =>
+    Promise.resolve(
+      claim.length === 0 ? this.refund(key) : this.claim(key, claim),
+    );
 
-  expire = (key: string, seconds: number): Promise<number> => {
+  private claim(key: string, [limit, seconds]: number[]): number {
+    const count = this.counts.get(key) ?? 0;
+    if (count >= limit) return 0;
+    this.counts.set(key, count + 1);
     this.expiries.set(key, seconds);
-    return Promise.resolve(1);
-  };
+    return 1;
+  }
 
-  get = (key: string): Promise<string | null> => {
+  private refund(key: string): number {
     const count = this.counts.get(key);
-    return Promise.resolve(count === undefined ? null : String(count));
-  };
-
-  eval = (_script: string, _keys: number, key: string): Promise<number> => {
-    const count = this.counts.get(key);
-    if (count === undefined) return Promise.resolve(0);
-    this.counts.set(key, count - 1);
-    return Promise.resolve(count - 1);
-  };
+    if (count !== undefined) this.counts.set(key, count - 1);
+    return 0;
+  }
 }
 
 const limiterOver = (client: unknown): SignupRepeatLimiter =>
@@ -123,7 +124,7 @@ describe('SignupRepeatLimiter counting sign ups', () => {
   });
 
   it('refuses a sign up it cannot count', async () => {
-    redis.incr = () => Promise.reject(new Error('Command timed out'));
+    redis.eval = () => Promise.reject(new Error('Command timed out'));
 
     await expect(claim()).rejects.toBeInstanceOf(RedisUnavailableError);
   });
@@ -138,16 +139,17 @@ describe('SignupRepeatLimiter counting confirmation links', () => {
     limiter = limiterOver(redis);
   });
 
-  const deliver = async (times: number): Promise<void> => {
-    for (let sent = 0; sent < times; sent += 1) {
-      await limiter.recordConfirmation('usr_1', NOW);
-    }
+  const claim = (userId = 'usr_1', now = NOW) =>
+    limiter.claimConfirmation(userId, now);
+
+  const spend = async (times: number): Promise<void> => {
+    for (let spent = 0; spent < times; spent += 1) await claim();
   };
 
   it('stops one account after five links, until the next day in utc', async () => {
-    await deliver(CONFIRMATIONS_PER_ACCOUNT_PER_DAY);
+    await spend(CONFIRMATIONS_PER_ACCOUNT_PER_DAY);
 
-    const refusal = limiter.assertConfirmationLeft('usr_1', NOW);
+    const refusal = claim();
 
     await expect(refusal).rejects.toBeInstanceOf(RequestThrottledError);
     await expect(refusal).rejects.toMatchObject({
@@ -156,37 +158,29 @@ describe('SignupRepeatLimiter counting confirmation links', () => {
       retryAfterSeconds: 48_600,
     });
     await expect(
-      limiter.assertConfirmationLeft('usr_1', new Date('2026-08-21T00:00:00Z')),
-    ).resolves.toBeUndefined();
-  });
-
-  it('lets the fifth link through', async () => {
-    await deliver(CONFIRMATIONS_PER_ACCOUNT_PER_DAY - 1);
-
-    await expect(
-      limiter.assertConfirmationLeft('usr_1', NOW),
-    ).resolves.toBeUndefined();
+      claim('usr_1', new Date('2026-08-21T00:00:00Z')),
+    ).resolves.toBeDefined();
   });
 
   it('counts each account on its own', async () => {
-    await deliver(CONFIRMATIONS_PER_ACCOUNT_PER_DAY);
+    await spend(CONFIRMATIONS_PER_ACCOUNT_PER_DAY);
 
-    await expect(
-      limiter.assertConfirmationLeft('usr_2', NOW),
-    ).resolves.toBeUndefined();
+    await expect(claim('usr_2')).resolves.toBeDefined();
+  });
+
+  it('forgets a link that was given back', async () => {
+    await spend(CONFIRMATIONS_PER_ACCOUNT_PER_DAY - 1);
+    const giveBack = await claim();
+
+    await giveBack();
+
+    await expect(claim()).resolves.toBeDefined();
+    await expect(claim()).rejects.toBeInstanceOf(RequestThrottledError);
   });
 
   it('expires the count with the day it opened', async () => {
-    await deliver(2);
+    await spend(2);
 
     expect([...redis.expiries.values()]).toEqual([86_400]);
-  });
-
-  it('never fails for an email that already left', async () => {
-    redis.incr = () => Promise.reject(new Error('Command timed out'));
-
-    await expect(
-      limiter.recordConfirmation('usr_1', NOW),
-    ).resolves.toBeUndefined();
   });
 });

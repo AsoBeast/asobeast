@@ -84,50 +84,46 @@ describe('SignupGate resending a confirmation link', () => {
   const USER = { id: 'usr_1' } as AccountUser;
   const resend = jest.fn<Promise<void>, [AccountUser]>();
   const stepFor = jest.fn<EntryStep | undefined, [AccountUser]>();
-  const assertConfirmationLeft = jest.fn<Promise<void>, [string]>();
-  const recordConfirmation = jest.fn<Promise<void>, [string]>();
+  const giveBack = jest.fn<Promise<void>, []>();
+  const claimConfirmation = jest.fn<Promise<() => Promise<void>>, [string]>();
 
   const gate = new SignupGate(
     {} as ConfigService<Env, true>,
     { resend } as unknown as EmailVerificationService,
     { stepFor } as unknown as EntrySteps,
-    {
-      assertConfirmationLeft,
-      recordConfirmation,
-    } as unknown as SignupRepeatLimiter,
+    { claimConfirmation } as unknown as SignupRepeatLimiter,
     {} as SignupWatch,
   );
 
   beforeEach(() => {
     resend.mockReset().mockResolvedValue(undefined);
     stepFor.mockReset().mockReturnValue('confirm-email');
-    assertConfirmationLeft.mockReset().mockResolvedValue(undefined);
-    recordConfirmation.mockReset().mockResolvedValue(undefined);
+    giveBack.mockReset().mockResolvedValue(undefined);
+    claimConfirmation.mockReset().mockResolvedValue(giveBack);
   });
 
-  it('counts a link once it left', async () => {
+  it('counts a link before it leaves', async () => {
     await gate.resendConfirmation(USER);
 
     expect(resend).toHaveBeenCalledWith(USER);
-    expect(recordConfirmation.mock.calls).toEqual([['usr_1']]);
-    expect(resend.mock.invocationCallOrder[0]).toBeLessThan(
-      recordConfirmation.mock.invocationCallOrder[0],
+    expect(claimConfirmation.mock.calls).toEqual([['usr_1']]);
+    expect(claimConfirmation.mock.invocationCallOrder[0]).toBeLessThan(
+      resend.mock.invocationCallOrder[0],
     );
+    expect(giveBack).not.toHaveBeenCalled();
   });
 
-  it('never counts a link the provider refused', async () => {
+  it('gives back a link the provider refused and passes the failure on', async () => {
     resend.mockRejectedValue(new Error('450 the allowance is spent'));
 
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      await expect(gate.resendConfirmation(USER)).rejects.toThrow('450');
-    }
+    await expect(gate.resendConfirmation(USER)).rejects.toThrow('450');
 
-    expect(recordConfirmation).not.toHaveBeenCalled();
+    expect(giveBack).toHaveBeenCalledTimes(1);
   });
 
   it('sends nothing once the account spent its links', async () => {
     const refusal = new RequestThrottledError(60);
-    assertConfirmationLeft.mockRejectedValue(refusal);
+    claimConfirmation.mockRejectedValue(refusal);
 
     await expect(gate.resendConfirmation(USER)).rejects.toBe(refusal);
     expect(resend).not.toHaveBeenCalled();
@@ -141,8 +137,7 @@ describe('SignupGate resending a confirmation link', () => {
       await gate.resendConfirmation(USER);
 
       expect(resend).toHaveBeenCalledTimes(1);
-      expect(assertConfirmationLeft).not.toHaveBeenCalled();
-      expect(recordConfirmation).not.toHaveBeenCalled();
+      expect(claimConfirmation).not.toHaveBeenCalled();
     },
   );
 });
