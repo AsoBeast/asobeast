@@ -149,7 +149,12 @@ import {
   type ReviewThemeFilters,
 } from "./api";
 import { rangeStart, type RatingsRange } from "./ranges";
-import { withReviewReply, withReviewRow } from "./review-reply-cache";
+import {
+  markedReply,
+  withChangedReply,
+  withReviewReply,
+  withReviewRow,
+} from "./review-reply-cache";
 import {
   queuedReviews,
   withQueuedReview,
@@ -1244,7 +1249,8 @@ export const changeImpactOptions = (
 export const reviewsOptions = (id: string, filters: ReviewFilters) =>
   queryOptions({
     queryKey: appKeys.reviews(id, filters),
-    queryFn: () => getReviews(id, filters),
+    queryFn: ({ client }) =>
+      readBetweenSaves(client, () => getReviews(id, filters)),
   });
 
 export const workspaceReviewsOptions = ({
@@ -1718,6 +1724,44 @@ export function replaceReview(
   patchQueuedReview(client, review.id, () => review);
 }
 
+export function markReviewReplies(
+  client: QueryClient,
+  id: string,
+  reviews: readonly ReviewItem[],
+  replied: boolean,
+): ReviewItem[] {
+  const at = new Date().toISOString();
+  const mark = (reply: ReviewItem["reply"]) => markedReply(reply, replied, at);
+  const marked = <T extends ReviewItem>(review: T): T => ({
+    ...review,
+    reply: mark(review.reply),
+  });
+  const lists = client.getQueriesData<ReviewList>({
+    queryKey: appKeys.reviewsRoot(id),
+  });
+  const cached = new Map(
+    lists.flatMap(([, list]) =>
+      (list?.reviews ?? []).map((review) => [review.id, review] as const),
+    ),
+  );
+  const current = reviews.map((review) => cached.get(review.id) ?? review);
+  for (const [queryKey, list] of lists) {
+    if (!list) continue;
+    const filters = filtersOf(queryKey);
+    client.setQueryData(
+      queryKey,
+      current.reduce(
+        (next, review) => withChangedReply(next, filters, review, mark),
+        list,
+      ),
+    );
+  }
+  for (const { id: reviewId } of reviews) {
+    patchQueuedReview(client, reviewId, marked);
+  }
+  return current.map(marked);
+}
+
 export function seedReviewTranslation(
   client: QueryClient,
   id: string,
@@ -1755,6 +1799,16 @@ export function invalidateReviewReplyMutation(
     queryKey: workspaceReviewKeys.replyStatsRoot,
   });
   invalidateWorkspaceChecklist(client);
+}
+
+export function invalidateReviewBulkMark(
+  client: QueryClient,
+  id: string,
+  { reload }: { reload: boolean },
+): void {
+  invalidateReviewReplyMutation(client, id);
+  if (!reload) return;
+  void client.invalidateQueries({ queryKey: appKeys.reviewsRoot(id) });
 }
 
 export function invalidateReviewReplyPost(

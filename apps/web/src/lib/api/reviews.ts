@@ -2,6 +2,8 @@ import type {
   RatingsHistogram,
   RatingsHistory,
   ReviewList,
+  ReviewReplyBulkMarkRequest,
+  ReviewReplyBulkMarkResult,
   ReviewReplyDraftRequest,
   ReviewReplyDraftResult,
   ReviewReplyGuidelines,
@@ -115,6 +117,16 @@ export function patchReviewReply(
 ): Promise<ReviewReplyItem> {
   return apiFetch<ReviewReplyItem>(replyPath(appId, reviewId), {
     method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+export function markReviewsReplied(
+  appId: string,
+  body: ReviewReplyBulkMarkRequest,
+): Promise<ReviewReplyBulkMarkResult> {
+  return apiFetch<ReviewReplyBulkMarkResult>(`/apps/${appId}/reviews/replied`, {
+    method: "POST",
     body: JSON.stringify(body),
   });
 }

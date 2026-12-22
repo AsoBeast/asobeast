@@ -26,7 +26,9 @@ import { AppReplyStats } from "./AppReplyStats";
 import { ReplyStateSwitch } from "./ReplyStateSwitch";
 import { SORT_WORDS } from "./ReviewFilterControls";
 import { ReviewRow } from "./ReviewRow";
+import { ReviewsBulkBar } from "./ReviewsBulkBar";
 import { ReviewsToolbar } from "./ReviewsToolbar";
+import { SelectAllReviews } from "./SelectAllReviews";
 import { REPLY_STATES_GUIDE } from "./reply-state";
 import {
   narrowsReviews,
@@ -37,6 +39,11 @@ import {
 import { matchesReviewQuery, quotedPhrase } from "./review-search";
 import { reviewTwins } from "./review-subject";
 import { ReplySwitchSkeleton, ReviewsListSkeleton } from "./skeletons";
+import { useBulkSelection } from "./use-bulk-selection";
+import {
+  type ReviewSelection,
+  useReviewSelection,
+} from "./use-review-selection";
 import { useReviewView } from "./use-review-view";
 
 const EMPTY_STATE = "px-4 py-12";
@@ -91,6 +98,7 @@ function ReviewCards({
   view,
   query,
   reply,
+  selection,
   onReply,
   onClearFilters,
   onResetSearch,
@@ -99,6 +107,7 @@ function ReviewCards({
   view: ReviewView;
   query: string;
   reply: string | null;
+  selection: ReviewSelection;
   onReply: (reviewId: string | null) => void;
   onClearFilters: () => void;
   onResetSearch: () => void;
@@ -116,6 +125,16 @@ function ReviewCards({
       reviewFilters(view, expanded ? REVIEWS_SHOW_ALL_LIMIT : undefined),
     ),
   );
+
+  const shown = data.reviews.filter((review) =>
+    matchesReviewQuery(review, query),
+  );
+  const { bar, selected, marking, mark, selectAll, clear } = useBulkSelection({
+    appId: id,
+    replyState: view.replyState,
+    shown,
+    selection,
+  });
 
   const narrowed = narrowsReviews(view);
   const filtered = narrowed || view.replyState !== null;
@@ -150,9 +169,6 @@ function ReviewCards({
     );
   }
 
-  const shown = data.reviews.filter((review) =>
-    matchesReviewQuery(review, query),
-  );
   const twins = reviewTwins(shown, zone);
 
   return (
@@ -174,6 +190,11 @@ function ReviewCards({
         />
       ) : (
         <div className="divide-y divide-border-subtle">
+          <SelectAllReviews
+            selected={selected.length}
+            shown={shown.length}
+            onChange={selectAll}
+          />
           {shown.map((review) => (
             <ReviewRow
               key={review.id}
@@ -182,6 +203,10 @@ function ReviewCards({
               twin={twins.get(review.id)}
               open={reply === review.id}
               focusReply={closed === review.id}
+              selection={{
+                selected: selection.has(review.id),
+                onChange: (ticked) => selection.setMany([review.id], ticked),
+              }}
               onOpen={() => {
                 setClosed(null);
                 onReply(review.id);
@@ -203,6 +228,15 @@ function ReviewCards({
         expanded={expanded}
         onShowAll={() => startTransition(() => setExpandedView(viewKey))}
       />
+      {selected.length > 0 ? (
+        <ReviewsBulkBar
+          ref={bar}
+          count={selected.length}
+          busy={marking}
+          onMark={mark}
+          onClear={clear}
+        />
+      ) : null}
     </div>
   );
 }
@@ -220,9 +254,10 @@ export function ReviewsList({ id }: { id: string }) {
     setQuery,
     setReply,
   } = useReviewView();
+  const selection = useReviewSelection(JSON.stringify([view, query.trim()]));
 
   return (
-    <Card>
+    <Card className="overflow-clip">
       <CardHeader
         className={`${PANEL_HEADER} flex flex-wrap items-center justify-between gap-x-4 gap-y-2`}
       >
@@ -270,12 +305,13 @@ export function ReviewsList({ id }: { id: string }) {
           onQuery={(next, options) => void setQuery(next || null, options)}
         />
         <AppReplyStats id={id} since={view.since} />
-        <Suspense fallback={<ReviewsListSkeleton />}>
+        <Suspense fallback={<ReviewsListSkeleton selectable />}>
           <ReviewCards
             id={id}
             view={view}
             query={query}
             reply={reply}
+            selection={selection}
             onReply={(next) => void setReply(next)}
             onClearFilters={() => {
               void setScore(null);
