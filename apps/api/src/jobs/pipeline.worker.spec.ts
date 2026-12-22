@@ -11,6 +11,7 @@ import { ActiveWorkspaces } from './active-workspaces';
 import { DailyBudgetService } from './daily-budget.service';
 import { DailyRunner } from './daily-runner';
 import { DigestDispatcher } from './digest.dispatcher';
+import * as heapUse from './heap-use';
 import { actionsGeneratedKey, actionsSuppressedKey, JOBS } from './jobs.types';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
@@ -33,6 +34,8 @@ import { StoreIndexService } from '../store-index/store-index.service';
 import { AccountDeletionService } from '../account/account-deletion.service';
 import { RetentionService } from './retention.service';
 import { SCHEDULE_RECHECK_MS } from './schedule-registration';
+
+const MB = 1024 * 1024;
 
 describe('PipelineWorker', () => {
   afterEach(() => jest.restoreAllMocks());
@@ -241,8 +244,43 @@ describe('PipelineWorker', () => {
   const job = (name: string, data: unknown = {}, id?: string): Job =>
     ({ id, name, data }) as Job;
 
+  const spyOnHeapLog = () => {
+    jest
+      .spyOn(heapUse, 'heapNow')
+      .mockReturnValue({ usedBytes: 100 * MB, limitBytes: 640 * MB });
+    return jest.spyOn(Logger.prototype, 'debug').mockReturnValue();
+  };
+
   const completions = (dailyRunner: { complete: jest.Mock }): number =>
     dailyRunner.complete.mock.calls.length;
+
+  it('logs the heap a finished job ended with', async () => {
+    const { worker } = build();
+    const debug = spyOnHeapLog();
+
+    await worker.process(job(JOBS.AUDIT_SNAPSHOT, {}, 'audit~1'));
+
+    expect(debug).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^audit-snapshot #audit~1 took \d+ms, heap 100 of 640 MB$/,
+      ),
+    );
+  });
+
+  it('logs the heap of a job that failed and lets it fail', async () => {
+    const { worker, audit } = build();
+    const debug = spyOnHeapLog();
+    const failure = new Error('audit failed');
+    audit.snapshotAll.mockRejectedValueOnce(failure);
+
+    await expect(
+      worker.process(job(JOBS.AUDIT_SNAPSHOT, {}, 'audit~2')),
+    ).rejects.toBe(failure);
+
+    expect(debug).toHaveBeenCalledWith(
+      expect.stringContaining('audit-snapshot #audit~2 took'),
+    );
+  });
 
   it('boots without waiting for redis to register the schedulers', () => {
     const { worker, pipelineQueue } = build();
@@ -1001,6 +1039,37 @@ describe('PipelineWorker', () => {
     expect(log).toHaveBeenCalledWith(
       expect.stringContaining('"actionsOpened":null'),
     );
+  });
+
+  it.each([
+    [
+      'action generation failed: workspace ws_one failed to generate its actions: statement stopped',
+      ({ actions }: ReturnType<typeof build>) =>
+        actions.generateForWorkspace.mockRejectedValueOnce(
+          new Error('statement stopped'),
+        ),
+    ],
+    [
+      'workspace ws_one failed: statement stopped',
+      ({ actions }: ReturnType<typeof build>) =>
+        actions.generateForWorkspace.mockRejectedValueOnce(
+          new Error('statement stopped'),
+        ),
+    ],
+    [
+      'default alerts failed: statement stopped',
+      ({ defaultAlerts }: ReturnType<typeof build>) =>
+        defaultAlerts.run.mockRejectedValueOnce(new Error('statement stopped')),
+    ],
+  ])('logs %s', async (line, breakStep) => {
+    const built = build();
+    breakStep(built);
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+
+    await built.worker.process(job(JOBS.DAILY_COMPLETE, payload));
+
+    const lines = error.mock.calls.map(([message]) => String(message));
+    expect(lines).toContainEqual(expect.stringContaining(line));
   });
 
   it('notifies on newly opened actions before the flush', async () => {

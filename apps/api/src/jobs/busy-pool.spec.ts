@@ -1,9 +1,10 @@
 import { Prisma, Store } from '@prisma/client';
+import { CURRENT_FORMULA_VERSIONS } from '@asobeast/shared';
+import { StatementTimeoutError } from '../prisma/prisma.errors';
 import {
   ProxyAccountRefusedError,
   ProxyPoolUnavailableError,
 } from '../store-providers/egress/proxy-pool.service';
-import { CURRENT_FORMULA_VERSIONS } from '@asobeast/shared';
 import {
   BUSY_POOL_LIMIT_MS,
   busyPoolRetryAt,
@@ -65,6 +66,12 @@ describe('busyPoolRetryAt', () => {
     expect(busyPoolRetryAt({ timestamp: NOW }, recovering, NOW)).toBe(
       NOW + DATABASE_RETRY_MS,
     );
+  });
+
+  it('spends an attempt on a statement the database stopped at its limit', () => {
+    const stopped = new StatementTimeoutError(300_000, { cause: null });
+
+    expect(busyPoolRetryAt({ timestamp: NOW }, stopped, NOW)).toBeNull();
   });
 
   it('never delays a job that failed for another reason', () => {

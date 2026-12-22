@@ -34,7 +34,11 @@ export class LocalizationSweep {
 
   private async sweepWorkspace(): Promise<number> {
     const apps = await this.prisma.app.findMany({
-      where: { isCompetitor: false, store: Store.APP_STORE },
+      where: {
+        isCompetitor: false,
+        store: Store.APP_STORE,
+        delistedAt: null,
+      },
       select: { id: true },
     });
     let queued = 0;

@@ -22,7 +22,7 @@ import {
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { PublishedStatusService } from '../store-providers/canary/published-status.service';
 import { StoreCanaryService } from '../store-providers/canary/store-canary.service';
-import { RedisOutageLog } from '../redis/redis-outage-log';
+import { reasonOf, RedisOutageLog } from '../redis/redis-outage-log';
 import { ApplePopularitySync } from '../scoring/apple-popularity.sync';
 import { ProxyPoolMaintenance } from '../store-providers/egress/proxy-pool.maintenance';
 import { ActiveWorkspaces } from './active-workspaces';
@@ -32,6 +32,7 @@ import {
   type DefaultAlertsTally,
 } from './default-alerts-run';
 import { DigestDispatcher } from './digest.dispatcher';
+import { heapNow, heapReport } from './heap-use';
 import { reportJobFailure } from './job-failure';
 import { requireJobScope } from './job-workspace';
 import { DailyCompletePayload, JOBS, QUEUES } from './jobs.types';
@@ -114,10 +115,20 @@ export class PipelineWorker
   }
 
   async process(job: Job): Promise<void> {
-    await this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
-      'the scheduled pipeline spans every workspace before scoping to each',
-      () => this.dispatch(job),
-    );
+    const startedAt = Date.now();
+    try {
+      await this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
+        'the scheduled pipeline spans every workspace before scoping to each',
+        () => this.dispatch(job),
+      );
+    } finally {
+      const { level, message } = heapReport(
+        job,
+        Date.now() - startedAt,
+        heapNow(),
+      );
+      this.logger[level](message);
+    }
   }
 
   private async dispatch(job: Job): Promise<void> {
@@ -239,7 +250,7 @@ export class PipelineWorker
     try {
       return await this.defaultAlerts.run(date);
     } catch (error) {
-      this.logger.error('default alerts failed', error);
+      this.logger.error(`default alerts failed: ${reasonOf(error)}`);
       return null;
     }
   }
@@ -248,7 +259,7 @@ export class PipelineWorker
     try {
       return await this.runActions();
     } catch (error) {
-      this.logger.error('action generation failed', error);
+      this.logger.error(`action generation failed: ${reasonOf(error)}`);
       return null;
     }
   }

@@ -7,6 +7,7 @@ import { DEFERRED_JOB_OPTIONS } from '../jobs/job-options';
 import { JOBS } from '../jobs/jobs.types';
 import type { AppLocalizationsService } from '../keywords/app-localizations.service';
 import type { PrismaService } from '../prisma/prisma.service';
+import { StoreAppNotFoundError } from '../store-providers/errors';
 import type { StoreProviderRegistry } from '../store-providers/store-provider.registry';
 import { LocalizationDetection } from './localization-detection.service';
 
@@ -278,6 +279,31 @@ describe('LocalizationDetection.probe', () => {
     expect(createMany).not.toHaveBeenCalled();
   });
 
+  it('finishes without a record when the store does not list the app in the probe market', async () => {
+    const { detection, createMany } = build({
+      failure: new StoreAppNotFoundError(Store.APP_STORE, '6657987209', 'mx'),
+    });
+
+    await expect(detection.probe(PROBE)).resolves.toBeUndefined();
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it('finishes without a record when the store drops the app before the fresh default listing', async () => {
+    const { detection, getApp, createMany } = build({
+      stored: { ...ENGLISH, version: '4.0' },
+      served: { ...SPANISH, version: '5.0' },
+    });
+    getApp
+      .mockResolvedValueOnce({ ...SPANISH, version: '5.0' })
+      .mockRejectedValueOnce(
+        new StoreAppNotFoundError(Store.APP_STORE, '6657987209', 'mx'),
+      );
+
+    await expect(detection.probe(PROBE)).resolves.toBeUndefined();
+    expect(getApp).toHaveBeenCalledTimes(2);
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
   it('reads the app through the policies without a workspace in the query', async () => {
     const { detection, appFindFirst } = build();
 
@@ -359,6 +385,8 @@ const buildRequest = (
           store: Store.APP_STORE,
           storeAppId: '6657987209',
           country: 'us',
+          isCompetitor: false,
+          delistedAt: null,
         }
       : options.app,
   );
@@ -518,22 +546,35 @@ describe('LocalizationDetection.request', () => {
     },
   );
 
-  it('spends nothing and queues nothing for a competitor app', async () => {
-    const { queue, spend, request } = buildRequest({
-      app: {
-        id: 'app_1',
-        workspaceId: 'ws_a',
-        store: Store.APP_STORE,
-        storeAppId: '6657987209',
-        country: 'us',
-        isCompetitor: true,
-      },
-    });
+  it.each([
+    ['a competitor app', { isCompetitor: true, delistedAt: null }],
+    [
+      'an app the store no longer lists',
+      { isCompetitor: false, delistedAt: new Date('2026-10-10T07:00:00.000Z') },
+    ],
+  ])(
+    'spends nothing and queues nothing for %s',
+    async (
+      _case,
+      state: { isCompetitor: boolean; delistedAt: Date | null },
+    ) => {
+      const { queue, spend, list, request } = buildRequest({
+        app: {
+          id: 'app_1',
+          workspaceId: 'ws_a',
+          store: Store.APP_STORE,
+          storeAppId: '6657987209',
+          country: 'us',
+          ...state,
+        },
+      });
 
-    await expect(request()).resolves.toEqual({ queued: 0, candidates: [] });
-    expect(spend).not.toHaveBeenCalled();
-    expect(queue.add).not.toHaveBeenCalled();
-  });
+      await expect(request()).resolves.toEqual({ queued: 0, candidates: [] });
+      expect(list).not.toHaveBeenCalled();
+      expect(spend).not.toHaveBeenCalled();
+      expect(queue.add).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps every candidate when the home listing declares no languages', async () => {
     const { request } = buildRequest({ languages: [] });
