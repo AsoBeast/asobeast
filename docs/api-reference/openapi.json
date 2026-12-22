@@ -8608,15 +8608,15 @@
       "RegisterDto": {
         "type": "object",
         "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
           "password": {
             "type": "string",
             "minLength": 10,
             "maxLength": 128,
             "description": "Password must contain at least 10 characters that are not whitespace."
-          },
-          "email": {
-            "type": "string",
-            "format": "email"
           },
           "name": {
             "type": "string",
@@ -8624,8 +8624,8 @@
           }
         },
         "required": [
-          "password",
-          "email"
+          "email",
+          "password"
         ]
       },
       "LoginDto": {

@@ -1,7 +1,7 @@
-import { IsEmail } from 'class-validator';
 import type { InviteMemberRequest } from '@asobeast/shared';
+import { IsMailAddress } from './mail-address.decorator';
 
 export class InviteMemberDto implements InviteMemberRequest {
-  @IsEmail()
+  @IsMailAddress()
   email!: string;
 }

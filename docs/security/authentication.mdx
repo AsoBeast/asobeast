@@ -26,6 +26,8 @@ openssl rand -hex 32
 
 Set it to `true` when more people need to sign themselves up.
 
+An address that hides an invisible character, such as a zero width space copied from a web page, is refused with `400` on every instance, for a registration and for an invitation. In the domain, email drops the character and reaches the same mailbox as the clean address. Before the `@`, the character stays and names a different mailbox, which rarely exists. Either way the account would hold an address nobody can type again. A character that decides which domain is meant, as a joiner does in a Persian name, is accepted. Accounts that already exist are not checked: they keep signing in and recovering their password.
+
 ### Where a self registration lands
 
 Opening registration decides who may create an account. `AUTH_REGISTRATION_WORKSPACE` decides what that account can see, and it defaults to `own`.
