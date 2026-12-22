@@ -33,7 +33,7 @@ concurrency:
 jobs:
   benchmark:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
       DATABASE_URL: postgresql://asobeast:asobeast@localhost:5434/asobeast_bench
       POSTGRES_PASSWORD: asobeast

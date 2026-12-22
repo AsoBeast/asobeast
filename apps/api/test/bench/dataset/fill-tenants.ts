@@ -43,7 +43,9 @@ function ownerEmail(workspace: WorkspaceShape, lightIndex: number): string {
 }
 
 function planOf(workspace: WorkspaceShape, lightIndex: number): string {
-  if (workspace.persona === 'operator') return 'ultimate';
+  if (workspace.persona === 'operator' || workspace.persona === 'portfolio') {
+    return 'ultimate';
+  }
   return lightIndex % 2 === 0 ? 'free' : 'indie';
 }
 
