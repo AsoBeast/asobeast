@@ -220,4 +220,43 @@ describe("insight tools", () => {
     expect(url.searchParams.has("version")).toBe(false);
     expect(url.searchParams.has("limit")).toBe(false);
   });
+
+  it("routes workspace_reviews with its lists joined and the cursor", async () => {
+    const { server, tools } = createHarness();
+    const { calls, client } = stubFetch(() => ({
+      status: 200,
+      body: { reviews: [], nextCursor: null, counts: {} },
+    }));
+    registerCatalogTools(server, client, INSIGHT_TOOLS);
+
+    await tools.get("workspace_reviews")!.handler({});
+    await tools.get("workspace_reviews")!.handler({
+      appId: ["app-1", "app-2"],
+      store: "APP_STORE",
+      folderId: "folder-1",
+      score: 1,
+      from: "2026-11-01",
+      replyState: ["needs_reply", "updated"],
+      sort: "lowest",
+      cursor: "a+b/c=",
+      limit: 20,
+    });
+
+    const bare = new URL(calls[0]!.url);
+    expect(bare.pathname).toBe("/reviews");
+    expect(bare.search).toBe("");
+
+    const filtered = new URL(calls[1]!.url);
+    expect(Object.fromEntries(filtered.searchParams)).toEqual({
+      appId: "app-1,app-2",
+      store: "APP_STORE",
+      folderId: "folder-1",
+      score: "1",
+      from: "2026-11-01",
+      replyState: "needs_reply,updated",
+      sort: "lowest",
+      cursor: "a+b/c=",
+      limit: "20",
+    });
+  });
 });
