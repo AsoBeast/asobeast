@@ -192,6 +192,21 @@ test.describe("confirming on a device that is not signed in", () => {
     await expect(home).toBeFocused();
   });
 
+  test("still says the email is confirmed when the session check gets no answer", async ({
+    page,
+  }) => {
+    const posts = await routeVerify(page, [200]);
+    await page.context().clearCookies();
+    await page.route("**/api/backend/auth/status", (route) => route.abort());
+    await page.goto("/verify?token=link");
+
+    await (await hydrated(confirmButton(page))).click();
+
+    await expect(cardTitle(page)).toBeFocused();
+    await expect(page).toHaveURL(/\/verify\?/);
+    expect(posts).toHaveLength(1);
+  });
+
   test("a refused link still offers a new one", async ({ page }) => {
     await routeVerify(page, [404]);
     await routeSignedOut(page, () => false);

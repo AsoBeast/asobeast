@@ -18,6 +18,7 @@ export function VerifyEmailContent() {
   const { mutation, sessionDropped } = useSessionEntry({
     establish: () => verifyEmail(token),
     destination: (user) => entryDestination(user, null),
+    keptWhenUnanswered: false,
   });
   const confirmOnce = useSingleFlight(mutation);
   const confirmLocked = mutation.isPending || mutation.isSuccess;
