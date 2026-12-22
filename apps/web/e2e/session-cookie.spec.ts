@@ -249,8 +249,16 @@ test("a confirmed email whose cookie the browser drops does not call the link sp
   await page.goto("/verify?token=confirmation-token-value");
   await page.getByRole("button", { name: "Confirm my email" }).click();
 
-  await expect(notice(page)).toContainText("Your email is confirmed.");
+  await expect(
+    page.getByRole("heading", { name: "Your email is confirmed" }),
+  ).toBeVisible();
   await expect(page.getByText("no longer valid")).toHaveCount(0);
   await expect(page).toHaveURL(/\/verify\?/);
-  await expectNoResubmit(page, "Confirm my email");
+  await expect(
+    page.getByRole("button", { name: "Confirm my email" }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    "/login",
+  );
 });

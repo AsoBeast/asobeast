@@ -109,4 +109,20 @@ describe("holdSession", () => {
     await expect(held).resolves.toBe("signed in");
     expect(timeout).toHaveBeenCalledWith(5_000);
   });
+
+  it("reports a session nobody promised as dropped when the check gets no answer", async () => {
+    status.mockRejectedValue(new TypeError("fetch failed"));
+
+    await expect(
+      holdSession(async () => "confirmed", { keptWhenUnanswered: false }),
+    ).rejects.toBeInstanceOf(SessionNotKeptError);
+  });
+
+  it("keeps a session nobody promised when the check confirms it", async () => {
+    status.mockResolvedValue(STATUS);
+
+    await expect(
+      holdSession(async () => "confirmed", { keptWhenUnanswered: false }),
+    ).resolves.toBe("confirmed");
+  });
 });

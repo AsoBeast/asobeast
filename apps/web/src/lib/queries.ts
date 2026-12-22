@@ -164,6 +164,7 @@ import {
 } from "./keyword-inspection-polling";
 import { keywordDiscoveriesPollInterval } from "./keyword-discoveries";
 import { localizationsPollInterval } from "./app-localizations";
+import { confirmEmailPollInterval } from "./confirm-email-polling";
 import {
   hasPendingScreenshots,
   SCREENSHOT_POLL_MS,
@@ -545,8 +546,10 @@ export const authMeOptions = queryOptions({
 
 export const confirmEmailViewerOptions = queryOptions({
   ...authMeOptions,
+  enabled: true,
   staleTime: 0,
   refetchOnWindowFocus: "always",
+  refetchInterval: (query) => confirmEmailPollInterval(query.state),
 });
 
 export const accountPlanOptions = queryOptions({

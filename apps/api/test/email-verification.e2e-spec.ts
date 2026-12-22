@@ -37,6 +37,13 @@ function sessionCookie(res: request.Response): string {
   return cookie.split(';')[0];
 }
 
+async function waitFor(done: () => boolean): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  while (!done() && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
 describe('Email verification', () => {
   let app: INestApplication<App>;
   let prisma: PrismaClient;
@@ -199,13 +206,89 @@ describe('Email verification', () => {
   });
 
   it('sends a confirmed owner on to choose a plan', async () => {
-    await register('owner@example.com').expect(201);
+    const created = await register('owner@example.com').expect(201);
 
     const confirmed = await confirm(tokenFrom(sent[0])).expect(200);
 
     expect((confirmed.body as AuthUser).entryStep).toBe('choose-plan');
+    const current = await me(sessionCookie(created)).expect(200);
+    expect((current.body as AuthUser).entryStep).toBe('choose-plan');
+  });
+
+  it('opens a fresh session for the account that confirms while signed in', async () => {
+    const created = await register('owner@example.com').expect(201);
+
+    const confirmed = await confirm(tokenFrom(sent[0]))
+      .set('Cookie', sessionCookie(created))
+      .expect(200);
+
+    expect(sessionCookie(confirmed)).not.toBe(sessionCookie(created));
     const current = await me(sessionCookie(confirmed)).expect(200);
     expect((current.body as AuthUser).entryStep).toBe('choose-plan');
+  });
+
+  it('confirms without opening a session for a visitor who has none', async () => {
+    await register('owner@example.com').expect(201);
+
+    const confirmed = await confirm(tokenFrom(sent[0])).expect(200);
+
+    expect(confirmed.body).toMatchObject({
+      emailVerified: true,
+      entryStep: 'choose-plan',
+    });
+    expect(confirmed.headers).not.toHaveProperty('set-cookie');
+    await expect(prisma.session.count()).resolves.toBe(1);
+  });
+
+  it.each([
+    [
+      'signed out',
+      (cookie: string) =>
+        request(app.getHttpServer())
+          .post('/auth/logout')
+          .set('Cookie', cookie)
+          .expect(204),
+    ],
+    [
+      'expired',
+      () =>
+        prisma.session.updateMany({
+          data: { expiresAt: new Date(Date.now() - 1000) },
+        }),
+    ],
+  ])(
+    'confirms without opening a session for a cookie that is %s',
+    async (_state, end) => {
+      const created = await register('owner@example.com').expect(201);
+      const cookie = sessionCookie(created);
+      await end(cookie);
+
+      const confirmed = await confirm(tokenFrom(sent[0]))
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect((confirmed.body as AuthUser).emailVerified).toBe(true);
+      expect(confirmed.headers).not.toHaveProperty('set-cookie');
+    },
+  );
+
+  it('keeps the session of the sign up until a recovery link is redeemed', async () => {
+    const created = await register('owner@example.com').expect(201);
+    const cookie = sessionCookie(created);
+    await confirm(tokenFrom(sent[0])).expect(200);
+    await me(cookie).expect(200);
+
+    await request(app.getHttpServer())
+      .post('/auth/password/forgot')
+      .send({ email: 'owner@example.com' })
+      .expect(204);
+    await waitFor(() => sent.length === 2);
+    await request(app.getHttpServer())
+      .post('/auth/password/reset')
+      .send({ token: tokenFrom(sent[1]), password: 'brandnewsecret2' })
+      .expect(204);
+
+    await me(cookie).expect(401);
   });
 
   it('stops saying so once the address is confirmed', async () => {
@@ -233,12 +316,9 @@ describe('Email verification', () => {
   });
 
   it('never asks a member of a lapsed workspace to confirm a trial it already had', async () => {
-    await register('owner@example.com').expect(201);
-    const confirmed = await request(app.getHttpServer())
-      .post('/auth/verify')
-      .send({ token: tokenFrom(sent[0]) })
-      .expect(200);
-    const ownerCookie = sessionCookie(confirmed);
+    const created = await register('owner@example.com').expect(201);
+    await confirm(tokenFrom(sent[0])).expect(200);
+    const ownerCookie = sessionCookie(created);
     await prisma.workspace.update({
       where: { id: DEFAULT_WORKSPACE_ID },
       data: {

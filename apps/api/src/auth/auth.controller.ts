@@ -140,11 +140,13 @@ export class AuthController {
       cookies?.[SESSION_COOKIE],
     );
     const user = await this.verification.claim(dto.token, signedIn);
-    res.cookie(
-      SESSION_COOKIE,
-      await this.auth.openSession(user),
-      this.auth.cookieOptions(),
-    );
+    if (signedIn !== null) {
+      res.cookie(
+        SESSION_COOKIE,
+        await this.auth.openSession(user),
+        this.auth.cookieOptions(),
+      );
+    }
     return this.auth.toAuthUser(user);
   }
 

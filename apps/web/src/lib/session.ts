@@ -9,19 +9,28 @@ export class SessionNotKeptError extends Error {
 
 const SESSION_CHECK_TIMEOUT_MS = 5_000;
 
-async function sessionIsKept(): Promise<boolean> {
+interface SessionCheck {
+  keptWhenUnanswered?: boolean;
+}
+
+async function sessionIsKept(keptWhenUnanswered: boolean): Promise<boolean> {
   try {
     const status = await getAuthStatus({
       signal: AbortSignal.timeout(SESSION_CHECK_TIMEOUT_MS),
     });
     return status.authenticated;
   } catch {
-    return true;
+    return keptWhenUnanswered;
   }
 }
 
-export async function holdSession<T>(establish: () => Promise<T>): Promise<T> {
+export async function holdSession<T>(
+  establish: () => Promise<T>,
+  { keptWhenUnanswered = true }: SessionCheck = {},
+): Promise<T> {
   const established = await establish();
-  if (!(await sessionIsKept())) throw new SessionNotKeptError();
+  if (!(await sessionIsKept(keptWhenUnanswered))) {
+    throw new SessionNotKeptError();
+  }
   return established;
 }

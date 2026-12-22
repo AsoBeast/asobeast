@@ -1815,7 +1815,7 @@ async function expectConfirmationWithoutTrialPromise(page: Page) {
   await expect(page.getByText(/trial/i)).toHaveCount(0);
   await expect(
     page.getByText(
-      "Confirming marks this address as yours and signs you in on this device.",
+      "Confirm that this address is yours and that you created this account.",
     ),
   ).toBeVisible();
 }

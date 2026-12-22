@@ -17,8 +17,8 @@ export function useLeaveFor(
     isRefetchError,
     fetchStatus,
   } = useQuery({
-    ...options,
     enabled: Boolean(status?.authenticated),
+    ...options,
   });
   const answerIsCurrent = !isRefetchError && fetchStatus === "idle";
   const destination =
