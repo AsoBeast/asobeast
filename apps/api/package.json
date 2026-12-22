@@ -45,7 +45,7 @@
     "bench:seed": "pnpm -w run build:packages && ts-node --transpile-only --project tsconfig.json test/bench/seed.ts",
     "bench:serve": "ts-node --transpile-only --project tsconfig.json test/bench/app/serve.ts",
     "bench:routes": "pnpm -w run build:packages && pnpm run jest --config ./test/bench/jest-bench.json test/bench/routes/route-bench",
-    "bench:jobs": "pnpm -w run build:packages && pnpm run jest --config ./test/bench/jest-bench.json test/bench/jobs/job-bench",
+    "bench:jobs": "pnpm -w run build:packages && NODE_OPTIONS=--max-old-space-size=640 pnpm run jest --config ./test/bench/jest-bench.json test/bench/jobs/job-bench",
     "email:dev": "email dev --dir src/mail/previews --port 3030"
   },
   "dependencies": {

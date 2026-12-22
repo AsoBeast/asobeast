@@ -65,6 +65,8 @@ BENCH_SIZE=M pnpm --filter api run bench:jobs
 BENCH_SIZE=M pnpm --filter web run bench:web
 ```
 
+At M and L the dataset also holds a portfolio workspace, twelve apps on both stores with a full history. The job pass runs its Action Center step while one small request goes out every 500 ms, and fails when a request fails or answers more than a second after it was due. `bench:jobs` runs with the heap limit the Compose files give the API, so a step that needs more memory ends the run; the table shows the most heap the step had in use.
+
 L needs about 50 GB free in the Docker data volume and takes a long while to seed. Before a release, run all three commands above with `BENCH_SIZE=L`: the route, job and browser passes. Set `BENCH_COMPARE` on the route pass to the previous release's L result file to see which plans changed. Statement counts above M's are printed as notes to read, not failures.
 
 Each pass prints a table and writes its results under `apps/api/test/bench/out/` and `apps/web/bench-results/`. A breach line names the case and what it broke: a p50 time or a statement count over its budget, an answer outside 2xx, the ten second ceiling, or a missing budget. Fix a breach, or recalibrate the budget with `BENCH_CALIBRATE=1`, in the same pull request, and say why in its description.

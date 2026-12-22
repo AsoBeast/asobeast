@@ -5,6 +5,7 @@ import { assertBenchDatabase } from '../bench-database';
 import {
   calibrateJobs,
   jobBreaches,
+  probeBreaches,
   readBudgets,
   writeBudgets,
 } from '../budgets/budget-rules';
@@ -17,6 +18,7 @@ import {
   historyReachesPastRetention,
   type JobMeasure,
   type JobRunResult,
+  portfolioIdOf,
   runJobPass,
 } from './job-pass';
 import { jobTable, writeJobResult } from './job-report';
@@ -129,6 +131,16 @@ describe(`job benchmark at ${size}`, () => {
   it('scores at least one closed store index day', () => {
     if (rerun) return;
     expect(jobOf('storeIndex').detail.scored).toBeGreaterThan(0);
+  });
+
+  it('answers requests in time while the portfolio actions run', () => {
+    if (!portfolioIdOf(size)) {
+      say(`${size} holds no portfolio workspace; nothing to probe`);
+      return;
+    }
+    const { probes, failedProbes, worstProbeMs } =
+      jobOf('portfolioActions').detail;
+    expect(probeBreaches({ probes, failedProbes, worstProbeMs })).toEqual([]);
   });
 
   it('stays inside the job budget', () => {

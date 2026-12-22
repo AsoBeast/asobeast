@@ -243,3 +243,30 @@ export function jobBreaches(
     `a keyword check ran ${statementsPerCheck} statements, budget ${budget.statementsPerCheck}`,
   ];
 }
+
+export interface ProbeReading {
+  probes: number;
+  failedProbes: number;
+  worstProbeMs: number;
+}
+
+const PROBE_LIMIT_MS = 1000;
+
+export function probeBreaches({
+  probes,
+  failedProbes,
+  worstProbeMs,
+}: ProbeReading): string[] {
+  const breaches: string[] = [];
+  if (failedProbes > 0) {
+    breaches.push(
+      `${failedProbes} of ${probes} requests failed while the actions ran`,
+    );
+  }
+  if (worstProbeMs > PROBE_LIMIT_MS) {
+    breaches.push(
+      `a request waited ${worstProbeMs} ms while the actions ran, limit ${PROBE_LIMIT_MS} ms`,
+    );
+  }
+  return breaches;
+}
