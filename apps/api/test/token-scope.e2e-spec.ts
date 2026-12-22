@@ -107,8 +107,12 @@ describe('Read-only token scope (e2e)', () => {
   it.each(MCP_TOOLS.map((tool) => [tool.name, tool] as const))(
     'lets a read-only token call %s',
     async (_name, tool) => {
+      const input =
+        tool.name === 'workspace_reviews'
+          ? { ...TOOL_INPUT, appId: [TOOL_INPUT.appId] }
+          : TOOL_INPUT;
       const response = await request(app.getHttpServer())
-        .get(urlOf(tool.request(TOOL_INPUT)))
+        .get(urlOf(tool.request(input)))
         .set('Authorization', `Bearer ${READ_TOKEN}`);
 
       expect(response.status).not.toBe(403);
