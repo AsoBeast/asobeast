@@ -22,6 +22,7 @@ export function ReviewsBulkBar({
     <div className="sticky bottom-4 z-20 flex justify-center p-2">
       <div
         ref={ref}
+        data-slot="bulk-bar"
         role="group"
         aria-label="Bulk review actions"
         className="flex flex-wrap items-center gap-2 rounded-lg border bg-popover px-3 py-2 text-body shadow-overlay"

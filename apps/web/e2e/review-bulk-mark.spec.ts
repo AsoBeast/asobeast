@@ -208,7 +208,9 @@ test("marking every waiting review loads the next ones and then the empty queue"
   await markButton(page).focus();
   await page.keyboard.press("Enter");
 
-  await expect(page.getByText("Nothing needs a reply")).toBeVisible();
+  await expect(
+    page.getByText("Nothing needs a reply", { exact: true }),
+  ).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => document.activeElement?.tagName))
     .not.toBe("BODY");
@@ -403,3 +405,30 @@ test("the queue of every app has no checkboxes", async ({ page }) => {
   await expect(page.getByRole("article").first()).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
 });
+
+for (const width of [320, 375, 768]) {
+  test(`at ${width} px the Undo message leaves the bar in reach`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await open(page, MANY);
+    await box(page, "Reader 4 ").check();
+    await markButton(page).click();
+    await expect(undo(page)).toBeVisible();
+
+    await box(page, "Reader 5 ").check();
+
+    await expect(bar(page)).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => {
+        const [message, actions] = await Promise.all([
+          page.locator("[data-sonner-toast]").boundingBox(),
+          bar(page).boundingBox(),
+        ]);
+        return message && actions
+          ? message.y + message.height <= actions.y
+          : null;
+      })
+      .toBe(true);
+  });
+}

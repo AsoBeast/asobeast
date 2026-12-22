@@ -21,7 +21,10 @@ const toasterStyle: NonNullable<ToasterProps["style"]> &
 };
 
 const ABOVE_CHECKLIST_PILL =
-  "in-[body:has([data-slot=checklist-pill])]:[--offset-bottom:calc(max(1rem,env(safe-area-inset-bottom))_+_3.5rem)]! in-[body:has([data-slot=checklist-pill])]:[--mobile-offset-bottom:calc(max(1rem,env(safe-area-inset-bottom))_+_3.5rem)]!";
+  "in-[body:has([data-slot=checklist-pill]):not(:has([data-slot=bulk-bar]))]:[--offset-bottom:calc(max(1rem,env(safe-area-inset-bottom))_+_3.5rem)]! in-[body:has([data-slot=checklist-pill]):not(:has([data-slot=bulk-bar]))]:[--mobile-offset-bottom:calc(max(1rem,env(safe-area-inset-bottom))_+_3.5rem)]!";
+
+const ABOVE_BULK_BAR =
+  "in-[body:has([data-slot=bulk-bar])]:[--offset-bottom:5rem]! in-[body:has([data-slot=bulk-bar])]:[--mobile-offset-bottom:7.5rem]!";
 
 const TOAST =
   "items-start! gap-2.5! font-sans! text-dense! shadow-overlay! data-[type=error]:pr-10! [&:not([data-type=error])>[data-close-button]]:hidden!";
@@ -38,7 +41,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={resolveToasterTheme(theme)}
-      className={`toaster group ${ABOVE_CHECKLIST_PILL}`}
+      className={`toaster group ${ABOVE_CHECKLIST_PILL} ${ABOVE_BULK_BAR}`}
       closeButton
       icons={{
         success: <CircleCheckIcon className="size-4 text-success" />,

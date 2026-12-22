@@ -258,7 +258,7 @@ export function markReplies(
   const { min, max } = QUERY_BOUNDS.reviewBulkIds;
   if (reviewIds.length < min || reviewIds.length > max) {
     throw new ReplyRefusal(
-      `reviewIds must contain no more than ${max} elements`,
+      `reviewIds must contain between ${min} and ${max} elements`,
     );
   }
   const reviews = [...new Set(reviewIds)].map((reviewId) => {
