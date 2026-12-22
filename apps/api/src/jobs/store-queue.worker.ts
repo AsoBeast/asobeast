@@ -64,7 +64,7 @@ export abstract class StoreQueueWorker
     } catch (error) {
       if (!endsQuietly(job, error)) throw error;
       this.logger.warn(
-        `ended ${job.name} #${job.id} without a score, the next weekly run scores it again: ${(error as Error).message}`,
+        `ended ${job.name} #${job.id} without a score, the next weekly run scores it again: ${error.message}`,
       );
       return;
     }

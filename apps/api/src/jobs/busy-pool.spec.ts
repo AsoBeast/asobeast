@@ -1,5 +1,8 @@
 import { Prisma, Store } from '@prisma/client';
-import { ProxyPoolUnavailableError } from '../store-providers/egress/proxy-pool.service';
+import {
+  ProxyAccountRefusedError,
+  ProxyPoolUnavailableError,
+} from '../store-providers/egress/proxy-pool.service';
 import { CURRENT_FORMULA_VERSIONS } from '@asobeast/shared';
 import {
   BUSY_POOL_LIMIT_MS,
@@ -17,11 +20,22 @@ import {
 
 const NOW = Date.parse('2026-10-28T12:00:00.000Z');
 const busy = new ProxyPoolUnavailableError(Store.GOOGLE_PLAY, 120_000, 5_000);
+const accountRefused = new ProxyAccountRefusedError(
+  Store.GOOGLE_PLAY,
+  402,
+  60_000,
+);
 
 describe('busyPoolRetryAt', () => {
   it('looks again one poll interval later while the job is young enough', () => {
     expect(busyPoolRetryAt({ timestamp: NOW - 60_000 }, busy, NOW)).toBe(
       NOW + 5_000,
+    );
+  });
+
+  it('looks again later while the proxy refuses the account', () => {
+    expect(busyPoolRetryAt({ timestamp: NOW }, accountRefused, NOW)).toBe(
+      NOW + 60_000,
     );
   });
 
@@ -97,6 +111,7 @@ describe('endsQuietly', () => {
   });
 
   it.each([
+    ['the proxy refused the account', accountRefused],
     ['the database went away', new Error('Connection terminated')],
     ['the store answered something else', new Error('parse failure')],
   ])('lets a weekly score fail when %s', (_case, error) => {
