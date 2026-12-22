@@ -16,9 +16,6 @@ export interface CapturedDefault {
   raw: unknown;
 }
 
-const reason = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 @Injectable()
 export class DefaultLocalizationRecorder {
   private readonly logger = new Logger(DefaultLocalizationRecorder.name);
@@ -78,7 +75,8 @@ export class DefaultLocalizationRecorder {
       return proven;
     } catch (error: unknown) {
       this.logger.warn(
-        `could not record the default localization of ${app.id}: ${reason(error)}`,
+        `could not record the default localization of ${app.id}`,
+        error,
       );
       return app.defaultLocalization;
     }

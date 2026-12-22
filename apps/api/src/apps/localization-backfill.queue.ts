@@ -39,9 +39,8 @@ export class LocalizationBackfillQueue {
       );
     } catch (error: unknown) {
       this.logger.error(
-        `could not queue the localization backfill of ${appId} in ${market}, so it waits for the next refresh: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
+        `could not queue the localization backfill of ${appId} in ${market}, so it waits for the next refresh`,
+        error,
       );
     }
   }

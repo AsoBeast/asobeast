@@ -26,7 +26,8 @@ export class MarketListingRequests {
       return await this.queueMissing(app, market);
     } catch (error: unknown) {
       this.logger.error(
-        `could not queue the ${market} listing of ${app.id}, so it waits for the next daily run: ${reason(error)}`,
+        `could not queue the ${market} listing of ${app.id}, so it waits for the next daily run`,
+        error,
       );
       return 0;
     }
@@ -62,8 +63,4 @@ export class MarketListingRequests {
     );
     return queued.filter(Boolean).length;
   }
-}
-
-function reason(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

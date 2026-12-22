@@ -30,7 +30,7 @@ import {
   type TaxCollection,
 } from './checkout-session';
 import { PriceCatalog } from './price-catalog';
-import { isMissingResource, reasonOf } from './stripe-errors';
+import { isMissingResource } from './stripe-errors';
 import { StripeService } from './stripe.service';
 import {
   holdsSubscription,
@@ -174,7 +174,8 @@ export class BillingService {
       .catch((error: unknown) => {
         if (!isMissingResource(error)) throw error;
         this.logger.warn(
-          `stripe no longer knows the checkout session ${sessionId}, forgetting it: ${reasonOf(error)}`,
+          `stripe no longer knows the checkout session ${sessionId}, forgetting it`,
+          error,
         );
         return null;
       });
@@ -234,7 +235,8 @@ export class BillingService {
       .expireCheckoutSession(sessionId)
       .catch((error: unknown) =>
         this.logger.error(
-          `could not expire the orphaned checkout session ${sessionId}: ${reasonOf(error)}`,
+          `could not expire the orphaned checkout session ${sessionId}`,
+          error,
         ),
       );
   }
@@ -267,7 +269,8 @@ export class BillingService {
       .reconcileOne(workspaceId)
       .catch((error: unknown) =>
         this.logger.error(
-          `workspace ${workspaceId} could not be reconciled while its checkout was refused: ${reasonOf(error)}`,
+          `workspace ${workspaceId} could not be reconciled while its checkout was refused`,
+          error,
         ),
       );
   }

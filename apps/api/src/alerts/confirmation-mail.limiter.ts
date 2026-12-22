@@ -105,9 +105,7 @@ export class ConfirmationMailLimiter {
         return true;
       }, false);
     } catch (error) {
-      this.logger.warn(
-        `confirmation allowance refund failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn('confirmation allowance refund failed', error);
       return false;
     }
   }

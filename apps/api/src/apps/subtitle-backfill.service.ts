@@ -41,7 +41,8 @@ export class SubtitleBackfill {
       });
     } catch (error: unknown) {
       this.logger.error(
-        `could not queue the subtitle backfill for ${app.id}, so its subtitle waits for the next refresh: ${reason(error)}`,
+        `could not queue the subtitle backfill for ${app.id}, so its subtitle waits for the next refresh`,
+        error,
       );
     }
   }
@@ -80,8 +81,4 @@ export class SubtitleBackfill {
     });
     await this.keywords.syncFromLaterSnapshot(appId);
   }
-}
-
-function reason(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

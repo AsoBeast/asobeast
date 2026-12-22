@@ -73,9 +73,8 @@ export class FunnelSpikeAlerts {
         await this.judge(request, now);
       } catch (error: unknown) {
         this.logger.warn(
-          `funnel spikes of app ${request.app.id} were not judged: ${
-            error instanceof Error ? error.message : String(error)
-          }`,
+          `funnel spikes of app ${request.app.id} were not judged`,
+          error,
         );
       }
     }

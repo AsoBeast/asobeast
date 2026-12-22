@@ -126,9 +126,7 @@ export class AppStoreProvider implements StoreProvider {
         return similarOf(html);
       });
     } catch (error) {
-      this.logger.warn(
-        `similar scrape failed for ${storeAppId}: ${messageOf(error)}`,
-      );
+      this.logger.warn(`similar scrape failed for ${storeAppId}`, error);
       throw error;
     }
   }
@@ -216,7 +214,8 @@ export class AppStoreProvider implements StoreProvider {
         return 'unavailable';
       }
       this.logger.warn(
-        `availability probe failed for ${storeAppId} in ${country}: ${messageOf(error)}`,
+        `availability probe failed for ${storeAppId} in ${country}`,
+        error,
       );
       return 'unknown';
     }
@@ -252,9 +251,7 @@ export class AppStoreProvider implements StoreProvider {
       });
       return this.pageReadOf(storeAppId, listing);
     } catch (error) {
-      this.logger.warn(
-        `subtitle scrape failed for ${storeAppId}: ${messageOf(error)}`,
-      );
+      this.logger.warn(`subtitle scrape failed for ${storeAppId}`, error);
       if (error instanceof ShellListingError) {
         return this.pageReadOf(storeAppId, error.listing);
       }
@@ -288,9 +285,7 @@ export class AppStoreProvider implements StoreProvider {
     try {
       return parseAppStorePageDocument(document);
     } catch (error) {
-      this.logger.warn(
-        `page extract unavailable for ${storeAppId}: ${messageOf(error)}`,
-      );
+      this.logger.warn(`page extract unavailable for ${storeAppId}`, error);
       return undefined;
     }
   }

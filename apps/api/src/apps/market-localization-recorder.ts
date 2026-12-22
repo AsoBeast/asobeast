@@ -10,9 +10,6 @@ import {
 } from './localized-listing-capture.service';
 import { provenDefaultLocalization } from './market-default-localization';
 
-const reason = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 @Injectable()
 export class MarketLocalizationRecorder {
   private readonly logger = new Logger(MarketLocalizationRecorder.name);
@@ -37,7 +34,8 @@ export class MarketLocalizationRecorder {
       await this.recordProven(app, market, listing, localized.listings);
     } catch (error: unknown) {
       this.logger.warn(
-        `could not record the default localization of ${app.id} in ${market}: ${reason(error)}`,
+        `could not record the default localization of ${app.id} in ${market}`,
+        error,
       );
     }
   }

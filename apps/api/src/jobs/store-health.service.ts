@@ -54,7 +54,8 @@ export class StoreHealthService {
       return await read();
     } catch (error) {
       this.logger.warn(
-        `${source} could not be read, so this report leaves them out: ${error instanceof Error ? error.message : String(error)}`,
+        `${source} could not be read, so this report leaves them out`,
+        error,
       );
       return {};
     }

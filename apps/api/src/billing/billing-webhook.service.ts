@@ -77,9 +77,7 @@ export class BillingWebhookService {
     try {
       return this.stripe.constructEvent(payload, signature, secret);
     } catch (error) {
-      this.logger.warn(
-        `rejected a webhook delivery: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn('rejected a webhook delivery', error);
       throw new BadRequestException('Invalid stripe signature');
     }
   }
@@ -181,14 +179,14 @@ export class BillingWebhookService {
       });
     } catch (error) {
       const failure = error instanceof Error ? error.message : String(error);
-      this.logger.error(`stripe event ${eventId} failed: ${failure}`);
+      this.logger.error(`stripe event ${eventId} failed`, error);
       await this.prisma.billingEvent.update({
         where: { id: eventId },
         data: { failure },
       });
       if (await this.awaitsAnOperator(error)) {
         this.logger.error(
-          `stripe event ${eventId} failed and will not be retried until an operator replays it: ${failure}`,
+          `stripe event ${eventId} will not be retried until an operator replays it`,
         );
         throw new UnrecoverableError(failure);
       }
@@ -320,9 +318,7 @@ export class BillingWebhookService {
         nextPhasePlan(schedule, now, (priceId) => this.prices.find(priceId)),
       );
     } catch (error) {
-      this.logger.warn(
-        `could not read stripe schedule ${scheduleId}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn(`could not read stripe schedule ${scheduleId}`, error);
       return {};
     }
   }

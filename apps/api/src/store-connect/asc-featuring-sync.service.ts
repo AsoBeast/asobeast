@@ -170,7 +170,8 @@ export class AscFeaturingSync {
           throw error;
         }
         this.logger.warn(
-          `the featuring reads of app ${app.id} wait for the next sync: ${messageOf(error)}`,
+          `the featuring reads of app ${app.id} wait for the next sync`,
+          error,
         );
       }
     }
@@ -243,7 +244,8 @@ export class AscFeaturingSync {
   ): Promise<never> {
     await this.record(connection, app, reads).catch((persistError: unknown) => {
       this.logger.warn(
-        `the skipped featuring read of app ${app.id} waits for the next sync: ${messageOf(persistError)}`,
+        `the skipped featuring read of app ${app.id} waits for the next sync`,
+        persistError,
       );
     });
     throw error;

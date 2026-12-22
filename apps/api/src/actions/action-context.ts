@@ -206,9 +206,6 @@ interface RankingRow {
 
 const dateKey = (date: Date): string => date.toISOString().slice(0, 10);
 
-export const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 const daysAgo = (now: Date, days: number): Date =>
   new Date(now.getTime() - days * 86_400_000);
 
@@ -530,7 +527,8 @@ export class ActionContextLoader {
         (country) => this.metadata.auditForActions(app.id, country, listings),
         (country, error) =>
           this.logger.debug(
-            `no ${country} metadata for app ${app.id} in this action run: ${messageOf(error)}`,
+            `no ${country} metadata for app ${app.id} in this action run`,
+            error,
           ),
       );
       return {
@@ -544,9 +542,7 @@ export class ActionContextLoader {
         },
       };
     } catch (error) {
-      this.logger.error(
-        `skipping app ${app.id} in this action run: ${messageOf(error)}`,
-      );
+      this.logger.error(`skipping app ${app.id} in this action run`, error);
       return null;
     }
   }

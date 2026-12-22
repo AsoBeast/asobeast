@@ -67,9 +67,7 @@ export class WorkspaceFanOut {
           }),
         );
       } catch (error) {
-        this.logger.error(
-          `workspace ${workspaceId} failed: ${reasonOf(error)}`,
-        );
+        this.logger.error(`workspace ${workspaceId} failed`, error);
         failures.push({ workspaceId, error });
       }
     }

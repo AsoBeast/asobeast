@@ -128,7 +128,10 @@ describe('InstantAlertRelay.relayEveryWorkspace', () => {
     expect(deleteMany).toHaveBeenCalledTimes(1);
     expect(deleteMany).toHaveBeenCalledWith({ where: { alertEventId: 'ev2' } });
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('ev1'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('ev1'),
+      expect.any(Error),
+    );
   });
 
   it('gives up on a row after twenty failed relays', async () => {
@@ -143,6 +146,7 @@ describe('InstantAlertRelay.relayEveryWorkspace', () => {
     expect(updateMany).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith(
       expect.stringContaining('after 20 failed relays'),
+      expect.any(Error),
     );
   });
 
@@ -156,7 +160,10 @@ describe('InstantAlertRelay.relayEveryWorkspace', () => {
 
     expect(deleteMany).toHaveBeenCalledWith({ where: { alertEventId: 'ev2' } });
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('workspace w1'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('workspace w1'),
+      expect.any(Error),
+    );
   });
 
   it('names every workspace that failed', async () => {
@@ -167,8 +174,14 @@ describe('InstantAlertRelay.relayEveryWorkspace', () => {
 
     await expect(relay.relayEveryWorkspace(NOW)).resolves.toBe(0);
 
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('workspace w1'));
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('workspace w2'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('workspace w1'),
+      expect.any(Error),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('workspace w2'),
+      expect.any(Error),
+    );
   });
 
   it('resolves zero and warns when the workspaces cannot be listed', async () => {
@@ -182,7 +195,10 @@ describe('InstantAlertRelay.relayEveryWorkspace', () => {
     await expect(relay.relayEveryWorkspace(NOW)).resolves.toBe(0);
 
     expect(enqueue).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('database down'));
+    expect(warn).toHaveBeenCalledWith(
+      'the instant alert relay waits for the next run',
+      expect.objectContaining({ message: 'database down' }),
+    );
   });
 
   it('drops a row older than seven days without enqueueing it and relays one exactly seven days old', async () => {

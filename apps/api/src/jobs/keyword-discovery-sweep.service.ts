@@ -7,9 +7,6 @@ import { KeywordDiscoveryPlanner } from '../keyword-discovery/discovery-planner.
 import { PrismaService } from '../prisma/prisma.service';
 import { ActiveWorkspaces } from './active-workspaces';
 
-const reason = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 @Injectable()
 export class KeywordDiscoverySweep {
   private readonly logger = new Logger(KeywordDiscoverySweep.name);
@@ -45,7 +42,8 @@ export class KeywordDiscoverySweep {
         queued += (await this.planner.plan(id)).queued;
       } catch (error: unknown) {
         this.logger.warn(
-          `could not plan the keyword discoveries of ${id}, so they wait for the next sweep: ${reason(error)}`,
+          `could not plan the keyword discoveries of ${id}, so they wait for the next sweep`,
+          error,
         );
       }
     }

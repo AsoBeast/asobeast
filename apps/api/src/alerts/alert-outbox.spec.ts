@@ -163,7 +163,8 @@ describe('AlertOutbox.record', () => {
     ]);
     expect(error).toHaveBeenCalledTimes(1);
     expect(error).toHaveBeenCalledWith(
-      'the alert of the loss of app a was not recorded: history unreadable',
+      'the alert of the loss of app a was not recorded',
+      expect.objectContaining({ message: 'history unreadable' }),
     );
   });
 
@@ -183,7 +184,8 @@ describe('AlertOutbox.record', () => {
       'ROLLBACK TO SAVEPOINT alert_outbox',
     ]);
     expect(error).toHaveBeenCalledWith(
-      expect.stringContaining('insert refused'),
+      'the alert of the loss was not recorded',
+      expect.objectContaining({ message: 'insert refused' }),
     );
   });
 

@@ -15,9 +15,6 @@ import { type CachedText, ScreenshotTextCache } from './screenshot-text-cache';
 const isFinalFailure = (error: unknown): boolean =>
   !(error instanceof ScreenshotFetchError) || !error.retryable;
 
-const reason = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 @Injectable()
 export class ScreenshotReader {
   private readonly logger = new Logger(ScreenshotReader.name);
@@ -137,7 +134,8 @@ export class ScreenshotReader {
     } catch (error) {
       if (!isFinalFailure(error)) throw error;
       this.logger.warn(
-        `screenshot ${row.position} of snapshot ${row.snapshotId} cannot be read: ${reason(error)}`,
+        `screenshot ${row.position} of snapshot ${row.snapshotId} cannot be read`,
+        error,
       );
       return null;
     }

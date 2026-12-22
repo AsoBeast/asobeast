@@ -45,9 +45,6 @@ export interface OnDemandCharge {
   at: Date;
 }
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 @Injectable()
 export class OnDemandLimiter {
   private readonly logger = new Logger(OnDemandLimiter.name);
@@ -129,7 +126,8 @@ export class OnDemandLimiter {
       return true;
     } catch (error) {
       this.logger.warn(
-        `on-demand ${charge.action} allowance was not restored: ${messageOf(error)}`,
+        `on-demand ${charge.action} allowance was not restored`,
+        error,
       );
       return false;
     }

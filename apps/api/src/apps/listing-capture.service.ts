@@ -369,14 +369,11 @@ export class ListingCaptureService {
       await this.detection.request(appId, () => Promise.resolve(), market);
     } catch (error: unknown) {
       this.logger.warn(
-        `could not queue the localization probes of ${appId} after its first market capture, so they wait for the sweep: ${reason(error)}`,
+        `could not queue the localization probes of ${appId} after its first market capture, so they wait for the sweep`,
+        error,
       );
     }
   }
-}
-
-function reason(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function notCapturedSince(app: App, market: string, startedAt: Date) {

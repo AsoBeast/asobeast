@@ -311,7 +311,7 @@ export class ProxyPool {
 
     if (cached) {
       void cached.dispatcher.close().catch((error: unknown) => {
-        this.logger.warn(`closing ${cached.address} failed: ${String(error)}`);
+        this.logger.warn(`closing ${cached.address} failed`, error);
       });
     }
     const dispatcher = proxyDispatcher(

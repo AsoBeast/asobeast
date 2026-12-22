@@ -32,7 +32,8 @@ export class ScreenshotQueue {
       });
     } catch (error: unknown) {
       this.logger.error(
-        `could not queue the screenshot read for snapshot ${snapshotId}, so its captions wait for the next refresh: ${error instanceof Error ? error.message : String(error)}`,
+        `could not queue the screenshot read for snapshot ${snapshotId}, so its captions wait for the next refresh`,
+        error,
       );
     }
   }

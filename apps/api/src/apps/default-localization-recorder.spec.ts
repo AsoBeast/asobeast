@@ -241,7 +241,8 @@ describe('DefaultLocalizationRecorder', () => {
         recorder.record(APP, 'pl', POLISH, captured()),
       ).resolves.toBeNull();
       expect(warn).toHaveBeenCalledWith(
-        'could not record the default localization of app_1: down',
+        'could not record the default localization of app_1',
+        expect.objectContaining({ message: 'down' }),
       );
     } finally {
       warn.mockRestore();

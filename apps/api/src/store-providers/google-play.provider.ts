@@ -230,9 +230,7 @@ export class GooglePlayProvider implements StoreProvider {
         status: toMarketAvailability(result.countries[country]?.status),
       }));
     } catch (error) {
-      this.logger.warn(
-        `availability probe failed for ${storeAppId}: ${messageOf(error)}`,
-      );
+      this.logger.warn(`availability probe failed for ${storeAppId}`, error);
       return countries.map((country) => ({
         country,
         status: 'unknown' as const,

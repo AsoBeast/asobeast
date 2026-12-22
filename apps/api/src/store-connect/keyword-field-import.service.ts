@@ -24,9 +24,8 @@ export class KeywordFieldImportService {
     } catch (error) {
       await this.localizations.stopImport(appId).catch((rollback: unknown) => {
         this.logger.warn(
-          `the keyword field import of app ${appId} stays following after a failed enqueue and the rollback failed too: ${
-            rollback instanceof Error ? rollback.message : String(rollback)
-          }`,
+          `the keyword field import of app ${appId} stays following after a failed enqueue and the rollback failed too`,
+          rollback,
         );
       });
       throw error;

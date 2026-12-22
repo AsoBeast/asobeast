@@ -177,7 +177,8 @@ export class StatsCollectorService {
       );
     } catch (error) {
       this.logger.warn(
-        `could not keep the short descriptions of "${text}" in ${country}: ${messageOf(error)}`,
+        `could not keep the short descriptions of "${text}" in ${country}`,
+        error,
       );
     }
   }
@@ -227,7 +228,8 @@ export class StatsCollectorService {
         });
       } catch (error) {
         this.logger.warn(
-          `detail lookup failed for "${item.storeAppId}", keeping its search entry: ${messageOf(error)}`,
+          `detail lookup failed for "${item.storeAppId}", keeping its search entry`,
+          error,
         );
         failed += 1;
         if (storeDidNotAnswer(error)) unanswered += 1;

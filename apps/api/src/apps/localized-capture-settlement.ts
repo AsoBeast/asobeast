@@ -57,9 +57,8 @@ export class LocalizedCaptureSettlement {
         await this.storeReports.enqueue(app.workspaceId, app.store);
       } catch (error: unknown) {
         this.logger.warn(
-          `the keyword field import of app ${app.id} waits for the next sync: ${
-            error instanceof Error ? error.message : String(error)
-          }`,
+          `the keyword field import of app ${app.id} waits for the next sync`,
+          error,
         );
       }
     }

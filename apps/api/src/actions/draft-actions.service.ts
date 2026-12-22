@@ -8,7 +8,6 @@ import {
 import { DailyBudgetService } from '../jobs/daily-budget.service';
 import { CoveragePreviewService } from '../metadata/coverage-preview.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { messageOf } from './action-context';
 import {
   ActionPreviewService,
   ActionPreviewUnavailableError,
@@ -40,11 +39,11 @@ export class DraftActionsService {
     try {
       return { ...result, actions: await this.actions(request, result) };
     } catch (error) {
-      const message = `Draft action preview skipped for app ${appId}: ${messageOf(error)}`;
+      const message = `Draft action preview skipped for app ${appId}`;
       if (error instanceof ActionPreviewUnavailableError) {
-        this.logger.debug(message);
+        this.logger.debug(message, error);
       } else {
-        this.logger.warn(message);
+        this.logger.warn(message, error);
       }
       return result;
     }

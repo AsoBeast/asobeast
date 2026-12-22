@@ -129,7 +129,8 @@ describe('StoreReportsWorker', () => {
 
     expect(tracking.capture).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(
-      `store report sync APP_STORE failed on attempt 1 of 3: ${KEY_REFUSED}`,
+      'store report sync APP_STORE failed on attempt 1 of 3',
+      expect.objectContaining({ message: KEY_REFUSED }),
     );
     warn.mockRestore();
   });
@@ -150,7 +151,8 @@ describe('StoreReportsWorker', () => {
     worker.onFailed(attempt, new Error('database down'));
 
     expect(warn).toHaveBeenCalledWith(
-      'store report sync APP_STORE failed on attempt 1 of 3: database down',
+      'store report sync APP_STORE failed on attempt 1 of 3',
+      expect.objectContaining({ message: 'database down' }),
     );
     warn.mockRestore();
   });

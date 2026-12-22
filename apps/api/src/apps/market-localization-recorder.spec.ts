@@ -148,7 +148,8 @@ describe('MarketLocalizationRecorder', () => {
       ).resolves.toBeUndefined();
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('database is down'),
+        'could not record the default localization of app_1 in de',
+        expect.objectContaining({ message: 'database is down' }),
       );
     } finally {
       warn.mockRestore();

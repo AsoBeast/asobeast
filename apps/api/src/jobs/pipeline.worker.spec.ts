@@ -1043,33 +1043,38 @@ describe('PipelineWorker', () => {
 
   it.each([
     [
-      'action generation failed: workspace ws_one failed to generate its actions: statement stopped',
+      'action generation failed',
+      'workspace ws_one failed to generate its actions: statement stopped',
       ({ actions }: ReturnType<typeof build>) =>
         actions.generateForWorkspace.mockRejectedValueOnce(
           new Error('statement stopped'),
         ),
     ],
     [
-      'workspace ws_one failed: statement stopped',
+      'workspace ws_one failed',
+      'statement stopped',
       ({ actions }: ReturnType<typeof build>) =>
         actions.generateForWorkspace.mockRejectedValueOnce(
           new Error('statement stopped'),
         ),
     ],
     [
-      'default alerts failed: statement stopped',
+      'default alerts failed',
+      'statement stopped',
       ({ defaultAlerts }: ReturnType<typeof build>) =>
         defaultAlerts.run.mockRejectedValueOnce(new Error('statement stopped')),
     ],
-  ])('logs %s', async (line, breakStep) => {
+  ])('logs %s with its error', async (line, message, breakStep) => {
     const built = build();
     breakStep(built);
     const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
 
     await built.worker.process(job(JOBS.DAILY_COMPLETE, payload));
 
-    const lines = error.mock.calls.map(([message]) => String(message));
-    expect(lines).toContainEqual(expect.stringContaining(line));
+    expect(error).toHaveBeenCalledWith(
+      line,
+      expect.objectContaining({ message }),
+    );
   });
 
   it('notifies on newly opened actions before the flush', async () => {
@@ -1116,7 +1121,10 @@ describe('PipelineWorker', () => {
 
       expect(actionsNotifier.notify).toHaveBeenCalledTimes(WORKSPACES.length);
       for (const workspaceId of WORKSPACES) {
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining(workspaceId));
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining(workspaceId),
+          expect.any(Error),
+        );
       }
       expect(log).toHaveBeenCalledWith(
         expect.stringContaining('"actionsOpened":4'),

@@ -75,7 +75,8 @@ export class ResourceMetricsCollector {
 
   private degraded(measure: string, error: unknown): void {
     this.logger.warn(
-      `${measure} could not be measured, so its metric is missing from this scrape: ${error instanceof Error ? error.message : String(error)}`,
+      `${measure} could not be measured, so its metric is missing from this scrape`,
+      error,
     );
   }
 }

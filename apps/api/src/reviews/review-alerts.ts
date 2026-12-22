@@ -56,7 +56,8 @@ export class ReviewAlerts {
       return await this.alerts.listensTo('review.new');
     } catch (error) {
       this.logger.warn(
-        `review alert subscribers unavailable, sending new reviews anyway: ${error instanceof Error ? error.message : String(error)}`,
+        'review alert subscribers unavailable, sending new reviews anyway',
+        error,
       );
       return true;
     }
@@ -66,9 +67,7 @@ export class ReviewAlerts {
     try {
       await this.alerts.dispatch(alert);
     } catch (error) {
-      this.logger.warn(
-        `review alert dispatch failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn('review alert dispatch failed', error);
     }
   }
 }

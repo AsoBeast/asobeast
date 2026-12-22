@@ -69,9 +69,7 @@ export class AuditCreativeWorker extends WorkerHost {
       job.attemptsMade >= (job.opts.attempts ?? 1);
     if (!final) return;
     const { appId, aiCallId } = job.data;
-    this.logger.warn(
-      `creative analysis failed for app ${appId}: ${error.message}`,
-    );
+    this.logger.warn(`creative analysis failed for app ${appId}`, error);
     await this.workspace
       .runScope(requireJobScope(job), () =>
         this.runs.fail(appId, requestedAt, ownerMessage(error), aiCallId),

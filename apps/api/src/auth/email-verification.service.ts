@@ -97,7 +97,8 @@ export class EmailVerificationService {
       await this.issue(user);
     } catch (error) {
       this.logger.error(
-        `could not send the confirmation email to ${user.email}, so the account must ask for a new link: ${error instanceof Error ? error.message : String(error)}`,
+        `could not send the confirmation email to ${user.email}, so the account must ask for a new link`,
+        error,
       );
     }
   }

@@ -139,7 +139,8 @@ describe('SearchSourceEpochs', () => {
     await expect(epochs.onApplicationBootstrap()).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(
-      'could not record the search source of this start: database is away',
+      'could not record the search source of this start',
+      expect.objectContaining({ message: 'database is away' }),
     );
   });
 });

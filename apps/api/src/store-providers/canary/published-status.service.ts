@@ -90,7 +90,8 @@ export class PublishedStatusService implements OnModuleDestroy {
       return assertDeliverableUrl(raw);
     } catch (error) {
       this.logger.warn(
-        `STORE_STATUS_URL is not usable, so no status is polled: ${error instanceof Error ? error.message : String(error)}`,
+        'STORE_STATUS_URL is not usable, so no status is polled',
+        error,
       );
       return null;
     }
@@ -122,7 +123,8 @@ export class PublishedStatusService implements OnModuleDestroy {
       return parsed;
     } catch (error) {
       this.logger.warn(
-        `${target.href} could not be read, so nothing changed: ${error instanceof Error ? error.message : String(error)}`,
+        `${target.href} could not be read, so nothing changed`,
+        error,
       );
       return null;
     }
