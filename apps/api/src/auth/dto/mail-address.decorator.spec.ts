@@ -41,6 +41,7 @@ describe('IsMailAddress', () => {
     ['a leading byte order mark', '\ufeffperson@example.net'],
     ['a soft hyphen before the @', 'per\u00adson@example.net'],
     ['a Hangul filler before the @', 'per\u3164son@example.net'],
+    ['a blank braille pattern before the @', 'per\u2800son@example.net'],
     ['an em space before the @', 'per\u2003son@example.net'],
     ['a joiner before the @', 'per\u200cson@example.net'],
     ['a control character inside quotes', '"per\u0001son"@example.net'],

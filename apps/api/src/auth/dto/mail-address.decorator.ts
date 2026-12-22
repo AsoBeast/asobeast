@@ -6,7 +6,8 @@ import { IsEmail, isEmail, ValidateBy } from 'class-validator';
 export const HIDDEN_CHARACTER_MESSAGE =
   'email holds an invisible character. Type the address instead of pasting it';
 
-const HIDDEN_CHARACTER = /[\p{C}\p{Default_Ignorable_Code_Point}]|(?! )\p{Z}/u;
+const HIDDEN_CHARACTER =
+  /[\p{C}\p{Default_Ignorable_Code_Point}\u2800]|(?! )\p{Z}/u;
 
 export function localPartHidesCharacter(localPart: string): boolean {
   return HIDDEN_CHARACTER.test(localPart);
