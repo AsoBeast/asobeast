@@ -1470,6 +1470,22 @@ test.describe("on the locale lab", () => {
       );
     });
 
+    test("says the app is delisted when that happened after the page loaded", async ({
+      page,
+    }) => {
+      await page.goto(LOCALES_METADATA);
+      const button = await hydrated(find(page));
+      await seedCookies(page.context(), { [DELISTED_COOKIE]: LOCALES_APP });
+
+      await button.click();
+
+      await expect(
+        page.getByText(
+          "The App Store no longer lists this app, so there is nothing to check.",
+        ),
+      ).toBeVisible();
+    });
+
     test("shows the allowance message when detection is refused", async ({
       page,
     }) => {
