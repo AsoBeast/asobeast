@@ -11,6 +11,12 @@ describe('redactUrlCredentials', () => {
     );
   });
 
+  it('redacts a password without a user name', () => {
+    expect(redact('redis://:pass@cache.example.com:6379/0')).toBe(
+      'redis://***@cache.example.com:6379/0',
+    );
+  });
+
   it.each([
     ['letters', `${'a'.repeat(100)}://user:pass@host`],
     ['digits', `a${'1'.repeat(40)}://user:pass@host`],
@@ -34,6 +40,12 @@ describe('redactUrlCredentials', () => {
     );
   });
 
+  it('leaves an address behind a port and a path alone', () => {
+    expect(redact('http://:8080/user@example.com')).toBe(
+      'http://:8080/user@example.com',
+    );
+  });
+
   it.each([
     ['letters', 'a'.repeat(REQUEST_BODY_LIMIT_BYTES)],
     [
@@ -44,6 +56,11 @@ describe('redactUrlCredentials', () => {
       'a password without a host',
       `x://a:${'b'.repeat(REQUEST_BODY_LIMIT_BYTES)}`,
     ],
+    [
+      'a password without a user name or a host',
+      `x://:${'b'.repeat(REQUEST_BODY_LIMIT_BYTES)}`,
+    ],
+    ['schemes', 'x://:'.repeat(REQUEST_BODY_LIMIT_BYTES / 4)],
     ['digits', '1'.repeat(REQUEST_BODY_LIMIT_BYTES)],
   ])('scans a body-sized run of %s in linear time', (_, text) => {
     const started = performance.now();
