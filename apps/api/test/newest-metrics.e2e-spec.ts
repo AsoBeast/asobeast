@@ -138,7 +138,7 @@ describe('Newest keyword scores (e2e)', () => {
   it('reads the rows the nested newest score read answered', async () => {
     const service = app.get(PrismaService);
     const [nested, bounded] = await inWorkspace(async () => {
-      const args = trackedArgs(appId);
+      const args = trackedArgs();
       const nestedRows = await service.trackedKeyword.findMany({
         where: { appId },
         ...args,

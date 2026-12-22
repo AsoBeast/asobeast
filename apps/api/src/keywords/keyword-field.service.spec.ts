@@ -13,6 +13,12 @@ import { KeywordFieldWriter } from './keyword-field-writer';
 import { KeywordTracker } from './keyword-tracker';
 import { MarketListingRequests } from './market-listing.requests';
 
+jest.mock('./ranking-history', () =>
+  jest.requireActual<typeof import('./ranking-history.fixture')>(
+    './ranking-history.fixture',
+  ),
+);
+
 interface TrackedRow {
   keywordId: string;
   source: string;

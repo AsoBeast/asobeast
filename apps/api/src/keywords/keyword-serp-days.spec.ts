@@ -1,16 +1,18 @@
 import { PrismaService } from '../prisma/prisma.service';
 import { loadSerpDays } from './keyword-serp-days';
 
-const fakePrisma = (
-  latest: { date: Date } | null,
-  entries: { keywordId: string; date: Date; storeAppId: string }[] = [],
-) => ({
+interface DayRow {
+  keywordId: string;
+  day: string;
+  apps: string[];
+}
+
+const fakePrisma = (latest: Date | null, days: DayRow[] = []) => ({
   $queryRaw: jest
-    .fn<Promise<{ date: Date | null }[]>, unknown[]>()
-    .mockResolvedValue([{ date: latest?.date ?? null }]),
-  serpEntry: {
-    findMany: jest.fn().mockResolvedValue(entries),
-  },
+    .fn<Promise<unknown[]>, unknown[]>()
+    .mockResolvedValueOnce([{ date: latest }])
+    .mockResolvedValueOnce(days),
+  serpEntry: { findMany: jest.fn().mockResolvedValue([]) },
 });
 
 const load = (prisma: ReturnType<typeof fakePrisma>, keywordIds: string[]) =>
@@ -18,26 +20,24 @@ const load = (prisma: ReturnType<typeof fakePrisma>, keywordIds: string[]) =>
 
 describe('loadSerpDays', () => {
   it('answers an empty map without a query when no keyword is asked for', async () => {
-    const prisma = fakePrisma({ date: new Date('2026-10-28') });
+    const prisma = fakePrisma(new Date('2026-10-28'));
 
     expect(await load(prisma, [])).toEqual(new Map());
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
-    expect(prisma.serpEntry.findMany).not.toHaveBeenCalled();
   });
 
-  it('answers an empty map without reading rows when no snapshot exists', async () => {
+  it('answers an empty map without reading days when no snapshot exists', async () => {
     const prisma = fakePrisma(null);
 
     expect(await load(prisma, ['k1'])).toEqual(new Map());
-    expect(prisma.serpEntry.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
   });
 
-  it('groups the store app ids by keyword and UTC day in row order', async () => {
-    const prisma = fakePrisma({ date: new Date('2026-10-28') }, [
-      { keywordId: 'k1', date: new Date('2026-10-27'), storeAppId: 'a' },
-      { keywordId: 'k1', date: new Date('2026-10-27'), storeAppId: 'b' },
-      { keywordId: 'k1', date: new Date('2026-10-28'), storeAppId: 'c' },
-      { keywordId: 'k2', date: new Date('2026-10-28'), storeAppId: 'a' },
+  it('reads one row per keyword and day, never one per listed app', async () => {
+    const prisma = fakePrisma(new Date('2026-10-28'), [
+      { keywordId: 'k1', day: '2026-10-27', apps: ['a', 'b'] },
+      { keywordId: 'k1', day: '2026-10-28', apps: ['c'] },
+      { keywordId: 'k2', day: '2026-10-28', apps: ['a'] },
     ]);
 
     const days = await load(prisma, ['k1', 'k2']);
@@ -54,28 +54,19 @@ describe('loadSerpDays', () => {
         ['k2', new Map([['2026-10-28', ['a']]])],
       ]),
     );
+    expect(prisma.serpEntry.findMany).not.toHaveBeenCalled();
   });
 
-  it('reads from eight days before the newest snapshot', async () => {
-    const prisma = fakePrisma({ date: new Date('2026-10-28T00:00:00.000Z') });
+  it('reads the top 10 from eight days before the newest snapshot', async () => {
+    const prisma = fakePrisma(new Date('2026-10-28T00:00:00.000Z'));
 
     await load(prisma, ['k1']);
 
-    const [query] = prisma.serpEntry.findMany.mock.calls[0] as [
-      { where: { date: { gte: Date } } },
-    ];
-    expect(query.where.date.gte).toEqual(new Date('2026-10-20T00:00:00.000Z'));
-  });
-
-  it('reads only the top 10 of each day', async () => {
-    const prisma = fakePrisma({ date: new Date('2026-10-28T00:00:00.000Z') });
-
-    await load(prisma, ['k1']);
-
-    const [query] = prisma.serpEntry.findMany.mock.calls[0] as [
-      { where: { position: unknown } },
-    ];
-    expect(query.where.position).toEqual({ lte: 10 });
     expect(prisma.$queryRaw.mock.calls[0].slice(1)).toEqual([['k1']]);
+    expect(prisma.$queryRaw.mock.calls[1].slice(1)).toEqual([
+      ['k1'],
+      '2026-10-20',
+      10,
+    ]);
   });
 });
