@@ -90,6 +90,37 @@ While Redis cannot be reached an attempt cannot be counted, so these endpoints a
 
 Behind a reverse proxy, `TRUST_PROXY` decides what the client address is. Left at `0` behind a proxy, every browser shares the proxy's address and therefore one allowance. See [Hosting behind TLS and a reverse proxy](/security/hosting).
 
+### Limits on repeated sign ups
+
+An instance that sells plans and sends confirmation email also counts how many accounts one visitor creates and how many confirmation links one account asks for.
+
+| What is counted | Allowed |
+| --- | --- |
+| Accounts one visitor creates | 10 an hour, set by `SIGNUPS_PER_VISITOR_PER_HOUR` |
+| Extra confirmation links that reached the mail provider for an account that has not confirmed its address or chosen a plan | 5 a day, until midnight UTC |
+
+People behind one public address share its sign up count, and confirmation links are counted for each account. There is no limit on sign ups for the whole instance, so a visitor who reaches the limit never stops one at another address. A sign up that creates no account, for example because the address is already registered, is not counted. The first link of a sign up is not counted either, nor is one the mail provider refused. A link works for 24 hours, so the newest one still opens after the last request is refused.
+
+A visitor is a public client address, or the /64 of an IPv6 address. A private or missing address is never counted, because it belongs to a proxy or the web container rather than to a person, and one count for it would be one count for everybody. The limit therefore needs `TRUST_PROXY` to name the proxies in front of the web app and, separately, the ones in front of the API. See [Set TRUST_PROXY correctly](/security/hosting#set-trust_proxy-correctly).
+
+#### Check which address is counted
+
+After a test sign up from your own network, look for the key that names the counted address. Run this against the Redis server the API uses.
+
+```bash
+redis-cli --scan --pattern 'asobeast:signup:ip:*'
+```
+
+| What you find | What it means |
+| --- | --- |
+| A key with your own public address | Visitors are told apart |
+| No key | The API saw a private or missing address and counts nobody. Sign ups work and nothing is limited until `TRUST_PROXY` is right on the web app and the API |
+| A key with the public address of a proxy | Many visitors share one count. Raise the hop count, or set `SIGNUPS_PER_VISITOR_PER_HOUR=0` until it is fixed |
+
+#### What the operator is told
+
+The API logs an error at most once an hour when a visitor is refused, and at most once an hour when a confirmation email could not be sent at sign up. Neither message carries an address. With `ERROR_TRACKING_DSN` set, both also reach your error reporting project, where an alert rule decides whether a repeat notifies you. Neither one changes what the visitor sees.
+
 ## Recover a forgotten password
 
 Somebody who cannot remember their password asks for a recovery link from the sign in card and sets a new one without the operator touching the database. Redeeming the link signs out every session that account had open and revokes every personal API token it held. See [Account recovery](/security/account-recovery).

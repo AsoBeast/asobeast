@@ -8,6 +8,7 @@ import { CredentialRateLimiter } from './credential-rate.limiter';
 import { RecoveryRateLimiter } from './recovery-rate.limiter';
 import { RequestRateLimiter } from './request-rate.limiter';
 import { trackerOf } from './request-tracker';
+import { SignupRepeatLimiter } from './signup-repeat.limiter';
 
 export const AUTH_THROTTLER = 'default';
 
@@ -37,6 +38,7 @@ const AUTH_THROTTLER_LIMIT = 10;
     RequestRateLimiter,
     CredentialRateLimiter,
     RecoveryRateLimiter,
+    SignupRepeatLimiter,
     AbuseMonitor,
     WorkspaceSuspension,
   ],
@@ -44,6 +46,7 @@ const AUTH_THROTTLER_LIMIT = 10;
     RequestRateLimiter,
     CredentialRateLimiter,
     RecoveryRateLimiter,
+    SignupRepeatLimiter,
     AbuseMonitor,
     WorkspaceSuspension,
   ],

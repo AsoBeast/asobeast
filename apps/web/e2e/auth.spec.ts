@@ -1,3 +1,4 @@
+import { STATUS_CODES } from "node:http";
 import { type Page } from "@playwright/test";
 import {
   fulfillJson,
@@ -2195,7 +2196,7 @@ test.describe("an auth form error marks the field it is about", () => {
   const envelope = (statusCode: number, message: string, path: string) =>
     fulfillJson(statusCode, {
       statusCode,
-      error: statusCode === 409 ? "Conflict" : "Unauthorized",
+      error: STATUS_CODES[statusCode],
       message,
       path,
       timestamp: new Date().toISOString(),
@@ -2308,5 +2309,35 @@ test.describe("an auth form error marks the field it is about", () => {
       "aria-invalid",
       "true",
     );
+  });
+
+  test("a sign up refused for repeats says so above the button and keeps what was typed", async ({
+    page,
+  }) => {
+    const message =
+      "Too many sign ups from your network. Try again in 30 minutes.";
+    await openRegistration(page);
+    await page.route("**/api/backend/auth/register", (route) =>
+      route.fulfill({
+        ...envelope(429, message, "/auth/register"),
+        headers: { "retry-after": "1800" },
+      }),
+    );
+    await page.goto("/register");
+    await page.getByLabel("Email").fill("owner@example.com");
+    await page.getByLabel("Password", { exact: true }).fill("supersecret1");
+    const submit = page.getByRole("button", { name: "Create account" });
+    await submit.click();
+
+    const refusal = page.getByText(message);
+    await expect(refusal).toBeVisible();
+    expect((await refusal.boundingBox())?.y).toBeLessThan(
+      (await submit.boundingBox())?.y ?? 0,
+    );
+    await expect(page.getByLabel("Email")).toHaveValue("owner@example.com");
+    await expect(page.getByLabel("Password", { exact: true })).toHaveValue(
+      "supersecret1",
+    );
+    await expect(submit).toBeEnabled();
   });
 });

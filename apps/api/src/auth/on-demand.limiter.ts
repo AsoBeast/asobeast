@@ -19,7 +19,7 @@ const ON_DEMAND_WINDOWS = new Map<number, RateWindow>([
   [DAY_SECONDS, 'day'],
 ]);
 
-const REFUND_ONE = `
+export const REFUND_ONE = `
 if redis.call('EXISTS', KEYS[1]) == 1 then
   redis.call('DECR', KEYS[1])
 end
