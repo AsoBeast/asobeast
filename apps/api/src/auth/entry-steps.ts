@@ -4,8 +4,7 @@ import type { EntryStep } from '@asobeast/shared';
 import type { Env } from '../config/env';
 import type { AccountUser } from './auth.types';
 import { EmailVerificationService } from './email-verification.service';
-import { isEntitled } from './entitlement';
-import { entryStepOf, heldPlanOf } from './entry-step';
+import { entryStepOf, signUpStanding } from './entry-step';
 
 @Injectable()
 export class EntrySteps {
@@ -16,12 +15,13 @@ export class EntrySteps {
 
   stepFor(user: AccountUser, now = new Date()): EntryStep | undefined {
     return entryStepOf({
-      billing: this.config.get('BILLING_ENABLED', { infer: true }),
+      ...signUpStanding(
+        this.config.get('BILLING_ENABLED', { infer: true }),
+        user,
+        now,
+      ),
       verificationRequired: this.verification.required,
       emailVerified: user.emailVerifiedAt !== null,
-      role: user.role,
-      entitled: isEntitled(user.workspace, now),
-      heldPlan: heldPlanOf(user.workspace),
     });
   }
 }
