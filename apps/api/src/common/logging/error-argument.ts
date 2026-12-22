@@ -1,0 +1,58 @@
+import { REDACTED, keepErrorClass } from './log-redaction';
+
+const LOCAL_PART = String.raw`[^\s@<>()[\]"'\x60,;:=/\\]`;
+const DOMAIN = String.raw`(?:[\p{L}\p{N}-]{1,63}\.){1,10}\p{L}[\p{L}\p{N}-]{1,62}`;
+const EMAIL_ADDRESS = new RegExp(
+  `(?<!${LOCAL_PART})${LOCAL_PART}+(?:@|%40)${DOMAIN}`,
+  'gu',
+);
+
+export function moveErrorArgument(args: readonly unknown[]): unknown[] {
+  const [first, ...rest] = args;
+  const error = rest.find((arg) => arg instanceof Error);
+  if (!error || carriesError(first)) return [...args];
+
+  const err = loggedError(error);
+  const params = rest.filter((arg) => arg !== error);
+  return typeof first === 'object'
+    ? [{ ...first, err }, ...params]
+    : [{ err }, first, ...params];
+}
+
+function carriesError(first: unknown): boolean {
+  return (
+    first instanceof Error ||
+    (typeof first === 'object' && first !== null && 'err' in first)
+  );
+}
+
+function loggedError(error: Error): Error {
+  const code = codeOf(error);
+  const message = withoutPrivateData(String(error.message));
+  const logged = new Error(message || String(code ?? ''), {
+    cause: error.cause instanceof Error ? loggedError(error.cause) : undefined,
+  });
+  logged.name = error.name;
+  logged.stack = error.stack && withoutPrivateData(error.stack);
+  if (code !== undefined) Object.assign(logged, { code });
+  return keepErrorClass(logged, error);
+}
+
+function codeOf(error: Error): string | number | undefined {
+  if (!('code' in error)) return undefined;
+  const { code } = error;
+  return typeof code === 'string' || typeof code === 'number'
+    ? code
+    : undefined;
+}
+
+function withoutPrivateData(text: string): string {
+  return withoutObjectDump(text).replace(EMAIL_ADDRESS, REDACTED);
+}
+
+function withoutObjectDump(text: string): string {
+  const start = text.indexOf('{\n');
+  const end = text.lastIndexOf('\n}');
+  if (start === -1 || end < start) return text;
+  return text.slice(0, start) + REDACTED + text.slice(end + 2);
+}

@@ -5,6 +5,7 @@ import { pino, type LogFn, type LoggerOptions } from 'pino';
 import type { Env } from '../../config/env';
 import { secretLiteralsFrom } from '../../config/secret-env';
 import { WorkspaceContext } from '../tenancy/workspace-context';
+import { moveErrorArgument } from './error-argument';
 import { REDACTED, REDACTION_PATHS, scrubSecrets } from './log-redaction';
 
 const PINO_LEVEL: Record<Env['LOG_LEVEL'], LoggerOptions['level']> = {
@@ -39,7 +40,9 @@ export function pinoOptions(
       logMethod(args, method) {
         method.apply(
           this,
-          args.map((arg) => scrubSecrets(arg, literals)) as Parameters<LogFn>,
+          moveErrorArgument(
+            args.map((arg: unknown) => scrubSecrets(arg, literals)),
+          ) as Parameters<LogFn>,
         );
       },
     },
