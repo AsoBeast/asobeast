@@ -42,6 +42,7 @@ import { UnknownPriceError } from '../billing/price-catalog';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { UnknownChartKeyError } from '../charts/chart-key';
 import { StoreReplyChangedError } from '../reviews/store-reply-changed.error';
+import { thrownText } from './logging/error-argument';
 import { pathWithoutQuery, withoutQueryEcho } from './request-path';
 import {
   StoreAppNotFoundError,
@@ -320,10 +321,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
     const exposed = exposedClientError(exception);
     if (exposed) return exposed;
-    this.logger.error(
-      'Unhandled exception',
-      exception instanceof Error ? exception.stack : String(exception),
-    );
+    if (exception instanceof Error) {
+      this.logger.error('Unhandled exception', exception);
+    } else {
+      this.logger.error(`Unhandled exception: ${thrownText(exception)}`);
+    }
     return {
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       error: 'Internal Server Error',

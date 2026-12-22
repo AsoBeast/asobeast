@@ -18,6 +18,15 @@ export function moveErrorArgument(args: readonly unknown[]): unknown[] {
     : [{ err }, first, ...params];
 }
 
+export function thrownText(thrown: unknown): string {
+  if (typeof thrown !== 'object' || thrown === null) {
+    return withoutPrivateData(String(thrown));
+  }
+  return 'message' in thrown && typeof thrown.message === 'string'
+    ? withoutPrivateData(thrown.message)
+    : Object.prototype.toString.call(thrown);
+}
+
 function carriesError(first: unknown): boolean {
   return (
     first instanceof Error ||

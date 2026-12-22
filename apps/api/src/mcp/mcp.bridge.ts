@@ -21,7 +21,7 @@ import { apiVersion } from '../api-version';
 import type { AuthenticatedRequest } from '../auth/auth.types';
 import { planScopeOf } from '../auth/plan-limits';
 import { RequestRateLimiter } from '../auth/rate-limit/request-rate.limiter';
-import { scrubText } from '../common/logging/log-redaction';
+import { scrubSecrets } from '../common/logging/log-redaction';
 import { secretLiterals } from '../common/logging/logger-options';
 import {
   NESTING_REQUIREMENT,
@@ -74,15 +74,16 @@ export class McpBridge implements OnModuleDestroy {
         legacy: 'stateless',
         onerror: (error) =>
           this.logger.warn(
-            `the mcp endpoint refused a request: ${this.sanitized(error)}`,
+            'the mcp endpoint refused a request',
+            scrubSecrets(error, this.secrets),
           ),
       },
     );
     this.serve = toNodeHandler(this.handler, {
       onerror: (error) =>
         this.logger.error(
-          `the mcp transport failed: ${this.sanitized(error)}`,
-          scrubText(error.stack ?? '', this.secrets),
+          'the mcp transport failed',
+          scrubSecrets(error, this.secrets),
         ),
     });
   }
@@ -119,9 +120,5 @@ export class McpBridge implements OnModuleDestroy {
       { workspaceId: user.workspaceId, plan, limits },
       messages,
     );
-  }
-
-  private sanitized(error: Error): string {
-    return scrubText(`${error.name}: ${error.message}`, this.secrets);
   }
 }
