@@ -7,6 +7,7 @@ import {
 import { assertAppleAdsConfiguration } from './apple-ads-config';
 import { assertStoreConnectConfiguration } from './store-connect-config';
 import { assertProductionSafety } from './production-safety';
+import { assertSignupSmtpConfiguration } from './signup-smtp-config';
 import { assertSmtpDkimConfiguration } from './smtp-dkim-config';
 import { TrustedProxyHops } from './trusted-proxy';
 
@@ -181,6 +182,21 @@ export const EnvSchema = z.object({
   SMTP_DKIM_DOMAIN: optionalText,
   SMTP_DKIM_SELECTOR: optionalText,
   SMTP_DKIM_PRIVATE_KEY_PATH: optionalText,
+  SIGNUP_SMTP_HOST: optionalText,
+  SIGNUP_SMTP_PORT: z.preprocess(
+    blankAsUndefined,
+    z.coerce.number().int().positive().default(587),
+  ),
+  SIGNUP_SMTP_SECURE: z.preprocess(
+    blankAsUndefined,
+    z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+  ),
+  SIGNUP_SMTP_USER: optionalText,
+  SIGNUP_SMTP_PASSWORD: optionalText,
+  SIGNUP_SMTP_FROM: optionalText,
   OPENAI_API_KEY: optionalText,
   OPENAI_BASE_URL: z.preprocess(
     blankAsUndefined,
@@ -312,6 +328,7 @@ export function validateEnv(config: Record<string, unknown>): Env {
   assertProductionSafety(env);
   assertAppleAdsConfiguration(env);
   assertSmtpDkimConfiguration(env);
+  assertSignupSmtpConfiguration(env);
   assertStoreConnectConfiguration(env);
   return env;
 }

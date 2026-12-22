@@ -137,6 +137,19 @@ Email is optional on a self-hosted instance and mandatory on a metered one. With
 | `SMTP_DKIM_SELECTOR` | Empty | No | DKIM selector. Publish the public key at `<selector>._domainkey.<domain>` |
 | `SMTP_DKIM_PRIVATE_KEY_PATH` | Empty | No | RSA private key in PEM, for example `keys/dkim-private.pem`. A relative path resolves against `apps/api`, which both Compose stacks mount read only at `apps/api/keys`. The API refuses to boot when the three are set and the file cannot be read. Its contents are never logged |
 
+### Sign up mail account
+
+These settings are optional and used only with `BILLING_ENABLED=true`. They name a second SMTP account for the confirmation and recovery email of an account that has not chosen a plan yet. Every other email keeps the account above. See [A separate mail account for sign up email](/security/authentication#a-separate-mail-account-for-sign-up-email).
+
+| Variable | Default | Required | Notes |
+| --- | --- | --- | --- |
+| `SIGNUP_SMTP_HOST` | Empty | No | SMTP server host of the second account. Set together with `SIGNUP_SMTP_FROM`, beside `SMTP_HOST` and `SMTP_FROM`. The API refuses to boot when only some of them are set, and names the missing ones |
+| `SIGNUP_SMTP_PORT` | `587` | No | Use `465` with `SIGNUP_SMTP_SECURE=true`, otherwise 587 or 25 |
+| `SIGNUP_SMTP_SECURE` | `false` | No | `true` wraps the connection in TLS from the start, which port 465 expects. Warns in production when `true` on any other port |
+| `SIGNUP_SMTP_USER` | Empty | No | Leave empty for an unauthenticated relay |
+| `SIGNUP_SMTP_PASSWORD` | Empty | No | Paired with `SIGNUP_SMTP_USER` |
+| `SIGNUP_SMTP_FROM` | Empty | No | From address this account may send for, such as `asobeast <hello@example.com>`. It has no DKIM settings, because the provider signs |
+
 ## Action Center
 
 See [Work the Action Center](/guides/action-center).

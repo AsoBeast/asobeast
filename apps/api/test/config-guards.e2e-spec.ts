@@ -21,6 +21,12 @@ const MANAGED_KEYS = [
   'WEB_PUBLIC_URL',
   'SMTP_HOST',
   'SMTP_FROM',
+  'SIGNUP_SMTP_HOST',
+  'SIGNUP_SMTP_PORT',
+  'SIGNUP_SMTP_SECURE',
+  'SIGNUP_SMTP_USER',
+  'SIGNUP_SMTP_PASSWORD',
+  'SIGNUP_SMTP_FROM',
 ];
 
 const compileWith = async (env: Record<string, string>) => {
@@ -94,6 +100,26 @@ describe('Configuration guards at boot (e2e)', () => {
       expect(moduleRef).toBeDefined();
       await moduleRef.close();
     }
+  });
+
+  it('refuses to construct the application with half a sign up mail account', async () => {
+    await expect(
+      compileWith({ ...SAFE, SIGNUP_SMTP_HOST: 'signup.example.com' }),
+    ).rejects.toThrow('Set SIGNUP_SMTP_FROM, SMTP_HOST, SMTP_FROM or remove');
+  });
+
+  it('constructs the application with every sign up mail setting left empty', async () => {
+    const moduleRef = await compileWith({
+      ...SAFE,
+      SIGNUP_SMTP_HOST: '',
+      SIGNUP_SMTP_PORT: '',
+      SIGNUP_SMTP_SECURE: '',
+      SIGNUP_SMTP_USER: '',
+      SIGNUP_SMTP_PASSWORD: '',
+      SIGNUP_SMTP_FROM: '',
+    });
+    expect(moduleRef).toBeDefined();
+    await moduleRef.close();
   });
 
   it('constructs the application with a safe production configuration', async () => {

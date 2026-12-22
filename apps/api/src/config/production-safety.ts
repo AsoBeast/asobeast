@@ -102,14 +102,11 @@ export function productionWarnings(env: Env): string[] {
     );
   }
 
-  if (
-    mailConfigured(env) &&
-    env.SMTP_SECURE &&
-    env.SMTP_PORT !== IMPLICIT_TLS_PORT
-  ) {
-    warnings.push(
-      `SMTP_SECURE is true with SMTP_PORT ${env.SMTP_PORT}. Implicit TLS is port ${IMPLICIT_TLS_PORT}; ports 587 and 25 expect STARTTLS, so the connection will usually hang or be refused. Use port ${IMPLICIT_TLS_PORT}, or set SMTP_SECURE=false.`,
-    );
+  if (mailConfigured(env)) {
+    warnings.push(...implicitTlsWarnings('SMTP', env));
+  }
+  if (env.SIGNUP_SMTP_HOST) {
+    warnings.push(...implicitTlsWarnings('SIGNUP_SMTP', env));
   }
 
   if (
@@ -232,6 +229,17 @@ function missingHalf(env: Env): string {
   if (env.SMTP_HOST) return ', because SMTP_FROM is empty';
   if (env.SMTP_FROM) return ', because SMTP_HOST is empty';
   return '';
+}
+
+function implicitTlsWarnings(
+  account: 'SMTP' | 'SIGNUP_SMTP',
+  env: Env,
+): string[] {
+  const port = env[`${account}_PORT`];
+  if (!env[`${account}_SECURE`] || port === IMPLICIT_TLS_PORT) return [];
+  return [
+    `${account}_SECURE is true with ${account}_PORT ${port}. Implicit TLS is port ${IMPLICIT_TLS_PORT}; ports 587 and 25 expect STARTTLS, so the connection will usually hang or be refused. Use port ${IMPLICIT_TLS_PORT}, or set ${account}_SECURE=false.`,
+  ];
 }
 
 function mailConfigured(env: Env): boolean {

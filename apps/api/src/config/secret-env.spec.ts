@@ -2,6 +2,8 @@ import { SECRET_ENV_KEYS, secretLiteralsFrom } from './secret-env';
 
 describe('SECRET_ENV_KEYS', () => {
   it.each([
+    'SMTP_PASSWORD',
+    'SIGNUP_SMTP_PASSWORD',
     'STORE_CONNECT_ENCRYPTION_KEY',
     'STORE_CONNECT_ENCRYPTION_KEY_PREVIOUS',
     'GOOGLE_PLAY_OAUTH_CLIENT_SECRET',

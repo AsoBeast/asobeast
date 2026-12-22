@@ -421,6 +421,26 @@ describe('production safety', () => {
       ).toContain('SMTP_SECURE is true with SMTP_PORT 587');
     });
 
+    it('warns about the same pair on the sign up account', () => {
+      const [warning] = warningsFor({
+        SMTP_HOST: 'smtp.example.com',
+        SMTP_FROM: 'alerts@example.com',
+        WEB_PUBLIC_URL: 'https://app.example.com',
+        SIGNUP_SMTP_HOST: 'signup.example.com',
+        SIGNUP_SMTP_FROM: 'hello@example.com',
+        SIGNUP_SMTP_SECURE: 'true',
+      });
+
+      expect(warning).toContain(
+        'SIGNUP_SMTP_SECURE is true with SIGNUP_SMTP_PORT 587',
+      );
+      expect(warning).toContain('or set SIGNUP_SMTP_SECURE=false');
+    });
+
+    it('stays quiet about a sign up account that is not set', () => {
+      expect(warningsFor({ SIGNUP_SMTP_SECURE: 'true' })).toEqual([]);
+    });
+
     it('stays quiet on the implicit tls port', () => {
       expect(
         warningsFor({
