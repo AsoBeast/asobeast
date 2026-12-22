@@ -5,7 +5,6 @@ import {
   ActionGenerationResult,
   ActionsGenerator,
 } from '../actions/actions.generator';
-import { ActionsNotifier } from '../actions/actions.notifier';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { DailyBudgetService } from './daily-budget.service';
 import {
@@ -22,7 +21,6 @@ export class WorkspaceActionRun {
     @InjectQueue(QUEUES.PIPELINE) private readonly pipelineQueue: Queue,
     private readonly budget: DailyBudgetService,
     private readonly actions: ActionsGenerator,
-    private readonly actionsNotifier: ActionsNotifier,
     private readonly workspace: WorkspaceContext,
   ) {}
 
@@ -30,11 +28,7 @@ export class WorkspaceActionRun {
     const workspaceId = this.workspace.require('an action run');
     const budget = await this.budget.estimate();
     const result = await this.actions.generateForWorkspace(budget);
-    try {
-      await this.actionsNotifier.notify(result.openedActions);
-    } finally {
-      await this.record(workspaceId, result);
-    }
+    await this.record(workspaceId, result);
     return result;
   }
 

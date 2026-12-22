@@ -15,6 +15,8 @@ import {
   ActionContextLoader,
 } from './action-context';
 import { ActionEventInput, ActionEventRecorder } from './action-events';
+import { ActionOpenedAlerts } from './action-opened-alerts';
+import { SurfacedDetection } from './action-steps';
 import {
   actionContext,
   dailyBudget,
@@ -115,6 +117,7 @@ const buildPrisma = (
   const evidenceRows: Array<{ fingerprint: string; evidence: unknown }> = [];
   const created: Array<Record<string, unknown>> = [];
   const events: ActionEventInput[] = [];
+  const announced: SurfacedDetection[] = [];
   const updated: Array<{
     where: { id: string };
     data: Record<string, unknown>;
@@ -128,20 +131,6 @@ const buildPrisma = (
       }) => {
         if (args.where?.snoozedUntil) {
           return Promise.resolve(snoozedRows);
-        }
-        if (args.select?.firstSeenAt) {
-          return Promise.resolve([
-            ...created.map((row, index) => ({
-              id: `created_${index}`,
-              fingerprint: row.fingerprint as string,
-              firstSeenAt: NOW,
-            })),
-            ...rows.map((row) => ({
-              id: row.id,
-              fingerprint: row.fingerprint,
-              firstSeenAt: NOW,
-            })),
-          ]);
         }
         if (args.select?.evidence) {
           const ids = (args.where?.id as { in: string[] }).in;
@@ -197,6 +186,7 @@ const buildPrisma = (
     created: created as unknown as CreatedRow[],
     updated,
     events,
+    announced,
     actionItem,
     $queryRaw,
     withTransaction: jest.fn(
@@ -214,6 +204,16 @@ const buildPrisma = (
 const buildConfig = (cap: number): ConfigService<Env, true> =>
   ({ get: jest.fn(() => cap) }) as unknown as ConfigService<Env, true>;
 
+const openedAlertsOf = (
+  prisma: ReturnType<typeof buildPrisma>,
+): ActionOpenedAlerts =>
+  ({
+    record: jest.fn((_tx: unknown, surfaced: SurfacedDetection[]) => {
+      prisma.announced.push(...surfaced);
+      return Promise.resolve();
+    }),
+  }) as unknown as ActionOpenedAlerts;
+
 const generatorFor = (
   context: ActionContext,
   prisma: ReturnType<typeof buildPrisma>,
@@ -226,6 +226,7 @@ const generatorFor = (
       load: jest.fn(() => Promise.resolve(context)),
     } as unknown as ActionContextLoader,
     new ActionEventRecorder(),
+    openedAlertsOf(prisma),
   );
 
 const fingerprintOf = async (): Promise<string> => {
@@ -297,7 +298,6 @@ describe('ActionsGenerator', () => {
       reopened: 0,
       resolved: 0,
       suppressedByCap: 0,
-      openedActions: [],
     });
     expect(prisma.withTransaction).not.toHaveBeenCalled();
   });
@@ -322,13 +322,15 @@ describe('ActionsGenerator', () => {
       firstSeenAt: NOW,
       lastSeenAt: NOW,
     });
-    expect(result.openedActions).toEqual([
-      expect.objectContaining({
-        rule: 'keyword.add_uncovered',
-        priority: 'critical',
-        impact: 80,
+    expect(prisma.announced).toMatchObject([
+      {
+        detection: {
+          rule: 'keyword.add_uncovered',
+          priority: 'critical',
+          impact: 80,
+        },
         reopened: false,
-      }),
+      },
     ]);
   });
 
@@ -2296,7 +2298,7 @@ describe('ActionsGenerator', () => {
       ).generateForWorkspace(budget, NOW);
 
       expect(result.reopened).toBe(0);
-      expect(result.openedActions).toEqual([]);
+      expect(prisma.announced).toEqual([]);
       expect(prisma.events).toEqual([]);
     });
 
@@ -2525,7 +2527,7 @@ describe('ActionsGenerator', () => {
 
       expect(result.opened).toBe(1);
       expect(prisma.created.map((row) => row.appId)).toEqual(['app_1']);
-      expect(result.openedActions.map((action) => action.appId)).toEqual([
+      expect(prisma.announced.map(({ detection }) => detection.appId)).toEqual([
         'app_1',
       ]);
       expect(prisma.withTransaction).toHaveBeenCalledTimes(2);
@@ -2592,35 +2594,6 @@ describe('ActionsGenerator', () => {
 
       expect(result.touched).toBe(1);
       expect(result.opened).toBe(0);
-    });
-
-    it('announces the opened actions of the apps whose read succeeded', async () => {
-      onePerApp();
-      const prisma = buildPrisma();
-      const fingerprintsOf = (args: { where?: Record<string, unknown> }) =>
-        (args.where?.fingerprint as { in?: string[] } | undefined)?.in ?? [];
-      const read = prisma.actionItem.findMany.getMockImplementation()!;
-      prisma.actionItem.findMany.mockImplementation(((
-        args: Parameters<typeof read>[0],
-      ) => {
-        const app2 = prisma.created.find((row) => row.appId === 'app_2');
-        return args.select?.firstSeenAt &&
-          app2 &&
-          fingerprintsOf(args).includes(app2.fingerprint)
-          ? Promise.reject(new Error('read failed'))
-          : read(args);
-      }) as typeof read);
-      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-
-      const result = await generatorFor(
-        twoAppContext(),
-        prisma,
-      ).generateForWorkspace(budget, NOW);
-
-      expect(result.openedActions.map((action) => action.appId)).toEqual([
-        'app_1',
-      ]);
-      expect(result.opened).toBe(1);
     });
 
     it('logs the app that could not be saved by its id', async () => {
@@ -2892,6 +2865,7 @@ describe('ActionsGenerator', () => {
         buildConfig(20),
         { load } as unknown as ActionContextLoader,
         new ActionEventRecorder(),
+        openedAlertsOf(prisma),
       );
 
       await expect(generator.generateForWorkspace(budget, NOW)).rejects.toThrow(
@@ -2946,7 +2920,7 @@ describe('ActionsGenerator', () => {
       ).generateForWorkspace(budget, NOW);
 
       expect(result.touched).toBe(2);
-      expect(result.openedActions).toEqual([]);
+      expect(prisma.announced).toEqual([]);
     });
   });
   describe('two days to close', () => {
@@ -3207,7 +3181,8 @@ describe('ActionsGenerator', () => {
       prisma,
     ).generateForWorkspace(budget, NOW);
 
-    expect(result).toMatchObject({ opened: 0, resolved: 1, openedActions: [] });
+    expect(result).toMatchObject({ opened: 0, resolved: 1 });
+    expect(prisma.announced).toEqual([]);
     expect(prisma.events.map(({ type }) => type)).toEqual(['resolved']);
   });
 
@@ -3246,7 +3221,7 @@ describe('ActionsGenerator', () => {
           { lastSeenAt: NOW },
         ]);
         expect(prisma.events).toEqual([]);
-        expect(result.openedActions).toEqual([]);
+        expect(prisma.announced).toEqual([]);
       },
     );
 
@@ -3268,9 +3243,7 @@ describe('ActionsGenerator', () => {
         expect(prisma.events).toEqual([
           expect.objectContaining({ type: 'reopened' }),
         ]);
-        expect(result.openedActions).toEqual([
-          expect.objectContaining({ reopened: true }),
-        ]);
+        expect(prisma.announced).toMatchObject([{ reopened: true }]);
       },
     );
 

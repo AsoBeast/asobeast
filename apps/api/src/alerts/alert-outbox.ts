@@ -17,15 +17,26 @@ export class AlertOutbox {
     private readonly workspace: WorkspaceContext,
   ) {}
 
-  async record(
+  record(
     tx: Prisma.TransactionClient,
     subject: string,
     build: AlertBuild,
   ): Promise<void> {
+    return this.recordAll(tx, subject, async () => {
+      const payload = await build();
+      return payload ? [payload] : [];
+    });
+  }
+
+  async recordAll(
+    tx: Prisma.TransactionClient,
+    subject: string,
+    build: () => Promise<AlertPayload[]>,
+  ): Promise<void> {
     await tx.$executeRaw`SAVEPOINT alert_outbox`;
     try {
-      const payload = await build();
-      if (payload) await this.write(tx, payload);
+      const payloads = await build();
+      if (payloads.length > 0) await this.write(tx, payloads);
       await tx.$executeRaw`RELEASE SAVEPOINT alert_outbox`;
     } catch (error: unknown) {
       await tx.$executeRaw`ROLLBACK TO SAVEPOINT alert_outbox`;
@@ -35,12 +46,12 @@ export class AlertOutbox {
 
   private async write(
     tx: Prisma.TransactionClient,
-    payload: AlertPayload,
+    payloads: readonly AlertPayload[],
   ): Promise<void> {
-    const workspaceId = this.workspace.require('a transition alert');
+    const workspaceId = this.workspace.require('a recorded alert');
     const settledAt = this.instant() ? new Date() : null;
     const recorded = await tx.alertEvent.createManyAndReturn({
-      data: outboxRows(payload).map((row) => ({
+      data: payloads.flatMap(outboxRows).map((row) => ({
         workspaceId,
         event: row.event,
         appId: row.appId,

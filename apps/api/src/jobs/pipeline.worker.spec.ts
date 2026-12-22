@@ -2,7 +2,6 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Job, Queue } from 'bullmq';
 import { ActionsGenerator } from '../actions/actions.generator';
-import { ActionsNotifier } from '../actions/actions.notifier';
 import { ALERT_DELIVERY_JOB_OPTIONS } from '../alerts/alert-delivery-flow';
 import { AuditService } from '../audit/audit.service';
 import { Env } from '../config/env';
@@ -56,7 +55,6 @@ describe('PipelineWorker', () => {
     touched: 0,
     suppressedByCap: 4,
     durationMs: 12,
-    openedActions: [],
   };
   const budget = { total: 12, utilization: 0.12 };
   const WORKSPACES = ['ws_one', 'ws_two'];
@@ -118,7 +116,6 @@ describe('PipelineWorker', () => {
     const actions = {
       generateForWorkspace: jest.fn().mockResolvedValue(generation),
     };
-    const actionsNotifier = { notify: jest.fn().mockResolvedValue(0) };
     const workspace = new WorkspaceContext();
     const crossTenant = new CrossTenantAccess(workspace);
     const fanOut = new WorkspaceFanOut(
@@ -191,7 +188,6 @@ describe('PipelineWorker', () => {
           estimate: pipeline.estimateDailyBudget,
         } as unknown as DailyBudgetService,
         actions as unknown as ActionsGenerator,
-        actionsNotifier as unknown as ActionsNotifier,
         workspace,
       ),
       crossTenant,
@@ -225,7 +221,6 @@ describe('PipelineWorker', () => {
       audit,
       alertsQueue,
       actions,
-      actionsNotifier,
       activeWorkspaces,
       proxyPool,
       storeCanary,
@@ -990,7 +985,7 @@ describe('PipelineWorker', () => {
   });
 
   it('keeps generating for later workspaces after one of them fails', async () => {
-    const { worker, actions, actionsNotifier, alertsQueue } = build();
+    const { worker, actions, alertsQueue } = build();
     actions.generateForWorkspace.mockRejectedValueOnce(
       new Error('detector exploded'),
     );
@@ -1002,7 +997,6 @@ describe('PipelineWorker', () => {
     expect(actions.generateForWorkspace).toHaveBeenCalledTimes(
       WORKSPACES.length,
     );
-    expect(actionsNotifier.notify).toHaveBeenCalledTimes(1);
     expect(alertsQueue.add).toHaveBeenCalledTimes(1);
   });
 
@@ -1077,36 +1071,13 @@ describe('PipelineWorker', () => {
     );
   });
 
-  it('notifies on newly opened actions before the flush', async () => {
-    const { worker, actionsNotifier, alertsQueue } = build();
-
-    await worker.process(job(JOBS.DAILY_COMPLETE, payload));
-
-    expect(actionsNotifier.notify).toHaveBeenCalledWith(
-      generation.openedActions,
-    );
-    expect(actionsNotifier.notify.mock.invocationCallOrder[0]).toBeLessThan(
-      alertsQueue.add.mock.invocationCallOrder[0],
-    );
-  });
-
-  describe('announcing opened actions before the redis writes', () => {
+  describe('recording the action run in redis', () => {
     afterEach(() => {
       jest.restoreAllMocks();
     });
 
-    it('announces opened actions before it records the run in redis', async () => {
-      const { worker, actionsNotifier, client } = build();
-
-      await worker.process(job(JOBS.DAILY_COMPLETE, payload));
-
-      expect(actionsNotifier.notify.mock.invocationCallOrder[0]).toBeLessThan(
-        client.set.mock.invocationCallOrder[0],
-      );
-    });
-
-    it('announces opened actions when redis refuses the run keys', async () => {
-      const { worker, actionsNotifier, client, dailyRunner } = build();
+    it('completes the run when redis refuses the run keys', async () => {
+      const { worker, client, dailyRunner } = build();
       client.set.mockRejectedValue(new Error('redis down'));
       const warn = jest
         .spyOn(Logger.prototype, 'warn')
@@ -1119,7 +1090,6 @@ describe('PipelineWorker', () => {
         worker.process(job(JOBS.DAILY_COMPLETE, payload)),
       ).resolves.toBeUndefined();
 
-      expect(actionsNotifier.notify).toHaveBeenCalledTimes(WORKSPACES.length);
       for (const workspaceId of WORKSPACES) {
         expect(warn).toHaveBeenCalledWith(
           expect.stringContaining(workspaceId),
@@ -1132,48 +1102,17 @@ describe('PipelineWorker', () => {
       expect(completions(dailyRunner)).toBe(1);
     });
 
-    it('announces opened actions when the redis client cannot be reached', async () => {
-      const { worker, actionsNotifier, pipelineQueue } = build();
+    it('finishes an action run when the redis client cannot be reached', async () => {
+      const { worker, pipelineQueue } = build();
       pipelineQueue.getBackend = () => ({
         client: Promise.reject(new Error('redis down')),
       });
       jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
-      await worker.process(job(JOBS.ACTIONS, { workspaceId: 'ws_two' }));
-
-      expect(actionsNotifier.notify).toHaveBeenCalledTimes(1);
-    });
-
-    it('records the run keys even when the notifier fails', async () => {
-      const { worker, actionsNotifier, client } = build();
-      actionsNotifier.notify.mockRejectedValueOnce(new Error('no webhooks'));
-      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-
       await expect(
-        worker.process(job(JOBS.DAILY_COMPLETE, payload)),
+        worker.process(job(JOBS.ACTIONS, { workspaceId: 'ws_two' })),
       ).resolves.toBeUndefined();
-
-      expect(client.set).toHaveBeenCalledWith(
-        actionsGeneratedKey('ws_one'),
-        expect.any(String),
-      );
-      expect(client.set).toHaveBeenCalledWith(
-        actionsSuppressedKey('ws_one'),
-        expect.any(String),
-      );
     });
-  });
-
-  it('never lets a failing notifier hold alert delivery hostage', async () => {
-    const { worker, actionsNotifier, alertsQueue, dailyRunner } = build();
-    actionsNotifier.notify.mockRejectedValueOnce(new Error('no webhooks'));
-
-    await expect(
-      worker.process(job(JOBS.DAILY_COMPLETE, payload)),
-    ).resolves.toBeUndefined();
-
-    expect(alertsQueue.add).toHaveBeenCalledTimes(1);
-    expect(completions(dailyRunner)).toBe(1);
   });
 
   it('rejects an unknown pipeline job', async () => {

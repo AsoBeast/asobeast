@@ -315,7 +315,7 @@ AI may only summarize an action that already exists. It can never create, rank, 
 
 ## Get notified about new actions
 
-`ALERT_ACTIONS_MIN_PRIORITY` sets the lowest priority that fires an `action.opened` event, and defaults to `high`. Refreshed, touched and resolved actions never fire. AsoBeast sends the alert for a newly opened action before it records when the run finished, so a failure to record that time never costs you the alert.
+`ALERT_ACTIONS_MIN_PRIORITY` sets the lowest priority that fires an `action.opened` event, and defaults to `high`. Refreshed, touched and resolved actions never fire. The alert is saved together with the action, so a restart or a lost database connection during a run never leaves a new action without its alert: the next run opens both. With `ALERT_DELIVERY=instant` it goes out within about 15 seconds. Reopening an action yourself sends no alert.
 
 Existing alert subscribers are unaffected until they opt into the event. See [Send alerts](/guides/alerts).
 

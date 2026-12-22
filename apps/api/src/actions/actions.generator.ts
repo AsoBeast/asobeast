@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ActionContext, ActionContextLoader } from './action-context';
 import { ActionEventInput, ActionEventRecorder } from './action-events';
 import { lockActions } from './action-locks';
+import { ActionOpenedAlerts } from './action-opened-alerts';
 import { ExistingAction } from './action-lifecycle';
 import {
   clearMissedWrite,
@@ -22,13 +23,9 @@ import {
   cappedSteps,
   detectionStep,
   heldSteps,
-  OpenedAction,
-  openedActionsOf,
   PlannedStep,
   stepsByApp,
 } from './action-steps';
-
-export type { OpenedAction } from './action-steps';
 import { priorityOf } from './actions.mapper';
 import {
   dedupeByFingerprint,
@@ -51,14 +48,12 @@ import { waitKeyOf } from './rules/placement-advice';
 
 interface AppliedSteps {
   applied: PlannedStep[];
-  opened: OpenedAction[];
   failures: unknown[];
   apps: number;
 }
 
 const NOTHING_APPLIED: AppliedSteps = {
   applied: [],
-  opened: [],
   failures: [],
   apps: 0,
 };
@@ -78,7 +73,6 @@ export interface ActionGenerationResult {
   touched: number;
   suppressedByCap: number;
   durationMs: number;
-  openedActions: OpenedAction[];
 }
 
 const EMPTY_RESULT = (durationMs: number): ActionGenerationResult => ({
@@ -90,7 +84,6 @@ const EMPTY_RESULT = (durationMs: number): ActionGenerationResult => ({
   touched: 0,
   suppressedByCap: 0,
   durationMs,
-  openedActions: [],
 });
 
 export const emptyActionRun = (): ActionGenerationResult => EMPTY_RESULT(0);
@@ -126,6 +119,7 @@ export class ActionsGenerator {
     private readonly config: ConfigService<Env, true>,
     private readonly loader: ActionContextLoader,
     private readonly recorder: ActionEventRecorder,
+    private readonly alerts: ActionOpenedAlerts,
   ) {}
 
   async generateForWorkspace(
@@ -205,7 +199,7 @@ export class ActionsGenerator {
           ]
         : [],
     );
-    return this.applyEachApp(steps);
+    return this.applyEachApp(steps, now);
   }
 
   private async loadExisting(): Promise<Map<string, ExistingRow>> {
@@ -334,7 +328,7 @@ export class ActionsGenerator {
       const row = existing.get(detection.fingerprint) ?? null;
       const planned = lifecycleWrite(context.workspaceId, row, detection, now);
       if (planned) {
-        steps.push(detectionStep(context.workspaceId, planned, row, detection));
+        steps.push(detectionStep(planned, row, detection));
       }
     }
 
@@ -357,33 +351,33 @@ export class ActionsGenerator {
       });
     }
 
-    const saved = await this.applyEachApp(steps);
+    const saved = await this.applyEachApp(steps, now);
     for (const step of saved.applied) result[step.counter] += 1;
-    result.openedActions = saved.opened;
     return { result, saved };
   }
 
-  private async applyEachApp(steps: PlannedStep[]): Promise<AppliedSteps> {
+  private async applyEachApp(
+    steps: PlannedStep[],
+    now: Date,
+  ): Promise<AppliedSteps> {
     const groups = stepsByApp(steps);
     const applied: PlannedStep[] = [];
-    const opened: OpenedAction[] = [];
     const failures: unknown[] = [];
     for (const [appId, appSteps] of groups) {
       try {
-        const saved = await this.applyAppSteps(appSteps);
-        applied.push(...saved.applied);
-        opened.push(...saved.opened);
+        applied.push(...(await this.applyAppSteps(appSteps, now)));
       } catch (error) {
         failures.push(error);
         this.logger.error(`actions run could not save app ${appId}`, error);
       }
     }
-    return { applied, opened, failures, apps: groups.size };
+    return { applied, failures, apps: groups.size };
   }
 
   private applyAppSteps(
     steps: PlannedStep[],
-  ): Promise<Pick<AppliedSteps, 'applied' | 'opened'>> {
+    now: Date,
+  ): Promise<PlannedStep[]> {
     return this.prisma.withTransaction(async (tx) => {
       await lockActions(
         tx,
@@ -395,7 +389,12 @@ export class ActionsGenerator {
         if (await step.write(tx, events)) applied.push(step);
       }
       await this.recorder.record(tx, events);
-      return { applied, opened: await openedActionsOf(tx, applied) };
+      await this.alerts.record(
+        tx,
+        applied.flatMap((step) => step.surfaced ?? []),
+        now,
+      );
+      return applied;
     });
   }
 }
@@ -413,6 +412,5 @@ export function mergeActionRuns(
     touched: total.touched + run.touched,
     suppressedByCap: total.suppressedByCap + run.suppressedByCap,
     durationMs: total.durationMs + run.durationMs,
-    openedActions: [...total.openedActions, ...run.openedActions],
   };
 }

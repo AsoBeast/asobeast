@@ -16,6 +16,10 @@ import { DeliverAlertPayload, JOBS, QUEUES } from '../src/jobs/jobs.types';
 import { StoreAppNotFoundError } from '../src/store-providers/errors';
 import { StoreProviderRegistry } from '../src/store-providers/store-provider.registry';
 import { NormalizedApp, StoreProvider } from '../src/store-providers/types';
+import {
+  clearAlertInsertFault,
+  failFirstAlertInsert,
+} from './helpers/alert-insert-fault';
 import { useCookies } from './helpers/session';
 import { asWorkspace } from './helpers/tenancy';
 import { testDb } from './helpers/test-db';
@@ -143,7 +147,7 @@ describe('transition alert durability (e2e)', () => {
   });
 
   afterAll(async () => {
-    await clearFault();
+    await clearAlertInsertFault(prisma);
     await prisma.$disconnect();
     await obliterateQueues(app);
     await app.close();
@@ -256,32 +260,6 @@ describe('transition alert durability (e2e)', () => {
   const homeSnapshots = (appId: string) =>
     prisma.appSnapshot.count({ where: { appId, country: null } });
 
-  const faultOnce = async () => {
-    await prisma.$executeRawUnsafe('CREATE SEQUENCE e2e_alert_fault');
-    await prisma.$executeRawUnsafe(
-      'GRANT USAGE ON SEQUENCE e2e_alert_fault TO asobeast_app',
-    );
-    await prisma.$executeRawUnsafe(`
-      CREATE FUNCTION e2e_alert_fault() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN
-        IF nextval('e2e_alert_fault') = 1 THEN
-          RAISE EXCEPTION 'e2e alert fault';
-        END IF;
-        RETURN NEW;
-      END $$`);
-    await prisma.$executeRawUnsafe(
-      'CREATE TRIGGER e2e_alert_fault BEFORE INSERT ON "AlertEvent" FOR EACH ROW EXECUTE FUNCTION e2e_alert_fault()',
-    );
-  };
-
-  const clearFault = async () => {
-    await prisma.$executeRawUnsafe(
-      'DROP TRIGGER IF EXISTS e2e_alert_fault ON "AlertEvent"',
-    );
-    await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS e2e_alert_fault()');
-    await prisma.$executeRawUnsafe('DROP SEQUENCE IF EXISTS e2e_alert_fault');
-  };
-
   const lostWhileFound = async (listed: { id: string; storeAppId: string }) => {
     registryInUse = held;
     const heldRead = held.holdNextRead();
@@ -374,11 +352,11 @@ describe('transition alert durability (e2e)', () => {
     it('never fails a capture whose alert write fails and still records the loss', async () => {
       const own = await seedApp('Own');
       await refresh(own.id);
-      await faultOnce();
+      await failFirstAlertInsert(prisma);
       try {
         await expect(lost(own.id)).resolves.toBeUndefined();
       } finally {
-        await clearFault();
+        await clearAlertInsertFault(prisma);
       }
 
       const stored = await prisma.app.findUniqueOrThrow({
@@ -443,13 +421,13 @@ describe('transition alert durability (e2e)', () => {
       const rated = await seedRated();
       registry.rating = DROPPED_RATING;
       const before = await homeSnapshots(rated.id);
-      await faultOnce();
+      await failFirstAlertInsert(prisma);
       try {
         await expect(refresh(rated.id)).resolves.toMatchObject({
           snapshotId: expect.any(String) as string,
         });
       } finally {
-        await clearFault();
+        await clearAlertInsertFault(prisma);
       }
 
       expect(await homeSnapshots(rated.id)).toBe(before + 1);
@@ -492,7 +470,7 @@ describe('transition alert durability (e2e)', () => {
     it('keeps the snapshot when the alert write fails and records the jump on the next capture', async () => {
       const rival = await seedRival();
       const before = await homeSnapshots(rival.id);
-      await faultOnce();
+      await failFirstAlertInsert(prisma);
       try {
         await expect(refresh(rival.id)).resolves.toMatchObject({
           snapshotId: expect.any(String) as string,
@@ -502,7 +480,7 @@ describe('transition alert durability (e2e)', () => {
 
         await refresh(rival.id);
       } finally {
-        await clearFault();
+        await clearAlertInsertFault(prisma);
       }
 
       expect(await rows('competitor.rating_spike')).toHaveLength(1);

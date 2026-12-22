@@ -1,5 +1,3 @@
-import type { ActionPriority, ActionRule } from '@asobeast/shared';
-import type { Prisma } from '@prisma/client';
 import {
   ActionWrite,
   ExistingRow,
@@ -10,21 +8,7 @@ import {
   touchWrite,
 } from './action-writes';
 
-export interface OpenedAction {
-  id: string;
-  workspaceId: string;
-  fingerprint: string;
-  appId: string;
-  keywordId: string | null;
-  rule: ActionRule;
-  priority: ActionPriority;
-  impact: number;
-  firstSeenAt: Date;
-  reopened: boolean;
-}
-
 export interface SurfacedDetection {
-  workspaceId: string;
   detection: ScoredDetection;
   reopened: boolean;
 }
@@ -87,7 +71,6 @@ export function cappedSteps(
 }
 
 export function detectionStep(
-  workspaceId: string,
   planned: PlannedWrite,
   row: ExistingRow | null,
   detection: ScoredDetection,
@@ -99,41 +82,7 @@ export function detectionStep(
     appId: detection.appId,
     actionId: row?.id ?? null,
     surfaced: surfaced
-      ? { workspaceId, detection, reopened: planned.counter === 'reopened' }
+      ? { detection, reopened: planned.counter === 'reopened' }
       : null,
   };
-}
-
-export async function openedActionsOf(
-  tx: Prisma.TransactionClient,
-  steps: readonly PlannedStep[],
-): Promise<OpenedAction[]> {
-  const opened = steps.flatMap((step) => step.surfaced ?? []);
-  if (opened.length === 0) return [];
-  const rows = await tx.actionItem.findMany({
-    where: {
-      fingerprint: { in: opened.map(({ detection }) => detection.fingerprint) },
-    },
-    select: { id: true, fingerprint: true, firstSeenAt: true },
-  });
-  const byFingerprint = new Map(rows.map((row) => [row.fingerprint, row]));
-  return opened.flatMap(({ workspaceId, detection, reopened }) => {
-    const row = byFingerprint.get(detection.fingerprint);
-    return row
-      ? [
-          {
-            id: row.id,
-            workspaceId,
-            fingerprint: detection.fingerprint,
-            appId: detection.appId,
-            keywordId: detection.keywordId,
-            rule: detection.rule,
-            priority: detection.priority,
-            impact: detection.impact,
-            firstSeenAt: row.firstSeenAt,
-            reopened,
-          },
-        ]
-      : [];
-  });
 }
