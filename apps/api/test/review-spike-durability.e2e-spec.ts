@@ -281,6 +281,7 @@ describe('review spike durability (e2e)', () => {
     expect(await spikes()).toEqual([]);
     expect(errors).toHaveBeenCalledWith(
       expect.stringContaining(`review spike of app ${appId}`),
+      expect.any(Error),
     );
   });
 
