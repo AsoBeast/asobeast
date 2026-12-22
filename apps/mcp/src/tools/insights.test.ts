@@ -220,4 +220,49 @@ describe("insight tools", () => {
     expect(url.searchParams.has("version")).toBe(false);
     expect(url.searchParams.has("limit")).toBe(false);
   });
+
+  it("routes workspace_reviews with its lists joined and the cursor", async () => {
+    const { server, tools } = createHarness();
+    const { calls, client } = stubFetch(() => ({
+      status: 200,
+      body: { reviews: [], nextCursor: null, counts: {} },
+    }));
+    registerCatalogTools(server, client, INSIGHT_TOOLS);
+
+    const tool = tools.get("workspace_reviews");
+    if (!tool) throw new Error("workspace_reviews is not registered");
+    await tool.handler({});
+    await tool.handler({
+      appId: ["app-1", "app-2"],
+      store: "APP_STORE",
+      folderId: "folder-1",
+      score: 1,
+      from: "2026-11-01",
+      replyState: ["needs_reply", "updated"],
+      sort: "lowest",
+      cursor: "a+b/c=",
+      limit: 20,
+    });
+
+    const [bareCall, filteredCall] = calls;
+    if (!bareCall || !filteredCall) {
+      throw new Error("workspace_reviews did not send both requests");
+    }
+    const bare = new URL(bareCall.url);
+    expect(bare.pathname).toBe("/reviews");
+    expect(bare.search).toBe("");
+
+    const filtered = new URL(filteredCall.url);
+    expect(Object.fromEntries(filtered.searchParams)).toEqual({
+      appId: "app-1,app-2",
+      store: "APP_STORE",
+      folderId: "folder-1",
+      score: "1",
+      from: "2026-11-01",
+      replyState: "needs_reply,updated",
+      sort: "lowest",
+      cursor: "a+b/c=",
+      limit: "20",
+    });
+  });
 });
