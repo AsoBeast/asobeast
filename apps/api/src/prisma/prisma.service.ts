@@ -8,10 +8,10 @@ import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { Env } from '../config/env';
 import { refuseUnserved } from './database-fault';
 import {
-  RequestStatementLimit,
+  StatementLimit,
   type StatementBound,
   statementTimeoutSetting,
-} from './request-statement-limit';
+} from './statement-limit';
 
 type RawClient = Pick<PrismaClient, '$executeRaw'>;
 
@@ -74,7 +74,7 @@ function refusingUnserved<T>(
 
 function createPrismaClient(
   base: PrismaClient,
-  statementLimit: RequestStatementLimit,
+  statementLimit: StatementLimit,
   workspace: WorkspaceContext,
   isolation: IsolationMonitor,
 ) {
@@ -162,7 +162,7 @@ const ExtendedPrismaClient = class {
         config.get('DATABASE_URL', { infer: true }),
         config.get('DATABASE_POOL_MAX', { infer: true }),
       ),
-      new RequestStatementLimit(
+      new StatementLimit(
         workspace,
         config.get('REQUEST_STATEMENT_TIMEOUT_MS', { infer: true }),
         TRANSACTION_TIMEOUT_MS,

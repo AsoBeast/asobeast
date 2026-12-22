@@ -13,7 +13,7 @@ export interface StatementBound {
 
 type TimedOptions = { timeout?: number };
 
-export class RequestStatementLimit {
+export class StatementLimit {
   constructor(
     private readonly workspace: WorkspaceContext,
     private readonly limitMs: number,

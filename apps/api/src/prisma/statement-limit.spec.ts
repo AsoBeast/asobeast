@@ -2,10 +2,10 @@ import { Prisma } from '@prisma/client';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { StatementTimeoutError } from './prisma.errors';
 import {
-  RequestStatementLimit,
+  StatementLimit,
   statementTimeoutSetting,
   stopLongStatement,
-} from './request-statement-limit';
+} from './statement-limit';
 
 const LIMIT_MS = 20_000;
 const DEFAULT_TRANSACTION_MS = 20_000;
@@ -38,9 +38,9 @@ function inRequestAsync<T>(work: () => Promise<T>): Promise<T> {
 }
 
 const limitOf = (limitMs = LIMIT_MS) =>
-  new RequestStatementLimit(context, limitMs, DEFAULT_TRANSACTION_MS);
+  new StatementLimit(context, limitMs, DEFAULT_TRANSACTION_MS);
 
-describe('RequestStatementLimit.inScope', () => {
+describe('StatementLimit.inScope', () => {
   it('sets no limit on work outside a request', async () => {
     const limit = limitOf();
 
@@ -87,7 +87,7 @@ describe('RequestStatementLimit.inScope', () => {
   });
 });
 
-describe('RequestStatementLimit.run', () => {
+describe('StatementLimit.run', () => {
   it('passes the bound and a transaction timeout above it inside a request', async () => {
     const transaction = jest.fn(() => Promise.resolve('done'));
 
