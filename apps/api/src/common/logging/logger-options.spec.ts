@@ -1,4 +1,10 @@
-import { createServer, get, type RequestListener } from 'node:http';
+import { EventEmitter } from 'node:events';
+import {
+  createServer,
+  get,
+  type RequestListener,
+  type ServerResponse,
+} from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Writable } from 'node:stream';
 import type { ConfigService } from '@nestjs/config';
@@ -298,13 +304,17 @@ describe('loggerParams', () => {
   });
 
   it('logs no status code when the client left before an answer', async () => {
+    const server = new EventEmitter();
     const lines = await serveLogged(
-      () => undefined,
+      (_req, res) => server.emit('received', res),
       (url) =>
         new Promise<void>((resolve) => {
           const request = get(`${url}/apps`);
-          request.on('error', () => resolve());
-          setTimeout(() => request.destroy(), 50);
+          request.on('error', () => undefined);
+          server.once('received', (response: ServerResponse) => {
+            response.once('close', resolve);
+            request.destroy();
+          });
         }),
     );
 
