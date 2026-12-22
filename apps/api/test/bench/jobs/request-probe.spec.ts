@@ -77,6 +77,34 @@ describe('probeWhile', () => {
     },
   );
 
+  describe('on a set clock', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    const readingAt = async (...clock: number[]) => {
+      const last = clock.at(-1) ?? 0;
+      jest
+        .spyOn(performance, 'now')
+        .mockImplementation(() => clock.shift() ?? last);
+      const [, reading] = await probeWhile(
+        { ask: () => Promise.resolve(200), everyMs: 1 },
+        () => Promise.resolve(),
+      );
+      return reading;
+    };
+
+    it('never rounds a request over the limit down to it', async () => {
+      const reading = await readingAt(0, 1000.4);
+
+      expect(reading.worstProbeMs).toBe(1001);
+    });
+
+    it('counts a stall that starts right after an answer', async () => {
+      const reading = await readingAt(0, 10, 1500);
+
+      expect(reading.worstProbeMs).toBe(1489);
+    });
+  });
+
   it('stops probing and rethrows when the work fails', async () => {
     let asked = 0;
     await expect(

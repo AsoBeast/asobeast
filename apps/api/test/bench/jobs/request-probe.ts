@@ -36,7 +36,7 @@ function readingOf(samples: ProbeSample[]): ProbeSummary {
   return {
     probes: samples.length,
     failedProbes: samples.filter((sample) => !sample.ok).length,
-    worstProbeMs: Math.round(peak(samples.map((sample) => sample.tookMs))),
+    worstProbeMs: Math.ceil(peak(samples.map((sample) => sample.tookMs))),
     peakHeapMb: Math.round(
       peak(samples.map((sample) => sample.heapBytes)) / MB,
     ),
@@ -52,8 +52,9 @@ export async function probeWhile<T>(
   const probeUntilDone = async (): Promise<void> => {
     let dueAt = performance.now();
     while (working) {
-      samples.push(await probeOnce(ask, dueAt));
-      dueAt = performance.now() + everyMs;
+      const sample = await probeOnce(ask, dueAt);
+      samples.push(sample);
+      dueAt += sample.tookMs + everyMs;
       await sleep(everyMs);
     }
     samples.push(await probeOnce(ask, dueAt));
