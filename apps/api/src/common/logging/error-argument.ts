@@ -1,11 +1,9 @@
 import { REDACTED, keepErrorClass } from './log-redaction';
 
-const LOCAL_PART = String.raw`[^\s@<>()[\]"'\x60,;:=/\\]`;
+const ATOM = String.raw`[^\s@<>()[\]"'\x60,;:=/\\]`;
+const LOCAL_PART = `(?:"[^"\\n]{1,64}"|(?<!${ATOM}'?)${ATOM}+(?:'${ATOM}+)*)`;
 const DOMAIN = String.raw`(?:[\p{L}\p{N}-]{1,63}\.){1,10}\p{L}[\p{L}\p{N}-]{1,62}`;
-const EMAIL_ADDRESS = new RegExp(
-  `(?<!${LOCAL_PART})${LOCAL_PART}+(?:@|%40)${DOMAIN}`,
-  'gu',
-);
+const EMAIL_ADDRESS = new RegExp(`${LOCAL_PART}(?:@|%40)${DOMAIN}`, 'gu');
 
 export function moveErrorArgument(args: readonly unknown[]): unknown[] {
   const [first, ...rest] = args;

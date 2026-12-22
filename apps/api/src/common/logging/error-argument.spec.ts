@@ -177,6 +177,8 @@ describe('an error passed after the message', () => {
 
   it.each([
     'jane%40example.com',
+    '"jane doe"@example.com',
+    "jane.o'brien@example.com",
     'jane.doe+aso@example.com',
     'JANE@mail.example.co.uk',
     'jane@пример.рф',
@@ -189,7 +191,7 @@ describe('an error passed after the message', () => {
       }),
     );
 
-    expect(JSON.stringify(lines[0])).not.toContain(address);
+    expect(lines[0].err.stack).not.toContain(address);
     expect(lines[0].err.message).toBe(
       `550 <${REDACTED}> unknown: rcpt to:${REDACTED}`,
     );
@@ -212,6 +214,9 @@ describe('an error passed after the message', () => {
     'a@'.repeat(REQUEST_BODY_LIMIT_BYTES / 2),
     'a@a.'.repeat(REQUEST_BODY_LIMIT_BYTES / 4),
     'a%40'.repeat(REQUEST_BODY_LIMIT_BYTES / 4),
+    "a'".repeat(REQUEST_BODY_LIMIT_BYTES / 2),
+    "a''".repeat(REQUEST_BODY_LIMIT_BYTES / 3),
+    '"'.repeat(REQUEST_BODY_LIMIT_BYTES),
     '{\n'.repeat(REQUEST_BODY_LIMIT_BYTES / 2),
   ])('masks a body-sized run in linear time', (text) => {
     const started = performance.now();
