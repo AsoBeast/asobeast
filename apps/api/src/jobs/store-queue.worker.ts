@@ -6,7 +6,7 @@ import { ErrorTracking } from '../observability/error-tracking.service';
 import { isDatabaseUnavailable } from '../prisma/database-fault';
 import { PoolCapacity } from '../store-providers/egress/pool-capacity.service';
 import { pause } from '../store-providers/store-deadline';
-import { busyPoolRetryAt } from './busy-pool';
+import { busyPoolRetryAt, endsQuietly } from './busy-pool';
 import { reportJobFailure } from './job-failure';
 import { LeaveSlot, RequestedWorkShare } from './requested-work-share';
 import { StoreJobsHandler } from './store-jobs.handler';
@@ -59,7 +59,15 @@ export abstract class StoreQueueWorker
   private async run(job: Job): Promise<void> {
     const startedAt = Date.now();
     this.logger.debug(`start ${job.name} #${job.id}`);
-    await this.handler.handle(job);
+    try {
+      await this.handler.handle(job);
+    } catch (error) {
+      if (!endsQuietly(job, error)) throw error;
+      this.logger.warn(
+        `ended ${job.name} #${job.id} without a score, the next weekly run scores it again: ${(error as Error).message}`,
+      );
+      return;
+    }
     this.logger.debug(
       `done ${job.name} #${job.id} in ${Date.now() - startedAt}ms`,
     );

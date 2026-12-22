@@ -4,7 +4,9 @@ import { ErrorTracking } from '../observability/error-tracking.service';
 import { ProxyPoolUnavailableError } from '../store-providers/egress/proxy-pool.service';
 import { PoolCapacity } from '../store-providers/egress/pool-capacity.service';
 import { GplayWorker } from './gplay.worker';
+import { BUSY_POOL_LIMIT_MS } from './busy-pool';
 import { JOB_PRIORITY } from './job-options';
+import { isoWeekKey, JOBS, scoreJobId, utcDateKey } from './jobs.types';
 import { StoreJobsHandler } from './store-jobs.handler';
 
 describe('StoreQueueWorker', () => {
@@ -111,5 +113,46 @@ describe('StoreQueueWorker', () => {
 
     expect(moveToDelayed).toHaveBeenCalledWith(expect.any(Number), 'token');
     expect(handle).not.toHaveBeenCalled();
+  });
+
+  describe('a score that found no endpoint for a day', () => {
+    const noEndpoint = new ProxyPoolUnavailableError(
+      'GOOGLE_PLAY',
+      120_000,
+      1_000,
+    );
+    const dayOldScore = (bucket: string) => {
+      const { job, moveToDelayed } = requestedJob();
+      Object.assign(job, {
+        id: scoreJobId('kw_1', bucket),
+        name: JOBS.SCORE_KEYWORD,
+        priority: JOB_PRIORITY.deferred,
+        timestamp: Date.now() - BUSY_POOL_LIMIT_MS,
+      });
+      return { job, moveToDelayed };
+    };
+
+    it('completes with a warning when it is the weekly one', async () => {
+      const { worker, handle } = build();
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      handle.mockRejectedValueOnce(noEndpoint);
+      const { job, moveToDelayed } = dayOldScore(isoWeekKey());
+
+      await expect(worker.process(job, 'token')).resolves.toBeUndefined();
+
+      expect(moveToDelayed).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('the next weekly run scores it again'),
+      );
+    });
+
+    it('fails when it is the first one', async () => {
+      const { worker, handle } = build();
+      handle.mockRejectedValueOnce(noEndpoint);
+
+      await expect(
+        worker.process(dayOldScore(utcDateKey()).job, 'token'),
+      ).rejects.toBe(noEndpoint);
+    });
   });
 });
