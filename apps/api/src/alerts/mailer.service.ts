@@ -24,6 +24,7 @@ export type AccountMailKind = (typeof ACCOUNT_MAIL_KINDS)[number];
 export interface AccountMail extends OutgoingMail {
   kind: AccountMailKind;
   secrets?: readonly string[];
+  signUp?: boolean;
 }
 
 const NO_TRANSPORT = 'Email alerts require SMTP configuration';
@@ -35,6 +36,7 @@ const RECORD_JUSTIFICATION =
 export class MailerService {
   private readonly logger = new Logger(MailerService.name);
   private readonly main: SmtpAccount;
+  private readonly signUp: SmtpAccount;
 
   constructor(
     private readonly config: ConfigService<Env, true>,
@@ -49,6 +51,14 @@ export class MailerService {
       password: config.get('SMTP_PASSWORD', { infer: true }),
       from: config.get('SMTP_FROM', { infer: true }),
       dkim: dkimSettings(config),
+    });
+    this.signUp = new SmtpAccount({
+      host: config.get('SIGNUP_SMTP_HOST', { infer: true }),
+      port: config.get('SIGNUP_SMTP_PORT', { infer: true }),
+      secure: config.get('SIGNUP_SMTP_SECURE', { infer: true }),
+      user: config.get('SIGNUP_SMTP_USER', { infer: true }),
+      password: config.get('SIGNUP_SMTP_PASSWORD', { infer: true }),
+      from: config.get('SIGNUP_SMTP_FROM', { infer: true }),
     });
   }
 
@@ -73,10 +83,14 @@ export class MailerService {
       throw new Error(NO_TRANSPORT);
     }
 
+    const account =
+      mail.signUp && this.signUp.enabled ? this.signUp : this.main;
     try {
-      await this.send(mail);
+      await account.send(mail);
     } catch (error) {
-      const detail = this.main.scrub(reason(error), mail.secrets);
+      const detail = this.signUp.scrub(
+        this.main.scrub(reason(error), mail.secrets),
+      );
       await this.record(mail, 'failed', detail);
       throw sameKind(error, detail);
     }

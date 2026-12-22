@@ -341,6 +341,142 @@ describe('MailerService recording an account email', () => {
   });
 });
 
+describe('MailerService with a sign up account', () => {
+  const MAIN = {
+    SMTP_HOST: 'main.example.com',
+    SMTP_PORT: 587,
+    SMTP_SECURE: false,
+    SMTP_PASSWORD: 'hunter1',
+    SMTP_FROM: 'asobeast <alerts@example.com>',
+  };
+  const SIGNUP = {
+    SIGNUP_SMTP_HOST: 'signup.example.com',
+    SIGNUP_SMTP_PORT: 2525,
+    SIGNUP_SMTP_SECURE: false,
+    SIGNUP_SMTP_USER: 'signup-user',
+    SIGNUP_SMTP_PASSWORD: 'hunter2',
+    SIGNUP_SMTP_FROM: 'asobeast <hello@example.com>',
+  };
+  const create = jest.fn<
+    Promise<unknown>,
+    [{ data: Record<string, unknown> }]
+  >();
+
+  const build = (values: Values): MailerService =>
+    new MailerService(
+      buildConfig(values),
+      { alertDelivery: { create } } as unknown as PrismaService,
+      {
+        becauseThisWorkIsNotOwnedByOneWorkspace: (
+          _justification: string,
+          work: () => Promise<unknown>,
+        ) => work(),
+      } as unknown as CrossTenantAccess,
+    );
+
+  const mail = (signUp?: boolean) => ({
+    kind: 'verification' as const,
+    to: 'owner@example.com',
+    subject: 's',
+    text: 't',
+    html: '<p>t</p>',
+    signUp,
+  });
+
+  beforeEach(() => {
+    sendMail.mockReset().mockResolvedValue(undefined);
+    verify.mockReset().mockResolvedValue(true);
+    createTransport.mockClear();
+    create.mockReset().mockResolvedValue({});
+  });
+
+  it('sends a flagged email through the sign up account', async () => {
+    await build({ ...MAIN, ...SIGNUP }).sendAccountMail(mail(true));
+
+    expect(createTransport).toHaveBeenCalledTimes(1);
+    expect(createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        host: 'signup.example.com',
+        port: 2525,
+        auth: { user: 'signup-user', pass: 'hunter2' },
+      }),
+    );
+    expect(sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({ from: SIGNUP.SIGNUP_SMTP_FROM }),
+    );
+    expect(create.mock.calls[0][0].data).toMatchObject({
+      event: 'verification',
+      status: 'delivered',
+    });
+  });
+
+  it.each([undefined, false])(
+    'sends an account email flagged %s through the main account',
+    async (signUp) => {
+      await build({ ...MAIN, ...SIGNUP }).sendAccountMail(mail(signUp));
+
+      expect(createTransport).toHaveBeenCalledTimes(1);
+      expect(createTransport).toHaveBeenCalledWith(
+        expect.objectContaining({ host: 'main.example.com' }),
+      );
+    },
+  );
+
+  it('sends every other email through the main account', async () => {
+    await build({ ...MAIN, ...SIGNUP }).send(mail(true));
+
+    expect(createTransport).toHaveBeenCalledTimes(1);
+    expect(createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({ host: 'main.example.com' }),
+    );
+  });
+
+  it('sends the same flagged message through the main account when there is no second one', async () => {
+    const mailer = build(MAIN);
+
+    await mailer.sendAccountMail(mail());
+    await mailer.sendAccountMail(mail(true));
+
+    expect(createTransport).toHaveBeenCalledTimes(1);
+    expect(sendMail.mock.calls[1]).toEqual(sendMail.mock.calls[0]);
+  });
+
+  it('never retries a refused sign up email on the main account', async () => {
+    sendMail.mockRejectedValue(new Error('450 the allowance is spent'));
+
+    await expect(
+      build({ ...MAIN, ...SIGNUP }).sendAccountMail(mail(true)),
+    ).rejects.toThrow('450 the allowance is spent');
+
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect(createTransport).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0].data).toMatchObject({
+      status: 'failed',
+      detail: '450 the allowance is spent',
+    });
+  });
+
+  it.each([true, false])(
+    'removes both passwords from a failure (sign up %s)',
+    async (signUp) => {
+      sendMail.mockRejectedValue(new Error('535 refused hunter1 and hunter2'));
+
+      const failure = await build({ ...MAIN, ...SIGNUP })
+        .sendAccountMail(mail(signUp))
+        .catch((error: Error) => error);
+
+      for (const text of [
+        (failure as Error).message,
+        String(create.mock.calls[0][0].data.detail),
+      ]) {
+        expect(text).toContain('535 refused');
+        expect(text).not.toMatch(/hunter[12]/);
+      }
+    },
+  );
+});
+
 describe('MailerService verifying the transport', () => {
   const CONFIGURED = {
     SMTP_HOST: 'relay.example.com',

@@ -12,6 +12,7 @@ import { Env } from '../config/env';
 import { interfaceLocale } from '../i18n/interface-locale';
 import { PrismaService } from '../prisma/prisma.service';
 import { isDisposableEmail } from './disposable-email';
+import { finishingSignUp, signUpStanding } from './entry-step';
 import { sha256 } from './password-hash';
 import { refuseSessionSwap } from './session-swap';
 import type { AccountUser } from './auth.types';
@@ -123,6 +124,7 @@ export class EmailVerificationService {
       user.email,
       token,
       interfaceLocale(user.locale),
+      finishingSignUp(signUpStanding(this.billing, user, new Date())),
     );
   }
 

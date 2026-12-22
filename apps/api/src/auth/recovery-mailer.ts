@@ -15,7 +15,7 @@ export class RecoveryMailer {
     return this.mailer.enabled && this.web.configured;
   }
 
-  async send(address: string, token: string): Promise<void> {
+  async send(address: string, token: string, signUp: boolean): Promise<void> {
     const link = this.web.tokenLink(
       RESET_PASSWORD_PATH,
       token,
@@ -31,6 +31,7 @@ export class RecoveryMailer {
       to: address,
       ...email,
       secrets: [token],
+      signUp,
     });
   }
 }

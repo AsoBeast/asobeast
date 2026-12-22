@@ -17,7 +17,12 @@ export class VerificationMailer {
     return this.mailer.enabled && this.web.configured;
   }
 
-  async send(address: string, token: string, locale: Locale): Promise<void> {
+  async send(
+    address: string,
+    token: string,
+    locale: Locale,
+    signUp: boolean,
+  ): Promise<void> {
     const link = this.web.tokenLink(VERIFY_PATH, token, 'confirmation link');
     const email = await verificationEmail({
       locale,
@@ -31,6 +36,7 @@ export class VerificationMailer {
       to: address,
       ...email,
       secrets: [token],
+      signUp,
     });
   }
 }

@@ -125,6 +125,20 @@ A workspace gets one trial, ever. `trialStartedAt` records it from the Stripe su
 
 Registration survives a confirmation email that could not be sent, so a mail outage never costs the account. The signed in account asks for a fresh link with `POST /auth/verify/resend`, which retires the previous one; the confirmation page offers it whenever a link is refused. Opening a link while signed in as someone else is refused before the link is spent, so it stays usable for the account it belongs to. A deployment with billing and SMTP but no `WEB_PUBLIC_URL` refuses to boot, because every link it sent would carry no host.
 
+### A separate mail account for sign up email
+
+By default every email leaves through the one SMTP account you configure. With `BILLING_ENABLED=true` you can give new accounts an SMTP account of their own by setting `SIGNUP_SMTP_HOST` and `SIGNUP_SMTP_FROM`. A busy day of sign ups then never uses the allowance your customers' email depends on.
+
+| Email | Account |
+| --- | --- |
+| Confirmation and recovery links of an owner whose workspace never held a subscription, a trial or a paid period | The sign up account |
+| Confirmation and recovery links of everyone else, including a member and an owner whose plan ended | The main account |
+| Invitations, alert recipient confirmations, alerts, billing email and the reminder for an unfinished sign up | The main account |
+
+There is no fallback between the two. A sign up email its own account refuses is recorded as failed and is never sent again through the main account, so the person asks for a new link. Choose a sign up account whose allowance covers at least what the instance sends for sign ups today. Once that allowance is spent, new accounts wait for their links and customers are not affected.
+
+Leave the settings empty to keep one account for everything. [Configuration reference](/configuration/reference#sign-up-mail-account) lists all six.
+
 ## One trial per mailbox
 
 A trial is not a reason to register again. With billing enabled, an address is reduced to its mailbox before the trial is decided, and a mailbox gets one trial, ever, however many workspaces or addresses it has been registered under.

@@ -1,7 +1,10 @@
 import { GoneException, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as argon2 from 'argon2';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
+import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
+import { NEVER_HELD_A_PLAN } from './entry-step';
 import { sha256 } from './password-hash';
 import {
   PasswordResetService,
@@ -13,7 +16,12 @@ import { RecoveryMailer } from './recovery-mailer';
 
 const NOW = new Date('2026-08-20T10:00:00.000Z');
 
-const ACCOUNT = { id: 'usr_1', email: 'owner@example.com' };
+const ACCOUNT = {
+  id: 'usr_1',
+  email: 'owner@example.com',
+  role: 'owner',
+  workspace: { plan: 'free', ...NEVER_HELD_A_PLAN },
+};
 
 describe('PasswordResetService', () => {
   const findUnique = jest.fn();
@@ -33,7 +41,7 @@ describe('PasswordResetService', () => {
     Promise<{ count: number }>,
     [{ where: Record<string, unknown> }]
   >();
-  const send = jest.fn<Promise<void>, [string, string]>();
+  const send = jest.fn<Promise<void>, [string, string, boolean]>();
   const claim = jest.fn<Promise<boolean>, [string, Date]>();
 
   const transaction = {
@@ -54,12 +62,13 @@ describe('PasswordResetService', () => {
   } as unknown as CrossTenantAccess;
   const limiter = { claim } as unknown as RecoveryRateLimiter;
 
-  const build = (configured = true): PasswordResetService =>
+  const build = (configured = true, billing = true): PasswordResetService =>
     new PasswordResetService(
       prisma,
       crossTenant,
       { send, configured } as unknown as RecoveryMailer,
       limiter,
+      { get: () => billing } as unknown as ConfigService<Env, true>,
     );
 
   const tokenSent = (): string => send.mock.calls[0][1];
@@ -88,11 +97,38 @@ describe('PasswordResetService', () => {
 
     expect(findUnique).toHaveBeenCalledWith({
       where: { email: ACCOUNT.email },
-      select: { id: true, email: true },
+      select: { id: true, email: true, role: true, workspace: true },
     });
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0][0]).toBe(ACCOUNT.email);
     expect(tokenSent()).toHaveLength(48);
+  });
+
+  it('flags the link of an owner finishing sign up', async () => {
+    await build().request(ACCOUNT.email, NOW);
+
+    expect(send.mock.calls[0][2]).toBe(true);
+  });
+
+  it.each([
+    ['a paying owner', { workspace: { ...ACCOUNT.workspace, plan: 'indie' } }],
+    [
+      'a lapsed owner',
+      { workspace: { ...ACCOUNT.workspace, subscriptionId: 'sub_1' } },
+    ],
+    ['a member', { role: 'member' }],
+  ])('leaves the link of %s on the main account', async (_case, over) => {
+    findUnique.mockResolvedValue({ ...ACCOUNT, ...over });
+
+    await build().request(ACCOUNT.email, NOW);
+
+    expect(send.mock.calls[0][2]).toBe(false);
+  });
+
+  it('leaves every link on the main account without billing', async () => {
+    await build(true, false).request(ACCOUNT.email, NOW);
+
+    expect(send.mock.calls[0][2]).toBe(false);
   });
 
   it('stores only a hash of the token, alongside its expiry', async () => {

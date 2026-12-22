@@ -6,6 +6,7 @@ import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailVerificationService } from './email-verification.service';
 import { sha256 } from './password-hash';
+import type { AccountUser } from './auth.types';
 import type { TrialClaims } from './trial-claims';
 import { VerificationMailer } from './verification-mailer';
 
@@ -170,5 +171,58 @@ describe('EmailVerificationService confirming an address', () => {
       build(false).openingTerms({} as never, 'owner@example.com'),
     ).resolves.toBeUndefined();
     expect(isClaimed).not.toHaveBeenCalled();
+  });
+});
+
+describe('EmailVerificationService naming the account a link leaves through', () => {
+  const PAST = new Date('2026-01-01T00:00:00.000Z');
+  const send = jest.fn<Promise<void>, [string, string, string, boolean]>();
+  const update = jest.fn<Promise<unknown>, [unknown]>();
+
+  const service = new EmailVerificationService(
+    { user: { update } } as unknown as PrismaService,
+    {} as CrossTenantAccess,
+    { configured: true, send } as unknown as VerificationMailer,
+    {} as TrialClaims,
+    { get: () => true } as unknown as ConfigService<Env, true>,
+  );
+
+  const account = (role: string, workspace: Partial<Workspace> = {}) =>
+    ({
+      ...userOf(),
+      role,
+      locale: null,
+      emailVerifiedAt: null,
+      workspace: workspaceOf(workspace),
+    }) as unknown as AccountUser;
+
+  beforeEach(() => {
+    send.mockReset().mockResolvedValue(undefined);
+    update.mockReset().mockResolvedValue({});
+  });
+
+  it.each(['invite', 'resend'] as const)(
+    'flags the link of an owner finishing sign up on %s',
+    async (method) => {
+      await service[method](account('owner'));
+
+      expect(send.mock.calls[0][3]).toBe(true);
+    },
+  );
+
+  it.each([
+    [
+      'a paying owner',
+      account('owner', { plan: 'indie', subscriptionId: 'sub_1' }),
+    ],
+    [
+      'an owner whose trial ended',
+      account('owner', { trialStartedAt: PAST, trialEndsAt: PAST }),
+    ],
+    ['a member', account('member')],
+  ])('leaves the link of %s on the main account', async (_case, user) => {
+    await service.resend(user);
+
+    expect(send.mock.calls[0][3]).toBe(false);
   });
 });

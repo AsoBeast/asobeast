@@ -4,6 +4,7 @@ import { MailerService } from '../alerts/mailer.service';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
+import { NEVER_HELD_A_PLAN } from './entry-step';
 import { PasswordResetService } from './password-reset.service';
 import { PublicWebUrl } from './public-web-url';
 import { RecoveryRateLimiter } from './rate-limit/recovery-rate.limiter';
@@ -21,7 +22,12 @@ jest.mock('nodemailer', () => ({
 
 const RELAY_PASSWORD = 'hunter2';
 const NOW = new Date('2026-08-20T10:00:00.000Z');
-const ACCOUNT = { id: 'usr_1', email: 'owner@example.com' };
+const ACCOUNT = {
+  id: 'usr_1',
+  email: 'owner@example.com',
+  role: 'owner',
+  workspace: { plan: 'free', ...NEVER_HELD_A_PLAN },
+};
 
 const ENV = {
   SMTP_HOST: 'relay.example.com',
@@ -60,6 +66,7 @@ describe('Recovery when the relay quotes the configured password back', () => {
       crossTenant,
       new RecoveryMailer(mailer, new PublicWebUrl(config)),
       { claim: () => Promise.resolve(true) } as unknown as RecoveryRateLimiter,
+      config,
     );
   };
 
