@@ -68,6 +68,10 @@ export const EnvSchema = z.object({
     .string()
     .min(1)
     .default('postgresql://asobeast:asobeast@localhost:5433/asobeast'),
+  DATABASE_POOL_MAX: z.preprocess(
+    blankAsUndefined,
+    z.coerce.number().int().min(2).default(10),
+  ),
   REQUEST_STATEMENT_TIMEOUT_MS: z.preprocess(
     blankAsUndefined,
     z.coerce.number().int().min(0).max(2_147_483_647).default(20_000),

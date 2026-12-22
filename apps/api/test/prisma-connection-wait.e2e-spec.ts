@@ -1,9 +1,9 @@
 import { execSync } from 'child_process';
 import { join } from 'path';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import type { IsolationMonitor } from '../src/common/tenancy/isolation-monitor.service';
 import { WorkspaceContext } from '../src/common/tenancy/workspace-context';
-import type { Env } from '../src/config/env';
+import { type Env, validateEnv } from '../src/config/env';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 const POOL_SIZE = 10;
@@ -13,9 +13,9 @@ describe('Queries waiting for a free database connection (e2e)', () => {
   jest.setTimeout(30_000);
 
   const prisma = new PrismaService(
-    {
-      get: () => process.env.DATABASE_URL,
-    } as unknown as ConfigService<Env, true>,
+    new ConfigService<Env, true>(
+      validateEnv({ ...process.env, DATABASE_POOL_MAX: String(POOL_SIZE) }),
+    ),
     new WorkspaceContext(),
     { inspect: jest.fn() } as unknown as IsolationMonitor,
   );

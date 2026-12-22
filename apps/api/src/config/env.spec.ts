@@ -135,6 +135,30 @@ describe('REQUEST_STATEMENT_TIMEOUT_MS', () => {
   );
 });
 
+describe('DATABASE_POOL_MAX', () => {
+  const withPool = (value: string | undefined) =>
+    validateEnv({
+      AUTH_SECRET: 'a'.repeat(32),
+      DATABASE_POOL_MAX: value,
+    }).DATABASE_POOL_MAX;
+
+  it.each([undefined, '', '  '])(
+    'opens at most ten connections when unset (%p)',
+    (value) => {
+      expect(withPool(value)).toBe(10);
+    },
+  );
+
+  it('reads a size, down to two connections', () => {
+    expect(withPool('25')).toBe(25);
+    expect(withPool('2')).toBe(2);
+  });
+
+  it.each(['0', '1', '-5', 'abc', '10.5'])('refuses a size of %s', (value) => {
+    expect(() => withPool(value)).toThrow();
+  });
+});
+
 describe('AI_MAX_OUTPUT_TOKENS', () => {
   const withCeiling = (value: string) =>
     validateEnv({ AUTH_SECRET: 'a'.repeat(32), AI_MAX_OUTPUT_TOKENS: value });

@@ -45,10 +45,11 @@ function disconnectWithin(client: PrismaClient): Promise<void> {
   ).catch((error: unknown) => logger.warn(String(error)));
 }
 
-function openClient(connectionString: string) {
+function openClient(connectionString: string, poolMax: number) {
   return new PrismaClient({
     adapter: new PrismaPg({
       connectionString,
+      max: poolMax,
       connectionTimeoutMillis: FREE_CONNECTION_WAIT_MS,
     }),
     transactionOptions: {
@@ -72,13 +73,11 @@ function refusingUnserved<T>(
 }
 
 function createPrismaClient(
-  connectionString: string,
+  base: PrismaClient,
   statementLimit: RequestStatementLimit,
   workspace: WorkspaceContext,
   isolation: IsolationMonitor,
 ) {
-  const base = openClient(connectionString);
-
   return base.$extends({
     client: {
       async onModuleInit(): Promise<void> {
@@ -159,7 +158,10 @@ const ExtendedPrismaClient = class {
     isolation: IsolationMonitor,
   ) {
     return createPrismaClient(
-      config.get('DATABASE_URL', { infer: true }),
+      openClient(
+        config.get('DATABASE_URL', { infer: true }),
+        config.get('DATABASE_POOL_MAX', { infer: true }),
+      ),
       new RequestStatementLimit(
         workspace,
         config.get('REQUEST_STATEMENT_TIMEOUT_MS', { infer: true }),
