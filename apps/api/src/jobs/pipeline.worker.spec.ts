@@ -244,6 +244,34 @@ describe('PipelineWorker', () => {
   const completions = (dailyRunner: { complete: jest.Mock }): number =>
     dailyRunner.complete.mock.calls.length;
 
+  it('logs the heap a finished job ended with', async () => {
+    const { worker } = build();
+    const debug = jest.spyOn(Logger.prototype, 'debug').mockReturnValue();
+
+    await worker.process(job(JOBS.AUDIT_SNAPSHOT, {}, 'audit~1'));
+
+    expect(debug).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^audit-snapshot #audit~1 took \d+ms, heap \d+ of \d+ MB$/,
+      ),
+    );
+  });
+
+  it('logs the heap of a job that failed and lets it fail', async () => {
+    const { worker, audit } = build();
+    const debug = jest.spyOn(Logger.prototype, 'debug').mockReturnValue();
+    const failure = new Error('audit failed');
+    audit.snapshotAll.mockRejectedValueOnce(failure);
+
+    await expect(
+      worker.process(job(JOBS.AUDIT_SNAPSHOT, {}, 'audit~2')),
+    ).rejects.toBe(failure);
+
+    expect(debug).toHaveBeenCalledWith(
+      expect.stringContaining('audit-snapshot #audit~2 took'),
+    );
+  });
+
   it('boots without waiting for redis to register the schedulers', () => {
     const { worker, pipelineQueue } = build();
     pipelineQueue.getJobScheduler.mockReturnValue(new Promise(() => {}));

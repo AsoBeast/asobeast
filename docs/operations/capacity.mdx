@@ -185,7 +185,7 @@ A reading that cannot be taken is left out of the scrape instead of being report
 
 The `api` container may use 1024 MB, and Compose gives 640 MB of it to JavaScript through `API_HEAP_MB` in the root `.env`. The rest is for memory outside the JavaScript heap, most of it the screenshot reader. Background work on a workspace with many apps and thousands of keywords needs the most.
 
-When the heap runs out, the API's log ends with `Reached heap limit` and Compose starts it again. To raise the limit, raise the container's memory limit in a Compose override file first, then set `API_HEAP_MB` to about two thirds of it. Keep the container's limit above it, or the kernel stops the container before JavaScript reaches its own limit.
+When the heap runs out, the API's log ends with `Reached heap limit` and Compose starts it again. Before that, a scheduled job that ends with more than three quarters of the limit in use logs a warning that names the job, its duration, the heap in use and the limit. At `LOG_LEVEL=debug` every scheduled job logs that line. To raise the limit, raise the container's memory limit in a Compose override file first, then set `API_HEAP_MB` to about two thirds of it. Keep the container's limit above it, or the kernel stops the container before JavaScript reaches its own limit.
 
 ### Sizing PostgreSQL
 
