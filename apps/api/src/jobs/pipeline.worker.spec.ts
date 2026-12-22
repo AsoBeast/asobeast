@@ -1031,6 +1031,37 @@ describe('PipelineWorker', () => {
     );
   });
 
+  it.each([
+    [
+      'action generation failed: workspace ws_one failed to generate its actions: statement stopped',
+      ({ actions }: ReturnType<typeof build>) =>
+        actions.generateForWorkspace.mockRejectedValueOnce(
+          new Error('statement stopped'),
+        ),
+    ],
+    [
+      'workspace ws_one failed: statement stopped',
+      ({ actions }: ReturnType<typeof build>) =>
+        actions.generateForWorkspace.mockRejectedValueOnce(
+          new Error('statement stopped'),
+        ),
+    ],
+    [
+      'default alerts failed: statement stopped',
+      ({ defaultAlerts }: ReturnType<typeof build>) =>
+        defaultAlerts.run.mockRejectedValueOnce(new Error('statement stopped')),
+    ],
+  ])('logs %s', async (line, breakStep) => {
+    const built = build();
+    breakStep(built);
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+
+    await built.worker.process(job(JOBS.DAILY_COMPLETE, payload));
+
+    const lines = error.mock.calls.map(([message]) => String(message));
+    expect(lines).toContainEqual(expect.stringContaining(line));
+  });
+
   it('notifies on newly opened actions before the flush', async () => {
     const { worker, actionsNotifier, alertsQueue } = build();
 

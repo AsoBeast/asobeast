@@ -22,7 +22,7 @@ import {
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { PublishedStatusService } from '../store-providers/canary/published-status.service';
 import { StoreCanaryService } from '../store-providers/canary/store-canary.service';
-import { RedisOutageLog } from '../redis/redis-outage-log';
+import { reasonOf, RedisOutageLog } from '../redis/redis-outage-log';
 import { ApplePopularitySync } from '../scoring/apple-popularity.sync';
 import { ProxyPoolMaintenance } from '../store-providers/egress/proxy-pool.maintenance';
 import { ActiveWorkspaces } from './active-workspaces';
@@ -250,7 +250,7 @@ export class PipelineWorker
     try {
       return await this.defaultAlerts.run(date);
     } catch (error) {
-      this.logger.error('default alerts failed', error);
+      this.logger.error(`default alerts failed: ${reasonOf(error)}`);
       return null;
     }
   }
@@ -259,7 +259,7 @@ export class PipelineWorker
     try {
       return await this.runActions();
     } catch (error) {
-      this.logger.error('action generation failed', error);
+      this.logger.error(`action generation failed: ${reasonOf(error)}`);
       return null;
     }
   }
