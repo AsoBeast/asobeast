@@ -22,7 +22,7 @@ Every line emitted inside a request or a job carries:
 | `correlationId` | One id per request, propagated into every job that request enqueues |
 | `context` | The class that logged the line |
 
-A line logged with an error also carries `err`: the `type`, `message` and `stack` of the error, its `code` when it has one, and the messages and stacks of its causes. Email addresses and query arguments in that text are replaced with `[redacted]`, and whatever else a client library attached to the error, such as a request or a response, is left out. An unhandled exception in a request is logged with its stack alone, under the type `Error`.
+A line logged with an error also carries `err`: the `type`, `message` and `stack` of the error, its `code` when it has one, and the messages and stacks of its causes. Email addresses and query arguments in that text are replaced with `[redacted]`, and whatever else a client library attached to the error, such as a request or a response, is left out. An unhandled exception in a request is logged the same way, and a thrown value that is not an error is named in the message instead.
 
 Send `X-Correlation-Id` on a request to choose the id yourself, which lets a customer report carry the exact key you need to search on. An id that is missing, too long or carries characters that could forge a log line is replaced with a generated one.
 
