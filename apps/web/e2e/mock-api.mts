@@ -5893,17 +5893,17 @@ const routes: Route[] = [
     method: "POST",
     pattern: /^\/apps\/([^/]+)\/localizations\/detect$/,
     handler: ([id], req, res) => {
+      const app = fieldAppFor(id, undefined, req, res);
+      if (!app) return;
+      if (hasCookie(req, DELISTED_COOKIE, id)) {
+        return json(res, 202, { queued: 0, candidates: [] });
+      }
       if (hasCookie(req, "detect_refused", "1")) {
         return json(
           res,
           429,
           errorEnvelope(429, req.url ?? "/", DETECT_REFUSED_MESSAGE),
         );
-      }
-      const app = fieldAppFor(id, undefined, req, res);
-      if (!app) return;
-      if (hasCookie(req, DELISTED_COOKIE, id)) {
-        return json(res, 202, { queued: 0, candidates: [] });
       }
       json(res, 202, detectLocalizations(id, app.dataset.detail.country));
     },
