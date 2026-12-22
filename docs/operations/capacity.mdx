@@ -175,10 +175,17 @@ A reading that cannot be taken is left out of the scrape instead of being report
 | --- | --- | --- |
 | PostgreSQL refuses to write and the disk is full | Container logs are not the cause once rotation is on. Look at the `pgdata` volume | Tighten the `RETENTION_*` windows and re run the retention job |
 | A container restarts on its own with no error in its log | The kernel stopped it at its memory ceiling | `docker inspect <container>` and read `State.OOMKilled` |
+| The API restarts and its log ends with `Reached heap limit` | JavaScript used all of `API_HEAP_MB` | See [Sizing the API](#sizing-the-api) |
 | Errors say `the database system is in recovery mode` | The kernel killed a PostgreSQL process at the ceiling. The container stays up, so read its log for `terminated by signal 9` | Raise `POSTGRES_MEMORY_LIMIT`, see [Sizing PostgreSQL](#sizing-postgresql) |
 | Jobs fail with `OOM command not allowed` | Redis reached `maxmemory` | Check for a retention gap leaving completed jobs behind, then raise the ceiling if the working set is genuinely larger |
 | Pages that were fast turn slow after the host restarted without stopping Docker | PostgreSQL recovered from an unclean stop, which resets the activity counters autovacuum decides from, so growing tables can go unanalyzed for days | Run `docker compose exec postgres psql -U asobeast -d asobeast -c "ANALYZE;"`, and stop the stack with `docker compose stop` before a host restart |
 | The API answers but the queue never drains | Not a memory limit. See [Troubleshooting](/operations/troubleshooting) |  |
+
+### Sizing the API
+
+The `api` container may use 1024 MB, and Compose gives 640 MB of it to JavaScript through `API_HEAP_MB` in the root `.env`. The rest is for memory outside the JavaScript heap, most of it the screenshot reader. Background work on a workspace with many apps and thousands of keywords needs the most.
+
+When the heap runs out, the API's log ends with `Reached heap limit` and Compose starts it again. To raise the limit, raise the container's memory limit in a Compose override file first, then set `API_HEAP_MB` to about two thirds of it. Keep the container's limit above it, or the kernel stops the container before JavaScript reaches its own limit.
 
 ### Sizing PostgreSQL
 
