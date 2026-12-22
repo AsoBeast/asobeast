@@ -1,8 +1,10 @@
 import type { Page } from "@playwright/test";
 import type { AuthUser } from "@asobeast/shared";
 import { activateTwiceInOneTask, hydrated } from "./hydrated.mts";
-import { fulfillJson } from "./plan-helpers.mts";
+import { fulfillJson, seedSession } from "./plan-helpers.mts";
 import { expect, test } from "./session.mts";
+import { openBilling } from "./trial-plans.mts";
+import { seedViewer } from "./viewer.mts";
 
 const CONFIRM = "Confirm my email";
 const RESEND = "Send me a new link";
@@ -134,5 +136,114 @@ test.describe("the confirmation page sends one request per press", () => {
       page.getByRole("button", { name: "New link sent" }),
     ).toHaveAttribute("aria-disabled", "true");
     expect(resends).toHaveLength(1);
+  });
+});
+
+test.describe("confirming on a device that is not signed in", () => {
+  const CARD_TEXT =
+    "Go back to the tab where you signed up and it continues by itself. To continue on this device, sign in.";
+
+  const cardTitle = (page: Page) =>
+    page.getByRole("heading", { level: 1, name: "Your email is confirmed" });
+
+  async function routeSignedOut(page: Page, signedIn: () => boolean) {
+    await page.route("**/api/backend/auth/status", (route) =>
+      route.fulfill(
+        fulfillJson(200, {
+          billing: true,
+          registrationOpen: true,
+          setupRequired: false,
+          authenticated: signedIn(),
+        }),
+      ),
+    );
+  }
+
+  test("says where to continue, moves focus to the title and sends one request", async ({
+    page,
+  }) => {
+    const posts = await routeVerify(page, [200, 404], 300);
+    await routeSignedOut(page, () => false);
+    await page.goto("/verify?token=link");
+
+    await (await hydrated(confirmButton(page))).dblclick();
+
+    await expect(cardTitle(page)).toBeFocused();
+    await expect(page.getByText(CARD_TEXT)).toBeVisible();
+    await expect(confirmButton(page)).toHaveCount(0);
+    await expect(page.getByText("did not keep the session cookie")).toHaveCount(
+      0,
+    );
+    await expect(page).toHaveURL(/\/verify\?/);
+    expect(posts).toHaveLength(1);
+  });
+
+  test("leaves focus alone when it moved on during the request", async ({
+    page,
+  }) => {
+    await routeVerify(page, [200], 600);
+    await routeSignedOut(page, () => false);
+    await page.goto("/verify?token=link");
+    await (await hydrated(confirmButton(page))).click();
+    const home = page.getByRole("link", { name: "AsoBeast" });
+    await home.focus();
+
+    await expect(cardTitle(page)).toBeVisible();
+    await expect(home).toBeFocused();
+  });
+
+  test("a refused link still offers a new one", async ({ page }) => {
+    await routeVerify(page, [404]);
+    await routeSignedOut(page, () => false);
+    await page.goto("/verify?token=spent");
+
+    await (await hydrated(confirmButton(page))).click();
+
+    await expect(page.getByText(SPENT)).toBeVisible();
+    await expect(page.getByRole("button", { name: RESEND })).toBeVisible();
+    await expect(cardTitle(page)).toHaveCount(0);
+  });
+
+  test("a mail app's own browser signs in from the card and reaches the plans", async ({
+    page,
+  }) => {
+    let signedIn = false;
+    await page.context().clearCookies();
+    await openBilling(page);
+    await routeVerify(page, [200]);
+    await routeSignedOut(page, () => signedIn);
+    await page.route("**/api/backend/auth/login", async (route) => {
+      signedIn = true;
+      await seedSession(page);
+      await seedViewer(page.context(), "checkout-pending");
+      await route.fulfill(
+        fulfillJson(200, { ...CONFIRMED_USER, entryStep: "choose-plan" }),
+      );
+    });
+    await page.goto("/verify?token=link");
+    await (await hydrated(confirmButton(page))).click();
+
+    await page.getByRole("link", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.getByLabel("Email").fill("owner@example.com");
+    await page.getByLabel("Password", { exact: true }).fill("supersecret1");
+    await page.getByRole("button", { name: "Sign in" }).click();
+
+    await expect(page).toHaveURL(/\/upgrade$/);
+  });
+
+  test("a signed in owner goes on to the plans", async ({ page }) => {
+    await openBilling(page);
+    await seedViewer(page.context(), "checkout-pending");
+    await page.route("**/api/backend/auth/verify", (route) =>
+      route.fulfill(
+        fulfillJson(200, { ...CONFIRMED_USER, entryStep: "choose-plan" }),
+      ),
+    );
+    await page.goto("/verify?token=link");
+
+    await (await hydrated(confirmButton(page))).click();
+
+    await expect(page).toHaveURL(/\/upgrade$/);
   });
 });

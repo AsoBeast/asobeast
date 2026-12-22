@@ -48,6 +48,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "When the mail server or your chat tool is briefly unavailable, a daily report now tries again for about eleven hours instead of a few seconds. When a daily run is stuck, every alert recorded so far goes out twelve hours after the run started, and the rest follows when the run ends.",
       },
       {
+        kind: "improved",
+        title: "Confirm your email on any device",
+        text: "Confirming your email on another device no longer signs you in there. The tab where you signed up continues by itself.",
+      },
+      {
         kind: "fixed",
         title: "One app of another team no longer stops your replies",
         text: "Posting a reply for an app that your App Store Connect key cannot see now says that the app belongs to another team. Before, it blamed the role of the key and hid the Post button on all your App Store apps. If that happened to you, press Verify on the App Store Connect card in Integrations.",
