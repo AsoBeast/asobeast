@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { ServerResponse } from 'node:http';
 import { ConfigService } from '@nestjs/config';
 import type { Params } from 'nestjs-pino';
 import { pino, type LogFn, type LoggerOptions } from 'pino';
@@ -62,11 +63,26 @@ export function loggerParams(
       serializers: {
         req: (request: unknown) => scrubSecrets(request, literals),
       },
+      customSuccessObject: (_request, response, line: object) => ({
+        ...line,
+        res: answerOf(response),
+      }),
+      customErrorObject: (_request, response, _error, line: object) => ({
+        ...line,
+        res: answerOf(response),
+      }),
       autoLogging: {
         ignore: (request) => QUIET_ROUTES.includes(request.url ?? ''),
       },
     },
   };
+}
+
+function answerOf({
+  statusCode,
+  headersSent,
+}: ServerResponse): Pick<ServerResponse, 'statusCode' | 'headersSent'> {
+  return { statusCode, headersSent };
 }
 
 function tenantContext(workspace: WorkspaceContext): Record<string, string> {

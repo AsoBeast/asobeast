@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { createServer, get, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Writable } from 'node:stream';
 import type { ConfigService } from '@nestjs/config';
@@ -35,7 +35,16 @@ function collect(): { lines: unknown[]; stream: Writable } {
   return { lines, stream };
 }
 
-async function loggedLinesFor(path: string): Promise<string> {
+type RequestLine = Record<string, unknown> & {
+  req: { headers: Record<string, string> };
+  res: Record<string, unknown>;
+  err?: { type: string; message: string };
+};
+
+async function serveLogged(
+  answer: RequestListener,
+  visit: (url: string) => Promise<unknown>,
+): Promise<RequestLine[]> {
   const workspace = new WorkspaceContext();
   const sink = collect();
   const { pinoHttp: options } = loggerParams(configOf(), workspace);
@@ -45,16 +54,26 @@ async function loggedLinesFor(path: string): Promise<string> {
   });
   const server = createServer((req, res) => {
     logging(req, res);
-    res.statusCode = 404;
-    res.end();
+    answer(req, res);
   });
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const { port } = server.address() as AddressInfo;
 
-  await fetch(`http://127.0.0.1:${port}${path}`);
+  await visit(`http://127.0.0.1:${port}`);
   await new Promise<void>((resolve) => server.close(() => resolve()));
 
-  return JSON.stringify(sink.lines);
+  return sink.lines as RequestLine[];
+}
+
+async function loggedLinesFor(path: string): Promise<string> {
+  const lines = await serveLogged(
+    (_req, res) => {
+      res.statusCode = 404;
+      res.end();
+    },
+    (url) => fetch(`${url}${path}`),
+  );
+  return JSON.stringify(lines);
 }
 
 describe('pinoOptions', () => {
@@ -217,5 +236,79 @@ describe('loggerParams', () => {
     ]) {
       expect(logged).not.toContain(value);
     }
+  });
+
+  it.each([
+    [200, 'request completed'],
+    [204, 'request completed'],
+    [404, 'request completed'],
+    [503, 'request errored'],
+  ])('logs the status code %i of an answer', async (statusCode, message) => {
+    const lines = await serveLogged(
+      (_req, res) => {
+        res.statusCode = statusCode;
+        res.end();
+      },
+      (url) => fetch(`${url}/apps`),
+    );
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      msg: message,
+      req: { method: 'GET', url: '/apps' },
+      res: { statusCode },
+      responseTime: expect.any(Number) as number,
+    });
+  });
+
+  it('names a failed answer by its status code', async () => {
+    const lines = await serveLogged(
+      (_req, res) => {
+        res.statusCode = 500;
+        res.end();
+      },
+      (url) => fetch(`${url}/apps`),
+    );
+
+    expect(lines[0].err).toMatchObject({
+      type: 'Error',
+      message: 'failed with status code 500',
+    });
+  });
+
+  it('logs no header of the answer and no credential of the request', async () => {
+    const lines = await serveLogged(
+      (_req, res) => {
+        res.setHeader('set-cookie', 'session=ANSWERMARKER');
+        res.setHeader('location', '/reset/LOCATIONMARKER');
+        res.end();
+      },
+      (url) =>
+        fetch(`${url}/apps`, {
+          headers: {
+            authorization: 'Bearer REQUESTMARKER',
+            cookie: 'a=COOKIE',
+          },
+        }),
+    );
+
+    expect(lines[0].res).toEqual({ statusCode: 200 });
+    expect(lines[0].req.headers.authorization).toBe(REDACTED);
+    expect(JSON.stringify(lines)).not.toMatch(/MARKER|COOKIE/);
+  });
+
+  it('logs no status code when the client left before an answer', async () => {
+    const lines = await serveLogged(
+      () => undefined,
+      (url) =>
+        new Promise<void>((resolve) => {
+          const request = get(`${url}/apps`);
+          request.on('error', () => resolve());
+          setTimeout(() => request.destroy(), 50);
+        }),
+    );
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0].res).toEqual({ statusCode: null });
   });
 });
