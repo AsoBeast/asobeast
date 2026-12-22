@@ -5902,6 +5902,9 @@ const routes: Route[] = [
       }
       const app = fieldAppFor(id, undefined, req, res);
       if (!app) return;
+      if (hasCookie(req, DELISTED_COOKIE, id)) {
+        return json(res, 202, { queued: 0, candidates: [] });
+      }
       json(res, 202, detectLocalizations(id, app.dataset.detail.country));
     },
   },
