@@ -221,3 +221,61 @@ describe('AlertOutbox.record', () => {
     expect(error).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('AlertOutbox.recordAll', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('writes several alerts and their relays under one savepoint', async () => {
+    const { tx, statements, createManyAndReturn, createMany } = buildTx([
+      { id: 'ev1' },
+      { id: 'ev2' },
+    ]);
+    const { outbox, scoped } = buildOutbox('instant');
+
+    await scoped(() =>
+      outbox.recordAll(tx, 'the losses', () =>
+        Promise.resolve([
+          appDelisted(),
+          appDelisted({ occurredAt: '2026-07-31T03:00:00.000Z' }),
+        ]),
+      ),
+    );
+
+    expect(createManyAndReturn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: [
+          expect.objectContaining({ event: 'app.delisted' }),
+          expect.objectContaining({
+            dedupeKey: 'delisted:a:2026-07-31T03:00:00.000Z',
+          }),
+        ],
+      }),
+    );
+    expect(createMany).toHaveBeenCalledWith({
+      data: ['ev1', 'ev2'].map((alertEventId) => ({
+        alertEventId,
+        workspaceId: DEFAULT_WORKSPACE_ID,
+      })),
+    });
+    expect(statements).toEqual([
+      'SAVEPOINT alert_outbox',
+      'insert',
+      'relay',
+      'RELEASE SAVEPOINT alert_outbox',
+    ]);
+  });
+
+  it('writes nothing for an empty list and still releases the savepoint', async () => {
+    const { tx, statements } = buildTx();
+    const { outbox, scoped } = buildOutbox('instant');
+
+    await scoped(() =>
+      outbox.recordAll(tx, 'the losses', () => Promise.resolve([])),
+    );
+
+    expect(statements).toEqual([
+      'SAVEPOINT alert_outbox',
+      'RELEASE SAVEPOINT alert_outbox',
+    ]);
+  });
+});
