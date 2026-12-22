@@ -101,6 +101,24 @@ No count is shared between people, and there is no limit on sign ups for the who
 
 A visitor is a public client address, or the /64 of an IPv6 address. A private or missing address is never counted, because it belongs to a proxy or the web container rather than to a person, and one count for it would be one count for everybody. The limit therefore needs `TRUST_PROXY` to name the proxies in front of the web app and, separately, the ones in front of the API. See [Set TRUST_PROXY correctly](/security/hosting#set-trust_proxy-correctly).
 
+#### Check which address is counted
+
+After a test sign up from your own network, look for the key that names the counted address. Run this against the Redis server the API uses.
+
+```bash
+redis-cli --scan --pattern 'asobeast:signup:ip:*'
+```
+
+| What you find | What it means |
+| --- | --- |
+| A key with your own public address | Visitors are told apart |
+| No key | The API saw a private or missing address and counts nobody. Sign ups work and nothing is limited until `TRUST_PROXY` is right on the web app and the API |
+| A key with the public address of a proxy | Many visitors share one count. Raise the hop count, or set `SIGNUPS_PER_VISITOR_PER_HOUR=0` until it is fixed |
+
+#### What the operator is told
+
+The API logs an error at most once an hour when a visitor is refused, and at most once an hour when a confirmation email could not be sent at sign up. Neither message carries an address. With `ERROR_TRACKING_DSN` set, both also reach your error reporting project, where an alert rule decides whether a repeat notifies you. Neither one changes what the visitor sees.
+
 ## Recover a forgotten password
 
 Somebody who cannot remember their password asks for a recovery link from the sign in card and sets a new one without the operator touching the database. Redeeming the link signs out every session that account had open and revokes every personal API token it held. See [Account recovery](/security/account-recovery).

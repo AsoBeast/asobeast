@@ -12,6 +12,7 @@ const TEXT_HELPERS = new Set([
   'failureSummary',
 ]);
 const OWN_WORDED_ERRORS: Record<string, number> = {
+  'auth/signup-watch.ts': 1,
   'common/all-exceptions.filter.ts': 5,
   'competitors/competitor-suggestions.service.ts': 1,
   'i18n/i18n.module.ts': 1,

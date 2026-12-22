@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { isDisposableEmail } from './disposable-email';
 import { sha256 } from './password-hash';
 import { refuseSessionSwap } from './session-swap';
+import { SignupWatch } from './signup-watch';
 import type { AccountUser } from './auth.types';
 import {
   declineTrial,
@@ -39,6 +40,7 @@ export class EmailVerificationService {
     private readonly verification: VerificationMailer,
     private readonly claims: TrialClaims,
     private readonly config: ConfigService<Env, true>,
+    private readonly watch: SignupWatch,
   ) {}
 
   private get billing(): boolean {
@@ -100,6 +102,7 @@ export class EmailVerificationService {
         `could not send the confirmation email to ${user.email}, so the account must ask for a new link`,
         error,
       );
+      await this.watch.mailFailed();
     }
   }
 

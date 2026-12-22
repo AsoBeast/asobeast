@@ -9,9 +9,14 @@ import request from 'supertest';
 import { MailerService } from '../src/alerts/mailer.service';
 import { AppModule } from '../src/app.module';
 import { SessionStore } from '../src/auth/session-store';
+import {
+  SignupLimitRefusedError,
+  SignupMailFailedError,
+} from '../src/auth/signup-watch';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { Env } from '../src/config/env';
 import { applyTrustedProxy } from '../src/config/trusted-proxy';
+import { ErrorTracking } from '../src/observability/error-tracking.service';
 import { restoreAuthEnv } from './helpers/auth-env';
 import { testDb } from './helpers/test-db';
 import {
@@ -295,6 +300,50 @@ describe('Repeated sign ups (e2e)', () => {
       });
 
       await resendTimes(7, cookie, 204);
+    });
+  });
+
+  describe('telling the operator', () => {
+    const reports = (kind: new () => Error): number =>
+      capture.mock.calls.filter(([error]) => error instanceof kind).length;
+
+    let capture: jest.SpyInstance<void, Parameters<ErrorTracking['capture']>>;
+
+    beforeEach(() => {
+      capture = jest.spyOn(app.get(ErrorTracking), 'capture');
+    });
+
+    it('reports a refused visitor once', async () => {
+      await signUpTimes(
+        SIGNUPS_PER_HOUR,
+        201,
+        (attempt) => `visitor-${attempt}@example.com`,
+        () => VISITOR,
+      );
+      expect(reports(SignupLimitRefusedError)).toBe(0);
+
+      await signUpTimes(
+        2,
+        429,
+        (attempt) => `refused-${attempt}@example.com`,
+        () => VISITOR,
+      );
+
+      expect(reports(SignupLimitRefusedError)).toBe(1);
+    });
+
+    it('reports confirmation email that did not leave once, and keeps the accounts', async () => {
+      refuseDelivery = true;
+
+      await signUpTimes(
+        2,
+        201,
+        (attempt) => `unsent-${attempt}@example.com`,
+        () => VISITOR,
+      );
+
+      expect(reports(SignupMailFailedError)).toBe(1);
+      await expect(accountOf('unsent-2@example.com')).resolves.not.toBeNull();
     });
   });
 });

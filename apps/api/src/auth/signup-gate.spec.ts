@@ -1,17 +1,20 @@
 import { ConfigService } from '@nestjs/config';
 import type { EntryStep } from '@asobeast/shared';
 import { Env } from '../config/env';
+import { RedisUnavailableError } from '../redis/redis.errors';
 import type { AccountUser } from './auth.types';
 import type { EmailVerificationService } from './email-verification.service';
 import type { EntrySteps } from './entry-steps';
 import { RequestThrottledError } from './rate-limit/rate-limit.errors';
 import type { SignupRepeatLimiter } from './rate-limit/signup-repeat.limiter';
 import { SignupGate } from './signup-gate';
+import type { SignupWatch } from './signup-watch';
 
 const VISITOR = 'ip:203.0.113.7';
 
 describe('SignupGate admitting a visitor', () => {
   const giveBack = jest.fn<Promise<void>, []>();
+  const limitRefused = jest.fn<Promise<void>, []>();
   const claimSignup = jest.fn<Promise<() => Promise<void>>, [string, number]>();
 
   const build = (over: Partial<Env> = {}, required = true): SignupGate => {
@@ -27,11 +30,13 @@ describe('SignupGate admitting a visitor', () => {
       { required } as unknown as EmailVerificationService,
       {} as EntrySteps,
       { claimSignup } as unknown as SignupRepeatLimiter,
+      { limitRefused } as unknown as SignupWatch,
     );
   };
 
   beforeEach(() => {
     giveBack.mockReset().mockResolvedValue(undefined);
+    limitRefused.mockReset().mockResolvedValue(undefined);
     claimSignup.mockReset().mockResolvedValue(giveBack);
   });
 
@@ -57,11 +62,21 @@ describe('SignupGate admitting a visitor', () => {
     expect(claimSignup).not.toHaveBeenCalled();
   });
 
-  it('passes a refusal on', async () => {
+  it('tells the operator nothing about an outage', async () => {
+    claimSignup.mockRejectedValue(new RedisUnavailableError(5));
+
+    await expect(build().admit(VISITOR)).rejects.toBeInstanceOf(
+      RedisUnavailableError,
+    );
+    expect(limitRefused).not.toHaveBeenCalled();
+  });
+
+  it('tells the operator about a refusal and passes it on', async () => {
     const refusal = new RequestThrottledError(60);
     claimSignup.mockRejectedValue(refusal);
 
     await expect(build().admit(VISITOR)).rejects.toBe(refusal);
+    expect(limitRefused).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -80,6 +95,7 @@ describe('SignupGate resending a confirmation link', () => {
       assertConfirmationLeft,
       recordConfirmation,
     } as unknown as SignupRepeatLimiter,
+    {} as SignupWatch,
   );
 
   beforeEach(() => {
