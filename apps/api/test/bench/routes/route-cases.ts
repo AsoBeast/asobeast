@@ -287,7 +287,11 @@ export function toolTemplates(tools: ReadTool[]): string[] {
     const path = TOOL_SENTINELS.reduce(
       (filled, [, sentinel, placeholder]) =>
         filled.replaceAll(sentinel, placeholder),
-      tool.request(input).path,
+      tool.request(
+        tool.name === 'workspace_reviews'
+          ? { ...input, appId: [input.appId] }
+          : input,
+      ).path,
     );
     if (/BENCH[A-Z]+/.test(path)) {
       throw new Error(`${tool.name} uses an id the manifest cannot map`);
