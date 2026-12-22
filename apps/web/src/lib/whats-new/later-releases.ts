@@ -54,8 +54,8 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "fixed",
-        title: "A new action always brings its alert",
-        text: "When the server restarted or lost its database at the wrong moment, a new action could appear in the Action Center without the alert you subscribed to. Both are now saved together.",
+        title: "A restart no longer costs you an action alert",
+        text: "When the server restarted or lost its database at the wrong moment, an important new action could appear in the Action Center while its alert was lost. The two are now saved together, so an interrupted run catches up on both.",
       },
     ],
   },
