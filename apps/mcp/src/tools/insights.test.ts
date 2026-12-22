@@ -229,8 +229,10 @@ describe("insight tools", () => {
     }));
     registerCatalogTools(server, client, INSIGHT_TOOLS);
 
-    await tools.get("workspace_reviews")!.handler({});
-    await tools.get("workspace_reviews")!.handler({
+    const tool = tools.get("workspace_reviews");
+    if (!tool) throw new Error("workspace_reviews is not registered");
+    await tool.handler({});
+    await tool.handler({
       appId: ["app-1", "app-2"],
       store: "APP_STORE",
       folderId: "folder-1",
@@ -242,11 +244,15 @@ describe("insight tools", () => {
       limit: 20,
     });
 
-    const bare = new URL(calls[0]!.url);
+    const [bareCall, filteredCall] = calls;
+    if (!bareCall || !filteredCall) {
+      throw new Error("workspace_reviews did not send both requests");
+    }
+    const bare = new URL(bareCall.url);
     expect(bare.pathname).toBe("/reviews");
     expect(bare.search).toBe("");
 
-    const filtered = new URL(calls[1]!.url);
+    const filtered = new URL(filteredCall.url);
     expect(Object.fromEntries(filtered.searchParams)).toEqual({
       appId: "app-1,app-2",
       store: "APP_STORE",
