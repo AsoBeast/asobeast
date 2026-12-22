@@ -5,7 +5,6 @@ import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { Env } from '../config/env';
 import { weekStartOf } from '../keyword-discovery/discovery-schedule';
 import { PrismaService } from '../prisma/prisma.service';
-import { reasonOf } from '../redis/redis-outage-log';
 import { PLAY_SHORT_DESCRIPTION_MAX_AGE_DAYS } from '../rankings/play-short-descriptions';
 import { utcCutoff } from './retention/cutoff';
 import { pruneSerpEntries, serpWindows } from './retention/serp-retention';
@@ -70,9 +69,7 @@ export class RetentionService {
         return;
       }
       failures += 1;
-      this.logger.error(
-        `retention ${table} failed: ${reasonOf(result.reason)}`,
-      );
+      this.logger.error(`retention ${table} failed`, result.reason);
     });
 
     if (failures === rules.length) {

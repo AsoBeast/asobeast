@@ -29,11 +29,7 @@ export class AlertOutbox {
       await tx.$executeRaw`RELEASE SAVEPOINT alert_outbox`;
     } catch (error: unknown) {
       await tx.$executeRaw`ROLLBACK TO SAVEPOINT alert_outbox`;
-      this.logger.error(
-        `the alert of ${subject} was not recorded: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
+      this.logger.error(`the alert of ${subject} was not recorded`, error);
     }
   }
 

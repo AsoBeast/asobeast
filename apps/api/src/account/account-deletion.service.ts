@@ -13,7 +13,7 @@ import {
   type WorkspaceDeletionStatus,
 } from '@asobeast/shared';
 import { scheduleIdOf } from '../billing/scheduled-plan';
-import { isMissingResource, reasonOf } from '../billing/stripe-errors';
+import { isMissingResource } from '../billing/stripe-errors';
 import { StripeService } from '../billing/stripe.service';
 import { lockRegistration } from '../auth/registration-lock';
 import {
@@ -163,7 +163,8 @@ export class AccountDeletionService {
           await this.restoreRenewal(workspaceId, stopped, now).catch(
             (restoreError: unknown) =>
               this.logger.error(
-                `workspace ${workspaceId} could not restore subscription ${stopped} after its deletion request failed: ${reasonOf(restoreError)}`,
+                `workspace ${workspaceId} could not restore subscription ${stopped} after its deletion request failed`,
+                restoreError,
               ),
           );
         }
@@ -408,7 +409,8 @@ export class AccountDeletionService {
       return true;
     } catch (error) {
       this.logger.error(
-        `workspace ${workspaceId} keeps its data until stripe customer ${customerId} can be deleted: ${reasonOf(error)}`,
+        `workspace ${workspaceId} keeps its data until stripe customer ${customerId} can be deleted`,
+        error,
       );
       return false;
     }

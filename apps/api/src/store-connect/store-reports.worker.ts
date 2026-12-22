@@ -12,13 +12,10 @@ import { StoreConnectionRejectedError } from './store-sync-summary';
 
 export const STORE_REPORTS_WORKER_CONCURRENCY = 1;
 
-const failureLine = (
-  job: Job<SyncStoreReportsPayload> | undefined,
-  error: Error,
-): string =>
+const failureLine = (job: Job<SyncStoreReportsPayload> | undefined): string =>
   job
-    ? `store report sync ${job.data.store} failed on attempt ${job.attemptsMade} of ${job.opts.attempts ?? 1}: ${error.message}`
-    : `store report sync failed: ${error.message}`;
+    ? `store report sync ${job.data.store} failed on attempt ${job.attemptsMade} of ${job.opts.attempts ?? 1}`
+    : 'store report sync failed';
 
 @Processor(QUEUES.STORE_CONNECT, {
   concurrency: STORE_REPORTS_WORKER_CONCURRENCY,
@@ -42,7 +39,7 @@ export class StoreReportsWorker extends WorkerHost {
 
   @OnWorkerEvent('failed')
   onFailed(job: Job<SyncStoreReportsPayload> | undefined, error: Error): void {
-    this.logger.warn(failureLine(job, error));
+    this.logger.warn(failureLine(job), error);
     if (error instanceof StoreConnectionRejectedError) return;
     reportJobFailure(this.tracking, job, error);
   }

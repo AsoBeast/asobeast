@@ -19,7 +19,7 @@ import { LAST_BILLING_RECONCILE_KEY, QUEUES } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { leavesDunning, NO_DUNNING } from './dunning';
 import { PriceCatalog } from './price-catalog';
-import { isMissingResource, reasonOf } from './stripe-errors';
+import { isMissingResource } from './stripe-errors';
 import {
   heldForWorkspace,
   projectionOf,
@@ -141,7 +141,8 @@ export class BillingReconciler {
       );
     } catch (error) {
       this.logger.warn(
-        `the billing reconciliation report could not be kept for the operator metrics: ${reasonOf(error)}`,
+        'the billing reconciliation report could not be kept for the operator metrics',
+        error,
       );
     }
   }
@@ -158,7 +159,8 @@ export class BillingReconciler {
       return corrected ? 'corrected' : 'agreed';
     } catch (error) {
       this.logger.error(
-        `workspace ${workspace.id} could not be reconciled against Stripe, so it keeps ${workspace.plan}: ${reasonOf(error)}`,
+        `workspace ${workspace.id} could not be reconciled against Stripe, so it keeps ${workspace.plan}`,
+        error,
       );
       return 'unreachable';
     }
@@ -258,7 +260,8 @@ export class BillingReconciler {
     } catch (error) {
       if (!isMissingResource(error)) throw error;
       this.logger.error(
-        `workspace ${workspace.id} holds subscription ${workspace.subscriptionId} that Stripe has no record of: ${reasonOf(error)}`,
+        `workspace ${workspace.id} holds subscription ${workspace.subscriptionId} that Stripe has no record of`,
+        error,
       );
       return null;
     }
@@ -293,7 +296,8 @@ export class BillingReconciler {
     } catch (error) {
       if (!isMissingResource(error)) throw error;
       this.logger.error(
-        `workspace ${workspaceId} names stripe customer ${customerId} that Stripe has no record of: ${reasonOf(error)}`,
+        `workspace ${workspaceId} names stripe customer ${customerId} that Stripe has no record of`,
+        error,
       );
       return [];
     }

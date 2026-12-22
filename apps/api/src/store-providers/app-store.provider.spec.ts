@@ -300,7 +300,10 @@ describe('AppStoreProvider', () => {
       expect(result.pageExtractUnavailable).toBe(true);
       expect(result.subtitleUnavailable).toBe(false);
       expect(warn).toHaveBeenCalledWith(
-        'similar shelf unavailable for 1: serialized server data is not valid JSON',
+        'similar shelf unavailable for 1',
+        expect.objectContaining({
+          message: 'serialized server data is not valid JSON',
+        }),
       );
     } finally {
       warn.mockRestore();
@@ -325,7 +328,10 @@ describe('AppStoreProvider', () => {
       expect(result.similarShelf).toBeUndefined();
       expect(result.pageExtractUnavailable).toBe(false);
       expect(warn).toHaveBeenCalledWith(
-        'similar shelf unavailable for 1: similar shelf carries no item array',
+        'similar shelf unavailable for 1',
+        expect.objectContaining({
+          message: 'similar shelf carries no item array',
+        }),
       );
     } finally {
       warn.mockRestore();
@@ -577,7 +583,8 @@ describe('AppStoreProvider', () => {
     expect(result.pageExtractUnavailable).toBe(true);
     expect(page).toHaveBeenCalledTimes(3);
     expect(warn).toHaveBeenCalledWith(
-      'subtitle scrape failed for 1: product page rendered no listing',
+      'subtitle scrape failed for 1',
+      expect.objectContaining({ message: 'product page rendered no listing' }),
     );
     jest.useRealTimers();
     warn.mockRestore();

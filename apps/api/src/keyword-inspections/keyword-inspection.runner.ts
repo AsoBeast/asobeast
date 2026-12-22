@@ -17,9 +17,6 @@ import {
 const asJson = (value: unknown): Prisma.InputJsonValue =>
   value as Prisma.InputJsonValue;
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 @Injectable()
 export class KeywordInspectionRunner {
   private readonly logger = new Logger(KeywordInspectionRunner.name);
@@ -76,7 +73,7 @@ export class KeywordInspectionRunner {
   }
 
   async fail(id: string, error: unknown): Promise<void> {
-    this.logger.warn(`keyword inspection ${id} failed: ${messageOf(error)}`);
+    this.logger.warn(`keyword inspection ${id} failed`, error);
     await this.close(id, inspectionFailureOf(error));
   }
 

@@ -1862,7 +1862,8 @@ describe('ActionContextLoader', () => {
 
     expect(context.apps.map((app) => app.id)).toEqual(['app_1']);
     expect(logged).toHaveBeenCalledWith(
-      'skipping app app_2 in this action run: App app_2 not found',
+      'skipping app app_2 in this action run',
+      expect.objectContaining({ message: 'App app_2 not found' }),
     );
     logged.mockRestore();
   });

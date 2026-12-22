@@ -72,6 +72,7 @@ describe('KeywordDiscoverySweep', () => {
       await expect(sweep.run()).resolves.toBe(3);
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining('keyword discoveries of a,'),
+        expect.any(Error),
       );
     } finally {
       warn.mockRestore();

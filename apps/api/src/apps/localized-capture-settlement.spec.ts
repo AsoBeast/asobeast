@@ -184,7 +184,8 @@ describe('LocalizedCaptureSettlement', () => {
         settlement.settle(settlementOf({ released: true })),
       ).resolves.toBeUndefined();
       expect(warn).toHaveBeenCalledWith(
-        'the keyword field import of app app_1 waits for the next sync: redis down',
+        'the keyword field import of app app_1 waits for the next sync',
+        expect.objectContaining({ message: 'redis down' }),
       );
     } finally {
       warn.mockRestore();

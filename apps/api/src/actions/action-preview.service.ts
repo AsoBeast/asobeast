@@ -3,11 +3,7 @@ import { ActionEvidence, DailyBudget, isActionRule } from '@asobeast/shared';
 import { ListingDraft, MetadataService } from '../metadata/metadata.service';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  ActionContext,
-  ActionContextLoader,
-  messageOf,
-} from './action-context';
+import { ActionContext, ActionContextLoader } from './action-context';
 import { ActionMarketMetadata, auditMarkets } from './action-market-metadata';
 import {
   ActionPreview,
@@ -99,7 +95,8 @@ export class ActionPreviewService {
         this.metadata.auditForActions(appId, country, listings, draft),
       (country, error) =>
         this.logger.debug(
-          `no ${country} metadata for app ${appId} in this draft preview: ${messageOf(error)}`,
+          `no ${country} metadata for app ${appId} in this draft preview`,
+          error,
         ),
     );
   }

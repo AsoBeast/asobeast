@@ -119,7 +119,7 @@ export class MailerService {
           }),
       );
     } catch (error) {
-      this.logger.warn(`account mail delivery log failed: ${reason(error)}`);
+      this.logger.warn('account mail delivery log failed', error);
     }
   }
 

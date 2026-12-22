@@ -92,7 +92,8 @@ export class SupportAudit {
       );
     } catch (error) {
       this.logger.error(
-        `support audit ${id} could not record ${outcome}: ${messageOf(error)}`,
+        `support audit ${id} could not record ${outcome}`,
+        error,
       );
     }
   }

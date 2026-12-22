@@ -174,9 +174,8 @@ export class AscKeywordFieldSync {
       } catch (error) {
         if (error instanceof AscRateLimitedError) throw error;
         this.logger.warn(
-          `the keyword fields of app ${app.id} wait for the next sync: ${
-            error instanceof Error ? error.message : String(error)
-          }`,
+          `the keyword fields of app ${app.id} wait for the next sync`,
+          error,
         );
       }
     }
@@ -357,9 +356,8 @@ export class AscKeywordFieldSync {
     } catch (error) {
       if (error instanceof AscRateLimitedError) throw error;
       this.logger.warn(
-        `the primary locale of app ${app.id} waits for the next sync: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
+        `the primary locale of app ${app.id} waits for the next sync`,
+        error,
       );
       return null;
     }

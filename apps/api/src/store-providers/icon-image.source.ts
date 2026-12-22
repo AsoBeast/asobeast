@@ -13,9 +13,6 @@ const MAX_ICON_PIXELS = 4 * 1024 * 1024;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_LIMIT = 8;
 
-const reason = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 interface DecodedIcon {
   width: number;
   height: number;
@@ -68,7 +65,8 @@ export class IconImageSource {
     } catch (error) {
       if (storeDeadlinePassed()) return null;
       this.logger.warn(
-        `the icon pixel comparison of ${address} gave up and the change is recorded: ${reason(error)}`,
+        `the icon pixel comparison of ${address} gave up and the change is recorded`,
+        error,
       );
       return null;
     }

@@ -32,10 +32,6 @@ export interface MemberDirectory {
   };
 }
 
-function reasonOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 @Injectable()
 export class EmailAlertConfirmation {
   private readonly logger = new Logger(EmailAlertConfirmation.name);
@@ -122,7 +118,8 @@ export class EmailAlertConfirmation {
       await this.restore(alert, sentAt);
       await refund();
       this.logger.error(
-        `confirmation email for alert ${alert.id} failed: ${reasonOf(error)}`,
+        `confirmation email for alert ${alert.id} failed`,
+        error,
       );
       return 'failed';
     }
@@ -150,7 +147,8 @@ export class EmailAlertConfirmation {
       return 'lost';
     } catch (error) {
       this.logger.error(
-        `confirmation email for alert ${alert.id} not sent: ${reasonOf(error)}`,
+        `confirmation email for alert ${alert.id} not sent`,
+        error,
       );
       return 'failed';
     }
@@ -164,7 +162,8 @@ export class EmailAlertConfirmation {
       });
     } catch (error) {
       this.logger.error(
-        `confirmation email for alert ${alert.id} kept a send time it never used: ${reasonOf(error)}`,
+        `confirmation email for alert ${alert.id} kept a send time it never used`,
+        error,
       );
     }
   }

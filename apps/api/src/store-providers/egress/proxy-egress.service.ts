@@ -92,7 +92,8 @@ export class ProxyEgress implements OnModuleInit {
       await this.record(lease, store, meter, observation, unjudged);
     } catch (error) {
       this.logger.warn(
-        `could not record the outcome of endpoint ${lease.endpointId}: ${String(error)}`,
+        `could not record the outcome of endpoint ${lease.endpointId}`,
+        error,
       );
     }
     return unjudged ? null : observation.outcome;

@@ -269,7 +269,8 @@ describe('the Translator a module provides', () => {
 
     expect(logged).toHaveBeenCalledTimes(1);
     expect(logged).toHaveBeenCalledWith(
-      expect.stringContaining('en-XA mail.verificationMessage'),
+      'Worded in English because en-XA mail.verificationMessage failed',
+      expect.any(Error),
     );
     expect(capture).toHaveBeenCalledTimes(1);
     expect(capture).toHaveBeenCalledWith(expect.anything(), {

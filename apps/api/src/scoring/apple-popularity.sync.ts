@@ -51,7 +51,8 @@ export class ApplePopularitySync {
       } catch (error) {
         failed += 1;
         this.logger.warn(
-          `apple search popularity failed for ${country}: ${error instanceof Error ? error.message : String(error)}`,
+          `apple search popularity failed for ${country}`,
+          error,
         );
       }
     }

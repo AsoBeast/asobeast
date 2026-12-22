@@ -24,9 +24,7 @@ export function pageShelfOf(
     }
     return { items: shelf.items.map(similarShelfItemOf) };
   } catch (error) {
-    logger.warn(
-      `similar shelf unavailable for ${storeAppId}: ${messageOf(error)}`,
-    );
+    logger.warn(`similar shelf unavailable for ${storeAppId}`, error);
     return undefined;
   }
 }
@@ -50,8 +48,4 @@ function similarItemOf(item: PageSimilarItem): SearchItem {
       : {}),
     ...(item.rating !== null ? { ratingAvg: item.rating } : {}),
   };
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

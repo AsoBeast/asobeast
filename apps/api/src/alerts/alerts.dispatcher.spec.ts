@@ -991,7 +991,10 @@ describe('AlertsDispatcher records instant events', () => {
     await inWorkspace(() => dispatcher.dispatch(rankPayload));
 
     expectDelivered(add);
-    expect(warn).toHaveBeenCalledWith('alert record failed: database gone');
+    expect(warn).toHaveBeenCalledWith(
+      'alert record failed',
+      expect.objectContaining({ message: 'database gone' }),
+    );
     warn.mockRestore();
   });
 

@@ -596,7 +596,10 @@ describe('RetentionService', () => {
     await expect(service.prune()).rejects.toThrow(
       'data retention failed for every table',
     );
-    expect(error).toHaveBeenCalledWith('retention keywordRanking failed: boom');
+    expect(error).toHaveBeenCalledWith(
+      'retention keywordRanking failed',
+      expect.objectContaining({ message: 'boom' }),
+    );
   });
 });
 

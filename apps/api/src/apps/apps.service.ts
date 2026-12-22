@@ -166,7 +166,8 @@ export class AppsService {
       await this.setups.begin(app);
     } catch (error: unknown) {
       this.logger.error(
-        `could not start the guided setup of ${app.id}, so it opens as not started: ${reason(error)}`,
+        `could not start the guided setup of ${app.id}, so it opens as not started`,
+        error,
       );
     }
   }
@@ -176,7 +177,8 @@ export class AppsService {
       await this.firstRun.schedule(appId);
     } catch (error: unknown) {
       this.logger.error(
-        `could not schedule the first run for ${appId}, so its positions wait for the next daily run: ${reason(error)}`,
+        `could not schedule the first run for ${appId}, so its positions wait for the next daily run`,
+        error,
       );
     }
   }
@@ -186,7 +188,8 @@ export class AppsService {
       await this.discoveries.plan(appId);
     } catch (error: unknown) {
       this.logger.error(
-        `could not plan the first keyword discoveries of ${appId}, so they wait for the weekly job: ${reason(error)}`,
+        `could not plan the first keyword discoveries of ${appId}, so they wait for the weekly job`,
+        error,
       );
     }
   }
@@ -328,8 +331,4 @@ export class AppsService {
   ): Promise<SnapshotDiffResult | null> {
     return this.listingCapture.refreshListing(id, country);
   }
-}
-
-function reason(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

@@ -1,7 +1,6 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import { Queue } from 'bullmq';
-import { messageOf } from '../actions/action-context';
 import {
   ActionGenerationResult,
   ActionsGenerator,
@@ -55,7 +54,8 @@ export class WorkspaceActionRun {
       );
     } catch (error) {
       this.logger.warn(
-        `could not record the action run of ${workspaceId}: ${messageOf(error)}`,
+        `could not record the action run of ${workspaceId}`,
+        error,
       );
     }
   }

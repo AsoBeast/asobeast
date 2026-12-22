@@ -194,7 +194,10 @@ describe('IconImageSource', () => {
 
     await expect(source.compare(ICON_IN, ICON_IN)).resolves.toBeNull();
     expect(warn).toHaveBeenCalledWith(
-      `the icon pixel comparison of ${ICON_OUT} gave up and the change is recorded: the image request failed: fetch failed`,
+      `the icon pixel comparison of ${ICON_OUT} gave up and the change is recorded`,
+      expect.objectContaining({
+        message: 'the image request failed: fetch failed',
+      }),
     );
   });
 

@@ -86,6 +86,7 @@ describe('LocalizationSweep', () => {
       await expect(sweep.run()).resolves.toBe(2);
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining('localizations of a,'),
+        expect.any(Error),
       );
     } finally {
       warn.mockRestore();

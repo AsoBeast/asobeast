@@ -163,7 +163,8 @@ describe('AccountDeletionService', () => {
         data: { erasureClaimedAt: null },
       });
       expect(error).toHaveBeenCalledWith(
-        expect.stringMatching(/ws_due .*cus_1.*stripe is down/),
+        expect.stringMatching(/ws_due .*cus_1/),
+        expect.objectContaining({ message: 'stripe is down' }),
       );
       error.mockRestore();
     });

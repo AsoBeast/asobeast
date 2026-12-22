@@ -42,7 +42,9 @@ function disconnectWithin(client: PrismaClient): Promise<void> {
     client.$disconnect(),
     DISCONNECT_DEADLINE_MS,
     `gave up waiting ${DISCONNECT_DEADLINE_MS} ms for open database connections`,
-  ).catch((error: unknown) => logger.warn(String(error)));
+  ).catch((error: unknown) =>
+    logger.warn('the database client did not disconnect', error),
+  );
 }
 
 function openClient(connectionString: string, poolMax: number) {

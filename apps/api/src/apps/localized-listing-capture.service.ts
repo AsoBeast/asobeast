@@ -84,9 +84,6 @@ interface LocalizedListing {
   localization: AppStoreLocalization;
 }
 
-const reason = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 const onRequestPath = (): boolean => storeDeadlineEndsAt() !== null;
 
 const fitsBeforeDeadline = (now: number): boolean => {
@@ -197,7 +194,8 @@ export class LocalizedListingCapture {
             onRequestPath()
               ? 'it is read again in the background'
               : 'it waits for the next refresh'
-          }: ${reason(error)}`,
+          }`,
+          error,
         );
       }
     }
@@ -217,7 +215,8 @@ export class LocalizedListingCapture {
       } catch (error: unknown) {
         failed.push({ localization: read.localization, error });
         this.logger.warn(
-          `could not store the ${read.localization} listing of ${app.id} in ${market}: ${reason(error)}`,
+          `could not store the ${read.localization} listing of ${app.id} in ${market}`,
+          error,
         );
       }
     }

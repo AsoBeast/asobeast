@@ -19,9 +19,6 @@ interface PendingRelay {
   alertEvent: { event: string; payload: Prisma.JsonValue };
 }
 
-const reasonOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 export const relayJobOptions =
   (alertEventId: string): InstantJobOptions =>
   (channel, subscriptionId) => ({
@@ -45,9 +42,7 @@ export class InstantAlertRelay {
     try {
       workspaceIds = await this.workspacesAwaitingRelay();
     } catch (error) {
-      this.logger.warn(
-        `the instant alert relay waits for the next run: ${reasonOf(error)}`,
-      );
+      this.logger.warn('the instant alert relay waits for the next run', error);
       return 0;
     }
     let relayed = 0;
@@ -56,7 +51,8 @@ export class InstantAlertRelay {
         relayed += await this.workspace.run(workspaceId, () => this.relay(now));
       } catch (error) {
         this.logger.warn(
-          `workspace ${workspaceId} keeps its instant alerts for the next relay: ${reasonOf(error)}`,
+          `workspace ${workspaceId} keeps its instant alerts for the next relay`,
+          error,
         );
       }
     }
@@ -120,13 +116,15 @@ export class InstantAlertRelay {
   ): Promise<void> {
     if (row.attempts + 1 >= RELAY_MAX_ATTEMPTS) {
       this.logger.error(
-        `gave up on the ${row.alertEvent.event} alert ${row.alertEventId} after ${RELAY_MAX_ATTEMPTS} failed relays: ${reasonOf(error)}`,
+        `gave up on the ${row.alertEvent.event} alert ${row.alertEventId} after ${RELAY_MAX_ATTEMPTS} failed relays`,
+        error,
       );
       await this.settle(row.alertEventId);
       return;
     }
     this.logger.warn(
-      `the ${row.alertEvent.event} alert ${row.alertEventId} waits for the next relay: ${reasonOf(error)}`,
+      `the ${row.alertEvent.event} alert ${row.alertEventId} waits for the next relay`,
+      error,
     );
     await this.prisma.alertRelay.updateMany({
       where: { alertEventId: row.alertEventId },

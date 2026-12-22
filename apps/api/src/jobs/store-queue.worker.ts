@@ -83,16 +83,12 @@ export abstract class StoreQueueWorker
     } catch (error) {
       const retryAt = busyPoolRetryAt(job, error);
       if (retryAt !== null) {
-        this.logger.warn(
-          `delayed ${job.name} #${job.id}: ${(error as Error).message}`,
-        );
+        this.logger.warn(`delayed ${job.name} #${job.id}`, error);
         if (isDatabaseUnavailable(error)) await pause(retryAt - Date.now());
         await job.moveToDelayed(retryAt, token);
         throw new DelayedError();
       }
-      this.logger.warn(
-        `failed ${job.name} #${job.id}: ${(error as Error).message}`,
-      );
+      this.logger.warn(`failed ${job.name} #${job.id}`, error);
       throw withoutRetry(error);
     }
   }

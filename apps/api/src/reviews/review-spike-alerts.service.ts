@@ -41,9 +41,6 @@ interface JudgedDay {
 const datesOf = (reviews: readonly ReviewResult[]) =>
   reviews.map((review) => review.updatedAt);
 
-const reasonOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 @Injectable()
 export class ReviewSpikeAlerts {
   private readonly logger = new Logger(ReviewSpikeAlerts.name);
@@ -65,7 +62,8 @@ export class ReviewSpikeAlerts {
       const theme = await this.forecastTheme(app, day, pending).catch(
         (error: unknown) => {
           this.logger.warn(
-            `review theme for app ${app.id} on ${day} failed: ${reasonOf(error)}`,
+            `review theme for app ${app.id} on ${day} failed`,
+            error,
           );
           return null;
         },
