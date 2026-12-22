@@ -20,6 +20,7 @@ import { AlertsModule } from '../alerts/alerts.module';
 import { RateLimitModule } from './rate-limit/rate-limit.module';
 import { DailyCapacity } from '../jobs/daily-capacity.service';
 import { SignupCapacityGate } from './signup-capacity.gate';
+import { SignupGate } from './signup-gate';
 import { TrialClaimBackfill } from './trial-claim-backfill';
 import { TrialClaims } from './trial-claims';
 import { TrialOffers } from './trial-offers';
@@ -58,6 +59,7 @@ import { EntrySteps } from './entry-steps';
     VerificationMailer,
     RecoveryMailer,
     SignupCapacityGate,
+    SignupGate,
     DailyCapacity,
   ],
   exports: [

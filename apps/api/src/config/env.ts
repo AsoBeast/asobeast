@@ -245,6 +245,10 @@ export const EnvSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   AUTH_REGISTRATION_WORKSPACE: z.enum(['own', 'shared']).default('own'),
+  SIGNUPS_PER_VISITOR_PER_HOUR: z.preprocess(
+    blankAsUndefined,
+    z.coerce.number().int().min(0).default(10),
+  ),
   AUTH_COOKIE_SECURE: z
     .enum(['true', 'false'])
     .default('false')

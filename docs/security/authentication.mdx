@@ -88,6 +88,18 @@ While Redis cannot be reached an attempt cannot be counted, so these endpoints a
 
 Behind a reverse proxy, `TRUST_PROXY` decides what the client address is. Left at `0` behind a proxy, every browser shares the proxy's address and therefore one allowance. See [Hosting behind TLS and a reverse proxy](/security/hosting).
 
+### Limits on repeated sign ups
+
+An instance that sells plans and sends confirmation email also counts how many accounts one visitor creates.
+
+| What is counted | Allowed |
+| --- | --- |
+| Accounts one visitor creates | 10 an hour, set by `SIGNUPS_PER_VISITOR_PER_HOUR` |
+
+No count is shared between people, and there is no limit on sign ups for the whole instance, so one visitor who reaches the limit never stops another. A sign up that creates no account, for example because the address is already registered, is not counted.
+
+A visitor is a public client address, or the /64 of an IPv6 address. A private or missing address is never counted, because it belongs to a proxy or the web container rather than to a person, and one count for it would be one count for everybody. The limit therefore needs `TRUST_PROXY` to name the proxies in front of the web app and, separately, the ones in front of the API. See [Set TRUST_PROXY correctly](/security/hosting#set-trust_proxy-correctly).
+
 ## Recover a forgotten password
 
 Somebody who cannot remember their password asks for a recovery link from the sign in card and sets a new one without the operator touching the database. Redeeming the link signs out every session that account had open and revokes every personal API token it held. See [Account recovery](/security/account-recovery).

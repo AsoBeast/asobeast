@@ -47,6 +47,7 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { RetryAfterThrottlerGuard } from './rate-limit/retry-after-throttler.guard';
+import { visitorAddressOf } from './rate-limit/visitor-address';
 import { TrialOffers } from './trial-offers';
 
 @ApiTags('auth')
@@ -67,11 +68,16 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Register an account' })
   async register(
+    @Req() req: Request,
     @Body() dto: RegisterDto,
     @SignUpLocale() locale: Locale | null,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthUser> {
-    const { user, token } = await this.auth.register(dto, locale);
+    const { user, token } = await this.auth.register(
+      dto,
+      locale,
+      visitorAddressOf(req),
+    );
     res.cookie(SESSION_COOKIE, token, this.auth.cookieOptions());
     return this.auth.toAuthUser(user);
   }

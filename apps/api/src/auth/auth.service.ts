@@ -42,7 +42,9 @@ import { apiToken } from './bearer-token';
 import { isEntitled } from './entitlement';
 import type { ChangePasswordDto } from './dto/change-password.dto';
 import type { RegisterDto } from './dto/register.dto';
+import type { GiveBack } from './rate-limit/signup-repeat.limiter';
 import { SignupCapacityGate } from './signup-capacity.gate';
+import { SignupGate } from './signup-gate';
 import { termsAcceptance } from './terms-acceptance';
 import { lockRegistration } from './registration-lock';
 import type { LoginDto } from './dto/login.dto';
@@ -59,6 +61,7 @@ export class AuthService {
     private readonly config: ConfigService<Env, true>,
     private readonly crossTenant: CrossTenantAccess,
     private readonly signupCapacity: SignupCapacityGate,
+    private readonly signupGate: SignupGate,
     private readonly verification: EmailVerificationService,
     private readonly sessions: SessionStore,
     private readonly trialOffers: TrialOffers,
@@ -79,9 +82,15 @@ export class AuthService {
   async register(
     dto: RegisterDto,
     locale: Locale | null,
+    visitor: string | null,
   ): Promise<{ user: AccountUser; token: string }> {
     await this.signupCapacity.assertRoomForOneMore();
-    return this.beforeSignIn(() => this.createAccount(dto, locale));
+    const giveBack = await this.signupGate.admit(visitor);
+    return this.beforeSignIn(async () => {
+      const user = await this.createAccount(dto, locale, giveBack);
+      await this.verification.invite(user);
+      return { user, token: await this.openSession(user) };
+    });
   }
 
   private get ownWorkspacePerAccount(): boolean {
@@ -94,10 +103,23 @@ export class AuthService {
   private async createAccount(
     dto: RegisterDto,
     locale: Locale | null,
-  ): Promise<{ user: AccountUser; token: string }> {
+    giveBack: GiveBack,
+  ): Promise<AccountUser> {
+    try {
+      return await this.storeAccount(dto, locale);
+    } catch (error) {
+      await giveBack();
+      throw error;
+    }
+  }
+
+  private async storeAccount(
+    dto: RegisterDto,
+    locale: Locale | null,
+  ): Promise<AccountUser> {
     const email = normalizeEmail(dto.email);
     const passwordHash = await argon2.hash(dto.password);
-    const user = await this.prisma.withTransaction(async (tx) => {
+    return this.prisma.withTransaction(async (tx) => {
       await lockRegistration(tx);
       const bootstrap = (await tx.user.count()) === 0;
       if (!bootstrap && !this.registrationAllowed()) {
@@ -122,8 +144,6 @@ export class AuthService {
         include: { workspace: true },
       });
     });
-    await this.verification.invite(user);
-    return { user, token: await this.openSession(user) };
   }
 
   private async newWorkspace(
