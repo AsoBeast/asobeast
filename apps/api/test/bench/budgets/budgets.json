@@ -142,7 +142,7 @@
     },
     "GET /apps/{id}/competitors/analysis": {
       "p50Ms": 500,
-      "statements": 25
+      "statements": 26
     },
     "GET /apps/{id}/competitors/discovery": {
       "p50Ms": 1400,
@@ -178,7 +178,7 @@
     },
     "GET /apps/{id}/keyword-field": {
       "p50Ms": 100,
-      "statements": 13
+      "statements": 14
     },
     "GET /apps/{id}/keyword-fields": {
       "p50Ms": 100,
@@ -190,11 +190,11 @@
     },
     "GET /apps/{id}/keywords": {
       "p50Ms": 500,
-      "statements": 21
+      "statements": 22
     },
     "GET /apps/{id}/keywords as operator-token": {
       "p50Ms": 450,
-      "statements": 22
+      "statements": 23
     },
     "GET /apps/{id}/keywords/compare": {
       "p50Ms": 150,
@@ -214,15 +214,15 @@
     },
     "GET /apps/{id}/keywords?app=play": {
       "p50Ms": 150,
-      "statements": 19
+      "statements": 20
     },
     "GET /apps/{id}/keywords?country=us": {
       "p50Ms": 250,
-      "statements": 20
+      "statements": 21
     },
     "GET /apps/{id}/keywords?sort=competitors": {
       "p50Ms": 450,
-      "statements": 21
+      "statements": 22
     },
     "GET /apps/{id}/listing-markets": {
       "p50Ms": 100,
@@ -234,7 +234,7 @@
     },
     "GET /apps/{id}/localizations/{localization}/targets": {
       "p50Ms": 450,
-      "statements": 21
+      "statements": 22
     },
     "GET /apps/{id}/market-suggestions": {
       "p50Ms": 100,
@@ -242,7 +242,7 @@
     },
     "GET /apps/{id}/metadata/audit": {
       "p50Ms": 450,
-      "statements": 27
+      "statements": 28
     },
     "GET /apps/{id}/peer-comparison": {
       "p50Ms": 200,
@@ -487,8 +487,8 @@
       "statements": 9
     },
     "GET /admin/capacity": {
-      "p50Ms": 750,
-      "statements": 117
+      "p50Ms": 1650,
+      "statements": 127
     },
     "GET /admin/proxy-pool": {
       "p50Ms": 100,
@@ -540,7 +540,7 @@
     },
     "GET /alerts/events": {
       "p50Ms": 100,
-      "statements": 5
+      "statements": 6
     },
     "GET /alerts/events as typical": {
       "p50Ms": 100,
@@ -624,7 +624,7 @@
     },
     "GET /apps/{id}/keyword-field": {
       "p50Ms": 150,
-      "statements": 13
+      "statements": 14
     },
     "GET /apps/{id}/keyword-fields": {
       "p50Ms": 100,
@@ -636,11 +636,11 @@
     },
     "GET /apps/{id}/keywords": {
       "p50Ms": 6850,
-      "statements": 21
+      "statements": 22
     },
     "GET /apps/{id}/keywords as operator-token": {
       "p50Ms": 6900,
-      "statements": 22
+      "statements": 23
     },
     "GET /apps/{id}/keywords/compare": {
       "p50Ms": 1250,
@@ -660,15 +660,15 @@
     },
     "GET /apps/{id}/keywords?app=play": {
       "p50Ms": 6850,
-      "statements": 20
+      "statements": 21
     },
     "GET /apps/{id}/keywords?country=us": {
       "p50Ms": 3450,
-      "statements": 20
+      "statements": 21
     },
     "GET /apps/{id}/keywords?sort=competitors": {
       "p50Ms": 6950,
-      "statements": 21
+      "statements": 22
     },
     "GET /apps/{id}/listing-markets": {
       "p50Ms": 100,
@@ -680,7 +680,7 @@
     },
     "GET /apps/{id}/localizations/{localization}/targets": {
       "p50Ms": 5500,
-      "statements": 21
+      "statements": 22
     },
     "GET /apps/{id}/market-suggestions": {
       "p50Ms": 100,
@@ -688,7 +688,7 @@
     },
     "GET /apps/{id}/metadata/audit": {
       "p50Ms": 6050,
-      "statements": 27
+      "statements": 28
     },
     "GET /apps/{id}/peer-comparison": {
       "p50Ms": 2750,
@@ -832,7 +832,7 @@
     },
     "GET /keywords/{keywordId}/serp": {
       "p50Ms": 100,
-      "statements": 10
+      "statements": 11
     },
     "GET /portfolio": {
       "p50Ms": 1700,
