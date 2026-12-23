@@ -565,6 +565,29 @@ describe('App Store replies from App Store Connect (e2e)', () => {
       await expect(shownState()).resolves.toBe('replied');
     });
 
+    it('a withdrawn and discarded reply does not come back', async () => {
+      const { published } = await publishedPost();
+      await synced(published);
+      await withdraw();
+      await owner.delete(replyPath()).expect(204);
+
+      await unchangedBy(() => synced(published));
+      await expect(shownState()).resolves.toBe('needs_reply');
+
+      await synced({ ...published, responseId: 'resp-new' });
+      await expect(shownState()).resolves.toBe('replied');
+    });
+
+    it('a post after a withdrawal forgets the withdrawn reply', async () => {
+      await postReply();
+      await withdraw();
+      expect((await rowOf()).withdrawnResponseId).toBe('resp-posted');
+
+      await postReply('Another answer.');
+
+      expect((await rowOf()).withdrawnResponseId).toBeNull();
+    });
+
     it('a post made during the read wins', async () => {
       serve({ id: 'asc-1', text: 'An older reply.' });
       changeDuringRead(() => postReply());

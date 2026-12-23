@@ -9,6 +9,7 @@ export interface AnsweredRow {
   reviewedAt: Date | null;
   repliedAt: Date | null;
   replyText: string | null;
+  withdrawnResponseId: string | null;
   reply: {
     postedAt: Date | null;
     postedText: string | null;
@@ -67,7 +68,8 @@ export function appStoreReplyChanges(
 ): StoreReplyChanges {
   const { reply } = row;
   if (!reply?.postedAt) {
-    return reply?.storeResponseId === served.responseId
+    const withdrawn = [row.withdrawnResponseId, reply?.storeResponseId];
+    return withdrawn.includes(served.responseId)
       ? {}
       : storedReply(row, served, rating);
   }

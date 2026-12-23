@@ -795,6 +795,7 @@ model Review {
   app                 App          @relation(fields: [appId], references: [id], onDelete: Cascade)
   reviewId            String
   storeReviewId       String?
+  withdrawnResponseId String?
   userName            String?
   score               Int
   title               String?

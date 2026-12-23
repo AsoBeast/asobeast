@@ -244,6 +244,7 @@ describe('ReviewReplyPoster', () => {
     expect(writes.review).toEqual({
       repliedAt: postedAt,
       replyText: 'Thanks, fixed in 3.5',
+      withdrawnResponseId: null,
     });
     expect(connections.markReplyAccess).toHaveBeenCalledWith(
       'APP_STORE',
@@ -342,6 +343,7 @@ describe('ReviewReplyPoster', () => {
     expect(writes.review).toEqual({
       repliedAt: EDITED,
       replyText: 'Thanks, fixed in 3.5',
+      withdrawnResponseId: null,
     });
   });
 
@@ -357,7 +359,11 @@ describe('ReviewReplyPoster', () => {
       },
       {
         where: { id: 'rev-1', appId: 'app-1' },
-        data: { repliedAt: EDITED, replyText: 'Thanks, fixed in 3.5' },
+        data: {
+          repliedAt: EDITED,
+          replyText: 'Thanks, fixed in 3.5',
+          withdrawnResponseId: null,
+        },
       },
     ]);
   });
@@ -510,6 +516,7 @@ describe('ReviewReplyPoster', () => {
       replyText: null,
       firstRepliedAt: null,
       scoreAtReply: null,
+      withdrawnResponseId: 'response-1',
     });
   });
 
