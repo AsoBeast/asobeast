@@ -113,7 +113,9 @@ function scrubError(
     cause: walk(error.cause, literals, depth + 1, seen),
   });
   scrubbed.name = error.name;
-  if (error.stack) scrubbed.stack = scrubText(error.stack, literals);
+  if (typeof error.stack === 'string') {
+    scrubbed.stack = scrubText(error.stack, literals);
+  }
   keepErrorClass(scrubbed, error);
   const own = walk({ ...error }, literals, depth + 1, seen);
   return own !== null && typeof own === 'object'

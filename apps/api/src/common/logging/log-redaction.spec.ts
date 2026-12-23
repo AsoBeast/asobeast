@@ -121,6 +121,14 @@ describe('scrubSecrets', () => {
     expect(scrubSecrets(error, []).message).toBe('no rows');
   });
 
+  it('survives an error whose stack is not a string', () => {
+    const error = Object.assign(new Error('no rows'), {
+      stack: { frames: [] },
+    });
+
+    expect(scrubSecrets(error, []).message).toBe('no rows');
+  });
+
   it('walks arrays and leaves ordinary values alone', () => {
     expect(scrubSecrets({ counts: [1, 2, 3], ok: true }, [])).toEqual({
       counts: [1, 2, 3],
