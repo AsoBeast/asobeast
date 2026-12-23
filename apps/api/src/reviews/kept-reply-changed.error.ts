@@ -5,9 +5,9 @@ import {
 } from '@asobeast/shared';
 
 const CHANGED =
-  'The saved reply is not the one this page showed, so nothing was posted. Read it, then post again.';
+  'The saved reply is not the one this page showed, so nothing was saved or posted. Read it, then try again.';
 const DISCARDED =
-  'The saved reply was discarded, so nothing was posted. Save a reply, then post again.';
+  'The saved reply was discarded, so nothing was saved or posted. Reload the page, then try again.';
 
 export class KeptReplyChangedError extends Error {
   readonly detail: KeptReplyChangedDetail;

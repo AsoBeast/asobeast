@@ -16,4 +16,14 @@ export class ReviewReplyPatchDto implements ReviewReplyPatchRequest {
   @IsOptional()
   @IsBoolean()
   replied?: boolean;
+
+  @ApiPropertyOptional({
+    maxLength: REVIEW_REPLY_MAX_CHARS,
+    description:
+      'The saved text the person started from, empty for none. Changes nothing when another text is saved now',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(REVIEW_REPLY_MAX_CHARS)
+  shownText?: string;
 }

@@ -67,6 +67,7 @@ export interface ReviewReplyDraftResult {
 export interface ReviewReplyPatchRequest {
   text?: string;
   replied?: boolean;
+  shownText?: string;
 }
 
 export interface ReviewReplyBulkMarkRequest {

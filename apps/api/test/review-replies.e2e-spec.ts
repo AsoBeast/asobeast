@@ -164,6 +164,32 @@ describe('Review replies (e2e)', () => {
     expect(list.counts?.drafted).toBe(1);
   });
 
+  it('changes nothing when another text was saved meanwhile', async () => {
+    const path = `/apps/${appStore.appId}/reviews/${appStore.reviewId}/reply`;
+    await api.patch(path).send({ text: 'Theirs' }).expect(200);
+
+    const refused = await api
+      .patch(path)
+      .send({ text: 'Mine', shownText: '' })
+      .expect(409);
+
+    expect((refused.body as ApiErrorEnvelope).keptReply).toMatchObject({
+      code: 'KEPT_REPLY_CHANGED',
+      text: 'Theirs',
+      review: { id: appStore.reviewId, reply: { text: 'Theirs' } },
+    });
+    await api
+      .patch(path)
+      .send({ replied: true, shownText: 'Older' })
+      .expect(409);
+    await api
+      .patch(path)
+      .send({ text: 'Mine', shownText: 'Theirs' })
+      .expect(200);
+    await api.patch(path).send({ text: 'Older client' }).expect(200);
+    await api.patch(path).send({ text: 'Mine', shownText: 5 }).expect(400);
+  });
+
   it('marks and unmarks a review', async () => {
     await api
       .patch(replyPath(appStore))
@@ -540,6 +566,46 @@ describe('Review replies (e2e)', () => {
 
       await expect(held.mark).rejects.toBeInstanceOf(NotFoundException);
       expect(await replyOf(deleted)).toBeNull();
+    });
+
+    it('keeps a text saved while the review is being marked', async () => {
+      const [marked] = await seedReviews(appStore.appId, 1);
+      const waitForLock = async () => {
+        for (let attempt = 0; attempt < 250; attempt += 1) {
+          const [{ waiting }] = await prisma.$queryRaw<{ waiting: bigint }[]>`
+            SELECT COUNT(*) AS waiting
+            FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'
+          `;
+          if (waiting > 0n) return;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        throw new Error('The save never waited on the mark');
+      };
+
+      const { save } = await prisma.$transaction(async (tx) => {
+        await tx.reviewReply.create({
+          data: {
+            reviewId: marked,
+            appId: appStore.appId,
+            workspaceId: DEFAULT_WORKSPACE_ID,
+            text: '',
+            repliedAt: new Date(),
+          },
+        });
+        const saving = api
+          .patch(`/apps/${appStore.appId}/reviews/${marked}/reply`)
+          .send({ text: 'Typed meanwhile', shownText: '' })
+          .then((response) => response);
+        await waitForLock();
+        return { save: saving };
+      });
+
+      expect((await save).status).toBe(200);
+      expect(await replyOf(marked)).toMatchObject({
+        text: 'Typed meanwhile',
+        repliedAt: expect.any(Date) as Date,
+      });
     });
 
     it('refuses more ids than the limit, none at all and a missing mark', async () => {
