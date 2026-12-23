@@ -105,7 +105,7 @@ describe('DefaultAlertsService.createFor', () => {
 
     expect(rankingFind).toHaveBeenCalledWith({
       where: {
-        date: new Date('2026-11-04T00:00:00.000Z'),
+        date: { gte: new Date('2026-11-04T00:00:00.000Z') },
         app: { isCompetitor: false },
       },
       select: { appId: true },
