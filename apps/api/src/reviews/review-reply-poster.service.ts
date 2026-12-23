@@ -347,6 +347,7 @@ export class ReviewReplyPoster {
         : null;
       if (found) return { found };
     }
+    await api.signIn();
     const reply = await this.write(app.store, posting, () =>
       api.reply(app.storeAppId, review.reviewId, posting.text),
     );

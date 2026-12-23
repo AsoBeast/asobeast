@@ -149,7 +149,7 @@ export function useReplyComposer({
     startFrom(from);
     if (doing === "mark") markFrom(from);
     else if (doing === "post")
-      send(kept ? conflict.storeReply : storeReply, from);
+      send(kept ? conflict.storeReply : change.text, from);
     else keepSaving(from);
   };
 
