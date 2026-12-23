@@ -55,7 +55,7 @@ export const ALREADY_SUBSCRIBED =
   'This workspace already has a subscription. Change the plan or cancel it in the billing portal instead of buying a second one.';
 
 export const SUBSCRIPTION_NEEDS_ATTENTION =
-  'This workspace already has a subscription that is not collecting. Add a payment method in the billing portal to switch it back on rather than buying a second one.';
+  'This workspace already has a subscription that is not collecting. Pay the open invoice in the billing portal, or add a payment method if none is open, to switch it back on rather than buying a second one.';
 
 export const PAYMENT_PENDING =
   'Your last payment is still being confirmed. This usually takes a minute; if it has not completed within a day the attempt expires and you can try again.';

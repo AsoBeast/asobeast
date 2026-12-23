@@ -15,6 +15,7 @@ import { BillingService } from './billing.service';
 import { PriceCatalog } from './price-catalog';
 import { StripeService } from './stripe.service';
 import type { FirstPayment } from './first-payment';
+import type { UnpaidRecovery } from './unpaid-recovery';
 import type { TrialStarts } from './trial-starts';
 import { WORKSPACE_METADATA_KEY } from './workspace-link';
 
@@ -120,6 +121,9 @@ function build(held: Stripe.Subscription[]) {
     {
       record: () => Promise.resolve(new Date('2026-09-01')),
     } as unknown as FirstPayment,
+    {
+      settled: (held: Stripe.Subscription) => Promise.resolve(held),
+    } as unknown as UnpaidRecovery,
   );
 
   const service = new BillingService(
