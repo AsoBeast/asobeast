@@ -5,10 +5,20 @@ import {
   withdrawReviewReply,
 } from "./reviews";
 
-function stubFetch(): { url: string; method: string | undefined }[] {
-  const sent: { url: string; method: string | undefined }[] = [];
+interface Sent {
+  url: string;
+  method: string | undefined;
+  body?: unknown;
+}
+
+function stubFetch(): Sent[] {
+  const sent: Sent[] = [];
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
-    sent.push({ url: String(input), method: init?.method });
+    sent.push({
+      url: String(input),
+      method: init?.method,
+      ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+    });
     return Promise.resolve(
       new Response(JSON.stringify({ review: {} }), {
         status: 200,
@@ -24,10 +34,13 @@ afterEach(() => {
 });
 
 describe("review reply posting calls", () => {
-  it("posts and withdraws the kept reply of a review", async () => {
+  it("posts what the person saw and withdraws the kept reply of a review", async () => {
     const sent = stubFetch();
 
-    await postReviewReply("app-1", "rev/1");
+    await postReviewReply("app-1", "rev/1", {
+      text: "Thanks",
+      storeReply: null,
+    });
     await withdrawReviewReply("app-1", "rev/1");
 
     expect(sent).toEqual([
@@ -36,6 +49,11 @@ describe("review reply posting calls", () => {
           /\/apps\/app-1\/reviews\/rev%2F1\/reply\/post$/,
         ),
         method: "POST",
+        body: {
+          onlyIfUnchanged: true,
+          shownText: "Thanks",
+          shownStoreReply: null,
+        },
       },
       {
         url: expect.stringMatching(

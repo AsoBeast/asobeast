@@ -1077,6 +1077,7 @@ function replyAnswer(
     json(res, error.status, {
       ...errorEnvelope(error.status, path, error.message),
       ...(error.storeReply ? { storeReply: error.storeReply } : {}),
+      ...(error.keptReply ? { keptReply: error.keptReply } : {}),
     });
   }
 }

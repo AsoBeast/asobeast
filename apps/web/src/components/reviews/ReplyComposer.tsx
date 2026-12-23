@@ -8,12 +8,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { storeLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PostReplyDialog } from "./PostReplyDialog";
+import { ReplyChangedDialog } from "./ReplyChangedDialog";
 import { ReplyConfirmDialog } from "./ReplyConfirmDialog";
 import { ReplyDraftControls } from "./ReplyDraftControls";
 import { ReplyFooter, StoreReplyNotice } from "./ReplyStoreNotes";
 import { ReplyTemplatesMenu } from "./ReplyTemplatesMenu";
 import { SaveAndNextButton } from "./SaveAndNextButton";
-import { StoreReplyChangedDialog } from "./StoreReplyChangedDialog";
 import { UnfilledVariablesLine } from "./UnfilledVariablesLine";
 import { WithdrawReplyButton } from "./WithdrawReplyButton";
 import type { ReplyMeasure } from "./reply-text";
@@ -194,10 +194,11 @@ export function ReplyComposer({
     marked,
     posted,
     saveIfChanged,
+    saveOnLeave,
     copy,
     toggleMark,
     discard,
-    storeReply,
+    changedReply,
     publish,
     retract,
   } = useReplyComposer({ appId, review, store });
@@ -235,7 +236,7 @@ export function ReplyComposer({
         drafting={draft.drafting}
         locked={going}
         onChange={setText}
-        onBlur={() => void saveIfChanged().catch(() => null)}
+        onBlur={saveOnLeave}
       />
       <div className="flex flex-wrap items-center gap-2">
         {actions.post ? (
@@ -307,8 +308,8 @@ export function ReplyComposer({
         </Button>
       </div>
       <ReplyFooter access={access} store={store} posted={posted} />
-      <StoreReplyChangedDialog
-        {...storeReply}
+      <ReplyChangedDialog
+        {...changedReply}
         store={store}
         text={trimmed}
         textRef={textRef}

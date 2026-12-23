@@ -1,4 +1,5 @@
 import {
+  type ApiErrorEnvelope,
   countChars,
   countMaxLengthChars,
   QUERY_BOUNDS,
@@ -19,6 +20,8 @@ import {
   type ReviewReplyStats,
   type ReviewTranslation,
   type Store,
+  KEPT_REPLY_CHANGED,
+  type KeptReplyChangedDetail,
   STORE_REPLY_CHANGED,
   type StoreReplyChangedDetail,
   UNKNOWN_LANGUAGE,
@@ -99,18 +102,22 @@ const keyOf = (appId: string, reviewId: string) => `${appId}:${reviewId}`;
 const storeLabel = (store: Store) =>
   store === "GOOGLE_PLAY" ? "Google Play" : "App Store";
 
+type ChangedReply = Pick<ApiErrorEnvelope, "storeReply" | "keptReply">;
+
 export class ReplyRefusal extends Error {
   readonly status: number;
   readonly storeReply?: StoreReplyChangedDetail;
+  readonly keptReply?: KeptReplyChangedDetail;
 
   constructor(
     message: string,
     status = 400,
-    storeReply?: StoreReplyChangedDetail,
+    { storeReply, keptReply }: ChangedReply = {},
   ) {
     super(message);
     this.status = status;
     this.storeReply = storeReply;
+    this.keptReply = keptReply;
   }
 }
 
@@ -289,10 +296,34 @@ function refuseStoreChange(
   });
   if (review.reply) replies.set(key, { ...review.reply, post: null });
   throw new ReplyRefusal(STORE_REPLY_REFUSAL, 409, {
-    code: STORE_REPLY_CHANGED,
-    text: live,
-    review: withReply(appId, review),
+    storeReply: {
+      code: STORE_REPLY_CHANGED,
+      text: live,
+      review: withReply(appId, review),
+    },
   });
+}
+
+function refuseUnseen(
+  review: ReviewItem,
+  { shownText, shownStoreReply }: ReviewReplyPostRequest,
+): void {
+  const kept = review.reply?.text.trim() ?? "";
+  const known = review.replyText ?? null;
+  if (shownText !== undefined && shownText !== kept) {
+    throw new ReplyRefusal("The saved reply changed.", 409, {
+      keptReply: { code: KEPT_REPLY_CHANGED, text: kept || null, review },
+    });
+  }
+  if (
+    shownStoreReply !== undefined &&
+    known !== shownStoreReply &&
+    known !== kept
+  ) {
+    throw new ReplyRefusal(STORE_REPLY_REFUSAL, 409, {
+      storeReply: { code: STORE_REPLY_CHANGED, text: known, review },
+    });
+  }
 }
 
 export function postReply(
@@ -301,12 +332,14 @@ export function postReply(
   review: ReviewItem,
   {
     outcome,
-    onlyIfUnchanged,
+    ...request
   }: ReviewReplyPostRequest & { outcome: string | undefined },
 ): ReviewReplyPostResult {
   const refused = outcome ? POST_FAILURES.get(outcome) : undefined;
   if (refused) throw new ReplyRefusal(refused.message, refused.status);
-  if (outcome && onlyIfUnchanged) refuseStoreChange(appId, review, outcome);
+  refuseUnseen(review, request);
+  if (outcome && request.onlyIfUnchanged)
+    refuseStoreChange(appId, review, outcome);
   const text = review.reply?.text.trim();
   if (!review.reply || !text) {
     throw new ReplyRefusal("Save a reply before posting it.");
