@@ -377,6 +377,67 @@ describe('Checking the store before a reply is posted (e2e)', () => {
       await post(target()).expect(200);
     });
 
+    it('posts nothing when the saved text is not the one the person read', async () => {
+      await rewrite(target(), 'A half written note');
+
+      const { keptReply } = (
+        await post(target(), { shownText: DRAFT }).expect(409)
+      ).body as ApiErrorEnvelope;
+
+      expect(keptReply).toMatchObject({
+        code: 'KEPT_REPLY_CHANGED',
+        text: 'A half written note',
+        review: {
+          id: target().reviewId,
+          reply: { text: 'A half written note' },
+        },
+      });
+      expect(sentReplies(target())).toHaveLength(0);
+      await post(target(), { shownText: 'A half written note' }).expect(200);
+    });
+
+    it('says when the saved reply was discarded meanwhile', async () => {
+      await owner.delete(replyPath(target())).expect(204);
+
+      const { keptReply } = (
+        await post(target(), { shownText: DRAFT }).expect(409)
+      ).body as ApiErrorEnvelope;
+
+      expect(keptReply).toMatchObject({ text: null });
+      expect(sentReplies(target())).toHaveLength(0);
+    });
+
+    it('posts nothing over a stored reply the page did not show', async () => {
+      await storedReply(target(), THEIRS);
+      storeHolds(target(), THEIRS);
+
+      const { storeReply } = (
+        await post(target(), {
+          onlyIfUnchanged: true,
+          shownText: DRAFT,
+          shownStoreReply: null,
+        }).expect(409)
+      ).body as ApiErrorEnvelope;
+
+      expect(storeReply).toMatchObject({
+        code: 'STORE_REPLY_CHANGED',
+        text: THEIRS,
+      });
+      expect(sentReplies(target())).toHaveLength(0);
+      await post(target(), {
+        onlyIfUnchanged: true,
+        shownText: DRAFT,
+        shownStoreReply: THEIRS,
+      }).expect(200);
+      expect(sentReplies(target())).toHaveLength(1);
+    });
+
+    it('refuses shown values that are no text', async () => {
+      await post(target(), { shownText: 5 }).expect(400);
+      await post(target(), { shownStoreReply: 5 }).expect(400);
+      expect(sentReplies(target())).toHaveLength(0);
+    });
+
     it('does not read the store without the flag', async () => {
       storeHolds(target(), THEIRS);
 

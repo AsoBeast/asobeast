@@ -28,6 +28,7 @@ import {
 } from '../store-providers/errors';
 import { ProxyPoolStoppingError } from '../store-providers/egress/proxy-pool.service';
 import { UnknownChartGenreError } from '../charts/chart-key';
+import { KeptReplyChangedError } from '../reviews/kept-reply-changed.error';
 import { StoreReplyChangedError } from '../reviews/store-reply-changed.error';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 
@@ -253,6 +254,26 @@ describe('AllExceptionsFilter', () => {
       });
     },
   );
+
+  it.each([
+    ['another text', 'Their draft', 'not the one this page showed'],
+    ['no text', null, 'was discarded'],
+  ])('answers 409 when the saved reply holds %s', (_, text, message) => {
+    const review = {
+      id: 'rev-1',
+      reply: text === null ? null : { text },
+    } as ReviewItem;
+
+    const { status, envelope } = capture(new KeptReplyChangedError(review));
+
+    expect(status).toBe(HttpStatus.CONFLICT);
+    expect(envelope).toMatchObject({
+      statusCode: 409,
+      error: 'Conflict',
+      message: expect.stringContaining(message) as string,
+      keptReply: { code: 'KEPT_REPLY_CHANGED', text, review },
+    });
+  });
 
   it('challenges an unauthenticated caller to present a bearer token', () => {
     const { headers } = capture(new UnauthorizedException());
