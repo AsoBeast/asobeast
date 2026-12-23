@@ -18,6 +18,7 @@ import { chartKeyOf } from '../charts/chart-key';
 import { CheckCategoryPayload } from '../jobs/jobs.types';
 import { CategoryRankHistoryQueryDto } from './dto/category-rank-history-query.dto';
 import { LATEST_HOME_LISTING } from '../apps/listing';
+import { newestHomeRaws } from '../apps/newest-home-snapshots';
 import { type ChartRef, isRankedIn, rankedChartsOf } from './ranked-charts';
 import { ChartAlertsService } from './chart-alerts.service';
 import { chartMoveScope } from './chart-move-scope';
@@ -251,20 +252,17 @@ export class CategoryRanksService {
         storeAppId: true,
         country: true,
         store: true,
-        snapshots: {
-          ...LATEST_HOME_LISTING,
-          select: { raw: true },
-        },
       },
     });
+    const raws = await newestHomeRaws(
+      this.prisma,
+      apps.map(({ id }) => id),
+    );
 
     const rows: AppBucketRow[] = [];
     for (const app of apps) {
-      const snapshot = app.snapshots[0];
-      if (!snapshot) {
-        continue;
-      }
-      const genre = primaryGenreKey(app.store, snapshot.raw);
+      const raw = raws.get(app.id);
+      const genre = primaryGenreKey(app.store, raw);
       if (genre === null) {
         continue;
       }
@@ -276,7 +274,7 @@ export class CategoryRanksService {
         storeAppId: app.storeAppId,
         country: app.country,
         store: app.store,
-        collections: [isPaid(snapshot.raw) ? 'paid' : 'free', 'grossing'],
+        collections: [isPaid(raw) ? 'paid' : 'free', 'grossing'],
         genre,
       });
     }
