@@ -166,6 +166,8 @@ export function trialingSubscription(
   return { ...TRIALING, ...overrides };
 }
 
+const SESSION_LIFE_SECONDS = 86_400;
+
 export function checkoutSession(
   overrides: Partial<Stripe.Checkout.Session>,
 ): Stripe.Checkout.Session {
@@ -332,6 +334,8 @@ export function fakeStripe(): FakeStripe {
               : null,
             ui_mode: embedded ? 'embedded_page' : 'hosted_page',
             client_reference_id: params.client_reference_id ?? null,
+            metadata: params.metadata as Stripe.Metadata,
+            expires_at: Math.floor(Date.now() / 1000) + SESSION_LIFE_SECONDS,
           });
           fake.sessions.set(id, session);
           return respond(session);

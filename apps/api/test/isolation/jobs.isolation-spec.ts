@@ -114,7 +114,7 @@ describe('Job isolation', () => {
 
     const result = await fixture.app
       .get(AlertFlushService)
-      .flushEveryWorkspace();
+      .flushEveryWorkspace(new Date());
     expect(result.flushed).toBe(2);
 
     const delivered = (await deliveriesOn(QUEUES.ALERTS)).map(
