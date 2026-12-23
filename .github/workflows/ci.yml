@@ -37,6 +37,7 @@ jobs:
       - run: pnpm check:compose-web-origin
       - run: pnpm check:compose-redis
       - run: pnpm check:compose-postgres
+      - run: pnpm check:issue-claims
       - run: pnpm check:env-documented
       - run: pnpm check:image-defaults
       - run: pnpm check:playwright-image

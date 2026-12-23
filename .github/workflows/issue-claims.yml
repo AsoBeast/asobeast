@@ -18,6 +18,9 @@ on:
 
 permissions: {}
 
+env:
+  PART_OF: 'def part_of: (. // "") | gsub("<!--.*?(-->|$)"; ""; "p") | [scan("(?i)\\bpart of:?\\s+#([0-9]+)\\b") | .[0] | tonumber] | unique;'
+
 jobs:
   claims:
     name: claims
@@ -123,12 +126,14 @@ jobs:
           encoded() { jq -rn --arg v "$1" '$v|@uri'; }
           listed() { grep -qxF "$1" <<<"$2"; }
 
-          references=$(gh pr view "$PR" --json closingIssuesReferences)
+          references=$(gh pr view "$PR" --json body,closingIssuesReferences)
           linked=$(jq -r --arg repo "$GH_REPO" '.closingIssuesReferences[] | select("\(.repository.owner.login)/\(.repository.name)" == $repo) | .number' <<<"$references")
+          steps=$(jq -r "$PART_OF"'.body | part_of | .[]' <<<"$references")
 
-          held_now() {
-            gh api -X GET --paginate "$issues_api" -f state=open -f assignee="$AUTHOR" -f per_page=100 --jq '[.[] | select(.pull_request | not)] | length' | jq -s 'add // 0'
+          held_issues() {
+            gh api -X GET --paginate "$issues_api" -f state=open -f assignee="$AUTHOR" -f per_page=100 --jq '.[] | select(.pull_request | not) | .number'
           }
+          held_now() { held_issues | jq -s 'length'; }
           was_released() {
             gh api --paginate "$issues_api/$1/comments" --jq '.[] | {user: .user.login, body}' | jq -s --arg a "$AUTHOR" --arg bot "$BOT_LOGIN" --arg maintainers "$MAINTAINERS" '
               ($maintainers | split(",")) as $team
@@ -179,6 +184,16 @@ jobs:
             claimed=true
           done
 
+          if [ -n "$steps" ]; then
+            held=$(held_issues)
+            for issue in $steps; do
+              if listed "$issue" "$held"; then
+                gh api "$issues_api/$issue/labels" -f "labels[]=$PIN_LABEL" >/dev/null
+                claimed=true
+              fi
+            done
+          fi
+
           case "$ASSOCIATION" in
             OWNER|MEMBER|COLLABORATOR) exit 0 ;;
           esac
@@ -196,7 +211,7 @@ jobs:
 
           if ! listed "$FLAG_LABEL" "$pr_labels"; then
             gh api "$issues_api/$PR/labels" -f "labels[]=$FLAG_LABEL" >/dev/null
-            gh pr comment "$PR" --body "Thanks for the pull request. It does not close an accepted issue that is free or assigned to you, so it is labelled \`unclaimed\` and a maintainer reviews it once that is sorted. Add \`Closes #123\` for an open \`help wanted\` issue nobody holds, or comment \`/take\` on that issue if the bot could not assign you, then push or edit this description to check again. See [the workflow](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow). A maintainer labels typo and broken link fixes \`no issue needed\` instead."
+            gh pr comment "$PR" --body "Thanks for the pull request. It does not close an accepted issue that is free or assigned to you, so it is labelled \`unclaimed\` and a maintainer reviews it once that is sorted. Add \`Closes #123\` for an open \`help wanted\` issue nobody holds, write \`Part of #123\` for one step of an open issue assigned to you, or comment \`/take\` on that issue if the bot could not assign you, then push or edit this description to check again. See [the workflow](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow). A maintainer labels typo and broken link fixes \`no issue needed\` instead."
           fi
 
   sweep:
@@ -220,16 +235,19 @@ jobs:
           set -euo pipefail
           owner="${GH_REPO%/*}"
           name="${GH_REPO#*/}"
-          query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){defaultBranchRef{name} pullRequest(number:$n){baseRefName author{login} labels(first:50){nodes{name}} closingIssuesReferences(first:100){nodes{repository{nameWithOwner} assignees(first:10){nodes{login}}}}}}}'
+          query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){defaultBranchRef{name} pullRequest(number:$n){baseRefName body author{login} labels(first:50){nodes{name}} closingIssuesReferences(first:100){nodes{repository{nameWithOwner} assignees(first:10){nodes{login}}}}}}}'
+          held=$(gh api -X GET --paginate "repos/$GH_REPO/issues" -f state=open -f assignee='*' -f per_page=100 --jq '.[] | select(.pull_request | not) | {number, assignees: [.assignees[].login]}' | jq -cs .)
           prs=$(gh api -X GET --paginate "repos/$GH_REPO/issues" -f state=open -f labels="$COMMUNITY_LABEL" -f per_page=100 --jq '.[] | select(.pull_request) | .number')
           for pr in $prs; do
             details=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$pr" --jq '.data.repository | .pullRequest + {defaultBranch: .defaultBranchRef.name}')
-            verdict=$(jq -r --arg repo "$GH_REPO" --arg flag "$FLAG_LABEL" --arg exempt "$EXEMPT_LABEL" '
+            verdict=$(jq -r --arg repo "$GH_REPO" --arg flag "$FLAG_LABEL" --arg exempt "$EXEMPT_LABEL" --argjson held "$held" "$PART_OF"'
               (.author.login // "") as $author
+              | (.body | part_of) as $steps
               | ([.labels.nodes[].name]) as $labels
               | ($labels | index($flag) != null) as $flagged
               | ($labels | index($exempt) != null) as $exempted
-              | ([.closingIssuesReferences.nodes[] | select(.repository.nameWithOwner == $repo and ([.assignees.nodes[].login] | index($author)))] | length > 0) as $covered
+              | (any(.closingIssuesReferences.nodes[]; .repository.nameWithOwner == $repo and ([.assignees.nodes[].login] | index($author)))
+                  or any($held[]; (.number as $n | $steps | index($n)) and (.assignees | index($author)))) as $covered
               | if .baseRefName != .defaultBranch then "keep"
                 elif $covered or $exempted then (if $flagged then "clear" else "keep" end)
                 elif $flagged then "keep"
@@ -238,7 +256,7 @@ jobs:
             case "$verdict" in
               flag)
                 gh api "repos/$GH_REPO/issues/$pr/labels" -f "labels[]=$FLAG_LABEL" >/dev/null
-                gh pr comment "$pr" --body "This pull request no longer closes an issue assigned to its author, so it is labelled \`unclaimed\`. Claim the issue again with \`/take\`, or ask a maintainer, then push or edit this description to check again."
+                gh pr comment "$pr" --body "This pull request no longer closes, or is part of, an open issue assigned to its author, so it is labelled \`unclaimed\`. Claim the issue again with \`/take\`, or ask a maintainer, then push or edit this description to check again."
                 ;;
               clear)
                 for label in "$STALE_LABEL" "$FLAG_LABEL"; do
@@ -279,13 +297,15 @@ jobs:
           pin=$(jq -rn --arg v "$PIN_LABEL" '$v|@uri')
           query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){labels(first:50){nodes{name}} assignees(first:10){nodes{login}} closedByPullRequestsReferences(first:100,includeClosedPrs:false){nodes{state isDraft updatedAt author{login}}}}}}'
           open_issues() { gh api -X GET --paginate "repos/$GH_REPO/issues" -f state=open -f labels="$1" -f per_page=100 --jq '.[] | select(.pull_request | not) | .number'; }
+          steps=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[] | select(.base.ref == .base.repo.default_branch) | {body, isDraft: .draft, updatedAt: .updated_at, author: {login: .user.login}}' | jq -cs "$PART_OF"'map({issues: (.body | part_of), isDraft, updatedAt, author} | select(.issues != []))')
           claimed=$(open_issues "$CLAIM_LABEL")
           pinned=$(open_issues "$PIN_LABEL")
           for issue in $(printf '%s\n%s\n' "$claimed" "$pinned" | sort -un); do
             issue_state=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$issue" --jq '.data.repository.issue')
-            verdict=$(jq -r --arg pin "$PIN_LABEL" --argjson idle "$((DRAFT_IDLE_DAYS * 86400))" '
+            verdict=$(jq -r --arg pin "$PIN_LABEL" --argjson idle "$((DRAFT_IDLE_DAYS * 86400))" --argjson issue "$issue" --argjson steps "$steps" '
               ([.assignees.nodes[].login]) as $assignees
-              | ([.closedByPullRequestsReferences.nodes[] | select(.state == "OPEN" and ((.author.login // "") as $a | $assignees | index($a)) and ((.isDraft | not) or (.updatedAt | fromdateiso8601) > now - $idle))] | length > 0) as $covered
+              | ([.closedByPullRequestsReferences.nodes[] | select(.state == "OPEN")] + [$steps[] | select(.issues | index($issue))]) as $pulls
+              | any($pulls[]; ((.author.login // "") as $a | $assignees | index($a)) and ((.isDraft | not) or (.updatedAt | fromdateiso8601) > now - $idle)) as $covered
               | ([.labels.nodes[].name] | index($pin) != null) as $has_pin
               | if $covered and ($has_pin | not) then "add" elif ($covered | not) and $has_pin then "remove" else "keep" end
             ' <<<"$issue_state")
