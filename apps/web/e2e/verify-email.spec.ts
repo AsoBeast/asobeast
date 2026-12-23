@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { AuthUser } from "@asobeast/shared";
+import type { ApiErrorEnvelope, AuthUser } from "@asobeast/shared";
 import { activateTwiceInOneTask, hydrated } from "./hydrated.mts";
 import { fulfillJson, seedSession } from "./plan-helpers.mts";
 import { expect, test } from "./session.mts";
@@ -51,11 +51,15 @@ async function routeVerify(
   return posts;
 }
 
-async function routeResend(page: Page) {
+async function routeResend(page: Page, refusal?: ApiErrorEnvelope) {
   const posts: string[] = [];
   await page.route("**/api/backend/auth/verify/resend", async (route) => {
     posts.push(route.request().url());
-    await route.fulfill({ status: 204, body: "" });
+    await route.fulfill(
+      refusal
+        ? fulfillJson(refusal.statusCode, refusal)
+        : { status: 204, body: "" },
+    );
   });
   return posts;
 }
@@ -137,6 +141,43 @@ test.describe("the confirmation page sends one request per press", () => {
     ).toHaveAttribute("aria-disabled", "true");
     expect(resends).toHaveLength(1);
   });
+});
+
+test.describe("a new link that was refused", () => {
+  const WAIT = "Too many confirmation emails. Try again in 12 minutes.";
+  const FAILED = "Could not send a new link. Try again shortly.";
+  const refusals: Array<[string, number, string, string]> = [
+    ["too many links", 429, WAIT, WAIT],
+    ["a mail server that is down", 500, "Internal server error", FAILED],
+    [
+      "a viewer without a session",
+      401,
+      "Unauthorized",
+      "Sign in first, then ask for a new link.",
+    ],
+  ];
+
+  for (const [name, statusCode, message, shown] of refusals) {
+    test(`says why after ${name}`, async ({ page }) => {
+      await routeVerify(page, [404]);
+      await routeResend(page, {
+        statusCode,
+        error: "Refused",
+        message,
+        path: "/auth/verify/resend",
+        timestamp: new Date().toISOString(),
+      });
+      await page.goto("/verify?token=spent");
+      await (await hydrated(confirmButton(page))).click();
+
+      await page.getByRole("button", { name: RESEND }).click();
+
+      await expect(page.getByText(shown)).toBeVisible();
+      if (message !== shown) {
+        await expect(page.getByText(message)).toHaveCount(0);
+      }
+    });
+  }
 });
 
 test.describe("confirming on a device that is not signed in", () => {

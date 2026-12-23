@@ -12,6 +12,14 @@ import { AuthActions, AuthAside, AuthCard } from "./AuthCard";
 import { EmailConfirmedCard } from "./EmailConfirmedCard";
 import { useSessionEntry } from "./use-session-entry";
 
+function resendRefusal(error: Error | null): string {
+  const envelope = error instanceof ApiError ? error.envelope : null;
+  if (envelope?.statusCode === 401)
+    return "Sign in first, then ask for a new link.";
+  if (envelope?.statusCode === 429) return envelope.message;
+  return "Could not send a new link. Try again shortly.";
+}
+
 export function VerifyEmailContent() {
   const token = useSearchParams().get("token") ?? "";
 
@@ -49,10 +57,7 @@ export function VerifyEmailContent() {
       ? mutation.error.envelope.message
       : "That confirmation link is no longer valid.";
 
-  const resendReason =
-    resend.error instanceof ApiError && resend.error.envelope.statusCode === 401
-      ? "Sign in first, then ask for a new link."
-      : "Could not send a new link. Try again shortly.";
+  const resendReason = resendRefusal(resend.error);
 
   return (
     <AuthCard
