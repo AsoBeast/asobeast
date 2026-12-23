@@ -14,7 +14,6 @@ import {
   reportCounts,
   type ReportCaps,
 } from './report/build-report';
-import { UTC_READER } from './report/moment-reader';
 import { plural, type GranularPayload } from './report/report-sentences';
 import { leadOf } from './report/report-lead';
 import { reportText } from './report/report-text';
@@ -53,12 +52,11 @@ const withUtcDaysNote = (report: AlertReport): AlertReport => ({
 
 function mailedAlert(
   payload: GranularPayload,
-  { origin, reader = UTC_READER }: AlertEmailContext,
+  { origin, reader }: AlertEmailContext,
 ): AlertReport {
   const report = buildAlert(payload, origin, false, reader);
-  return report.window || reader.timeZone !== UTC_READER.timeZone
-    ? withUtcDaysNote(report)
-    : report;
+  const readsInUtc = report.dateLabel.endsWith(' UTC');
+  return report.window || !readsInUtc ? withUtcDaysNote(report) : report;
 }
 
 const mailedReport = (

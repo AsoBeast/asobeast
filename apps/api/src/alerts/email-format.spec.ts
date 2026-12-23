@@ -1126,6 +1126,11 @@ describe('the time of an instant alert', () => {
       { timeZone: 'UTC', clock: '12h' },
       '11 Jul 2026, 8:05 AM UTC',
     ],
+    [
+      'Reykjavik, which keeps UTC all year',
+      { timeZone: 'Atlantic/Reykjavik', clock: '24h' },
+      '11 Jul 2026, 08:05 UTC',
+    ],
     ['nobody known', undefined, '11 Jul 2026, 08:05 UTC'],
   ])('reads for %s', async (_case, reader, expected) => {
     const { html, text } = await mailTo(reader);
