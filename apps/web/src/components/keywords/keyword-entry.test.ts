@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newKeywords, parseKeywords } from "./keyword-entry";
+import { addedToast, newKeywords, parseKeywords } from "./keyword-entry";
 
 describe("parseKeywords", () => {
   it.each([
@@ -17,16 +17,24 @@ describe("parseKeywords", () => {
 });
 
 describe("newKeywords", () => {
-  const rows = [
-    { text: "notes", country: "us" },
-    { text: "tasks", country: "de" },
-  ];
+  it("leaves out the phrases the market tracks", () => {
+    const tracked = [{ text: "notes" }];
 
-  it("compares with the chosen market alone", () => {
-    expect(newKeywords(["notes", "tasks"], rows, "us")).toEqual(["tasks"]);
-    expect(newKeywords(["notes", "tasks"], rows, "fr")).toEqual([
-      "notes",
-      "tasks",
-    ]);
+    expect(newKeywords(["notes", "tasks"], tracked)).toEqual(["tasks"]);
+    expect(newKeywords(["notes"], [])).toEqual(["notes"]);
+  });
+});
+
+describe("addedToast", () => {
+  it.each([
+    [2, 2, "Tracking 2 keywords", /^Positions arrive/],
+    [1, 3, "Tracking 1 keyword", /^2 already tracked$/],
+    [0, 2, "No new keywords", /^2 already tracked$/],
+    [null, 2, "Keywords added", /^Positions arrive/],
+  ])("words %s new of %s sent", (added, sent, title, description) => {
+    const [words, options] = addedToast(added, sent);
+
+    expect(words).toBe(title);
+    expect(options.description).toMatch(description);
   });
 });

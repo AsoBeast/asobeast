@@ -8,7 +8,6 @@ import {
   isStorefront,
   KEYWORD_BULK_ADD_LIMIT,
   type Store,
-  type TrackedKeywordItem,
 } from "@asobeast/shared";
 import { CountrySelect } from "@/components/CountrySelect";
 import { Badge } from "@/components/ui/badge";
@@ -27,8 +26,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addKeywords, ApiError } from "@/lib/api";
-import { appKeys, invalidateKeywordMutation } from "@/lib/queries";
-import { newKeywords, parseKeywords } from "./keyword-entry";
+import { invalidateKeywordMutation, keywordsOptions } from "@/lib/queries";
+import { addedToast, newKeywords, parseKeywords } from "./keyword-entry";
 import { MarketAvailabilityNotice } from "./MarketAvailabilityNotice";
 
 export function AddKeywordsDialog({
@@ -51,23 +50,17 @@ export function AddKeywordsDialog({
   const validMarket = isStorefront(store, market);
 
   const mutation = useMutation({
-    mutationFn: (list: string[]) => addKeywords(appId, list, market),
-    onSuccess: (_tracked, list) => {
-      const tracked = queryClient
-        .getQueriesData<TrackedKeywordItem[]>({
-          queryKey: appKeys.keywordsRoot(appId),
-        })
-        .flatMap(([, rows]) => rows ?? []);
-      const added = newKeywords(list, tracked, market).length;
-      const duplicates = list.length - added;
+    mutationFn: async (list: string[]) => {
+      const tracked = await queryClient
+        .fetchQuery(keywordsOptions(appId, market))
+        .catch(() => null);
+      await addKeywords(appId, list, market);
+      return tracked && newKeywords(list, tracked).length;
+    },
+    onSuccess: (added, list) => {
       invalidateKeywordMutation(queryClient, appId);
       setOpen(false);
-      toast.success(`Tracking ${added} keyword${added === 1 ? "" : "s"}`, {
-        description:
-          duplicates > 0
-            ? `${duplicates} already tracked`
-            : "Positions arrive within minutes. The table updates as they land.",
-      });
+      toast.success(...addedToast(added, list.length));
     },
     onError: (err) =>
       setError(
