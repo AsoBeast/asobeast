@@ -113,14 +113,14 @@ function scrubError(
     cause: walk(error.cause, literals, depth + 1, seen),
   });
   scrubbed.name = error.name;
-  if (typeof error.stack === 'string') {
-    scrubbed.stack = scrubText(error.stack, literals);
-  }
   keepErrorClass(scrubbed, error);
   const own = walk({ ...error }, literals, depth + 1, seen);
-  return own !== null && typeof own === 'object'
-    ? Object.assign(scrubbed, own)
-    : scrubbed;
+  if (own !== null && typeof own === 'object') Object.assign(scrubbed, own);
+  scrubbed.stack =
+    typeof error.stack === 'string'
+      ? scrubText(error.stack, literals)
+      : `${scrubbed.name}: ${scrubbed.message}`;
+  return scrubbed;
 }
 
 function walk(
