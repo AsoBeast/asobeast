@@ -352,17 +352,33 @@ describe('reviewThemes with negations and short words', () => {
     ).toMatchObject({ mentions: 12, negative: 12 });
   });
 
-  it('takes no French dont for a negation', () => {
-    const reviews = [
-      ...times(6, 'Un widget dont les couleurs changent', 1),
-      ...PRAISED,
-    ];
-    const phrases = phrasesOf(
-      reviewThemes(reviews, reviews, { ...OPTIONS, languages: ['fr'] }),
-    );
+  const themesOn = (languages: string[], text: string) => {
+    const reviews = [...times(6, text, 1), ...PRAISED];
+    return phrasesOf(
+      reviewThemes(reviews, reviews, { ...OPTIONS, languages }),
+    ).filter((phrase) => phrase !== 'dark mode');
+  };
 
-    expect(phrases.join(' ')).not.toContain("don't");
-    expect(phrases.some((phrase) => phrase.startsWith('dont'))).toBe(false);
+  it.each([[['fr']], [['en', 'fr']]])(
+    'takes no French dont for a negation on %j',
+    (languages) => {
+      const phrases = themesOn(
+        languages,
+        'Un widget dont les couleurs changent',
+      );
+
+      expect(phrases.length).toBeGreaterThan(0);
+      expect(phrases.join(' ')).not.toContain("don't");
+      expect(phrases.some((phrase) => phrase.startsWith('dont'))).toBe(false);
+    },
+  );
+
+  it.each([
+    ["Don't sync", "don't sync"],
+    ["The widgets don't sync with the cloud", 'widgets dont sync'],
+  ])('keeps the negation of %s on a French storefront', (text, phrase) => {
+    expect(themesOn(['fr'], text)).toContain(phrase);
+    expect(themesOn(['fr'], text)).not.toContain('sync');
   });
 
   it('counts a contraction with and without its apostrophe as one phrase', () => {

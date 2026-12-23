@@ -8,14 +8,17 @@ const CONTRACTED = words(`
   havent werent hadnt mustnt neednt shant mightnt oughtnt aint
 `);
 
+const FRENCH = 'fr';
 const FRENCH_WHOSE = 'dont';
 
 const CONTRACTED_BESIDE_FRENCH: ReadonlySet<string> = new Set(
   [...CONTRACTED].filter((word) => word !== FRENCH_WHOSE),
 );
 
-const contractionsIn = (languages: readonly string[]): ReadonlySet<string> =>
-  languages.includes('fr') && !languages.includes('en')
+const contractionsIn = (
+  reviewLanguages: readonly string[],
+): ReadonlySet<string> =>
+  reviewLanguages.includes(FRENCH) && !reviewLanguages.includes('en')
     ? CONTRACTED_BESIDE_FRENCH
     : CONTRACTED;
 
@@ -69,10 +72,13 @@ export interface NegationTests {
   closes: TokenTest;
 }
 
-export const negationTests = (languages: readonly string[]): NegationTests => ({
+export const negationTests = (
+  languages: readonly string[],
+  reviewLanguages: readonly string[] = languages,
+): NegationTests => ({
   opens: wordListTest(BEFORE, languages, [
     ENGLISH,
-    contractionsIn(languages),
+    contractionsIn(reviewLanguages),
     ...(languages.includes(PORTUGUESE) ? [] : [NO]),
   ]),
   closes: wordListTest(AFTER, languages),
@@ -82,9 +88,15 @@ export function withApostrophes(
   phrase: string,
   languages: readonly string[],
 ): string {
-  const contracted = contractionsIn(languages);
+  const inside = languages.includes(FRENCH)
+    ? CONTRACTED_BESIDE_FRENCH
+    : CONTRACTED;
   return phrase
     .split(' ')
-    .map((token) => (contracted.has(token) ? `${token.slice(0, -1)}'t` : token))
+    .map((token, index) =>
+      (index === 0 ? CONTRACTED : inside).has(token)
+        ? `${token.slice(0, -1)}'t`
+        : token,
+    )
     .join(' ');
 }

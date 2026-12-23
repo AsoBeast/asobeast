@@ -133,6 +133,7 @@ export interface NegatableOptions {
   ignored: ReadonlySet<string>;
   negatedOnly: ReadonlySet<string>;
   negationLanguages: readonly string[];
+  reviewLanguages: readonly string[];
 }
 
 interface ReadToken {
@@ -145,10 +146,15 @@ interface ReadToken {
 
 function tokenReader(
   languages: readonly string[],
-  { ignored, negatedOnly, negationLanguages }: NegatableOptions,
+  {
+    ignored,
+    negatedOnly,
+    negationLanguages,
+    reviewLanguages,
+  }: NegatableOptions,
 ): (token: string) => ReadToken {
   const isContent = usableFor(languages);
-  const negation = negationTests(negationLanguages);
+  const negation = negationTests(negationLanguages, reviewLanguages);
   return (token) => {
     const opens = negation.opens(token);
     const closes = negation.closes(token);

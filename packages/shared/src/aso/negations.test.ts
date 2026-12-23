@@ -30,7 +30,9 @@ describe('negationTests', () => {
   it('takes dont for the French whose, not for an English do not', () => {
     expect(negationTests(['fr']).opens('dont')).toBe(false);
     expect(negationTests(['fr']).opens('doesnt')).toBe(true);
-    expect(negationTests(['fr', 'en']).opens('dont')).toBe(true);
+    expect(negationTests(['fr'], ['en']).opens('dont')).toBe(true);
+    expect(negationTests(['fr'], []).opens('dont')).toBe(true);
+    expect(negationTests(['en', 'fr'], ['fr']).opens('dont')).toBe(false);
   });
 
   it('reads the negations of the given languages only', () => {
@@ -46,7 +48,8 @@ describe('withApostrophes', () => {
     expect(withApostrophes('want sync', ['en'])).toBe('want sync');
   });
 
-  it('leaves the French dont as it is', () => {
+  it('leaves a French dont inside a phrase and writes the one that opens it', () => {
+    expect(withApostrophes('dont sync', ['fr'])).toBe("don't sync");
     expect(withApostrophes('widget dont couleurs', ['fr'])).toBe(
       'widget dont couleurs',
     );

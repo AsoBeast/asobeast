@@ -116,6 +116,7 @@ function phraseReader(options: ThemeOptions): PhraseReader {
       ignored: options.ignored,
       negatedOnly: NEGATED_ONLY,
       negationLanguages: detected.length === 1 ? languages : options.languages,
+      reviewLanguages: detected,
     });
     read.set(key, phrases);
     return phrases;
