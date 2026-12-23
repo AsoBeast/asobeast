@@ -101,15 +101,16 @@ describe('Reads of stored search results (e2e)', () => {
     await seedResults(`${PREFIX}other-`, OTHER_KEYWORDS);
     await prisma.serpEntry.createMany({
       data: [
-        { daysAgo: 0, position: 2 },
-        { daysAgo: 1, position: 1 },
-        { daysAgo: 1, position: 3 },
-      ].map(({ daysAgo, position }) => ({
+        { daysAgo: 0, position: 2, app: 'newest' },
+        { daysAgo: 1, position: 1, app: 'listed-twice' },
+        { daysAgo: 1, position: 3, app: 'listed-twice' },
+      ].map(({ daysAgo, position, app }) => ({
         keywordId: SPARSE,
         date: addDays(TODAY, -daysAgo),
         position,
-        storeAppId: `sparse-${daysAgo}-${position}`,
-        title: 'Sparse',
+        storeAppId: app,
+        title: `Position ${position}`,
+        iconUrl: `https://icon.test/${position}`,
       })),
     });
     await prisma.$executeRawUnsafe('ANALYZE "SerpEntry"');
@@ -219,7 +220,7 @@ describe('Reads of stored search results (e2e)', () => {
 
     expect(found).toEqual(expected);
     expect(found.get(SPARSE)?.map(({ storeAppId }) => storeAppId)).toEqual([
-      'sparse-0-2',
+      'newest',
     ]);
     expect(found.has(NEVER_LISTED)).toBe(false);
   });
@@ -302,6 +303,20 @@ describe('Reads of stored search results (e2e)', () => {
       expect({ title: row.title, date: row.date }).toEqual(newest.get(key));
       expect(row.newestIcon).toEqual(icons.get(key) ?? null);
     }
+  });
+
+  it('takes the higher place of an app listed twice in one day', async () => {
+    const twice = (
+      await loadDiscoveryRows(service(), [keywordOf(SPARSE)], SINCE, [])
+    ).find(({ storeAppId }) => storeAppId === 'listed-twice');
+
+    expect(twice).toMatchObject({
+      title: 'Position 1',
+      newestIcon: { url: 'https://icon.test/1' },
+      appearances: 2,
+      positionSum: 4,
+      bestPosition: 1,
+    });
   });
 
   it('sends nothing without a keyword', async () => {

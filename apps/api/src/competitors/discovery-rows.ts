@@ -49,7 +49,7 @@ export async function loadDiscoveryRows(
         WHERE "keywordId" = listed.id
           AND date >= ${toDateKey(since)}::date
           AND position <= ${SERP_DEPTH}
-          AND "storeAppId" <> ALL(${[...known]}::text[])
+          AND "storeAppId" <> ALL(${known}::text[])
         GROUP BY "storeAppId"`,
     ),
   );

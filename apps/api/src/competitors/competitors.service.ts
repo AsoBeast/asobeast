@@ -207,6 +207,7 @@ export class CompetitorsService {
         competitors: { select: { storeAppId: true } },
         tracked: {
           where: { active: true },
+          orderBy: { keywordId: 'asc' },
           select: {
             keyword: { select: { id: true, text: true, country: true } },
           },
