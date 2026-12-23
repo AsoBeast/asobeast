@@ -543,7 +543,19 @@ The button, the logo, the settings link and the unsubscribe link are built from 
 
 A daily update lists the five biggest rank moves of each group and up to 20 rows in every other section. A longer section ends with a link to the page that lists every row, `See all 32`, or with the count of the rows left out when `WEB_PUBLIC_URL` is unset. When the report would grow past what Gmail shows before clipping, the HTML part shows fewer rows per section and fewer competitors per app, while the plain text part keeps its rows. Listing changes name each field the way App Store Connect and the Play Console do, and an icon change reads `Icon changed` instead of printing the image address.
 
-Each card opens with the app icon, the app name linking to its page in AsoBeast, and its store and storefront, so a competitor card reads `Competitor · App Store · US`. A rank move lines up as the keyword, the move and what it crossed. An icon change shows the previous and the new icon side by side, and the plain text part reads `Icon changed`. Dates read like `24 Oct 2026` in UTC, and an instant alert adds the minute, `24 Oct 2026, 03:10 UTC`. Alert and digest emails state times in UTC, whatever time zone you chose.
+Each card opens with the app icon, the app name linking to its page in AsoBeast, and its store and storefront, so a competitor card reads `Competitor · App Store · US`. A rank move lines up as the keyword, the move and what it crossed. An icon change shows the previous and the new icon side by side, and the plain text part reads `Icon changed`. Dates read like `24 Oct 2026` and are UTC days. A daily report and the weekly digest say **Days in UTC** once, beside their dates.
+
+### Whose time zone an email uses
+
+An instant alert ends with the time it happened, such as `24 Oct 2026, 05:10 UTC+2`. That time follows the person the email goes to:
+
+| Recipient | Time zone | Clock |
+| --- | --- | --- |
+| A member of your workspace, at the address they sign in with, who chose a time zone or a clock under **Settings**, **Time zone and clock** | The one they chose | The one they chose |
+| The same member on **Automatic** | The last one their browser reported | 24 hour |
+| Any other address | UTC | 24 hour |
+
+The time zone and the clock are read separately, so a member can choose one and leave the other on **Automatic**. AsoBeast notes the browser's time zone when a member signs up, signs in or opens the app, and an email reads UTC until it knows one. An email that shows a time outside UTC says **Days in UTC** beside it, because the days it names stay UTC days. Webhooks keep sending UTC timestamps.
 
 ### Report order
 
