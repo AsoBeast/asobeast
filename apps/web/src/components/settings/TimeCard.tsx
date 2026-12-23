@@ -151,8 +151,9 @@ export function TimeCard() {
         <TimePreview now={now} />
         <p className="text-label text-faint-foreground">
           <span>
-            Alert emails to your account address follow these settings, with a
-            24 hour clock on Automatic.
+            Emails about a single alert, sent to your account address, use this
+            time zone and clock, 24 hour on Automatic. Daily reports show days
+            in UTC.
           </span>
         </p>
       </PanelBody>

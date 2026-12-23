@@ -86,7 +86,7 @@ for (const viewer of ["owner", "member"] as const) {
       await expect(preview(page)).toContainText(offsetNow(LOS_ANGELES));
       await expect(
         card(page).getByText(
-          "Alert emails to your account address follow these settings, with a 24 hour clock on Automatic.",
+          "Emails about a single alert, sent to your account address, use this time zone and clock, 24 hour on Automatic. Daily reports show days in UTC.",
         ),
       ).toBeVisible();
     });
