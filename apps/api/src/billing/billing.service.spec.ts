@@ -480,7 +480,7 @@ describe('BillingService', () => {
       expect(built.createCheckoutSession).toHaveBeenCalledTimes(1);
     });
 
-    it('never expires a shared session whose lease was taken over', async () => {
+    it('refuses a shared session whose lease was taken over and never expires it', async () => {
       const built = await openedOnce();
       const open: unknown = await built.retrieveCheckoutSession();
       built.retrieveCheckoutSession.mockImplementation(() => {
@@ -495,7 +495,7 @@ describe('BillingService', () => {
           'embedded',
           'light',
         ),
-      ).resolves.toMatchObject({ clientSecret: 'cs_new_secret' });
+      ).rejects.toBeInstanceOf(BillingConflictError);
 
       expect(built.expireCheckoutSession).not.toHaveBeenCalled();
       expect(built.row.checkoutClaimToken).toBe('another-attempt');

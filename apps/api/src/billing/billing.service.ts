@@ -142,8 +142,11 @@ export class BillingService {
       if (earlier?.status === 'open') {
         if (sharesCheckout(earlier, params, Date.now())) {
           const answer = billingSessionOf(earlier, ui, returnUrl);
-          await this.releaseCheckout(workspaceId, attempt);
-          return answer;
+          if (await this.releaseCheckout(workspaceId, attempt)) return answer;
+          throw new BillingConflictError(
+            'checkout_in_flight',
+            CHECKOUT_IN_FLIGHT,
+          );
         }
         await this.expireEarlier(earlier.id);
       }
@@ -240,11 +243,12 @@ export class BillingService {
   private async releaseCheckout(
     workspaceId: string,
     attempt: string,
-  ): Promise<void> {
-    await this.prisma.workspace.updateMany({
+  ): Promise<boolean> {
+    const { count } = await this.prisma.workspace.updateMany({
       where: { id: workspaceId, checkoutClaimToken: attempt },
       data: { checkoutClaimedAt: null, checkoutClaimToken: null },
     });
+    return count > 0;
   }
 
   private async expireOrphan(sessionId: string): Promise<void> {
