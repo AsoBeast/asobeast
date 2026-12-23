@@ -16,8 +16,19 @@ describe('AlertDeadline', () => {
   const date = '2026-12-20';
   const startedAt = new Date('2026-12-20T03:00:00.000Z');
 
-  const deadlineJob = ({ final = false } = {}) => {
+  const scheduledAt = Date.parse('2026-12-20T03:30:00.000Z');
+  const wait = 11.5 * 3_600_000;
+
+  const deadlineJob = ({
+    final = false,
+    attemptsMade = 0,
+    delay = wait,
+  } = {}) => {
     const job = {
+      timestamp: scheduledAt,
+      opts: { delay: wait },
+      attemptsMade,
+      delay,
       data: (final ? { date, final } : { date }) as AlertDeadlinePayload,
       updateData: jest.fn((data: AlertDeadlinePayload) => {
         job.data = data;
@@ -115,6 +126,22 @@ describe('AlertDeadline', () => {
     expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
     expect(reports.send).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['first attempt', { final: true }],
+    ['retry', { final: true, attemptsMade: 1, delay: 60_000 }],
+  ])(
+    'sends at the %s only what was recorded when the cutoff was due',
+    async (_, job) => {
+      const { deadline, alertFlush } = build();
+
+      await deadline.enforce(deadlineJob(job));
+
+      expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledWith(
+        new Date('2026-12-20T15:00:00.000Z'),
+      );
+    },
+  );
 
   it('creates the essential alerts before the cutoff sends', async () => {
     const { deadline, defaultAlerts, alertFlush } = build();

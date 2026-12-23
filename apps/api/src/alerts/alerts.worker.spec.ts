@@ -91,6 +91,13 @@ const confirmedAlert = {
   confirmedAt: new Date('2026-10-01T00:00:00.000Z'),
 };
 
+const FLUSH_JOB = {
+  name: JOBS.FLUSH_ALERTS,
+  data: {},
+  timestamp: 1_797_737_400_000,
+  opts: {},
+} as Job;
+
 describe('AlertsWorker', () => {
   const webhookFind = jest.fn();
   const emailFind = jest.fn();
@@ -501,9 +508,12 @@ describe('AlertsWorker relay scheduling', () => {
     const { worker, alertFlush, alertDeadline } = build();
     const log = jest.spyOn(Logger.prototype, 'log').mockReturnValue();
 
-    await worker.process({ name: JOBS.FLUSH_ALERTS, data: {} } as Job);
+    await worker.process(FLUSH_JOB);
 
     expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
+    expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledWith(
+      new Date(FLUSH_JOB.timestamp),
+    );
     expect(alertDeadline.enforce).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledWith(
       'alerts sent after the daily run {"flushed":8,"channels":2,"notifications":3}',
@@ -516,9 +526,9 @@ describe('AlertsWorker relay scheduling', () => {
       new Error('workspace ws_two failed to flush'),
     );
 
-    await expect(
-      worker.process({ name: JOBS.FLUSH_ALERTS, data: {} } as Job),
-    ).rejects.toThrow('workspace ws_two failed to flush');
+    await expect(worker.process(FLUSH_JOB)).rejects.toThrow(
+      'workspace ws_two failed to flush',
+    );
   });
 
   it.each([

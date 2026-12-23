@@ -195,6 +195,13 @@ function trialLine(offer: TrialOffer, clock: ViewerClock): string {
 
 export const CONFIRM_EMAIL_TITLE = "Confirm your email";
 
+export const EMAIL_CONFIRMED_TITLE = "Your email is confirmed";
+
+export const PAYMENT_OPEN_ELSEWHERE =
+  "The payment form is open in another tab or window. Finish there, or continue here instead.";
+
+export const CONTINUE_HERE = "Continue here";
+
 export const CONFIRM_EMAIL_CAPTION =
   "Check your spam folder if it has not arrived. The link works for a day.";
 
@@ -259,6 +266,9 @@ export const PLAN_UNREACHABLE =
 
 export const PRICES_UNREACHABLE =
   "The prices could not be loaded. Check your connection, then try again.";
+
+export const CHECKOUT_OPENED_ELSEWHERE =
+  "This form was closed because the payment form was opened again in another tab or window. To pay here, try again.";
 
 export const CHECKOUT_REOPENING = "Opening checkout…";
 

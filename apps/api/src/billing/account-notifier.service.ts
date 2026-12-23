@@ -52,14 +52,20 @@ export class AccountNotifier {
     try {
       const email = await billingNoticeEmail(mail, this.mailer.origin);
       await this.mailer.send({ to: recipient, ...email });
-      await this.record(event, 'delivered', null);
-      return 'delivered';
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       this.logger.error(`${event} to ${recipient} failed: ${detail}`);
       await this.record(event, 'failed', detail);
       return 'failed';
     }
+
+    await this.record(event, 'delivered', null).catch((error: unknown) =>
+      this.logger.error(
+        `${event} for workspace ${workspaceId} was sent but not recorded`,
+        error,
+      ),
+    );
+    return 'delivered';
   }
 
   private async record(
