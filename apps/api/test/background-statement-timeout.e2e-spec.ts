@@ -86,16 +86,20 @@ describe('Background statement timeout (e2e)', () => {
     await owner.$executeRaw`CREATE TABLE slow_background_write (id int)`;
     await owner.$executeRaw`GRANT INSERT ON slow_background_write TO asobeast_app`;
 
-    await inBackground(
-      () =>
-        service.$executeRaw`INSERT INTO slow_background_write SELECT 1 FROM pg_sleep(20.5)`,
-    );
+    try {
+      await inBackground(
+        () =>
+          service.$executeRaw`INSERT INTO slow_background_write SELECT 1 FROM pg_sleep(20.5)`,
+      );
 
-    await expect(
-      owner.$queryRaw`SELECT count(*)::int AS rows FROM slow_background_write`,
-    ).resolves.toEqual([{ rows: 1 }]);
-    await owner.$executeRaw`DROP TABLE slow_background_write`;
-    await owner.$disconnect();
+      await expect(
+        owner.$queryRaw`SELECT count(*)::int AS rows FROM slow_background_write`,
+      ).resolves.toEqual([{ rows: 1 }]);
+    } finally {
+      await owner.$executeRaw`DROP TABLE slow_background_write`.finally(() =>
+        owner.$disconnect(),
+      );
+    }
   }, 40_000);
 
   it('allows a background statement five minutes by default', async () => {
