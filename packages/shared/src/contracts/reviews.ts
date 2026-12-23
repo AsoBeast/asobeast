@@ -67,6 +67,7 @@ export interface ReviewReplyDraftResult {
 export interface ReviewReplyPatchRequest {
   text?: string;
   replied?: boolean;
+  shownText?: string;
 }
 
 export interface ReviewReplyBulkMarkRequest {
@@ -132,12 +133,22 @@ export interface ReviewReplyStats {
 
 export interface ReviewReplyPostRequest {
   onlyIfUnchanged?: boolean;
+  shownText?: string;
+  shownStoreReply?: string | null;
 }
 
 export const STORE_REPLY_CHANGED = 'STORE_REPLY_CHANGED';
 
 export interface StoreReplyChangedDetail {
   code: typeof STORE_REPLY_CHANGED;
+  text: string | null;
+  review: ReviewItem;
+}
+
+export const KEPT_REPLY_CHANGED = 'KEPT_REPLY_CHANGED';
+
+export interface KeptReplyChangedDetail {
+  code: typeof KEPT_REPLY_CHANGED;
   text: string | null;
   review: ReviewItem;
 }

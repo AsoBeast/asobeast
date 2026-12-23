@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { BillingReconciler } from './billing-reconciler.service';
 import { PriceCatalog } from './price-catalog';
 import type { FirstPayment } from './first-payment';
+import type { UnpaidRecovery } from './unpaid-recovery';
 import type { TrialStarts } from './trial-starts';
 import { StripeService } from './stripe.service';
 import { WORKSPACE_METADATA_KEY } from './workspace-link';
@@ -155,6 +156,9 @@ describe('BillingReconciler', () => {
       } as unknown as Queue,
       { settle } as unknown as TrialStarts,
       { record } as unknown as FirstPayment,
+      {
+        settled: (held: Stripe.Subscription) => Promise.resolve(held),
+      } as unknown as UnpaidRecovery,
     );
 
     return {

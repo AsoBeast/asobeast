@@ -5,6 +5,7 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import type Stripe from 'stripe';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import {
@@ -26,8 +27,10 @@ import { BillingConflictError } from './billing.errors';
 import { BillingReconciler } from './billing-reconciler.service';
 import {
   checkoutSessionParams,
+  sharesCheckout,
   taxCollectionOf,
   type TaxCollection,
+  withCheckoutChoice,
 } from './checkout-session';
 import { PriceCatalog } from './price-catalog';
 import { isMissingResource } from './stripe-errors';
@@ -52,7 +55,7 @@ export const ALREADY_SUBSCRIBED =
   'This workspace already has a subscription. Change the plan or cancel it in the billing portal instead of buying a second one.';
 
 export const SUBSCRIPTION_NEEDS_ATTENTION =
-  'This workspace already has a subscription that is not collecting. Add a payment method in the billing portal to switch it back on rather than buying a second one.';
+  'This workspace already has a subscription that is not collecting. Pay the open invoice in the billing portal, or add a payment method if none is open, to switch it back on rather than buying a second one.';
 
 export const PAYMENT_PENDING =
   'Your last payment is still being confirmed. This usually takes a minute; if it has not completed within a day the attempt expires and you can try again.';
@@ -116,22 +119,39 @@ export class BillingService {
     );
 
     const workspaceId = user.workspaceId;
+    const params = withCheckoutChoice(
+      checkoutSessionParams({
+        customerId,
+        priceId: price.priceId,
+        workspaceId,
+        returnUrl,
+        cancelUrl: this.webUrl(UPGRADE_PATH),
+        taxCollection: this.taxCollection(),
+        trial: trial ?? undefined,
+        ui,
+        theme,
+      }),
+    );
     const attempt = randomUUID();
     await this.claimCheckout(workspaceId, attempt);
     try {
-      await this.closeOpenCheckout(workspaceId);
+      const earlier = await this.earlierCheckout(workspaceId);
+      if (earlier?.status === 'complete') {
+        await this.refuseLiveSubscription(workspaceId, customerId);
+      }
+      if (earlier?.status === 'open') {
+        if (sharesCheckout(earlier, params, Date.now())) {
+          const answer = billingSessionOf(earlier, ui, returnUrl);
+          if (await this.releaseCheckout(workspaceId, attempt)) return answer;
+          throw new BillingConflictError(
+            'checkout_in_flight',
+            CHECKOUT_IN_FLIGHT,
+          );
+        }
+        await this.expireEarlier(earlier.id);
+      }
       const session = await this.stripe.createCheckoutSession(
-        checkoutSessionParams({
-          customerId,
-          priceId: price.priceId,
-          workspaceId,
-          returnUrl,
-          cancelUrl: this.webUrl(UPGRADE_PATH),
-          taxCollection: this.taxCollection(),
-          trial: trial ?? undefined,
-          ui,
-          theme,
-        }),
+        params,
         `checkout:${workspaceId}:${attempt}`,
       );
 
@@ -162,29 +182,29 @@ export class BillingService {
     }
   }
 
-  private async closeOpenCheckout(workspaceId: string): Promise<void> {
+  private async earlierCheckout(
+    workspaceId: string,
+  ): Promise<Stripe.Checkout.Session | null> {
     const workspace = await this.prisma.workspace.findFirst({
       select: { checkoutSessionId: true },
     });
     const sessionId = workspace?.checkoutSessionId;
-    if (!sessionId) return;
+    if (!sessionId) return null;
 
-    const session = await this.stripe
-      .retrieveCheckoutSession(sessionId)
-      .catch((error: unknown) => {
-        if (!isMissingResource(error)) throw error;
-        this.logger.warn(
-          `stripe no longer knows the checkout session ${sessionId}, forgetting it`,
-          error,
-        );
-        return null;
-      });
-    if (session === null) {
+    try {
+      return await this.stripe.retrieveCheckoutSession(sessionId);
+    } catch (error) {
+      if (!isMissingResource(error)) throw error;
+      this.logger.warn(
+        `stripe no longer knows the checkout session ${sessionId}, forgetting it`,
+        error,
+      );
       await this.forgetCheckout(workspaceId);
-      return;
+      return null;
     }
-    if (session.status !== 'open') return;
+  }
 
+  private async expireEarlier(sessionId: string): Promise<void> {
     await this.stripe.expireCheckoutSession(sessionId);
     this.logger.log(
       `expired the checkout session ${sessionId} before opening another`,
@@ -223,11 +243,12 @@ export class BillingService {
   private async releaseCheckout(
     workspaceId: string,
     attempt: string,
-  ): Promise<void> {
-    await this.prisma.workspace.updateMany({
+  ): Promise<boolean> {
+    const { count } = await this.prisma.workspace.updateMany({
       where: { id: workspaceId, checkoutClaimToken: attempt },
       data: { checkoutClaimedAt: null, checkoutClaimToken: null },
     });
+    return count > 0;
   }
 
   private async expireOrphan(sessionId: string): Promise<void> {

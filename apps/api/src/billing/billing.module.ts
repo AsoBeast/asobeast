@@ -21,6 +21,7 @@ import { STRIPE_CLIENT, createStripeClient } from './stripe.client';
 import { StripeService } from './stripe.service';
 import { FirstPayment } from './first-payment';
 import { TrialStarts } from './trial-starts';
+import { UnpaidRecovery } from './unpaid-recovery';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { TrialStarts } from './trial-starts';
     BillingReconciler,
     TrialStarts,
     FirstPayment,
+    UnpaidRecovery,
     AccountNotifier,
     TrialNotifier,
     PaymentReminders,

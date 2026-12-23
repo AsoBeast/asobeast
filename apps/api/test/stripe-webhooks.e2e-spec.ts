@@ -810,6 +810,86 @@ describe('Stripe webhooks', () => {
       expect(recovered.dunningNotifiedAt).toBeNull();
     });
 
+    describe('that stripe gave up on before the next period began', () => {
+      const DRAFT = 'in_TestNextPeriod';
+
+      const giveUp = async (owed: Stripe.Invoice.Status) => {
+        await project('customer.subscription.trialing');
+        const trial = subscriptionOf('customer.subscription.trialing');
+        fake.invoiceStore.set(
+          'in_Test1',
+          fixtureInvoice('invoice.paid', {
+            billing_reason: 'subscription_cycle',
+            status: owed,
+            amount_paid: owed === 'paid' ? 1000 : 0,
+            created: PERIOD_END.getTime() / 1000 - 86_400,
+            status_transitions: {
+              finalized_at: null,
+              marked_uncollectible_at: null,
+              voided_at: null,
+              paid_at: PERIOD_END.getTime() / 1000 + 60,
+            },
+          }),
+        );
+        fake.invoiceStore.set(
+          DRAFT,
+          fixtureInvoice('invoice.paid', {
+            id: DRAFT,
+            status: 'draft',
+            amount_paid: 0,
+            billing_reason: 'subscription_cycle',
+            auto_advance: false,
+            created: PERIOD_END.getTime() / 1000,
+          }),
+        );
+        subscriptions.set(SUBSCRIPTION, {
+          ...subscriptionOf('customer.subscription.past_due'),
+          status: 'unpaid',
+          trial_start: trial.trial_start,
+          trial_end: trial.trial_end,
+          latest_invoice: DRAFT,
+        });
+      };
+
+      it('starts the plan once the old invoice is paid, and collects nothing more', async () => {
+        await giveUp('paid');
+
+        await deliver('invoice.paid');
+
+        const row = await workspaceRow();
+        expect(row).toMatchObject({
+          plan: 'indie',
+          subscriptionStatus: 'active',
+        });
+        expect(row.firstPaidAt).not.toBeNull();
+        expect(fake.invoiceStore.get(DRAFT)?.status).toBe('void');
+      });
+
+      it('starts it in the nightly check when the event never came', async () => {
+        await giveUp('paid');
+
+        await app.get(BillingReconciler).reconcile();
+
+        await expect(workspaceRow()).resolves.toMatchObject({
+          plan: 'indie',
+          subscriptionStatus: 'active',
+        });
+      });
+
+      it('voids nothing while the old invoice is still owed', async () => {
+        await giveUp('open');
+
+        await deliver('customer.subscription.past_due');
+
+        await expect(workspaceRow()).resolves.toMatchObject({
+          plan: 'free',
+          subscriptionStatus: 'unpaid',
+          firstPaidAt: null,
+        });
+        expect(fake.invoiceStore.get(DRAFT)?.status).toBe('draft');
+      });
+    });
+
     it('records a payment from an event older than the state', async () => {
       await prisma.workspace.update({
         where: { id: WORKSPACE },

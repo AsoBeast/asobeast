@@ -1,5 +1,5 @@
 import type { BrowserContext, Locator, Page } from "@playwright/test";
-import type { ApiErrorEnvelope } from "@asobeast/shared";
+import type { ApiErrorEnvelope, ReviewList } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
 import { APP_GP_POSTING_ID, APP_POSTING_ID } from "./fixtures.mts";
 import {
@@ -9,7 +9,7 @@ import {
   STORE_REPLY_REFUSAL,
 } from "./review-replies.mts";
 import { holdRequest } from "./held-request.mts";
-import { hydrated } from "./hydrated.mts";
+import { activateTwiceInOneTask, hydrated } from "./hydrated.mts";
 import { seedCookies } from "./routes.mts";
 import {
   AGREEMENT_MISSING,
@@ -155,6 +155,33 @@ test("posts a google play reply and says google offers no withdraw", async ({
   await expect(
     page.getByRole("alertdialog", { name: "Discard this reply?" }),
   ).toContainText("The reply posted on Google Play stays there.");
+});
+
+test("a double press on Post says once that the reply was posted", async ({
+  page,
+  context,
+}) => {
+  await connect(context, { [PLAY_CONNECTION_COOKIE]: "active" });
+  await page.goto(PLAY_REVIEW);
+  await composer(page)
+    .getByRole("textbox", { name: "Reply text" })
+    .fill("Posted with two presses.");
+  const held = await holdRequest(page, /\/reply\/post$/, "POST");
+  await composer(page)
+    .getByRole("button", { name: "Post to Google Play" })
+    .click();
+
+  await activateTwiceInOneTask(
+    page
+      .getByRole("alertdialog", { name: "Post this reply publicly?" })
+      .getByRole("button", { name: "Post", exact: true }),
+  );
+  held.release();
+
+  const told = page.getByText("Posted on Google Play.");
+  await expect(told).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(told).toHaveCount(1);
 });
 
 test("without a connection the composer copies and points to integrations", async ({
@@ -355,7 +382,7 @@ const expectInViewport = async (controls: Locator[]) => {
   }
 };
 
-test("asks the store for a newer reply with every post", async ({
+test("sends what the dialog and the page showed with every post", async ({
   page,
   context,
 }) => {
@@ -365,7 +392,11 @@ test("asks the store for a newer reply with every post", async ({
 
   await postFromComposer(page);
 
-  expect((await sent).postDataJSON()).toEqual({ onlyIfUnchanged: true });
+  expect((await sent).postDataJSON()).toEqual({
+    onlyIfUnchanged: true,
+    shownText: DRAFT_TEXT,
+    shownStoreReply: null,
+  });
 });
 
 test("shows a newer reply next to yours and replaces it", async ({
@@ -378,7 +409,7 @@ test("shows a newer reply next to yours and replaces it", async ({
 
   const dialog = newerReplyDialog(page);
   await expect(dialog).toContainText(
-    "Nothing was posted. Somebody answered on the App Store after AsoBeast last read this review.",
+    "Nothing was posted. Somebody answered on the App Store, and this page did not show it yet.",
   );
   await expect(
     dialog.getByRole("figure", { name: /^In the store · / }),
@@ -398,6 +429,41 @@ test("shows a newer reply next to yours and replaces it", async ({
   await expect(
     articleOf(page, CRASH_REVIEW).getByText("Pending publication"),
   ).toBeVisible();
+});
+
+const REVIEW_LIST = /\/api\/backend\/apps\/[^/]+\/reviews(\?|$)/;
+
+test("replaces only the store reply the dialog showed", async ({
+  page,
+  context,
+}) => {
+  await openPosting(page, context, "changed");
+  await postFromComposer(page);
+  const dialog = newerReplyDialog(page);
+  await expect(dialog).toContainText(LIVE_REPLY);
+  await page.route(REVIEW_LIST, async (route) => {
+    const response = await route.fetch();
+    const list = (await response.json()) as ReviewList;
+    const reviews = list.reviews.map((review) =>
+      review.replyText === LIVE_REPLY
+        ? { ...review, replyText: "Written while the dialog was open." }
+        : review,
+    );
+    await route.fulfill({ response, json: { ...list, reviews } });
+  });
+  const listed = page.waitForResponse(REVIEW_LIST);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("offline"));
+    window.dispatchEvent(new Event("online"));
+  });
+  await (await listed).finished();
+  const sent = page.waitForRequest(isPost("POST"));
+
+  await dialog.getByRole("button", { name: "Replace it" }).click();
+
+  expect((await sent).postDataJSON()).toMatchObject({
+    shownStoreReply: LIVE_REPLY,
+  });
 });
 
 test("keeps the newer reply and the draft", async ({ page, context }) => {
@@ -448,7 +514,7 @@ test("says the reply was removed and posts it on request", async ({
     name: "The reply was removed",
   });
   await expect(dialog).toContainText(
-    "Nothing was posted. The reply AsoBeast knew is no longer on Google Play.",
+    "Nothing was posted. The reply this page showed is no longer on Google Play.",
   );
   await expect(dialog.getByRole("figure")).toHaveCount(1);
   await expect(dialog.getByRole("figure", { name: "Yours" })).toContainText(
@@ -554,4 +620,205 @@ test("keeps both buttons in reach with two long replies on a phone", async ({
       (element) => element.scrollWidth <= element.clientWidth,
     ),
   ).toBe(true);
+});
+
+const THEIR_DRAFT = "A half written note, do not send.";
+
+const replyField = (page: Page) =>
+  composer(page).getByRole("textbox", { name: "Reply text" });
+
+const keptReplyDialog = (page: Page) =>
+  page.getByRole("alertdialog", { name: "The saved reply was changed" });
+
+const saveInAnotherTab = async (context: BrowserContext, text: string) => {
+  const other = await context.newPage();
+  await other.goto(DRAFTED);
+  const saved = other.waitForResponse(
+    (response) => response.request().method() === "PATCH" && response.ok(),
+  );
+  await (await hydrated(replyField(other))).fill(text);
+  await replyField(other).blur();
+  await saved;
+  await other.close();
+};
+
+test.describe("when the saved reply changed in another tab", () => {
+  test.beforeEach(async ({ page, context }) => {
+    await connect(context, { [STORE_CONNECTION_COOKIE]: "active" });
+    await page.goto(DRAFTED);
+    await hydrated(replyField(page));
+    await saveInAnotherTab(context, THEIR_DRAFT);
+    await postFromComposer(page);
+  });
+
+  test("shows both texts, posts nothing and posts yours on request", async ({
+    page,
+  }) => {
+    const dialog = keptReplyDialog(page);
+    await expect(dialog.getByRole("figure", { name: "Saved" })).toContainText(
+      THEIR_DRAFT,
+    );
+    await expect(dialog.getByRole("figure", { name: "Yours" })).toContainText(
+      DRAFT_TEXT,
+    );
+    await expect(page.getByText(POSTED_TO_APPLE)).toHaveCount(0);
+    const sent = page.waitForRequest(isPost("POST"));
+
+    await dialog.getByRole("button", { name: "Post mine" }).click();
+
+    expect((await sent).postDataJSON()).toMatchObject({
+      shownText: DRAFT_TEXT,
+    });
+    await expect(page.getByText(POSTED_TO_APPLE)).toBeVisible();
+    await expect(replyField(page)).toHaveValue(DRAFT_TEXT);
+  });
+
+  for (const [way, choose] of [
+    [
+      "the button",
+      (page: Page) =>
+        keptReplyDialog(page)
+          .getByRole("button", { name: "Use the saved text" })
+          .click(),
+    ],
+    ["Escape", (page: Page) => page.keyboard.press("Escape")],
+  ] as const) {
+    test(`takes the saved text with ${way} and never saves over it`, async ({
+      page,
+    }) => {
+      await expect(keptReplyDialog(page)).toBeVisible();
+      const saves: string[] = [];
+      page.on("request", (request) => {
+        if (request.method() === "PATCH") saves.push(request.url());
+      });
+
+      await choose(page);
+
+      await expect(keptReplyDialog(page)).toBeHidden();
+      await expect(replyField(page)).toBeFocused();
+      await expect(replyField(page)).toHaveValue(THEIR_DRAFT);
+      await replyField(page).blur();
+      await postFromComposer(page);
+      await expect(page.getByText(POSTED_TO_APPLE)).toBeVisible();
+      expect(saves).toEqual([]);
+    });
+  }
+});
+
+test("keeps your text when the saved reply was discarded in another tab", async ({
+  page,
+  context,
+}) => {
+  await connect(context, { [STORE_CONNECTION_COOKIE]: "active" });
+  await page.goto(DRAFTED);
+  await hydrated(replyField(page));
+  const other = await context.newPage();
+  await other.goto(DRAFTED);
+  await composer(other).getByRole("button", { name: "Discard" }).click();
+  await Promise.all([
+    other.waitForResponse(
+      (response) => response.request().method() === "DELETE" && response.ok(),
+    ),
+    other
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Discard" })
+      .click(),
+  ]);
+
+  await postFromComposer(page);
+
+  const dialog = page.getByRole("alertdialog", {
+    name: "The saved reply was discarded",
+  });
+  await expect(dialog.getByRole("figure")).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Do not post" }).click();
+  await expect(replyField(page)).toHaveValue(DRAFT_TEXT);
+  await expect(page.getByText(POSTED_TO_APPLE)).toHaveCount(0);
+});
+
+test("shows a reply posted from another tab before yours is saved", async ({
+  page,
+  context,
+}) => {
+  await connect(context, { [STORE_CONNECTION_COOKIE]: "active" });
+  await page.goto(DRAFTED);
+  await hydrated(replyField(page));
+  const other = await context.newPage();
+  await other.goto(DRAFTED);
+  await (await hydrated(replyField(other))).fill(THEIR_DRAFT);
+  await postFromComposer(other);
+  await expect(other.getByText(POSTED_TO_APPLE)).toBeVisible();
+  await other.close();
+
+  await replyField(page).fill("My own answer.");
+  await replyField(page).blur();
+
+  const dialog = keptReplyDialog(page);
+  await expect(dialog).toContainText("Nothing was saved.");
+  await expect(
+    dialog.getByRole("figure", { name: /^In the store/ }),
+  ).toContainText(THEIR_DRAFT);
+  await expect(dialog.getByRole("figure", { name: "Yours" })).toContainText(
+    "My own answer.",
+  );
+});
+
+test("asks about the store too when a teammate changed and posted the reply", async ({
+  page,
+  context,
+}) => {
+  await connect(context, { [STORE_CONNECTION_COOKIE]: "active" });
+  await page.goto(DRAFTED);
+  await hydrated(replyField(page));
+  const other = await context.newPage();
+  await other.goto(DRAFTED);
+  await (await hydrated(replyField(other))).fill(THEIR_DRAFT);
+  await postFromComposer(other);
+  await expect(other.getByText(POSTED_TO_APPLE)).toBeVisible();
+
+  await postFromComposer(page);
+  await keptReplyDialog(page)
+    .getByRole("button", { name: "Post mine" })
+    .click();
+
+  const dialog = newerReplyDialog(page);
+  await expect(
+    dialog.getByRole("figure", { name: /^In the store/ }),
+  ).toContainText(THEIR_DRAFT);
+  await expect(dialog.getByRole("figure", { name: "Yours" })).toContainText(
+    DRAFT_TEXT,
+  );
+  await expect(page.getByText(POSTED_TO_APPLE)).toHaveCount(0);
+
+  await dialog.getByRole("button", { name: "Replace it" }).click();
+
+  await expect(page.getByText(POSTED_TO_APPLE)).toBeVisible();
+});
+
+test("does not say a reply failed when no answer arrived in time", async ({
+  page,
+  context,
+}) => {
+  await connect(context, { [STORE_CONNECTION_COOKIE]: "active" });
+  await page.goto(DRAFTED);
+  await page.route("**/reply/post", (route) =>
+    route.fulfill({
+      status: 504,
+      json: {
+        statusCode: 504,
+        error: "Gateway Timeout",
+        message: "The API did not respond in time.",
+        path: "/",
+        timestamp: new Date().toISOString(),
+      } satisfies ApiErrorEnvelope,
+    }),
+  );
+
+  await postFromComposer(page);
+
+  await expect(
+    page.getByText(
+      "No answer arrived in time, so the reply may be posted already. Reload the page before you post again.",
+    ),
+  ).toBeVisible();
 });

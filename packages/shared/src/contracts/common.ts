@@ -5,7 +5,10 @@ import type {
   QuotaDetail,
 } from './plans';
 import type { RateLimitDetail } from './rate-limits';
-import type { StoreReplyChangedDetail } from './reviews';
+import type {
+  KeptReplyChangedDetail,
+  StoreReplyChangedDetail,
+} from './reviews';
 
 export interface PipelineHealth {
   lastDailyRunAt: string | null;
@@ -59,4 +62,5 @@ export interface ApiErrorEnvelope {
   aiAllowance?: AiAllowanceDetail;
   retryAfterSeconds?: number;
   storeReply?: StoreReplyChangedDetail;
+  keptReply?: KeptReplyChangedDetail;
 }

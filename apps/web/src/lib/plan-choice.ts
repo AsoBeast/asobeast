@@ -59,13 +59,13 @@ const START_ON_THE_PLAN_PAGE = "Start your free trial from the plan page.";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const STALLED_ON_THE_PAYWALL =
-  "Your subscription stopped collecting. Add a payment method in the billing portal and it picks up where it left off.";
+  "Your subscription stopped collecting. Pay the open invoice in the billing portal, or add a payment method if none is open, and it picks up where it left off.";
 
 const TRIAL_CHARGE_DECLINED =
   "Your trial ended, but the payment did not go through. Pay with another card or confirm it with your bank in the billing portal to start your plan.";
 
 const STALLED_IN_SETTINGS =
-  "Your subscription stopped collecting. Add a payment method in the billing portal and tracking resumes.";
+  "Your subscription stopped collecting. Pay the open invoice in the billing portal, or add a payment method if none is open, and tracking resumes.";
 
 const ACTION_LABEL: Record<Exclude<PlanAction, "checkout">, string> = {
   current: "Current plan",
@@ -195,6 +195,13 @@ function trialLine(offer: TrialOffer, clock: ViewerClock): string {
 
 export const CONFIRM_EMAIL_TITLE = "Confirm your email";
 
+export const EMAIL_CONFIRMED_TITLE = "Your email is confirmed";
+
+export const PAYMENT_OPEN_ELSEWHERE =
+  "The payment form is open in another tab or window. Finish there, or continue here instead.";
+
+export const CONTINUE_HERE = "Continue here";
+
 export const CONFIRM_EMAIL_CAPTION =
   "Check your spam folder if it has not arrived. The link works for a day.";
 
@@ -259,6 +266,9 @@ export const PLAN_UNREACHABLE =
 
 export const PRICES_UNREACHABLE =
   "The prices could not be loaded. Check your connection, then try again.";
+
+export const CHECKOUT_OPENED_ELSEWHERE =
+  "This form was closed because the payment form was opened again in another tab or window. To pay here, try again.";
 
 export const CHECKOUT_REOPENING = "Opening checkout…";
 

@@ -3,6 +3,7 @@ import type Stripe from 'stripe';
 import { PrismaService } from '../prisma/prisma.service';
 import { isMissingResource } from './stripe-errors';
 import { StripeService } from './stripe.service';
+import { newestCharge } from './unpaid-recovery';
 
 const AFTER_A_CHARGE = new Set<Stripe.Subscription.Status>([
   'active',
@@ -29,7 +30,11 @@ export class FirstPayment {
   ): Promise<Date | null> {
     if (workspace.firstPaidAt) return workspace.firstPaidAt;
     if (!AFTER_A_CHARGE.has(subscription.status)) return null;
-    const invoice = await this.latestInvoice(subscription);
+    const latest = await this.latestInvoice(subscription);
+    const invoice =
+      latest?.status === 'void' || latest?.status === 'draft'
+        ? newestCharge(await this.stripe.listInvoices(subscription.id))
+        : latest;
     if (invoice?.status !== 'paid' || invoice.amount_paid <= 0) return null;
 
     const paidAt = paidAtOf(invoice);

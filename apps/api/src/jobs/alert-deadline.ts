@@ -10,6 +10,7 @@ import { ErrorTracking } from '../observability/error-tracking.service';
 import { CollectedWorkspaceReports } from './collected-workspace-reports';
 import { DailyRunLedger } from './daily-run-ledger';
 import { DefaultAlertsRun } from './default-alerts-run';
+import { firstDueAt } from './first-due-at';
 import { JOB_PRIORITY } from './job-options';
 import {
   alertCutoffJobId,
@@ -61,7 +62,7 @@ export class AlertDeadline {
     }
     await this.defaultAlerts.run(date);
     if (final) {
-      await this.sendEveryRecordedAlert();
+      await this.sendAlertsRecordedBy(firstDueAt(job));
       return;
     }
     const { sent, waiting, failure } = await this.reports.send(date);
@@ -85,8 +86,8 @@ export class AlertDeadline {
     });
   }
 
-  private async sendEveryRecordedAlert(): Promise<void> {
-    const sent = await this.alertFlush.flushEveryWorkspace();
+  private async sendAlertsRecordedBy(due: Date): Promise<void> {
+    const sent = await this.alertFlush.flushEveryWorkspace(due);
     this.logger.log(`alerts sent at the cutoff ${JSON.stringify(sent)}`);
   }
 

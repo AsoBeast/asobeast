@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode, type RefObject } from "react";
-import type { Store, StoreReplyChangedDetail } from "@asobeast/shared";
+import type { Store } from "@asobeast/shared";
 import { LocalTime } from "@/components/layout/LocalTime";
 import {
   AlertDialog,
@@ -13,7 +13,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { changedReplyWords } from "./store-reply-change";
+import { changedReplyWords, isKeptChange } from "./store-reply-change";
+import type { ReplyConflict } from "./use-reply-conflict";
 
 function ReplyFigure({ label, text }: { label: ReactNode; text: string }) {
   return (
@@ -31,34 +32,51 @@ function ReplyFigure({ label, text }: { label: ReactNode; text: string }) {
   );
 }
 
-export function StoreReplyChangedDialog({
-  store,
+function unseenStoreReply({
   change,
+  doing,
+  storeReply,
+}: ReplyConflict): string | null {
+  const live = change.review.replyText ?? null;
+  return doing === "post" || live === storeReply ? null : live;
+}
+
+export function ReplyChangedDialog({
+  store,
+  conflict,
   text,
   textRef,
+  onClose,
   onKeep,
+  onEscape,
   onReplace,
 }: {
   store: Store;
-  change: StoreReplyChangedDetail | null;
+  conflict: ReplyConflict | null;
   text: string;
   textRef: RefObject<HTMLTextAreaElement | null>;
+  onClose: () => void;
   onKeep: () => void;
+  onEscape: () => void;
   onReplace: () => void;
 }) {
-  const [shown, setShown] = useState(change);
-  if (change && change !== shown) setShown(change);
-  if (!shown) return null;
-  const words = changedReplyWords(store, shown);
+  const [last, setLast] = useState(conflict);
+  if (conflict && conflict !== last) setLast(conflict);
+  if (!last) return null;
+  const { change: shown, doing } = last;
+  const kept = isKeptChange(shown);
+  const words = changedReplyWords(store, shown, doing === "post");
+  const inStore = kept ? unseenStoreReply(last) : shown.text;
 
   return (
     <AlertDialog
-      open={change !== null}
+      open={conflict !== null}
       onOpenChange={(next) => {
-        if (!next) onKeep();
+        if (!next) onClose();
       }}
     >
       <AlertDialogContent
+        onEscapeKeyDown={onEscape}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           textRef.current?.focus();
@@ -72,7 +90,10 @@ export function StoreReplyChangedDialog({
         >
           <AlertDialogTitle>{words.title}</AlertDialogTitle>
           <AlertDialogDescription>{words.description}</AlertDialogDescription>
-          {shown.text === null ? null : (
+          {kept && shown.text !== null ? (
+            <ReplyFigure label="Saved" text={shown.text} />
+          ) : null}
+          {inStore === null ? null : (
             <ReplyFigure
               label={
                 <>
@@ -80,13 +101,13 @@ export function StoreReplyChangedDialog({
                   <LocalTime value={shown.review.repliedAt ?? null} />
                 </>
               }
-              text={shown.text}
+              text={inStore}
             />
           )}
           <ReplyFigure label="Yours" text={text} />
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{words.keep}</AlertDialogCancel>
+          <AlertDialogCancel onClick={onKeep}>{words.keep}</AlertDialogCancel>
           <AlertDialogAction onClick={onReplace}>
             {words.replace}
           </AlertDialogAction>

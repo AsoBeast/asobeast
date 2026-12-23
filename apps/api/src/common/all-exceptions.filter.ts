@@ -41,6 +41,7 @@ import { BillingConflictError } from '../billing/billing.errors';
 import { UnknownPriceError } from '../billing/price-catalog';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { UnknownChartKeyError } from '../charts/chart-key';
+import { KeptReplyChangedError } from '../reviews/kept-reply-changed.error';
 import { StoreReplyChangedError } from '../reviews/store-reply-changed.error';
 import { thrownText } from './logging/error-argument';
 import { pathWithoutQuery, withoutQueryEcho } from './request-path';
@@ -71,6 +72,7 @@ type ResolvedError = Pick<
   | 'aiAllowance'
   | 'retryAfterSeconds'
   | 'storeReply'
+  | 'keptReply'
 > & { health?: HealthStatus };
 
 interface ExposableError extends Error {
@@ -286,6 +288,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
         error: 'Conflict',
         message: exception.message,
         storeReply: exception.detail,
+      };
+    }
+    if (exception instanceof KeptReplyChangedError) {
+      return {
+        statusCode: HttpStatus.CONFLICT,
+        error: 'Conflict',
+        message: exception.message,
+        keptReply: exception.detail,
       };
     }
     if (exception instanceof EntitlementRequiredError) {
