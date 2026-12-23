@@ -6487,8 +6487,8 @@ packages:
   hermes-parser@0.25.1:
     resolution: {integrity: sha512-6pEjquH3rqaI6cYAXYPcz9MS4rY6R4ngRgrgfDshRptUZIc3lw0MCIJIGDj9++mfySOuPTHB4nrSW99BCvOPIA==}
 
-  hono@4.13.18:
-    resolution: {integrity: sha512-H9q/E1XizaWstJxUW881dmLxEj+t/TrGGnyxINkm4+sK0qUwsMtFdo2BWI9Vs3cIS19MU6b6iCijoUoEf4f3DA==}
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
     engines: {node: '>=16.9.0'}
 
   html-escaper@2.0.2:
@@ -10337,9 +10337,9 @@ snapshots:
     dependencies:
       '@hapi/hoek': 11.0.7
 
-  '@hono/node-server@2.1.11(hono@4.13.18)':
+  '@hono/node-server@2.1.11(hono@4.13.28)':
     dependencies:
-      hono: 4.13.18
+      hono: 4.13.28
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -10922,9 +10922,9 @@ snapshots:
 
   '@modelcontextprotocol/node@2.1.2(@modelcontextprotocol/server@2.4.0)':
     dependencies:
-      '@hono/node-server': 2.1.11(hono@4.13.18)
+      '@hono/node-server': 2.1.11(hono@4.13.28)
       '@modelcontextprotocol/server': 2.4.0
-      hono: 4.13.18
+      hono: 4.13.28
 
   '@modelcontextprotocol/server@2.4.0':
     dependencies:
@@ -15729,7 +15729,7 @@ snapshots:
     dependencies:
       hermes-estree: 0.25.1
 
-  hono@4.13.18: {}
+  hono@4.13.28: {}
 
   html-escaper@2.0.2: {}
 
