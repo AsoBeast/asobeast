@@ -14,6 +14,7 @@ import {
   CLEARED_QUEUE,
   periodWords,
   type EmptyQueue,
+  type EmptyTab,
   type ReviewQueueView,
 } from "./queue-view";
 import type { QueueViewChange } from "./use-queue-view";
@@ -24,6 +25,21 @@ export type LeaveEmptyQueue = (
 ) => void;
 
 const EMPTY_STATE = "px-4 py-12";
+
+const EMPTY_TAB_WORDS: Record<EmptyTab, { title: string; body: string }> = {
+  "all-answered": {
+    title: "Nothing left to answer",
+    body: "Every review of this period has a reply or a saved draft.",
+  },
+  "no-drafts": {
+    title: "No drafts",
+    body: "No review of this period has a saved draft.",
+  },
+  "none-replied": {
+    title: "Nothing replied yet",
+    body: "No review of this period has a reply.",
+  },
+};
 
 export function ReviewQueueSkeleton() {
   return (
@@ -117,12 +133,11 @@ export function ReviewQueueEmpty({
           }
         />
       );
-    case "all-answered":
+    default:
       return (
         <EmptyState
           className={EMPTY_STATE}
-          title="Nothing left to answer"
-          body="Every review of this period has a reply or a saved draft."
+          {...EMPTY_TAB_WORDS[reason]}
           action={
             <Button
               variant="outline"
