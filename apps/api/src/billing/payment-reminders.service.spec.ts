@@ -56,7 +56,14 @@ describe('PaymentReminders', () => {
       { get: () => billing } as unknown as ConfigService<Env, true>,
     );
 
-    return { reminders, notify, updateMany, findWorkspaces, offerFor };
+    return {
+      reminders,
+      notify,
+      updateMany,
+      findWorkspaces,
+      findOwners,
+      offerFor,
+    };
   };
 
   it('sends nothing on a self hosted instance', async () => {
@@ -158,6 +165,23 @@ describe('PaymentReminders', () => {
       'billing.trial_charge_reminder_day3 for workspace ws_1 failed',
       failure,
     );
+  });
+
+  it('sends the declined charge emails before it looks for unfinished sign ups', async () => {
+    const { reminders, notify, findOwners } = build({
+      declined: [
+        {
+          id: 'ws_1',
+          trialEndsAt: daysAgo(4),
+          dunningNotifiedAt: daysAgo(3),
+          declineReminderDay: null,
+        },
+      ],
+    });
+    findOwners.mockRejectedValue(new Error('connection lost'));
+
+    await expect(reminders.sweep(NOW)).rejects.toThrow('connection lost');
+    expect(notify).toHaveBeenCalledTimes(1);
   });
 
   describe('after an owner stopped at the card step', () => {

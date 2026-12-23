@@ -34,7 +34,9 @@ const STILL_OPEN = {
   deletionRequestedAt: null,
 } satisfies Prisma.WorkspaceWhereInput;
 
-type ReminderKind = 'declined' | 'signup';
+const REMINDER_KINDS = ['declined', 'signup'] as const;
+
+type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 interface Reminder {
   kind: ReminderKind;
@@ -84,19 +86,17 @@ export class PaymentReminders {
 
   private async remindDue(now: Date): Promise<number> {
     let delivered = 0;
-    const due = [
-      ...(await this.dueOf('declined', now)),
-      ...(await this.dueOf('signup', now)),
-    ];
-    for (const reminder of due) {
-      try {
-        if (!(await this.stillDue(reminder, now))) continue;
-        if (await this.remind(reminder)) delivered += 1;
-      } catch (error) {
-        this.logger.error(
-          `${reminder.event} for workspace ${reminder.workspaceId} failed`,
-          error,
-        );
+    for (const kind of REMINDER_KINDS) {
+      for (const reminder of await this.dueOf(kind, now)) {
+        try {
+          if (!(await this.stillDue(reminder, now))) continue;
+          if (await this.remind(reminder)) delivered += 1;
+        } catch (error) {
+          this.logger.error(
+            `${reminder.event} for workspace ${reminder.workspaceId} failed`,
+            error,
+          );
+        }
       }
     }
     if (delivered > 0) this.logger.log(`sent ${delivered} payment reminders`);

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { MailerService } from '../alerts/mailer.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -70,5 +71,16 @@ describe('AccountNotifier', () => {
       text: 't',
       html: '<p>t</p>',
     });
+  });
+
+  it('still counts a sent notice as delivered when it cannot be recorded', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    render.mockResolvedValue({ subject: 's', text: 't', html: '<p>t</p>' });
+    create.mockRejectedValueOnce(new Error('connection lost'));
+
+    await expect(
+      notifier().notify('ws_1', 'billing.payment_failed', paymentFailed()),
+    ).resolves.toBe('delivered');
+    expect(create).toHaveBeenCalledTimes(1);
   });
 });
