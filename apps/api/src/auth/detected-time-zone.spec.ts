@@ -43,6 +43,6 @@ describe('detectedTimeZone', () => {
   });
 
   it('answers null when no cookies were parsed', () => {
-    expect(detectedTimeZone({} as CookieRequest)).toBeNull();
+    expect(detectedTimeZone({})).toBeNull();
   });
 });
