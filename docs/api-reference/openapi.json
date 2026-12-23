@@ -6210,6 +6210,7 @@
     },
     "/apps/{id}/reviews/{reviewId}/reply": {
       "patch": {
+        "description": "With shownText, a saved text that is neither the shown one nor the one sent changes nothing and answers 409 with keptReply, which carries the code KEPT_REPLY_CHANGED, the saved text or null and the review.",
         "operationId": "ReviewRepliesController_patch",
         "parameters": [
           {
@@ -9933,6 +9934,11 @@
           },
           "replied": {
             "type": "boolean"
+          },
+          "shownText": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "The saved text the person started from, empty for none. Changes nothing when another text is saved now"
           }
         }
       },

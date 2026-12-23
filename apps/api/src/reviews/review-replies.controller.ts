@@ -41,6 +41,8 @@ export class ReviewRepliesController {
   @Patch()
   @ApiOperation({
     summary: 'Save the reply text of a review or mark it as replied',
+    description:
+      'With shownText, a saved text that is neither the shown one nor the one sent changes nothing and answers 409 with keptReply, which carries the code KEPT_REPLY_CHANGED, the saved text or null and the review.',
   })
   patch(
     @Param('id') id: string,

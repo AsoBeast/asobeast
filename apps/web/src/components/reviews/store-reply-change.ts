@@ -29,28 +29,33 @@ export const isKeptChange = (
   change: ReplyChange,
 ): change is KeptReplyChangedDetail => change.code === KEPT_REPLY_CHANGED;
 
-const keptReplyWords = (text: string | null): ChangedReplyWords =>
-  text === null
+const keptReplyWords = (
+  text: string | null,
+  posting: boolean,
+): ChangedReplyWords => {
+  const undone = posting ? "Nothing was posted." : "Nothing was saved.";
+  const replace = posting ? "Post mine" : "Save mine";
+  return text === null
     ? {
         title: "The saved reply was discarded",
-        description:
-          "Nothing was posted. A teammate or another tab discarded the reply kept for this review.",
-        keep: "Do not post",
-        replace: "Post mine",
+        description: `${undone} A teammate or another tab discarded the reply kept for this review.`,
+        keep: posting ? "Do not post" : "Keep editing",
+        replace,
       }
     : {
         title: "The saved reply was changed",
-        description:
-          "Nothing was posted. A teammate or another tab saved a different text for this review.",
+        description: `${undone} A teammate or another tab saved a different text for this review.`,
         keep: "Use the saved text",
-        replace: "Post mine",
+        replace,
       };
+};
 
 export function changedReplyWords(
   store: Store,
   change: ReplyChange,
+  posting = true,
 ): ChangedReplyWords {
-  if (isKeptChange(change)) return keptReplyWords(change.text);
+  if (isKeptChange(change)) return keptReplyWords(change.text, posting);
   if (change.text === null) {
     return {
       title: "The reply was removed",

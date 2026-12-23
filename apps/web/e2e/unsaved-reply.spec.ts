@@ -1,0 +1,376 @@
+import type { BrowserContext, Page } from "@playwright/test";
+import { expect, test } from "./session.mts";
+import { APP_GP_TYPING_ID, APP_TYPING_ID } from "./fixtures.mts";
+import { holdRequest } from "./held-request.mts";
+import { seedCookies } from "./routes.mts";
+import { hydrated } from "./hydrated.mts";
+
+const MOCK_API_URL = `http://localhost:${process.env.MOCK_API_PORT ?? 4100}`;
+const LIST = `/apps/${APP_TYPING_ID}/reviews`;
+const UNANSWERED = `${LIST}?reply=rep-3`;
+const PLAY_REVIEW = `/apps/${APP_GP_TYPING_ID}/reviews?reply=gp-rev-2`;
+const MINE = "We are adding a dark theme.";
+const THEIRS = "Dark mode ships next week.";
+
+test.describe.configure({ mode: "serial" });
+
+test.beforeEach(async ({ request }) => {
+  for (const id of [APP_TYPING_ID, APP_GP_TYPING_ID]) {
+    await request.post(`${MOCK_API_URL}/__reset/review-replies/${id}`, {
+      failOnStatusCode: true,
+    });
+  }
+});
+
+const composer = (page: Page) =>
+  page.getByRole("region", { name: "Reply to review" });
+
+const field = (page: Page) =>
+  composer(page).getByRole("textbox", { name: "Reply text" });
+
+const savedReply = (page: Page) =>
+  page.waitForResponse(
+    (response) => response.request().method() === "PATCH" && response.ok(),
+  );
+
+const changedDialog = (page: Page) =>
+  page.getByRole("alertdialog", { name: "The saved reply was changed" });
+
+const reopen = (page: Page) =>
+  page
+    .getByRole("article")
+    .filter({ hasText: "Please add dark mode." })
+    .getByRole("button", { name: /^(Edit reply|Reply)/ })
+    .click();
+
+async function saveAsTeammate(context: BrowserContext, text: string) {
+  const other = await context.newPage();
+  await other.goto(UNANSWERED);
+  await (await hydrated(field(other))).fill(text);
+  const saved = savedReply(other);
+  await field(other).blur();
+  await saved;
+  await other.close();
+}
+
+test("saves the typed reply when the browser goes back", async ({ page }) => {
+  await page.goto(`/apps/${APP_TYPING_ID}/changes`);
+  const reviews = page
+    .getByRole("navigation", { name: "App sections" })
+    .getByRole("link", { name: "Reviews" });
+  await (await hydrated(reviews)).click();
+  await expect(page).toHaveURL(LIST);
+  await reopen(page);
+  await field(page).fill(MINE);
+  const saved = savedReply(page);
+
+  await page.goBack();
+
+  await saved;
+  await page.goto(UNANSWERED);
+  await expect(field(page)).toHaveValue(MINE);
+});
+
+test("saves the typed reply when the page is loaded again", async ({
+  page,
+}) => {
+  await page.goto(UNANSWERED);
+  await (await hydrated(field(page))).fill(MINE);
+
+  await page.reload();
+
+  await expect(async () => {
+    await page.goto(UNANSWERED);
+    await expect(field(page)).toHaveValue(MINE, { timeout: 1000 });
+  }).toPass();
+});
+
+test("a reload sends the newest text beside a save that is still running", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const send = window.fetch;
+    window.fetch = (input, init) => {
+      if (init?.method === "PATCH") {
+        const sent = sessionStorage.getItem("sent") ?? "";
+        sessionStorage.setItem("sent", `${sent}${String(init.body)}\n`);
+        return new Promise<Response>(() => undefined);
+      }
+      return send(input, init);
+    };
+  });
+  await page.goto(UNANSWERED);
+  await (await hydrated(field(page))).fill("One");
+  await field(page).blur();
+  const sentBodies = () =>
+    page.evaluate(() => sessionStorage.getItem("sent") ?? "");
+  await expect.poll(sentBodies).toContain("One");
+  await field(page).fill("One and more");
+
+  await page.reload();
+
+  const bodies = (await sentBodies()).trim().split("\n");
+  expect(bodies.map((body): unknown => JSON.parse(body))).toEqual([
+    { text: "One", shownText: "" },
+    { text: "One and more", shownText: "One" },
+  ]);
+});
+
+test("keeps an unsaved text when the reply closes during an AI draft", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { e2e_metadata_ai: "1" });
+  await page.goto(UNANSWERED);
+  await page.route(/\/reply$/, (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({ status: 500, json: {} })
+      : route.fallback(),
+  );
+  const draft = await holdRequest(page, /\/reply\/draft$/, "POST", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  );
+  await (await hydrated(field(page))).fill(MINE);
+  const refused = page.waitForResponse(
+    (response) => response.request().method() === "PATCH",
+  );
+  await field(page).blur();
+  await refused;
+  const asked = page.waitForRequest(/\/reply\/draft$/);
+  await composer(page).getByRole("button", { name: "Draft with AI" }).click();
+  await asked;
+
+  await composer(page).getByRole("button", { name: "Close" }).click();
+  await expect(composer(page)).toHaveCount(0);
+  draft.release();
+  await reopen(page);
+
+  await expect(field(page)).toHaveValue(MINE);
+});
+
+test("keeps a reply that is too long to save and says so", async ({ page }) => {
+  const long = "a".repeat(351);
+  await page.goto(PLAY_REVIEW);
+  await (await hydrated(field(page))).fill(long);
+
+  await composer(page).getByRole("button", { name: "Close" }).click();
+
+  await expect(
+    page.getByText(
+      "The reply is too long for Google Play, so it was not saved. Open it again to shorten it.",
+    ),
+  ).toBeVisible();
+  await page
+    .getByRole("article")
+    .filter({ hasText: "Zu viel Werbung." })
+    .getByRole("button", { name: /^(Edit reply|Reply)/ })
+    .click();
+  await expect(field(page)).toHaveValue(long);
+});
+
+test("keeps the text when the save fails while the reply closes", async ({
+  page,
+}) => {
+  await page.goto(UNANSWERED);
+  await (await hydrated(field(page))).fill(MINE);
+  await page.route("**/reply", (route) => route.abort());
+
+  await composer(page).getByRole("button", { name: "Close" }).click();
+
+  await expect(page.getByText("Could not save the reply")).toBeVisible();
+  await page.unroute("**/reply");
+  await page
+    .getByRole("article")
+    .filter({ hasText: "Please add dark mode." })
+    .getByRole("button", { name: /^Reply/ })
+    .click();
+  await expect(field(page)).toHaveValue(MINE);
+  const saved = savedReply(page);
+  await field(page).blur();
+  await saved;
+});
+
+test("asks before it saves over a teammate's draft", async ({
+  page,
+  context,
+}) => {
+  await page.goto(UNANSWERED);
+  await hydrated(field(page));
+  await saveAsTeammate(context, THEIRS);
+  await field(page).fill(MINE);
+
+  await field(page).blur();
+
+  const dialog = changedDialog(page);
+  await expect(dialog).toContainText("Nothing was saved.");
+  await expect(dialog.getByRole("figure", { name: "Saved" })).toContainText(
+    THEIRS,
+  );
+  await expect(dialog.getByRole("figure", { name: "Yours" })).toContainText(
+    MINE,
+  );
+  const saved = savedReply(page);
+  await dialog.getByRole("button", { name: "Save mine" }).click();
+  expect((await saved).request().postDataJSON()).toEqual({
+    text: MINE,
+    shownText: THEIRS,
+  });
+  await expect(field(page)).toHaveValue(MINE);
+  await field(page).fill(`${MINE} Soon.`);
+  const again = savedReply(page);
+  await field(page).blur();
+  expect((await again).request().postDataJSON()).toMatchObject({
+    shownText: MINE,
+  });
+});
+
+test("takes the teammate's draft instead and saves nothing", async ({
+  page,
+  context,
+}) => {
+  await page.goto(UNANSWERED);
+  await hydrated(field(page));
+  await saveAsTeammate(context, THEIRS);
+  await field(page).fill(MINE);
+  await field(page).blur();
+  await expect(changedDialog(page)).toBeVisible();
+
+  await changedDialog(page)
+    .getByRole("button", { name: "Use the saved text" })
+    .click();
+
+  await expect(field(page)).toHaveValue(THEIRS);
+  await page.reload();
+  await expect(field(page)).toHaveValue(THEIRS);
+});
+
+test("asks before it marks a reply the page did not show", async ({
+  page,
+  context,
+}) => {
+  await page.goto(`${LIST}?reply=rep-2`);
+  await hydrated(field(page));
+  const mine = await field(page).inputValue();
+  const other = await context.newPage();
+  await other.goto(`${LIST}?reply=rep-2`);
+  await (await hydrated(field(other))).fill(THEIRS);
+  const theirs = savedReply(other);
+  await field(other).blur();
+  await theirs;
+
+  await composer(page).getByRole("button", { name: "Mark as replied" }).click();
+
+  await expect(changedDialog(page)).toBeVisible();
+  const saved = savedReply(page);
+  await changedDialog(page).getByRole("button", { name: "Save mine" }).click();
+  expect((await saved).request().postDataJSON()).toEqual({
+    text: mine,
+    replied: true,
+    shownText: THEIRS,
+  });
+  await expect(
+    composer(page).getByRole("button", { name: "Undo" }),
+  ).toBeVisible();
+});
+
+test("a queue of saves starts each from the one before", async ({ page }) => {
+  await page.goto(UNANSWERED);
+  await (await hydrated(field(page))).fill("One");
+  const bodies: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PATCH") bodies.push(request.postDataJSON());
+  });
+  await field(page).blur();
+  await field(page).fill("One and two");
+  await field(page).blur();
+
+  await expect
+    .poll(() => bodies)
+    .toEqual([
+      { text: "One", shownText: "" },
+      { text: "One and two", shownText: "One" },
+    ]);
+  await expect(changedDialog(page)).toHaveCount(0);
+});
+
+test("a reply reopened while it is being saved goes on from that save", async ({
+  page,
+}) => {
+  await page.goto(UNANSWERED);
+  await (await hydrated(field(page))).fill("One");
+  const held = await holdRequest(page, /\/reply$/, "PATCH");
+  await composer(page).getByRole("button", { name: "Close" }).click();
+  await reopen(page);
+  await expect(field(page)).toHaveValue("One");
+  await field(page).fill("One and more");
+  await composer(page).getByRole("button", { name: "Close" }).click();
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().postData()?.includes("One and more") === true,
+  );
+  held.release();
+
+  expect((await saved).request().postDataJSON()).toEqual({
+    text: "One and more",
+    shownText: "One",
+  });
+  expect((await saved).status()).toBe(200);
+  await reopen(page);
+  await expect(field(page)).toHaveValue("One and more");
+});
+
+test("saves yours over another draft with a variable still in it", async ({
+  page,
+  context,
+}) => {
+  await page.goto(UNANSWERED);
+  await hydrated(field(page));
+  await saveAsTeammate(context, THEIRS);
+  await field(page).fill("Hi {author}, soon.");
+  await field(page).blur();
+  const saved = savedReply(page);
+
+  await changedDialog(page).getByRole("button", { name: "Save mine" }).click();
+
+  expect((await saved).request().postDataJSON()).toEqual({
+    text: "Hi {author}, soon.",
+    shownText: THEIRS,
+  });
+});
+
+test("asks again when the saved reply changed while it was asking", async ({
+  page,
+  context,
+}) => {
+  await page.goto(UNANSWERED);
+  await hydrated(field(page));
+  await saveAsTeammate(context, THEIRS);
+  await field(page).fill(MINE);
+  await field(page).blur();
+  await expect(changedDialog(page)).toContainText(THEIRS);
+  await saveAsTeammate(context, "A third text.");
+
+  await changedDialog(page).getByRole("button", { name: "Save mine" }).click();
+
+  await expect(changedDialog(page)).toContainText("A third text.");
+  await expect(changedDialog(page)).toContainText(MINE);
+});
+
+test("Escape keeps the typed text and asks again when the field is left", async ({
+  page,
+  context,
+}) => {
+  await page.goto(UNANSWERED);
+  await hydrated(field(page));
+  await saveAsTeammate(context, THEIRS);
+  await field(page).fill(MINE);
+  await field(page).blur();
+  await expect(changedDialog(page)).toBeVisible();
+
+  await page.keyboard.press("Escape");
+
+  await expect(changedDialog(page)).toBeHidden();
+  await expect(field(page)).toHaveValue(MINE);
+  await field(page).blur();
+  await expect(changedDialog(page)).toBeVisible();
+});
