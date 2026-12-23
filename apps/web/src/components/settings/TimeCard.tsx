@@ -150,7 +150,10 @@ export function TimeCard() {
         </TimeRow>
         <TimePreview now={now} />
         <p className="text-label text-faint-foreground">
-          <span>Emails keep showing times in UTC.</span>
+          <span>
+            Alert emails to your account address follow these settings, with a
+            24 hour clock on Automatic.
+          </span>
         </p>
       </PanelBody>
     </SettingsPanel>

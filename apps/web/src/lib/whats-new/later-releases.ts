@@ -2,6 +2,19 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.4.0",
+    date: "2026-12-23",
+    title: "Alert emails on your own clock",
+    summary: "An alert email now tells the time where you are.",
+    changes: [
+      {
+        kind: "improved",
+        title: "Alert emails in your time zone",
+        text: "An email about a single alert now shows its time in the time zone and on the clock you chose in Settings, with the difference from UTC beside it. Chose nothing? It follows the time zone of your browser. Teammates each read their own time, and days in reports stay UTC days.",
+      },
+    ],
+  },
+  {
     version: "2.3.0",
     date: "2026-12-23",
     title: "Answer every review",

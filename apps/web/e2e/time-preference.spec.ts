@@ -85,7 +85,9 @@ for (const viewer of ["owner", "member"] as const) {
       await expect(clockTrigger(page)).toHaveText("Automatic (12 hour)");
       await expect(preview(page)).toContainText(offsetNow(LOS_ANGELES));
       await expect(
-        card(page).getByText("Emails keep showing times in UTC."),
+        card(page).getByText(
+          "Alert emails to your account address follow these settings, with a 24 hour clock on Automatic.",
+        ),
       ).toBeVisible();
     });
 
