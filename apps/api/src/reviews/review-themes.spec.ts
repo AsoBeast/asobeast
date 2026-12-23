@@ -338,6 +338,33 @@ describe('reviewThemes with negations and short words', () => {
     expect(themesOf({ [word]: 12 }, [language])).toEqual([]);
   });
 
+  it('counts every review the quoted search lists, whatever language it is in', () => {
+    const reviews = [
+      ...times(9, 'No login. It is broken', 1),
+      ...times(3, 'Problema no login', 1),
+      ...times(60, 'Dark mode', 5),
+    ];
+
+    expect(
+      reviewThemes(reviews, reviews, { ...OPTIONS, languages: ['en'] }).find(
+        ({ phrase }) => phrase === 'no login',
+      ),
+    ).toMatchObject({ mentions: 12, negative: 12 });
+  });
+
+  it('takes no French dont for a negation', () => {
+    const reviews = [
+      ...times(6, 'Un widget dont les couleurs changent', 1),
+      ...PRAISED,
+    ];
+    const phrases = phrasesOf(
+      reviewThemes(reviews, reviews, { ...OPTIONS, languages: ['fr'] }),
+    );
+
+    expect(phrases.join(' ')).not.toContain("don't");
+    expect(phrases.some((phrase) => phrase.startsWith('dont'))).toBe(false);
+  });
+
   it('counts a contraction with and without its apostrophe as one phrase', () => {
     expect(
       themesOf({ "It doesn't sync": 6, 'It doesnt sync': 3 }, ['en']),

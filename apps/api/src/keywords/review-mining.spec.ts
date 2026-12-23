@@ -217,6 +217,15 @@ describe('reviewPhrases', () => {
     );
   });
 
+  it('leaves words of two letters to the keyword ideas', () => {
+    const review = { title: null, text: '広告' };
+
+    expect(reviewPhrases(review, ['ja'])).not.toContain('広告');
+    expect(
+      mineReviewPhrases([review], new Set(), ['ja']).map(({ text }) => text),
+    ).toContain('広告');
+  });
+
   it('keeps an ignored word inside a phrase and never at its edges', () => {
     const phrases = reviewPhrases(REVIEW, [], {
       maxWords: 4,

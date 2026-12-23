@@ -9,6 +9,8 @@ import {
   ReviewTheme,
   ReviewThemeChange,
   ReviewThemeKind,
+  normalizeText,
+  reviewSegments,
   tokenize,
   withApostrophes,
 } from '@asobeast/shared';
@@ -217,6 +219,27 @@ const strongestFirst = (a: Candidate, b: Candidate) =>
   b.mentions - a.mentions ||
   a.phrase.localeCompare(b.phrase);
 
+function listedCounts(
+  reviews: readonly ThemeReview[],
+  negativeScoreMax: number,
+): (phrase: string) => Pick<Counts, 'mentions' | 'negative'> {
+  const written = reviews.map(({ title, text, score }) => ({
+    negative: score <= negativeScoreMax,
+    segments: [title ?? '', text]
+      .flatMap(reviewSegments)
+      .map((segment) => ` ${normalizeText(segment)} `),
+  }));
+  return (phrase) => {
+    const listed = written.filter(({ segments }) =>
+      segments.some((segment) => segment.includes(` ${phrase} `)),
+    );
+    return {
+      mentions: listed.length,
+      negative: listed.filter(({ negative }) => negative).length,
+    };
+  };
+}
+
 function rankedThemes(
   baseline: readonly ThemeReview[],
   shown: readonly ThemeReview[],
@@ -224,6 +247,7 @@ function rankedThemes(
   phrasesOf: PhraseReader,
 ): ReviewTheme[] {
   const visible = countsOf(shown, negativeScoreMax, phrasesOf);
+  const listedFor = listedCounts(shown, negativeScoreMax);
   const candidates = judgementsOf(
     baseline,
     negativeScoreMax,
@@ -233,7 +257,7 @@ function rankedThemes(
     return counts &&
       counts.mentions >= REVIEW_THEME_MIN_REVIEWS &&
       !isMostlyNegated(counts)
-      ? [{ phrase, kind, surprise, ...counts }]
+      ? [{ phrase, kind, surprise, ...counts, ...listedFor(phrase) }]
       : [];
   });
   const ranked = withoutShadowed(candidates).sort(strongestFirst);
@@ -250,10 +274,12 @@ function rankedThemes(
   );
 }
 
-const asWritten = <T extends { phrase: string }>(theme: T): T => ({
-  ...theme,
-  phrase: withApostrophes(theme.phrase),
-});
+const writtenFor =
+  ({ languages }: ThemeOptions) =>
+  <T extends { phrase: string }>(theme: T): T => ({
+    ...theme,
+    phrase: withApostrophes(theme.phrase, languages),
+  });
 
 export function reviewThemes(
   baseline: readonly ThemeReview[],
@@ -265,7 +291,7 @@ export function reviewThemes(
     shown,
     options.negativeScoreMax,
     phraseReader(options),
-  ).map(asWritten);
+  ).map(writtenFor(options));
 }
 
 export interface PhraseShare {
@@ -376,5 +402,6 @@ export function comparedThemes(
     .filter(({ phrase }) => !listed.has(phrase) && hasFaded(phrase))
     .slice(0, REVIEW_THEME_FADED_LIMIT)
     .map(({ phrase, kind }) => ({ phrase, kind, ...mentionsOf(phrase) }));
+  const asWritten = writtenFor(options);
   return { themes: themes.map(asWritten), faded: faded.map(asWritten) };
 }

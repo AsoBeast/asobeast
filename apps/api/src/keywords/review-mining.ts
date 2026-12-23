@@ -67,6 +67,11 @@ const isLongEnough = (text: string): boolean =>
   text.length >=
   (SHORT_WORD_SCRIPT.test(text) ? MIN_SHORT_SCRIPT_LENGTH : MIN_PHRASE_LENGTH);
 
+interface PhraseLimits {
+  maxWords?: number;
+  isKeptText?: (text: string) => boolean;
+}
+
 function* spansOf(
   length: number,
   maxWords: number,
@@ -86,7 +91,7 @@ const phraseAt = (tokens: readonly string[], { start, end }: Span): string =>
 function phrasesOf(
   { title, text }: MinableReview,
   isUsable: TokenTest,
-  maxWords = MAX_NGRAM,
+  { maxWords = MAX_NGRAM, isKeptText = isLongEnough }: PhraseLimits = {},
 ): Set<string> {
   const phrases = new Set<string>();
   for (const segment of [title ?? '', text].flatMap(listingSegments)) {
@@ -95,7 +100,7 @@ function phrasesOf(
     const isKept = ({ start, end }: Span) => usable[start] && usable[end];
     for (const span of spansOf(tokens.length, maxWords, isKept)) {
       const phrase = phraseAt(tokens, span);
-      if (isLongEnough(phrase)) phrases.add(phrase);
+      if (isKeptText(phrase)) phrases.add(phrase);
     }
   }
   return phrases;
@@ -115,7 +120,10 @@ export function reviewPhrases(
   languages: readonly string[],
   { maxWords = MAX_NGRAM, ignored }: PhraseOptions = {},
 ): Set<string> {
-  return phrasesOf(review, usableFor(languages, ignored), maxWords);
+  return phrasesOf(review, usableFor(languages, ignored), {
+    maxWords,
+    isKeptText: (text) => text.length >= MIN_PHRASE_LENGTH,
+  });
 }
 
 const MAX_WORDS_TO_NEGATION = 2;
