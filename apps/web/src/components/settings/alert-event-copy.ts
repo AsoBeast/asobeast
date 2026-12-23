@@ -11,6 +11,9 @@ export const EVENT_LABELS = Object.fromEntries(
   ALERT_RULE_ORDER.map((event) => [event, ALERT_RULES[event].title]),
 ) as Record<WebhookEvent, string>;
 
+export const eventLabel = (event: WebhookEvent): string =>
+  EVENT_LABELS[event] ?? "Alert";
+
 export const PICKER_EVENTS = ALERT_RULE_ORDER;
 
 export const DEFAULT_ALERT_EVENTS: readonly WebhookEvent[] = [

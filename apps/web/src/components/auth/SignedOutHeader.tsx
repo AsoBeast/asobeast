@@ -10,7 +10,7 @@ export function SignedOutHeader({ children }: { children: ReactNode }) {
     <header className="page-gutter flex items-center justify-between gap-4 py-4 sm:[--gutter:1.5rem]">
       <Link
         href="/"
-        className="flex items-center gap-2 rounded-md text-heading focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="flex shrink-0 items-center gap-2 rounded-md text-heading focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <Image
           src="/brand/mark.png"

@@ -145,6 +145,35 @@ describe('StatementLimit.run', () => {
   });
 });
 
+describe('StatementLimit.runOne', () => {
+  const timeoutsOf = async (limit: StatementLimit) => {
+    const transaction = jest.fn(() => Promise.resolve('done'));
+    await limit.runOne(transaction);
+    await inRequestAsync(() => limit.runOne(transaction));
+    return transaction.mock.calls;
+  };
+
+  it('lets one statement run to its own limit before the transaction ends', async () => {
+    await expect(timeoutsOf(limitOf())).resolves.toEqual([
+      [{ statementMs: 300_000 }, { timeout: 305_000 }],
+      [{ statementMs: 20_000, transactionMs: 25_000 }, { timeout: 25_000 }],
+    ]);
+  });
+
+  it('never ends the transaction first while the limit is off', async () => {
+    await expect(timeoutsOf(limitOf(0, 0))).resolves.toEqual([
+      [undefined, { timeout: 2_147_483_647 }],
+      [undefined, { timeout: 2_147_483_647 }],
+    ]);
+  });
+
+  it('names a statement stopped at the limit', async () => {
+    await expect(
+      limitOf().runOne(() => Promise.reject(canceled)),
+    ).rejects.toBeInstanceOf(StatementTimeoutError);
+  });
+});
+
 describe('statementTimeoutSetting', () => {
   it('adds nothing without a bound', () => {
     expect(statementTimeoutSetting(undefined).sql).toBe('');

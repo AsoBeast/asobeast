@@ -2,11 +2,11 @@ import Link from "next/link";
 import type { AlertEventItem } from "@asobeast/shared";
 import { AppIcon } from "@/components/AppIcon";
 import { Badge } from "@/components/ui/badge";
-import { EVENT_LABELS } from "@/components/settings/alert-event-copy";
+import { eventLabel } from "@/components/settings/alert-event-copy";
 import { LocalTime } from "@/components/layout/LocalTime";
 import { formatCountry, storeLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { ALERT_EVENT_ICONS, ALERT_TONE_CLASS } from "./alert-event-icons";
+import { ALERT_TONE_CLASS, alertEventIcon } from "./alert-event-icons";
 import { alertEventHref } from "./alert-event-href";
 import { AlertSizePill } from "./AlertSizePill";
 import {
@@ -63,9 +63,9 @@ function Sentence({
 }) {
   const content = (
     <>
-      <span className="sr-only">{`${EVENT_LABELS[item.event]}: `}</span>
+      <span className="sr-only">{`${eventLabel(item.event)}: `}</span>
       <span
-        dir="auto"
+        dir="ltr"
         className="line-clamp-3 wrap-anywhere @2xl/alerts:line-clamp-2"
       >
         {item.sentence}
@@ -88,7 +88,7 @@ export function AlertEventRow({
   item: AlertEventItem;
   isNew: boolean;
 }) {
-  const { icon: Icon, tone } = ALERT_EVENT_ICONS[item.event];
+  const { icon: Icon, tone } = alertEventIcon(item.event);
   const href = alertEventHref(item);
 
   return (

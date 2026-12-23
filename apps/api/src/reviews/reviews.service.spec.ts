@@ -42,7 +42,18 @@ const buildDeps = (options: {
   storedAlready?: boolean;
   storedReviewedAt?: Date | null;
   store?: Store;
-  stored?: Record<string, { repliedAt: Date | null; replyText: string | null }>;
+  stored?: Record<
+    string,
+    {
+      repliedAt: Date | null;
+      replyText: string | null;
+      reply?: {
+        reviewId: string;
+        postedAt: Date | null;
+        postedText: string | null;
+      };
+    }
+  >;
   listens?: boolean;
   country?: string;
   reviewLanguages?: string[];
@@ -83,7 +94,9 @@ const buildDeps = (options: {
       [{ where: Record<string, unknown>; data: Record<string, unknown> }]
     >()
     .mockResolvedValue({ count: 0 });
+  const replyUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
   const prisma = {
+    reviewReply: { updateMany: replyUpdateMany },
     app: {
       findFirst: jest.fn().mockResolvedValue({
         id: 'app1',
@@ -102,6 +115,7 @@ const buildDeps = (options: {
             reviewId,
             repliedAt: options.stored?.[reviewId]?.repliedAt ?? null,
             replyText: options.stored?.[reviewId]?.replyText ?? null,
+            reply: options.stored?.[reviewId]?.reply ?? null,
           })),
         ),
       ),
@@ -152,6 +166,7 @@ const buildDeps = (options: {
     reviews,
     createManyAndReturn,
     updateMany,
+    replyUpdateMany,
     dispatch,
     listensTo,
     themesFor,
@@ -353,6 +368,30 @@ describe('ReviewsService.syncReviews', () => {
     expect(updateMany).toHaveBeenLastCalledWith({
       where: { appId: 'app1', reviewId: 'known' },
       data: { replyText: 'Edited' },
+    });
+  });
+
+  it('ends a post that was replaced in play console, whatever the page showed before', async () => {
+    const postedAt = new Date('2026-09-02T08:00:00.000Z');
+    const repliedAt = new Date('2026-09-03T08:00:00.000Z');
+    const reply = { reviewId: 'rev-1', postedAt, postedText: 'Mine' };
+    const page = [{ ...makeReview('known'), repliedAt, replyText: 'Theirs' }];
+    const { service, replyUpdateMany } = buildDeps({
+      store: Store.GOOGLE_PLAY,
+      pages: [page],
+      existing: ['known'],
+      stored: { known: { repliedAt, replyText: 'Theirs', reply } },
+    });
+
+    await service.syncReviews({ appId: 'app1', pages: 1, backfill: true });
+
+    expect(replyUpdateMany).toHaveBeenCalledWith({
+      where: { reviewId: 'rev-1', postedAt },
+      data: expect.objectContaining({
+        postedAt: null,
+        postedText: null,
+        storeResponseId: null,
+      }) as object,
     });
   });
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   fillReplyTemplate,
+  hasStrayBrace,
+  replyTemplateProblem,
   replyVariablesIn,
   reviewerName,
   unknownReplyVariables,
@@ -133,5 +135,49 @@ describe('reviewerName', () => {
   it.each([null, '', '  '])('reads %j as no name', (userName) => {
     expect(reviewerName('GOOGLE_PLAY', userName)).toBeNull();
     expect(reviewerName('APP_STORE', userName)).toBeNull();
+  });
+});
+
+describe('hasStrayBrace', () => {
+  it.each(['{author', 'author}', '{{author}}', '｛author｝', 'Hi {author} :}'])(
+    'finds a brace outside a variable in %s',
+    (text) => {
+      expect(hasStrayBrace(text)).toBe(true);
+    },
+  );
+
+  it.each(['Hi {author}, thanks for {app}.', 'No braces', '{unknown}'])(
+    'finds none in %s',
+    (text) => {
+      expect(hasStrayBrace(text)).toBe(false);
+    },
+  );
+});
+
+describe('replyTemplateProblem', () => {
+  it('names a variable that does not exist', () => {
+    expect(replyTemplateProblem('Hi {name}')).toBe(
+      '{name} is not a variable. Use {author}, {app} or {version}.',
+    );
+  });
+
+  it('says when the text is too long, not counting the ends', () => {
+    expect(replyTemplateProblem('a'.repeat(2001))).toBe(
+      'A template can have at most 2000 characters',
+    );
+    expect(replyTemplateProblem(` ${'a'.repeat(2000)}\n`)).toBeNull();
+  });
+
+  it('refuses a brace that belongs to no variable', () => {
+    expect(replyTemplateProblem('Hi ｛author｝')).toBe(
+      'Braces are only for variables. Write {author}, {app} or {version}.',
+    );
+  });
+
+  it('has nothing against a good text or an empty one', () => {
+    expect(
+      replyTemplateProblem('Hi {author}, {app} {version} is out.'),
+    ).toBeNull();
+    expect(replyTemplateProblem('')).toBeNull();
   });
 });

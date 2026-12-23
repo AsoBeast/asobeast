@@ -1568,27 +1568,37 @@ test.describe("the tags facet", () => {
   });
 });
 
-test("tells the user an add failed while offline instead of waiting for the network", async ({
-  page,
-  context,
-}) => {
-  await page.goto("/apps/app-1/keywords");
-  const add = page.getByRole("button", { name: "Add keywords" }).first();
-  await (await hydrated(add)).click();
-  const dialog = page.getByRole("dialog");
-  await dialog
-    .getByRole("textbox", { name: "Keywords", exact: true })
-    .fill("offline test phrase");
+for (const [where, market] of [
+  ["the shown market", null],
+  ["a market that is not loaded", /^FR/],
+] as const) {
+  test(`tells the user an add to ${where} failed while offline instead of waiting for the network`, async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/apps/app-1/keywords");
+    const add = page.getByRole("button", { name: "Add keywords" }).first();
+    await (await hydrated(add)).click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByRole("textbox", { name: "Keywords", exact: true })
+      .fill("offline test phrase");
 
-  await context.setOffline(true);
-  await dialog.getByRole("button", { name: "Add keywords" }).click();
+    if (market !== null) {
+      await dialog.getByRole("combobox", { name: "Keyword market" }).click();
+      await page.getByRole("option", { name: market }).click();
+    }
 
-  await expect(dialog.getByText("Could not add keywords")).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Add keywords" }),
-  ).toBeEnabled();
-  await context.setOffline(false);
-});
+    await context.setOffline(true);
+    await dialog.getByRole("button", { name: "Add keywords" }).click();
+
+    await expect(dialog.getByText("Could not add keywords")).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Add keywords" }),
+    ).toBeEnabled();
+    await context.setOffline(false);
+  });
+}
 
 test("announces a refusal over the add limit", async ({ page }) => {
   await page.goto("/apps/app-1/keywords");

@@ -471,6 +471,31 @@ describe('RetentionService', () => {
     expect(deleted.keywordInspection).toBe(0);
   });
 
+  it('runs one rule at a time, so a slow table takes one connection', async () => {
+    const prisma = buildPrisma();
+    let finishSlow: (result: { count: number }) => void = () => undefined;
+    prisma.shelfRead.deleteMany.mockReturnValue(
+      new Promise((resolve) => {
+        finishSlow = resolve;
+      }),
+    );
+    const service = new RetentionService(
+      buildConfig({}),
+      prisma as unknown as PrismaService,
+      crossTenant,
+    );
+
+    const pruning = service.prune();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(prisma.shelfRead.deleteMany).toHaveBeenCalled();
+    expect(prisma.session.deleteMany).not.toHaveBeenCalled();
+
+    finishSlow({ count: 4 });
+    await pruning;
+    expect(prisma.session.deleteMany).toHaveBeenCalled();
+  });
+
   it('runs remaining pruners when one fails', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-07-13T09:30:00.000Z'));
     const prisma = buildPrisma();

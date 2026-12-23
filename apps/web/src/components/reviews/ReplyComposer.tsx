@@ -64,10 +64,12 @@ function ClearedReplyHint({
   text,
   saved,
   drafting,
+  discardable,
 }: {
   text: string;
   saved: string;
   drafting: boolean;
+  discardable: boolean;
 }) {
   const kept = text === "" && saved !== "" && !drafting;
   return (
@@ -76,7 +78,7 @@ function ClearedReplyHint({
       className="text-caption text-muted-foreground empty:hidden"
     >
       {kept
-        ? "Emptying the field keeps the saved reply. Press Discard to remove it."
+        ? `Emptying the field keeps the saved reply. ${discardable ? "Press Discard" : "Withdraw it from the store first"} to remove it.`
         : null}
     </p>
   );
@@ -120,6 +122,7 @@ function ReplyTextField({
   store,
   drafting,
   locked,
+  discardable,
   onChange,
   onBlur,
 }: {
@@ -131,6 +134,7 @@ function ReplyTextField({
   store: Store;
   drafting: boolean;
   locked: boolean;
+  discardable: boolean;
   onChange: (text: string) => void;
   onBlur: () => void;
 }) {
@@ -163,6 +167,7 @@ function ReplyTextField({
         text={measure.trimmed}
         saved={saved}
         drafting={drafting}
+        discardable={discardable}
       />
     </div>
   );
@@ -235,6 +240,7 @@ export function ReplyComposer({
         store={store}
         drafting={draft.drafting}
         locked={going}
+        discardable={actions.discard}
         onChange={setText}
         onBlur={saveOnLeave}
       />

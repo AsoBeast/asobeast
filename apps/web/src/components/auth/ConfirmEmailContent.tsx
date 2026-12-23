@@ -56,7 +56,10 @@ export function ConfirmEmailContent({ user }: { user: AuthUser }) {
         description={
           <>
             <span>{before}</span>
-            <strong className="font-medium wrap-anywhere text-foreground">
+            <strong
+              translate="no"
+              className="font-medium wrap-anywhere text-foreground"
+            >
               {address}
             </strong>
             <span>{after}</span>

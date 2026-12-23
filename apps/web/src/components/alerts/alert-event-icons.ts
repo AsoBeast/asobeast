@@ -1,4 +1,5 @@
 import {
+  Bell,
   ChartNoAxesColumn,
   ChartNoAxesColumnDecreasing,
   CircleOff,
@@ -30,7 +31,7 @@ interface AlertEventIcon {
   tone: AlertEventTone;
 }
 
-export const ALERT_EVENT_ICONS: Record<AlertFeedEvent, AlertEventIcon> = {
+const ALERT_EVENT_ICONS: Record<AlertFeedEvent, AlertEventIcon> = {
   "metadata.changed": { icon: FileText, tone: "neutral" },
   "rank.dropped": { icon: TrendingDown, tone: "down" },
   "rank.improved": { icon: TrendingUp, tone: "up" },
@@ -52,6 +53,11 @@ export const ALERT_EVENT_ICONS: Record<AlertFeedEvent, AlertEventIcon> = {
   "funnel.new_market": { icon: MapPinPlus, tone: "up" },
   "competitor.rating_spike": { icon: StarPlus, tone: "neutral" },
 };
+
+const UNKNOWN_EVENT_ICON: AlertEventIcon = { icon: Bell, tone: "neutral" };
+
+export const alertEventIcon = (event: AlertFeedEvent): AlertEventIcon =>
+  ALERT_EVENT_ICONS[event] ?? UNKNOWN_EVENT_ICON;
 
 export const ALERT_TONE_CLASS: Record<AlertEventTone, string> = {
   down: "text-destructive",

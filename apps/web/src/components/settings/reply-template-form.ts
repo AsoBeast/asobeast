@@ -1,9 +1,8 @@
 import {
   countChars,
   REVIEW_REPLY_LIMITS,
-  REVIEW_REPLY_MAX_CHARS,
-  unknownReplyVariables,
   type Store,
+  type UpdateReviewReplyTemplateRequest,
 } from "@asobeast/shared";
 
 export interface ReplyTemplateExample {
@@ -30,14 +29,22 @@ export const REPLY_TEMPLATE_EXAMPLES: readonly ReplyTemplateExample[] = [
   },
 ];
 
-export function templateTextProblem(text: string): string | null {
-  if (countChars(text.trim()) > REVIEW_REPLY_MAX_CHARS) {
-    return `A template can have at most ${REVIEW_REPLY_MAX_CHARS} characters`;
-  }
-  const [unknown] = unknownReplyVariables(text);
-  return unknown === undefined
-    ? null
-    : `{${unknown}} is not a variable. Use {author}, {app} or {version}.`;
+interface TemplateFields {
+  name: string;
+  text: string;
+  store: Store | null;
+}
+
+export function changedFields(
+  before: TemplateFields,
+  after: TemplateFields,
+): UpdateReviewReplyTemplateRequest | null {
+  const changes = {
+    ...(after.name === before.name ? {} : { name: after.name }),
+    ...(after.text === before.text ? {} : { text: after.text }),
+    ...(after.store === before.store ? {} : { store: after.store }),
+  };
+  return Object.keys(changes).length > 0 ? changes : null;
 }
 
 export function playLimitNote(

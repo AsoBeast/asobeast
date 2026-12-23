@@ -59,19 +59,16 @@ export class RetentionService {
       ['session', () => this.pruneSessions(now)],
     ];
 
-    const settled = await Promise.allSettled(rules.map(([, run]) => run()));
-
     const deleted: Record<string, number> = {};
     let failures = 0;
-    settled.forEach((result, index) => {
-      const [table] = rules[index];
-      if (result.status === 'fulfilled') {
-        deleted[table] = result.value;
-        return;
+    for (const [table, run] of rules) {
+      try {
+        deleted[table] = await run();
+      } catch (error) {
+        failures += 1;
+        this.logger.error(`retention ${table} failed`, error);
       }
-      failures += 1;
-      this.logger.error(`retention ${table} failed`, result.reason);
-    });
+    }
 
     if (failures === rules.length) {
       throw new Error('data retention failed for every table');

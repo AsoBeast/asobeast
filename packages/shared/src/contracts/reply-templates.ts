@@ -1,4 +1,6 @@
 import type { Store } from '../index';
+import { countChars } from '../aso/limits';
+import { REVIEW_REPLY_MAX_CHARS } from './reviews';
 
 export const REVIEW_REPLY_VARIABLES = ['author', 'app', 'version'] as const;
 export type ReviewReplyVariable = (typeof REVIEW_REPLY_VARIABLES)[number];
@@ -38,6 +40,7 @@ export interface FilledReplyTemplate {
   missing: ReviewReplyVariable[];
 }
 
+const STRAY_BRACE = /[{}｛｝]/;
 const BRACE_GROUP = /\{([^{}]*)\}/g;
 
 const PLAY_PLACEHOLDER_AUTHOR = /google/i;
@@ -64,6 +67,22 @@ export function unknownReplyVariables(text: string): string[] {
   return [
     ...new Set(wordsInBraces(text).filter((word) => !isReplyVariable(word))),
   ];
+}
+
+export const hasStrayBrace = (text: string): boolean =>
+  STRAY_BRACE.test(text.replace(BRACE_GROUP, ''));
+
+export function replyTemplateProblem(text: string): string | null {
+  if (countChars(text.trim()) > REVIEW_REPLY_MAX_CHARS) {
+    return `A template can have at most ${REVIEW_REPLY_MAX_CHARS} characters`;
+  }
+  const [unknown] = unknownReplyVariables(text);
+  if (unknown !== undefined) {
+    return `{${unknown}} is not a variable. Use {author}, {app} or {version}.`;
+  }
+  return hasStrayBrace(text)
+    ? 'Braces are only for variables. Write {author}, {app} or {version}.'
+    : null;
 }
 
 export function replyVariablesIn(text: string): ReviewReplyVariable[] {
