@@ -11,6 +11,8 @@ import {
   type StripeClient,
 } from './stripe.client';
 
+const INVOICES_READ_MAX = 10_000;
+
 export const VOIDING_METADATA_KEY = 'asobeast_never_collected';
 
 @Injectable()
@@ -139,7 +141,7 @@ export class StripeService {
   listInvoices(subscription: string): Promise<Stripe.Invoice[]> {
     return this.stripe.invoices
       .list({ subscription, limit: 100 })
-      .then((page) => page.data);
+      .autoPagingToArray({ limit: INVOICES_READ_MAX });
   }
 
   async voidLeftBehind({ id, status }: Stripe.Invoice): Promise<void> {

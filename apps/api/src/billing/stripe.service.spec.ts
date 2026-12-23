@@ -193,6 +193,20 @@ describe('StripeService', () => {
     });
   });
 
+  it('reads the invoices of every page', async () => {
+    const autoPagingToArray = jest.fn().mockResolvedValue([{ id: 'in_1' }]);
+    const list = jest.fn(() => ({ autoPagingToArray }));
+    const service = new StripeService({
+      invoices: { list },
+    } as unknown as Stripe);
+
+    await expect(service.listInvoices('sub_1')).resolves.toEqual([
+      { id: 'in_1' },
+    ]);
+    expect(list).toHaveBeenCalledWith({ subscription: 'sub_1', limit: 100 });
+    expect(autoPagingToArray).toHaveBeenCalledWith({ limit: 10_000 });
+  });
+
   describe('an invoice stripe never collected', () => {
     const build = () => {
       const calls: unknown[][] = [];

@@ -23,6 +23,7 @@ const invoiceOf = (over: Partial<Stripe.Invoice>) =>
     attempted: false,
     auto_advance: false,
     created: 2_000,
+    starting_balance: 0,
     status_transitions: { paid_at: null },
     ...over,
   }) as Stripe.Invoice;
@@ -159,6 +160,20 @@ describe('UnpaidRecovery', () => {
 
     await expect(recovery.settled(paused)).resolves.toBe(paused);
     expect(listInvoices).not.toHaveBeenCalled();
+  });
+
+  it('never spends the credit of a customer on a period it does not collect', async () => {
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    const credited = invoiceOf({ id: 'in_later', starting_balance: -500 });
+    const { recovery, voidLeftBehind } = build([credited, DRAFT, PAID]);
+    const subscription = subscriptionOf('unpaid');
+
+    await expect(recovery.settled(subscription)).resolves.toBe(subscription);
+
+    expect(voidLeftBehind).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('account credit'),
+    );
   });
 
   it('names a customer who paid and was left behind by a refusal', async () => {

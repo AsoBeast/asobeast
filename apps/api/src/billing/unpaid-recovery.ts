@@ -30,6 +30,9 @@ export const newestCharge = (
       !wasLeftBehind(invoice),
   );
 
+const spendsCredit = (invoice: Stripe.Invoice): boolean =>
+  invoice.status === 'draft' && invoice.starting_balance < 0;
+
 @Injectable()
 export class UnpaidRecovery {
   private readonly logger = new Logger(UnpaidRecovery.name);
@@ -60,10 +63,17 @@ export class UnpaidRecovery {
       return subscription;
     }
 
+    if (left.some(spendsCredit)) {
+      this.logger.error(
+        `subscription ${subscription.id} was paid but stays unpaid, because voiding the draft invoices stripe never collected would spend the account credit of its customer; remove the credit in the dashboard, let the nightly check run, then add it again`,
+      );
+      return subscription;
+    }
+
     const refusal = await this.voidAll(left);
     const settled = await this.stripe.retrieveSubscription(subscription.id);
     if (settled.status === 'unpaid') this.reportStuck(subscription, refusal);
-    else {
+    else if (!refusal) {
       this.logger.log(
         `subscription ${subscription.id} was paid after stripe gave up, so the ${left.length} invoices it never collected are void`,
       );

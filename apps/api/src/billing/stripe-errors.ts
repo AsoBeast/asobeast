@@ -15,6 +15,10 @@ const REFUSED_REQUESTS: ReadonlySet<string> = new Set([
 export function isRefusedRequest(
   error: unknown,
 ): error is Stripe.errors.StripeError {
-  const stripeError = error as Partial<Stripe.errors.StripeError> | null;
-  return REFUSED_REQUESTS.has(stripeError?.type ?? '');
+  return (
+    error instanceof Error &&
+    'type' in error &&
+    typeof error.type === 'string' &&
+    REFUSED_REQUESTS.has(error.type)
+  );
 }
