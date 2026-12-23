@@ -234,15 +234,15 @@ describe('First day ranking reads of the support reports (e2e)', () => {
         await prisma.$executeRawUnsafe('ANALYZE "KeywordRanking", "App"');
       }
 
-      const [statement, ...others] = (
+      const statements = (
         await statementsSent(app.get(PrismaService), () =>
           owner.get(path).expect(200),
         )
       ).filter(({ sql }) => sql.includes('"KeywordRanking"'));
 
-      expect(others).toEqual([]);
+      expect(statements).toHaveLength(1);
       await expect(
-        rowsReadFrom(prisma, statement, 'KeywordRanking'),
+        rowsReadFrom(prisma, statements[0], 'KeywordRanking'),
       ).resolves.toBe(0);
     },
   );

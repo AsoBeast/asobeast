@@ -177,7 +177,7 @@ describe('Newest home snapshots (e2e)', () => {
   });
 
   it('reads one stored snapshot per app for the category charts', async () => {
-    const [statement, ...others] = await statementsSent(
+    const statements = await statementsSent(
       app.get(PrismaService),
       async () => {
         const buckets = await asWorkspace(app, () =>
@@ -191,9 +191,9 @@ describe('Newest home snapshots (e2e)', () => {
       },
     );
 
-    expect(others).toEqual([]);
-    await expect(rowsReadFrom(prisma, statement, 'AppSnapshot')).resolves.toBe(
-      2,
-    );
+    expect(statements).toHaveLength(1);
+    await expect(
+      rowsReadFrom(prisma, statements[0], 'AppSnapshot'),
+    ).resolves.toBe(2);
   });
 });
