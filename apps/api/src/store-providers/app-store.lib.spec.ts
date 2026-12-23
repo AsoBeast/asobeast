@@ -160,6 +160,24 @@ describe('appStoreLib.page', () => {
     );
   });
 
+  it('refuses a product page that redirected to another country', async () => {
+    const otherCountry = 'https://apps.apple.com/cn/app/id1';
+    answer(200, '<h1>App</h1>', otherCountry);
+
+    await expect(appStoreLib.page({ id: 1, country: 'us' })).rejects.toThrow(
+      `App Store page redirected to ${otherCountry}`,
+    );
+  });
+
+  it('refuses a product page that redirected to another app', async () => {
+    const otherApp = 'https://apps.apple.com/us/app/id2';
+    answer(200, '<h1>App</h1>', otherApp);
+
+    await expect(appStoreLib.page({ id: 1, country: 'us' })).rejects.toThrow(
+      `App Store page redirected to ${otherApp}`,
+    );
+  });
+
   it('cancels the unused body of a redirected product page', async () => {
     const today = 'https://apps.apple.com/cn/iphone/today';
     const response = new Response('<h1>Today</h1>', { status: 200 });
@@ -201,21 +219,16 @@ describe('createAppStoreLib page proxy', () => {
     await lib.page({ id: 1, country: 'us' });
     await lib.reviews({ id: 1, country: 'us', page: 1 });
 
-    expect(proxyMock).toHaveBeenCalledWith(
-      'http://proxy.example:8080',
-      undefined,
-    );
+    expect(proxyMock).toHaveBeenCalledWith('http://proxy.example:8080');
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ dispatcher });
     expect(fetchMock.mock.calls[1][1]).not.toHaveProperty('dispatcher');
   });
 
-  it('takes credentials out of the proxy address', () => {
-    createAppStoreLib('http://user:secret@proxy.example:8080');
+  it('passes credentials to the proxy dispatcher', () => {
+    const address = 'http://user:secret@proxy.example:8080';
+    createAppStoreLib(address);
 
-    expect(proxyMock).toHaveBeenCalledWith('http://proxy.example:8080', {
-      username: 'user',
-      password: 'secret',
-    });
+    expect(proxyMock).toHaveBeenCalledWith(address);
   });
 
   it('keeps the product page direct when no proxy is configured', async () => {

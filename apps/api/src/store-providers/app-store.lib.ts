@@ -148,52 +148,40 @@ export class AppStorePageRedirectError extends Error {
   }
 }
 
-interface TextOptions {
-  dispatcher?: Dispatcher;
-  productPage?: boolean;
-}
-
-const isProductPage = (url: string): boolean => {
+const isProductPage = (url: string, id: number, country: string): boolean => {
   const final = new URL(url);
   return (
-    final.hostname === 'apps.apple.com' && final.pathname.includes('/app/')
+    final.hostname === 'apps.apple.com' &&
+    final.pathname.startsWith(`/${country}/app/`) &&
+    final.pathname.endsWith(`/id${id}`)
   );
 };
+
+async function fetchResponse(
+  url: string,
+  userAgent: string,
+  signal?: AbortSignal,
+  dispatcher?: Dispatcher,
+): Promise<Response> {
+  const response = await egressFetch(url, {
+    headers: { 'User-Agent': userAgent },
+    signal: attemptSignal(signal),
+    ...(dispatcher ? { dispatcher } : {}),
+  });
+  if (!response.ok) {
+    throw requestFailed(response.status);
+  }
+  return response;
+}
 
 async function fetchText(
   url: string,
   userAgent: string,
   signal?: AbortSignal,
-  options: TextOptions = {},
+  dispatcher?: Dispatcher,
 ): Promise<string> {
-  const response = await egressFetch(url, {
-    headers: { 'User-Agent': userAgent },
-    signal: attemptSignal(signal),
-    ...(options.dispatcher ? { dispatcher: options.dispatcher } : {}),
-  });
-  if (!response.ok) {
-    throw requestFailed(response.status);
-  }
-  if (options.productPage && !isProductPage(response.url)) {
-    if (response.body) {
-      await response.body.cancel().catch(() => undefined);
-    }
-    throw new AppStorePageRedirectError(response.url);
-  }
-  return response.text();
+  return (await fetchResponse(url, userAgent, signal, dispatcher)).text();
 }
-
-const pageProxy = (address: string): Dispatcher => {
-  const url = new URL(address);
-  const credentials =
-    url.username === '' && url.password === ''
-      ? undefined
-      : {
-          username: decodeURIComponent(url.username),
-          password: decodeURIComponent(url.password),
-        };
-  return proxyDispatcher(`${url.protocol}//${url.host}`, credentials);
-};
 
 const EDGE_CACHED_HOST = 'itunes.apple.com';
 
@@ -274,18 +262,29 @@ async function scrape<O extends Abortable, T>(
 }
 
 export function createAppStoreLib(address?: string): AppStoreLib {
-  const pageDispatcher = address === undefined ? undefined : pageProxy(address);
+  const pageDispatcher =
+    address === undefined ? undefined : proxyDispatcher(address);
   return {
     app: async (options) => {
       const price = watchListedPrice(pastEdgeCache);
       const result = await scrape(options, appStore.app, price.fetch);
       return price.listed() ? result : withoutPrice(result);
     },
-    page: ({ id, country, language, signal }) =>
-      fetchText(pageUrl(id, country, language), PAGE_USER_AGENT, signal, {
-        dispatcher: pageDispatcher,
-        productPage: true,
-      }),
+    page: async ({ id, country, language, signal }) => {
+      const response = await fetchResponse(
+        pageUrl(id, country, language),
+        PAGE_USER_AGENT,
+        signal,
+        pageDispatcher,
+      );
+      if (!isProductPage(response.url, id, country)) {
+        if (response.body) {
+          await response.body.cancel().catch(() => undefined);
+        }
+        throw new AppStorePageRedirectError(response.url);
+      }
+      return response.text();
+    },
     search: ({ fromEdgeCache, ...options }) =>
       scrape(
         options,

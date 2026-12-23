@@ -91,7 +91,7 @@ Credentials stay in configuration. The database records only which credential a 
 
 ### App Store product page proxy
 
-The App Store product page carries the subtitle, the page extract and the screenshot text. On some networks Apple answers a product page request for another country by redirecting to that storefront's home page. A redirect like that is refused rather than stored as an app without a subtitle, so the next collection can read the page again instead of recording empty text. Set this proxy when the host address reaches Apple only that way, with `PROXY_PROVIDER` at its default `none`; the API refuses to boot when both are set. Only product page requests use it, and every other store request keeps its route.
+The App Store lookup response carries the subtitle and screenshots, while the product page carries the page extract and can supply the subtitle when the lookup omits it. On some networks Apple answers a product page request with the home page of the storefront serving the host's network instead of the requested app page. A redirect like that is refused rather than stored as an app without a subtitle, so the next collection can read the page again instead of recording empty text. Set this proxy when the host address reaches Apple only that way, with `PROXY_PROVIDER` at its default `none`; the API refuses to boot when both are set. Only product page requests use it, and every other store request keeps its route.
 
 | Variable | Default | Required | Effect |
 | --- | --- | --- | --- |
