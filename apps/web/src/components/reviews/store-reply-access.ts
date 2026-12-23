@@ -118,12 +118,12 @@ export function composerActions(
 ): ComposerActions {
   const ready = access.kind === "ready";
   const posted = Boolean(reply?.post);
-  const withdraw = ready && posted && store === "APP_STORE";
+  const live = posted && store === "APP_STORE";
   return {
     post:
       ready && needsPosting(reply, text) ? postActionLabel(store, reply) : null,
-    withdraw,
-    discard: !withdraw,
+    withdraw: ready && live,
+    discard: !live,
     mark: !posted,
   };
 }
