@@ -260,6 +260,9 @@ export const PLAN_UNREACHABLE =
 export const PRICES_UNREACHABLE =
   "The prices could not be loaded. Check your connection, then try again.";
 
+export const CHECKOUT_OPENED_ELSEWHERE =
+  "This form was closed because the payment form was opened again in another tab or window. To pay here, try again.";
+
 export const CHECKOUT_REOPENING = "Opening checkout…";
 
 export const CHECKOUT_PRICE_MISSING = "Checkout is not configured yet";

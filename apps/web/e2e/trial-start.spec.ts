@@ -1016,6 +1016,44 @@ test.describe("the billing wall", () => {
       });
     });
 
+    test("a second tab shares the form and only another choice closes it", async ({
+      page,
+      context,
+    }) => {
+      await openEmbedded(page);
+      await page.goto("/upgrade");
+      const form = page.locator('[data-mounted^="cs_price_indie_month"]');
+      await expect(form).toHaveCount(1);
+      const other = await context.newPage();
+      await openEmbedded(other);
+
+      await other.goto("/upgrade");
+      await expect(other.locator("[data-mounted]")).toHaveCount(1);
+      await other.waitForTimeout(300);
+      await expect(form).toHaveCount(1);
+
+      await form.focus();
+      await other.getByRole("button", { name: /^Ultimate,/ }).click();
+
+      const closed = page
+        .getByRole("alert")
+        .filter({ hasText: "This form was closed because" });
+      await expect(closed).toBeVisible();
+      await expect(form).toHaveCount(0);
+      await expect(page.locator('[id^="stripe-checkout-"]')).toBeFocused();
+      await expect(
+        other.locator('[data-mounted^="cs_price_ultimate_month"]'),
+      ).toHaveCount(1);
+
+      await page.getByRole("button", { name: "Try again" }).click();
+
+      await expect(form).toHaveCount(1);
+      await expect(closed).toHaveCount(0);
+      await expect(
+        other.getByRole("alert").filter({ hasText: "This form was closed" }),
+      ).toBeVisible();
+    });
+
     test("lets the next plan open after a checkout request stalls", async ({
       page,
     }) => {

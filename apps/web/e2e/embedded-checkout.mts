@@ -26,7 +26,11 @@ export const STRIPE_STUB = `
               },
             ),
           unmount: () => {},
-          destroy: () => {},
+          destroy: () => {
+            document
+              .querySelectorAll("[data-mounted]")
+              .forEach((each) => each.removeAttribute("data-mounted"));
+          },
         };
       },
     };

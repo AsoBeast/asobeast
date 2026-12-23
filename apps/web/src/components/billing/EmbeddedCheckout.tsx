@@ -6,8 +6,13 @@ import type { CheckoutTheme } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, startCheckout } from "@/lib/api";
+import { announceCheckout } from "@/lib/checkout-tabs";
 import { openAfterPrevious, sessionKeyOf } from "@/lib/embedded-checkout";
-import { CHECKOUT_REOPENING, CHECKOUT_UNREACHABLE } from "@/lib/plan-choice";
+import {
+  CHECKOUT_OPENED_ELSEWHERE,
+  CHECKOUT_REOPENING,
+  CHECKOUT_UNREACHABLE,
+} from "@/lib/plan-choice";
 import { useFocusAfterCommit } from "@/lib/focus-handoff";
 import { loadStripeOnce } from "@/lib/stripe-loader";
 
@@ -56,6 +61,21 @@ export function EmbeddedCheckout({
   useEffect(() => {
     let active = true;
     let checkout: StripeEmbeddedCheckout | null = null;
+    let leaveTabs = () => {};
+    const close = () => {
+      active = false;
+      leaveTabs();
+      checkout?.destroy();
+    };
+    const closedElsewhere = () => {
+      const region = container.current;
+      if (region?.contains(document.activeElement)) {
+        handFocus(region, document.activeElement);
+      }
+      close();
+      setFailure(CHECKOUT_OPENED_ELSEWHERE);
+      setState("failed");
+    };
     openAfterPrevious(async () => {
       if (!active) return;
       const stripe = await loadStripeOnce(publishableKey);
@@ -63,6 +83,7 @@ export function EmbeddedCheckout({
       if (!active) return;
       const clientSecret = await clientSecretOf(priceId, theme);
       if (!active) return;
+      leaveTabs = announceCheckout(clientSecret, closedElsewhere);
       const instance = await stripe.createEmbeddedCheckoutPage({
         clientSecret,
       });
@@ -79,10 +100,7 @@ export function EmbeddedCheckout({
       setFailure(failureOf(error));
       setState("failed");
     });
-    return () => {
-      active = false;
-      checkout?.destroy();
-    };
+    return close;
   }, [publishableKey, priceId, theme, attempt, handFocus]);
 
   return (
