@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode, type RefObject } from "react";
-import type { Store, StoreReplyChangedDetail } from "@asobeast/shared";
+import type { Store } from "@asobeast/shared";
 import { LocalTime } from "@/components/layout/LocalTime";
 import {
   AlertDialog,
@@ -13,7 +13,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { changedReplyWords } from "./store-reply-change";
+import {
+  changedReplyWords,
+  isKeptChange,
+  type ReplyChange,
+} from "./store-reply-change";
 
 function ReplyFigure({ label, text }: { label: ReactNode; text: string }) {
   return (
@@ -31,18 +35,20 @@ function ReplyFigure({ label, text }: { label: ReactNode; text: string }) {
   );
 }
 
-export function StoreReplyChangedDialog({
+export function ReplyChangedDialog({
   store,
   change,
   text,
   textRef,
+  onClose,
   onKeep,
   onReplace,
 }: {
   store: Store;
-  change: StoreReplyChangedDetail | null;
+  change: ReplyChange | null;
   text: string;
   textRef: RefObject<HTMLTextAreaElement | null>;
+  onClose: () => void;
   onKeep: () => void;
   onReplace: () => void;
 }) {
@@ -55,10 +61,11 @@ export function StoreReplyChangedDialog({
     <AlertDialog
       open={change !== null}
       onOpenChange={(next) => {
-        if (!next) onKeep();
+        if (!next) onClose();
       }}
     >
       <AlertDialogContent
+        onEscapeKeyDown={onKeep}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           textRef.current?.focus();
@@ -75,10 +82,14 @@ export function StoreReplyChangedDialog({
           {shown.text === null ? null : (
             <ReplyFigure
               label={
-                <>
-                  <span>In the store · </span>
-                  <LocalTime value={shown.review.repliedAt ?? null} />
-                </>
+                isKeptChange(shown) ? (
+                  "Saved"
+                ) : (
+                  <>
+                    <span>In the store · </span>
+                    <LocalTime value={shown.review.repliedAt ?? null} />
+                  </>
+                )
               }
               text={shown.text}
             />
@@ -86,7 +97,7 @@ export function StoreReplyChangedDialog({
           <ReplyFigure label="Yours" text={text} />
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{words.keep}</AlertDialogCancel>
+          <AlertDialogCancel onClick={onKeep}>{words.keep}</AlertDialogCancel>
           <AlertDialogAction onClick={onReplace}>
             {words.replace}
           </AlertDialogAction>

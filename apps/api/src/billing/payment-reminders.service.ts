@@ -11,9 +11,14 @@ import { AccountNotifier, noticeSettled } from './account-notifier.service';
 import {
   declinedChargeReminder,
   signupReminder,
+  trialChargeFailed,
   type AccountMail,
 } from './account-mail';
-import { dueDeclineReminder, FIRST_CHARGE_OWED } from './dunning';
+import {
+  type DeclineNotice,
+  dueDeclineNotice,
+  FIRST_CHARGE_OWED,
+} from './dunning';
 
 const SWEEP_JUSTIFICATION =
   'unfinished payments are found across every workspace before reminding each';
@@ -29,15 +34,33 @@ const STILL_OPEN = {
   deletionRequestedAt: null,
 } satisfies Prisma.WorkspaceWhereInput;
 
-type ReminderKind = 'declined' | 'signup';
+const REMINDER_KINDS = ['declined', 'signup'] as const;
+
+type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 interface Reminder {
   kind: ReminderKind;
   workspaceId: string;
   event: string;
   mail: AccountMail;
-  sent: Prisma.WorkspaceUpdateInput;
+  sent: Prisma.WorkspaceUpdateManyMutationInput;
 }
+
+const declineNotice = (
+  notice: DeclineNotice,
+  now: Date,
+): Pick<Reminder, 'event' | 'mail' | 'sent'> =>
+  notice === 'first'
+    ? {
+        event: 'billing.trial_charge_failed',
+        mail: trialChargeFailed(null),
+        sent: { dunningNotifiedAt: now },
+      }
+    : {
+        event: `billing.trial_charge_reminder_day${notice}`,
+        mail: declinedChargeReminder(notice),
+        sent: { declineReminderDay: notice },
+      };
 
 @Injectable()
 export class PaymentReminders {
@@ -63,13 +86,18 @@ export class PaymentReminders {
 
   private async remindDue(now: Date): Promise<number> {
     let delivered = 0;
-    const due = [
-      ...(await this.dueOf('declined', now)),
-      ...(await this.dueOf('signup', now)),
-    ];
-    for (const reminder of due) {
-      if (!(await this.stillDue(reminder, now))) continue;
-      if (await this.remind(reminder)) delivered += 1;
+    for (const kind of REMINDER_KINDS) {
+      for (const reminder of await this.dueOf(kind, now)) {
+        try {
+          if (!(await this.stillDue(reminder, now))) continue;
+          if (await this.remind(reminder)) delivered += 1;
+        } catch (error) {
+          this.logger.error(
+            `${reminder.event} for workspace ${reminder.workspaceId} failed`,
+            error,
+          );
+        }
+      }
     }
     if (delivered > 0) this.logger.log(`sent ${delivered} payment reminders`);
     return delivered;
@@ -100,19 +128,21 @@ export class PaymentReminders {
         ...STILL_OPEN,
         ...FIRST_CHARGE_OWED,
         cancelAtPeriodEnd: false,
-        dunningNotifiedAt: { not: null },
       },
-      select: { id: true, dunningNotifiedAt: true, declineReminderDay: true },
+      select: {
+        id: true,
+        trialEndsAt: true,
+        dunningNotifiedAt: true,
+        declineReminderDay: true,
+      },
     });
     return declined.flatMap<Reminder>((workspace) => {
-      const day = dueDeclineReminder(workspace, now);
-      if (day === null) return [];
+      const notice = dueDeclineNotice(workspace, now);
+      if (notice === null) return [];
       return {
         kind: 'declined',
         workspaceId: workspace.id,
-        event: `billing.trial_charge_reminder_day${day}`,
-        mail: declinedChargeReminder(day),
-        sent: { declineReminderDay: day },
+        ...declineNotice(notice, now),
       };
     });
   }
@@ -153,6 +183,7 @@ export class PaymentReminders {
   }
 
   private async remind({
+    kind,
     workspaceId,
     event,
     mail,
@@ -160,8 +191,11 @@ export class PaymentReminders {
   }: Reminder): Promise<boolean> {
     const outcome = await this.notifier.notify(workspaceId, event, mail);
     if (!noticeSettled(outcome)) return false;
-    await this.prisma.workspace.update({
-      where: { id: workspaceId },
+    await this.prisma.workspace.updateMany({
+      where: {
+        id: workspaceId,
+        ...(kind === 'declined' && FIRST_CHARGE_OWED),
+      },
       data: sent,
     });
     return outcome === 'delivered';

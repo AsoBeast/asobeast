@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type Stripe from 'stripe';
 import type { CheckoutTheme, CheckoutUi, TrialOffer } from '@asobeast/shared';
 import type { Env } from '../config/env';
@@ -21,6 +22,8 @@ export interface CheckoutSessionInput {
 }
 
 const CHECKOUT_LOCALE = 'en';
+const CHECKOUT_CHOICE_KEY = 'asobeastCheckoutChoice';
+const SHARED_SESSION_MIN_MS = 1_800_000;
 
 export function taxCollectionOf(switches: TaxSwitches): TaxCollection {
   if (switches.STRIPE_MANAGED_PAYMENTS) return 'managed_payments';
@@ -75,6 +78,29 @@ function trialSubscriptionData(
     trial_period_days: trial.days,
     trial_settings: { end_behavior: { missing_payment_method: 'cancel' } },
   };
+}
+
+const choiceOf = (params: Stripe.Checkout.SessionCreateParams): string =>
+  createHash('sha256').update(JSON.stringify(params)).digest('hex');
+
+export const withCheckoutChoice = (
+  params: Stripe.Checkout.SessionCreateParams,
+): Stripe.Checkout.SessionCreateParams => ({
+  ...params,
+  metadata: { ...params.metadata, [CHECKOUT_CHOICE_KEY]: choiceOf(params) },
+});
+
+export function sharesCheckout(
+  open: Stripe.Checkout.Session,
+  params: Stripe.Checkout.SessionCreateParams,
+  now: number,
+): boolean {
+  const choice = params.metadata?.[CHECKOUT_CHOICE_KEY];
+  return (
+    choice !== undefined &&
+    open.metadata?.[CHECKOUT_CHOICE_KEY] === choice &&
+    open.expires_at * 1000 - now >= SHARED_SESSION_MIN_MS
+  );
 }
 
 export function checkoutSessionParams(

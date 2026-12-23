@@ -7,6 +7,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { App } from 'supertest/types';
 import { MailerService } from '../src/alerts/mailer.service';
 import { AppModule } from '../src/app.module';
+import { trialChargeFailed } from '../src/billing/account-mail';
 import { PaymentReminders } from '../src/billing/payment-reminders.service';
 import { TrialNotifier } from '../src/billing/trial-notifier.service';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
@@ -205,14 +206,109 @@ describe('Payment reminders', () => {
         subscriptionId: 'sub_deleting',
         deletionRequestedAt: daysAgo(1),
       });
-      await account('untold', {
+
+      await expect(reminders.sweep(NOW)).resolves.toBe(0);
+      await prisma.workspace.updateMany({ data: { dunningNotifiedAt: null } });
+      await expect(reminders.sweep(NOW)).resolves.toBe(0);
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    describe('that no email told of', () => {
+      const untold = {
         ...declined,
         subscriptionId: 'sub_untold',
         dunningNotifiedAt: null,
+      };
+      const later = (days: number) =>
+        new Date(NOW.getTime() + days * 24 * HOUR_MS);
+      const notifiedAt = async () =>
+        (
+          await prisma.workspace.findUniqueOrThrow({
+            where: { id: 'ws_untold' },
+            select: { dunningNotifiedAt: true },
+          })
+        ).dunningNotifiedAt;
+
+      it('is told once mail works again, then reminded on day 3 and day 7', async () => {
+        await account('untold', {
+          ...untold,
+          plan: 'indie',
+          subscriptionStatus: 'active',
+          trialClaimedAt: daysAgo(10),
+          trialNoticeDay: 5,
+          trialEndsAt: hoursAgo(1),
+          planExpiresAt: later(30),
+        });
+        await expect(trials.sweep(NOW)).resolves.toBe(0);
+        await expect(
+          prisma.workspace.update({
+            where: { id: 'ws_untold' },
+            data: {
+              plan: 'free',
+              subscriptionStatus: 'past_due',
+              planExpiresAt: null,
+            },
+          }),
+        ).resolves.toMatchObject({ trialNoticeDay: 8 });
+
+        send.mockRejectedValueOnce(new Error('smtp is down'));
+        await expect(reminders.sweep(later(1 / 24))).resolves.toBe(0);
+        await expect(notifiedAt()).resolves.toBeNull();
+
+        const told = 2 / 24;
+        await expect(reminders.sweep(later(told))).resolves.toBe(1);
+        await expect(notifiedAt()).resolves.toEqual(later(told));
+        await expect(reminders.sweep(later(told + 3))).resolves.toBe(1);
+        await expect(reminders.sweep(later(told + 7))).resolves.toBe(1);
+        await expect(reminders.sweep(later(told + 30))).resolves.toBe(0);
+
+        const { subject } = trialChargeFailed(null);
+        expect(send.mock.calls.map(([mail]) => mail.subject)).toEqual([
+          subject,
+          subject,
+          'Your asobeast plan is waiting for its first payment',
+          'Last reminder: your asobeast plan is still unpaid',
+        ]);
       });
 
-      await expect(reminders.sweep(NOW)).resolves.toBe(0);
-      expect(send).not.toHaveBeenCalled();
+      it('is told when only the reconciliation saw the unpaid charge', async () => {
+        await account('untold', { ...untold, subscriptionStatus: 'unpaid' });
+
+        await expect(reminders.sweep(NOW)).resolves.toBe(1);
+        expect(recipients()).toEqual(['untold@example.com']);
+      });
+
+      it('keeps no mark when the payment lands while the first email goes out', async () => {
+        await account('untold', untold);
+        send.mockImplementationOnce(async () => {
+          await prisma.workspace.update({
+            where: { id: 'ws_untold' },
+            data: { subscriptionStatus: 'active', firstPaidAt: NOW },
+          });
+        });
+
+        await expect(reminders.sweep(NOW)).resolves.toBe(1);
+
+        await expect(notifiedAt()).resolves.toBeNull();
+      });
+
+      it('is not told of a charge declined more than fourteen days ago', async () => {
+        await account('untold', { ...untold, trialEndsAt: daysAgo(14) });
+
+        await expect(reminders.sweep(NOW)).resolves.toBe(0);
+        expect(send).not.toHaveBeenCalled();
+      });
+
+      it('gives up on an address that refuses mail', async () => {
+        await account('untold', { ...untold, trialEndsAt: NOW });
+        send.mockRejectedValue(new Error('mailbox unavailable'));
+
+        await reminders.sweep(NOW);
+        await reminders.sweep(later(13));
+        expect(send).toHaveBeenCalledTimes(2);
+        await reminders.sweep(later(14));
+        expect(send).toHaveBeenCalledTimes(2);
+      });
     });
 
     it('is retried the next hour when the mail server refused', async () => {
@@ -264,6 +360,7 @@ describe('Payment reminders', () => {
       subscriptionId: 'sub_1',
       subscriptionStatus: 'past_due',
       trialStartedAt: daysAgo(10),
+      trialEndsAt: daysAgo(3),
       dunningNotifiedAt: daysAgo(3),
     });
     await account('signup', {}, { emailVerifiedAt: daysAgo(2) });

@@ -79,6 +79,37 @@ If you upgrade with jobs still queued, the affected jobs fail immediately and th
 
 The Compose stacks pass `WEB_PUBLIC_URL` to the API from the root `.env` and default it to `http://localhost:3001`, so a value in `apps/api/.env` no longer reaches them. If you set it there, move the line to the root `.env` before you restart. Otherwise every email links to `localhost`, and the API logs a warning at startup that names the address. See [Hosting behind TLS and a reverse proxy](/security/hosting).
 
+## Move the API heap setting
+
+If you never set `NODE_OPTIONS` in `apps/api/.env` and never raised the memory limit of the `api` container, there is nothing to do here.
+
+From 2.3.0 the Compose stacks set `NODE_OPTIONS` for the API themselves, with a JavaScript heap of 640 MB. A `NODE_OPTIONS` line in `apps/api/.env` no longer has any effect. Before you start 2.3.0:
+
+- If that line sets a heap size, set the same number as `API_HEAP_MB` in the root `.env`.
+- If you raised the memory limit of the `api` container, set `API_HEAP_MB` too. Node no longer picks its heap from that limit. See [Sizing the API](/operations/capacity#sizing-the-api).
+- If that line holds other flags, move them to a `docker-compose.override.yml` next to the Compose file. The value there replaces the whole line, so keep the heap size in it:
+
+```yaml
+services:
+  api:
+    environment:
+      NODE_OPTIONS: --max-old-space-size=${API_HEAP_MB:-640} --dns-result-order=ipv4first
+```
+
+Compose reads that file by itself only when you pass no `-f` and set no `COMPOSE_FILE`. With the published images, name both files in every command:
+
+```bash
+docker compose -f docker-compose.pull.yml -f docker-compose.override.yml up -d --wait
+```
+
+On a Portainer stack, set `API_HEAP_MB` as a stack variable. A `NODE_OPTIONS` variable on the stack is ignored in the same way.
+
+To see what the API will get, run `docker compose config api` and look for `NODE_OPTIONS`.
+
+## A daily run longer than four hours logs an error
+
+From 2.3.0 the API logs an error when the daily run is still working four hours after it started, and a second one after twelve hours. If your run always takes longer than four hours, raise `ALERT_DEADLINE_HOURS` in `apps/api/.env`, or on the stack in Portainer. [When the run is late](/guides/alerts#when-the-run-is-late) says which reports go out at those times.
+
 ## The migration login needs to see every row
 
 On your own PostgreSQL the user in `DATABASE_URL` has to be a superuser or have `BYPASSRLS`. The user of the Compose stack is a superuser. To check yours, run:

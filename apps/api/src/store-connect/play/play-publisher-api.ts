@@ -174,6 +174,10 @@ export class PlayPublisherApi {
     );
   }
 
+  async signIn(): Promise<void> {
+    await this.tokens.get();
+  }
+
   async currentReply(
     packageName: string,
     reviewId: string,

@@ -1,6 +1,9 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional } from 'class-validator';
-import type { ReviewReplyPostRequest } from '@asobeast/shared';
+import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  REVIEW_REPLY_MAX_CHARS,
+  type ReviewReplyPostRequest,
+} from '@asobeast/shared';
 
 export class ReviewReplyPostDto implements ReviewReplyPostRequest {
   @ApiPropertyOptional({
@@ -10,4 +13,24 @@ export class ReviewReplyPostDto implements ReviewReplyPostRequest {
   @IsOptional()
   @IsBoolean()
   onlyIfUnchanged?: boolean;
+
+  @ApiPropertyOptional({
+    maxLength: REVIEW_REPLY_MAX_CHARS,
+    description:
+      'The reply text the person confirmed. Posts nothing when the saved text is another one',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(REVIEW_REPLY_MAX_CHARS)
+  shownText?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'The store reply the person saw, null for none. Posts nothing when AsoBeast holds another one',
+  })
+  @IsOptional()
+  @IsString()
+  shownStoreReply?: string | null;
 }

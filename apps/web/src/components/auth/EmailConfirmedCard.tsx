@@ -3,16 +3,17 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { focusIsLost } from "@/lib/focus-handoff";
+import { EMAIL_CONFIRMED_TITLE } from "@/lib/plan-choice";
 import { AuthActions, AuthCard } from "./AuthCard";
 
-function takeLostFocus(title: HTMLHeadingElement | null) {
+export function takeLostFocus(title: HTMLHeadingElement | null) {
   if (title && focusIsLost()) title.focus();
 }
 
 export function EmailConfirmedCard() {
   return (
     <AuthCard
-      title="Your email is confirmed"
+      title={EMAIL_CONFIRMED_TITLE}
       titleRef={takeLostFocus}
       description="Go back to the tab where you signed up and it continues by itself. To continue on this device, sign in."
     >

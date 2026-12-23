@@ -14,6 +14,7 @@ import {
   deleteReviewReply,
   patchReviewReply,
   postReviewReply,
+  type ShownReply,
   withdrawReviewReply,
 } from "@/lib/api";
 import {
@@ -27,7 +28,7 @@ import {
   REVIEW_REPLY_SAVE,
   REVIEW_REPLY_STORE,
 } from "@/lib/review-queue-reads";
-import { storeReplyChange } from "./store-reply-change";
+import { replyChange } from "./store-reply-change";
 
 interface InTurn {
   ready: Promise<unknown>;
@@ -40,6 +41,14 @@ interface QueuedSave {
 
 const failWith = (fallback: string) => (error: Error) =>
   toast.error(error instanceof ApiError ? error.envelope.message : fallback);
+
+const GATEWAY_TIMEOUT = 504;
+
+const POST_UNANSWERED =
+  "No answer arrived in time, so the reply may be posted already. Reload the page before you post again.";
+
+const isUnanswered = (error: Error) =>
+  error instanceof ApiError && error.envelope.statusCode === GATEWAY_TIMEOUT;
 
 const removedBy = (body: ReviewReplyPatchRequest, reply: ReviewReplyItem) =>
   body.replied === false && !reply.text;
@@ -85,15 +94,16 @@ export function useReviewReply(appId: string, review: ReviewItem) {
   const onStoreSettled = () => invalidateReviewReplyPost(queryClient, appId);
   const posting = useMutation({
     mutationKey: REVIEW_REPLY_STORE,
-    mutationFn: async () => {
+    mutationFn: async (shown: ShownReply) => {
       await lastSave.current;
-      return postReviewReply(appId, review.id);
+      return postReviewReply(appId, review.id, shown);
     },
     onSuccess: replace,
     onSettled: onStoreSettled,
     onError: (error) => {
-      const change = storeReplyChange(error);
+      const change = replyChange(error);
       if (change) replace(change);
+      else if (isUnanswered(error)) toast.error(POST_UNANSWERED);
       else failWith("Could not post the reply")(error);
     },
   });

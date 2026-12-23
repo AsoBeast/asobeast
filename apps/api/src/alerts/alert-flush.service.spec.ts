@@ -71,7 +71,7 @@ const serializableError = () =>
   });
 
 interface ClaimUpdateArgs {
-  where: { flushedAt: null; flushId: null };
+  where: { flushedAt: null; flushId: null; createdAt: { lte: Date } };
   data: { flushId: string; claimedAt: Date };
 }
 
@@ -228,6 +228,8 @@ function buildHarness() {
   };
 }
 
+const RECORDED_BY = new Date('2026-12-20T15:30:00.000Z');
+
 describe('AlertFlushService', () => {
   it('reports pending and claimed rows against the daily pipeline trigger', async () => {
     const harness = buildHarness();
@@ -273,7 +275,9 @@ describe('AlertFlushService', () => {
     harness.transaction.alertEvent.findMany.mockResolvedValue([]);
     harness.transaction.alertEvent.updateMany.mockResolvedValue({ count: 0 });
 
-    await expect(harness.service.flushEveryWorkspace()).resolves.toEqual({
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).resolves.toEqual({
       flushed: 0,
       channels: 0,
       notifications: 0,
@@ -291,7 +295,9 @@ describe('AlertFlushService', () => {
       },
     );
 
-    await expect(harness.service.flushEveryWorkspace()).resolves.toEqual({
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).resolves.toEqual({
       flushed: 1,
       channels: 0,
       notifications: 0,
@@ -303,11 +309,33 @@ describe('AlertFlushService', () => {
     expect(claimUpdate.where).toEqual({
       flushedAt: null,
       flushId: null,
+      createdAt: { lte: RECORDED_BY },
     });
     expect(claimUpdate.data.flushId).toEqual(expect.any(String));
     expect(claimUpdate.data.claimedAt).toBeInstanceOf(Date);
     const claimId = claimUpdate.data.flushId;
     expect(harness.loadedClaims).toEqual([claimId]);
+  });
+
+  it('visits only workspaces with a started claim or an alert recorded by the given time', async () => {
+    const harness = buildHarness();
+
+    await harness.service.flushEveryWorkspace(RECORDED_BY);
+
+    expect(harness.alertEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          flushedAt: null,
+          OR: [{ flushId: { not: null } }, { createdAt: { lte: RECORDED_BY } }],
+        },
+        distinct: ['workspaceId'],
+      }),
+    );
+    expect(harness.transaction.alertEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { flushedAt: null, flushId: { not: null } },
+      }),
+    );
   });
 
   it('processes unfinished claims oldest first before the new claim', async () => {
@@ -328,7 +356,9 @@ describe('AlertFlushService', () => {
       return Promise.resolve(claimRows.shift() ?? []);
     });
 
-    await expect(harness.service.flushEveryWorkspace()).resolves.toEqual({
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).resolves.toEqual({
       flushed: 3,
       channels: 0,
       notifications: 0,
@@ -354,7 +384,9 @@ describe('AlertFlushService', () => {
       ]);
     });
 
-    await expect(harness.service.flushEveryWorkspace()).rejects.toThrow(
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).rejects.toThrow(
       'alert flush claim poisoned-claim failed: alert flush claim poisoned-claim has invalid timestamps',
     );
     expect(harness.loadedClaims).toEqual(['poisoned-claim', 'healthy-claim']);
@@ -367,7 +399,9 @@ describe('AlertFlushService', () => {
     const harness = buildHarness();
     harness.setWebhooks([{ id: 'webhook-1', events: ['rank.dropped'] }]);
 
-    await expect(harness.service.flushEveryWorkspace()).resolves.toEqual({
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).resolves.toEqual({
       flushed: 1,
       channels: 1,
       notifications: 1,
@@ -393,7 +427,9 @@ describe('AlertFlushService', () => {
       { id: 'drops', events: ['rank.dropped'] },
     ]);
 
-    await expect(harness.service.flushEveryWorkspace()).resolves.toEqual({
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).resolves.toEqual({
       flushed: 1,
       channels: 1,
       notifications: 1,
@@ -412,7 +448,9 @@ describe('AlertFlushService', () => {
       { id: 'email-1', events: ['rank.dropped'] },
     ]);
 
-    await expect(harness.service.flushEveryWorkspace()).resolves.toEqual({
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).resolves.toEqual({
       flushed: 1,
       channels: 2,
       notifications: 2,
@@ -464,7 +502,9 @@ describe('AlertFlushService', () => {
     ]);
     harness.alertEvent.updateMany.mockResolvedValue({ count: 2 });
 
-    await expect(harness.service.flushEveryWorkspace()).resolves.toEqual({
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).resolves.toEqual({
       flushed: 2,
       channels: 1,
       notifications: 2,
@@ -490,7 +530,9 @@ describe('AlertFlushService', () => {
     const harness = buildHarness();
     harness.setWebhooks([{ id: 'webhook-1', events: ['review.negative'] }]);
 
-    await expect(harness.service.flushEveryWorkspace()).resolves.toEqual({
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).resolves.toEqual({
       flushed: 1,
       channels: 0,
       notifications: 0,
@@ -502,7 +544,7 @@ describe('AlertFlushService', () => {
   it('queries only confirmed, active email subscriptions', async () => {
     const harness = buildHarness();
 
-    await harness.service.flushEveryWorkspace();
+    await harness.service.flushEveryWorkspace(RECORDED_BY);
 
     expect(harness.prisma.emailAlert.findMany).toHaveBeenCalledWith({
       where: { active: true, confirmedAt: { not: null } },
@@ -520,7 +562,7 @@ describe('AlertFlushService', () => {
   it('reads the confirm drops setting of every active webhook', async () => {
     const harness = buildHarness();
 
-    await harness.service.flushEveryWorkspace();
+    await harness.service.flushEveryWorkspace(RECORDED_BY);
 
     expect(harness.prisma.webhook.findMany).toHaveBeenCalledWith({
       where: { active: true },
@@ -541,7 +583,9 @@ describe('AlertFlushService', () => {
       { id: 'webhook-1', events: ['rank.dropped'], confirmDrops: true },
     ]);
 
-    await expect(harness.service.flushEveryWorkspace()).resolves.toEqual({
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).resolves.toEqual({
       flushed: 1,
       channels: 0,
       notifications: 0,
@@ -554,7 +598,7 @@ describe('AlertFlushService', () => {
     const harness = buildHarness();
     Object.defineProperty(harness.mailer, 'enabled', { value: false });
 
-    await harness.service.flushEveryWorkspace();
+    await harness.service.flushEveryWorkspace(RECORDED_BY);
 
     expect(harness.prisma.emailAlert.findMany).not.toHaveBeenCalled();
   });
@@ -564,9 +608,9 @@ describe('AlertFlushService', () => {
     harness.setWebhooks([{ id: 'webhook-1', events: ['rank.dropped'] }]);
     harness.addBulk.mockRejectedValue(new Error('queue unavailable'));
 
-    await expect(harness.service.flushEveryWorkspace()).rejects.toThrow(
-      'queue unavailable',
-    );
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).rejects.toThrow('queue unavailable');
     expect(harness.alertEvent.updateMany).not.toHaveBeenCalled();
   });
 
@@ -577,10 +621,12 @@ describe('AlertFlushService', () => {
       .mockRejectedValueOnce(new Error('database unavailable'))
       .mockResolvedValueOnce({ count: 1 });
 
-    await expect(harness.service.flushEveryWorkspace()).rejects.toThrow(
-      'database unavailable',
-    );
-    await expect(harness.service.flushEveryWorkspace()).resolves.toEqual({
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).rejects.toThrow('database unavailable');
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).resolves.toEqual({
       flushed: 1,
       channels: 1,
       notifications: 1,
@@ -597,7 +643,9 @@ describe('AlertFlushService', () => {
       .mockRejectedValueOnce(serializableError())
       .mockRejectedValueOnce(serializableError());
 
-    await expect(harness.service.flushEveryWorkspace()).resolves.toEqual({
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).resolves.toEqual({
       flushed: 1,
       channels: 0,
       notifications: 0,
@@ -610,7 +658,7 @@ describe('AlertFlushService', () => {
     harness.prisma.withTransaction.mockRejectedValue(serializableError());
 
     const failure = await harness.service
-      .flushEveryWorkspace()
+      .flushEveryWorkspace(RECORDED_BY)
       .catch((error: Error) => error);
 
     expect(failure).toBeInstanceOf(Error);
@@ -626,9 +674,9 @@ describe('AlertFlushService', () => {
     missing.setClaimLoader(() =>
       Promise.resolve([claimRow('row-1', { claimedAt: null })]),
     );
-    await expect(missing.service.flushEveryWorkspace()).rejects.toThrow(
-      'invalid timestamps',
-    );
+    await expect(
+      missing.service.flushEveryWorkspace(RECORDED_BY),
+    ).rejects.toThrow('invalid timestamps');
 
     const mixed = buildHarness();
     mixed.setClaimLoader(() =>
@@ -639,9 +687,9 @@ describe('AlertFlushService', () => {
         }),
       ]),
     );
-    await expect(mixed.service.flushEveryWorkspace()).rejects.toThrow(
-      'invalid timestamps',
-    );
+    await expect(
+      mixed.service.flushEveryWorkspace(RECORDED_BY),
+    ).rejects.toThrow('invalid timestamps');
   });
 
   it('treats a concurrently completed whole claim as success', async () => {
@@ -650,7 +698,9 @@ describe('AlertFlushService', () => {
       Promise.resolve([claimRow('row-1', { flushedAt: new Date() })]),
     );
 
-    await expect(harness.service.flushEveryWorkspace()).resolves.toEqual({
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).resolves.toEqual({
       flushed: 1,
       channels: 0,
       notifications: 0,
@@ -666,9 +716,9 @@ describe('AlertFlushService', () => {
         claimRow('row-2'),
       ]),
     );
-    await expect(partial.service.flushEveryWorkspace()).rejects.toThrow(
-      'partially completed',
-    );
+    await expect(
+      partial.service.flushEveryWorkspace(RECORDED_BY),
+    ).rejects.toThrow('partially completed');
 
     const mismatch = buildHarness();
     mismatch.setClaimLoader(() =>
@@ -676,9 +726,9 @@ describe('AlertFlushService', () => {
     );
     mismatch.alertEvent.updateMany.mockResolvedValue({ count: 1 });
     mismatch.alertEvent.count.mockResolvedValue(1);
-    await expect(mismatch.service.flushEveryWorkspace()).rejects.toThrow(
-      'completion mismatch',
-    );
+    await expect(
+      mismatch.service.flushEveryWorkspace(RECORDED_BY),
+    ).rejects.toThrow('completion mismatch');
   });
 
   it('flushes each workspace on its own claim', async () => {
@@ -686,7 +736,9 @@ describe('AlertFlushService', () => {
     harness.setWorkspaces(['ws_a', 'ws_b']);
     harness.setWebhooks([{ id: 'webhook-1', events: ['rank.dropped'] }]);
 
-    await expect(harness.service.flushEveryWorkspace()).resolves.toMatchObject({
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).resolves.toMatchObject({
       flushed: 2,
     });
 
@@ -710,9 +762,9 @@ describe('AlertFlushService', () => {
       ]),
     );
 
-    await expect(harness.service.flushEveryWorkspace()).rejects.toThrow(
-      'invalid timestamps',
-    );
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).rejects.toThrow('invalid timestamps');
     expect(harness.flushedWorkspaces).toEqual(['ws_b']);
   });
 
@@ -723,12 +775,12 @@ describe('AlertFlushService', () => {
       Promise.resolve([claimRow('row-1', { claimedAt: null })]),
     );
 
-    await expect(harness.service.flushEveryWorkspace()).rejects.toThrow(
-      AggregateError,
-    );
-    await expect(harness.service.flushEveryWorkspace()).rejects.toThrow(
-      'multiple workspaces failed to flush',
-    );
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).rejects.toThrow(AggregateError);
+    await expect(
+      harness.service.flushEveryWorkspace(RECORDED_BY),
+    ).rejects.toThrow('multiple workspaces failed to flush');
   });
 
   it('refuses a tenant flush that carries no workspace scope', async () => {
@@ -759,7 +811,7 @@ describe('AlertFlushService', () => {
     harness.prisma.withTransaction.mockRejectedValue('serialization gave up');
 
     const failure = await harness.service
-      .flushEveryWorkspace()
+      .flushEveryWorkspace(RECORDED_BY)
       .catch((error: AggregateError) => error);
 
     expect(failure).toBeInstanceOf(AggregateError);
@@ -776,7 +828,7 @@ describe('AlertFlushService report order', () => {
   it('reads the newest traffic of the keywords the claim moved', async () => {
     const harness = buildHarness();
 
-    await harness.service.flushEveryWorkspace();
+    await harness.service.flushEveryWorkspace(RECORDED_BY);
 
     expect(harness.prisma.keywordMetric.findMany).toHaveBeenCalledWith({
       where: { keywordId: { in: [rankPayload.keyword.id] } },
@@ -799,7 +851,7 @@ describe('AlertFlushService report order', () => {
       ]),
     );
 
-    await harness.service.flushEveryWorkspace();
+    await harness.service.flushEveryWorkspace(RECORDED_BY);
 
     expect(harness.prisma.keywordMetric.findMany).not.toHaveBeenCalled();
   });
