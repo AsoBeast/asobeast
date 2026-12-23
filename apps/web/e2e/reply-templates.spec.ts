@@ -323,7 +323,7 @@ test("says who adds templates to a member", async ({ page, context }) => {
 
   const menu = page.getByRole("menu");
   await expect(menu).toContainText(
-    "No templates yet. The workspace owner can add them in Settings.",
+    "No templates for this store yet. The workspace owner can add them in Settings.",
   );
   await expect(page.getByRole("menuitem")).toHaveCount(0);
 });
@@ -655,9 +655,10 @@ test("deleting a template that is already gone closes the question", async ({
     .getByRole("button", { name: "Delete", exact: true })
     .click();
 
+  await expect(page.getByText("Template deleted")).toBeVisible();
   await expect(
     page.getByText("Reply template template-bug not found"),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(panel(page).getByRole("listitem")).toHaveCount(1);
   await expect(
