@@ -59,13 +59,13 @@ const START_ON_THE_PLAN_PAGE = "Start your free trial from the plan page.";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const STALLED_ON_THE_PAYWALL =
-  "Your subscription stopped collecting. Add a payment method in the billing portal and it picks up where it left off.";
+  "Your subscription stopped collecting. Settle the open payment in the billing portal and it picks up where it left off.";
 
 const TRIAL_CHARGE_DECLINED =
   "Your trial ended, but the payment did not go through. Pay with another card or confirm it with your bank in the billing portal to start your plan.";
 
 const STALLED_IN_SETTINGS =
-  "Your subscription stopped collecting. Add a payment method in the billing portal and tracking resumes.";
+  "Your subscription stopped collecting. Settle the open payment in the billing portal and tracking resumes.";
 
 const ACTION_LABEL: Record<Exclude<PlanAction, "checkout">, string> = {
   current: "Current plan",

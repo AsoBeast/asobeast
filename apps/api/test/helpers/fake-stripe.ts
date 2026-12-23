@@ -241,6 +241,12 @@ export function fakeStripe(): FakeStripe {
   const signer = new Stripe(TEST_STRIPE_SECRET_KEY);
   let counter = 0;
   const next = () => (counter += 1);
+  const settleInvoice = async (id: string, status: Stripe.Invoice.Status) => {
+    const invoice = await found(fake.invoiceStore, 'invoice', id);
+    const settled = { ...invoice, status };
+    fake.invoiceStore.set(id, settled);
+    return respond(settled);
+  };
 
   const fake: FakeStripe = {
     createdCustomers: [],
@@ -387,6 +393,26 @@ export function fakeStripe(): FakeStripe {
 
     invoices: {
       retrieve: (id) => found(fake.invoiceStore, 'invoice', id),
+      list: (params = {}) =>
+        listOf(
+          [...fake.invoiceStore.values()]
+            .filter(
+              ({ parent }) =>
+                parent?.subscription_details?.subscription ===
+                params.subscription,
+            )
+            .sort((left, right) => right.created - left.created),
+        ),
+      finalizeInvoice: (id) => settleInvoice(id, 'open'),
+      voidInvoice: async (id) => {
+        const voided = await settleInvoice(id, 'void');
+        for (const [key, held] of fake.subscriptionStore) {
+          if (held.latest_invoice === id && held.status === 'unpaid') {
+            fake.subscriptionStore.set(key, { ...held, status: 'active' });
+          }
+        }
+        return voided;
+      },
     },
 
     prices: {

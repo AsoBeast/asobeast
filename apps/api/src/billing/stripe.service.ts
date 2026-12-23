@@ -134,6 +134,19 @@ export class StripeService {
     return this.stripe.invoices.retrieve(id);
   }
 
+  listInvoices(subscription: string): Promise<Stripe.Invoice[]> {
+    return this.stripe.invoices
+      .list({ subscription, limit: 100 })
+      .then((page) => page.data);
+  }
+
+  async voidUnissued({ id, status }: Stripe.Invoice): Promise<void> {
+    if (status === 'draft') {
+      await this.stripe.invoices.finalizeInvoice(id, { auto_advance: false });
+    }
+    await this.stripe.invoices.voidInvoice(id);
+  }
+
   listActiveSubscriptions(): AsyncIterable<Stripe.Subscription> {
     return this.stripe.subscriptions.list({ status: 'all', limit: 100 });
   }
