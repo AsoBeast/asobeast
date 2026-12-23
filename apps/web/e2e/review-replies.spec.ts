@@ -67,6 +67,7 @@ test("writing a reply by hand saves it and the list shows a draft", async ({
 
   expect(request.postDataJSON()).toEqual({
     text: "Dark mode is on our list, thanks for asking.",
+    shownText: "",
   });
   await expect(page.getByText("Reply copied")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
@@ -129,7 +130,10 @@ test("a reply at the limit followed by a newline still fits", async ({
     composer(page).getByRole("button", { name: "Copy" }).click(),
   ]);
 
-  expect(request.postDataJSON()).toEqual({ text: "a".repeat(350) });
+  expect(request.postDataJSON()).toEqual({
+    text: "a".repeat(350),
+    shownText: "",
+  });
 });
 
 test("whitespace around a reply is not counted but its characters are", async ({
