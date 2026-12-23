@@ -344,6 +344,9 @@ test.describe("keeping focus after a bulk action", () => {
     await page.goto("/actions");
     for (const id of CHOSEN) await select(page, id);
     await expect(bulkBar(page)).toContainText("2 selected");
+    await expect(
+      page.getByRole("status").filter({ hasText: "2 selected" }),
+    ).toHaveCount(1);
   };
 
   test("moves focus to the first selected row when the selection is cleared", async ({

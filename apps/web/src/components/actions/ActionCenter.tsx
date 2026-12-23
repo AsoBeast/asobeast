@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { queueFilters } from "@/lib/action-filters";
+import { SelectionStatus } from "@/components/layout/SelectionStatus";
 import { useFocusAfterCommit } from "@/lib/focus-handoff";
 import { actionsOptions, portfolioOptions } from "@/lib/queries";
 import { SUGGESTION_NOTICE } from "@/lib/suggestion-copy";
@@ -187,6 +188,7 @@ export function ActionCenter({ appId }: { appId?: string }) {
                 />
               </CardFooter>
             </Card>
+            <SelectionStatus count={selection.selected.length} />
             <ActionBulkBar
               count={selection.selected.length}
               shown={selection.selectable.length}

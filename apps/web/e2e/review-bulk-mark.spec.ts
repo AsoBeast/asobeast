@@ -220,6 +220,22 @@ test("marking every waiting review loads the next ones and then the empty queue"
     .not.toBe("BODY");
 });
 
+test("says how many reviews are selected and falls silent after Clear", async ({
+  page,
+}) => {
+  await open(page, FEW);
+  const said = page.getByRole("status").filter({ hasText: /selected$/ });
+  await expect(said).toHaveCount(0);
+
+  await box(page, "Casey").check();
+  await expect(said).toHaveText("1 selected");
+  await box(page, "Jordan").check();
+  await expect(said).toHaveText("2 selected");
+
+  await bar(page).getByRole("button", { name: "Clear" }).click();
+  await expect(said).toHaveCount(0);
+});
+
 test("Clear by keyboard returns to the first selected review", async ({
   page,
 }) => {
