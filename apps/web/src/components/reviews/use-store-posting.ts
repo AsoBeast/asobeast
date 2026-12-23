@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import { toast } from "sonner";
 import type { ReviewReplyPostResult, Store } from "@asobeast/shared";
 import type { ShownReply } from "@/lib/api";
@@ -15,20 +16,22 @@ export function useStorePosting({
   post: (shown: ShownReply) => Promise<ReviewReplyPostResult>;
   withdraw: () => Promise<ReviewReplyPostResult>;
 }) {
-  const postOnce = useSharedFlight(post);
-  const withdrawOnce = useSharedFlight(withdraw);
-
-  const publish = async (shown: ShownReply) => {
-    const { review } = await postOnce(shown);
-    if (review.reply?.post) {
-      toast.success(postedToast(store, review.reply.post));
-    }
-  };
-
-  const retract = () =>
-    void withdrawOnce(undefined)
-      .then(() => toast.success(WITHDRAWN_TOAST))
-      .catch(() => null);
+  const postAndTell = useCallback(
+    async (shown: ShownReply) => {
+      const { review } = await post(shown);
+      if (review.reply?.post) {
+        toast.success(postedToast(store, review.reply.post));
+      }
+    },
+    [post, store],
+  );
+  const withdrawAndTell = useCallback(async () => {
+    await withdraw();
+    toast.success(WITHDRAWN_TOAST);
+  }, [withdraw]);
+  const publish = useSharedFlight(postAndTell);
+  const withdrawOnce = useSharedFlight(withdrawAndTell);
+  const retract = () => void withdrawOnce(undefined).catch(() => null);
 
   return { publish, retract };
 }
