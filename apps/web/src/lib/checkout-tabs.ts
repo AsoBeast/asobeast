@@ -1,10 +1,13 @@
 const CHECKOUT_CHANNEL = "asobeast-checkout";
 const ANSWER_WAIT_MS = 300;
 
+export interface OpenedCheckout {
+  clientSecret: string;
+  askedAt: number;
+}
+
 type TabMessage =
-  | { kind: "opened"; clientSecret: string }
-  | { kind: "asked" }
-  | { kind: "open" };
+  ({ kind: "opened" } & OpenedCheckout) | { kind: "asked" } | { kind: "open" };
 
 function openChannel(
   onMessage: (message: TabMessage) => void,
@@ -19,16 +22,19 @@ function openChannel(
 }
 
 export function announceCheckout(
-  clientSecret: string,
+  { clientSecret, askedAt }: OpenedCheckout,
   onReplaced: () => void,
 ): () => void {
+  const opened: TabMessage = { kind: "opened", clientSecret, askedAt };
   const channel = openChannel((message) => {
     if (message.kind === "asked") channel?.post({ kind: "open" });
-    if (message.kind === "opened" && message.clientSecret !== clientSecret) {
-      onReplaced();
+    if (message.kind !== "opened" || message.clientSecret === clientSecret) {
+      return;
     }
+    if (message.askedAt < askedAt) channel?.post(opened);
+    else onReplaced();
   });
-  channel?.post({ kind: "opened", clientSecret });
+  channel?.post(opened);
   return () => channel?.close();
 }
 

@@ -3,6 +3,7 @@ import {
   CONFIRM_POLL_ANSWERS,
   CONFIRM_POLL_MS,
 } from "../src/lib/confirm-email-polling";
+import { holdRequest } from "./held-request.mts";
 import { fulfillJson, seedSession } from "./plan-helpers.mts";
 import { openEmbedded } from "./embedded-checkout.mts";
 import { layoutBox } from "./layout-box.mts";
@@ -173,12 +174,14 @@ test("the waiting page leaves a payment form of another tab open", async ({
   const hydrated = page.waitForResponse("**/api/backend/auth/me");
   await page.goto("/confirm-email");
   await (await hydrated).finished();
+  const held = await holdRequest(page, /\/auth\/me$/, "GET");
   const paying = await context.newPage();
   await openEmbedded(paying);
   await paying.goto("/upgrade");
   await paying.getByRole("button", { name: /^Ultimate,/ }).click();
   const form = paying.locator('[data-mounted^="cs_price_ultimate_month"]');
   await expect(form).toHaveCount(1);
+  held.release();
 
   await page.evaluate(() =>
     window.dispatchEvent(new Event("visibilitychange")),
@@ -198,6 +201,40 @@ test("the waiting page leaves a payment form of another tab open", async ({
   await page.getByRole("button", { name: "Continue here" }).click();
 
   await expect(page).toHaveURL(/\/upgrade$/);
+});
+
+test("a payment form that could not start is not an open one", async ({
+  page,
+  context,
+}) => {
+  await openEmbedded(page);
+  await page.route("https://js.stripe.com/**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: `window.Stripe = () => ({
+        createEmbeddedCheckoutPage: () => Promise.reject(new Error("no form")),
+      });
+      window.Stripe.version = "endive";`,
+    }),
+  );
+  await page.goto("/upgrade");
+  await page.getByRole("button", { name: /^Ultimate,/ }).click();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  const other = await context.newPage();
+  await other.goto("/brand/mark.png");
+
+  const answered = await other.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const channel = new BroadcastChannel("asobeast-checkout");
+        channel.onmessage = () => resolve(true);
+        channel.postMessage({ kind: "asked" });
+        setTimeout(() => resolve(false), 500);
+      }),
+  );
+
+  expect(answered).toBe(false);
 });
 
 test.describe("the confirmation page asks by itself", () => {

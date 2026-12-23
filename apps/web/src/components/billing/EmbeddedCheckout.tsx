@@ -6,7 +6,7 @@ import type { CheckoutTheme } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, startCheckout } from "@/lib/api";
-import { announceCheckout } from "@/lib/checkout-tabs";
+import { announceCheckout, type OpenedCheckout } from "@/lib/checkout-tabs";
 import { openAfterPrevious, sessionKeyOf } from "@/lib/embedded-checkout";
 import {
   CHECKOUT_OPENED_ELSEWHERE,
@@ -31,19 +31,23 @@ const isOpeningElsewhere = (error: unknown): boolean =>
   error instanceof ApiError &&
   error.envelope.billing?.reason === "checkout_in_flight";
 
-async function clientSecretOf(
+async function openCheckout(
   priceId: string,
   theme: CheckoutTheme,
-): Promise<string> {
+): Promise<OpenedCheckout> {
   const signal = AbortSignal.timeout(CHECKOUT_OPEN_TIMEOUT_MS);
-  const open = () => startCheckout(priceId, "embedded", theme, signal);
+  let askedAt = 0;
+  const open = () => {
+    askedAt = Date.now();
+    return startCheckout(priceId, "embedded", theme, signal);
+  };
   const session = await open().catch(async (error: unknown) => {
     if (!isOpeningElsewhere(error)) throw error;
     await new Promise((resolve) => setTimeout(resolve, OPENING_ELSEWHERE_MS));
     return open();
   });
   if (!session.clientSecret) throw new Error(CHECKOUT_UNREACHABLE);
-  return session.clientSecret;
+  return { clientSecret: session.clientSecret, askedAt };
 }
 
 export function EmbeddedCheckout({
@@ -88,15 +92,15 @@ export function EmbeddedCheckout({
       const stripe = await loadStripeOnce(publishableKey);
       if (!stripe) throw new Error(CHECKOUT_UNREACHABLE);
       if (!active) return;
-      const clientSecret = await clientSecretOf(priceId, theme);
-      const leave = announceCheckout(clientSecret, closedElsewhere);
+      const opened = await openCheckout(priceId, theme);
+      const leave = announceCheckout(opened, closedElsewhere);
       if (!active) {
         leave();
         return;
       }
       leaveTabs = leave;
       const instance = await stripe.createEmbeddedCheckoutPage({
-        clientSecret,
+        clientSecret: opened.clientSecret,
       });
       if (!active || !container.current) {
         instance.destroy();
@@ -108,6 +112,7 @@ export function EmbeddedCheckout({
       setState("ready");
     }).catch((error: unknown) => {
       if (!active) return;
+      leaveTabs();
       setFailure(failureOf(error));
       setState("failed");
     });

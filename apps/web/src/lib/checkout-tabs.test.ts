@@ -3,9 +3,9 @@ import { announceCheckout, checkoutOpenElsewhere } from "./checkout-tabs";
 
 const stops: (() => void)[] = [];
 
-const openTab = (clientSecret: string) => {
+const openTab = (clientSecret: string, askedAt = 1) => {
   const onReplaced = vi.fn();
-  stops.push(announceCheckout(clientSecret, onReplaced));
+  stops.push(announceCheckout({ clientSecret, askedAt }, onReplaced));
   return onReplaced;
 };
 
@@ -24,6 +24,15 @@ describe("announceCheckout", () => {
 
     expect(first).toHaveBeenCalledOnce();
     expect(second).not.toHaveBeenCalled();
+  });
+
+  it("closes the tab whose older answer arrived last", async () => {
+    const current = openTab("cs_2", 2);
+    const late = openTab("cs_1", 1);
+    await delivered();
+
+    expect(current).not.toHaveBeenCalled();
+    expect(late).toHaveBeenCalledOnce();
   });
 
   it("leaves two tabs that share one form alone", async () => {
