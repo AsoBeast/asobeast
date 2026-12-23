@@ -68,8 +68,15 @@ export class PaymentReminders {
       ...(await this.dueOf('signup', now)),
     ];
     for (const reminder of due) {
-      if (!(await this.stillDue(reminder, now))) continue;
-      if (await this.remind(reminder)) delivered += 1;
+      try {
+        if (!(await this.stillDue(reminder, now))) continue;
+        if (await this.remind(reminder)) delivered += 1;
+      } catch (error) {
+        this.logger.error(
+          `${reminder.event} for workspace ${reminder.workspaceId} failed`,
+          error,
+        );
+      }
     }
     if (delivered > 0) this.logger.log(`sent ${delivered} payment reminders`);
     return delivered;

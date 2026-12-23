@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { Env } from '../config/env';
@@ -109,6 +110,32 @@ describe('PaymentReminders', () => {
       await expect(reminders.sweep(NOW)).resolves.toBe(0);
       expect(update).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('goes on with the next workspace when one throws', async () => {
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    const { reminders, notify, findWorkspaces } = build({});
+    const rows = ['ws_1', 'ws_2'].map((id) => ({
+      id,
+      dunningNotifiedAt: daysAgo(3),
+      declineReminderDay: null,
+    }));
+    findWorkspaces.mockImplementation(({ where }: { where: { id?: string } }) =>
+      Promise.resolve(rows.filter(({ id }) => !where.id || id === where.id)),
+    );
+    const failure = new Error('connection lost');
+    notify.mockRejectedValueOnce(failure);
+
+    await expect(reminders.sweep(NOW)).resolves.toBe(1);
+    expect(notify).toHaveBeenLastCalledWith(
+      'ws_2',
+      'billing.trial_charge_reminder_day3',
+      expect.anything(),
+    );
+    expect(error).toHaveBeenCalledWith(
+      'billing.trial_charge_reminder_day3 for workspace ws_1 failed',
+      failure,
+    );
   });
 
   describe('after an owner stopped at the card step', () => {
