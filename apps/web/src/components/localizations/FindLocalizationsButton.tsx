@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, ScanSearch } from "lucide-react";
 import { toast } from "sonner";
+import type { AppDetail } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { ApiError, detectAppLocalizations } from "@/lib/api";
 import { pluralize } from "@/lib/format";
@@ -18,6 +19,13 @@ import { useSingleFlight } from "@/lib/single-flight";
 const FOLLOW_INTERVAL_MS = 5_000;
 const FOLLOW_LIMIT_MS = 90_000;
 
+function nothingQueued(app: AppDetail | null): string {
+  if (!app) return "There is nothing new to check right now.";
+  return app.delistedAt
+    ? "The App Store no longer lists this app, so there is nothing to check."
+    : "Every language your markets read is already listed or was checked today.";
+}
+
 export function FindLocalizationsButton({ appId }: { appId: string }) {
   const queryClient = useQueryClient();
   const [following, setFollowing] = useState(false);
@@ -26,15 +34,10 @@ export function FindLocalizationsButton({ appId }: { appId: string }) {
     mutationFn: () => detectAppLocalizations(appId),
     onSuccess: async ({ queued }) => {
       if (queued === 0) {
-        const { delistedAt } = await queryClient.fetchQuery({
-          ...appDetailOptions(appId),
-          staleTime: 0,
-        });
-        toast.info(
-          delistedAt
-            ? "The App Store no longer lists this app, so there is nothing to check."
-            : "Every language your markets read is already listed or was checked today.",
-        );
+        const app = await queryClient
+          .fetchQuery({ ...appDetailOptions(appId), staleTime: 0 })
+          .catch(() => null);
+        toast.info(nothingQueued(app));
         return;
       }
       queuedToast(

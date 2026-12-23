@@ -348,15 +348,18 @@ describe("emptyQueue", () => {
     );
   });
 
-  it.each(["drafts", "replied"] as const)(
+  it.each([
+    ["drafts", "no-drafts"],
+    ["replied", "none-replied"],
+  ] as const)(
     "says %s holds nothing when only other states hold reviews",
-    (queue) => {
+    (queue, reason) => {
+      const view = { ...VIEW, queue };
+      const counts = { ...NONE, needsReply: 3 };
+
+      expect(emptyQueue({ ...input, view, counts })).toBe(reason);
       expect(
-        emptyQueue({
-          ...input,
-          view: { ...VIEW, queue },
-          counts: { ...NONE, needsReply: 3 },
-        }),
+        emptyQueue({ ...input, view: { ...view, score: 5 }, counts }),
       ).toBe("no-match");
     },
   );

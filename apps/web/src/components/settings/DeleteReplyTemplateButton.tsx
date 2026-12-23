@@ -14,17 +14,15 @@ export function DeleteReplyTemplateButton({
 }) {
   const queryClient = useQueryClient();
   const removing = useMutation({
-    mutationFn: () => deleteReplyTemplate(id),
+    mutationFn: () =>
+      deleteReplyTemplate(id).catch((error: unknown) => {
+        if (!isNotFound(error)) throw error;
+      }),
     onSuccess: () => toast.success("Template deleted"),
     onError: (error) =>
       toast.error(apiErrorMessage(error, "Could not delete the template")),
     onSettled: () => invalidateReplyTemplates(queryClient),
   });
-
-  const remove = () =>
-    removing.mutateAsync().catch((error: unknown) => {
-      if (!isNotFound(error)) throw error;
-    });
 
   return (
     <DeleteChannelDialog
@@ -33,7 +31,7 @@ export function DeleteReplyTemplateButton({
       description="Replies already written keep their text."
       cancelLabel="Keep it"
       pending={removing.isPending}
-      onDelete={remove}
+      onDelete={() => removing.mutateAsync()}
     />
   );
 }

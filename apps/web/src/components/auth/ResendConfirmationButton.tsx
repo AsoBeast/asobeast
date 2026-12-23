@@ -4,18 +4,15 @@ import { useMutation } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { ApiError, resendVerification } from "@/lib/api";
+import { resendVerification } from "@/lib/api";
+import { resendRefusal } from "@/lib/resend-refusal";
 import { useSingleFlight } from "@/lib/single-flight";
 
 export function ResendConfirmationButton() {
   const resend = useMutation({
     mutationFn: resendVerification,
     onError: (error) => {
-      toast.error(
-        error instanceof ApiError
-          ? error.envelope.message
-          : "Could not send a new link. Try again shortly.",
-      );
+      toast.error(resendRefusal(error));
     },
   });
   const resendOnce = useSingleFlight(resend);

@@ -1,7 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useQueryClient,
+  useSuspenseInfiniteQuery,
+  type QueryKey,
+} from "@tanstack/react-query";
 import { workspaceReviewsOptions } from "@/lib/queries";
 import { latestCounts, queuedReviews } from "@/lib/review-queue-cache";
 import {
@@ -17,10 +21,28 @@ type NextReview = { failed: true } | { failed: false; id: string | null };
 
 const NOBODY: ReadonlySet<string> = new Set();
 
+function useReloadAfterReply(
+  queryKey: QueryKey,
+  replying: boolean,
+  { isRefetching, refetch }: { isRefetching: boolean; refetch: () => unknown },
+) {
+  const client = useQueryClient();
+  const heldBack = useRef(false);
+
+  useEffect(() => {
+    if (replying && isRefetching) {
+      heldBack.current = true;
+      void client.cancelQueries({ queryKey, exact: true });
+    } else if (!replying && heldBack.current) {
+      heldBack.current = false;
+      void refetch();
+    }
+  }, [client, queryKey, replying, isRefetching, refetch]);
+}
+
 export function useQueueFeed(view: ReviewQueueView, reply: string | null) {
-  const feed = useSuspenseInfiniteQuery(
-    workspaceReviewsOptions(queueFilters(view)),
-  );
+  const options = workspaceReviewsOptions(queueFilters(view));
+  const feed = useSuspenseInfiniteQuery(options);
   const { data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } =
     feed;
   const rows = useMemo(() => queuedReviews(data), [data]);
@@ -33,6 +55,8 @@ export function useQueueFeed(view: ReviewQueueView, reply: string | null) {
   if (departed !== left) setLeft(departed);
   const shown = shownReviews(rows, view.queue, departed);
   const loadingOn = shown.length === 0 && hasNextPage && !isFetchNextPageError;
+
+  useReloadAfterReply(options.queryKey, open !== null, feed);
 
   useEffect(() => {
     if (loadingOn && !isFetching) void fetchNextPage({ cancelRefetch: false });

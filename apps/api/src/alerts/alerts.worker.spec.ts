@@ -154,6 +154,7 @@ describe('AlertsWorker', () => {
     webhookFind.mockResolvedValue({
       url: 'https://hooks.test/x',
       secret: 'topsecret',
+      active: true,
     });
     mockFetch.mockResolvedValue({ ok: true, status: 200 });
 
@@ -181,6 +182,7 @@ describe('AlertsWorker', () => {
     webhookFind.mockResolvedValue({
       url: 'https://hooks.test/x',
       secret: null,
+      active: true,
     });
     mockFetch.mockResolvedValue({ ok: true, status: 200 });
 
@@ -195,6 +197,7 @@ describe('AlertsWorker', () => {
     webhookFind.mockResolvedValue({
       url: 'https://hooks.test/x',
       secret: null,
+      active: true,
     });
     mockFetch.mockResolvedValue({ ok: false, status: 500 });
 
@@ -215,10 +218,23 @@ describe('AlertsWorker', () => {
     expect(deliveryCreate).not.toHaveBeenCalled();
   });
 
+  it('posts nothing once the webhook was paused', async () => {
+    webhookFind.mockResolvedValue({
+      url: 'https://hooks.test/x',
+      secret: null,
+      active: false,
+    });
+
+    await expect(worker.process(webhookJob('wh_1'))).resolves.toBeUndefined();
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(deliveryCreate).not.toHaveBeenCalled();
+  });
+
   it('never reaches the network for a webhook that points at a private address', async () => {
     webhookFind.mockResolvedValue({
       url: 'http://169.254.169.254/latest/meta-data/',
       secret: null,
+      active: true,
     });
 
     await expect(worker.process(webhookJob('wh_1'))).rejects.toThrow(

@@ -15,6 +15,7 @@ const row = (overrides: Partial<AnsweredRow> = {}): AnsweredRow => ({
   reviewedAt: REVIEWED,
   repliedAt: null,
   replyText: null,
+  withdrawnResponseId: null,
   reply: null,
   ...overrides,
 });
@@ -47,6 +48,15 @@ const served = (
 const afterPost = (ms: number): Date => new Date(REPLIED.getTime() + ms);
 
 describe('appStoreReplyChanges', () => {
+  it('skips a withdrawn reply whose row was discarded and stores a new one', () => {
+    const withdrawn = row({ withdrawnResponseId: 'resp-1' });
+
+    expect(appStoreReplyChanges(withdrawn, served(), 1)).toEqual({});
+    expect(
+      appStoreReplyChanges(withdrawn, served({ responseId: 'resp-2' }), 1),
+    ).toHaveProperty('review.replyText');
+  });
+
   describe('for a reply that was not posted from here', () => {
     it('stores the text, the date and the first reply facts of a new reply', () => {
       expect(appStoreReplyChanges(row(), served(), 1)).toEqual({
