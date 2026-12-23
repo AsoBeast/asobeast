@@ -5,7 +5,7 @@ import type { PrismaService } from '../prisma/prisma.service';
 import { eachKeyword } from '../rankings/each-keyword';
 import type { DiscoveryRow } from './discovery';
 
-export interface DiscoveryKeyword {
+interface DiscoveryKeyword {
   id: string;
   text: string;
   country: string;
