@@ -3,6 +3,7 @@ import { isDatabaseBusy } from '../src/prisma/database-fault';
 import { StatementTimeoutError } from '../src/prisma/prisma.errors';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { prismaServiceWith } from './helpers/prisma-service';
+import { testDb } from './helpers/test-db';
 
 const LIMIT_MS = 200;
 const PAST_LIMIT_SECONDS = 1;
@@ -77,6 +78,24 @@ describe('Background statement timeout (e2e)', () => {
     const failure: unknown = await outcome.catch((error: unknown) => error);
     expect(isDatabaseBusy(failure)).toBe(true);
   });
+
+  it('keeps what a background statement wrote after more than twenty seconds', async () => {
+    const service = serviceWith({});
+    const owner = testDb();
+    await owner.$executeRaw`CREATE TABLE IF NOT EXISTS slow_background_write (id int)`;
+    await owner.$executeRaw`GRANT INSERT ON slow_background_write TO asobeast_app`;
+
+    await inBackground(
+      () =>
+        service.$executeRaw`INSERT INTO slow_background_write SELECT 1 FROM pg_sleep(20.5)`,
+    );
+
+    await expect(
+      owner.$queryRaw`SELECT count(*)::int AS rows FROM slow_background_write`,
+    ).resolves.toEqual([{ rows: 1 }]);
+    await owner.$executeRaw`DROP TABLE slow_background_write`;
+    await owner.$disconnect();
+  }, 40_000);
 
   it('allows a background statement five minutes by default', async () => {
     const service = serviceWith({});

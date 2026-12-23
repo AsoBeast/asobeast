@@ -19,6 +19,12 @@ export interface StatementLimits {
 
 type TimedOptions = { timeout?: number };
 
+const outlasting = ({ statementMs }: StatementBound): number =>
+  statementMs + ROLLBACK_MARGIN_MS;
+
+const timerWithin = (ms = LONGEST_TIMER_MS): number =>
+  Math.min(LONGEST_TIMER_MS, ms);
+
 export class StatementLimit {
   constructor(
     private readonly workspace: WorkspaceContext,
@@ -40,6 +46,18 @@ export class StatementLimit {
     return transaction(bound, timed).catch(stopLongStatement(bound));
   }
 
+  runOne<T>(
+    transaction: (
+      bound: StatementBound | undefined,
+      options: TimedOptions,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const bound = this.inScope();
+    const timeout =
+      bound?.transactionMs ?? timerWithin(bound && outlasting(bound));
+    return transaction(bound, { timeout }).catch(stopLongStatement(bound));
+  }
+
   inScope(transactionTimeoutMs?: number): StatementBound | undefined {
     if (this.workspace.servesRequest) {
       return this.inRequest(transactionTimeoutMs);
@@ -54,11 +72,10 @@ export class StatementLimit {
     const statementMs = Math.max(requestMs, transactionTimeoutMs ?? 0);
     return {
       statementMs,
-      transactionMs: Math.min(
-        LONGEST_TIMER_MS,
+      transactionMs: timerWithin(
         Math.max(
           transactionTimeoutMs ?? transactionMs,
-          statementMs + ROLLBACK_MARGIN_MS,
+          outlasting({ statementMs }),
         ),
       ),
     };

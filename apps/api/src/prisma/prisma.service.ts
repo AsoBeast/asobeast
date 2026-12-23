@@ -124,7 +124,7 @@ function createPrismaClient(
   }): Promise<R> {
     const [, result] = await refusingUnserved(
       workspace,
-      statementLimit.run(undefined, (bound, timed) =>
+      statementLimit.runOne((bound, timed) =>
         base.$transaction(
           [enterScope(base, workspace, bound), query(args)],
           timed,
