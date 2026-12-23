@@ -175,7 +175,14 @@ export function useReplyComposer({
         .catch(() => null);
     };
   });
-  useEffect(() => () => leave.current(), []);
+  useEffect(() => {
+    const leaving = () => leave.current();
+    window.addEventListener("pagehide", leaving);
+    return () => {
+      window.removeEventListener("pagehide", leaving);
+      leaving();
+    };
+  }, []);
 
   const continueFrom = useRef(startFrom);
   useEffect(() => {

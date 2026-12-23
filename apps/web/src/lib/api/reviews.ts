@@ -118,6 +118,7 @@ export function patchReviewReply(
   return apiFetch<ReviewReplyItem>(replyPath(appId, reviewId), {
     method: "PATCH",
     body: JSON.stringify(body),
+    keepalive: true,
   });
 }
 

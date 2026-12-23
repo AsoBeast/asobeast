@@ -70,6 +70,20 @@ test("saves the typed reply when the browser goes back", async ({ page }) => {
   await expect(field(page)).toHaveValue(MINE);
 });
 
+test("saves the typed reply when the page is loaded again", async ({
+  page,
+}) => {
+  await page.goto(UNANSWERED);
+  await (await hydrated(field(page))).fill(MINE);
+
+  await page.reload();
+
+  await expect(async () => {
+    await page.goto(UNANSWERED);
+    await expect(field(page)).toHaveValue(MINE, { timeout: 1000 });
+  }).toPass();
+});
+
 test("keeps a reply that is too long to save and says so", async ({ page }) => {
   const long = "a".repeat(351);
   await page.goto(PLAY_REVIEW);
