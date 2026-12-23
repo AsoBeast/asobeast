@@ -42,14 +42,14 @@ function NewLinkButton() {
 }
 
 function AfterRefusal() {
-  const { authenticated } = useAuth();
+  const { authenticated, isLoading } = useAuth();
   const viewer = useQuery({
     ...authMeOptions,
     enabled: authenticated,
     staleTime: 0,
   });
 
-  if (viewer.isLoading) return null;
+  if (isLoading || (authenticated && !viewer.isFetchedAfterMount)) return null;
   if (!viewer.data?.emailVerified) return <NewLinkButton />;
   return (
     <>

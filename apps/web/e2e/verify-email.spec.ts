@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { ApiErrorEnvelope, AuthUser } from "@asobeast/shared";
+import { holdRequest } from "./held-request.mts";
 import { activateTwiceInOneTask, hydrated } from "./hydrated.mts";
 import { fulfillJson, seedSession } from "./plan-helpers.mts";
 import { expect, test } from "./session.mts";
@@ -183,6 +184,25 @@ test.describe("a new link that was refused", () => {
       }
     });
   }
+});
+
+test("offers a new link only once it knows who is signed in", async ({
+  page,
+}) => {
+  await seedUnconfirmed(page);
+  await routeVerify(page, [404]);
+  await page.goto("/verify?token=spent");
+  const button = await hydrated(confirmButton(page));
+  const held = await holdRequest(page, /\/auth\/me$/, "GET");
+  const asked = page.waitForRequest(/\/auth\/me$/);
+  await button.click();
+  await asked;
+  await expect(page.getByText(SPENT)).toBeVisible();
+  await expect(page.getByRole("button", { name: RESEND })).toHaveCount(0);
+
+  held.release();
+
+  await expect(page.getByRole("button", { name: RESEND })).toBeVisible();
 });
 
 test("a used link of a confirmed account offers no new link", async ({
