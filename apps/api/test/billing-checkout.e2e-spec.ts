@@ -443,6 +443,38 @@ describe('Billing checkout (e2e)', () => {
     expect(harness.fake.expired).toEqual(['cs_test_open']);
   });
 
+  describe('two windows of one account', () => {
+    const wall = (theme: 'light' | 'dark' = 'light') =>
+      harness.owner
+        .post(CHECKOUT)
+        .send({ priceId: INDIE_MONTHLY, ui: 'embedded', theme });
+
+    beforeEach(() => resetBillingState(harness, { trialEndsAt: null }));
+
+    it('share the open form for the same choice', async () => {
+      const first = await wall().expect(200);
+      const second = await wall().expect(200);
+
+      expect(second.body).toEqual(first.body);
+      expect(harness.fake.checkoutSessions).toHaveLength(1);
+      expect(harness.fake.expired).toEqual([]);
+      await expect(workspaceRow(harness)).resolves.toMatchObject({
+        checkoutClaimedAt: null,
+        checkoutClaimToken: null,
+      });
+    });
+
+    it('never hold two forms that can be paid', async () => {
+      await wall().expect(200);
+      const { checkoutSessionId } = await workspaceRow(harness);
+
+      await wall('dark').expect(200);
+
+      expect(harness.fake.expired).toEqual([checkoutSessionId]);
+      expect(harness.fake.checkoutSessions).toHaveLength(2);
+    });
+  });
+
   it('leaves a completed earlier session alone', async () => {
     await resetBillingState(harness, { checkoutSessionId: 'cs_test_done' });
     harness.fake.sessions.set(

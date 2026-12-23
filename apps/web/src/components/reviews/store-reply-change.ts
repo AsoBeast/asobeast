@@ -1,10 +1,17 @@
-import type { Store, StoreReplyChangedDetail } from "@asobeast/shared";
+import {
+  KEPT_REPLY_CHANGED,
+  type KeptReplyChangedDetail,
+  type Store,
+  type StoreReplyChangedDetail,
+} from "@asobeast/shared";
 import { ApiError } from "@/lib/api";
 
 const ON_STORE: Record<Store, string> = {
   APP_STORE: "on the App Store",
   GOOGLE_PLAY: "on Google Play",
 };
+
+export type ReplyChange = StoreReplyChangedDetail | KeptReplyChangedDetail;
 
 export interface ChangedReplyWords {
   title: string;
@@ -13,26 +20,48 @@ export interface ChangedReplyWords {
   replace: string;
 }
 
-export const storeReplyChange = (
-  error: unknown,
-): StoreReplyChangedDetail | null =>
-  error instanceof ApiError ? (error.envelope.storeReply ?? null) : null;
+export const replyChange = (error: unknown): ReplyChange | null =>
+  error instanceof ApiError
+    ? (error.envelope.storeReply ?? error.envelope.keptReply ?? null)
+    : null;
+
+export const isKeptChange = (
+  change: ReplyChange,
+): change is KeptReplyChangedDetail => change.code === KEPT_REPLY_CHANGED;
+
+const keptReplyWords = (text: string | null): ChangedReplyWords =>
+  text === null
+    ? {
+        title: "The saved reply was discarded",
+        description:
+          "Nothing was posted. A teammate or another tab discarded the reply kept for this review.",
+        keep: "Do not post",
+        replace: "Post mine",
+      }
+    : {
+        title: "The saved reply was changed",
+        description:
+          "Nothing was posted. A teammate or another tab saved a different text for this review.",
+        keep: "Use the saved text",
+        replace: "Post mine",
+      };
 
 export function changedReplyWords(
   store: Store,
-  { text }: Pick<StoreReplyChangedDetail, "text">,
+  change: ReplyChange,
 ): ChangedReplyWords {
-  if (text === null) {
+  if (isKeptChange(change)) return keptReplyWords(change.text);
+  if (change.text === null) {
     return {
       title: "The reply was removed",
-      description: `Nothing was posted. The reply AsoBeast knew is no longer ${ON_STORE[store]}.`,
+      description: `Nothing was posted. The reply this page showed is no longer ${ON_STORE[store]}.`,
       keep: "Do not post",
       replace: "Post it",
     };
   }
   return {
     title: "This review has a newer reply",
-    description: `Nothing was posted. Somebody answered ${ON_STORE[store]} after AsoBeast last read this review.`,
+    description: `Nothing was posted. Somebody answered ${ON_STORE[store]}, and this page did not show it yet.`,
     keep: "Keep it",
     replace: "Replace it",
   };

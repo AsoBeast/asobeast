@@ -14,7 +14,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isPublic = isPublicRoute(pathname);
   const signedOut = useSignedOutRedirect(!isPublic);
-  const leaving = useLeaveFor((user) =>
+  const { leaving } = useLeaveFor((user) =>
     user.entryStep && !checkoutReturned(window.location.search)
       ? entryDestination(user, null)
       : null,

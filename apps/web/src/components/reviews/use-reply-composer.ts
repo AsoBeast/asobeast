@@ -26,7 +26,9 @@ function useReplyText(saved: string, saveQueued: boolean) {
   }
   const setText = (text: string) =>
     setTyped(text === saved && !saveQueued ? null : text);
-  return { text: typed ?? saved, setText };
+  const holdText = (text: string) => setTyped((current) => current ?? text);
+  const showSaved = () => setTyped(null);
+  return { text: typed ?? saved, setText, holdText, showSaved };
 }
 
 const markBody = (
@@ -57,7 +59,10 @@ export function useReplyComposer({
     withdraw,
     pending,
   } = useReviewReply(appId, review);
-  const { text, setText } = useReplyText(saved, saveQueued);
+  const { text, setText, holdText, showSaved } = useReplyText(
+    saved,
+    saveQueued,
+  );
   const draft = useReplyDraft(appId, review, setText);
   const access = useStoreReplyAccess(store);
   const busy = pending || draft.drafting;
@@ -90,16 +95,20 @@ export function useReplyComposer({
     }
   };
 
-  const { change, keep, publish, retract } = useStorePosting({
+  const { change, close, keep, publish, replace, retract } = useStorePosting({
     store,
+    review,
+    text: trimmed,
+    holdText,
+    showSaved,
     saveIfChanged,
     post,
     withdraw,
   });
 
-  const replace = () => {
-    if (unusable) keep();
-    else publish();
+  const saveOnLeave = () => {
+    if (change) return;
+    void saveIfChanged().catch(() => null);
   };
 
   const toggleMark = () => {
@@ -130,10 +139,18 @@ export function useReplyComposer({
     marked,
     posted,
     saveIfChanged,
+    saveOnLeave,
     copy,
     toggleMark,
     discard,
-    storeReply: { change, onKeep: keep, onReplace: replace },
+    changedReply: {
+      change,
+      onClose: close,
+      onKeep: keep,
+      onReplace: () => {
+        if (!unusable) replace();
+      },
+    },
     publish,
     retract,
   };
