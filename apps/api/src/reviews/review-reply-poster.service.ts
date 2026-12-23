@@ -61,6 +61,7 @@ const POST_REVIEW = {
   reviewedAt: true,
   repliedAt: true,
   replyText: true,
+  withdrawnResponseId: true,
   reply: {
     select: {
       text: true,
