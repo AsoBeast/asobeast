@@ -30,12 +30,14 @@ import { AccountPlanService } from './account-plan.service';
 import { AccountPreferencesService } from './account-preferences.service';
 import { AuthService } from './auth.service';
 import type { AccountUser } from './auth.types';
+import { DetectedTimeZones } from './detected-time-zones.service';
 import { EmailVerificationService } from './email-verification.service';
 import { PasswordResetService } from './password-reset.service';
 import { AllowUnentitled } from './decorators/allow-unentitled.decorator';
 import { CurrentSessionId } from './decorators/current-session-id.decorator';
 import { CurrentTokenScope } from './decorators/current-token-scope.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
+import { DetectedTimeZone } from './decorators/detected-time-zone.decorator';
 import { Public } from './decorators/public.decorator';
 import { SessionOnly } from './decorators/session-only.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -62,6 +64,7 @@ export class AuthController {
     private readonly reset: PasswordResetService,
     private readonly trialOffers: TrialOffers,
     private readonly preferences: AccountPreferencesService,
+    private readonly detectedZones: DetectedTimeZones,
   ) {}
 
   @Post('register')
@@ -73,11 +76,12 @@ export class AuthController {
     @Req() req: Request,
     @Body() dto: RegisterDto,
     @SignUpLocale() locale: Locale | null,
+    @DetectedTimeZone() detectedTimeZone: string | null,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthUser> {
     const { user, token } = await this.auth.register(
       dto,
-      locale,
+      { locale, detectedTimeZone },
       visitorAddressOf(req),
     );
     res.cookie(SESSION_COOKIE, token, this.auth.cookieOptions());
@@ -92,9 +96,10 @@ export class AuthController {
   @ApiOperation({ summary: 'Log in' })
   async login(
     @Body() dto: LoginDto,
+    @DetectedTimeZone() detectedTimeZone: string | null,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthUser> {
-    const { user, token } = await this.auth.login(dto);
+    const { user, token } = await this.auth.login(dto, detectedTimeZone);
     res.cookie(SESSION_COOKIE, token, this.auth.cookieOptions());
     return this.auth.toAuthUser(user);
   }
@@ -114,10 +119,12 @@ export class AuthController {
   @Get('me')
   @AllowUnentitled()
   @ApiOperation({ summary: 'Current authenticated user' })
-  me(
+  async me(
     @CurrentUser() user: AccountUser,
     @CurrentTokenScope() tokenScope: ApiTokenScope | undefined,
+    @DetectedTimeZone() detectedTimeZone: string | null,
   ): Promise<AuthUser> {
+    await this.detectedZones.remember(user, detectedTimeZone);
     return this.auth.toAuthUser(user, tokenScope);
   }
 

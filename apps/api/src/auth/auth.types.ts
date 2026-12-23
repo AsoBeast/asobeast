@@ -1,4 +1,4 @@
-import type { ApiTokenScope } from '@asobeast/shared';
+import type { ApiTokenScope, Locale } from '@asobeast/shared';
 import type { User, Workspace } from '@prisma/client';
 
 export interface SessionClaims {
@@ -8,6 +8,11 @@ export interface SessionClaims {
 }
 
 export type AccountUser = User & { workspace: Workspace };
+
+export interface SignUpOrigin {
+  locale: Locale | null;
+  detectedTimeZone: string | null;
+}
 
 export type AuthCredential = 'session' | 'token';
 

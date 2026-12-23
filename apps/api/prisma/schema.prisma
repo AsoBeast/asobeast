@@ -134,6 +134,7 @@ model User {
   locale                String?
   timeZone              String?
   clockFormat           String?
+  detectedTimeZone      String?
   tokens                ApiToken[]
   sessions              Session[]
   actionEvents          ActionEvent[]
