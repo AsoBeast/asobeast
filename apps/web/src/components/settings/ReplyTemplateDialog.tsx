@@ -163,7 +163,9 @@ function ReplyTemplateForm({
       const changes = changedFields(draft, body);
       return changes && updateReplyTemplate(draft.id, changes);
     },
-    onSuccess: () => toast.success("Template saved"),
+    onSuccess: (saved) => {
+      if (saved) toast.success("Template saved");
+    },
     onSettled: () => invalidateReplyTemplates(queryClient),
   });
   const { mutateAsync } = saving;
