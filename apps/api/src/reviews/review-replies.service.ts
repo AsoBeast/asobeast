@@ -16,6 +16,8 @@ import {
 import { storeName } from '../alerts/report/storefront';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
+import { KeptReplyChangedError } from './kept-reply-changed.error';
+import { ReviewsService } from './reviews.service';
 import { toReviewReplyItem, WITH_POSTER } from './review-reply.mapper';
 
 function repliedAtOf(replied: boolean | undefined): Date | null | undefined {
@@ -39,6 +41,16 @@ const WRITTEN_REVIEW = { reviewId: true } satisfies Prisma.ReviewReplySelect;
 type WrittenReview = Prisma.ReviewReplyGetPayload<{
   select: typeof WRITTEN_REVIEW;
 }>;
+
+const lockReview = (
+  tx: Prisma.TransactionClient,
+  appId: string,
+  reviewId: string,
+): Promise<unknown> => tx.$queryRaw`
+  SELECT 1 FROM "Review"
+  WHERE "id" = ${reviewId} AND "appId" = ${appId}
+  FOR UPDATE
+`;
 
 async function markReplied(
   tx: Prisma.TransactionClient,
@@ -77,6 +89,12 @@ async function unmarkReplied(
   appId: string,
   reviewIds: string[],
 ): Promise<WrittenReview[]> {
+  await tx.$queryRaw`
+    SELECT 1 FROM "Review"
+    WHERE "id" = ANY(${reviewIds}) AND "appId" = ${appId}
+    ORDER BY "id"
+    FOR KEY SHARE
+  `;
   const removed = await tx.$queryRaw<WrittenReview[]>`
     DELETE FROM "ReviewReply"
     WHERE "reviewId" = ANY(${reviewIds})
@@ -116,6 +134,7 @@ export class ReviewRepliesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly workspace: WorkspaceContext,
+    private readonly reviews: ReviewsService,
   ) {}
 
   async patch(
@@ -128,23 +147,45 @@ export class ReviewRepliesService {
       throw new BadRequestException('Send the reply text or a replied mark');
     }
     const app = await this.appOf(appId);
-    const review = await this.reviewOf(appId, reviewId);
-
     const text = patch.text?.trim() || undefined;
     if (patch.text !== undefined && text === undefined && !patch.replied) {
       throw new BadRequestException('A reply needs some text');
     }
     if (text !== undefined) assertWithinReplyLimit(app.store, text);
-    const repliedAt = repliedAtOf(patch.replied);
+    const written = await this.prisma.withTransaction((tx) =>
+      this.write(tx, appId, reviewId, { ...patch, text }),
+    );
+    if (written) return written;
+    throw new KeptReplyChangedError(await this.reviews.item(appId, reviewId));
+  }
 
-    if (patch.replied === false && text === undefined && !review.reply?.text) {
-      const { count } = await this.prisma.reviewReply.deleteMany({
-        where: { reviewId, appId, text: '' },
-      });
-      if (count > 0 || !review.reply) return withoutReply();
+  private async write(
+    tx: Prisma.TransactionClient,
+    appId: string,
+    reviewId: string,
+    { text, replied, shownText }: ReviewReplyPatchRequest,
+  ): Promise<ReviewReplyItem | null> {
+    await lockReview(tx, appId, reviewId);
+    const { reply } = await this.reviewOf(tx, appId, reviewId);
+    const kept = reply?.text.trim() ?? '';
+    const replaces = text !== undefined || replied === true;
+    if (
+      replaces &&
+      typeof shownText === 'string' &&
+      ![shownText.trim(), text].includes(kept)
+    ) {
+      return null;
     }
 
-    const row = await this.prisma.reviewReply.upsert({
+    if (replied === false && text === undefined && !reply?.text) {
+      const { count } = await tx.reviewReply.deleteMany({
+        where: { reviewId, appId, text: '' },
+      });
+      if (count > 0 || !reply) return withoutReply();
+    }
+
+    const repliedAt = repliedAtOf(replied);
+    const row = await tx.reviewReply.upsert({
       where: { reviewId },
       create: {
         reviewId,
@@ -196,8 +237,11 @@ export class ReviewRepliesService {
 
   async remove(appId: string, reviewId: string): Promise<void> {
     await this.appOf(appId);
-    await this.reviewOf(appId, reviewId);
-    await this.prisma.reviewReply.deleteMany({ where: { reviewId, appId } });
+    await this.prisma.withTransaction(async (tx) => {
+      await lockReview(tx, appId, reviewId);
+      await this.reviewOf(tx, appId, reviewId);
+      await tx.reviewReply.deleteMany({ where: { reviewId, appId } });
+    });
   }
 
   async guidelines(appId: string): Promise<ReviewReplyGuidelines> {
@@ -227,10 +271,11 @@ export class ReviewRepliesService {
   }
 
   private async reviewOf(
+    tx: Prisma.TransactionClient,
     appId: string,
     reviewId: string,
   ): Promise<{ reply: { text: string } | null }> {
-    const review = await this.prisma.review.findFirst({
+    const review = await tx.review.findFirst({
       where: { id: reviewId, appId },
       select: { reply: { select: { text: true } } },
     });

@@ -158,6 +158,7 @@ export function moreInQueue(
   counts: ReviewReplyCounts,
   queue: ReviewQueueName,
 ): boolean {
+  if (queue !== "all") return true;
   const wanted = answerable(queue);
   const loaded = rows.filter((row) => inQueue(row, wanted)).length;
   return countIn(counts, wanted) > loaded;

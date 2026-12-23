@@ -86,7 +86,7 @@ async function fillsAnEmptyField(page: Page): Promise<void> {
     page.waitForRequest((request) => request.method() === "PATCH"),
     field(page).blur(),
   ]);
-  expect(save.postDataJSON()).toEqual({ text: filled });
+  expect(save.postDataJSON()).toEqual({ text: filled, shownText: "" });
 }
 
 test("fills an empty field from a template", async ({ page }) => {

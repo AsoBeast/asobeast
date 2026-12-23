@@ -706,6 +706,7 @@ test.describe("going on to the next review", () => {
 
       expect((await saved).postDataJSON()).toEqual({
         text: "The next version brings them back.",
+        shownText: "",
       });
       await expect(openedRow(page)).toContainText(WAITING[1]);
       await expect(replyField(page)).toBeFocused();
