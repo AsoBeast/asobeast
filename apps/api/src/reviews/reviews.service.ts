@@ -38,6 +38,8 @@ import {
   unsyncedReviewLanguages,
 } from './review-languages';
 import type { ReviewSpikeApp } from './review-spike-alerts.service';
+import { isPostReplaced, type StoredPost } from './replaced-play-post';
+import { REPLY_UNPOSTED } from './reply-resets';
 import { StoredReview, storedReviewChanges } from './stored-review-changes';
 
 export interface ReviewListFilters extends ReviewScope {
@@ -56,6 +58,10 @@ interface ReviewSource {
 }
 
 type SyncedApp = ReviewSource & ReviewSpikeApp;
+
+type SyncedReview = StoredReview & {
+  reply: (StoredPost & { reviewId: string }) | null;
+};
 
 @Injectable()
 export class ReviewsService {
@@ -177,6 +183,7 @@ export class ReviewsService {
         reviewedAt: true,
         repliedAt: true,
         replyText: true,
+        reply: { select: { reviewId: true, postedAt: true, postedText: true } },
       },
     });
     const known = new Map(existing.map((row) => [row.reviewId, row]));
@@ -200,7 +207,7 @@ export class ReviewsService {
   private async recordUpdates(
     appId: string,
     fetched: Map<string, ReviewResult>,
-    known: Map<string, StoredReview>,
+    known: Map<string, SyncedReview>,
     checkedAt: Date,
   ): Promise<void> {
     await this.prisma.review.updateMany({
@@ -208,12 +215,21 @@ export class ReviewsService {
       data: { replyCheckedAt: checkedAt },
     });
     for (const [reviewId, stored] of known) {
-      const data = storedReviewChanges(stored, fetched.get(reviewId));
-      if (Object.keys(data).length === 0) continue;
-      await this.prisma.review.updateMany({
-        where: { appId, reviewId },
-        data,
-      });
+      const served = fetched.get(reviewId);
+      const data = storedReviewChanges(stored, served);
+      if (Object.keys(data).length > 0) {
+        await this.prisma.review.updateMany({
+          where: { appId, reviewId },
+          data,
+        });
+      }
+      const { reply } = stored;
+      if (reply && served && isPostReplaced(reply, served)) {
+        await this.prisma.reviewReply.updateMany({
+          where: { reviewId: reply.reviewId, postedAt: reply.postedAt },
+          data: REPLY_UNPOSTED,
+        });
+      }
     }
   }
 
