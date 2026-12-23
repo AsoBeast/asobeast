@@ -4,6 +4,8 @@ import type { ReviewReplyPatchRequest } from '@asobeast/shared';
 import type { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { PrismaService } from '../prisma/prisma.service';
 import { ReviewRepliesService } from './review-replies.service';
+import { KeptReplyChangedError } from './kept-reply-changed.error';
+import type { ReviewsService } from './reviews.service';
 import { WITH_POSTER } from './review-reply.mapper';
 
 const NOW = new Date('2026-10-15T12:00:00.000Z');
@@ -68,13 +70,27 @@ const buildService = (
       ),
     },
     reviewReply: { upsert, deleteMany },
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    withTransaction: jest.fn<
+      Promise<unknown>,
+      [(tx: unknown) => Promise<unknown>]
+    >(),
   };
+  prisma.withTransaction.mockImplementation((run) => run(prisma));
   const workspace = {
     require: () => 'ws_1',
   } as unknown as WorkspaceContext;
+  const item = jest.fn().mockResolvedValue({
+    id: 'rev-1',
+    reply:
+      options.existingText === undefined
+        ? null
+        : { text: options.existingText },
+  });
   const service = new ReviewRepliesService(
     prisma as unknown as PrismaService,
     workspace,
+    { item } as unknown as ReviewsService,
   );
   return { service, upsert, deleteMany, prisma };
 };
@@ -97,6 +113,52 @@ describe('ReviewRepliesService.patch', () => {
       update: { text: 'Thanks!', repliedAt: undefined },
       include: WITH_POSTER,
     });
+  });
+
+  it.each([
+    ['a text', { text: 'Mine', shownText: 'Old' }, 'Theirs'],
+    ['a mark', { replied: true, shownText: 'Old' }, 'Theirs'],
+    [
+      'a text over a discarded reply',
+      { text: 'Mine', shownText: 'Old' },
+      undefined,
+    ],
+    ['a first text', { text: 'Mine', shownText: '' }, 'Theirs'],
+  ])(
+    'refuses %s when the saved reply is not the shown one',
+    async (_, patch, existingText?: string) => {
+      const { service, upsert } = buildService({ existingText });
+
+      const refusal: unknown = await service
+        .patch('app-1', 'rev-1', patch)
+        .catch((error: unknown) => error);
+
+      expect(refusal).toBeInstanceOf(KeptReplyChangedError);
+      expect((refusal as KeptReplyChangedError).detail).toMatchObject({
+        text: existingText ?? null,
+        review: { id: 'rev-1' },
+      });
+      expect(upsert).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['the shown reply', { text: 'Mine', shownText: ' Theirs ' }, 'Theirs'],
+    ['the same text already', { text: 'Mine', shownText: 'Old' }, 'Mine'],
+    ['no text, only a mark', { text: 'Mine', shownText: '' }, ''],
+    ['no reply', { text: 'Mine', shownText: '' }, undefined],
+    ['another reply but the client shows none', { text: 'Mine' }, 'Theirs'],
+    [
+      'another reply under an undone mark',
+      { replied: false, shownText: 'Old' },
+      'Theirs',
+    ],
+  ])('writes when the row holds %s', async (_, patch, existingText) => {
+    const { service, upsert } = buildService({ existingText });
+
+    await service.patch('app-1', 'rev-1', patch);
+
+    expect(upsert).toHaveBeenCalledTimes(1);
   });
 
   it('marks a reply as replied and keeps its text', async () => {
@@ -421,6 +483,7 @@ const buildBulkService = (
   const service = new ReviewRepliesService(
     { withTransaction } as unknown as PrismaService,
     workspace,
+    { item: jest.fn() } as unknown as ReviewsService,
   );
   const raw = () =>
     tx.$queryRaw.mock.calls.map(([sql, ...values]) => ({
@@ -497,6 +560,12 @@ describe('ReviewRepliesService.markMany', () => {
     });
 
     expect(raw()).toEqual([
+      {
+        sql: expect.stringMatching(
+          /SELECT 1 FROM "Review"[\s\S]*ORDER BY "id"\s+FOR KEY SHARE/,
+        ) as string,
+        values: [['rev-1'], 'app-1'],
+      },
       {
         sql: expect.stringMatching(
           /DELETE FROM "ReviewReply"[\s\S]*"text" = ''[\s\S]*NOT EXISTS[\s\S]*"Review"\."repliedAt" IS NOT NULL[\s\S]*RETURNING "reviewId"/,

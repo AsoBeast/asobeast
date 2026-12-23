@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import {
   replyVariablesIn,
@@ -8,37 +8,36 @@ import {
   type ReviewReplyPatchRequest,
   type Store,
 } from "@asobeast/shared";
+import { storeLabel } from "@/lib/format";
 import { useSharedFlight } from "@/lib/single-flight";
+import {
+  forgetUnsavedReply,
+  keepUnsavedReply,
+  pendingReplySave,
+} from "@/lib/unsaved-replies";
 import { measureReply } from "./reply-text";
 import { consoleLabel } from "./store-console";
 import { composerActions } from "./store-reply-access";
+import { isKeptChange } from "./store-reply-change";
+import { useReplyConflict } from "./use-reply-conflict";
 import { useReplyDraft } from "./use-reply-draft";
+import { useReplyText } from "./use-reply-text";
 import { useReviewReply } from "./use-review-reply";
 import { useStorePosting } from "./use-store-posting";
 import { useStoreReplyAccess } from "./use-store-reply-access";
 
-function useReplyText(saved: string, saveQueued: boolean) {
-  const [typed, setTyped] = useState<string | null>(null);
-  const [baseline, setBaseline] = useState(saved);
-  if (saved !== baseline) {
-    setBaseline(saved);
-    if (typed === saved && !saveQueued) setTyped(null);
-  }
-  const setText = (text: string) =>
-    setTyped(text === saved && !saveQueued ? null : text);
-  const holdText = (text: string) => setTyped((current) => current ?? text);
-  const showSaved = () => setTyped(null);
-  return { text: typed ?? saved, setText, holdText, showSaved };
-}
+const tooLongToSave = (store: Store): string =>
+  `The reply is too long for ${storeLabel(store)}, so it was not saved. Open it again to shorten it.`;
 
 const markBody = (
   marked: boolean,
   unsaved: boolean,
   trimmed: string,
+  shownText: string,
 ): ReviewReplyPatchRequest =>
   marked
     ? { replied: false }
-    : { ...(unsaved ? { text: trimmed } : {}), replied: true };
+    : { ...(unsaved ? { text: trimmed } : {}), replied: true, shownText };
 
 export function useReplyComposer({
   appId,
@@ -59,9 +58,11 @@ export function useReplyComposer({
     withdraw,
     pending,
   } = useReviewReply(appId, review);
-  const { text, setText, holdText, showSaved } = useReplyText(
-    saved,
-    saveQueued,
+  const replyText = useReplyText(review.id, saved, saveQueued);
+  const { typed, text, base, setText, startFrom } = replyText;
+  const { conflict, raise, close, keep } = useReplyConflict(
+    review.id,
+    replyText,
   );
   const draft = useReplyDraft(appId, review, setText);
   const access = useStoreReplyAccess(store);
@@ -75,12 +76,28 @@ export function useReplyComposer({
   const actions = composerActions(access, store, review.reply, trimmed);
   const unfilled = replyVariablesIn(text);
   const held = over || unfilled.length > 0;
-  const unusable = held || trimmed === "" || draft.drafting;
+  const unsavable = over || trimmed === "" || draft.drafting;
+  const unusable = unsavable || unfilled.length > 0;
 
   const unsaved = trimmed !== "" && (trimmed !== saved || saveQueued);
 
-  const saveIfChanged = () =>
-    unsaved && !over && !draft.drafting ? save(trimmed) : Promise.resolve(null);
+  const storeReply = review.replyText ?? null;
+
+  const saveFrom = async (from: string, atOnce = false) => {
+    if (!unsaved || over || draft.drafting) return;
+    await save(trimmed, from, atOnce);
+    startFrom(trimmed);
+  };
+
+  const saveOrAsk = (from: string, atOnce = false) =>
+    saveFrom(from, atOnce).catch((error: unknown) => {
+      raise(error, { doing: "save", mine: trimmed, storeReply });
+      throw error;
+    });
+
+  const keepSaving = (from: string) => void saveOrAsk(from).catch(() => null);
+
+  const saveIfChanged = () => saveOrAsk(base);
 
   const copy = async () => {
     const copied = navigator.clipboard
@@ -95,27 +112,85 @@ export function useReplyComposer({
     }
   };
 
-  const { change, close, keep, publish, replace, retract } = useStorePosting({
-    store,
-    review,
-    text: trimmed,
-    holdText,
-    showSaved,
-    saveIfChanged,
-    post,
-    withdraw,
-  });
+  const { publish, retract } = useStorePosting({ store, post, withdraw });
 
-  const saveOnLeave = () => {
-    if (change) return;
-    void saveIfChanged().catch(() => null);
-  };
+  const send = (shownStoreReply: string | null, from: string) =>
+    void saveFrom(from)
+      .then(() => publish({ text: trimmed, storeReply: shownStoreReply }))
+      .catch((error: unknown) =>
+        raise(error, {
+          doing: "post",
+          mine: trimmed,
+          storeReply: shownStoreReply,
+        }),
+      );
+
+  const markFrom = (from: string) =>
+    void markOnce(markBody(marked, unsaved, trimmed, from))
+      .then(() => {
+        if (unsaved && !marked) startFrom(trimmed);
+      })
+      .catch((error: unknown) =>
+        raise(error, { doing: "mark", mine: trimmed, storeReply }),
+      );
 
   const toggleMark = () => {
     if (busy) return;
     if (marked && held) textRef.current?.focus();
-    void markOnce(markBody(marked, unsaved, trimmed)).catch(() => null);
+    markFrom(base);
   };
+
+  const replace = () => {
+    if (!conflict) return;
+    const { change, doing } = conflict;
+    if (doing === "save" ? unsavable : unusable) return;
+    const kept = isKeptChange(change);
+    const from = kept ? (change.text ?? "") : base;
+    startFrom(from);
+    if (doing === "mark") markFrom(from);
+    else if (doing === "post")
+      send(kept ? conflict.storeReply : change.text, from);
+    else keepSaving(from);
+  };
+
+  const saveOnLeave = () => {
+    if (!conflict) keepSaving(base);
+  };
+
+  const leave = useRef<(atOnce: boolean) => void>(() => {});
+  useEffect(() => {
+    leave.current = (atOnce) => {
+      if (!typed || (!unsaved && !conflict)) {
+        forgetUnsavedReply(review.id);
+        return;
+      }
+      keepUnsavedReply(review.id, typed);
+      if (conflict || draft.drafting) return;
+      if (over) {
+        toast.error(tooLongToSave(store));
+        return;
+      }
+      void saveOrAsk(base, atOnce)
+        .then(() => forgetUnsavedReply(review.id, typed.text))
+        .catch(() => null);
+    };
+  });
+  useEffect(() => {
+    const leavePage = () => leave.current(true);
+    window.addEventListener("pagehide", leavePage);
+    return () => {
+      window.removeEventListener("pagehide", leavePage);
+      leave.current(false);
+    };
+  }, []);
+
+  const continueFrom = useRef(startFrom);
+  useEffect(() => {
+    void pendingReplySave(review.id)?.saved.then(
+      ({ text }) => continueFrom.current(text),
+      () => null,
+    );
+  }, [review.id]);
 
   const discard = () =>
     void remove()
@@ -144,14 +219,13 @@ export function useReplyComposer({
     toggleMark,
     discard,
     changedReply: {
-      change,
+      conflict,
       onClose: close,
       onKeep: keep,
-      onReplace: () => {
-        if (!unusable) replace();
-      },
+      onEscape: conflict?.doing === "post" ? keep : close,
+      onReplace: replace,
     },
-    publish,
+    publish: () => send(storeReply, base),
     retract,
   };
 }

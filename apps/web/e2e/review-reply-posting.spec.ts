@@ -9,7 +9,7 @@ import {
   STORE_REPLY_REFUSAL,
 } from "./review-replies.mts";
 import { holdRequest } from "./held-request.mts";
-import { hydrated } from "./hydrated.mts";
+import { activateTwiceInOneTask, hydrated } from "./hydrated.mts";
 import { seedCookies } from "./routes.mts";
 import {
   AGREEMENT_MISSING,
@@ -155,6 +155,33 @@ test("posts a google play reply and says google offers no withdraw", async ({
   await expect(
     page.getByRole("alertdialog", { name: "Discard this reply?" }),
   ).toContainText("The reply posted on Google Play stays there.");
+});
+
+test("a double press on Post says once that the reply was posted", async ({
+  page,
+  context,
+}) => {
+  await connect(context, { [PLAY_CONNECTION_COOKIE]: "active" });
+  await page.goto(PLAY_REVIEW);
+  await composer(page)
+    .getByRole("textbox", { name: "Reply text" })
+    .fill("Posted with two presses.");
+  const held = await holdRequest(page, /\/reply\/post$/, "POST");
+  await composer(page)
+    .getByRole("button", { name: "Post to Google Play" })
+    .click();
+
+  await activateTwiceInOneTask(
+    page
+      .getByRole("alertdialog", { name: "Post this reply publicly?" })
+      .getByRole("button", { name: "Post", exact: true }),
+  );
+  held.release();
+
+  const told = page.getByText("Posted on Google Play.");
+  await expect(told).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(told).toHaveCount(1);
 });
 
 test("without a connection the composer copies and points to integrations", async ({
@@ -709,7 +736,7 @@ test("keeps your text when the saved reply was discarded in another tab", async 
   await expect(page.getByText(POSTED_TO_APPLE)).toHaveCount(0);
 });
 
-test("asks before it replaces a reply posted from another tab", async ({
+test("shows a reply posted from another tab before yours is saved", async ({
   page,
   context,
 }) => {
@@ -721,11 +748,13 @@ test("asks before it replaces a reply posted from another tab", async ({
   await (await hydrated(replyField(other))).fill(THEIR_DRAFT);
   await postFromComposer(other);
   await expect(other.getByText(POSTED_TO_APPLE)).toBeVisible();
+  await other.close();
 
   await replyField(page).fill("My own answer.");
-  await postFromComposer(page);
+  await replyField(page).blur();
 
-  const dialog = newerReplyDialog(page);
+  const dialog = keptReplyDialog(page);
+  await expect(dialog).toContainText("Nothing was saved.");
   await expect(
     dialog.getByRole("figure", { name: /^In the store/ }),
   ).toContainText(THEIR_DRAFT);
