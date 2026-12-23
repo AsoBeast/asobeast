@@ -150,7 +150,7 @@ Redis also runs with `appendonly yes` and `appendfsync everysec`, so a crash los
 
 Each service writes to the `json-file` driver capped at 10 MB across 3 files, so no container can grow past 30 MB of logs and the four together cannot pass 120 MB.
 
-The Compose stack also lowers `LOG_LEVEL` to `log`. At `debug` the API records every request, which on a busy pipeline day fills the rotation window fast enough that yesterday's evidence is gone before you go looking for it.
+The Compose stack also lowers `LOG_LEVEL` to `log`. At `debug` the API adds a line for each step of its jobs, which on a busy pipeline day fills the rotation window fast enough that yesterday's evidence is gone before you go looking for it.
 
 ### The ceilings are watched
 

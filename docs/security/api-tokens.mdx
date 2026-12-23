@@ -64,6 +64,11 @@ A token, whatever its scope, cannot manage credentials or the workspace itself. 
 | Change the password | `POST /auth/password` |
 | Schedule or cancel the deletion of the workspace | `POST /account/deletion`, `DELETE /account/deletion` |
 | Invite a member, revoke an invitation or remove a member | `POST /workspace/invites`, `DELETE /workspace/invites/{id}`, `DELETE /workspace/members/{id}` |
+| Change the time zone or the clock of the account | `PATCH /auth/me/preferences` |
+| Post a review reply to its store or withdraw it | `POST /apps/{id}/reviews/{reviewId}/reply/post`, `DELETE /apps/{id}/reviews/{reviewId}/reply/post` |
+| Connect, verify, sync or remove a store console | `PUT /store-connections/{store}`, `POST /store-connections/{store}/verify`, `POST /store-connections/{store}/sync`, `DELETE /store-connections/{store}` |
+| Sign in to Google Play for replies | `POST /store-connections/GOOGLE_PLAY/sign-in`, `POST /store-connections/GOOGLE_PLAY/sign-in/complete` |
+| Import the keyword fields from App Store Connect or stop it | `POST /apps/{id}/keyword-fields/import`, `DELETE /apps/{id}/keyword-fields/import` |
 | Add, change or delete a reply template | `POST /review-reply-templates`, `PATCH /review-reply-templates/{id}`, `DELETE /review-reply-templates/{id}` |
 
 This is what stops a leaked token from minting its own successor. After revoking a leaked write token, also review the webhooks and email alerts it could have added. A token that could mint another token would survive its own revocation and its own expiry. To rotate a token, create the new one in Integrations and then revoke the old one. Listing tokens and reading the team stay open to a token.
