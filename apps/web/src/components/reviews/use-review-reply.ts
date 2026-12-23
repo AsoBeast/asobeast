@@ -30,6 +30,7 @@ import {
 } from "@/lib/review-queue-reads";
 import {
   pendingReplySave,
+  type PendingReplySave,
   subscribeReplySaves,
   trackReplySave,
 } from "@/lib/unsaved-replies";
@@ -57,6 +58,15 @@ const isUnanswered = (error: Error) =>
 
 const removedBy = (body: ReviewReplyPatchRequest, reply: ReviewReplyItem) =>
   body.replied === false && !reply.text;
+
+const shownAfter = (
+  queued: PendingReplySave | null,
+  shownText: string,
+): SaveRequest["shown"] =>
+  queued?.saved.then(
+    (reply) => reply.text,
+    () => shownText,
+  ) ?? shownText;
 
 export function useReviewReply(appId: string, review: ReviewItem) {
   const queryClient = useQueryClient();
@@ -145,16 +155,15 @@ export function useReviewReply(appId: string, review: ReviewItem) {
     onError: failWith("Could not discard the reply"),
   });
   const save = useCallback(
-    (text: string, shownText: string) => {
+    (text: string, shownText: string, atOnce = false) => {
       const queued = pendingReplySave(review.id);
       if (queued?.text === text) return queued.saved;
-      const shown = queued
-        ? queued.saved.then(
-            (reply) => reply.text,
-            () => shownText,
-          )
-        : shownText;
-      const saved = saving.mutateAsync({ text, shown, ready: earlierWrites() });
+      const saved = saving.mutateAsync({
+        text,
+        ...(atOnce
+          ? { shown: queued?.text ?? shownText, ready: Promise.resolve() }
+          : { shown: shownAfter(queued, shownText), ready: earlierWrites() }),
+      });
       trackReplySave(review.id, { text, saved });
       return saved;
     },

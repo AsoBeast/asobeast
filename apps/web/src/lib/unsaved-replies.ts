@@ -44,5 +44,9 @@ export function trackReplySave(reviewId: string, save: PendingReplySave): void {
     pending.delete(reviewId);
     announce();
   };
-  save.saved.then(done, done);
+  save.saved.then(({ text }) => {
+    const typed = unsaved.get(reviewId);
+    if (typed) unsaved.set(reviewId, { ...typed, base: text });
+    done();
+  }, done);
 }

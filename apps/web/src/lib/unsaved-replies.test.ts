@@ -37,4 +37,19 @@ describe("unsaved replies", () => {
     await new Promise((resolve) => setTimeout(resolve));
     expect(pendingReplySave("rev-1")).toBeNull();
   });
+
+  it("goes on from an earlier save when the later one failed", async () => {
+    const first = { text: "One", saved: Promise.resolve(REPLY) };
+    const { promise, reject } = Promise.withResolvers<ReviewReplyItem>();
+    trackReplySave("rev-3", first);
+    trackReplySave("rev-3", { text: "Two", saved: promise });
+    keepUnsavedReply("rev-3", { text: "Two", base: "" });
+
+    await first.saved;
+    reject(new Error("offline"));
+    await promise.catch(() => null);
+
+    expect(unsavedReply("rev-3")).toEqual({ text: "Two", base: "One" });
+    forgetUnsavedReply("rev-3");
+  });
 });

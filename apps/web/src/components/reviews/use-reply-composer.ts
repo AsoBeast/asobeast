@@ -83,14 +83,14 @@ export function useReplyComposer({
 
   const storeReply = review.replyText ?? null;
 
-  const saveFrom = async (from: string) => {
+  const saveFrom = async (from: string, atOnce = false) => {
     if (!unsaved || over || draft.drafting) return;
-    await save(trimmed, from);
+    await save(trimmed, from, atOnce);
     startFrom(trimmed);
   };
 
-  const saveOrAsk = (from: string) =>
-    saveFrom(from).catch((error: unknown) => {
+  const saveOrAsk = (from: string, atOnce = false) =>
+    saveFrom(from, atOnce).catch((error: unknown) => {
       raise(error, { doing: "save", mine: trimmed, storeReply });
       throw error;
     });
@@ -157,30 +157,30 @@ export function useReplyComposer({
     if (!conflict) keepSaving(base);
   };
 
-  const leave = useRef(() => {});
+  const leave = useRef<(atOnce: boolean) => void>(() => {});
   useEffect(() => {
-    leave.current = () => {
+    leave.current = (atOnce) => {
       if (!typed || (!unsaved && !conflict)) {
         forgetUnsavedReply(review.id);
         return;
       }
       keepUnsavedReply(review.id, typed);
-      if (conflict) return;
+      if (conflict || draft.drafting) return;
       if (over) {
         toast.error(tooLongToSave(store));
         return;
       }
-      void saveIfChanged()
+      void saveOrAsk(base, atOnce)
         .then(() => forgetUnsavedReply(review.id, typed.text))
         .catch(() => null);
     };
   });
   useEffect(() => {
-    const leaving = () => leave.current();
-    window.addEventListener("pagehide", leaving);
+    const leavePage = () => leave.current(true);
+    window.addEventListener("pagehide", leavePage);
     return () => {
-      window.removeEventListener("pagehide", leaving);
-      leaving();
+      window.removeEventListener("pagehide", leavePage);
+      leave.current(false);
     };
   }, []);
 

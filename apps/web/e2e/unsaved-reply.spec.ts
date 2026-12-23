@@ -2,6 +2,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
 import { APP_GP_TYPING_ID, APP_TYPING_ID } from "./fixtures.mts";
 import { holdRequest } from "./held-request.mts";
+import { seedCookies } from "./routes.mts";
 import { hydrated } from "./hydrated.mts";
 
 const MOCK_API_URL = `http://localhost:${process.env.MOCK_API_PORT ?? 4100}`;
@@ -82,6 +83,69 @@ test("saves the typed reply when the page is loaded again", async ({
     await page.goto(UNANSWERED);
     await expect(field(page)).toHaveValue(MINE, { timeout: 1000 });
   }).toPass();
+});
+
+test("a reload sends the newest text beside a save that is still running", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const send = window.fetch;
+    window.fetch = (input, init) => {
+      if (init?.method === "PATCH") {
+        const sent = sessionStorage.getItem("sent") ?? "";
+        sessionStorage.setItem("sent", `${sent}${String(init.body)}\n`);
+        return new Promise<Response>(() => undefined);
+      }
+      return send(input, init);
+    };
+  });
+  await page.goto(UNANSWERED);
+  await (await hydrated(field(page))).fill("One");
+  await field(page).blur();
+  const sentBodies = () =>
+    page.evaluate(() => sessionStorage.getItem("sent") ?? "");
+  await expect.poll(sentBodies).toContain("One");
+  await field(page).fill("One and more");
+
+  await page.reload();
+
+  const bodies = (await sentBodies()).trim().split("\n");
+  expect(bodies.map((body): unknown => JSON.parse(body))).toEqual([
+    { text: "One", shownText: "" },
+    { text: "One and more", shownText: "One" },
+  ]);
+});
+
+test("keeps an unsaved text when the reply closes during an AI draft", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { e2e_metadata_ai: "1" });
+  await page.goto(UNANSWERED);
+  await page.route(/\/reply$/, (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({ status: 500, json: {} })
+      : route.fallback(),
+  );
+  const draft = await holdRequest(page, /\/reply\/draft$/, "POST", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  );
+  await (await hydrated(field(page))).fill(MINE);
+  const refused = page.waitForResponse(
+    (response) => response.request().method() === "PATCH",
+  );
+  await field(page).blur();
+  await refused;
+  const asked = page.waitForRequest(/\/reply\/draft$/);
+  await composer(page).getByRole("button", { name: "Draft with AI" }).click();
+  await asked;
+
+  await composer(page).getByRole("button", { name: "Close" }).click();
+  await expect(composer(page)).toHaveCount(0);
+  draft.release();
+  await reopen(page);
+
+  await expect(field(page)).toHaveValue(MINE);
 });
 
 test("keeps a reply that is too long to save and says so", async ({ page }) => {
