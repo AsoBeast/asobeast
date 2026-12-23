@@ -483,6 +483,7 @@ const buildBulkService = (
   const service = new ReviewRepliesService(
     { withTransaction } as unknown as PrismaService,
     workspace,
+    { item: jest.fn() } as unknown as ReviewsService,
   );
   const raw = () =>
     tx.$queryRaw.mock.calls.map(([sql, ...values]) => ({
