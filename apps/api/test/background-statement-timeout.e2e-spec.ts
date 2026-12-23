@@ -82,7 +82,8 @@ describe('Background statement timeout (e2e)', () => {
   it('keeps what a background statement wrote after more than twenty seconds', async () => {
     const service = serviceWith({});
     const owner = testDb();
-    await owner.$executeRaw`CREATE TABLE IF NOT EXISTS slow_background_write (id int)`;
+    await owner.$executeRaw`DROP TABLE IF EXISTS slow_background_write`;
+    await owner.$executeRaw`CREATE TABLE slow_background_write (id int)`;
     await owner.$executeRaw`GRANT INSERT ON slow_background_write TO asobeast_app`;
 
     await inBackground(
