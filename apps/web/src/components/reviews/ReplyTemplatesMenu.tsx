@@ -41,7 +41,7 @@ function emptyNote(loading: boolean, owner: boolean): string {
   if (loading) return "Loading templates…";
   return owner
     ? "No templates for this store yet"
-    : "No templates yet. The workspace owner can add them in Settings.";
+    : "No templates for this store yet. The workspace owner can add them in Settings.";
 }
 
 function TemplateItem({

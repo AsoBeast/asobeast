@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import type { AuthUser } from "@asobeast/shared";
+import type { ApiErrorEnvelope, AuthUser } from "@asobeast/shared";
+import { holdRequest } from "./held-request.mts";
 import { activateTwiceInOneTask, hydrated } from "./hydrated.mts";
 import { fulfillJson, seedSession } from "./plan-helpers.mts";
 import { expect, test } from "./session.mts";
@@ -51,11 +52,18 @@ async function routeVerify(
   return posts;
 }
 
-async function routeResend(page: Page) {
+const seedUnconfirmed = (page: Page) =>
+  seedViewer(page.context(), "checkout-pending-unconfirmed");
+
+async function routeResend(page: Page, refusal?: ApiErrorEnvelope) {
   const posts: string[] = [];
   await page.route("**/api/backend/auth/verify/resend", async (route) => {
     posts.push(route.request().url());
-    await route.fulfill({ status: 204, body: "" });
+    await route.fulfill(
+      refusal
+        ? fulfillJson(refusal.statusCode, refusal)
+        : { status: 204, body: "" },
+    );
   });
   return posts;
 }
@@ -124,6 +132,7 @@ test.describe("the confirmation page sends one request per press", () => {
   test("two activations of Send me a new link in one task send one request", async ({
     page,
   }) => {
+    await seedUnconfirmed(page);
     await routeVerify(page, [404]);
     const resends = await routeResend(page);
     await page.goto("/verify?token=spent");
@@ -137,6 +146,102 @@ test.describe("the confirmation page sends one request per press", () => {
     ).toHaveAttribute("aria-disabled", "true");
     expect(resends).toHaveLength(1);
   });
+});
+
+test.describe("a new link that was refused", () => {
+  const WAIT = "Too many confirmation emails. Try again in 12 minutes.";
+  const FAILED = "Could not send a new link. Try again shortly.";
+  const refusals: Array<[string, number, string, string]> = [
+    ["too many links", 429, WAIT, WAIT],
+    ["a mail server that is down", 500, "Internal server error", FAILED],
+    [
+      "a viewer without a session",
+      401,
+      "Unauthorized",
+      "Sign in first, then ask for a new link.",
+    ],
+  ];
+
+  for (const [name, statusCode, message, shown] of refusals) {
+    test(`says why after ${name}`, async ({ page }) => {
+      await seedUnconfirmed(page);
+      await routeVerify(page, [404]);
+      await routeResend(page, {
+        statusCode,
+        error: "Refused",
+        message,
+        path: "/auth/verify/resend",
+        timestamp: new Date().toISOString(),
+      });
+      await page.goto("/verify?token=spent");
+      await (await hydrated(confirmButton(page))).click();
+
+      await page.getByRole("button", { name: RESEND }).click();
+
+      await expect(page.getByText(shown)).toBeVisible();
+      if (message !== shown) {
+        await expect(page.getByText(message)).toHaveCount(0);
+      }
+    });
+  }
+});
+
+test("offers a new link only once it knows who is signed in", async ({
+  page,
+}) => {
+  await seedUnconfirmed(page);
+  await routeVerify(page, [404]);
+  await page.goto("/verify?token=spent");
+  const button = await hydrated(confirmButton(page));
+  const held = await holdRequest(page, /\/auth\/me$/, "GET");
+  const asked = page.waitForRequest(/\/auth\/me$/);
+  await button.click();
+  await asked;
+  await expect(page.getByText(SPENT)).toBeVisible();
+  await expect(page.getByRole("button", { name: RESEND })).toHaveCount(0);
+
+  held.release();
+
+  await expect(page.getByRole("button", { name: RESEND })).toBeVisible();
+});
+
+test("asks again when it could not learn who is signed in", async ({
+  page,
+}) => {
+  await routeVerify(page, [404]);
+  await page.goto("/verify?token=spent");
+  const button = await hydrated(confirmButton(page));
+  await page.route(/\/auth\/me$/, (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  );
+  await button.click();
+
+  await expect(page.getByText("Could not check your account.")).toBeVisible();
+  await expect(page.getByRole("button", { name: RESEND })).toHaveCount(0);
+
+  await page.unroute(/\/auth\/me$/);
+  await page.getByRole("button", { name: "Retry" }).click();
+
+  await expect(
+    page.getByText("Your email is already confirmed."),
+  ).toBeVisible();
+});
+
+test("a used link of a confirmed account offers no new link", async ({
+  page,
+}) => {
+  await routeVerify(page, [404]);
+  await page.goto("/verify?token=spent");
+  await (await hydrated(confirmButton(page))).click();
+
+  await expect(
+    page.getByText("Your email is already confirmed."),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue" })).toHaveAttribute(
+    "href",
+    "/",
+  );
+  await expect(page.getByRole("button", { name: RESEND })).toHaveCount(0);
 });
 
 test.describe("confirming on a device that is not signed in", () => {

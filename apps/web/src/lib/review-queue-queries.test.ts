@@ -504,6 +504,30 @@ describe("an app's review list that loads beside a write", () => {
     stop();
   });
 
+  it.each([true, false])(
+    "reads the reviews of every app again after a bulk mark, also while a reply is open: %s",
+    async (reload) => {
+      const answers = holdFetch();
+      const client = seededClient();
+      const options = workspaceReviewsOptions({});
+      client.setQueryData(options.queryKey, {
+        pages: [{ reviews: [], nextCursor: null, counts: COUNTS }],
+        pageParams: [undefined],
+      });
+      const stop = new InfiniteQueryObserver(client, {
+        ...options,
+        staleTime: Infinity,
+      }).subscribe(() => undefined);
+
+      invalidateReviewBulkMark(client, APP, { reload });
+
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(answers).toHaveLength(1);
+      expect(client.getQueryState(options.queryKey)?.isInvalidated).toBe(true);
+      stop();
+    },
+  );
+
   it("leaves the shown lists in place when a reply is being written", async () => {
     const answers = holdFetch();
     const client = seededClient();

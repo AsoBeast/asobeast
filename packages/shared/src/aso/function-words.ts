@@ -238,6 +238,13 @@ export const REVIEW_ONLY_FUNCTION_WORDS: WordLists = {
   de: words(`
     hat war man bin mein meine meinen meinem meiner meines per
   `),
+  id: words(`
+    tapi tetapi padahal gak ga nggak enggak ngga udah sdh aja nya yg tdk
+    kalau kalo karna jadi lagi banget tak tanpa jangan
+  `),
+  ar: words(`
+    جدا معي مش مو
+  `),
 };
 
 export type TokenTest = (token: string) => boolean;
@@ -271,6 +278,12 @@ const containedIn =
       (list) => list.has(word) || (joined !== null && list.has(joined)),
     );
   };
+
+export const wordListTest = (
+  source: WordLists,
+  languages: readonly string[],
+  always: readonly ReadonlySet<string>[] = [],
+): TokenTest => containedIn([...always, ...listsOf(source, languages)]);
 
 export const functionWordTest = (languages: readonly string[]): TokenTest =>
   containedIn(listsOf(FUNCTION_WORDS, languages));

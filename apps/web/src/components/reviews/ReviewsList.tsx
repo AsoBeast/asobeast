@@ -8,6 +8,7 @@ import {
   PANEL_BLEED,
   PANEL_HEADER,
 } from "@/components/layout/panel-classes";
+import { SelectionStatus } from "@/components/layout/SelectionStatus";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -228,6 +229,7 @@ function ReviewCards({
         expanded={expanded}
         onShowAll={() => startTransition(() => setExpandedView(viewKey))}
       />
+      <SelectionStatus count={selected.length} />
       {selected.length > 0 ? (
         <ReviewsBulkBar
           ref={bar}

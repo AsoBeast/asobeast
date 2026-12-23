@@ -1845,6 +1845,7 @@ test("the confirmation page promises no trial to a signed out visitor", async ({
 });
 
 test("a spent confirmation link offers a new one", async ({ page }) => {
+  await seedViewer(page.context(), "checkout-pending-unconfirmed");
   await seedSession(page);
   await page.route("**/api/backend/auth/verify", (route) =>
     route.fulfill(

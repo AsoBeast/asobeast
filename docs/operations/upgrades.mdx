@@ -16,7 +16,7 @@ This page states which versions upgrade directly, and how that claim is tested.
 | --- | --- | --- |
 | `1.x` | current | Yes, proven on every pull request |
 
-`1.0.0` is the first release, so it is also the oldest baseline the project verifies. Migrations are additive and forward only.
+`1.0.0` is the first release, so it is also the oldest baseline the project verifies. Migrations only go forward. Most of them only add, but one can remove a column that an older release reads, so go back to an older version only with the backup you took before.
 
 ## What the upgrade does
 
@@ -109,6 +109,20 @@ To see what the API will get, run `docker compose config api` and look for `NODE
 ## A daily run longer than four hours logs an error
 
 From 2.3.0 the API logs an error when the daily run is still working four hours after it started, and a second one after twelve hours. If your run always takes longer than four hours, raise `ALERT_DEADLINE_HOURS` in `apps/api/.env`, or on the stack in Portainer. [When the run is late](/guides/alerts#when-the-run-is-late) says which reports go out at those times.
+
+## The migration login needs to see every row
+
+On your own PostgreSQL the user in `DATABASE_URL` has to be a superuser or have `BYPASSRLS`. The user of the Compose stack is a superuser. To check yours, run:
+
+```sql
+select rolsuper or rolbypassrls from pg_roles where rolname = current_user;
+```
+
+Row level security hides the rows from any other user. A migration that fills data then changes nothing and reports no error, and the container stops right after the migrations with `new row violates row-level security policy`. In `2.3.0` this affects the first reply dates of stored reviews and the App Store review ids. Give the user the right before you upgrade, because an applied migration does not run again.
+
+## Stop the old API before 2.3.0 migrates
+
+A migration of `2.3.0` removes a column that `2.2.1` reads, so the review pages of a `2.2.1` container fail on the upgraded database. A normal Compose upgrade replaces the container and needs nothing. If you run several API containers on one database, stop the old ones first.
 
 ## How the upgrade path is proven
 

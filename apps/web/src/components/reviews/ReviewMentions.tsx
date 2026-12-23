@@ -213,7 +213,9 @@ export function ReviewMentions({ id }: { id: string }) {
                           words={changeWords(theme, comparison)}
                           share={theme.mentions / largest}
                           negativeScoreMax={data.negativeScoreMax}
-                          selected={active === theme.phrase}
+                          selected={
+                            active === quotedPhrase(phraseQuery(theme.phrase))
+                          }
                           onSelect={(next) => void setQuery(next || null)}
                         />
                       </li>

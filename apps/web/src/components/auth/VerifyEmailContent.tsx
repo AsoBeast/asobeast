@@ -2,15 +2,73 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
+import { InlineQueryError } from "@/components/layout/InlineQueryError";
 import { Button } from "@/components/ui/button";
 import { ApiError, resendVerification, verifyEmail } from "@/lib/api";
 import { entryDestination } from "@/lib/auth-routes";
+import { authMeOptions } from "@/lib/queries";
+import { resendRefusal } from "@/lib/resend-refusal";
 import { useSingleFlight } from "@/lib/single-flight";
 import { AuthActions, AuthAside, AuthCard } from "./AuthCard";
 import { EmailConfirmedCard } from "./EmailConfirmedCard";
+import { useAuth } from "./use-auth";
 import { useSessionEntry } from "./use-session-entry";
+
+function NewLinkButton() {
+  const resend = useMutation({ mutationFn: resendVerification });
+  const resendOnce = useSingleFlight(resend);
+  const locked = resend.isPending || resend.isSuccess;
+
+  return (
+    <>
+      <Button
+        variant="outline"
+        aria-disabled={locked || undefined}
+        onClick={() => {
+          if (!locked) resendOnce();
+        }}
+      >
+        {resend.isPending ? <Loader2 className="animate-spin" /> : null}
+        {resend.isSuccess ? "New link sent" : "Send me a new link"}
+      </Button>
+      {resend.isError ? (
+        <p className="text-dense text-destructive">
+          {resendRefusal(resend.error)}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+const isSignedOut = (error: Error): boolean =>
+  error instanceof ApiError && error.envelope.statusCode === 401;
+
+function AfterRefusal() {
+  const { authenticated, isLoading } = useAuth();
+  const viewer = useQuery({
+    ...authMeOptions,
+    enabled: authenticated,
+    staleTime: 0,
+  });
+
+  if (isLoading || (authenticated && !viewer.isFetchedAfterMount)) return null;
+  if (viewer.isError && !isSignedOut(viewer.error)) {
+    return (
+      <InlineQueryError message="Could not check your account." read={viewer} />
+    );
+  }
+  if (!viewer.data?.emailVerified) return <NewLinkButton />;
+  return (
+    <>
+      <p className="text-dense">Your email is already confirmed.</p>
+      <Button asChild variant="outline">
+        <Link href={entryDestination(viewer.data, null)}>Continue</Link>
+      </Button>
+    </>
+  );
+}
 
 export function VerifyEmailContent() {
   const token = useSearchParams().get("token") ?? "";
@@ -22,10 +80,6 @@ export function VerifyEmailContent() {
   });
   const confirmOnce = useSingleFlight(mutation);
   const confirmLocked = mutation.isPending || mutation.isSuccess;
-
-  const resend = useMutation({ mutationFn: resendVerification });
-  const resendOnce = useSingleFlight(resend);
-  const resendLocked = resend.isPending || resend.isSuccess;
 
   if (token === "") {
     return (
@@ -49,11 +103,6 @@ export function VerifyEmailContent() {
       ? mutation.error.envelope.message
       : "That confirmation link is no longer valid.";
 
-  const resendReason =
-    resend.error instanceof ApiError && resend.error.envelope.statusCode === 401
-      ? "Sign in first, then ask for a new link."
-      : "Could not send a new link. Try again shortly.";
-
   return (
     <AuthCard
       title="Confirm your email"
@@ -72,19 +121,7 @@ export function VerifyEmailContent() {
         {mutation.isError ? (
           <>
             <p className="text-dense text-destructive">{reason}</p>
-            <Button
-              variant="outline"
-              aria-disabled={resendLocked || undefined}
-              onClick={() => {
-                if (!resendLocked) resendOnce();
-              }}
-            >
-              {resend.isPending ? <Loader2 className="animate-spin" /> : null}
-              {resend.isSuccess ? "New link sent" : "Send me a new link"}
-            </Button>
-            {resend.isError ? (
-              <p className="text-dense text-destructive">{resendReason}</p>
-            ) : null}
+            <AfterRefusal />
           </>
         ) : null}
       </AuthActions>

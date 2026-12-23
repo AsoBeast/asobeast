@@ -20,6 +20,7 @@ const row = (overrides: Partial<AnsweredRow> = {}): AnsweredRow => ({
   reviewedAt: REVIEWED,
   repliedAt: null,
   replyText: null,
+  withdrawnResponseId: null,
   reply: null,
   ...overrides,
 });

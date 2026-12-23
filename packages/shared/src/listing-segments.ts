@@ -40,3 +40,9 @@ const withoutNoise = (text: string): string =>
 
 export const listingSegments = (text: string): string[] =>
   withoutNoise(text).split(SEGMENT_SEPARATORS);
+
+const joinedAuxiliary = (word: string): string =>
+  `${word.slice(0, -2)}${word.slice(-1)}`;
+
+export const reviewSegments = (text: string): string[] =>
+  listingSegments(text.replace(NEGATED_AUXILIARY, joinedAuxiliary));
