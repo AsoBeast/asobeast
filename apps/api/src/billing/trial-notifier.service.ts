@@ -19,7 +19,7 @@ import {
   trialRefused,
   type TrialNoticeContext,
 } from './account-mail';
-import { FIRST_CHARGE_OWED, leftUnpaid } from './dunning';
+import { declineNoticesEnded, FIRST_CHARGE_OWED, leftUnpaid } from './dunning';
 import {
   TRIAL_ENDED_NOTICE,
   dueTrialNotice,
@@ -111,7 +111,9 @@ export class TrialNotifier {
       if (day === null) continue;
       if (
         day === TRIAL_ENDED_NOTICE &&
-        (isEntitled(workspace, now) || declineAlreadyMailed(workspace))
+        (isEntitled(workspace, now) ||
+          declineAlreadyMailed(workspace) ||
+          endedTooLongAgo(workspace, now))
       ) {
         await this.record(workspace.id, { trialNoticeDay: TRIAL_ENDED_NOTICE });
         continue;
@@ -207,6 +209,10 @@ function firstChargeFailed(workspace: TrialRow): boolean {
 
 function declineAlreadyMailed(workspace: TrialRow): boolean {
   return firstChargeFailed(workspace) && workspace.dunningNotifiedAt !== null;
+}
+
+function endedTooLongAgo({ trialEndsAt }: TrialRow, now: Date): boolean {
+  return trialEndsAt !== null && declineNoticesEnded(trialEndsAt, now);
 }
 
 function noticeDayOf(workspace: TrialRow, now: Date): TrialNoticeDay | null {

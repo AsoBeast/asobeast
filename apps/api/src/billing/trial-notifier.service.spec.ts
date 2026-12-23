@@ -460,4 +460,30 @@ describe('TrialNotifier', () => {
       data: { trialNoticeDay: 8 },
     });
   });
+
+  it.each([
+    [13, ['trial.day8']],
+    [14, []],
+  ])(
+    'tries the end of trial email for fourteen days, %i days after it',
+    async (days, events) => {
+      const { notifier, notify, update } = build(true, [
+        cardTrial({
+          plan: 'free',
+          subscriptionStatus: 'past_due',
+          trialNoticeDay: 5,
+        }),
+      ]);
+
+      await notifier.sweep(new Date(ENDS.getTime() + days * DAY_MS));
+
+      expect(notify.mock.calls.map(([, event]: unknown[]) => event)).toEqual(
+        events,
+      );
+      expect(update).toHaveBeenCalledWith({
+        where: { id: 'ws_1' },
+        data: { trialNoticeDay: 8 },
+      });
+    },
+  );
 });
