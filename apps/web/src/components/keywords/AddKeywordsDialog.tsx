@@ -52,7 +52,10 @@ export function AddKeywordsDialog({
   const mutation = useMutation({
     mutationFn: async (list: string[]) => {
       const tracked = await queryClient
-        .fetchQuery(keywordsOptions(appId, market))
+        .fetchQuery({
+          ...keywordsOptions(appId, market),
+          networkMode: "always",
+        })
         .catch(() => null);
       await addKeywords(appId, list, market);
       return tracked && newKeywords(list, tracked).length;
