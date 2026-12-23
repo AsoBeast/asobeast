@@ -11,7 +11,10 @@ export function WallHeader() {
     <div className="flex min-w-0 items-center gap-2">
       <ThemeToggle />
       {user ? (
-        <span className="sr-only truncate text-body text-muted-foreground sm:not-sr-only">
+        <span
+          translate="no"
+          className="min-w-0 truncate text-body text-muted-foreground max-sm:sr-only"
+        >
           {user.email}
         </span>
       ) : null}

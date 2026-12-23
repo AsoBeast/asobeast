@@ -52,6 +52,37 @@ test.describe("the confirmation page", () => {
     expect(stripeRequests).toBe(0);
   });
 
+  test("a long address stays inside the page and is never translated", async ({
+    page,
+  }) => {
+    const email = `${"long.address.".repeat(5)}@${"department.".repeat(6)}example.com`;
+    await openAs(page, "checkout-pending-unconfirmed");
+    await page.route("**/api/backend/auth/me", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        json: { ...(await response.json()), email },
+      });
+    });
+
+    await page.goto("/confirm-email");
+
+    const header = page.getByRole("banner").getByText(email);
+    await expect(header).toHaveAttribute("translate", "no");
+    await expect(page.getByRole("main").locator("strong")).toHaveAttribute(
+      "translate",
+      "no",
+    );
+    for (const width of [660, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+    }
+  });
+
   test("shows the email step as the current one above the card", async ({
     page,
   }) => {
