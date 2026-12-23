@@ -236,6 +236,17 @@ export function patchReply(
     }
   }
   const current = review.reply ?? null;
+  const kept = current?.text ?? "";
+  if (
+    body.shownText !== undefined &&
+    (text !== undefined || body.replied) &&
+    kept !== body.shownText &&
+    kept !== text
+  ) {
+    throw new ReplyRefusal("The saved reply changed.", 409, {
+      keptReply: { code: KEPT_REPLY_CHANGED, text: kept || null, review },
+    });
+  }
   const now = new Date().toISOString();
   const next: ReviewReplyItem = {
     text: text ?? current?.text ?? "",

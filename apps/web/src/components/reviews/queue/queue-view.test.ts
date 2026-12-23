@@ -253,19 +253,18 @@ describe("rows that leave", () => {
 });
 
 describe("moreInQueue", () => {
-  it("says whether reviews of the queue are not loaded yet", () => {
+  it("asks for the next page of a filtered queue whatever the counts say", () => {
     expect(
       moreInQueue(ROWS, { ...NONE, needsReply: 1, updated: 1 }, "waiting"),
-    ).toBe(false);
-    expect(
-      moreInQueue(ROWS, { ...NONE, needsReply: 2, updated: 1 }, "waiting"),
     ).toBe(true);
+    expect(moreInQueue(ROWS, NONE, "drafts")).toBe(true);
   });
 
   it("looks for waiting reviews only when every review is listed", () => {
     const counts = { needsReply: 1, drafted: 9, replied: 9, updated: 1 };
 
     expect(moreInQueue(ROWS, counts, "all")).toBe(false);
+    expect(moreInQueue(ROWS, { ...counts, needsReply: 2 }, "all")).toBe(true);
   });
 });
 

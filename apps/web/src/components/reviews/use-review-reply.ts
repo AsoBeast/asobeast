@@ -34,6 +34,11 @@ interface InTurn {
   ready: Promise<unknown>;
 }
 
+interface SaveRequest {
+  text: string;
+  shown: string | Promise<string>;
+}
+
 interface QueuedSave {
   text: string;
   pending: Promise<ReviewReplyItem>;
@@ -66,15 +71,26 @@ export function useReviewReply(appId: string, review: ReviewItem) {
     upsertReviewReply(queryClient, appId, review, reply);
   const onSettled = () => invalidateReviewReplyMutation(queryClient, appId);
 
+  const replace = ({ review: next }: Pick<ReviewReplyPostResult, "review">) =>
+    replaceReview(queryClient, appId, next, review);
+  const failSaving = (error: Error) => {
+    const change = replyChange(error);
+    if (change) replace(change);
+    else failWith("Could not save the reply")(error);
+  };
+
   const saving = useMutation({
     mutationKey: REVIEW_REPLY_SAVE,
-    mutationFn: async ({ text, ready }: { text: string } & InTurn) => {
+    mutationFn: async ({ text, shown, ready }: SaveRequest & InTurn) => {
       await ready;
-      return patchReviewReply(appId, review.id, { text });
+      return patchReviewReply(appId, review.id, {
+        text,
+        shownText: await shown,
+      });
     },
     onSuccess: seed,
     onSettled,
-    onError: failWith("Could not save the reply"),
+    onError: failSaving,
   });
   const patching = useMutation({
     mutationKey: REVIEW_REPLY_SAVE,
@@ -87,10 +103,8 @@ export function useReviewReply(appId: string, review: ReviewItem) {
     },
     onSuccess: (reply, { body }) => seed(removedBy(body, reply) ? null : reply),
     onSettled,
-    onError: failWith("Could not save the reply"),
+    onError: failSaving,
   });
-  const replace = ({ review: next }: Pick<ReviewReplyPostResult, "review">) =>
-    replaceReview(queryClient, appId, next, review);
   const onStoreSettled = () => invalidateReviewReplyPost(queryClient, appId);
   const posting = useMutation({
     mutationKey: REVIEW_REPLY_STORE,
@@ -125,10 +139,20 @@ export function useReviewReply(appId: string, review: ReviewItem) {
     onError: failWith("Could not discard the reply"),
   });
   const save = useCallback(
-    (text: string) => {
+    (text: string, shownText: string) => {
       const queued = lastQueued.current;
       if (queued?.text === text) return queued.pending;
-      const pending = saving.mutateAsync({ text, ready: earlierWrites() });
+      const shown = queued
+        ? queued.pending.then(
+            (reply) => reply.text,
+            () => shownText,
+          )
+        : shownText;
+      const pending = saving.mutateAsync({
+        text,
+        shown,
+        ready: earlierWrites(),
+      });
       const entry = { text, pending };
       lastQueued.current = entry;
       setSaveQueued(true);

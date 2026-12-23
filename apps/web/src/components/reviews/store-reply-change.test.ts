@@ -109,4 +109,16 @@ describe("changedReplyWords", () => {
       replace: "Post mine",
     });
   });
+
+  it("words the same change under a save", () => {
+    expect(changedReplyWords("APP_STORE", KEPT, false)).toMatchObject({
+      description:
+        "Nothing was saved. A teammate or another tab saved a different text for this review.",
+      keep: "Use the saved text",
+      replace: "Save mine",
+    });
+    expect(
+      changedReplyWords("APP_STORE", { ...KEPT, text: null }, false),
+    ).toMatchObject({ keep: "Do not save", replace: "Save mine" });
+  });
 });

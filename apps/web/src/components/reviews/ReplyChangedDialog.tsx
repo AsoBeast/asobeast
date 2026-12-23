@@ -13,11 +13,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  changedReplyWords,
-  isKeptChange,
-  type ReplyChange,
-} from "./store-reply-change";
+import { changedReplyWords, isKeptChange } from "./store-reply-change";
+import type { ReplyConflict } from "./use-reply-conflict";
 
 function ReplyFigure({ label, text }: { label: ReactNode; text: string }) {
   return (
@@ -35,9 +32,18 @@ function ReplyFigure({ label, text }: { label: ReactNode; text: string }) {
   );
 }
 
+function unseenStoreReply({
+  change,
+  doing,
+  storeReply,
+}: ReplyConflict): string | null {
+  const live = change.review.replyText ?? null;
+  return doing === "post" || live === storeReply ? null : live;
+}
+
 export function ReplyChangedDialog({
   store,
-  change,
+  conflict,
   text,
   textRef,
   onClose,
@@ -45,21 +51,24 @@ export function ReplyChangedDialog({
   onReplace,
 }: {
   store: Store;
-  change: ReplyChange | null;
+  conflict: ReplyConflict | null;
   text: string;
   textRef: RefObject<HTMLTextAreaElement | null>;
   onClose: () => void;
   onKeep: () => void;
   onReplace: () => void;
 }) {
-  const [shown, setShown] = useState(change);
-  if (change && change !== shown) setShown(change);
-  if (!shown) return null;
-  const words = changedReplyWords(store, shown);
+  const [last, setLast] = useState(conflict);
+  if (conflict && conflict !== last) setLast(conflict);
+  if (!last) return null;
+  const { change: shown, doing } = last;
+  const kept = isKeptChange(shown);
+  const words = changedReplyWords(store, shown, doing === "post");
+  const inStore = kept ? unseenStoreReply(last) : shown.text;
 
   return (
     <AlertDialog
-      open={change !== null}
+      open={conflict !== null}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
@@ -79,19 +88,18 @@ export function ReplyChangedDialog({
         >
           <AlertDialogTitle>{words.title}</AlertDialogTitle>
           <AlertDialogDescription>{words.description}</AlertDialogDescription>
-          {shown.text === null ? null : (
+          {kept && shown.text !== null ? (
+            <ReplyFigure label="Saved" text={shown.text} />
+          ) : null}
+          {inStore === null ? null : (
             <ReplyFigure
               label={
-                isKeptChange(shown) ? (
-                  "Saved"
-                ) : (
-                  <>
-                    <span>In the store · </span>
-                    <LocalTime value={shown.review.repliedAt ?? null} />
-                  </>
-                )
+                <>
+                  <span>In the store · </span>
+                  <LocalTime value={shown.review.repliedAt ?? null} />
+                </>
               }
-              text={shown.text}
+              text={inStore}
             />
           )}
           <ReplyFigure label="Yours" text={text} />

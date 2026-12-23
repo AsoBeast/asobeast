@@ -674,7 +674,7 @@ test("keeps your text when the saved reply was discarded in another tab", async 
   await expect(page.getByText(POSTED_TO_APPLE)).toHaveCount(0);
 });
 
-test("asks before it replaces a reply posted from another tab", async ({
+test("shows a reply posted from another tab before yours is saved", async ({
   page,
   context,
 }) => {
@@ -686,11 +686,13 @@ test("asks before it replaces a reply posted from another tab", async ({
   await (await hydrated(replyField(other))).fill(THEIR_DRAFT);
   await postFromComposer(other);
   await expect(other.getByText(POSTED_TO_APPLE)).toBeVisible();
+  await other.close();
 
   await replyField(page).fill("My own answer.");
-  await postFromComposer(page);
+  await replyField(page).blur();
 
-  const dialog = newerReplyDialog(page);
+  const dialog = keptReplyDialog(page);
+  await expect(dialog).toContainText("Nothing was saved.");
   await expect(
     dialog.getByRole("figure", { name: /^In the store/ }),
   ).toContainText(THEIR_DRAFT);
