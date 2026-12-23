@@ -9,6 +9,9 @@ describe('negationTests', () => {
     ['ar', 'ولم'],
     ['en', 'not'],
     ['en', 'no'],
+    ['en', 'mustnt'],
+    ['en', 'hadnt'],
+    ['de', 'dont'],
   ])('reads the %s negation %s before a word', (language, word) => {
     expect(negationTests([language]).opens(word)).toBe(true);
   });
@@ -24,6 +27,12 @@ describe('negationTests', () => {
     expect(negationTests(['pt']).opens('não')).toBe(true);
   });
 
+  it('takes dont for the French whose, not for an English do not', () => {
+    expect(negationTests(['fr']).opens('dont')).toBe(false);
+    expect(negationTests(['fr']).opens('doesnt')).toBe(true);
+    expect(negationTests(['fr', 'en']).opens('dont')).toBe(true);
+  });
+
   it('reads the negations of the given languages only', () => {
     expect(negationTests(['nl']).opens('nu')).toBe(false);
     expect(negationTests(['ro']).opens('nu')).toBe(true);
@@ -32,8 +41,14 @@ describe('negationTests', () => {
 
 describe('withApostrophes', () => {
   it('writes a contraction the way people read it', () => {
-    expect(withApostrophes('doesnt sync')).toBe("doesn't sync");
-    expect(withApostrophes('cant login')).toBe("can't login");
-    expect(withApostrophes('want sync')).toBe('want sync');
+    expect(withApostrophes('doesnt sync', ['en'])).toBe("doesn't sync");
+    expect(withApostrophes('mustnt sync', ['de'])).toBe("mustn't sync");
+    expect(withApostrophes('want sync', ['en'])).toBe('want sync');
+  });
+
+  it('leaves the French dont as it is', () => {
+    expect(withApostrophes('widget dont couleurs', ['fr'])).toBe(
+      'widget dont couleurs',
+    );
   });
 });

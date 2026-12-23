@@ -5,8 +5,19 @@ const words = (list: string): ReadonlySet<string> =>
 
 const CONTRACTED = words(`
   cant dont doesnt didnt wont isnt wasnt arent couldnt wouldnt shouldnt hasnt
-  havent werent
+  havent werent hadnt mustnt neednt shant mightnt oughtnt aint
 `);
+
+const FRENCH_WHOSE = 'dont';
+
+const CONTRACTED_BESIDE_FRENCH: ReadonlySet<string> = new Set(
+  [...CONTRACTED].filter((word) => word !== FRENCH_WHOSE),
+);
+
+const contractionsIn = (languages: readonly string[]): ReadonlySet<string> =>
+  languages.includes('fr') && !languages.includes('en')
+    ? CONTRACTED_BESIDE_FRENCH
+    : CONTRACTED;
 
 const ENGLISH = words('not never without cannot');
 
@@ -61,14 +72,19 @@ export interface NegationTests {
 export const negationTests = (languages: readonly string[]): NegationTests => ({
   opens: wordListTest(BEFORE, languages, [
     ENGLISH,
-    CONTRACTED,
+    contractionsIn(languages),
     ...(languages.includes(PORTUGUESE) ? [] : [NO]),
   ]),
   closes: wordListTest(AFTER, languages),
 });
 
-export const withApostrophes = (phrase: string): string =>
-  phrase
+export function withApostrophes(
+  phrase: string,
+  languages: readonly string[],
+): string {
+  const contracted = contractionsIn(languages);
+  return phrase
     .split(' ')
-    .map((token) => (CONTRACTED.has(token) ? `${token.slice(0, -1)}'t` : token))
+    .map((token) => (contracted.has(token) ? `${token.slice(0, -1)}'t` : token))
     .join(' ');
+}
