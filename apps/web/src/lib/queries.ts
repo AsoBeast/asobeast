@@ -1809,6 +1809,7 @@ export function invalidateReviewBulkMark(
   invalidateReviewReplyMutation(client, id);
   if (!reload) return;
   void client.invalidateQueries({ queryKey: appKeys.reviewsRoot(id) });
+  void client.invalidateQueries({ queryKey: workspaceReviewKeys.lists });
 }
 
 export function invalidateReviewReplyPost(
