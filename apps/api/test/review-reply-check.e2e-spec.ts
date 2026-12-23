@@ -432,6 +432,11 @@ describe('Checking the store before a reply is posted (e2e)', () => {
       expect(sentReplies(target())).toHaveLength(1);
     });
 
+    it('takes a shown text of null as none', async () => {
+      await post(target(), { shownText: null }).expect(200);
+      expect(sentReplies(target())).toHaveLength(1);
+    });
+
     it('refuses shown values that are no text', async () => {
       await post(target(), { shownText: 5 }).expect(400);
       await post(target(), { shownStoreReply: 5 }).expect(400);

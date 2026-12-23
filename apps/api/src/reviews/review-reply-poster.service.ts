@@ -233,7 +233,7 @@ export class ReviewReplyPoster {
     { shownText, shownStoreReply }: ReviewReplyPostRequest,
   ): Promise<void> {
     const kept = review.reply?.text.trim() ?? '';
-    if (shownText !== undefined && shownText.trim() !== kept) {
+    if (typeof shownText === 'string' && shownText.trim() !== kept) {
       throw new KeptReplyChangedError(
         await this.reviews.item(app.id, review.id),
       );
@@ -262,7 +262,7 @@ export class ReviewReplyPoster {
       return await run();
     } catch (error) {
       if (!isUnanswered(error)) throw error;
-      throw new BadGatewayException(outcomeUnknown(store));
+      throw new BadGatewayException(outcomeUnknown(store), { cause: error });
     }
   }
 
