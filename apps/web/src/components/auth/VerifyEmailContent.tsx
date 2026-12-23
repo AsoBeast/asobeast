@@ -9,7 +9,7 @@ import { ApiError, resendVerification, verifyEmail } from "@/lib/api";
 import { entryDestination } from "@/lib/auth-routes";
 import { useSingleFlight } from "@/lib/single-flight";
 import { AuthActions, AuthAside, AuthCard } from "./AuthCard";
-import { SessionNotKeptAlert } from "./SessionNotKeptAlert";
+import { EmailConfirmedCard } from "./EmailConfirmedCard";
 import { useSessionEntry } from "./use-session-entry";
 
 export function VerifyEmailContent() {
@@ -18,10 +18,10 @@ export function VerifyEmailContent() {
   const { mutation, sessionDropped } = useSessionEntry({
     establish: () => verifyEmail(token),
     destination: (user) => entryDestination(user, null),
+    keptWhenUnanswered: false,
   });
   const confirmOnce = useSingleFlight(mutation);
-  const confirmLocked =
-    mutation.isPending || mutation.isSuccess || sessionDropped;
+  const confirmLocked = mutation.isPending || mutation.isSuccess;
 
   const resend = useMutation({ mutationFn: resendVerification });
   const resendOnce = useSingleFlight(resend);
@@ -42,6 +42,8 @@ export function VerifyEmailContent() {
     );
   }
 
+  if (sessionDropped) return <EmailConfirmedCard />;
+
   const reason =
     mutation.error instanceof ApiError
       ? mutation.error.envelope.message
@@ -55,11 +57,8 @@ export function VerifyEmailContent() {
   return (
     <AuthCard
       title="Confirm your email"
-      description="Confirming marks this address as yours and signs you in on this device."
+      description="Confirm that this address is yours and that you created this account."
     >
-      {sessionDropped ? (
-        <SessionNotKeptAlert outcome="Your email is confirmed." offerSignIn />
-      ) : null}
       <AuthActions>
         <Button
           aria-disabled={confirmLocked || undefined}
@@ -70,7 +69,7 @@ export function VerifyEmailContent() {
           {mutation.isPending ? <Loader2 className="animate-spin" /> : null}
           Confirm my email
         </Button>
-        {mutation.isError && !sessionDropped ? (
+        {mutation.isError ? (
           <>
             <p className="text-dense text-destructive">{reason}</p>
             <Button

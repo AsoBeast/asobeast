@@ -30,7 +30,8 @@ export class SearchSourceEpochs implements OnApplicationBootstrap {
     } catch (error) {
       this.unrecordedStart = startedAt;
       this.logger.warn(
-        `could not record the search source of this start: ${error instanceof Error ? error.message : String(error)}`,
+        'could not record the search source of this start',
+        error,
       );
     }
   }

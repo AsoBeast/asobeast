@@ -63,9 +63,6 @@ interface SyncApp {
   country: string;
 }
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 const changesOf = (
   row: ReviewRow,
   { reply, rating }: AscAnsweredReview,
@@ -128,7 +125,8 @@ export class AscReviewReplySync {
         }
         if (isNotFound(error)) continue;
         this.logger.warn(
-          `the review replies of app ${app.id} wait for the next sync: ${messageOf(error)}`,
+          `the review replies of app ${app.id} wait for the next sync`,
+          error,
         );
       }
     }

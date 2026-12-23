@@ -1,12 +1,12 @@
 ---
 title: MCP recipes
 sidebarTitle: Recipes
-description: "Nine prompts that work well against the AsoBeast MCP server, each with the tools it exercises, from a weekly review to tracking keywords and closing actions."
+description: "Prompts that work well against the AsoBeast MCP server, each with the tools it exercises, from a weekly review to tracking keywords and closing actions."
 icon: sparkles
 keywords: ["MCP prompts","examples","agent","weekly review","keyword triage"]
 ---
 
-Nine prompts that produce useful answers, each with the tools it exercises. Naming the app, the market and the window is what separates a good answer from a vague one. The last two change things, so they need a token with the write scope.
+Prompts that produce useful answers, each with the tools it exercises. Naming the app, the market and the window is what separates a good answer from a vague one. A recipe that names a write token changes something once you approve it, so it needs a token with the write scope.
 
 ## Run a weekly ASO review
 
@@ -30,6 +30,18 @@ worsened and which are still being measured, with the before and after values.
 Exercises `actions_activity`, `list_actions` and `get_action`.
 
 An outcome is a measured change in the rule's metric between the day you closed the action and the latest check, not proof that your change caused it. See [Work the Action Center](/guides/action-center#outcomes).
+
+## Find the reviews that need a reply today
+
+```text
+List the reviews of all my apps from the last 7 days that still need a reply, lowest
+stars first. Group them by app, tell me which three to answer first and why, and draft
+an answer for each.
+```
+
+Exercises `workspace_reviews`.
+
+The list holds the reviews without a reply and the ones edited after your reply. No tool saves or posts a reply, so copy the drafts you like into the **Reviews** page. See [Answer the reviews of every app](/guides/reviews#answer-the-reviews-of-every-app).
 
 ## Triage this week's keyword losses
 

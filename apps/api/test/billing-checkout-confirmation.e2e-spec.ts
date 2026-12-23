@@ -71,11 +71,14 @@ describe('Billing checkout before the email is confirmed (e2e)', () => {
   it('opens the checkout once the owner confirmed the address', async () => {
     await harness.owner.post('/auth/verify/resend').expect(204);
     const link = mailer.sent[mailer.sent.length - 1];
-    await request(harness.app.getHttpServer())
+    const confirmed = await request(harness.app.getHttpServer())
       .post('/auth/verify')
       .send({ token: tokenOf(link.text) })
       .expect(200);
+    expect(confirmed.headers).not.toHaveProperty('set-cookie');
 
+    const me = await harness.owner.get('/auth/me').expect(200);
+    expect((me.body as AuthUser).entryStep).toBe('choose-plan');
     const opened = await checkout().expect(200);
 
     expect(opened.body).toHaveProperty('url');

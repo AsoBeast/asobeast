@@ -911,7 +911,8 @@ describe('ListingCaptureService localization detection', () => {
         { snapshotId: SNAPSHOT.id, country: 'de' },
       );
       expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('redis is down'),
+        expect.stringContaining('localization probes of app_1'),
+        expect.objectContaining({ message: 'redis is down' }),
       );
     } finally {
       warn.mockRestore();

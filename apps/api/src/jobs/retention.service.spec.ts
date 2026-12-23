@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SERP_DEPTH } from '@asobeast/shared';
 import { Env } from '../config/env';
@@ -590,8 +591,14 @@ describe('RetentionService', () => {
       crossTenant,
     );
 
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+
     await expect(service.prune()).rejects.toThrow(
       'data retention failed for every table',
+    );
+    expect(error).toHaveBeenCalledWith(
+      'retention keywordRanking failed',
+      expect.objectContaining({ message: 'boom' }),
     );
   });
 });

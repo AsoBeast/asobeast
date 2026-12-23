@@ -2,12 +2,13 @@ import { Prisma } from '@prisma/client';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { StatementTimeoutError } from './prisma.errors';
 import {
-  RequestStatementLimit,
+  StatementLimit,
   statementTimeoutSetting,
   stopLongStatement,
-} from './request-statement-limit';
+} from './statement-limit';
 
 const LIMIT_MS = 20_000;
+const BACKGROUND_LIMIT_MS = 300_000;
 const DEFAULT_TRANSACTION_MS = 20_000;
 
 const canceled = new Prisma.PrismaClientKnownRequestError(
@@ -37,17 +38,28 @@ function inRequestAsync<T>(work: () => Promise<T>): Promise<T> {
   });
 }
 
-const limitOf = (limitMs = LIMIT_MS) =>
-  new RequestStatementLimit(context, limitMs, DEFAULT_TRANSACTION_MS);
+const limitOf = (requestMs = LIMIT_MS, backgroundMs = BACKGROUND_LIMIT_MS) =>
+  new StatementLimit(context, {
+    requestMs,
+    backgroundMs,
+    transactionMs: DEFAULT_TRANSACTION_MS,
+  });
 
-describe('RequestStatementLimit.inScope', () => {
-  it('sets no limit on work outside a request', async () => {
+describe('StatementLimit.inScope', () => {
+  it('bounds the statement alone outside a request, whatever the transaction asks for', async () => {
     const limit = limitOf();
 
-    expect(limit.inScope()).toBeUndefined();
+    expect(limit.inScope()).toEqual({ statementMs: BACKGROUND_LIMIT_MS });
     await expect(
-      context.run('ws_a', () => Promise.resolve(limit.inScope())),
-    ).resolves.toBeUndefined();
+      context.run('ws_a', () => Promise.resolve(limit.inScope(65_000))),
+    ).resolves.toEqual({ statementMs: BACKGROUND_LIMIT_MS });
+  });
+
+  it('turns the limit off outside a request without touching requests', () => {
+    const limit = limitOf(LIMIT_MS, 0);
+
+    expect(limit.inScope()).toBeUndefined();
+    expect(inRequest(() => limit.inScope())).toBeDefined();
   });
 
   it('gives the transaction room to roll back after the statement is stopped', () => {
@@ -87,7 +99,7 @@ describe('RequestStatementLimit.inScope', () => {
   });
 });
 
-describe('RequestStatementLimit.run', () => {
+describe('StatementLimit.run', () => {
   it('passes the bound and a transaction timeout above it inside a request', async () => {
     const transaction = jest.fn(() => Promise.resolve('done'));
 
@@ -107,21 +119,28 @@ describe('RequestStatementLimit.run', () => {
     const options = { timeout: 5_000 };
 
     await limitOf().run(options, transaction);
+    await limitOf().run(undefined, transaction);
 
-    expect(transaction).toHaveBeenCalledWith(undefined, options);
+    const bound = { statementMs: BACKGROUND_LIMIT_MS };
+    expect(transaction.mock.calls).toEqual([
+      [bound, options],
+      [bound, undefined],
+    ]);
   });
 
-  it('names a statement stopped inside a request', async () => {
-    await expect(
-      inRequestAsync(() =>
-        limitOf().run(undefined, () => Promise.reject(canceled)),
-      ),
-    ).rejects.toBeInstanceOf(StatementTimeoutError);
+  it('names a statement stopped at either limit', async () => {
+    const stopped = () =>
+      limitOf().run(undefined, () => Promise.reject(canceled));
+
+    await expect(inRequestAsync(stopped)).rejects.toBeInstanceOf(
+      StatementTimeoutError,
+    );
+    await expect(stopped()).rejects.toBeInstanceOf(StatementTimeoutError);
   });
 
-  it('keeps a canceled statement outside a request as it is', async () => {
+  it('keeps a canceled statement no limit covers as it is', async () => {
     await expect(
-      limitOf().run(undefined, () => Promise.reject(canceled)),
+      limitOf(LIMIT_MS, 0).run(undefined, () => Promise.reject(canceled)),
     ).rejects.toBe(canceled);
   });
 });

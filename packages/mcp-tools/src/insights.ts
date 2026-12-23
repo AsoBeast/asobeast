@@ -11,6 +11,7 @@ import {
 import { utcDate } from "./calendar-date";
 import { defineReadTool, seg, type ReadTool } from "./define";
 import { keywordMarket } from "./keyword-market";
+import { joinIds, pageCursor } from "./list-params";
 import { REVIEW_TOOLS } from "./reviews";
 
 const appId = z.string().describe("The app id from list_apps.");
@@ -31,10 +32,6 @@ const compareTo = utcDate
   .describe(
     "The later day as a UTC date string (YYYY-MM-DD). Defaults to the app's latest check, or to from when from is later.",
   );
-
-function joinIds(ids: string[] | undefined): string | undefined {
-  return ids && ids.length > 0 ? ids.join(",") : undefined;
-}
 
 export const INSIGHT_TOOLS: ReadTool[] = [
   defineReadTool({
@@ -309,11 +306,7 @@ export const INSIGHT_TOOLS: ReadTool[] = [
       since: utcDate
         .optional()
         .describe("Only events recorded after this UTC date (YYYY-MM-DD)."),
-      cursor: z
-        .string()
-        .max(200)
-        .optional()
-        .describe("The nextCursor of the previous answer."),
+      cursor: pageCursor,
       limit: z
         .number()
         .int()

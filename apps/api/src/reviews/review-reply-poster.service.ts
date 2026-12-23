@@ -317,9 +317,7 @@ export class ReviewReplyPoster {
     try {
       await write;
     } catch (error) {
-      this.logger.warn(
-        `the store connection was not updated: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn('the store connection was not updated', error);
     }
   }
 

@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EmailVerificationService } from './email-verification.service';
 import { sha256 } from './password-hash';
 import type { TrialClaims } from './trial-claims';
+import type { SignupWatch } from './signup-watch';
 import { VerificationMailer } from './verification-mailer';
 
 const TOKEN = 'a'.repeat(48);
@@ -64,6 +65,7 @@ describe('EmailVerificationService confirming an address', () => {
       {
         get: (key: string) => key === 'BILLING_ENABLED' && billing,
       } as unknown as ConfigService<Env, true>,
+      {} as SignupWatch,
     );
 
   const confirm = (billing = true) => build(billing).claim(TOKEN, null);

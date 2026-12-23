@@ -27,11 +27,40 @@ describe('benchmark dataset sizes', () => {
 
   it('spreads light history between 30 and 365 days at M and L', () => {
     const days = shapeOf('L')
-      .workspaces.filter((w) => w.persona !== 'operator')
+      .workspaces.filter((w) => w.apps.every((app) => app.pooled))
       .flatMap((w) => w.apps.map((a) => a.historyDays));
     expect(Math.min(...days)).toBeGreaterThanOrEqual(30);
     expect(Math.max(...days)).toBeLessThanOrEqual(365);
     expect(new Set(days).size).toBeGreaterThan(100);
+  });
+
+  it.each(['M', 'L'] as const)(
+    'gives %s a portfolio workspace of a dozen apps on both stores with full histories',
+    (size) => {
+      const { workspaces } = shapeOf(size);
+      const portfolio = workspaces.at(-1);
+
+      expect(portfolio).toMatchObject({
+        id: `bench-${size}-portfolio`,
+        persona: 'portfolio',
+      });
+      const apps = portfolio?.apps ?? [];
+      expect(apps).toHaveLength(12);
+      expect(new Set(apps.map((app) => app.store))).toEqual(
+        new Set([Store.APP_STORE, Store.GOOGLE_PLAY]),
+      );
+      for (const app of apps) {
+        const keywords = app.markets.length * app.keywordsPerMarket;
+        expect(keywords).toBeGreaterThanOrEqual(200);
+        expect(app).toMatchObject({ historyDays: 366, pooled: false });
+      }
+    },
+  );
+
+  it('leaves the portfolio out of S', () => {
+    expect(
+      shapeOf('S').workspaces.filter((w) => w.persona === 'portfolio'),
+    ).toEqual([]);
   });
 
   it('gives S an operator Play app and a second App Store market', () => {
@@ -73,8 +102,8 @@ describe('benchmark dataset sizes', () => {
 
   it('matches the README table', () => {
     expect(shapeOf('S').workspaces).toHaveLength(2);
-    expect(shapeOf('M').workspaces).toHaveLength(10);
-    expect(shapeOf('L').workspaces).toHaveLength(401);
+    expect(shapeOf('M').workspaces).toHaveLength(11);
+    expect(shapeOf('L').workspaces).toHaveLength(402);
     const heavy = shapeOf('L').workspaces[0].apps[0];
     expect(heavy).toMatchObject({
       store: Store.GOOGLE_PLAY,

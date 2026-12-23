@@ -3,7 +3,7 @@ import { DEFAULT_WORKSPACE_ID } from '../../../src/common/tenancy/default-worksp
 
 export const BENCH_SIZES = ['S', 'M', 'L'] as const;
 export type BenchSize = (typeof BENCH_SIZES)[number];
-export type Persona = 'operator' | 'typical';
+export type Persona = 'operator' | 'typical' | 'portfolio';
 export type StatsMode = 'stale' | 'fresh';
 
 export interface AppShape {
@@ -61,10 +61,17 @@ interface SizeSpec {
   lightKeywords: number;
   lightCompetitors: number;
   lightHistory: (index: number) => number;
+  portfolio: boolean;
   poolPerMarket: number;
   chartCountries: string[];
   chartGenres: number;
 }
+
+const PORTFOLIO_APPS = 12;
+const PORTFOLIO_MARKETS: Record<Store, string[]> = {
+  [Store.APP_STORE]: ['us', 'gb'],
+  [Store.GOOGLE_PLAY]: ['us', 'gb', 'de'],
+};
 
 const spreadHistory = (index: number): number => 30 + ((index * 7919) % 336);
 
@@ -84,6 +91,7 @@ const SIZE_SPECS: Record<BenchSize, SizeSpec> = {
     lightKeywords: 50,
     lightCompetitors: 1,
     lightHistory: () => 30,
+    portfolio: false,
     poolPerMarket: 50,
     chartCountries: ['us'],
     chartGenres: 1,
@@ -108,6 +116,7 @@ const SIZE_SPECS: Record<BenchSize, SizeSpec> = {
     lightKeywords: 100,
     lightCompetitors: 2,
     lightHistory: spreadHistory,
+    portfolio: true,
     poolPerMarket: 600,
     chartCountries: ['us'],
     chartGenres: 5,
@@ -127,6 +136,7 @@ const SIZE_SPECS: Record<BenchSize, SizeSpec> = {
     lightKeywords: 80,
     lightCompetitors: 3,
     lightHistory: spreadHistory,
+    portfolio: true,
     poolPerMarket: 12_000,
     chartCountries: ['us', 'gb', 'de'],
     chartGenres: 5,
@@ -137,6 +147,9 @@ const OPERATOR_STORES: Record<OperatorApp['index'], Store> = {
   0: Store.APP_STORE,
   1: Store.GOOGLE_PLAY,
 };
+
+const storeAt = (index: number): Store =>
+  index % 2 === 0 ? Store.GOOGLE_PLAY : Store.APP_STORE;
 
 function operatorWorkspace(size: BenchSize, spec: SizeSpec): WorkspaceShape {
   return {
@@ -165,7 +178,7 @@ function lightWorkspace(
     apps: [
       {
         key: `bench-${size}-${index}-a0`,
-        store: index % 2 === 0 ? Store.GOOGLE_PLAY : Store.APP_STORE,
+        store: storeAt(index),
         markets: ['us'],
         keywordsPerMarket: spec.lightKeywords,
         competitors: spec.lightCompetitors,
@@ -173,6 +186,22 @@ function lightWorkspace(
         pooled: true,
       },
     ],
+  };
+}
+
+function portfolioWorkspace(size: BenchSize): WorkspaceShape {
+  return {
+    id: `bench-${size}-portfolio`,
+    persona: 'portfolio',
+    apps: Array.from({ length: PORTFOLIO_APPS }, (_, index) => ({
+      key: `bench-${size}-portfolio-a${index}`,
+      store: storeAt(index),
+      markets: PORTFOLIO_MARKETS[storeAt(index)],
+      keywordsPerMarket: 100,
+      competitors: 2,
+      historyDays: OPERATOR_HISTORY_DAYS,
+      pooled: false,
+    })),
   };
 }
 
@@ -185,6 +214,7 @@ export function shapeOf(size: BenchSize): DatasetShape {
       ...Array.from({ length: spec.lightWorkspaces }, (_, index) =>
         lightWorkspace(size, spec, index),
       ),
+      ...(spec.portfolio ? [portfolioWorkspace(size)] : []),
     ],
     poolPerMarket: spec.poolPerMarket,
     chartCountries: spec.chartCountries,

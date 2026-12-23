@@ -51,9 +51,6 @@ const isLaneFailure = (error: unknown, variant: DiscoveryVariant): boolean =>
   error instanceof DiscoveryLineError ||
   isSkippableError(error);
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 const listingWait = (error: unknown): string =>
   isNotFound(error)
     ? 'is gone at Apple and is requested again on the next try'
@@ -169,7 +166,8 @@ export class AscReportSync {
         return;
       }
       this.logger.warn(
-        `the keyword field import waits for the next sync: ${messageOf(error)}`,
+        'the keyword field import waits for the next sync',
+        error,
       );
     }
   }
@@ -208,9 +206,7 @@ export class AscReportSync {
         summary.rateLimited = true;
         return;
       }
-      this.logger.warn(
-        `${subject} wait for the next sync: ${messageOf(error)}`,
-      );
+      this.logger.warn(`${subject} wait for the next sync`, error);
     }
   }
 
@@ -234,7 +230,8 @@ export class AscReportSync {
         blocked.add(lane);
         if (!(error instanceof AscSegmentSizeError)) summary.failed += 1;
         this.logger.warn(
-          `report instance ${item.instance.id} waits for the next try: ${messageOf(error)}`,
+          `report instance ${item.instance.id} waits for the next try`,
+          error,
         );
       }
     }
@@ -274,7 +271,8 @@ export class AscReportSync {
       summary.failed += 1;
       if (isNotFound(error)) await this.requester.retire(request.id);
       this.logger.warn(
-        `report request ${request.id} ${listingWait(error)}: ${messageOf(error)}`,
+        `report request ${request.id} ${listingWait(error)}`,
+        error,
       );
       return [];
     }
@@ -293,7 +291,8 @@ export class AscReportSync {
     } catch (error) {
       if (error instanceof AscRateLimitedError) throw error;
       this.logger.warn(
-        `the detailed report of request ${request.id} is skipped this run: ${messageOf(error)}`,
+        `the detailed report of request ${request.id} is skipped this run`,
+        error,
       );
       return [];
     }

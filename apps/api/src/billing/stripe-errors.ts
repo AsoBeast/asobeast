@@ -6,7 +6,3 @@ export function isMissingResource(error: unknown): boolean {
     stripeError?.code === 'resource_missing' || stripeError?.statusCode === 404
   );
 }
-
-export function reasonOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}

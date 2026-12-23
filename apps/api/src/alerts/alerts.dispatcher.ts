@@ -53,7 +53,7 @@ export class AlertsDispatcher {
       await this.recordSettled(payload);
       await this.deliveries.enqueue(payload);
     } catch (error) {
-      this.logger.warn(`alert dispatch failed: ${(error as Error).message}`);
+      this.logger.warn('alert dispatch failed', error);
     }
   }
 
@@ -82,7 +82,7 @@ export class AlertsDispatcher {
     try {
       await this.collect(payload, new Date());
     } catch (error) {
-      this.logger.warn(`alert record failed: ${(error as Error).message}`);
+      this.logger.warn('alert record failed', error);
     }
   }
 

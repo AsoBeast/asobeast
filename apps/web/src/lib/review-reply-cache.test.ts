@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ReviewItem, ReviewList, ReviewReplyItem } from "@asobeast/shared";
-import { withReviewReply, withReviewRow } from "./review-reply-cache";
+import {
+  markedReply,
+  withReviewReply,
+  withReviewRow,
+} from "./review-reply-cache";
 
 const ISO = "2026-10-01T00:00:00.000Z";
 const REPLY: ReviewReplyItem = {
@@ -184,5 +188,42 @@ describe("withReviewRow", () => {
     const before = list([]);
 
     expect(withReviewRow(before, { score: 5 }, posted)).toBe(before);
+  });
+});
+
+describe("markedReply", () => {
+  const AT = "2026-10-05T00:00:00.000Z";
+
+  it("gives a review without a reply an empty one that carries the mark", () => {
+    expect(markedReply(null, true, AT)).toEqual({
+      text: "",
+      tone: null,
+      model: null,
+      generatedAt: null,
+      updatedAt: AT,
+      repliedAt: AT,
+    });
+  });
+
+  it("keeps the text and the provenance of a draft through the mark and its undo", () => {
+    const draft: ReviewReplyItem = {
+      ...REPLY,
+      tone: "friendly",
+      model: "gpt-test",
+      generatedAt: ISO,
+    };
+
+    const marked = markedReply(draft, true, AT);
+
+    expect(marked).toEqual({ ...draft, updatedAt: AT, repliedAt: AT });
+    expect(markedReply(marked, false, AT)).toEqual({
+      ...draft,
+      updatedAt: AT,
+    });
+  });
+
+  it("leaves no reply when the mark goes and no text is kept", () => {
+    expect(markedReply(markedReply(null, true, AT), false, AT)).toBeNull();
+    expect(markedReply(undefined, false, AT)).toBeNull();
   });
 });

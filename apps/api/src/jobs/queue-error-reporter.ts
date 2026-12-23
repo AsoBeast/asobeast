@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { DiscoveryService } from '@nestjs/core';
 import { QueueBase } from 'bullmq';
-import { codeOf, reasonOf, RedisOutageLog } from '../redis/redis-outage-log';
+import { codeOf, RedisOutageLog } from '../redis/redis-outage-log';
 import { discoveredQueues, discoveredWorkers } from './discovered-queues';
 
 const UNREACHABLE_CODES = new Set([
@@ -42,7 +42,7 @@ export function reportQueueError(
     outage.report(error);
     return;
   }
-  logger.error(reasonOf(error), error.stack);
+  logger.error('a queue reported an error', error);
 }
 
 @Injectable()

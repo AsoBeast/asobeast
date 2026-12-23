@@ -40,8 +40,11 @@ export class MissingMessageError extends Error {
   }
 }
 
-export const failureSummary = ({ message, error }: MessageFailure): string =>
-  `Worded in English because ${message} failed: ${reasonOf(error)}`;
+export const failureLine = ({ message }: MessageFailure): string =>
+  `Worded in English because ${message} failed`;
+
+export const failureSummary = (failure: MessageFailure): string =>
+  `${failureLine(failure)}: ${reasonOf(failure.error)}`;
 
 const reportToConsole: ReportFailure = (failure) => {
   const log =

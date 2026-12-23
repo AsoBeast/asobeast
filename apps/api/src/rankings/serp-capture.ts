@@ -172,7 +172,8 @@ export class SerpCapture {
       return stillMissing < missing.length ? again : results;
     } catch (error) {
       this.logger.warn(
-        `a second search for "${keyword.text}" in ${keyword.country} failed, so the first answer stands: ${error instanceof Error ? error.message : String(error)}`,
+        `a second search for "${keyword.text}" in ${keyword.country} failed, so the first answer stands`,
+        error,
       );
       return results;
     }

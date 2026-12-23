@@ -19,6 +19,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "new",
+        title: "Mark many reviews as replied at once",
+        text: "Answered your reviews somewhere else before? Tick them on the Reviews page of an app, or select all shown, and mark them as replied together. Drafts keep their text, and Undo takes the marks off again.",
+      },
+      {
+        kind: "new",
         title: "Replies from App Store Connect show on their own",
         text: "Connect App Store Connect, and a reply you write there appears on the review here within a day, so you no longer mark it as replied by hand. Edits and removals follow.",
       },
@@ -48,9 +53,19 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "When the mail server or your chat tool is briefly unavailable, a daily report now tries again for about eleven hours instead of a few seconds. When a daily run is stuck, every alert recorded so far goes out twelve hours after the run started, and the rest follows when the run ends.",
       },
       {
+        kind: "improved",
+        title: "Confirm your email on any device",
+        text: "Confirming your email on another device no longer signs you in there. The tab where you signed up continues by itself.",
+      },
+      {
         kind: "fixed",
         title: "One app of another team no longer stops your replies",
         text: "Posting a reply for an app that your App Store Connect key cannot see now says that the app belongs to another team. Before, it blamed the role of the key and hid the Post button on all your App Store apps. If that happened to you, press Verify on the App Store Connect card in Integrations.",
+      },
+      {
+        kind: "fixed",
+        title: "A restart no longer costs you an action alert",
+        text: "When the server restarted or lost its database at the wrong moment, an important new action could appear in the Action Center while its alert was lost. The two are now saved together, so an interrupted run catches up on both.",
       },
     ],
   },

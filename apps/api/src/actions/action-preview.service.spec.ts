@@ -141,6 +141,7 @@ describe('ActionPreviewService', () => {
       expect.stringContaining(
         'no gb metadata for app app_1 in this draft preview',
       ),
+      expect.any(Error),
     );
     debug.mockRestore();
   });

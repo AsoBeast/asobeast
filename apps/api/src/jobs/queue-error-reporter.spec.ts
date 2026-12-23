@@ -139,7 +139,7 @@ describe('QueueErrorReporter', () => {
 
     worker.emit('error', fault);
 
-    expect(failed).toHaveBeenCalledWith(fault.message, fault.stack);
+    expect(failed).toHaveBeenCalledWith('a queue reported an error', fault);
     expect(warned).not.toHaveBeenCalled();
     expect(printed).not.toHaveBeenCalled();
   });
@@ -147,14 +147,5 @@ describe('QueueErrorReporter', () => {
   it('boots past a worker host whose worker was never created', () => {
     expect(() => reporter.onApplicationBootstrap()).not.toThrow();
     expect(worker.listenerCount('error')).toBe(1);
-  });
-
-  it('names a fault that carries no message by its code', () => {
-    reporter.onApplicationBootstrap();
-    const fault = coded('EPROTO');
-
-    worker.emit('error', fault);
-
-    expect(failed).toHaveBeenCalledWith('EPROTO', fault.stack);
   });
 });

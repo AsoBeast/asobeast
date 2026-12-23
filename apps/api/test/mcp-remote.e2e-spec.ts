@@ -13,6 +13,7 @@ import type {
   CompetitorsSinceYesterday,
   RankingsComparison,
   SerpSnapshot,
+  WorkspaceReviewList,
 } from '@asobeast/shared';
 import { MCP_TOOLS } from '@asobeast/mcp-tools';
 import request, { Response } from 'supertest';
@@ -840,6 +841,81 @@ describe('Remote MCP transport (e2e)', () => {
       payload,
     });
     expect(chartFeed.events.map((event) => event.id)).not.toContain(created.id);
+  });
+
+  it('pages and filters the reviews of several apps through workspace_reviews', async () => {
+    const ownAppIds = ['reviewed-1', 'reviewed-2', 'reviewed-3'];
+    await prisma.app.createMany({
+      data: ownAppIds.map((id) => ({
+        id,
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        store: Store.GOOGLE_PLAY,
+        storeAppId: `com.example.${id}`,
+        country: 'us',
+        name: id,
+      })),
+    });
+    const at = (day: number) => new Date(Date.UTC(2026, 10, day));
+    await prisma.review.createMany({
+      data: [
+        { id: 'waiting', appId: 'reviewed-1', reviewedAt: at(4) },
+        {
+          id: 'edited',
+          appId: 'reviewed-2',
+          reviewedAt: at(3),
+          repliedAt: at(2),
+        },
+        {
+          id: 'answered',
+          appId: 'reviewed-2',
+          reviewedAt: at(1),
+          repliedAt: at(2),
+        },
+        { id: 'elsewhere', appId: 'reviewed-3', reviewedAt: at(5) },
+      ].map((review) => ({
+        ...review,
+        reviewId: `${review.id}-store`,
+        score: 1,
+        text: review.id,
+      })),
+    });
+    const read = async (input: Record<string, unknown>) => {
+      const result = await callTool('workspace_reviews', {
+        appId: ['reviewed-1', 'reviewed-2'],
+        ...input,
+      });
+      expect(result?.isError).toBeUndefined();
+      return JSON.parse(
+        result?.content?.[0].text ?? '{}',
+      ) as WorkspaceReviewList;
+    };
+    const rowsOf = ({ reviews }: WorkspaceReviewList) =>
+      reviews.map((review) => [review.id, review.app.name]);
+    const waiting = { replyState: ['needs_reply', 'updated'] };
+
+    const all = await read({});
+    const first = await read({ ...waiting, limit: 1 });
+    const second = await read({
+      ...waiting,
+      limit: 1,
+      cursor: first.nextCursor,
+    });
+
+    expect(rowsOf(all)).toEqual([
+      ['waiting', 'reviewed-1'],
+      ['edited', 'reviewed-2'],
+      ['answered', 'reviewed-2'],
+    ]);
+    expect(rowsOf(first)).toEqual([['waiting', 'reviewed-1']]);
+    expect(rowsOf(second)).toEqual([['edited', 'reviewed-2']]);
+    expect(second.nextCursor).toBeNull();
+    expect(first.counts).toEqual({
+      needsReply: 1,
+      drafted: 0,
+      replied: 1,
+      updated: 1,
+    });
+    expect(all.counts).toEqual(first.counts);
   });
 
   it('answers keyword_breakdown through the remote endpoint', async () => {

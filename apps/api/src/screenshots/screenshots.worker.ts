@@ -40,7 +40,8 @@ export class ScreenshotsWorker extends WorkerHost {
       job.attemptsMade >= (job.opts.attempts ?? 1);
     if (!final) return;
     this.logger.warn(
-      `screenshot read failed for snapshot ${job.data.snapshotId}: ${error.message}`,
+      `screenshot read failed for snapshot ${job.data.snapshotId}`,
+      error,
     );
     await this.workspace
       .runScope(requireJobScope(job), () =>

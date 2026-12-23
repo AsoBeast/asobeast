@@ -31,7 +31,7 @@ export class DefaultAlertsRun {
       failures,
       'failed to create its essential alerts',
     );
-    if (failure) this.logger.error(failure.message, failure);
+    if (failure) this.logger.error('essential alerts are missing', failure);
     return tally(results);
   }
 }

@@ -156,12 +156,13 @@ describe('McpBridge', () => {
     const bridge = bridgeFor();
 
     await bridge.serve(unreadableRequest(), recorder().res);
-    const written = JSON.stringify(reported.mock.calls);
+    const [message, failure] = reported.mock.calls[0] as [string, Error];
     reported.mockRestore();
     await bridge.onModuleDestroy();
 
-    expect(written).toContain(REDACTED);
-    expect(written).not.toContain(TOKEN);
+    expect(message).not.toContain(TOKEN);
+    expect(failure.message).toBe(`conversion failed on Bearer ${REDACTED}`);
+    expect(failure.stack).not.toContain(TOKEN);
   });
 });
 

@@ -7,7 +7,7 @@ const totals = {
   blocks: 0,
   blocksRead: 0,
   tempBlocks: 0,
-  slowestMs: 0,
+  slowestMs: 87.6,
 };
 
 const result: JobRunResult = {
@@ -35,7 +35,7 @@ describe('jobTable', () => {
     const lines = jobTable(result).split('\n');
     expect(lines[0]).toBe('S jobs, abc1234');
     expect(lines).toContain(
-      '| checks | 4321 | 1200 | 3.0 | 0.0 | 2 | checks 300, statementsPerCheck 4 |',
+      '| checks | 4321 | 1200 | 88 | 3.0 | 0.0 | 2 | checks 300, statementsPerCheck 4 |',
     );
   });
 

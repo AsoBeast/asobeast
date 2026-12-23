@@ -209,7 +209,10 @@ describe('LocalizedListingCapture', () => {
 
     expect(create).not.toHaveBeenCalled();
     expect(recordMarketRefresh).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('pl'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('pl'),
+      expect.any(Error),
+    );
     warn.mockRestore();
   });
 
@@ -480,7 +483,10 @@ describe('LocalizedListingCapture', () => {
     expect(create).toHaveBeenCalledWith({
       data: expect.objectContaining({ localization: 'fr' }) as unknown,
     });
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('nl'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('nl'),
+      expect.any(Error),
+    );
     warn.mockRestore();
   });
 
@@ -900,6 +906,7 @@ describe('LocalizedListingCapture', () => {
         expect(backfill).toHaveBeenCalledWith(APP.id, 'pl');
         expect(warn).toHaveBeenCalledWith(
           expect.stringContaining('so it is read again in the background'),
+          expect.any(Error),
         );
       } finally {
         warn.mockRestore();
@@ -918,6 +925,7 @@ describe('LocalizedListingCapture', () => {
         expect(backfill).not.toHaveBeenCalled();
         expect(warn).toHaveBeenCalledWith(
           expect.stringContaining('so it waits for the next refresh'),
+          expect.any(Error),
         );
       } finally {
         warn.mockRestore();
@@ -972,6 +980,7 @@ describe('LocalizedListingCapture', () => {
         expect(backfill).toHaveBeenCalledTimes(1);
         expect(warn).toHaveBeenCalledWith(
           expect.stringContaining('could not store the nl listing'),
+          expect.any(Error),
         );
       } finally {
         warn.mockRestore();

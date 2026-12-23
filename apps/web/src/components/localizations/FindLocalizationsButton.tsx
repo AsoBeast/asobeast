@@ -7,7 +7,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ApiError, detectAppLocalizations } from "@/lib/api";
 import { pluralize } from "@/lib/format";
-import { appKeys, invalidateLocalizationMutation } from "@/lib/queries";
+import {
+  appDetailOptions,
+  appKeys,
+  invalidateLocalizationMutation,
+} from "@/lib/queries";
 import { queuedToast } from "@/lib/queued-toast";
 import { useSingleFlight } from "@/lib/single-flight";
 
@@ -20,10 +24,16 @@ export function FindLocalizationsButton({ appId }: { appId: string }) {
 
   const detect = useMutation({
     mutationFn: () => detectAppLocalizations(appId),
-    onSuccess: ({ queued }) => {
+    onSuccess: async ({ queued }) => {
       if (queued === 0) {
+        const { delistedAt } = await queryClient.fetchQuery({
+          ...appDetailOptions(appId),
+          staleTime: 0,
+        });
         toast.info(
-          "Every language your markets read is already listed or was checked today.",
+          delistedAt
+            ? "The App Store no longer lists this app, so there is nothing to check."
+            : "Every language your markets read is already listed or was checked today.",
         );
         return;
       }

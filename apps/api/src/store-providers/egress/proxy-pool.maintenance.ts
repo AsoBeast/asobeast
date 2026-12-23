@@ -46,7 +46,8 @@ export class ProxyPoolMaintenance implements OnApplicationBootstrap {
     } catch (error) {
       this.initialized = null;
       this.logger.error(
-        `proxy pool initialization failed, store work will retry it: ${String(error)}`,
+        'proxy pool initialization failed, store work will retry it',
+        error,
       );
     }
   }

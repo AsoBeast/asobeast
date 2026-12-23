@@ -31,9 +31,7 @@ export class AlertAppIdentities {
       });
       return withAppIdentity(payload, identity);
     } catch (error) {
-      this.logger.warn(
-        `alert app identity unavailable: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn('alert app identity unavailable', error);
       return payload;
     }
   }

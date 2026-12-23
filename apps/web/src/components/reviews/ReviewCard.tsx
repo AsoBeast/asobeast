@@ -156,7 +156,9 @@ export function ReviewCard({
   review,
   twin,
   open = false,
+  selected = false,
   identity,
+  select,
   actions,
   children,
 }: {
@@ -166,7 +168,9 @@ export function ReviewCard({
   review: ReviewItem;
   twin?: ReviewTwin;
   open?: boolean;
+  selected?: boolean;
   identity?: ReactNode;
+  select?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
 }) {
@@ -181,11 +185,13 @@ export function ReviewCard({
     <article
       aria-label={reviewSubject(review, zone, twin)}
       data-open={open || undefined}
+      data-selected={selected || undefined}
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 8rem" }}
-      className="flex flex-col gap-2 p-4 data-[open]:bg-muted data-[open]:shadow-[inset_2px_0_0_var(--foreground)] max-sm:px-3"
+      className="flex flex-col gap-2 p-4 data-[open]:bg-muted data-[open]:shadow-[inset_2px_0_0_var(--foreground)] data-[selected]:bg-muted data-[selected]:shadow-[inset_2px_0_0_var(--foreground)] max-sm:px-3"
     >
       {identity}
       <div className="flex flex-wrap items-start gap-x-2.5 gap-y-1">
+        {select}
         <Stars score={review.score} />
         {title ? (
           <span

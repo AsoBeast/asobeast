@@ -2223,7 +2223,7 @@
     },
     "/apps/{id}/localizations/detect": {
       "post": {
-        "description": "Takes the localizations the markets of the app read, drops the ones the app ships and, when the home listing declares its languages, the ones in languages it does not declare, then queues one deferred store lookup per remaining localization in the first market that has a stored default listing and can probe it. A lookup records the localization as detected when the store serves a listing that differs from the default one. Spends one refresh allowance only when at least one lookup is newly queued; a localization already queued today queues nothing and spends nothing. Answers 202 with the number of lookups queued and every candidate. Answers 400 for a Google Play app, 404 for an unknown app and 429 when the refresh allowance is spent.",
+        "description": "Takes the localizations the markets of the app read, drops the ones the app ships and, when the home listing declares its languages, the ones in languages it does not declare, then queues one deferred store lookup per remaining localization in the first market that has a stored default listing and can probe it. A lookup records the localization as detected when the store serves a listing that differs from the default one. Spends one refresh allowance only when at least one lookup is newly queued; a localization already queued today, and an app its home storefront no longer lists, queue nothing and spend nothing. Answers 202 with the number of lookups queued and every candidate. Answers 400 for a Google Play app, 404 for an unknown app and 429 when the refresh allowance is spent.",
         "operationId": "LocalizationDetectionController_detect",
         "parameters": [
           {
@@ -8608,15 +8608,15 @@
       "RegisterDto": {
         "type": "object",
         "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
           "password": {
             "type": "string",
             "minLength": 10,
             "maxLength": 128,
             "description": "Password must contain at least 10 characters that are not whitespace."
-          },
-          "email": {
-            "type": "string",
-            "format": "email"
           },
           "name": {
             "type": "string",
@@ -8624,8 +8624,8 @@
           }
         },
         "required": [
-          "password",
-          "email"
+          "email",
+          "password"
         ]
       },
       "LoginDto": {

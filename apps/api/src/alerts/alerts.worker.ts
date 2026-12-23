@@ -247,7 +247,7 @@ export class AlertsWorker
     try {
       await this.prisma.alertDelivery.create({ data });
     } catch (logError) {
-      this.logger.warn(`delivery log failed: ${(logError as Error).message}`);
+      this.logger.warn('delivery log failed', logError);
     }
   }
 }

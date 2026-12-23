@@ -14,6 +14,7 @@ import {
   checkBudgets,
   jobBreaches,
   parseTimeFactor,
+  probeBreaches,
   readBudgets,
   writeBudgets,
 } from './budget-rules';
@@ -315,6 +316,23 @@ describe('job budgets', () => {
     ]);
     expect(jobBreaches(book, 'S', 5)).toEqual([
       'keyword checks have no budget at S; calibrate',
+    ]);
+  });
+});
+
+describe('probeBreaches', () => {
+  const calm = { probes: 40, failedProbes: 0, worstProbeMs: 1000 };
+
+  it('passes a probe at the wait limit', () => {
+    expect(probeBreaches(calm)).toEqual([]);
+  });
+
+  it('fails a slow probe and a failed probe', () => {
+    expect(
+      probeBreaches({ probes: 40, failedProbes: 2, worstProbeMs: 1001 }),
+    ).toEqual([
+      '2 of 40 requests failed while the actions ran',
+      'a request waited 1001 ms while the actions ran, limit 1000 ms',
     ]);
   });
 });

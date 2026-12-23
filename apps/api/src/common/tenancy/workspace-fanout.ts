@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { reasonOf } from '../../redis/redis-outage-log';
 import { CrossTenantAccess } from './cross-tenant-access';
 import { WorkspaceContext } from './workspace-context';
 
@@ -19,10 +20,10 @@ export function workspaceFailure(
 ): Error | null {
   if (failures.length === 0) return null;
   const errors = failures.map(({ workspaceId, error }) => {
-    const detail = error instanceof Error ? error.message : String(error);
-    return new Error(`workspace ${workspaceId} ${summary}: ${detail}`, {
-      cause: error,
-    });
+    return new Error(
+      `workspace ${workspaceId} ${summary}: ${reasonOf(error)}`,
+      { cause: error },
+    );
   });
   return errors.length === 1
     ? errors[0]

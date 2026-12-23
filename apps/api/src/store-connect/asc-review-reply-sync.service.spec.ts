@@ -260,7 +260,10 @@ describe('AscReviewReplySync', () => {
 
     expect(api.answeredReviews).toHaveBeenCalledTimes(2);
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('app_1'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('app_1'),
+      expect.any(Error),
+    );
   });
 
   it.each([
@@ -499,7 +502,10 @@ describe('AscReviewReplySync', () => {
       await sync.run(VISIBLE);
 
       expect(api.hasResponse).toHaveBeenCalledTimes(1);
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('app_1'));
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('app_1'),
+        expect.any(Error),
+      );
     });
 
     it('asks for no reply it cannot clear', async () => {

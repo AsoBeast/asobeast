@@ -40,7 +40,8 @@ export class TrialClaimBackfill
       () => this.claimAndReport(),
       (error) =>
         this.logger.error(
-          `could not claim the mailboxes that already had a trial, trying again: ${error.message}`,
+          'could not claim the mailboxes that already had a trial, trying again',
+          error,
         ),
     );
   }

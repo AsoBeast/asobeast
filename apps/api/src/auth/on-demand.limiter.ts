@@ -19,7 +19,7 @@ const ON_DEMAND_WINDOWS = new Map<number, RateWindow>([
   [DAY_SECONDS, 'day'],
 ]);
 
-const REFUND_ONE = `
+export const REFUND_ONE = `
 if redis.call('EXISTS', KEYS[1]) == 1 then
   redis.call('DECR', KEYS[1])
 end
@@ -44,9 +44,6 @@ export interface OnDemandCharge {
   key: string;
   at: Date;
 }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 @Injectable()
 export class OnDemandLimiter {
@@ -129,7 +126,8 @@ export class OnDemandLimiter {
       return true;
     } catch (error) {
       this.logger.warn(
-        `on-demand ${charge.action} allowance was not restored: ${messageOf(error)}`,
+        `on-demand ${charge.action} allowance was not restored`,
+        error,
       );
       return false;
     }

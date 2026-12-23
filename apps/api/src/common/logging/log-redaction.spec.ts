@@ -106,6 +106,21 @@ describe('scrubSecrets', () => {
     expect(scrubbed).toHaveProperty('statusCode', 502);
   });
 
+  it('keeps the class an error was thrown as', () => {
+    class RuleReadError extends Error {}
+
+    const scrubbed = scrubSecrets(new RuleReadError('no rows'), []);
+
+    expect(scrubbed.constructor).toBe(RuleReadError);
+    expect(Object.keys(scrubbed)).not.toContain('constructor');
+  });
+
+  it('survives an error that carries a constructor of its own', () => {
+    const error = Object.assign(new Error('no rows'), { constructor: 'odd' });
+
+    expect(scrubSecrets(error, []).message).toBe('no rows');
+  });
+
   it('walks arrays and leaves ordinary values alone', () => {
     expect(scrubSecrets({ counts: [1, 2, 3], ok: true }, [])).toEqual({
       counts: [1, 2, 3],

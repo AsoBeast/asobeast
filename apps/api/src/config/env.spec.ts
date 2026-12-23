@@ -135,6 +135,57 @@ describe('REQUEST_STATEMENT_TIMEOUT_MS', () => {
   );
 });
 
+describe('BACKGROUND_STATEMENT_TIMEOUT_MS', () => {
+  const withLimit = (value: string | undefined) =>
+    validateEnv({
+      AUTH_SECRET: 'a'.repeat(32),
+      BACKGROUND_STATEMENT_TIMEOUT_MS: value,
+    }).BACKGROUND_STATEMENT_TIMEOUT_MS;
+
+  it.each([undefined, '', '  '])(
+    'limits a background statement to five minutes when unset (%p)',
+    (value) => {
+      expect(withLimit(value)).toBe(300_000);
+    },
+  );
+
+  it('reads a limit, and 0 to turn it off', () => {
+    expect(withLimit('600000')).toBe(600_000);
+    expect(withLimit('0')).toBe(0);
+  });
+
+  it.each(['-1', 'abc', '1.5', '2147483648'])(
+    'refuses a limit of %s',
+    (value) => {
+      expect(() => withLimit(value)).toThrow();
+    },
+  );
+});
+
+describe('DATABASE_POOL_MAX', () => {
+  const withPool = (value: string | undefined) =>
+    validateEnv({
+      AUTH_SECRET: 'a'.repeat(32),
+      DATABASE_POOL_MAX: value,
+    }).DATABASE_POOL_MAX;
+
+  it.each([undefined, '', '  '])(
+    'opens at most ten connections when unset (%p)',
+    (value) => {
+      expect(withPool(value)).toBe(10);
+    },
+  );
+
+  it('reads a size, down to two connections', () => {
+    expect(withPool('25')).toBe(25);
+    expect(withPool('2')).toBe(2);
+  });
+
+  it.each(['0', '1', '-5', 'abc', '10.5'])('refuses a size of %s', (value) => {
+    expect(() => withPool(value)).toThrow();
+  });
+});
+
 describe('AI_MAX_OUTPUT_TOKENS', () => {
   const withCeiling = (value: string) =>
     validateEnv({ AUTH_SECRET: 'a'.repeat(32), AI_MAX_OUTPUT_TOKENS: value });

@@ -7,9 +7,11 @@ import {
   type Store,
 } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useViewerZone } from "@/lib/use-viewer-zone";
 import { ReplyComposer } from "./ReplyComposer";
 import { ReviewCard } from "./ReviewCard";
+import { SELECT_CELL } from "./layout-classes";
 import { reviewActionLabel, type ReviewTwin } from "./review-subject";
 
 export interface ReviewRowApp {
@@ -20,6 +22,11 @@ export interface ReviewRowApp {
   country: string;
 }
 
+export interface ReviewRowSelection {
+  selected: boolean;
+  onChange: (selected: boolean) => void;
+}
+
 export interface ReviewRowProps {
   app: ReviewRowApp;
   review: ReviewItem;
@@ -27,6 +34,7 @@ export interface ReviewRowProps {
   open: boolean;
   focusReply?: boolean;
   identity?: ReactNode;
+  selection?: ReviewRowSelection;
   onOpen: () => void;
   onClose: () => void;
   onNext?: () => void | Promise<void>;
@@ -39,6 +47,7 @@ export function ReviewRow({
   open,
   focusReply = false,
   identity,
+  selection,
   onOpen,
   onClose,
   onNext,
@@ -53,7 +62,22 @@ export function ReviewRow({
       review={review}
       twin={twin}
       open={open}
+      selected={selection?.selected}
       identity={identity}
+      select={
+        selection ? (
+          <label className={SELECT_CELL}>
+            <Checkbox
+              checked={selection.selected}
+              onCheckedChange={(checked) =>
+                selection.onChange(checked === true)
+              }
+              data-select-review={review.id}
+              aria-label={reviewActionLabel("Select", review, zone, twin)}
+            />
+          </label>
+        ) : null
+      }
       actions={
         open ? null : (
           <Button

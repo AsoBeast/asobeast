@@ -239,6 +239,8 @@ export function actionsRunDeduplicationId(workspaceId: string): string {
   return `actions~${workspaceId}`;
 }
 
+const ISO_WEEK_BUCKET = /~\d{4}-W\d{2}$/;
+
 export function isoWeekKey(date = new Date()): string {
   const day = new Date(
     Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
@@ -267,6 +269,16 @@ export function discoverKeywordJobId(
 
 export function scoreJobId(keywordId: string, bucket: string): string {
   return `score~${keywordId}~${bucket}`;
+}
+
+export function isWeeklyScore({
+  name,
+  id,
+}: {
+  name: string;
+  id?: string;
+}): boolean {
+  return name === JOBS.SCORE_KEYWORD && ISO_WEEK_BUCKET.test(id ?? '');
 }
 
 export function spiderJobId(

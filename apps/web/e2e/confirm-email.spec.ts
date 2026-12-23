@@ -1,5 +1,9 @@
 import { type Page } from "@playwright/test";
-import { seedSession } from "./plan-helpers.mts";
+import {
+  CONFIRM_POLL_ANSWERS,
+  CONFIRM_POLL_MS,
+} from "../src/lib/confirm-email-polling";
+import { fulfillJson, seedSession } from "./plan-helpers.mts";
 import { layoutBox } from "./layout-box.mts";
 import { expect, test } from "./reporting.mts";
 import { openBilling, openRegistration } from "./trial-plans.mts";
@@ -155,6 +159,139 @@ test.describe("the confirmation page", () => {
     await page.evaluate(() =>
       window.dispatchEvent(new Event("visibilitychange")),
     );
+
+    await expect(page).toHaveURL(/\/upgrade$/);
+  });
+});
+
+test.describe("the confirmation page asks by itself", () => {
+  const ME = "**/api/backend/auth/me";
+  const STATUS = "**/api/backend/auth/status";
+
+  const answerMe = (page: Page) => page.waitForResponse(ME);
+
+  async function waitAnInterval(page: Page) {
+    const answered = answerMe(page);
+    await page.clock.runFor(CONFIRM_POLL_MS);
+    await (await answered).finished();
+  }
+
+  async function openWaiting(page: Page) {
+    await openAs(page, "checkout-pending-unconfirmed");
+    await page.clock.install();
+    const answered = answerMe(page);
+    await page.goto("/confirm-email");
+    await (await answered).finished();
+  }
+
+  const setVisibility = (page: Page, state: DocumentVisibilityState) =>
+    page.evaluate((visibility) => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => visibility,
+      });
+      window.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+
+  function countReads(page: Page) {
+    const reads = { count: 0 };
+    page.on("request", (request) => {
+      if (request.url().endsWith("/api/backend/auth/me")) reads.count += 1;
+    });
+    return reads;
+  }
+
+  test("a tab that stays visible moves on once the address is confirmed elsewhere", async ({
+    page,
+  }) => {
+    await openWaiting(page);
+    await waitAnInterval(page);
+    await expect(page).toHaveURL(/\/confirm-email$/);
+    await seedViewer(page.context(), "checkout-pending");
+
+    await waitAnInterval(page);
+
+    await expect(page).toHaveURL(/\/upgrade$/);
+  });
+
+  test("a hidden tab asks nothing and moves on when it is shown again", async ({
+    page,
+  }) => {
+    await openWaiting(page);
+    await setVisibility(page, "hidden");
+    const reads = countReads(page);
+    await seedViewer(page.context(), "checkout-pending");
+
+    for (let interval = 0; interval < 3; interval += 1) {
+      await page.clock.runFor(CONFIRM_POLL_MS);
+    }
+    expect(reads.count).toBe(0);
+    await setVisibility(page, "visible");
+
+    await expect(page).toHaveURL(/\/upgrade$/);
+  });
+
+  test("a tab whose session ended keeps the card and stops asking", async ({
+    page,
+  }) => {
+    test.slow();
+    await openWaiting(page);
+    await page.route(ME, (route) =>
+      route.fulfill(
+        fulfillJson(401, {
+          statusCode: 401,
+          error: "Unauthorized",
+          message: "Not authenticated",
+          path: "/auth/me",
+          timestamp: new Date().toISOString(),
+        }),
+      ),
+    );
+    const reads = countReads(page);
+
+    for (let answers = 1; answers < CONFIRM_POLL_ANSWERS; answers += 1) {
+      await waitAnInterval(page);
+    }
+    expect(reads.count).toBe(CONFIRM_POLL_ANSWERS - 1);
+    await page.clock.runFor(CONFIRM_POLL_MS * 3);
+
+    expect(reads.count).toBe(CONFIRM_POLL_ANSWERS - 1);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Confirm your email" }),
+    ).toBeVisible();
+  });
+
+  test("a first read that fails does not leave the tab silent", async ({
+    page,
+  }) => {
+    let failed = false;
+    await page.route(ME, (route) => {
+      if (failed) return route.continue();
+      failed = true;
+      return route.abort();
+    });
+    await openAs(page, "checkout-pending-unconfirmed");
+    await page.clock.install();
+    const lost = page.waitForEvent("requestfailed", (request) =>
+      request.url().endsWith("/api/backend/auth/me"),
+    );
+    await page.goto("/confirm-email");
+    await lost;
+    await seedViewer(page.context(), "checkout-pending");
+
+    await waitAnInterval(page);
+
+    await expect(page).toHaveURL(/\/upgrade$/);
+  });
+
+  test("a sign in status that cannot be read does not leave the tab silent", async ({
+    page,
+  }) => {
+    await page.route(STATUS, (route) => route.abort());
+
+    await openWaiting(page);
+    await seedViewer(page.context(), "checkout-pending");
+    await waitAnInterval(page);
 
     await expect(page).toHaveURL(/\/upgrade$/);
   });

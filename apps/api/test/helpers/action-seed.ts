@@ -23,11 +23,19 @@ export async function seedUncoveredKeyword(
   await prisma.$executeRawUnsafe(
     'TRUNCATE TABLE "App", "Keyword" RESTART IDENTITY CASCADE',
   );
+  return seedUncoveredApp(prisma, '111', 'expense tracker');
+}
+
+export async function seedUncoveredApp(
+  prisma: PrismaClient,
+  storeAppId: string,
+  text: string,
+): Promise<UncoveredKeywordSeed> {
   const app = await prisma.app.create({
     data: {
       workspaceId: DEFAULT_WORKSPACE_ID,
       store: Store.APP_STORE,
-      storeAppId: '111',
+      storeAppId,
       country: 'us',
       name: 'Budget Planner',
     },
@@ -44,7 +52,7 @@ export async function seedUncoveredKeyword(
     },
   });
   const keyword = await prisma.keyword.create({
-    data: { text: 'expense tracker', store: Store.APP_STORE, country: 'us' },
+    data: { text, store: Store.APP_STORE, country: 'us' },
   });
   await prisma.trackedKeyword.create({
     data: {

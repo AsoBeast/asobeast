@@ -238,10 +238,10 @@ describe('EmailAlertConfirmation', () => {
 
       await service.issue(ALERT, 'owner@example.com', refund);
 
-      const [line] = error.mock.calls[0] as [string];
-      expect(line).toContain('ea_1');
-      expect(line).toContain('smtp down');
-      expect(line).not.toContain('ops@example.com');
+      expect(error).toHaveBeenCalledWith(
+        'confirmation email for alert ea_1 failed',
+        expect.objectContaining({ message: 'smtp down' }),
+      );
       error.mockRestore();
     });
 

@@ -86,7 +86,8 @@ export class PasswordResetService {
   private dispatch(email: string, token: string): void {
     void this.recovery.send(email, token).catch((error: unknown) => {
       this.logger.error(
-        `could not send the recovery email to ${email}, so the account must ask for a new link: ${reason(error)}`,
+        `could not send the recovery email to ${email}, so the account must ask for a new link`,
+        error,
       );
     });
   }
@@ -135,8 +136,4 @@ export class PasswordResetService {
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
-}
-
-function reason(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

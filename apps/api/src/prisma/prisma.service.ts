@@ -8,10 +8,10 @@ import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { Env } from '../config/env';
 import { refuseUnserved } from './database-fault';
 import {
-  RequestStatementLimit,
+  StatementLimit,
   type StatementBound,
   statementTimeoutSetting,
-} from './request-statement-limit';
+} from './statement-limit';
 
 type RawClient = Pick<PrismaClient, '$executeRaw'>;
 
@@ -42,13 +42,16 @@ function disconnectWithin(client: PrismaClient): Promise<void> {
     client.$disconnect(),
     DISCONNECT_DEADLINE_MS,
     `gave up waiting ${DISCONNECT_DEADLINE_MS} ms for open database connections`,
-  ).catch((error: unknown) => logger.warn(String(error)));
+  ).catch((error: unknown) =>
+    logger.warn('the database client did not disconnect', error),
+  );
 }
 
-function openClient(connectionString: string) {
+function openClient(connectionString: string, poolMax: number) {
   return new PrismaClient({
     adapter: new PrismaPg({
       connectionString,
+      max: poolMax,
       connectionTimeoutMillis: FREE_CONNECTION_WAIT_MS,
     }),
     transactionOptions: {
@@ -72,13 +75,11 @@ function refusingUnserved<T>(
 }
 
 function createPrismaClient(
-  connectionString: string,
-  statementLimit: RequestStatementLimit,
+  base: PrismaClient,
+  statementLimit: StatementLimit,
   workspace: WorkspaceContext,
   isolation: IsolationMonitor,
 ) {
-  const base = openClient(connectionString);
-
   return base.$extends({
     client: {
       async onModuleInit(): Promise<void> {
@@ -159,12 +160,17 @@ const ExtendedPrismaClient = class {
     isolation: IsolationMonitor,
   ) {
     return createPrismaClient(
-      config.get('DATABASE_URL', { infer: true }),
-      new RequestStatementLimit(
-        workspace,
-        config.get('REQUEST_STATEMENT_TIMEOUT_MS', { infer: true }),
-        TRANSACTION_TIMEOUT_MS,
+      openClient(
+        config.get('DATABASE_URL', { infer: true }),
+        config.get('DATABASE_POOL_MAX', { infer: true }),
       ),
+      new StatementLimit(workspace, {
+        requestMs: config.get('REQUEST_STATEMENT_TIMEOUT_MS', { infer: true }),
+        backgroundMs: config.get('BACKGROUND_STATEMENT_TIMEOUT_MS', {
+          infer: true,
+        }),
+        transactionMs: TRANSACTION_TIMEOUT_MS,
+      }),
       workspace,
       isolation,
     );

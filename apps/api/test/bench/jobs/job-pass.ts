@@ -6,7 +6,7 @@ import { DailyBudgetService } from '../../../src/jobs/daily-budget.service';
 import { RetentionService } from '../../../src/jobs/retention.service';
 import { RankingsService } from '../../../src/rankings/rankings.service';
 import { StoreIndexService } from '../../../src/store-index/store-index.service';
-import type { BenchApp } from '../app/bench-app';
+import { type BenchApp, personaAgent } from '../app/bench-app';
 import { type BenchSize, RETENTION_DAYS, shapeOf } from '../dataset/sizes';
 import { summarize } from '../measure/percentiles';
 import {
@@ -16,6 +16,7 @@ import {
 import { gitShortSha } from '../report/run-result';
 import type { CountingStoreRegistry, StoreCallCount } from './counting-store';
 import { type ActivityDelta, measureActivity } from './database-activity';
+import { probeWhile } from './request-probe';
 
 export interface JobMeasure {
   job: string;
@@ -43,6 +44,12 @@ export function historyReachesPastRetention(size: BenchSize): boolean {
     ...(operator?.apps ?? []).map((app) => app.historyDays),
   );
   return longest > RETENTION_DAYS.rankings;
+}
+
+export function portfolioIdOf(size: BenchSize): string | undefined {
+  return shapeOf(size).workspaces.find(
+    (workspace) => workspace.persona === 'portfolio',
+  )?.id;
 }
 
 interface JobRun {
@@ -125,12 +132,12 @@ function storeIndexJob(bench: BenchApp): JobRun {
   };
 }
 
-function actionsJob(bench: BenchApp): JobRun {
+function actionsJob(bench: BenchApp, workspaceId: string): JobRun {
   const workspace = bench.app.get(WorkspaceContext);
   return {
     job: 'actions',
     work: () =>
-      workspace.run(DEFAULT_WORKSPACE_ID, async () => {
+      workspace.run(workspaceId, async () => {
         const budget = await bench.app.get(DailyBudgetService).estimate();
         const result = await bench.app
           .get(ActionsGenerator)
@@ -145,6 +152,24 @@ function actionsJob(bench: BenchApp): JobRun {
           suppressedByCap: result.suppressedByCap,
         };
       }),
+  };
+}
+
+async function portfolioActionsJob(
+  bench: BenchApp,
+  workspaceId: string,
+): Promise<JobRun> {
+  const agent = await personaAgent(bench, 'portfolio');
+  const actions = actionsJob(bench, workspaceId);
+  return {
+    job: 'portfolioActions',
+    work: async () => {
+      const [detail, reading] = await probeWhile(
+        { ask: async () => (await agent.get('/auth/me')).status },
+        actions.work,
+      );
+      return { ...detail, ...reading };
+    },
   };
 }
 
@@ -183,10 +208,12 @@ export async function runJobPass(
   jobs.push(
     withPerCheck(await measureJob(observer, checksJob(bench, checkIds))),
   );
+  const portfolioId = portfolioIdOf(size);
   for (const run of [
     retentionJob(bench),
     storeIndexJob(bench),
-    actionsJob(bench),
+    actionsJob(bench, DEFAULT_WORKSPACE_ID),
+    ...(portfolioId ? [await portfolioActionsJob(bench, portfolioId)] : []),
   ]) {
     jobs.push(await measureJob(observer, run));
   }

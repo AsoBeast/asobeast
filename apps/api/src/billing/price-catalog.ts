@@ -12,7 +12,6 @@ import {
   type PaidPlanName,
 } from '@asobeast/shared';
 import { Env } from '../config/env';
-import { reasonOf } from './stripe-errors';
 import { StripeService } from './stripe.service';
 
 export class UnknownPriceError extends Error {
@@ -203,7 +202,8 @@ export class PriceCatalog implements OnModuleInit {
       );
     } catch (error) {
       this.logger.error(
-        `price catalog could not be resolved from stripe: ${reasonOf(error)}`,
+        'price catalog could not be resolved from stripe',
+        error,
       );
     }
   }

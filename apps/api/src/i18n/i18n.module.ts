@@ -1,6 +1,7 @@
 import { Logger, Module } from '@nestjs/common';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import {
+  failureLine,
   failureSummary,
   MissingMessageError,
   translator,
@@ -10,14 +11,14 @@ import {
 
 const logger = new Logger(Translator.name);
 
-const reportThrough =
+export const reportThrough =
   (tracking: ErrorTracking): ReportFailure =>
   (failure) => {
     if (failure.error instanceof MissingMessageError) {
       logger.warn(failureSummary(failure));
       return;
     }
-    logger.error(failureSummary(failure));
+    logger.error(failureLine(failure), failure.error);
     tracking.capture(failure.error, { tags: { message: failure.message } });
   };
 

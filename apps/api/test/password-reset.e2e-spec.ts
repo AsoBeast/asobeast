@@ -200,6 +200,16 @@ describe('Account recovery for a customer who forgot their password', () => {
     expect(sent[0].to).toBe(KNOWN);
   });
 
+  it('emails an account that already has an invisible character in its address', async () => {
+    const email = 'own\u200ber@example.com';
+    await prisma.user.update({ where: { email: KNOWN }, data: { email } });
+
+    await forgot(email).expect(204);
+
+    await delivered(1);
+    expect(sent[0].to).toBe(email);
+  });
+
   it('stores only a hash of the recovery token', async () => {
     await forgot(KNOWN).expect(204);
     await delivered(1);

@@ -32,6 +32,7 @@ import {
   type DefaultAlertsTally,
 } from './default-alerts-run';
 import { DigestDispatcher } from './digest.dispatcher';
+import { heapNow, heapReport } from './heap-use';
 import { reportJobFailure } from './job-failure';
 import { requireJobScope } from './job-workspace';
 import { DailyCompletePayload, JOBS, QUEUES } from './jobs.types';
@@ -114,10 +115,20 @@ export class PipelineWorker
   }
 
   async process(job: Job): Promise<void> {
-    await this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
-      'the scheduled pipeline spans every workspace before scoping to each',
-      () => this.dispatch(job),
-    );
+    const startedAt = Date.now();
+    try {
+      await this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
+        'the scheduled pipeline spans every workspace before scoping to each',
+        () => this.dispatch(job),
+      );
+    } finally {
+      const { level, message } = heapReport(
+        job,
+        Date.now() - startedAt,
+        heapNow(),
+      );
+      this.logger[level](message);
+    }
   }
 
   private async dispatch(job: Job): Promise<void> {

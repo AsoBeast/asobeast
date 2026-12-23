@@ -1,9 +1,10 @@
-import { IsEmail, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 import { RegisterRequest } from '@asobeast/shared';
+import { IsMailAddress } from './mail-address.decorator';
 import { IsPassword } from './password.decorator';
 
 export class RegisterDto implements RegisterRequest {
-  @IsEmail()
+  @IsMailAddress()
   email!: string;
 
   @IsPassword()

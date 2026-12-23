@@ -8,16 +8,21 @@ const LONGEST_TIMER_MS = 2_147_483_647;
 
 export interface StatementBound {
   statementMs: number;
+  transactionMs?: number;
+}
+
+export interface StatementLimits {
+  requestMs: number;
+  backgroundMs: number;
   transactionMs: number;
 }
 
 type TimedOptions = { timeout?: number };
 
-export class RequestStatementLimit {
+export class StatementLimit {
   constructor(
     private readonly workspace: WorkspaceContext,
-    private readonly limitMs: number,
-    private readonly defaultTransactionMs: number,
+    private readonly limits: StatementLimits,
   ) {}
 
   run<T, O extends TimedOptions>(
@@ -28,21 +33,31 @@ export class RequestStatementLimit {
     ) => Promise<T>,
   ): Promise<T> {
     const bound = this.inScope(options?.timeout);
-    const timed = bound
-      ? { ...options, timeout: bound.transactionMs }
-      : options;
+    const timed =
+      bound?.transactionMs === undefined
+        ? options
+        : { ...options, timeout: bound.transactionMs };
     return transaction(bound, timed).catch(stopLongStatement(bound));
   }
 
   inScope(transactionTimeoutMs?: number): StatementBound | undefined {
-    if (!this.workspace.servesRequest || this.limitMs === 0) return undefined;
-    const statementMs = Math.max(this.limitMs, transactionTimeoutMs ?? 0);
+    if (this.workspace.servesRequest) {
+      return this.inRequest(transactionTimeoutMs);
+    }
+    const { backgroundMs } = this.limits;
+    return backgroundMs === 0 ? undefined : { statementMs: backgroundMs };
+  }
+
+  private inRequest(transactionTimeoutMs?: number): StatementBound | undefined {
+    const { requestMs, transactionMs } = this.limits;
+    if (requestMs === 0) return undefined;
+    const statementMs = Math.max(requestMs, transactionTimeoutMs ?? 0);
     return {
       statementMs,
       transactionMs: Math.min(
         LONGEST_TIMER_MS,
         Math.max(
-          transactionTimeoutMs ?? this.defaultTransactionMs,
+          transactionTimeoutMs ?? transactionMs,
           statementMs + ROLLBACK_MARGIN_MS,
         ),
       ),

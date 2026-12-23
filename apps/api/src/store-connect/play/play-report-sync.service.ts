@@ -240,9 +240,7 @@ export class PlayReportSync {
       } catch (error) {
         const outcome = fileOutcome(error);
         if (!outcome) throw error;
-        this.logger.warn(
-          `${file.object.name} waits for the next try: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        this.logger.warn(`${file.object.name} waits for the next try`, error);
         if (outcome === 'forbidden') {
           await this.prisma.storeReportRequest.update({
             where: { id: target.requestId },

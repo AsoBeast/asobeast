@@ -145,6 +145,7 @@ import {
   findReview,
   guidelinesOf,
   listReviews,
+  markReplies,
   patchReply,
   postReply,
   REPLY_POST_COOKIE,
@@ -339,6 +340,7 @@ import type {
   AppAnnotationCreateRequest,
   AppAnnotationItem,
   AppDetail,
+  ReviewReplyBulkMarkRequest,
   ReviewReplyDraftRequest,
   ReviewTranslationRequest,
   ReviewReplyGuidelines,
@@ -5893,6 +5895,11 @@ const routes: Route[] = [
     method: "POST",
     pattern: /^\/apps\/([^/]+)\/localizations\/detect$/,
     handler: ([id], req, res) => {
+      const app = fieldAppFor(id, undefined, req, res);
+      if (!app) return;
+      if (hasCookie(req, DELISTED_COOKIE, id)) {
+        return json(res, 202, { queued: 0, candidates: [] });
+      }
       if (hasCookie(req, "detect_refused", "1")) {
         return json(
           res,
@@ -5900,8 +5907,6 @@ const routes: Route[] = [
           errorEnvelope(429, req.url ?? "/", DETECT_REFUSED_MESSAGE),
         );
       }
-      const app = fieldAppFor(id, undefined, req, res);
-      if (!app) return;
       json(res, 202, detectLocalizations(id, app.dataset.detail.country));
     },
   },
@@ -6393,6 +6398,20 @@ const routes: Route[] = [
         replyAnswer(res, path, 200, () => ({
           guidelines: setGuidelines(id, body.guidelines ?? ""),
         }));
+      });
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/apps\/([^/]+)\/reviews\/replied$/,
+    handler: ([id], req, res) => {
+      withBody<ReviewReplyBulkMarkRequest>(req, res, (body) => {
+        const path = req.url ?? "/";
+        const dataset = DATASETS[id];
+        if (!dataset) return json(res, 404, errorEnvelope(404, path));
+        replyAnswer(res, path, 200, () =>
+          markReplies(id, dataset.detail.store, dataset.reviews, body),
+        );
       });
     },
   },

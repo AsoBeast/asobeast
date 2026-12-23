@@ -285,6 +285,7 @@ describe('ReviewSpikeAlerts.themesFor', () => {
     expect([...themes]).toEqual([['2026-11-03', THEME]]);
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('app_1 on 2026-11-02'),
+      expect.any(Error),
     );
   });
 

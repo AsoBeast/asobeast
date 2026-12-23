@@ -132,15 +132,22 @@ export function clearOnDemandCounters(app: INestApplication): Promise<void> {
   return clearKeys(app, 'asobeast:on-demand:*');
 }
 
+const THROTTLE_NAMESPACE = 'asobeast:throttle:*';
+
 const RATE_LIMIT_NAMESPACES = [
-  'asobeast:throttle:*',
+  THROTTLE_NAMESPACE,
   'asobeast:rate:*',
   'asobeast:concurrency:*',
   'asobeast:credentials:*',
   'asobeast:abuse:*',
   'asobeast:recovery:*',
   'asobeast:confirmation:*',
+  'asobeast:signup:*',
 ];
+
+export function clearThrottleCounters(app: INestApplication): Promise<void> {
+  return clearKeys(app, THROTTLE_NAMESPACE);
+}
 
 export async function clearRateLimitCounters(
   app: INestApplication,

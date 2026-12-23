@@ -95,7 +95,7 @@ export class TesseractOcrEngine implements OcrEngine, OnModuleDestroy {
     if (this.thread !== null) return this.thread;
     const thread = new Worker(THREAD_FILE);
     thread.on('error', (error: Error) =>
-      this.logger.warn(`the ocr thread failed: ${error.message}`),
+      this.logger.warn('the ocr thread failed', error),
     );
     thread.once('exit', () => {
       if (this.thread === thread) this.thread = null;

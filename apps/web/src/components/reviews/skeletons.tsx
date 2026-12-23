@@ -11,6 +11,7 @@ import {
   REVIEWS_GRID,
   REVIEWS_MAIN,
   REVIEWS_RAIL,
+  SELECT_ALL_ROW,
 } from "./layout-classes";
 
 const DISTRIBUTION_ROWS = 5;
@@ -43,9 +44,20 @@ export function ReplyStatsSkeleton({ children }: { children?: ReactNode }) {
   );
 }
 
-export function ReviewsListSkeleton() {
+export function ReviewsListSkeleton({
+  selectable = false,
+}: {
+  selectable?: boolean;
+}) {
   return (
     <div className="flex flex-col divide-y divide-border-subtle">
+      {selectable ? (
+        <div>
+          <div className={SELECT_ALL_ROW}>
+            <Skeleton className="h-4 w-32" />
+          </div>
+        </div>
+      ) : null}
       {Array.from({ length: REVIEW_ROWS }).map((_, index) => (
         <div key={index} className="flex flex-col gap-2 p-4 max-sm:px-3">
           <Skeleton className="h-5 w-48 max-w-full" />
@@ -103,7 +115,7 @@ export function ReviewsPageSkeleton() {
             </CardHeader>
             <CardContent className="px-0">
               <ReplyStatsSkeleton />
-              <ReviewsListSkeleton />
+              <ReviewsListSkeleton selectable />
             </CardContent>
           </Card>
         </div>

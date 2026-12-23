@@ -230,7 +230,8 @@ export class InstanceMetricsCollector {
       if (!this.unreadableReportLogged) {
         this.unreadableReportLogged = true;
         this.logger.warn(
-          `the last billing reconciliation report is unreadable, so no orphan subscriptions are reported: ${error instanceof Error ? error.message : String(error)}`,
+          'the last billing reconciliation report is unreadable, so no orphan subscriptions are reported',
+          error,
         );
       }
       return NO_ORPHANS;
@@ -329,7 +330,8 @@ export class InstanceMetricsCollector {
       return await work();
     } catch (error) {
       this.logger.warn(
-        `${measure} could not be collected, so this scrape reports it as unknown rather than failing: ${error instanceof Error ? error.message : String(error)}`,
+        `${measure} could not be collected, so this scrape reports it as unknown rather than failing`,
+        error,
       );
       return fallback;
     }

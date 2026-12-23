@@ -95,17 +95,26 @@ export function scrubText(text: string, literals: readonly string[]): string {
   return redactQueryCredentials(redactUrlCredentials(scrubbed, REDACTED));
 }
 
+export function keepErrorClass(copy: Error, original: Error): Error {
+  return Object.defineProperty(copy, 'constructor', {
+    value: original.constructor,
+    writable: true,
+    configurable: true,
+  });
+}
+
 function scrubError(
   error: Error,
   literals: readonly string[],
   depth: number,
   seen: WeakSet<object>,
 ): Error {
-  const scrubbed = new Error(scrubText(error.message, literals), {
+  const scrubbed = new Error(scrubText(String(error.message), literals), {
     cause: walk(error.cause, literals, depth + 1, seen),
   });
   scrubbed.name = error.name;
   if (error.stack) scrubbed.stack = scrubText(error.stack, literals);
+  keepErrorClass(scrubbed, error);
   const own = walk({ ...error }, literals, depth + 1, seen);
   return own !== null && typeof own === 'object'
     ? Object.assign(scrubbed, own)
