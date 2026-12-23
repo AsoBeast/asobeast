@@ -119,6 +119,7 @@ function harness(options: Options = {}) {
     currentReview: jest.fn().mockResolvedValue({ rating: 2, reply: null }),
   };
   const play = {
+    signIn: jest.fn().mockResolvedValue(undefined),
     currentReply: jest.fn().mockResolvedValue({ checked: true, reply: null }),
     reply: jest.fn().mockResolvedValue({ replyText: 'x', lastEdited: EDITED }),
   };
@@ -609,6 +610,32 @@ describe('ReviewReplyPoster', () => {
 
       expect(apple.asc.respond).not.toHaveBeenCalled();
       expect(google.play.reply).not.toHaveBeenCalled();
+    });
+
+    it('posts nothing when signing in to google left no time to post it', async () => {
+      const { poster, play } = harness({ store: 'GOOGLE_PLAY' });
+      play.signIn.mockImplementation(() => {
+        jest.setSystemTime(EDITED.getTime() + POST_STARTS_WITHIN_MS + 1);
+        return Promise.resolve();
+      });
+
+      await expect(poster.post('app-1', 'rev-1', 'user-1')).rejects.toThrow(
+        'Google Play answered too slowly',
+      );
+      expect(play.reply).not.toHaveBeenCalled();
+    });
+
+    it('never says a reply may be posted when only the sign in got no answer', async () => {
+      const { poster, play } = harness({ store: 'GOOGLE_PLAY' });
+      play.signIn.mockRejectedValue(new GcsUnreachableError('timeout'));
+
+      const refusal: unknown = await poster
+        .post('app-1', 'rev-1', 'user-1')
+        .catch((error: unknown) => error);
+
+      expect(refusal).toBeInstanceOf(Error);
+      expect((refusal as Error).message).not.toMatch(/may/);
+      expect(play.reply).not.toHaveBeenCalled();
     });
 
     it('posts when the review was read in time', async () => {
