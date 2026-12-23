@@ -37,7 +37,7 @@ const EMPTY_TAB_WORDS: Record<EmptyTab, { title: string; body: string }> = {
   },
   "none-replied": {
     title: "Nothing replied yet",
-    body: "No review of this period has a reply.",
+    body: "No review of this period has a reply. One edited after your reply is under To answer.",
   },
 };
 
