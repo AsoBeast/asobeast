@@ -15,6 +15,52 @@ import { EmailConfirmedCard } from "./EmailConfirmedCard";
 import { useAuth } from "./use-auth";
 import { useSessionEntry } from "./use-session-entry";
 
+function NewLinkButton() {
+  const resend = useMutation({ mutationFn: resendVerification });
+  const resendOnce = useSingleFlight(resend);
+  const locked = resend.isPending || resend.isSuccess;
+
+  return (
+    <>
+      <Button
+        variant="outline"
+        aria-disabled={locked || undefined}
+        onClick={() => {
+          if (!locked) resendOnce();
+        }}
+      >
+        {resend.isPending ? <Loader2 className="animate-spin" /> : null}
+        {resend.isSuccess ? "New link sent" : "Send me a new link"}
+      </Button>
+      {resend.isError ? (
+        <p className="text-dense text-destructive">
+          {resendRefusal(resend.error)}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function AfterRefusal() {
+  const { authenticated } = useAuth();
+  const viewer = useQuery({
+    ...authMeOptions,
+    enabled: authenticated,
+    staleTime: 0,
+  });
+
+  if (viewer.isLoading) return null;
+  if (!viewer.data?.emailVerified) return <NewLinkButton />;
+  return (
+    <>
+      <p className="text-dense">Your email is already confirmed.</p>
+      <Button asChild variant="outline">
+        <Link href={entryDestination(viewer.data, null)}>Continue</Link>
+      </Button>
+    </>
+  );
+}
+
 export function VerifyEmailContent() {
   const token = useSearchParams().get("token") ?? "";
 
@@ -25,17 +71,6 @@ export function VerifyEmailContent() {
   });
   const confirmOnce = useSingleFlight(mutation);
   const confirmLocked = mutation.isPending || mutation.isSuccess;
-
-  const { authenticated } = useAuth();
-  const viewer = useQuery({
-    ...authMeOptions,
-    enabled: mutation.isError && authenticated,
-    staleTime: 0,
-  });
-
-  const resend = useMutation({ mutationFn: resendVerification });
-  const resendOnce = useSingleFlight(resend);
-  const resendLocked = resend.isPending || resend.isSuccess;
 
   if (token === "") {
     return (
@@ -59,8 +94,6 @@ export function VerifyEmailContent() {
       ? mutation.error.envelope.message
       : "That confirmation link is no longer valid.";
 
-  const resendReason = resendRefusal(resend.error);
-
   return (
     <AuthCard
       title="Confirm your email"
@@ -79,34 +112,7 @@ export function VerifyEmailContent() {
         {mutation.isError ? (
           <>
             <p className="text-dense text-destructive">{reason}</p>
-            {viewer.isLoading ? null : viewer.data?.emailVerified ? (
-              <>
-                <p className="text-dense">Your email is already confirmed.</p>
-                <Button asChild variant="outline">
-                  <Link href={entryDestination(viewer.data, null)}>
-                    Continue
-                  </Link>
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  variant="outline"
-                  aria-disabled={resendLocked || undefined}
-                  onClick={() => {
-                    if (!resendLocked) resendOnce();
-                  }}
-                >
-                  {resend.isPending ? (
-                    <Loader2 className="animate-spin" />
-                  ) : null}
-                  {resend.isSuccess ? "New link sent" : "Send me a new link"}
-                </Button>
-                {resend.isError ? (
-                  <p className="text-dense text-destructive">{resendReason}</p>
-                ) : null}
-              </>
-            )}
+            <AfterRefusal />
           </>
         ) : null}
       </AuthActions>
