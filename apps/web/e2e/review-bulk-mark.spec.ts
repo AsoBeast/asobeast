@@ -449,6 +449,27 @@ test("Undo after the filter changed puts the counts right", async ({
   await expect(tab(page, /Replied/)).toContainText("2");
 });
 
+async function openEveryApp(page: Page) {
+  await page
+    .locator('[data-slot="sidebar"]')
+    .getByRole("link", { name: "Reviews", exact: true })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/reviews$/);
+  const rows = page.getByRole("main").getByRole("article");
+  await expect(rows).not.toHaveCount(0);
+  await page.route(EVERY_APP, async (route) => {
+    const response = await route.fetch();
+    const list = (await response.json()) as WorkspaceReviewList;
+    const undone = { ...list.reviews[0], id: "undone", text: "Waiting again." };
+    await route.fulfill({
+      response,
+      json: { ...list, reviews: [undone, ...list.reviews.slice(0, 3)] },
+    });
+  });
+  return rows;
+}
+
 test("Undo pressed on the Reviews page brings the reviews back there", async ({
   page,
 }) => {
@@ -456,29 +477,33 @@ test("Undo pressed on the Reviews page brings the reviews back there", async ({
   await box(page, "Casey").check();
   await markButton(page).click();
   await expect(undo(page)).toBeVisible();
-  await page
-    .locator('[data-slot="sidebar"]')
-    .getByRole("link", { name: "Reviews", exact: true })
-    .first()
-    .click();
-  await expect(page).toHaveURL(/\/reviews$/);
-  await expect(page.getByRole("main").getByRole("article")).not.toHaveCount(0);
-  await page.route(EVERY_APP, async (route) => {
-    const response = await route.fetch();
-    const list = (await response.json()) as WorkspaceReviewList;
-    const [first] = list.reviews;
-    await route.fulfill({
-      response,
-      json: {
-        ...list,
-        reviews: [{ ...first, id: "undone", text: "Waiting again." }],
-        nextCursor: null,
-      },
-    });
-  });
+  await openEveryApp(page);
 
   await undo(page).click();
 
+  await expect(page.getByText("Waiting again.")).toBeVisible();
+});
+
+test("Undo beside an open reply brings the reviews back once it closes", async ({
+  page,
+}) => {
+  await open(page, FEW);
+  await box(page, "Casey").check();
+  await markButton(page).click();
+  await expect(undo(page)).toBeVisible();
+  const rows = await openEveryApp(page);
+  await rows
+    .first()
+    .getByRole("button", { name: /^Reply/ })
+    .click();
+  const composer = page.getByRole("region", { name: "Reply to review" });
+  await composer.getByRole("textbox", { name: "Reply text" }).fill("Typing");
+
+  await undo(page).click();
+
+  await expect(composer.getByRole("textbox")).toHaveValue("Typing");
+  await expect(page.getByText("Waiting again.")).toHaveCount(0);
+  await composer.getByRole("button", { name: "Close" }).click();
   await expect(page.getByText("Waiting again.")).toBeVisible();
 });
 
