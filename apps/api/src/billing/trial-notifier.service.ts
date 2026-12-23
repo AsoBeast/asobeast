@@ -107,35 +107,56 @@ export class TrialNotifier {
 
     let sent = 0;
     for (const workspace of trials) {
-      const day = noticeDayOf(workspace, now);
-      if (day === null) continue;
-      if (
-        day === TRIAL_ENDED_NOTICE &&
-        (isEntitled(workspace, now) ||
-          declineAlreadyMailed(workspace) ||
-          endedTooLongAgo(workspace, now))
-      ) {
-        await this.record(workspace.id, { trialNoticeDay: TRIAL_ENDED_NOTICE });
-        continue;
-      }
-
-      const outcome = await this.notifier.notify(
-        workspace.id,
-        `trial.day${day}`,
-        trialNotice(day, this.contextOf(workspace, now)),
+      sent += await this.countSent(workspace.id, () =>
+        this.notifyTrial(workspace, now),
       );
-      if (!noticeSettled(outcome)) continue;
-
-      if (day === TRIAL_ENDED_NOTICE && firstChargeFailed(workspace)) {
-        await this.startDeclineReminders(workspace.id, now);
-      }
-      await this.record(workspace.id, { trialNoticeDay: day });
-      if (outcome === 'delivered') sent += 1;
     }
 
     sent += await this.notifyRefused();
     if (sent > 0) this.logger.log(`sent ${sent} trial notices`);
     return sent;
+  }
+
+  private async countSent(
+    workspaceId: string,
+    notify: () => Promise<boolean>,
+  ): Promise<number> {
+    try {
+      return (await notify()) ? 1 : 0;
+    } catch (error) {
+      this.logger.error(
+        `trial notice for workspace ${workspaceId} failed`,
+        error,
+      );
+      return 0;
+    }
+  }
+
+  private async notifyTrial(workspace: TrialRow, now: Date): Promise<boolean> {
+    const day = noticeDayOf(workspace, now);
+    if (day === null) return false;
+    if (
+      day === TRIAL_ENDED_NOTICE &&
+      (isEntitled(workspace, now) ||
+        declineAlreadyMailed(workspace) ||
+        endedTooLongAgo(workspace, now))
+    ) {
+      await this.record(workspace.id, { trialNoticeDay: TRIAL_ENDED_NOTICE });
+      return false;
+    }
+
+    const outcome = await this.notifier.notify(
+      workspace.id,
+      `trial.day${day}`,
+      trialNotice(day, this.contextOf(workspace, now)),
+    );
+    if (!noticeSettled(outcome)) return false;
+
+    if (day === TRIAL_ENDED_NOTICE && firstChargeFailed(workspace)) {
+      await this.startDeclineReminders(workspace.id, now);
+    }
+    await this.record(workspace.id, { trialNoticeDay: day });
+    return outcome === 'delivered';
   }
 
   private async notifyRefused(): Promise<number> {
@@ -150,16 +171,20 @@ export class TrialNotifier {
 
     let sent = 0;
     for (const { id } of refused) {
-      const outcome = await this.notifier.notify(
-        id,
-        'trial.refused',
-        trialRefused(),
-      );
-      if (!noticeSettled(outcome)) continue;
-      await this.record(id, { trialNoticeDay: TRIAL_ENDED_NOTICE });
-      if (outcome === 'delivered') sent += 1;
+      sent += await this.countSent(id, () => this.notifyRefusal(id));
     }
     return sent;
+  }
+
+  private async notifyRefusal(workspaceId: string): Promise<boolean> {
+    const outcome = await this.notifier.notify(
+      workspaceId,
+      'trial.refused',
+      trialRefused(),
+    );
+    if (!noticeSettled(outcome)) return false;
+    await this.record(workspaceId, { trialNoticeDay: TRIAL_ENDED_NOTICE });
+    return outcome === 'delivered';
   }
 
   private startDeclineReminders(workspaceId: string, now: Date) {

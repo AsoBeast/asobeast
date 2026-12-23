@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { Env } from '../config/env';
@@ -142,6 +143,35 @@ describe('TrialNotifier', () => {
 
     await expect(notifier.sweep(START)).resolves.toBe(0);
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('goes on with every other workspace when one cannot be recorded', async () => {
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    const { notifier, notify, update } = build(
+      true,
+      [row({ id: 'ws_broken' }), row({ id: 'ws_next' })],
+      [{ id: 'ws_refused_broken' }, { id: 'ws_refused' }],
+    );
+    update.mockImplementation(({ where }: { where: { id: string } }) =>
+      where.id.endsWith('broken')
+        ? Promise.reject(new Error('row is locked'))
+        : Promise.resolve({}),
+    );
+
+    await expect(notifier.sweep(START)).resolves.toBe(2);
+
+    expect(notify.mock.calls.map(([id]: string[]) => id)).toEqual([
+      'ws_broken',
+      'ws_next',
+      'ws_refused_broken',
+      'ws_refused',
+    ]);
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(error).toHaveBeenCalledWith(
+      'trial notice for workspace ws_broken failed',
+      expect.any(Error),
+    );
+    error.mockRestore();
   });
 
   it('closes the milestone when there is nobody to email, so it stops retrying', async () => {
