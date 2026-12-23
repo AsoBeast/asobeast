@@ -49,7 +49,7 @@ describe('reviewThemes', () => {
     ];
 
     expect(complaintsOf(reviews, ['pl'])).toEqual([
-      'działa zamiast aktualizacji',
+      'nie działa zamiast aktualizacji',
     ]);
   });
 
@@ -151,8 +151,8 @@ describe('reviewThemes', () => {
     ];
 
     expect(complaintsOf(reviews, [])).toEqual([
-      'aregles sus bugs',
       'basuea como puede',
+      'no aregles sus bugs',
     ]);
   });
 
@@ -165,14 +165,15 @@ describe('reviewThemes', () => {
     expect(complaintsOf(reviews, [])).toEqual(['вылетает при запуске']);
   });
 
-  it('drops a russian negation at the edge of a theme as it drops a german or polish one', () => {
+  it('keeps a russian negation at the edge of a theme as it keeps a german or polish one', () => {
     const reviews = [
       ...times(6, 'Не работает синхронизация на телефоне', 1),
       ...PRAISED,
     ];
 
     expect(complaintsOf(reviews, [])).toEqual([
-      'работает синхронизация на телефоне',
+      'не работает синхронизация',
+      'синхронизация на телефоне',
     ]);
   });
 
@@ -246,6 +247,102 @@ describe('reviewThemes', () => {
 
     expect(reviewThemes([], [], OPTIONS)).toEqual([]);
     expect(reviewThemes(one, one, OPTIONS)).toEqual([]);
+  });
+});
+
+describe('reviewThemes with negations and short words', () => {
+  const themesOf = (
+    texts: Record<string, number>,
+    languages: readonly string[],
+    praise = 'Rapido y claro',
+  ) => {
+    const low = Object.entries(texts).flatMap(([text, count]) =>
+      Array.from({ length: count }, () => text),
+    );
+    const reviews = [
+      ...low.map((text, index) => ({
+        id: `low-${index}`,
+        title: null,
+        text,
+        score: 1,
+      })),
+      ...Array.from({ length: 60 }, (_, index) => ({
+        id: `high-${index}`,
+        title: null,
+        text: praise,
+        score: 5,
+      })),
+    ];
+    return reviewThemes(reviews, reviews, {
+      languages,
+      negativeScoreMax: 2,
+      ignored: themeIgnoredWords('Focus Timer'),
+    })
+      .filter(({ kind }) => kind === 'complaint')
+      .map(({ phrase, mentions }) => [phrase, mentions]);
+  };
+
+  it.each([
+    ['es', 'No funciona la cuenta', 'no funciona la cuenta'],
+    ['ar', 'التطبيق لا يعمل', 'لا يعمل'],
+    ['id', 'Tidak bisa login', 'tidak bisa login'],
+    ['en', 'It does not sync', 'not sync'],
+    ['en', 'I cant login', 'cant login'],
+    [
+      'de',
+      'Synchronisation funktioniert nicht',
+      'synchronisation funktioniert nicht',
+    ],
+    ['fr', 'La synchro ne marche pas', 'synchro ne marche pas'],
+    ['pl', 'Logowanie nie działa', 'logowanie nie działa'],
+  ])('keeps the negation of a %s complaint', (language, text, phrase) => {
+    expect(themesOf({ [text]: 9 }, [language])).toEqual([[phrase, 9]]);
+  });
+
+  it('never shows a mostly negated phrase without its negation', () => {
+    const themes = themesOf({ 'No me funciona la cuenta': 9 }, ['es']);
+
+    expect(themes).toContainEqual(['no me funciona', 9]);
+    expect(themes).not.toContainEqual(['funciona la cuenta', 9]);
+  });
+
+  it('still shows a phrase that is negated only now and then', () => {
+    const themes = themesOf(
+      { 'Cuenta bloqueada': 8, 'No tengo cuenta bloqueada': 2 },
+      ['es'],
+    );
+
+    expect(themes).toContainEqual(['cuenta bloqueada', 10]);
+  });
+
+  it.each([
+    ['ja', '広告'],
+    ['zh', '闪退'],
+    ['ko', '오류'],
+  ])('reads a %s word of two characters', (language, word) => {
+    expect(themesOf({ [word]: 12 }, [language])).toEqual([[word, 12]]);
+  });
+
+  it.each([
+    ['ja', '最高'],
+    ['zh', '很好'],
+    ['ko', '최악'],
+    ['en', 'tv'],
+  ])('leaves out %s words that say nothing', (language, word) => {
+    expect(themesOf({ [word]: 12 }, [language])).toEqual([]);
+  });
+
+  it('drops the informal function words of Indonesian reviews', () => {
+    const phrases = themesOf({ 'tapi saldo hilang padahal udah transfer': 6 }, [
+      'id',
+    ]).map(([phrase]) => phrase as string);
+
+    expect(phrases.length).toBeGreaterThan(0);
+    for (const phrase of phrases) {
+      const words = phrase.split(' ');
+      expect(['tapi', 'padahal', 'udah']).not.toContain(words[0]);
+      expect(['tapi', 'padahal', 'udah']).not.toContain(words.at(-1));
+    }
   });
 });
 

@@ -11,7 +11,7 @@ import {
   ReviewThemeKind,
   tokenize,
 } from '@asobeast/shared';
-import { MinableReview, reviewPhrases } from '../keywords/review-mining';
+import { MinableReview, negatablePhrases } from '../keywords/review-mining';
 import { textLanguages } from '../common/text-language';
 
 export const REVIEW_THEMES_CAP = QUERY_BOUNDS.reviewsLimit.max;
@@ -41,6 +41,7 @@ const IGNORED_WORDS = `
   something nothing someone everyone experience give gave come came go going
   went take took look looks put let lets able add added help
   cant dont wont doesnt didnt isnt wasnt arent im ive id youre theres thats
+  很好 不错 非常好 垃圾 最高 最悪 良い いい 好き 최고 최악 좋다 좋음 별로 굿
 `
   .split(/\s+/)
   .filter(Boolean);
@@ -76,6 +77,7 @@ export interface ThemeOptions {
 interface Counts {
   mentions: number;
   negative: number;
+  negated: number;
 }
 
 interface Judgement {
@@ -90,17 +92,17 @@ export function themeIgnoredWords(appName: string | null): Set<string> {
   return new Set([...IGNORED_WORDS, ...tokenize(appName ?? '')]);
 }
 
-type PhraseReader = (review: ThemeReview) => Set<string>;
+type PhraseReader = (review: ThemeReview) => Map<string, boolean>;
 
 function phraseReader(options: ThemeOptions): PhraseReader {
-  const read = new Map<string, Set<string>>();
+  const read = new Map<string, Map<string, boolean>>();
   return (review) => {
     const key = JSON.stringify([review.title, review.text]);
     const known = read.get(key);
     if (known) return known;
     const detected = textLanguages(`${review.title ?? ''} ${review.text}`);
     const languages = [...new Set([...options.languages, ...detected])];
-    const phrases = reviewPhrases(review, languages, {
+    const phrases = negatablePhrases(review, languages, {
       maxWords: THEME_MAX_WORDS,
       ignored: options.ignored,
     });
@@ -117,9 +119,14 @@ function countsOf(
   const counts = new Map<string, Counts>();
   for (const review of reviews) {
     const negative = review.score <= negativeScoreMax ? 1 : 0;
-    for (const phrase of phrasesOf(review)) {
-      const count = counts.get(phrase) ?? { mentions: 0, negative: 0 };
+    for (const [phrase, negated] of phrasesOf(review)) {
+      const count = counts.get(phrase) ?? {
+        mentions: 0,
+        negative: 0,
+        negated: 0,
+      };
       count.mentions += 1;
+      count.negated += negated ? 1 : 0;
       count.negative += negative;
       counts.set(phrase, count);
     }
@@ -181,6 +188,9 @@ function shorterPhrasesOf(phrase: string): string[] {
 const covers = (longer: Counts, shorter: Counts): boolean =>
   longer.mentions >= shorter.mentions * SHADOW_SHARE;
 
+const isMostlyNegated = ({ mentions, negated }: Counts): boolean =>
+  negated >= mentions * SHADOW_SHARE;
+
 function withoutShadowed(candidates: Candidate[]): Candidate[] {
   const byPhrase = new Map(candidates.map((theme) => [theme.phrase, theme]));
   const shadowed = new Set<string>();
@@ -211,7 +221,9 @@ function rankedThemes(
     phrasesOf,
   ).flatMap(({ phrase, kind, surprise }) => {
     const counts = visible.get(phrase);
-    return counts && counts.mentions >= REVIEW_THEME_MIN_REVIEWS
+    return counts &&
+      counts.mentions >= REVIEW_THEME_MIN_REVIEWS &&
+      !isMostlyNegated(counts)
       ? [{ phrase, kind, surprise, ...counts }]
       : [];
   });

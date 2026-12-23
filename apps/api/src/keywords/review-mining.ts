@@ -5,6 +5,7 @@ import {
   tokenize,
   type TokenTest,
 } from '@asobeast/shared';
+import { type Negations, negationsOf } from '../common/negations';
 import { usableIn } from './extraction';
 
 export interface MinableReview {
@@ -16,6 +17,9 @@ export const REVIEW_THEME_MIN_MENTIONS = 3;
 
 const MAX_NGRAM = 3;
 const MIN_PHRASE_LENGTH = 3;
+const MIN_SHORT_SCRIPT_LENGTH = 2;
+const SHORT_WORD_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 const REVIEW_FILLERS: ReadonlySet<string> = new Set([
   'just',
   'really',
@@ -37,19 +41,27 @@ export interface PhraseOptions {
 
 const NOTHING_IGNORED: ReadonlySet<string> = new Set();
 
-function* ngramsOf(
-  tokens: string[],
-  isUsable: TokenTest,
-  maxWords: number,
-): Generator<string> {
+interface Gram {
+  text: string;
+  start: number;
+  end: number;
+}
+
+const minLengthOf = (text: string): number =>
+  SHORT_WORD_SCRIPT.test(text) ? MIN_SHORT_SCRIPT_LENGTH : MIN_PHRASE_LENGTH;
+
+function* gramsOf(tokens: readonly string[], maxWords: number) {
   for (let n = 1; n <= maxWords; n += 1) {
-    for (let i = 0; i + n <= tokens.length; i += 1) {
-      if (!isUsable(tokens[i]) || !isUsable(tokens[i + n - 1])) continue;
-      const text = tokens.slice(i, i + n).join(' ');
-      if (text.length >= MIN_PHRASE_LENGTH) yield text;
+    for (let start = 0; start + n <= tokens.length; start += 1) {
+      const text = tokens.slice(start, start + n).join(' ');
+      const gram: Gram = { text, start, end: start + n - 1 };
+      if (text.length >= minLengthOf(text)) yield gram;
     }
   }
 }
+
+const segmentsOf = ({ title, text }: MinableReview): string[] =>
+  [title ?? '', text].flatMap(listingSegments);
 
 function phrasesOf(
   review: MinableReview,
@@ -57,11 +69,10 @@ function phrasesOf(
   maxWords = MAX_NGRAM,
 ): Set<string> {
   const phrases = new Set<string>();
-  for (const field of [review.title ?? '', review.text]) {
-    for (const segment of listingSegments(field)) {
-      for (const text of ngramsOf(tokenize(segment), isUsable, maxWords)) {
-        phrases.add(text);
-      }
+  for (const segment of segmentsOf(review)) {
+    const tokens = tokenize(segment);
+    for (const { text, start, end } of gramsOf(tokens, maxWords)) {
+      if (isUsable(tokens[start]) && isUsable(tokens[end])) phrases.add(text);
     }
   }
   return phrases;
@@ -82,6 +93,56 @@ export function reviewPhrases(
   { maxWords = MAX_NGRAM, ignored }: PhraseOptions = {},
 ): Set<string> {
   return phrasesOf(review, usableFor(languages, ignored), maxWords);
+}
+
+const MAX_WORDS_TO_NEGATION = 2;
+
+function isNegated(
+  tokens: readonly string[],
+  start: number,
+  end: number,
+  { before, after }: Negations,
+  isUsable: TokenTest,
+): boolean {
+  const reaches = (from: number, step: 1 | -1, words: ReadonlySet<string>) => {
+    for (let crossed = 0; crossed <= MAX_WORDS_TO_NEGATION; crossed += 1) {
+      const token = tokens[from + crossed * step];
+      if (token === undefined) return false;
+      if (words.has(token)) return true;
+      if (isUsable(token)) return false;
+    }
+    return false;
+  };
+  return reaches(start - 1, -1, before) || reaches(end + 1, 1, after);
+}
+
+export function negatablePhrases(
+  review: MinableReview,
+  languages: readonly string[],
+  { maxWords = MAX_NGRAM, ignored = NOTHING_IGNORED }: PhraseOptions = {},
+): Map<string, boolean> {
+  const negations = negationsOf(languages);
+  const { before, after } = negations;
+  const isContent = usableFor(languages);
+  const isUsable: TokenTest = (token) =>
+    isContent(token) &&
+    !ignored.has(token) &&
+    !before.has(token) &&
+    !after.has(token);
+  const phrases = new Map<string, boolean>();
+  for (const segment of segmentsOf(review)) {
+    const tokens = tokenize(segment);
+    for (const { text, start, end } of gramsOf(tokens, maxWords)) {
+      const opens = isUsable(tokens[start]) || before.has(tokens[start]);
+      const closes = isUsable(tokens[end]) || after.has(tokens[end]);
+      if (!opens || !closes || !tokens.slice(start, end + 1).some(isUsable)) {
+        continue;
+      }
+      const negated = isNegated(tokens, start, end, negations, isContent);
+      phrases.set(text, negated && phrases.get(text) !== false);
+    }
+  }
+  return phrases;
 }
 
 export function mineReviewPhrases(
