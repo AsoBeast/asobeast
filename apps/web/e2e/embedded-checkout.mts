@@ -13,6 +13,7 @@ export const STRIPE_STUB = `
         const secret = clientSecret
           ? Promise.resolve(clientSecret)
           : fetchClientSecret();
+        let destroyed = false;
         return {
           mount: (target) =>
             secret.then(
@@ -26,7 +27,13 @@ export const STRIPE_STUB = `
               },
             ),
           unmount: () => {},
-          destroy: () => {},
+          destroy: () => {
+            if (destroyed) throw new Error("destroyed twice");
+            destroyed = true;
+            document
+              .querySelectorAll("[data-mounted]")
+              .forEach((each) => each.removeAttribute("data-mounted"));
+          },
         };
       },
     };

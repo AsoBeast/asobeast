@@ -6,14 +6,20 @@ import type { CheckoutTheme } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, startCheckout } from "@/lib/api";
+import { announceCheckout, type OpenedCheckout } from "@/lib/checkout-tabs";
 import { openAfterPrevious, sessionKeyOf } from "@/lib/embedded-checkout";
-import { CHECKOUT_REOPENING, CHECKOUT_UNREACHABLE } from "@/lib/plan-choice";
+import {
+  CHECKOUT_OPENED_ELSEWHERE,
+  CHECKOUT_REOPENING,
+  CHECKOUT_UNREACHABLE,
+} from "@/lib/plan-choice";
 import { useFocusAfterCommit } from "@/lib/focus-handoff";
 import { loadStripeOnce } from "@/lib/stripe-loader";
 
 type MountState = "loading" | "ready" | "failed" | "retrying";
 
 const CHECKOUT_OPEN_TIMEOUT_MS = 35_000;
+const OPENING_ELSEWHERE_MS = 2_000;
 
 function failureOf(error: unknown): string {
   return error instanceof ApiError
@@ -21,18 +27,27 @@ function failureOf(error: unknown): string {
     : CHECKOUT_UNREACHABLE;
 }
 
-async function clientSecretOf(
+const isOpeningElsewhere = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  error.envelope.billing?.reason === "checkout_in_flight";
+
+async function openCheckout(
   priceId: string,
   theme: CheckoutTheme,
-): Promise<string> {
-  const session = await startCheckout(
-    priceId,
-    "embedded",
-    theme,
-    AbortSignal.timeout(CHECKOUT_OPEN_TIMEOUT_MS),
-  );
+): Promise<OpenedCheckout> {
+  const signal = AbortSignal.timeout(CHECKOUT_OPEN_TIMEOUT_MS);
+  let askedAt = 0;
+  const open = () => {
+    askedAt = Date.now();
+    return startCheckout(priceId, "embedded", theme, signal);
+  };
+  const session = await open().catch(async (error: unknown) => {
+    if (!isOpeningElsewhere(error)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, OPENING_ELSEWHERE_MS));
+    return open();
+  });
   if (!session.clientSecret) throw new Error(CHECKOUT_UNREACHABLE);
-  return session.clientSecret;
+  return { clientSecret: session.clientSecret, askedAt };
 }
 
 export function EmbeddedCheckout({
@@ -56,15 +71,36 @@ export function EmbeddedCheckout({
   useEffect(() => {
     let active = true;
     let checkout: StripeEmbeddedCheckout | null = null;
+    let leaveTabs = () => {};
+    const close = () => {
+      active = false;
+      leaveTabs();
+      checkout?.destroy();
+      checkout = null;
+    };
+    const closedElsewhere = () => {
+      const region = container.current;
+      if (region?.contains(document.activeElement)) {
+        handFocus(region, document.activeElement);
+      }
+      close();
+      setFailure(CHECKOUT_OPENED_ELSEWHERE);
+      setState("failed");
+    };
     openAfterPrevious(async () => {
       if (!active) return;
       const stripe = await loadStripeOnce(publishableKey);
       if (!stripe) throw new Error(CHECKOUT_UNREACHABLE);
       if (!active) return;
-      const clientSecret = await clientSecretOf(priceId, theme);
-      if (!active) return;
+      const opened = await openCheckout(priceId, theme);
+      const leave = announceCheckout(opened, closedElsewhere);
+      if (!active) {
+        leave();
+        return;
+      }
+      leaveTabs = leave;
       const instance = await stripe.createEmbeddedCheckoutPage({
-        clientSecret,
+        clientSecret: opened.clientSecret,
       });
       if (!active || !container.current) {
         instance.destroy();
@@ -76,13 +112,11 @@ export function EmbeddedCheckout({
       setState("ready");
     }).catch((error: unknown) => {
       if (!active) return;
+      leaveTabs();
       setFailure(failureOf(error));
       setState("failed");
     });
-    return () => {
-      active = false;
-      checkout?.destroy();
-    };
+    return close;
   }, [publishableKey, priceId, theme, attempt, handFocus]);
 
   return (
