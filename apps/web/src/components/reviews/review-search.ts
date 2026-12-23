@@ -1,6 +1,6 @@
 import {
-  listingSegments,
   normalizeText,
+  reviewSegments,
   type ReviewItem,
 } from "@asobeast/shared";
 import { containsEmoji, matchesSearch } from "@/lib/search-text";
@@ -12,7 +12,7 @@ export function phraseQuery(phrase: string): string {
 }
 
 function wordedSegments(text: string): string[] {
-  return listingSegments(text)
+  return reviewSegments(text)
     .map(normalizeText)
     .filter((segment) => segment !== "");
 }
@@ -25,7 +25,7 @@ export function quotedPhrase(query: string): string | null {
 
 function mentionsPhrase(review: ReviewItem, phrase: string): boolean {
   return [review.title ?? "", review.text].some((field) =>
-    listingSegments(field).some((segment) =>
+    reviewSegments(field).some((segment) =>
       ` ${normalizeText(segment)} `.includes(` ${phrase} `),
     ),
   );
