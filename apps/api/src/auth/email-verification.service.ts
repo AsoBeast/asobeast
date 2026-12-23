@@ -118,8 +118,8 @@ export class EmailVerificationService {
       token,
       interfaceLocale(user.locale),
     );
-    await this.prisma.user.update({
-      where: { id: user.id },
+    await this.prisma.user.updateMany({
+      where: { id: user.id, emailVerifiedAt: null },
       data: {
         verificationHash: sha256(token),
         verificationExpiresAt: new Date(
