@@ -5,6 +5,7 @@ export interface ReadReplyRow {
   id: string;
   score: number;
   repliedAt: Date | null;
+  withdrawnResponseId: string | null;
   reply: { postedAt: Date | null; storeResponseId: string | null } | null;
 }
 
@@ -16,7 +17,7 @@ export interface ReadReplyWrite {
 export function writeReadReply(
   prisma: PrismaService,
   appId: string,
-  { id, score, repliedAt, reply: read }: ReadReplyRow,
+  { id, score, repliedAt, withdrawnResponseId, reply: read }: ReadReplyRow,
   { review = {}, reply }: ReadReplyWrite,
 ): Promise<boolean> {
   const { firstRepliedAt, scoreAtReply, ...found } = review;
@@ -27,6 +28,7 @@ export function writeReadReply(
         id,
         appId,
         repliedAt,
+        withdrawnResponseId,
         reply: {
           is: read && {
             postedAt: read.postedAt,
