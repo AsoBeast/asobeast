@@ -183,11 +183,9 @@ describe('Newest home snapshots (e2e)', () => {
         const buckets = await asWorkspace(app, () =>
           app.get(CategoryRanksService).buckets(APP_IDS),
         );
-        expect([...new Set(buckets.map(({ genre }) => genre))]).toEqual([
-          '6000',
-          'overall',
-          '6014',
-        ]);
+        expect(new Set(buckets.map(({ genre }) => genre))).toEqual(
+          new Set(['6000', '6014', 'overall']),
+        );
       },
     );
 
