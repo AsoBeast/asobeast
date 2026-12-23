@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import {
   isStorefront,
   KEYWORD_BULK_ADD_LIMIT,
-  normalizeText,
   type Store,
   type TrackedKeywordItem,
 } from "@asobeast/shared";
@@ -29,20 +28,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addKeywords, ApiError } from "@/lib/api";
 import { appKeys, invalidateKeywordMutation } from "@/lib/queries";
+import { newKeywords, parseKeywords } from "./keyword-entry";
 import { MarketAvailabilityNotice } from "./MarketAvailabilityNotice";
-
-function parseKeywords(input: string): string[] {
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const part of input.split(/[,\n]/)) {
-    const text = normalizeText(part);
-    if (text && !seen.has(text)) {
-      seen.add(text);
-      result.push(text);
-    }
-  }
-  return result;
-}
 
 export function AddKeywordsDialog({
   appId,
@@ -66,14 +53,12 @@ export function AddKeywordsDialog({
   const mutation = useMutation({
     mutationFn: (list: string[]) => addKeywords(appId, list, market),
     onSuccess: (_tracked, list) => {
-      const before = new Set(
-        queryClient
-          .getQueriesData<TrackedKeywordItem[]>({
-            queryKey: appKeys.keywordsRoot(appId),
-          })
-          .flatMap(([, rows]) => rows?.map((row) => row.text) ?? []),
-      );
-      const added = list.filter((text) => !before.has(text)).length;
+      const tracked = queryClient
+        .getQueriesData<TrackedKeywordItem[]>({
+          queryKey: appKeys.keywordsRoot(appId),
+        })
+        .flatMap(([, rows]) => rows ?? []);
+      const added = newKeywords(list, tracked, market).length;
       const duplicates = list.length - added;
       invalidateKeywordMutation(queryClient, appId);
       setOpen(false);
