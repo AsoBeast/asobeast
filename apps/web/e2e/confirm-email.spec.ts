@@ -4,6 +4,7 @@ import {
   CONFIRM_POLL_MS,
 } from "../src/lib/confirm-email-polling";
 import { fulfillJson, seedSession } from "./plan-helpers.mts";
+import { openEmbedded } from "./embedded-checkout.mts";
 import { layoutBox } from "./layout-box.mts";
 import { expect, test } from "./reporting.mts";
 import { openBilling, openRegistration } from "./trial-plans.mts";
@@ -162,6 +163,41 @@ test.describe("the confirmation page", () => {
 
     await expect(page).toHaveURL(/\/upgrade$/);
   });
+});
+
+test("the waiting page leaves a payment form of another tab open", async ({
+  page,
+  context,
+}) => {
+  await openAs(page, "checkout-pending-unconfirmed");
+  const hydrated = page.waitForResponse("**/api/backend/auth/me");
+  await page.goto("/confirm-email");
+  await (await hydrated).finished();
+  const paying = await context.newPage();
+  await openEmbedded(paying);
+  await paying.goto("/upgrade");
+  await paying.getByRole("button", { name: /^Ultimate,/ }).click();
+  const form = paying.locator('[data-mounted^="cs_price_ultimate_month"]');
+  await expect(form).toHaveCount(1);
+
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  );
+
+  const title = page.getByRole("heading", {
+    level: 1,
+    name: "Your email is confirmed",
+  });
+  await expect(title).toBeFocused();
+  await expect(
+    page.getByText("The payment form is open in another tab or window."),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/confirm-email$/);
+  await expect(form).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Continue here" }).click();
+
+  await expect(page).toHaveURL(/\/upgrade$/);
 });
 
 test.describe("the confirmation page asks by itself", () => {

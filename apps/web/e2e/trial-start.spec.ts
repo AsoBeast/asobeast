@@ -1054,6 +1054,37 @@ test.describe("the billing wall", () => {
       ).toBeVisible();
     });
 
+    test("asks once more when another window is opening the form", async ({
+      page,
+    }) => {
+      await openEmbedded(page);
+      let asked = 0;
+      await page.unroute("**/api/backend/billing/checkout");
+      await page.route("**/api/backend/billing/checkout", async (route) => {
+        asked += 1;
+        await route.fulfill(
+          asked === 1
+            ? fulfillJson(409, {
+                statusCode: 409,
+                error: "Conflict",
+                message: "A checkout is already being opened.",
+                path: "/billing/checkout",
+                timestamp: new Date().toISOString(),
+                billing: { reason: "checkout_in_flight", recovery: "retry" },
+              })
+            : fulfillJson(200, {
+                url: "http://localhost:3000/?checkout=complete",
+                clientSecret: "cs_shared",
+              }),
+        );
+      });
+
+      await page.goto("/upgrade");
+
+      await expect(page.locator('[data-mounted="cs_shared"]')).toHaveCount(1);
+      expect(asked).toBe(2);
+    });
+
     test("lets the next plan open after a checkout request stalls", async ({
       page,
     }) => {

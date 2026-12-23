@@ -195,6 +195,13 @@ function trialLine(offer: TrialOffer, clock: ViewerClock): string {
 
 export const CONFIRM_EMAIL_TITLE = "Confirm your email";
 
+export const EMAIL_CONFIRMED_TITLE = "Your email is confirmed";
+
+export const PAYMENT_OPEN_ELSEWHERE =
+  "The payment form is open in another tab or window. Finish there, or continue here instead.";
+
+export const CONTINUE_HERE = "Continue here";
+
 export const CONFIRM_EMAIL_CAPTION =
   "Check your spam folder if it has not arrived. The link works for a day.";
 

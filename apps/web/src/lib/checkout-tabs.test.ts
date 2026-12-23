@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { announceCheckout } from "./checkout-tabs";
+import { announceCheckout, checkoutOpenElsewhere } from "./checkout-tabs";
 
 const stops: (() => void)[] = [];
 
@@ -39,5 +39,26 @@ describe("announceCheckout", () => {
     vi.stubGlobal("BroadcastChannel", undefined);
 
     expect(() => openTab("cs_1")).not.toThrow();
+  });
+});
+
+describe("checkoutOpenElsewhere", () => {
+  it("hears a tab that holds a form", async () => {
+    openTab("cs_1");
+
+    await expect(checkoutOpenElsewhere()).resolves.toBe(true);
+  });
+
+  it("hears nothing from a tab whose form was closed", async () => {
+    openTab("cs_1");
+    stops.pop()?.();
+
+    await expect(checkoutOpenElsewhere()).resolves.toBe(false);
+  });
+
+  it("answers no in a browser without the channel", async () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+
+    await expect(checkoutOpenElsewhere()).resolves.toBe(false);
   });
 });

@@ -19,6 +19,7 @@ import { loadStripeOnce } from "@/lib/stripe-loader";
 type MountState = "loading" | "ready" | "failed" | "retrying";
 
 const CHECKOUT_OPEN_TIMEOUT_MS = 35_000;
+const OPENING_ELSEWHERE_MS = 2_000;
 
 function failureOf(error: unknown): string {
   return error instanceof ApiError
@@ -26,16 +27,21 @@ function failureOf(error: unknown): string {
     : CHECKOUT_UNREACHABLE;
 }
 
+const isOpeningElsewhere = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  error.envelope.billing?.reason === "checkout_in_flight";
+
 async function clientSecretOf(
   priceId: string,
   theme: CheckoutTheme,
 ): Promise<string> {
-  const session = await startCheckout(
-    priceId,
-    "embedded",
-    theme,
-    AbortSignal.timeout(CHECKOUT_OPEN_TIMEOUT_MS),
-  );
+  const signal = AbortSignal.timeout(CHECKOUT_OPEN_TIMEOUT_MS);
+  const open = () => startCheckout(priceId, "embedded", theme, signal);
+  const session = await open().catch(async (error: unknown) => {
+    if (!isOpeningElsewhere(error)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, OPENING_ELSEWHERE_MS));
+    return open();
+  });
   if (!session.clientSecret) throw new Error(CHECKOUT_UNREACHABLE);
   return session.clientSecret;
 }
@@ -66,6 +72,7 @@ export function EmbeddedCheckout({
       active = false;
       leaveTabs();
       checkout?.destroy();
+      checkout = null;
     };
     const closedElsewhere = () => {
       const region = container.current;
@@ -82,8 +89,12 @@ export function EmbeddedCheckout({
       if (!stripe) throw new Error(CHECKOUT_UNREACHABLE);
       if (!active) return;
       const clientSecret = await clientSecretOf(priceId, theme);
-      if (!active) return;
-      leaveTabs = announceCheckout(clientSecret, closedElsewhere);
+      const leave = announceCheckout(clientSecret, closedElsewhere);
+      if (!active) {
+        leave();
+        return;
+      }
+      leaveTabs = leave;
       const instance = await stripe.createEmbeddedCheckoutPage({
         clientSecret,
       });
