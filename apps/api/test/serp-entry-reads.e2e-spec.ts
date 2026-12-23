@@ -1,3 +1,8 @@
+import {
+  CHECK_FRESH_DAYS,
+  KEYWORD_TOP_APPS,
+  SERP_DEPTH,
+} from '@asobeast/shared';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { addDays, toDateKey, utcToday } from '../src/analytics/days';
 import {
@@ -21,7 +26,6 @@ const OWN_KEYWORDS = 60;
 const OTHER_KEYWORDS = 120;
 const DAYS = 40;
 const STORED_DEPTH = 30;
-const TOP_TEN = 10;
 const WINDOW_DAYS = 30;
 const TODAY = utcToday();
 const SINCE = addDays(TODAY, -WINDOW_DAYS);
@@ -74,7 +78,7 @@ describe('Reads of stored search results (e2e)', () => {
   const clear = () =>
     prisma.$executeRaw`DELETE FROM "Keyword" WHERE "id" LIKE ${`${PREFIX}%`}`;
 
-  const entries = (since: Date, depth = TOP_TEN) =>
+  const entries = (since: Date, depth = SERP_DEPTH) =>
     prisma.serpEntry.findMany({
       where: {
         keywordId: { in: ASKED },
@@ -128,22 +132,27 @@ describe('Reads of stored search results (e2e)', () => {
         'the peer comparison',
         () => loadTopTens(service(), ASKED, SINCE, TODAY),
         WINDOW_DAYS,
-        TOP_TEN,
+        SERP_DEPTH,
       ],
-      ['the volatility', () => loadSerpDays(prisma, ASKED), 8, TOP_TEN],
+      ['the volatility', () => loadSerpDays(prisma, ASKED), 8, SERP_DEPTH],
       [
         'the movers and the action run',
         () => loadSerpSnapshotDays(service(), ASKED, SINCE),
         WINDOW_DAYS,
-        TOP_TEN,
+        SERP_DEPTH,
       ],
       [
         'the competitor discovery',
         () => loadDiscoveryRows(service(), ASKED.map(keywordOf), SINCE, []),
         WINDOW_DAYS,
-        TOP_TEN,
+        SERP_DEPTH,
       ],
-      ['the top apps', () => loadTopAppRows(service(), ASKED, today), 1, 3],
+      [
+        'the top apps',
+        () => loadTopAppRows(service(), ASKED, today),
+        CHECK_FRESH_DAYS,
+        KEYWORD_TOP_APPS,
+      ],
     ];
 
     it.each(cases)('for %s', async (_reader, read, days, depth) => {
@@ -209,7 +218,7 @@ describe('Reads of stored search results (e2e)', () => {
     const today = toDateKey(TODAY);
     const roles = { own: 'app-3', competitors: new Set(['app-4']) };
     const expected = topAppsByKeyword(
-      await entries(addDays(TODAY, -1), 3),
+      await entries(addDays(TODAY, -CHECK_FRESH_DAYS), KEYWORD_TOP_APPS),
       roles,
     );
 
