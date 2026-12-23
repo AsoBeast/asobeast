@@ -1617,7 +1617,7 @@ type GatedReply = (
 ) => unknown;
 
 function gatedRoute(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   pattern: RegExp,
   reply: GatedReply,
   admits: (req: IncomingMessage) => boolean,
@@ -1651,6 +1651,39 @@ function operatorRoute(pattern: RegExp, reply: GatedReply): Route {
     pattern,
     reply,
     (req) => viewerOf(req).platformOperator,
+  );
+}
+
+interface MockAiSettingsState {
+  provider: "openai" | "compatible";
+  apiKeySet: boolean;
+  baseUrl: string | null;
+  model: string | null;
+  configured: boolean;
+  lockedByEnv: boolean;
+  encryptionAvailable: boolean;
+  updatedAt: string | null;
+}
+
+const adminAiStates = new Map<string, MockAiSettingsState>();
+
+function adminAiKey(req: IncomingMessage): string {
+  const match = /e2e_ai_session=([^;\s]+)/.exec(req.headers.cookie ?? "");
+  return match?.[1] ?? "default";
+}
+
+function adminAiStateFor(req: IncomingMessage): MockAiSettingsState {
+  return (
+    adminAiStates.get(adminAiKey(req)) ?? {
+      provider: "openai",
+      apiKeySet: false,
+      baseUrl: null,
+      model: "gpt-5.6-luna",
+      configured: false,
+      lockedByEnv: false,
+      encryptionAvailable: true,
+      updatedAt: null,
+    }
   );
 }
 
@@ -3496,6 +3529,111 @@ const routes: Route[] = [
   },
   operatorRoute(/^\/admin\/proxy-pool$/, (req) =>
     hasCookie(req, "e2e_proxy_pool", "1") ? PROXY_POOL_ON : PROXY_POOL_OFF,
+  ),
+  operatorRoute(/^\/admin\/ai$/, (req) => {
+    const lockedByEnv = hasCookie(req, "e2e_ai_env_locked", "1");
+    const encryptionAvailable = !hasCookie(req, "e2e_ai_no_encryption", "1");
+    if (lockedByEnv) {
+      return {
+        provider: "openai",
+        apiKeySet: true,
+        baseUrl: null,
+        model: "gpt-4o",
+        configured: true,
+        lockedByEnv: true,
+        encryptionAvailable,
+        updatedAt: null,
+      };
+    }
+    return { ...adminAiStateFor(req), encryptionAvailable };
+  }),
+  gatedRoute(
+    "PUT",
+    /^\/admin\/ai$/,
+    async (req) => {
+      if (hasCookie(req, "e2e_ai_env_locked", "1")) {
+        return new Refusal(
+          409,
+          "AI settings are locked by environment variables.",
+        );
+      }
+      if (hasCookie(req, "e2e_ai_no_encryption", "1")) {
+        return new Refusal(
+          409,
+          "AI settings require STORE_CONNECT_ENCRYPTION_KEY.",
+        );
+      }
+      const body = JSON.parse((await readBody(req)) || "{}") as {
+        provider?: "openai" | "compatible";
+        apiKey?: string | null;
+        baseUrl?: string | null;
+        model?: string | null;
+      };
+      const current = adminAiStateFor(req);
+      const nextBaseUrl =
+        body.baseUrl === undefined
+          ? current.baseUrl
+          : body.baseUrl?.trim() || null;
+      const baseUrlChanged = nextBaseUrl !== current.baseUrl;
+      const apiKeySet =
+        body.apiKey === undefined
+          ? baseUrlChanged
+            ? false
+            : current.apiKeySet
+          : Boolean(body.apiKey?.trim());
+      const nextProvider =
+        nextBaseUrl && !nextBaseUrl.includes("openai.com")
+          ? "compatible"
+          : "openai";
+      const next: MockAiSettingsState = {
+        provider: nextProvider,
+        apiKeySet,
+        baseUrl: nextBaseUrl,
+        model:
+          body.model === undefined
+            ? current.model
+            : body.model?.trim() || "gpt-5.6-luna",
+        configured: apiKeySet,
+        lockedByEnv: false,
+        encryptionAvailable: true,
+        updatedAt: "2026-12-20T18:00:00.000Z",
+      };
+      adminAiStates.set(adminAiKey(req), next);
+      return next;
+    },
+    (req) => viewerOf(req).platformOperator,
+  ),
+  gatedRoute(
+    "POST",
+    /^\/admin\/ai\/test$/,
+    (req) => {
+      if (hasCookie(req, "e2e_ai_test_fail", "1")) {
+        return {
+          ok: false,
+          provider: "openai",
+          model: "gpt-4o-mini",
+          error: "OpenAI rejected the API key. Check OPENAI_API_KEY.",
+        };
+      }
+      const state = hasCookie(req, "e2e_ai_env_locked", "1")
+        ? { provider: "openai" as const, model: "gpt-4o", configured: true }
+        : adminAiStateFor(req);
+      if (!state.configured) {
+        return {
+          ok: false,
+          provider: null,
+          model: null,
+          error: "AI is not configured.",
+        };
+      }
+      return {
+        ok: true,
+        provider: state.provider,
+        model: state.model,
+        error: null,
+      };
+    },
+    (req) => viewerOf(req).platformOperator,
   ),
   supportRoute(/^\/admin\/support\/conversion$/, (req, query) =>
     adminConversion(
