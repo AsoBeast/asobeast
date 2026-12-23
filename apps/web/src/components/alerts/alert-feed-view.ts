@@ -1,5 +1,5 @@
 import type { AlertEventItem } from "@asobeast/shared";
-import { EVENT_LABELS } from "@/components/settings/alert-event-copy";
+import { eventLabel } from "@/components/settings/alert-event-copy";
 import { isNewSince } from "@/lib/alerts-seen";
 import { formatCountry, formatDay, momentDay } from "@/lib/format";
 import { matchesSearch } from "@/lib/search-text";
@@ -39,7 +39,7 @@ export function dayGroups(
 function searchParts(event: AlertEventItem): string[] {
   return [
     event.sentence,
-    EVENT_LABELS[event.event],
+    eventLabel(event.event),
     event.appName ?? "",
     event.country ? formatCountry(event.country) : "",
   ];

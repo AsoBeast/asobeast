@@ -10,7 +10,7 @@ import {
   failedRead,
   InlineQueryError,
 } from "@/components/layout/InlineQueryError";
-import { EVENT_LABELS } from "@/components/settings/alert-event-copy";
+import { eventLabel } from "@/components/settings/alert-event-copy";
 import {
   Card,
   CardAction,
@@ -48,8 +48,8 @@ function AlertLine({
       <span className="flex min-w-0 items-center gap-2">
         <AppIcon src={item.iconUrl} size={16} />
         <span className="line-clamp-2 min-w-0">
-          <span className="sr-only">{`${EVENT_LABELS[item.event]}: `}</span>
-          <span dir="auto" className="wrap-anywhere">
+          <span className="sr-only">{`${eventLabel(item.event)}: `}</span>
+          <span dir="ltr" className="wrap-anywhere">
             {item.sentence}
           </span>
         </span>
