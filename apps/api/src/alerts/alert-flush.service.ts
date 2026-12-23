@@ -103,8 +103,8 @@ export class AlertFlushService {
     };
   }
 
-  async flushEveryWorkspace(): Promise<AlertFlushResult> {
-    const workspaceIds = await this.workspacesAwaitingFlush();
+  async flushEveryWorkspace(recordedBy: Date): Promise<AlertFlushResult> {
+    const workspaceIds = await this.workspacesAwaitingFlush(recordedBy);
     const totals: AlertFlushResult = {
       flushed: 0,
       channels: 0,
@@ -114,7 +114,7 @@ export class AlertFlushService {
     for (const workspaceId of workspaceIds) {
       try {
         const result = await this.workspace.run(workspaceId, async () => {
-          const flushed = await this.flush();
+          const flushed = await this.flush(recordedBy);
           return flushed;
         });
         totals.flushed += result.flushed;
@@ -129,12 +129,18 @@ export class AlertFlushService {
     return totals;
   }
 
-  private workspacesAwaitingFlush(): Promise<string[]> {
+  private workspacesAwaitingFlush(recordedBy: Date): Promise<string[]> {
     return this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
       'the daily flush visits every workspace holding unflushed alerts',
       async () => {
         const rows = await this.prisma.alertEvent.findMany({
-          where: { flushedAt: null },
+          where: {
+            flushedAt: null,
+            OR: [
+              { flushId: { not: null } },
+              { createdAt: { lte: recordedBy } },
+            ],
+          },
           distinct: ['workspaceId'],
           select: { workspaceId: true },
         });
@@ -143,9 +149,9 @@ export class AlertFlushService {
     );
   }
 
-  async flush(): Promise<AlertFlushResult> {
+  async flush(recordedBy = new Date()): Promise<AlertFlushResult> {
     this.workspace.require('an alert flush');
-    const claimIds = await this.claimSnapshot();
+    const claimIds = await this.claimSnapshot(recordedBy);
     const channels = new Set<string>();
     const failures: Error[] = [];
     let flushed = 0;
@@ -229,10 +235,10 @@ export class AlertFlushService {
     return new Map(metrics.map((row) => [row.keywordId, row.traffic]));
   }
 
-  private async claimSnapshot(): Promise<string[]> {
+  private async claimSnapshot(recordedBy: Date): Promise<string[]> {
     for (let attempt = 1; attempt <= CLAIM_TRANSACTION_ATTEMPTS; attempt += 1) {
       try {
-        return await this.claimSnapshotOnce();
+        return await this.claimSnapshotOnce(recordedBy);
       } catch (error) {
         if (
           !isSerializationConflict(error) ||
@@ -245,7 +251,7 @@ export class AlertFlushService {
     return [];
   }
 
-  private claimSnapshotOnce(): Promise<string[]> {
+  private claimSnapshotOnce(recordedBy: Date): Promise<string[]> {
     return this.prisma.withTransaction(
       async (transaction) => {
         const unfinished = await transaction.alertEvent.findMany({
@@ -262,7 +268,11 @@ export class AlertFlushService {
         ];
         const flushId = randomUUID();
         const claimed = await transaction.alertEvent.updateMany({
-          where: { flushedAt: null, flushId: null },
+          where: {
+            flushedAt: null,
+            flushId: null,
+            createdAt: { lte: recordedBy },
+          },
           data: { flushId, claimedAt: new Date() },
         });
         if (claimed.count > 0) claimIds.push(flushId);

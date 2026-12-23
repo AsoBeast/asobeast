@@ -1,17 +1,20 @@
 import './helpers/due-daily-run';
+import { getFlowProducerToken } from '@nestjs/bullmq';
 import { AlertBatchPayload } from '@asobeast/shared';
 import { Store } from '@prisma/client';
-import { Job } from 'bullmq';
+import { FlowJob, FlowProducer, Job } from 'bullmq';
 import { AuditService } from '../src/audit/audit.service';
 import {
   ActionsGenerator,
   emptyActionRun,
 } from '../src/actions/actions.generator';
 import { AlertFlushService } from '../src/alerts/alert-flush.service';
+import { ALERT_CUTOFF_HOURS, AlertDeadline } from '../src/jobs/alert-deadline';
 import {
   alertCutoffJobId,
   alertDeadlineJobId,
   dailyCompleteJobId,
+  FLOW_PRODUCERS,
   JOBS,
   QUEUES,
   utcDateKey,
@@ -329,6 +332,51 @@ describe('Alerts of a daily run one store holds up (e2e)', () => {
     await runIsComplete();
 
     await reportsAre(['deadline-app 1', 'slow-app 1', 'slow-app 2']);
+    expect(await pendingAlerts()).toBe(0);
+  });
+
+  it('keeps a cutoff retry to what was recorded at its first attempt', async () => {
+    const producer = harness.app.get<FlowProducer>(
+      getFlowProducerToken(FLOW_PRODUCERS.ALERT_DELIVERY),
+      { strict: false },
+    );
+    const addBulk = producer.addBulk.bind(producer);
+    let refuseSlow = true;
+    jest.spyOn(producer, 'addBulk').mockImplementation((flows: FlowJob[]) => {
+      const [{ data }] = flows as { data: { workspaceId: string } }[];
+      return refuseSlow && data.workspaceId === SLOW_WORKSPACE_ID
+        ? Promise.reject(new Error('injected queue failure'))
+        : addBulk(flows);
+    });
+    await startDailyRun();
+    await harness.seedAlert(primaryId, 'before-cutoff', 'rank.dropped');
+    await seedSlowAlert('before-cutoff');
+    await (await cutoffJob())?.remove();
+    await harness.app
+      .get(AlertDeadline, { strict: false })
+      .schedule(
+        utcDateKey(),
+        new Date(Date.now() - ALERT_CUTOFF_HOURS * 3_600_000),
+      );
+    await harness.resumeQueues();
+    await harness.waitFor(async () => {
+      const cutoff = await cutoffJob();
+      expect(cutoff?.attemptsMade).toBe(1);
+      expect(await cutoff?.getState()).toBe('delayed');
+    });
+    await reportsAre(['deadline-app 1']);
+
+    await harness.seedAlert(primaryId, 'after-cutoff', 'rank.dropped');
+    refuseSlow = false;
+    await reachCutoff();
+
+    await reportsAre(['deadline-app 1', 'slow-app 1']);
+    expect(await pendingAlerts()).toBe(1);
+
+    finishStore();
+    await runIsComplete();
+
+    await reportsAre(['deadline-app 1', 'deadline-app 1', 'slow-app 1']);
     expect(await pendingAlerts()).toBe(0);
   });
 

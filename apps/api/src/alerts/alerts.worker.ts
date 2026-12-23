@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { Job, JobsOptions, Queue } from 'bullmq';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { AlertDeadline } from '../jobs/alert-deadline';
+import { firstDueAt } from '../jobs/first-due-at';
 import {
   reportFirstAndLastFailure,
   reportJobFailure,
@@ -140,7 +141,7 @@ export class AlertsWorker
       return;
     }
     if (job.name === JOBS.FLUSH_ALERTS) {
-      const sent = await this.alertFlush.flushEveryWorkspace();
+      const sent = await this.alertFlush.flushEveryWorkspace(firstDueAt(job));
       this.logger.log(
         `alerts sent after the daily run ${JSON.stringify(sent)}`,
       );
