@@ -154,7 +154,7 @@ describe('First day ranking reads of the support reports (e2e)', () => {
     const conversion = (await owner.get(CONVERSION).expect(200))
       .body as AdminConversion;
     return {
-      overview: overview.activation.rankedWithinADay,
+      overview: overview.activation?.rankedWithinADay,
       conversion: conversion.funnel.find(
         ({ key }) => key === 'ranked-within-a-day',
       )?.count,
