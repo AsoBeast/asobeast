@@ -1,15 +1,24 @@
 import { Logger } from '@nestjs/common';
 import type Stripe from 'stripe';
-import type { StripeService } from './stripe.service';
+import { VOIDING_METADATA_KEY, type StripeService } from './stripe.service';
 import { UnpaidRecovery } from './unpaid-recovery';
 
-const subscriptionOf = (status: Stripe.Subscription.Status) =>
-  ({ id: 'sub_1', status }) as Stripe.Subscription;
+const subscriptionOf = (
+  status: Stripe.Subscription.Status,
+  over: Partial<Stripe.Subscription> = {},
+) =>
+  ({
+    id: 'sub_1',
+    status,
+    pause_collection: null,
+    ...over,
+  }) as Stripe.Subscription;
 
 const invoiceOf = (over: Partial<Stripe.Invoice>) =>
   ({
     id: 'in_1',
     status: 'draft',
+    billing_reason: 'subscription_cycle',
     amount_paid: 0,
     attempted: false,
     auto_advance: false,
@@ -35,7 +44,7 @@ describe('UnpaidRecovery', () => {
   const build = (invoices: Stripe.Invoice[]) => {
     const stripe = {
       listInvoices: jest.fn().mockResolvedValue(invoices),
-      voidUnissued: jest.fn().mockResolvedValue(undefined),
+      voidLeftBehind: jest.fn().mockResolvedValue(undefined),
       retrieveSubscription: jest
         .fn()
         .mockResolvedValue(subscriptionOf('active')),
@@ -51,21 +60,25 @@ describe('UnpaidRecovery', () => {
 
   it('voids what was never collected once the invoice before it is paid', async () => {
     const later = invoiceOf({ id: 'in_later' });
-    const { recovery, voidUnissued } = build([later, DRAFT, PAID, TRIAL]);
+    const { recovery, voidLeftBehind } = build([later, DRAFT, PAID, TRIAL]);
 
     await expect(
       recovery.settled(subscriptionOf('unpaid')),
     ).resolves.toMatchObject({ status: 'active' });
-    expect(voidUnissued.mock.calls).toEqual([[later], [DRAFT]]);
+    expect(voidLeftBehind.mock.calls).toEqual([[later], [DRAFT]]);
   });
 
   it('finishes a recovery that stopped between issuing and voiding', async () => {
-    const issued = invoiceOf({ id: 'in_issued', status: 'open' });
-    const { recovery, voidUnissued } = build([issued, PAID]);
+    const issued = invoiceOf({
+      id: 'in_issued',
+      status: 'open',
+      metadata: { [VOIDING_METADATA_KEY]: 'true' },
+    });
+    const { recovery, voidLeftBehind } = build([issued, PAID]);
 
     await recovery.settled(subscriptionOf('unpaid'));
 
-    expect(voidUnissued.mock.calls).toEqual([[issued]]);
+    expect(voidLeftBehind.mock.calls).toEqual([[issued]]);
   });
 
   it.each([
@@ -73,17 +86,35 @@ describe('UnpaidRecovery', () => {
     ['only the trial was settled', [DRAFT, TRIAL]],
     ['nothing was left behind', [PAID]],
     ['a newer charge was tried and is owed', [OWED, PAID]],
+    ['an older charge is still owed', [DRAFT, PAID, OWED]],
+    [
+      'an operator collects the draft',
+      [invoiceOf({ id: 'in_auto', auto_advance: true }), PAID],
+    ],
+    [
+      'an operator issued the draft',
+      [invoiceOf({ id: 'in_sent', status: 'open' }), PAID],
+    ],
+    [
+      'only a manual invoice was paid',
+      [DRAFT, { ...PAID, billing_reason: 'manual' as const }],
+    ],
+    [
+      'only a manual invoice is a draft',
+      [invoiceOf({ id: 'in_extra', billing_reason: 'manual' }), PAID],
+    ],
+    ['nothing was ever issued', [DRAFT, invoiceOf({ id: 'in_older' })]],
     ['there is no invoice at all', []],
     [
       'only an earlier period was paid',
       [DRAFT, invoiceOf({ id: 'in_forgiven', status: 'void' }), paidAt(1_500)],
     ],
   ])('leaves the subscription alone while %s', async (_, invoices) => {
-    const { recovery, voidUnissued, retrieveSubscription } = build(invoices);
+    const { recovery, voidLeftBehind, retrieveSubscription } = build(invoices);
     const subscription = subscriptionOf('unpaid');
 
     await expect(recovery.settled(subscription)).resolves.toBe(subscription);
-    expect(voidUnissued).not.toHaveBeenCalled();
+    expect(voidLeftBehind).not.toHaveBeenCalled();
     expect(retrieveSubscription).not.toHaveBeenCalled();
   });
 
@@ -102,12 +133,12 @@ describe('UnpaidRecovery', () => {
     'keeps the subscription as it is after a %s',
     async (type) => {
       const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
-      const { recovery, voidUnissued, retrieveSubscription } = build([
+      const { recovery, voidLeftBehind, retrieveSubscription } = build([
         DRAFT,
         PAID,
       ]);
       const refusal = Object.assign(new Error('refused'), { type });
-      voidUnissued.mockRejectedValue(refusal);
+      voidLeftBehind.mockRejectedValue(refusal);
       retrieveSubscription.mockResolvedValue(subscriptionOf('unpaid'));
 
       await expect(
@@ -120,10 +151,34 @@ describe('UnpaidRecovery', () => {
     },
   );
 
+  it('leaves a subscription alone whose collection is paused', async () => {
+    const { recovery, listInvoices } = build([DRAFT, PAID]);
+    const paused = subscriptionOf('unpaid', {
+      pause_collection: { behavior: 'keep_as_draft', resumes_at: null },
+    });
+
+    await expect(recovery.settled(paused)).resolves.toBe(paused);
+    expect(listInvoices).not.toHaveBeenCalled();
+  });
+
+  it('names a customer who paid and was left behind by a refusal', async () => {
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    const next = invoiceOf({ id: 'in_next', created: 5_000 });
+    const { recovery, voidLeftBehind } = build([next, DRAFT, PAID]);
+
+    await recovery.settled(subscriptionOf('unpaid'));
+
+    expect(voidLeftBehind).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('was paid but stays unpaid'),
+      undefined,
+    );
+  });
+
   it('takes the work of another process that was faster', async () => {
     const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
-    const { recovery, voidUnissued } = build([DRAFT, PAID]);
-    voidUnissued.mockRejectedValue(
+    const { recovery, voidLeftBehind } = build([DRAFT, PAID]);
+    voidLeftBehind.mockRejectedValue(
       Object.assign(new Error('already void'), {
         type: 'StripeInvalidRequestError',
       }),
@@ -136,8 +191,8 @@ describe('UnpaidRecovery', () => {
   });
 
   it('lets the event be tried again when stripe does not answer', async () => {
-    const { recovery, voidUnissued } = build([DRAFT, PAID]);
-    voidUnissued.mockRejectedValue(
+    const { recovery, voidLeftBehind } = build([DRAFT, PAID]);
+    voidLeftBehind.mockRejectedValue(
       Object.assign(new Error('timeout'), { type: 'StripeConnectionError' }),
     );
 

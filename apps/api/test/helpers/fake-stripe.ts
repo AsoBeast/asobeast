@@ -403,8 +403,20 @@ export function fakeStripe(): FakeStripe {
             )
             .sort((left, right) => right.created - left.created),
         ),
+      update: async (id, params = {}) => {
+        const invoice = await found(fake.invoiceStore, 'invoice', id);
+        const updated = {
+          ...invoice,
+          metadata: { ...invoice.metadata, ...params.metadata },
+        } as Stripe.Invoice;
+        fake.invoiceStore.set(id, updated);
+        return respond(updated);
+      },
       finalizeInvoice: (id) => settleInvoice(id, 'open'),
       voidInvoice: async (id) => {
+        if (fake.invoiceStore.get(id)?.status === 'draft') {
+          throw new Error('You can only void finalized invoices');
+        }
         const voided = await settleInvoice(id, 'void');
         for (const [key, held] of fake.subscriptionStore) {
           if (held.latest_invoice === id && held.status === 'unpaid') {

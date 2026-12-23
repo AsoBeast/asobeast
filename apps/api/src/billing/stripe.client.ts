@@ -28,7 +28,7 @@ export interface StripeApi {
   paymentMethods: Pick<Stripe['paymentMethods'], 'retrieve'>;
   invoices: Pick<
     Stripe['invoices'],
-    'retrieve' | 'list' | 'finalizeInvoice' | 'voidInvoice'
+    'retrieve' | 'list' | 'update' | 'finalizeInvoice' | 'voidInvoice'
   >;
   prices: Pick<Stripe['prices'], 'list'>;
   subscriptionSchedules: Pick<

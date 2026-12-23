@@ -1,24 +1,34 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type Stripe from 'stripe';
 import { isRefusedRequest } from './stripe-errors';
-import { StripeService } from './stripe.service';
+import { StripeService, VOIDING_METADATA_KEY } from './stripe.service';
 
-const wasNeverCollected = ({
-  status,
-  attempted,
-  auto_advance,
-}: Stripe.Invoice): boolean =>
-  status === 'draft' ||
-  (status === 'open' && attempted === false && auto_advance === false);
+const PERIOD_INVOICES: ReadonlySet<Stripe.Invoice.BillingReason | null> =
+  new Set(['subscription_create', 'subscription_cycle', 'subscription_update']);
 
-export const isIssued = (invoice: Stripe.Invoice): boolean =>
-  invoice.status !== 'void' && !wasNeverCollected(invoice);
+const isOfAPeriod = ({ billing_reason }: Stripe.Invoice): boolean =>
+  PERIOD_INVOICES.has(billing_reason);
 
-export const isPaidCharge = (invoice: Stripe.Invoice): boolean =>
+const wasLeftBehind = (invoice: Stripe.Invoice): boolean =>
+  invoice.billing_reason === 'subscription_cycle' &&
+  invoice.auto_advance === false &&
+  (invoice.status === 'draft' ||
+    (invoice.status === 'open' &&
+      invoice.metadata?.[VOIDING_METADATA_KEY] !== undefined));
+
+const isPaidCharge = (invoice: Stripe.Invoice): boolean =>
   invoice.status === 'paid' && invoice.amount_paid > 0;
 
-const paidSince = (invoice: Stripe.Invoice, since: number): boolean =>
-  isPaidCharge(invoice) && (invoice.status_transitions.paid_at ?? 0) >= since;
+export const newestCharge = (
+  invoices: readonly Stripe.Invoice[],
+): Stripe.Invoice | undefined =>
+  invoices.find(
+    (invoice) =>
+      isOfAPeriod(invoice) &&
+      invoice.status !== 'void' &&
+      invoice.status !== 'draft' &&
+      !wasLeftBehind(invoice),
+  );
 
 @Injectable()
 export class UnpaidRecovery {
@@ -29,22 +39,31 @@ export class UnpaidRecovery {
   async settled(
     subscription: Stripe.Subscription,
   ): Promise<Stripe.Subscription> {
-    if (subscription.status !== 'unpaid') return subscription;
+    if (subscription.status !== 'unpaid' || subscription.pause_collection) {
+      return subscription;
+    }
     const invoices = await this.stripe.listInvoices(subscription.id);
-    const newest = invoices.findIndex(isIssued);
-    const left = invoices.slice(0, newest).filter(wasNeverCollected);
-    if (left.length === 0 || !paidSince(invoices[newest], left[0].created)) {
+    const left = invoices.filter(wasLeftBehind);
+    const charge = newestCharge(invoices);
+    const owes = invoices.some(
+      (invoice) => invoice.status === 'open' && !wasLeftBehind(invoice),
+    );
+    if (left.length === 0 || owes || !charge || !isPaidCharge(charge)) {
+      return subscription;
+    }
+
+    const paidAt = charge.status_transitions.paid_at ?? 0;
+    if (paidAt < left[0].created) {
+      if (left.some(({ created }) => created <= paidAt)) {
+        this.reportStuck(subscription, null);
+      }
       return subscription;
     }
 
     const refusal = await this.voidAll(left);
     const settled = await this.stripe.retrieveSubscription(subscription.id);
-    if (refusal && settled.status === 'unpaid') {
-      this.logger.error(
-        `subscription ${subscription.id} was paid but stays unpaid, because stripe refused to void what it never collected; void its draft invoices in the dashboard`,
-        refusal,
-      );
-    } else {
+    if (settled.status === 'unpaid') this.reportStuck(subscription, refusal);
+    else {
       this.logger.log(
         `subscription ${subscription.id} was paid after stripe gave up, so the ${left.length} invoices it never collected are void`,
       );
@@ -54,11 +73,18 @@ export class UnpaidRecovery {
 
   private async voidAll(invoices: Stripe.Invoice[]): Promise<Error | null> {
     try {
-      for (const invoice of invoices) await this.stripe.voidUnissued(invoice);
+      for (const invoice of invoices) await this.stripe.voidLeftBehind(invoice);
       return null;
     } catch (error) {
       if (isRefusedRequest(error)) return error;
       throw error;
     }
+  }
+
+  private reportStuck({ id }: Stripe.Subscription, refusal: Error | null) {
+    this.logger.error(
+      `subscription ${id} was paid but stays unpaid; void the draft invoices stripe never collected in the dashboard to start it again`,
+      refusal ?? undefined,
+    );
   }
 }

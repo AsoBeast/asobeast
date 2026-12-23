@@ -819,6 +819,7 @@ describe('Stripe webhooks', () => {
         fake.invoiceStore.set(
           'in_Test1',
           fixtureInvoice('invoice.paid', {
+            billing_reason: 'subscription_cycle',
             status: owed,
             amount_paid: owed === 'paid' ? 1000 : 0,
             created: PERIOD_END.getTime() / 1000 - 86_400,
@@ -836,7 +837,7 @@ describe('Stripe webhooks', () => {
             id: DRAFT,
             status: 'draft',
             amount_paid: 0,
-            attempted: false,
+            billing_reason: 'subscription_cycle',
             auto_advance: false,
             created: PERIOD_END.getTime() / 1000,
           }),

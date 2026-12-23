@@ -11,6 +11,8 @@ import {
   type StripeClient,
 } from './stripe.client';
 
+export const VOIDING_METADATA_KEY = 'asobeast_never_collected';
+
 @Injectable()
 export class StripeService {
   constructor(@Inject(STRIPE_CLIENT) private readonly client: StripeClient) {}
@@ -140,8 +142,11 @@ export class StripeService {
       .then((page) => page.data);
   }
 
-  async voidUnissued({ id, status }: Stripe.Invoice): Promise<void> {
+  async voidLeftBehind({ id, status }: Stripe.Invoice): Promise<void> {
     if (status === 'draft') {
+      await this.stripe.invoices.update(id, {
+        metadata: { [VOIDING_METADATA_KEY]: 'true' },
+      });
       await this.stripe.invoices.finalizeInvoice(id, { auto_advance: false });
     }
     await this.stripe.invoices.voidInvoice(id);
