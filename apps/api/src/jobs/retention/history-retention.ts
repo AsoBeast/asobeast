@@ -44,7 +44,8 @@ async function pruneEachApp(
   db: RawClient,
   prune: (appId: string) => Promise<number>,
 ): Promise<number> {
-  const apps = await db.$queryRaw<{ id: string }[]>`SELECT id FROM "App"`;
+  const apps = await db.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "App" ORDER BY id`;
   let deleted = 0;
   for (const { id } of apps) deleted += await prune(id);
   return deleted;

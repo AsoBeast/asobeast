@@ -197,6 +197,7 @@ describe('Ranking and snapshot retention (e2e)', () => {
 
     await expect(prune(pruneRankings, 4)).rejects.toThrow('refused');
 
+    await runAll([...REMOVE_DELETE_LOG, ...CREATE_DELETE_LOG]);
     await expect(
       prisma.keywordRanking.groupBy({ by: ['appId'], _count: true }),
     ).resolves.toEqual(
