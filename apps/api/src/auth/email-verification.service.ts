@@ -113,6 +113,11 @@ export class EmailVerificationService {
 
   private async issue(user: AccountUser): Promise<void> {
     const token = randomBytes(24).toString('hex');
+    await this.verification.send(
+      user.email,
+      token,
+      interfaceLocale(user.locale),
+    );
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
@@ -122,11 +127,6 @@ export class EmailVerificationService {
         ),
       },
     });
-    await this.verification.send(
-      user.email,
-      token,
-      interfaceLocale(user.locale),
-    );
   }
 
   claim(token: string, signedIn: User | null): Promise<AccountUser> {

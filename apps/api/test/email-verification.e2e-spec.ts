@@ -555,6 +555,17 @@ describe('Email verification', () => {
       .expect(500);
   });
 
+  it('keeps the link in the inbox when a new one could not be sent', async () => {
+    const registered = await register('owner@example.com').expect(201);
+    refuseDelivery = true;
+    await request(app.getHttpServer())
+      .post('/auth/verify/resend')
+      .set('Cookie', sessionCookie(registered))
+      .expect(500);
+
+    await confirm(tokenFrom(sent[0])).expect(200);
+  });
+
   it('refuses an anonymous resend', async () => {
     await request(app.getHttpServer()).post('/auth/verify/resend').expect(401);
   });
