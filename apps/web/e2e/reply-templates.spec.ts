@@ -574,6 +574,33 @@ test("a save that lands after its form was closed leaves the next form open", as
   await expect(form(page).getByLabel("Text")).toHaveValue("Second words");
 });
 
+test("saves only what was changed, so another edit is kept", async ({
+  page,
+}) => {
+  await openSettings(page);
+  await panel(page).getByRole("button", { name: "Edit Thanks" }).click();
+  const saved = page.waitForRequest((request) => request.method() === "PATCH");
+  await form(page).getByRole("combobox", { name: "Store" }).click();
+  await page.getByRole("option", { name: "App Store" }).click();
+
+  await save(page).click();
+
+  expect((await saved).postDataJSON()).toEqual({ store: "APP_STORE" });
+  await expect(page.getByText("Template saved")).toBeVisible();
+});
+
+test("refuses a brace that belongs to no variable", async ({ page }) => {
+  await openSettings(page);
+  await panel(page).getByRole("button", { name: "Edit Thanks" }).click();
+
+  await form(page).getByLabel("Text").fill("Hi ｛author｝");
+
+  await expect(form(page)).toContainText(
+    "Braces are only for variables. Write {author}, {app} or {version}.",
+  );
+  await expect(save(page)).toBeDisabled();
+});
+
 test("keeps the form open on an unknown variable", async ({ page }) => {
   await openSettings(page);
   await addTemplate(page).click();
