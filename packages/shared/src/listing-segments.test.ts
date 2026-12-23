@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listingSegments } from './listing-segments';
+import { listingSegments, reviewSegments } from './listing-segments';
 
 describe('listingSegments', () => {
   it('splits on sentence and list punctuation', () => {
@@ -140,4 +140,13 @@ describe('listingSegments', () => {
       'Habit tracker for focus',
     ]);
   });
+});
+
+describe('reviewSegments', () => {
+  it.each(["It doesn't sync", 'It doesn’t sync', 'It doesnt sync'])(
+    'keeps the negation of %s as one word',
+    (text) => {
+      expect(reviewSegments(text)).toEqual(['It doesnt sync']);
+    },
+  );
 });

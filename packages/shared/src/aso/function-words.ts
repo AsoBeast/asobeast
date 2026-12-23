@@ -279,6 +279,12 @@ const containedIn =
     );
   };
 
+export const wordListTest = (
+  source: WordLists,
+  languages: readonly string[],
+  always: readonly ReadonlySet<string>[] = [],
+): TokenTest => containedIn([...always, ...listsOf(source, languages)]);
+
 export const functionWordTest = (languages: readonly string[]): TokenTest =>
   containedIn(listsOf(FUNCTION_WORDS, languages));
 

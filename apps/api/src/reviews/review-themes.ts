@@ -10,6 +10,7 @@ import {
   ReviewThemeChange,
   ReviewThemeKind,
   tokenize,
+  withApostrophes,
 } from '@asobeast/shared';
 import { MinableReview, negatablePhrases } from '../keywords/review-mining';
 import { textLanguages } from '../common/text-language';
@@ -41,10 +42,16 @@ const IGNORED_WORDS = `
   something nothing someone everyone experience give gave come came go going
   went take took look looks put let lets able add added help
   cant dont wont doesnt didnt isnt wasnt arent im ive id youre theres thats
-  很好 不错 非常好 垃圾 最高 最悪 良い いい 好き 최고 최악 좋다 좋음 별로 굿
 `
   .split(/\s+/)
   .filter(Boolean);
+
+const NEGATED_ONLY: ReadonlySet<string> = new Set([
+  'work',
+  'works',
+  'working',
+  'worked',
+]);
 
 export interface ThemeReview extends MinableReview {
   id: string;
@@ -105,6 +112,8 @@ function phraseReader(options: ThemeOptions): PhraseReader {
     const phrases = negatablePhrases(review, languages, {
       maxWords: THEME_MAX_WORDS,
       ignored: options.ignored,
+      negatedOnly: NEGATED_ONLY,
+      negationLanguages: detected.length === 1 ? languages : options.languages,
     });
     read.set(key, phrases);
     return phrases;
@@ -241,6 +250,11 @@ function rankedThemes(
   );
 }
 
+const asWritten = <T extends { phrase: string }>(theme: T): T => ({
+  ...theme,
+  phrase: withApostrophes(theme.phrase),
+});
+
 export function reviewThemes(
   baseline: readonly ThemeReview[],
   shown: readonly ThemeReview[],
@@ -251,7 +265,7 @@ export function reviewThemes(
     shown,
     options.negativeScoreMax,
     phraseReader(options),
-  );
+  ).map(asWritten);
 }
 
 export interface PhraseShare {
@@ -362,5 +376,5 @@ export function comparedThemes(
     .filter(({ phrase }) => !listed.has(phrase) && hasFaded(phrase))
     .slice(0, REVIEW_THEME_FADED_LIMIT)
     .map(({ phrase, kind }) => ({ phrase, kind, ...mentionsOf(phrase) }));
-  return { themes, faded };
+  return { themes: themes.map(asWritten), faded: faded.map(asWritten) };
 }

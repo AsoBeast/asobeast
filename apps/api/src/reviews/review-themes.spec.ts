@@ -287,7 +287,13 @@ describe('reviewThemes with negations and short words', () => {
     ['ar', 'التطبيق لا يعمل', 'لا يعمل'],
     ['id', 'Tidak bisa login', 'tidak bisa login'],
     ['en', 'It does not sync', 'not sync'],
-    ['en', 'I cant login', 'cant login'],
+    ['en', "It doesn't sync", "doesn't sync"],
+    ['en', 'It doesn’t sync', "doesn't sync"],
+    ['en', 'I cant login', "can't login"],
+    ['en', "The widget won't open", "widget won't open"],
+    ['en', 'Not working', 'not working'],
+    ['ar', 'التطبيق ولم يفتح', 'ولم يفتح'],
+    ['de', 'Die Suche findet nichts', 'suche findet nichts'],
     [
       'de',
       'Synchronisation funktioniert nicht',
@@ -330,6 +336,20 @@ describe('reviewThemes with negations and short words', () => {
     ['en', 'tv'],
   ])('leaves out %s words that say nothing', (language, word) => {
     expect(themesOf({ [word]: 12 }, [language])).toEqual([]);
+  });
+
+  it('counts a contraction with and without its apostrophe as one phrase', () => {
+    expect(
+      themesOf({ "It doesn't sync": 6, 'It doesnt sync': 3 }, ['en']),
+    ).toEqual([["doesn't sync", 9]]);
+  });
+
+  it.each([
+    ['a Portuguese no', ['pt'], 'Problema no login', 'problema no login'],
+    ['a Dutch en', [], 'Hangt en crasht', 'hangt en crasht'],
+    ['a Swedish en', ['fi'], 'Väntar en uppdatering', 'väntar en uppdatering'],
+  ])('takes %s for no negation', (_, languages, text, phrase) => {
+    expect(themesOf({ [text]: 9 }, languages)).toEqual([[phrase, 9]]);
   });
 
   it('drops the informal function words of Indonesian reviews', () => {
