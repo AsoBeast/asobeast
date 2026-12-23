@@ -10,7 +10,11 @@ import {
 } from "@asobeast/shared";
 import { storeLabel } from "@/lib/format";
 import { useSharedFlight } from "@/lib/single-flight";
-import { forgetUnsavedReply, keepUnsavedReply } from "@/lib/unsaved-replies";
+import {
+  forgetUnsavedReply,
+  keepUnsavedReply,
+  pendingReplySave,
+} from "@/lib/unsaved-replies";
 import { measureReply } from "./reply-text";
 import { consoleLabel } from "./store-console";
 import { composerActions } from "./store-reply-access";
@@ -72,7 +76,8 @@ export function useReplyComposer({
   const actions = composerActions(access, store, review.reply, trimmed);
   const unfilled = replyVariablesIn(text);
   const held = over || unfilled.length > 0;
-  const unusable = held || trimmed === "" || draft.drafting;
+  const unsavable = over || trimmed === "" || draft.drafting;
+  const unusable = unsavable || unfilled.length > 0;
 
   const unsaved = trimmed !== "" && (trimmed !== saved || saveQueued);
 
@@ -84,11 +89,15 @@ export function useReplyComposer({
     startFrom(trimmed);
   };
 
-  const saveIfChanged = () =>
-    saveFrom(base).catch((error: unknown) => {
+  const saveOrAsk = (from: string) =>
+    saveFrom(from).catch((error: unknown) => {
       raise(error, { doing: "save", mine: trimmed, storeReply });
       throw error;
     });
+
+  const keepSaving = (from: string) => void saveOrAsk(from).catch(() => null);
+
+  const saveIfChanged = () => saveOrAsk(base);
 
   const copy = async () => {
     const copied = navigator.clipboard
@@ -117,10 +126,13 @@ export function useReplyComposer({
       );
 
   const markFrom = (from: string) =>
-    void markOnce(markBody(marked, unsaved, trimmed, from)).catch(
-      (error: unknown) =>
+    void markOnce(markBody(marked, unsaved, trimmed, from))
+      .then(() => {
+        if (unsaved && !marked) startFrom(trimmed);
+      })
+      .catch((error: unknown) =>
         raise(error, { doing: "mark", mine: trimmed, storeReply }),
-    );
+      );
 
   const toggleMark = () => {
     if (busy) return;
@@ -129,20 +141,20 @@ export function useReplyComposer({
   };
 
   const replace = () => {
-    if (!conflict || unusable) return;
+    if (!conflict) return;
     const { change, doing } = conflict;
+    if (doing === "save" ? unsavable : unusable) return;
     const kept = isKeptChange(change);
     const from = kept ? (change.text ?? "") : base;
     startFrom(from);
     if (doing === "mark") markFrom(from);
     else if (doing === "post")
       send(kept ? conflict.storeReply : storeReply, from);
-    else void saveFrom(from).catch(() => null);
+    else keepSaving(from);
   };
 
   const saveOnLeave = () => {
-    if (conflict) return;
-    void saveIfChanged().catch(() => null);
+    if (!conflict) keepSaving(base);
   };
 
   const leave = useRef(() => {});
@@ -159,11 +171,19 @@ export function useReplyComposer({
         return;
       }
       void saveIfChanged()
-        .then(() => forgetUnsavedReply(review.id))
+        .then(() => forgetUnsavedReply(review.id, typed.text))
         .catch(() => null);
     };
   });
   useEffect(() => () => leave.current(), []);
+
+  const continueFrom = useRef(startFrom);
+  useEffect(() => {
+    void pendingReplySave(review.id)?.saved.then(
+      ({ text }) => continueFrom.current(text),
+      () => null,
+    );
+  }, [review.id]);
 
   const discard = () =>
     void remove()
@@ -195,6 +215,7 @@ export function useReplyComposer({
       conflict,
       onClose: close,
       onKeep: keep,
+      onEscape: conflict?.doing === "post" ? keep : close,
       onReplace: replace,
     },
     publish: () => send(storeReply, base),

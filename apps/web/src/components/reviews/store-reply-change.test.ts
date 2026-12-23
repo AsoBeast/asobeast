@@ -119,6 +119,6 @@ describe("changedReplyWords", () => {
     });
     expect(
       changedReplyWords("APP_STORE", { ...KEPT, text: null }, false),
-    ).toMatchObject({ keep: "Do not save", replace: "Save mine" });
+    ).toMatchObject({ keep: "Keep editing", replace: "Save mine" });
   });
 });

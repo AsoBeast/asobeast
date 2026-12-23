@@ -39,7 +39,7 @@ const keptReplyWords = (
     ? {
         title: "The saved reply was discarded",
         description: `${undone} A teammate or another tab discarded the reply kept for this review.`,
-        keep: posting ? "Do not post" : "Do not save",
+        keep: posting ? "Do not post" : "Keep editing",
         replace,
       }
     : {

@@ -561,6 +561,12 @@ describe('ReviewRepliesService.markMany', () => {
     expect(raw()).toEqual([
       {
         sql: expect.stringMatching(
+          /SELECT 1 FROM "Review"[\s\S]*ORDER BY "id"\s+FOR KEY SHARE/,
+        ) as string,
+        values: [['rev-1'], 'app-1'],
+      },
+      {
+        sql: expect.stringMatching(
           /DELETE FROM "ReviewReply"[\s\S]*"text" = ''[\s\S]*NOT EXISTS[\s\S]*"Review"\."repliedAt" IS NOT NULL[\s\S]*RETURNING "reviewId"/,
         ) as string,
         values: [['rev-1'], 'app-1'],

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type {
@@ -28,6 +28,11 @@ import {
   REVIEW_REPLY_SAVE,
   REVIEW_REPLY_STORE,
 } from "@/lib/review-queue-reads";
+import {
+  pendingReplySave,
+  subscribeReplySaves,
+  trackReplySave,
+} from "@/lib/unsaved-replies";
 import { replyChange } from "./store-reply-change";
 
 interface InTurn {
@@ -37,11 +42,6 @@ interface InTurn {
 interface SaveRequest {
   text: string;
   shown: string | Promise<string>;
-}
-
-interface QueuedSave {
-  text: string;
-  pending: Promise<ReviewReplyItem>;
 }
 
 const failWith = (fallback: string) => (error: Error) =>
@@ -60,12 +60,18 @@ const removedBy = (body: ReviewReplyPatchRequest, reply: ReviewReplyItem) =>
 
 export function useReviewReply(appId: string, review: ReviewItem) {
   const queryClient = useQueryClient();
-  const lastSave = useRef<Promise<unknown>>(Promise.resolve());
-  const lastQueued = useRef<QueuedSave | null>(null);
-  const [saveQueued, setSaveQueued] = useState(false);
+  const saveQueued = useSyncExternalStore(
+    subscribeReplySaves,
+    () => pendingReplySave(review.id) !== null,
+    () => false,
+  );
+  const lastSave = useCallback(
+    () => pendingReplySave(review.id)?.saved.catch(() => null),
+    [review.id],
+  );
   const earlierWrites = useCallback(
-    () => Promise.all([lastSave.current, bulkMarksEnded(queryClient)]),
-    [queryClient],
+    () => Promise.all([lastSave(), bulkMarksEnded(queryClient)]),
+    [queryClient, lastSave],
   );
   const seed = (reply: ReviewReplyItem | null) =>
     upsertReviewReply(queryClient, appId, review, reply);
@@ -109,7 +115,7 @@ export function useReviewReply(appId: string, review: ReviewItem) {
   const posting = useMutation({
     mutationKey: REVIEW_REPLY_STORE,
     mutationFn: async (shown: ShownReply) => {
-      await lastSave.current;
+      await lastSave();
       return postReviewReply(appId, review.id, shown);
     },
     onSuccess: replace,
@@ -140,31 +146,19 @@ export function useReviewReply(appId: string, review: ReviewItem) {
   });
   const save = useCallback(
     (text: string, shownText: string) => {
-      const queued = lastQueued.current;
-      if (queued?.text === text) return queued.pending;
+      const queued = pendingReplySave(review.id);
+      if (queued?.text === text) return queued.saved;
       const shown = queued
-        ? queued.pending.then(
+        ? queued.saved.then(
             (reply) => reply.text,
             () => shownText,
           )
         : shownText;
-      const pending = saving.mutateAsync({
-        text,
-        shown,
-        ready: earlierWrites(),
-      });
-      const entry = { text, pending };
-      lastQueued.current = entry;
-      setSaveQueued(true);
-      lastSave.current = pending.catch(() => null);
-      void lastSave.current.then(() => {
-        if (lastQueued.current !== entry) return;
-        lastQueued.current = null;
-        setSaveQueued(false);
-      });
-      return pending;
+      const saved = saving.mutateAsync({ text, shown, ready: earlierWrites() });
+      trackReplySave(review.id, { text, saved });
+      return saved;
     },
-    [saving.mutateAsync, earlierWrites],
+    [review.id, saving.mutateAsync, earlierWrites],
   );
 
   const mark = useCallback(

@@ -4636,6 +4636,20 @@ DATASETS[APP_GP_POSTING_ID] = {
   detail: { ...APP_GP_DETAIL, id: APP_GP_POSTING_ID, name: "Posting Lab" },
 };
 
+export const APP_TYPING_ID = "app-typing";
+
+DATASETS[APP_TYPING_ID] = {
+  ...DATASETS[APP_POSTING_ID]!,
+  detail: { ...APP_1_DETAIL, id: APP_TYPING_ID, name: "Typing Lab" },
+};
+
+export const APP_GP_TYPING_ID = "app-gp-typing";
+
+DATASETS[APP_GP_TYPING_ID] = {
+  ...DATASETS[APP_GP_POSTING_ID]!,
+  detail: { ...APP_GP_DETAIL, id: APP_GP_TYPING_ID, name: "Typing Lab" },
+};
+
 export const APP_GP_NO_TERMS_ID = "app-gp-no-terms";
 
 DATASETS[APP_GP_NO_TERMS_ID] = {

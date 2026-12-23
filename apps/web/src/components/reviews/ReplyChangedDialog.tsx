@@ -48,6 +48,7 @@ export function ReplyChangedDialog({
   textRef,
   onClose,
   onKeep,
+  onEscape,
   onReplace,
 }: {
   store: Store;
@@ -56,6 +57,7 @@ export function ReplyChangedDialog({
   textRef: RefObject<HTMLTextAreaElement | null>;
   onClose: () => void;
   onKeep: () => void;
+  onEscape: () => void;
   onReplace: () => void;
 }) {
   const [last, setLast] = useState(conflict);
@@ -74,7 +76,7 @@ export function ReplyChangedDialog({
       }}
     >
       <AlertDialogContent
-        onEscapeKeyDown={onKeep}
+        onEscapeKeyDown={onEscape}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           textRef.current?.focus();

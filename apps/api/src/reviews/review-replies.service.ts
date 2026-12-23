@@ -89,6 +89,12 @@ async function unmarkReplied(
   appId: string,
   reviewIds: string[],
 ): Promise<WrittenReview[]> {
+  await tx.$queryRaw`
+    SELECT 1 FROM "Review"
+    WHERE "id" = ANY(${reviewIds}) AND "appId" = ${appId}
+    ORDER BY "id"
+    FOR KEY SHARE
+  `;
   const removed = await tx.$queryRaw<WrittenReview[]>`
     DELETE FROM "ReviewReply"
     WHERE "reviewId" = ANY(${reviewIds})
@@ -232,6 +238,7 @@ export class ReviewRepliesService {
   async remove(appId: string, reviewId: string): Promise<void> {
     await this.appOf(appId);
     await this.prisma.withTransaction(async (tx) => {
+      await lockReview(tx, appId, reviewId);
       await this.reviewOf(tx, appId, reviewId);
       await tx.reviewReply.deleteMany({ where: { reviewId, appId } });
     });

@@ -43,9 +43,8 @@ export function useReplyConflict(
 
   const keep = () => {
     if (!conflict || !isKeptChange(conflict.change)) return;
-    if (conflict.doing === "post" && conflict.change.text === null) {
-      startFrom("");
-    } else showSaved();
+    if (conflict.change.text === null) startFrom("");
+    else showSaved();
   };
 
   return { conflict, raise, close: () => setConflict(null), keep };
