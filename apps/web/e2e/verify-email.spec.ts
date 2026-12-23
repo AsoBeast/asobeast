@@ -51,6 +51,9 @@ async function routeVerify(
   return posts;
 }
 
+const seedUnconfirmed = (page: Page) =>
+  seedViewer(page.context(), "checkout-pending-unconfirmed");
+
 async function routeResend(page: Page, refusal?: ApiErrorEnvelope) {
   const posts: string[] = [];
   await page.route("**/api/backend/auth/verify/resend", async (route) => {
@@ -128,6 +131,7 @@ test.describe("the confirmation page sends one request per press", () => {
   test("two activations of Send me a new link in one task send one request", async ({
     page,
   }) => {
+    await seedUnconfirmed(page);
     await routeVerify(page, [404]);
     const resends = await routeResend(page);
     await page.goto("/verify?token=spent");
@@ -159,6 +163,7 @@ test.describe("a new link that was refused", () => {
 
   for (const [name, statusCode, message, shown] of refusals) {
     test(`says why after ${name}`, async ({ page }) => {
+      await seedUnconfirmed(page);
       await routeVerify(page, [404]);
       await routeResend(page, {
         statusCode,
@@ -178,6 +183,23 @@ test.describe("a new link that was refused", () => {
       }
     });
   }
+});
+
+test("a used link of a confirmed account offers no new link", async ({
+  page,
+}) => {
+  await routeVerify(page, [404]);
+  await page.goto("/verify?token=spent");
+  await (await hydrated(confirmButton(page))).click();
+
+  await expect(
+    page.getByText("Your email is already confirmed."),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue" })).toHaveAttribute(
+    "href",
+    "/",
+  );
+  await expect(page.getByRole("button", { name: RESEND })).toHaveCount(0);
 });
 
 test.describe("confirming on a device that is not signed in", () => {

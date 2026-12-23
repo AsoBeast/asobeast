@@ -2,23 +2,18 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApiError, resendVerification, verifyEmail } from "@/lib/api";
 import { entryDestination } from "@/lib/auth-routes";
+import { authMeOptions } from "@/lib/queries";
+import { resendRefusal } from "@/lib/resend-refusal";
 import { useSingleFlight } from "@/lib/single-flight";
 import { AuthActions, AuthAside, AuthCard } from "./AuthCard";
 import { EmailConfirmedCard } from "./EmailConfirmedCard";
+import { useAuth } from "./use-auth";
 import { useSessionEntry } from "./use-session-entry";
-
-function resendRefusal(error: Error | null): string {
-  const envelope = error instanceof ApiError ? error.envelope : null;
-  if (envelope?.statusCode === 401)
-    return "Sign in first, then ask for a new link.";
-  if (envelope?.statusCode === 429) return envelope.message;
-  return "Could not send a new link. Try again shortly.";
-}
 
 export function VerifyEmailContent() {
   const token = useSearchParams().get("token") ?? "";
@@ -30,6 +25,13 @@ export function VerifyEmailContent() {
   });
   const confirmOnce = useSingleFlight(mutation);
   const confirmLocked = mutation.isPending || mutation.isSuccess;
+
+  const { authenticated } = useAuth();
+  const viewer = useQuery({
+    ...authMeOptions,
+    enabled: mutation.isError && authenticated,
+    staleTime: 0,
+  });
 
   const resend = useMutation({ mutationFn: resendVerification });
   const resendOnce = useSingleFlight(resend);
@@ -77,19 +79,34 @@ export function VerifyEmailContent() {
         {mutation.isError ? (
           <>
             <p className="text-dense text-destructive">{reason}</p>
-            <Button
-              variant="outline"
-              aria-disabled={resendLocked || undefined}
-              onClick={() => {
-                if (!resendLocked) resendOnce();
-              }}
-            >
-              {resend.isPending ? <Loader2 className="animate-spin" /> : null}
-              {resend.isSuccess ? "New link sent" : "Send me a new link"}
-            </Button>
-            {resend.isError ? (
-              <p className="text-dense text-destructive">{resendReason}</p>
-            ) : null}
+            {viewer.isLoading ? null : viewer.data?.emailVerified ? (
+              <>
+                <p className="text-dense">Your email is already confirmed.</p>
+                <Button asChild variant="outline">
+                  <Link href={entryDestination(viewer.data, null)}>
+                    Continue
+                  </Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  aria-disabled={resendLocked || undefined}
+                  onClick={() => {
+                    if (!resendLocked) resendOnce();
+                  }}
+                >
+                  {resend.isPending ? (
+                    <Loader2 className="animate-spin" />
+                  ) : null}
+                  {resend.isSuccess ? "New link sent" : "Send me a new link"}
+                </Button>
+                {resend.isError ? (
+                  <p className="text-dense text-destructive">{resendReason}</p>
+                ) : null}
+              </>
+            )}
           </>
         ) : null}
       </AuthActions>
