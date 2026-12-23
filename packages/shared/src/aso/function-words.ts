@@ -57,8 +57,8 @@ export const FUNCTION_WORDS: WordLists = {
     le les leur leurs lui mais me moi ne nos notre nous ou par pas pour qu que
     qui sa se ses sur ta te tes toi ton tu un une vos votre vous est sont être
     ont avoir sous chez vers très aussi comme dont où si tout tous toute
-    toutes chaque autre autres même quel quelle quels quelles ni ça ceci cela
-    eux avant depuis suis
+    toutes chaque autre autres plusieurs quelques même quel quelle quels
+    quelles ni ça ceci cela eux avant depuis suis
   `),
   de: words(`
     der die das den dem des ein eine einen einem einer eines und oder aber

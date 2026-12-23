@@ -4,7 +4,7 @@ const ENGLISH = new Set(
   `the an and or but is are was were be been it its this that these those
   of in on at for with from by not very too my we our you your they them
   she his her have has had does did can could would should will just than
-  then there here what when why how all any`
+  then there here what when why how all any dont`
     .split(/\s+/)
     .filter(Boolean),
 );
