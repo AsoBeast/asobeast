@@ -29,6 +29,12 @@ describe('encodeReviewCursor and decodeReviewCursor', () => {
     ['an empty score', textCursor('||abc')],
     ['an impossible day', textCursor('1|2026-13-40T00:00:00.000Z|abc')],
     ['a day without a time', textCursor('1|2026-09-01|abc')],
+    [
+      'a year before the first',
+      textCursor('1|-000001-01-01T00:00:00.000Z|abc'),
+    ],
+    ['the year zero', textCursor('1|0000-01-01T00:00:00.000Z|abc')],
+    ['a year past 9999', textCursor('1|+010000-01-01T00:00:00.000Z|abc')],
     ['an id with a space', textCursor('1||a b')],
     ['two parts', textCursor('1|abc')],
     ['four parts', textCursor('1||abc|d')],
