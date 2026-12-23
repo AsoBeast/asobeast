@@ -23,7 +23,8 @@ describe("unsaved replies", () => {
 
   it("knows the newest save of a review until it ends", async () => {
     const first = { text: "One", saved: Promise.resolve(REPLY) };
-    const second = { text: "Two", saved: Promise.reject(new Error("offline")) };
+    const { promise, reject } = Promise.withResolvers<ReviewReplyItem>();
+    const second = { text: "Two", saved: promise };
 
     trackReplySave("rev-1", first);
     trackReplySave("rev-1", second);
@@ -31,6 +32,7 @@ describe("unsaved replies", () => {
     expect(pendingReplySave("rev-1")).toBe(second);
     expect(pendingReplySave("rev-2")).toBeNull();
 
+    reject(new Error("offline"));
     await second.saved.catch(() => null);
     await new Promise((resolve) => setTimeout(resolve));
     expect(pendingReplySave("rev-1")).toBeNull();
