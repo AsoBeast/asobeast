@@ -381,6 +381,20 @@ describe('reviewThemes with negations and short words', () => {
     expect(themesOn(['fr'], text)).not.toContain('sync');
   });
 
+  it.each([
+    [['en'], 'Dont sync', "don't sync"],
+    [['de'], 'Dont sync', "don't sync"],
+    [['fr'], 'Dont sync', "don't sync"],
+    [['en'], 'I dont sync', "don't sync"],
+    [['en'], 'Dont work', "don't work"],
+    [['en'], 'I dont like it. Dont sync', "don't sync"],
+  ])(
+    'keeps the negation of a short review on %j that says %s',
+    (languages, text, phrase) => {
+      expect(themesOn(languages, text)).toEqual([phrase]);
+    },
+  );
+
   it('counts a contraction with and without its apostrophe as one phrase', () => {
     expect(
       themesOf({ "It doesn't sync": 6, 'It doesnt sync': 3 }, ['en']),
