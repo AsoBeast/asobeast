@@ -467,8 +467,12 @@ describe('RetentionService', () => {
 
   it('runs one rule at a time, so a slow table takes one connection', async () => {
     const prisma = buildPrisma();
-    const slow = Promise.withResolvers<{ count: number }>();
-    prisma.shelfRead.deleteMany.mockReturnValue(slow.promise);
+    let finishSlow: (result: { count: number }) => void = () => undefined;
+    prisma.shelfRead.deleteMany.mockReturnValue(
+      new Promise((resolve) => {
+        finishSlow = resolve;
+      }),
+    );
     const service = new RetentionService(
       buildConfig({}),
       prisma as unknown as PrismaService,
@@ -481,7 +485,7 @@ describe('RetentionService', () => {
     expect(prisma.shelfRead.deleteMany).toHaveBeenCalled();
     expect(prisma.session.deleteMany).not.toHaveBeenCalled();
 
-    slow.resolve({ count: 4 });
+    finishSlow({ count: 4 });
     await pruning;
     expect(prisma.session.deleteMany).toHaveBeenCalled();
   });
