@@ -235,6 +235,7 @@ export class SerpService {
         active: true,
         keyword: query.country ? { country: query.country } : undefined,
       },
+      orderBy: { keywordId: 'asc' },
       select: { keywordId: true, keyword: { select: { text: true } } },
     });
     const textByKeyword = new Map(
