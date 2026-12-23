@@ -374,6 +374,16 @@ describe('reviewThemes with negations and short words', () => {
   );
 
   it.each([
+    'Plusieurs bugs, dont synchronisation',
+    'Quelques bugs, dont synchronisation',
+  ])('adds no negation to the French %s', (text) => {
+    const phrases = themesOn(['fr'], text);
+
+    expect(phrases.join(' ')).toContain('synchronisation');
+    expect(phrases.join(' ')).not.toContain("don't");
+  });
+
+  it.each([
     ["Don't sync", "don't sync"],
     ["The widgets don't sync with the cloud", 'widgets dont sync'],
   ])('keeps the negation of %s on a French storefront', (text, phrase) => {
