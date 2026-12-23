@@ -5,8 +5,9 @@ import { Env } from '../config/env';
 import type { AccountUser } from '../auth/auth.types';
 import type { TrialOffers } from '../auth/trial-offers';
 import { PrismaService } from '../prisma/prisma.service';
-import { signupReminder } from './account-mail';
+import { signupReminder, trialChargeFailed } from './account-mail';
 import { AccountNotifier } from './account-notifier.service';
+import { FIRST_CHARGE_OWED } from './dunning';
 import { PaymentReminders } from './payment-reminders.service';
 
 const NOW = new Date('2026-08-20T10:00:00.000Z');
@@ -16,6 +17,7 @@ const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY_MS);
 
 interface DeclinedRow {
   id: string;
+  trialEndsAt: Date | null;
   dunningNotifiedAt: Date | null;
   declineReminderDay: number | null;
 }
@@ -33,14 +35,14 @@ describe('PaymentReminders', () => {
     offer?: { days: number } | null;
   }) => {
     const notify = jest.fn().mockResolvedValue('delivered');
-    const update = jest.fn().mockResolvedValue({});
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const findWorkspaces = jest.fn().mockResolvedValue(declined);
     const findOwners = jest.fn().mockResolvedValue(owners);
     const offerFor = jest.fn().mockResolvedValue(offer);
 
     const reminders = new PaymentReminders(
       {
-        workspace: { findMany: findWorkspaces, update },
+        workspace: { findMany: findWorkspaces, updateMany },
         user: { findMany: findOwners },
       } as unknown as PrismaService,
       {
@@ -54,7 +56,7 @@ describe('PaymentReminders', () => {
       { get: () => billing } as unknown as ConfigService<Env, true>,
     );
 
-    return { reminders, notify, update, findWorkspaces, offerFor };
+    return { reminders, notify, updateMany, findWorkspaces, offerFor };
   };
 
   it('sends nothing on a self hosted instance', async () => {
@@ -67,6 +69,7 @@ describe('PaymentReminders', () => {
   describe('after a declined first charge', () => {
     const declinedRow = (over: Partial<DeclinedRow> = {}): DeclinedRow => ({
       id: 'ws_1',
+      trialEndsAt: daysAgo(4),
       dunningNotifiedAt: daysAgo(3),
       declineReminderDay: null,
       ...over,
@@ -75,11 +78,11 @@ describe('PaymentReminders', () => {
     it.each([
       [3, daysAgo(3), null],
       [7, daysAgo(7), 3],
-      [7, daysAgo(30), null],
+      [7, daysAgo(10), null],
     ])(
       'sends the day %s reminder once and records it',
       async (day, dunningNotifiedAt, declineReminderDay) => {
-        const { reminders, notify, update } = build({
+        const { reminders, notify, updateMany } = build({
           declined: [declinedRow({ dunningNotifiedAt, declineReminderDay })],
         });
 
@@ -90,25 +93,43 @@ describe('PaymentReminders', () => {
           `billing.trial_charge_reminder_day${day}`,
           expect.anything(),
         );
-        expect(update).toHaveBeenCalledWith({
-          where: { id: 'ws_1' },
+        expect(updateMany).toHaveBeenCalledWith({
+          where: { id: 'ws_1', ...FIRST_CHARGE_OWED },
           data: { declineReminderDay: day },
         });
       },
     );
 
+    it('sends the first email when the decline was never mailed', async () => {
+      const { reminders, notify, updateMany } = build({
+        declined: [declinedRow({ dunningNotifiedAt: null })],
+      });
+
+      await expect(reminders.sweep(NOW)).resolves.toBe(1);
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledWith(
+        'ws_1',
+        'billing.trial_charge_failed',
+        trialChargeFailed(null),
+      );
+      expect(updateMany).toHaveBeenCalledWith({
+        where: { id: 'ws_1', ...FIRST_CHARGE_OWED },
+        data: { dunningNotifiedAt: NOW },
+      });
+    });
+
     it('retries a failed send and closes one nobody can receive', async () => {
-      const { reminders, notify, update } = build({
+      const { reminders, notify, updateMany } = build({
         declined: [declinedRow()],
       });
 
       notify.mockResolvedValueOnce('failed');
       await expect(reminders.sweep(NOW)).resolves.toBe(0);
-      expect(update).not.toHaveBeenCalled();
+      expect(updateMany).not.toHaveBeenCalled();
 
       notify.mockResolvedValueOnce('skipped');
       await expect(reminders.sweep(NOW)).resolves.toBe(0);
-      expect(update).toHaveBeenCalledTimes(1);
+      expect(updateMany).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -117,6 +138,7 @@ describe('PaymentReminders', () => {
     const { reminders, notify, findWorkspaces } = build({});
     const rows = ['ws_1', 'ws_2'].map((id) => ({
       id,
+      trialEndsAt: daysAgo(4),
       dunningNotifiedAt: daysAgo(3),
       declineReminderDay: null,
     }));
@@ -146,7 +168,7 @@ describe('PaymentReminders', () => {
     } as AccountUser;
 
     it('reminds once, names the trial on offer and records when', async () => {
-      const { reminders, notify, update, offerFor } = build({
+      const { reminders, notify, updateMany, offerFor } = build({
         owners: [owner],
       });
 
@@ -157,29 +179,29 @@ describe('PaymentReminders', () => {
         'signup.reminder',
         signupReminder(7),
       );
-      expect(update).toHaveBeenCalledWith({
+      expect(updateMany).toHaveBeenCalledWith({
         where: { id: 'ws_2' },
         data: { signupRemindedAt: NOW },
       });
     });
 
     it('promises no trial to an owner who is not offered one', async () => {
-      const { reminders, notify, update } = build({
+      const { reminders, notify, updateMany } = build({
         owners: [owner],
         offer: null,
       });
 
       await expect(reminders.sweep(NOW)).resolves.toBe(0);
       expect(notify).not.toHaveBeenCalled();
-      expect(update).not.toHaveBeenCalled();
+      expect(updateMany).not.toHaveBeenCalled();
     });
 
     it('keeps the reminder open when the email could not be sent', async () => {
-      const { reminders, notify, update } = build({ owners: [owner] });
+      const { reminders, notify, updateMany } = build({ owners: [owner] });
       notify.mockResolvedValue('failed');
 
       await expect(reminders.sweep(NOW)).resolves.toBe(0);
-      expect(update).not.toHaveBeenCalled();
+      expect(updateMany).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,4 +1,4 @@
-import { dueDeclineReminder, entersDunning, leavesDunning } from './dunning';
+import { dueDeclineNotice, entersDunning, leavesDunning } from './dunning';
 
 const NOTIFIED = { dunningNotifiedAt: new Date('2026-08-01T00:00:00.000Z') };
 const QUIET = { dunningNotifiedAt: null };
@@ -38,11 +38,12 @@ describe('leavesDunning', () => {
   });
 });
 
-describe('dueDeclineReminder', () => {
+describe('dueDeclineNotice', () => {
   const declinedAt = new Date('2026-08-08T10:00:00.000Z');
   const after = (days: number) =>
     new Date(declinedAt.getTime() + days * 24 * 60 * 60 * 1000);
   const declined = (declineReminderDay: number | null) => ({
+    trialEndsAt: declinedAt,
     dunningNotifiedAt: declinedAt,
     declineReminderDay,
   });
@@ -52,15 +53,33 @@ describe('dueDeclineReminder', () => {
     ['reminds on day three', null, 3, 3],
     ['stays quiet between the reminders', 3, 6.99, null],
     ['sends the last reminder on day seven', 3, 7, 7],
-    ['sends only the last one when both were missed', null, 30, 7],
-    ['stops after the last reminder', 7, 30, null],
+    ['sends only the last one when both were missed', null, 10, 7],
+    ['gives up after fourteen days', null, 14, null],
+    ['stops after the last reminder', 7, 10, null],
   ])('%s', (_name, sent, days, expected) => {
-    expect(dueDeclineReminder(declined(sent), after(days))).toBe(expected);
+    expect(dueDeclineNotice(declined(sent), after(days))).toBe(expected);
   });
 
-  it('says nothing before the decline itself was mailed', () => {
+  it.each([
+    ['at once', 0, 'first'],
+    ['until the last hour of fourteen days', 13.99, 'first'],
+    ['no longer after fourteen days', 14, null],
+    ['not before the trial ended', -1, null],
+  ])('asks for the first email %s', (_name, days, expected) => {
     expect(
-      dueDeclineReminder({ ...QUIET, declineReminderDay: null }, after(30)),
+      dueDeclineNotice(
+        { ...declined(null), dunningNotifiedAt: null },
+        after(days),
+      ),
+    ).toBe(expected);
+  });
+
+  it('says nothing to a workspace that never had a trial', () => {
+    expect(
+      dueDeclineNotice(
+        { ...QUIET, trialEndsAt: null, declineReminderDay: null },
+        after(1),
+      ),
     ).toBeNull();
   });
 });
