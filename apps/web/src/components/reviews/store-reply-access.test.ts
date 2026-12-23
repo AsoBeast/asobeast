@@ -168,7 +168,7 @@ describe("post copy", () => {
     expect(postedToast("GOOGLE_PLAY", POST)).toBe("Posted on Google Play.");
   });
 
-  it.each(["off", "none", "rejected", "forbidden"] as const)(
+  it.each(["none", "rejected", "forbidden"] as const)(
     "offers no discard of a live app store response while access is %s",
     (kind) => {
       const access = { kind, note: null };
@@ -184,6 +184,12 @@ describe("post copy", () => {
       );
     },
   );
+
+  it("offers discard of a live response where nothing can withdraw it", () => {
+    expect(
+      composerActions({ kind: "off", note: null }, "APP_STORE", REPLY, "Hi"),
+    ).toMatchObject({ withdraw: false, discard: true });
+  });
 
   it("says what stays on the store when a reply is discarded", () => {
     expect(discardNotice("APP_STORE", REPLY)).toBe(

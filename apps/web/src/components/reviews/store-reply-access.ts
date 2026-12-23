@@ -19,6 +19,9 @@ export interface StoreReplyAccess {
 
 const OFF: StoreReplyAccess = { kind: "off", note: null };
 
+export const RECONNECT_TO_WITHDRAW =
+  "The reply posted from here is still public. To withdraw it, connect App Store Connect again.";
+
 export const PLAY_NO_WITHDRAW =
   "Google Play offers no way to remove a reply through its API. Edit it here and post again, or remove it in Play Console.";
 
@@ -123,7 +126,7 @@ export function composerActions(
     post:
       ready && needsPosting(reply, text) ? postActionLabel(store, reply) : null,
     withdraw: ready && live,
-    discard: !live,
+    discard: !live || access.kind === "off",
     mark: !posted,
   };
 }
