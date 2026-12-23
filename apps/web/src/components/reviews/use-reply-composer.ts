@@ -12,7 +12,6 @@ import { useSharedFlight } from "@/lib/single-flight";
 import { measureReply } from "./reply-text";
 import { consoleLabel } from "./store-console";
 import { composerActions } from "./store-reply-access";
-import { isKeptChange } from "./store-reply-change";
 import { useReplyDraft } from "./use-reply-draft";
 import { useReviewReply } from "./use-review-reply";
 import { useStorePosting } from "./use-store-posting";
@@ -96,7 +95,7 @@ export function useReplyComposer({
     }
   };
 
-  const { change, close, keep, publish, retract } = useStorePosting({
+  const { change, close, keep, publish, replace, retract } = useStorePosting({
     store,
     review,
     text: trimmed,
@@ -107,12 +106,8 @@ export function useReplyComposer({
     withdraw,
   });
 
-  const replace = () => {
-    if (!unusable) publish();
-  };
-
   const saveOnLeave = () => {
-    if (change && isKeptChange(change)) return;
+    if (change) return;
     void saveIfChanged().catch(() => null);
   };
 
@@ -152,7 +147,9 @@ export function useReplyComposer({
       change,
       onClose: close,
       onKeep: keep,
-      onReplace: replace,
+      onReplace: () => {
+        if (!unusable) replace();
+      },
     },
     publish,
     retract,

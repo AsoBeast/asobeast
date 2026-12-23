@@ -17,6 +17,11 @@ import {
   type ReplyChange,
 } from "./store-reply-change";
 
+interface Conflict {
+  change: ReplyChange;
+  shown: ShownReply;
+}
+
 export function useStorePosting({
   store,
   review,
@@ -39,25 +44,26 @@ export function useStorePosting({
   const postOnce = useSharedFlight(post);
   const withdrawOnce = useSharedFlight(withdraw);
   const mounted = useMounted();
-  const [change, setChange] = useState<ReplyChange | null>(null);
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+  const change = conflict?.change ?? null;
 
-  const close = () => setChange(null);
+  const close = () => setConflict(null);
 
   const keep = () => {
     if (change && isKeptChange(change) && change.text !== null) showSaved();
   };
 
-  const showChange = (error: unknown, mine: string) => {
+  const showChange = (error: unknown, shown: ShownReply) => {
     const found = replyChange(error);
     if (!found) return;
     if (mounted.current) {
-      if (isKeptChange(found)) holdText(mine);
-      setChange(found);
+      holdText(shown.text);
+      setConflict({ change: found, shown });
     } else toast.error(apiErrorMessage(error, "Could not post the reply"));
   };
 
-  const publish = () => {
-    const shown = { text, storeReply: review.replyText ?? null };
+  const send = (storeReply: string | null) => {
+    const shown = { text, storeReply };
     close();
     void saveIfChanged()
       .then(() => postOnce(shown))
@@ -66,7 +72,15 @@ export function useStorePosting({
           toast.success(postedToast(store, review.reply.post));
         }
       })
-      .catch((error: unknown) => showChange(error, shown.text));
+      .catch((error: unknown) => showChange(error, shown));
+  };
+
+  const publish = () => send(review.replyText ?? null);
+
+  const replace = () => {
+    if (conflict && isKeptChange(conflict.change)) {
+      send(conflict.shown.storeReply);
+    } else publish();
   };
 
   const retract = () =>
@@ -74,5 +88,5 @@ export function useStorePosting({
       .then(() => toast.success(WITHDRAWN_TOAST))
       .catch(() => null);
 
-  return { change, close, keep, publish, retract };
+  return { change, close, keep, publish, replace, retract };
 }

@@ -699,6 +699,38 @@ test("asks before it replaces a reply posted from another tab", async ({
   );
 });
 
+test("asks about the store too when a teammate changed and posted the reply", async ({
+  page,
+  context,
+}) => {
+  await connect(context, { [STORE_CONNECTION_COOKIE]: "active" });
+  await page.goto(DRAFTED);
+  await hydrated(replyField(page));
+  const other = await context.newPage();
+  await other.goto(DRAFTED);
+  await (await hydrated(replyField(other))).fill(THEIR_DRAFT);
+  await postFromComposer(other);
+  await expect(other.getByText(POSTED_TO_APPLE)).toBeVisible();
+
+  await postFromComposer(page);
+  await keptReplyDialog(page)
+    .getByRole("button", { name: "Post mine" })
+    .click();
+
+  const dialog = newerReplyDialog(page);
+  await expect(
+    dialog.getByRole("figure", { name: /^In the store/ }),
+  ).toContainText(THEIR_DRAFT);
+  await expect(dialog.getByRole("figure", { name: "Yours" })).toContainText(
+    DRAFT_TEXT,
+  );
+  await expect(page.getByText(POSTED_TO_APPLE)).toHaveCount(0);
+
+  await dialog.getByRole("button", { name: "Replace it" }).click();
+
+  await expect(page.getByText(POSTED_TO_APPLE)).toBeVisible();
+});
+
 test("does not say a reply failed when no answer arrived in time", async ({
   page,
   context,
