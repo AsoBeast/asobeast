@@ -34,7 +34,7 @@ export function ReplyFooter({
     return (
       <p className="text-caption text-muted-foreground">
         {posted
-          ? `The reply posted from here is still public. Change or remove it in ${consoleLabel(store)}.`
+          ? `The reply posted from here stays in ${consoleLabel(store)}. Change or remove it there.`
           : `AsoBeast never writes to the store. Paste the reply in ${consoleLabel(store)}.`}
       </p>
     );
