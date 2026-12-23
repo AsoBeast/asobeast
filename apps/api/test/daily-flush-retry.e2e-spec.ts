@@ -47,8 +47,36 @@ describe('A daily flush that fails for one workspace (e2e)', () => {
       (payload as AlertBatchPayload).apps.map(({ app }) => app.name),
     );
 
+  const recordDrop = async (
+    workspaceId: string,
+    name: string,
+    dedupeKey: string,
+  ) => {
+    const app = await harness.prisma.app.findFirstOrThrow({
+      where: { storeAppId: name },
+      select: { id: true },
+    });
+    await harness.prisma.alertEvent.create({
+      data: {
+        workspaceId,
+        appId: app.id,
+        event: 'rank.dropped',
+        dedupeKey: `${name}-${dedupeKey}`,
+        payload: {
+          event: 'rank.dropped',
+          occurredAt: '2026-12-20T03:30:00.000Z',
+          app: { id: app.id, name },
+          keyword: { id: 'keyword', text: 'planner' },
+          from: 3,
+          to: 12,
+          threshold: 5,
+        },
+      },
+    });
+  };
+
   const seedWorkspace = async (workspaceId: string, name: string) => {
-    const app = await harness.prisma.app.create({
+    await harness.prisma.app.create({
       data: {
         workspaceId,
         store: Store.APP_STORE,
@@ -64,23 +92,7 @@ describe('A daily flush that fails for one workspace (e2e)', () => {
         events: ['rank.dropped'],
       },
     });
-    await harness.prisma.alertEvent.create({
-      data: {
-        workspaceId,
-        appId: app.id,
-        event: 'rank.dropped',
-        dedupeKey: `${name}-drop`,
-        payload: {
-          event: 'rank.dropped',
-          occurredAt: '2026-12-20T03:30:00.000Z',
-          app: { id: app.id, name },
-          keyword: { id: 'keyword', text: 'planner' },
-          from: 3,
-          to: 12,
-          threshold: 5,
-        },
-      },
-    });
+    await recordDrop(workspaceId, name, 'drop');
   };
 
   beforeAll(async () => {
@@ -162,6 +174,25 @@ describe('A daily flush that fails for one workspace (e2e)', () => {
     ).toBe(0);
   });
 
+  it('sends a served workspace nothing more when another one is retried', async () => {
+    await harness.waitFor(() =>
+      expect(reportedApps()).toEqual(['healthy-app']),
+    );
+    await recordDrop(DEFAULT_WORKSPACE_ID, 'healthy-app', 'later');
+    await recordDrop(FAILING_WORKSPACE_ID, 'failing-app', 'later');
+
+    refuseDeliveries = false;
+    await (await flushJob())?.promote();
+    await flushAttempted(2, 'completed');
+
+    await harness.waitFor(() =>
+      expect(reportedApps()).toEqual(['healthy-app', 'failing-app']),
+    );
+    expect(
+      await harness.prisma.alertEvent.count({ where: { flushedAt: null } }),
+    ).toBe(2);
+  });
+
   it('keeps the alerts for the next flush once the retries are spent', async () => {
     for (let attempt = 2; attempt <= 9; attempt += 1) {
       await (await flushJob())?.promote();
@@ -170,7 +201,7 @@ describe('A daily flush that fails for one workspace (e2e)', () => {
     expect(reportedApps()).toEqual(['healthy-app']);
 
     refuseDeliveries = false;
-    await harness.app.get(AlertFlushService).flushEveryWorkspace();
+    await harness.app.get(AlertFlushService).flushEveryWorkspace(new Date());
 
     await harness.waitFor(() =>
       expect(reportedApps()).toEqual(['healthy-app', 'failing-app']),
