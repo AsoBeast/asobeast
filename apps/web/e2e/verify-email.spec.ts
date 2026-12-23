@@ -205,6 +205,28 @@ test("offers a new link only once it knows who is signed in", async ({
   await expect(page.getByRole("button", { name: RESEND })).toBeVisible();
 });
 
+test("asks again when it could not learn who is signed in", async ({
+  page,
+}) => {
+  await routeVerify(page, [404]);
+  await page.goto("/verify?token=spent");
+  const button = await hydrated(confirmButton(page));
+  await page.route(/\/auth\/me$/, (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  );
+  await button.click();
+
+  await expect(page.getByText("Could not check your account.")).toBeVisible();
+  await expect(page.getByRole("button", { name: RESEND })).toHaveCount(0);
+
+  await page.unroute(/\/auth\/me$/);
+  await page.getByRole("button", { name: "Retry" }).click();
+
+  await expect(
+    page.getByText("Your email is already confirmed."),
+  ).toBeVisible();
+});
+
 test("a used link of a confirmed account offers no new link", async ({
   page,
 }) => {
