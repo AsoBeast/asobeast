@@ -179,9 +179,12 @@ export class AlertsWorker
     const { webhookId, payload } = job.data;
     const webhook = await this.prisma.webhook.findUnique({
       where: { id: webhookId },
-      select: { url: true, secret: true },
+      select: { url: true, secret: true, active: true },
     });
-    if (!webhook) {
+    if (!webhook?.active) {
+      this.logger.debug(
+        `skipped ${payload.event} for missing or paused webhook ${webhookId}`,
+      );
       return;
     }
     try {
