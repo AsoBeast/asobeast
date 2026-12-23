@@ -19,12 +19,18 @@ import { RedisOutageLog } from '../redis/redis-outage-log';
 import { ALERT_DELIVERY_JOB_OPTIONS } from './alert-delivery-flow';
 import type { AlertFlushService } from './alert-flush.service';
 import { AlertMail } from './alert-mail';
+import type { AlertMailReader } from './alert-mail-reader';
 import { alertBackoff, AlertsWorker } from './alerts.worker';
 import type { DefaultAlertIntro } from './default-alert-intro';
 import { EmailAlertUnsubscribe } from './email-alert-unsubscribe.service';
 import { InstantAlertRelay } from './instant-alert-relay';
 import { MailerService } from './mailer.service';
+import { UTC_READER } from './report/moment-reader';
 import { WebhookDelivery, WebhookRateLimitedError } from './webhook-delivery';
+
+const utcReaders = {
+  readerFor: () => Promise.resolve(UTC_READER),
+} as unknown as AlertMailReader;
 
 const relayScheduling = () => {
   const queue = {
@@ -139,7 +145,7 @@ describe('AlertsWorker', () => {
         delivery,
         linked,
         new WorkspaceContext(),
-        new AlertMail(linked, unsubscribes),
+        new AlertMail(linked, unsubscribes, utcReaders),
         { claim, restore } as unknown as DefaultAlertIntro,
         ...relayScheduling().doubles,
       );
@@ -428,7 +434,7 @@ describe('AlertsWorker essential alerts intro', () => {
       {} as WebhookDelivery,
       mailer,
       new WorkspaceContext(),
-      new AlertMail(mailer, {} as EmailAlertUnsubscribe),
+      new AlertMail(mailer, {} as EmailAlertUnsubscribe, utcReaders),
       { claim, restore } as unknown as DefaultAlertIntro,
       ...relayScheduling().doubles,
     );

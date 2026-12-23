@@ -14,6 +14,7 @@ import {
   reportCounts,
   type ReportCaps,
 } from './report/build-report';
+import { UTC_READER } from './report/moment-reader';
 import { plural, type GranularPayload } from './report/report-sentences';
 import { leadOf } from './report/report-lead';
 import { reportText } from './report/report-text';
@@ -43,15 +44,35 @@ function withIntro(text: string, context: AlertEmailContext): string {
 const withFooter = (text: string, context: AlertEmailContext): string =>
   `${withIntro(text, context)}\n\n${alertFooterText(context)}`;
 
+const UTC_DAYS_NOTE = 'Days in UTC';
+
+const withUtcDaysNote = (report: AlertReport): AlertReport => ({
+  ...report,
+  dateLabel: `${report.dateLabel} · ${UTC_DAYS_NOTE}`,
+});
+
+function mailedAlert(
+  payload: GranularPayload,
+  { origin, reader = UTC_READER }: AlertEmailContext,
+): AlertReport {
+  const report = buildAlert(payload, origin, false, reader);
+  return report.window || reader.timeZone !== UTC_READER.timeZone
+    ? withUtcDaysNote(report)
+    : report;
+}
+
+const mailedReport = (
+  payload: AlertBatchPayload,
+  { origin }: AlertEmailContext,
+  caps?: ReportCaps,
+): AlertReport => withUtcDaysNote(buildReport(payload, origin, caps));
+
 export function alertEmailElement(
   payload: GranularPayload,
   context: AlertEmailContext,
 ): ReactElement {
   return (
-    <AlertEmail
-      report={buildAlert(payload, context.origin, false)}
-      context={context}
-    />
+    <AlertEmail report={mailedAlert(payload, context)} context={context} />
   );
 }
 
@@ -62,7 +83,7 @@ export async function formatEmail(
   if (payload.event === 'alerts.batch') {
     return formatBatchEmail(payload, context);
   }
-  const report = buildAlert(payload, context.origin, false);
+  const report = mailedAlert(payload, context);
   return renderEmail(
     `[asobeast] ${report.headline}`,
     <AlertEmail report={report} context={context} />,
@@ -145,7 +166,7 @@ export function batchEmailElement(
   payload: AlertBatchPayload,
   context: AlertEmailContext,
 ): ReactElement {
-  return reportElement(payload, buildReport(payload, context.origin), context);
+  return reportElement(payload, mailedReport(payload, context), context);
 }
 
 interface BatchParts {
@@ -159,7 +180,7 @@ async function fittingReport(
   parts: BatchParts,
   tier = 0,
 ): Promise<EmailContent> {
-  const report = buildReport(payload, context.origin, HTML_TIERS[tier]);
+  const report = mailedReport(payload, context, HTML_TIERS[tier]);
   const email = await renderEmail(
     parts.subject,
     reportElement(payload, report, context),
@@ -178,7 +199,7 @@ export function formatBatchEmail(
   payload: AlertBatchPayload,
   context: AlertEmailContext = WITHOUT_LINKS,
 ): Promise<EmailContent> {
-  const report = buildReport(payload, context.origin);
+  const report = mailedReport(payload, context);
   const text = withFooter(reportText(report), context);
   const subject = subjectOf(leadOf(payload) ?? report.headline);
   return fittingReport(payload, context, { subject, text });

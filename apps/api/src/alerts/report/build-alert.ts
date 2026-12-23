@@ -1,5 +1,5 @@
 import {
-  formatUtcInstant,
+  formatInstantIn,
   isAvailabilityPayload,
   isChartMovePayload,
   isFunnelSpikePayload,
@@ -12,6 +12,7 @@ import type {
   ReportLink,
   ReportTone,
 } from './report';
+import { UTC_READER, type MomentReader } from './moment-reader';
 import { factsOf } from './report-facts';
 import { reportLinks, type ReportLinks } from './report-links';
 import { availabilityTone } from './report-availability';
@@ -121,6 +122,7 @@ export function buildAlert(
   payload: GranularPayload,
   origin: string | null,
   withFlag = true,
+  reader: MomentReader = UTC_READER,
 ): AlertReport {
   const links = reportLinks(origin);
   const sentence = sentenceOf(payload, withFlag);
@@ -132,7 +134,11 @@ export function buildAlert(
     tone: toneOf(payload),
     occurredAt: payload.occurredAt,
     window: payload.event === 'digest.weekly' ? payload.window : null,
-    dateLabel: formatUtcInstant(payload.occurredAt),
+    dateLabel: formatInstantIn(
+      payload.occurredAt,
+      reader.timeZone,
+      reader.clock,
+    ),
     link: linkOf(payload, links),
     apps: 'app' in payload ? [alertApp(payload, links)] : [],
     omittedApps: 0,

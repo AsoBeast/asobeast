@@ -7,6 +7,7 @@ import { AlertOutbox } from './alert-outbox';
 import { AlertEventFeed } from './alert-event-feed.service';
 import { AlertDeliveriesService } from './alert-deliveries.service';
 import { AlertMail } from './alert-mail';
+import { AlertMailReader } from './alert-mail-reader';
 import { AlertFlushService } from './alert-flush.service';
 import { AlertsController } from './alerts.controller';
 import { AlertsDispatcher } from './alerts.dispatcher';
@@ -41,6 +42,7 @@ import { WebhooksService } from './webhooks.service';
     EmailAlertConfirmationClaim,
     ConfirmationMailLimiter,
     AlertMail,
+    AlertMailReader,
     AlertDeliveriesService,
     AlertEventFeed,
     AlertFlushService,
