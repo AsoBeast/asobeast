@@ -302,7 +302,7 @@ test.describe("alerts page", () => {
   });
 
   for (const width of [320, 375]) {
-    test(`fits the page at ${width} px and lets store text pick its direction`, async ({
+    test(`fits the page at ${width} px and reads an Arabic name inside an English sentence`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -315,7 +315,7 @@ test.describe("alerts page", () => {
         ),
       ).toBe(true);
       const arabic = rows(page).filter({ hasText: "التطبيق" });
-      await expect(arabic.locator('[dir="auto"]')).toHaveCount(1);
+      await expect(arabic.locator('[dir="ltr"]')).toHaveCount(1);
     });
   }
 

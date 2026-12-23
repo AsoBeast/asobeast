@@ -65,9 +65,8 @@ export function alertEventHref(item: AlertEventItem): string | null {
     case "review.new":
     case "digest.weekly":
       return null;
-    default: {
-      const never: never = payload;
-      return never;
-    }
+    default:
+      payload satisfies never;
+      return null;
   }
 }
