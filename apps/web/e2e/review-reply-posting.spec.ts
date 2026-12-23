@@ -1,5 +1,5 @@
 import type { BrowserContext, Locator, Page } from "@playwright/test";
-import type { ApiErrorEnvelope } from "@asobeast/shared";
+import type { ApiErrorEnvelope, ReviewList } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
 import { APP_GP_POSTING_ID, APP_POSTING_ID } from "./fixtures.mts";
 import {
@@ -402,6 +402,41 @@ test("shows a newer reply next to yours and replaces it", async ({
   await expect(
     articleOf(page, CRASH_REVIEW).getByText("Pending publication"),
   ).toBeVisible();
+});
+
+const REVIEW_LIST = /\/api\/backend\/apps\/[^/]+\/reviews(\?|$)/;
+
+test("replaces only the store reply the dialog showed", async ({
+  page,
+  context,
+}) => {
+  await openPosting(page, context, "changed");
+  await postFromComposer(page);
+  const dialog = newerReplyDialog(page);
+  await expect(dialog).toContainText(LIVE_REPLY);
+  await page.route(REVIEW_LIST, async (route) => {
+    const response = await route.fetch();
+    const list = (await response.json()) as ReviewList;
+    const reviews = list.reviews.map((review) =>
+      review.replyText === LIVE_REPLY
+        ? { ...review, replyText: "Written while the dialog was open." }
+        : review,
+    );
+    await route.fulfill({ response, json: { ...list, reviews } });
+  });
+  const listed = page.waitForResponse(REVIEW_LIST);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("offline"));
+    window.dispatchEvent(new Event("online"));
+  });
+  await (await listed).finished();
+  const sent = page.waitForRequest(isPost("POST"));
+
+  await dialog.getByRole("button", { name: "Replace it" }).click();
+
+  expect((await sent).postDataJSON()).toMatchObject({
+    shownStoreReply: LIVE_REPLY,
+  });
 });
 
 test("keeps the newer reply and the draft", async ({ page, context }) => {

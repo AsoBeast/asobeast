@@ -78,9 +78,9 @@ export function useStorePosting({
   const publish = () => send(review.replyText ?? null);
 
   const replace = () => {
-    if (conflict && isKeptChange(conflict.change)) {
-      send(conflict.shown.storeReply);
-    } else publish();
+    if (!conflict) return;
+    const { change, shown } = conflict;
+    send(isKeptChange(change) ? shown.storeReply : change.text);
   };
 
   const retract = () =>
