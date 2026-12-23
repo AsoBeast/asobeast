@@ -5,12 +5,15 @@ import type {
   AdminDepartureList,
   AdminOverview,
   AdminUserList,
+  AiSettingsState,
+  AiSettingsTestResult,
   CapacityReport,
   ProxyPoolHealth,
   SupportActionRequest,
   SupportActionResult,
   SupportWorkspaceDetail,
   SupportWorkspaceSummary,
+  UpdateAiSettingsRequest,
 } from "@asobeast/shared";
 import { apiFetch, withQuery } from "./client";
 
@@ -106,4 +109,23 @@ export function getCapacityReport(): Promise<CapacityReport> {
 
 export function getProxyPool(): Promise<ProxyPoolHealth> {
   return apiFetch<ProxyPoolHealth>("/admin/proxy-pool");
+}
+
+export function getAdminAiSettings(): Promise<AiSettingsState> {
+  return apiFetch<AiSettingsState>("/admin/ai");
+}
+
+export function updateAdminAiSettings(
+  request: UpdateAiSettingsRequest,
+): Promise<AiSettingsState> {
+  return apiFetch<AiSettingsState>("/admin/ai", {
+    method: "PUT",
+    body: JSON.stringify(request),
+  });
+}
+
+export function testAdminAiSettings(): Promise<AiSettingsTestResult> {
+  return apiFetch<AiSettingsTestResult>("/admin/ai/test", {
+    method: "POST",
+  });
 }

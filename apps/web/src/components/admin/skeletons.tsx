@@ -90,6 +90,26 @@ export function AdminCapacitySkeleton() {
   );
 }
 
+export function AdminAiSkeleton() {
+  return (
+    <Card className="max-w-2xl">
+      <CardHeaderSkeleton />
+      <CardContent className="flex flex-col gap-5">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <div key={index} className="flex flex-col gap-2">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-9 w-full" />
+          </div>
+        ))}
+        <div className="flex items-center gap-2 pt-2">
+          <Skeleton className="h-9 w-28" />
+          <Skeleton className="h-9 w-36" />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function AdminListSkeleton() {
   return (
     <div className="flex flex-col gap-3">
