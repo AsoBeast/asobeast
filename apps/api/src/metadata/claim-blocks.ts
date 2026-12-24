@@ -22,6 +22,7 @@ export interface ClaimSubject {
   field: MetadataField;
   keyword: string;
   words: string;
+  current: string;
   paid: boolean;
   adFree: boolean;
   ownNames: readonly string[];
@@ -30,6 +31,16 @@ export interface ClaimSubject {
 const writesTerm = (words: string, term: string): boolean => {
   const written = new Set(tokenize(words));
   return tokenize(term).some((word) => written.has(word));
+};
+
+const completesTerm = (
+  { words, current }: ClaimSubject,
+  term: string,
+): boolean => {
+  const held = new Set(tokenize(`${current} ${words}`));
+  return (
+    writesTerm(words, term) && tokenize(term).every((word) => held.has(word))
+  );
 };
 
 const writesPrice = ({
@@ -43,14 +54,11 @@ const writesPrice = ({
     ? paid || field !== 'description'
     : paid && offersFree(keyword, ownNames) && writesTerm(words, 'free');
 
-const writesUnprovableClaim = ({
-  field,
-  keyword,
-  words,
-  ownNames,
-}: ClaimSubject): boolean =>
-  RANK_CLAIM_FREE_FIELDS.has(field) &&
-  unprovableClaims(keyword, ownNames).some((term) => writesTerm(words, term));
+const writesUnprovableClaim = (subject: ClaimSubject): boolean =>
+  RANK_CLAIM_FREE_FIELDS.has(subject.field) &&
+  unprovableClaims(subject.keyword, subject.ownNames).some((term) =>
+    completesTerm(subject, term),
+  );
 
 const writesUnconfirmedNoAds = ({
   field,

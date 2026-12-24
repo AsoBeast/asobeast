@@ -1027,7 +1027,7 @@ describe('listing advice the next run keeps', () => {
     expect(advised(PAID_SCANNER)?.evidence).toMatchObject({
       blockedBy: expect.arrayContaining(['price-term']) as string[],
     });
-    expect(advised({ ...PAID_SCANNER, price: 0 })?.withheld).toBeFalsy();
+    expect(advised({ ...PAID_SCANNER, price: 0 })?.withheld).toBe(false);
   });
 
   test('an app that shows ads is never told to promise none', () => {
@@ -1042,9 +1042,9 @@ describe('listing advice the next run keeps', () => {
     expect(advised(AD_SUPPORTED_SUDOKU)?.evidence).toMatchObject({
       blockedBy: expect.arrayContaining(['ads-claim']) as string[],
     });
-    expect(
-      advised({ ...AD_SUPPORTED_SUDOKU, adFree: true })?.withheld,
-    ).toBeFalsy();
+    expect(advised({ ...AD_SUPPORTED_SUDOKU, adFree: true })?.withheld).toBe(
+      false,
+    );
   });
 
   test('a claim nobody can verify goes only into the keyword field', () => {

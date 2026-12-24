@@ -287,7 +287,7 @@ function swapIn(
 function blockBeforeDraft(
   inputs: PlacementInputs,
   { field, words }: PlacementMeasure,
-  { limit, chars }: FieldRoom,
+  { limit, chars, current }: FieldRoom,
 ): PlacementBlock | null {
   const { app, view, ownNames, adFree = false } = inputs.audit;
   const { store } = app;
@@ -295,6 +295,7 @@ function blockBeforeDraft(
     field,
     keyword: inputs.keyword.text,
     words,
+    current,
     paid: (view?.price ?? 0) > 0,
     adFree,
     ownNames,

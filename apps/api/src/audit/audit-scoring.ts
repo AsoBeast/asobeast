@@ -440,16 +440,15 @@ export const priorityKeywords = (keywords: AuditKeyword[]): AuditKeyword[] =>
       ),
   );
 
-export const listingTargets = ({
+export const safeTargets = ({
   keywords,
-  ...backing
-}: Pick<
-  AuditContext,
-  'keywords' | 'paid' | 'adFree' | 'ownNames'
->): AuditKeyword[] =>
-  priorityKeywords(keywords).filter(
-    (keyword) => safeToSuggest(keyword) && backsKeyword(backing, keyword.text),
-  );
+}: Pick<AuditContext, 'keywords'>): AuditKeyword[] =>
+  priorityKeywords(keywords).filter(safeToSuggest);
+
+export const listingTargets = (
+  context: Pick<AuditContext, 'keywords' | 'paid' | 'adFree' | 'ownNames'>,
+): AuditKeyword[] =>
+  safeTargets(context).filter(({ text }) => backsKeyword(context, text));
 
 export const similarCompetitor = (
   context: AuditContext,

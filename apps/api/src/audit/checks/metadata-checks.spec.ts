@@ -598,6 +598,47 @@ describe('subtitleChecks', () => {
       ).toBeNull();
     });
 
+    it('still judges a paid app on the other words of a free keyword', () => {
+      const checksOf = (title: string) =>
+        checkOf(
+          titleChecks(
+            appStoreContext({
+              title,
+              paid: true,
+              keywords: [keyword('free puzzle games', 'primary', 90)],
+            }),
+          ),
+          'title-keyword',
+        );
+
+      expect(checksOf('Puzzle Games')?.score).toBe(10);
+      expect(checksOf('Blocks')?.advice?.title).toBe(
+        'Put \u201cpuzzle games\u201d in your title',
+      );
+    });
+
+    it('advises the clean keyword when a claim leaves the same words', () => {
+      expect(
+        checkOf(
+          subtitleChecks(
+            appStoreContext({
+              title: 'Blocks',
+              subtitle: 'Daily fun',
+              keywords: claiming,
+              placements: new Map([
+                [
+                  'best puzzle games',
+                  [placed('subtitle', 'best puzzle games', ['policy-term'])],
+                ],
+                ['puzzle games', [placed('subtitle', 'puzzle games')]],
+              ]),
+            }),
+          ),
+          'subtitle-keyword',
+        )?.advice?.title,
+      ).toBe('Add \u201cpuzzle games\u201d to your subtitle');
+    });
+
     it('scores the subtitle on the words it may carry', () => {
       expect(
         checkOf(
