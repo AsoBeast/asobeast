@@ -52,6 +52,7 @@ export class RateLimitGuard implements CanActivate {
             method: req.method,
             route: routeOf(req),
             rateClass,
+            window: error.detail.window,
           })
           .catch(() => undefined);
       }

@@ -121,6 +121,7 @@ describe('RateLimitGuard', () => {
       method: 'POST',
       route: '/apps',
       rateClass: 'write',
+      window: 'minute',
     });
   });
 
