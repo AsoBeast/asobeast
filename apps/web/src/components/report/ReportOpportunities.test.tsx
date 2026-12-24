@@ -62,4 +62,13 @@ describe("ReportOpportunities", () => {
     expect(markup).toContain("Position 8,");
     expect(markup).not.toContain("&gt;200");
   });
+
+  it("says where a keyword that left the results last ranked", () => {
+    const markup = render([
+      { ...keyword, latestPosition: null, lastRankedPosition: 14 },
+    ]);
+
+    expect(markup).toContain("&gt;200");
+    expect(markup).toContain(">was #14<");
+  });
 });

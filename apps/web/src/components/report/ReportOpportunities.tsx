@@ -19,6 +19,7 @@ import { GradedNumber } from "@/components/ui/graded";
 import { formatCountry } from "@/lib/format";
 import { gapRows } from "@/lib/gap-lists";
 import { grade } from "@/lib/grade";
+import { lostPosition } from "@/lib/keyword-checks";
 import { gapSentence } from "./gap-sentence";
 import { KEYWORD_CELL, KeywordTable } from "./KeywordTable";
 import { Missing, PositionFigure, ScoreFigure } from "./report-cells";
@@ -76,6 +77,7 @@ function YourPosition({
       position={check ? check.latestPosition : known}
       depth={check?.latestDepth ?? null}
       resultCount={check?.latestResultCount}
+      lost={check ? lostPosition(check) : null}
     />
   );
 }
