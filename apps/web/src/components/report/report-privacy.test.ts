@@ -144,7 +144,7 @@ describe("printedFix", () => {
 });
 
 describe("fieldKeywords", () => {
-  it("counts the active keywords only the field tracks", () => {
+  it("counts the active keywords of the field", () => {
     expect(
       fieldKeywords([
         inField("tomato"),
@@ -154,7 +154,7 @@ describe("fieldKeywords", () => {
     ).toBe(1);
   });
 
-  it("leaves every keyword only the field tracks out of a list", () => {
+  it("leaves every keyword of the field out of a list", () => {
     const rows = [inField("tomato"), keyword("timer"), inField("basil")];
 
     expect(withoutPrivate(rows, fieldKeywords(rows))).toEqual([rows[1]]);

@@ -11,7 +11,7 @@ const KEYWORD_FIELD_CHECK = "keyword-field-";
 const MOVES_FIELD_WORDS = "subtitle-keyword";
 const UNNAMED_FIX = "A fix from the audit";
 
-const onlyInField = ({ source }: TrackedKeywordItem): boolean =>
+const inKeywordField = ({ source }: TrackedKeywordItem): boolean =>
   source === "KEYWORD_FIELD";
 
 export interface FieldKeywords {
@@ -23,9 +23,9 @@ export interface FieldKeywords {
 export function fieldKeywords(
   keywords: readonly TrackedKeywordItem[],
 ): FieldKeywords {
-  const hidden = keywords.filter(onlyInField);
+  const hidden = keywords.filter(inKeywordField);
   const shown = keywords.filter(
-    (keyword) => keyword.active && !onlyInField(keyword),
+    (keyword) => keyword.active && !inKeywordField(keyword),
   );
   const shownWords = new Set(shown.flatMap(({ text }) => tokenize(text)));
   const hiddenWords = hidden

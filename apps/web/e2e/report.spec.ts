@@ -160,7 +160,7 @@ test("quotes no word of the private keyword field", async ({ page }) => {
   await expect(page.locator("main")).not.toContainText(PRIVATE_FIELD_WORD);
 });
 
-test("lists no keyword that only the private keyword field tracks", async ({
+test("lists no keyword of the private keyword field", async ({
   page,
   context,
 }) => {
@@ -172,7 +172,7 @@ test("lists no keyword that only the private keyword field tracks", async ({
 
   await expect(
     keywords.getByText(
-      "2 keywords come only from your private keyword field, so this report does not list them.",
+      "2 keywords come from your private keyword field, so this report does not list them.",
     ),
   ).toBeVisible();
   await expect(
@@ -197,7 +197,7 @@ test("lists no keyword that only the private keyword field tracks", async ({
   }
 });
 
-test("never says that no keyword is tracked when the field tracks them all", async ({
+test("never says that no keyword is tracked when the field holds them all", async ({
   page,
   context,
 }) => {
@@ -205,7 +205,7 @@ test("never says that no keyword is tracked when the field tracks them all", asy
   await page.goto(REPORT);
   const keywords = section(page, "Keywords");
 
-  await expect(keywords.getByText(/come only from your private/)).toBeVisible();
+  await expect(keywords.getByText(/come from your private/)).toBeVisible();
   await expect(keywords.getByRole("table")).toHaveCount(0);
   await expect(keywords.getByText(/^No keyword/)).toHaveCount(0);
 });

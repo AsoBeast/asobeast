@@ -75,7 +75,7 @@ function Movers({ title, movers }: { title: string; movers: KeywordMover[] }) {
 }
 
 const leftOutLine = (count: number): string =>
-  `${pluralize(count, "keyword")} ${count === 1 ? "comes" : "come"} only from your private keyword field, so this report does not list ${count === 1 ? "it" : "them"}.`;
+  `${pluralize(count, "keyword")} ${count === 1 ? "comes" : "come"} from your private keyword field, so this report does not list ${count === 1 ? "it" : "them"}.`;
 
 export function ReportKeywords({
   country,
