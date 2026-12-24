@@ -13,7 +13,7 @@ const QUERY_OBJECT = /\b(?:include|select)\s*:\s*$/;
 const QUERY_ARGS =
   /^\s*(?:true\b|\{[\s\S]*(?:\b(?:where|orderBy|take|select|distinct)\s*:|\.\.\.))/;
 const SCOPE_PATTERN =
-  /HOME_LISTING|HOME_EVENTS|MARKET_EVENTS|EVERY_LISTING|OTHER_MARKET_LISTINGS|listingIn\(|eventsIn\(|eventsOfMarket\(|latestListingIn\(/;
+  /HOME_LISTING|HOME_EVENTS|MARKET_EVENTS|EVERY_LISTING|OTHER_MARKET_LISTINGS|listingIn\(|eventsIn\(|eventsOfMarket\(/;
 const OWNERS = new Set([
   'account/export-tables.ts',
   'apps/listing.ts',
@@ -151,7 +151,7 @@ describe('listing reads', () => {
     const source = [
       'prisma.app.findMany({',
       '  include: { snapshots: LATEST_HOME_LISTING },',
-      '  select: { snapshots: latestListingIn(home, market), _count: { select: { snapshots: { where: HOME_LISTING } } } },',
+      '  select: { snapshots: { where: listingIn(home, market), orderBy: NEWEST_FIRST, take: 1 }, _count: { select: { snapshots: { where: HOME_LISTING } } } },',
       '});',
     ].join('\n');
 

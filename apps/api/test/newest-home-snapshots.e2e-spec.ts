@@ -9,9 +9,12 @@ import {
   newestSnapshots,
   type StoredListing,
 } from '../src/apps/newest-home-snapshots';
+import { AppsService } from '../src/apps/apps.service';
 import { CategoryRanksService } from '../src/category-ranks/category-ranks.service';
 import { CrossTenantAccess } from '../src/common/tenancy/cross-tenant-access';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
+import { CompetitorsService } from '../src/competitors/competitors.service';
+import { loadBrandProfile } from '../src/keywords/keyword-brand-profile';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { NO_STORE_REGISTRY } from './helpers/no-store-registry';
 import { rowsReadFrom, statementsSent } from './helpers/rows-read';
@@ -32,6 +35,8 @@ const APP_IDS = [
   'localized-only',
   'other',
 ];
+
+const RIVAL_IDS = ['rival', 'bare-rival'];
 
 interface Capture {
   appId: string;
@@ -70,6 +75,9 @@ const CAPTURED: Capture[] = [
   { appId: 'markets-only', genre: 7004, country: 'gb' },
   { appId: 'localized-only', genre: 7005, localization: 'es-MX' },
   { appId: 'other', genre: 6018 },
+  { appId: 'rival', genre: 6021, daysOld: 1 },
+  { appId: 'rival', genre: 6022, daysOld: 2 },
+  { appId: 'rival', genre: 7006, country: 'gb' },
 ];
 
 describe('Newest home snapshots (e2e)', () => {
@@ -136,6 +144,21 @@ describe('Newest home snapshots (e2e)', () => {
         name: id,
       })),
     });
+    for (const [index, id] of RIVAL_IDS.entries()) {
+      await prisma.app.create({
+        data: {
+          id,
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          store: Store.APP_STORE,
+          storeAppId: `newest-${id}`,
+          country: 'us',
+          name: id,
+          isCompetitor: true,
+          primaryAppId: 'many',
+          createdAt: new Date(NEWEST.getTime() + index),
+        },
+      });
+    }
     await prisma.appSnapshot.createMany({ data: CAPTURED.map(captureOf) });
     await prisma.$executeRawUnsafe('ANALYZE "AppSnapshot", "App"');
   });
@@ -271,4 +294,124 @@ describe('Newest home snapshots (e2e)', () => {
       ).resolves.toBe(expectedRows);
     },
   );
+
+  const capturedAt = (daysOld: number) =>
+    new Date(NEWEST.getTime() - daysOld * DAY_MS).toISOString();
+
+  const snapshotReads = async (work: () => Promise<unknown>) => {
+    const sent = await statementsSent(app.get(PrismaService), () =>
+      asWorkspace(app, work),
+    );
+    const reads = sent.filter(({ sql }) => sql.includes('"AppSnapshot"'));
+    return Promise.all(
+      reads.map((read) => rowsReadFrom(prisma, read, 'AppSnapshot')),
+    );
+  };
+
+  it('reads one stored snapshot per app for the app list', async () => {
+    const rows = await snapshotReads(async () => {
+      const listed = await app.get(AppsService).list();
+      expect(
+        Object.fromEntries(listed.map((item) => [item.id, item.capturedAt])),
+      ).toEqual({
+        many: capturedAt(1),
+        one: capturedAt(40),
+        bare: null,
+        'markets-only': null,
+        'localized-only': null,
+      });
+    });
+
+    expect(rows).toEqual([2]);
+  });
+
+  it('reads one stored snapshot per app for an app and its competitors', async () => {
+    const rows = await snapshotReads(async () => {
+      const detail = await app.get(AppsService).detail('many');
+      expect(detail.latestSnapshot?.capturedAt).toBe(capturedAt(1));
+      expect(
+        detail.competitors.map(({ id, latestSnapshot }) => [
+          id,
+          latestSnapshot?.capturedAt ?? null,
+        ]),
+      ).toEqual([
+        ['rival', capturedAt(1)],
+        ['bare-rival', null],
+      ]);
+    });
+
+    expect(rows).toEqual([2]);
+  });
+
+  it('opens an app that was never captured', async () => {
+    const rows = await snapshotReads(async () => {
+      const detail = await app.get(AppsService).detail('bare');
+      expect(detail.latestSnapshot).toBeNull();
+    });
+
+    expect(rows).toEqual([0]);
+  });
+
+  it('reads one stored snapshot per app for one market of an app', async () => {
+    const rows = await snapshotReads(async () => {
+      const detail = await app.get(AppsService).detail('many', 'gb');
+      expect(detail.latestSnapshot?.capturedAt).toBe(capturedAt(0));
+      expect(
+        detail.competitors.map(({ latestSnapshot }) => latestSnapshot !== null),
+      ).toEqual([true, false]);
+    });
+
+    expect(rows).toEqual([1, 1]);
+  });
+
+  it('reads one stored snapshot per app for the competitor list', async () => {
+    const rows = await snapshotReads(async () => {
+      const rivals = await app.get(CompetitorsService).list('many');
+      expect(
+        rivals.map(({ id, latestSnapshot }) => [
+          id,
+          latestSnapshot?.capturedAt ?? null,
+        ]),
+      ).toEqual([
+        ['rival', capturedAt(1)],
+        ['bare-rival', null],
+      ]);
+    });
+
+    expect(rows).toEqual([1]);
+  });
+
+  it('reads one stored snapshot to add a competitor that is already there', async () => {
+    const rows = await snapshotReads(async () => {
+      await prisma.app.update({
+        where: { id: 'rival' },
+        data: { storeAppId: '1500855883' },
+      });
+      const rival = await app
+        .get(CompetitorsService)
+        .add('many', 'https://apps.apple.com/us/app/rival/id1500855883');
+      expect(rival.latestSnapshot?.capturedAt).toBe(capturedAt(1));
+    });
+
+    expect(rows).toEqual([1]);
+  });
+
+  it('reads one stored snapshot for a category history', async () => {
+    const rows = await snapshotReads(() =>
+      app.get(CategoryRanksService).history('many', {}),
+    );
+
+    expect(rows).toEqual([1]);
+  });
+
+  it('reads one stored snapshot for the brand words of an app', async () => {
+    const rows = await snapshotReads(() =>
+      loadBrandProfile(app.get(PrismaService), {
+        id: 'many',
+        store: Store.APP_STORE,
+      }),
+    );
+
+    expect(rows).toEqual([1]);
+  });
 });

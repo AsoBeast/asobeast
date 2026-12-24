@@ -17,7 +17,6 @@ import { ChartCaptureService } from '../charts/chart-capture.service';
 import { chartKeyOf } from '../charts/chart-key';
 import { CheckCategoryPayload } from '../jobs/jobs.types';
 import { CategoryRankHistoryQueryDto } from './dto/category-rank-history-query.dto';
-import { LATEST_HOME_LISTING } from '../apps/listing';
 import { newestHomeRaws } from '../apps/newest-home-snapshots';
 import { type ChartRef, isRankedIn, rankedChartsOf } from './ranked-charts';
 import { ChartAlertsService } from './chart-alerts.service';
@@ -183,14 +182,7 @@ export class CategoryRanksService {
   ): Promise<CategoryRankSeries> {
     const app = await this.prisma.app.findFirst({
       where: { id: appId },
-      select: {
-        id: true,
-        store: true,
-        snapshots: {
-          ...LATEST_HOME_LISTING,
-          select: { raw: true },
-        },
-      },
+      select: { id: true, store: true },
     });
     if (!app) {
       throw new NotFoundException(`App ${appId} not found`);
@@ -215,7 +207,8 @@ export class CategoryRanksService {
       },
     });
 
-    const genreName = primaryGenreName(app.store, app.snapshots[0]?.raw);
+    const raws = await newestHomeRaws(this.prisma, [app.id]);
+    const genreName = primaryGenreName(app.store, raws.get(app.id));
     const groups = new Map<string, CategoryRankSeriesItem>();
     for (const rank of ranks) {
       const key = `${rank.collection}:${rank.genre}`;

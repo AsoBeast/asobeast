@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { App, AppSnapshot, Store } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { sentSql } from '../prisma/sent-sql.fixture';
 import { toSnapshotData } from './apps.mapper';
 import { AppWithListings, ListingReadService } from './listing-read.service';
 
@@ -36,6 +37,7 @@ function listing(appId: string, title: string): AppSnapshot {
       'de',
     ),
     id: `snap_${appId}`,
+    appId,
     capturedAt: new Date('2026-07-02T00:00:00.000Z'),
   } as AppSnapshot;
 }
@@ -46,41 +48,30 @@ const PRIMARY: AppWithListings = {
   group: null,
 };
 
-function serviceWith(loaded: unknown) {
-  const findFirst = jest.fn().mockResolvedValue(loaded);
-  const findMany = jest.fn().mockResolvedValue([]);
-  const prisma = {
-    app: { findFirst },
-    appSnapshot: { findMany },
-  } as unknown as PrismaService;
-  return { service: new ListingReadService(prisma), findFirst, findMany };
+function serviceWith(own: AppSnapshot[], rivals: AppSnapshot[]) {
+  const queryRaw = jest
+    .fn()
+    .mockResolvedValueOnce(own)
+    .mockResolvedValueOnce(rivals);
+  const prisma = { $queryRaw: queryRaw } as unknown as PrismaService;
+  return { service: new ListingReadService(prisma), queryRaw };
 }
 
 describe('ListingReadService.marketDetail', () => {
   it('loads only the newest listing of each app in the market', async () => {
-    const newest = {
-      where: { country: 'de', localization: null },
-      orderBy: { capturedAt: 'desc' },
-      take: 1,
-    };
-    const { service, findFirst, findMany } = serviceWith({
-      snapshots: [listing('app_1', 'Gewohnheiten')],
-      competitors: [
-        { id: 'rival_1', snapshots: [listing('rival_1', 'Rivale')] },
-        { id: 'rival_2', snapshots: [] },
-      ],
-    });
+    const { service, queryRaw } = serviceWith(
+      [listing('app_1', 'Gewohnheiten')],
+      [listing('rival_1', 'Rivale')],
+    );
 
     const detail = await service.marketDetail(PRIMARY, 'de');
 
-    expect(findMany).not.toHaveBeenCalled();
-    expect(findFirst).toHaveBeenCalledWith({
-      where: { id: 'app_1' },
-      select: {
-        snapshots: newest,
-        competitors: { select: { id: true, snapshots: newest } },
-      },
-    });
+    expect(
+      queryRaw.mock.calls.map((call: unknown[]) => sentSql(call).values),
+    ).toEqual([
+      [['app_1'], 'de'],
+      [['rival_1', 'rival_2'], 'de'],
+    ]);
     expect(detail.latestSnapshot?.title).toBe('Gewohnheiten');
     expect(
       detail.competitors.map((rival) => rival.latestSnapshot?.title ?? null),
@@ -88,7 +79,7 @@ describe('ListingReadService.marketDetail', () => {
   });
 
   it('answers 404 when the market has no listing of the app', async () => {
-    const { service } = serviceWith({ snapshots: [], competitors: [] });
+    const { service } = serviceWith([], []);
 
     await expect(service.marketDetail(PRIMARY, 'de')).rejects.toBeInstanceOf(
       NotFoundException,

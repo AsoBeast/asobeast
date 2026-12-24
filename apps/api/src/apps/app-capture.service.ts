@@ -14,7 +14,7 @@ import { StoreProviderRegistry } from '../store-providers/store-provider.registr
 import { toSnapshotData } from './apps.mapper';
 import { SubtitleBackfill } from './subtitle-backfill.service';
 import { ShelfRecorder } from './shelf-recorder';
-import { LATEST_HOME_LISTING } from './listing';
+import { newestSnapshots } from './newest-home-snapshots';
 
 type Tx = Prisma.TransactionClient | PrismaService;
 
@@ -126,13 +126,12 @@ export class AppCaptureService {
     tx: Prisma.TransactionClient,
     identity: AppIdentity,
   ): Promise<{ app: App; snapshot: AppSnapshot } | null> {
-    const existing = await tx.app.findUnique({
+    const app = await tx.app.findUnique({
       where: { workspaceId_store_storeAppId_country: identity },
-      include: { snapshots: LATEST_HOME_LISTING },
     });
-    if (!existing?.snapshots[0]) return null;
-    const { snapshots, ...app } = existing;
-    return { app, snapshot: snapshots[0] };
+    if (!app) return null;
+    const snapshot = (await newestSnapshots(tx, [app.id])).get(app.id);
+    return snapshot ? { app, snapshot } : null;
   }
 
   private serializeIdentity(

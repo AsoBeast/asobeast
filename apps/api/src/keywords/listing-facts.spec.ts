@@ -118,10 +118,10 @@ describe('listingFacts', () => {
       app: {
         findFirst: jest.fn().mockResolvedValue({
           name: 'talabat: Food & Grocery',
-          snapshots: [],
           competitors: [],
         }),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
     };
     prisma.appSnapshot.findFirst.mockResolvedValue(
       listing('talabat: Food & Grocery', 'Everyday delivery made easy'),

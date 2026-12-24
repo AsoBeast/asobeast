@@ -1,5 +1,4 @@
 import { Store } from '@prisma/client';
-import { HOME_LISTING, NEWEST_FIRST } from '../apps/listing';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   keywordClassifier,
@@ -8,11 +7,18 @@ import {
 } from './keyword-brand-profile';
 import { brandProfileOf } from './keyword-class';
 
-const prismaWith = (row: unknown) => {
+const prismaWith = (row: unknown, raw: object | null = null) => {
   const findFirst = jest.fn().mockResolvedValue(row);
+  const queryRaw = jest
+    .fn()
+    .mockResolvedValue(raw === null ? [] : [{ appId: 'app1', raw }]);
   return {
-    prisma: { app: { findFirst } } as unknown as PrismaService,
+    prisma: {
+      app: { findFirst },
+      $queryRaw: queryRaw,
+    } as unknown as PrismaService,
     findFirst,
+    queryRaw,
   };
 };
 
@@ -20,25 +26,20 @@ describe('loadBrandProfile', () => {
   const stored = {
     name: 'Forest: Stay Focused',
     storeAppId: '1234',
-    snapshots: [{ raw: { developer: 'Seekrtech Inc.' } }],
     competitors: [{ name: 'Todoist - To-Do List' }, { name: null }],
   };
+  const raw = { developer: 'Seekrtech Inc.' };
 
-  it('reads the app name, the newest home listing and the competitor names in one query', async () => {
-    const { prisma, findFirst } = prismaWith(stored);
+  it('reads the app name, the newest home listing and the competitor names once each', async () => {
+    const { prisma, findFirst, queryRaw } = prismaWith(stored, raw);
     await loadBrandProfile(prisma, { id: 'app1', store: Store.APP_STORE });
+    expect(queryRaw).toHaveBeenCalledTimes(1);
     expect(findFirst).toHaveBeenCalledTimes(1);
     expect(findFirst).toHaveBeenCalledWith({
       where: { id: 'app1' },
       select: {
         name: true,
         storeAppId: true,
-        snapshots: {
-          where: HOME_LISTING,
-          orderBy: NEWEST_FIRST,
-          take: 1,
-          select: { raw: true },
-        },
         competitors: {
           where: { isCompetitor: true },
           orderBy: { createdAt: 'asc' },
@@ -51,7 +52,7 @@ describe('loadBrandProfile', () => {
   it.each([Store.APP_STORE, Store.GOOGLE_PLAY])(
     'builds the profile with the developer of a %s payload',
     async (store) => {
-      const { prisma } = prismaWith(stored);
+      const { prisma } = prismaWith(stored, raw);
       await expect(
         loadBrandProfile(prisma, { id: 'app1', store }),
       ).resolves.toEqual(
@@ -68,7 +69,6 @@ describe('loadBrandProfile', () => {
   it('answers no own name for an app without a name or a listing', async () => {
     const { prisma } = prismaWith({
       name: null,
-      snapshots: [{ raw: null }],
       competitors: [],
     });
     await expect(
