@@ -83,15 +83,23 @@ test("names a section that failed on screen and on paper, then waits for the ret
   context,
 }) => {
   await seedCookies(context, { e2e_audit_fail: "1" });
+  await page.route("**/api/health", (route) =>
+    route.fulfill({
+      json: { status: "ok", statusPageUrl: "https://status.example.com/" },
+    }),
+  );
   await page.goto(REPORT);
   const failure = page
     .getByRole("alert")
     .filter({ hasText: "The summary could not be loaded" });
   await expect(failure).toBeVisible({ timeout: 20_000 });
+  const statusPage = failure.getByText("If this keeps happening");
+  await expect(statusPage).toBeVisible();
   await expect(printButton(page)).not.toHaveAttribute("aria-disabled", "true");
 
   await page.emulateMedia({ media: "print" });
   await expect(failure).toBeVisible();
+  await expect(statusPage).toBeHidden();
   await expect(failure.locator("a:visible, button:visible")).toHaveCount(0);
   await page.emulateMedia({ media: "screen" });
 
