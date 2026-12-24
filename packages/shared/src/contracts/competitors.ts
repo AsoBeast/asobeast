@@ -63,6 +63,7 @@ export interface PositionMapPoint {
   visibility: number;
   ratingAvg: number | null;
   isYou: boolean;
+  checked?: boolean;
 }
 
 export interface CompetitorAnalysis {

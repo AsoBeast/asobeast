@@ -29,6 +29,7 @@ import {
   GapRow,
   GapScope,
   threatReadScope,
+  wasChecked,
 } from './competitor-gap-lists';
 import { existingGapLists } from './competitor-gaps';
 import { recentChecks } from './competitor-recent-checks';
@@ -267,6 +268,7 @@ export class CompetitorsService {
       appId: app.id,
       name: app.name,
       isYou,
+      checked: comparison.rows.some((row) => wasChecked(row, app.id)),
       ratingAvg: app.snapshots[0]?.ratingAvg ?? null,
       visibility: visibility(
         comparison.rows.map((row) => ({
