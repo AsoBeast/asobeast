@@ -41,6 +41,7 @@ import {
   APP_SECTIONS,
   appRouteFrom,
   equivalentSection,
+  REPORT_SEGMENT,
   sectionHref,
 } from "@/lib/app-sections";
 import { useOpenPage } from "@/lib/offline";
@@ -167,6 +168,14 @@ export function CommandPalette() {
                     {section.label}
                   </CommandItem>
                 ))}
+                {apps?.some(({ id }) => id === appId) ? (
+                  <CommandItem
+                    value="section Full report"
+                    onSelect={() => go(sectionHref(appId, REPORT_SEGMENT))}
+                  >
+                    Full report
+                  </CommandItem>
+                ) : null}
               </CommandGroup>
             ) : null}
 

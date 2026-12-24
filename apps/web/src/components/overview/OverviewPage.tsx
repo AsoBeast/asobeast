@@ -1,8 +1,11 @@
 import { Suspense } from "react";
+import { FileText } from "lucide-react";
+import Link from "next/link";
 import type { AppDetail } from "@asobeast/shared";
 import { ActionsSummaryCard } from "@/components/actions/ActionsSummaryCard";
 import { MarketSwitcher } from "@/components/app-detail/MarketSwitcher";
 import { PrintReportButton } from "@/components/app-detail/PrintReportButton";
+import { Button } from "@/components/ui/button";
 import { AlertsNudge } from "@/components/onboarding/AlertsNudge";
 import { FirstRunTimeline } from "@/components/onboarding/FirstRunTimeline";
 import { CategoryRankCard } from "./CategoryRankCard";
@@ -28,6 +31,7 @@ import {
   PortfolioMoversCardSkeleton,
 } from "@/components/dashboard/skeletons";
 import { SnapshotFacts } from "./SnapshotFacts";
+import { REPORT_SEGMENT, sectionHref } from "@/lib/app-sections";
 import { ratesByMarket } from "@/lib/ratings-by-market";
 
 export function OverviewPage({
@@ -59,6 +63,19 @@ export function OverviewPage({
             <MarketSwitcher id={id} allowAll />
           </Suspense>
           <PrintReportButton />
+          {app.isCompetitor ? null : (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="print:hidden"
+            >
+              <Link href={sectionHref(id, REPORT_SEGMENT)}>
+                <FileText />
+                <span>Full report</span>
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 

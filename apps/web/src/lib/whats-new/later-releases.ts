@@ -2,6 +2,19 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.4.0",
+    date: "2026-12-24",
+    title: "A report you can hand over",
+    summary: "Everything about one app on one page, ready to print.",
+    changes: [
+      {
+        kind: "new",
+        title: "A full report for each app",
+        text: "Select Full report on the overview of an app to read its score, main problems, keywords, competitors, listing, reviews and next steps on one page. Print it or save it as a PDF for a client or a colleague. Your notes and the words of your keyword field stay out of it.",
+      },
+    ],
+  },
+  {
     version: "2.3.0",
     date: "2026-12-23",
     title: "Answer every review",

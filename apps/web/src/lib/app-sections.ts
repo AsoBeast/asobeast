@@ -10,6 +10,8 @@ export const APP_SECTIONS = [
   { segment: "metadata", label: "Metadata" },
 ] as const;
 
+export const REPORT_SEGMENT = "report";
+
 export type AppSectionSegment = (typeof APP_SECTIONS)[number]["segment"];
 
 export interface AppRoute {

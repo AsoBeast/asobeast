@@ -510,3 +510,41 @@ test("says in one sentence what an app has none of", async ({ page }) => {
     ),
   ).toBeVisible();
 });
+
+const palette = async (page: Page) => {
+  await page.getByRole("button", { name: "Open command palette" }).click();
+  await expect(page.getByRole("option", { name: "Audit" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Apps" })).toBeVisible();
+};
+
+test("opens from the overview without printing it", async ({ page }) => {
+  await page.goto(`/apps/${APP_1_DETAIL.id}`);
+  const link = page.getByRole("link", { name: "Full report" });
+
+  await page.emulateMedia({ media: "print" });
+  await expect(link).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+
+  await link.click();
+  await expect(page).toHaveURL(REPORT);
+  await expect(section(page, "Summary")).toBeVisible();
+});
+
+test("opens from the command palette", async ({ page }) => {
+  await page.goto(`/apps/${APP_1_DETAIL.id}/keywords`);
+  await palette(page);
+
+  await page.getByRole("option", { name: "Full report" }).click();
+  await expect(page).toHaveURL(REPORT);
+});
+
+test("is not offered for a competitor", async ({ page }) => {
+  await page.goto(`/apps/${APP_RIVAL_ID}`);
+  await expect(printButton(page)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Full report" })).toHaveCount(0);
+
+  await palette(page);
+  await expect(page.getByRole("option", { name: "Full report" })).toHaveCount(
+    0,
+  );
+});
