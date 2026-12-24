@@ -1,9 +1,11 @@
 import { AuditUnlock, KeywordComparisonRow } from '@asobeast/shared';
+import { safeToSuggest } from '../../keywords/keyword-class';
 import { round1 } from '../audit-engine';
 import {
   AuditContext,
   check,
   KEYWORDS_UNLOCK,
+  listingTargets,
   priorityKeywords,
   RubricCheck,
 } from '../audit-scoring';
@@ -49,7 +51,7 @@ export const rankingChecks = (context: AuditContext): RubricCheck[] => {
   const ranked = priority.filter(
     (keyword) => keyword.position !== null && keyword.position <= TOP_POSITION,
   );
-  const outside = priority
+  const outside = listingTargets(context.keywords)
     .filter(
       (keyword) => keyword.position === null || keyword.position > TOP_POSITION,
     )
@@ -139,7 +141,7 @@ export const rankingChecks = (context: AuditContext): RubricCheck[] => {
       advice: gap?.worst
         ? {
             title: `Close the gap on “${gap.worst.text}”`,
-            fix: `A competitor ranks ${gap.worst.theirs} where you rank ${gap.worst.you ?? 'outside the checked depth'}. Keywords like this carry ${Math.round(gap.share * 100)}% of your tracked keyword popularity.`,
+            fix: `A competitor ranks ${gap.worst.theirs} where you rank ${gap.worst.you ?? 'outside the checked depth'}.`,
           }
         : null,
     }),
@@ -166,23 +168,24 @@ const trafficWeightedGap = (context: AuditContext): GapSummary | null => {
   ) {
     return null;
   }
-  const traffic = new Map(
-    context.keywords.map((keyword) => [keyword.id, keyword.traffic ?? 1]),
+  const keywords = new Map(
+    context.keywords.map((keyword) => [keyword.id, keyword]),
   );
   let total = 0;
   let gapped = 0;
   let worst: GapSummary['worst'] = null;
   let worstTraffic = -1;
   for (const row of context.comparison.rows) {
-    const weight = traffic.get(row.keywordId);
-    if (weight === undefined) continue;
+    const keyword = keywords.get(row.keywordId);
+    if (keyword === undefined) continue;
+    const weight = keyword.traffic ?? 1;
     total += weight;
     const theirs = bestCompetitorPosition(row);
     if (theirs === null || (row.you !== null && row.you <= theirs)) {
       continue;
     }
     gapped += weight;
-    if (weight > worstTraffic) {
+    if (weight > worstTraffic && safeToSuggest(keyword)) {
       worstTraffic = weight;
       worst = { text: row.text, you: row.you, theirs };
     }
