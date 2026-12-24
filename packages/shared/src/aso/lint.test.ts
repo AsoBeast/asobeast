@@ -615,6 +615,28 @@ describe('lintDescription', () => {
     ).not.toContain('no-social-proof');
   });
 
+  it.each([
+    'Winner of Apple Design Award 2014.',
+    'An award-winning planner for your day.',
+    'Join millions of happy planners.',
+    "An Editors' Choice planner for your day.",
+    'Named App of the Year for your day.',
+  ])('reads "%s" as social proof', (description) => {
+    expect(rules(lintDescription(description))).not.toContain(
+      'no-social-proof',
+    );
+  });
+
+  it('never judges a call to action or social proof it cannot read', () => {
+    const japanese = rules(
+      lintDescription('全世界8億人が使う写真加工アプリ。今すぐ始めよう。'),
+    );
+
+    expect(japanese).not.toContain('no-cta');
+    expect(japanese).not.toContain('no-social-proof');
+    expect(japanese).toContain('no-formatting');
+  });
+
   it('flags no-formatting', () => {
     expect(
       rules(lintDescription('Track your habits every single day.')),

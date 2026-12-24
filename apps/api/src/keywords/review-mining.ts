@@ -7,6 +7,7 @@ import {
   tokenize,
   type TokenTest,
 } from '@asobeast/shared';
+import { textLanguage } from '../common/text-language';
 import { usableIn } from './extraction';
 
 export interface MinableReview {
@@ -115,12 +116,22 @@ function usableFor(
     usable(token) && !REVIEW_FILLERS.has(token) && !ignored.has(token);
 }
 
+function languagesOf(
+  { title, text }: MinableReview,
+  market: readonly string[],
+): readonly string[] {
+  const written = textLanguage(`${title ?? ''} ${text}`);
+  return written === null || market.includes(written)
+    ? market
+    : [...market, written];
+}
+
 export function reviewPhrases(
   review: MinableReview,
   languages: readonly string[],
   { maxWords = MAX_NGRAM, ignored }: PhraseOptions = {},
 ): Set<string> {
-  return phrasesOf(review, usableFor(languages, ignored), {
+  return phrasesOf(review, usableFor(languagesOf(review, languages), ignored), {
     maxWords,
     isKeptText: (text) => text.length >= MIN_PHRASE_LENGTH,
   });
@@ -227,9 +238,9 @@ export function mineReviewPhrases(
   tracked: Set<string>,
   languages: readonly string[],
 ): KeywordSuggestion[] {
-  const isUsable = usableFor(languages);
   const counts = new Map<string, number>();
   for (const review of reviews) {
+    const isUsable = usableFor(languagesOf(review, languages));
     for (const phrase of phrasesOf(review, isUsable)) {
       if (tracked.has(phrase)) {
         continue;

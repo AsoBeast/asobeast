@@ -5,6 +5,7 @@ import {
   storefrontLanguage,
 } from '@asobeast/shared';
 import { round1 } from '../audit-engine';
+import { counted } from '../audit-format';
 import {
   aiUnlock,
   AuditContext,
@@ -61,43 +62,44 @@ const countCheck = (context: AuditContext): RubricCheck | null => {
     return null;
   }
   const play = context.store === Store.GOOGLE_PLAY;
-  const counted = visibleCount(context.store, total);
+  const visible = visibleCount(context.store, total);
   return check({
     id: 'screenshots-count',
     label: 'All slots used',
     source: 'store',
     weight: 2,
-    score: countScore(counted),
+    score: countScore(visible),
     detail: play
-      ? `${total} screenshots were found across device types; Google Play shows up to ${PLAY_SCREENSHOTS_PER_DEVICE} per device type.`
+      ? `${counted(total, 'screenshot')} ${total === 1 ? 'was' : 'were'} found across device types; Google Play shows up to ${PLAY_SCREENSHOTS_PER_DEVICE} per device type.`
       : `${total} of ${APP_STORE_SCREENSHOT_TARGET} recommended screenshots used.`,
     advice: play
       ? {
           title: `Use all ${PLAY_SCREENSHOTS_PER_DEVICE} phone screenshot slots`,
-          fix: `Google Play shows up to ${PLAY_SCREENSHOTS_PER_DEVICE} per device type; ${total} were found across device types.`,
+          fix: `Google Play shows up to ${PLAY_SCREENSHOTS_PER_DEVICE} per device type; ${total} ${total === 1 ? 'was' : 'were'} found across device types.`,
         }
       : {
-          title: `Add ${APP_STORE_SCREENSHOT_TARGET - counted} more screenshots`,
+          title: `Add ${APP_STORE_SCREENSHOT_TARGET - visible} more screenshots`,
           fix: `Search shows the first 3 and the page holds 10. Use at least ${APP_STORE_SCREENSHOT_TARGET} to cover your main benefits.`,
         },
   });
 };
 
 const ipadCheck = (context: AuditContext): RubricCheck | null => {
-  if (!context.rawFacts.supportsIpad) {
+  const count = context.rawFacts.ipadScreenshotCount ?? 0;
+  if (context.store !== Store.APP_STORE || count === 0) {
     return null;
   }
-  const count = context.rawFacts.ipadScreenshotCount ?? 0;
+  const shown = `${count} iPad screenshot${count === 1 ? '' : 's'}`;
   return check({
     id: 'screenshots-ipad',
     label: 'iPad screenshots',
     source: 'store',
     weight: 1,
     score: ipadScore(count),
-    detail: `${count} iPad screenshots found.`,
+    detail: `${shown} found.`,
     advice: {
-      title: 'Add iPad screenshots',
-      fix: `Your app runs on iPad but shows ${count} iPad screenshots.`,
+      title: 'Add more iPad screenshots',
+      fix: `Your app runs on iPad but shows ${shown}.`,
     },
   });
 };
@@ -188,11 +190,11 @@ const captionChecks = (
       detail:
         sample.length === 0
           ? 'No screenshot was analyzed.'
-          : `${readable.length} of the first ${sample.length} screenshots carry a readable caption.`,
+          : `${readable.length} of the first ${counted(sample.length, 'screenshot')} carry a readable caption.`,
       unlock: aiUnlock(context),
       advice: {
         title: 'Add readable captions to your first screenshots',
-        fix: `${sample.length - readable.length} of your first ${sample.length} screenshots have no readable caption. Put a 4 to 6 word benefit on each.`,
+        fix: `${sample.length - readable.length} of your first ${counted(sample.length, 'screenshot')} have no readable caption. Put a 4 to 6 word benefit on each.`,
       },
     }),
     check({

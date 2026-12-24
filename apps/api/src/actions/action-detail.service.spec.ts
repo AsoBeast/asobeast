@@ -58,12 +58,16 @@ const TREND = {
   ],
 };
 
-const serviceFor = (row: unknown, events: unknown[] = []) => {
+const serviceFor = (
+  row: unknown,
+  events: unknown[] = [],
+  trend: unknown = TREND,
+) => {
   const prisma = {
     actionItem: { findFirst: jest.fn(() => Promise.resolve(row)) },
     actionEvent: { findMany: jest.fn(() => Promise.resolve(events)) },
   };
-  const series = { read: jest.fn(() => Promise.resolve(TREND)) };
+  const series = { read: jest.fn(() => Promise.resolve(trend)) };
   return {
     prisma,
     service: new ActionDetailService(
@@ -110,6 +114,25 @@ describe('ActionDetailService', () => {
       change: -6,
       verdict: 'improved',
     });
+  });
+
+  it('measures no outcome for an audit score that changed version after the close', async () => {
+    const audit = (points: { date: string; value: number }[]) =>
+      serviceFor(storedRow, [], {
+        metric: 'audit',
+        direction: 'higher_is_better',
+        depth: null,
+        points: points.map((point) => ({ ...point, checked: true })),
+      }).service.get('act_1');
+    const newVersion = { date: '2026-07-28', value: 66 };
+
+    expect((await audit([newVersion])).outcome).toBeNull();
+    expect(
+      (await audit([{ date: '2026-07-24', value: 60 }, newVersion])).outcome,
+    ).toMatchObject({ change: 6, verdict: 'improved' });
+    expect(
+      (await audit([{ date: '2026-07-26', value: 66 }])).outcome?.verdict,
+    ).toBe('pending');
   });
 
   it('measures no outcome for an action that is not done', async () => {

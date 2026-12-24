@@ -35,6 +35,19 @@ describe('conversionChecks', () => {
       checkOf(conversionChecks(appStoreContext()), 'conversion-update-recency'),
     ).toBeUndefined();
   });
+  it.each([
+    [0, 'The last update was today.'],
+    [1, 'The last update was 1 day ago.'],
+  ])('words an update %i days ago', (days, sentence) => {
+    const storeUpdatedAt = new Date(FIXTURE_NOW.getTime() - days * DAY_MS);
+    const recency = checkOf(
+      conversionChecks(appStoreContext({ storeUpdatedAt })),
+      'conversion-update-recency',
+    );
+
+    expect(recency?.detail).toBe(sentence);
+  });
+
   it('groups the digits of a long gap since the last update', () => {
     const storeUpdatedAt = new Date(FIXTURE_NOW.getTime() - 1234 * DAY_MS);
 
@@ -60,6 +73,27 @@ describe('conversionChecks', () => {
         'conversion-release-notes',
       )?.detail,
     ).toBe('Release notes are 1,234 characters long.');
+  });
+
+  it('calls notes empty words only when it can read that they are', () => {
+    const adviceFor = (releaseNotes: string) =>
+      checkOf(
+        conversionChecks(appStoreContext({ facts: { releaseNotes } })),
+        'conversion-release-notes',
+      )?.advice;
+
+    expect(adviceFor('Bug fixes.')?.fix).toBe(
+      '“Bug fixes.” tells a shopper nothing.',
+    );
+    for (const notes of [
+      '2027年の運勢にリニューアルしました！',
+      'Added dark mode and widgets.',
+    ]) {
+      expect(adviceFor(notes)).toEqual({
+        title: 'Say more about what changed in your release notes',
+        fix: `Your notes are short: “${notes}”. Name what changed and what it does for the user.`,
+      });
+    }
   });
 
   it.each([

@@ -186,7 +186,7 @@ const lintFor = (
     case 'shortDescription':
       return lintShortDescription(value, context, limit);
     case 'description':
-      return lintDescription(value, limit);
+      return lintDescription(value, limit, context.languages);
     default:
       return [];
   }

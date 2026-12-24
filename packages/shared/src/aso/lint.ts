@@ -1,6 +1,7 @@
 import { Store } from '../index';
 import { isStopword, normalizeText, tokenize } from '../text';
 import { countChars, KEYWORD_MIN_CHARS } from './limits';
+import { readsAsEnglish } from './english-text';
 import { GENERIC_WORDS } from './free-words';
 import { isUnsegmented } from '../text-scripts';
 import { canBePlural } from './plurals';
@@ -25,6 +26,7 @@ export interface LintContext {
   competitorNames?: string[];
   trackedKeywords?: string[];
   ownNames?: string[];
+  languages?: string[];
 }
 
 const UNDER_UTILIZED_RATIO = 0.7;
@@ -34,7 +36,7 @@ const WEAK_HOOK = /^\s*welcome to\b/i;
 const CTA_PATTERN =
   /\b(download|try|get started|sign up|start now|start today|start free|join|subscribe|install|upgrade|get the app)\b/i;
 const SOCIAL_PROOF_PATTERN =
-  /(\b(million|users|downloads|awarded?|featured|rated|press|trusted|loved by|reviews?)\b|#1|number one|\d[\d,.]*\+)/i;
+  /(\b(millions?|billions?|users|downloads|award(?:s|ed)?|winners?|editors['’]? choice|app of the (?:day|week|month|year)|featured|rated|press|trusted|loved by|reviews?)\b|#1|number one|\d[\d,.]*\+)/i;
 const EMOJI = /(?![©®™])\p{Extended_Pictographic}/u;
 
 const contentTokens = (text: string): string[] =>
@@ -410,6 +412,7 @@ export function lintKeywordField(
 export function lintDescription(
   description: string,
   limit = 4000,
+  languages: readonly string[] = [],
 ): LintIssue[] {
   const issues: LintIssue[] = [...overLimit(description, limit)];
   const trimmed = description.trim();
@@ -424,14 +427,15 @@ export function lintDescription(
       message: 'Opening with "welcome to" wastes the above-the-fold hook.',
     });
   }
-  if (!CTA_PATTERN.test(description)) {
+  const english = readsAsEnglish(description, languages);
+  if (english && !CTA_PATTERN.test(description)) {
     issues.push({
       rule: 'no-cta',
       severity: 'info',
       message: 'No clear call to action detected.',
     });
   }
-  if (!SOCIAL_PROOF_PATTERN.test(description)) {
+  if (english && !SOCIAL_PROOF_PATTERN.test(description)) {
     issues.push({
       rule: 'no-social-proof',
       severity: 'info',
