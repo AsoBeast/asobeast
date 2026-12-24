@@ -11,6 +11,7 @@ export * from './plurals';
 export { policyClaims } from './policy-claims';
 export * from './price-terms';
 export * from './scores';
+export * from './search-downloads';
 export * from './seasonal';
 export * from './title-name';
 export * from './keyword-field';
