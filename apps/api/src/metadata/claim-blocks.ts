@@ -1,4 +1,3 @@
-import { Store } from '@prisma/client';
 import {
   MetadataField,
   namesPrice,
@@ -13,13 +12,13 @@ export const PRICE_TERM = 'price-term';
 export const POLICY_TERM = 'policy-term';
 export const ADS_CLAIM = 'ads-claim';
 
-const VISIBLE_STRONG_FIELDS: ReadonlySet<MetadataField> = new Set([
+const RANK_CLAIM_FREE_FIELDS: ReadonlySet<MetadataField> = new Set([
   'title',
   'subtitle',
+  'shortDescription',
 ]);
 
 export interface ClaimSubject {
-  store: Store;
   field: MetadataField;
   keyword: string;
   words: string;
@@ -45,14 +44,12 @@ const writesPrice = ({
     : paid && offersFree(keyword, ownNames) && writesTerm(words, 'free');
 
 const writesUnprovableClaim = ({
-  store,
   field,
   keyword,
   words,
   ownNames,
 }: ClaimSubject): boolean =>
-  store === Store.APP_STORE &&
-  VISIBLE_STRONG_FIELDS.has(field) &&
+  RANK_CLAIM_FREE_FIELDS.has(field) &&
   unprovableClaims(keyword, ownNames).some((term) => writesTerm(words, term));
 
 const writesUnconfirmedNoAds = ({

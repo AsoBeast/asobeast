@@ -315,6 +315,23 @@ describe('keywordPlacements', () => {
     });
   });
 
+  it.each(['no 1 vpn', 'number 1 vpn', 'vpn no. 1'])(
+    'Play: the rank claim in %s goes into the full description only',
+    (keyword) => {
+      const placements = placementsOf(
+        Store.GOOGLE_PLAY,
+        texts({ title: 'WireGuard', summary: 'Private browsing' }),
+        tracked(keyword),
+      );
+
+      expect(inField(placements, 'title').blockedBy).toEqual(['policy-term']);
+      expect(inField(placements, 'shortDescription').blockedBy).toEqual([
+        'policy-term',
+      ]);
+      expect(inField(placements, 'description').blockedBy).toEqual([]);
+    },
+  );
+
   it('Play: a policy term blocks the title and the short description', () => {
     const placements = placementsOf(
       Store.GOOGLE_PLAY,
