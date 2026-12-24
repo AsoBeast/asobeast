@@ -35,6 +35,7 @@ import { AlertDeadline } from './alert-deadline';
 import { DefaultAlertsRun } from './default-alerts-run';
 import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
 import { LocalizationSweep } from './localization-sweep.service';
+import { StatisticsRefresh } from './statistics-refresh.service';
 import { StoreReportFanOut } from './store-report-fanout';
 import { StoreConnectModule } from '../store-connect/store-connect.module';
 import { StoreIndexModule } from '../store-index/store-index.module';
@@ -176,6 +177,7 @@ const bullBoardModules: DynamicModule[] =
     RetentionService,
     RunStatusService,
     RunTrigger,
+    StatisticsRefresh,
     StoreHealthService,
     DigestDispatcher,
   ],
