@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { lostPosition } from "@/lib/keyword-checks";
 import { scoreValue } from "@/lib/keyword-scores";
 import { PositionFigure, ScoreFigure } from "./report-cells";
 import { ReportBlock } from "./ReportBlock";
@@ -53,6 +54,7 @@ export function KeywordTable({
                     position={keyword.latestPosition}
                     depth={keyword.latestDepth}
                     resultCount={keyword.latestResultCount}
+                    lost={lostPosition(keyword)}
                   />
                 </TableCell>
                 <TableCell numeric>
