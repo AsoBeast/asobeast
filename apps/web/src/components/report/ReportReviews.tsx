@@ -6,7 +6,9 @@ import {
   type RatingCounts,
   type ReviewTheme,
 } from "@asobeast/shared";
+import { GradedNumber } from "@/components/ui/graded";
 import { formatNumber, formatRating, pluralize } from "@/lib/format";
+import { grade } from "@/lib/grade";
 import { ReportNote } from "./ReportBlock";
 import { reportThemes, shortenedLine, type Shortened } from "./report-lists";
 import { REPORT_ROW, ReportList } from "./ReportList";
@@ -16,6 +18,32 @@ const STARS_HIGH_TO_LOW = [...RATING_STARS].reverse();
 
 const share = (count: number, total: number): string =>
   `${(total === 0 ? 0 : (count / total) * 100).toFixed(1)}%`;
+
+function AverageRating({
+  average,
+  count,
+}: {
+  average: number | null;
+  count: number | null;
+}) {
+  if (average === null || count === 0) {
+    return <ReportNote>No rating is recorded yet.</ReportNote>;
+  }
+  return (
+    <ReportNote>
+      <span>{"Rated "}</span>
+      <GradedNumber
+        value={`${formatRating(average)} of 5`}
+        grade={grade("rating", average)}
+        label="Average rating"
+        className="text-foreground"
+      />
+      <span>
+        {count === null ? "." : ` from ${pluralize(count, "rating")}.`}
+      </span>
+    </ReportNote>
+  );
+}
 
 function Stars({ counts, total }: { counts: RatingCounts; total: number }) {
   return (
@@ -77,11 +105,7 @@ export function ReportReviews({ reads }: { reads: ReportReads }) {
 
   return (
     <>
-      <ReportNote>
-        {ratingAvg === null || ratingCount === 0
-          ? "No rating is recorded yet."
-          : `Rated ${formatRating(ratingAvg)} of 5${ratingCount === null ? "" : ` from ${pluralize(ratingCount, "rating")}`}.`}
-      </ReportNote>
+      <AverageRating average={ratingAvg} count={ratingCount} />
       {histogram.available &&
       histogram.counts !== null &&
       histogram.total !== null ? (

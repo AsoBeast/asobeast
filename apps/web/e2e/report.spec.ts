@@ -509,7 +509,10 @@ test("shows the listing fields, the stars and what reviews mention", async ({
 
   await page.goto(REPORT);
   const reviews = section(page, "Ratings and reviews");
-  await expect(reviews.getByText(/^Rated [\d.]+ of 5 from /)).toBeVisible();
+  await expect(
+    reviews.getByTitle(/^Average rating [\d.]+ of 5, (strong|fair|weak|poor)$/),
+  ).toBeVisible();
+  await expect(reviews.getByText(/ from [\d,]+ ratings\.$/)).toBeVisible();
   await expect(
     reviews
       .getByRole("list", { name: "Ratings by stars" })
