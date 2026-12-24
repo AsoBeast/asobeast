@@ -62,6 +62,7 @@ export interface PlayVerdict {
 
 export interface AppStoreApp {
   storeAppId: string;
+  reportedDays: readonly string[];
   rows: ReadonlyArray<{ date: string; country: string; gets: number }>;
   keywords: readonly CheckedKeyword[];
 }
@@ -316,8 +317,8 @@ function monthsOfApp(
 ): AppStoreMonth[] {
   const markets = app.keywords.flatMap((keyword) => keyword.markets);
   return months.flatMap((month) => {
-    const rows = app.rows.filter((row) => row.date.startsWith(month));
-    if (!covers(new Set(rows.map((row) => row.date)).size, month)) return [];
+    const reported = app.reportedDays.filter((day) => day.startsWith(month));
+    if (!covers(new Set(reported).size, month)) return [];
     const estimated = markets.flatMap((market) => {
       const estimate = marketMonth('APP_STORE', market, month);
       return estimate && estimate.low > 0
@@ -331,8 +332,10 @@ function monthsOfApp(
         storeAppId: app.storeAppId,
         low: sum(estimated.map(({ low }) => low)),
         measured: sum(
-          rows
-            .filter((row) => countries.has(row.country))
+          app.rows
+            .filter(
+              (row) => row.date.startsWith(month) && countries.has(row.country),
+            )
             .map((row) => row.gets),
         ),
       },

@@ -505,6 +505,7 @@ const tracked = (term: string, ...markets: CheckedMarket[]) => ({
 
 const appStoreApp = (overrides: Partial<AppStoreApp> = {}): AppStoreApp => ({
   storeAppId: 'a',
+  reportedDays: days('2026-08', 31),
   rows: searchRows('us'),
   keywords: [tracked('habit tracker', market(40, 1))],
   ...overrides,
@@ -566,9 +567,32 @@ describe('appStoreMonths', () => {
   it('skips a month with too few reported days', () => {
     expect(
       appStoreMonths(
-        [appStoreApp({ rows: searchRows('us', 27) })],
+        [appStoreApp({ reportedDays: days('2026-08', 27) })],
         ['2026-08'],
       ),
+    ).toEqual([]);
+  });
+
+  it('judges a month reported in full with search downloads on few days', () => {
+    const months = appStoreMonths(
+      [appStoreApp({ rows: searchRows('us', 20) })],
+      ['2026-08'],
+    );
+    expect(months).toHaveLength(1);
+    expect(months[0].measured).toBe(200);
+  });
+
+  it('reads a reported month without a search download as none', () => {
+    const months = appStoreMonths([appStoreApp({ rows: [] })], ['2026-08']);
+    expect(months).toHaveLength(1);
+    expect(months[0].measured).toBe(0);
+    expect(judgeAppStore(months).over).toBe(1);
+  });
+
+  it('counts a day reported for several sources once', () => {
+    const twice = [...days('2026-08', 14), ...days('2026-08', 14)];
+    expect(
+      appStoreMonths([appStoreApp({ reportedDays: twice })], ['2026-08']),
     ).toEqual([]);
   });
 

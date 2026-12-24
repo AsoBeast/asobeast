@@ -165,8 +165,12 @@ async function appStoreApp(
   window: CheckWindow,
 ): Promise<AppStoreApp> {
   const range = { gte: window.from, lte: window.to };
-  const [keywords, searchRows] = await Promise.all([
+  const [keywords, reported, searchRows] = await Promise.all([
     trackedKeywords(prisma, app, window),
+    prisma.storeFunnelDay.groupBy({
+      by: ['date'],
+      where: { appId: app.id, date: range },
+    }),
     prisma.storeFunnelDay.findMany({
       where: { appId: app.id, date: range, sourceType: 'search' },
       select: { date: true, country: true, gets: true },
@@ -175,6 +179,7 @@ async function appStoreApp(
   return {
     storeAppId: app.storeAppId,
     keywords,
+    reportedDays: reported.map(({ date }) => toDateKey(date)),
     rows: searchRows.flatMap(({ date, country, gets }) =>
       country ? [{ date: toDateKey(date), country, gets }] : [],
     ),
