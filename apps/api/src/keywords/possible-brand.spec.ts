@@ -177,6 +177,15 @@ describe('asksOtherApp', () => {
       expect(asksWith(['visit', 'chess', 'com'])).toBe(false);
     });
 
+    it('leaves a name two other publishers use alone', () => {
+      const rivals = ['A', 'B'].map((name) =>
+        leader(`Chess Com ${name}`, `Studio ${name}`),
+      );
+
+      expect(asksOwn('chess com', [CHESS_COM, ...rivals.slice(1)])).toBe(true);
+      expect(asksOwn('chess com', [CHESS_COM, ...rivals])).toBe(false);
+    });
+
     it('leaves an ordinary phrase and the bare own name alone', () => {
       expect(asksOwn('chess puzzles', [CHESS_COM, ...FILLER])).toBe(false);
       expect(asksOwn('chess', [CHESS_COM, ...FILLER])).toBe(false);
