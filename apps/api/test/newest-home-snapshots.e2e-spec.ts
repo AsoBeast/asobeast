@@ -4,7 +4,11 @@ import { PrismaClient, Store } from '@prisma/client';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { LATEST_HOME_LISTING } from '../src/apps/listing';
-import { newestHomeRaws } from '../src/apps/newest-home-snapshots';
+import {
+  newestHomeRaws,
+  newestSnapshots,
+  type StoredListing,
+} from '../src/apps/newest-home-snapshots';
 import { CategoryRanksService } from '../src/category-ranks/category-ranks.service';
 import { CrossTenantAccess } from '../src/common/tenancy/cross-tenant-access';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
@@ -79,6 +83,18 @@ describe('Newest home snapshots (e2e)', () => {
 
   const read = (appIds: readonly string[]) =>
     newestHomeRaws(app.get(PrismaService), appIds);
+
+  const genresIn = async (listing: StoredListing) => {
+    const newest = await acrossTenants(() =>
+      newestSnapshots(app.get(PrismaService), APP_IDS, listing),
+    );
+    return Object.fromEntries(
+      [...newest].map(([id, { raw }]) => [
+        id,
+        (raw as { primaryGenreId: number }).primaryGenreId,
+      ]),
+    );
+  };
 
   const clear = async () => {
     await prisma.$executeRawUnsafe(
@@ -194,4 +210,65 @@ describe('Newest home snapshots (e2e)', () => {
       rowsReadFrom(prisma, statements[0], 'AppSnapshot'),
     ).resolves.toBe(2);
   });
+
+  it('answers the whole newest home row of each app as the nested read does', async () => {
+    const [nested, newest] = await acrossTenants(() =>
+      Promise.all([
+        app.get(PrismaService).app.findMany({
+          where: { id: { in: APP_IDS } },
+          select: { id: true, snapshots: LATEST_HOME_LISTING },
+        }),
+        newestSnapshots(app.get(PrismaService), APP_IDS),
+      ]),
+    );
+
+    expect(newest).toEqual(
+      new Map(
+        nested.flatMap(({ id, snapshots }) =>
+          snapshots.map((snapshot) => [id, snapshot] as const),
+        ),
+      ),
+    );
+    expect([...newest.keys()].sort()).toEqual(['many', 'one', 'other']);
+  });
+
+  it('answers one market without the home listing or another localization', async () => {
+    await expect(
+      genresIn({ country: 'gb', localization: null }),
+    ).resolves.toEqual({ many: 7001, 'markets-only': 7004 });
+    await expect(
+      genresIn({ country: 'gb', localization: 'fr-FR' }),
+    ).resolves.toEqual({ many: 7003 });
+    await expect(
+      genresIn({ country: null, localization: 'es-MX' }),
+    ).resolves.toEqual({ many: 7002, 'localized-only': 7005 });
+  });
+
+  it('answers whole rows only of the workspace it runs in', async () => {
+    const own = await asWorkspace(app, () =>
+      newestSnapshots(app.get(PrismaService), APP_IDS),
+    );
+
+    expect([...own.keys()].sort()).toEqual(['many', 'one']);
+  });
+
+  it.each([
+    ['home', undefined, 3],
+    ['one market', { country: 'gb', localization: null }, 2],
+    ['one localization', { country: 'gb', localization: 'fr-FR' }, 1],
+  ])(
+    'reads one stored row per app for %s',
+    async (_, listing, expectedRows) => {
+      const statements = await statementsSent(app.get(PrismaService), () =>
+        acrossTenants(() =>
+          newestSnapshots(app.get(PrismaService), APP_IDS, listing),
+        ),
+      );
+
+      expect(statements).toHaveLength(1);
+      await expect(
+        rowsReadFrom(prisma, statements[0], 'AppSnapshot'),
+      ).resolves.toBe(expectedRows);
+    },
+  );
 });
