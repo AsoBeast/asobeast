@@ -36,10 +36,13 @@ function keepsToItself(
   leader: SerpLeader,
   name: Words,
   leaders: Leaders,
+  own: OwnIdentity,
 ): boolean {
   const others = leaders.filter(
     (other) =>
-      groupKey(other) !== groupKey(leader) && carriesKeyword(other, name),
+      !isOwnLeader(other, own) &&
+      groupKey(other) !== groupKey(leader) &&
+      carriesKeyword(other, name),
   );
   return new Set(others.map(groupKey)).size <= LEADER_IMITATOR_GROUPS;
 }
@@ -59,7 +62,8 @@ const holdsLeaderName = (
     .some((word) =>
       frontRivals(leaders, own).some(
         (leader) =>
-          isKnownBy(leader, word) && keepsToItself(leader, [word], leaders),
+          isKnownBy(leader, word) &&
+          keepsToItself(leader, [word], leaders, own),
       ),
     );
 
@@ -74,7 +78,7 @@ const isLeaderPhrase = (
     (leader) =>
       namesInAnyForm(leader, words) &&
       packageHolds(leader, words) &&
-      keepsToItself(leader, words, leaders),
+      keepsToItself(leader, words, leaders, own),
   ) &&
   !isListed(words, own);
 
@@ -87,7 +91,7 @@ const isLongerRivalName = (
   frontRivals(leaders, own).some(
     (leader) =>
       (isDeveloperName(leader, words) || publishesAs(leader, words)) &&
-      keepsToItself(leader, words, leaders),
+      keepsToItself(leader, words, leaders, own),
   ) &&
   !isListed(words, own);
 

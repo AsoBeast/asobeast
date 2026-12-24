@@ -65,6 +65,22 @@ describe('asksOtherApp', () => {
       ).toBe(false);
     });
 
+    it('never counts the own apps as imitators', () => {
+      const leaders = [
+        PLAY,
+        leader('Stickers for WhatsApp', 'Studio F'),
+        leader('Status Saver WhatsApp', 'Studio G', 'com.studio.saver'),
+      ];
+
+      expect(asks('whatsapp alternative', leaders)).toBe(false);
+      expect(
+        asks('whatsapp alternative', leaders, {
+          ...OWN,
+          appIds: ['com.studio.saver'],
+        }),
+      ).toBe(true);
+    });
+
     it('leaves a subject word that opens a package alone', () => {
       expect(
         asks('sudoku offline', [
