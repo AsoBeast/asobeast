@@ -164,12 +164,17 @@ const keepsPackageName = (
   leader: SerpLeader,
   words: readonly string[],
   leaders: readonly SerpLeader[],
-): boolean =>
-  packagedUnder(leader, words.join('')) &&
-  !leaders.some(
-    (other) =>
-      groupKey(other) !== groupKey(leader) && carriesKeyword(other, words),
+): boolean => {
+  const word = words.join('');
+  return (
+    packagedUnder(leader, word) &&
+    !leaders.some(
+      (other) =>
+        groupKey(other) !== groupKey(leader) &&
+        (carriesKeyword(other, words) || packagedUnder(other, word)),
+    )
   );
+};
 
 export function sharesLeaderName(
   words: readonly string[],

@@ -1634,6 +1634,15 @@ describe('sharesLeaderName', () => {
       ).toBe(false);
     });
 
+    it('leaves a word another publisher packages under alone', () => {
+      const radar = leader('Radar Live', 'TWC', 'com.weather.alpha');
+      const clouds = (developer: string) =>
+        leader('Cloud Forecast', developer, 'com.weather.bravo');
+
+      expect(questions('weather', [radar, clouds('TWC')])).toBe(true);
+      expect(questions('weather', [radar, clouds('Studio A')])).toBe(false);
+    });
+
     it('reads the publisher segment only', () => {
       const sounds = leader('Sleep Sounds', 'Studio F', 'info.zen.relaxation');
 
