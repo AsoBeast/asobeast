@@ -129,13 +129,16 @@ export function MoverList<Mover extends MoverRow>({
         <span className="text-right">{changeHeading}</span>
       </div>
       <ul className="flex flex-col">
-        {movers.map((mover) => (
-          <li key={mover.keywordId}>
-            <MoverLine mover={mover} href={hrefOf?.(mover)} period={period}>
-              {lead(mover)}
-            </MoverLine>
-          </li>
-        ))}
+        {movers.map((mover) => {
+          const href = hrefOf?.(mover);
+          return (
+            <li key={href ?? mover.keywordId}>
+              <MoverLine mover={mover} href={href} period={period}>
+                {lead(mover)}
+              </MoverLine>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

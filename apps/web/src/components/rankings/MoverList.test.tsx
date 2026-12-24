@@ -1,3 +1,4 @@
+import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { KeywordMover } from "@asobeast/shared";
@@ -61,5 +62,31 @@ describe("MoverList with a keyword tracked after the from day", () => {
   it("names a new keyword in the change label", () => {
     expect(markup).toContain(">new keyword</span>");
     expect(markup).toContain(">new</span>");
+  });
+});
+
+describe("MoverList row keys", () => {
+  const rowKeys = (node: ReactNode): (string | null)[] =>
+    Children.toArray(node).flatMap((child) => {
+      if (!isValidElement<{ children?: ReactNode }>(child)) return [];
+      return child.type === "li" ? [child.key] : rowKeys(child.props.children);
+    });
+
+  const keysOf = (hrefOf?: (entry: { appId: string }) => string) =>
+    rowKeys(
+      MoverList({
+        movers: ["app-1", "app-2"].map((appId) => ({ ...mover({}), appId })),
+        period: daysPeriod(7),
+        empty: "Nothing moved",
+        hrefOf,
+        lead: (entry) => <bdi>{entry.text}</bdi>,
+      }),
+    );
+
+  it("tells apart one keyword that moved in two apps", () => {
+    const keys = keysOf(({ appId }) => `/apps/${appId}/rankings`);
+
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
   });
 });
