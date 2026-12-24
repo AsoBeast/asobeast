@@ -24,19 +24,24 @@ export interface CheckedMarket {
   positions: ReadonlyMap<string, number | null>;
 }
 
+export interface CheckedKeyword {
+  term: string;
+  markets: readonly CheckedMarket[];
+}
+
 export interface MarketMonth extends DownloadRange {
   bestPosition: number | null;
 }
 
 export interface PlayApp {
-  appId: string;
+  storeAppId: string;
   installs: ReadonlyMap<string, number>;
   terms: ReadonlyMap<string, ReadonlyMap<string, number>>;
-  keywords: ReadonlyArray<{ term: string; markets: readonly CheckedMarket[] }>;
+  keywords: readonly CheckedKeyword[];
 }
 
 export interface PlayPair extends DownloadRange {
-  appId: string;
+  storeAppId: string;
   measured: number;
 }
 
@@ -56,13 +61,13 @@ export interface PlayVerdict {
 }
 
 export interface AppStoreApp {
-  appId: string;
+  storeAppId: string;
   rows: ReadonlyArray<{ date: string; country: string; gets: number }>;
-  keywords: readonly CheckedMarket[];
+  keywords: readonly CheckedKeyword[];
 }
 
 export interface AppStoreMonth {
-  appId: string;
+  storeAppId: string;
   low: number;
   measured: number;
 }
@@ -83,7 +88,7 @@ export function checkScope(args: string[]): CheckScope {
       'all-workspaces': { type: 'boolean' },
     },
   });
-  const workspaceIds = values.workspace ?? [];
+  const workspaceIds = [...new Set(values.workspace ?? [])];
   const all = values['all-workspaces'] === true;
   const named = workspaceIds.length > 0;
   if (all === named) {
@@ -145,6 +150,44 @@ export function marketMonth(
 const sum = (values: Iterable<number>): number =>
   [...values].reduce((total, value) => total + value, 0);
 
+function mergedKeywords(
+  readings: ReadonlyArray<{ keywords: readonly CheckedKeyword[] }>,
+): CheckedKeyword[] {
+  const terms = new Map<string, Map<string, CheckedMarket>>();
+  for (const { term, markets } of readings.flatMap(
+    ({ keywords }) => keywords,
+  )) {
+    const byCountry = terms.get(term) ?? new Map<string, CheckedMarket>();
+    for (const market of markets) {
+      const kept = byCountry.get(market.country);
+      if (!kept || market.positions.size > kept.positions.size) {
+        byCountry.set(market.country, market);
+      }
+    }
+    terms.set(term, byCountry);
+  }
+  return [...terms].map(([term, byCountry]) => ({
+    term,
+    markets: [...byCountry.values()],
+  }));
+}
+
+function oncePerStoreApp<
+  Reading extends { storeAppId: string; keywords: readonly CheckedKeyword[] },
+>(readings: readonly Reading[]): Reading[] {
+  const byApp = new Map<string, Reading[]>();
+  for (const reading of readings) {
+    byApp.set(reading.storeAppId, [
+      ...(byApp.get(reading.storeAppId) ?? []),
+      reading,
+    ]);
+  }
+  return [...byApp.values()].map((same) => ({
+    ...same[0],
+    keywords: mergedKeywords(same),
+  }));
+}
+
 function installsWhereTracked({ installs, keywords }: PlayApp): boolean {
   const tracked = new Set(
     keywords.flatMap(({ markets }) => markets.map(({ country }) => country)),
@@ -182,35 +225,36 @@ const isWellRanked = ({ bestPosition }: MarketMonth): boolean =>
   bestPosition <= ESTIMATES_CHECK_RULE.GOOGLE_PLAY.wellRankedPosition;
 
 function pairsOfApp(app: PlayApp): PlayPairs {
-  const pairs: PlayPair[] = [];
-  let underThreshold = 0;
+  const found: PlayPairs = { pairs: [], underThreshold: 0 };
   const generic = app.keywords.filter(({ markets }) =>
     markets.every(({ keywordClass }) => keywordClass === 'generic'),
   );
   for (const { term, markets } of generic) {
-    const pair = { appId: app.appId, measured: 0, low: 0, high: 0 };
+    const pair = { storeAppId: app.storeAppId, measured: 0, low: 0, high: 0 };
     for (const [month, named] of app.terms) {
       const estimate = termMonth(markets, month);
       if (named.size === 0 || !estimate || estimate.high === 0) continue;
       const measured = named.get(term);
       if (measured === undefined) {
-        if (isWellRanked(estimate)) underThreshold += 1;
-        continue;
+        if (isWellRanked(estimate)) found.underThreshold += 1;
+      } else {
+        pair.measured += measured;
+        pair.low += estimate.low;
+        pair.high += estimate.high;
       }
-      pair.measured += measured;
-      pair.low += estimate.low;
-      pair.high += estimate.high;
     }
-    if (pair.high > 0) pairs.push(pair);
+    if (pair.high > 0) found.pairs.push(pair);
   }
-  return { pairs, underThreshold };
+  return found;
 }
 
 export function playPairs(apps: readonly PlayApp[]): PlayPairs {
-  const results = apps.filter(installsWhereTracked).map(pairsOfApp);
+  const found = oncePerStoreApp(apps)
+    .filter(installsWhereTracked)
+    .map(pairsOfApp);
   return {
-    pairs: results.flatMap(({ pairs }) => pairs),
-    underThreshold: sum(results.map(({ underThreshold }) => underThreshold)),
+    pairs: found.flatMap(({ pairs }) => pairs),
+    underThreshold: sum(found.map(({ underThreshold }) => underThreshold)),
   };
 }
 
@@ -244,7 +288,7 @@ export function judgePlay(
   underThreshold: number,
 ): PlayVerdict {
   const rule = ESTIMATES_CHECK_RULE.GOOGLE_PLAY;
-  const apps = new Set(pairs.map(({ appId }) => appId)).size;
+  const apps = new Set(pairs.map(({ storeAppId }) => storeAppId)).size;
   const counts = { pairs: pairs.length, apps, underThreshold };
   if (pairs.length === 0) {
     return {
@@ -266,14 +310,15 @@ export function judgePlay(
   return { status: enough ? verdict : 'notChecked', ...counts, ...measures };
 }
 
-export function appStoreMonths(
+function monthsOfApp(
   app: AppStoreApp,
   months: readonly string[],
 ): AppStoreMonth[] {
+  const markets = app.keywords.flatMap((keyword) => keyword.markets);
   return months.flatMap((month) => {
     const rows = app.rows.filter((row) => row.date.startsWith(month));
     if (!covers(new Set(rows.map((row) => row.date)).size, month)) return [];
-    const estimated = app.keywords.flatMap((market) => {
+    const estimated = markets.flatMap((market) => {
       const estimate = marketMonth('APP_STORE', market, month);
       return estimate && estimate.low > 0
         ? [{ country: market.country, low: estimate.low }]
@@ -283,7 +328,7 @@ export function appStoreMonths(
     const countries = new Set(estimated.map(({ country }) => country));
     return [
       {
-        appId: app.appId,
+        storeAppId: app.storeAppId,
         low: sum(estimated.map(({ low }) => low)),
         measured: sum(
           rows
@@ -295,11 +340,18 @@ export function appStoreMonths(
   });
 }
 
+export function appStoreMonths(
+  apps: readonly AppStoreApp[],
+  months: readonly string[],
+): AppStoreMonth[] {
+  return oncePerStoreApp(apps).flatMap((app) => monthsOfApp(app, months));
+}
+
 export function judgeAppStore(
   months: readonly AppStoreMonth[],
 ): AppStoreVerdict {
   const rule = ESTIMATES_CHECK_RULE.APP_STORE;
-  const apps = new Set(months.map(({ appId }) => appId)).size;
+  const apps = new Set(months.map(({ storeAppId }) => storeAppId)).size;
   const over = months.filter(({ low, measured }) => low > measured).length;
   const highestShare = months.length
     ? Math.max(...months.map(({ low, measured }) => low / measured))

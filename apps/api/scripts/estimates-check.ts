@@ -17,9 +17,10 @@ import { NewestMetric, newestMetrics } from '../src/keywords/newest-metrics';
 import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
+  AppStoreApp,
   appStoreMonths,
-  AppStoreMonth,
   AppStoreVerdict,
+  CheckedKeyword,
   CheckedMarket,
   checkScope,
   completeMonths,
@@ -42,6 +43,11 @@ interface CheckWindow {
   months: string[];
   from: Date;
   to: Date;
+}
+
+interface Readings {
+  play: PlayApp[];
+  appStore: AppStoreApp[];
 }
 
 const startOf = (day: string): Date => new Date(`${day}T00:00:00.000Z`);
@@ -67,11 +73,11 @@ function volumeOf(
   return current && metric.traffic !== null ? toVolume(metric.traffic) : null;
 }
 
-async function trackedMarkets(
+async function trackedKeywords(
   prisma: PrismaService,
   app: App,
   { from, to }: CheckWindow,
-) {
+): Promise<CheckedKeyword[]> {
   const tracked = await prisma.trackedKeyword.findMany({
     where: { appId: app.id },
     select: {
@@ -97,15 +103,23 @@ async function trackedMarkets(
     const days = positions.get(keywordId) ?? new Map<string, number | null>();
     positions.set(keywordId, days.set(toDateKey(date), position));
   }
-  return tracked.map(({ keywordId, keyword }) => {
-    const market: CheckedMarket = {
-      country: keyword.country,
-      volume: volumeOf(metrics.get(keywordId), app.store),
-      keywordClass: classes.get(keywordId),
-      positions: positions.get(keywordId) ?? new Map(),
-    };
-    return { term: normalizeText(keyword.text), market };
-  });
+  const markets = new Map<string, CheckedMarket[]>();
+  for (const { keywordId, keyword } of tracked) {
+    const term = normalizeText(keyword.text);
+    markets.set(term, [
+      ...(markets.get(term) ?? []),
+      {
+        country: keyword.country,
+        volume: volumeOf(metrics.get(keywordId), app.store),
+        keywordClass: classes.get(keywordId),
+        positions: positions.get(keywordId) ?? new Map(),
+      },
+    ]);
+  }
+  return [...markets].map(([term, inMarkets]) => ({
+    term,
+    markets: inMarkets,
+  }));
 }
 
 async function playApp(
@@ -114,8 +128,8 @@ async function playApp(
   window: CheckWindow,
 ): Promise<PlayApp> {
   const range = { gte: window.from, lte: window.to };
-  const [tracked, installRows, termRows] = await Promise.all([
-    trackedMarkets(prisma, app, window),
+  const [keywords, installRows, termRows] = await Promise.all([
+    trackedKeywords(prisma, app, window),
     prisma.storeFunnelDay.findMany({
       where: {
         appId: app.id,
@@ -142,49 +156,36 @@ async function playApp(
       named.set(normalized, (named.get(normalized) ?? 0) + acquisitions),
     );
   }
-  const keywords = new Map<string, CheckedMarket[]>();
-  for (const { term, market } of tracked) {
-    keywords.set(term, [...(keywords.get(term) ?? []), market]);
-  }
-  return {
-    appId: app.id,
-    installs,
-    terms,
-    keywords: [...keywords].map(([term, markets]) => ({ term, markets })),
-  };
+  return { storeAppId: app.storeAppId, installs, terms, keywords };
 }
 
 async function appStoreApp(
   prisma: PrismaService,
   app: App,
   window: CheckWindow,
-): Promise<AppStoreMonth[]> {
-  const [tracked, rows] = await Promise.all([
-    trackedMarkets(prisma, app, window),
+): Promise<AppStoreApp> {
+  const range = { gte: window.from, lte: window.to };
+  const [keywords, searchRows] = await Promise.all([
+    trackedKeywords(prisma, app, window),
     prisma.storeFunnelDay.findMany({
-      where: {
-        appId: app.id,
-        date: { gte: window.from, lte: window.to },
-        sourceType: 'search',
-      },
+      where: { appId: app.id, date: range, sourceType: 'search' },
       select: { date: true, country: true, gets: true },
     }),
   ]);
-  return appStoreMonths(
-    {
-      appId: app.id,
-      keywords: tracked.map(({ market }) => market),
-      rows: rows.flatMap(({ date, country, gets }) =>
-        country ? [{ date: toDateKey(date), country, gets }] : [],
-      ),
-    },
-    window.months,
-  );
+  return {
+    storeAppId: app.storeAppId,
+    keywords,
+    rows: searchRows.flatMap(({ date, country, gets }) =>
+      country ? [{ date: toDateKey(date), country, gets }] : [],
+    ),
+  };
 }
 
-async function workspaceFigures(prisma: PrismaService, now: Date) {
-  const play: PlayApp[] = [];
-  const appStore: AppStoreMonth[] = [];
+async function workspaceReadings(
+  prisma: PrismaService,
+  now: Date,
+): Promise<Readings> {
+  const readings: Readings = { play: [], appStore: [] };
   const apps = await prisma.app.findMany({
     where: { isCompetitor: false, storeFunnelDays: { some: {} } },
   });
@@ -192,12 +193,12 @@ async function workspaceFigures(prisma: PrismaService, now: Date) {
     const window = windowOf(app.store, now);
     if (!window) continue;
     if (app.store === 'GOOGLE_PLAY') {
-      play.push(await playApp(prisma, app, window));
+      readings.play.push(await playApp(prisma, app, window));
     } else {
-      appStore.push(...(await appStoreApp(prisma, app, window)));
+      readings.appStore.push(await appStoreApp(prisma, app, window));
     }
   }
-  return { play, appStore };
+  return readings;
 }
 
 const shown = (verdict: PlayVerdict | AppStoreVerdict) =>
@@ -230,19 +231,23 @@ async function main(): Promise<void> {
           )
       : scope.workspaceIds;
     const now = new Date();
-    const play: PlayApp[] = [];
-    const appStore: AppStoreMonth[] = [];
+    const read: Readings = { play: [], appStore: [] };
     for (const id of ids) {
-      const figures = await context
+      const readings = await context
         .get(WorkspaceContext)
-        .run(id, () => workspaceFigures(prisma, now));
-      play.push(...figures.play);
-      appStore.push(...figures.appStore);
+        .run(id, () => workspaceReadings(prisma, now));
+      read.play.push(...readings.play);
+      read.appStore.push(...readings.appStore);
     }
-    const { pairs, underThreshold } = playPairs(play);
+    const appStoreWindow = windowOf('APP_STORE', now);
+    const { pairs, underThreshold } = playPairs(read.play);
     console.table({
       GOOGLE_PLAY: shown(judgePlay(pairs, underThreshold)),
-      APP_STORE: shown(judgeAppStore(appStore)),
+      APP_STORE: shown(
+        judgeAppStore(
+          appStoreMonths(read.appStore, appStoreWindow?.months ?? []),
+        ),
+      ),
     });
   } finally {
     await context.close();
