@@ -156,7 +156,13 @@ const sum = (values: Iterable<number>): number =>
 function joinedMarket(copies: readonly CheckedMarket[]): CheckedMarket {
   const positions = new Map<string, number | null>();
   for (const [day, position] of copies.flatMap((copy) => [...copy.positions])) {
-    if ((positions.get(day) ?? null) === null) positions.set(day, position);
+    const kept = positions.get(day) ?? null;
+    positions.set(
+      day,
+      kept === null || position === null
+        ? (kept ?? position)
+        : Math.min(kept, position),
+    );
   }
   const classes = copies.map(({ keywordClass }) => keywordClass);
   const volumes = copies.map(({ volume }) => volume);
@@ -205,19 +211,29 @@ function copiesByStoreApp<Reading extends { storeAppId: string }>(
 
 function fullest<Copy>(
   copies: readonly Copy[],
-  sizeOf: (copy: Copy) => number,
+  ...measures: Array<(copy: Copy) => number>
 ): Copy {
-  return copies.reduce((best, copy) =>
-    sizeOf(copy) > sizeOf(best) ? copy : best,
-  );
+  const holdsMore = (copy: Copy, best: Copy): boolean => {
+    const gap = measures
+      .map((measure) => measure(copy) - measure(best))
+      .find((difference) => difference !== 0);
+    return gap !== undefined && gap > 0;
+  };
+  return copies.reduce((best, copy) => (holdsMore(copy, best) ? copy : best));
 }
 
 function fullestTerms(copies: readonly PlayApp[]): PlayApp['terms'] {
-  const months = new Map<string, ReadonlyMap<string, number>>();
-  for (const [month, named] of copies.flatMap(({ terms }) => [...terms])) {
-    if (named.size > (months.get(month)?.size ?? -1)) months.set(month, named);
-  }
-  return months;
+  const months = new Set(copies.flatMap(({ terms }) => [...terms.keys()]));
+  return new Map(
+    [...months].map((month) => [
+      month,
+      fullest(
+        copies.flatMap(({ terms }) => terms.get(month) ?? []),
+        (named) => named.size,
+        (named) => sum(named.values()),
+      ),
+    ]),
+  );
 }
 
 function onePlayApp(copies: readonly PlayApp[]): PlayApp {
@@ -371,13 +387,22 @@ export function judgePlay({
 const reportedIn = (app: AppStoreApp, month: string): number =>
   new Set(app.reportedDays.filter((day) => day.startsWith(month))).size;
 
+const searchGetsIn = (app: AppStoreApp, month: string): number =>
+  sum(
+    app.rows.filter((row) => row.date.startsWith(month)).map((row) => row.gets),
+  );
+
 function monthsOfApp(
   copies: readonly AppStoreApp[],
   months: readonly string[],
 ): AppStoreMonth[] {
   const markets = mergedKeywords(copies).flatMap((keyword) => keyword.markets);
   return months.flatMap((month) => {
-    const report = fullest(copies, (copy) => reportedIn(copy, month));
+    const report = fullest(
+      copies,
+      (copy) => reportedIn(copy, month),
+      (copy) => searchGetsIn(copy, month),
+    );
     if (!covers(reportedIn(report, month), month)) return [];
     const estimated = markets.flatMap((market) => {
       const estimate = marketMonth('APP_STORE', market, month);

@@ -506,6 +506,32 @@ describe('playPairs', () => {
     }
   });
 
+  it('settles a tie between two rows by the installs they name', () => {
+    const final = playApp();
+    const early = playApp({
+      terms: new Map([['2026-08', new Map([['habit tracker', 4]])]]),
+    });
+    for (const copies of [
+      [early, final],
+      [final, early],
+    ]) {
+      expect(playPairs(copies).pairs[0].measured).toBe(10);
+    }
+  });
+
+  it('reads the better position when two rows disagree on a day', () => {
+    const at = (position: number) =>
+      playApp({
+        keywords: [{ term: 'habit tracker', markets: [market(40, position)] }],
+      });
+    for (const copies of [
+      [at(1), at(5)],
+      [at(5), at(1)],
+    ]) {
+      expect(playPairs(copies).pairs[0].high).toBeCloseTo(AUGUST_AT_FIRST, 9);
+    }
+  });
+
   it('adds the unnamed terms of every app', () => {
     const unnamed = playApp({
       terms: new Map([['2026-08', new Map([['another phrase', 25]])]]),
@@ -806,6 +832,17 @@ describe('appStoreMonths', () => {
       const months = appStoreMonths(copies, ['2026-08']);
       expect(months).toHaveLength(1);
       expect(months[0].measured).toBe(310);
+    }
+  });
+
+  it('settles a tie in reported days by the search downloads', () => {
+    const final = appStoreApp();
+    const early = appStoreApp({ rows: searchRows('us', 31, 4) });
+    for (const copies of [
+      [early, final],
+      [final, early],
+    ]) {
+      expect(appStoreMonths(copies, ['2026-08'])[0].measured).toBe(310);
     }
   });
 
