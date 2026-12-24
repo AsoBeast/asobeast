@@ -45,7 +45,10 @@ export class RateLimitGuard implements CanActivate {
       const release = await this.limiter.acquire(scope, settled);
       if (release) releaseWhenSettled(settled, release);
     } catch (error) {
-      if (error instanceof RateLimitExceededError && !settled.aborted) {
+      if (
+        error instanceof RateLimitExceededError &&
+        !leftWhileWaiting(error, settled)
+      ) {
         void this.abuse
           .recordRefusal({
             workspaceId: scope.workspaceId,
@@ -66,6 +69,13 @@ export class RateLimitGuard implements CanActivate {
     const { plan, limits } = planScopeOf(metered, user.workspace, new Date());
     return { workspaceId: user.workspaceId, plan, limits };
   }
+}
+
+function leftWhileWaiting(
+  { detail }: RateLimitExceededError,
+  settled: AbortSignal,
+): boolean {
+  return detail.window === 'concurrent' && settled.aborted;
 }
 
 function routeOf(req: Request): string {

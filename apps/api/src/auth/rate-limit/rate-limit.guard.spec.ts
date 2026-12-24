@@ -24,6 +24,11 @@ const REFUSAL = new RateLimitExceededError({
   upgradeTo: 'ultimate',
 });
 
+const NO_FREE_SLOT = new RateLimitExceededError({
+  ...REFUSAL.detail,
+  window: 'concurrent',
+});
+
 class FakeResponse extends EventEmitter {
   readonly headers: Record<string, string> = {};
   closed = false;
@@ -138,11 +143,20 @@ describe('RateLimitGuard', () => {
     const res = new FakeResponse();
     acquire.mockImplementation(() => {
       res.leave();
-      return Promise.reject(REFUSAL);
+      return Promise.reject(NO_FREE_SLOT);
     });
 
-    await expect(guard.canActivate(contextFor(res))).rejects.toBe(REFUSAL);
+    await expect(guard.canActivate(contextFor(res))).rejects.toBe(NO_FREE_SLOT);
     expect(recordRefusal).not.toHaveBeenCalled();
+  });
+
+  it('counts a client that spent its budget as abuse even after it left', async () => {
+    consume.mockRejectedValue(REFUSAL);
+    const res = new FakeResponse();
+    res.leave();
+
+    await expect(guard.canActivate(contextFor(res))).rejects.toBe(REFUSAL);
+    expect(recordRefusal).toHaveBeenCalledTimes(1);
   });
 
   it('still refuses cleanly when the abuse counter is unreachable', async () => {
