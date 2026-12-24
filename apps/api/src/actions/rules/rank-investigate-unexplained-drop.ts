@@ -21,6 +21,7 @@ import {
 import {
   droppedSince,
   explainingChange,
+  fallConfirmed,
   heldUnexplained,
   judgedDetection,
   Market,
@@ -60,10 +61,11 @@ function slidingJudgement(market: Market): DetectedAction | null {
   }
   const { comparison } = shift;
   const delta = round1(comparison.before - comparison.after);
+  const lookback = dateDaysAgo(now, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS);
   const fallen = droppedSince(
     app,
     market.active,
-    dateDaysAgo(now, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS),
+    lookback,
     market.rankDropThreshold,
   );
   if (delta <= 0) return null;
@@ -86,7 +88,7 @@ function slidingJudgement(market: Market): DetectedAction | null {
     after: comparison.after,
     points: shift.points,
     since: utcDayOf(now),
-    withheld: explained,
+    withheld: explained || !fallConfirmed(market, shift, fallen, lookback),
   });
 }
 
