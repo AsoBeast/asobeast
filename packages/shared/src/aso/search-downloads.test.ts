@@ -89,6 +89,10 @@ describe('searches a day', () => {
     expect(searchesPerDay(50, 'GOOGLE_PLAY', 'cn')).toBeNull();
     expect(searchesPerDay(50, 'APP_STORE', 'zz')).toBeNull();
   });
+
+  it('answers null for a popularity that is not a number', () => {
+    expect(searchesPerDay(Number.NaN, 'APP_STORE', 'us')).toBeNull();
+  });
 });
 
 describe('tap through', () => {
@@ -138,6 +142,18 @@ describe('estimated downloads', () => {
 
   it('answers null for a keyword that is not ranked', () => {
     expect(at(null)).toBeNull();
+  });
+
+  it('answers null for a popularity or a position that is not a number', () => {
+    expect(at(Number.NaN)).toBeNull();
+    expect(
+      estimatedDownloads({
+        volume: Number.NaN,
+        store: 'APP_STORE',
+        country: 'us',
+        position: 1,
+      }),
+    ).toBeNull();
   });
 
   it('answers null for a market without a factor', () => {

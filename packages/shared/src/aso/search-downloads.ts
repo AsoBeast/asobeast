@@ -64,7 +64,7 @@ export function searchesPerDay(
   country: string,
 ): number | null {
   const size = marketSize(store, country);
-  if (size === null) return null;
+  if (size === null || Number.isNaN(volume)) return null;
   const bounded = Math.min(MAX_VOLUME, Math.max(0, volume));
   return searchesOnCurve(SEARCH_CURVES[store], bounded) * size;
 }
@@ -89,7 +89,9 @@ export function estimatedDownloads({
   position: number | null;
 }): DownloadRange | null {
   const searches = searchesPerDay(volume, store, country);
-  if (searches === null || position === null) return null;
+  if (searches === null || position === null || Number.isNaN(position)) {
+    return null;
+  }
   const high = searches * tapThrough(position) * INSTALL_RATE * DAYS_PER_MONTH;
   return { low: high * RANGE_LOW_SHARE, high };
 }
