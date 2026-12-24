@@ -32,12 +32,13 @@ export class RateLimitGuard implements CanActivate {
     if (!req.user || skipsRateLimit(this.reflector, context)) return true;
 
     const res = http.getResponse<Response>();
+    const settled = settledSignal(res);
     const scope = this.scopeOf(req.user);
     const rateClass = rateClassOf(this.reflector, context, req.method);
 
     try {
       const release = await this.limiter.acquire(scope);
-      if (release) releaseWhenSettled(res, release);
+      if (release) releaseWhenSettled(settled, release);
 
       const headers = headersForUsage(
         await this.limiter.consume(scope, rateClass),
@@ -71,13 +72,17 @@ function routeOf(req: Request): string {
   return typeof route?.path === 'string' ? route.path : req.path;
 }
 
-function releaseWhenSettled(res: Response, release: RateRelease): void {
-  let released = false;
-  const settle = () => {
-    if (released) return;
-    released = true;
-    void release();
-  };
+function settledSignal(res: Response): AbortSignal {
+  const settled = new AbortController();
+  const settle = () => settled.abort();
   res.once('finish', settle);
   res.once('close', settle);
+  if (res.closed) settle();
+  return settled.signal;
+}
+
+function releaseWhenSettled(settled: AbortSignal, release: RateRelease): void {
+  const giveBack = () => void release();
+  if (settled.aborted) giveBack();
+  else settled.addEventListener('abort', giveBack, { once: true });
 }

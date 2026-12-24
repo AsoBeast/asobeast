@@ -26,6 +26,12 @@ const REFUSAL = new RateLimitExceededError({
 
 class FakeResponse extends EventEmitter {
   readonly headers: Record<string, string> = {};
+  closed = false;
+
+  leave(): void {
+    this.closed = true;
+    this.emit('close');
+  }
 
   setHeader(name: string, value: string): void {
     this.headers[name] = value;
@@ -76,6 +82,30 @@ describe('RateLimitGuard', () => {
     await guard.canActivate(contextFor(res));
     res.emit('finish');
     res.emit('close');
+
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives back a slot that arrives after the client left', async () => {
+    const release = jest.fn().mockResolvedValue(undefined);
+    const res = new FakeResponse();
+    acquire.mockImplementation(() => {
+      res.leave();
+      return Promise.resolve(release);
+    });
+
+    await guard.canActivate(contextFor(res));
+
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives back the slot of a client that left before the guard ran', async () => {
+    const release = jest.fn().mockResolvedValue(undefined);
+    acquire.mockResolvedValue(release);
+    const res = new FakeResponse();
+    res.leave();
+
+    await guard.canActivate(contextFor(res));
 
     expect(release).toHaveBeenCalledTimes(1);
   });

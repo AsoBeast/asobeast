@@ -2,6 +2,8 @@ import './helpers/enable-billing';
 import './helpers/enable-trusted-proxy';
 import { execSync } from 'child_process';
 import { join } from 'path';
+import { get, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -24,6 +26,7 @@ import { applyTrustedProxy } from '../src/config/trusted-proxy';
 import { sha256 } from '../src/auth/password-hash';
 import { CREDENTIAL_FAILURES_PER_MINUTE } from '../src/auth/rate-limit/credential-rate.limiter';
 import { RequestRateLimiter } from '../src/auth/rate-limit/request-rate.limiter';
+import { FailFastRedis } from '../src/redis/fail-fast-redis';
 import { restoreAuthEnv, TEST_AUTH_SECRET } from './helpers/auth-env';
 import {
   awaitBurnHeadroom,
@@ -151,7 +154,7 @@ describe('Rate limits (billing mode)', () => {
       nest,
       nest.get(ConfigService<Env, true>).get('TRUST_PROXY', { infer: true }),
     );
-    await nest.init();
+    await nest.listen(0);
     app = nest;
     await pauseQueues(app);
 
@@ -490,6 +493,37 @@ describe('Rate limits (billing mode)', () => {
       if (racer.status === 'fulfilled') await racer.value?.();
     }
     await held?.();
+  });
+
+  const heldSlots = async (): Promise<number> => {
+    const { client } = app.get(FailFastRedis, { strict: false });
+    const keys = await client.keys('asobeast:concurrency:*');
+    const counts = await Promise.all(keys.map((key) => client.zcard(key)));
+    return counts.reduce((sum, count) => sum + count, 0);
+  };
+
+  const leaveEarly = (cookie: string, afterMs: number): Promise<void> =>
+    new Promise((resolve) => {
+      const server = app.getHttpServer() as Server;
+      const { port } = server.address() as AddressInfo;
+      const sent = get({ port, path: '/apps', headers: { cookie } }, (res) =>
+        res.resume(),
+      );
+      sent.on('error', () => undefined);
+      sent.on('close', resolve);
+      setTimeout(() => sent.destroy(), afterMs);
+    });
+
+  it('gives back the parallel slots of clients that left early', async () => {
+    const cookie = await register('left-early@example.com');
+
+    for (let visit = 0; visit < 60; visit += 1) {
+      await leaveEarly(cookie, visit % 12);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+
+    expect(await heldSlots()).toBe(0);
+    await read(cookie).expect(200);
   });
 
   it('refuses rejected credentials from one address once the budget is spent', async () => {
