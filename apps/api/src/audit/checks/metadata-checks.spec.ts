@@ -782,6 +782,32 @@ describe('Google Play description keywords', () => {
       (item) => item.id === 'description-keyword-frequency',
     )?.score;
 
+  it.each([
+    [1, '1 time'],
+    [2, '2 times'],
+  ])('counts %i mentions as %s', (mentions, counted) => {
+    const check = descriptionChecks(
+      playContext({
+        description: Array(mentions).fill('Geo quiz.').join(' '),
+        keywords: [top],
+      }),
+    ).find((item) => item.id === 'description-keyword-frequency');
+
+    expect(check?.detail).toBe(
+      `\u201cgeo quiz\u201d appears ${counted} in the description.`,
+    );
+  });
+
+  it('asks for more than 1 mention without calling it 1 times', () => {
+    const check = descriptionChecks(
+      playContext({ description: 'Geo quiz.', keywords: [top] }),
+    ).find((item) => item.id === 'description-keyword-frequency');
+
+    expect(check?.advice?.fix).toBe(
+      'It appears 1 time in the full description.',
+    );
+  });
+
   const aboveFold = (description: string) =>
     descriptionChecks(playContext({ description, keywords: [top] })).find(
       (item) => item.id === 'description-above-fold',
