@@ -39,6 +39,7 @@ import {
   obliterateQueues,
   pauseQueues,
   spendCredentialBudget,
+  spendReadBudget,
 } from './obliterate-queues';
 
 const PASSWORD = 'supersecret1';
@@ -99,44 +100,21 @@ describe('Rate limits (billing mode)', () => {
   const read = (cookie: string) =>
     request(app.getHttpServer()).get('/apps').set('Cookie', cookie);
 
-  interface Burst {
-    send: (cookie: string) => request.Test;
-    limit: number;
-    admitted: number;
-  }
-
-  const writes: Burst = {
-    send: write,
-    limit: WRITES_PER_MINUTE,
-    admitted: 404,
-  };
-  const reads: Burst = { send: read, limit: READS_PER_MINUTE, admitted: 200 };
-
-  const burn = async (
-    { send, limit, admitted }: Burst,
-    cookie: string,
-    times: number,
-  ): Promise<void> => {
+  const burnWrites = async (cookie: string, times: number): Promise<void> => {
     await awaitBurnHeadroom();
     for (let spent = 1; spent <= times; spent += 1) {
-      const response = await send(cookie);
+      const response = await write(cookie);
       expect({
         spent,
         status: response.status,
         remaining: response.headers['ratelimit-remaining'],
       }).toEqual({
         spent,
-        status: spent > limit ? 429 : admitted,
-        remaining: String(Math.max(limit - spent, 0)),
+        status: spent > WRITES_PER_MINUTE ? 429 : 404,
+        remaining: String(Math.max(WRITES_PER_MINUTE - spent, 0)),
       });
     }
   };
-
-  const burnWrites = (cookie: string, times: number): Promise<void> =>
-    burn(writes, cookie, times);
-
-  const burnReads = (cookie: string, times: number): Promise<void> =>
-    burn(reads, cookie, times);
 
   beforeAll(async () => {
     execSync('pnpm prisma migrate deploy', {
@@ -270,7 +248,9 @@ describe('Rate limits (billing mode)', () => {
 
   it('refuses a read burst past the plan allowance', async () => {
     const cookie = await register('dashboards@example.com');
-    await burnReads(cookie, READS_PER_MINUTE - 1);
+    await awaitBurnHeadroom(SHORT_BURN_HEADROOM_SECONDS);
+    await read(cookie).expect(200);
+    expect(await spendReadBudget(app, READS_PER_MINUTE - 1)).toBe(1);
 
     await read(cookie).expect(200);
     const refused = await read(cookie).expect(429);
