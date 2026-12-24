@@ -3,6 +3,7 @@ import { DeltaChip } from "@/components/ui/delta-chip";
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
@@ -25,68 +26,59 @@ export function KeywordTable({
 }) {
   return (
     <ReportBlock title={title} note={shortenedLine(list, "keyword")}>
-      {(headingId) => (
-        <Table
-          density="compact"
-          aria-labelledby={headingId}
-          scrollLabel={title}
-          scrollFocus="overflow"
-        >
-          <TableHeader>
-            <TableRow>
-              <TableHead>Keyword</TableHead>
-              <TableHead numeric>Position</TableHead>
-              <TableHead numeric>7 days</TableHead>
-              <TableHead numeric>Popularity</TableHead>
-              <TableHead numeric>Difficulty</TableHead>
-              <TableHead numeric>Opportunity</TableHead>
+      <Table density="compact" scrollLabel={title} scrollFocus="overflow">
+        <TableCaption className="sr-only">{title}</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Keyword</TableHead>
+            <TableHead numeric>Position</TableHead>
+            <TableHead numeric>7 days</TableHead>
+            <TableHead numeric>Popularity</TableHead>
+            <TableHead numeric>Difficulty</TableHead>
+            <TableHead numeric>Opportunity</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.shown.map((keyword) => (
+            <TableRow key={keyword.keywordId}>
+              <TableCell translate="no" dir="auto" className={KEYWORD_CELL}>
+                <span>{keyword.text}</span>
+              </TableCell>
+              <TableCell numeric>
+                <PositionFigure
+                  position={keyword.latestPosition}
+                  depth={keyword.latestDepth}
+                  resultCount={keyword.latestResultCount}
+                />
+              </TableCell>
+              <TableCell numeric>
+                <DeltaChip value={keyword.positionDelta7d} period="in 7 days" />
+              </TableCell>
+              <TableCell numeric>
+                <ScoreFigure
+                  metric="popularity"
+                  label="Popularity"
+                  value={scoreValue(keyword, "traffic")}
+                />
+              </TableCell>
+              <TableCell numeric>
+                <ScoreFigure
+                  metric="difficulty"
+                  label="Difficulty"
+                  value={scoreValue(keyword, "difficulty")}
+                />
+              </TableCell>
+              <TableCell numeric>
+                <ScoreFigure
+                  metric="opportunity"
+                  label="Opportunity"
+                  value={scoreValue(keyword, "opportunity")}
+                />
+              </TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {list.shown.map((keyword) => (
-              <TableRow key={keyword.keywordId}>
-                <TableCell translate="no" dir="auto" className={KEYWORD_CELL}>
-                  {keyword.text}
-                </TableCell>
-                <TableCell numeric>
-                  <PositionFigure
-                    position={keyword.latestPosition}
-                    depth={keyword.latestDepth}
-                    resultCount={keyword.latestResultCount}
-                  />
-                </TableCell>
-                <TableCell numeric>
-                  <DeltaChip
-                    value={keyword.positionDelta7d}
-                    period="in 7 days"
-                  />
-                </TableCell>
-                <TableCell numeric>
-                  <ScoreFigure
-                    metric="popularity"
-                    label="Popularity"
-                    value={scoreValue(keyword, "traffic")}
-                  />
-                </TableCell>
-                <TableCell numeric>
-                  <ScoreFigure
-                    metric="difficulty"
-                    label="Difficulty"
-                    value={scoreValue(keyword, "difficulty")}
-                  />
-                </TableCell>
-                <TableCell numeric>
-                  <ScoreFigure
-                    metric="opportunity"
-                    label="Opportunity"
-                    value={scoreValue(keyword, "opportunity")}
-                  />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+          ))}
+        </TableBody>
+      </Table>
     </ReportBlock>
   );
 }

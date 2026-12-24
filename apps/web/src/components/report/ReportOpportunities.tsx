@@ -9,13 +9,16 @@ import type {
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { GradedNumber } from "@/components/ui/graded";
 import { formatCountry } from "@/lib/format";
 import { gapRows } from "@/lib/gap-lists";
+import { grade } from "@/lib/grade";
 import { gapSentence } from "./gap-sentence";
 import { KEYWORD_CELL, KeywordTable } from "./KeywordTable";
 import { Missing, PositionFigure, ScoreFigure } from "./report-cells";
@@ -51,9 +54,29 @@ function CompetitorCell({
   }
   return (
     <>
-      <span dir="auto">{names.get(bestCompetitorId) ?? "A competitor"}</span>
-      <span className="numeric">{` #${bestCompetitorPosition}`}</span>
+      <span dir="auto">{names.get(bestCompetitorId) ?? "A competitor"}</span>{" "}
+      <GradedNumber
+        value={`#${bestCompetitorPosition}`}
+        grade={grade("position", bestCompetitorPosition)}
+        label="Competitor position"
+      />
     </>
+  );
+}
+
+function YourPosition({
+  check,
+  known,
+}: {
+  check: TrackedKeywordItem | undefined;
+  known: number | null;
+}) {
+  return (
+    <PositionFigure
+      position={check ? check.latestPosition : known}
+      depth={check?.latestDepth ?? null}
+      resultCount={check?.latestResultCount}
+    />
   );
 }
 
@@ -89,57 +112,50 @@ function Winnable({
   );
   return (
     <ReportBlock title={WINNABLE} note={shortenedLine(list, "keyword")}>
-      {(headingId) => (
-        <Table
-          density="compact"
-          aria-labelledby={headingId}
-          scrollLabel={WINNABLE}
-          scrollFocus="overflow"
-        >
-          <TableHeader>
-            <TableRow>
-              <TableHead>Keyword</TableHead>
-              <TableHead numeric>You</TableHead>
-              <TableHead>Best competitor</TableHead>
-              <TableHead numeric>Popularity</TableHead>
-              <TableHead numeric>Opportunity</TableHead>
+      <Table density="compact" scrollLabel={WINNABLE} scrollFocus="overflow">
+        <TableCaption className="sr-only">{WINNABLE}</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Keyword</TableHead>
+            <TableHead numeric>You</TableHead>
+            <TableHead>Best competitor</TableHead>
+            <TableHead numeric>Popularity</TableHead>
+            <TableHead numeric>Opportunity</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.shown.map((row) => (
+            <TableRow key={row.keywordId}>
+              <TableCell translate="no" dir="auto" className={KEYWORD_CELL}>
+                <span>{row.text}</span>
+              </TableCell>
+              <TableCell numeric>
+                <YourPosition
+                  check={checks.get(row.keywordId)}
+                  known={row.yourPosition}
+                />
+              </TableCell>
+              <TableCell className="whitespace-normal wrap-anywhere">
+                <CompetitorCell row={row} names={names} />
+              </TableCell>
+              <TableCell numeric>
+                <ScoreFigure
+                  metric="popularity"
+                  label="Popularity"
+                  value={row.volume}
+                />
+              </TableCell>
+              <TableCell numeric>
+                <ScoreFigure
+                  metric="opportunity"
+                  label="Opportunity"
+                  value={row.opportunity}
+                />
+              </TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {list.shown.map((row) => (
-              <TableRow key={row.keywordId}>
-                <TableCell translate="no" dir="auto" className={KEYWORD_CELL}>
-                  {row.text}
-                </TableCell>
-                <TableCell numeric>
-                  <PositionFigure
-                    position={row.yourPosition}
-                    depth={checks.get(row.keywordId)?.latestDepth ?? null}
-                    resultCount={checks.get(row.keywordId)?.latestResultCount}
-                  />
-                </TableCell>
-                <TableCell className="whitespace-normal wrap-anywhere">
-                  <CompetitorCell row={row} names={names} />
-                </TableCell>
-                <TableCell numeric>
-                  <ScoreFigure
-                    metric="popularity"
-                    label="Popularity"
-                    value={row.volume}
-                  />
-                </TableCell>
-                <TableCell numeric>
-                  <ScoreFigure
-                    metric="opportunity"
-                    label="Opportunity"
-                    value={row.opportunity}
-                  />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+          ))}
+        </TableBody>
+      </Table>
     </ReportBlock>
   );
 }

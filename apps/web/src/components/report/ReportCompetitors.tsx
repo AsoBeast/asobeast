@@ -21,13 +21,16 @@ import {
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { GradedNumber } from "@/components/ui/graded";
 import { formatMeasure, formatRating } from "@/lib/format";
 import { gapRows } from "@/lib/gap-lists";
+import { grade } from "@/lib/grade";
 import { gapSentence, NO_COMPETITOR } from "./gap-sentence";
 import { KEYWORD_CELL } from "./KeywordTable";
 import { AppName, Missing } from "./report-cells";
@@ -63,50 +66,47 @@ function Standing({
 }) {
   return (
     <ReportBlock title={STANDING} note={note}>
-      {(headingId) => (
-        <>
-          <Table
-            density="compact"
-            aria-labelledby={headingId}
-            scrollLabel={STANDING}
-            scrollFocus="overflow"
-          >
-            <TableHeader>
-              <TableRow>
-                <TableHead>App</TableHead>
-                <TableHead numeric>Visibility</TableHead>
-                <TableHead numeric>Rating</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.appId}>
-                  <TableCell className={KEYWORD_CELL}>
-                    <AppName name={row.name} note={nameNote(row)} />
-                  </TableCell>
-                  <TableCell numeric>
-                    {row.checked === false ? (
-                      <Missing label="Not checked yet" />
-                    ) : (
-                      formatMeasure(row.visibility)
-                    )}
-                  </TableCell>
-                  <TableCell numeric>
-                    {row.ratingAvg === null ? (
-                      <Missing label="No rating yet" />
-                    ) : (
-                      formatRating(row.ratingAvg)
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <ReportNote>
-            Visibility counts keywords from every market you track.
-          </ReportNote>
-        </>
-      )}
+      <Table density="compact" scrollLabel={STANDING} scrollFocus="overflow">
+        <TableCaption className="sr-only">{STANDING}</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>App</TableHead>
+            <TableHead numeric>Visibility</TableHead>
+            <TableHead numeric>Rating</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.appId}>
+              <TableCell className={KEYWORD_CELL}>
+                <AppName name={row.name} note={nameNote(row)} />
+              </TableCell>
+              <TableCell numeric>
+                {row.checked === false ? (
+                  <Missing label="Not checked yet" />
+                ) : (
+                  <span>{formatMeasure(row.visibility)}</span>
+                )}
+              </TableCell>
+              <TableCell numeric>
+                {row.ratingAvg === null ? (
+                  <Missing label="No rating yet" />
+                ) : (
+                  <GradedNumber
+                    value={formatRating(row.ratingAvg)}
+                    grade={grade("rating", row.ratingAvg)}
+                    label="Rating"
+                    aligned
+                  />
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <ReportNote>
+        Visibility counts keywords from every market you track.
+      </ReportNote>
     </ReportBlock>
   );
 }
@@ -161,37 +161,35 @@ function Benchmarks({
   if (!benchmarks || benchmarks.rows.length === 0) return null;
   return (
     <ReportBlock title={BENCHMARKS}>
-      {(headingId) => (
-        <Table
-          density="compact"
-          aria-labelledby={headingId}
-          scrollLabel={BENCHMARKS}
-          scrollFocus="overflow"
-        >
-          <TableHeader>
-            <TableRow>
-              <TableHead>Measure</TableHead>
-              <TableHead numeric>You</TableHead>
-              <TableHead numeric>Median</TableHead>
-              <TableHead numeric>Best</TableHead>
-              <TableHead>Standing</TableHead>
+      <Table density="compact" scrollLabel={BENCHMARKS} scrollFocus="overflow">
+        <TableCaption className="sr-only">{BENCHMARKS}</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Measure</TableHead>
+            <TableHead numeric>You</TableHead>
+            <TableHead numeric>Median</TableHead>
+            <TableHead numeric>Best</TableHead>
+            <TableHead>Standing</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {benchmarks.rows.map((row) => (
+            <TableRow key={row.metric}>
+              <TableCell className={KEYWORD_CELL}>
+                <span>{row.label}</span>
+              </TableCell>
+              {[row.you, row.median, row.best].map((value, index) => (
+                <TableCell key={index} numeric>
+                  <span>{formatBenchmarkValue(row.metric, value)}</span>
+                </TableCell>
+              ))}
+              <TableCell>
+                <span>{COMPARISON_LABEL[comparison(row)]}</span>
+              </TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {benchmarks.rows.map((row) => (
-              <TableRow key={row.metric}>
-                <TableCell className={KEYWORD_CELL}>{row.label}</TableCell>
-                {[row.you, row.median, row.best].map((value, index) => (
-                  <TableCell key={index} numeric>
-                    {formatBenchmarkValue(row.metric, value)}
-                  </TableCell>
-                ))}
-                <TableCell>{COMPARISON_LABEL[comparison(row)]}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+          ))}
+        </TableBody>
+      </Table>
     </ReportBlock>
   );
 }
