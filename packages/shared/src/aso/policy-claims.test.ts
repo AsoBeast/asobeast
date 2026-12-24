@@ -331,6 +331,8 @@ describe('withoutClaims', () => {
     ['the best free vpn', 'the vpn'],
     ['free #1 vpn', 'vpn'],
     ['free', ''],
+    ['best friend best puzzle', 'best friend puzzle'],
+    ['best best vpn', 'vpn'],
   ])('leaves %s as %s', (keyword, rest) => {
     expect(withoutClaims(keyword)).toBe(rest);
   });
