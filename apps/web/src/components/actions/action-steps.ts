@@ -12,16 +12,20 @@ import type {
   KeywordDefendEvidence,
   KeywordHoldRule,
   KeywordPushToTop10Evidence,
+  MetadataField,
+  MetadataFixLintIssue,
   PlacementBlock,
   Store,
 } from "@asobeast/shared";
 import { formatCountry, formatDay } from "@/lib/format";
+import { isRepeatRule } from "@/components/metadata/draft/repeated-words";
 import { takesNoField } from "./action-waiting";
 import { changedFields } from "./action-headline";
 import {
   addsEveryWord,
   blockedStep,
   brandCheckSteps,
+  FIELD_NAME,
   heldStep,
   placementStep,
   removalStep,
@@ -312,7 +316,7 @@ function ruleSteps(
       ];
     case "metadata.fix_lint":
       return [
-        ...evidence.issues.map((issue) => issue.message),
+        ...evidence.issues.map((issue) => lintStep(issue, evidence.field)),
         "Save and ship the listing change",
       ];
     default: {
@@ -320,6 +324,16 @@ function ruleSteps(
       return never;
     }
   }
+}
+
+function lintStep(
+  { rule, message }: MetadataFixLintIssue,
+  field: MetadataField,
+): string {
+  if (!isRepeatRule(rule)) return message;
+  return field === "keywordField"
+    ? `${message} Take it out of the ${FIELD_NAME[field]}`
+    : `${message} Replace it in the ${FIELD_NAME[field]} only if the text still reads well without it`;
 }
 
 export function actionSteps(item: ActionItem): string[] {

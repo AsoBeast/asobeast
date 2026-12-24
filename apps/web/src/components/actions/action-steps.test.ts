@@ -504,6 +504,38 @@ describe("actionSteps", () => {
     ]);
   });
 
+  it.each([
+    [
+      "subtitle",
+      "repeats-title-word",
+      '"focus" already appears in the title. Replace it in the subtitle only if the text still reads well without it',
+    ],
+    [
+      "keywordField",
+      "repeats-title-word",
+      '"focus" already appears in the title. Take it out of the keyword field',
+    ],
+  ] as const)(
+    "says what to do with a repeated word in the %s",
+    (field, rule, step) => {
+      const lint = ACTIONS.find((item) => item.id === "act-lint")!;
+      const evidence = lint.evidence!;
+      if (evidence.rule !== "metadata.fix_lint") throw new Error("fixture");
+      const repeat = {
+        rule,
+        message: '"focus" already appears in the title.',
+        offendingText: "focus",
+      };
+
+      expect(
+        actionSteps({
+          ...lint,
+          evidence: { ...evidence, field, issues: [repeat] },
+        })[0],
+      ).toBe(step);
+    },
+  );
+
   it("sends unanswered Play reviews to the reply composer", () => {
     const reply = ACTIONS.find((item) => item.id === "act-reply")!;
 
