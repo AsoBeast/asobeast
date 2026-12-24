@@ -469,30 +469,43 @@ describe('Rate limits (billing mode)', () => {
     await login('2001:db8:4a1:8::1').expect(401);
   });
 
-  it('admits one of two callers racing for the last parallel slot', async () => {
+  it('holds the second of two callers racing for the last parallel slot until the first is done', async () => {
     const limiter = app.get(RequestRateLimiter, { strict: false });
+    const { signal } = new AbortController();
     const scope = {
       workspaceId: 'ws_race',
       plan: 'indie' as const,
       limits: { ...PLAN_LIMITS.indie, apiConcurrentRequests: 2 },
     };
-    const held = await limiter.acquire(scope);
+    const held = await limiter.acquire(scope, signal);
+    const admitted: (() => Promise<void>)[] = [];
 
-    const racers = await Promise.allSettled([
-      limiter.acquire(scope),
-      limiter.acquire(scope),
-    ]);
+    const racers = [1, 2].map(async () => {
+      const release = await limiter.acquire(scope, signal);
+      if (release) admitted.push(release);
+    });
+    await Promise.race(racers);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(admitted).toHaveLength(1);
 
-    expect(racers.filter(({ status }) => status === 'fulfilled')).toHaveLength(
-      1,
-    );
-    expect(racers.filter(({ status }) => status === 'rejected')).toHaveLength(
-      1,
-    );
-    for (const racer of racers) {
-      if (racer.status === 'fulfilled') await racer.value?.();
-    }
+    await admitted[0]();
+    await Promise.all(racers);
+    expect(admitted).toHaveLength(2);
+    await admitted[1]();
     await held?.();
+  });
+
+  it('serves a page that opens more requests at once than the plan allows', async () => {
+    const cookie = await register('busy-page@example.com');
+    const parallel = PLAN_LIMITS.indie.apiConcurrentRequests as number;
+
+    const answers = await Promise.all(
+      Array.from({ length: parallel * 4 }, () => read(cookie)),
+    );
+
+    expect(new Set(answers.map(({ status }) => status))).toEqual(
+      new Set([200]),
+    );
   });
 
   const heldSlots = async (): Promise<number> => {

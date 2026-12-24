@@ -18,11 +18,16 @@ import {
   rateLimitMessage,
 } from './rate-limit.errors';
 import { FailFastRedis } from '../../redis/fail-fast-redis';
+import { pause } from '../../store-providers/store-deadline';
 import { secondsUntilReset, windowKey } from './window';
 
 const CONCURRENCY_TTL_MS = 60_000;
 
 const CONCURRENCY_RENEWAL_MS = CONCURRENCY_TTL_MS / 2;
+
+export const SLOT_WAIT_MS = 10_000;
+
+const SLOT_RETRY_MS = 100;
 
 const ADMIT_SLOT = `
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
@@ -139,35 +144,48 @@ export class RequestRateLimiter {
 
   async acquire(
     scope: RateScope,
-    now = new Date(),
+    settled: AbortSignal,
   ): Promise<RateRelease | null> {
     const limit = scope.limits.apiConcurrentRequests;
     if (limit === null) return null;
 
     const key = `asobeast:concurrency:${scope.workspaceId}`;
     const member = randomUUID();
+    const deadline = Date.now() + SLOT_WAIT_MS;
 
-    const admitted = await this.redis.runOpen<unknown>(
-      (client) =>
-        client.eval(
-          ADMIT_SLOT,
-          1,
-          key,
-          now.getTime() - CONCURRENCY_TTL_MS,
-          limit,
-          now.getTime(),
-          member,
-          CONCURRENCY_TTL_MS,
-        ),
-      null,
-    );
-    if (admitted === null) return null;
-    if (admitted !== 1) {
-      throw new RateLimitExceededError(
-        this.detailOf(scope, 'read', 'concurrent', limit, 1),
-      );
+    while (!settled.aborted && Date.now() < deadline) {
+      const admitted = await this.admit(key, member, limit);
+      if (admitted === null) return null;
+      if (admitted) return this.leaseOf(key, member);
+      await pause(SLOT_RETRY_MS, settled);
     }
+    throw new RateLimitExceededError(
+      this.detailOf(scope, 'read', 'concurrent', limit, 1),
+    );
+  }
 
+  private admit(
+    key: string,
+    member: string,
+    limit: number,
+  ): Promise<boolean | null> {
+    const now = Date.now();
+    return this.redis.runOpen<boolean | null>(async (client) => {
+      const admitted: unknown = await client.eval(
+        ADMIT_SLOT,
+        1,
+        key,
+        now - CONCURRENCY_TTL_MS,
+        limit,
+        now,
+        member,
+        CONCURRENCY_TTL_MS,
+      );
+      return admitted === 1;
+    }, null);
+  }
+
+  private leaseOf(key: string, member: string): RateRelease {
     const renewal = setInterval(() => {
       void this.redis.runOpen<unknown>(
         (client) =>

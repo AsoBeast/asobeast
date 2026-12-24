@@ -2,13 +2,19 @@ import type { Redis } from 'ioredis';
 import { PLAN_LIMITS, SELF_HOSTED_LIMITS } from '@asobeast/shared';
 import { RateLimitExceededError } from './rate-limit.errors';
 import { FailFastRedis } from '../../redis/fail-fast-redis';
-import { RequestRateLimiter, type RateScope } from './request-rate.limiter';
+import {
+  RequestRateLimiter,
+  SLOT_WAIT_MS,
+  type RateScope,
+} from './request-rate.limiter';
 
 const NOW = new Date('2026-08-14T10:30:30Z');
 const INDIE_READS = PLAN_LIMITS.indie.apiRequestsPerMinute as number;
 const INDIE_WRITES = PLAN_LIMITS.indie.apiWritesPerMinute as number;
 const INDIE_PARALLEL = PLAN_LIMITS.indie.apiConcurrentRequests as number;
 const CONCURRENCY_KEY = 'asobeast:concurrency:ws_acme';
+
+const HERE = new AbortController().signal;
 
 const metered: RateScope = {
   workspaceId: 'ws_acme',
@@ -49,7 +55,7 @@ describe('RequestRateLimiter', () => {
 
   it('never counts a self hosted instance', async () => {
     await expect(limiter.consume(selfHosted, 'read', NOW)).resolves.toEqual([]);
-    await expect(limiter.acquire(selfHosted, NOW)).resolves.toBeNull();
+    await expect(limiter.acquire(selfHosted, HERE)).resolves.toBeNull();
 
     expect(incrby).not.toHaveBeenCalled();
     expect(evaluate).not.toHaveBeenCalled();
@@ -136,49 +142,87 @@ describe('RequestRateLimiter', () => {
     expect(new Set(incrby.mock.calls.map(([key]) => key)).size).toBe(4);
   });
 
-  it('admits a request while the workspace is under its parallel cap', async () => {
-    const release = await limiter.acquire(metered, NOW);
-
-    expect(evaluate).toHaveBeenCalledTimes(1);
-    expect(evaluate).toHaveBeenCalledWith(
-      expect.stringContaining('ZADD') as string,
-      1,
-      CONCURRENCY_KEY,
-      NOW.getTime() - 60_000,
-      INDIE_PARALLEL,
-      NOW.getTime(),
-      expect.any(String) as string,
-      60_000,
-    );
-    await release?.();
-    expect(zrem).toHaveBeenCalled();
-  });
-
-  it('refuses a request the admission script did not admit', async () => {
-    evaluate.mockResolvedValue(0);
-
-    await expect(limiter.acquire(metered, NOW)).rejects.toMatchObject({
-      detail: { window: 'concurrent', limit: INDIE_PARALLEL },
+  describe('parallel slots', () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ now: NOW });
     });
-  });
 
-  it('prunes, counts and inserts in one round trip so two callers cannot both win', async () => {
-    evaluate.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    afterEach(() => {
+      jest.useRealTimers();
+    });
 
-    const [first, second] = await Promise.allSettled([
-      limiter.acquire(metered, NOW),
-      limiter.acquire(metered, NOW),
-    ]);
+    it('admits a request while the workspace is under its parallel cap', async () => {
+      const release = await limiter.acquire(metered, HERE);
 
-    expect(first.status).toBe('fulfilled');
-    expect(second.status).toBe('rejected');
-    expect(evaluate).toHaveBeenCalledTimes(2);
+      expect(evaluate).toHaveBeenCalledTimes(1);
+      expect(evaluate).toHaveBeenCalledWith(
+        expect.stringContaining('ZADD') as string,
+        1,
+        CONCURRENCY_KEY,
+        NOW.getTime() - 60_000,
+        INDIE_PARALLEL,
+        NOW.getTime(),
+        expect.any(String) as string,
+        60_000,
+      );
+      await release?.();
+      expect(zrem).toHaveBeenCalled();
+    });
+
+    it('waits for a slot to free up instead of refusing', async () => {
+      evaluate.mockResolvedValueOnce(0).mockResolvedValueOnce(0);
+
+      const release = limiter.acquire(metered, HERE);
+      await jest.advanceTimersByTimeAsync(SLOT_WAIT_MS / 2);
+
+      await expect(release).resolves.toEqual(expect.any(Function));
+      expect(evaluate).toHaveBeenCalledTimes(3);
+    });
+
+    it('refuses a request no slot freed up for within the wait', async () => {
+      evaluate.mockResolvedValue(0);
+
+      const refusal = expect(
+        limiter.acquire(metered, HERE),
+      ).rejects.toMatchObject({
+        detail: { window: 'concurrent', limit: INDIE_PARALLEL },
+      });
+      await jest.advanceTimersByTimeAsync(SLOT_WAIT_MS);
+      await refusal;
+    });
+
+    it('stops asking for a slot once the client has left', async () => {
+      evaluate.mockResolvedValue(0);
+      const client = new AbortController();
+
+      const refusal = expect(
+        limiter.acquire(metered, client.signal),
+      ).rejects.toBeInstanceOf(RateLimitExceededError);
+      await jest.advanceTimersByTimeAsync(0);
+      client.abort();
+      await refusal;
+      evaluate.mockClear();
+      await jest.advanceTimersByTimeAsync(SLOT_WAIT_MS);
+
+      expect(evaluate).not.toHaveBeenCalled();
+    });
+
+    it('admits a waiting request once redis stops answering', async () => {
+      evaluate
+        .mockResolvedValueOnce(0)
+        .mockRejectedValueOnce(new Error('Command timed out'));
+
+      const release = limiter.acquire(metered, HERE);
+      await jest.advanceTimersByTimeAsync(SLOT_WAIT_MS / 2);
+
+      await expect(release).resolves.toBeNull();
+    });
   });
 
   it('renews the lease so a request outliving the window keeps its slot', async () => {
     jest.useFakeTimers();
     try {
-      const release = await limiter.acquire(metered, NOW);
+      const release = await limiter.acquire(metered, HERE);
       evaluate.mockClear();
 
       jest.advanceTimersByTime(30_000);
@@ -306,12 +350,12 @@ describe('RequestRateLimiter while redis is unreachable', () => {
   });
 
   it('admits the request without a parallel slot to give back', async () => {
-    await expect(limiter.acquire(metered, NOW)).resolves.toBeNull();
+    await expect(limiter.acquire(metered, HERE)).resolves.toBeNull();
   });
 
   it('never rejects when a slot cannot be given back', async () => {
     evaluate.mockResolvedValueOnce(1);
-    const release = await limiter.acquire(metered, NOW);
+    const release = await limiter.acquire(metered, HERE);
 
     await expect(release?.()).resolves.toBeUndefined();
     expect(zrem).toHaveBeenCalled();

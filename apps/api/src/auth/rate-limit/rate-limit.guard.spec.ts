@@ -124,6 +124,26 @@ describe('RateLimitGuard', () => {
     });
   });
 
+  it('spends the request budget before it waits for a slot', async () => {
+    consume.mockRejectedValue(REFUSAL);
+
+    await expect(
+      guard.canActivate(contextFor(new FakeResponse())),
+    ).rejects.toBe(REFUSAL);
+    expect(acquire).not.toHaveBeenCalled();
+  });
+
+  it('never counts a client that left while it waited as abuse', async () => {
+    const res = new FakeResponse();
+    acquire.mockImplementation(() => {
+      res.leave();
+      return Promise.reject(REFUSAL);
+    });
+
+    await expect(guard.canActivate(contextFor(res))).rejects.toBe(REFUSAL);
+    expect(recordRefusal).not.toHaveBeenCalled();
+  });
+
   it('still refuses cleanly when the abuse counter is unreachable', async () => {
     consume.mockRejectedValue(REFUSAL);
     recordRefusal.mockRejectedValue(new Error('redis is down'));

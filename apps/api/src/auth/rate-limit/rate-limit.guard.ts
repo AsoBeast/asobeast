@@ -37,15 +37,15 @@ export class RateLimitGuard implements CanActivate {
     const rateClass = rateClassOf(this.reflector, context, req.method);
 
     try {
-      const release = await this.limiter.acquire(scope);
-      if (release) releaseWhenSettled(settled, release);
-
       const headers = headersForUsage(
         await this.limiter.consume(scope, rateClass),
       );
       if (headers) applyRateHeaders(res, headers);
+
+      const release = await this.limiter.acquire(scope, settled);
+      if (release) releaseWhenSettled(settled, release);
     } catch (error) {
-      if (error instanceof RateLimitExceededError) {
+      if (error instanceof RateLimitExceededError && !settled.aborted) {
         void this.abuse
           .recordRefusal({
             workspaceId: scope.workspaceId,
