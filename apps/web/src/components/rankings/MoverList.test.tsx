@@ -90,3 +90,20 @@ describe("MoverList row keys", () => {
     expect(new Set(keys).size).toBe(2);
   });
 });
+
+describe("MoverList without links", () => {
+  it("lets a keyword that wraps make its row taller", () => {
+    const markup = renderToStaticMarkup(
+      <MoverList
+        movers={[mover({})]}
+        period={daysPeriod(7)}
+        empty="Nothing moved"
+        lead={(entry) => <bdi>{entry.text}</bdi>}
+      />,
+    );
+
+    expect(markup).not.toContain("<a ");
+    expect(markup).toMatch(/[\s"]min-h-9[\s"]/);
+    expect(markup).not.toMatch(/[\s"]h-9[\s"]/);
+  });
+});
