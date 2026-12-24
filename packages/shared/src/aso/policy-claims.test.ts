@@ -333,11 +333,17 @@ describe('withoutClaims', () => {
     ['free', ''],
     ['best friend best puzzle', 'best friend puzzle'],
     ['best best vpn', 'vpn'],
+    ['best friend best puzzle best game', 'best friend puzzle game'],
+    ['best puzzle best friend best game', 'puzzle best friend game'],
+    ['free gluten free recipes free', 'gluten free recipes'],
   ])('leaves %s as %s', (keyword, rest) => {
     expect(withoutClaims(keyword)).toBe(rest);
   });
 
   it('keeps the name of the app whole', () => {
     expect(withoutClaims('best buy', ['Best Buy'])).toBe('best buy');
+    expect(withoutClaims('best buy best deals', ['Best Buy'])).toBe(
+      'best buy deals',
+    );
   });
 });
