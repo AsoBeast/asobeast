@@ -28,9 +28,10 @@ export function defaultListingLanguages(
     return listingLanguages(app.store, market);
   }
   const tag = defaultLocalizationIn(app, market);
+  const own = localizationLanguage(tag);
   return tag === keywordFieldLocalizations(market)[0]
-    ? listingLanguages(app.store, market)
-    : [localizationLanguage(tag)];
+    ? [...new Set([...listingLanguages(app.store, market), own])]
+    : [own];
 }
 
 export const judgedListingLanguages = (

@@ -48,6 +48,20 @@ describe('conversionChecks', () => {
     expect(recency?.detail).toBe(sentence);
   });
 
+  it('counts days by the UTC date and scores the time that passed', () => {
+    const context = appStoreContext({
+      now: new Date('2026-12-24T01:00:00Z'),
+      storeUpdatedAt: new Date('2026-12-23T23:00:00Z'),
+    });
+
+    expect(
+      checkOf(conversionChecks(context), 'conversion-update-recency'),
+    ).toMatchObject({
+      score: 10,
+      detail: 'The last update was 1 day ago.',
+    });
+  });
+
   it('groups the digits of a long gap since the last update', () => {
     const storeUpdatedAt = new Date(FIXTURE_NOW.getTime() - 1234 * DAY_MS);
 

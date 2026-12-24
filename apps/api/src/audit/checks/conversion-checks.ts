@@ -1,4 +1,5 @@
 import { Store } from '@prisma/client';
+import { utcDayOf } from '@asobeast/shared';
 import { counted, daysAgo } from '../audit-format';
 import { AuditContext, check, DAY_MS, RubricCheck } from '../audit-scoring';
 
@@ -53,6 +54,9 @@ const releaseNotesScore = (notes: string | null): number => {
     : 10;
 };
 
+const utcDaysBetween = (from: Date, to: Date): number =>
+  (Date.parse(utcDayOf(to)) - Date.parse(utcDayOf(from))) / DAY_MS;
+
 const recencyCheck = (context: AuditContext): RubricCheck | null => {
   if (context.storeUpdatedAt === null) {
     return null;
@@ -60,16 +64,17 @@ const recencyCheck = (context: AuditContext): RubricCheck | null => {
   const days = Math.floor(
     (context.now.getTime() - context.storeUpdatedAt.getTime()) / DAY_MS,
   );
+  const updated = daysAgo(utcDaysBetween(context.storeUpdatedAt, context.now));
   return check({
     id: 'conversion-update-recency',
     label: 'Update recency',
     source: 'store',
     weight: 2,
     score: recencyScore(days),
-    detail: `The last update was ${daysAgo(days)}.`,
+    detail: `The last update was ${updated}.`,
     advice: {
       title: 'Ship an update',
-      fix: `The last update was ${daysAgo(days)}. Stores and shoppers read recency as maintenance.`,
+      fix: `The last update was ${updated}. Stores and shoppers read recency as maintenance.`,
     },
   });
 };
