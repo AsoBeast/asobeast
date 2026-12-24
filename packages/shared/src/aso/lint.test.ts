@@ -617,6 +617,8 @@ describe('lintDescription', () => {
 
   it.each([
     'Winner of Apple Design Award 2014.',
+    'Winner of the Google Play Best of 2020.',
+    'Proud winner of a Webby.',
     'Plan your day.\n** Winner of several prizes for design **',
     'Plan your day.\n* Webby Winner (2023, 2024)',
     'Apps of the Year for your day.',
@@ -634,6 +636,9 @@ describe('lintDescription', () => {
     'Choose a winner for your giveaway.',
     'Pick the winner of your raffle in a tap.',
     'Winner of our giveaway.',
+    'Winner of a giveaway.',
+    'Winner of any raffle you run.',
+    'Winner of tonight takes the crown.',
     'Winner of each round takes the pot.',
     'Winner of the match gets a crown.',
     'Play now and join the community of lucky winners!',
