@@ -1,4 +1,5 @@
 import type { Store } from '../index';
+import { SOURCE_LOCALE } from '../locale';
 import { marketSize } from '../storefronts';
 
 export const SEARCH_DOWNLOADS_MODEL = 'search-downloads-v1';
@@ -91,4 +92,32 @@ export function estimatedDownloads({
   if (searches === null || position === null) return null;
   const high = searches * tapThrough(position) * INSTALL_RATE * DAYS_PER_MONTH;
   return { low: high * RANGE_LOW_SHARE, high };
+}
+
+const COUNT = new Intl.NumberFormat(SOURCE_LOCALE);
+
+type RoundedRange =
+  | { kind: 'underOne' }
+  | { kind: 'upTo'; high: string }
+  | { kind: 'between'; low: string; high: string };
+
+const rounded = (value: number): string =>
+  COUNT.format(Number(value.toPrecision(value < 10 ? 1 : 2)));
+
+function roundedRange({ low, high }: DownloadRange): RoundedRange {
+  if (high < 1) return { kind: 'underOne' };
+  if (low < 1) return { kind: 'upTo', high: rounded(high) };
+  return { kind: 'between', low: rounded(low), high: rounded(high) };
+}
+
+export function formatDownloadRange(range: DownloadRange): string {
+  const figures = roundedRange(range);
+  switch (figures.kind) {
+    case 'underOne':
+      return 'less than 1 a month';
+    case 'upTo':
+      return `up to ${figures.high} a month`;
+    case 'between':
+      return `${figures.low} to ${figures.high} a month`;
+  }
 }

@@ -4,6 +4,7 @@ import { STORES } from '../index';
 import { MARKET_SIZE } from '../storefronts';
 import {
   estimatedDownloads,
+  formatDownloadRange,
   SEARCH_CURVES,
   SEARCH_DOWNLOADS_MODEL,
   searchesPerDay,
@@ -165,4 +166,44 @@ describe('estimated downloads', () => {
   it('names its version', () => {
     expect(SEARCH_DOWNLOADS_MODEL).toBe('search-downloads-v1');
   });
+});
+
+describe('formatDownloadRange', () => {
+  it.each([
+    [0, 0, 'less than 1 a month'],
+    [0.09, 0.9, 'less than 1 a month'],
+    [0.1, 1, 'up to 1 a month'],
+    [0.63, 6.3, 'up to 6 a month'],
+    [0.999, 9.99, 'up to 10 a month'],
+    [1, 10, '1 to 10 a month'],
+    [3.15, 31.5, '3 to 32 a month'],
+    [51.75, 517.5, '52 to 520 a month'],
+    [210, 2100, '210 to 2,100 a month'],
+    [15750, 157500, '16,000 to 160,000 a month'],
+  ])('words %d to %d', (low, high, words) => {
+    expect(formatDownloadRange({ low, high })).toBe(words);
+  });
+
+  it.each([
+    [20, 1, '2 to 16 a month'],
+    [20, 5, 'up to 3 a month'],
+    [20, 10, 'less than 1 a month'],
+    [40, 1, '3 to 32 a month'],
+    [40, 5, 'up to 6 a month'],
+    [40, 10, 'up to 1 a month'],
+    [60, 1, '52 to 520 a month'],
+    [60, 5, '10 to 100 a month'],
+    [60, 10, '2 to 22 a month'],
+  ])(
+    'words popularity %d at position %d in the United States',
+    (volume, position, words) => {
+      const range = estimatedDownloads({
+        volume,
+        store: 'APP_STORE',
+        country: 'us',
+        position,
+      });
+      expect(formatDownloadRange(range!)).toBe(words);
+    },
+  );
 });
