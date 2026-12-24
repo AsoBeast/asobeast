@@ -253,6 +253,37 @@ describe('AiSettingsService', () => {
     expect(docker.baseUrl).toBe('http://host.docker.internal:11434/v1');
   });
 
+  it('does not let an older save overwrite a newer committed save in cache', async () => {
+    const { service, prisma } = makeHarness();
+    let releaseFirst: (() => void) | undefined;
+    const realWithTransaction = prisma.withTransaction as jest.Mock;
+    const originalImpl = realWithTransaction.getMockImplementation();
+    let calls = 0;
+    realWithTransaction.mockImplementation(
+      async (work: (tx: unknown) => Promise<unknown>) => {
+        calls += 1;
+        const isFirst = calls === 1;
+        const result = await (originalImpl?.(work) as Promise<unknown>);
+        if (isFirst) {
+          await new Promise<void>((resolve) => {
+            releaseFirst = resolve;
+          });
+        }
+        return result;
+      },
+    );
+
+    const first = service.save({ apiKey: 'sk-first', model: 'gpt-4o-mini' });
+    await Promise.resolve();
+    await Promise.resolve();
+    const second = service.save({ apiKey: 'sk-second', model: 'gpt-4.1' });
+    await second;
+    releaseFirst?.();
+    await first;
+
+    expect(service.resolveClient()?.model).toBe('gpt-4.1');
+  });
+
   it('does not let an older read overwrite a completed save', async () => {
     const { service, findUnique } = makeHarness();
     let resolveRead: ((value: StoredRow | null) => void) | undefined;

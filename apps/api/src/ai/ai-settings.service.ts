@@ -83,6 +83,8 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
   private cached: StoredSettingsRow | null = null;
   private loaded = false;
   private cacheGeneration = 0;
+  private commitSeq = 0;
+  private publishedSeq = 0;
   private retryTimer: NodeJS.Timeout | null = null;
   private retryAttempt = 0;
   private inFlightLoad: Promise<StoredSettingsRow | null> | null = null;
@@ -160,7 +162,7 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
     if (!box) {
       throw new ConflictException(AI_ENCRYPTION_REQUIRED_MESSAGE);
     }
-    const saved =
+    const { saved, seq } =
       await this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
         WRITE_JUSTIFICATION,
         () =>
@@ -195,7 +197,7 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
                 ? (current?.model ?? null)
                 : trimToNull(input.model);
 
-            return tx.aiSettings.upsert({
+            const row = await tx.aiSettings.upsert({
               where: { id: SETTINGS_ID },
               create: {
                 id: SETTINGS_ID,
@@ -212,13 +214,18 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
               },
               select: SETTINGS_SELECT,
             });
+            this.commitSeq += 1;
+            return { saved: row, seq: this.commitSeq };
           }),
       );
-    this.cacheGeneration += 1;
-    this.cached = saved;
-    this.loaded = true;
-    this.retryAttempt = 0;
-    this.clearRetryTimer();
+    if (seq > this.publishedSeq) {
+      this.publishedSeq = seq;
+      this.cacheGeneration += 1;
+      this.cached = saved;
+      this.loaded = true;
+      this.retryAttempt = 0;
+      this.clearRetryTimer();
+    }
     return this.stateFromRow(saved);
   }
 
