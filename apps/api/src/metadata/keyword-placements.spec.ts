@@ -280,6 +280,68 @@ describe('keywordPlacements', () => {
     });
   });
 
+  describe('words in a script the field does not use', () => {
+    const flags = (
+      store: Store,
+      keyword: string,
+      view: Partial<ListingTexts>,
+    ) =>
+      Object.fromEntries(
+        placementsOf(store, texts(view), tracked(keyword), {
+          keywordField: ['calendar'],
+        }).map(({ field, otherScript }) => [field, otherScript]),
+      );
+
+    it('marks a Georgian word for an English listing', () => {
+      expect(
+        flags(Store.GOOGLE_PLAY, 'თარჯიმანი', {
+          title: 'Oxford Dictionary',
+          summary: 'Offline English dictionary',
+          description: 'Clear definitions.',
+        }),
+      ).toEqual({ title: true, shortDescription: true, description: true });
+    });
+
+    it('leaves a field that already mixes both scripts alone', () => {
+      expect(
+        flags(Store.GOOGLE_PLAY, 'اردو ٹائپنگ', {
+          title: 'Easy Keyboard اردو',
+          summary: 'Type fast',
+          description: '',
+        }),
+      ).toEqual({ shortDescription: true });
+    });
+
+    it('judges an empty subtitle by the title and leaves the hidden keyword field alone', () => {
+      expect(
+        flags(Store.APP_STORE, '巴士', { title: 'MyTransport', subtitle: '' }),
+      ).toEqual({ title: true, subtitle: true });
+      expect(
+        flags(Store.APP_STORE, '巴士', { title: '香港交通', subtitle: '' }),
+      ).toEqual({});
+    });
+
+    it('leaves a Latin word alone, which every market reads', () => {
+      expect(
+        flags(Store.GOOGLE_PLAY, 'pdf', {
+          title: 'Сканер',
+          summary: 'Сканируйте всё',
+          description: 'Сканер документов.',
+        }),
+      ).toEqual({});
+    });
+
+    it('reads Chinese characters and kana as one script', () => {
+      expect(
+        flags(Store.GOOGLE_PLAY, '占い', {
+          title: '今日運勢',
+          summary: '毎日',
+          description: '運勢',
+        }),
+      ).toEqual({});
+    });
+  });
+
   describe('App Store: a claim nobody can verify', () => {
     const listing = texts({
       title: 'WireVPN: Fast VPN Proxy',
@@ -464,6 +526,60 @@ describe('keywordPlacements', () => {
         );
       },
     );
+  });
+
+  describe('App Store: missing words that say nothing alone', () => {
+    const blocksOf = (
+      keyword: string,
+      title: string,
+      purpose: PlacementPurpose = 'cover',
+    ) =>
+      Object.fromEntries(
+        placementsOf(Store.APP_STORE, texts({ title }), tracked(keyword), {
+          purpose,
+        }).map(({ field, blockedBy }) => [field, blockedBy]),
+      );
+
+    it.each([
+      ['chess com', 'Pocket Chess'],
+      ['i am sober', 'Sober Counter'],
+      ['e reader', 'Ebook Reader'],
+      ['to do list', 'Shopping List'],
+      ['fifa 3', 'Fifa Manager'],
+    ])('keeps the rest of "%s" out of text people read', (keyword, title) => {
+      expect(blocksOf(keyword, title)).toEqual({
+        subtitle: ['leftover-words'],
+        keywordField: [],
+        title: ['leftover-words'],
+      });
+    });
+
+    it('blocks them when a covered keyword moves to a stronger field', () => {
+      expect(blocksOf('chess com', 'Pocket Chess', 'strengthen')).toEqual({
+        subtitle: ['leftover-words'],
+        title: ['leftover-words'],
+      });
+    });
+
+    it.each([
+      ['this or that', 'Party Quiz'],
+      ['habit tracker', 'Habit Diary'],
+      ['家計簿 金', '家計簿'],
+    ])('still offers "%s"', (keyword, title) => {
+      expect(blocksOf(keyword, title).subtitle).toEqual([]);
+    });
+
+    it('leaves Google Play, which gets the whole phrase, alone', () => {
+      const placements = placementsOf(
+        Store.GOOGLE_PLAY,
+        texts({ title: 'Pocket Chess' }),
+        tracked('chess com'),
+      );
+
+      expect(placements.flatMap(({ blockedBy }) => blockedBy)).not.toContain(
+        'leftover-words',
+      );
+    });
   });
 
   describe('App Store: a spaceless word the listing holds', () => {

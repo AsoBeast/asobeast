@@ -2,6 +2,69 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.3.1",
+    date: "2026-12-24",
+    title: "Action Center advice you can trust more",
+    summary: "We checked the advice on 300 real apps and fixed what was wrong.",
+    changes: [
+      {
+        kind: "fixed",
+        title: "No more advice to make claims you cannot keep",
+        text: "A paid app is no longer told to write that it is free, and an App Store listing is no longer told to call itself the best or the top app, which Apple may reject.",
+      },
+      {
+        kind: "fixed",
+        title: "No advice to promise no ads when the app shows them",
+        text: "An app whose Google Play page says it shows ads is no longer told to write that it has none. The App Store never says, so there an action adds such words to the hidden keyword field only.",
+      },
+      {
+        kind: "fixed",
+        title: "A waiting keyword says so in its title",
+        text: "An action whose keyword has to wait no longer tells you to add it. Its title now says to leave your listing as it is, and its steps say why.",
+      },
+      {
+        kind: "fixed",
+        title: "One bad day no longer opens a drop action",
+        text: "The Action Center now waits until a second day shows the same fall before it reports a drop in your rankings, so a single failed check of the store no longer alarms you.",
+      },
+      {
+        kind: "fixed",
+        title: "Tiny words no longer count as repeats",
+        text: "Single letters, as in AT&T, and small words such as and or in are no longer reported as repeated, in every language AsoBeast knows. A repeated word is now called a text problem, because it wastes room but breaks no store rule.",
+      },
+      {
+        kind: "fixed",
+        title: "Fairer audit scores outside English",
+        text: "The checks for a call to action and social proof only read English, so a description in another language is no longer marked down for them. Its audit score can change once, and the chart marks that day.",
+      },
+      {
+        kind: "fixed",
+        title: "No iPad advice for iPhone apps",
+        text: "An app that only supports iPhone is no longer told to add iPad screenshots.",
+      },
+      {
+        kind: "fixed",
+        title: "Review themes that name a problem",
+        text: "Your app's own name, words such as game and small words in other languages are no longer reported as what reviewers complain about.",
+      },
+      {
+        kind: "fixed",
+        title: "Fairer checks of your description and release notes",
+        text: "A short opening that says what the app does, a web address in the first line and an award you name now count. Short release notes are called short, not empty.",
+      },
+      {
+        kind: "improved",
+        title: "Clearer words to add",
+        text: "When the words to add do not read well on their own, as with to do list, the advice now asks you to work them into a phrase that makes sense.",
+      },
+      {
+        kind: "improved",
+        title: "More competitor names spotted",
+        text: "A keyword that holds the name of another app, such as whatsapp alternative, is now questioned before it is suggested for your listing.",
+      },
+    ],
+  },
+  {
     version: "2.3.0",
     date: "2026-12-23",
     title: "Answer every review",

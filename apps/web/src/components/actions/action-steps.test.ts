@@ -205,7 +205,6 @@ describe("actionSteps", () => {
         }),
       ).toEqual([
         'No field takes "free vpn" cleanly (a store policy term); keep tracking it as it is or pause it',
-        COVERED_STEP,
       ]);
     });
 
@@ -228,6 +227,25 @@ describe("actionSteps", () => {
         })[0],
       ).toBe(
         'No field takes "free sudoku no ads" cleanly (a promise of no ads that your store page does not confirm); keep tracking it as it is or pause it',
+      );
+    });
+
+    it("asks for a second look when the field is written in another script", () => {
+      const [, step] = actionSteps({
+        ...placed("თარჯიმანი", "GOOGLE_PLAY", [
+          {
+            field: "description",
+            words: "თარჯიმანი",
+            needs: 10,
+            free: 400,
+            room: true,
+            otherScript: true,
+          },
+        ]),
+      });
+
+      expect(step).toBe(
+        'Add "თარჯიმანი" to the full description. The text around it is in another script, so add it only if people in this market read both',
       );
     });
 
@@ -261,7 +279,6 @@ describe("actionSteps", () => {
         }),
       ).toEqual([
         'Wait for the listing change that moves "habit tracker" out of the keyword field to go live; AsoBeast can advise it again if the change never goes out and the keyword still needs it',
-        COVERED_STEP,
       ]);
     });
 

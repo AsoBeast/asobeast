@@ -16,6 +16,7 @@ import type {
   Store,
 } from "@asobeast/shared";
 import { formatCountry, formatDay } from "@/lib/format";
+import { takesNoField } from "./action-waiting";
 import { changedFields } from "./action-headline";
 import {
   addsEveryWord,
@@ -331,8 +332,6 @@ export function actionSteps(item: ActionItem): string[] {
   if (item.scope.keywordText && asksPossibleBrand(item.evidence)) {
     return brandCheckSteps(item.scope.keywordText);
   }
-  return [
-    ...ruleSteps(item.evidence, item, keyword),
-    confirmationStep(item.rule),
-  ];
+  const steps = ruleSteps(item.evidence, item, keyword);
+  return takesNoField(item) ? steps : [...steps, confirmationStep(item.rule)];
 }

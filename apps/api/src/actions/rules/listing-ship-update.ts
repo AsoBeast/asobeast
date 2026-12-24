@@ -7,6 +7,7 @@ import type { ActionDetector, DetectedAction } from '../action-rule';
 export const STALE_MIN_DAYS = 90;
 export const STALE_SEVERE_DAYS = 180;
 export const STALE_FRESH_COMPETITOR_DAYS = 30;
+export const STALE_MIN_COMPETITORS = 2;
 export const STALE_REACH = 0.4;
 export const STALE_AGE_WEIGHT = 0.7;
 export const STALE_COMPETITOR_WEIGHT = 0.3;
@@ -23,6 +24,15 @@ function median(values: number[]): number | null {
   return sorted.length % 2 === 1
     ? sorted[middle]
     : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function fresherMedian(
+  competitorDays: number[],
+  ownDays: number,
+): number | null {
+  if (competitorDays.length < STALE_MIN_COMPETITORS) return null;
+  const middle = median(competitorDays);
+  return middle !== null && middle < ownDays ? middle : null;
 }
 
 const NO_STORE_UPDATE = new Date(0).toISOString();
@@ -56,7 +66,7 @@ function detectForApp(app: ActionContextApp, now: Date): DetectedAction | null {
   const competitorDays = app.competitorUpdatedAt.map((updatedAt) =>
     daysBetween(updatedAt, now),
   );
-  const competitorMedianDays = median(competitorDays);
+  const competitorMedianDays = fresherMedian(competitorDays, daysSinceUpdate);
   const competitorsFresh =
     competitorMedianDays !== null &&
     competitorMedianDays <= STALE_FRESH_COMPETITOR_DAYS;

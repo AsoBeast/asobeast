@@ -13,6 +13,7 @@ import {
   lintSubtitle,
   lintTitle,
   claimsInTitle,
+  readApart,
   withoutClaims,
   readsAsEnglish,
   STORE_FIELD_LIMITS,
@@ -266,12 +267,24 @@ const cleanPlacementIn =
       : [];
   };
 
+interface AdviceTarget extends KeywordPlacement {
+  keyword: string;
+}
+
 const adviceTarget = (
   context: AuditContext,
   field: MetadataField,
   missing: readonly AuditKeyword[],
-): KeywordPlacement | null =>
-  missing.flatMap(cleanPlacementIn(context, field))[0] ?? null;
+): AdviceTarget | null =>
+  missing.flatMap((keyword) =>
+    cleanPlacementIn(
+      context,
+      field,
+    )(keyword).map((placement) => ({
+      ...placement,
+      keyword: keyword.text,
+    })),
+  )[0] ?? null;
 
 const quotedWords = (words: readonly string[]): string => {
   const quoted = words.map((word) => `\u201c${word}\u201d`);
@@ -279,6 +292,14 @@ const quotedWords = (words: readonly string[]): string => {
     ? quoted.join('')
     : `${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}`;
 };
+
+const isApart = ({ keyword, words }: AdviceTarget): boolean =>
+  readApart(keyword, words.split(' '));
+
+const wordsToWrite = (target: AdviceTarget): string =>
+  isApart(target)
+    ? quotedWords(target.words.split(' '))
+    : `\u201c${target.words}\u201d`;
 
 const removalSentence = (placement: KeywordPlacement): string =>
   placement.removes
@@ -324,12 +345,12 @@ export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
       unlock: KEYWORDS_UNLOCK,
       advice: target
         ? {
-            title: `Add \u201c${target.words}\u201d to your subtitle`,
+            title: `Add ${wordsToWrite(target)} to your subtitle`,
             fix: `The subtitle is indexed right after the title. It covers ${
               covered.length === 0
                 ? 'none'
                 : quoteList(covered.map((keyword) => keyword.text))
-            } of your priority keywords; add \u201c${target.words}\u201d.${removalSentence(target)}`,
+            } of your priority keywords; add ${wordsToWrite(target)}${isApart(target) ? ' in a phrase that makes sense' : ''}.${removalSentence(target)}`,
           }
         : missing.length > 0
           ? null
@@ -748,8 +769,8 @@ export const shortDescriptionChecks = (
       unlock: KEYWORDS_UNLOCK,
       advice: target
         ? {
-            title: `Add “${target.words}” to your short description`,
-            fix: `Google Play indexes the ${SHORT_DESCRIPTION_LIMIT} character short description right after the title. Work “${target.words}” in naturally.`,
+            title: `Add ${wordsToWrite(target)} to your short description`,
+            fix: `Google Play indexes the ${SHORT_DESCRIPTION_LIMIT} character short description right after the title. Work ${wordsToWrite(target)} in naturally.`,
           }
         : null,
     }),

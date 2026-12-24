@@ -642,6 +642,42 @@ describe('subtitleChecks', () => {
     expect(policyOf(['es'])).toBe(10);
   });
 
+  it('names words apart when they are no phrase without a joining word', () => {
+    const drawing = [keyword('how to draw', 'primary', 80)];
+    const placementsIn = (field: 'subtitle' | 'shortDescription') =>
+      new Map([['how to draw', [placed(field, 'how draw')]]]);
+    const subtitle = checkOf(
+      subtitleChecks(
+        appStoreContext({
+          title: 'Sketchbook',
+          subtitle: 'Easy lessons',
+          keywords: drawing,
+          placements: placementsIn('subtitle'),
+        }),
+      ),
+      'subtitle-keyword',
+    )?.advice;
+    const summary = checkOf(
+      shortDescriptionChecks(
+        playContext({
+          summary: 'Easy lessons',
+          keywords: drawing,
+          placements: placementsIn('shortDescription'),
+        }),
+      ),
+      'short-description-keyword',
+    )?.advice;
+
+    expect(subtitle?.title).toBe('Add “how” and “draw” to your subtitle');
+    expect(subtitle?.fix).toContain(
+      'add “how” and “draw” in a phrase that makes sense.',
+    );
+    expect(summary?.title).toBe(
+      'Add “how” and “draw” to your short description',
+    );
+    expect(summary?.fix).toContain('Work “how” and “draw” in naturally.');
+  });
+
   it('subtitle advice names only the missing words', () => {
     const checks = subtitleChecks(
       appStoreContext({

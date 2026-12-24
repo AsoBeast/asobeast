@@ -422,6 +422,10 @@ describe("evidenceSections", () => {
     expect(evidenceSections(evidence).summary).toBe(
       "The store last showed an update 142 days ago, against a competitor median of 25 days.",
     );
+
+    const fresh = { ...evidence, competitorMedianDays: 1 };
+    expect(factValues(fresh)["Competitor median"]).toBe("1 day");
+    expect(evidenceSections(fresh).summary).toContain("median of 1 day.");
   });
 
   it("lists the keywords that fell with no change of yours", () => {
