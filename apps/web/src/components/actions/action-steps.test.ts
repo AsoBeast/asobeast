@@ -253,6 +253,24 @@ describe("actionSteps", () => {
       ).toEqual(steps);
     });
 
+    it.each([
+      ["APP_STORE", "title and subtitle"],
+      ["GOOGLE_PLAY", "title and short description"],
+    ] as const)(
+      "says which %s fields cannot take a keyword another field holds",
+      (store, fields) => {
+        expect(
+          actionSteps({
+            ...push,
+            scope: { ...push.scope, keywordText: "quiz no ads", store },
+            evidence: { ...pushEvidence, blockedBy: ["ads-claim"] },
+          })[0],
+        ).toBe(
+          `Your ${fields} cannot take "quiz no ads" cleanly (a promise of no ads that your store page does not confirm); keep tracking it as it is or pause it`,
+        );
+      },
+    );
+
     it("asks to wait while the keyword's move is not live", () => {
       expect(
         actionSteps({

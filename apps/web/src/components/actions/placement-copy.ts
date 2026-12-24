@@ -125,6 +125,7 @@ export function roomNote(placement: ActionPlacement): string | null {
 export function blockedStep(
   keyword: string,
   reasons: readonly PlacementBlock[],
+  judgedFields?: string,
 ): string {
   if (reasons.includes(MOVE_UNRELEASED)) {
     return `Wait for the listing change that moves ${quoted(keyword)} out of the keyword field to go live; AsoBeast can advise it again if the change never goes out and the keyword still needs it`;
@@ -145,7 +146,10 @@ export function blockedStep(
     ...new Set(reasons.map((reason) => BLOCK_REASON[reason] ?? LISTING_CHECK)),
   ];
   const why = phrases.length > 0 ? ` (${formatList(phrases)})` : "";
-  return `No field takes ${quoted(keyword)} cleanly${why}; keep tracking it as it is or pause it`;
+  const refusal = judgedFields
+    ? `Your ${judgedFields} cannot take ${quoted(keyword)} cleanly`
+    : `No field takes ${quoted(keyword)} cleanly`;
+  return `${refusal}${why}; keep tracking it as it is or pause it`;
 }
 
 export function brandCheckSteps(keyword: string): string[] {
