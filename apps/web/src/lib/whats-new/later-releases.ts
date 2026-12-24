@@ -39,8 +39,8 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "fixed",
-        title: "No iPad advice for iPhone apps",
-        text: "An app that only supports iPhone is no longer told to add iPad screenshots.",
+        title: "No iPad advice where it may not apply",
+        text: "An app that shows no iPad screenshots is no longer told to add them, because it may only support iPhone.",
       },
       {
         kind: "fixed",
