@@ -6,6 +6,7 @@ const SHARED = new URL("../../packages/shared/dist/index.mjs", import.meta.url);
 
 const {
   DAYS_PER_MONTH,
+  ESTIMATES_CHECK_RULE,
   INSTALL_RATE,
   MARKET_SIZE,
   MARKET_SIZE_CAPTURED,
@@ -46,6 +47,9 @@ const CHECK_WORDS = {
 
 const STORE_NAMES = { APP_STORE: "App Store", GOOGLE_PLAY: "Google Play" };
 
+const resultOf = (store) =>
+  Object.keys(MARKET_SIZE[store]).length === 0 ? "off" : CHECKS[store];
+
 const percent = (share) => `${Number((share * 100).toPrecision(2))}%`;
 const count = (value) => value.toLocaleString("en");
 const factor = (value) =>
@@ -58,17 +62,39 @@ const table = (head, rows) =>
     ...rows.map((row) => `| ${row.join(" | ")} |`),
   ].join("\n");
 
+const anchors = (store) => new Map(SEARCH_CURVES[store]);
+
 const curveTable = () =>
   table(
     [
       "Popularity",
       ...STORES.map((store) => `${STORE_NAMES[store]} searches a day`),
     ],
-    SEARCH_CURVES.APP_STORE.map(([volume], index) => [
-      volume,
-      ...STORES.map((store) => count(SEARCH_CURVES[store][index][1])),
-    ]),
+    [...new Set(STORES.flatMap((store) => [...anchors(store).keys()]))]
+      .sort((a, b) => a - b)
+      .map((volume) => [
+        volume,
+        ...STORES.map((store) =>
+          anchors(store).has(volume) ? count(anchors(store).get(volume)) : "",
+        ),
+      ]),
   );
+
+const checkRule = () => {
+  const { firstMonth, minCheckedDaysShare, GOOGLE_PLAY, APP_STORE } =
+    ESTIMATES_CHECK_RULE;
+  return `On Google Play, the store names search terms and their installs month by month. Estimates summed over each day's position are compared with them, for generic phrases, in complete months from ${firstMonth} on, the first full month after Google changed how it counts.
+
+- A month counts for a phrase only when its position was checked on at least ${percent(minCheckedDaysShare)} of its days. A day the app was not found adds nothing.
+- Only apps with at least ${percent(GOOGLE_PLAY.minTrackedInstallShare)} of their installs in the storefronts they track are compared.
+- A phrase ranked in the first ${GOOGLE_PLAY.wellRankedPosition} that the store did not name is counted apart, as neither inside nor outside the range. So is a phrase the store named while the app was not found.
+- Each keyword's current popularity is used for every month.
+- An app that is tracked more than once counts once.
+
+A store passes with at least ${GOOGLE_PLAY.minPairs} app and phrase pairs from at least ${GOOGLE_PLAY.minApps} apps, at least ${percent(GOOGLE_PLAY.minInsideShare)} of them inside the range, a median of measured over the middle of the range between ${GOOGLE_PLAY.minMedianRatio} and ${GOOGLE_PLAY.maxMedianRatio}, and a rank correlation of at least ${GOOGLE_PLAY.minRankCorrelation}.
+
+On the App Store, Apple reports no installs per phrase. The low ends of an app's tracked keywords, added up, must not exceed the search downloads reported for the same month and storefronts. A month counts when the store reported at least ${percent(minCheckedDaysShare)} of its days. It takes at least ${APP_STORE.minApps} apps and ${APP_STORE.minAppMonths} months of an app, and one month over fails the store.`;
+};
 
 const tapTable = () =>
   table(
@@ -160,7 +186,7 @@ Searches a day, times the share of searches that open the app at its position, t
 
 ### Searches a day
 
-The popularity on a keyword is turned into searches a day in the United States by these anchor points. Between two points the logarithm of searches moves evenly. Under ${SEARCH_CURVES.APP_STORE[0][0]} the figure falls in a straight line to zero. The curve follows popularity values, not the lowest popularity Apple happens to list.
+The popularity on a keyword is turned into searches a day in the United States by these anchor points. Between two points the logarithm of searches moves evenly. Under a store's first point the figure falls in a straight line to zero. The curve follows popularity values, not the lowest popularity Apple happens to list.
 
 ${curveTable()}
 
@@ -196,13 +222,11 @@ ${examples()}
 
 The rule was written down before the comparison ran.
 
-On Google Play, the store names search terms and their installs month by month. Estimates summed over each day's position are compared with them, for generic phrases, in complete months after July 2026. A store passes with at least 50 app and phrase pairs from at least 5 apps, at least 70% of them inside the range, a median of measured over the middle of the range between 0.5 and 2, and a rank correlation of at least 0.5.
-
-On the App Store, Apple reports no installs per phrase. The low ends of an app's tracked keywords, added up, must not exceed the search downloads reported for the same month and storefronts.
+${checkRule()}
 
 ${table(
   ["Store", "Result"],
-  STORES.map((store) => [STORE_NAMES[store], CHECK_WORDS[CHECKS[store]]]),
+  STORES.map((store) => [STORE_NAMES[store], CHECK_WORDS[resultOf(store)]]),
 )}
 
 ## Where do the starting figures come from?
