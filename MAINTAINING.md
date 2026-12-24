@@ -93,23 +93,23 @@ The benchmark seeds only a database whose name ends in `_bench`, never sends a r
 
 The model, its constants and the market size factors live in `@asobeast/shared`, and `pnpm docs:estimates` writes `docs/concepts/download-estimates.mdx` whole. Never edit that page by hand.
 
-To capture the market size factors again, download the sources into a folder outside the repository:
+To capture the market size factors again, download the sources into a folder outside the repository, with no space in its path:
 
 - The World Bank answers for `SP.POP.TOTL` and `IT.NET.USER.ZS`, from `https://api.worldbank.org/v2/country/all/indicator/<series>?format=json&mrnev=1&per_page=400`.
-- Twelve months of StatCounter's mobile operating system share by country, from `https://gs.statcounter.com/download/os-country/?year=<year>&month=<month>&device=mobile`, each saved as `YYYY-MM.csv`.
+- Twelve months of StatCounter's mobile operating system share by country, from `https://gs.statcounter.com/download/os-country/?year=<year>&month=<month>&device=mobile`, each saved as `shares/YYYY-MM.csv`.
 
-Then run the generator with `--share` once for each month, format its output and write the page again:
+Then run the generator from the repository root with `--share` once for each month, format its output and write the page again. `SOURCES` is that folder:
 
 ```bash
 pnpm --filter @asobeast/shared build
-node packages/shared/scripts/capture-market-size.mjs --option A --population population.json --internet internet.json --share 2025-12.csv --share 2026-01.csv --retrieved "$(date -u +%F)"
+node packages/shared/scripts/capture-market-size.mjs --option A --population "$SOURCES/population.json" --internet "$SOURCES/internet.json" $(printf -- '--share %s ' "$SOURCES"/shares/*.csv) --retrieved "$(date -u +%F)"
 pnpm exec prettier --write packages/shared/src/storefronts/market-size-data.ts
 pnpm --filter @asobeast/shared build && pnpm docs:estimates
 ```
 
 The generator prints the largest and smallest factors of each store and the storefronts without one. Read that list before you commit: a storefront that a source leaves out gets no factor and no estimate.
 
-To check the model against measured installs, run the check read only on a copy of the database and name the workspaces it may read:
+To check the model against measured installs, run the check read only on a copy of the database and name the workspaces it may read. When the address already has a query, join `options` with `&`:
 
 ```bash
 DATABASE_URL='<copy of the database>?options=-c%20default_transaction_read_only%3Don' pnpm --filter api estimates:check --workspace <id>
