@@ -345,6 +345,9 @@ test("explains the shorter lists of Google Play", async ({ page }) => {
   await page.goto("/apps/app-gp/report");
 
   await expect(section(page, "How to read this")).toContainText(
+    "The public pages and search results of Google Play. Popularity, difficulty and opportunity are estimates made from them.",
+  );
+  await expect(section(page, "How to read this")).toContainText(
     "usually lists about 30 apps",
   );
 });
@@ -466,7 +469,11 @@ test("ends with the open actions and how to read the figures", async ({
   await expect(steps.getByRole("listitem").first()).toContainText(
     "habit tracker",
   );
-  await expect(section(page, "How to read this")).toContainText(">200");
+  const reading = section(page, "How to read this");
+  await expect(reading).toContainText(">200");
+  await expect(reading).toContainText(
+    "The public pages and search results of the App Store, and Apple's own search popularity where it is available.",
+  );
 });
 
 test("prints nothing private on screen or on paper", async ({

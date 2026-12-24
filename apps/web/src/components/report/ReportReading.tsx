@@ -1,31 +1,32 @@
 "use client";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { RANK_DEPTH } from "@asobeast/shared";
-import { storeLabel } from "@/lib/format";
+import { RANK_DEPTH, type Store } from "@asobeast/shared";
 import { REPORT_ROW, ReportList } from "./ReportList";
 import type { ReportReads } from "./report-reads";
 
 const DAILY = "One check a day, so a move within a day does not show.";
 
+const STORE_NOTES: Record<Store, { source: string; positions: string }> = {
+  APP_STORE: {
+    source:
+      "The public pages and search results of the App Store, and Apple's own search popularity where it is available. Difficulty and opportunity are estimates, and so is any popularity Apple does not publish.",
+    positions: `${DAILY} A check asks for the first ${RANK_DEPTH} apps of a search, and >${RANK_DEPTH} means the app was not among them.`,
+  },
+  GOOGLE_PLAY: {
+    source:
+      "The public pages and search results of Google Play. Popularity, difficulty and opportunity are estimates made from them.",
+    positions: `${DAILY} Google Play usually lists about 30 apps for a search, and a figure like >30 means the app was not among them.`,
+  },
+};
+
 export function ReportReading({ reads }: { reads: ReportReads }) {
   const { data: audit } = useSuspenseQuery(reads.audit);
   const { data: app } = useSuspenseQuery(reads.app);
-  const store = storeLabel(app.store);
+  const { source, positions } = STORE_NOTES[app.store];
   const notes = [
-    {
-      id: "source",
-      label: "Where the data comes from",
-      detail: `The public pages and search results of ${store}. Popularity, difficulty and opportunity are estimates made from them.`,
-    },
-    {
-      id: "positions",
-      label: "Positions",
-      detail:
-        app.store === "GOOGLE_PLAY"
-          ? `${DAILY} Google Play usually lists about 30 apps for a search, and a figure like >30 means the app was not among them.`
-          : `${DAILY} A check asks for the first ${RANK_DEPTH} apps of a search, and >${RANK_DEPTH} means the app was not among them.`,
-    },
+    { id: "source", label: "Where the data comes from", detail: source },
+    { id: "positions", label: "Positions", detail: positions },
     ...(audit.limitations ?? []),
   ];
 
