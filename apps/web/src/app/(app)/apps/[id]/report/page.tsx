@@ -38,6 +38,10 @@ export default async function AppReportPage({ params }: ReportRouteProps) {
   void queryClient.prefetchQuery(reads.keywords);
   void queryClient.prefetchQuery(reads.analysis);
   void queryClient.prefetchQuery(reads.firstRun);
+  void queryClient.prefetchQuery(reads.listing);
+  void queryClient.prefetchQuery(reads.histogram);
+  void queryClient.prefetchQuery(reads.themes);
+  void queryClient.prefetchQuery(reads.actions);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

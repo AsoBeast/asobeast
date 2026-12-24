@@ -1,0 +1,232 @@
+"use client";
+
+import { useSuspenseQuery } from "@tanstack/react-query";
+import type {
+  AuditBenchmarks,
+  CompetitorGaps,
+  CompetitorMetadataRow,
+  PositionMapPoint,
+  Store,
+} from "@asobeast/shared";
+import {
+  comparison,
+  COMPARISON_LABEL,
+  formatBenchmarkValue,
+} from "@/components/audit/benchmark-comparison";
+import { threatText } from "@/components/competitors/gap-columns";
+import {
+  listingLines,
+  type ListingLine,
+} from "@/components/competitors/standing";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { formatMeasure, formatRating } from "@/lib/format";
+import { gapRows } from "@/lib/gap-lists";
+import { KEYWORD_CELL } from "./KeywordTable";
+import { AppName, Missing } from "./report-cells";
+import { ReportBlock, ReportNote } from "./ReportBlock";
+import { reportRivals, shorten, shortenedLine } from "./report-lists";
+import { REPORT_ROW, ReportList } from "./ReportList";
+import type { ReportReads } from "./report-reads";
+
+const THREATS = 5;
+
+const STANDING = "Visibility and rating";
+const LISTING_TEXT = "What the listings say";
+const BENCHMARKS = "Against the median competitor";
+
+function Standing({ rows, note }: { rows: PositionMapPoint[]; note: string }) {
+  return (
+    <ReportBlock title={STANDING} note={note}>
+      {(headingId) => (
+        <>
+          <Table
+            density="compact"
+            aria-labelledby={headingId}
+            scrollLabel={STANDING}
+            scrollFocus="overflow"
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>App</TableHead>
+                <TableHead numeric>Visibility</TableHead>
+                <TableHead numeric>Rating</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.appId}>
+                  <TableCell className={KEYWORD_CELL}>
+                    <AppName name={row.name} isYou={row.isYou} />
+                  </TableCell>
+                  <TableCell numeric>{formatMeasure(row.visibility)}</TableCell>
+                  <TableCell numeric>
+                    {row.ratingAvg === null ? (
+                      <Missing label="No rating yet" />
+                    ) : (
+                      formatRating(row.ratingAvg)
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <ReportNote>
+            Visibility counts keywords from every market you track.
+          </ReportNote>
+        </>
+      )}
+    </ReportBlock>
+  );
+}
+
+function ListingText({ line: { label, text, count } }: { line: ListingLine }) {
+  return (
+    <div className="flex items-baseline gap-3">
+      <span className="w-14 shrink-0 text-caption text-muted-foreground">
+        {label}
+      </span>
+      <span dir="auto" className="min-w-0 flex-1 wrap-anywhere">
+        {text ?? <Missing label={`No ${label.toLowerCase()} recorded`} />}
+      </span>
+      <span className="numeric text-muted-foreground">{count}</span>
+    </div>
+  );
+}
+
+function ListingTexts({
+  listings,
+  store,
+}: {
+  listings: CompetitorMetadataRow[];
+  store: Store;
+}) {
+  return (
+    <ReportList
+      title={LISTING_TEXT}
+      empty={listings.length === 0 ? "No listing is captured yet." : null}
+    >
+      {listings.map((listing) => (
+        <li key={listing.appId} className={REPORT_ROW}>
+          <p className="font-medium wrap-anywhere">
+            <AppName name={listing.name} isYou={listing.isYou} />
+          </p>
+          {listingLines(listing, store).map((line) => (
+            <ListingText key={line.label} line={line} />
+          ))}
+        </li>
+      ))}
+    </ReportList>
+  );
+}
+
+function Benchmarks({
+  benchmarks,
+}: {
+  benchmarks: AuditBenchmarks | null | undefined;
+}) {
+  if (!benchmarks || benchmarks.rows.length === 0) return null;
+  return (
+    <ReportBlock title={BENCHMARKS}>
+      {(headingId) => (
+        <Table
+          density="compact"
+          aria-labelledby={headingId}
+          scrollLabel={BENCHMARKS}
+          scrollFocus="overflow"
+        >
+          <TableHeader>
+            <TableRow>
+              <TableHead>Measure</TableHead>
+              <TableHead numeric>You</TableHead>
+              <TableHead numeric>Median</TableHead>
+              <TableHead numeric>Best</TableHead>
+              <TableHead>Standing</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {benchmarks.rows.map((row) => (
+              <TableRow key={row.metric}>
+                <TableCell className={KEYWORD_CELL}>{row.label}</TableCell>
+                {[row.you, row.median, row.best].map((value, index) => (
+                  <TableCell key={index} numeric>
+                    {formatBenchmarkValue(row.metric, value)}
+                  </TableCell>
+                ))}
+                <TableCell>{COMPARISON_LABEL[comparison(row)]}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </ReportBlock>
+  );
+}
+
+function Threats({ gaps, country }: { gaps: CompetitorGaps; country: string }) {
+  const threats = shorten(gapRows(gaps, "threats", country, country), THREATS);
+  return (
+    <ReportList
+      title="Threats"
+      note={threats.total === 0 ? undefined : shortenedLine(threats, "keyword")}
+      empty={
+        threats.total === 0
+          ? "No competitor passed you or is closing in right now."
+          : null
+      }
+    >
+      {threats.shown.map((row) => (
+        <li
+          key={row.keywordId}
+          className={`${REPORT_ROW} grid-cols-[minmax(0,1fr)_auto]`}
+        >
+          <span translate="no" dir="auto" className="font-medium wrap-anywhere">
+            {row.text}
+          </span>
+          <span className="text-muted-foreground">{threatText(row)}</span>
+        </li>
+      ))}
+    </ReportList>
+  );
+}
+
+export function ReportCompetitors({
+  country,
+  reads,
+}: {
+  country: string;
+  reads: ReportReads;
+}) {
+  const { data: analysis } = useSuspenseQuery(reads.analysis);
+  const { data: audit } = useSuspenseQuery(reads.audit);
+  const { data: app } = useSuspenseQuery(reads.app);
+  const { rows, rivals } = reportRivals(analysis.positionMap);
+
+  if (rivals.total === 0) {
+    return (
+      <ReportNote>
+        No competitor is tracked, so there is nothing to compare.
+      </ReportNote>
+    );
+  }
+  const listings = new Map(
+    analysis.metadataComparison.map((listing) => [listing.appId, listing]),
+  );
+  return (
+    <>
+      <Standing rows={rows} note={shortenedLine(rivals, "competitor")} />
+      <ListingTexts
+        listings={rows.flatMap(({ appId }) => listings.get(appId) ?? [])}
+        store={app.store}
+      />
+      <Benchmarks benchmarks={audit.benchmarks} />
+      <Threats gaps={analysis.gaps} country={country} />
+    </>
+  );
+}

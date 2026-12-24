@@ -67,6 +67,12 @@ import {
 import "./keyword-map.mts";
 import "./keyword-insights.mts";
 import { planMockImport } from "./keyword-import.mts";
+import {
+  PRIVATE_ACTIONS,
+  PRIVATE_METADATA_AUDIT,
+  PRIVATE_REPORT_COOKIE,
+  withPrivateParts,
+} from "./report-fixtures.mts";
 import { summarizeActions } from "./actions-summary.mts";
 import { echoRequest } from "./echo-request.mts";
 import {
@@ -2598,6 +2604,9 @@ const runState = (
   error,
 });
 
+const printsPrivateReport = (req: IncomingMessage): boolean =>
+  hasCookie(req, PRIVATE_REPORT_COOKIE, "1");
+
 function auditBase(id: string, req: IncomingMessage): AppAuditResult {
   if (id === "app-gp") return PLAY_AUDIT;
   if (id === "app-long") return LONG_AUDIT;
@@ -2605,6 +2614,7 @@ function auditBase(id: string, req: IncomingMessage): AppAuditResult {
   if (hasCookie(req, "e2e_audit", "provisional")) {
     return { ...PROVISIONAL_AUDIT, appId: id };
   }
+  if (printsPrivateReport(req)) return withPrivateParts(APP_AUDIT);
   return { ...APP_AUDIT, appId: id };
 }
 
@@ -2778,6 +2788,7 @@ function actionsCrowded(req: IncomingMessage): boolean {
 }
 
 function actionRows(req: IncomingMessage): ActionItem[] {
+  if (printsPrivateReport(req)) return PRIVATE_ACTIONS;
   if (hasCookie(req, PLACED_COOKIE, "1")) return placedActions;
   return actionsCrowded(req) ? crowdedActions : actions;
 }
@@ -5160,7 +5171,9 @@ const routes: Route[] = [
       }
       const audit = metadataAuditVariant(
         cookieValue(req, METADATA_AUDIT_COOKIE),
-        METADATA_AUDITS[id] ?? METADATA_AUDIT,
+        printsPrivateReport(req)
+          ? PRIVATE_METADATA_AUDIT
+          : (METADATA_AUDITS[id] ?? METADATA_AUDIT),
       );
       const home = DATASETS[id]?.detail.country;
       json(

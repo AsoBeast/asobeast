@@ -57,3 +57,18 @@ export function ScoreFigure({
     />
   );
 }
+
+export function AppName({
+  name,
+  isYou,
+}: {
+  name: string | null;
+  isYou: boolean;
+}) {
+  return (
+    <>
+      <span dir="auto">{name ?? "Untitled app"}</span>
+      {isYou ? <span className="text-muted-foreground"> (you)</span> : null}
+    </>
+  );
+}

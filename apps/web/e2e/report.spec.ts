@@ -1,5 +1,11 @@
 import type { Page } from "@playwright/test";
-import { APP_1_DETAIL, APP_RIVAL_ID, PRIVATE_FIELD_WORD } from "./fixtures.mts";
+import {
+  APP_1_DETAIL,
+  APP_RIVAL_ID,
+  CROWDED_COMPETITORS_COOKIE,
+  PRIVATE_FIELD_WORD,
+} from "./fixtures.mts";
+import { PRIVATE_REPORT_COOKIE, PRIVATE_WORDS } from "./report-fixtures.mts";
 import { holdRequest, pressFromKeyboard } from "./held-request.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
@@ -327,10 +333,20 @@ test("says once that an app without keywords has none", async ({ page }) => {
 });
 
 test("never mentions a subtitle for a Google Play app", async ({ page }) => {
-  await page.goto("/apps/app-gp/report");
-  await expect(section(page, "Keywords").getByRole("table")).toBeVisible();
+  await page.goto("/apps/app-ar/report");
+  const listing = section(page, "Listing");
+  await expect(listing.getByText("Short description")).toBeVisible();
 
+  await expect(listing.getByText("Keyword field")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText(/subtitle/i);
+});
+
+test("explains the shorter lists of Google Play", async ({ page }) => {
+  await page.goto("/apps/app-gp/report");
+
+  await expect(section(page, "How to read this")).toContainText(
+    "usually lists about 30 apps",
+  );
 });
 
 test("never claims that the listing covers every keyword", async ({ page }) => {
@@ -339,6 +355,158 @@ test("never claims that the listing covers every keyword", async ({ page }) => {
   await expect(
     section(page, "Opportunities").getByText(
       "No keyword worth adding is known to be missing from your listing.",
+    ),
+  ).toBeVisible();
+});
+
+test("puts the questions of a reader in order", async ({ page }) => {
+  await page.goto(REPORT);
+
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "Summary",
+    "Keywords",
+    "Opportunities",
+    "Competitors",
+    "Listing",
+    "Ratings and reviews",
+    "Next steps",
+    "How to read this",
+  ]);
+});
+
+test("compares you with the competitors you track", async ({ page }) => {
+  await page.goto(REPORT);
+  const competitors = section(page, "Competitors");
+  const standing = competitors.getByRole("table", {
+    name: "Visibility and rating",
+  });
+
+  await expect(standing.getByRole("row", { name: /Focus Timer/ })).toHaveText(
+    "Focus Timer (you)62.44.6",
+  );
+  await expect(
+    competitors.getByText("1 competitor", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    competitors.getByText(
+      "Visibility counts keywords from every market you track.",
+    ),
+  ).toBeVisible();
+
+  const rival = competitors
+    .getByRole("list", { name: "What the listings say" })
+    .getByRole("listitem")
+    .filter({ hasText: "Rival Focus" });
+  await expect(rival).toContainText("11/30");
+  await expect(rival).toContainText("No subtitle recorded");
+
+  await expect(
+    competitors
+      .getByRole("table", { name: "Against the median competitor" })
+      .getByRole("row", { name: /^Screenshots/ }),
+  ).toContainText("Ahead");
+  await expect(
+    competitors.getByRole("list", { name: "Threats" }),
+  ).toContainText(/Overtook you on /);
+});
+
+test("shows five of many competitors and always you", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [CROWDED_COMPETITORS_COOKIE]: "1" });
+  await page.goto(REPORT);
+  const competitors = section(page, "Competitors");
+  const standing = competitors.getByRole("table", {
+    name: "Visibility and rating",
+  });
+
+  await expect(standing.getByRole("row")).toHaveCount(7);
+  await expect(standing).toContainText("(you)");
+  await expect(standing.getByText("No rating yet")).toHaveCount(1);
+  await expect(competitors.getByText(/^5 of \d+ competitors$/)).toBeVisible();
+});
+
+test("shows the listing fields, the stars and what reviews mention", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-long/report");
+  const fields = section(page, "Listing").getByRole("listitem");
+  await expect(fields.filter({ hasText: /^Title/ })).toContainText("11/30");
+  await expect(fields.filter({ hasText: "Description" })).toContainText(
+    "No social proof",
+  );
+
+  await page.goto(REPORT);
+  const reviews = section(page, "Ratings and reviews");
+  await expect(reviews.getByText(/^Rated [\d.]+ of 5 from /)).toBeVisible();
+  await expect(
+    reviews
+      .getByRole("list", { name: "Ratings by stars" })
+      .getByRole("listitem")
+      .first(),
+  ).toHaveText("5 stars17,23072.6%");
+  await expect(
+    reviews.getByRole("list", { name: "What people complain about" }),
+  ).toContainText("crashes");
+  await expect(
+    reviews.getByRole("list", { name: "What people praise" }),
+  ).toContainText("focus timer");
+});
+
+test("ends with the open actions and how to read the figures", async ({
+  page,
+}) => {
+  await page.goto(REPORT);
+  const steps = section(page, "Next steps").getByRole("list", {
+    name: "Most important open actions",
+  });
+
+  await expect(steps.getByRole("listitem")).toHaveCount(4);
+  await expect(steps.getByRole("listitem").first()).toContainText(
+    "habit tracker",
+  );
+  await expect(section(page, "How to read this")).toContainText(">200");
+});
+
+test("prints nothing private on screen or on paper", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [PRIVATE_REPORT_COOKIE]: "1" });
+  await page.goto(REPORT);
+  const main = page.locator("main");
+  await expect(
+    section(page, "Listing")
+      .getByRole("listitem")
+      .filter({ hasText: "Keyword field" }),
+  ).toContainText("2 problems found");
+  await expect(section(page, "Next steps").getByRole("listitem")).toHaveCount(
+    5,
+  );
+  await expect(printButton(page)).not.toHaveAttribute("aria-disabled", "true");
+
+  for (const media of ["screen", "print"] as const) {
+    await page.emulateMedia({ media });
+    for (const word of PRIVATE_WORDS) {
+      await expect(main).not.toContainText(word);
+    }
+  }
+});
+
+test("says in one sentence what an app has none of", async ({ page }) => {
+  await page.goto("/apps/app-2/report");
+
+  await expect(
+    section(page, "Competitors").getByText(/^No competitor is tracked/),
+  ).toBeVisible();
+  await expect(section(page, "Competitors").getByRole("table")).toHaveCount(0);
+  await expect(
+    section(page, "Ratings and reviews").getByText(/^No review is stored yet/),
+  ).toBeVisible();
+  await expect(
+    section(page, "Next steps").getByText(
+      "No action of high or critical priority is open.",
     ),
   ).toBeVisible();
 });

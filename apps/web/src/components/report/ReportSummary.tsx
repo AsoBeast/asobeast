@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import type { AppAuditResult, AuditFactorResult } from "@asobeast/shared";
 import { PriorityWord } from "@/components/actions/PriorityWord";
@@ -17,17 +16,12 @@ import {
 import { topFixes } from "@/components/audit/top-fixes";
 import { ScoreRing } from "@/components/ui/score-ring";
 import { formatMeasure } from "@/lib/format";
-import { ReportBlock, ReportNote } from "./ReportBlock";
+import { REPORT_ROW, ReportList } from "./ReportList";
 import { weakestFactors } from "./report-lists";
 import { fieldKeywords, printedFix, type PrintedFix } from "./report-privacy";
 import type { ReportReads } from "./report-reads";
 
 const FIRST_FIXES = 5;
-
-const LIST = "flex list-none flex-col p-0";
-
-const ROW =
-  "grid gap-x-3 gap-y-0.5 border-b border-border-subtle py-2 text-dense last:border-b-0";
 
 function Score({ audit }: { audit: AppAuditResult }) {
   const { overall, grade, confidence, potential } = audit;
@@ -58,33 +52,9 @@ function Score({ audit }: { audit: AppAuditResult }) {
   );
 }
 
-function SummaryList({
-  title,
-  empty,
-  children,
-}: {
-  title: string;
-  empty: string | null;
-  children: ReactNode;
-}) {
-  return (
-    <ReportBlock title={title}>
-      {(headingId) =>
-        empty === null ? (
-          <ol aria-labelledby={headingId} className={LIST}>
-            {children}
-          </ol>
-        ) : (
-          <ReportNote>{empty}</ReportNote>
-        )
-      }
-    </ReportBlock>
-  );
-}
-
 function ProblemRow({ factor }: { factor: AuditFactorResult }) {
   return (
-    <li className={`${ROW} grid-cols-[minmax(0,1fr)_auto_4rem]`}>
+    <li className={`${REPORT_ROW} grid-cols-[minmax(0,1fr)_auto_4rem]`}>
       <span className="font-medium wrap-anywhere">{factor.label}</span>
       <span className="text-muted-foreground">
         {STATUS_LABEL[scoreStatus(factor.score)]}
@@ -98,7 +68,7 @@ function ProblemRow({ factor }: { factor: AuditFactorResult }) {
 
 function FixRow({ item }: { item: PrintedFix }) {
   return (
-    <li className={`${ROW} grid-cols-[4rem_minmax(0,1fr)_auto]`}>
+    <li className={`${REPORT_ROW} grid-cols-[4rem_minmax(0,1fr)_auto]`}>
       <span>
         {item.impact ? <PriorityWord priority={item.impact} /> : null}
       </span>
@@ -142,15 +112,15 @@ export function ReportSummary({ reads }: { reads: ReportReads }) {
   return (
     <>
       <Score audit={audit} />
-      <SummaryList
+      <ReportList
         title="Main problems"
         empty={problems.length === 0 ? noProblem(audit) : null}
       >
         {problems.map((factor) => (
           <ProblemRow key={factor.id} factor={factor} />
         ))}
-      </SummaryList>
-      <SummaryList
+      </ReportList>
+      <ReportList
         title="What to do first"
         empty={
           fixes.length === 0 ? "No change is waiting on you right now." : null
@@ -162,7 +132,7 @@ export function ReportSummary({ reads }: { reads: ReportReads }) {
             item={printedFix(fix, audit.factors, hidden)}
           />
         ))}
-      </SummaryList>
+      </ReportList>
     </>
   );
 }
