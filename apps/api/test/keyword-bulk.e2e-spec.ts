@@ -5,6 +5,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { KeywordSource, PrismaClient, Store } from '@prisma/client';
 import {
+  ApiErrorEnvelope,
   KEYWORD_BULK_CHANGE_LIMIT,
   KEYWORD_TAGS_MAX,
   KeywordBulkRequest,
@@ -412,6 +413,20 @@ describe('KeywordsController bulk change (e2e)', () => {
       ['brand', 'core'],
       ['brand', 'core'],
     ]);
+  });
+
+  it('says that the tag is missing', async () => {
+    const primary = await seedApp();
+
+    const refused = await bulk(
+      primary.id,
+      { action: 'tag', keywordIds: ['kw-1'] },
+      400,
+    );
+
+    expect((refused.body as ApiErrorEnvelope).message).toContain(
+      'tag must be a string',
+    );
   });
 
   it('never tags a keyword another app tracks', async () => {

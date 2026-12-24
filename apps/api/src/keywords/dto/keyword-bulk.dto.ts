@@ -43,6 +43,7 @@ export class KeywordBulkDto implements KeywordBulkRequest {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? normalizeKeywordTag(value) : value,
   )
+  @IsString()
   @Validate(KeywordTagConstraint)
   tag?: string;
 }
