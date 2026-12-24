@@ -547,28 +547,22 @@ for (const [state, sentence] of [
   });
 }
 
-test("gives a competitor that was never checked no visibility", async ({
+test("gives only a competitor that was never checked no visibility", async ({
   page,
   context,
 }) => {
-  await seedCookies(context, { [GAP_STATE_COOKIE]: "not-compared" });
+  await seedCookies(context, { [GAP_STATE_COOKIE]: "new-rival" });
   await page.goto(REPORT);
-  const standing = section(page, "Competitors").getByRole("table", {
-    name: "Visibility and rating",
-  });
+  const visibilityOf = (name: RegExp) =>
+    section(page, "Competitors")
+      .getByRole("table", { name: "Visibility and rating" })
+      .getByRole("row", { name })
+      .getByRole("cell")
+      .nth(1);
 
-  await expect(
-    standing
-      .getByRole("row", { name: /^Rival Focus/ })
-      .getByRole("cell")
-      .nth(1),
-  ).toHaveText("—Not checked yet");
-  await expect(
-    standing
-      .getByRole("row", { name: /\(you\)/ })
-      .getByRole("cell")
-      .nth(1),
-  ).toHaveText("62.4");
+  await expect(visibilityOf(/^New Rival/)).toHaveText("—Not checked yet");
+  await expect(visibilityOf(/^Rival Focus/)).toHaveText("58.1");
+  await expect(visibilityOf(/\(you\)/)).toHaveText("62.4");
 });
 
 test("says which competitor is delisted", async ({ page, context }) => {

@@ -27,7 +27,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatMeasure, formatRating } from "@/lib/format";
-import { gapEmpty, gapRows } from "@/lib/gap-lists";
+import { gapRows } from "@/lib/gap-lists";
 import { gapSentence, NO_COMPETITOR } from "./gap-sentence";
 import { KEYWORD_CELL } from "./KeywordTable";
 import { AppName, Missing } from "./report-cells";
@@ -56,12 +56,10 @@ function Standing({
   rows,
   note,
   nameNote,
-  rivalsChecked,
 }: {
   rows: PositionMapPoint[];
   note: string;
   nameNote: NameNote;
-  rivalsChecked: boolean;
 }) {
   return (
     <ReportBlock title={STANDING} note={note}>
@@ -87,10 +85,10 @@ function Standing({
                     <AppName name={row.name} note={nameNote(row)} />
                   </TableCell>
                   <TableCell numeric>
-                    {row.isYou || rivalsChecked ? (
-                      formatMeasure(row.visibility)
-                    ) : (
+                    {row.checked === false ? (
                       <Missing label="Not checked yet" />
+                    ) : (
+                      formatMeasure(row.visibility)
                     )}
                   </TableCell>
                   <TableCell numeric>
@@ -268,7 +266,6 @@ export function ReportCompetitors({
         rows={rows}
         note={shortenedLine(rivals, "competitor")}
         nameNote={nameNote}
-        rivalsChecked={gapEmpty(analysis.gaps.coverage, "") !== "notCompared"}
       />
       <ListingTexts
         listings={rows.flatMap(({ appId }) => listings.get(appId) ?? [])}
