@@ -174,6 +174,7 @@ export const titleChecks = (context: AuditContext): RubricCheck[] => {
   const titleLint = policyIssues(
     lintTitle(context.title, TITLE_LIMIT, context.store, {
       ownNames: context.ownNames,
+      languages: [...context.languages],
     }),
   );
   const titles = competitorTitles(context);

@@ -104,7 +104,7 @@ test("a crowded workspace opens the detail of its own actions", async ({
   ).toHaveText(/^Retire "phrase 2"/);
 });
 
-test("a lint action in another market charts its own store rule problems", async ({
+test("a lint action in another market charts its own text problems", async ({
   page,
   context,
 }) => {
@@ -113,7 +113,7 @@ test("a lint action in another market charts its own store rule problems", async
 
   const dialog = page.getByRole("dialog");
   const chart = dialog.getByRole("region", {
-    name: "Store rule problems over time",
+    name: "Listing text problems over time",
   });
   await expect(chart.locator("svg").first()).toBeVisible();
   await expect(chart.locator(".recharts-yAxis-tick-labels")).not.toContainText(

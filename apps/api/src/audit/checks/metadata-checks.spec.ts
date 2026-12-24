@@ -545,6 +545,19 @@ describe('subtitleChecks', () => {
     ).toBe('Add a subtitle');
   });
 
+  it('never calls a function word of the listing a repeated title word', () => {
+    const policyOf = (languages: string[]) =>
+      checkOf(
+        titleChecks(
+          appStoreContext({ title: 'Juego de cartas de mesa', languages }),
+        ),
+        'title-policy',
+      )?.score;
+
+    expect(policyOf([])).toBeLessThan(10);
+    expect(policyOf(['es'])).toBe(10);
+  });
+
   it('subtitle advice names only the missing words', () => {
     const checks = subtitleChecks(
       appStoreContext({
@@ -1008,6 +1021,22 @@ describe('advice that adds a keyword to the listing', () => {
     expect(adviceOf(rival('generic'))).toContain(
       `Put \u201c${BRAND}\u201d in your title`,
     );
+  });
+});
+
+describe('subtitle repetition in the language of the listing', () => {
+  it('never tells a Portuguese listing to replace a filler word', () => {
+    const repetition = (languages: string[]) =>
+      subtitleChecks(
+        appStoreContext({
+          title: 'Treino em Casa',
+          subtitle: 'Fique em forma sem academia',
+          languages,
+        }),
+      ).find((item) => item.id === 'subtitle-no-repetition');
+
+    expect(repetition(['pt'])).toMatchObject({ status: 'pass', advice: null });
+    expect(repetition([])?.advice?.title).toContain('em');
   });
 });
 

@@ -650,3 +650,64 @@ describe('lintDescription', () => {
     expect(rules(lintDescription('x'.repeat(4001)))).toContain('over-limit');
   });
 });
+
+describe('repeats of words too small to matter', () => {
+  const repeated = (
+    title: string,
+    subtitle: string,
+    languages: string[] = [],
+  ) =>
+    lintSubtitle(subtitle, { titleWords: [title], languages })
+      .filter((issue) => issue.rule === 'repeats-title-word')
+      .map((issue) => issue.offendingText);
+
+  it.each([
+    ['AT&T', 'Manage your AT&T account'],
+    ['C/C++ Compiler', 'Run C code anywhere'],
+    ['Учёт и бюджет', 'Доходы и расходы'],
+  ])('never flags a lone letter shared with "%s"', (title, subtitle) => {
+    expect(
+      repeated(title, subtitle).filter((word) => word?.length === 1),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['Treino em Casa', 'Fique em forma', ['pt']],
+    ['Rezepte für alle', 'Kochen für Freunde', ['de']],
+    ['Погода на неделю', 'Карта на месяц', ['ru']],
+  ])(
+    'never flags the filler word "%s" shares with "%s"',
+    (title, subtitle, languages) => {
+      expect(repeated(title, subtitle, languages)).toEqual([]);
+    },
+  );
+
+  it('still flags a word that is filler only in another language', () => {
+    expect(repeated('Men Fitness', 'Workouts for men', ['pt'])).toEqual([
+      'men',
+    ]);
+  });
+
+  it('still flags a real word, a digit and a lone character without case', () => {
+    expect(repeated('Treino em Casa', 'Casa em forma', ['pt'])).toEqual([
+      'casa',
+    ]);
+    expect(repeated('Level 7', 'Reach 7 today')).toEqual(['7']);
+    expect(repeated('猫 日記', '猫 写真')).toEqual(['猫']);
+  });
+
+  it('reads the languages in every field that compares words', () => {
+    const context = { titleWords: ['Treino em Casa'], languages: ['pt'] };
+    const rulesOf = (issues: LintIssue[]) => issues.map((issue) => issue.rule);
+
+    expect(rulesOf(lintKeywordField('em,forma', context))).not.toContain(
+      'repeats-title-word',
+    );
+    expect(
+      rulesOf(lintShortDescription('Fique em forma em casa', context)),
+    ).not.toContain('keyword-stuffing');
+    expect(
+      rulesOf(lintTitle('Fique em forma em dia', 30, 'APP_STORE', context)),
+    ).not.toContain('keyword-stuffing');
+  });
+});
