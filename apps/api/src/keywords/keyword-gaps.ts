@@ -1,5 +1,4 @@
 import { KeywordComparisonRow } from '@asobeast/shared';
-import { Prisma } from '@prisma/client';
 import { addDays, utcToday } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -11,12 +10,23 @@ export function positionKey(appId: string, keywordId: string): string {
   return `${appId}:${keywordId}`;
 }
 
-async function newestPositions(
+interface OlderCheck {
+  keywordId: string;
+  position: number | null;
+}
+
+async function recentPositions(
   prisma: PrismaService,
-  where: Prisma.KeywordRankingWhereInput,
+  appIds: string[],
+  keywordIds: string[],
+  from: Date,
 ): Promise<Map<string, number | null>> {
   const rankings = await prisma.keywordRanking.findMany({
-    where,
+    where: {
+      appId: { in: appIds },
+      keywordId: { in: keywordIds },
+      date: { gte: from },
+    },
     orderBy: { date: 'desc' },
     select: { appId: true, keywordId: true, position: true },
   });
@@ -30,6 +40,21 @@ async function newestPositions(
   return newest;
 }
 
+function lastChecksBefore(
+  prisma: PrismaService,
+  appId: string,
+  keywordIds: string[],
+  before: Date,
+): Promise<OlderCheck[]> {
+  return prisma.$queryRaw<OlderCheck[]>`
+    SELECT DISTINCT ON ("keywordId") "keywordId", "position"
+    FROM "KeywordRanking"
+    WHERE "appId" = ${appId}
+      AND "keywordId" = ANY(${keywordIds}::text[])
+      AND "date" < ${before}::date
+    ORDER BY "keywordId", "date" DESC`;
+}
+
 export async function latestPositions(
   prisma: PrismaService,
   appIds: string[],
@@ -39,26 +64,18 @@ export async function latestPositions(
     return new Map();
   }
   const recentFrom = addDays(utcToday(), -RECENT_CHECK_DAYS);
-  const latest = await newestPositions(prisma, {
-    appId: { in: appIds },
-    keywordId: { in: keywordIds },
-    date: { gte: recentFrom },
-  });
-  const missing = keywordIds.flatMap((keywordId) =>
-    uncheckedApps(latest, appIds, keywordId).map((appId) => ({
-      appId,
-      keywordId,
-    })),
-  );
-  if (missing.length === 0) {
-    return latest;
+  const latest = await recentPositions(prisma, appIds, keywordIds, recentFrom);
+  for (const appId of appIds) {
+    const missed = keywordIds.filter(
+      (keywordId) => !latest.has(positionKey(appId, keywordId)),
+    );
+    if (missed.length === 0) continue;
+    const older = await lastChecksBefore(prisma, appId, missed, recentFrom);
+    for (const { keywordId, position } of older) {
+      latest.set(positionKey(appId, keywordId), position);
+    }
   }
-  const older = await newestPositions(prisma, {
-    appId: { in: [...new Set(missing.map(({ appId }) => appId))] },
-    keywordId: { in: [...new Set(missing.map(({ keywordId }) => keywordId))] },
-    date: { lt: recentFrom },
-  });
-  return new Map([...older, ...latest]);
+  return latest;
 }
 
 export function isGap(
