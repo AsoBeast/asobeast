@@ -1,4 +1,9 @@
-import { formatRankPosition } from "@asobeast/shared";
+import {
+  formatRankPosition,
+  listsNoApps,
+  NO_APPS_LABEL,
+  NO_APPS_SENTENCE,
+} from "@asobeast/shared";
 import { lastRankedLine } from "@/components/keywords/PositionReadout";
 import { GradedNumber } from "@/components/ui/graded";
 import { grade, type GradeMetric } from "@/lib/grade";
@@ -9,6 +14,15 @@ export function Missing({ label }: { label: string }) {
     <span className="text-muted-foreground">
       <span aria-hidden>—</span>
       <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+function NoApps() {
+  return (
+    <span title={NO_APPS_SENTENCE} className="pr-3">
+      <span aria-hidden>{NO_APPS_LABEL}</span>
+      <span className="sr-only">{`${NO_APPS_LABEL}: ${NO_APPS_SENTENCE}`}</span>
     </span>
   );
 }
@@ -27,18 +41,21 @@ export function PositionFigure({
   if (position === null && depth === null) {
     return <Missing label="Not checked yet" />;
   }
-  const figure = (
-    <GradedNumber
-      value={
-        depth === null
-          ? String(position)
-          : formatRankPosition(position, depth, resultCount)
-      }
-      grade={grade("position", position)}
-      label="Position"
-      aligned
-    />
-  );
+  const figure =
+    position === null && listsNoApps(resultCount) ? (
+      <NoApps />
+    ) : (
+      <GradedNumber
+        value={
+          depth === null
+            ? String(position)
+            : formatRankPosition(position, depth, resultCount)
+        }
+        grade={grade("position", position)}
+        label="Position"
+        aligned
+      />
+    );
   if (lost === null) return figure;
   return (
     <span className="flex flex-col items-end leading-tight">
