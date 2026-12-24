@@ -2,6 +2,7 @@ import { Store } from '@prisma/client';
 import {
   contentWordsOf,
   CoverageFieldStatus,
+  freeWordsOf,
   MetadataField,
 } from '@asobeast/shared';
 import { ListingTexts, LocalizedTexts } from '../apps/listing-texts';
@@ -134,6 +135,7 @@ export function anotherSpellingFinder(
   return ({ text, country }) => {
     const phrase = spellingKey(text);
     const words = contentWordsOf(text).map(spellingKey);
+    if (words.some((word) => freeWordsOf(word).size > 0)) return false;
     const splits = app.store === Store.APP_STORE && words.length > 0;
     return listingsOf(country).some(
       ({ surfaces, covers }) =>

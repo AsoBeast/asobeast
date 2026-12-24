@@ -103,12 +103,11 @@ export function actionCoverageOf({
   strongSplit,
   otherSpelling,
 }: JudgedListingCoverage): ActionCoverageRow[] {
-  return coverage.map((row) => {
-    if (strongSplit.has(row.keywordId)) return { ...row, strongSplit: true };
-    return otherSpelling.has(row.keywordId)
-      ? { ...row, otherSpelling: true }
-      : row;
-  });
+  return coverage.map((row) => ({
+    ...row,
+    ...(strongSplit.has(row.keywordId) ? { strongSplit: true } : {}),
+    ...(otherSpelling.has(row.keywordId) ? { otherSpelling: true } : {}),
+  }));
 }
 
 export function auditedTexts(

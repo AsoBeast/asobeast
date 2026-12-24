@@ -203,7 +203,7 @@ describe('buildListingAudit', () => {
     expect(built.coverage[0]).not.toHaveProperty('strongSplit');
     const rows = actionCoverageOf(built);
     expect(rows[0]).toEqual({ ...built.coverage[0], strongSplit: true });
-    expect(rows[1]).toBe(built.coverage[1]);
+    expect(rows[1]).toEqual(built.coverage[1]);
   });
 });
 
@@ -268,10 +268,13 @@ describe('a keyword the listing holds in another spelling', () => {
     ).toBe(true);
   });
 
-  it('never reads a word that folds into a free word as held', () => {
-    expect(
-      heldElsewhere(Store.APP_STORE, { title: 'Vert Lab' }, 'thé vert'),
-    ).toBe(false);
+  it.each([
+    ['Vert Lab', 'thé vert'],
+    ['The Vert Lab', 'thé vert'],
+    ['The Tea Lab', 'thé'],
+  ])('never reads the free words of %s as %s', (title, keyword) => {
+    expect(heldElsewhere(Store.APP_STORE, { title }, keyword)).toBe(false);
+    expect(heldElsewhere(Store.GOOGLE_PLAY, { title }, keyword)).toBe(false);
   });
 
   it('never reads a different word as another spelling', () => {

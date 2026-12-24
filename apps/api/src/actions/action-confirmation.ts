@@ -50,8 +50,10 @@ const reachedTopTenOrStrongField: FixProof = (app, subject, now) => {
 const backAtItsPosition: FixProof = (app, subject, now) =>
   ranksWithin(app, subject, now, subject.facts?.previousPosition ?? SERP_DEPTH);
 
-const heldByTheListing: FixProof = (app, subject) =>
-  coverageOf(app, subject)?.uncovered === false;
+const heldByTheListing: FixProof = (app, subject) => {
+  const row = coverageOf(app, subject);
+  return row?.uncovered === false || row?.otherSpelling === true;
+};
 
 const fieldShowsNoError: FixProof = (app, subject) => {
   const field = lintFieldIn(subject);
