@@ -85,15 +85,16 @@ const checkRule = () => {
     ESTIMATES_CHECK_RULE;
   return `For both stores:
 
+- Only complete months from ${firstMonth} on are compared.
 - A month counts for a phrase only when its position was checked on at least ${percent(minCheckedDaysShare)} of its days. A day the app was not found adds nothing.
 - Each keyword's current popularity is used for every month.
 - An app that is tracked more than once counts once.
 
-On Google Play, the store names search terms and their installs month by month. Estimates summed over each day's position are compared with them, for generic phrases, in complete months from ${firstMonth} on.
+On Google Play, the store names search terms and their installs month by month. Estimates summed over each day's position are compared with them, for generic phrases.
 
 - Only apps with at least ${percent(GOOGLE_PLAY.minTrackedInstallShare)} of their installs in the storefronts they track are compared.
 - A phrase ranked in the first ${GOOGLE_PLAY.wellRankedPosition} that the store did not name is counted apart, as neither inside nor outside the range.
-- So is a phrase the store named while the estimate was zero, because the app was not found or the keyword has no popularity.
+- So is a phrase the store named while the estimate was zero, because the app was not found or the keyword's popularity is 0.
 
 A store passes with at least ${GOOGLE_PLAY.minPairs} app and phrase pairs from at least ${GOOGLE_PLAY.minApps} apps, at least ${percent(GOOGLE_PLAY.minInsideShare)} of them inside the range, a median of measured over the middle of the range between ${GOOGLE_PLAY.minMedianRatio} and ${GOOGLE_PLAY.maxMedianRatio}, and a rank correlation of at least ${GOOGLE_PLAY.minRankCorrelation}.
 
