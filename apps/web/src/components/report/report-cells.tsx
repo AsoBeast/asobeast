@@ -1,6 +1,8 @@
 import { formatRankPosition } from "@asobeast/shared";
+import { lastRankedLine } from "@/components/keywords/PositionReadout";
 import { GradedNumber } from "@/components/ui/graded";
 import { grade, type GradeMetric } from "@/lib/grade";
+import type { LostPosition } from "@/lib/keyword-checks";
 
 export function Missing({ label }: { label: string }) {
   return (
@@ -15,15 +17,17 @@ export function PositionFigure({
   position,
   depth,
   resultCount,
+  lost = null,
 }: {
   position: number | null;
   depth: number | null;
   resultCount?: number | null;
+  lost?: LostPosition | null;
 }) {
   if (position === null && depth === null) {
     return <Missing label="Not checked yet" />;
   }
-  return (
+  const figure = (
     <GradedNumber
       value={
         depth === null
@@ -34,6 +38,16 @@ export function PositionFigure({
       label="Position"
       aligned
     />
+  );
+  if (lost === null) return figure;
+  return (
+    <span className="flex flex-col items-end leading-tight">
+      {figure}
+      <span
+        title={lost.on ? lastRankedLine(lost.position, lost.on) : undefined}
+        className="pr-3 text-tick text-faint-foreground"
+      >{`was #${lost.position}`}</span>
+    </span>
   );
 }
 
