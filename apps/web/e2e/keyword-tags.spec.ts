@@ -269,10 +269,12 @@ test.describe("bulk tagging", () => {
     await page.getByRole("textbox", { name: "Tag to add or remove" }).fill(tag);
   }
 
-  const patches = (page: Page) => {
+  const keywordWrites = (page: Page) => {
     const sent: unknown[] = [];
     page.on("request", (request) => {
-      if (request.method() === "PATCH") sent.push(request.postDataJSON());
+      if (request.method() !== "GET" && request.url().includes("/keywords/")) {
+        sent.push(request.postDataJSON());
+      }
     });
     return sent;
   };
@@ -282,7 +284,7 @@ test.describe("bulk tagging", () => {
     request,
   }) => {
     await seedTags(request, "kw-2", ["core"]);
-    const sent = patches(page);
+    const sent = keywordWrites(page);
     await tagSelection(
       page,
       ["focus timer", "pomodoro", "study timer"],
@@ -292,7 +294,12 @@ test.describe("bulk tagging", () => {
     await page.getByRole("button", { name: "Add to 2 keywords" }).click();
 
     await expect(page.getByText("Tagged 2 keywords")).toBeVisible();
-    expect(sent).toEqual([{ tags: ["core"] }, { tags: ["core"] }]);
+    expect(sent).toEqual([
+      { action: "tag", keywordIds: ["kw-1", "kw-3"], tag: "core" },
+    ]);
+    await expect(
+      row(page, "study timer").getByRole("group", { name: "Tags: core" }),
+    ).toBeVisible();
   });
 
   test("keeps focus in the table after a tag is applied", async ({
@@ -414,7 +421,7 @@ test.describe("bulk tagging", () => {
   }) => {
     await seedTags(request, "kw-1", ["core"]);
     await seedTags(request, "kw-2", ["core", "brand"]);
-    const sent = patches(page);
+    const sent = keywordWrites(page);
     await tagSelection(
       page,
       ["focus timer", "pomodoro", "study timer"],
@@ -424,7 +431,30 @@ test.describe("bulk tagging", () => {
     await page.getByRole("button", { name: "Remove from 2 keywords" }).click();
 
     await expect(page.getByText("Untagged 2 keywords")).toBeVisible();
-    expect(sent).toEqual([{ tags: [] }, { tags: ["brand"] }]);
+    expect(sent).toEqual([
+      { action: "untag", keywordIds: ["kw-1", "kw-2"], tag: "core" },
+    ]);
+  });
+
+  test("keeps the selection when the tag could not be saved", async ({
+    page,
+  }) => {
+    await page.context().addCookies([
+      {
+        name: "e2e-fail-keyword-bulk",
+        value: "1",
+        domain: "localhost",
+        path: "/",
+      },
+    ]);
+    await tagSelection(page, ["focus timer", "pomodoro"], "launch");
+
+    await page.getByRole("button", { name: "Add to 2 keywords" }).click();
+
+    await expect(page.getByText("Could not tag 2 keywords")).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "Bulk keyword actions" }),
+    ).toContainText("2 selected");
   });
 
   test("names a keyword skipped at the tag limit", async ({

@@ -6,6 +6,7 @@ import {
   isKeywordTag,
   KEYWORD_TAGS_MAX,
   normalizeKeywordTag,
+  type KeywordTagAction,
   type TrackedKeywordItem,
 } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
@@ -16,12 +17,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  bulkTagChanges,
-  tagSuggestions,
-  type BulkTagChange,
-  type BulkTagMode,
-} from "@/lib/keyword-tags";
+import { bulkTagTargets, tagSuggestions } from "@/lib/keyword-tags";
 
 const keywordsCount = (count: number) =>
   `${count} keyword${count === 1 ? "" : "s"}`;
@@ -35,18 +31,21 @@ export function BulkTagPopover({
   keywords: readonly TrackedKeywordItem[];
   marketTags: readonly string[];
   disabled: boolean;
-  onApply: (changes: BulkTagChange[], mode: BulkTagMode) => void;
+  onApply: (
+    action: KeywordTagAction,
+    keywordIds: string[],
+    tag: string,
+  ) => void;
 }) {
   const inputId = useId();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const tag = normalizeKeywordTag(input);
   const valid = isKeywordTag(tag);
-  const add = bulkTagChanges(keywords, tag, "add");
-  const remove = bulkTagChanges(keywords, tag, "remove");
+  const { taggable, tagged, atLimit } = bulkTagTargets(keywords, tag);
 
-  function apply(changes: BulkTagChange[], mode: BulkTagMode) {
-    onApply(changes, mode);
+  function apply(action: KeywordTagAction, keywordIds: string[]) {
+    onApply(action, keywordIds, tag);
     setOpen(false);
     setInput("");
   }
@@ -95,26 +94,26 @@ export function BulkTagPopover({
             ))}
           </div>
         </div>
-        {valid && add.atLimit.length > 0 ? (
+        {valid && atLimit.length > 0 ? (
           <p className="text-caption text-muted-foreground">
-            {`Skips ${keywordsCount(add.atLimit.length)} at the ${KEYWORD_TAGS_MAX} tag limit: ${add.atLimit.join(", ")}`}
+            {`Skips ${keywordsCount(atLimit.length)} at the ${KEYWORD_TAGS_MAX} tag limit: ${atLimit.join(", ")}`}
           </p>
         ) : null}
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
-            disabled={!valid || add.changes.length === 0}
-            onClick={() => apply(add.changes, "add")}
+            disabled={!valid || taggable.length === 0}
+            onClick={() => apply("tag", taggable)}
           >
-            Add to {keywordsCount(add.changes.length)}
+            Add to {keywordsCount(taggable.length)}
           </Button>
           <Button
             size="sm"
             variant="outline"
-            disabled={!valid || remove.changes.length === 0}
-            onClick={() => apply(remove.changes, "remove")}
+            disabled={!valid || tagged.length === 0}
+            onClick={() => apply("untag", tagged)}
           >
-            Remove from {keywordsCount(remove.changes.length)}
+            Remove from {keywordsCount(tagged.length)}
           </Button>
         </div>
       </PopoverContent>
