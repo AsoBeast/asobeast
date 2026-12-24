@@ -8,9 +8,12 @@ const named = (...names: string[]) => names.map((name) => ({ name }));
 
 describe('StatisticsRefresh', () => {
   const build = () => {
+    const tx = { $executeRaw: jest.fn().mockResolvedValue(0) };
     const prisma = {
       $queryRaw: jest.fn().mockResolvedValue([]),
-      $executeRaw: jest.fn().mockResolvedValue(0),
+      withTransaction: jest.fn((run: (client: typeof tx) => Promise<void>) =>
+        run(tx),
+      ),
     };
     const refresh = new StatisticsRefresh(
       prisma as unknown as PrismaService,
@@ -29,7 +32,7 @@ describe('StatisticsRefresh', () => {
 
     await refresh.refresh();
 
-    expect(prisma.$executeRaw).not.toHaveBeenCalled();
+    expect(prisma.withTransaction).not.toHaveBeenCalled();
     expect(log).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
   });
@@ -40,7 +43,7 @@ describe('StatisticsRefresh', () => {
 
     await refresh.refresh();
 
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
+    expect(prisma.withTransaction).toHaveBeenCalledTimes(2);
     expect(log).toHaveBeenCalledWith(
       'refreshed the planner statistics of SerpEntry, AppSnapshot',
     );
@@ -53,7 +56,7 @@ describe('StatisticsRefresh', () => {
     prisma.$queryRaw
       .mockResolvedValueOnce(named('SerpEntry', 'AppSnapshot'))
       .mockResolvedValueOnce(named('SerpEntry'));
-    prisma.$executeRaw.mockRejectedValueOnce(failure);
+    prisma.withTransaction.mockRejectedValueOnce(failure);
 
     await refresh.refresh();
 
@@ -67,12 +70,29 @@ describe('StatisticsRefresh', () => {
   it('tries a table that failed again at the next look', async () => {
     const { refresh, prisma } = build();
     prisma.$queryRaw.mockResolvedValue(named('SerpEntry'));
-    prisma.$executeRaw.mockRejectedValueOnce(new Error('statement timeout'));
+    prisma.withTransaction.mockRejectedValueOnce(
+      new Error('statement timeout'),
+    );
 
     await refresh.refresh();
     await refresh.refresh();
 
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
+    expect(prisma.withTransaction).toHaveBeenCalledTimes(2);
+  });
+
+  it('tries a table that failed again although the server recorded it', async () => {
+    const { refresh, prisma, log } = build();
+    prisma.$queryRaw.mockResolvedValueOnce(named('SerpEntry'));
+    prisma.withTransaction.mockRejectedValueOnce(new Error('connection lost'));
+
+    await refresh.refresh();
+    await refresh.refresh();
+    await refresh.refresh();
+
+    expect(prisma.withTransaction).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledWith(
+      'refreshed the planner statistics of SerpEntry',
+    );
   });
 
   it('leaves a table the server ignored alone until the next start', async () => {
@@ -82,7 +102,7 @@ describe('StatisticsRefresh', () => {
     await refresh.refresh();
     await refresh.refresh();
 
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.withTransaction).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledTimes(1);
   });
 

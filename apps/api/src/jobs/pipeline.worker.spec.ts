@@ -327,16 +327,22 @@ describe('PipelineWorker', () => {
   });
 
   it.each(['registerSchedules', 'recheckSchedules'] as const)(
-    'refreshes lost planner statistics in %s, after the missed day',
+    'refreshes lost planner statistics in %s, once the missed day is caught up',
     async (step) => {
       const { worker, dailyRunner, statistics } = build();
-
-      await worker[step]();
-
-      expect(statistics.refresh).toHaveBeenCalledTimes(1);
-      expect(dailyRunner.catchUp.mock.invocationCallOrder[0]).toBeLessThan(
-        statistics.refresh.mock.invocationCallOrder[0],
+      let caughtUp!: () => void;
+      dailyRunner.catchUp.mockReturnValue(
+        new Promise<void>((resolve) => (caughtUp = resolve)),
       );
+
+      const finished = worker[step]();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(dailyRunner.catchUp).toHaveBeenCalledTimes(1);
+      expect(statistics.refresh).not.toHaveBeenCalled();
+
+      caughtUp();
+      await finished;
+      expect(statistics.refresh).toHaveBeenCalledTimes(1);
     },
   );
 

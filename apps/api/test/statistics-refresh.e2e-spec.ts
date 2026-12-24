@@ -105,6 +105,27 @@ describe('Statistics refresh (e2e)', () => {
     expect((await analyzedAt()).KeywordMetric).not.toBeNull();
   });
 
+  it('leaves a locked table for the next look instead of waiting for it', async () => {
+    await loseCountersOf('AppSnapshot');
+    await loseCountersOf('SerpEntry');
+
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`
+          LOCK TABLE "AppSnapshot" IN SHARE UPDATE EXCLUSIVE MODE`;
+        await app.get(StatisticsRefresh).refresh();
+      },
+      { timeout: 15_000 },
+    );
+    const whileLocked = await analyzedAt();
+    expect(whileLocked.AppSnapshot).toBeNull();
+    expect(whileLocked.SerpEntry).not.toBeNull();
+
+    await app.get(StatisticsRefresh).refresh();
+
+    expect((await analyzedAt()).AppSnapshot).not.toBeNull();
+  });
+
   it.each(GROWING_TABLES)(
     'lets only the cross tenant role maintain %s',
     async (table) => {

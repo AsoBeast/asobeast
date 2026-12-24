@@ -3,16 +3,20 @@ import { Prisma } from '@prisma/client';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { PrismaService } from '../prisma/prisma.service';
 
-export const GROWING_TABLES = [
+export const GROWING_TABLES: readonly string[] = [
   'SerpEntry',
   'KeywordRanking',
   'KeywordMetric',
   'AppSnapshot',
-] as const;
+];
+
+const LOCK_WAIT = '5s';
+const ANALYZE_TIMEOUT_MS = 5 * 60_000;
 
 @Injectable()
 export class StatisticsRefresh {
   private readonly logger = new Logger(StatisticsRefresh.name);
+  private readonly failed = new Set<string>();
   private readonly ignored = new Set<string>();
 
   constructor(
@@ -32,8 +36,11 @@ export class StatisticsRefresh {
   }
 
   private async refreshUnanalyzed(): Promise<void> {
-    const pending = (await this.unanalyzed()).filter(
-      (table) => !this.ignored.has(table),
+    const unanalyzed = await this.unanalyzed();
+    const pending = GROWING_TABLES.filter(
+      (table) =>
+        !this.ignored.has(table) &&
+        (unanalyzed.includes(table) || this.failed.has(table)),
     );
     const accepted: string[] = [];
     for (const table of pending) {
@@ -67,16 +74,23 @@ export class StatisticsRefresh {
       WHERE schemaname = current_schema()
         AND relname = ANY(${[...GROWING_TABLES]}::text[])
         AND last_analyze IS NULL
-        AND last_autoanalyze IS NULL
-      ORDER BY relname`;
+        AND last_autoanalyze IS NULL`;
     return tables.map(({ name }) => name);
   }
 
   private async analyze(table: string): Promise<boolean> {
     try {
-      await this.prisma.$executeRaw`ANALYZE ${Prisma.raw(`"${table}"`)}`;
+      await this.prisma.withTransaction(
+        async (tx) => {
+          await tx.$executeRaw`SELECT set_config('lock_timeout', ${LOCK_WAIT}, true)`;
+          await tx.$executeRaw`ANALYZE ${Prisma.raw(`"${table}"`)}`;
+        },
+        { timeout: ANALYZE_TIMEOUT_MS },
+      );
+      this.failed.delete(table);
       return true;
     } catch (error) {
+      this.failed.add(table);
       this.logger.error(`could not analyze ${table}`, error);
       return false;
     }
