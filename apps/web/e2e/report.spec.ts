@@ -158,3 +158,102 @@ test("quotes no word of the private keyword field", async ({ page }) => {
   await expect(fixes).toContainText("Keyword field");
   await expect(page.locator("main")).not.toContainText(PRIVATE_FIELD_WORD);
 });
+
+const KEYWORD_COLUMNS = [
+  "Keyword",
+  "Position",
+  "7 days",
+  "Popularity",
+  "Difficulty",
+  "Opportunity",
+];
+
+test("shows visibility, bands, movers and the most popular keywords", async ({
+  page,
+}) => {
+  await page.goto(REPORT);
+  const keywords = section(page, "Keywords");
+
+  await expect(
+    keywords.getByRole("img", { name: /^Search visibility/ }),
+  ).toBeVisible();
+  await expect(
+    keywords.getByRole("list", { name: "Where your keywords rank" }),
+  ).toContainText("#1");
+  await expect(
+    keywords.getByRole("group", { name: "Biggest climbers" }),
+  ).toContainText("focus timer");
+  await expect(
+    keywords.getByRole("group", { name: "Biggest fallers" }),
+  ).toContainText("pomodoro");
+
+  const table = keywords.getByRole("table", { name: "Most popular keywords" });
+  await expect(table.getByRole("columnheader")).toHaveText(KEYWORD_COLUMNS);
+  await expect(table.getByRole("row", { name: /time blocking/ })).toHaveCount(
+    0,
+  );
+  await expect(
+    table.getByRole("row", { name: /productivity app/ }),
+  ).toContainText(">200");
+});
+
+test("shows what the listing misses and what is winnable", async ({ page }) => {
+  await page.goto(REPORT);
+  const opportunities = section(page, "Opportunities");
+
+  await expect(
+    opportunities.getByRole("table", { name: "Not in your listing yet" }),
+  ).toContainText("productivity app");
+  const winnable = opportunities.getByRole("table", { name: "Winnable now" });
+  await expect(winnable).toContainText("Rival Focus");
+  await expect(
+    opportunities.getByText("1 keyword", { exact: true }),
+  ).toBeVisible();
+});
+
+test("says how much of a long keyword list is shown", async ({ page }) => {
+  await page.goto("/apps/app-bulk/report");
+  const table = section(page, "Keywords").getByRole("table", {
+    name: "Most popular keywords",
+  });
+
+  await expect(table.getByRole("row")).toHaveCount(26);
+  await expect(
+    section(page, "Keywords").getByText(/^25 of [\d,]+ keywords$/),
+  ).toBeVisible();
+});
+
+test("says what is still being collected for an app imported today", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-new/report");
+  const keywords = section(page, "Keywords");
+
+  await expect(
+    keywords.getByText(/^Positions are being collected now\./),
+  ).toBeVisible();
+  await expect(keywords.getByText("No visibility recorded yet")).toBeVisible();
+  await expect(
+    keywords.getByRole("row", { name: /break timer/ }),
+  ).toContainText("—");
+  await expect(keywords.getByText("0", { exact: true })).toHaveCount(0);
+});
+
+test("says once that an app without keywords has none", async ({ page }) => {
+  await page.goto("/apps/app-2/report");
+
+  await expect(
+    section(page, "Keywords").getByText(/^No keywords are tracked in /),
+  ).toBeVisible();
+  await expect(section(page, "Keywords").getByRole("table")).toHaveCount(0);
+  await expect(section(page, "Opportunities").getByRole("table")).toHaveCount(
+    0,
+  );
+});
+
+test("never mentions a subtitle for a Google Play app", async ({ page }) => {
+  await page.goto("/apps/app-gp/report");
+  await expect(section(page, "Keywords").getByRole("table")).toBeVisible();
+
+  await expect(page.locator("main")).not.toContainText(/subtitle/i);
+});

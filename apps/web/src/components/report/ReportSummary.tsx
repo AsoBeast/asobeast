@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import type { AppAuditResult, AuditFactorResult } from "@asobeast/shared";
 import { PriorityWord } from "@/components/actions/PriorityWord";
@@ -17,6 +17,7 @@ import {
 import { topFixes } from "@/components/audit/top-fixes";
 import { ScoreRing } from "@/components/ui/score-ring";
 import { formatMeasure } from "@/lib/format";
+import { ReportBlock, ReportNote } from "./ReportBlock";
 import { weakestFactors } from "./report-lists";
 import { printedFix, type PrintedFix } from "./report-privacy";
 import type { ReportReads } from "./report-reads";
@@ -66,20 +67,18 @@ function SummaryList({
   empty: string | null;
   children: ReactNode;
 }) {
-  const headingId = useId();
   return (
-    <div className="flex flex-col gap-1">
-      <h3 id={headingId} className="text-heading">
-        {title}
-      </h3>
-      {empty === null ? (
-        <ol aria-labelledby={headingId} className={LIST}>
-          {children}
-        </ol>
-      ) : (
-        <p className="text-body text-muted-foreground">{empty}</p>
-      )}
-    </div>
+    <ReportBlock title={title}>
+      {(headingId) =>
+        empty === null ? (
+          <ol aria-labelledby={headingId} className={LIST}>
+            {children}
+          </ol>
+        ) : (
+          <ReportNote>{empty}</ReportNote>
+        )
+      }
+    </ReportBlock>
   );
 }
 
