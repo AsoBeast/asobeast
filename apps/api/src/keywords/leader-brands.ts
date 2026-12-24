@@ -24,6 +24,7 @@ import {
   matchesEither,
   namesKeyword,
   OwnIdentity,
+  packagedUnder,
   sameWords,
   startsWith,
 } from './leader-words';
@@ -139,7 +140,10 @@ const isExactName = (leader: SerpLeader, words: readonly string[]) => {
   return spellingsOf(words).some((spelling) => sameWords(name, spelling));
 };
 
-const namesInAnyForm = (leader: SerpLeader, words: readonly string[]) => {
+export const namesInAnyForm = (
+  leader: SerpLeader,
+  words: readonly string[],
+) => {
   const name = leaderBrandWordsOf(leader.title);
   return spellingsOf(words).some(
     (spelling) =>
@@ -149,9 +153,23 @@ const namesInAnyForm = (leader: SerpLeader, words: readonly string[]) => {
   );
 };
 
-const publishesUnderWord = (leader: SerpLeader, words: readonly string[]) =>
+export const publishesUnderWord = (
+  leader: SerpLeader,
+  words: readonly string[],
+) =>
   startsWith(developerWordsOf(leader.developer), words) &&
   holdsInARow(titleWordsOf(leader.title), words);
+
+const keepsPackageName = (
+  leader: SerpLeader,
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+): boolean =>
+  packagedUnder(leader, words.join('')) &&
+  !leaders.some(
+    (other) =>
+      groupKey(other) !== groupKey(leader) && carriesKeyword(other, words),
+  );
 
 export function sharesLeaderName(
   words: readonly string[],
@@ -166,7 +184,9 @@ export function sharesLeaderName(
       .some(
         (leader) =>
           !isOwnLeader(leader, own) &&
-          (namesInAnyForm(leader, words) || publishesUnderWord(leader, words)),
+          (namesInAnyForm(leader, words) ||
+            publishesUnderWord(leader, words) ||
+            keepsPackageName(leader, words, leaders)),
       )
   );
 }

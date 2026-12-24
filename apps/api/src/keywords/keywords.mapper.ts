@@ -28,7 +28,7 @@ import { dropStreakOf } from './keyword-drop-streak';
 import type { RetainedPositionFacts } from './keyword-position-facts';
 import { KeywordFieldIndex, reportedSource } from './keyword-field-index';
 import type { KeywordMarker } from './keyword-marks';
-import { sharesLeaderName } from './leader-brands';
+import { asksOtherApp } from './possible-brand';
 import type { OwnIdentity } from './leader-words';
 
 const DELTA_WINDOW_DAYS = 7;
@@ -327,12 +327,12 @@ export function classFacts(
     leaders,
   });
   const possibleBrand =
-    keywordClass === 'generic' &&
     ownIdentityOf !== undefined &&
-    sharesLeaderName(
+    asksOtherApp(
       contentWords(row.keyword.text),
       leaders,
       ownIdentityOf(row.keyword.country),
+      keywordClass,
     );
   return {
     keywordClass,

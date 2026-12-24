@@ -995,6 +995,41 @@ describe('keyword class', () => {
     });
   });
 
+  it('asks about an own brand keyword that names another developer', () => {
+    const chessCom = {
+      title: 'Chess - Play & Learn',
+      developer: 'Chess.com',
+      storeAppId: 'com.chess',
+    };
+    const itemOf = (text: string) =>
+      toTrackedKeywordItem(
+        row({
+          keyword: {
+            ...row().keyword,
+            text,
+            metrics: [
+              {
+                ...row().keyword.metrics[0],
+                stats: { signals, top10: [chessCom] },
+              },
+            ],
+          },
+        }),
+        {
+          ...facts(''),
+          classOf: jest.fn().mockReturnValue('ownBrand'),
+          ownIdentityOf: () => ({
+            appIds: [],
+            developerWords: [],
+            listingWords: ['chess'],
+          }),
+        },
+      );
+
+    expect(itemOf('chess com').possibleBrand).toBe(true);
+    expect(itemOf('chess puzzles')).not.toHaveProperty('possibleBrand');
+  });
+
   it('ignores a stored value it does not know', () => {
     const classOf = jest.fn().mockReturnValue('generic');
     const item = toTrackedKeywordItem(scored('brand'), {
