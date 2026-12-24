@@ -66,12 +66,16 @@ const required = (name) => {
 };
 
 const latestByCode = async (path) => {
-  const [, rows] = JSON.parse(await readFile(path, "utf8"));
-  return new Map(
-    rows
-      .filter((row) => row.value !== null)
-      .map((row) => [row.country.id.toLowerCase(), row.value]),
-  );
+  const [{ pages }, rows] = JSON.parse(await readFile(path, "utf8"));
+  if (pages !== 1) throw new Error(`${path} holds one page of ${pages}`);
+  const newest = new Map();
+  for (const row of rows.filter(({ value }) => value !== null)) {
+    const code = row.country.id.toLowerCase();
+    if (!newest.has(code) || row.date > newest.get(code).date) {
+      newest.set(code, row);
+    }
+  }
+  return new Map([...newest].map(([code, { value }]) => [code, value]));
 };
 
 const onlinePeople = async () => {
@@ -106,8 +110,12 @@ const monthShares = async (path) => {
   );
   const byName = new Map(rows.map((row) => [row[0], row]));
   return (platform, code) => {
-    const column = columns.get(columnName(code));
-    return column === undefined ? null : Number(byName.get(platform)[column]);
+    const cell = byName.get(platform)[columns.get(columnName(code))];
+    if (cell === undefined || cell === "") return null;
+    if (!Number.isFinite(Number(cell))) {
+      throw new Error(`${path} holds ${cell} as a share of ${platform}`);
+    }
+    return Number(cell);
   };
 };
 

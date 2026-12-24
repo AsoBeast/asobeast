@@ -69,7 +69,7 @@ describe('market size', () => {
   });
 
   it('says which source it was built from and when', () => {
-    expect(['A', 'B', 'C']).toContain(MARKET_SIZE_CAPTURED.option);
+    expect(['A', 'C']).toContain(MARKET_SIZE_CAPTURED.option);
     expect(MARKET_SIZE_CAPTURED.retrievedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
