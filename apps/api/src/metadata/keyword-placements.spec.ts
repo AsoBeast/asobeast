@@ -302,6 +302,18 @@ describe('keywordPlacements', () => {
       expect(blocksFor('best vpn', 'keywordField')).toEqual([]);
     });
 
+    it('blocks a claim of several words only where the field would hold it whole', () => {
+      const titled = (subtitle: string) =>
+        blocksFor(
+          'number one puzzle',
+          'subtitle',
+          texts({ title: 'Number Blocks', subtitle }),
+        );
+
+      expect(titled('Daily challenges')).toEqual([]);
+      expect(titled('Daily number')).toEqual(['policy-term']);
+    });
+
     it('never blocks the word of a fixed phrase', () => {
       const quiz = texts({ title: 'Friend Quiz', subtitle: 'Fun for groups' });
 
