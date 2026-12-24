@@ -20,10 +20,16 @@ export function PositionFigure({
   depth: number | null;
   resultCount?: number | null;
 }) {
-  if (depth === null) return <Missing label="Not checked yet" />;
+  if (position === null && depth === null) {
+    return <Missing label="Not checked yet" />;
+  }
   return (
     <GradedNumber
-      value={formatRankPosition(position, depth, resultCount)}
+      value={
+        depth === null
+          ? String(position)
+          : formatRankPosition(position, depth, resultCount)
+      }
       grade={grade("position", position)}
       label="Position"
       aligned

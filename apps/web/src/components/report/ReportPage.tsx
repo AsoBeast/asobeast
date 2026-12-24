@@ -39,7 +39,7 @@ export function ReportPage({
         title="Keywords"
         failure="The keywords could not be loaded"
       >
-        <ReportKeywords id={id} country={country} reads={reads} />
+        <ReportKeywords country={country} reads={reads} />
       </ReportSection>
       <ReportSection
         title="Opportunities"

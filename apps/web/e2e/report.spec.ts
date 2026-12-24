@@ -92,6 +92,7 @@ test("names a section that failed on screen and on paper, then waits for the ret
 
   await page.emulateMedia({ media: "print" });
   await expect(failure).toBeVisible();
+  await expect(failure.locator("a:visible, button:visible")).toHaveCount(0);
   await page.emulateMedia({ media: "screen" });
 
   await context.clearCookies({ name: "e2e_audit_fail" });
@@ -159,6 +160,66 @@ test("quotes no word of the private keyword field", async ({ page }) => {
   await expect(page.locator("main")).not.toContainText(PRIVATE_FIELD_WORD);
 });
 
+test("lists no keyword that only the private keyword field tracks", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    e2e_field_keywords: encodeURIComponent("pomodoro,productivity app"),
+  });
+  await page.goto(REPORT);
+  const keywords = section(page, "Keywords");
+
+  await expect(
+    keywords.getByText(
+      "2 keywords come only from your private keyword field, so this report does not list them.",
+    ),
+  ).toBeVisible();
+  await expect(
+    keywords.getByRole("table", { name: "Most popular keywords" }),
+  ).toContainText("focus timer");
+  await expect(
+    keywords.getByRole("group", { name: "Biggest fallers" }),
+  ).toHaveCount(0);
+  await expect(
+    section(page, "Opportunities").getByText(
+      "The only keywords here come from your private keyword field.",
+    ),
+  ).toBeVisible();
+  await expect(
+    section(page, "Opportunities").getByRole("table", { name: "Winnable now" }),
+  ).toContainText("study timer");
+
+  for (const media of ["screen", "print"] as const) {
+    await page.emulateMedia({ media });
+    await expect(page.locator("main")).not.toContainText("pomodoro");
+    await expect(page.locator("main")).not.toContainText("productivity app");
+  }
+});
+
+test("never says that no keyword is tracked when the field tracks them all", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { e2e_field_keywords: "all" });
+  await page.goto(REPORT);
+  const keywords = section(page, "Keywords");
+
+  await expect(keywords.getByText(/come only from your private/)).toBeVisible();
+  await expect(keywords.getByRole("table")).toHaveCount(0);
+  await expect(keywords.getByText(/^No keyword/)).toHaveCount(0);
+});
+
+test("holds no link into the instance on paper", async ({ page }) => {
+  await page.goto(REPORT);
+  await expect(
+    section(page, "Keywords").getByRole("group", { name: "Biggest climbers" }),
+  ).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+
+  await expect(page.locator('a[href^="/"]:visible')).toHaveCount(0);
+});
+
 const KEYWORD_COLUMNS = [
   "Keyword",
   "Position",
@@ -206,6 +267,12 @@ test("shows what the listing misses and what is winnable", async ({ page }) => {
   ).toContainText("productivity app");
   const winnable = opportunities.getByRole("table", { name: "Winnable now" });
   await expect(winnable).toContainText("Rival Focus");
+  await expect(
+    winnable.getByRole("row", { name: /productivity app/ }),
+  ).toContainText(">200");
+  await expect(
+    winnable.getByRole("row", { name: /study timer/ }),
+  ).toContainText("150");
   await expect(
     opportunities.getByText("1 keyword", { exact: true }),
   ).toBeVisible();

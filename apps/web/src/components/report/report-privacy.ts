@@ -1,8 +1,59 @@
-import type { AuditFactorResult, AuditRecommendation } from "@asobeast/shared";
+import {
+  isStopword,
+  normalizeText,
+  tokenize,
+  type AuditFactorResult,
+  type AuditRecommendation,
+  type TrackedKeywordItem,
+} from "@asobeast/shared";
 
 const KEYWORD_FIELD_CHECK = "keyword-field-";
 const MOVES_FIELD_WORDS = "subtitle-keyword";
-const KEYWORD_FIELD_LABEL = "Keyword field";
+const UNNAMED_FIX = "A fix from the audit";
+
+const onlyInField = ({ source }: TrackedKeywordItem): boolean =>
+  source === "KEYWORD_FIELD";
+
+export interface FieldKeywords {
+  total: number;
+  ids: ReadonlySet<string>;
+  terms: readonly string[];
+}
+
+export function fieldKeywords(
+  keywords: readonly TrackedKeywordItem[],
+): FieldKeywords {
+  const active = keywords.filter((keyword) => keyword.active);
+  const hidden = active.filter(onlyInField);
+  const shown = active.filter((keyword) => !onlyInField(keyword));
+  const shownWords = new Set(shown.flatMap(({ text }) => tokenize(text)));
+  const hiddenWords = hidden
+    .flatMap(({ text }) => tokenize(text))
+    .filter((word) => !shownWords.has(word) && !isStopword(word));
+  return {
+    total: hidden.length,
+    ids: new Set(hidden.map(({ keywordId }) => keywordId)),
+    terms: [
+      ...new Set([
+        ...hidden.map(({ text }) => normalizeText(text)),
+        ...hiddenWords,
+      ]),
+    ],
+  };
+}
+
+export const withoutPrivate = <T extends { keywordId: string }>(
+  rows: readonly T[],
+  { ids }: FieldKeywords,
+): T[] => rows.filter(({ keywordId }) => !ids.has(keywordId));
+
+function quotesPrivate(
+  { label, fix = "" }: PrintedFix,
+  { terms }: FieldKeywords,
+): boolean {
+  const words = ` ${normalizeText(`${label} ${fix}`)} `;
+  return terms.some((term) => words.includes(` ${term} `));
+}
 
 export type PrintedFix = Pick<
   AuditRecommendation,
@@ -28,15 +79,20 @@ const withoutSentences = ({
 export function printedFix(
   fix: AuditRecommendation,
   factors: readonly AuditFactorResult[],
+  hidden: FieldKeywords,
 ): PrintedFix {
-  if (fix.checkId.startsWith(KEYWORD_FIELD_CHECK)) {
-    const check = factors
-      .flatMap(({ checks }) => checks)
-      .find(({ id }) => id === fix.checkId);
-    return {
-      ...withoutSentences(fix),
-      label: check?.label ?? KEYWORD_FIELD_LABEL,
-    };
+  const printed =
+    fix.checkId === MOVES_FIELD_WORDS ? withoutSentences(fix) : fix;
+  if (
+    !fix.checkId.startsWith(KEYWORD_FIELD_CHECK) &&
+    !quotesPrivate(printed, hidden)
+  ) {
+    return printed;
   }
-  return fix.checkId === MOVES_FIELD_WORDS ? withoutSentences(fix) : fix;
+  const factor = factors.find(({ id }) => id === fix.factorId);
+  const check = factor?.checks.find(({ id }) => id === fix.checkId);
+  return {
+    ...withoutSentences(fix),
+    label: check?.label ?? factor?.label ?? UNNAMED_FIX,
+  };
 }

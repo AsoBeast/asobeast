@@ -4,6 +4,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import type {
   CompetitorAnalysis,
   CompetitorGapKeyword,
+  TrackedKeywordItem,
 } from "@asobeast/shared";
 import {
   Table,
@@ -16,9 +17,14 @@ import {
 import { formatCountry } from "@/lib/format";
 import { gapEmpty, gapRows, type GapEmpty } from "@/lib/gap-lists";
 import { KEYWORD_CELL, KeywordTable } from "./KeywordTable";
-import { Missing, ScoreFigure } from "./report-cells";
+import { Missing, PositionFigure, ScoreFigure } from "./report-cells";
 import { ReportBlock, ReportNote } from "./ReportBlock";
 import { shorten, shortenedLine, uncoveredKeywords } from "./report-lists";
+import {
+  fieldKeywords,
+  withoutPrivate,
+  type FieldKeywords,
+} from "./report-privacy";
 import type { ReportReads } from "./report-reads";
 
 const WINNABLE_KEYWORDS = 10;
@@ -28,6 +34,9 @@ const WINNABLE = "Winnable now";
 
 const NOTHING_MISSING =
   "No keyword worth adding is known to be missing from your listing.";
+
+const ONLY_PRIVATE =
+  "The only keywords here come from your private keyword field.";
 
 const NOTHING_WINNABLE: Record<GapEmpty, string> = {
   none: "No winnable gaps right now.",
@@ -57,25 +66,32 @@ function CompetitorCell({
 function Winnable({
   analysis,
   country,
+  keywords,
+  hidden,
 }: {
   analysis: CompetitorAnalysis;
   country: string;
+  keywords: TrackedKeywordItem[];
+  hidden: FieldKeywords;
 }) {
-  const list = shorten(
-    gapRows(analysis.gaps, "winnable", country, country),
-    WINNABLE_KEYWORDS,
-  );
+  const winnable = gapRows(analysis.gaps, "winnable", country, country);
+  const list = shorten(withoutPrivate(winnable, hidden), WINNABLE_KEYWORDS);
   if (list.total === 0) {
     return (
       <ReportBlock title={WINNABLE}>
         <ReportNote>
-          {NOTHING_WINNABLE[gapEmpty(analysis.gaps.coverage, country)]}
+          {winnable.length === 0
+            ? NOTHING_WINNABLE[gapEmpty(analysis.gaps.coverage, country)]
+            : ONLY_PRIVATE}
         </ReportNote>
       </ReportBlock>
     );
   }
   const names = new Map(
     analysis.metadataComparison.map(({ appId, name }) => [appId, name]),
+  );
+  const checks = new Map(
+    keywords.map((keyword) => [keyword.keywordId, keyword]),
   );
   return (
     <ReportBlock title={WINNABLE} note={shortenedLine(list, "keyword")}>
@@ -102,7 +118,11 @@ function Winnable({
                   {row.text}
                 </TableCell>
                 <TableCell numeric>
-                  {row.yourPosition ?? <Missing label="Not ranked" />}
+                  <PositionFigure
+                    position={row.yourPosition}
+                    depth={checks.get(row.keywordId)?.latestDepth ?? null}
+                    resultCount={checks.get(row.keywordId)?.latestResultCount}
+                  />
                 </TableCell>
                 <TableCell className="whitespace-normal wrap-anywhere">
                   <CompetitorCell row={row} names={names} />
@@ -148,17 +168,26 @@ export function ReportOpportunities({
     );
   }
 
-  const uncovered = uncoveredKeywords(keywords);
+  const hidden = fieldKeywords(keywords);
+  const missing = uncoveredKeywords(keywords);
+  const uncovered = uncoveredKeywords(withoutPrivate(keywords, hidden));
   return (
     <>
       {uncovered.total === 0 ? (
         <ReportBlock title={NOT_COVERED}>
-          <ReportNote>{NOTHING_MISSING}</ReportNote>
+          <ReportNote>
+            {missing.total === 0 ? NOTHING_MISSING : ONLY_PRIVATE}
+          </ReportNote>
         </ReportBlock>
       ) : (
         <KeywordTable title={NOT_COVERED} list={uncovered} />
       )}
-      <Winnable analysis={analysis} country={country} />
+      <Winnable
+        analysis={analysis}
+        country={country}
+        keywords={keywords}
+        hidden={hidden}
+      />
     </>
   );
 }

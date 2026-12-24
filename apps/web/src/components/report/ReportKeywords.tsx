@@ -7,11 +7,12 @@ import { VisibilityPlot } from "@/components/charts/VisibilityPlot";
 import { firstRunRows } from "@/components/onboarding/first-run-timeline";
 import { daysPeriod } from "@/components/rankings/mover-change";
 import { MoverList } from "@/components/rankings/MoverList";
-import { formatCountry, formatNumber } from "@/lib/format";
+import { formatCountry, formatNumber, pluralize } from "@/lib/format";
 import { presetDays } from "@/lib/ranges";
 import { KeywordTable } from "./KeywordTable";
 import { ReportBlock, ReportNote } from "./ReportBlock";
 import { popularKeywords } from "./report-lists";
+import { fieldKeywords, withoutPrivate } from "./report-privacy";
 import { REPORT_RANGE, type ReportReads } from "./report-reads";
 
 const MOVER_PERIOD = daysPeriod(7);
@@ -54,15 +55,7 @@ function Bands({ distribution }: { distribution: RankDistribution }) {
   );
 }
 
-function Movers({
-  id,
-  title,
-  movers,
-}: {
-  id: string;
-  title: string;
-  movers: KeywordMover[];
-}) {
+function Movers({ title, movers }: { title: string; movers: KeywordMover[] }) {
   if (movers.length === 0) return null;
   return (
     <ReportBlock title={title}>
@@ -71,7 +64,6 @@ function Movers({
         period={MOVER_PERIOD}
         empty=""
         changeHeading="7d change"
-        hrefOf={({ keywordId }) => `/apps/${id}/rankings?keywords=${keywordId}`}
         lead={({ text }) => (
           <span translate="no" dir="auto" className="font-medium wrap-anywhere">
             {text}
@@ -82,21 +74,23 @@ function Movers({
   );
 }
 
+const leftOutLine = (count: number): string =>
+  `${pluralize(count, "keyword")} ${count === 1 ? "comes" : "come"} only from your private keyword field, so this report does not list ${count === 1 ? "it" : "them"}.`;
+
 export function ReportKeywords({
-  id,
   country,
   reads,
 }: {
-  id: string;
   country: string;
   reads: ReportReads;
 }) {
   const { data: keywords } = useSuspenseQuery(reads.keywords);
   const { data: summary } = useSuspenseQuery(reads.summary);
   const { data: visibility } = useSuspenseQuery(reads.visibility);
-  const popular = popularKeywords(keywords);
+  const hidden = fieldKeywords(keywords);
+  const popular = popularKeywords(withoutPrivate(keywords, hidden));
 
-  if (popular.total === 0) {
+  if (popular.total + hidden.total === 0) {
     return (
       <ReportNote>
         {`No keywords are tracked in ${formatCountry(country)} yet.`}
@@ -116,11 +110,22 @@ export function ReportKeywords({
         <ReportNote>{`No keyword moved ${MOVER_PERIOD.span}.`}</ReportNote>
       ) : (
         <>
-          <Movers id={id} title="Biggest climbers" movers={up} />
-          <Movers id={id} title="Biggest fallers" movers={down} />
+          <Movers
+            title="Biggest climbers"
+            movers={withoutPrivate(up, hidden)}
+          />
+          <Movers
+            title="Biggest fallers"
+            movers={withoutPrivate(down, hidden)}
+          />
         </>
       )}
-      <KeywordTable title="Most popular keywords" list={popular} />
+      {popular.total === 0 ? null : (
+        <KeywordTable title="Most popular keywords" list={popular} />
+      )}
+      {hidden.total === 0 ? null : (
+        <ReportNote>{leftOutLine(hidden.total)}</ReportNote>
+      )}
     </>
   );
 }

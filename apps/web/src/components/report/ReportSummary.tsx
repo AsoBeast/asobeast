@@ -19,7 +19,7 @@ import { ScoreRing } from "@/components/ui/score-ring";
 import { formatMeasure } from "@/lib/format";
 import { ReportBlock, ReportNote } from "./ReportBlock";
 import { weakestFactors } from "./report-lists";
-import { printedFix, type PrintedFix } from "./report-privacy";
+import { fieldKeywords, printedFix, type PrintedFix } from "./report-privacy";
 import type { ReportReads } from "./report-reads";
 
 const FIRST_FIXES = 5;
@@ -134,6 +134,8 @@ const noProblem = (audit: AppAuditResult): string =>
 
 export function ReportSummary({ reads }: { reads: ReportReads }) {
   const { data: audit } = useSuspenseQuery(reads.audit);
+  const { data: keywords } = useSuspenseQuery(reads.keywords);
+  const hidden = fieldKeywords(keywords);
   const problems = weakestFactors(audit.factors);
   const fixes = topFixes(audit.recommendations, FIRST_FIXES);
 
@@ -157,7 +159,7 @@ export function ReportSummary({ reads }: { reads: ReportReads }) {
         {fixes.map((fix) => (
           <FixRow
             key={`${fix.factorId}-${fix.checkId}`}
-            item={printedFix(fix, audit.factors)}
+            item={printedFix(fix, audit.factors, hidden)}
           />
         ))}
       </SummaryList>
