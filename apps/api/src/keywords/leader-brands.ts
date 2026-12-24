@@ -27,6 +27,7 @@ import {
   OwnIdentity,
   packagedUnder,
   sameWords,
+  sitedUnder,
   startsWith,
 } from './leader-words';
 
@@ -176,6 +177,13 @@ const keepsPackageName = (
   packagedUnder(leader, words.join('')) &&
   otherCarrierGroups(leader, words, leaders) === 0;
 
+const keepsSiteName = (
+  leader: SerpLeader,
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+): boolean =>
+  sitedUnder(leader, words.join('')) && keepsToItself(leader, words, leaders);
+
 export function sharesLeaderName(
   words: readonly string[],
   leaders: readonly SerpLeader[],
@@ -191,7 +199,8 @@ export function sharesLeaderName(
           !isOwnLeader(leader, own) &&
           (namesInAnyForm(leader, words) ||
             publishesUnderWord(leader, words) ||
-            keepsPackageName(leader, words, leaders)),
+            keepsPackageName(leader, words, leaders) ||
+            keepsSiteName(leader, words, leaders)),
       )
   );
 }

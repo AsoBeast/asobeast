@@ -118,6 +118,7 @@ export interface SerpLeader {
   title: string;
   developer: string | null;
   storeAppId: string | null;
+  website?: string;
 }
 
 const NO_LEADER: SerpLeader = { title: '', developer: null, storeAppId: null };
@@ -131,6 +132,7 @@ const leaderOf = (item: unknown): SerpLeader =>
         title: typeof item.title === 'string' ? item.title : '',
         developer: textOrNull(item.developer),
         storeAppId: textOrNull(item.storeAppId),
+        website: textOrNull(item.website) ?? undefined,
       }
     : NO_LEADER;
 

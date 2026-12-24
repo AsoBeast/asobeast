@@ -6,7 +6,11 @@ const leader = (
   title: string,
   developer: string | null = null,
   storeAppId: string | null = null,
-): SerpLeader => ({ title, developer, storeAppId });
+  website?: string,
+): SerpLeader => ({ title, developer, storeAppId, website });
+
+const sited = (title: string, developer: string, website: string) =>
+  leader(title, developer, null, website);
 
 const OWN: OwnIdentity = { appIds: [], developerWords: [] };
 
@@ -100,6 +104,105 @@ describe('asksOtherApp', () => {
         }),
       ).toBe(false);
       expect(asks('whatsapp alternative', [...FILLER, PLAY])).toBe(false);
+    });
+  });
+
+  describe('a name only the website of an App Store leader shows', () => {
+    const YOUVERSION = [
+      sited('Bible', 'Life.Church', 'http://www.youversion.com/about'),
+      leader('Holy Bible You Version', 'Top Cool Apps LLC'),
+      leader('Bible for Women & Daily Study', 'Nataliia Shukalovich'),
+      leader('King James Bible - Verse+Audio', 'Ozion'),
+    ];
+    const SPANISHDICT = [
+      sited(
+        'SpanishDictionary.com Learning',
+        'Curiosity Media',
+        'http://www.spanishdict.com/',
+      ),
+      leader('ConjuGato: Learn Spanish Verbs', 'Ivan Miroshnichenko'),
+      leader('Spanish Dictionary - Dict Box', 'Xung Le'),
+      leader('English Spanish Dict', 'Phan Phuoc Luong'),
+    ];
+
+    it('questions "youversion", whose app is titled Bible', () => {
+      expect(asks('youversion', YOUVERSION)).toBe(true);
+    });
+
+    it('questions "spanishdict" beside one app that writes the words', () => {
+      expect(asks('spanishdict', SPANISHDICT)).toBe(true);
+    });
+
+    it('questions a longer keyword that holds the name', () => {
+      expect(asks('youversion bible', YOUVERSION)).toBe(true);
+    });
+
+    it.each([
+      ['https://www.acmenotes.co.uk/help', true],
+      ['https://acme-notes.com', true],
+      ['https://support.acmenotes.com', true],
+      ['HTTPS://WWW.AcmeNotes.com', true],
+      ['www.acmenotes.com', true],
+      ['https://acmenotes.ne.jp', true],
+      ['https://acmenotes.web.app', true],
+      ['https://acmenotes.github.io', false],
+      ['https://acmenotes.studio.com', false],
+      ['https://sites.google.com/view/acmenotes', false],
+      ['acmenotes', false],
+      ['', false],
+    ])('reads the name in %s: %s', (website, asked) => {
+      expect(asks('acmenotes', [sited('Notes', 'Studio D', website)])).toBe(
+        asked,
+      );
+    });
+
+    it('never asks about a name shorter than four letters', () => {
+      const SITE = sited('Notes', 'Studio D', 'https://sap.com');
+
+      expect(asks('sap', [SITE])).toBe(false);
+    });
+
+    it('leaves a word two other publishers use alone', () => {
+      const WEATHER = sited(
+        'The Channel - Radar',
+        'Studio D',
+        'https://www.weather.com',
+      );
+      const others = [
+        leader('Storm Weather', 'Studio E'),
+        leader('Rain Weather', 'Studio F'),
+      ];
+
+      expect(asks('weather', [WEATHER, others[0]])).toBe(true);
+      expect(asks('weather', [WEATHER, ...others])).toBe(false);
+      expect(asks('weather radar', [WEATHER, ...others])).toBe(false);
+    });
+
+    it('leaves an ordinary phrase that is also a domain alone', () => {
+      expect(
+        asks('recipe calculator', [
+          sited('Cook & Bake', 'Studio D', 'https://recipecalculator.com'),
+        ]),
+      ).toBe(false);
+    });
+
+    it('leaves the own site and a word the own listing shows alone', () => {
+      expect(
+        asks('youversion', YOUVERSION, {
+          appIds: [],
+          developerWords: ['life', 'church'],
+        }),
+      ).toBe(false);
+      expect(
+        asks('youversion', YOUVERSION, {
+          ...OWN,
+          listingWords: ['youversion', 'bible'],
+        }),
+      ).toBe(false);
+    });
+
+    it('reads the first three results only', () => {
+      expect(asks('youversion', [...FILLER, YOUVERSION[0]])).toBe(false);
     });
   });
 

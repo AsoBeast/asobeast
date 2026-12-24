@@ -17,6 +17,7 @@ import {
   packagedUnder,
   packageHolds,
   publishesAs,
+  sitedUnder,
 } from './leader-words';
 
 type Words = readonly string[];
@@ -32,7 +33,8 @@ const isListed = (words: Words, { listingWords = [] }: OwnIdentity): boolean =>
 
 const isKnownBy = (leader: SerpLeader, word: string): boolean =>
   (packagedUnder(leader, word) && leadsTitle(leader, [word])) ||
-  publishesUnderWord(leader, [word]);
+  publishesUnderWord(leader, [word]) ||
+  sitedUnder(leader, word);
 
 const holdsLeaderName = (
   words: Words,
