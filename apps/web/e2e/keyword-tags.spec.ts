@@ -436,7 +436,7 @@ test.describe("bulk tagging", () => {
     ]);
   });
 
-  test("keeps the selection when the tag could not be saved", async ({
+  test("keeps the selection and the tag when it could not be saved", async ({
     page,
   }) => {
     await page.context().addCookies([
@@ -455,6 +455,13 @@ test.describe("bulk tagging", () => {
     await expect(
       page.getByRole("group", { name: "Bulk keyword actions" }),
     ).toContainText("2 selected");
+    await page
+      .getByRole("group", { name: "Bulk keyword actions" })
+      .getByRole("button", { name: "Tag", exact: true })
+      .click();
+    await expect(
+      page.getByRole("textbox", { name: "Tag to add or remove" }),
+    ).toHaveValue("launch");
   });
 
   test("names a keyword skipped at the tag limit", async ({

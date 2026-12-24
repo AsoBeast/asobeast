@@ -47,7 +47,6 @@ export function BulkTagPopover({
   function apply(action: KeywordTagAction, keywordIds: string[]) {
     onApply(action, keywordIds, tag);
     setOpen(false);
-    setInput("");
   }
 
   return (
