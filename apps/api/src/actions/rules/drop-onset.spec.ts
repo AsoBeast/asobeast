@@ -2,6 +2,7 @@ import {
   daysBetween,
   dropConfirmed,
   dropOnset,
+  keywordsFallConfirmed,
   keywordsOnset,
 } from './drop-onset';
 import { REGRESSION_RECOVERY_TOLERANCE } from './rank-investigate-drop';
@@ -131,6 +132,15 @@ describe('dropOnset', () => {
   });
 });
 
+const missedOnNewestDay = (checked: number): RankedPositions =>
+  Object.fromEntries(
+    Array.from({ length: 8 }, (_, index) => {
+      const positions = row(fromIndex(DAYS - 2));
+      if (index >= checked) positions[DAYS - 1] = undefined;
+      return [`kw_${index + 1}`, positions];
+    }),
+  );
+
 describe('dropConfirmed', () => {
   const [LOW, NEAR, HIGH] = [30, 3, 2];
   const confirmed = (...newest: number[]): boolean =>
@@ -158,18 +168,7 @@ describe('dropConfirmed', () => {
 
   it('needs more than half of the keywords on a day that missed some', () => {
     const confirmedWith = (checked: number): boolean =>
-      dropConfirmed(
-        inputOf(
-          Object.fromEntries(
-            Array.from({ length: 8 }, (_, index) => {
-              const positions = row(fromIndex(DAYS - 2));
-              if (index >= checked) positions[DAYS - 1] = undefined;
-              return [`kw_${index + 1}`, positions];
-            }),
-          ),
-          20,
-        ),
-      );
+      dropConfirmed(inputOf(missedOnNewestDay(checked), 20));
 
     expect(confirmedWith(4)).toBe(false);
     expect(confirmedWith(5)).toBe(true);
@@ -265,6 +264,26 @@ describe('keywordsOnset', () => {
     expect(
       onsetOver({ kw_1: fell(), kw_2: fell(), kw_3: emptied }, listedNone),
     ).toBe(dateAt(10));
+  });
+});
+
+describe('keywordsFallConfirmed', () => {
+  it('needs more than half of the fallen keywords on a day that missed some', () => {
+    const confirmedWith = (checked: number): boolean => {
+      const series = rankedSeries('us', missedOnNewestDay(checked), FROM);
+      return keywordsFallConfirmed({
+        keywords: series.trackedKeywords,
+        rankingDays: series.rankingDaysByKeyword,
+        beforeDates: BEFORE,
+        laterDates: LATER,
+        threshold: 5,
+        minKeywords: 3,
+      });
+    };
+
+    expect(confirmedWith(3)).toBe(false);
+    expect(confirmedWith(4)).toBe(false);
+    expect(confirmedWith(5)).toBe(true);
   });
 });
 

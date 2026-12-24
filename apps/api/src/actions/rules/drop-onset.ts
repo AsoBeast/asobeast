@@ -66,6 +66,8 @@ function lowOnNewestDays(dates: readonly string[], stateOf: StateOf): boolean {
 
 type LowNeeds = 'every keyword' | 'most keywords';
 
+const mostOf = (count: number): number => Math.floor(count / 2) + 1;
+
 function visibilityStates(
   {
     keywords,
@@ -91,7 +93,7 @@ function visibilityStates(
     const low = comparison.before - comparison.after >= minDrop;
     if (!complete) {
       const enough =
-        lowNeeds === 'most keywords' && comparison.keywords * 2 > measured;
+        lowNeeds === 'most keywords' && comparison.keywords >= mostOf(measured);
       return low && enough ? 'low' : null;
     }
     if (comparison.after >= comparison.before - recoveryTolerance) {
@@ -119,13 +121,16 @@ function positionBefore(
     .at(-1)?.position;
 }
 
-function keywordStates({
-  keywords,
-  rankingDays,
-  beforeDates,
-  threshold,
-  minKeywords,
-}: KeywordsOnsetInput): StateOf {
+function keywordStates(
+  {
+    keywords,
+    rankingDays,
+    beforeDates,
+    threshold,
+    minKeywords,
+  }: KeywordsOnsetInput,
+  lowNeeds: 'minimum keywords' | 'most keywords',
+): StateOf {
   const lastBeforeDate = [...beforeDates].sort().at(-1);
   const judged = keywords.flatMap(({ keywordId }) => {
     const before = positionBefore(rankingDays, keywordId, lastBeforeDate);
@@ -138,12 +143,16 @@ function keywordStates({
     );
     return [{ before, days }];
   });
+  const minChecked =
+    lowNeeds === 'most keywords'
+      ? Math.max(minKeywords, mostOf(judged.length))
+      : minKeywords;
   return (date) => {
     const checked = judged.flatMap(({ before, days }) => {
       const day = days.get(date);
       return day === undefined ? [] : [{ before, position: day.position }];
     });
-    if (checked.length < minKeywords) return null;
+    if (checked.length < minChecked) return null;
     const below = checked.filter(
       ({ before, position }) =>
         position === null || position - before >= threshold,
@@ -154,7 +163,7 @@ function keywordStates({
 }
 
 export const keywordsOnset = (input: KeywordsOnsetInput): string | null =>
-  lastRunStart(input.laterDates, keywordStates(input));
+  lastRunStart(input.laterDates, keywordStates(input, 'minimum keywords'));
 
 export const keywordsFallConfirmed = (input: KeywordsOnsetInput): boolean =>
-  lowOnNewestDays(input.laterDates, keywordStates(input));
+  lowOnNewestDays(input.laterDates, keywordStates(input, 'most keywords'));
