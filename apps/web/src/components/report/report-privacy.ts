@@ -92,8 +92,9 @@ export function printedFix(
   }
   const factor = factors.find(({ id }) => id === fix.factorId);
   const check = factor?.checks.find(({ id }) => id === fix.checkId);
+  const names = new Set([factor?.label, check?.label].filter(Boolean));
   return {
     ...withoutSentences(fix),
-    label: check?.label ?? factor?.label ?? UNNAMED_FIX,
+    label: [...names].join(": ") || UNNAMED_FIX,
   };
 }

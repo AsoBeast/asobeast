@@ -66,7 +66,9 @@ describe("printedFix", () => {
       NOTHING_PRIVATE,
     );
 
-    expect(printed.label).toBe("Clean separators and no repeats");
+    expect(printed.label).toBe(
+      "Keyword field: Clean separators and no repeats",
+    );
     expect(printed.lift).toBe(2);
     expect(JSON.stringify(printed)).not.toContain(SECRET);
   });
@@ -107,15 +109,17 @@ describe("printedFix", () => {
     ["one of its words", "Add \u201ctomato\u201d to your subtitle"],
   ])("names the check when a fix quotes %s", (_, label) => {
     const printed = printedFix(
-      fix("keyword-field-hygiene", { checkId: "title-keyword", label }),
+      fix("title-keyword", { factorId: "title", label }),
       [
         {
           ...factors[0],
+          id: "title",
+          label: "Title",
           checks: [
             {
               ...factors[0].checks[0],
               id: "title-keyword",
-              label: "Keyword in the title",
+              label: "Contains the top keyword",
             },
           ],
         },
@@ -123,7 +127,7 @@ describe("printedFix", () => {
       fieldKeywords([inField("tomato planner"), keyword("day planner")]),
     );
 
-    expect(printed.label).toBe("Keyword in the title");
+    expect(printed.label).toBe("Title: Contains the top keyword");
     expect(JSON.stringify(printed)).not.toMatch(/tomato/i);
   });
 
