@@ -37,7 +37,7 @@ const WEAK_HOOK = /^\s*welcome to\b/i;
 const CTA_PATTERN =
   /\b(download|try|get started|sign up|start now|start today|start free|join|subscribe|install|upgrade|get the app)\b/i;
 const SOCIAL_PROOF_PATTERN =
-  /(\b(millions?|billions?|users|downloads|award(?:s|ed)?|winners?|editors['’]? choice|app of the (?:day|week|month|year)|featured|rated|press|trusted|loved by|reviews?)\b|#1|number one|\d[\d,.]*\+)/i;
+  /(\b(millions?|billions?|users|downloads|award(?:s|ed)?|editors['’]? choice|apps? of the (?:day|week|month|year)|featured|rated|press|trusted|loved by|reviews?)\b|#1|number one|\d[\d,.]*\+|(?:^|[.!*•"“]\s*|\bproud )winners? of\b|\bwinners? \(?20\d\d\b)/im;
 const EMOJI = /(?![©®™])\p{Extended_Pictographic}/u;
 
 const contentTokens = (text: string): string[] =>
