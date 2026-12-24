@@ -36,7 +36,7 @@ export function ChartNotice({
   action?: ReactNode;
 }) {
   return (
-    <div className={cn(CHART_NOTICE, height)}>
+    <div data-slot="chart-state" className={cn(CHART_NOTICE, height)}>
       <p className="max-w-prose text-body font-medium">{title}</p>
       {body ? (
         <p className="max-w-prose text-body text-muted-foreground">{body}</p>
@@ -58,7 +58,7 @@ export function ChartStat({
   note: string;
 }) {
   return (
-    <div className={cn(CHART_NOTICE, height)}>
+    <div data-slot="chart-state" className={cn(CHART_NOTICE, height)}>
       <p className="text-label text-muted-foreground">{label}</p>
       <p className="numeric text-title">{value}</p>
       <p className="text-caption text-muted-foreground">{note}</p>

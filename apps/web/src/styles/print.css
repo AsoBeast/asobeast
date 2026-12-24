@@ -111,7 +111,7 @@
 
   [data-slot="report"] tr,
   [data-slot="report"] li,
-  [data-slot="report"] [data-slot="chart"] {
+  [data-slot="report"] :is([data-slot="chart"], [data-slot="chart-state"]) {
     break-inside: avoid;
   }
 

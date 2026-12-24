@@ -84,3 +84,14 @@ test("keeps rows whole and headings with what they name", async ({ page }) => {
     ),
   ).toEqual(["visible"]);
 });
+
+test("keeps a single visibility figure with its label", async ({ page }) => {
+  await openOnPaper(page, "app-long", PAPERS[0][1]);
+
+  expect(
+    await computed(
+      report(page).locator('[data-slot="chart-state"]'),
+      "break-inside",
+    ),
+  ).toEqual(["avoid"]);
+});
