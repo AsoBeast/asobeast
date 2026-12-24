@@ -128,7 +128,9 @@ export class AiGateway {
     try {
       const completion = await client.structured(request);
       await this.settle(id, 'counted', completion.usage, client.model);
-      return completion;
+      return completion.model === client.model
+        ? completion
+        : { ...completion, model: client.model };
     } catch (error) {
       if (error instanceof UnusableAnswerError) {
         await this.settle(id, 'counted', error.usage, client.model);

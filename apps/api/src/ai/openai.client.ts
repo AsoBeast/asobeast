@@ -55,6 +55,7 @@ export interface AiTokenUsage {
 export interface AiCompletion {
   output: unknown;
   usage: AiTokenUsage | null;
+  model: string;
 }
 
 export interface AiClient {
@@ -346,7 +347,11 @@ class OpenAiClient implements AiClient {
       );
     }
     try {
-      return { output: JSON.parse(content) as unknown, usage };
+      return {
+        output: JSON.parse(content) as unknown,
+        usage,
+        model: this.model,
+      };
     } catch {
       throw new UnusableAnswerError(
         `${name} returned an unreadable response.`,

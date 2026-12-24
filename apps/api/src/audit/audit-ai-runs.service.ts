@@ -140,10 +140,9 @@ export class AuditAiRunsService {
     aiCallId?: string,
   ): Promise<void> {
     const inputs = await this.loader.creativeInputs(appId);
-    const observations = aiCallId
+    const { observations, model } = aiCallId
       ? await this.auditAi.observeReserved(inputs, aiCallId)
       : await this.auditAi.observe(inputs, appId, null);
-    const model = this.auditAi.model ?? 'unknown';
     const { count } = await this.prisma.auditInsight.updateMany({
       where: { appId, requestedAt },
       data: {

@@ -57,8 +57,11 @@ export class AuditService {
     userId: string,
   ): Promise<AppAuditResult> {
     const inputs = await this.loader.creativeInputs(appId);
-    const observations = await this.auditAi.observe(inputs, appId, userId);
-    const model = this.auditAi.model ?? 'unknown';
+    const { observations, model } = await this.auditAi.observe(
+      inputs,
+      appId,
+      userId,
+    );
     const stored = {
       model,
       observations: toStoredCreative(observations, inputs),
