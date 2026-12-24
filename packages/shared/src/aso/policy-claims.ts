@@ -305,34 +305,44 @@ const claimTermsOf = (
   ...unprovableClaims(text, ownNames).map((term) => tokenize(term)),
 ];
 
-function removalsOf(
-  words: readonly string[],
-  term: readonly string[],
-): string[][] {
-  const starts = words.flatMap((_, start) =>
-    term.every((word, offset) => words[start + offset] === word) ? [start] : [],
-  );
-  const last = words.length - term.length;
-  const edgesFirst = [
-    ...starts.filter((start) => start === 0 || start === last),
-    ...starts.filter((start) => start !== 0 && start !== last),
-  ];
-  return edgesFirst.map((start) => {
-    const end = start + term.length;
-    const sized =
-      RANKED_TERMS.has(term.join(' ')) && RANKING_SIZE.test(words[end] ?? '');
-    return [...words.slice(0, start), ...words.slice(sized ? end + 1 : end)];
-  });
-}
-
-const stillClaims = (
+const claimStart = (
   words: readonly string[],
   term: readonly string[],
   ownNames: readonly string[],
-): boolean =>
-  claimTermsOf(words.join(' '), ownNames).some(
-    (claimed) => claimed.join(' ') === term.join(' '),
+): number => {
+  const context: ClaimContext = {
+    field: 'title',
+    segments: [words.join(' ')],
+    nameSegment: null,
+    ownNames,
+  };
+  return words.findIndex(
+    (_, start) =>
+      term.every((word, offset) => words[start + offset] === word) &&
+      (term.length > 1 ||
+        wordClaim(
+          term[0],
+          {
+            before: words[start - 1],
+            after: words[start + 1],
+            segment: 0,
+            hyphenated: false,
+          },
+          context,
+        )),
   );
+};
+
+function withoutTermAt(
+  words: readonly string[],
+  term: readonly string[],
+  start: number,
+): string[] {
+  const end = start + term.length;
+  const sized =
+    RANKED_TERMS.has(term.join(' ')) && RANKING_SIZE.test(words[end] ?? '');
+  return [...words.slice(0, start), ...words.slice(sized ? end + 1 : end)];
+}
 
 export function withoutClaims(
   keyword: string,
@@ -343,12 +353,9 @@ export function withoutClaims(
   for (;;) {
     const [term] = claimTermsOf(words.join(' '), ownNames);
     if (term === undefined) break;
-    const removals = removalsOf(words, term);
-    const rest =
-      removals.find((left) => !stillClaims(left, term, ownNames)) ??
-      removals[0];
-    if (rest === undefined) return '';
-    words = rest;
+    const start = claimStart(words, term, ownNames);
+    if (start === -1) return '';
+    words = withoutTermAt(words, term, start);
   }
   const text = words.join(' ');
   return contentWordsOf(text).length > 0 ? text : '';
