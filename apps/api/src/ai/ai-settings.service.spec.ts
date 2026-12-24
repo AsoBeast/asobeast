@@ -107,6 +107,30 @@ describe('AiSettingsService', () => {
     );
   });
 
+  it.each([
+    ['OPENAI_BASE_URL', { OPENAI_BASE_URL: 'https://openrouter.ai/api/v1' }],
+    ['AI_MODEL', { AI_MODEL: 'gpt-4o', AI_MODEL_FROM_ENV: true }],
+  ])(
+    'ignores a stored key when only %s is set in env',
+    async (_name, override) => {
+      const box = new SecretBox(randomBytes(32));
+      const { service } = makeHarness({
+        env: override,
+        box,
+        initial: {
+          provider: 'openai',
+          apiKeyCiphertext: box.seal('sk-stored', 'ai-settings:default'),
+          baseUrl: null,
+          model: 'gpt-4o-mini',
+          updatedAt: new Date('2026-12-20T00:00:00Z'),
+        },
+      });
+
+      await service.onModuleInit();
+      expect(service.resolveClient()).toBeNull();
+    },
+  );
+
   it('refuses saves when STORE_CONNECT_ENCRYPTION_KEY is missing', async () => {
     const { service } = makeHarness({ box: null });
 

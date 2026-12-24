@@ -11,7 +11,6 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
-  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SecretBox, SecretBoxError } from '../common/crypto/secret-box';
@@ -92,7 +91,7 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
     private readonly config: ConfigService<Env, true>,
     private readonly prisma: PrismaService,
     private readonly crossTenant: CrossTenantAccess,
-    @Optional() @Inject(SECRET_BOX) private readonly box: SecretBox | null,
+    @Inject(SECRET_BOX) private readonly box: SecretBox | null,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -276,9 +275,7 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
       this.inFlightLoad = promise;
       await promise;
     } catch (error) {
-      this.logger.warn(
-        `could not load AI settings: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn('could not load AI settings', error);
       this.scheduleRetry();
     } finally {
       this.inFlightLoad = null;
@@ -395,7 +392,10 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
     try {
       return this.box.open(ciphertext, SEAL_CONTEXT);
     } catch (error) {
-      if (error instanceof SecretBoxError) return null;
+      if (error instanceof SecretBoxError) {
+        this.logger.warn('could not decrypt stored AI API key', error);
+        return null;
+      }
       throw error;
     }
   }
