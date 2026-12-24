@@ -1,10 +1,21 @@
 import { describe, expect, it } from "vitest";
-import type {
-  AuditFactorResult,
-  AuditRecommendation,
-  TrackedKeywordItem,
+import {
+  ACTION_RULES,
+  ACTION_RULE_TITLES,
+  type ActionItem,
+  type ActionRule,
+  type AuditFactorResult,
+  type AuditRecommendation,
+  type MetadataFieldAudit,
+  type TrackedKeywordItem,
 } from "@asobeast/shared";
-import { fieldKeywords, printedFix, withoutPrivate } from "./report-privacy";
+import {
+  fieldKeywords,
+  nextSteps,
+  printedField,
+  printedFix,
+  withoutPrivate,
+} from "./report-privacy";
 
 const SECRET = "tomato";
 
@@ -168,5 +179,84 @@ describe("fieldKeywords", () => {
     const rows = [inField("tomato", { active: false })];
 
     expect(withoutPrivate(rows, fieldKeywords(rows))).toEqual([]);
+  });
+});
+
+const field = (
+  name: MetadataFieldAudit["field"],
+  messages: string[],
+): MetadataFieldAudit => ({
+  field: name,
+  value: "secretword",
+  chars: 10,
+  limit: 100,
+  indexed: true,
+  issues: messages.map((message) => ({
+    rule: "duplicate-token",
+    severity: "warn",
+    message,
+    offendingText: "secretword",
+  })),
+});
+
+describe("printedField", () => {
+  it("counts the findings of the keyword field and quotes none", () => {
+    const printed = printedField(
+      field("keywordField", ["secretword repeats", "secretword is short"]),
+    );
+
+    expect(printed).toEqual({
+      field: "keywordField",
+      chars: 10,
+      limit: 100,
+      findings: 2,
+      messages: [],
+    });
+    expect(JSON.stringify(printed)).not.toContain("secretword");
+  });
+
+  it("says each finding of a public field once", () => {
+    expect(
+      printedField(field("title", ["Too short.", "Too short."])),
+    ).toMatchObject({ findings: 2, messages: ["Too short."] });
+  });
+});
+
+describe("nextSteps", () => {
+  const action = (rule: ActionRule, keywordText: string | null = null) =>
+    ({
+      id: rule,
+      rule,
+      scope: { keywordText },
+      note: "call the client",
+      evidence: { rule, sessions: 4321 },
+    }) as unknown as ActionItem;
+
+  it("names five steps and never a note or evidence", () => {
+    const steps = nextSteps(ACTION_RULES.map((rule) => action(rule)));
+
+    expect(steps.total).toBe(ACTION_RULES.length - 3);
+    expect(steps.shown).toHaveLength(5);
+    expect(JSON.stringify(steps)).not.toMatch(/call the client|4321/);
+  });
+
+  it("leaves out the summary's own fixes and what the funnel says", () => {
+    expect(
+      nextSteps([
+        action("audit.fix_factor"),
+        action("conversion.investigate_drop"),
+        action("listing.cpp_underperforms"),
+      ]).total,
+    ).toBe(0);
+  });
+
+  it("keeps the keyword of a step", () => {
+    expect(nextSteps([action("keyword.defend", "timer")]).shown).toEqual([
+      {
+        id: "keyword.defend",
+        title: ACTION_RULE_TITLES["keyword.defend"],
+        keyword: "timer",
+      },
+    ]);
   });
 });

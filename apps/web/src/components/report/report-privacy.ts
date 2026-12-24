@@ -1,11 +1,16 @@
 import {
+  ACTION_RULE_TITLES,
   isStopword,
   normalizeText,
   tokenize,
+  type ActionItem,
+  type ActionRule,
   type AuditFactorResult,
   type AuditRecommendation,
+  type MetadataFieldAudit,
   type TrackedKeywordItem,
 } from "@asobeast/shared";
+import { shorten, type Shortened } from "./report-lists";
 
 const KEYWORD_FIELD_CHECK = "keyword-field-";
 const MOVES_FIELD_WORDS = "subtitle-keyword";
@@ -98,3 +103,61 @@ export function printedFix(
     label: [...names].join(": ") || UNNAMED_FIX,
   };
 }
+
+export interface PrintedField extends Pick<
+  MetadataFieldAudit,
+  "field" | "chars" | "limit"
+> {
+  findings: number;
+  messages: string[];
+}
+
+export function printedField({
+  field,
+  chars,
+  limit,
+  issues,
+}: MetadataFieldAudit): PrintedField {
+  return {
+    field,
+    chars,
+    limit,
+    findings: issues.length,
+    messages:
+      field === "keywordField"
+        ? []
+        : [...new Set(issues.map(({ message }) => message))],
+  };
+}
+
+const NEXT_STEPS = 5;
+
+const SAID_ELSEWHERE: ReadonlySet<ActionRule> = new Set(["audit.fix_factor"]);
+
+const SAYS_FUNNEL_FIGURES: ReadonlySet<ActionRule> = new Set([
+  "conversion.investigate_drop",
+  "listing.cpp_underperforms",
+]);
+
+export interface NextStep {
+  id: string;
+  title: string;
+  keyword: string | null;
+}
+
+export const nextSteps = (
+  actions: readonly ActionItem[],
+): Shortened<NextStep> =>
+  shorten(
+    actions
+      .filter(
+        ({ rule }) =>
+          !SAID_ELSEWHERE.has(rule) && !SAYS_FUNNEL_FIGURES.has(rule),
+      )
+      .map(({ id, rule, scope }) => ({
+        id,
+        title: ACTION_RULE_TITLES[rule],
+        keyword: scope.keywordText,
+      })),
+    NEXT_STEPS,
+  );

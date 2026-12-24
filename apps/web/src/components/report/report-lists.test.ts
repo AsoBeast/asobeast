@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { AuditFactorResult, TrackedKeywordItem } from "@asobeast/shared";
+import type {
+  AuditFactorResult,
+  PositionMapPoint,
+  ReviewTheme,
+  TrackedKeywordItem,
+} from "@asobeast/shared";
 import {
   popularKeywords,
+  reportRivals,
+  reportThemes,
   shorten,
   shortenedLine,
   uncoveredKeywords,
@@ -149,5 +156,79 @@ describe("uncoveredKeywords", () => {
 
     expect(list.shown).toHaveLength(10);
     expect(list.total).toBe(12);
+  });
+});
+
+const standing = (appId: string, visibility: number): PositionMapPoint => ({
+  appId,
+  name: appId,
+  visibility,
+  ratingAvg: null,
+  isYou: appId === "you",
+});
+
+const ids = (rows: PositionMapPoint[]) => rows.map(({ appId }) => appId);
+
+describe("reportRivals", () => {
+  it("keeps your row and the five most visible competitors in order", () => {
+    const { rows, rivals } = reportRivals([
+      standing("you", 1),
+      ...Array.from({ length: 12 }, (_, index) =>
+        standing(`rival ${index}`, 10 + index),
+      ),
+    ]);
+
+    expect(ids(rows)).toEqual([
+      "rival 11",
+      "rival 10",
+      "rival 9",
+      "rival 8",
+      "rival 7",
+      "you",
+    ]);
+    expect(shortenedLine(rivals, "competitor")).toBe("5 of 12 competitors");
+  });
+
+  it("ranks you among a few competitors", () => {
+    const { rows, rivals } = reportRivals([
+      standing("low", 3),
+      standing("you", 5),
+      standing("high", 9),
+    ]);
+
+    expect(ids(rows)).toEqual(["high", "you", "low"]);
+    expect(shortenedLine(rivals, "competitor")).toBe("2 competitors");
+  });
+
+  it("counts no competitor when you stand alone", () => {
+    expect(reportRivals([standing("you", 5)]).rivals.total).toBe(0);
+  });
+});
+
+describe("reportThemes", () => {
+  const theme = (phrase: string, kind: ReviewTheme["kind"]): ReviewTheme => ({
+    phrase,
+    kind,
+    mentions: 2,
+    negative: 1,
+  });
+
+  it("splits complaints from praise and shows five of each in order", () => {
+    const { complaint, praise } = reportThemes([
+      theme("dark mode", "praise"),
+      ...Array.from({ length: 7 }, (_, index) =>
+        theme(`bug ${index}`, "complaint"),
+      ),
+    ]);
+
+    expect(praise.shown.map(({ phrase }) => phrase)).toEqual(["dark mode"]);
+    expect(complaint.shown.map(({ phrase }) => phrase)).toEqual([
+      "bug 0",
+      "bug 1",
+      "bug 2",
+      "bug 3",
+      "bug 4",
+    ]);
+    expect(complaint.total).toBe(7);
   });
 });

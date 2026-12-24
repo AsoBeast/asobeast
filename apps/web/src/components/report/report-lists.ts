@@ -1,15 +1,21 @@
 import type {
   AuditFactorResult,
   KeywordSort,
+  PositionMapPoint,
+  ReviewTheme,
+  ReviewThemeKind,
   TrackedKeywordItem,
 } from "@asobeast/shared";
 import { scoreStatus } from "@/components/audit/audit-copy";
+import { standingRows } from "@/components/competitors/standing";
 import { formatNumber, pluralize } from "@/lib/format";
 import { scoreValue } from "@/lib/keyword-scores";
 
 const MAIN_PROBLEMS = 3;
 const POPULAR_KEYWORDS = 25;
 const UNCOVERED_KEYWORDS = 10;
+const RIVALS = 5;
+const THEMES = 5;
 
 export interface Shortened<T> {
   shown: T[];
@@ -71,3 +77,33 @@ export const uncoveredKeywords = (
       .sort(highestFirst("opportunity")),
     UNCOVERED_KEYWORDS,
   );
+
+export interface ReportRivals {
+  rows: PositionMapPoint[];
+  rivals: Shortened<PositionMapPoint>;
+}
+
+export function reportRivals(
+  points: readonly PositionMapPoint[],
+): ReportRivals {
+  const ranked = standingRows(points);
+  const rivals = shorten(
+    ranked.filter(({ isYou }) => !isYou),
+    RIVALS,
+  );
+  return {
+    rows: ranked.filter((row) => row.isYou || rivals.shown.includes(row)),
+    rivals,
+  };
+}
+
+export function reportThemes(
+  themes: readonly ReviewTheme[],
+): Record<ReviewThemeKind, Shortened<ReviewTheme>> {
+  const ofKind = (kind: ReviewThemeKind) =>
+    shorten(
+      themes.filter((theme) => theme.kind === kind),
+      THEMES,
+    );
+  return { complaint: ofKind("complaint"), praise: ofKind("praise") };
+}
