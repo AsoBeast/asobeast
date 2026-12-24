@@ -179,13 +179,14 @@ describe('marketMonth', () => {
 
 describe('playPairs', () => {
   it('pairs a generic term with its measured installs', () => {
-    const { pairs, underThreshold } = playPairs([playApp()]);
+    const { pairs, underThreshold, namedUnranked } = playPairs([playApp()]);
     expect(pairs).toHaveLength(1);
     expect(pairs[0].storeAppId).toBe('a');
     expect(pairs[0].measured).toBe(10);
     expect(pairs[0].high).toBeCloseTo(AUGUST_AT_FIRST, 9);
     expect(pairs[0].low).toBeCloseTo(AUGUST_AT_FIRST / 10, 9);
     expect(underThreshold).toBe(0);
+    expect(namedUnranked).toBe(0);
   });
 
   it('adds the markets of a term', () => {
@@ -287,7 +288,7 @@ describe('playPairs', () => {
   it('skips a month in which the store named nothing', () => {
     expect(
       playPairs([playApp({ terms: new Map([['2026-08', new Map()]]) })]),
-    ).toEqual({ pairs: [], underThreshold: 0 });
+    ).toEqual({ pairs: [], underThreshold: 0, namedUnranked: 0 });
   });
 
   it('skips a term whose month has a market without enough checks', () => {
@@ -319,19 +320,42 @@ describe('playPairs', () => {
           ],
         }),
       ]);
-    expect(unnamedAt(3)).toEqual({ pairs: [], underThreshold: 1 });
-    expect(unnamedAt(10)).toEqual({ pairs: [], underThreshold: 1 });
-    expect(unnamedAt(11)).toEqual({ pairs: [], underThreshold: 0 });
+    expect(unnamedAt(3)).toEqual({
+      pairs: [],
+      underThreshold: 1,
+      namedUnranked: 0,
+    });
+    expect(unnamedAt(10)).toEqual({
+      pairs: [],
+      underThreshold: 1,
+      namedUnranked: 0,
+    });
+    expect(unnamedAt(11)).toEqual({
+      pairs: [],
+      underThreshold: 0,
+      namedUnranked: 0,
+    });
   });
 
-  it('skips a term the app never ranked for', () => {
+  it('counts a named term the app never ranked for apart', () => {
     expect(
       playPairs([
         playApp({
           keywords: [{ term: 'habit tracker', markets: [market(40, null)] }],
         }),
       ]),
-    ).toEqual({ pairs: [], underThreshold: 0 });
+    ).toEqual({ pairs: [], underThreshold: 0, namedUnranked: 1 });
+  });
+
+  it('skips a term that was neither named nor ranked', () => {
+    expect(
+      playPairs([
+        playApp({
+          terms: new Map([['2026-08', new Map([['another phrase', 25]])]]),
+          keywords: [{ term: 'habit tracker', markets: [market(40, null)] }],
+        }),
+      ]),
+    ).toEqual({ pairs: [], underThreshold: 0, namedUnranked: 0 });
   });
 
   it('counts an app tracked in two rows once', () => {
@@ -397,9 +421,12 @@ const pairsFrom = (
     };
   });
 
+const judged = (pairs: PlayPair[], underThreshold = 0) =>
+  judgePlay({ pairs, underThreshold, namedUnranked: 0 });
+
 describe('judgePlay', () => {
   it('passes pairs measured at the middle of their range', () => {
-    const verdict = judgePlay(pairsFrom(50, 5, middle), 4);
+    const verdict = judged(pairsFrom(50, 5, middle), 4);
     expect(verdict).toMatchObject({
       status: 'passed',
       pairs: 50,
@@ -413,13 +440,13 @@ describe('judgePlay', () => {
 
   it('passes with the median exactly on either bound', () => {
     expect(
-      judgePlay(
+      judged(
         pairsFrom(50, 5, (range) => middle(range) * 0.5),
         0,
       ),
     ).toMatchObject({ status: 'passed', medianRatio: 0.5 });
     expect(
-      judgePlay(
+      judged(
         pairsFrom(50, 5, (range) => middle(range) * 2),
         0,
       ),
@@ -427,7 +454,7 @@ describe('judgePlay', () => {
   });
 
   it('passes with exactly the stated share inside the range', () => {
-    const verdict = judgePlay(
+    const verdict = judged(
       pairsFrom(50, 5, (range, index) =>
         range === LARGE && index < 30 ? range.high * 2 : middle(range),
       ),
@@ -436,14 +463,24 @@ describe('judgePlay', () => {
     expect(verdict).toMatchObject({ status: 'passed', insideShare: 0.7 });
   });
 
+  it('carries the counts of what was left out', () => {
+    expect(
+      judgePlay({
+        pairs: pairsFrom(50, 5, middle),
+        underThreshold: 4,
+        namedUnranked: 2,
+      }),
+    ).toMatchObject({ status: 'passed', underThreshold: 4, namedUnranked: 2 });
+  });
+
   it('does not judge too few pairs or too few apps', () => {
-    expect(judgePlay(pairsFrom(49, 5, middle), 0).status).toBe('notChecked');
-    expect(judgePlay(pairsFrom(50, 4, middle), 0).status).toBe('notChecked');
+    expect(judged(pairsFrom(49, 5, middle), 0).status).toBe('notChecked');
+    expect(judged(pairsFrom(50, 4, middle), 0).status).toBe('notChecked');
   });
 
   it('does not judge too little data that would have failed', () => {
     expect(
-      judgePlay(
+      judged(
         pairsFrom(49, 5, (range) => middle(range) * 20),
         0,
       ).status,
@@ -451,7 +488,7 @@ describe('judgePlay', () => {
   });
 
   it('fails when the measured installs fall outside the range', () => {
-    const verdict = judgePlay(
+    const verdict = judged(
       pairsFrom(50, 5, (range) => middle(range) * 20),
       0,
     );
@@ -460,7 +497,7 @@ describe('judgePlay', () => {
   });
 
   it('fails when the middle of the range is far too high', () => {
-    const verdict = judgePlay(
+    const verdict = judged(
       pairsFrom(50, 5, (range) => middle(range) * 0.4),
       0,
     );
@@ -471,7 +508,7 @@ describe('judgePlay', () => {
   });
 
   it('fails when bigger estimates go with fewer installs', () => {
-    const verdict = judgePlay(
+    const verdict = judged(
       pairsFrom(50, 5, (range) => (range === SMALL ? 60 : 50)),
       0,
     );
@@ -483,11 +520,12 @@ describe('judgePlay', () => {
   });
 
   it('answers for no pairs', () => {
-    expect(judgePlay([], 0)).toEqual({
+    expect(judged([], 0)).toEqual({
       status: 'notChecked',
       pairs: 0,
       apps: 0,
       underThreshold: 0,
+      namedUnranked: 0,
       insideShare: null,
       medianRatio: null,
       rankCorrelation: null,

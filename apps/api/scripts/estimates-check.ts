@@ -245,9 +245,8 @@ async function main(): Promise<void> {
       read.appStore.push(...readings.appStore);
     }
     const appStoreWindow = windowOf('APP_STORE', now);
-    const { pairs, underThreshold } = playPairs(read.play);
     console.table({
-      GOOGLE_PLAY: shown(judgePlay(pairs, underThreshold)),
+      GOOGLE_PLAY: shown(judgePlay(playPairs(read.play))),
       APP_STORE: shown(
         judgeAppStore(
           appStoreMonths(read.appStore, appStoreWindow?.months ?? []),
