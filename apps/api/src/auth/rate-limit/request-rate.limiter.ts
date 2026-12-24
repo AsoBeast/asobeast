@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import type { Redis } from 'ioredis';
 import {
   mcpRateRule,
   nextPlan,
@@ -25,7 +26,7 @@ const CONCURRENCY_TTL_MS = 60_000;
 
 const CONCURRENCY_RENEWAL_MS = CONCURRENCY_TTL_MS / 2;
 
-export const SLOT_WAIT_MS = 5_000;
+export const SLOT_WAIT_MS = 4_000;
 
 const SLOT_RETRY_MS = 100;
 
@@ -60,6 +61,8 @@ export interface RateScope {
 
 @Injectable()
 export class RequestRateLimiter {
+  private readonly logger = new Logger(RequestRateLimiter.name);
+
   constructor(private readonly redis: FailFastRedis) {}
 
   async consume(
@@ -155,7 +158,10 @@ export class RequestRateLimiter {
 
     do {
       const admitted = await this.admit(key, member, limit);
-      if (admitted === null) return null;
+      if (admitted === null) {
+        void this.giveBack(key, member);
+        return null;
+      }
       if (admitted) return this.leaseOf(key, member);
     } while ((await pause(SLOT_RETRY_MS, settled)) && Date.now() < deadline);
     throw new RateLimitExceededError(
@@ -186,25 +192,30 @@ export class RequestRateLimiter {
 
   private leaseOf(key: string, member: string): RateRelease {
     const renewal = setInterval(() => {
-      void this.redis.runOpen<unknown>(
-        (client) =>
-          client.eval(
-            RENEW_SLOT,
-            1,
-            key,
-            member,
-            Date.now(),
-            CONCURRENCY_TTL_MS,
-          ),
-        null,
+      void this.updateSlot((client) =>
+        client.eval(RENEW_SLOT, 1, key, member, Date.now(), CONCURRENCY_TTL_MS),
       );
     }, CONCURRENCY_RENEWAL_MS);
     renewal.unref();
 
     return async () => {
       clearInterval(renewal);
-      await this.redis.runOpen((client) => client.zrem(key, member), 0);
+      await this.giveBack(key, member);
     };
+  }
+
+  private giveBack(key: string, member: string): Promise<void> {
+    return this.updateSlot((client) => client.zrem(key, member));
+  }
+
+  private async updateSlot(
+    update: (client: Redis) => Promise<unknown>,
+  ): Promise<void> {
+    try {
+      await this.redis.runOpen(update, null);
+    } catch (error) {
+      this.logger.warn('a parallel request slot could not be updated', error);
+    }
   }
 
   private detailOf(

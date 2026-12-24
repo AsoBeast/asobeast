@@ -1,4 +1,5 @@
-import type { Redis } from 'ioredis';
+import { Logger } from '@nestjs/common';
+import { ReplyError, type Redis } from 'ioredis';
 import { PLAN_LIMITS, SELF_HOSTED_LIMITS } from '@asobeast/shared';
 import { RateLimitExceededError } from './rate-limit.errors';
 import { FailFastRedis } from '../../redis/fail-fast-redis';
@@ -7,6 +8,8 @@ import {
   SLOT_WAIT_MS,
   type RateScope,
 } from './request-rate.limiter';
+
+const RedisReplyError = ReplyError as new (message: string) => Error;
 
 const NOW = new Date('2026-08-14T10:30:30Z');
 const INDIE_READS = PLAN_LIMITS.indie.apiRequestsPerMinute as number;
@@ -334,6 +337,45 @@ describe('RequestRateLimiter', () => {
   });
 });
 
+describe('RequestRateLimiter while redis refuses writes', () => {
+  const refusal = new RedisReplyError('MISCONF Redis cannot save to disk');
+  const evaluate = jest.fn();
+  const limiter = new RequestRateLimiter(
+    new FailFastRedis({
+      eval: evaluate,
+      zrem: jest.fn().mockRejectedValue(refusal),
+    } as unknown as Redis),
+  );
+  let warn: jest.SpyInstance;
+
+  beforeEach(() => {
+    evaluate.mockReset().mockRejectedValue(refusal).mockResolvedValueOnce(1);
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    warn.mockRestore();
+  });
+
+  it('reports a slot it could not give back instead of failing the process', async () => {
+    const release = await limiter.acquire(metered, HERE);
+
+    await expect(release?.()).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.any(String), refusal);
+  });
+
+  it('reports a slot it could not renew instead of failing the process', async () => {
+    const release = await limiter.acquire(metered, HERE);
+
+    await jest.advanceTimersByTimeAsync(30_000);
+
+    expect(warn).toHaveBeenCalledWith(expect.any(String), refusal);
+    await release?.();
+  });
+});
+
 describe('RequestRateLimiter while redis is unreachable', () => {
   const unreachable = new Error('Command timed out');
   const evaluate = jest.fn().mockRejectedValue(unreachable);
@@ -357,6 +399,14 @@ describe('RequestRateLimiter while redis is unreachable', () => {
 
   it('admits the request without a parallel slot to give back', async () => {
     await expect(limiter.acquire(metered, HERE)).resolves.toBeNull();
+  });
+
+  it('takes back a slot redis may have granted after the client gave up', async () => {
+    zrem.mockClear();
+
+    await limiter.acquire(metered, HERE);
+
+    expect(zrem).toHaveBeenCalledWith(CONCURRENCY_KEY, expect.any(String));
   });
 
   it('never rejects when a slot cannot be given back', async () => {

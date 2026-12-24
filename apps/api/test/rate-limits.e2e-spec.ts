@@ -539,6 +539,23 @@ describe('Rate limits (billing mode)', () => {
     await read(cookie).expect(200);
   });
 
+  it('keeps no slot that redis granted after the api stopped waiting for it', async () => {
+    const { client } = app.get(FailFastRedis, { strict: false });
+    const limiter = app.get(RequestRateLimiter, { strict: false });
+    const scope = {
+      workspaceId: 'ws_slow_redis',
+      plan: 'indie' as const,
+      limits: PLAN_LIMITS.indie,
+    };
+
+    await client.call('CLIENT', 'PAUSE', '900', 'ALL');
+    const release = await limiter.acquire(scope, new AbortController().signal);
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+
+    expect(release).toBeNull();
+    expect(await heldSlots()).toBe(0);
+  });
+
   it('refuses rejected credentials from one address once the budget is spent', async () => {
     const cookie = await register('accepted@example.com');
     const rejected = `${API_TOKEN_PREFIX}${'0'.repeat(48)}`;
