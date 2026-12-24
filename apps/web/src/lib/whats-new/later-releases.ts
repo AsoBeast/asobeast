@@ -10,7 +10,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "A full report for each app",
-        text: "Select Full report on the overview of an app to read its score, main problems, keywords, competitors, listing, reviews and next steps on one page. Print it or save it as a PDF for a client or a colleague. Your notes, and keywords you track only through your private keyword field, stay out of it.",
+        text: "Select Full report on the overview of an app to read its score, main problems, keywords, competitors, listing, reviews and next steps on one page. Print it or save it as a PDF for a client or a colleague. Your notes and the keywords in your private keyword field stay out of it.",
       },
     ],
   },

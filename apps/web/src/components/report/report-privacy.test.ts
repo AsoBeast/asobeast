@@ -235,7 +235,7 @@ describe("nextSteps", () => {
   it("names five steps and never a note or evidence", () => {
     const steps = nextSteps(
       ACTION_RULES.map((rule) => action(rule)),
-      NOTHING_PRIVATE,
+      [],
     );
 
     expect(steps.total).toBe(ACTION_RULES.length - 3);
@@ -251,15 +251,18 @@ describe("nextSteps", () => {
           action("conversion.investigate_drop"),
           action("listing.cpp_underperforms"),
         ],
-        NOTHING_PRIVATE,
+        [],
       ).total,
     ).toBe(0);
   });
 
-  it("keeps a step and drops a keyword that only the field tracks", () => {
+  it.each([
+    ["of the private field", [inField("tomato"), keyword("timer")]],
+    ["that is no longer tracked", [keyword("timer")]],
+  ])("keeps a step and drops a keyword %s", (_, keywords) => {
     const [step] = nextSteps(
       [action("keyword.defend", "tomato")],
-      fieldKeywords([inField("tomato")]),
+      keywords,
     ).shown;
 
     expect(step).toEqual({
@@ -271,7 +274,7 @@ describe("nextSteps", () => {
 
   it("keeps the keyword of a step", () => {
     expect(
-      nextSteps([action("keyword.defend", "timer")], NOTHING_PRIVATE).shown,
+      nextSteps([action("keyword.defend", "timer")], [keyword("timer")]).shown,
     ).toEqual([
       {
         id: "keyword.defend",

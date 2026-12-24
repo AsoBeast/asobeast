@@ -148,11 +148,16 @@ export interface NextStep {
   keyword: string | null;
 }
 
-export const nextSteps = (
+export function nextSteps(
   actions: readonly ActionItem[],
-  { ids }: FieldKeywords,
-): Shortened<NextStep> =>
-  shorten(
+  keywords: readonly TrackedKeywordItem[],
+): Shortened<NextStep> {
+  const listed = new Set(
+    keywords
+      .filter((keyword) => keyword.active && !inKeywordField(keyword))
+      .map(({ keywordId }) => keywordId),
+  );
+  return shorten(
     actions
       .filter(
         ({ rule }) =>
@@ -162,9 +167,10 @@ export const nextSteps = (
         id,
         title: ACTION_RULE_TITLES[rule],
         keyword:
-          scope.keywordId !== null && ids.has(scope.keywordId)
-            ? null
-            : scope.keywordText,
+          scope.keywordId !== null && listed.has(scope.keywordId)
+            ? scope.keywordText
+            : null,
       })),
     NEXT_STEPS,
   );
+}

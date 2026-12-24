@@ -3,13 +3,13 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { shortenedLine } from "./report-lists";
 import { REPORT_ROW, ReportList } from "./ReportList";
-import { fieldKeywords, nextSteps } from "./report-privacy";
+import { nextSteps } from "./report-privacy";
 import type { ReportReads } from "./report-reads";
 
 export function ReportNextSteps({ reads }: { reads: ReportReads }) {
   const { data: keywords } = useSuspenseQuery(reads.keywords);
   const { data: actions } = useSuspenseQuery(reads.actions);
-  const steps = nextSteps(actions.items, fieldKeywords(keywords));
+  const steps = nextSteps(actions.items, keywords);
   const none =
     actions.items.length === 0
       ? "No action of high or critical priority is open."
