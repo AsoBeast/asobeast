@@ -10,8 +10,8 @@ const FALLING_SCORES = [
 ];
 
 const RUBRIC_STARTS: readonly [number, string][] = [
-  [10, "v3"],
-  [5, "v2"],
+  [6, "v3"],
+  [3, "v2"],
   [0, "v1"],
 ];
 
