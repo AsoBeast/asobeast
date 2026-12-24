@@ -36,10 +36,12 @@ import {
   listingTargets,
   quoteList,
   RubricCheck,
+  safeTargets,
   TITLE_FULL_CHARS,
   TITLE_PARTIAL_CHARS,
   uniquenessScore,
 } from '../audit-scoring';
+import { backsKeyword } from '../../metadata/claim-blocks';
 import type { KeywordPlacement } from '../../metadata/keyword-placements';
 import {
   bestTitleMatch,
@@ -116,13 +118,18 @@ const writableTargets = (context: AuditContext): AuditKeyword[] =>
     ({ text }) => !claimsInTitle(text, context.ownNames),
   );
 
-const carriedTargets = (context: AuditContext): AuditKeyword[] => {
-  const carried = new Map<string, AuditKeyword>();
-  for (const keyword of listingTargets(context)) {
+interface CarriedTarget extends AuditKeyword {
+  sources: AuditKeyword[];
+}
+
+const carriedTargets = (context: AuditContext): CarriedTarget[] => {
+  const carried = new Map<string, CarriedTarget>();
+  for (const keyword of safeTargets(context)) {
     const text = withoutClaims(keyword.text, context.ownNames);
-    if (text !== '' && !carried.has(text)) {
-      carried.set(text, { ...keyword, text });
-    }
+    if (text === '' || !backsKeyword(context, text)) continue;
+    const target = carried.get(text) ?? { ...keyword, text, sources: [] };
+    target.sources.push(keyword);
+    carried.set(text, target);
   }
   return [...carried.values()];
 };
@@ -301,7 +308,11 @@ export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
   const missing = outsideTitle.filter(
     (keyword) => !coversPhrase(subtitle, keyword.text),
   );
-  const target = adviceTarget(context, 'subtitle', missing);
+  const target = adviceTarget(
+    context,
+    'subtitle',
+    missing.flatMap(({ sources }) => sources),
+  );
   const repetition = lintSubtitle(subtitle, lintContext(context)).filter(
     (issue) => issue.rule === 'repeats-title-word',
   );
