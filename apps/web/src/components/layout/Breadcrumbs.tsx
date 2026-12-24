@@ -32,7 +32,10 @@ const WORKSPACE_LABELS: Record<string, string> = {
   [WHATS_NEW_PATH]: WHATS_NEW_LABEL,
 };
 
+const REPORT_SEGMENT = "report";
+
 function sectionLabel(segment: string): string {
+  if (segment === REPORT_SEGMENT) return "Report";
   return (
     APP_SECTIONS.find((section) => section.segment === segment)?.label ??
     "Setup"

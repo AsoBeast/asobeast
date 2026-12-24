@@ -7433,6 +7433,8 @@ export const AUDIT_HISTORY_POINTS = [
 const LONG_TEXT =
   "Kiedy pomiar nie potwierdza oczekiwan, audyt nazywa dokladnie ten warunek, ktory nie zostal spelniony, zamiast powtarzac ogolne stwierdzenie o brakujacych danych w tym miejscu";
 
+export const PRIVATE_FIELD_WORD = "tomatillo";
+
 export const LONG_AUDIT: AppAuditResult = {
   ...APP_AUDIT,
   appId: "app-long",
@@ -7447,7 +7449,20 @@ export const LONG_AUDIT: AppAuditResult = {
       detail: LONG_TEXT,
       fix: LONG_TEXT,
     })),
-    highImpact: APP_AUDIT.recommendations.highImpact,
+    highImpact: [
+      ...APP_AUDIT.recommendations.highImpact,
+      {
+        ...recommendation(
+          "keywordField",
+          "keyword-field-hygiene",
+          `Remove "${PRIVATE_FIELD_WORD}" from your keyword field`,
+          3.1,
+          "minutes",
+          "keywords",
+        ),
+        fix: `Take ${PRIVATE_FIELD_WORD} out of the field.`,
+      },
+    ],
     strategic: APP_AUDIT.recommendations.strategic,
   },
 };

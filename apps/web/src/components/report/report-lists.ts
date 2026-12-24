@@ -1,6 +1,11 @@
-import type { AuditFactorResult, TrackedKeywordItem } from "@asobeast/shared";
+import type {
+  AuditFactorResult,
+  KeywordSort,
+  TrackedKeywordItem,
+} from "@asobeast/shared";
 import { scoreStatus } from "@/components/audit/audit-copy";
 import { formatNumber, pluralize } from "@/lib/format";
+import { scoreValue } from "@/lib/keyword-scores";
 
 const MAIN_PROBLEMS = 3;
 const POPULAR_KEYWORDS = 25;
@@ -41,9 +46,10 @@ export function weakestFactors(
 }
 
 const highestFirst =
-  (figure: "traffic" | "opportunity") =>
+  (figure: KeywordSort) =>
   (a: TrackedKeywordItem, b: TrackedKeywordItem): number =>
-    (b[figure] ?? -1) - (a[figure] ?? -1) || a.text.localeCompare(b.text);
+    (scoreValue(b, figure) ?? -1) - (scoreValue(a, figure) ?? -1) ||
+    a.text.localeCompare(b.text);
 
 export const popularKeywords = (
   keywords: readonly TrackedKeywordItem[],

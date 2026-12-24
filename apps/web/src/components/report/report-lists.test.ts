@@ -35,9 +35,9 @@ const keyword = (
   previousPosition: null,
   positionDelta1d: null,
   positionDelta7d: null,
-  traffic: 50,
+  traffic: null,
   difficulty: null,
-  volume: null,
+  volume: 50,
   relevance: null,
   opportunity: 50,
   bucket: null,
@@ -96,11 +96,11 @@ describe("weakestFactors", () => {
 describe("popularKeywords", () => {
   it("orders by popularity, then by text, with an unscored keyword last", () => {
     const list = popularKeywords([
-      keyword("unscored", { traffic: null }),
-      keyword("zebra", { traffic: 40 }),
-      keyword("apple", { traffic: 40 }),
-      keyword("nothing", { traffic: 0 }),
-      keyword("top", { traffic: 90 }),
+      keyword("unscored", { volume: null }),
+      keyword("zebra", { volume: 40 }),
+      keyword("apple", { volume: 40 }),
+      keyword("nothing", { volume: 0 }),
+      keyword("top", { volume: 90 }),
     ]);
 
     expect(texts(list)).toEqual([
@@ -115,7 +115,7 @@ describe("popularKeywords", () => {
   it("counts active keywords only and shows at most 25", () => {
     const list = popularKeywords([
       ...Array.from({ length: 30 }, (_, index) => keyword(`kw ${index}`)),
-      keyword("paused", { active: false, traffic: 100 }),
+      keyword("paused", { active: false, volume: 100 }),
     ]);
 
     expect(list.shown).toHaveLength(25);
