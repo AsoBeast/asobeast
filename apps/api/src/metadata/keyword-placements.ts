@@ -292,7 +292,6 @@ function blockBeforeDraft(
   const { app, view, ownNames, adFree = false } = inputs.audit;
   const { store } = app;
   const claim = claimBlock({
-    store,
     field,
     keyword: inputs.keyword.text,
     words,

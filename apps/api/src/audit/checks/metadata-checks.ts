@@ -19,6 +19,7 @@ import {
   STORE_FIELD_LIMITS,
 } from '@asobeast/shared';
 import { round1 } from '../audit-engine';
+import { counted } from '../audit-format';
 import {
   AuditContext,
   AuditKeyword,
@@ -87,7 +88,7 @@ const repeatDetail = (count: number): string =>
     : `${count} words repeat the title.`;
 
 const foundDetail = (count: number, issue: string): string =>
-  `${count} ${issue}${count === 1 ? '' : 's'} found.`;
+  `${counted(count, issue)} found.`;
 
 const TITLE_POLICY_FIXES: Readonly<Record<string, string>> = Object.freeze({
   'policy-term':
