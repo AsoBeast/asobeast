@@ -633,6 +633,9 @@ describe('lintDescription', () => {
   it.each([
     'Choose a winner for your giveaway.',
     'Pick the winner of your raffle in a tap.',
+    'Winner of our giveaway.',
+    'Winner of each round takes the pot.',
+    'Winner of the match gets a crown.',
     'Play now and join the community of lucky winners!',
   ])('does not read "%s" as social proof', (description) => {
     expect(rules(lintDescription(description))).toContain('no-social-proof');
