@@ -10,7 +10,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "No more advice to make claims you cannot keep",
-        text: "A paid app is no longer told to write that it is free, and none is told to call itself the best, the top or the number one app in its title, subtitle or short description, which the stores may reject.",
+        text: "A paid app is no longer told to write that it is free, and no app is told to call itself the best, the top or the number one app in its title, subtitle or short description, which the stores may reject.",
       },
       {
         kind: "fixed",
