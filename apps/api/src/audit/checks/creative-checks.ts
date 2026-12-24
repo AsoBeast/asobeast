@@ -89,7 +89,7 @@ const ipadCheck = (context: AuditContext): RubricCheck | null => {
   if (context.store !== Store.APP_STORE || count === 0) {
     return null;
   }
-  const shown = `${count} iPad screenshot${count === 1 ? '' : 's'}`;
+  const shown = counted(count, 'iPad screenshot');
   return check({
     id: 'screenshots-ipad',
     label: 'iPad screenshots',
