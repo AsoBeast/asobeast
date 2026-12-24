@@ -113,8 +113,21 @@ const tapTable = () =>
     ],
   );
 
+const exampleStore = () =>
+  STORES.find((candidate) => "us" in MARKET_SIZE[candidate]);
+
+const exampleRange = (store, volume, position) =>
+  formatDownloadRange(
+    estimatedDownloads({ volume, store, country: "us", position }),
+  );
+
+const rangeInWords = () => {
+  const store = exampleStore();
+  return store ? `, such as "${exampleRange(store, 40, 1)}"` : "";
+};
+
 const examples = () => {
-  const store = STORES.find((candidate) => "us" in MARKET_SIZE[candidate]);
+  const store = exampleStore();
   if (!store) return "No store has an estimate at the moment.";
   return `The United States, ${STORE_NAMES[store]}:
 
@@ -122,11 +135,7 @@ ${table(
   ["Popularity", "At position 1", "At position 5", "At position 10"],
   [20, 40, 60].map((volume) => [
     volume,
-    ...[1, 5, 10].map((position) =>
-      formatDownloadRange(
-        estimatedDownloads({ volume, store, country: "us", position }),
-      ),
-    ),
+    ...[1, 5, 10].map((position) => exampleRange(store, volume, position)),
   ]),
 )}`;
 };
@@ -181,7 +190,7 @@ This page is generated from the code, so it cannot drift. The model is version \
 
 ## What is the number?
 
-An estimate of how many downloads a month one search phrase can bring an app at a given position in one storefront. It is always a range, such as "3 to 32 a month".
+An estimate of how many downloads a month one search phrase can bring an app at a given position in one storefront. It is always a range${rangeInWords()}.
 
 It is not a measurement. It is never made for a competitor, it says nothing about revenue, and ads above the first result are not modelled. It is worked out when it is read and never stored. Opportunity does not change. No store is asked for anything.
 
