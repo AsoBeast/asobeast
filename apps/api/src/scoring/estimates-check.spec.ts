@@ -149,6 +149,15 @@ describe('marketMonth', () => {
     ).not.toBeNull();
   });
 
+  it('counts a month checked on exactly nine days in ten', () => {
+    const september = (checked: number): CheckedMarket => ({
+      ...market(40, 1),
+      positions: new Map(days('2026-09', checked).map((day) => [day, 1])),
+    });
+    expect(marketMonth('APP_STORE', september(27), '2026-09')).not.toBeNull();
+    expect(marketMonth('APP_STORE', september(26), '2026-09')).toBeNull();
+  });
+
   it('refuses a keyword without a popularity', () => {
     expect(marketMonth('APP_STORE', market(null, 1), '2026-08')).toBeNull();
   });
@@ -335,14 +344,14 @@ const middle = ({ low, high }: { low: number; high: number }) =>
 const pairsFrom = (
   count: number,
   apps: number,
-  measuredOf: (range: typeof SMALL) => number,
+  measuredOf: (range: typeof SMALL, index: number) => number,
 ): PlayPair[] =>
   Array.from({ length: count }, (_, index) => {
     const range = index % 2 ? LARGE : SMALL;
     return {
       appId: `app-${index % apps}`,
       ...range,
-      measured: measuredOf(range),
+      measured: measuredOf(range, index),
     };
   });
 
@@ -358,6 +367,31 @@ describe('judgePlay', () => {
     });
     expect(verdict.medianRatio).toBeCloseTo(1, 9);
     expect(verdict.rankCorrelation).toBeCloseTo(1, 9);
+  });
+
+  it('passes with the median exactly on either bound', () => {
+    expect(
+      judgePlay(
+        pairsFrom(50, 5, (range) => middle(range) * 0.5),
+        0,
+      ),
+    ).toMatchObject({ status: 'passed', medianRatio: 0.5 });
+    expect(
+      judgePlay(
+        pairsFrom(50, 5, (range) => middle(range) * 2),
+        0,
+      ),
+    ).toMatchObject({ status: 'passed', medianRatio: 2 });
+  });
+
+  it('passes with exactly the stated share inside the range', () => {
+    const verdict = judgePlay(
+      pairsFrom(50, 5, (range, index) =>
+        range === LARGE && index < 30 ? range.high * 2 : middle(range),
+      ),
+      0,
+    );
+    expect(verdict).toMatchObject({ status: 'passed', insideShare: 0.7 });
   });
 
   it('does not judge too few pairs or too few apps', () => {
