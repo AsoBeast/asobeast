@@ -191,6 +191,12 @@ describe('RequestRateLimiter', () => {
       await refusal;
     });
 
+    it('still admits the request of a client that already left while a slot is free', async () => {
+      await expect(
+        limiter.acquire(metered, AbortSignal.abort()),
+      ).resolves.toEqual(expect.any(Function));
+    });
+
     it('stops asking for a slot once the client has left', async () => {
       evaluate.mockResolvedValue(0);
       const client = new AbortController();

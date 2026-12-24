@@ -25,7 +25,7 @@ const CONCURRENCY_TTL_MS = 60_000;
 
 const CONCURRENCY_RENEWAL_MS = CONCURRENCY_TTL_MS / 2;
 
-export const SLOT_WAIT_MS = 10_000;
+export const SLOT_WAIT_MS = 5_000;
 
 const SLOT_RETRY_MS = 100;
 
@@ -153,12 +153,11 @@ export class RequestRateLimiter {
     const member = randomUUID();
     const deadline = Date.now() + SLOT_WAIT_MS;
 
-    while (!settled.aborted && Date.now() < deadline) {
+    do {
       const admitted = await this.admit(key, member, limit);
       if (admitted === null) return null;
       if (admitted) return this.leaseOf(key, member);
-      await pause(SLOT_RETRY_MS, settled);
-    }
+    } while ((await pause(SLOT_RETRY_MS, settled)) && Date.now() < deadline);
     throw new RateLimitExceededError(
       this.detailOf(scope, 'read', 'concurrent', limit, 1),
     );
