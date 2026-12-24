@@ -10,7 +10,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "No more advice to make claims you cannot keep",
-        text: "A paid app is no longer told to write that it is free, and no listing is told to call itself the best, the top or the number one app, which the stores may reject.",
+        text: "A paid app is no longer told to write that it is free, and none is told to call itself the best, the top or the number one app in its title, subtitle or short description, which the stores may reject.",
       },
       {
         kind: "fixed",
@@ -45,7 +45,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "Review themes that name a problem",
-        text: "Your app's own name, words such as game and small words in other languages are no longer reported as what reviewers complain about.",
+        text: "Your app's own name, words such as game and small words in many other languages are no longer reported as what reviewers complain about.",
       },
       {
         kind: "fixed",
