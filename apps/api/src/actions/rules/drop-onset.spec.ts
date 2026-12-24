@@ -156,6 +156,25 @@ describe('dropConfirmed', () => {
     ).toBe(true);
   });
 
+  it('needs more than half of the keywords on a day that missed some', () => {
+    const confirmedWith = (checked: number): boolean =>
+      dropConfirmed(
+        inputOf(
+          Object.fromEntries(
+            Array.from({ length: 8 }, (_, index) => {
+              const positions = row(fromIndex(DAYS - 2));
+              if (index >= checked) positions[DAYS - 1] = undefined;
+              return [`kw_${index + 1}`, positions];
+            }),
+          ),
+          20,
+        ),
+      );
+
+    expect(confirmedWith(4)).toBe(false);
+    expect(confirmedWith(5)).toBe(true);
+  });
+
   it('needs a second low day', () => {
     expect(confirmed(LOW)).toBe(false);
     expect(confirmed(LOW, LOW)).toBe(true);

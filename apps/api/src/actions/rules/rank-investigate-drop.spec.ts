@@ -527,6 +527,32 @@ describe('rank.investigate_drop', () => {
       expect(liveOf(1, [5, 11], 3)).toEqual([true]);
     });
 
+    it('keeps the confirmed fall after an older change while a newer one waits', () => {
+      const fallen = ['kw_1', 'kw_2', 'kw_3'];
+      const detections = detectRankInvestigateDrop(
+        actionContext([
+          app({
+            ...series(21, (offset, keywordId) => {
+              if (offset === 0) return null;
+              return offset <= 12 && fallen.includes(keywordId) ? 9 : 2;
+            }),
+            changeEvents: [change(14), change(5)],
+          }),
+        ]),
+        NOW,
+      );
+
+      expect(
+        detections.map(({ discriminator, withheld }) => ({
+          discriminator,
+          withheld,
+        })),
+      ).toEqual([
+        { discriminator: day(5), withheld: true },
+        { discriminator: day(14), withheld: undefined },
+      ]);
+    });
+
     it('keeps the fall away from the unexplained rule while it waits', () => {
       const blamedOn = (fallsAt: number) =>
         blamedChangeDay({

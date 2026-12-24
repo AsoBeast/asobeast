@@ -346,7 +346,7 @@ function judgeCountry(market: ChangeMarket): JudgedChange[] {
   return changeDays.flatMap((change) => {
     const judged = detectForChange(market, points, change, changeDays);
     if (judged === null) return [];
-    if (!judged.attributed) return [judged];
+    if (judged.detection.withheld) return [judged];
     if (blamed) return [];
     blamed = true;
     return [judged];
