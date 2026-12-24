@@ -8884,15 +8884,18 @@
           },
           "apiKey": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "maxLength": 512
           },
           "baseUrl": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "maxLength": 512
           },
           "model": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "maxLength": 200
           }
         }
       },
