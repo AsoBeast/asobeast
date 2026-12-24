@@ -13,6 +13,7 @@ import {
   isDeveloperName,
   isOwnLeader,
   leadsTitle,
+  opensWithPublisher,
   OwnIdentity,
   packagedUnder,
   packageHolds,
@@ -62,7 +63,7 @@ const isLeaderPhrase = (
   frontRivals(leaders, own).some(
     (leader) =>
       namesInAnyForm(leader, words) &&
-      packageHolds(leader, words) &&
+      (packageHolds(leader, words) || opensWithPublisher(leader, words)) &&
       keepsToItself(leader, words, leaders, own),
   ) &&
   !isListed(words, own);

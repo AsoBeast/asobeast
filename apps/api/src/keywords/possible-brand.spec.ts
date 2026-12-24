@@ -273,6 +273,27 @@ describe('asksOtherApp', () => {
       ).toBe(false);
     });
 
+    it('questions a title that opens with its publisher', () => {
+      const leaders = [
+        leader('Google Docs', 'Google', '842842640'),
+        leader('Templates for Google Docs', 'Studio D'),
+        leader('Backup for Google Drive', 'Studio E'),
+      ];
+      const imitator = leader('Google Docs AI', 'Studio F');
+
+      expect(asks('google docs', leaders)).toBe(true);
+      expect(asks('google docs', [...leaders, imitator])).toBe(false);
+    });
+
+    it.each(['Segvburg ltd', 'Elite Senior Dating', ''])(
+      'leaves an exact title by "%s" alone when its app id is a number',
+      (developer) => {
+        const DATING = leader('Senior Dating', developer, '1234567890');
+
+        expect(asks('senior dating', [DATING])).toBe(false);
+      },
+    );
+
     it('leaves a phrase two other publishers use alone', () => {
       expect(
         asks('bus times', [

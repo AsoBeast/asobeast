@@ -91,6 +91,14 @@ export const isDeveloperName = (
   );
 };
 
+export const opensWithPublisher = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => {
+  const developerWords = developerWordsOf(leader.developer);
+  return developerWords.length > 0 && startsWith(words, developerWords);
+};
+
 export const PACKAGE_PUBLISHER_SEGMENTS = 2;
 
 const writesPublisher = (leader: SerpLeader, segment: string): boolean =>
