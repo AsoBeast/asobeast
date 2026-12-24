@@ -86,7 +86,7 @@ const checkRule = () => {
   return `For both stores:
 
 - Only complete months from ${firstMonth} on are compared.
-- A month counts for a phrase only when its position was checked on at least ${percent(minCheckedDaysShare)} of its days. A day the app was not found adds nothing.
+- A month counts for a phrase only when its position was checked on at least ${percent(minCheckedDaysShare)} of its days. A day the app was not found adds nothing, and neither does a day without a check.
 - Each keyword's current popularity is used for every month.
 - An app that is tracked more than once counts once.
 
