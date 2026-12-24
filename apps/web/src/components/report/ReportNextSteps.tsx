@@ -9,17 +9,17 @@ import type { ReportReads } from "./report-reads";
 export function ReportNextSteps({ reads }: { reads: ReportReads }) {
   const { data: keywords } = useSuspenseQuery(reads.keywords);
   const { data: actions } = useSuspenseQuery(reads.actions);
-  const steps = nextSteps(actions.items, keywords);
-  const none =
-    actions.items.length === 0
-      ? "No action of high or critical priority is open."
-      : "No action to list here beyond the fixes in the summary.";
+  const steps = nextSteps(actions, keywords);
 
   return (
     <ReportList
       title="Most important open actions"
       note={steps.total === 0 ? undefined : shortenedLine(steps, "action")}
-      empty={steps.total === 0 ? none : null}
+      empty={
+        steps.total === 0
+          ? "No action of high or critical priority to list here."
+          : null
+      }
     >
       {steps.shown.map(({ id, title, keyword }) => (
         <li key={id} className={REPORT_ROW}>

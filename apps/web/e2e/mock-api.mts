@@ -2864,7 +2864,14 @@ function actionListFor(
   const items = actionsUngenerated(req)
     ? []
     : filterActions(url, appId, actionRows(req));
-  return { items, total: items.length, generatedAt: actionsGeneratedAt(req) };
+  const limit = Number(
+    url.searchParams.get("limit") ?? QUERY_BOUNDS.actionsLimit.default,
+  );
+  return {
+    items: items.slice(0, limit),
+    total: items.length,
+    generatedAt: actionsGeneratedAt(req),
+  };
 }
 
 const DELETION_COOKIE = "workspace_deletion_requested";

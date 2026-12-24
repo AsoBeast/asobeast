@@ -16,6 +16,7 @@ import {
   printedFix,
   withoutPrivate,
 } from "./report-privacy";
+import { reportReads } from "./report-reads";
 
 const SECRET = "tomato";
 
@@ -232,28 +233,31 @@ describe("nextSteps", () => {
       evidence: { rule, sessions: 4321 },
     }) as unknown as ActionItem;
 
-  it("names five steps and never a note or evidence", () => {
+  const listOf = (...items: ActionItem[]) => ({ items, total: items.length });
+
+  it("counts every action and never says a note or evidence", () => {
     const steps = nextSteps(
-      ACTION_RULES.map((rule) => action(rule)),
+      { items: [action("keyword.defend")], total: 201 },
       [],
     );
 
-    expect(steps.total).toBe(ACTION_RULES.length - 3);
-    expect(steps.shown).toHaveLength(5);
+    expect(steps.total).toBe(201);
+    expect(steps.shown).toHaveLength(1);
     expect(JSON.stringify(steps)).not.toMatch(/call the client|4321/);
   });
 
-  it("leaves out the summary's own fixes and what the funnel says", () => {
-    expect(
-      nextSteps(
-        [
-          action("audit.fix_factor"),
-          action("conversion.investigate_drop"),
-          action("listing.cpp_underperforms"),
-        ],
-        [],
-      ).total,
-    ).toBe(0);
+  it("asks for no fix of the summary and nothing the funnel says", () => {
+    const { queryKey } = reportReads({ id: "app-1", country: "us" }).actions;
+    const { rule: asked = [], limit } = queryKey[3];
+
+    expect(limit).toBe(5);
+    expect(ACTION_RULES.filter((rule) => !asked.includes(rule)).sort()).toEqual(
+      [
+        "audit.fix_factor",
+        "conversion.investigate_drop",
+        "listing.cpp_underperforms",
+      ],
+    );
   });
 
   it.each([
@@ -261,7 +265,7 @@ describe("nextSteps", () => {
     ["that is no longer tracked", [keyword("timer")]],
   ])("keeps a step and drops a keyword %s", (_, keywords) => {
     const [step] = nextSteps(
-      [action("keyword.defend", "tomato")],
+      listOf(action("keyword.defend", "tomato")),
       keywords,
     ).shown;
 
@@ -274,7 +278,8 @@ describe("nextSteps", () => {
 
   it("keeps the keyword of a step", () => {
     expect(
-      nextSteps([action("keyword.defend", "timer")], [keyword("timer")]).shown,
+      nextSteps(listOf(action("keyword.defend", "timer")), [keyword("timer")])
+        .shown,
     ).toEqual([
       {
         id: "keyword.defend",

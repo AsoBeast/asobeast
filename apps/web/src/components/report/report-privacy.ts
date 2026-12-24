@@ -1,16 +1,17 @@
 import {
+  ACTION_RULES,
   ACTION_RULE_TITLES,
   isStopword,
   normalizeText,
   tokenize,
-  type ActionItem,
+  type ActionListResult,
   type ActionRule,
   type AuditFactorResult,
   type AuditRecommendation,
   type MetadataFieldAudit,
   type TrackedKeywordItem,
 } from "@asobeast/shared";
-import { shorten, type Shortened } from "./report-lists";
+import type { Shortened } from "./report-lists";
 
 const KEYWORD_FIELD_CHECK = "keyword-field-";
 const MOVES_FIELD_WORDS = "subtitle-keyword";
@@ -133,14 +134,16 @@ export function printedField({
   };
 }
 
-const NEXT_STEPS = 5;
-
 const SAID_ELSEWHERE: ReadonlySet<ActionRule> = new Set(["audit.fix_factor"]);
 
 const SAYS_FUNNEL_FIGURES: ReadonlySet<ActionRule> = new Set([
   "conversion.investigate_drop",
   "listing.cpp_underperforms",
 ]);
+
+export const NEXT_STEP_RULES = ACTION_RULES.filter(
+  (rule) => !SAID_ELSEWHERE.has(rule) && !SAYS_FUNNEL_FIGURES.has(rule),
+);
 
 export interface NextStep {
   id: string;
@@ -149,7 +152,7 @@ export interface NextStep {
 }
 
 export function nextSteps(
-  actions: readonly ActionItem[],
+  { items, total }: Pick<ActionListResult, "items" | "total">,
   keywords: readonly TrackedKeywordItem[],
 ): Shortened<NextStep> {
   const listed = new Set(
@@ -157,20 +160,15 @@ export function nextSteps(
       .filter((keyword) => keyword.active && !inKeywordField(keyword))
       .map(({ keywordId }) => keywordId),
   );
-  return shorten(
-    actions
-      .filter(
-        ({ rule }) =>
-          !SAID_ELSEWHERE.has(rule) && !SAYS_FUNNEL_FIGURES.has(rule),
-      )
-      .map(({ id, rule, scope }) => ({
-        id,
-        title: ACTION_RULE_TITLES[rule],
-        keyword:
-          scope.keywordId !== null && listed.has(scope.keywordId)
-            ? scope.keywordText
-            : null,
-      })),
-    NEXT_STEPS,
-  );
+  return {
+    shown: items.map(({ id, rule, scope }) => ({
+      id,
+      title: ACTION_RULE_TITLES[rule],
+      keyword:
+        scope.keywordId !== null && listed.has(scope.keywordId)
+          ? scope.keywordText
+          : null,
+    })),
+    total,
+  };
 }

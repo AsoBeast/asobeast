@@ -1,4 +1,4 @@
-import { QUERY_BOUNDS, type AppDetail } from "@asobeast/shared";
+import type { AppDetail } from "@asobeast/shared";
 import {
   actionsOptions,
   appDetailOptions,
@@ -13,8 +13,10 @@ import {
   visibilityOptions,
 } from "@/lib/queries";
 import { presetToRange } from "@/lib/ranges";
+import { NEXT_STEP_RULES } from "./report-privacy";
 
 export const REPORT_RANGE = "30d";
+const NEXT_STEPS = 5;
 
 export const reportReads = ({
   id,
@@ -35,7 +37,8 @@ export const reportReads = ({
       status: ["OPEN"],
       priority: ["critical", "high"],
       country,
-      limit: QUERY_BOUNDS.actionsLimit.max,
+      rule: NEXT_STEP_RULES,
+      limit: NEXT_STEPS,
     },
     id,
   ),

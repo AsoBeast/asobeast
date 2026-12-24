@@ -580,7 +580,7 @@ test("says in one sentence what an app has none of", async ({ page }) => {
   ).toBeVisible();
   await expect(
     section(page, "Next steps").getByText(
-      "No action of high or critical priority is open.",
+      "No action of high or critical priority to list here.",
     ),
   ).toBeVisible();
 });
@@ -651,7 +651,7 @@ test("explains no part of the app that the report does not have", async ({
   await expect(reading.getByText(/in-app events/)).toHaveCount(0);
 });
 
-test("never says that no action is open when the summary holds them all", async ({
+test("claims nothing about the open actions it leaves out", async ({
   page,
   context,
 }) => {
@@ -660,7 +660,7 @@ test("never says that no action is open when the summary holds them all", async 
 
   await expect(
     section(page, "Next steps").getByText(
-      "No action to list here beyond the fixes in the summary.",
+      "No action of high or critical priority to list here.",
     ),
   ).toBeVisible();
 });
