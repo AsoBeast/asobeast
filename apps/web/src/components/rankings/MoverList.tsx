@@ -93,7 +93,12 @@ function MoverLine({
     </>
   );
   return href === undefined ? (
-    <div className={cn(MOVER_COLUMNS, "relative h-9 items-center text-dense")}>
+    <div
+      className={cn(
+        MOVER_COLUMNS,
+        "relative min-h-9 items-center py-1 text-dense",
+      )}
+    >
       {cells}
     </div>
   ) : (
