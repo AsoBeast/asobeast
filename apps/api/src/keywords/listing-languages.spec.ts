@@ -84,6 +84,14 @@ describe('defaultListingLanguages', () => {
     );
   });
 
+  it('reads another market with all its languages when it shares the default', () => {
+    expect(defaultListingLanguages(app('de', 'de'), 'ch')).toEqual([
+      'de',
+      'fr',
+      'it',
+    ]);
+  });
+
   it('reads a google play listing with the market languages', () => {
     expect(defaultListingLanguages(app('de', null, Store.GOOGLE_PLAY))).toEqual(
       listingLanguages(Store.GOOGLE_PLAY, 'de'),
