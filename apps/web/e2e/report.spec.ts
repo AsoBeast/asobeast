@@ -182,6 +182,24 @@ test("enables printing only once no section is still loading on screen", async (
   );
 });
 
+test("waits for the first import status the server could not read", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { e2e_first_run_fail: "1" });
+  const held = await holdRequest(page, /\/apps\/app-1\/first-run$/, "GET");
+  const asked = page.waitForRequest(/\/apps\/app-1\/first-run$/);
+  await page.goto(REPORT);
+  await asked;
+  await expect(page.getByText("Loading this section")).toHaveCount(0);
+  await page.waitForTimeout(1_000);
+  await expect(printButton(page)).toHaveAttribute("aria-disabled", "true");
+
+  await context.clearCookies({ name: "e2e_first_run_fail" });
+  held.release();
+  await expect(printButton(page)).not.toHaveAttribute("aria-disabled", "true");
+});
+
 test("says that a section is loading, on screen and on paper", async ({
   page,
   context,

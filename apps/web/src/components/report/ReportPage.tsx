@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState, type ComponentType } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { AppDetail } from "@asobeast/shared";
 import { PrintReportButton } from "@/components/app-detail/PrintReportButton";
 import { formatDay } from "@/lib/format";
@@ -73,6 +74,7 @@ export function ReportPage({
   day: string;
 }) {
   const reads = useMemo(() => reportReads({ id, country }), [id, country]);
+  const { isPending } = useQuery(reads.firstRun);
   const [settled, setSettled] = useState(0);
   const onSettled = useCallback(
     (change: number) => setSettled((count) => count + change),
@@ -85,7 +87,7 @@ export function ReportPage({
         <p className="text-body text-muted-foreground">
           {`Report of ${formatDay(day)}. ${UTC_DAYS_NOTE}.`}
         </p>
-        <PrintReportButton ready={settled === SECTIONS.length} />
+        <PrintReportButton ready={settled === SECTIONS.length && !isPending} />
       </div>
       {SECTIONS.map(({ title, failure, Content }) => (
         <ReportSection
