@@ -159,4 +159,10 @@ describe("fieldKeywords", () => {
 
     expect(withoutPrivate(rows, fieldKeywords(rows))).toEqual([rows[1]]);
   });
+
+  it("leaves a paused keyword of the field out too", () => {
+    const rows = [inField("tomato", { active: false })];
+
+    expect(withoutPrivate(rows, fieldKeywords(rows))).toEqual([]);
+  });
 });

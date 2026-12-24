@@ -23,15 +23,16 @@ export interface FieldKeywords {
 export function fieldKeywords(
   keywords: readonly TrackedKeywordItem[],
 ): FieldKeywords {
-  const active = keywords.filter((keyword) => keyword.active);
-  const hidden = active.filter(onlyInField);
-  const shown = active.filter((keyword) => !onlyInField(keyword));
+  const hidden = keywords.filter(onlyInField);
+  const shown = keywords.filter(
+    (keyword) => keyword.active && !onlyInField(keyword),
+  );
   const shownWords = new Set(shown.flatMap(({ text }) => tokenize(text)));
   const hiddenWords = hidden
     .flatMap(({ text }) => tokenize(text))
     .filter((word) => !shownWords.has(word) && !isStopword(word));
   return {
-    total: hidden.length,
+    total: hidden.filter(({ active }) => active).length,
     ids: new Set(hidden.map(({ keywordId }) => keywordId)),
     terms: [
       ...new Set([
