@@ -192,8 +192,11 @@ async function workspaceReadings(
   now: Date,
 ): Promise<Readings> {
   const readings: Readings = { play: [], appStore: [] };
-  const known = await prisma.workspace.findMany({ select: { id: true } });
-  if (known.length === 0) {
+  const workspace = await prisma.workspace.findUnique({
+    where: { id: workspaceId },
+    select: { id: true },
+  });
+  if (!workspace) {
     throw new Error(`the workspace ${workspaceId} does not exist`);
   }
   const apps = await prisma.app.findMany({
