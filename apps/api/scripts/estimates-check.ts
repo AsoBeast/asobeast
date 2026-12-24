@@ -188,9 +188,14 @@ async function appStoreApp(
 
 async function workspaceReadings(
   prisma: PrismaService,
+  workspaceId: string,
   now: Date,
 ): Promise<Readings> {
   const readings: Readings = { play: [], appStore: [] };
+  const known = await prisma.workspace.findMany({ select: { id: true } });
+  if (known.length === 0) {
+    throw new Error(`the workspace ${workspaceId} does not exist`);
+  }
   const apps = await prisma.app.findMany({
     where: { isCompetitor: false, storeFunnelDays: { some: {} } },
   });
@@ -240,7 +245,7 @@ async function main(): Promise<void> {
     for (const id of ids) {
       const readings = await context
         .get(WorkspaceContext)
-        .run(id, () => workspaceReadings(prisma, now));
+        .run(id, () => workspaceReadings(prisma, id, now));
       read.play.push(...readings.play);
       read.appStore.push(...readings.appStore);
     }
