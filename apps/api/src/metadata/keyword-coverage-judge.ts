@@ -1,12 +1,23 @@
 import { Store } from '@prisma/client';
-import { CoverageFieldStatus, MetadataField } from '@asobeast/shared';
+import {
+  contentWordsOf,
+  CoverageFieldStatus,
+  MetadataField,
+} from '@asobeast/shared';
 import { ListingTexts, LocalizedTexts } from '../apps/listing-texts';
+import { fieldCoverage } from '../keywords/keyword-coverage';
+import { spellingKey } from '../keywords/spelling-key';
 import {
   FieldPhrases,
   JudgingSurfaces,
   judgingSurfaces,
 } from './listing-surfaces';
-import { judgeFields, wordsSplit } from './localized-coverage';
+import {
+  holdsWordsOf,
+  judgeFields,
+  Surface,
+  wordsSplit,
+} from './localized-coverage';
 import { STRONG_FIELDS } from './strong-fields';
 
 const STRONG_SPLIT_FIELDS: ReadonlySet<MetadataField> = new Set(
@@ -85,6 +96,50 @@ export function judgeKeywordCoverage(
     strongSplit:
       app.store === Store.APP_STORE &&
       wordsSplit(keyword.text, surfaces, localized, STRONG_SPLIT_FIELDS),
+  };
+}
+
+interface FoldedSurfaces {
+  surfaces: Surface[];
+  covers: ((keyword: string) => boolean)[];
+}
+
+const foldedSurfaces = (surfaces: readonly Surface[]): FoldedSurfaces => {
+  const folded = surfaces.map((surface) => ({
+    ...surface,
+    value: spellingKey(surface.value),
+  }));
+  return {
+    surfaces: folded,
+    covers: folded.map(({ value }) => fieldCoverage(value)),
+  };
+};
+
+export function anotherSpellingFinder(
+  app: JudgedApp,
+  sources: CoverageSources,
+): (keyword: { text: string; country: string }) => boolean {
+  const markets = new Map<string, FoldedSurfaces[]>();
+  const listingsOf = (country: string): FoldedSurfaces[] => {
+    const known = markets.get(country);
+    if (known) return known;
+    const { surfaces, localized } = keywordSurfaces(app, country, sources);
+    const folded = [
+      surfaces,
+      ...localized.map((listing) => listing.surfaces),
+    ].map(foldedSurfaces);
+    markets.set(country, folded);
+    return folded;
+  };
+  return ({ text, country }) => {
+    const phrase = spellingKey(text);
+    const words = contentWordsOf(text).map(spellingKey);
+    const splits = app.store === Store.APP_STORE && words.length > 0;
+    return listingsOf(country).some(
+      ({ surfaces, covers }) =>
+        covers.some((holds) => holds(phrase)) ||
+        (splits && holdsWordsOf(surfaces, words)),
+    );
   };
 }
 

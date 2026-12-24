@@ -1056,6 +1056,23 @@ describe('listing advice the next run keeps', () => {
     ]);
   });
 
+  test('a word the listing spells with an accent is not advised without it', () => {
+    const qibla: ListingCase = {
+      store: Store.GOOGLE_PLAY,
+      country: 'tr',
+      appName: 'Ezan Vakti Qam',
+      title: 'Ezan Vakti Qam',
+      shortDescription: 'Kıble pusulası ve namaz saatleri',
+      description: 'Her gün namaz saatleri.',
+      keywords: [{ text: 'kible' }, { text: 'tesbih' }],
+    };
+
+    expect(
+      detectedFor(qibla, 'keyword.add_uncovered', 'kible'),
+    ).toBeUndefined();
+    expect(detectedFor(qibla, 'keyword.add_uncovered', 'tesbih')).toBeDefined();
+  });
+
   test('G25: a store word two keywords share is planned once', () => {
     const { listing } = applyAll(G25, detectActions(contextOf(G25, NOW), NOW));
     const subtitleWords = (listing.subtitle ?? '').split(/\s+/);
