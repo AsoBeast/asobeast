@@ -47,7 +47,8 @@ const holdsLeaderName = (
     .some((word) =>
       frontRivals(leaders, own).some(
         (leader) =>
-          isKnownBy(leader, word) && keepsToItself(leader, [word], leaders),
+          isKnownBy(leader, word) &&
+          keepsToItself(leader, [word], leaders, own),
       ),
     );
 
@@ -62,7 +63,7 @@ const isLeaderPhrase = (
     (leader) =>
       namesInAnyForm(leader, words) &&
       packageHolds(leader, words) &&
-      keepsToItself(leader, words, leaders),
+      keepsToItself(leader, words, leaders, own),
   ) &&
   !isListed(words, own);
 
@@ -75,7 +76,7 @@ const isLongerRivalName = (
   frontRivals(leaders, own).some(
     (leader) =>
       (isDeveloperName(leader, words) || publishesAs(leader, words)) &&
-      keepsToItself(leader, words, leaders),
+      keepsToItself(leader, words, leaders, own),
   ) &&
   !isListed(words, own);
 

@@ -23,7 +23,6 @@ import {
   leadsTitle,
   matchesEither,
   namesKeyword,
-  otherCarrierGroups,
   OwnIdentity,
   packagedUnder,
   sameWords,
@@ -162,27 +161,45 @@ export const publishesUnderWord = (
   startsWith(developerWordsOf(leader.developer), words) &&
   holdsInARow(titleWordsOf(leader.title), words);
 
-export const keepsToItself = (
+export function keepsToItself(
   leader: SerpLeader,
   name: readonly string[],
   leaders: readonly SerpLeader[],
-): boolean =>
-  otherCarrierGroups(leader, name, leaders) <= LEADER_IMITATOR_GROUPS;
+  own: OwnIdentity,
+): boolean {
+  const others = leaders.filter(
+    (other) =>
+      !isOwnLeader(other, own) &&
+      groupKey(other) !== groupKey(leader) &&
+      carriesKeyword(other, name),
+  );
+  return new Set(others.map(groupKey)).size <= LEADER_IMITATOR_GROUPS;
+}
 
 const keepsPackageName = (
   leader: SerpLeader,
   words: readonly string[],
   leaders: readonly SerpLeader[],
-): boolean =>
-  packagedUnder(leader, words.join('')) &&
-  otherCarrierGroups(leader, words, leaders) === 0;
+): boolean => {
+  const word = words.join('');
+  return (
+    packagedUnder(leader, word) &&
+    !leaders.some(
+      (other) =>
+        groupKey(other) !== groupKey(leader) &&
+        (carriesKeyword(other, words) || packagedUnder(other, word)),
+    )
+  );
+};
 
 const keepsSiteName = (
   leader: SerpLeader,
   words: readonly string[],
   leaders: readonly SerpLeader[],
+  own: OwnIdentity,
 ): boolean =>
-  sitedUnder(leader, words.join('')) && keepsToItself(leader, words, leaders);
+  sitedUnder(leader, words.join('')) &&
+  keepsToItself(leader, words, leaders, own);
 
 export function sharesLeaderName(
   words: readonly string[],
@@ -200,7 +217,7 @@ export function sharesLeaderName(
           (namesInAnyForm(leader, words) ||
             publishesUnderWord(leader, words) ||
             keepsPackageName(leader, words, leaders) ||
-            keepsSiteName(leader, words, leaders)),
+            keepsSiteName(leader, words, leaders, own)),
       )
   );
 }

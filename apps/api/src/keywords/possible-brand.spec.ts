@@ -69,6 +69,22 @@ describe('asksOtherApp', () => {
       ).toBe(false);
     });
 
+    it('never counts the own apps as imitators', () => {
+      const leaders = [
+        PLAY,
+        leader('Stickers for WhatsApp', 'Studio F'),
+        leader('Status Saver WhatsApp', 'Studio G', 'com.studio.saver'),
+      ];
+
+      expect(asks('whatsapp alternative', leaders)).toBe(false);
+      expect(
+        asks('whatsapp alternative', leaders, {
+          ...OWN,
+          appIds: ['com.studio.saver'],
+        }),
+      ).toBe(true);
+    });
+
     it('leaves a subject word that opens a package alone', () => {
       expect(
         asks('sudoku offline', [
@@ -176,6 +192,18 @@ describe('asksOtherApp', () => {
       expect(asks('weather', [WEATHER, others[0]])).toBe(true);
       expect(asks('weather', [WEATHER, ...others])).toBe(false);
       expect(asks('weather radar', [WEATHER, ...others])).toBe(false);
+    });
+
+    it('never counts the own app beside the site', () => {
+      const leaders = [
+        sited('Notes', 'Studio D', 'https://acmenotes.com'),
+        leader('Export for Acmenotes', 'Studio E'),
+        leader('Backup for Acmenotes', 'Studio F', 'own-app'),
+      ];
+      const own = { ...OWN, appIds: ['own-app'] };
+
+      expect(asks('acmenotes', leaders)).toBe(false);
+      expect(asks('acmenotes', leaders, own)).toBe(true);
     });
 
     it('leaves an ordinary phrase that is also a domain alone', () => {

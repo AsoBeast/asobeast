@@ -175,20 +175,6 @@ export const groupKey = (leader: SerpLeader): string =>
   leader.storeAppId ||
   leader.title;
 
-export const otherCarrierGroups = (
-  leader: SerpLeader,
-  words: readonly string[],
-  leaders: readonly SerpLeader[],
-): number =>
-  new Set(
-    leaders
-      .filter(
-        (other) =>
-          groupKey(other) !== groupKey(leader) && carriesKeyword(other, words),
-      )
-      .map(groupKey),
-  ).size;
-
 export function isOwnLeader(leader: SerpLeader, own: OwnIdentity): boolean {
   if (leader.storeAppId !== null && own.appIds.includes(leader.storeAppId)) {
     return true;
