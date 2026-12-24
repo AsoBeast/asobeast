@@ -402,13 +402,17 @@ describe('suggestKeywordField', () => {
       );
       const { value, addedTerms, charactersUsed } = suggest(
         keywords,
-        'notiz',
+        'notiz,früh1',
         'de',
       );
+      const field = packKeywordField(['notiz', 'früh1', ...addedTerms]);
+      const words = tokenize(field.join(','));
 
       expect(charactersUsed).toBe(keywordFieldChars(addedTerms));
       expect(charactersUsed).toBeLessThanOrEqual(100);
       expect(new Set(tokenize(value)).size).toBe(tokenize(value).length);
+      expect(new Set(words).size).toBe(words.length);
+      expect(addedTerms.slice(0, field.length - 2)).toEqual(field.slice(2));
     });
   });
 });

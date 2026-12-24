@@ -51,22 +51,8 @@ const candidateText = (
   return [...new Set(written)].join(' ');
 };
 
-const termsWithoutRepeats = (
-  texts: readonly string[],
-  held: ReadonlySet<string>,
-  accepts: (term: string, accepted: readonly string[]) => boolean,
-): string[] => {
-  const present = new Set(held);
-  const accepted: string[] = [];
-  for (const text of texts) {
-    const words = wordsToAdd(text, present);
-    const term = words.join(' ');
-    if (words.length === 0 || !accepts(term, accepted)) continue;
-    accepted.push(term);
-    for (const word of words) present.add(word);
-  }
-  return accepted;
-};
+const missingFrom = (text: string, held: ReadonlySet<string>): string =>
+  wordsToAdd(text, held).join(' ');
 
 function fieldAdditions(
   texts: readonly string[],
@@ -74,16 +60,20 @@ function fieldAdditions(
   keywordField: string,
 ): string[] {
   const saved = parseKeywordField(keywordField).phrases;
-  const fitting = termsWithoutRepeats(texts, listed, (term, accepted) =>
-    fitsKeywordField([...saved, ...accepted, term]),
-  );
-  const held = new Set([...listed, ...fitting.flatMap(tokenize)]);
-  const stillMissing = new Set(
-    texts.map((text) => wordsToAdd(text, held).join(' ')),
-  );
-  const leftOut = termsWithoutRepeats([...stillMissing], held, (term) =>
-    stillMissing.has(term),
-  );
+  const held = new Set(listed);
+  const fitting: string[] = [];
+  for (const text of texts) {
+    const term = missingFrom(text, held);
+    if (!term || !fitsKeywordField([...saved, ...fitting, term])) continue;
+    fitting.push(term);
+    for (const word of tokenize(term)) held.add(word);
+  }
+  const leftOut: string[] = [];
+  for (const text of texts) {
+    const term = missingFrom(text, held);
+    const named = new Set(leftOut.flatMap(tokenize));
+    if (term && missingFrom(term, named) === term) leftOut.push(term);
+  }
   return packKeywordField([...fitting, ...leftOut]);
 }
 
