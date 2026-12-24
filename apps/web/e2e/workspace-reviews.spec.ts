@@ -100,6 +100,43 @@ async function expectTexts(page: Page, texts: readonly string[]) {
   }
 }
 
+test("a list that was still loading keeps the reply that was opened", async ({
+  page,
+  context,
+}) => {
+  const [first, second] = WAITING;
+  await seedQueue(context, "lab");
+  await page.goto("/reviews");
+  await openReply(page, first);
+  await replyField(page).fill("First draft.");
+  await composer(page).getByRole("button", { name: "Close" }).click();
+  await expect(row(page, first)).toHaveCount(0);
+  await sidebarLink(page, "Alerts").click();
+  await expect(page).toHaveURL(/\/alerts$/);
+  const held = await holdRequest(page, QUEUE_REQUEST, "GET");
+  const reload = page.waitForRequest(QUEUE_REQUEST);
+  await sidebarLink(page, "Reviews").click();
+  await reload;
+  await openReply(page, second);
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "PATCH",
+  );
+  await replyField(page).fill("Sorry");
+  await replyField(page).blur();
+  await saved;
+  await replyField(page).fill("Sorry about the ads.");
+
+  held.release();
+
+  await expect(queueTab(page, "Drafts")).toContainText("3");
+  await page.waitForTimeout(500);
+  await expect(replyField(page)).toHaveValue("Sorry about the ads.");
+  const again = page.waitForResponse(QUEUE_REQUEST);
+  await composer(page).getByRole("button", { name: "Close" }).click();
+  await again;
+  await expect(row(page, second)).toHaveCount(0);
+});
+
 test.describe("the queue", () => {
   test.beforeEach(({ context }) => seedQueue(context, "lab"));
 
@@ -669,6 +706,7 @@ test.describe("going on to the next review", () => {
 
       expect((await saved).postDataJSON()).toEqual({
         text: "The next version brings them back.",
+        shownText: "",
       });
       await expect(openedRow(page)).toContainText(WAITING[1]);
       await expect(replyField(page)).toBeFocused();

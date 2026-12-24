@@ -8,6 +8,7 @@ import {
   countChars,
   REVIEW_REPLY_MAX_CHARS,
   REVIEW_REPLY_TEMPLATE_NAME_MAX,
+  replyTemplateProblem,
   STORES,
   type Store,
 } from "@asobeast/shared";
@@ -43,7 +44,7 @@ import { literalOf } from "@/lib/literal";
 import { invalidateReplyTemplates } from "@/lib/queries";
 import { useSingleFlight } from "@/lib/single-flight";
 import { cn } from "@/lib/utils";
-import { playLimitNote, templateTextProblem } from "./reply-template-form";
+import { changedFields, playLimitNote } from "./reply-template-form";
 
 const BOTH_STORES = "both";
 
@@ -152,17 +153,19 @@ function ReplyTemplateForm({
   const [name, setName] = useState(draft.name);
   const [store, setStore] = useState(draft.store);
   const [text, setText] = useState(draft.text);
-  const problem = templateTextProblem(text);
+  const problem = replyTemplateProblem(text);
   const ready = name.trim() !== "" && text.trim() !== "" && problem === null;
 
   const saving = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const body = { name: name.trim(), text: text.trim(), store };
-      return draft.id === null
-        ? createReplyTemplate(body)
-        : updateReplyTemplate(draft.id, body);
+      if (draft.id === null) return createReplyTemplate(body);
+      const changes = changedFields(draft, body);
+      return changes && updateReplyTemplate(draft.id, changes);
     },
-    onSuccess: () => toast.success("Template saved"),
+    onSuccess: (saved) => {
+      if (saved) toast.success("Template saved");
+    },
     onSettled: () => invalidateReplyTemplates(queryClient),
   });
   const { mutateAsync } = saving;

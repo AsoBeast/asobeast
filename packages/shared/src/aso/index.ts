@@ -1,6 +1,7 @@
 export * from './limits';
 export * from './coverage-preview-limits';
 export * from './function-words';
+export * from './negations';
 export * from './word-density';
 export * from './annotations';
 export * from './free-words';

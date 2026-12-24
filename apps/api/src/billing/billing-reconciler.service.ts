@@ -28,6 +28,7 @@ import {
   type SubscriptionState,
 } from './subscription-state';
 import { StripeService } from './stripe.service';
+import { UnpaidRecovery } from './unpaid-recovery';
 import { effectOf } from './subscription-status';
 import { FirstPayment } from './first-payment';
 import { TrialStarts, isRefusedTrial, notRefusedTrial } from './trial-starts';
@@ -57,6 +58,7 @@ export class BillingReconciler {
     @InjectQueue(QUEUES.BILLING) private readonly queue: Queue,
     private readonly trialStarts: TrialStarts,
     private readonly firstPayment: FirstPayment,
+    private readonly unpaidRecovery: UnpaidRecovery,
   ) {}
 
   reconcile(): Promise<BillingReconcileReport> {
@@ -168,9 +170,10 @@ export class BillingReconciler {
 
   private async correct(
     workspace: Workspace,
-    subscription: Stripe.Subscription,
+    held: Stripe.Subscription,
   ): Promise<boolean> {
-    if (isRefusedTrial(workspace, subscription)) return false;
+    if (isRefusedTrial(workspace, held)) return false;
+    const subscription = await this.unpaidRecovery.settled(held);
     const drifted = await this.align(workspace, subscription, (desired) =>
       this.logger.error(
         `workspace ${workspace.id} drifted from Stripe: local ${workspace.plan}/${workspace.subscriptionStatus ?? 'none'}, Stripe ${desired.plan}/${desired.status}`,

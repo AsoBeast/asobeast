@@ -4,7 +4,11 @@ import { storeLabel } from "@/lib/format";
 import { STORE_CONNECTIONS_PATH } from "@/lib/store-connection-copy";
 import { cn } from "@/lib/utils";
 import { consoleLabel } from "./store-console";
-import { PLAY_NO_WITHDRAW, type StoreReplyAccess } from "./store-reply-access";
+import {
+  PLAY_NO_WITHDRAW,
+  RECONNECT_TO_WITHDRAW,
+  type StoreReplyAccess,
+} from "./store-reply-access";
 
 export function StoreConnectionsLink() {
   return (
@@ -29,8 +33,9 @@ export function ReplyFooter({
   if (access.kind === "off") {
     return (
       <p className="text-caption text-muted-foreground">
-        AsoBeast never writes to the store. Paste the reply in{" "}
-        {consoleLabel(store)}.
+        {posted
+          ? `The reply posted from here stays in ${consoleLabel(store)}. Change or remove it there.`
+          : `AsoBeast never writes to the store. Paste the reply in ${consoleLabel(store)}.`}
       </p>
     );
   }
@@ -53,6 +58,9 @@ export function ReplyFooter({
       </p>
       {access.kind === "ready" && posted && store === "GOOGLE_PLAY" ? (
         <p className="text-muted-foreground">{PLAY_NO_WITHDRAW}</p>
+      ) : null}
+      {access.kind !== "ready" && posted && store === "APP_STORE" ? (
+        <p className="text-muted-foreground">{RECONNECT_TO_WITHDRAW}</p>
       ) : null}
     </div>
   );

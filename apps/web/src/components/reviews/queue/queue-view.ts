@@ -158,6 +158,7 @@ export function moreInQueue(
   counts: ReviewReplyCounts,
   queue: ReviewQueueName,
 ): boolean {
+  if (queue !== "all") return true;
   const wanted = answerable(queue);
   const loaded = rows.filter((row) => inQueue(row, wanted)).length;
   return countIn(counts, wanted) > loaded;
@@ -179,8 +180,17 @@ export function nextInQueue(
 export const periodWords = (since: ReviewQueueView["since"]): string =>
   since === ANY_TIME ? "Any time" : rangeLabel(since);
 
+const EMPTY_TAB = {
+  waiting: "all-answered",
+  drafts: "no-drafts",
+  replied: "none-replied",
+  all: "no-match",
+} as const satisfies Record<ReviewQueueName, string>;
+
+export type EmptyTab = Exclude<(typeof EMPTY_TAB)[ReviewQueueName], "no-match">;
+
 export type EmptyQueue =
-  "no-apps" | "no-reviews" | "nothing-recent" | "no-match" | "all-answered";
+  "no-apps" | "no-reviews" | "nothing-recent" | "no-match" | EmptyTab;
 
 export function emptyQueue({
   apps,
@@ -196,8 +206,6 @@ export function emptyQueue({
   if (apps === 0) return "no-apps";
   const { app, store, folder, score } = view;
   if (app.length > 0 || store || folder || score !== null) return "no-match";
-  if (queueCounts(counts).all > 0) {
-    return view.queue === "waiting" ? "all-answered" : "no-match";
-  }
+  if (queueCounts(counts).all > 0) return EMPTY_TAB[view.queue];
   return view.since !== ANY_TIME && anyStored ? "nothing-recent" : "no-reviews";
 }

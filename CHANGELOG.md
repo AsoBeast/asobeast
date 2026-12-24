@@ -3,6 +3,60 @@
 All notable changes to asobeast are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [2.3.0](https://github.com/AsoBeast/asobeast/compare/v2.2.1...v2.3.0) (2026-12-23)
+
+
+### Features
+
+* **alerts:** alert when a competitor's ratings jump ([#1204](https://github.com/AsoBeast/asobeast/issues/1204)) ([dc924ab](https://github.com/AsoBeast/asobeast/commit/dc924abdf7efc20d065e4250f0f90e97e0dcc658))
+* **api:** check the store for a newer reply before posting ([#1208](https://github.com/AsoBeast/asobeast/issues/1208)) ([e39eff3](https://github.com/AsoBeast/asobeast/commit/e39eff3a9fb603305ebdc5c957a6ce352971de23))
+* **api:** compare review themes with the period before ([#1210](https://github.com/AsoBeast/asobeast/issues/1210)) ([695283a](https://github.com/AsoBeast/asobeast/commit/695283aade2812ecc01ccfffe92c151c52eb34ee))
+* **api:** follow up on a declined charge and an unfinished sign up ([#1218](https://github.com/AsoBeast/asobeast/issues/1218)) ([071c6f3](https://github.com/AsoBeast/asobeast/commit/071c6f379a4c4fe1222cd8fb96f21770a95a6711))
+* **api:** keep reply templates for a workspace ([#1201](https://github.com/AsoBeast/asobeast/issues/1201)) ([4ad75a6](https://github.com/AsoBeast/asobeast/commit/4ad75a65ad627808d689bc01e53ebfa7e238c34d))
+* **api:** keep the first dates and the score at reply of a review ([#1192](https://github.com/AsoBeast/asobeast/issues/1192)) ([4e71314](https://github.com/AsoBeast/asobeast/commit/4e71314ce2069492fd38ca518ad226ce375abc7f))
+* **api:** list the reviews of every app in one queue ([#1196](https://github.com/AsoBeast/asobeast/issues/1196)) ([c41b468](https://github.com/AsoBeast/asobeast/commit/c41b4680565456e29f9dbe3c964078762fa56f1f))
+* **api:** mark several reviews as replied at once ([#1200](https://github.com/AsoBeast/asobeast/issues/1200)) ([0bbe3e8](https://github.com/AsoBeast/asobeast/commit/0bbe3e8092ad01a241665278d829d9bf7968defe))
+* **api:** read developer replies from App Store Connect ([#1205](https://github.com/AsoBeast/asobeast/issues/1205)) ([1709a8a](https://github.com/AsoBeast/asobeast/commit/1709a8abee7c8f5ad86e1f593fd25dd93a33d346))
+* **api:** show the reply rate and the time to reply ([#1209](https://github.com/AsoBeast/asobeast/issues/1209)) ([e07d8b8](https://github.com/AsoBeast/asobeast/commit/e07d8b8c3c798dda2004765e1a0e4e495760ed7c))
+* **auth:** confirm an email without signing in another device ([#1250](https://github.com/AsoBeast/asobeast/issues/1250)) ([91f6de2](https://github.com/AsoBeast/asobeast/commit/91f6de216617b9a589b4a2de935a63a84b266fc1))
+* **auth:** limit repeated sign ups and confirmation links ([#1252](https://github.com/AsoBeast/asobeast/issues/1252)) ([11d5ab4](https://github.com/AsoBeast/asobeast/commit/11d5ab4ee003f5d42243448d3fa31de3f0d680ba))
+* **mcp:** add review_themes tool ([#1199](https://github.com/AsoBeast/asobeast/issues/1199)) ([60d4c73](https://github.com/AsoBeast/asobeast/commit/60d4c73d206759d9e126dc64192f0edd5ce31ddb))
+* **mcp:** filter list_reviews by reply state, date, and sort ([#1191](https://github.com/AsoBeast/asobeast/issues/1191)) ([1b7745e](https://github.com/AsoBeast/asobeast/commit/1b7745e9df3afa6fffa0b2466427ad3da3058a89))
+* **mcp:** list reviews from every app in one call ([#1247](https://github.com/AsoBeast/asobeast/issues/1247)) ([a5d5c64](https://github.com/AsoBeast/asobeast/commit/a5d5c64cb60e0256b713a86c828ed47565be2224))
+* **web:** answer a review from a reply template ([#1202](https://github.com/AsoBeast/asobeast/issues/1202)) ([268ac75](https://github.com/AsoBeast/asobeast/commit/268ac755a46ac3cac69079dc42f0e1c1843980c8))
+* **web:** answer the reviews of every app on one page ([#1198](https://github.com/AsoBeast/asobeast/issues/1198)) ([f4a46ed](https://github.com/AsoBeast/asobeast/commit/f4a46ed94421a0eb1b38ed6a3d828ff81afbaafa))
+* **web:** mark several reviews as replied at once ([#1253](https://github.com/AsoBeast/asobeast/issues/1253)) ([f483504](https://github.com/AsoBeast/asobeast/commit/f483504998a0c80ee86db439ffd466306c242bfb))
+
+
+### Bug Fixes
+
+* **actions:** keep the action run within the default heap on large workspaces ([#1231](https://github.com/AsoBeast/asobeast/issues/1231)) ([9b7f511](https://github.com/AsoBeast/asobeast/commit/9b7f511bf04e535713a0523faf40245cee9a77d6))
+* **actions:** read the action run's apps in turn with bounded reads ([#1230](https://github.com/AsoBeast/asobeast/issues/1230)) ([87ebd3c](https://github.com/AsoBeast/asobeast/commit/87ebd3ca0c39304c4985c9f575bd4b6a2bf30c87))
+* **actions:** record an opened action and its alert together ([#1248](https://github.com/AsoBeast/asobeast/issues/1248)) ([8ad4458](https://github.com/AsoBeast/asobeast/commit/8ad445808c43ddc152c40f435883c07988ba6a94))
+* **alerts:** hold a late report until the workspace is fully checked ([#1219](https://github.com/AsoBeast/asobeast/issues/1219)) ([27bf0f2](https://github.com/AsoBeast/asobeast/commit/27bf0f23e37cff08041ce5300083f77f26271e0b))
+* **alerts:** keep a daily report trying until it arrives ([#1228](https://github.com/AsoBeast/asobeast/issues/1228)) ([48eb4f3](https://github.com/AsoBeast/asobeast/commit/48eb4f3bf865fb2cf9dd05474f01627b207d5435))
+* **alerts:** keep a flush retry to the alerts its first attempt had ([#1265](https://github.com/AsoBeast/asobeast/issues/1265)) ([dd213a0](https://github.com/AsoBeast/asobeast/commit/dd213a03d648a6856e78852730d735c28d6243d8))
+* **api:** keep negations and short words in review themes ([#1268](https://github.com/AsoBeast/asobeast/issues/1268)) ([90a7692](https://github.com/AsoBeast/asobeast/commit/90a76927229c4c272ec214f4e602e5c3d4debab6))
+* **api:** keep the word not when a review writes dont ([#1278](https://github.com/AsoBeast/asobeast/issues/1278)) ([01eed43](https://github.com/AsoBeast/asobeast/commit/01eed435f4155d2702851815c47370c2b28dc59b))
+* **api:** log the error passed after a message ([#1240](https://github.com/AsoBeast/asobeast/issues/1240)) ([a1d4a78](https://github.com/AsoBeast/asobeast/commit/a1d4a788776d9ac49d886d4c98ec555f89fb192c))
+* **api:** log the status code of a finished request ([#1244](https://github.com/AsoBeast/asobeast/issues/1244)) ([2c9392b](https://github.com/AsoBeast/asobeast/commit/2c9392b088931e3c2fab1a34bec45104f5113cc5))
+* **api:** log unhandled errors with their type, code and causes ([#1245](https://github.com/AsoBeast/asobeast/issues/1245)) ([03ff5e3](https://github.com/AsoBeast/asobeast/commit/03ff5e39cf5dfd46380d8985a12caeef42250a43))
+* **api:** name the team when a reply targets an app the key cannot see ([#1207](https://github.com/AsoBeast/asobeast/issues/1207)) ([3369688](https://github.com/AsoBeast/asobeast/commit/3369688ad6cdaaa1637417ce10da67cba5951b1d))
+* **api:** pass handled errors to the logger instead of their text ([#1246](https://github.com/AsoBeast/asobeast/issues/1246)) ([5d96bd9](https://github.com/AsoBeast/asobeast/commit/5d96bd9a672df8f9104f139c2469213851e6aa52))
+* **apps:** skip localization probes for apps the store no longer lists ([#1235](https://github.com/AsoBeast/asobeast/issues/1235)) ([45cf245](https://github.com/AsoBeast/asobeast/commit/45cf245fe81cefe5cdfe04f2a98a18d18ec02980))
+* **auth:** give the plan back when an old unpaid invoice is paid ([#1270](https://github.com/AsoBeast/asobeast/issues/1270)) ([fed9235](https://github.com/AsoBeast/asobeast/commit/fed9235747d5235a13dfd8a086386c2583d2470d))
+* **auth:** refuse a sign up address with an invisible character ([#1249](https://github.com/AsoBeast/asobeast/issues/1249)) ([083b62e](https://github.com/AsoBeast/asobeast/commit/083b62e7999ae36b3627d40dd86074182077f1bc))
+* **auth:** send a declined charge email once mail works again ([#1266](https://github.com/AsoBeast/asobeast/issues/1266)) ([b9fb4f6](https://github.com/AsoBeast/asobeast/commit/b9fb4f67bd3f628e3808138928050ce6b5a37bdb))
+* **db:** bound background statements and size pool and heap explicitly ([#1236](https://github.com/AsoBeast/asobeast/issues/1236)) ([795c627](https://github.com/AsoBeast/asobeast/commit/795c627d803ee50faba966b79376865d1ccd75aa))
+* **jobs:** end a weekly score quietly after a day without a proxy ([#1237](https://github.com/AsoBeast/asobeast/issues/1237)) ([f41210e](https://github.com/AsoBeast/asobeast/commit/f41210e2ff87c332de71d5ffeed45e0e3fbd0c4a))
+* **jobs:** keep slow or failing steps from delaying the daily alerts ([#1215](https://github.com/AsoBeast/asobeast/issues/1215)) ([9bd8379](https://github.com/AsoBeast/asobeast/commit/9bd8379377331528abc9cda8bf7c210cd944e81d))
+* **jobs:** send the daily alerts on time when a store is slow ([#1213](https://github.com/AsoBeast/asobeast/issues/1213)) ([c5f4390](https://github.com/AsoBeast/asobeast/commit/c5f4390e841d38653af551540b327a2d11dc25a7))
+* **repo:** fix the minor findings of the 2.3.0 code review ([#1272](https://github.com/AsoBeast/asobeast/issues/1272)) ([bea0841](https://github.com/AsoBeast/asobeast/commit/bea0841b1b39c27d1a1cbffb291b4217328736de))
+* **repo:** fix the minor findings of the 2.3.0 regression test ([#1273](https://github.com/AsoBeast/asobeast/issues/1273)) ([58d940c](https://github.com/AsoBeast/asobeast/commit/58d940ce50fd99e06aaf462549b36282ccbfc14a))
+* **web:** keep a typed review reply that was not saved yet ([#1269](https://github.com/AsoBeast/asobeast/issues/1269)) ([c1b7a05](https://github.com/AsoBeast/asobeast/commit/c1b7a05ac2c4ab9a1028220f0ada504204ae09d5))
+* **web:** post only the reply and the store answer the person has seen ([#1263](https://github.com/AsoBeast/asobeast/issues/1263)) ([2cd6d53](https://github.com/AsoBeast/asobeast/commit/2cd6d530b4118857f1c76dde2c89cbc6b42a387a))
+* **web:** stop the waiting confirm page from closing an open checkout ([#1264](https://github.com/AsoBeast/asobeast/issues/1264)) ([4a83a90](https://github.com/AsoBeast/asobeast/commit/4a83a901c13a0c7070a81313d9f0f45ba5273ba7))
+
 ## [2.2.1](https://github.com/AsoBeast/asobeast/compare/v2.2.0...v2.2.1) (2026-12-17)
 
 

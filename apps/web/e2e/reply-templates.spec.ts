@@ -86,7 +86,7 @@ async function fillsAnEmptyField(page: Page): Promise<void> {
     page.waitForRequest((request) => request.method() === "PATCH"),
     field(page).blur(),
   ]);
-  expect(save.postDataJSON()).toEqual({ text: filled });
+  expect(save.postDataJSON()).toEqual({ text: filled, shownText: "" });
 }
 
 test("fills an empty field from a template", async ({ page }) => {
@@ -323,7 +323,7 @@ test("says who adds templates to a member", async ({ page, context }) => {
 
   const menu = page.getByRole("menu");
   await expect(menu).toContainText(
-    "No templates yet. The workspace owner can add them in Settings.",
+    "No templates for this store yet. The workspace owner can add them in Settings.",
   );
   await expect(page.getByRole("menuitem")).toHaveCount(0);
 });
@@ -574,6 +574,33 @@ test("a save that lands after its form was closed leaves the next form open", as
   await expect(form(page).getByLabel("Text")).toHaveValue("Second words");
 });
 
+test("saves only what was changed, so another edit is kept", async ({
+  page,
+}) => {
+  await openSettings(page);
+  await panel(page).getByRole("button", { name: "Edit Thanks" }).click();
+  const saved = page.waitForRequest((request) => request.method() === "PATCH");
+  await form(page).getByRole("combobox", { name: "Store" }).click();
+  await page.getByRole("option", { name: "App Store" }).click();
+
+  await save(page).click();
+
+  expect((await saved).postDataJSON()).toEqual({ store: "APP_STORE" });
+  await expect(page.getByText("Template saved")).toBeVisible();
+});
+
+test("refuses a brace that belongs to no variable", async ({ page }) => {
+  await openSettings(page);
+  await panel(page).getByRole("button", { name: "Edit Thanks" }).click();
+
+  await form(page).getByLabel("Text").fill("Hi ｛author｝");
+
+  await expect(form(page)).toContainText(
+    "Braces are only for variables. Write {author}, {app} or {version}.",
+  );
+  await expect(save(page)).toBeDisabled();
+});
+
 test("keeps the form open on an unknown variable", async ({ page }) => {
   await openSettings(page);
   await addTemplate(page).click();
@@ -655,9 +682,10 @@ test("deleting a template that is already gone closes the question", async ({
     .getByRole("button", { name: "Delete", exact: true })
     .click();
 
+  await expect(page.getByText("Template deleted")).toBeVisible();
   await expect(
     page.getByText("Reply template template-bug not found"),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(panel(page).getByRole("listitem")).toHaveCount(1);
   await expect(

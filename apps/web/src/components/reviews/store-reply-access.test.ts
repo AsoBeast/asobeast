@@ -168,6 +168,29 @@ describe("post copy", () => {
     expect(postedToast("GOOGLE_PLAY", POST)).toBe("Posted on Google Play.");
   });
 
+  it.each(["none", "rejected", "forbidden"] as const)(
+    "offers no discard of a live app store response while access is %s",
+    (kind) => {
+      const access = { kind, note: null };
+
+      expect(
+        composerActions(access, "APP_STORE", REPLY, REPLY.text),
+      ).toMatchObject({ withdraw: false, discard: false });
+      expect(
+        composerActions(access, "GOOGLE_PLAY", REPLY, REPLY.text).discard,
+      ).toBe(true);
+      expect(composerActions(access, "APP_STORE", null, "Hello").discard).toBe(
+        true,
+      );
+    },
+  );
+
+  it("offers discard of a live response where nothing can withdraw it", () => {
+    expect(
+      composerActions({ kind: "off", note: null }, "APP_STORE", REPLY, "Hi"),
+    ).toMatchObject({ withdraw: false, discard: true });
+  });
+
   it("says what stays on the store when a reply is discarded", () => {
     expect(discardNotice("APP_STORE", REPLY)).toBe(
       "The reply posted to App Store Connect stays there unless you withdraw it.",

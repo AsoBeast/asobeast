@@ -34,6 +34,7 @@ import { projectionOf, stateFrom } from './subscription-state';
 import { FirstPayment } from './first-payment';
 import { TrialStarts, isRefusedTrial, notRefusedTrial } from './trial-starts';
 import { StripeService } from './stripe.service';
+import { UnpaidRecovery } from './unpaid-recovery';
 import {
   customerIdOfEvent,
   isHandled,
@@ -64,6 +65,7 @@ export class BillingWebhookService {
     private readonly events: BillingEventQueue,
     private readonly trialStarts: TrialStarts,
     private readonly firstPayment: FirstPayment,
+    private readonly unpaidRecovery: UnpaidRecovery,
   ) {}
 
   verify(payload: Buffer, signature: string | undefined): Stripe.Event {
@@ -216,36 +218,37 @@ export class BillingWebhookService {
 
   private async applySubscription(
     event: Stripe.Event,
-    subscription: Stripe.Subscription,
+    received: Stripe.Subscription,
   ): Promise<BillingEventOutcome> {
-    const workspace = await this.workspaceFor(event, subscription);
+    const workspace = await this.workspaceFor(event, received);
     if (!workspace) {
       return this.orphaned(
         event,
-        subscription,
+        received,
         'names no workspace this instance knows',
       );
     }
 
-    const customerId = customerIdOf(subscription);
+    const customerId = customerIdOf(received);
     if (
       workspace.billingCustomerId &&
       workspace.billingCustomerId !== customerId
     ) {
       return this.orphaned(
         event,
-        subscription,
+        received,
         `names workspace ${workspace.id}, which belongs to customer ${workspace.billingCustomerId}`,
       );
     }
 
-    if (isRefusedTrial(workspace, subscription)) {
+    if (isRefusedTrial(workspace, received)) {
       this.logger.log(
-        `stripe event ${event.id} names subscription ${subscription.id}, whose trial on workspace ${workspace.id} was refused, so it is ignored`,
+        `stripe event ${event.id} names subscription ${received.id}, whose trial on workspace ${workspace.id} was refused, so it is ignored`,
       );
       return 'ignored';
     }
 
+    const subscription = await this.unpaidRecovery.settled(received);
     const firstPaidAt = await this.firstPayment.record(workspace, subscription);
     const eventAt = new Date(event.created * 1000);
     if (

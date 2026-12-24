@@ -32,6 +32,8 @@ Every failure returns the same JSON envelope, whatever produced it. A single exc
 | `rateLimit` | object | Present on `429` from a plan rate limit or a spent on demand allowance. Names the window that closed, the request class, the plan, the limit, the seconds until it reopens, the tier to upgrade to and, for an on demand allowance, the `action` |
 | `aiAllowance` | object | Present on `429` when the workspace has spent the AI calls its plan includes this month. Names the plan, the allowance, the calls used, when it renews and the tier to upgrade to |
 | `billing` | object | Present on `409` from a billing route. Names the reason the request was refused and the recovery that clears it, either `portal` or `retry` |
+| `keptReply` | object | Present on `409` when the saved reply is not the text the request says it showed. Holds `code` (`KEPT_REPLY_CHANGED`), the saved `text` (`null` when the reply was discarded) and the updated `review` |
+| `storeReply` | object | Present on `409` when the store shows another reply than the one a post would replace. Holds `code` (`STORE_REPLY_CHANGED`), the `text` in the store (`null` when it was removed) and the updated `review` |
 | `retryAfterSeconds` | number | Present on `429` and on the `503` an unreachable Redis or database, a busy server or a restarting API causes, mirroring the `Retry-After` header |
 
 The shape is `ApiErrorEnvelope` in `@asobeast/shared`, so a TypeScript client can import it rather than redeclare it.
@@ -46,7 +48,7 @@ The shape is `ApiErrorEnvelope` in `@asobeast/shared`, so a TypeScript client ca
 | `403` | A plan capacity limit refused the write, and the `quota` object names it. Also returned to a suspended workspace, and to a read only token that tried to change something |
 | `404` | The resource does not exist, a path id contains a NUL character, or an admin surface is refusing to confirm it exists |
 | `429` | A plan rate limit, an on demand allowance or the monthly AI allowance is spent. `Retry-After` says when it reopens; `rateLimit` or `aiAllowance` names which. See [Rate limits and quotas](/api-reference/rate-limits) |
-| `409` | A unique constraint was violated, an AI endpoint was called with `OPENAI_API_KEY` unset, or a billing route refused a request the `billing` object explains |
+| `409` | A unique constraint was violated, an AI endpoint was called with `OPENAI_API_KEY` unset, a billing route refused a request the `billing` object explains, or a reply changed meanwhile, which the `keptReply` or `storeReply` object holds |
 | `413` | The request body is larger than the 100 KB (102400 bytes) the API reads, counted after any `Content-Encoding` is decoded, or a form body carries more than 1000 parameters. The body is read before authentication, so an oversized request is refused even without a valid credential. The web proxy at `/api/backend` applies the same 102400 bytes to the bytes it receives, whatever their content type or `Content-Encoding`, forwards that header so the API decodes the body and counts the decoded size against its own limit, answers the same envelope as soon as a body passes the limit without reading the rest, and closes the connection |
 | `415` | The body names a charset the API cannot read, or a `Content-Encoding` other than `gzip`, `deflate` or `br` |
 | `500` | An unhandled exception. The message is generic and the stack is logged server side |

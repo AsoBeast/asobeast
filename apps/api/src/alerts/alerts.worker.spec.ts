@@ -91,6 +91,13 @@ const confirmedAlert = {
   confirmedAt: new Date('2026-10-01T00:00:00.000Z'),
 };
 
+const FLUSH_JOB = {
+  name: JOBS.FLUSH_ALERTS,
+  data: {},
+  timestamp: 1_797_737_400_000,
+  opts: {},
+} as Job;
+
 describe('AlertsWorker', () => {
   const webhookFind = jest.fn();
   const emailFind = jest.fn();
@@ -147,6 +154,7 @@ describe('AlertsWorker', () => {
     webhookFind.mockResolvedValue({
       url: 'https://hooks.test/x',
       secret: 'topsecret',
+      active: true,
     });
     mockFetch.mockResolvedValue({ ok: true, status: 200 });
 
@@ -174,6 +182,7 @@ describe('AlertsWorker', () => {
     webhookFind.mockResolvedValue({
       url: 'https://hooks.test/x',
       secret: null,
+      active: true,
     });
     mockFetch.mockResolvedValue({ ok: true, status: 200 });
 
@@ -188,6 +197,7 @@ describe('AlertsWorker', () => {
     webhookFind.mockResolvedValue({
       url: 'https://hooks.test/x',
       secret: null,
+      active: true,
     });
     mockFetch.mockResolvedValue({ ok: false, status: 500 });
 
@@ -208,10 +218,23 @@ describe('AlertsWorker', () => {
     expect(deliveryCreate).not.toHaveBeenCalled();
   });
 
+  it('posts nothing once the webhook was paused', async () => {
+    webhookFind.mockResolvedValue({
+      url: 'https://hooks.test/x',
+      secret: null,
+      active: false,
+    });
+
+    await expect(worker.process(webhookJob('wh_1'))).resolves.toBeUndefined();
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(deliveryCreate).not.toHaveBeenCalled();
+  });
+
   it('never reaches the network for a webhook that points at a private address', async () => {
     webhookFind.mockResolvedValue({
       url: 'http://169.254.169.254/latest/meta-data/',
       secret: null,
+      active: true,
     });
 
     await expect(worker.process(webhookJob('wh_1'))).rejects.toThrow(
@@ -501,9 +524,12 @@ describe('AlertsWorker relay scheduling', () => {
     const { worker, alertFlush, alertDeadline } = build();
     const log = jest.spyOn(Logger.prototype, 'log').mockReturnValue();
 
-    await worker.process({ name: JOBS.FLUSH_ALERTS, data: {} } as Job);
+    await worker.process(FLUSH_JOB);
 
     expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledTimes(1);
+    expect(alertFlush.flushEveryWorkspace).toHaveBeenCalledWith(
+      new Date(FLUSH_JOB.timestamp),
+    );
     expect(alertDeadline.enforce).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledWith(
       'alerts sent after the daily run {"flushed":8,"channels":2,"notifications":3}',
@@ -516,9 +542,9 @@ describe('AlertsWorker relay scheduling', () => {
       new Error('workspace ws_two failed to flush'),
     );
 
-    await expect(
-      worker.process({ name: JOBS.FLUSH_ALERTS, data: {} } as Job),
-    ).rejects.toThrow('workspace ws_two failed to flush');
+    await expect(worker.process(FLUSH_JOB)).rejects.toThrow(
+      'workspace ws_two failed to flush',
+    );
   });
 
   it.each([

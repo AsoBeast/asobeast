@@ -7,6 +7,12 @@ import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
 import { RetentionService } from './retention.service';
 import { RETENTION_CHUNK_ROWS } from './retention/delete-in-chunks';
+import { pruneRankings, pruneSnapshots } from './retention/history-retention';
+
+jest.mock('./retention/history-retention');
+
+const rankings = jest.mocked(pruneRankings);
+const snapshots = jest.mocked(pruneSnapshots);
 
 type Days = Partial<Record<keyof Env, number>>;
 
@@ -36,7 +42,6 @@ const buildConfig = (days: Days): ConfigService<Env, true> => {
 };
 
 const buildPrisma = () => ({
-  keywordRanking: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
   dailyRun: {
     findFirst: jest.fn().mockResolvedValue(null),
     deleteMany: jest.fn().mockResolvedValue({ count: 21 }),
@@ -60,10 +65,6 @@ const buildPrisma = () => ({
   keywordDiscovery: {
     deleteMany: jest.fn().mockResolvedValue({ count: 17 }),
   },
-  appSnapshot: {
-    findMany: jest.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }]),
-    deleteMany: jest.fn().mockResolvedValue({ count: 5 }),
-  },
   auditScore: { deleteMany: jest.fn().mockResolvedValue({ count: 8 }) },
   actionItem: { deleteMany: jest.fn().mockResolvedValue({ count: 10 }) },
   aiCall: {
@@ -80,6 +81,11 @@ const buildPrisma = () => ({
 
 const crossTenant = new CrossTenantAccess(new WorkspaceContext());
 
+beforeEach(() => {
+  rankings.mockReset().mockResolvedValue(1);
+  snapshots.mockReset().mockResolvedValue(5);
+});
+
 describe('RetentionService', () => {
   it('issues no delete for a disabled rule', async () => {
     const prisma = buildPrisma();
@@ -91,7 +97,7 @@ describe('RetentionService', () => {
 
     const deleted = await service.prune();
 
-    expect(prisma.keywordRanking.deleteMany).not.toHaveBeenCalled();
+    expect(rankings).not.toHaveBeenCalled();
     expect(deleted.keywordRanking).toBe(0);
   });
 
@@ -106,10 +112,10 @@ describe('RetentionService', () => {
 
     await service.prune();
 
-    const [{ where }] = prisma.keywordRanking.deleteMany.mock.calls[0] as [
-      { where: { date: { lt: Date } } },
-    ];
-    expect(where.date.lt).toEqual(new Date('2026-07-03T00:00:00.000Z'));
+    expect(rankings).toHaveBeenCalledWith(
+      prisma,
+      new Date('2026-07-03T00:00:00.000Z'),
+    );
     jest.useRealTimers();
   });
 
@@ -215,25 +221,25 @@ describe('RetentionService', () => {
     expect(deleted.playShortDescription).toBe(0);
   });
 
-  it('always keeps the newest snapshot id per app and market', async () => {
+  it('prunes snapshots with their own window and keeps them all at 0 days', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-07-13T09:30:00.000Z'));
     const prisma = buildPrisma();
-    const service = new RetentionService(
-      buildConfig({}),
-      prisma as unknown as PrismaService,
-      crossTenant,
+    const serviceWith = (days: number) =>
+      new RetentionService(
+        buildConfig({ RETENTION_SNAPSHOTS_DAYS: days }),
+        prisma as unknown as PrismaService,
+        crossTenant,
+      );
+
+    expect((await serviceWith(0).prune()).appSnapshot).toBe(0);
+    expect(snapshots).not.toHaveBeenCalled();
+
+    expect((await serviceWith(10).prune()).appSnapshot).toBe(5);
+    expect(snapshots).toHaveBeenCalledWith(
+      prisma,
+      new Date('2026-07-03T00:00:00.000Z'),
     );
-
-    await service.prune();
-
-    expect(prisma.appSnapshot.findMany).toHaveBeenCalledWith({
-      distinct: ['appId', 'country', 'localization'],
-      orderBy: { capturedAt: 'desc' },
-      select: { id: true },
-    });
-    const [{ where }] = prisma.appSnapshot.deleteMany.mock.calls[0] as [
-      { where: { id: { notIn: string[] } } },
-    ];
-    expect(where.id).toEqual({ notIn: ['a', 'b'] });
+    jest.useRealTimers();
   });
 
   it('prunes store report instances older than the configured days', async () => {
@@ -465,10 +471,35 @@ describe('RetentionService', () => {
     expect(deleted.keywordInspection).toBe(0);
   });
 
+  it('runs one rule at a time, so a slow table takes one connection', async () => {
+    const prisma = buildPrisma();
+    let finishSlow: (result: { count: number }) => void = () => undefined;
+    prisma.shelfRead.deleteMany.mockReturnValue(
+      new Promise((resolve) => {
+        finishSlow = resolve;
+      }),
+    );
+    const service = new RetentionService(
+      buildConfig({}),
+      prisma as unknown as PrismaService,
+      crossTenant,
+    );
+
+    const pruning = service.prune();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(prisma.shelfRead.deleteMany).toHaveBeenCalled();
+    expect(prisma.session.deleteMany).not.toHaveBeenCalled();
+
+    finishSlow({ count: 4 });
+    await pruning;
+    expect(prisma.session.deleteMany).toHaveBeenCalled();
+  });
+
   it('runs remaining pruners when one fails', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-07-13T09:30:00.000Z'));
     const prisma = buildPrisma();
-    prisma.keywordRanking.deleteMany.mockRejectedValue(new Error('boom'));
+    rankings.mockRejectedValue(new Error('boom'));
     prisma.$queryRaw.mockResolvedValue([
       { oldest: new Date('2026-06-12T00:00:00.000Z') },
     ]);
@@ -559,7 +590,7 @@ describe('RetentionService', () => {
   it('rethrows when every pruner fails', async () => {
     const prisma = buildPrisma();
     const boom = () => Promise.reject(new Error('boom'));
-    prisma.keywordRanking.deleteMany.mockImplementation(boom);
+    rankings.mockImplementation(boom);
     prisma.dailyRun.deleteMany.mockImplementation(boom);
     prisma.$queryRaw.mockImplementation(boom);
     prisma.playShortDescription.deleteMany.mockImplementation(boom);
@@ -571,7 +602,7 @@ describe('RetentionService', () => {
     prisma.alertEvent.deleteMany.mockImplementation(boom);
     prisma.suggestProbe.deleteMany.mockImplementation(boom);
     prisma.keywordDiscovery.deleteMany.mockImplementation(boom);
-    prisma.appSnapshot.deleteMany.mockImplementation(boom);
+    snapshots.mockImplementation(boom);
     prisma.auditScore.deleteMany.mockImplementation(boom);
     prisma.actionItem.deleteMany.mockImplementation(boom);
     prisma.billingEvent.deleteMany.mockImplementation(boom);
@@ -710,12 +741,10 @@ describe('RetentionService action pruning', () => {
     expect(screenshotText).toBeGreaterThanOrEqual(0);
     expect(session).toBeGreaterThanOrEqual(0);
     for (const table of [
-      prisma.keywordRanking,
       prisma.shelfEntry,
       prisma.shelfRead,
       prisma.categoryRank,
       prisma.changeEvent,
-      prisma.appSnapshot,
       prisma.alertDelivery,
       prisma.alertEvent,
       prisma.auditScore,
@@ -726,6 +755,8 @@ describe('RetentionService action pruning', () => {
     ]) {
       expect(table.deleteMany).not.toHaveBeenCalled();
     }
+    expect(rankings).not.toHaveBeenCalled();
+    expect(snapshots).not.toHaveBeenCalled();
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 });

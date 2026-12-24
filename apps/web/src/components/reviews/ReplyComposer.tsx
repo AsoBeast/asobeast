@@ -8,12 +8,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { storeLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PostReplyDialog } from "./PostReplyDialog";
+import { ReplyChangedDialog } from "./ReplyChangedDialog";
 import { ReplyConfirmDialog } from "./ReplyConfirmDialog";
 import { ReplyDraftControls } from "./ReplyDraftControls";
 import { ReplyFooter, StoreReplyNotice } from "./ReplyStoreNotes";
 import { ReplyTemplatesMenu } from "./ReplyTemplatesMenu";
 import { SaveAndNextButton } from "./SaveAndNextButton";
-import { StoreReplyChangedDialog } from "./StoreReplyChangedDialog";
 import { UnfilledVariablesLine } from "./UnfilledVariablesLine";
 import { WithdrawReplyButton } from "./WithdrawReplyButton";
 import type { ReplyMeasure } from "./reply-text";
@@ -64,10 +64,12 @@ function ClearedReplyHint({
   text,
   saved,
   drafting,
+  discardable,
 }: {
   text: string;
   saved: string;
   drafting: boolean;
+  discardable: boolean;
 }) {
   const kept = text === "" && saved !== "" && !drafting;
   return (
@@ -76,7 +78,7 @@ function ClearedReplyHint({
       className="text-caption text-muted-foreground empty:hidden"
     >
       {kept
-        ? "Emptying the field keeps the saved reply. Press Discard to remove it."
+        ? `Emptying the field keeps the saved reply. ${discardable ? "Press Discard" : "Withdraw it from the store first"} to remove it.`
         : null}
     </p>
   );
@@ -120,6 +122,7 @@ function ReplyTextField({
   store,
   drafting,
   locked,
+  discardable,
   onChange,
   onBlur,
 }: {
@@ -131,6 +134,7 @@ function ReplyTextField({
   store: Store;
   drafting: boolean;
   locked: boolean;
+  discardable: boolean;
   onChange: (text: string) => void;
   onBlur: () => void;
 }) {
@@ -163,6 +167,7 @@ function ReplyTextField({
         text={measure.trimmed}
         saved={saved}
         drafting={drafting}
+        discardable={discardable}
       />
     </div>
   );
@@ -194,10 +199,11 @@ export function ReplyComposer({
     marked,
     posted,
     saveIfChanged,
+    saveOnLeave,
     copy,
     toggleMark,
     discard,
-    storeReply,
+    changedReply,
     publish,
     retract,
   } = useReplyComposer({ appId, review, store });
@@ -234,8 +240,9 @@ export function ReplyComposer({
         store={store}
         drafting={draft.drafting}
         locked={going}
+        discardable={actions.discard}
         onChange={setText}
-        onBlur={() => void saveIfChanged().catch(() => null)}
+        onBlur={saveOnLeave}
       />
       <div className="flex flex-wrap items-center gap-2">
         {actions.post ? (
@@ -307,8 +314,8 @@ export function ReplyComposer({
         </Button>
       </div>
       <ReplyFooter access={access} store={store} posted={posted} />
-      <StoreReplyChangedDialog
-        {...storeReply}
+      <ReplyChangedDialog
+        {...changedReply}
         store={store}
         text={trimmed}
         textRef={textRef}

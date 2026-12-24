@@ -7,6 +7,7 @@ import { weekStartOf } from '../keyword-discovery/discovery-schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { PLAY_SHORT_DESCRIPTION_MAX_AGE_DAYS } from '../rankings/play-short-descriptions';
 import { utcCutoff } from './retention/cutoff';
+import { pruneRankings, pruneSnapshots } from './retention/history-retention';
 import { pruneSerpEntries, serpWindows } from './retention/serp-retention';
 
 const SUGGEST_PROBE_DAYS = 7;
@@ -58,19 +59,16 @@ export class RetentionService {
       ['session', () => this.pruneSessions(now)],
     ];
 
-    const settled = await Promise.allSettled(rules.map(([, run]) => run()));
-
     const deleted: Record<string, number> = {};
     let failures = 0;
-    settled.forEach((result, index) => {
-      const [table] = rules[index];
-      if (result.status === 'fulfilled') {
-        deleted[table] = result.value;
-        return;
+    for (const [table, run] of rules) {
+      try {
+        deleted[table] = await run();
+      } catch (error) {
+        failures += 1;
+        this.logger.error(`retention ${table} failed`, error);
       }
-      failures += 1;
-      this.logger.error(`retention ${table} failed`, result.reason);
-    });
+    }
 
     if (failures === rules.length) {
       throw new Error('data retention failed for every table');
@@ -94,10 +92,7 @@ export class RetentionService {
     if (cutoff === null) {
       return 0;
     }
-    const { count } = await this.prisma.keywordRanking.deleteMany({
-      where: { date: { lt: cutoff } },
-    });
-    return count;
+    return pruneRankings(this.prisma, cutoff);
   }
 
   private async pruneDailyRuns(now: Date): Promise<number> {
@@ -334,19 +329,7 @@ export class RetentionService {
     if (days === 0) {
       return 0;
     }
-    const latest = await this.prisma.appSnapshot.findMany({
-      distinct: ['appId', 'country', 'localization'],
-      orderBy: { capturedAt: 'desc' },
-      select: { id: true },
-    });
-    const keepIds = latest.map((row) => row.id);
-    const { count } = await this.prisma.appSnapshot.deleteMany({
-      where: {
-        capturedAt: { lt: this.cutoff(days, now) },
-        id: { notIn: keepIds },
-      },
-    });
-    return count;
+    return pruneSnapshots(this.prisma, this.cutoff(days, now));
   }
 
   private async pruneScreenshotText(now: Date): Promise<number> {

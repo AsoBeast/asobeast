@@ -1,5 +1,6 @@
 const SEPARATOR = '|';
 const MAX_CURSOR_LENGTH = 200;
+const FOUR_DIGIT_YEAR = /^(?!0000)\d{4}-/;
 const ROW_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export function encodeCursorParts(parts: readonly string[]): string {
@@ -13,7 +14,9 @@ export function decodeCursorParts(value: string): string[] | null {
 
 export function readInstant(value: string): Date | null {
   const instant = new Date(value);
-  if (Number.isNaN(instant.getTime())) return null;
+  if (!FOUR_DIGIT_YEAR.test(value) || Number.isNaN(instant.getTime())) {
+    return null;
+  }
   return instant.toISOString() === value ? instant : null;
 }
 

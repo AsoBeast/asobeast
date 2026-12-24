@@ -69,6 +69,13 @@ describe('textLanguages', () => {
     },
   );
 
+  it('takes a lone dont for English as much as for French', () => {
+    expect(textLanguages('Dont sync')).toEqual(['en', 'fr']);
+    expect(textLanguages('Un widget dont les couleurs changent')).toEqual([
+      'fr',
+    ]);
+  });
+
   it('answers the one language a sure guess names', () => {
     expect(
       textLanguages('La aplicación se cierra cuando abro el temporizador'),

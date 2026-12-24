@@ -19,6 +19,9 @@ export interface StoreReplyAccess {
 
 const OFF: StoreReplyAccess = { kind: "off", note: null };
 
+export const RECONNECT_TO_WITHDRAW =
+  "The reply posted from here stays in App Store Connect. To withdraw it, connect App Store Connect again.";
+
 export const PLAY_NO_WITHDRAW =
   "Google Play offers no way to remove a reply through its API. Edit it here and post again, or remove it in Play Console.";
 
@@ -118,12 +121,12 @@ export function composerActions(
 ): ComposerActions {
   const ready = access.kind === "ready";
   const posted = Boolean(reply?.post);
-  const withdraw = ready && posted && store === "APP_STORE";
+  const live = posted && store === "APP_STORE";
   return {
     post:
       ready && needsPosting(reply, text) ? postActionLabel(store, reply) : null,
-    withdraw,
-    discard: !withdraw,
+    withdraw: ready && live,
+    discard: !live || access.kind === "off",
     mark: !posted,
   };
 }

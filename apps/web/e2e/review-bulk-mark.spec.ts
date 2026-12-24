@@ -1,5 +1,8 @@
 import type { Page } from "@playwright/test";
-import type { ReviewReplyBulkMarkRequest } from "@asobeast/shared";
+import type {
+  ReviewReplyBulkMarkRequest,
+  WorkspaceReviewList,
+} from "@asobeast/shared";
 import {
   APP_BULK_MARK_ID,
   APP_BULK_REPLIED_ID,
@@ -15,6 +18,7 @@ test.describe.configure({ mode: "serial" });
 
 const MOCK_API_URL = `http://localhost:${process.env.MOCK_API_PORT ?? 4100}`;
 const REPLIED = /\/api\/backend\/apps\/[^/]+\/reviews\/replied$/;
+const EVERY_APP = /\/api\/backend\/reviews\?/;
 const FEW = `/apps/${APP_BULK_REPLIED_ID}/reviews`;
 const MANY = `/apps/${APP_BULK_MARK_ID}/reviews`;
 
@@ -214,6 +218,22 @@ test("marking every waiting review loads the next ones and then the empty queue"
   await expect
     .poll(() => page.evaluate(() => document.activeElement?.tagName))
     .not.toBe("BODY");
+});
+
+test("says how many reviews are selected and falls silent after Clear", async ({
+  page,
+}) => {
+  await open(page, FEW);
+  const said = page.getByRole("status").filter({ hasText: /selected$/ });
+  await expect(said).toHaveCount(0);
+
+  await box(page, "Casey").check();
+  await expect(said).toHaveText("1 selected");
+  await box(page, "Jordan").check();
+  await expect(said).toHaveText("2 selected");
+
+  await bar(page).getByRole("button", { name: "Clear" }).click();
+  await expect(said).toHaveCount(0);
 });
 
 test("Clear by keyboard returns to the first selected review", async ({
@@ -427,6 +447,64 @@ test("Undo after the filter changed puts the counts right", async ({
 
   await expect(tab(page, /Needs reply/)).toContainText("3");
   await expect(tab(page, /Replied/)).toContainText("2");
+});
+
+async function openEveryApp(page: Page) {
+  await page
+    .locator('[data-slot="sidebar"]')
+    .getByRole("link", { name: "Reviews", exact: true })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/reviews$/);
+  const rows = page.getByRole("main").getByRole("article");
+  await expect(rows).not.toHaveCount(0);
+  await page.route(EVERY_APP, async (route) => {
+    const response = await route.fetch();
+    const list = (await response.json()) as WorkspaceReviewList;
+    const undone = { ...list.reviews[0], id: "undone", text: "Waiting again." };
+    await route.fulfill({
+      response,
+      json: { ...list, reviews: [undone, ...list.reviews.slice(0, 3)] },
+    });
+  });
+  return rows;
+}
+
+test("Undo pressed on the Reviews page brings the reviews back there", async ({
+  page,
+}) => {
+  await open(page, FEW);
+  await box(page, "Casey").check();
+  await markButton(page).click();
+  await expect(undo(page)).toBeVisible();
+  await openEveryApp(page);
+
+  await undo(page).click();
+
+  await expect(page.getByText("Waiting again.")).toBeVisible();
+});
+
+test("Undo beside an open reply brings the reviews back once it closes", async ({
+  page,
+}) => {
+  await open(page, FEW);
+  await box(page, "Casey").check();
+  await markButton(page).click();
+  await expect(undo(page)).toBeVisible();
+  const rows = await openEveryApp(page);
+  await rows
+    .first()
+    .getByRole("button", { name: /^Reply/ })
+    .click();
+  const composer = page.getByRole("region", { name: "Reply to review" });
+  await composer.getByRole("textbox", { name: "Reply text" }).fill("Typing");
+
+  await undo(page).click();
+
+  await expect(composer.getByRole("textbox")).toHaveValue("Typing");
+  await expect(page.getByText("Waiting again.")).toHaveCount(0);
+  await composer.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByText("Waiting again.")).toBeVisible();
 });
 
 test("the bar stays inside a phone screen while the list scrolls", async ({

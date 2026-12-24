@@ -49,6 +49,7 @@ describe('Email verification', () => {
   let prisma: PrismaClient;
   let sent: SentMail[];
   let refuseDelivery = false;
+  let duringDelivery: (() => Promise<unknown>) | null = null;
 
   const register = (email: string) =>
     request(app.getHttpServer())
@@ -95,12 +96,12 @@ describe('Email verification', () => {
       .overrideProvider(MailerService)
       .useValue({
         enabled: true,
-        sendAccountMail: ({ to, subject, text }: SentMail) => {
+        sendAccountMail: async ({ to, subject, text }: SentMail) => {
           if (refuseDelivery) {
-            return Promise.reject(new Error('smtp is unreachable'));
+            throw new Error('smtp is unreachable');
           }
           sent.push({ to, subject, text });
-          return Promise.resolve();
+          await duringDelivery?.();
         },
       })
       .compile();
@@ -121,6 +122,7 @@ describe('Email verification', () => {
     await clearRateLimitCounters(app);
     sent.length = 0;
     refuseDelivery = false;
+    duringDelivery = null;
     await prisma.$executeRawUnsafe(
       'TRUNCATE TABLE "User", "TrialClaim" RESTART IDENTITY CASCADE',
     );
@@ -553,6 +555,30 @@ describe('Email verification', () => {
       .post('/auth/verify/resend')
       .set('Cookie', sessionCookie(registered))
       .expect(500);
+  });
+
+  it('keeps the link in the inbox when a new one could not be sent', async () => {
+    const registered = await register('owner@example.com').expect(201);
+    refuseDelivery = true;
+    await request(app.getHttpServer())
+      .post('/auth/verify/resend')
+      .set('Cookie', sessionCookie(registered))
+      .expect(500);
+
+    await confirm(tokenFrom(sent[0])).expect(200);
+  });
+
+  it('stores no new link for an address confirmed while the mail was sent', async () => {
+    const registered = await register('owner@example.com').expect(201);
+    duringDelivery = () => confirm(tokenFrom(sent[0])).expect(200);
+
+    await request(app.getHttpServer())
+      .post('/auth/verify/resend')
+      .set('Cookie', sessionCookie(registered))
+      .expect(204);
+
+    duringDelivery = null;
+    await confirm(tokenFrom(sent[1])).expect(404);
   });
 
   it('refuses an anonymous resend', async () => {

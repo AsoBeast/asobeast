@@ -169,7 +169,8 @@ export function DeleteAppMenu({
             <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
             <AlertDialogDescription>
               This permanently removes the app and all of its snapshots, tracked
-              keywords and ranking history. This cannot be undone.
+              keywords, ranking history, reviews and the replies you wrote. This
+              cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

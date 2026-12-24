@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -15,8 +16,13 @@ import type {
 } from '@asobeast/shared';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
-import { AscError, AscForbiddenError } from '../store-connect/asc-errors';
+import {
+  AscError,
+  AscForbiddenError,
+  AscUnreachableError,
+} from '../store-connect/asc-errors';
 import type { AscReviewsApi } from '../store-connect/asc-reviews-api';
+import { GcsUnreachableError } from '../store-connect/play/gcs-transport';
 import {
   CONNECTION_REJECTED,
   type OpenedConnection,
@@ -30,12 +36,14 @@ import {
   AscReviewLocator,
   type LocatableApp,
 } from './asc-review-locator.service';
+import { KeptReplyChangedError } from './kept-reply-changed.error';
 import { REPLY_WITHDRAWN, REVIEW_UNANSWERED } from './reply-resets';
 import { assertWithinReplyLimit } from './review-replies.service';
 import {
   APP_OUTSIDE_TEAM,
   CONNECT_FIRST,
   postRefusalOf,
+  STORE_CONSOLE_NAMES,
 } from './review-reply-post-errors';
 import { ReviewsService } from './reviews.service';
 import { StoreReplyChangedError } from './store-reply-changed.error';
@@ -50,6 +58,8 @@ export const OWN_APPS_ONLY = 'Replies are posted for your own apps only.';
 export const PLAY_NO_WITHDRAW =
   'Google Play offers no way to remove a reply through its API. Edit or remove it in Play Console.';
 
+export const POST_STARTS_WITHIN_MS = 8_000;
+
 const POST_REVIEW = {
   id: true,
   reviewId: true,
@@ -61,6 +71,7 @@ const POST_REVIEW = {
   reviewedAt: true,
   repliedAt: true,
   replyText: true,
+  withdrawnResponseId: true,
   reply: {
     select: {
       text: true,
@@ -80,6 +91,7 @@ interface PostTarget {
 interface Posting {
   text: string;
   onlyIfUnchanged: boolean;
+  startedAt: number;
 }
 
 interface Found {
@@ -97,6 +109,15 @@ const MISSING = 404;
 const isMissing = (error: unknown): boolean =>
   error instanceof AscError && error.status === MISSING;
 
+const isUnanswered = (error: unknown): boolean =>
+  error instanceof AscUnreachableError || error instanceof GcsUnreachableError;
+
+const answeredTooSlowly = (store: Store): string =>
+  `${STORE_CONSOLE_NAMES[store]} answered too slowly, so nothing was posted. Try again.`;
+
+const outcomeUnknown = (store: Store): string =>
+  `${STORE_CONSOLE_NAMES[store]} did not answer, so the reply may be posted already. Reload the page before you post again.`;
+
 @Injectable()
 export class ReviewReplyPoster {
   private readonly logger = new Logger(ReviewReplyPoster.name);
@@ -113,14 +134,20 @@ export class ReviewReplyPoster {
     appId: string,
     reviewId: string,
     userId: string,
-    { onlyIfUnchanged = false }: ReviewReplyPostRequest = {},
+    request: ReviewReplyPostRequest = {},
   ): Promise<ReviewReplyPostResult> {
+    const startedAt = Date.now();
     const workspaceId = this.workspace.require('a review reply post');
     const { app, review } = await this.target(appId, reviewId);
     const text = review.reply?.text.trim();
+    await this.assertShown(app, review, request);
     if (!text) throw new BadRequestException(NO_KEPT_REPLY);
     assertWithinReplyLimit(app.store, text);
-    const posting = { text, onlyIfUnchanged };
+    const posting = {
+      text,
+      onlyIfUnchanged: request.onlyIfUnchanged ?? false,
+      startedAt,
+    };
     const posted = await this.attempt(app.store, () =>
       app.store === 'APP_STORE'
         ? this.toAppStore(app, review, posting)
@@ -153,7 +180,11 @@ export class ReviewReplyPoster {
       });
       await tx.review.updateMany({
         where: { id: reviewId, appId },
-        data: { repliedAt: posted.postedAt, replyText: text },
+        data: {
+          repliedAt: posted.postedAt,
+          replyText: text,
+          withdrawnResponseId: null,
+        },
       });
       await tx.reviewReply.upsert({
         where: { reviewId },
@@ -191,7 +222,7 @@ export class ReviewReplyPoster {
     await this.prisma.withTransaction(async (tx) => {
       await tx.review.updateMany({
         where: { id: reviewId, appId },
-        data: REVIEW_UNANSWERED,
+        data: { ...REVIEW_UNANSWERED, withdrawnResponseId: responseId },
       });
       await tx.reviewReply.updateMany({
         where: { reviewId },
@@ -201,21 +232,64 @@ export class ReviewReplyPoster {
     return { review: await this.reviews.item(appId, reviewId) };
   }
 
+  private async assertShown(
+    app: PostTarget['app'],
+    review: PostTarget['review'],
+    { shownText, shownStoreReply }: ReviewReplyPostRequest,
+  ): Promise<void> {
+    const kept = review.reply?.text.trim() ?? '';
+    if (typeof shownText === 'string' && shownText.trim() !== kept) {
+      throw new KeptReplyChangedError(
+        await this.reviews.item(app.id, review.id),
+      );
+    }
+    if (
+      shownStoreReply !== undefined &&
+      !sameReplyText(review.replyText, shownStoreReply) &&
+      !sameReplyText(review.replyText, kept)
+    ) {
+      throw new StoreReplyChangedError(
+        app.store,
+        await this.reviews.item(app.id, review.id),
+      );
+    }
+  }
+
+  private async write<T>(
+    store: Store,
+    { startedAt }: Posting,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    if (Date.now() - startedAt > POST_STARTS_WITHIN_MS) {
+      throw new BadGatewayException(answeredTooSlowly(store));
+    }
+    try {
+      return await run();
+    } catch (error) {
+      if (!isUnanswered(error)) throw error;
+      throw new BadGatewayException(outcomeUnknown(store), { cause: error });
+    }
+  }
+
   private async toAppStore(
     app: PostTarget['app'],
     review: PostTarget['review'],
-    { text, onlyIfUnchanged }: Posting,
+    posting: Posting,
   ): Promise<Posted | Found> {
     const response = await this.onAppStore(app, (api) =>
       this.onLocated(api, app, review, async (storeReviewId) => {
-        const found = onlyIfUnchanged
+        const found = posting.onlyIfUnchanged
           ? appStoreReplyFound(
               review,
               await api.currentReview(storeReviewId),
-              text,
+              posting.text,
             )
           : null;
-        return found ? { found } : api.respond(storeReviewId, text);
+        return found
+          ? { found }
+          : this.write(app.store, posting, () =>
+              api.respond(storeReviewId, posting.text),
+            );
       }),
     );
     if ('found' in response) return response;
@@ -265,20 +339,23 @@ export class ReviewReplyPoster {
   private async toPlay(
     app: PostTarget['app'],
     review: PostTarget['review'],
-    { text, onlyIfUnchanged }: Posting,
+    posting: Posting,
   ): Promise<Posted | Found> {
     const api = this.usable(
       app.store,
       await this.connections.openPlayPublisher(),
     );
-    if (onlyIfUnchanged) {
+    if (posting.onlyIfUnchanged) {
       const read = await api.currentReply(app.storeAppId, review.reviewId);
       const found = read.checked
-        ? playReplyFound(review, read.reply, text)
+        ? playReplyFound(review, read.reply, posting.text)
         : null;
       if (found) return { found };
     }
-    const reply = await api.reply(app.storeAppId, review.reviewId, text);
+    await api.signIn();
+    const reply = await this.write(app.store, posting, () =>
+      api.reply(app.storeAppId, review.reviewId, posting.text),
+    );
     return {
       postedAt: reply.lastEdited,
       state: 'published',

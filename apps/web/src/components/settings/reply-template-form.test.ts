@@ -5,9 +5,9 @@ import {
   unknownReplyVariables,
 } from "@asobeast/shared";
 import {
+  changedFields,
   playLimitNote,
   REPLY_TEMPLATE_EXAMPLES,
-  templateTextProblem,
 } from "./reply-template-form";
 
 describe("REPLY_TEMPLATE_EXAMPLES", () => {
@@ -32,25 +32,23 @@ describe("REPLY_TEMPLATE_EXAMPLES", () => {
   });
 });
 
-describe("templateTextProblem", () => {
-  it("names a variable that does not exist, as the API does", () => {
-    expect(templateTextProblem("Hi {name}")).toBe(
-      "{name} is not a variable. Use {author}, {app} or {version}.",
-    );
-  });
+describe("changedFields", () => {
+  const before = { name: "Thanks", text: "Thank you", store: null };
 
-  it("says when the text is too long, not counting the ends", () => {
-    expect(templateTextProblem("a".repeat(2001))).toBe(
-      "A template can have at most 2000 characters",
-    );
-    expect(templateTextProblem(` ${"a".repeat(2000)}\n`)).toBeNull();
-  });
-
-  it("has nothing against a good text or an empty one", () => {
+  it("names only what was changed", () => {
+    expect(changedFields(before, { ...before, store: "APP_STORE" })).toEqual({
+      store: "APP_STORE",
+    });
     expect(
-      templateTextProblem("Hi {author}, {app} {version} is out."),
-    ).toBeNull();
-    expect(templateTextProblem("")).toBeNull();
+      changedFields(
+        { ...before, store: "APP_STORE" },
+        { name: "Thanks a lot", text: "Thank you", store: null },
+      ),
+    ).toEqual({ name: "Thanks a lot", store: null });
+  });
+
+  it("answers nothing for an untouched form", () => {
+    expect(changedFields(before, { ...before })).toBeNull();
   });
 });
 

@@ -121,6 +121,21 @@ describe('scrubSecrets', () => {
     expect(scrubSecrets(error, []).message).toBe('no rows');
   });
 
+  it.each([true, false])(
+    'keeps no stack that is not a string, enumerable: %s',
+    (enumerable) => {
+      const error = Object.defineProperty(new Error('no rows'), 'stack', {
+        value: { frames: [] },
+        enumerable,
+      });
+
+      const scrubbed = scrubSecrets(error, []);
+
+      expect(scrubbed.message).toBe('no rows');
+      expect(scrubbed.stack).toBe('Error: no rows');
+    },
+  );
+
   it('walks arrays and leaves ordinary values alone', () => {
     expect(scrubSecrets({ counts: [1, 2, 3], ok: true }, [])).toEqual({
       counts: [1, 2, 3],

@@ -118,6 +118,7 @@ export function patchReviewReply(
   return apiFetch<ReviewReplyItem>(replyPath(appId, reviewId), {
     method: "PATCH",
     body: JSON.stringify(body),
+    keepalive: true,
   });
 }
 
@@ -141,14 +142,22 @@ export function deleteReviewReply(
 const replyPostPath = (appId: string, reviewId: string) =>
   `${replyPath(appId, reviewId)}/post`;
 
+export interface ShownReply {
+  text: string;
+  storeReply: string | null;
+}
+
 export function postReviewReply(
   appId: string,
   reviewId: string,
+  shown: ShownReply,
 ): Promise<ReviewReplyPostResult> {
   return apiFetch<ReviewReplyPostResult>(replyPostPath(appId, reviewId), {
     method: "POST",
     body: JSON.stringify({
       onlyIfUnchanged: true,
+      shownText: shown.text,
+      shownStoreReply: shown.storeReply,
     } satisfies ReviewReplyPostRequest),
   });
 }

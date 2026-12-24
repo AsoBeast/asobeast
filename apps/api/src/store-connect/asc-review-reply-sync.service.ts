@@ -43,6 +43,7 @@ const REVIEW_ROW = {
   reviewedAt: true,
   repliedAt: true,
   replyText: true,
+  withdrawnResponseId: true,
   replyCheckedAt: true,
   reply: {
     select: {

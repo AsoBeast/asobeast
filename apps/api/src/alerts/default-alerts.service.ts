@@ -75,7 +75,7 @@ export class DefaultAlertsService {
   private async isDue(date: string): Promise<boolean> {
     const ranked = await this.prisma.keywordRanking.findFirst({
       where: {
-        date: new Date(`${date}T00:00:00.000Z`),
+        date: { gte: new Date(`${date}T00:00:00.000Z`) },
         app: { isCompetitor: false },
       },
       select: { appId: true },

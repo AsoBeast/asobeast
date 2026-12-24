@@ -6,3 +6,19 @@ export function isMissingResource(error: unknown): boolean {
     stripeError?.code === 'resource_missing' || stripeError?.statusCode === 404
   );
 }
+
+const REFUSED_REQUESTS: ReadonlySet<string> = new Set([
+  'StripeInvalidRequestError',
+  'StripePermissionError',
+]);
+
+export function isRefusedRequest(
+  error: unknown,
+): error is Stripe.errors.StripeError {
+  return (
+    error instanceof Error &&
+    'type' in error &&
+    typeof error.type === 'string' &&
+    REFUSED_REQUESTS.has(error.type)
+  );
+}

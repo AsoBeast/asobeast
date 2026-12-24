@@ -321,8 +321,10 @@ const REVIEW_LISTS = Object.entries(REVIEW_ONLY_FUNCTION_WORDS).map(
 describe('REVIEW_ONLY_FUNCTION_WORDS', () => {
   it('has a list for the languages whose listings keep a function word', () => {
     expect(Object.keys(REVIEW_ONLY_FUNCTION_WORDS).sort()).toEqual([
+      'ar',
       'de',
       'fr',
+      'id',
     ]);
   });
 

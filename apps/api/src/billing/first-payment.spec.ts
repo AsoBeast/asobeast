@@ -21,11 +21,12 @@ const subscriptionOf = (
 
 describe('FirstPayment', () => {
   const retrieveInvoice = jest.fn<Promise<Stripe.Invoice>, [string]>();
+  const listInvoices = jest.fn<Promise<Stripe.Invoice[]>, [string]>();
   const updateMany = jest.fn().mockResolvedValue({ count: 1 });
   const payment = () =>
     new FirstPayment(
       { workspace: { updateMany } } as unknown as PrismaService,
-      { retrieveInvoice } as unknown as StripeService,
+      { retrieveInvoice, listInvoices } as unknown as StripeService,
     );
   const unpaid = { id: 'ws_1', firstPaidAt: null };
 
@@ -95,4 +96,20 @@ describe('FirstPayment', () => {
     );
     expect(updateMany).not.toHaveBeenCalled();
   });
+
+  it.each(['void', 'draft'] as const)(
+    'reads the charge before a %s latest invoice',
+    async (status) => {
+      const latest = invoiceOf({ id: 'in_2', status, amount_paid: 0 });
+      retrieveInvoice.mockResolvedValue(latest);
+      listInvoices.mockResolvedValue([
+        latest,
+        invoiceOf({ billing_reason: 'subscription_cycle' }),
+      ]);
+
+      await expect(
+        payment().record(unpaid, subscriptionOf('in_2')),
+      ).resolves.toEqual(new Date(PAID_AT * 1000));
+    },
+  );
 });

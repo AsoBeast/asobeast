@@ -1,7 +1,7 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import type Stripe from 'stripe';
 import { createStripeClient } from './stripe.client';
-import { StripeService } from './stripe.service';
+import { StripeService, VOIDING_METADATA_KEY } from './stripe.service';
 
 describe('StripeService', () => {
   it('stays inert when no secret key is configured', () => {
@@ -190,6 +190,66 @@ describe('StripeService', () => {
       expect(() => service.retrievePaymentMethod('pm_1')).toThrow(
         ServiceUnavailableException,
       );
+    });
+  });
+
+  it('reads the invoices of every page', async () => {
+    const autoPagingToArray = jest.fn().mockResolvedValue([{ id: 'in_1' }]);
+    const list = jest.fn(() => ({ autoPagingToArray }));
+    const service = new StripeService({
+      invoices: { list },
+    } as unknown as Stripe);
+
+    await expect(service.listInvoices('sub_1')).resolves.toEqual([
+      { id: 'in_1' },
+    ]);
+    expect(list).toHaveBeenCalledWith({ subscription: 'sub_1', limit: 100 });
+    expect(autoPagingToArray).toHaveBeenCalledWith({ limit: 10_000 });
+  });
+
+  describe('an invoice stripe never collected', () => {
+    const build = () => {
+      const calls: unknown[][] = [];
+      const record =
+        (name: string) =>
+        (...args: unknown[]) => {
+          calls.push([name, ...args]);
+          return Promise.resolve({});
+        };
+      const service = new StripeService({
+        invoices: {
+          update: record('update'),
+          finalizeInvoice: record('finalize'),
+          voidInvoice: record('void'),
+        },
+      } as unknown as Stripe);
+      return { service, calls };
+    };
+
+    it('is marked, issued without collecting and voided', async () => {
+      const { service, calls } = build();
+
+      await service.voidLeftBehind({
+        id: 'in_1',
+        status: 'draft',
+      } as Stripe.Invoice);
+
+      expect(calls).toEqual([
+        ['update', 'in_1', { metadata: { [VOIDING_METADATA_KEY]: 'true' } }],
+        ['finalize', 'in_1', { auto_advance: false }],
+        ['void', 'in_1'],
+      ]);
+    });
+
+    it('is only voided when it was issued before', async () => {
+      const { service, calls } = build();
+
+      await service.voidLeftBehind({
+        id: 'in_1',
+        status: 'open',
+      } as Stripe.Invoice);
+
+      expect(calls).toEqual([['void', 'in_1']]);
     });
   });
 });

@@ -6,7 +6,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
-import type { EntryStep, TrialOffer } from '@asobeast/shared';
+import type {
+  CheckoutTheme,
+  CheckoutUi,
+  EntryStep,
+  TrialOffer,
+} from '@asobeast/shared';
 import type { AccountUser } from '../auth/auth.types';
 import type { EntrySteps } from '../auth/entry-steps';
 import type { TrialOffers } from '../auth/trial-offers';
@@ -25,6 +30,7 @@ import { StripeService } from './stripe.service';
 import { WORKSPACE_METADATA_KEY } from './workspace-link';
 
 const WORKSPACE = 'ws_billing';
+const MARKER = '?checkout=complete&session_id={CHECKOUT_SESSION_ID}';
 
 const CONFIG: Record<string, string | boolean | undefined> = {
   STRIPE_SECRET_KEY: 'sk_test',
@@ -372,20 +378,127 @@ describe('BillingService', () => {
   });
 
   describe('one open checkout per workspace', () => {
-    it('expires the previous session before opening another', async () => {
-      const {
-        service,
-        retrieveCheckoutSession,
-        expireCheckoutSession,
-        createCheckoutSession,
-      } = build('cus_existing');
+    const HOUR_MS = 3_600_000;
 
-      await service.checkout(owner('cus_existing'), 'price_indie_month');
-      await service.checkout(owner('cus_existing'), 'price_indie_month');
+    const openedOnce = async (
+      { ui, theme }: { ui: CheckoutUi; theme?: CheckoutTheme } = {
+        ui: 'embedded',
+        theme: 'light',
+      },
+      leftMs = HOUR_MS,
+      session: object = {},
+    ) => {
+      const built = build('cus_existing', undefined, {
+        STRIPE_PRICE_ULTIMATE_MONTHLY: 'price_ultimate_month',
+      });
+      await built.service.checkout(
+        owner('cus_existing'),
+        'price_indie_month',
+        ui,
+        theme,
+      );
+      const [params] = built.createCheckoutSession.mock.calls[0] as [
+        { metadata?: Record<string, string> },
+      ];
+      built.retrieveCheckoutSession.mockResolvedValue({
+        id: 'cs_new',
+        status: 'open',
+        url: ui === 'hosted' ? 'https://checkout.stripe.test/session' : null,
+        client_secret: ui === 'hosted' ? null : 'cs_new_secret',
+        expires_at: Math.floor((Date.now() + leftMs) / 1000),
+        metadata: params.metadata,
+        ...session,
+      });
+      built.createCheckoutSession.mockClear();
+      return built;
+    };
 
-      expect(retrieveCheckoutSession).toHaveBeenCalledWith('cs_new');
-      expect(expireCheckoutSession).toHaveBeenCalledWith('cs_new');
-      expect(createCheckoutSession).toHaveBeenCalledTimes(2);
+    it.each(['embedded', 'hosted'] as const)(
+      'answers the open %s session again for the same choice',
+      async (ui) => {
+        const built = await openedOnce({ ui, theme: 'light' });
+
+        const answer = await built.service.checkout(
+          owner('cus_existing'),
+          'price_indie_month',
+          ui,
+          'light',
+        );
+
+        expect(answer).toEqual(
+          ui === 'hosted'
+            ? { url: 'https://checkout.stripe.test/session' }
+            : {
+                url: `https://app.example.com/settings${MARKER}`,
+                clientSecret: 'cs_new_secret',
+              },
+        );
+        expect(built.expireCheckoutSession).not.toHaveBeenCalled();
+        expect(built.createCheckoutSession).not.toHaveBeenCalled();
+        expect(built.row).toMatchObject({
+          checkoutSessionId: 'cs_new',
+          checkoutClaimedAt: null,
+          checkoutClaimToken: null,
+        });
+      },
+    );
+
+    it.each([
+      ['another plan', 'price_ultimate_month', 'embedded', 'light', {}],
+      ['another theme', 'price_indie_month', 'embedded', 'dark', {}],
+      ['the hosted page', 'price_indie_month', 'hosted', 'light', {}],
+      [
+        'a session from before the choice was kept',
+        'price_indie_month',
+        'embedded',
+        'light',
+        { metadata: {} },
+      ],
+    ] as const)(
+      'expires the open session and opens another for %s',
+      async (_, price, ui, theme, session) => {
+        const built = await openedOnce(undefined, undefined, session);
+
+        await built.service.checkout(owner('cus_existing'), price, ui, theme);
+
+        expect(built.expireCheckoutSession).toHaveBeenCalledWith('cs_new');
+        expect(built.createCheckoutSession).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('replaces a session that is about to run out', async () => {
+      const built = await openedOnce(undefined, HOUR_MS / 4);
+
+      await built.service.checkout(
+        owner('cus_existing'),
+        'price_indie_month',
+        'embedded',
+        'light',
+      );
+
+      expect(built.expireCheckoutSession).toHaveBeenCalledWith('cs_new');
+      expect(built.createCheckoutSession).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses a shared session whose lease was taken over and never expires it', async () => {
+      const built = await openedOnce();
+      const open: unknown = await built.retrieveCheckoutSession();
+      built.retrieveCheckoutSession.mockImplementation(() => {
+        built.row.checkoutClaimToken = 'another-attempt';
+        return Promise.resolve(open);
+      });
+
+      await expect(
+        built.service.checkout(
+          owner('cus_existing'),
+          'price_indie_month',
+          'embedded',
+          'light',
+        ),
+      ).rejects.toBeInstanceOf(BillingConflictError);
+
+      expect(built.expireCheckoutSession).not.toHaveBeenCalled();
+      expect(built.row.checkoutClaimToken).toBe('another-attempt');
     });
 
     it('gives each attempt its own idempotency key so the url is never a dead one', async () => {
@@ -479,6 +592,34 @@ describe('BillingService', () => {
       await service.checkout(owner('cus_existing'), 'price_indie_month');
 
       expect(expireCheckoutSession).not.toHaveBeenCalled();
+    });
+
+    it('opens no second session when the earlier one was paid meanwhile', async () => {
+      const {
+        service,
+        retrieveCheckoutSession,
+        listCustomerSubscriptions,
+        createCheckoutSession,
+        row,
+      } = build('cus_existing');
+      row.checkoutSessionId = 'cs_paid';
+      retrieveCheckoutSession.mockImplementation(() => {
+        listCustomerSubscriptions.mockResolvedValue([
+          {
+            id: 'sub_1',
+            status: 'active',
+            metadata: { [WORKSPACE_METADATA_KEY]: 'ws_1' },
+          },
+        ]);
+        return Promise.resolve({ id: 'cs_paid', status: 'complete' });
+      });
+
+      await expect(
+        service.checkout(owner('cus_existing'), 'price_indie_month'),
+      ).rejects.toBeInstanceOf(BillingConflictError);
+
+      expect(createCheckoutSession).not.toHaveBeenCalled();
+      expect(row.checkoutClaimToken).toBeNull();
     });
 
     it('refuses to record a session once its lease has been taken over', async () => {
@@ -1047,8 +1188,6 @@ describe('BillingService', () => {
   });
 
   describe('the embedded wall', () => {
-    const MARKER = '?checkout=complete&session_id={CHECKOUT_SESSION_ID}';
-
     it('carries the publishable key only when both keys are set', async () => {
       const keyed = build(
         null,

@@ -10,7 +10,7 @@ import { LocalTime } from "@/components/layout/LocalTime";
 import { getDeliveries } from "@/lib/api";
 import { deliveryKeys } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import { EVENT_LABELS } from "./alert-event-copy";
+import { eventLabel } from "./alert-event-copy";
 
 const delivered = (delivery: AlertDeliveryItem) =>
   delivery.status === "success";
@@ -38,7 +38,7 @@ function DeliveryRow({ delivery }: { delivery: AlertDeliveryItem }) {
       <span className="min-w-0 text-muted-foreground wrap-anywhere">
         <Separated
           parts={[
-            EVENT_LABELS[delivery.event],
+            eventLabel(delivery.event),
             `attempt ${delivery.attempt}`,
             ...(delivery.detail ? [delivery.detail] : []),
           ]}

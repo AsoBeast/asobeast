@@ -1452,6 +1452,27 @@ test.describe("on the locale lab", () => {
       await expect(page.getByText("Queued · localizations")).toHaveCount(0);
     });
 
+    test("says there is nothing new when the app cannot be read again", async ({
+      page,
+    }) => {
+      await page.goto(LOCALES_METADATA);
+      await (await hydrated(find(page))).click();
+      await expect(page.getByText("Queued · localizations")).toBeVisible();
+      await page.reload();
+      await page.route(`**/api/backend/apps/${LOCALES_APP}`, (route) =>
+        route.fulfill({ status: 500, json: {} }),
+      );
+
+      await (await hydrated(find(page))).click();
+
+      await expect(
+        page.getByText("There is nothing new to check right now."),
+      ).toBeVisible({ timeout: 15_000 });
+      await expect(
+        page.getByText("Could not look for localizations"),
+      ).toHaveCount(0);
+    });
+
     test("says the store no longer lists the app when it is delisted", async ({
       page,
     }) => {

@@ -71,6 +71,18 @@ describe("matchesReviewQuery", () => {
     ).toBe(true);
   });
 
+  it.each(["doesn't sync", "doesn’t sync", "doesnt sync"])(
+    "finds a quoted contraction however it was typed: %s",
+    (phrase) => {
+      const written = (text: string) =>
+        matchesReviewQuery({ ...REVIEW, text }, phraseQuery(phrase));
+
+      expect(written("It doesn't sync any more")).toBe(true);
+      expect(written("It doesnt sync")).toBe(true);
+      expect(written("It does sync")).toBe(false);
+    },
+  );
+
   it("answers every review for an empty query", () => {
     expect(matchesReviewQuery(REVIEW, "")).toBe(true);
   });

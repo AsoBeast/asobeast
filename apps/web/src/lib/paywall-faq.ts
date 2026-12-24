@@ -22,7 +22,7 @@ const STANDING_ITEMS: readonly FaqItem[] = [
   {
     question: "How do I cancel?",
     answer:
-      "Open Settings, then Billing, and cancel in the billing portal. A trial cancelled before its end is never charged; a paid plan runs to the end of the period you paid for.",
+      "Open Settings, then Plan, and cancel in the billing portal. A trial cancelled before its end is never charged; a paid plan runs to the end of the period you paid for.",
     href: CANCELLATION_GUIDE,
   },
   {
