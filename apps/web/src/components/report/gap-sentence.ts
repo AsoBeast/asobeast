@@ -1,8 +1,11 @@
 import type { CompetitorGaps } from "@asobeast/shared";
 import { gapEmpty, type GapEmpty } from "@/lib/gap-lists";
 
+export const NO_COMPETITOR =
+  "No competitor is tracked, so there is nothing to compare.";
+
 const NOT_COMPARED: Record<Exclude<GapEmpty, "none">, string> = {
-  noCompetitors: "No competitor is tracked, so there is nothing to compare.",
+  noCompetitors: NO_COMPETITOR,
   allDelisted: "Every competitor you track is delisted.",
   notCompared: "Your competitors have not been checked yet.",
 };

@@ -3,6 +3,7 @@ import {
   APP_1_DETAIL,
   APP_RIVAL_ID,
   CROWDED_COMPETITORS_COOKIE,
+  DELISTED_COOKIE,
   GAP_STATE_COOKIE,
   PRIVATE_FIELD_WORD,
 } from "./fixtures.mts";
@@ -545,6 +546,60 @@ for (const [state, sentence] of [
     ).toBeVisible();
   });
 }
+
+test("gives a competitor that was never checked no visibility", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [GAP_STATE_COOKIE]: "not-compared" });
+  await page.goto(REPORT);
+  const standing = section(page, "Competitors").getByRole("table", {
+    name: "Visibility and rating",
+  });
+
+  await expect(
+    standing
+      .getByRole("row", { name: /^Rival Focus/ })
+      .getByRole("cell")
+      .nth(1),
+  ).toHaveText("—Not checked yet");
+  await expect(
+    standing
+      .getByRole("row", { name: /\(you\)/ })
+      .getByRole("cell")
+      .nth(1),
+  ).toHaveText("62.4");
+});
+
+test("says which competitor is delisted", async ({ page, context }) => {
+  await seedCookies(context, {
+    [GAP_STATE_COOKIE]: "all-delisted",
+    [DELISTED_COOKIE]: "comp-1",
+  });
+  await page.goto(REPORT);
+  const competitors = section(page, "Competitors");
+
+  await expect(
+    competitors
+      .getByRole("table", { name: "Visibility and rating" })
+      .getByText("(delisted)"),
+  ).toBeVisible();
+  await expect(
+    competitors
+      .getByRole("list", { name: "What the listings say" })
+      .getByText("(delisted)"),
+  ).toBeVisible();
+});
+
+test("explains no part of the app that the report does not have", async ({
+  page,
+}) => {
+  await page.goto(REPORT);
+  const reading = section(page, "How to read this");
+
+  await expect(reading.getByText("Replies to reviews")).toBeVisible();
+  await expect(reading.getByText(/in-app events/)).toHaveCount(0);
+});
 
 test("never says that no action is open when the summary holds them all", async ({
   page,

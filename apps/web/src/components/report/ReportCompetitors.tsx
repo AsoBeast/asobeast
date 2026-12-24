@@ -27,8 +27,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatMeasure, formatRating } from "@/lib/format";
-import { gapRows } from "@/lib/gap-lists";
-import { gapSentence } from "./gap-sentence";
+import { gapEmpty, gapRows } from "@/lib/gap-lists";
+import { gapSentence, NO_COMPETITOR } from "./gap-sentence";
 import { KEYWORD_CELL } from "./KeywordTable";
 import { AppName, Missing } from "./report-cells";
 import { ReportBlock, ReportNote } from "./ReportBlock";
@@ -45,13 +45,24 @@ import type { ReportReads } from "./report-reads";
 const THREATS = 5;
 
 const NO_THREAT = "No competitor passed you or is closing in right now.";
-const NO_RIVAL = "No competitor is tracked, so there is nothing to compare.";
 
 const STANDING = "Visibility and rating";
 const LISTING_TEXT = "What the listings say";
 const BENCHMARKS = "Against the median competitor";
 
-function Standing({ rows, note }: { rows: PositionMapPoint[]; note: string }) {
+type NameNote = (app: { appId: string; isYou: boolean }) => string | null;
+
+function Standing({
+  rows,
+  note,
+  nameNote,
+  rivalsChecked,
+}: {
+  rows: PositionMapPoint[];
+  note: string;
+  nameNote: NameNote;
+  rivalsChecked: boolean;
+}) {
   return (
     <ReportBlock title={STANDING} note={note}>
       {(headingId) => (
@@ -73,9 +84,15 @@ function Standing({ rows, note }: { rows: PositionMapPoint[]; note: string }) {
               {rows.map((row) => (
                 <TableRow key={row.appId}>
                   <TableCell className={KEYWORD_CELL}>
-                    <AppName name={row.name} isYou={row.isYou} />
+                    <AppName name={row.name} note={nameNote(row)} />
                   </TableCell>
-                  <TableCell numeric>{formatMeasure(row.visibility)}</TableCell>
+                  <TableCell numeric>
+                    {row.isYou || rivalsChecked ? (
+                      formatMeasure(row.visibility)
+                    ) : (
+                      <Missing label="Not checked yet" />
+                    )}
+                  </TableCell>
                   <TableCell numeric>
                     {row.ratingAvg === null ? (
                       <Missing label="No rating yet" />
@@ -113,9 +130,11 @@ function ListingText({ line: { label, text, count } }: { line: ListingLine }) {
 function ListingTexts({
   listings,
   store,
+  nameNote,
 }: {
   listings: CompetitorMetadataRow[];
   store: Store;
+  nameNote: NameNote;
 }) {
   return (
     <ReportList
@@ -125,7 +144,7 @@ function ListingTexts({
       {listings.map((listing) => (
         <li key={listing.appId} className={REPORT_ROW}>
           <p className="font-medium wrap-anywhere">
-            <AppName name={listing.name} isYou={listing.isYou} />
+            <AppName name={listing.name} note={nameNote(listing)} />
           </p>
           {listingLines(listing, store).map((line) => (
             <ListingText key={line.label} line={line} />
@@ -228,18 +247,33 @@ export function ReportCompetitors({
 
   if (rivals.total === 0) {
     return (
-      <ReportNote>{gapSentence(analysis.gaps, country, NO_RIVAL)}</ReportNote>
+      <ReportNote>
+        {gapSentence(analysis.gaps, country, NO_COMPETITOR)}
+      </ReportNote>
     );
   }
   const listings = new Map(
     analysis.metadataComparison.map((listing) => [listing.appId, listing]),
   );
+  const delisted = new Set(
+    app.competitors.flatMap(({ id, delistedAt }) => (delistedAt ? [id] : [])),
+  );
+  const nameNote: NameNote = ({ appId, isYou }) => {
+    if (isYou) return "you";
+    return delisted.has(appId) ? "delisted" : null;
+  };
   return (
     <>
-      <Standing rows={rows} note={shortenedLine(rivals, "competitor")} />
+      <Standing
+        rows={rows}
+        note={shortenedLine(rivals, "competitor")}
+        nameNote={nameNote}
+        rivalsChecked={gapEmpty(analysis.gaps.coverage, "") !== "notCompared"}
+      />
       <ListingTexts
         listings={rows.flatMap(({ appId }) => listings.get(appId) ?? [])}
         store={app.store}
+        nameNote={nameNote}
       />
       <Benchmarks benchmarks={audit.benchmarks} />
       <Threats

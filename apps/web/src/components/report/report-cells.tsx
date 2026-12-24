@@ -60,15 +60,17 @@ export function ScoreFigure({
 
 export function AppName({
   name,
-  isYou,
+  note,
 }: {
   name: string | null;
-  isYou: boolean;
+  note: string | null;
 }) {
   return (
     <>
       <span dir="auto">{name ?? "Untitled app"}</span>
-      {isYou ? <span className="text-muted-foreground"> (you)</span> : null}
+      {note === null ? null : (
+        <span className="text-muted-foreground">{` (${note})`}</span>
+      )}
     </>
   );
 }

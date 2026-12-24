@@ -20,6 +20,8 @@ const STORE_NOTES: Record<Store, { source: string; positions: string }> = {
   },
 };
 
+const NOT_IN_THE_REPORT = "in-app-events";
+
 export function ReportReading({ reads }: { reads: ReportReads }) {
   const { data: audit } = useSuspenseQuery(reads.audit);
   const { data: app } = useSuspenseQuery(reads.app);
@@ -27,7 +29,7 @@ export function ReportReading({ reads }: { reads: ReportReads }) {
   const notes = [
     { id: "source", label: "Where the data comes from", detail: source },
     { id: "positions", label: "Positions", detail: positions },
-    ...(audit.limitations ?? []),
+    ...(audit.limitations ?? []).filter(({ id }) => id !== NOT_IN_THE_REPORT),
   ];
 
   return (
