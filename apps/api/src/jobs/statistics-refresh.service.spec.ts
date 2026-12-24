@@ -48,7 +48,7 @@ describe('StatisticsRefresh', () => {
   });
 
   it('goes on to the next table when one fails', async () => {
-    const { refresh, prisma, log, error } = build();
+    const { refresh, prisma, log, warn, error } = build();
     const failure = new Error('statement timeout');
     prisma.$queryRaw
       .mockResolvedValueOnce(named('SerpEntry', 'AppSnapshot'))
@@ -61,6 +61,29 @@ describe('StatisticsRefresh', () => {
     expect(log).toHaveBeenCalledWith(
       'refreshed the planner statistics of AppSnapshot',
     );
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('tries a table that failed again at the next look', async () => {
+    const { refresh, prisma } = build();
+    prisma.$queryRaw.mockResolvedValue(named('SerpEntry'));
+    prisma.$executeRaw.mockRejectedValueOnce(new Error('statement timeout'));
+
+    await refresh.refresh();
+    await refresh.refresh();
+
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves a table the server ignored alone until the next start', async () => {
+    const { refresh, prisma, warn } = build();
+    prisma.$queryRaw.mockResolvedValue(named('SerpEntry'));
+
+    await refresh.refresh();
+    await refresh.refresh();
+
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it('asks for a manual analyze when the server ignored it', async () => {

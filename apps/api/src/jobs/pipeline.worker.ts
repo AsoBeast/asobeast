@@ -115,6 +115,7 @@ export class PipelineWorker
   async recheckSchedules(): Promise<void> {
     await this.schedules.restore();
     await this.dailyRunner.catchUp();
+    await this.statistics.refresh();
   }
 
   async process(job: Job): Promise<void> {
@@ -183,7 +184,6 @@ export class PipelineWorker
     if (job.name === JOBS.RETENTION) {
       await this.deletion.eraseDue();
       await this.retention.prune();
-      await this.statistics.refresh();
       return;
     }
     if (job.name === JOBS.DIGEST) {

@@ -13,6 +13,7 @@ export const GROWING_TABLES = [
 @Injectable()
 export class StatisticsRefresh {
   private readonly logger = new Logger(StatisticsRefresh.name);
+  private readonly ignored = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -31,19 +32,29 @@ export class StatisticsRefresh {
   }
 
   private async refreshUnanalyzed(): Promise<void> {
-    const pending = await this.unanalyzed();
-    if (pending.length === 0) return;
+    const pending = (await this.unanalyzed()).filter(
+      (table) => !this.ignored.has(table),
+    );
+    const accepted: string[] = [];
     for (const table of pending) {
-      await this.analyze(table);
+      if (await this.analyze(table)) accepted.push(table);
     }
-    const ignored = await this.unanalyzed();
-    const refreshed = pending.filter((table) => !ignored.includes(table));
+    if (accepted.length === 0) return;
+    const left = await this.unanalyzed();
+    this.report(
+      accepted.filter((table) => !left.includes(table)),
+      accepted.filter((table) => left.includes(table)),
+    );
+  }
+
+  private report(refreshed: string[], ignored: string[]): void {
     if (refreshed.length > 0) {
       this.logger.log(
         `refreshed the planner statistics of ${refreshed.join(', ')}`,
       );
     }
     if (ignored.length > 0) {
+      ignored.forEach((table) => this.ignored.add(table));
       this.logger.warn(
         `PostgreSQL did not analyze ${ignored.join(', ')}, so run ANALYZE; as the owner of the database`,
       );
@@ -61,11 +72,13 @@ export class StatisticsRefresh {
     return tables.map(({ name }) => name);
   }
 
-  private async analyze(table: string): Promise<void> {
+  private async analyze(table: string): Promise<boolean> {
     try {
       await this.prisma.$executeRaw`ANALYZE ${Prisma.raw(`"${table}"`)}`;
+      return true;
     } catch (error) {
       this.logger.error(`could not analyze ${table}`, error);
+      return false;
     }
   }
 }

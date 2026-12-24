@@ -4,6 +4,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { AppModule } from '../src/app.module';
+import { PipelineWorker } from '../src/jobs/pipeline.worker';
 import {
   GROWING_TABLES,
   StatisticsRefresh,
@@ -94,6 +95,14 @@ describe('Statistics refresh (e2e)', () => {
     await boot();
 
     expect((await analyzedAt()).AppSnapshot).not.toBeNull();
+  });
+
+  it('refreshes what a crash cleared while the api kept running', async () => {
+    await loseCountersOf('KeywordMetric');
+
+    await app.get(PipelineWorker).recheckSchedules();
+
+    expect((await analyzedAt()).KeywordMetric).not.toBeNull();
   });
 
   it.each(GROWING_TABLES)(

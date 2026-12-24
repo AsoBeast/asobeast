@@ -326,28 +326,19 @@ describe('PipelineWorker', () => {
     expect(failed).not.toHaveBeenCalled();
   });
 
-  it('refreshes lost planner statistics once at boot, after the missed day', async () => {
-    const { worker, dailyRunner, statistics } = build();
+  it.each(['registerSchedules', 'recheckSchedules'] as const)(
+    'refreshes lost planner statistics in %s, after the missed day',
+    async (step) => {
+      const { worker, dailyRunner, statistics } = build();
 
-    await worker.registerSchedules();
-    await worker.recheckSchedules();
+      await worker[step]();
 
-    expect(statistics.refresh).toHaveBeenCalledTimes(1);
-    expect(dailyRunner.catchUp.mock.invocationCallOrder[0]).toBeLessThan(
-      statistics.refresh.mock.invocationCallOrder[0],
-    );
-  });
-
-  it('refreshes lost planner statistics after the nightly pruning', async () => {
-    const { worker, retention, statistics } = build();
-
-    await worker.process(job(JOBS.RETENTION));
-
-    expect(statistics.refresh).toHaveBeenCalledTimes(1);
-    expect(retention.prune.mock.invocationCallOrder[0]).toBeLessThan(
-      statistics.refresh.mock.invocationCallOrder[0],
-    );
-  });
+      expect(statistics.refresh).toHaveBeenCalledTimes(1);
+      expect(dailyRunner.catchUp.mock.invocationCallOrder[0]).toBeLessThan(
+        statistics.refresh.mock.invocationCallOrder[0],
+      );
+    },
+  );
 
   it('registers the pipeline schedulers without an independent alert flush', async () => {
     const { worker, pipelineQueue } = build();
