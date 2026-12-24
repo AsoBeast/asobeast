@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
   CURRENT_FORMULA_VERSIONS,
+  ESTIMATES_CHECK_RULE,
   normalizeText,
   toVolume,
 } from '@asobeast/shared';
@@ -22,7 +23,6 @@ import {
   CheckedMarket,
   checkScope,
   completeMonths,
-  ESTIMATES_CHECK_RULE,
   judgeAppStore,
   judgePlay,
   lastDayOf,

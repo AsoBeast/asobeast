@@ -1,5 +1,6 @@
 export * from './limits';
 export * from './coverage-preview-limits';
+export * from './estimates-check-rule';
 export * from './function-words';
 export * from './negations';
 export * from './word-density';
