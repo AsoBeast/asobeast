@@ -179,14 +179,14 @@ describe('marketMonth', () => {
 
 describe('playPairs', () => {
   it('pairs a generic term with its measured installs', () => {
-    const { pairs, underThreshold, namedUnranked } = playPairs([playApp()]);
+    const { pairs, underThreshold, namedUnestimated } = playPairs([playApp()]);
     expect(pairs).toHaveLength(1);
     expect(pairs[0].storeAppId).toBe('a');
     expect(pairs[0].measured).toBe(10);
     expect(pairs[0].high).toBeCloseTo(AUGUST_AT_FIRST, 9);
     expect(pairs[0].low).toBeCloseTo(AUGUST_AT_FIRST / 10, 9);
     expect(underThreshold).toBe(0);
-    expect(namedUnranked).toBe(0);
+    expect(namedUnestimated).toBe(0);
   });
 
   it('adds the markets of a term', () => {
@@ -288,7 +288,7 @@ describe('playPairs', () => {
   it('skips a month in which the store named nothing', () => {
     expect(
       playPairs([playApp({ terms: new Map([['2026-08', new Map()]]) })]),
-    ).toEqual({ pairs: [], underThreshold: 0, namedUnranked: 0 });
+    ).toEqual({ pairs: [], underThreshold: 0, namedUnestimated: 0 });
   });
 
   it('skips a term whose month has a market without enough checks', () => {
@@ -323,18 +323,38 @@ describe('playPairs', () => {
     expect(unnamedAt(3)).toEqual({
       pairs: [],
       underThreshold: 1,
-      namedUnranked: 0,
+      namedUnestimated: 0,
     });
     expect(unnamedAt(10)).toEqual({
       pairs: [],
       underThreshold: 1,
-      namedUnranked: 0,
+      namedUnestimated: 0,
     });
     expect(unnamedAt(11)).toEqual({
       pairs: [],
       underThreshold: 0,
-      namedUnranked: 0,
+      namedUnestimated: 0,
     });
+  });
+
+  it('skips a term without a popularity', () => {
+    expect(
+      playPairs([
+        playApp({
+          keywords: [{ term: 'habit tracker', markets: [market(null, 1)] }],
+        }),
+      ]),
+    ).toEqual({ pairs: [], underThreshold: 0, namedUnestimated: 0 });
+  });
+
+  it('counts a named term ranked for a keyword of no popularity apart', () => {
+    expect(
+      playPairs([
+        playApp({
+          keywords: [{ term: 'habit tracker', markets: [market(0, 1)] }],
+        }),
+      ]),
+    ).toEqual({ pairs: [], underThreshold: 0, namedUnestimated: 1 });
   });
 
   it('counts a named term the app never ranked for apart', () => {
@@ -344,7 +364,7 @@ describe('playPairs', () => {
           keywords: [{ term: 'habit tracker', markets: [market(40, null)] }],
         }),
       ]),
-    ).toEqual({ pairs: [], underThreshold: 0, namedUnranked: 1 });
+    ).toEqual({ pairs: [], underThreshold: 0, namedUnestimated: 1 });
   });
 
   it('skips a term that was neither named nor ranked', () => {
@@ -355,7 +375,7 @@ describe('playPairs', () => {
           keywords: [{ term: 'habit tracker', markets: [market(40, null)] }],
         }),
       ]),
-    ).toEqual({ pairs: [], underThreshold: 0, namedUnranked: 0 });
+    ).toEqual({ pairs: [], underThreshold: 0, namedUnestimated: 0 });
   });
 
   it('counts an app tracked in two rows once', () => {
@@ -516,7 +536,7 @@ const pairsFrom = (
   });
 
 const judged = (pairs: PlayPair[], underThreshold = 0) =>
-  judgePlay({ pairs, underThreshold, namedUnranked: 0 });
+  judgePlay({ pairs, underThreshold, namedUnestimated: 0 });
 
 describe('judgePlay', () => {
   it('passes pairs measured at the middle of their range', () => {
@@ -562,9 +582,13 @@ describe('judgePlay', () => {
       judgePlay({
         pairs: pairsFrom(50, 5, middle),
         underThreshold: 4,
-        namedUnranked: 2,
+        namedUnestimated: 2,
       }),
-    ).toMatchObject({ status: 'passed', underThreshold: 4, namedUnranked: 2 });
+    ).toMatchObject({
+      status: 'passed',
+      underThreshold: 4,
+      namedUnestimated: 2,
+    });
   });
 
   it('does not judge too few pairs or too few apps', () => {
@@ -619,7 +643,7 @@ describe('judgePlay', () => {
       pairs: 0,
       apps: 0,
       underThreshold: 0,
-      namedUnranked: 0,
+      namedUnestimated: 0,
       insideShare: null,
       medianRatio: null,
       rankCorrelation: null,

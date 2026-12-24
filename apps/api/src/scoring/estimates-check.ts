@@ -48,7 +48,7 @@ export interface PlayPair extends DownloadRange {
 export interface PlayPairs {
   pairs: PlayPair[];
   underThreshold: number;
-  namedUnranked: number;
+  namedUnestimated: number;
 }
 
 export interface PlayVerdict {
@@ -56,7 +56,7 @@ export interface PlayVerdict {
   pairs: number;
   apps: number;
   underThreshold: number;
-  namedUnranked: number;
+  namedUnestimated: number;
   insideShare: number | null;
   medianRatio: number | null;
   rankCorrelation: number | null;
@@ -267,7 +267,11 @@ const isWellRanked = ({ bestPosition }: MarketMonth): boolean =>
   bestPosition <= ESTIMATES_CHECK_RULE.GOOGLE_PLAY.wellRankedPosition;
 
 function pairsOfApp(app: PlayApp): PlayPairs {
-  const found: PlayPairs = { pairs: [], underThreshold: 0, namedUnranked: 0 };
+  const found: PlayPairs = {
+    pairs: [],
+    underThreshold: 0,
+    namedUnestimated: 0,
+  };
   const generic = app.keywords.filter(({ markets }) =>
     markets.every(({ keywordClass }) => keywordClass === 'generic'),
   );
@@ -278,7 +282,7 @@ function pairsOfApp(app: PlayApp): PlayPairs {
       if (named.size === 0 || !estimate) continue;
       const measured = named.get(term);
       if (estimate.high === 0) {
-        if (measured !== undefined) found.namedUnranked += 1;
+        if (measured !== undefined) found.namedUnestimated += 1;
       } else if (measured === undefined) {
         if (isWellRanked(estimate)) found.underThreshold += 1;
       } else {
@@ -300,7 +304,9 @@ export function playPairs(apps: readonly PlayApp[]): PlayPairs {
   return {
     pairs: found.flatMap(({ pairs }) => pairs),
     underThreshold: sum(found.map(({ underThreshold }) => underThreshold)),
-    namedUnranked: sum(found.map(({ namedUnranked }) => namedUnranked)),
+    namedUnestimated: sum(
+      found.map(({ namedUnestimated }) => namedUnestimated),
+    ),
   };
 }
 
@@ -332,7 +338,7 @@ function playMeasures(pairs: readonly PlayPair[]) {
 export function judgePlay({
   pairs,
   underThreshold,
-  namedUnranked,
+  namedUnestimated,
 }: PlayPairs): PlayVerdict {
   const rule = ESTIMATES_CHECK_RULE.GOOGLE_PLAY;
   const apps = new Set(pairs.map(({ storeAppId }) => storeAppId)).size;
@@ -340,7 +346,7 @@ export function judgePlay({
     pairs: pairs.length,
     apps,
     underThreshold,
-    namedUnranked,
+    namedUnestimated,
   };
   if (pairs.length === 0) {
     return {
