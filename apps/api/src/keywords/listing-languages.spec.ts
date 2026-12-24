@@ -54,6 +54,19 @@ describe('defaultListingLanguages', () => {
     );
   });
 
+  it.each([
+    ['us', 'en-US', ['en']],
+    ['ca', 'en-CA', ['fr', 'en']],
+    ['us', null, ['en']],
+  ])(
+    'reads a default the %s storefront opens with (%s) in its own language too',
+    (country, localization, languages) => {
+      expect(defaultListingLanguages(app(country, localization))).toEqual(
+        languages,
+      );
+    },
+  );
+
   it('reads another market with its own languages', () => {
     expect(defaultListingLanguages(app('de', 'en-GB'), 'at')).toEqual(
       listingLanguages(Store.APP_STORE, 'at'),

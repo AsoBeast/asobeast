@@ -228,6 +228,15 @@ describe('reviewPhrases', () => {
     ).toContain('die');
   });
 
+  it('keeps the words of a short English review that reads like Dutch', () => {
+    const review = { title: null, text: 'heroes die in menus' };
+
+    expect(reviewPhrases(review, [])).toContain('die in menus');
+    expect(
+      mineReviewPhrases([review], new Set(), []).map((each) => each.text),
+    ).toContain('die in menus');
+  });
+
   const REVIEW = { title: null, text: 'I encountered a fatal error today' };
 
   it('reads up to three words unless asked for more', () => {

@@ -7,7 +7,7 @@ import {
   tokenize,
   type TokenTest,
 } from '@asobeast/shared';
-import { textLanguage } from '../common/text-language';
+import { certainTextLanguage } from '../common/text-language';
 import { usableIn } from './extraction';
 
 export interface MinableReview {
@@ -120,7 +120,7 @@ function languagesOf(
   { title, text }: MinableReview,
   market: readonly string[],
 ): readonly string[] {
-  const written = textLanguage(`${title ?? ''} ${text}`);
+  const written = certainTextLanguage(`${title ?? ''} ${text}`);
   return written === null || market.includes(written)
     ? market
     : [...market, written];
