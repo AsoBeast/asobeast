@@ -527,7 +527,7 @@ describe('rank.investigate_drop', () => {
       expect(liveOf(1, [5, 11], 3)).toEqual([true]);
     });
 
-    it('keeps the confirmed fall after an older change while a newer one waits', () => {
+    it('holds the fall after an older change while a newer one waits', () => {
       const fallen = ['kw_1', 'kw_2', 'kw_3'];
       const detections = detectRankInvestigateDrop(
         actionContext([
@@ -549,7 +549,7 @@ describe('rank.investigate_drop', () => {
         })),
       ).toEqual([
         { discriminator: day(5), withheld: true },
-        { discriminator: day(14), withheld: undefined },
+        { discriminator: day(14), withheld: true },
       ]);
     });
 

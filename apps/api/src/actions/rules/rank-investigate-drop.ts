@@ -243,7 +243,7 @@ interface JudgedChange {
   attributed: boolean;
 }
 
-const waiting = (subject: ChangeSubject): DetectedAction => ({
+const waiting = (subject: Omit<DetectedAction, 'terms'>): DetectedAction => ({
   ...subject,
   terms: NO_TERMS,
   withheld: true,
@@ -342,14 +342,18 @@ function judgeCountry(market: ChangeMarket): JudgedChange[] {
   const points = (app.visibilityByCountry.get(country) ?? [])
     .slice()
     .sort((left, right) => left.date.localeCompare(right.date));
-  let blamed = false;
+  let blamed: JudgedChange | null = null;
   return changeDays.flatMap((change) => {
     const judged = detectForChange(market, points, change, changeDays);
     if (judged === null) return [];
-    if (judged.detection.withheld) return [judged];
-    if (blamed) return [];
-    blamed = true;
-    return [judged];
+    if (!judged.attributed) return [judged];
+    if (blamed === null) {
+      blamed = judged;
+      return [judged];
+    }
+    return blamed.detection.withheld
+      ? [{ ...judged, detection: waiting(judged.detection) }]
+      : [];
   });
 }
 
