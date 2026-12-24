@@ -1,0 +1,552 @@
+import { MARKET_SIZE } from '@asobeast/shared';
+import {
+  appStoreMonths,
+  type AppStoreMonth,
+  type CheckedMarket,
+  checkScope,
+  completeMonths,
+  judgeAppStore,
+  judgePlay,
+  marketMonth,
+  type PlayApp,
+  type PlayPair,
+  playPairs,
+} from './estimates-check';
+
+const captured = { ...MARKET_SIZE };
+
+beforeEach(() => {
+  MARKET_SIZE.APP_STORE = { us: 1, gb: 0.5 };
+  MARKET_SIZE.GOOGLE_PLAY = { us: 1, gb: 0.5 };
+});
+
+afterEach(() => {
+  Object.assign(MARKET_SIZE, captured);
+});
+
+const AUGUST_AT_FIRST = (31.5 * 31) / 30;
+const SEPTEMBER_AT_FIRST = 31.5;
+
+const days = (month: string, count: number) =>
+  Array.from(
+    { length: count },
+    (_, index) => `${month}-${String(index + 1).padStart(2, '0')}`,
+  );
+
+const market = (
+  volume: number | null,
+  position: number | null,
+  country = 'us',
+  checked = 31,
+): CheckedMarket => ({
+  country,
+  volume,
+  keywordClass: 'generic',
+  positions: new Map(days('2026-08', checked).map((day) => [day, position])),
+});
+
+const playApp = (overrides: Partial<PlayApp> = {}): PlayApp => ({
+  appId: 'a',
+  installs: new Map([['us', 100]]),
+  terms: new Map([['2026-08', new Map([['habit tracker', 10]])]]),
+  keywords: [{ term: 'habit tracker', markets: [market(40, 1)] }],
+  ...overrides,
+});
+
+describe('checkScope', () => {
+  it('reads repeated workspaces', () => {
+    expect(checkScope(['--', '--workspace', 'a', '--workspace', 'b'])).toEqual({
+      all: false,
+      workspaceIds: ['a', 'b'],
+    });
+  });
+
+  it('reads all workspaces', () => {
+    expect(checkScope(['--all-workspaces'])).toEqual({
+      all: true,
+      workspaceIds: [],
+    });
+  });
+
+  it('refuses to run without a choice', () => {
+    expect(() => checkScope([])).toThrow(/--workspace/);
+  });
+
+  it('refuses both choices at once', () => {
+    expect(() => checkScope(['--all-workspaces', '--workspace', 'a'])).toThrow(
+      /--workspace/,
+    );
+  });
+
+  it('refuses a flag it does not know', () => {
+    expect(() => checkScope(['--nope'])).toThrow();
+  });
+});
+
+describe('completeMonths', () => {
+  it('stops at the last finished month', () => {
+    expect(completeMonths('2026-08', '2026-10-30')).toEqual([
+      '2026-08',
+      '2026-09',
+    ]);
+    expect(completeMonths('2026-08', '2026-10-31')).toEqual([
+      '2026-08',
+      '2026-09',
+      '2026-10',
+    ]);
+    expect(completeMonths('2026-08', '2026-08-30')).toEqual([]);
+  });
+
+  it('crosses the end of a year', () => {
+    expect(completeMonths('2026-12', '2027-01-31')).toEqual([
+      '2026-12',
+      '2027-01',
+    ]);
+  });
+});
+
+describe('marketMonth', () => {
+  it('sums a month over daily positions', () => {
+    const month = marketMonth('APP_STORE', market(40, 1), '2026-08');
+    expect(month?.high).toBeCloseTo(AUGUST_AT_FIRST, 9);
+    expect(month?.low).toBeCloseTo(AUGUST_AT_FIRST / 10, 9);
+    expect(month?.bestPosition).toBe(1);
+  });
+
+  it('keeps the best position of the month', () => {
+    const positions = new Map(
+      days('2026-08', 31).map((day, index) => [day, index === 4 ? 3 : 8]),
+    );
+    expect(
+      marketMonth('APP_STORE', { ...market(40, 8), positions }, '2026-08')
+        ?.bestPosition,
+    ).toBe(3);
+  });
+
+  it('adds nothing for a day the app was not found', () => {
+    const positions = new Map(
+      days('2026-08', 31).map((day, index) => [day, index < 15 ? 1 : null]),
+    );
+    const half = marketMonth(
+      'APP_STORE',
+      { ...market(40, 1), positions },
+      '2026-08',
+    );
+    expect(half?.high).toBeCloseTo((31.5 * 15) / 30, 9);
+    expect(marketMonth('APP_STORE', market(40, null), '2026-08')).toEqual({
+      low: 0,
+      high: 0,
+      bestPosition: null,
+    });
+  });
+
+  it('refuses a month with too few checks', () => {
+    expect(
+      marketMonth('APP_STORE', market(40, 1, 'us', 27), '2026-08'),
+    ).toBeNull();
+    expect(
+      marketMonth('APP_STORE', market(40, 1, 'us', 28), '2026-08'),
+    ).not.toBeNull();
+  });
+
+  it('refuses a keyword without a popularity', () => {
+    expect(marketMonth('APP_STORE', market(null, 1), '2026-08')).toBeNull();
+  });
+
+  it('refuses a market without a factor', () => {
+    expect(
+      marketMonth('GOOGLE_PLAY', market(40, 1, 'cn'), '2026-08'),
+    ).toBeNull();
+  });
+});
+
+describe('playPairs', () => {
+  it('pairs a generic term with its measured installs', () => {
+    const { pairs, underThreshold } = playPairs([playApp()]);
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0].appId).toBe('a');
+    expect(pairs[0].measured).toBe(10);
+    expect(pairs[0].high).toBeCloseTo(AUGUST_AT_FIRST, 9);
+    expect(pairs[0].low).toBeCloseTo(AUGUST_AT_FIRST / 10, 9);
+    expect(underThreshold).toBe(0);
+  });
+
+  it('adds the markets of a term', () => {
+    const { pairs } = playPairs([
+      playApp({
+        installs: new Map([
+          ['us', 100],
+          ['gb', 50],
+        ]),
+        keywords: [
+          {
+            term: 'habit tracker',
+            markets: [market(40, 1, 'us'), market(40, 1, 'gb')],
+          },
+        ],
+      }),
+    ]);
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0].high).toBeCloseTo(AUGUST_AT_FIRST * 1.5, 9);
+  });
+
+  it('adds the months of a pair', () => {
+    const positions = new Map(
+      [...days('2026-08', 31), ...days('2026-09', 30)].map((day) => [day, 1]),
+    );
+    const { pairs } = playPairs([
+      playApp({
+        terms: new Map([
+          ['2026-08', new Map([['habit tracker', 10]])],
+          ['2026-09', new Map([['habit tracker', 7]])],
+        ]),
+        keywords: [
+          {
+            term: 'habit tracker',
+            markets: [{ ...market(40, 1), positions }],
+          },
+        ],
+      }),
+    ]);
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0].measured).toBe(17);
+    expect(pairs[0].high).toBeCloseTo(AUGUST_AT_FIRST + SEPTEMBER_AT_FIRST, 9);
+  });
+
+  it('skips a term that is not generic in every market', () => {
+    const { pairs, underThreshold } = playPairs([
+      playApp({
+        installs: new Map([
+          ['us', 100],
+          ['gb', 50],
+        ]),
+        keywords: [
+          {
+            term: 'habit tracker',
+            markets: [
+              market(40, 1, 'us'),
+              { ...market(40, 1, 'gb'), keywordClass: 'ownBrand' },
+            ],
+          },
+        ],
+      }),
+    ]);
+    expect(pairs).toEqual([]);
+    expect(underThreshold).toBe(0);
+  });
+
+  it('skips a term whose class is unknown', () => {
+    const { pairs } = playPairs([
+      playApp({
+        keywords: [
+          {
+            term: 'habit tracker',
+            markets: [{ ...market(40, 1), keywordClass: undefined }],
+          },
+        ],
+      }),
+    ]);
+    expect(pairs).toEqual([]);
+  });
+
+  it('skips an app whose installs are mostly in markets it does not track', () => {
+    const elsewhere = (us: number, de: number) =>
+      playPairs([
+        playApp({
+          installs: new Map([
+            ['us', us],
+            ['de', de],
+          ]),
+        }),
+      ]).pairs;
+    expect(elsewhere(89, 11)).toEqual([]);
+    expect(elsewhere(90, 10)).toHaveLength(1);
+  });
+
+  it('skips an app without installs by country', () => {
+    expect(playPairs([playApp({ installs: new Map() })]).pairs).toEqual([]);
+  });
+
+  it('skips a month in which the store named nothing', () => {
+    expect(
+      playPairs([playApp({ terms: new Map([['2026-08', new Map()]]) })]),
+    ).toEqual({ pairs: [], underThreshold: 0 });
+  });
+
+  it('skips a term whose month has a market without enough checks', () => {
+    const { pairs, underThreshold } = playPairs([
+      playApp({
+        installs: new Map([
+          ['us', 100],
+          ['gb', 50],
+        ]),
+        keywords: [
+          {
+            term: 'habit tracker',
+            markets: [market(40, 1, 'us'), market(40, 1, 'gb', 20)],
+          },
+        ],
+      }),
+    ]);
+    expect(pairs).toEqual([]);
+    expect(underThreshold).toBe(0);
+  });
+
+  it('counts a well ranked unnamed term apart', () => {
+    const unnamedAt = (position: number) =>
+      playPairs([
+        playApp({
+          terms: new Map([['2026-08', new Map([['another phrase', 25]])]]),
+          keywords: [
+            { term: 'habit tracker', markets: [market(40, position)] },
+          ],
+        }),
+      ]);
+    expect(unnamedAt(3)).toEqual({ pairs: [], underThreshold: 1 });
+    expect(unnamedAt(10)).toEqual({ pairs: [], underThreshold: 1 });
+    expect(unnamedAt(11)).toEqual({ pairs: [], underThreshold: 0 });
+  });
+
+  it('skips a term the app never ranked for', () => {
+    expect(
+      playPairs([
+        playApp({
+          keywords: [{ term: 'habit tracker', markets: [market(40, null)] }],
+        }),
+      ]),
+    ).toEqual({ pairs: [], underThreshold: 0 });
+  });
+
+  it('adds the unnamed terms of every app', () => {
+    const unnamed = playApp({
+      terms: new Map([['2026-08', new Map([['another phrase', 25]])]]),
+    });
+    expect(
+      playPairs([unnamed, { ...unnamed, appId: 'b' }]).underThreshold,
+    ).toBe(2);
+  });
+});
+
+const SMALL = { low: 10, high: 100 };
+const LARGE = { low: 30, high: 300 };
+const middle = ({ low, high }: { low: number; high: number }) =>
+  Math.sqrt(low * high);
+
+const pairsFrom = (
+  count: number,
+  apps: number,
+  measuredOf: (range: typeof SMALL) => number,
+): PlayPair[] =>
+  Array.from({ length: count }, (_, index) => {
+    const range = index % 2 ? LARGE : SMALL;
+    return {
+      appId: `app-${index % apps}`,
+      ...range,
+      measured: measuredOf(range),
+    };
+  });
+
+describe('judgePlay', () => {
+  it('passes pairs measured at the middle of their range', () => {
+    const verdict = judgePlay(pairsFrom(50, 5, middle), 4);
+    expect(verdict).toMatchObject({
+      status: 'passed',
+      pairs: 50,
+      apps: 5,
+      underThreshold: 4,
+      insideShare: 1,
+    });
+    expect(verdict.medianRatio).toBeCloseTo(1, 9);
+    expect(verdict.rankCorrelation).toBeCloseTo(1, 9);
+  });
+
+  it('does not judge too few pairs or too few apps', () => {
+    expect(judgePlay(pairsFrom(49, 5, middle), 0).status).toBe('notChecked');
+    expect(judgePlay(pairsFrom(50, 4, middle), 0).status).toBe('notChecked');
+  });
+
+  it('does not judge too little data that would have failed', () => {
+    expect(
+      judgePlay(
+        pairsFrom(49, 5, (range) => middle(range) * 20),
+        0,
+      ).status,
+    ).toBe('notChecked');
+  });
+
+  it('fails when the measured installs fall outside the range', () => {
+    const verdict = judgePlay(
+      pairsFrom(50, 5, (range) => middle(range) * 20),
+      0,
+    );
+    expect(verdict.status).toBe('failed');
+    expect(verdict.insideShare).toBe(0);
+  });
+
+  it('fails when the middle of the range is far too high', () => {
+    const verdict = judgePlay(
+      pairsFrom(50, 5, (range) => middle(range) * 0.4),
+      0,
+    );
+    expect(verdict.status).toBe('failed');
+    expect(verdict.insideShare).toBe(1);
+    expect(verdict.medianRatio).toBeCloseTo(0.4, 9);
+    expect(verdict.rankCorrelation).toBeCloseTo(1, 9);
+  });
+
+  it('fails when bigger estimates go with fewer installs', () => {
+    const verdict = judgePlay(
+      pairsFrom(50, 5, (range) => (range === SMALL ? 60 : 50)),
+      0,
+    );
+    expect(verdict.status).toBe('failed');
+    expect(verdict.insideShare).toBe(1);
+    expect(verdict.medianRatio).toBeGreaterThan(0.5);
+    expect(verdict.medianRatio).toBeLessThan(2);
+    expect(verdict.rankCorrelation).toBeCloseTo(-1, 9);
+  });
+
+  it('answers for no pairs', () => {
+    expect(judgePlay([], 0)).toEqual({
+      status: 'notChecked',
+      pairs: 0,
+      apps: 0,
+      underThreshold: 0,
+      insideShare: null,
+      medianRatio: null,
+      rankCorrelation: null,
+    });
+  });
+});
+
+const searchRows = (country: string, count = 31, gets = 10) =>
+  days('2026-08', count).map((date) => ({ date, country, gets }));
+
+describe('appStoreMonths', () => {
+  it('bounds a month by the search downloads the store reported', () => {
+    const months = appStoreMonths(
+      { appId: 'a', rows: searchRows('us'), keywords: [market(40, 1)] },
+      ['2026-08'],
+    );
+    expect(months).toHaveLength(1);
+    expect(months[0].appId).toBe('a');
+    expect(months[0].measured).toBe(310);
+    expect(months[0].low).toBeCloseTo(AUGUST_AT_FIRST / 10, 9);
+  });
+
+  it('adds the keywords of a storefront', () => {
+    const [month] = appStoreMonths(
+      {
+        appId: 'a',
+        rows: searchRows('us'),
+        keywords: [market(40, 1), market(40, 1)],
+      },
+      ['2026-08'],
+    );
+    expect(month.low).toBeCloseTo((AUGUST_AT_FIRST / 10) * 2, 9);
+    expect(month.measured).toBe(310);
+  });
+
+  it('counts only the storefronts it estimated', () => {
+    const [month] = appStoreMonths(
+      {
+        appId: 'a',
+        rows: [...searchRows('us'), ...searchRows('de', 31, 99)],
+        keywords: [market(40, 1)],
+      },
+      ['2026-08'],
+    );
+    expect(month.measured).toBe(310);
+  });
+
+  it('leaves out a keyword in a market without a factor', () => {
+    const [month] = appStoreMonths(
+      {
+        appId: 'a',
+        rows: [...searchRows('us'), ...searchRows('de', 31, 99)],
+        keywords: [market(40, 1), market(40, 1, 'de')],
+      },
+      ['2026-08'],
+    );
+    expect(month.low).toBeCloseTo(AUGUST_AT_FIRST / 10, 9);
+    expect(month.measured).toBe(310);
+  });
+
+  it('skips a month with too few reported days', () => {
+    expect(
+      appStoreMonths(
+        { appId: 'a', rows: searchRows('us', 27), keywords: [market(40, 1)] },
+        ['2026-08'],
+      ),
+    ).toEqual([]);
+  });
+
+  it('skips a month in which nothing ranked', () => {
+    expect(
+      appStoreMonths(
+        { appId: 'a', rows: searchRows('us'), keywords: [market(40, null)] },
+        ['2026-08'],
+      ),
+    ).toEqual([]);
+  });
+
+  it('skips a month the store reported nothing for', () => {
+    expect(
+      appStoreMonths(
+        { appId: 'a', rows: searchRows('us'), keywords: [market(40, 1)] },
+        ['2026-09'],
+      ),
+    ).toEqual([]);
+  });
+});
+
+const appMonths = (
+  count: number,
+  apps: number,
+  measured = 100,
+): AppStoreMonth[] =>
+  Array.from({ length: count }, (_, index) => ({
+    appId: `app-${index % apps}`,
+    low: 20,
+    measured,
+  }));
+
+describe('judgeAppStore', () => {
+  it('bounds a store whose low ends stay under the reported downloads', () => {
+    expect(judgeAppStore(appMonths(6, 3))).toEqual({
+      status: 'bounded',
+      apps: 3,
+      appMonths: 6,
+      over: 0,
+      highestShare: 0.2,
+    });
+  });
+
+  it('counts a month that matches the reported downloads as under', () => {
+    expect(judgeAppStore(appMonths(6, 3, 20)).status).toBe('bounded');
+  });
+
+  it('fails on one month over', () => {
+    const verdict = judgeAppStore([
+      ...appMonths(5, 3),
+      { appId: 'app-0', low: 20, measured: 19 },
+    ]);
+    expect(verdict.status).toBe('failed');
+    expect(verdict.over).toBe(1);
+  });
+
+  it('does not judge too few months or too few apps', () => {
+    expect(judgeAppStore(appMonths(5, 3)).status).toBe('notChecked');
+    expect(judgeAppStore(appMonths(6, 2)).status).toBe('notChecked');
+  });
+
+  it('answers for no months', () => {
+    expect(judgeAppStore([])).toEqual({
+      status: 'notChecked',
+      apps: 0,
+      appMonths: 0,
+      over: 0,
+      highestShare: null,
+    });
+  });
+});
