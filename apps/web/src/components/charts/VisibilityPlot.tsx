@@ -19,6 +19,8 @@ const chartConfig = {
   visibility: { label: "Visibility", color: seriesColor(0) },
 } satisfies ChartConfig;
 
+const NOTE_HEIGHT = "py-4";
+
 export function VisibilityPlot({
   points,
   label,
@@ -32,7 +34,7 @@ export function VisibilityPlot({
   if (state === "empty") {
     return (
       <ChartNotice
-        height={CHART_HEIGHT.compact}
+        height={NOTE_HEIGHT}
         title="No visibility recorded yet"
         body="The daily pipeline captures the first point within 24 hours."
       />
@@ -41,7 +43,7 @@ export function VisibilityPlot({
   if (state === "insufficient") {
     return (
       <ChartStat
-        height={CHART_HEIGHT.compact}
+        height={NOTE_HEIGHT}
         label="Latest visibility"
         value={String(points[points.length - 1].visibility)}
         note="A trend line needs a few more daily checks."

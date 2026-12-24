@@ -25,7 +25,7 @@ export function ReportPage({
   );
 
   return (
-    <div data-slot="report" className="page-reading flex flex-col gap-10">
+    <div data-slot="report" className="page-reading flex flex-col gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-body text-muted-foreground">
           {`Report of ${formatDay(day)}. ${UTC_DAYS_NOTE}.`}

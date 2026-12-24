@@ -12,11 +12,15 @@ export function ReportBlock({
   const headingId = useId();
   return (
     <div
+      data-slot="report-block"
       role="group"
       aria-labelledby={headingId}
       className="flex min-w-0 flex-col gap-1"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <div
+        data-slot="report-heading"
+        className="flex flex-wrap items-baseline justify-between gap-x-3"
+      >
         <h3 id={headingId} className="text-heading">
           {title}
         </h3>

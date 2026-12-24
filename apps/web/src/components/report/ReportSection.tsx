@@ -26,7 +26,7 @@ export function ReportSection({
 }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
+    <section aria-labelledby={headingId} className="flex flex-col gap-6">
       <h2 id={headingId} className="text-title">
         {title}
       </h2>
