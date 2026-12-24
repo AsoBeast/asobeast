@@ -184,9 +184,10 @@ export class StatsCollectorService {
   }
 
   private searchTopTen(results: SearchItem[]): DetailCollection {
-    const items = results
-      .slice(0, TOP_STRENGTH)
-      .map((item) => this.toStrength(item));
+    const items = results.slice(0, TOP_STRENGTH).map((item) => ({
+      ...this.toStrength(item),
+      ...(item.website === undefined ? {} : { website: item.website }),
+    }));
     return {
       items,
       targetCount: items.length,

@@ -21,6 +21,7 @@ export interface SerpApp {
   storeAppId?: string;
   title: string;
   developer?: string;
+  website?: string;
   ratingCount?: number;
   ratingAvg?: number;
   daysSinceUpdate?: number;

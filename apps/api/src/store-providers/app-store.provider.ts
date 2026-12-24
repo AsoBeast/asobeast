@@ -327,6 +327,7 @@ export class AppStoreProvider implements StoreProvider {
       storeAppId: String(item.trackId ?? item.id),
       title: item.title,
       developer: item.developer,
+      ...(item.developerWebsite ? { website: item.developerWebsite } : {}),
       ...(item.icon ? { iconUrl: item.icon } : {}),
       ratingAvg: ratedAverage(item.score, ratingCount),
       ratingCount,

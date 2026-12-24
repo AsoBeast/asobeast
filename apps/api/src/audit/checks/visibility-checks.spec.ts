@@ -1,4 +1,5 @@
 import { KeywordComparisonRow } from '@asobeast/shared';
+import { AuditKeyword } from '../audit-scoring';
 import { appStoreContext, competitor, keyword } from '../audit-context.fixture';
 import { rankingChecks } from './visibility-checks';
 
@@ -223,5 +224,56 @@ describe('rankings-competitor-gap scope', () => {
         'rankings-competitor-gap',
       )?.score,
     ).toBe(0);
+  });
+});
+
+describe('keywords that name another app', () => {
+  const adviceOf = (keywords: AuditKeyword[], id: string) =>
+    checkOf(
+      rankingChecks(
+        appStoreContext({
+          keywords,
+          visibility: { latest: 5, latestDate: '2026-09-17', weekAgo: null },
+          comparison: comparisonOf(
+            keywords.map(({ id: keywordId }) => row(keywordId, null, 1)),
+          ),
+          competitors: [rival],
+        }),
+      ),
+      id,
+    );
+
+  it.each([
+    ['a possible brand', { possibleBrand: true }],
+    ['a competitor brand', { keywordClass: 'competitorBrand' as const }],
+    ['a price word', { text: 'gratis kalender' }],
+  ])('never tells the owner to close the gap on %s', (_, named) => {
+    const clue = keyword('clue', 'primary', 90, { traffic: 9, ...named });
+    const gap = adviceOf(
+      [clue, trafficKeyword('period tracker', 2)],
+      'rankings-competitor-gap',
+    );
+
+    expect(gap?.advice?.title).toBe('Close the gap on “period tracker”');
+    expect(adviceOf([clue], 'rankings-competitor-gap')).toMatchObject({
+      score: 0,
+      advice: null,
+    });
+  });
+
+  it.each([
+    ['a possible brand', { possibleBrand: true }],
+    ['a competitor brand', { keywordClass: 'competitorBrand' as const }],
+  ])('never names %s as the keyword to raise', (_, named) => {
+    const visibility = adviceOf(
+      [
+        keyword('clue', 'primary', 90, { traffic: 9, ...named }),
+        trafficKeyword('period tracker', 2),
+      ],
+      'rankings-visibility',
+    );
+
+    expect(visibility?.advice?.fix).toContain('“period tracker”');
+    expect(visibility?.advice?.fix).not.toContain('clue');
   });
 });

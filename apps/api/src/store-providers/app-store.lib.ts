@@ -35,6 +35,7 @@ export interface AppStoreSearchResult {
   trackId?: number | string;
   title: string;
   developer?: string;
+  developerWebsite?: string;
   icon?: string;
   score?: number;
   reviews?: number;

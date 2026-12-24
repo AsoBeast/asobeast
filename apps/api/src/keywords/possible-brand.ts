@@ -2,23 +2,23 @@ import { KeywordClass } from '@asobeast/shared';
 import { SerpLeader } from '../scoring/score-signals';
 import { BRAND_NAME_MAX_WORDS } from './brand-words';
 import {
+  keepsToItself,
   LEADER_BRAND_RANKS,
-  LEADER_IMITATOR_GROUPS,
   namesInAnyForm,
   publishesUnderWord,
   sharesLeaderName,
 } from './leader-brands';
 import {
-  carriesKeyword,
-  groupKey,
   holdsInARow,
   isDeveloperName,
   isOwnLeader,
   leadsTitle,
+  opensWithPublisher,
   OwnIdentity,
   packagedUnder,
   packageHolds,
   publishesAs,
+  sitedUnder,
 } from './leader-words';
 
 type Words = readonly string[];
@@ -32,24 +32,10 @@ const frontRivals = (leaders: Leaders, own: OwnIdentity): Leaders =>
 const isListed = (words: Words, { listingWords = [] }: OwnIdentity): boolean =>
   holdsInARow(listingWords, words);
 
-function keepsToItself(
-  leader: SerpLeader,
-  name: Words,
-  leaders: Leaders,
-  own: OwnIdentity,
-): boolean {
-  const others = leaders.filter(
-    (other) =>
-      !isOwnLeader(other, own) &&
-      groupKey(other) !== groupKey(leader) &&
-      carriesKeyword(other, name),
-  );
-  return new Set(others.map(groupKey)).size <= LEADER_IMITATOR_GROUPS;
-}
-
 const isKnownBy = (leader: SerpLeader, word: string): boolean =>
   (packagedUnder(leader, word) && leadsTitle(leader, [word])) ||
-  publishesUnderWord(leader, [word]);
+  publishesUnderWord(leader, [word]) ||
+  sitedUnder(leader, word);
 
 const holdsLeaderName = (
   words: Words,
@@ -77,7 +63,7 @@ const isLeaderPhrase = (
   frontRivals(leaders, own).some(
     (leader) =>
       namesInAnyForm(leader, words) &&
-      packageHolds(leader, words) &&
+      (packageHolds(leader, words) || opensWithPublisher(leader, words)) &&
       keepsToItself(leader, words, leaders, own),
   ) &&
   !isListed(words, own);

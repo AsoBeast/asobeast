@@ -184,6 +184,21 @@ describe('serpLeadersOf', () => {
     ]);
   });
 
+  it('reads the website of a stored App Store result', () => {
+    const [bible] = serpLeadersOf({
+      top10: [
+        {
+          title: 'Bible',
+          developer: 'Life.Church',
+          storeAppId: '282935706',
+          website: 'http://www.youversion.com/about',
+        },
+      ],
+    });
+
+    expect(bible.website).toBe('http://www.youversion.com/about');
+  });
+
   it.each([
     ['null', null],
     ['an empty object', {}],

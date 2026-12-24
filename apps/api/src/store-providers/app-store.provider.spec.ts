@@ -757,6 +757,24 @@ describe('AppStoreProvider', () => {
     });
   });
 
+  it('keeps the website of the developer in a search item', async () => {
+    const search = jest.fn().mockResolvedValue([
+      {
+        id: 282935706,
+        title: 'Bible',
+        developer: 'Life.Church',
+        developerWebsite: 'http://www.youversion.com/about',
+      },
+      { id: 42, title: 'Result', developer: 'Dev Co' },
+    ]);
+    const provider = new AppStoreProvider(makeLib({ search }));
+
+    const [bible, unsited] = await provider.search('youversion', 'ng', 5);
+
+    expect(bible.website).toBe('http://www.youversion.com/about');
+    expect(unsited).not.toHaveProperty('website');
+  });
+
   it('never carries a short description in a search item', async () => {
     const search = jest.fn().mockResolvedValue([
       {
