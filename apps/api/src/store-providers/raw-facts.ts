@@ -191,6 +191,9 @@ export function isPaid(raw: unknown): boolean {
   return typeof value === 'number' && value > 0;
 }
 
+export const showsNoAds = (raw: unknown): boolean =>
+  asRecord(raw)?.adSupported === false;
+
 export function currencyOf(raw: unknown): string | null {
   const code = trimmedString(asRecord(raw)?.currency)?.toUpperCase();
   return code !== undefined && CURRENCY_PATTERN.test(code) ? code : null;

@@ -1,3 +1,4 @@
+export { promisesNoAds } from './ad-claims';
 export * from './limits';
 export * from './coverage-preview-limits';
 export { readsAsEnglish } from './english-text';
@@ -9,7 +10,13 @@ export * from './free-words';
 export * from './lint';
 export * from './own-names';
 export * from './plurals';
-export { policyClaims } from './policy-claims';
+export {
+  claimsInTitle,
+  offersFree,
+  policyClaims,
+  unprovableClaims,
+  withoutClaims,
+} from './policy-claims';
 export * from './price-terms';
 export * from './scores';
 export * from './seasonal';

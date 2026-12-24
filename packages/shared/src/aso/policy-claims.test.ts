@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ownNamesOf } from './own-names';
-import { policyClaims, type PolicyField } from './policy-claims';
+import {
+  offersFree,
+  policyClaims,
+  unprovableClaims,
+  withoutClaims,
+  type PolicyField,
+} from './policy-claims';
 
 const claims = (text: string, field: PolicyField) =>
   Object.fromEntries(
@@ -245,5 +251,91 @@ describe('policyClaims with the names of the app', () => {
     expect(named('Free Fire', ['com', 'freefire'], 'shortDescription')).toEqual(
       { free: false },
     );
+  });
+});
+
+describe('offersFree', () => {
+  it.each(['free qr scanner', 'qr scanner free', 'Free VPN', 'free to play'])(
+    'reads "%s" as an offer',
+    (keyword) => {
+      expect(offersFree(keyword)).toBe(true);
+    },
+  );
+
+  it.each([
+    'ad free browser',
+    'ad-free browser',
+    'gluten free recipes',
+    'free kick football',
+    'freedom planner',
+    'qr scanner',
+  ])('reads no offer in "%s"', (keyword) => {
+    expect(offersFree(keyword)).toBe(false);
+  });
+
+  it('reads no offer in the name of the app', () => {
+    expect(offersFree('free fire', ['Garena', 'freefireth'])).toBe(false);
+  });
+});
+
+describe('unprovableClaims', () => {
+  it.each<[string, string[]]>([
+    ['best vpn', ['best']],
+    ['top games', ['top']],
+    ['number one planner', ['number one']],
+    ['#1 planner', ['#1']],
+    ['# 1 planner', ['#1']],
+    ['number 1 puzzle', ['number 1']],
+    ['no. 1 puzzle', ['no 1']],
+    ['No 1 planner', ['no 1']],
+  ])('names the claim in "%s"', (keyword, claims) => {
+    expect(unprovableClaims(keyword)).toEqual(claims);
+  });
+
+  it.each([
+    'best friend quiz',
+    'tank top designer',
+    'mobile top up',
+    'free vpn',
+    'new recipes',
+    'bestiary',
+    'number 1 to 10 for kids',
+    'number 10 puzzle',
+    'casino 1',
+  ])('finds none in "%s"', (keyword) => {
+    expect(unprovableClaims(keyword)).toEqual([]);
+  });
+
+  it('finds none in the name of the app', () => {
+    expect(unprovableClaims('best buy', ['Best Buy'])).toEqual([]);
+  });
+});
+
+describe('withoutClaims', () => {
+  it.each([
+    ['best puzzle games', 'puzzle games'],
+    ['Free Puzzles', 'puzzles'],
+    ['number one planner', 'planner'],
+    ['#1 planner', 'planner'],
+    ['no. 1 vpn', 'vpn'],
+    ['best free vpn', 'vpn'],
+    ['Best Friend quiz', 'Best Friend quiz'],
+    ['sugar free recipes', 'sugar free recipes'],
+    ['best app', ''],
+    ['top 10 games', 'games'],
+    ['best 5 vpn apps', 'vpn apps'],
+    ['top 10', ''],
+    ['top 2048 games', '2048 games'],
+    ['free gluten free recipes', 'gluten free recipes'],
+    ['gluten free recipes free', 'gluten free recipes'],
+    ['the best free vpn', 'the vpn'],
+    ['free #1 vpn', 'vpn'],
+    ['free', ''],
+  ])('leaves %s as %s', (keyword, rest) => {
+    expect(withoutClaims(keyword)).toBe(rest);
+  });
+
+  it('keeps the name of the app whole', () => {
+    expect(withoutClaims('best buy', ['Best Buy'])).toBe('best buy');
   });
 });

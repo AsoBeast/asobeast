@@ -19,6 +19,7 @@ import { round1 } from './audit-engine';
 import { PageExtractFacts } from '../store-providers/page-extract-facts';
 import type { EventCalendar } from '../store-connect/app-event-calendar';
 import { RawAppFacts } from '../store-providers/raw-facts';
+import { backsKeyword } from '../metadata/claim-blocks';
 import type { KeywordPlacements } from '../metadata/keyword-placements';
 import {
   AnalyzedMedia,
@@ -113,6 +114,8 @@ export interface AuditContext {
   ratingAvg: number | null;
   ratingCount: number | null;
   storeUpdatedAt: Date | null;
+  paid: boolean;
+  adFree: boolean;
   now: Date;
   rawFacts: RawAppFacts;
   extract: AuditExtract | null;
@@ -437,8 +440,16 @@ export const priorityKeywords = (keywords: AuditKeyword[]): AuditKeyword[] =>
       ),
   );
 
-export const listingTargets = (keywords: AuditKeyword[]): AuditKeyword[] =>
-  priorityKeywords(keywords).filter(safeToSuggest);
+export const listingTargets = ({
+  keywords,
+  ...backing
+}: Pick<
+  AuditContext,
+  'keywords' | 'paid' | 'adFree' | 'ownNames'
+>): AuditKeyword[] =>
+  priorityKeywords(keywords).filter(
+    (keyword) => safeToSuggest(keyword) && backsKeyword(backing, keyword.text),
+  );
 
 export const similarCompetitor = (
   context: AuditContext,

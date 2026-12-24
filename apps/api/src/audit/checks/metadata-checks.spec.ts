@@ -6,7 +6,7 @@ import {
   playContext,
 } from '../audit-context.fixture';
 import type { KeywordPlacement } from '../../metadata/keyword-placements';
-import { countPhrase } from '../audit-scoring';
+import { type AuditKeyword, countPhrase } from '../audit-scoring';
 import {
   descriptionChecks,
   keywordFieldChecks,
@@ -545,6 +545,90 @@ describe('subtitleChecks', () => {
     ).toBe('Add a subtitle');
   });
 
+  it('never advises a claim for a title or a subtitle', () => {
+    const claims = [
+      keyword('best puzzle games', 'primary', 90, { uncovered: true }),
+      keyword('free puzzles', 'primary', 80, { uncovered: true }),
+    ];
+    const adviceOf = (keywords: AuditKeyword[]) =>
+      [
+        ...titleChecks(
+          appStoreContext({ title: 'Blocks', subtitle: '', keywords }),
+        ),
+        ...titleChecks(playContext({ title: 'Blocks', keywords })),
+        ...subtitleChecks(
+          appStoreContext({ title: 'Blocks', subtitle: 'Fun', keywords }),
+        ).filter(({ id }) => id === 'subtitle-length'),
+      ]
+        .map(({ advice }) => `${advice?.title} ${advice?.fix}`)
+        .join(' ');
+
+    expect(adviceOf(claims)).not.toMatch(/best puzzle|free puzzles/);
+    expect(
+      adviceOf([
+        ...claims,
+        keyword('block puzzle', 'primary', 70, { uncovered: true }),
+      ]),
+    ).toContain('Add \u201cblock puzzle\u201d');
+  });
+
+  describe('a keyword that makes a claim', () => {
+    const claiming = [
+      keyword('best puzzle games', 'primary', 90),
+      keyword('free puzzles', 'primary', 80),
+      keyword('puzzle games', 'primary', 70),
+    ];
+
+    it('scores the title on the words it may carry', () => {
+      const titleOf = (title: string, keywords = claiming) =>
+        checkOf(
+          titleChecks(appStoreContext({ title, keywords })),
+          'title-keyword',
+        );
+
+      expect(titleOf('Blocks')?.detail).toBe(
+        'None of your primary keywords appear in the title: \u201cpuzzle games\u201d, \u201cpuzzles\u201d.',
+      );
+      expect(titleOf('Blocks')?.advice?.title).toBe(
+        'Put \u201cpuzzle games\u201d in your title',
+      );
+      expect(titleOf('Blocks: Puzzle Games')?.score).toBe(10);
+      expect(
+        titleOf('Blocks', [keyword('best app', 'primary', 90)])?.score,
+      ).toBeNull();
+    });
+
+    it('scores the subtitle on the words it may carry', () => {
+      expect(
+        checkOf(
+          subtitleChecks(
+            appStoreContext({
+              title: 'Blocks',
+              subtitle: 'Puzzle games for all',
+              keywords: claiming,
+            }),
+          ),
+          'subtitle-keyword',
+        )?.detail,
+      ).toBe('1 of 2 priority keywords appear in the subtitle.');
+    });
+
+    it('still counts a claim the short description carries', () => {
+      expect(
+        checkOf(
+          shortDescriptionChecks(
+            playContext({
+              title: 'Blocks',
+              summary: 'Free puzzles and the best puzzle games',
+              keywords: claiming,
+            }),
+          ),
+          'short-description-keyword',
+        )?.detail,
+      ).toBe('3 of 3 priority keywords appear in the short description.');
+    });
+  });
+
   it('never calls a function word of the listing a repeated title word', () => {
     const policyOf = (languages: string[]) =>
       checkOf(
@@ -843,6 +927,42 @@ describe('Google Play description keywords', () => {
     expect(ending.indexOf('geo quiz') + 'geo quiz'.length).toBe(167);
     expect(aboveFold(ending)).toBe(10);
     expect(aboveFold(starting)).toBe(0);
+  });
+
+  it('never tells a paid app to call itself free', () => {
+    const description = 'Scan any code in a second.';
+    const keywords = [
+      keyword('free qr scanner', 'primary', 90),
+      keyword('qr generator', 'primary', 80),
+    ];
+    const advised = (paid: boolean) =>
+      JSON.stringify(
+        descriptionChecks(playContext({ description, keywords, paid })).map(
+          (item) => item.advice,
+        ),
+      );
+
+    expect(advised(false)).toContain('free qr scanner');
+    expect(advised(true)).not.toContain('free qr scanner');
+    expect(advised(true)).toContain('qr generator');
+  });
+
+  it('never tells an app to promise no ads the store page does not confirm', () => {
+    const description = 'Train your brain with a new challenge every day.';
+    const keywords = [
+      keyword('free sudoku no ads', 'primary', 90),
+      keyword('sudoku offline', 'primary', 80),
+    ];
+    const advised = (adFree: boolean) =>
+      JSON.stringify(
+        descriptionChecks(playContext({ description, keywords, adFree })).map(
+          (item) => item.advice,
+        ),
+      );
+
+    expect(advised(true)).toContain('no ads');
+    expect(advised(false)).not.toContain('no ads');
+    expect(advised(false)).toContain('sudoku offline');
   });
 
   it('keeps the App Store description on its four conversion checks', () => {

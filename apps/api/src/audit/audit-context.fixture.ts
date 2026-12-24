@@ -192,6 +192,8 @@ const contextFor = (
     ratingAvg: null,
     ratingCount: null,
     storeUpdatedAt: null,
+    paid: false,
+    adFree: false,
     now: FIXTURE_NOW,
     rawFacts: { ...emptyFacts, ...facts },
     extract: null,
