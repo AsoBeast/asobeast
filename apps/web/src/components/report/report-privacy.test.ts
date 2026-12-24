@@ -227,13 +227,16 @@ describe("nextSteps", () => {
     ({
       id: rule,
       rule,
-      scope: { keywordText },
+      scope: { keywordId: keywordText, keywordText },
       note: "call the client",
       evidence: { rule, sessions: 4321 },
     }) as unknown as ActionItem;
 
   it("names five steps and never a note or evidence", () => {
-    const steps = nextSteps(ACTION_RULES.map((rule) => action(rule)));
+    const steps = nextSteps(
+      ACTION_RULES.map((rule) => action(rule)),
+      NOTHING_PRIVATE,
+    );
 
     expect(steps.total).toBe(ACTION_RULES.length - 3);
     expect(steps.shown).toHaveLength(5);
@@ -242,16 +245,34 @@ describe("nextSteps", () => {
 
   it("leaves out the summary's own fixes and what the funnel says", () => {
     expect(
-      nextSteps([
-        action("audit.fix_factor"),
-        action("conversion.investigate_drop"),
-        action("listing.cpp_underperforms"),
-      ]).total,
+      nextSteps(
+        [
+          action("audit.fix_factor"),
+          action("conversion.investigate_drop"),
+          action("listing.cpp_underperforms"),
+        ],
+        NOTHING_PRIVATE,
+      ).total,
     ).toBe(0);
   });
 
+  it("keeps a step and drops a keyword that only the field tracks", () => {
+    const [step] = nextSteps(
+      [action("keyword.defend", "tomato")],
+      fieldKeywords([inField("tomato")]),
+    ).shown;
+
+    expect(step).toEqual({
+      id: "keyword.defend",
+      title: ACTION_RULE_TITLES["keyword.defend"],
+      keyword: null,
+    });
+  });
+
   it("keeps the keyword of a step", () => {
-    expect(nextSteps([action("keyword.defend", "timer")]).shown).toEqual([
+    expect(
+      nextSteps([action("keyword.defend", "timer")], NOTHING_PRIVATE).shown,
+    ).toEqual([
       {
         id: "keyword.defend",
         title: ACTION_RULE_TITLES["keyword.defend"],

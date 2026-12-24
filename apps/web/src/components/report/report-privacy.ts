@@ -48,6 +48,9 @@ export function fieldKeywords(
   };
 }
 
+export const ONLY_PRIVATE =
+  "The only keywords here come from your private keyword field.";
+
 export const withoutPrivate = <T extends { keywordId: string }>(
   rows: readonly T[],
   { ids }: FieldKeywords,
@@ -147,6 +150,7 @@ export interface NextStep {
 
 export const nextSteps = (
   actions: readonly ActionItem[],
+  { ids }: FieldKeywords,
 ): Shortened<NextStep> =>
   shorten(
     actions
@@ -157,7 +161,10 @@ export const nextSteps = (
       .map(({ id, rule, scope }) => ({
         id,
         title: ACTION_RULE_TITLES[rule],
-        keyword: scope.keywordText,
+        keyword:
+          scope.keywordId !== null && ids.has(scope.keywordId)
+            ? null
+            : scope.keywordText,
       })),
     NEXT_STEPS,
   );

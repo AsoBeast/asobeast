@@ -15,13 +15,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCountry } from "@/lib/format";
-import { gapEmpty, gapRows, type GapEmpty } from "@/lib/gap-lists";
+import { gapRows } from "@/lib/gap-lists";
+import { gapSentence } from "./gap-sentence";
 import { KEYWORD_CELL, KeywordTable } from "./KeywordTable";
 import { Missing, PositionFigure, ScoreFigure } from "./report-cells";
 import { ReportBlock, ReportNote } from "./ReportBlock";
 import { shorten, shortenedLine, uncoveredKeywords } from "./report-lists";
 import {
   fieldKeywords,
+  ONLY_PRIVATE,
   withoutPrivate,
   type FieldKeywords,
 } from "./report-privacy";
@@ -35,15 +37,7 @@ const WINNABLE = "Winnable now";
 const NOTHING_MISSING =
   "No keyword worth adding is known to be missing from your listing.";
 
-const ONLY_PRIVATE =
-  "The only keywords here come from your private keyword field.";
-
-const NOTHING_WINNABLE: Record<GapEmpty, string> = {
-  none: "No winnable gaps right now.",
-  noCompetitors: "No competitor is tracked, so there is nothing to compare.",
-  allDelisted: "Every competitor you track is delisted.",
-  notCompared: "Your competitors have not been checked yet.",
-};
+const NOTHING_WINNABLE = "No winnable gaps right now.";
 
 function CompetitorCell({
   row: { bestCompetitorId, bestCompetitorPosition },
@@ -81,7 +75,7 @@ function Winnable({
       <ReportBlock title={WINNABLE}>
         <ReportNote>
           {winnable.length === 0
-            ? NOTHING_WINNABLE[gapEmpty(analysis.gaps.coverage, country)]
+            ? gapSentence(analysis.gaps, country, NOTHING_WINNABLE)
             : ONLY_PRIVATE}
         </ReportNote>
       </ReportBlock>

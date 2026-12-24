@@ -29,6 +29,12 @@ export const PRIVATE_ACTIONS: ActionItem[] = ACTIONS.map((action) => ({
       : action.evidence,
 }));
 
+export const AUDIT_ACTIONS_COOKIE = "e2e_audit_actions";
+
+export const AUDIT_ACTIONS = PRIVATE_ACTIONS.filter(
+  ({ rule }) => rule === "audit.fix_factor",
+);
+
 export const PRIVATE_METADATA_AUDIT: MetadataAuditResult = {
   ...METADATA_AUDIT,
   fields: METADATA_AUDIT.fields.map((field) =>

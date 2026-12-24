@@ -3,9 +3,14 @@ import {
   APP_1_DETAIL,
   APP_RIVAL_ID,
   CROWDED_COMPETITORS_COOKIE,
+  GAP_STATE_COOKIE,
   PRIVATE_FIELD_WORD,
 } from "./fixtures.mts";
-import { PRIVATE_REPORT_COOKIE, PRIVATE_WORDS } from "./report-fixtures.mts";
+import {
+  AUDIT_ACTIONS_COOKIE,
+  PRIVATE_REPORT_COOKIE,
+  PRIVATE_WORDS,
+} from "./report-fixtures.mts";
 import { holdRequest, pressFromKeyboard } from "./held-request.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
@@ -203,6 +208,11 @@ test("lists no keyword of the private keyword field", async ({
   await expect(
     section(page, "Opportunities").getByRole("table", { name: "Winnable now" }),
   ).toContainText("study timer");
+  await expect(
+    section(page, "Competitors").getByText(
+      "The only keywords here come from your private keyword field.",
+    ),
+  ).toBeVisible();
 
   for (const media of ["screen", "print"] as const) {
     await page.emulateMedia({ media });
@@ -514,6 +524,38 @@ test("says in one sentence what an app has none of", async ({ page }) => {
   await expect(
     section(page, "Next steps").getByText(
       "No action of high or critical priority is open.",
+    ),
+  ).toBeVisible();
+});
+
+for (const [state, sentence] of [
+  ["all-delisted", "Every competitor you track is delisted."],
+  ["not-compared", "Your competitors have not been checked yet."],
+  ["nothing-to-win", "No competitor passed you or is closing in right now."],
+] as const) {
+  test(`says why there is no threat when the gaps are ${state}`, async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, { [GAP_STATE_COOKIE]: state });
+    await page.goto(REPORT);
+
+    await expect(
+      section(page, "Competitors").getByText(sentence),
+    ).toBeVisible();
+  });
+}
+
+test("never says that no action is open when the summary holds them all", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [AUDIT_ACTIONS_COOKIE]: "1" });
+  await page.goto(REPORT);
+
+  await expect(
+    section(page, "Next steps").getByText(
+      "No action to list here beyond the fixes in the summary.",
     ),
   ).toBeVisible();
 });

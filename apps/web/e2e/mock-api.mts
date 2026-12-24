@@ -68,6 +68,8 @@ import "./keyword-map.mts";
 import "./keyword-insights.mts";
 import { planMockImport } from "./keyword-import.mts";
 import {
+  AUDIT_ACTIONS,
+  AUDIT_ACTIONS_COOKIE,
   PRIVATE_ACTIONS,
   PRIVATE_METADATA_AUDIT,
   PRIVATE_REPORT_COOKIE,
@@ -2789,6 +2791,7 @@ function actionsCrowded(req: IncomingMessage): boolean {
 
 function actionRows(req: IncomingMessage): ActionItem[] {
   if (printsPrivateReport(req)) return PRIVATE_ACTIONS;
+  if (hasCookie(req, AUDIT_ACTIONS_COOKIE, "1")) return AUDIT_ACTIONS;
   if (hasCookie(req, PLACED_COOKIE, "1")) return placedActions;
   return actionsCrowded(req) ? crowdedActions : actions;
 }

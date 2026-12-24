@@ -28,14 +28,24 @@ import {
 } from "@/components/ui/table";
 import { formatMeasure, formatRating } from "@/lib/format";
 import { gapRows } from "@/lib/gap-lists";
+import { gapSentence } from "./gap-sentence";
 import { KEYWORD_CELL } from "./KeywordTable";
 import { AppName, Missing } from "./report-cells";
 import { ReportBlock, ReportNote } from "./ReportBlock";
 import { reportRivals, shorten, shortenedLine } from "./report-lists";
+import {
+  fieldKeywords,
+  ONLY_PRIVATE,
+  withoutPrivate,
+  type FieldKeywords,
+} from "./report-privacy";
 import { REPORT_ROW, ReportList } from "./ReportList";
 import type { ReportReads } from "./report-reads";
 
 const THREATS = 5;
+
+const NO_THREAT = "No competitor passed you or is closing in right now.";
+const NO_RIVAL = "No competitor is tracked, so there is nothing to compare.";
 
 const STANDING = "Visibility and rating";
 const LISTING_TEXT = "What the listings say";
@@ -169,17 +179,24 @@ function Benchmarks({
   );
 }
 
-function Threats({ gaps, country }: { gaps: CompetitorGaps; country: string }) {
-  const threats = shorten(gapRows(gaps, "threats", country, country), THREATS);
+function Threats({
+  gaps,
+  country,
+  hidden,
+}: {
+  gaps: CompetitorGaps;
+  country: string;
+  hidden: FieldKeywords;
+}) {
+  const known = gapRows(gaps, "threats", country, country);
+  const threats = shorten(withoutPrivate(known, hidden), THREATS);
+  const none =
+    known.length === 0 ? gapSentence(gaps, country, NO_THREAT) : ONLY_PRIVATE;
   return (
     <ReportList
       title="Threats"
       note={threats.total === 0 ? undefined : shortenedLine(threats, "keyword")}
-      empty={
-        threats.total === 0
-          ? "No competitor passed you or is closing in right now."
-          : null
-      }
+      empty={threats.total === 0 ? none : null}
     >
       {threats.shown.map((row) => (
         <li
@@ -206,13 +223,12 @@ export function ReportCompetitors({
   const { data: analysis } = useSuspenseQuery(reads.analysis);
   const { data: audit } = useSuspenseQuery(reads.audit);
   const { data: app } = useSuspenseQuery(reads.app);
+  const { data: keywords } = useSuspenseQuery(reads.keywords);
   const { rows, rivals } = reportRivals(analysis.positionMap);
 
   if (rivals.total === 0) {
     return (
-      <ReportNote>
-        No competitor is tracked, so there is nothing to compare.
-      </ReportNote>
+      <ReportNote>{gapSentence(analysis.gaps, country, NO_RIVAL)}</ReportNote>
     );
   }
   const listings = new Map(
@@ -226,7 +242,11 @@ export function ReportCompetitors({
         store={app.store}
       />
       <Benchmarks benchmarks={audit.benchmarks} />
-      <Threats gaps={analysis.gaps} country={country} />
+      <Threats
+        gaps={analysis.gaps}
+        country={country}
+        hidden={fieldKeywords(keywords)}
+      />
     </>
   );
 }
