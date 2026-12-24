@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ReportPage } from "@/components/report/ReportPage";
 import { reportReads } from "@/components/report/report-reads";
 import { getQueryClient } from "@/lib/get-query-client";
-import { appDetailOptions } from "@/lib/queries";
+import { appDetailOptions, firstRunOptions } from "@/lib/queries";
 import { todayUtc } from "@/lib/ranges";
 
 interface ReportRouteProps {
@@ -29,7 +29,10 @@ export async function generateMetadata({
 export default async function AppReportPage({ params }: ReportRouteProps) {
   const { id } = await params;
   const queryClient = getQueryClient();
-  const app = await queryClient.fetchQuery(appDetailOptions(id));
+  const [app] = await Promise.all([
+    queryClient.fetchQuery(appDetailOptions(id)),
+    queryClient.prefetchQuery(firstRunOptions(id)),
+  ]);
   if (app.isCompetitor) notFound();
   const reads = reportReads(app);
   void queryClient.prefetchQuery(reads.audit);
@@ -41,7 +44,6 @@ export default async function AppReportPage({ params }: ReportRouteProps) {
   void queryClient.prefetchQuery(reads.histogram);
   void queryClient.prefetchQuery(reads.themes);
   void queryClient.prefetchQuery(reads.actions);
-  await queryClient.prefetchQuery(reads.firstRun);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
