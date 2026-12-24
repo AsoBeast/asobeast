@@ -649,7 +649,7 @@ const descriptionKeywordChecks = (context: AuditContext): RubricCheck[] => {
       detail:
         top === null
           ? 'No primary keyword tracked to count.'
-          : `\u201c${top.text}\u201d appears ${mentions} times in the description.`,
+          : `\u201c${top.text}\u201d appears ${counted(mentions, 'time')} in the description.`,
       unlock: KEYWORDS_UNLOCK,
       advice:
         top === null
@@ -662,7 +662,7 @@ const descriptionKeywordChecks = (context: AuditContext): RubricCheck[] => {
             : mentions < 3
               ? {
                   title: `Mention \u201c${top.text}\u201d three to five times`,
-                  fix: `It appears ${mentions} times in the full description.`,
+                  fix: `It appears ${counted(mentions, 'time')} in the full description.`,
                 }
               : null,
     }),
