@@ -152,12 +152,45 @@ test("keeps the print button focused and silent until the report is loaded", asy
   await expect(printed).toHaveAttribute("data-print-calls", "1");
 });
 
-test("says on paper that a section was still loading", async ({
+test("enables printing only once no section is still loading on screen", async ({
+  page,
+  context,
+}) => {
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const report = document.querySelector('[data-slot="report"]');
+      const button = report?.querySelector("button");
+      if (!button || button.getAttribute("aria-disabled") === "true") return;
+      const { dataset } = document.documentElement;
+      if (report?.textContent?.includes("had not finished loading")) {
+        dataset.printableTooEarly = "yes";
+      }
+    }).observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["aria-disabled"],
+    });
+  });
+  await seedCookies(context, { e2e_audit_slow: "1" });
+  await page.goto(REPORT, { waitUntil: "commit" });
+
+  await expect(printButton(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(printButton(page)).not.toHaveAttribute("aria-disabled", "true");
+  await expect(page.locator("html")).not.toHaveAttribute(
+    "data-printable-too-early",
+  );
+});
+
+test("says that a section is loading, on screen and on paper", async ({
   page,
   context,
 }) => {
   await seedCookies(context, { e2e_audit_slow: "1" });
   await page.goto(REPORT, { waitUntil: "commit" });
+  await expect(section(page, "Summary").getByRole("status")).toHaveText(
+    "Loading this section",
+  );
   const line = section(page, "Summary").getByText(
     "This section had not finished loading when the report was printed.",
   );
@@ -261,7 +294,7 @@ test("shows visibility, bands, movers and the most popular keywords", async ({
   const keywords = section(page, "Keywords");
 
   await expect(
-    keywords.getByRole("img", { name: /^Search visibility/ }),
+    keywords.getByRole("region", { name: /^Search visibility/ }),
   ).toBeVisible();
   await expect(
     keywords.getByRole("list", { name: "Where your keywords rank" }),
@@ -292,6 +325,11 @@ test("shows what the listing misses and what is winnable", async ({ page }) => {
   ).toContainText("productivity app");
   const winnable = opportunities.getByRole("table", { name: "Winnable now" });
   await expect(winnable).toContainText("Rival Focus");
+  await expect(
+    winnable
+      .getByText(/^Competitor position #\d+, (strong|fair|weak|poor)$/)
+      .first(),
+  ).toBeAttached();
   await expect(
     winnable.getByRole("row", { name: /productivity app/ }),
   ).toContainText(">200");
@@ -396,7 +434,7 @@ test("compares you with the competitors you track", async ({ page }) => {
   });
 
   await expect(standing.getByRole("row", { name: /Focus Timer/ })).toHaveText(
-    "Focus Timer (you)62.44.6",
+    "Focus Timer (you)62.44.6Rating 4.6, strong",
   );
   await expect(
     competitors.getByText("1 competitor", { exact: true }),

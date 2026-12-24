@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useQueryClient, type QueryCache } from "@tanstack/react-query";
 import { catchError, type ErrorInfo } from "next/error";
 import { useReportUnexpected } from "@/lib/use-report-unexpected";
@@ -11,6 +11,7 @@ interface SectionBoundaryProps {
   subject?: string;
   layout?: ErrorLayout;
   className?: string;
+  after?: ReactNode;
 }
 
 function forgetFailedRead(cache: QueryCache, hash: string): void {
@@ -68,6 +69,7 @@ function FailedSection({
   subject,
   layout,
   className,
+  after,
   thrown,
   reset,
 }: SectionBoundaryProps & { thrown: unknown; reset: () => void }) {
@@ -79,13 +81,16 @@ function FailedSection({
   useResetOnNewSubject(subject, reset);
   if (title === undefined) return <HiddenFailure error={error} />;
   return (
-    <ErrorState
-      error={error}
-      retry={reset}
-      title={title}
-      layout={layout}
-      className={className}
-    />
+    <>
+      <ErrorState
+        error={error}
+        retry={reset}
+        title={title}
+        layout={layout}
+        className={className}
+      />
+      {after}
+    </>
   );
 }
 
