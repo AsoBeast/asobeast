@@ -3,11 +3,13 @@ import {
   KEYWORD_FIELD_CHAR_LIMIT,
   KeywordCoverageRow,
   KeywordFieldSuggestion,
+  fitsKeywordField,
   isPluralOf,
   keywordFieldChars,
   lintKeywordField,
   namesPrice,
   packKeywordField,
+  parseKeywordField,
   tokenize,
   TrackedKeywordItem,
   wordsToAdd,
@@ -39,15 +41,51 @@ const candidateText = (
   listed: ReadonlySet<string>,
 ): string => {
   const words = wordsToAdd(text, listed);
-  return (
+  const written =
     localization === undefined || localization.startsWith('en')
       ? words.map(
           (word) =>
             trackedWords.find((singular) => isPluralOf(word, singular)) ?? word,
         )
-      : words
-  ).join(' ');
+      : words;
+  return [...new Set(written)].join(' ');
 };
+
+const termsWithoutRepeats = (
+  texts: readonly string[],
+  held: ReadonlySet<string>,
+  accepts: (term: string, accepted: readonly string[]) => boolean,
+): string[] => {
+  const present = new Set(held);
+  const accepted: string[] = [];
+  for (const text of texts) {
+    const words = wordsToAdd(text, present);
+    const term = words.join(' ');
+    if (words.length === 0 || !accepts(term, accepted)) continue;
+    accepted.push(term);
+    for (const word of words) present.add(word);
+  }
+  return accepted;
+};
+
+function fieldAdditions(
+  texts: readonly string[],
+  listed: ReadonlySet<string>,
+  keywordField: string,
+): string[] {
+  const saved = parseKeywordField(keywordField).phrases;
+  const fitting = termsWithoutRepeats(texts, listed, (term, accepted) =>
+    fitsKeywordField([...saved, ...accepted, term]),
+  );
+  const held = new Set([...listed, ...fitting.flatMap(tokenize)]);
+  const stillMissing = new Set(
+    texts.map((text) => wordsToAdd(text, held).join(' ')),
+  );
+  const leftOut = termsWithoutRepeats([...stillMissing], held, (term) =>
+    stillMissing.has(term),
+  );
+  return packKeywordField([...fitting, ...leftOut]);
+}
 
 export function suggestKeywordField(
   tracked: TrackedKeywordItem[],
@@ -78,9 +116,11 @@ export function suggestKeywordField(
     )
     .sort((a, b) => b.score - a.score);
 
-  const added = packKeywordField([
-    ...new Set(candidates.map((candidate) => candidate.text)),
-  ]);
+  const added = fieldAdditions(
+    candidates.map((candidate) => candidate.text),
+    listed,
+    texts.keywordField,
+  );
   const value = added.join(',');
 
   return {
