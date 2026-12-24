@@ -23,6 +23,7 @@ import {
   leadsTitle,
   matchesEither,
   namesKeyword,
+  otherCarrierGroups,
   OwnIdentity,
   packagedUnder,
   sameWords,
@@ -160,16 +161,20 @@ export const publishesUnderWord = (
   startsWith(developerWordsOf(leader.developer), words) &&
   holdsInARow(titleWordsOf(leader.title), words);
 
+export const keepsToItself = (
+  leader: SerpLeader,
+  name: readonly string[],
+  leaders: readonly SerpLeader[],
+): boolean =>
+  otherCarrierGroups(leader, name, leaders) <= LEADER_IMITATOR_GROUPS;
+
 const keepsPackageName = (
   leader: SerpLeader,
   words: readonly string[],
   leaders: readonly SerpLeader[],
 ): boolean =>
   packagedUnder(leader, words.join('')) &&
-  !leaders.some(
-    (other) =>
-      groupKey(other) !== groupKey(leader) && carriesKeyword(other, words),
-  );
+  otherCarrierGroups(leader, words, leaders) === 0;
 
 export function sharesLeaderName(
   words: readonly string[],

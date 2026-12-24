@@ -2,15 +2,13 @@ import { KeywordClass } from '@asobeast/shared';
 import { SerpLeader } from '../scoring/score-signals';
 import { BRAND_NAME_MAX_WORDS } from './brand-words';
 import {
+  keepsToItself,
   LEADER_BRAND_RANKS,
-  LEADER_IMITATOR_GROUPS,
   namesInAnyForm,
   publishesUnderWord,
   sharesLeaderName,
 } from './leader-brands';
 import {
-  carriesKeyword,
-  groupKey,
   holdsInARow,
   isDeveloperName,
   isOwnLeader,
@@ -31,18 +29,6 @@ const frontRivals = (leaders: Leaders, own: OwnIdentity): Leaders =>
 
 const isListed = (words: Words, { listingWords = [] }: OwnIdentity): boolean =>
   holdsInARow(listingWords, words);
-
-function keepsToItself(
-  leader: SerpLeader,
-  name: Words,
-  leaders: Leaders,
-): boolean {
-  const others = leaders.filter(
-    (other) =>
-      groupKey(other) !== groupKey(leader) && carriesKeyword(other, name),
-  );
-  return new Set(others.map(groupKey)).size <= LEADER_IMITATOR_GROUPS;
-}
 
 const isKnownBy = (leader: SerpLeader, word: string): boolean =>
   (packagedUnder(leader, word) && leadsTitle(leader, [word])) ||
