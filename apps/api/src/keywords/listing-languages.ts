@@ -3,7 +3,6 @@ import {
   type AppStoreLocalization,
   defaultLocalizationIn,
   type DefaultingListing,
-  keywordFieldLocalizations,
   localizationLanguage,
   marketLanguages,
   storefrontLanguage,
@@ -29,9 +28,10 @@ export function defaultListingLanguages(
   }
   const tag = defaultLocalizationIn(app, market);
   const own = localizationLanguage(tag);
-  return tag === keywordFieldLocalizations(market)[0]
-    ? [...new Set([...listingLanguages(app.store, market), own])]
-    : [own];
+  const isKnown = market === app.country && tag === app.defaultLocalization;
+  return isKnown
+    ? [own]
+    : [...new Set([...listingLanguages(app.store, market), own])];
 }
 
 export const judgedListingLanguages = (
