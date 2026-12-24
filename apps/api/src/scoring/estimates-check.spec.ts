@@ -381,15 +381,109 @@ describe('playPairs', () => {
     expect(pairs[0].high).toBeCloseTo(AUGUST_AT_FIRST * 1.5, 9);
   });
 
-  it('reads a keyword two rows share from the row checked more often', () => {
-    const tracking = (checked: number) =>
+  it('joins the days two rows of one app checked a keyword', () => {
+    const checkedOn = (from: number, to: number) =>
       playApp({
         keywords: [
-          { term: 'habit tracker', markets: [market(40, 1, 'us', checked)] },
+          {
+            term: 'habit tracker',
+            markets: [
+              {
+                ...market(40, 1),
+                positions: new Map(
+                  days('2026-08', 31)
+                    .slice(from, to)
+                    .map((day) => [day, 1]),
+                ),
+              },
+            ],
+          },
         ],
       });
-    expect(playPairs([tracking(20), tracking(31)]).pairs).toHaveLength(1);
-    expect(playPairs([tracking(31), tracking(20)]).pairs).toHaveLength(1);
+    const halves = [checkedOn(0, 15), checkedOn(15, 31)];
+    for (const copies of [halves, [...halves].reverse()]) {
+      const { pairs } = playPairs(copies);
+      expect(pairs).toHaveLength(1);
+      expect(pairs[0].high).toBeCloseTo(AUGUST_AT_FIRST, 9);
+    }
+  });
+
+  it('lets a found position win over a row that did not find the app', () => {
+    const at = (position: number | null) =>
+      playApp({
+        keywords: [{ term: 'habit tracker', markets: [market(40, position)] }],
+      });
+    for (const copies of [
+      [at(null), at(1)],
+      [at(1), at(null)],
+    ]) {
+      const { pairs } = playPairs(copies);
+      expect(pairs).toHaveLength(1);
+      expect(pairs[0].high).toBeCloseTo(AUGUST_AT_FIRST, 9);
+    }
+  });
+
+  it('compares a term only when every row of the app calls it generic', () => {
+    const classed = (keywordClass: CheckedMarket['keywordClass']) =>
+      playApp({
+        keywords: [
+          {
+            term: 'habit tracker',
+            markets: [{ ...market(40, 1), keywordClass }],
+          },
+        ],
+      });
+    for (const other of ['ownBrand', undefined] as const) {
+      expect(playPairs([classed('generic'), classed(other)]).pairs).toEqual([]);
+      expect(playPairs([classed(other), classed('generic')]).pairs).toEqual([]);
+    }
+  });
+
+  it('reads each month of search terms from the row that names the most', () => {
+    const fuller = playApp({
+      terms: new Map([
+        [
+          '2026-08',
+          new Map([
+            ['habit tracker', 10],
+            ['another phrase', 3],
+          ]),
+        ],
+      ]),
+    });
+    const thinner = playApp({
+      terms: new Map([['2026-08', new Map([['habit tracker', 4]])]]),
+    });
+    const without = playApp({ terms: new Map() });
+    for (const copies of [
+      [thinner, fuller],
+      [fuller, thinner],
+      [without, fuller],
+      [fuller, without],
+    ]) {
+      const { pairs } = playPairs(copies);
+      expect(pairs).toHaveLength(1);
+      expect(pairs[0].measured).toBe(10);
+    }
+  });
+
+  it('reads installs by country from the row that holds the most', () => {
+    const full = playApp();
+    const stale = playApp({
+      installs: new Map([
+        ['us', 5],
+        ['de', 5],
+      ]),
+    });
+    const empty = playApp({ installs: new Map() });
+    for (const copies of [
+      [stale, full],
+      [full, stale],
+      [empty, full],
+      [full, empty],
+    ]) {
+      expect(playPairs(copies).pairs).toHaveLength(1);
+    }
   });
 
   it('adds the unnamed terms of every app', () => {
@@ -670,6 +764,25 @@ describe('appStoreMonths', () => {
     const months = appStoreMonths([appStoreApp(), appStoreApp()], ['2026-08']);
     expect(months).toHaveLength(1);
     expect(months[0].low).toBeCloseTo(AUGUST_AT_FIRST / 10, 9);
+  });
+
+  it('reads each month from the row the store reported most days for', () => {
+    const full = appStoreApp();
+    const stale = appStoreApp({
+      reportedDays: days('2026-08', 10),
+      rows: searchRows('us', 10),
+    });
+    const empty = appStoreApp({ reportedDays: [], rows: [] });
+    for (const copies of [
+      [stale, full],
+      [full, stale],
+      [empty, full],
+      [full, empty],
+    ]) {
+      const months = appStoreMonths(copies, ['2026-08']);
+      expect(months).toHaveLength(1);
+      expect(months[0].measured).toBe(310);
+    }
   });
 
   it('keeps two apps apart', () => {

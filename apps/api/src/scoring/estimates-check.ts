@@ -153,31 +153,46 @@ export function marketMonth(
 const sum = (values: Iterable<number>): number =>
   [...values].reduce((total, value) => total + value, 0);
 
+function joinedMarket(copies: readonly CheckedMarket[]): CheckedMarket {
+  const positions = new Map<string, number | null>();
+  for (const [day, position] of copies.flatMap((copy) => [...copy.positions])) {
+    if ((positions.get(day) ?? null) === null) positions.set(day, position);
+  }
+  const classes = copies.map(({ keywordClass }) => keywordClass);
+  const volumes = copies.map(({ volume }) => volume);
+  return {
+    country: copies[0].country,
+    volume: volumes.find((volume) => volume !== null) ?? null,
+    keywordClass: classes.every((kind) => kind === 'generic')
+      ? 'generic'
+      : classes.find((kind) => kind !== 'generic'),
+    positions,
+  };
+}
+
 function mergedKeywords(
-  readings: ReadonlyArray<{ keywords: readonly CheckedKeyword[] }>,
+  copies: ReadonlyArray<{ keywords: readonly CheckedKeyword[] }>,
 ): CheckedKeyword[] {
-  const terms = new Map<string, Map<string, CheckedMarket>>();
-  for (const { term, markets } of readings.flatMap(
-    ({ keywords }) => keywords,
-  )) {
-    const byCountry = terms.get(term) ?? new Map<string, CheckedMarket>();
+  const terms = new Map<string, Map<string, CheckedMarket[]>>();
+  for (const { term, markets } of copies.flatMap(({ keywords }) => keywords)) {
+    const byCountry = terms.get(term) ?? new Map<string, CheckedMarket[]>();
     for (const market of markets) {
-      const kept = byCountry.get(market.country);
-      if (!kept || market.positions.size > kept.positions.size) {
-        byCountry.set(market.country, market);
-      }
+      byCountry.set(market.country, [
+        ...(byCountry.get(market.country) ?? []),
+        market,
+      ]);
     }
     terms.set(term, byCountry);
   }
   return [...terms].map(([term, byCountry]) => ({
     term,
-    markets: [...byCountry.values()],
+    markets: [...byCountry.values()].map(joinedMarket),
   }));
 }
 
-function oncePerStoreApp<
-  Reading extends { storeAppId: string; keywords: readonly CheckedKeyword[] },
->(readings: readonly Reading[]): Reading[] {
+function copiesByStoreApp<Reading extends { storeAppId: string }>(
+  readings: readonly Reading[],
+): Reading[][] {
   const byApp = new Map<string, Reading[]>();
   for (const reading of readings) {
     byApp.set(reading.storeAppId, [
@@ -185,10 +200,34 @@ function oncePerStoreApp<
       reading,
     ]);
   }
-  return [...byApp.values()].map((same) => ({
-    ...same[0],
-    keywords: mergedKeywords(same),
-  }));
+  return [...byApp.values()];
+}
+
+function fullest<Copy>(
+  copies: readonly Copy[],
+  sizeOf: (copy: Copy) => number,
+): Copy {
+  return copies.reduce((best, copy) =>
+    sizeOf(copy) > sizeOf(best) ? copy : best,
+  );
+}
+
+function fullestTerms(copies: readonly PlayApp[]): PlayApp['terms'] {
+  const months = new Map<string, ReadonlyMap<string, number>>();
+  for (const [month, named] of copies.flatMap(({ terms }) => [...terms])) {
+    if (named.size > (months.get(month)?.size ?? -1)) months.set(month, named);
+  }
+  return months;
+}
+
+function onePlayApp(copies: readonly PlayApp[]): PlayApp {
+  return {
+    storeAppId: copies[0].storeAppId,
+    installs: fullest(copies, ({ installs }) => sum(installs.values()))
+      .installs,
+    terms: fullestTerms(copies),
+    keywords: mergedKeywords(copies),
+  };
 }
 
 function installsWhereTracked({ installs, keywords }: PlayApp): boolean {
@@ -254,7 +293,8 @@ function pairsOfApp(app: PlayApp): PlayPairs {
 }
 
 export function playPairs(apps: readonly PlayApp[]): PlayPairs {
-  const found = oncePerStoreApp(apps)
+  const found = copiesByStoreApp(apps)
+    .map(onePlayApp)
     .filter(installsWhereTracked)
     .map(pairsOfApp);
   return {
@@ -322,14 +362,17 @@ export function judgePlay({
   return { status: enough ? verdict : 'notChecked', ...counts, ...measures };
 }
 
+const reportedIn = (app: AppStoreApp, month: string): number =>
+  new Set(app.reportedDays.filter((day) => day.startsWith(month))).size;
+
 function monthsOfApp(
-  app: AppStoreApp,
+  copies: readonly AppStoreApp[],
   months: readonly string[],
 ): AppStoreMonth[] {
-  const markets = app.keywords.flatMap((keyword) => keyword.markets);
+  const markets = mergedKeywords(copies).flatMap((keyword) => keyword.markets);
   return months.flatMap((month) => {
-    const reported = app.reportedDays.filter((day) => day.startsWith(month));
-    if (!covers(new Set(reported).size, month)) return [];
+    const report = fullest(copies, (copy) => reportedIn(copy, month));
+    if (!covers(reportedIn(report, month), month)) return [];
     const estimated = markets.flatMap((market) => {
       const estimate = marketMonth('APP_STORE', market, month);
       return estimate && estimate.low > 0
@@ -340,10 +383,10 @@ function monthsOfApp(
     const countries = new Set(estimated.map(({ country }) => country));
     return [
       {
-        storeAppId: app.storeAppId,
+        storeAppId: report.storeAppId,
         low: sum(estimated.map(({ low }) => low)),
         measured: sum(
-          app.rows
+          report.rows
             .filter(
               (row) => row.date.startsWith(month) && countries.has(row.country),
             )
@@ -358,7 +401,9 @@ export function appStoreMonths(
   apps: readonly AppStoreApp[],
   months: readonly string[],
 ): AppStoreMonth[] {
-  return oncePerStoreApp(apps).flatMap((app) => monthsOfApp(app, months));
+  return copiesByStoreApp(apps).flatMap((copies) =>
+    monthsOfApp(copies, months),
+  );
 }
 
 export function judgeAppStore(
