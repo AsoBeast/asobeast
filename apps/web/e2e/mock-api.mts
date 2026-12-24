@@ -2636,6 +2636,9 @@ function fromKeywordField(
 
 const AUDIT_SLOW_MS = 1_500;
 
+const hasListing = (id: string): boolean =>
+  id === IMPORTED_APP.id || apps.some((app) => app.id === id);
+
 function auditFor(id: string, req: IncomingMessage, res: ServerResponse): void {
   const base = auditBase(id, req);
   if (hasCookie(req, "e2e_ai_unconfigured", "1")) {
@@ -5145,10 +5148,7 @@ const routes: Route[] = [
     pattern: /^\/apps\/([^/]+)\/metadata\/audit$/,
     handler: ([id], req, res) => {
       const path = req.url ?? "/";
-      if (
-        !apps.some((app) => app.id === id) &&
-        !Object.hasOwn(METADATA_AUDITS, id)
-      ) {
+      if (!hasListing(id) && !Object.hasOwn(METADATA_AUDITS, id)) {
         return json(res, 404, errorEnvelope(404, path, "App not found"));
       }
       const query = new URL(path, "http://localhost").searchParams;
@@ -5218,7 +5218,7 @@ const routes: Route[] = [
     handler: async ([id], req, res) => {
       await delayFromCookie(req, DRAFTS_LATENCY_COOKIE);
       withBody<MetadataAssistantRequest>(req, res, (body) => {
-        if (!apps.some((app) => app.id === id)) {
+        if (!hasListing(id)) {
           return json(
             res,
             404,
@@ -5327,7 +5327,7 @@ const routes: Route[] = [
     method: "GET",
     pattern: /^\/apps\/([^/]+)\/audit$/,
     handler: ([id], req, res) => {
-      if (!apps.some((app) => app.id === id)) {
+      if (!hasListing(id)) {
         json(res, 404, errorEnvelope(404, req.url ?? "/", "App not found"));
         return;
       }
@@ -5346,7 +5346,7 @@ const routes: Route[] = [
     method: "POST",
     pattern: /^\/apps\/([^/]+)\/audit\/ai\/runs$/,
     handler: ([id], req, res) => {
-      if (!apps.some((app) => app.id === id)) {
+      if (!hasListing(id)) {
         json(res, 404, errorEnvelope(404, req.url ?? "/", "App not found"));
         return;
       }
@@ -5357,7 +5357,7 @@ const routes: Route[] = [
     method: "GET",
     pattern: /^\/apps\/([^/]+)\/audit\/history$/,
     handler: ([id], req, res) =>
-      apps.some((app) => app.id === id)
+      hasListing(id)
         ? json(res, 200, {
             points: auditHistoryFor(
               id,
