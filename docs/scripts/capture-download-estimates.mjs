@@ -83,17 +83,21 @@ const curveTable = () =>
 const checkRule = () => {
   const { firstMonth, minCheckedDaysShare, GOOGLE_PLAY, APP_STORE } =
     ESTIMATES_CHECK_RULE;
-  return `On Google Play, the store names search terms and their installs month by month. Estimates summed over each day's position are compared with them, for generic phrases, in complete months from ${firstMonth} on, the first full month after Google changed how it counts.
+  return `For both stores:
 
 - A month counts for a phrase only when its position was checked on at least ${percent(minCheckedDaysShare)} of its days. A day the app was not found adds nothing.
-- Only apps with at least ${percent(GOOGLE_PLAY.minTrackedInstallShare)} of their installs in the storefronts they track are compared.
-- A phrase ranked in the first ${GOOGLE_PLAY.wellRankedPosition} that the store did not name is counted apart, as neither inside nor outside the range. So is a phrase the store named while the app was not found.
 - Each keyword's current popularity is used for every month.
 - An app that is tracked more than once counts once.
 
+On Google Play, the store names search terms and their installs month by month. Estimates summed over each day's position are compared with them, for generic phrases, in complete months from ${firstMonth} on.
+
+- Only apps with at least ${percent(GOOGLE_PLAY.minTrackedInstallShare)} of their installs in the storefronts they track are compared.
+- A phrase ranked in the first ${GOOGLE_PLAY.wellRankedPosition} that the store did not name is counted apart, as neither inside nor outside the range.
+- So is a phrase the store named while the estimate was zero, because the app was not found or the keyword has no popularity.
+
 A store passes with at least ${GOOGLE_PLAY.minPairs} app and phrase pairs from at least ${GOOGLE_PLAY.minApps} apps, at least ${percent(GOOGLE_PLAY.minInsideShare)} of them inside the range, a median of measured over the middle of the range between ${GOOGLE_PLAY.minMedianRatio} and ${GOOGLE_PLAY.maxMedianRatio}, and a rank correlation of at least ${GOOGLE_PLAY.minRankCorrelation}.
 
-On the App Store, Apple reports no installs per phrase. The low ends of an app's tracked keywords, added up, must not exceed the search downloads reported for the same month and storefronts. A month counts when the store reported at least ${percent(minCheckedDaysShare)} of its days. It takes at least ${APP_STORE.minApps} apps and ${APP_STORE.minAppMonths} months of an app, and one month over fails the store.`;
+On the App Store, Apple reports no installs per phrase. The low ends of an app's tracked keywords, added up, must not exceed the search downloads reported for the same month and storefronts. A month counts when the store reported at least ${percent(minCheckedDaysShare)} of its days. It takes at least ${APP_STORE.minApps} apps and ${APP_STORE.minAppMonths} app months in all, and one month over fails the store.`;
 };
 
 const tapTable = () =>
