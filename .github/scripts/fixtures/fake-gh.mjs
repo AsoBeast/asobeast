@@ -19,7 +19,9 @@ for (let index = 0; index < args.length; index += 1) {
   index += 1;
   if (arg === "-f" || arg === "-F") {
     const [key, ...value] = args[index].split("=");
-    fields[key] = value.join("=");
+    const text = value.join("=");
+    if (key.endsWith("[]")) (fields[key] ??= []).push(text);
+    else fields[key] = text;
   } else {
     flags[arg] = args[index];
   }
@@ -137,14 +139,14 @@ const api = () => {
     return respond(child === "comments" ? [] : restIssue(item));
   }
   if (child === "labels") {
-    const label = name ? decodeURIComponent(name) : fields["labels[]"];
-    item.labels = item.labels.filter((existing) => existing !== label);
-    if (method === "POST") item.labels.push(label);
+    const labels = name ? [decodeURIComponent(name)] : fields["labels[]"];
+    item.labels = item.labels.filter((existing) => !labels.includes(existing));
+    if (method === "POST") item.labels.push(...labels);
     save();
     return respond(item.labels.map(named));
   }
   if (child === "assignees") {
-    item.assignees = [fields["assignees[]"]];
+    item.assignees = fields["assignees[]"];
     save();
     return respond(restIssue(item));
   }

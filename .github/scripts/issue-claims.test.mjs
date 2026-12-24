@@ -143,7 +143,7 @@ test("a pull request that closes a free issue still claims it", () => {
   });
 
   assert.deepEqual(claimed.assignees, [AUTHOR]);
-  assert.ok(claimed.labels.includes("in progress"));
+  assert.deepEqual(claimed.labels, ["help wanted", "claimed", "in progress"]);
   assert.deepEqual(labels, ["community"]);
 });
 
@@ -186,7 +186,7 @@ for (const [name, pulls, pinned] of [
   ["no description", [pull({ body: null })], false],
 ]) {
   test(`the sweep ${pinned ? "pins" : "unpins"} a claim with ${name}`, () => {
-    for (const labels of [["claimed"], ["claimed", "in progress"]]) {
+    for (const labels of [[], ["claimed"], ["claimed", "in progress"]]) {
       const { issue: swept } = run(PINS, {
         issues: [issue({ labels })],
         pulls,
