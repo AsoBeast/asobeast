@@ -137,7 +137,7 @@ test("says on paper that a section was still loading", async ({
 }) => {
   await seedCookies(context, { e2e_audit_slow: "1" });
   await page.goto(REPORT, { waitUntil: "commit" });
-  const line = page.getByText(
+  const line = section(page, "Summary").getByText(
     "This section had not finished loading when the report was printed.",
   );
   await expect(line).toBeAttached();
@@ -256,4 +256,14 @@ test("never mentions a subtitle for a Google Play app", async ({ page }) => {
   await expect(section(page, "Keywords").getByRole("table")).toBeVisible();
 
   await expect(page.locator("main")).not.toContainText(/subtitle/i);
+});
+
+test("never claims that the listing covers every keyword", async ({ page }) => {
+  await page.goto("/apps/app-new/report");
+
+  await expect(
+    section(page, "Opportunities").getByText(
+      "No keyword worth adding is known to be missing from your listing.",
+    ),
+  ).toBeVisible();
 });

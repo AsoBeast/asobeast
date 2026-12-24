@@ -26,6 +26,9 @@ const WINNABLE_KEYWORDS = 10;
 const NOT_COVERED = "Not in your listing yet";
 const WINNABLE = "Winnable now";
 
+const NOTHING_MISSING =
+  "No keyword worth adding is known to be missing from your listing.";
+
 const NOTHING_WINNABLE: Record<GapEmpty, string> = {
   none: "No winnable gaps right now.",
   noCompetitors: "No competitor is tracked, so there is nothing to compare.",
@@ -150,7 +153,7 @@ export function ReportOpportunities({
     <>
       {uncovered.total === 0 ? (
         <ReportBlock title={NOT_COVERED}>
-          <ReportNote>Your listing covers every keyword you track.</ReportNote>
+          <ReportNote>{NOTHING_MISSING}</ReportNote>
         </ReportBlock>
       ) : (
         <KeywordTable title={NOT_COVERED} list={uncovered} />
