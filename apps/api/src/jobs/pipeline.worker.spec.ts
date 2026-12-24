@@ -32,6 +32,7 @@ import { WorkspaceActionRun } from './workspace-action-run';
 import { StoreIndexService } from '../store-index/store-index.service';
 import { AccountDeletionService } from '../account/account-deletion.service';
 import { RetentionService } from './retention.service';
+import { StatisticsRefresh } from './statistics-refresh.service';
 import { SCHEDULE_RECHECK_MS } from './schedule-registration';
 
 const MB = 1024 * 1024;
@@ -110,6 +111,7 @@ describe('PipelineWorker', () => {
       estimateDailyBudget: jest.fn().mockResolvedValue(budget),
     };
     const retention = { prune: jest.fn().mockResolvedValue(undefined) };
+    const statistics = { refresh: jest.fn().mockResolvedValue(undefined) };
     const digest = { run: jest.fn().mockResolvedValue(undefined) };
     const audit = { snapshotAll: jest.fn().mockResolvedValue(undefined) };
     const alertsQueue = { add: jest.fn().mockResolvedValue(undefined) };
@@ -207,6 +209,7 @@ describe('PipelineWorker', () => {
       schedules,
       storeIndex as unknown as StoreIndexService,
       dailyRunner as unknown as DailyRunner,
+      statistics as unknown as StatisticsRefresh,
     );
     return {
       worker,
@@ -216,6 +219,7 @@ describe('PipelineWorker', () => {
       client,
       pipeline,
       retention,
+      statistics,
       deletion,
       digest,
       audit,
@@ -320,6 +324,29 @@ describe('PipelineWorker', () => {
       expect.stringMatching(/^redis is unreachable.*Connection is closed\.$/),
     );
     expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('refreshes lost planner statistics once at boot, after the missed day', async () => {
+    const { worker, dailyRunner, statistics } = build();
+
+    await worker.registerSchedules();
+    await worker.recheckSchedules();
+
+    expect(statistics.refresh).toHaveBeenCalledTimes(1);
+    expect(dailyRunner.catchUp.mock.invocationCallOrder[0]).toBeLessThan(
+      statistics.refresh.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('refreshes lost planner statistics after the nightly pruning', async () => {
+    const { worker, retention, statistics } = build();
+
+    await worker.process(job(JOBS.RETENTION));
+
+    expect(statistics.refresh).toHaveBeenCalledTimes(1);
+    expect(retention.prune.mock.invocationCallOrder[0]).toBeLessThan(
+      statistics.refresh.mock.invocationCallOrder[0],
+    );
   });
 
   it('registers the pipeline schedulers without an independent alert flush', async () => {

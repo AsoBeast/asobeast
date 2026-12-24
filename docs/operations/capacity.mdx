@@ -178,7 +178,7 @@ A reading that cannot be taken is left out of the scrape instead of being report
 | The API restarts and its log ends with `Reached heap limit` | JavaScript used all of `API_HEAP_MB` | See [Sizing the API](#sizing-the-api) |
 | Errors say `the database system is in recovery mode` | The kernel killed a PostgreSQL process at the ceiling. The container stays up, so read its log for `terminated by signal 9` | Raise `POSTGRES_MEMORY_LIMIT`, see [Sizing PostgreSQL](#sizing-postgresql) |
 | Jobs fail with `OOM command not allowed` | Redis reached `maxmemory` | Check for a retention gap leaving completed jobs behind, then raise the ceiling if the working set is genuinely larger |
-| Pages that were fast turn slow after the host restarted without stopping Docker | PostgreSQL recovered from an unclean stop, which resets the activity counters autovacuum decides from, so growing tables can go unanalyzed for days | Run `docker compose exec postgres psql -U asobeast -d asobeast -c "ANALYZE;"`, and stop the stack with `docker compose stop` before a host restart |
+| Pages that were fast turn slow after the host restarted without stopping Docker | PostgreSQL recovered from an unclean stop, which resets the activity counters autovacuum decides from, so growing tables can go unanalyzed for days | On PostgreSQL 17 or newer, restart the API, which analyzes those tables when it starts. On an older server, run `docker compose exec postgres psql -U asobeast -d asobeast -c "ANALYZE;"`. Stop the stack with `docker compose stop` before a host restart |
 | The API answers but the queue never drains | Not a memory limit. See [Troubleshooting](/operations/troubleshooting) |  |
 
 ### Sizing the API
@@ -231,7 +231,7 @@ The migrations never create the extension, because an instance can run against a
 
 ### Keep statistics fresh on growing tables
 
-The daily run adds tens of thousands of ranking rows and hundreds of thousands of search results a day. With PostgreSQL's defaults a table is analyzed again only after a tenth of it has changed, so a table of millions of rows can be planned for days on statistics that miss the newest dates. Compose analyzes a table after 2 percent of it changes and vacuums one that only grows after 5 percent, which on a large instance means about once a day. A host restarted without `docker compose stop` resets the counters these thresholds read, so run `ANALYZE` after one, as the troubleshooting table below says.
+The daily run adds tens of thousands of ranking rows and hundreds of thousands of search results a day. With PostgreSQL's defaults a table is analyzed again only after a tenth of it has changed, so a table of millions of rows can be planned for days on statistics that miss the newest dates. Compose analyzes a table after 2 percent of it changes and vacuums one that only grows after 5 percent, which on a large instance means about once a day. A host restarted without `docker compose stop` resets the counters these thresholds read, and so does a restore into a new database. The API looks for that when it starts and after the nightly cleanup, and analyzes each growing table PostgreSQL has no record of analyzing. This needs PostgreSQL 17 or newer, which the Compose files run. On an older server the API logs a warning instead, and you run `ANALYZE` yourself, as the troubleshooting table above says.
 
 ## Should you raise the limits?
 

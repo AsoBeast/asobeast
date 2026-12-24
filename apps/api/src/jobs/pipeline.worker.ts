@@ -44,6 +44,7 @@ import { AccountDeletionService } from '../account/account-deletion.service';
 import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
 import { LocalizationSweep } from './localization-sweep.service';
 import { RetentionService } from './retention.service';
+import { StatisticsRefresh } from './statistics-refresh.service';
 import { StoreReportFanOut } from './store-report-fanout';
 import { WorkspaceActionRun } from './workspace-action-run';
 import { StoreIndexService } from '../store-index/store-index.service';
@@ -83,6 +84,7 @@ export class PipelineWorker
     private readonly schedules: PipelineSchedules,
     private readonly storeIndex: StoreIndexService,
     private readonly dailyRunner: DailyRunner,
+    private readonly statistics: StatisticsRefresh,
   ) {
     super();
   }
@@ -107,6 +109,7 @@ export class PipelineWorker
   async registerSchedules(): Promise<void> {
     await this.schedules.register();
     await this.dailyRunner.catchUp();
+    await this.statistics.refresh();
   }
 
   async recheckSchedules(): Promise<void> {
@@ -180,6 +183,7 @@ export class PipelineWorker
     if (job.name === JOBS.RETENTION) {
       await this.deletion.eraseDue();
       await this.retention.prune();
+      await this.statistics.refresh();
       return;
     }
     if (job.name === JOBS.DIGEST) {
