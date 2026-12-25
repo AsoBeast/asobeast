@@ -1,5 +1,5 @@
 import { getFlowProducerToken } from '@nestjs/bullmq';
-import { FlowJob, FlowProducer, Job, JobState } from 'bullmq';
+import { FlowJob, FlowProducer, Job, JobState, Queue } from 'bullmq';
 import { DailyFlow } from '../src/jobs/daily-flow';
 import {
   dailyCompleteJobId,
@@ -138,6 +138,38 @@ describe('Daily flow in batches (e2e)', () => {
     });
 
     await flow().add(payload, childrenOf(600));
+
+    await rootIs('completed');
+  });
+
+  const firstJobFailsForGood = () =>
+    harness.storeJobs.handle.mockImplementation((job: Job) =>
+      (job.data as { index: number }).index === 0
+        ? Promise.reject(new Error('gone'))
+        : Promise.resolve(),
+    );
+
+  it('completes a day whose failed job is no longer planned after a second stop', async () => {
+    firstJobFailsForGood();
+    await stopHalfway();
+    await stopHalfway();
+
+    await flow().add(payload, childrenOf(600).slice(1));
+
+    await rootIs('completed');
+  });
+
+  it('completes a day whose failed job was detached before the last stop', async () => {
+    firstJobFailsForGood();
+    await stopHalfway();
+    jest
+      .spyOn(Queue.prototype, 'remove')
+      .mockRejectedValueOnce(new Error('redis unavailable'));
+    await expect(flow().add(payload, childrenOf(600))).rejects.toThrow(
+      'redis unavailable',
+    );
+
+    await flow().add(payload, childrenOf(600).slice(1));
 
     await rootIs('completed');
   });

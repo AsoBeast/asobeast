@@ -48,24 +48,23 @@ export class DailyFlow {
         { queuesOptions: QUEUES_OPTIONS },
       );
     }
-    await this.detachFailed(children);
+    await this.detachFailed(payload.date);
     await this.pipelineQueue.remove(dailyHoldJobId(payload.date));
   }
 
-  private async detachFailed(children: FlowJobNode[]): Promise<void> {
+  private async detachFailed(date: string): Promise<void> {
     for (const queue of [this.appStoreQueue, this.gplayQueue]) {
-      const attached = new Set(
-        children
-          .filter((child) => child.queueName === queue.name)
-          .map((child) => child.opts?.jobId),
-      );
       const failed = await queue.getRanges(['failed'], 0, -1);
-      for (const jobId of failed.filter((id) => attached.has(id))) {
+      for (const jobId of failed.filter((id) => isDailyJobOf(date, id))) {
         const job = await queue.getJob(jobId);
-        await job?.removeChildDependency();
+        if (job?.parentKey) await job.removeChildDependency();
       }
     }
   }
+}
+
+function isDailyJobOf(date: string, jobId: string): boolean {
+  return jobId.startsWith('daily~') && jobId.endsWith(`~${date}`);
 }
 
 function holdNode(date: string, now: Date): FlowJobNode {

@@ -23,17 +23,17 @@ const build = (failed: string[] = []) => {
     .mockResolvedValue(undefined);
   const remove = jest.fn().mockResolvedValue(1);
   const detach = jest.fn().mockResolvedValue(true);
-  const storeQueue = (name: string, ids: string[]) => ({
-    name,
+  const storeQueue = (ids: string[]) => ({
     getRanges: jest.fn().mockResolvedValue(ids),
     getJob: jest.fn((jobId: string) =>
       Promise.resolve({
+        parentKey: 'bull:pipeline:daily-complete~2026-07-27',
         removeChildDependency: () => detach(jobId) as unknown,
       }),
     ),
   });
-  const appStoreQueue = storeQueue(QUEUES.APP_STORE, failed);
-  const gplayQueue = storeQueue(QUEUES.GPLAY, []);
+  const appStoreQueue = storeQueue(failed);
+  const gplayQueue = storeQueue([]);
   const flow = new DailyFlow(
     { add } as unknown as FlowProducer,
     { remove } as unknown as Queue,
@@ -103,6 +103,7 @@ describe('DailyFlow', () => {
     const { flow, add, remove, detach } = build([
       'daily~check~kw1~2026-07-27',
       'daily~check~kw1~2026-07-26',
+      'check~kw1~2026-07-27',
     ]);
 
     await flow.add(payload, childrenOf(3));
