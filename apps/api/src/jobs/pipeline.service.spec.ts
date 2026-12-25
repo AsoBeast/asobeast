@@ -97,6 +97,7 @@ describe('PipelineService', () => {
         }),
       getJob: jest.fn((jobId: string) => Promise.resolve(stored.get(jobId))),
       remove: jest.fn().mockResolvedValue(1),
+      getRanges: jest.fn().mockResolvedValue([]),
       getCountsPerPriority: jest
         .fn()
         .mockResolvedValue({ 0: waiting, 1: scheduled }),
@@ -108,6 +109,8 @@ describe('PipelineService', () => {
       .fn<Promise<unknown>, [FlowJob, FlowOpts?]>()
       .mockResolvedValue(undefined),
   });
+  const dailyJobsOf = (flow: FlowJob): FlowJob[] =>
+    (flow.children ?? []).filter((child) => child.name !== JOBS.DAILY_HOLD);
   const buildCategoryRanks = (buckets: CategoryBucket[] = []) => ({
     buckets: jest.fn().mockResolvedValue(buckets),
   });
@@ -166,7 +169,12 @@ describe('PipelineService', () => {
     service: new PipelineService(
       appStoreQueue as unknown as Queue,
       gplayQueue as unknown as Queue,
-      new DailyFlow(flowProducer as unknown as FlowProducer),
+      new DailyFlow(
+        flowProducer as unknown as FlowProducer,
+        buildQueue() as unknown as Queue,
+        appStoreQueue as unknown as Queue,
+        gplayQueue as unknown as Queue,
+      ),
       prisma as PrismaService,
       categoryRanks as unknown as CategoryRanksService,
       new DailyCategoryBuckets(
@@ -364,7 +372,7 @@ describe('PipelineService', () => {
       await service.fanOutDaily();
 
       const [flow] = flowProducer.add.mock.calls[0] as [FlowJob];
-      expect(flow.children ?? []).toHaveLength(1);
+      expect(dailyJobsOf(flow)).toHaveLength(1);
     });
   });
 
@@ -399,7 +407,7 @@ describe('PipelineService', () => {
       ),
     });
     const childrenOf = (flowProducer: ReturnType<typeof buildFlowProducer>) =>
-      (flowProducer.add.mock.calls[0] as [FlowJob])[0].children ?? [];
+      dailyJobsOf(flowProducer.add.mock.calls[0][0]);
     const checkIds = (children: FlowJob[]) =>
       children
         .filter((child) => child.name === JOBS.CHECK_KEYWORD)
@@ -746,10 +754,9 @@ describe('PipelineService', () => {
       data: { date: '2026-07-27', ...summary },
       opts: { ...JOB_OPTIONS, jobId: 'daily-complete~2026-07-27' },
     });
-    expect(flow.children).toHaveLength(6);
-    expect(
-      flow.children?.map(({ name, queueName }) => [name, queueName]),
-    ).toEqual([
+    const children = dailyJobsOf(flow);
+    expect(children).toHaveLength(6);
+    expect(children.map(({ name, queueName }) => [name, queueName])).toEqual([
       [JOBS.REFRESH_APP, QUEUES.APP_STORE],
       [JOBS.REFRESH_APP, QUEUES.GPLAY],
       [JOBS.CHECK_KEYWORD, QUEUES.APP_STORE],
@@ -758,8 +765,8 @@ describe('PipelineService', () => {
       [JOBS.CHECK_CATEGORY, QUEUES.APP_STORE],
     ]);
     expect(
-      flow.children
-        ?.filter(({ name }) => name === JOBS.CHECK_KEYWORD)
+      children
+        .filter(({ name }) => name === JOBS.CHECK_KEYWORD)
         .map(({ data }) => data as Record<string, unknown>),
     ).toEqual([
       expect.objectContaining({
@@ -771,7 +778,7 @@ describe('PipelineService', () => {
         origin: 'scheduled',
       }),
     ]);
-    for (const child of flow.children ?? []) {
+    for (const child of children) {
       expect(child.opts).toMatchObject({
         ...JOB_OPTIONS,
         ...(child.name === JOBS.SYNC_REVIEWS ? REVIEW_SYNC_JOB_OPTIONS : {}),
@@ -801,8 +808,8 @@ describe('PipelineService', () => {
     expect(flow).toMatchObject({
       name: JOBS.DAILY_COMPLETE,
       opts: { jobId: 'daily-complete~2026-07-27' },
-      children: [],
     });
+    expect(dailyJobsOf(flow)).toEqual([]);
   });
 
   it('reuses the same daily graph on a scheduler retry', async () => {
@@ -1519,8 +1526,9 @@ describe('PipelineService', () => {
 
       const [flow] = flowProducer.add.mock.calls[0] as [FlowJob];
       expect(flow.opts).not.toHaveProperty('priority');
-      expect(flow.children).toHaveLength(6);
-      for (const child of flow.children ?? []) {
+      const children = dailyJobsOf(flow);
+      expect(children).toHaveLength(6);
+      for (const child of children) {
         expect(child.opts?.priority).toBe(SCHEDULED_JOB_OPTIONS.priority);
       }
     });

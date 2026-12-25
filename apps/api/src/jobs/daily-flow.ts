@@ -1,14 +1,19 @@
-import { InjectFlowProducer } from '@nestjs/bullmq';
+import { InjectFlowProducer, InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
-import { FlowJobNode, FlowProducer } from 'bullmq';
+import { FlowJobNode, FlowProducer, Queue } from 'bullmq';
+import { addDays, startOfUtcDay } from '../analytics/days';
+import { ABANDONED_CLAIM_MS } from './daily-run-ledger';
 import { JOB_OPTIONS } from './job-options';
 import {
   dailyCompleteJobId,
   DailyCompletePayload,
+  dailyHoldJobId,
   FLOW_PRODUCERS,
   JOBS,
   QUEUES,
 } from './jobs.types';
+
+export const DAILY_FLOW_BATCH = 500;
 
 const QUEUES_OPTIONS = {
   [QUEUES.PIPELINE]: { defaultJobOptions: JOB_OPTIONS },
@@ -21,21 +26,58 @@ export class DailyFlow {
   constructor(
     @InjectFlowProducer(FLOW_PRODUCERS.DAILY_PIPELINE)
     private readonly flowProducer: FlowProducer,
+    @InjectQueue(QUEUES.PIPELINE) private readonly pipelineQueue: Queue,
+    @InjectQueue(QUEUES.APP_STORE) private readonly appStoreQueue: Queue,
+    @InjectQueue(QUEUES.GPLAY) private readonly gplayQueue: Queue,
   ) {}
 
   async add(
     payload: DailyCompletePayload,
     children: FlowJobNode[],
   ): Promise<void> {
-    await this.flowProducer.add(
-      {
-        name: JOBS.DAILY_COMPLETE,
-        queueName: QUEUES.PIPELINE,
-        data: payload,
-        opts: { ...JOB_OPTIONS, jobId: dailyCompleteJobId(payload.date) },
-        children,
-      },
-      { queuesOptions: QUEUES_OPTIONS },
-    );
+    const queued = [
+      holdNode(payload.date, new Date()),
+      ...(await this.withoutFailed(children)),
+    ];
+    for (let start = 0; start < queued.length; start += DAILY_FLOW_BATCH) {
+      await this.flowProducer.add(
+        {
+          name: JOBS.DAILY_COMPLETE,
+          queueName: QUEUES.PIPELINE,
+          data: payload,
+          opts: { ...JOB_OPTIONS, jobId: dailyCompleteJobId(payload.date) },
+          children: queued.slice(start, start + DAILY_FLOW_BATCH),
+        },
+        { queuesOptions: QUEUES_OPTIONS },
+      );
+    }
+    await this.pipelineQueue.remove(dailyHoldJobId(payload.date));
   }
+
+  private async withoutFailed(children: FlowJobNode[]): Promise<FlowJobNode[]> {
+    const ids = await Promise.all(
+      [this.appStoreQueue, this.gplayQueue].map((queue) =>
+        queue.getRanges(['failed']),
+      ),
+    );
+    const failed = new Set(ids.flat());
+    return children.filter((child) => !failed.has(child.opts?.jobId ?? ''));
+  }
+}
+
+function holdNode(date: string, now: Date): FlowJobNode {
+  const expiresAt =
+    addDays(startOfUtcDay(new Date(date)), 1).getTime() + ABANDONED_CLAIM_MS;
+  return {
+    name: JOBS.DAILY_HOLD,
+    queueName: QUEUES.PIPELINE,
+    opts: {
+      jobId: dailyHoldJobId(date),
+      delay: Math.max(expiresAt - now.getTime(), 0),
+      attempts: 1,
+      removeOnComplete: true,
+      removeOnFail: true,
+      removeDependencyOnFailure: true,
+    },
+  };
 }
