@@ -10,6 +10,7 @@ import {
 } from '@asobeast/shared';
 import { loadAppMarkets } from '../keywords/app-markets';
 import { KeywordsService } from '../keywords/keywords.service';
+import { judgedListingLanguages } from '../keywords/listing-languages';
 import { ensurePrimaryApp, KeywordApp } from '../keywords/keywords.support';
 import { homeLocalizationOf } from '../keywords/localization-markets';
 import { PrismaService } from '../prisma/prisma.service';
@@ -172,6 +173,11 @@ export class CoveragePreviewService {
             competitorNames: competitors,
             trackedKeywords: trackedTexts,
             ownNames,
+            languages: judgedListingLanguages(
+              app,
+              judged[0] ?? app.country,
+              target.store === Store.APP_STORE ? target.localization : null,
+            ),
           }),
         ),
         editedFields(draftedListing(app, sources, target, judged[0]), listing),

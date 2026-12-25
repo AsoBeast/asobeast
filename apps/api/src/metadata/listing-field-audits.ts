@@ -39,6 +39,7 @@ export interface LintSubject {
   competitorNames: readonly string[];
   trackedKeywords: readonly string[];
   ownNames?: readonly string[];
+  languages?: readonly string[];
 }
 
 export const lintContextOf = (
@@ -51,6 +52,7 @@ export const lintContextOf = (
   competitorNames: [...subject.competitorNames],
   trackedKeywords: [...subject.trackedKeywords],
   ownNames: [...(subject.ownNames ?? [])],
+  languages: [...(subject.languages ?? [])],
 });
 
 export const listingFieldAudits = (
@@ -131,6 +133,7 @@ function playFieldAudits(
       lintDescription(
         texts.description,
         STORE_FIELD_LIMITS.GOOGLE_PLAY.description!.limit,
+        context.languages,
       ),
     ),
   ];
@@ -178,6 +181,7 @@ function appStoreFieldAudits(
       lintDescription(
         texts.description,
         STORE_FIELD_LIMITS.APP_STORE.description!.limit,
+        context.languages,
       ),
     ),
   ];

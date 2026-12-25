@@ -615,6 +615,47 @@ describe('lintDescription', () => {
     ).not.toContain('no-social-proof');
   });
 
+  it.each([
+    'Winner of Apple Design Award 2014.',
+    'Winner of the Google Play Best of 2020.',
+    'Proud winner of a Webby.',
+    'Plan your day.\n** Winner of several prizes for design **',
+    'Plan your day.\n* Webby Winner (2023, 2024)',
+    'Apps of the Year for your day.',
+    'An award-winning planner for your day.',
+    'Join millions of happy planners.',
+    "An Editors' Choice planner for your day.",
+    'Named App of the Year for your day.',
+  ])('reads "%s" as social proof', (description) => {
+    expect(rules(lintDescription(description))).not.toContain(
+      'no-social-proof',
+    );
+  });
+
+  it.each([
+    'Choose a winner for your giveaway.',
+    'Pick the winner of your raffle in a tap.',
+    'Winner of our giveaway.',
+    'Winner of a giveaway.',
+    'Winner of any raffle you run.',
+    'Winner of tonight takes the crown.',
+    'Winner of each round takes the pot.',
+    'Winner of the match gets a crown.',
+    'Play now and join the community of lucky winners!',
+  ])('does not read "%s" as social proof', (description) => {
+    expect(rules(lintDescription(description))).toContain('no-social-proof');
+  });
+
+  it('never judges a call to action or social proof it cannot read', () => {
+    const japanese = rules(
+      lintDescription('全世界8億人が使う写真加工アプリ。今すぐ始めよう。'),
+    );
+
+    expect(japanese).not.toContain('no-cta');
+    expect(japanese).not.toContain('no-social-proof');
+    expect(japanese).toContain('no-formatting');
+  });
+
   it('flags no-formatting', () => {
     expect(
       rules(lintDescription('Track your habits every single day.')),
