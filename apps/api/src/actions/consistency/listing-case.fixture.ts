@@ -78,6 +78,8 @@ export interface ListingCase {
   subtitle?: string;
   shortDescription?: string;
   description?: string;
+  price?: number;
+  adFree?: boolean;
   keywordField?: string;
   keywords: CaseKeyword[];
   competitorNames?: string[];
@@ -109,6 +111,7 @@ const textsOf = (listing: ListingCase): ListingTexts => ({
   subtitle: listing.subtitle ?? null,
   summary: listing.shortDescription ?? listing.subtitle ?? null,
   description: listing.description ?? '',
+  price: listing.price ?? null,
 });
 
 const localizedOf = ({
@@ -240,6 +243,7 @@ const marketOf = (
     active: tracked.filter((keyword) => keyword.country === country),
     competitorNames: listing.competitorNames ?? [],
     ownNames: listing.ownNames ?? [],
+    adFree: listing.adFree ?? false,
     sources,
     view: sources.listings.get(country),
     editedFields: live

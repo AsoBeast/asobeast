@@ -4,6 +4,7 @@ import { HOME_LISTING, NEWEST_FIRST } from '../apps/listing';
 import { PrismaService } from '../prisma/prisma.service';
 import { joinInitialisms, LEGAL_FORMS } from '../scoring/serp-flags';
 import {
+  showsNoAds,
   storeDeveloperNameOf,
   storePackageIdOf,
 } from '../store-providers/raw-facts';
@@ -51,13 +52,29 @@ async function homeListingRaw(
   return snapshot?.raw;
 }
 
-export async function loadOwnNames(
+export interface OwnListing {
+  ownNames: string[];
+  adFree: boolean;
+}
+
+export async function loadOwnListing(
   prisma: PrismaService,
   { id, store, storeAppId }: IdentifiedApp,
-): Promise<string[]> {
-  if (store !== Store.GOOGLE_PLAY) return [];
+): Promise<OwnListing> {
+  if (store !== Store.GOOGLE_PLAY) return { ownNames: [], adFree: false };
   const raw = await homeListingRaw(prisma, id);
-  return storeOwnNames(store, storeDeveloperNameOf(raw), storeAppId);
+  return {
+    ownNames: storeOwnNames(store, storeDeveloperNameOf(raw), storeAppId),
+    adFree: showsNoAds(raw),
+  };
+}
+
+export async function loadOwnNames(
+  prisma: PrismaService,
+  app: IdentifiedApp,
+): Promise<string[]> {
+  const { ownNames } = await loadOwnListing(prisma, app);
+  return ownNames;
 }
 
 export async function loadProvenName(
@@ -69,4 +86,16 @@ export async function loadProvenName(
     storeDeveloperNameOf(raw),
     store === Store.GOOGLE_PLAY ? storeAppId : storePackageIdOf(raw),
   );
+}
+
+export async function loadPaid(
+  prisma: PrismaService,
+  appId: string,
+): Promise<boolean> {
+  const snapshot = await prisma.appSnapshot.findFirst({
+    where: { appId, ...HOME_LISTING },
+    orderBy: NEWEST_FIRST,
+    select: { price: true },
+  });
+  return (snapshot?.price ?? 0) > 0;
 }

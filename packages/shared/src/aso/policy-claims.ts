@@ -1,5 +1,6 @@
 import { listingSegments } from '../listing-segments';
 import { normalizeText, tokenize } from '../text';
+import { contentWordsOf } from './free-words';
 import { namesTheApp, opensWithOwnName } from './own-names';
 
 export type PolicyField = 'title' | 'shortDescription';
@@ -96,7 +97,7 @@ const COMPOUND_HEADS: Readonly<Record<string, ReadonlySet<string>>> = {
 const HYPHEN_COMPOUND = 'free';
 const FIXED_PHRASES: Readonly<Record<string, ReadonlySet<string>>> = {
   best: new Set(['friend', 'friends', 'man', 'western']),
-  top: new Set(['down', 'gear', 'hat', 'model', 'secret', 'spin']),
+  top: new Set(['down', 'gear', 'hat', 'model', 'secret', 'spin', 'up']),
   free: new Set([
     'diving',
     'fall',
@@ -248,4 +249,114 @@ export function policyClaims(
       .flatMap((figure) => figure.exec(text)?.[0] ?? [])
       .map((term) => ({ term, claim: true })),
   ];
+}
+
+const claimedTerms = (keyword: string, ownNames: readonly string[]): string[] =>
+  policyClaims(keyword, 'title', ownNames)
+    .filter(({ claim }) => claim)
+    .map(({ term }) => term.replace(/\s+(?=1$)/, ''));
+
+export const offersFree = (
+  keyword: string,
+  ownNames: readonly string[] = [],
+): boolean => claimedTerms(keyword, ownNames).includes('free');
+
+const UNPROVABLE_TERMS: ReadonlySet<string> = new Set([
+  'best',
+  'top',
+  'number one',
+  '#1',
+]);
+
+const RANKED_FIRST =
+  /(?<![\p{L}\p{N}])(number|no)\.?\s*1(?![\p{L}\p{N}]|\s*(?:to|-|\u2013)\s*\d)/iu;
+
+const firstPlaceClaims = (keyword: string): string[] => {
+  const word = RANKED_FIRST.exec(keyword)?.[1];
+  return word === undefined ? [] : [`${word.toLowerCase()} 1`];
+};
+
+export const unprovableClaims = (
+  keyword: string,
+  ownNames: readonly string[] = [],
+): string[] => [
+  ...claimedTerms(keyword, ownNames).filter((term) =>
+    UNPROVABLE_TERMS.has(term),
+  ),
+  ...firstPlaceClaims(keyword),
+];
+
+export const claimsInTitle = (
+  keyword: string,
+  ownNames: readonly string[] = [],
+): boolean =>
+  offersFree(keyword, ownNames) ||
+  unprovableClaims(keyword, ownNames).length > 0;
+
+const FIRST_PLACE_SIGN = /#\s*1(?![\p{L}\p{N}])/gu;
+const RANKED_TERMS: ReadonlySet<string> = new Set(['best', 'top']);
+const RANKING_SIZE = /^\d{1,3}$/u;
+
+const claimTermsOf = (
+  text: string,
+  ownNames: readonly string[],
+): string[][] => [
+  ...(offersFree(text, ownNames) ? [['free']] : []),
+  ...unprovableClaims(text, ownNames).map((term) => tokenize(term)),
+];
+
+const claimStart = (
+  words: readonly string[],
+  term: readonly string[],
+  ownNames: readonly string[],
+): number => {
+  const context: ClaimContext = {
+    field: 'title',
+    segments: [words.join(' ')],
+    nameSegment: null,
+    ownNames,
+  };
+  return words.findIndex(
+    (_, start) =>
+      term.every((word, offset) => words[start + offset] === word) &&
+      (term.length > 1 ||
+        wordClaim(
+          term[0],
+          {
+            before: words[start - 1],
+            after: words[start + 1],
+            segment: 0,
+            hyphenated: false,
+          },
+          context,
+        )),
+  );
+};
+
+function withoutTermAt(
+  words: readonly string[],
+  term: readonly string[],
+  start: number,
+): string[] {
+  const end = start + term.length;
+  const sized =
+    RANKED_TERMS.has(term.join(' ')) && RANKING_SIZE.test(words[end] ?? '');
+  return [...words.slice(0, start), ...words.slice(sized ? end + 1 : end)];
+}
+
+export function withoutClaims(
+  keyword: string,
+  ownNames: readonly string[] = [],
+): string {
+  if (!claimsInTitle(keyword, ownNames)) return keyword;
+  let words = tokenize(keyword.replace(FIRST_PLACE_SIGN, 'number one '));
+  for (;;) {
+    const [term] = claimTermsOf(words.join(' '), ownNames);
+    if (term === undefined) break;
+    const start = claimStart(words, term, ownNames);
+    if (start === -1) return '';
+    words = withoutTermAt(words, term, start);
+  }
+  const text = words.join(' ');
+  return contentWordsOf(text).length > 0 ? text : '';
 }

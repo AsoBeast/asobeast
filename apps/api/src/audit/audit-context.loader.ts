@@ -5,6 +5,7 @@ import { tokenize, TrackedKeywordItem } from '@asobeast/shared';
 import { storeOwnNames } from '../metadata/own-names';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { Env } from '../config/env';
+import { defaultListingLanguages } from '../keywords/listing-languages';
 import { KeywordFieldService } from '../keywords/keyword-field.service';
 import { KeywordsService } from '../keywords/keywords.service';
 import { MissingListingError } from '../apps/missing-listing';
@@ -13,7 +14,7 @@ import type { KeywordPlacements } from '../metadata/keyword-placements';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScreenshotsService } from '../screenshots/screenshots.service';
 import { pageExtractFacts } from '../store-providers/page-extract-facts';
-import { extractRawFacts } from '../store-providers/raw-facts';
+import { extractRawFacts, showsNoAds } from '../store-providers/raw-facts';
 import { effectiveRun } from './audit-run-state';
 import { AuditAiService } from './audit-ai.service';
 import { readCaptionTexts } from './screenshot-captions';
@@ -44,6 +45,7 @@ export interface AuditApp {
   id: string;
   store: Store;
   country: string;
+  defaultLocalization: string | null;
   name: string | null;
   isCompetitor: boolean;
   storeAppId: string;
@@ -95,6 +97,7 @@ export class AuditContextLoader {
         id: true,
         store: true,
         country: true,
+        defaultLocalization: true,
         name: true,
         isCompetitor: true,
         storeAppId: true,
@@ -396,6 +399,8 @@ export class AuditContextLoader {
       ratingAvg: latest?.ratingAvg ?? null,
       ratingCount: latest?.ratingCount ?? null,
       storeUpdatedAt: latest?.storeUpdatedAt ?? null,
+      paid: (latest?.price ?? 0) > 0,
+      adFree: showsNoAds(latest?.raw),
       now: new Date(),
       rawFacts: facts,
       extract,
@@ -418,6 +423,7 @@ export class AuditContextLoader {
       }),
       brandTokens: tokenize(app.name ?? ''),
       ownNames: storeOwnNames(app.store, facts.developerName, app.storeAppId),
+      languages: defaultListingLanguages(app),
       creative,
       screenshotCaptions,
       run: effectiveRun(insight, new Date()),

@@ -25,6 +25,7 @@ const placementsOf = (
     imported?: string[];
     purpose?: PlacementPurpose;
     others?: TrackedKeywordItem[];
+    adFree?: boolean;
   } = {},
 ): KeywordPlacement[] => {
   const audit = inputs(store, view, {
@@ -42,6 +43,7 @@ const placementsOf = (
       options.imported ?? ['en-US'],
     ),
     ...(options.appName ? { appName: options.appName } : {}),
+    ...(options.adFree === undefined ? {} : { adFree: options.adFree }),
   });
   const built = buildListingAudit(audit);
   return keywordPlacements({
@@ -172,6 +174,175 @@ describe('keywordPlacements', () => {
       expect(inField(placements, 'description').blockedBy).toEqual([]);
     });
   });
+
+  describe('a keyword that offers the app for free', () => {
+    const scanner = (price?: number | null) =>
+      texts({
+        title: 'QR Code & Barcode Scanner PRO',
+        summary: 'Scan and create codes on the go, with no ads',
+        description: 'Scan any code in a second.',
+        price,
+      });
+    const descriptionBlocks = (
+      keyword: string,
+      price?: number | null,
+      adFree?: boolean,
+    ) =>
+      inField(
+        placementsOf(Store.GOOGLE_PLAY, scanner(price), tracked(keyword), {
+          adFree,
+        }),
+        'description',
+      ).blockedBy;
+
+    it('Play: goes into no field of a paid app', () => {
+      const placements = placementsOf(
+        Store.GOOGLE_PLAY,
+        scanner(9.99),
+        tracked('free qr scanner'),
+      );
+
+      expect(placements.map(({ blockedBy }) => blockedBy)).toEqual([
+        ['price-term'],
+        ['price-term'],
+        ['price-term'],
+      ]);
+    });
+
+    it('Play: a price word of another language stays out of a paid description too', () => {
+      expect(descriptionBlocks('lector qr gratis', 9.99)).toEqual([
+        'price-term',
+      ]);
+    });
+
+    it.each([
+      ['free', 0],
+      ['of an unknown price', null],
+      ['without a recorded price', undefined],
+    ])(
+      'Play: still goes into the description of an app that is %s',
+      (_, price) => {
+        expect(descriptionBlocks('free qr scanner', price)).toEqual([]);
+      },
+    );
+
+    it('Play: a paid app may still say it is ad free', () => {
+      expect(descriptionBlocks('ad free qr scanner', 9.99, true)).toEqual([]);
+    });
+  });
+
+  describe('a keyword that promises an app without ads', () => {
+    const quiz = texts({
+      title: 'Brain Trainer',
+      subtitle: 'Daily puzzles',
+      summary: 'Number puzzles for every day',
+      description: 'Thousands of puzzles to train your brain.',
+    });
+    const blocks = (keyword: string, store: Store, adFree?: boolean) =>
+      placementsOf(store, quiz, tracked(keyword), {
+        adFree,
+        keywordField: ['logic'],
+      }).map(({ field, blockedBy }) => [field, blockedBy]);
+
+    it.each([
+      ['shows ads', false],
+      ['says nothing about ads', undefined],
+    ])('Play: goes into no field of an app that %s', (_, adFree) => {
+      expect(blocks('quiz no ads', Store.GOOGLE_PLAY, adFree)).toEqual([
+        ['title', ['ads-claim']],
+        ['shortDescription', ['ads-claim']],
+        ['description', ['ads-claim']],
+      ]);
+    });
+
+    it('Play: still goes into an app that shows no ads', () => {
+      expect(blocks('quiz no ads', Store.GOOGLE_PLAY, true)).toEqual([
+        ['title', []],
+        ['shortDescription', []],
+        ['description', []],
+      ]);
+    });
+
+    it('App Store: goes into the keyword field only, which nobody reads', () => {
+      expect(blocks('quiz no ads', Store.APP_STORE)).toEqual([
+        ['subtitle', ['ads-claim']],
+        ['keywordField', []],
+        ['title', ['ads-claim']],
+      ]);
+    });
+
+    it('leaves every other keyword advised', () => {
+      expect(
+        blocks('quiz offline', Store.GOOGLE_PLAY, false).map(
+          ([, blockedBy]) => blockedBy,
+        ),
+      ).toEqual([[], [], []]);
+    });
+  });
+
+  describe('App Store: a claim nobody can verify', () => {
+    const listing = texts({
+      title: 'WireVPN: Fast VPN Proxy',
+      subtitle: 'Private browsing',
+    });
+    const blocksFor = (keyword: string, field: MetadataField, view = listing) =>
+      inField(
+        placementsOf(Store.APP_STORE, view, tracked(keyword), {
+          keywordField: ['tunnel'],
+        }),
+        field,
+      ).blockedBy;
+
+    it('stays out of the subtitle and the title', () => {
+      expect(blocksFor('best vpn', 'subtitle')).toEqual(['policy-term']);
+      expect(blocksFor('best vpn', 'title')).toEqual(['policy-term']);
+    });
+
+    it('may go into the keyword field, which nobody reads', () => {
+      expect(blocksFor('best vpn', 'keywordField')).toEqual([]);
+    });
+
+    it('blocks a claim of several words only where the field would hold it whole', () => {
+      const titled = (subtitle: string) =>
+        blocksFor(
+          'number one puzzle',
+          'subtitle',
+          texts({ title: 'Number Blocks', subtitle }),
+        );
+
+      expect(titled('Daily challenges')).toEqual([]);
+      expect(titled('Daily number')).toEqual(['policy-term']);
+    });
+
+    it('never blocks the word of a fixed phrase', () => {
+      const quiz = texts({ title: 'Friend Quiz', subtitle: 'Fun for groups' });
+
+      expect(blocksFor('best friend quiz', 'subtitle', quiz)).toEqual([]);
+    });
+
+    it('never blocks the other words of a claim the listing already makes', () => {
+      const claimed = texts({ title: 'Best Planner', subtitle: 'Daily tasks' });
+
+      expect(blocksFor('best habit planner', 'subtitle', claimed)).toEqual([]);
+    });
+  });
+
+  it.each(['no 1 vpn', 'number 1 vpn', 'vpn no. 1'])(
+    'Play: the rank claim in %s goes into the full description only',
+    (keyword) => {
+      const placements = placementsOf(
+        Store.GOOGLE_PLAY,
+        texts({ title: 'WireGuard', summary: 'Private browsing' }),
+        tracked(keyword),
+      );
+
+      expect(inField(placements, 'title').blockedBy).toEqual(['policy-term']);
+      expect(inField(placements, 'shortDescription').blockedBy).toEqual([
+        'policy-term',
+      ]);
+      expect(inField(placements, 'description').blockedBy).toEqual([]);
+    },
+  );
 
   it('Play: a policy term blocks the title and the short description', () => {
     const placements = placementsOf(

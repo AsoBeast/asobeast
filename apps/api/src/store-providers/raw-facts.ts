@@ -20,7 +20,6 @@ export interface RawAppFacts {
   videoUrl: string | null;
   featureGraphicUrl: string | null;
   previewVideoCount: number | null;
-  supportsIpad: boolean;
   developerName: string | null;
   currentVersionScore: number | null;
   currentVersionReviews: number | null;
@@ -41,7 +40,6 @@ const EMPTY_FACTS: RawAppFacts = {
   videoUrl: null,
   featureGraphicUrl: null,
   previewVideoCount: null,
-  supportsIpad: false,
   developerName: null,
   currentVersionScore: null,
   currentVersionReviews: null,
@@ -110,11 +108,6 @@ const categoryNames = (value: unknown): string[] =>
         .map((entry) => asRecord(entry)?.name)
         .filter((name): name is string => typeof name === 'string')
     : [];
-
-const supportsIpad = (raw: unknown): boolean =>
-  stringArray(asRecord(raw)?.supportedDevices).some((device) =>
-    device.startsWith('iPad'),
-  );
 
 export function previewVideoCount(raw: unknown): number | null {
   const extract = asRecord(asRecord(raw)?.pageExtract);
@@ -198,6 +191,9 @@ export function isPaid(raw: unknown): boolean {
   return typeof value === 'number' && value > 0;
 }
 
+export const showsNoAds = (raw: unknown): boolean =>
+  asRecord(raw)?.adSupported === false;
+
 export function currencyOf(raw: unknown): string | null {
   const code = trimmedString(asRecord(raw)?.currency)?.toUpperCase();
   return code !== undefined && CURRENCY_PATTERN.test(code) ? code : null;
@@ -240,7 +236,6 @@ export function extractAppStoreRawFacts(raw: unknown): RawAppFacts {
     videoUrl: null,
     featureGraphicUrl: null,
     previewVideoCount: previewVideoCount(record),
-    supportsIpad: supportsIpad(record),
     developerName: storeDeveloperNameOf(record),
     currentVersionScore: numeric(record.currentVersionScore),
     currentVersionReviews: countOf(record.currentVersionReviewCount),
@@ -267,7 +262,6 @@ export function extractGooglePlayRawFacts(raw: unknown): RawAppFacts {
     videoUrl: nonEmptyString(record.video),
     featureGraphicUrl: nonEmptyString(record.headerImage),
     previewVideoCount: null,
-    supportsIpad: false,
     developerName: storeDeveloperNameOf(record),
     currentVersionScore: null,
     currentVersionReviews: null,

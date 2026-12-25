@@ -62,7 +62,7 @@ describe("trendChartData", () => {
     ).toEqual(["auto", "auto"]);
   });
 
-  it("counts store rule problems from zero with room for one", () => {
+  it("counts text problems from zero with room for one", () => {
     const lint = { metric: "lintErrors", depth: null } as const;
     const points = (values: number[]) =>
       values.map((value, index) => ({
@@ -74,7 +74,7 @@ describe("trendChartData", () => {
     expect(
       trendChartData(trend({ ...lint, points: points([3, 2, 0]) }), done),
     ).toMatchObject({
-      metricLabel: "Store rule problems",
+      metricLabel: "Listing text problems",
       reversed: false,
       domain: [0, 3],
       allowDecimals: false,
