@@ -1123,6 +1123,22 @@ describe('PipelineWorker', () => {
     );
   });
 
+  it('only warns when the hold of a daily run expires', async () => {
+    const { worker, activeWorkspaces, alertsQueue, dailyRunner } = build();
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+    spyOnHeapLog();
+
+    await worker.process(job(JOBS.DAILY_HOLD, {}, 'daily-hold~2026-07-27'));
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      'daily-hold~2026-07-27 expired, so the day completes with the jobs that were queued',
+    );
+    expect(activeWorkspaces.forDailyRun).not.toHaveBeenCalled();
+    expect(alertsQueue.add).not.toHaveBeenCalled();
+    expect(dailyRunner.complete).not.toHaveBeenCalled();
+  });
+
   it('turns the essential alerts on before the flush', async () => {
     const { worker, alertsQueue, defaultAlerts } = build();
 
