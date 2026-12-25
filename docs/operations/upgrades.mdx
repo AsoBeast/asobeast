@@ -30,6 +30,7 @@ Migrations run inside `prisma migrate deploy`, before the API starts, so no requ
 
 - `add_listing_market` rebuilds the snapshot and change event indexes with a plain `CREATE INDEX`. `AppSnapshot` is one of the largest tables of an instance with a long history, so expect that step to take longer there.
 - `index_serp_entries_by_day` indexes the stored search results by day, so the nightly retention job finds expired rows without reading the whole table. It uses `CREATE INDEX CONCURRENTLY`, so an API that still runs against the same database can keep writing. See [The first start waits for an index build](#the-first-start-waits-for-an-index-build).
+- `index_top_ten_search_results` indexes the top ten of every stored search, so the heaviest read of the Keywords page of an app with thousands of keywords no longer opens the table. It is built the same way, and takes about 80 MB of disk for each million stored top ten results.
 
 ## Before you upgrade
 
@@ -39,7 +40,7 @@ Then pull the new image and restart. Watch the API container's first log lines: 
 
 ## The first start waits for an index build
 
-Stored search results are usually the largest table, so on an instance with a long history `index_serp_entries_by_day` can take a while. While it runs the API container answers no health check. Compose may report it as unhealthy, `docker compose up -d --wait` may give up, and the web container may not start.
+Stored search results are usually the largest table, so on an instance with a long history `index_serp_entries_by_day` and `index_top_ten_search_results` can each take a while. While one runs the API container answers no health check. Compose may report it as unhealthy, `docker compose up -d --wait` may give up, and the web container may not start.
 
 Do not restart the stack. Let the build finish, then run `docker compose up -d --wait` again. To follow the build:
 
@@ -186,14 +187,21 @@ This is the recovery to choose when the error comes from the migration meeting y
 
 ### Recover an interrupted index build
 
-Use this when the failed migration is `20261215154104_index_serp_entries_by_day`, for example because the container was restarted during the build or the disk filled up. The next start then reports `P3009` and names it. The migration holds one statement and changes no row, so there is nothing to restore. An interrupted concurrent build can leave an invalid index behind, and the next attempt then fails with `relation "SerpEntry_date_position_idx" already exists`.
+Use this when the failed migration is one of these two, for example because the container was restarted during the build or the disk filled up:
 
-Fix the cause first, then drop the index, mark the migration rolled back and start the stack, which builds the index again:
+| Failed migration | Index to drop |
+| --- | --- |
+| `20261215154104_index_serp_entries_by_day` | `SerpEntry_date_position_idx` |
+| `20261225232544_index_top_ten_search_results` | `SerpEntry_top_ten_idx` |
+
+The next start then reports `P3009` and names the migration. Each of them holds one statement and changes no row, so there is nothing to restore. An interrupted concurrent build can leave an invalid index behind, and the next attempt then fails because the index already exists.
+
+Fix the cause first, then drop the index, mark the migration rolled back and start the stack, which builds the index again. These commands name the second migration. For the first one, put in its two names from the table:
 
 ```bash
 docker compose stop api
-docker compose exec -T postgres psql --username asobeast --dbname asobeast --command 'drop index concurrently if exists "SerpEntry_date_position_idx";'
-docker compose run --rm api npx prisma migrate resolve --rolled-back 20261215154104_index_serp_entries_by_day
+docker compose exec -T postgres psql --username asobeast --dbname asobeast --command 'drop index concurrently if exists "SerpEntry_top_ten_idx";'
+docker compose run --rm api npx prisma migrate resolve --rolled-back 20261225232544_index_top_ten_search_results
 docker compose up -d --wait
 ```
 
