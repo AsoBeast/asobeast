@@ -22,8 +22,18 @@ const build = (failed: string[] = []) => {
     .fn<Promise<unknown>, [FlowJob]>()
     .mockResolvedValue(undefined);
   const remove = jest.fn().mockResolvedValue(1);
-  const appStoreQueue = { getRanges: jest.fn().mockResolvedValue(failed) };
-  const gplayQueue = { getRanges: jest.fn().mockResolvedValue([]) };
+  const detach = jest.fn().mockResolvedValue(true);
+  const storeQueue = (name: string, ids: string[]) => ({
+    name,
+    getRanges: jest.fn().mockResolvedValue(ids),
+    getJob: jest.fn((jobId: string) =>
+      Promise.resolve({
+        removeChildDependency: () => detach(jobId) as unknown,
+      }),
+    ),
+  });
+  const appStoreQueue = storeQueue(QUEUES.APP_STORE, failed);
+  const gplayQueue = storeQueue(QUEUES.GPLAY, []);
   const flow = new DailyFlow(
     { add } as unknown as FlowProducer,
     { remove } as unknown as Queue,
@@ -31,7 +41,7 @@ const build = (failed: string[] = []) => {
     gplayQueue as unknown as Queue,
   );
   const batches = () => add.mock.calls.map(([job]) => job.children ?? []);
-  return { flow, add, remove, batches, appStoreQueue, gplayQueue };
+  return { flow, add, remove, detach, batches, appStoreQueue, gplayQueue };
 };
 
 describe('DailyFlow', () => {
@@ -89,16 +99,18 @@ describe('DailyFlow', () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
-  it('leaves out a job that already failed for good', async () => {
-    const { flow, batches } = build(['daily~check~kw1~2026-07-27']);
+  it('detaches the jobs that failed for good before it releases the hold', async () => {
+    const { flow, add, remove, detach } = build([
+      'daily~check~kw1~2026-07-27',
+      'daily~check~kw1~2026-07-26',
+    ]);
 
     await flow.add(payload, childrenOf(3));
 
-    expect(batches()[0].map((job) => job.opts?.jobId)).toEqual([
-      'daily-hold~2026-07-27',
-      'daily~check~kw0~2026-07-27',
-      'daily~check~kw2~2026-07-27',
-    ]);
+    expect(detach.mock.calls).toEqual([['daily~check~kw1~2026-07-27']]);
+    const [detached] = detach.mock.invocationCallOrder;
+    expect(detached).toBeGreaterThan(add.mock.invocationCallOrder[0]);
+    expect(detached).toBeLessThan(remove.mock.invocationCallOrder[0]);
   });
 
   it('reads every failed job of both stores', async () => {

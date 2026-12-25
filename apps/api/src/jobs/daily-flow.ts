@@ -35,10 +35,7 @@ export class DailyFlow {
     payload: DailyCompletePayload,
     children: FlowJobNode[],
   ): Promise<void> {
-    const queued = [
-      holdNode(payload.date, new Date()),
-      ...(await this.withoutFailed(children)),
-    ];
+    const queued = [holdNode(payload.date, new Date()), ...children];
     for (let start = 0; start < queued.length; start += DAILY_FLOW_BATCH) {
       await this.flowProducer.add(
         {
@@ -51,17 +48,23 @@ export class DailyFlow {
         { queuesOptions: QUEUES_OPTIONS },
       );
     }
+    await this.detachFailed(children);
     await this.pipelineQueue.remove(dailyHoldJobId(payload.date));
   }
 
-  private async withoutFailed(children: FlowJobNode[]): Promise<FlowJobNode[]> {
-    const ids = await Promise.all(
-      [this.appStoreQueue, this.gplayQueue].map((queue) =>
-        queue.getRanges(['failed'], 0, -1),
-      ),
-    );
-    const failed = new Set(ids.flat());
-    return children.filter((child) => !failed.has(child.opts?.jobId ?? ''));
+  private async detachFailed(children: FlowJobNode[]): Promise<void> {
+    for (const queue of [this.appStoreQueue, this.gplayQueue]) {
+      const attached = new Set(
+        children
+          .filter((child) => child.queueName === queue.name)
+          .map((child) => child.opts?.jobId),
+      );
+      const failed = await queue.getRanges(['failed'], 0, -1);
+      for (const jobId of failed.filter((id) => attached.has(id))) {
+        const job = await queue.getJob(jobId);
+        await job?.removeChildDependency();
+      }
+    }
   }
 }
 

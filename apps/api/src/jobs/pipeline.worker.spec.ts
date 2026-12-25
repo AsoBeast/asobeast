@@ -1126,6 +1126,7 @@ describe('PipelineWorker', () => {
   it('only warns when the hold of a daily run expires', async () => {
     const { worker, activeWorkspaces, alertsQueue, dailyRunner } = build();
     const warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+    spyOnHeapLog();
 
     await worker.process(job(JOBS.DAILY_HOLD, {}, 'daily-hold~2026-07-27'));
 
