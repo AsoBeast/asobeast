@@ -10,7 +10,13 @@ import {
   comparableVisibility,
   VisibilityComparison,
 } from './comparable-visibility';
-import { daysBetween, dropOnset } from './drop-onset';
+import {
+  daysBetween,
+  dropConfirmed,
+  dropOnset,
+  keywordsFallConfirmed,
+  OnsetInput,
+} from './drop-onset';
 import { indexedChangesOf } from './indexed-changes';
 import { listedDays } from './listed-days';
 import {
@@ -220,14 +226,38 @@ export function judgedDetection(
   };
 }
 
-export function onsetIn(market: Market, shift: VisibilityShift): string | null {
-  const { app, country } = market;
-  return dropOnset({
-    keywords: app.keywordsByCountry.get(country) ?? [],
-    rankingDays: app.rankingDaysByKeyword,
-    beforeDates: shift.baselineDates,
-    laterDates: shift.laterDates,
-    minDrop: UNEXPLAINED_MIN_VISIBILITY_DROP,
-    recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
-  });
+const onsetInput = (
+  { app, country }: Market,
+  shift: VisibilityShift,
+): OnsetInput => ({
+  keywords: app.keywordsByCountry.get(country) ?? [],
+  rankingDays: app.rankingDaysByKeyword,
+  beforeDates: shift.baselineDates,
+  laterDates: shift.laterDates,
+  minDrop: UNEXPLAINED_MIN_VISIBILITY_DROP,
+  recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
+});
+
+export const onsetIn = (
+  market: Market,
+  shift: VisibilityShift,
+): string | null => dropOnset(onsetInput(market, shift));
+
+export function fallConfirmed(
+  market: Market,
+  shift: VisibilityShift,
+  fallen: readonly ActionDroppedKeyword[],
+  since: string,
+): boolean {
+  return (
+    dropConfirmed(onsetInput(market, shift)) ||
+    keywordsFallConfirmed({
+      keywords: fallen,
+      rankingDays: market.app.rankingDaysByKeyword,
+      beforeDates: [since],
+      laterDates: shift.laterDates.filter((date) => date > since),
+      threshold: market.rankDropThreshold,
+      minKeywords: UNEXPLAINED_MIN_DROPPED_KEYWORDS,
+    })
+  );
 }

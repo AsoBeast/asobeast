@@ -496,6 +496,83 @@ describe('rank.investigate_drop', () => {
     });
   });
 
+  describe('a fall seen on one checked day only', () => {
+    const liveOf = (
+      fallsAt: number,
+      [before, after]: [number, number | null],
+      fallen = KEYWORDS.length,
+    ) =>
+      detectRankInvestigateDrop(
+        actionContext([
+          app(
+            series(CHANGE_OFFSET + 7, (offset, keywordId) =>
+              offset <= fallsAt &&
+              KEYWORDS.findIndex((item) => item.keywordId === keywordId) <
+                fallen
+                ? after
+                : before,
+            ),
+          ),
+        ]),
+        NOW,
+      ).map(({ withheld }) => withheld !== true);
+
+    it('waits for a second day when every keyword left the results', () => {
+      expect(liveOf(0, [2, null])).toEqual([false]);
+      expect(liveOf(1, [2, null])).toEqual([true]);
+    });
+
+    it('waits for a second day when three keywords fell', () => {
+      expect(liveOf(0, [5, 11], 3)).toEqual([false]);
+      expect(liveOf(1, [5, 11], 3)).toEqual([true]);
+    });
+
+    it('holds the fall after an older change while a newer one waits', () => {
+      const fallen = ['kw_1', 'kw_2', 'kw_3'];
+      const detections = detectRankInvestigateDrop(
+        actionContext([
+          app({
+            ...series(21, (offset, keywordId) => {
+              if (offset === 0) return null;
+              return offset <= 12 && fallen.includes(keywordId) ? 9 : 2;
+            }),
+            changeEvents: [change(14), change(5)],
+          }),
+        ]),
+        NOW,
+      );
+
+      expect(
+        detections.map(({ discriminator, withheld }) => ({
+          discriminator,
+          withheld,
+        })),
+      ).toEqual([
+        { discriminator: day(5), withheld: true },
+        { discriminator: day(14), withheld: true },
+      ]);
+    });
+
+    it('keeps the fall away from the unexplained rule while it waits', () => {
+      const blamedOn = (fallsAt: number) =>
+        blamedChangeDay({
+          app: app(
+            series(CHANGE_OFFSET + 7, (offset) =>
+              offset <= fallsAt ? null : 2,
+            ),
+          ),
+          country: 'us',
+          rankDropThreshold: 5,
+          searchChanges: [],
+          now: NOW,
+        });
+
+      expect(blamedOn(0)).toBe(CHANGED_AT);
+      expect(blamedOn(1)).toBe(CHANGED_AT);
+      expect(blamedOn(-1)).toBeNull();
+    });
+  });
+
   describe('when the drop began', () => {
     const fallFrom = (dropOffset: number) =>
       series(17, (offset) => (offset <= dropOffset ? 30 : 2));

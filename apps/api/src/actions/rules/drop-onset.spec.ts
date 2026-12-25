@@ -1,4 +1,10 @@
-import { daysBetween, dropOnset, keywordsOnset } from './drop-onset';
+import {
+  daysBetween,
+  dropConfirmed,
+  dropOnset,
+  keywordsFallConfirmed,
+  keywordsOnset,
+} from './drop-onset';
 import { REGRESSION_RECOVERY_TOLERANCE } from './rank-investigate-drop';
 import {
   rankedSeries,
@@ -28,17 +34,20 @@ const row = (
 const fromIndex = (index: number): number[] =>
   Array.from({ length: DAYS - index }, (_, offset) => index + offset);
 
-const onsetOf = (positions: RankedPositions, minDrop = 5): string | null => {
+const inputOf = (positions: RankedPositions, minDrop: number) => {
   const series = rankedSeries('us', positions, FROM);
-  return dropOnset({
+  return {
     keywords: series.trackedKeywords,
     rankingDays: series.rankingDaysByKeyword,
     beforeDates: BEFORE,
     laterDates: LATER,
     minDrop,
     recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
-  });
+  };
 };
+
+const onsetOf = (positions: RankedPositions, minDrop = 5): string | null =>
+  dropOnset(inputOf(positions, minDrop));
 
 const four = (positions: readonly (number | undefined)[]): RankedPositions => ({
   kw_1: positions,
@@ -123,6 +132,64 @@ describe('dropOnset', () => {
   });
 });
 
+const missedOnNewestDay = (checked: number): RankedPositions =>
+  Object.fromEntries(
+    Array.from({ length: 8 }, (_, index) => {
+      const positions = row(fromIndex(DAYS - 2));
+      if (index >= checked) positions[DAYS - 1] = undefined;
+      return [`kw_${index + 1}`, positions];
+    }),
+  );
+
+describe('dropConfirmed', () => {
+  const [LOW, NEAR, HIGH] = [30, 3, 2];
+  const confirmed = (...newest: number[]): boolean =>
+    dropConfirmed(
+      inputOf(
+        four([
+          ...Array.from({ length: DAYS - newest.length }, () => HIGH),
+          ...newest,
+        ]),
+        20,
+      ),
+    );
+
+  it('keeps a confirmed fall through a day the fallen keyword was not checked', () => {
+    const fallen = row(fromIndex(DAYS - 3));
+    fallen[DAYS - 1] = undefined;
+    const steady = row([]);
+
+    expect(
+      dropConfirmed(
+        inputOf({ kw_1: fallen, kw_2: steady, kw_3: steady, kw_4: steady }, 5),
+      ),
+    ).toBe(true);
+  });
+
+  it('needs more than half of the keywords on a day that missed some', () => {
+    const confirmedWith = (checked: number): boolean =>
+      dropConfirmed(inputOf(missedOnNewestDay(checked), 20));
+
+    expect(confirmedWith(4)).toBe(false);
+    expect(confirmedWith(5)).toBe(true);
+  });
+
+  it('needs a second low day', () => {
+    expect(confirmed(LOW)).toBe(false);
+    expect(confirmed(LOW, LOW)).toBe(true);
+  });
+
+  it('keeps a fall that hovers at the threshold for one day', () => {
+    expect(confirmed(LOW, NEAR, LOW)).toBe(true);
+    expect(confirmed(LOW, NEAR, NEAR, LOW)).toBe(false);
+  });
+
+  it('needs the newest day to be low, with no recovery between', () => {
+    expect(confirmed(LOW, LOW, NEAR)).toBe(false);
+    expect(confirmed(LOW, HIGH, LOW)).toBe(false);
+  });
+});
+
 describe('keywordsOnset', () => {
   const onsetFor = (count: number): string | null => {
     const fallen = row(fromIndex(10), 20, 35);
@@ -197,6 +264,26 @@ describe('keywordsOnset', () => {
     expect(
       onsetOver({ kw_1: fell(), kw_2: fell(), kw_3: emptied }, listedNone),
     ).toBe(dateAt(10));
+  });
+});
+
+describe('keywordsFallConfirmed', () => {
+  it('needs more than half of the fallen keywords on a day that missed some', () => {
+    const confirmedWith = (checked: number): boolean => {
+      const series = rankedSeries('us', missedOnNewestDay(checked), FROM);
+      return keywordsFallConfirmed({
+        keywords: series.trackedKeywords,
+        rankingDays: series.rankingDaysByKeyword,
+        beforeDates: BEFORE,
+        laterDates: LATER,
+        threshold: 5,
+        minKeywords: 3,
+      });
+    };
+
+    expect(confirmedWith(3)).toBe(false);
+    expect(confirmedWith(4)).toBe(false);
+    expect(confirmedWith(5)).toBe(true);
   });
 });
 

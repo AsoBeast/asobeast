@@ -19,7 +19,13 @@ import {
 } from './comparable-visibility';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
 import { searchChangedSince } from '../search-change-window';
-import { daysBetween, dropOnset, keywordsOnset } from './drop-onset';
+import {
+  daysBetween,
+  dropConfirmed,
+  dropOnset,
+  keywordsFallConfirmed,
+  keywordsOnset,
+} from './drop-onset';
 import { listedDays } from './listed-days';
 import { indexedChangesOf, REGRESSION_INDEXED_FIELDS } from './indexed-changes';
 import { windowStart } from './window';
@@ -178,34 +184,49 @@ interface Comparison {
   observedDays: number;
 }
 
-function onsetOf(
+interface FallReading {
+  onset: string | null;
+  confirmed: boolean;
+}
+
+function fallReading(
   { app, country, rankDropThreshold }: ChangeMarket,
   { beforeDates, laterDates, visibilityFell, dropped }: Comparison,
-): string | null {
+): FallReading {
   const shared = {
     rankingDays: app.rankingDaysByKeyword,
     beforeDates,
     laterDates,
   };
-  const onsets = [
-    visibilityFell
-      ? dropOnset({
-          ...shared,
-          keywords: activeKeywords(app, country),
-          minDrop: REGRESSION_MIN_VISIBILITY_DROP,
-          recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
-        })
-      : null,
-    dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS
-      ? keywordsOnset({
-          ...shared,
-          keywords: dropped,
-          threshold: rankDropThreshold,
-          minKeywords: REGRESSION_MIN_DROPPED_KEYWORDS,
-        })
-      : null,
-  ].filter((onset): onset is string => onset !== null);
-  return onsets.sort()[0] ?? null;
+  const readings: FallReading[] = [];
+  if (visibilityFell) {
+    const input = {
+      ...shared,
+      keywords: activeKeywords(app, country),
+      minDrop: REGRESSION_MIN_VISIBILITY_DROP,
+      recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
+    };
+    readings.push({ onset: dropOnset(input), confirmed: dropConfirmed(input) });
+  }
+  if (dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS) {
+    const input = {
+      ...shared,
+      keywords: dropped,
+      threshold: rankDropThreshold,
+      minKeywords: REGRESSION_MIN_DROPPED_KEYWORDS,
+    };
+    readings.push({
+      onset: keywordsOnset(input),
+      confirmed: keywordsFallConfirmed(input),
+    });
+  }
+  const onsets = readings.flatMap(({ onset }) =>
+    onset === null ? [] : [onset],
+  );
+  return {
+    onset: onsets.sort()[0] ?? null,
+    confirmed: readings.some(({ confirmed }) => confirmed),
+  };
 }
 
 const followsWithin = (changeDate: string, onset: string): boolean =>
@@ -217,12 +238,23 @@ const latestChangeBy = (
   onset: string,
 ): string | undefined => changeDays.find((day) => day.date <= onset)?.date;
 
+interface JudgedChange {
+  detection: DetectedAction;
+  attributed: boolean;
+}
+
+const waiting = (subject: Omit<DetectedAction, 'terms'>): DetectedAction => ({
+  ...subject,
+  terms: NO_TERMS,
+  withheld: true,
+});
+
 function detectForChange(
   market: ChangeMarket,
   points: readonly ActionVisibilityPoint[],
   change: ChangeDay,
   changeDays: readonly ChangeDay[],
-): DetectedAction | null {
+): JudgedChange | null {
   const { app, country, searchChanges, now } = market;
   const before = points.filter((point) => point.date < change.date);
   const after = points.filter((point) => point.date >= change.date);
@@ -267,7 +299,7 @@ function detectForChange(
     discriminator: change.date,
     evidence: dropEvidence(market, change, comparison, dropped),
   };
-  if (held) return { ...subject, terms: NO_TERMS, withheld: true };
+  if (held) return { detection: waiting(subject), attributed: false };
   return attributed(market, subject, {
     beforeDates,
     laterDates: after.map((point) => point.date),
@@ -282,8 +314,8 @@ function attributed(
   market: ChangeMarket,
   subject: ChangeSubject,
   comparison: Comparison,
-): DetectedAction | null {
-  const onset = onsetOf(market, comparison);
+): JudgedChange | null {
+  const { onset, confirmed } = fallReading(market, comparison);
   const { changedAt } = subject.evidence;
   if (
     onset === null ||
@@ -292,10 +324,15 @@ function attributed(
   ) {
     return null;
   }
-  return liveDetection(subject, comparison.observedDays);
+  return {
+    detection: confirmed
+      ? liveDetection(subject, comparison.observedDays)
+      : waiting(subject),
+    attributed: true,
+  };
 }
 
-function detectInCountry(market: ChangeMarket): DetectedAction[] {
+function judgeCountry(market: ChangeMarket): JudgedChange[] {
   const { app, country, now } = market;
   const changeDays = indexedChangeDays(
     indexedChangesOf(app, country),
@@ -305,24 +342,29 @@ function detectInCountry(market: ChangeMarket): DetectedAction[] {
   const points = (app.visibilityByCountry.get(country) ?? [])
     .slice()
     .sort((left, right) => left.date.localeCompare(right.date));
-  let blamed = false;
+  let blamed: JudgedChange | null = null;
   return changeDays.flatMap((change) => {
-    const detection = detectForChange(market, points, change, changeDays);
-    if (detection === null) return [];
-    if (detection.withheld) return [detection];
-    if (blamed) return [];
-    blamed = true;
-    return [detection];
+    const judged = detectForChange(market, points, change, changeDays);
+    if (judged === null) return [];
+    if (!judged.attributed) return [judged];
+    if (blamed === null) {
+      blamed = judged;
+      return [judged];
+    }
+    return blamed.detection.withheld
+      ? [{ ...judged, detection: waiting(judged.detection) }]
+      : [];
   });
 }
 
+const detectInCountry = (market: ChangeMarket): DetectedAction[] =>
+  judgeCountry(market).map(({ detection }) => detection);
+
 export function blamedChangeDay(market: ChangeMarket): string | null {
-  const blamed = detectInCountry(market).find(
-    (detection) => detection.withheld !== true,
-  );
+  const blamed = judgeCountry(market).find(({ attributed }) => attributed);
   return blamed === undefined
     ? null
-    : (blamed.evidence as RankInvestigateDropEvidence).changedAt;
+    : (blamed.detection.evidence as RankInvestigateDropEvidence).changedAt;
 }
 
 export function detectRankInvestigateDrop(
