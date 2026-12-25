@@ -23,6 +23,7 @@ import { QuotaService } from '../auth/quota.service';
 import { ActiveWorkspaces } from './active-workspaces';
 import { CheckedToday } from './checked-today';
 import { DailyCapacity } from './daily-capacity.service';
+import { DailyFlow } from './daily-flow';
 import {
   DailyTargetsCollector,
   type KeywordTarget,
@@ -165,7 +166,7 @@ describe('PipelineService', () => {
     service: new PipelineService(
       appStoreQueue as unknown as Queue,
       gplayQueue as unknown as Queue,
-      flowProducer as unknown as FlowProducer,
+      new DailyFlow(flowProducer as unknown as FlowProducer),
       prisma as PrismaService,
       categoryRanks as unknown as CategoryRanksService,
       new DailyCategoryBuckets(
