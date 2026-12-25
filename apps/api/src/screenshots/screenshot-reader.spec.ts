@@ -1,4 +1,6 @@
+import { Logger } from '@nestjs/common';
 import { Store } from '@prisma/client';
+import { TimedOutError } from '../common/async/with-timeout';
 import { ScreenshotFetchError } from '../store-providers/errors';
 import type { ScreenshotImageSource } from '../store-providers/screenshot-image.source';
 import { OCR_LANGUAGES, ocrLanguagesFor, ocrRecipe } from './ocr-languages';
@@ -146,7 +148,10 @@ const build = (
 };
 
 describe('ScreenshotReader.read', () => {
+  let warn: jest.SpyInstance;
+
   beforeEach(() => {
+    warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
     prepare.mockReset().mockResolvedValue({
       height: 2341,
       passes: [
@@ -155,6 +160,8 @@ describe('ScreenshotReader.read', () => {
       ],
     });
   });
+
+  afterEach(() => warn.mockRestore());
 
   it('copies a cached read without downloading or reading the image', async () => {
     const { reader, updated, download, recognize } = build({
@@ -281,6 +288,80 @@ describe('ScreenshotReader.read', () => {
     await reader.read('snap_1');
 
     expect(updated()).toEqual([[1, 'failed', undefined]]);
+  });
+
+  it('keeps the caption of the first pass when the second takes too long', async () => {
+    const { reader, updated, store, recognize } = build({
+      rows: [pendingRow(1)],
+    });
+    recognize
+      .mockResolvedValueOnce(HEADLINE)
+      .mockRejectedValueOnce(new TimedOutError('too long'));
+
+    await reader.read('snap_1');
+
+    expect(store).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'read', caption: 'Track every habit' }),
+    );
+    expect(updated()).toEqual([[1, 'read', 'Track every habit']]);
+    expect(warn.mock.calls).toEqual([
+      [
+        `screenshot 1 of snapshot snap_1 (${asset(1)}) took too long to read in its sauvola pass`,
+      ],
+    ]);
+  });
+
+  it('keeps the caption of the second pass when the first takes too long', async () => {
+    const { reader, updated, store, recognize } = build({
+      rows: [pendingRow(1)],
+    });
+    recognize
+      .mockRejectedValueOnce(new TimedOutError('too long'))
+      .mockResolvedValueOnce(HEADLINE);
+
+    await reader.read('snap_1');
+
+    expect(store).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'read', caption: 'Track every habit' }),
+    );
+    expect(updated()).toEqual([[1, 'read', 'Track every habit']]);
+  });
+
+  it('stores a blank when the only pass that answered found nothing', async () => {
+    const { reader, updated, store, recognize } = build({
+      rows: [pendingRow(1)],
+    });
+    recognize
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new TimedOutError('too long'));
+
+    await reader.read('snap_1');
+
+    expect(store).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'blank', caption: null }),
+    );
+    expect(updated()).toEqual([[1, 'blank', null]]);
+  });
+
+  it('marks only the screenshot no pass could read and goes on', async () => {
+    const { reader, updated, store, recognize, captionChanges } = build();
+    recognize
+      .mockRejectedValueOnce(new TimedOutError('too long'))
+      .mockRejectedValueOnce(new TimedOutError('too long'));
+
+    await reader.read('snap_1');
+
+    expect(updated()).toEqual([
+      [1, 'failed', undefined],
+      [2, 'read', 'Track every habit'],
+    ]);
+    expect(store).toHaveBeenCalledTimes(1);
+    expect(captionChanges.record).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls).toEqual([
+      [
+        `screenshot 1 of snapshot snap_1 (${asset(1)}) took too long to read in its otsu and sauvola pass`,
+      ],
+    ]);
   });
 
   it('throws when the engine fails so the job is retried', async () => {
