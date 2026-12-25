@@ -57,7 +57,7 @@ export class DailyFlow {
   private async withoutFailed(children: FlowJobNode[]): Promise<FlowJobNode[]> {
     const ids = await Promise.all(
       [this.appStoreQueue, this.gplayQueue].map((queue) =>
-        queue.getRanges(['failed']),
+        queue.getRanges(['failed'], 0, -1),
       ),
     );
     const failed = new Set(ids.flat());

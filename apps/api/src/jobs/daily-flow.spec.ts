@@ -10,13 +10,10 @@ const payload = {
   reviews: 0,
 };
 
-const childrenOf = (
-  count: number,
-  queueName: string = QUEUES.APP_STORE,
-): FlowJob[] =>
+const childrenOf = (count: number): FlowJob[] =>
   Array.from({ length: count }, (_, index) => ({
     name: JOBS.CHECK_KEYWORD,
-    queueName,
+    queueName: QUEUES.APP_STORE,
     opts: { jobId: `daily~check~kw${index}~2026-07-27` },
   }));
 
@@ -25,16 +22,16 @@ const build = (failed: string[] = []) => {
     .fn<Promise<unknown>, [FlowJob]>()
     .mockResolvedValue(undefined);
   const remove = jest.fn().mockResolvedValue(1);
-  const storeQueue = (ids: string[]) =>
-    ({ getRanges: jest.fn().mockResolvedValue(ids) }) as unknown as Queue;
+  const appStoreQueue = { getRanges: jest.fn().mockResolvedValue(failed) };
+  const gplayQueue = { getRanges: jest.fn().mockResolvedValue([]) };
   const flow = new DailyFlow(
     { add } as unknown as FlowProducer,
     { remove } as unknown as Queue,
-    storeQueue(failed),
-    storeQueue([]),
+    appStoreQueue as unknown as Queue,
+    gplayQueue as unknown as Queue,
   );
   const batches = () => add.mock.calls.map(([job]) => job.children ?? []);
-  return { flow, add, remove, batches };
+  return { flow, add, remove, batches, appStoreQueue, gplayQueue };
 };
 
 describe('DailyFlow', () => {
@@ -102,5 +99,14 @@ describe('DailyFlow', () => {
       'daily~check~kw0~2026-07-27',
       'daily~check~kw2~2026-07-27',
     ]);
+  });
+
+  it('reads every failed job of both stores', async () => {
+    const { flow, appStoreQueue, gplayQueue } = build();
+
+    await flow.add(payload, childrenOf(1));
+
+    expect(appStoreQueue.getRanges).toHaveBeenCalledWith(['failed'], 0, -1);
+    expect(gplayQueue.getRanges).toHaveBeenCalledWith(['failed'], 0, -1);
   });
 });

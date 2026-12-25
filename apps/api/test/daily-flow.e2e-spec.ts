@@ -98,9 +98,9 @@ describe('Daily flow in batches (e2e)', () => {
     expect(harness.storeJobs.handle).toHaveBeenCalledTimes(600);
   });
 
-  it('completes a day queued again after a job failed for good', async () => {
+  it('completes a day queued again after several jobs failed for good', async () => {
     harness.storeJobs.handle.mockImplementation((job: Job) =>
-      (job.data as { index: number }).index === 0
+      (job.data as { index: number }).index < 8
         ? Promise.reject(new Error('gone'))
         : Promise.resolve(),
     );
