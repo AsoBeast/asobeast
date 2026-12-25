@@ -16,7 +16,6 @@ describe('The top ten index (e2e)', () => {
 
   beforeAll(async () => {
     prisma = testDb();
-    await prisma.$executeRaw`DELETE FROM "Keyword" WHERE id LIKE 'top-ten-%'`;
     await prisma.$executeRaw`
       INSERT INTO "Keyword" (id, text, store, country)
       SELECT 'top-ten-' || k, 'top ten phrase ' || k, 'APP_STORE', 'us'
@@ -31,7 +30,6 @@ describe('The top ten index (e2e)', () => {
   });
 
   afterAll(async () => {
-    await prisma.$executeRaw`DELETE FROM "Keyword" WHERE id LIKE 'top-ten-%'`;
     await prisma.$disconnect();
   });
 
