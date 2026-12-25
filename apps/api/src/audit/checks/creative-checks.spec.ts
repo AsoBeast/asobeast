@@ -38,6 +38,20 @@ describe('screenshots-count', () => {
     expect(count?.detail).not.toContain('of 10');
   });
 
+  it('writes a single screenshot in the singular', () => {
+    const playShot = checkOf(
+      screenshotChecks(
+        playContext({
+          facts: { screenshotUrls: shots(1), screenshotCount: 1 },
+        }),
+      ),
+      'screenshots-count',
+    );
+    expect(playShot?.detail).toBe(
+      '1 screenshot was found across device types; Google Play shows up to 8 per device type.',
+    );
+  });
+
   it.each([
     [0, 0],
     [1, 2],
@@ -69,7 +83,6 @@ describe('screenshots-count', () => {
   });
 
   it.each([
-    [0, 0],
     [1, 5],
     [2, 5],
     [3, 10],
@@ -79,7 +92,6 @@ describe('screenshots-count', () => {
       const result = screenshotChecks(
         appStoreContext({
           facts: {
-            supportsIpad: true,
             screenshotCount: 8,
             screenshotUrls: shots(8),
             ipadScreenshotCount: ipad,
@@ -88,6 +100,23 @@ describe('screenshots-count', () => {
       );
 
       expect(checkOf(result, 'screenshots-ipad')?.score).toBe(score);
+    },
+  );
+
+  it.each([null, 0])(
+    'never tells an app with %s iPad screenshots that it runs on iPad',
+    (ipadScreenshotCount) => {
+      const result = screenshotChecks(
+        appStoreContext({
+          facts: {
+            screenshotCount: 8,
+            screenshotUrls: shots(8),
+            ipadScreenshotCount,
+          },
+        }),
+      );
+
+      expect(checkOf(result, 'screenshots-ipad')).toBeUndefined();
     },
   );
 
@@ -253,7 +282,7 @@ describe('screenshots-captions', () => {
       checkOf(screenshotChecks(context), 'screenshots-captions'),
     ).toMatchObject({
       score: 0,
-      detail: '0 of the first 1 screenshots carry a readable caption.',
+      detail: '0 of the first 1 screenshot carry a readable caption.',
     });
   });
 

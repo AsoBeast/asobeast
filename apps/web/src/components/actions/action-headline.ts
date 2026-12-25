@@ -14,6 +14,7 @@ import {
   pluralize,
 } from "@/lib/format";
 import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
+import { waitsToChange } from "./action-waiting";
 
 export const CHANGE_FIELD_WORD: Record<ChangeField, string> = {
   title: "title",
@@ -82,6 +83,9 @@ export function actionHeadline(item: ActionItem): string {
   if (asksPossibleBrand(evidence)) {
     return `Check whether ${subject} is another app's name`;
   }
+  if (waitsToChange(item)) {
+    return `Leave your listing as it is for ${subject}`;
+  }
 
   switch (evidence.rule) {
     case "keyword.add_uncovered":
@@ -113,13 +117,13 @@ export function actionHeadline(item: ActionItem): string {
     case "reviews.reply_negative":
       return `Reply to ${pluralize(evidence.unanswered, "unanswered low review")}`;
     case "listing.ship_update":
-      return `Ship an update: your listing is ${formatMeasure(evidence.daysSinceUpdate)} days old`;
+      return `Ship an update: the last one was ${formatMeasure(evidence.daysSinceUpdate)} days ago`;
     case "conversion.investigate_drop":
       return `Fewer Get taps while page views held in ${evidence.country.toUpperCase()}`;
     case "listing.cpp_underperforms":
       return `"${evidence.pageTitle}" converts below your default product page`;
     case "metadata.fix_lint":
-      return `Fix ${pluralize(evidence.issues.length, "store rule problem")} in your ${METADATA_FIELD_LABELS[evidence.field].toLowerCase()}`;
+      return `Fix ${pluralize(evidence.issues.length, "text problem")} in your ${METADATA_FIELD_LABELS[evidence.field].toLowerCase()}`;
     default: {
       const never: never = evidence;
       return never;

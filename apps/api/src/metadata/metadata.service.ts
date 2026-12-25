@@ -11,7 +11,7 @@ import {
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { competitorNames } from './competitor-names';
-import { loadOwnNames, loadProvenName } from './own-names';
+import { loadOwnListing, loadProvenName } from './own-names';
 import { LoadedCoverage, loadCoverageSources } from './coverage-sources';
 import {
   draftedListing,
@@ -183,12 +183,12 @@ export class MetadataService {
     if (market !== app.country) {
       assertStorefront(app.store, market);
     }
-    const [active, competitors, ownNames] = await Promise.all([
+    const [active, competitors, { ownNames, adFree }] = await Promise.all([
       listings
         ? listings.active.filter((item) => item.country === market)
         : this.activeKeywords(app, country),
       competitorNames(this.prisma, appId),
-      loadOwnNames(this.prisma, app),
+      loadOwnListing(this.prisma, app),
     ]);
     const loaded = listings
       ? {
@@ -213,6 +213,7 @@ export class MetadataService {
       active,
       competitorNames: competitors,
       ownNames,
+      adFree,
       sources,
       view,
       editedFields: draft ? editedFields(loaded.view, view) : new Set(),

@@ -166,6 +166,7 @@ describe('buildListingAudit', () => {
       competitorNames: ['Snapseed'],
       trackedKeywords: ['photo editor', 'collage maker'],
       ownNames: [],
+      languages: [],
     });
   });
 
@@ -203,5 +204,50 @@ describe('buildListingAudit', () => {
     const rows = actionCoverageOf(built);
     expect(rows[0]).toEqual({ ...built.coverage[0], strongSplit: true });
     expect(rows[1]).toBe(built.coverage[1]);
+  });
+});
+
+describe('the language of the judged listing', () => {
+  const treino = texts({
+    title: 'Treino em Casa',
+    subtitle: 'Fique em forma sem academia',
+    summary: 'Fique em forma sem academia e em pouco tempo',
+  });
+  const repeats = (
+    overrides: Parameters<typeof inputs>[2],
+    store: Store = Store.APP_STORE,
+  ) =>
+    buildListingAudit(
+      inputs(store, treino, {
+        sources: { ...sourcesOf(treino), listings: new Map([['br', treino]]) },
+        ...overrides,
+      }),
+    )
+      .fields.flatMap((field) => field.issues)
+      .filter(({ rule }) =>
+        ['repeats-title-word', 'keyword-stuffing'].includes(rule),
+      )
+      .map(({ offendingText }) => offendingText);
+  const app = (store: Store) => ({
+    store,
+    country: 'br',
+    defaultLocalization: null,
+  });
+
+  it.each([Store.APP_STORE, Store.GOOGLE_PLAY])(
+    '%s: a Portuguese listing may repeat a Portuguese filler word',
+    (store) => {
+      expect(repeats({ app: app(store), market: 'br' }, store)).toEqual([]);
+    },
+  );
+
+  it('App Store: reads the language of the localization it judges', () => {
+    expect(
+      repeats({
+        app: app(Store.APP_STORE),
+        market: 'br',
+        localization: 'en-GB',
+      }),
+    ).toEqual(['em']);
   });
 });

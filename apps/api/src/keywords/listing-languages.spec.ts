@@ -54,10 +54,42 @@ describe('defaultListingLanguages', () => {
     );
   });
 
+  it.each([
+    ['us', 'en-US', ['en']],
+    ['ca', 'en-CA', ['en']],
+    ['ch', 'de', ['de']],
+  ])(
+    'reads the known default of a listing in %s (%s) in its own language only',
+    (country, localization, languages) => {
+      expect(defaultListingLanguages(app(country, localization))).toEqual(
+        languages,
+      );
+    },
+  );
+
+  it.each([
+    ['us', ['en']],
+    ['ca', ['fr', 'en']],
+    ['ch', ['de', 'fr', 'it']],
+  ])(
+    'reads a listing in %s whose default is unknown with every language of the market',
+    (country, languages) => {
+      expect(defaultListingLanguages(app(country, null))).toEqual(languages);
+    },
+  );
+
   it('reads another market with its own languages', () => {
     expect(defaultListingLanguages(app('de', 'en-GB'), 'at')).toEqual(
       listingLanguages(Store.APP_STORE, 'at'),
     );
+  });
+
+  it('reads another market with all its languages when it shares the default', () => {
+    expect(defaultListingLanguages(app('de', 'de'), 'ch')).toEqual([
+      'de',
+      'fr',
+      'it',
+    ]);
   });
 
   it('reads a google play listing with the market languages', () => {

@@ -7,10 +7,10 @@ const REPEAT_RULES: ReadonlyMap<string, string> = new Map([
 ]);
 const LISTED_WORDS = 6;
 
+export const isRepeatRule = (rule: string): boolean => REPEAT_RULES.has(rule);
+
 const repeatedWord = (issue: LintIssue): string | null =>
-  REPEAT_RULES.has(issue.rule) && issue.offendingText
-    ? issue.offendingText
-    : null;
+  isRepeatRule(issue.rule) && issue.offendingText ? issue.offendingText : null;
 
 function wordsSentence(words: readonly string[], field: string): string {
   const quoted = words.map((word) => `"${word}"`);

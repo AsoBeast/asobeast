@@ -111,6 +111,59 @@ describe('reviews.investigate_theme', () => {
     });
   });
 
+  const complaining = (text: string, name = 'Nova Launcher') =>
+    app({
+      name,
+      reviews: [
+        ...versionReviews(CURRENT, text, 4, 8),
+        ...versionReviews(PREVIOUS, 'nice planner', 0, 8),
+      ],
+    });
+
+  it('never opens a theme that only names the app or its kind', () => {
+    for (const text of ['nova', 'game', 'nova launcher', 'games']) {
+      expect(
+        detectReviewsInvestigateTheme(context([complaining(text)]), NOW),
+      ).toEqual([]);
+    }
+  });
+
+  it('keeps a complaint whole when it begins with the app or its kind', () => {
+    expect(
+      themes(
+        detectReviewsInvestigateTheme(
+          context([complaining('game crashes')]),
+          NOW,
+        ),
+      ),
+    ).toEqual(['game crashes']);
+    expect(
+      themes(
+        detectReviewsInvestigateTheme(
+          context([complaining('sync fails', 'Cloud Sync')]),
+          NOW,
+        ),
+      ),
+    ).toEqual(['sync fails']);
+  });
+
+  it('lets go of a stored theme that only names the app', () => {
+    const waiting = (theme: string) =>
+      detectReviewsInvestigateTheme(
+        context([
+          app({
+            name: 'Nova Launcher',
+            reviews: versionReviews(CURRENT, 'fine', 0, 2),
+            storedThemes: new Set([`${theme}~${CURRENT}`]),
+          }),
+        ]),
+        NOW,
+      );
+
+    expect(themes(waiting('crashes'))).toEqual(['crashes']);
+    expect(waiting('nova')).toEqual([]);
+  });
+
   it('discriminates by theme and version so a later return is a new action', () => {
     const detections = detectReviewsInvestigateTheme(context([app()]), NOW);
     const crash = detections.find(

@@ -205,7 +205,6 @@ describe("actionSteps", () => {
         }),
       ).toEqual([
         'No field takes "free vpn" cleanly (a store policy term); keep tracking it as it is or pause it',
-        COVERED_STEP,
       ]);
     });
 
@@ -217,6 +216,36 @@ describe("actionSteps", () => {
         })[0],
       ).toBe(
         'No field takes "vpn gratuit" cleanly (a word about the price); keep tracking it as it is or pause it',
+      );
+    });
+
+    it("never offers a promise of no ads to an app that shows them", () => {
+      expect(
+        actionSteps({
+          ...placed("free sudoku no ads", "GOOGLE_PLAY", []),
+          evidence: { ...evidence, blockedBy: ["ads-claim"] },
+        })[0],
+      ).toBe(
+        'No field takes "free sudoku no ads" cleanly (a promise of no ads that your store page does not confirm); keep tracking it as it is or pause it',
+      );
+    });
+
+    it("asks for a second look when the field is written in another script", () => {
+      const [, step] = actionSteps({
+        ...placed("თარჯიმანი", "GOOGLE_PLAY", [
+          {
+            field: "description",
+            words: "თარჯიმანი",
+            needs: 10,
+            free: 400,
+            room: true,
+            otherScript: true,
+          },
+        ]),
+      });
+
+      expect(step).toBe(
+        'Add "თარჯიმანი" to the full description. The text around it is in another script, so add it only if people in this market read both',
       );
     });
 
@@ -242,6 +271,24 @@ describe("actionSteps", () => {
       ).toEqual(steps);
     });
 
+    it.each([
+      ["APP_STORE", "title and subtitle"],
+      ["GOOGLE_PLAY", "title and short description"],
+    ] as const)(
+      "says which %s fields cannot take a keyword another field holds",
+      (store, fields) => {
+        expect(
+          actionSteps({
+            ...push,
+            scope: { ...push.scope, keywordText: "quiz no ads", store },
+            evidence: { ...pushEvidence, blockedBy: ["ads-claim"] },
+          })[0],
+        ).toBe(
+          `Your ${fields} cannot take "quiz no ads" cleanly (a promise of no ads that your store page does not confirm); keep tracking it as it is or pause it`,
+        );
+      },
+    );
+
     it("asks to wait while the keyword's move is not live", () => {
       expect(
         actionSteps({
@@ -250,7 +297,6 @@ describe("actionSteps", () => {
         }),
       ).toEqual([
         'Wait for the listing change that moves "habit tracker" out of the keyword field to go live; AsoBeast can advise it again if the change never goes out and the keyword still needs it',
-        COVERED_STEP,
       ]);
     });
 
@@ -453,7 +499,7 @@ describe("actionSteps", () => {
     });
   });
 
-  it("turns each store rule problem into a step before shipping the fix", () => {
+  it("turns each text problem into a step before shipping the fix", () => {
     const lint = ACTIONS.find((item) => item.id === "act-lint")!;
     const evidence = lint.evidence!;
     if (evidence.rule !== "metadata.fix_lint") throw new Error("fixture");
@@ -475,6 +521,38 @@ describe("actionSteps", () => {
       CONFIRMATION_STEP,
     ]);
   });
+
+  it.each([
+    [
+      "subtitle",
+      "repeats-title-word",
+      '"focus" already appears in the title. Replace it in the subtitle only if the text still reads well without it',
+    ],
+    [
+      "keywordField",
+      "repeats-title-word",
+      '"focus" already appears in the title. Take it out of the keyword field',
+    ],
+  ] as const)(
+    "says what to do with a repeated word in the %s",
+    (field, rule, step) => {
+      const lint = ACTIONS.find((item) => item.id === "act-lint")!;
+      const evidence = lint.evidence!;
+      if (evidence.rule !== "metadata.fix_lint") throw new Error("fixture");
+      const repeat = {
+        rule,
+        message: '"focus" already appears in the title.',
+        offendingText: "focus",
+      };
+
+      expect(
+        actionSteps({
+          ...lint,
+          evidence: { ...evidence, field, issues: [repeat] },
+        })[0],
+      ).toBe(step);
+    },
+  );
 
   it("sends unanswered Play reviews to the reply composer", () => {
     const reply = ACTIONS.find((item) => item.id === "act-reply")!;

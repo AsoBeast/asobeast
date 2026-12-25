@@ -1,13 +1,16 @@
 import type {
+  ActionItem,
   ActionRule,
   ActionStatus,
   KeywordAddUncoveredEvidence,
+  MetadataField,
 } from "@asobeast/shared";
 import { ACTION_RULES } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
 import {
   actionDetailHref,
   actionHref,
+  actionLinkLabel,
   actionSection,
   workbenchDraftLink,
 } from "./action-links";
@@ -72,6 +75,21 @@ describe("actionHref", () => {
     ).toBe("/apps/app-1/keywords?country=tr&keyword=kw-1");
   });
 
+  it("offers to fix an action, or only to open the page while it waits", () => {
+    const uncovered = ACTIONS.find((item) => item.id === "act-uncovered")!;
+
+    expect(actionLinkLabel(uncovered)).toBe("Fix it in Metadata");
+    expect(
+      actionLinkLabel({
+        ...uncovered,
+        evidence: {
+          ...uncovered.evidence,
+          blockedBy: ["ads-claim"],
+        } as ActionItem["evidence"],
+      }),
+    ).toBe("Open Metadata");
+  });
+
   it("drops the keyword parameters when the action has no keyword", () => {
     const scope = { keywordId: null, keywordText: null };
 
@@ -129,6 +147,23 @@ describe("workbenchDraftLink", () => {
         ...advice,
       },
     });
+
+  it("drafts a phrase whole when its words do not read well alone", () => {
+    const drafted = (field: MetadataField, needs: number, free: number) => {
+      const item = placed([
+        { field, words: "do list", needs, free, room: true },
+      ]);
+      const link = workbenchDraftLink({
+        ...item,
+        scope: { ...item.scope, keywordText: "to do list" },
+      });
+      return new URL(link ?? "", "https://x.test").searchParams.get("draftAdd");
+    };
+
+    expect(drafted("subtitle", 8, 11)).toBe("to do list");
+    expect(drafted("subtitle", 8, 10)).toBe("do list");
+    expect(drafted("keywordField", 8, 40)).toBe("do list");
+  });
 
   it("links a placement with room", () => {
     expect(

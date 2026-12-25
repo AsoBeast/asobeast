@@ -19,6 +19,7 @@ import { round1 } from './audit-engine';
 import { PageExtractFacts } from '../store-providers/page-extract-facts';
 import type { EventCalendar } from '../store-connect/app-event-calendar';
 import { RawAppFacts } from '../store-providers/raw-facts';
+import { backsKeyword } from '../metadata/claim-blocks';
 import type { KeywordPlacements } from '../metadata/keyword-placements';
 import {
   AnalyzedMedia,
@@ -113,6 +114,8 @@ export interface AuditContext {
   ratingAvg: number | null;
   ratingCount: number | null;
   storeUpdatedAt: Date | null;
+  paid: boolean;
+  adFree: boolean;
   now: Date;
   rawFacts: RawAppFacts;
   extract: AuditExtract | null;
@@ -126,6 +129,7 @@ export interface AuditContext {
   reviewScoreMax: number;
   brandTokens: string[];
   ownNames: string[];
+  languages: readonly string[];
   creative: AuditCreativeState;
   screenshotCaptions: string[] | null;
   aiStatus: AuditAiStatus;
@@ -436,8 +440,15 @@ export const priorityKeywords = (keywords: AuditKeyword[]): AuditKeyword[] =>
       ),
   );
 
-export const listingTargets = (keywords: AuditKeyword[]): AuditKeyword[] =>
+export const safeTargets = ({
+  keywords,
+}: Pick<AuditContext, 'keywords'>): AuditKeyword[] =>
   priorityKeywords(keywords).filter(safeToSuggest);
+
+export const listingTargets = (
+  context: Pick<AuditContext, 'keywords' | 'paid' | 'adFree' | 'ownNames'>,
+): AuditKeyword[] =>
+  safeTargets(context).filter(({ text }) => backsKeyword(context, text));
 
 export const similarCompetitor = (
   context: AuditContext,
@@ -500,4 +511,5 @@ export const lintContext = (context: AuditContext) => ({
   ],
   competitorNames: competitorNames(context),
   trackedKeywords: context.keywords.map((keyword) => keyword.text),
+  languages: [...context.languages],
 });
