@@ -18,6 +18,7 @@ const appStoreService = (
   tracked: TrackedKeywordItem[] = [],
   competitors: { name: string; snapshots: { title: string }[] }[] = [],
   store: 'APP_STORE' | 'GOOGLE_PLAY' = 'APP_STORE',
+  price: number | null = null,
 ) =>
   new MetadataAssistantService(
     gateway(buildAi(spend)),
@@ -35,7 +36,7 @@ const appStoreService = (
       appSnapshot: {
         findFirst: jest
           .fn()
-          .mockResolvedValue({ raw: { developer: 'Free Fire Studio' } }),
+          .mockResolvedValue({ raw: { developer: 'Free Fire Studio' }, price }),
       },
       keywordField: {
         findMany: jest
@@ -142,6 +143,7 @@ describe('MetadataAssistantService', () => {
           }),
           findMany: jest.fn().mockResolvedValue([]),
         },
+        appSnapshot: { findFirst: jest.fn().mockResolvedValue(null) },
         keywordField: { findMany: jest.fn().mockResolvedValue([]) },
       } as unknown as PrismaService,
       {
@@ -222,6 +224,43 @@ describe('MetadataAssistantService', () => {
     expect(prompt).not.toContain('geoguessr');
     expect(prompt).not.toContain('worldle');
     expect(prompt).not.toContain('quiz gratuit');
+  });
+
+  it('leaves promises the listing does not back out of the keywords it drafts from', async () => {
+    const spend = jest.fn().mockRejectedValue(new Error('stop'));
+    const tracked = (text: string) =>
+      ({
+        keywordId: text,
+        text,
+        active: true,
+        volume: 40,
+        difficulty: 20,
+        keywordClass: 'generic',
+      }) as TrackedKeywordItem;
+    const promptAt = async (price: number) => {
+      spend.mockClear();
+      await expect(
+        appStoreService(
+          spend,
+          undefined,
+          [
+            tracked('free quiz'),
+            tracked('quiz no ads'),
+            tracked('trivia offline'),
+          ],
+          [],
+          'APP_STORE',
+          price,
+        ).generate('app-1', {}, 'usr_1'),
+      ).rejects.toThrow('stop');
+      return JSON.stringify(spend.mock.calls[0]);
+    };
+
+    const paid = await promptAt(4.99);
+    expect(paid).toContain('trivia offline');
+    expect(paid).not.toContain('quiz no ads');
+    expect(paid).not.toContain('free quiz');
+    expect(await promptAt(0)).toContain('free quiz');
   });
 
   it('flags a tracked competitor brand that a draft puts in the listing', async () => {

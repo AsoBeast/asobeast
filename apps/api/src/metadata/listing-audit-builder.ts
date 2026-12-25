@@ -9,7 +9,9 @@ import {
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import { ListingTexts } from '../apps/listing-texts';
+import { judgedListingLanguages } from '../keywords/listing-languages';
 import {
+  anotherSpellingFinder,
   CoverageSources,
   JudgedApp,
   judgeKeywordCoverage,
@@ -27,7 +29,10 @@ import { keywordFieldOf } from './listing-surfaces';
 
 export type JudgedCoverageRow = KeywordCoverageRow & { listingCountry: string };
 
-export type ActionCoverageRow = KeywordCoverageRow & { strongSplit?: boolean };
+export type ActionCoverageRow = KeywordCoverageRow & {
+  strongSplit?: boolean;
+  otherSpelling?: boolean;
+};
 
 export interface ListingAuditInputs {
   app: JudgedApp;
@@ -37,6 +42,7 @@ export interface ListingAuditInputs {
   active: TrackedKeywordItem[];
   competitorNames: readonly string[];
   ownNames: readonly string[];
+  adFree?: boolean;
   sources: CoverageSources;
   view: ListingTexts | undefined;
   editedFields: ReadonlySet<MetadataField>;
@@ -46,15 +52,22 @@ export interface BuiltListingAudit {
   fields: MetadataFieldAudit[];
   coverage: JudgedCoverageRow[];
   strongSplit: ReadonlySet<string>;
+  otherSpelling: ReadonlySet<string>;
   keywordFieldSuggestion: KeywordFieldSuggestion | null;
   lintSubject: LintSubject;
 }
+
+type JudgedListingCoverage = Pick<
+  BuiltListingAudit,
+  'coverage' | 'strongSplit' | 'otherSpelling'
+>;
 
 function judgeCoverage(
   app: JudgedApp,
   active: TrackedKeywordItem[],
   sources: CoverageSources,
-): Pick<BuiltListingAudit, 'coverage' | 'strongSplit'> {
+): JudgedListingCoverage {
+  const spelledOtherwise = anotherSpellingFinder(app, sources);
   const judged = active.map((item) => ({
     item,
     ...judgeKeywordCoverage(app, item, sources),
@@ -77,15 +90,24 @@ function judgeCoverage(
         .filter(({ strongSplit }) => strongSplit)
         .map(({ item }) => item.keywordId),
     ),
+    otherSpelling: new Set(
+      judged
+        .filter(({ item, uncovered }) => uncovered && spelledOtherwise(item))
+        .map(({ item }) => item.keywordId),
+    ),
   };
 }
 
-export function actionCoverageOf(
-  built: Pick<BuiltListingAudit, 'coverage' | 'strongSplit'>,
-): ActionCoverageRow[] {
-  return built.coverage.map((row) =>
-    built.strongSplit.has(row.keywordId) ? { ...row, strongSplit: true } : row,
-  );
+export function actionCoverageOf({
+  coverage,
+  strongSplit,
+  otherSpelling,
+}: JudgedListingCoverage): ActionCoverageRow[] {
+  return coverage.map((row) => ({
+    ...row,
+    ...(strongSplit.has(row.keywordId) ? { strongSplit: true } : {}),
+    ...(otherSpelling.has(row.keywordId) ? { otherSpelling: true } : {}),
+  }));
 }
 
 export function auditedTexts(
@@ -128,19 +150,19 @@ export function buildListingAudit(
     competitorNames: inputs.competitorNames,
     trackedKeywords: active.map((item) => item.text),
     ownNames: inputs.ownNames,
+    languages: judgedListingLanguages(app, market, localization),
   };
   const texts = auditedTexts(inputs);
   const fields = lintedFields(inputs, texts, lintSubject);
-  const { coverage, strongSplit } = judgeCoverage(app, active, sources);
+  const judged = judgeCoverage(app, active, sources);
   return {
     fields,
-    coverage,
-    strongSplit,
+    ...judged,
     keywordFieldSuggestion:
       app.store === Store.APP_STORE
         ? suggestKeywordField(
             active.filter((item) => item.country === market),
-            coverage.filter((row) => row.country === market),
+            judged.coverage.filter((row) => row.country === market),
             viewLocalization,
             { texts, appName: inputs.appName },
           )

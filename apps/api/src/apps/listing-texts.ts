@@ -10,6 +10,7 @@ export interface ListingTexts {
   subtitleUnread?: boolean;
   summary: string | null;
   description: string;
+  price?: number | null;
 }
 
 export const LISTING_TEXT_SELECT = {
@@ -19,6 +20,7 @@ export const LISTING_TEXT_SELECT = {
   subtitleUnread: true,
   summary: true,
   description: true,
+  price: true,
 } as const;
 
 export async function latestListingTexts(

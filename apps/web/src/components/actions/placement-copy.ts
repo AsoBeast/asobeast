@@ -33,6 +33,7 @@ const MOVE_UNRELEASED = "move-unreleased";
 const BLOCK_REASON: Record<string, string> = {
   "policy-term": "a store policy term",
   "price-term": "a word about the price",
+  "ads-claim": "a promise of no ads that your store page does not confirm",
   "repeats-title-word": "words already in your title",
   "repeats-subtitle-word": "words already in your subtitle",
   "contains-generic-word": "a word the App Store ignores",

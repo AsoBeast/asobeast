@@ -220,6 +220,17 @@ describe("actionSteps", () => {
       );
     });
 
+    it("never offers a promise of no ads to an app that shows them", () => {
+      expect(
+        actionSteps({
+          ...placed("free sudoku no ads", "GOOGLE_PLAY", []),
+          evidence: { ...evidence, blockedBy: ["ads-claim"] },
+        })[0],
+      ).toBe(
+        'No field takes "free sudoku no ads" cleanly (a promise of no ads that your store page does not confirm); keep tracking it as it is or pause it',
+      );
+    });
+
     it("asks whether a possible brand is another app's name", () => {
       const steps = [
         'See which apps lead the search for "obsidian": one of the first three may use it as its name',
@@ -453,7 +464,7 @@ describe("actionSteps", () => {
     });
   });
 
-  it("turns each store rule problem into a step before shipping the fix", () => {
+  it("turns each text problem into a step before shipping the fix", () => {
     const lint = ACTIONS.find((item) => item.id === "act-lint")!;
     const evidence = lint.evidence!;
     if (evidence.rule !== "metadata.fix_lint") throw new Error("fixture");

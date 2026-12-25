@@ -166,6 +166,7 @@ describe('buildListingAudit', () => {
       competitorNames: ['Snapseed'],
       trackedKeywords: ['photo editor', 'collage maker'],
       ownNames: [],
+      languages: [],
     });
   });
 
@@ -202,6 +203,128 @@ describe('buildListingAudit', () => {
     expect(built.coverage[0]).not.toHaveProperty('strongSplit');
     const rows = actionCoverageOf(built);
     expect(rows[0]).toEqual({ ...built.coverage[0], strongSplit: true });
-    expect(rows[1]).toBe(built.coverage[1]);
+    expect(rows[1]).toEqual(built.coverage[1]);
+  });
+});
+
+describe('a keyword the listing holds in another spelling', () => {
+  const heldElsewhere = (
+    store: Store,
+    view: Parameters<typeof texts>[0],
+    keyword: string,
+    overrides: Partial<ReturnType<typeof inputs>> = {},
+  ): boolean => {
+    const built = buildListingAudit(
+      inputs(store, texts(view), { active: [tracked(keyword)], ...overrides }),
+    );
+    const [publicRow] = built.coverage;
+    const [row] = actionCoverageOf(built);
+    expect(publicRow.uncovered).toBe(true);
+    expect(publicRow).not.toHaveProperty('otherSpelling');
+    return row.otherSpelling === true;
+  };
+
+  it.each([
+    ['the short description', { summary: 'Kıble pusulası' }, 'kible'],
+    ['the title', { title: 'Kıble Bulucu' }, 'kible'],
+    ['the description', { description: 'Bul: KIBLE ve ezan' }, 'kıble'],
+    ['a phrase of the title', { title: 'Ví điện tử' }, 'vi dien tu'],
+  ])('Google Play: finds it in %s', (_name, view, keyword) => {
+    expect(heldElsewhere(Store.GOOGLE_PLAY, view, keyword)).toBe(true);
+  });
+
+  it('Google Play: never joins the words of a phrase', () => {
+    expect(
+      heldElsewhere(
+        Store.GOOGLE_PLAY,
+        { title: 'Banca Lab', summary: 'App móvil' },
+        'banca movil',
+      ),
+    ).toBe(false);
+  });
+
+  it('App Store: finds its words across the fields of one localization', () => {
+    const view = { title: 'Banca Lab', subtitle: 'Fácil y móvil' };
+    expect(heldElsewhere(Store.APP_STORE, view, 'banca movil')).toBe(true);
+    expect(heldElsewhere(Store.APP_STORE, view, 'banca movil segura')).toBe(
+      false,
+    );
+  });
+
+  it('App Store: finds it in another localization the market reads', () => {
+    const view = texts({ title: 'Photo Lab' });
+    expect(
+      heldElsewhere(Store.APP_STORE, view, 'camara', {
+        sources: {
+          ...sourcesOf(view),
+          localized: new Map([
+            [
+              'us',
+              [{ localization: 'es-MX', texts: texts({ title: 'Cámara' }) }],
+            ],
+          ]),
+        },
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['Vert Lab', 'thé vert'],
+    ['The Vert Lab', 'thé vert'],
+    ['The Tea Lab', 'thé'],
+  ])('never reads the free words of %s as %s', (title, keyword) => {
+    expect(heldElsewhere(Store.APP_STORE, { title }, keyword)).toBe(false);
+    expect(heldElsewhere(Store.GOOGLE_PLAY, { title }, keyword)).toBe(false);
+  });
+
+  it('never reads a different word as another spelling', () => {
+    expect(
+      heldElsewhere(Store.GOOGLE_PLAY, { title: 'Kıbleci' }, 'kible'),
+    ).toBe(false);
+  });
+});
+
+describe('the language of the judged listing', () => {
+  const treino = texts({
+    title: 'Treino em Casa',
+    subtitle: 'Fique em forma sem academia',
+    summary: 'Fique em forma sem academia e em pouco tempo',
+  });
+  const repeats = (
+    overrides: Parameters<typeof inputs>[2],
+    store: Store = Store.APP_STORE,
+  ) =>
+    buildListingAudit(
+      inputs(store, treino, {
+        sources: { ...sourcesOf(treino), listings: new Map([['br', treino]]) },
+        ...overrides,
+      }),
+    )
+      .fields.flatMap((field) => field.issues)
+      .filter(({ rule }) =>
+        ['repeats-title-word', 'keyword-stuffing'].includes(rule),
+      )
+      .map(({ offendingText }) => offendingText);
+  const app = (store: Store) => ({
+    store,
+    country: 'br',
+    defaultLocalization: null,
+  });
+
+  it.each([Store.APP_STORE, Store.GOOGLE_PLAY])(
+    '%s: a Portuguese listing may repeat a Portuguese filler word',
+    (store) => {
+      expect(repeats({ app: app(store), market: 'br' }, store)).toEqual([]);
+    },
+  );
+
+  it('App Store: reads the language of the localization it judges', () => {
+    expect(
+      repeats({
+        app: app(Store.APP_STORE),
+        market: 'br',
+        localization: 'en-GB',
+      }),
+    ).toEqual(['em']);
   });
 });

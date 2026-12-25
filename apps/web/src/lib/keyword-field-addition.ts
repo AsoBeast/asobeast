@@ -1,7 +1,6 @@
 import { createSerializer } from "nuqs";
 import {
-  KEYWORD_FIELD_CHAR_LIMIT,
-  keywordFieldChars,
+  fitsKeywordField,
   packKeywordField,
   parseKeywordField,
   type AppLocalizationsResult,
@@ -152,8 +151,7 @@ export function keywordFieldAddition(
 ): KeywordFieldAddition {
   const { phrases } = parseKeywordField(selected.join(","));
   const fresh = newPhrases(stored, phrases);
-  const room = keywordFieldChars(stored) <= KEYWORD_FIELD_CHAR_LIMIT;
-  const added = room
+  const added = fitsKeywordField(stored)
     ? newPhrases(stored, packKeywordField([...stored, ...fresh]))
     : [];
   return {

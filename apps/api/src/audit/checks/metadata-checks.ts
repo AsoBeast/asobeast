@@ -5,15 +5,20 @@ import {
   LintIssue,
   LintSeverity,
   MetadataField,
+  isUnsegmented,
   tokenize,
   lintDescription,
   lintKeywordField,
   lintShortDescription,
   lintSubtitle,
   lintTitle,
+  claimsInTitle,
+  withoutClaims,
+  readsAsEnglish,
   STORE_FIELD_LIMITS,
 } from '@asobeast/shared';
 import { round1 } from '../audit-engine';
+import { counted } from '../audit-format';
 import {
   AuditContext,
   AuditKeyword,
@@ -76,6 +81,14 @@ const policyIssues = (issues: LintIssue[]): LintIssue[] =>
     .filter((issue) => !LENGTH_RULES.includes(issue.rule))
     .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
 
+const repeatDetail = (count: number): string =>
+  count === 1
+    ? '1 word repeats the title.'
+    : `${count} words repeat the title.`;
+
+const foundDetail = (count: number, issue: string): string =>
+  `${counted(count, issue)} found.`;
+
 const TITLE_POLICY_FIXES: Readonly<Record<string, string>> = Object.freeze({
   'policy-term':
     'Google Play does not allow performance or price claims such as \u201cbest\u201d, \u201c#1\u201d, \u201ctop\u201d or \u201cfree\u201d in titles.',
@@ -98,15 +111,28 @@ const KEYWORD_FIELD_FIXES: Readonly<Record<string, string>> = Object.freeze({
     'Spaces after commas spend characters Apple does not index.',
 });
 
-const uncoveredTargets = (context: AuditContext): AuditKeyword[] =>
-  listingTargets(context.keywords).filter((keyword) => keyword.uncovered);
+const writableTargets = (context: AuditContext): AuditKeyword[] =>
+  listingTargets(context).filter(
+    ({ text }) => !claimsInTitle(text, context.ownNames),
+  );
+
+const carriedTargets = (context: AuditContext): AuditKeyword[] => {
+  const carried = new Map<string, AuditKeyword>();
+  for (const keyword of listingTargets(context)) {
+    const text = withoutClaims(keyword.text, context.ownNames);
+    if (text !== '' && !carried.has(text)) {
+      carried.set(text, { ...keyword, text });
+    }
+  }
+  return [...carried.values()];
+};
 
 const candidateKeyword = (
   context: AuditContext,
   unused: number,
 ): AuditKeyword | null =>
-  uncoveredTargets(context).find(
-    (keyword) => countChars(keyword.text) + 1 <= unused,
+  writableTargets(context).find(
+    (keyword) => keyword.uncovered && countChars(keyword.text) + 1 <= unused,
   ) ?? null;
 
 const lengthAdvice = (
@@ -155,7 +181,7 @@ const policyAdvice = (
 };
 
 export const titleChecks = (context: AuditContext): RubricCheck[] => {
-  const primary = listingTargets(context.keywords).filter(
+  const primary = carriedTargets(context).filter(
     (keyword) => keyword.bucket === 'primary',
   );
   const match = bestTitleMatch(context.title, primary);
@@ -164,6 +190,7 @@ export const titleChecks = (context: AuditContext): RubricCheck[] => {
   const titleLint = policyIssues(
     lintTitle(context.title, TITLE_LIMIT, context.store, {
       ownNames: context.ownNames,
+      languages: [...context.languages],
     }),
   );
   const titles = competitorTitles(context);
@@ -204,7 +231,7 @@ export const titleChecks = (context: AuditContext): RubricCheck[] => {
       detail:
         titleLint.length === 0
           ? 'No policy or formatting issues found.'
-          : `${titleLint.length} policy or formatting issues found.`,
+          : foundDetail(titleLint.length, 'policy or formatting issue'),
       advice: policyAdvice(titleLint, 'title', TITLE_POLICY_FIXES),
     }),
     check({
@@ -265,7 +292,7 @@ export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
   const subtitle = context.subtitle ?? '';
   const empty = subtitle.trim().length === 0;
   const chars = countChars(subtitle);
-  const outsideTitle = listingTargets(context.keywords)
+  const outsideTitle = carriedTargets(context)
     .filter((keyword) => !coversPhrase(context.title, keyword.text))
     .slice(0, SUBTITLE_COVERAGE_SAMPLE);
   const covered = outsideTitle.filter((keyword) =>
@@ -344,7 +371,7 @@ export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
       weight: 2,
       heuristic: true,
       score: lintScore(repetition),
-      detail: `${repetition.length} words repeat the title.`,
+      detail: repeatDetail(repetition.length),
       advice: repeated
         ? {
             title: `Replace \u201c${repeated}\u201d in your subtitle`,
@@ -375,7 +402,9 @@ export const keywordFieldChecks = (context: AuditContext): RubricCheck[] => {
   const hygiene = policyIssues(
     lintKeywordField(field, lintContext(context), KEYWORD_FIELD_CHAR_LIMIT),
   );
-  const candidates = uncoveredTargets(context);
+  const candidates = listingTargets(context).filter(
+    (keyword) => keyword.uncovered,
+  );
   const rated = context.keywords.filter(
     (keyword) =>
       keyword.source === KeywordSource.KEYWORD_FIELD && keyword.relevance > 0,
@@ -473,7 +502,8 @@ const mostSimilarTitle = (
 };
 
 export const DESCRIPTION_ABOVE_FOLD_CHARS = 167;
-export const DESCRIPTION_HOOK_SENTENCE_CHARS = 25;
+export const DESCRIPTION_HOOK_MIN_WORDS = 3;
+export const DESCRIPTION_HOOK_QUOTED_CHARS = 60;
 export const DESCRIPTION_COVERAGE_SAMPLE = 10;
 
 export const KEYWORD_FREQUENCY_BANDS = [
@@ -495,6 +525,7 @@ const CONVERSION_CHECKS = [
     id: 'description-cta',
     label: 'Call to action',
     rule: 'no-cta',
+    englishOnly: true,
     weight: 1,
     detail: 'Checked for a clear call to action.',
     advice: {
@@ -506,6 +537,7 @@ const CONVERSION_CHECKS = [
     id: 'description-social-proof',
     label: 'Social proof',
     rule: 'no-social-proof',
+    englishOnly: true,
     weight: 1,
     detail: 'Checked for awards, press or user counts.',
     advice: {
@@ -517,6 +549,7 @@ const CONVERSION_CHECKS = [
     id: 'description-formatting',
     label: 'Readable formatting',
     rule: 'no-formatting',
+    englishOnly: false,
     weight: 1,
     detail: 'Checked for line breaks and bullets.',
     advice: {
@@ -526,8 +559,19 @@ const CONVERSION_CHECKS = [
   },
 ] as const;
 
-const firstSentence = (description: string): string =>
-  description.split(/[.!?\n]/)[0]?.trim() ?? '';
+const firstLine = (description: string): string =>
+  description.trim().split('\n')[0]?.trim() ?? '';
+
+const clipped = (text: string, limit: number): string =>
+  Array.from(text).slice(0, limit).join('').trim();
+
+const quotedOpening = (line: string): string => {
+  const shown = clipped(line, DESCRIPTION_ABOVE_FOLD_CHARS);
+  return shown.length < line.length ? `${shown}…` : line.replace(/\.$/, '');
+};
+
+const saysTooLittle = (line: string): boolean =>
+  !isUnsegmented(line) && tokenize(line).length < DESCRIPTION_HOOK_MIN_WORDS;
 
 const frequencyScore = (count: number): number =>
   KEYWORD_FREQUENCY_BANDS.find((band) => count >= band.min)?.score ?? 0;
@@ -537,7 +581,7 @@ const coverageShareScore = (share: number): number =>
   round1((share / 0.25) * 4);
 
 const descriptionKeywordChecks = (context: AuditContext): RubricCheck[] => {
-  const priority = listingTargets(context.keywords);
+  const priority = listingTargets(context);
   const sample = priority.slice(0, DESCRIPTION_COVERAGE_SAMPLE);
   const missing = sample.filter(
     (keyword) => !coversPhrase(context.description, keyword.text),
@@ -584,7 +628,7 @@ const descriptionKeywordChecks = (context: AuditContext): RubricCheck[] => {
       detail:
         top === null
           ? 'No primary keyword tracked to count.'
-          : `\u201c${top.text}\u201d appears ${mentions} times in the description.`,
+          : `\u201c${top.text}\u201d appears ${counted(mentions, 'time')} in the description.`,
       unlock: KEYWORDS_UNLOCK,
       advice:
         top === null
@@ -597,7 +641,7 @@ const descriptionKeywordChecks = (context: AuditContext): RubricCheck[] => {
             : mentions < 3
               ? {
                   title: `Mention \u201c${top.text}\u201d three to five times`,
-                  fix: `It appears ${mentions} times in the full description.`,
+                  fix: `It appears ${counted(mentions, 'time')} in the full description.`,
                 }
               : null,
     }),
@@ -627,11 +671,11 @@ const descriptionKeywordChecks = (context: AuditContext): RubricCheck[] => {
 export const descriptionChecks = (context: AuditContext): RubricCheck[] => {
   const play = context.store === Store.GOOGLE_PLAY;
   const limit = STORE_FIELD_LIMITS[context.store].description!.limit;
-  const issues = lintDescription(context.description, limit);
+  const issues = lintDescription(context.description, limit, context.languages);
   const empty = context.description.trim().length === 0;
   const has = (rule: string): boolean =>
     issues.some((issue) => issue.rule === rule);
-  const opening = firstSentence(context.description);
+  const opening = firstLine(context.description);
 
   const hook = check({
     id: 'description-hook',
@@ -639,23 +683,21 @@ export const descriptionChecks = (context: AuditContext): RubricCheck[] => {
     source: 'store',
     weight: play ? 1 : 2,
     heuristic: true,
-    score: empty
-      ? 0
-      : has('weak-hook')
-        ? 3
-        : opening.length < DESCRIPTION_HOOK_SENTENCE_CHARS
-          ? 6
-          : 10,
+    score: empty ? 0 : has('weak-hook') ? 3 : saysTooLittle(opening) ? 6 : 10,
     detail: empty
       ? 'No description found.'
-      : `The description opens with \u201c${opening}\u201d.`,
+      : `The description opens with \u201c${quotedOpening(opening)}\u201d.`,
     advice: {
       title: 'Open your description with the benefit',
-      fix: `It starts with \u201c${context.description.slice(0, 60)}\u201d. Only the first lines show before \u201cmore\u201d, so lead with what the user gets.`,
+      fix: `It starts with \u201c${clipped(context.description, DESCRIPTION_HOOK_QUOTED_CHARS)}\u201d. Only the first lines show before \u201cmore\u201d, so lead with what the user gets.`,
     },
   });
 
-  const conversion = CONVERSION_CHECKS.map((definition) =>
+  const readable =
+    empty || readsAsEnglish(context.description, context.languages);
+  const conversion = CONVERSION_CHECKS.filter(
+    ({ englishOnly }) => readable || !englishOnly,
+  ).map((definition) =>
     check({
       id: definition.id,
       label: definition.label,
@@ -679,7 +721,7 @@ export const shortDescriptionChecks = (
   const summary = context.summary ?? '';
   const empty = summary.trim().length === 0;
   const summaryChars = countChars(summary);
-  const priority = listingTargets(context.keywords).slice(0, COVERAGE_SAMPLE);
+  const priority = listingTargets(context).slice(0, COVERAGE_SAMPLE);
   const missing = priority.filter(
     (keyword) => !coversPhrase(summary, keyword.text),
   );
@@ -750,7 +792,7 @@ export const shortDescriptionChecks = (
       weight: 1,
       heuristic: true,
       score: lintScore(repetition),
-      detail: `${repetition.length} words repeat the title.`,
+      detail: repeatDetail(repetition.length),
       advice: repeated
         ? {
             title: `Replace “${repeated}” in your short description`,
@@ -768,7 +810,7 @@ export const shortDescriptionChecks = (
       detail:
         policy.length === 0
           ? 'No claims or calls to action found.'
-          : `${policy.length} policy issues found.`,
+          : foundDetail(policy.length, 'policy issue'),
       advice: term
         ? {
             title: `Remove “${term}” from your short description`,

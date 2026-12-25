@@ -1,8 +1,8 @@
 import { Store } from '@prisma/client';
 import {
+  type AppStoreLocalization,
   defaultLocalizationIn,
   type DefaultingListing,
-  keywordFieldLocalizations,
   localizationLanguage,
   marketLanguages,
   storefrontLanguage,
@@ -27,7 +27,18 @@ export function defaultListingLanguages(
     return listingLanguages(app.store, market);
   }
   const tag = defaultLocalizationIn(app, market);
-  return tag === keywordFieldLocalizations(market)[0]
-    ? listingLanguages(app.store, market)
-    : [localizationLanguage(tag)];
+  const own = localizationLanguage(tag);
+  const isKnown = market === app.country && tag === app.defaultLocalization;
+  return isKnown
+    ? [own]
+    : [...new Set([...listingLanguages(app.store, market), own])];
 }
+
+export const judgedListingLanguages = (
+  app: DefaultingListing & { store: Store },
+  market: string,
+  localization: AppStoreLocalization | null,
+): readonly string[] =>
+  localization === null
+    ? defaultListingLanguages(app, market)
+    : [localizationLanguage(localization)];

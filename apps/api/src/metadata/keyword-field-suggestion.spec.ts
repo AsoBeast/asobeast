@@ -1,6 +1,10 @@
 import {
   AppStoreLocalization,
   KeywordCoverageRow,
+  KeywordFieldSuggestion,
+  keywordFieldChars,
+  packKeywordField,
+  tokenize,
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import {
@@ -327,6 +331,88 @@ describe('suggestKeywordField', () => {
       expect(
         added(['new recipes'], { title: 'Koch Labor', appName: 'New Lab' }),
       ).toEqual(['new recipes']);
+    });
+  });
+
+  describe('with words two keywords share', () => {
+    const suggest = (
+      keywords: readonly string[],
+      keywordField = '',
+      localization: AppStoreLocalization = 'en-US',
+    ): KeywordFieldSuggestion =>
+      suggestKeywordField(
+        keywords.map((text, index) => item(`k${index}`, text, 90 - index)),
+        keywords.map((_, index) => row(`k${index}`, true)),
+        localization,
+        listing({ keywordField }),
+      );
+    const savedWith = (room: number): string => 'x'.repeat(100 - room);
+
+    it.each([
+      [['brain', 'number', 'merge number'], 'brain,number,merge'],
+      [['fast food', 'food'], 'fast food'],
+      [['food', 'fast food'], 'food,fast'],
+      [['bird id', 'bird sounds'], 'bird id,sounds'],
+      [['photo frames', 'frame shop'], 'photo frame,shop'],
+      [['photos photo editor', 'photo'], 'photo editor'],
+    ])('writes each word of %j once', (keywords, value) => {
+      expect(suggest(keywords).value).toBe(value);
+    });
+
+    it('leaves out only the words the App Store matches by itself', () => {
+      expect(suggest(['sugar free radar']).value).toBe('sugar radar');
+    });
+
+    it('keeps a shared word with the first keyword that fits the saved field', () => {
+      const saved = savedWith(12);
+      const { addedTerms } = suggest(['bird identifier', 'bird song'], saved);
+
+      expect(addedTerms).toEqual(['bird song', 'identifier']);
+      expect(packKeywordField([saved, ...addedTerms])).toEqual([
+        saved,
+        'bird song',
+      ]);
+    });
+
+    it('names a shared word once when no keyword fits the saved field', () => {
+      expect(
+        suggest(['bird identifier', 'bird song', 'nest'], savedWith(4))
+          .addedTerms,
+      ).toEqual(['bird identifier', 'nest']);
+    });
+
+    it('fills a word a left out keyword still needs behind the words that fit', () => {
+      const saved = savedWith(18);
+      const { addedTerms } = suggest(
+        ['merge number puzzle', 'number', 'number maze'],
+        saved,
+      );
+
+      expect(addedTerms).toEqual(['number', 'maze', 'merge puzzle']);
+      expect(packKeywordField([saved, ...addedTerms])).toEqual([
+        saved,
+        'number',
+        'maze',
+      ]);
+    });
+
+    it('stays within 100 code points and never repeats a word', () => {
+      const keywords = Array.from({ length: 40 }, (_, index) =>
+        [`früh${index % 7}`, `日記${index}`, `tägl${index % 11}`].join(' '),
+      );
+      const { value, addedTerms, charactersUsed } = suggest(
+        keywords,
+        'notiz,früh1',
+        'de',
+      );
+      const field = packKeywordField(['notiz', 'früh1', ...addedTerms]);
+      const words = tokenize(field.join(','));
+
+      expect(charactersUsed).toBe(keywordFieldChars(addedTerms));
+      expect(charactersUsed).toBeLessThanOrEqual(100);
+      expect(new Set(tokenize(value)).size).toBe(tokenize(value).length);
+      expect(new Set(words).size).toBe(words.length);
+      expect(addedTerms.slice(0, field.length - 2)).toEqual(field.slice(2));
     });
   });
 });

@@ -59,7 +59,7 @@ const holdsEveryWord = (
     surfaces.some(({ value }) => wordMatch(value, word) === 'exact'),
   );
 
-const holdsWordsOf = (
+export const holdsWordsOf = (
   surfaces: readonly Surface[],
   words: readonly string[],
 ): boolean => {

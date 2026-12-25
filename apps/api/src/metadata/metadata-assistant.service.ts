@@ -16,10 +16,12 @@ import {
 } from '@asobeast/shared';
 import { AiGateway } from '../ai/ai-gateway.service';
 import { storedKeywordFields } from '../keywords/keyword-field-index';
+import { judgedListingLanguages } from '../keywords/listing-languages';
 import { readersOf } from '../keywords/localization-markets';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { loadOwnNames } from './own-names';
+import { backsKeyword } from './claim-blocks';
+import { loadOwnListing, loadPaid } from './own-names';
 import { MetadataAssistantDto } from './dto/metadata-assistant.dto';
 import {
   buildAssistantContext,
@@ -61,7 +63,7 @@ export class MetadataAssistantService {
     const app = await this.ensureApp(appId);
     const target = await this.localizationTarget(app, dto.localization);
     const fields = this.resolveFields(app.store, dto.fields);
-    const [audit, tracked, competitors, ownNames] = await Promise.all([
+    const [audit, tracked, competitors, ownListing, paid] = await Promise.all([
       this.metadata.audit(appId, app.country),
       this.keywords.listTracked(appId, undefined, app.country, {
         brandFacts: true,
@@ -76,11 +78,16 @@ export class MetadataAssistantService {
           },
         },
       }),
-      loadOwnNames(this.prisma, app),
+      loadOwnListing(this.prisma, app),
+      loadPaid(this.prisma, app.id),
     ]);
+    const { ownNames } = ownListing;
 
     const targets = tracked.filter(
-      (item) => item.active && safeToSuggest(item),
+      (item) =>
+        item.active &&
+        safeToSuggest(item) &&
+        backsKeyword({ ...ownListing, paid }, item.text),
     );
     const competitorTitles = competitors
       .map((competitor) => competitor.snapshots[0]?.title)
@@ -118,6 +125,13 @@ export class MetadataAssistantService {
       competitorNames,
       trackedKeywords: targets.map((item) => item.text),
       ownNames,
+      languages: [
+        ...judgedListingLanguages(
+          app,
+          app.country,
+          target?.localization ?? null,
+        ),
+      ],
     };
 
     const drafts = validateDrafts(output, app.store, fields, base);

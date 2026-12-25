@@ -438,7 +438,41 @@ const G25: ListingCase = {
   subtitle: '',
   keywordField: '',
   description: 'Lumen edits your photos and videos.',
-  keywords: [{ text: 'best photo' }, { text: 'best video' }],
+  keywords: [{ text: 'new photo' }, { text: 'new video' }],
+};
+
+const PAID_SCANNER: ListingCase = {
+  store: Store.GOOGLE_PLAY,
+  country: 'us',
+  appName: 'QR Code & Barcode Scanner PRO',
+  title: 'QR Code & Barcode Scanner PRO',
+  shortDescription: 'Scan and create codes on the go, with no ads.',
+  description: 'Scan any code in a second.',
+  price: 9.99,
+  keywords: [{ text: 'free qr scanner' }],
+};
+
+const AD_SUPPORTED_SUDOKU: ListingCase = {
+  store: Store.GOOGLE_PLAY,
+  country: 'us',
+  appName: 'Sudoku.com - Sudoku Puzzle',
+  title: 'Sudoku.com - Sudoku Puzzle',
+  shortDescription:
+    'Sudoku puzzle games with number challenges for brain and logic training!',
+  description: 'Train your brain with a new challenge every day.',
+  adFree: false,
+  keywords: [{ text: 'free sudoku no ads', position: 5 }],
+};
+
+const WIRE_VPN: ListingCase = {
+  store: Store.APP_STORE,
+  country: 'us',
+  appName: 'WireVPN',
+  title: 'WireVPN: Fast VPN Proxy',
+  subtitle: '',
+  keywordField: 'tunnel',
+  description: 'WireVPN keeps your browsing private.',
+  keywords: [{ text: 'best vpn' }],
 };
 
 const G26: ListingCase = {
@@ -981,11 +1015,69 @@ describe('listing advice the next run keeps', () => {
     expect(evidenceOf(live).placements?.length).toBeGreaterThan(0);
   });
 
+  test('a paid app is never told to call itself free', () => {
+    const advised = (listing: ListingCase) =>
+      actionFor(
+        detectActions(contextOf(listing, NOW), NOW),
+        'keyword.add_uncovered',
+        'free qr scanner',
+      );
+
+    expect(advised(PAID_SCANNER)?.withheld).toBe(true);
+    expect(advised(PAID_SCANNER)?.evidence).toMatchObject({
+      blockedBy: expect.arrayContaining(['price-term']) as string[],
+    });
+    expect(advised({ ...PAID_SCANNER, price: 0 })?.withheld).toBeFalsy();
+  });
+
+  test('an app that shows ads is never told to promise none', () => {
+    const advised = (listing: ListingCase) =>
+      actionFor(
+        detectActions(contextOf(listing, NOW), NOW),
+        'keyword.add_uncovered',
+        'free sudoku no ads',
+      );
+
+    expect(advised(AD_SUPPORTED_SUDOKU)?.withheld).toBe(true);
+    expect(advised(AD_SUPPORTED_SUDOKU)?.evidence).toMatchObject({
+      blockedBy: expect.arrayContaining(['ads-claim']) as string[],
+    });
+    expect(
+      advised({ ...AD_SUPPORTED_SUDOKU, adFree: true })?.withheld,
+    ).toBeFalsy();
+  });
+
+  test('a claim nobody can verify goes only into the keyword field', () => {
+    expect(
+      adviceFailures(WIRE_VPN, 'keyword.add_uncovered', 'best vpn'),
+    ).toEqual([]);
+    expect(placedWords(WIRE_VPN, 'best vpn')).toEqual([
+      ['keywordField', 'best'],
+    ]);
+  });
+
+  test('a word the listing spells with an accent is not advised without it', () => {
+    const qibla: ListingCase = {
+      store: Store.GOOGLE_PLAY,
+      country: 'tr',
+      appName: 'Ezan Vakti Qam',
+      title: 'Ezan Vakti Qam',
+      shortDescription: 'Kıble pusulası ve namaz saatleri',
+      description: 'Her gün namaz saatleri.',
+      keywords: [{ text: 'kible' }, { text: 'tesbih' }],
+    };
+
+    expect(
+      detectedFor(qibla, 'keyword.add_uncovered', 'kible'),
+    ).toBeUndefined();
+    expect(detectedFor(qibla, 'keyword.add_uncovered', 'tesbih')).toBeDefined();
+  });
+
   test('G25: a store word two keywords share is planned once', () => {
     const { listing } = applyAll(G25, detectActions(contextOf(G25, NOW), NOW));
     const subtitleWords = (listing.subtitle ?? '').split(/\s+/);
 
-    expect(subtitleWords.filter((word) => word === 'best')).toHaveLength(1);
+    expect(subtitleWords.filter((word) => word === 'new')).toHaveLength(1);
     expect(allAtOnceHolds(G25, NOW)).toEqual([]);
   });
 

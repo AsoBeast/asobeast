@@ -127,6 +127,11 @@ describe('showsFixed', () => {
       expect(
         fixed(rule, { coverage: [coverageRow({ uncovered: true })] }),
       ).toBe(false);
+      expect(
+        fixed(rule, {
+          coverage: [coverageRow({ uncovered: true, otherSpelling: true })],
+        }),
+      ).toBe(true);
       expect(fixed(rule, { coverage: [] })).toBe(false);
     });
 

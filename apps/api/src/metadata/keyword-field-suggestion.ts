@@ -3,11 +3,13 @@ import {
   KEYWORD_FIELD_CHAR_LIMIT,
   KeywordCoverageRow,
   KeywordFieldSuggestion,
+  fitsKeywordField,
   isPluralOf,
   keywordFieldChars,
   lintKeywordField,
   namesPrice,
   packKeywordField,
+  parseKeywordField,
   tokenize,
   TrackedKeywordItem,
   wordsToAdd,
@@ -39,15 +41,41 @@ const candidateText = (
   listed: ReadonlySet<string>,
 ): string => {
   const words = wordsToAdd(text, listed);
-  return (
+  const written =
     localization === undefined || localization.startsWith('en')
       ? words.map(
           (word) =>
             trackedWords.find((singular) => isPluralOf(word, singular)) ?? word,
         )
-      : words
-  ).join(' ');
+      : words;
+  return [...new Set(written)].join(' ');
 };
+
+const missingFrom = (text: string, held: ReadonlySet<string>): string =>
+  wordsToAdd(text, held).join(' ');
+
+function fieldAdditions(
+  texts: readonly string[],
+  listed: ReadonlySet<string>,
+  keywordField: string,
+): string[] {
+  const saved = parseKeywordField(keywordField).phrases;
+  const held = new Set(listed);
+  const fitting: string[] = [];
+  for (const text of texts) {
+    const term = missingFrom(text, held);
+    if (!term || !fitsKeywordField([...saved, ...fitting, term])) continue;
+    fitting.push(term);
+    for (const word of tokenize(term)) held.add(word);
+  }
+  const leftOut: string[] = [];
+  for (const text of texts) {
+    const term = missingFrom(text, held);
+    const named = new Set(leftOut.flatMap(tokenize));
+    if (term && missingFrom(term, named) === term) leftOut.push(term);
+  }
+  return packKeywordField([...fitting, ...leftOut]);
+}
 
 export function suggestKeywordField(
   tracked: TrackedKeywordItem[],
@@ -78,9 +106,11 @@ export function suggestKeywordField(
     )
     .sort((a, b) => b.score - a.score);
 
-  const added = packKeywordField([
-    ...new Set(candidates.map((candidate) => candidate.text)),
-  ]);
+  const added = fieldAdditions(
+    candidates.map((candidate) => candidate.text),
+    listed,
+    texts.keywordField,
+  );
   const value = added.join(',');
 
   return {

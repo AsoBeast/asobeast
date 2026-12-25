@@ -4,6 +4,7 @@ import {
   reviewPhrases,
 } from '../../keywords/review-mining';
 import { listingLanguages } from '../../keywords/listing-languages';
+import { complaintPhraseTest } from '../../reviews/review-themes';
 import type {
   ActionContext,
   ActionContextApp,
@@ -42,9 +43,11 @@ function reviewIdsByPhrase(
   app: ActionContextApp,
 ): Map<string, string[]> {
   const languages = listingLanguages(app.store, app.country);
+  const isComplaint = complaintPhraseTest(app.name);
   const ids = new Map<string, string[]>();
   for (const review of reviews) {
     for (const phrase of reviewPhrases(review, languages)) {
+      if (!isComplaint(phrase)) continue;
       ids.set(phrase, [...(ids.get(phrase) ?? []), review.id]);
     }
   }
@@ -119,6 +122,7 @@ function heldThemes(
   return [...app.storedThemes]
     .filter((key) => key.endsWith(suffix))
     .map((key) => key.slice(0, -suffix.length))
+    .filter(complaintPhraseTest(app.name))
     .sort()
     .map((theme) => ({
       ...subjectOf(app, theme, version),
