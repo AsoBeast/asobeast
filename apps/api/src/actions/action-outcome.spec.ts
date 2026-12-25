@@ -61,7 +61,7 @@ describe('measureOutcome', () => {
     ).toBe('unchanged');
   });
 
-  it('counts one store rule problem fewer as improved', () => {
+  it('counts one text problem fewer as improved', () => {
     const lint = {
       metric: 'lintErrors',
       direction: 'lower_is_better',

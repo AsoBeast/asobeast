@@ -126,6 +126,7 @@ export interface AuditContext {
   reviewScoreMax: number;
   brandTokens: string[];
   ownNames: string[];
+  languages: readonly string[];
   creative: AuditCreativeState;
   screenshotCaptions: string[] | null;
   aiStatus: AuditAiStatus;
@@ -500,4 +501,5 @@ export const lintContext = (context: AuditContext) => ({
   ],
   competitorNames: competitorNames(context),
   trackedKeywords: context.keywords.map((keyword) => keyword.text),
+  languages: [...context.languages],
 });

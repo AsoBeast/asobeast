@@ -205,7 +205,22 @@ describe('shortDescriptionChecks', () => {
       }),
     );
 
-    expect(checkOf(checks, 'short-description-no-repetition')?.score).toBe(6);
+    expect(checkOf(checks, 'short-description-no-repetition')).toMatchObject({
+      score: 6,
+      detail: '2 words repeat the title.',
+    });
+    expect(
+      checkOf(
+        shortDescriptionChecks(
+          playContext({
+            title: 'Allegro: zakupy online',
+            summary: 'Zakupy i zwroty',
+            keywords: priority,
+          }),
+        ),
+        'short-description-no-repetition',
+      )?.detail,
+    ).toBe('1 word repeats the title.');
   });
 });
 
@@ -485,7 +500,7 @@ describe('titleChecks', () => {
     const sale = policyOf('Zillow: Homes for Sale & Rent');
     const claim = policyOf('Best Geo Quiz Game');
 
-    expect(sale?.detail).toBe('1 policy or formatting issues found.');
+    expect(sale?.detail).toBe('1 policy or formatting issue found.');
     expect(sale?.score).toBeGreaterThan(claim?.score ?? 10);
   });
 
@@ -528,6 +543,19 @@ describe('subtitleChecks', () => {
     expect(
       checks.find((item) => item.id === 'subtitle-length')?.advice?.title,
     ).toBe('Add a subtitle');
+  });
+
+  it('never calls a function word of the listing a repeated title word', () => {
+    const policyOf = (languages: string[]) =>
+      checkOf(
+        titleChecks(
+          appStoreContext({ title: 'Juego de cartas de mesa', languages }),
+        ),
+        'title-policy',
+      )?.score;
+
+    expect(policyOf([])).toBeLessThan(10);
+    expect(policyOf(['es'])).toBe(10);
   });
 
   it('subtitle advice names only the missing words', () => {
@@ -767,6 +795,32 @@ describe('Google Play description keywords', () => {
       (item) => item.id === 'description-keyword-frequency',
     )?.score;
 
+  it.each([
+    [1, '1 time'],
+    [2, '2 times'],
+  ])('counts %i mentions as %s', (mentions, counted) => {
+    const check = descriptionChecks(
+      playContext({
+        description: Array(mentions).fill('Geo quiz.').join(' '),
+        keywords: [top],
+      }),
+    ).find((item) => item.id === 'description-keyword-frequency');
+
+    expect(check?.detail).toBe(
+      `\u201cgeo quiz\u201d appears ${counted} in the description.`,
+    );
+  });
+
+  it('asks for more than 1 mention without calling it 1 times', () => {
+    const check = descriptionChecks(
+      playContext({ description: 'Geo quiz.', keywords: [top] }),
+    ).find((item) => item.id === 'description-keyword-frequency');
+
+    expect(check?.advice?.fix).toBe(
+      'It appears 1 time in the full description.',
+    );
+  });
+
   const aboveFold = (description: string) =>
     descriptionChecks(playContext({ description, keywords: [top] })).find(
       (item) => item.id === 'description-above-fold',
@@ -993,5 +1047,81 @@ describe('advice that adds a keyword to the listing', () => {
     expect(adviceOf(rival('generic'))).toContain(
       `Put \u201c${BRAND}\u201d in your title`,
     );
+  });
+});
+
+describe('subtitle repetition in the language of the listing', () => {
+  it('never tells a Portuguese listing to replace a filler word', () => {
+    const repetition = (languages: string[]) =>
+      subtitleChecks(
+        appStoreContext({
+          title: 'Treino em Casa',
+          subtitle: 'Fique em forma sem academia',
+          languages,
+        }),
+      ).find((item) => item.id === 'subtitle-no-repetition');
+
+    expect(repetition(['pt'])).toMatchObject({ status: 'pass', advice: null });
+    expect(repetition([])?.advice?.title).toContain('em');
+  });
+});
+
+describe('the opening of a description', () => {
+  const hookOf = (description: string) =>
+    descriptionChecks(appStoreContext({ description })).find(
+      ({ id }) => id === 'description-hook',
+    );
+
+  it.each([
+    ['Plan your day visually', 10],
+    ["The world's #1 baby app! Understand your baby", 10],
+    ['Pent.no finds the best weather near you', 10],
+    ['Dr. Panda opens a restaurant', 10],
+    ['【内容，非常全面】', 10],
+    ['최고의 타로', 10],
+    ['Strava\nTrack your runs with friends', 6],
+    ['Features:\n- Widgets', 6],
+    ['\n\nHi players,\nchess is here', 6],
+    ['Welcome to Word Cookies', 3],
+  ])('scores "%s" as %i', (description, score) => {
+    expect(hookOf(description)?.score).toBe(score);
+  });
+
+  it('quotes the whole first line and never cuts a site name', () => {
+    expect(hookOf('MyTransport.SG shows every bus.\nMore')?.detail).toBe(
+      'The description opens with “MyTransport.SG shows every bus”.',
+    );
+  });
+
+  it('cuts a long opening between characters', () => {
+    const hook = hookOf(
+      `Welcome to ${'a'.repeat(48)}😀 ${'word '.repeat(100)}`,
+    );
+
+    expect(hook?.advice?.fix).toContain(`Welcome to ${'a'.repeat(48)}😀”`);
+    expect(hook?.detail.endsWith('…”.')).toBe(true);
+  });
+});
+
+describe('a description that is not in English', () => {
+  const idsOf = (description: string) =>
+    [appStoreContext, playContext].map((contextOf) =>
+      descriptionChecks(contextOf({ description })).map(({ id }) => id),
+    );
+
+  it('leaves out the two checks that only read English', () => {
+    for (const ids of idsOf('全世界8億人が使う写真加工アプリ。')) {
+      expect(ids).toContain('description-hook');
+      expect(ids).toContain('description-formatting');
+      expect(ids).not.toContain('description-cta');
+      expect(ids).not.toContain('description-social-proof');
+    }
+  });
+
+  it('keeps every check while there is no description', () => {
+    for (const ids of idsOf('')) {
+      expect(ids).toContain('description-cta');
+      expect(ids).toContain('description-social-proof');
+    }
   });
 });

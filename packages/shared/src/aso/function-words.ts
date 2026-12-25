@@ -236,7 +236,7 @@ export const REVIEW_ONLY_FUNCTION_WORDS: WordLists = {
     mon ma mes sans
   `),
   de: words(`
-    hat war man bin mein meine meinen meinem meiner meines per
+    hat war man bin mein meine meinen meinem meiner meines per dass daß
   `),
   id: words(`
     tapi tetapi padahal gak ga nggak enggak ngga udah sdh aja nya yg tdk

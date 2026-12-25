@@ -68,9 +68,10 @@ Each check reads one kind of data: the store listing, your tracked keywords, you
 
 | Check | Store | Reads |
 | --- | --- | --- |
-| Description hook, call to action, social proof and formatting | Both | Listing |
+| Description hook and formatting | Both | Listing |
+| Description call to action and social proof, for a description in English | Both | Listing |
 | Screenshot count | Both | Listing |
-| iPad screenshots | App Store, iPad apps | Listing |
+| iPad screenshots | App Store, once the listing shows at least one | Listing |
 | Feature graphic | Google Play | Listing |
 | Screenshot captions, first message, style consistency | Both | AI creative analysis |
 | Keywords in screenshot captions | App Store | Read screenshot text, or the AI creative analysis when one exists, keywords |
@@ -108,7 +109,7 @@ The footer also reports what the page advertises: the featured stories the app a
 
 ## Follow the plan
 
-The page opens with one sentence: the score, its move since last week and what the top fixes are worth. **Top fixes** beside the score lists the changes worth the most points, and **Score history** draws the score over 30 or 90 days.
+The page opens with one sentence: the score, its move since last week and what the top fixes are worth. The move is left out for a week after the scoring rules change. **Top fixes** beside the score lists the changes worth the most points, and **Score history** draws the score over 30 or 90 days.
 
 Every check that warns or fails carries a title, the evidence behind it and a fix. **Action plan** ranks them in three buckets.
 
@@ -169,13 +170,13 @@ Public store data leaves some things out. The audit lists them on every run inst
 
 A score snapshot is written daily on `CRON_AUDIT`, which defaults to `0 6 * * *`, meaning 06:00 UTC, after the daily pipeline. A finished creative analysis also records today's point, so the chart moves as soon as the checks it answers are scored.
 
-Snapshots recorded before this rubric are kept, and the chart marks the day the rubric changed with a "Rubric v3" line so a jump on that day is not mistaken for a change in the listing. Earlier version changes keep their own line when the history reaches back that far.
+Snapshots recorded before this rubric are kept, and the chart marks the day the rubric changed with a "Rubric v4" line so a jump on that day is not mistaken for a change in the listing. Earlier version changes keep their own line when the history reaches back that far. An action never compares scores from two versions.
 
 Audit score rows follow `RETENTION_AUDIT_SCORES_DAYS`, which defaults to `0` and therefore keeps them forever.
 
 ## Troubleshooting
 
-- **The score changed after upgrading.** The rubric changed to v3: the preview video factor now scores from the App Store page instead of being reported as not measurable. Compare points after the "Rubric v3" marker with each other, not with the points before it.
+- **The score changed after upgrading.** The rubric changed to v4: a description that is not in English is no longer scored on its call to action and social proof, and words too small to matter no longer count as repeats. An app without iPad screenshots is no longer marked down for them, because the App Store lists an iPhone app as compatible with iPad too. The opening of a description is judged by its first line, and awards count as social proof. Compare points after the "Rubric v4" marker with each other, not with the points before it.
 - **A factor says not measured.** None of its checks can be answered yet. Follow the unlock it shows, or read the limitation if public data cannot measure it.
 - **The analysis is outdated.** Your icon, screenshots, competitor icons or `AI_MODEL` changed since the last analysis. Its checks stay unanswered until you analyze again.
 - **The analysis failed.** The page shows the reason. See the error table in [Enable the optional AI features](/guides/ai-features#troubleshooting).

@@ -170,6 +170,41 @@ describe('ratings-recent', () => {
     ).toBeNull();
   });
 
+  it.each([
+    ['Minecraft: Dream it', 'this game crashed', 'crashed'],
+    ['Nova Launcher', 'nova launcher freezes', 'freezes'],
+    ['Cloud Sync', 'sync fails', 'fails'],
+  ])('never calls the subject of %s its problem', (title, text, theme) => {
+    const checks = ratingChecks(
+      appStoreContext({
+        title,
+        ratingAvg: 3.2,
+        reviews: reviewsFrom(FIXTURE_NOW, [1, 1, 2, 5, 5], text),
+      }),
+    );
+    const detail = checkOf(checks, 'ratings-recent')?.detail;
+
+    expect(detail).toContain(theme);
+    expect(checkOf(checks, 'ratings-average')?.advice?.fix).toContain(
+      'read the reviews that mention',
+    );
+  });
+
+  it('names no theme when the low reviews only name the app', () => {
+    const checks = ratingChecks(
+      appStoreContext({
+        title: 'Nova Launcher',
+        ratingAvg: 3.2,
+        reviews: reviewsFrom(FIXTURE_NOW, [1, 1, 2, 5, 5], 'nova game'),
+      }),
+    );
+
+    expect(checkOf(checks, 'ratings-recent')?.detail).not.toContain('comes up');
+    expect(checkOf(checks, 'ratings-average')?.advice?.fix).toMatch(
+      /success moment\.$/,
+    );
+  });
+
   it('names a theme mentioned in at least 3 negative reviews', () => {
     const reviews = [
       ...reviewsFrom(FIXTURE_NOW, [1, 1, 2], 'The ads are everywhere'),
@@ -181,6 +216,22 @@ describe('ratings-recent', () => {
         ?.detail,
     ).toContain('“ads” comes up in 3 of them');
   });
+  it('writes a single review and a single rating in the singular', () => {
+    const checks = ratingChecks(
+      appStoreContext({
+        ratingCount: 1,
+        reviews: reviewsFrom(FIXTURE_NOW, [5], 'Great game'),
+      }),
+    );
+
+    expect(checkOf(checks, 'ratings-recent')?.detail).toBe(
+      'Only 1 review in the last 30 days.',
+    );
+    expect(checkOf(checks, 'ratings-volume')?.detail).toBe(
+      'You have 1 rating. Add competitors to compare against your category.',
+    );
+  });
+
   it('groups the digits of a large review count', () => {
     const reviews = reviewsFrom(FIXTURE_NOW, Array<number>(1200).fill(5));
 

@@ -321,6 +321,47 @@ describe('ActionSeriesReader', () => {
     expect(calls(prisma)).toBe(1);
   });
 
+  it.each([
+    ['an open action on the newest version', null, [66, 67]],
+    [
+      'an action measured before the change on its own version',
+      '2026-07-24T09:00:00.000Z',
+      [59, 60, 61],
+    ],
+    [
+      'an action closed too shortly before the change on the newest version',
+      '2026-07-25T09:00:00.000Z',
+      [66, 67],
+    ],
+    [
+      'an action closed after the change on the newest version',
+      '2026-07-28T09:00:00.000Z',
+      [66, 67],
+    ],
+  ])('reads the audit scores of %s', async (_, closedAt, expected) => {
+    const prisma = buildPrisma();
+    const score = (day: string, overall: number, rubricVersion: string) => ({
+      date: new Date(`${day}T00:00:00.000Z`),
+      overall,
+      rubricVersion,
+    });
+    prisma.auditScore.findMany.mockResolvedValue([
+      score('2026-07-24', 59, 'v3'),
+      score('2026-07-26', 60, 'v3'),
+      score('2026-07-27', 61, 'v3'),
+      score('2026-07-28', 66, 'v4'),
+      score('2026-07-29', 67, 'v4'),
+    ] as never);
+    const { trend } = await read(
+      { ...item('audit.fix_factor', null), closedAt },
+      prisma,
+    );
+
+    expect(
+      trend?.points.flatMap(({ value }) => (value === null ? [] : [value])),
+    ).toEqual(expected);
+  });
+
   it('reads reviews from two weeks before the window for a review rule', async () => {
     const { prisma, trend } = await read(
       item('reviews.investigate_theme', null),
@@ -339,7 +380,7 @@ describe('ActionSeriesReader', () => {
   });
 });
 
-describe('ActionSeriesReader store rule problems', () => {
+describe('ActionSeriesReader text problems', () => {
   const lint = (
     country: string,
     field: MetadataField | null = 'title',
@@ -389,7 +430,7 @@ describe('ActionSeriesReader store rule problems', () => {
 
     expect(prisma.app.findFirst).toHaveBeenCalledWith({
       where: { id: 'app_1' },
-      select: { country: true, storeAppId: true },
+      select: { country: true, storeAppId: true, defaultLocalization: true },
     });
     expect(prisma.appSnapshot.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -412,6 +453,27 @@ describe('ActionSeriesReader store rule problems', () => {
       { date: '2026-07-29', checked: true, value: 0 },
       { date: '2026-07-30', checked: false, value: null },
     ]);
+  });
+
+  it('never counts a filler word of the market language as a repeat', async () => {
+    const prisma = buildPrisma();
+    prisma.appSnapshot.findMany.mockResolvedValueOnce([
+      {
+        capturedAt: new Date('2026-07-29T05:00:00.000Z'),
+        title: 'Treino em Casa',
+        subtitle: 'Fique em forma sem academia',
+        summary: null,
+        description: '',
+      },
+    ] as never);
+
+    const { trend } = await read(lint('br', 'subtitle'), prisma);
+
+    expect(trend?.points.at(-2)).toEqual({
+      date: '2026-07-29',
+      checked: true,
+      value: 0,
+    });
   });
 
   it('counts no claim in a google play title its developer spells', async () => {

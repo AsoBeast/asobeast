@@ -615,6 +615,47 @@ describe('lintDescription', () => {
     ).not.toContain('no-social-proof');
   });
 
+  it.each([
+    'Winner of Apple Design Award 2014.',
+    'Winner of the Google Play Best of 2020.',
+    'Proud winner of a Webby.',
+    'Plan your day.\n** Winner of several prizes for design **',
+    'Plan your day.\n* Webby Winner (2023, 2024)',
+    'Apps of the Year for your day.',
+    'An award-winning planner for your day.',
+    'Join millions of happy planners.',
+    "An Editors' Choice planner for your day.",
+    'Named App of the Year for your day.',
+  ])('reads "%s" as social proof', (description) => {
+    expect(rules(lintDescription(description))).not.toContain(
+      'no-social-proof',
+    );
+  });
+
+  it.each([
+    'Choose a winner for your giveaway.',
+    'Pick the winner of your raffle in a tap.',
+    'Winner of our giveaway.',
+    'Winner of a giveaway.',
+    'Winner of any raffle you run.',
+    'Winner of tonight takes the crown.',
+    'Winner of each round takes the pot.',
+    'Winner of the match gets a crown.',
+    'Play now and join the community of lucky winners!',
+  ])('does not read "%s" as social proof', (description) => {
+    expect(rules(lintDescription(description))).toContain('no-social-proof');
+  });
+
+  it('never judges a call to action or social proof it cannot read', () => {
+    const japanese = rules(
+      lintDescription('全世界8億人が使う写真加工アプリ。今すぐ始めよう。'),
+    );
+
+    expect(japanese).not.toContain('no-cta');
+    expect(japanese).not.toContain('no-social-proof');
+    expect(japanese).toContain('no-formatting');
+  });
+
   it('flags no-formatting', () => {
     expect(
       rules(lintDescription('Track your habits every single day.')),
@@ -626,5 +667,66 @@ describe('lintDescription', () => {
 
   it('flags over-limit', () => {
     expect(rules(lintDescription('x'.repeat(4001)))).toContain('over-limit');
+  });
+});
+
+describe('repeats of words too small to matter', () => {
+  const repeated = (
+    title: string,
+    subtitle: string,
+    languages: string[] = [],
+  ) =>
+    lintSubtitle(subtitle, { titleWords: [title], languages })
+      .filter((issue) => issue.rule === 'repeats-title-word')
+      .map((issue) => issue.offendingText);
+
+  it.each([
+    ['AT&T', 'Manage your AT&T account'],
+    ['C/C++ Compiler', 'Run C code anywhere'],
+    ['Учёт и бюджет', 'Доходы и расходы'],
+  ])('never flags a lone letter shared with "%s"', (title, subtitle) => {
+    expect(
+      repeated(title, subtitle).filter((word) => word?.length === 1),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['Treino em Casa', 'Fique em forma', ['pt']],
+    ['Rezepte für alle', 'Kochen für Freunde', ['de']],
+    ['Погода на неделю', 'Карта на месяц', ['ru']],
+  ])(
+    'never flags the filler word "%s" shares with "%s"',
+    (title, subtitle, languages) => {
+      expect(repeated(title, subtitle, languages)).toEqual([]);
+    },
+  );
+
+  it('still flags a word that is filler only in another language', () => {
+    expect(repeated('Men Fitness', 'Workouts for men', ['pt'])).toEqual([
+      'men',
+    ]);
+  });
+
+  it('still flags a real word, a digit and a lone character without case', () => {
+    expect(repeated('Treino em Casa', 'Casa em forma', ['pt'])).toEqual([
+      'casa',
+    ]);
+    expect(repeated('Level 7', 'Reach 7 today')).toEqual(['7']);
+    expect(repeated('猫 日記', '猫 写真')).toEqual(['猫']);
+  });
+
+  it('reads the languages in every field that compares words', () => {
+    const context = { titleWords: ['Treino em Casa'], languages: ['pt'] };
+    const rulesOf = (issues: LintIssue[]) => issues.map((issue) => issue.rule);
+
+    expect(rulesOf(lintKeywordField('em,forma', context))).not.toContain(
+      'repeats-title-word',
+    );
+    expect(
+      rulesOf(lintShortDescription('Fique em forma em casa', context)),
+    ).not.toContain('keyword-stuffing');
+    expect(
+      rulesOf(lintTitle('Fique em forma em dia', 30, 'APP_STORE', context)),
+    ).not.toContain('keyword-stuffing');
   });
 });

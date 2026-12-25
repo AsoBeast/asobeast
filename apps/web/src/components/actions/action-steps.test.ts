@@ -453,7 +453,7 @@ describe("actionSteps", () => {
     });
   });
 
-  it("turns each store rule problem into a step before shipping the fix", () => {
+  it("turns each text problem into a step before shipping the fix", () => {
     const lint = ACTIONS.find((item) => item.id === "act-lint")!;
     const evidence = lint.evidence!;
     if (evidence.rule !== "metadata.fix_lint") throw new Error("fixture");

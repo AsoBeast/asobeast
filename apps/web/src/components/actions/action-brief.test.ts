@@ -72,7 +72,7 @@ describe("actionBrief", () => {
     );
   });
 
-  it("counts the characters of a field that breaks a store rule", () => {
+  it("counts the characters of a field with a text problem", () => {
     expect(brief("act-lint")).toBe("Title is 34 of 30 characters");
   });
 

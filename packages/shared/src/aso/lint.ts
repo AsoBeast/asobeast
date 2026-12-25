@@ -1,7 +1,9 @@
 import { Store } from '../index';
 import { isStopword, normalizeText, tokenize } from '../text';
 import { countChars, KEYWORD_MIN_CHARS } from './limits';
+import { readsAsEnglish } from './english-text';
 import { GENERIC_WORDS } from './free-words';
+import { functionWordTest } from './function-words';
 import { isUnsegmented } from '../text-scripts';
 import { canBePlural } from './plurals';
 import { PLAY_POLICY_TERMS, policyClaims, PolicyField } from './policy-claims';
@@ -25,6 +27,7 @@ export interface LintContext {
   competitorNames?: string[];
   trackedKeywords?: string[];
   ownNames?: string[];
+  languages?: string[];
 }
 
 const UNDER_UTILIZED_RATIO = 0.7;
@@ -34,11 +37,23 @@ const WEAK_HOOK = /^\s*welcome to\b/i;
 const CTA_PATTERN =
   /\b(download|try|get started|sign up|start now|start today|start free|join|subscribe|install|upgrade|get the app)\b/i;
 const SOCIAL_PROOF_PATTERN =
-  /(\b(million|users|downloads|awarded?|featured|rated|press|trusted|loved by|reviews?)\b|#1|number one|\d[\d,.]*\+)/i;
+  /(\b(millions?|billions?|users|downloads|award(?:s|ed)?|editors['’]? choice|apps? of the (?:day|week|month|year)|featured|rated|press|trusted|loved by|reviews?)\b|#1|number one|\d[\d,.]*\+|\bwinners? of\b[^.!?\n]{0,60}\b(?:(?:several|multiple|many|\d+) prizes|best (?:of|app|game)|apple|google play|webby|bafta)\b|\bwinners? \(?20\d\d\b)/i;
 const EMOJI = /(?![©®™])\p{Extended_Pictographic}/u;
 
 const contentTokens = (text: string): string[] =>
   tokenize(text).filter((token) => !isStopword(token));
+
+const LONE_CASED_LETTER = /^\p{Ll}\p{M}*$/u;
+
+const comparedTokens = (
+  text: string,
+  languages: readonly string[] = [],
+): string[] => {
+  const isFunctionWord = functionWordTest(languages);
+  return contentTokens(text).filter(
+    (token) => !LONE_CASED_LETTER.test(token) && !isFunctionWord(token),
+  );
+};
 
 const toSet = (words: readonly string[] | undefined): ReadonlySet<string> =>
   new Set((words ?? []).flatMap((word) => tokenize(word)));
@@ -158,9 +173,12 @@ const emoji = (text: string): LintIssue[] => {
     : [];
 };
 
-const keywordStuffing = (text: string): LintIssue[] => {
+const keywordStuffing = (
+  text: string,
+  languages?: readonly string[],
+): LintIssue[] => {
   const counts = new Map<string, number>();
-  for (const token of contentTokens(text)) {
+  for (const token of comparedTokens(text, languages)) {
     counts.set(token, (counts.get(token) ?? 0) + 1);
   }
   const issues: LintIssue[] = [];
@@ -177,16 +195,21 @@ const keywordStuffing = (text: string): LintIssue[] => {
   return issues;
 };
 
+interface RepeatCheck {
+  against: ReadonlySet<string>;
+  rule: string;
+  label: string;
+  severity?: LintSeverity;
+}
+
 const repeats = (
   text: string,
-  against: ReadonlySet<string>,
-  rule: string,
-  label: string,
-  severity: LintSeverity = 'error',
+  { against, rule, label, severity = 'error' }: RepeatCheck,
+  languages?: readonly string[],
 ): LintIssue[] => {
   const seen = new Set<string>();
   const issues: LintIssue[] = [];
-  for (const token of contentTokens(text)) {
+  for (const token of comparedTokens(text, languages)) {
     if (against.has(token) && !seen.has(token)) {
       seen.add(token);
       issues.push({
@@ -199,6 +222,12 @@ const repeats = (
   }
   return issues;
 };
+
+const titleRepeats = ({ titleWords }: LintContext): RepeatCheck => ({
+  against: toSet(titleWords),
+  rule: 'repeats-title-word',
+  label: 'title',
+});
 
 const coveredPhraseIndices = (
   textTokens: readonly string[],
@@ -230,7 +259,7 @@ export function lintTitle(
   const issues: LintIssue[] = [
     ...overLimit(title, limit),
     ...underUtilized(title, limit),
-    ...keywordStuffing(title),
+    ...keywordStuffing(title, context.languages),
     ...(store === 'GOOGLE_PLAY'
       ? [...policyTerms(title, 'title', context.ownNames), ...emoji(title)]
       : []),
@@ -255,13 +284,8 @@ export function lintSubtitle(
   return [
     ...overLimit(subtitle, limit),
     ...underUtilized(subtitle, limit),
-    ...repeats(
-      subtitle,
-      toSet(context.titleWords),
-      'repeats-title-word',
-      'title',
-    ),
-    ...keywordStuffing(subtitle),
+    ...repeats(subtitle, titleRepeats(context), context.languages),
+    ...keywordStuffing(subtitle, context.languages),
   ];
 }
 
@@ -282,12 +306,10 @@ export function lintShortDescription(
     ...underUtilized(text, limit),
     ...repeats(
       uncoveredText,
-      toSet(context.titleWords),
-      'repeats-title-word',
-      'title',
-      'warn',
+      { ...titleRepeats(context), severity: 'warn' },
+      context.languages,
     ),
-    ...keywordStuffing(text),
+    ...keywordStuffing(text, context.languages),
     ...policyTerms(text, 'shortDescription'),
   ];
 
@@ -341,12 +363,15 @@ export function lintKeywordField(
     ...overLimit(field, limit),
     ...underUtilized(field, limit),
     ...shortKeywords(field),
-    ...repeats(field, toSet(context.titleWords), 'repeats-title-word', 'title'),
+    ...repeats(field, titleRepeats(context), context.languages),
     ...repeats(
       field,
-      toSet(context.subtitleWords),
-      'repeats-subtitle-word',
-      'subtitle',
+      {
+        against: toSet(context.subtitleWords),
+        rule: 'repeats-subtitle-word',
+        label: 'subtitle',
+      },
+      context.languages,
     ),
   ];
 
@@ -384,9 +409,12 @@ export function lintKeywordField(
   issues.push(
     ...repeats(
       field,
-      toSet(context.brandTokens),
-      'contains-own-brand',
-      'app brand name',
+      {
+        against: toSet(context.brandTokens),
+        rule: 'contains-own-brand',
+        label: 'app brand name',
+      },
+      context.languages,
     ),
   );
 
@@ -410,6 +438,7 @@ export function lintKeywordField(
 export function lintDescription(
   description: string,
   limit = 4000,
+  languages: readonly string[] = [],
 ): LintIssue[] {
   const issues: LintIssue[] = [...overLimit(description, limit)];
   const trimmed = description.trim();
@@ -424,14 +453,15 @@ export function lintDescription(
       message: 'Opening with "welcome to" wastes the above-the-fold hook.',
     });
   }
-  if (!CTA_PATTERN.test(description)) {
+  const english = readsAsEnglish(description, languages);
+  if (english && !CTA_PATTERN.test(description)) {
     issues.push({
       rule: 'no-cta',
       severity: 'info',
       message: 'No clear call to action detected.',
     });
   }
-  if (!SOCIAL_PROOF_PATTERN.test(description)) {
+  if (english && !SOCIAL_PROOF_PATTERN.test(description)) {
     issues.push({
       rule: 'no-social-proof',
       severity: 'info',
