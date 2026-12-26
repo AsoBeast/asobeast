@@ -542,6 +542,86 @@
         ]
       }
     },
+    "/admin/ai": {
+      "get": {
+        "operationId": "AdminAiController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read operator AI provider settings",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "AdminAiController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAiSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid base URL or settings payload"
+          },
+          "409": {
+            "description": "Locked by environment variables or STORE_CONNECT_ENCRYPTION_KEY is missing"
+          }
+        },
+        "summary": "Update operator AI provider settings",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/ai/test": {
+      "post": {
+        "operationId": "AdminAiController_test",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Test the configured AI provider without charging allowance",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/webhooks": {
       "get": {
         "operationId": "WebhooksController_list",
@@ -3356,7 +3436,7 @@
     },
     "/apps/{id}/keywords/bulk": {
       "post": {
-        "description": "Applies one action to up to 500 keyword ids of the app in one write request. pause and resume change the active flag, untrack stops tracking and keeps the ranking history rules of a single removal. changed counts the rows this request changed, unchanged the tracked rows already in the requested state, and missing the ids the app does not track. A resume is all or nothing: it answers 403 with the plan keyword limit and writes nothing when it would pass the limit, and a resumed keyword is checked for its first position within minutes like a new one.",
+        "description": "Applies one action to up to 500 keyword ids of the app in one write request. pause and resume change the active flag, untrack stops tracking and keeps the ranking history rules of a single removal. tag adds the tag named in the tag field to every keyword that does not have it, up to 8 tags a keyword, and untag removes it; the other tags of a keyword stay as they are. changed counts the rows this request changed, unchanged the tracked rows already in the requested state or, for tag, already at 8 tags, and missing the ids the app does not track. A resume is all or nothing: it answers 403 with the plan keyword limit and writes nothing when it would pass the limit, and a resumed keyword is checked for its first position within minutes like a new one.",
         "operationId": "KeywordsController_bulk",
         "parameters": [
           {
@@ -3390,7 +3470,7 @@
             }
           }
         },
-        "summary": "Pause, resume or untrack many tracked keywords",
+        "summary": "Pause, resume, untrack or tag many tracked keywords",
         "tags": [
           "keywords"
         ]
@@ -8792,6 +8872,33 @@
           "token"
         ]
       },
+      "UpdateAiSettingsDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "enum": [
+              "openai",
+              "compatible"
+            ],
+            "type": "string"
+          },
+          "apiKey": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 512
+          },
+          "baseUrl": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 512
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          }
+        }
+      },
       "CreateWebhookDto": {
         "type": "object",
         "properties": {
@@ -9548,7 +9655,9 @@
             "enum": [
               "pause",
               "resume",
-              "untrack"
+              "untrack",
+              "tag",
+              "untag"
             ],
             "type": "string"
           },
@@ -9560,6 +9669,11 @@
               "type": "string",
               "maxLength": 64
             }
+          },
+          "tag": {
+            "type": "string",
+            "example": "core",
+            "description": "The one tag to add or remove. Required for tag and untag."
           }
         },
         "required": [

@@ -72,6 +72,7 @@ export const JOBS = {
   DELIVER_EMAIL: 'deliver-email',
   RELAY_ALERTS: 'relay-alerts',
   DAILY_COMPLETE: 'daily-pipeline-complete',
+  DAILY_HOLD: 'daily-pipeline-hold',
   ALERT_DEADLINE: 'alert-deadline',
   FLUSH_ALERTS: 'flush-alerts',
   ACTIONS: 'generate-actions',
@@ -210,6 +211,10 @@ export function utcDateKey(date = new Date()): string {
 
 export function dailyCompleteJobId(date: string): string {
   return `daily-complete~${date}`;
+}
+
+export function dailyHoldJobId(date: string): string {
+  return `daily-hold~${date}`;
 }
 
 export function alertDeadlineJobId(date: string): string {

@@ -116,7 +116,17 @@ export class ScreenshotReader {
   ): Promise<CachedText | null> {
     const prepared = await this.download(row);
     if (prepared === null) return null;
-    const caption = await readCaption(this.engine, prepared, languages);
+    const { caption, timedOut } = await readCaption(
+      this.engine,
+      prepared,
+      languages,
+    );
+    if (timedOut.length > 0) {
+      this.logger.warn(
+        `screenshot ${row.position} of snapshot ${row.snapshotId} (${row.assetKey}) took too long to read in its ${timedOut.join(' and ')} pass`,
+      );
+    }
+    if (timedOut.length === prepared.passes.length) return null;
     return this.cache.store({
       assetKey: row.assetKey,
       recipe,
