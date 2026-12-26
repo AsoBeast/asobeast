@@ -37,8 +37,8 @@ export class DailyRunner {
       this.logger.log(`daily run skipped ${JSON.stringify({ jobId, date })}`);
       return;
     }
-    const { failure } = await this.pipeline.scheduleDaily(date);
     await this.alertDeadline.schedule(date, now);
+    const { failure } = await this.pipeline.scheduleDaily(date);
     await this.ledger.markFannedOut(date, new Date());
     if (failure) throw failure;
   }
