@@ -8,7 +8,7 @@ export interface ProxyCredentials {
 }
 
 type FetchInput = Parameters<typeof fetch>[0];
-type FetchInit = Parameters<typeof fetch>[1];
+type FetchInit = Parameters<typeof fetch>[1] & { dispatcher?: Dispatcher };
 
 const REFUSED_BY_THE_PATH = new Set([403, 407, 429, 451]);
 
@@ -78,7 +78,7 @@ export const egressFetch = async (input: FetchInput, init?: FetchInit) => {
   try {
     const response = await undiciFetch(input, {
       ...init,
-      dispatcher: meter?.dispatcher,
+      dispatcher: meter?.dispatcher ?? init?.dispatcher,
     });
     if (REFUSED_BY_THE_PATH.has(response.status)) {
       meter?.refuse(new Error(`HTTP ${response.status}`));

@@ -61,6 +61,7 @@ export const SHARED_STORE_TABLES = [
 ] as const;
 
 export const OPERATOR_TABLES = [
+  'AiSettings',
   'BillingEvent',
   'ProxyEndpoint',
   'ProxyHealth',
