@@ -32,6 +32,7 @@ export const EXCLUDED_ROUTES: Record<string, string> = {
   '/apps/{id}/market-availability': STORE_WORK,
   '/apps/{id}/keywords/suggestions': STORE_WORK,
   '/apps/{id}/competitors/suggestions': STORE_WORK,
+  '/admin/ai': 'session-only operator settings read of a single row',
   '/billing/catalog': 'reads Stripe; billing is off in the benchmark',
   '/metadata/assistant': 'calls the AI gateway',
   '/health': 'no database read worth a budget',
