@@ -283,6 +283,75 @@ describe('OPENAI_BASE_URL', () => {
   });
 });
 
+describe('APP_STORE_PAGE_PROXY', () => {
+  const withAddress = (value: string) =>
+    validateEnv({ AUTH_SECRET: 'a'.repeat(32), APP_STORE_PAGE_PROXY: value });
+
+  it('is unset by default', () => {
+    expect(
+      validateEnv({ AUTH_SECRET: 'a'.repeat(32) }).APP_STORE_PAGE_PROXY,
+    ).toBeUndefined();
+  });
+
+  it('treats a blank value as unset', () => {
+    expect(withAddress('   ').APP_STORE_PAGE_PROXY).toBeUndefined();
+  });
+
+  it('trims the address', () => {
+    expect(withAddress('  http://127.0.0.1:8080  ').APP_STORE_PAGE_PROXY).toBe(
+      'http://127.0.0.1:8080',
+    );
+  });
+
+  it.each([
+    'http://127.0.0.1:8080',
+    'https://proxy.example:8443',
+    'http://user:secret@proxy.example:8080',
+  ])('accepts %s', (value) => {
+    expect(withAddress(value).APP_STORE_PAGE_PROXY).toBe(value);
+  });
+
+  it.each(['proxy.example:8080', 'socks5://127.0.0.1:1080', 'not a url'])(
+    'refuses %s',
+    (value) => {
+      expect(() => withAddress(value)).toThrow(
+        'APP_STORE_PAGE_PROXY must be the http or https address of a proxy',
+      );
+    },
+  );
+
+  it('refuses malformed percent-encoding in credentials', () => {
+    expect(() => withAddress('http://user:%ZZ@proxy.example:8080')).toThrow(
+      'APP_STORE_PAGE_PROXY must have a valid percent-encoded user name or password',
+    );
+  });
+
+  it('refuses a password without a user name', () => {
+    expect(() => withAddress('http://:secret@proxy.example:8080')).toThrow(
+      'APP_STORE_PAGE_PROXY must carry a user name when it carries a password',
+    );
+  });
+
+  it('accepts a user name without a password', () => {
+    expect(
+      withAddress('http://token@proxy.example:8080').APP_STORE_PAGE_PROXY,
+    ).toBe('http://token@proxy.example:8080');
+  });
+
+  it('refuses the proxy pool provider', () => {
+    expect(() =>
+      validateEnv({
+        AUTH_SECRET: 'a'.repeat(32),
+        PROXY_PROVIDER: 'webshare',
+        PROXY_API_KEY: 'key',
+        APP_STORE_PAGE_PROXY: 'http://127.0.0.1:8080',
+      }),
+    ).toThrow(
+      'APP_STORE_PAGE_PROXY cannot be used while PROXY_PROVIDER is webshare',
+    );
+  });
+});
+
 describe('the screenshot ocr variables', () => {
   const secret = { AUTH_SECRET: 'a'.repeat(32) };
 

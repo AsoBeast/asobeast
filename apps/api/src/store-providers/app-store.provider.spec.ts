@@ -1,6 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { Store } from '@prisma/client';
-import { AppStoreAppResult, AppStoreLib } from './app-store.lib';
+import {
+  AppStoreAppResult,
+  AppStoreLib,
+  AppStorePageRedirectError,
+} from './app-store.lib';
 import { AppStoreProvider } from './app-store.provider';
 import {
   SIMILAR_PAGE_HTML,
@@ -274,6 +278,30 @@ describe('AppStoreProvider', () => {
     expect(result.subtitleUnavailable).toBe(true);
     expect(result.pageUnavailable).toBe(true);
     expect(page).toHaveBeenCalledTimes(3);
+    jest.useRealTimers();
+  });
+
+  it('does not retry a product page redirect', async () => {
+    jest.useFakeTimers();
+    const app = jest.fn().mockResolvedValue({
+      id: 1,
+      title: 'App',
+      description: 'desc',
+    });
+    const page = jest
+      .fn()
+      .mockRejectedValue(
+        new AppStorePageRedirectError('https://apps.apple.com/cn/iphone/today'),
+      );
+    const provider = new AppStoreProvider(makeLib({ app, page }));
+
+    const promise = provider.getApp('1', 'us');
+    await jest.runAllTimersAsync();
+    const result = await promise;
+
+    expect(result.subtitleUnavailable).toBe(true);
+    expect(result.pageUnavailable).toBe(true);
+    expect(page).toHaveBeenCalledTimes(1);
     jest.useRealTimers();
   });
 

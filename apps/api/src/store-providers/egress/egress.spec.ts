@@ -84,6 +84,25 @@ describe('proxy egress', () => {
     expect(lastFetchInit().dispatcher).toBeUndefined();
   });
 
+  it('forwards a dispatcher the caller passes when nothing is in scope', async () => {
+    const dispatcher = dispatcherNamed('page');
+
+    await egressFetch('https://apps.apple.com/us/app/id1', { dispatcher });
+
+    expect(lastFetchInit().dispatcher).toBe(dispatcher);
+  });
+
+  it('keeps the scoped dispatcher over one the caller passes', async () => {
+    const scoped = dispatcherNamed('scoped');
+    const caller = dispatcherNamed('caller');
+
+    await throughEgress(scoped, () =>
+      egressFetch('https://apps.apple.com/us/app/id1', { dispatcher: caller }),
+    );
+
+    expect(lastFetchInit().dispatcher).toBe(scoped);
+  });
+
   it('routes a library that calls global fetch through the scoped dispatcher', async () => {
     const direct = jest.fn(() => Promise.resolve(new Response('direct')));
     globalThis.fetch = direct;
