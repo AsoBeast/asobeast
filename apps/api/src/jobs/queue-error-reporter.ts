@@ -23,6 +23,7 @@ const UNREACHABLE_CODES = new Set([
 ]);
 const CONNECTION_CLOSED = 'Connection is closed.';
 const RETRIES_EXHAUSTED = 'MaxRetriesPerRequestError';
+const WRITE_REFUSED = 'OOM command not allowed';
 
 export function isRedisUnreachable(error: Error): boolean {
   const code = codeOf(error);
@@ -33,6 +34,10 @@ export function isRedisUnreachable(error: Error): boolean {
   );
 }
 
+export function isRedisFull(error: Error): boolean {
+  return error.message.includes(WRITE_REFUSED);
+}
+
 export function reportQueueError(
   error: Error,
   outage: RedisOutageLog,
@@ -40,6 +45,10 @@ export function reportQueueError(
 ): void {
   if (isRedisUnreachable(error)) {
     outage.report(error);
+    return;
+  }
+  if (isRedisFull(error)) {
+    outage.reportFull();
     return;
   }
   logger.error('a queue reported an error', error);

@@ -13,34 +13,20 @@ import {
   Min,
   Validate,
   ValidateIf,
-  ValidatorConstraint,
-  ValidatorConstraintInterface,
 } from 'class-validator';
 import {
-  isKeywordTag,
   KEYWORD_CLASSES,
   KEYWORD_NOTE_MAX_LENGTH,
-  KEYWORD_TAG_RULE,
   KEYWORD_TAGS_MAX,
   KeywordClass,
   KeywordUpdateRequest,
   normalizeKeywordNote,
   normalizeKeywordTags,
 } from '@asobeast/shared';
+import { KeywordTagConstraint } from './keyword-tag.constraint';
 
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
-
-@ValidatorConstraint({ name: 'keywordTag' })
-class KeywordTagConstraint implements ValidatorConstraintInterface {
-  validate(value: unknown): boolean {
-    return typeof value === 'string' && isKeywordTag(value);
-  }
-
-  defaultMessage(): string {
-    return `each tag is ${KEYWORD_TAG_RULE}`;
-  }
-}
 
 export class UpdateKeywordDto implements KeywordUpdateRequest {
   @ApiPropertyOptional({ example: false })

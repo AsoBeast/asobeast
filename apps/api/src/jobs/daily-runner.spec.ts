@@ -123,6 +123,17 @@ describe('DailyRunner', () => {
     expect(ledger.markFannedOut).not.toHaveBeenCalled();
   });
 
+  it('sets the alert deadline even when the day could not be queued', async () => {
+    const { runner, ledger, pipeline, alertDeadline } = build();
+    pipeline.scheduleDaily.mockRejectedValue(new Error('redis unavailable'));
+
+    await expect(runner.run('job-1', due)).rejects.toThrow('redis unavailable');
+
+    expect(alertDeadline.schedule).toHaveBeenCalledTimes(1);
+    expect(alertDeadline.schedule).toHaveBeenCalledWith('2026-12-07', due);
+    expect(ledger.markFannedOut).not.toHaveBeenCalled();
+  });
+
   it('records the fan out before it rejects with a workspace failure', async () => {
     const { runner, ledger, pipeline, alertDeadline } = build();
     const failure = new Error('workspace ws_one failed');

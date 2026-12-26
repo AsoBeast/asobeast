@@ -5,7 +5,10 @@ import {
   KeywordTopAppRole,
   utcDayOf,
 } from '@asobeast/shared';
+import { Prisma } from '@prisma/client';
+import { toDateKey } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
+import { eachKeyword } from '../rankings/each-keyword';
 
 export interface TopAppRow {
   keywordId: string;
@@ -35,22 +38,19 @@ export function loadTopAppRows(
   if (keywordIds.length === 0) {
     return Promise.resolve([]);
   }
-  return prisma.serpEntry.findMany({
-    where: {
-      keywordId: { in: keywordIds },
-      position: { lte: KEYWORD_TOP_APPS },
-      date: { gte: freshFrom(today) },
-    },
-    orderBy: [{ date: 'desc' }, { position: 'asc' }],
-    select: {
-      keywordId: true,
-      date: true,
-      position: true,
-      storeAppId: true,
-      title: true,
-      iconUrl: true,
-    },
-  });
+  return prisma.$queryRaw<TopAppRow[]>(
+    eachKeyword(
+      keywordIds,
+      Prisma.sql`
+        SELECT date, position, "storeAppId", title, "iconUrl"
+        FROM "SerpEntry"
+        WHERE "keywordId" = listed.id
+          AND date >= ${toDateKey(freshFrom(today))}::date
+          AND position <= ${KEYWORD_TOP_APPS}
+        ORDER BY date DESC, position
+        LIMIT ${KEYWORD_TOP_APPS}`,
+    ),
+  );
 }
 
 function roleOf(storeAppId: string, roles: TopAppRoles): KeywordTopAppRole {

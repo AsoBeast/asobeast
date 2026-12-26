@@ -71,7 +71,7 @@ describe('AuditAiService', () => {
     const spend = jest.fn().mockResolvedValue(aiCompletion(response));
     const service = serviceOf(buildAi(spend));
 
-    const observations = await service.observe(inputs, 'app_1', 'usr_1');
+    const { observations } = await service.observe(inputs, 'app_1', 'usr_1');
 
     expect(service.model).toBe('gpt-4o');
     expect(service.provider).toBe('openai');
@@ -150,7 +150,7 @@ describe('AuditAiService', () => {
     );
     const service = serviceOf(buildAi(structured));
 
-    const observations = await service.observe(inputs, 'app_1', 'usr_1');
+    const { observations } = await service.observe(inputs, 'app_1', 'usr_1');
 
     expect(observations.screenshots.map((item) => item.position)).toEqual([1]);
   });
@@ -185,6 +185,6 @@ describe('AuditAiService', () => {
       expect.objectContaining({ system: CREATIVE_SYSTEM_PROMPT }),
     );
     expect(charged).toEqual(spent);
-    expect(spent.screenshots).toHaveLength(1);
+    expect(spent.observations.screenshots).toHaveLength(1);
   });
 });
