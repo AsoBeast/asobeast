@@ -42,7 +42,7 @@ const COMPETITOR_BRAND_NOTE =
   "Keyword class: a competitor brand. Never suggest putting it in the app's title, subtitle, keyword field or description; the owner tracks it only to watch who ranks.";
 
 const POSSIBLE_BRAND_NOTE =
-  "Keyword check: this keyword may be another app's name. Never suggest putting it in the listing; ask the owner to check that first and to set the keyword's type.";
+  "Keyword check: this keyword may be or hold another app's name. Never suggest putting it in the listing; ask the owner to check that first and to set the keyword's type.";
 
 function keywordNotes(evidence: ActionEvidence): string[] {
   const defended = evidence.rule === 'keyword.defend' ? evidence : null;
