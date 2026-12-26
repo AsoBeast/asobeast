@@ -85,6 +85,7 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
   private cacheGeneration = 0;
   private commitSeq = 0;
   private publishedSeq = 0;
+  private warnedUnopenableKey: string | null = null;
   private retryTimer: NodeJS.Timeout | null = null;
   private retryAttempt = 0;
   private inFlightLoad: Promise<StoredSettingsRow | null> | null = null;
@@ -412,10 +413,17 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
   private openKey(ciphertext: string): string | null {
     if (!this.box) return null;
     try {
-      return this.box.open(ciphertext, SEAL_CONTEXT);
+      const plaintext = this.box.open(ciphertext, SEAL_CONTEXT);
+      if (this.warnedUnopenableKey === ciphertext) {
+        this.warnedUnopenableKey = null;
+      }
+      return plaintext;
     } catch (error) {
       if (error instanceof SecretBoxError) {
-        this.logger.warn('could not decrypt stored AI API key', error);
+        if (this.warnedUnopenableKey !== ciphertext) {
+          this.warnedUnopenableKey = ciphertext;
+          this.logger.warn('could not decrypt stored AI API key', error);
+        }
         return null;
       }
       throw error;
