@@ -32,6 +32,7 @@ import { WorkspaceActionRun } from './workspace-action-run';
 import { StoreIndexService } from '../store-index/store-index.service';
 import { AccountDeletionService } from '../account/account-deletion.service';
 import { RetentionService } from './retention.service';
+import { StatisticsRefresh } from './statistics-refresh.service';
 import { SCHEDULE_RECHECK_MS } from './schedule-registration';
 
 const MB = 1024 * 1024;
@@ -110,6 +111,7 @@ describe('PipelineWorker', () => {
       estimateDailyBudget: jest.fn().mockResolvedValue(budget),
     };
     const retention = { prune: jest.fn().mockResolvedValue(undefined) };
+    const statistics = { refresh: jest.fn().mockResolvedValue(undefined) };
     const digest = { run: jest.fn().mockResolvedValue(undefined) };
     const audit = { snapshotAll: jest.fn().mockResolvedValue(undefined) };
     const alertsQueue = { add: jest.fn().mockResolvedValue(undefined) };
@@ -207,6 +209,7 @@ describe('PipelineWorker', () => {
       schedules,
       storeIndex as unknown as StoreIndexService,
       dailyRunner as unknown as DailyRunner,
+      statistics as unknown as StatisticsRefresh,
     );
     return {
       worker,
@@ -216,6 +219,7 @@ describe('PipelineWorker', () => {
       client,
       pipeline,
       retention,
+      statistics,
       deletion,
       digest,
       audit,
@@ -321,6 +325,26 @@ describe('PipelineWorker', () => {
     );
     expect(failed).not.toHaveBeenCalled();
   });
+
+  it.each(['registerSchedules', 'recheckSchedules'] as const)(
+    'refreshes lost planner statistics in %s, once the missed day is caught up',
+    async (step) => {
+      const { worker, dailyRunner, statistics } = build();
+      let caughtUp!: () => void;
+      dailyRunner.catchUp.mockReturnValue(
+        new Promise<void>((resolve) => (caughtUp = resolve)),
+      );
+
+      const finished = worker[step]();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(dailyRunner.catchUp).toHaveBeenCalledTimes(1);
+      expect(statistics.refresh).not.toHaveBeenCalled();
+
+      caughtUp();
+      await finished;
+      expect(statistics.refresh).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('registers the pipeline schedulers without an independent alert flush', async () => {
     const { worker, pipelineQueue } = build();
