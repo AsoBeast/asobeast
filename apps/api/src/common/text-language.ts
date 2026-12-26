@@ -118,6 +118,17 @@ export function textLanguage(text: string): string | null {
   return scriptLanguage(text, letters) ?? wordLanguage(text);
 }
 
+export function certainTextLanguage(text: string): string | null {
+  const language = textLanguage(text);
+  if (language === null || language === 'en') return language;
+  const words = LATIN_WORDS[language];
+  if (!words) return language;
+  const telling = tokenize(text).filter(
+    (token) => words.has(token) && !ENGLISH.has(token),
+  );
+  return new Set(telling).size >= MIN_HITS ? language : null;
+}
+
 export function textLanguages(text: string): string[] {
   const letters = lettersOf(text);
   if (letters.length === 0) return [];

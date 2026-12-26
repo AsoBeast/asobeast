@@ -166,6 +166,7 @@ describe('buildListingAudit', () => {
       competitorNames: ['Snapseed'],
       trackedKeywords: ['photo editor', 'collage maker'],
       ownNames: [],
+      languages: [],
     });
   });
 

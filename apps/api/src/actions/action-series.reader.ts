@@ -24,6 +24,7 @@ import {
   conversionPercent,
 } from './action-trend';
 import { lintErrorPoints, snapshotLintField } from './action-lint-trend';
+import { isSettledOn } from './action-outcome';
 import { panelVisibilityPoints } from './rules/comparable-visibility';
 import type { ActionRankingDay, ActionVisibilityPoint } from './action-context';
 import { HOME_LISTING, listingIn } from '../apps/listing';
@@ -69,6 +70,28 @@ function trendKeywordId(item: ActionItem): string | null {
   return item.evidence?.rule === 'competitor.investigate_overtake'
     ? (item.evidence.keywords[0]?.keywordId ?? null)
     : item.scope.keywordId;
+}
+
+interface RubricDay {
+  date: Date;
+  rubricVersion: string;
+}
+
+function judgedRubric(
+  rows: readonly RubricDay[],
+  closedAt: string | null,
+): string | undefined {
+  const newest = rows.at(-1)?.rubricVersion;
+  if (closedAt === null) return newest;
+  const closed = new Date(closedAt);
+  const atClose = rows
+    .filter((row) => row.date <= closed)
+    .at(-1)?.rubricVersion;
+  const measured = rows.some(
+    (row) =>
+      row.rubricVersion === atClose && isSettledOn(toDateKey(row.date), closed),
+  );
+  return measured ? atClose : newest;
 }
 
 @Injectable()
@@ -178,12 +201,16 @@ export class ActionSeriesReader {
         date: { gte: from },
         overall: { not: null },
       },
-      select: { date: true, overall: true },
+      orderBy: { date: 'asc' },
+      select: { date: true, overall: true, rubricVersion: true },
     });
+    const rubric = judgedRubric(rows, item.closedAt);
     return {
       depth: null,
       points: dailyPoints(
-        rows.map((row) => ({ date: row.date, value: row.overall })),
+        rows
+          .filter((row) => row.rubricVersion === rubric)
+          .map((row) => ({ date: row.date, value: row.overall })),
         from,
         to,
       ),

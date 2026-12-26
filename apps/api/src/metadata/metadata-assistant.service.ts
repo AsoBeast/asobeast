@@ -16,6 +16,7 @@ import {
 } from '@asobeast/shared';
 import { AiGateway } from '../ai/ai-gateway.service';
 import { storedKeywordFields } from '../keywords/keyword-field-index';
+import { judgedListingLanguages } from '../keywords/listing-languages';
 import { readersOf } from '../keywords/localization-markets';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -118,6 +119,13 @@ export class MetadataAssistantService {
       competitorNames,
       trackedKeywords: targets.map((item) => item.text),
       ownNames,
+      languages: [
+        ...judgedListingLanguages(
+          app,
+          app.country,
+          target?.localization ?? null,
+        ),
+      ],
     };
 
     const drafts = validateDrafts(output, app.store, fields, base);

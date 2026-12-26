@@ -5,15 +5,18 @@ import {
   LintIssue,
   LintSeverity,
   MetadataField,
+  isUnsegmented,
   tokenize,
   lintDescription,
   lintKeywordField,
   lintShortDescription,
   lintSubtitle,
   lintTitle,
+  readsAsEnglish,
   STORE_FIELD_LIMITS,
 } from '@asobeast/shared';
 import { round1 } from '../audit-engine';
+import { counted } from '../audit-format';
 import {
   AuditContext,
   AuditKeyword,
@@ -75,6 +78,14 @@ const policyIssues = (issues: LintIssue[]): LintIssue[] =>
   issues
     .filter((issue) => !LENGTH_RULES.includes(issue.rule))
     .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
+
+const repeatDetail = (count: number): string =>
+  count === 1
+    ? '1 word repeats the title.'
+    : `${count} words repeat the title.`;
+
+const foundDetail = (count: number, issue: string): string =>
+  `${counted(count, issue)} found.`;
 
 const TITLE_POLICY_FIXES: Readonly<Record<string, string>> = Object.freeze({
   'policy-term':
@@ -204,7 +215,7 @@ export const titleChecks = (context: AuditContext): RubricCheck[] => {
       detail:
         titleLint.length === 0
           ? 'No policy or formatting issues found.'
-          : `${titleLint.length} policy or formatting issues found.`,
+          : foundDetail(titleLint.length, 'policy or formatting issue'),
       advice: policyAdvice(titleLint, 'title', TITLE_POLICY_FIXES),
     }),
     check({
@@ -344,7 +355,7 @@ export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
       weight: 2,
       heuristic: true,
       score: lintScore(repetition),
-      detail: `${repetition.length} words repeat the title.`,
+      detail: repeatDetail(repetition.length),
       advice: repeated
         ? {
             title: `Replace \u201c${repeated}\u201d in your subtitle`,
@@ -473,7 +484,8 @@ const mostSimilarTitle = (
 };
 
 export const DESCRIPTION_ABOVE_FOLD_CHARS = 167;
-export const DESCRIPTION_HOOK_SENTENCE_CHARS = 25;
+export const DESCRIPTION_HOOK_MIN_WORDS = 3;
+export const DESCRIPTION_HOOK_QUOTED_CHARS = 60;
 export const DESCRIPTION_COVERAGE_SAMPLE = 10;
 
 export const KEYWORD_FREQUENCY_BANDS = [
@@ -495,6 +507,7 @@ const CONVERSION_CHECKS = [
     id: 'description-cta',
     label: 'Call to action',
     rule: 'no-cta',
+    englishOnly: true,
     weight: 1,
     detail: 'Checked for a clear call to action.',
     advice: {
@@ -506,6 +519,7 @@ const CONVERSION_CHECKS = [
     id: 'description-social-proof',
     label: 'Social proof',
     rule: 'no-social-proof',
+    englishOnly: true,
     weight: 1,
     detail: 'Checked for awards, press or user counts.',
     advice: {
@@ -517,6 +531,7 @@ const CONVERSION_CHECKS = [
     id: 'description-formatting',
     label: 'Readable formatting',
     rule: 'no-formatting',
+    englishOnly: false,
     weight: 1,
     detail: 'Checked for line breaks and bullets.',
     advice: {
@@ -526,8 +541,19 @@ const CONVERSION_CHECKS = [
   },
 ] as const;
 
-const firstSentence = (description: string): string =>
-  description.split(/[.!?\n]/)[0]?.trim() ?? '';
+const firstLine = (description: string): string =>
+  description.trim().split('\n')[0]?.trim() ?? '';
+
+const clipped = (text: string, limit: number): string =>
+  Array.from(text).slice(0, limit).join('').trim();
+
+const quotedOpening = (line: string): string => {
+  const shown = clipped(line, DESCRIPTION_ABOVE_FOLD_CHARS);
+  return shown.length < line.length ? `${shown}…` : line.replace(/\.$/, '');
+};
+
+const saysTooLittle = (line: string): boolean =>
+  !isUnsegmented(line) && tokenize(line).length < DESCRIPTION_HOOK_MIN_WORDS;
 
 const frequencyScore = (count: number): number =>
   KEYWORD_FREQUENCY_BANDS.find((band) => count >= band.min)?.score ?? 0;
@@ -584,7 +610,7 @@ const descriptionKeywordChecks = (context: AuditContext): RubricCheck[] => {
       detail:
         top === null
           ? 'No primary keyword tracked to count.'
-          : `\u201c${top.text}\u201d appears ${mentions} times in the description.`,
+          : `\u201c${top.text}\u201d appears ${counted(mentions, 'time')} in the description.`,
       unlock: KEYWORDS_UNLOCK,
       advice:
         top === null
@@ -597,7 +623,7 @@ const descriptionKeywordChecks = (context: AuditContext): RubricCheck[] => {
             : mentions < 3
               ? {
                   title: `Mention \u201c${top.text}\u201d three to five times`,
-                  fix: `It appears ${mentions} times in the full description.`,
+                  fix: `It appears ${counted(mentions, 'time')} in the full description.`,
                 }
               : null,
     }),
@@ -627,11 +653,11 @@ const descriptionKeywordChecks = (context: AuditContext): RubricCheck[] => {
 export const descriptionChecks = (context: AuditContext): RubricCheck[] => {
   const play = context.store === Store.GOOGLE_PLAY;
   const limit = STORE_FIELD_LIMITS[context.store].description!.limit;
-  const issues = lintDescription(context.description, limit);
+  const issues = lintDescription(context.description, limit, context.languages);
   const empty = context.description.trim().length === 0;
   const has = (rule: string): boolean =>
     issues.some((issue) => issue.rule === rule);
-  const opening = firstSentence(context.description);
+  const opening = firstLine(context.description);
 
   const hook = check({
     id: 'description-hook',
@@ -639,23 +665,21 @@ export const descriptionChecks = (context: AuditContext): RubricCheck[] => {
     source: 'store',
     weight: play ? 1 : 2,
     heuristic: true,
-    score: empty
-      ? 0
-      : has('weak-hook')
-        ? 3
-        : opening.length < DESCRIPTION_HOOK_SENTENCE_CHARS
-          ? 6
-          : 10,
+    score: empty ? 0 : has('weak-hook') ? 3 : saysTooLittle(opening) ? 6 : 10,
     detail: empty
       ? 'No description found.'
-      : `The description opens with \u201c${opening}\u201d.`,
+      : `The description opens with \u201c${quotedOpening(opening)}\u201d.`,
     advice: {
       title: 'Open your description with the benefit',
-      fix: `It starts with \u201c${context.description.slice(0, 60)}\u201d. Only the first lines show before \u201cmore\u201d, so lead with what the user gets.`,
+      fix: `It starts with \u201c${clipped(context.description, DESCRIPTION_HOOK_QUOTED_CHARS)}\u201d. Only the first lines show before \u201cmore\u201d, so lead with what the user gets.`,
     },
   });
 
-  const conversion = CONVERSION_CHECKS.map((definition) =>
+  const readable =
+    empty || readsAsEnglish(context.description, context.languages);
+  const conversion = CONVERSION_CHECKS.filter(
+    ({ englishOnly }) => readable || !englishOnly,
+  ).map((definition) =>
     check({
       id: definition.id,
       label: definition.label,
@@ -750,7 +774,7 @@ export const shortDescriptionChecks = (
       weight: 1,
       heuristic: true,
       score: lintScore(repetition),
-      detail: `${repetition.length} words repeat the title.`,
+      detail: repeatDetail(repetition.length),
       advice: repeated
         ? {
             title: `Replace “${repeated}” in your short description`,
@@ -768,7 +792,7 @@ export const shortDescriptionChecks = (
       detail:
         policy.length === 0
           ? 'No claims or calls to action found.'
-          : `${policy.length} policy issues found.`,
+          : foundDetail(policy.length, 'policy issue'),
       advice: term
         ? {
             title: `Remove “${term}” from your short description`,

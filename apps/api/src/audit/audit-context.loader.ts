@@ -5,6 +5,7 @@ import { tokenize, TrackedKeywordItem } from '@asobeast/shared';
 import { storeOwnNames } from '../metadata/own-names';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { Env } from '../config/env';
+import { defaultListingLanguages } from '../keywords/listing-languages';
 import { KeywordFieldService } from '../keywords/keyword-field.service';
 import { KeywordsService } from '../keywords/keywords.service';
 import { MissingListingError } from '../apps/missing-listing';
@@ -44,6 +45,7 @@ export interface AuditApp {
   id: string;
   store: Store;
   country: string;
+  defaultLocalization: string | null;
   name: string | null;
   isCompetitor: boolean;
   storeAppId: string;
@@ -95,6 +97,7 @@ export class AuditContextLoader {
         id: true,
         store: true,
         country: true,
+        defaultLocalization: true,
         name: true,
         isCompetitor: true,
         storeAppId: true,
@@ -418,6 +421,7 @@ export class AuditContextLoader {
       }),
       brandTokens: tokenize(app.name ?? ''),
       ownNames: storeOwnNames(app.store, facts.developerName, app.storeAppId),
+      languages: defaultListingLanguages(app),
       creative,
       screenshotCaptions,
       run: effectiveRun(insight, new Date()),
