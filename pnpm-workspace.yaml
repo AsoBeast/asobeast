@@ -5,7 +5,7 @@ packages:
 pmOnFail: ignore
 
 overrides:
-  axios: ">=1.20.0 <2"
+  axios: ">=1.21.0 <2"
   deepmerge-ts: "^8.0.2"
   effect: ">=3.22.1 <4"
   esbuild: ">=0.28.1 <0.29"
