@@ -18,6 +18,7 @@ import { VerificationMailer } from './verification-mailer';
 import { AiModule } from '../ai/ai.module';
 import { AlertsModule } from '../alerts/alerts.module';
 import { RateLimitModule } from './rate-limit/rate-limit.module';
+import { DetectedTimeZones } from './detected-time-zones.service';
 import { DailyCapacity } from '../jobs/daily-capacity.service';
 import { SignupCapacityGate } from './signup-capacity.gate';
 import { SignupGate } from './signup-gate';
@@ -48,6 +49,7 @@ import { EntrySteps } from './entry-steps';
     CredentialResolver,
     AccountPlanService,
     AccountPreferencesService,
+    DetectedTimeZones,
     WorkspaceTeamService,
     EmailVerificationService,
     TrialClaims,
