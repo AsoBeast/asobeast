@@ -362,23 +362,17 @@ export function AdminAiSettings() {
   const applySaved = (
     saved: AiSettingsState,
     notice: string,
-    sent?: SentSnapshot,
+    sent: SentSnapshot,
   ) => {
     queryClient.setQueryData(adminKeys.ai(), saved);
     void queryClient.invalidateQueries({ queryKey: aiStatusOptions.queryKey });
-    if (!sent) {
-      setApiKey("");
-      setBaseUrl(saved.baseUrl ?? "");
-      setModel(saved.model ?? "");
-    } else {
-      setApiKey((current) => (current === sent.apiKey ? "" : current));
-      setBaseUrl((current) =>
-        current === sent.baseUrl ? (saved.baseUrl ?? "") : current,
-      );
-      setModel((current) =>
-        current === sent.model ? (saved.model ?? "") : current,
-      );
-    }
+    setApiKey((current) => (current === sent.apiKey ? "" : current));
+    setBaseUrl((current) =>
+      current === sent.baseUrl ? (saved.baseUrl ?? "") : current,
+    );
+    setModel((current) =>
+      current === sent.model ? (saved.model ?? "") : current,
+    );
     setSaveError(null);
     setSaveNotice(notice);
     invalidateTest();
@@ -398,7 +392,13 @@ export function AdminAiSettings() {
   const clearKeyMutation = useMutation({
     mutationFn: () => updateAdminAiSettings({ apiKey: null }),
     onSuccess: (saved) => {
-      applySaved(saved, "Stored API key cleared.");
+      queryClient.setQueryData(adminKeys.ai(), saved);
+      void queryClient.invalidateQueries({
+        queryKey: aiStatusOptions.queryKey,
+      });
+      setSaveError(null);
+      setSaveNotice("Stored API key cleared.");
+      invalidateTest();
       apiKeyRef.current?.focus();
     },
     onError: (error) => {
