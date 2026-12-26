@@ -107,10 +107,10 @@ export function dispatchRequest(
       clearTimeout(timer);
       resolve(response);
     };
-    const timer = setTimeout(
-      () => settle(failure(GATEWAY_TIMEOUT, `${url} did not answer`)),
-      timeoutMs,
-    );
+    const timer = setTimeout(() => {
+      settle(failure(GATEWAY_TIMEOUT, `${url} did not answer`));
+      res.emit('close');
+    }, timeoutMs);
     timer.unref();
 
     res.once('finish', () =>

@@ -133,6 +133,27 @@ describe("bulkReport", () => {
       message: "Paused 2 keywords, 1 already paused",
     },
     {
+      action: "tag",
+      result: outcome({ changed: 100 }),
+      selected: 100,
+      level: "success",
+      message: "Tagged 100 keywords",
+    },
+    {
+      action: "tag",
+      result: outcome({ changed: 2, unchanged: 1 }),
+      selected: 3,
+      level: "success",
+      message: "Tagged 2 keywords, 1 already tagged or at the tag limit",
+    },
+    {
+      action: "untag",
+      result: outcome({ changed: 2, unchanged: 1 }),
+      selected: 3,
+      level: "success",
+      message: "Untagged 2 keywords, 1 already without the tag",
+    },
+    {
       action: "resume",
       result: outcome({ changed: 1, unchanged: 2 }),
       selected: 3,

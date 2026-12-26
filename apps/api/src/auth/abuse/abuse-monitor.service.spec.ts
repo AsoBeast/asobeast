@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { DAY_SECONDS } from '@asobeast/shared';
 import { CrossTenantAccess } from '../../common/tenancy/cross-tenant-access';
@@ -12,6 +13,7 @@ const REFUSED = {
   method: 'POST',
   route: '/apps/:id/refresh',
   rateClass: 'store' as const,
+  window: 'concurrent' as const,
 };
 
 describe('AbuseMonitor', () => {
@@ -55,6 +57,17 @@ describe('AbuseMonitor', () => {
       expect.any(String) as string,
       DAY_SECONDS,
     );
+  });
+
+  it('names the window that closed, so two limits are never confused', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+    await monitor.recordRefusal(REFUSED, NOW);
+
+    expect(warn).toHaveBeenCalledWith(
+      'refused POST /apps/:id/refresh for workspace ws_noisy: over the store limit (concurrent), 1 refusals today',
+    );
+    warn.mockRestore();
   });
 
   it('leaves an occasional refusal unflagged', async () => {

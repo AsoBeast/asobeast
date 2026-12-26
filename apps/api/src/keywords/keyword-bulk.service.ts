@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   assertStorefront,
-  KeywordBulkAction,
+  KEYWORD_TAGS_MAX,
   KeywordBulkRequest,
   KeywordBulkResult,
 } from '@asobeast/shared';
@@ -34,10 +34,10 @@ export class KeywordBulkService {
 
   async apply(
     appId: string,
-    { action, keywordIds }: KeywordBulkRequest,
+    request: KeywordBulkRequest,
   ): Promise<KeywordBulkResult> {
     const app = await ensureApp(this.prisma, appId);
-    const requested = [...new Set(keywordIds)];
+    const requested = [...new Set(request.keywordIds)];
     const tracked = await this.prisma.trackedKeyword.findMany({
       where: { appId, keywordId: { in: requested } },
       select: {
@@ -47,9 +47,9 @@ export class KeywordBulkService {
       },
     });
     const found = new Set(idsOf(tracked));
-    const changed = await this.write(app, action, tracked);
+    const changed = await this.write(app, request, tracked);
     return {
-      action,
+      action: request.action,
       requested: requested.length,
       changed,
       unchanged: tracked.length - changed,
@@ -59,12 +59,43 @@ export class KeywordBulkService {
 
   private write(
     app: KeywordApp,
-    action: KeywordBulkAction,
+    { action, tag }: KeywordBulkRequest,
     tracked: readonly TrackedRow[],
   ): Promise<number> {
     if (action === 'pause') return this.pause(app.id, tracked);
     if (action === 'untrack') return this.untrack(app.id, tracked);
-    return this.resume(app, tracked);
+    if (action === 'resume') return this.resume(app, tracked);
+    if (!tag) throw new BadRequestException(`${action} needs a tag`);
+    return action === 'tag'
+      ? this.addTag(app.id, tracked, tag)
+      : this.removeTag(app.id, tracked, tag);
+  }
+
+  private addTag(
+    appId: string,
+    tracked: readonly TrackedRow[],
+    tag: string,
+  ): Promise<number> {
+    return this.prisma.$executeRaw`
+      UPDATE "TrackedKeyword"
+      SET "tags" = array_append("tags", ${tag})
+      WHERE "appId" = ${appId}
+        AND "keywordId" = ANY(${idsOf(tracked)})
+        AND NOT ${tag} = ANY("tags")
+        AND cardinality("tags") < ${KEYWORD_TAGS_MAX}`;
+  }
+
+  private removeTag(
+    appId: string,
+    tracked: readonly TrackedRow[],
+    tag: string,
+  ): Promise<number> {
+    return this.prisma.$executeRaw`
+      UPDATE "TrackedKeyword"
+      SET "tags" = array_remove("tags", ${tag})
+      WHERE "appId" = ${appId}
+        AND "keywordId" = ANY(${idsOf(tracked)})
+        AND ${tag} = ANY("tags")`;
   }
 
   private async pause(

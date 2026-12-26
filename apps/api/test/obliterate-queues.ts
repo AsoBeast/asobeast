@@ -91,14 +91,29 @@ async function keyspace(app: INestApplication): Promise<RedisKeyspace> {
   return (await queue.getBackend().client) as unknown as RedisKeyspace;
 }
 
-export async function spendCredentialBudget(
+async function setCounters(
   app: INestApplication,
+  pattern: string,
   used: number,
 ): Promise<number> {
   const client = await keyspace(app);
-  const keys = await client.keys('asobeast:credentials:*');
+  const keys = await client.keys(pattern);
   for (const key of keys) await client.set(key, String(used), 'KEEPTTL');
   return keys.length;
+}
+
+export function spendCredentialBudget(
+  app: INestApplication,
+  used: number,
+): Promise<number> {
+  return setCounters(app, 'asobeast:credentials:*', used);
+}
+
+export function spendReadBudget(
+  app: INestApplication,
+  used: number,
+): Promise<number> {
+  return setCounters(app, 'asobeast:rate:*:read:minute:*', used);
 }
 
 async function clearKeys(
@@ -110,14 +125,11 @@ async function clearKeys(
   if (keys.length > 0) await client.del(...keys);
 }
 
-export async function spendOnDemandAllowance(
+export function spendOnDemandAllowance(
   app: INestApplication,
   used: number,
 ): Promise<number> {
-  const client = await keyspace(app);
-  const keys = await client.keys('asobeast:on-demand:*');
-  for (const key of keys) await client.set(key, String(used), 'KEEPTTL');
-  return keys.length;
+  return setCounters(app, 'asobeast:on-demand:*', used);
 }
 
 export async function onDemandSpent(app: INestApplication): Promise<number> {

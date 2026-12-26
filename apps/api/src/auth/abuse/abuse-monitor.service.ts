@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { RateClass } from '@asobeast/shared';
+import type { RateClass, RateWindow } from '@asobeast/shared';
 import { CrossTenantAccess } from '../../common/tenancy/cross-tenant-access';
 import { PrismaService } from '../../prisma/prisma.service';
 import { DAY_SECONDS } from '@asobeast/shared';
@@ -16,6 +16,7 @@ export interface RefusedRequest {
   method: string;
   route: string;
   rateClass: RateClass;
+  window: RateWindow;
 }
 
 @Injectable()
@@ -47,7 +48,7 @@ export class AbuseMonitor {
     if (refusals === null) return;
 
     this.logger.warn(
-      `refused ${refused.method} ${refused.route} for workspace ${refused.workspaceId}: over the ${refused.rateClass} limit, ${refusals} refusals today`,
+      `refused ${refused.method} ${refused.route} for workspace ${refused.workspaceId}: over the ${refused.rateClass} limit (${refused.window}), ${refusals} refusals today`,
     );
     if (refusals < ABUSE_REFUSALS_PER_DAY) return;
 

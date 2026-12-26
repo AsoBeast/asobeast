@@ -44,8 +44,14 @@ describe('the keyword bulk change contract', () => {
     expect(KEYWORD_BULK_CHANGE_LIMIT).toBe(KEYWORD_IMPORT_LIMIT);
   });
 
-  it('names the three actions once each', () => {
-    expect(KEYWORD_BULK_ACTIONS).toEqual(['pause', 'resume', 'untrack']);
+  it('keeps the first three actions in place and appends the tag ones', () => {
+    expect(KEYWORD_BULK_ACTIONS).toEqual([
+      'pause',
+      'resume',
+      'untrack',
+      'tag',
+      'untag',
+    ]);
     expect(new Set(KEYWORD_BULK_ACTIONS).size).toBe(
       KEYWORD_BULK_ACTIONS.length,
     );

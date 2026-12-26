@@ -208,12 +208,26 @@ export const isKeywordClass = (value: unknown): value is KeywordClass =>
   typeof value === 'string' &&
   KEYWORD_CLASSES.some((keywordClass) => keywordClass === value);
 
-export const KEYWORD_BULK_ACTIONS = ['pause', 'resume', 'untrack'] as const;
+export const KEYWORD_TAG_ACTIONS = ['tag', 'untag'] as const;
+export type KeywordTagAction = (typeof KEYWORD_TAG_ACTIONS)[number];
+
+export const KEYWORD_BULK_ACTIONS = [
+  'pause',
+  'resume',
+  'untrack',
+  ...KEYWORD_TAG_ACTIONS,
+] as const;
 export type KeywordBulkAction = (typeof KEYWORD_BULK_ACTIONS)[number];
+
+export const isKeywordTagAction = (
+  action: unknown,
+): action is KeywordTagAction =>
+  KEYWORD_TAG_ACTIONS.some((tagAction) => tagAction === action);
 
 export interface KeywordBulkRequest {
   action: KeywordBulkAction;
   keywordIds: string[];
+  tag?: string;
 }
 
 export interface KeywordBulkResult {
