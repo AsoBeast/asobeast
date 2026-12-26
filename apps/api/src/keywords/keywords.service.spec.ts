@@ -573,6 +573,7 @@ describe('KeywordsService.compare', () => {
         { appId: 'rival', keywordId: 'kwLead', position: 40 },
       ]),
     },
+    $queryRaw: jest.fn().mockResolvedValue([]),
   });
 
   it('flags a gap when a competitor leads the top 10 and lists competitors', async () => {
