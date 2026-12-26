@@ -265,6 +265,59 @@ describe('rank.investigate_unexplained_drop', () => {
     expect(explained[0]).toMatchObject({ appId: 'app_1', country: 'us' });
   });
 
+  describe('a fall seen on one checked day only', () => {
+    const liveOf = (market: Omit<Market, 'country'>) =>
+      detect([app([{ country: 'us', ...market }])]).map(
+        ({ withheld }) => withheld !== true,
+      );
+    const unranked = Object.fromEntries(ORIGINAL.map((id) => [id, null]));
+
+    it('waits for a second day when every keyword left the results', () => {
+      expect(liveOf({ recentOf: unranked, fallsAt: 0 })).toEqual([false]);
+      expect(liveOf({ recentOf: unranked, fallsAt: 1 })).toEqual([true]);
+    });
+
+    it('waits for a second day when three keywords fell', () => {
+      const cluster = {
+        base: 3,
+        recent: 3,
+        recentOf: { kw_us_1: 9, kw_us_2: 9, kw_us_3: 9 },
+      };
+
+      expect(liveOf({ ...cluster, fallsAt: 0 })).toEqual([false]);
+      expect(liveOf({ ...cluster, fallsAt: 1 })).toEqual([true]);
+    });
+
+    it('reads the day before a missed one as the second day', () => {
+      const gap = { recentOf: unranked, missing: [1] };
+
+      expect(liveOf({ ...gap, fallsAt: 0 })).toEqual([false]);
+      expect(liveOf({ ...gap, fallsAt: 2 })).toEqual([true]);
+    });
+
+    it('waits when only a few keywords were checked on the newest day', () => {
+      const partial = lasting((offset, keywordId) => {
+        if (offset === 0 && !['kw_us_1', 'kw_us_2'].includes(keywordId)) {
+          return undefined;
+        }
+        return offset > 1 ? 2 : null;
+      }, 21);
+
+      expect(detect([partial]).map(({ withheld }) => withheld)).toEqual([true]);
+    });
+
+    it('confirms a fall although one keyword is never checked again', () => {
+      const oneMissing = lasting((offset, keywordId) => {
+        if (offset < 8 && keywordId === 'kw_us_5') return undefined;
+        return offset > 1 ? 2 : null;
+      }, 21);
+
+      expect(detect([oneMissing]).map(({ withheld }) => withheld)).toEqual([
+        undefined,
+      ]);
+    });
+  });
+
   describe('when the drop began', () => {
     it('reports a drop your later edit cannot explain', () => {
       const [detection] = detect([
