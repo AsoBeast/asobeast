@@ -36,6 +36,7 @@ import { aggregateDiscovery } from './discovery';
 import { loadDiscoveryRows } from './discovery-rows';
 import { DiscoveryQueryDto } from './dto/discovery-query.dto';
 import { LATEST_HOME_LISTING } from '../apps/listing';
+import { newestSnapshots } from '../apps/newest-home-snapshots';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -107,10 +108,10 @@ export class CompetitorsService {
     }
     const known = await this.prisma.app.findFirst({
       where: { primaryAppId: primary.id, storeAppId, isCompetitor: true },
-      include: { snapshots: LATEST_HOME_LISTING },
     });
     if (known) {
-      return toCompetitorItem(known, known.snapshots[0] ?? null);
+      const newest = await newestSnapshots(this.prisma, [known.id]);
+      return toCompetitorItem(known, newest.get(known.id) ?? null);
     }
     await this.quota.assertRoom('competitors', primary.id);
     await spend?.();
@@ -132,11 +133,14 @@ export class CompetitorsService {
     await this.ensureApp(primaryId);
     const competitors = await this.prisma.app.findMany({
       where: { primaryAppId: primaryId },
-      include: { snapshots: LATEST_HOME_LISTING },
       orderBy: { createdAt: 'asc' },
     });
+    const newest = await newestSnapshots(
+      this.prisma,
+      competitors.map(({ id }) => id),
+    );
     return competitors.map((competitor) =>
-      toCompetitorItem(competitor, competitor.snapshots[0] ?? null),
+      toCompetitorItem(competitor, newest.get(competitor.id) ?? null),
     );
   }
 
