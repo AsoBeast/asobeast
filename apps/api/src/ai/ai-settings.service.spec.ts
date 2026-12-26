@@ -113,23 +113,39 @@ describe('AiSettingsService', () => {
   ])(
     'ignores a stored key when only %s is set in env',
     async (_name, override) => {
-      const box = new SecretBox(randomBytes(32));
-      const { service } = makeHarness({
-        env: override,
-        box,
-        initial: {
-          provider: 'openai',
-          apiKeyCiphertext: box.seal('sk-stored', 'ai-settings:default'),
-          baseUrl: null,
-          model: 'gpt-4o-mini',
-          updatedAt: new Date('2026-12-20T00:00:00Z'),
-        },
-      });
+      const { service, env } = makeHarness();
 
-      await service.onModuleInit();
+      await service.save({ apiKey: 'sk-stored', model: 'gpt-4o-mini' });
+      expect(service.resolveClient()?.model).toBe('gpt-4o-mini');
+
+      Object.assign(env, override);
       expect(service.resolveClient()).toBeNull();
     },
   );
+
+  it('logs the decrypt failure warning only once per stored key', async () => {
+    const otherBox = new SecretBox(randomBytes(32));
+    const currentBox = new SecretBox(randomBytes(32));
+    const unopenable = otherBox.seal('sk-old-key', 'ai-settings:default');
+    const { service } = makeHarness({
+      box: currentBox,
+      initial: {
+        provider: 'openai',
+        apiKeyCiphertext: unopenable,
+        baseUrl: null,
+        model: 'gpt-4o-mini',
+        updatedAt: new Date('2026-12-20T00:00:00Z'),
+      },
+    });
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+    await service.getState();
+    expect(service.resolveClient()).toBeNull();
+    expect(service.resolveClient()).toBeNull();
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
 
   it('refuses saves when STORE_CONNECT_ENCRYPTION_KEY is missing', async () => {
     const { service } = makeHarness({ box: null });
