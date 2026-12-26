@@ -1,4 +1,4 @@
-import { InjectFlowProducer, InjectQueue } from '@nestjs/bullmq';
+import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   CURRENT_FORMULA_VERSIONS,
@@ -6,7 +6,7 @@ import {
   Store,
   STORES,
 } from '@asobeast/shared';
-import { FlowJobNode, FlowProducer, JobsOptions, Queue } from 'bullmq';
+import { FlowJobNode, JobsOptions, Queue } from 'bullmq';
 import {
   CategoryBucket,
   CategoryRanksService,
@@ -26,9 +26,7 @@ import {
   categoryJobId,
   CheckKeywordPayload,
   checkJobId,
-  dailyCompleteJobId,
   DailyCompletePayload,
-  FLOW_PRODUCERS,
   isoWeekKey,
   JOBS,
   QUEUES,
@@ -52,6 +50,7 @@ import {
   enqueueReplacingFinished,
 } from './enqueue-replacing-failed';
 import { DailyCapacity } from './daily-capacity.service';
+import { DailyFlow } from './daily-flow';
 import { DailyCategoryBuckets } from './daily-category-buckets.service';
 import {
   appFamilyMarketListings,
@@ -87,8 +86,7 @@ export class PipelineService {
   constructor(
     @InjectQueue(QUEUES.APP_STORE) private readonly appStoreQueue: Queue,
     @InjectQueue(QUEUES.GPLAY) private readonly gplayQueue: Queue,
-    @InjectFlowProducer(FLOW_PRODUCERS.DAILY_PIPELINE)
-    private readonly flowProducer: FlowProducer,
+    private readonly dailyFlow: DailyFlow,
     private readonly prisma: PrismaService,
     private readonly categoryRanks: CategoryRanksService,
     private readonly categoryBuckets: DailyCategoryBuckets,
@@ -123,22 +121,7 @@ export class PipelineService {
     const summary = countStages(children);
     const payload: DailyCompletePayload = { date, ...summary };
 
-    await this.flowProducer.add(
-      {
-        name: JOBS.DAILY_COMPLETE,
-        queueName: QUEUES.PIPELINE,
-        data: payload,
-        opts: { ...JOB_OPTIONS, jobId: dailyCompleteJobId(date) },
-        children,
-      },
-      {
-        queuesOptions: {
-          [QUEUES.PIPELINE]: { defaultJobOptions: JOB_OPTIONS },
-          [QUEUES.APP_STORE]: { defaultJobOptions: JOB_OPTIONS },
-          [QUEUES.GPLAY]: { defaultJobOptions: JOB_OPTIONS },
-        },
-      },
-    );
+    await this.dailyFlow.add(payload, children);
 
     this.logger.log(`fan out ${JSON.stringify(summary)}`);
     return {

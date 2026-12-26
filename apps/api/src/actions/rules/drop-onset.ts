@@ -4,7 +4,7 @@ import { comparableVisibility } from './comparable-visibility';
 import { listedDays } from './listed-days';
 
 type RankingDays = ActionContextApp['rankingDaysByKeyword'];
-type DayState = 'low' | 'recovered' | null;
+type DayState = 'low' | 'between' | 'recovered' | null;
 
 export interface OnsetInput {
   keywords: readonly TrackedKeywordItem[];
@@ -30,9 +30,14 @@ export const daysBetween = (from: string, to: string): number =>
       86_400_000,
   );
 
+export const DROP_CONFIRMING_DAYS = 2;
+export const DROP_CONFIRMING_WINDOW = 3;
+
+type StateOf = (date: string) => DayState;
+
 function lastRunStart(
   dates: readonly string[],
-  stateOf: (date: string) => DayState,
+  stateOf: StateOf,
 ): string | null {
   let start: string | null = null;
   for (const date of [...dates].sort()) {
@@ -43,31 +48,66 @@ function lastRunStart(
   return start;
 }
 
-export function dropOnset({
-  keywords,
-  rankingDays,
-  beforeDates,
-  laterDates,
-  minDrop,
-  recoveryTolerance,
-}: OnsetInput): string | null {
+function lowOnNewestDays(dates: readonly string[], stateOf: StateOf): boolean {
+  const newest = [...dates]
+    .sort()
+    .reverse()
+    .map(stateOf)
+    .filter((state) => state !== null)
+    .slice(0, DROP_CONFIRMING_WINDOW);
+  const recovered = newest.indexOf('recovered');
+  const sinceRecovery = recovered < 0 ? newest : newest.slice(0, recovered);
+  return (
+    sinceRecovery[0] === 'low' &&
+    sinceRecovery.filter((state) => state === 'low').length >=
+      DROP_CONFIRMING_DAYS
+  );
+}
+
+type LowNeeds = 'every keyword' | 'most keywords';
+
+const mostOf = (count: number): number => Math.floor(count / 2) + 1;
+
+function visibilityStates(
+  {
+    keywords,
+    rankingDays,
+    beforeDates,
+    minDrop,
+    recoveryTolerance,
+  }: OnsetInput,
+  lowNeeds: LowNeeds,
+): StateOf {
   const active = keywords.filter((keyword) => keyword.active);
   const measured = active.filter((keyword) =>
     (rankingDays.get(keyword.keywordId) ?? []).some((day) =>
       beforeDates.includes(day.date),
     ),
   ).length;
-  return lastRunStart(laterDates, (date) => {
+  return (date) => {
     const comparison = comparableVisibility(active, rankingDays, beforeDates, [
       date,
     ]);
-    if (comparison === null || comparison.keywords < measured) return null;
+    if (comparison === null) return null;
+    const complete = comparison.keywords >= measured;
+    const low = comparison.before - comparison.after >= minDrop;
+    if (!complete) {
+      const enough =
+        lowNeeds === 'most keywords' && comparison.keywords >= mostOf(measured);
+      return low && enough ? 'low' : null;
+    }
     if (comparison.after >= comparison.before - recoveryTolerance) {
       return 'recovered';
     }
-    return comparison.before - comparison.after >= minDrop ? 'low' : null;
-  });
+    return low ? 'low' : 'between';
+  };
 }
+
+export const dropOnset = (input: OnsetInput): string | null =>
+  lastRunStart(input.laterDates, visibilityStates(input, 'every keyword'));
+
+export const dropConfirmed = (input: OnsetInput): boolean =>
+  lowOnNewestDays(input.laterDates, visibilityStates(input, 'most keywords'));
 
 function positionBefore(
   rankingDays: RankingDays,
@@ -81,14 +121,16 @@ function positionBefore(
     .at(-1)?.position;
 }
 
-export function keywordsOnset({
-  keywords,
-  rankingDays,
-  beforeDates,
-  laterDates,
-  threshold,
-  minKeywords,
-}: KeywordsOnsetInput): string | null {
+function keywordStates(
+  {
+    keywords,
+    rankingDays,
+    beforeDates,
+    threshold,
+    minKeywords,
+  }: KeywordsOnsetInput,
+  lowNeeds: 'minimum keywords' | 'most keywords',
+): StateOf {
   const lastBeforeDate = [...beforeDates].sort().at(-1);
   const judged = keywords.flatMap(({ keywordId }) => {
     const before = positionBefore(rankingDays, keywordId, lastBeforeDate);
@@ -101,17 +143,27 @@ export function keywordsOnset({
     );
     return [{ before, days }];
   });
-  return lastRunStart(laterDates, (date) => {
+  const minChecked =
+    lowNeeds === 'most keywords'
+      ? Math.max(minKeywords, mostOf(judged.length))
+      : minKeywords;
+  return (date) => {
     const checked = judged.flatMap(({ before, days }) => {
       const day = days.get(date);
       return day === undefined ? [] : [{ before, position: day.position }];
     });
-    if (checked.length < minKeywords) return null;
+    if (checked.length < minChecked) return null;
     const below = checked.filter(
       ({ before, position }) =>
         position === null || position - before >= threshold,
     ).length;
     if (below >= minKeywords) return 'low';
     return checked.length < judged.length ? null : 'recovered';
-  });
+  };
 }
+
+export const keywordsOnset = (input: KeywordsOnsetInput): string | null =>
+  lastRunStart(input.laterDates, keywordStates(input, 'minimum keywords'));
+
+export const keywordsFallConfirmed = (input: KeywordsOnsetInput): boolean =>
+  lowOnNewestDays(input.laterDates, keywordStates(input, 'most keywords'));

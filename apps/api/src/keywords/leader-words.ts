@@ -81,7 +81,7 @@ export const leadsTitle = (
   words: readonly string[],
 ): boolean => leadsWith(leaderBrandWordsOf(leader.title), words);
 
-const isDeveloperName = (
+export const isDeveloperName = (
   leader: SerpLeader,
   words: readonly string[],
 ): boolean => {
@@ -98,7 +98,10 @@ const writesPublisher = (leader: SerpLeader, segment: string): boolean =>
     (word) => word.length >= JOINED_NAME_MIN_CHARS && segment.includes(word),
   );
 
-const publishesAs = (leader: SerpLeader, words: readonly string[]): boolean => {
+export const publishesAs = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => {
   const joined = words.join('');
   const packageName = (leader.storeAppId ?? '').toLowerCase();
   return (
@@ -111,6 +114,21 @@ const publishesAs = (leader: SerpLeader, words: readonly string[]): boolean => {
     writesPublisher(leader, joined)
   );
 };
+
+const publisherSegmentOf = (leader: SerpLeader): string | undefined =>
+  (leader.storeAppId ?? '').toLowerCase().split('.')[
+    PACKAGE_PUBLISHER_SEGMENTS - 1
+  ];
+
+export const packagedUnder = (leader: SerpLeader, word: string): boolean =>
+  word.length >= JOINED_NAME_MIN_CHARS && publisherSegmentOf(leader) === word;
+
+export const packageHolds = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean =>
+  words.join('').length >= JOINED_NAME_MIN_CHARS &&
+  (leader.storeAppId ?? '').toLowerCase().split('.').includes(words.join(''));
 
 export const namesKeyword = (
   leader: SerpLeader,

@@ -227,6 +227,17 @@ describe('InProcessGateway writes', () => {
     ).resolves.toMatchObject({ status: 504 });
   });
 
+  it('closes a request it gave up on, so whatever waits for its end lets go', async () => {
+    const closed = jest.fn();
+    const gateway = gatewayFor((_req, res) => {
+      res.once('close', closed);
+    });
+
+    await gateway.send({ method: 'GET', url: '/apps', headers: {} });
+
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
   it('gives up before the web proxy default does, so a hosted agent reads the tool error rather than the proxy 504', () => {
     expect(DISPATCH_TIMEOUT_MS).toBeLessThanOrEqual(
       WEB_PROXY_DEFAULT_TIMEOUT_MS - PROXY_MARGIN_MS,

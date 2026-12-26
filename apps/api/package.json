@@ -137,7 +137,7 @@
     "eslint-plugin-prettier": "^5.5.7",
     "globals": "^17.14.0",
     "jest": "^30.5.2",
-    "mailauth": "^8.1.0",
+    "mailauth": "^8.2.1",
     "prettier": "^3.10.1",
     "prisma": "^7.10.1",
     "source-map-support": "^0.5.21",
