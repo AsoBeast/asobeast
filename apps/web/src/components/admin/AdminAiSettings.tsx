@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -183,7 +182,7 @@ function AiSettingsActions({
         ) : null}
       </div>
       {updatedAt ? (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-caption text-muted-foreground">
           <span>Updated </span>
           <LocalTime value={updatedAt} />
         </span>
@@ -201,26 +200,18 @@ function AiSettingsHeader({
 }) {
   return (
     <CardHeader className={PANEL_HEADER}>
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <CardTitle asChild>
-            <h2>
-              <span>AI provider</span>
-            </h2>
-          </CardTitle>
-          <Badge variant={configured ? "default" : "outline"}>
-            <span>{configured ? "Configured" : "Not configured"}</span>
-          </Badge>
-          <Badge variant="outline">
-            <span>{PROVIDER_LABELS[provider]}</span>
-          </Badge>
-        </div>
-        <CardDescription>
-          <span>
-            Configure the instance-wide AI provider without restarting the API.
-            Testing never spends a workspace&apos;s monthly allowance.
-          </span>
-        </CardDescription>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <CardTitle asChild>
+          <h2>
+            <span>AI provider</span>
+          </h2>
+        </CardTitle>
+        <Badge variant={configured ? "default" : "outline"}>
+          <span>{configured ? "Configured" : "Not configured"}</span>
+        </Badge>
+        <Badge variant="outline">
+          <span>{PROVIDER_LABELS[provider]}</span>
+        </Badge>
       </div>
     </CardHeader>
   );
@@ -260,7 +251,7 @@ function AiSettingsFields({
           <Label htmlFor={apiKeyId}>
             <span>API key</span>
           </Label>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-caption text-muted-foreground">
             {apiKeySet ? "Key saved" : "Not set"}
           </span>
         </div>
@@ -274,13 +265,13 @@ function AiSettingsFields({
           disabled={readOnly}
           aria-describedby={apiKeyHelpId}
         />
-        <p id={apiKeyHelpId} className="text-xs text-muted-foreground">
+        <p id={apiKeyHelpId} className="text-caption text-muted-foreground">
           <span>
             Stored encrypted at rest and never shown again after saving.
           </span>
         </p>
         {willClearKey ? (
-          <p role="status" className="text-xs text-foreground">
+          <p role="status" className="text-caption text-foreground">
             <span>
               Changing the base URL clears the stored API key unless you enter a
               new key above.
@@ -302,7 +293,7 @@ function AiSettingsFields({
           disabled={readOnly}
           aria-describedby={baseUrlHelpId}
         />
-        <p id={baseUrlHelpId} className="text-xs text-muted-foreground">
+        <p id={baseUrlHelpId} className="text-caption text-muted-foreground">
           <span>
             Leave empty for OpenAI. Local servers like http://localhost:11434/v1
             and http://host.docker.internal:11434/v1 are allowed.
@@ -426,7 +417,13 @@ export function AdminAiSettings() {
         provider={effectiveProvider}
       />
       <form onSubmit={handleSubmit}>
-        <CardContent className="flex flex-col gap-5">
+        <CardContent className="flex flex-col gap-4">
+          <p className="text-caption text-muted-foreground">
+            <span>
+              Configure the instance-wide AI provider without restarting the
+              API. Testing never spends a workspace&apos;s monthly allowance.
+            </span>
+          </p>
           <AiSettingsNotices
             lockedByEnv={data.lockedByEnv}
             encryptionAvailable={data.encryptionAvailable}
@@ -451,7 +448,7 @@ export function AdminAiSettings() {
             </Alert>
           ) : null}
           {saveNotice ? (
-            <p role="status" className="text-sm text-foreground">
+            <p role="status" className="text-dense text-foreground">
               <span>{saveNotice}</span>
             </p>
           ) : null}

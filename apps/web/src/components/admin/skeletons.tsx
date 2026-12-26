@@ -94,7 +94,7 @@ export function AdminAiSkeleton() {
   return (
     <Card className="max-w-2xl">
       <CardHeaderSkeleton />
-      <CardContent className="flex flex-col gap-5">
+      <CardContent className="flex flex-col gap-4">
         {Array.from({ length: 3 }).map((_, index) => (
           <div key={index} className="flex flex-col gap-2">
             <Skeleton className="h-4 w-28" />
