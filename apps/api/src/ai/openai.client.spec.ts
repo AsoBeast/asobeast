@@ -673,6 +673,7 @@ describe('token usage', () => {
         cachedInputTokens: 1_024,
         outputTokens: 300,
       },
+      model: 'gpt-4o',
     });
   });
 
@@ -681,6 +682,7 @@ describe('token usage', () => {
     await expect(build().structured(request)).resolves.toEqual({
       output: { ok: true },
       usage: null,
+      model: 'gpt-4o',
     });
   });
 

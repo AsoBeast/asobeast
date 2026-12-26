@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { formatCountry } from "../src/lib/format";
 import { composeBenchDatabase } from "./compose-database.mts";
 import {
   backendsWaiting,
@@ -26,9 +27,11 @@ test("sends at most the expected upstream reads while the database holds the key
 }) => {
   test.setTimeout(150_000);
   composeBenchDatabase(process.env.DATABASE_URL);
-  const ids = JSON.parse(await readFile(PAGE_IDS_FILE, "utf8")) as PageIds;
-  const listPath = `/apps/${ids.operatorApp}/keywords`;
-  await page.goto(`${listPath}?country=us`);
+  const { secondMarket } = JSON.parse(
+    await readFile(PAGE_IDS_FILE, "utf8"),
+  ) as PageIds;
+  const listPath = `/apps/${secondMarket.app}/keywords`;
+  await page.goto(`${listPath}?country=${secondMarket.opened}`);
   await expect(page.locator("[data-keyword-sheet]").first()).toBeVisible({
     timeout: 60_000,
   });
@@ -44,7 +47,9 @@ test("sends at most the expected upstream reads while the database holds the key
   try {
     const switched = Date.now();
     await page.getByRole("combobox", { name: "Keyword markets" }).click();
-    await page.getByRole("option", { name: /United Kingdom/ }).click();
+    await page
+      .getByRole("option", { name: formatCountry(secondMarket.next) })
+      .click();
     await page.waitForTimeout(PAST_PROXY_DEADLINE_MS);
     waitingAfterProxyGaveUp = await backendsWaiting();
     await page.waitForTimeout(Math.max(0, WATCH_MS - (Date.now() - switched)));

@@ -221,9 +221,9 @@ export function blockedStep(
 
 export function brandCheckSteps(keyword: string): string[] {
   return [
-    `See which apps lead the search for ${quoted(keyword)}: one of the first three may use it as its name`,
-    `If it is another app's name, set the keyword's type to ${KEYWORD_CLASS_LABELS.competitorBrand} on the keywords page, and keep it out of your listing`,
-    `If it is an ordinary word, set its type to ${KEYWORD_CLASS_LABELS.generic} and leave this action open: the next daily run says where to put it`,
+    `See which apps lead the search for ${quoted(keyword)}: one of the first three may use it, or a part of it, as its name`,
+    `If it holds another app's name, set the keyword's type to ${KEYWORD_CLASS_LABELS.competitorBrand} on the keywords page, and keep it out of your listing`,
+    `If it does not, set its type to ${KEYWORD_CLASS_LABELS.generic}, or to ${KEYWORD_CLASS_LABELS.ownBrand} when it names your own app, and leave this action open: the next daily run judges the keyword again`,
   ];
 }
 

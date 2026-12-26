@@ -27,6 +27,12 @@ const WORDS: Record<
   pause: { done: "Paused", start: "pause", state: "paused" },
   resume: { done: "Activated", start: "activate", state: "active" },
   untrack: { done: "Stopped tracking", start: "stop tracking", state: null },
+  tag: {
+    done: "Tagged",
+    start: "tag",
+    state: "tagged or at the tag limit",
+  },
+  untag: { done: "Untagged", start: "untag", state: "without the tag" },
 };
 
 export async function bulkInChunks(

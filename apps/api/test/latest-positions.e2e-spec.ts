@@ -10,6 +10,11 @@ import { testDb } from './helpers/test-db';
 type Check = [daysAgo: number, position: number | null];
 type History = Record<string, Check[]>;
 
+interface OlderCheck {
+  keywordId: string;
+  position: number | null;
+}
+
 const RECENT: Check[] = [
   [0, 5],
   [1, 9],
@@ -144,15 +149,21 @@ describe('latestPositions (e2e)', () => {
   };
 
   const readLatest = async (appIds: string[], keywordIds: string[]) => {
-    const reads: number[] = [];
+    const recentRows: number[] = [];
+    const lookBacks: OlderCheck[][] = [];
     const counted = prisma.$extends({
       query: {
         keywordRanking: {
           async findMany({ args, query }) {
             const rows = await query(args);
-            reads.push(rows.length);
+            recentRows.push(rows.length);
             return rows;
           },
+        },
+        async $queryRaw({ args, query }) {
+          const rows = (await query(args)) as OlderCheck[];
+          lookBacks.push(rows);
+          return rows;
         },
       },
     });
@@ -161,7 +172,7 @@ describe('latestPositions (e2e)', () => {
       appIds,
       keywordIds,
     );
-    return { latest, reads };
+    return { latest, recentRows, lookBacks };
   };
 
   it('answers what the whole history answers', async () => {
@@ -189,7 +200,10 @@ describe('latestPositions (e2e)', () => {
   it('reads no older check when every keyword has a recent one', async () => {
     await seed({ own: { recent: RECENT }, rival: { recent: RECENT } });
 
-    const { latest, reads } = await readLatest(['own', 'rival'], ['recent']);
+    const { latest, recentRows, lookBacks } = await readLatest(
+      ['own', 'rival'],
+      ['recent'],
+    );
 
     expect(latest).toEqual(
       new Map([
@@ -197,7 +211,8 @@ describe('latestPositions (e2e)', () => {
         ['rival:recent', 5],
       ]),
     );
-    expect(reads).toEqual([4]);
+    expect(recentRows).toEqual([4]);
+    expect(lookBacks).toEqual([]);
   });
 
   it('looks back only for the keywords an app has no recent check of', async () => {
@@ -206,7 +221,7 @@ describe('latestPositions (e2e)', () => {
       rival: { recent: RECENT, 'just outside': [[0, 2]] },
     });
 
-    const { latest, reads } = await readLatest(
+    const { latest, recentRows, lookBacks } = await readLatest(
       ['own', 'rival'],
       ['recent', 'just outside'],
     );
@@ -217,7 +232,8 @@ describe('latestPositions (e2e)', () => {
       'rival:recent': 5,
       'rival:just outside': 2,
     });
-    expect(reads).toEqual([5, 2]);
+    expect(recentRows).toEqual([5]);
+    expect(lookBacks).toEqual([[{ keywordId: 'just outside', position: 8 }]]);
   });
 
   it('looks back once for every app with a gap', async () => {
@@ -226,12 +242,44 @@ describe('latestPositions (e2e)', () => {
       rival: HISTORIES.dormant,
     });
 
-    const { reads } = await readLatest(
+    const { recentRows, lookBacks } = await readLatest(
       ['own', 'rival'],
       ['recent', 'just outside', 'old miss'],
     );
 
-    expect(reads).toEqual([0, 6]);
+    expect(recentRows).toEqual([0]);
+    expect(lookBacks).toEqual([
+      [{ keywordId: 'just outside', position: 8 }],
+      [
+        { keywordId: 'old miss', position: null },
+        { keywordId: 'recent', position: 21 },
+      ],
+    ]);
+  });
+
+  it('never reads the history of a checked keyword because another app is new', async () => {
+    const daily = (from: number): Check[] =>
+      Array.from({ length: 60 }, (_, day) => [from + day, 7]);
+    await seed({
+      own: {
+        recent: daily(0),
+        'recent miss': daily(0),
+        'old miss': daily(20),
+      },
+      newcomer: {},
+    });
+
+    const { latest, lookBacks } = await readLatest(
+      ['own', 'newcomer'],
+      ['recent', 'recent miss', 'old miss'],
+    );
+
+    expect(lookBacks).toEqual([[{ keywordId: 'old miss', position: 7 }], []]);
+    expect(Object.fromEntries(latest)).toEqual({
+      'own:recent': 7,
+      'own:recent miss': 7,
+      'own:old miss': 7,
+    });
   });
 
   it('answers only the apps and the keywords asked for', async () => {
@@ -247,7 +295,8 @@ describe('latestPositions (e2e)', () => {
 
     expect(await readLatest(['own'], [])).toEqual({
       latest: new Map(),
-      reads: [],
+      recentRows: [],
+      lookBacks: [],
     });
     expect((await readLatest([], ['recent'])).latest).toEqual(new Map());
   });

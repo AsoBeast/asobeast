@@ -33,9 +33,10 @@ import {
 import { existingGapLists } from './competitor-gaps';
 import { recentChecks } from './competitor-recent-checks';
 import { aggregateDiscovery } from './discovery';
+import { loadDiscoveryRows } from './discovery-rows';
 import { DiscoveryQueryDto } from './dto/discovery-query.dto';
 import { LATEST_HOME_LISTING } from '../apps/listing';
-import { TOP_TEN_ROWS } from '../rankings/top-ten';
+import { newestSnapshots } from '../apps/newest-home-snapshots';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -107,10 +108,10 @@ export class CompetitorsService {
     }
     const known = await this.prisma.app.findFirst({
       where: { primaryAppId: primary.id, storeAppId, isCompetitor: true },
-      include: { snapshots: LATEST_HOME_LISTING },
     });
     if (known) {
-      return toCompetitorItem(known, known.snapshots[0] ?? null);
+      const newest = await newestSnapshots(this.prisma, [known.id]);
+      return toCompetitorItem(known, newest.get(known.id) ?? null);
     }
     await this.quota.assertRoom('competitors', primary.id);
     await spend?.();
@@ -132,11 +133,14 @@ export class CompetitorsService {
     await this.ensureApp(primaryId);
     const competitors = await this.prisma.app.findMany({
       where: { primaryAppId: primaryId },
-      include: { snapshots: LATEST_HOME_LISTING },
       orderBy: { createdAt: 'asc' },
     });
+    const newest = await newestSnapshots(
+      this.prisma,
+      competitors.map(({ id }) => id),
+    );
     return competitors.map((competitor) =>
-      toCompetitorItem(competitor, competitor.snapshots[0] ?? null),
+      toCompetitorItem(competitor, newest.get(competitor.id) ?? null),
     );
   }
 
@@ -205,7 +209,13 @@ export class CompetitorsService {
         storeAppId: true,
         country: true,
         competitors: { select: { storeAppId: true } },
-        tracked: { where: { active: true }, select: { keywordId: true } },
+        tracked: {
+          where: { active: true },
+          orderBy: { keywordId: 'asc' },
+          select: {
+            keyword: { select: { id: true, text: true, country: true } },
+          },
+        },
       },
     });
     if (!app) {
@@ -218,43 +228,16 @@ export class CompetitorsService {
     ];
     const since = new Date(utcToday().getTime() - query.days * DAY_MS);
 
-    const rows = await this.prisma.serpEntry.findMany({
-      where: {
-        keywordId: { in: app.tracked.map((item) => item.keywordId) },
-        date: { gte: since },
-        storeAppId: { notIn: known },
-        ...TOP_TEN_ROWS,
-      },
-      select: {
-        storeAppId: true,
-        title: true,
-        developer: true,
-        iconUrl: true,
-        ratingAvg: true,
-        ratingCount: true,
-        position: true,
-        date: true,
-        keyword: { select: { text: true, country: true } },
-      },
-    });
+    const rows = await loadDiscoveryRows(
+      this.prisma,
+      app.tracked.map(({ keyword }) => keyword),
+      since,
+      known,
+    );
 
     return {
       windowDays: query.days,
-      items: aggregateDiscovery(
-        rows.map((row) => ({
-          storeAppId: row.storeAppId,
-          title: row.title,
-          developer: row.developer,
-          iconUrl: row.iconUrl,
-          ratingAvg: row.ratingAvg,
-          ratingCount: row.ratingCount,
-          position: row.position,
-          date: row.date,
-          country: row.keyword.country,
-          keywordText: row.keyword.text,
-        })),
-        app.country,
-      ),
+      items: aggregateDiscovery(rows, app.country),
     };
   }
 

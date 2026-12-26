@@ -214,7 +214,7 @@ function defendAdvice(
   }
   if (evidence.possibleBrand) {
     return [
-      `Check whether ${keyword} is another app's name and set its type on the keywords page; keep it out of your listing until you know`,
+      `Check whether ${keyword} holds another app's name and set its type on the keywords page; keep it out of your listing until you know`,
     ];
   }
   if (keywordText !== null && namesPrice(keywordText)) {

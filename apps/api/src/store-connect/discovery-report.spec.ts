@@ -16,6 +16,8 @@ const FIXTURE = readFileSync(
   'utf8',
 );
 
+const LARGE_REPORT_TIMEOUT_MS = 30_000;
+
 const pivot = (text: string) =>
   pivotDiscoveryReport(gzipSync(Buffer.from(text)), '2026-09-12');
 
@@ -118,17 +120,21 @@ describe('pivotDiscoveryReport', () => {
     await expect(pivot(broken)).resolves.toEqual(await pivot(FIXTURE));
   });
 
-  it('parses in bounded memory through the stream', async () => {
-    const [header] = FIXTURE.split('\n');
-    const line =
-      '2026-09-10\tFocus Timer\t1\tImpression\tNo page\tApp Store search\t\tiPhone\tiOS 18.0\tUnited States\t1\t1\n';
-    const big = gzipSync(Buffer.from(`${header}\n${line.repeat(200_000)}`));
+  it(
+    'parses in bounded memory through the stream',
+    async () => {
+      const [header] = FIXTURE.split('\n');
+      const line =
+        '2026-09-10\tFocus Timer\t1\tImpression\tNo page\tApp Store search\t\tiPhone\tiOS 18.0\tUnited States\t1\t1\n';
+      const big = gzipSync(Buffer.from(`${header}\n${line.repeat(200_000)}`));
 
-    const rows = await pivotDiscoveryReport(big, '2026-09-12');
+      const rows = await pivotDiscoveryReport(big, '2026-09-12');
 
-    expect(rows).toHaveLength(1);
-    expect(rows[0].impressions).toBe(200_000);
-  });
+      expect(rows).toHaveLength(1);
+      expect(rows[0].impressions).toBe(200_000);
+    },
+    LARGE_REPORT_TIMEOUT_MS,
+  );
 
   it('refuses a line longer than the bound instead of buffering it', async () => {
     const [header] = FIXTURE.split('\n');
