@@ -12,7 +12,7 @@ interface AppRow {
   storeAppId: string;
   country: string;
   store: Store;
-  snapshots: { raw: unknown }[];
+  raw?: unknown;
   name?: string | null;
   isCompetitor?: boolean;
 }
@@ -23,7 +23,7 @@ const app = (
   raw: unknown,
   country = 'us',
   store: Store = Store.APP_STORE,
-): AppRow => ({ id, storeAppId, country, store, snapshots: [{ raw }] });
+): AppRow => ({ id, storeAppId, country, store, raw });
 
 const makeService = (
   apps: AppRow[],
@@ -35,6 +35,13 @@ const makeService = (
   const dispatch = jest.fn().mockResolvedValue(undefined);
   const prisma = {
     app: { findMany: jest.fn().mockResolvedValue(apps) },
+    $queryRaw: jest
+      .fn()
+      .mockResolvedValue(
+        apps.flatMap(({ id, raw }) =>
+          raw === undefined ? [] : [{ appId: id, raw }],
+        ),
+      ),
     categoryRank: { upsert, findUnique },
   };
   const captureToday = jest.fn().mockResolvedValue({
@@ -148,7 +155,6 @@ describe('CategoryRanksService buckets', () => {
         storeAppId: '111',
         country: 'us',
         store: Store.APP_STORE,
-        snapshots: [],
       },
       app('a2', '222', { price: 0 }),
     ]);
@@ -174,7 +180,6 @@ describe('CategoryRanksService rankedCharts', () => {
         storeAppId: '333',
         country: 'us',
         store: Store.APP_STORE,
-        snapshots: [],
       },
     ]);
 

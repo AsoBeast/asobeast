@@ -1,5 +1,5 @@
 import { writeFile } from "node:fs/promises";
-import type { AppListItem } from "@asobeast/shared";
+import type { AppListItem, KeywordCountrySummary } from "@asobeast/shared";
 import {
   request,
   type APIRequestContext,
@@ -15,6 +15,7 @@ import {
   personaEmail,
   personaState,
 } from "./personas.mts";
+import { type AppMarkets, appWithSecondMarket } from "./second-market.mts";
 
 async function signIn(
   baseURL: string | undefined,
@@ -39,15 +40,33 @@ function appIdNamed(apps: AppListItem[], name: string): string {
   return app.id;
 }
 
+async function readMarkets(
+  context: APIRequestContext,
+  id: string,
+): Promise<AppMarkets> {
+  const answer = await context.get(`/api/backend/apps/${id}/keyword-countries`);
+  if (!answer.ok()) {
+    throw new Error(`the markets of ${id} answered ${answer.status()}`);
+  }
+  const markets = (await answer.json()) as KeywordCountrySummary[];
+  return { id, markets: markets.map(({ country }) => country) };
+}
+
 async function readPageIds(context: APIRequestContext): Promise<PageIds> {
   const answer = await context.get("/api/backend/apps");
   if (!answer.ok()) {
     throw new Error(`the operator's app list answered ${answer.status()}`);
   }
   const apps = (await answer.json()) as AppListItem[];
+  const operatorApp = appIdNamed(apps, operatorAppName("APP_STORE"));
+  const operatorPlayApp = appIdNamed(apps, operatorAppName("GOOGLE_PLAY"));
+  const markets = await Promise.all(
+    [operatorApp, operatorPlayApp].map((id) => readMarkets(context, id)),
+  );
   return {
-    operatorApp: appIdNamed(apps, operatorAppName("APP_STORE")),
-    operatorPlayApp: appIdNamed(apps, operatorAppName("GOOGLE_PLAY")),
+    operatorApp,
+    operatorPlayApp,
+    secondMarket: appWithSecondMarket(markets),
   };
 }
 
