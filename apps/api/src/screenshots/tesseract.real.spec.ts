@@ -20,11 +20,13 @@ describe('the real ocr engine on a marketing screenshot', () => {
   afterAll(() => engine.onModuleDestroy());
 
   const captionOf = async (name: string) =>
-    readCaption(
-      engine,
-      await prepareForOcr(readFileSync(join(__dirname, 'fixtures', name))),
-      ['eng'],
-    );
+    (
+      await readCaption(
+        engine,
+        await prepareForOcr(readFileSync(join(__dirname, 'fixtures', name))),
+        ['eng'],
+      )
+    ).caption;
 
   it('reads the headline and not the interface text', async () => {
     const caption = (await captionOf('caption-eng.png'))?.toLowerCase();

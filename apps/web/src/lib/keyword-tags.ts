@@ -63,35 +63,21 @@ export function tagsIn(
   );
 }
 
-export interface BulkTagChange {
-  keywordId: string;
-  tags: string[];
+export interface BulkTagTargets {
+  taggable: string[];
+  tagged: string[];
+  atLimit: string[];
 }
 
-export type BulkTagMode = "add" | "remove";
-
-export function bulkTagChanges(
+export function bulkTagTargets(
   rows: readonly { keywordId: string; text: string; tags?: string[] }[],
   tag: string,
-  mode: BulkTagMode,
-): { changes: BulkTagChange[]; atLimit: string[] } {
-  const changes: BulkTagChange[] = [];
-  const atLimit: string[] = [];
-  for (const row of rows) {
-    const tags = row.tags ?? [];
-    const has = tags.includes(tag);
-    if (mode === "remove") {
-      if (has) {
-        changes.push({
-          keywordId: row.keywordId,
-          tags: tags.filter((entry) => entry !== tag),
-        });
-      }
-    } else if (!has && tags.length >= KEYWORD_TAGS_MAX) {
-      atLimit.push(row.text);
-    } else if (!has) {
-      changes.push({ keywordId: row.keywordId, tags: [...tags, tag] });
-    }
+): BulkTagTargets {
+  const targets: BulkTagTargets = { taggable: [], tagged: [], atLimit: [] };
+  for (const { keywordId, text, tags = [] } of rows) {
+    if (tags.includes(tag)) targets.tagged.push(keywordId);
+    else if (tags.length >= KEYWORD_TAGS_MAX) targets.atLimit.push(text);
+    else targets.taggable.push(keywordId);
   }
-  return { changes, atLimit };
+  return targets;
 }

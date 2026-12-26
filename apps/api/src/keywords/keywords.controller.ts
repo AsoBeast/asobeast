@@ -229,9 +229,9 @@ export class KeywordsController {
   @QueuesWork()
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Pause, resume or untrack many tracked keywords',
+    summary: 'Pause, resume, untrack or tag many tracked keywords',
     description:
-      'Applies one action to up to 500 keyword ids of the app in one write request. pause and resume change the active flag, untrack stops tracking and keeps the ranking history rules of a single removal. changed counts the rows this request changed, unchanged the tracked rows already in the requested state, and missing the ids the app does not track. A resume is all or nothing: it answers 403 with the plan keyword limit and writes nothing when it would pass the limit, and a resumed keyword is checked for its first position within minutes like a new one.',
+      'Applies one action to up to 500 keyword ids of the app in one write request. pause and resume change the active flag, untrack stops tracking and keeps the ranking history rules of a single removal. tag adds the tag named in the tag field to every keyword that does not have it, up to 8 tags a keyword, and untag removes it; the other tags of a keyword stay as they are. changed counts the rows this request changed, unchanged the tracked rows already in the requested state or, for tag, already at 8 tags, and missing the ids the app does not track. A resume is all or nothing: it answers 403 with the plan keyword limit and writes nothing when it would pass the limit, and a resumed keyword is checked for its first position within minutes like a new one.',
   })
   bulk(
     @Param('id') id: string,
