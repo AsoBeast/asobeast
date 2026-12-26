@@ -72,7 +72,7 @@ const NO_ADS_TERMS: readonly string[] = [
 ].map(searchKey);
 
 const UNSPACED_NO_ADS =
-  /広告(?:なし|無し|ナシ)|无广告|無廣告|没有广告|沒有廣告|광고\s?없|ไม่มีโฆษณา/u;
+  /広告(?:なし|無し|ナシ)|[无免]广告|[無免]廣告|没有广告|沒有廣告|광고\s?없|ไม่มีโฆษณา/u;
 
 const ADS_FREE = /\bads ?free\b/;
 const ABOUT_ADS =
