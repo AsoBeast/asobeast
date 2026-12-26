@@ -168,6 +168,12 @@ export class PipelineWorker
       );
       return;
     }
+    if (job.name === JOBS.DAILY_HOLD) {
+      this.logger.warn(
+        `${job.id} expired, so the day completes with the jobs that were queued`,
+      );
+      return;
+    }
     if (job.name === JOBS.SCORING) {
       await this.pipeline.fanOutScoring();
       return;
