@@ -67,6 +67,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "Alert emails in your time zone",
         text: "An email about a single alert, sent to the address you sign in with, now shows its time in the time zone and on the clock you chose in Settings, with the difference from UTC beside it. Chose nothing? It follows the time zone your browser last reported, on a 24 hour clock. Teammates each read their own time. Any other address still reads UTC, and days in reports stay UTC days.",
       },
+      {
+        kind: "new",
+        title: "AI settings in Admin",
+        text: "A new AI tab in Admin lets the instance operator save an encrypted API key, optional base URL and model without restarting the server. A Test connection button checks the setup without spending any workspace allowance, and setting any AI environment variable keeps all three fields locked.",
+      },
     ],
   },
   {
