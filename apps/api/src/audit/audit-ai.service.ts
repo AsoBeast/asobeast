@@ -22,6 +22,11 @@ const creativeCall = (appId: string, userId: string | null): AiCallRequest => ({
   userId,
 });
 
+export interface CreativeAnalysis {
+  observations: CreativeObservations;
+  model: string;
+}
+
 @Injectable()
 export class AuditAiService {
   constructor(
@@ -53,7 +58,7 @@ export class AuditAiService {
     inputs: CreativeInputs,
     appId: string,
     userId: string | null,
-  ): Promise<CreativeObservations> {
+  ): Promise<CreativeAnalysis> {
     return this.analyze(inputs, (request) =>
       this.ai.spend(creativeCall(appId, userId), request),
     );
@@ -62,15 +67,15 @@ export class AuditAiService {
   observeReserved(
     inputs: CreativeInputs,
     aiCallId: string,
-  ): Promise<CreativeObservations> {
+  ): Promise<CreativeAnalysis> {
     return this.analyze(inputs, (request) => this.ai.charge(aiCallId, request));
   }
 
   private async analyze(
     inputs: CreativeInputs,
     call: (request: AiStructuredRequest) => Promise<AiCompletion>,
-  ): Promise<CreativeObservations> {
-    const { output } = await call({
+  ): Promise<CreativeAnalysis> {
+    const { output, model } = await call({
       system: CREATIVE_SYSTEM_PROMPT,
       content: await this.images.inline(buildCreativeContent(inputs)),
       schema: {
@@ -79,13 +84,16 @@ export class AuditAiService {
       },
       background: true,
     });
-    return parseObservations(output, {
-      icon: inputs.iconUrl !== null,
-      screenshots: Math.min(
-        inputs.screenshotUrls.length,
-        MAX_ANALYZED_SCREENSHOTS,
-      ),
-      competitorIcons: sentCompetitorIcons(inputs).length,
-    });
+    return {
+      model,
+      observations: parseObservations(output, {
+        icon: inputs.iconUrl !== null,
+        screenshots: Math.min(
+          inputs.screenshotUrls.length,
+          MAX_ANALYZED_SCREENSHOTS,
+        ),
+        competitorIcons: sentCompetitorIcons(inputs).length,
+      }),
+    };
   }
 }

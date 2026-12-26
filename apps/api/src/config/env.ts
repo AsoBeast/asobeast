@@ -66,6 +66,21 @@ const statementTimeout = (fallbackMs: number) =>
     z.coerce.number().int().min(0).max(2_147_483_647).default(fallbackMs),
   );
 
+export const OPENAI_BASE_URL_SCHEMA = z
+  .url({
+    protocol: /^https?$/,
+    error:
+      'OPENAI_BASE_URL must be the http or https address of an OpenAI compatible API, for example https://openrouter.ai/api/v1',
+  })
+  .refine(
+    carriesNoCredentials,
+    'OPENAI_BASE_URL must not carry a user name or password. Put the key in OPENAI_API_KEY.',
+  )
+  .refine(
+    (value) => !value.includes('#'),
+    'OPENAI_BASE_URL must not carry a fragment, because the API path is appended to the address.',
+  );
+
 export const EnvSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
@@ -184,26 +199,13 @@ export const EnvSchema = z.object({
   OPENAI_API_KEY: optionalText,
   OPENAI_BASE_URL: z.preprocess(
     blankAsUndefined,
-    z
-      .url({
-        protocol: /^https?$/,
-        error:
-          'OPENAI_BASE_URL must be the http or https address of an OpenAI compatible API, for example https://openrouter.ai/api/v1',
-      })
-      .refine(
-        carriesNoCredentials,
-        'OPENAI_BASE_URL must not carry a user name or password. Put the key in OPENAI_API_KEY.',
-      )
-      .refine(
-        (value) => !value.includes('#'),
-        'OPENAI_BASE_URL must not carry a fragment, because the API path is appended to the address.',
-      )
-      .optional(),
+    OPENAI_BASE_URL_SCHEMA.optional(),
   ),
   AI_MODEL: z.preprocess(
     blankAsUndefined,
     z.string().min(1).default('gpt-5.6-luna'),
   ),
+  AI_MODEL_FROM_ENV: z.boolean().default(false),
   AI_MAX_OUTPUT_TOKENS: z.preprocess(
     blankAsUndefined,
     z.coerce.number().int().min(1024).default(16_384),
@@ -312,7 +314,10 @@ export function validateEnv(config: Record<string, unknown>): Env {
       'AUTH_ENABLED is no longer supported. Authentication is always enabled. Delete AUTH_ENABLED from your environment and set AUTH_SECRET.',
     );
   }
-  const env = EnvSchema.parse(config);
+  const env = EnvSchema.parse({
+    ...config,
+    AI_MODEL_FROM_ENV: blankAsUndefined(config.AI_MODEL) !== undefined,
+  });
   assertProductionSafety(env);
   assertAppleAdsConfiguration(env);
   assertSmtpDkimConfiguration(env);

@@ -55,6 +55,7 @@ export interface AiTokenUsage {
 export interface AiCompletion {
   output: unknown;
   usage: AiTokenUsage | null;
+  model: string;
 }
 
 export interface AiClient {
@@ -346,7 +347,11 @@ class OpenAiClient implements AiClient {
       );
     }
     try {
-      return { output: JSON.parse(content) as unknown, usage };
+      return {
+        output: JSON.parse(content) as unknown,
+        usage,
+        model: this.model,
+      };
     } catch {
       throw new UnusableAnswerError(
         `${name} returned an unreadable response.`,
@@ -355,6 +360,33 @@ class OpenAiClient implements AiClient {
       );
     }
   }
+}
+
+export interface OpenAiClientSettings {
+  apiKey: string;
+  model: string;
+  baseUrl?: string;
+  maxOutputTokens: number;
+}
+
+export function buildOpenAiClient(settings: OpenAiClientSettings): AiClient {
+  const baseURL = settings.baseUrl?.trim() || undefined;
+  const provider = aiProviderOf(baseURL);
+  return new OpenAiClient(
+    new OpenAI({
+      apiKey: settings.apiKey,
+      baseURL: baseURL ?? null,
+      ...(provider === 'compatible' ? WITHOUT_OPENAI_ACCOUNT : {}),
+      timeout: ATTEMPT_TIMEOUT_MS,
+      maxRetries: MAX_RETRIES,
+    }),
+    {
+      model: settings.model,
+      provider,
+      secret: settings.apiKey,
+      maxOutputTokens: settings.maxOutputTokens,
+    },
+  );
 }
 
 const configuredBaseUrl = (
@@ -369,22 +401,10 @@ export function createOpenAiClient(
   if (!apiKey) {
     return null;
   }
-  const model = config.get('AI_MODEL', { infer: true });
-  const baseURL = configuredBaseUrl(config);
-  const provider = aiProviderOf(baseURL);
-  return new OpenAiClient(
-    new OpenAI({
-      apiKey,
-      baseURL: baseURL ?? null,
-      ...(provider === 'compatible' ? WITHOUT_OPENAI_ACCOUNT : {}),
-      timeout: ATTEMPT_TIMEOUT_MS,
-      maxRetries: MAX_RETRIES,
-    }),
-    {
-      model,
-      provider,
-      secret: apiKey,
-      maxOutputTokens: config.get('AI_MAX_OUTPUT_TOKENS', { infer: true }),
-    },
-  );
+  return buildOpenAiClient({
+    apiKey,
+    model: config.get('AI_MODEL', { infer: true }),
+    baseUrl: configuredBaseUrl(config),
+    maxOutputTokens: config.get('AI_MAX_OUTPUT_TOKENS', { infer: true }),
+  });
 }

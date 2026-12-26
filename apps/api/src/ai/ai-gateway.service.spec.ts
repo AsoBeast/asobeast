@@ -150,7 +150,7 @@ describe('AiGateway', () => {
     async (limit) => {
       const { gateway, executeRaw, count, create, updateMany, structured } =
         build(limit);
-      const completion = aiCompletion({ ok: true }, USAGE);
+      const completion = aiCompletion({ ok: true }, USAGE, 'gpt-test');
       structured.mockResolvedValue(completion);
 
       await expect(gateway.spend(CALL, REQUEST)).resolves.toBe(completion);
@@ -245,7 +245,7 @@ describe('AiGateway', () => {
     const logged = jest
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
-    const completion = aiCompletion({ ok: true }, USAGE);
+    const completion = aiCompletion({ ok: true }, USAGE, 'gpt-test');
     structured.mockResolvedValue(completion);
     updateMany.mockRejectedValue(new Error('database down'));
 

@@ -168,6 +168,7 @@ describe('an OpenAI compatible provider over http', () => {
     ).resolves.toEqual({
       output: { explanation: 'Fine.' },
       usage: { inputTokens: 12, cachedInputTokens: 0, outputTokens: 4 },
+      model: MODEL,
     });
 
     expect(provider.seen).toHaveLength(1);
@@ -225,7 +226,11 @@ describe('an OpenAI compatible provider over http', () => {
 
     await expect(
       clientAt(`${provider.origin}/v1`).structured(REQUEST),
-    ).resolves.toEqual({ output: { explanation: 'Fine.' }, usage: null });
+    ).resolves.toEqual({
+      output: { explanation: 'Fine.' },
+      usage: null,
+      model: MODEL,
+    });
   });
 
   it('says why a provider routes no endpoint to the model', async () => {

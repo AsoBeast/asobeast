@@ -1,24 +1,21 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { Env } from '../config/env';
+import { AdminAiController } from './admin-ai.controller';
 import { AiController } from './ai.controller';
 import { AiGateway } from './ai-gateway.service';
-import {
-  AI_CLIENT_RESOLVER,
-  AiClientResolver,
-  createOpenAiClient,
-} from './openai.client';
+import { AiSettingsService } from './ai-settings.service';
+import { AI_CLIENT_RESOLVER, AiClientResolver } from './openai.client';
 
 @Module({
-  controllers: [AiController],
+  controllers: [AiController, AdminAiController],
   providers: [
+    AiSettingsService,
     {
       provide: AI_CLIENT_RESOLVER,
       useFactory:
-        (config: ConfigService<Env, true>): AiClientResolver =>
+        (settings: AiSettingsService): AiClientResolver =>
         () =>
-          createOpenAiClient(config),
-      inject: [ConfigService],
+          settings.resolveClient(),
+      inject: [AiSettingsService],
     },
     AiGateway,
   ],
