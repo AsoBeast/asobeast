@@ -439,6 +439,7 @@ import {
   KEYWORD_IMPORT_LIMIT,
   isKeywordClass,
   isKeywordTag,
+  isKeywordTagAction,
   KEYWORD_FIELD_CHAR_LIMIT,
   KEYWORD_TAGS_MAX,
   RANK_DEPTH,
@@ -559,23 +560,55 @@ function resetKeywords(only?: string): void {
   }
 }
 
+function takesTag(
+  { tags = [] }: TrackedKeywordItem,
+  { action, tag = "" }: KeywordBulkRequest,
+): boolean {
+  return action === "untag"
+    ? tags.includes(tag)
+    : !tags.includes(tag) && tags.length < KEYWORD_TAGS_MAX;
+}
+
+function applyTag(
+  appId: string,
+  touched: readonly TrackedKeywordItem[],
+  { action, tag = "" }: KeywordBulkRequest,
+): void {
+  const appAnnotations = annotations.get(appId) ?? new Map();
+  for (const { keywordId, tags = [], note } of touched) {
+    appAnnotations.set(keywordId, {
+      note,
+      ...appAnnotations.get(keywordId),
+      tags:
+        action === "tag" ? [...tags, tag] : tags.filter((held) => held !== tag),
+    });
+  }
+  annotations.set(appId, appAnnotations);
+}
+
 function applyBulkChange(
+  appId: string,
   dataset: (typeof DATASETS)[string],
   request: KeywordBulkRequest,
 ): KeywordBulkResult {
   const ids = [...new Set(request.keywordIds)];
   const tracked = dataset.keywords.filter((row) => ids.includes(row.keywordId));
   const found = new Set(tracked.map((row) => row.keywordId));
-  const touched = tracked.filter((row) =>
-    request.action === "pause"
-      ? row.active
-      : request.action === "resume"
-        ? !row.active
-        : true,
-  );
+  const touched = tracked.filter((row) => {
+    if (request.action === "pause") return row.active;
+    if (request.action === "resume") return !row.active;
+    if (request.action === "untrack") return true;
+    return takesTag(annotated(appId, row), request);
+  });
   if (request.action === "untrack") {
     dataset.keywords = dataset.keywords.filter(
       (row) => !found.has(row.keywordId),
+    );
+  } else if (isKeywordTagAction(request.action)) {
+    applyTag(
+      appId,
+      touched.map((row) => annotated(appId, row)),
+      request,
     );
   } else {
     touched.forEach((row) => {
@@ -4919,7 +4952,7 @@ const routes: Route[] = [
             ),
           );
         }
-        json(res, 200, applyBulkChange(dataset, body));
+        json(res, 200, applyBulkChange(id, dataset, body));
       });
     },
   },

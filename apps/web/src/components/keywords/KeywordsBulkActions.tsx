@@ -4,7 +4,11 @@ import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChartLine, Pause, Play, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import type { KeywordBulkAction, TrackedKeywordItem } from "@asobeast/shared";
+import type {
+  KeywordBulkAction,
+  KeywordBulkRequest,
+  TrackedKeywordItem,
+} from "@asobeast/shared";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -19,34 +23,13 @@ import {
 } from "@/components/ConfirmActionFooter";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { Button } from "@/components/ui/button";
-import { applyKeywordBulk, updateKeyword } from "@/lib/api";
+import { applyKeywordBulk } from "@/lib/api";
 import { pluralize } from "@/lib/format";
 import { bulkInChunks, bulkReport } from "@/lib/keyword-bulk";
-import type { BulkTagChange, BulkTagMode } from "@/lib/keyword-tags";
 import { invalidateKeywordMutation } from "@/lib/queries";
 import { useSingleFlight } from "@/lib/single-flight";
 import { BulkTagPopover } from "./BulkTagPopover";
 import { chartLimitLine, overChartLimit } from "./dynamics-selection";
-
-interface BulkChange {
-  action: KeywordBulkAction;
-  keywordIds: string[];
-}
-
-function reportTagging(
-  verb: string,
-  results: PromiseSettledResult<unknown>[],
-): void {
-  const failed = results.filter(
-    (result) => result.status === "rejected",
-  ).length;
-  const ok = results.length - failed;
-  if (failed === 0) {
-    toast.success(`${verb} ${pluralize(ok, "keyword")}`);
-    return;
-  }
-  toast.warning(`${verb} ${ok}, ${failed} failed`);
-}
 
 function ConfirmRemove({
   open,
@@ -131,9 +114,9 @@ export function KeywordsBulkActions({
   const removed = useRef(false);
 
   const change = useMutation({
-    mutationFn: ({ action, keywordIds }: BulkChange) =>
-      bulkInChunks(keywordIds, (chunk) =>
-        applyKeywordBulk(appId, { action, keywordIds: chunk }),
+    mutationFn: (request: KeywordBulkRequest) =>
+      bulkInChunks(request.keywordIds, (chunk) =>
+        applyKeywordBulk(appId, { ...request, keywordIds: chunk }),
       ),
     onSuccess: (outcome, { action, keywordIds }) => {
       const { level, message, description } = bulkReport(
@@ -151,30 +134,15 @@ export function KeywordsBulkActions({
   });
   const changeOnce = useSingleFlight(change);
 
-  const tagSelected = useMutation({
-    mutationFn: ({
-      changes,
-    }: {
-      changes: BulkTagChange[];
-      mode: BulkTagMode;
-    }) =>
-      Promise.allSettled(
-        changes.map((tagChange) =>
-          updateKeyword(appId, tagChange.keywordId, { tags: tagChange.tags }),
-        ),
-      ),
-    onSuccess: (results, { mode }) => {
-      reportTagging(mode === "add" ? "Tagged" : "Untagged", results);
-      invalidateKeywordMutation(queryClient, appId);
-      onClear();
-    },
-  });
-
-  const busy = change.isPending || tagSelected.isPending;
+  const busy = change.isPending;
   const anyActive = selectedKeywords.some((keyword) => keyword.active);
   const anyPaused = selectedKeywords.some((keyword) => !keyword.active);
-  const run = (action: KeywordBulkAction) => {
-    if (!busy) changeOnce({ action, keywordIds: selectedIds });
+  const run = (
+    action: KeywordBulkAction,
+    keywordIds: string[] = selectedIds,
+    tag?: string,
+  ) => {
+    if (!busy) changeOnce({ action, keywordIds, tag });
   };
 
   return (
@@ -230,7 +198,7 @@ export function KeywordsBulkActions({
           keywords={selectedKeywords}
           marketTags={marketTags}
           disabled={busy}
-          onApply={(changes, mode) => tagSelected.mutate({ changes, mode })}
+          onApply={run}
         />
         <ConfirmRemove
           open={confirmOpen}
