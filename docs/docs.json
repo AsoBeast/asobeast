@@ -133,6 +133,7 @@
               "concepts/keyword-types",
               "concepts/visibility",
               "concepts/scoring",
+              "concepts/download-estimates",
               "concepts/pipeline"
             ]
           },

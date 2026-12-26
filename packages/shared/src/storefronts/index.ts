@@ -11,6 +11,7 @@ export {
   storefrontsForLanguages,
 } from './language-storefronts';
 export { localizationLanguage, marketLanguages } from './market-languages';
+export * from './market-size';
 
 export {
   APP_STORE_STOREFRONTS,

@@ -1,5 +1,6 @@
 export * from './limits';
 export * from './coverage-preview-limits';
+export * from './estimates-check-rule';
 export * from './function-words';
 export * from './negations';
 export * from './word-density';
@@ -11,6 +12,7 @@ export * from './plurals';
 export { policyClaims } from './policy-claims';
 export * from './price-terms';
 export * from './scores';
+export * from './search-downloads';
 export * from './seasonal';
 export * from './title-name';
 export * from './keyword-field';

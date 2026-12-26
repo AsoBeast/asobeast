@@ -1,0 +1,321 @@
+---
+title: "Estimated search downloads"
+sidebarTitle: Download estimates
+description: "How AsoBeast turns popularity and a position into a range of downloads a month, every table and constant behind it, and how it was checked."
+icon: calculator
+keywords: ["download estimate","search volume","tap through","install rate","market size"]
+---
+
+This page is generated from the code, so it cannot drift. The model is version `search-downloads-v1`. The app does not show these figures on any screen yet.
+
+## What is the number?
+
+An estimate of how many downloads a month one search phrase can bring an app at a given position in one storefront. It is always a range, such as "3 to 32 a month".
+
+It is not a measurement. It is never made for a competitor, it says nothing about revenue, and ads above the first result are not modelled. It is worked out when it is read and never stored. Opportunity does not change. No store is asked for anything.
+
+## How is it calculated?
+
+Searches a day, times the share of searches that open the app at its position, times an install rate, times 30 days. That figure is the upper end of the range. The lower end is 10% of it. An app that is not ranked has no estimate, and neither has a storefront without a market size factor.
+
+### Searches a day
+
+The popularity on a keyword is turned into searches a day in the United States by these anchor points. Between two points the logarithm of searches moves evenly. Under a store's first point the figure falls in a straight line to zero. The curve follows popularity values, not the lowest popularity Apple happens to list.
+
+| Popularity | App Store searches a day | Google Play searches a day |
+| --- | --- | --- |
+| 20 | 35 | 35 |
+| 40 | 70 | 70 |
+| 50 | 280 | 280 |
+| 60 | 1,150 | 1,150 |
+| 70 | 4,600 | 4,600 |
+| 80 | 19,000 | 19,000 |
+| 90 | 76,000 | 76,000 |
+| 100 | 300,000 | 300,000 |
+
+Google Play popularity is AsoBeast's own model on a scale that was never matched to Apple's, so the two columns can part once checked.
+
+### Position
+
+Positions 1 to 10 have named shares. Past position 10 the share follows one power law through 1.3% at position 10 and 0.07% at position 20.
+
+| Position | Share of searches that open the app |
+| --- | --- |
+| 1 | 30% |
+| 2 | 18% |
+| 3 | 12% |
+| 4 | 8.5% |
+| 5 | 6% |
+| 6 | 4.5% |
+| 7 | 3.3% |
+| 8 | 2.5% |
+| 9 | 1.9% |
+| 10 | 1.3% |
+| 11 | 0.87% |
+| 15 | 0.24% |
+| 20 | 0.07% |
+| 30 | 0.013% |
+| 50 | 0.0015% |
+
+### Install rate
+
+5% of the people who open the app from search are counted as a download.
+
+### Market size
+
+A market size factor is a stand in: it counts people and not store searches, which nobody publishes. It was not checked country by country, it can be above 1, and it is published as the method gives it. A factor for one store never stands in for the other.
+
+Each storefront is scaled against the United States: people with internet access times the share of phones that run the store's system.
+
+Sources, read on 2026-12-24:
+
+1. Population, [World Bank](https://data.worldbank.org/indicator/SP.POP.TOTL), CC BY 4.0.
+2. Internet users as a share of population, [International Telecommunication Union through the World Bank](https://data.worldbank.org/indicator/IT.NET.USER.ZS), CC BY 4.0.
+3. Mobile operating system share, the mean of the months 2025-12 to 2026-11, [StatCounter Global Stats](https://gs.statcounter.com/os-market-share/mobile/worldwide), CC BY-SA 3.0.
+
+The factors below combine these three sources and are shared under CC BY-SA 3.0. A storefront that one of the sources leaves out has no factor.
+
+<Accordion title="Market size factor of every storefront">
+
+| Storefront | App Store | Google Play |
+| --- | --- | --- |
+| `ad` | no estimate | 0.00018 |
+| `ae` | 0.012 | 0.069 |
+| `af` | 0.0047 | 0.047 |
+| `ag` | 0.00016 | 0.00029 |
+| `al` | 0.0059 | 0.0067 |
+| `am` | 0.0051 | 0.012 |
+| `ao` | 0.018 | 0.094 |
+| `ar` | 0.031 | 0.27 |
+| `at` | 0.021 | 0.033 |
+| `au` | 0.086 | 0.076 |
+| `aw` | no estimate | 0.00038 |
+| `az` | 0.0099 | 0.056 |
+| `ba` | 0.0038 | 0.016 |
+| `bb` | 0.00038 | 0.00095 |
+| `bd` | no estimate | 0.66 |
+| `be` | 0.028 | 0.046 |
+| `bf` | 0.0025 | 0.048 |
+| `bg` | 0.0063 | 0.03 |
+| `bh` | 0.0043 | 0.006 |
+| `bi` | no estimate | 0.0085 |
+| `bj` | 0.0045 | 0.031 |
+| `bm` | 0.00033 | 0.0000016 |
+| `bn` | 0.001 | 0.0019 |
+| `bo` | 0.0051 | 0.068 |
+| `br` | 0.19 | 1.1 |
+| `bs` | 0.0016 | 0.00049 |
+| `bt` | 0.00053 | 0.0047 |
+| `bw` | 0.0011 | 0.0095 |
+| `by` | 0.017 | 0.041 |
+| `bz` | 0.0014 | 0.00057 |
+| `ca` | 0.13 | 0.11 |
+| `cd` | 0.017 | 0.14 |
+| `cf` | no estimate | 0.005 |
+| `cg` | 0.0026 | 0.019 |
+| `ch` | 0.026 | 0.029 |
+| `ci` | 0.018 | 0.077 |
+| `cl` | 0.022 | 0.11 |
+| `cm` | 0.012 | 0.087 |
+| `cn` | 1.9 | no estimate |
+| `co` | 0.052 | 0.24 |
+| `cr` | 0.0086 | 0.023 |
+| `cu` | no estimate | 0.056 |
+| `cv` | 0.00071 | 0.002 |
+| `cw` | no estimate | 0.00051 |
+| `cy` | 0.0023 | 0.006 |
+| `cz` | 0.015 | 0.051 |
+| `de` | 0.15 | 0.38 |
+| `dj` | no estimate | 0.0051 |
+| `dk` | 0.02 | 0.017 |
+| `dm` | 0.000071 | 0.00031 |
+| `do` | 0.025 | 0.043 |
+| `dz` | 0.024 | 0.24 |
+| `ec` | 0.019 | 0.084 |
+| `ee` | 0.0027 | 0.0055 |
+| `eg` | 0.061 | 0.58 |
+| `er` | no estimate | 0.0037 |
+| `es` | 0.074 | 0.25 |
+| `et` | no estimate | 0.22 |
+| `fi` | 0.01 | 0.026 |
+| `fj` | 0.00064 | 0.0043 |
+| `fm` | 0.000047 | 0.00027 |
+| `fr` | 0.11 | 0.3 |
+| `ga` | 0.0011 | 0.012 |
+| `gb` | 0.18 | 0.25 |
+| `gd` | 0.00015 | 0.0004 |
+| `ge` | 0.0056 | 0.017 |
+| `gh` | 0.038 | 0.14 |
+| `gi` | no estimate | 0.00012 |
+| `gm` | 0.0018 | 0.0096 |
+| `gn` | no estimate | 0.032 |
+| `gq` | no estimate | 0.0083 |
+| `gr` | 0.014 | 0.05 |
+| `gt` | 0.017 | 0.06 |
+| `gw` | 0.00032 | 0.0046 |
+| `gy` | 0.00085 | 0.004 |
+| `hk` | 0.018 | 0.028 |
+| `hn` | 0.0098 | 0.035 |
+| `hr` | 0.005 | 0.018 |
+| `ht` | no estimate | 0.035 |
+| `hu` | 0.013 | 0.049 |
+| `id` | 0.22 | 1.4 |
+| `ie` | 0.014 | 0.02 |
+| `il` | 0.014 | 0.047 |
+| `in` | 0.32 | 7.3 |
+| `iq` | 0.034 | 0.24 |
+| `ir` | no estimate | 0.51 |
+| `is` | 0.0012 | 0.0012 |
+| `it` | 0.098 | 0.26 |
+| `jm` | 0.0049 | 0.012 |
+| `jo` | 0.014 | 0.063 |
+| `jp` | 0.34 | 0.31 |
+| `ke` | 0.0062 | 0.14 |
+| `kg` | 0.0087 | 0.038 |
+| `kh` | 0.029 | 0.05 |
+| `ki` | no estimate | 0.00077 |
+| `km` | no estimate | 0.0019 |
+| `kn` | 0.000068 | 0.00017 |
+| `kr` | 0.088 | 0.25 |
+| `kw` | 0.01 | 0.022 |
+| `ky` | 0.0002 | 0.00018 |
+| `kz` | 0.043 | 0.085 |
+| `la` | 0.0094 | 0.025 |
+| `lb` | 0.0078 | 0.024 |
+| `lc` | 0.00025 | 0.00057 |
+| `li` | no estimate | 0.0001 |
+| `lk` | 0.01 | 0.067 |
+| `lr` | 0.0012 | 0.012 |
+| `ls` | no estimate | 0.0082 |
+| `lt` | 0.0048 | 0.013 |
+| `lu` | 0.0017 | 0.0027 |
+| `lv` | 0.0031 | 0.0087 |
+| `ly` | 0.0048 | 0.039 |
+| `ma` | 0.046 | 0.2 |
+| `mc` | no estimate | 0.000095 |
+| `md` | 0.0032 | 0.0093 |
+| `me` | 0.0011 | 0.0028 |
+| `mg` | 0.0018 | 0.043 |
+| `mk` | 0.0031 | 0.0083 |
+| `ml` | 0.005 | 0.063 |
+| `mm` | 0.02 | 0.16 |
+| `mn` | 0.0066 | 0.014 |
+| `mo` | 0.002 | 0.0018 |
+| `mr` | 0.004 | 0.013 |
+| `mt` | 0.0014 | 0.0021 |
+| `mu` | 0.00091 | 0.0056 |
+| `mv` | 0.00099 | 0.002 |
+| `mw` | 0.0011 | 0.03 |
+| `mx` | 0.17 | 0.59 |
+| `my` | 0.075 | 0.16 |
+| `mz` | 0.0041 | 0.049 |
+| `na` | 0.0021 | 0.012 |
+| `ne` | 0.002 | 0.08 |
+| `ng` | 0.077 | 0.62 |
+| `ni` | 0.0043 | 0.026 |
+| `nl` | 0.032 | 0.086 |
+| `no` | 0.016 | 0.019 |
+| `np` | 0.017 | 0.079 |
+| `nr` | 0.000008 | 0.000064 |
+| `nz` | 0.013 | 0.018 |
+| `om` | 0.0062 | 0.031 |
+| `pa` | 0.0056 | 0.017 |
+| `pe` | 0.026 | 0.18 |
+| `pg` | 0.00054 | 0.014 |
+| `ph` | 0.047 | 0.53 |
+| `pk` | 0.062 | 1 |
+| `pl` | 0.057 | 0.16 |
+| `ps` | no estimate | 0.032 |
+| `pt` | 0.019 | 0.05 |
+| `pw` | 0.000026 | no estimate |
+| `py` | 0.0063 | 0.036 |
+| `qa` | 0.0031 | 0.017 |
+| `ro` | 0.025 | 0.098 |
+| `rs` | 0.0071 | 0.034 |
+| `ru` | 0.23 | 0.7 |
+| `rw` | 0.0046 | 0.028 |
+| `sa` | 0.067 | 0.18 |
+| `sb` | 0.00018 | 0.0016 |
+| `sc` | 0.00021 | 0.00051 |
+| `sd` | no estimate | 0.071 |
+| `se` | 0.029 | 0.034 |
+| `sg` | 0.014 | 0.025 |
+| `si` | 0.0034 | 0.0098 |
+| `sk` | 0.0071 | 0.027 |
+| `sl` | 0.0013 | 0.015 |
+| `sm` | no estimate | 0.00012 |
+| `sn` | 0.014 | 0.068 |
+| `so` | no estimate | 0.037 |
+| `sr` | 0.00078 | 0.0031 |
+| `st` | 0.000073 | 0.00097 |
+| `sv` | 0.0061 | 0.031 |
+| `sz` | 0.00049 | 0.0053 |
+| `td` | 0.0007 | 0.019 |
+| `tg` | no estimate | 0.022 |
+| `th` | 0.11 | 0.34 |
+| `tj` | 0.0053 | 0.038 |
+| `tl` | no estimate | 0.0029 |
+| `tm` | 0.0011 | 0.0087 |
+| `tn` | 0.0078 | 0.061 |
+| `to` | 0.00012 | 0.00035 |
+| `tr` | 0.098 | 0.44 |
+| `tt` | 0.002 | 0.0056 |
+| `tv` | no estimate | 0.000015 |
+| `tz` | 0.0085 | 0.15 |
+| `ua` | 0.062 | 0.15 |
+| `ug` | 0.002 | 0.032 |
+| `us` | 1 | 1 |
+| `uy` | 0.0053 | 0.016 |
+| `uz` | 0.033 | 0.2 |
+| `vc` | 0.00012 | 0.0004 |
+| `ve` | 0.014 | 0.15 |
+| `vg` | 0.000072 | 0.00013 |
+| `vn` | 0.19 | 0.4 |
+| `vu` | 0.000073 | 0.00046 |
+| `ws` | no estimate | 0.00028 |
+| `ye` | 0.0013 | 0.053 |
+| `za` | 0.056 | 0.3 |
+| `zm` | 0.0034 | 0.044 |
+| `zw` | 0.004 | 0.048 |
+
+</Accordion>
+
+## What does it look like?
+
+The United States, App Store:
+
+| Popularity | At position 1 | At position 5 | At position 10 |
+| --- | --- | --- | --- |
+| 20 | 2 to 16 a month | up to 3 a month | less than 1 a month |
+| 40 | 3 to 32 a month | up to 6 a month | up to 1 a month |
+| 60 | 52 to 520 a month | 10 to 100 a month | 2 to 22 a month |
+
+## How was it checked?
+
+The rule was written down before the comparison ran.
+
+For both stores:
+
+- Only complete months from 2026-08 on are compared.
+- A month counts for a phrase only when its position was checked on at least 90% of its days. A day the app was not found adds nothing, and neither does a day without a check.
+- Each keyword's current popularity is used for every month.
+- An app that is tracked more than once counts once.
+
+On Google Play, the store names search terms and their installs month by month. Estimates summed over each day's position are compared with them, for generic phrases.
+
+- Only apps with at least 90% of their installs in the storefronts they track are compared.
+- A phrase ranked in the first 10 that the store did not name is counted apart, as neither inside nor outside the range.
+- So is a phrase the store named while the estimate was zero, because the app was not found or the keyword's popularity is 0.
+
+A store passes with at least 50 app and phrase pairs from at least 5 apps, at least 70% of them inside the range, a median of measured over the middle of the range between 0.5 and 2, and a rank correlation of at least 0.5.
+
+On the App Store, Apple reports no installs per phrase. The low ends of an app's tracked keywords, added up, must not exceed the search downloads reported for the same month and storefronts. A month counts when the store reported at least 90% of its days. It takes at least 3 apps and 6 app months in all, and one month over fails the store.
+
+| Store | Result |
+| --- | --- |
+| App Store | Not checked. There was not enough measured data, so treat these figures as the published method and nothing more. |
+| Google Play | Not checked. There was not enough measured data, so treat these figures as the published method and nothing more. |
+
+## Where do the starting figures come from?
+
+The popularity anchors, the shares by position, the install rate and the width of the range start from the method that [RespectASO](https://github.com/respectlytics/respectaso) publishes under AGPL. AsoBeast checks them against its own data as described above and changes them when that check says so.

@@ -48,6 +48,8 @@
     "docs:openapi:check": "node docs/scripts/capture-openapi.mjs --check",
     "docs:mcp-tools": "node docs/scripts/capture-mcp-tools.mjs",
     "docs:mcp-tools:check": "node docs/scripts/capture-mcp-tools.mjs --check",
+    "docs:estimates": "node docs/scripts/capture-download-estimates.mjs",
+    "docs:estimates:check": "node docs/scripts/capture-download-estimates.mjs --check",
     "migrate:dev": "npx prisma migrate dev",
     "migrate:dev:create": "npx prisma migrate dev --create-only",
     "migrate:deploy": "npx prisma migrate deploy",
