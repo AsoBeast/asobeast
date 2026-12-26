@@ -434,8 +434,9 @@ export function AdminAiSettings() {
     setSaveNotice(null);
     setSaveError(null);
     const trimmedKey = apiKey.trim();
+    const includeBaseUrl = baseUrlChanged || trimmedKey.length > 0;
     const payload: UpdateAiSettingsRequest = {
-      ...(baseUrlChanged
+      ...(includeBaseUrl
         ? { provider: effectiveProvider, baseUrl: normalizedBaseUrl }
         : {}),
       ...(modelChanged ? { model: normalizedModel } : {}),
@@ -485,14 +486,17 @@ export function AdminAiSettings() {
             willClearKey={willClearKey}
             onApiKeyChange={(value) => {
               setApiKey(value);
+              setSaveError(null);
               invalidateTest();
             }}
             onBaseUrlChange={(value) => {
               setBaseUrl(value);
+              setSaveError(null);
               invalidateTest();
             }}
             onModelChange={(value) => {
               setModel(value);
+              setSaveError(null);
               invalidateTest();
             }}
           />
