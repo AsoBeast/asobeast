@@ -6,6 +6,7 @@ import { QuotaService } from '../auth/quota.service';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
+import { sentSql } from '../prisma/sent-sql.fixture';
 import { FirstPositionChecks } from './first-position-checks';
 import { KeywordTracker } from './keyword-tracker';
 import * as listingFactsModule from './listing-facts';
@@ -33,12 +34,11 @@ const rawReads = ({
   serpDays?: SerpDayRow[];
   metrics?: object[];
 } = {}) =>
-  jest.fn((sql: TemplateStringsArray): Promise<object[]> => {
-    const text = sql.join('');
-    if (!text.includes('"SerpEntry"')) return Promise.resolve(metrics);
-    return Promise.resolve(
-      text.includes('array_agg') ? serpDays : [{ date: firstPlace }],
-    );
+  jest.fn((...call: unknown[]): Promise<object[]> => {
+    const { sql } = sentSql(call);
+    if (!sql.includes('"SerpEntry"')) return Promise.resolve(metrics);
+    if (sql.includes('leader')) return Promise.resolve([{ date: firstPlace }]);
+    return Promise.resolve(sql.includes('array_agg') ? serpDays : []);
   });
 
 const quotaOff = (prisma: PrismaService) =>
@@ -738,8 +738,8 @@ describe('KeywordsService.listTracked serp volatility', () => {
             trackedRow('kwUnchecked', 'sleep timer'),
           ]),
       },
-      $queryRaw: jest.fn((sql: TemplateStringsArray) =>
-        sql.join('').includes('"KeywordRanking"')
+      $queryRaw: jest.fn((...call: unknown[]) =>
+        sentSql(call).sql.includes('"KeywordRanking"')
           ? holdFacts()
           : Promise.resolve([]),
       ),

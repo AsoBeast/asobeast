@@ -1,7 +1,7 @@
-import { SERP_DEPTH } from '@asobeast/shared';
 import { Prisma } from '@prisma/client';
-import { toDateKey } from '../analytics/days';
+import { addDays } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
+import { topTenDays } from '../rankings/top-ten';
 
 type Client = Prisma.TransactionClient | PrismaService;
 
@@ -45,17 +45,13 @@ export async function loadSerpDays(
   if (!latest) {
     return new Map();
   }
-  const from = new Date(latest);
-  from.setUTCDate(from.getUTCDate() - SERP_WINDOW_DAYS);
-  const rows = await prisma.$queryRaw<SerpDayRow[]>`
-    SELECT "keywordId", to_char(date, 'YYYY-MM-DD') AS day,
-      array_agg("storeAppId" ORDER BY position) AS apps
-    FROM "SerpEntry"
-    WHERE "keywordId" = ANY(${keywordIds}::text[])
-      AND date >= ${toDateKey(from)}::date
-      AND position <= ${SERP_DEPTH}
-    GROUP BY "keywordId", date
-    ORDER BY "keywordId", date`;
+  const rows = await prisma.$queryRaw<SerpDayRow[]>(
+    topTenDays(
+      keywordIds,
+      { from: addDays(latest, -SERP_WINDOW_DAYS) },
+      Prisma.sql`array_agg("storeAppId" ORDER BY position) AS apps`,
+    ),
+  );
 
   const byKeyword: KeywordSerpDays = new Map();
   for (const { keywordId, day, apps } of rows) {
