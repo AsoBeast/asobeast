@@ -52,7 +52,7 @@ function scriptOf(step) {
     .join("\n");
 }
 
-function run(step, { issues = [], pulls }) {
+function run(step, { issues = [], pulls, association = "CONTRIBUTOR" }) {
   const folder = mkdtempSync(join(tmpdir(), "issue-claims-"));
   const file = join(folder, "state.json");
   try {
@@ -66,13 +66,14 @@ function run(step, { issues = [], pulls }) {
         GH_REPO: "AsoBeast/asobeast",
         PR: String(pulls[0].number),
         AUTHOR,
-        ASSOCIATION: "CONTRIBUTOR",
+        ASSOCIATION: association,
       },
       stdio: ["ignore", "ignore", "pipe"],
     });
     const state = JSON.parse(readFileSync(file, "utf8"));
     return {
       issue: state.issues[0],
+      issues: state.issues,
       labels: state.pulls[0].labels,
       comments: state.comments,
     };
@@ -110,6 +111,102 @@ test("a step of an issue assigned to its author is claimed and pins the issue", 
   assert.deepEqual(comments, []);
 });
 
+for (const reference of [
+  "part of: #936",
+  "Part of issue #936",
+  "**Part of** #936",
+  "**Part of:** #936",
+  "_Part of #936_",
+  "Part of **#936**",
+  "Part of [#936](https://github.com/AsoBeast/asobeast/issues/936)",
+  "Part of AsoBeast/asobeast#936",
+  "Part of https://github.com/AsoBeast/asobeast/issues/936",
+  "Part of <https://github.com/asobeast/asobeast/issues/936>",
+  "Closes nothing yet.\r\n\r\nPart of #936.\r\n",
+]) {
+  test(`a step written as ${JSON.stringify(reference)} is claimed`, () => {
+    const { issue: pinned, labels } = run(CLAIM, {
+      issues: [issue()],
+      pulls: [pull({ body: reference })],
+    });
+
+    assert.deepEqual(labels, ["community"]);
+    assert.deepEqual(pinned.labels, ["in progress"]);
+  });
+}
+
+test("a step of two issues pins the ones its author holds", () => {
+  const { issues, labels } = run(CLAIM, {
+    issues: [
+      issue(),
+      issue({ number: 937 }),
+      issue({ number: 938, assignees: ["other"] }),
+    ],
+    pulls: [pull({ body: "Part of #936\nPart of #937, part of #938" })],
+  });
+
+  assert.deepEqual(labels, ["community"]);
+  assert.deepEqual(
+    issues.map((item) => item.labels),
+    [["in progress"], ["in progress"], []],
+  );
+});
+
+test("a pull request can close one issue and be a step of another", () => {
+  const { issues, labels } = run(CLAIM, {
+    issues: [
+      issue({ assignees: [], labels: ["help wanted"] }),
+      issue({ number: 937 }),
+    ],
+    pulls: [pull({ body: "Closes #936\nPart of #937", closes: [936] })],
+  });
+
+  assert.deepEqual(labels, ["community"]);
+  assert.deepEqual(
+    issues.map((item) => item.labels),
+    [["help wanted", "claimed", "in progress"], ["in progress"]],
+  );
+});
+
+test("a step by a team member pins the issue and gets no label", () => {
+  const { issue: pinned, labels } = run(CLAIM, {
+    issues: [issue()],
+    pulls: [pull({ labels: [] })],
+    association: "MEMBER",
+  });
+
+  assert.deepEqual(labels, []);
+  assert.deepEqual(pinned.labels, ["in progress"]);
+});
+
+for (const [name, overrides] of [
+  ["a merged step", {}],
+  ["a closed pull request without an issue", { body: "" }],
+  [
+    "a closed pull request that closes a free issue",
+    { body: "Closes #936", closes: [936] },
+  ],
+]) {
+  test(`an edit of ${name} changes nothing`, () => {
+    const free = { assignees: [], labels: ["help wanted"] };
+    const issues = [issue(overrides.closes ? free : {})];
+    const before = structuredClone(issues[0]);
+
+    const {
+      issue: after,
+      labels,
+      comments,
+    } = run(CLAIM, {
+      issues,
+      pulls: [pull({ state: "closed", ...overrides })],
+    });
+
+    assert.deepEqual(after, before);
+    assert.deepEqual(labels, ["community"]);
+    assert.deepEqual(comments, []);
+  });
+}
+
 for (const [name, issues, body] of [
   ["an issue assigned to someone else", [issue({ assignees: ["other"] })]],
   [
@@ -120,6 +217,20 @@ for (const [name, issues, body] of [
   ["an issue that does not exist", []],
   ["an issue only a hidden comment names", [issue()], "<!-- Part of\n#936 -->"],
   ["a longer number", [issue()], "Part of #9361"],
+  ["a number inside a word", [issue()], "Part of #936abc"],
+  ["another repository", [issue()], "Part of other/asobeast#936"],
+  [
+    "an issue of another repository",
+    [issue()],
+    "Part of https://github.com/AsoBeast/asobeast-docs/issues/936",
+  ],
+  [
+    "a pull request",
+    [issue()],
+    "Part of https://github.com/AsoBeast/asobeast/pull/936",
+  ],
+  ["a number named later", [issue()], "Part of #12. Stacked on #936"],
+  ["a counterpart", [issue()], "The counterpart of #936"],
   ["no issue", [issue()], ""],
   ["no issue in an empty description", [issue()], null],
 ]) {

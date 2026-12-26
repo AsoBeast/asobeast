@@ -159,6 +159,7 @@ if (words[0] === "api") {
   const pull = pullOf(words[2]);
   const [owner, name] = process.env.GH_REPO.split("/");
   respond({
+    state: pull.state === "closed" ? "CLOSED" : "OPEN",
     body: pull.body,
     closingIssuesReferences: (pull.closes ?? []).map((number) => ({
       number,

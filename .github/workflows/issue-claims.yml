@@ -19,7 +19,7 @@ on:
 permissions: {}
 
 env:
-  PART_OF: 'def part_of: (. // "") | gsub("<!--.*?(-->|$)"; ""; "p") | [scan("(?i)\\bpart of:?\\s+#([0-9]+)\\b") | .[0] | tonumber] | unique;'
+  PART_OF: 'def part_of: (. // "") | gsub("<!--.*?(-->|$)"; ""; "p") | [scan("(?i)(?<![a-z0-9])part\\s+of[*_:]*\\s+(?:issue\\s+)?[*_<\\[]*(?:#|\\Q\(env.GH_REPO)\\E#|https://github\\.com/\\Q\(env.GH_REPO)\\E/issues/)([0-9]+)(?![a-z0-9])") | .[0] | tonumber] | unique;'
 
 jobs:
   claims:
@@ -72,9 +72,9 @@ jobs:
           enable_auto_suggestion: false
           enable_reminder: false
           assigned_text: |
-            @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue as soon as you have a first commit; it keeps the issue assigned to you. With no activity on this issue for 14 days the claim expires; any comment restarts the count. Comment `/drop` to give it back. The full workflow is in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
+            @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue, or says `Part of` and its number for one step of it, as soon as you have a first commit; it keeps the issue assigned to you. With no activity on this issue for 14 days the claim expires; any comment restarts the count. Comment `/drop` to give it back. The full workflow is in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
           assigned_newcomer_text: |
-            Welcome, @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue as soon as you have a first commit; it keeps the issue assigned to you. With no activity on this issue for 14 days the claim expires; any comment restarts the count. Comment `/drop` to give it back. Setup and the full workflow are in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
+            Welcome, @{{ handle }}, this issue is yours. Open a draft pull request that closes this issue, or says `Part of` and its number for one step of it, as soon as you have a first commit; it keeps the issue assigned to you. With no activity on this issue for 14 days the claim expires; any comment restarts the count. Comment `/drop` to give it back. Setup and the full workflow are in [CONTRIBUTING.md](https://github.com/AsoBeast/asobeast/blob/main/CONTRIBUTING.md#the-workflow).
           already_assigned_text: |
             @{{ handle }}, this issue is already claimed by @{{ assignee }}. Look for another `help wanted` issue, or ask here whether they want help.
           already_assigned_pinned_text: |
@@ -126,7 +126,10 @@ jobs:
           encoded() { jq -rn --arg v "$1" '$v|@uri'; }
           listed() { grep -qxF "$1" <<<"$2"; }
 
-          references=$(gh pr view "$PR" --json body,closingIssuesReferences)
+          references=$(gh pr view "$PR" --json state,body,closingIssuesReferences)
+          if [ "$(jq -r '.state' <<<"$references")" != "OPEN" ]; then
+            exit 0
+          fi
           linked=$(jq -r --arg repo "$GH_REPO" '.closingIssuesReferences[] | select("\(.repository.owner.login)/\(.repository.name)" == $repo) | .number' <<<"$references")
           steps=$(jq -r "$PART_OF"'.body | part_of | .[]' <<<"$references")
 
