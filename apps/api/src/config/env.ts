@@ -47,6 +47,11 @@ const hasDecodableProxyCredentials = (value: string): boolean => {
   }
 };
 
+const hasUserNameForPassword = (value: string): boolean => {
+  const url = URL.parse(value);
+  return url === null || url.password === '' || url.username !== '';
+};
+
 const isCronPattern = (value: string): boolean => {
   try {
     CronExpressionParser.parse(value, { tz: 'UTC' });
@@ -113,6 +118,10 @@ export const EnvSchema = z.object({
       .refine(
         hasDecodableProxyCredentials,
         'APP_STORE_PAGE_PROXY must have a valid percent-encoded user name or password',
+      )
+      .refine(
+        hasUserNameForPassword,
+        'APP_STORE_PAGE_PROXY must carry a user name when it carries a password',
       )
       .optional(),
   ),

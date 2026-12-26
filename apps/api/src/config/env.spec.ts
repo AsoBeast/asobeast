@@ -264,6 +264,18 @@ describe('APP_STORE_PAGE_PROXY', () => {
     );
   });
 
+  it('refuses a password without a user name', () => {
+    expect(() => withAddress('http://:secret@proxy.example:8080')).toThrow(
+      'APP_STORE_PAGE_PROXY must carry a user name when it carries a password',
+    );
+  });
+
+  it('accepts a user name without a password', () => {
+    expect(
+      withAddress('http://token@proxy.example:8080').APP_STORE_PAGE_PROXY,
+    ).toBe('http://token@proxy.example:8080');
+  });
+
   it('refuses the proxy pool provider', () => {
     expect(() =>
       validateEnv({
