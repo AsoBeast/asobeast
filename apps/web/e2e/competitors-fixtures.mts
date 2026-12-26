@@ -32,6 +32,20 @@ export const NOT_COMPARED_ANALYSIS: CompetitorAnalysis = {
 
 export const COMPETITOR_GAP_STATES: Record<string, CompetitorAnalysis> = {
   "not-compared": NOT_COMPARED_ANALYSIS,
+  "new-rival": {
+    ...APP_1_ANALYSIS,
+    positionMap: [
+      ...APP_1_ANALYSIS.positionMap,
+      {
+        appId: "comp-new",
+        name: "New Rival",
+        isYou: false,
+        visibility: 0,
+        ratingAvg: 4.1,
+        checked: false,
+      },
+    ],
+  },
 };
 
 const [YOUR_LISTING] = APP_1_ANALYSIS.metadataComparison;
