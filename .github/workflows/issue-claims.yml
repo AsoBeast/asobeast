@@ -243,14 +243,14 @@ jobs:
           prs=$(gh api -X GET --paginate "repos/$GH_REPO/issues" -f state=open -f labels="$COMMUNITY_LABEL" -f per_page=100 --jq '.[] | select(.pull_request) | .number')
           for pr in $prs; do
             details=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$pr" --jq '.data.repository | .pullRequest + {defaultBranch: .defaultBranchRef.name}')
-            verdict=$(jq -r --arg repo "$GH_REPO" --arg flag "$FLAG_LABEL" --arg exempt "$EXEMPT_LABEL" --argjson held "$held" "$PART_OF"'
+            verdict=$(jq -r --arg repo "$GH_REPO" --arg flag "$FLAG_LABEL" --arg exempt "$EXEMPT_LABEL" --slurpfile held <(printf '%s' "$held") "$PART_OF"'
               (.author.login // "") as $author
               | (.body | part_of) as $steps
               | ([.labels.nodes[].name]) as $labels
               | ($labels | index($flag) != null) as $flagged
               | ($labels | index($exempt) != null) as $exempted
               | (any(.closingIssuesReferences.nodes[]; .repository.nameWithOwner == $repo and ([.assignees.nodes[].login] | index($author)))
-                  or any($held[]; (.number as $n | $steps | index($n)) and (.assignees | index($author)))) as $covered
+                  or any($held[0][]; (.number as $n | $steps | index($n)) and (.assignees | index($author)))) as $covered
               | if .baseRefName != .defaultBranch then "keep"
                 elif $covered or $exempted then (if $flagged then "clear" else "keep" end)
                 elif $flagged then "keep"

@@ -324,6 +324,20 @@ for (const body of ["", "Part of #12"]) {
   });
 }
 
+test("the sweep survives thousands of assigned issues", () => {
+  const others = Array.from({ length: 5000 }, (_, index) =>
+    issue({ number: 100000 + index, assignees: ["other"] }),
+  );
+
+  const { labels, comments } = run(FLAGS, {
+    issues: [issue(), ...others],
+    pulls: [pull()],
+  });
+
+  assert.deepEqual(labels, ["community"]);
+  assert.deepEqual(comments, []);
+});
+
 test("the sweep unpins an issue nobody holds", () => {
   const { issue: swept } = run(PINS, {
     issues: [issue({ assignees: [], labels: ["in progress"] })],
